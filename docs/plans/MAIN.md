@@ -9,8 +9,7 @@
 ### M2 Export (7/9 done)
 - [ ] YAAT-2496 YAATEdit M2.2: Three-way merge view: server changes, import clashes and any two scenarios (sub-issue of YAAT-1989) · release vNext
 
-### M3 Routes, timing and metrics (11/17 done)
-- [/] YAAT-2504 YAATEdit M3.7: Apply Route and batch refresh (sub-issue of YAAT-1989) · release vNext
+### M3 Routes, timing and metrics (12/17 done)
 - [ ] YAAT-2508 YAATEdit M3.11: Scenario metrics (sub-issue of YAAT-1989) · release vNext
 - [ ] YAAT-2509 YAATEdit M3.12: N-number finder (sub-issue of YAAT-1989) · release vNext
 - [ ] YAAT-2510 YAATEdit M3.13: Search and replace across an ARTCC (sub-issue of YAAT-1989) · release vNext
@@ -27,7 +26,6 @@
 - [ ] YAAT-1989 Bring YAATEdit (scenario and airport ground editor) into the YAAT codebase · release vNext
   - [ ] YAAT-2496 YAATEdit M2.2: Three-way merge view: server changes, import clashes and any two scenarios · release vNext
     - [ ] YAAT-2952 Merge window: one public field-label and section table from Yaat.Sim
-  - [/] YAAT-2504 YAATEdit M3.7: Apply Route and batch refresh · release vNext
   - [ ] YAAT-2508 YAATEdit M3.11: Scenario metrics · release vNext
   - [ ] YAAT-2509 YAATEdit M3.12: N-number finder · release vNext
   - [ ] YAAT-2510 YAATEdit M3.13: Search and replace across an ARTCC · release vNext
@@ -57,16 +55,15 @@
   - [ ] YAAT-2964 Pass the navdata database into RouteStamp.Apply instead of reading the singleton
   - [ ] YAAT-2965 Route composer: ask before New or another route drops unsaved edits
   - [ ] YAAT-2966 Route composer: let the author select and delete a saved point that no longer resolves
-  - [/] YAAT-2970 Scenario Editor: keep timestamped backups before a working copy is overwritten or deleted · release vNext
   - [ ] YAAT-2971 Scenario Editor: live checks match YAATEdit's YAAT Check · release vNext
+    - [ ] YAAT-3014 YAAT-2971b: show scenario-level findings as hints under their boxes and a status-bar badge listing all findings · release vNext
+    - [ ] YAAT-3015 YAAT-2971c: live checks for a missing ground map and a parking spot not on the map · release vNext
   - [ ] YAAT-2973 Scenario Editor: author the scenario sidecar (active runways, student lowest position) · release vNext
   - [ ] YAAT-2974 YAATEdit: flight strip editor in the Scenario Editor (upstream strip editor port) · release vNext
     - [ ] YAAT-2976 YAATEdit strip editor C1: Yaat.Sim strip step model, preset read and write, and checks · release vNext
-      - [/] YAAT-2987 YAATEdit strip editor C1b: shared strip preconditions and default placement, strip checks in the live checks · release vNext
     - [ ] YAAT-2977 YAATEdit strip editor C2: strip editor window with the full strip and the spawn bay · release vNext
     - [ ] YAAT-2978 YAATEdit strip editor C3: half-strips (HSC, HSA, HSM, HSO, HSS, HSD) · release vNext
     - [ ] YAAT-2979 YAATEdit strip editor C4: prepopulate from the flight plan or DA preset, and strip commands found in other presets · release vNext
-  - [ ] YAAT-2975 Scenario Editor: command autocomplete in the preset and trigger boxes · release vNext
   - [ ] YAAT-2984 Scenario merge: let the picker load end when its UI post never runs
   - [ ] YAAT-2988 Spawn planner: a control point dragged to the graph's edge shows a long decimal in its time box
   - [ ] YAAT-2989 Scenario browser: the notices heading calls an import's informational notes problems
@@ -82,6 +79,11 @@
   - [ ] YAAT-3003 Refresh callsigns and routes hides a refreshed aircraft's non-error warnings · release vNext
   - [ ] YAAT-3004 Aircraft tab multi-select: Duplicate and Remove act on one row; Apply Route title in Refresh mode · release vNext
   - [ ] YAAT-3005 Scenario backups follow-ups: delete prompt wording, client failure tests, reserved _backups id · release vNext
+  - [ ] YAAT-3006 Strip checks: warn when an aircraft's spawn bay will be ignored
+  - [ ] YAAT-3007 Reprint after amendment: use StripSpawnDefault's own-bay facility rule
+  - [ ] YAAT-3009 Merge window Apply: run the strip checks with the ARTCC config
+  - [ ] YAAT-3018 Scenario Editor generator checks: flag an initial distance of 0 or less, and weigh exit distance below the initial distance
+  - [ ] YAAT-3021 Scenario Editor unknown-type warning ignores the engine's sibling-type fallback
 - [ ] YAAT-2788 Scenario Editor: Save over an imported copy asks "before closing it?" · release vNext
 - [ ] YAAT-2961 Scenario Editor: a resync overwrites the Export all result after the close question
 
@@ -1183,14 +1185,14 @@
 - [ ] YAAT-2069 Decide what an APT in the clearance-limit hold does when a runway is already assigned at the new airport
 - [ ] YAAT-2235 Check what a same-field IFR departure does after takeoff under the route-end hold
 
-### 3 Hygiene and tests (0/4 done)
+### 3 Hygiene and tests (0/5 done)
 - [ ] YAAT-893 Prove the navigation database loader's concurrency rulings with tests
 - [ ] YAAT-927 Select the nearest 50 fixes in FixesNear without sorting every prefix match
 - [ ] YAAT-2448 Make the KDCA LDA offset-course extractor test load a procedure the pinned CIFP has
 - [ ] YAAT-3000 Test that a TACAN or DME co-located with the departure field drops from the post-SID route
+- [ ] YAAT-3008 Give FrdResolver and SpawnParser their SimLog loggers
 
 ### No milestone
-- [/] YAAT-2999 Typed commands refuse a radial, distance or FRD off a navaid that cannot give it · release vNext
 - [ ] YAAT-3002 Command input and ADD preview show a typed FRD off a VOR without DME as valid until send
 
 ## Pilot readbacks and phraseology
@@ -1244,6 +1246,8 @@
 ### No milestone
 - [ ] YAAT-1677 Pilot speaks a connector taxiway name as 'delta - kilo'
 - [ ] YAAT-1743 Give JFAC a pilot readback (today the pilot says nothing)
+- [ ] YAAT-3019 Solo: an immediate SAY-family answer is shown but not voiced; a deferred one is voiced
+- [ ] YAAT-3020 Solo voices a preset timer's message as a pilot called TIMER
 
 ## Solo training: simulated controllers and call-ups
 
@@ -1501,6 +1505,7 @@
 - [ ] YAAT-2189 List a temporary dep freq once when it equals a facility frequency written differently
 - [ ] YAAT-2199 Scroll the vTDLS keyboard-highlighted row into view
 - [ ] YAAT-2762 Verify the student leader-direction sync on the YAAT Scope's STARS and ERAM templates
+- [ ] YAAT-3012 Command suggestions throw before navdata loads: honour CommandInputController.NavDbReady
 
 ## Client-driver MCP and automation pipe
 
@@ -1570,7 +1575,7 @@
 
 ## Test infrastructure and CI
 
-### 1 Defects (30/42 done)
+### 1 Defects (31/43 done)
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
 - [ ] YAAT-1277 Find the test-host crash (signal 11) in Yaat.Sim.Tests on the Mac builder
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
@@ -1770,6 +1775,7 @@
 - [ ] YAAT-2559 Client driver recording: a recorder that dies before cmd starts ffmpeg ends with a bare exit 255
 - [ ] YAAT-2827 Show point-out state in bug_bundle.py history and track
 - [ ] YAAT-2906 RINGS brightness docs omit the range ring it also dims
+- [ ] YAAT-3016 GuideCapture plays the terminal sound cues during screenshot runs
 
 ## Backlog
 
@@ -1835,6 +1841,7 @@
 - [ ] YAAT-2954 Give CommandParser its SimLog logger
 - [ ] YAAT-2960 Split CommandDispatcher.ApplyCommandCore under the function length limit
 - [ ] YAAT-2962 A chained global squawk after a phase-starting block never fires
+- [ ] YAAT-3010 Pattern traffic gets both a departure strip and an arrival strip
 
 ## Design files
 
@@ -1863,4 +1870,4 @@
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-1651, YAAT-2038, YAAT-2039, YAAT-2040
 - [yaat-1201-videomap-snap/aviation-standoff.md](yaat-1201-videomap-snap/aviation-standoff.md) — YAAT-1208
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope (feat/yaat-scope)
-- [yaatedit/README.md](yaatedit/README.md) — YAAT-1989, YAAT-2496, YAAT-2504, YAAT-2508, YAAT-2509, YAAT-2510, YAAT-2511, YAAT-2512, YAAT-2517, YAAT-2518, YAAT-2520, YAATEdit in YAAT
+- [yaatedit/README.md](yaatedit/README.md) — YAAT-1989, YAAT-2496, YAAT-2508, YAAT-2509, YAAT-2510, YAAT-2511, YAAT-2512, YAAT-2517, YAAT-2518, YAAT-2520, YAATEdit in YAAT
