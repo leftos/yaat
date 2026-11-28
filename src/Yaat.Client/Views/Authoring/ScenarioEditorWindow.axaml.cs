@@ -7,7 +7,6 @@ using Yaat.Client.Logging;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Sim.Authoring;
-using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.Views.Authoring;
 
@@ -46,29 +45,30 @@ public partial class ScenarioEditorWindow : Window
     /// <param name="preferences">Keeps the window's position and size.</param>
     /// <param name="services">Builds the browser's services over the window's dialogs and pickers.</param>
     /// <param name="filePickerFactory">Creates the file picker for the window (<see cref="FilePickerFactory.Create"/>).</param>
-    /// <param name="layouts">
-    /// The airport ground layouts the live validation routes TAXI presets on (<see cref="ScenarioValidationViewModel.AppLayouts"/>).
+    /// <param name="maps">
+    /// The airport ground layouts the live validation routes TAXI presets on and the vNAS ground maps it checks
+    /// (<see cref="ScenarioMapSources.App"/>).
     /// </param>
     /// <param name="navDataReady">The startup navdata load, <c>MainViewModel.NavDataInitialization</c>.</param>
     public ScenarioEditorWindow(
         UserPreferences preferences,
         Func<IScenarioBrowserPrompts, ScenarioBrowserServices> services,
         Func<TopLevel, IFilePickerService> filePickerFactory,
-        Func<string, CancellationToken, Task<AirportGroundLayout?>> layouts,
+        ScenarioMapSources maps,
         Task navDataReady
     )
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(filePickerFactory);
-        ArgumentNullException.ThrowIfNull(layouts);
+        ArgumentNullException.ThrowIfNull(maps);
         ArgumentNullException.ThrowIfNull(navDataReady);
         InitializeComponent();
         _preferences = preferences;
         var prompts = new ScenarioBrowserPrompts(this, filePickerFactory(this), preferences);
         ScenarioBrowserServices built = services(prompts);
-        prompts.MergeServices = new ScenarioMergedAircraftServices(built, layouts, navDataReady);
+        prompts.MergeServices = new ScenarioMergedAircraftServices(built, maps, navDataReady);
         Browser = new ScenarioBrowserViewModel(built);
-        Editor = new ScenarioEditorViewModel(Browser, built, layouts, navDataReady);
+        Editor = new ScenarioEditorViewModel(Browser, built, maps, navDataReady);
         EditorCommands.DataContext = Editor;
         EditorPane.DataContext = Editor;
         SaveMessageText.DataContext = Editor;
@@ -94,7 +94,7 @@ public partial class ScenarioEditorWindow : Window
             preferences,
             prompts => ScenarioBrowserServices.ForApp(preferences, prompts, new NoArtccs()),
             FilePickerFactory.Create,
-            ScenarioValidationViewModel.AppLayouts,
+            ScenarioMapSources.App,
             Task.CompletedTask
         ) { }
 

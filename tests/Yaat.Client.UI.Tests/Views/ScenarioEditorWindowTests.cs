@@ -196,7 +196,7 @@ public class ScenarioEditorWindowTests
                     Post = _ => throw new InvalidOperationException("no UI thread"),
                 },
             _ => new FakeFilePickerService(),
-            NoLayouts,
+            NoMaps(),
             Task.CompletedTask
         );
         try
@@ -2052,13 +2052,17 @@ public class ScenarioEditorWindowTests
             preferences,
             prompts => ScenarioBrowserServices.ForApp(preferences, prompts, new StubAccess(artccs)) with { Store = store, Download = download },
             _ => new FakeFilePickerService(),
-            NoLayouts,
+            NoMaps(),
             Task.CompletedTask
         );
     }
 
     // The editor's layout source: no map for any airport, so no test reaches the network for one.
     private static Task<AirportGroundLayout?> NoLayouts(string airportId, CancellationToken ct) => Task.FromResult<AirportGroundLayout?>(null);
+
+    private static Task<HttpCacheResult?> NoGeoJson(string airportId, CancellationToken ct) => Task.FromResult<HttpCacheResult?>(null);
+
+    private static ScenarioMapSources NoMaps() => new(NoLayouts, NoGeoJson);
 
     // A tab header's texts, in order, joined by spaces: its label and its count.
     private static string HeaderText(TabItem tab) =>
@@ -2154,7 +2158,7 @@ public class ScenarioEditorWindowTests
                     DownloadVideoMaps = (_, _, _) => Task.FromResult<VideoMapData?>(null),
                 },
             _ => new FakeFilePickerService(),
-            NoLayouts,
+            NoMaps(),
             Task.CompletedTask
         );
     }

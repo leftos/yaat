@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Scenarios;
@@ -104,6 +105,24 @@ public sealed record ScenarioFindingRow(ScenarioEditIssueSeverity Severity, stri
         };
 }
 
+/// <summary>Where the live checks get airport maps from.</summary>
+/// <param name="FetchLayout">Fetches an airport's ground layout, which TAXI presets route on; null when it has none.</param>
+/// <param name="FetchGeoJson">
+/// Fetches an airport's vNAS ground map for the ground-map checks; a null result means the map was not fetched, and the
+/// airport is left out of those checks.
+/// </param>
+public sealed record ScenarioMapSources(
+    Func<string, CancellationToken, Task<AirportGroundLayout?>> FetchLayout,
+    Func<string, CancellationToken, Task<HttpCacheResult?>> FetchGeoJson
+)
+{
+    /// <summary>
+    /// Gets the app's sources: <see cref="ScenarioValidationViewModel.AppLayouts"/> and
+    /// <see cref="ScenarioValidationViewModel.AppGeoJson"/>.
+    /// </summary>
+    public static ScenarioMapSources App { get; } = new(ScenarioValidationViewModel.AppLayouts, ScenarioValidationViewModel.AppGeoJson);
+}
+
 /// <summary>
 /// The Scenario Editor's live validation of the open working copy: <see cref="ScenarioEditChecks"/> run off the UI thread on a
 /// snapshot of the document after each edit, undo, redo or reload and when the position catalog arrives, the result marshalled
@@ -113,7 +132,7 @@ public sealed record ScenarioFindingRow(ScenarioEditIssueSeverity Severity, stri
 /// <param name="session">The open working copy's session.</param>
 /// <param name="post">Runs an action on the UI thread.</param>
 /// <param name="isNavDataLoaded">Whether navdata is loaded; the checks do not run without it.</param>
-/// <param name="fetchLayout">Fetches an airport's ground layout; null when it has none.</param>
+/// <param name="maps">Where the checks get an airport's ground layout and its vNAS ground map from.</param>
 /// <param name="navDataReady">
 /// The startup navdata load; a run that finds navdata not loaded while it is still going runs the checks again once it ends.
 /// </param>
@@ -122,7 +141,7 @@ public sealed partial class ScenarioValidationViewModel(
     ScenarioEditSession session,
     Action<Action> post,
     Func<bool> isNavDataLoaded,
-    Func<string, CancellationToken, Task<AirportGroundLayout?>> fetchLayout,
+    ScenarioMapSources maps,
     Task navDataReady
 ) : ObservableObject, IDisposable
 {
@@ -134,10 +153,15 @@ public sealed partial class ScenarioValidationViewModel(
     private readonly ScenarioEditSession _session = session ?? throw new ArgumentNullException(nameof(session));
     private readonly Action<Action> _post = post ?? throw new ArgumentNullException(nameof(post));
     private readonly Func<bool> _isNavDataLoaded = isNavDataLoaded ?? throw new ArgumentNullException(nameof(isNavDataLoaded));
-    private readonly Func<string, CancellationToken, Task<AirportGroundLayout?>> _fetchLayout =
-        fetchLayout ?? throw new ArgumentNullException(nameof(fetchLayout));
+    private readonly Func<string, CancellationToken, Task<AirportGroundLayout?>> _fetchLayout = (
+        maps ?? throw new ArgumentNullException(nameof(maps))
+    ).FetchLayout;
+    private readonly Func<string, CancellationToken, Task<HttpCacheResult?>> _fetchGeoJson = maps.FetchGeoJson;
     private readonly Task _navDataReady = navDataReady ?? throw new ArgumentNullException(nameof(navDataReady));
-    private readonly ConcurrentDictionary<string, Task<AirportGroundLayout?>> _layouts = new(StringComparer.Ordinal);
+
+    // Per-session caches, one fetch per airport even when two runs race; a failed fetch stays cached for the session.
+    private readonly ConcurrentDictionary<string, Lazy<Task<AirportGroundLayout?>>> _layouts = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Lazy<Task<GroundMapCheckResult?>>> _groundMaps = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _cts = new();
     private IReadOnlySet<string>? _positionIds;
     private ArtccConfigRoot? _artccConfig;
@@ -168,6 +192,10 @@ public sealed partial class ScenarioValidationViewModel(
     /// <summary>Gets the app's layout source: the shared <see cref="AirportLayoutDownloader"/>'s cache, else data-api.</summary>
     public static Func<string, CancellationToken, Task<AirportGroundLayout?>> AppLayouts { get; } =
         (airportId, ct) => SharedDownloader.Value.GetLayoutAsync(airportId, ct);
+
+    /// <summary>Gets the app's vNAS ground-map source: the shared <see cref="AirportLayoutDownloader"/>'s cache, else vNAS.</summary>
+    public static Func<string, CancellationToken, Task<HttpCacheResult?>> AppGeoJson { get; } =
+        async (airportId, ct) => await SharedDownloader.Value.FetchGeoJsonAsync(airportId, ct).ConfigureAwait(false);
 
     /// <summary>Gets the latest run, finished once its result is applied or dropped. Tests await it.</summary>
     public Task Recomputed { get; private set; } = Task.CompletedTask;
@@ -247,10 +275,13 @@ public sealed partial class ScenarioValidationViewModel(
     private async Task RunAsync(string json, IReadOnlySet<string>? positionIds, ArtccConfigRoot? artccConfig, int generation)
     {
         IReadOnlyList<ScenarioEditIssue> issues;
+        string? runIssue;
         CancellationToken ct = _cts.Token;
         try
         {
             issues = await Task.Run(() => CheckAsync(json, positionIds, artccConfig, ct), ct).ConfigureAwait(false);
+            bool notLoaded = issues.Any(i => (i.Field == ScenarioEditFields.Scenario) && (i.Message == ScenarioEditChecks.NavdataNotLoadedText));
+            runIssue = notLoaded ? ScenarioEditChecks.NavdataNotLoadedText : null;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -274,6 +305,7 @@ public sealed partial class ScenarioValidationViewModel(
                     $"The live checks failed: {ex.Message}"
                 ),
             ];
+            runIssue = issues[0].Message;
         }
 
         // A session closed while the checks ran posts nothing; one closed after this check is dropped by Apply.
@@ -282,7 +314,7 @@ public sealed partial class ScenarioValidationViewModel(
             return;
         }
 
-        await PostAsync(() => Apply(issues, generation)).ConfigureAwait(false);
+        await PostAsync(() => Apply(issues, runIssue, generation)).ConfigureAwait(false);
     }
 
     private async Task<IReadOnlyList<ScenarioEditIssue>> CheckAsync(
@@ -294,17 +326,24 @@ public sealed partial class ScenarioValidationViewModel(
     {
         Scenario scenario = ScenarioDocument.Read(json).Scenario;
         IAirportGroundData? layouts = null;
+        IReadOnlyDictionary<string, GroundMapCheckResult>? groundMaps = null;
         if (_isNavDataLoaded())
         {
-            layouts = await FetchLayoutsAsync(scenario, ct).ConfigureAwait(false);
+            IReadOnlyList<string> mapRequired = ScenarioResourceManifest.FromJson(json).MapRequiredAirportIds;
+            Task<IAirportGroundData> fetchingLayouts = FetchLayoutsAsync(scenario, mapRequired, ct);
+            Task<IReadOnlyDictionary<string, GroundMapCheckResult>?> fetchingMaps = FetchGroundMapsAsync(mapRequired, ct);
+            await Task.WhenAll(fetchingLayouts, fetchingMaps).ConfigureAwait(false);
+            layouts = await fetchingLayouts.ConfigureAwait(false);
+            groundMaps = await fetchingMaps.ConfigureAwait(false);
         }
 
         ct.ThrowIfCancellationRequested();
-        return ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(_isNavDataLoaded, positionIds, layouts, artccConfig));
+        return ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(_isNavDataLoaded, positionIds, layouts, artccConfig, groundMaps));
     }
 
-    // The layouts of every airport an aircraft with a TAXI preset may start at, each fetched once per session.
-    private async Task<IAirportGroundData> FetchLayoutsAsync(Scenario scenario, CancellationToken ct)
+    // The layouts of every airport an aircraft with a TAXI preset may start at and of every map-required airport, each
+    // fetched once per session, concurrently.
+    private async Task<IAirportGroundData> FetchLayoutsAsync(Scenario scenario, IReadOnlyList<string> mapRequired, CancellationToken ct)
     {
         string[] airports =
         [
@@ -312,17 +351,62 @@ public sealed partial class ScenarioValidationViewModel(
                 .Aircraft.Where(a => a.PresetCommands.Any(p => p.Command.Contains("TAXI", StringComparison.OrdinalIgnoreCase)))
                 .SelectMany(a => new[] { a.AirportId, scenario.PrimaryAirportId, a.FlightPlan?.Departure, a.FlightPlan?.Destination })
                 .OfType<string>()
+                .Concat(mapRequired)
                 .Where(id => !string.IsNullOrWhiteSpace(id))
                 .Select(KeyOf)
                 .Distinct(StringComparer.Ordinal),
         ];
+        AirportGroundLayout?[] layouts = await Task.WhenAll(airports.Select(a => _layouts.GetOrAdd(a, id => Once(() => FetchOneAsync(id, ct))).Value))
+            .ConfigureAwait(false);
         var fetched = new Dictionary<string, AirportGroundLayout?>(StringComparer.Ordinal);
-        foreach (string airport in airports)
+        for (int i = 0; i < airports.Length; i++)
         {
-            fetched[airport] = await _layouts.GetOrAdd(airport, id => FetchOneAsync(id, ct)).ConfigureAwait(false);
+            fetched[airports[i]] = layouts[i];
         }
 
         return new FetchedLayouts(fetched);
+    }
+
+    // The vNAS ground-map check of every map-required airport, each fetched once per session, concurrently; null when no
+    // airport's map was fetched.
+    private async Task<IReadOnlyDictionary<string, GroundMapCheckResult>?> FetchGroundMapsAsync(
+        IReadOnlyList<string> mapRequired,
+        CancellationToken ct
+    )
+    {
+        string[] airports = [.. mapRequired.Where(id => !string.IsNullOrWhiteSpace(id)).Select(KeyOf).Distinct(StringComparer.Ordinal)];
+        GroundMapCheckResult?[] results = await Task.WhenAll(
+                airports.Select(a => _groundMaps.GetOrAdd(a, id => Once(() => CheckGroundMapAsync(id, ct))).Value)
+            )
+            .ConfigureAwait(false);
+        var maps = new Dictionary<string, GroundMapCheckResult>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < airports.Length; i++)
+        {
+            if (results[i] is { } result)
+            {
+                maps[airports[i]] = result;
+            }
+        }
+
+        return (maps.Count == 0) ? null : maps;
+    }
+
+    private async Task<GroundMapCheckResult?> CheckGroundMapAsync(string airportId, CancellationToken ct)
+    {
+        try
+        {
+            HttpCacheResult? fetched = await _fetchGeoJson(airportId, ct).ConfigureAwait(false);
+            return (fetched is { } result) ? GroundMapCheck.Check(airportId, result) : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            if (Log.IsEnabled(LogLevel.Warning))
+            {
+                Log.LogWarning(ex, "Scenario editor: fetching the ground map of {AirportId} failed; its ground-map checks are not run", airportId);
+            }
+
+            return new GroundMapCheckResult(airportId, GroundMapOutcome.FetchFailed, Error: null, Issues: [], Exception: null);
+        }
     }
 
     private async Task<AirportGroundLayout?> FetchOneAsync(string airportId, CancellationToken ct)
@@ -344,14 +428,18 @@ public sealed partial class ScenarioValidationViewModel(
 
     private static string KeyOf(string airportId) => AirportLayoutDownloader.ToFaaCode(airportId.Trim()).ToUpperInvariant();
 
-    private void Apply(IReadOnlyList<ScenarioEditIssue> issues, int generation)
+    // A fetch started by the first caller only; every other caller awaits that one.
+    private static Lazy<Task<T>> Once<T>(Func<Task<T>> fetch) => new(fetch, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    // Applies a run: its findings, and its run-level status (navdata not loaded, the checks failed) as the status-bar text.
+    private void Apply(IReadOnlyList<ScenarioEditIssue> issues, string? runIssue, int generation)
     {
         if (_disposed || (generation != _generation))
         {
             return;
         }
 
-        ScenarioIssue = issues.FirstOrDefault(i => i.Field == ScenarioEditFields.Scenario)?.Message;
+        ScenarioIssue = runIssue;
         Findings = ScenarioFindingRow.ListOf(issues);
         Issues = issues;
     }

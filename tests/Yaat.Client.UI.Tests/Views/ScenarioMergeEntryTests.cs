@@ -313,6 +313,7 @@ public class ScenarioMergeEntryTests
                 () => NavigationDatabase.InstanceOrNull is not null,
                 merge.ViewModel.Pickers.CheckedPositionIds,
                 null,
+                null,
                 null
             );
             IReadOnlyList<ScenarioEditIssue> findings = ScenarioMergeViewModel.CheckMerged(merge.ViewModel.Request, merged, inputs);
@@ -354,6 +355,7 @@ public class ScenarioMergeEntryTests
             var inputs = new ScenarioEditInputs(
                 () => NavigationDatabase.InstanceOrNull is not null,
                 merge.ViewModel.Pickers.CheckedPositionIds,
+                null,
                 null,
                 null
             );
@@ -587,7 +589,7 @@ public class ScenarioMergeEntryTests
                     DownloadVideoMaps = (_, _, _) => Task.FromResult<VideoMapData?>(null),
                 },
             _ => picker,
-            NoLayouts,
+            NoMaps(),
             Task.CompletedTask
         );
     }
@@ -605,7 +607,7 @@ public class ScenarioMergeEntryTests
             Store = store,
             Configs = configs,
         };
-        return new ScenarioMergedAircraftServices(browser, NoLayouts, Task.CompletedTask);
+        return new ScenarioMergedAircraftServices(browser, NoMaps(), Task.CompletedTask);
     }
 
     private static ArtccConfigSource Configs() => Configs(new ZoaOnlyHandler(ZoaSnapshot()));
@@ -616,6 +618,10 @@ public class ScenarioMergeEntryTests
         new(new HttpClient(handler), YaatPaths.Combine("scenario-merge-entry-tests", Guid.NewGuid().ToString("N"), "artcc"), () => DateTime.UtcNow);
 
     private static Task<AirportGroundLayout?> NoLayouts(string airportId, CancellationToken ct) => Task.FromResult<AirportGroundLayout?>(null);
+
+    private static Task<HttpCacheResult?> NoGeoJson(string airportId, CancellationToken ct) => Task.FromResult<HttpCacheResult?>(null);
+
+    private static ScenarioMapSources NoMaps() => new(NoLayouts, NoGeoJson);
 
     private static async Task<DownloadReport> NeverFinishes(string artccId, IProgress<DownloadProgress> progress, CancellationToken ct)
     {

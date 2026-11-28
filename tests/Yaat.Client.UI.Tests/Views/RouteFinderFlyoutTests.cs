@@ -14,6 +14,7 @@ using Yaat.Client.Views.Authoring;
 using Yaat.Sim;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Authoring.Routes;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Testing;
@@ -253,12 +254,16 @@ public class RouteFinderFlyoutTests
                     RouteFinding = routeFinding,
                 },
             _ => new FakeFilePickerService(),
-            NoLayouts,
+            NoMaps(),
             Task.CompletedTask
         );
     }
 
     private static Task<AirportGroundLayout?> NoLayouts(string airportId, CancellationToken ct) => Task.FromResult<AirportGroundLayout?>(null);
+
+    private static Task<HttpCacheResult?> NoGeoJson(string airportId, CancellationToken ct) => Task.FromResult<HttpCacheResult?>(null);
+
+    private static ScenarioMapSources NoMaps() => new(NoLayouts, NoGeoJson);
 
     private static async Task<DownloadReport> NeverFinishes(string artccId, IProgress<DownloadProgress> progress, CancellationToken ct)
     {

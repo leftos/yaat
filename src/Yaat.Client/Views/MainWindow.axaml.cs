@@ -3618,7 +3618,7 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
             vm.Preferences,
             prompts => ScenarioBrowserServices.ForApp(vm.Preferences, prompts, access).WithRoom(vm),
             FilePickerFactory.Create,
-            ScenarioValidationViewModel.AppLayouts,
+            ScenarioMapSources.App,
             vm.NavDataInitialization
         );
 

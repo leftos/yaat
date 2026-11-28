@@ -17,6 +17,7 @@ using Yaat.Client.ViewModels.Authoring;
 using Yaat.Client.Views.Authoring;
 using Yaat.Sim;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 
@@ -1075,7 +1076,11 @@ public sealed class ScenarioMergeWindowTests
         {
             Configs = configs,
         };
-        return new(browser, (_, _) => Task.FromResult<AirportGroundLayout?>(null), Task.CompletedTask);
+        return new(
+            browser,
+            new ScenarioMapSources((_, _) => Task.FromResult<AirportGroundLayout?>(null), (_, _) => Task.FromResult<HttpCacheResult?>(null)),
+            Task.CompletedTask
+        );
     }
 
     // Shows the Aircraft tab and selects the aircraft's line, with the window's merged-aircraft services given.

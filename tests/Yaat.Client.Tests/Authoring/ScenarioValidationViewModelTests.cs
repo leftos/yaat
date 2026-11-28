@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Xunit;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Sim.Authoring;
@@ -15,6 +16,9 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
 {
     // Every await on a run's hang guard: it fires only on a hang, never as a time assertion.
     private static readonly TimeSpan HangGuard = TimeSpan.FromMinutes(5);
+
+    // vNAS's answer for an airport it has no ground map for.
+    private static readonly HttpCacheResult NoMap = new(Content: null, NotFound: true, RefreshFailed: false);
 
     private readonly ScenarioEditorFixture _fx = new();
 
@@ -113,7 +117,7 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
         var inside = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
         int reads = 0;
-        var validation = new ScenarioValidationViewModel(session, _fx.Ui.Post, IsLoaded, ScenarioEditorFixture.NoLayouts, Task.CompletedTask);
+        var validation = new ScenarioValidationViewModel(session, _fx.Ui.Post, IsLoaded, ScenarioEditorFixture.NoMaps(), Task.CompletedTask);
 
         validation.Recompute();
         await inside.Task.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
@@ -149,7 +153,10 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
             session,
             _fx.Ui.Post,
             () => true,
-            (airportId, _) => (airportId == "AAA") ? gate.Task : Task.FromResult<AirportGroundLayout?>(null),
+            new ScenarioMapSources(
+                (airportId, _) => (airportId == "AAA") ? gate.Task : Task.FromResult<AirportGroundLayout?>(null),
+                ScenarioEditorFixture.NoGeoJson
+            ),
             Task.CompletedTask
         );
 
@@ -186,7 +193,7 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
             session,
             _fx.Ui.Post,
             () => Volatile.Read(ref loaded),
-            ScenarioEditorFixture.NoLayouts,
+            ScenarioEditorFixture.NoMaps(),
             ready.Task
         );
         validation.Recompute();
@@ -210,7 +217,7 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
         _fx.AddCopy("L1", "Lima", TwoAircraft("UAL2", parking: null));
         var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         var ready = new TaskCompletionSource();
-        var validation = new ScenarioValidationViewModel(session, _fx.Ui.Post, () => false, ScenarioEditorFixture.NoLayouts, ready.Task);
+        var validation = new ScenarioValidationViewModel(session, _fx.Ui.Post, () => false, ScenarioEditorFixture.NoMaps(), ready.Task);
         validation.Recompute();
         await _fx.Ui.Run(validation.Recomputed.WaitAsync(HangGuard, TestContext.Current.CancellationToken));
         Task lastRun = validation.Recomputed;
@@ -283,6 +290,160 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
         Assert.Equal(ScenarioEditIssueSeverity.NotChecked, withoutConfig.Severity);
     }
 
+    [Fact]
+    public async Task Check_FetchesEveryMapRequiredAirport_Once()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
+        _fx.AddCopy("L1", "Lima", "\"primaryAirportId\": \"SFO\", " + TwoAircraft("UAL2", "GA7"));
+        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var fetches = new ConcurrentQueue<string>();
+        using var validation = new ScenarioValidationViewModel(
+            session,
+            _fx.Ui.Post,
+            () => true,
+            new ScenarioMapSources(
+                ScenarioEditorFixture.NoLayouts,
+                (airportId, _) =>
+                {
+                    fetches.Enqueue(airportId);
+                    return Task.FromResult<HttpCacheResult?>(NoMap);
+                }
+            ),
+            Task.CompletedTask
+        );
+
+        validation.Recompute();
+        await _fx.Ui.Run(validation.Recomputed.WaitAsync(HangGuard, TestContext.Current.CancellationToken));
+        validation.Recompute();
+        await _fx.Ui.Run(validation.Recomputed.WaitAsync(HangGuard, TestContext.Current.CancellationToken));
+
+        Assert.Equal(["OAK", "SFO"], fetches.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Check_NoMapForThePrimaryAirport_ShowsTheWarning()
+    {
+        using ScenarioValidationViewModel validation = await CheckPrimaryOakAsync((_, _) => Task.FromResult<HttpCacheResult?>(NoMap));
+
+        ScenarioFindingRow row = Assert.Single(validation.Findings, f => f.Field == ScenarioEditFields.PrimaryAirport);
+        Assert.Equal(ScenarioEditIssueSeverity.Warning, row.Severity);
+        Assert.Equal("vNAS has no ground map for OAK. YAAT can't park or taxi aircraft there; only runway spawns work.", row.Message);
+    }
+
+    [Fact]
+    public async Task Check_GeoJsonFetchThrows_IsNotChecked()
+    {
+        using ScenarioValidationViewModel validation = await CheckPrimaryOakAsync((_, _) => throw new HttpRequestException("offline"));
+
+        ScenarioEditIssue issue = Assert.Single(validation.Issues, i => i.Field == ScenarioEditFields.PrimaryAirport);
+        Assert.Equal(ScenarioEditIssueSeverity.NotChecked, issue.Severity);
+        Assert.Equal("Not checked: the ground map for OAK could not be fetched.", issue.Message);
+    }
+
+    [Fact]
+    public async Task GroundMapFinding_DoesNotReplaceTheStatusBarText()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
+        _fx.AddCopy("L1", "Lima", "\"primaryAirportId\": \"SFO\", " + TwoAircraft("UAL2", "GA7"));
+        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        using var validation = new ScenarioValidationViewModel(
+            session,
+            _fx.Ui.Post,
+            () => true,
+            new ScenarioMapSources(
+                ScenarioEditorFixture.NoLayouts,
+                (airportId, _) => Task.FromResult<HttpCacheResult?>((airportId == "OAK") ? NoMap : null)
+            ),
+            Task.CompletedTask
+        );
+
+        validation.Recompute();
+        await _fx.Ui.Run(validation.Recomputed.WaitAsync(HangGuard, TestContext.Current.CancellationToken));
+
+        ScenarioEditIssue issue = Assert.Single(validation.Issues, i => i.Field == ScenarioEditFields.Scenario);
+        Assert.StartsWith("vNAS has no ground map for OAK.", issue.Message, StringComparison.Ordinal);
+        Assert.Contains(validation.Findings, f => f.Message == issue.Message);
+        Assert.Null(validation.ScenarioIssue);
+    }
+
+    [Fact]
+    public async Task Check_ParkingAircraftWithoutTaxi_FetchesItsAirportsLayout()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
+        _fx.AddCopy("L1", "Lima", TwoAircraft("UAL2", "GA7"));
+        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var requested = new ConcurrentQueue<string>();
+        using var validation = new ScenarioValidationViewModel(
+            session,
+            _fx.Ui.Post,
+            () => true,
+            new ScenarioMapSources(
+                (airportId, _) =>
+                {
+                    requested.Enqueue(airportId);
+                    return Task.FromResult<AirportGroundLayout?>(null);
+                },
+                ScenarioEditorFixture.NoGeoJson
+            ),
+            Task.CompletedTask
+        );
+
+        validation.Recompute();
+        await _fx.Ui.Run(validation.Recomputed.WaitAsync(HangGuard, TestContext.Current.CancellationToken));
+
+        Assert.Equal(["OAK"], requested);
+    }
+
+    // Two runs whose fetch of OAK's ground map overlaps: the first run's fetch holds until the second run has had time to
+    // reach the same airport, so a cache that lets both start a fetch counts two. With the cache sharing one fetch, the
+    // second run waits on the first's and the count is one whatever the timing.
+    [Fact]
+    public async Task TwoRacingRuns_FetchEachAirportOnce()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
+        _fx.AddCopy("L1", "Lima", TwoAircraft("UAL2", "GA7"));
+        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondFetch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        int fetches = 0;
+        using var validation = new ScenarioValidationViewModel(
+            session,
+            _fx.Ui.Post,
+            () => true,
+            new ScenarioMapSources(ScenarioEditorFixture.NoLayouts, Fetch),
+            Task.CompletedTask
+        );
+
+        validation.Recompute();
+        Task first = validation.Recomputed;
+        await entered.Task.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
+        validation.Recompute();
+        // Grace for the second run to reach the fetch; it is never a time assertion: the count is checked after both runs end.
+        await Task.WhenAny(secondFetch.Task, Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+        release.Set();
+        await _fx.Ui.Run(validation.Recomputed.WaitAsync(HangGuard, TestContext.Current.CancellationToken));
+        await _fx.Ui.Run(first.WaitAsync(HangGuard, TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, Volatile.Read(ref fetches));
+
+        Task<HttpCacheResult?> Fetch(string airportId, CancellationToken ct)
+        {
+            int count = Interlocked.Increment(ref fetches);
+            if (count == 1)
+            {
+                entered.SetResult();
+                Assert.True(release.Wait(HangGuard), "Hung: the test never released the first fetch.");
+            }
+            else
+            {
+                secondFetch.TrySetResult();
+            }
+
+            return Task.FromResult<HttpCacheResult?>(NoMap);
+        }
+    }
+
     // Two aircraft: AAL1 airborne at a fix, and a Parking start at OAK with the given callsign and stand (none when null).
     private static string TwoAircraft(string secondCallsign, string? parking)
     {
@@ -304,6 +465,24 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
         + "\"startingConditions\": {\"type\": \"Parking\", \"parking\": \"GA7\"}, "
         + "\"presetCommands\": [{\"id\": \"01KTAXI\", \"command\": \"TAXI B\", \"timeOffset\": 0}]}"
         + "]";
+
+    // One run of the checks on a copy whose primary airport, OAK, is its parked aircraft's airport, maps from the given source.
+    private async Task<ScenarioValidationViewModel> CheckPrimaryOakAsync(Func<string, CancellationToken, Task<HttpCacheResult?>> fetchGeoJson)
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
+        _fx.AddCopy("L1", "Lima", "\"primaryAirportId\": \"OAK\", " + TwoAircraft("UAL2", "GA7"));
+        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var validation = new ScenarioValidationViewModel(
+            session,
+            _fx.Ui.Post,
+            () => true,
+            new ScenarioMapSources(ScenarioEditorFixture.NoLayouts, fetchGeoJson),
+            Task.CompletedTask
+        );
+        validation.Recompute();
+        await _fx.Ui.Run(validation.Recomputed.WaitAsync(HangGuard, TestContext.Current.CancellationToken));
+        return validation;
+    }
 
     // The editor on a copy of the aircraft, its first runs settled.
     private async Task<ScenarioEditorViewModel> OpenAsync(string aircraft)

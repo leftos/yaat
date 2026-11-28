@@ -9,6 +9,7 @@ using Yaat.Client.ViewModels.Authoring;
 using Yaat.Client.Views.Authoring;
 using Yaat.Sim;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.UI.Tests.Views;
@@ -265,7 +266,7 @@ public class ScenarioEditorTestInRoomTests
                 };
             },
             _ => new FakeFilePickerService(),
-            NoLayouts,
+            NoMaps(),
             Task.CompletedTask
         );
         return (window, yes, calls);
@@ -301,6 +302,10 @@ public class ScenarioEditorTestInRoomTests
     }
 
     private static Task<AirportGroundLayout?> NoLayouts(string airportId, CancellationToken ct) => Task.FromResult<AirportGroundLayout?>(null);
+
+    private static Task<HttpCacheResult?> NoGeoJson(string airportId, CancellationToken ct) => Task.FromResult<HttpCacheResult?>(null);
+
+    private static ScenarioMapSources NoMaps() => new(NoLayouts, NoGeoJson);
 
     private static async Task<DownloadReport> NeverFinishes(string artccId, IProgress<DownloadProgress> progress, CancellationToken ct)
     {

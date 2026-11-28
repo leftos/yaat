@@ -10,6 +10,7 @@
 - The Scenario Editor picks an aircraft's parking stand by clicking it on the airport map, no room needed.
 - The Scenario Editor's preset and trigger command boxes suggest commands as you type and show the command's signature; Tab accepts a suggestion.
 - The Scenario Editor's live checks also flag unknown types, airline-fleet mismatches, held departures, missing ARWY triggers, unrecognised ratings, unprefixed names and generator range errors.
+- The Scenario Editor's live checks flag an airport vNAS has no ground map for, and a parking spot that isn't on its airport's map.
 - The Scenario Editor's status bar counts its live-check findings by severity; click it for the full list and jump to any finding's field.
 - The Scenario Editor's Apply Route stamps a route onto an aircraft, or refreshes the selected aircraft's callsigns and routes in one undo step, showing warnings.
 - The Scenario Editor's route composer writes a clicked point as an FRD off a VOR/DME, VORTAC or TACAN within its service volume, else as a lat/lon point.

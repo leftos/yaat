@@ -10,6 +10,7 @@ using Yaat.Client.ViewModels.Authoring;
 using Yaat.Client.Views.Authoring;
 using Yaat.Sim;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.UI.Tests.Views;
@@ -236,13 +237,17 @@ public class ScenarioBrowserFacilityFilterViewTests
             preferences,
             prompts => ScenarioBrowserServices.ForApp(preferences, prompts, new StubAccess(artccs)) with { Store = store, Download = download },
             _ => new FakeFilePickerService(),
-            NoLayouts,
+            NoMaps(),
             Task.CompletedTask
         );
     }
 
     // The editor's layout source: no map for any airport, so no test reaches the network for one.
     private static Task<AirportGroundLayout?> NoLayouts(string airportId, CancellationToken ct) => Task.FromResult<AirportGroundLayout?>(null);
+
+    private static Task<HttpCacheResult?> NoGeoJson(string airportId, CancellationToken ct) => Task.FromResult<HttpCacheResult?>(null);
+
+    private static ScenarioMapSources NoMaps() => new(NoLayouts, NoGeoJson);
 
     // A download that changes nothing, so a Refresh only re-reads the store.
     private static Task<DownloadReport> NothingDownloaded(string artccId, IProgress<DownloadProgress> progress, CancellationToken ct) =>

@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Data;
-using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.ViewModels.Authoring;
 
@@ -39,7 +38,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
 
     private readonly ScenarioBrowserViewModel _browser;
     private readonly ScenarioBrowserServices _services;
-    private readonly Func<string, CancellationToken, Task<AirportGroundLayout?>> _layouts;
+    private readonly ScenarioMapSources _maps;
     private readonly Task _navDataReady;
     private readonly Func<UnsavedOpenCopy?> _unsavedCopy;
     private readonly Func<string, string, Task<bool>> _replaceGuard;
@@ -72,21 +71,16 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     /// <summary>Initializes a new instance of the <see cref="ScenarioEditorViewModel"/> class over a browser.</summary>
     /// <param name="browser">The browser whose opens and deletes it follows, and whose UnsavedCopy hook it answers.</param>
     /// <param name="services">The browser's services: the store, the prompts, the pickers' config source and the post.</param>
-    /// <param name="layouts">
-    /// The airport ground layouts the live validation routes TAXI presets on: the app's
-    /// <see cref="ScenarioValidationViewModel.AppLayouts"/>, a test's committed layouts or none.
+    /// <param name="maps">
+    /// The airport ground layouts the live validation routes TAXI presets on and the vNAS ground maps it checks: the app's
+    /// <see cref="ScenarioMapSources.App"/>, a test's committed layouts or none.
     /// </param>
     /// <param name="navDataReady">The startup navdata load; the live validation runs the checks again once it ends.</param>
-    public ScenarioEditorViewModel(
-        ScenarioBrowserViewModel browser,
-        ScenarioBrowserServices services,
-        Func<string, CancellationToken, Task<AirportGroundLayout?>> layouts,
-        Task navDataReady
-    )
+    public ScenarioEditorViewModel(ScenarioBrowserViewModel browser, ScenarioBrowserServices services, ScenarioMapSources maps, Task navDataReady)
     {
         _browser = browser ?? throw new ArgumentNullException(nameof(browser));
         _services = services ?? throw new ArgumentNullException(nameof(services));
-        _layouts = layouts ?? throw new ArgumentNullException(nameof(layouts));
+        _maps = maps ?? throw new ArgumentNullException(nameof(maps));
         _navDataReady = navDataReady ?? throw new ArgumentNullException(nameof(navDataReady));
         _unsavedCopy = UnsavedCopy;
         _replaceGuard = ConfirmReplaceAsync;
@@ -144,7 +138,10 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         }
     }
 
-    /// <summary>Gets the live validation's scenario-level finding (navdata not loaded), for the status bar; null for none.</summary>
+    /// <summary>
+    /// Gets the live validation's run-level status (navdata not loaded, or the live checks failed), for the status bar; null for
+    /// none. Scenario-level findings show in the Checks list instead.
+    /// </summary>
     public string? ValidationStatusText => Validation?.ScenarioIssue;
 
     /// <summary>
@@ -409,7 +406,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
             session,
             _services.Post,
             () => NavigationDatabase.InstanceOrNull is not null,
-            _layouts,
+            _maps,
             _navDataReady
         );
         session.DocumentReplaced += OnDocumentReplaced;

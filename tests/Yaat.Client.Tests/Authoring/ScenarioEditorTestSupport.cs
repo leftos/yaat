@@ -61,6 +61,12 @@ internal sealed class ScenarioEditorFixture : IDisposable
     /// <summary>A layout source with no map for any airport, so no test fetches one.</summary>
     public static Task<AirportGroundLayout?> NoLayouts(string airportId, CancellationToken ct) => Task.FromResult<AirportGroundLayout?>(null);
 
+    /// <summary>A ground-map source that fetches nothing, so no test fetches a vNAS map and the ground-map checks stay silent.</summary>
+    public static Task<HttpCacheResult?> NoGeoJson(string airportId, CancellationToken ct) => Task.FromResult<HttpCacheResult?>(null);
+
+    /// <summary>Map sources with no layout and no ground map for any airport.</summary>
+    public static ScenarioMapSources NoMaps() => new(NoLayouts, NoGeoJson);
+
     /// <summary>Find Route over no source but a route history with no endpoint, so no test reaches the network.</summary>
     public static RouteFindingServices NoRouteFinding() =>
         new(new HttpClient(new StubArtccHandler(_ => null)), RouteFindingServices.NoEndpoint, () => []);
@@ -179,7 +185,7 @@ internal sealed class ScenarioEditorFixture : IDisposable
     /// <summary>Another editor over a browser; disposed with the fixture, before the browser.</summary>
     public ScenarioEditorViewModel NewEditor(ScenarioBrowserViewModel browser, ScenarioBrowserServices? services = null)
     {
-        var editor = new ScenarioEditorViewModel(browser, services ?? Services(), NoLayouts, Task.CompletedTask);
+        var editor = new ScenarioEditorViewModel(browser, services ?? Services(), NoMaps(), Task.CompletedTask);
         _owned.Insert(0, editor);
         return editor;
     }

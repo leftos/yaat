@@ -634,7 +634,7 @@ public sealed class ScenarioMergedAircraftTests : IDisposable
     private static ScenarioMergeAircraftLineViewModel Line(ScenarioMergeViewModel vm, string key) =>
         Assert.Single(vm.AircraftLines, line => line.ItemKey == key);
 
-    private ScenarioMergedAircraftServices Services() => new(_fx.Services(), ScenarioEditorFixture.NoLayouts, Task.CompletedTask);
+    private ScenarioMergedAircraftServices Services() => new(_fx.Services(), ScenarioEditorFixture.NoMaps(), Task.CompletedTask);
 
     private ScenarioMergedAircraftViewModel KeepSpawnDelay(ScenarioMergeViewModel vm, string key, int delay)
     {

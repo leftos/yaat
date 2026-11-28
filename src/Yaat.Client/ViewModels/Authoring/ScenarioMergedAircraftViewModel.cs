@@ -3,19 +3,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Data;
-using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.ViewModels.Authoring;
 
 /// <summary>What the MERGED AIRCRAFT editor works through.</summary>
 /// <param name="Browser">What the Scenario Editor's aircraft view works through: preferences, clock, ids and the UI-thread post.</param>
-/// <param name="FetchLayout">Fetches an airport's ground layout for the live checks; null when it has none.</param>
+/// <param name="Maps">Where the live checks get an airport's ground layout and its vNAS ground map from.</param>
 /// <param name="NavDataReady">The startup navdata load the live checks run again after.</param>
-public sealed record ScenarioMergedAircraftServices(
-    ScenarioBrowserServices Browser,
-    Func<string, CancellationToken, Task<AirportGroundLayout?>> FetchLayout,
-    Task NavDataReady
-);
+public sealed record ScenarioMergedAircraftServices(ScenarioBrowserServices Browser, ScenarioMapSources Maps, Task NavDataReady);
 
 /// <summary>Where the MERGED AIRCRAFT editor opens.</summary>
 /// <param name="ItemKey">The aircraft line's key.</param>
@@ -68,7 +63,7 @@ public sealed partial class ScenarioMergedAircraftViewModel : ObservableObject, 
             Session,
             services.Browser.Post,
             () => NavigationDatabase.InstanceOrNull is not null,
-            services.FetchLayout,
+            services.Maps,
             services.NavDataReady
         );
         Aircraft.Edited += OnEdited;

@@ -838,12 +838,16 @@ public sealed class ApplyRouteWindowTests : IDisposable
                     Routes = _library,
                 },
             _ => new FakeFilePickerService(),
-            NoLayouts,
+            NoMaps(),
             Task.CompletedTask
         );
     }
 
     private static Task<AirportGroundLayout?> NoLayouts(string airportId, CancellationToken ct) => Task.FromResult<AirportGroundLayout?>(null);
+
+    private static Task<HttpCacheResult?> NoGeoJson(string airportId, CancellationToken ct) => Task.FromResult<HttpCacheResult?>(null);
+
+    private static ScenarioMapSources NoMaps() => new(NoLayouts, NoGeoJson);
 
     private static async Task<DownloadReport> NeverFinishes(string artccId, IProgress<DownloadProgress> progress, CancellationToken ct)
     {

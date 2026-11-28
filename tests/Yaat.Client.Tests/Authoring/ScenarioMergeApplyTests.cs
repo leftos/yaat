@@ -345,7 +345,7 @@ public sealed class ScenarioMergeApplyTests : IDisposable
             _ => Task.CompletedTask
         );
         ScenarioMergeRowViewModel row = vm.Rows[0];
-        var services = new ScenarioMergedAircraftServices(_fx.Services(), ScenarioEditorFixture.NoLayouts, Task.CompletedTask);
+        var services = new ScenarioMergedAircraftServices(_fx.Services(), ScenarioEditorFixture.NoMaps(), Task.CompletedTask);
         string itemKey = vm.AircraftLines[0].ItemKey;
         Assert.True(vm.NextClashCommand.CanExecute(null));
 

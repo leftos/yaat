@@ -1,6 +1,7 @@
 using Xunit;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Scenarios;
 
@@ -146,7 +147,7 @@ public sealed class ScenarioEditChecksTests
         IReadOnlyList<ScenarioEditIssue> withCatalog = ScenarioEditChecks.Run(scenario, Inputs(scenario, null));
         IReadOnlyList<ScenarioEditIssue> withoutCatalog = ScenarioEditChecks.Run(
             scenario,
-            new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null)
+            new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null, null)
         );
 
         ScenarioEditIssue issue = Assert.Single(withCatalog, i => (i.AircraftId == aircraft.Id) && (i.Field == ScenarioEditFields.AutoTrackPosition));
@@ -253,7 +254,7 @@ public sealed class ScenarioEditChecksTests
     {
         Scenario scenario = Read(Example(Oak4));
 
-        IReadOnlyList<ScenarioEditIssue> issues = ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(() => false, null, Layouts, null));
+        IReadOnlyList<ScenarioEditIssue> issues = ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(() => false, null, Layouts, null, null));
 
         ScenarioEditIssue issue = Assert.Single(issues);
         Assert.Null(issue.AircraftId);
@@ -776,8 +777,113 @@ public sealed class ScenarioEditChecksTests
         Assert.True(ScenarioEditIssueSeverity.Info < ScenarioEditIssueSeverity.NotChecked);
     }
 
+    [Fact]
+    public void GroundMaps_Null_SkipsBothRules()
+    {
+        Scenario scenario = SfoParked("ZZ99");
+        Assert.Contains(GroundMapFindings(scenario, Map("SFO", GroundMapOutcome.NoMap)), i => i.Field == ScenarioEditFields.PrimaryAirport);
+        Assert.Contains(GroundMapFindings(scenario, Map("SFO", GroundMapOutcome.Ok)), i => i.Field == ScenarioEditFields.Parking);
+
+        IReadOnlyList<ScenarioEditIssue> issues = ScenarioEditChecks.Run(scenario, MapInputs(Layouts, null));
+
+        Assert.DoesNotContain(issues, i => i.Message.Contains("ground map", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void NoMapForThePrimaryAirport_WarnsOnPrimaryAirport()
+    {
+        Scenario scenario = SfoParked("D1");
+        scenario.PrimaryAirportId = "KSFO";
+
+        ScenarioEditIssue issue = Assert.Single(GroundMapFindings(scenario, Map("SFO", GroundMapOutcome.NoMap)));
+
+        Assert.Equal(ScenarioEditIssueSeverity.Warning, issue.Severity);
+        Assert.Null(issue.AircraftId);
+        Assert.Equal(ScenarioEditFields.PrimaryAirport, issue.Field);
+        Assert.Equal("vNAS has no ground map for SFO. YAAT can't park or taxi aircraft there; only runway spawns work.", issue.Message);
+    }
+
+    [Fact]
+    public void NoMapForAnotherAirport_WarnsOnTheScenario()
+    {
+        Scenario scenario = SfoParked("D1");
+
+        ScenarioEditIssue issue = Assert.Single(GroundMapFindings(scenario, Map("SFO", GroundMapOutcome.Ok), Map("OAK", GroundMapOutcome.NoMap)));
+
+        Assert.Equal(ScenarioEditIssueSeverity.Warning, issue.Severity);
+        Assert.Equal(ScenarioEditFields.Scenario, issue.Field);
+        Assert.Equal("vNAS has no ground map for OAK. YAAT can't park or taxi aircraft there; only runway spawns work.", issue.Message);
+    }
+
+    [Fact]
+    public void FetchFailedAndParseFailed_AreNotChecked()
+    {
+        Scenario scenario = SfoParked("D1");
+        GroundMapCheckResult unreadable = new("OAK", GroundMapOutcome.ParseFailed, "JsonException: bad map", [], null);
+
+        ScenarioEditIssue[] issues = GroundMapFindings(scenario, Map("SFO", GroundMapOutcome.FetchFailed), unreadable);
+
+        Assert.Equal(
+            [
+                (
+                    ScenarioEditIssueSeverity.NotChecked,
+                    ScenarioEditFields.PrimaryAirport,
+                    "Not checked: the ground map for SFO could not be fetched."
+                ),
+                (
+                    ScenarioEditIssueSeverity.NotChecked,
+                    ScenarioEditFields.Scenario,
+                    "Not checked: the ground map for OAK could not be read (JsonException: bad map)."
+                ),
+            ],
+            issues.Select(i => (i.Severity, i.Field, i.Message))
+        );
+    }
+
+    [Fact]
+    public void ParkingSpotNotOnTheMap_Warns()
+    {
+        Scenario scenario = SfoParked("ZZ99");
+
+        ScenarioEditIssue issue = Assert.Single(GroundMapFindings(scenario, Map("SFO", GroundMapOutcome.Ok)));
+
+        Assert.Equal(ScenarioEditIssueSeverity.Warning, issue.Severity);
+        Assert.Equal(scenario.Aircraft[0].Id, issue.AircraftId);
+        Assert.Equal(ScenarioEditFields.Parking, issue.Field);
+        Assert.Equal("Parking spot \"ZZ99\" isn't on the vNAS ground map for SFO; YAAT may not be able to place this aircraft.", issue.Message);
+    }
+
+    [Fact]
+    public void ParkingSpotOnTheMap_DoesNotWarn()
+    {
+        Scenario scenario = SfoParked("D1");
+
+        Assert.Empty(GroundMapFindings(scenario, Map("SFO", GroundMapOutcome.Ok)));
+    }
+
+    [Fact]
+    public void ParkingCheck_SkippedWhenTheLayoutHasNoStands()
+    {
+        AirportGroundLayout layout = Assert.IsType<AirportGroundLayout>(Layouts.GetLayout("TIK"));
+        Assert.DoesNotContain(layout.Nodes.Values, n => n.Type == GroundNodeType.Parking);
+        Scenario scenario = StandScenario(Parked("N101AB", "TIK", "ZZ99", null));
+        scenario.PrimaryAirportId = "TIK";
+
+        Assert.Empty(GroundMapFindings(scenario, Map("TIK", GroundMapOutcome.Ok)));
+    }
+
+    [Fact]
+    public void ParkingCheck_SkippedWhenTheMapIsMissing()
+    {
+        Scenario scenario = SfoParked("ZZ99");
+
+        ScenarioEditIssue issue = Assert.Single(GroundMapFindings(scenario, Map("SFO", GroundMapOutcome.NoMap)));
+
+        Assert.Equal(ScenarioEditFields.PrimaryAirport, issue.Field);
+    }
+
     private static IReadOnlyList<ScenarioEditIssue> RunAll(Scenario scenario) =>
-        ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null));
+        ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null, null));
 
     private static Scenario GeneratorScenario() =>
         new()
@@ -823,9 +929,32 @@ public sealed class ScenarioEditChecksTests
     private static List<ScenarioEditIssue> SharedStandWarnings(Scenario scenario) =>
         [
             .. ScenarioEditChecks
-                .Run(scenario, new ScenarioEditInputs(() => true, null, null, null))
+                .Run(scenario, new ScenarioEditInputs(() => true, null, null, null, null))
                 .Where(i => i.Message.Contains("both name stand", StringComparison.Ordinal)),
         ];
+
+    // One parked C172 at SFO, the primary airport, on the given stand of the committed SFO layout.
+    private static Scenario SfoParked(string stand)
+    {
+        Scenario scenario = StandScenario(Parked("N101AB", "SFO", stand, null));
+        scenario.PrimaryAirportId = "SFO";
+        return scenario;
+    }
+
+    private static GroundMapCheckResult Map(string airport, GroundMapOutcome outcome) => new(airport, outcome, Error: null, [], Exception: null);
+
+    private static ScenarioEditInputs MapInputs(TestAirportGroundData? layouts, GroundMapCheckResult[]? maps) =>
+        new(
+            () => NavigationDatabase.InstanceOrNull is not null,
+            null,
+            layouts,
+            null,
+            maps?.ToDictionary(m => m.Airport, StringComparer.OrdinalIgnoreCase)
+        );
+
+    // The ground-map findings of a run over the committed layouts with the given map checks.
+    private static ScenarioEditIssue[] GroundMapFindings(Scenario scenario, params GroundMapCheckResult[] maps) =>
+        [.. ScenarioEditChecks.Run(scenario, MapInputs(Layouts, maps)).Where(i => i.Message.Contains("ground map", StringComparison.Ordinal))];
 
     private static string Example(string id) => Path.Combine(ExamplesDir, id + ".json");
 
@@ -835,7 +964,7 @@ public sealed class ScenarioEditChecksTests
         scenario.Aircraft.Single(a => string.Equals(a.AircraftId, callsign, StringComparison.Ordinal));
 
     private static ScenarioEditInputs Inputs(Scenario scenario, TestAirportGroundData? layouts) =>
-        new(() => NavigationDatabase.InstanceOrNull is not null, Catalog(scenario), layouts, null);
+        new(() => NavigationDatabase.InstanceOrNull is not null, Catalog(scenario), layouts, null, null);
 
     // The committed ZOA and ZLA snapshots' positions, plus the scenario's own ATC rows.
     private static HashSet<string> Catalog(Scenario scenario)

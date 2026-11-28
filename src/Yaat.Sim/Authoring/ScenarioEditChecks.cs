@@ -57,11 +57,16 @@ public sealed record ScenarioEditIssue(
 /// The scenario ARTCC's configuration the strip checks read (bays, the student position); null reports the strip steps of
 /// each aircraft that has any as not checked.
 /// </param>
+/// <param name="GroundMaps">
+/// The vNAS ground-map checks of the scenario's map-required airports, keyed by FAA id (case-insensitive); null means the
+/// maps were not fetched, and both ground-map checks (an airport with no map, a parking spot not on its map) are skipped.
+/// </param>
 public sealed record ScenarioEditInputs(
     Func<bool> IsNavDataLoaded,
     IReadOnlySet<string>? PositionIds,
     IAirportGroundData? Layouts,
-    ArtccConfigRoot? ArtccConfig
+    ArtccConfigRoot? ArtccConfig,
+    IReadOnlyDictionary<string, GroundMapCheckResult>? GroundMaps
 );
 
 /// <summary>The field keys of <see cref="ScenarioEditIssue.Field"/>; a starting condition's member is keyed by its JSON name.</summary>
@@ -237,6 +242,7 @@ public static partial class ScenarioEditChecks
         AddVfrArrivalGenerators(scenario, issues);
         AddOverflightGenerators(scenario, issues);
         AddEmptyScenario(scenario, issues);
+        AddGroundMaps(scenario, inputs, issues);
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug("Live checks of {ScenarioId}: {Count} findings", scenario.Id, issues.Count);
@@ -858,6 +864,140 @@ public static partial class ScenarioEditChecks
             );
         }
     }
+
+    // The vNAS ground-map findings: an airport the scenario needs a map of that has none, or whose map could not be checked,
+    // and a parked start whose spot is not on its airport's map. Skipped when the maps were not fetched.
+    private static void AddGroundMaps(Scenario scenario, ScenarioEditInputs inputs, List<ScenarioEditIssue> issues)
+    {
+        if (inputs.GroundMaps is not { } maps)
+        {
+            return;
+        }
+
+        AddGroundMapOutcomes(scenario.PrimaryAirportId, maps, issues);
+        foreach (ScenarioAircraft aircraft in scenario.Aircraft)
+        {
+            try
+            {
+                if (OffMapParking(aircraft, scenario.PrimaryAirportId, inputs.Layouts, maps) is { } issue)
+                {
+                    issues.Add(issue);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.LogWarning(ex, "Live checks of {ScenarioId}: checking {Callsign}'s parking spot failed", scenario.Id, aircraft.AircraftId);
+                issues.Add(
+                    Issue(
+                        ScenarioEditIssueSeverity.NotChecked,
+                        aircraft,
+                        ScenarioEditFields.Parking,
+                        null,
+                        $"Not checked: the check failed ({ex.Message})"
+                    )
+                );
+            }
+        }
+    }
+
+    // Each airport's map outcome that is a finding, keyed to the primary airport when it is that airport, else to the scenario.
+    private static void AddGroundMapOutcomes(
+        string? primaryAirportId,
+        IReadOnlyDictionary<string, GroundMapCheckResult> maps,
+        List<ScenarioEditIssue> issues
+    )
+    {
+        string? primary = FaaKey(primaryAirportId);
+        foreach ((string airport, GroundMapCheckResult result) in maps)
+        {
+            if (GroundMapFinding(airport, result) is { } finding)
+            {
+                bool isPrimary = string.Equals(FaaKey(airport), primary, StringComparison.OrdinalIgnoreCase);
+                issues.Add(
+                    ScenarioFinding(finding.Severity, isPrimary ? ScenarioEditFields.PrimaryAirport : ScenarioEditFields.Scenario, finding.Message)
+                );
+            }
+        }
+    }
+
+    private static (ScenarioEditIssueSeverity Severity, string Message)? GroundMapFinding(string airport, GroundMapCheckResult result) =>
+        result.Outcome switch
+        {
+            GroundMapOutcome.NoMap => (
+                ScenarioEditIssueSeverity.Warning,
+                $"vNAS has no ground map for {airport}. YAAT can't park or taxi aircraft there; only runway spawns work."
+            ),
+            GroundMapOutcome.FetchFailed => (
+                ScenarioEditIssueSeverity.NotChecked,
+                $"Not checked: the ground map for {airport} could not be fetched."
+            ),
+            GroundMapOutcome.ParseFailed => (
+                ScenarioEditIssueSeverity.NotChecked,
+                $"Not checked: the ground map for {airport} could not be read ({result.Error})."
+            ),
+            _ => null,
+        };
+
+    // A parked start whose spot the loader's lookup does not find on its airport's map, when that map was checked and has stands.
+    private static ScenarioEditIssue? OffMapParking(
+        ScenarioAircraft aircraft,
+        string? primaryAirportId,
+        IAirportGroundData? layouts,
+        IReadOnlyDictionary<string, GroundMapCheckResult> maps
+    )
+    {
+        if (
+            (ParkedSpot(aircraft, primaryAirportId) is not ({ } spot, { } airport))
+            || (MappedLayoutWithStands(airport, layouts, maps) is not { } layout)
+        )
+        {
+            return null;
+        }
+
+        if ((layout.FindParkingByName(spot) ?? layout.FindSpotByName(spot)) is not null)
+        {
+            return null;
+        }
+
+        string message = $"Parking spot \"{spot}\" isn't on the vNAS ground map for {airport}; YAAT may not be able to place this aircraft.";
+        return Issue(ScenarioEditIssueSeverity.Warning, aircraft, ScenarioEditFields.Parking, null, message);
+    }
+
+    // A Parking start's non-blank spot and the FAA id of the airport the loader places it at; null for any other start.
+    private static (string Spot, string Airport)? ParkedSpot(ScenarioAircraft aircraft, string? primaryAirportId)
+    {
+        string kind = aircraft.StartingConditions.Type ?? "";
+        string? spot = aircraft.StartingConditions.Parking;
+        if (
+            !string.Equals(kind, StartingConditionKinds.Parking, StringComparison.Ordinal)
+            || string.IsNullOrWhiteSpace(spot)
+            || (FaaKey(StartAirportId(aircraft, kind, primaryAirportId)) is not { } airport)
+        )
+        {
+            return null;
+        }
+
+        return (spot, airport);
+    }
+
+    // The airport's layout when its map check came out Ok and the layout has at least one stand; null otherwise.
+    private static AirportGroundLayout? MappedLayoutWithStands(
+        string airport,
+        IAirportGroundData? layouts,
+        IReadOnlyDictionary<string, GroundMapCheckResult> maps
+    )
+    {
+        if ((!maps.TryGetValue(airport, out GroundMapCheckResult? map)) || (map.Outcome != GroundMapOutcome.Ok))
+        {
+            return null;
+        }
+
+        return ((layouts?.GetLayout(airport) is { } layout) && (layout.Nodes.Values.Any(n => n.Type == GroundNodeType.Parking))) ? layout : null;
+    }
+
+    // An airport id as the resource manifest keys map-required airports: trimmed and FAA-coded; null for a blank id.
+    private static string? FaaKey(string? airportId) =>
+        string.IsNullOrWhiteSpace(airportId) ? null : AirportLayoutDownloader.ToFaaCode(airportId.Trim());
 
     private static ScenarioEditIssue ScenarioFinding(ScenarioEditIssueSeverity severity, string field, string message) =>
         new(severity, null, null, field, null, message);
