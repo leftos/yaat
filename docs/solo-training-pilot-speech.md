@@ -66,7 +66,7 @@ The unaddressed form (`AGAINU` / `AGAINU CS`, `SayAgainUnaddressedCommand`, a Gl
 
 A say-again-only compound answers nothing: `SimulationEngine.AnswerAcceptedCommand` skips the pending-request resolution and `AcknowledgeControllerResponse` (the pilot's call stays unanswered and its response gate stays armed), though the controller's transmission still counts on the frequency, and `RecordStudentCommand` skips two-way-comms registration and the evaluator's record. `ReactionDelayPolicy` treats it as a pure comm, never delayed.
 
-Drained transmissions become terminal entries with kind `SayReadback` (for readbacks) or `SayPilot` (for proactive/reports). The client renders both as green SAY lines and routes them to `PilotVoiceService` if Piper is installed.
+Drained transmissions become terminal entries with kind `SayReadback` (for readbacks) or `SayPilot` (for proactive/reports). The client renders both as green SAY lines and routes them to `PilotVoiceService` if Piper is installed. The terminal line carries `Voiced` (true only for these lines, which the server also voices with `PilotTransmissionBroadcast`; an RPO readback and a directly sent SAY are not), which the SAY sound cue reads to stay silent when the voice speaks.
 
 When solo mode is OFF, `World.DiscardAllPilotTransmissions()` runs each tick to keep RPO/test state clean.
 
@@ -522,7 +522,7 @@ Services/
   PilotVoicePack.cs             # Shared Piper voice-pack discovery/validation for installer and sherpa-onnx playback.
   PiperVoiceInstaller.cs        # Settings-driven Piper voice-pack downloader/extractor into YaatPaths app data.
   PilotVoiceService.cs          # Off-by-default solo-training pilot voice queue. Consumes PilotTransmissionBroadcastDto FIFO; synthesizes with sherpa-onnx/Piper, applies NAudio.Dsp radio FX, plays through PortAudio. WarmAsync loads the voice ahead of the first transmission (logged, never thrown; MainViewModel.WarmPilotVoiceIfDue decides when).
-  PilotSpeechAlertService.cs    # Optional RPO-mode pilot-speech ding for TerminalEntryKind.PilotSpeech; generated in code and played through PortAudio.
+  SoundCueService.cs            # The SAY and WRN terminal sound cues, played through PortAudio. A SAY or PilotSpeech entry cues unless the pilot voice speaks it (SoundCueRules.IsSpokenAloud: voice speaking, volume above 0 and the entry Voiced); see docs/client-settings-and-menus.md.
 ```
 
 ### Yaat.Sim (`src/Yaat.Sim/`)

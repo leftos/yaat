@@ -170,6 +170,16 @@ The terminal header includes toggle buttons to filter entries by kind: **CMD**, 
 
 **Shift+Click** a toggle to *solo* that channel (hide all others); Shift+Click it again to restore the previous set. Hidden entries remain in the backing store — toggling a filter back on restores all entries. All entries are always written to the client log file regardless of filter state. Filter state persists across sessions. The **Filter...** box beside the toggles shows only lines containing its text (a callsign, say); the **✕** beside it clears it.
 
+#### Sound Cues
+
+A short sound plays when a **SAY** or **WRN** line appears, so a message or warning is noticed without watching the terminal. Both cues are on by default and are set under **Settings › Terminal › Sounds**.
+
+- **SAY** plays for a live SAY line and for an RPO pilot transmission shown as text. It stays silent only when the pilot voice actually speaks that line: the voice is on, its volume is above 0 and the line is one the server voices (a solo pilot's answer or call). A readback shown to the RPO and a SAY you send directly are never voiced, so they keep their sound.
+- **WRN** plays for a live warning line.
+- A cue never plays for the history of a loaded recording, for a channel whose toggle is off, or for a line the **Filter...** box hides. The same cue twice within half a second plays once.
+
+Each cue has its own switch and its own sound: three are shipped for each, or choose **Own file...** to pick a WAV file from your computer; the **Choose file...** button after the **Play** button opens the picker for that cue. A file longer than 5 seconds is not used: the default sound plays instead and a warning is logged once. A file you overwrite is picked up again on its next play. The **Play** button previews the choice at the **Cue volume**, which both cues share. The shipped sounds are CC0, credited in `NOTICE`.
+
 #### Multi-User Visibility
 
 All RPOs connected to the same scenario see each other's commands in their terminal.
@@ -3370,7 +3380,6 @@ A number you type into one of the flyout's boxes is sent to the room about a sec
 | **Auto arrival spacing behind traffic on the runway** (GND / TWR) | The simulated approach controller slows a scenario arrival whose leader will still be on the runway when it reaches the threshold — from 20 nm out on its expected approach, before the approach clearance fires, and in every session, not only solo training — and the terminal log shows each in-trail speed reduction. Clearing the arrival for the approach (`CAPP` or `PTAC`) while a reduction is in force restates the speed in the terminal log, since an approach clearance otherwise cancels assigned speeds. Approach adjusts speed only until the arrival is 10 nm out or you accept its handoff, whichever comes first; a reduction already given stays in force after that, as it would on a real handoff, until you assign a speed yourself or the aircraft is 5 nm out. Inside 10 nm, when you are working a Ground position, the simulated tower instead tells the trailing arrival to reduce to final approach speed, and that instruction stays in force to touchdown. Set per student position: with you on Approach or Center you are the approach controller, so the spacing does not run and the session checkbox is greyed out. Turn off to deliver scenario arrivals exactly as scripted. Off by default for Tower, where a scenario's tight arrival spacing is often deliberate; updating from 0.13.1 turns the Tower checkbox off once. | On / Off |
 | **VFR commands for IFR aircraft** | How much of the VFR-only command set you can give an IFR aircraft without `CIFR` first. The aircraft stays IFR either way. | Enter final (EF) only |
 | **Show sim-initiated pilot transmissions as pilot speech (RPO mode)** | Renders auto-generated pilot reports (traffic in sight, holding short, going around, etc.) as green pilot speech in the terminal, the speech bubble and the terminal history, showing the pilot's written line without the callsign (the callsign is in its column) instead of orange Warning text. | Off |
-| **Audible alert on pilot transmissions** | Plays a short ding when a sim-initiated pilot transmission appears. Independent of the visual setting; does not fire on `AS`-prefix `SAY` commands you typed. | Off |
 
 **Room only: set in the session flyout** (the card at the bottom) lists the settings that have no default here, because they belong to the room and any RPO in it changes them from the command bar or a tool window: [Live Traffic](#live-traffic) (SWIM on or off, the ceiling, the filters, and assuming live traffic) and [releases](#hold-for-release) (the hold-for-release rundown, in the **Rundowns** window under **View > Bars**).
 
@@ -3487,6 +3496,8 @@ Links at the top: **Font size → Appearance**, **Always on top → General**.
 | **SAY (controller)** | `#32CD32` | **vTDLS (PDC)** | `#FFB000` |
 | **Pilot Speech** | `#32CD32` | **Flight strips** | `#C586C0` |
 
+**Sounds** — one short sound per channel, described under [Sound Cues](#sound-cues). **Play a sound for SAY and pilot speech** (on) has a **SAY sound** list (Soft tap, Soft pop, Glass tick, Own file...) and **Play** button; the hint "SAY sounds only when the transmission is not spoken aloud." sits beside it, and a **Choose file...** button after **Play** (tooltip "Picks a WAV file of your own for the SAY sound.") picks the own file. **Play a sound for WRN** (on) has a **WRN sound** list (Low chime, Mid chime, Glass ding, Own file...), **Play** and **Choose file...** (tooltip "Picks a WAV file of your own for the WRN sound."). An own file over 5 seconds long is ignored in favour of the default. **Cue volume** (0-100, default 60) is shared. A picked file shows as "Own file: name"; its path stays on this machine and is not part of an exported settings bundle.
+
 **Terminal History** — one checkbox, **Clear the terminal when a scenario loads or restarts** (off by default). On, each run starts with an empty terminal: the lines are cleared when any member starts a scenario load or a live session in the room (the load's own warnings and "loaded scenario" lines that follow are kept), and when the scenario restarts, which leaves one local System line, "Scenario restarted with new traffic".
 
 Joining a room, reconnecting and loading or unloading a recording keep the lines. Your Up/Down command history is not affected.
@@ -3577,7 +3588,7 @@ The first time you unpause such a session (Pause button, typed `UNPAUSE` or the 
 | Setting | What it does | Default |
 |---------|--------------|---------|
 | **Input device** | Microphone YAAT records from for push-to-talk speech recognition. Leave on **(System default)** to follow whichever mic Windows is set to. | (System default) |
-| **Output device** | Used for pilot text-to-speech playback and the SAY/warning notification chime. | (System default) |
+| **Output device** | Used for pilot text-to-speech playback and the SAY and WRN [sound cues](#sound-cues). | (System default) |
 
 #### Server admin
 
@@ -3653,7 +3664,6 @@ The room has one auto cleared-to-land switch and one auto arrival spacing switch
 
   The first time you use one of these on a given IFR aircraft the terminal notes it, so it's never silent. Unlike the other shortcuts here this one is **yours alone**: it applies to the commands you issue, and other RPOs in the room keep their own setting. Context menus follow it too — a VFR-only item simply isn't offered for an IFR aircraft when the setting doesn't allow it.
 - **Show sim-initiated pilot transmissions as pilot speech (RPO mode)** — Auto-generated pilot reports (traffic in sight, holding short, going around, midfield/short-final reminders, lost-sight, etc.) render in green as the pilot's written line ("holding short runway 28R.", with N172SP in the callsign column) instead of the default orange Warning text ("N172SP holding short runway 28R at B"). Default off — preserves prior behavior on upgrade.
-- **Audible alert on pilot transmissions** — Plays a short two-tone chime when a sim-initiated pilot transmission appears in the terminal. Independent of the visual setting above so you can take just the audio. The ding does not fire on AS-prefix `SAY`-class transmissions you typed yourself.
 
 #### Auto-Accept
 

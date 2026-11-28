@@ -2307,7 +2307,9 @@ public record UnloadScenarioResultDto(
 );
 
 // PilotKind is the PilotTransmissionKind name ("Readback", "Proactive", "Report", "SayReadback") of a solo pilot
-// transmission's line; null on every other line and on recorded history. Kept name-for-name in sync with the server.
+// transmission's line; null on every other line and on recorded history. Voiced is true exactly when the server also voices
+// the line with a PilotTransmissionBroadcast, so the SAY sound cue stays silent while the pilot voice speaks it; false on every
+// other line and on recorded history. Kept name-for-name in sync with the server.
 public record TerminalBroadcastDto(
     string Initials,
     string Kind,
@@ -2315,7 +2317,8 @@ public record TerminalBroadcastDto(
     string Message,
     DateTime Timestamp,
     double? ElapsedSeconds,
-    string? PilotKind
+    string? PilotKind,
+    bool Voiced
 );
 
 public record PilotTransmissionBroadcastDto(

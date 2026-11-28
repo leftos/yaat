@@ -295,6 +295,8 @@ payload DTO → the `ServerConnection` C# event it re-raises:
 
   It is live only: `RecordedTerminalEntry` does not store it, so `GetTerminalLog` and a recording's terminal history return it null.
 
+- **`TerminalBroadcastDto.Voiced`** (a bool, after `PilotKind`; JSON `voiced`) is true only for a line the server also voices with `PilotTransmissionBroadcast`: a solo SAY answer through the tick and a pilot transmission (`TickProcessor.BroadcastPilotTransmissions`). The `BroadcastPilotReadbacks` lines (RPO readbacks) and a directly sent SAY are false. The client's SAY sound cue stays silent only when the pilot voice speaks, its volume is above 0 and the line is `Voiced`. Live only, like `PilotKind`: `GetTerminalLog` returns it false. `ITrainingBroadcast.BroadcastPilotTerminalEntry` takes a `PilotTerminalLine` record (`Kind`, `Callsign`, `Message`, `PilotKind`, `Voiced`).
+
 ## Scenario load progress
 
 `LoadScenario` and `StartLiveSession` report their steps to the caller alone. The hub captures `Clients.Caller` before its first await and hands `ScenarioLoadReporter` (yaat-server `Simulation/ScenarioLoadReporter.cs`) a sink that sends `ScenarioLoadProgress` fire-and-forget: a failed send (the loader disconnected) is logged and never fails the load. Every event carries the **whole** step table, so a lost or reordered event cannot desync the client:

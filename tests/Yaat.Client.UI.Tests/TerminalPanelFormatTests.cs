@@ -18,6 +18,7 @@ public class TerminalPanelFormatTests
             Callsign = "AAL100",
             Message = "H270",
             PilotKind = null,
+            Voiced = false,
         };
 
     [Fact]

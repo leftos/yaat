@@ -94,7 +94,16 @@ public class MainViewModelClearTerminalOnScenarioLoadTests
             vm =>
             {
                 vm.OnTerminalEntry(
-                    new TerminalBroadcastDto("", "System", "", "[Restart] Scenario restarted with new traffic", DateTime.UtcNow, 0, PilotKind: null)
+                    new TerminalBroadcastDto(
+                        "",
+                        "System",
+                        "",
+                        "[Restart] Scenario restarted with new traffic",
+                        DateTime.UtcNow,
+                        0,
+                        PilotKind: null,
+                        Voiced: false
+                    )
                 );
                 Dispatcher.UIThread.RunJobs();
 
@@ -112,7 +121,16 @@ public class MainViewModelClearTerminalOnScenarioLoadTests
             vm =>
             {
                 vm.OnTerminalEntry(
-                    new TerminalBroadcastDto("", "System", "", "[Restart] Scenario restarted with new traffic", DateTime.UtcNow, 0, PilotKind: null)
+                    new TerminalBroadcastDto(
+                        "",
+                        "System",
+                        "",
+                        "[Restart] Scenario restarted with new traffic",
+                        DateTime.UtcNow,
+                        0,
+                        PilotKind: null,
+                        Voiced: false
+                    )
                 );
                 Dispatcher.UIThread.RunJobs();
 
@@ -245,7 +263,8 @@ public class MainViewModelClearTerminalOnScenarioLoadTests
         Assert.Equal(historyBefore, vm.CommandHistory);
     }
 
-    private static TerminalBroadcastDto Warning(string message) => new("", "Warning", "", message, DateTime.UtcNow, 0, PilotKind: null);
+    private static TerminalBroadcastDto Warning(string message) =>
+        new("", "Warning", "", message, DateTime.UtcNow, 0, PilotKind: null, Voiced: false);
 
     private static string[] Messages(MainViewModel vm) => [.. vm.TerminalEntries.Select(e => e.Message)];
 

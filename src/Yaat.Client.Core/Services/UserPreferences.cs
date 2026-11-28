@@ -888,7 +888,37 @@ public sealed partial class UserPreferences
     /// <summary>Whether a new solo session grades a traffic advisory part by part as the student types it.</summary>
     public bool SoloAdvisoryLiveCheck => _data.SoloAdvisoryLiveCheck;
     public bool RpoShowPilotSpeech => _data.RpoShowPilotSpeech;
-    public bool RpoPilotSpeechAudibleAlert => _data.RpoPilotSpeechAudibleAlert;
+
+    /// <summary>The shipped sound the SAY cue plays out of the box.</summary>
+    public const string SoundCueSayDefault = "say-soft-tap";
+
+    /// <summary>The shipped sound the WRN cue plays out of the box.</summary>
+    public const string SoundCueWarningDefault = "wrn-low-chime";
+
+    /// <summary>The shared cue volume out of the box, 0-100.</summary>
+    public const int SoundCueVolumeDefault = 60;
+
+    /// <summary>Whether a SAY or pilot-speech entry that is not spoken aloud plays a sound.</summary>
+    public bool SoundCueSayEnabled => _data.SoundCueSayEnabled;
+
+    /// <summary>The SAY cue's sound: a shipped sound id, or "custom" for <see cref="SoundCueSayFile"/>.</summary>
+    public string SoundCueSaySound => string.IsNullOrEmpty(_data.SoundCueSaySound) ? SoundCueSayDefault : _data.SoundCueSaySound;
+
+    /// <summary>The user's own WAV file for the SAY cue, or null.</summary>
+    public string? SoundCueSayFile => _data.SoundCueSayFile;
+
+    /// <summary>Whether a WRN entry plays a sound.</summary>
+    public bool SoundCueWarningEnabled => _data.SoundCueWarningEnabled;
+
+    /// <summary>The WRN cue's sound: a shipped sound id, or "custom" for <see cref="SoundCueWarningFile"/>.</summary>
+    public string SoundCueWarningSound => string.IsNullOrEmpty(_data.SoundCueWarningSound) ? SoundCueWarningDefault : _data.SoundCueWarningSound;
+
+    /// <summary>The user's own WAV file for the WRN cue, or null.</summary>
+    public string? SoundCueWarningFile => _data.SoundCueWarningFile;
+
+    /// <summary>The shared volume of both cues, 0-100.</summary>
+    public int SoundCueVolume => Math.Clamp(_data.SoundCueVolume, 0, 100);
+
     public bool PilotVoiceEnabled => _data.PilotVoiceEnabled;
     public int PilotVoiceVolume => Math.Clamp(_data.PilotVoiceVolume, 0, 100);
     public bool PilotVoiceRadioFxEnabled => _data.PilotVoiceRadioFxEnabled;
@@ -1540,9 +1570,25 @@ public sealed partial class UserPreferences
     /// <summary>The <see cref="SavedPrefs.ScopeProfileByPositionType"/> key of <paramref name="positionType"/>: the type, or <see cref="NoPositionTypeKey"/>.</summary>
     private static string ScopeProfileKey(string? positionType) => string.IsNullOrEmpty(positionType) ? NoPositionTypeKey : positionType;
 
-    public void SetRpoPilotSpeechAudibleAlert(bool enabled)
+    public void SetSoundCueSay(bool enabled, string sound, string? file)
     {
-        _data.RpoPilotSpeechAudibleAlert = enabled;
+        _data.SoundCueSayEnabled = enabled;
+        _data.SoundCueSaySound = sound;
+        _data.SoundCueSayFile = file;
+        Save();
+    }
+
+    public void SetSoundCueWarning(bool enabled, string sound, string? file)
+    {
+        _data.SoundCueWarningEnabled = enabled;
+        _data.SoundCueWarningSound = sound;
+        _data.SoundCueWarningFile = file;
+        Save();
+    }
+
+    public void SetSoundCueVolume(int volume)
+    {
+        _data.SoundCueVolume = Math.Clamp(volume, 0, 100);
         Save();
     }
 
@@ -2875,7 +2921,13 @@ public sealed partial class UserPreferences
             SoloAdvisoryPrefill = GetFieldOr(obj, "soloAdvisoryPrefill", nameof(Services.SoloAdvisoryPrefill.TrueValues)),
             SoloAdvisoryLiveCheck = GetFieldOr(obj, "soloAdvisoryLiveCheck", false),
             RpoShowPilotSpeech = GetFieldOr(obj, "rpoShowPilotSpeech", false),
-            RpoPilotSpeechAudibleAlert = GetFieldOr(obj, "rpoPilotSpeechAudibleAlert", false),
+            SoundCueSayEnabled = GetFieldOr(obj, "soundCueSayEnabled", true),
+            SoundCueSaySound = GetFieldOr(obj, "soundCueSaySound", SoundCueSayDefault),
+            SoundCueSayFile = GetFieldOr<string?>(obj, "soundCueSayFile", null),
+            SoundCueWarningEnabled = GetFieldOr(obj, "soundCueWarningEnabled", true),
+            SoundCueWarningSound = GetFieldOr(obj, "soundCueWarningSound", SoundCueWarningDefault),
+            SoundCueWarningFile = GetFieldOr<string?>(obj, "soundCueWarningFile", null),
+            SoundCueVolume = GetFieldOr(obj, "soundCueVolume", SoundCueVolumeDefault),
             PilotVoiceEnabled = GetFieldOr(obj, "pilotVoiceEnabled", false),
             PilotVoiceVolume = GetFieldOr(obj, "pilotVoiceVolume", 80),
             PilotVoiceRadioFxEnabled = GetFieldOr(obj, "pilotVoiceRadioFxEnabled", true),
@@ -3351,7 +3403,13 @@ public sealed partial class UserPreferences
         // with none (UserPreferences.NoPositionTypeKey).
         public Dictionary<string, string> ScopeProfileByPositionType { get; set; } = [];
         public bool RpoShowPilotSpeech { get; set; }
-        public bool RpoPilotSpeechAudibleAlert { get; set; }
+        public bool SoundCueSayEnabled { get; set; } = true;
+        public string SoundCueSaySound { get; set; } = SoundCueSayDefault;
+        public string? SoundCueSayFile { get; set; }
+        public bool SoundCueWarningEnabled { get; set; } = true;
+        public string SoundCueWarningSound { get; set; } = SoundCueWarningDefault;
+        public string? SoundCueWarningFile { get; set; }
+        public int SoundCueVolume { get; set; } = SoundCueVolumeDefault;
         public bool PilotVoiceEnabled { get; set; }
         public int PilotVoiceVolume { get; set; } = 80;
         public bool PilotVoiceRadioFxEnabled { get; set; } = true;

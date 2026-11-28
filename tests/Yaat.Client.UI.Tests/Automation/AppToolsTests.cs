@@ -590,6 +590,7 @@ public sealed class AppToolsTests : AutomationHostFixture
             Callsign = "UAL1",
             Message = message,
             PilotKind = "Proactive",
+            Voiced = false,
             IsHistory = isHistory,
         };
 

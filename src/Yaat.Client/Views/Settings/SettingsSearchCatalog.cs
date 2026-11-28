@@ -33,6 +33,10 @@ public static class SettingsSearchCatalog
     private const string LayerBrightness = "Layer Brightness";
     private const string TerminalChannels = "Terminal Channels";
     private const string TerminalHistory = "Terminal History";
+    private const string TerminalSounds = "Sounds";
+    private const string SaySound = "SAY sound:";
+    private const string WrnSound = "WRN sound:";
+    private static readonly string[] SoundCue = ["sound", "cue", "audio", "ding", "chime", "beep", "alert", "notification"];
     private const string WhisperModel = "Whisper Model (speech-to-text)";
     private const string LlmModel = "LLM Model (command interpretation)";
     private const string Acceleration = "Acceleration";
@@ -142,7 +146,6 @@ public static class SettingsSearchCatalog
             SettingWithin(s, "AutoArrivalSpacingOnOccupiedRunwayTwr", "TWR", ArrivalSpacing, None),
             Setting(s, "SelectedVfrCommandsForIfrIndex", "VFR commands for IFR aircraft:", None),
             Setting(s, "RpoShowPilotSpeech", "Show sim-initiated pilot transmissions as pilot speech (RPO mode)", None),
-            Setting(s, "RpoPilotSpeechAudibleAlert", "Audible alert on pilot transmissions", None),
         ];
     }
 
@@ -221,6 +224,21 @@ public static class SettingsSearchCatalog
                 TerminalHistory,
                 ["clear", "terminal", "console", "history", "scenario", "restart"]
             ),
+            SettingWithin(s, "SoundCueSayEnabled", "Play a sound for SAY and pilot speech", TerminalSounds, ["say", "pilot", .. SoundCue]),
+            SettingWithin(s, "SelectedSoundCueSayIndex", SaySound, TerminalSounds, ["say", "wav", "file", .. SoundCue]),
+            SettingWithin(s, "PreviewSoundCueSayCommand", "Play", SaySound, ["say", "preview", .. SoundCue]),
+            SettingWithin(s, "ChooseSoundCueSayFileCommand", "Choose file...", SaySound, ["say", "wav", "file", "own", "choose", .. SoundCue]),
+            SettingWithin(s, "SoundCueWarningEnabled", "Play a sound for WRN", TerminalSounds, ["wrn", "warning", .. SoundCue]),
+            SettingWithin(s, "SelectedSoundCueWarningIndex", WrnSound, TerminalSounds, ["wrn", "warning", "wav", "file", .. SoundCue]),
+            SettingWithin(s, "PreviewSoundCueWarningCommand", "Play", WrnSound, ["wrn", "warning", "preview", .. SoundCue]),
+            SettingWithin(
+                s,
+                "ChooseSoundCueWarningFileCommand",
+                "Choose file...",
+                WrnSound,
+                ["wrn", "warning", "wav", "file", "own", "choose", .. SoundCue]
+            ),
+            SettingWithin(s, "SoundCueVolume", "Cue volume:", TerminalSounds, ["volume", "loudness", .. SoundCue]),
             SettingWithin(s, "TerminalCommandColor", "Command:", TerminalChannels, Colour),
             SettingWithin(s, "TerminalResponseColor", "Response:", TerminalChannels, Colour),
             SettingWithin(s, "TerminalSystemColor", "System:", TerminalChannels, Colour),

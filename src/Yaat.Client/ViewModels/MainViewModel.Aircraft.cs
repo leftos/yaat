@@ -22,6 +22,34 @@ public partial class MainViewModel
         {
             TerminalEntries.RemoveAt(0);
         }
+
+        MaybePlaySoundCue(entry);
+    }
+
+    /// <summary>
+    /// The one predicate for "the pilot voice speaks": the solo pilot voice is on, this is a solo session, and a voice pack
+    /// and an output device are there. It gates text-to-speech and keeps a spoken transmission from also playing the SAY cue.
+    /// </summary>
+    private bool PilotVoiceSpeaks => _preferences.PilotVoiceEnabled && SessionSoloTrainingMode && _pilotVoice.IsAvailable;
+
+    /// <summary>
+    /// Plays the SAY or WRN sound cue a live entry calls for (<see cref="SoundCueRules.Decide"/>). Only entries that are SAY,
+    /// pilot speech or warnings ask whether the pilot voice speaks, since that check touches the disk.
+    /// </summary>
+    private void MaybePlaySoundCue(TerminalEntry entry)
+    {
+        if (entry.IsHistory || (entry.Kind is not (TerminalEntryKind.Say or TerminalEntryKind.PilotSpeech or TerminalEntryKind.Warning)))
+        {
+            return;
+        }
+
+        bool spokenAloud =
+            (entry.Kind != TerminalEntryKind.Warning) && SoundCueRules.IsSpokenAloud(PilotVoiceSpeaks, _preferences.PilotVoiceVolume, entry.Voiced);
+        var settings = new SoundCueSettings(_preferences.SoundCueSayEnabled, _preferences.SoundCueWarningEnabled);
+        if (SoundCueRules.Decide(entry.Kind, entry.IsHistory, IsEntryVisible(entry), spokenAloud, settings) is { } cue)
+        {
+            _soundCues.Play(cue);
+        }
     }
 
     /// <summary>
@@ -68,6 +96,7 @@ public partial class MainViewModel
                 Callsign = "",
                 Message = message,
                 PilotKind = null,
+                Voiced = false,
             }
         );
     }
@@ -84,6 +113,7 @@ public partial class MainViewModel
                 Callsign = "",
                 Message = message,
                 PilotKind = null,
+                Voiced = false,
             }
         );
     }
@@ -105,6 +135,7 @@ public partial class MainViewModel
                 Callsign = callsign,
                 Message = message,
                 PilotKind = null,
+                Voiced = false,
             }
         );
         MaybeAttachSpeechBubble(TerminalEntryKind.Warning, callsign, message);
@@ -139,6 +170,7 @@ public partial class MainViewModel
             Callsign = dto.Callsign,
             Message = dto.Message,
             PilotKind = dto.PilotKind,
+            Voiced = dto.Voiced,
             IsHistory = isHistory,
         };
     }
@@ -149,12 +181,6 @@ public partial class MainViewModel
         {
             TerminalEntry entry = TerminalEntryFromBroadcast(dto, isHistory: false);
             AddTerminalEntry(entry);
-
-            if (entry.Kind == TerminalEntryKind.PilotSpeech && _preferences.RpoPilotSpeechAudibleAlert)
-            {
-                _pilotSpeechAlerts.PlayDing();
-            }
-
             MaybeAttachSpeechBubble(entry.Kind, dto.Callsign, dto.Message);
         });
     }
@@ -204,12 +230,7 @@ public partial class MainViewModel
 
     private void OnPilotTransmissionReceived(PilotTransmissionBroadcastDto dto)
     {
-        if (
-            !_preferences.PilotVoiceEnabled
-            || !SessionSoloTrainingMode
-            || !_pilotVoice.IsAvailable
-            || !string.Equals(dto.ScenarioId, ActiveScenarioId, StringComparison.Ordinal)
-        )
+        if (!PilotVoiceSpeaks || !string.Equals(dto.ScenarioId, ActiveScenarioId, StringComparison.Ordinal))
         {
             return;
         }

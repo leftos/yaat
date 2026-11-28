@@ -4,10 +4,12 @@
 
 ### Added
 
+- SAY and pilot-speech lines that aren't spoken aloud, and WRN warnings, play a soft sound you can change or turn off in Settings › Terminal › Sounds.
 - `HFROFF <airport> <minutes>` releases the held departures one every N minutes until they are back on schedule.
 
 ### Changed
 
+- The audible alert on pilot transmissions is now the SAY sound in Settings › Terminal › Sounds, on by default.
 - Under HFR, the first due runway departure spawns on time, held at its hold-short, and HFROFF keeps the scenario's spacing instead of bunching them.
 - A RUNDOWN entry's Modify… opens with the entry's current message filled in and selected, on the Radar and in the Rundowns window.
 - Typed commands refuse a radial, distance or FRD off a navaid that cannot give it, such as a DME distance off a plain VOR.

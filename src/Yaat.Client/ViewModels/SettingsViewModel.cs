@@ -380,9 +380,6 @@ public partial class SettingsViewModel : ObservableObject
     private bool _rpoShowPilotSpeech;
 
     [ObservableProperty]
-    private bool _rpoPilotSpeechAudibleAlert;
-
-    [ObservableProperty]
     private bool _pilotVoiceEnabled;
 
     [ObservableProperty]
@@ -907,7 +904,6 @@ public partial class SettingsViewModel : ObservableObject
         _selectedSoloAdvisoryPrefillIndex = (int)_preferences.SoloAdvisoryPrefill;
         _soloAdvisoryLiveCheck = _preferences.SoloAdvisoryLiveCheck;
         _rpoShowPilotSpeech = _preferences.RpoShowPilotSpeech;
-        _rpoPilotSpeechAudibleAlert = _preferences.RpoPilotSpeechAudibleAlert;
         _pilotVoiceEnabled = _preferences.PilotVoiceEnabled;
         _pilotVoiceVolume = _preferences.PilotVoiceVolume;
         _pilotVoiceRadioFxEnabled = _preferences.PilotVoiceRadioFxEnabled;
@@ -954,6 +950,7 @@ public partial class SettingsViewModel : ObservableObject
         _raiseWindowsTogether = _preferences.RaiseWindowsTogether;
         _discordRichPresenceEnabled = _preferences.DiscordRichPresenceEnabled;
         _clearTerminalOnScenarioLoad = _preferences.ClearTerminalOnScenarioLoad;
+        LoadSoundCues();
         _mainWindowTopmost = _preferences.MainWindowGeometry?.IsTopmost ?? false;
         _groundViewTopmost = _preferences.GroundViewWindowGeometry?.IsTopmost ?? false;
         _scopeTopmost = _preferences.GetWindowGeometry(MainViewModel.ScopeViewKey)?.IsTopmost ?? false;
@@ -1136,7 +1133,6 @@ public partial class SettingsViewModel : ObservableObject
         _preferences.SetSoloGoAroundProbabilityGlobal(SoloGoAroundProbabilityPercent);
         ApplySoloPacingIfChanged();
         _preferences.SetSoloAdvisorySettings((SoloAdvisoryPrefill)SelectedSoloAdvisoryPrefillIndex, SoloAdvisoryLiveCheck);
-        _preferences.SetRpoPilotSpeechAudibleAlert(RpoPilotSpeechAudibleAlert);
         _preferences.SetPilotVoiceSettings(PilotVoiceEnabled, PilotVoiceVolume, PilotVoiceRadioFxEnabled, PilotVoiceSpeechRate);
         _preferences.SetScopeFieldMenuStyle((ScopeFieldMenuStyle)SelectedScopeFieldMenuStyleIndex);
         _preferences.SetScopeStarsFieldMenus(ScopeStarsFieldMenus);
@@ -1240,6 +1236,7 @@ public partial class SettingsViewModel : ObservableObject
         _preferences.SetRaiseWindowsTogether(RaiseWindowsTogether);
         _preferences.SetDiscordRichPresenceEnabled(DiscordRichPresenceEnabled);
         _preferences.SetClearTerminalOnScenarioLoad(ClearTerminalOnScenarioLoad);
+        ApplySoundCues();
         // Extra Ground and Scope windows (GroundView#2, ScopeView#2, …) follow their view's single
         // always-on-top setting, the same way the per-facility Strips windows do.
         ApplyTopmostIfChanged("Main", MainWindowTopmost, followerPrefix: null);
@@ -2103,7 +2100,6 @@ public partial class SettingsViewModel : ObservableObject
         SelectedSoloAdvisoryPrefillIndex = (int)defaults.SoloAdvisoryPrefill;
         SoloAdvisoryLiveCheck = defaults.SoloAdvisoryLiveCheck;
         RpoShowPilotSpeech = defaults.RpoShowPilotSpeech;
-        RpoPilotSpeechAudibleAlert = defaults.RpoPilotSpeechAudibleAlert;
     }
 
     private void ResetRadar(UserPreferences defaults)
@@ -2170,6 +2166,7 @@ public partial class SettingsViewModel : ObservableObject
         TerminalTdlsColor = colors.Tdls;
         TerminalStripColor = colors.Strip;
         ClearTerminalOnScenarioLoad = defaults.ClearTerminalOnScenarioLoad;
+        ResetSoundCues(defaults);
     }
 
     private void ResetCommandInput(UserPreferences defaults)

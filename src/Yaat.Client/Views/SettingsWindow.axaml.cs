@@ -106,6 +106,7 @@ public partial class SettingsWindow : Window
         _blockInput = OnBlockedInput;
 
         ViewModel = vm;
+        vm.FilePicker = _filePicker;
         DataContext = vm;
         _importTarget = new SettingsViewModelImportTarget(vm, favorites);
 

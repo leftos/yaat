@@ -19,23 +19,25 @@ public class MainViewModelTerminalPilotKindTests
     public void PilotLine_KeepsItsPilotKind_AndMapsToSay(string kind, string pilotKind)
     {
         TerminalEntry entry = MainViewModel.TerminalEntryFromBroadcast(
-            new TerminalBroadcastDto("", kind, "N45912", "with you", DateTime.UtcNow, 10, pilotKind),
+            new TerminalBroadcastDto("", kind, "N45912", "with you", DateTime.UtcNow, 10, pilotKind, Voiced: true),
             isHistory: false
         );
 
         Assert.Equal(pilotKind, entry.PilotKind);
         Assert.Equal(TerminalEntryKind.Say, entry.Kind);
+        Assert.True(entry.Voiced);
     }
 
     [Fact]
     public void NonPilotLine_HasNoPilotKind()
     {
         TerminalEntry entry = MainViewModel.TerminalEntryFromBroadcast(
-            new TerminalBroadcastDto("AB", "Command", "N45912", "FH 270", DateTime.UtcNow, 10, PilotKind: null),
+            new TerminalBroadcastDto("AB", "Command", "N45912", "FH 270", DateTime.UtcNow, 10, PilotKind: null, Voiced: false),
             isHistory: false
         );
 
         Assert.Null(entry.PilotKind);
         Assert.Equal(TerminalEntryKind.Command, entry.Kind);
+        Assert.False(entry.Voiced);
     }
 }

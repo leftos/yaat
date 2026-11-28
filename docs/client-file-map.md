@@ -76,6 +76,8 @@ SyntheticMouse.cs             # MouseDrag record (From, To, Button, Steps, HoldM
 Paths are relative to `src/Yaat.Client/`.
 
 ```
+Assets/Sounds/                  # The six shipped SAY and WRN cue WAVs (Kenney CC0 clips, trimmed and gain-matched; README.md lists each file's source and changes), embedded in Yaat.Client.dll as Yaat.Client.Sounds.{id}.wav and listed by SoundCueCatalog
+
 Automation/
   AutomationHost.cs             # The pipe host: a NamedPipeTransport (current user only) + DiscoveryFile + AutomationDispatcher over one NodeRegistry and the AutomationSources it is given (constructor: pipe name, discovery directory, sources); started from App.OnFrameworkInitializationCompleted on Windows in automation mode (AutomationHostFactory.StartIfEnabled), disposed on exit and Ctrl+C. Derived from Zafiro.Avalonia.Mcp (MIT, NOTICE)
   AutomationSources.cs          # AutomationSources(Roots, State, Tools, Time): what the host drives, the windows, the simulation state, the app tools and the clock the wait handlers time on; the app passes TimeProvider.System (AutomationHostFactory), a test a FakeTimeProvider
@@ -107,6 +109,9 @@ Services/
   MacroExpander.cs              # Static TryExpand: scan-and-replace !NAME args in command text
   TypedCommandText.cs           # Static: the preprocessing authored command text gets before it is sent — TryExpandMacros (the typed path's macro step) and TryPrepare (macros, then canonical verbs under the controller's scheme), shared by the typed path, custom quick commands and the Quick Commands editor's validation
   ScrollStepAccumulator.cs      # Converts a burst of mouse-wheel events into whole discrete steps scaled by UserPreferences.ScrollSensitivity — slows DCB range/PTL/history/brightness spinners on a fast Mac trackpad (#275)
+  SoundCueRules.cs              # The SoundCue enum (Say, Warning), SoundCueSettings and static Decide(kind, isHistory, visible, spokenAloud, settings): a live entry on a shown channel cues; a Say or PilotSpeech entry only when not spoken aloud. IsSpokenAloud(pilotVoiceSpeaks, pilotVoiceVolume, voiced): the voice speaks, its volume is above 0 and the entry is Voiced.
+  SoundCueCatalog.cs            # The shipped cue sounds (id = WAV file name, display name, cue; each cue's default first), OwnFileId ("custom"), the embedded resource name
+  SoundCueService.cs            # Plays a cue: reads the shipped or own-file WAV (own file that fails, or runs over 5 seconds, falls back to the default, warned once per path; WAVE_FORMAT_EXTENSIBLE PCM and float decode; a file rewritten in place is re-read), mono samples scaled by the cue volume through PortAudio, drops the same cue within a 500 ms window; failures log at Warning and never throw. Called from MainViewModel.MaybePlaySoundCue.
   CommandHistoryFormatter.cs    # Pure formatter — canonicalizes partial callsign prefix in up-arrow recall history
   NaturalCommandNormalizer.cs   # Shared transcript-to-canonical normalizer for solo-mode typed natural-language ATC input
   BugReportIssueBuilder.cs      # Builds the prefilled GitHub new-issue URL for Scenario → File Bug Report (BugReportForm + BugReportEnvironment → BuildUrl); body mirrors the bug_report.md template, long text is truncated to a URL length ceiling without splitting an escape sequence.

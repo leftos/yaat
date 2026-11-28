@@ -248,7 +248,6 @@ public partial class SettingsViewModel
             ),
             Field("soloAdvisoryLiveCheck", vm => vm.SoloAdvisoryLiveCheck, (vm, v) => vm.SoloAdvisoryLiveCheck = v),
             Field("rpoShowPilotSpeech", vm => vm.RpoShowPilotSpeech, (vm, v) => vm.RpoShowPilotSpeech = v),
-            Field("rpoPilotSpeechAudibleAlert", vm => vm.RpoPilotSpeechAudibleAlert, (vm, v) => vm.RpoPilotSpeechAudibleAlert = v),
             Field("pilotVoiceEnabled", vm => vm.PilotVoiceEnabled, (vm, v) => vm.PilotVoiceEnabled = v),
             Field("pilotVoiceVolume", vm => vm.PilotVoiceVolume, (vm, v) => vm.PilotVoiceVolume = v),
             Field("pilotVoiceRadioFxEnabled", vm => vm.PilotVoiceRadioFxEnabled, (vm, v) => vm.PilotVoiceRadioFxEnabled = v),
@@ -390,6 +389,11 @@ public partial class SettingsViewModel
             Field("terminalTdlsColor", vm => vm.TerminalTdlsColor, (vm, v) => vm.TerminalTdlsColor = v),
             Field("terminalStripColor", vm => vm.TerminalStripColor, (vm, v) => vm.TerminalStripColor = v),
             Field("clearTerminalOnScenarioLoad", vm => vm.ClearTerminalOnScenarioLoad, (vm, v) => vm.ClearTerminalOnScenarioLoad = v),
+            Field("soundCueSayEnabled", vm => vm.SoundCueSayEnabled, (vm, v) => vm.SoundCueSayEnabled = v),
+            Field("soundCueSaySound", vm => vm.SoundCueSaySoundId, (vm, v) => vm.StageSoundCueSound(SoundCue.Say, v)),
+            Field("soundCueWarningEnabled", vm => vm.SoundCueWarningEnabled, (vm, v) => vm.SoundCueWarningEnabled = v),
+            Field("soundCueWarningSound", vm => vm.SoundCueWarningSoundId, (vm, v) => vm.StageSoundCueSound(SoundCue.Warning, v)),
+            Field("soundCueVolume", vm => vm.SoundCueVolume, (vm, v) => vm.SoundCueVolume = v),
         ];
 
     /// <summary>How the window reads one bundled preference from its field, and writes its field from an imported value.</summary>

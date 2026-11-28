@@ -92,6 +92,20 @@ with Reserved Font Name "Terminus Font".
 Copyright (c) 2011-2023 Tilman Blumenbach,
 with Reserved Font Name "Terminus (TTF)".
 
+## Kenney UI Audio and Interface Sounds (CC0 1.0)
+
+The terminal's SAY and WRN sound cues are short clips from two Kenney sound packs,
+trimmed, downmixed to mono, faded and gain-matched, and embedded in
+`Yaat.Client.dll` from `src/Yaat.Client/Assets/Sounds/` (the per-file sources and
+changes are listed in that folder's README.md).
+
+  Upstream: https://kenney.nl/assets/ui-audio
+            https://kenney.nl/assets/interface-sounds
+  License:  Creative Commons Zero, CC0 1.0 Universal (public-domain dedication)
+            https://creativecommons.org/publicdomain/zero/1.0/
+
+Credit is not required by the licence; Kenney (www.kenney.nl) asks for it as a courtesy.
+
 ## JetBrains Mono (SIL Open Font License 1.1)
 
 The interface's monospace text is set in JetBrains Mono, shipped unmodified

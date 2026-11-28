@@ -49,7 +49,7 @@ public partial class MainViewModel : ObservableObject
     private readonly VnasConfigService _vnasConfigService = new();
     private readonly TowerCabImageService _towerCabImageService = new();
     private readonly TowerCabMapDownloader _towerCabMapDownloader = new(http: null, cacheRoot: null);
-    private readonly PilotSpeechAlertService _pilotSpeechAlerts;
+    private readonly SoundCueService _soundCues;
     private readonly PilotVoiceService _pilotVoice;
 
     // Speech recognition pipeline. All services are lazy/opt-in: they only touch real resources
@@ -1886,7 +1886,7 @@ public partial class MainViewModel : ObservableObject
         _isSpeechEnabled = _preferences.SpeechEnabled;
         _sessionSoloTrainingMode = _preferences.SoloTrainingMode;
         SeedSessionSoloAdvisorySettings();
-        _pilotSpeechAlerts = new PilotSpeechAlertService(_preferences);
+        _soundCues = SoundCueService.CreateDefault(_preferences);
         _pilotVoice = new PilotVoiceService(_preferences);
 
         // Speech pipeline wiring. The order here matters: LlmService must exist before

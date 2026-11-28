@@ -145,6 +145,30 @@ public class SettingsViewModelResetSectionTests
         );
 
     [AvaloniaFact(Timeout = 60_000)]
+    public void Terminal_ResetsTheSoundCues() =>
+        AssertResetsToDefault(
+            SettingsSectionId.Terminal,
+            vm =>
+            {
+                vm.SoundCueSayEnabled = false;
+                vm.SoundCueWarningEnabled = false;
+                vm.SelectedSoundCueSayIndex = 1;
+                vm.SelectedSoundCueWarningIndex = 2;
+                vm.SoundCueVolume = 10;
+            },
+            vm =>
+                (
+                    vm.SoundCueSayEnabled,
+                    vm.SoundCueWarningEnabled,
+                    vm.SoundCueSaySoundId,
+                    vm.SoundCueWarningSoundId,
+                    vm.SoundCueVolume,
+                    vm.SoundCueSayFile
+                ),
+            p => (p.SoundCueSayEnabled, p.SoundCueWarningEnabled, p.SoundCueSaySound, p.SoundCueWarningSound, p.SoundCueVolume, p.SoundCueSayFile)
+        );
+
+    [AvaloniaFact(Timeout = 60_000)]
     public void CommandInput_ResetsItsSettings() =>
         AssertResetsToDefault(
             SettingsSectionId.CommandInput,

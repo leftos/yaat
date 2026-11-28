@@ -15,7 +15,17 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 public class SettingsViewModelImportTargetTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-settings-import-target-tests", Guid.NewGuid().ToString("N"));
-    private static readonly string[] NonEnumImportValues = ["#80123456", "Never", "OnLanding", "Parked", "Above", "Below"];
+    private static readonly string[] NonEnumImportValues =
+    [
+        "#80123456",
+        "Never",
+        "OnLanding",
+        "Parked",
+        "Above",
+        "Below",
+        "say-glass-tick",
+        "wrn-glass-ding",
+    ];
 
     public void Dispose()
     {
