@@ -12,6 +12,7 @@ public static class SettingsNavigation
         Section(SettingsSectionId.Appearance, "General", "Appearance"),
         Header("Session"),
         Section(SettingsSectionId.ScenarioDefaults, "Session", "Scenario defaults"),
+        Section(SettingsSectionId.ScenarioEditor, "Session", "Scenario Editor"),
         Header("Views"),
         Section(SettingsSectionId.Radar, "Views", "Radar"),
         Section(SettingsSectionId.Ground, "Views", "Ground"),

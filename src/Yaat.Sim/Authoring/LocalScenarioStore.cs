@@ -29,6 +29,10 @@ public sealed partial class LocalScenarioStore
     private const string LocalFolder = "local";
     private const string SidecarSuffix = ".meta.json";
     private const string BaseSuffix = ".base";
+    private const string BackupsFolder = "_backups";
+    private const string BackupStampFormat = "yyyyMMdd-HHmmss-fff";
+    private const int DefaultBackupsKept = 10;
+    private const int MaxBackupsKept = 100;
 
     private static readonly ILogger Log = SimLog.CreateLogger<LocalScenarioStore>();
 
@@ -38,6 +42,8 @@ public sealed partial class LocalScenarioStore
     private static readonly ConcurrentDictionary<string, Lock> RootLocks = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly Lock _gate;
+    private readonly TimeProvider _time;
+    private readonly Func<int>? _backupsKept;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LocalScenarioStore"/> class over <c>scenarios/</c> under the YAAT
@@ -46,11 +52,29 @@ public sealed partial class LocalScenarioStore
     public LocalScenarioStore()
         : this(rootDir: null) { }
 
-    /// <summary>Initializes a new instance of the <see cref="LocalScenarioStore"/> class.</summary>
+    /// <summary>Initializes a new instance of the <see cref="LocalScenarioStore"/> class with the system clock and the default backup count.</summary>
     /// <param name="rootDir">The store's root folder, or null for <c>scenarios/</c> under the YAAT app-data folder.</param>
     /// <exception cref="InvalidOperationException">The root is under the app-data <c>cache/</c> folder.</exception>
     public LocalScenarioStore(string? rootDir)
+        : this(rootDir, TimeProvider.System, backupsKept: null) { }
+
+    /// <summary>Initializes a new instance of the <see cref="LocalScenarioStore"/> class.</summary>
+    /// <remarks>
+    /// Before a write replaces or deletes a working copy's text, the old text is kept in
+    /// <c>{root}/_backups/{artccId}/{id}/{yyyyMMdd-HHmmss-fff}.json</c> (UTC), unless it is the newest backup's text; the
+    /// newest <paramref name="backupsKept"/> of a scenario are kept. A backup that cannot be written stops the write.
+    /// </remarks>
+    /// <param name="rootDir">The store's root folder, or null for <c>scenarios/</c> under the YAAT app-data folder.</param>
+    /// <param name="timeProvider">The clock a backup is named by.</param>
+    /// <param name="backupsKept">
+    /// How many backups to keep per scenario, read at each backup and clamped to 0 to 100 (0 keeps none and writes none);
+    /// null for 10.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="timeProvider"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">The root is under the app-data <c>cache/</c> folder.</exception>
+    public LocalScenarioStore(string? rootDir, TimeProvider timeProvider, Func<int>? backupsKept)
     {
+        ArgumentNullException.ThrowIfNull(timeProvider);
         string root = Path.GetFullPath(rootDir ?? YaatPaths.Combine("scenarios"));
         string cache = Path.GetFullPath(YaatPaths.Combine("cache"));
         if (IsUnder(root, cache))
@@ -62,6 +86,8 @@ public sealed partial class LocalScenarioStore
 
         RootDirectory = root;
         _gate = RootLocks.GetOrAdd(Path.TrimEndingDirectorySeparator(root), _ => new Lock());
+        _time = timeProvider;
+        _backupsKept = backupsKept;
     }
 
     /// <summary>Gets the store's root folder; each ARTCC has a folder under it.</summary>
@@ -221,18 +247,22 @@ public sealed partial class LocalScenarioStore
     }
 
     /// <summary>
-    /// Writes a working copy's text, keeping its sidecar; a copy with no sidecar gets a local-only one (no origin id).
+    /// Writes a working copy's text, keeping its sidecar; a copy with no sidecar gets a local-only one (no origin id). The
+    /// copy's old text is backed up first.
     /// </summary>
     /// <param name="artccId">The ARTCC.</param>
     /// <param name="id">The working copy's id.</param>
     /// <param name="json">The scenario JSON to keep.</param>
+    /// <exception cref="IOException">The backup of the old text could not be written; nothing was written.</exception>
     public void SaveWorkingCopy(string artccId, string id, string json)
     {
         string dir = ArtccDirectory(artccId);
         RequireValidId(id);
         ArgumentNullException.ThrowIfNull(json);
+        int kept = BackupsKept();
         lock (_gate)
         {
+            BackUpWorkingCopy(dir, id, kept);
             StoreFiles.WriteAtomically(LocalPath(dir, id), json);
             if (!File.Exists(SidecarPath(dir, id)))
             {
@@ -294,6 +324,7 @@ public sealed partial class LocalScenarioStore
     /// The working copy is missing or not a readable scenario, either text is not a readable scenario, its sidecar is
     /// corrupt, the copy has no server origin, or the version given is not the new base text's; nothing is written.
     /// </exception>
+    /// <exception cref="IOException">The backup of the copy's old text could not be written; nothing was written.</exception>
     public void ApplyMerge(string artccId, string id, string mergedJson, string newBaseText, string newBaseVersion)
     {
         string dir = ArtccDirectory(artccId);
@@ -321,6 +352,7 @@ public sealed partial class LocalScenarioStore
         }
 
         string baseContentHash = ComputeContentHash(newBase!);
+        int kept = BackupsKept();
         lock (_gate)
         {
             string path = LocalPath(dir, id);
@@ -345,6 +377,7 @@ public sealed partial class LocalScenarioStore
                 );
             }
 
+            BackUpWorkingCopy(dir, id, kept);
             StoreFiles.WriteAtomically(BasePath(dir, id), newBaseText);
             StoreFiles.WriteAtomically(path, mergedJson);
             WriteSidecar(dir, id, sidecar with { BaseVersion = newBaseVersion, BaseContentHash = baseContentHash });
@@ -828,6 +861,101 @@ public sealed partial class LocalScenarioStore
         }
 
         return new MirrorEntry(id, TextOf(scenario, "name"), ComputeVersion(text), false);
+    }
+
+    // Under the root lock, before a write replaces or deletes a working copy: its text goes to the scenario's backup folder
+    // unless there is no copy, backups are off, or the newest backup already holds that text; then the oldest past the
+    // count (read by the caller before it took the lock) are removed. A backup that cannot be written throws, so the
+    // caller writes nothing.
+    private void BackUpWorkingCopy(string dir, string id, int kept)
+    {
+        string path = LocalPath(dir, id);
+        if ((kept == 0) || !File.Exists(path))
+        {
+            return;
+        }
+
+        string folder = Path.Combine(RootDirectory, BackupsFolder, Path.GetFileName(dir), id);
+        try
+        {
+            string text = File.ReadAllText(path);
+            List<string> backups = ListBackups(folder);
+            if ((backups.Count > 0) && string.Equals(File.ReadAllText(backups[^1]), text, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            string backup = FreeBackupPath(folder, backups);
+            StoreFiles.WriteAtomically(backup, text);
+            backups.Add(backup);
+            PruneBackups(backups, kept);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new IOException($"Not written: the backup of {id} failed: {ex.Message}", ex);
+        }
+    }
+
+    // A scenario's backups, oldest first: their names are UTC stamps, which sort in time order.
+    private static List<string> ListBackups(string folder) =>
+        Directory.Exists(folder)
+            ? [.. Directory.EnumerateFiles(folder, "*.json").Where(p => p.EndsWith(".json", StringComparison.Ordinal)).Order(StringComparer.Ordinal)]
+            : [];
+
+    // The count of backups to keep per scenario, read from the caller's setting before the root lock is taken, so no
+    // foreign code runs under it.
+    private int BackupsKept() => Math.Clamp(_backupsKept?.Invoke() ?? DefaultBackupsKept, 0, MaxBackupsKept);
+
+    // The backup file for now, to the millisecond, or for a millisecond after the newest backup when the clock is behind
+    // it, so a new backup always sorts newest; a name already taken moves to the next free millisecond.
+    private string FreeBackupPath(string folder, List<string> backups)
+    {
+        DateTime stamp = _time.GetUtcNow().UtcDateTime;
+        if ((backups.Count > 0) && (StampOf(backups[^1]) is { } newest) && (newest >= stamp))
+        {
+            stamp = newest.AddMilliseconds(1);
+        }
+
+        string path = Path.Combine(folder, stamp.ToString(BackupStampFormat, CultureInfo.InvariantCulture) + ".json");
+        while (File.Exists(path))
+        {
+            stamp = stamp.AddMilliseconds(1);
+            path = Path.Combine(folder, stamp.ToString(BackupStampFormat, CultureInfo.InvariantCulture) + ".json");
+        }
+
+        return path;
+    }
+
+    // The UTC time a backup's file name holds; null for a name that is not a stamp.
+    private static DateTime? StampOf(string backup) =>
+        DateTime.TryParseExact(
+            Path.GetFileNameWithoutExtension(backup),
+            BackupStampFormat,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out DateTime stamp
+        )
+            ? stamp
+            : null;
+
+    // Removes the oldest backups past the count; one that cannot be removed is logged and kept, since the backup the
+    // write needed is already written.
+    private static void PruneBackups(List<string> backups, int kept)
+    {
+        foreach (string old in backups.Take(backups.Count - kept))
+        {
+            try
+            {
+                File.Delete(old);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (Log.IsEnabled(LogLevel.Warning))
+                {
+                    Log.LogWarning(ex, "Could not remove the old scenario backup {Path}", old);
+                }
+            }
+        }
     }
 
     private static bool HasAnyScenarioFile(string dir) =>

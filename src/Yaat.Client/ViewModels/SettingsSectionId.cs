@@ -19,4 +19,5 @@ public enum SettingsSectionId
     Speech,
     AudioDevices,
     ServerAdmin,
+    ScenarioEditor,
 }

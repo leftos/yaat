@@ -4,7 +4,7 @@ How the desktop client's configuration surfaces fit together: the Settings windo
 
 ## Settings window
 
-**Shape.** One window (`Views/SettingsWindow.axaml`, geometry key `"Settings"`, 1040×720, minimum 880×600) with a left sidebar, a search box over it and a footer. The sidebar groups sixteen sections by surface: General (General, Appearance); Session (Scenario defaults); Views (Radar, Ground, Aircraft list, Strips and vTDLS, Terminal); Input (Command input, Command verbs, Macros, Quick commands, Keys); Voice (Speech, Audio devices); Advanced (Server admin).
+**Shape.** One window (`Views/SettingsWindow.axaml`, geometry key `"Settings"`, 1040×720, minimum 880×600) with a left sidebar, a search box over it and a footer. The sidebar groups seventeen sections by surface: General (General, Appearance); Session (Scenario defaults, Scenario Editor); Views (Radar, Ground, Aircraft list, Strips and vTDLS, Terminal); Input (Command input, Command verbs, Macros, Quick commands, Keys); Voice (Speech, Audio devices); Advanced (Server admin).
 
 The order lives in `src/Yaat.Client/Views/Settings/SettingsNavigation.cs` and the ids in `src/Yaat.Client/ViewModels/SettingsSectionId.cs`; each section is its own `src/Yaat.Client/Views/Settings/*Section.axaml`. Keybinds and server admin are separate sections.
 
@@ -98,6 +98,8 @@ A text field commits like the General tab's, as one undo step "Edit <field>"; a 
 
 **Ctrl+S saves, and it commits the field being typed first** (on either tab). Closing the window commits that field too, then asks Save, Discard or Cancel when the copy has unsaved edits. An application or OS shutdown closes the window without asking and logs a warning, dropping the unsaved edits. The layout fits the window's 1100 x 700 default.
 
+**Working-copy backups are a store rule, set in Settings › Session › Scenario Editor.** `LocalScenarioStore` keeps the old text of a working copy as a timestamped file under `_backups/{ARTCC}/{id}/` before a save, a keep-id import over a copy, a merge or a delete replaces it, skips one when the newest backup already holds that text, and throws `IOException` with nothing written when the backup cannot be written. The count kept per scenario is the `scenarioBackupsKept` preference (0 to 100, default 10, 0 off), read through the `backupsKept` function `ScenarioBrowserServices.ForApp` hands the store, so a change applies at the next write.
+
 ## Tools menu: Airport Editor
 
 **One window, no connection needed.** Tools › Airport Editor… (`AirportEditorMenuItem`) opens `Views/Authoring/AirportEditorWindow` (geometry key `"AirportEditor"`). `MainWindow` keeps one instance (`OnAirportEditorClick`), so a second click brings the open one forward, and closing it clears the reference.
@@ -180,7 +182,7 @@ Views/
   Settings/SettingsNavigation.cs # Sidebar rows in display order: group headers (General, Session, Views, Input, Voice, Advanced) and their sections (SettingsNavItem, whose MatchCount is the search badge)
   Settings/SettingsSearchCatalog.cs # Search catalog: one entry per bound control (section, label, Within heading, aliases) and per section-link button; SettingsWindowSourceTests keeps it in step with the section .axaml
   Settings/SettingsSearch.cs    # Pure search matcher over the catalog (every word against label, heading, section title, aliases) → per-section counts and ordered matches
-  Settings/*Section.axaml(.cs)  # One UserControl per section (GeneralSection … ServerAdminSection), sharing the window's SettingsViewModel; Aircraft list and Strips and vTDLS hold only links
+  Settings/*Section.axaml(.cs)  # One UserControl per section (GeneralSection … ServerAdminSection; ScenarioEditorSection holds the one "Backups to keep per scenario" box, `scenarioBackupsKept`), sharing the window's SettingsViewModel; Aircraft list and Strips and vTDLS hold only links
   Settings/QuickCommandsSection.axaml(.cs) # Quick commands section: situation list (● changed, ⚠ to fix), menu preview through QuickCommandStrip's factories, entry rows with the divider where the icon strip ends (QuickCommandStripDivider), drag reorder by the ≡ handle (Escape cancels), the Add command… flyout (search, family headers, Add/Enter/double-click)
   ImportExportWindow.axaml.cs   # The Import / Export hub window (geometry key "ImportExport"; file pickers, tabs over ImportExportViewModel). ShowLiveAsync opens it on the live preferences and favorites (Tools menu, favorites panel) and raises MainViewModel.NotifySettingsImported with what it applied; ShowOverAsync returns the applied item types
   ViewSettingsMenu.cs           # The shared "Settings for this view…" item the Radar, Ground, Aircraft list and Terminal right-click menus end with (MainViewModel.RequestSettings)

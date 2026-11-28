@@ -281,6 +281,7 @@ public partial class SettingsViewModel
                 (vm, v) => vm.AutoArrivalSpacingOnOccupiedRunwayTwr = v
             ),
             Field("raiseWindowsTogether", vm => vm.RaiseWindowsTogether, (vm, v) => vm.RaiseWindowsTogether = v),
+            Field("scenarioBackupsKept", vm => vm.ScenarioBackupsKept, (vm, v) => vm.ScenarioBackupsKept = v),
         ];
 
     private static (string Key, BundledField Field)[] RadarFields() =>

@@ -54,6 +54,7 @@ public partial class SettingsWindowSourceTests
         "SelectedIndex={Binding SelectedVfrCommandsForIfrIndex}",
         "IsChecked={Binding RpoShowPilotSpeech}",
         "IsChecked={Binding RpoPilotSpeechAudibleAlert}",
+        "Value={Binding ScenarioBackupsKept}",
         "Value={Binding DataGridFontSize}",
         "Value={Binding RadarDatablockFontSize}",
         "Value={Binding RadarFlyoutFontSize}",

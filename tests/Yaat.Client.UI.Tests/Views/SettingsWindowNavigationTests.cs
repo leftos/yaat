@@ -24,6 +24,7 @@ public class SettingsWindowNavigationTests
         [SettingsSectionId.General] = typeof(GeneralSection),
         [SettingsSectionId.Appearance] = typeof(AppearanceSection),
         [SettingsSectionId.ScenarioDefaults] = typeof(ScenarioDefaultsSection),
+        [SettingsSectionId.ScenarioEditor] = typeof(ScenarioEditorSection),
         [SettingsSectionId.Radar] = typeof(RadarSection),
         [SettingsSectionId.Ground] = typeof(GroundSection),
         [SettingsSectionId.AircraftList] = typeof(AircraftListSection),

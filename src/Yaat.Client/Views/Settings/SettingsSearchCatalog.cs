@@ -23,6 +23,7 @@ public static class SettingsSearchCatalog
     private static readonly string[] None = [];
     private static readonly string[] Imagery = ["imagery", "satellite", "tower cab", "airport editor"];
     private static readonly string[] Snap = ["snap", "airport editor"];
+    private static readonly string[] Backup = ["backup", "scenario"];
 
     private const string AlwaysOnTop = "Always on Top";
     private const string FontSizes = "Font Sizes";
@@ -59,6 +60,7 @@ public static class SettingsSearchCatalog
         .. General(),
         .. Appearance(),
         .. ScenarioDefaults(),
+        Setting(SettingsSectionId.ScenarioEditor, "ScenarioBackupsKept", "Backups to keep per scenario", Backup),
         .. Radar(),
         .. Ground(),
         .. ViewLinks(SettingsSectionId.AircraftList, "Font size → Appearance"),

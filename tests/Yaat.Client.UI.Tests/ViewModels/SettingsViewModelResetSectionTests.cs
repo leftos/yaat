@@ -104,6 +104,15 @@ public class SettingsViewModelResetSectionTests
         );
 
     [AvaloniaFact(Timeout = 60_000)]
+    public void ScenarioEditor_ResetsTheBackupCount() =>
+        AssertResetsToDefault(
+            SettingsSectionId.ScenarioEditor,
+            vm => vm.ScenarioBackupsKept = 3,
+            vm => vm.ScenarioBackupsKept,
+            p => p.ScenarioBackupsKept
+        );
+
+    [AvaloniaFact(Timeout = 60_000)]
     public void Radar_ResetsItsSettingsAndColours() =>
         AssertResetsToDefault(
             SettingsSectionId.Radar,

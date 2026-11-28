@@ -243,6 +243,10 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private int _autoAcceptDelaySeconds;
 
+    /// <summary>How many backups of a working copy the scenario store keeps per scenario (Scenario Editor section).</summary>
+    [ObservableProperty]
+    private int _scenarioBackupsKept;
+
     [ObservableProperty]
     private int _commandRunDelayMinSeconds;
 
@@ -863,6 +867,7 @@ public partial class SettingsViewModel : ObservableObject
         _adminPassword = _preferences.AdminPassword;
         _autoAcceptEnabled = _preferences.AutoAcceptEnabled;
         _autoAcceptDelaySeconds = _preferences.AutoAcceptDelaySeconds;
+        _scenarioBackupsKept = _preferences.ScenarioBackupsKept;
         _commandRunDelayMinSeconds = _preferences.CommandRunDelayMinSeconds;
         _commandRunDelayMaxSeconds = _preferences.CommandRunDelayMaxSeconds;
         _selectedAutoDeleteIndex = AutoDeleteOverrideToIndex(_preferences.AutoDeleteOverride);
@@ -1133,6 +1138,7 @@ public partial class SettingsViewModel : ObservableObject
         _preferences.SetUserInitials(UserInitials);
         _preferences.SetAdminSettings(IsAdminMode, AdminPassword);
         _preferences.SetAutoAcceptSettings(AutoAcceptEnabled, AutoAcceptDelaySeconds);
+        _preferences.SetScenarioBackupsKept(ScenarioBackupsKept);
         _preferences.SetCommandRunDelay(CommandRunDelayMinSeconds, CommandRunDelayMaxSeconds);
         _preferences.SetAutoDeleteOverride(IndexToAutoDeleteOverride(SelectedAutoDeleteIndex));
         _preferences.SetDepartureAutoDeleteDistanceNm(DepartureAutoDeleteDistanceNm is { } distanceNm ? (double)distanceNm : null);
@@ -2006,6 +2012,7 @@ public partial class SettingsViewModel : ObservableObject
         [SettingsSectionId.General] = static (vm, defaults) => vm.ResetGeneral(defaults),
         [SettingsSectionId.Appearance] = static (vm, defaults) => vm.ResetAppearance(defaults),
         [SettingsSectionId.ScenarioDefaults] = static (vm, defaults) => vm.ResetScenarioDefaults(defaults),
+        [SettingsSectionId.ScenarioEditor] = static (vm, defaults) => vm.ScenarioBackupsKept = defaults.ScenarioBackupsKept,
         [SettingsSectionId.Radar] = static (vm, defaults) => vm.ResetRadar(defaults),
         [SettingsSectionId.Ground] = static (vm, defaults) => vm.ResetGround(defaults),
         [SettingsSectionId.Terminal] = static (vm, defaults) => vm.ResetTerminal(defaults),

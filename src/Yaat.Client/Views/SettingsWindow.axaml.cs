@@ -189,6 +189,7 @@ public partial class SettingsWindow : Window
             [SettingsSectionId.General] = _general,
             [SettingsSectionId.Appearance] = new AppearanceSection(),
             [SettingsSectionId.ScenarioDefaults] = new ScenarioDefaultsSection(),
+            [SettingsSectionId.ScenarioEditor] = new ScenarioEditorSection(),
             [SettingsSectionId.Radar] = new RadarSection(),
             [SettingsSectionId.Ground] = new GroundSection(),
             [SettingsSectionId.AircraftList] = new AircraftListSection(),

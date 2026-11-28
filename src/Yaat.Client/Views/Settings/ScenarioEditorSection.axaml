@@ -1,0 +1,32 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:vm="using:Yaat.Client.ViewModels"
+  x:Class="Yaat.Client.Views.Settings.ScenarioEditorSection"
+  x:DataType="vm:SettingsViewModel"
+>
+  <ScrollViewer>
+    <StackPanel Margin="16,8,16,16" Spacing="12">
+      <Border Classes="card">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Backups to keep per scenario" FontWeight="SemiBold" Margin="0,0,0,2" />
+          <NumericUpDown
+            Value="{Binding ScenarioBackupsKept}"
+            Minimum="0"
+            Maximum="100"
+            Increment="1"
+            FormatString="0"
+            Width="120"
+            HorizontalAlignment="Left"
+          />
+          <TextBlock
+            Text="Before a save, an import, a merge or a delete replaces a working copy, its old text is kept in the scenarios folder under _backups, by ARTCC and scenario id. Only the newest this many are kept per scenario; 0 keeps none. A lower count removes the extra backups at that scenario's next backup."
+            TextWrapping="Wrap"
+            Foreground="{DynamicResource SubtleTextBrush}"
+            FontSize="11"
+          />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

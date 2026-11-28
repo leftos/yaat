@@ -49,6 +49,18 @@ public class SettingsViewModelApplyTests
         Assert.Equal("Once per 40 sec", vm.SoloParkingInitialCallupIntervalLabel);
     }
 
+    [AvaloniaFact(Timeout = 60_000)]
+    public void Apply_PersistsTheScenarioBackupCount()
+    {
+        var vm = new SettingsViewModel();
+        Assert.Equal(new UserPreferences().ScenarioBackupsKept, vm.ScenarioBackupsKept);
+
+        vm.ScenarioBackupsKept = 25;
+        vm.ApplyCommand.Execute(null);
+
+        Assert.Equal(25, new UserPreferences().ScenarioBackupsKept);
+    }
+
     /// <summary>
     /// A stored call-up rate the interval slider cannot show exactly (150% sits between 10 s and 20 s) survives an Apply
     /// that did not touch the slider, instead of snapping to the slider's nearest value.

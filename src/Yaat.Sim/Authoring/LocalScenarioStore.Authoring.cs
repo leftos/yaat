@@ -180,12 +180,15 @@ public sealed partial class LocalScenarioStore
     /// <param name="artccId">The ARTCC.</param>
     /// <param name="id">The working copy's id.</param>
     /// <returns>Whether any file was deleted.</returns>
+    /// <exception cref="IOException">The backup of the copy's text could not be written; nothing was deleted.</exception>
     public bool DeleteWorkingCopy(string artccId, string id)
     {
         string dir = ArtccDirectory(artccId);
         RequireValidId(id);
+        int kept = BackupsKept();
         lock (_gate)
         {
+            BackUpWorkingCopy(dir, id, kept);
             bool deleted = DeleteIfPresent(LocalPath(dir, id));
             deleted |= DeleteIfPresent(SidecarPath(dir, id));
             deleted |= DeleteIfPresent(BasePath(dir, id));
@@ -211,6 +214,9 @@ public sealed partial class LocalScenarioStore
     /// <param name="choice">What to do with the file's id.</param>
     /// <param name="newId">Makes the id for <see cref="ImportIdChoice.NewId"/>.</param>
     /// <returns>What was written, or why nothing was.</returns>
+    /// <exception cref="IOException">
+    /// Keep id over an existing working copy, and the backup of its old text could not be written; nothing was written.
+    /// </exception>
     /// <exception cref="InvalidOperationException"><paramref name="newId"/> gave an id a working copy already has.</exception>
     public ImportResult ImportScenario(string artccId, string json, ImportIdChoice choice, Func<string> newId)
     {
@@ -283,10 +289,12 @@ public sealed partial class LocalScenarioStore
     // name, the JSON id and the sidecar origin, so the copy pairs with its mirror under the store's ordinal id compares.
     private ImportResult ImportKeepingId(string dir, string fileId, JsonObject scenario, ImportText text, bool mismatch)
     {
+        int kept = BackupsKept();
         lock (_gate)
         {
             if (StoredId(dir, LocalFolder, fileId) is { } copyId)
             {
+                BackUpWorkingCopy(dir, copyId, kept);
                 StoreFiles.WriteAtomically(LocalPath(dir, copyId), TextWithId(scenario, text.Text, fileId, copyId));
                 if (!File.Exists(SidecarPath(dir, copyId)))
                 {

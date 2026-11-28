@@ -109,6 +109,13 @@ public class SettingsSearchTests
     public void TheSoloAdvisorySettings_AreFoundByTheirLabels(string query, string bindingPath) =>
         Assert.Contains(Entry(SettingsSectionId.ScenarioDefaults, bindingPath), Search(query).Matches);
 
+    [Theory]
+    [InlineData("backup")]
+    [InlineData("scenario")]
+    [InlineData("backups to keep per scenario")]
+    public void TheScenarioBackupCount_IsFoundByItsWords(string query) =>
+        Assert.Contains(Entry(SettingsSectionId.ScenarioEditor, "ScenarioBackupsKept"), Search(query).Matches);
+
     private static SettingsSearchResult Search(string query) => SettingsSearch.Run(query, SettingsSearchCatalog.Entries);
 
     private static SettingsSearchEntry Entry(SettingsSectionId section, string bindingPath) =>

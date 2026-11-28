@@ -60,6 +60,8 @@ public sealed partial class UserPreferences
         ("autoArrivalSpacingOnOccupiedRunwayGnd", Flag),
         ("autoArrivalSpacingOnOccupiedRunwayTwr", Flag),
         ("raiseWindowsTogether", Flag),
+        // Scenario Editor
+        ("scenarioBackupsKept", IntRange(0, 100)),
         // Radar display
         ("flashNoLandingClearance", Flag),
         ("showConflictAlerts", Flag),

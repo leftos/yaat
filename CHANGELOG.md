@@ -9,6 +9,7 @@
 - The Scenario Editor's Test in Room loads a working copy into the room, asking first when a scenario is already running.
 - The Scenario Editor picks an aircraft's parking stand by clicking it on the airport map, no room needed.
 - The Scenario Editor's Apply Route stamps a found route onto an aircraft, or refreshes callsigns and routes across every selected aircraft as one undo step.
+- The Scenario Editor keeps timestamped backups of a working copy before a save, import, merge or delete replaces it; Settings sets how many.
 - Tools › Airport Editor opens an airport map from the vNAS cache, a file or a folder, over its vNAS satellite image or USGS aerial tiles, and shows each feature's properties when clicked.
 - Load Scenario's ARTCC tab can download an ARTCC's scenarios for offline use, and lists the downloaded ones when the server's list is unavailable.
 - `TAXI … @B*` and `TAXIAUTO @B*` taxi an arrival to a free stand whose name starts with B and fits its type; the readback names the stand.

@@ -125,6 +125,9 @@ public sealed partial class UserPreferences
     /// <returns>A read-only instance holding the defaults of a fresh preferences file.</returns>
     public static UserPreferences CreateDefaults() => new(new SavedPrefs());
 
+    private const int ScenarioBackupsKeptDefault = 10;
+    private const int ScenarioBackupsKeptMax = 100;
+
     /// <summary>
     /// Version of the preferences file this build writes. It gates one-time preference migrations: a file below it is
     /// migrated once when loaded and saved back at this version, so a migrated value the user changes afterwards is
@@ -627,6 +630,9 @@ public sealed partial class UserPreferences
     public SavedGridLayout? GridLayout => _data.GridLayout;
     public bool AutoAcceptEnabled => _data.AutoAcceptEnabled;
     public int AutoAcceptDelaySeconds => _data.AutoAcceptDelaySeconds;
+
+    /// <summary>How many backups of a working copy the scenario store keeps per scenario, 0 to 100; 0 keeps none.</summary>
+    public int ScenarioBackupsKept => Math.Clamp(_data.ScenarioBackupsKept, 0, ScenarioBackupsKeptMax);
     public int CommandRunDelayMinSeconds => _data.CommandRunDelayMinSeconds;
     public int CommandRunDelayMaxSeconds => _data.CommandRunDelayMaxSeconds;
     public string AutoDeleteOverride => _data.AutoDeleteOverride;
@@ -1150,6 +1156,13 @@ public sealed partial class UserPreferences
     {
         _data.SavedServers = [.. servers];
         _data.LastUsedServerUrl = lastUsedUrl.Trim();
+        Save();
+    }
+
+    /// <summary>Sets how many backups of a working copy the scenario store keeps per scenario, clamped to 0 to 100.</summary>
+    public void SetScenarioBackupsKept(int kept)
+    {
+        _data.ScenarioBackupsKept = Math.Clamp(kept, 0, ScenarioBackupsKeptMax);
         Save();
     }
 
@@ -2717,6 +2730,7 @@ public sealed partial class UserPreferences
             GridLayout = GetFieldOr<SavedGridLayout?>(obj, "gridLayout", null),
             AutoAcceptEnabled = GetFieldOr(obj, "autoAcceptEnabled", true),
             AutoAcceptDelaySeconds = GetFieldOr(obj, "autoAcceptDelaySeconds", 5),
+            ScenarioBackupsKept = GetFieldOr(obj, "scenarioBackupsKept", ScenarioBackupsKeptDefault),
             CommandRunDelayMinSeconds = GetFieldOr(obj, "commandRunDelayMinSeconds", 0),
             CommandRunDelayMaxSeconds = GetFieldOr(obj, "commandRunDelayMaxSeconds", 0),
             AutoDeleteOverride = GetFieldOr(obj, "autoDeleteOverride", ""),
@@ -3147,6 +3161,7 @@ public sealed partial class UserPreferences
         public SavedGridLayout? GridLayout { get; set; }
         public bool AutoAcceptEnabled { get; set; } = true;
         public int AutoAcceptDelaySeconds { get; set; } = 5;
+        public int ScenarioBackupsKept { get; set; } = ScenarioBackupsKeptDefault;
         public int CommandRunDelayMinSeconds { get; set; }
         public int CommandRunDelayMaxSeconds { get; set; }
         public string AutoDeleteOverride { get; set; } = "";

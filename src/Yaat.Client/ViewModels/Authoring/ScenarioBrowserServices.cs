@@ -64,7 +64,7 @@ public sealed record ScenarioBrowserServices(
     /// <returns>The services.</returns>
     public static ScenarioBrowserServices ForApp(UserPreferences preferences, IScenarioBrowserPrompts prompts, IArtccAccessSource access)
     {
-        var store = new LocalScenarioStore();
+        var store = new LocalScenarioStore(rootDir: null, TimeProvider.System, backupsKept: () => preferences.ScenarioBackupsKept);
         return new ScenarioBrowserServices(
             preferences,
             store,
