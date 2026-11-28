@@ -291,7 +291,7 @@ public class ScenarioMergeEntryTests
     }
 
     [AvaloniaFact]
-    public async Task Apply_OnTheOakMerge_WithGroundTaxiPresets_ShowsNoBox()
+    public async Task Apply_OnTheOakMerge_WithOnlyInfoAndNotCheckedFindings_ShowsNoBox()
     {
         JsonObject oak = Oak();
         JsonObject changed = oak.DeepClone().AsObject();
@@ -315,17 +315,64 @@ public class ScenarioMergeEntryTests
                 null,
                 null
             );
-            Assert.Contains(
-                ScenarioMergeViewModel.CheckMerged(merge.ViewModel.Request, merged, inputs),
-                issue => issue.Severity == ScenarioEditIssueSeverity.NotChecked
-            );
+            IReadOnlyList<ScenarioEditIssue> findings = ScenarioMergeViewModel.CheckMerged(merge.ViewModel.Request, merged, inputs);
+            Assert.Contains(findings, issue => issue.Severity == ScenarioEditIssueSeverity.NotChecked);
 
+            // Its Info notes (no ARWY trigger) count in the totals but open no box: only errors and warnings do.
+            Assert.Contains(findings, issue => issue.Severity == ScenarioEditIssueSeverity.Info);
+            Assert.DoesNotContain(findings, issue => issue.Severity is ScenarioEditIssueSeverity.Error or ScenarioEditIssueSeverity.Warning);
             ClickApply(merge);
             await UntilAsync(() => !merge.IsVisible || merge.OwnedWindows.OfType<MsBoxWindow>().Any());
 
             Assert.Empty(merge.OwnedWindows.OfType<MsBoxWindow>());
             await run.WaitAsync(Wait, TestContext.Current.CancellationToken);
             Assert.DoesNotContain(ScenarioBadge.ServerChanged, window.Browser.LocalRows.Single(r => r.Id == OakId).Badges);
+        }
+        finally
+        {
+            CloseNow(window);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Apply_OnTheOakMerge_WithAWarning_OpensTheBoxWithoutTheInfoNotes()
+    {
+        JsonObject oak = Oak();
+        JsonObject changed = oak.DeepClone().AsObject();
+        changed["minimumRating"] = "Q9";
+        LocalScenarioStore store = ServerChangedStore(oak.ToJsonString(), changed.ToJsonString(), OakId);
+        ScenarioEditorWindow window = NewWindow(store, new FakeFilePickerService());
+        try
+        {
+            await ShowAsync(window);
+            Select(window, OakId);
+            Task run = window.Browser.ResolveServerChangesCommand.ExecuteAsync(null);
+            ScenarioMergeWindow merge = await OwnedAsync<ScenarioMergeWindow>(window);
+
+            // The merged findings do hold the ARWY Info note, so its absence from the box is the box's filter.
+            string merged = merge.ViewModel.Plan.Apply(merge.ViewModel.Choices);
+            var inputs = new ScenarioEditInputs(
+                () => NavigationDatabase.InstanceOrNull is not null,
+                merge.ViewModel.Pickers.CheckedPositionIds,
+                null,
+                null
+            );
+            Assert.Contains(
+                ScenarioMergeViewModel.CheckMerged(merge.ViewModel.Request, merged, inputs),
+                issue =>
+                    (issue.Severity == ScenarioEditIssueSeverity.Info)
+                    && issue.Message.StartsWith("No ARWY initialization trigger", StringComparison.Ordinal)
+            );
+
+            ClickApply(merge);
+            MsBoxWindow box = await OwnedAsync<MsBoxWindow>(merge);
+            Assert.Equal("Merged with problems", box.Title);
+            string text = Assert.IsType<MsBoxStandardViewModel>(box.DataContext).ContentMessage;
+            Assert.Contains("YAAT doesn't recognise minimum rating \"Q9\".", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("No ARWY initialization trigger", text, StringComparison.Ordinal);
+
+            ClickOk(box);
+            await run.WaitAsync(Wait, TestContext.Current.CancellationToken);
         }
         finally
         {
@@ -382,6 +429,8 @@ public class ScenarioMergeEntryTests
 
             ScenarioMergeResult result = Assert.IsType<ScenarioMergeResult>(await pending.WaitAsync(Wait, TestContext.Current.CancellationToken));
             Assert.DoesNotContain(result.Warnings, w => w.Message.Contains(neighbours, StringComparison.Ordinal));
+            // Info notes (the name's missing facility prefix) stay in the result's findings, the merge window's totals.
+            Assert.Contains(result.Warnings, w => w.Severity == ScenarioEditIssueSeverity.Info);
             Assert.Single(written);
         }
         finally

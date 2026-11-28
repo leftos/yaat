@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
 
-namespace Yaat.Client.Services;
+namespace Yaat.Sim.Scenarios;
 
 /// <summary>
 /// The facility and rating a scenario name carries in its prefix, such as "C1-OAK": one derivation shared by the Load
@@ -8,6 +9,8 @@ namespace Yaat.Client.Services;
 /// </summary>
 public static partial class ScenarioFacility
 {
+    private static readonly ILogger Log = SimLog.CreateLogger("ScenarioFacility");
+
     /// <summary>The facility of a name that carries no facility prefix.</summary>
     public const string Unknown = "Unknown";
 
@@ -21,6 +24,11 @@ public static partial class ScenarioFacility
     public static string Of(string? name)
     {
         Match match = NamePrefixRegex().Match(name ?? "");
+        if ((!match.Success) && (Log.IsEnabled(LogLevel.Trace)))
+        {
+            Log.LogTrace("Scenario name {Name} carries no facility prefix", name);
+        }
+
         return match.Success ? match.Groups[2].Value : Unknown;
     }
 

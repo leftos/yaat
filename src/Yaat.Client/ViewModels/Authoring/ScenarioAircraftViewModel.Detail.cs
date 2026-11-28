@@ -19,9 +19,6 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// </summary>
 public sealed partial class ScenarioAircraftViewModel
 {
-    /// <summary>The hint under the type field when the type is not an AircraftSpecs designator; the type is still written.</summary>
-    public const string NotInAircraftSpecsText = "Not in AircraftSpecs";
-
     /// <summary>The most types the type field suggests.</summary>
     public const int TypeSuggestionLimit = 20;
 
@@ -76,9 +73,6 @@ public sealed partial class ScenarioAircraftViewModel
 
     [ObservableProperty]
     private string _aircraftType = "";
-
-    [ObservableProperty]
-    private string? _typeHint;
 
     [ObservableProperty]
     private string _transponder = "";
@@ -505,11 +499,7 @@ public sealed partial class ScenarioAircraftViewModel
         }
     }
 
-    private void LoadType(string type)
-    {
-        AircraftType = type;
-        TypeHint = ((type.Trim().Length > 0) && !AircraftTypeCatalog.IsKnown(type)) ? NotInAircraftSpecsText : null;
-    }
+    private void LoadType(string type) => AircraftType = type;
 
     private void LoadStartKind(string kind)
     {

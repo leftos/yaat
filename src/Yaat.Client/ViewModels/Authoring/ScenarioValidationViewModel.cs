@@ -14,7 +14,7 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// <param name="Text">The findings' messages, joined.</param>
 public sealed record ScenarioFieldIssue(ScenarioEditIssueSeverity Severity, string Text)
 {
-    /// <summary>Gets a value indicating whether the finding is a warning or a check not run, shown in amber rather than red.</summary>
+    /// <summary>Gets a value indicating whether the finding is a warning, a note or a check not run, shown in amber rather than red.</summary>
     public bool IsAdvisory => Severity != ScenarioEditIssueSeverity.Error;
 
     /// <summary>The field issue of some findings: the worst severity and every message; null for none.</summary>
@@ -183,6 +183,12 @@ public sealed partial class ScenarioValidationViewModel(
                     $"The live checks failed: {ex.Message}"
                 ),
             ];
+        }
+
+        // A session closed while the checks ran posts nothing; one closed after this check is dropped by Apply.
+        if (ct.IsCancellationRequested)
+        {
+            return;
         }
 
         await PostAsync(() => Apply(issues, generation)).ConfigureAwait(false);

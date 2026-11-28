@@ -53,6 +53,12 @@ public static class AircraftTypeCatalog
     /// <returns><c>true</c> when the catalog holds the type; <c>false</c> for an unknown or blank one, or an empty catalog.</returns>
     public static bool IsKnown(string designator) => (designator is not null) && Current().Designators.Contains(designator.Trim());
 
+    /// <summary>
+    /// Gets whether the catalog holds no type (not fed yet, or fed nothing), read as <see cref="Search"/> reads it, a scoped
+    /// override included.
+    /// </summary>
+    public static bool IsEmpty => Current().Entries.Length == 0;
+
     /// <summary>The catalog types whose designator starts with <paramref name="prefix"/>, ignoring case, in ordinal designator order.</summary>
     /// <param name="prefix">The typed text; it is trimmed, and a blank prefix finds nothing.</param>
     /// <param name="limit">The most entries to return; zero or less finds nothing.</param>

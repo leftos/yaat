@@ -7,6 +7,7 @@ using Yaat.Client.Logging;
 using Yaat.Client.Services;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Scenarios;
 
 namespace Yaat.Client.Views;
 

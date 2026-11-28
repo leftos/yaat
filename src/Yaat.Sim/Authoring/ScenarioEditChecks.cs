@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Authoring.Gates;
 using Yaat.Sim.Authoring.Strips;
@@ -18,6 +19,9 @@ public enum ScenarioEditIssueSeverity
 
     /// <summary>The scenario runs, but not as the author may expect: a changed procedure version, a position no config lists.</summary>
     Warning,
+
+    /// <summary>The scenario runs as written; a note on how YAAT treats it: a type its airline does not fly, a hold-for-release start.</summary>
+    Info,
 
     /// <summary>A check that could not run on this field, for want of its input (a map, a @GATE destination).</summary>
     NotChecked,
@@ -112,15 +116,41 @@ public static class ScenarioEditFields
     /// <param name="index">The row's index into the scenario's ATC list.</param>
     /// <returns>The field key.</returns>
     public static string AtcPosition(int index) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"atc[{index}].positionId");
+
+    /// <summary>The scenario's minimum rating.</summary>
+    public const string MinimumRating = "minimumRating";
+
+    /// <summary>The scenario's name.</summary>
+    public const string Name = "name";
+
+    /// <summary>The scenario's initialization triggers as a whole.</summary>
+    public const string Triggers = "initializationTriggers";
+
+    /// <summary>The scenario's aircraft list as a whole: the finding of a scenario with no aircraft.</summary>
+    public const string Aircraft = "aircraft";
+
+    /// <summary>The VFR arrival generator at <paramref name="index"/> of the scenario's VFR arrival generators.</summary>
+    /// <param name="index">The generator's index into the scenario's VFR arrival generators.</param>
+    /// <returns>The field key.</returns>
+    public static string VfrArrivalGenerator(int index) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"vfrArrivalGenerators[{index}]");
+
+    /// <summary>The overflight generator at <paramref name="index"/> of the scenario's overflight generators.</summary>
+    /// <param name="index">The generator's index into the scenario's overflight generators.</param>
+    /// <returns>The field key.</returns>
+    public static string OverflightGenerator(int index) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"overflightGenerators[{index}]");
 }
 
 /// <summary>
 /// The Scenario Editor's live checks: <see cref="ScenarioValidator"/>'s findings mapped to the aircraft, field and preset they
 /// belong to, then the editor's own checks: duplicate callsigns, auto-track without a position, positions no config lists, the
 /// fields a starting-condition kind needs, whether an aircraft that starts on the ground can taxi its first TAXI preset, and
-/// two aircraft naming one stand when at least one names it as its first TAXI preset's destination.
+/// two aircraft naming one stand when at least one names it as its first TAXI preset's destination; then the checks of
+/// upstream YAAT Check that need no network: unknown types, fleet realism, hold-for-release starts, the ARWY trigger, the
+/// minimum rating, the name's facility prefix, generator ranges and an empty scenario.
 /// </summary>
-public static class ScenarioEditChecks
+public static partial class ScenarioEditChecks
 {
     /// <summary>The scenario-level finding when navdata is not loaded: nothing else is checked.</summary>
     public const string NavdataNotLoadedText = "Navdata not loaded: the scenario was not checked.";
@@ -167,6 +197,15 @@ public static class ScenarioEditChecks
         AddScenarioPositions(scenario, inputs.PositionIds, issues);
         AddTaxiPresets(scenario, inputs.Layouts, issues);
         AddSharedStands(scenario, issues);
+        AddUnknownTypes(scenario, issues);
+        AddFleetRealism(scenario, issues);
+        AddHoldForRelease(scenario, inputs.Layouts, issues);
+        AddArwyTrigger(scenario, issues);
+        AddMinimumRating(scenario, issues);
+        AddFacilityPrefix(scenario, issues);
+        AddVfrArrivalGenerators(scenario, issues);
+        AddOverflightGenerators(scenario, issues);
+        AddEmptyScenario(scenario, issues);
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug("Live checks of {ScenarioId}: {Count} findings", scenario.Id, issues.Count);
@@ -588,6 +627,209 @@ public static class ScenarioEditChecks
     private static bool IsUnresolvedDestination(TaxiCommand taxi) =>
         (string.Equals(taxi.DestinationParking, GroundCommandHandler.RemarkGateAlias, StringComparison.OrdinalIgnoreCase))
         || (GroundCommandHandler.IsStandPrefix(taxi.DestinationParking));
+
+    // A type whose flown type (the loader's split: no element a, no equipment suffix) the catalog does not know, quoted as
+    // written; an empty catalog (not fed yet) knows none and never warns.
+    private static void AddUnknownTypes(Scenario scenario, List<ScenarioEditIssue> issues)
+    {
+        if (AircraftTypeCatalog.IsEmpty)
+        {
+            return;
+        }
+
+        foreach (ScenarioAircraft aircraft in scenario.Aircraft)
+        {
+            string type = aircraft.AircraftType?.Trim() ?? "";
+            if ((type.Length > 0) && (!AircraftTypeCatalog.IsKnown(FlightPlanNormalization.SplitTypeAndSuffix(type).Type)))
+            {
+                string message = $"YAAT doesn't recognise type {type}; it will fly with generic jet performance.";
+                issues.Add(Issue(ScenarioEditIssueSeverity.Warning, aircraft, ScenarioEditFields.AircraftType, null, message));
+            }
+        }
+    }
+
+    // An airline-style callsign whose airline the fleet data records as not flying the type; an unknown airline or type is silent.
+    private static void AddFleetRealism(Scenario scenario, List<ScenarioEditIssue> issues)
+    {
+        foreach (ScenarioAircraft aircraft in scenario.Aircraft)
+        {
+            string type = aircraft.AircraftType ?? "";
+            if ((ScenarioFleetRealism.AirlineOf(aircraft.AircraftId) is { } airline) && (ScenarioFleetRealism.Operates(airline, type) == false))
+            {
+                string message = $"{airline} doesn't operate the {ScenarioFleetRealism.BaseType(type)} (YAAT fleet data).";
+                issues.Add(Issue(ScenarioEditIssueSeverity.Info, aircraft, ScenarioEditFields.AircraftType, null, message));
+            }
+        }
+    }
+
+    // A spawn the engine holds while HFR is armed for its flight-plan departure: a delayed spawn (the loader's DelayedAircraft)
+    // that DepartureSpawnClassifier marks held (SimulationEngine.Scenario's DelayedSpawn.HeldForRelease, which
+    // HeldReleaseService.IsSpawnHeld reads). A preset does not exempt it: the spawn is held and the preset fires after the
+    // release. Only delayed OnRunway starts with a departure are placed; a placement that throws is logged and skipped.
+    private static void AddHoldForRelease(Scenario scenario, IAirportGroundData? layouts, List<ScenarioEditIssue> issues)
+    {
+        foreach (ScenarioAircraft aircraft in scenario.Aircraft)
+        {
+            if (DelayedRunwayDepartureOf(aircraft) is not { } airport)
+            {
+                continue;
+            }
+
+            try
+            {
+                if (
+                    (Place(scenario, aircraft, layouts) is { DeferralReason: null, SpawnDelaySeconds: > 0 } loaded)
+                    && (DepartureSpawnClassifier.IsHeldSpawnCandidate(loaded))
+                )
+                {
+                    string message = $"While HFR {airport} is armed, this departure does not spawn until released (REL).";
+                    issues.Add(Issue(ScenarioEditIssueSeverity.Info, aircraft, ScenarioEditFields.StartKind, null, message));
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.LogWarning(ex, "Live checks of {ScenarioId}: checking {Callsign}'s hold for release failed", scenario.Id, aircraft.AircraftId);
+            }
+        }
+    }
+
+    // The flight-plan departure (trimmed, as written) of an OnRunway start with a spawn delay, the departure an armed HFR can
+    // match (HeldReleaseService.DepartureAirportOf); null for any other aircraft or a blank departure.
+    private static string? DelayedRunwayDepartureOf(ScenarioAircraft aircraft) =>
+        (
+            (string.Equals(aircraft.StartingConditions.Type, StartingConditionKinds.OnRunway, StringComparison.Ordinal))
+            && (aircraft.SpawnDelay > 0)
+            && (aircraft.FlightPlan?.Departure is { } departure)
+            && (!string.IsNullOrWhiteSpace(departure))
+        )
+            ? departure.Trim()
+            : null;
+
+    [GeneratedRegex(@"(^|\s)ARWY(\s|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex ArwyRegex();
+
+    // A scenario with aircraft and no initialization trigger that runs ARWY; the sidecar half waits for YAAT-2973.
+    private static void AddArwyTrigger(Scenario scenario, List<ScenarioEditIssue> issues)
+    {
+        if ((scenario.Aircraft.Count > 0) && (!(scenario.InitializationTriggers ?? []).Any(t => ArwyRegex().IsMatch(t.Command ?? ""))))
+        {
+            const string message = "No ARWY initialization trigger; YAAT will ask the mentor to choose active runways when this scenario loads.";
+            issues.Add(ScenarioFinding(ScenarioEditIssueSeverity.Info, ScenarioEditFields.Triggers, message));
+        }
+    }
+
+    private static void AddMinimumRating(Scenario scenario, List<ScenarioEditIssue> issues)
+    {
+        if ((!string.IsNullOrWhiteSpace(scenario.MinimumRating)) && (ScenarioRatingClassifier.OrdinalOf(scenario.MinimumRating) is null))
+        {
+            string message = $"YAAT doesn't recognise minimum rating \"{scenario.MinimumRating.Trim()}\".";
+            issues.Add(ScenarioFinding(ScenarioEditIssueSeverity.Warning, ScenarioEditFields.MinimumRating, message));
+        }
+    }
+
+    private static void AddFacilityPrefix(Scenario scenario, List<ScenarioEditIssue> issues)
+    {
+        if (string.Equals(ScenarioFacility.Of(scenario.Name), ScenarioFacility.Unknown, StringComparison.Ordinal))
+        {
+            const string message =
+                "Name doesn't start with an \"S1-OAK\"-style prefix, so Load Scenario's facility filter lists it under \"Unknown\".";
+            issues.Add(ScenarioFinding(ScenarioEditIssueSeverity.Info, ScenarioEditFields.Name, message));
+        }
+    }
+
+    // Each VFR arrival generator's ranges and its direct-to; a resolution that throws is logged and reported as not checked.
+    private static void AddVfrArrivalGenerators(Scenario scenario, List<ScenarioEditIssue> issues)
+    {
+        List<VfrArrivalGeneratorConfig> generators = scenario.VfrArrivalGenerators ?? [];
+        for (int i = 0; i < generators.Count; i++)
+        {
+            VfrArrivalGeneratorConfig generator = generators[i];
+            string field = ScenarioEditFields.VfrArrivalGenerator(i);
+            AddGeneratorBands((generator.InitialDistance, generator.MaxDistance), (generator.AltitudeMin, generator.AltitudeMax), field, issues);
+            string directTo = generator.DirectTo?.Trim() ?? "";
+            if ((directTo.Length > 0) && (DirectToFinding(scenario, directTo, field) is { } finding))
+            {
+                issues.Add(finding);
+            }
+        }
+    }
+
+    // The direct-to as a generated arrival reads it (SimulationEngine.Generators through
+    // ArrivalRouteResolver.PopulateNavigationRoute): RouteExpander's fixes, each resolved by ResolveFixOrFrd, where one that
+    // does not resolve is skipped; null when every one resolves.
+    private static ScenarioEditIssue? DirectToFinding(Scenario scenario, string directTo, string field)
+    {
+        try
+        {
+            NavigationDatabase navDb = NavigationDatabase.Instance;
+            List<string> fixes = RouteExpander.Expand(directTo, navDb, includeAllTransitionsOnMismatch: false);
+            return fixes.TrueForAll(fix => navDb.ResolveFixOrFrd(fix) is not null)
+                ? null
+                : ScenarioFinding(
+                    ScenarioEditIssueSeverity.Warning,
+                    field,
+                    $"Direct-to \"{directTo}\" does not resolve; generated arrivals skip it."
+                );
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning(ex, "Live checks of {ScenarioId}: resolving direct-to {DirectTo} failed", scenario.Id, directTo);
+            return ScenarioFinding(ScenarioEditIssueSeverity.NotChecked, field, $"Not checked: the check failed ({ex.Message})");
+        }
+    }
+
+    // Each overflight generator's ranges and its exit distance against the spawn ring.
+    private static void AddOverflightGenerators(Scenario scenario, List<ScenarioEditIssue> issues)
+    {
+        List<OverflightGeneratorConfig> generators = scenario.OverflightGenerators ?? [];
+        for (int i = 0; i < generators.Count; i++)
+        {
+            OverflightGeneratorConfig generator = generators[i];
+            string field = ScenarioEditFields.OverflightGenerator(i);
+            AddGeneratorBands((generator.InitialDistance, generator.MaxDistance), (generator.AltitudeMin, generator.AltitudeMax), field, issues);
+            if ((generator.ExitDistance is { } exit) && (exit <= generator.MaxDistance))
+            {
+                const string message = "Exit distance is inside the spawn ring; a transit spawned beyond it is deleted at once.";
+                issues.Add(ScenarioFinding(ScenarioEditIssueSeverity.Warning, field, message));
+            }
+        }
+    }
+
+    // A generator's spawn distances and altitude band, each out of order only when its low end is above its high end.
+    private static void AddGeneratorBands(
+        (double Initial, double Max) distance,
+        (double Min, double Max) altitude,
+        string field,
+        List<ScenarioEditIssue> issues
+    )
+    {
+        if (distance.Initial > distance.Max)
+        {
+            issues.Add(ScenarioFinding(ScenarioEditIssueSeverity.Warning, field, "Initial distance is beyond max distance."));
+        }
+
+        if (altitude.Min > altitude.Max)
+        {
+            issues.Add(ScenarioFinding(ScenarioEditIssueSeverity.Warning, field, "Min altitude is above max altitude."));
+        }
+    }
+
+    private static void AddEmptyScenario(Scenario scenario, List<ScenarioEditIssue> issues)
+    {
+        bool hasGenerators =
+            ((scenario.AircraftGenerators ?? []).Count > 0)
+            || ((scenario.VfrArrivalGenerators ?? []).Count > 0)
+            || ((scenario.OverflightGenerators ?? []).Count > 0);
+        if ((scenario.Aircraft.Count == 0) && (!hasGenerators))
+        {
+            issues.Add(
+                ScenarioFinding(ScenarioEditIssueSeverity.Warning, ScenarioEditFields.Aircraft, "Scenario has no aircraft and no generators.")
+            );
+        }
+    }
+
+    private static ScenarioEditIssue ScenarioFinding(ScenarioEditIssueSeverity severity, string field, string message) =>
+        new(severity, null, null, field, null, message);
 
     private static ScenarioEditIssue NotChecked(ScenarioAircraft aircraft, PresetCommand preset, string message) =>
         Issue(ScenarioEditIssueSeverity.NotChecked, aircraft, ScenarioEditFields.PresetCommand, preset.Id, message);

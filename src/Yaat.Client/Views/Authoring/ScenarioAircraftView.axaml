@@ -85,7 +85,6 @@
           SelectionChanged="OnListPicked"
           DropDownClosed="OnListClosed"
         />
-        <TextBlock Classes="hint" Text="{Binding TypeHint}" IsVisible="{Binding TypeHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock
           x:Name="AircraftTypeIssueText"
           Classes="err"

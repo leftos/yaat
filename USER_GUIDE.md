@@ -2400,7 +2400,7 @@ The merge window shows two versions of a scenario side by side, **mine** (usuall
 - **Compare…** in the import id question: the imported file beside the scenario that has its id, as described under **Import...** above.
 - **Compare with…** (right-click menu): any two scenarios of the ARTCC, as described above.
 
-An open copy with unsaved edits is asked about first. **Apply** is on once every clash is chosen. It runs the editor's checks over the merged scenario (TAXI routes are checked once the copy reopens in the editor); any findings show in one "Merged with problems" box, and **OK** applies the merge anyway. The checks run in the background: while **Apply** works, every choice, editor, **Previous** and **Next**, **Cancel**, **Fresh copy beside** and the close box are unavailable, and they come back if Apply fails.
+An open copy with unsaved edits is asked about first. **Apply** is on once every clash is chosen. It runs the editor's checks over the merged scenario (TAXI routes are checked once the copy reopens in the editor); any errors and warnings show in one "Merged with problems" box (notes are left out of it), and **OK** applies the merge anyway. The checks run in the background: while **Apply** works, every choice, editor, **Previous** and **Next**, **Cancel**, **Fresh copy beside** and the close box are unavailable, and they come back if Apply fails.
 
 An open editor reloads the copy Apply wrote. **Cancel** or the close box writes nothing. On the **Aircraft** tab, ✎ on an aircraft opens it in the aircraft editor (MERGED AIRCRAFT), with the ARTCC's airports and positions in its pickers once they have loaded.
 
@@ -2462,9 +2462,15 @@ On the right, the graph shows the previewed spawns per bucket as bars, and in Wo
 - **Maps.** The **Maps** drop-down at the top right of the map lists every video map of the ARTCC's vNAS config, ordered by STARS id (maps without one last) and then name, all unticked. Ticking a map downloads just that map, draws it and keeps it for the next tick; with no room joined the download is cached, and with a room joined it is shared with the radar. If a map is not cached and you are offline, "The video map {Name} is not cached; it needs one online open." appears and the box unticks; "Could not load the video map {Name}: {message}" does the same for any other failure. When the list itself cannot be read the window says "Could not load the video maps of {ARTCC}: {message}".
 - **The route library.** The list on the left holds your saved routes for this ARTCC; **Show all ARTCCs** lists every one. Pick a route to edit it. Type a **Name** and a **Colour** (#RRGGBB), then **Save** writes the route; **New** starts an empty one and **Delete** removes the selected route.
 
-The editor checks the scenario as you edit. Errors show in red and warnings in amber beside the field they are about, and an aircraft row in the grid carries a marker for its findings.
+The editor checks the scenario as you edit. Errors show in red and warnings in amber beside the field they are about, and an aircraft row in the grid carries a marker for its findings. Notes are advisory: the scenario runs as written and the note says how YAAT treats it.
 
 An aircraft that parks at a stand, or whose first TAXI preset ends at one, warns "{callsign} and {other} both name stand {stand} at {airport}" when another aircraft at that airport names the same stand in a TAXI preset (two parked starts alone do not warn; **Assign Gate** already avoids a taken stand).
+
+The checks also say:
+
+- **Type** (warning): "YAAT doesn't recognise type {type}; it will fly with generic jet performance." The type is read as YAAT flies it, so `B738/L` is fine. A note says when the callsign's airline does not operate the type ("{airline} doesn't operate the {type} (YAAT fleet data).").
+- **Start type** (note): "While HFR {departure} is armed, this departure does not spawn until released (REL)." for a delayed runway departure with a flight-plan departure, preset commands or not.
+- **The scenario as a whole**: a note when no initialization trigger runs ARWY; a warning for a minimum rating YAAT does not recognise; a note when the name has no `S1-OAK`-style prefix (Load Scenario lists it under "Unknown"); a warning when the scenario has no aircraft and no generators. A generator warns when its initial distance is beyond its max distance, its min altitude is above its max altitude, a VFR arrival generator's direct-to does not resolve, or an overflight generator's exit distance is at or inside its max distance. Until the General tab shows these they appear in the window's status bar and in the merge totals.
 
 A TAXI preset command the editor cannot route shows **Not checked**: the airport has no map, the destination is `@GATE` or a stand prefix, or the aircraft could not be placed.
 

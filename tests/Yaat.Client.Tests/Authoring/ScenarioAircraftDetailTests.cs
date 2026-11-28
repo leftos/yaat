@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Testing;
@@ -369,10 +370,10 @@ public sealed class ScenarioAircraftDetailTests : IDisposable
     }
 
     [Fact]
-    public void Type_SuggestsCatalogMatches_AndAnUnknownTypeIsWrittenWithTheHint()
+    public void Type_SuggestsCatalogMatches_AndAnUnknownTypeIsWrittenWithTheChecksFinding()
     {
         (ScenarioEditSession session, ScenarioAircraftViewModel vm) = OpenWithStart("""{"type": "Parking", "parking": "A1"}""");
-        Assert.Null(vm.TypeHint);
+        Assert.DoesNotContain(UnknownTypeText("E55P"), TypeFinding(session, vm), StringComparison.Ordinal);
 
         vm.AircraftType = "B73";
 
@@ -384,20 +385,20 @@ public sealed class ScenarioAircraftDetailTests : IDisposable
         Commit(() => vm.AircraftType = "ZZZ9", vm.CommitAircraftTypeCommand);
         Assert.Equal("ZZZ9", First(session).AircraftType);
         Assert.Equal("Edit type", session.UndoDescription);
-        Assert.Equal(ScenarioAircraftViewModel.NotInAircraftSpecsText, vm.TypeHint);
+        Assert.Contains(UnknownTypeText("ZZZ9"), TypeFinding(session, vm), StringComparison.Ordinal);
 
         Commit(() => vm.AircraftType = "B738", vm.CommitAircraftTypeCommand);
         Assert.Equal("B738", First(session).AircraftType);
-        Assert.Null(vm.TypeHint);
+        Assert.DoesNotContain(UnknownTypeText("B738"), TypeFinding(session, vm), StringComparison.Ordinal);
 
         Assert.True(session.Undo());
         Assert.Equal("ZZZ9", vm.AircraftType);
-        Assert.Equal(ScenarioAircraftViewModel.NotInAircraftSpecsText, vm.TypeHint);
+        Assert.Contains(UnknownTypeText("ZZZ9"), TypeFinding(session, vm), StringComparison.Ordinal);
         Assert.True(session.Undo());
         Assert.False(session.CanUndo);
         Assert.Equal("E55P", First(session).AircraftType);
         Assert.Equal("E55P", vm.AircraftType);
-        Assert.Null(vm.TypeHint);
+        Assert.DoesNotContain(UnknownTypeText("E55P"), TypeFinding(session, vm), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -516,6 +517,17 @@ public sealed class ScenarioAircraftDetailTests : IDisposable
         ((aircraft.ExtensionData is { } extension) && extension.TryGetValue(WorkingCopyExporter.AircraftRpoNoteKey, out JsonElement v))
             ? v.GetString()
             : null;
+
+    private static string UnknownTypeText(string type) => $"YAAT doesn't recognise type {type}; it will fly with generic jet performance.";
+
+    // The type field's finding text once the live checks run on the working copy as it stands and are pushed to the panel,
+    // as ScenarioValidationViewModel pushes them; empty for none.
+    private static string TypeFinding(ScenarioEditSession session, ScenarioAircraftViewModel vm)
+    {
+        var inputs = new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null);
+        vm.ApplyIssues(ScenarioEditChecks.Run(session.Document.Scenario, inputs));
+        return vm.AircraftTypeIssue?.Text ?? "";
+    }
 
     private static ScenarioAircraft First(ScenarioEditSession session) => session.Document.Scenario.Aircraft[0];
 

@@ -1,4 +1,4 @@
-using Yaat.Client.Services;
+using Yaat.Sim.Scenarios;
 
 namespace Yaat.Client.ViewModels.Authoring;
 

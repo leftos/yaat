@@ -240,15 +240,17 @@ public sealed partial class ScenarioMergeViewModel
         return result;
     }
 
-    // The checks' findings, shown when there are any; null, with the footer's error set, when the checks or the box threw.
+    // The checks' findings; the box shows their errors and warnings when there are any (Info notes count in the totals and show
+    // beside their fields, never in the box). Null, with the footer's error set, when the checks or the box threw.
     private async Task<IReadOnlyList<ScenarioEditIssue>?> CheckedAsync(ScenarioMergeChecks checks, string merged)
     {
         try
         {
             IReadOnlyList<ScenarioEditIssue> warnings = await checks.Run(merged).ConfigureAwait(true);
-            if (warnings.Count > 0)
+            ScenarioEditIssue[] problems = [.. warnings.Where(IsProblem)];
+            if (problems.Length > 0)
             {
-                await checks.ShowWarnings(warnings).ConfigureAwait(true);
+                await checks.ShowWarnings(problems).ConfigureAwait(true);
             }
 
             return warnings;
@@ -260,6 +262,8 @@ public sealed partial class ScenarioMergeViewModel
             return null;
         }
     }
+
+    private static bool IsProblem(ScenarioEditIssue issue) => issue.Severity is ScenarioEditIssueSeverity.Error or ScenarioEditIssueSeverity.Warning;
 
     private async Task<bool> WroteAsync(string merged)
     {

@@ -1,7 +1,7 @@
 using Xunit;
-using Yaat.Client.Services;
+using Yaat.Sim.Scenarios;
 
-namespace Yaat.Client.Tests.Authoring;
+namespace Yaat.Sim.Tests.Scenarios;
 
 /// <summary>
 /// <see cref="ScenarioFacility"/>: the facility and rating a scenario name carries in its prefix, one derivation shared

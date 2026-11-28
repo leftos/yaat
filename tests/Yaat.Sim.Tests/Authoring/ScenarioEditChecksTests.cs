@@ -337,6 +337,470 @@ public sealed class ScenarioEditChecksTests
         );
     }
 
+    private const string Fat7 = "01HM8ARK79GCPJZG7RW6A0EEKW";
+
+    private const string UnknownTypePrefix = "YAAT doesn't recognise type";
+
+    [Fact]
+    public void UnknownType_Warns()
+    {
+        TestVnasData.EnsureInitialized();
+        Scenario scenario = Read(Example(Oak4));
+        ScenarioAircraft aircraft = Callsign(scenario, "N80ZU");
+        aircraft.AircraftType = "ZZZ9";
+
+        ScenarioEditIssue issue = Assert.Single(RunAll(scenario), i => i.Message.StartsWith(UnknownTypePrefix, StringComparison.Ordinal));
+
+        Assert.Equal(
+            (ScenarioEditIssueSeverity.Warning, aircraft.Id, ScenarioEditFields.AircraftType),
+            (issue.Severity, issue.AircraftId, issue.Field)
+        );
+        Assert.Equal("YAAT doesn't recognise type ZZZ9; it will fly with generic jet performance.", issue.Message);
+    }
+
+    [Theory]
+    [InlineData("B738/L")]
+    [InlineData("H/A333/L")]
+    public void KnownFlownType_WithAWakePrefixOrSuffix_DoesNotWarn(string type)
+    {
+        TestVnasData.EnsureInitialized();
+        Scenario scenario = Read(Example(Oak4));
+        Callsign(scenario, "N80ZU").AircraftType = type;
+
+        Assert.DoesNotContain(RunAll(scenario), i => (i.Callsign == "N80ZU") && i.Message.StartsWith(UnknownTypePrefix, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void UnknownFlownType_WithASuffix_WarnsWithTheTypeAsWritten()
+    {
+        TestVnasData.EnsureInitialized();
+        Scenario scenario = Read(Example(Oak4));
+        ScenarioAircraft aircraft = Callsign(scenario, "N80ZU");
+        aircraft.AircraftType = "ZZZZ/L";
+
+        ScenarioEditIssue issue = Assert.Single(RunAll(scenario), i => i.Message.StartsWith(UnknownTypePrefix, StringComparison.Ordinal));
+
+        Assert.Equal(
+            (ScenarioEditIssueSeverity.Warning, "YAAT doesn't recognise type ZZZZ/L; it will fly with generic jet performance."),
+            (issue.Severity, issue.Message)
+        );
+    }
+
+    [Fact]
+    public void KnownType_DoesNotWarn()
+    {
+        TestVnasData.EnsureInitialized();
+        Scenario scenario = Read(Example(Oak4));
+        Callsign(scenario, "N80ZU").AircraftType = "C172";
+
+        Assert.DoesNotContain(RunAll(scenario), i => (i.Callsign == "N80ZU") && i.Message.StartsWith(UnknownTypePrefix, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BlankType_DoesNotWarn()
+    {
+        TestVnasData.EnsureInitialized();
+        Scenario scenario = Read(Example(Oak4));
+        Callsign(scenario, "N80ZU").AircraftType = "  ";
+
+        Assert.DoesNotContain(RunAll(scenario), i => (i.Callsign == "N80ZU") && i.Message.StartsWith(UnknownTypePrefix, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void UnknownType_WithAnEmptyCatalog_DoesNotWarn()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        Callsign(scenario, "N80ZU").AircraftType = "ZZZ9";
+
+        using (AircraftTypeCatalog.ScopedOverride([]))
+        {
+            Assert.DoesNotContain(RunAll(scenario), i => i.Message.StartsWith(UnknownTypePrefix, StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void FleetRealism_TypeTheAirlineDoesNotOperate_IsInfo()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        ScenarioAircraft aircraft = Callsign(scenario, "N80ZU");
+        (aircraft.AircraftId, aircraft.AircraftType) = ("SWA123", "A320");
+
+        ScenarioEditIssue issue = Assert.Single(RunAll(scenario), i => i.Message.Contains("YAAT fleet data", StringComparison.Ordinal));
+
+        Assert.Equal((ScenarioEditIssueSeverity.Info, aircraft.Id, ScenarioEditFields.AircraftType), (issue.Severity, issue.AircraftId, issue.Field));
+        Assert.Equal("SWA doesn't operate the A320 (YAAT fleet data).", issue.Message);
+    }
+
+    [Fact]
+    public void FleetRealism_OperatedType_IsSilent()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        ScenarioAircraft aircraft = Callsign(scenario, "N80ZU");
+        (aircraft.AircraftId, aircraft.AircraftType) = ("SWA123", "B738");
+
+        Assert.DoesNotContain(RunAll(scenario), i => i.Message.Contains("YAAT fleet data", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void FleetRealism_GeneralAviationCallsign_IsSilent()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        ScenarioAircraft aircraft = Callsign(scenario, "N80ZU");
+        (aircraft.AircraftId, aircraft.AircraftType) = ("N123AB", "A320");
+
+        Assert.DoesNotContain(RunAll(scenario), i => i.Message.Contains("YAAT fleet data", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void FleetRealism_WakePrefixAndSuffix_FindTheBaseType()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        ScenarioAircraft aircraft = Callsign(scenario, "N80ZU");
+        (aircraft.AircraftId, aircraft.AircraftType) = ("SWA123", "H/B744/L");
+
+        ScenarioEditIssue issue = Assert.Single(RunAll(scenario), i => i.Message.Contains("YAAT fleet data", StringComparison.Ordinal));
+
+        Assert.Equal("SWA doesn't operate the B744 (YAAT fleet data).", issue.Message);
+    }
+
+    private const string HoldNotePrefix = "While HFR ";
+
+    [Fact]
+    public void HoldForRelease_DelayedIfrLinedUpWithNoPreset_IsInfo()
+    {
+        Scenario scenario = Read(Example(Fat7));
+        ScenarioAircraft aircraft = Callsign(scenario, "AAL1828");
+        Assert.Equal(
+            (StartingConditionKinds.OnRunway, "IFR", 971),
+            (aircraft.StartingConditions.Type, aircraft.FlightPlan?.Rules, aircraft.SpawnDelay)
+        );
+        aircraft.PresetCommands = [];
+
+        ScenarioEditIssue issue = Assert.Single(
+            RunAll(scenario),
+            i => (i.AircraftId == aircraft.Id) && i.Message.StartsWith(HoldNotePrefix, StringComparison.Ordinal)
+        );
+
+        Assert.Equal((ScenarioEditIssueSeverity.Info, aircraft.Id, ScenarioEditFields.StartKind), (issue.Severity, issue.AircraftId, issue.Field));
+        Assert.Equal("While HFR KFAT is armed, this departure does not spawn until released (REL).", issue.Message);
+    }
+
+    // The engine holds the spawn whatever the presets; a runway-entry preset fires after the release.
+    [Theory]
+    [InlineData("CTO")]
+    [InlineData("CTOPP")]
+    [InlineData("LUAW")]
+    public void HoldForRelease_WithARunwayEntryPreset_IsStillInfo(string command)
+    {
+        Scenario scenario = Read(Example(Fat7));
+        ScenarioAircraft aircraft = Callsign(scenario, "AAL1828");
+        aircraft.PresetCommands = [new PresetCommand { Id = "01KTESTRUNWAYENTRY00000000", Command = command }];
+
+        Assert.Single(RunAll(scenario), i => (i.AircraftId == aircraft.Id) && i.Message.StartsWith(HoldNotePrefix, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void HoldForRelease_NoSpawnDelay_IsSilent()
+    {
+        Scenario scenario = Read(Example(Fat7));
+        ScenarioAircraft aircraft = Callsign(scenario, "SKW5336");
+        Assert.Equal(
+            (StartingConditionKinds.OnRunway, "IFR", 0),
+            (aircraft.StartingConditions.Type, aircraft.FlightPlan?.Rules, aircraft.SpawnDelay)
+        );
+        aircraft.PresetCommands = [];
+
+        Assert.DoesNotContain(RunAll(scenario), i => (i.AircraftId == aircraft.Id) && i.Message.StartsWith(HoldNotePrefix, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void HoldForRelease_BlankFlightPlanDeparture_IsSilent()
+    {
+        Scenario scenario = Read(Example(Fat7));
+        ScenarioAircraft aircraft = Callsign(scenario, "AAL1828");
+        aircraft.PresetCommands = [];
+        aircraft.FlightPlan!.Departure = " ";
+
+        Assert.DoesNotContain(RunAll(scenario), i => (i.AircraftId == aircraft.Id) && i.Message.StartsWith(HoldNotePrefix, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void HoldForRelease_VfrLinedUp_IsSilent()
+    {
+        Scenario scenario = Read(Example(Fat7));
+        ScenarioAircraft aircraft = Callsign(scenario, "N5873");
+        Assert.Equal((StartingConditionKinds.OnRunway, "VFR"), (aircraft.StartingConditions.Type, aircraft.FlightPlan?.Rules));
+        aircraft.PresetCommands = [];
+
+        Assert.DoesNotContain(RunAll(scenario), i => (i.AircraftId == aircraft.Id) && i.Message.StartsWith(HoldNotePrefix, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void HoldForRelease_ParkingStart_IsSilent()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        ScenarioAircraft aircraft = Callsign(scenario, "N172SP");
+        Assert.Equal(StartingConditionKinds.Parking, aircraft.StartingConditions.Type);
+        aircraft.FlightPlan ??= new ScenarioFlightPlan();
+        aircraft.FlightPlan.Rules = "IFR";
+        aircraft.PresetCommands = [];
+
+        Assert.DoesNotContain(RunAll(scenario), i => (i.AircraftId == aircraft.Id) && i.Message.StartsWith(HoldNotePrefix, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Arwy_AircraftAndNoArwyTrigger_IsInfo()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        scenario.InitializationTriggers = [new InitializationTrigger { Command = "SAY HELLO" }];
+
+        ScenarioEditIssue issue = Assert.Single(RunAll(scenario), i => i.Field == ScenarioEditFields.Triggers);
+
+        Assert.Equal((ScenarioEditIssueSeverity.Info, null), (issue.Severity, issue.AircraftId));
+        Assert.Equal("No ARWY initialization trigger; YAAT will ask the mentor to choose active runways when this scenario loads.", issue.Message);
+    }
+
+    [Fact]
+    public void Arwy_TriggerPresent_IsSilent()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        scenario.InitializationTriggers = [new InitializationTrigger { Command = "arwy OAK 28R" }];
+
+        Assert.DoesNotContain(RunAll(scenario), i => i.Field == ScenarioEditFields.Triggers);
+    }
+
+    [Fact]
+    public void Arwy_XarwyIsNotAMatch()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        scenario.InitializationTriggers = [new InitializationTrigger { Command = "XARWY OAK 28R" }];
+
+        Assert.Single(RunAll(scenario), i => i.Field == ScenarioEditFields.Triggers);
+    }
+
+    [Fact]
+    public void Arwy_NoAircraft_IsSilent()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        scenario.Aircraft = [];
+        scenario.InitializationTriggers = [];
+
+        Assert.DoesNotContain(RunAll(scenario), i => i.Field == ScenarioEditFields.Triggers);
+    }
+
+    [Fact]
+    public void MinimumRating_Unrecognised_Warns()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        scenario.MinimumRating = "Z9";
+
+        ScenarioEditIssue issue = Assert.Single(RunAll(scenario), i => i.Field == ScenarioEditFields.MinimumRating);
+
+        Assert.Equal((ScenarioEditIssueSeverity.Warning, "YAAT doesn't recognise minimum rating \"Z9\"."), (issue.Severity, issue.Message));
+    }
+
+    [Fact]
+    public void MinimumRating_S1_IsSilent()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        scenario.MinimumRating = "S1";
+
+        Assert.DoesNotContain(RunAll(scenario), i => i.Field == ScenarioEditFields.MinimumRating);
+    }
+
+    [Fact]
+    public void MinimumRating_Blank_IsSilent()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        scenario.MinimumRating = " ";
+
+        Assert.DoesNotContain(RunAll(scenario), i => i.Field == ScenarioEditFields.MinimumRating);
+    }
+
+    [Fact]
+    public void FacilityPrefix_Present_IsSilent()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        scenario.Name = "S1-OAK Dep 1";
+
+        Assert.DoesNotContain(RunAll(scenario), i => i.Field == ScenarioEditFields.Name);
+    }
+
+    [Fact]
+    public void FacilityPrefix_Missing_IsInfo()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        scenario.Name = "OAK Arrival";
+
+        ScenarioEditIssue issue = Assert.Single(RunAll(scenario), i => i.Field == ScenarioEditFields.Name);
+
+        Assert.Equal(ScenarioEditIssueSeverity.Info, issue.Severity);
+        Assert.Equal(
+            "Name doesn't start with an \"S1-OAK\"-style prefix, so Load Scenario's facility filter lists it under \"Unknown\".",
+            issue.Message
+        );
+    }
+
+    [Fact]
+    public void VfrArrivalGenerator_InitialBeyondMax_Warns() =>
+        Assert.Equal(
+            [(ScenarioEditIssueSeverity.Warning, "Initial distance is beyond max distance.")],
+            VfrFindings(new VfrArrivalGeneratorConfig { InitialDistance = 21, MaxDistance = 20 })
+        );
+
+    [Fact]
+    public void VfrArrivalGenerator_AltitudeMinAboveMax_Warns() =>
+        Assert.Equal(
+            [(ScenarioEditIssueSeverity.Warning, "Min altitude is above max altitude.")],
+            VfrFindings(new VfrArrivalGeneratorConfig { AltitudeMin = 4600, AltitudeMax = 4500 })
+        );
+
+    [Fact]
+    public void VfrArrivalGenerator_EqualValues_AreSilent() =>
+        Assert.Empty(
+            VfrFindings(
+                new VfrArrivalGeneratorConfig
+                {
+                    InitialDistance = 20,
+                    MaxDistance = 20,
+                    AltitudeMin = 4500,
+                    AltitudeMax = 4500,
+                }
+            )
+        );
+
+    [Fact]
+    public void VfrArrivalGenerator_UnresolvableDirectTo_Warns() =>
+        Assert.Equal(
+            [(ScenarioEditIssueSeverity.Warning, "Direct-to \"ZZQXJ\" does not resolve; generated arrivals skip it.")],
+            VfrFindings(new VfrArrivalGeneratorConfig { DirectTo = "ZZQXJ" })
+        );
+
+    [Fact]
+    public void VfrArrivalGenerator_MultiFixDirectToOfKnownFixes_IsSilent()
+    {
+        Assert.NotNull(NavigationDatabase.Instance.ResolveFixOrFrd("SUNOL"));
+        Assert.NotNull(NavigationDatabase.Instance.ResolveFixOrFrd("OAK"));
+
+        Assert.Empty(VfrFindings(new VfrArrivalGeneratorConfig { DirectTo = "SUNOL OAK" }));
+    }
+
+    [Fact]
+    public void VfrArrivalGenerator_MultiFixDirectToWithOneBadToken_Warns() =>
+        Assert.Equal(
+            [(ScenarioEditIssueSeverity.Warning, "Direct-to \"SUNOL ZZQXJ\" does not resolve; generated arrivals skip it.")],
+            VfrFindings(new VfrArrivalGeneratorConfig { DirectTo = "SUNOL ZZQXJ" })
+        );
+
+    [Fact]
+    public void VfrArrivalGenerator_ResolvableDirectTo_IsSilent()
+    {
+        Assert.NotNull(NavigationDatabase.Instance.GetFixPosition("SUNOL"));
+
+        Assert.Empty(VfrFindings(new VfrArrivalGeneratorConfig { DirectTo = "SUNOL" }));
+        Assert.Empty(VfrFindings(new VfrArrivalGeneratorConfig { DirectTo = "OAK090010" }));
+    }
+
+    [Fact]
+    public void OverflightGenerator_EachRuleFires()
+    {
+        var generator = new OverflightGeneratorConfig
+        {
+            InitialDistance = 26,
+            MaxDistance = 25,
+            AltitudeMin = 7600,
+            AltitudeMax = 7500,
+            ExitDistance = 24,
+        };
+
+        Assert.Equal(
+            [
+                (ScenarioEditIssueSeverity.Warning, "Initial distance is beyond max distance."),
+                (ScenarioEditIssueSeverity.Warning, "Min altitude is above max altitude."),
+                (ScenarioEditIssueSeverity.Warning, "Exit distance is inside the spawn ring; a transit spawned beyond it is deleted at once."),
+            ],
+            OverflightFindings(generator)
+        );
+    }
+
+    [Fact]
+    public void OverflightGenerator_EqualValues_AreSilent() =>
+        Assert.Empty(
+            OverflightFindings(
+                new OverflightGeneratorConfig
+                {
+                    InitialDistance = 25,
+                    MaxDistance = 25,
+                    AltitudeMin = 7500,
+                    AltitudeMax = 7500,
+                    ExitDistance = 26,
+                }
+            )
+        );
+
+    // The server's live check refuses an exit distance equal to the max distance too.
+    [Fact]
+    public void OverflightGenerator_ExitDistanceEqualToMax_Warns() =>
+        Assert.Equal(
+            [(ScenarioEditIssueSeverity.Warning, "Exit distance is inside the spawn ring; a transit spawned beyond it is deleted at once.")],
+            OverflightFindings(new OverflightGeneratorConfig { MaxDistance = 25, ExitDistance = 25 })
+        );
+
+    [Fact]
+    public void OverflightGenerator_NullExitDistance_IsSilent() =>
+        Assert.Empty(OverflightFindings(new OverflightGeneratorConfig { ExitDistance = null }));
+
+    [Fact]
+    public void EmptyScenario_NoAircraftNoGenerators_Warns()
+    {
+        Scenario scenario = GeneratorScenario();
+
+        ScenarioEditIssue issue = Assert.Single(RunAll(scenario), i => i.Field == ScenarioEditFields.Aircraft);
+
+        Assert.Equal((ScenarioEditIssueSeverity.Warning, "Scenario has no aircraft and no generators."), (issue.Severity, issue.Message));
+    }
+
+    [Fact]
+    public void EmptyScenario_OneGenerator_IsSilent()
+    {
+        Scenario scenario = GeneratorScenario();
+        scenario.OverflightGenerators = [new OverflightGeneratorConfig()];
+
+        Assert.DoesNotContain(RunAll(scenario), i => i.Field == ScenarioEditFields.Aircraft);
+    }
+
+    [Fact]
+    public void InfoSeverity_SortsAfterWarning_AndBeforeNotChecked()
+    {
+        Assert.True(ScenarioEditIssueSeverity.Warning < ScenarioEditIssueSeverity.Info);
+        Assert.True(ScenarioEditIssueSeverity.Info < ScenarioEditIssueSeverity.NotChecked);
+    }
+
+    private static IReadOnlyList<ScenarioEditIssue> RunAll(Scenario scenario) =>
+        ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null));
+
+    private static Scenario GeneratorScenario() =>
+        new()
+        {
+            Id = "generators",
+            Name = "S1-OAK Generators",
+            PrimaryAirportId = "OAK",
+        };
+
+    private static (ScenarioEditIssueSeverity, string)[] VfrFindings(VfrArrivalGeneratorConfig generator)
+    {
+        Scenario scenario = GeneratorScenario();
+        scenario.VfrArrivalGenerators = [generator];
+        return [.. RunAll(scenario).Where(i => i.Field == ScenarioEditFields.VfrArrivalGenerator(0)).Select(i => (i.Severity, i.Message))];
+    }
+
+    private static (ScenarioEditIssueSeverity, string)[] OverflightFindings(OverflightGeneratorConfig generator)
+    {
+        Scenario scenario = GeneratorScenario();
+        scenario.OverflightGenerators = [generator];
+        return [.. RunAll(scenario).Where(i => i.Field == ScenarioEditFields.OverflightGenerator(0)).Select(i => (i.Severity, i.Message))];
+    }
+
     private static Scenario StandScenario(params ScenarioAircraft[] aircraft) =>
         new()
         {

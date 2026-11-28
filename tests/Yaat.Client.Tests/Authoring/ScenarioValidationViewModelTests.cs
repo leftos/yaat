@@ -14,11 +14,26 @@ namespace Yaat.Client.Tests.Authoring;
 public sealed class ScenarioValidationViewModelTests : IDisposable
 {
     // Every await on a run's hang guard: it fires only on a hang, never as a time assertion.
-    private static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan HangGuard = TimeSpan.FromMinutes(5);
 
     private readonly ScenarioEditorFixture _fx = new();
 
     public void Dispose() => _fx.Dispose();
+
+    [Fact]
+    public void FieldIssue_InfoSortsAfterWarning_AndIsAdvisory()
+    {
+        ScenarioEditIssue info = new(ScenarioEditIssueSeverity.Info, null, null, ScenarioEditFields.Name, null, "a note");
+        ScenarioEditIssue warning = new(ScenarioEditIssueSeverity.Warning, null, null, ScenarioEditFields.Name, null, "a warning");
+        ScenarioEditIssue notChecked = new(ScenarioEditIssueSeverity.NotChecked, null, null, ScenarioEditFields.Name, null, "not checked");
+
+        var withWarning = ScenarioFieldIssue.Of([info, warning]);
+        var withNotChecked = ScenarioFieldIssue.Of([notChecked, info]);
+
+        Assert.Equal(ScenarioEditIssueSeverity.Warning, withWarning?.Severity);
+        Assert.Equal(ScenarioEditIssueSeverity.Info, withNotChecked?.Severity);
+        Assert.True(withNotChecked?.IsAdvisory);
+    }
 
     [Fact]
     public async Task IssueLandsOnTheRightAircraftAndField()
@@ -75,18 +90,52 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
         using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
         ScenarioEditorViewModel editor = await OpenAsync(TwoAircraft("UAL2", "GA7"));
         ScenarioValidationViewModel validation = editor.Validation!;
-        Assert.Empty(validation.Issues);
+        IReadOnlyList<ScenarioEditIssue> before = validation.Issues;
+        Assert.All(before, i => Assert.Equal(ScenarioEditIssueSeverity.Info, i.Severity));
 
         CommitCallsign(editor.Aircraft!, "ual2");
         await _fx.Ui.WaitForPending(1).WaitAsync(HangGuard, TestContext.Current.CancellationToken);
-        Assert.Equal(1, _fx.Ui.Count);
         Assert.False(validation.Recomputed.IsCompleted);
         editor.Dispose();
-        _fx.Ui.Drain();
-        await validation.Recomputed.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
+        // The commit's run may still be checking: it posts nothing then, and a post it already made is drained here.
+        await _fx.Ui.Run(validation.Recomputed.WaitAsync(HangGuard, TestContext.Current.CancellationToken));
 
         Assert.Null(editor.Validation);
-        Assert.Empty(validation.Issues);
+        Assert.Equal(before, validation.Issues);
+    }
+
+    [Fact]
+    public async Task ARunStillCheckingWhenTheSessionCloses_PostsNothing()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
+        _fx.AddCopy("L1", "Lima", TwoAircraft("UAL2", "GA7"));
+        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var inside = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        int reads = 0;
+        var validation = new ScenarioValidationViewModel(session, _fx.Ui.Post, IsLoaded, ScenarioEditorFixture.NoLayouts, Task.CompletedTask);
+
+        validation.Recompute();
+        await inside.Task.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
+        validation.Dispose();
+        release.Set();
+
+        // Nothing drains the queue: the run finishes only when it posts nothing.
+        await validation.Recomputed.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
+        Assert.Equal(0, _fx.Ui.Count);
+
+        // The second navdata read is ScenarioEditChecks.Run's own (the first is the layout fetch's): the run is inside the
+        // checks, past their cancellation point, until the test releases it.
+        bool IsLoaded()
+        {
+            if (Interlocked.Increment(ref reads) == 2)
+            {
+                inside.SetResult();
+                Assert.True(release.Wait(HangGuard), "Hung: the test never released the checks.");
+            }
+
+            return true;
+        }
     }
 
     [Fact]
@@ -265,8 +314,17 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
         return editor;
     }
 
-    private async Task SettleAsync(ScenarioEditorViewModel editor) =>
-        await _fx.Ui.Run(editor.Validation!.Recomputed.WaitAsync(HangGuard, TestContext.Current.CancellationToken));
+    // Runs posted actions until the latest run is done, and again while a later run has replaced it or a post is still queued.
+    private async Task SettleAsync(ScenarioEditorViewModel editor)
+    {
+        ScenarioValidationViewModel validation = editor.Validation!;
+        Task run;
+        do
+        {
+            run = validation.Recomputed;
+            await _fx.Ui.Run(run.WaitAsync(HangGuard, TestContext.Current.CancellationToken));
+        } while ((!ReferenceEquals(run, validation.Recomputed)) || (_fx.Ui.Count > 0));
+    }
 
     private static void CommitCallsign(ScenarioAircraftViewModel aircraft, string callsign)
     {
