@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Vnas;
 
@@ -22,8 +23,6 @@ internal sealed record StripApplyResult(CommandResult Result, string? StripId);
 internal static class StripCommandHandler
 {
     private static readonly ILogger Log = SimLog.CreateLogger("StripCommandHandler");
-
-    private const int HalfStripMaxLines = 6;
 
     /// <summary>
     /// Applies one strip verb. <paramref name="bakedStripId"/> is the id a creating verb minted at the live run,
@@ -77,36 +76,25 @@ internal static class StripCommandHandler
         // typing <c>STRIP bay/rack/index</c> and resolve via callsign.
         string? explicitId = null;
         IReadOnlyList<string> dstTokens = cmd.Tokens;
-        if (cmd.Tokens.Count > 0 && IsFullStripId(cmd.Tokens[0]))
+        if ((cmd.Tokens.Count > 0) && StripPreconditions.IsFullStripId(cmd.Tokens[0]))
         {
             explicitId = cmd.Tokens[0];
             dstTokens = [.. cmd.Tokens.Skip(1)];
         }
 
-        if (explicitId is null && string.IsNullOrEmpty(callsign))
+        if ((explicitId is null) && string.IsNullOrEmpty(callsign))
         {
             return new CommandResult(false, "STRIP requires an aircraft selection");
         }
 
-        IReadOnlyList<AccessibleBay> accessible = ResolveAccessibleBays(engine);
-        if (accessible.Count == 0)
-        {
-            return new CommandResult(false, "No accessible strip bays for current position");
-        }
-
-        (StripBayConfig Bay, string FacilityId, int Rack, int? Index, int TokensConsumed)? resolved = StripMutations.ResolveStripDest(
-            dstTokens,
-            accessible
+        (StripBayConfig? bay, string? facilityId, int rack, int? indexOrNull, string? destError) = StripPreconditions.ResolveMoveDestination(
+            engine.Scenario?.ArtccConfig,
+            engine.Scenario?.StudentPosition?.Callsign,
+            dstTokens
         );
-        if (resolved is null)
+        if ((destError is not null) || (bay is null) || (facilityId is null))
         {
-            return new CommandResult(false, $"Unknown strip bay or invalid rack/index: {string.Join(' ', dstTokens)}");
-        }
-
-        (StripBayConfig? bay, string? facilityId, int rack, int? indexOrNull, int _) = resolved.Value;
-        if (rack < 0 || rack >= bay.NumberOfRacks)
-        {
-            return new CommandResult(false, $"Rack {rack + 1} out of range (bay {bay.Name} has {bay.NumberOfRacks} racks)");
+            return new CommandResult(false, destError ?? "Unknown strip bay");
         }
 
         // STRIP moves an existing flight strip; it never fabricates one. Both the
@@ -176,7 +164,7 @@ internal static class StripCommandHandler
         // strip has no receiver. Surface this via the command-result message
         // so the pushing client sees it in the status bar / terminal log.
         string dest = FormatResolvedSlot(bay.Name, rack, index, indexOrNull is null, SlotTheSortMovedTo(state, stripId, insertedAt));
-        AccessibleBay? accessibleEntry = accessible.FirstOrDefault(a => a.Bay.Id == bay.Id);
+        AccessibleBay? accessibleEntry = ResolveAccessibleBays(engine).FirstOrDefault(a => a.Bay.Id == bay.Id);
         if (accessibleEntry is { IsExternal: true } && !AnyControllerStaffsFacility(engine, accessibleEntry.Owner.Id))
         {
             return new CommandResult(true, $"Strip moved to {dest} — WARNING: no controller connected at {accessibleEntry.Owner.Id}");
@@ -309,17 +297,6 @@ internal static class StripCommandHandler
         }
         return new StripApplyResult(new CommandResult(true, $"Strip scanned to {dest}"), copyId);
     }
-
-    /// <summary>
-    /// True when a leading STRIP token is an explicit full-strip id rather than a
-    /// bay name. Full strips are keyed <c>STRIP_{callsign}</c> (departures, scanned
-    /// copies) or <c>ARRIVAL_{callsign}</c> (arrival strips); the strips UI and the
-    /// CRC→canonical translator always emit the id form so a specific strip — most
-    /// importantly an arrival strip or a scanned copy sharing a callsign with its
-    /// original — is addressed unambiguously.
-    /// </summary>
-    private static bool IsFullStripId(string token) =>
-        token.StartsWith("STRIP_", StringComparison.OrdinalIgnoreCase) || token.StartsWith("ARRIVAL_", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Formats the final resolved slot as a user-facing destination string —
@@ -479,22 +456,13 @@ internal static class StripCommandHandler
     /// printer (<see cref="StripItemRecord.BayId"/> empty), or null when it's in a bay. The label
     /// tracks the id-form vs callsign-form entry so the message matches the user's input.
     /// </summary>
-    private static string? StripMustBeInBayError(FlightStripState state, string stripId, string callsign, bool isIdForm)
-    {
-        if (!state.Items.TryGetValue(stripId, out StripItemRecord? record))
-        {
-            return isIdForm ? $"No flight strip {stripId}" : $"No flight strip for {callsign}";
-        }
-
-        if (string.IsNullOrEmpty(record.BayId))
-        {
-            return isIdForm
-                ? $"Flight strip {stripId} is still in the printer — move it to a bay first"
-                : $"Flight strip for {callsign} is still in the printer — move it to a bay first";
-        }
-
-        return null;
-    }
+    private static string? StripMustBeInBayError(FlightStripState state, string stripId, string callsign, bool isIdForm) =>
+        StripPreconditions.MustBeInBay(
+            state.Items.TryGetValue(stripId, out StripItemRecord? record) ? record.BayId ?? "" : null,
+            stripId,
+            callsign,
+            isIdForm
+        );
 
     // ── Half-strip create / amend / delete ────────────────────────
 
@@ -509,16 +477,16 @@ internal static class StripCommandHandler
         StripBayConfig bay = resolved.Bay!;
         string ownerFacilityId = resolved.OwnerFacilityId!;
         int rack = cmd.Rack ?? 0;
-        if (rack < 0 || rack >= bay.NumberOfRacks)
+        if (StripPreconditions.RackOutOfRange(bay, rack) is { } rackError)
         {
-            return Verdict(new CommandResult(false, $"Rack {rack + 1} out of range (bay {bay.Name} has {bay.NumberOfRacks} racks)"));
+            return Verdict(new CommandResult(false, rackError));
         }
 
         IReadOnlyList<string> userLines = cmd.Lines ?? [];
-        int totalLines = string.IsNullOrEmpty(callsign) ? userLines.Count : userLines.Count + 1;
-        if (totalLines > HalfStripMaxLines)
+        int totalLines = StripPreconditions.HalfStripLineCount(callsign, userLines.Count);
+        if (StripPreconditions.LineCapError("HSC", totalLines) is { } lineError)
         {
-            return Verdict(new CommandResult(false, $"HSC supports at most {HalfStripMaxLines} lines (got {totalLines})"));
+            return Verdict(new CommandResult(false, lineError));
         }
 
         // A run that already holds the recorded half strip — a snapshot-based restore the record is re-applied
@@ -592,9 +560,9 @@ internal static class StripCommandHandler
         string lookupKey = decisionResult.LookupKey!;
         string[] newFields = decisionResult.NewFields!;
 
-        if (newFields.Length > HalfStripMaxLines)
+        if (StripPreconditions.LineCapError("HSA", newFields.Length) is { } lineError)
         {
-            return new CommandResult(false, $"HSA supports at most {HalfStripMaxLines} lines (got {newFields.Length})");
+            return new CommandResult(false, lineError);
         }
 
         List<StripItemRecord> matches = FindHalfStripMatches(engine, lookupKey, scope.BayId, cmd.Rack);
@@ -730,9 +698,9 @@ internal static class StripCommandHandler
         {
             return new CommandResult(false, $"Unknown strip bay or invalid rack/index: {string.Join(' ', cmd.Tokens)}");
         }
-        if (destRack < 0 || destRack >= destBay.NumberOfRacks)
+        if (StripPreconditions.RackOutOfRange(destBay, destRack) is { } rackError)
         {
-            return new CommandResult(false, $"Rack {destRack + 1} out of range (bay {destBay.Name} has {destBay.NumberOfRacks} racks)");
+            return new CommandResult(false, rackError);
         }
 
         // Leading tokens (everything before the destination) carry the optional
@@ -1513,19 +1481,13 @@ internal static class StripCommandHandler
             return (null, null, "No active scenario");
         }
 
-        string positionCallsign = scenario.StudentPosition?.Callsign ?? "";
-        if (scenario.ArtccConfig is not { } config || string.IsNullOrEmpty(positionCallsign))
-        {
-            return (null, null, "No active position");
-        }
-
-        AccessibleBay? resolved = config.GetAccessibleStripBay(positionCallsign, facilityId, bayName);
-        if (resolved is null)
-        {
-            return (null, null, $"Unknown strip bay '{facilityId}/{bayName}'");
-        }
-
-        return (resolved.Bay, resolved.Owner.Id, null);
+        (AccessibleBay? resolved, string? error) = StripPreconditions.ResolveBay(
+            scenario.ArtccConfig,
+            scenario.StudentPosition?.Callsign,
+            facilityId,
+            bayName
+        );
+        return (resolved is null) ? (null, null, error) : (resolved.Bay, resolved.Owner.Id, null);
     }
 
     private static (string? BayId, string Suffix, string? Error) ResolveOptionalBayScope(SimulationEngine engine, string? facilityId, string? bayName)

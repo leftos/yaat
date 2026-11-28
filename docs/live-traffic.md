@@ -386,7 +386,7 @@ bundle's sim seconds back to the real-world feed window (see *Reproducing a repo
 - **Wire** — `AircraftStateDto.IsLiveTraffic` / `LiveTrafficStale` / `LiveTrafficSource` / `AssumedFromLiveTraffic` (+ client
   `AircraftDto`), all four in `TrainingDtoFingerprint`. `AssumedFromLiveTraffic` mirrors the `AircraftState` marker `UNASSUME`
   gates on, so a client can offer the verb; it co-varies with `IsLiveTraffic` today (`Assume` and its rollback write both). Shadows are excluded from auto-TDLS, auto arrival strips and the rolling-call strip
-  (`IsDepartureAircraft` / `IsArrivalCandidate` / `IsApproachDepartureCandidate`).
+  (`StripSpawnDefault.IsDepartureStripAircraft` / `IsArrivalCandidate` / `IsApproachDepartureCandidate`).
 
 ### Live sessions (no authored scenario)
 

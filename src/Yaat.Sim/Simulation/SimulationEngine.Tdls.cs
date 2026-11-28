@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
+using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
-using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Simulation.Spine;
@@ -378,7 +378,7 @@ public sealed partial class SimulationEngine
             World.PushPlans.PlanSpawned(ac, ResolveGroundLayout(ac));
         }
 
-        if (!IsDepartureAircraft(ac, scenario))
+        if (!StripSpawnDefault.IsDepartureStripAircraft(ac, scenario.PrimaryAirportId))
         {
             return;
         }
@@ -400,19 +400,6 @@ public sealed partial class SimulationEngine
             _logger.LogInformation("Auto-queued PDC for {Callsign} at facility {FacilityId}", queued.AircraftId, queued.FacilityId);
         }
     }
-
-    /// <summary>
-    /// Departure detection: aircraft whose filed departure airport matches the scenario's
-    /// primary airport. Covers ground and airborne-but-just-departed cases without needing to
-    /// inspect phase state. Arrivals fail this test (their destination matches the primary
-    /// airport, not their departure).
-    ///
-    /// Uses <see cref="NavigationDatabase.AirportIdsMatch"/> so ICAO ("KOAK") filed
-    /// plans match FAA ("OAK") scenario airport ids.
-    /// </summary>
-    public static bool IsDepartureAircraft(AircraftState ac, SimScenarioState scenario) =>
-        // A live-traffic shadow is real traffic: no auto-TDLS PDC and no auto-printed strip for it.
-        !ac.IsShadow && NavigationDatabase.AirportIdsMatch(ac.FlightPlan.Departure, scenario.PrimaryAirportId);
 
     /// <summary>
     /// Everything a loaded ARTCC configuration puts on the engine before any verb or step runs: the scenario's

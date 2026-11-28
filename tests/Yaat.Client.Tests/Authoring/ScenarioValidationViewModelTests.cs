@@ -207,6 +207,33 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task StripFinding_AppearsWithTheConfig_AndIsNotCheckedWithout()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
+        _fx.ConfigBody = ScenarioEditorFixture.ZoaConfig();
+        ScenarioEditorViewModel editor = await OpenAsync(
+            $"\"studentPositionId\": \"{ScenarioEditorFixture.ZoaSector14Id}\", \"aircraft\": ["
+                + "{\"id\": \"01KAAL1\", \"aircraftId\": \"AAL1\", \"aircraftType\": \"B738\", "
+                + "\"startingConditions\": {\"type\": \"FixOrFrd\", \"fix\": \"OAK\", \"altitude\": 5000}, "
+                + "\"presetCommands\": [{\"id\": \"01KSTRIPAN\", \"command\": \"AN 10 X\", \"timeOffset\": 0}]}"
+                + "]"
+        );
+        ScenarioValidationViewModel validation = editor.Validation!;
+
+        Assert.NotNull(editor.General!.CheckedArtccConfig);
+        ScenarioEditIssue withConfig = Assert.Single(validation.Issues, i => i.PresetId == "01KSTRIPAN");
+        Assert.Equal(ScenarioEditIssueSeverity.Error, withConfig.Severity);
+        Assert.Equal("No flight strip for AAL1", withConfig.Message);
+
+        validation.SetArtccConfig(null);
+        await SettleAsync(editor);
+
+        Assert.DoesNotContain(validation.Issues, i => i.PresetId == "01KSTRIPAN");
+        ScenarioEditIssue withoutConfig = Assert.Single(validation.Issues, i => i.Field == ScenarioEditFields.FlightStrip);
+        Assert.Equal(ScenarioEditIssueSeverity.NotChecked, withoutConfig.Severity);
+    }
+
     // Two aircraft: AAL1 airborne at a fix, and a Parking start at OAK with the given callsign and stand (none when null).
     private static string TwoAircraft(string secondCallsign, string? parking)
     {

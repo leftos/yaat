@@ -2466,6 +2466,8 @@ An aircraft that parks at a stand, or whose first TAXI preset ends at one, warns
 
 A TAXI preset command the editor cannot route shows **Not checked**: the airport has no map, the destination is `@GATE` or a stand prefix, or the aircraft could not be placed.
 
+Strip preset steps are checked too. A strip step that would fail in a session, such as an annotation on a strip that is not on the rack or a move to a bay the student cannot use, shows as an error on that preset; an aircraft whose strip does not print where you might expect shows a note (an arrival's strip prints only when the aircraft is close, an approach student's strip appears at the takeoff roll). A strip step shows **Not checked** when the scenario's ARTCC config could not be read, no student position is set, or the aircraft is pattern traffic whose step names its arrival strip.
+
 Findings about the scenario as a whole show in the status bar. An editor opened before navdata has loaded shows "Navdata not loaded: the scenario was not checked." and checks the scenario itself once the load ends.
 
 ### Apply Route

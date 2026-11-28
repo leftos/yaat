@@ -146,7 +146,7 @@ public sealed class ScenarioEditChecksTests
         IReadOnlyList<ScenarioEditIssue> withCatalog = ScenarioEditChecks.Run(scenario, Inputs(scenario, null));
         IReadOnlyList<ScenarioEditIssue> withoutCatalog = ScenarioEditChecks.Run(
             scenario,
-            new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null)
+            new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null)
         );
 
         ScenarioEditIssue issue = Assert.Single(withCatalog, i => (i.AircraftId == aircraft.Id) && (i.Field == ScenarioEditFields.AutoTrackPosition));
@@ -253,7 +253,7 @@ public sealed class ScenarioEditChecksTests
     {
         Scenario scenario = Read(Example(Oak4));
 
-        IReadOnlyList<ScenarioEditIssue> issues = ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(() => false, null, Layouts));
+        IReadOnlyList<ScenarioEditIssue> issues = ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(() => false, null, Layouts, null));
 
         ScenarioEditIssue issue = Assert.Single(issues);
         Assert.Null(issue.AircraftId);
@@ -359,7 +359,7 @@ public sealed class ScenarioEditChecksTests
     private static List<ScenarioEditIssue> SharedStandWarnings(Scenario scenario) =>
         [
             .. ScenarioEditChecks
-                .Run(scenario, new ScenarioEditInputs(() => true, null, null))
+                .Run(scenario, new ScenarioEditInputs(() => true, null, null, null))
                 .Where(i => i.Message.Contains("both name stand", StringComparison.Ordinal)),
         ];
 
@@ -371,7 +371,7 @@ public sealed class ScenarioEditChecksTests
         scenario.Aircraft.Single(a => string.Equals(a.AircraftId, callsign, StringComparison.Ordinal));
 
     private static ScenarioEditInputs Inputs(Scenario scenario, TestAirportGroundData? layouts) =>
-        new(() => NavigationDatabase.InstanceOrNull is not null, Catalog(scenario), layouts);
+        new(() => NavigationDatabase.InstanceOrNull is not null, Catalog(scenario), layouts, null);
 
     // The committed ZOA and ZLA snapshots' positions, plus the scenario's own ATC rows.
     private static HashSet<string> Catalog(Scenario scenario)

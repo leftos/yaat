@@ -378,6 +378,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         General = general;
         Aircraft = aircraft;
         Validation = validation;
+        validation.SetArtccConfig(general.CheckedArtccConfig);
         validation.SetPositionIds(general.CheckedPositionIds);
     }
 
@@ -654,6 +655,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         if (e.PropertyName == nameof(ScenarioGeneralViewModel.PositionCatalog))
         {
             aircraft.PositionCatalog = general.PositionCatalog;
+            Validation?.SetArtccConfig(general.CheckedArtccConfig);
             Validation?.SetPositionIds(general.CheckedPositionIds);
         }
         else if (e.PropertyName == nameof(ScenarioGeneralViewModel.PrimaryAirportId))

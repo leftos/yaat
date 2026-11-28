@@ -312,6 +312,7 @@ public class ScenarioMergeEntryTests
             var inputs = new ScenarioEditInputs(
                 () => NavigationDatabase.InstanceOrNull is not null,
                 merge.ViewModel.Pickers.CheckedPositionIds,
+                null,
                 null
             );
             Assert.Contains(

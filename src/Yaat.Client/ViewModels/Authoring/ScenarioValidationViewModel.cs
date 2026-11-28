@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Scenarios;
 
 namespace Yaat.Client.ViewModels.Authoring;
@@ -62,6 +63,7 @@ public sealed partial class ScenarioValidationViewModel(
     private readonly ConcurrentDictionary<string, Task<AirportGroundLayout?>> _layouts = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _cts = new();
     private IReadOnlySet<string>? _positionIds;
+    private ArtccConfigRoot? _artccConfig;
     private int _generation;
     private bool _disposed;
     private bool _navDataRecheckArranged;
@@ -87,6 +89,14 @@ public sealed partial class ScenarioValidationViewModel(
         Recompute();
     }
 
+    /// <summary>Sets the ARTCC configuration the strip checks read (null reports them not checked) and runs the checks again.</summary>
+    /// <param name="config">The scenario ARTCC's configuration as the General tab loaded it; null when it could not be read.</param>
+    public void SetArtccConfig(ArtccConfigRoot? config)
+    {
+        _artccConfig = config;
+        Recompute();
+    }
+
     /// <summary>Runs the checks on the document as it is now, off the UI thread; a run already going is overtaken.</summary>
     public void Recompute()
     {
@@ -103,7 +113,7 @@ public sealed partial class ScenarioValidationViewModel(
 
         int generation = ++_generation;
         string json = _session.Document.Write();
-        Recomputed = RunAsync(json, _positionIds, generation);
+        Recomputed = RunAsync(json, _positionIds, _artccConfig, generation);
     }
 
     /// <summary>Drops every result still to come; the session is closed.</summary>
@@ -143,13 +153,13 @@ public sealed partial class ScenarioValidationViewModel(
         }
     }
 
-    private async Task RunAsync(string json, IReadOnlySet<string>? positionIds, int generation)
+    private async Task RunAsync(string json, IReadOnlySet<string>? positionIds, ArtccConfigRoot? artccConfig, int generation)
     {
         IReadOnlyList<ScenarioEditIssue> issues;
         CancellationToken ct = _cts.Token;
         try
         {
-            issues = await Task.Run(() => CheckAsync(json, positionIds, ct), ct).ConfigureAwait(false);
+            issues = await Task.Run(() => CheckAsync(json, positionIds, artccConfig, ct), ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -178,7 +188,12 @@ public sealed partial class ScenarioValidationViewModel(
         await PostAsync(() => Apply(issues, generation)).ConfigureAwait(false);
     }
 
-    private async Task<IReadOnlyList<ScenarioEditIssue>> CheckAsync(string json, IReadOnlySet<string>? positionIds, CancellationToken ct)
+    private async Task<IReadOnlyList<ScenarioEditIssue>> CheckAsync(
+        string json,
+        IReadOnlySet<string>? positionIds,
+        ArtccConfigRoot? artccConfig,
+        CancellationToken ct
+    )
     {
         Scenario scenario = ScenarioDocument.Read(json).Scenario;
         IAirportGroundData? layouts = null;
@@ -188,7 +203,7 @@ public sealed partial class ScenarioValidationViewModel(
         }
 
         ct.ThrowIfCancellationRequested();
-        return ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(_isNavDataLoaded, positionIds, layouts));
+        return ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(_isNavDataLoaded, positionIds, layouts, artccConfig));
     }
 
     // The layouts of every airport an aircraft with a TAXI preset may start at, each fetched once per session.

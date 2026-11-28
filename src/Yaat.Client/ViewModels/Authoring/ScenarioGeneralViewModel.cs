@@ -148,6 +148,12 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
     public IReadOnlySet<string>? CheckedPositionIds =>
         (IsStudentPositionFreeText || !_neighboursRead) ? null : new HashSet<string>(_catalogOptions.Select(o => o.Value), StringComparer.Ordinal);
 
+    /// <summary>
+    /// The ARTCC configuration the live strip checks read: the one the pickers' load read; null until that load applies it,
+    /// and when the config could not be read (the strip checks report themselves not checked then).
+    /// </summary>
+    public ArtccConfigRoot? CheckedArtccConfig { get; private set; }
+
     /// <summary>Shows the latest live-validation findings beside the student position and each ATC row's position.</summary>
     /// <param name="issues">Every finding of the latest run.</param>
     public void ApplyIssues(IReadOnlyList<ScenarioEditIssue> issues)
@@ -320,7 +326,7 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
         catch (Exception ex)
         {
             LogFailure(ex, "loading the ARTCC config of " + artccId);
-            data = new PickerData(null, null, null, ex.Message, false);
+            data = new PickerData(null, null, null, ex.Message, false, null);
         }
 
         await PostAsync(() => ApplyPickers(data)).ConfigureAwait(false);
@@ -333,7 +339,7 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
         ArtccConfigLoad load = await configs.LoadAsync(artccId, ct).ConfigureAwait(false);
         if (load.Config is null)
         {
-            return new PickerData(null, null, null, load.Problem ?? $"the ARTCC config for {artccId} could not be read", false);
+            return new PickerData(null, null, null, load.Problem ?? $"the ARTCC config for {artccId} could not be read", false, null);
         }
 
         ArtccPositionCatalog catalog = await ArtccNeighbourLoader.LoadCatalogAsync(configs, load.Config, ct).ConfigureAwait(false);
@@ -343,7 +349,8 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
             UnderlyingAirports(load.Config),
             StripBays(load.Config),
             JoinProblems(load.Problem, catalog.UnreadNeighbours),
-            catalog.UnreadNeighbours.Count == 0
+            catalog.UnreadNeighbours.Count == 0,
+            load.Config
         );
     }
 
@@ -407,6 +414,7 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
         _configAirports = data.Airports ?? [];
         ConfigProblem = data.Problem;
         _neighboursRead = data.NeighboursRead;
+        CheckedArtccConfig = data.Config;
         OnPropertyChanged(nameof(PositionCatalog));
         RebuildOptions();
         RefreshSummaries();
@@ -445,13 +453,14 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
         }
     }
 
-    // What one config load gives the pickers: null lists when the config could not be read, the load's problem, and whether
-    // every neighbouring center's config was read.
+    // What one config load gives the pickers: null lists when the config could not be read, the load's problem, whether
+    // every neighbouring center's config was read, and the config itself (null when it could not be read).
     internal sealed record PickerData(
         IReadOnlyList<ArtccPositionRow>? Positions,
         IReadOnlyList<string>? Airports,
         IReadOnlyList<ScenarioPickOption>? Bays,
         string? Problem,
-        bool NeighboursRead
+        bool NeighboursRead,
+        ArtccConfigRoot? Config
     );
 }

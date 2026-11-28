@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
+using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Commands;
-using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
@@ -27,46 +27,27 @@ public sealed partial class SimulationEngine
     /// </summary>
     public void TickAutoArrivalStrips()
     {
-        if (Scenario is not { ArtccConfig: { } config } scenario || string.IsNullOrEmpty(scenario.PrimaryAirportId))
+        if (Scenario is not { } scenario)
         {
             return;
         }
 
-        string positionCallsign = scenario.StudentPosition?.Callsign ?? "";
-        if (string.IsNullOrEmpty(positionCallsign))
+        // The vNAS config gates arrival strips per facility (e.g. ZOA's OAK ATCT has them off — real vStrips never
+        // auto-prints arrivals there); the shared default placement attributes them to the student's first own bay's
+        // facility. Manual "Request Strip" remains available.
+        StripSpawnTarget target = StripSpawnDefault.ResolveArrival(StripCheckInputs.From(scenario));
+        if ((target.Kind != StripSpawnTargetKind.ArrivalPrinter) || (scenario.PrimaryAirportId is not { } primaryAirportId))
         {
             return;
         }
 
-        IReadOnlyList<AccessibleBay> accessible = config.GetAllAccessibleStripBays(positionCallsign);
-        if (accessible.Count == 0)
-        {
-            return;
-        }
-
-        (double Lat, double Lon)? airportPos = StripRequests.ResolveAirportPosition(scenario.PrimaryAirportId);
+        (double Lat, double Lon)? airportPos = StripRequests.ResolveAirportPosition(primaryAirportId);
         if (airportPos is null)
         {
             return;
         }
 
-        // Auto-print attribution: use the first *own* bay's facility (never an
-        // external link). Arrival strips belong to the student's own facility.
-        AccessibleBay? ownBay = accessible.FirstOrDefault(b => !b.IsExternal);
-        if (ownBay is null)
-        {
-            return;
-        }
-
-        // The vNAS config gates arrival strips per facility (e.g. ZOA's OAK ATCT has them off —
-        // real vStrips never auto-prints arrivals there). Manual "Request Strip" remains available.
-        if (ownBay.Owner.FlightStripsConfiguration?.EnableArrivalStrips != true)
-        {
-            return;
-        }
         (double airportLat, double airportLon) = airportPos.Value;
-        string facilityId = ownBay.Owner.Id;
-
         foreach (AircraftState ac in World.GetSnapshot())
         {
             if (!StripRequests.IsArrivalCandidate(ac, scenario))
@@ -75,20 +56,13 @@ public sealed partial class SimulationEngine
             }
 
             double distanceNm = GeoMath.DistanceNm(ac.Position, new LatLon(airportLat, airportLon));
-            double groundSpeed = ac.GroundSpeed;
-            if (groundSpeed < 30.0)
-            {
-                continue;
-            }
-
-            double etaMinutes = (distanceNm / groundSpeed) * 60.0;
-            if (etaMinutes > StripMutations.ArrivalAutoPrintMinutes)
+            if (!StripSpawnDefault.IsArrivalPrintDue(distanceNm, ac.GroundSpeed, out double etaMinutes))
             {
                 continue;
             }
 
             string stripId = StripMutations.MintStripId(Strips, ac.Callsign, isArrival: true);
-            StripMutations.RequestArrivalStripForAircraft(Strips, ac, scenario, etaMinutes, new StripPlacement(stripId, facilityId));
+            StripMutations.RequestArrivalStripForAircraft(Strips, ac, scenario, etaMinutes, new StripPlacement(stripId, target.FacilityId));
         }
     }
 
@@ -104,36 +78,10 @@ public sealed partial class SimulationEngine
     /// </summary>
     public void TickAutoApproachDepartureStrips()
     {
-        if (Scenario is not { ArtccConfig: { } config } scenario || scenario.StudentPositionType is not "APP")
+        if ((Scenario is not { } scenario) || (StripSpawnDefault.ResolveTakeoffRoll(StripCheckInputs.From(scenario)) is not { Bay: { } bay } target))
         {
             return;
         }
-
-        if (string.IsNullOrEmpty(scenario.PrimaryAirportId))
-        {
-            return;
-        }
-
-        string positionCallsign = scenario.StudentPosition?.Callsign ?? "";
-        if (string.IsNullOrEmpty(positionCallsign))
-        {
-            return;
-        }
-
-        PositionConfig? posConfig = config.FindPositionByCallsign(positionCallsign, facilityHint: null);
-        string? posName = posConfig?.Name;
-        if (string.IsNullOrEmpty(posName))
-        {
-            return;
-        }
-
-        AccessibleBay? bay = config.FindFirstOwnBayWithNamePrefix(positionCallsign, posName);
-        if (bay is null)
-        {
-            return;
-        }
-
-        bool showDest = bay.Owner.FlightStripsConfiguration?.DisplayDestinationAirportIds ?? false;
 
         foreach (AircraftState ac in World.GetSnapshot())
         {
@@ -151,8 +99,8 @@ public sealed partial class SimulationEngine
                 Strips,
                 ac,
                 scenario,
-                new StripBaySlot(bay.Bay.Id, 0),
-                new StripPrintTarget(bay.Owner.Id, showDest)
+                new StripBaySlot(bay.Bay.Id, target.Rack),
+                new StripPrintTarget(target.FacilityId, target.ShowDestination)
             );
             if (record is not null && _logger.IsEnabled(LogLevel.Information))
             {
@@ -167,7 +115,7 @@ public sealed partial class SimulationEngine
 
     private static bool IsApproachDepartureCandidate(AircraftState ac, SimScenarioState scenario)
     {
-        if (ac.IsShadow || !NavigationDatabase.AirportIdsMatch(ac.FlightPlan.Departure, scenario.PrimaryAirportId))
+        if (!StripSpawnDefault.IsDepartureStripAircraft(ac, scenario.PrimaryAirportId))
         {
             return false;
         }
@@ -233,75 +181,38 @@ public sealed partial class SimulationEngine
     /// </summary>
     private void PrintSpawnStrip(AircraftState ac, SimScenarioState scenario)
     {
-        // Scenario-authored strip placement: the scenario's flightStripConfigurations can
-        // pre-assign specific aircraft's strips to a bay/rack (e.g. a Ground scenario drops
-        // departures straight into the Ground bay). Honor that before the position-type
-        // default routing so an explicit placement wins over the printer-queue / Ground-bay
-        // defaults for any student type — but only when the bay is genuinely visible to the
-        // student position; otherwise fall through to the default routing below.
-        if (TryPlaceConfiguredStrip(ac, scenario))
+        // Scenario-authored strip placement wins over the position-type default for any student type, but only when the
+        // bay is genuinely visible to the student position; otherwise fall through to the default routing. Both come
+        // from StripSpawnDefault, which the Scenario Editor reads too. Approach students get their strip on the
+        // takeoff-roll tick, not at spawn, and a position with no own bay gets none (no client could display it).
+        var inputs = StripCheckInputs.From(scenario);
+        if (TryPlaceConfiguredStrip(ac, scenario, inputs))
         {
             return;
         }
 
-        // Approach students get their strip on the takeoff-roll tick, not at spawn.
-        if (scenario.StudentPositionType is "APP")
+        StripSpawnTarget target = StripSpawnDefault.ResolveDefault(inputs);
+        if (target.Kind is not (StripSpawnTargetKind.Bay or StripSpawnTargetKind.DeparturePrinter))
         {
             return;
         }
 
-        // Only auto-print when the position actually has a strip configuration to
-        // render them on — otherwise we'd create phantom strips no client can display.
-        string positionCallsign = scenario.StudentPosition?.Callsign ?? "";
-        if (scenario.ArtccConfig is not { } config || string.IsNullOrEmpty(positionCallsign))
-        {
-            return;
-        }
-
-        IReadOnlyList<AccessibleBay> accessible = config.GetAllAccessibleStripBays(positionCallsign);
-        if (accessible.Count == 0)
-        {
-            return;
-        }
-
-        // Facility id attribution: use the first accessible *own* bay's facility
-        // (never an external link). Auto-printed strips belong to the student's
-        // own facility; linked external facilities view them only via their own
-        // instance. For tower positions this resolves to the ATCT, matching the
-        // HSC path.
-        AccessibleBay? ownBay = accessible.FirstOrDefault(b => !b.IsExternal);
-        if (ownBay is null)
-        {
-            return;
-        }
-        bool showDest = ownBay.Owner.FlightStripsConfiguration?.DisplayDestinationAirportIds ?? false;
-
+        var printTarget = new StripPrintTarget(target.FacilityId, target.ShowDestination);
         StripItemRecord? record = null;
         string destinationLabel = "printer queue";
-
-        // Tower student: route to first Ground bay so strips appear where Ground
-        // would normally hand them off from. Real ATC flow: Clearance → Ground →
-        // Local; with Local being the trainee, Ground's work is implied off-screen.
-        if (scenario.StudentPositionType is "TWR")
+        if (target is { Kind: StripSpawnTargetKind.Bay, Bay: { } bay })
         {
-            AccessibleBay? groundBay = config.FindFirstOwnBayWithNamePrefix(positionCallsign, "Ground");
-            if (groundBay is not null)
-            {
-                record = StripMutations.RequestDepartureStripForAircraftIntoBay(
-                    Strips,
-                    ac,
-                    scenario,
-                    new StripBaySlot(groundBay.Bay.Id, 0),
-                    new StripPrintTarget(groundBay.Owner.Id, showDest)
-                );
-                destinationLabel = $"bay {groundBay.Bay.Name}";
-            }
+            record = StripMutations.RequestDepartureStripForAircraftIntoBay(
+                Strips,
+                ac,
+                scenario,
+                new StripBaySlot(bay.Bay.Id, target.Rack),
+                printTarget
+            );
+            destinationLabel = $"bay {bay.Bay.Name}";
         }
 
-        // Fallback (Ground/Center/unknown students, or Tower with no Ground bay):
-        // the existing printer-queue path.
-        record ??= StripMutations.RequestDepartureStripForAircraft(Strips, ac, scenario, new StripPrintTarget(ownBay.Owner.Id, showDest));
-
+        record ??= StripMutations.RequestDepartureStripForAircraft(Strips, ac, scenario, printTarget);
         if (_logger.IsEnabled(LogLevel.Information))
         {
             _logger.LogInformation(
@@ -316,33 +227,25 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// Places <paramref name="ac"/>'s departure strip into a scenario-configured bay/rack when the
     /// scenario's <c>flightStripConfigurations</c> names this callsign and the bay is accessible
-    /// to the student position. Returns true when the strip was placed (caller should stop), false
-    /// when there is no configuration for this aircraft or the bay can't be resolved (caller falls
-    /// through to the position-type default routing). Mirrors real vStrips "Move to Bay": a rack
+    /// to the student position (<see cref="StripSpawnDefault.ResolveConfigured"/>). Returns true when the strip was
+    /// placed (caller should stop), false when there is no configuration for this aircraft or the bay can't be resolved
+    /// (caller falls through to the position-type default routing). Mirrors real vStrips "Move to Bay": a rack
     /// beyond the bay's rack count clamps to the last rack.
     /// </summary>
-    private bool TryPlaceConfiguredStrip(AircraftState ac, SimScenarioState scenario)
+    private bool TryPlaceConfiguredStrip(AircraftState ac, SimScenarioState scenario, StripCheckInputs inputs)
     {
-        if (!scenario.InitialStripBayByCallsign.TryGetValue(ac.Callsign, out ScenarioStripBayAssignment? assignment))
+        scenario.InitialStripBayByCallsign.TryGetValue(ac.Callsign, out ScenarioStripBayAssignment? assignment);
+        if (StripSpawnDefault.ResolveConfigured(inputs, assignment) is not { Bay: { } bay } target)
         {
             return false;
         }
 
-        string positionCallsign = scenario.StudentPosition?.Callsign ?? "";
-        AccessibleBay? bay = scenario.ArtccConfig?.GetAccessibleStripBayById(positionCallsign, assignment.BayId);
-        if (bay is null)
-        {
-            return false;
-        }
-
-        int rack = Math.Clamp(assignment.Rack, 0, Math.Max(0, bay.Bay.NumberOfRacks - 1));
-        bool showDest = bay.Owner.FlightStripsConfiguration?.DisplayDestinationAirportIds ?? false;
         StripItemRecord? record = StripMutations.RequestDepartureStripForAircraftIntoBay(
             Strips,
             ac,
             scenario,
-            new StripBaySlot(bay.Bay.Id, rack),
-            new StripPrintTarget(bay.Owner.Id, showDest)
+            new StripBaySlot(bay.Bay.Id, target.Rack),
+            new StripPrintTarget(target.FacilityId, target.ShowDestination)
         );
         if (record is null)
         {

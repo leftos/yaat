@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Authoring.Gates;
+using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
 
@@ -47,7 +49,16 @@ public sealed record ScenarioEditIssue(
 /// The airport ground layouts TAXI presets are routed on; null reports the TAXI of each aircraft that starts on the ground as
 /// not checked.
 /// </param>
-public sealed record ScenarioEditInputs(Func<bool> IsNavDataLoaded, IReadOnlySet<string>? PositionIds, IAirportGroundData? Layouts);
+/// <param name="ArtccConfig">
+/// The scenario ARTCC's configuration the strip checks read (bays, the student position); null reports the strip steps of
+/// each aircraft that has any as not checked.
+/// </param>
+public sealed record ScenarioEditInputs(
+    Func<bool> IsNavDataLoaded,
+    IReadOnlySet<string>? PositionIds,
+    IAirportGroundData? Layouts,
+    ArtccConfigRoot? ArtccConfig
+);
 
 /// <summary>The field keys of <see cref="ScenarioEditIssue.Field"/>; a starting condition's member is keyed by its JSON name.</summary>
 public static class ScenarioEditFields
@@ -87,6 +98,12 @@ public static class ScenarioEditFields
 
     /// <summary>The auto-track position.</summary>
     public const string AutoTrackPosition = "autoTrack.positionId";
+
+    /// <summary>The aircraft's flight strip as a whole: its arrival-strip notes, or why its strip steps were not checked.</summary>
+    public const string FlightStrip = "flightStrip";
+
+    /// <summary>The aircraft's spawn bay (its row in the scenario's flight strip configurations).</summary>
+    public const string StripSpawnBay = "flightStripSpawnBay";
 
     /// <summary>The scenario's student position.</summary>
     public const string StudentPosition = "studentPositionId";
@@ -139,10 +156,12 @@ public static class ScenarioEditChecks
         }
 
         AddDuplicateCallsigns(scenario, issues);
+        var stripInputs = StripCheckInputs.From(scenario, inputs.ArtccConfig);
         foreach (ScenarioAircraft aircraft in scenario.Aircraft)
         {
             AddAutoTrack(aircraft, inputs.PositionIds, issues);
             AddKindFields(aircraft, scenario.PrimaryAirportId, issues);
+            AddStripChecks(scenario, aircraft, stripInputs, issues);
         }
 
         AddScenarioPositions(scenario, inputs.PositionIds, issues);
@@ -304,6 +323,29 @@ public static class ScenarioEditChecks
             StartingConditionKinds.OnRunway or StartingConditionKinds.OnFinal => aircraft.AirportId ?? aircraft.FlightPlan?.Departure ?? "",
             _ => null,
         };
+
+    // The aircraft's strip steps and spawn placement (StripChecks); a check that throws is logged and reported as not checked.
+    private static void AddStripChecks(Scenario scenario, ScenarioAircraft aircraft, StripCheckInputs inputs, List<ScenarioEditIssue> issues)
+    {
+        try
+        {
+            issues.AddRange(StripChecks.Check(scenario, aircraft, inputs));
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning(ex, "Live checks of {ScenarioId}: checking {Callsign}'s strip steps failed", scenario.Id, aircraft.AircraftId);
+            issues.Add(
+                new ScenarioEditIssue(
+                    ScenarioEditIssueSeverity.NotChecked,
+                    aircraft.Id,
+                    aircraft.AircraftId,
+                    ScenarioEditFields.FlightStrip,
+                    null,
+                    $"Not checked: the check failed ({ex.Message})"
+                )
+            );
+        }
+    }
 
     private static void AddScenarioPositions(Scenario scenario, IReadOnlySet<string>? positionIds, List<ScenarioEditIssue> issues)
     {
