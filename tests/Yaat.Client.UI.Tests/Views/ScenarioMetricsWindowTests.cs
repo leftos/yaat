@@ -399,12 +399,14 @@ public class ScenarioMetricsWindowTests
                     DownloadVideoMaps = (_, _, _) => Task.FromResult<VideoMapData?>(null),
                 },
             _ => new FakeFilePickerService(),
-            NoLayouts,
+            new ScenarioMapSources(NoLayouts, NoGeoJson),
             Task.CompletedTask
         );
     }
 
     private static Task<AirportGroundLayout?> NoLayouts(string airportId, CancellationToken ct) => Task.FromResult<AirportGroundLayout?>(null);
+
+    private static Task<HttpCacheResult?> NoGeoJson(string airportId, CancellationToken ct) => Task.FromResult<HttpCacheResult?>(null);
 
     private static async Task<DownloadReport> NeverFinishes(string artccId, IProgress<DownloadProgress> progress, CancellationToken ct)
     {
