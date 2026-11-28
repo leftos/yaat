@@ -26,17 +26,35 @@ public class RoutePointResolverTests
 
     private static bool IsPlainFix(string name) => !FrdResolver.IsFrdIdentifier(name);
 
-    private static LatLon VcvSouthernClick()
+    // ALD is a plain VOR (a VOR with no DME), and 2 NM south of it no DME-radial navaid's own service volume reaches, so the
+    // point has to be written as a lat/lon token.
+    private static LatLon AldSouthernClick()
     {
-        LatLon vcv = FixPosition("VCV");
-        return new LatLon(vcv.Lat - (2.0 / 60.0), vcv.Lon);
+        LatLon ald = FixPosition("ALD");
+        var click = new LatLon(ald.Lat - (2.0 / 60.0), ald.Lon);
+        Assert.Equal(NavaidCapability.Radial, NavDb.GetNavaidCapability("ALD"));
+        Assert.Null(AnchoringNavaid(click));
+        return click;
     }
 
-    private static bool HasNoDmeNavaidWithin30Nm(LatLon point) =>
-        NavDb.FixesWithin(point, RoutePointResolver.NavaidAnchorRangeNm).All(f => !NavDb.IsDmeRadialNavaid(f.Name));
+    private static NearbyFix? NearestDmeRadial(LatLon point) =>
+        NavDb
+            .FixesWithin(point, RoutePointResolver.MaxNavaidAnchorRangeNm)
+            .FirstOrDefault(f => IsPlainFix(f.Name) && NavDb.IsDmeRadialNavaid(f.Name));
 
-    private static void AssertNoDmeNavaidWithin30Nm(LatLon point) =>
-        Assert.All(NavDb.FixesWithin(point, RoutePointResolver.NavaidAnchorRangeNm), f => Assert.False(NavDb.IsDmeRadialNavaid(f.Name), f.Name));
+    // Which navaid the resolver anchors on, each candidate held to the range its own service volume gives.
+    private static NearbyFix? AnchoringNavaid(LatLon point) =>
+        NavDb
+            .FixesWithin(point, RoutePointResolver.MaxNavaidAnchorRangeNm)
+            .FirstOrDefault(f =>
+                IsPlainFix(f.Name)
+                && NavDb.IsDmeRadialNavaid(f.Name)
+                && (f.DistanceNm <= RoutePointResolver.AnchorRangeNm(NavDb.GetNavaidServiceVolume(f.Name)))
+            );
+
+    private static bool HasNoDmeNavaidWithinAnchorRange(LatLon point) => AnchoringNavaid(point) is null;
+
+    private static void AssertNoDmeNavaidWithinAnchorRange(LatLon point) => Assert.Null(AnchoringNavaid(point));
 
     private static void AssertTokenReadsBack(LatLon click, RoutePointResult result)
     {
@@ -114,7 +132,7 @@ public class RoutePointResolverTests
     }
 
     [Fact]
-    public void LatLonWithNoDmeNavaidWithin30Nm_WritesALatLonToken()
+    public void LatLonWithNoDmeNavaidInRange_WritesALatLonToken()
     {
         LatLon? click = null;
         for (double lat = 36.0; (lat <= 44.0) && (click is null); lat += 0.25)
@@ -122,7 +140,7 @@ public class RoutePointResolverTests
             for (double lon = -124.0; (lon <= -112.0) && (click is null); lon += 0.25)
             {
                 var candidate = new LatLon(lat, lon);
-                if (HasNoDmeNavaidWithin30Nm(candidate))
+                if (HasNoDmeNavaidWithinAnchorRange(candidate))
                 {
                     click = candidate;
                 }
@@ -141,7 +159,7 @@ public class RoutePointResolverTests
     public void LatLonFarFromEveryNavaid_WritesALatLonToken_NeverAsksForAFix()
     {
         LatLon[] candidates = [new(30.0, -140.0), new(10.0, -150.0), new(-40.0, -120.0), new(-60.0, 0.0)];
-        LatLon click = candidates.First(HasNoDmeNavaidWithin30Nm);
+        LatLon click = candidates.First(HasNoDmeNavaidWithinAnchorRange);
 
         RoutePointResult result = RoutePointResolver.Anchor(click, NavDb);
 
@@ -163,27 +181,128 @@ public class RoutePointResolverTests
     }
 
     [Fact]
-    public void LatLonNearAPlainVor_WritesTheTokenForThatPoint()
+    public void LatLonThirtyFiveNmNorthOfALowNavaid_AnchorsOnIt()
     {
-        LatLon click = VcvSouthernClick();
-        Assert.False(NavDb.IsDmeRadialNavaid("VCV"));
-        AssertNoDmeNavaidWithin30Nm(click);
+        // ALW is a low-altitude VOR/DME: 35 NM north of it is beyond the old flat 30 NM range and inside the 40 NM of a
+        // low or high service volume. No other navaid's own service volume reaches the point.
+        Assert.Equal(NavaidServiceVolume.Low, NavDb.GetNavaidServiceVolume("ALW"));
+        LatLon alw = FixPosition("ALW");
+        var click = new LatLon(alw.Lat + (35.0 / 60.0), alw.Lon);
+        Assert.True(GeoMath.DistanceNm(click, alw) > 30.0);
+        Assert.True(GeoMath.DistanceNm(click, alw) <= RoutePointResolver.LowHighAnchorRangeNm);
+        Assert.Equal("ALW", AnchoringNavaid(click)?.Name);
 
         RoutePointResult result = RoutePointResolver.Anchor(click, NavDb);
 
         Assert.Null(result.Failure);
-        Assert.Equal("3434N/11723W", result.Text);
-        Assert.Equal(new LatLon(34 + (34 / 60.0), -(117 + (23 / 60.0))), result.Position);
+        Assert.Matches("^ALW[0-9]{6}$", result.Text);
+    }
+
+    [Theory]
+    [InlineData(NavaidServiceVolume.Terminal, 25.0)]
+    [InlineData(NavaidServiceVolume.Low, 40.0)]
+    [InlineData(NavaidServiceVolume.High, 40.0)]
+    [InlineData(NavaidServiceVolume.Undefined, 25.0)]
+    [InlineData(null, 25.0)]
+    public void AnchorRangeNm_FollowsTheServiceVolume(NavaidServiceVolume? volume, double expected) =>
+        Assert.Equal(expected, RoutePointResolver.AnchorRangeNm(volume));
+
+    [Fact]
+    public void LatLonTwentyFourNmFromATerminalNavaid_AnchorsOnIt()
+    {
+        // CCR is a terminal-class VOR/DME: 24 NM is inside the 25 NM a terminal class serves.
+        Assert.Equal(NavaidServiceVolume.Terminal, NavDb.GetNavaidServiceVolume("CCR"));
+        LatLon? click = null;
+        for (int radial = 5; (radial <= 360) && (click is null); radial += 5)
+        {
+            LatLon candidate =
+                FrdResolver.Resolve($"CCR{radial:D3}024", NavDb) ?? throw new InvalidOperationException($"CCR{radial:D3}024 unresolved");
+            if ((NearestDmeRadial(candidate) is { Name: "CCR" } nearest) && (nearest.DistanceNm <= RoutePointResolver.TerminalAnchorRangeNm))
+            {
+                click = candidate;
+            }
+        }
+
+        Assert.NotNull(click);
+        RoutePointResult result = RoutePointResolver.Anchor(click.Value, NavDb);
+
+        Assert.Null(result.Failure);
+        Assert.Matches("^CCR[0-9]{6}$", result.Text);
+    }
+
+    [Fact]
+    public void LatLonTwentySevenNmFromATerminalNavaid_WithNothingInRange_WritesALatLonToken()
+    {
+        // AHC is a terminal-class VOR/DME: 27 NM was inside the old flat 30 NM range and is beyond the 25 NM a terminal
+        // class serves. The search takes a point no navaid's own service volume reaches.
+        Assert.Equal(NavaidServiceVolume.Terminal, NavDb.GetNavaidServiceVolume("AHC"));
+        LatLon? click = null;
+        for (int radial = 5; (radial <= 360) && (click is null); radial += 5)
+        {
+            LatLon candidate =
+                FrdResolver.Resolve($"AHC{radial:D3}027", NavDb) ?? throw new InvalidOperationException($"AHC{radial:D3}027 unresolved");
+            if ((NearestDmeRadial(candidate) is { Name: "AHC" }) && HasNoDmeNavaidWithinAnchorRange(candidate))
+            {
+                click = candidate;
+            }
+        }
+
+        Assert.NotNull(click);
+        Assert.True(Math.Abs(GeoMath.DistanceNm(click.Value, FixPosition("AHC")) - 27.0) < 0.1);
+
+        RoutePointResult result = RoutePointResolver.Anchor(click.Value, NavDb);
+
+        Assert.Null(result.Failure);
+        Assert.Matches(@"^\d{4}[NS]/\d{5}[EW]$", result.Text);
+        AssertTokenReadsBack(click.Value, result);
+    }
+
+    [Fact]
+    public void NearestNavaidBeyondItsTerminalRange_AnchorsOnAFartherLowOrHighNavaid()
+    {
+        // Under 26 NM south-east of CCR: CCR (terminal) is the nearest DME-radial navaid and is beyond the 25 NM its class
+        // serves, while SJC (low) is the first navaid inside the 40 NM a low or high class serves.
+        var click = new LatLon(37.75, -121.65);
+        NearbyFix? nearest = NearestDmeRadial(click);
+        NearbyFix? anchoring = AnchoringNavaid(click);
+        Assert.NotNull(nearest);
+        Assert.Equal("CCR", nearest.Name);
+        Assert.Equal(NavaidServiceVolume.Terminal, NavDb.GetNavaidServiceVolume(nearest.Name));
+        Assert.True(nearest.DistanceNm > RoutePointResolver.TerminalAnchorRangeNm);
+        Assert.NotNull(anchoring);
+        Assert.Equal("SJC", anchoring.Name);
+        Assert.True(NavDb.GetNavaidServiceVolume(anchoring.Name) is NavaidServiceVolume.Low or NavaidServiceVolume.High);
+        Assert.True(anchoring.DistanceNm <= RoutePointResolver.LowHighAnchorRangeNm);
+        Assert.True(anchoring.DistanceNm > nearest.DistanceNm);
+
+        RoutePointResult result = RoutePointResolver.Anchor(click, NavDb);
+
+        Assert.Null(result.Failure);
+        Assert.Matches("^SJC[0-9]{6}$", result.Text);
+    }
+
+    [Fact]
+    public void LatLonNearAPlainVor_WritesTheTokenForThatPoint()
+    {
+        LatLon click = AldSouthernClick();
+
+        RoutePointResult result = RoutePointResolver.Anchor(click, NavDb);
+
+        Assert.Null(result.Failure);
+        Assert.Equal("3259N/08118W", result.Text);
+        Assert.Equal(new LatLon(32 + (59 / 60.0), -(81 + (18 / 60.0))), result.Position);
     }
 
     [Fact]
     public void LatLonNearAPlainVor_AnchorsOnTheDmeNavaidFurtherAway()
     {
-        // 25 NM off EDW VORTAC towards VCV, a plain VOR about 4 NM from the point: the plain VOR cannot anchor, EDW can.
-        LatLon click = FrdResolver.Resolve("EDW126025", NavDb) ?? throw new InvalidOperationException("EDW126025 unresolved");
+        // 24 NM off EDW VORTAC towards VCV, a plain VOR about 4 NM from the point: the plain VOR cannot anchor, EDW can.
+        // FRD placement is flat while FixesWithin measures great-circle, so 25 NM flat reads about 25.04 NM great-circle and
+        // would fall outside a terminal class's 25 NM; 24 NM flat stays inside.
+        LatLon click = FrdResolver.Resolve("EDW126024", NavDb) ?? throw new InvalidOperationException("EDW126024 unresolved");
         LatLon vcv = FixPosition("VCV");
         Assert.True(GeoMath.DistanceNm(click, vcv) < GeoMath.DistanceNm(click, FixPosition("EDW")));
-        Assert.True(GeoMath.DistanceNm(click, FixPosition("EDW")) <= RoutePointResolver.NavaidAnchorRangeNm);
+        Assert.True(GeoMath.DistanceNm(click, FixPosition("EDW")) <= RoutePointResolver.TerminalAnchorRangeNm);
 
         RoutePointResult result = RoutePointResolver.Anchor(click, NavDb);
 
@@ -192,10 +311,25 @@ public class RoutePointResolverTests
     }
 
     [Fact]
+    public void LatLonNearVcv_AnchorsOnPmdHighWithin40Nm()
+    {
+        // VCV is a plain VOR without a DME, so 2 NM south of it anchors on PMD, a high-class VORTAC about 34 NM away inside
+        // the 40 NM a high service volume serves.
+        LatLon vcv = FixPosition("VCV");
+        var click = new LatLon(vcv.Lat - (2.0 / 60.0), vcv.Lon);
+        Assert.False(NavDb.IsDmeRadialNavaid("VCV"));
+        Assert.Equal(NavaidServiceVolume.High, NavDb.GetNavaidServiceVolume("PMD"));
+
+        RoutePointResult result = RoutePointResolver.Anchor(click, NavDb);
+
+        Assert.Null(result.Failure);
+        Assert.Matches("^PMD[0-9]{6}$", result.Text);
+    }
+
+    [Fact]
     public void WrittenToken_ReadsBackThroughTheScenarioLoaderWithinHalfAMinute()
     {
-        LatLon click = VcvSouthernClick();
-        AssertNoDmeNavaidWithin30Nm(click);
+        LatLon click = AldSouthernClick();
 
         RoutePointResult result = RoutePointResolver.Anchor(click, NavDb);
 
@@ -210,7 +344,7 @@ public class RoutePointResolverTests
     public void LatLonToken_RoundsToTheNearestMinute(double lat, double lon, string expected)
     {
         var click = new LatLon(lat, lon);
-        AssertNoDmeNavaidWithin30Nm(click);
+        AssertNoDmeNavaidWithinAnchorRange(click);
 
         RoutePointResult result = RoutePointResolver.Anchor(click, NavDb);
 
@@ -223,7 +357,7 @@ public class RoutePointResolverTests
     {
         // 0.5 / 60 degrees is 0.5 minute exactly in binary, the tie a to-even round would take to 0.
         var click = new LatLon(0.5 / 60.0, 0.0);
-        AssertNoDmeNavaidWithin30Nm(click);
+        AssertNoDmeNavaidWithinAnchorRange(click);
 
         RoutePointResult result = RoutePointResolver.Anchor(click, NavDb);
 
@@ -234,17 +368,17 @@ public class RoutePointResolverTests
     [Fact]
     public void SavedToken_StaysAToken_WhenItsRoundedPositionFallsInsideTheAnchorRange()
     {
-        // 30.25 NM north of ALW on its meridian: the click is outside the anchor range, but rounding to the minute moves
-        // the token to about 29.8 NM, where re-anchoring would give an FRD instead.
+        // 40.25 NM north of ALW on its meridian: the click is outside the low navaid's 40 NM range, but rounding to the
+        // minute moves the token to about 39.8 NM, where re-anchoring would give an FRD instead.
         LatLon alw = FixPosition("ALW");
-        var click = new LatLon(alw.Lat + (30.25 / 60.0), alw.Lon);
-        AssertNoDmeNavaidWithin30Nm(click);
+        var click = new LatLon(alw.Lat + (40.25 / 60.0), alw.Lon);
+        AssertNoDmeNavaidWithinAnchorRange(click);
 
         RoutePointResult written = RoutePointResolver.Anchor(click, NavDb);
         Assert.Null(written.Failure);
         Assert.Matches(@"^\d{4}[NS]/\d{5}[EW]$", written.Text);
         Assert.True(RoutePointResolver.TryParseLatLonToken(written.Text!, out LatLon tokenPosition));
-        Assert.True(GeoMath.DistanceNm(tokenPosition, alw) <= RoutePointResolver.NavaidAnchorRangeNm);
+        Assert.True(GeoMath.DistanceNm(tokenPosition, alw) <= RoutePointResolver.LowHighAnchorRangeNm);
         Assert.Matches("^ALW[0-9]{6}$", RoutePointResolver.Anchor(tokenPosition, NavDb).Text);
 
         RoutePointResult resolved = RoutePointResolver.Resolve(RoutePoint.AtLatLon(tokenPosition), FixResolutionContext.None, NavDb);

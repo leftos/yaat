@@ -1320,7 +1320,8 @@ public static class CifpParser
         // Station declination (VHF field 5.66) / NDB magnetic variation (field 5.39) at columns 75-79.
         double? stationDeclination = line.Length >= 79 ? ParseArinc424MagneticVariation(line.AsSpan(74, 5)) : null;
         NavaidCapability capabilities = NavaidCapabilities.FromClass(isNdb, navClass);
-        return new CifpNavaid(lat.Value, lon.Value, name, type, stationDeclination, IsDomesticRegion(line), capabilities);
+        NavaidServiceVolume serviceVolume = NavaidServiceVolumes.FromClass(isNdb, navClass);
+        return new CifpNavaid(lat.Value, lon.Value, name, type, stationDeclination, IsDomesticRegion(line), capabilities, serviceVolume);
     }
 
     // VOR latitude (ARINC 424 field 5.36) at index 32, DME latitude (field 5.36 of the DME) at index 55; each a 9-char

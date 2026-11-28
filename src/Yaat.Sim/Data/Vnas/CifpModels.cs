@@ -126,7 +126,9 @@ public enum CifpPathTerminator
 /// <paramref name="IsDomesticRegion"/> is true when the record's ICAO region (columns 20-21) is a US one (K1-K7, PA, PH,
 /// PG, PM, PW, TJ, TI), whatever CIFP area files it: the Honolulu VORTAC (area PAC, region PH) is domestic, Piarco
 /// (area LAM, region TT) is not. <paramref name="Capabilities"/> is what the class field (5.35) says the navaid gives: radials,
-/// a distance, both or neither (<see cref="NavaidCapabilities.FromClass"/>).
+/// a distance, both or neither (<see cref="NavaidCapabilities.FromClass"/>). <paramref name="ServiceVolume"/> is the class
+/// field's coverage character as a standard service volume, terminal, low, high or undefined
+/// (<see cref="NavaidServiceVolumes.FromClass"/>).
 /// </summary>
 public sealed record CifpNavaid(
     double Lat,
@@ -135,7 +137,8 @@ public sealed record CifpNavaid(
     string Type,
     double? StationDeclination,
     bool IsDomesticRegion,
-    NavaidCapability Capabilities
+    NavaidCapability Capabilities,
+    NavaidServiceVolume ServiceVolume
 );
 
 public sealed record CifpLeg(

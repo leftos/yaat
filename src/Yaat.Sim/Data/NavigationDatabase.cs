@@ -25,6 +25,7 @@ public sealed class NavigationDatabase
     private readonly Dictionary<string, string> _navaidTypes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> _navaidDeclinations = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, NavaidCapability> _navaidCapabilities = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, NavaidServiceVolume> _navaidServiceVolumes = new(StringComparer.OrdinalIgnoreCase);
 
     // Spatial bucket of airports (1° × 1° grid; ~60nm bucket size). Used by
     // FindNearestAirportElevation for terrain-aware AGL lookups when the aircraft
@@ -3415,6 +3416,7 @@ public sealed class NavigationDatabase
             {
                 _navaidTypes.TryAdd(ident, info.Type);
                 _navaidCapabilities.TryAdd(ident, info.Capabilities);
+                _navaidServiceVolumes.TryAdd(ident, info.ServiceVolume);
             }
             if (info.StationDeclination is { } stationDeclination)
             {
@@ -3498,6 +3500,15 @@ public sealed class NavigationDatabase
     /// <see cref="GetNavaidType"/> reports as "VOR" for a VOR/DME.
     /// </summary>
     public bool IsDmeRadialNavaid(string code) => GetNavaidCapability(code)?.HasFlag(NavaidCapability.Radial | NavaidCapability.Distance) == true;
+
+    /// <summary>
+    /// The standard service volume of <paramref name="code"/> (AIM 1-1-8 TBL 1-1-1: a terminal class serves 25 NM, a low or
+    /// high one 40 NM) from its CIFP class field, or <c>null</c> when it is not a known navaid.
+    /// <see cref="Yaat.Sim.Authoring.Routes.RoutePointResolver.Anchor"/> reads it to keep an FRD within the range the navaid
+    /// serves.
+    /// </summary>
+    public NavaidServiceVolume? GetNavaidServiceVolume(string code) =>
+        _navaidServiceVolumes.TryGetValue(code, out NavaidServiceVolume volume) ? volume : null;
 
     /// <summary>
     /// Returns the navaid's station declination (east-positive degrees, the same sign as

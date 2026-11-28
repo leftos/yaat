@@ -25,17 +25,29 @@ public sealed record RoutePointResult(LatLon? Position, string? Text, string? Fa
 /// <summary>
 /// Turns route points into positions and the nav-path text the scenario loader and <see cref="RouteExpander"/> read. A fix
 /// is written as its ident and an FRD as ident, 3-digit magnetic radial and 3-digit NM distance (<c>SFO090010</c>). A raw
-/// coordinate is written as an FRD from the nearest NAVAID that gives both a radial and a DME within 30 NM, else as a
-/// lat/lon token (<c>3904N/10916W</c>). Nothing here throws for an unknown fix or missing navdata; callers pass
-/// <see cref="NavigationDatabase.InstanceOrNull"/>.
+/// coordinate is written as an FRD from the nearest NAVAID that gives both a radial and a DME within that NAVAID's standard
+/// service volume (25 NM for a terminal class, 40 NM for a low or high one), else as a lat/lon token (<c>3904N/10916W</c>).
+/// The ranges are the lowest rows of the service-volume table (AIM 1-1-8 TBL 1-1-1; 7110.65 4-1-1 TBL 4-1-1), since the
+/// composer does not know the route's altitude.
+/// Nothing here throws for an unknown fix or missing navdata; callers pass <see cref="NavigationDatabase.InstanceOrNull"/>.
 /// </summary>
 public static class RoutePointResolver
 {
     /// <summary>The failure every method returns when no navigation database is loaded.</summary>
     public const string NavdataNotLoaded = "navdata not loaded";
 
-    /// <summary>How far a NAVAID that gives a radial and a DME may be from a coordinate it anchors, in NM.</summary>
-    public const double NavaidAnchorRangeNm = 30.0;
+    /// <summary>
+    /// How far a terminal (T-class) NAVAID, or one whose class cannot be read, may be from a coordinate it anchors, in NM.
+    /// </summary>
+    public const double TerminalAnchorRangeNm = 25.0;
+
+    /// <summary>
+    /// How far a low- or high-altitude (L- or H-class) NAVAID may be from a coordinate it anchors, in NM.
+    /// </summary>
+    public const double LowHighAnchorRangeNm = 40.0;
+
+    /// <summary>The farthest any NAVAID may be from a coordinate it anchors, in NM.</summary>
+    public const double MaxNavaidAnchorRangeNm = LowHighAnchorRangeNm;
 
     /// <summary>How far the written text may land from the placed point before a warning, in NM.</summary>
     public const double DisplacementWarningNm = 1.0;
@@ -48,6 +60,16 @@ public static class RoutePointResolver
     private const string DuplicateAdvice = "write the point as an FRD from a unique NAVAID or add a neighbouring fix.";
 
     private static readonly ILogger Log = SimLog.CreateLogger("RoutePointResolver");
+
+    /// <summary>
+    /// The farthest a NAVAID of <paramref name="volume"/> may be from a coordinate it anchors, in NM: AIM 1-1-8 TBL 1-1-1
+    /// has a low or high service volume reach 40 NM and a terminal one 25 NM. <see cref="NavaidServiceVolume.Undefined"/>,
+    /// which an unreadable class gives, and an unknown navaid (null) both take the 25 NM terminal range.
+    /// </summary>
+    /// <param name="volume">The NAVAID's service volume; null when the navaid is unknown.</param>
+    /// <returns>The anchor range, in NM.</returns>
+    public static double AnchorRangeNm(NavaidServiceVolume? volume) =>
+        volume is NavaidServiceVolume.Low or NavaidServiceVolume.High ? LowHighAnchorRangeNm : TerminalAnchorRangeNm;
 
     /// <summary>Resolves one point to its position and nav-path text.</summary>
     /// <param name="point">The point.</param>
@@ -95,9 +117,10 @@ public static class RoutePointResolver
 
     /// <summary>
     /// Writes a raw coordinate as an FRD (or a bare fix when it sits on one) from the nearest navaid that gives both a
-    /// magnetic radial and a DME within 30 NM (<see cref="NavigationDatabase.IsDmeRadialNavaid"/>: a VOR/DME, VORTAC or
-    /// TACAN), else as a lat/lon token the scenario loader reads (<c>3904N/10916W</c>), with the position that text resolves
-    /// to so a preview can show where the point moved.
+    /// magnetic radial and a DME (<see cref="NavigationDatabase.IsDmeRadialNavaid"/>: a VOR/DME, VORTAC or TACAN) within
+    /// that navaid's standard service volume (<see cref="AnchorRangeNm"/>: 25 NM for a terminal class, 40 NM for a low or
+    /// high one), else as a lat/lon token the scenario loader reads (<c>3904N/10916W</c>), with the position that text
+    /// resolves to so a preview can show where the point moved.
     /// </summary>
     /// <param name="click">Where the author placed the point.</param>
     /// <param name="navDb">The navigation database; null when it is not loaded.</param>
@@ -110,8 +133,10 @@ public static class RoutePointResolver
         }
 
         NearbyFix? anchor = navDb
-            .FixesWithin(click, NavaidAnchorRangeNm)
-            .FirstOrDefault(f => IsAnchorable(f.Name) && navDb.IsDmeRadialNavaid(f.Name));
+            .FixesWithin(click, MaxNavaidAnchorRangeNm)
+            .FirstOrDefault(f =>
+                IsAnchorable(f.Name) && navDb.IsDmeRadialNavaid(f.Name) && (f.DistanceNm <= AnchorRangeNm(navDb.GetNavaidServiceVolume(f.Name)))
+            );
         if (anchor is null)
         {
             return LatLonToken(click);
