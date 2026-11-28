@@ -1,0 +1,63 @@
+US	10460	Bronx	New York	NY	Bronx	005			40.8409	-73.8794	4
+US	14057	Eden	New York	NY	Erie	029			42.6506	-78.8781	4
+US	30901	Augusta	Georgia	GA	Richmond	245			33.4601	-81.973	4
+US	33142	Miami	Florida	FL	Miami-Dade	086			25.813	-80.232	4
+US	33186	Miami	Florida	FL	Miami-Dade	086			25.6694	-80.4085	4
+US	33868	Polk City	Florida	FL	Polk	105			28.1987	-81.8083	4
+US	48661	West Branch	Michigan	MI	Ogemaw	129			44.279	-84.2286	4
+US	64720	Adrian	Missouri	MO	Bates	013			38.4125	-94.3683	4
+US	70433	Covington	Louisiana	LA	St. Tammany	103			30.4876	-90.0959	4
+US	74349	Ketchum	Oklahoma	OK	Mayes	097			36.5245	-95.0239	4
+US	75682	New London	Texas	TX	Rusk	401			32.2542	-94.9322	4
+US	80601	Brighton	Colorado	CO	Adams	001			39.943	-104.7866	4
+US	80603	Brighton	Colorado	CO	Adams	001			39.9515	-104.7746	4
+US	85381	Peoria	Arizona	AZ	Maricopa	013			33.6048	-112.2237	4
+US	93545	Lone Pine	California	CA	Inyo	027			36.5798	-118.0578	4
+US	94005	Brisbane	California	CA	San Mateo	081			37.6811	-122.4001	4
+US	94102	San Francisco	California	CA	City and County of San Francisco	075			37.7813	-122.4167	4
+US	94103	San Francisco	California	CA	City and County of San Francisco	075			37.7725	-122.4147	4
+US	94104	San Francisco	California	CA	City and County of San Francisco	075			37.7915	-122.4018	4
+US	94105	San Francisco	California	CA	City and County of San Francisco	075			37.7864	-122.3892	4
+US	94107	San Francisco	California	CA	City and County of San Francisco	075			37.7621	-122.3971	4
+US	94108	San Francisco	California	CA	City and County of San Francisco	075			37.7929	-122.4079	4
+US	94110	San Francisco	California	CA	City and County of San Francisco	075			37.7509	-122.4153	4
+US	94111	San Francisco	California	CA	City and County of San Francisco	075			37.7974	-122.4001	4
+US	94119	San Francisco	California	CA	City and County of San Francisco	075			37.7749	-122.4194	4
+US	94124	San Francisco	California	CA	City and County of San Francisco	075			37.7309	-122.3886	4
+US	94147	San Francisco	California	CA	City and County of San Francisco	075			37.7749	-122.4194	4
+US	94188	San Francisco	California	CA	City and County of San Francisco	075			37.7749	-122.4194	4
+US	94501	Alameda	California	CA	Alameda	001			37.7706	-122.2648	4
+US	94502	Alameda	California	CA	Alameda	001			37.7351	-122.2431	4
+US	94520	Concord	California	CA	Contra Costa	013			37.9823	-122.0362	4
+US	94541	Hayward	California	CA	Alameda	001			37.674	-122.0894	4
+US	94542	Hayward	California	CA	Alameda	001			37.6586	-122.0472	4
+US	94543	Hayward	California	CA	Alameda	001			37.6688	-122.0808	4
+US	94544	Hayward	California	CA	Alameda	001			37.6374	-122.067	4
+US	94545	Hayward	California	CA	Alameda	001			37.6332	-122.0971	4
+US	94546	Castro Valley	California	CA	Alameda	001			37.7015	-122.0782	4
+US	94552	Castro Valley	California	CA	Alameda	001			37.7131	-122.0381	4
+US	94553	Martinez	California	CA	Contra Costa	013			37.9864	-122.135	4
+US	94556	Moraga	California	CA	Contra Costa	013			37.8437	-122.1242	4
+US	94563	Orinda	California	CA	Contra Costa	013			37.8787	-122.1728	4
+US	94577	San Leandro	California	CA	Alameda	001			37.7205	-122.1587	4
+US	94578	San Leandro	California	CA	Alameda	001			37.7024	-122.124	4
+US	94579	San Leandro	California	CA	Alameda	001			37.6892	-122.1507	4
+US	94580	San Lorenzo	California	CA	Alameda	001			37.6787	-122.1295	4
+US	94601	Oakland	California	CA	Alameda	001			37.7806	-122.2166	4
+US	94602	Oakland	California	CA	Alameda	001			37.8011	-122.2104	4
+US	94605	Oakland	California	CA	Alameda	001			37.7641	-122.1633	4
+US	94607	Oakland	California	CA	Alameda	001			37.8071	-122.2851	4
+US	94608	Emeryville	California	CA	Alameda	001			37.8365	-122.2804	4
+US	94609	Oakland	California	CA	Alameda	001			37.8361	-122.2637	4
+US	94610	Oakland	California	CA	Alameda	001			37.8126	-122.2443	4
+US	94611	Oakland	California	CA	Alameda	001			37.8471	-122.2223	4
+US	94614	Oakland	California	CA	Alameda	001			37.7277	-122.2046	4
+US	94618	Oakland	California	CA	Alameda	001			37.8431	-122.2402	4
+US	94619	Oakland	California	CA	Alameda	001			37.7878	-122.1884	4
+US	94621	Oakland	California	CA	Alameda	001			37.7589	-122.1853	4
+US	94702	Berkeley	California	CA	Alameda	001			37.8656	-122.2851	4
+US	94705	Berkeley	California	CA	Alameda	001			37.8571	-122.25	4
+US	94709	Berkeley	California	CA	Alameda	001			37.8784	-122.2655	4
+US	94710	Berkeley	California	CA	Alameda	001			37.8696	-122.2959	4
+US	95973	Chico	California	CA	Butte	007			39.8032	-121.8673	4
+US	98837	Moses Lake	Washington	WA	Grant	025			47.1374	-119.2891	4
