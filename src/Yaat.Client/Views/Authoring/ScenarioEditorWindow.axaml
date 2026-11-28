@@ -39,6 +39,95 @@
       <Setter Property="Height" Value="16" />
       <Setter Property="StrokeThickness" Value="1.4" />
     </Style>
+    <Style Selector="Path.disc">
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="16" />
+    </Style>
+    <!-- The Checks badge: three severity counts and "Checks"; muted, with a check mark, when the latest run found nothing. -->
+    <Style Selector="Button.checks">
+      <Setter Property="Background" Value="#2F2F2F" />
+      <Setter Property="BorderBrush" Value="#4A4A4A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="8,1" />
+      <Setter Property="Foreground" Value="#EEEEEE" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.checks">
+      <Setter Property="Background" Value="#262626" />
+      <Setter Property="BorderBrush" Value="#353535" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.checks TextBlock">
+      <Setter Property="Foreground" Value="#8A8A8A" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.sev">
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="5,0" />
+      <Setter Property="MinHeight" Value="16" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Border.sev > TextBlock">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.sev.e">
+      <Setter Property="Background" Value="#3A1F1F" />
+      <Setter Property="BorderBrush" Value="#6A3434" />
+    </Style>
+    <Style Selector="Border.sev.e > TextBlock">
+      <Setter Property="Foreground" Value="#FF8A8A" />
+    </Style>
+    <Style Selector="Border.sev.w">
+      <Setter Property="Background" Value="#33291A" />
+      <Setter Property="BorderBrush" Value="#5E4A25" />
+    </Style>
+    <Style Selector="Border.sev.w > TextBlock">
+      <Setter Property="Foreground" Value="#E0A33A" />
+    </Style>
+    <Style Selector="Border.sev.i">
+      <Setter Property="Background" Value="#22282F" />
+      <Setter Property="BorderBrush" Value="#3E4B58" />
+    </Style>
+    <Style Selector="Border.sev.i > TextBlock">
+      <Setter Property="Foreground" Value="#9FB2C6" />
+    </Style>
+    <Style Selector="Button.finding">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="#2C2C2C" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="TextBlock.fieldpath">
+      <Setter Property="Foreground" Value="#7FB4E8" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="TextDecorations" Value="Underline" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.tabissue">
+      <Setter Property="Foreground" Value="#E0A33A" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.tabissue.error">
+      <Setter Property="Foreground" Value="#FF8A8A" />
+    </Style>
+    <Style Selector="TextBlock.tabissue.info">
+      <Setter Property="Foreground" Value="#8FA3B8" />
+    </Style>
   </Window.Styles>
   <DockPanel>
     <Menu x:Name="MenuBar" DockPanel.Dock="Top" Background="#1F1F1F">
@@ -178,7 +267,7 @@
       </StackPanel>
     </Border>
     <Border DockPanel.Dock="Bottom" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,1,0,0" Padding="10,4" MinHeight="24">
-      <Grid ColumnDefinitions="Auto,*">
+      <Grid ColumnDefinitions="Auto,*,Auto">
         <StackPanel Orientation="Horizontal" Spacing="5">
           <Viewbox Width="14" Height="14" IsVisible="{Binding IsStatusOffline}" VerticalAlignment="Center">
             <Path Classes="icon" Data="{x:Static local:ScenarioEditorIcons.Warning}" Stroke="{x:Static local:ScenarioEditorIcons.Amber}" />
@@ -218,6 +307,78 @@
           Value="{Binding ProgressDone}"
           IsIndeterminate="{Binding IsProgressIndeterminate}"
         />
+        <Panel
+          x:Name="ChecksStatus"
+          Grid.Column="2"
+          x:DataType="vm:ScenarioEditorViewModel"
+          Margin="10,0,0,0"
+          IsVisible="{Binding ChecksBadgeVisible}"
+        >
+          <Button x:Name="ChecksBadge" Classes="checks" IsVisible="{Binding ChecksHasFindings}" ToolTip.Tip="Live checks: click for the list">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Border Classes="sev e">
+                <TextBlock x:Name="ChecksErrorCount" Text="{Binding ChecksErrorCount}" />
+              </Border>
+              <Border Classes="sev w">
+                <TextBlock x:Name="ChecksWarningCount" Text="{Binding ChecksWarningCount}" />
+              </Border>
+              <Border Classes="sev i">
+                <TextBlock x:Name="ChecksInfoCount" Text="{Binding ChecksInfoCount}" />
+              </Border>
+              <TextBlock Text="Checks" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="TopEdgeAlignedRight">
+                <StackPanel Width="470">
+                  <TextBlock x:Name="ChecksHeader" Text="{Binding ChecksHeaderText}" FontWeight="SemiBold" Margin="10,6" />
+                  <Border Height="1" Background="#444444" />
+                  <ScrollViewer MaxHeight="360">
+                    <ItemsControl x:Name="ChecksList" ItemsSource="{Binding Findings}" Margin="0,0,0,4">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ScenarioFindingRow">
+                          <Button
+                            x:Name="FindingRow"
+                            Classes="finding"
+                            Command="{Binding $parent[ItemsControl].((vm:ScenarioEditorViewModel)DataContext).GoToFindingCommand}"
+                            CommandParameter="{Binding}"
+                          >
+                            <Grid ColumnDefinitions="62,*,Auto" ColumnSpacing="8">
+                              <Border Classes="sev" Classes.e="{Binding IsError}" Classes.w="{Binding IsWarning}" Classes.i="{Binding IsInfo}">
+                                <TextBlock Text="{Binding SeverityText}" />
+                              </Border>
+                              <TextBlock
+                                Grid.Column="1"
+                                Text="{Binding Message}"
+                                TextWrapping="Wrap"
+                                Foreground="#EEEEEE"
+                                VerticalAlignment="Center"
+                              />
+                              <TextBlock Grid.Column="2" Classes="fieldpath" Text="{Binding FieldPath}" />
+                            </Grid>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+          <Border x:Name="ChecksNoProblems" Classes="checks" IsVisible="{Binding !ChecksHasFindings}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Viewbox Width="12" Height="12" VerticalAlignment="Center">
+                <Path
+                  Classes="icon"
+                  Data="{x:Static local:ScenarioEditorIcons.Check}"
+                  Stroke="{x:Static local:ScenarioEditorIcons.Green}"
+                  StrokeThickness="1.8"
+                />
+              </Viewbox>
+              <TextBlock Text="Checks" FontWeight="Medium" />
+              <TextBlock Text="{x:Static vm:ScenarioEditorViewModel.NoProblemsText}" />
+            </StackPanel>
+          </Border>
+        </Panel>
       </Grid>
     </Border>
     <Grid ColumnDefinitions="300,4,*">
@@ -236,10 +397,57 @@
           VerticalAlignment="Center"
         />
         <TabControl x:Name="EditorTabs" IsVisible="{Binding IsOpen}" Padding="0">
-          <TabItem Header="General">
+          <TabItem x:Name="GeneralTab" Header="General">
             <local:ScenarioGeneralView x:Name="GeneralView" DataContext="{Binding General}" />
           </TabItem>
           <TabItem x:Name="AircraftTab" Header="Aircraft">
+            <!-- The header stays the string "Aircraft"; the template adds the aircraft-list finding beside it ("Empty scenario"). -->
+            <TabItem.HeaderTemplate>
+              <DataTemplate x:DataType="x:String">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                  <StackPanel
+                    x:Name="AircraftTabIssue"
+                    x:DataType="vm:ScenarioFieldIssue"
+                    DataContext="{Binding $parent[TabControl].((vm:ScenarioEditorViewModel)DataContext).AircraftTabIssue}"
+                    Orientation="Horizontal"
+                    Spacing="4"
+                    VerticalAlignment="Center"
+                    ToolTip.Tip="{Binding Text}"
+                    IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"
+                  >
+                    <Viewbox Width="14" Height="14" IsVisible="{Binding IsInfo}">
+                      <Panel>
+                        <Path
+                          Classes="disc"
+                          Data="{x:Static local:ScenarioEditorIcons.InfoDisc}"
+                          Fill="{x:Static local:ScenarioEditorIcons.InfoFill}"
+                        />
+                        <Path
+                          Classes="icon"
+                          Data="{x:Static local:ScenarioEditorIcons.Info}"
+                          Stroke="{x:Static local:ScenarioEditorIcons.InfoText}"
+                          StrokeThickness="1.8"
+                        />
+                      </Panel>
+                    </Viewbox>
+                    <Viewbox Width="14" Height="14" IsVisible="{Binding IsWarning}">
+                      <Path Classes="icon" Data="{x:Static local:ScenarioEditorIcons.Warning}" Stroke="{x:Static local:ScenarioEditorIcons.Amber}" />
+                    </Viewbox>
+                    <Viewbox Width="14" Height="14" IsVisible="{Binding !IsAdvisory}">
+                      <Path Classes="icon" Data="{x:Static local:ScenarioEditorIcons.Error}" Stroke="{x:Static local:ScenarioEditorIcons.Red}" />
+                    </Viewbox>
+                    <TextBlock
+                      x:Name="AircraftTabIssueText"
+                      Classes="tabissue"
+                      Classes.info="{Binding IsInfo}"
+                      Classes.error="{Binding !IsAdvisory}"
+                      Text="{x:Static vm:ScenarioEditorViewModel.EmptyScenarioText}"
+                    />
+                  </StackPanel>
+                </StackPanel>
+              </DataTemplate>
+            </TabItem.HeaderTemplate>
             <local:ScenarioAircraftView x:Name="AircraftView" DataContext="{Binding Aircraft}" />
           </TabItem>
         </TabControl>

@@ -17,6 +17,12 @@ public sealed record ScenarioFieldIssue(ScenarioEditIssueSeverity Severity, stri
     /// <summary>Gets a value indicating whether the finding is a warning, a note or a check not run, shown in amber rather than red.</summary>
     public bool IsAdvisory => Severity != ScenarioEditIssueSeverity.Error;
 
+    /// <summary>Gets a value indicating whether the finding is a note (Info), shown in its own grey-blue rather than amber.</summary>
+    public bool IsInfo => Severity == ScenarioEditIssueSeverity.Info;
+
+    /// <summary>Gets a value indicating whether the finding is a warning, the severity whose glyph is the amber triangle.</summary>
+    public bool IsWarning => Severity == ScenarioEditIssueSeverity.Warning;
+
     /// <summary>The field issue of some findings: the worst severity and every message; null for none.</summary>
     /// <param name="issues">The findings of one field.</param>
     /// <returns>The field issue, or null.</returns>
@@ -25,6 +31,77 @@ public sealed record ScenarioFieldIssue(ScenarioEditIssueSeverity Severity, stri
         ScenarioEditIssue[] all = [.. issues];
         return (all.Length == 0) ? null : new ScenarioFieldIssue(all.Min(i => i.Severity), string.Join("; ", all.Select(i => i.Message)));
     }
+}
+
+/// <summary>One row of the status bar's Checks list: a finding, where its field is, and the field to go to.</summary>
+/// <param name="Severity">The finding's severity: Error, Warning or Info.</param>
+/// <param name="Message">The finding's message.</param>
+/// <param name="FieldPath">Where its field is, as the list shows it ("Settings › Minimum rating").</param>
+/// <param name="Field">The field key, one of <see cref="ScenarioEditFields"/>.</param>
+/// <param name="AircraftId">The aircraft's document id for an aircraft finding; null for a scenario-level one.</param>
+public sealed record ScenarioFindingRow(ScenarioEditIssueSeverity Severity, string Message, string FieldPath, string Field, string? AircraftId)
+{
+    /// <summary>Gets the severity chip's text.</summary>
+    public string SeverityText => Severity.ToString();
+
+    /// <summary>Gets a value indicating whether the finding is an error.</summary>
+    public bool IsError => Severity == ScenarioEditIssueSeverity.Error;
+
+    /// <summary>Gets a value indicating whether the finding is a warning.</summary>
+    public bool IsWarning => Severity == ScenarioEditIssueSeverity.Warning;
+
+    /// <summary>Gets a value indicating whether the finding is a note.</summary>
+    public bool IsInfo => Severity == ScenarioEditIssueSeverity.Info;
+
+    /// <summary>The list row of a finding.</summary>
+    /// <param name="issue">The finding.</param>
+    /// <returns>The row.</returns>
+    public static ScenarioFindingRow Of(ScenarioEditIssue issue)
+    {
+        ArgumentNullException.ThrowIfNull(issue);
+        return new ScenarioFindingRow(issue.Severity, issue.Message, PathOf(issue), issue.Field, issue.AircraftId);
+    }
+
+    /// <summary>
+    /// The list of some findings: every one but those not checked, Error first, then Warning, then Info, each in the checks'
+    /// order.
+    /// </summary>
+    /// <param name="issues">The findings of a run.</param>
+    /// <returns>The rows.</returns>
+    public static IReadOnlyList<ScenarioFindingRow> ListOf(IEnumerable<ScenarioEditIssue> issues) =>
+        [.. issues.Where(i => i.Severity != ScenarioEditIssueSeverity.NotChecked).OrderBy(i => i.Severity).Select(Of)];
+
+    private static string PathOf(ScenarioEditIssue issue)
+    {
+        if (issue.AircraftId is not null)
+        {
+            return $"Aircraft › {issue.Callsign ?? issue.AircraftId}";
+        }
+
+        if (ScenarioEditFields.ListItemOf(issue.Field) is { } item)
+        {
+            return ListItemPath(item.List, item.Index);
+        }
+
+        return issue.Field switch
+        {
+            ScenarioEditFields.Name => "Settings › Name",
+            ScenarioEditFields.MinimumRating => "Settings › Minimum rating",
+            ScenarioEditFields.PrimaryAirport => "Settings › Primary airport",
+            ScenarioEditFields.StudentPosition => "Settings › Student position",
+            ScenarioEditFields.Triggers => "Initialization triggers",
+            ScenarioEditFields.Aircraft => "Aircraft tab",
+            _ => "Scenario",
+        };
+    }
+
+    private static string ListItemPath(string list, int index) =>
+        list switch
+        {
+            ScenarioEditFields.AtcList => $"ATC positions › row {index + 1}",
+            ScenarioEditFields.VfrArrivalGeneratorList => $"Generators › VFR arrival {index + 1}",
+            _ => $"Generators › Overflight {index + 1}",
+        };
 }
 
 /// <summary>
@@ -73,6 +150,20 @@ public sealed partial class ScenarioValidationViewModel(
 
     [ObservableProperty]
     private string? _scenarioIssue;
+
+    /// <summary>The Checks list: every finding of the latest run but those not checked, Error first.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ErrorCount), nameof(WarningCount), nameof(InfoCount))]
+    private IReadOnlyList<ScenarioFindingRow> _findings = [];
+
+    /// <summary>Gets the latest run's errors.</summary>
+    public int ErrorCount => Findings.Count(f => f.IsError);
+
+    /// <summary>Gets the latest run's warnings.</summary>
+    public int WarningCount => Findings.Count(f => f.IsWarning);
+
+    /// <summary>Gets the latest run's notes.</summary>
+    public int InfoCount => Findings.Count(f => f.IsInfo);
 
     /// <summary>Gets the app's layout source: the shared <see cref="AirportLayoutDownloader"/>'s cache, else data-api.</summary>
     public static Func<string, CancellationToken, Task<AirportGroundLayout?>> AppLayouts { get; } =
@@ -261,6 +352,7 @@ public sealed partial class ScenarioValidationViewModel(
         }
 
         ScenarioIssue = issues.FirstOrDefault(i => i.Field == ScenarioEditFields.Scenario)?.Message;
+        Findings = ScenarioFindingRow.ListOf(issues);
         Issues = issues;
     }
 

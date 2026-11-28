@@ -65,8 +65,17 @@ public sealed record ScenarioEditInputs(
 );
 
 /// <summary>The field keys of <see cref="ScenarioEditIssue.Field"/>; a starting condition's member is keyed by its JSON name.</summary>
-public static class ScenarioEditFields
+public static partial class ScenarioEditFields
 {
+    /// <summary>The list an <see cref="AtcPosition"/> key names, as <see cref="ListItemOf"/> returns it.</summary>
+    public const string AtcList = "atc";
+
+    /// <summary>The list a <see cref="VfrArrivalGenerator"/> key names, as <see cref="ListItemOf"/> returns it.</summary>
+    public const string VfrArrivalGeneratorList = "vfrArrivalGenerators";
+
+    /// <summary>The list an <see cref="OverflightGenerator"/> key names, as <see cref="ListItemOf"/> returns it.</summary>
+    public const string OverflightGeneratorList = "overflightGenerators";
+
     /// <summary>A finding about the whole scenario, shown in the window's status bar.</summary>
     public const string Scenario = "scenario";
 
@@ -120,6 +129,9 @@ public static class ScenarioEditFields
     /// <summary>The scenario's minimum rating.</summary>
     public const string MinimumRating = "minimumRating";
 
+    /// <summary>The scenario's primary airport.</summary>
+    public const string PrimaryAirport = "primaryAirport";
+
     /// <summary>The scenario's name.</summary>
     public const string Name = "name";
 
@@ -140,6 +152,25 @@ public static class ScenarioEditFields
     /// <returns>The field key.</returns>
     public static string OverflightGenerator(int index) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"overflightGenerators[{index}]");
+
+    /// <summary>
+    /// Reads the list and the index out of a key made by <see cref="AtcPosition"/>, <see cref="VfrArrivalGenerator"/> or
+    /// <see cref="OverflightGenerator"/>.
+    /// </summary>
+    /// <param name="field">The field key of a finding.</param>
+    /// <returns>
+    /// The list (<see cref="AtcList"/>, <see cref="VfrArrivalGeneratorList"/> or <see cref="OverflightGeneratorList"/>) and the
+    /// item's index into it; null for a key that names no list item.
+    /// </returns>
+    public static (string List, int Index)? ListItemOf(string field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        Match match = ListItemRegex().Match(field);
+        return match.Success ? (match.Groups[1].Value, int.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture)) : null;
+    }
+
+    [GeneratedRegex(@"^(atc|vfrArrivalGenerators|overflightGenerators)\[(\d+)\]")]
+    private static partial Regex ListItemRegex();
 }
 
 /// <summary>

@@ -3,7 +3,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Yaat.Sim.Authoring;
 
 namespace Yaat.Client.Views.Authoring;
 
@@ -33,6 +35,69 @@ public partial class ScenarioGeneralView : UserControl
         if ((TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Visual focused) && this.IsVisualAncestorOf(focused))
         {
             Commit(focused);
+        }
+    }
+
+    /// <summary>
+    /// Goes to the box a live-validation finding is about: expands its section, then (once the section has laid out)
+    /// brings the box into view and focuses it: the name, rating, primary airport or student position box, an ATC or
+    /// generator row's first input, or the trigger list's first row (its Add button when it has none). A key with no box
+    /// here does nothing.
+    /// </summary>
+    /// <param name="field">The finding's field key, one of <see cref="ScenarioEditFields"/>.</param>
+    public void FocusField(string field)
+    {
+        if (TargetOf(field) is not { } target)
+        {
+            return;
+        }
+
+        target.Section.IsExpanded = true;
+        Dispatcher.UIThread.Post(() => FocusNow(target.Find), DispatcherPriority.Loaded);
+    }
+
+    private (Expander Section, Func<Control?> Find)? TargetOf(string field)
+    {
+        if (ScenarioEditFields.ListItemOf(field) is { } item)
+        {
+            return ListTargetOf(item.List, item.Index);
+        }
+
+        return field switch
+        {
+            ScenarioEditFields.Name => (SettingsSection, () => NameBox),
+            ScenarioEditFields.MinimumRating => (SettingsSection, () => RatingPicker),
+            ScenarioEditFields.PrimaryAirport => (SettingsSection, () => AirportPicker.IsVisible ? AirportPicker : AirportBox),
+            ScenarioEditFields.StudentPosition => (
+                SettingsSection,
+                () => StudentPositionPicker.IsVisible ? StudentPositionPicker : StudentPositionBox
+            ),
+            ScenarioEditFields.Triggers => (TriggersSection, () => FirstInput(TriggerList, 0) ?? AddTriggerButton),
+            _ => null,
+        };
+    }
+
+    private (Expander Section, Func<Control?> Find) ListTargetOf(string list, int index) =>
+        list switch
+        {
+            ScenarioEditFields.AtcList => (AtcSection, () => FirstInput(AtcList, index)),
+            ScenarioEditFields.VfrArrivalGeneratorList => (YaatSection, () => FirstInput(VfrArrivalGeneratorList, index)),
+            _ => (YaatSection, () => FirstInput(OverflightGeneratorList, index)),
+        };
+
+    // The first visible input of a list's row; null when the row is not there.
+    private static Control? FirstInput(ItemsControl list, int index) =>
+        list.ContainerFromIndex(index)
+            ?.GetVisualDescendants()
+            .OfType<Control>()
+            .FirstOrDefault(c => (c is TextBox or ComboBox or CheckBox) && c.IsEffectivelyVisible && c.Focusable);
+
+    private static void FocusNow(Func<Control?> find)
+    {
+        if (find() is { } box)
+        {
+            box.BringIntoView();
+            box.Focus();
         }
     }
 

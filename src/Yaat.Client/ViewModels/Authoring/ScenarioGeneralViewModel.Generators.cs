@@ -19,7 +19,7 @@ public sealed partial class ScenarioGeneralViewModel
     private void AddArrivalGenerator()
     {
         var generator = new ScenarioGeneratorConfig { Id = NewItemId() };
-        ApplyList("Add arrival generator", s => (s.AircraftGenerators ??= []).Add(generator));
+        ApplyList("Add arrival generator", s => (s.AircraftGenerators ??= []).Add(generator), append: true);
     }
 
     [RelayCommand]
@@ -53,7 +53,7 @@ public sealed partial class ScenarioGeneralViewModel
     private void AddVfrArrivalGenerator()
     {
         var generator = new VfrArrivalGeneratorConfig { Id = NewItemId() };
-        ApplyList("Add VFR arrival generator", s => (s.VfrArrivalGenerators ??= []).Add(generator));
+        ApplyList("Add VFR arrival generator", s => (s.VfrArrivalGenerators ??= []).Add(generator), append: true);
     }
 
     [RelayCommand]
@@ -87,7 +87,7 @@ public sealed partial class ScenarioGeneralViewModel
     private void AddOverflightGenerator()
     {
         var generator = new OverflightGeneratorConfig { Id = NewItemId() };
-        ApplyList("Add overflight generator", s => (s.OverflightGenerators ??= []).Add(generator));
+        ApplyList("Add overflight generator", s => (s.OverflightGenerators ??= []).Add(generator), append: true);
     }
 
     [RelayCommand]

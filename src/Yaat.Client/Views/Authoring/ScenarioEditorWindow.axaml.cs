@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels.Authoring;
+using Yaat.Sim.Authoring;
 using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.Views.Authoring;
@@ -72,6 +73,8 @@ public partial class ScenarioEditorWindow : Window
         EditorPane.DataContext = Editor;
         SaveMessageText.DataContext = Editor;
         ValidationStatus.DataContext = Editor;
+        ChecksStatus.DataContext = Editor;
+        Editor.GoToFindingRequested += OnGoToFinding;
         ToolsMenu.DataContext = Editor;
         DataContext = Browser;
         WireSatellites();
@@ -139,6 +142,26 @@ public partial class ScenarioEditorWindow : Window
         {
             _geometry.SetBaseTitle(Browser.HasArtcc ? $"{BaseTitle} — {Browser.ArtccLabelText}" : BaseTitle);
         }
+    }
+
+    // A Checks row was clicked: the list closes, and the row's tab shows its field (the editor already selected an
+    // aircraft finding's aircraft); a whole-scenario finding has no field to go to.
+    private void OnGoToFinding(object? sender, ScenarioFindingRow row)
+    {
+        ChecksBadge.Flyout?.Hide();
+        if ((row.AircraftId is not null) || (row.Field == ScenarioEditFields.Aircraft))
+        {
+            AircraftTab.IsSelected = true;
+            return;
+        }
+
+        if (row.Field == ScenarioEditFields.Scenario)
+        {
+            return;
+        }
+
+        GeneralTab.IsSelected = true;
+        GeneralView.FocusField(row.Field);
     }
 
     // Ctrl+S saves, taking the text field still being typed in first.
@@ -241,6 +264,7 @@ public partial class ScenarioEditorWindow : Window
     private void OnClosed(object? sender, EventArgs e)
     {
         Browser.PropertyChanged -= OnBrowserPropertyChanged;
+        Editor.GoToFindingRequested -= OnGoToFinding;
         UnwireSatellites();
         Editor.Dispose();
         Browser.Dispose();

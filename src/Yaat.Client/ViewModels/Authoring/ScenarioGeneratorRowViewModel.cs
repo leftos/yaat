@@ -50,6 +50,10 @@ public abstract partial class ScenarioGeneratorRowViewModel<T> : ObservableObjec
     [ObservableProperty]
     private bool? _enabled;
 
+    /// <summary>The generator's live-validation findings (its ranges, its direct-to), shown under the row; null for none.</summary>
+    [ObservableProperty]
+    private ScenarioFieldIssue? _issue;
+
     /// <summary>Initializes a new instance of the <see cref="ScenarioGeneratorRowViewModel{T}"/> class from the item at the index.</summary>
     /// <param name="session">The open working copy's session.</param>
     /// <param name="index">The item's index into the list.</param>

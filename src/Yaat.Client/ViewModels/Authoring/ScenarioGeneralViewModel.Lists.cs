@@ -35,7 +35,7 @@ public sealed partial class ScenarioGeneralViewModel
     private void AddAtcPosition()
     {
         var atc = new ScenarioAtc { Id = NewItemId(), ArtccId = _session.ArtccId };
-        ApplyList("Add ATC position", s => (s.Atc ??= []).Add(atc));
+        ApplyList("Add ATC position", s => (s.Atc ??= []).Add(atc), append: true);
     }
 
     [RelayCommand]
@@ -54,7 +54,7 @@ public sealed partial class ScenarioGeneralViewModel
     private void AddTrigger()
     {
         var trigger = new InitializationTrigger { Id = NewItemId() };
-        ApplyList("Add trigger", s => (s.InitializationTriggers ??= []).Add(trigger));
+        ApplyList("Add trigger", s => (s.InitializationTriggers ??= []).Add(trigger), append: true);
     }
 
     [RelayCommand]
@@ -78,7 +78,7 @@ public sealed partial class ScenarioGeneralViewModel
     private void AddStripPlacement()
     {
         var strip = new FlightStripConfiguration { Id = NewItemId() };
-        ApplyList("Add strip placement", s => (s.FlightStripConfigurations ??= []).Add(strip));
+        ApplyList("Add strip placement", s => (s.FlightStripConfigurations ??= []).Add(strip), append: true);
     }
 
     [RelayCommand]
@@ -138,16 +138,17 @@ public sealed partial class ScenarioGeneralViewModel
         ApplyList(description, s => (list(s)[index], list(s)[other]) = (list(s)[other], list(s)[index]));
     }
 
-    private void ApplyList(string description, Action<Scenario> change)
+    // An append keeps the row hints (no index moves); any other list edit clears them until the next run.
+    private void ApplyList(string description, Action<Scenario> change, bool append = false)
     {
         Apply(description, change);
-        RebuildRows();
+        RebuildRows(keepRowHints: append);
         RebuildRowOptions();
     }
 
     // One row per item of each list, wrapping the item at its index in the document as it is now; a list the document
     // holds as null has no rows (and stays null until an add).
-    private void RebuildRows()
+    private void RebuildRows(bool keepRowHints = false)
     {
         Scenario scenario = _session.Document.Scenario;
         AtcPositions.Clear();
@@ -169,6 +170,7 @@ public sealed partial class ScenarioGeneralViewModel
         }
 
         RebuildGeneratorRows();
+        ShowIssues(rows: keepRowHints);
     }
 
     private void RebuildRowOptions()

@@ -29,6 +29,12 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     /// <summary>The save message when an import replaced the open copy's file while it had edits the import would drop.</summary>
     public const string ReplacedByImportText = "The file was replaced by an import; Save would overwrite it.";
 
+    /// <summary>The text beside the Aircraft tab's header when the scenario has no aircraft and no generators.</summary>
+    public const string EmptyScenarioText = "Empty scenario";
+
+    /// <summary>The Checks badge's text when the latest run found nothing.</summary>
+    public const string NoProblemsText = "No problems";
+
     private static readonly ILogger Log = AppLog.CreateLogger<ScenarioEditorViewModel>();
 
     private readonly ScenarioBrowserViewModel _browser;
@@ -43,6 +49,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     private ScenarioGeneralViewModel? _general;
     private ScenarioAircraftViewModel? _aircraft;
     private ScenarioValidationViewModel? _validation;
+    private ScenarioFieldIssue? _aircraftTabIssue;
     private int _openSeq;
     private bool _disposed;
 
@@ -132,12 +139,48 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
             if (SetProperty(ref _validation, value))
             {
                 OnPropertyChanged(nameof(ValidationStatusText));
+                NotifyChecks();
             }
         }
     }
 
     /// <summary>Gets the live validation's scenario-level finding (navdata not loaded), for the status bar; null for none.</summary>
     public string? ValidationStatusText => Validation?.ScenarioIssue;
+
+    /// <summary>
+    /// Gets the finding about the aircraft list as a whole (no aircraft and no generators), shown beside the Aircraft tab's
+    /// header as its severity glyph and <see cref="EmptyScenarioText"/>; null for none.
+    /// </summary>
+    public ScenarioFieldIssue? AircraftTabIssue
+    {
+        get => _aircraftTabIssue;
+        private set => SetProperty(ref _aircraftTabIssue, value);
+    }
+
+    /// <summary>Gets the Checks list: every finding of the latest run but those not checked, Error first; empty when nothing is open.</summary>
+    public IReadOnlyList<ScenarioFindingRow> Findings => Validation?.Findings ?? [];
+
+    /// <summary>Gets the latest run's errors, scenario-level and aircraft-level.</summary>
+    public int ChecksErrorCount => Validation?.ErrorCount ?? 0;
+
+    /// <summary>Gets the latest run's warnings, scenario-level and aircraft-level.</summary>
+    public int ChecksWarningCount => Validation?.WarningCount ?? 0;
+
+    /// <summary>Gets the latest run's notes, scenario-level and aircraft-level.</summary>
+    public int ChecksInfoCount => Validation?.InfoCount ?? 0;
+
+    /// <summary>Gets a value indicating whether the latest run found anything the badge counts; without, it shows muted, "No problems".</summary>
+    public bool ChecksHasFindings => Findings.Count > 0;
+
+    /// <summary>Gets a value indicating whether the status bar shows the Checks badge: whenever a copy is open.</summary>
+    public bool ChecksBadgeVisible => Validation is not null;
+
+    /// <summary>Gets the Checks list's header: "{n} checks for {scenario name}".</summary>
+    public string ChecksHeaderText =>
+        $"{Findings.Count} {((Findings.Count == 1) ? "check" : "checks")} for {((Session is { } session) ? DisplayName(session) : "")}";
+
+    /// <summary>Raised when a Checks row was clicked: the view goes to the row's field (the aircraft is already selected).</summary>
+    public event EventHandler<ScenarioFindingRow>? GoToFindingRequested;
 
     /// <summary>Gets a value indicating whether a working copy is open.</summary>
     public bool IsOpen => Session is not null;
@@ -636,6 +679,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         {
             Aircraft?.ApplyIssues(validation.Issues);
             General?.ApplyIssues(validation.Issues);
+            NotifyChecks();
         }
         else if (e.PropertyName == nameof(ScenarioValidationViewModel.ScenarioIssue))
         {
@@ -662,6 +706,46 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         {
             aircraft.PrimaryAirportId = general.PrimaryAirportId;
         }
+    }
+
+    // The badge, the list and the Aircraft tab's header follow the latest run.
+    private void NotifyChecks()
+    {
+        IEnumerable<ScenarioEditIssue> tab = (Validation?.Issues ?? []).Where(i =>
+            (i.AircraftId is null) && (i.Field == ScenarioEditFields.Aircraft) && (i.Severity != ScenarioEditIssueSeverity.NotChecked)
+        );
+        AircraftTabIssue = ScenarioFieldIssue.Of(tab);
+        OnPropertyChanged(nameof(Findings));
+        OnPropertyChanged(nameof(ChecksErrorCount));
+        OnPropertyChanged(nameof(ChecksWarningCount));
+        OnPropertyChanged(nameof(ChecksInfoCount));
+        OnPropertyChanged(nameof(ChecksHasFindings));
+        OnPropertyChanged(nameof(ChecksBadgeVisible));
+        OnPropertyChanged(nameof(ChecksHeaderText));
+    }
+
+    // A Checks row: an aircraft finding selects its aircraft on the Aircraft tab; the view then goes to the row's field.
+    [RelayCommand]
+    private void GoToFinding(ScenarioFindingRow? row)
+    {
+        if (row is null)
+        {
+            return;
+        }
+
+        if ((row.AircraftId is { } id) && (Aircraft is { } aircraft))
+        {
+            if (aircraft.Rows.FirstOrDefault(r => r.Id == id) is { } target)
+            {
+                aircraft.Selected = target;
+            }
+            else if (Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug("Scenario editor: the finding's aircraft {AircraftId} is no longer in the scenario; nothing selected", id);
+            }
+        }
+
+        GoToFindingRequested?.Invoke(this, row);
     }
 
     private void CloseSession()

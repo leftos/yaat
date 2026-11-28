@@ -93,6 +93,25 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
     [ObservableProperty]
     private ScenarioFieldIssue? _studentPositionIssue;
 
+    /// <summary>The name's live-validation finding (no facility prefix); null for none.</summary>
+    [ObservableProperty]
+    private ScenarioFieldIssue? _nameIssue;
+
+    /// <summary>The minimum rating's live-validation finding (a rating YAAT does not recognise); null for none.</summary>
+    [ObservableProperty]
+    private ScenarioFieldIssue? _minimumRatingIssue;
+
+    /// <summary>The primary airport's live-validation finding; null for none.</summary>
+    [ObservableProperty]
+    private ScenarioFieldIssue? _primaryAirportIssue;
+
+    /// <summary>The initialization triggers' live-validation finding, about the list as a whole (no ARWY trigger); null for none.</summary>
+    [ObservableProperty]
+    private ScenarioFieldIssue? _triggersIssue;
+
+    // The latest findings, shown again on the rows a rebuild makes until the next run.
+    private IReadOnlyList<ScenarioEditIssue> _lastIssues = [];
+
     // Each picker's one options collection, its ItemsSource for the view model's lifetime: a rebuild updates it in place.
     private readonly ObservableCollection<ScenarioPickOption> _studentPositionOptions = [];
     private readonly ObservableCollection<ScenarioPickOption> _ratingOptions = [.. BaseRatingOptions];
@@ -154,18 +173,51 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
     /// </summary>
     public ArtccConfigRoot? CheckedArtccConfig { get; private set; }
 
-    /// <summary>Shows the latest live-validation findings beside the student position and each ATC row's position.</summary>
+    /// <summary>
+    /// Shows the latest live-validation findings under the boxes they are about: the name, minimum rating, primary airport,
+    /// student position, trigger list, each ATC row's position and each VFR arrival and overflight generator row; kept, so a
+    /// row rebuild shows them again until the next run.
+    /// </summary>
     /// <param name="issues">Every finding of the latest run.</param>
     public void ApplyIssues(IReadOnlyList<ScenarioEditIssue> issues)
     {
         ArgumentNullException.ThrowIfNull(issues);
-        StudentPositionIssue = ScenarioFieldIssue.Of(issues.Where(i => i.Field == ScenarioEditFields.StudentPosition));
+        _lastIssues = issues;
+        ShowIssues(rows: true);
+    }
+
+    // The field hints always; the row hints (by index) only when the rows' indices still match the run's: after an
+    // append, not after a delete, a move or a reload, where they wait for the next run.
+    private void ShowIssues(bool rows)
+    {
+        NameIssue = IssueOf(ScenarioEditFields.Name);
+        MinimumRatingIssue = IssueOf(ScenarioEditFields.MinimumRating);
+        PrimaryAirportIssue = IssueOf(ScenarioEditFields.PrimaryAirport);
+        StudentPositionIssue = IssueOf(ScenarioEditFields.StudentPosition);
+        TriggersIssue = IssueOf(ScenarioEditFields.Triggers);
+        if (!rows)
+        {
+            return;
+        }
+
         foreach (ScenarioAtcRowViewModel row in AtcPositions)
         {
-            string field = ScenarioEditFields.AtcPosition(row.Index);
-            row.PositionIssue = ScenarioFieldIssue.Of(issues.Where(i => i.Field == field));
+            row.PositionIssue = IssueOf(ScenarioEditFields.AtcPosition(row.Index));
+        }
+
+        foreach (ScenarioVfrArrivalGeneratorRowViewModel row in VfrArrivalGenerators)
+        {
+            row.Issue = IssueOf(ScenarioEditFields.VfrArrivalGenerator(row.Index));
+        }
+
+        foreach (ScenarioOverflightGeneratorRowViewModel row in OverflightGenerators)
+        {
+            row.Issue = IssueOf(ScenarioEditFields.OverflightGenerator(row.Index));
         }
     }
+
+    // The scenario-level findings of one field.
+    private ScenarioFieldIssue? IssueOf(string field) => ScenarioFieldIssue.Of(_lastIssues.Where(i => (i.AircraftId is null) && (i.Field == field)));
 
     /// <summary>Re-reads every field from the session's document and clears the name error.</summary>
     public void Reload()

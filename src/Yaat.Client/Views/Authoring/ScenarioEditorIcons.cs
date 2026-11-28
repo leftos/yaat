@@ -21,6 +21,12 @@ public static class ScenarioEditorIcons
     /// <summary>The grey of a gone-from-server badge.</summary>
     public static readonly IBrush Grey = Brush("#9A9A9A");
 
+    /// <summary>The grey-blue disc of an Info glyph.</summary>
+    public static readonly IBrush InfoFill = Brush("#3E4B58");
+
+    /// <summary>The "i" of an Info glyph.</summary>
+    public static readonly IBrush InfoText = Brush("#CFE0F0");
+
     /// <summary>The tint of a corrupt row.</summary>
     public static readonly IBrush CorruptTint = Brush("#3A2222");
 
@@ -44,6 +50,18 @@ public static class ScenarioEditorIcons
 
     /// <summary>A warning triangle: corrupt, notices and the offline status.</summary>
     public static readonly Geometry Warning = Geometry.Parse("M8,2 L14.5,13.5 L1.5,13.5 Z M8,6.5 V10 M8,11.3 V12.3");
+
+    /// <summary>A disc (filled): the ground of the Info glyph, drawn under <see cref="Info"/>.</summary>
+    public static readonly Geometry InfoDisc = Geometry.Parse("M1,8 A7,7 0 1 1 15,8 A7,7 0 1 1 1,8 Z");
+
+    /// <summary>An "i": the Info glyph's letter, drawn on <see cref="InfoDisc"/>.</summary>
+    public static readonly Geometry Info = Geometry.Parse("M8,7 V11.8 M8,4.2 V5.2");
+
+    /// <summary>A circle with an exclamation mark: an error.</summary>
+    public static readonly Geometry Error = Geometry.Parse("M8,1.5 A6.5,6.5 0 1 1 8,14.5 A6.5,6.5 0 1 1 8,1.5 Z M8,4.5 V8.8 M8,10.8 V11.8");
+
+    /// <summary>A check mark: the Checks badge with no findings.</summary>
+    public static readonly Geometry Check = Geometry.Parse("M3,8.5 L6.5,12 L13,4.5");
 
     /// <summary>A laptop: local only.</summary>
     public static readonly Geometry Laptop = Geometry.Parse(

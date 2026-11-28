@@ -165,6 +165,10 @@
     <Style Selector="TextBlock.err.hint">
       <Setter Property="Foreground" Value="#E0A33A" />
     </Style>
+    <!-- After .hint, so a note (Info, also advisory) shows in its own grey-blue. -->
+    <Style Selector="TextBlock.err.info">
+      <Setter Property="Foreground" Value="#8FA3B8" />
+    </Style>
     <Style Selector="TextBlock.problem">
       <Setter Property="Foreground" Value="#E0A33A" />
       <Setter Property="FontSize" Value="11" />
@@ -268,24 +272,38 @@
             Foreground="#8F8F8F"
             VerticalAlignment="Center"
           />
-          <TextBlock
-            Grid.Row="1"
-            Grid.Column="1"
-            Classes="err"
-            Text="{Binding NameError}"
-            IsVisible="{Binding NameError, Converter={x:Static ObjectConverters.IsNotNull}}"
-          />
+          <StackPanel Grid.Row="1" Grid.Column="1">
+            <TextBlock Classes="err" Text="{Binding NameError}" IsVisible="{Binding NameError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock
+              x:Name="NameIssueText"
+              Classes="err"
+              Classes.hint="{Binding NameIssue.IsAdvisory, FallbackValue=False}"
+              Classes.info="{Binding NameIssue.IsInfo, FallbackValue=False}"
+              Text="{Binding NameIssue.Text}"
+              TextWrapping="Wrap"
+              IsVisible="{Binding NameIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+            />
+          </StackPanel>
           <TextBlock Grid.Row="2" Classes="lbl" Text="ARTCC" />
           <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ArtccId}" Foreground="#E6E6E6" VerticalAlignment="Center" />
           <TextBlock Grid.Row="2" Grid.Column="2" Classes="lbl" Text="Minimum rating" />
-          <ComboBox
-            x:Name="RatingPicker"
-            Grid.Row="2"
-            Grid.Column="3"
-            ItemsSource="{Binding RatingOptions}"
-            DisplayMemberBinding="{Binding Label}"
-            SelectedItem="{Binding MinimumRatingSelection}"
-          />
+          <StackPanel Grid.Row="2" Grid.Column="3">
+            <ComboBox
+              x:Name="RatingPicker"
+              ItemsSource="{Binding RatingOptions}"
+              DisplayMemberBinding="{Binding Label}"
+              SelectedItem="{Binding MinimumRatingSelection}"
+            />
+            <TextBlock
+              x:Name="MinimumRatingIssueText"
+              Classes="err"
+              Classes.hint="{Binding MinimumRatingIssue.IsAdvisory, FallbackValue=False}"
+              Classes.info="{Binding MinimumRatingIssue.IsInfo, FallbackValue=False}"
+              Text="{Binding MinimumRatingIssue.Text}"
+              TextWrapping="Wrap"
+              IsVisible="{Binding MinimumRatingIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+            />
+          </StackPanel>
           <TextBlock Grid.Row="3" Classes="lbl" Text="Student position" />
           <StackPanel Grid.Row="3" Grid.Column="1">
             <ComboBox
@@ -296,6 +314,7 @@
               SelectedItem="{Binding StudentPositionSelection}"
             />
             <TextBox
+              x:Name="StudentPositionBox"
               IsVisible="{Binding IsStudentPositionFreeText}"
               Text="{Binding StudentPositionId}"
               Tag="{Binding CommitStudentPositionCommand}"
@@ -318,25 +337,33 @@
             SelectedItem="{Binding AutoDeleteSelection}"
           />
           <TextBlock Grid.Row="4" Classes="lbl" Text="Primary airport" />
-          <ComboBox
-            x:Name="AirportPicker"
-            Grid.Row="4"
-            Grid.Column="1"
-            Width="90"
-            HorizontalAlignment="Left"
-            IsVisible="{Binding !IsPrimaryAirportFreeText}"
-            ItemsSource="{Binding AirportOptions}"
-            SelectedItem="{Binding PrimaryAirportPick}"
-          />
-          <TextBox
-            Grid.Row="4"
-            Grid.Column="1"
-            Width="90"
-            HorizontalAlignment="Left"
-            IsVisible="{Binding IsPrimaryAirportFreeText}"
-            Text="{Binding PrimaryAirportId}"
-            Tag="{Binding CommitPrimaryAirportCommand}"
-          />
+          <StackPanel Grid.Row="4" Grid.Column="1">
+            <ComboBox
+              x:Name="AirportPicker"
+              Width="90"
+              HorizontalAlignment="Left"
+              IsVisible="{Binding !IsPrimaryAirportFreeText}"
+              ItemsSource="{Binding AirportOptions}"
+              SelectedItem="{Binding PrimaryAirportPick}"
+            />
+            <TextBox
+              x:Name="AirportBox"
+              Width="90"
+              HorizontalAlignment="Left"
+              IsVisible="{Binding IsPrimaryAirportFreeText}"
+              Text="{Binding PrimaryAirportId}"
+              Tag="{Binding CommitPrimaryAirportCommand}"
+            />
+            <TextBlock
+              x:Name="PrimaryAirportIssueText"
+              Classes="err"
+              Classes.hint="{Binding PrimaryAirportIssue.IsAdvisory, FallbackValue=False}"
+              Classes.info="{Binding PrimaryAirportIssue.IsInfo, FallbackValue=False}"
+              Text="{Binding PrimaryAirportIssue.Text}"
+              TextWrapping="Wrap"
+              IsVisible="{Binding PrimaryAirportIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+            />
+          </StackPanel>
           <TextBlock Grid.Row="4" Grid.Column="2" Classes="lbl" Text="Primary approach" />
           <TextBox Grid.Row="4" Grid.Column="3" Text="{Binding PrimaryApproach}" Tag="{Binding CommitPrimaryApproachCommand}" />
           <TextBlock
@@ -415,7 +442,7 @@
             <Border DockPanel.Dock="Left" Classes="count">
               <TextBlock Text="{Binding Triggers.Count}" />
             </Border>
-            <Button DockPanel.Dock="Right" Classes="add" Content="+ Add" Command="{Binding AddTriggerCommand}" />
+            <Button x:Name="AddTriggerButton" DockPanel.Dock="Right" Classes="add" Content="+ Add" Command="{Binding AddTriggerCommand}" />
             <TextBlock Classes="summary" Text="{Binding TriggersSummary}" IsVisible="{Binding !$parent[Expander].IsExpanded}" />
           </DockPanel>
         </Expander.Header>
@@ -466,6 +493,15 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <TextBlock
+            x:Name="TriggersIssueText"
+            Classes="err"
+            Classes.hint="{Binding TriggersIssue.IsAdvisory, FallbackValue=False}"
+            Classes.info="{Binding TriggersIssue.IsInfo, FallbackValue=False}"
+            Text="{Binding TriggersIssue.Text}"
+            TextWrapping="Wrap"
+            IsVisible="{Binding TriggersIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+          />
           <TextBlock Classes="none" Text="None" IsVisible="{Binding !Triggers.Count}" />
         </StackPanel>
       </Expander>
@@ -820,6 +856,15 @@
                         IsVisible="{Binding DescendToAltitudeError, Converter={x:Static ObjectConverters.IsNotNull}}"
                       />
                     </StackPanel>
+                    <TextBlock
+                      x:Name="GeneratorIssueText"
+                      Classes="err"
+                      Classes.hint="{Binding Issue.IsAdvisory, FallbackValue=False}"
+                      Classes.info="{Binding Issue.IsInfo, FallbackValue=False}"
+                      Text="{Binding Issue.Text}"
+                      TextWrapping="Wrap"
+                      IsVisible="{Binding Issue, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    />
                   </StackPanel>
                 </Border>
               </DataTemplate>
@@ -1017,6 +1062,15 @@
                         IsVisible="{Binding ExitDistanceError, Converter={x:Static ObjectConverters.IsNotNull}}"
                       />
                     </StackPanel>
+                    <TextBlock
+                      x:Name="GeneratorIssueText"
+                      Classes="err"
+                      Classes.hint="{Binding Issue.IsAdvisory, FallbackValue=False}"
+                      Classes.info="{Binding Issue.IsInfo, FallbackValue=False}"
+                      Text="{Binding Issue.Text}"
+                      TextWrapping="Wrap"
+                      IsVisible="{Binding Issue, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    />
                   </StackPanel>
                 </Border>
               </DataTemplate>
