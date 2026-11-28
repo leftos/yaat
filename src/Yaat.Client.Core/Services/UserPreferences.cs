@@ -10,6 +10,7 @@ using Yaat.Client.ContextMenus;
 using Yaat.Client.Logging;
 using Yaat.Client.Models;
 using Yaat.Sim;
+using Yaat.Sim.Authoring;
 using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -790,6 +791,12 @@ public sealed partial class UserPreferences
     /// <summary>The folder the spawn planner last loaded or saved a plan in; null until it has.</summary>
     public string? SpawnPlannerLastFolder => _data.SpawnPlannerLastFolder;
 
+    /// <summary>The Scenario Metrics window's rate-per-interval bucket width in minutes; 5 until the window changes it.</summary>
+    public int ScenarioMetricsIntervalMinutes => _data.ScenarioMetricsIntervalMinutes;
+
+    /// <summary>The Scenario Metrics cards the window hides, by card title; empty until the window hides one.</summary>
+    public IReadOnlyList<string> ScenarioMetricsHiddenCards => _data.ScenarioMetricsHiddenCards;
+
     /// <summary>The Scenario Editor aircraft grid's column order, widths and sort; null until the grid saved one.</summary>
     public SavedGridLayout? ScenarioEditorAircraftGrid => _data.ScenarioEditorAircraftGrid;
 
@@ -1537,6 +1544,23 @@ public sealed partial class UserPreferences
     public void SetSpawnPlannerLastFolder(string? folder)
     {
         _data.SpawnPlannerLastFolder = folder;
+        Save();
+    }
+
+    /// <summary>Remembers the Scenario Metrics window's interval minutes, clamped to 1 to 120.</summary>
+    /// <param name="minutes">The rate-per-interval bucket width, minutes.</param>
+    public void SetScenarioMetricsIntervalMinutes(int minutes)
+    {
+        _data.ScenarioMetricsIntervalMinutes = Math.Clamp(minutes, ScenarioMetrics.MinimumIntervalMinutes, ScenarioMetrics.MaximumIntervalMinutes);
+        Save();
+    }
+
+    /// <summary>Remembers the Scenario Metrics cards the window hides.</summary>
+    /// <param name="cards">The hidden cards' titles; an empty list shows every card.</param>
+    public void SetScenarioMetricsHiddenCards(IReadOnlyList<string> cards)
+    {
+        ArgumentNullException.ThrowIfNull(cards);
+        _data.ScenarioMetricsHiddenCards = [.. cards];
         Save();
     }
 
@@ -3000,6 +3024,12 @@ public sealed partial class UserPreferences
             LastScenarioFolder = GetFieldOr<string?>(obj, "lastScenarioFolder", null),
             ScenarioEditorLastArtcc = GetFieldOr<string?>(obj, "scenarioEditorLastArtcc", null),
             SpawnPlannerLastFolder = GetFieldOr<string?>(obj, "spawnPlannerLastFolder", null),
+            ScenarioMetricsIntervalMinutes = Math.Clamp(
+                GetFieldOr(obj, "scenarioMetricsIntervalMinutes", ScenarioMetrics.DefaultIntervalMinutes),
+                ScenarioMetrics.MinimumIntervalMinutes,
+                ScenarioMetrics.MaximumIntervalMinutes
+            ),
+            ScenarioMetricsHiddenCards = GetFieldOr<List<string>>(obj, "scenarioMetricsHiddenCards", []),
             ScenarioEditorAircraftGrid = GetFieldOr<SavedGridLayout?>(obj, "scenarioEditorAircraftGrid", null),
             LastLiveSession = GetFieldOr<LiveSessionChoice?>(obj, "lastLiveSession", null),
             LastWeatherFolder = GetFieldOr<string?>(obj, "lastWeatherFolder", null),
@@ -3458,6 +3488,8 @@ public sealed partial class UserPreferences
         public string? LastScenarioFolder { get; set; }
         public string? ScenarioEditorLastArtcc { get; set; }
         public string? SpawnPlannerLastFolder { get; set; }
+        public int ScenarioMetricsIntervalMinutes { get; set; } = ScenarioMetrics.DefaultIntervalMinutes;
+        public List<string> ScenarioMetricsHiddenCards { get; set; } = [];
         public SavedGridLayout? ScenarioEditorAircraftGrid { get; set; }
         public LiveSessionChoice? LastLiveSession { get; set; }
         public string? LastWeatherFolder { get; set; }

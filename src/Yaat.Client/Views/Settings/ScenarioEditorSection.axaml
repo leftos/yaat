@@ -27,6 +27,39 @@
           />
         </StackPanel>
       </Border>
+      <Border Classes="card">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Scenario metrics interval (minutes)" FontWeight="SemiBold" Margin="0,0,0,2" />
+          <!-- Bounds are ScenarioMetrics.MinimumIntervalMinutes (1) and MaximumIntervalMinutes (120); an x:Static int cannot set NumericUpDown's decimal Minimum. -->
+          <NumericUpDown
+            Value="{Binding ScenarioMetricsIntervalMinutes}"
+            Minimum="1"
+            Maximum="120"
+            Increment="1"
+            FormatString="0"
+            Width="120"
+            HorizontalAlignment="Left"
+          />
+          <TextBlock
+            Text="The width of each rate-per-interval bucket in the Scenario Metrics window, from 1 to 120 minutes."
+            TextWrapping="Wrap"
+            Foreground="{DynamicResource SubtleTextBrush}"
+            FontSize="11"
+          />
+        </StackPanel>
+      </Border>
+      <Border Classes="card">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Scenario Metrics cards" FontWeight="SemiBold" Margin="0,0,0,2" />
+          <Button Content="Reset hidden metric cards" Command="{Binding ResetHiddenMetricCardsCommand}" HorizontalAlignment="Left" />
+          <TextBlock
+            Text="Shows every card again in the Scenario Metrics window, whose Categories dialog hides the cards chosen there."
+            TextWrapping="Wrap"
+            Foreground="{DynamicResource SubtleTextBrush}"
+            FontSize="11"
+          />
+        </StackPanel>
+      </Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

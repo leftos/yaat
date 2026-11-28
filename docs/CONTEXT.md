@@ -1477,6 +1477,9 @@ A difference both sides made, which the author must choose.
 **Compare**:
 Opening the merge window over two scenarios: the import clash's Compare… (the file against the scenario holding its id) or Compare with… (any two scenarios of the ARTCC, mine a working copy). Two-way unless mine is compared with its own server scenario; Apply writes mine, and over an id only the server holds it makes that scenario's working copy.
 
+**Cumulative difficulty tier**:
+A Scenario Metrics hourly-rate tier that rolls the lower levels in: Easy counts the Easy aircraft, Medium the Easy and Medium ones, Hard all three (`ScenarioMetrics`); a custom level is reported alone and a blank one is in no tier.
+
 **NAIPPlus**:
 The USGS National Map aerial imagery service the Airport Editor draws under a map, fetched as Web Mercator tiles and credited to the USGS.
 

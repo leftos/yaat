@@ -16,6 +16,8 @@ public sealed partial class ScenarioEditorViewModel
 {
     private SpawnPlannerViewModel? _spawnPlanner;
 
+    private ScenarioMetricsViewModel? _metrics;
+
     /// <summary>Raised when the open copy closes or changes, so the window closes the satellite windows over it.</summary>
     public event EventHandler? SatellitesClosing;
 
@@ -43,6 +45,30 @@ public sealed partial class ScenarioEditorViewModel
         if (ReferenceEquals(_spawnPlanner, planner))
         {
             _spawnPlanner = null;
+        }
+    }
+
+    /// <summary>Creates the Scenario Metrics view model over the open copy and keeps it as the current one, which each edit refreshes.</summary>
+    /// <returns>The metrics; null when no copy is open.</returns>
+    public ScenarioMetricsViewModel? CreateMetrics()
+    {
+        if (Session is not { } session)
+        {
+            return null;
+        }
+
+        var metrics = new ScenarioMetricsViewModel(session, _services.Preferences);
+        _metrics = metrics;
+        return metrics;
+    }
+
+    /// <summary>Stops refreshing metrics whose window closed; metrics that are no longer the current ones are ignored.</summary>
+    /// <param name="metrics">The metrics whose window closed.</param>
+    public void ReleaseMetrics(ScenarioMetricsViewModel metrics)
+    {
+        if (ReferenceEquals(_metrics, metrics))
+        {
+            _metrics = null;
         }
     }
 
@@ -135,7 +161,11 @@ public sealed partial class ScenarioEditorViewModel
         }
     }
 
-    private void RefreshSatellites() => _spawnPlanner?.Refresh();
+    private void RefreshSatellites()
+    {
+        _spawnPlanner?.Refresh();
+        _metrics?.Refresh();
+    }
 
     private void CloseSatellites() => SatellitesClosing?.Invoke(this, EventArgs.Empty);
 }

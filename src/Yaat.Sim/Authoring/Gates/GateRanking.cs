@@ -240,15 +240,21 @@ public static class GateRanking
     /// </summary>
     internal static GateWindow WindowOf(ScenarioAircraft aircraft)
     {
-        int? taxiSeconds =
-            (aircraft.ExtensionData?.TryGetValue(WorkingCopyExporter.AircraftTaxiSecondsKey, out JsonElement value) == true)
-            && (value.ValueKind == JsonValueKind.Number)
-            && value.TryGetInt32(out int seconds)
-            && (seconds >= 0)
-                ? seconds
-                : null;
+        int? taxiSeconds = TaxiSecondsOf(aircraft);
         return new GateWindow(aircraft.SpawnDelay, aircraft.SpawnDelay + taxiSeconds + StandClearBufferSeconds);
     }
+
+    /// <summary>
+    /// The aircraft's <c>yaatTaxiSeconds</c>: a whole, non-negative number of seconds, or null when it has none. The one
+    /// read of the taxi time, shared by the stand window and the Scenario Metrics window's effective times.
+    /// </summary>
+    internal static int? TaxiSecondsOf(ScenarioAircraft aircraft) =>
+        (aircraft.ExtensionData?.TryGetValue(WorkingCopyExporter.AircraftTaxiSecondsKey, out JsonElement value) == true)
+        && (value.ValueKind == JsonValueKind.Number)
+        && value.TryGetInt32(out int seconds)
+        && (seconds >= 0)
+            ? seconds
+            : null;
 
     /// <summary>One aircraft's judgement of each stand: its span need, its airline and its window, worked out once.</summary>
     private sealed class StandJudge

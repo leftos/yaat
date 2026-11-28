@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.Logging;
+using Yaat.Sim.Authoring;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using static Yaat.Client.Services.BundledPreferenceRule;
@@ -60,6 +61,7 @@ public sealed partial class UserPreferences
         ("raiseWindowsTogether", Flag),
         // Scenario Editor
         ("scenarioBackupsKept", IntRange(0, 100)),
+        ("scenarioMetricsIntervalMinutes", IntRange(ScenarioMetrics.MinimumIntervalMinutes, ScenarioMetrics.MaximumIntervalMinutes)),
         // Radar display
         ("flashNoLandingClearance", Flag),
         ("showConflictAlerts", Flag),
@@ -213,6 +215,7 @@ public sealed partial class UserPreferences
         ["scenarioEditorLastArtcc"] = "session state: the Scenario Editor's last ARTCC pick",
         ["spawnPlannerLastFolder"] = "a path on this machine",
         ["scenarioEditorAircraftGrid"] = "per-machine view state of the Scenario Editor's aircraft grid",
+        ["scenarioMetricsHiddenCards"] = "per-machine view state of the Scenario Metrics window",
         ["soundCueSayFile"] = "a path on this machine",
         ["soundCueWarningFile"] = "a path on this machine",
         ["lastWeatherFolder"] = "a path on this machine",

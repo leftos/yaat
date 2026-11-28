@@ -13,6 +13,8 @@ public partial class ScenarioEditorWindow
 {
     private SpawnPlannerWindow? _spawnPlannerWindow;
 
+    private ScenarioMetricsWindow? _metricsWindow;
+
     private RouteComposerWindow? _routeComposerWindow;
 
     // Set while Apply Route is open, so a second request does nothing.
@@ -21,6 +23,7 @@ public partial class ScenarioEditorWindow
     private void WireSatellites()
     {
         SpawnPlannerMenuItem.Click += OnSpawnPlannerClick;
+        MetricsMenuItem.Click += OnMetricsClick;
         RouteComposerMenuItem.Click += OnRouteComposerClick;
         ApplyRouteMenuItem.Click += OnApplyRouteClick;
         AircraftView.ApplyRouteRequested += OnApplyRouteRequested;
@@ -30,6 +33,7 @@ public partial class ScenarioEditorWindow
     private void UnwireSatellites()
     {
         SpawnPlannerMenuItem.Click -= OnSpawnPlannerClick;
+        MetricsMenuItem.Click -= OnMetricsClick;
         RouteComposerMenuItem.Click -= OnRouteComposerClick;
         ApplyRouteMenuItem.Click -= OnApplyRouteClick;
         AircraftView.ApplyRouteRequested -= OnApplyRouteRequested;
@@ -56,6 +60,47 @@ public partial class ScenarioEditorWindow
         window.Closed += OnSpawnPlannerClosed;
         _spawnPlannerWindow = window;
         window.Show(this);
+    }
+
+    private void OnMetricsClick(object? sender, RoutedEventArgs e) => OpenMetrics();
+
+    private void OpenMetrics()
+    {
+        if (_metricsWindow is { } open)
+        {
+            open.RestoreAndActivate();
+            return;
+        }
+
+        if (Editor.CreateMetrics() is not { } metrics)
+        {
+            return;
+        }
+
+        var window = ScenarioMetricsWindow.Create(metrics, _preferences, OpenCopyName());
+        window.Closed += OnMetricsClosed;
+        _metricsWindow = window;
+        window.Show(this);
+    }
+
+    // The window disposed its metrics; the editor stops refreshing them.
+    private void OnMetricsClosed(object? sender, EventArgs e)
+    {
+        if (sender is not ScenarioMetricsWindow window)
+        {
+            return;
+        }
+
+        window.Closed -= OnMetricsClosed;
+        if (window.DataContext is ScenarioMetricsViewModel metrics)
+        {
+            Editor.ReleaseMetrics(metrics);
+        }
+
+        if (ReferenceEquals(window, _metricsWindow))
+        {
+            _metricsWindow = null;
+        }
     }
 
     private void OnRouteComposerClick(object? sender, RoutedEventArgs e) => OpenRouteComposer();
@@ -153,6 +198,7 @@ public partial class ScenarioEditorWindow
     private void CloseSatellites()
     {
         _spawnPlannerWindow?.Close();
+        _metricsWindow?.Close();
         _routeComposerWindow?.Close();
     }
 }

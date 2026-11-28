@@ -67,6 +67,18 @@ public static class SettingsSearchCatalog
         .. Appearance(),
         .. ScenarioDefaults(),
         Setting(SettingsSectionId.ScenarioEditor, "ScenarioBackupsKept", "Backups to keep per scenario", Backup),
+        Setting(
+            SettingsSectionId.ScenarioEditor,
+            "ScenarioMetricsIntervalMinutes",
+            "Scenario metrics interval (minutes)",
+            ["metrics", "interval", "scenario"]
+        ),
+        Setting(
+            SettingsSectionId.ScenarioEditor,
+            "ResetHiddenMetricCardsCommand",
+            "Reset hidden metric cards",
+            ["metrics", "cards", "hidden", "scenario"]
+        ),
         .. Radar(),
         .. Ground(),
         .. ViewLinks(SettingsSectionId.AircraftList, "Font size → Appearance"),

@@ -1,0 +1,65 @@
+<Window
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:vm="using:Yaat.Client.ViewModels.Authoring"
+  xmlns:sys="using:System"
+  x:Class="Yaat.Client.Views.Authoring.ScenarioMetricsWindow"
+  x:DataType="vm:ScenarioMetricsViewModel"
+  x:CompileBindings="True"
+  Icon="avares://Yaat.Client/Resources/icon.png"
+  Title="Scenario metrics"
+  Background="#1F1F1F"
+  Width="920"
+  Height="660"
+  MinWidth="600"
+  MinHeight="400"
+  CanResize="True"
+>
+  <Window.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="#242424" />
+      <Setter Property="BorderBrush" Value="#3D3D3D" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="8" />
+    </Style>
+  </Window.Styles>
+  <DockPanel Margin="12">
+    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
+      <TextBlock x:Name="SummaryText" Text="{Binding SummaryText}" FontSize="16" FontWeight="SemiBold" Foreground="White" />
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <TextBlock Text="Interval (minutes):" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" />
+        <!-- Bounds are ScenarioMetrics.MinimumIntervalMinutes (1) and MaximumIntervalMinutes (120); an x:Static int cannot set NumericUpDown's decimal Minimum. -->
+        <NumericUpDown x:Name="IntervalBox" Value="{Binding IntervalMinutes}" Minimum="1" Maximum="120" Increment="1" FormatString="0" Width="120" />
+        <Button x:Name="CategoriesButton" Content="Categories…" Padding="8,3" />
+        <TextBlock Text="(departures by spawn + taxi time)" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" />
+      </StackPanel>
+    </StackPanel>
+    <ScrollViewer>
+      <ItemsControl x:Name="CardList" ItemsSource="{Binding VisibleCards}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:MetricCardViewModel">
+            <Border Classes="card" Width="280" Margin="0,0,8,8">
+              <StackPanel Spacing="4">
+                <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="White" />
+                <ScrollViewer MaxHeight="150">
+                  <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="sys:String">
+                        <TextBlock Text="{Binding}" FontSize="11" Foreground="#D0D0D0" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

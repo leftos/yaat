@@ -247,6 +247,17 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private int _scenarioBackupsKept;
 
+    // What the interval preference held when these values were loaded, so Apply writes it only when edited here.
+    private readonly int _openedScenarioMetricsIntervalMinutes;
+
+    /// <summary>The Scenario Metrics window's rate-per-interval bucket width in minutes (Scenario Editor section).</summary>
+    [ObservableProperty]
+    private int _scenarioMetricsIntervalMinutes;
+
+    /// <summary>Whether Apply clears the stored hidden metric cards (Scenario Editor section); Cancel discards it.</summary>
+    [ObservableProperty]
+    private bool _hiddenMetricCardsReset;
+
     [ObservableProperty]
     private int _commandRunDelayMinSeconds;
 
@@ -889,6 +900,8 @@ public partial class SettingsViewModel : ObservableObject
         _autoAcceptEnabled = _preferences.AutoAcceptEnabled;
         _autoAcceptDelaySeconds = _preferences.AutoAcceptDelaySeconds;
         _scenarioBackupsKept = _preferences.ScenarioBackupsKept;
+        _scenarioMetricsIntervalMinutes = _preferences.ScenarioMetricsIntervalMinutes;
+        _openedScenarioMetricsIntervalMinutes = _scenarioMetricsIntervalMinutes;
         _commandRunDelayMinSeconds = _preferences.CommandRunDelayMinSeconds;
         _commandRunDelayMaxSeconds = _preferences.CommandRunDelayMaxSeconds;
         _selectedAutoDeleteIndex = AutoDeleteOverrideToIndex(_preferences.AutoDeleteOverride);
@@ -1163,6 +1176,16 @@ public partial class SettingsViewModel : ObservableObject
         _preferences.SetAdminSettings(IsAdminMode, AdminPassword);
         _preferences.SetAutoAcceptSettings(AutoAcceptEnabled, AutoAcceptDelaySeconds);
         _preferences.SetScenarioBackupsKept(ScenarioBackupsKept);
+        if (ScenarioMetricsIntervalMinutes != _openedScenarioMetricsIntervalMinutes)
+        {
+            _preferences.SetScenarioMetricsIntervalMinutes(ScenarioMetricsIntervalMinutes);
+        }
+
+        if (HiddenMetricCardsReset)
+        {
+            _preferences.SetScenarioMetricsHiddenCards([]);
+            HiddenMetricCardsReset = false;
+        }
         _preferences.SetCommandRunDelay(CommandRunDelayMinSeconds, CommandRunDelayMaxSeconds);
         _preferences.SetAutoDeleteOverride(IndexToAutoDeleteOverride(SelectedAutoDeleteIndex));
         _preferences.SetDepartureAutoDeleteDistanceNm(DepartureAutoDeleteDistanceNm is { } distanceNm ? (double)distanceNm : null);
@@ -2031,6 +2054,13 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void DeleteSelectedLlmModel() => SelectedLlmLmKitModel?.Delete();
 
+    /// <summary>
+    /// Stages clearing the cards the Scenario Metrics window hides, so Apply shows every card again; Cancel discards it
+    /// (Scenario Editor section).
+    /// </summary>
+    [RelayCommand]
+    private void ResetHiddenMetricCards() => HiddenMetricCardsReset = true;
+
     // ---------- Reset section ----------
 
     private const string ResetPendingNote = " Apply or OK keeps the change; Cancel discards it.";
@@ -2041,7 +2071,12 @@ public partial class SettingsViewModel : ObservableObject
         [SettingsSectionId.General] = static (vm, defaults) => vm.ResetGeneral(defaults),
         [SettingsSectionId.Appearance] = static (vm, defaults) => vm.ResetAppearance(defaults),
         [SettingsSectionId.ScenarioDefaults] = static (vm, defaults) => vm.ResetScenarioDefaults(defaults),
-        [SettingsSectionId.ScenarioEditor] = static (vm, defaults) => vm.ScenarioBackupsKept = defaults.ScenarioBackupsKept,
+        [SettingsSectionId.ScenarioEditor] = static (vm, defaults) =>
+        {
+            vm.ScenarioBackupsKept = defaults.ScenarioBackupsKept;
+            vm.ScenarioMetricsIntervalMinutes = defaults.ScenarioMetricsIntervalMinutes;
+            vm.HiddenMetricCardsReset = false;
+        },
         [SettingsSectionId.Radar] = static (vm, defaults) => vm.ResetRadar(defaults),
         [SettingsSectionId.Ground] = static (vm, defaults) => vm.ResetGround(defaults),
         [SettingsSectionId.Terminal] = static (vm, defaults) => vm.ResetTerminal(defaults),

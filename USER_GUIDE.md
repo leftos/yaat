@@ -41,6 +41,7 @@ YAAT (Yet Another ATC Trainer) is an instructor/[RPO](#glossary) desktop client 
   - [Route composer](#route-composer)
   - [Apply Route](#apply-route)
   - [Live Findings](#live-findings)
+  - [Scenario metrics](#scenario-metrics)
   - [Exporting JSON](#exporting-json)
   - [Airport Editor](#airport-editor)
 - [Solo Training](#solo-training)
@@ -2468,7 +2469,7 @@ A menu bar (**File** and **Tools**) sits above the toolbar. The **File** menu an
 - **Save a copy...**: writes the selected scenario to a file of your choice.
 - **Export JSON...**, **Export clean JSON...** and **Export all unexported...**: see [Exporting JSON](#exporting-json).
 
-The toolbar keeps the ARTCC, **New**, **Duplicate**, **Test in Room** (below), **Refresh** (downloads the server scenarios again), **Undo**, **Redo** and **Save**. **Tools > Spawn planner...** opens the [Spawn planner](#spawn-planner) over the open copy; it is greyed out while no copy is open. **Tools > Route composer...** opens the [Route composer](#route-composer) the same way. **Tools > Apply Route...** opens [Apply Route](#apply-route) for the selected aircraft; it is greyed out while none is selected.
+The toolbar keeps the ARTCC, **New**, **Duplicate**, **Test in Room** (below), **Refresh** (downloads the server scenarios again), **Undo**, **Redo** and **Save**. **Tools > Spawn planner...** opens the [Spawn planner](#spawn-planner) over the open copy; it is greyed out while no copy is open. **Tools > Route composer...** opens the [Route composer](#route-composer) the same way. **Tools > Apply Route...** opens [Apply Route](#apply-route) for the selected aircraft; it is greyed out while none is selected. **Tools > Scenario metrics...** opens [Scenario metrics](#scenario-metrics) over the open copy; it is greyed out while no copy is open.
 
 ### Comparing and merging
 
@@ -2583,6 +2584,19 @@ The **Profiles** section at the bottom edits the profiles: **New**, **Save**, **
 - **Preset commands** are one "{seconds} {command}" per line; a line with no leading seconds runs at spawn.
 
 A line that does not read shows "Line {n} of {list}: {reason}" under the profiles list, for example "write the seconds without a sign" or "the seconds are too large". **Save** and **Duplicate** are refused while a list has such a line, and while a number box (altitude, speed, heading, cruise altitude, cruise speed, handoff delay) holds text that is not a number (a blank number box saves as empty); the message reads "{label}: "{text}" is not a number". A blank name is refused too.
+
+### Scenario metrics
+
+**Tools > Scenario metrics...** opens "Scenario metrics - {scenario}" over the open copy: a window of cards that count and rate the scenario's aircraft. The window is separate from the editor and stays open while you keep editing; only one is open at a time, a second click on the menu item brings it forward, and it closes when the open copy closes or another copy opens, and when the editor closes. The cards follow every edit, undo and redo.
+
+The line on top gives the total aircraft, how many are in the air and how many are on the ground. Below it, one card per kind of count lists each value with its number of aircraft: **Start Type**, **Difficulty**, **Aircraft Type**, **Transponder**, **Flight Rules**, **Departure Airport**, **Arrival Airport**, **Primary Airport** and **Expected Approach**. A blank value counts as "(none)".
+
+- **Rate Per Interval** counts the aircraft that spawn in each interval of the scenario, the interval being the **Interval (minutes)** box on top (1 to 120, default 5). Intervals with no aircraft are left out.
+- **Hourly Rate** gives aircraft per hour over the stretch the aircraft spawn in: overall, then departures and arrivals or overflights for each airport. A group whose aircraft all spawn at one moment has no span and shows its count with "(no span)" instead of a rate.
+- Where the aircraft of a row differ in difficulty, the row adds cumulative tiers: **Easy** counts the Easy aircraft, **Medium** the Easy and Medium ones, and **Hard** all three, each as its own hourly rate. A custom difficulty level is reported alone, and a blank one is in no tier.
+- A departure (a parking or on-runway start) is timed by its spawn delay plus its taxi seconds, as the line "(departures by spawn + taxi time)" says; every other aircraft is timed by its spawn delay alone.
+
+**Categories...** opens a dialog with one box per card, checked while the card is shown, and **Show All**. The cards you hide stay hidden the next time the window opens. In **Tools > Settings > Session > Scenario Editor**, **Scenario metrics interval (minutes)** sets the interval the window opens with, and **Reset hidden metric cards** shows every card again once you press **Apply** or **OK**.
 
 ### Exporting JSON
 

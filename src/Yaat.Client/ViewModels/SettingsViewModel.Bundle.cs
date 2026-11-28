@@ -280,6 +280,7 @@ public partial class SettingsViewModel
             ),
             Field("raiseWindowsTogether", vm => vm.RaiseWindowsTogether, (vm, v) => vm.RaiseWindowsTogether = v),
             Field("scenarioBackupsKept", vm => vm.ScenarioBackupsKept, (vm, v) => vm.ScenarioBackupsKept = v),
+            Field("scenarioMetricsIntervalMinutes", vm => vm.ScenarioMetricsIntervalMinutes, (vm, v) => vm.ScenarioMetricsIntervalMinutes = v),
         ];
 
     private static (string Key, BundledField Field)[] RadarFields() =>
