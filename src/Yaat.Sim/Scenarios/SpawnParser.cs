@@ -5,6 +5,24 @@ namespace Yaat.Sim.Scenarios;
 
 public static class SpawnParser
 {
+    /// <summary>
+    /// <see cref="Parse(string)"/>, and, when <paramref name="checksNavaidCapability"/> (an ADD an RPO typed), a refusal of a
+    /// spawn at a fix-radial-distance whose anchor cannot give it (<see cref="NavaidCapabilities.FrdRefusal"/>). A scenario
+    /// spawn passes false and keeps resolving any anchor.
+    /// </summary>
+    public static (SpawnRequest? Request, string? Error) Parse(string args, bool checksNavaidCapability)
+    {
+        (SpawnRequest? request, string? error) = Parse(args);
+        if (!checksNavaidCapability || (request is not { PositionType: SpawnPositionType.AtFix, FixId: { } fixId }))
+        {
+            return (request, error);
+        }
+
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        string? refusal = navDb.GetFixPosition(fixId) is null ? NavaidCapabilities.FrdRefusal(navDb, fixId) : null;
+        return refusal is null ? (request, error) : (null, refusal);
+    }
+
     public static (SpawnRequest? Request, string? Error) Parse(string args)
     {
         string[] tokens = args.Split(' ', StringSplitOptions.RemoveEmptyEntries);

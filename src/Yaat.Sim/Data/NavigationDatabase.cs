@@ -24,6 +24,7 @@ public sealed class NavigationDatabase
     private readonly Dictionary<string, string> _navaidNames = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _navaidTypes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> _navaidDeclinations = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, NavaidCapability> _navaidCapabilities = new(StringComparer.OrdinalIgnoreCase);
 
     // Spatial bucket of airports (1° × 1° grid; ~60nm bucket size). Used by
     // FindNearestAirportElevation for terrain-aware AGL lookups when the aircraft
@@ -3413,6 +3414,7 @@ public sealed class NavigationDatabase
             if (!string.IsNullOrEmpty(info.Type))
             {
                 _navaidTypes.TryAdd(ident, info.Type);
+                _navaidCapabilities.TryAdd(ident, info.Capabilities);
             }
             if (info.StationDeclination is { } stationDeclination)
             {
@@ -3477,8 +3479,16 @@ public sealed class NavigationDatabase
     /// </summary>
     public string? GetNavaidType(string code) => _navaidTypes.TryGetValue(code, out string? type) ? type : null;
 
+    /// <summary>
+    /// What the navaid <paramref name="code"/> gives (radials, a distance, an NDB's bearing) from its CIFP class field, or
+    /// <c>null</c> when it is not a known navaid. Stored beside <see cref="GetNavaidType"/>, which spells "VOR" for a VOR with
+    /// or without a DME; <see cref="NavaidCapabilities.Refusal"/> reads it.
+    /// </summary>
+    public NavaidCapability? GetNavaidCapability(string code) =>
+        _navaidCapabilities.TryGetValue(code, out NavaidCapability capability) ? capability : null;
+
     /// <summary>Whether <paramref name="code"/> is a navaid that gives radials: a VOR, VORTAC or TACAN (not a DME or an NDB).</summary>
-    public bool IsRadialNavaid(string code) => GetNavaidType(code) is "VOR" or "VORTAC" or "TACAN";
+    public bool IsRadialNavaid(string code) => GetNavaidCapability(code)?.HasFlag(NavaidCapability.Radial) == true;
 
     /// <summary>
     /// Returns the navaid's station declination (east-positive degrees, the same sign as

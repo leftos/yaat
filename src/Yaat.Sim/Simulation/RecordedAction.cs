@@ -88,6 +88,15 @@ public sealed record RecordedCommand(double ElapsedSeconds, string Callsign, str
     /// no ERAM entry issued and for recordings written before the field existed.
     /// </summary>
     public EramEntrySource? Source { get; init; }
+
+    /// <summary>
+    /// Whether the command was parsed with the navaid-capability check (a radial, a distance or a fix-radial-distance refused
+    /// off a navaid that cannot give it), so a replay reaches the same verdict. True for a command RoomEngine.SendCommandAsync
+    /// received from a hub connection that is not the controller AI's synthetic connection (an RPO's, a headless soak's
+    /// scripted instructor commands); false for controller-AI, scenario, scripted and CRC commands and for recordings
+    /// written before the check existed, which replay unchecked.
+    /// </summary>
+    public bool ChecksNavaidCapability { get; init; }
 }
 
 /// <summary>

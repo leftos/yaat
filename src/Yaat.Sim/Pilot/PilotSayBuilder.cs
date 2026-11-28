@@ -160,7 +160,8 @@ public static class PilotSayBuilder
             var airportAnchors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             List<(string Name, double Lat, double Lon)> candidates = BuildPositionCandidates(aircraft, navDb, airportAnchors);
 
-            string? primary = candidates.Count > 0 ? FrdResolver.ToFrd(aircraft.Position.Lat, aircraft.Position.Lon, candidates, navDb) : null;
+            string? primary =
+                candidates.Count > 0 ? FrdResolver.ToSpokenFrd(aircraft.Position.Lat, aircraft.Position.Lon, candidates, navDb, 50.0) : null;
 
             if (primary is null)
             {
@@ -173,7 +174,7 @@ public static class PilotSayBuilder
                 {
                     return "Unable to determine position";
                 }
-                string? fallbackFrd = FrdResolver.ToFrd(
+                string? fallbackFrd = FrdResolver.ToSpokenFrd(
                     aircraft.Position.Lat,
                     aircraft.Position.Lon,
                     [(fallback.Value.Id, fallback.Value.Lat, fallback.Value.Lon)],

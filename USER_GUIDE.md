@@ -532,7 +532,7 @@ An aircraft YAAT cannot place in a situation shows no quick commands; use All Co
 
   When the present altitude rounds below 100 ft there is no altitude word to put in a blank Altitude's place, so a blank Altitude before a filled Speed is refused (`Blank before a filled field, and the present … ft has no word the sim reads as it: type an altitude`).
 
-  The Fix or FRD box reads its entry back in green: `10 NM on the 090° radial of OAK (magnetic)` for an FRD, `SFO · fix` for a plain fix. While the suggestions still offer names for a partial entry with no digits, the box shows no refusal and its column reads `···`; the refusal shows once nothing is suggested.
+  The Fix or FRD box reads its entry back in green: `10 NM on the 090° radial of OAK (magnetic)` for an FRD, `SFO · fix` for a plain fix. While the suggestions still offer names for a partial entry with no digits, the box shows no refusal and its column reads `···`; the refusal shows once nothing is suggested. An FRD off a navaid that cannot give it reads as refused too (a plain VOR, a standalone DME or an NDB), as does the same command typed in the command bar: `Failed to parse command: … — VCV is a VOR without DME and gives no distance`.
 
   A box whose text does not read is refused with a red reason under it, and its command column shows `✕`. Clicking a box row only moves the focus there and keeps the menu open; Enter in a box, or a click on the last row, sends the whole command. That row reads `can't send` in red while the Fix or FRD box is blank or any box is refused.
 

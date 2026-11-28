@@ -23,6 +23,16 @@ public sealed record ActionInput(string Callsign, string Command, string Connect
     /// issued. Provenance only: the router copies it onto the <see cref="RecordedCommand"/> and nothing else reads it.
     /// </summary>
     public EramEntrySource? Source { get; init; }
+
+    /// <summary>
+    /// Whether the parse refuses a radial, a distance or a fix-radial-distance off a navaid that cannot give it
+    /// (<see cref="Commands.FixResolutionContext.ChecksNavaidCapability"/>): set by the server's typed-command entry
+    /// (RoomEngine.SendCommandAsync) for every hub connection that is not the controller AI's synthetic connection — so an
+    /// RPO's and a headless soak's scripted instructor commands are checked, controller-AI commands never are — and off for
+    /// scenario presets, scripted and deferred actions and CRC commands. Recorded with the command, so a replay reads the
+    /// live verdict from <see cref="BakedDraws.ChecksNavaidCapability"/>.
+    /// </summary>
+    public bool ChecksNavaidCapability { get; init; }
 }
 
 /// <summary>
@@ -48,6 +58,12 @@ public sealed record BakedDraws(
     bool? IssuedByStudent
 )
 {
+    /// <summary>
+    /// Whether the live run checked the navaid capability of the command (<see cref="ActionInput.ChecksNavaidCapability"/>);
+    /// false on a recording written before the check existed, which ran unchecked.
+    /// </summary>
+    public bool ChecksNavaidCapability { get; init; }
+
     public static BakedDraws Of(RecordedCommand record) =>
         new(
             record.ReactionDelaySeconds,
@@ -56,5 +72,8 @@ public sealed record BakedDraws(
             record.IssuedAtUtc,
             record.StripId,
             record.IssuedByStudent
-        );
+        )
+        {
+            ChecksNavaidCapability = record.ChecksNavaidCapability,
+        };
 }

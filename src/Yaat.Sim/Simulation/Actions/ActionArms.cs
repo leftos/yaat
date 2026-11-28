@@ -39,7 +39,10 @@ internal static class ActionArms
         ParseResult<CompoundCommand> parse = CommandParser.ParseCompound(
             ctx.Remainder,
             aircraft.FlightPlan.Route,
-            ctx: FixResolutionContext.From(aircraft.FlightPlan)
+            ctx: FixResolutionContext.From(aircraft.FlightPlan) with
+            {
+                ChecksNavaidCapability = ctx.ChecksNavaidCapability,
+            }
         );
         if (!parse.IsSuccess)
         {
@@ -596,7 +599,11 @@ internal static class ActionArms
     /// </summary>
     public static CommandResult AddAircraft(ArmContext ctx)
     {
-        AddAircraftOutcome outcome = ctx.Engine.AddAircraft(((AddAircraftCommand)ctx.Parsed!).Args, ctx.Input.Baked?.SpawnedAircraft);
+        AddAircraftOutcome outcome = ctx.Engine.AddAircraft(
+            ((AddAircraftCommand)ctx.Parsed!).Args,
+            ctx.Input.Baked?.SpawnedAircraft,
+            ctx.ChecksNavaidCapability
+        );
         if (outcome.Aircraft is null)
         {
             return new CommandResult(false, outcome.Error);

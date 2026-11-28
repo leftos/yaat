@@ -464,6 +464,7 @@ public sealed class ActionRouter
                 Accepted = result.Success,
                 IssuedByStudent = input.IssuedByStudent,
                 Source = input.Source,
+                ChecksNavaidCapability = input.ChecksNavaidCapability,
             };
             _engine.RecordAction(toRecord);
         }

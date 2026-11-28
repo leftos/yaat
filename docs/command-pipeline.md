@@ -60,7 +60,7 @@ Sim replay, a server reconstruction and the bare test engine take:
 ```
 SendCommandAsync(connectionId, callsign, command, initials)
   ↓ "** " force-override prefix; aircraft-assignment enforcement (room policy)
-  ↓ IsStudentConnection (StudentIssuer): is the issuer the student? -> ActionInput.IssuedByStudent, recorded on RecordedCommand.IssuedByStudent
+  ↓ IsStudentConnection (StudentIssuer): is the issuer the student? -> ActionInput.IssuedByStudent, recorded on RecordedCommand.IssuedByStudent; ActionInput.ChecksNavaidCapability (every connection but the controller AI's) opts the parse into the navaid-capability refusal, recorded on RecordedCommand.ChecksNavaidCapability
   ↓ IssueLive → ActiveSim.Actions.Issue(ActionInput, LiveRoomHost)
   │    (a command typed during tape playback first takes control: the tape is cut at the current second)
   │    ↓ ExtractAsPrefix → strips "AS <tcp>", returns asOverrideTcp

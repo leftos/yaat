@@ -674,6 +674,12 @@ public static class CommandParser
         {
             (string? fixName, int? radial, int? distance) = frdWithRadial;
             (double Lat, double Lon)? fixPos = navDb.GetFixPosition(fixName, ctx);
+            if (NavaidCapabilities.TypedFrdRefusal(navDb, token, ctx) is { } refusal)
+            {
+                _lastBlockFailure = refusal;
+                return null;
+            }
+
             if (fixPos is not null)
             {
                 return (new AtFixCondition(fixName, fixPos.Value.Lat, fixPos.Value.Lon, radial, distance), remainder);
@@ -1526,6 +1532,11 @@ public static class CommandParser
                 continue;
             }
 
+            if (NavaidCapabilities.TypedFrdRefusal(navDb, name, ctx) is { } refusal)
+            {
+                return (null, refusal);
+            }
+
             LatLon? frd = FrdResolver.Resolve(name, navDb, ctx);
             if (frd is not null)
             {
@@ -1673,6 +1684,11 @@ public static class CommandParser
                 }
 
                 continue;
+            }
+
+            if (NavaidCapabilities.TypedFrdRefusal(navDb, name, ctx) is { } refusal)
+            {
+                return PR.Fail(refusal);
             }
 
             LatLon? frd = FrdResolver.Resolve(name, navDb, ctx);
@@ -2009,6 +2025,11 @@ public static class CommandParser
         (double Lat, double Lon)? pos = navDb.GetFixPosition(fixName, ctx);
         if (pos is null)
         {
+            if (NavaidCapabilities.TypedFrdRefusal(navDb, fixName, ctx) is { } refusal)
+            {
+                return PR.Fail(refusal);
+            }
+
             LatLon? frd = FrdResolver.Resolve(fixName, navDb, ctx);
             if (frd is null)
             {
@@ -2032,6 +2053,11 @@ public static class CommandParser
         (double Lat, double Lon)? pos = navDb.GetFixPosition(fixName, ctx);
         if (pos is null)
         {
+            if (NavaidCapabilities.TypedFrdRefusal(navDb, fixName, ctx) is { } refusal)
+            {
+                return PR.Fail(refusal);
+            }
+
             LatLon? frd = FrdResolver.Resolve(fixName, navDb, ctx);
             if (frd is null)
             {
@@ -2782,6 +2808,11 @@ public static class CommandParser
         }
         else
         {
+            if (NavaidCapabilities.TypedFrdRefusal(navDb, posToken, ctx) is { } refusal)
+            {
+                return PR.Fail(refusal);
+            }
+
             LatLon? frd = FrdResolver.Resolve(posToken, navDb, ctx);
             if (frd is null)
             {

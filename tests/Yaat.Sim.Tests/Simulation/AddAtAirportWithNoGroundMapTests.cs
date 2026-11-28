@@ -24,7 +24,7 @@ public class AddAtAirportWithNoGroundMapTests
     {
         SimulationEngine engine = NewEngine();
 
-        AddAircraftOutcome outcome = engine.AddAircraft("I L J @S7", recorded: null);
+        AddAircraftOutcome outcome = engine.AddAircraft("I L J @S7", recorded: null, checksNavaidCapability: false);
 
         Assert.Null(outcome.Aircraft);
         Assert.Equal(NoGroundMap, outcome.Error);
@@ -35,7 +35,7 @@ public class AddAtAirportWithNoGroundMapTests
     {
         SimulationEngine engine = NewEngine();
 
-        AddAircraftOutcome outcome = engine.AddAircraft("I L J 28R", recorded: null);
+        AddAircraftOutcome outcome = engine.AddAircraft("I L J 28R", recorded: null, checksNavaidCapability: false);
 
         Assert.Null(outcome.Error);
         AircraftState aircraft = outcome.Aircraft ?? throw new InvalidOperationException("the runway spawn added no aircraft");

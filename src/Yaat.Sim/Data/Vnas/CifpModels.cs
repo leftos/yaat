@@ -125,9 +125,18 @@ public enum CifpPathTerminator
 /// degrees; null when the record carries none. A course referenced to the navaid is charted against it.
 /// <paramref name="IsDomesticRegion"/> is true when the record's ICAO region (columns 20-21) is a US one (K1-K7, PA, PH,
 /// PG, PM, PW, TJ, TI), whatever CIFP area files it: the Honolulu VORTAC (area PAC, region PH) is domestic, Piarco
-/// (area LAM, region TT) is not.
+/// (area LAM, region TT) is not. <paramref name="Capabilities"/> is what the class field (5.35) says the navaid gives: radials,
+/// a distance, both or neither (<see cref="NavaidCapabilities.FromClass"/>).
 /// </summary>
-public sealed record CifpNavaid(double Lat, double Lon, string Name, string Type, double? StationDeclination, bool IsDomesticRegion);
+public sealed record CifpNavaid(
+    double Lat,
+    double Lon,
+    string Name,
+    string Type,
+    double? StationDeclination,
+    bool IsDomesticRegion,
+    NavaidCapability Capabilities
+);
 
 public sealed record CifpLeg(
     string FixIdentifier,

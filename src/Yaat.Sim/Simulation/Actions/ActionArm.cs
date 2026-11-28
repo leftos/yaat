@@ -58,6 +58,12 @@ public sealed class ArmContext
     /// </summary>
     public bool? IssuedByStudent => Input.Baked is { } baked ? baked.IssuedByStudent : Input.IssuedByStudent;
 
+    /// <summary>
+    /// Whether the command's parse checks navaid capability: the recorded verdict for an action from a recording, else the
+    /// fresh action's.
+    /// </summary>
+    public bool ChecksNavaidCapability => Input.Baked is { } baked ? baked.ChecksNavaidCapability : Input.ChecksNavaidCapability;
+
     public double? ReactionDelaySeconds { get; set; }
     public int? SpawnJitterSeconds { get; set; }
     public AircraftSnapshotDto? SpawnedAircraft { get; set; }

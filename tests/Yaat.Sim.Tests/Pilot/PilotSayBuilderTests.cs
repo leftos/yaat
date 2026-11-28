@@ -284,6 +284,30 @@ public class PilotSayBuilderTests
         Assert.Contains(" VOR", result);
     }
 
+    /// <summary>
+    /// A pilot's SAY POSITION measures from the nearest reporting point of any kind, a plain VOR included (VCV, no DME): it is
+    /// spoken, never typed back. A Copy FRD string, which is typed back, anchors only on a navaid that gives a radial and a
+    /// distance, here the Hector VORTAC.
+    /// </summary>
+    [Fact]
+    public void BuildPosition_NearAPlainVor_ReportsFromIt_WhileCopyFrdAnchorsOnAnFrdCapableNavaid()
+    {
+        TestVnasData.EnsureInitialized();
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        (double Lat, double Lon) vcv = navDb.GetFixPosition("VCV")!.Value;
+        (double Lat, double Lon) hec = navDb.GetFixPosition("HEC")!.Value;
+        (double lat, double lon) = GeoMath.ProjectPointRaw(vcv.Lat, vcv.Lon, 90, 5);
+        AircraftState ac = MakeAircraftAt(lat, lon);
+        ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = "VCV", Position = new LatLon(vcv.Lat, vcv.Lon) });
+
+        string spoken = PilotSayBuilder.BuildPosition(ac);
+        string? copied = FrdResolver.ToFrd(lat, lon, [("VCV", vcv.Lat, vcv.Lon), ("HEC", hec.Lat, hec.Lon)], navDb, maxNm: 100);
+
+        Assert.StartsWith("5 miles east of VCV - ", spoken, StringComparison.Ordinal);
+        Assert.NotNull(copied);
+        Assert.StartsWith("HEC", copied, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void BuildPosition_IntersectionAnchor_RendersWithIntersectionSuffixAndAirportContext()
     {

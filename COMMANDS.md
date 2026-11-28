@@ -2729,3 +2729,5 @@ A compact format for specifying a point in space relative to a navigation fix: `
 - `JFK270050` = 270° radial from JFK at 50 NM
 
 The fix name must be 2+ characters, followed by exactly 3 digits for the radial and 3 digits for the distance. FRD works anywhere a fix name is accepted (DCT, AT conditions, WARP, etc.). The radial is magnetic (aligned with the fix's magnetic variation; `AT` conditions, `JRADO` and `JRADI` use the station's published variation where one is on record), matching real-world VOR-radial convention (7110.65 §4-4-3).
+
+A typed command refuses a radial or distance off a navaid that cannot give it: the FRD, `JRADO`/`JRADI`, `AT` radial and the other fix slots take a VOR/DME, VORTAC or TACAN, while a plain VOR gives no distance, a standalone DME no radial, and an NDB neither (`JRADO` and `JRADI` do accept an NDB as a bearing). The reply names the navaid, for example `WVI is a DME and gives no radial` or `VCV is a VOR without DME and gives no distance`. Fixes that are not navaids (waypoints, airports, custom fixes) are unaffected, and scenario files keep resolving any anchor.

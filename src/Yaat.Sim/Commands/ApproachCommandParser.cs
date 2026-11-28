@@ -832,6 +832,11 @@ internal static partial class ApproachCommandParser
             return PR.Fail($"fix '{fixName}' not found");
         }
 
+        if (NavaidCapabilities.TypedCourseRefusal(navDb, fixName, ctx) is { } refusal)
+        {
+            return PR.Fail(refusal);
+        }
+
         int radial = int.Parse(radialStr);
         if (radial < 0 || radial > 360)
         {

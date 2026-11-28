@@ -19,9 +19,10 @@ tightly coupled: `RouteExpander` reads SID/STAR/airway data straight out of a `N
 
 | File | Role |
 |---|---|
-| `src/Yaat.Sim/Data/NavigationDatabase.cs` | The static singleton (`NavigationDatabase.Instance`, initialized at startup, `SetInstance` for tests): unified NavData fixes/runways/airways/SID/STAR indexes + lazy CIFP procedures, lookups, normalization, procedure-version resolution, approach shorthand. `FixesNear` lists every fix whose name starts with a prefix, however far, nearest first; `FixesWithin` every fix inside a radius of a position, nearest first (the solo advisory flyout's reporting points); `NavaidsNear` the same for the VOR, VORTAC and TACAN navaids (`IsRadialNavaid` tells one; a DME never counts as radial); `AirwaysNear` the non-military airways through given route fixes or any fix within a radius, nearest first; `DeclaredLandingDistanceFt(airport, end)` the nav data's declared landing distance per runway end (null when none), kept off `RunwayInfo`. |
+| `src/Yaat.Sim/Data/NavigationDatabase.cs` | The static singleton (`NavigationDatabase.Instance`, initialized at startup, `SetInstance` for tests): unified NavData fixes/runways/airways/SID/STAR indexes + lazy CIFP procedures, lookups, normalization, procedure-version resolution, approach shorthand. `FixesNear` lists every fix whose name starts with a prefix, however far, nearest first; `FixesWithin` every fix inside a radius of a position, nearest first (the solo advisory flyout's reporting points); `NavaidsNear` the same for the VOR, VORTAC and TACAN navaids (`IsRadialNavaid` tells one; a DME never counts as radial; `GetNavaidCapability` gives what a navaid offers); `AirwaysNear` the non-military airways through given route fixes or any fix within a radius, nearest first; `DeclaredLandingDistanceFt(airport, end)` the nav data's declared landing distance per runway end (null when none), kept off `RunwayInfo`. |
 | `src/Yaat.Sim/Data/RouteExpander.cs` | Stateless route-token expander: route strings (SID → STAR → dot-airway → bare-airway → plain fix) into ordered fix lists. |
-| `src/Yaat.Sim/Data/FrdResolver.cs` | Fix-Radial-Distance string ↔ lat/lon (exact inverses, magnetic radials); `IsFrdIdentifier` gates FRD-named fixes. |
+| `src/Yaat.Sim/Data/FrdResolver.cs` | Fix-Radial-Distance string ↔ lat/lon (exact inverses, magnetic radials); `IsFrdIdentifier` gates FRD-named fixes; `ToFrd` anchors only on a navaid that gives radial and distance, `ToSpokenFrd` (pilot position reports) on any reporting point but a standalone DME. |
+| `src/Yaat.Sim/Data/NavaidCapabilities.cs` | `NavaidCapability` flags (Radial, Distance, Bearing) and the one check of whether a navaid can give what a typed command asks: `FromClass` reads the ARINC 424 class, `Refusal`, `CourseRefusal` and `FrdRefusal` return the reason or null, `TypedFrdRefusal` and `TypedCourseRefusal` apply it only when `FixResolutionContext.ChecksNavaidCapability` is set |
 | `src/Yaat.Sim/Data/CustomFixLoader.cs` / `CustomFixDefinition.cs` | Loads `Data/ARTCCs/{ARTCC}/CustomFixes/*.json` into custom fixes. |
 | `src/Yaat.Sim/Data/GatePronunciationLoader.cs` / `GatePronunciationDefinition.cs` | Loads `Data/ARTCCs/{ARTCC}/GatePronunciations/*.json`: spoken gate and spot names and named ground places. |
 | `src/Yaat.Sim/Data/ProcedurePronunciationLoader.cs` / `ProcedurePronunciationDefinition.cs` | Loads `Data/ARTCCs/{ARTCC}/ProcedurePronunciations/*.json`: the spoken base name of a SID or STAR (NIMI → nimitz). |
@@ -489,6 +490,16 @@ Two consumers:
 This covers every deduction site at once: the map right-click menu (FRD header, Copy FRD, Pin marker, Direct to, Warp), the
 draw-route cursor label and drawn-waypoint names, `PilotSayBuilder` position reports, and yaat-server's ERAM QU/RD
 present-position anchors (`CrcClientState.Eram.Route.cs`).
+
+### Navaid capability: a typed command is refused what a navaid cannot give
+
+`CifpParser` reads each navaid record's class field into a `NavaidCapability` and `NavigationDatabase` keeps it beside the type (`GetNavaidCapability`; `GetNavaidType` spells "VOR" with or without DME). A radial needs a VOR, VOR/DME, VORTAC or TACAN; a distance needs a VOR/DME, VORTAC, TACAN or standalone DME; an FRD needs both; an NDB gives only a bearing. A fix that is not a loaded navaid (RNAV fix, intersection, airport, custom fix, FRD-named NavData fix) is never refused, nor is a navaid with a type but no capability entry.
+
+`NavaidCapabilities.Refusal` is the one check; its reason reads `{IDENT} is a {type} and gives no radial`, `... gives no distance` or `... cannot define a fix-radial-distance` (a VOR with no DME reads "a VOR without DME"; "an" before NDB and ILS/DME). A radial-only token (`DCT WVI090`, `AT WVI090`) needs a radial only; JRADO and JRADI also accept an NDB's bearing (`CourseRefusal`), FRDs and distances off an NDB stay refused. An unknown fix keeps `fix '{name}' not found`.
+
+The check is opt-in through `FixResolutionContext.ChecksNavaidCapability`, set only for a command an RPO typed: server `RoomEngine.SendCommandAsync` (every connection but the controller AI's synthetic one, so a headless soak's scripted instructor commands count), the client's pre-send parse and `VfrCommandGate`. Scenario presets, restore, deferred commands and CRC-originated commands stay off and keep resolving any anchor, as does `FrdResolver.Resolve`. The sites that refuse: JRADO/JRADI, AT conditions, the direct-to family's FRD fallback, `HFIX` at an FRD, departure DCT, typed WARP and a typed ADD at an FRD (`SpawnParser.Parse(args, checksNavaidCapability)`); the client's `FixList` fix row refuses the same FRDs.
+
+Generated FRDs follow the same rule so a string YAAT writes can be typed back: `ToFrd` anchors only on a navaid that passes `Refusal` for radial and distance. A pilot's spoken position report is not typed back, so `PilotSayBuilder` uses `ToSpokenFrd`, which anchors on a plain VOR or NDB too.
 
 ### Custom fixes
 

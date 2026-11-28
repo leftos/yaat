@@ -1417,11 +1417,14 @@ _Avoid_: lock, resource pin (that holds a room's airport layouts and ARTCC confi
 **ILS/DME**:
 The DME paired with an ILS localizer; `CifpParser` parses it (type `ILS/DME`) but `LoadCifpNavaids` never makes it a fix or any lookup.
 
+**Navaid capability**:
+What a loaded CIFP navaid gives, read from its ARINC 424 class field into `NavaidCapabilities`: Radial (VOR, VOR/DME, VORTAC, TACAN), Distance (VOR/DME, VORTAC, TACAN, DME) and Bearing (an NDB). A typed command that needs one a navaid lacks is refused; a fix that is not a loaded navaid is never refused.
+
 **Sidecar**:
 A JSON file under `src/Yaat.Sim/Data/ARTCCs/{ARTCC}/` that adds facility rules beside what the vNAS data supplies; the airport sidecar (`Airports/{airport}.json`) carries per-airport ground-routing overrides ([`ARTCC_CUSTOMIZATION.md`](../ARTCC_CUSTOMIZATION.md)).
 
 **Standalone DME**:
-A DME station with no VOR (CIFP type `DME`): it loads as a named fix and gives distance but no radials, so it is never a radial navaid or an FRD anchor.
+A DME station with no VOR (CIFP type `DME`): it loads as a named fix and gives distance but no radials, so it is never a radial navaid or an FRD anchor, and a typed radial off it is refused.
 
 **Tower-cab videomap**:
 The vNAS GeoJSON map CRC Tower Cab draws over the satellite image, named by the facility's `towerCabConfiguration.videoMapId`; `TowerCabVideoMap.Read` keeps its two-point line segments (painted hold-short bars), and `LayoutInputs.VideoMap` carries them to the layout build (null = none).
