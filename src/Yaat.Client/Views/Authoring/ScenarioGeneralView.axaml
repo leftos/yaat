@@ -440,7 +440,13 @@
                         Tag="{Binding CommitTimeCommand}"
                         Classes.error="{Binding TimeError, Converter={x:Static ObjectConverters.IsNotNull}}"
                       />
-                      <TextBox Grid.Column="1" Classes="mono" Text="{Binding Command}" Tag="{Binding CommitCommandCommand}" />
+                      <local:CommandSuggestBox
+                        Grid.Column="1"
+                        Classes="mono"
+                        Text="{Binding Command}"
+                        CommitCommand="{Binding CommitCommandCommand}"
+                        PrimaryAirportId="{Binding $parent[local:ScenarioGeneralView].((vm:ScenarioGeneralViewModel)DataContext).PrimaryAirportId}"
+                      />
                       <Button
                         Grid.Column="2"
                         Classes="remove"

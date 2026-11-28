@@ -349,12 +349,14 @@
               <Border Margin="0,6,0,0" Padding="6" Background="#2A2A2A" BorderBrush="#3D3D3D" BorderThickness="1" CornerRadius="3">
                 <StackPanel Spacing="3">
                   <Grid ColumnDefinitions="*,6,64">
-                    <TextBox
+                    <local:CommandSuggestBox
                       x:Name="PresetCommandBox"
                       Grid.Column="0"
                       PlaceholderText="Command"
                       Text="{Binding Command}"
-                      Tag="{Binding CommitCommandCommand}"
+                      CommitCommand="{Binding CommitCommandCommand}"
+                      SuggestionAircraft="{Binding SuggestionAircraft}"
+                      PrimaryAirportId="{Binding SuggestionAirportId}"
                     />
                     <TextBox
                       x:Name="PresetOffsetBox"

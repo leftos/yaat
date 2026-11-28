@@ -8,6 +8,7 @@
 - Tools › Scenario Editor lists, creates, imports and saves each ARTCC's scenario copies, edits them with undo, and flags problems beside each field as you edit.
 - The Scenario Editor's Test in Room loads a working copy into the room, asking first when a scenario is already running.
 - The Scenario Editor picks an aircraft's parking stand by clicking it on the airport map, no room needed.
+- The Scenario Editor's preset and trigger command boxes suggest commands as you type and show the command's signature; Tab accepts a suggestion.
 - The Scenario Editor's Apply Route stamps a found route onto an aircraft, or refreshes callsigns and routes across every selected aircraft as one undo step.
 - The Scenario Editor keeps timestamped backups of a working copy before a save, import, merge or delete replaces it; Settings sets how many.
 - The Scenario Editor's live checks flag a flight-strip preset step that would fail in the room, such as moving a strip the aircraft never gets.

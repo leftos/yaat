@@ -44,6 +44,14 @@ public partial class CommandInputController : ObservableObject
     public IReadOnlyList<MacroDefinition>? Macros { get; set; }
 
     /// <summary>
+    /// Gets whether a command may start with a callsign, as the console's does (the default). When false (a Scenario Editor
+    /// preset or trigger box), the first token is never a callsign: it offers verbs and conditions only, no callsigns; a
+    /// second token never gets verb suggestions after an unknown first token; and every suggestion reads the
+    /// <c>selectedAircraft</c> argument as its aircraft.
+    /// </summary>
+    public bool AllowsCallsignPrefix { get; init; } = true;
+
+    /// <summary>
     /// Source of the loaded ground layout's taxiway names for taxiway-typed argument suggestions.
     /// A provider (not a snapshot) so the dropdown tracks whichever airport layout is currently
     /// loaded; null or an empty result degrades taxiway parameters to their other suggestion kinds.
@@ -151,9 +159,10 @@ public partial class CommandInputController : ObservableObject
             string argPartial = text[parsed.ActiveTokenStart..parsed.CaretIndex];
             // Resolve the fix suggestions against the aircraft named by a leading callsign
             // ("N428KK AT <fix>"), falling back to the radar selection when none was typed.
-            AircraftModel? conditionTarget = string.IsNullOrEmpty(parsed.LeadingCallsign)
-                ? selectedAircraft
-                : ResolveTargetAircraft(parsed.LeadingCallsign, hasSpace: true, firstTokenIsVerb: false, aircraft, selectedAircraft);
+            AircraftModel? conditionTarget =
+                (!AllowsCallsignPrefix || string.IsNullOrEmpty(parsed.LeadingCallsign))
+                    ? selectedAircraft
+                    : ResolveTargetAircraft(parsed.LeadingCallsign, hasSpace: true, firstTokenIsVerb: false, aircraft, selectedAircraft);
             if (string.Equals(parsed.ConditionVerb, "AT", StringComparison.OrdinalIgnoreCase))
             {
                 FixSuggester.AddFixSuggestionsForActiveToken(
@@ -183,7 +192,9 @@ public partial class CommandInputController : ObservableObject
         string firstToken = parsed.Tokens[0];
         bool firstTokenIsVerb = parsed.VerbIndex == 0;
         bool fragmentHasMultipleTokens = parsed.Tokens.Length > 1 || parsed.HasTrailingSpace;
-        AircraftModel? targetAircraft = ResolveTargetAircraft(firstToken, fragmentHasMultipleTokens, firstTokenIsVerb, aircraft, selectedAircraft);
+        AircraftModel? targetAircraft = AllowsCallsignPrefix
+            ? ResolveTargetAircraft(firstToken, fragmentHasMultipleTokens, firstTokenIsVerb, aircraft, selectedAircraft)
+            : selectedAircraft;
 
         string activeTokenText =
             (parsed.ActiveTokenIndex >= 0 && parsed.ActiveTokenIndex < parsed.Tokens.Length) ? parsed.Tokens[parsed.ActiveTokenIndex] : "";
@@ -204,29 +215,15 @@ public partial class CommandInputController : ObservableObject
         // Cursor on the first token, with no callsign prefix (verbIndex ∈ {-1, 0})
         else if (parsed.ActiveTokenIndex == 0 && parsed.VerbIndex <= 0 && hasUserPartial)
         {
-            // Single-token context: could be callsign, command verb, or condition. When the token
-            // is a *complete* command alias (e.g. "TB" = turn base), rank the command above partial
-            // callsign matches so it leads the dropdown and Enter/Tab pick it; otherwise callsigns
-            // lead (the common "type a partial callsign to select" case).
-            if (IsKnownVerb(activeTokenText, scheme))
-            {
-                AddCommandVerbSuggestions(text, scheme, targetAircraft, parsed);
-                AddCallsignSuggestions(aircraft, text, parsed);
-            }
-            else
-            {
-                AddCallsignSuggestions(aircraft, text, parsed);
-                AddCommandVerbSuggestions(text, scheme, targetAircraft, parsed);
-            }
-            AddConditionSuggestions(text, parsed);
+            AddFirstTokenSuggestions(text, scheme, targetAircraft, parsed, aircraft);
         }
         // Cursor on first token (the callsign) when verb is at index 1
-        else if (parsed.ActiveTokenIndex == 0 && parsed.VerbIndex == 1 && hasUserPartial)
+        else if (AllowsCallsignPrefix && (parsed.ActiveTokenIndex == 0) && (parsed.VerbIndex == 1) && hasUserPartial)
         {
             AddCallsignSuggestions(aircraft, text, parsed);
         }
         // Cursor on the verb position (index 1 after callsign)
-        else if (parsed.ActiveTokenIndex == 1 && !firstTokenIsVerb && hasUserPartial)
+        else if (AllowsCallsignPrefix && (parsed.ActiveTokenIndex == 1) && !firstTokenIsVerb && hasUserPartial)
         {
             AddCommandVerbSuggestions(text, scheme, targetAircraft, parsed);
         }
@@ -268,6 +265,37 @@ public partial class CommandInputController : ObservableObject
 
         IsSuggestionsVisible = Suggestions.Count > 0;
         AutoHighlightTopSuggestion(activePartial);
+    }
+
+    /// <summary>
+    /// The cursor is on the first token with no callsign before it: a callsign, a command verb or a condition, or only a
+    /// verb or a condition when <see cref="AllowsCallsignPrefix"/> is false. When the token is a *complete* command alias
+    /// (e.g. "TB" = turn base), the command ranks above partial callsign matches so it leads the dropdown and Enter/Tab
+    /// pick it; otherwise callsigns lead (the common "type a partial callsign to select" case).
+    /// </summary>
+    private void AddFirstTokenSuggestions(
+        string text,
+        CommandScheme scheme,
+        AircraftModel? targetAircraft,
+        CommandInputParseResult parsed,
+        IReadOnlyCollection<AircraftModel> aircraft
+    )
+    {
+        if (!AllowsCallsignPrefix)
+        {
+            AddCommandVerbSuggestions(text, scheme, targetAircraft, parsed);
+        }
+        else if (IsKnownVerb(parsed.Tokens[0], scheme))
+        {
+            AddCommandVerbSuggestions(text, scheme, targetAircraft, parsed);
+            AddCallsignSuggestions(aircraft, text, parsed);
+        }
+        else
+        {
+            AddCallsignSuggestions(aircraft, text, parsed);
+            AddCommandVerbSuggestions(text, scheme, targetAircraft, parsed);
+        }
+        AddConditionSuggestions(text, parsed);
     }
 
     /// <summary>

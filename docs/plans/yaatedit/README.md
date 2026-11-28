@@ -80,7 +80,7 @@ The port was planned from upstream 37b8392 and last reviewed at 2a352e5 (`upstre
 | Flight strip configuration | native | `Scenario` strip configurations, `ArtccConfigRoot` bays | M1.4 |
 | Flight strip editor (strips, fields, layout) | native, planned: YAAT-2974, in parts YAAT-2976 to YAAT-2979 | `Scenario` strip configurations, `FlightStripState` | YAAT-2974 |
 | YAAT Check | native, planned: the same checks as live findings in the editor | `ScenarioEditChecks` | YAAT-2971 |
-| Preset-command autocomplete | native, planned | `CommandParser`, `CommandDescriber`, `ArgumentSuggester` | YAAT-2975 |
+| Preset-command autocomplete | native | `CommandSuggestBox`, `CommandInputController`, `ArgumentSuggester` | YAAT-2975 |
 | Scenario sidecar authoring | native, planned: the author writes the scenario sidecar that test in room applies by origin id | `LocalScenarioStore`, `MainViewModel.LoadScenarioFromJsonAsync` | YAAT-2973 |
 | Import of older YAATEdit files (numbers saved as null) | native | `ScenarioNullNormalizer`, `LocalScenarioStore`, `ScenarioDocument` | YAAT-2969 |
 | Backups of working copies | native | `LocalScenarioStore` | YAAT-2970 |

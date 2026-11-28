@@ -1,0 +1,142 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:vm="using:Yaat.Client.ViewModels"
+  xmlns:svc="using:Yaat.Client.Services"
+  xmlns:local="using:Yaat.Client.Views.Authoring"
+  x:Class="Yaat.Client.Views.Authoring.CommandSuggestBox"
+>
+  <UserControl.Styles>
+    <Style Selector="local|CommandSuggestBox.mono TextBox#Box">
+      <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,Courier New" />
+      <Setter Property="FontSize" Value="11.5" />
+    </Style>
+    <Style Selector="ListBox#SuggestionList ListBoxItem">
+      <Setter Property="Focusable" Value="False" />
+    </Style>
+  </UserControl.Styles>
+  <Panel>
+    <TextBox x:Name="Box" x:FieldModifier="public" />
+    <!-- Signature help above the suggestion list, as the console's command box shows them -->
+    <Popup
+      x:Name="SuggestionPopup"
+      x:DataType="svc:CommandInputController"
+      PlacementTarget="{Binding #Box}"
+      Placement="Bottom"
+      IsLightDismissEnabled="False"
+      MinWidth="{Binding #Box.Bounds.Width}"
+    >
+      <StackPanel Focusable="False">
+        <Border
+          x:Name="SignatureBlock"
+          Background="#1E1E1E"
+          BorderBrush="#3F3F46"
+          BorderThickness="1"
+          CornerRadius="4"
+          Padding="8,6"
+          Margin="0,0,0,2"
+          Focusable="False"
+          IsVisible="{Binding SignatureHelp.IsVisible}"
+        >
+          <StackPanel Spacing="2">
+            <ItemsControl ItemsSource="{Binding SignatureHelp.SignatureParts}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="svc:SignaturePart" x:DataType="svc:SignaturePart">
+                  <TextBlock
+                    Text="{Binding Text}"
+                    FontFamily="{StaticResource MonoFont}"
+                    FontSize="13"
+                    Classes.sigActive="{Binding IsActive}"
+                    Classes.sigParam="{Binding IsParameter}"
+                  >
+                    <TextBlock.Styles>
+                      <Style Selector="TextBlock">
+                        <Setter Property="Foreground" Value="#D4D4D4" />
+                      </Style>
+                      <Style Selector="TextBlock.sigParam">
+                        <Setter Property="Foreground" Value="#569CD6" />
+                      </Style>
+                      <Style Selector="TextBlock.sigActive">
+                        <Setter Property="Foreground" Value="#9CDCFE" />
+                        <Setter Property="FontWeight" Value="Bold" />
+                      </Style>
+                    </TextBlock.Styles>
+                  </TextBlock>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock
+              Text="{Binding SignatureHelp.ActiveParameterDescription}"
+              Foreground="#B0B0B0"
+              FontStyle="Italic"
+              FontSize="11"
+              IsVisible="{Binding SignatureHelp.ShowParameterDescription}"
+            />
+            <TextBlock
+              Text="{Binding SignatureHelp.CurrentSignature.UsageHint}"
+              Foreground="#8FBF7F"
+              FontSize="11"
+              IsVisible="{Binding SignatureHelp.CurrentSignature.UsageHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+            />
+          </StackPanel>
+        </Border>
+        <Border
+          Background="#2D2D30"
+          BorderBrush="#3F3F46"
+          BorderThickness="1"
+          CornerRadius="4"
+          MaxHeight="240"
+          Focusable="False"
+          IsVisible="{Binding IsSuggestionsVisible}"
+        >
+          <ListBox
+            x:Name="SuggestionList"
+            ItemsSource="{Binding Suggestions}"
+            SelectedIndex="{Binding SelectedSuggestionIndex}"
+            Focusable="False"
+            Background="Transparent"
+            Padding="2"
+          >
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem TextBlock.tabHint">
+                <Setter Property="IsVisible" Value="False" />
+              </Style>
+              <Style Selector="ListBoxItem:selected TextBlock.tabHint">
+                <Setter Property="IsVisible" Value="True" />
+              </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="svc:SuggestionItem">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <TextBlock
+                    Grid.Column="0"
+                    Text="{Binding Text}"
+                    Foreground="{Binding Kind, Converter={x:Static vm:SuggestionKindColorConverter.Instance}}"
+                    FontWeight="Bold"
+                    FontFamily="{StaticResource MonoFont}"
+                    Margin="4,2"
+                  />
+                  <TextBlock Grid.Column="1" Text="{Binding Description}" Foreground="{DynamicResource SubtleTextBrush}" Margin="8,2,4,2" />
+                  <TextBlock
+                    Grid.Column="2"
+                    Text="Tab to accept"
+                    Foreground="#888888"
+                    FontSize="10"
+                    VerticalAlignment="Center"
+                    Margin="4,0,4,0"
+                    Classes="tabHint"
+                  />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Border>
+      </StackPanel>
+    </Popup>
+  </Panel>
+</UserControl>

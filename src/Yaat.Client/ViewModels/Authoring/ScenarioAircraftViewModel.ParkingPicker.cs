@@ -97,6 +97,22 @@ public sealed partial class ScenarioAircraftViewModel
             OnPropertyChanged(nameof(ParkingAirportId));
             OnPropertyChanged(nameof(CanPickParking));
         }
+
+        if (
+            e.PropertyName
+            is nameof(Callsign)
+                or nameof(AircraftType)
+                or nameof(Departure)
+                or nameof(Destination)
+                or nameof(FlightPlanRoute)
+                or nameof(PrimaryAirportId)
+        )
+        {
+            foreach (ScenarioPresetRowViewModel preset in Presets)
+            {
+                preset.RefreshSuggestionContext();
+            }
+        }
     }
 
     private static string? NonBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

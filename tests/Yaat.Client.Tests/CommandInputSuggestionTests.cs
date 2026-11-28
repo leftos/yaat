@@ -20,6 +20,34 @@ public class CommandInputSuggestionTests
     private static CommandInputController Controller() => new() { NavDbReady = false };
 
     [Fact]
+    public void NoCallsignPrefix_UnknownFirstToken_OffersNoVerbsAtTheSecondToken()
+    {
+        CommandInputController console = Controller();
+        CommandInputController preset = new() { AllowsCallsignPrefix = false };
+
+        console.UpdateSuggestions("XYZ F", "XYZ F".Length, [], Scheme);
+        preset.UpdateSuggestions("XYZ F", "XYZ F".Length, [], Scheme);
+
+        // The console reads XYZ as a callsign and offers verbs after it; a preset box has no callsign to read.
+        Assert.Contains(console.Suggestions, s => s.Kind == SuggestionKind.Command);
+        Assert.DoesNotContain(preset.Suggestions, s => s.Kind == SuggestionKind.Command);
+    }
+
+    [Fact]
+    public void NoCallsignPrefix_TargetIsTheSelectedAircraft()
+    {
+        CommandInputController controller = new() { AllowsCallsignPrefix = false };
+        var listed = new AircraftModel { Callsign = "UAL1", NavigationRoute = ["BRIXX"] };
+        var selected = new AircraftModel { Callsign = "N123", NavigationRoute = ["BDEGA"] };
+
+        controller.UpdateSuggestions("UAL1 DCT B", "UAL1 DCT B".Length, [listed], Scheme, selected);
+
+        var routeFixes = controller.Suggestions.Where(s => s.Kind == SuggestionKind.RouteFix).Select(s => s.Text).ToList();
+        Assert.Contains("BDEGA", routeFixes);
+        Assert.DoesNotContain("BRIXX", routeFixes);
+    }
+
+    [Fact]
     public void Follow_TrailingSpace_ShowsAllCallsigns()
     {
         CommandInputController controller = Controller();

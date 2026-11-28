@@ -1059,7 +1059,7 @@ public class ScenarioEditorWindowTests
             MainWindowHost.Pump();
 
             ItemsControl presetList = view.FindControl<ItemsControl>("PresetList")!;
-            TextBox command = presetList.GetVisualDescendants().OfType<TextBox>().Last(b => b.Name == "PresetCommandBox");
+            TextBox command = presetList.GetVisualDescendants().OfType<CommandSuggestBox>().Last(b => b.Name == "PresetCommandBox").Box;
             command.Focus();
             command.Text = "SQ 1200";
             MainWindowHost.Pump();
@@ -1072,6 +1072,54 @@ public class ScenarioEditorWindowTests
             Assert.Equal("SQ 1200", (string?)savedPreset["command"]);
             Assert.False(window.Editor.IsDirty);
             Assert.Equal("Edit preset command", window.Editor.Session!.UndoDescription);
+        }
+        finally
+        {
+            CloseNow(window);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task PresetCommandBox_FollowsAnEditedRoute()
+    {
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(), new CountingPrompts());
+        try
+        {
+            CommandSuggestBox box = await ShowAPresetBoxAsync(window);
+            ScenarioAircraftViewModel aircraft = window.Editor.Aircraft!;
+            EditRoute(aircraft, "SUNOL");
+            EditRoute(aircraft, "EBAYE");
+
+            Assert.Equal("EBAYE", box.SuggestionAircraft?.Route);
+            box.Box.Focus();
+            MainWindowHost.Pump();
+            window.KeyTextInput("DCT EB");
+            MainWindowHost.Pump();
+            Assert.Contains(box.Controller.Suggestions, s => (s.Kind == SuggestionKind.RouteFix) && (s.Text == "EBAYE"));
+
+            // A route still being typed (not committed, so the rows are not rebuilt) reaches the box too.
+            aircraft.FlightPlanRoute = "SUNOL";
+            MainWindowHost.Pump();
+            Assert.Equal("SUNOL", box.SuggestionAircraft?.Route);
+        }
+        finally
+        {
+            CloseNow(window);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task PresetCommandBox_FollowsAnEditedPrimaryAirport()
+    {
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(), new CountingPrompts());
+        try
+        {
+            CommandSuggestBox box = await ShowAPresetBoxAsync(window);
+
+            window.Editor.Aircraft!.PrimaryAirportId = "SJC";
+            MainWindowHost.Pump();
+
+            Assert.Equal("SJC", box.PrimaryAirportId);
         }
         finally
         {
@@ -2020,6 +2068,32 @@ public class ScenarioEditorWindowTests
     {
         await Task.Delay(Timeout.Infinite, ct);
         throw new OperationCanceledException(ct);
+    }
+
+    // Opens OAK, selects its first aircraft and adds a preset: the new preset row's command box.
+    private static async Task<CommandSuggestBox> ShowAPresetBoxAsync(ScenarioEditorWindow window)
+    {
+        await ShowAsync(window);
+        await OpenOakAsync(window);
+        ScenarioAircraftView view = ShowAircraftView(window);
+        window.Editor.Aircraft!.Selected = window.Editor.Aircraft.Rows[0];
+        MainWindowHost.Pump();
+        window.Editor.Aircraft.AddPresetCommand.Execute(null);
+        MainWindowHost.Pump();
+        ItemsControl presetList = view.FindControl<ItemsControl>("PresetList")!;
+        return presetList.GetVisualDescendants().OfType<CommandSuggestBox>().Last(b => b.Name == "PresetCommandBox");
+    }
+
+    // Types a route into the detail panel's route field and commits it, as its focus loss would.
+    private static void EditRoute(ScenarioAircraftViewModel aircraft, string route)
+    {
+        aircraft.FlightPlanRoute = route;
+        if (aircraft.CommitFlightPlanRouteCommand.CanExecute(null))
+        {
+            aircraft.CommitFlightPlanRouteCommand.Execute(null);
+        }
+
+        MainWindowHost.Pump();
     }
 
     private static async Task ShowAsync(ScenarioEditorWindow window)

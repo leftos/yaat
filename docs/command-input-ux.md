@@ -29,6 +29,7 @@ It also performs **one** server-bound mutation: `CallsignArgumentResolver.TryRew
 | `CallsignMatcher.cs` | Shared exact-then-substring matching with ambiguity detection. |
 | `CommandSignature.cs` (Yaat.Client.Services) | `SignaturePart` record (one rendered token of the hint; an AXAML `DataType` dependency). |
 | `Commands/CommandSignature.cs` (Yaat.Sim) | `CommandSignature` / `CommandSignatureSet` / `CommandParameter` records; the `CommandSignatureSet.FromDefinition` factory expands a `CommandDefinition`'s overloads. |
+| `Views/Authoring/CommandSuggestBox.axaml(.cs)` | The same autocomplete hosted in the Scenario Editor's preset-command and initialization-trigger boxes (see Scenario Editor command box). |
 | `CommandInputView.axaml.cs` | Key handling (Tab/Enter accept, Up/Down select-or-history, Escape, Alt+arrows) for suggestions and history, popup visibility gating. |
 | `SuggestionItem.cs` | Suggestion display model (text, kind, description) |
 
@@ -202,6 +203,16 @@ What it does:
 - **`CallsignMatcher.Match`** (`CallsignMatcher.cs:32`) resolves each token: exact → leave (already canonical); unique substring → rewrite; none → leave untouched (the server rejects at exec time, matching typo behavior); ambiguous → return an error message and abort the send.
 
 > A command whose parameter merely has a `callsign` `TypeHint` (e.g. `ACCEPT`) is **intentionally not** partial-resolved. The server's `FindAircraft` stays exact-match-only; partial resolution is a client convenience reserved for the allowlist.
+
+## Scenario Editor command box
+
+`CommandSuggestBox` (`Views/Authoring/`) is the command box of a Scenario Editor preset row and of an initialization trigger row: a `TextBox` with its own `CommandInputController` and a popup under the box, the signature line above the suggestion list. It is a second host of the console's pipeline, not a second suggester.
+
+- **No callsign prefix.** The controller is built with `AllowsCallsignPrefix = false`: the first token offers verbs and conditions only, never callsigns, a second token after an unknown first token gets no verb suggestions, and every suggestion reads the `selectedAircraft` argument as its aircraft. The `aircraft` list passed to `UpdateSuggestions` is empty.
+- **The preset's aircraft is the context.** `SuggestionAircraft` is built from the detail panel's fields (`ScenarioPresetRowViewModel.SuggestionAircraft`: callsign, type, departure, destination, route), so fix, procedure and approach suggestions come from that flight plan; `PrimaryAirportId` is the scenario's primary airport, for runways. A trigger row sets no aircraft.
+- **Keys** (a tunnel handler, before the views' own Enter commit): Tab accepts the highlighted suggestion and keeps the focus, and with nothing highlighted it is not handled, so focus moves on; Up/Down move the selection; Escape closes the popup; Enter closes the list and commits the typed text, never the suggestion. A click on an item accepts it and the box keeps the focus (the list and its items are not focusable). Loss of focus closes the popup.
+- **Accept suppression.** `Apply` sets the accepted text and caret under a guard, then calls `UpdateSuggestions` twice, which satisfies the two-event suppression of `AcceptSuggestion` however many events Avalonia raises.
+- **Commit.** The commit command rides in the box's `Tag`, so the views' existing Enter and focus-loss commit handlers treat it as any text field.
 
 ## Integration and threading
 

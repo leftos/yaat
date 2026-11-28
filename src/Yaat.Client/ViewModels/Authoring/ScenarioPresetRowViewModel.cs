@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Yaat.Client.Models;
 using Yaat.Sim.Scenarios;
 
 namespace Yaat.Client.ViewModels.Authoring;
@@ -56,6 +57,33 @@ public sealed partial class ScenarioPresetRowViewModel : ObservableObject
         private set => SetProperty(ref _index, value);
     }
 
+    /// <summary>
+    /// Gets the row's aircraft as the command box's suggestions read it (its flight plan feeds the fix, procedure and
+    /// approach suggestions), built from the detail panel's fields on each read.
+    /// </summary>
+    public AircraftModel SuggestionAircraft =>
+        new()
+        {
+            Callsign = _owner.Callsign,
+            AircraftType = _owner.AircraftType,
+            Departure = _owner.Departure,
+            Destination = _owner.Destination,
+            Route = _owner.FlightPlanRoute,
+        };
+
+    /// <summary>Gets the airport the command box's runway suggestions read: the scenario's primary airport.</summary>
+    public string? SuggestionAirportId => _owner.PrimaryAirportId;
+
+    /// <summary>
+    /// Announces <see cref="SuggestionAircraft"/> and <see cref="SuggestionAirportId"/> again, so the command box reads
+    /// the detail panel's fields as they are now.
+    /// </summary>
+    internal void RefreshSuggestionContext()
+    {
+        OnPropertyChanged(nameof(SuggestionAircraft));
+        OnPropertyChanged(nameof(SuggestionAirportId));
+    }
+
     /// <summary>Refreshes the row from its preset as the document holds it now, each error cleared.</summary>
     /// <param name="preset">The preset, the one with the row's <see cref="Id"/>.</param>
     /// <param name="index">The preset's index into the aircraft's presets.</param>
@@ -67,6 +95,7 @@ public sealed partial class ScenarioPresetRowViewModel : ObservableObject
         _count = count;
         LoadCommand(preset.Command);
         LoadOffset(preset.TimeOffset);
+        RefreshSuggestionContext();
         MoveUpCommand.NotifyCanExecuteChanged();
         MoveDownCommand.NotifyCanExecuteChanged();
     }
