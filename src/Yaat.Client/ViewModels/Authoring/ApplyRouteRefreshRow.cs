@@ -4,7 +4,7 @@ namespace Yaat.Client.ViewModels.Authoring;
 
 /// <summary>
 /// One aircraft in Refresh callsigns and routes' tick list: its callsign and route now and after the refresh, whether it is
-/// ticked (by default when it can be), and why it is left unchanged when it cannot be ticked.
+/// ticked (by default when it can be), why it is left unchanged when it cannot be ticked, and the warnings the refresh raised.
 /// </summary>
 /// <param name="aircraftId">The aircraft's document id.</param>
 /// <param name="callsign">The callsign now.</param>
@@ -39,6 +39,12 @@ public sealed partial class ApplyRouteRefreshRow(
 
     /// <summary>Gets why the aircraft is left unchanged; null when the refresh changes it.</summary>
     public string? Reason { get; } = reason;
+
+    /// <summary>Gets the refresh's warnings about the aircraft, in the stamp's order; empty on a greyed row, whose reason says why it is left unchanged.</summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+
+    /// <summary>Gets a value indicating whether the row lists any warnings.</summary>
+    public bool HasWarnings => Warnings.Count > 0;
 
     /// <summary>Gets a value indicating whether the row can be ticked: only an aircraft the refresh changes.</summary>
     public bool CanTick => Reason is null;

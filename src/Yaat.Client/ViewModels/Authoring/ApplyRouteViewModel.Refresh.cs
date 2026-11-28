@@ -190,8 +190,15 @@ public sealed partial class ApplyRouteViewModel
             after?.AircraftId ?? stamp.AircraftId,
             (before?.FlightPlan?.Route ?? "", after?.FlightPlan?.Route ?? ""),
             stamp.Reason
-        );
+        )
+        {
+            Warnings = WarningsFor(stamp),
+        };
     }
+
+    // The row's warnings: its stamp's when the refresh changes the aircraft; none on a greyed row, whose reason says why not.
+    private static IReadOnlyList<string> WarningsFor(RefreshStamp stamp) =>
+        ((stamp.Reason is null) && (stamp.Result is { } result)) ? [.. result.Warnings] : [];
 
     private void ClearRefresh()
     {

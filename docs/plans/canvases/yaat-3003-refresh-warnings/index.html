@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>YAAT-3003 / YAAT-3014 Refresh warnings and empty Checks badge</title>
+<style>*{box-sizing:border-box}
+body{margin:0;padding:24px 28px 40px;background:#121212;color:#E6E6E6;font-family:Inter,"Segoe UI",system-ui,sans-serif;font-size:12px}
+section.q{margin-bottom:44px}
+header.q{margin-bottom:16px;max-width:1400px}
+header.q h1{font-size:18px;font-weight:600;margin:0 0 6px;color:#fff}
+header.q p{margin:0;color:#B0B0B0;font-size:13px;line-height:1.45}
+.lanes{display:flex;gap:30px;align-items:flex-start}
+.lane{flex:none}
+.lane-h{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:14px;font-weight:600;color:#fff}
+.lane-h .tag{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:11px;background:#0A6CC4;color:#fff;font-size:12px}
+.lane-h .tag.ref{background:#3A3A3A;width:auto;padding:0 8px}
+.caption{margin-top:10px;font-size:13px;line-height:1.45;color:#CFCFCF}
+.win{background:#1F1F1F;border:1px solid #3D3D3D;border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.55);overflow:hidden;position:relative}
+.titlebar{height:30px;background:#2B2B2B;display:flex;align-items:center;padding:0 0 0 10px;gap:8px;border-bottom:1px solid #333}
+.titlebar .ico{width:14px;height:14px;border-radius:3px;background:linear-gradient(135deg,#3F86CC,#1C2D3C)}
+.titlebar .t{flex:1;font-size:12px;color:#DDD}
+.titlebar .wc{display:flex}
+.titlebar .wc span{width:40px;height:30px;display:flex;align-items:center;justify-content:center;color:#AAA;font-size:11px}
+.btn{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;min-height:24px;border-radius:4px;background:#2D2D2D;border:1px solid #3A3A3A;color:#F0F0F0;font-size:12px;white-space:nowrap}
+.btn.accent{background:#0A6CC4;border-color:#1A7AD4;color:#fff}
+.btn.sm{padding:1px 8px;font-size:11px;min-height:20px}
+.mono{font-family:"JetBrains Mono",Consolas,"Cascadia Mono",monospace}
+.cb{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#EEE}
+.cb i{width:16px;height:16px;border-radius:3px;border:1px solid #9A9A9A;background:#1B1B1B;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;color:#fff;flex:none}
+.cb.on i{background:#0A6CC4;border-color:#0A6CC4}
+.cb.on i::before{content:"✓"}
+.cb.dis{color:#777}.cb.dis i{border-color:#555;background:#202020}
+.lbl{color:#B0B0B0;font-size:11px}
+.warning{color:#E0A33A;font-size:12px;line-height:1.35}
+.listbox{border:1px solid #3A3A3A;border-radius:4px;background:#1B1B1B;padding:2px;overflow:hidden}
+.li{display:flex;gap:6px;align-items:center;min-height:24px;padding:0 8px;border-radius:4px;position:relative;font-size:12px}
+.li.sel{background:#333}
+.li.sel::before{content:"";position:absolute;left:1px;top:6px;bottom:6px;width:3px;border-radius:2px;background:#1A7AD4}
+.section-t{font-size:12px;font-weight:600;color:#fff;margin:10px 0 4px}
+.title14{font-size:14px;font-weight:700;color:#fff}
+.arw{padding:12px;display:flex;flex-direction:column;gap:4px}
+.modes{display:flex;margin-bottom:6px}
+.modes .tg{border-radius:0}.modes .tg:first-child{border-radius:4px 0 0 4px}.modes .tg:last-child{border-radius:0 4px 4px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rowsb{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.hstack{display:flex;gap:12px}
+.rhead,.rrow{display:grid;grid-template-columns:28px 92px 1fr;align-items:start}
+.rrow{margin:4px 0}
+.rrow.skipped{opacity:.5}
+.rcs{font-weight:600;color:#fff;padding-top:1px}
+.rtx{display:flex;flex-direction:column;gap:1px;min-width:0}
+.v{font-size:11.5px;color:#F0F0F0;overflow-wrap:anywhere}
+.reason{font-style:italic;line-height:1.35}
+.rw{display:flex;gap:5px;align-items:flex-start;margin-top:2px}
+.rw .ic{flex:none;margin-top:1px}
+.wlist{display:flex;flex-direction:column;gap:2px}
+.exp{margin-top:12px;min-height:34px;display:flex;align-items:center;gap:10px;padding:0 10px;background:#232323;border:1px solid #3D3D3D;border-radius:4px;color:#fff}
+.chev{width:6px;height:6px;border-right:1.5px solid #B0B0B0;border-bottom:1.5px solid #B0B0B0;transform:rotate(-45deg)}
+.footer{display:flex;justify-content:flex-end;gap:6px;margin-top:10px}
+.panefade{height:46px;background:linear-gradient(#1F1F1F,#1C1C1C);display:flex;align-items:center;justify-content:center;border-top:1px solid #2C2C2C}
+.panefade .lbl{color:#555}
+.statusbar{background:#242424;border-top:1px solid #3D3D3D;padding:4px 10px;min-height:24px;display:flex;align-items:center;gap:10px;color:#B0B0B0;font-size:11px}
+.sev{display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;border-radius:3px;padding:0 5px;height:16px;flex:none;letter-spacing:.2px}
+.sev.e{background:#3A1F1F;color:#FF8A8A;border:1px solid #6A3434}
+.sev.w{background:#33291A;color:#E0A33A;border:1px solid #5E4A25}
+.sev.i{background:#22282F;color:#9FB2C6;border:1px solid #3E4B58}
+.badgebtn{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:1px 8px;border-radius:4px;background:#2F2F2F;border:1px solid #4A4A4A;color:#EEE}
+.badgebtn b{font-weight:600}
+.badgebtn.muted{background:#262626;border-color:#353535;color:#8A8A8A}
+.badgebtn.muted b{font-weight:500}
+.badgebtn .np{color:#8A8A8A}
+.badgebtn.zero .sev{opacity:.5}
+.sbw{zoom:1.5}
+.empty-note{margin-left:auto;color:#4A4A4A;font-style:italic;border:1px dashed #333;border-radius:4px;padding:0 6px}
+</style></head>
+<body>
+<section class="q">
+<header class="q"><h1>YAAT-3003 · How does Refresh mode show each aircraft's warnings?</h1><p>Refresh 4 aircraft: SKW5562 is greyed with the Error: that keeps it unchanged (as today), QXE2214 carries one warning and AAL1172 two, SWA1834 none; today the three non-error warnings are dropped and shown nowhere.</p></header>
+<div class="lanes">
+<div class="lane"><div class="lane-h"><span class="tag">A</span>On the row: warning icon and text under the row's lines</div><div class="win" style="width:660px">
+<div class="titlebar"><span class="ico"></span><span class="t">Apply Route</span><span class="wc"><span>&#x2014;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="arw">
+ <div class="modes"><span class="btn tg">Apply to this aircraft</span><span class="btn tg accent">Refresh the selection (4)</span></div>
+ <div class="title14">Refresh 4 aircraft</div>
+ <div class="two">
+  <div><div class="section-t">Route</div>
+   <div class="rowsb"><span class="cb"><i></i>All ARTCCs</span><span class="btn sm">Find Route…</span></div>
+   <div class="listbox" style="height:92px"><div class="li sel">KLAS-KSFO jets <span class="lbl">ZOA</span></div><div class="li">KLAS-KOAK jets <span class="lbl">ZOA</span></div><div class="li">KPHX-KSFO <span class="lbl">ZOA</span></div></div></div>
+  <div><div class="section-t">Profile</div>
+   <div class="listbox" style="height:120px"><div class="li sel">SFO arrivals (mixed fleet)</div><div class="li">SFO arrivals (heavies)</div><div class="li">OAK departures</div></div></div>
+ </div>
+ <span class="btn" style="margin-top:8px;align-self:flex-start">Preview</span>
+ <div class="section-t">Changes</div>
+ <div class="hstack"><span class="cb on"><i></i>Callsigns</span><span class="cb on"><i></i>Routes</span></div>
+ <div class="rhead"><span></span><span class="lbl">Aircraft</span><span class="lbl">Callsign · Route (now → after Refresh)</span></div>
+ <div class="rrow">
+  <span class="cb on"><i></i></span>
+  <span class="rcs">SWA1834</span>
+  <div class="rtx"><div class="mono v">SWA1834 → SWA2617</div><div class="mono v">DVC J92 OAL DYAMD5 → TRALR6 DVC J92 OAL INYOE DYAMD5</div></div>
+</div><div class="rrow">
+  <span class="cb on"><i></i></span>
+  <span class="rcs">QXE2214</span>
+  <div class="rtx"><div class="mono v">QXE2214 → QXE2390</div><div class="mono v">BTY OAL INYOE DYAMD5 → TRALR6 DVC J92 OAL INYOE DYAMD5</div><div class="rw"><svg class="ic" viewBox="0 0 16 16" width="14" height="14"><path d="M8,2 L14.5,13.5 L1.5,13.5 Z M8,6.5 V10 M8,11.3 V12.3" fill="none" stroke="#E0A33A" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="warning">Cruise 35000 ft is above the DH8D ceiling of 27000 ft</span></div></div>
+</div><div class="rrow">
+  <span class="cb on"><i></i></span>
+  <span class="rcs">AAL1172</span>
+  <div class="rtx"><div class="mono v">AAL1172 → AAL0988</div><div class="mono v">EED J6 PMD AVE SERFR4 → BXK J4 IPL J1 LAKER DYAMD5</div><div class="rw"><svg class="ic" viewBox="0 0 16 16" width="14" height="14"><path d="M8,2 L14.5,13.5 L1.5,13.5 Z M8,6.5 V10 M8,11.3 V12.3" fill="none" stroke="#E0A33A" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="warning">LAKER joins STAR DYAMD5 mid-procedure</span></div><div class="rw"><svg class="ic" viewBox="0 0 16 16" width="14" height="14"><path d="M8,2 L14.5,13.5 L1.5,13.5 Z M8,6.5 V10 M8,11.3 V12.3" fill="none" stroke="#E0A33A" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="warning">IFR cruise 35000 ft does not fit magnetic course 286 (7110.65 §4-5-2; 14 CFR 91.179)</span></div></div>
+</div><div class="rrow skipped">
+  <span class="cb dis"><i></i></span>
+  <span class="rcs">SKW5562</span>
+  <div class="rtx"><div class="mono v">SKW5562</div><div class="mono v">SLI V23 AVE SERFR3</div><div class="lbl reason">Error: STAR SERFR4 (alias of SERFR3) is not in navdata; the route keeps its old text</div></div>
+</div>
+
+ <div class="exp"><span class="chev"></span>Profiles</div>
+ <div class="footer"><span class="btn accent">Refresh</span><span class="btn">Cancel</span></div>
+</div></div>
+<div class="caption" style="width:660px">Each ticked row lists its own warnings under its callsign and route lines, one amber triangle per warning, stacked. The greyed row keeps only its Error: reason.</div></div>
+<div class="lane"><div class="lane-h"><span class="tag">B</span>A Warnings list under the tick list</div><div class="win" style="width:660px">
+<div class="titlebar"><span class="ico"></span><span class="t">Apply Route</span><span class="wc"><span>&#x2014;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="arw">
+ <div class="modes"><span class="btn tg">Apply to this aircraft</span><span class="btn tg accent">Refresh the selection (4)</span></div>
+ <div class="title14">Refresh 4 aircraft</div>
+ <div class="two">
+  <div><div class="section-t">Route</div>
+   <div class="rowsb"><span class="cb"><i></i>All ARTCCs</span><span class="btn sm">Find Route…</span></div>
+   <div class="listbox" style="height:92px"><div class="li sel">KLAS-KSFO jets <span class="lbl">ZOA</span></div><div class="li">KLAS-KOAK jets <span class="lbl">ZOA</span></div><div class="li">KPHX-KSFO <span class="lbl">ZOA</span></div></div></div>
+  <div><div class="section-t">Profile</div>
+   <div class="listbox" style="height:120px"><div class="li sel">SFO arrivals (mixed fleet)</div><div class="li">SFO arrivals (heavies)</div><div class="li">OAK departures</div></div></div>
+ </div>
+ <span class="btn" style="margin-top:8px;align-self:flex-start">Preview</span>
+ <div class="section-t">Changes</div>
+ <div class="hstack"><span class="cb on"><i></i>Callsigns</span><span class="cb on"><i></i>Routes</span></div>
+ <div class="rhead"><span></span><span class="lbl">Aircraft</span><span class="lbl">Callsign · Route (now → after Refresh)</span></div>
+ <div class="rrow">
+  <span class="cb on"><i></i></span>
+  <span class="rcs">SWA1834</span>
+  <div class="rtx"><div class="mono v">SWA1834 → SWA2617</div><div class="mono v">DVC J92 OAL DYAMD5 → TRALR6 DVC J92 OAL INYOE DYAMD5</div></div>
+</div><div class="rrow">
+  <span class="cb on"><i></i></span>
+  <span class="rcs">QXE2214</span>
+  <div class="rtx"><div class="mono v">QXE2214 → QXE2390</div><div class="mono v">BTY OAL INYOE DYAMD5 → TRALR6 DVC J92 OAL INYOE DYAMD5</div></div>
+</div><div class="rrow">
+  <span class="cb on"><i></i></span>
+  <span class="rcs">AAL1172</span>
+  <div class="rtx"><div class="mono v">AAL1172 → AAL0988</div><div class="mono v">EED J6 PMD AVE SERFR4 → BXK J4 IPL J1 LAKER DYAMD5</div></div>
+</div><div class="rrow skipped">
+  <span class="cb dis"><i></i></span>
+  <span class="rcs">SKW5562</span>
+  <div class="rtx"><div class="mono v">SKW5562</div><div class="mono v">SLI V23 AVE SERFR3</div><div class="lbl reason">Error: STAR SERFR4 (alias of SERFR3) is not in navdata; the route keeps its old text</div></div>
+</div>
+ <div class="section-t">Warnings</div><div class="wlist"><div class="warning">QXE2214: Cruise 35000 ft is above the DH8D ceiling of 27000 ft</div><div class="warning">AAL1172: LAKER joins STAR DYAMD5 mid-procedure</div><div class="warning">AAL1172: IFR cruise 35000 ft does not fit magnetic course 286 (7110.65 §4-5-2; 14 CFR 91.179)</div></div>
+ <div class="exp"><span class="chev"></span>Profiles</div>
+ <div class="footer"><span class="btn accent">Refresh</span><span class="btn">Cancel</span></div>
+</div></div>
+<div class="caption" style="width:660px">The rows are as today. A "Warnings" list under the tick list gives one line per warning, "CALLSIGN: text", in Apply mode's warning-list style; the Error: stays as the greyed row's reason only.</div></div>
+</div>
+</section>
+<section class="q">
+<header class="q"><h1>YAAT-3014 · What does the status-bar Checks badge show when the scenario has no findings?</h1><p>The reference strip is the owner-approved lane C badge for a scenario with findings (1 error, 3 warnings, 1 info); each lane below is the same status bar for a scenario with none. The strips are drawn at 150% for legibility.</p></header>
+<div class="lanes" style="margin-bottom:14px">
+<div class="lane"><div class="lane-h"><span class="tag ref">Reference</span>With findings (lane C, approved)</div><div class="win sbw" style="width:290px"><div class="panefade"><span class="lbl">… General · Aircraft tab content …</span></div><div class="statusbar"><span>Local copy · saved 14:02</span><span class="badgebtn"><span class="sev e">1</span><span class="sev w">3</span><span class="sev i">1</span><b>Checks</b></span></div></div></div>
+</div>
+<div class="lanes">
+<div class="lane"><div class="lane-h"><span class="tag">A</span>Hidden</div><div class="win sbw" style="width:290px"><div class="panefade"><span class="lbl">… General · Aircraft tab content …</span></div><div class="statusbar"><span>Local copy · saved 14:02</span></div></div>
+<div class="caption" style="width:435px">The badge is gone; the status bar shows only its usual text and nothing where the badge was.</div></div>
+<div class="lane"><div class="lane-h"><span class="tag">B</span>Muted, "No problems"</div><div class="win sbw" style="width:290px"><div class="panefade"><span class="lbl">… General · Aircraft tab content …</span></div><div class="statusbar"><span>Local copy · saved 14:02</span><span class="badgebtn muted"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M3,8.5 L6.5,12 L13,4.5" fill="none" stroke="#63B97D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Checks</b><span class="np">No problems</span></span></div></div>
+<div class="caption" style="width:435px">The badge stays, muted: a small check mark, "Checks" and "No problems".</div></div>
+<div class="lane"><div class="lane-h"><span class="tag">C</span>Muted zero counts</div><div class="win sbw" style="width:290px"><div class="panefade"><span class="lbl">… General · Aircraft tab content …</span></div><div class="statusbar"><span>Local copy · saved 14:02</span><span class="badgebtn muted zero"><span class="sev e">0</span><span class="sev w">0</span><span class="sev i">0</span><b>Checks</b></span></div></div>
+<div class="caption" style="width:435px">The badge stays with "0 0 0" in the error, warning and info colours, muted.</div></div>
+</div>
+</section>
+</body></html>

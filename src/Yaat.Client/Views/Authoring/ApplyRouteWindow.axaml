@@ -49,6 +49,11 @@
     <Style Selector="Grid.skipped">
       <Setter Property="Opacity" Value="0.5" />
     </Style>
+    <Style Selector="Path.icon">
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="StrokeThickness" Value="1.4" />
+    </Style>
     <Style Selector="TextBlock.status">
       <Setter Property="Foreground" Value="#7FD17F" />
     </Style>
@@ -197,6 +202,22 @@
                   <StackPanel Grid.Column="2" Spacing="1">
                     <TextBlock Classes="value" Text="{Binding CallsignText}" />
                     <TextBlock Classes="value" Text="{Binding RouteText}" />
+                    <ItemsControl x:Name="RowWarningList" ItemsSource="{Binding Warnings}" IsVisible="{Binding HasWarnings}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5" Margin="0,2,0,0">
+                            <Viewbox Width="14" Height="14" VerticalAlignment="Top" Margin="0,1,0,0">
+                              <Path
+                                Classes="icon"
+                                Data="{x:Static local:ScenarioEditorIcons.Warning}"
+                                Stroke="{x:Static local:ScenarioEditorIcons.Amber}"
+                              />
+                            </Viewbox>
+                            <TextBlock Grid.Column="1" Classes="warning" FontSize="11" Text="{Binding}" />
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <TextBlock
                       x:Name="RowReasonText"
                       Classes="label"

@@ -82,7 +82,10 @@ public sealed class ApplyRouteRefreshTests : IDisposable
         (ScenarioEditSession session, ScenarioAircraftViewModel aircraft) = OpenCorpus();
         StampProfile profile = Pools();
         string before = session.Document.Write();
-        ScenarioAircraft[] expected = ExpectedBatch(session, Picked, profile, StampScope.Whole | StampScope.RequireFreeCallsign);
+        ScenarioAircraft[] expected =
+        [
+            .. ExpectedBatch(session, Picked, profile, StampScope.Whole | StampScope.RequireFreeCallsign, "SFO MOD").Select(r => r.Aircraft),
+        ];
         using ApplyRouteViewModel vm = RefreshVm(aircraft, profile, Picked, "SFO MOD");
         vm.Preview();
         string[] shown = [.. vm.RefreshRows.Select(r => r.CallsignAfter)];
@@ -177,7 +180,10 @@ public sealed class ApplyRouteRefreshTests : IDisposable
         (ScenarioEditSession session, ScenarioAircraftViewModel aircraft) = OpenCorpus();
         int[] many = [.. Enumerable.Range(0, 40)];
         StampProfile profile = Pools() with { HeavyOnly = false };
-        ScenarioAircraft[] expected = ExpectedBatch(session, many, profile, StampScope.Whole | StampScope.RequireFreeCallsign);
+        ScenarioAircraft[] expected =
+        [
+            .. ExpectedBatch(session, many, profile, StampScope.Whole | StampScope.RequireFreeCallsign, "SFO MOD").Select(r => r.Aircraft),
+        ];
         using ApplyRouteViewModel vm = RefreshVm(aircraft, profile, many, "SFO MOD");
         vm.Preview();
 
@@ -270,6 +276,63 @@ public sealed class ApplyRouteRefreshTests : IDisposable
 
         Assert.All(vm.RefreshRows, r => Assert.StartsWith("Error:", r.Reason, StringComparison.Ordinal));
         Assert.All(vm.RefreshRows, r => Assert.False(r.IsTicked));
+    }
+
+    [Fact]
+    public void RefreshRow_CarriesTheStampsNonErrorWarnings()
+    {
+        (ScenarioEditSession session, ScenarioAircraftViewModel aircraft) = OpenCorpus();
+        StampProfile profile = Queues();
+        string[][] expected =
+        [
+            .. ExpectedBatch(session, Picked, profile, StampScope.Whole | StampScope.RequireFreeCallsign, "MOD SFO").Select(NonErrorWarnings),
+        ];
+        using ApplyRouteViewModel vm = RefreshVm(aircraft, profile, Picked, "MOD SFO");
+
+        vm.Preview();
+
+        Assert.Equal(expected, vm.RefreshRows.Select(r => r.Warnings.ToArray()));
+        Assert.Contains(vm.RefreshRows[0].Warnings, w => w.Contains("is above the DH8D ceiling", StringComparison.Ordinal));
+        Assert.All(vm.RefreshRows, r => Assert.DoesNotContain(r.Warnings, w => w.StartsWith("Error:", StringComparison.Ordinal)));
+        Assert.All(vm.RefreshRows, r => Assert.True(r.HasWarnings));
+    }
+
+    [Fact]
+    public void RefreshRow_WithAnError_CarriesNoWarnings()
+    {
+        (_, ScenarioAircraftViewModel aircraft) = OpenCorpus();
+        StampProfile profile = Pools() with { StarAliases = [new StarAlias("QQZZY1", "QQZZX7")] };
+        using ApplyRouteViewModel vm = RefreshVm(aircraft, profile, Picked, "LAX QQZZY1");
+
+        vm.Preview();
+
+        Assert.All(vm.RefreshRows, r => Assert.StartsWith("Error:", r.Reason, StringComparison.Ordinal));
+        Assert.All(vm.RefreshRows, r => Assert.Empty(r.Warnings));
+        Assert.All(vm.RefreshRows, r => Assert.False(r.HasWarnings));
+    }
+
+    [Fact]
+    public void RefreshRow_GreyedBySkipReason_CarriesNoWarnings()
+    {
+        (ScenarioEditSession session, ScenarioAircraftViewModel aircraft) = OpenCorpus();
+        // A profile that writes nothing but names a blank pool entry, so the stamp warns without changing the aircraft.
+        StampProfile profile = new()
+        {
+            Id = "quiet",
+            Name = "Quiet",
+            Pools = new StampPools { AircraftTypes = ["A320", " "] },
+        };
+        using ApplyRouteViewModel vm = RefreshVm(aircraft, profile, [0], "SFO MOD");
+        vm.RefreshCallsigns = false;
+        StampResult stamp = Assert.Single(ExpectedBatch(session, [0], profile, StampScope.Routes, "SFO MOD"));
+
+        vm.Preview();
+
+        Assert.Contains(stamp.Warnings, w => w.Contains("blank entry", StringComparison.Ordinal));
+        Assert.Equal("Left unchanged: nothing to change.", vm.RefreshRows[0].Reason);
+        Assert.False(vm.RefreshRows[0].CanTick);
+        Assert.Empty(vm.RefreshRows[0].Warnings);
+        Assert.False(vm.RefreshRows[0].HasWarnings);
     }
 
     [Fact]
@@ -408,17 +471,25 @@ public sealed class ApplyRouteRefreshTests : IDisposable
             Pools = new StampPools { AircraftTypes = ["A320"], CallsignPrefixes = ["TST"] },
         };
 
+    // Two pools of the real Dash 8-400 (a sibling of the Dash 8-300, ceiling 25000 ft), so every refresh at the corpus's
+    // cruises raises the ceiling warning and the route still changes, at a westbound course the cruise fits.
+    private static StampProfile Queues() =>
+        Pools() with
+        {
+            Pools = new StampPools { AircraftTypes = ["DH8D"], CallsignPrefixes = ["TST"] },
+        };
+
     private static string Json(ScenarioAircraft aircraft) => JsonSerializer.Serialize(aircraft);
 
-    // What a refresh makes of the aircraft at the indexes, in order, each with its seeds drawn from the services' source and
-    // every other aircraft's callsign and each earlier one's new callsign taken.
-    private static ScenarioAircraft[] ExpectedBatch(ScenarioEditSession session, int[] indexes, StampProfile profile, StampScope scope)
+    // What a refresh makes of the aircraft at the indexes with the route, in order, each with its seeds drawn from the
+    // services' source and every other aircraft's callsign and each earlier one's new callsign taken.
+    private static StampResult[] ExpectedBatch(ScenarioEditSession session, int[] indexes, StampProfile profile, StampScope scope, string route)
     {
         List<ScenarioAircraft> all = session.Document.Scenario.Aircraft;
         var random = new Random(Seed);
         (int Pool, int Id)[] seeds = [.. indexes.Select(_ => (random.Next(), random.Next()))];
         var batch = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var results = new List<ScenarioAircraft>();
+        var results = new List<StampResult>();
         for (int k = 0; k < indexes.Length; k++)
         {
             int index = indexes[k];
@@ -431,13 +502,17 @@ public sealed class ApplyRouteRefreshTests : IDisposable
                 taken,
                 MagneticDeclination.EvaluationDateUtc
             );
-            ScenarioAircraft stamped = RouteStamp.Apply(all[index], new StampRoute("found", "SFO MOD", []), profile, context, scope).Aircraft;
-            batch.Add(stamped.AircraftId);
-            results.Add(stamped);
+            StampResult result = RouteStamp.Apply(all[index], new StampRoute("found", route, []), profile, context, scope);
+            batch.Add(result.Aircraft.AircraftId);
+            results.Add(result);
         }
 
         return [.. results];
     }
+
+    // A stamp's warnings without an Error: line, which is the row's reason instead.
+    private static string[] NonErrorWarnings(StampResult result) =>
+        [.. result.Warnings.Where(w => !w.StartsWith(ApplyRouteViewModel.ErrorPrefix, StringComparison.Ordinal))];
 
     private static void SelectMany(ScenarioAircraftViewModel aircraft, int[] indexes)
     {

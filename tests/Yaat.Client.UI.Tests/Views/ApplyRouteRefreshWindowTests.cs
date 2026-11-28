@@ -125,10 +125,7 @@ public sealed class ApplyRouteRefreshWindowTests : IDisposable
             Press(window, "PreviewButton");
 
             ItemsControl list = window.FindControl<ItemsControl>("RefreshList")!;
-            Grid[] rows =
-            [
-                .. list.GetVisualDescendants().OfType<Grid>().Where(g => g.DataContext is ApplyRouteRefreshRow && g.ColumnDefinitions.Count == 3),
-            ];
+            Grid[] rows = RowGrids(list);
             Assert.Equal(3, rows.Length);
             Grid skipped = rows[0];
             Assert.Contains("skipped", skipped.Classes);
@@ -203,6 +200,86 @@ public sealed class ApplyRouteRefreshWindowTests : IDisposable
             Assert.False(vm.IsRefreshMode);
             Assert.Equal("Apply", window.FindControl<Button>("ApplyButton")!.Content);
             Assert.True(window.FindControl<ItemsControl>("PreviewList")!.IsEffectivelyVisible);
+        }
+        finally
+        {
+            CloseAll(editor);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task RefreshRow_ShowsEachWarningUnderItsLines()
+    {
+        StampProfile profile = SaveProfile(Queues());
+        SavedRoute route = SaveRoute(Zoa, RoutePoint.AtFix("MOD"), RoutePoint.AtFix("SFO"));
+        ScenarioEditorWindow editor = NewEditorWindow(OakStore());
+        try
+        {
+            await OpenWithSelectedAsync(editor, 3);
+            ScenarioAircraftViewModel aircraft = editor.Editor.Aircraft!;
+            aircraft.SetSelectedIds([aircraft.Rows[3].Id, aircraft.Rows[4].Id]);
+            MainWindowHost.Pump();
+            ApplyRouteWindow window = OpenFromTools(editor);
+            ApplyRouteViewModel vm = Assert.IsType<ApplyRouteViewModel>(window.DataContext);
+            vm.IsRefreshMode = true;
+            MainWindowHost.Pump();
+            Pick(window, vm, profile, route);
+
+            Press(window, "PreviewButton");
+
+            Grid[] rows = RowGrids(window.FindControl<ItemsControl>("RefreshList")!);
+            Assert.Equal(2, rows.Length);
+            foreach (Grid row in rows)
+            {
+                ApplyRouteRefreshRow model = Assert.IsType<ApplyRouteRefreshRow>(row.DataContext);
+                Assert.NotEmpty(model.Warnings);
+                TextBlock[] lines = WarningLines(row);
+                Assert.Equal(model.Warnings, lines.Select(t => t.Text ?? ""));
+                TextBlock routeLine = row.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == model.RouteText);
+                double routeBottom = routeLine.TranslatePoint(new Point(0, routeLine.Bounds.Height), row)!.Value.Y;
+                Assert.All(lines, line => Assert.True(line.TranslatePoint(default, row)!.Value.Y >= routeBottom));
+                Assert.Equal(
+                    model.Warnings.Count,
+                    row.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Count(p => (p.DataContext is string) && p.IsEffectivelyVisible)
+                );
+            }
+        }
+        finally
+        {
+            CloseAll(editor);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task RefreshRow_WithoutWarnings_ShowsNoWarningLines()
+    {
+        StampProfile profile = SaveProfile(RouteAndRemarks("Everyone"));
+        SavedRoute route = SaveRoute(Zoa, RoutePoint.AtFix("SFO"), RoutePoint.AtFix("MOD"));
+        ScenarioEditorWindow editor = NewEditorWindow(OakStore());
+        try
+        {
+            await OpenWithSelectedAsync(editor, 7);
+            ScenarioAircraftViewModel aircraft = editor.Editor.Aircraft!;
+            aircraft.SetSelectedIds([aircraft.Rows[7].Id, aircraft.Rows[8].Id]);
+            MainWindowHost.Pump();
+            ApplyRouteWindow window = OpenFromTools(editor);
+            ApplyRouteViewModel vm = Assert.IsType<ApplyRouteViewModel>(window.DataContext);
+            vm.IsRefreshMode = true;
+            MainWindowHost.Pump();
+            vm.RefreshCallsigns = false;
+            MainWindowHost.Pump();
+            Pick(window, vm, profile, route);
+
+            Press(window, "PreviewButton");
+
+            Grid[] rows = RowGrids(window.FindControl<ItemsControl>("RefreshList")!);
+            Assert.Equal(2, rows.Length);
+            Assert.All(rows, row => Assert.Empty(Assert.IsType<ApplyRouteRefreshRow>(row.DataContext).Warnings));
+            Assert.All(rows, row => Assert.Empty(WarningLines(row)));
+            Assert.All(
+                rows,
+                row => Assert.DoesNotContain(row.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>(), p => p.DataContext is string)
+            );
         }
         finally
         {
@@ -294,6 +371,27 @@ public sealed class ApplyRouteRefreshWindowTests : IDisposable
         window.MouseUp(at, MouseButton.Left, modifiers);
         MainWindowHost.Pump();
     }
+
+    // A profile re-rolling the type to the real DH8D (a sibling of the Dash 8-300, ceiling 25000 ft) and a callsign, so
+    // each aircraft carries the ceiling warning at the scenario's cruises, and one of the two also breaks the direction rule.
+    private static StampProfile Queues() =>
+        RouteAndRemarks("Queues") with
+        {
+            Pools = new StampPools { AircraftTypes = ["DH8D"], CallsignPrefixes = ["QXE"] },
+        };
+
+    // The tick list's realized rows, top to bottom.
+    private static Grid[] RowGrids(ItemsControl list) =>
+        [
+            .. list.GetVisualDescendants()
+                .OfType<Grid>()
+                .Where(g => (g.DataContext is ApplyRouteRefreshRow) && (g.ColumnDefinitions.Count == 3))
+                .OrderBy(g => g.TranslatePoint(default, list)!.Value.Y),
+        ];
+
+    // A row's visible warning lines: the TextBlocks bound to one warning string each.
+    private static TextBlock[] WarningLines(Grid row) =>
+        [.. row.GetVisualDescendants().OfType<TextBlock>().Where(t => (t.DataContext is string) && t.IsEffectivelyVisible)];
 
     // The route written to the plan, and remarks the OAK aircraft do not have, so a stamp always changes something.
     private static StampProfile RouteAndRemarks(string name) =>
