@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Sim.Authoring;
@@ -54,6 +55,88 @@ public sealed class ScenarioBrowserImportCompareTests : IDisposable
         Assert.Equal([ScenarioIdConflict.WorkingCopy, ScenarioIdConflict.WorkingCopy], _fx.Prompts.ConflictsAsked.Select(q => q.Conflict));
         Assert.Equal(merged, afterApply);
         Assert.Equal(theirs, _fx.Store.ReadWorkingCopyText(Zoa, "L1"));
+    }
+
+    [Fact]
+    public async Task CompareThenSkip_TheirNullTimeOffset_IsRepairedInTheAppliedCopy_AndNoticed()
+    {
+        _fx.AddCopy("L1", "Lima");
+        string theirs = ScenarioEditorFixture.ScenarioJson(
+            "L1",
+            "Lima",
+            "\"aircraft\": [{\"id\": \"ac1\", \"presetCommands\": [{\"id\": \"p1\", \"command\": \"FH 010\", \"timeOffset\": null}]}]"
+        );
+        _fx.Prompts.ImportFiles = [_fx.WriteImportFile("lima.json", theirs)];
+        _fx.Prompts.ImportAnswers.Enqueue(Compare);
+        _fx.Prompts.ImportAnswers.Enqueue(Skip);
+        JsonNode? applied = null;
+        _fx.Prompts.Merge = async request =>
+        {
+            await request.Write(theirs);
+            applied = JsonNode.Parse(_fx.Store.ReadWorkingCopyText(Zoa, "L1"))!;
+            return new ScenarioMergeResult(theirs, []);
+        };
+        ScenarioBrowserViewModel browser = await Browser();
+
+        await Import(browser);
+
+        Assert.NotNull(applied);
+        Assert.Equal(0, applied["aircraft"]![0]!["presetCommands"]![0]!["timeOffset"]!.GetValue<int>());
+        string notice = Assert.Single(browser.Notices, n => n.Contains("empty number", StringComparison.Ordinal));
+        Assert.Equal("Lima: merged; fixed 1 empty number YAAT could not read.", notice);
+        Assert.DoesNotContain(browser.Notices, n => n.StartsWith("Lima: imported", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task CompareApplyThenKeepId_OverAWorkingCopy_NoticesMergedAndImported()
+    {
+        _fx.AddCopy("L1", "Lima");
+        string theirs = ScenarioEditorFixture.ScenarioJson(
+            "L1",
+            "Lima",
+            "\"aircraft\": [{\"id\": \"ac1\", \"presetCommands\": [{\"id\": \"p1\", \"command\": \"FH 010\", \"timeOffset\": null}]}]"
+        );
+        _fx.Prompts.ImportFiles = [_fx.WriteImportFile("lima.json", theirs)];
+        _fx.Prompts.ImportAnswers.Enqueue(Compare);
+        _fx.Prompts.ImportAnswers.Enqueue(KeepId);
+        _fx.Prompts.Merge = async request =>
+        {
+            await request.Write(theirs);
+            return new ScenarioMergeResult(theirs, []);
+        };
+        ScenarioBrowserViewModel browser = await Browser();
+
+        await Import(browser);
+
+        Assert.Single(browser.Notices, n => n == "Lima: merged; fixed 1 empty number YAAT could not read.");
+        Assert.Single(browser.Notices, n => n == "Lima: imported; fixed 1 empty number YAAT could not read.");
+        JsonNode stored = JsonNode.Parse(_fx.Store.ReadWorkingCopyText(Zoa, "L1"))!;
+        Assert.Equal(0, stored["aircraft"]![0]!["presetCommands"]![0]!["timeOffset"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task CompareApplyThenKeepId_OverAServerOnlyId_NoticesMergedAndImported()
+    {
+        _fx.Store.ApplyServerBody(Zoa, "A1", ScenarioEditorFixture.ScenarioJson("A1", "Alpha"));
+        string theirs = ScenarioEditorFixture.ScenarioJson(
+            "A1",
+            "Alpha",
+            "\"aircraft\": [{\"id\": \"ac1\", \"presetCommands\": [{\"id\": \"p1\", \"command\": \"FH 010\", \"timeOffset\": null}]}]"
+        );
+        _fx.Prompts.ImportFiles = [_fx.WriteImportFile("alpha.json", theirs)];
+        _fx.Prompts.ImportAnswers.Enqueue(Compare);
+        _fx.Prompts.ImportAnswers.Enqueue(KeepId);
+        _fx.Prompts.Merge = async request =>
+        {
+            await request.Write(theirs);
+            return new ScenarioMergeResult(theirs, []);
+        };
+        ScenarioBrowserViewModel browser = await Browser();
+
+        await Import(browser);
+
+        Assert.Single(browser.Notices, n => n == "Alpha: merged; fixed 1 empty number YAAT could not read.");
+        Assert.Single(browser.Notices, n => n == "Alpha: imported; fixed 1 empty number YAAT could not read.");
     }
 
     [Fact]

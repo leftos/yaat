@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Client.ViewModels.Authoring;
 
@@ -177,6 +178,26 @@ public sealed class ScenarioBrowserCompareTests : IDisposable
         Assert.Single(_fx.Prompts.ComparePickers);
         Assert.Empty(_fx.Prompts.MergeRequests);
         Assert.Equal(before, _fx.CopyBytes("L1"));
+    }
+
+    [Fact]
+    public async Task AnApplyOfAFileWithANullTimeOffset_RepairsItInTheStoredCopy()
+    {
+        _fx.AddCopy("L1", "Lima");
+        string aircraft = "\"aircraft\": [{\"id\": \"ac1\", \"presetCommands\": [{\"id\": \"p1\", \"command\": \"FH 010\", \"timeOffset\": null}]}]";
+        string path = _fx.WriteImportFile("other.json", ScenarioEditorFixture.ScenarioJson("F1", "From a file", aircraft));
+        _fx.Prompts.CompareFile = () => path;
+        _fx.Prompts.Compare = p => new ScenarioComparePick(
+            p.MineOptions.Single(s => s.Id == "L1"),
+            p.TheirsOptions.Single(s => s.Kind == ScenarioCompareSideKind.File)
+        );
+        _fx.Prompts.Merge = WriteThenAnswer(ScenarioEditorFixture.ScenarioJson("L1", "Lima merged", aircraft));
+        ScenarioBrowserViewModel browser = await Browser();
+
+        await Compare(browser);
+
+        JsonNode stored = JsonNode.Parse(_fx.Store.ReadWorkingCopyText(Zoa, "L1"))!;
+        Assert.Equal(0, stored["aircraft"]![0]!["presetCommands"]![0]!["timeOffset"]!.GetValue<int>());
     }
 
     [Fact]
