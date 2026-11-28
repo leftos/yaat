@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>YAAT-2504 Refresh callsigns and routes</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:24px 28px 40px;background:#121212;color:#E6E6E6;font-family:Inter,"Segoe UI",system-ui,sans-serif;font-size:12px}
+header.q{margin-bottom:18px;max-width:1500px}
+header.q h1{font-size:18px;font-weight:600;margin:0 0 6px;color:#fff}
+header.q p{margin:0;color:#B0B0B0;font-size:13px;line-height:1.45}
+.lanes{display:flex;gap:30px;align-items:flex-start}
+.lane{flex:none}
+.lane-h{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:14px;font-weight:600;color:#fff}
+.lane-h .tag{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:11px;background:#0A6CC4;color:#fff;font-size:12px}
+.caption{margin-top:10px;font-size:13px;line-height:1.45;color:#CFCFCF}
+.win{background:#1F1F1F;border:1px solid #3D3D3D;border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.55);overflow:hidden;position:relative}
+.titlebar{height:30px;background:#2B2B2B;display:flex;align-items:center;padding:0 0 0 10px;gap:8px;border-bottom:1px solid #333}
+.titlebar .ico{width:14px;height:14px;border-radius:3px;background:linear-gradient(135deg,#3F86CC,#1C2D3C)}
+.titlebar .t{flex:1;font-size:12px;color:#DDD}
+.titlebar .wc{display:flex}
+.titlebar .wc span{width:40px;height:30px;display:flex;align-items:center;justify-content:center;color:#AAA;font-size:11px}
+.btn{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;min-height:24px;border-radius:4px;background:#2D2D2D;border:1px solid #3A3A3A;color:#F0F0F0;font-size:12px;white-space:nowrap}
+.btn.accent{background:#0A6CC4;border-color:#1A7AD4;color:#fff}
+.btn.dis{color:#7A7A7A;background:#262626;border-color:#2F2F2F}
+.btn.sm{padding:1px 8px;font-size:11px;min-height:20px}
+.tb{display:inline-flex;align-items:center;min-height:24px;padding:2px 6px;border:1px solid #4A4A4A;border-bottom-color:#8A8A8A;border-radius:4px;background:#1B1B1B;color:#F0F0F0;font-size:12px;white-space:nowrap;overflow:hidden}
+.tb.mono,.mono{font-family:"JetBrains Mono",Consolas,"Cascadia Mono",monospace}
+.tb.mono{font-size:11.5px}
+.tb.focus{border-color:#4A4A4A;border-bottom:2px solid #1A7AD4;background:#151515}
+.tb.error{border-color:#E06464;background:#2A1A1A}
+.tb.warn{border-color:#E0A33A;background:#2A2416}
+.tb.info{border-color:#7E93A8}
+.tb .ph{color:#777}
+.caret{display:inline-block;width:1px;height:13px;background:#fff;margin-left:1px;vertical-align:middle}
+.cb{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#EEE}
+.cb i{width:16px;height:16px;border-radius:3px;border:1px solid #9A9A9A;background:#1B1B1B;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;color:#fff;flex:none}
+.cb.on i{background:#0A6CC4;border-color:#0A6CC4}
+.cb.on i::before{content:"✓"}
+.cb.dis{color:#777}.cb.dis i{border-color:#555;background:#202020}
+.combo{display:flex;align-items:center;justify-content:space-between;min-height:24px;padding:2px 6px;border:1px solid #4A4A4A;border-radius:4px;background:#1B1B1B;font-size:12px;color:#F0F0F0}
+.combo::after{content:"";width:6px;height:6px;border-right:1.4px solid #BBB;border-bottom:1.4px solid #BBB;transform:rotate(45deg) translateY(-2px);margin-left:8px}
+.combo.warn{border-color:#E0A33A;background:#2A2416}
+.combo.focus{border-bottom:2px solid #1A7AD4}
+.lbl{color:#B0B0B0;font-size:12px}
+.err{color:#FF8A8A;font-size:11px}
+.hint{color:#E0A33A;font-size:11px}
+.infot{color:#8FA3B8;font-size:11px}
+.warning{color:#E0A33A;font-size:12px}
+.listbox{border:1px solid #3A3A3A;border-radius:4px;background:#1B1B1B;padding:2px;overflow:hidden}
+.li{display:flex;gap:6px;align-items:center;min-height:24px;padding:0 8px;border-radius:4px;position:relative;font-size:12px}
+.li.sel{background:#333}
+.li.sel::before{content:"";position:absolute;left:1px;top:6px;bottom:6px;width:3px;border-radius:2px;background:#1A7AD4}
+.li .lbl{font-size:11px}
+.section-t{font-size:12px;font-weight:600;color:#fff;margin:10px 0 4px}
+.title14{font-size:14px;font-weight:700;color:#fff}
+
+.ar{padding:12px;display:flex;flex-direction:column}
+.ar .grid2{display:grid;grid-template-columns:1fr 12px 1fr}
+.chg{display:grid;grid-template-columns:120px 1fr 1fr;gap:0 8px;align-items:start}
+.chg .h{color:#B0B0B0;font-size:11px}
+.chg .v{font-family:"JetBrains Mono",Consolas,monospace;font-size:11.5px;padding:2px 0}
+.chg .old{color:#B0B0B0}
+.exp{margin-top:12px;border:1px solid #3A3A3A;border-radius:4px;background:#232323;min-height:30px;display:flex;align-items:center;padding:0 10px;gap:8px;font-size:12px}
+.exp::before{content:"";width:6px;height:6px;border-right:1.4px solid #B0B0B0;border-bottom:1.4px solid #B0B0B0;transform:rotate(-45deg)}
+.exp.open::before{transform:rotate(45deg)}
+.bottom{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid #2C2C2C}
+.bottom .row{display:flex;gap:6px;justify-content:flex-end;align-items:center}
+.status{font-size:11.5px;color:#9FD49F}
+.rf{border:1px solid #3D3D3D;border-radius:4px;background:#232323;padding:8px 10px;margin-top:12px}
+.rfhead{display:flex;align-items:center;gap:8px}
+.rfhead .count{background:#3A3A3A;border-radius:8px;padding:0 6px;font-size:10px;color:#8A8A8A}
+.tick{display:grid;grid-template-columns:24px 64px 1fr;gap:0 6px;align-items:start;border-bottom:1px solid #2C2C2C;padding:4px 2px}
+.tick.head{background:#2A2A2A;border-bottom:1px solid #3D3D3D;padding:3px 2px}
+.tick.head span{font-size:11px;font-weight:600;color:#B0B0B0}
+.tick .cs{font-weight:600}
+.tick .ch{font-family:"JetBrains Mono",Consolas,monospace;font-size:11px;line-height:1.5}
+.tick .ch .o{color:#9A9A9A}
+.tick .ch .ar2{color:#777;margin:0 4px}
+.tick.skip{color:#7A7A7A}
+.tick.skip .cs{color:#8A8A8A}
+.tick.skip .why{font-size:11px;color:#8A8A8A;font-style:italic}
+.seg{display:inline-flex;border:1px solid #3A3A3A;border-radius:5px;overflow:hidden;background:#1B1B1B}
+.seg span{padding:4px 12px;font-size:12px;color:#CFCFCF}
+.seg span.on{background:#0A6CC4;color:#fff}
+.overlay-wrap{position:relative}
+.dimmed{filter:brightness(.62)}
+.child{position:absolute;left:70px;top:150px;width:520px}
+.anno{position:absolute;border:2px dashed #3F86CC;border-radius:6px;pointer-events:none}
+</style></head>
+<body>
+<header class="q"><h1>YAAT-2504 · Where does “Refresh callsigns and routes” live in the Apply Route window?</h1><p>Refresh works over the Aircraft tab’s selection (here UAL238, SWA1123, ASA512 and N436MS) with the profile chosen in the window. Each lane shows the window after a Refresh: three aircraft updated, N436MS left unchanged.</p></header>
+<div class="lanes">
+<section class="lane" style="width:600px">
+  <div class="lane-h"><span class="tag">A</span>A section under Changes</div>
+  <div class="win"><div class="titlebar"><span class="ico"></span><span class="t">Apply Route</span><span class="wc"><span>&#x2014;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="ar">
+  <div class="title14">Apply Route — UAL238</div>
+
+<div class="grid2">
+  <div style="display:flex;flex-direction:column;gap:4px">
+    <div class="section-t">Route</div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><span class="cb"><i></i>All ARTCCs</span><span class="btn sm">Find Route…</span></div>
+    <div class="listbox" style="height:122px">
+      <div class="li">KOAK to SoCal jets <span class="lbl">ZOA</span></div>
+      <div class="li sel">KSFO to KLAX via SSTIK <span class="lbl">ZOA</span></div>
+      <div class="li">KSFO to KSEA via TRUKN <span class="lbl">ZOA</span></div>
+      <div class="li">Bay overflights north <span class="lbl">ZOA</span></div>
+      <div class="li">KSJC to KLAS via SJC <span class="lbl">ZOA</span></div>
+    </div>
+  </div>
+  <div></div>
+  <div style="display:flex;flex-direction:column;gap:4px">
+    <div class="section-t">Profile</div>
+    <div class="listbox" style="height:150px">
+      <div class="li sel">KSFO jet departures</div>
+      <div class="li">KOAK jet arrivals</div>
+      <div class="li">KOAK GA locals</div>
+      <div class="li">ZOA overflights</div>
+    </div>
+  </div>
+</div>
+  <div style="margin-top:8px"><span class="btn">Preview</span></div>
+
+<div class="section-t">Changes</div>
+<div class="chg"><span class="h">Field</span><span class="h">Now</span><span class="h">After Apply</span>
+<span>Callsign</span><span class="v old">UAL238</span><span class="v">UAL1517</span>
+<span>Destination</span><span class="v old">KLAS</span><span class="v">KLAX</span>
+<span>Route</span><span class="v old">PORTE4 PORTE AVE</span><span class="v">SSTIK5 SSTIK FRAMS</span>
+<span>Cruise altitude</span><span class="v old">33000</span><span class="v">35000</span>
+</div>
+  <div class="rf">
+    <div class="rfhead"><span style="font-weight:600;color:#fff">Refresh callsigns and routes</span><span class="count">4 selected</span></div>
+    <div class="lbl" style="font-size:11px;margin-top:2px">Over the aircraft selected on the Aircraft tab, from the profile above.</div>
+    <div style="display:flex;gap:16px;align-items:center;margin:6px 0 6px"><span class="cb on"><i></i>Callsigns</span><span class="cb on"><i></i>Routes</span></div>
+
+<div class="tick head"><span></span><span>Aircraft</span><span>Callsign · Route (now → after Refresh)</span></div>
+<div class="tick"><span class="cb on"><i></i></span><span class="cs">UAL238</span><span class="ch"><span class="o">UAL238</span><span class="ar2">→</span>UAL1517<br><span class="o">PORTE4 PORTE AVE</span><span class="ar2">→</span>SSTIK5 SSTIK FRAMS</span></div>
+<div class="tick"><span class="cb on"><i></i></span><span class="cs">SWA1123</span><span class="ch"><span class="o">SWA1123</span><span class="ar2">→</span>SWA2290<br><span class="o">OFFSH9 SAU</span><span class="ar2">→</span>SSTIK5 SSTIK FRAMS</span></div>
+<div class="tick"><span class="cb on"><i></i></span><span class="cs">ASA512</span><span class="ch"><span class="o">ASA512</span><span class="ar2">→</span>ASA318<br><span class="o">TRUKN2 TRUKN</span><span class="ar2">→</span>SSTIK5 SSTIK FRAMS</span></div>
+<div class="tick skip"><span class="cb dis"><i></i></span><span class="cs">N436MS</span><span><span class="ch">N436MS · KSFO DCT SJC</span><br><span class="why">Left unchanged: no free callsign from the profile's pools (100 tries).</span></span></div>
+  </div>
+  <div class="exp">Profiles</div>
+  <div class="bottom">
+    <div class="status">3 updated, 1 left unchanged.</div>
+    <div class="row"><span class="btn">Refresh</span><span class="btn accent">Apply</span><span class="btn">Cancel</span></div>
+  </div>
+</div></div>
+  <div class="caption">A “Refresh callsigns and routes” section sits under the Changes grid with its own check boxes and tick list. Its Refresh button sits beside Apply, which still applies the route to UAL238 alone.</div>
+</section>
+<section class="lane" style="width:600px">
+  <div class="lane-h"><span class="tag">B</span>A mode switch at the top</div>
+  <div class="win"><div class="titlebar"><span class="ico"></span><span class="t">Apply Route</span><span class="wc"><span>&#x2014;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="ar">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+    <div class="seg"><span>Apply to this aircraft</span><span class="on">Refresh the selection (4)</span></div>
+  </div>
+  <div class="title14">Refresh 4 aircraft</div>
+
+<div class="grid2">
+  <div style="display:flex;flex-direction:column;gap:4px">
+    <div class="section-t">Route</div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><span class="cb"><i></i>All ARTCCs</span><span class="btn sm">Find Route…</span></div>
+    <div class="listbox" style="height:122px">
+      <div class="li">KOAK to SoCal jets <span class="lbl">ZOA</span></div>
+      <div class="li sel">KSFO to KLAX via SSTIK <span class="lbl">ZOA</span></div>
+      <div class="li">KSFO to KSEA via TRUKN <span class="lbl">ZOA</span></div>
+      <div class="li">Bay overflights north <span class="lbl">ZOA</span></div>
+      <div class="li">KSJC to KLAS via SJC <span class="lbl">ZOA</span></div>
+    </div>
+  </div>
+  <div></div>
+  <div style="display:flex;flex-direction:column;gap:4px">
+    <div class="section-t">Profile</div>
+    <div class="listbox" style="height:150px">
+      <div class="li sel">KSFO jet departures</div>
+      <div class="li">KOAK jet arrivals</div>
+      <div class="li">KOAK GA locals</div>
+      <div class="li">ZOA overflights</div>
+    </div>
+  </div>
+</div>
+  <div style="margin-top:8px"><span class="btn">Preview</span></div>
+  <div class="section-t">Changes</div>
+  <div style="display:flex;gap:16px;align-items:center;margin:6px 0 6px"><span class="cb on"><i></i>Callsigns</span><span class="cb on"><i></i>Routes</span></div>
+
+<div class="tick head"><span></span><span>Aircraft</span><span>Callsign · Route (now → after Refresh)</span></div>
+<div class="tick"><span class="cb on"><i></i></span><span class="cs">UAL238</span><span class="ch"><span class="o">UAL238</span><span class="ar2">→</span>UAL1517<br><span class="o">PORTE4 PORTE AVE</span><span class="ar2">→</span>SSTIK5 SSTIK FRAMS</span></div>
+<div class="tick"><span class="cb on"><i></i></span><span class="cs">SWA1123</span><span class="ch"><span class="o">SWA1123</span><span class="ar2">→</span>SWA2290<br><span class="o">OFFSH9 SAU</span><span class="ar2">→</span>SSTIK5 SSTIK FRAMS</span></div>
+<div class="tick"><span class="cb on"><i></i></span><span class="cs">ASA512</span><span class="ch"><span class="o">ASA512</span><span class="ar2">→</span>ASA318<br><span class="o">TRUKN2 TRUKN</span><span class="ar2">→</span>SSTIK5 SSTIK FRAMS</span></div>
+<div class="tick skip"><span class="cb dis"><i></i></span><span class="cs">N436MS</span><span><span class="ch">N436MS · KSFO DCT SJC</span><br><span class="why">Left unchanged: no free callsign from the profile's pools (100 tries).</span></span></div>
+  <div class="exp">Profiles</div>
+  <div class="bottom">
+    <div class="status">3 updated, 1 left unchanged.</div>
+    <div class="row"><span class="btn accent">Refresh</span><span class="btn">Cancel</span></div>
+  </div>
+</div></div>
+  <div class="caption">A switch at the top picks “Apply to this aircraft” or “Refresh the selection”. In Refresh mode the Changes grid becomes the per-aircraft tick list, and the Apply button reads “Refresh”.</div>
+</section>
+<section class="lane" style="width:600px">
+  <div class="lane-h"><span class="tag">C</span>A separate window</div>
+  <div class="overlay-wrap" style="height:905px">
+<div class="win dimmed"><div class="titlebar"><span class="ico"></span><span class="t">Apply Route</span><span class="wc"><span>&#x2014;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="ar">
+  <div class="title14">Apply Route — UAL238</div>
+
+<div class="grid2">
+  <div style="display:flex;flex-direction:column;gap:4px">
+    <div class="section-t">Route</div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><span class="cb"><i></i>All ARTCCs</span><span class="btn sm">Find Route…</span></div>
+    <div class="listbox" style="height:122px">
+      <div class="li">KOAK to SoCal jets <span class="lbl">ZOA</span></div>
+      <div class="li sel">KSFO to KLAX via SSTIK <span class="lbl">ZOA</span></div>
+      <div class="li">KSFO to KSEA via TRUKN <span class="lbl">ZOA</span></div>
+      <div class="li">Bay overflights north <span class="lbl">ZOA</span></div>
+      <div class="li">KSJC to KLAS via SJC <span class="lbl">ZOA</span></div>
+    </div>
+  </div>
+  <div></div>
+  <div style="display:flex;flex-direction:column;gap:4px">
+    <div class="section-t">Profile</div>
+    <div class="listbox" style="height:150px">
+      <div class="li sel">KSFO jet departures</div>
+      <div class="li">KOAK jet arrivals</div>
+      <div class="li">KOAK GA locals</div>
+      <div class="li">ZOA overflights</div>
+    </div>
+  </div>
+</div>
+  <div style="margin-top:8px"><span class="btn">Preview</span></div>
+
+<div class="section-t">Changes</div>
+<div class="chg"><span class="h">Field</span><span class="h">Now</span><span class="h">After Apply</span>
+<span>Callsign</span><span class="v old">UAL238</span><span class="v">UAL1517</span>
+<span>Destination</span><span class="v old">KLAS</span><span class="v">KLAX</span>
+<span>Route</span><span class="v old">PORTE4 PORTE AVE</span><span class="v">SSTIK5 SSTIK FRAMS</span>
+<span>Cruise altitude</span><span class="v old">33000</span><span class="v">35000</span>
+</div>
+  <div class="exp">Profiles</div>
+  <div class="bottom">
+    <div class="row" style="justify-content:space-between"><span class="btn" style="border-color:#3F86CC">Refresh callsigns and routes…</span><span style="display:flex;gap:6px"><span class="btn accent">Apply</span><span class="btn">Cancel</span></span></div>
+  </div>
+</div></div>
+<div class="opens" style="position:absolute;left:58px;top:496px;color:#7FB4E8;font-size:12px">&#x2193; opens</div><div class="win child" style="top:520px;left:40px"><div class="titlebar"><span class="ico"></span><span class="t">Refresh callsigns and routes</span><span class="wc"><span>&#x2014;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="ar">
+  <div class="title14">Refresh 4 selected aircraft</div>
+  <div class="lbl" style="font-size:11px;margin-top:2px">Profile: KSFO jet departures</div>
+  <div style="display:flex;gap:16px;align-items:center;margin:6px 0 6px"><span class="cb on"><i></i>Callsigns</span><span class="cb on"><i></i>Routes</span></div>
+
+<div class="tick head"><span></span><span>Aircraft</span><span>Callsign · Route (now → after Refresh)</span></div>
+<div class="tick"><span class="cb on"><i></i></span><span class="cs">UAL238</span><span class="ch"><span class="o">UAL238</span><span class="ar2">→</span>UAL1517<br><span class="o">PORTE4 PORTE AVE</span><span class="ar2">→</span>SSTIK5 SSTIK FRAMS</span></div>
+<div class="tick"><span class="cb on"><i></i></span><span class="cs">SWA1123</span><span class="ch"><span class="o">SWA1123</span><span class="ar2">→</span>SWA2290<br><span class="o">OFFSH9 SAU</span><span class="ar2">→</span>SSTIK5 SSTIK FRAMS</span></div>
+<div class="tick"><span class="cb on"><i></i></span><span class="cs">ASA512</span><span class="ch"><span class="o">ASA512</span><span class="ar2">→</span>ASA318<br><span class="o">TRUKN2 TRUKN</span><span class="ar2">→</span>SSTIK5 SSTIK FRAMS</span></div>
+<div class="tick skip"><span class="cb dis"><i></i></span><span class="cs">N436MS</span><span><span class="ch">N436MS · KSFO DCT SJC</span><br><span class="why">Left unchanged: no free callsign from the profile's pools (100 tries).</span></span></div>
+  <div class="bottom">
+    <div class="status">3 updated, 1 left unchanged.</div>
+    <div class="row"><span class="btn accent">Refresh</span><span class="btn">Close</span></div>
+  </div>
+</div></div>
+</div>
+  <div class="caption">A “Refresh callsigns and routes…” button in the Apply Route window opens its own window, which holds the check boxes, the tick list and the Refresh button.</div>
+</section>
+</div>
+</body></html>

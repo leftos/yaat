@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>YAAT-2971 Scenario live-check findings</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:24px 28px 40px;background:#121212;color:#E6E6E6;font-family:Inter,"Segoe UI",system-ui,sans-serif;font-size:12px}
+header.q{margin-bottom:18px;max-width:1500px}
+header.q h1{font-size:18px;font-weight:600;margin:0 0 6px;color:#fff}
+header.q p{margin:0;color:#B0B0B0;font-size:13px;line-height:1.45}
+.lanes{display:flex;gap:30px;align-items:flex-start}
+.lane{flex:none}
+.lane-h{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:14px;font-weight:600;color:#fff}
+.lane-h .tag{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:11px;background:#0A6CC4;color:#fff;font-size:12px}
+.caption{margin-top:10px;font-size:13px;line-height:1.45;color:#CFCFCF}
+.win{background:#1F1F1F;border:1px solid #3D3D3D;border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.55);overflow:hidden;position:relative}
+.titlebar{height:30px;background:#2B2B2B;display:flex;align-items:center;padding:0 0 0 10px;gap:8px;border-bottom:1px solid #333}
+.titlebar .ico{width:14px;height:14px;border-radius:3px;background:linear-gradient(135deg,#3F86CC,#1C2D3C)}
+.titlebar .t{flex:1;font-size:12px;color:#DDD}
+.titlebar .wc{display:flex}
+.titlebar .wc span{width:40px;height:30px;display:flex;align-items:center;justify-content:center;color:#AAA;font-size:11px}
+.btn{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;min-height:24px;border-radius:4px;background:#2D2D2D;border:1px solid #3A3A3A;color:#F0F0F0;font-size:12px;white-space:nowrap}
+.btn.accent{background:#0A6CC4;border-color:#1A7AD4;color:#fff}
+.btn.dis{color:#7A7A7A;background:#262626;border-color:#2F2F2F}
+.btn.sm{padding:1px 8px;font-size:11px;min-height:20px}
+.tb{display:inline-flex;align-items:center;min-height:24px;padding:2px 6px;border:1px solid #4A4A4A;border-bottom-color:#8A8A8A;border-radius:4px;background:#1B1B1B;color:#F0F0F0;font-size:12px;white-space:nowrap;overflow:hidden}
+.tb.mono,.mono{font-family:"JetBrains Mono",Consolas,"Cascadia Mono",monospace}
+.tb.mono{font-size:11.5px}
+.tb.focus{border-color:#4A4A4A;border-bottom:2px solid #1A7AD4;background:#151515}
+.tb.error{border-color:#E06464;background:#2A1A1A}
+.tb.warn{border-color:#E0A33A;background:#2A2416}
+.tb.info{border-color:#7E93A8}
+.tb .ph{color:#777}
+.caret{display:inline-block;width:1px;height:13px;background:#fff;margin-left:1px;vertical-align:middle}
+.cb{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#EEE}
+.cb i{width:16px;height:16px;border-radius:3px;border:1px solid #9A9A9A;background:#1B1B1B;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;color:#fff;flex:none}
+.cb.on i{background:#0A6CC4;border-color:#0A6CC4}
+.cb.on i::before{content:"✓"}
+.cb.dis{color:#777}.cb.dis i{border-color:#555;background:#202020}
+.combo{display:flex;align-items:center;justify-content:space-between;min-height:24px;padding:2px 6px;border:1px solid #4A4A4A;border-radius:4px;background:#1B1B1B;font-size:12px;color:#F0F0F0}
+.combo::after{content:"";width:6px;height:6px;border-right:1.4px solid #BBB;border-bottom:1.4px solid #BBB;transform:rotate(45deg) translateY(-2px);margin-left:8px}
+.combo.warn{border-color:#E0A33A;background:#2A2416}
+.combo.focus{border-bottom:2px solid #1A7AD4}
+.lbl{color:#B0B0B0;font-size:12px}
+.err{color:#FF8A8A;font-size:11px}
+.hint{color:#E0A33A;font-size:11px}
+.infot{color:#8FA3B8;font-size:11px}
+.warning{color:#E0A33A;font-size:12px}
+.listbox{border:1px solid #3A3A3A;border-radius:4px;background:#1B1B1B;padding:2px;overflow:hidden}
+.li{display:flex;gap:6px;align-items:center;min-height:24px;padding:0 8px;border-radius:4px;position:relative;font-size:12px}
+.li.sel{background:#333}
+.li.sel::before{content:"";position:absolute;left:1px;top:6px;bottom:6px;width:3px;border-radius:2px;background:#1A7AD4}
+.li .lbl{font-size:11px}
+.section-t{font-size:12px;font-weight:600;color:#fff;margin:10px 0 4px}
+.title14{font-size:14px;font-weight:700;color:#fff}
+
+.ed{display:flex;flex-direction:column;font-size:12px}
+.menu{height:26px;display:flex;align-items:center;gap:14px;padding:0 10px;background:#1F1F1F;color:#DDD}
+.toolbar{background:#242424;border-top:1px solid #2C2C2C;border-bottom:1px solid #3D3D3D;padding:5px 8px;display:flex;align-items:center;gap:5px;min-height:36px}
+.vsep{width:1px;height:20px;background:#3D3D3D;margin:0 3px}
+.body{display:grid;grid-template-columns:190px 4px 1fr;height:745px;position:relative}
+.browser{background:#262626;overflow:hidden}
+.btabs{display:flex;gap:2px;border-bottom:1px solid #333;padding:4px 6px 0}
+.btab{padding:5px 8px;color:#AAA;display:flex;gap:5px;align-items:center;border-bottom:2px solid transparent}
+.btab.on{color:#fff;border-bottom-color:#1A7AD4}
+.cnt{background:#3A3A3A;border-radius:8px;padding:0 6px;font-size:10px;color:#8A8A8A}
+.brow{padding:4px 8px;border-bottom:1px solid #2C2C2C}
+.brow .n{color:#E6E6E6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow .i{font-family:"Cascadia Mono",Consolas,monospace;font-size:10px;color:#8F8F8F;margin-top:1px}
+.brow.sel{background:#333;box-shadow:inset 3px 0 0 #1A7AD4}
+.split{background:#1B1B1B}
+.pane{display:flex;flex-direction:column;overflow:hidden;position:relative}
+.etabs{display:flex;gap:2px;padding:2px 6px 0;border-bottom:1px solid #333;align-items:flex-end}
+.etab{padding:6px 10px;color:#AAA;border-bottom:2px solid transparent;display:flex;align-items:center;gap:6px}
+.etab.on{color:#fff;border-bottom-color:#1A7AD4}
+.gen{flex:1;overflow:hidden;padding:4px 18px 12px 14px;position:relative}
+.gen::after{content:"";position:absolute;right:4px;top:8px;width:4px;height:90px;border-radius:2px;background:#4A4A4A}
+.sec{margin-top:8px;background:#232323;border:1px solid #3D3D3D;border-radius:4px}
+.sech{min-height:34px;display:flex;align-items:center;gap:6px;padding:0 8px 0 10px}
+.sech .chev{width:6px;height:6px;border-right:1.5px solid #B0B0B0;border-bottom:1.5px solid #B0B0B0;transform:rotate(45deg) translate(-2px,-2px);margin-right:6px}
+.sech.closed .chev{transform:rotate(-45deg)}
+.sech .t{font-weight:600;color:#fff}
+.sech .sum{color:#B0B0B0;font-size:11.5px;flex:1;margin-left:6px}
+.sech .add{margin-left:auto}
+.secb{padding:8px 10px 10px;border-top:1px solid #3D3D3D}
+.sgrid{display:grid;grid-template-columns:96px 3fr 100px 2fr;gap:7px 10px;align-items:start}
+.sgrid .lbl{padding-top:4px}
+.colhead{background:#2A2A2A;border-bottom:1px solid #3D3D3D;padding:3px 4px;display:grid;gap:4px;font-size:11px;font-weight:600;color:#B0B0B0}
+.row{border-bottom:1px solid #2C2C2C;padding:2px 4px}
+.cells{display:grid;gap:4px;align-items:center}
+.rm{color:#9A9A9A;text-align:center;font-size:11px}
+.statusbar{background:#242424;border-top:1px solid #3D3D3D;padding:4px 10px;min-height:24px;display:flex;align-items:center;gap:10px;color:#B0B0B0;font-size:11px;position:relative}
+.sev{display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;border-radius:3px;padding:0 5px;height:16px;flex:none;letter-spacing:.2px}
+.sev.e{background:#3A1F1F;color:#FF8A8A;border:1px solid #6A3434}
+.sev.w{background:#33291A;color:#E0A33A;border:1px solid #5E4A25}
+.sev.i{background:#22282F;color:#9FB2C6;border:1px solid #3E4B58}
+.chk{border-top:1px solid #3D3D3D;background:#232323;flex:none}
+.chkh{display:flex;align-items:center;gap:8px;padding:0 10px;height:30px;border-bottom:1px solid #333}
+.chkh .chev{width:6px;height:6px;border-right:1.5px solid #B0B0B0;border-bottom:1.5px solid #B0B0B0;transform:rotate(45deg) translate(-2px,-2px)}
+.frow{display:grid;grid-template-columns:62px 1fr auto;gap:8px;align-items:center;padding:4px 10px;border-bottom:1px solid #2C2C2C;position:relative}
+.frow .fld{color:#7FB4E8;font-size:11px;text-decoration:underline;text-decoration-color:#3A5A7A;text-underline-offset:2px;white-space:nowrap}
+.frow.sel{background:#333}
+.frow.sel::before{content:"";position:absolute;left:1px;top:5px;bottom:5px;width:3px;border-radius:2px;background:#1A7AD4}
+.focusring{box-shadow:0 0 0 2px #1A7AD4}
+.badgebtn{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:1px 8px;border-radius:4px;background:#2F2F2F;border:1px solid #4A4A4A;color:#EEE}
+.badgebtn b{font-weight:600}
+.flyout{position:absolute;right:8px;bottom:30px;width:470px;background:#2B2B2B;border:1px solid #4A4A4A;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.6);z-index:5}
+.flyout .fh{padding:7px 10px;font-weight:600;border-bottom:1px solid #444}
+.tabinfo{display:inline-flex;width:14px;height:14px;border-radius:7px;background:#3E4B58;color:#CFE0F0;font-size:9px;font-weight:700;align-items:center;justify-content:center}
+</style></head>
+<body>
+<header class="q"><h1>YAAT-2971 · Where do scenario-level live-check findings show in the Scenario Editor?</h1><p>Five findings on C1-OAK Ground Rush: one Error (red), three Warnings (amber) and one Info (blue-grey). Each lane shows the General tab carrying all five.</p></header>
+<div class="lanes">
+<section class="lane" style="width:780px">
+  <div class="lane-h"><span class="tag">A</span>Hints beside each field</div>
+  <div class="win"><div class="titlebar"><span class="ico"></span><span class="t">Scenario Editor</span><span class="wc"><span>&#x2014;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="ed">
+ <div class="menu"><span>File</span><span>Tools</span></div>
+ <div class="toolbar"><span style="font-size:10px;color:#B0B0B0">ARTCC</span><span style="font-size:14px;font-weight:700;color:#fff">ZOA</span><span class="vsep"></span><span class="btn">New</span><span class="btn">Duplicate</span><span class="vsep"></span><span class="btn">Test in Room</span><span class="vsep"></span><span class="btn">&#x27F3; Refresh</span><span class="vsep"></span><span class="btn">&#x21B6; Undo</span><span class="btn">&#x21B7; Redo</span><span class="vsep"></span><span class="btn accent">Save</span></div>
+ <div class="body"><div class="browser"><div class="btabs"><span class="btab on">Local <span class="cnt">8</span></span><span class="btab">Server <span class="cnt">31</span></span></div>
+<div class="brow"><div class="n">S1-OAK Ground Basic</div><div class="i">6650e1a2b3c4d5e6f7a8b9c0</div></div><div class="brow sel"><div class="n">C1-OAK Ground Rush</div><div class="i">6650e1a2b3c4d5e6f7a8b9d1</div></div><div class="brow"><div class="n">S2-OAK Tower Saturday VFR</div><div class="i">6650e1a2b3c4d5e6f7a8b9e2</div></div><div class="brow"><div class="n">S2-SFO Tower Departures</div><div class="i">6650e1a2b3c4d5e6f7a8b9f3</div></div><div class="brow"><div class="n">S3-NCT Bay Arrivals 28s</div><div class="i">6650e1a2b3c4d5e6f7a8ba04</div></div><div class="brow"><div class="n">C1-ZOA Oakland Center 33</div><div class="i">6650e1a2b3c4d5e6f7a8ba15</div></div><div class="brow"><div class="n">S2-SJC Tower Mixed Ops</div><div class="i">6650e1a2b3c4d5e6f7a8ba26</div></div><div class="brow"><div class="n">S1-SFO Ground Delivery</div><div class="i">6650e1a2b3c4d5e6f7a8ba37</div></div></div><div class="split"></div>
+  <div class="pane">
+   <div class="etabs"><span class="etab on">General</span><span class="etab">Aircraft <span class="tabinfo">i</span><span class="infot">Empty scenario</span></span></div>
+   <div class="gen">
+ <div class="sec"><div class="sech"><span class="chev"></span><span class="t">Settings</span></div>
+ <div class="secb"><div class="sgrid">
+  <span class="lbl">Name</span><div><div class="tb warn" style="width:100%">C1-OAK Ground Rush</div></div>
+  <span class="lbl">Id</span><span class="mono" style="font-size:10.5px;color:#8F8F8F;padding-top:5px">6650e1a2b3c4d5e6f7a8b9d1</span>
+  <span class="lbl">ARTCC</span><span style="padding-top:4px;color:#E6E6E6">ZOA</span>
+  <span class="lbl">Minimum rating</span><div><div class="combo warn">S2</div><div class="hint" style="margin-top:3px">Rating S2 does not match the name prefix C1-OAK.</div></div>
+  <span class="lbl">Student position</span><div class="combo">OAK_GND</div>
+  <span class="lbl">Auto-delete</span><div class="combo">On landing</div>
+  <span class="lbl">Primary airport</span><div><div class="combo warn" style="width:90px">KOAK</div><div class="hint" style="margin-top:3px">No ground map for KOAK.</div></div>
+  <span class="lbl">Primary approach</span><div class="tb" style="width:100%">ILS 30</div>
+ </div></div></div>
+ <div class="sec"><div class="sech"><span class="chev"></span><span class="t">ATC positions</span><span class="cnt" style="margin-left:6px">1</span><span class="btn sm add">+ Add</span></div>
+ <div class="secb" style="padding:0 10px 8px">
+  <div class="colhead" style="grid-template-columns:1fr 80px 110px 20px"><span>Position</span><span>Auto-connect</span><span>Auto-track airports</span></div>
+  <div class="row"><div class="cells" style="grid-template-columns:1fr 80px 110px 20px"><div class="combo">OAK_TWR — Oakland Tower</div><span class="cb on" style="justify-content:center"><i></i></span><div class="tb">KOAK</div><span class="rm">✕</span></div></div>
+ </div></div>
+ <div class="sec"><div class="sech"><span class="chev"></span><span class="t">Initialization triggers</span><span class="cnt" style="margin-left:6px">2</span><span class="btn sm add">+ Add</span></div>
+ <div class="secb" style="padding:0 10px 8px">
+  <div class="colhead" style="grid-template-columns:100px 1fr 20px"><span>Time</span><span>Command</span></div>
+  <div class="row"><div class="cells" style="grid-template-columns:100px 1fr 20px"><div class="tb mono" style="width:90px">00:00</div><div class="tb mono">SQALL</div><span class="rm">✕</span></div></div>
+  <div class="row"><div class="cells" style="grid-template-columns:100px 1fr 20px"><div class="tb mono" style="width:90px">00:00</div><div class="tb mono error">RWY</div><span class="rm">✕</span></div><div class="err" style="margin:2px 0 2px 104px">Arrival runway trigger names no runway.</div></div>
+ </div></div>
+ <div class="sec"><div class="sech"><span class="chev"></span><span class="t">Generators</span><span class="cnt" style="margin-left:6px">1</span><span class="btn sm add">+ Add</span></div>
+ <div class="secb" style="padding:0 10px 8px">
+  <div class="colhead" style="grid-template-columns:56px 44px 70px 70px 72px 50px 50px 1fr"><span>Kind</span><span>Runway</span><span>Engine</span><span>Weight</span><span>Distance nm</span><span>Start</span><span>Every</span><span>Stop</span></div>
+  <div class="row"><div class="cells" style="grid-template-columns:56px 44px 70px 70px 72px 50px 50px 1fr"><span style="color:#DDD">Arrival</span><div class="tb warn">28R</div><div class="combo">Jet</div><div class="combo">Large</div><div class="tb">0 – 0</div><div class="tb mono">0:00</div><div class="tb mono">3:00</div><div class="tb mono"><span class="ph">—</span></div></div>
+  <div class="lbl" style="font-size:11px;margin:3px 0 0 2px">KSFO · Spacing nm 6 · Auto-track NCT_A</div>
+  <div class="hint" style="margin:2px 0 2px 2px">Generator for KSFO spawns nothing: its distance range is 0 – 0 nm.</div></div>
+ </div></div>
+ <div class="sec"><div class="sech closed"><span class="chev"></span><span class="t">Strip bays</span><span class="cnt" style="margin-left:6px">2</span><span class="sum">Ground bay, Clearance bay</span><span class="btn sm add">+ Add</span></div></div>
+ </div>
+
+  </div>
+ </div>
+ <div class="statusbar"><span>Local copy · saved 14:02</span>
+
+ </div>
+</div></div>
+  <div class="caption">Each finding shows as a line under the box it is about, in its severity colour, as preset rows already do: the rating, airport, trigger and generator rows. “Empty scenario” marks the Aircraft tab.</div>
+</section>
+<section class="lane" style="width:780px">
+  <div class="lane-h"><span class="tag">B</span>One findings list</div>
+  <div class="win"><div class="titlebar"><span class="ico"></span><span class="t">Scenario Editor</span><span class="wc"><span>&#x2014;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="ed">
+ <div class="menu"><span>File</span><span>Tools</span></div>
+ <div class="toolbar"><span style="font-size:10px;color:#B0B0B0">ARTCC</span><span style="font-size:14px;font-weight:700;color:#fff">ZOA</span><span class="vsep"></span><span class="btn">New</span><span class="btn">Duplicate</span><span class="vsep"></span><span class="btn">Test in Room</span><span class="vsep"></span><span class="btn">&#x27F3; Refresh</span><span class="vsep"></span><span class="btn">&#x21B6; Undo</span><span class="btn">&#x21B7; Redo</span><span class="vsep"></span><span class="btn accent">Save</span></div>
+ <div class="body"><div class="browser"><div class="btabs"><span class="btab on">Local <span class="cnt">8</span></span><span class="btab">Server <span class="cnt">31</span></span></div>
+<div class="brow"><div class="n">S1-OAK Ground Basic</div><div class="i">6650e1a2b3c4d5e6f7a8b9c0</div></div><div class="brow sel"><div class="n">C1-OAK Ground Rush</div><div class="i">6650e1a2b3c4d5e6f7a8b9d1</div></div><div class="brow"><div class="n">S2-OAK Tower Saturday VFR</div><div class="i">6650e1a2b3c4d5e6f7a8b9e2</div></div><div class="brow"><div class="n">S2-SFO Tower Departures</div><div class="i">6650e1a2b3c4d5e6f7a8b9f3</div></div><div class="brow"><div class="n">S3-NCT Bay Arrivals 28s</div><div class="i">6650e1a2b3c4d5e6f7a8ba04</div></div><div class="brow"><div class="n">C1-ZOA Oakland Center 33</div><div class="i">6650e1a2b3c4d5e6f7a8ba15</div></div><div class="brow"><div class="n">S2-SJC Tower Mixed Ops</div><div class="i">6650e1a2b3c4d5e6f7a8ba26</div></div><div class="brow"><div class="n">S1-SFO Ground Delivery</div><div class="i">6650e1a2b3c4d5e6f7a8ba37</div></div></div><div class="split"></div>
+  <div class="pane">
+   <div class="etabs"><span class="etab on">General</span><span class="etab">Aircraft</span></div>
+   <div class="gen">
+ <div class="sec"><div class="sech"><span class="chev"></span><span class="t">Settings</span></div>
+ <div class="secb"><div class="sgrid">
+  <span class="lbl">Name</span><div><div class="tb" style="width:100%">C1-OAK Ground Rush</div></div>
+  <span class="lbl">Id</span><span class="mono" style="font-size:10.5px;color:#8F8F8F;padding-top:5px">6650e1a2b3c4d5e6f7a8b9d1</span>
+  <span class="lbl">ARTCC</span><span style="padding-top:4px;color:#E6E6E6">ZOA</span>
+  <span class="lbl">Minimum rating</span><div><div class="combo focus focusring">S2</div></div>
+  <span class="lbl">Student position</span><div class="combo">OAK_GND</div>
+  <span class="lbl">Auto-delete</span><div class="combo">On landing</div>
+  <span class="lbl">Primary airport</span><div><div class="combo" style="width:90px">KOAK</div></div>
+  <span class="lbl">Primary approach</span><div class="tb" style="width:100%">ILS 30</div>
+ </div></div></div>
+ <div class="sec"><div class="sech"><span class="chev"></span><span class="t">ATC positions</span><span class="cnt" style="margin-left:6px">1</span><span class="btn sm add">+ Add</span></div>
+ <div class="secb" style="padding:0 10px 8px">
+  <div class="colhead" style="grid-template-columns:1fr 80px 110px 20px"><span>Position</span><span>Auto-connect</span><span>Auto-track airports</span></div>
+  <div class="row"><div class="cells" style="grid-template-columns:1fr 80px 110px 20px"><div class="combo">OAK_TWR — Oakland Tower</div><span class="cb on" style="justify-content:center"><i></i></span><div class="tb">KOAK</div><span class="rm">✕</span></div></div>
+ </div></div>
+ <div class="sec"><div class="sech"><span class="chev"></span><span class="t">Initialization triggers</span><span class="cnt" style="margin-left:6px">2</span><span class="btn sm add">+ Add</span></div>
+ <div class="secb" style="padding:0 10px 8px">
+  <div class="colhead" style="grid-template-columns:100px 1fr 20px"><span>Time</span><span>Command</span></div>
+  <div class="row"><div class="cells" style="grid-template-columns:100px 1fr 20px"><div class="tb mono" style="width:90px">00:00</div><div class="tb mono">SQALL</div><span class="rm">✕</span></div></div>
+  <div class="row"><div class="cells" style="grid-template-columns:100px 1fr 20px"><div class="tb mono" style="width:90px">00:00</div><div class="tb mono">RWY</div><span class="rm">✕</span></div></div>
+ </div></div>
+ <div class="sec"><div class="sech"><span class="chev"></span><span class="t">Generators</span><span class="cnt" style="margin-left:6px">1</span><span class="btn sm add">+ Add</span></div>
+ <div class="secb" style="padding:0 10px 8px">
+  <div class="colhead" style="grid-template-columns:56px 44px 70px 70px 72px 50px 50px 1fr"><span>Kind</span><span>Runway</span><span>Engine</span><span>Weight</span><span>Distance nm</span><span>Start</span><span>Every</span><span>Stop</span></div>
+  <div class="row"><div class="cells" style="grid-template-columns:56px 44px 70px 70px 72px 50px 50px 1fr"><span style="color:#DDD">Arrival</span><div class="tb">28R</div><div class="combo">Jet</div><div class="combo">Large</div><div class="tb">0 – 0</div><div class="tb mono">0:00</div><div class="tb mono">3:00</div><div class="tb mono"><span class="ph">—</span></div></div>
+  <div class="lbl" style="font-size:11px;margin:3px 0 0 2px">KSFO · Spacing nm 6 · Auto-track NCT_A</div>
+  </div>
+ </div></div>
+ <div class="sec"><div class="sech closed"><span class="chev"></span><span class="t">Strip bays</span><span class="cnt" style="margin-left:6px">2</span><span class="sum">Ground bay, Clearance bay</span><span class="btn sm add">+ Add</span></div></div>
+ </div>
+   <div class="chk"><div class="chkh"><span class="chev"></span><span style="font-weight:600;color:#fff">Checks</span><span class="sev e">1</span><span class="sev w">3</span><span class="sev i">1</span><span class="lbl" style="margin-left:auto;font-size:11px">Click a row to go to its field</span></div><div class="frow"><span class="sev e">Error</span><span>Arrival runway trigger names no runway</span><span class="fld">Initialization triggers › row 2</span></div><div class="frow sel"><span class="sev w">Warning</span><span>Rating S2 does not match the name prefix C1-OAK</span><span class="fld">Settings › Minimum rating</span></div><div class="frow"><span class="sev w">Warning</span><span>No ground map for KOAK</span><span class="fld">Settings › Primary airport</span></div><div class="frow"><span class="sev w">Warning</span><span>Generator for KSFO spawns nothing</span><span class="fld">Generators › KSFO arrival</span></div><div class="frow"><span class="sev i">Info</span><span>Empty scenario</span><span class="fld">Aircraft tab</span></div></div>
+  </div>
+ </div>
+ <div class="statusbar"><span>Local copy · saved 14:02</span>
+
+ </div>
+</div></div>
+  <div class="caption">The fields carry no marks. A collapsible “Checks” list at the bottom of the editor names each finding’s field, and clicking a row focuses that field (here Minimum rating).</div>
+</section>
+<section class="lane" style="width:780px">
+  <div class="lane-h"><span class="tag">C</span>Both: hints plus a status-bar badge</div>
+  <div class="win"><div class="titlebar"><span class="ico"></span><span class="t">Scenario Editor</span><span class="wc"><span>&#x2014;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="ed">
+ <div class="menu"><span>File</span><span>Tools</span></div>
+ <div class="toolbar"><span style="font-size:10px;color:#B0B0B0">ARTCC</span><span style="font-size:14px;font-weight:700;color:#fff">ZOA</span><span class="vsep"></span><span class="btn">New</span><span class="btn">Duplicate</span><span class="vsep"></span><span class="btn">Test in Room</span><span class="vsep"></span><span class="btn">&#x27F3; Refresh</span><span class="vsep"></span><span class="btn">&#x21B6; Undo</span><span class="btn">&#x21B7; Redo</span><span class="vsep"></span><span class="btn accent">Save</span></div>
+ <div class="body"><div class="browser"><div class="btabs"><span class="btab on">Local <span class="cnt">8</span></span><span class="btab">Server <span class="cnt">31</span></span></div>
+<div class="brow"><div class="n">S1-OAK Ground Basic</div><div class="i">6650e1a2b3c4d5e6f7a8b9c0</div></div><div class="brow sel"><div class="n">C1-OAK Ground Rush</div><div class="i">6650e1a2b3c4d5e6f7a8b9d1</div></div><div class="brow"><div class="n">S2-OAK Tower Saturday VFR</div><div class="i">6650e1a2b3c4d5e6f7a8b9e2</div></div><div class="brow"><div class="n">S2-SFO Tower Departures</div><div class="i">6650e1a2b3c4d5e6f7a8b9f3</div></div><div class="brow"><div class="n">S3-NCT Bay Arrivals 28s</div><div class="i">6650e1a2b3c4d5e6f7a8ba04</div></div><div class="brow"><div class="n">C1-ZOA Oakland Center 33</div><div class="i">6650e1a2b3c4d5e6f7a8ba15</div></div><div class="brow"><div class="n">S2-SJC Tower Mixed Ops</div><div class="i">6650e1a2b3c4d5e6f7a8ba26</div></div><div class="brow"><div class="n">S1-SFO Ground Delivery</div><div class="i">6650e1a2b3c4d5e6f7a8ba37</div></div></div><div class="split"></div>
+  <div class="pane">
+   <div class="etabs"><span class="etab on">General</span><span class="etab">Aircraft <span class="tabinfo">i</span><span class="infot">Empty scenario</span></span></div>
+   <div class="gen">
+ <div class="sec"><div class="sech"><span class="chev"></span><span class="t">Settings</span></div>
+ <div class="secb"><div class="sgrid">
+  <span class="lbl">Name</span><div><div class="tb warn" style="width:100%">C1-OAK Ground Rush</div></div>
+  <span class="lbl">Id</span><span class="mono" style="font-size:10.5px;color:#8F8F8F;padding-top:5px">6650e1a2b3c4d5e6f7a8b9d1</span>
+  <span class="lbl">ARTCC</span><span style="padding-top:4px;color:#E6E6E6">ZOA</span>
+  <span class="lbl">Minimum rating</span><div><div class="combo warn">S2</div><div class="hint" style="margin-top:3px">Rating S2 does not match the name prefix C1-OAK.</div></div>
+  <span class="lbl">Student position</span><div class="combo">OAK_GND</div>
+  <span class="lbl">Auto-delete</span><div class="combo">On landing</div>
+  <span class="lbl">Primary airport</span><div><div class="combo warn" style="width:90px">KOAK</div><div class="hint" style="margin-top:3px">No ground map for KOAK.</div></div>
+  <span class="lbl">Primary approach</span><div class="tb" style="width:100%">ILS 30</div>
+ </div></div></div>
+ <div class="sec"><div class="sech"><span class="chev"></span><span class="t">ATC positions</span><span class="cnt" style="margin-left:6px">1</span><span class="btn sm add">+ Add</span></div>
+ <div class="secb" style="padding:0 10px 8px">
+  <div class="colhead" style="grid-template-columns:1fr 80px 110px 20px"><span>Position</span><span>Auto-connect</span><span>Auto-track airports</span></div>
+  <div class="row"><div class="cells" style="grid-template-columns:1fr 80px 110px 20px"><div class="combo">OAK_TWR — Oakland Tower</div><span class="cb on" style="justify-content:center"><i></i></span><div class="tb">KOAK</div><span class="rm">✕</span></div></div>
+ </div></div>
+ <div class="sec"><div class="sech"><span class="chev"></span><span class="t">Initialization triggers</span><span class="cnt" style="margin-left:6px">2</span><span class="btn sm add">+ Add</span></div>
+ <div class="secb" style="padding:0 10px 8px">
+  <div class="colhead" style="grid-template-columns:100px 1fr 20px"><span>Time</span><span>Command</span></div>
+  <div class="row"><div class="cells" style="grid-template-columns:100px 1fr 20px"><div class="tb mono" style="width:90px">00:00</div><div class="tb mono">SQALL</div><span class="rm">✕</span></div></div>
+  <div class="row"><div class="cells" style="grid-template-columns:100px 1fr 20px"><div class="tb mono" style="width:90px">00:00</div><div class="tb mono error">RWY</div><span class="rm">✕</span></div><div class="err" style="margin:2px 0 2px 104px">Arrival runway trigger names no runway.</div></div>
+ </div></div>
+ <div class="sec"><div class="sech"><span class="chev"></span><span class="t">Generators</span><span class="cnt" style="margin-left:6px">1</span><span class="btn sm add">+ Add</span></div>
+ <div class="secb" style="padding:0 10px 8px">
+  <div class="colhead" style="grid-template-columns:56px 44px 70px 70px 72px 50px 50px 1fr"><span>Kind</span><span>Runway</span><span>Engine</span><span>Weight</span><span>Distance nm</span><span>Start</span><span>Every</span><span>Stop</span></div>
+  <div class="row"><div class="cells" style="grid-template-columns:56px 44px 70px 70px 72px 50px 50px 1fr"><span style="color:#DDD">Arrival</span><div class="tb warn">28R</div><div class="combo">Jet</div><div class="combo">Large</div><div class="tb">0 – 0</div><div class="tb mono">0:00</div><div class="tb mono">3:00</div><div class="tb mono"><span class="ph">—</span></div></div>
+  <div class="lbl" style="font-size:11px;margin:3px 0 0 2px">KSFO · Spacing nm 6 · Auto-track NCT_A</div>
+  <div class="hint" style="margin:2px 0 2px 2px">Generator for KSFO spawns nothing: its distance range is 0 – 0 nm.</div></div>
+ </div></div>
+ <div class="sec"><div class="sech closed"><span class="chev"></span><span class="t">Strip bays</span><span class="cnt" style="margin-left:6px">2</span><span class="sum">Ground bay, Clearance bay</span><span class="btn sm add">+ Add</span></div></div>
+ </div>
+
+  </div>
+ </div>
+ <div class="statusbar"><span>Local copy · saved 14:02</span>
+ <span class="badgebtn"><span class="sev e">1</span><span class="sev w">3</span><span class="sev i">1</span><b>Checks</b></span>
+  <div class="flyout"><div class="fh">5 checks for C1-OAK Ground Rush</div><div class="frow"><span class="sev e">Error</span><span>Arrival runway trigger names no runway</span><span class="fld">Initialization triggers › row 2</span></div><div class="frow"><span class="sev w">Warning</span><span>Rating S2 does not match the name prefix C1-OAK</span><span class="fld">Settings › Minimum rating</span></div><div class="frow"><span class="sev w">Warning</span><span>No ground map for KOAK</span><span class="fld">Settings › Primary airport</span></div><div class="frow"><span class="sev w">Warning</span><span>Generator for KSFO spawns nothing</span><span class="fld">Generators › KSFO arrival</span></div><div class="frow"><span class="sev i">Info</span><span>Empty scenario</span><span class="fld">Aircraft tab</span></div><div style="height:4px"></div></div>
+ </div>
+</div></div>
+  <div class="caption">Every field carries its hint as in A, and a status-bar badge counts the findings by severity. Clicking the badge opens the full list (shown open), where a row jumps to its field.</div>
+</section>
+</div>
+</body></html>

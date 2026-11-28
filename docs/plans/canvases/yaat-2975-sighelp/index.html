@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>YAAT-2975 Signature help in preset command boxes</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:24px 28px 40px;background:#121212;color:#E6E6E6;font-family:Inter,"Segoe UI",system-ui,sans-serif;font-size:12px}
+header.q{margin-bottom:18px;max-width:1500px}
+header.q h1{font-size:18px;font-weight:600;margin:0 0 6px;color:#fff}
+header.q p{margin:0;color:#B0B0B0;font-size:13px;line-height:1.45}
+.lanes{display:flex;gap:30px;align-items:flex-start}
+.lane{flex:none}
+.lane-h{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:14px;font-weight:600;color:#fff}
+.lane-h .tag{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:11px;background:#0A6CC4;color:#fff;font-size:12px}
+.caption{margin-top:10px;font-size:13px;line-height:1.45;color:#CFCFCF}
+.win{background:#1F1F1F;border:1px solid #3D3D3D;border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.55);overflow:hidden;position:relative}
+.titlebar{height:30px;background:#2B2B2B;display:flex;align-items:center;padding:0 0 0 10px;gap:8px;border-bottom:1px solid #333}
+.titlebar .ico{width:14px;height:14px;border-radius:3px;background:linear-gradient(135deg,#3F86CC,#1C2D3C)}
+.titlebar .t{flex:1;font-size:12px;color:#DDD}
+.titlebar .wc{display:flex}
+.titlebar .wc span{width:40px;height:30px;display:flex;align-items:center;justify-content:center;color:#AAA;font-size:11px}
+.btn{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;min-height:24px;border-radius:4px;background:#2D2D2D;border:1px solid #3A3A3A;color:#F0F0F0;font-size:12px;white-space:nowrap}
+.btn.accent{background:#0A6CC4;border-color:#1A7AD4;color:#fff}
+.btn.dis{color:#7A7A7A;background:#262626;border-color:#2F2F2F}
+.btn.sm{padding:1px 8px;font-size:11px;min-height:20px}
+.tb{display:inline-flex;align-items:center;min-height:24px;padding:2px 6px;border:1px solid #4A4A4A;border-bottom-color:#8A8A8A;border-radius:4px;background:#1B1B1B;color:#F0F0F0;font-size:12px;white-space:nowrap;overflow:hidden}
+.tb.mono,.mono{font-family:"JetBrains Mono",Consolas,"Cascadia Mono",monospace}
+.tb.mono{font-size:11.5px}
+.tb.focus{border-color:#4A4A4A;border-bottom:2px solid #1A7AD4;background:#151515}
+.tb.error{border-color:#E06464;background:#2A1A1A}
+.tb.warn{border-color:#E0A33A;background:#2A2416}
+.tb.info{border-color:#7E93A8}
+.tb .ph{color:#777}
+.caret{display:inline-block;width:1px;height:13px;background:#fff;margin-left:1px;vertical-align:middle}
+.cb{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#EEE}
+.cb i{width:16px;height:16px;border-radius:3px;border:1px solid #9A9A9A;background:#1B1B1B;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;color:#fff;flex:none}
+.cb.on i{background:#0A6CC4;border-color:#0A6CC4}
+.cb.on i::before{content:"✓"}
+.cb.dis{color:#777}.cb.dis i{border-color:#555;background:#202020}
+.combo{display:flex;align-items:center;justify-content:space-between;min-height:24px;padding:2px 6px;border:1px solid #4A4A4A;border-radius:4px;background:#1B1B1B;font-size:12px;color:#F0F0F0}
+.combo::after{content:"";width:6px;height:6px;border-right:1.4px solid #BBB;border-bottom:1.4px solid #BBB;transform:rotate(45deg) translateY(-2px);margin-left:8px}
+.combo.warn{border-color:#E0A33A;background:#2A2416}
+.combo.focus{border-bottom:2px solid #1A7AD4}
+.lbl{color:#B0B0B0;font-size:12px}
+.err{color:#FF8A8A;font-size:11px}
+.hint{color:#E0A33A;font-size:11px}
+.infot{color:#8FA3B8;font-size:11px}
+.warning{color:#E0A33A;font-size:12px}
+.listbox{border:1px solid #3A3A3A;border-radius:4px;background:#1B1B1B;padding:2px;overflow:hidden}
+.li{display:flex;gap:6px;align-items:center;min-height:24px;padding:0 8px;border-radius:4px;position:relative;font-size:12px}
+.li.sel{background:#333}
+.li.sel::before{content:"";position:absolute;left:1px;top:6px;bottom:6px;width:3px;border-radius:2px;background:#1A7AD4}
+.li .lbl{font-size:11px}
+.section-t{font-size:12px;font-weight:600;color:#fff;margin:10px 0 4px}
+.title14{font-size:14px;font-weight:700;color:#fff}
+
+.av{display:flex;flex-direction:column}
+.atb{background:#242424;border-bottom:1px solid #3D3D3D;padding:5px 8px;display:flex;gap:5px}
+.avbody{display:grid;grid-template-columns:1fr 330px;height:470px}
+.grid{overflow:hidden}
+.ghead,.grow{display:grid;grid-template-columns:78px 50px 1fr;gap:6px;padding:0 8px;align-items:center}
+.ghead{height:28px;background:#2A2A2A;border-bottom:1px solid #3D3D3D;font-weight:600;color:#B0B0B0;font-size:11px}
+.grow{height:28px;border-bottom:1px solid #2A2A2A}
+.grow.sel{background:#2F3B4A}
+.det{background:#232323;border-left:1px solid #3D3D3D;padding:4px 10px 10px;position:relative;overflow:hidden}
+.det .head{font-weight:700;margin-top:12px}
+.det .lbl{display:block;margin:6px 0 2px}
+.pre{margin-top:6px;padding:6px;background:#2A2A2A;border:1px solid #3D3D3D;border-radius:3px;display:flex;flex-direction:column;gap:3px}
+.pre .r{display:grid;grid-template-columns:1fr 6px 64px}
+.pre .btns{display:flex;gap:4px}
+.pre .btns .btn{padding:1px 6px;font-size:11px;min-height:20px}
+.pop{position:absolute;z-index:4;width:286px}
+.sig{background:#1E1E1E;border:1px solid #3F3F46;border-radius:4px;padding:6px 8px;margin-bottom:2px;font-family:"JetBrains Mono",Consolas,monospace;font-size:13px;color:#D4D4D4;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.sig .p{color:#569CD6}
+.sig .a{color:#9CDCFE;font-weight:700}
+.sug{background:#2D2D30;border:1px solid #3F3F46;border-radius:4px;padding:2px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.si{display:grid;grid-template-columns:auto 1fr auto;align-items:center;min-height:24px;border-radius:3px;padding:0 4px}
+.si .k{font-family:"JetBrains Mono",Consolas,monospace;font-weight:700;color:#fff;margin:0 4px}
+.si .d{color:#B0B0B0;margin-left:8px}
+.si .tab{color:#888;font-size:10px;margin:0 4px}
+.si.sel{background:#3A3D41}
+.si.sel::before{content:"";position:absolute}
+.si.sigrow{background:transparent;cursor:default;padding:4px 8px 5px;border-bottom:1px solid #3F3F46;margin-bottom:2px;border-radius:0;display:block;font-family:"JetBrains Mono",Consolas,monospace;font-size:12.5px;color:#D4D4D4}
+.si.sigrow .p{color:#569CD6}.si.sigrow .a{color:#9CDCFE;font-weight:700}
+</style></head>
+<body>
+<header class="q"><h1>YAAT-2975 · Signature help in a preset command box’s autocomplete</h1><p>Scenario Editor, Aircraft tab, UAL238’s first preset. The author has typed “CFIX OS”: suggestions OSI and OSKAR, signature “CFIX {fix} [altitude] [speed]” with {fix} the active parameter. Colours are the console popup’s.</p></header>
+<div class="lanes">
+<section class="lane" style="width:560px">
+  <div class="lane-h"><span class="tag">A</span>Signature line above the list</div>
+  <div class="win"><div class="titlebar"><span class="ico"></span><span class="t">Scenario Editor — C1-OAK Ground Rush</span><span class="wc"><span>&#x2014;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="av">
+ <div class="etabs" style="display:flex;gap:2px;padding:2px 6px 0;border-bottom:1px solid #333"><span style="padding:6px 10px;color:#AAA">General</span><span style="padding:6px 10px;color:#fff;border-bottom:2px solid #1A7AD4">Aircraft</span></div>
+ <div class="atb"><span class="btn">Add</span><span class="btn">Duplicate</span><span class="btn">Remove</span></div>
+ <div class="avbody">
+  <div class="grid">
+   <div class="ghead"><span>Callsign</span><span>Type</span><span>Presets</span></div>
+   <div class="grow sel"><span>UAL238</span><span>B738</span><span class="mono" style="font-size:11px;color:#CCC">CFIX OS…</span></div>
+   <div class="grow"><span>SWA1123</span><span>B737</span><span class="mono" style="font-size:11px;color:#CCC">CM 110</span></div>
+   <div class="grow"><span>N436MS</span><span>C172</span><span class="mono" style="font-size:11px;color:#CCC">—</span></div>
+   <div class="grow"><span>ASA512</span><span>B39M</span><span class="mono" style="font-size:11px;color:#CCC">DCT SUNOL</span></div>
+  </div>
+  <div class="det">
+   <div class="head">Aircraft</div>
+   <span class="lbl">Callsign</span><div class="tb" style="width:100%">UAL238</div>
+   <span class="lbl">Type</span><div class="tb" style="width:100%">B738/L</div>
+   <span class="lbl">Route</span><div class="tb mono" style="width:100%">OAK6 OAK V25 SNS SALIN3</div>
+   <div class="head">Preset commands</div>
+   <div class="pre"><div class="r"><div class="tb mono focus">CFIX OS<span class="caret"></span></div><span></span><div class="tb mono">0:00</div></div>
+     <div class="btns"><span class="btn">Up</span><span class="btn">Down</span><span class="btn">Duplicate</span><span class="btn">Remove</span></div></div>
+   <div class="pre"><div class="r"><div class="tb mono">CM 110</div><span></span><div class="tb mono">2:00</div></div>
+     <div class="btns"><span class="btn">Up</span><span class="btn">Down</span><span class="btn">Duplicate</span><span class="btn">Remove</span></div></div>
+   <div style="margin-top:6px"><span class="btn">Add preset</span></div>
+   <div class="head">Auto-track</div>
+   <span class="cb" style="margin-top:6px"><i></i>Auto-track</span>
+   <div class="pop" style="top:247px;left:16px"><div class="sig">CFIX <span class="a">{fix}</span> <span class="p">[altitude]</span> <span class="p">[speed]</span></div><div class="sug"><div class="si sel"><span class="k">OSI</span><span class="d">Woodside VORTAC</span><span class="tab">Tab to accept</span></div>
+<div class="si"><span class="k">OSKAR</span><span class="d">Waypoint</span><span></span></div></div></div>
+  </div>
+ </div>
+</div></div>
+  <div class="caption">The box’s popup shows the signature as its own line above the suggestion list, as the console’s command box does. Up/Down and Tab act on the list only.</div>
+</section>
+<section class="lane" style="width:560px">
+  <div class="lane-h"><span class="tag">B</span>Signature as the list’s first row</div>
+  <div class="win"><div class="titlebar"><span class="ico"></span><span class="t">Scenario Editor — C1-OAK Ground Rush</span><span class="wc"><span>&#x2014;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="av">
+ <div class="etabs" style="display:flex;gap:2px;padding:2px 6px 0;border-bottom:1px solid #333"><span style="padding:6px 10px;color:#AAA">General</span><span style="padding:6px 10px;color:#fff;border-bottom:2px solid #1A7AD4">Aircraft</span></div>
+ <div class="atb"><span class="btn">Add</span><span class="btn">Duplicate</span><span class="btn">Remove</span></div>
+ <div class="avbody">
+  <div class="grid">
+   <div class="ghead"><span>Callsign</span><span>Type</span><span>Presets</span></div>
+   <div class="grow sel"><span>UAL238</span><span>B738</span><span class="mono" style="font-size:11px;color:#CCC">CFIX OS…</span></div>
+   <div class="grow"><span>SWA1123</span><span>B737</span><span class="mono" style="font-size:11px;color:#CCC">CM 110</span></div>
+   <div class="grow"><span>N436MS</span><span>C172</span><span class="mono" style="font-size:11px;color:#CCC">—</span></div>
+   <div class="grow"><span>ASA512</span><span>B39M</span><span class="mono" style="font-size:11px;color:#CCC">DCT SUNOL</span></div>
+  </div>
+  <div class="det">
+   <div class="head">Aircraft</div>
+   <span class="lbl">Callsign</span><div class="tb" style="width:100%">UAL238</div>
+   <span class="lbl">Type</span><div class="tb" style="width:100%">B738/L</div>
+   <span class="lbl">Route</span><div class="tb mono" style="width:100%">OAK6 OAK V25 SNS SALIN3</div>
+   <div class="head">Preset commands</div>
+   <div class="pre"><div class="r"><div class="tb mono focus">CFIX OS<span class="caret"></span></div><span></span><div class="tb mono">0:00</div></div>
+     <div class="btns"><span class="btn">Up</span><span class="btn">Down</span><span class="btn">Duplicate</span><span class="btn">Remove</span></div></div>
+   <div class="pre"><div class="r"><div class="tb mono">CM 110</div><span></span><div class="tb mono">2:00</div></div>
+     <div class="btns"><span class="btn">Up</span><span class="btn">Down</span><span class="btn">Duplicate</span><span class="btn">Remove</span></div></div>
+   <div style="margin-top:6px"><span class="btn">Add preset</span></div>
+   <div class="head">Auto-track</div>
+   <span class="cb" style="margin-top:6px"><i></i>Auto-track</span>
+   <div class="pop" style="top:247px;left:16px"><div class="sug"><div class="si sigrow">CFIX <span class="a">{fix}</span> <span class="p">[altitude]</span> <span class="p">[speed]</span></div><div class="si sel"><span class="k">OSI</span><span class="d">Woodside VORTAC</span><span class="tab">Tab to accept</span></div>
+<div class="si"><span class="k">OSKAR</span><span class="d">Waypoint</span><span></span></div></div></div>
+  </div>
+ </div>
+</div></div>
+  <div class="caption">The signature is the suggestion list’s first row, set off by a rule and never selectable. Up/Down skips it, and it scrolls away with the list.</div>
+</section>
+<section class="lane" style="width:560px">
+  <div class="lane-h"><span class="tag">C</span>No signature help</div>
+  <div class="win"><div class="titlebar"><span class="ico"></span><span class="t">Scenario Editor — C1-OAK Ground Rush</span><span class="wc"><span>&#x2014;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="av">
+ <div class="etabs" style="display:flex;gap:2px;padding:2px 6px 0;border-bottom:1px solid #333"><span style="padding:6px 10px;color:#AAA">General</span><span style="padding:6px 10px;color:#fff;border-bottom:2px solid #1A7AD4">Aircraft</span></div>
+ <div class="atb"><span class="btn">Add</span><span class="btn">Duplicate</span><span class="btn">Remove</span></div>
+ <div class="avbody">
+  <div class="grid">
+   <div class="ghead"><span>Callsign</span><span>Type</span><span>Presets</span></div>
+   <div class="grow sel"><span>UAL238</span><span>B738</span><span class="mono" style="font-size:11px;color:#CCC">CFIX OS…</span></div>
+   <div class="grow"><span>SWA1123</span><span>B737</span><span class="mono" style="font-size:11px;color:#CCC">CM 110</span></div>
+   <div class="grow"><span>N436MS</span><span>C172</span><span class="mono" style="font-size:11px;color:#CCC">—</span></div>
+   <div class="grow"><span>ASA512</span><span>B39M</span><span class="mono" style="font-size:11px;color:#CCC">DCT SUNOL</span></div>
+  </div>
+  <div class="det">
+   <div class="head">Aircraft</div>
+   <span class="lbl">Callsign</span><div class="tb" style="width:100%">UAL238</div>
+   <span class="lbl">Type</span><div class="tb" style="width:100%">B738/L</div>
+   <span class="lbl">Route</span><div class="tb mono" style="width:100%">OAK6 OAK V25 SNS SALIN3</div>
+   <div class="head">Preset commands</div>
+   <div class="pre"><div class="r"><div class="tb mono focus">CFIX OS<span class="caret"></span></div><span></span><div class="tb mono">0:00</div></div>
+     <div class="btns"><span class="btn">Up</span><span class="btn">Down</span><span class="btn">Duplicate</span><span class="btn">Remove</span></div></div>
+   <div class="pre"><div class="r"><div class="tb mono">CM 110</div><span></span><div class="tb mono">2:00</div></div>
+     <div class="btns"><span class="btn">Up</span><span class="btn">Down</span><span class="btn">Duplicate</span><span class="btn">Remove</span></div></div>
+   <div style="margin-top:6px"><span class="btn">Add preset</span></div>
+   <div class="head">Auto-track</div>
+   <span class="cb" style="margin-top:6px"><i></i>Auto-track</span>
+   <div class="pop" style="top:247px;left:16px"><div class="sug"><div class="si sel"><span class="k">OSI</span><span class="d">Woodside VORTAC</span><span class="tab">Tab to accept</span></div>
+<div class="si"><span class="k">OSKAR</span><span class="d">Waypoint</span><span></span></div></div></div>
+  </div>
+ </div>
+</div></div>
+  <div class="caption">The popup lists suggestions only, as today. Nothing shows the command’s parameters while the author types.</div>
+</section>
+</div>
+</body></html>
