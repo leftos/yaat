@@ -2,7 +2,7 @@
 
 The rules the trainer taught in coaching sessions, distilled from the session logs in [`sessions/`](sessions/). Each lesson is written as a rule a controller follows, with its source exchange and where it belongs in the controller AI.
 
-Lessons from ZOA's SFO Ground familiarization video, checked against the SFO SOPs, are in [`sfo-video-lessons.md`](sfo-video-lessons.md); several confirm rows here (L3, L7, L8, L9, L11).
+Lessons from ZOA's SFO Ground familiarization video, checked against the SFO SOPs, are in [`sfo-video-lessons.md`](sfo-video-lessons.md); several confirm rows here (L3, L7, L8, L9, L11). The Tower-side lessons from ZOA's SFO Local video are in [`sfo-local-video-lessons.md`](sfo-local-video-lessons.md).
 
 **Target** is one of:
 - a GroundBrain rule in [`../04-ground-brain.md`](../04-ground-brain.md) (new, changed or confirmed);

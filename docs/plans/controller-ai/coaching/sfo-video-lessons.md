@@ -1,6 +1,6 @@
 # Ground lessons from the SFO Ground familiarization video
 
-The ground-controller technique taught in ZOA's "SFO GND Fam Video Draft 1" (YouTube `NZ4jTZwN5gs`, 74 min, posted 2025-03-30 by the ZOA EC), written as rules the controller AI's Ground brain can adopt. Companion to [`ground-lessons.md`](ground-lessons.md), which holds the rules taught live in coaching sessions.
+The ground-controller technique taught in ZOA's "SFO GND Fam Video Draft 1" (YouTube `NZ4jTZwN5gs`, 74 min, posted 2025-03-30 by the ZOA EC), written as rules the controller AI's Ground brain can adopt. Companion to [`ground-lessons.md`](ground-lessons.md), which holds the rules taught live in coaching sessions; the Tower-side lessons from the same author's SFO Local video are in [`sfo-local-video-lessons.md`](sfo-local-video-lessons.md).
 
 The same video was studied earlier for sim test coverage in [`../../sfo-ground-technique-tests.md`](../../sfo-ground-technique-tests.md); rows here cite that doc's ids as "tests A4" and do not repeat its route probes or command forms.
 

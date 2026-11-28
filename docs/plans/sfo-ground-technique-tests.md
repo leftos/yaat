@@ -4,6 +4,8 @@ Study of the ZOA "SFO GND Fam Video Draft 1" (Michael Bonaga, ZOA EC, 74 min, ht
 
 Every technique below is paraphrased with its video timestamp and, where the SFO ATCT SOP v1.11 (ZOA reference library, "For Simulation Use Only") states the rule, the SOP section. The SOP outranks the video where they differ.
 
+The Local (tower) companion, from ZOA's SFO LCL video, is [sfo-local-technique-tests.md](./sfo-local-technique-tests.md).
+
 Companion inventory (2026-09-15): KSFO ground coverage lives entirely in `tests/Yaat.Sim.Tests` (~50 classes: pushback, hold-short binding, A* routing, exits, conflict detection, LUAW; the `TaxiCoverageSfoTests` smoke pairs and the Nightly `TaxiCoverageSfoGridTests` grid). yaat-server has no SFO ground tests. Fixtures: `TestData/sfo.geojson` (shared, re-downloaded), `issue172-sfo.geojson` (pinned), `sfo-gc-scenario.json` (S1-SFO-P GC scenario, 106 aircraft, 28/1), `artcc-zoa-snapshot.json`.
 
 Harness: `TestAirportGroundData().GetLayout("SFO")` + `SimulationEngine` + `SendCommand`/`TickOneSecond` (see `docs/test-harness.md`). **Not covered at SFO today:** the explicit `GIVEWAY` verb, departure sequencing/queue order, intersection-departure `28R@E` notation, multi-aircraft ramp choreography, any configuration other than 28/1.

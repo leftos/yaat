@@ -2,15 +2,21 @@
 
 ## Context
 
-The owner wants to train the controller AI the way a student is trained: live sessions in YAAT where the owner is the trainer and Claude works a position as a solo student. Every pilot call and every moment Claude would take initiative pauses the sim; Claude explains its read of the picture and the instruction it would give; the owner approves or corrects; Claude sends it and resumes. The lessons are recorded so they can later become rules in the deterministic brains (`docs/plans/controller-ai/04-ground-brain.md`, YAAT-514's coaching loop).
+The owner wants to train the controller AI the way a student is trained: live sessions in YAAT where the owner is the trainer and Claude works a position as a solo student.
 
-Decided in the interview: **OAK Ground** first; **auto-pause, trainer approves, then Claude sends**; the owner watches **Claude's launched client, visible** (uncloaked, never-activated); **build the core observation tools before session 1**. Commands are **solo-session forms only** (no `CLANDF`/`CAPPF`/`RTISF`/`FOLLOWF`, no bare-callsign `RTIS`): the room runs in solo mode, whose dispatcher refuses RPO-only forms (`DispatchContext.RefusesRpoOnly`), and the runbook says so with a pointer to COMMANDS.md "Solo Training Command Differences".
+Every pilot call and every moment Claude would take initiative pauses the sim; Claude explains its read of the picture and the instruction it would give; the owner approves or corrects; Claude sends it and resumes. The lessons are recorded so they can later become rules in the deterministic brains (`docs/plans/controller-ai/04-ground-brain.md`, YAAT-514's coaching loop).
+
+Decided in the interview: **OAK Ground** first; **auto-pause, trainer approves, then Claude sends**; the owner watches **Claude's launched client, visible** (uncloaked, never-activated); **build the core observation tools before session 1**.
+
+Commands are **solo-session forms only** (no `CLANDF`/`CAPPF`/`RTISF`/`FOLLOWF`, no bare-callsign `RTIS`): the room runs in solo mode, whose dispatcher refuses RPO-only forms (`DispatchContext.RefusesRpoOnly`), and the runbook says so with a pointer to COMMANDS.md "Solo Training Command Differences".
 
 Linear: project "Controller-AI coaching", feature parent YAAT-1164; items YAAT-1165 (wire), YAAT-1166 (observation tools), YAAT-1167 (`send_command`), YAAT-1168 (pause triggers), YAAT-1169 (runbook, records, dry run), YAAT-1170 (driver docs after YAAT-1163).
 
 branch: feat/controller-ai-coaching (feature pair `../yaat.wt/feat-controller-ai-coaching/yaat` and `/yaat-server`).
 
-The client-driver MCP and its docs (`tools/Yaat.ClientDriver.Mcp/`, `docs/client-driver-mcp.md`, `docs/plans/client-driver-mcp-friction.md`) move to yaat-server under YAAT-1163; the in-app automation pipe (`src/Yaat.Client/Automation/`) stays here. The edits this plan makes to the MCP's `wait_until` description and to the driver docs therefore go to their yaat-server home once YAAT-1163 lands; until then the client-side `wait_until` kinds work through the MCP unchanged, since it forwards conditions unvalidated.
+The client-driver MCP and its docs (`tools/Yaat.ClientDriver.Mcp/`, `docs/client-driver-mcp.md`, `docs/plans/client-driver-mcp-friction.md`) move to yaat-server under YAAT-1163; the in-app automation pipe (`src/Yaat.Client/Automation/`) stays here.
+
+The edits this plan makes to the MCP's `wait_until` description and to the driver docs therefore go to their yaat-server home once YAAT-1163 lands; until then the client-side `wait_until` kinds work through the MCP unchanged, since it forwards conditions unvalidated.
 
 ## What the student needs that the driver lacks today
 
@@ -36,7 +42,9 @@ Earlier agent sessions drove the UI (menus, dialogs, recordings, radar framing).
 
 ### 2. Observation app tools — new `src/Yaat.Client/Automation/Tools/AutomationTools.Coaching.cs`
 Pattern: `[AutomationTool]` methods returning `AppToolOutcome.Done(JSON)` exactly like `GetFraming` (`AutomationTools.Radar.cs:112-141`, Web JSON options); gates `NotInRoom`/`NoScenario` (`AutomationTools.cs:42-66`); `FindAircraft` for callsigns.
-- `get_traffic(airport)` — one compact row per visible aircraft (reuse `MainViewModel.IsAircraftVisible`, `MainViewModel.cs:1149`); `airport` "" = all, else on-ground at/near it plus arrivals to it. Row: callsign, type, CWT, rules, dep/dest, lat/lon, heading, GS, alt, onGround, phase, situation, smartStatus, parkingSpot, currentTaxiway, taxiRoute, taxiDestination, holdKind/isHeld, hasHoldShortAhead, nextCrossingRunway, runwayQueue (runway/position/intersection), assigned/departure runway, meetPoints, conflictPeer, pendingCommands, pendingPilotRequest, hasMadeInitialContact.
+- `get_traffic(airport)` — one compact row per visible aircraft (reuse `MainViewModel.IsAircraftVisible`, `MainViewModel.cs:1149`); `airport` "" = all, else on-ground at/near it plus arrivals to it.
+
+  Row: callsign, type, CWT, rules, dep/dest, lat/lon, heading, GS, alt, onGround, phase, situation, smartStatus, parkingSpot, currentTaxiway, taxiRoute, taxiDestination, holdKind/isHeld, hasHoldShortAhead, nextCrossingRunway, runwayQueue (runway/position/intersection), assigned/departure runway, meetPoints, conflictPeer, pendingCommands, pendingPilotRequest, hasMadeInitialContact.
 - `get_aircraft(callsign)` — the full row plus route, cruise alt, remarks, squawk, exitsAhead, phaseSequence, owner/handoff, scratchpads, armedReports.
 - `read_terminal(sinceSequence)` — entries above the cursor (`IAutomationState.TerminalEntriesSince`), oldest first, non-history: sequence, simSeconds, kind, pilotKind, callsign, initials, message; plus `cursor` (newest sequence).
 - `get_airport_context(airport)` — METAR + `WeatherDisplayInfo` (`MainViewModel.Weather.cs:232-317`), `RoomActiveRunways` (`MainViewModel.ActiveRunways.cs:40`), `ActivePosition` (callsign, radio name, frequency, type), solo mode + pacing settings (`MainViewModel.cs:384-406`), sim time/rate/paused.
@@ -53,12 +61,22 @@ Extract the tail of `MainViewModel.SendCommandAsync` (`MainViewModel.cs:2635-288
   - `groundStops`: an on-ground aircraft with an active taxi route, a hold, or a runway-queue slot goes from moving (> 1 kt) to stopped for ≥ 5 sim s.
   - `heartbeatSeconds`: pause every N running sim seconds (0 = off), a scan point.
 - `wait_until` gains condition `paused` (`WaitUntilParams.cs:52-61` KindNames + `WaitUntilHandler.EvaluateOne`), and `then` gains `unpause`.
-- **The student scans; the triggers are the safety net.** A good scan is taught to students, so the student watches continuously at a human cadence rather than waiting on triggers: `play` → `wait_until` (`mode: any`: `paused`, or `sim_seconds` about 10 s ahead) → on a pause, `get_pause_events` and handle it; otherwise `get_traffic` + `read_terminal` and check the picture (converging taxiers, an aircraft nearing a hold-short or runway, one stopped or off its route, a call left unanswered) → pause and talk only when the scan finds something to act on → after the owner rules, `send_command` → `play`. The heartbeat trigger stays optional, off by default. `get_traffic` rows stay compact enough to read every scan.
+- **The student scans; the triggers are the safety net.**
+
+  A good scan is taught to students, so the student watches continuously at a human cadence rather than waiting on triggers.
+
+  The loop: `play` → `wait_until` (`mode: any`: `paused`, or `sim_seconds` about 10 s ahead) → on a pause, `get_pause_events` and handle it; otherwise `get_traffic` + `read_terminal` and check the picture (converging taxiers, an aircraft nearing a hold-short or runway, one stopped or off its route, a call left unanswered) → pause and talk only when the scan finds something to act on → after the owner rules, `send_command` → `play`.
+
+  The heartbeat trigger stays optional, off by default. `get_traffic` rows stay compact enough to read every scan.
 - Update the `wait_until` `[Description]` in the MCP's `Tools/PipeTools.cs` (yaat-server after YAAT-1163; the MCP passes conditions through unvalidated, so the live MCP works before its rebuild).
 
 ### 5. Coaching runbook, records, docs
-- Project skill `.claude/skills/atc-coaching/SKILL.md`: session start (yaat-server from the paired worktree on :5130; `dotnet build src/Yaat.Client` in the worktree; `launch_yaat` with absolute `exePath`/`appDataDir`, uncloaked; `connect`; `create_room ZOA`; load the chosen OAK scenario via `lastScenarioFolder`; `set_solo true`; confirm the student position is OAK GND; `arm_pause_triggers`), the loop above, the explanation format (picture → candidates ranked → choice and why → exact command), solo-only command rule, logging each exchange, and teardown (stop client + server).
-- `docs/plans/controller-ai/coaching/README.md` (what this is, how it feeds 04-ground-brain/YAAT-514), `sessions/NNN-<date>-<scenario>.md` per session (each pause: trigger, picture, my reasoning, proposal, trainer verdict, lesson), `ground-lessons.md` (distilled rules, each mapped to a GroundBrain rule or a `KOAK.json` knowledge entry, or "new rule"); `sfo-video-lessons.md` (the same for ZOA's SFO Ground familiarization video, checked against the SFO ATCT and Ramp Tower SOPs).
+- Project skill `.claude/skills/atc-coaching/SKILL.md`: session start, the loop above, the explanation format (picture → candidates ranked → choice and why → exact command), solo-only command rule, logging each exchange, and teardown (stop client + server).
+
+  Session start: yaat-server from the paired worktree on :5130; `dotnet build src/Yaat.Client` in the worktree; `launch_yaat` with absolute `exePath`/`appDataDir`, uncloaked; `connect`; `create_room ZOA`; load the chosen OAK scenario via `lastScenarioFolder`; `set_solo true`; confirm the student position is OAK GND; `arm_pause_triggers`.
+- `docs/plans/controller-ai/coaching/README.md` (what this is, how it feeds 04-ground-brain/YAAT-514), `sessions/NNN-<date>-<scenario>.md` per session (each pause: trigger, picture, my reasoning, proposal, trainer verdict, lesson), `ground-lessons.md` (distilled rules, each mapped to a GroundBrain rule or a `KOAK.json` knowledge entry, or "new rule").
+
+  Beside them, `sfo-video-lessons.md` (the same for ZOA's SFO Ground familiarization video, checked against the SFO ATCT and Ramp Tower SOPs) and `sfo-local-video-lessons.md` (its Tower-side companion, from ZOA's SFO Local familiarization video, checked against the SFO ATCT SOP).
 - The driver docs in their yaat-server home after YAAT-1163: `client-driver-mcp.md` (new tools, `paused`, `unpause`, the coaching loop) and `client-driver-mcp-friction.md` (appended per session); glossary entries ("pause trigger", "coaching session"), architecture Task Index row for "add an automation app tool or wait_until condition", controller-ai README link.
 - Linear: **add** an issue for this playground (Programmes / controller-AI), linked to YAAT-514, with the `branch: feat/controller-ai-coaching` feature marker per `~/.claude/docs/plan-operations.md`.
 
@@ -69,5 +87,7 @@ Extract the tail of `MainViewModel.SendCommandAsync` (`MainViewModel.cs:2635-288
 
 ## Verification
 1. Gates per brief; the landing gate `pwsh tools/test-all.ps1` (ceiling 900, heavy) on the worktree.
-2. Live dry run (me, before session 1): server from `yaat.wt\coaching\yaat-server`, client from the worktree build, OAK ground scenario in solo; arm triggers; confirm a stand call pauses the sim with a `pilotCalls` event, `get_traffic` shows the caller with `pendingPilotRequest`, `send_command "<CS> TAXIAUTO 30"`-style instruction returns success, the readback appears in `read_terminal` with `PilotKind=Readback` and does not pause, and an RPO-only form (`CLANDF`) is refused by solo. Friction goes in the friction log.
+2. Live dry run (me, before session 1): server from `yaat.wt\coaching\yaat-server`, client from the worktree build, OAK ground scenario in solo; arm triggers; confirm a stand call pauses the sim with a `pilotCalls` event, `get_traffic` shows the caller with `pendingPilotRequest`, `send_command "<CS> TAXIAUTO 30"`-style instruction returns success, the readback appears in `read_terminal` with `PilotKind=Readback` and does not pause, and an RPO-only form (`CLANDF`) is refused by solo.
+
+   Friction goes in the friction log.
 3. Hand over for session 1 with the client window visible on the owner's desktop.
