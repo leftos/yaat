@@ -40,6 +40,9 @@ public partial class ApplyRouteWindow : Window
     // The problem the editor's Message shows, so a fixed list clears only its own message.
     private string? _shownProblem;
 
+    // The header in Apply mode, "Apply Route to {callsign}".
+    private readonly string _applyHeader = "Apply Route";
+
     // Parameterless ctor for the Avalonia designer / XamlLoader: the layout alone, over no aircraft.
     public ApplyRouteWindow()
     {
@@ -55,11 +58,12 @@ public partial class ApplyRouteWindow : Window
         _geometry.Restore();
         string callsign = wiring.Aircraft.Selected?.Callsign ?? "";
         Title = $"Apply Route — {callsign}";
-        HeaderText.Text = $"Apply Route to {callsign}";
+        _applyHeader = $"Apply Route to {callsign}";
+        HeaderText.Text = _applyHeader;
         DataContext = wiring.ViewModel;
         Wire(wiring);
         ShowLists();
-        RefreshApply();
+        ShowMode();
         RefreshDelete();
     }
 
@@ -107,6 +111,10 @@ public partial class ApplyRouteWindow : Window
         ApplyRouteViewModel vm = wiring.ViewModel;
         ApplyButton.Click += OnApplyClick;
         CancelButton.Click += OnCancelClick;
+        ApplyModeButton.Click += OnApplyModeClick;
+        RefreshModeButton.Click += OnRefreshModeClick;
+        vm.PropertyChanged += OnViewModelPropertyChanged;
+        vm.RefreshCommand.CanExecuteChanged += OnApplyStateChanged;
         NewProfileButton.Click += OnNewProfileClick;
         DeleteProfileButton.Click += OnDeleteProfileClick;
         SaveProfileButton.Click += OnSaveProfileClick;
@@ -147,6 +155,8 @@ public partial class ApplyRouteWindow : Window
         ApplyRouteViewModel vm = wiring.ViewModel;
         vm.ApplyCommand.CanExecuteChanged -= OnApplyStateChanged;
         vm.Warnings.CollectionChanged -= OnApplyStateChanged;
+        vm.PropertyChanged -= OnViewModelPropertyChanged;
+        vm.RefreshCommand.CanExecuteChanged -= OnApplyStateChanged;
         vm.Profiles.CollectionChanged -= OnProfilesChanged;
         vm.Editor.PropertyChanged -= OnEditorPropertyChanged;
         foreach ((TextBox box, INotifyCollectionChanged list) in ListBoxes(vm.Editor))
@@ -169,6 +179,17 @@ public partial class ApplyRouteWindow : Window
     // edit; an Apply that wrote nothing (a skip or a route that stopped converting) leaves it open with the reason shown.
     private void OnApplyClick(object? sender, RoutedEventArgs e)
     {
+        if ((_wiring is { } refreshing) && refreshing.ViewModel.IsRefreshMode)
+        {
+            // Refresh keeps the window open with its status line, so the result can be read.
+            if (refreshing.ViewModel.RefreshCommand.CanExecute(null))
+            {
+                refreshing.ViewModel.RefreshCommand.Execute(null);
+            }
+
+            return;
+        }
+
         if ((_wiring is not { } wiring) || !CanApply(wiring.ViewModel))
         {
             return;
@@ -203,8 +224,42 @@ public partial class ApplyRouteWindow : Window
             return;
         }
 
-        ApplyButton.IsEnabled = CanApply(wiring.ViewModel);
-        ErrorBlockText.IsVisible = BlocksApply(wiring.ViewModel.Warnings);
+        ApplyRouteViewModel vm = wiring.ViewModel;
+        ApplyButton.IsEnabled = vm.IsRefreshMode ? vm.RefreshCommand.CanExecute(null) : CanApply(vm);
+        ErrorBlockText.IsVisible = !vm.IsRefreshMode && BlocksApply(vm.Warnings);
+    }
+
+    // The mode switch: Apply to this aircraft, or Refresh the selection.
+    private void OnApplyModeClick(object? sender, RoutedEventArgs e) => SetMode(false);
+
+    private void OnRefreshModeClick(object? sender, RoutedEventArgs e) => SetMode(true);
+
+    private void SetMode(bool refresh)
+    {
+        if (_wiring is { ViewModel: { } vm })
+        {
+            vm.IsRefreshMode = refresh;
+        }
+
+        ShowMode();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ApplyRouteViewModel.IsRefreshMode) or nameof(ApplyRouteViewModel.RefreshHeading))
+        {
+            ShowMode();
+        }
+    }
+
+    // The switch's two buttons, the header and the main button follow the view model's mode.
+    private void ShowMode()
+    {
+        bool refresh = _wiring?.ViewModel.IsRefreshMode ?? false;
+        ApplyModeButton.IsChecked = !refresh;
+        RefreshModeButton.IsChecked = refresh;
+        HeaderText.Text = (_wiring?.ViewModel is { IsRefreshMode: true } vm) ? vm.RefreshHeading : _applyHeader;
+        RefreshApply();
     }
 
     private static bool CanApply(ApplyRouteViewModel vm) => vm.ApplyCommand.CanExecute(null) && !BlocksApply(vm.Warnings);

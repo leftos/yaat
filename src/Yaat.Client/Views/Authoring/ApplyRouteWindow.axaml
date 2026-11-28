@@ -46,6 +46,12 @@
       <Setter Property="FontFamily" Value="Consolas,Menlo,monospace" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
+    <Style Selector="Grid.skipped">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="TextBlock.status">
+      <Setter Property="Foreground" Value="#7FD17F" />
+    </Style>
     <Style Selector="FlyoutPresenter.routeFinder">
       <Setter Property="MaxWidth" Value="900" />
       <Setter Property="MaxHeight" Value="640" />
@@ -55,6 +61,12 @@
   <DockPanel Margin="12">
     <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,10,0,0">
       <TextBlock
+        x:Name="RefreshStatusText"
+        Classes="status"
+        Text="{Binding RefreshStatus}"
+        IsVisible="{Binding RefreshStatus, Converter={x:Static ObjectConverters.IsNotNull}}"
+      />
+      <TextBlock
         x:Name="ErrorBlockText"
         Classes="err"
         TextWrapping="Wrap"
@@ -62,12 +74,16 @@
         Text="A warning above starts with Error:; fix the profile or the route before applying."
       />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
-        <Button x:Name="ApplyButton" Classes="accent" Content="Apply" IsEnabled="False" />
+        <Button x:Name="ApplyButton" Classes="accent" Content="{Binding MainButtonText}" IsEnabled="False" />
         <Button x:Name="CancelButton" Content="Cancel" />
       </StackPanel>
     </StackPanel>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="4">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+          <ToggleButton x:Name="ApplyModeButton" Content="Apply to this aircraft" IsChecked="True" />
+          <ToggleButton x:Name="RefreshModeButton" Content="{Binding RefreshModeText}" />
+        </StackPanel>
         <TextBlock x:Name="HeaderText" Classes="title" Text="Apply Route" />
         <Grid ColumnDefinitions="*,12,*">
           <StackPanel Grid.Column="0" Spacing="4">
@@ -124,42 +140,77 @@
           Text="{Binding RouteProblem}"
           IsVisible="{Binding RouteProblem, Converter={x:Static ObjectConverters.IsNotNull}}"
         />
-        <TextBlock
-          x:Name="SkipText"
-          Classes="warning"
-          Text="{Binding SkipText}"
-          IsVisible="{Binding SkipText, Converter={x:Static ObjectConverters.IsNotNull}}"
-        />
-        <TextBlock
-          x:Name="NothingText"
-          Classes="label"
-          Text="{Binding NothingText}"
-          IsVisible="{Binding NothingText, Converter={x:Static ObjectConverters.IsNotNull}}"
-        />
-        <ItemsControl x:Name="WarningList" ItemsSource="{Binding Warnings}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="x:String">
-              <TextBlock Classes="warning" Text="{Binding}" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <TextBlock Classes="section" Text="Changes" />
-        <Grid ColumnDefinitions="170,*,*">
-          <TextBlock Classes="label" Text="Field" />
-          <TextBlock Grid.Column="1" Classes="label" Text="Now" />
-          <TextBlock Grid.Column="2" Classes="label" Text="After Apply" />
-        </Grid>
-        <ItemsControl x:Name="PreviewList" ItemsSource="{Binding PreviewRows}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:ApplyRoutePreviewRow">
-              <Grid ColumnDefinitions="170,*,*" Margin="0,2">
-                <TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding Path}" TextWrapping="Wrap" />
-                <TextBlock Grid.Column="1" Classes="value" Foreground="#B0B0B0" Text="{Binding OldValue, FallbackValue='—', TargetNullValue='—'}" />
-                <TextBlock Grid.Column="2" Classes="value" Text="{Binding NewValue, FallbackValue='—', TargetNullValue='—'}" />
-              </Grid>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <StackPanel x:Name="ApplyChangesPanel" Spacing="4" IsVisible="{Binding !IsRefreshMode}">
+          <TextBlock
+            x:Name="SkipText"
+            Classes="warning"
+            Text="{Binding SkipText}"
+            IsVisible="{Binding SkipText, Converter={x:Static ObjectConverters.IsNotNull}}"
+          />
+          <TextBlock
+            x:Name="NothingText"
+            Classes="label"
+            Text="{Binding NothingText}"
+            IsVisible="{Binding NothingText, Converter={x:Static ObjectConverters.IsNotNull}}"
+          />
+          <ItemsControl x:Name="WarningList" ItemsSource="{Binding Warnings}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Classes="warning" Text="{Binding}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="section" Text="Changes" />
+          <Grid ColumnDefinitions="170,*,*">
+            <TextBlock Classes="label" Text="Field" />
+            <TextBlock Grid.Column="1" Classes="label" Text="Now" />
+            <TextBlock Grid.Column="2" Classes="label" Text="After Apply" />
+          </Grid>
+          <ItemsControl x:Name="PreviewList" ItemsSource="{Binding PreviewRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ApplyRoutePreviewRow">
+                <Grid ColumnDefinitions="170,*,*" Margin="0,2">
+                  <TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding Path}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="1" Classes="value" Foreground="#B0B0B0" Text="{Binding OldValue, FallbackValue='—', TargetNullValue='—'}" />
+                  <TextBlock Grid.Column="2" Classes="value" Text="{Binding NewValue, FallbackValue='—', TargetNullValue='—'}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <StackPanel x:Name="RefreshPanel" Spacing="4" IsVisible="{Binding IsRefreshMode}">
+          <TextBlock Classes="section" Text="Changes" />
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <CheckBox x:Name="RefreshCallsignsBox" Content="Callsigns" IsChecked="{Binding RefreshCallsigns}" />
+            <CheckBox x:Name="RefreshRoutesBox" Content="Routes" IsChecked="{Binding RefreshRoutes}" />
+          </StackPanel>
+          <Grid ColumnDefinitions="28,120,*">
+            <TextBlock Grid.Column="1" Classes="label" Text="Aircraft" />
+            <TextBlock Grid.Column="2" Classes="label" Text="Callsign · Route (now → after Refresh)" />
+          </Grid>
+          <ItemsControl x:Name="RefreshList" ItemsSource="{Binding RefreshRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ApplyRouteRefreshRow">
+                <Grid ColumnDefinitions="28,120,*" Margin="0,4" Classes.skipped="{Binding !CanTick}">
+                  <CheckBox x:Name="RowTickBox" VerticalAlignment="Top" IsChecked="{Binding IsTicked}" IsEnabled="{Binding CanTick}" />
+                  <TextBlock Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Top" Text="{Binding Callsign}" />
+                  <StackPanel Grid.Column="2" Spacing="1">
+                    <TextBlock Classes="value" Text="{Binding CallsignText}" />
+                    <TextBlock Classes="value" Text="{Binding RouteText}" />
+                    <TextBlock
+                      x:Name="RowReasonText"
+                      Classes="label"
+                      FontStyle="Italic"
+                      TextWrapping="Wrap"
+                      Text="{Binding Reason}"
+                      IsVisible="{Binding !CanTick}"
+                    />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
 
         <Expander x:Name="ProfilesExpander" Header="Profiles" Margin="0,12,0,0" HorizontalAlignment="Stretch" DataContext="{Binding Editor}">
           <StackPanel x:Name="ProfileEditor" x:DataType="vm:StampProfileEditorViewModel" Spacing="4">

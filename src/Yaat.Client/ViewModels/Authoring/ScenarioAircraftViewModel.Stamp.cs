@@ -9,6 +9,9 @@ public sealed partial class ScenarioAircraftViewModel
     /// <summary>The undo description of an Apply Route write.</summary>
     public const string ApplyRouteStep = "Apply Route";
 
+    /// <summary>The undo description of a Refresh callsigns and routes write.</summary>
+    public const string RefreshStep = "Refresh callsigns and routes";
+
     /// <summary>The selected aircraft as the document holds it now, with its index in the document.</summary>
     /// <returns>The index and the aircraft; null with nothing selected or the selected aircraft gone from the document.</returns>
     public (int Index, ScenarioAircraft Aircraft)? SelectedForStamp() =>
@@ -58,4 +61,43 @@ public sealed partial class ScenarioAircraftViewModel
 
         Apply(ApplyRouteStep, s => s.Aircraft[documentIndex] = stamped, stamped.Id);
     }
+
+    /// <summary>
+    /// Replaces each aircraft at its index with its stamped copy, all as one undo step "Refresh callsigns and routes", the rows
+    /// rebuilt and <see cref="Edited"/> raised once; a copy whose index no longer holds the aircraft it was made from is
+    /// skipped (logged), and nothing is written when every copy is.
+    /// </summary>
+    /// <param name="stamps">The index and stamped copy of each aircraft, each with the same aircraft id as the one it replaces.</param>
+    /// <returns>The number of aircraft written.</returns>
+    public int ApplyStamps(IReadOnlyList<(int Index, ScenarioAircraft Stamped)> stamps)
+    {
+        ArgumentNullException.ThrowIfNull(stamps);
+        List<ScenarioAircraft> aircraft = _session.Document.Scenario.Aircraft;
+        (int Index, ScenarioAircraft Stamped)[] fresh = [.. stamps.Where(s => HoldsAt(aircraft, s.Index, s.Stamped.Id))];
+        if ((fresh.Length < stamps.Count) && Log.IsEnabled(LogLevel.Warning))
+        {
+            Log.LogWarning("Scenario editor: Refresh skipped {Count} aircraft no longer at their index", stamps.Count - fresh.Length);
+        }
+
+        if (fresh.Length == 0)
+        {
+            return 0;
+        }
+
+        Apply(
+            RefreshStep,
+            s =>
+            {
+                foreach ((int index, ScenarioAircraft stamped) in fresh)
+                {
+                    s.Aircraft[index] = stamped;
+                }
+            },
+            Selected?.Id ?? fresh[0].Stamped.Id
+        );
+        return fresh.Length;
+    }
+
+    private static bool HoldsAt(List<ScenarioAircraft> aircraft, int index, string id) =>
+        (index >= 0) && (index < aircraft.Count) && string.Equals(aircraft[index].Id, id, StringComparison.Ordinal);
 }

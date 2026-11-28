@@ -2468,12 +2468,20 @@ Findings about the scenario as a whole show in the status bar. An editor opened 
 
 ### Apply Route
 
-Apply Route stamps a route and a profile onto the selected aircraft in one step. Open it from **Tools > Apply Route...** or the **Apply Route...** button beside the flight plan's Route line on the Aircraft tab; it needs an aircraft selected. The window "Apply Route — {callsign}" is modal over the editor, and a field you were typing in is applied first so the stamp starts from the aircraft as shown.
+Apply Route stamps a route and a profile onto the selected aircraft in one step. Open it from **Tools > Apply Route...** or the **Apply Route...** button beside the flight plan's Route line on the Aircraft tab; it needs an aircraft selected. The window "Apply Route — {callsign}" is modal over the editor, and a field you were typing in is applied first so the stamp starts from the aircraft as shown. The Aircraft tab's grid takes several rows: **Ctrl+click** adds or removes a row and **Shift+click** selects a range, and the last row you clicked stays the one the detail panel shows. A multi-selection feeds [Refresh callsigns and routes](#refresh-callsigns-and-routes) below.
 
 - **Route.** The list holds your saved routes for the scenario's ARTCC; tick **All ARTCCs** to list every one. **Find Route...** opens the same search as on the Aircraft tab; its Apply hands the route to this window ("Found route: ...") and writes nothing yet.
 - **Profile.** Pick a profile to stamp. A profile sets the aircraft's starting conditions, flight plan, preset commands and auto-track, and carries pools to draw the type, callsign prefix, runway and parking from. A line under the list names a profile problem.
 - **Preview** draws the pools once and lists the **Changes**: each field, what it is **Now** and what it is **After Apply**, without touching the scenario. Warnings show above the list. **Apply** is off until a Preview, and picking another route, profile or aircraft clears the preview.
 - **Apply** writes the previewed changes as one undo step, "Apply Route", with the same draws, and closes the window. **Cancel** and the close box write nothing. A warning that starts with **Error:** names something the stamp could not write; **Apply** stays off while one shows, so fix the profile or the route and Preview again.
+
+#### Refresh callsigns and routes
+
+The switch at the top of the window changes between **Apply to this aircraft** and **Refresh the selection ({n})**, which works over every aircraft selected on the Aircraft tab (one selected row is a selection of one) with the chosen route and profile. The heading reads "Refresh {n} aircraft".
+
+- **Callsigns** re-rolls each aircraft's type and callsign from the profile's pools and copies the type into the filed flight plan's type. **Routes** writes the rest of the profile (airports, route and flight plan, starting conditions, presets, auto-track). Both are ticked; untick one to refresh only the other. Changing either clears the preview.
+- **Preview** lists each selected aircraft with its callsign and route now and after the refresh, ticked when the refresh changes it. An aircraft it leaves alone is greyed with the reason and cannot be ticked: the profile stamps Heavy only and the type is another wake class, no free callsign was found in the profile's pools (100 tries; a callsign is never renamed to a duplicate), a warning starting with **Error:**, no route is chosen or the route does not convert, or there is nothing to change. No two refreshed aircraft share a callsign, ignoring case.
+- **Refresh** writes the ticked aircraft as one undo step, "Refresh callsigns and routes", with the same draws as the preview, and leaves the window open with a line such as "{n} updated, {m} left unchanged." It is off until a Preview and while nothing is ticked. Changing the mode, route or profile clears the preview; changing the selection does not, and an aircraft deleted since the preview is left out.
 
 The **Profiles** section at the bottom edits the profiles: **New**, **Save**, **Duplicate** and **Delete**, with a box for each setting. Three of the lists are text boxes:
 

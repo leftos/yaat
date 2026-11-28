@@ -22,7 +22,7 @@ Anchors: worktree root `X:/dev/yaat.wt/feat-yaatedit/yaat` (call it W), upstream
 ### Group 1: Batch Refresh rules (ecb85dc, df2156d, 4476c8b)
 
 - Behaviour: Batch Refresh mirrors the new aircraft type into the flight plan's filed type (`Flightplan.AircraftType`); a duplicate callsign is never auto-renamed: if every real-world callsign on the picked route is already used the aircraft is skipped entirely and the holder untouched; the status bar counts the unchanged. (df2156d added auto-rename, 4476c8b replaced it at the user's request.)
-- YAAT: partly. `W/src/Yaat.Sim/Authoring/Stamping/RouteStamp.cs` takes `context.TakenCallsigns` (RouteStamp.cs:29,270,310 `RandomCallsign` excludes taken) and creates a flight plan carrying the type when absent (RouteStamp.cs:139). Not verified: that a type change on an existing plan rewrites `FlightPlan.AircraftType`, and that "no free callsign" skips the aircraft rather than keeping the old/duplicate (batch half is YAAT-2504, in progress).
+- YAAT: partly. `W/src/Yaat.Sim/Authoring/Stamping/RouteStamp.cs` takes `context.TakenCallsigns` (RouteStamp.cs:29,270,310 `RandomCallsign` excludes taken) and creates a flight plan carrying the type when absent (RouteStamp.cs:139). Verified by YAAT-2504 part D (Refresh callsigns and routes): a callsigns refresh mirrors the new type into an existing plan's `FlightPlan.AircraftType` (`RouteStampScopeTests`), and with no free callsign `RouteStamp.Apply` under `StampScope.RequireFreeCallsign` skips the aircraft unchanged (`StampSkip.NoFreeCallsign`) rather than keeping a duplicate; the window greys the row with the reason and its status line counts the unchanged.
 - Owner: YAAT-2504 (M3.7). Action: fold in (exact text in the table).
 
 ### Group 2: store, sync and data loss (8e3f37b, de4eb62, 33fbb3d)
@@ -151,9 +151,9 @@ CLAUDE.md records, session logs, optimization notes, `.gitignore`, untracking bi
 | commit | behaviour | YAAT status | owner issue | proposed action |
 |---|---|---|---|---|
 | 574f3bc | CLAUDE.md project record | moot | none | nothing |
-| ecb85dc | Batch Refresh mirrors type into filed type | partly (RouteStamp.cs:139 creates plan with type; update of an existing plan unverified) | YAAT-2504 | fold: "Apply Route and batch refresh set `FlightPlan.AircraftType` equal to the stamped `AircraftType` on an existing plan, and the Filed Type box refreshes; test it" |
+| ecb85dc | Batch Refresh mirrors type into filed type | verified (YAAT-2504 part D: `RouteStamp` mirrors the type into an existing plan; `RouteStampScopeTests`) | YAAT-2504 | fold: "Apply Route and batch refresh set `FlightPlan.AircraftType` equal to the stamped `AircraftType` on an existing plan, and the Filed Type box refreshes; test it" |
 | df2156d | Batch Refresh auto-rename duplicates | superseded by 4476c8b | none | nothing |
-| 4476c8b | skip aircraft whose route callsigns are all in use; never auto-rename | partly (taken set in RouteStamp.cs:270,310) | YAAT-2504 | fold: "when no free callsign exists for the picked route the aircraft is skipped unchanged (no rename, no duplicate), the holder untouched, and the summary counts the skipped" |
+| 4476c8b | skip aircraft whose route callsigns are all in use; never auto-rename | verified (YAAT-2504 part D: `StampScope.RequireFreeCallsign` skips with `StampSkip.NoFreeCallsign`; the batch grows the taken set, ignoring case) | YAAT-2504 | fold: "when no free callsign exists for the picked route the aircraft is skipped unchanged (no rename, no duplicate), the holder untouched, and the summary counts the skipped" |
 | b2a6802 | session log | moot | none | nothing |
 | 8e3f37b | gzip, pooled, 8-parallel download and parallel local load | done (ScenarioDownloader, M1.2) | none | nothing |
 | 85921b7 | notes on YAAT caching/fields | moot | none | nothing |

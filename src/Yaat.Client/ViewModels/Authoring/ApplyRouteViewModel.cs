@@ -157,6 +157,12 @@ public sealed partial class ApplyRouteViewModel : ObservableObject, IDisposable
     public void Preview()
     {
         ClearPreview();
+        if (IsRefreshMode)
+        {
+            PreviewSelection();
+            return;
+        }
+
         if ((_aircraft.SelectedForStamp() is not { } target) || (SelectedProfile is not { } profile))
         {
             return;
@@ -182,6 +188,7 @@ public sealed partial class ApplyRouteViewModel : ObservableObject, IDisposable
         Editor.Saved -= OnEditorSaved;
         Editor.Deleted -= OnEditorDeleted;
         _aircraft.PropertyChanged -= OnAircraftPropertyChanged;
+        ClearRefresh();
     }
 
     // Writes the stamp of the previewed aircraft, re-run on it as the document holds it now with the preview's seeds and time.
@@ -345,6 +352,7 @@ public sealed partial class ApplyRouteViewModel : ObservableObject, IDisposable
         }
 
         ClearPreview();
+        ClearRefresh();
     }
 
     partial void OnSelectedRouteChanged(SavedRoute? value)
@@ -355,6 +363,7 @@ public sealed partial class ApplyRouteViewModel : ObservableObject, IDisposable
         }
 
         ClearPreview();
+        ClearRefresh();
     }
 
     partial void OnFoundRouteChanged(StampRoute? value)
@@ -365,6 +374,7 @@ public sealed partial class ApplyRouteViewModel : ObservableObject, IDisposable
         }
 
         ClearPreview();
+        ClearRefresh();
     }
 
     partial void OnShowAllArtccsChanged(bool value) => LoadRoutes();
@@ -395,6 +405,11 @@ public sealed partial class ApplyRouteViewModel : ObservableObject, IDisposable
         if (string.Equals(e.PropertyName, nameof(ScenarioAircraftViewModel.Selected), StringComparison.Ordinal))
         {
             ClearPreview();
+            OnSelectionCountChanged();
+        }
+        else if (string.Equals(e.PropertyName, nameof(ScenarioAircraftViewModel.SelectedIds), StringComparison.Ordinal))
+        {
+            OnSelectionCountChanged();
         }
         else if (string.Equals(e.PropertyName, nameof(ScenarioAircraftViewModel.PositionCatalog), StringComparison.Ordinal))
         {

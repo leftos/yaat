@@ -14,6 +14,8 @@ namespace Yaat.Sim.Authoring.Stamping;
 /// </summary>
 public static class RouteStamp
 {
+    private const string NoFreeCallsignReason = "no free callsign from the profile's pools (100 tries)";
+
     private static readonly ILogger Log = SimLog.CreateLogger("RouteStamp");
 
     /// <summary>Stamps <paramref name="profile"/> and <paramref name="route"/> onto a copy of <paramref name="aircraft"/>.</summary>
@@ -29,7 +31,22 @@ public static class RouteStamp
     /// <param name="context">The clock, the random sources, the taken callsigns and the magnetic model date.</param>
     /// <returns>The stamped copy, its changes, its warnings, or why the profile was skipped.</returns>
     public static StampResult Apply(ScenarioAircraft aircraft, StampRoute route, StampProfile profile, StampContext context) =>
-        Apply(aircraft, route, profile, context, NavigationDatabase.InstanceOrNull);
+        Apply(aircraft, route, profile, context, StampScope.Whole);
+
+    /// <summary>Stamps only the parts <paramref name="scope"/> names, as Refresh callsigns and routes does.</summary>
+    /// <remarks>
+    /// <see cref="StampScope.Callsigns"/> re-rolls the type and callsign from the pools; <see cref="StampScope.Routes"/> writes
+    /// everything else. With <see cref="StampScope.RequireFreeCallsign"/> and callsigns in scope, no free callsign in 100 tries
+    /// skips the aircraft with <see cref="StampSkip.NoFreeCallsign"/>. Without routes in scope the procedure checks are skipped.
+    /// </remarks>
+    /// <param name="aircraft">The aircraft to stamp.</param>
+    /// <param name="route">The route to write.</param>
+    /// <param name="profile">The profile that says what is written.</param>
+    /// <param name="context">The clock, the random sources, the taken callsigns and the magnetic model date.</param>
+    /// <param name="scope">What is written.</param>
+    /// <returns>The stamped copy, its changes, its warnings, or why the aircraft was skipped.</returns>
+    public static StampResult Apply(ScenarioAircraft aircraft, StampRoute route, StampProfile profile, StampContext context, StampScope scope) =>
+        Stamp(aircraft, route, profile, context, new StampRun(scope, NavigationDatabase.InstanceOrNull));
 
     /// <summary>Stamps as the public overload does, reading procedures and fixes from <paramref name="navDb"/>.</summary>
     /// <param name="aircraft">The aircraft to stamp.</param>
@@ -44,34 +61,53 @@ public static class RouteStamp
         StampProfile profile,
         StampContext context,
         NavigationDatabase? navDb
-    )
+    ) => Stamp(aircraft, route, profile, context, new StampRun(StampScope.Whole, navDb));
+
+    private static StampResult Stamp(ScenarioAircraft aircraft, StampRoute route, StampProfile profile, StampContext context, StampRun run)
     {
         ArgumentNullException.ThrowIfNull(aircraft);
         ArgumentNullException.ThrowIfNull(route);
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(context);
-        ScenarioAircraft copy = Copy(aircraft);
         if (SkipReason(aircraft, profile) is { } reason)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Stamp {Profile} skipped {Callsign}: {Reason}", profile.Name, aircraft.AircraftId, reason);
-            }
-
-            return new StampResult(copy, [], [], reason);
+            return Skipped(aircraft, profile, reason, StampSkip.NotHeavy);
         }
 
+        ScenarioAircraft copy = Copy(aircraft);
         var warnings = new List<string>();
         StampPools pools = StampPicks.WithoutBlanks(profile.Pools, warnings);
-        string? routeText = StampedRouteText(route, profile, navDb, warnings);
-        StampPicks.ApplyIdentity(copy, pools, context, warnings);
-        ApplyAirports(copy, profile);
-        ApplyFlightPlan(copy, profile.FlightPlan, routeText);
-        ApplyStartingConditions(copy, profile.StartingConditions, pools, routeText, context.PoolRandom);
-        ApplyPresets(copy, profile.Presets, context);
-        ApplyAutoTrack(copy, profile.AutoTrack, warnings);
-        StampChecks.Check(copy, profile, navDb, context.MagneticModelDateUtc, warnings);
-        return new StampResult(copy, StampChanges.Between(aircraft, copy), warnings, null);
+        bool routes = run.Scope.HasFlag(StampScope.Routes);
+        string? routeText = routes ? StampedRouteText(route, profile, run.NavDb, warnings) : null;
+        bool requireFree = run.Scope.HasFlag(StampScope.RequireFreeCallsign);
+        if (run.Scope.HasFlag(StampScope.Callsigns) && !StampPicks.ApplyIdentity(copy, pools, context, warnings, requireFree))
+        {
+            return Skipped(aircraft, profile, NoFreeCallsignReason, StampSkip.NoFreeCallsign);
+        }
+
+        if (routes)
+        {
+            ApplyAirports(copy, profile);
+            ApplyFlightPlan(copy, profile.FlightPlan, routeText);
+            ApplyStartingConditions(copy, profile.StartingConditions, pools, routeText, context.PoolRandom);
+            ApplyPresets(copy, profile.Presets, context);
+            ApplyAutoTrack(copy, profile.AutoTrack, warnings);
+        }
+
+        StampProfile checkedProfile = routes ? profile : profile with { FlightPlan = profile.FlightPlan with { Apply = false } };
+        StampChecks.Check(copy, checkedProfile, run.NavDb, context.MagneticModelDateUtc, warnings);
+        return new StampResult(copy, StampChanges.Between(aircraft, copy), warnings, null, StampSkip.None);
+    }
+
+    // An unchanged copy of the aircraft with why the stamp skipped it.
+    private static StampResult Skipped(ScenarioAircraft aircraft, StampProfile profile, string reason, StampSkip skip)
+    {
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("Stamp {Profile} skipped {Callsign}: {Reason}", profile.Name, aircraft.AircraftId, reason);
+        }
+
+        return new StampResult(Copy(aircraft), [], [], reason, skip);
     }
 
     private static ScenarioAircraft Copy(ScenarioAircraft aircraft) =>
@@ -232,6 +268,9 @@ public static class RouteStamp
         conditions.ClearedAltitude = stamp.ClearedAltitude;
     }
 
+    // What one stamp writes and the navdata it reads.
+    private readonly record struct StampRun(StampScope Scope, NavigationDatabase? NavDb);
+
     /// <summary>The pool picks of a stamp; an empty pool draws nothing.</summary>
     private static class StampPicks
     {
@@ -251,7 +290,8 @@ public static class RouteStamp
                 ParkingSpots = WithoutBlanks(pools.ParkingSpots, "parking spots", warnings),
             };
 
-        public static void ApplyIdentity(ScenarioAircraft copy, StampPools pools, StampContext context, List<string> warnings)
+        // Re-rolls the type and callsign; false (the copy's callsign kept, no warning) when a free callsign is required and none was found.
+        public static bool ApplyIdentity(ScenarioAircraft copy, StampPools pools, StampContext context, List<string> warnings, bool requireFree)
         {
             if (Pick(pools.AircraftTypes, context.PoolRandom) is { } type)
             {
@@ -264,12 +304,16 @@ public static class RouteStamp
 
             if (pools.CallsignPrefixes.Count == 0)
             {
-                return;
+                return true;
             }
 
             if (RandomCallsign(pools.CallsignPrefixes, context.PoolRandom, context.TakenCallsigns) is { } callsign)
             {
                 copy.AircraftId = callsign;
+            }
+            else if (requireFree)
+            {
+                return false;
             }
             else
             {
@@ -280,6 +324,8 @@ public static class RouteStamp
             {
                 Log.LogDebug("Stamp picked {Type} {Callsign}", copy.AircraftType, copy.AircraftId);
             }
+
+            return true;
         }
 
         private static IReadOnlyList<string> WithoutBlanks(IReadOnlyList<string> pool, string name, List<string> warnings)

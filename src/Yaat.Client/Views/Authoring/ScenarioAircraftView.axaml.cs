@@ -56,6 +56,7 @@ public partial class ScenarioAircraftView : UserControl
         AircraftGrid.PointerCaptureLost += (_, _) => SaveLayout();
         AircraftGrid.PropertyChanged += OnGridPropertyChanged;
         AircraftGrid.Loaded += OnGridLoaded;
+        AircraftGrid.SelectionChanged += OnGridSelectionChanged;
         DetailPanel.AddHandler(LostFocusEvent, OnFieldLostFocus, RoutingStrategies.Bubble, handledEventsToo: true);
         DetailPanel.AddHandler(KeyDownEvent, OnFieldKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
         if (FindRouteButton.Flyout is Flyout findRoute)
@@ -116,6 +117,15 @@ public partial class ScenarioAircraftView : UserControl
         else if ((focused is Visual at) && DetailPanel.IsVisualAncestorOf(at))
         {
             Commit(at);
+        }
+    }
+
+    // The grid's rows selected with Ctrl-click and Shift-click reach the view model; Selected stays the primary row.
+    private void OnGridSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is ScenarioAircraftViewModel vm)
+        {
+            vm.SetSelectedIds(AircraftGrid.SelectedItems.OfType<ScenarioAircraftRowViewModel>().Select(r => r.Id));
         }
     }
 

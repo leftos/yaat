@@ -432,7 +432,7 @@
       x:Name="AircraftGrid"
       ItemsSource="{Binding Rows}"
       SelectedItem="{Binding Selected, Mode=TwoWay}"
-      SelectionMode="Single"
+      SelectionMode="Extended"
       IsReadOnly="True"
       CanUserSortColumns="True"
       CanUserReorderColumns="True"
