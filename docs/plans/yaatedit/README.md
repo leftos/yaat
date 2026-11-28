@@ -84,7 +84,7 @@ The port was planned from upstream 37b8392 and last reviewed at 2a352e5 (`upstre
 | Scenario sidecar authoring | native, planned: the author writes the scenario sidecar that test in room applies by origin id | `LocalScenarioStore`, `MainViewModel.LoadScenarioFromJsonAsync` | YAAT-2973 |
 | Import of older YAATEdit files (numbers saved as null) | native | `ScenarioNullNormalizer`, `LocalScenarioStore`, `ScenarioDocument` | YAAT-2969 |
 | Backups of working copies | native, planned | `LocalScenarioStore` | YAAT-2970 |
-| Browser facility filter | native, planned | `ScenarioBrowserViewModel` | YAAT-2972 |
+| Browser facility filter | native | `ScenarioBrowserViewModel` | YAAT-2972 |
 | Save with auto-track warning | differently: warnings come from live validation, not a save-time dialog | `ScenarioValidator`, `ScenarioEditChecks` | M1.6 |
 | Apply step, auto-apply on switch, zero-fill setting | differently: edits apply to the document as typed; Save writes the working copy | view models | M1.4, M1.5 |
 | Aircraft grid (sortable, column layout remembered) | native | `UserPreferences` | M1.5 |

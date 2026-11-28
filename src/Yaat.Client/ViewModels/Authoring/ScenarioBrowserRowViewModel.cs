@@ -1,3 +1,5 @@
+using Yaat.Client.Services;
+
 namespace Yaat.Client.ViewModels.Authoring;
 
 /// <summary>Where a browser row's scenario lives.</summary>
@@ -59,6 +61,9 @@ public sealed class ScenarioBrowserRowViewModel
 
     /// <summary>Gets the row's markers, in the order they show.</summary>
     public IReadOnlyList<ScenarioBadge> Badges { get; init; } = [];
+
+    /// <summary>Gets the facility the scenario name's prefix names, which the browser's facility filter picks by.</summary>
+    public string Facility => ScenarioFacility.Of(Name);
 
     /// <summary>Gets what the store found wrong with the row's files, or null.</summary>
     public string? Problem { get; init; }

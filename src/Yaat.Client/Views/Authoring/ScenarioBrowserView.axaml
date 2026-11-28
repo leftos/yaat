@@ -105,29 +105,40 @@
           </Border>
         </StackPanel>
       </TabItem.Header>
-      <Panel>
-        <ListBox
-          x:Name="LocalList"
-          Classes="rows"
-          Background="Transparent"
-          ItemsSource="{Binding LocalRows}"
-          SelectedItem="{Binding SelectedLocalRow}"
-          ItemTemplate="{StaticResource RowTemplate}"
-        />
-        <StackPanel Classes="empty">
-          <StackPanel.IsVisible>
-            <MultiBinding Converter="{x:Static local:ScenarioBrowserView.EmptyListVisible}">
-              <Binding Path="HasArtcc" />
-              <Binding Path="LocalRows.Count" />
-            </MultiBinding>
-          </StackPanel.IsVisible>
-          <TextBlock Text="No local copies yet." />
-          <TextBlock Classes="sub" Text="Use New or Import to add one." />
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="8,6">
+          <TextBlock Text="Facility:" VerticalAlignment="Center" />
+          <ComboBox
+            x:Name="LocalFacilityFilter"
+            MinWidth="100"
+            ItemsSource="{Binding LocalFacilities}"
+            SelectedItem="{Binding SelectedLocalFacility}"
+          />
         </StackPanel>
-        <StackPanel Classes="empty" IsVisible="{Binding !HasArtcc}">
-          <TextBlock Text="Set your ARTCC in Settings to list scenarios." />
-        </StackPanel>
-      </Panel>
+        <Panel>
+          <ListBox
+            x:Name="LocalList"
+            Classes="rows"
+            Background="Transparent"
+            ItemsSource="{Binding VisibleLocalRows}"
+            SelectedItem="{Binding SelectedLocalRow}"
+            ItemTemplate="{StaticResource RowTemplate}"
+          />
+          <StackPanel Classes="empty">
+            <StackPanel.IsVisible>
+              <MultiBinding Converter="{x:Static local:ScenarioBrowserView.EmptyListVisible}">
+                <Binding Path="HasArtcc" />
+                <Binding Path="LocalRows.Count" />
+              </MultiBinding>
+            </StackPanel.IsVisible>
+            <TextBlock Text="No local copies yet." />
+            <TextBlock Classes="sub" Text="Use New or Import to add one." />
+          </StackPanel>
+          <StackPanel Classes="empty" IsVisible="{Binding !HasArtcc}">
+            <TextBlock Text="Set your ARTCC in Settings to list scenarios." />
+          </StackPanel>
+        </Panel>
+      </DockPanel>
     </TabItem>
     <TabItem x:Name="ServerTab">
       <TabItem.Header>
@@ -138,29 +149,40 @@
           </Border>
         </StackPanel>
       </TabItem.Header>
-      <Panel>
-        <ListBox
-          x:Name="ServerList"
-          Classes="rows"
-          Background="Transparent"
-          ItemsSource="{Binding ServerRows}"
-          SelectedItem="{Binding SelectedServerRow}"
-          ItemTemplate="{StaticResource RowTemplate}"
-        />
-        <StackPanel Classes="empty">
-          <StackPanel.IsVisible>
-            <MultiBinding Converter="{x:Static local:ScenarioBrowserView.EmptyListVisible}">
-              <Binding Path="HasArtcc" />
-              <Binding Path="ServerRows.Count" />
-            </MultiBinding>
-          </StackPanel.IsVisible>
-          <TextBlock Text="{Binding ArtccLabelText, StringFormat='No downloaded scenarios for {0}.'}" />
-          <TextBlock Classes="sub" Text="Connect to the internet and press Refresh." />
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="8,6">
+          <TextBlock Text="Facility:" VerticalAlignment="Center" />
+          <ComboBox
+            x:Name="ServerFacilityFilter"
+            MinWidth="100"
+            ItemsSource="{Binding ServerFacilities}"
+            SelectedItem="{Binding SelectedServerFacility}"
+          />
         </StackPanel>
-        <StackPanel Classes="empty" IsVisible="{Binding !HasArtcc}">
-          <TextBlock Text="Set your ARTCC in Settings to list scenarios." />
-        </StackPanel>
-      </Panel>
+        <Panel>
+          <ListBox
+            x:Name="ServerList"
+            Classes="rows"
+            Background="Transparent"
+            ItemsSource="{Binding VisibleServerRows}"
+            SelectedItem="{Binding SelectedServerRow}"
+            ItemTemplate="{StaticResource RowTemplate}"
+          />
+          <StackPanel Classes="empty">
+            <StackPanel.IsVisible>
+              <MultiBinding Converter="{x:Static local:ScenarioBrowserView.EmptyListVisible}">
+                <Binding Path="HasArtcc" />
+                <Binding Path="ServerRows.Count" />
+              </MultiBinding>
+            </StackPanel.IsVisible>
+            <TextBlock Text="{Binding ArtccLabelText, StringFormat='No downloaded scenarios for {0}.'}" />
+            <TextBlock Classes="sub" Text="Connect to the internet and press Refresh." />
+          </StackPanel>
+          <StackPanel Classes="empty" IsVisible="{Binding !HasArtcc}">
+            <TextBlock Text="Set your ARTCC in Settings to list scenarios." />
+          </StackPanel>
+        </Panel>
+      </DockPanel>
     </TabItem>
   </TabControl>
 </UserControl>

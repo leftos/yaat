@@ -2371,6 +2371,8 @@ A working copy is either started from a server scenario or local-only (made with
 - **Export arrow** (amber, the Unexported badge): the copy has changes not yet exported as JSON.
 - **Warning** (red): the file is not a readable scenario; the tooltip says why, and it cannot be opened.
 
+Each tab has a **Facility:** drop-down above its list. **All** comes first, then the facilities that tab's names carry, sorted ignoring case; a name without a prefix such as `C1-OAK` is grouped under **Unknown**. Picking a facility narrows only that tab's list, the counts in the tab headers stay the full counts, and a selected row the filter hides is deselected. A command that selects a row the filter would hide (New, Import, Duplicate, a merge, Open) sets that tab back to All, as does a chosen facility whose last scenario disappears. The filter starts at All each time the editor opens, returns to All when you switch ARTCC, and is not saved.
+
 A single click selects a row; a double-click, or Enter, opens it. Opening a Server row with no working copy starts one, so your edits never touch the downloaded scenario. The status line along the bottom reports what the last command did, and the notices button lists anything that went wrong.
 
 ### Editor Commands

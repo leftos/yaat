@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -20,9 +19,6 @@ public sealed record ScenarioLoadResult(string? FilePath, string? ApiScenarioId,
 public partial class LoadScenarioWindow : Window
 {
     private static readonly ILogger Log = AppLog.CreateLogger<LoadScenarioWindow>();
-
-    [GeneratedRegex(@"^([A-Z]+\d+)-([A-Z]+)")]
-    private static partial Regex NamePrefixRegex();
 
     private readonly UserPreferences _preferences;
     private readonly ArtccTabSources _sources;
@@ -186,7 +182,7 @@ public partial class LoadScenarioWindow : Window
             return;
         }
 
-        _allArtccItems = [.. visible.Select(s => new ArtccScenarioItem(s.Id, s.Name, FacilityOf(s.Name), null))];
+        _allArtccItems = [.. visible.Select(s => new ArtccScenarioItem(s.Id, s.Name, ScenarioFacility.Of(s.Name), null))];
 
         _allArtccItems.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
 
@@ -252,12 +248,6 @@ public partial class LoadScenarioWindow : Window
             (false, int n) => $"{n} scenarios",
         };
 
-    private static string FacilityOf(string name)
-    {
-        Match match = NamePrefixRegex().Match(name);
-        return match.Success ? match.Groups[2].Value : "Unknown";
-    }
-
     // --- ARTCC tab, offline: the downloaded mirror ---
 
     // Lists the mirror of the preference ARTCC from the local store, read off the UI thread. A picked entry loads as a
@@ -317,7 +307,7 @@ public partial class LoadScenarioWindow : Window
                 .. listing
                     .Mirrors.Where(m => !m.Corrupt)
                     .Select(m => m.Mirror)
-                    .Select(m => new ArtccScenarioItem(m.Id, m.Name, FacilityOf(m.Name), store.GetMirrorPath(artcc, m.Id))),
+                    .Select(m => new ArtccScenarioItem(m.Id, m.Name, ScenarioFacility.Of(m.Name), store.GetMirrorPath(artcc, m.Id))),
             ];
             return (items, [.. listing.Problems.Select(p => $"{p.FileName}: {p.Reason}")]);
         }
@@ -500,19 +490,10 @@ public partial class LoadScenarioWindow : Window
                 string? name = root.TryGetProperty("name", out JsonElement nameProp) ? nameProp.GetString() : null;
                 name = string.IsNullOrWhiteSpace(name) ? Path.GetFileNameWithoutExtension(filePath) : name;
 
-                string facility = "Unknown";
-                string rating = "Unknown";
-                if (name is not null)
-                {
-                    Match match = NamePrefixRegex().Match(name);
-                    if (match.Success)
-                    {
-                        rating = $"{match.Groups[1].Value}-{match.Groups[2].Value}";
-                        facility = match.Groups[2].Value;
-                    }
-                }
+                string facility = ScenarioFacility.Of(name);
+                string rating = ScenarioFacility.RatingOf(name);
 
-                items.Add(new LocalScenarioItem(filePath, name!, facility, rating));
+                items.Add(new LocalScenarioItem(filePath, name, facility, rating));
             }
             catch (Exception ex)
             {

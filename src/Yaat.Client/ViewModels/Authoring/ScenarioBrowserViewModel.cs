@@ -18,6 +18,9 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
     /// <summary>The status line when the user may edit no ARTCC.</summary>
     public const string NoArtccText = "No ARTCC to edit: set your ARTCC in Settings.";
 
+    /// <summary>The facility filter's first option, which shows every row of its tab.</summary>
+    public const string AllFacilities = "All";
+
     private static readonly ILogger Log = AppLog.CreateLogger<ScenarioBrowserViewModel>();
 
     private readonly ScenarioBrowserServices _services;
@@ -35,6 +38,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
     private volatile bool _disposed;
     private bool _isStatusOffline;
     private bool _writingOfflineStatus;
+    private bool _rebuildingFilters;
 
     [ObservableProperty]
     private ScenarioBrowserTab _selectedTab;
@@ -44,6 +48,12 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
 
     [ObservableProperty]
     private ScenarioBrowserRowViewModel? _selectedServerRow;
+
+    [ObservableProperty]
+    private string? _selectedLocalFacility = AllFacilities;
+
+    [ObservableProperty]
+    private string? _selectedServerFacility = AllFacilities;
 
     [ObservableProperty]
     private string _statusText = "";
@@ -104,6 +114,18 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
 
     /// <summary>Gets the server-mirror rows, by name.</summary>
     public ObservableCollection<ScenarioBrowserRowViewModel> ServerRows { get; } = [];
+
+    /// <summary>Gets the Local tab's filter options: "All" first, then its rows' facilities sorted ignoring case.</summary>
+    public ObservableCollection<string> LocalFacilities { get; } = [AllFacilities];
+
+    /// <summary>Gets the Server tab's filter options: "All" first, then its rows' facilities sorted ignoring case.</summary>
+    public ObservableCollection<string> ServerFacilities { get; } = [AllFacilities];
+
+    /// <summary>Gets the working-copy rows the Local tab shows: all of them, or the chosen facility's.</summary>
+    public ObservableCollection<ScenarioBrowserRowViewModel> VisibleLocalRows { get; } = [];
+
+    /// <summary>Gets the server-mirror rows the Server tab shows: all of them, or the chosen facility's.</summary>
+    public ObservableCollection<ScenarioBrowserRowViewModel> VisibleServerRows { get; } = [];
 
     /// <summary>Gets the notice lines, each once: download failures, store problems and failed commands, each by name.</summary>
     public ObservableCollection<string> Notices { get; } = [];
@@ -252,6 +274,22 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
     partial void OnSelectedLocalRowChanged(ScenarioBrowserRowViewModel? value) => OnSelectionChanged();
 
     partial void OnSelectedServerRowChanged(ScenarioBrowserRowViewModel? value) => OnSelectionChanged();
+
+    partial void OnSelectedLocalFacilityChanged(string? value)
+    {
+        if (!_rebuildingFilters)
+        {
+            RebuildFilter(LocalFilter);
+        }
+    }
+
+    partial void OnSelectedServerFacilityChanged(string? value)
+    {
+        if (!_rebuildingFilters)
+        {
+            RebuildFilter(ServerFilter);
+        }
+    }
 
     partial void OnIsResyncRunningChanged(bool value) => NotifyCommands();
 
@@ -436,12 +474,30 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         IsResyncRunning = false;
         _eventNotices.Clear();
         _storeProblems = [];
+        SelectAllFacilities();
         LocalRows.Clear();
         ServerRows.Clear();
         SelectedLocalRow = null;
         SelectedServerRow = null;
+        RebuildFilter(LocalFilter);
+        RebuildFilter(ServerFilter);
         RebuildNotices();
         NotifyArtccState();
+    }
+
+    // Both tabs' filters go back to All, without rebuilding them from the rows about to be dropped.
+    private void SelectAllFacilities()
+    {
+        _rebuildingFilters = true;
+        try
+        {
+            SelectedLocalFacility = AllFacilities;
+            SelectedServerFacility = AllFacilities;
+        }
+        finally
+        {
+            _rebuildingFilters = false;
+        }
     }
 
     private void NotifyArtccState()
@@ -488,8 +544,10 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         string? serverId = SelectedServerRow?.Id;
         Replace(LocalRows, snapshot.Local);
         Replace(ServerRows, snapshot.Server);
-        SelectedLocalRow = LocalRows.FirstOrDefault(r => r.Id == localId);
-        SelectedServerRow = ServerRows.FirstOrDefault(r => r.Id == serverId);
+        RebuildFilter(LocalFilter);
+        RebuildFilter(ServerFilter);
+        SelectedLocalRow = VisibleLocalRows.FirstOrDefault(r => r.Id == localId);
+        SelectedServerRow = VisibleServerRows.FirstOrDefault(r => r.Id == serverId);
         _pendingSelection = null;
         if (select is not null)
         {
@@ -509,18 +567,117 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
             return false;
         }
 
+        // A filter that hides the row would drop the selection the view pushes back, so its tab shows every row first.
         if (local)
         {
+            if (!VisibleLocalRows.Contains(row))
+            {
+                SelectedLocalFacility = AllFacilities;
+            }
+
             SelectedLocalRow = row;
         }
         else
         {
+            if (!VisibleServerRows.Contains(row))
+            {
+                SelectedServerFacility = AllFacilities;
+            }
+
             SelectedServerRow = row;
         }
 
         SelectedTab = select.Tab;
         return true;
     }
+
+    // One tab's filter members, so both tabs rebuild through the one helper below.
+    private readonly record struct TabFilter(
+        ObservableCollection<string> Options,
+        ObservableCollection<ScenarioBrowserRowViewModel> Rows,
+        ObservableCollection<ScenarioBrowserRowViewModel> Visible,
+        Func<string?> SelectedFacility,
+        Action<string?> SetFacility,
+        Func<ScenarioBrowserRowViewModel?> SelectedRow,
+        Action<ScenarioBrowserRowViewModel?> SetRow
+    );
+
+    private TabFilter LocalFilter =>
+        new(
+            LocalFacilities,
+            LocalRows,
+            VisibleLocalRows,
+            () => SelectedLocalFacility,
+            value => SelectedLocalFacility = value,
+            () => SelectedLocalRow,
+            value => SelectedLocalRow = value
+        );
+
+    private TabFilter ServerFilter =>
+        new(
+            ServerFacilities,
+            ServerRows,
+            VisibleServerRows,
+            () => SelectedServerFacility,
+            value => SelectedServerFacility = value,
+            () => SelectedServerRow,
+            value => SelectedServerRow = value
+        );
+
+    // One tab's filter over its full rows: the options, the chosen facility when that facility is gone, the rows it
+    // shows, and the selection when its row is hidden.
+    private void RebuildFilter(TabFilter tab)
+    {
+        _rebuildingFilters = true;
+        try
+        {
+            // Decided before the options change: removing the option the combo has selected makes the view write null
+            // over the chosen facility, which would read as "All" and leave the combo blank.
+            List<string> present = [.. tab.Rows.Select(r => r.Facility).Distinct().OrderBy(f => f, StringComparer.OrdinalIgnoreCase)];
+            string? chosen = tab.SelectedFacility();
+            if ((chosen is not null) && (chosen != AllFacilities) && !present.Contains(chosen))
+            {
+                tab.SetFacility(AllFacilities);
+            }
+
+            UpdateFacilityOptions(tab.Options, present);
+            if (tab.SelectedFacility() is null)
+            {
+                tab.SetFacility(AllFacilities);
+            }
+
+            string facility = tab.SelectedFacility() ?? AllFacilities;
+            ScenarioBrowserRowViewModel? selected = tab.SelectedRow();
+            Replace(tab.Visible, [.. tab.Rows.Where(r => IsShown(r, facility))]);
+            tab.SetRow(((selected is not null) && tab.Visible.Contains(selected)) ? selected : null);
+        }
+        finally
+        {
+            _rebuildingFilters = false;
+        }
+    }
+
+    // The filter's options, updated in place so a chosen value that survives never leaves the combo's items: "All" stays
+    // first, a facility no row has any more leaves, and a new one arrives at its sorted place.
+    private static void UpdateFacilityOptions(ObservableCollection<string> options, List<string> present)
+    {
+        for (int i = options.Count - 1; i >= 1; i--)
+        {
+            if (!present.Contains(options[i]))
+            {
+                options.RemoveAt(i);
+            }
+        }
+
+        foreach (string facility in present.Where(f => !options.Contains(f)))
+        {
+            int index = options.Skip(1).Count(f => StringComparer.OrdinalIgnoreCase.Compare(f, facility) <= 0) + 1;
+            options.Insert(index, facility);
+        }
+    }
+
+    // Whether the facility shows the row: every row for "All", else the row's own facility.
+    private static bool IsShown(ScenarioBrowserRowViewModel row, string facility) => (facility == AllFacilities) || (row.Facility == facility);
 
     private static void Replace(ObservableCollection<ScenarioBrowserRowViewModel> rows, IReadOnlyList<ScenarioBrowserRowViewModel> fresh)
     {
