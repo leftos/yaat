@@ -253,18 +253,17 @@ public static class CommandDispatcher
             return LiveTraffic.LiveTrafficAssumer.Assume(aircraft, ctx, out _);
         }
 
-        // Anywhere in the compound, not just the leading command: replay reaches this entry without the
-        // server's non-compoundable pre-check, so a recorded chain could carry one in a later block.
-        // Ahead of the shadow gate: a flight-plan edit is never dispatched to an aircraft, so it must not
-        // be the thing that takes control of a live-traffic shadow either.
-        ParsedCommand? flightPlanCmd = compound.Blocks.SelectMany(b => b.Commands).FirstOrDefault(CompoundPolicy.IsFlightPlanCommand);
-        if (flightPlanCmd is not null)
+        // Anywhere in the compound, not just the leading command: replay reaches this entry without the router's chain
+        // check, so a recorded chain could carry one in a later block. Ahead of the shadow gate: a flight-plan edit, or a
+        // room-wide squawk this context cannot route, is never dispatched to an aircraft, so it must not be the thing that
+        // takes control of a live-traffic shadow either.
+        if (RefuseUnroutedScriptedVerb(compound, ctx) is { } scriptedRefusal)
         {
-            return RejectFlightPlanCommand(flightPlanCmd);
+            return scriptedRefusal;
         }
 
-        // The router refuses a chain carrying a rejection-set verb before it dispatches anything
-        // (CompoundPolicy.IsNonCompoundable). Repeated here, with the router's own wording, so a direct dispatch —
+        // The router refuses a chain carrying a verb CompoundPolicy.FindRefusedInChain names before it dispatches anything.
+        // Repeated here, with the router's own wording, so a direct dispatch —
         // a deferred payload, a reconstruction, a test — cannot instead have the shadow gate take the aircraft and
         // then drop the rest of the chain on the missing arm.
         ParsedCommand? chainedVerb = FindChainedNonCompoundable(compound);
@@ -327,7 +326,7 @@ public static class CommandDispatcher
     /// compound applies to a controllable aircraft, and <paramref name="autoAssumed"/> comes back as the token that
     /// says the hand-off happened here — the prefix on the result, and what
     /// <see cref="LiveTraffic.LiveTrafficAssumer.Rollback"/> hands the aircraft back with when the compound is then
-    /// refused. Returns a refusal — leaving the aircraft live traffic — in the three cases where taking a real
+    /// refused. Returns a refusal — leaving the aircraft live traffic — in the four cases where taking a real
     /// aircraft would be wrong, and null for every other compound (including on an aircraft that is not a shadow):
     /// <list type="bullet">
     /// <item>a read-only query (<see cref="IsReadOnlyQuery"/>): a question must not take control as a side effect;</item>
@@ -336,6 +335,8 @@ public static class CommandDispatcher
     /// <item>a shadow on the ground: the client offers no assume for one either
     /// (<c>AircraftCommandApplicability.CanAssume</c>), because a surface track carries too little to seed a taxi state.
     /// A typed <c>ASSUME</c> is still honoured — it is answered before this gate.</item>
+    /// <item>nothing but WAIT / WAITD gates and room-wide squawks (<see cref="IsGatesAndGlobals"/>): the compound instructs no
+    /// aircraft, so it has nothing to take one for.</item>
     /// </list>
     /// </summary>
     private static CommandResult? TryAssumeShadow(
@@ -351,7 +352,7 @@ public static class CommandDispatcher
             return null;
         }
 
-        if (IsReadOnlyQuery(compound) || ctx.IsScenarioScripted || aircraft.IsOnGround)
+        if (IsReadOnlyQuery(compound) || ctx.IsScenarioScripted || aircraft.IsOnGround || IsGatesAndGlobals(compound))
         {
             return RejectShadow(aircraft);
         }
@@ -402,29 +403,131 @@ public static class CommandDispatcher
         compound.Blocks.SelectMany(b => b.Commands).All(c => RecordedCommandClassifier.IsSayQuery(c) || c is SayExitFixEstimateCommand);
 
     /// <summary>
-    /// The first rejection-set verb (<see cref="CompoundPolicy.IsNonCompoundable"/>) in a compound that carries more
+    /// Only WAIT / WAITD gates and at least one room-wide squawk (<see cref="CompoundPolicy.IsChainableGlobal"/>): the compound
+    /// instructs no aircraft.
+    /// </summary>
+    private static bool IsGatesAndGlobals(CompoundCommand compound)
+    {
+        var commands = compound.Blocks.SelectMany(b => b.Commands).ToList();
+        return commands.Exists(CompoundPolicy.IsChainableGlobal)
+            && commands.TrueForAll(c => (c is WaitCommand or WaitDistanceCommand) || CompoundPolicy.IsChainableGlobal(c));
+    }
+
+    /// <summary>
+    /// The first verb a chain refuses (<see cref="CompoundPolicy.FindRefusedInChain"/>) in a compound that carries more
     /// than one command, or null. A lone one is not a chain, and <c>DEL</c> / <c>APT</c> are outside the set because
     /// they do have chain semantics (<c>CROSS 28R; DEL</c>).
     /// </summary>
     private static ParsedCommand? FindChainedNonCompoundable(CompoundCommand compound)
     {
         var commands = compound.Blocks.SelectMany(b => b.Commands).ToList();
-        return commands.Count > 1 ? commands.Find(CompoundPolicy.IsNonCompoundable) : null;
+        return commands.Count > 1 ? CompoundPolicy.FindRefusedInChain(commands) : null;
     }
+
+    /// <summary>
+    /// The refusal for the first flight-plan or global verb (<see cref="CompoundPolicy.IsScriptedArmCommand"/>) the compound
+    /// cannot run, or null. A room-wide squawk rides a chain (<see cref="CompoundPolicy.IsChainableGlobal"/>) only where the
+    /// context carries the engine's scripted route (<see cref="DispatchContext.ScriptedArm"/>), and is refused with the chain
+    /// wording where it does not; a lone one, and every flight-plan edit, is never the dispatcher's
+    /// (<see cref="RejectScriptedArmCommand"/>).
+    /// </summary>
+    private static CommandResult? RefuseUnroutedScriptedVerb(CompoundCommand compound, DispatchContext ctx)
+    {
+        var commands = compound.Blocks.SelectMany(b => b.Commands).ToList();
+        bool isChain = commands.Count > 1;
+        bool chainRunsGlobals = isChain && (ctx.ScriptedArm is not null);
+        if (
+            commands.Find(cmd => CompoundPolicy.IsScriptedArmCommand(cmd) && !(chainRunsGlobals && CompoundPolicy.IsChainableGlobal(cmd)))
+            is not { } verb
+        )
+        {
+            return null;
+        }
+
+        return (isChain && CompoundPolicy.IsChainableGlobal(verb)) ? RejectChainedCommand(verb) : RejectScriptedArmCommand(verb);
+    }
+
+    /// <summary>
+    /// A room-wide squawk a chain carries, run through the engine's scripted route when its block applies; refused with the chain
+    /// wording where the context has none.
+    /// </summary>
+    private static CommandResult ApplyChainedGlobal(ParsedCommand cmd, AircraftState aircraft, DispatchContext ctx) =>
+        ctx.ScriptedArm is { } scriptedArm ? scriptedArm(cmd, aircraft) : RejectChainedCommand(cmd);
 
     /// <summary>The router's wording for a rejection-set verb inside a chain, so the two verdicts cannot drift.</summary>
     private static CommandResult RejectChainedCommand(ParsedCommand cmd) =>
         new(false, $"{CommandDescriber.DescribeCommand(cmd)} cannot be part of a chained command");
 
     /// <summary>
-    /// A flight-plan edit (DA / FP / RMK) is the server's flight-plan arm's to apply — it never reaches the
-    /// aircraft's phases or queue live. Refused at the public entries so no replay or reconstruction path
-    /// can push one through the phase gate, where a hold would cancel on it as a manoeuvring command.
+    /// A flight-plan edit (DA / FP / VP / REMARKS) or a lone global squawk (SQALL / SNALL / SSALL) runs through its arm body from
+    /// a typed line (the action router) or a preset (the engine's scripted route) — it never reaches the aircraft's phases or
+    /// queue. A global squawk a chain carries is the one that does: its block applies it through
+    /// <see cref="DispatchContext.ScriptedArm"/>.
+    /// Refused at the public entries so no replay or reconstruction path can push one through the phase gate, where a hold would
+    /// cancel on it as a manoeuvring command.
     /// </summary>
-    private static CommandResult RejectFlightPlanCommand(ParsedCommand cmd) =>
-        new(false, $"Flight-plan edits ({cmd.GetType().Name}) are applied by the server, not dispatched to the aircraft");
+    private static CommandResult RejectScriptedArmCommand(ParsedCommand cmd) =>
+        new(false, $"{CommandDescriber.DescribeCommand(cmd)} runs from a typed line or a preset, not as an aircraft command");
 
+    /// <summary>
+    /// Dispatches <paramref name="compound"/> with a boundary hold standing in front of a held phase lifted out of the list
+    /// (<see cref="PhaseList.LiftHold"/>), so every check and handler below judges the command against the held phase; the
+    /// hold goes back afterwards only when the held phase survived (<see cref="EndHoldLift"/>). A nested dispatch lifts
+    /// nothing.
+    /// </summary>
     private static CommandResult DispatchCompoundCore(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    {
+        HoldLift? lift = BeginHoldLift(aircraft);
+        try
+        {
+            return DispatchCompoundBody(compound, aircraft, ctx);
+        }
+        finally
+        {
+            EndHoldLift(aircraft, lift);
+        }
+    }
+
+    /// <summary>
+    /// Lifts the boundary hold standing in front of a held phase (<see cref="PhaseList.LiftHold"/>) and keeps it on the
+    /// aircraft for the whole lift (<see cref="AircraftState.LiftedBoundaryHold"/>), whatever the command does to the list.
+    /// Null when no held pair stands, or when a lift is already in progress (a nested dispatch, a block applied within one).
+    /// </summary>
+    internal static HoldLift? BeginHoldLift(AircraftState aircraft)
+    {
+        if (aircraft.LiftedBoundaryHold is not null)
+        {
+            return null;
+        }
+
+        HoldLift? lift = aircraft.Phases?.LiftHold();
+        aircraft.LiftedBoundaryHold = lift?.Hold;
+        return lift;
+    }
+
+    /// <summary>
+    /// Ends <paramref name="lift"/> and clears <see cref="AircraftState.LiftedBoundaryHold"/>: on the list it was lifted from,
+    /// when that list is still the aircraft's, the hold goes back if the held phase survived (<see cref="PhaseList.PutBackHold"/>);
+    /// otherwise, or when the command replaced or dropped the list, it is discarded (<see cref="HoldLift.Discard"/>). Nothing
+    /// for a null lift.
+    /// </summary>
+    internal static void EndHoldLift(AircraftState aircraft, HoldLift? lift)
+    {
+        if (lift is null)
+        {
+            return;
+        }
+
+        aircraft.LiftedBoundaryHold = null;
+        if (ReferenceEquals(aircraft.Phases, lift.List) && lift.List.PutBackHold(lift))
+        {
+            return;
+        }
+
+        lift.Discard(BuildMinimalContext(aircraft, ActiveRunways.Empty));
+    }
+
+    private static CommandResult DispatchCompoundBody(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
     {
         // Leading WAIT → deferred dispatch: extract the timer and store the remaining
         // blocks as a deferred payload. The payload dispatches fresh when the timer expires,
@@ -644,9 +747,8 @@ public static class CommandDispatcher
                         ctx
                     );
                     // Ahead of the compound's own blocks, not behind them: a preserved block predates this
-                    // transmission, so chaining it behind the compound would hold it under the `;` rules of a
-                    // chain it was never part of (ApplyReadyConditionalBlocks stops at the first unapplied
-                    // untriggered block while a phase is active).
+                    // transmission and goes back to its place in queue order. Each transmission advances on its own
+                    // (its blocks share its TransmissionId), so the order does not decide when it fires.
                     aircraft.Queue.Blocks.InsertRange(firstRemainingIdx, phasePreserved);
 
                     var combinedMessages = new List<string> { result.Message ?? "" };
@@ -710,15 +812,13 @@ public static class CommandDispatcher
         AttachAfterRunwayCrossingTrigger(compound, aircraft, firstNewBlockIdx, currentPhaseBeforeDispatch, hadPendingCrossingBeforeDispatch, ctx);
 
         // Preserved blocks go back where they were — ahead of the compound that spared them — rather than
-        // behind it: they predate this transmission and are not part of its `;` chain. The insert shifts the
+        // behind it: they predate this transmission and keep their own transmission's chain. The insert shifts the
         // compound's blocks right, so every index below counts from the moved first block.
         aircraft.Queue.Blocks.InsertRange(firstNewBlockIdx, preserved);
         firstNewBlockIdx += preserved.Count;
 
-        // Apply the first NEW block immediately (if no trigger).
-        // After dimension-aware clearing, CurrentBlock may still point to an old applied block
-        // (e.g. phases prevented the queue from advancing), so we target the first new block
-        // by index rather than using CurrentBlock.
+        // Apply the first NEW block immediately (if no trigger). Other transmissions' blocks may sit
+        // ahead of it (applied frontiers, preserved blocks), so it is targeted by index.
         HandlerReadback? firstBlockReadback = null;
         TaxiCommand? firstBlockReRouteAs = null;
         if (firstNewBlockIdx < aircraft.Queue.Blocks.Count)
@@ -729,9 +829,9 @@ public static class CommandDispatcher
                 CommandResult applyResult = ApplyBlock(firstNewBlock, aircraft);
                 if (!applyResult.Success)
                 {
-                    // First block failed — clear the queue and propagate the failure
-                    aircraft.Queue.Blocks.Clear();
-                    aircraft.Queue.CurrentBlockIndex = 0;
+                    // First block failed: remove this transmission's blocks and propagate the failure. Other
+                    // transmissions' pending work (a pre-armed AT 1000 CM 5000) survives.
+                    aircraft.Queue.RemoveTransmission(firstNewBlock.TransmissionId);
                     return applyResult;
                 }
 
@@ -739,11 +839,10 @@ public static class CommandDispatcher
                 firstBlockReadback = applyResult.PilotReadback;
                 firstBlockReRouteAs = applyResult.ReRouteAppliedAs;
 
-                // ApplyBlock may update NaturalDescription (e.g. implied CAPP resolving approach ID)
-                if (messages.Count > 0)
-                {
-                    messages[0] = firstNewBlock.NaturalDescription;
-                }
+                // ApplyBlock may update NaturalDescription (e.g. implied CAPP resolving approach ID). EnqueueBlocks queued one block per
+                // message, so the blocks beyond those are the follow-ons (JRADO, JRADI, JAWY, DEPART) this apply inserted behind it.
+                SetMessageSlot(messages, 0, firstNewBlock.NaturalDescription);
+                int insertedFollowOns = aircraft.Queue.Blocks.Count - firstNewBlockIdx - messages.Count;
 
                 // If the just-applied block installed pattern phases (e.g. ERD), any
                 // subsequent SA/MNA/EXT/clearance blocks would otherwise sit in the queue
@@ -775,10 +874,7 @@ public static class CommandDispatcher
                         }
 
                         block.IsApplied = true;
-                        if (bi - firstNewBlockIdx < messages.Count)
-                        {
-                            messages[bi - firstNewBlockIdx] = modResult.Message ?? block.NaturalDescription;
-                        }
+                        SetMessageSlot(messages, bi - firstNewBlockIdx - insertedFollowOns, modResult.Message ?? block.NaturalDescription);
                     }
                 }
                 // A clearance in a transmission whose pattern entry is still QUEUED (e.g.
@@ -808,10 +904,7 @@ public static class CommandDispatcher
                         }
 
                         block.IsApplied = true;
-                        if (bi - firstNewBlockIdx < messages.Count)
-                        {
-                            messages[bi - firstNewBlockIdx] = armResult.Message ?? block.NaturalDescription;
-                        }
+                        SetMessageSlot(messages, bi - firstNewBlockIdx - insertedFollowOns, armResult.Message ?? block.NaturalDescription);
                     }
                 }
             }
@@ -822,6 +915,15 @@ public static class CommandDispatcher
 
         string fullMessage = string.Join(" ; then ", messages);
         return new CommandResult(true, fullMessage) { PilotReadback = firstBlockReadback, ReRouteAppliedAs = firstBlockReRouteAs };
+    }
+
+    /// <summary>Writes <paramref name="text"/> into the transmission's message slot <paramref name="slot"/>, when it has one.</summary>
+    private static void SetMessageSlot(List<string> messages, int slot, string text)
+    {
+        if (slot < messages.Count)
+        {
+            messages[slot] = text;
+        }
     }
 
     /// <summary>
@@ -1648,6 +1750,15 @@ public static class CommandDispatcher
             case ClearedBravoAirspaceCommand:
                 ImplicitBravoClearance.GrantExplicit(aircraft, Data.Airspace.AirspaceDatabase.Default);
                 return Ok("Cleared into Bravo airspace");
+            case RemainOutsideBravoCommand rmob:
+                return Ok(
+                    ImplicitBravoClearance.ApplyRemainOutside(
+                        aircraft,
+                        rmob.Minutes,
+                        Data.Airspace.AirspaceDatabase.Default,
+                        ctx.ScenarioElapsedSeconds
+                    )
+                );
             case AcknowledgePilotContactCommand:
                 aircraft.HasControllerAcknowledgedInitialContact = true;
                 return Ok("Radio contact acknowledged");
@@ -1667,6 +1778,8 @@ public static class CommandDispatcher
                 return NavigationCommandHandler.DispatchClimbVia(cmd, aircraft, ctx);
             case DescendViaCommand cmd:
                 return NavigationCommandHandler.DispatchDescendVia(cmd, aircraft, ctx.TransmissionId);
+            case DescendViaExceptSpeedCommand cmd:
+                return NavigationCommandHandler.DispatchDescendViaExceptSpeed(cmd, aircraft, ctx);
 
             // RWY assigns the arrival/departure runway, which is a route decision rather than a surface one, so it
             // must apply with no phase active too — the tower switch has the same arm for the phase path.
@@ -2008,6 +2121,11 @@ public static class CommandDispatcher
             case UnsupportedCommand cmd:
                 return new CommandResult(false, $"Command not yet supported: {cmd.RawText}");
 
+            case SquawkAllCommand
+            or SquawkNormalAllCommand
+            or SquawkStandbyAllCommand:
+                return ApplyChainedGlobal(command, aircraft, ctx);
+
             case var strip when TrackEngine.IsStripCommand(strip):
                 // A strip verb has no effect on the aircraft, so it is queued rather than applied here: the
                 // engine's own TickStripDispatches step drains the queue into StripCommandHandler at the end of the
@@ -2040,15 +2158,12 @@ public static class CommandDispatcher
     /// <c>CROSS 28R; DEL</c>, <c>AT FIXIE DEL</c>. Leaving one behind is not a cosmetic miss: when it
     /// eventually fires it raises <see cref="AircraftGroundOps.PendingAutoDelete"/>, which deliberately
     /// bypasses the <see cref="AircraftGroundOps.AutoDeleteExempt"/> flag NODEL just set, so the
-    /// aircraft would disappear despite the cancel. Blocks removed from before the cursor pull
-    /// <see cref="CommandQueue.CurrentBlockIndex"/> back with them so it keeps pointing at the same
-    /// logical block.
+    /// aircraft would disappear despite the cancel.
     /// </summary>
     private static int RemoveQueuedDeleteBlocks(AircraftState aircraft)
     {
         CommandQueue queue = aircraft.Queue;
         var removed = new List<CommandBlock>();
-        int removedBeforeCursor = 0;
 
         for (int i = queue.Blocks.Count - 1; i >= 0; i--)
         {
@@ -2059,13 +2174,8 @@ public static class CommandDispatcher
 
             removed.Add(queue.Blocks[i]);
             queue.Blocks.RemoveAt(i);
-            if (i < queue.CurrentBlockIndex)
-            {
-                removedBeforeCursor++;
-            }
         }
 
-        queue.CurrentBlockIndex = Math.Max(0, queue.CurrentBlockIndex - removedBeforeCursor);
         return removed.Count;
     }
 
@@ -2124,6 +2234,7 @@ public static class CommandDispatcher
             Rng = new Random(0),
             AutoCrossRunwayMode = AutoCrossRunwayMode.Off,
             TerminalEmitter = null,
+            ScriptedArm = ctx.ScriptedArm is null ? null : static (_, _) => new CommandResult(true, ""),
         };
 
         // Model the real dispatch path's pre-application queue clear on the clone so a block whose
@@ -2753,6 +2864,7 @@ public static class CommandDispatcher
             {
                 SourceText = compound.SourceText,
                 IsScenarioScripted = ctx.IsScenarioScripted,
+                ActingAs = ctx.ActingAs,
             };
             timerDesc = $"{waitCmd.Seconds}s";
         }
@@ -2762,6 +2874,7 @@ public static class CommandDispatcher
             {
                 SourceText = compound.SourceText,
                 IsScenarioScripted = ctx.IsScenarioScripted,
+                ActingAs = ctx.ActingAs,
             };
             timerDesc = $"{waitDistCmd.DistanceNm}nm";
         }
@@ -2860,7 +2973,12 @@ public static class CommandDispatcher
         // it onto aircraft.Ground.Hold during the wait — the aircraft remains under its
         // prior phase control until the condition fires and the payload dispatches.
         aircraft.DeferredDispatches.Add(
-            new DeferredDispatch(payload, gw.TargetCallsign) { SourceText = compound.SourceText, IsScenarioScripted = ctx.IsScenarioScripted }
+            new DeferredDispatch(payload, gw.TargetCallsign)
+            {
+                SourceText = compound.SourceText,
+                IsScenarioScripted = ctx.IsScenarioScripted,
+                ActingAs = ctx.ActingAs,
+            }
         );
         return new CommandResult(true, $"After {gw.TargetCallsign} passes: {payloadDesc}");
     }
@@ -4588,7 +4706,17 @@ public static class CommandDispatcher
     private static CommandResult ApplyBlock(CommandBlock block, AircraftState aircraft)
     {
         block.IsApplied = true;
-        CommandResult? result = block.ApplyAction?.Invoke(aircraft, false);
+        CommandBlock? previous = aircraft.Queue.Applying;
+        aircraft.Queue.Applying = block;
+        CommandResult? result;
+        try
+        {
+            result = block.ApplyAction?.Invoke(aircraft, false);
+        }
+        finally
+        {
+            aircraft.Queue.Applying = previous;
+        }
 
         if (result is not null && !result.Success)
         {
@@ -4618,7 +4746,7 @@ public static class CommandDispatcher
     /// </summary>
     /// <summary>
     /// Removes pending queue blocks whose dimensions conflict with the incoming command,
-    /// preserving non-conflicting blocks. For the current applied block, marks conflicting
+    /// preserving non-conflicting blocks. For each transmission's applied frontier, marks conflicting
     /// tracked commands as complete (superseded). Returns the preserved blocks (removed
     /// from the queue) so the caller can re-append them after enqueueing new blocks.
     /// <paramref name="droppedBlocks"/> receives every pending block that was lost outright
@@ -4648,8 +4776,8 @@ public static class CommandDispatcher
             && ((incomingDimensions & CommandDimension.AllAirborne) == CommandDimension.AllAirborne || incomingDimensions == CommandDimension.None)
         )
         {
-            int fastStart = queue.CurrentBlockIndex + (queue.CurrentBlock is { IsApplied: true } ? 1 : 0);
-            for (int i = fastStart; i < queue.Blocks.Count; i++)
+            // Every passed block was applied, so scanning from the start reports exactly the unapplied blocks.
+            for (int i = 0; i < queue.Blocks.Count; i++)
             {
                 if (!queue.Blocks[i].IsApplied)
                 {
@@ -4657,66 +4785,119 @@ public static class CommandDispatcher
                 }
             }
             queue.Blocks.Clear();
-            queue.CurrentBlockIndex = 0;
             return [];
         }
 
-        // Mark conflicting tracked commands in the current applied block as complete (superseded).
-        // GetDimension(TrackedCommandType) can never yield Ground — no tracked type is a surface command — so an
-        // incoming Ground marks nothing here by design; the surface half of a supersede is decided per command in
-        // SplitBlockNonConflicting, against the queued dimension.
-        CommandBlock? current = queue.CurrentBlock;
-        if (current is { IsApplied: true })
-        {
-            foreach (TrackedCommand cmd in current.Commands)
-            {
-                if (!cmd.IsComplete && (CommandDescriber.GetDimension(cmd.Type) & incomingDimensions) != 0)
-                {
-                    cmd.IsComplete = true;
-                }
-            }
-        }
+        return PartitionQueue(queue, incomingDimensions, ctx, preserveTriggeredBlocks, droppedBlocks);
+    }
 
-        // Partition pending blocks into preserved vs removed
-        int pendingStart = queue.CurrentBlockIndex + (current is { IsApplied: true } ? 1 : 0);
+    /// <summary>
+    /// The per-block half of <see cref="ClearConflictingBlocks"/>. Passed blocks stay in place. Each transmission's applied
+    /// frontier stays in place too, with its conflicting tracked commands marked complete (superseded): partitioning it
+    /// would split it and re-queue it as a block that holds its chain until the rest of it finishes. Every other block is
+    /// removed and returned when it survives (whole or split), or reported in <paramref name="droppedBlocks"/> when it is an
+    /// unapplied block lost outright.
+    /// </summary>
+    private static List<CommandBlock> PartitionQueue(
+        CommandQueue queue,
+        CommandDimension incomingDimensions,
+        DispatchContext ctx,
+        bool preserveTriggeredBlocks,
+        List<CommandBlock> droppedBlocks
+    )
+    {
+        var kept = new List<CommandBlock>();
         var preserved = new List<CommandBlock>();
-
-        for (int i = pendingStart; i < queue.Blocks.Count; i++)
+        var supersededChains = new HashSet<int>();
+        foreach (CommandBlock block in queue.Blocks)
         {
-            CommandBlock block = queue.Blocks[i];
-
-            // A firing deferral preserves pending conditionals verbatim — only fresh
-            // immediate commands supersede triggered blocks.
-            if (preserveTriggeredBlocks && block.Trigger is not null)
+            if (IsKeptInPlace(queue, block))
             {
-                preserved.Add(block);
+                MarkSupersededCommands(block, incomingDimensions);
+                kept.Add(block);
                 continue;
             }
 
-            CommandBlock? split = SplitBlockNonConflicting(block, incomingDimensions, ctx);
-            if (split is null)
+            // A chain whose pending lateral part the incoming instruction supersedes loses that block whole and every unapplied
+            // block after it, their altitude and speed parts included: none is split off. Queue order is chain order.
+            if (IsLaterallySuperseded(block, incomingDimensions, preserveTriggeredBlocks))
+            {
+                supersededChains.Add(block.TransmissionId);
+            }
+
+            CommandBlock? survivor =
+                (!block.IsApplied && supersededChains.Contains(block.TransmissionId))
+                    ? null
+                    : SurvivorOf(block, incomingDimensions, ctx, preserveTriggeredBlocks);
+
+            if (survivor is not null)
+            {
+                preserved.Add(survivor);
+            }
+            else if (!block.IsApplied)
             {
                 // Already-applied blocks have delivered their effect; superseding them is not a
                 // loss (e.g. a chain of CFIX restrictions already stamped on the route), so drop
                 // them silently. Only not-yet-applied queued work is reported as lost.
-                if (!block.IsApplied)
-                {
-                    droppedBlocks.Add(block);
-                }
-            }
-            else
-            {
-                preserved.Add(split);
+                droppedBlocks.Add(block);
             }
         }
 
-        // Remove all pending blocks from the queue.
-        if (pendingStart < queue.Blocks.Count)
-        {
-            queue.Blocks.RemoveRange(pendingStart, queue.Blocks.Count - pendingStart);
-        }
-
+        queue.Blocks.Clear();
+        queue.Blocks.AddRange(kept);
         return preserved;
+    }
+
+    /// <summary>A passed block, or a transmission's applied frontier: both stay where they are in the queue.</summary>
+    private static bool IsKeptInPlace(CommandQueue queue, CommandBlock block) => block.IsPassed || (block.IsApplied && queue.IsFrontier(block));
+
+    /// <summary>
+    /// What is left of <paramref name="block"/> once the incoming dimensions take theirs: the block whole, when a firing
+    /// deferral preserves it as a pending conditional, else its non-conflicting split, or null. A JRADO, JRADI, JAWY or DEPART
+    /// follow-on is part of an immediate instruction rather than a conditional, so it is split like any other block.
+    /// </summary>
+    private static CommandBlock? SurvivorOf(
+        CommandBlock block,
+        CommandDimension incomingDimensions,
+        DispatchContext ctx,
+        bool preserveTriggeredBlocks
+    ) => IsPreservedWhole(block, preserveTriggeredBlocks) ? block : SplitBlockNonConflicting(block, incomingDimensions, ctx);
+
+    /// <summary>A pending conditional a firing deferral keeps verbatim; never a JRADO, JRADI, JAWY or DEPART follow-on.</summary>
+    private static bool IsPreservedWhole(CommandBlock block, bool preserveTriggeredBlocks) =>
+        preserveTriggeredBlocks && (block.Trigger is not null) && !block.IsNavigationFollowUp;
+
+    /// <summary>
+    /// An unapplied block whose lateral part an incoming lateral instruction supersedes. Blocks with no transmission id
+    /// (hand-built, or restored from before ids) form no chain whose rest could be dropped.
+    /// </summary>
+    private static bool IsLaterallySuperseded(CommandBlock block, CommandDimension incomingDimensions, bool preserveTriggeredBlocks) =>
+        ((incomingDimensions & CommandDimension.Lateral) != 0)
+        && !block.IsApplied
+        && (block.TransmissionId != 0)
+        && ((block.Dimensions & CommandDimension.Lateral) != 0)
+        && !IsPreservedWhole(block, preserveTriggeredBlocks);
+
+    /// <summary>
+    /// Marks an applied frontier's tracked commands the incoming dimensions take over as complete (superseded); a passed
+    /// block's commands are already complete or past caring. GetDimension(TrackedCommandType) can never yield Ground — no
+    /// tracked type is a surface command — so an incoming Ground marks nothing here by design; the surface half of a
+    /// supersede is decided per command in SplitBlockNonConflicting, against the queued dimension.
+    /// </summary>
+    private static void MarkSupersededCommands(CommandBlock block, CommandDimension incomingDimensions)
+    {
+        if (block.IsPassed)
+        {
+            return;
+        }
+
+        foreach (TrackedCommand cmd in block.Commands)
+        {
+            if (!cmd.IsComplete && (CommandDescriber.GetDimension(cmd.Type) & incomingDimensions) != 0)
+            {
+                cmd.IsComplete = true;
+            }
+        }
     }
 
     /// <summary>
@@ -5085,9 +5266,9 @@ public static class CommandDispatcher
 
         CommandBlock? rebuilt = command switch
         {
-            JoinRadialOutboundCommand jrado => NavigationCommandHandler.BuildJradoInterceptBlock(jrado),
-            JoinRadialInboundCommand jradi => NavigationCommandHandler.BuildJradiInterceptBlock(jradi),
-            DepartFixCommand depart => NavigationCommandHandler.BuildDepartBlock(depart),
+            JoinRadialOutboundCommand jrado => NavigationCommandHandler.BuildJradoInterceptBlock(jrado, block.TransmissionId),
+            JoinRadialInboundCommand jradi => NavigationCommandHandler.BuildJradiInterceptBlock(jradi, block.TransmissionId),
+            DepartFixCommand depart => NavigationCommandHandler.BuildDepartBlock(depart, block.TransmissionId),
             _ => null,
         };
 
@@ -5117,7 +5298,7 @@ public static class CommandDispatcher
 
         foreach (NavigationCommandHandler.AirwayInterceptPlan plan in NavigationCommandHandler.PlanAirwayInterceptsFromTrigger(jawy, trigger))
         {
-            CommandBlock candidate = NavigationCommandHandler.BuildAirwayInterceptBlock(jawy, plan);
+            CommandBlock candidate = NavigationCommandHandler.BuildAirwayInterceptBlock(jawy, plan, block.TransmissionId);
             if (string.Equals(candidate.Description, block.Description, StringComparison.Ordinal))
             {
                 return candidate;
@@ -5214,6 +5395,7 @@ public static class CommandDispatcher
         rebuilt.TrackApplied = block.TrackApplied;
         rebuilt.WaitingForRelease = block.WaitingForRelease;
         rebuilt.IsApplied = block.IsApplied;
+        rebuilt.IsPassed = block.IsPassed;
         rebuilt.TriggerMet = block.TriggerMet;
         rebuilt.TriggerCrossingObserved = block.TriggerCrossingObserved;
         rebuilt.TriggerTerminatorObserved = block.TriggerTerminatorObserved;
@@ -5311,51 +5493,72 @@ public static class CommandDispatcher
         var captured = commands.ToList();
         return (ac, firedFromQueue) =>
         {
-            bool hadProcedure = ac.Procedure.ActiveSidId is not null || ac.Procedure.ActiveStarId is not null;
-            bool hadProcedureAltitudes = AltitudeRestrictionInForce.ProcedureAltitudesInForce(ac);
-            var messages = new List<string>();
-            DispatchContext current = ctx with { TransmissionId = block.TransmissionId };
-            HandlerReadback? readback = null;
-            TaxiCommand? reRouteAs = null;
-            var taxiReadback = new BlockTaxiReadback();
-
-            for (int index = 0; index < captured.Count; index++)
+            // The lift spans the whole block, as DispatchCompoundCore's does: every command is judged against the held phase.
+            HoldLift? lift = BeginHoldLift(ac);
+            try
             {
-                ParsedCommand cmd = captured[index];
-                CommandResult result = ApplyBlockCommand(cmd, ac, ForBlockCommand(current, captured, index), firedFromQueue);
+                return ApplyCapturedBlock(captured, ctx, block, ac, firedFromQueue);
+            }
+            finally
+            {
+                EndHoldLift(ac, lift);
+            }
+        };
+    }
 
-                if (!result.Success)
-                {
-                    return WithRejectedCommand(result, cmd);
-                }
+    /// <summary>The body of <see cref="BuildApplyAction"/>'s action: applies <paramref name="captured"/> in order.</summary>
+    private static CommandResult ApplyCapturedBlock(
+        List<ParsedCommand> captured,
+        DispatchContext ctx,
+        CommandBlock block,
+        AircraftState ac,
+        bool firedFromQueue
+    )
+    {
+        bool hadProcedure = (ac.Procedure.ActiveSidId is not null) || (ac.Procedure.ActiveStarId is not null);
+        bool hadProcedureAltitudes = AltitudeRestrictionInForce.ProcedureAltitudesInForce(ac);
+        var messages = new List<string>();
+        DispatchContext current = ctx with { TransmissionId = block.TransmissionId };
+        HandlerReadback? readback = null;
+        TaxiCommand? reRouteAs = null;
+        var taxiReadback = new BlockTaxiReadback();
 
-                // Release phase-internal state only after the command actually applied
-                // (e.g. RV SID heading hold on a successful DCT during InitialClimb).
-                if (ac.Phases?.CurrentPhase is { } phaseForNotify)
-                {
-                    NotifyPhaseCommandAccepted(ac, cmd, phaseForNotify, current);
-                }
+        for (int index = 0; index < captured.Count; index++)
+        {
+            ParsedCommand cmd = captured[index];
+            CommandResult result = ApplyBlockCommand(cmd, ac, ForBlockCommand(current, captured, index), firedFromQueue);
 
-                if (result.Message is not null)
-                {
-                    messages.Add(result.Message);
-                }
-
-                readback ??= result.PilotReadback;
-                reRouteAs ??= result.ReRouteAppliedAs;
-                taxiReadback.Observe(result);
-
-                // An APT that switched an airborne aircraft's layout: the rest of the block resolves names there.
-                if (cmd is ChangeDestinationCommand)
-                {
-                    current = AfterDestinationChange(new ParsedBlock(null, [cmd]), ac, current);
-                }
+            if (!result.Success)
+            {
+                return WithRejectedCommand(result, cmd);
             }
 
-            CheckVectoringWarning(ac, captured, hadProcedure, hadProcedureAltitudes);
-            string? msg = messages.Count > 0 ? string.Join(", ", messages) : null;
-            return new CommandResult(true, msg) { PilotReadback = taxiReadback.Readback(readback, captured, ac), ReRouteAppliedAs = reRouteAs };
-        };
+            // Release phase-internal state only after the command actually applied
+            // (e.g. RV SID heading hold on a successful DCT during InitialClimb).
+            if (ac.Phases?.CurrentPhase is { } phaseForNotify)
+            {
+                NotifyPhaseCommandAccepted(ac, cmd, phaseForNotify, current);
+            }
+
+            if (result.Message is not null)
+            {
+                messages.Add(result.Message);
+            }
+
+            readback ??= result.PilotReadback;
+            reRouteAs ??= result.ReRouteAppliedAs;
+            taxiReadback.Observe(result);
+
+            // An APT that switched an airborne aircraft's layout: the rest of the block resolves names there.
+            if (cmd is ChangeDestinationCommand)
+            {
+                current = AfterDestinationChange(new ParsedBlock(null, [cmd]), ac, current);
+            }
+        }
+
+        CheckVectoringWarning(ac, captured, hadProcedure, hadProcedureAltitudes);
+        string? msg = messages.Count > 0 ? string.Join(", ", messages) : null;
+        return new CommandResult(true, msg) { PilotReadback = taxiReadback.Readback(readback, captured, ac), ReRouteAppliedAs = reRouteAs };
     }
 
     /// <summary>
@@ -5498,7 +5701,7 @@ public static class CommandDispatcher
         bool hasLateralCmd = hasHeadingCmd || commands.Any(c => c is JoinStarCommand);
         if (hasLateralCmd && hadProcedureAltitudes && !AltitudeRestrictionInForce.ProcedureAltitudesInForce(aircraft))
         {
-            bool hasViaCmd = commands.Any(c => c is ClimbViaCommand or DescendViaCommand);
+            bool hasViaCmd = commands.Any(c => c is ClimbViaCommand or DescendViaCommand or DescendViaExceptSpeedCommand);
             if (!hasAltCmd && !hasViaCmd)
             {
                 aircraft.PendingWarnings.Add("Vectored off procedure without an altitude assignment");
@@ -6421,7 +6624,7 @@ public static class CommandDispatcher
         // with no parallel runway's final in between. There the in-trail join
         // (VfrFollowPhase → TryJoinLeadFinal) is the right shape; a full downwind
         // circuit would loop an aircraft that is effectively number two on the approach.
-        bool leadOnFinal = establishedLead.Phases.CurrentPhase is FinalApproachPhase or LandingPhase;
+        bool leadOnFinal = establishedLead.Phases.EffectivePhase is FinalApproachPhase or LandingPhase;
         if (leadOnFinal && CanJoinLeadFinalDirectly(aircraft, leadRunway))
         {
             return null;
@@ -6853,7 +7056,7 @@ public static class CommandDispatcher
     /// (<see cref="HoldingPatternPhase.IsMissedApproachHold"/>); a go-around or the missed-approach fixes name the go-around.
     /// </summary>
     private static string OutOfSequenceLeadRefusalText(AircraftState lead, string target) =>
-        lead.Phases?.CurrentPhase is HoldingPatternPhase { IsMissedApproachHold: true }
+        lead.Phases?.EffectivePhase is HoldingPatternPhase { IsMissedApproachHold: true }
             ? $"Unable, {target} is holding, request vectors"
             : $"Unable, {target} is going around, request vectors";
 
@@ -6876,7 +7079,7 @@ public static class CommandDispatcher
     /// published missed approach — its fixes or the hold they end in (<see cref="AirborneFollowHelper.IsOnMissedApproach"/>).
     /// The refusal names a lead in that hold as holding (<see cref="OutOfSequenceLeadRefusalText"/>).
     /// </summary>
-    private static bool IsLeavingSequence(AircraftState lead) => IsOnOwnMissedApproach(lead.Phases?.CurrentPhase);
+    private static bool IsLeavingSequence(AircraftState lead) => IsOnOwnMissedApproach(lead.Phases?.EffectivePhase);
 
     /// <summary>
     /// The ground and elsewhere lead guards for a follower that is not on a pattern leg: a lead on the ground is refused
@@ -7161,7 +7364,7 @@ public static class CommandDispatcher
     /// </summary>
     private static bool IsEstablishedTowardRunway(AircraftState lead) =>
         (lead.Phases?.AssignedRunway is not null)
-        && lead.Phases.CurrentPhase
+        && lead.Phases.EffectivePhase
             is PatternEntryPhase
                 or MidfieldCrossingPhase
                 or TeardropReentryPhase

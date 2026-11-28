@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.LiveTraffic;
@@ -15,6 +16,8 @@ namespace Yaat.Sim;
 
 public class AircraftState
 {
+    private static readonly ILogger Log = SimLog.CreateLogger("AircraftState");
+
     private const int NormalizedBaseTypeCacheCap = 4096;
 
     private static readonly ConcurrentDictionary<string, string> NormalizedBaseTypeCache = new(StringComparer.Ordinal);
@@ -270,6 +273,14 @@ public class AircraftState
     public List<Commands.ParsedCommand> PendingStripDispatches { get; } = [];
 
     /// <summary>
+    /// A departure-strip reprint the scripted route's flight-plan arm queued (<c>SimulationEngine.QueueDepartureStripReprint</c>)
+    /// rather than printing inline: the engine's <c>TickStripDispatches</c> step prints it, ahead of the queued strip
+    /// commands, under an id derived from the callsign and the second, on every run kind. Snapshot-serialized only while set, so a
+    /// capture between the preset and the strip step restores it.
+    /// </summary>
+    public bool PendingDepartureStripReprint { get; set; }
+
+    /// <summary>
     /// Pilot transmissions emitted by the sim in RPO mode when the
     /// <c>RpoShowPilotSpeech</c> scenario setting is on. Drained per tick into the
     /// terminal as <c>PilotSpeech</c>-kind entries (green). Each entry keeps both forms
@@ -461,12 +472,237 @@ public class AircraftState
     /// <summary>Whether the pilot holds a Class B clearance into the Class B named <paramref name="ident"/> (case-insensitive).</summary>
     public bool IsClearedIntoBravo(string ident) => string.Equals(ClearedBravoIdent, ident, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Grants the Class B clearance into the Class B named <paramref name="ident"/>, replacing any other; not yet entered.</summary>
+    /// <summary>
+    /// The boundary hold the dispatcher lifted out of the phase list while a controller command is judged against the phase
+    /// held behind it (<c>CommandDispatcher.DispatchCompoundCore</c>, <c>BuildApplyAction</c>); null when no lift is in
+    /// progress. Kept on the aircraft, not the list, so a command that drops or replaces the list mid-lift still leaves the
+    /// hold visible to "is the pilot waiting on this Class B?" (<see cref="ImplicitBravoClearance.CaptureWait"/>). Transient:
+    /// a lift never spans a tick, so no snapshot carries it.
+    /// </summary>
+    [JsonIgnore]
+    public AirspaceBoundaryHoldPhase? LiftedBoundaryHold { get; internal set; }
+
+    /// <summary>
+    /// Grants the Class B clearance into the Class B named <paramref name="ident"/>, replacing any other; not yet entered.
+    /// It also ends a <see cref="RemainOutsideBravo"/> instruction for that Class B: the clearance is what it waited for.
+    /// </summary>
     public void GrantBravoClearance(string ident)
     {
         ClearedBravoIdent = ident;
         HasEnteredClearedBravo = false;
         BravoExitSinceSeconds = null;
+        if (IsRemainOutsideBravo(ident))
+        {
+            RemainOutsideBravo = null;
+        }
+    }
+
+    /// <summary>
+    /// The controller's "remain outside Bravo airspace" (<c>RMOB</c>, FAA 7110.65 §7-9-2.a) the pilot is under: the Class
+    /// B (its area name), the minutes it was told to expect clearance in, and its one "any estimate on the bravo?" ask;
+    /// null when there is none. While it stands the pilot takes no implicit clearance into that Class B and raises no
+    /// request of its own for it. It never coexists with a clearance into the same Class B:
+    /// <see cref="StartRemainOutsideBravo"/> ends that clearance, and <see cref="GrantBravoClearance"/> (an explicit
+    /// <c>CLBRV</c>) ends it. A landing, leaving the area and the clearance-expiry tick leave it alone. Snapshot-serialized.
+    /// </summary>
+    public Pilot.RemainOutsideBravoState? RemainOutsideBravo { get; private set; }
+
+    /// <summary>
+    /// The pilot's own cap beneath a Class B shelf while a phase runs (<see cref="Pilot.PilotProactive.TickBravoCap"/>, solo
+    /// training only); null when there is none. Written only by <see cref="StartBravoCap"/> (a new cap, a lowered one, or
+    /// the hand-over from a free-flight level-off hold that ends skipped), <see cref="ReleaseBravoCap"/>,
+    /// <see cref="DropBravoCap"/>, <see cref="ReassertBravoCap"/>, <see cref="NoteControllerAltitudeCommand"/> and the
+    /// snapshot restore (<see cref="FromSnapshot"/>). A phase change or a list replacement never ends it.
+    /// </summary>
+    public Pilot.BravoCap? BravoCap { get; private set; }
+
+    /// <summary>
+    /// How many controller altitude commands (CM, DM, a VFR altitude restriction, PTAC, force altitude, warp) the aircraft
+    /// has been given: each one bumps it (<see cref="NoteControllerAltitudeCommand"/>), so the pilot's unable is keyed on
+    /// the command, not on the altitude or on the cap that judged it.
+    /// </summary>
+    public int ControllerAltitudeCommandCount { get; private set; }
+
+    /// <summary>
+    /// The <see cref="ControllerAltitudeCommandCount"/> the pilot last advised unable for under a Class B shelf; null when
+    /// it never has. An unable fires at most once per controller command, across a cap's release and restart.
+    /// </summary>
+    public int? AirspaceUnableAdvisedCommand { get; private set; }
+
+    /// <summary>Whether the current controller altitude command has not yet drawn an airspace unable.</summary>
+    public bool IsAirspaceUnableDue => AirspaceUnableAdvisedCommand != ControllerAltitudeCommandCount;
+
+    /// <summary>Records that the pilot advised unable for the current controller altitude command.</summary>
+    public void MarkAirspaceUnableAdvised() => AirspaceUnableAdvisedCommand = ControllerAltitudeCommandCount;
+
+    /// <summary>
+    /// The Class B whose boundary the pilot, flying a running phase below 400 ft AGL, said it is unable to hold for: set
+    /// when it says so, null again when that boundary encounter ends (30 s with no projected entry into it, a change of the
+    /// current phase, a clearance into it, or out of the in-phase scope), so the line is said once per encounter
+    /// (<see cref="Pilot.PilotProactive.TickAirspaceBoundaryRespect"/>).
+    /// </summary>
+    public string? InPhaseHoldUnableArea { get; internal set; }
+
+    /// <summary>
+    /// The scenario second (<see cref="SimScenarioState.ElapsedSeconds"/>) the entry into <see cref="InPhaseHoldUnableArea"/>
+    /// was last projected; set and cleared with it.
+    /// </summary>
+    public double? InPhaseHoldUnableSeenAtSeconds { get; internal set; }
+
+    /// <summary>
+    /// The name of the phase the pilot flew when it said it is unable to hold; set and cleared with
+    /// <see cref="InPhaseHoldUnableArea"/>.
+    /// </summary>
+    public string? InPhaseHoldUnablePhase { get; internal set; }
+
+    /// <summary>
+    /// The Class B an RPO session's instructor was warned this aircraft's running phase will enter uncleared: set when the
+    /// warning goes out, null again when that encounter ends (the entry no longer seen, a clearance into it, or out of the
+    /// scope), so the warning goes out once per encounter (<see cref="Pilot.PilotProactive.TickRpoPathWarning"/>).
+    /// </summary>
+    public string? InPhaseWarnedArea { get; internal set; }
+
+    /// <summary>
+    /// The Class B of an orbit put in front of a running phase whose advisory the pilot has not yet said, because the orbit
+    /// went in while it was not yet in contact or was tuned away from the student: set when the orbit goes in, said (and null
+    /// again) the first second the pilot can speak to the student, or null when that orbit ends first
+    /// (<see cref="Pilot.PilotProactive.TickAirspaceBoundaryRespect"/>).
+    /// </summary>
+    public string? InPhaseOrbitAdvisoryOwed { get; internal set; }
+
+    /// <summary>
+    /// A controller altitude command was applied: counts it and ends the Class B cap. A ceiling the command wrote is left
+    /// alone; while the cap's own ceiling still stands (the command wrote none) the prior ceiling is put back, so the cap
+    /// never outlives its record as a controller bound. Call it before the command writes its ceiling. The next proactive
+    /// step judges the cap afresh, with the command's bound as its prior ceiling.
+    /// </summary>
+    public void NoteControllerAltitudeCommand()
+    {
+        ControllerAltitudeCommandCount++;
+        if ((BravoCap is { } cap) && (Targets.AltitudeCeiling == cap.Ceiling))
+        {
+            Targets.AltitudeCeiling = cap.PriorCeiling;
+        }
+
+        BravoCap = null;
+    }
+
+    /// <summary>
+    /// The controller's altitude ceiling: <see cref="ControlTargets.AltitudeCeiling"/> with the Class B cap taken out, which
+    /// is a pilot self-restriction and never a controller bound.
+    /// </summary>
+    public double? ControllerAltitudeCeiling =>
+        ((BravoCap is { } cap) && (Targets.AltitudeCeiling == cap.Ceiling)) ? cap.PriorCeiling : Targets.AltitudeCeiling;
+
+    /// <summary>
+    /// The cap record a snapshot holds, or null when it holds none. Its area, volume and cap are written together, so a
+    /// partial set is corrupt: no record is restored and a warning names the aircraft.
+    /// </summary>
+    private static Pilot.BravoCap? RestoreBravoCap(AircraftSnapshotDto dto)
+    {
+        if (dto.BravoCapAreaName is not { } area)
+        {
+            return null;
+        }
+
+        if ((dto.BravoCapVolumeId is not { } volumeId) || (dto.BravoCapFtMsl is not { } capFt))
+        {
+            Log.LogWarning(
+                "{Callsign}: snapshot holds a partial Class B cap record (area {Area}, volume {Volume}, cap {Cap}); no cap restored",
+                dto.Callsign,
+                area,
+                dto.BravoCapVolumeId,
+                dto.BravoCapFtMsl
+            );
+            return null;
+        }
+
+        return new Pilot.BravoCap(area, volumeId, capFt, dto.BravoCapPriorCeiling, dto.BravoCapPriorTargetAltitude);
+    }
+
+    /// <summary>Starts <paramref name="cap"/> (or replaces the standing one) and writes its ceiling.</summary>
+    public void StartBravoCap(Pilot.BravoCap cap)
+    {
+        BravoCap = cap;
+        Targets.AltitudeCeiling = cap.Ceiling;
+    }
+
+    /// <summary>
+    /// Ends the cap and, while its ceiling still stands, puts back the prior ceiling (a controller's bound when one was in
+    /// force) and the prior target altitude that physics nulled on capture, as the level-off hold does.
+    /// </summary>
+    public void ReleaseBravoCap()
+    {
+        if (BravoCap is not { } cap)
+        {
+            return;
+        }
+
+        if (Targets.AltitudeCeiling == cap.Ceiling)
+        {
+            Targets.AltitudeCeiling = cap.PriorCeiling;
+            Targets.TargetAltitude ??= cap.PriorTargetAltitude;
+        }
+
+        BravoCap = null;
+    }
+
+    /// <summary>Ends the cap without touching the targets: a controller altitude command replaced its ceiling.</summary>
+    public void DropBravoCap() => BravoCap = null;
+
+    /// <summary>
+    /// Writes the cap again after something other than a controller altitude command nulled the ceiling (a go-around drops
+    /// every altitude restriction): the cap alone, any prior bound having gone with it, and <paramref name="targetAltitude"/>
+    /// (the go-around's own target) as the target put back on release. Returns whether a cap was re-asserted.
+    /// </summary>
+    public bool ReassertBravoCap(double? targetAltitude)
+    {
+        if (BravoCap is not { } cap)
+        {
+            return false;
+        }
+
+        BravoCap = cap with { PriorCeiling = null, PriorTargetAltitude = targetAltitude };
+        Targets.AltitudeCeiling = cap.CapFtMsl;
+        return true;
+    }
+
+    /// <summary>Whether the pilot is told to remain outside the Class B named <paramref name="ident"/> (case-insensitive).</summary>
+    public bool IsRemainOutsideBravo(string ident) =>
+        (RemainOutsideBravo is { } remain) && string.Equals(remain.Ident, ident, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Tells the pilot to remain outside the Class B named <paramref name="ident"/>, ending any clearance into it. The ask
+    /// is scheduled at <paramref name="askDueSeconds"/> (scenario-elapsed seconds; null for none) unless the pilot has
+    /// already voiced its ask under an earlier instruction for the same Class B: it asks once only.
+    /// </summary>
+    public void StartRemainOutsideBravo(string ident, int? minutes, double? askDueSeconds)
+    {
+        if (IsClearedIntoBravo(ident))
+        {
+            EndBravoClearance();
+        }
+
+        bool askVoiced = (RemainOutsideBravo is { AskVoiced: true }) && IsRemainOutsideBravo(ident);
+        RemainOutsideBravo = new Pilot.RemainOutsideBravoState(ident, minutes, askVoiced ? null : askDueSeconds, askVoiced);
+    }
+
+    /// <summary>The pilot has asked "any estimate on the bravo?": no further ask is scheduled.</summary>
+    public void MarkRemainOutsideAskVoiced()
+    {
+        if (RemainOutsideBravo is { } remain)
+        {
+            RemainOutsideBravo = remain with { AskDueSeconds = null, AskVoiced = true };
+        }
+    }
+
+    /// <summary>Cancels a scheduled ask (the pilot left the frequency), keeping the instruction itself.</summary>
+    public void CancelRemainOutsideAsk()
+    {
+        if (RemainOutsideBravo is { AskDueSeconds: not null } remain)
+        {
+            RemainOutsideBravo = remain with { AskDueSeconds = null };
+        }
     }
 
     /// <summary>
@@ -677,9 +913,10 @@ public class AircraftState
             Cid = dto.Cid,
             AirportId = dto.AirportId,
             Note = dto.Note,
+            PendingDepartureStripReprint = dto.PendingDepartureStripReprint == true,
             Position = dto.Position,
-            TrueHeading = new TrueHeading(dto.TrueHeadingDeg),
-            TrueTrack = new TrueHeading(dto.TrueTrackDeg),
+            TrueHeading = TrueHeading.FromSnapshot(dto.TrueHeadingDeg),
+            TrueTrack = TrueHeading.FromSnapshot(dto.TrueTrackDeg),
             Declination = dto.Declination,
             DeclinationCachePosition = dto.DeclinationCachePosition,
             Altitude = dto.Altitude,
@@ -709,6 +946,22 @@ public class AircraftState
             ClearedBravoIdent = dto.ClearedBravoIdent,
             HasEnteredClearedBravo = dto.HasEnteredClearedBravo,
             BravoExitSinceSeconds = dto.BravoExitSinceSeconds,
+            RemainOutsideBravo = dto.RemainOutsideBravoIdent is { } remainIdent
+                ? new Pilot.RemainOutsideBravoState(
+                    remainIdent,
+                    dto.RemainOutsideBravoMinutes,
+                    dto.RemainOutsideBravoAskDueSeconds,
+                    dto.RemainOutsideBravoAskVoiced
+                )
+                : null,
+            BravoCap = RestoreBravoCap(dto),
+            ControllerAltitudeCommandCount = dto.ControllerAltitudeCommandCount,
+            AirspaceUnableAdvisedCommand = dto.AirspaceUnableAdvisedCommand,
+            InPhaseHoldUnableArea = dto.InPhaseHoldUnableArea,
+            InPhaseHoldUnableSeenAtSeconds = dto.InPhaseHoldUnableSeenAtSeconds,
+            InPhaseHoldUnablePhase = dto.InPhaseHoldUnablePhase,
+            InPhaseWarnedArea = dto.InPhaseWarnedArea,
+            InPhaseOrbitAdvisoryOwed = dto.InPhaseOrbitAdvisoryOwed,
             HasAnnouncedLinedUpReady = dto.HasAnnouncedLinedUpReady,
             NoLandingClearanceWarningActive = dto.NoLandingClearanceWarningActive,
             PendingPilotRequest = dto.PendingPilotRequest is not null ? PilotPendingRequest.FromSnapshot(dto.PendingPilotRequest) : null,
@@ -802,6 +1055,7 @@ public class AircraftState
             Cid = Cid,
             AirportId = AirportId,
             Note = Note,
+            PendingDepartureStripReprint = PendingDepartureStripReprint ? true : null,
             Position = Position,
             TrueHeadingDeg = TrueHeading.Degrees,
             TrueTrackDeg = TrueTrack.Degrees,
@@ -836,6 +1090,22 @@ public class AircraftState
             ClearedBravoIdent = ClearedBravoIdent,
             HasEnteredClearedBravo = HasEnteredClearedBravo,
             BravoExitSinceSeconds = BravoExitSinceSeconds,
+            RemainOutsideBravoIdent = RemainOutsideBravo?.Ident,
+            RemainOutsideBravoMinutes = RemainOutsideBravo?.Minutes,
+            RemainOutsideBravoAskDueSeconds = RemainOutsideBravo?.AskDueSeconds,
+            RemainOutsideBravoAskVoiced = RemainOutsideBravo?.AskVoiced ?? false,
+            BravoCapAreaName = BravoCap?.AreaName,
+            BravoCapVolumeId = BravoCap?.VolumeId,
+            BravoCapFtMsl = BravoCap?.CapFtMsl,
+            BravoCapPriorCeiling = BravoCap?.PriorCeiling,
+            BravoCapPriorTargetAltitude = BravoCap?.PriorTargetAltitude,
+            ControllerAltitudeCommandCount = ControllerAltitudeCommandCount,
+            AirspaceUnableAdvisedCommand = AirspaceUnableAdvisedCommand,
+            InPhaseHoldUnableArea = InPhaseHoldUnableArea,
+            InPhaseHoldUnableSeenAtSeconds = InPhaseHoldUnableSeenAtSeconds,
+            InPhaseHoldUnablePhase = InPhaseHoldUnablePhase,
+            InPhaseWarnedArea = InPhaseWarnedArea,
+            InPhaseOrbitAdvisoryOwed = InPhaseOrbitAdvisoryOwed,
             HasAnnouncedLinedUpReady = HasAnnouncedLinedUpReady,
             NoLandingClearanceWarningActive = NoLandingClearanceWarningActive,
             PendingPilotRequest = PendingPilotRequest?.ToSnapshot(),

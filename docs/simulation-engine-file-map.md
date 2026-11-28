@@ -37,6 +37,7 @@ ScenarioRunwayUse.cs           # What a loaded scenario already decides about ru
                                # and the primary's arrival-generator runways. The load prompt's lines.
 ScenarioRunwaySignals.cs       # The runways a loaded aircraft is sent to (AircraftRunways: its expected approach, then its parsed preset commands, never dispatched, each with a
                                # departure/arrival/both use) and the primary airport's arrival-generator runways; shared by ImpliedActiveRunways.For and ScenarioRunwayUse.CountAssigned.
+PresetActingAs.cs             # Split: hoists a leading `AS {tcp}` (bare or behind WAIT n / WAITD n) out of a scenario preset so the engine dispatches the rest acting as that position.
 ActiveRunwayListParser.cs      # The one runway-list grammar (command, sidecar, snapshot, prompt): tokens split on commas, spaces or newlines; `30` both, `D28L`
                                # departures, `A28R` arrivals; ends 01-36 with optional L/R/C. Parse checks ends against navdata; FromTokenLists (sidecar, snapshot) warns and drops.
                                # ToTokenLists is its inverse (airport -> token list); ReadStored reads a recording's or checkpoint's stored starting list (null when it stored none).
@@ -137,7 +138,11 @@ CoordinationCommandHandler.cs  # Static dispatch for the aircraft-scoped verbs (
                                # RDAUTO (HandleGlobal) against SimScenarioState.CoordinationChannels. InferSenderListId resolves a list-less sender verb
                                # ahead of time so the recorded canonical carries the list explicitly. Item ids are {ListId}-{SequenceNumber} off the
                                # channel's snapshotted counter, not a fresh draw, so a rebuilt list holds the same items under the same ids; every
-                               # successful mutation calls SimulationEngine.MarkCoordinationChanged
+                               # successful mutation calls SimulationEngine.MarkCoordinationChanged; an RD / RDH for a recalled item inside its linger revives it in place; RDH on an already-sent item and RDH / RDR from a non-sender (SenderChannel) are refused
+CoordinationAuthority.cs       # The TCPs a position answers for on the coordination lists (its own plus every TCP consolidated under it); AnswersFor / IsSender / IsReceiver,
+                               # the one rule the verbs and yaat-server's F13 entry share
+CoordinationListProjection.cs  # Read-only projection of the channels into the lists a display draws: Build(channels, findAircraft) → CoordinationListView / CoordinationItemView (every channel and item kept, Unsent
+                               # included, items in sequence order; type, beacon and category follow CRC and are empty when the engine no longer holds the aircraft; expiry in sim-elapsed seconds). yaat-server's hub CoordinationListsChanged is built from it
 
 # Simulation/Bookmarks/ — timeline-bookmark verb logic, engine-owned (SimulationEngine.Bookmarks.cs owns the bodies + dirty flag)
 BookmarkCommandHandler.cs      # Static dispatch of BM ADD / RENAME / DELETE / DEL ALL (HandleAdd/HandleRename/HandleDelete/HandleDeleteAll) onto the engine bodies;

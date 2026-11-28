@@ -2,12 +2,7 @@
   "name": "eram",
   "kind": "eram",
   "bands": [
-    { "maxNm": null, "othersLevel": "partial", "vectorMin": 1, "history": 5, "rings": "dri" }
-  ],
-  "template": "eram",
-  "toolbar": [
-    "profile", "template", "range", "others", "vector", "hist", "tools", "auto", "maps",
-    "tdm", "mva", "display", "rr", "db", "views", "brite", "pref", "deletetearoff"
+    { "maxNm": null, "othersLevel": "partial", "vectorMin": 1, "history": 5, "rings": "dri", "unowned": "eram" }
   ],
   "views": ["ssa", "ca"]
 }

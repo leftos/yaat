@@ -1,9 +1,9 @@
 # Airspace Database & Boundary-Crossing Detection
 
 > Read this before touching anything under `src/Yaat.Sim/Data/Airspace/`, `AirspaceBoundaryHoldPhase`,
-> `PilotProactive.TickAirspaceBoundaryRespect`, or the Class B/C separation-minima path in
+> `PilotProactive.TickAirspaceBoundaryRespect`, `PilotProactive.TickBravoCap` (`Pilot/BravoCap*.cs`), `Pilot/BravoPathPredictor.cs`, or the Class B/C separation-minima path in
 > `SoloTrainingEvaluator`. This is the point-in-polygon containment engine plus its two consumers.
-> The two tick-loop call sites live in **both repos** — a change here usually has to be mirrored.
+> The proactive ticks run in the shared post-physics step, which both repos drive.
 
 ## What it is (and is not)
 
@@ -38,7 +38,7 @@ disjoint polygons, e.g. the surface area plus the shelf rings of a Class C). All
 
 ## Fixture loading & discovery
 
-`AirspaceDatabase.Default` is a process-wide `Lazy<AirspaceDatabase>` (`AirspaceDatabase.cs:12`) populated by
+`AirspaceDatabase.Default` is a process-wide `Lazy<AirspaceDatabase>` populated by
 `LoadDefault()` on first access. `LoadDefault` runs a **3-tier file search** for `*.geojson` and `*.geojson.br`:
 
 1. `AppContext.BaseDirectory/Data/Airspace` (the content-copied fixture next to the built assembly).
@@ -78,7 +78,7 @@ the parser would discard any other class even if the fixture carried it.
 - Reads `IDENT`, `ICAO_ID`, `NAME` (falling back to `IDENT`).
 - Resolves the altitude band via `ResolveAltitudeFt(props, "LOWER", 0)` and `ResolveAltitudeFt(props, "UPPER", int.MaxValue)`.
 
-`ResolveAltitudeFt` (`AirspaceDatabase.cs:318`) reads the `{PREFIX}_CODE` / `{PREFIX}_VAL` property pair:
+`AirspaceDatabase.ResolveAltitudeFt` reads the `{PREFIX}_CODE` / `{PREFIX}_VAL` property pair:
 `_CODE == "SFC"` → `0`; a missing value or a sentinel `<= -9990` → the supplied default
 (`0` for LOWER, `int.MaxValue` for UPPER); otherwise `round(_VAL)`.
 
@@ -111,7 +111,7 @@ go through `Contains` / `FindLateralIntersections` so the pre-filter applies.
 
 ## Projected-entry detection — `FindFirstProjectedEntry`
 
-`FindFirstProjectedEntry(aircraft, lookaheadSeconds)` (`AirspaceDatabase.cs:26`) returns the **earliest**
+`FindFirstProjectedEntry(aircraft, lookaheadSeconds)` returns the **earliest**
 boundary crossing along the aircraft's projected straight-line track, or `null`. It projects the endpoint
 position (`ProjectPosition`) and altitude (`ProjectAltitude`) for the full lookahead, then for each volume
 considers **three candidate modes** and keeps the one with the smallest `TimeToEntrySeconds`:
@@ -135,7 +135,7 @@ aircraft is *already* in (`volume.Contains(from, aircraft.Altitude)`). So this m
 `ProjectPosition` advances along `TrueTrack` by `max(GroundSpeed, 0) * lookahead / 3600` NM via
 `GeoMath.ProjectPoint`. `ProjectAltitude` advances by `VerticalSpeed * lookahead / 60`, then **clamps toward
 the altitude goal** from `ResolveAltitudeGoal` so a climbing/descending aircraft does not overshoot its
-target/floor/ceiling. `ResolveAltitudeGoal` (private, `AirspaceDatabase.cs:152`) folds
+target/floor/ceiling. `ResolveAltitudeGoal` (private, in `AirspaceDatabase`) folds
 `Targets.TargetAltitude` together with `AltitudeFloor`/`AltitudeCeiling`.
 
 This is one of two `ResolveAltitudeGoal` implementations — the other is inside `FlightPhysics.UpdateAltitude`
@@ -148,12 +148,12 @@ this doc does not re-derive it. This is also flagged in
 ## Consumer 1: VFR boundary respect (the hold)
 
 `PilotProactive.TickAirspaceBoundaryRespect(aircraft, scenario, airspace, airportLookup)`
-(`src/Yaat.Sim/Pilot/PilotProactive.cs:175`) models AIM §3-2-1.4 pilot responsibility: a VFR student must
+models AIM §3-2-1.4 pilot responsibility: a VFR student must
 meet Class B/C entry requirements before crossing the boundary. It early-returns unless **all** of:
 
 - `scenario.SoloTrainingMode` is on,
 - the aircraft is **airborne and VFR** (`!IsOnGround && FlightPlan.IsVfr`),
-- there is **no active phase** (`aircraft.Phases is { IsComplete: false }` returns).
+- there is **no active phase** (`aircraft.Phases is { IsComplete: false }` goes to the in-phase step, below).
 
 Then it calls `airspace.FindFirstProjectedEntry(aircraft, lookaheadSeconds: 60)`. If a crossing is found and
 `EntryGateSatisfied` is **false** for that volume's class, it installs a fresh single-phase `PhaseList`
@@ -200,7 +200,7 @@ nothing.
 | Mode | Exit conditions |
 |---|---|
 | both | `GateSatisfied` (Bravo clearance / two-way for Charlie) |
-| `Orbit` | the controller assigned a heading or added a nav route (they have taken responsibility — otherwise the orbit overwrites the vector every tick and the aircraft circles forever), or `HeldVolumeCanStillBeEntered` goes false |
+| `Orbit` | the controller assigned a heading or added a nav route (they have taken responsibility — otherwise the orbit overwrites the vector every tick and the aircraft circles forever), or `HeldVolumeCanStillBeEntered` goes false. Not under `RMOB` for this Class B while the new track still enters it (`VectorEntersRemainOutsideBravo`): the pilot holds through the vector (`HoldThroughVector`) |
 | `LevelOff` | `AltitudeCeiling` no longer matches the phase's own cap (a controller altitude command nulls it), or the aircraft is laterally clear of the footprint now and 60 s ahead |
 
 The `LevelOff` exit deliberately does **not** re-run `FindFirstProjectedEntry`: `ProjectAltitude` honours
@@ -212,13 +212,42 @@ controller altitude command cleanly takes over.
 On completion `OnEnd` in `Orbit` mode **restores the original route/heading only if the controller has not
 since assigned an explicit magnetic heading and has not added a new navigation route** (a non-empty
 `NavigationRoute` at `OnEnd` means a `DCT`/direct command was issued during the hold, which must survive
-the release), and restores the original speed only if there is no explicit speed command. In `LevelOff`
+the release), except that a hold that held through a vector under `RMOB` resumes the assigned heading (`ResumeAssignedHeading`) and flies a held-through direct from the route it stashed, and restores the original speed only if there is no explicit speed command. In `LevelOff`
 mode it lifts its own ceiling (leaving a controller-issued "maintain VFR at or below" in place) and puts
 back the pre-hold `TargetAltitude` — `FlightPhysics.UpdateAltitude` nulls that field when the aircraft
-captures the capped goal, so without the restore the climb never resumes. `CanAcceptCommand` returns
+captures the capped goal, so without the restore the climb never resumes. A Class B level-off that ends
+Skipped (the phase list was replaced or cleared) instead hands its standing cap, saved ceiling and target to
+`AircraftState.BravoCap` in the same step, so the ceiling never loses its owner (see "In-phase Class B cap" below). `CanAcceptCommand` returns
 `Allowed` for every command (the hold never rejects controller input). See [phases.md](phases.md) for the
 phase lifecycle, `ManagesSpeed` contagion, and the snapshot contract. The feature shipped as pilot-AI milestone M10.1.5
 (`docs/plans/pilot-ai-self-training/README.md`); its subplan is deleted, so git history holds the milestone record.
+
+**A paired hold** (an `Orbit` hold standing in front of a held pattern or approach phase, [phases.md](phases.md) "A boundary hold in front of a running phase") follows the free-flight vector rule, and `PhaseRunner.EndHold` ends it. A new heading or direct that keeps the aircraft outside the Bravo ends the orbit and is flown; one into the Bravo is held through (`HeldThroughVector`) and flown once cleared. A heading standing when the hold went in is not new (`HeadingStandingAtStartDeg`) until the first new heading, after which every heading is judged. At the end the held phase's route and heading come back only when no new heading or direct arrived: a held-through direct is put back (`StashedDirect`), and a new heading clears the orbit's turn direction. Only `InitialClimbPhase` and `DepartureProcedurePhase` accept a heading or direct while held without clearing themselves.
+
+**Putting a paired hold in** is the in-phase step of `TickAirspaceBoundaryRespect` (`TickInPhaseBoundaryHold`; the gates, the orbit-first rule, the owed advisory, the Class B request and the below-400 ft "unable to hold, continuing." are in [phases.md](phases.md) "What puts a hold in"). Unlike the free-flight hold it is not silent: the pilot says "that'll take us into the bravo; we'll orbit left here, request bravo clearance." the first second it can speak to the student, and that request is the one `CLBRV`, `RMOB` and the tracker's re-ask answer. A paired orbit levels at the present altitude, never descends, and gives the held phase its altitude target and rate back at its end unless a controller altitude command came during it ([phases.md](phases.md) "A paired orbit never descends").
+
+**Path lookahead and self-release.** In the in-phase step the test is the path the running phase will fly, not the straight ray. `BravoPathPredictor` (`Pilot/BravoPathPredictor.cs`) walks the phase's legs (pattern waypoints, or the navigation route then the final approach course) for 60 s: turns as arcs at the category or phase turn rate, a fly-by lead at each fix, the vertical at the present rate to the planned altitude. Any sample inside a Bravo volume whose band holds the altitude there is an entry, so the hold goes in at the boundary when a turn ahead brings the path in. The altitude of the resumed leg has one source (`PlannedLegAltitudeFt`): a CM given during the hold, else a carried CM, else the departure climb target (upwind, crosswind), else pattern altitude (crosswind keeps a standing target that starts above it); the walk descends at the slower of the category and pattern descent rates and climbs at the larger of the type's initial and category climb rates. A phase with no path source (`HasPathSource`) keeps the straight ray.
+
+**Dispatch advisory.** A pattern entry, MLT/MRT, approach clearance or PTAC is judged at dispatch on the path it will put the aircraft on (`SimulationEngine.JudgeBravoAtDispatch` from `ApplyPostDispatch`, armed in `ActionArms`; `BravoPathPredictor.PredictPending` walks the phases the command built, the straight ray for a phase with no path source, 60 s; a running phase is judged on its own live path). When the cleared path enters a Class B the pilot is not cleared into, the readback ends ", that'll take us into the bravo, request bravo clearance." (`SimulationEngine.BravoReadback`, `PilotResponder.WithBravoAdvisory`) and records the Class B request; under `RMOB`, or with an open request for that same Bravo already standing, it ends ", that'll take us into the bravo." with no request. A reaction-delayed clearance gets no advisory at readback (the in-phase hold says it later), and a pilot's own hold draws none. The in-phase orbit advisory (`PilotProactive.SayOrbitAdvisory`) drops its request clause whenever a same-Bravo request is open and no longer displaces a queued request repeat. In an RPO session the dispatch gives the instructor one warning, "{callsign}: {phase} cleared path enters the {area} Class B uncleared in {n} s (RPO session: no hold)", and nothing else on the aircraft (`PilotProactive.FindDispatchBravoAdvisory`, `TickRpoPathWarning`).
+
+A paired hold **self-releases**, uncleared, once `PredictResume` (600 s of the held phase's path through the resume the hold would install) keeps clear of the held Bravo by one orbit radius: the category turn rate at present ground speed, floor 0.15 nm (`TurnMarginNm`). It never self-releases while holding through a vector (`HeldThroughVector`), for a teardrop or for a phase with no path source. A re-hold within 30 s of a self-release logs a warning. In an RPO session nothing holds: `PilotProactive.TickRpoPathWarning` gives the instructor one warning per encounter, "{callsign}: {phase} path enters the {area} Class B uncleared in {n} s (RPO session: no hold)", with no radio call; `AircraftState.InPhaseWarnedArea` holds the warned Class B until the entry is no longer seen, a clearance, or leaving the scope.
+
+### In-phase Class B cap
+
+The boundary hold above runs only in free flight. While a phase runs, an uncleared VFR pilot still may not climb into a Class B (14 CFR 91.131; AIM 3-2-3.b), so `PilotProactive.TickBravoCap(aircraft, scenario, airspace)` keeps a cap beneath the shelf: `AircraftState.BravoCap` (a `BravoCap` record: area name, shelf volume id, `CapFtMsl`, prior ceiling, prior target altitude), the one owner of the `Targets.AltitudeCeiling` it writes (`min(prior ceiling, cap)`). It is a pilot self-restriction, never a controller bound: `AircraftState.ControllerAltitudeCeiling` reads past it (the VFR bound test in `ApproachCommandHandler` and the scenario exporter's `CM B` preset use that, not `Targets.AltitudeCeiling`).
+
+**Solo training only.** In an RPO session nothing starts a cap and every command flies as given; a cap left standing when the session stops being solo is released on its next step (`SimulationEngine.TickPilotProactive` calls `TickBravoCap` in the solo block, ahead of `TickAirspaceBoundaryRespect`, and again for an aircraft that still holds a cap outside it).
+
+**Who and where** (`Pilot/BravoCapScope.cs`):
+
+- An airborne VFR aircraft in any running phase (pattern, approach, departure climb, go-around, low approach) except `MilitaryRoutePhase`, `AerialRefuelingAnchorPhase` and `AirspaceBoundaryHoldPhase`, which own the ceiling themselves. Free flight stays with the hold.
+- A shelf the aircraft is laterally under with its floor above it (the lowest such floor), else the volume a projected entry within 60 s reaches while the aircraft is still below its floor; an aircraft above the Class B descending into it gets none. A Class B the pilot is cleared into, or is already inside, is never capped.
+- A departure from a runway laterally inside a Class B volume whose floor is at or below the field (a surface area) is treated as cleared and never capped (7110.65 §7-9-3.c).
+- The cap level is the free-flight level-off's (`ResolveLevelOffCeiling`), but never below a controller-assigned altitude that is itself under the floor. No flyable level beneath (a surface area) means no cap.
+
+**Lifecycle.** A standing cap is lowered (never raised) under a lower shelf of the same Class B ahead (`TryLowerBravoCap`). It is released on a Class B clearance, laterally clear of the Class B now and 60 s ahead, IFR, or on the ground (`BravoCapScope.ReleaseReason`), putting back the prior ceiling and target altitude. A phase change, a list replacement or the end of a hold never ends it, and neither does the lack of a projected entry. Anything else that overwrites the ceiling with a phase's own drops the record, which the next step re-judges. A go-around nulls every altitude restriction in `GoAroundPhase.OnStart`, which re-asserts the cap through `ReassertBravoCap`; the go-around climb and the low approach's climb-out then end at the cap when it is lower than their target (`GoAroundPhase.IsLevelAtCeilingBelowTarget`; AIM 4-4-1.b) rather than hold runway heading for an altitude the pilot may not reach.
+
+**Controller altitude commands.** Every handler that applies one (CM, DM, a VFR altitude restriction, PTAC, force altitude, a CFIX or clearance altitude, a military-route altitude, a takeoff clearance's altitude) calls `AircraftState.NoteControllerAltitudeCommand`, which bumps `ControllerAltitudeCommandCount` and ends the cap without touching the targets. The next step judges the cap afresh with the command's bound as its prior ceiling. A command that would put the pilot at or above the shelf floor (a maintain, or an at-or-above) draws one `PilotResponder.BuildUnableAirspaceAltitude` call per command (AIM 5-5-6.a.3; 7110.65 §7-9-2 NOTE 1): `AirspaceUnableAdvisedCommand` records the command already answered, shared with the free-flight hold's `AnnounceUnableAssignedAltitude`, so a cap released and started again does not advise twice. An at-or-below bound draws nothing, since flying under it complies. The cap, the count and the advised-command are snapshot-serialized as optional fields ([snapshots-and-replay.md](snapshots-and-replay.md)).
 
 ### Speed under a shelf — 14 CFR 91.117(c)
 
@@ -240,11 +269,11 @@ boolean gate flags on `AircraftState`:
 
 | Class | Gate condition | Backing field(s) |
 |---|---|---|
-| `Bravo` | cleared into **this** Class B: an explicit `CLBRV` or (solo) an implicit clearance, see below | `AircraftState.IsClearedIntoBravo(ident)`, reading `ClearedBravoIdent` |
+| `Bravo` | cleared into **this** Class B: an explicit `CLBRV` or (solo) an implicit clearance, see below | `AircraftState.IsClearedIntoBravo(ident)`, reading `ClearedBravoIdent`; never satisfied while `IsRemainOutsideBravo(ident)` |
 | `Charlie` | two-way comms established | `HasMadeInitialContact && HasControllerAcknowledgedInitialContact` |
 | _other_ | `true` (no gate) | — |
 
-These fields live on `AircraftState` (`ClearedBravoIdent`, `HasControllerAcknowledgedInitialContact`,
+These fields live on `AircraftState` (`ClearedBravoIdent`, `RemainOutsideBravo`, `HasControllerAcknowledgedInitialContact`,
 `HasMadeInitialContact`) and are snapshot-serialized so replays preserve gate state.
 
 ### Solo Class B request and implicit clearance
@@ -253,18 +282,29 @@ Solo training only for the implicit grant and the request (RPO and Class C uncha
 
 **The clearance is per Class B.** `AircraftState.ClearedBravoIdent` holds the cleared Class B's area name (`AirspaceDatabase.ClassBAreaName`: the volume's Ident, else its ICAO id; every shelf of one Class B shares it, and `ClassBAreas` / `ClassBArea` group them), and `IsClearedIntoBravo(ident)` is true only for that name. It never carries to another Class B: a pilot cleared into one still asks for a different one ahead. `GrantBravoClearance` sets it and resets the entry and exit state, `EndBravoClearance` clears it.
 
-- **Request.** When the first **lateral** Class B entry within 120 s (`FindFirstProjectedEntry` filtered to Bravo, so an earlier Charlie/Delta entry does not hide it) is into a Class B the aircraft is not cleared into, the pilot calls `request clearance into the bravo.` (destination inside that Class B at the surface) or `…through the bravo.`, recorded as a `PilotPendingRequestKind.AirspaceEntry` request that `PilotRequestTracker` repeats every 120 s (150 s after STBY/ROGER). The request keeps its wording in `PilotPendingRequest.BravoWording`.
+- **Request.** When the first **lateral** Class B entry within 120 s (`FindFirstProjectedEntry` filtered to Bravo, so an earlier Charlie/Delta entry does not hide it) is into a Class B the aircraft is not cleared into, the pilot calls `request clearance into the bravo.` (destination inside that Class B at the surface) or `…through the bravo.`, recorded as a `PilotPendingRequestKind.AirspaceEntry` request that `PilotRequestTracker` repeats every 120 s (150 s after STBY/ROGER). The request keeps its wording in `PilotPendingRequest.BravoWording`. A VFR pilot's airborne check-in to approach or center that asks for a "Bravo transition" (its track enters a Class B within 300 s, `PilotResponder.CheckInBravoEntry`) is recorded at check-in as that Class B's `AirspaceEntry` request (`PilotProactive.RecordVfrCheckIn`), so the pilot does not ask for the same Class B again; a check-in landing at or inside the Class B asks for flight following instead and records none.
 - **Repeat at the boundary.** While the pilot waits in the boundary hold of the Class B it asked for, `PilotRequestTracker` rewrites the re-ask (`PilotResponder.BuildBravoBoundaryReask`) to say where it waits: `{callsign}, orbiting outside the bravo, still request clearance {into|through} the bravo.` in `Orbit` mode, `{callsign}, level {altitude} below the bravo, still request clearance {into|through} the bravo.` in `LevelOff` mode. Away from the hold the re-ask is the request as first worded.
 - **Explicit clearance.** `CLBRV` (`ImplicitBravoClearance.GrantExplicit`) clears the Class B `ResolveCleared` picks: the one the pilot waits on (`CaptureWait`), else the one it is laterally inside, else the first projected entry within 120 s, else nothing changes.
 
   Gated on initial contact, not having been tuned away from the student (`AircraftState.IsTunedAwayFrom`), an empty transmission queue and no other open request. A climb into a shelf from below stays silent (issue #154).
 - **Implicit clearance.**
 
-  In solo a heading/turn, DCT, pattern entry, MLT/MRT or approach clearance is a Bravo clearance (7110.65 §7-9-2 NOTE 1 says otherwise for real ops; deliberate sim convenience) when the pilot is waiting (open Bravo request or active Bravo hold, captured before dispatch in `ActionArms.Aviation`) and — for a heading/DCT — its level ray enters the waited-on Bravo within 300 s (pattern/approach grant unconditionally while waiting).
+  In solo a heading/turn, DCT, pattern entry, MLT/MRT or approach clearance is a Bravo clearance (7110.65 §7-9-2 NOTE 1 says otherwise for real ops; deliberate sim convenience) when the pilot is waiting (open Bravo request or active Bravo hold, captured before dispatch in `ActionArms.Aviation`) and — for a heading/DCT — its level ray enters the waited-on Bravo within 300 s (a pattern entry, MLT/MRT or approach clearance grants only the Class B its landing airport lies inside, narrowed to the waited-on one, `ImplicitBravoClearance.GrantForLanding`, and nothing for an airport outside every Class B).
 
   It is also one when, not waiting, a heading/DCT ray enters a Class B it is not cleared into within 120 s, or when a pattern entry/approach clearance is for an airport inside a Class B. The grant names the Class B entered, the airport's, or the waited-on one.
 
   Only the immediately applied part of a compound grants (`AT …` and later `;` blocks do not). The readback gains `, cleared into the bravo` (`, cleared through the bravo` when the open request asked to go through). With the clearance held for that Class B, the boundary hold's gate is satisfied, so a vector no longer ends the orbit only for the next second to re-arm it.
+- **Remain outside.** `RMOB [minutes]` (7110.65 §7-9-2.a, minutes 1 to 60) is `ImplicitBravoClearance.ApplyRemainOutside`. `ResolveRemainOutside` picks the Class B: the one the pilot waits on, else one it already remains outside, else `ResolveCleared`'s, else the nearest within `RemainOutsideReachNm` (30 NM); none means the pilot says "say again, we're not near the bravo" and nothing changes.
+
+  Inside it in 3D (so a pilot levelled under a shelf is outside) the pilot says "we're inside the bravo, say intentions", keeps its clearance and sets nothing. Otherwise `AircraftState.StartRemainOutsideBravo` ends any clearance for that Class B and stores `RemainOutsideBravo` (area name, minutes, ask schedule; snapshot-serialized), read through `IsRemainOutsideBravo(ident)`.
+
+  While it stands, no implicit grant (`TryGrant`) reaches that Class B and the pilot raises no request of its own for it. Landing, leaving the area and `TickBravoClearanceExpiry` leave it alone; an explicit `CLBRV` (`GrantBravoClearance`) ends it, and a frequency change keeps it (AIM 4-4-10.a).
+
+  The pilot reads back "remain outside the bravo" (with minutes: "expect clearance in one five minutes", digit by digit). An open airspace-entry request for that Class B closes as Denied, ending its repeats (`PilotRequestTracker.ResolveResponse`).
+
+  When the pilot was waiting on that Class B, `PilotProactive.TickRemainOutsideBravoAsk` has it ask once "{callsign}, any estimate on the bravo?" at `RemainOutsideAskSeconds` (300 s) after the instruction, or at the minutes plus `RemainOutsideAskAfterExpectSeconds` (60 s), recorded as an `AirspaceEntry` request that repeats once if unanswered; a spent ask closes silently, a second `RMOB` denies it, `STBY` leaves the pilot holding (7110.65 §2-1-18.d), a frequency change cancels a pending ask, and an `RMOB` with no waiting pilot schedules none.
+
+  A vector or direct into that Class B is read back in the compound's order with the advisory in its place (`PilotResponder.AppliedCompound.NotClearedIntoBravo`, `ImplicitBravoClearance.FindRemainOutsideConflict`): "heading zero niner zero takes us into the bravo, we're not cleared" (§7-9-2 NOTE 1); such a command grants nothing and does not answer the open ask, and the boundary hold keeps the pilot outside until `CLBRV`, then the stored heading or direct is flown.
 - **Ending.** A full-stop landing ends it (`LandingPhase` and `HelicopterLandingPhase` touchdown call `EndBravoClearance`; 7110.65 §7-9-3.b, AIM §3-2-3.d.2.b). Otherwise `PilotProactive.TickBravoClearanceExpiry` runs each tick on airborne aircraft. Laterally inside any volume of the cleared Class B, at any altitude, it marks the Class B entered (`HasEnteredClearedBravo`). Before that first entry nothing ends the clearance, so one given while turning or minutes out is kept until used. After entry it ends once the aircraft has been laterally outside every volume, with no re-entry into that Class B projected within 120 s (`FindFirstProjectedEntry` over `ImplicitBravoClearance.VolumesOf`), for `ImplicitBravoClearance.ExitGraceSeconds` (120 s) in a row. `BravoExitSinceSeconds` stamps the start of the outside stretch, and a re-entry or a projected entry resets it. A touch-and-go, a frequency change and a vertical exit under a shelf keep the clearance.
 
 `HasControllerAcknowledgedInitialContact` is set whenever the student issues a successful command
@@ -280,7 +320,7 @@ clear when a tower student directs an approach-owned VFR arrival into the Class 
 ## Consumer 2: separation-minima selection
 
 `SoloTrainingEvaluator.ResolveRequirement(a, b, airspace, lookaheadSeconds)`
-(`src/Yaat.Sim/Training/SoloTrainingEvaluator.cs:693`) picks which separation standard a pair must meet. The
+(`src/Yaat.Sim/Training/SoloTrainingEvaluator.cs`) picks which separation standard a pair must meet. The
 airspace database drives the VFR-involved branches:
 
 - **Both IFR** → IFR radar separation (3 NM / 1,000 ft), no airspace lookup.
@@ -292,14 +332,14 @@ airspace database drives the VFR-involved branches:
     Class C target-resolution / 500 ft (§7-8-2/3, AIM §3-2-4).
 
 Note that `SoloTrainingEvaluator` has its **own private** `ProjectPosition`/`ProjectAltitude`
-(`SoloTrainingEvaluator.cs:1391`+) — they are *not* the `AirspaceDatabase` ones, and `ProjectAltitude` here
+(in `SoloTrainingEvaluator.cs`) — they are *not* the `AirspaceDatabase` ones, and `ProjectAltitude` here
 does no goal clamping. See [solo-training-evaluation.md](solo-training-evaluation.md) (the Separation criteria
 section) for how these requirements feed the scorer and the per-tick `Evaluate` entry point.
 
 ### The synthetic Class C outer area
 
 The Class C "outer area" (the 20 NM ring used to extend §7-8 separation responsibility) is **not a polygon in
-the GeoJSON**. `IsInClassCOuterArea` (`SoloTrainingEvaluator.cs:756`) groups the Charlie volumes by airport id
+the GeoJSON**. `SoloTrainingEvaluator.IsInClassCOuterArea` groups the Charlie volumes by airport id
 (`IcaoId` else `Ident`), looks the airport fix up in `NavigationDatabase` trying both the raw id and a
 `"K"`-prefixed variant, takes the group's max `UpperFtMsl` as the ceiling, and returns true when the projected
 position is within a **hardcoded 20.0 NM radius** and at-or-below that ceiling. If the airport fix is missing
@@ -307,16 +347,9 @@ from navdata, the outer-area check silently returns `false`.
 
 ## Tick-loop wiring (cross-repo)
 
-`TickAirspaceBoundaryRespect` is called once per aircraft in **PostPhysics** in *both* repos:
-
-- yaat: `SimulationEngine.TickPostPhysics` (`src/Yaat.Sim/Simulation/SimulationEngine.cs:542`).
-- yaat-server: `TickProcessor` (`../yaat-server/src/Yaat.Server/Simulation/TickProcessor.cs:287`).
-
-Both pass `AirspaceDatabase.Default`. The separation path is wired separately in yaat-server at
-`TickProcessor.cs:309` (`SoloTrainingEvaluator.Evaluate(..., AirspaceDatabase.Default, ...)`). See
-[tick-loop.md](tick-loop.md) for where PostPhysics sits relative to physics sub-ticks. Adding or removing a
-proactive airspace tick must be mirrored across both call sites or solo behavior diverges between the local
-sim and server rooms.
+`TickAirspaceBoundaryRespect` and `TickBravoCap` are called once per aircraft in **PostPhysics** from `SimulationEngine.TickPilotProactive` (`src/Yaat.Sim/Simulation/SimulationEngine.Tick.cs`), with `AirspaceDatabase.Default`; yaat-server rooms run the same step through `RoomEngine.ProcessPostPhysics` (`RunPostPhysics`), so a proactive airspace tick added there needs no server-side wiring of its own. The separation path is wired separately in yaat-server at
+`TickProcessor` (`SoloTrainingEvaluator.Evaluate(..., AirspaceDatabase.Default, ...)`). See
+[tick-loop.md](tick-loop.md) for where PostPhysics sits relative to physics sub-ticks.
 
 ## Footguns & gotchas
 
@@ -348,8 +381,7 @@ sim and server rooms.
 - **`ParseRings` treats every ring as a positive ring.** `ContainsLateral` OR-combines all rings, so a true
   polygon hole (a doughnut) would be treated as solid. Fine for the current SFO/OAK fixture, but a correctness
   trap if a doughnut-shaped volume is ever added.
-- **The tick wiring is a cross-repo pair.** `SimulationEngine.TickPostPhysics` and yaat-server's
-  `TickProcessor` both call into this subsystem with `AirspaceDatabase.Default`; keep them mirrored.
+- **The airspace ticks live in the shared post-physics step.** `SimulationEngine.RunPostPhysics` runs them with `AirspaceDatabase.Default` for both the bare engine and yaat-server's `RoomEngine`; the separation path in `TickProcessor` is the one server-side call.
 
 ## Extending
 

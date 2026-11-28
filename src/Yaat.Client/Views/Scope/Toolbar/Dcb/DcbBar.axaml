@@ -1,0 +1,17 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:dcb="using:Yaat.Client.Views.Scope.Toolbar.Dcb"
+  x:Class="Yaat.Client.Views.Scope.Toolbar.Dcb.DcbBar"
+>
+  <dcb:KeyIgnoringScrollViewer
+    x:Name="Scroller"
+    HorizontalScrollBarVisibility="Hidden"
+    VerticalScrollBarVisibility="Disabled"
+    Focusable="False"
+    IsTabStop="False"
+    BringIntoViewOnFocusChange="False"
+  >
+    <Canvas x:Name="TilesHost" HorizontalAlignment="Left" />
+  </dcb:KeyIgnoringScrollViewer>
+</UserControl>

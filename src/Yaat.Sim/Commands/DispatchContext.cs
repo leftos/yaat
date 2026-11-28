@@ -125,6 +125,14 @@ public sealed record DispatchContext
     public required TrackOwner? StudentPosition { get; init; }
 
     /// <summary>
+    /// The position a scenario preset acts as, resolved from its leading <c>AS {tcp}</c>
+    /// (<see cref="Simulation.PresetActingAs"/>), or the one a deferred preset payload carries to its fire time
+    /// (<see cref="DeferredDispatch.ActingAs"/>); null for every other dispatch and for a preset that names none. The
+    /// preset and deferred-dispatch context builders set it.
+    /// </summary>
+    public TrackOwner? ActingAs { get; init; }
+
+    /// <summary>
     /// The engine's ground layout for an airport id, which a destination change (<c>APT</c>) on an airborne aircraft not
     /// low over its current field switches it to; null where no engine supplies one (a test harness), and the layout then
     /// stays as it is.
@@ -137,6 +145,15 @@ public sealed record DispatchContext
     /// <see cref="PilotSpeechContext.Canonical"/>. Read before the controller's transmission is counted on the frequency.
     /// </summary>
     public required Func<AircraftState, PilotSpeechContext> SpeechContextFor { get; init; }
+
+    /// <summary>
+    /// The engine's scripted route (<see cref="Simulation.SimulationEngine"/>'s <c>ApplyScriptedArm</c>) for a room-wide squawk a
+    /// chain carries (<see cref="CompoundPolicy.IsChainableGlobal"/>), acting as the identity the context was built for; it records
+    /// nothing. Null outside an engine-built context (a test harness), where such a chain is refused as
+    /// "<c>{verb} cannot be part of a chained command</c>". The dry run replaces it with one that answers success without
+    /// running the body.
+    /// </summary>
+    public required Func<ParsedCommand, AircraftState, CommandResult>? ScriptedArm { get; init; }
 
     /// <summary>
     /// The id of the transmission being dispatched: <see cref="CommandDispatcher.DispatchCompound"/> takes one for every

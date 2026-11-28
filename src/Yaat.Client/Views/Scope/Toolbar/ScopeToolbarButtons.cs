@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Yaat.Client.Models;
 using Yaat.Client.Views.Scope.Profiles;
@@ -20,20 +19,8 @@ public enum ScopeButtonId
     /// <summary>The PROFILE menu's MIXED pick.</summary>
     ProfileMixed,
 
-    /// <summary>The Template menu.</summary>
-    Template,
-
-    /// <summary>The Template menu's STARS pick.</summary>
-    TemplateStars,
-
-    /// <summary>The Template menu's ERAM pick.</summary>
-    TemplateEram,
-
-    /// <summary>The Template menu's Mixed pick.</summary>
-    TemplateMixed,
-
-    /// <summary>The Template menu's EuroScope pick.</summary>
-    TemplateEuroScope,
+    /// <summary>The PROFILE menu's EUROSCOPE pick.</summary>
+    ProfileEuroScope,
 
     /// <summary>The range spinner.</summary>
     Range,
@@ -188,9 +175,6 @@ public enum ScopeButtonId
     /// <summary>The PREF menu's DELETE of the active set.</summary>
     PrefDelete,
 
-    /// <summary>DEL TEAROFF: marks tear-offs, then deletes the marked ones.</summary>
-    DeleteTearoff,
-
     /// <summary>MVA: turns the MVA altitude tint on or off; lit while it is on.</summary>
     Mva,
 
@@ -229,6 +213,12 @@ public enum ScopeButtonId
     /// DCNF F; lit while it is on.
     /// </summary>
     DisplayDcnf,
+
+    /// <summary>HIDE: hides the Scope's bar to its SHOW tile.</summary>
+    BarHide,
+
+    /// <summary>The SHOW tile's SHOW BAR, standing in the hidden classic bar's place: shows the bar again.</summary>
+    BarShow,
 }
 
 /// <summary>How a Scope toolbar button acts.</summary>
@@ -288,19 +278,7 @@ public static class ScopeToolbarButtons
                 ProfilePick(ScopeButtonId.ProfileStars, "STARS", ScopeProfileKind.Stars),
                 ProfilePick(ScopeButtonId.ProfileEram, "ERAM", ScopeProfileKind.Eram),
                 ProfilePick(ScopeButtonId.ProfileMixed, "MIXED", ScopeProfileKind.Mixed),
-            ],
-            null,
-            null
-        ),
-        new(
-            ScopeButtonId.Template,
-            "TEMPLATE",
-            ScopeButtonKind.Menu,
-            [
-                TemplatePick(ScopeButtonId.TemplateStars, "STARS", ScopeTemplates.StarsId),
-                TemplatePick(ScopeButtonId.TemplateEram, "ERAM", ScopeTemplates.EramId),
-                TemplatePick(ScopeButtonId.TemplateMixed, "MIXED", ScopeTemplates.MixedId),
-                TemplatePick(ScopeButtonId.TemplateEuroScope, "EUROSCOPE", ScopeTemplates.EuroScopeId),
+                ProfilePick(ScopeButtonId.ProfileEuroScope, "EUROSCOPE", ScopeProfileKind.EuroScope),
             ],
             null,
             null
@@ -423,7 +401,7 @@ public static class ScopeToolbarButtons
         ),
         // The PREF tray lists the facility's pref sets: ScopeViewModel.TrayChildren builds this tray.
         new(ScopeButtonId.Pref, "PREF", ScopeButtonKind.Menu, [], null, null),
-        new(ScopeButtonId.DeleteTearoff, "DEL TEAROFF", ScopeButtonKind.Command, [], null, null),
+        new(ScopeButtonId.BarHide, "HIDE", ScopeButtonKind.Command, [], null, BarHideCommand),
     ];
 
     /// <summary>The SSA's view name, as <c>.view</c> takes it.</summary>
@@ -514,8 +492,17 @@ public static class ScopeToolbarButtons
     /// <summary>The PREF tray's DELETE, which deletes the active set.</summary>
     public static readonly ScopeButton PrefDelete = new(ScopeButtonId.PrefDelete, "DELETE", ScopeButtonKind.Command, [], null, null);
 
-    /// <summary>The buttons that sit in a tray alone, in no bar slot and in no menu's children, so <see cref="Find"/> reaches them here.</summary>
-    private static readonly IReadOnlyList<ScopeButton> TrayOnly = [MapClear, PrefSave, PrefSaveAs, PrefRename, PrefDelete];
+    /// <summary>
+    /// The SHOW tile's SHOW BAR, which the host shows in the hidden classic bar's place as a half tile; it sits on no bar and
+    /// in no tray.
+    /// </summary>
+    public static readonly ScopeButton BarShow = new(ScopeButtonId.BarShow, "SHOW BAR", ScopeButtonKind.Command, [], null, BarShowCommand);
+
+    /// <summary>
+    /// The buttons that sit in a tray alone, in no bar slot and in no menu's children, so <see cref="Find"/> reaches them
+    /// here, and the SHOW tile's SHOW BAR.
+    /// </summary>
+    private static readonly IReadOnlyList<ScopeButton> TrayOnly = [MapClear, PrefSave, PrefSaveAs, PrefRename, PrefDelete, BarShow];
 
     /// <summary>The PREF tray's button for the pref set named <paramref name="name"/>, which loads it.</summary>
     public static ScopeButton PrefSetButton(string name) =>
@@ -541,13 +528,23 @@ public static class ScopeToolbarButtons
     public static string ProfileCommand(ScopeProfileKind kind) => $".scope profile {ScopeProfilePicker.NameOf(kind)}";
 
     /// <summary>Whether the button with <paramref name="id"/> is a PROFILE menu pick.</summary>
-    public static bool IsProfilePick(ScopeButtonId id) => id is ScopeButtonId.ProfileStars or ScopeButtonId.ProfileEram or ScopeButtonId.ProfileMixed;
-
-    /// <summary>The command that picks the template (or Mixed) with <paramref name="templateId"/>.</summary>
-    public static string TemplateCommand(string templateId) => $".scope template {templateId}";
+    public static bool IsProfilePick(ScopeButtonId id) =>
+        id is ScopeButtonId.ProfileStars or ScopeButtonId.ProfileEram or ScopeButtonId.ProfileMixed or ScopeButtonId.ProfileEuroScope;
 
     /// <summary>The command that clears every pinned band value (AUTO).</summary>
     public const string AutoCommand = ".scope auto";
+
+    /// <summary>The command that hides the Scope's bar to its SHOW tile (HIDE).</summary>
+    public const string BarHideCommand = ".scope bar hide";
+
+    /// <summary>The command that shows the Scope's hidden bar again (the SHOW tile).</summary>
+    public const string BarShowCommand = ".scope bar show";
+
+    /// <summary>What <see cref="BarHideCommand"/> answers in the status line.</summary>
+    public const string BarHiddenEcho = "Radar bar hidden";
+
+    /// <summary>What <see cref="BarShowCommand"/> answers in the status line.</summary>
+    public const string BarShownEcho = "Radar bar shown";
 
     /// <summary>The verb that turns top-down mode on or off, without its <c>on</c> or <c>off</c>.</summary>
     public const string TdmCommandStem = ".scope tdm";
@@ -591,11 +588,17 @@ public static class ScopeToolbarButtons
     /// <summary>The command that pins the vector length to <paramref name="minutes"/> minutes.</summary>
     public static string VectorCommand(double minutes) => $".scope vector {minutes.ToString(CultureInfo.InvariantCulture)}";
 
+    /// <summary>The command that unpins the vector length alone, so it follows the band again: <c>.scope vector auto</c>.</summary>
+    public static string VectorAutoCommand() => ".scope vector auto";
+
     /// <summary>The command that draws vectors on the tracks <paramref name="ownership"/> names (<c>own</c> or <c>all</c>).</summary>
     public static string VectorOwnershipCommand(ScopeVectorOwnership ownership) => $".scope vector {ScopeVectorOwnerships.NameOf(ownership)}";
 
     /// <summary>The command that pins the history dot count to <paramref name="count"/>.</summary>
     public static string HistCommand(int count) => $".scope hist {count.ToString(CultureInfo.InvariantCulture)}";
+
+    /// <summary>The command that unpins the history dot count alone, so it follows the band again: <c>.scope hist auto</c>.</summary>
+    public static string HistAutoCommand() => ".scope hist auto";
 
     /// <summary>
     /// The command that places, resizes or removes the ring <paramref name="tool"/> arms on the track with
@@ -637,55 +640,11 @@ public static class ScopeToolbarButtons
     public static ScopeBrightnessGroup? BriteGroupOf(ScopeButtonId id) =>
         (Find(id) is { Kind: ScopeButtonKind.Spinner, Value: { } group }) ? ScopeBrightness.FindGroup(group) : null;
 
-    /// <summary>The tear-off key of <paramref name="button"/>: its id, with a map toggle's STARS id as the value.</summary>
-    public static ScopeButtonKey KeyOf(ScopeButton button) => new(button.Id, button.Id == ScopeButtonId.MapToggle ? button.Value : null);
-
     /// <summary>
-    /// The text name of <paramref name="key"/>, as <c>.scope tearoff</c> takes it: <c>map</c> and the STARS id for a map
-    /// toggle, else the id's name in lowercase.
+    /// The text name of <paramref name="button"/>, as a profile's or a pref set's toolbar order names it: the id's name in
+    /// lowercase.
     /// </summary>
-    public static string NameOf(ScopeButtonKey key) => key.Id == ScopeButtonId.MapToggle ? $"map{key.Value}" : key.Id.ToString().ToLowerInvariant();
-
-    /// <summary>
-    /// Whether the button with <paramref name="id"/> tears off: every button but DEL TEAROFF and a pref set, which have no
-    /// strip on the bar and no text name.
-    /// </summary>
-    public static bool CanTearOff(ScopeButtonId id) => id is not (ScopeButtonId.DeleteTearoff or ScopeButtonId.PrefSet);
-
-    /// <summary>
-    /// Parses a button's text name (<see cref="NameOf"/>), case-insensitive: <c>map</c> and a STARS id, or any id's name
-    /// but <see cref="ScopeButtonId.MapToggle"/> and the ids that never tear off (<see cref="CanTearOff"/>).
-    /// </summary>
-    /// <returns>False when <paramref name="name"/> names no button that tears off.</returns>
-    public static bool TryParseKey(string name, [NotNullWhen(true)] out ScopeButtonKey? key)
-    {
-        key = MapKeyNamed(name) ?? IdKeyNamed(name);
-        return key is not null;
-    }
-
-    /// <summary>The map toggle key <paramref name="name"/> names (<c>map</c> and a STARS id), or null.</summary>
-    private static ScopeButtonKey? MapKeyNamed(string name) =>
-        (
-            name.StartsWith("map", StringComparison.OrdinalIgnoreCase)
-            && (name.Length > 3)
-            && int.TryParse(name.AsSpan(3), NumberStyles.None, CultureInfo.InvariantCulture, out int starsId)
-        )
-            ? new ScopeButtonKey(ScopeButtonId.MapToggle, starsId.ToString(CultureInfo.InvariantCulture))
-            : null;
-
-    /// <summary>The key of the id <paramref name="name"/> names, but no map toggle or button that never tears off; else null.</summary>
-    private static ScopeButtonKey? IdKeyNamed(string name) =>
-        Enum.GetValues<ScopeButtonId>()
-            .Where(id => (id != ScopeButtonId.MapToggle) && CanTearOff(id) && string.Equals(id.ToString(), name, StringComparison.OrdinalIgnoreCase))
-            .Select(id => new ScopeButtonKey(id, null))
-            .FirstOrDefault();
-
-    /// <summary>The command that tears <paramref name="key"/> off, or moves its tear-off, to <paramref name="place"/>.</summary>
-    public static string TearoffCommand(ScopeButtonKey key, ScopePlacement place) =>
-        string.Create(CultureInfo.InvariantCulture, $".scope tearoff {NameOf(key)} {ScopePlacement.NameOf(place.Corner)} {place.Dx} {place.Dy}");
-
-    /// <summary>The command that deletes the tear-offs of <paramref name="keys"/>, in the order given.</summary>
-    public static string TearoffDeleteCommand(IEnumerable<ScopeButtonKey> keys) => $".scope tearoff delete {string.Join(' ', keys.Select(NameOf))}";
+    public static string NameOf(ScopeButton button) => button.Id.ToString().ToLowerInvariant();
 
     // A ring tool arms locally on a press (ScopeViewModel.Press), so it carries no command; its value is the verb's kind word.
     private static ScopeButton RingTool(ScopeButtonId id, string label, ScopeRingTool tool) =>
@@ -695,9 +654,6 @@ public static class ScopeToolbarButtons
 
     private static ScopeButton ProfilePick(ScopeButtonId id, string label, ScopeProfileKind kind) =>
         new(id, label, ScopeButtonKind.Command, [], ScopeProfilePicker.NameOf(kind), ProfileCommand(kind));
-
-    private static ScopeButton TemplatePick(ScopeButtonId id, string label, string templateId) =>
-        new(id, label, ScopeButtonKind.Command, [], templateId, TemplateCommand(templateId));
 
     private static ScopeButton ViewToggle(ScopeButtonId id, string label, string viewName) =>
         new(id, label, ScopeButtonKind.Toggle, [], viewName, ViewCommandStem(viewName));

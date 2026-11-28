@@ -312,6 +312,7 @@ public sealed class AutomationWaitUntilTests : AutomationHostFixture
             Callsign = callsign,
             Message = message,
             PilotKind = null,
+            Voiced = false,
         };
 
     [AvaloniaFact]
@@ -450,7 +451,7 @@ public sealed class AutomationWaitUntilTests : AutomationHostFixture
                 Conditions(new { kind = "log_matches", pattern = "cleared to land" }),
                 () =>
                     viewModel.RepopulateTerminalFromRecording([
-                        new TerminalBroadcastDto("", "System", "", "history: cleared to land", DateTime.UtcNow, 10, PilotKind: null),
+                        new TerminalBroadcastDto("", "System", "", "history: cleared to land", DateTime.UtcNow, 10, PilotKind: null, Voiced: false),
                     ]),
                 () => viewModel.AddSystemEntry("live: cleared to land")
             )

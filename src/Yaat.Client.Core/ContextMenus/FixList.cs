@@ -83,8 +83,9 @@ public static class FixList
     }
 
     /// <summary>
-    /// Whether <paramref name="text"/> names a fix or a fix-radial-distance the direct-to parser resolves; true without the
-    /// navigation data, which cannot tell.
+    /// Whether <paramref name="text"/> names a fix or a fix-radial-distance the direct-to parser resolves for a typed command
+    /// (an FRD off a navaid that cannot give it, such as a plain VOR or a DME, is not: <see cref="NavaidCapabilities.FrdRefusal"/>);
+    /// true without the navigation data, which cannot tell.
     /// </summary>
     public static bool IsKnownFix(string text)
     {
@@ -93,8 +94,11 @@ public static class FixList
             return true;
         }
 
-        return (db.GetFixPosition(text) is not null) || (FrdResolver.Resolve(text, db) is not null);
+        return (db.GetFixPosition(text) is not null) || IsTypeableFrd(text, db);
     }
+
+    private static bool IsTypeableFrd(string text, NavigationDatabase db) =>
+        (NavaidCapabilities.FrdRefusal(db, text) is null) && (FrdResolver.Resolve(text, db) is not null);
 
     /// <summary>
     /// The one fix or fix-radial-distance a fix box's <paramref name="text"/> names, trimmed and upper-cased, when the navigation
@@ -114,11 +118,11 @@ public static class FixList
     }
 
     /// <summary>
-    /// Whether <paramref name="text"/> is a fix-radial-distance (<c>RBL184031</c>) the direct-to parser resolves rather than a
-    /// fix's own name; false without the navigation data.
+    /// Whether <paramref name="text"/> is a fix-radial-distance (<c>RBL184031</c>) the direct-to parser resolves for a typed
+    /// command rather than a fix's own name; false without the navigation data.
     /// </summary>
     public static bool IsFrd(string text) =>
-        (NavigationDatabase.InstanceOrNull is { } db) && (db.GetFixPosition(text) is null) && (FrdResolver.Resolve(text, db) is not null);
+        (NavigationDatabase.InstanceOrNull is { } db) && (db.GetFixPosition(text) is null) && IsTypeableFrd(text, db);
 
     /// <summary>
     /// <paramref name="fix"/>'s position, a fix's own or a fix-radial-distance's point; null when it has none or the navigation

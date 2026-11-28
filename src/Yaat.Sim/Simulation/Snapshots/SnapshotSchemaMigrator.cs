@@ -447,6 +447,13 @@ public static class SnapshotSchemaMigrator
         //   PilotPendingRequestKind.FurtherClearance
         //   appended last. AircraftProcedureDto.SentPdcAltitudeKind and SentPdcAltitudeFt added, optional and written only
         //   when set; an older snapshot reads None/null, the facility default.
+        // V56 (no bump): PilotPendingRequestKind.InitialContact appended last, so every earlier kind keeps its number; an older
+        //   snapshot never holds it. NavigationTargetDto.ForceFlyBy added, marking a phase's own lead-in point as flown
+        //   fly-by whatever its course change; written only when true, and an older snapshot reads false.
+        //   CommandBlockDto.IsPassed added, written only when true; CommandQueueDto.CurrentBlockIndex is written as the first
+        //   block not passed, and an older snapshot's blocks ahead of it restore as passed.
+        //   CommandBlockDto.IsNavigationFollowUp added, written only when true; an older snapshot reads false, so its JRADO, JRADI,
+        //   JAWY and DEPART follow-ons restore as conditionals.
         if (snapshot.SchemaVersion < 53)
         {
             foreach (AircraftSnapshotDto ac in snapshot.Aircraft)

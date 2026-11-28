@@ -35,6 +35,22 @@ public sealed record PreDispatchCapture(BravoClearanceWait? BravoWait, IReadOnly
         );
 }
 
+/// <summary>
+/// What a successful dispatch changes in the pilot's readback about Class B: the implicit clearance it granted
+/// (<see cref="ImplicitBravoClearance.TryGrant"/>), the vector or direct that takes the pilot into a Class B it is told to
+/// remain outside (<see cref="ImplicitBravoClearance.FindRemainOutsideConflict"/>), whose clause is the advisory, and the
+/// Class B a landing clearance's cleared path enters uncleared (<see cref="PilotProactive.FindDispatchBravoAdvisory"/>),
+/// which the solo pilot reads back as "that'll take us into the bravo".
+/// </summary>
+/// <param name="Grant">How the pilot words the clearance it took, or null when none was granted.</param>
+/// <param name="NotCleared">The instruction whose clause the pilot reads back as the "we're not cleared" advisory, or null.</param>
+/// <param name="Advisory">The Class B the cleared path enters uncleared, or null; never set beside a grant or a NotCleared clause.</param>
+internal sealed record BravoReadback(BravoClearanceWording? Grant, ParsedCommand? NotCleared, PilotProactive.BravoDispatchAdvisory? Advisory)
+{
+    /// <summary>No grant and no advisory.</summary>
+    public static BravoReadback None { get; } = new(null, null, null);
+}
+
 // Command entry points and the aircraft mutations they drive. Routing is the ActionRouter's (Simulation/Actions/);
 // this file holds the entry points that call it and the bodies its aviation arm shares with every run kind.
 public sealed partial class SimulationEngine
@@ -127,6 +143,7 @@ public sealed partial class SimulationEngine
             LayoutForAirport = ResolveAirportLayout,
             SpeechContextFor = ac => PilotSpeechContextFor(ac, ac.HasControllerAcknowledgedInitialContact),
             PilotContacts = Scenario?.PilotContacts ?? PilotContactRoster.Empty,
+            ScriptedArm = ScriptedArmFor(null),
         };
     }
 
@@ -223,7 +240,6 @@ public sealed partial class SimulationEngine
         bool answering = Scenario?.PilotContacts.AnyAnswering ?? false;
         bool human = origin == DispatchOrigin.Human;
         double elapsedSeconds = Scenario?.ElapsedSeconds ?? 0;
-        BravoClearanceWording? bravoGrant = null;
         // Whether the controller had acknowledged the pilot's contact before this command, so the read-back to the command
         // that acknowledges it keeps the full callsign: read before the registration below, and false for a compound
         // carrying a STBY/ROGER, whose dispatch has already set the flag.
@@ -233,20 +249,13 @@ public sealed partial class SimulationEngine
 
         if (result.Success)
         {
-            bravoGrant = Scenario is { } scenario
-                ? ImplicitBravoClearance.TryGrant(aircraft, compound, capture.BravoWait, scenario, AirspaceDatabase.Default, LookupAirportPosition)
-                : null;
-
-            if (human)
-            {
-                TuneOnHumanInstruction(aircraft, compound);
-                RecordStudentCommand(aircraft, compound, elapsedSeconds, soloTrainingMode);
-            }
-
-            if (answering)
-            {
-                AnswerAcceptedCommand(aircraft, compound, result, elapsedSeconds, acknowledgedBefore, bravoGrant);
-            }
+            ApplyAcceptedDispatch(
+                aircraft,
+                compound,
+                result,
+                capture,
+                new DispatchFlags(human, answering, soloTrainingMode, elapsedSeconds, acknowledgedBefore)
+            );
         }
         else if (answering)
         {
@@ -269,6 +278,125 @@ public sealed partial class SimulationEngine
         }
     }
 
+    /// <summary>What <see cref="ApplyPostDispatch"/> knows about a dispatch before it runs the accepted-command side.</summary>
+    private readonly record struct DispatchFlags(bool Human, bool Answering, bool SoloTrainingMode, double ElapsedSeconds, bool AcknowledgedBefore);
+
+    /// <summary>
+    /// The side of a successful dispatch, in the order each part depends on the one before: the Class B judgement, the
+    /// student's tuning and scored command (human dispatch only), the read-back (when anyone answers pilots), then the Class B
+    /// request and RPO warning that follow the read-back. All of it reads the one scenario taken at its start.
+    /// </summary>
+    private void ApplyAcceptedDispatch(
+        AircraftState aircraft,
+        CompoundCommand compound,
+        CommandResult result,
+        PreDispatchCapture capture,
+        DispatchFlags flags
+    )
+    {
+        SimScenarioState? scenario = Scenario;
+        BravoReadback bravo = BravoReadback.None;
+        PilotProactive.BravoDispatchAdvisory? pathAdvisory = null;
+        if (scenario is { } judged)
+        {
+            (bravo, pathAdvisory) = JudgeBravoAtDispatch(aircraft, compound, capture, judged, flags.SoloTrainingMode);
+        }
+
+        if (flags.Human)
+        {
+            TuneOnHumanInstruction(aircraft, compound);
+            RecordStudentCommand(aircraft, compound, flags.ElapsedSeconds, flags.SoloTrainingMode);
+        }
+
+        if (flags.Answering)
+        {
+            AnswerAcceptedCommand(aircraft, compound, result, flags.ElapsedSeconds, flags.AcknowledgedBefore, bravo);
+        }
+
+        if (scenario is { } room)
+        {
+            RecordBravoDispatchOutcome(aircraft, pathAdvisory, room, flags.SoloTrainingMode, flags.Answering);
+        }
+    }
+
+    /// <summary>
+    /// What a successful dispatch decides about Class B, in the order the decisions depend on each other: the implicit
+    /// clearance it granted (<see cref="ImplicitBravoClearance.TryGrant"/> — first, so a grant suppresses the advisory), the
+    /// vector or direct that takes the pilot into a Class B it is told to remain outside
+    /// (<see cref="ImplicitBravoClearance.FindRemainOutsideConflict"/>, whose clause is the 7110.65 §7-9-2 NOTE 1 advisory),
+    /// and the Class B a landing clearance's cleared path enters uncleared
+    /// (<see cref="PilotProactive.FindDispatchBravoAdvisory"/>), judged only with no grant, no NotCleared clause, and no
+    /// reaction delay holding the command back — a delayed clearance builds no phase list now, so the in-phase hold says the
+    /// words once the phase runs. The read-back carries the advisory for a solo pilot alone; the RPO warning gets it either way.
+    /// </summary>
+    private (BravoReadback Bravo, PilotProactive.BravoDispatchAdvisory? Advisory) JudgeBravoAtDispatch(
+        AircraftState aircraft,
+        CompoundCommand compound,
+        PreDispatchCapture capture,
+        SimScenarioState scenario,
+        bool soloTrainingMode
+    )
+    {
+        BravoClearanceWording? grant = ImplicitBravoClearance.TryGrant(
+            aircraft,
+            compound,
+            capture.BravoWait,
+            scenario,
+            AirspaceDatabase.Default,
+            LookupAirportPosition
+        );
+        ParsedCommand? notCleared = ImplicitBravoClearance.FindRemainOutsideConflict(aircraft, compound, scenario, AirspaceDatabase.Default);
+        PilotProactive.BravoDispatchAdvisory? advisory = null;
+        if ((grant is null) && (notCleared is null) && !IsHeldByReactionDelay(aircraft, compound))
+        {
+            advisory = PilotProactive.FindDispatchBravoAdvisory(
+                aircraft,
+                compound,
+                AirspaceDatabase.Default,
+                includeVerticalEntries: !soloTrainingMode,
+                BuildBoundaryHoldContext
+            );
+        }
+
+        return (new BravoReadback(grant, notCleared, soloTrainingMode ? advisory : null), advisory);
+    }
+
+    /// <summary>
+    /// The two Class B side effects of a successful dispatch that follow the read-back: the solo pilot's Class B request,
+    /// recorded only once the controller response has resolved or kept the previous one
+    /// (<see cref="PilotProactive.RecordBravoRequestFromAdvisory"/>), and the RPO session's one instructor warning
+    /// (<see cref="PilotProactive.WarnRpoAtDispatch"/>) — each only when the dispatch drew an advisory, and the request only
+    /// when someone answers pilots.
+    /// </summary>
+    private static void RecordBravoDispatchOutcome(
+        AircraftState aircraft,
+        PilotProactive.BravoDispatchAdvisory? advisory,
+        SimScenarioState scenario,
+        bool soloTrainingMode,
+        bool answering
+    )
+    {
+        if (advisory is not { } pathAdvisory)
+        {
+            return;
+        }
+
+        if (soloTrainingMode && answering)
+        {
+            PilotProactive.RecordBravoRequestFromAdvisory(
+                aircraft,
+                pathAdvisory.Area,
+                pathAdvisory.Reference,
+                new PilotProactive.InPhaseSpeech(scenario, AirspaceDatabase.Default, LookupAirportPosition)
+            );
+        }
+
+        if (!soloTrainingMode)
+        {
+            PilotProactive.WarnRpoAtDispatch(aircraft, pathAdvisory);
+        }
+    }
+
     /// <summary>
     /// The pilot-voice side of a successful dispatch while someone answers pilots: the pending request's resolution, the
     /// controller-response gate, the controller's airtime and the applied read-back. A compound of nothing but say-again
@@ -281,7 +409,7 @@ public sealed partial class SimulationEngine
         CommandResult result,
         double elapsedSeconds,
         bool acknowledgedBefore,
-        BravoClearanceWording? bravoGrant
+        BravoReadback bravo
     )
     {
         if (!PilotRepeat.IsSayAgainOnly(compound))
@@ -311,8 +439,15 @@ public sealed partial class SimulationEngine
             elapsedSeconds,
             ControllerAirtimeSeconds(compound, result, aircraft, Scenario?.ActiveRunways ?? ActiveRunways.Empty)
         );
-        QueueAppliedReadback(aircraft, compound, result, acknowledgedBefore, bravoGrant);
+        QueueAppliedReadback(aircraft, compound, result, acknowledgedBefore, bravo);
     }
+
+    /// <summary>
+    /// Whether <paramref name="compound"/> is still waiting on a pilot reaction delay: the dispatch has not run, so the
+    /// phase list it would build does not exist and there is no cleared path to judge.
+    /// </summary>
+    private static bool IsHeldByReactionDelay(AircraftState aircraft, CompoundCommand compound) =>
+        aircraft.DeferredDispatches.Exists(deferred => deferred.IsReactionDelay && ReferenceEquals(deferred.Payload, compound));
 
     /// <summary>
     /// The tuning a successful human instruction records at issue time.
@@ -362,22 +497,29 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Queues the pilot's read-back of a successful dispatch, worded for the frequency's load now, with the airtime of the
-    /// same read-back said canonically for the meter. A granted Class B clearance joins both forms. A compound with no
-    /// read-back queues nothing.
+    /// same read-back said canonically for the meter. A granted Class B clearance, or a cleared path that enters an
+    /// uncleared one, joins both forms. A compound with no read-back queues nothing.
     /// </summary>
     /// <param name="acknowledgedBefore">Whether the controller had acknowledged the pilot's contact before this command.</param>
-    /// <param name="bravoGrant">The implicit Class B clearance this dispatch granted, if any.</param>
+    /// <param name="bravo">
+    /// The implicit Class B clearance this dispatch granted, if any; the vector or direct that takes the pilot into a
+    /// Class B it is told to remain outside, whose clause the pilot reads back as the advisory, the rest of the compound
+    /// read back in order around it; and the Class B the cleared path enters uncleared, which the readback advises.
+    /// </param>
     private void QueueAppliedReadback(
         AircraftState aircraft,
         CompoundCommand compound,
         CommandResult result,
         bool acknowledgedBefore,
-        BravoClearanceWording? bravoGrant
+        BravoReadback bravo
     )
     {
         PilotSpeechContext speechContext = PilotSpeechContextFor(aircraft, acknowledgedBefore);
-        ActiveRunways activeRunways = Scenario?.ActiveRunways ?? ActiveRunways.Empty;
-        PilotSpeechText? readback = PilotResponder.BuildReadbackAsApplied(compound, result, aircraft, speechContext, activeRunways);
+        var applied = new PilotResponder.AppliedCompound(compound, result, Scenario?.ActiveRunways ?? ActiveRunways.Empty)
+        {
+            NotClearedIntoBravo = bravo.NotCleared,
+        };
+        PilotSpeechText? readback = PilotResponder.BuildReadbackAsApplied(applied, aircraft, speechContext);
         if (readback is null)
         {
             return;
@@ -385,14 +527,22 @@ public sealed partial class SimulationEngine
 
         // The same read-back without load variation, whose length the frequency meter records.
         PilotSpeechText canonical =
-            PilotResponder.BuildReadbackAsApplied(compound, result, aircraft, PilotSpeechContext.Canonical, activeRunways)
+            PilotResponder.BuildReadbackAsApplied(applied, aircraft, PilotSpeechContext.Canonical)
             ?? throw new InvalidOperationException(
                 $"{aircraft.Callsign}: the read-back of '{compound.SourceText}' verbalized with a varied context but not canonically"
             );
-        if (bravoGrant is { } wording)
+        if (bravo.Grant is { } wording)
         {
             readback = PilotResponder.WithBravoClearance(aircraft, readback, wording, speechContext);
             canonical = PilotResponder.WithBravoClearance(aircraft, canonical, wording, PilotSpeechContext.Canonical);
+        }
+        else if (bravo.Advisory is { } advisory)
+        {
+            // After the controller response has closed or kept the previous request, so the clause and the recorded request
+            // agree: a compound that answers the open request without granting it asks again here.
+            bool requestClearance = PilotProactive.ShouldAskForBravoClearance(aircraft, advisory.Area);
+            readback = PilotResponder.WithBravoAdvisory(aircraft, readback, requestClearance, speechContext);
+            canonical = PilotResponder.WithBravoAdvisory(aircraft, canonical, requestClearance, PilotSpeechContext.Canonical);
         }
 
         PilotResponder.QueueSoloPilotTransmission(aircraft, readback, canonical, PilotTransmissionKind.Readback, initialContact: false);

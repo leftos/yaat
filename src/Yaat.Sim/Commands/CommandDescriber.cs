@@ -155,6 +155,7 @@ public static class CommandDescriber
                 : CanonicalCommandType.PositionTurnAltitudeClearance,
             ClimbViaCommand => CanonicalCommandType.ClimbVia,
             DescendViaCommand => CanonicalCommandType.DescendVia,
+            DescendViaExceptSpeedCommand => CanonicalCommandType.DescendViaExceptSpeed,
             CrossFixCommand => CanonicalCommandType.CrossFix,
             DepartFixCommand => CanonicalCommandType.DepartFix,
             ListApproachesCommand => CanonicalCommandType.ListApproaches,
@@ -268,6 +269,7 @@ public static class CommandDescriber
             ContactCommand => CanonicalCommandType.Contact,
             FrequencyChangeApprovedCommand => CanonicalCommandType.FrequencyChangeApproved,
             ClearedBravoAirspaceCommand => CanonicalCommandType.ClearedBravoAirspace,
+            RemainOutsideBravoCommand => CanonicalCommandType.RemainOutsideBravo,
             AcknowledgePilotContactCommand => CanonicalCommandType.AcknowledgePilotContact,
             SayAgainCommand => CanonicalCommandType.SayAgain,
             SayAgainUnaddressedCommand => CanonicalCommandType.SayAgainUnaddressed,
@@ -311,6 +313,7 @@ public static class CommandDescriber
         {
             TrackedCommandType.Heading => CommandDimension.Lateral,
             TrackedCommandType.Navigation => CommandDimension.Lateral,
+            TrackedCommandType.Established => CommandDimension.Lateral,
             TrackedCommandType.Altitude => CommandDimension.Vertical,
             TrackedCommandType.Speed => CommandDimension.Speed,
             TrackedCommandType.Immediate => CommandDimension.None,
@@ -421,6 +424,12 @@ public static class CommandDescriber
         if (command is ClimbViaCommand or DescendViaCommand)
         {
             return CommandDimension.Lateral | CommandDimension.Vertical;
+        }
+
+        // DVXM is a descend via that also assigns a speed
+        if (command is DescendViaExceptSpeedCommand)
+        {
+            return CommandDimension.Lateral | CommandDimension.Vertical | CommandDimension.Speed;
         }
 
         // CrossFix annotates the route rather than replacing it: DispatchCrossFix stamps the restriction on the fix if
@@ -659,6 +668,7 @@ public static class CommandDescriber
             PositionTurnAltitudeClearanceCommand => TrackedCommandType.Immediate,
             ClimbViaCommand => TrackedCommandType.Altitude,
             DescendViaCommand => TrackedCommandType.Altitude,
+            DescendViaExceptSpeedCommand => TrackedCommandType.Altitude,
             CrossFixCommand => TrackedCommandType.Navigation,
             DepartFixCommand => TrackedCommandType.Navigation,
             ListApproachesCommand => TrackedCommandType.Immediate,
@@ -838,6 +848,7 @@ public static class CommandDescriber
             ContactCommand cmd => cmd.Target is not null ? $"CT {cmd.Target}" : "CT",
             FrequencyChangeApprovedCommand => "FCA",
             ClearedBravoAirspaceCommand => "CLBRV",
+            RemainOutsideBravoCommand cmd => cmd.Minutes is { } minutes ? $"RMOB {minutes}" : "RMOB",
             AcknowledgePilotContactCommand => "STBY",
             SayAgainCommand cmd => cmd.CallsignOnly ? "AGAIN CS" : "AGAIN",
             SayAgainUnaddressedCommand cmd => cmd.CallsignOnly ? "AGAINU CS" : "AGAINU",
@@ -864,6 +875,7 @@ public static class CommandDescriber
             DescendViaCommand cmd => cmd.Speed is not null ? $"DVIA SPD {cmd.Speed} {cmd.SpeedFixName}"
             : cmd.Altitude is not null ? $"DVIA {cmd.Altitude}"
             : "DVIA",
+            DescendViaExceptSpeedCommand cmd => FormatDvxmCanonical(cmd),
             CrossFixCommand cmd => FormatCfixCanonical(cmd),
             DepartFixCommand cmd => $"DEPART {cmd.FixName} {cmd.MagneticHeading.ToDisplayInt():000}",
             ListApproachesCommand cmd => cmd.AirportCode is not null ? $"APPS {cmd.AirportCode}" : "APPS",
@@ -981,7 +993,7 @@ public static class CommandDescriber
             SpawnNowCommand => "SPAWN",
             SpawnDelayCommand cmd => $"SPAWNDELAY {cmd.Seconds}",
             HoldForReleaseCommand cmd => $"HFR {cmd.Airport}",
-            DisarmHoldForReleaseCommand cmd => $"HFROFF {cmd.Airport}",
+            DisarmHoldForReleaseCommand cmd => cmd.IntervalSeconds is int every ? $"HFROFF {cmd.Airport} {every / 60}" : $"HFROFF {cmd.Airport}",
             ReleaseDepartureCommand cmd => cmd.IntervalSeconds is int iv ? $"REL {cmd.Target} {iv}" : $"REL {cmd.Target}",
             ActiveRunwaysCommand cmd => FormatActiveRunwaysCanonical(cmd),
             CfrDepartureCommand cfr => cfr.Action switch
@@ -1191,6 +1203,23 @@ public static class CommandDescriber
         };
     }
 
+    /// <summary>DVXM's canonical text: "DVXM 250 SUNOL", "DVXM 250", "DVXM M.78 SUNOL".</summary>
+    private static string FormatDvxmCanonical(DescendViaExceptSpeedCommand cmd)
+    {
+        string speed = cmd.Mach is { } mach ? "M" + mach.ToString("F2", CultureInfo.InvariantCulture).TrimStart('0') : $"{cmd.Speed}";
+        return cmd.FixName is null ? $"DVXM {speed}" : $"DVXM {speed} {cmd.FixName}";
+    }
+
+    /// <summary>
+    /// DVXM's natural text, with the fix written as <paramref name="fixText"/>: "Descend via STAR, except maintain 250 knots until
+    /// SUNOL", "Descend via STAR, except maintain 250 knots", "Descend via STAR, except maintain Mach 0.78 until SUNOL".
+    /// </summary>
+    internal static string DescribeDvxmNatural(DescendViaExceptSpeedCommand cmd, string? fixText)
+    {
+        string speed = cmd.Mach is { } mach ? $"Mach {mach.ToString("F2", CultureInfo.InvariantCulture)}" : $"{cmd.Speed} knots";
+        return fixText is null ? $"Descend via STAR, except maintain {speed}" : $"Descend via STAR, except maintain {speed} until {fixText}";
+    }
+
     internal static string DescribeNatural(ParsedCommand command)
     {
         return command switch
@@ -1335,6 +1364,9 @@ public static class CommandDescriber
             ContactCommand cmd => cmd.Target is not null ? $"Contact {cmd.Target}" : "Contact next controller",
             FrequencyChangeApprovedCommand => "Frequency change approved",
             ClearedBravoAirspaceCommand => "Cleared into Bravo airspace",
+            RemainOutsideBravoCommand cmd => cmd.Minutes is { } minutes
+                ? $"Remain outside Bravo airspace, expect clearance in {minutes} min"
+                : "Remain outside Bravo airspace",
             AcknowledgePilotContactCommand => "Standby",
             SayAgainCommand cmd => cmd.CallsignOnly ? "Say again callsign" : "Say again",
             SayAgainUnaddressedCommand cmd => cmd.CallsignOnly ? "Aircraft calling, say again your call sign" : "Aircraft calling, say again",
@@ -1363,6 +1395,7 @@ public static class CommandDescriber
             DescendViaCommand cmd => cmd.Speed is not null ? $"Descend via STAR, {cmd.Speed} knots at {cmd.SpeedFixName}"
             : cmd.Altitude is not null ? $"Descend via STAR, except maintain {cmd.Altitude:N0}"
             : "Descend via STAR",
+            DescendViaExceptSpeedCommand cmd => DescribeDvxmNatural(cmd, cmd.FixName),
             CrossFixCommand cmd => FormatCfixNatural(cmd),
             DepartFixCommand cmd => $"Depart {cmd.FixName}, fly heading {cmd.MagneticHeading.Degrees:000}",
             ListApproachesCommand cmd => cmd.AirportCode is not null ? $"List approaches for {cmd.AirportCode}" : "List approaches",
@@ -1484,7 +1517,9 @@ public static class CommandDescriber
             SpawnNowCommand => "Spawn now",
             SpawnDelayCommand cmd => $"Set spawn delay to {cmd.Seconds} s",
             HoldForReleaseCommand cmd => $"Hold for release: {cmd.Airport}",
-            DisarmHoldForReleaseCommand cmd => $"Disarm hold for release: {cmd.Airport}",
+            DisarmHoldForReleaseCommand cmd => cmd.IntervalSeconds is int every
+                ? $"Disarm hold for release: {cmd.Airport}, one every {every / 60} min"
+                : $"Disarm hold for release: {cmd.Airport}",
             ActiveRunwaysCommand cmd => DescribeActiveRunways(cmd),
             ReleaseDepartureCommand cmd => cmd.IntervalSeconds is not null
                 ? $"Release {cmd.Target} departures, spaced"
@@ -1793,6 +1828,7 @@ public static class CommandDescriber
                 or CanonicalCommandType.Contact
                 or CanonicalCommandType.FrequencyChangeApproved
                 or CanonicalCommandType.ClearedBravoAirspace
+                or CanonicalCommandType.RemainOutsideBravo
                 or CanonicalCommandType.AcknowledgePilotContact
                 or CanonicalCommandType.SayAgain
                 // CIFR only flips the flight rules; it does not change the path flown, so it may not cancel the phase

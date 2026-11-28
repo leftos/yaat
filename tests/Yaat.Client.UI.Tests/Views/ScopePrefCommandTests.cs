@@ -1,11 +1,17 @@
+using System.Text.Json;
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.Logging;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Prefs;
+using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Client.Views.Scope.Toolbar;
+using Yaat.Client.Views.Scope.Toolbar.Eram;
 using Yaat.Sim.Data;
 using static Yaat.Client.UI.Tests.Helpers.ScopeTestFixture;
 
@@ -18,6 +24,8 @@ namespace Yaat.Client.UI.Tests.Views;
 public class ScopePrefCommandTests : IDisposable
 {
     private const string BadName = "Bad pref set name: x/y (1-16 of A-Z 0-9 - _)";
+
+    private const string BarUsage = "Usage: .scope bar <hide|show>";
 
     private const string SaveUsage = "No pref set is active: use .scope pref saveas <name>";
 
@@ -68,42 +76,29 @@ public class ScopePrefCommandTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task SaveAsThenLoad_RoundTripsEveryValue()
+    public async Task RundownOrigin_RoundTripsThroughAPrefSet()
     {
-        (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
+        (_, ScopeViewModel scope) = await SeededScopeAsync();
         try
         {
-            main.RunScopeCommand(".scope range 25");
-            main.RunScopeCommand(".scope brite fdb 80");
-            main.RunScopeCommand(".scope db char 16");
-            main.RunScopeCommand(".scope template eram");
-            main.RunScopeCommand(".scope map 2 on");
-            main.RunViewCommand(".view ca tear br 10 20");
-            main.RunScopeCommand(".scope tearoff range tl 30 40");
+            Assert.Null(scope.CapturePrefSet(null).RundownOrigin);
+            scope.RundownOrigin = new Point(300, 120);
+            ScopePrefSet moved = scope.CapturePrefSet(null);
+            scope.RundownOrigin = new Point(50, 60);
 
-            main.RunScopeCommand(".scope pref saveas SR-DAY");
-            Assert.Equal(".scope pref saveas SR-DAY", main.StatusText);
-            Assert.Equal("SR-DAY", scope.ActivePrefSet);
+            scope.ApplyPrefSet(moved);
 
-            main.RunScopeCommand(".scope range 100");
-            main.RunScopeCommand(".scope brite fdb 30");
-            main.RunScopeCommand(".scope db char 10");
-            main.RunScopeCommand(".scope template stars");
-            main.RunScopeCommand(".scope map 2 off");
-            main.RunViewCommand(".view ca dock");
-            main.RunScopeCommand(".scope tearoff range br 1 1");
+            Assert.Equal(new ScopePrefPoint(300, 120), moved.RundownOrigin);
+            Assert.Equal(new Point(300, 120), scope.RundownOrigin);
 
-            main.RunScopeCommand(".scope pref load sr-day");
+            scope.ApplyPrefSet(moved with { RundownOrigin = null });
 
-            Assert.Equal(".scope pref load SR-DAY", main.StatusText);
-            Assert.Equal("SR-DAY", scope.ActivePrefSet);
-            Assert.Equal(25, scope.RangeNm);
-            Assert.Equal(80, scope.Brightness.Fdb);
-            Assert.Equal(16, scope.DbSettings.CharSize);
-            Assert.Equal(ScopeTemplates.EramId, scope.TemplateId);
-            Assert.True(scope.MapToggles.Single(t => t.StarsId == 2).IsOn);
-            Assert.Equal(new ScopePlacement(ScopeCorner.BottomRight, 10, 20), scope.FloatingViews.Single(v => v.Name == "ca").Place);
-            Assert.Equal(new ScopePlacement(ScopeCorner.TopLeft, 30, 40), scope.Tearoffs.Single(t => t.Key.Id == ScopeButtonId.Range).Place);
+            Assert.Equal(new Point(8, 190), scope.RundownOrigin);
+
+            scope.RundownOrigin = new Point(50, 60);
+            scope.ApplyPrefSet(moved with { RundownOrigin = new ScopePrefPoint(double.NaN, 120) });
+
+            Assert.Equal(new Point(8, 190), scope.RundownOrigin);
         }
         finally
         {
@@ -112,23 +107,162 @@ public class ScopePrefCommandTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Load_ClosesUnnamedViews_AndReplacesTearoffs()
+    public async Task Bar_HideAndShow_SetTheFlagAndEcho_AnythingElseGivesTheUsage()
     {
         (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
         try
         {
-            main.RunScopeCommand(".scope tearoff range tl 10 10");
+            main.RunScopeCommand(".scope bar hide");
+            Assert.True(scope.IsBarHidden);
+            Assert.Equal("Radar bar hidden", main.StatusText);
+
+            main.RunScopeCommand(".scope bar show");
+            Assert.False(scope.IsBarHidden);
+            Assert.Equal("Radar bar shown", main.StatusText);
+
+            main.RunScopeCommand(".scope bar");
+            Assert.Equal(BarUsage, main.StatusText);
+
+            main.RunScopeCommand(".scope bar up");
+            Assert.Equal(BarUsage, main.StatusText);
+            Assert.False(scope.IsBarHidden);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task SaveHidden_ThenShow_ThenLoad_HidesTheBarAgain()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
+        try
+        {
+            main.RunScopeCommand(".scope bar hide");
+            main.RunScopeCommand(".scope pref saveas HIDDEN");
+            main.RunScopeCommand(".scope bar show");
+
+            main.RunScopeCommand(".scope pref load hidden");
+
+            Assert.True(scope.IsBarHidden);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ASetSavedHiddenUnderEram_LoadedUnderMixed_ShowsTheEramShowTile()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
+        var host = new ScopeHost { DataContext = scope };
+        var window = new Window
+        {
+            Width = 1200,
+            Height = 800,
+            Content = host,
+        };
+        window.Show();
+        try
+        {
+            main.RunScopeCommand(".scope profile eram");
+            main.RunScopeCommand(".scope bar hide");
+            main.RunScopeCommand(".scope pref saveas ERAMHID");
+            main.RunScopeCommand(".scope profile mixed");
+
+            main.RunScopeCommand(".scope pref load eramhid");
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(ScopeBarKind.Eram, scope.BarKind);
+            Assert.True(scope.IsBarHidden);
+            Assert.IsType<EramToolbarButton>(host.FindControl<ContentControl>("ShowSlot")!.Content);
+            Assert.Equal(0, host.FindControl<Grid>("HostGrid")!.RowDefinitions[0].Height.Value);
+        }
+        finally
+        {
+            window.Close();
+            scope.Dispose();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task SaveAsThenLoad_RoundTripsEveryValue()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
+        try
+        {
+            main.RunScopeCommand(".scope range 25");
+            main.RunScopeCommand(".scope brite fdb 80");
+            main.RunScopeCommand(".scope db char 16");
+            main.RunScopeCommand(".scope map 2 on");
+            main.RunViewCommand(".view ca tear br 10 20");
+
+            main.RunScopeCommand(".scope pref saveas SR-DAY");
+            Assert.Equal(".scope pref saveas SR-DAY", main.StatusText);
+            Assert.Equal("SR-DAY", scope.ActivePrefSet);
+
+            main.RunScopeCommand(".scope range 100");
+            main.RunScopeCommand(".scope brite fdb 30");
+            main.RunScopeCommand(".scope db char 10");
+            main.RunScopeCommand(".scope map 2 off");
+            main.RunViewCommand(".view ca dock");
+
+            main.RunScopeCommand(".scope pref load sr-day");
+
+            Assert.Equal(".scope pref load SR-DAY", main.StatusText);
+            Assert.Equal("SR-DAY", scope.ActivePrefSet);
+            Assert.Equal(25, scope.RangeNm);
+            Assert.Equal(80, scope.Brightness.Fdb);
+            Assert.Equal(16, scope.DbSettings.CharSize);
+            Assert.True(scope.MapToggles.Single(t => t.StarsId == 2).IsOn);
+            Assert.Equal(new ScopePlacement(ScopeCorner.BottomRight, 10, 20), scope.FloatingViews.Single(v => v.Name == "ca").Place);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task SaveAs_WritesTheToolbarOrder_OnlyUnderMixed()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
+        try
+        {
+            main.RunScopeCommand(".scope profile stars");
+            main.RunScopeCommand(".scope pref saveas STARS-SET");
+            main.RunScopeCommand(".scope profile mixed");
+            main.RunScopeCommand(".scope pref saveas MIXED-SET");
+
+            ScopePrefSetStore store = Store();
+            Assert.Empty(store.FindSet("ZOA", "STARS-SET")!.Toolbar);
+            IReadOnlyList<string> mixedOrder = ScopeProfileStore.Shipped(ScopeProfileKind.Mixed).Toolbar;
+            string[] everyName = [.. ScopeToolbarButtons.All.Select(ScopeToolbarButtons.NameOf)];
+            Assert.Equal([.. mixedOrder, .. everyName.Except(mixedOrder)], store.FindSet("ZOA", "MIXED-SET")!.Toolbar);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Load_ClosesUnnamedViews()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
+        try
+        {
             main.RunScopeCommand(".scope pref saveas BASE");
 
             main.RunViewCommand(".view ca on");
-            main.RunScopeCommand(".scope tearoff brite br 5 5");
             Assert.True(scope.IsViewOpen("ca"));
-            Assert.Equal([ScopeButtonId.Range, ScopeButtonId.Brite], scope.Tearoffs.Select(t => t.Key.Id));
 
             main.RunScopeCommand(".scope pref load BASE");
 
             Assert.False(scope.IsViewOpen("ca"));
-            Assert.Equal([ScopeButtonId.Range], scope.Tearoffs.Select(t => t.Key.Id));
         }
         finally
         {
@@ -399,25 +533,20 @@ public class ScopePrefCommandTests : IDisposable
             UserPreferences prefs = main.Preferences;
             prefs.SetShowAtpa(true);
             int charSize = prefs.RadarDatablockFontSize == 16 ? 20 : 16;
-            main.RunScopeCommand($".scope template {ScopeTemplates.EuroScopeId}");
             main.RunScopeCommand($".scope db atpa {(prefs.ShowAtpa ? "off" : "on")}");
             main.RunScopeCommand($".scope db char {charSize}");
             main.RunScopeCommand(".scope pref saveas EURO-SET");
 
-            main.RunScopeCommand($".scope template {ScopeTemplates.StarsId}");
             main.RunScopeCommand(".scope db atpa on");
             main.RunScopeCommand(".scope db char 10");
-            bool euroScopeMode = prefs.EuroScopeMode;
             bool showAtpa = prefs.ShowAtpa;
             int fontSize = prefs.RadarDatablockFontSize;
             byte[] before = File.ReadAllBytes(UserPreferences.FilePath);
 
             main.RunScopeCommand(".scope pref load EURO-SET");
 
-            Assert.Equal(ScopeTemplates.EuroScopeId, scope.TemplateId);
             Assert.False(scope.DbSettings.Atpa);
             Assert.Equal(charSize, scope.DbSettings.CharSize);
-            Assert.Equal(euroScopeMode, prefs.EuroScopeMode);
             Assert.Equal(showAtpa, prefs.ShowAtpa);
             Assert.Equal(fontSize, prefs.RadarDatablockFontSize);
             Assert.Equal(before, File.ReadAllBytes(UserPreferences.FilePath));
@@ -450,17 +579,60 @@ public class ScopePrefCommandTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Load_AnUnknownTemplate_KeepsTheCurrentTemplate()
+    public async Task Load_ASetsTemplateId_IsIgnored()
     {
         (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
         try
         {
-            SaveBroken(main, set => set with { TemplateId = "nope" });
-            main.RunScopeCommand($".scope template {ScopeTemplates.EramId}");
+            SaveBroken(main, set => set with { Extra = RetiredTemplateId("nope") });
 
             main.RunScopeCommand(".scope pref load BAD");
 
+            // The seeded scope runs the ERAM profile (an ERAM sector), and the set was saved from it.
+            Assert.Equal(ScopeProfileKind.Eram, scope.ProfileKind);
             Assert.Equal(ScopeTemplates.EramId, scope.TemplateId);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Load_OfAnOldSetWithTemplateEuroScope_SwitchesToTheEuroScopeProfile()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
+        try
+        {
+            SaveBroken(main, set => set with { Kind = "stars", Extra = RetiredTemplateId("euroscope") });
+
+            main.RunScopeCommand(".scope pref load BAD");
+
+            Assert.Equal(ScopeProfileKind.EuroScope, main.ScopeProfile);
+            Assert.Equal(ScopeProfileKind.EuroScope, scope.ProfileKind);
+            Assert.Equal(ScopeTemplates.EuroScopeId, scope.TemplateId);
+            Assert.EndsWith("; Radar profile EUROSCOPE", main.StatusText);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task SaveAgain_DropsTheRetiredTemplateId()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
+        try
+        {
+            SaveBroken(main, set => set with { Extra = RetiredTemplateId("euroscope") });
+            main.RunScopeCommand(".scope pref load BAD");
+
+            main.RunScopeCommand(".scope pref save");
+
+            Assert.Equal(".scope pref save", main.StatusText);
+            Assert.Null(Store().FindSet("ZOA", "BAD")!.Extra?.GetValueOrDefault("templateId"));
+            Assert.DoesNotContain("templateId", File.ReadAllText(Path.Combine(_root, "prefsets", "ZOA.json")), StringComparison.Ordinal);
         }
         finally
         {
@@ -582,14 +754,14 @@ public class ScopePrefCommandTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Load_ASetHoldingANullTearoffAndViewPlace_AppliesTheRest()
+    public async Task Load_ASetHoldingANullViewPlace_AppliesTheRest()
     {
         (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
         try
         {
             main.RunScopeCommand(".scope pref saveas NULLS");
             ScopePrefSetStore store = Store();
-            store.SaveSet("ZOA", store.FindSet("ZOA", "NULLS")! with { RangeNm = 25, Tearoffs = [null!], ViewPlaces = [null!] });
+            store.SaveSet("ZOA", store.FindSet("ZOA", "NULLS")! with { RangeNm = 25, ViewPlaces = [null!] });
             main.RunScopeCommand(".scope range 100");
 
             main.RunScopeCommand(".scope pref load NULLS");
@@ -766,6 +938,9 @@ public class ScopePrefCommandTests : IDisposable
         ScopePrefSetStore store = Store();
         store.SaveSet("ZOA", change(store.FindSet("ZOA", "BAD")!));
     }
+
+    /// <summary>A set's unknown fields holding the retired <c>templateId</c> key with <paramref name="id"/>.</summary>
+    private static Dictionary<string, JsonElement> RetiredTemplateId(string id) => new() { ["templateId"] = JsonSerializer.SerializeToElement(id) };
 
     private static PositionDisplayConfigDto EramConfig() => new([], [], [], "C44", Sector44, 3, NoStarsDisplay: true);
 

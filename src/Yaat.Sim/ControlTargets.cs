@@ -229,7 +229,7 @@ public class ControlTargets
 
     public static void RestoreFrom(ControlTargetsDto dto, ControlTargets targets)
     {
-        targets.TargetTrueHeading = dto.TargetTrueHeadingDeg.HasValue ? new TrueHeading(dto.TargetTrueHeadingDeg.Value) : null;
+        targets.TargetTrueHeading = dto.TargetTrueHeadingDeg.HasValue ? TrueHeading.FromSnapshot(dto.TargetTrueHeadingDeg.Value) : null;
         targets.PreferredTurnDirection = dto.PreferredTurnDirection.HasValue ? (TurnDirection)dto.PreferredTurnDirection.Value : null;
         targets.TurnRateOverride = dto.TurnRateOverride;
         targets.TargetAltitude = dto.TargetAltitude;
@@ -277,6 +277,12 @@ public enum SpeedResumeKind
 
     /// <summary>DSR: the assignment ends and the procedure's published speeds are deleted.</summary>
     Deleted,
+
+    /// <summary>
+    /// DVXM's end, on the named fix: the assigned speed ends and the next published speed beyond the
+    /// fix governs, with no published speed crossed during the exception held as the ceiling.
+    /// </summary>
+    ExceptSpeed,
 }
 
 public class NavigationTarget
@@ -304,6 +310,13 @@ public class NavigationTarget
     public CifpAltitudeRestriction? AltitudeRestriction { get; set; }
     public CifpSpeedRestriction? SpeedRestriction { get; set; }
     public bool IsFlyOver { get; init; }
+
+    /// <summary>
+    /// True when the fix is sequenced as a fly-by whatever its course change. A phase's own synthetic lead-in point
+    /// shapes a turn the aircraft is meant to fly continuously rather than a fix a pilot flies over, so the
+    /// fly-over limit on the course change (<see cref="FlightPhysics.SequencingThreshold"/>) does not apply to it.
+    /// </summary>
+    public bool ForceFlyBy { get; init; }
 
     /// <summary>
     /// The direct to the cleared destination a pilot flies when its route ran out (<see cref="AircraftState.ClearedDestination"/>).
@@ -412,6 +425,7 @@ public class NavigationTarget
                 ? new SpeedRestrictionDto { Type = SpeedRestrictionDto.ToTypeCode(SpeedRestriction.Type), Speed = SpeedRestriction.SpeedKts }
                 : null,
             IsFlyOver = IsFlyOver,
+            ForceFlyBy = ForceFlyBy,
             IsClearanceLimitDirect = IsClearanceLimitDirect,
             ArrivalTrueCourse = ArrivalTrueCourse,
             RevertAltitude = RevertAltitude,
@@ -448,6 +462,7 @@ public class NavigationTarget
                 ? new CifpSpeedRestriction(dto.SpeedRestriction.Speed, SpeedRestrictionDto.FromTypeCode(dto.SpeedRestriction.Type))
                 : null,
             IsFlyOver = dto.IsFlyOver,
+            ForceFlyBy = dto.ForceFlyBy,
             IsClearanceLimitDirect = dto.IsClearanceLimitDirect,
             ArrivalTrueCourse = dto.ArrivalTrueCourse,
             RevertAltitude = dto.RevertAltitude,

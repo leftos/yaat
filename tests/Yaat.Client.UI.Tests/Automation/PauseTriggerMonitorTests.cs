@@ -35,6 +35,7 @@ public sealed class PauseTriggerMonitorTests
             Callsign = callsign,
             Message = message,
             PilotKind = pilotKind,
+            Voiced = false,
         };
 
     private static TerminalEntry PilotLine(string? pilotKind) =>

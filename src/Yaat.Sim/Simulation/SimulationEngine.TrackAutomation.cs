@@ -7,8 +7,8 @@ using Yaat.Sim.Simulation.Actions;
 
 namespace Yaat.Sim.Simulation;
 
-// The track-automation spine steps: the delayed-handoff queue in pre-physics, auto-accept, the point-out
-// timeout and the two autotrack passes in post-physics, plus the autotrack conditions a scenario or
+// The track-automation spine steps: the delayed-handoff queue in pre-physics, auto-accept, the solo point-out
+// approval and the two autotrack passes in post-physics, plus the autotrack conditions a scenario or
 // generator aircraft carries. They decide from engine state alone — the scenario's queue and delay, its ATC
 // roster and ARTCC config, the recorded CRC attendance and the consolidation hierarchy — so every run kind
 // reaches the same verdict.
@@ -82,7 +82,7 @@ public sealed partial class SimulationEngine
                 string? matchedAirportId = null;
                 foreach (string airportId in atcPos.Source.AutoTrackAirportIds)
                 {
-                    if (NavigationDatabase.Instance.AirportIdsMatchResolved(dep, airportId))
+                    if (NavigationDatabase.AirportIdsMatch(dep, airportId))
                     {
                         loaded.State.Track.Owner = atcPos.Owner;
                         spawnOwner = atcPos.Owner;
@@ -366,13 +366,14 @@ public sealed partial class SimulationEngine
 
         foreach (string airportId in atcPos.Source.AutoTrackAirportIds)
         {
-            if (!NavigationDatabase.Instance.AirportIdsMatchResolved(dep, airportId))
+            if (!NavigationDatabase.AirportIdsMatch(dep, airportId))
             {
                 continue;
             }
 
             ac.Track.Owner = atcPos.Owner;
             ScratchpadRuleEngine.Apply(ac, starsConfig);
+            RemoveOrDeferCoordination(ac);
             if (_logger.IsEnabled(LogLevel.Information))
             {
                 _logger.LogInformation(
@@ -490,10 +491,9 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        List<AircraftState> snapshot = World.GetSnapshot();
-
-        foreach (AircraftState ac in snapshot)
+        foreach (AircraftState ac in World.GetSnapshot())
         {
+            RemoveCoordinationAtFloorCrossing(ac);
             if (
                 ac.Track.Owner is not null
                 || FieldElevationResolver.IsBelowDisplayFloor(ac, NavigationDatabase.Instance)
@@ -503,47 +503,70 @@ public sealed partial class SimulationEngine
                 continue;
             }
 
-            string dep = ac.FlightPlan.Departure;
-            foreach (ResolvedAtcPosition atcPos in scenario.AtcPositions)
+            if (FindAutoTrackPosition(scenario, ac.FlightPlan.Departure) is { } match)
             {
-                if (atcPos.Source.AutoTrackAirportIds.Count == 0)
-                {
-                    continue;
-                }
+                AcquireOnStars(scenario, ac, match.Position, match.AirportId);
+            }
+        }
+    }
 
-                string? matchedAirportId = null;
-                foreach (string airportId in atcPos.Source.AutoTrackAirportIds)
-                {
-                    if (NavigationDatabase.Instance.AirportIdsMatchResolved(dep, airportId))
-                    {
-                        ac.Track.Owner = atcPos.Owner;
-                        matchedAirportId = airportId;
-                        break;
-                    }
-                }
+    /// <summary>
+    /// A departure acquired below the display floor kept its coordination items; once it is above the floor STARS
+    /// displays it, so the deferred removal runs and the mark clears, owned or not.
+    /// </summary>
+    private void RemoveCoordinationAtFloorCrossing(AircraftState ac)
+    {
+        if ((!ac.Track.RemoveCoordinationAtFloor) || FieldElevationResolver.IsBelowDisplayFloor(ac, NavigationDatabase.Instance))
+        {
+            return;
+        }
 
-                if (ac.Track.Owner is not null)
+        ac.Track.RemoveCoordinationAtFloor = false;
+        RemoveCoordinationOnRadarAcquisition(ac.Callsign);
+    }
+
+    /// <summary>The first roster position whose auto-track airports take <paramref name="departure"/>, with the airport that matched.</summary>
+    private static (ResolvedAtcPosition Position, string AirportId)? FindAutoTrackPosition(SimScenarioState scenario, string departure)
+    {
+        foreach (ResolvedAtcPosition atcPos in scenario.AtcPositions)
+        {
+            foreach (string airportId in atcPos.Source.AutoTrackAirportIds)
+            {
+                if (NavigationDatabase.AirportIdsMatch(departure, airportId))
                 {
-                    ScratchpadRuleEngine.Apply(ac, scenario.ArtccConfig?.GetStarsConfigForFacility(scenario.StudentPosition?.FacilityId ?? ""));
-                    if (_logger.IsEnabled(LogLevel.Information))
-                    {
-                        _logger.LogInformation(
-                            "[DeferredAutoTrack] {Callsign} appeared on STARS — owned by {Owner} (departure {Dep}, matched {Airport})",
-                            ac.Callsign,
-                            TrackEngine.FormatOwner(atcPos.Owner),
-                            dep,
-                            matchedAirportId
-                        );
-                    }
-                    EmitTerminal(
-                        "System",
-                        ac.Callsign,
-                        $"[AutoTrack] On STARS — owned by {TrackEngine.FormatOwner(atcPos.Owner)} (autoTrackAirportIds: {matchedAirportId})"
-                    );
-                    break;
+                    return (atcPos, airportId);
                 }
             }
         }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The deferred autotrack's acquisition: the position owns the departure that has just appeared on STARS, its
+    /// scratchpad rules apply, and the release rundown that got it there is over.
+    /// </summary>
+    private void AcquireOnStars(SimScenarioState scenario, AircraftState ac, ResolvedAtcPosition atcPos, string matchedAirportId)
+    {
+        ac.Track.Owner = atcPos.Owner;
+        ScratchpadRuleEngine.Apply(ac, scenario.ArtccConfig?.GetStarsConfigForFacility(scenario.StudentPosition?.FacilityId ?? ""));
+        if (_logger.IsEnabled(LogLevel.Information))
+        {
+            _logger.LogInformation(
+                "[DeferredAutoTrack] {Callsign} appeared on STARS — owned by {Owner} (departure {Dep}, matched {Airport})",
+                ac.Callsign,
+                TrackEngine.FormatOwner(atcPos.Owner),
+                ac.FlightPlan.Departure,
+                matchedAirportId
+            );
+        }
+
+        EmitTerminal(
+            "System",
+            ac.Callsign,
+            $"[AutoTrack] On STARS — owned by {TrackEngine.FormatOwner(atcPos.Owner)} (autoTrackAirportIds: {matchedAirportId})"
+        );
+        RemoveCoordinationOnRadarAcquisition(ac.Callsign);
     }
 
     /// <summary>
@@ -559,40 +582,64 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        List<AircraftState> snapshot = World.GetSnapshot();
-
-        foreach (AircraftState ac in snapshot)
+        foreach (AircraftState ac in World.GetSnapshot())
         {
-            if (ac.Track.Owner is not null)
+            if (FlightPlanCreatorToAcquire(ac) is { } creator)
             {
-                continue;
+                AcquireForFlightPlanCreator(scenario, ac, creator);
             }
-
-            TrackOwner? creator = ac.FlightPlan.CreatedByOwner;
-            if (creator is null)
-            {
-                continue;
-            }
-
-            if (ac.Transponder.AssignedCode == 0 || ac.Transponder.Code != ac.Transponder.AssignedCode)
-            {
-                continue;
-            }
-
-            ac.Track.Owner = creator;
-            ScratchpadRuleEngine.Apply(ac, scenario.ArtccConfig?.GetStarsConfigForFacility(scenario.StudentPosition?.FacilityId ?? ""));
-
-            if (_logger.IsEnabled(LogLevel.Information))
-            {
-                _logger.LogInformation(
-                    "[FlightPlanCreatorAutoTrack] {Callsign} squawking assigned code {Code:D4} — owned by {Owner} (FP creator)",
-                    ac.Callsign,
-                    ac.Transponder.Code,
-                    TrackEngine.FormatOwner(creator)
-                );
-            }
-            EmitTerminal("System", ac.Callsign, $"[AutoTrack] Squawking assigned code — owned by {TrackEngine.FormatOwner(creator)} (FP creator)");
         }
+    }
+
+    /// <summary>The creator of an untracked aircraft's flight plan once the pilot squawks the code it assigned, else null.</summary>
+    private static TrackOwner? FlightPlanCreatorToAcquire(AircraftState ac)
+    {
+        if ((ac.Track.Owner is not null) || (ac.FlightPlan.CreatedByOwner is not { } creator))
+        {
+            return null;
+        }
+
+        bool squawkingAssigned = (ac.Transponder.AssignedCode != 0) && (ac.Transponder.Code == ac.Transponder.AssignedCode);
+        return squawkingAssigned ? creator : null;
+    }
+
+    /// <summary>
+    /// The flight-plan-creator acquisition: the creator owns the track and its scratchpad rules apply. The release
+    /// rundown ends only once STARS displays the aircraft — above the display floor, as the deferred autotrack's
+    /// acquisition — since a departure squawking at the gate is not yet a radar acquisition. One acquired below the
+    /// floor is marked so the deferred pass removes its items when it climbs above it.
+    /// </summary>
+    private void AcquireForFlightPlanCreator(SimScenarioState scenario, AircraftState ac, TrackOwner creator)
+    {
+        ac.Track.Owner = creator;
+        ScratchpadRuleEngine.Apply(ac, scenario.ArtccConfig?.GetStarsConfigForFacility(scenario.StudentPosition?.FacilityId ?? ""));
+
+        if (_logger.IsEnabled(LogLevel.Information))
+        {
+            _logger.LogInformation(
+                "[FlightPlanCreatorAutoTrack] {Callsign} squawking assigned code {Code:D4} — owned by {Owner} (FP creator)",
+                ac.Callsign,
+                ac.Transponder.Code,
+                TrackEngine.FormatOwner(creator)
+            );
+        }
+        EmitTerminal("System", ac.Callsign, $"[AutoTrack] Squawking assigned code — owned by {TrackEngine.FormatOwner(creator)} (FP creator)");
+        RemoveOrDeferCoordination(ac);
+    }
+
+    /// <summary>
+    /// The coordination removal of an acquisition: at once when STARS displays the aircraft, else marked for the
+    /// deferred pass to run once it is above the display floor.
+    /// </summary>
+    private void RemoveOrDeferCoordination(AircraftState ac)
+    {
+        if (FieldElevationResolver.IsBelowDisplayFloor(ac, NavigationDatabase.Instance))
+        {
+            ac.Track.RemoveCoordinationAtFloor = true;
+            return;
+        }
+
+        RemoveCoordinationOnRadarAcquisition(ac.Callsign);
     }
 
     internal void TickDelayedHandoffs()
@@ -663,27 +710,20 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Withdraws a pointout addressed to a simulated/unattended position that has sat unanswered for
-    /// <see cref="SimScenarioState.PointoutNoActionSeconds"/>, and tells the sender to coordinate verbally.
-    /// 7110.65 §5-4-7.a.1.(a): when the receiving controller takes no action, revert to verbal procedures — a
-    /// non-response is not approval, so nothing acknowledges the pointout on the absent controller's behalf. That
-    /// sub-paragraph is en route; terminal automated approval (§5-4-7.a.1.(b)) still requires a facility directive and
-    /// the receiving controller's own system response, so silence is not approval there either.
-    /// A pointout to an attended CRC position, or in solo mode to the student's own position, is left pending:
-    /// there is a receiving controller and they are the one who must act.
+    /// Approves a point-out a solo student files to a simulated position after the auto-accept delay, since nobody
+    /// else is in the room to answer it. In a non-solo room a point-out to a position nobody is working stays pending
+    /// with no timeout, as on a real STARS display: the RPO answers it by hand (<c>OK</c> / <c>UN</c>). A point-out to
+    /// an attended CRC position, or in solo mode to the student's own position, is left pending — there is a receiving
+    /// controller and they are the one who must act.
     /// </summary>
-    internal void TickPointoutTimeout()
+    internal void TickSoloPointoutApproval()
     {
-        if (Scenario is not { } scenario)
+        if ((Scenario is not { } scenario) || (!scenario.SoloTrainingMode))
         {
             return;
         }
 
-        bool soloMode = scenario.SoloTrainingMode;
-        if (!soloMode && scenario.AutoAcceptDelay <= TimeSpan.Zero)
-        {
-            return;
-        }
+        double effectiveDelaySeconds = scenario.EffectiveAutoAcceptDelaySeconds;
 
         foreach (AircraftState aircraft in World.GetSnapshot())
         {
@@ -692,42 +732,75 @@ public sealed partial class SimulationEngine
                 continue;
             }
 
-            if (Attendance.IsTcpControlledByCrc(pointout.Recipient, scenario, ConsolidationState))
+            bool recipientAttended = Attendance.IsTcpControlledByCrc(pointout.Recipient, scenario, ConsolidationState);
+            if (!IsSoloApprovalDue(pointout, scenario, effectiveDelaySeconds, recipientAttended))
             {
                 continue;
             }
 
-            if (soloMode && IsStudentRecipient(pointout.Recipient, scenario))
-            {
-                continue;
-            }
-
-            if (scenario.ElapsedSeconds - pointout.InitiatedAt.Value < SimScenarioState.PointoutNoActionSeconds)
-            {
-                continue;
-            }
-
-            CommandResult result = TrackEngine.HandleRetractPointout(aircraft);
+            CommandResult result = TrackEngine.HandleAcknowledge(aircraft);
             if (result.Success)
             {
-                EmitTerminal(
-                    "System",
-                    aircraft.Callsign,
-                    $"[Pointout] {pointout.Sender} → {pointout.Recipient}: no action taken — point-out withdrawn, "
-                        + "coordinate verbally before entering their airspace"
-                );
+                EmitTerminal("System", aircraft.Callsign, $"[AutoAck] Pointout approved by {pointout.Recipient}");
                 if (_logger.IsEnabled(LogLevel.Information))
                 {
                     _logger.LogInformation(
-                        "Point-out withdrawn (no action): {Callsign} {Sender}→{Recipient} at t={T}s",
+                        "Auto-approved pointout: {Callsign} to {Recipient} at t={T}s",
                         aircraft.Callsign,
-                        pointout.Sender,
                         pointout.Recipient,
                         scenario.ElapsedSeconds
                     );
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Whether a pending point-out is one the solo room answers on the simulated position's behalf: the recipient is
+    /// neither CRC-attended nor the student's own position, and the auto-accept delay has run since it was filed.
+    /// </summary>
+    private static bool IsSoloApprovalDue(StarsPointout pointout, SimScenarioState scenario, double delaySeconds, bool recipientAttended)
+    {
+        return (!recipientAttended)
+            && (!IsStudentRecipient(pointout.Recipient, scenario))
+            && (scenario.ElapsedSeconds - pointout.InitiatedAt!.Value >= delaySeconds);
+    }
+
+    /// <summary>
+    /// The tail every successful track dispatch runs beyond the track itself, on every path into
+    /// <see cref="TrackEngine.Dispatch"/> (the command arm, an immediate all-track preset, a triggered queue block): a
+    /// point-out that has just been filed is announced to the instructor when nobody works its recipient.
+    /// </summary>
+    internal void AfterTrackDispatch(ParsedCommand command, AircraftState aircraft, SimScenarioState scenario)
+    {
+        if ((command is PointOutCommand) && (aircraft.Track.Pointout is { IsPending: true } pointout))
+        {
+            AnnounceUnansweredPointout(aircraft, pointout, scenario);
+        }
+    }
+
+    /// <summary>
+    /// Tells the instructor a non-solo room's point-out to a position nobody is working is waiting for an answer: the
+    /// RPO works that position from the client, nothing else announces the point-out, and it now stays pending until
+    /// they answer it (<c>OK</c> / <c>UN</c>). A solo room's simulated approval (<see cref="TickSoloPointoutApproval"/>),
+    /// an attended CRC recipient and the student as recipient all have a controller who acts, so they stay silent.
+    /// </summary>
+    private void AnnounceUnansweredPointout(AircraftState aircraft, StarsPointout pointout, SimScenarioState scenario)
+    {
+        if (
+            scenario.SoloTrainingMode
+            || Attendance.IsTcpControlledByCrc(pointout.Recipient, scenario, ConsolidationState)
+            || IsStudentRecipient(pointout.Recipient, scenario)
+        )
+        {
+            return;
+        }
+
+        EmitTerminal(
+            "System",
+            aircraft.Callsign,
+            $"[Pointout] {pointout.Sender} → {pointout.Recipient}: {aircraft.Callsign} awaits OK or UN (nobody works {pointout.Recipient})"
+        );
     }
 
     /// <summary>

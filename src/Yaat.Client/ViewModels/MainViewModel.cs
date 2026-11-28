@@ -54,7 +54,7 @@ public partial class MainViewModel : ObservableObject
     private readonly TowerCabImageService _towerCabImageService = new();
     private TowerCabAirportImagerySource? _airportEditorImagery;
     private readonly TowerCabMapDownloader _towerCabMapDownloader = new(http: null, cacheRoot: null);
-    private readonly PilotSpeechAlertService _pilotSpeechAlerts;
+    private readonly SoundCueService _soundCues;
     private readonly PilotVoiceService _pilotVoice;
 
     // Speech recognition pipeline. All services are lazy/opt-in: they only touch real resources
@@ -1903,7 +1903,7 @@ public partial class MainViewModel : ObservableObject
         _isSpeechEnabled = _preferences.SpeechEnabled;
         _sessionSoloTrainingMode = _preferences.SoloTrainingMode;
         SeedSessionSoloAdvisorySettings();
-        _pilotSpeechAlerts = new PilotSpeechAlertService(_preferences);
+        _soundCues = SoundCueService.CreateDefault(_preferences);
         _pilotVoice = new PilotVoiceService(_preferences);
 
         // Speech pipeline wiring. The order here matters: LlmService must exist before
@@ -2092,6 +2092,7 @@ public partial class MainViewModel : ObservableObject
         _connection.BookmarksChanged += OnBookmarksChanged;
         _connection.ConflictAlertsChanged += OnConflictAlertsChanged;
         _connection.EramCrrGroupsChanged += OnEramCrrGroupsChanged;
+        _connection.CoordinationListsChanged += OnCoordinationListsChanged;
         _connection.AtpaResultsChanged += OnAtpaResultsChanged;
         _connection.PositionDisplayChanged += OnPositionDisplayChanged;
         _connection.ScenarioLoaded += OnScenarioLoaded;

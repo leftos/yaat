@@ -1203,7 +1203,13 @@ public static class CommandRegistry
                 CommandDimension.None,
                 true,
                 ["HFROFF"],
-                [O(null, [R("airport", "airport ID")], "Disarm hold-for-release (auto-releases anything still held)")]
+                [
+                    O(
+                        null,
+                        [R("airport", "airport ID"), Opt("minutes", "1-30: release one every N minutes until back on schedule")],
+                        "Disarm hold-for-release (releases what is held; later departures keep their spacing)"
+                    ),
+                ]
             ),
             Cmd(
                 ActiveRunways,
@@ -1295,6 +1301,18 @@ public static class CommandRegistry
             ),
             Bare(FrequencyChangeApproved, "Frequency Change Approved", "Track Operations", CommandDimension.None, false, ["FCA"]),
             Bare(ClearedBravoAirspace, "Cleared Bravo Airspace", "Track Operations", CommandDimension.None, false, ["CLBRV", "CBRV", "BRAVO"]),
+            Cmd(
+                RemainOutsideBravo,
+                "Remain Outside Bravo",
+                "Track Operations",
+                CommandDimension.None,
+                false,
+                ["RMOB"],
+                [
+                    O(null, [], "Remain outside Bravo airspace"),
+                    O("Minutes", [R("minutes", "minutes until clearance can be expected, 1 to 60")], "Remain outside, expect clearance in N minutes"),
+                ]
+            ),
             Bare(
                 AcknowledgePilotContact,
                 "Acknowledge Pilot Contact",
@@ -2335,6 +2353,24 @@ public static class CommandRegistry
                 [
                     O(null, [], "Resume STAR altitude constraints"),
                     O("Altitude", [R("altitude", "altitude in hundreds")], "Descend via except maintain altitude"),
+                ]
+            ),
+            Cmd(
+                DescendViaExceptSpeed,
+                "Descend Via Except Speed",
+                "Approach",
+                CommandDimension.Lateral | CommandDimension.Vertical | CommandDimension.Speed,
+                false,
+                ["DVXM"],
+                [
+                    O("Speed until fix", [R("speed", "knots IAS"), R("fix", "fix name")], "Descend via STAR, except maintain speed until fix"),
+                    O("Speed", [R("speed", "knots IAS")], "Descend via STAR, except maintain speed until ATC changes it"),
+                    O(
+                        "Mach until fix",
+                        [R("mach", "M.XX mach number, at or above FL240"), R("fix", "fix name")],
+                        "Descend via STAR, except maintain Mach until fix"
+                    ),
+                    O("Mach", [R("mach", "M.XX mach number, at or above FL240")], "Descend via STAR, except maintain Mach until ATC changes it"),
                 ]
             ),
             Cmd(

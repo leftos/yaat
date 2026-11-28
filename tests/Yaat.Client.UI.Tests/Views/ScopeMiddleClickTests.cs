@@ -31,7 +31,8 @@ public class ScopeMiddleClickTests
     )
     {
         MainViewModel main = await ScopeTestFixture.MainAsync();
-        var scope = new ScopeViewModel(main, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot) { TemplateId = templateId };
+        var scope = new ScopeViewModel(main, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot);
+        Helpers.ScopeTestFixture.PickLook(main, templateId);
         main.OpenScope = scope;
         var view = new ScopeView { DataContext = scope };
         var window = new Window
@@ -165,6 +166,7 @@ public class ScopeMiddleClickTests
                 eramSends.Add(dto);
                 return Task.FromResult(new ScopeEramEntryResultDto(true, ["ACCEPT"], null));
             };
+            eram.Owner = "OAK_36_CTR";
             eram.OwnerSectorCode = "C36";
             AircraftModel stars = AddAt(scope.Main, view.Canvas, "AAL1", 600f, 300f);
             stars.OwnerSectorCode = "1A";
@@ -197,6 +199,7 @@ public class ScopeMiddleClickTests
                 eramSends.Add(dto);
                 return Task.FromResult(new ScopeEramEntryResultDto(true, ["ACCEPT"], null));
             };
+            eram.Owner = "OAK_36_CTR";
             eram.OwnerSectorCode = "C36";
             AircraftModel stars = AddAt(scope.Main, view.Canvas, "AAL1", 600f, 300f);
             stars.OwnerSectorCode = "1A";
@@ -229,6 +232,35 @@ public class ScopeMiddleClickTests
                 return Task.FromResult(new ScopeEramEntryResultDto(true, ["ACCEPT"], null));
             };
             stars.OwnerSectorCode = "1A";
+            Dispatcher.UIThread.RunJobs();
+
+            ClickField(window, view.Canvas, ScopeFieldSlot.Callsign, MouseButton.Middle, "UAL238");
+
+            Assert.Contains("UAL238", scope.DataBlockState.HighlightedCallsigns);
+            Assert.Equal("QQ 250", scope.EntryText);
+            Assert.Empty(eramSends);
+            Assert.Null(scope.LastSentEntryText);
+        }
+        finally
+        {
+            CloseWindow(window, view);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task OnMixed_AMiddleClickOnAnUnownedTrackAt40Nm_TogglesItsHighlight_AndSendsNothing()
+    {
+        (ScopeViewModel scope, ScopeView view, Window window, _) = await ShowAsync(ScopeTemplates.MixedId, "QQ 250");
+        try
+        {
+            var eramSends = new List<ScopeEramEntryDto>();
+            scope.EramEntrySender = dto =>
+            {
+                eramSends.Add(dto);
+                return Task.FromResult(new ScopeEramEntryResultDto(true, ["ACCEPT"], null));
+            };
+            // Up to 120 NM Mixed draws an unowned track as STARS.
+            scope.RangeNm = 40;
             Dispatcher.UIThread.RunJobs();
 
             ClickField(window, view.Canvas, ScopeFieldSlot.Callsign, MouseButton.Middle, "UAL238");
@@ -849,6 +881,8 @@ public class ScopeMiddleClickTests
             var inColumn0 = new SKPoint((b.Block.Bounds.Left + b.DwellBox.Left) / 2f, bCallsign.MidY);
             SKPoint target = VciTarget(b);
             AddWithPointAt(scope, view.Canvas, b, inColumn0);
+            // Both blocks sit at one offset on purpose, so the column-0 point measured on b's block lands on DAL238's.
+            scope.DataBlockState.SetManualOffset("DAL238", b.BlockOffset);
             scope.ToggleDwellLock("DAL238");
             Dispatcher.UIThread.RunJobs();
 

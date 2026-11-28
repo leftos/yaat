@@ -1,5 +1,6 @@
 using System.Globalization;
 using SkiaSharp;
+using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.Views.Map;
@@ -99,6 +100,18 @@ namespace Yaat.Client.Views.Scope;
 /// The room's ERAM conflict pairs (<c>MainViewModel.EramConflictAlerts</c>), copied on the UI thread; null is none. A member
 /// <see cref="ScopeEramConflictGate"/> shows the viewer flashes its block when drawn with the ERAM template.
 /// </param>
+/// <param name="UnownedTemplateId">
+/// The template a track nobody owns draws with under <see cref="ScopeTemplates.MixedId"/> (the zoom band's
+/// <see cref="Profiles.ScopeZoomBand.Unowned"/>): <see cref="ScopeTemplates.StarsId"/> or <see cref="ScopeTemplates.EramId"/>.
+/// </param>
+/// <param name="RundownRows">
+/// The rows of the room's merged RUNDOWN list (<see cref="Scope.RundownRows.Build"/>), built on the UI thread; null is none. The
+/// frame lays them out from <see cref="RundownOrigin"/> (<see cref="ScopeRundownList"/>).
+/// </param>
+/// <param name="RundownOrigin">
+/// The top-left of the RUNDOWN title line's text box in canvas points, where the user dragged the list; null is
+/// <see cref="ScopeRundownList.DefaultOrigin"/>.
+/// </param>
 public sealed record ScopeFrameInput(
     IReadOnlyList<AircraftModel> Aircraft,
     AircraftModel? Selected,
@@ -131,8 +144,19 @@ public sealed record ScopeFrameInput(
     IReadOnlySet<string>? HiddenCallsigns = null,
     bool SyncLeaderDirection = false,
     IReadOnlyDictionary<string, SKPoint>? DeconflictOffsets = null,
-    IReadOnlyList<ConflictAlertDto>? EramConflicts = null
-);
+    IReadOnlyList<ConflictAlertDto>? EramConflicts = null,
+    ScopeTextMetrics? EramMetrics = null,
+    string UnownedTemplateId = ScopeTemplates.EramId,
+    IReadOnlyList<RundownRow>? RundownRows = null,
+    SKPoint? RundownOrigin = null
+)
+{
+    /// <summary>
+    /// The text metrics a track resolved to <paramref name="templateId"/> lays out with: <see cref="EramMetrics"/> (else
+    /// <see cref="Metrics"/>) for an ERAM-template track, <see cref="Metrics"/> for any other.
+    /// </summary>
+    public ScopeTextMetrics MetricsFor(string templateId) => (templateId == ScopeTemplates.EramId) ? (EramMetrics ?? Metrics) : Metrics;
+}
 
 /// <summary>
 /// One frame's conflict reads: the callsigns whose ERAM block flashes (<see cref="ScopeEramConflictGate.FlashingCallsigns"/>) and
@@ -223,6 +247,27 @@ public sealed record ScopeTrack(
     /// </summary>
     public SKPoint BlockOffset { get; init; }
 
+    /// <summary>
+    /// Whether the track draws in the ERAM look (it resolved to the ERAM template): its target glyph and track-position symbol
+    /// (<see cref="EramSymbols"/>) in place of the circle, its history as glyphs, its leader from 6 px out and its block in yellow.
+    /// </summary>
+    public bool EramLook { get; init; }
+
+    /// <summary>The target glyph and track-position symbol an ERAM-look track draws; empty for any other.</summary>
+    public EramSymbolState EramSymbols { get; init; }
+
+    /// <summary>
+    /// The target glyph of each <see cref="History"/> sample, oldest first, null for a sample drawn without one (taken while
+    /// coasting); null for a track not in the ERAM look.
+    /// </summary>
+    public IReadOnlyList<EramTargetGlyph?>? HistoryGlyphs { get; init; }
+
+    /// <summary>
+    /// The block's row pitch (baseline to baseline) for an ERAM-look track, where its full block's leader meets the third row
+    /// (<see cref="ScopeRenderer.LeaderEnd"/>); 0 for any other.
+    /// </summary>
+    public float EramRowPitch { get; init; }
+
     /// <summary>The text bounds inflated <see cref="DwellBoxInflatePx"/>; the hover hit-test and the emphasis both read it.</summary>
     public SKRect DwellBox
     {
@@ -273,6 +318,21 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
     private const int MvaAtBandFt = 100;
 
     /// <summary>
+    /// The template a track nobody owns draws with under <see cref="ScopeTemplates.MixedId"/>
+    /// (<see cref="ScopeFrameInput.UnownedTemplateId"/>).
+    /// </summary>
+    public string UnownedTemplateId { get; init; } = ScopeTemplates.EramId;
+
+    /// <summary>
+    /// The RUNDOWN overlay this frame draws at its origin (<see cref="ScopeFrameInput.RundownRows"/>,
+    /// <see cref="ScopeFrameInput.RundownOrigin"/>).
+    /// </summary>
+    public ScopeRundownList Rundown { get; init; } = ScopeRundownList.Empty;
+
+    /// <summary>The template <paramref name="ac"/> draws with in this frame (<see cref="ScopeOwnerKind.Resolve"/>).</summary>
+    public string TemplateIdOf(AircraftModel ac) => ScopeOwnerKind.Resolve(TemplateId, ac, UnownedTemplateId);
+
+    /// <summary>
     /// Lays every track out for this frame, reading the blink phase from <see cref="MapBlink"/> once so the whole frame
     /// shares one phase. Each block sits where <see cref="PlaceBlock"/> puts it; dwelled tracks come last, so they draw on top
     /// and hit-test first: the dwell-locked ones, then the hovered one.
@@ -309,15 +369,20 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
         tracks.AddRange(locked);
         tracks.AddRange(hovered);
         input.IntentPaths.Sweep();
-        return new ScopeFrame(input.TemplateId, tracks);
+        return new ScopeFrame(input.TemplateId, tracks)
+        {
+            UnownedTemplateId = input.UnownedTemplateId,
+            Rundown = ScopeRundownList.Layout(input.RundownRows ?? [], input.Metrics, flashOn, input.RundownOrigin ?? ScopeRundownList.DefaultOrigin),
+        };
     }
 
     /// <summary>
     /// The one place a track's block level is chosen: <see cref="ScopeBlockLevel.Ground"/> for a ground target
     /// (<see cref="IsGroundTarget"/>), dwelled or not; else <see cref="ScopeBlockLevel.Dwell"/> while it is
-    /// <paramref name="dwelled"/> (hovered, or <see cref="IsDwellLockedTrack"/>); else Full for the viewer's own track and for every track
-    /// when there is no viewer, and for a track a conflict pair forces Full (<see cref="IsForcedFullForConflict"/>); else the
-    /// others' level for the track's template (<see cref="OthersLevelFor"/>).
+    /// <paramref name="dwelled"/> (hovered, or <see cref="IsDwellLockedTrack"/>); else Full for the viewer's own track and for every
+    /// track when there is no viewer, and for a track a conflict pair forces Full (<see cref="IsForcedFullForConflict"/>) or, on a
+    /// STARS-template block, a pending point-out does (<see cref="IsForcedFullForPointout"/>), so its <c>PO</c> always shows; else
+    /// the others' level for the track's template (<see cref="OthersLevelFor"/>).
     /// </summary>
     private static ScopeBlockLevel LevelFor(AircraftModel ac, string templateId, ScopeFrameInput input, bool dwelled, bool inEramConflict)
     {
@@ -332,13 +397,25 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
         }
 
         ScopeViewer viewer = input.Display.Viewer;
-        if (IsOwnTrack(ac, viewer) || IsForcedFullForConflict(ac, templateId, input.Alerts, inEramConflict))
+        if (
+            IsOwnTrack(ac, viewer)
+            || IsForcedFullForConflict(ac, templateId, input.Alerts, inEramConflict)
+            || IsForcedFullForPointout(ac, templateId)
+        )
         {
             return ScopeBlockLevel.Full;
         }
 
         return OthersLevelFor(templateId, input.OthersLevel);
     }
+
+    /// <summary>
+    /// Whether a pending point-out (<see cref="AircraftCommandApplicability.HasPendingPointout"/>) draws <paramref name="ac"/>'s
+    /// block Full, so the block's steady yellow always carries its <c>PO</c>: only on a block drawn with the STARS template. An ERAM
+    /// or EuroScope block shows no mark and keeps its others' level.
+    /// </summary>
+    private static bool IsForcedFullForPointout(AircraftModel ac, string templateId) =>
+        (templateId == ScopeTemplates.StarsId) && AircraftCommandApplicability.HasPendingPointout(ac);
 
     /// <summary>
     /// Whether a conflict draws <paramref name="ac"/>'s block Full, so its CA field or whole-block flash shows, while conflict
@@ -420,7 +497,7 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
     )
     {
         bool isSelected = ReferenceEquals(ac, input.Selected);
-        string templateId = ScopeOwnerKind.Resolve(input.TemplateId, ac);
+        string templateId = ScopeOwnerKind.Resolve(input.TemplateId, ac, input.UnownedTemplateId);
         AircraftModel? atpaLead = Peer(byCallsign, ac.AtpaLeadCallsign);
         bool hidden = IsBlockHidden(input, ac, isSelected);
         bool locked = IsDwellLockedTrack(ac, templateId, input);
@@ -442,9 +519,10 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
             InEramConflict: inEramConflict
         );
         TrackPresentation presentation = TrackPresenter.Present(presenterInput);
-        ScopeBlockLayout atOrigin = DatablockTemplate.Layout(presentation, input.Metrics);
+        ScopeBlockLayout atOrigin = DatablockTemplate.Layout(presentation, input.MetricsFor(templateId));
         (float sx, float sy) = input.Viewport.LatLonToScreen(ac.Position.Lat, ac.Position.Lon);
-        (ScopeBlockLayout placed, SKPoint offset) = PlaceBlock(new ScopeBlockSeed(input, ac, atOrigin, new SKPoint(sx, sy), hidden, templateId));
+        var seed = new ScopeBlockSeed(input, ac, atOrigin, new SKPoint(sx, sy), hidden, templateId) { Level = presentation.Level };
+        (ScopeBlockLayout placed, SKPoint offset) = PlaceBlock(seed);
         if (!EramDwellLock.HasEramSector(input.Display.Viewer))
         {
             // With no viewer ERAM sector the VCI can never light, so its cell takes no hover.
@@ -453,7 +531,7 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
                 VciCell = null,
             };
         }
-        return new ScopeTrack(
+        var track = new ScopeTrack(
             ac,
             new SKPoint(sx, sy),
             placed,
@@ -471,7 +549,7 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
             presentation.ShowsLeader && !hidden,
             dwelled,
             IntentPathFor(ac, input, isSelected),
-            QueueBadgeFor(ac, input, sx, sy),
+            QueueBadgeFor(ac, templateId, input, sx, sy),
             CheckInTagFor(ac, input)
         )
         {
@@ -480,8 +558,32 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
             BlockOffset = offset,
             CrrReadout =
                 (!hidden) && (CrrReadoutFor(ac, templateId, presentation.Level, input) is { } crr)
-                    ? ScopeCrrReadout.Place(crr, new SKPoint(sx, sy), offset, input.Metrics)
+                    ? ScopeCrrReadout.Place(crr, new SKPoint(sx, sy), offset, input.MetricsFor(templateId))
                     : null,
+        };
+        return WithEramLook(track, templateId, input);
+    }
+
+    /// <summary>
+    /// <paramref name="track"/> in the ERAM look when it resolved to the ERAM template (<paramref name="templateId"/>): its glyph
+    /// and track symbol at its level, the glyph of each of its newest HIST history samples (<see cref="EramHistoryGlyphs"/>) and
+    /// its block's row pitch; else unchanged, its history record forgotten so a return to the ERAM template seeds afresh.
+    /// </summary>
+    private static ScopeTrack WithEramLook(ScopeTrack track, string templateId, ScopeFrameInput input)
+    {
+        if (templateId != ScopeTemplates.EramId)
+        {
+            EramHistoryGlyphs.Forget(track.Aircraft);
+            return track;
+        }
+
+        var symbols = EramSymbolState.Of(track.Aircraft, track.Level);
+        return track with
+        {
+            EramLook = true,
+            EramSymbols = symbols,
+            HistoryGlyphs = EramHistoryGlyphs.For(track.Aircraft, input.HistoryCount, symbols.Target),
+            EramRowPitch = input.MetricsFor(templateId).LineHeight,
         };
     }
 
@@ -499,9 +601,10 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
     /// <summary>
     /// The queued-commands badge of <paramref name="ac"/> while the lens queue draws (<see cref="ScopeFrameInput.LensQueue"/>)
     /// and the aircraft has a pending line (<see cref="ScopeQueueBadge.PendingLines"/>); else null. Its text box sits below-left
-    /// of the symbol at (<paramref name="sx"/>, <paramref name="sy"/>), measured with the frame's metrics.
+    /// of the symbol at (<paramref name="sx"/>, <paramref name="sy"/>), measured with the metrics of the track's kind
+    /// (<paramref name="templateId"/>), as its text draws in the track's font.
     /// </summary>
-    private static ScopeQueueBadgeView? QueueBadgeFor(AircraftModel ac, ScopeFrameInput input, float sx, float sy)
+    private static ScopeQueueBadgeView? QueueBadgeFor(AircraftModel ac, string templateId, ScopeFrameInput input, float sx, float sy)
     {
         if (!input.LensQueue)
         {
@@ -517,7 +620,8 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
         string text = lines.Count.ToString(CultureInfo.InvariantCulture);
         float right = sx - ScopeQueueBadge.SymbolGapPx;
         float top = sy + ScopeQueueBadge.SymbolGapPx;
-        var rect = new SKRect(right - input.Metrics.Measure(text), top, right, top + input.Metrics.Size);
+        ScopeTextMetrics metrics = input.MetricsFor(templateId);
+        var rect = new SKRect(right - metrics.Measure(text), top, right, top + metrics.Size);
         bool hovered = string.Equals(ac.Callsign, input.QueueHoveredCallsign, StringComparison.Ordinal);
         return new ScopeQueueBadgeView(lines.Count, lines, rect, hovered);
     }
@@ -829,7 +933,14 @@ public sealed record ScopeRenderSnapshot(
     IReadOnlyDictionary<int, SKRect> RblReadoutRects,
     ScopeMinSep? MinSep,
     ScopeOverlays? Overlays
-);
+)
+{
+    /// <summary>The Terminus strike STARS-owned tracks' text draws at when the STARS text is realistic; null draws it compact.</summary>
+    public int? StarsStrikePx { get; init; }
+
+    /// <summary>The Terminus strike ERAM-owned tracks' text draws at when the ERAM text is realistic; null draws it compact.</summary>
+    public int? EramStrikePx { get; init; }
+}
 
 /// <summary>The user-chosen colours a frame draws with; the render thread reads no preferences.</summary>
 /// <param name="AssignedToMe">The assignment tint, or null when it is off or its colour does not parse.</param>
@@ -924,6 +1035,25 @@ public sealed partial class ScopeRenderer : IDisposable
         PathEffect = ShadowSymbolDash,
     };
 
+    // The ERAM glyphs' 2 px strokes, a shadow's dashed, and their filled bars, all crisp as CRC's bitmap glyphs; coloured each draw.
+    // Outside the radar line style: the strokes scale with the canvas, as the 12 x 15 cell and the filled bars do.
+    private readonly SKPaint _glyphStrokePaint = new()
+    {
+        StrokeWidth = EramGlyphs.StrokeWidth,
+        Style = SKPaintStyle.Stroke,
+        IsAntialias = false,
+    };
+
+    private readonly SKPaint _shadowGlyphStrokePaint = new()
+    {
+        StrokeWidth = EramGlyphs.StrokeWidth,
+        Style = SKPaintStyle.Stroke,
+        IsAntialias = false,
+        PathEffect = ShadowSymbolDash,
+    };
+
+    private readonly SKPaint _glyphFillPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = false };
+
     private readonly SKPaint _leaderPaint = new()
     {
         Color = BlockColor,
@@ -975,7 +1105,8 @@ public sealed partial class ScopeRenderer : IDisposable
     // Antialiased, and outside the radar line style: its width comes from the font each draw.
     private readonly SKPaint _strikethroughPaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true };
 
-    // The ERAM climb/descend arrow, drawn as a path in its monospace cell; its width comes from the font each draw.
+    // The ERAM mark strokes under compact text: the arrow (realistic text draws the strike's own glyph) and the HSF, VCI
+    // and ≠ marks, drawn as paths in their monospace cells; the width comes from the font each draw.
     private readonly SKPaint _arrowPaint = new()
     {
         Style = SKPaintStyle.Stroke,
@@ -983,6 +1114,10 @@ public sealed partial class ScopeRenderer : IDisposable
         StrokeCap = SKStrokeCap.Round,
         StrokeJoin = SKStrokeJoin.Round,
     };
+
+    // The same marks under realistic text, on the pixel grid: no antialiasing, so every pixel is the block colour or empty as
+    // the Terminus bitmap glyphs beside them are; the width comes from the font each draw.
+    private readonly SKPaint _pixelMarkPaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };
 
     // The pilot lens's intent path: solid legs and diamonds, a dashed leader from
     // the symbol, dashed tails and open-ended shapes.
@@ -1077,9 +1212,10 @@ public sealed partial class ScopeRenderer : IDisposable
             DrawVector(canvas, track, snapshot.Brightness.Vector);
         }
 
-        SKFont font = FontFor(snapshot.FontSize);
+        // Each track's text, its CRR readout and its lens text draw in its owner kind's font (FontOf).
         foreach (ScopeTrack track in snapshot.Frame.Tracks)
         {
+            SKFont font = FontOf(track, snapshot);
             DrawTrack(canvas, track, font, snapshot.Palette, snapshot.Brightness);
             DrawCrrReadout(canvas, track, font, snapshot.Brightness);
         }
@@ -1088,13 +1224,13 @@ public sealed partial class ScopeRenderer : IDisposable
         foreach (ScopeTrack track in snapshot.Frame.Tracks)
         {
             DrawIntentPath(canvas, track, snapshot.Brightness.Lens);
-            DrawQueueBadge(canvas, track, font, snapshot.Brightness.Lens);
-            DrawCheckInTag(canvas, track, font, snapshot.Brightness.Lens);
+            DrawQueueBadge(canvas, track, FontOf(track, snapshot), snapshot.Brightness.Lens);
+            DrawCheckInTag(canvas, track, FontOf(track, snapshot), snapshot.Brightness.Lens);
         }
 
         foreach (ScopeTrack track in snapshot.Frame.Tracks)
         {
-            DrawQueueDetail(canvas, track, font, snapshot.Brightness.Lens);
+            DrawQueueDetail(canvas, track, FontOf(track, snapshot), snapshot.Brightness.Lens);
         }
 
         DrawRouteOverlay(canvas, snapshot, vp);
@@ -1106,11 +1242,33 @@ public sealed partial class ScopeRenderer : IDisposable
         _rangeBearingRenderer.Draw(canvas, vp, snapshot.RangeBearingLines, snapshot.PendingRangeBearingLine, snapshot.RblReadoutRects);
         _minSepRenderer.Draw(canvas, vp, snapshot.MinSep);
         DrawMapToolsOverlay(canvas, snapshot, vp);
+
+        // Over everything: the RUNDOWN list is screen-space text at the top-left.
+        DrawRundown(canvas, snapshot.Frame.Rundown, snapshot);
+    }
+
+    /// <summary>
+    /// Draws <paramref name="list"/>'s lines in the STARS track font, each in its colour with its baseline at its
+    /// <see cref="ScopeRundownLine.Baseline"/>.
+    /// </summary>
+    private void DrawRundown(SKCanvas canvas, ScopeRundownList list, ScopeRenderSnapshot snapshot)
+    {
+        if (list.Lines.Count == 0)
+        {
+            return;
+        }
+
+        SKFont font = (snapshot.StarsStrikePx is { } px) ? RealisticFont(px) : FontFor(snapshot.FontSize);
+        foreach (ScopeRundownLine line in list.Lines)
+        {
+            _textPaint.Color = line.Color;
+            DrawTextAt(canvas, line.Text, new SKPoint(line.Rect.Left, line.Baseline), font, _textPaint);
+        }
     }
 
     /// <summary>
     /// Draws <paramref name="track"/>'s history dots at HIST: the oldest faintest, the alpha
-    /// ramping to full at the newest. DWELL never lifts them.
+    /// ramping to full at the newest; an ERAM-look track's as glyphs (<see cref="DrawEramHistory"/>). DWELL never lifts them.
     /// </summary>
     private void DrawHistory(SKCanvas canvas, ScopeTrack track, int percent)
     {
@@ -1119,11 +1277,40 @@ public sealed partial class ScopeRenderer : IDisposable
             return;
         }
 
+        if (track.EramLook)
+        {
+            DrawEramHistory(canvas, dots, track.HistoryGlyphs, percent);
+            return;
+        }
+
         SKColor color = ScopeBrightness.Apply(HistoryColor, percent);
         for (int i = 0; i < dots.Count; i++)
         {
             _historyPaint.Color = color.WithAlpha((byte)(255 * (i + 1) / dots.Count));
             canvas.DrawCircle(dots[i].X, dots[i].Y, SymbolRadius / 2f, _historyPaint);
+        }
+    }
+
+    /// <summary>
+    /// Draws each ERAM history sample in <paramref name="dots"/> as the glyph its target had then (<paramref name="glyphs"/>), all
+    /// in the one dim history yellow at HIST with no alpha ramp; a sample with no glyph (taken while coasting) draws nothing.
+    /// </summary>
+    private void DrawEramHistory(SKCanvas canvas, IReadOnlyList<SKPoint> dots, IReadOnlyList<EramTargetGlyph?>? glyphs, int percent)
+    {
+        if (glyphs is null)
+        {
+            return;
+        }
+
+        SKColor color = ScopeBrightness.Apply(EramGlyphs.HistoryColor, percent);
+        _glyphStrokePaint.Color = color;
+        _glyphFillPaint.Color = color;
+        for (int i = 0; i < Math.Min(dots.Count, glyphs.Count); i++)
+        {
+            if (glyphs[i] is { } glyph)
+            {
+                EramGlyphs.Draw(canvas, EramGlyphs.ShapeOf(glyph), dots[i], _glyphStrokePaint, _glyphFillPaint);
+            }
         }
     }
 
@@ -1253,10 +1440,14 @@ public sealed partial class ScopeRenderer : IDisposable
         _selectedBorderPaint.Dispose();
         _dwellBoxPaint.Dispose();
         _historyPaint.Dispose();
+        _glyphStrokePaint.Dispose();
+        _shadowGlyphStrokePaint.Dispose();
+        _glyphFillPaint.Dispose();
         _vectorPaint.Dispose();
         _textPaint.Dispose();
         _strikethroughPaint.Dispose();
         _arrowPaint.Dispose();
+        _pixelMarkPaint.Dispose();
         _lensLinePaint.Dispose();
         _lensLeaderPaint.Dispose();
         _lensDashPaint.Dispose();
@@ -1268,6 +1459,7 @@ public sealed partial class ScopeRenderer : IDisposable
         _lensRestrictionFont.Dispose();
         _lensPath.Dispose();
         _font?.Dispose();
+        DisposeTextFonts();
         DisposeFeatures();
     }
 
@@ -1312,7 +1504,7 @@ public sealed partial class ScopeRenderer : IDisposable
 
         _lensTextPaint.Color = ScopeBrightness.Apply(LensColor, percent);
         string text = badge.Count.ToString(CultureInfo.InvariantCulture);
-        canvas.DrawText(text, badge.Rect.Left, badge.Rect.Bottom, SKTextAlign.Left, font, _lensTextPaint);
+        DrawTextAt(canvas, text, new SKPoint(badge.Rect.Left, badge.Rect.Bottom), font, _lensTextPaint);
     }
 
     /// <summary>
@@ -1328,7 +1520,7 @@ public sealed partial class ScopeRenderer : IDisposable
         }
 
         _textPaint.Color = ScopeBrightness.Apply(crr.Color, percent);
-        canvas.DrawText(crr.Text, crr.Rect.Left, crr.Rect.Bottom, SKTextAlign.Left, font, _textPaint);
+        DrawTextAt(canvas, crr.Text, new SKPoint(crr.Rect.Left, crr.Rect.Bottom), font, _textPaint);
     }
 
     /// <summary>
@@ -1345,7 +1537,7 @@ public sealed partial class ScopeRenderer : IDisposable
         _lensTextPaint.Color = ScopeBrightness.Apply(LensColor, percent);
         float left = track.Symbol.X + ScopeCheckIn.SymbolGapPx;
         float baseline = track.Symbol.Y + ScopeCheckIn.SymbolGapPx + font.Size;
-        canvas.DrawText(tag, left, baseline, SKTextAlign.Left, font, _lensTextPaint);
+        DrawTextAt(canvas, tag, new SKPoint(left, baseline), font, _lensTextPaint);
     }
 
     /// <summary>
@@ -1362,7 +1554,7 @@ public sealed partial class ScopeRenderer : IDisposable
         float width = 0f;
         foreach (string line in badge.Lines)
         {
-            width = Math.Max(width, font.MeasureText(line));
+            width = Math.Max(width, TextWidth(font, line));
         }
 
         float left = badge.Rect.Left;
@@ -1373,7 +1565,7 @@ public sealed partial class ScopeRenderer : IDisposable
         for (int i = 0; i < badge.Lines.Count; i++)
         {
             float baseline = top + QueueDetailPadPx + font.Size + (i * font.Spacing);
-            canvas.DrawText(badge.Lines[i], left + QueueDetailPadPx, baseline, SKTextAlign.Left, font, _lensTextPaint);
+            DrawTextAt(canvas, badge.Lines[i], new SKPoint(left + QueueDetailPadPx, baseline), font, _lensTextPaint);
         }
     }
 
@@ -1524,9 +1716,16 @@ public sealed partial class ScopeRenderer : IDisposable
     /// </summary>
     private void DrawTrack(SKCanvas canvas, ScopeTrack track, SKFont font, ScopePalette palette, ScopeBrightness brightness)
     {
-        SKPaint symbolPaint = SymbolPaintFor(track);
-        symbolPaint.Color = ScopeBrightness.Apply(SymbolColorOf(track, palette), Lifted(track, brightness.Targets, brightness.Dwell));
-        canvas.DrawCircle(track.Symbol.X, track.Symbol.Y, SymbolRadius, symbolPaint);
+        if (track.EramLook)
+        {
+            DrawEramSymbols(canvas, track, palette, brightness);
+        }
+        else
+        {
+            SKPaint symbolPaint = SymbolPaintFor(track);
+            symbolPaint.Color = ScopeBrightness.Apply(SymbolColorOf(track, palette), Lifted(track, brightness.Targets, brightness.Dwell));
+            canvas.DrawCircle(track.Symbol.X, track.Symbol.Y, SymbolRadius, symbolPaint);
+        }
 
         if (track.IsSelected)
         {
@@ -1541,12 +1740,7 @@ public sealed partial class ScopeRenderer : IDisposable
             canvas.DrawRect(track.DwellBox, _dwellBoxPaint);
         }
 
-        if (track.ShowsLeader)
-        {
-            _leaderPaint.Color = blockColor;
-            canvas.DrawLine(track.Symbol, LeaderEnd(track), _leaderPaint);
-        }
-
+        DrawLeader(canvas, track, blockColor);
         foreach (FieldRect field in track.Block.Fields)
         {
             if (field.Text.Length > 0)
@@ -1554,6 +1748,43 @@ public sealed partial class ScopeRenderer : IDisposable
                 int percent = Lifted(track, FieldPercent(field, brightness), brightness.Dwell);
                 DrawField(canvas, field, font, ScopeBrightness.Apply(ColorFor(field.Token, rawBlockColor), percent));
             }
+        }
+    }
+
+    /// <summary>
+    /// Draws <paramref name="track"/>'s leader in <paramref name="color"/> when its block shows one: from the symbol, or for an
+    /// ERAM-look track from <see cref="EramLeaderStart"/> (none when the block is too close), to <see cref="LeaderEnd"/>.
+    /// </summary>
+    private void DrawLeader(SKCanvas canvas, ScopeTrack track, SKColor color)
+    {
+        SKPoint? leaderStart = track.EramLook ? EramLeaderStart(track) : track.Symbol;
+        bool drawsLeader = track.ShowsLeader && (leaderStart is not null);
+        if (drawsLeader)
+        {
+            _leaderPaint.Color = color;
+            canvas.DrawLine(leaderStart.GetValueOrDefault(), LeaderEnd(track), _leaderPaint);
+        }
+    }
+
+    /// <summary>
+    /// Draws an ERAM-look track's track-position symbol in FDB yellow at FDB, then its target glyph over it in its symbol colour
+    /// (<see cref="SymbolColorOf"/>) at TARGETS, each lifted by DWELL when dwelled; a shadow's strokes draw dashed.
+    /// </summary>
+    private void DrawEramSymbols(SKCanvas canvas, ScopeTrack track, ScopePalette palette, ScopeBrightness brightness)
+    {
+        SKPaint stroke = track.IsShadow ? _shadowGlyphStrokePaint : _glyphStrokePaint;
+        if (track.EramSymbols.Track is { } symbol)
+        {
+            stroke.Color = ScopeBrightness.Apply(Stale(track, EramGlyphs.FdbColor), Lifted(track, brightness.Fdb, brightness.Dwell));
+            _glyphFillPaint.Color = stroke.Color;
+            EramGlyphs.Draw(canvas, EramGlyphs.ShapeOf(symbol), track.Symbol, stroke, _glyphFillPaint);
+        }
+
+        if (track.EramSymbols.Target is { } target)
+        {
+            stroke.Color = ScopeBrightness.Apply(SymbolColorOf(track, palette), Lifted(track, brightness.Targets, brightness.Dwell));
+            _glyphFillPaint.Color = stroke.Color;
+            EramGlyphs.Draw(canvas, EramGlyphs.ShapeOf(target), track.Symbol, stroke, _glyphFillPaint);
         }
     }
 
@@ -1600,7 +1831,7 @@ public sealed partial class ScopeRenderer : IDisposable
         {
             _textPaint.Color = color;
             // A field rect spans the font's ascent budget above its baseline, so the baseline is the rect's bottom.
-            canvas.DrawText(field.Text, field.Rect.Left, field.Rect.Bottom, SKTextAlign.Left, font, _textPaint);
+            DrawTextAt(canvas, field.Text, new SKPoint(field.Rect.Left, field.Rect.Bottom), font, _textPaint);
         }
 
         if (field.Style.HasFlag(ScopeFieldStyle.Strikethrough))
@@ -1608,25 +1839,25 @@ public sealed partial class ScopeRenderer : IDisposable
             DrawStrikethrough(canvas, field, font, color);
         }
 
+        float? pitch = GlyphPitchOf(font);
         if ((field.Style & (ScopeFieldStyle.ArrowUp | ScopeFieldStyle.ArrowDown)) != 0)
         {
-            bool up = field.Style.HasFlag(ScopeFieldStyle.ArrowUp);
-            DrawCellPath(canvas, field, font, color, cell => ArrowPath(field, font, cell, up));
+            DrawArrow(canvas, field, font, color, pitch);
         }
 
         if (field.Style.HasFlag(ScopeFieldStyle.HsfIndicator))
         {
-            DrawCellPath(canvas, field, font, color, cell => HsfPath(field, font, cell));
+            DrawCellPath(canvas, field, font, color, cell => HsfPath(field, font, cell, pitch));
         }
 
         if (field.Style.HasFlag(ScopeFieldStyle.Vci))
         {
-            DrawCellPath(canvas, field, font, color, cell => VciPath(field, font, cell));
+            DrawCellPath(canvas, field, font, color, cell => VciPath(field, font, cell, pitch));
         }
 
         if (field.Style.HasFlag(ScopeFieldStyle.AltitudeMismatch))
         {
-            DrawCellPath(canvas, field, font, color, cell => NotEqualPath(field, font, cell));
+            DrawCellPath(canvas, field, font, color, cell => NotEqualPath(field, font, cell, pitch));
         }
 
         if (field.Style.HasFlag(ScopeFieldStyle.CaInhibitMark))
@@ -1648,7 +1879,7 @@ public sealed partial class ScopeRenderer : IDisposable
             return;
         }
 
-        using SKPath path = CaInhibitPath(field, font, cell);
+        using SKPath path = CaInhibitPath(field, font, cell, GlyphPitchOf(font));
         _markFillPaint.Color = color;
         canvas.DrawPath(path, _markFillPaint);
     }
@@ -1657,9 +1888,9 @@ public sealed partial class ScopeRenderer : IDisposable
     /// The CA-inhibited triangle in cell <paramref name="cell"/> of <paramref name="field"/>: apex up, its base on the
     /// baseline, the cap height tall and eight tenths of the cell wide, centred in the cell.
     /// </summary>
-    internal static SKPath CaInhibitPath(FieldRect field, SKFont font, int cell)
+    internal static SKPath CaInhibitPath(FieldRect field, SKFont font, int cell, float? glyphPitch)
     {
-        (float left, float width, float capHeight) = CellOf(field, font, cell);
+        (float left, float width, float capHeight) = CellOf(field, font, cell, glyphPitch);
         float bottom = field.Rect.Bottom;
         float x = left + (width / 2f);
         float half = width * 0.4f;
@@ -1674,7 +1905,8 @@ public sealed partial class ScopeRenderer : IDisposable
 
     /// <summary>
     /// Strokes the glyph <paramref name="buildPath"/> builds in the monospace cell <see cref="TrackPresenter.EramArrowCell"/>
-    /// holds in <paramref name="field"/>'s text (the arrow, the HSF indicator, the VCI); nothing when the text holds no cell.
+    /// holds in <paramref name="field"/>'s text (the arrow, the HSF indicator, the VCI, the ≠); nothing when the text holds no
+    /// cell. Realistic text draws it on the pixel grid in the field's colour; compact text keeps the antialiased stroke.
     /// </summary>
     private void DrawCellPath(SKCanvas canvas, FieldRect field, SKFont font, SKColor color, Func<int, SKPath> buildPath)
     {
@@ -1685,19 +1917,82 @@ public sealed partial class ScopeRenderer : IDisposable
         }
 
         using SKPath path = buildPath(cell);
+        if (GlyphPitchOf(font) is { } pitch)
+        {
+            var origin = new SKPoint(CellOf(field, font, cell, pitch).Left, field.Rect.Bottom);
+            DrawPixelCellPath(canvas, path, font, color, origin);
+            return;
+        }
+
         _arrowPaint.Color = color;
         _arrowPaint.StrokeWidth = MathF.Max(1f, font.Size / 10f);
         canvas.DrawPath(path, _arrowPaint);
     }
 
     /// <summary>
-    /// Where cell <paramref name="cell"/> of <paramref name="field"/> sits: its left edge, its width and the font's cap height
-    /// (seven tenths of the size when the font reports none).
+    /// Strokes <paramref name="path"/> as the realistic strike's own bitmaps draw beside it: no antialiasing, a whole-pixel
+    /// stroke, and its <paramref name="origin"/> snapped to whole pixels, so each pixel is the block colour or empty.
     /// </summary>
-    private static (float Left, float Width, float CapHeight) CellOf(FieldRect field, SKFont font, int cell) =>
+    private void DrawPixelCellPath(SKCanvas canvas, SKPath path, SKFont font, SKColor color, SKPoint origin)
+    {
+        _pixelMarkPaint.Color = color;
+        _pixelMarkPaint.StrokeWidth = MathF.Max(1f, SnapToPixel(font.Size / 10f));
+        int save = canvas.Save();
+        canvas.Translate(SnapToPixel(origin.X) - origin.X, SnapToPixel(origin.Y) - origin.Y);
+        canvas.DrawPath(path, _pixelMarkPaint);
+        canvas.RestoreToCount(save);
+    }
+
+    /// <summary>
+    /// <paramref name="value"/> snapped to the whole pixel Skia draws a glyph origin at: halves round away from zero.
+    /// </summary>
+    private static float SnapToPixel(float value) => MathF.Round(value, MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// Draws <paramref name="field"/>'s ERAM climb or descend arrow in <paramref name="color"/>: the realistic strike's own
+    /// glyph in the cell <see cref="TrackPresenter.EramArrowCell"/> holds (<paramref name="pitch"/> is the realistic glyph
+    /// pitch), or the stroked <see cref="ArrowPath"/> the compact font draws.
+    /// </summary>
+    private void DrawArrow(SKCanvas canvas, FieldRect field, SKFont font, SKColor color, float? pitch)
+    {
+        if (pitch is { } realisticPitch)
+        {
+            DrawArrowGlyph(canvas, field, font, color, realisticPitch);
+            return;
+        }
+
+        bool up = field.Style.HasFlag(ScopeFieldStyle.ArrowUp);
+        DrawCellPath(canvas, field, font, color, cell => ArrowPath(field, font, cell, up));
+    }
+
+    /// <summary>
+    /// Draws the ERAM climb or descend arrow as the realistic strike's own glyph (U+2191 or U+2193) in the cell
+    /// <see cref="TrackPresenter.EramArrowCell"/> holds in <paramref name="field"/>'s text, at that cell's origin
+    /// (<paramref name="pitch"/> apart) in the field's own font and paint, so it is the aliased bitmap beside the block's
+    /// other glyphs; nothing when the text holds no cell.
+    /// </summary>
+    private void DrawArrowGlyph(SKCanvas canvas, FieldRect field, SKFont font, SKColor color, float pitch)
+    {
+        int cell = field.Text.IndexOf(TrackPresenter.EramArrowCell, StringComparison.Ordinal);
+        if (cell < 0)
+        {
+            return;
+        }
+
+        _textPaint.Color = color;
+        string glyph = field.Style.HasFlag(ScopeFieldStyle.ArrowUp) ? "↑" : "↓";
+        DrawTextAt(canvas, glyph, new SKPoint(field.Rect.Left + (cell * pitch), field.Rect.Bottom), font, _textPaint);
+    }
+
+    /// <summary>
+    /// Where cell <paramref name="cell"/> of <paramref name="field"/> sits: its left edge, its width and the font's cap height
+    /// (seven tenths of the size when the font reports none). With <paramref name="glyphPitch"/> (realistic text) every width
+    /// is a whole number of glyph pitches, as the text draws; without it the font measures them.
+    /// </summary>
+    private static (float Left, float Width, float CapHeight) CellOf(FieldRect field, SKFont font, int cell, float? glyphPitch) =>
         (
-            field.Rect.Left + font.MeasureText(field.Text[..cell]),
-            font.MeasureText(TrackPresenter.EramArrowCell),
+            field.Rect.Left + (glyphPitch is { } before ? cell * before : font.MeasureText(field.Text[..cell])),
+            glyphPitch is { } pitch ? TrackPresenter.EramArrowCell.Length * pitch : font.MeasureText(TrackPresenter.EramArrowCell),
             font.Metrics.CapHeight > 0 ? font.Metrics.CapHeight : font.Size * 0.7f
         );
 
@@ -1705,9 +2000,9 @@ public sealed partial class ScopeRenderer : IDisposable
     /// The VCI path in cell <paramref name="cell"/> of <paramref name="field"/>: three concentric quarter arcs about the cell's
     /// bottom-left corner, opening up and right, the largest as wide as the cell or as tall as the cap height.
     /// </summary>
-    internal static SKPath VciPath(FieldRect field, SKFont font, int cell)
+    internal static SKPath VciPath(FieldRect field, SKFont font, int cell, float? glyphPitch)
     {
-        (float left, float width, float capHeight) = CellOf(field, font, cell);
+        (float left, float width, float capHeight) = CellOf(field, font, cell, glyphPitch);
         float radius = MathF.Min(width, capHeight) * 0.9f;
         float cx = left + (width * 0.05f);
         float cy = field.Rect.Bottom;
@@ -1725,9 +2020,9 @@ public sealed partial class ScopeRenderer : IDisposable
     /// The ↴ path in cell <paramref name="cell"/> of <paramref name="field"/>: a stroke rightwards a quarter of the cap height
     /// below the cap line, then down to the baseline, with a downward head at its foot.
     /// </summary>
-    internal static SKPath HsfPath(FieldRect field, SKFont font, int cell)
+    internal static SKPath HsfPath(FieldRect field, SKFont font, int cell, float? glyphPitch)
     {
-        (float left, float width, float capHeight) = CellOf(field, font, cell);
+        (float left, float width, float capHeight) = CellOf(field, font, cell, glyphPitch);
         float bottom = field.Rect.Bottom;
         float y = bottom - (capHeight * 0.75f);
         float x = left + (width * 0.65f);
@@ -1748,9 +2043,9 @@ public sealed partial class ScopeRenderer : IDisposable
     /// and 0.30 of the cap height above the baseline, the upper first, then a diagonal from 0.72 of the cell at 0.95 of the cap
     /// height down to 0.28 of the cell a twentieth of the cap height below the baseline.
     /// </summary>
-    internal static SKPath NotEqualPath(FieldRect field, SKFont font, int cell)
+    internal static SKPath NotEqualPath(FieldRect field, SKFont font, int cell, float? glyphPitch)
     {
-        (float left, float width, float capHeight) = CellOf(field, font, cell);
+        (float left, float width, float capHeight) = CellOf(field, font, cell, glyphPitch);
         float baseline = field.Rect.Bottom;
         float barLeft = left + (width * 0.12f);
         float barRight = left + (width * 0.88f);
@@ -1773,7 +2068,7 @@ public sealed partial class ScopeRenderer : IDisposable
     /// </summary>
     internal static SKPath ArrowPath(FieldRect field, SKFont font, int cell, bool up)
     {
-        (float left, float width, float capHeight) = CellOf(field, font, cell);
+        (float left, float width, float capHeight) = CellOf(field, font, cell, glyphPitch: null);
         float bottom = field.Rect.Bottom;
         float top = bottom - capHeight;
         float x = left + (width / 2f);
@@ -1803,15 +2098,15 @@ public sealed partial class ScopeRenderer : IDisposable
         int space = text.IndexOf(' ');
         string head = space < 0 ? text : text[..space];
         _textPaint.Color = color;
-        canvas.DrawText(head, x, baseline, SKTextAlign.Left, font, _textPaint);
+        DrawTextAt(canvas, head, new SKPoint(x, baseline), font, _textPaint);
         if (space < 0)
         {
             return;
         }
 
-        float headWidth = font.MeasureText(head);
+        float headWidth = TextWidth(font, head);
         _textPaint.Color = tailColor;
-        canvas.DrawText(text[space..], x + headWidth, baseline, SKTextAlign.Left, font, _textPaint);
+        DrawTextAt(canvas, text[space..], new SKPoint(x + headWidth, baseline), font, _textPaint);
     }
 
     /// <summary>A line across <paramref name="field"/> at the font's strikeout position (the ModeC strike).</summary>
@@ -1840,13 +2135,14 @@ public sealed partial class ScopeRenderer : IDisposable
     /// </summary>
     internal static SKColor BlockColorOf(ScopeTrack track, ScopePalette palette)
     {
-        SKColor color = ResolveBlockColor(track.BlockColor, palette);
+        SKColor color = track.EramLook ? ResolveEramBlockColor(track, palette) : ResolveBlockColor(track.BlockColor, palette);
         return track.IsDwelled ? color : Stale(track, color);
     }
 
     /// <summary>
-    /// The colour of <paramref name="track"/>'s symbol: the selected colour when selected, else its tint, else the symbol blue,
-    /// at the stale alpha when it coasts. The highlight and student colours leave the symbol alone.
+    /// The colour of <paramref name="track"/>'s symbol: the selected colour when selected, else its tint, else the symbol blue
+    /// (an ERAM-look track's target glyph: the target yellow), at the stale alpha when it coasts. The highlight and student colours
+    /// leave the symbol alone.
     /// </summary>
     internal static SKColor SymbolColorOf(ScopeTrack track, ScopePalette palette)
     {
@@ -1856,7 +2152,47 @@ public sealed partial class ScopeRenderer : IDisposable
             ScopeTintRole.AssignedToOther => palette.AssignedToOther,
             _ => null,
         };
-        return Stale(track, track.IsSelected ? palette.SelectedSymbol : (tint ?? SymbolColor));
+        SKColor plain = track.EramLook ? EramGlyphs.TargetColor : SymbolColor;
+        return Stale(track, track.IsSelected ? palette.SelectedSymbol : (tint ?? plain));
+    }
+
+    /// <summary>
+    /// An ERAM-look block's colour: the middle-click highlight, else the user's assignment tint when set, else ERAM yellow
+    /// (<see cref="EramDefaultBlockColor"/>); the student's ownership colours do not apply, as ERAM shows no ownership colour.
+    /// </summary>
+    private static SKColor ResolveEramBlockColor(ScopeTrack track, ScopePalette palette)
+    {
+        SKColor yellow = EramDefaultBlockColor(track.Level);
+        return track.BlockColor switch
+        {
+            ScopeBlockColor.Highlighted => HighlightColor,
+            ScopeBlockColor.AssignedToMe => palette.AssignedToMe ?? yellow,
+            ScopeBlockColor.AssignedToOther => palette.AssignedToOther ?? yellow,
+            _ => yellow,
+        };
+    }
+
+    /// <summary>The ERAM LDB yellow for a Limited or Partial block, the FDB yellow for any other.</summary>
+    private static SKColor EramDefaultBlockColor(ScopeBlockLevel level) =>
+        (level is ScopeBlockLevel.Limited or ScopeBlockLevel.Partial) ? EramGlyphs.LdbColor : EramGlyphs.FdbColor;
+
+    /// <summary>
+    /// Where an ERAM-look track's leader starts: <see cref="EramGlyphs.LeaderAnchorOffsetPx"/> out from the target toward
+    /// <see cref="LeaderEnd"/>; null when the block's edge is no farther than that, so no leader draws.
+    /// </summary>
+    internal static SKPoint? EramLeaderStart(ScopeTrack track)
+    {
+        SKPoint end = LeaderEnd(track);
+        float dx = end.X - track.Symbol.X;
+        float dy = end.Y - track.Symbol.Y;
+        float length = MathF.Sqrt((dx * dx) + (dy * dy));
+        if (length <= EramGlyphs.LeaderAnchorOffsetPx)
+        {
+            return null;
+        }
+
+        float k = EramGlyphs.LeaderAnchorOffsetPx / length;
+        return new SKPoint(track.Symbol.X + (dx * k), track.Symbol.Y + (dy * k));
     }
 
     /// <summary>The colour <paramref name="token"/> draws in; <see cref="ScopeColorToken.Default"/> takes <paramref name="block"/>.</summary>
@@ -1890,10 +2226,47 @@ public sealed partial class ScopeRenderer : IDisposable
     private static SKColor Stale(ScopeTrack track, SKColor color) => track.IsStale ? color.WithAlpha(StaleAlpha) : color;
 
     /// <summary>
-    /// Where <paramref name="track"/>'s leader meets its block: the nearest point of the text bounds, so column 0 never moves it
-    /// (CRC attaches the leader to the fields box).
+    /// Where <paramref name="track"/>'s leader ends: an ERAM-look full block's at <see cref="EramLeaderEnd"/>; any other block's at
+    /// the nearest point of the text bounds, so column 0 never moves it (CRC attaches the leader to the fields box).
     /// </summary>
-    internal static SKPoint LeaderEnd(ScopeTrack track) => ClampToBlockEdge(track.Symbol, track.Block.TextBounds);
+    internal static SKPoint LeaderEnd(ScopeTrack track) =>
+        (track.EramLook && (track.Level is ScopeBlockLevel.Full or ScopeBlockLevel.Dwell))
+            ? EramLeaderEnd(track)
+            : ClampToBlockEdge(track.Symbol, track.Block.TextBounds);
+
+    /// <summary>
+    /// Where an ERAM-look full block's leader ends, <see cref="EramGlyphs.BlockGapPx"/> off its text box so it never crosses it.
+    /// With the target outside the box's horizontal span widened by the gap (CRC's default to the east, or any block beside its
+    /// target), beside the box at its third row (<see cref="EramSideLeaderEnd"/>), which at the default is the mock's lane A2
+    /// end. With the target under or over the box (the N or S slot, a block dragged above or below), off the near edge
+    /// (<see cref="EramEdgeLeaderEnd"/>).
+    /// </summary>
+    private static SKPoint EramLeaderEnd(ScopeTrack track)
+    {
+        SKRect text = track.Block.TextBounds;
+        float x = track.Symbol.X;
+        bool beside = (x < text.Left - EramGlyphs.BlockGapPx) || (x > text.Right + EramGlyphs.BlockGapPx);
+        return beside ? EramSideLeaderEnd(track, text) : EramEdgeLeaderEnd(track.Symbol, text);
+    }
+
+    /// <summary>
+    /// The leader end beside <paramref name="text"/>: <see cref="EramGlyphs.BlockGapPx"/> off its left edge when its centre is
+    /// right of the target, else off its right, level with <see cref="EramGlyphs.LeaderRow"/> row pitches below its top (the
+    /// third row).
+    /// </summary>
+    private static SKPoint EramSideLeaderEnd(ScopeTrack track, SKRect text)
+    {
+        float x = (text.MidX >= track.Symbol.X) ? text.Left - EramGlyphs.BlockGapPx : text.Right + EramGlyphs.BlockGapPx;
+        return new SKPoint(x, text.Top + (EramGlyphs.LeaderRow * track.EramRowPitch));
+    }
+
+    /// <summary>
+    /// The leader end off <paramref name="text"/>'s near top or bottom edge: at the target's x clamped into the box's span,
+    /// <see cref="EramGlyphs.BlockGapPx"/> below the box when the target is below it, above when above; a target level with
+    /// the box keeps its own y, so the leader is too short to draw.
+    /// </summary>
+    private static SKPoint EramEdgeLeaderEnd(SKPoint symbol, SKRect text) =>
+        new(Math.Clamp(symbol.X, text.Left, text.Right), Math.Clamp(symbol.Y, text.Top - EramGlyphs.BlockGapPx, text.Bottom + EramGlyphs.BlockGapPx));
 
     /// <summary>The rect a selected track's border is drawn on: its text block, so column 0 never moves it.</summary>
     internal static SKRect SelectionBorder(ScopeTrack track) => track.Block.TextBounds;

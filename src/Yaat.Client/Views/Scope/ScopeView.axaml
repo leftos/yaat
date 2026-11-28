@@ -25,12 +25,16 @@
       Brightness="{Binding Brightness}"
       DbSettings="{Binding DbSettings}"
       OthersLevel="{Binding EffectiveBand.OthersLevel}"
+      UnownedTemplateId="{Binding EffectiveBand.Unowned}"
       VectorMinutes="{Binding EffectiveBand.VectorMin}"
       VectorOwnership="{Binding VectorOwnership}"
       HistoryCount="{Binding EffectiveBand.History}"
       LocalRings="{Binding LocalRings}"
       LocalPtlCallsigns="{Binding LocalPtlCallsigns}"
       CrrGroups="{Binding Main.CrrGroups}"
+      CoordinationLists="{Binding Main.CoordinationLists}"
+      ScenarioElapsedSeconds="{Binding Main.ScenarioElapsedSeconds}"
+      RundownOrigin="{Binding RundownOrigin, Mode=TwoWay}"
       EramConflicts="{Binding Main.EramConflictAlerts}"
       Lens="{Binding Lens}"
       LensPathCallsigns="{Binding LensPathCallsigns}"
@@ -43,7 +47,7 @@
     />
     <!-- The entry areas: drawn over the canvas, never hit. -->
     <scope:ScopeEntryLayer x:Name="EntryLayer" />
-    <!-- No background: its empty area passes clicks to the canvas; only its tear-offs are hit. -->
+    <!-- No background: its empty area passes clicks to the canvas; only its floating view cards are hit. -->
     <scope:ScopeTearoffLayer x:Name="TearoffLayer" TextElement.FontFamily="{StaticResource MonoFont}" TextElement.FontSize="12" />
   </Grid>
 </UserControl>

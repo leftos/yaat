@@ -82,6 +82,12 @@ public sealed class TerminalEntry
     public required string? PilotKind { get; init; }
 
     /// <summary>
+    /// True when the server also voices this line with a pilot transmission broadcast (see <c>TerminalBroadcastDto.Voiced</c>);
+    /// false on client-local lines and on recorded history.
+    /// </summary>
+    public required bool Voiced { get; init; }
+
+    /// <summary>
     /// True for a line rebuilt from a loaded recording's terminal history rather than added as it happened, so an
     /// automation wait on new terminal lines skips it.
     /// </summary>

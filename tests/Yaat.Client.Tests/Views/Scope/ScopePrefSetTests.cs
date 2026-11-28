@@ -22,14 +22,12 @@ public class ScopePrefSetTests
         Assert.Equal(set.RangeNm, loaded.RangeNm);
         Assert.Equal(set.CenterLat, loaded.CenterLat);
         Assert.Equal(set.CenterLon, loaded.CenterLon);
-        Assert.Equal(set.TemplateId, loaded.TemplateId);
         Assert.Equal(set.Brightness.Count, loaded.Brightness.Count);
         Assert.All(set.Brightness, pair => Assert.Equal(pair.Value, loaded.Brightness[pair.Key]));
         Assert.Equal(set.Db, loaded.Db);
         Assert.Equal(set.Maps, loaded.Maps);
         Assert.Equal(set.OpenViews, loaded.OpenViews);
         Assert.Equal(set.ViewPlaces, loaded.ViewPlaces);
-        Assert.Equal(set.Tearoffs, loaded.Tearoffs);
         Assert.Equal(set.Toolbar, loaded.Toolbar);
         Assert.Equal(set.Views, loaded.Views);
         Assert.Equal("eram", loaded.Kind);
@@ -39,6 +37,7 @@ public class ScopePrefSetTests
         Assert.Equal(2, loaded.PinHistory);
         Assert.Equal("all", loaded.VectorOwnership);
         Assert.True(loaded.Tdm);
+        Assert.True(loaded.BarHidden);
     }
 
     [Fact]
@@ -90,13 +89,11 @@ public class ScopePrefSetTests
                 "rangeNm",
                 "centerLat",
                 "centerLon",
-                "templateId",
                 "brightness",
                 "db",
                 "maps",
                 "openViews",
                 "viewPlaces",
-                "tearoffs",
                 "toolbar",
                 "views",
                 "kind",
@@ -106,6 +103,7 @@ public class ScopePrefSetTests
                 "pinRings",
                 "vectorOwnership",
                 "tdm",
+                "barHidden",
                 "lens",
                 "mapTools",
             ],
@@ -141,6 +139,68 @@ public class ScopePrefSetTests
     }
 
     [Fact]
+    public void OldFileWithTemplateId_StillLoads_AndTheFieldIsKeptInExtra()
+    {
+        ScopePrefSet loaded = JsonSerializer.Deserialize<ScopePrefSet>(OldSetJson("eram", "stars"), ScopePrefSet.JsonOptions)!;
+
+        Assert.Equal("SR-DAY", loaded.Name);
+        Assert.Equal("stars", loaded.Kind);
+        Assert.Equal("eram", loaded.Extra!["templateId"].GetString());
+    }
+
+    [Theory]
+    [InlineData("euroscope", "stars", "euroscope")]
+    [InlineData("euroscope", "eram", "euroscope")]
+    [InlineData("euroscope", "mixed", "euroscope")]
+    [InlineData("EUROSCOPE", "stars", "euroscope")]
+    [InlineData("stars", "eram", "eram")]
+    [InlineData("eram", "stars", "stars")]
+    [InlineData("mixed", "eram", "eram")]
+    [InlineData(null, "mixed", "mixed")]
+    public void ProfileKindToApply_IsEuroScope_ForAnOldEuroScopeTemplate(string? templateId, string kind, string expected)
+    {
+        ScopePrefSet loaded = JsonSerializer.Deserialize<ScopePrefSet>(OldSetJson(templateId, kind), ScopePrefSet.JsonOptions)!;
+
+        Assert.Equal(expected, loaded.ProfileKindToApply());
+    }
+
+    [Fact]
+    public void AnOldFilesTearoffs_LoadWithTheRestIntact_AndAResaveDropsThem()
+    {
+        const string json = """
+            {
+              "name": "SR-DAY",
+              "rangeNm": 37.5,
+              "centerLat": 37.5,
+              "centerLon": -122.5,
+              "templateId": "eram",
+              "db": { "line4": true, "hoverDwell": false, "atpa": true, "atpaAlertCones": true, "atpaMonitorCones": true,
+                      "eramCaRing": true, "charSize": 14 },
+              "maps": [3, 15],
+              "openViews": ["ssa"],
+              "tearoffs": [ { "button": "range", "corner": "tl", "dx": 10, "dy": 20 } ],
+              "toolbar": ["range", "pref"],
+              "kind": "stars",
+              "lens": { "enabled": false, "path": false, "queue": false, "checkIn": false },
+              "mapTools": { "mva": false, "lock": false, "rangeRing": null, "weather": null, "fixesAndMarkers": null },
+              "futureThing": 3
+            }
+            """;
+
+        ScopePrefSet loaded = JsonSerializer.Deserialize<ScopePrefSet>(json, ScopePrefSet.JsonOptions)!;
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(loaded, ScopePrefSet.JsonOptions));
+
+        Assert.Equal("SR-DAY", loaded.Name);
+        Assert.Equal(37.5, loaded.RangeNm);
+        Assert.Equal([3, 15], loaded.Maps);
+        Assert.Equal(["ssa"], loaded.OpenViews);
+        Assert.Equal(["range", "pref"], loaded.Toolbar);
+        Assert.Equal("stars", loaded.Kind);
+        Assert.False(document.RootElement.TryGetProperty("tearoffs", out _));
+        Assert.Equal(3, document.RootElement.GetProperty("futureThing").GetInt32());
+    }
+
+    [Fact]
     public void MissingCollections_LoadEmpty()
     {
         const string json = """
@@ -161,7 +221,6 @@ public class ScopePrefSetTests
         ScopePrefSet loaded = JsonSerializer.Deserialize<ScopePrefSet>(json, ScopePrefSet.JsonOptions)!;
 
         Assert.Empty(loaded.Maps);
-        Assert.Empty(loaded.Tearoffs);
         Assert.Empty(loaded.Brightness);
         Assert.Empty(loaded.OpenViews);
         Assert.Empty(loaded.ViewPlaces);
@@ -207,6 +266,38 @@ public class ScopePrefSetTests
         ScopePrefSet loaded = JsonSerializer.Deserialize<ScopePrefSet>(json, ScopePrefSet.JsonOptions)!;
 
         Assert.False(loaded.Tdm);
+    }
+
+    [Fact]
+    public void BarHidden_IsSavedAsBarHidden_AndRoundTrips()
+    {
+        ScopePrefSet set = FullSet() with { BarHidden = true };
+
+        string json = JsonSerializer.Serialize(set, ScopePrefSet.JsonOptions);
+
+        Assert.True(JsonDocument.Parse(json).RootElement.GetProperty("barHidden").GetBoolean());
+        Assert.True(RoundTrip(set).BarHidden);
+        Assert.False(RoundTrip(set with { BarHidden = false }).BarHidden);
+    }
+
+    [Fact]
+    public void MissingBarHidden_LoadsAsShown()
+    {
+        const string json = """
+            {
+              "name": "SR-DAY",
+              "templateId": "stars",
+              "db": { "line4": true, "hoverDwell": false, "atpa": true, "atpaAlertCones": true, "atpaMonitorCones": true,
+                      "eramCaRing": true, "charSize": 14 },
+              "kind": "stars",
+              "lens": { "enabled": false, "path": false, "queue": false, "checkIn": false },
+              "mapTools": { "mva": false, "lock": false, "rangeRing": null, "weather": null, "fixesAndMarkers": null }
+            }
+            """;
+
+        ScopePrefSet loaded = JsonSerializer.Deserialize<ScopePrefSet>(json, ScopePrefSet.JsonOptions)!;
+
+        Assert.False(loaded.BarHidden);
     }
 
     [Fact]
@@ -314,7 +405,6 @@ public class ScopePrefSetTests
             RangeNm = 37.5,
             CenterLat = 37.6173,
             CenterLon = -122.375,
-            TemplateId = "eram",
             Brightness = new Dictionary<string, int>
             {
                 ["mapa"] = 100,
@@ -325,7 +415,6 @@ public class ScopePrefSetTests
             Maps = [3, 15, 40],
             OpenViews = ["ssa", "ca"],
             ViewPlaces = [new ScopePrefView("ssa", null, 8, 8), new ScopePrefView("ca", "br", 410, 260)],
-            Tearoffs = [new ScopePrefTearoff("range", "tl", 10, 20), new ScopePrefTearoff("map15", "tr", -30, 40)],
             Toolbar = ["range", "map15", "pref"],
             Views = ["ssa", "ca"],
             Kind = "eram",
@@ -335,7 +424,25 @@ public class ScopePrefSetTests
             PinHistory = 2,
             VectorOwnership = "all",
             Tdm = true,
+            BarHidden = true,
         };
+
+    /// <summary>A file's set, with the retired <c>templateId</c> key holding <paramref name="templateId"/> unless it is null.</summary>
+    private static string OldSetJson(string? templateId, string kind)
+    {
+        string template = (templateId is null) ? "" : $"\"templateId\": \"{templateId}\",";
+        return $$"""
+            {
+              "name": "SR-DAY",
+              {{template}}
+              "db": { "line4": true, "hoverDwell": false, "atpa": true, "atpaAlertCones": true, "atpaMonitorCones": true,
+                      "eramCaRing": true, "charSize": 14 },
+              "kind": "{{kind}}",
+              "lens": { "enabled": false, "path": false, "queue": false, "checkIn": false },
+              "mapTools": { "mva": false, "lock": false, "rangeRing": null, "weather": null, "fixesAndMarkers": null }
+            }
+            """;
+    }
 
     private static ScopePrefSet RoundTrip(ScopePrefSet set) =>
         JsonSerializer.Deserialize<ScopePrefSet>(JsonSerializer.Serialize(set, ScopePrefSet.JsonOptions), ScopePrefSet.JsonOptions)!;

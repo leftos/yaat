@@ -221,7 +221,6 @@ public partial class SettingsViewModel
                 (vm, v) => vm.DepartureAutoDeleteDistanceNm = v is { } distanceNm ? (decimal)distanceNm : null
             ),
             Field("validateDctFixes", vm => vm.ValidateDctFixes, (vm, v) => vm.ValidateDctFixes = v),
-            Field("euroScopeMode", vm => vm.EuroScopeMode, (vm, v) => vm.EuroScopeMode = v),
             Field(
                 "scopeFieldMenuStyle",
                 vm => ((ScopeFieldMenuStyle)vm.SelectedScopeFieldMenuStyleIndex).ToString(),
@@ -249,7 +248,6 @@ public partial class SettingsViewModel
             ),
             Field("soloAdvisoryLiveCheck", vm => vm.SoloAdvisoryLiveCheck, (vm, v) => vm.SoloAdvisoryLiveCheck = v),
             Field("rpoShowPilotSpeech", vm => vm.RpoShowPilotSpeech, (vm, v) => vm.RpoShowPilotSpeech = v),
-            Field("rpoPilotSpeechAudibleAlert", vm => vm.RpoPilotSpeechAudibleAlert, (vm, v) => vm.RpoPilotSpeechAudibleAlert = v),
             Field("pilotVoiceEnabled", vm => vm.PilotVoiceEnabled, (vm, v) => vm.PilotVoiceEnabled = v),
             Field("pilotVoiceVolume", vm => vm.PilotVoiceVolume, (vm, v) => vm.PilotVoiceVolume = v),
             Field("pilotVoiceRadioFxEnabled", vm => vm.PilotVoiceRadioFxEnabled, (vm, v) => vm.PilotVoiceRadioFxEnabled = v),
@@ -314,6 +312,18 @@ public partial class SettingsViewModel
     private static (string Key, BundledField Field)[] DisplayFields() =>
         [
             Field("radarDatablockFontSize", vm => vm.RadarDatablockFontSize, (vm, v) => vm.RadarDatablockFontSize = v),
+            Field(
+                "starsScopeTextStyle",
+                vm => ((ScopeTextStyle)vm.SelectedStarsScopeTextStyleIndex).ToString(),
+                (vm, v) => vm.SelectedStarsScopeTextStyleIndex = (int)Enum.Parse<ScopeTextStyle>(v)
+            ),
+            Field("starsScopeTextSize", vm => vm.StarsScopeTextSize, (vm, v) => vm.StarsScopeTextSize = v),
+            Field(
+                "eramScopeTextStyle",
+                vm => ((ScopeTextStyle)vm.SelectedEramScopeTextStyleIndex).ToString(),
+                (vm, v) => vm.SelectedEramScopeTextStyleIndex = (int)Enum.Parse<ScopeTextStyle>(v)
+            ),
+            Field("eramScopeTextSize", vm => vm.EramScopeTextSize, (vm, v) => vm.EramScopeTextSize = v),
             Field("radarFlyoutFontSize", vm => vm.RadarFlyoutFontSize, (vm, v) => vm.RadarFlyoutFontSize = v),
             Field("groundDatablockFontSize", vm => vm.GroundDatablockFontSize, (vm, v) => vm.GroundDatablockFontSize = v),
             Field("groundLabelFontSize", vm => vm.GroundLabelFontSize, (vm, v) => vm.GroundLabelFontSize = v),
@@ -388,6 +398,11 @@ public partial class SettingsViewModel
             Field("terminalTdlsColor", vm => vm.TerminalTdlsColor, (vm, v) => vm.TerminalTdlsColor = v),
             Field("terminalStripColor", vm => vm.TerminalStripColor, (vm, v) => vm.TerminalStripColor = v),
             Field("clearTerminalOnScenarioLoad", vm => vm.ClearTerminalOnScenarioLoad, (vm, v) => vm.ClearTerminalOnScenarioLoad = v),
+            Field("soundCueSayEnabled", vm => vm.SoundCueSayEnabled, (vm, v) => vm.SoundCueSayEnabled = v),
+            Field("soundCueSaySound", vm => vm.SoundCueSaySoundId, (vm, v) => vm.StageSoundCueSound(SoundCue.Say, v)),
+            Field("soundCueWarningEnabled", vm => vm.SoundCueWarningEnabled, (vm, v) => vm.SoundCueWarningEnabled = v),
+            Field("soundCueWarningSound", vm => vm.SoundCueWarningSoundId, (vm, v) => vm.StageSoundCueSound(SoundCue.Warning, v)),
+            Field("soundCueVolume", vm => vm.SoundCueVolume, (vm, v) => vm.SoundCueVolume = v),
         ];
 
     /// <summary>How the window reads one bundled preference from its field, and writes its field from an imported value.</summary>

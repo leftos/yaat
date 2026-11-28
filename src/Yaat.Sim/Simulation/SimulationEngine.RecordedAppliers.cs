@@ -21,15 +21,17 @@ public sealed partial class SimulationEngine
     /// produced: a derivation that agrees with it changes nothing, and one that disagrees (a divergent world, a
     /// generator that has changed since) is replaced by the recorded aircraft with a <c>replay-fidelity</c> warning —
     /// the recording is the authority for what existed, the derivation for what the shared streams consumed.
+    /// <paramref name="checksNavaidCapability"/> refuses a typed spawn at a fix-radial-distance off a navaid that cannot
+    /// give it (<see cref="SpawnParser.Parse(string, bool)"/>).
     /// </summary>
-    public AddAircraftOutcome AddAircraft(string args, AircraftSnapshotDto? recorded)
+    public AddAircraftOutcome AddAircraft(string args, AircraftSnapshotDto? recorded, bool checksNavaidCapability)
     {
         if (Scenario is not { } scenario)
         {
             return AddAircraftOutcome.Refused("No active scenario");
         }
 
-        (SpawnRequest? request, string? parseError) = SpawnParser.Parse(args);
+        (SpawnRequest? request, string? parseError) = SpawnParser.Parse(args, checksNavaidCapability);
         if (request is null)
         {
             return AddAircraftOutcome.Refused(parseError);

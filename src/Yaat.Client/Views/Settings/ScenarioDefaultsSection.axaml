@@ -278,16 +278,6 @@
               Margin="28,0,0,0"
             />
           </StackPanel>
-          <StackPanel Spacing="4">
-            <CheckBox Content="Audible alert on pilot transmissions" IsChecked="{Binding RpoPilotSpeechAudibleAlert}" />
-            <TextBlock
-              Text="Plays a short ding when a sim-initiated pilot transmission appears. Independent of the visual setting above. Does not fire on AS-prefix SAY commands you typed yourself."
-              TextWrapping="Wrap"
-              Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
-              Margin="28,0,0,0"
-            />
-          </StackPanel>
         </StackPanel>
       </Border>
       <Border Classes="card">
@@ -307,7 +297,7 @@
             Margin="12,0,0,0"
           />
           <TextBlock
-            Text="• Releases: the hold-for-release rundown, on the Releases button beside the gear once hold for release is armed"
+            Text="• Releases: the hold-for-release rundown, in View › Bars › Rundowns… once hold for release is armed"
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
             Margin="12,0,0,0"

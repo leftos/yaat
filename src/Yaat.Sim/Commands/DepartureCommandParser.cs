@@ -424,6 +424,11 @@ internal static class DepartureCommandParser
         (double Lat, double Lon)? pos = navDb.GetFixPosition(fixName, ctx);
         if (pos is null)
         {
+            if (NavaidCapabilities.TypedFrdRefusal(navDb, fixName, ctx) is { } refusal)
+            {
+                return PR.Fail(refusal);
+            }
+
             LatLon? frd = FrdResolver.Resolve(fixName, navDb, ctx);
             if (frd is null)
             {

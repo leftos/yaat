@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
+using Yaat.Client.Models;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Prefs;
 using Yaat.Client.Views.Scope.Profiles;
@@ -23,7 +24,13 @@ public sealed partial class ScopeViewModel
     /// range, the profile or a pin changes. The canvas draws others' tracks at its <see cref="ScopeZoomBand.OthersLevel"/>.
     /// </summary>
     [ObservableProperty]
-    private ScopeZoomBand _effectiveBand = ScopeZoomBands.Resolve(ScopeProfileStore.Shipped(ScopeProfileKind.Mixed).Bands, DefaultRangeNm);
+    private ScopeZoomBand _effectiveBand = ScopeZoomBands.Resolve(ScopeProfileStore.Shipped(ScopeProfileKind.Stars).Bands, DefaultRangeNm);
+
+    /// <summary>
+    /// The template <paramref name="ac"/> draws with: its owner's kind on Mixed, an unowned track's the band's
+    /// <see cref="ScopeZoomBand.Unowned"/>, else the picked template.
+    /// </summary>
+    internal string TrackTemplateId(AircraftModel ac) => ScopeOwnerKind.Resolve(TemplateId, ac, EffectiveBand.Unowned);
 
     /// <summary>Whether <paramref name="word"/> is an others' level word: <c>full</c> or <c>partial</c>.</summary>
     internal static bool IsOthersLevel(string word) => word is ScopeProfile.OthersFull or ScopeProfile.OthersPartial;
@@ -78,6 +85,12 @@ public sealed partial class ScopeViewModel
                 History = count,
             }
             : throw new ArgumentOutOfRangeException(nameof(count), count, $"History counts are 0 to {MaxHistory}.");
+
+    /// <summary>Unpins the vector length alone, as <c>.scope vector auto</c> does, so it follows the band again.</summary>
+    internal void UnpinVectorMin() => Pins = Pins with { VectorMin = null };
+
+    /// <summary>Unpins the history dot count alone, as <c>.scope hist auto</c> does, so it follows the band again.</summary>
+    internal void UnpinHistory() => Pins = Pins with { History = null };
 
     /// <summary>The OWN or ALL a VECTOR click flips to: the other of the current one.</summary>
     internal ScopeVectorOwnership FlippedVectorOwnership() =>

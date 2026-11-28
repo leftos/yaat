@@ -5,6 +5,7 @@ using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Pathfinding;
+using Yaat.Sim.Data.Airspace;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
@@ -157,31 +158,51 @@ public static partial class PilotResponder
         AircraftState aircraft,
         PilotSpeechContext speechContext,
         ActiveRunways activeRunways
-    )
+    ) => BuildReadbackAsApplied(new AppliedCompound(compound, result, activeRunways), aircraft, speechContext);
+
+    /// <summary>
+    /// A compound as the dispatch applied it, for <see cref="BuildReadbackAsApplied(AppliedCompound, AircraftState, PilotSpeechContext)"/>:
+    /// the compound the controller issued, the dispatch's result and the room's active runways.
+    /// </summary>
+    /// <param name="Compound">The compound the controller issued.</param>
+    /// <param name="Result">The dispatch's result: its effective command and its handler-built push readback.</param>
+    /// <param name="ActiveRunways">The room's active runways, which decide the end a runway the pilot names itself is read as.</param>
+    public sealed record AppliedCompound(CompoundCommand Compound, CommandResult Result, ActiveRunways ActiveRunways)
     {
-        HandlerReadback? pilotReadback = result.PilotReadback;
-        compound = WithReRouteAsTaxi(compound, result.ReRouteAppliedAs);
+        /// <summary>
+        /// The issued vector or direct (matched by reference) that takes the pilot into the Class B it is told to remain
+        /// outside (<see cref="ImplicitBravoClearance.FindRemainOutsideConflict"/>): its clause is the 7110.65 §7-9-2 NOTE 1
+        /// advisory, every other clause reads back as usual; null for none.
+        /// </summary>
+        public ParsedCommand? NotClearedIntoBravo { get; init; }
+    }
+
+    /// <summary>
+    /// <see cref="BuildReadbackAsApplied(CompoundCommand, CommandResult, AircraftState, PilotSpeechContext, ActiveRunways)"/>,
+    /// with the clause of <see cref="AppliedCompound.NotClearedIntoBravo"/> replaced by the "takes us into the bravo, we're
+    /// not cleared" advisory in its place in the sequence (AIM 4-4-7.b.2).
+    /// </summary>
+    public static PilotSpeechText? BuildReadbackAsApplied(AppliedCompound applied, AircraftState aircraft, PilotSpeechContext speechContext)
+    {
+        CommandResult result = applied.Result;
+        ActiveRunways activeRunways = applied.ActiveRunways;
+        var sources = new ClauseSources(result.PilotReadback, applied.NotClearedIntoBravo);
+        CompoundCommand compound = WithReRouteAsTaxi(applied.Compound, result.ReRouteAppliedAs);
         if (
             (result.EffectiveCommand is TaxiAutoCommand effectiveAuto)
             && (compound.Blocks.SelectMany(b => b.Commands).OfType<TaxiAutoCommand>().FirstOrDefault() is { } issuedAuto)
         )
         {
-            return BuildReadback(WithReplaced(compound, issuedAuto, effectiveAuto), aircraft, speechContext, pilotReadback, activeRunways);
+            return BuildReadback(WithReplaced(compound, issuedAuto, effectiveAuto), aircraft, speechContext, sources, activeRunways);
         }
 
         TaxiCommand? issuedTaxi = compound.Blocks.SelectMany(b => b.Commands).OfType<TaxiCommand>().FirstOrDefault();
         if (result.EffectiveCommand is not TaxiCommand effectiveTaxi || issuedTaxi is null)
         {
-            return BuildReadback(compound, aircraft, speechContext, pilotReadback, activeRunways);
+            return BuildReadback(compound, aircraft, speechContext, sources, activeRunways);
         }
 
-        PilotSpeechText? readback = BuildReadback(
-            WithReplaced(compound, issuedTaxi, effectiveTaxi),
-            aircraft,
-            speechContext,
-            pilotReadback,
-            activeRunways
-        );
+        PilotSpeechText? readback = BuildReadback(WithReplaced(compound, issuedTaxi, effectiveTaxi), aircraft, speechContext, sources, activeRunways);
         if (readback is null)
         {
             return null;
@@ -233,7 +254,16 @@ public static partial class PilotResponder
         AircraftState aircraft,
         PilotSpeechContext speechContext,
         ActiveRunways activeRunways
-    ) => BuildReadback(compound, aircraft, speechContext, null, activeRunways);
+    ) => BuildReadback(compound, aircraft, speechContext, ClauseSources.None, activeRunways);
+
+    /// <summary>
+    /// Where clauses come from other than the verbalizer: the handler's readback (<see cref="CommandResult.PilotReadback"/>),
+    /// and the vector or direct whose clause is the not-cleared-into-the-bravo advisory.
+    /// </summary>
+    private sealed record ClauseSources(HandlerReadback? Handler, ParsedCommand? NotClearedIntoBravo)
+    {
+        public static ClauseSources None { get; } = new(null, null);
+    }
 
     /// <summary>Whether <paramref name="cmd"/> is a command of canonical type <paramref name="type"/>; an unsupported command is none.</summary>
     private static bool IsCommandOfType(ParsedCommand cmd, CanonicalCommandType type) =>
@@ -241,17 +271,19 @@ public static partial class PilotResponder
 
     /// <summary>
     /// <see cref="BuildReadback(CompoundCommand, AircraftState, PilotSpeechContext, ActiveRunways)"/>, with the
-    /// clause of the compound's first command of the type that produced <paramref name="handlerReadback"/> taken from it when
-    /// the handler built one.
+    /// clause of the compound's first command of the type that produced the handler's readback taken from it when the
+    /// handler built one, and the clause of the vector or direct into a Class B the pilot must remain outside replaced by the
+    /// advisory (<see cref="ClauseSources"/>).
     /// </summary>
     private static PilotSpeechText? BuildReadback(
         CompoundCommand compound,
         AircraftState aircraft,
         PilotSpeechContext speechContext,
-        HandlerReadback? handlerReadback,
+        ClauseSources sources,
         ActiveRunways activeRunways
     )
     {
+        HandlerReadback? handlerReadback = sources.Handler;
         // Per-block clause lists are joined internally with ", " (parallel commands within
         // a `,`-separated block); blocks themselves are joined with ", then " to mark the
         // `;` (sequential) boundary the controller dictated. Without "then", TTS reads
@@ -263,6 +295,7 @@ public static partial class PilotResponder
         {
             Chained = IsChained(compound, covered),
             IssueBlock = PilotProactive.BlockAnsweredAtIssue(compound),
+            NotClearedIntoBravo = sources.NotClearedIntoBravo,
         };
         PilotSpeechContext clauseContext = assembly.Chained ? ChainedClauseContext(speechContext) : speechContext;
         var blocks = new List<BlockClauses>();
@@ -288,9 +321,9 @@ public static partial class PilotResponder
         string termBody = string.Join(", then ", blocks.Select(block => block.Terminal));
         string spokenBody = string.Join(", then ", blocks.Select(block => block.Tts));
         // A Quiet pick that offered rows beside the canonical takes its quiet courtesy from them, and a chained readback is
-        // never chatty, so either skips the flavour.
+        // never chatty, so either skips the flavour; nor is a readback that says the pilot is not cleared into the bravo.
         string ttsBody =
-            (assembly.OfferedQuietRows || assembly.Chained)
+            (assembly.OfferedQuietRows || assembly.Chained || (assembly.NotClearedIntoBravo is not null))
                 ? spokenBody
                 : ApplyQuietFlavor(aircraft.Callsign, spokenBody, termBody, compound, speechContext);
         string rpoBody = string.Join(", then ", blocks.Select(block => block.Rpo));
@@ -377,6 +410,9 @@ public static partial class PilotResponder
         /// (<see cref="PilotProactive.BlockAnsweredAtIssue"/>), else null: a REPORT anywhere else reads back as the plain wilco.
         /// </summary>
         public ParsedBlock? IssueBlock { get; init; }
+
+        /// <summary>The issued command (matched by reference) whose clause is the not-cleared-into-the-bravo advisory; null for none.</summary>
+        public ParsedCommand? NotClearedIntoBravo { get; init; }
     }
 
     /// <summary>One block's clauses, joined with ", ", in the terminal, spoken and RPO forms.</summary>
@@ -434,6 +470,11 @@ public static partial class PilotResponder
         if (TakeCovered(issued, assembly))
         {
             return null;
+        }
+
+        if (ReferenceEquals(issued, assembly.NotClearedIntoBravo))
+        {
+            return NotClearedIntoBravoClause(issued);
         }
 
         var trace = new ClauseTrace(assembly.WholeReadback) { ReportAnswer = ReportAnswerAtIssue(cmd, assembly) };
@@ -760,6 +801,7 @@ public static partial class PilotResponder
             ReportCommand report => BuildReportAnswerClause(report, trace.ReportAnswer, aircraft),
             SpeedMaxCommand => BuildMaximumForwardSpeed(),
             ClearedIntoMilitaryRouteCommand cmtr => BuildClearedIntoMilitaryRouteClause(cmtr),
+            RemainOutsideBravoCommand rmob => BuildRemainOutsideBravoClause(rmob, aircraft),
             MaintainMilitaryRouteAltitudesCommand => BuildMaintainRouteAltitudesClause(aircraft),
             ClearedOutOfMilitaryRouteCommand xmtr => BuildClearedOutOfMilitaryRouteClause(aircraft, xmtr),
             ClearedToConductRefuelingCommand car => BuildClearedToConductRefuelingClause(car),
@@ -1140,7 +1182,7 @@ public static partial class PilotResponder
     /// </summary>
     private static PilotSpeechText? BuildExtendPatternClause(AircraftState aircraft, ExtendPatternCommand ext, ClauseTrace trace)
     {
-        PatternEntryLeg? leg = ext.Leg ?? CurrentPatternLeg(aircraft.Phases?.CurrentPhase);
+        PatternEntryLeg? leg = ext.Leg ?? CurrentPatternLeg(aircraft.Phases?.EffectivePhase);
         if (leg is not { } resolved)
         {
             return VerbalizeDual(ext, aircraft.Callsign, PilotSpeechContext.Canonical, trace);
@@ -2249,8 +2291,9 @@ public static partial class PilotResponder
         // Pilots state altitude to the nearest 100 ft — there is no phraseology for tens/units.
         int reportedAltitude = (int)(Math.Round(altitudeFt / 100.0) * 100);
         return new PilotSpeechText(
-            $"{facility}, {distMiles} miles {direction} at {PhraseologyVerbalizer.CompactAltitude(reportedAltitude)}, request closed traffic{info}.",
-            $"{facility}, {spoken}, {SpellDistanceDigits(distMiles)} miles {direction} "
+            $"{facility}, {distMiles} {MilesWord(distMiles)} {direction} "
+                + $"at {PhraseologyVerbalizer.CompactAltitude(reportedAltitude)}, request closed traffic{info}.",
+            $"{facility}, {spoken}, {SpellDistanceDigits(distMiles)} {MilesWord(distMiles)} {direction} "
                 + $"at {AtcNumberParser.AltitudeToWords(reportedAltitude)}, request closed traffic{info}."
         );
     }
@@ -3243,6 +3286,82 @@ public static partial class PilotResponder
         );
     }
 
+    /// <summary>
+    /// The pilot's answer to <c>RMOB [minutes]</c> (7110.65 §7-9-2.a), by where <see cref="ImplicitBravoClearance.ResolveRemainOutside"/>
+    /// finds the aircraft. Outside the Class B it reads it back, with the minutes to expect clearance spoken digit by digit
+    /// as 7110.65 says minute counts (§4-6-1.c "one five minute"): <c>"remain outside the bravo, expect clearance in one five
+    /// minutes"</c>, the terminal form keeping the number (<c>"... in 15 minutes"</c>). Already inside it, the pilot asks
+    /// <c>"we're inside the bravo, say intentions"</c>; near no Class B, <c>"say again, we're not near the bravo"</c>.
+    /// </summary>
+    private static PilotSpeechText BuildRemainOutsideBravoClause(RemainOutsideBravoCommand rmob, AircraftState aircraft)
+    {
+        const string RemainOutside = "remain outside the bravo";
+        return ImplicitBravoClearance.ResolveRemainOutside(aircraft, Data.Airspace.AirspaceDatabase.Default).Outcome switch
+        {
+            RemainOutsideOutcome.Inside => new PilotSpeechText("we're inside the bravo, say intentions", "we're inside the bravo, say intentions"),
+            RemainOutsideOutcome.NoBravo => new PilotSpeechText("say again, we're not near the bravo", "say again, we're not near the bravo"),
+            _ when rmob.Minutes is { } minutes => new PilotSpeechText(
+                $"{RemainOutside}, expect clearance in {minutes} {MinuteNoun(minutes)}",
+                $"{RemainOutside}, expect clearance in {PhraseologyVerbalizer.DigitsWords(minutes)} {MinuteNoun(minutes)}"
+            ),
+            _ => new PilotSpeechText(RemainOutside, RemainOutside),
+        };
+    }
+
+    private static string MinuteNoun(int minutes) => minutes == 1 ? "minute" : "minutes";
+
+    /// <summary>
+    /// The one re-ask of a pilot told to remain outside the Class B it was waiting on
+    /// (<see cref="PilotProactive.TickRemainOutsideBravoAsk"/>). Output: <c>"any estimate on the bravo?"</c> /
+    /// <c>"november one two three alpha bravo, any estimate on the bravo?"</c>
+    /// </summary>
+    public static PilotSpeechText BuildBravoEstimateAsk(AircraftState aircraft)
+    {
+        const string Ask = "any estimate on the bravo?";
+        return new PilotSpeechText(Ask, NormalizeForTts($"{SpokenOwnCallsign(aircraft)}, {Ask}"));
+    }
+
+    /// <summary>
+    /// The clause a vector or direct that takes the pilot into the Class B it is told to remain outside reads back as, in its
+    /// place in the readback: 7110.65 §7-9-2.a NOTE 1 expects a VFR pilot to advise ATC when compliance would break a rule,
+    /// AIM 4-4-1.b makes it the pilot's responsibility to request an amended clearance, and AIM 3-2-1.d puts meeting the
+    /// clearance requirement on the pilot before entering Class B. It reads the instruction's number back (AIM 4-4-7.b) in
+    /// the owner's wording. Output: <c>"heading 090 takes us into the bravo, we're not cleared"</c> /
+    /// <c>"heading zero niner zero takes us into the bravo, we're not cleared"</c>; a direct says <c>"direct SFO ..."</c>,
+    /// a relative turn <c>"turn left three zero degrees ..."</c>, and an instruction with no number <c>"that turn ..."</c>.
+    /// </summary>
+    private static PilotSpeechText NotClearedIntoBravoClause(ParsedCommand vector)
+    {
+        (string terminal, string spoken) = vector switch
+        {
+            FlyHeadingCommand c => HeadingWords(c.MagneticHeading),
+            TurnLeftCommand c => HeadingWords(c.MagneticHeading),
+            TurnRightCommand c => HeadingWords(c.MagneticHeading),
+            LeftTurnCommand c => TurnWords("left", c.Degrees),
+            RightTurnCommand c => TurnWords("right", c.Degrees),
+            DirectToCommand c => DirectWords(c.Fixes),
+            ForceDirectToCommand c => DirectWords(c.Fixes),
+            TurnLeftDirectToCommand c => DirectWords(c.Fixes),
+            TurnRightDirectToCommand c => DirectWords(c.Fixes),
+            _ => ("that turn", "that turn"),
+        };
+        const string NotCleared = "takes us into the bravo, we're not cleared";
+        return new PilotSpeechText($"{terminal} {NotCleared}", $"{spoken} {NotCleared}");
+
+        static string Niner(string digits) => string.Join(' ', digits.Split(' ').Select(d => d == "nine" ? "niner" : d));
+
+        static (string Terminal, string Spoken) HeadingWords(MagneticHeading heading) =>
+            ($"heading {PhraseologyVerbalizer.HeadingNumber(heading)}", $"heading {Niner(PhraseologyVerbalizer.HeadingDigits(heading))}");
+
+        static (string Terminal, string Spoken) TurnWords(string direction, int degrees) =>
+            ($"turn {direction} {degrees} degrees", $"turn {direction} {Niner(PhraseologyVerbalizer.DigitsWords(degrees))} degrees");
+
+        static (string Terminal, string Spoken) DirectWords(List<ResolvedFix> fixes) =>
+            fixes.Count == 0
+                ? ("that direct", "that direct")
+                : ($"direct {fixes[0].Name}", $"direct {PhraseologyVerbalizer.SpellFix(fixes[0].Name)}");
+    }
+
     /// <summary>The words of a "through" Class B request, which a later implied clearance reads back as "cleared through".</summary>
     public const string BravoThroughRequest = "request clearance through the bravo";
 
@@ -3259,6 +3378,33 @@ public static partial class PilotResponder
         string spoken = SpokenOwnCallsign(aircraft);
         string request = wording == BravoClearanceWording.Into ? "request clearance into the bravo" : BravoThroughRequest;
         return new PilotSpeechText($"{request}.", NormalizeForTts($"{spoken}, {request}."));
+    }
+
+    /// <summary>
+    /// The pilot's advisory as it starts an orbit in front of its running phase at a Class B boundary: AIM 4-3-5 has a pilot
+    /// advise before a 360, and 7110.65 §7-9-2.a NOTE 1 expects a VFR pilot to tell ATC when compliance would take it into
+    /// Class B uncleared. With <paramref name="requestClearance"/> it asks for the clearance too; told to remain outside the
+    /// Class B, it asks nothing. Output: <c>"that'll take us into the bravo; we'll orbit left here, request bravo clearance."</c> /
+    /// <c>"november one two three alpha bravo, that'll take us into the bravo; we'll orbit right here."</c>
+    /// </summary>
+    public static PilotSpeechText BuildBravoOrbitAdvisory(AircraftState aircraft, TurnDirection orbitDirection, bool requestClearance)
+    {
+        string spoken = SpokenOwnCallsign(aircraft);
+        string direction = orbitDirection == TurnDirection.Left ? "left" : "right";
+        string request = requestClearance ? ", request bravo clearance" : "";
+        string advisory = $"that'll take us into the bravo; we'll orbit {direction} here{request}.";
+        return new PilotSpeechText(advisory, NormalizeForTts($"{spoken}, {advisory}"));
+    }
+
+    /// <summary>
+    /// The pilot's word that it will not orbit at a Class B boundary below 400 ft AGL and flies on beneath the Class B
+    /// (7110.65 §7-9-2.a NOTE 1). Output: <c>"unable to hold, continuing."</c> /
+    /// <c>"november one two three alpha bravo, unable to hold, continuing."</c>
+    /// </summary>
+    public static PilotSpeechText BuildUnableToHold(AircraftState aircraft)
+    {
+        const string Unable = "unable to hold, continuing.";
+        return new PilotSpeechText(Unable, NormalizeForTts($"{SpokenOwnCallsign(aircraft)}, {Unable}"));
     }
 
     /// <summary>
@@ -3284,6 +3430,32 @@ public static partial class PilotResponder
 
         string orbiting = $"orbiting outside the bravo, {request}";
         return new PilotSpeechText(orbiting, NormalizeForTts($"{spoken}, {orbiting}"));
+    }
+
+    /// <summary>
+    /// A readback of a clearance whose cleared path enters a Class B the pilot is not cleared into, saying so: the terminal
+    /// form gains <c>", that'll take us into the bravo"</c> at the end, and with <paramref name="requestClearance"/> also
+    /// <c>", request bravo clearance"</c> (7110.65 §7-9-2.a NOTE 1, AIM 3-2-1.d); the spoken form gains them ahead of the
+    /// closing callsign (<c>"enter right downwind runway 28R, that'll take us into the bravo, request bravo clearance,
+    /// november …"</c>), or at the end when the readback does not close with the callsign. Told to remain outside that
+    /// Class B, the pilot advises and asks nothing.
+    /// </summary>
+    public static PilotSpeechText WithBravoAdvisory(
+        AircraftState aircraft,
+        PilotSpeechText readback,
+        bool requestClearance,
+        PilotSpeechContext speechContext
+    )
+    {
+        string clause = requestClearance ? ", that'll take us into the bravo, request bravo clearance" : ", that'll take us into the bravo";
+        string callsignTail = NormalizeForTts($", {SpokenReadbackCallsign(aircraft, speechContext)}.");
+        string tts = WithClauseBeforeCallsign(readback.Tts, clause, callsignTail);
+        return readback with
+        {
+            Terminal = readback.Terminal + clause,
+            Tts = tts,
+            RpoTerminal = readback.RpoTerminal is null ? null : readback.RpoTerminal + clause,
+        };
     }
 
     /// <summary>
@@ -3782,6 +3954,23 @@ public static partial class PilotResponder
     }
 
     /// <summary>
+    /// Pilot advisory when a follower level with or ahead of the traffic it was told to follow turns out to fall in behind it
+    /// (AIM 4-3-5 — a pilot advises the controller before a major maneuver for spacing). Spoken and solo terminal forms say
+    /// "the traffic"; the RPO terminal names the lead as a diagnostic.
+    /// </summary>
+    public static PilotSpeechText BuildFallingInBehind(AircraftState aircraft, string targetCallsign)
+    {
+        string spoken = SpokenOwnCallsign(aircraft);
+        return new PilotSpeechText(
+            "We're ahead of the traffic, turning out to fall in behind.",
+            $"{spoken}, we're ahead of the traffic, turning out to fall in behind."
+        )
+        {
+            RpoTerminal = $"We're ahead of {targetCallsign}, turning out to fall in behind.",
+        };
+    }
+
+    /// <summary>
     /// Pilot advisory when a follower already extending the traffic's pre-base leg along the downwind starts a spacing
     /// excursion: it names the maneuver it flies, the extended downwind, rather than an S-turn (AIM 4-3-5 — pilots
     /// maneuvering for spacing advise the controller). Spoken and solo terminal forms say "the traffic"; the RPO terminal
@@ -3825,29 +4014,24 @@ public static partial class PilotResponder
     /// yet spoken to ATC. Branches on <see cref="SimScenarioState.StudentPositionType"/>
     /// (TWR / APP / CTR) × <see cref="AircraftFlightPlan.IsVfr"/> × VFR intent
     /// (inbound / transit / no-destination). Returns <see langword="null"/> when the
-    /// student position is GND, null, or unrecognized.
+    /// student position is GND, null, or unrecognized. <paramref name="airspace"/> places the Class B ahead of a VFR
+    /// aircraft, which then asks for a Bravo transition (<see cref="CheckInBravoEntry"/>); <paramref name="airportLookup"/>
+    /// places its destination, which inside that Class B makes the request flight following instead.
     /// </summary>
-    public static PilotSpeechText? BuildAirborneCheckIn(AircraftState aircraft, SimScenarioState scenario, LatLon primaryAirportPosition)
+    public static PilotSpeechText? BuildAirborneCheckIn(
+        AircraftState aircraft,
+        SimScenarioState scenario,
+        LatLon primaryAirportPosition,
+        AirspaceDatabase airspace,
+        Func<string, LatLon?> airportLookup
+    )
     {
         string? positionType = scenario.StudentPositionType;
-        if (string.IsNullOrEmpty(positionType))
+        if ((positionType is null) || (AirborneCheckInFacilityCallName(scenario) is not { } facilityCallName))
         {
             return null;
         }
 
-        string fallbackFacility = positionType switch
-        {
-            "TWR" => "tower",
-            "APP" => "approach",
-            "CTR" => "center",
-            _ => "",
-        };
-        if (fallbackFacility.Length == 0)
-        {
-            return null;
-        }
-
-        string facilityCallName = ResolveStudentFacilityCallName(scenario, positionType, fallbackFacility);
         string spoken = SpokenOwnCallsign(aircraft);
         string? atisLetter = ResolvePrimaryFieldAtisLetter(scenario);
         // Pilots state altitudes to the nearest 100 ft — there is no phraseology for tens/units.
@@ -3856,10 +4040,49 @@ public static partial class PilotResponder
 
         if (aircraft.FlightPlan.IsVfr)
         {
-            return BuildVfrAirborne(aircraft, scenario, primaryAirportPosition, positionType, facilityCallName, spoken, altitudeFt, atisLetter);
+            var voice = new VfrCheckInVoice(positionType, facilityCallName, spoken, altitudeFt, atisLetter);
+            return BuildVfrAirborne(aircraft, scenario, primaryAirportPosition, new VfrCheckInAirspace(airspace, airportLookup), voice);
         }
         return BuildIfrAirborne(aircraft, positionType, facilityCallName, spoken, altitudeFt, atisLetter);
     }
+
+    /// <summary>
+    /// How the airborne check-in addresses the student: the student position's radio name, else the generic facility word
+    /// for a TWR, APP or CTR student ("tower", "approach", "center"); null for any other position type (no check-in).
+    /// </summary>
+    internal static string? AirborneCheckInFacilityCallName(SimScenarioState scenario)
+    {
+        if (scenario.StudentPositionType is not { } positionType)
+        {
+            return null;
+        }
+
+        string? fallbackFacility = positionType switch
+        {
+            "TWR" => "tower",
+            "APP" => "approach",
+            "CTR" => "center",
+            _ => null,
+        };
+        return fallbackFacility is null ? null : ResolveStudentFacilityCallName(scenario, positionType, fallbackFacility);
+    }
+
+    /// <summary>
+    /// The pilot's re-call after its initial call went unanswered, "(facility), (callsign), how do you hear me?" (AIM 4-2-3.a.3:
+    /// keep the next contact short; Pilot/Controller Glossary "HOW DO YOU HEAR ME?"), in the airborne check-in's pairing:
+    /// the terminal form carries the callsign inline, the spoken form spells it.
+    /// </summary>
+    internal static PilotSpeechText BuildInitialContactRecall(AircraftState aircraft, string facilityCallName) =>
+        new(
+            $"{facilityCallName}, {TerminalOwnCallsign(aircraft)}, how do you hear me?",
+            $"{facilityCallName}, {SpokenOwnCallsign(aircraft)}, how do you hear me?"
+        );
+
+    /// <summary>The spoken parts of a VFR airborne check-in that <see cref="BuildAirborneCheckIn"/> resolves for the student.</summary>
+    private sealed record VfrCheckInVoice(string PositionType, string FacilityCallName, string Spoken, int AltitudeFt, string? AtisLetter);
+
+    /// <summary>What a VFR airborne check-in reads the Class B ahead and its destination from.</summary>
+    private readonly record struct VfrCheckInAirspace(AirspaceDatabase Airspace, Func<string, LatLon?> AirportLookup);
 
     // Climb/descent vs level deadband for the check-in vertical-state verb — below this the
     // aircraft is reported "level" rather than "leaving X climbing/descending".
@@ -4059,87 +4282,150 @@ public static partial class PilotResponder
         return ($" {term}", $" {tts}");
     }
 
+    /// <summary>
+    /// The VFR airborne check-in: facility, callsign, type, position from the primary airport, altitude and request (AIM
+    /// 4-1-18.a.5.c, 3-2-3.d.2.c). An aircraft landing at the primary airport calling tower or approach states its landing
+    /// intent and the ATIS; any other asks a tower for a transition (AIM 3-2-5.b.3), and approach or center for a Bravo
+    /// transition (<see cref="CheckInBravoEntry"/>) or flight following (<see cref="VfrTransitIntent"/>). A center check-in,
+    /// and an approach one not landing, anchor the position on the primary airport by name.
+    /// </summary>
     private static PilotSpeechText BuildVfrAirborne(
         AircraftState aircraft,
         SimScenarioState scenario,
         LatLon primaryAirportPosition,
-        string positionType,
-        string facilityCallName,
-        string spoken,
-        int altitudeFt,
-        string? atisLetter
+        VfrCheckInAirspace context,
+        VfrCheckInVoice voice
     )
     {
         string callsignTerm = TerminalOwnCallsign(aircraft);
-        double distNm = GeoMath.DistanceNm(primaryAirportPosition, aircraft.Position);
-        int distMiles = Math.Max(1, (int)Math.Round(distNm));
-        double bearingFromAirport = GeoMath.BearingTo(primaryAirportPosition, aircraft.Position);
-        string direction = BearingToCardinal8(bearingFromAirport);
-        string altitudeWords = AtcNumberParser.AltitudeToWords(altitudeFt);
-        string altitudeCompact = PhraseologyVerbalizer.CompactAltitude(altitudeFt);
+        int distMiles = Math.Max(1, (int)Math.Round(GeoMath.DistanceNm(primaryAirportPosition, aircraft.Position)));
+        string direction = BearingToCardinal8(GeoMath.BearingTo(primaryAirportPosition, aircraft.Position));
+        string miles = MilesWord(distMiles);
         string distWords = SpellDistanceDigits(distMiles);
         string distTerm = distMiles.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-        string dest = aircraft.FlightPlan.Destination;
-        string primary = scenario.PrimaryAirportId ?? "";
-        bool noDest = string.IsNullOrEmpty(dest);
-        // AirportIdsMatch canonicalizes both sides so "KOAK" matches "OAK". A plain
-        // case-insensitive Equals would route a real KOAK-bound VFR through the
-        // transit phrasing because the K-prefix never matches the bare FAA id.
-        bool inbound = !noDest && NavigationDatabase.AirportIdsMatch(dest, primary);
-
-        // Sub-100 ft altitudes render as empty — drop the "at {altitude}" clause rather
-        // than emit a dangling "at , ". Pilots who just lifted off a low-elevation field
-        // (or who otherwise read airborne while still in ground effect) shouldn't break the
-        // sentence shape.
-        string atAltTts = string.IsNullOrEmpty(altitudeWords) ? "" : " at " + altitudeWords;
-        string atAltTerm = string.IsNullOrEmpty(altitudeCompact) ? "" : " at " + altitudeCompact;
-
+        (string typeTerm, string typeTts) = CheckInTypeClause(aircraft.AircraftType);
+        (string atAltTerm, string atAltTts) = CheckInAtAltitudeClause(voice.AltitudeFt);
         (string assignedTermPart, string assignedTtsPart) = AssignedVectorClause(aircraft);
+        bool landing = IsVfrLandingCheckIn(aircraft, scenario);
+        string intent = landing
+            ? (voice.PositionType == "TWR" ? "inbound for landing" : "request landing")
+            : VfrTransitIntent(aircraft, scenario, context);
+        string facility = voice.FacilityCallName;
+        string anchor = PhraseologyVerbalizer.SpellAirportName(scenario.PrimaryAirportId ?? "");
 
-        if (noDest)
+        if (voice.PositionType == "CTR")
         {
-            // AIM 4-3-1 form: "VFR [Xbound] at [altitude]" is the canonical activity phrase. Stating
-            // position with an explicit "of the field"/"of [airport]" anchor avoids the bare-direction
-            // adjacency that would read as contradicting the heading-of-flight.
-            string heading = HeadingToBoundCardinal(aircraft.TrueHeading.Degrees);
-            string positionAnchor = positionType == "TWR" ? "the field" : PhraseologyVerbalizer.SpellAirportName(scenario.PrimaryAirportId ?? "");
             return new PilotSpeechText(
-                $"{facilityCallName}, {callsignTerm}, {distTerm} miles {direction} of {positionAnchor}, VFR {heading}{atAltTerm}{assignedTermPart}.",
-                $"{facilityCallName}, {spoken} {distWords} miles {direction} of {positionAnchor}, VFR {heading}{atAltTts}{assignedTtsPart}."
+                $"{facility}, {callsignTerm}{typeTerm}{atAltTerm}, {distTerm} {miles} {direction} of {anchor}{assignedTermPart}, {intent}.",
+                $"{facility}, {voice.Spoken}{typeTts}{atAltTts}, {distWords} {miles} {direction} of {anchor}{assignedTtsPart}, {intent}."
             );
         }
 
-        string intent;
-        if (inbound)
-        {
-            intent = positionType switch
-            {
-                "TWR" => "inbound for landing",
-                "APP" => "request landing",
-                // Center doesn't naturally handle landings — fall back to transit phrasing.
-                _ => "request transition",
-            };
-        }
-        else
-        {
-            intent = "request transition";
-        }
-
-        if (positionType == "CTR")
-        {
-            string airportSpoken = PhraseologyVerbalizer.SpellAirportName(scenario.PrimaryAirportId ?? "");
-            return new PilotSpeechText(
-                $"{facilityCallName}, {callsignTerm}{atAltTerm}, {distTerm} miles {direction} of {airportSpoken}{assignedTermPart}, {intent}.",
-                $"{facilityCallName}, {spoken}{atAltTts}, {distWords} miles {direction} of {airportSpoken}{assignedTtsPart}, {intent}."
-            );
-        }
-
-        string atisSuffix = inbound ? AtisInfoClause(atisLetter) : "";
+        string ofAnchor = (landing || (voice.PositionType == "TWR")) ? "" : $" of {anchor}";
+        string atisSuffix = landing ? AtisInfoClause(voice.AtisLetter) : "";
         return new PilotSpeechText(
-            $"{facilityCallName}, {callsignTerm} {distTerm} miles {direction}{atAltTerm}{assignedTermPart}, {intent}{atisSuffix}.",
-            $"{facilityCallName}, {spoken} {distWords} miles {direction}{atAltTts}{assignedTtsPart}, {intent}{atisSuffix}."
+            $"{facility}, {callsignTerm}{typeTerm}, {distTerm} {miles} {direction}{ofAnchor}{atAltTerm}{assignedTermPart}, {intent}{atisSuffix}.",
+            $"{facility}, {voice.Spoken}{typeTts}, {distWords} {miles} {direction}{ofAnchor}{atAltTts}{assignedTtsPart}, {intent}{atisSuffix}."
         );
+    }
+
+    /// <summary>"mile" for one, "miles" for any other distance.</summary>
+    private static string MilesWord(int miles) => miles == 1 ? "mile" : "miles";
+
+    /// <summary>
+    /// Whether the VFR check-in states a landing intent: the aircraft is bound for the primary airport and calls tower or
+    /// approach. A center does not handle landings, so a center check-in asks for a transition or flight following.
+    /// </summary>
+    private static bool IsVfrLandingCheckIn(AircraftState aircraft, SimScenarioState scenario)
+    {
+        string dest = aircraft.FlightPlan.Destination;
+        // AirportIdsMatch canonicalizes both sides so "KOAK" matches "OAK": a plain case-insensitive Equals would route a
+        // real KOAK-bound VFR through the transit phrasing because the K-prefix never matches the bare FAA id.
+        bool inbound = !string.IsNullOrEmpty(dest) && NavigationDatabase.AirportIdsMatch(dest, scenario.PrimaryAirportId ?? "");
+        return inbound && (scenario.StudentPositionType is "TWR" or "APP");
+    }
+
+    /// <summary>
+    /// The request of a VFR check-in that is not landing at the primary airport, the direction of flight its present
+    /// heading. To a tower: "request transition (northbound)[ to (destination)]" (AIM 3-2-5.b.3), never Bravo wording. To
+    /// approach or center: "request Bravo transition (northbound)[ to (destination)]" when the track enters a Class B the
+    /// pilot is not cleared into and the destination is not that Class B's own airport or inside its surface area (AIM
+    /// 3-2-3.d.2.a/c), else "request flight following to (destination)", or "request flight following, VFR (northbound)"
+    /// with no destination.
+    /// </summary>
+    private static string VfrTransitIntent(AircraftState aircraft, SimScenarioState scenario, VfrCheckInAirspace context)
+    {
+        string dest = aircraft.FlightPlan.Destination;
+        string toDest = string.IsNullOrEmpty(dest) ? "" : $" to {PhraseologyVerbalizer.SpellAirportName(dest)}";
+        string bound = HeadingToBoundCardinal(aircraft.TrueHeading.Degrees);
+        if (scenario.StudentPositionType == "TWR")
+        {
+            return $"request transition {bound}{toDest}";
+        }
+
+        if ((CheckInBravoEntry(aircraft, scenario, context.Airspace) is { } crossing) && !IsDestinationInBravo(dest, crossing, context))
+        {
+            return $"request Bravo transition {bound}{toDest}";
+        }
+
+        return toDest.Length == 0 ? $"request flight following, VFR {bound}" : $"request flight following{toDest}";
+    }
+
+    /// <summary>
+    /// Whether <paramref name="destination"/> is the primary airport of the Class B <paramref name="crossing"/> enters, or
+    /// lies inside that Class B's surface area: the pilot is going there, not through it.
+    /// </summary>
+    private static bool IsDestinationInBravo(string destination, AirspaceBoundaryCrossing crossing, VfrCheckInAirspace context)
+    {
+        if (string.IsNullOrEmpty(destination))
+        {
+            return false;
+        }
+
+        string area = ImplicitBravoClearance.AreaName(crossing.Volume);
+        return NavigationDatabase.AirportIdsMatch(destination, area)
+            || ImplicitBravoClearance.IsAirportInsideClassB(destination, context.Airspace, context.AirportLookup, area);
+    }
+
+    /// <summary>
+    /// The Class B a VFR check-in asks about, or null: <see cref="PilotProactive.FindRequestableBravoEntry"/> within
+    /// <see cref="ImplicitBravoClearance.WaitingEntryLookaheadSeconds"/>, further ahead than the Class B request's own
+    /// lookahead, since the check-in states the route. Null for an IFR aircraft and for one landing at the primary airport.
+    /// </summary>
+    internal static AirspaceBoundaryCrossing? CheckInBravoEntry(AircraftState aircraft, SimScenarioState scenario, AirspaceDatabase airspace) =>
+        (!aircraft.FlightPlan.IsVfr || IsVfrLandingCheckIn(aircraft, scenario))
+            ? null
+            : PilotProactive.FindRequestableBravoEntry(aircraft, airspace, ImplicitBravoClearance.WaitingEntryLookaheadSeconds);
+
+    /// <summary>
+    /// The check-in's type clause, its leading ", " included: the terminal form shows the ICAO designator, the spoken form
+    /// says the type's first spoken name (<see cref="AircraftTypeNames.GetSpokenNames"/>, "skyhawk") or, with none, spells
+    /// the designator. Empty when the aircraft has no type.
+    /// </summary>
+    private static (string Term, string Tts) CheckInTypeClause(string? aircraftType)
+    {
+        if (string.IsNullOrWhiteSpace(aircraftType))
+        {
+            return ("", "");
+        }
+
+        string designator = aircraftType.Trim().ToUpperInvariant();
+        IReadOnlyList<string> names = AircraftTypeNames.GetSpokenNames(designator);
+        string spoken = names.Count > 0 ? names[0] : string.Join(' ', designator.Select(NatoPhoneticAlphabet.SpellChar));
+        return ($", {designator}", $", {spoken}");
+    }
+
+    /// <summary>
+    /// The " at (altitude)" clause of a VFR check-in. Sub-100 ft altitudes render as empty, so the clause is dropped rather
+    /// than a dangling "at , ": a pilot who just lifted off a low-elevation field still keeps the sentence shape.
+    /// </summary>
+    private static (string Term, string Tts) CheckInAtAltitudeClause(int altitudeFt)
+    {
+        string altitudeWords = AtcNumberParser.AltitudeToWords(altitudeFt);
+        string altitudeCompact = PhraseologyVerbalizer.CompactAltitude(altitudeFt);
+        string term = string.IsNullOrEmpty(altitudeCompact) ? "" : " at " + altitudeCompact;
+        string tts = string.IsNullOrEmpty(altitudeWords) ? "" : " at " + altitudeWords;
+        return (term, tts);
     }
 
     public static string? ResolveStudentRadioName(SimScenarioState? scenario)

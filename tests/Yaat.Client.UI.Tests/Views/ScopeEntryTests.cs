@@ -662,6 +662,94 @@ public class ScopeEntryTests
     }
 
     [AvaloniaFact]
+    public async Task OnTheMixedTemplate_AnUnownedTrack_ReadsStarsAt40Nm_AndEramAt200Nm()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            TypeOnAnUnownedTrackOnTheMixedTemplateAt40Nm(main, scope, view, window);
+
+            scope.RangeNm = 200;
+            Settle(window);
+            Assert.Equal(ScopeEntryKind.Eram, scope.EntryReading.Kind);
+            Assert.StartsWith("ERAM QQ", Lines(view.EntryLayer.EramPreview)[0], StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AnUnownedTracksPreview_FollowsASwitchFromEramToTheEuroScopeProfile()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        try
+        {
+            scope.RangeNm = 40;
+            AircraftModel unowned = AddAircraft(main, "SKW5410", 5000);
+            FocusCanvas(window, view);
+            main.SelectedAircraft = unowned;
+            Type(window, "QQ 250");
+            Assert.Equal(ScopeEntryKind.Eram, scope.EntryReading.Kind);
+            Assert.StartsWith("ERAM QQ", Lines(view.EntryLayer.EramPreview)[0], StringComparison.Ordinal);
+
+            // The EuroScope profile reads entries as Mixed does: inside 120 NM an unowned track reads in the STARS dialect.
+            main.PickScopeProfileByHand(ScopeProfileKind.EuroScope);
+            Settle(window);
+            Assert.Equal(ScopeEntryKind.None, scope.EntryReading.Kind);
+            Assert.Equal("QQ 250_", Lines(view.EntryLayer.EramPreview)[0]);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task OnTheEuroScopeProfile_AnUnownedTrack_ReadsStarsAt40Nm_AndEramAt200Nm()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            // The band's unowned template picks an unowned track's dialect, as on Mixed: STARS inside 120 NM, where QQ is no
+            // entry and reads as nothing, and ERAM beyond it.
+            scope.RangeNm = 40;
+            main.PickScopeProfileByHand(ScopeProfileKind.EuroScope);
+            Assert.Equal(ScopeTemplates.EuroScopeId, scope.TemplateId);
+            AircraftModel unowned = AddAircraft(main, "SKW5410", 5000);
+            FocusCanvas(window, view);
+            main.SelectedAircraft = unowned;
+            Type(window, "QQ 250");
+            Assert.Equal(ScopeEntryKind.None, scope.EntryReading.Kind);
+            Assert.Equal("QQ 250_", Lines(view.EntryLayer.EramPreview)[0]);
+
+            scope.RangeNm = 200;
+            Settle(window);
+            Assert.Equal(ScopeEntryKind.Eram, scope.EntryReading.Kind);
+            Assert.StartsWith("ERAM QQ", Lines(view.EntryLayer.EramPreview)[0], StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // At 40 NM the Mixed template draws an unowned track as STARS, and QQ is no STARS entry: it reads as nothing, with no label.
+    private static void TypeOnAnUnownedTrackOnTheMixedTemplateAt40Nm(MainViewModel main, ScopeViewModel scope, ScopeView view, Window window)
+    {
+        scope.RangeNm = 40;
+        main.PickScopeProfileByHand(ScopeProfileKind.Mixed);
+        Assert.Equal(ScopeTemplates.MixedId, scope.TemplateId);
+        AircraftModel unowned = AddAircraft(main, "SKW5410", 5000);
+        FocusCanvas(window, view);
+        main.SelectedAircraft = unowned;
+        Type(window, "QQ 250");
+        Assert.Equal(ScopeEntryKind.None, scope.EntryReading.Kind);
+        Assert.Equal("QQ 250_", Lines(view.EntryLayer.EramPreview)[0]);
+    }
+
+    [AvaloniaFact]
     public async Task OnMixed_TheSelectedTracksOwner_DecidesTheDialect_AndTheLabelFollowsTheSelection()
     {
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
@@ -676,6 +764,7 @@ public class ScopeEntryTests
             AircraftModel stars = AddAircraft(main, "UAL238", 5000);
             stars.OwnerSectorCode = "1A";
             AircraftModel eram = AddAircraft(main, "AAL1", 5000);
+            eram.Owner = "OAK_36_CTR";
             eram.OwnerSectorCode = "C36";
             main.SelectedAircraft = stars;
             FocusCanvas(window, view);
@@ -1911,21 +2000,16 @@ public class ScopeEntryTests
     }
 
     [AvaloniaFact]
-    public async Task Esc_GivesWayToATearoffMove()
+    public async Task Esc_GivesWayToAViewMove()
     {
-        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Stars);
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Stars);
         try
         {
-            main.RunScopeCommand(".scope tearoff range tl 10 10");
-            Settle(window);
             FocusCanvas(window, view);
             Type(window, "FH");
-            ScopeButtonControl copy = view
-                .TearoffLayer.GetVisualDescendants()
-                .OfType<ScopeButtonControl>()
-                .Single(c => c.IsTearoff && c.IsEffectivelyVisible && (c.Key == new ScopeButtonKey(ScopeButtonId.Range, null)));
-            Border strip = Assert.IsType<Border>(copy.Strip);
-            Point grab = strip.TranslatePoint(new Point(strip.Bounds.Width / 2, strip.Bounds.Height / 2), window)!.Value;
+            ScopeViewCard ssa = Assert.Single(view.TearoffLayer.GetVisualDescendants().OfType<ScopeViewCard>());
+            Border title = ssa.FindControl<Border>("PickArea")!;
+            Point grab = title.TranslatePoint(new Point(title.Bounds.Width / 2, title.Bounds.Height / 2), window)!.Value;
             window.MouseMove(grab);
             window.MouseDown(grab, MouseButton.Left);
             window.MouseUp(grab, MouseButton.Left);

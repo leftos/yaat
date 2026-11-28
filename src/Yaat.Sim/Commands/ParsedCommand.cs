@@ -1003,6 +1003,14 @@ public record FrequencyChangeApprovedCommand : ParsedCommand;
 public record ClearedBravoAirspaceCommand : ParsedCommand;
 
 /// <summary>
+/// RMOB [minutes] — FAA 7110.65 §7-9-2.a "REMAIN OUTSIDE BRAVO AIRSPACE", with §7-9-2.c's time to expect clearance when
+/// given. Solo training: the VFR pilot stays outside that Class B, and takes no implicit clearance into it, until an
+/// explicit <c>CLBRV</c>.
+/// </summary>
+/// <param name="Minutes">The minutes until the pilot can expect clearance, 1 to 60; null when the controller gave none.</param>
+public record RemainOutsideBravoCommand(int? Minutes) : ParsedCommand;
+
+/// <summary>
 /// STBY / ROGER - controller response that uses the aircraft callsign and establishes
 /// two-way radio communications for VFR Class C/D entry without issuing a maneuver.
 /// </summary>
@@ -1329,6 +1337,12 @@ public record ClimbViaCommand(int? Altitude) : ParsedCommand;
 public record DescendViaCommand(int? Altitude, int? Speed = null, string? SpeedFixName = null, double? SpeedFixLat = null, double? SpeedFixLon = null)
     : ParsedCommand;
 
+/// <summary>
+/// DVXM: descend via the STAR, except maintain <see cref="Speed"/> knots (or <see cref="Mach"/>) until <see cref="FixName"/>,
+/// or, when no fix is named, until ATC changes it (7110.65 §5-7-2.e). Exactly one of the speed and the Mach is set.
+/// </summary>
+public record DescendViaExceptSpeedCommand(int? Speed, double? Mach, string? FixName, double? FixLat, double? FixLon) : ParsedCommand;
+
 public record CrossFixCommand(string FixName, double FixLat, double FixLon, int Altitude, CrossFixAltitudeType AltType, int? Speed) : ParsedCommand;
 
 public record ConstrainedFixAltitude(int AltitudeFt, CrossFixAltitudeType AltType);
@@ -1492,8 +1506,12 @@ public record SpawnDelayCommand(int Seconds) : ParsedCommand;
 /// <summary>Arm hold-for-release for an airport's IFR departures (<c>HFR &lt;airport&gt;</c>).</summary>
 public record HoldForReleaseCommand(string Airport) : ParsedCommand;
 
-/// <summary>Disarm hold-for-release for an airport (<c>HFROFF &lt;airport&gt;</c>); auto-releases anything still held.</summary>
-public record DisarmHoldForReleaseCommand(string Airport) : ParsedCommand;
+/// <summary>
+/// Disarm hold-for-release for an airport (<c>HFROFF &lt;airport&gt; [minutes]</c>); releases anything still held and reschedules the
+/// queued held departures: keeping their spacing, or, with <paramref name="IntervalSeconds"/>, one every interval until back on
+/// schedule.
+/// </summary>
+public record DisarmHoldForReleaseCommand(string Airport, int? IntervalSeconds) : ParsedCommand;
 
 /// <summary>
 /// Set, clear or show an airport's active runways (<c>ARWY [airport] {runway}…</c>). <paramref name="AirportId"/> is

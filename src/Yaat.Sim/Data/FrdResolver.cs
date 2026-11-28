@@ -123,6 +123,32 @@ public static class FrdResolver
     }
 
     /// <summary>
+    /// Whether an FRD may be measured from <paramref name="name"/>: not an FRD itself, and, when it is a navaid, one that gives
+    /// both a radial and a distance (<see cref="NavaidCapabilities.Refusal"/>): a plain VOR, a standalone DME (AIM 1-1-7b) and
+    /// an NDB cannot, so a string built here can always be typed back.
+    /// </summary>
+    private static bool IsFrdAnchor(string name, NavigationDatabase navDb) =>
+        !IsFrdIdentifier(name) && (NavaidCapabilities.Refusal(navDb, name, needsRadial: true, needsDistance: true) is null);
+
+    /// <summary>
+    /// Whether a spoken position report may be measured from <paramref name="name"/>: not an FRD itself and not a standalone
+    /// DME. A plain VOR or an NDB is a reporting point a pilot names, though its FRD could not be typed back.
+    /// </summary>
+    private static bool IsSpokenAnchor(string name, NavigationDatabase navDb) => !IsFrdIdentifier(name) && (navDb.GetNavaidType(name) != "DME");
+
+    /// <summary>
+    /// <see cref="ToFrd"/> for a pilot's spoken position report: the anchor is the nearest reporting point of any kind but a
+    /// standalone DME (<see cref="IsSpokenAnchor"/>), a plain VOR or an NDB included, since the string is said, not typed back.
+    /// </summary>
+    public static string? ToSpokenFrd(
+        double lat,
+        double lon,
+        IReadOnlyList<(string Name, double Lat, double Lon)> fixes,
+        NavigationDatabase navDb,
+        double maxNm
+    ) => NameNearest(new LatLon(lat, lon), fixes, navDb, maxNm, IsSpokenAnchor);
+
+    /// <summary>
     /// Names a point as the nearest non-FRD fix within <paramref name="maxNm"/>: the fix itself within 0.1 nm, else
     /// <c>{FIX}{radial:D3}{distance:D3}</c> with the radial read against the anchor's variation of record, so
     /// <see cref="Resolve"/> over the same <paramref name="navDb"/> maps the string back to the point.
@@ -138,8 +164,18 @@ public static class FrdResolver
         IReadOnlyList<(string Name, double Lat, double Lon)> fixes,
         NavigationDatabase navDb,
         double maxNm = 50.0
+    ) => NameNearest(new LatLon(lat, lon), fixes, navDb, maxNm, IsFrdAnchor);
+
+    private static string? NameNearest(
+        LatLon point,
+        IReadOnlyList<(string Name, double Lat, double Lon)> fixes,
+        NavigationDatabase navDb,
+        double maxNm,
+        Func<string, NavigationDatabase, bool> isAnchor
     )
     {
+        (double lat, double lon) = (point.Lat, point.Lon);
+
         // Sitting on a fix, name it directly — including an FRD-shaped identifier, which is a real,
         // resolvable fix. Building a *new* FRD on one is what must never happen.
         string? exactName = null;
@@ -159,7 +195,7 @@ public static class FrdResolver
                 exactName = fix.Name;
             }
 
-            if (dist < anchorDist && !IsFrdIdentifier(fix.Name))
+            if ((dist < anchorDist) && isAnchor(fix.Name, navDb))
             {
                 anchorDist = dist;
                 anchorName = fix.Name;

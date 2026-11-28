@@ -48,6 +48,12 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
 
     public override string Name => "InitialClimb";
 
+    /// <inheritdoc/>
+    public override bool CanSuspendForBoundaryHold(PhaseContext ctx) => true;
+
+    /// <summary>In place: the hold puts the departure heading back and the climb target stands through the orbit.</summary>
+    public override HoldResume ResumeAfterBoundaryHold(PhaseContext ctx) => HoldResume.InPlace;
+
     public override PhaseDto ToSnapshot() =>
         new InitialClimbPhaseDto
         {
@@ -101,12 +107,12 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
         phase.RestoreRequirements(dto.Requirements);
         phase._fieldElevation = dto.FieldElevation;
         phase._targetAltitude = dto.TargetAltitude;
-        phase._departureHeading = dto.DepartureHeadingDeg.HasValue ? new TrueHeading(dto.DepartureHeadingDeg.Value) : null;
+        phase._departureHeading = dto.DepartureHeadingDeg.HasValue ? TrueHeading.FromSnapshot(dto.DepartureHeadingDeg.Value) : null;
         phase._phaseCompletionAltitude = dto.PhaseCompletionAltitude;
         phase._selfClearAltitude = dto.SelfClearAltitude;
         phase._runwayDerLat = dto.RunwayDerLat;
         phase._runwayDerLon = dto.RunwayDerLon;
-        phase._runwayHeading = new TrueHeading(dto.RunwayHeadingDeg);
+        phase._runwayHeading = TrueHeading.FromSnapshot(dto.RunwayHeadingDeg);
         phase._deferredTurnAltitude = dto.VfrTurnAltitude;
         phase._deferredTurnApplied = dto.VfrTurnApplied;
         phase._rvSidActive = dto.RvSidActive;

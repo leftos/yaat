@@ -202,7 +202,7 @@ The user sees `Handoff … to <code> (redirected to <ownerSubset><ownerSector>)`
 (`IActionHost.IsPositionAttended`): the server hands in its `PositionRegistry`; a bare or replay run attends nobody, so it never
 redirects — a recording cannot yet reproduce a redirect the live session made (the C1 attendance debt of ADR 0003). The
 `ConsolidationRedirect` is built per dispatch by the router's `Track` arm (and by the server test harness's
-`TrackCommandSeam.HandleHandoff` / `HandlePointOut`); a preset or chained track block dispatches with none and never redirects.
+`TrackCommandSeam.HandleHandoff` / `HandlePointOut`); a preset (immediate or deferred) and a triggered track block build the same redirect (`SimulationEngine.ConsolidationRedirectFor`, read at the tick the command runs), so they follow consolidation as typed input does.
 
 `TrackEngine.ApplyPointOut` applies the same `TryRedirect` to the **pointout recipient**: a point-out
 addressed to a TCP consolidated under someone else has its `Pointout.Recipient` set to the attended owner. Without this, the
@@ -288,9 +288,9 @@ sets it true locally): `TrackEngine.AcceptIncomingPointout` (from `HandleAcknowl
 `SharedState[recipient.Id].IsRecentlyAcceptedIncomingPointout = true` on accept, and `TrackEngine.ClearDismissedIncomingPointout` drops the
 stale accepted pointout on the true→false slew flip.
 
-**An unanswered pointout is withdrawn, never accepted.** `TickPointoutTimeout` (a sim spine step) withdraws a pointout still pending after `PointoutNoActionSeconds` (30 s) and advises the initiator to coordinate verbally, because 7110.65 §5-4-7.a.1 says that when the receiver takes no action the controllers revert to verbal procedures: non-response must never become approval.
+**An unanswered pointout stays pending, never timed out.** Outside solo mode a pointout to a position nobody works waits for the RPO's `OK` / `UN`, as on real STARS; `SimulationEngine.AfterTrackDispatch` (run on every `TrackEngine.Dispatch` path) announces it once on the terminal when it is filed, because 7110.65 §5-4-7.a.1 says that when the receiver takes no action the controllers revert to verbal procedures: non-response is never approval, so nothing answers it for the absent controller.
 
-The withdrawal applies everywhere, with no carve-out for the a.1.(b) terminal case. Real STARS never times a pointout out, so this display divergence is deliberate: the timeout exists to clear the flashing pending indicator, and withdrawing (rather than accepting) is what keeps it faithful to §5-4-7.
+Solo mode is the one exception: `TickSoloPointoutApproval` (a sim spine step) acknowledges a pointout to a simulated, unattended, non-student recipient after the effective auto-accept delay, because nobody else is in the room to answer; the student's own position and an attended CRC recipient are left pending.
 
 ### ERAM pointouts — `AircraftEramState.Pointouts`
 
@@ -395,7 +395,7 @@ Tcp.cs                         # Record: Subset, SectorId, Id, ParentTcpId
 StarsPointout.cs / StarsPointoutStatus.cs  # Pointout state
 StarsDatablockClassifier.cs    # Pure: projects a track's STARS view for a TCP (color White/Green/Yellow/Cyan, level LDB/PDB/FDB, leader dir); mirrors CRC DisplayElementTracks. Used by DtoConverter to fill AircraftStateDto.Student* for the instructor radar
 StarsPositionSymbol.cs         # Pure: the position symbol a STARS scope draws after an owner in another facility (`3Y(1)`); mirrors CRC TrackManager.UpdateOwnerPositionSymbol (same facility: the owner's sector letter; another STARS facility: first digit of its entry in the student facility's handoff list, else C; centre: its NAS id letter for a neighbouring centre or the ZOB case, else C; non-NAS: C). Tests: StarsPositionSymbolTests. Used by DtoConverter to fill AircraftStateDto.StudentOwnerSymbol
-TrackCoordinationView.cs       # Pure: ActingPosition (the position a client acts as) and the handoff/pointout identities from AircraftUpdated judged against it (MatchesActing mirrors TrackOwner.MatchesPosition; IsHandoffToActing / IsHandoffFromActing / IsPointoutToActing). Read by the client's quick-list Accept handoff / Cancel handoff / Acknowledge pointout rules
+TrackCoordinationView.cs       # Pure: ActingPosition (the position a client acts as) and the handoff/pointout identities from AircraftUpdated judged against it (MatchesActing mirrors TrackOwner.MatchesPosition; IsHandoffToActing / IsHandoffFromActing / IsPointoutToActing). Read by the client's quick-list Cancel handoff / Acknowledge pointout rules and the Scope's handoff field click (Accept for a handoff to the acting position, Cancel for one from it); the quick list's Accept handoff shows for every handoff in progress
 EramPointoutState.cs           # Per-aircraft ERAM pointout record (mirrors vatsim-server-rs radar_state::PointoutState)
 EramSectorKey.cs               # (Facility, Sector) key for the per-aircraft ERAM FDB-open and point-out-minimize lists
                                # Round-tripped via the Eram satellite (AircraftEramStateDto.Pointouts/ForcedPointoutsTo), like other serialized ERAM state

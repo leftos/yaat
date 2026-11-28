@@ -38,34 +38,7 @@ public static class CifpParser
         var fafByApproach = new Dictionary<string, FafCandidate>();
         var terminalWaypoints = new Dictionary<string, (double Lat, double Lon)>(StringComparer.OrdinalIgnoreCase);
 
-        int approachRecords = 0;
-        int waypointRecords = 0;
-
-        foreach (string line in File.ReadLines(cifpFilePath))
-        {
-            if (line.Length < 50)
-            {
-                continue;
-            }
-
-            if (!line.StartsWith("SUSAP", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            char subsection = line[12];
-
-            if (subsection == 'F')
-            {
-                ProcessApproachRecord(line, fafByApproach);
-                approachRecords++;
-            }
-            else if (subsection == 'C')
-            {
-                ProcessTerminalWaypoint(line, terminalWaypoints);
-                waypointRecords++;
-            }
-        }
+        (int approachRecords, int waypointRecords) = ScanAirportRecords(cifpFilePath, fafByApproach, terminalWaypoints);
 
         // Convert per-approach FAF map to per-(airport, runway) map,
         // preferring higher-priority approach types
@@ -104,6 +77,53 @@ public static class CifpParser
         }
 
         return new CifpParseResult(fafFixes, terminalWaypoints);
+    }
+
+    /// <summary>
+    /// Reads every airport-section record of every area into the FAF candidates and the terminal waypoints. A terminal
+    /// waypoint ident takes its first record, and the USA records win an ident another area also uses (the file lists
+    /// the USA area last), so the USA waypoints are the ones a USA-only read chose.
+    /// </summary>
+    private static (int Approaches, int Waypoints) ScanAirportRecords(
+        string cifpFilePath,
+        Dictionary<string, FafCandidate> fafByApproach,
+        Dictionary<string, (double Lat, double Lon)> terminalWaypoints
+    )
+    {
+        var otherAreaWaypoints = new Dictionary<string, (double Lat, double Lon)>(StringComparer.OrdinalIgnoreCase);
+        int approachRecords = 0;
+        int waypointRecords = 0;
+
+        foreach (string line in File.ReadLines(cifpFilePath))
+        {
+            if ((line.Length < 50) || !CifpAirportIndex.IsAirportRecord(line))
+            {
+                continue;
+            }
+
+            char subsection = line[12];
+            if (subsection == 'F')
+            {
+                ProcessApproachRecord(line, fafByApproach);
+                approachRecords++;
+            }
+            else if (subsection == 'C')
+            {
+                ProcessTerminalWaypoint(line, CifpAirportIndex.IsUsaRecord(line) ? terminalWaypoints : otherAreaWaypoints);
+                waypointRecords++;
+            }
+        }
+
+        AddMissing(terminalWaypoints, otherAreaWaypoints);
+        return (approachRecords, waypointRecords);
+    }
+
+    private static void AddMissing<T>(Dictionary<string, T> into, Dictionary<string, T> from)
+    {
+        foreach ((string key, T value) in from)
+        {
+            into.TryAdd(key, value);
+        }
     }
 
     // Approach type code → human-readable name
@@ -149,7 +169,7 @@ public static class CifpParser
                 continue;
             }
 
-            if (!line.StartsWith("SUSAP", StringComparison.Ordinal))
+            if (!CifpAirportIndex.IsAirportRecord(line))
             {
                 continue;
             }
@@ -191,7 +211,7 @@ public static class CifpParser
                 continue;
             }
 
-            if (!line.StartsWith("SUSAP", StringComparison.Ordinal))
+            if (!CifpAirportIndex.IsAirportRecord(line))
             {
                 continue;
             }
@@ -279,7 +299,7 @@ public static class CifpParser
                 continue;
             }
 
-            if (!line.StartsWith("SUSAP", StringComparison.Ordinal))
+            if (!CifpAirportIndex.IsAirportRecord(line))
             {
                 continue;
             }
@@ -1204,37 +1224,33 @@ public static class CifpParser
     }
 
     /// <summary>
-    /// Parses VOR/DME/NDB navaid records (section D, "SUSAD" prefix) from CIFP data.
-    /// Returns a dictionary of navaid identifier → (lat, lon, name) for supplementing
-    /// NavData fixes. The published navaid name (e.g. "WOODSIDE" for OSI) sits at
-    /// columns 93-123 of the primary record per ARINC 424 field 5.71.
+    /// Parses VHF navaid records (VOR, VOR/DME, VORTAC, TACAN, DME and ILS/DME) and NDB records, both section D of any area
+    /// ("SUSAD", "SPACD", "SCAND", …), and terminal NDBs (section PN) from CIFP data. Returns a dictionary of navaid
+    /// identifier → <see cref="CifpNavaid"/> for supplementing NavData fixes. The published navaid name (e.g. "WOODSIDE"
+    /// for OSI) sits at columns 93-123 of the primary record per ARINC 424 field 5.71. An ident takes its first record, and
+    /// a USA record wins an ident another area also uses (the file lists the USA area last), so the USA navaids are the
+    /// ones a USA-only read chose.
     /// </summary>
     public static IReadOnlyDictionary<string, CifpNavaid> ParseNavaids(string cifpFilePath)
     {
         var navaids = new Dictionary<string, CifpNavaid>(StringComparer.OrdinalIgnoreCase);
+        var otherAreaNavaids = new Dictionary<string, CifpNavaid>(StringComparer.OrdinalIgnoreCase);
 
         foreach (string line in File.ReadLines(cifpFilePath))
         {
-            // Section D (VHF "SUSAD " and NDB "SUSADB") and terminal NDBs (section PN, "SUSAPN"), which share the
-            // enroute NDB record layout.
-            bool isTerminalNdb = line.StartsWith("SUSAPN", StringComparison.Ordinal);
-            if ((line.Length < 50) || !(isTerminalNdb || line.StartsWith("SUSAD", StringComparison.Ordinal)))
+            if (!TryClassifyNavaidLine(line, out string ident, out bool isNdb))
             {
                 continue;
             }
 
-            // Navaid identifier at positions 13-17 (0-indexed)
-            string ident = line[13..18].Trim();
-            if (ident.Length == 0 || navaids.ContainsKey(ident))
+            Dictionary<string, CifpNavaid> target = CifpAirportIndex.IsUsaRecord(line) ? navaids : otherAreaNavaids;
+            if (!target.ContainsKey(ident) && (ParseNavaidRecord(line, isNdb) is { } navaid))
             {
-                continue;
-            }
-
-            if (ParseNavaidRecord(line, isNdb: isTerminalNdb || (line[5] == 'B')) is { } navaid)
-            {
-                navaids[ident] = navaid;
+                target[ident] = navaid;
             }
         }
+
+        AddMissing(navaids, otherAreaNavaids);
 
         if (Log.IsEnabled(LogLevel.Information))
         {
@@ -1244,22 +1260,40 @@ public static class CifpParser
         return navaids;
     }
 
-    private static CifpNavaid? ParseNavaidRecord(string line, bool isNdb)
+    /// <summary>
+    /// Whether <paramref name="line"/> is a navaid record: section D (VHF "SUSAD " and NDB "SUSADB") or a terminal NDB
+    /// (section PN, "SUSAPN"), of any area ("SPACD", "SCANPN", …), which share the enroute NDB record layout.
+    /// <paramref name="ident"/> is its identifier (columns 14-18), <paramref name="isNdb"/> whether it is an NDB.
+    /// </summary>
+    private static bool TryClassifyNavaidLine(string line, out string ident, out bool isNdb)
     {
-        // Scan for N/S latitude marker — navaids have coordinates in the VOR/DME position area
-        int latStart = -1;
-        int scanEnd = Math.Min(50, line.Length);
-        for (int i = 28; i < scanEnd; i++)
+        bool isTerminalNdb = CifpAirportIndex.IsAirportRecord(line) && (line.Length > 5) && (line[5] == 'N');
+        if ((line.Length < 50) || !(isTerminalNdb || CifpAirportIndex.IsNavaidRecord(line)))
         {
-            if (line[i] is 'N' or 'S')
-            {
-                latStart = i;
-                break;
-            }
+            ident = "";
+            isNdb = false;
+            return false;
         }
 
-        if (latStart < 0 || line.Length < latStart + 19)
+        ident = line[13..18].Trim();
+        isNdb = isTerminalNdb || (line[5] == 'B');
+        return ident.Length > 0;
+    }
+
+    /// <summary>
+    /// One navaid primary record. Its position is the VOR's (columns 33-51) when the record has a VOR, else the DME's
+    /// (columns 56-74), which a standalone TACAN, DME or ILS/DME carries in place of a VOR position; null when the record holds
+    /// neither.
+    /// </summary>
+    internal static CifpNavaid? ParseNavaidRecord(string line, bool isNdb)
+    {
+        int latStart = NavaidPositionStart(line);
+        if (latStart < 0)
         {
+            if (Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug("CIFP navaid record without a VOR or DME position skipped: {Line}", line);
+            }
             return null;
         }
 
@@ -1274,20 +1308,63 @@ public static class CifpParser
         // Navaid class (ARINC 424 field 5.35) lives at fixed columns 27–32. Used to spell the facility type in pilot speech
         // and to tell a NAVAID that gives both a radial and a DME (which may anchor an FRD) from a plain VOR or a standalone DME.
         ReadOnlySpan<char> navClass = line.Length >= 32 ? line.AsSpan(27, 5) : default;
-        string type = ClassifyNavaid(isNdb, navClass);
-        bool hasDmeRadial = HasDmeRadial(isNdb, navClass);
+        if (ClassifyNavaid(isNdb, navClass) is not { } type)
+        {
+            if (Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug("CIFP navaid record with no VOR and an unknown ranging class skipped: {Line}", line);
+            }
+            return null;
+        }
+
         // Station declination (VHF field 5.66) / NDB magnetic variation (field 5.39) at columns 75-79.
         double? stationDeclination = line.Length >= 79 ? ParseArinc424MagneticVariation(line.AsSpan(74, 5)) : null;
-        return new CifpNavaid(lat.Value, lon.Value, name, type, hasDmeRadial, stationDeclination);
+        NavaidCapability capabilities = NavaidCapabilities.FromClass(isNdb, navClass);
+        return new CifpNavaid(lat.Value, lon.Value, name, type, stationDeclination, IsDomesticRegion(line), capabilities);
+    }
+
+    // VOR latitude (ARINC 424 field 5.36) at index 32, DME latitude (field 5.36 of the DME) at index 55; each a 9-char
+    // latitude then a 10-char longitude.
+    private const int VorPositionStart = 32;
+    private const int DmePositionStart = 55;
+
+    /// <summary>The index of the record's position: the VOR's when it has one, else the DME's; -1 when it holds neither.</summary>
+    private static int NavaidPositionStart(string line)
+    {
+        foreach (int start in (ReadOnlySpan<int>)[VorPositionStart, DmePositionStart])
+        {
+            if ((line.Length >= start + 19) && (line[start] is 'N' or 'S'))
+            {
+                return start;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>
-    /// Classifies a CIFP navaid into a spoken facility type ("VOR", "VORTAC", "TACAN", "DME", "NDB").
-    /// Section DB (sub_code 'B') and section PN are NDBs. For VHF navaids the ARINC 424 class field encodes the
-    /// VOR presence in char 0 ('V') and the colocated ranging facility in char 1 — 'T'/'M' (TACAN)
-    /// yields VORTAC, 'D'/'P' (DME) a plain VOR/DME spoken simply as "VOR".
+    /// The US ICAO regions besides the K1-K7 CONUS ones: Alaska, Hawaii, Guam and the Marianas, Midway, Wake, Puerto Rico and
+    /// the US Virgin Islands. The USA area also files a few foreign records (Bahamas MY, Bermuda TX), so the area code does
+    /// not decide this.
     /// </summary>
-    private static string ClassifyNavaid(bool isNdb, ReadOnlySpan<char> navClass)
+    private static readonly HashSet<string> NonConusUsRegions = new(StringComparer.Ordinal) { "PA", "PH", "PG", "PM", "PW", "TJ", "TI" };
+
+    /// <summary>Whether a navaid record's ICAO region (columns 20-21) is a US region (see <see cref="NonConusUsRegions"/>).</summary>
+    private static bool IsDomesticRegion(string line)
+    {
+        string region = line[19..21];
+        return (region[0] == 'K') || NonConusUsRegions.Contains(region);
+    }
+
+    /// <summary>
+    /// Classifies a CIFP navaid into a spoken facility type ("VOR", "VORTAC", "TACAN", "DME", "ILS/DME", "NDB").
+    /// Section DB (sub_code 'B') and section PN are NDBs. For VHF navaids the ARINC 424 class field encodes the
+    /// VOR presence in char 0 ('V') and the colocated ranging facility in char 1. With a VOR, 'T'/'M' (TACAN)
+    /// yields VORTAC and 'D' (DME) a plain VOR/DME spoken simply as "VOR". Without one, 'T'/'M' is a standalone
+    /// (or military) TACAN, 'D' a standalone DME and 'I' the DME of an ILS. A record with no VOR and none of those
+    /// ranging facilities is null: there is no facility type to name it by, and it is never spoken as a "VOR".
+    /// </summary>
+    internal static string? ClassifyNavaid(bool isNdb, ReadOnlySpan<char> navClass)
     {
         if (isNdb)
         {
@@ -1302,35 +1379,13 @@ public static class CifpParser
             return ranging is 'T' or 'M' ? "VORTAC" : "VOR";
         }
 
-        if (ranging is 'T' or 'M')
+        return ranging switch
         {
-            return "TACAN";
-        }
-
-        if (ranging is 'D' or 'P')
-        {
-            return "DME";
-        }
-
-        return "VOR";
-    }
-
-    /// <summary>
-    /// Whether the ARINC 424 class field (5.35) marks a navaid that gives both a magnetic radial and a DME, the kind an FRD
-    /// may anchor on: a VOR/DME (char 0 'V', char 1 'D'), a VORTAC ('V' with 'T'/'M') or a TACAN (blank char 0 with
-    /// 'T'/'M'). A plain VOR gives a radial without a distance; a standalone DME and an ILS/DME or LOC/DME give a distance
-    /// without a radial. An NDB record carries other class codes and never counts.
-    /// </summary>
-    internal static bool HasDmeRadial(bool isNdb, ReadOnlySpan<char> navClass)
-    {
-        if (isNdb)
-        {
-            return false;
-        }
-
-        char vor = navClass.Length > 0 ? navClass[0] : ' ';
-        char ranging = navClass.Length > 1 ? navClass[1] : ' ';
-        return ((vor == 'V') && (ranging is 'D' or 'T' or 'M')) || ((vor == ' ') && (ranging is 'T' or 'M'));
+            'T' or 'M' => "TACAN",
+            'D' => "DME",
+            'I' => "ILS/DME",
+            _ => null,
+        };
     }
 
     /// <summary>
@@ -1348,7 +1403,7 @@ public static class CifpParser
         {
             // PA = airport reference point (subsection A). These records are shorter than the
             // ~130-char procedure records, so they don't share the approach parser's length gate.
-            if (line.Length < 56 || !line.StartsWith("SUSAP", StringComparison.Ordinal) || line[12] != 'A')
+            if (line.Length < 56 || !CifpAirportIndex.IsAirportRecord(line) || line[12] != 'A')
             {
                 continue;
             }

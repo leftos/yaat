@@ -86,7 +86,7 @@
         { "verb": "IDENT", "aliases": ["id", "sqi", "sqid"], "description": "Ident" },
         { "verb": "RANDSQ", "aliases": [], "description": "Random squawk" }
       ],
-      "notes": ["Global: `SQALL` `SNALL` `SSALL`"]
+      "notes": ["Global: `SQALL` `SNALL` `SSALL` (these may ride a chain)"]
     },
     {
       "id": "approach",
@@ -106,6 +106,7 @@
         { "verb": "PTAC", "aliases": [], "description": "Pos/turn/alt/clearance [hdg alt app], L/R before hdg forces the turn (L240), PH = keep assigned hdg else present (PTACF = force, bypass 30° gate)" },
         { "verb": "CVIA", "aliases": [], "description": "Climb via SID [except alt]; cancels an earlier assigned speed" },
         { "verb": "DVIA", "aliases": [], "description": "Descend via STAR [except alt]; cancels an earlier assigned speed" },
+        { "verb": "DVXM", "aliases": [], "description": "Descend via STAR, except maintain speed [until fix] (DVXM 250 SUNOL; Mach M.78 at or above FL240)" },
         { "verb": "CFIX", "aliases": ["cf"], "description": "Cross fix at altitude" },
         { "verb": "DEPART", "aliases": ["dep", "d"], "description": "Depart fix on heading" },
         { "verb": "APPS", "aliases": [], "description": "List approaches [airport]", "global": true },
@@ -252,6 +253,7 @@
         { "verb": "DBINH", "aliases": [], "description": "Inhibit duplicate-beacon indication" },
         { "verb": "CT", "aliases": ["cont"], "description": "Contact next controller [callsign|freq|tcp]" },
         { "verb": "FCA", "aliases": [], "description": "Frequency change approved" },
+        { "verb": "RMOB", "aliases": [], "description": "Remain outside Bravo airspace (solo) [minutes to expect clearance, 1-60]; `CLBRV` clears it" },
         { "verb": "AGAIN", "aliases": [], "description": "Say again (solo): repeat the last transmission; `AGAIN CS` the callsign only. No aircraft: the pilot awaiting a response, else the last to call" },
         { "verb": "ACCEPTALL", "aliases": [], "description": "Accept all handoffs", "global": true },
         { "verb": "HOALL", "aliases": [], "description": "Handoff all to position", "global": true },
@@ -268,12 +270,12 @@
         { "verb": "JRING", "aliases": [], "description": "J-Ring radius nm 1-30 [bare=clear]" },
         { "verb": "CONE", "aliases": [], "description": "Cone length nm 1-30 [bare=clear]" },
         { "verb": ".scope range", "aliases": [], "args": "<0.125-256>", "description": "Radar range in nm (client-local)" },
-        { "verb": ".scope profile", "aliases": [], "args": "<stars|eram|mixed>", "description": "Radar profile for the room, remembered for the student position type (client-local)" },
-        { "verb": ".scope template", "aliases": [], "args": "<stars|eram|mixed|euroscope>", "description": "Radar datablock template (client-local)" },
+        { "verb": ".scope profile", "aliases": [], "args": "<stars|eram|mixed|euroscope>", "description": "Radar profile for the room (also picks the datablock look), remembered for the student position type (client-local)" },
         { "verb": ".scope others", "aliases": [], "args": "<full|partial>", "description": "Radar level of tracks you do not own, pinned over the zoom band (client-local)" },
-        { "verb": ".scope vector", "aliases": [], "args": "<0|0.5|1|1.5|2|2.5|3|4|8|own|all>", "description": "Radar vector length in minutes (pins), or whose tracks draw a vector (never pins) (client-local)" },
-        { "verb": ".scope hist", "aliases": [], "args": "<0-10>", "description": "Radar history dots per track, pinned until auto (client-local)" },
+        { "verb": ".scope vector", "aliases": [], "args": "<0|0.5|1|1.5|2|2.5|3|4|8|own|all|auto>", "description": "Radar vector length in minutes (pins), auto (unpins it alone), or whose tracks draw a vector (never pins) (client-local)" },
+        { "verb": ".scope hist", "aliases": [], "args": "<0-10|auto>", "description": "Radar history dots per track, pinned until auto; hist auto unpins it alone (client-local)" },
         { "verb": ".scope tdm", "aliases": [], "args": "<on|off>", "description": "Radar top-down mode: also draws aircraft on the ground and below the display floor; Ctrl+Shift+T toggles it (client-local)" },
+        { "verb": ".scope bar", "aliases": [], "args": "<hide|show>", "description": "Radar bar hidden or shown; while hidden a SHOW tile at the scope's top left brings it back (client-local)" },
         { "verb": ".scope mva", "aliases": [], "args": "<on|off>", "description": "Radar MVA altitude tint on or off (client-local)" },
         { "verb": ".scope lock", "aliases": [], "args": "<on|off>", "description": "Radar: lock the wheel zoom and right-drag pan; RANGE and .scope range still work (client-local)" },
         { "verb": ".scope center", "aliases": [], "args": "", "description": "Radar: pan back to the facility's home centre, keeping the range (client-local)" },
@@ -288,7 +290,6 @@
         { "verb": ".scope brite", "aliases": [], "args": "<mapa|mapb|targets|fdb|alerts|hist|vector|rings|lens|line4|dwell> <value>", "description": "Radar brightness: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens 0-100; line4 -20-0; dwell 0-20 (client-local)" },
         { "verb": ".scope map", "aliases": [], "args": "<starsId> <on|off> | clear", "description": "Turn one of the Radar's own video maps on or off by STARS id, or clear them all (client-local)" },
         { "verb": ".scope db", "aliases": [], "args": "<4thline|dwell|atpa|alertcones|monitorcones|caring> <on|off> | char <8-24>", "description": "Radar datablock settings: ERAM 4th line, hover dwell, ATPA distance text, ATPA alert and monitor cones, ERAM conflict ring, datablock point size (client-local)" },
-        { "verb": ".scope tearoff", "aliases": [], "args": "<button> <tl|tr|bl|br> <dx> <dy> | delete <button>...", "description": "Place or move a Radar button's tear-off, dx/dy in pixels from the corner, or delete tear-offs (client-local)" },
         { "verb": ".scope pref", "aliases": [], "args": "save | saveas <name> | load <name> | rename <old> <new> | delete <name>", "description": "Save, load, rename or delete a named Radar pref set, kept per facility (client-local)" },
         { "verb": ".view", "aliases": [], "args": "<ssa|ca|rpoq|crr> <on|off|dock> | <ssa|ca|rpoq|crr> tear <tl|tr|bl|br> <dx> <dy>", "description": "Open, close or dock a Radar view (the SSA, the LA/CA/MCI list, the RPO queue, `rpoq`, or the ERAM CRR view, `crr`), or float it at a corner (client-local)" }
       ],
@@ -409,7 +410,7 @@
         { "verb": "SPAWN", "aliases": [], "description": "Spawn now" },
         { "verb": "SPAWNDELAY", "aliases": [], "description": "Set spawn delay (seconds)" },
         { "verb": "HFR", "aliases": [], "description": "Hold airport's IFR departures for release", "global": true },
-        { "verb": "HFROFF", "aliases": [], "description": "Disarm hold-for-release (auto-releases held)", "global": true },
+        { "verb": "HFROFF", "aliases": [], "description": "Disarm hold-for-release (releases held, keeps spacing; HFROFF apt mins = one every N min)", "global": true },
         { "verb": "REL", "aliases": ["ctoa"], "description": "Release next at field / a callsign / whole queue (REL apt mins)", "global": true },
         { "verb": "ARWY", "aliases": [], "description": "Set an airport's active runways (ARWY [apt] 28L 28R; D28L deps / A28R arrs only); ARWY apt shows, ARWY apt NONE clears; names runways by their active end", "global": true },
         { "verb": "CFR", "aliases": [], "description": "Release selected departure with a −2/+1 min CFR window (CFR HHMM), or bare CFR for immediate; alerts if it departs outside it. CFR OFF clears, CFR CHECK reports status" }
@@ -469,7 +470,7 @@
       "id": "keys-radar",
       "name": "Keys — Radar",
       "rows": [
-        { "verb": "Esc", "aliases": [], "description": "Cancel, in order: a tear-off move, the measuring tool, a heading vector, a route being drawn, the typed entry, a measurement anchor, the armed Rings tool" },
+        { "verb": "Esc", "aliases": [], "description": "Cancel, in order: a latched bar spinner (its value put back), an open bar submenu or menu, a view move, the measuring tool, a heading vector, a route being drawn, the typed entry, a measurement anchor, the armed Rings tool" },
         { "verb": "Ctrl+M", "aliases": [], "description": "Arm the measuring tool" },
         { "verb": "Ctrl+Shift+T", "aliases": [], "description": "Toggle TDM" },
         { "verb": "Enter", "aliases": [], "description": "Run the typed entry; while a route is being drawn, send the route" },

@@ -321,6 +321,7 @@ public static class RecordedCommandClassifier
                 or ClearedApproachCommand
                 or ClearedApproachStraightInCommand
                 or ClearedBravoAirspaceCommand
+                or RemainOutsideBravoCommand
                 or ClearedForOptionCommand
                 or ClearedForTakeoffCommand
                 or ClearedIntoMilitaryRouteCommand
@@ -339,6 +340,7 @@ public static class RecordedCommandClassifier
                 or DepartFixCommand
                 or DescendMaintainCommand
                 or DescendViaCommand
+                or DescendViaExceptSpeedCommand
                 or DirectToCommand
                 or ProceedOnCourseCommand
                 or EnterFinalCommand

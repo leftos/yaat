@@ -8,10 +8,12 @@ using Yaat.Sim.Situation;
 namespace Yaat.Client.Tests;
 
 /// <summary>
-/// Pins the preferences v1 → v2 migration of the stored quick-command lists: Accept handoff, Cancel handoff and Acknowledge
+/// Pins the preferences migrations of the stored quick-command lists: Accept handoff, Cancel handoff and Acknowledge
 /// pointout are inserted once into every stored list but Live traffic's, after Squawk assigned code (else Squawk normal,
-/// else first), and never twice. Tests share the per-process preferences.json as <see cref="QuickCommandStorageTests"/>
-/// does, writing a file at <c>"preferencesVersion": 1</c>, and each test resets every stored list when it ends.
+/// else first), and never twice; Altitude… follows at version 3; Ident follows the squawk rows in an airborne list at
+/// version 5; at version 6 the retired EuroScope-mode preference becomes the EuroScope profile of each position type
+/// without a hand pick. Tests share the per-process preferences.json as <see cref="QuickCommandStorageTests"/> does,
+/// writing a file at a version below the current one, and each test resets every stored list when it ends.
 /// </summary>
 public class QuickCommandMigrationTests : IDisposable
 {
@@ -65,7 +67,10 @@ public class QuickCommandMigrationTests : IDisposable
         var prefs = new UserPreferences();
 
         Assert.Equal([SquawkNormal, Accept, Cancel, Acknowledge, HoldPosition], prefs.GetQuickCommandList(AircraftSituation.Taxiing));
-        Assert.Equal([Accept, Cancel, Acknowledge, Catalog(MenuIds.TowerGoAround), VfrAltitude], prefs.GetQuickCommandList(AircraftSituation.Final));
+        Assert.Equal(
+            [Accept, Cancel, Acknowledge, Catalog(MenuIds.TowerGoAround), VfrAltitude, Catalog(MenuIds.SquawkIdent)],
+            prefs.GetQuickCommandList(AircraftSituation.Final)
+        );
     }
 
     // --- v2 → v3: Altitude… for VFR aircraft -------------------------------------------------------
@@ -80,19 +85,23 @@ public class QuickCommandMigrationTests : IDisposable
 
         var prefs = new UserPreferences();
 
-        Assert.Equal([SquawkAssigned, IfrMaintain, VfrAltitude, Catalog(MenuIds.HeadingFly)], prefs.GetQuickCommandList(AircraftSituation.Departing));
+        Assert.Equal(
+            [SquawkAssigned, Catalog(MenuIds.SquawkIdent), IfrMaintain, VfrAltitude, Catalog(MenuIds.HeadingFly)],
+            prefs.GetQuickCommandList(AircraftSituation.Departing)
+        );
         Assert.Equal(UserPreferences.CurrentPreferencesVersion, StoredVersion());
     }
 
+    /// <summary>A list already holding Altitude… gains no second one; Ident goes last, the list holding no squawk row.</summary>
     [Fact]
-    public void V2StoredListAlreadyHoldingAltitude_IsUntouched()
+    public void V2StoredListAlreadyHoldingAltitude_KeepsItOnce()
     {
         InjectLists(2, $$"""{ "Departing": [ {{Json(MenuIds.AltitudeMaintain)}}, {{Json(MenuIds.AltitudeVfr)}}, {{Json(MenuIds.HeadingFly)}} ] }""");
 
         var prefs = new UserPreferences();
 
         Assert.Equal(
-            [Catalog(MenuIds.AltitudeMaintain), Catalog(MenuIds.AltitudeVfr), Catalog(MenuIds.HeadingFly)],
+            [Catalog(MenuIds.AltitudeMaintain), Catalog(MenuIds.AltitudeVfr), Catalog(MenuIds.HeadingFly), Catalog(MenuIds.SquawkIdent)],
             prefs.GetQuickCommandList(AircraftSituation.Departing)
         );
     }
@@ -114,10 +123,10 @@ public class QuickCommandMigrationTests : IDisposable
         var prefs = new UserPreferences();
 
         Assert.Equal(
-            [Catalog(MenuIds.TowerClearedToLand), VfrAltitude, Catalog(MenuIds.GroundLandHelicopter)],
+            [Catalog(MenuIds.TowerClearedToLand), VfrAltitude, Catalog(MenuIds.GroundLandHelicopter), Catalog(MenuIds.SquawkIdent)],
             prefs.GetQuickCommandList(AircraftSituation.Pattern)
         );
-        Assert.Equal([Catalog(MenuIds.TowerGoAround), VfrAltitude], prefs.GetQuickCommandList(AircraftSituation.Final));
+        Assert.Equal([Catalog(MenuIds.TowerGoAround), VfrAltitude, Catalog(MenuIds.SquawkIdent)], prefs.GetQuickCommandList(AircraftSituation.Final));
     }
 
     /// <summary>A Maintain altitude the user restricted to VFR keeps its override, and the list gains no Altitude… after it.</summary>
@@ -139,7 +148,7 @@ public class QuickCommandMigrationTests : IDisposable
         var prefs = new UserPreferences();
 
         Assert.Equal(
-            [SquawkAssigned, new CatalogQuickCommandEntry(MenuIds.AltitudeMaintain, MenuFlightRules.VfrOnly)],
+            [SquawkAssigned, Catalog(MenuIds.SquawkIdent), new CatalogQuickCommandEntry(MenuIds.AltitudeMaintain, MenuFlightRules.VfrOnly)],
             prefs.GetQuickCommandList(AircraftSituation.Departing)
         );
     }
@@ -152,7 +161,7 @@ public class QuickCommandMigrationTests : IDisposable
         var prefs = new UserPreferences();
 
         Assert.Equal(
-            [Catalog(MenuIds.PatternFollow), VfrAltitude, Catalog(MenuIds.GroundLandHelicopter)],
+            [Catalog(MenuIds.PatternFollow), VfrAltitude, Catalog(MenuIds.GroundLandHelicopter), Catalog(MenuIds.SquawkIdent)],
             prefs.GetQuickCommandList(AircraftSituation.VfrArrivalInbound)
         );
     }
@@ -194,6 +203,109 @@ public class QuickCommandMigrationTests : IDisposable
         );
     }
 
+    // --- v4 → v5: Ident for an aircraft no position tracks -----------------------------------------
+
+    [Fact]
+    public void V4StoredIfrEnrouteList_GainsIdentAfterItsSquawkRows()
+    {
+        InjectLists(4, $$"""{ "IfrEnroute": [ {{Json(MenuIds.SquawkAssigned)}}, {{Json(MenuIds.HeadingFly)}} ] }""");
+
+        var prefs = new UserPreferences();
+
+        Assert.Equal(
+            [SquawkAssigned, Catalog(MenuIds.SquawkIdent), Catalog(MenuIds.HeadingFly)],
+            prefs.GetQuickCommandList(AircraftSituation.IfrEnroute)
+        );
+        Assert.Equal(UserPreferences.CurrentPreferencesVersion, StoredVersion());
+    }
+
+    [Fact]
+    public void V4StoredListAlreadyHoldingIdent_IsUntouched()
+    {
+        InjectLists(4, $$"""{ "IfrEnroute": [ {{Json(MenuIds.SquawkAssigned)}}, {{Json(MenuIds.SquawkIdent)}}, {{Json(MenuIds.HeadingFly)}} ] }""");
+
+        var prefs = new UserPreferences();
+
+        Assert.Equal(
+            [SquawkAssigned, Catalog(MenuIds.SquawkIdent), Catalog(MenuIds.HeadingFly)],
+            prefs.GetQuickCommandList(AircraftSituation.IfrEnroute)
+        );
+    }
+
+    // --- v5 → v6: the EuroScope-mode preference becomes the EuroScope profile ---------------------------
+
+    /// <summary>
+    /// An old file with EuroScope mode on gets the EuroScope profile for each type the classifier gives and for a room with
+    /// none, a hand pick overwritten; DEL and DEP are never a room's type, so they get no entry.
+    /// </summary>
+    [Fact]
+    public void V5EuroScopeModeOn_PicksTheEuroScopeProfile_ForEveryType_OverwritingAHandPick()
+    {
+        InjectEuroScopeMode(5, true, new JsonObject { ["APP"] = "eram" });
+        try
+        {
+            var prefs = new UserPreferences();
+
+            Assert.Equal(
+                [null, "euroscope", "euroscope", "euroscope", null, "euroscope", "euroscope"],
+                ScopeProfileTypes.Select(prefs.GetScopeProfileOverride)
+            );
+            JsonObject saved = JsonNode.Parse(File.ReadAllText(PreferencesPath))!.AsObject();
+            Assert.False(saved.ContainsKey("euroScopeMode"));
+            Assert.Equal(6, StoredVersion());
+            Assert.Equal(UserPreferences.CurrentPreferencesVersion, StoredVersion());
+        }
+        finally
+        {
+            ClearScopeProfileOverrides();
+        }
+    }
+
+    /// <summary>A forced second v6 run with EuroScope mode re-armed overwrites a hand pick made after the first.</summary>
+    [Fact]
+    public void V6MigrationRerun_OverwritesAHandPick()
+    {
+        InjectEuroScopeMode(5, true, []);
+        try
+        {
+            new UserPreferences().SetScopeProfileOverride("TWR", "stars");
+            JsonObject root = JsonNode.Parse(File.ReadAllText(PreferencesPath))!.AsObject();
+            root["euroScopeMode"] = true;
+            root["preferencesVersion"] = 5;
+            File.WriteAllText(PreferencesPath, root.ToJsonString());
+
+            var prefs = new UserPreferences();
+
+            Assert.Equal(
+                [null, "euroscope", "euroscope", "euroscope", null, "euroscope", "euroscope"],
+                ScopeProfileTypes.Select(prefs.GetScopeProfileOverride)
+            );
+            Assert.False(JsonNode.Parse(File.ReadAllText(PreferencesPath))!.AsObject().ContainsKey("euroScopeMode"));
+        }
+        finally
+        {
+            ClearScopeProfileOverrides();
+        }
+    }
+
+    [Fact]
+    public void V5EuroScopeModeOff_AddsNoProfilePick()
+    {
+        InjectEuroScopeMode(5, false, []);
+        try
+        {
+            var prefs = new UserPreferences();
+
+            Assert.All(ScopeProfileTypes, type => Assert.Null(prefs.GetScopeProfileOverride(type)));
+            Assert.False(JsonNode.Parse(File.ReadAllText(PreferencesPath))!.AsObject().ContainsKey("euroScopeMode"));
+            Assert.Equal(6, StoredVersion());
+        }
+        finally
+        {
+            ClearScopeProfileOverrides();
+        }
+    }
+
     [Fact]
     public void V1File_RunsBothMigrations()
     {
@@ -201,7 +313,10 @@ public class QuickCommandMigrationTests : IDisposable
 
         var prefs = new UserPreferences();
 
-        Assert.Equal([SquawkAssigned, Accept, Cancel, Acknowledge, IfrMaintain, VfrAltitude], prefs.GetQuickCommandList(AircraftSituation.Departing));
+        Assert.Equal(
+            [SquawkAssigned, Catalog(MenuIds.SquawkIdent), Accept, Cancel, Acknowledge, IfrMaintain, VfrAltitude],
+            prefs.GetQuickCommandList(AircraftSituation.Departing)
+        );
     }
 
     [Fact]
@@ -289,6 +404,33 @@ public class QuickCommandMigrationTests : IDisposable
         var reloaded = new UserPreferences();
 
         Assert.Equal([SquawkAssigned, Accept, HoldPosition], reloaded.GetQuickCommandList(AircraftSituation.Taxiing));
+    }
+
+    /// <summary>The position types the v6 migration gives the EuroScope profile.</summary>
+    private static readonly string?[] ScopeProfileTypes = ["DEL", "GND", "TWR", "APP", "DEP", "CTR", null];
+
+    /// <summary>
+    /// Writes the retired <c>euroScopeMode</c> as <paramref name="on"/> and <paramref name="picks"/> as the hand-picked Scope
+    /// profiles at preferences version <paramref name="version"/>.
+    /// </summary>
+    private static void InjectEuroScopeMode(int version, bool on, JsonObject picks)
+    {
+        JsonObject root = File.Exists(PreferencesPath) ? JsonNode.Parse(File.ReadAllText(PreferencesPath))!.AsObject() : [];
+        root["euroScopeMode"] = on;
+        root["scopeProfileByPositionType"] = picks;
+        root["preferencesVersion"] = version;
+        Directory.CreateDirectory(YaatPaths.AppDataRoot);
+        File.WriteAllText(PreferencesPath, root.ToJsonString());
+    }
+
+    /// <summary>Drops every hand-picked Scope profile from the shared preferences.json.</summary>
+    private static void ClearScopeProfileOverrides()
+    {
+        var prefs = new UserPreferences();
+        foreach (string? type in ScopeProfileTypes)
+        {
+            prefs.ClearScopeProfileOverride(type);
+        }
     }
 
     private static CatalogQuickCommandEntry Catalog(string id) => new(id, null);

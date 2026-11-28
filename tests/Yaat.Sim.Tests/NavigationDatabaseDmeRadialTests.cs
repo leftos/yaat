@@ -18,18 +18,21 @@ public class NavigationDatabaseDmeRadialTests
     [Theory]
     [InlineData("VD   ")] // VOR/DME
     [InlineData("VT   ")] // VORTAC
-    [InlineData(" T   ")] // TACAN, whose record the parser drops today
-    [InlineData(" M   ")] // TACAN, same
-    public void ClassFieldWithARadialAndADme_HasDmeRadial(string navClass) => Assert.True(CifpParser.HasDmeRadial(false, navClass.AsSpan()));
+    [InlineData(" T   ")] // TACAN
+    [InlineData(" M   ")] // TACAN
+    public void ClassFieldWithARadialAndADme_HasDmeRadial(string navClass) => Assert.True(GivesRadialAndDistance(false, navClass));
 
     [Theory]
     [InlineData("V    ")] // plain VOR: no ranging facility
     [InlineData(" D   ")] // standalone DME: no radial
     [InlineData(" I   ")] // ILS/DME or LOC/DME: a localizer gives no radials
-    public void ClassFieldWithoutARadialOrADme_HasNoDmeRadial(string navClass) => Assert.False(CifpParser.HasDmeRadial(false, navClass.AsSpan()));
+    public void ClassFieldWithoutARadialOrADme_HasNoDmeRadial(string navClass) => Assert.False(GivesRadialAndDistance(false, navClass));
 
     [Fact]
-    public void NdbRecord_HasNoDmeRadial() => Assert.False(CifpParser.HasDmeRadial(true, "VTTW ".AsSpan()));
+    public void NdbRecord_HasNoDmeRadial() => Assert.False(GivesRadialAndDistance(true, "VTTW "));
+
+    private static bool GivesRadialAndDistance(bool isNdb, string navClass) =>
+        NavaidCapabilities.FromClass(isNdb, navClass.AsSpan()).HasFlag(NavaidCapability.Radial | NavaidCapability.Distance);
 
     [Fact]
     public void RealNavaids_VorDmeAndVortacAreDmeRadial_PlainVorIsNot()
@@ -43,9 +46,9 @@ public class NavigationDatabaseDmeRadialTests
     }
 
     [Fact]
-    public void StandaloneDmeNavaid_IsNotLoadedAndNotDmeRadial()
+    public void StandaloneDmeNavaid_IsLoadedButNotDmeRadial()
     {
-        Assert.Null(NavDb.GetNavaidType("WVI")); // WATSONVILLE DME only
+        Assert.Equal("DME", NavDb.GetNavaidType("WVI")); // WATSONVILLE DME only
         Assert.False(NavDb.IsDmeRadialNavaid("WVI"));
     }
 
@@ -57,7 +60,7 @@ public class NavigationDatabaseDmeRadialTests
         string[] idents = ["OAK", "SFO", "CCR", "SGD", "VCV", "BUD"];
         foreach (string ident in idents)
         {
-            Assert.Equal(NavDb.IsDmeRadialNavaid(ident), navaids[ident].HasDmeRadial);
+            Assert.Equal(NavDb.IsDmeRadialNavaid(ident), navaids[ident].Capabilities.HasFlag(NavaidCapability.Radial | NavaidCapability.Distance));
         }
     }
 }

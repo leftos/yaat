@@ -220,7 +220,9 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
         if (layoutItem is not null)
         {
             PopulateLayoutMenu(layoutItem, vm);
-            vm.Preferences.LayoutsChanged += () => PopulateLayoutMenu(layoutItem, vm);
+            // Posted, not run inline: the named save raises LayoutsChanged inside its own click, and clearing the items
+            // there would leave the clicked item parentless, so the menu could not close behind it.
+            vm.Preferences.LayoutsChanged += () => Avalonia.Threading.Dispatcher.UIThread.Post(() => PopulateLayoutMenu(layoutItem, vm));
         }
 
         MenuItem? favoritesPanelItem = this.FindControl<MenuItem>("FavoritesPanelMenuItem");
@@ -228,6 +230,7 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
 
         // Never disabled: the notes open, and keep their text, with no scenario loaded.
         this.FindControl<MenuItem>("NotesMenuItem")?.Click += OnNotesClick;
+        this.FindControl<MenuItem>("RundownsMenuItem")?.Click += OnRundownsClick;
 
         MenuItem? crcItem = this.FindControl<MenuItem>("ConfigureCrcMenuItem");
         crcItem?.Click += OnConfigureCrcClick;
@@ -303,6 +306,11 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
         if (vm.Preferences.IsFavoritesPanelOpen)
         {
             FavoritesPanelWindow.ShowOrActivate(vm);
+        }
+
+        if (vm.Preferences.IsRundownsWindowOpen)
+        {
+            RundownsWindow.ShowOrActivate(vm);
         }
 
         WireStripsEntryWindows(vm);
@@ -412,6 +420,14 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
         if (DataContext is MainViewModel vm)
         {
             FavoritesPanelWindow.ShowOrActivate(vm);
+        }
+    }
+
+    private void OnRundownsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel vm)
+        {
+            RundownsWindow.ShowOrActivate(vm);
         }
     }
 
@@ -2249,6 +2265,17 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
 
         menu.Items.Add(new Separator());
 
+        string? loaded = vm.Preferences.LoadedLayoutName;
+        var quickSaveItem = new MenuItem { Header = loaded is null ? "Save layout" : $"Save layout \"{loaded}\"", IsEnabled = loaded is not null };
+        quickSaveItem.Click += (_, _) =>
+        {
+            if (vm.Preferences.LoadedLayoutName is { } name)
+            {
+                SaveCurrentOverLayout(vm, name, null);
+            }
+        };
+        menu.Items.Add(quickSaveItem);
+
         var saveItem = new MenuItem { Header = "Save current as layout…" };
         saveItem.Click += async (_, _) => await OnSaveCurrentLayoutAsync(vm);
         menu.Items.Add(saveItem);
@@ -2276,9 +2303,20 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
             return;
         }
 
-        SavedLayout layout = _layoutService.CaptureCurrent(dlg.LayoutName, vm);
+        SaveCurrentOverLayout(vm, dlg.LayoutName, null);
+    }
+
+    /// <summary>
+    /// Captures the current arrangement over the saved layout with this name, makes it the loaded layout and shows the
+    /// status text, by default <c>Saved layout "&lt;name&gt;"</c> with the saved (trimmed) name. Used by the View &gt; Layout
+    /// named save, Save current as layout… and Manage layouts' Update from current.
+    /// </summary>
+    private void SaveCurrentOverLayout(MainViewModel vm, string name, string? statusText)
+    {
+        SavedLayout layout = _layoutService.CaptureCurrent(name, vm);
         vm.Preferences.SaveLayout(layout);
-        vm.StatusText = $"Saved layout \"{layout.Name}\"";
+        vm.Preferences.SetLoadedLayout(layout.Name);
+        vm.StatusText = statusText ?? $"Saved layout \"{layout.Name}\"";
     }
 
     private async System.Threading.Tasks.Task OnManageLayoutsAsync(MainViewModel vm)
@@ -2292,9 +2330,7 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
                 await ApplyLayoutByNameAsync(vm, name);
                 break;
             case ManageLayoutsAction.UpdateFromCurrent when dlg.SelectedLayoutName is { } name:
-                SavedLayout refreshed = _layoutService.CaptureCurrent(name, vm);
-                vm.Preferences.SaveLayout(refreshed);
-                vm.StatusText = $"Updated layout \"{name}\" from current arrangement";
+                SaveCurrentOverLayout(vm, name, $"Updated layout \"{name}\" from current arrangement");
                 break;
         }
     }
@@ -2309,6 +2345,7 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
         }
 
         string notes = await ApplyLayoutAsync(vm, layout, ViewSettingsCopyCatalog.AllLayoutKeys(layout));
+        vm.Preferences.SetLoadedLayout(layout.Name);
         vm.StatusText = $"Applied layout \"{name}\"{notes}";
     }
 
@@ -2340,6 +2377,7 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
             ApplyPopoutFlags(vm, layout, selected);
             ApplyTerminalSplitRatio(vm, layout, selected);
             ApplyFavoritesLayoutState(vm, layout, selected);
+            ApplyRundownsLayoutState(vm, layout, selected);
             // Open/close the extra Scope/Ground windows the layout captured before the geometry push
             // below, so each new window's helper is already in the ActiveHelpers registry by then.
             ApplyExtraViews(vm, layout, selected);
@@ -2456,6 +2494,27 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
         else
         {
             FavoritesPanelWindow.Close(vm);
+        }
+    }
+
+    /// <summary>
+    /// Applies a layout's Rundowns window open state when selected. Null means the layout predates that state being
+    /// captured, so the current state is kept.
+    /// </summary>
+    private static void ApplyRundownsLayoutState(MainViewModel vm, SavedLayout layout, IReadOnlySet<string> selected)
+    {
+        if (!selected.Contains(ViewSettingsCopyCatalog.LayoutRundownsWindowKey) || (layout.IsRundownsWindowOpen is not { } open))
+        {
+            return;
+        }
+
+        if (open)
+        {
+            RundownsWindow.ShowOrActivate(vm);
+        }
+        else
+        {
+            RundownsWindow.Close(vm);
         }
     }
 

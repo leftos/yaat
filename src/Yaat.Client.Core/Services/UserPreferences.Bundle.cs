@@ -32,7 +32,6 @@ public sealed partial class UserPreferences
         ("autoDeleteOverride", OneOf("", "Never", "OnLanding", "Parked")),
         ("departureAutoDeleteDistanceNm", OptionalDoubleRange(1, 500)),
         ("validateDctFixes", Flag),
-        ("euroScopeMode", Flag),
         ("scopeFieldMenuStyle", EnumName<ScopeFieldMenuStyle>()),
         ("scopeStarsFieldMenus", Flag),
         ("vfrCommandsForIfr", EnumName<VfrCommandsForIfr>()),
@@ -44,7 +43,6 @@ public sealed partial class UserPreferences
         ("soloAdvisoryPrefill", EnumName<SoloAdvisoryPrefill>()),
         ("soloAdvisoryLiveCheck", Flag),
         ("rpoShowPilotSpeech", Flag),
-        ("rpoPilotSpeechAudibleAlert", Flag),
         ("pilotVoiceEnabled", Flag),
         ("pilotVoiceVolume", IntRange(0, 100)),
         ("pilotVoiceRadioFxEnabled", Flag),
@@ -88,6 +86,10 @@ public sealed partial class UserPreferences
         ("unassignedTintColor", Color),
         ("selectedColor", Color),
         ("radarDatablockFontSize", IntRange(8, 24)),
+        ("starsScopeTextStyle", EnumName<ScopeTextStyle>()),
+        ("starsScopeTextSize", IntRange(0, MaxStarsScopeTextSize)),
+        ("eramScopeTextStyle", EnumName<ScopeTextStyle>()),
+        ("eramScopeTextSize", IntRange(0, MaxEramScopeTextSize)),
         ("radarFlyoutFontSize", IntRange(8, 24)),
         ("groundDatablockFontSize", IntRange(8, 24)),
         ("groundLabelFontSize", IntRange(8, 24)),
@@ -131,6 +133,11 @@ public sealed partial class UserPreferences
         ("terminalTdlsColor", Color),
         ("terminalStripColor", Color),
         ("clearTerminalOnScenarioLoad", Flag),
+        ("soundCueSayEnabled", Flag),
+        ("soundCueSaySound", OneOf("say-soft-tap", "say-soft-pop", "say-glass-tick", "custom")),
+        ("soundCueWarningEnabled", Flag),
+        ("soundCueWarningSound", OneOf("wrn-low-chime", "wrn-mid-chime", "wrn-glass-ding", "custom")),
+        ("soundCueVolume", IntRange(0, 100)),
         // Command input, strips and vTDLS
         ("signatureHelpPlacement", OneOf("Above", "Below")),
         ("autoExpandSuggestionOnEnter", Flag),
@@ -178,8 +185,10 @@ public sealed partial class UserPreferences
         ["macros"] = "has its own bundle entry (macros)",
         ["gridLayout"] = "has its own bundle entry (grid layout)",
         ["layouts"] = "has its own bundle entry (layouts)",
+        ["loadedLayoutName"] = "which layout this machine last loaded",
         ["quickCommandLists"] = "the quick-command lists, shared as their own file (*.yaat-quickcommands.json)",
         ["windowProfiles"] = "legacy key, migrated into layouts on load",
+        ["euroScopeMode"] = "legacy key, migrated into the EuroScope profile on load",
         ["loadedFavoriteSetIds"] = "favorites state; the favorites entry carries the loaded-set ids",
         ["favoriteSetOrder"] = "favorites state; the favorites entry carries the set order",
         ["showGlobalFavoriteSet"] = "favorites state; the favorites entry carries whether Global shows",
@@ -188,6 +197,7 @@ public sealed partial class UserPreferences
         ["loadedFavoriteSetNames"] = "legacy favorites, migrated into the favorites store",
         ["showFavoritesBar"] = "favorites bar state, carried by layouts",
         ["isFavoritesPanelOpen"] = "favorites panel state, carried by layouts",
+        ["isRundownsWindowOpen"] = "Rundowns window state, carried by layouts",
         ["backUpSettingsBeforeImport"] = "the Import / Export hub's own checkbox, a local workflow choice",
         ["favoritePanelColumns"] = "favorites panel state, not a Settings section field",
         ["savedServers"] = "servers belong to this machine's user",
@@ -203,6 +213,8 @@ public sealed partial class UserPreferences
         ["scenarioEditorLastArtcc"] = "session state: the Scenario Editor's last ARTCC pick",
         ["spawnPlannerLastFolder"] = "a path on this machine",
         ["scenarioEditorAircraftGrid"] = "per-machine view state of the Scenario Editor's aircraft grid",
+        ["soundCueSayFile"] = "a path on this machine",
+        ["soundCueWarningFile"] = "a path on this machine",
         ["lastWeatherFolder"] = "a path on this machine",
         ["crcAliasDirectory"] = "a path on this machine",
         ["recentScenarios"] = "recent files on this machine",
@@ -324,6 +336,7 @@ public sealed partial class UserPreferences
             _data.CommandRunDelayMinSeconds,
             _data.CommandRunDelayMaxSeconds
         );
+        (string, int, string, int) scopeTextBefore = ScopeTextValues();
         foreach ((string key, object? parsed) in accepted)
         {
             PreferenceProperties.Value[key].Set!(_data, parsed);
@@ -334,10 +347,18 @@ public sealed partial class UserPreferences
             Save();
             TerminalColorsChanged?.Invoke();
             FontSizesChanged?.Invoke();
+            if (ScopeTextValues() != scopeTextBefore)
+            {
+                ScopeTextChanged?.Invoke();
+            }
         }
 
         return result;
     }
+
+    // The four Scope text preferences as stored, so an import tells ScopeTextChanged listeners only when one of them changed.
+    private (string, int, string, int) ScopeTextValues() =>
+        (_data.StarsScopeTextStyle, _data.StarsScopeTextSize, _data.EramScopeTextStyle, _data.EramScopeTextSize);
 
     /// <summary>
     /// Reads the bundled preferences in an imported object, each as its preference's type and checked against its rule
@@ -427,6 +448,11 @@ public sealed partial class UserPreferences
 
         kept.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         _data.Layouts = kept;
+        if ((_data.LoadedLayoutName is { } loaded) && (!names.Contains(loaded)))
+        {
+            _data.LoadedLayoutName = null;
+        }
+
         Save();
         RaiseLayoutsChanged();
     }

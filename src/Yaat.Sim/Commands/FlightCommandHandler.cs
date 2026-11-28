@@ -132,6 +132,7 @@ internal static class FlightCommandHandler
         aircraft.Targets.AltitudeFloor = null;
         aircraft.Targets.AltitudeCeiling = null;
         aircraft.Targets.AssignedAltitude = cmd.Altitude;
+        aircraft.NoteControllerAltitudeCommand();
         SetPatternAltitudeOverride(aircraft, cmd.Altitude, groundLayout);
 
         return CommandDispatcher.Ok($"{AltitudeVerb(aircraft, cmd.Altitude)} {cmd.Altitude}{prev}");
@@ -227,6 +228,7 @@ internal static class FlightCommandHandler
         CancelViaClearances(aircraft);
         aircraft.Procedure.IsExpediting = false;
         aircraft.Targets.AssignedAltitude = cmd.Altitude;
+        aircraft.NoteControllerAltitudeCommand();
 
         switch (cmd.Modifier)
         {
@@ -254,6 +256,7 @@ internal static class FlightCommandHandler
         aircraft.Targets.AltitudeFloor = null;
         aircraft.Targets.AltitudeCeiling = null;
         aircraft.Targets.AssignedAltitude = cmd.Altitude;
+        aircraft.NoteControllerAltitudeCommand();
         SetPatternAltitudeOverride(aircraft, cmd.Altitude, groundLayout);
 
         return CommandDispatcher.Ok($"{AltitudeVerb(aircraft, cmd.Altitude)} {cmd.Altitude}{prev}");
@@ -268,6 +271,7 @@ internal static class FlightCommandHandler
         aircraft.Targets.AltitudeFloor = null;
         aircraft.Targets.AltitudeCeiling = null;
         aircraft.Targets.AssignedAltitude = cmd.Altitude;
+        aircraft.NoteControllerAltitudeCommand();
         return CommandDispatcher.Ok($"Force altitude {cmd.Altitude:N0}");
     }
 
@@ -602,6 +606,9 @@ internal static class FlightCommandHandler
     /// </summary>
     internal static void EndPublishedSpeedFloor(AircraftState aircraft)
     {
+        // A vector or direct ends a DVXM's exception with the via, unapplied: the speed ATC assigned stands.
+        NavigationCommandHandler.DropExceptSpeedEnd(NavigationCommandHandler.EffectiveRoute(aircraft));
+
         if (!aircraft.Targets.HasExplicitSpeedCommand)
         {
             aircraft.Targets.SpeedFloor = null;
@@ -676,8 +683,8 @@ internal static class FlightCommandHandler
     /// On a STAR, a resumed speed goes back to the published one: "resume normal speed" does not cancel a procedure's
     /// published restrictions (AIM 4-4-12.f), so the last crossed published speed is the ceiling again
     /// (<see cref="RestoreCrossedPublishedCeiling"/>). A next published speed above the present one, or an "at or above"
-    /// minimum, is targeted at once; a lower one is left to the planner's deceleration timing
-    /// (<see cref="FlightPhysics.ApplyNextPublishedSpeed"/>). Nothing is held while the published speeds are deleted (DSR).
+    /// minimum, is targeted from its acceleration window, at once when already inside it; a lower one is left to the planner's
+    /// deceleration timing (<see cref="FlightPhysics.ApplyNextPublishedSpeed"/>). Nothing is held while the published speeds are deleted (DSR).
     /// </summary>
     private static void ResumePublishedStarSpeeds(AircraftState aircraft)
     {
@@ -708,6 +715,12 @@ internal static class FlightCommandHandler
     /// </summary>
     internal static void ApplySpeedResume(AircraftState aircraft, SpeedResumeKind kind)
     {
+        if (kind == SpeedResumeKind.ExceptSpeed)
+        {
+            EndExceptSpeed(aircraft);
+            return;
+        }
+
         if (kind == SpeedResumeKind.Deleted)
         {
             CancelAssignedSpeed(aircraft);
@@ -722,6 +735,18 @@ internal static class FlightCommandHandler
 
         CancelAssignedSpeedKeepingProcedureFloor(aircraft);
         ResumePublishedStarSpeeds(aircraft);
+    }
+
+    /// <summary>
+    /// The end of a DVXM's speed at its fix (<see cref="SpeedResumeKind.ExceptSpeed"/>): the assignment ends, keeping a floor
+    /// the procedure set, and the next published speed beyond the fix governs. No published speed crossed during the exception
+    /// comes back as the ceiling, so the last crossed one is forgotten rather than restored.
+    /// </summary>
+    private static void EndExceptSpeed(AircraftState aircraft)
+    {
+        CancelAssignedSpeedKeepingProcedureFloor(aircraft);
+        aircraft.Procedure.LastCrossedPublishedSpeedKts = null;
+        FlightPhysics.ApplyNextPublishedSpeed(aircraft);
     }
 
     private static CommandResult ResumeSpeed(AircraftState aircraft, DispatchContext ctx, SpeedResumeKind kind, string readback)
@@ -1653,7 +1678,9 @@ internal static class FlightCommandHandler
         bool speedMaxPending = NavigationCommandHandler.SpeedMaxPending(aircraft, aircraft.Targets.NavigationRoute);
         NavigationTarget? takenMachHolder = taken.FindLast(fix => !fix.RevertSpeedMax && (fix.RevertMach is not null));
         SpeedResumeKind? takenResume = taken
-            .FindLast(fix => !fix.RevertSpeedMax && (fix.RevertMach is null) && (fix.RevertResume is not null))
+            .FindLast(fix =>
+                !fix.RevertSpeedMax && (fix.RevertMach is null) && (fix.RevertResume is not null) && (fix.RevertResume != SpeedResumeKind.ExceptSpeed)
+            )
             ?.RevertResume;
 
         aircraft.Targets.AssignedMagneticHeading = null;
@@ -1764,20 +1791,22 @@ internal static class FlightCommandHandler
         double? previousAlt = revertsAltitude ? revertTarget : null;
         double? previousAssignedAlt = revertsAltitude ? aircraft.Targets.AssignedAltitude : null;
 
-        // Without a revert the last crossing altitude stays assigned past its fix (AIM 4-4-10.g), as with CFIX, unless the
-        // cleared altitude already meets its bound (NavigationCommandHandler.CrossingBoundMetByClearance) or the crossing is
-        // restated with this transmission's via, which cleared the assigned altitude
+        // Without a revert the last crossing altitude stays assigned past its fix (AIM 4-4-10.g), as with CFIX, unless it
+        // assigns nothing new (NavigationCommandHandler.CrossingAssignsAltitude: a bound the cleared altitude already meets,
+        // or an at-or-above floor at or below the altitude cleared or held) or the crossing is restated with this
+        // transmission's via, which cleared the assigned altitude
         if (
             (lastConstrainedIdx >= 0)
             && !revertsAltitude
             && !restatedWithVia
-            && !NavigationCommandHandler.CrossingBoundMetByClearance(
+            && NavigationCommandHandler.CrossingAssignsAltitude(
                 aircraft,
                 ToAltitudeRestriction(cmd.AltitudeConstraints[lastConstrainedIdx].AltitudeFt, cmd.AltitudeConstraints[lastConstrainedIdx].AltType)
             )
         )
         {
             aircraft.Targets.AssignedAltitude = cmd.AltitudeConstraints[lastConstrainedIdx].AltitudeFt;
+            aircraft.NoteControllerAltitudeCommand();
         }
 
         return (previousAlt, previousAssignedAlt);
@@ -2197,9 +2226,10 @@ internal static class FlightCommandHandler
                 aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
             }
             string names = FixListSpaced(cmd.Fixes);
+            string route = NavigationRouteSuffix(aircraft);
             return resolved.Count > originalCount
-                ? CommandDispatcher.Ok($"Proceed direct {names}, then filed route")
-                : CommandDispatcher.Ok($"Proceed direct {names}");
+                ? CommandDispatcher.Ok($"Proceed direct {names}, then filed route{route}")
+                : CommandDispatcher.Ok($"Proceed direct {names}{route}");
         }
         else
         {
@@ -2208,11 +2238,16 @@ internal static class FlightCommandHandler
                 aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
             }
             string appended = FixListSpaced(cmd.Fixes);
+            string route = NavigationRouteSuffix(aircraft);
             return resolved.Count > originalCount
-                ? CommandDispatcher.Ok($"Then direct {appended}, then filed route")
-                : CommandDispatcher.Ok($"Then direct {appended}");
+                ? CommandDispatcher.Ok($"Then direct {appended}, then filed route{route}")
+                : CommandDispatcher.Ok($"Then direct {appended}{route}");
         }
     }
+
+    /// <summary>"; route A B C": every fix of the navigation route after an append, in order, for the ADCT/ADCTF response.</summary>
+    private static string NavigationRouteSuffix(AircraftState aircraft) =>
+        $"; route {string.Join(" ", aircraft.Targets.NavigationRoute.Select(t => t.Name))}";
 
     internal static CommandResult ApplyAppendForceDirectTo(AppendForceDirectToCommand cmd, AircraftState aircraft)
     {
@@ -2229,9 +2264,10 @@ internal static class FlightCommandHandler
                 aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
             }
             string names = FixListSpaced(cmd.Fixes);
+            string route = NavigationRouteSuffix(aircraft);
             return resolved.Count > originalCount
-                ? CommandDispatcher.Ok($"Proceed direct {names}, then filed route")
-                : CommandDispatcher.Ok($"Proceed direct {names}");
+                ? CommandDispatcher.Ok($"Proceed direct {names}, then filed route{route}")
+                : CommandDispatcher.Ok($"Proceed direct {names}{route}");
         }
         else
         {
@@ -2240,9 +2276,10 @@ internal static class FlightCommandHandler
                 aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
             }
             string appended = FixListSpaced(cmd.Fixes);
+            string route = NavigationRouteSuffix(aircraft);
             return resolved.Count > originalCount
-                ? CommandDispatcher.Ok($"Then direct {appended}, then filed route")
-                : CommandDispatcher.Ok($"Then direct {appended}");
+                ? CommandDispatcher.Ok($"Then direct {appended}, then filed route{route}")
+                : CommandDispatcher.Ok($"Then direct {appended}{route}");
         }
     }
 
@@ -2293,6 +2330,7 @@ internal static class FlightCommandHandler
         aircraft.Targets.AltitudeFloor = null;
         aircraft.Targets.AltitudeCeiling = null;
         aircraft.Targets.AssignedAltitude = altitude;
+        aircraft.NoteControllerAltitudeCommand();
         aircraft.Targets.TargetSpeed = speed;
         aircraft.Targets.AssignedSpeed = speed;
         aircraft.Targets.SpeedFloor = null;

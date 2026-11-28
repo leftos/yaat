@@ -7,7 +7,7 @@
 > answer "how did this aircraft reach this state at t=0".
 
 > **Related:** [`hold-for-release.md`](hold-for-release.md) covers how hold-for-release gates the spawn/queue path — a held
-> runway/airborne departure is skipped in `ProcessDelayedSpawns`, and a held ground departure is marked at spawn.
+> airborne departure is skipped in `ProcessDelayedSpawns`, the earliest due held runway departure per field spawns held at its runway's bar (`HeldRunwaySpawnBuilder`), and a held ground departure is marked at spawn.
 
 A spawn-state bug almost always traces back to *how* the aircraft was constructed at spawn, and that answer is split across two
 pipelines that share almost no code:
@@ -254,7 +254,7 @@ See [phases.md](phases.md) for what each seeded phase does once the aircraft sta
   exporter writes `AircraftFlightPlan.FiledAircraftData` back, so a round trip keeps all four.
 - **Approach inheritance.** `PrimaryApproach` is only inherited when the aircraft has no `ExpectedApproach` of its own **and** its
   destination matches the primary airport (or has no destination, or there's no primary airport). The destination match
-  normalizes the K-prefix via the local `NormalizeAirportCode` (`:194`). An aircraft destined elsewhere never inherits the
+  compares them with `NavigationDatabase.AirportIdsMatch` (the navdata's ICAO/FAA pairs, so `HNL` and `PHNL` are one airport). An aircraft destined elsewhere never inherits the
   primary's approach, even if the same approach id exists at its destination.
 - **Beacon.** Assigned by `ScenarioLoader.AssignSpawnBeacons(beaconPool, result.AllAircraftStates)`, a **post-load pass** rather
   than an inline step: the pool's banks come from the ARTCC config, which can only be resolved once the load has parsed the
@@ -694,7 +694,7 @@ spawn:
 2. Backfills a missing destination for filed plans (above).
 3. Splits presets by `TimeOffset`: `> 0` presets go to `PresetQueue` (fired later by `ProcessTimedPresets`); `0` presets run
    immediately.
-4. Dispatches each immediate preset via `DispatchSinglePreset` (`:2063`), building a full `DispatchContext` — including the live
+4. Dispatches each immediate preset via `DispatchSinglePreset` (a preset led by `AS {tcp}` runs acting as that position, see `PresetActingAs`) (`:2063`), building a full `DispatchContext` — including the live
    `TerminalEmitter` (`_terminalEntries.Add`), RNG, weather, aircraft lookup, and the scenario's `ValidateDctFixes` /
    `AutoCrossRunwayMode` / `SoloTrainingMode` / `RpoShowPilotSpeech` flags.
 
@@ -915,6 +915,7 @@ ScenarioValidator.cs           # Offline scenario checks (preset parse, SID/STAR
                                # Detects outdated procedure versions (VersionChanged) and missing procedures (NotFound)
 AircraftInitializer.cs         # InitializeOnRunway/AtParking/OnFinal → PhaseInitResult; FinalApproachPoint = the on-final position + glide-path altitude InitializeOnFinal and the generator spawn-clear check share
 DepartureSpawnClassifier.cs    # IsHeldSpawnCandidate(loaded) — classifies a departure for hold-for-release spawn-gating
+HeldRunwaySpawnBuilder.cs      # PlaceHeld(state): rebuilds a held runway departure holding short at its runway's lineup bar (lined up, held, with no bar); FindDepartureBar
 AircraftGenerator.cs           # SpawnRequest → AircraftState (runtime spawn generator); CategoryFor(EngineKind) = the category every pool type for an engine kind must categorize as
 GeneratorActivation.cs         # IsActive(config, elapsed) = Enabled ?? time window; the single per-tick activation gate
 HemisphericAltitude.cs         # 14 CFR 91.159(a) VFR cruising altitudes: snap a level overflight to odd/even+500 by course

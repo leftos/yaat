@@ -16,13 +16,72 @@ public sealed partial class ScopeViewModel
     /// <summary>The status line's message when a pref-set press needs an active set and there is none.</summary>
     internal const string NoActivePrefSetMessage = "No pref set is active: use .scope pref saveas <name>";
 
-    // One wheel accumulator per spinner id, shared by the bar's spinner and its tear-off and kept across tray rebuilds,
+    // One wheel accumulator per spinner id, shared by every control of that spinner and kept across tray rebuilds,
     // so a part-step on one spinner never carries to another.
     private readonly Dictionary<ScopeButtonId, ScrollStepAccumulator> _spinnerScroll = [];
+
+    /// <summary>
+    /// Whether a spinner on the Scope's STARS DCB holds the pointer, so Esc goes to the spinner to cancel it before the Scope
+    /// view's own Esc chain runs. Set by the bar as the latch begins and cleared as it is accepted or cancelled.
+    /// </summary>
+    internal bool IsBarSpinnerLatched { get; set; }
+
+    /// <summary>
+    /// Whether the Scope's STARS DCB shows a submenu, so Esc goes to the bar, which returns to its Main page, before the Scope
+    /// view's own Esc chain runs. Set by the bar as a submenu opens and cleared as it closes.
+    /// </summary>
+    internal bool IsBarSubmenuOpen { get; set; }
 
     /// <summary>The menu whose tray shows under the bar, or null when no tray is open. One tray at a time.</summary>
     [ObservableProperty]
     private ScopeButtonId? _openMenu;
+
+    /// <summary>
+    /// Whether the Scope's bar is hidden to its SHOW tile: the host collapses the bar's row, so the scope grows up into it,
+    /// and shows the SHOW tile for the bar kind in the scope's top-left corner. Set through <see cref="SetBarHidden"/>.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isBarHidden;
+
+    /// <summary>
+    /// Hides the Scope's bar to its SHOW tile (<paramref name="hidden"/>) or shows it again; no change when it already is.
+    /// Hiding first closes the open tray and clears the bar's spinner-latch and submenu flags, so Esc reaches the Scope view;
+    /// each bar closes its own menus as the flag turns.
+    /// </summary>
+    internal void SetBarHidden(bool hidden)
+    {
+        if (hidden == IsBarHidden)
+        {
+            return;
+        }
+
+        if (hidden)
+        {
+            OpenMenu = null;
+            IsBarSpinnerLatched = false;
+            IsBarSubmenuOpen = false;
+        }
+
+        IsBarHidden = hidden;
+    }
+
+    /// <summary>Raised by <see cref="LeaveBarSubmenus"/>: each bar on the Scope leaves what it holds open as it does on a hide.</summary>
+    internal event EventHandler? BarSubmenusLeaving;
+
+    /// <summary>
+    /// Has every bar on the Scope leave what it holds open, as hiding does: each bar follows <see cref="BarSubmenusLeaving"/>
+    /// (the STARS DCB back to its Main or Aux page, its submenu flag, Esc handler, tray and latched spinner cleared; the ERAM
+    /// bar's menus and the tray a YAAT submenu stands for closed), then the open tray closes, which disarms the Rings tool
+    /// TOOLS armed, and the spinner-latch and submenu flags clear. The pop-out runs it as the Scope leaves its docked bar,
+    /// which may stay in the tree.
+    /// </summary>
+    internal void LeaveBarSubmenus()
+    {
+        BarSubmenusLeaving?.Invoke(this, EventArgs.Empty);
+        OpenMenu = null;
+        IsBarSpinnerLatched = false;
+        IsBarSubmenuOpen = false;
+    }
 
     /// <summary>The wheel accumulator of the spinner with <paramref name="id"/>, made on first use.</summary>
     internal ScrollStepAccumulator SpinnerScroll(ScopeButtonId id)
@@ -67,12 +126,6 @@ public sealed partial class ScopeViewModel
     /// </summary>
     public void Press(ScopeButton button)
     {
-        if (button.Id == ScopeButtonId.DeleteTearoff)
-        {
-            PressDeleteTearoff();
-            return;
-        }
-
         if (TryPressPref(button))
         {
             return;
@@ -191,14 +244,13 @@ public sealed partial class ScopeViewModel
     /// Whether <paramref name="button"/> draws in the active state: a menu while its tray is open, a toggle while what it
     /// turns on is on (<see cref="IsToggleOn"/>), a profile pick while its profile is the shown one, a command button while
     /// the template it picks is in use, a pref-set
-    /// button while its set is the active one, DEL TEAROFF while its mode is on, OTHERS, VECTOR and HIST while their own
+    /// button while its set is the active one, OTHERS, VECTOR and HIST while their own
     /// value is pinned (VECTOR's minutes; OWN or ALL never pins), AUTO while any band value is, TDM while top-down mode
     /// is on and PILOT LENS while the lens is on or its tray is open.
     /// </summary>
     public bool IsActive(ScopeButton button) =>
         button.Id switch
         {
-            ScopeButtonId.DeleteTearoff => IsDeletingTearoffs,
             ScopeButtonId.Tdm => IsTdm,
             ScopeButtonId.Others => Pins.OthersLevel is not null,
             ScopeButtonId.Vector => Pins.VectorMin is not null,
@@ -371,7 +423,6 @@ public sealed partial class ScopeViewModel
         {
             ScopeButtonKind.Menu => OpenMenu == button.Id,
             ScopeButtonKind.Toggle => IsToggleOn(button),
-            ScopeButtonKind.Command => (button.Value is { } value) && (value == TemplateId),
             _ => false,
         };
 

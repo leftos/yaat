@@ -1,3 +1,4 @@
+using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
@@ -26,6 +27,9 @@ public sealed partial class ScopeViewModel
 
     /// <summary>The facility the scope's state was last saved or restored for, or null when it has none.</summary>
     private string? _stateFacility;
+
+    /// <summary>The scenario the scope shows, whose own state it saves beside the facility's, or null when it has none.</summary>
+    private string? _stateScenario;
 
     /// <summary>The active set's uppercase name, or null when no set is active.</summary>
     [ObservableProperty]
@@ -68,9 +72,9 @@ public sealed partial class ScopeViewModel
 
     /// <summary>
     /// The scope's display state as a pref set named <paramref name="name"/>: range and centre, template, BRITE, DB, the
-    /// maps that are on, the open views and every view's place, the tear-offs, the bar's and the views' order, the
-    /// profile's name, the pinned band values, the vector lines' OWN or ALL, top-down mode and the pilot lens's switches
-    /// (not its toggled tracks). Bands, and the values that follow them, live only in the profile's file.
+    /// maps that are on, the open views and every view's place, the bar's and the views' order, the
+    /// profile's name, the pinned band values, the vector lines' OWN or ALL, top-down mode, whether the bar is hidden and the
+    /// pilot lens's switches (not its toggled tracks). Bands, and the values that follow them, live only in the profile's file.
     /// </summary>
     /// <param name="name">The set's uppercase name, or null for the scope's unnamed current state.</param>
     /// <remarks>
@@ -98,7 +102,6 @@ public sealed partial class ScopeViewModel
             RangeNm = RangeNm,
             CenterLat = CenterLat,
             CenterLon = CenterLon,
-            TemplateId = TemplateId,
             Brightness = ScopeBrightness.Groups.ToDictionary(group => group.Name, group => group.Get(Brightness)),
             Db = new ScopePrefDb(
                 DbSettings.Line4,
@@ -112,8 +115,8 @@ public sealed partial class ScopeViewModel
             Maps = CaptureMaps(),
             OpenViews = [.. OpenViews],
             ViewPlaces = [.. _allViews.Select(CaptureViewPlace)],
-            Tearoffs = [.. Tearoffs.Select(CaptureTearoff)],
-            Toolbar = [.. ToolbarButtons.Select(button => ScopeToolbarButtons.NameOf(ScopeToolbarButtons.KeyOf(button)))],
+            RundownOrigin = (RundownOrigin == DefaultRundownOrigin) ? null : new ScopePrefPoint(RundownOrigin.X, RundownOrigin.Y),
+            Toolbar = (BarKind == ScopeBarKind.Classic) ? [.. ToolbarButtons.Select(ScopeToolbarButtons.NameOf)] : [],
             Views = [.. _allViews.Select(view => view.Name)],
             Kind = ScopeProfilePicker.NameOf(ProfileKind),
             PinOthersLevel = Pins.OthersLevel,
@@ -122,6 +125,7 @@ public sealed partial class ScopeViewModel
             PinRings = Pins.Rings,
             VectorOwnership = ScopeVectorOwnerships.NameOf(VectorOwnership),
             Tdm = IsTdm,
+            BarHidden = IsBarHidden,
             Lens = new ScopePrefLens(Lens.Enabled, Lens.Path, Lens.Queue, Lens.CheckIn),
             MapTools = CaptureMapTools(),
         };
@@ -141,17 +145,17 @@ public sealed partial class ScopeViewModel
         ArgumentNullException.ThrowIfNull(set);
         bool hold = IsWaitingForMapSource;
         _pendingPrefSet = hold ? set : null;
-        ApplyTemplate(set.TemplateId);
         ApplyBrightness(set.Brightness);
         ApplyDb(set.Db);
         ApplyPins(set);
         ApplyVectorOwnership(set.VectorOwnership);
         IsTdm = set.Tdm;
+        SetBarHidden(set.BarHidden);
         Lens = new ScopeLensSettings(set.Lens.Enabled, set.Lens.Path, set.Lens.Queue, set.Lens.CheckIn);
         WarnUnknownOpenViews(set.OpenViews);
         ApplyOpenViews(set.OpenViews);
         ApplyViewPlaces(set.ViewPlaces);
-        ApplyTearoffs(set.Tearoffs);
+        ApplyRundownOrigin(set.RundownOrigin);
         ApplyMapTools(set.MapTools);
         return hold ? 0 : ApplySeededParts(set);
     }
@@ -196,25 +200,93 @@ public sealed partial class ScopeViewModel
         _stateFacility = facility;
     }
 
-    /// <summary>Saves the scope's state as its facility's current state, as a facility change and <see cref="Dispose"/> do.</summary>
+    /// <summary>
+    /// Saves the scope's state as its facility's and its scenario's current state, as a facility change and
+    /// <see cref="Dispose"/> do.
+    /// </summary>
     public void SaveState() => SaveStateFor(_stateFacility);
 
-    /// <summary>Saves the scope's state as <paramref name="facility"/>'s current state, warning when the file cannot be written.</summary>
-    private void SaveStateFor(string? facility)
+    /// <summary>
+    /// Makes <paramref name="scenarioId"/> the scenario the scope shows, and restores that scenario's saved state over
+    /// the facility's; a scenario with no saved state restores the facility's last state again, so a map load in flight
+    /// holds it for the seed, and with neither the seed stands. An unsafe or empty id gives the scope no scenario state.
+    /// The caller saves the outgoing scenario's state (<see cref="SaveState"/>) before the load changes the viewer, since
+    /// by now the screen may hold the new facility's state.
+    /// </summary>
+    /// <param name="scenarioId">The scenario just loaded, or null.</param>
+    internal void SetScenario(string? scenarioId)
     {
-        if ((PrefStore is not { } store) || (!ScopePrefSetStore.IsSafeFacility(facility)))
+        _stateScenario = ScopePrefSetStore.IsSafeScenarioId(scenarioId) ? scenarioId : null;
+        if (PrefStore is not { } store)
         {
             return;
         }
 
+        ScopePrefSet? state = (_stateScenario is { } scenario) ? store.LoadScenarioCurrent(scenario, Ordinal) : null;
+        state ??= (ScopePrefSetStore.IsSafeFacility(_stateFacility)) ? store.LoadCurrent(_stateFacility, Ordinal) : null;
+        if (state is not null)
+        {
+            ApplySavedState(store, _stateFacility, state);
+        }
+    }
+
+    /// <summary>
+    /// Saves the scope's state under its facility and scenario, then detaches from both, as an unload does: the view
+    /// left on screen, and the drop to no viewer that follows, save under no key.
+    /// </summary>
+    internal void EndScenario()
+    {
+        SaveState();
+        _stateScenario = null;
+        _stateFacility = null;
+    }
+
+    /// <summary>
+    /// Saves the scope's state as <paramref name="facility"/>'s current state and as the scenario's, warning when a file
+    /// cannot be written.
+    /// </summary>
+    private void SaveStateFor(string? facility)
+    {
+        string? safe = SafeFacility(facility);
+        if ((PrefStore is not { } store) || ((safe is null) && (_stateScenario is null)))
+        {
+            return;
+        }
+
+        ScopePrefSet state = CapturePrefSet(ActivePrefSet);
+        if (safe is not null)
+        {
+            TrySave(() => store.SaveCurrent(safe, Ordinal, state), "facility", safe);
+        }
+
+        if (_stateScenario is { } scenario)
+        {
+            TrySave(() => store.SaveScenarioCurrent(scenario, Ordinal, state), "scenario", scenario);
+        }
+    }
+
+    /// <summary>Runs <paramref name="save"/>, warning with the kind and id of the key when the file cannot be written.</summary>
+    private static void TrySave(Action save, string kind, string key)
+    {
         try
         {
-            store.SaveCurrent(facility, Ordinal, CapturePrefSet(ActivePrefSet));
+            save();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Could not save the scope's state for {Facility}", facility);
+            Log.LogWarning(ex, "Could not save the scope's state for {Key} ({Kind})", key, kind);
         }
+    }
+
+    /// <summary>
+    /// Applies a saved current state and makes its named set the active one when <paramref name="facility"/> holds a set
+    /// of that name; otherwise no set is active.
+    /// </summary>
+    private void ApplySavedState(ScopePrefSetStore store, string? facility, ScopePrefSet state)
+    {
+        ApplyPrefSet(state);
+        bool known = (state.Name is { } name) && (ScopePrefSetStore.IsSafeFacility(facility)) && (store.FindSet(facility, name) is not null);
+        ActivePrefSet = known ? state.Name : null;
     }
 
     /// <summary>
@@ -235,8 +307,7 @@ public sealed partial class ScopeViewModel
             return;
         }
 
-        ApplyPrefSet(state);
-        ActivePrefSet = (state.Name is { } name) && (store.FindSet(facility, name) is not null) ? name : null;
+        ApplySavedState(store, facility, state);
     }
 
     /// <summary><paramref name="facility"/> when it can name a facility's files, else null.</summary>
@@ -247,20 +318,6 @@ public sealed partial class ScopeViewModel
 
     private static ScopePrefView CaptureViewPlace(ScopeDockViewModel view) =>
         new(view.Name, view.Place is { } place ? ScopePlacement.NameOf(place.Corner) : null, view.Place?.Dx ?? 0, view.Place?.Dy ?? 0);
-
-    private static ScopePrefTearoff CaptureTearoff(ScopeTearoff tearoff) =>
-        new(ScopeToolbarButtons.NameOf(tearoff.Key), ScopePlacement.NameOf(tearoff.Place.Corner), tearoff.Place.Dx, tearoff.Place.Dy);
-
-    private void ApplyTemplate(string templateId)
-    {
-        if (!ScopeTemplates.IsSelectable(templateId))
-        {
-            Log.LogWarning("A pref set names unknown template '{TemplateId}'; keeping {Current}", templateId, TemplateId);
-            return;
-        }
-
-        PickTemplateCommand.Execute(templateId);
-    }
 
     private void ApplyBrightness(IReadOnlyDictionary<string, int> brightness)
     {
@@ -337,6 +394,25 @@ public sealed partial class ScopeViewModel
         }
     }
 
+    // A set without an origin, or with one that is not a point, places the RUNDOWN list at its default.
+    private void ApplyRundownOrigin(ScopePrefPoint? origin)
+    {
+        if (origin is null)
+        {
+            RundownOrigin = DefaultRundownOrigin;
+            return;
+        }
+
+        if ((!double.IsFinite(origin.X)) || (!double.IsFinite(origin.Y)))
+        {
+            Log.LogWarning("A pref set's RUNDOWN origin {X}, {Y} is not a point; placing the list at its default", origin.X, origin.Y);
+            RundownOrigin = DefaultRundownOrigin;
+            return;
+        }
+
+        RundownOrigin = new Point(origin.X, origin.Y);
+    }
+
     private void ApplyViewPlaces(IReadOnlyList<ScopePrefView> places)
     {
         foreach (ScopePrefView entry in places)
@@ -372,38 +448,6 @@ public sealed partial class ScopeViewModel
         }
 
         RestoreViewPlace(entry.Name, new ScopePlacement(corner, Math.Max(0, entry.Dx), Math.Max(0, entry.Dy)));
-    }
-
-    private void ApplyTearoffs(IReadOnlyList<ScopePrefTearoff> tearoffs)
-    {
-        DeleteTearoffs([.. Tearoffs.Select(tearoff => tearoff.Key)]);
-        foreach (ScopePrefTearoff entry in tearoffs)
-        {
-            PlaceSavedTearoff(entry);
-        }
-    }
-
-    private void PlaceSavedTearoff(ScopePrefTearoff? entry)
-    {
-        if ((entry?.Button is null) || (entry.Corner is null))
-        {
-            Log.LogWarning("A pref set holds an incomplete tear-off; skipping it");
-            return;
-        }
-
-        if (!ScopeToolbarButtons.TryParseKey(entry.Button, out ScopeButtonKey? key))
-        {
-            Log.LogWarning("A pref set names unknown button '{Button}'; skipping its tear-off", entry.Button);
-            return;
-        }
-
-        if (!ScopePlacement.TryParseCorner(entry.Corner, out ScopeCorner corner))
-        {
-            Log.LogWarning("A pref set gives tear-off '{Button}' unknown corner '{Corner}'; skipping it", entry.Button, entry.Corner);
-            return;
-        }
-
-        PlaceTearoff(key, new ScopePlacement(corner, Math.Max(0, entry.Dx), Math.Max(0, entry.Dy)));
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Input;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
@@ -87,6 +88,15 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         defaultValue: ScopeProfile.OthersFull
     );
 
+    /// <summary>
+    /// The zoom band's template for tracks nobody owns under the Mixed template (<see cref="ScopeTemplates.StarsId"/> or
+    /// <see cref="ScopeTemplates.EramId"/>); read in <see cref="BuildFrame"/>, never on the render thread.
+    /// </summary>
+    public static readonly StyledProperty<string> UnownedTemplateIdProperty = AvaloniaProperty.Register<ScopeCanvas, string>(
+        nameof(UnownedTemplateId),
+        defaultValue: ScopeTemplates.EramId
+    );
+
     /// <summary>The vector length in effect, in minutes; read in <see cref="BuildFrame"/>, never on the render thread.</summary>
     public static readonly StyledProperty<double> VectorMinutesProperty = AvaloniaProperty.Register<ScopeCanvas, double>(nameof(VectorMinutes));
 
@@ -125,6 +135,32 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         ScopeCanvas,
         IReadOnlyList<EramCrrGroupHubDto>
     >(nameof(CrrGroups), defaultValue: []);
+
+    /// <summary>
+    /// The room's STARS coordination lists (<c>MainViewModel.CoordinationLists</c>, replaced whole); read in
+    /// <see cref="BuildFrame"/> into the RUNDOWN rows, never on the render thread.
+    /// </summary>
+    public static readonly StyledProperty<IReadOnlyList<CoordinationListHubDto>> CoordinationListsProperty = AvaloniaProperty.Register<
+        ScopeCanvas,
+        IReadOnlyList<CoordinationListHubDto>
+    >(nameof(CoordinationLists), defaultValue: []);
+
+    /// <summary>
+    /// The sim's elapsed seconds (<c>MainViewModel.ScenarioElapsedSeconds</c>), the clock the RUNDOWN rows' countdowns read.
+    /// </summary>
+    public static readonly StyledProperty<double> ScenarioElapsedSecondsProperty = AvaloniaProperty.Register<ScopeCanvas, double>(
+        nameof(ScenarioElapsedSeconds)
+    );
+
+    /// <summary>
+    /// The top-left of the RUNDOWN list's title line in canvas points (<c>ScopeViewModel.RundownOrigin</c>, two-way): a drag on
+    /// the list writes it; read in <see cref="BuildFrame"/>, never on the render thread.
+    /// </summary>
+    public static readonly StyledProperty<Point> RundownOriginProperty = AvaloniaProperty.Register<ScopeCanvas, Point>(
+        nameof(RundownOrigin),
+        defaultValue: new Point(ScopeRundownList.DefaultOrigin.X, ScopeRundownList.DefaultOrigin.Y),
+        defaultBindingMode: BindingMode.TwoWay
+    );
 
     /// <summary>
     /// The room's ERAM conflict pairs (<c>MainViewModel.EramConflictAlerts</c>, replaced whole); read in <see cref="BuildFrame"/>,
@@ -299,6 +335,12 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         set => SetValue(OthersLevelProperty, value);
     }
 
+    public string UnownedTemplateId
+    {
+        get => GetValue(UnownedTemplateIdProperty);
+        set => SetValue(UnownedTemplateIdProperty, value);
+    }
+
     public double VectorMinutes
     {
         get => GetValue(VectorMinutesProperty);
@@ -333,6 +375,25 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     {
         get => GetValue(CrrGroupsProperty);
         set => SetValue(CrrGroupsProperty, value);
+    }
+
+    public IReadOnlyList<CoordinationListHubDto> CoordinationLists
+    {
+        get => GetValue(CoordinationListsProperty);
+        set => SetValue(CoordinationListsProperty, value);
+    }
+
+    public double ScenarioElapsedSeconds
+    {
+        get => GetValue(ScenarioElapsedSecondsProperty);
+        set => SetValue(ScenarioElapsedSecondsProperty, value);
+    }
+
+    /// <summary>The top-left of the RUNDOWN list's title line in canvas points (<see cref="RundownOriginProperty"/>).</summary>
+    public Point RundownOrigin
+    {
+        get => GetValue(RundownOriginProperty);
+        set => SetValue(RundownOriginProperty, value);
     }
 
     public IReadOnlyList<ConflictAlertDto> EramConflicts
@@ -504,7 +565,10 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     /// <summary>The frame the last render snapshot drew, or null before the first. Test seam.</summary>
     internal ScopeFrame? LastRenderedFrame { get; private set; }
 
-    /// <summary>Drops the cached hit-test frame, as a hover change does, so the next <see cref="CurrentFrame"/> builds one. Test seam.</summary>
+    /// <summary>
+    /// Drops the cached hit-test frame, as a hover change does, so the next <see cref="CurrentFrame"/> builds one; the Scope view
+    /// calls it when the Scope text preferences change.
+    /// </summary>
     internal void DropCachedFrame() => _lastFrame = null;
 
     /// <summary>The callsign of the track the pointer dwells on, or null. Test seam.</summary>
@@ -569,7 +633,11 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
             PlaceRblReadouts(frame, lines, pending),
             MinSep,
             Overlays: CollectOverlays(frame)
-        );
+        )
+        {
+            StarsStrikePx = RealisticText(ScopeTemplates.StarsId)?.StrikePx,
+            EramStrikePx = RealisticText(ScopeTemplates.EramId)?.StrikePx,
+        };
     }
 
     /// <summary>
@@ -708,6 +776,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
             || (change.Property == TemplateIdProperty)
             || (change.Property == ViewerProperty)
             || (change.Property == OthersLevelProperty)
+            || (change.Property == UnownedTemplateIdProperty)
             || IsLayerProperty(change.Property)
         )
         {
@@ -741,12 +810,15 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     }
 
     /// <summary>
-    /// Whether <paramref name="property"/> sets the vector, history, ring, PTL, pilot lens, CRR or top-down layer (its TDM-only
-    /// maps among them), which the frame lays out.
+    /// Whether <paramref name="property"/> sets the vector, history, ring, PTL, pilot lens, CRR, RUNDOWN or top-down layer (its
+    /// TDM-only maps among them), which the frame lays out.
     /// </summary>
     private static bool IsLayerProperty(AvaloniaProperty property) =>
         (property == VectorMinutesProperty)
         || (property == CrrGroupsProperty)
+        || (property == CoordinationListsProperty)
+        || (property == ScenarioElapsedSecondsProperty)
+        || (property == RundownOriginProperty)
         || (property == EramConflictsProperty)
         || (property == VectorOwnershipProperty)
         || (property == HistoryCountProperty)
@@ -924,6 +996,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         CancelMeasureDrag();
+        EndRundownDrag();
         base.OnPointerCaptureLost(e);
     }
 
@@ -1079,7 +1152,8 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
             return null;
         }
 
-        float pitch = ScopeTextMetrics.FromStyle(new TextStyle(MeasureFont(DatablockFontSize()), _measurePaint)).LineHeight;
+        // An ERAM-look block carries the row pitch it was laid out with; any other block takes the STARS kind's.
+        float pitch = track.EramLook ? track.EramRowPitch : TextMetricsFor(ScopeTemplates.StarsId).LineHeight;
         float textTop = track.Block.TextBounds.Top + ScopeTemplates.Get(TemplateId).Padding;
         return textTop + ((line - 1) * pitch) + (pitch / 2);
     }
@@ -1131,7 +1205,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     private static bool IsEramCallsignOf(ScopeFrame frame, AircraftModel selected, float x, float y) =>
         (frame.FieldAt(x, y) is { Field.Slot: ScopeFieldSlot.Callsign } field)
         && ReferenceEquals(field.Aircraft, selected)
-        && (ScopeOwnerKind.Resolve(frame.TemplateId, selected) == ScopeTemplates.EramId);
+        && (frame.TemplateIdOf(selected) == ScopeTemplates.EramId);
 
     /// <summary>
     /// Dwells the track under the pointer at once, as CRC does, previews the VCI whose cell it is on, or shows the pending lines
@@ -1191,7 +1265,8 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         IReadOnlyList<AircraftModel> visible = FilterVisible();
         ScopeAlertOptions alerts = BuildAlertOptions();
         ScopeDisplayOptions display = BuildDisplayOptions(palette);
-        var metrics = ScopeTextMetrics.FromStyle(new TextStyle(MeasureFont(DatablockFontSize()), _measurePaint));
+        ScopeTextMetrics metrics = TextMetricsFor(ScopeTemplates.StarsId);
+        ScopeTextMetrics eramMetrics = TextMetricsFor(ScopeTemplates.EramId);
         IReadOnlyDictionary<string, SKPoint> offsets = DataBlockState?.ManualOffsets ?? NoOffsets;
         IReadOnlySet<string> highlighted = DataBlockState?.HighlightedCallsigns ?? NoCallsigns;
         return OrderBubbledLast(
@@ -1228,7 +1303,11 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
                     CrrGroups: CrrGroups,
                     HiddenCallsigns: DataBlockState?.HiddenCallsigns,
                     SyncLeaderDirection: Preferences?.SyncStudentLeaderDirection ?? false,
-                    EramConflicts: EramConflicts
+                    EramConflicts: EramConflicts,
+                    EramMetrics: eramMetrics,
+                    UnownedTemplateId: UnownedTemplateId,
+                    RundownRows: RundownRows.Build(CoordinationLists, ScenarioElapsedSeconds),
+                    RundownOrigin: ToSkPoint(ClampRundownOrigin(RundownOrigin))
                 ),
                 stepDeconfliction
             )
@@ -1352,6 +1431,44 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
 
     // The DB settings' CHAR, else the preference; one size for the measure font and the drawn font.
     private float DatablockFontSize() => DbSettings?.CharSize ?? Preferences?.RadarDatablockFontSize ?? 12;
+
+    /// <summary>
+    /// The text metrics the tracks of one owner kind (<paramref name="templateId"/>: the ERAM template, or any other for STARS)
+    /// lay out with: CRC's ladder row for the kind's realistic size when its Scope text preference is realistic, else the
+    /// compact font at <see cref="DatablockFontSize"/>.
+    /// </summary>
+    private ScopeTextMetrics TextMetricsFor(string templateId)
+    {
+        if (RealisticText(templateId) is not { } text)
+        {
+            return ScopeTextMetrics.FromStyle(new TextStyle(MeasureFont(DatablockFontSize()), _measurePaint));
+        }
+
+        return (templateId == ScopeTemplates.EramId) ? ScopeTextFonts.EramMetrics(text.Size) : ScopeTextFonts.StarsMetrics(text.Size);
+    }
+
+    /// <summary>
+    /// One owner kind's realistic text (<paramref name="templateId"/> as in <see cref="TextMetricsFor"/>): its CRC size, which
+    /// the preference getter holds to its ladder, and the Terminus strike that size draws at; null when the kind's Scope text
+    /// preference is compact or the canvas has no preferences.
+    /// </summary>
+    private (int StrikePx, int Size)? RealisticText(string templateId)
+    {
+        if (Preferences is not { } prefs)
+        {
+            return null;
+        }
+
+        bool eram = templateId == ScopeTemplates.EramId;
+        ScopeTextStyle style = eram ? prefs.EramScopeTextStyle : prefs.StarsScopeTextStyle;
+        if (style != ScopeTextStyle.Realistic)
+        {
+            return null;
+        }
+
+        int size = eram ? prefs.EramScopeTextSize : prefs.StarsScopeTextSize;
+        return (eram ? ScopeTextFonts.EramStrikePx[size] : ScopeTextFonts.StarsStrikePx[size], size);
+    }
 
     private SKFont MeasureFont(float size)
     {

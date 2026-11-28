@@ -50,7 +50,7 @@ namespace Yaat.Client.Views.Scope;
 /// <c>.scope tdm</c>, as the TDM button does. Typing goes to the Scope's entry (<see cref="ScopeEntryLayer"/>) while the canvas has the focus,
 /// which any press on it gives: printable text adds to the entry, Backspace edits it, Up and Down walk its history, Ctrl+R
 /// (Cmd+R on macOS) recalls the last entry on ERAM and Mixed, and Enter runs it; other chords, Tab and function keys pass on.
-/// Esc, in order: leaves a tear-off move to the tear-off layer, else takes the measuring tool's own prompt with the
+/// Esc, in order: leaves a view-card move to the floating-view layer, else takes the measuring tool's own prompt with the
 /// measurement, else clears the entry and its response, else drops an Alt-drag in flight, else cancels the Scope's measurement,
 /// else disarms the Rings tool.
 /// Esc and Ctrl+Shift+T are taken by a window-level handler that runs in the tunnel, so it acts before any control
@@ -66,7 +66,7 @@ public partial class ScopeView : UserControl
     // The EuroScope scratchpad or handoff entry popup a field click opened, while it is open.
     private Popup? _activeEntryPopup;
     private ScopeViewModel? _vm;
-    private UserPreferences? _flyoutPrefs;
+    private UserPreferences? _watchedPrefs;
     private TopLevel? _topLevel;
 
     // Whether Shift was held at the last pointer press, release or key press inside the open field menu.
@@ -146,31 +146,42 @@ public partial class ScopeView : UserControl
         _vm = DataContext as ScopeViewModel;
         if (_vm is null)
         {
-            _flyoutPrefs?.FontSizesChanged -= ApplyFlyoutFontSize;
-            _flyoutPrefs = null;
+            _watchedPrefs?.FontSizesChanged -= ApplyFlyoutFontSize;
+            _watchedPrefs?.ScopeTextChanged -= OnScopeTextChanged;
+            _watchedPrefs = null;
             return;
         }
 
         _vm.PropertyChanged += OnViewModelPropertyChanged;
-        WatchFlyoutFontSize(_vm.Preferences);
+        WatchPreferences(_vm.Preferences);
         Canvas.Preferences = _vm.Preferences;
         Canvas.DataBlockState = _vm.DataBlockState;
         PushMaps(_vm);
         AttachFeatures(_vm);
     }
 
-    // The EuroScope tag flyouts take the "Radar Tag Flyouts" font size now and at each font-size change, as the Radar view did.
-    private void WatchFlyoutFontSize(UserPreferences prefs)
+    // Watches the preferences this Scope draws from: the EuroScope tag flyouts take the "Radar Tag Flyouts" font size now and at
+    // each font-size change, as the Radar view did, and a Scope text change rebuilds the frame.
+    private void WatchPreferences(UserPreferences prefs)
     {
-        _flyoutPrefs?.FontSizesChanged -= ApplyFlyoutFontSize;
-        _flyoutPrefs = prefs;
+        _watchedPrefs?.FontSizesChanged -= ApplyFlyoutFontSize;
+        _watchedPrefs?.ScopeTextChanged -= OnScopeTextChanged;
+        _watchedPrefs = prefs;
         prefs.FontSizesChanged += ApplyFlyoutFontSize;
+        prefs.ScopeTextChanged += OnScopeTextChanged;
         ApplyFlyoutFontSize();
+    }
+
+    // The STARS and ERAM datablock text settings are read at frame build, so a change rebuilds the frame.
+    private void OnScopeTextChanged()
+    {
+        Canvas.DropCachedFrame();
+        Canvas.MarkDirty();
     }
 
     private void ApplyFlyoutFontSize()
     {
-        if (_flyoutPrefs is { } prefs)
+        if (_watchedPrefs is { } prefs)
         {
             FlyoutAppearance.FontSize = prefs.RadarFlyoutFontSize;
         }
@@ -199,7 +210,7 @@ public partial class ScopeView : UserControl
         _topLevel?.AddHandler(KeyDownEvent, OnTopLevelKeyDown, RoutingStrategies.Tunnel);
         if (_vm is not null)
         {
-            WatchFlyoutFontSize(_vm.Preferences);
+            WatchPreferences(_vm.Preferences);
         }
     }
 
@@ -207,20 +218,28 @@ public partial class ScopeView : UserControl
     {
         _topLevel?.RemoveHandler(KeyDownEvent, OnTopLevelKeyDown);
         _topLevel = null;
-        _flyoutPrefs?.FontSizesChanged -= ApplyFlyoutFontSize;
-        _flyoutPrefs = null;
+        _watchedPrefs?.FontSizesChanged -= ApplyFlyoutFontSize;
+        _watchedPrefs?.ScopeTextChanged -= OnScopeTextChanged;
+        _watchedPrefs = null;
         _activeFieldPopup?.Close();
         _activeEntryPopup?.Close();
         _activeContextMenu?.Close();
         base.OnDetachedFromVisualTree(e);
     }
 
-    // Esc, unless a tear-off move is on (the tear-off layer cancels it), runs HandleEscape's chain.
+    // Esc while a DCB spinner is latched is the spinner's, which cancels it. An Esc that no popup takes while a DCB submenu is
+    // open is the bar's, which returns to its Main page. Any other Esc, unless a view-card move is on (the floating-view
+    // layer cancels it), runs HandleEscape's chain.
     // Ctrl+M arms the measuring tool; Ctrl+Shift+T flips top-down mode. Any other key, or Esc with nothing to clear, passes on.
     // Only while the Scope has the keyboard focus (IsKeyFocusInside): docked in the main window, Esc, Ctrl+M and
     // Ctrl+Shift+T typed in the command box or a grid stay theirs.
     private void OnTopLevelKeyDown(object? sender, KeyEventArgs e)
     {
+        if (IsBarSpinnerEscape(e))
+        {
+            return;
+        }
+
         if (TakeEntryPopupKey(e))
         {
             return;
@@ -239,7 +258,11 @@ public partial class ScopeView : UserControl
         }
         else if (e.Key == Key.Escape)
         {
-            e.Handled = (!TearoffLayer.IsMoving) && HandleEscape(vm);
+            // While a DCB submenu is open the Esc is left unhandled for the bar's own handler, which returns to the Main page.
+            if (!vm.IsBarSubmenuOpen)
+            {
+                e.Handled = (!TearoffLayer.IsMoving) && HandleEscape(vm);
+            }
         }
         else if ((e.Key == Key.M) && (e.KeyModifiers == ActionModifier))
         {
@@ -252,6 +275,9 @@ public partial class ScopeView : UserControl
             e.Handled = true;
         }
     }
+
+    // Esc while the Scope's DCB has a spinner latched: left unhandled, so it reaches the focused spinner, which cancels.
+    private bool IsBarSpinnerEscape(KeyEventArgs e) => (e.Key == Key.Escape) && (DataContext is ScopeViewModel { IsBarSpinnerLatched: true });
 
     // While the EuroScope scratchpad or handoff popup is open its keys are its box's: Esc closes it, leaving the preview's text,
     // and no Scope shortcut runs. False while none is open.
@@ -442,7 +468,7 @@ public partial class ScopeView : UserControl
     private void OpenFieldMenu(ScopeViewModel vm, AircraftModel ac, ScopeFieldAction action, Point pos)
     {
         _fieldMenuShift = false;
-        string kind = ScopeOwnerKind.Resolve(vm.TemplateId, ac);
+        string kind = vm.TrackTemplateId(ac);
         if ((kind == ScopeTemplates.EuroScopeId) && OpenEuroScopeFlyout(vm, ac, action, pos))
         {
             return;
@@ -905,7 +931,7 @@ public partial class ScopeView : UserControl
             return;
         }
 
-        switch (ScopeMiddleClick.OnTrack(vm.TemplateId, ac, hit, vm.EntryText.Length > 0, vm.IsRingToolArmed))
+        switch (ScopeMiddleClick.OnTrack(vm.TrackTemplateId(ac), hit, vm.EntryText.Length > 0, vm.IsRingToolArmed))
         {
             case ScopeMiddleClickAction.ToggleHighlight:
                 vm.ToggleHighlight(callsign);

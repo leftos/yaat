@@ -714,6 +714,16 @@ public sealed class GroundNavigatorPlaybackDto
 
     public required double CumulativeTurnSinceAdvanceDeg { get; init; }
 
+    /// <summary>
+    /// The heading the navigator's previous tick ended on, from which its next tick adds the turn physics made between ticks
+    /// to <see cref="CumulativeTurnSinceAdvanceDeg"/>. Set only where physics steers on the ground (the ramp turn model, for
+    /// every category but a helicopter); null under the instant turn model, for a helicopter, before the first tick, and in
+    /// snapshots written before the field existed. Not written while null, so such a snapshot — every snapshot 0 —
+    /// serializes exactly as it did before the field existed (yaat-server pins snapshot 0's hash).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? HeadingAfterLastTickDeg { get; init; }
+
     /// <summary>The active entry-alignment turn is aimed at a route node rather than at a bearing.</summary>
     public required bool AimedAtRouteNode { get; init; }
 
@@ -1429,6 +1439,37 @@ public sealed class AirspaceBoundaryHoldPhaseDto : PhaseDto
     public required double CumulativeTurn { get; init; }
     public required double LastHeadingDeg { get; init; }
     public required bool Started { get; init; }
+
+    /// <summary>
+    /// Whether the hold held through a controller vector or direct into its Class B, so it flies that vector when it ends.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HeldThroughVector { get; init; }
+
+    /// <summary>Whether a hold in front of a held phase stashed a direct it held through, to put back when it ends.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool StashedDirect { get; init; }
+
+    /// <summary>
+    /// The assigned magnetic heading, degrees, standing when the hold first started, which a hold in front of a held phase
+    /// never reads as a new vector; null when none stood. Written only when set, so a hold with none serializes as before.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? HeadingStandingAtStartDeg { get; init; }
+
+    /// <summary>
+    /// The vertical rate, ft/min, standing when a hold in front of a held phase first started, put back with
+    /// <see cref="OriginalTargetAltitude"/> when it ends; null when none stood or for any other hold. Written only when set.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? OriginalDesiredVerticalRate { get; init; }
+
+    /// <summary>
+    /// The aircraft's controller altitude command count when a hold in front of a held phase first started; null for any
+    /// other hold. Written only when set.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? AltitudeCommandCountAtStart { get; init; }
 }
 
 public sealed class MilitaryRoutePhaseDto : PhaseDto
@@ -1862,6 +1903,13 @@ public sealed class TeardropReentryPhaseDto : PhaseDto
     public required double OutboundLon { get; init; }
     public required double LeadInLat { get; init; }
     public required double LeadInLon { get; init; }
+
+    /// <summary>
+    /// Set when a boundary hold ended with the aircraft past the abeam point: the next tick ends the re-entry if the abeam point
+    /// is the only fix left. Optional; null reads as false and is not written.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? CompleteAtAbeamOnResume { get; init; }
 }
 
 public sealed class PatternEntryPhaseDto : PhaseDto
@@ -1916,6 +1964,17 @@ public sealed class CrosswindPhaseDto : PhaseDto
     /// <summary>One-shot: the follow-extension "unable to turn" advisory has been transmitted.
     /// Nullable for tolerance of recordings predating this field.</summary>
     public bool? FollowExtensionWarningIssued { get; init; }
+
+    /// <summary>The assigned altitude in force when the leg started (null for none). Optional; not written while null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? SeenAssignedAltitudeFt { get; init; }
+
+    /// <summary>
+    /// True once the leg has recorded <see cref="SeenAssignedAltitudeFt"/>. Optional; null, as in a snapshot written before the
+    /// field existed, reads as not recorded, and a boundary-hold restart then carries no controller altitude.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AssignedAltitudeBaselineRecorded { get; init; }
 }
 
 public sealed class PatternExitPhaseDto : PhaseDto
@@ -2020,6 +2079,24 @@ public sealed class UpwindPhaseDto : PhaseDto
     public int? LateralOffsetDirection { get; init; }
     public bool LateralOffsetAcquired { get; init; }
 
+    /// <summary>
+    /// The leg resumes after a Class B boundary hold and steers back onto the extended runway centerline. Optional: null, as
+    /// in a snapshot written before the field existed, reads as false. Not written while null.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? RejoinCenterline { get; init; }
+
+    /// <summary>The assigned altitude in force when the leg started (null for none). Optional; not written while null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? SeenAssignedAltitudeFt { get; init; }
+
+    /// <summary>
+    /// True once the leg has recorded <see cref="SeenAssignedAltitudeFt"/>. Optional; null, as in a snapshot written before the
+    /// field existed, reads as not recorded, and a boundary-hold restart then carries no controller altitude.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AssignedAltitudeBaselineRecorded { get; init; }
+
     /// <summary>One-shot: the follow-extension "unable to turn" advisory has been transmitted.
     /// Nullable for tolerance of recordings predating this field.</summary>
     public bool? FollowExtensionWarningIssued { get; init; }
@@ -2035,6 +2112,21 @@ public sealed class VfrFollowPhaseDto : PhaseDto
 
     /// <summary>Free-pursuit widen excursion side: +1 right of the lead's track, -1 left.</summary>
     public int WidenSide { get; init; }
+
+    /// <summary>
+    /// The side a follower ahead of its lead turns out to while falling in behind it: +1 right of the lead's track, -1 left;
+    /// null when not falling in and in older snapshots.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? FallInSide { get; init; }
+
+    /// <summary>The fall-in call has been made this encounter; null (read as false) when not and in older snapshots.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? FallInCalled { get; init; }
+
+    /// <summary>The fall-in is established near its offset line; null (read as false) when not and in older snapshots.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? FallInEstablished { get; init; }
 
     /// <summary>The circuit a pursuit started from a pattern leg returns to; null for any other pursuit and in older snapshots.</summary>
     public FollowPatternReturnDto? PatternReturn { get; init; }

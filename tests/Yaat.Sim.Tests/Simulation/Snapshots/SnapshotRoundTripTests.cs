@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
+using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Vnas;
@@ -152,6 +153,73 @@ public class SnapshotRoundTripTests
         Assert.Equal(ac.Targets.TargetTrueHeading?.Degrees, restored.Targets.TargetTrueHeading?.Degrees);
     }
 
+    /// <summary>
+    /// The remain-outside-Bravo state (RMOB) round-trips with its minutes and ask schedule, then with its ask voiced; an
+    /// aircraft without it writes none of its fields.
+    /// </summary>
+    [Fact]
+    public void Snapshot_RoundTripsTheRmobState()
+    {
+        var ac = new AircraftState { Callsign = "N436MS", AircraftType = "C182" };
+        Assert.False(JsonNode.Parse(JsonSerializer.Serialize(ac.ToSnapshot()))!.AsObject().ContainsKey("RemainOutsideBravoIdent"));
+
+        ac.StartRemainOutsideBravo("SFO", minutes: 15, askDueSeconds: 960);
+        var scheduled = AircraftState.FromSnapshot(ac.ToSnapshot(), null);
+
+        Assert.Equal(new RemainOutsideBravoState("SFO", 15, 960, AskVoiced: false), scheduled.RemainOutsideBravo);
+
+        ac.MarkRemainOutsideAskVoiced();
+        var voiced = AircraftState.FromSnapshot(ac.ToSnapshot(), null);
+
+        Assert.Equal(new RemainOutsideBravoState("SFO", 15, null, AskVoiced: true), voiced.RemainOutsideBravo);
+    }
+
+    /// <summary>
+    /// The pilot's Class B cap record, the controller altitude command count and the advised command round-trip; the
+    /// restore does not recompute the ceiling from the record. An aircraft without them writes none of their fields.
+    /// </summary>
+    [Fact]
+    public void Snapshot_RoundTripsTheBravoCapRecordAndTheCommandCount()
+    {
+        var ac = new AircraftState { Callsign = "N436MS", AircraftType = "C182" };
+        JsonObject empty = JsonNode.Parse(JsonSerializer.Serialize(ac.ToSnapshot()))!.AsObject();
+        Assert.False(empty.ContainsKey("BravoCapAreaName"));
+        Assert.False(empty.ContainsKey("BravoCapFtMsl"));
+        Assert.False(empty.ContainsKey("ControllerAltitudeCommandCount"));
+        Assert.False(empty.ContainsKey("AirspaceUnableAdvisedCommand"));
+
+        ac.NoteControllerAltitudeCommand();
+        ac.NoteControllerAltitudeCommand();
+        ac.MarkAirspaceUnableAdvised();
+        var cap = new BravoCap("SFO", "SFO-B-1", 2000, 1500, 3500);
+        ac.StartBravoCap(cap);
+        ac.Targets.AltitudeCeiling = 1800;
+
+        var restored = AircraftState.FromSnapshot(ac.ToSnapshot(), null);
+
+        Assert.Equal(cap, restored.BravoCap);
+        Assert.Equal(2, restored.ControllerAltitudeCommandCount);
+        Assert.Equal(2, restored.AirspaceUnableAdvisedCommand);
+        Assert.Equal(1800, restored.Targets.AltitudeCeiling);
+    }
+
+    /// <summary>A snapshot whose cap record lacks its altitude or its volume restores no record rather than an invented one.</summary>
+    [Theory]
+    [InlineData("BravoCapFtMsl")]
+    [InlineData("BravoCapVolumeId")]
+    public void Snapshot_WithAPartialBravoCapRecord_RestoresNoRecord(string missing)
+    {
+        var ac = new AircraftState { Callsign = "N436MS", AircraftType = "C182" };
+        ac.StartBravoCap(new BravoCap("SFO", "SFO-B-1", 2000, null, 3500));
+        JsonObject json = JsonNode.Parse(JsonSerializer.Serialize(ac.ToSnapshot()))!.AsObject();
+        Assert.True(json.Remove(missing));
+        AircraftSnapshotDto partial = json.Deserialize<AircraftSnapshotDto>()!;
+
+        var restored = AircraftState.FromSnapshot(partial, null);
+
+        Assert.Null(restored.BravoCap);
+    }
+
     /// <summary>The last crossed published speed round-trips both ways: a value after a crossing, and null before any.</summary>
     [Fact]
     public void AircraftProcedure_LastCrossedPublishedSpeed_RoundTrips()
@@ -189,6 +257,27 @@ public class SnapshotRoundTripTests
         Assert.Equal(2, restoredStamped.SpeedTransmissionId);
         Assert.Equal(3, restoredStamped.CrossingTransmissionId);
         Assert.Null(RoundTripThroughJson(published).SpeedTransmissionId);
+    }
+
+    /// <summary>
+    /// The fly-by mark a phase puts on its own lead-in point round-trips through the recording serializer, and a fix
+    /// without it writes no field for it.
+    /// </summary>
+    [Fact]
+    public void NavigationTarget_ForceFlyBy_RoundTripsThroughJson_AndIsOmittedWhileFalse()
+    {
+        var forced = new NavigationTarget
+        {
+            Name = "PTN-LEADIN",
+            Position = new LatLon(37.6, -121.9),
+            ForceFlyBy = true,
+        };
+        var plain = new NavigationTarget { Name = "GRUDG", Position = new LatLon(37.6, -121.9) };
+
+        Assert.True(RoundTripThroughJson(forced).ForceFlyBy);
+        Assert.False(RoundTripThroughJson(plain).ForceFlyBy);
+        string plainJson = JsonSerializer.Serialize(plain.ToSnapshot(), RecordingJsonOptions.Default);
+        Assert.DoesNotContain("ForceFlyBy", plainJson, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -2120,6 +2209,74 @@ public class SnapshotRoundTripTests
         {
             IsInitialContact = initialContact,
         };
+    }
+
+    /// <summary>
+    /// The per-block passed flag survives a snapshot round trip across two transmissions' blocks, is written only on the
+    /// blocks that carry it, and the derived cursor is written beside it; an older snapshot that holds only the cursor
+    /// restores every block ahead of it as passed and the rest as not.
+    /// </summary>
+    [Fact]
+    public void PassedFlags_RoundTrip_LegacyCursorRestoresPrefix()
+    {
+        var queue = new CommandQueue();
+        queue.Blocks.Add(new CommandBlock { TransmissionId = 1, IsPassed = true });
+        queue.Blocks.Add(new CommandBlock { TransmissionId = 1 });
+        queue.Blocks.Add(new CommandBlock { TransmissionId = 2, IsPassed = true });
+        queue.Blocks.Add(new CommandBlock { TransmissionId = 2 });
+
+        string json = JsonSerializer.Serialize(queue.ToSnapshot(), RecordingJsonOptions.Default);
+        var restored = CommandQueue.FromSnapshot(JsonSerializer.Deserialize<CommandQueueDto>(json, RecordingJsonOptions.Default)!);
+
+        Assert.Equal([true, false, true, false], restored.Blocks.Select(b => b.IsPassed));
+        Assert.Equal([1, 1, 2, 2], restored.Blocks.Select(b => b.TransmissionId));
+        Assert.Equal(1, restored.CurrentBlockIndex);
+        Assert.Equal(2, json.Split("\"IsPassed\"").Length - 1);
+        Assert.Contains("\"CurrentBlockIndex\":1", json.Replace(" ", "", StringComparison.Ordinal), StringComparison.Ordinal);
+
+        const string LegacyBlock =
+            "{ \"Commands\": [], \"IsApplied\": true, \"TriggerMet\": false, \"TriggerClosestApproach\": 0, \"TriggerMissed\": false,"
+            + " \"IsWaitBlock\": false, \"WaitRemainingSeconds\": 0, \"WaitRemainingDistanceNm\": 0, \"Description\": \"\","
+            + " \"NaturalDescription\": \"\" }";
+        string legacy = $"{{ \"CurrentBlockIndex\": 2, \"Blocks\": [ {LegacyBlock}, {LegacyBlock}, {LegacyBlock} ] }}";
+        var legacyRestored = CommandQueue.FromSnapshot(JsonSerializer.Deserialize<CommandQueueDto>(legacy, RecordingJsonOptions.Default)!);
+
+        Assert.Equal([true, true, false], legacyRestored.Blocks.Select(b => b.IsPassed));
+        Assert.Equal(2, legacyRestored.CurrentBlockIndex);
+        Assert.False(legacyRestored.IsComplete);
+    }
+
+    /// <summary>
+    /// The follow-on a JRADO inserts behind itself round-trips as one, written only on that block; a conditional the
+    /// controller typed in the same shape (<c>AT OAK120 JRADO OAK120</c>) round-trips as an ordinary conditional.
+    /// </summary>
+    [Fact]
+    public void NavigationFollowUpFlag_RoundTrips_OnlyOnTheInsertedFollowOn()
+    {
+        (CommandQueue joined, string joinedJson) = DispatchAndRoundTrip("JRADO OAK120");
+        CommandBlock followOn = Assert.Single(joined.Blocks, b => b.IsNavigationFollowUp);
+        Assert.Equal(BlockTriggerType.InterceptRadial, followOn.Trigger?.Type);
+        Assert.Equal(1, joinedJson.Split("\"IsNavigationFollowUp\"").Length - 1);
+
+        (CommandQueue typed, string typedJson) = DispatchAndRoundTrip("AT OAK120 JRADO OAK120");
+        CommandBlock conditional = Assert.Single(typed.Blocks);
+        Assert.Equal(BlockTriggerType.InterceptRadial, conditional.Trigger?.Type);
+        Assert.False(conditional.IsNavigationFollowUp);
+        Assert.DoesNotContain("\"IsNavigationFollowUp\"", typedJson, StringComparison.Ordinal);
+    }
+
+    /// <summary>Dispatches <paramref name="command"/> to a fresh airborne aircraft and round-trips its queue through JSON.</summary>
+    private static (CommandQueue Restored, string Json) DispatchAndRoundTrip(string command)
+    {
+        AircraftState aircraft = Bound("N716FU", layout: null);
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(command);
+        Assert.True(parsed.IsSuccess, parsed.Reason);
+        DispatchContext ctx = TestDispatch.Context(new Random(42), validateDctFixes: false);
+        CommandResult result = CommandDispatcher.DispatchCompound(parsed.Value!, aircraft, ctx);
+        Assert.True(result.Success, result.Message);
+
+        string json = JsonSerializer.Serialize(aircraft.Queue.ToSnapshot(), RecordingJsonOptions.Default);
+        return (CommandQueue.FromSnapshot(JsonSerializer.Deserialize<CommandQueueDto>(json, RecordingJsonOptions.Default)!), json);
     }
 
     /// <summary>An airborne aircraft carrying <paramref name="layout"/>, or none at all.</summary>

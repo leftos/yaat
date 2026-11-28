@@ -60,7 +60,7 @@ Sim replay, a server reconstruction and the bare test engine take:
 ```
 SendCommandAsync(connectionId, callsign, command, initials)
   ↓ "** " force-override prefix; aircraft-assignment enforcement (room policy)
-  ↓ IsStudentConnection (StudentIssuer): is the issuer the student? -> ActionInput.IssuedByStudent, recorded on RecordedCommand.IssuedByStudent
+  ↓ IsStudentConnection (StudentIssuer): is the issuer the student? -> ActionInput.IssuedByStudent, recorded on RecordedCommand.IssuedByStudent; ActionInput.ChecksNavaidCapability (every connection but the controller AI's) opts the parse into the navaid-capability refusal, recorded on RecordedCommand.ChecksNavaidCapability
   ↓ IssueLive → ActiveSim.Actions.Issue(ActionInput, LiveRoomHost)
   │    (a command typed during tape playback first takes control: the tape is cut at the current second)
   │    ↓ ExtractAsPrefix → strips "AS <tcp>", returns asOverrideTcp
@@ -166,7 +166,7 @@ from the recorded connection id, a reconstruction or tape playback (the router's
 
 A lone typed `ASSUME` is answered first (`LiveTrafficAssumer.Assume`). Then a live-traffic shadow (`aircraft.IsShadow`) is **assumed right here before anything else** (`TryAssumeShadow`), and the same compound falls through to the rest of this list, with `{callsign} assumed — ` prefixed onto the one result message — so even a phase-transparent command takes the aircraft rather than bouncing off it. A compound the dispatcher then refuses hands the aircraft back (`LiveTrafficAssumer.Rollback`), so the refusal reads plain.
 
-Two things are refused ahead of that gate: a flight-plan edit (never dispatched to an aircraft at all) and a chain carrying a rejection-set verb such as `ASSUME`/`UNASSUME` (`CompoundPolicy.IsNonCompoundable`, the router's wording). The shadow itself still refuses three cases (`ASSUME {callsign} first — live traffic is not controllable`): a compound whose every command is a `SAY*` query (a read-only question must not take control as a side effect), a scenario-scripted dispatch (`ctx.IsScenarioScripted`: taking a real aircraft is the RPO's decision, never a preset's or an AI controller's), and a shadow on the ground (see [live-traffic.md](live-traffic.md)).
+Two things are refused ahead of that gate: a flight-plan edit or a lone global squawk (`CompoundPolicy.IsScriptedArmCommand`, never dispatched to an aircraft at all; `{command} runs from a typed line or a preset, not as an aircraft command`; a squawk in a chain is refused with the chain wording where `DispatchContext.ScriptedArm` is null) and a chain carrying a verb `CompoundPolicy.FindRefusedInChain` names, such as `ASSUME`/`UNASSUME` (the router's wording). The shadow itself still refuses four cases (`ASSUME {callsign} first — live traffic is not controllable`): a compound whose every command is a `SAY*` query (a read-only question must not take control as a side effect), a scenario-scripted dispatch (`ctx.IsScenarioScripted`: taking a real aircraft is the RPO's decision, never a preset's or an AI controller's), a shadow on the ground, and a compound of nothing but `WAIT` / `WAITD` gates and room-wide squawks, which instructs no aircraft (see [live-traffic.md](live-traffic.md)).
 
 It then checks for a leading `WAIT`/`WAITD`/`BEHIND` and short-circuits to a **deferred dispatch** (see [Deferred dispatch](#deferred-dispatch--wait-behind-and-the-command-run-delay)); otherwise the big moves:
 
@@ -174,6 +174,8 @@ It then checks for a leading `WAIT`/`WAITD`/`BEHIND` and short-circuits to a **d
 
    Unlike a `,` block (atomic, gated before anything applies), a sequential head may commit before a later block fails.
 2. **Phase gate.** If `aircraft.Phases?.CurrentPhase` exists, route through `DispatchWithPhase`. The phase's `CanAcceptCommand` is consulted (see [phases.md](phases.md)). `Rejected` returns immediately. `ClearsPhase` defers clearing until validation passes.
+
+   A boundary hold standing in front of a running phase is lifted out of the list before everything in this list, and around a queued block's body, so the command is judged against the held phase and the hold goes back only if that phase survived ([phases.md](phases.md#a-boundary-hold-in-front-of-a-running-phase)).
 
    A TAXI or TAXIAUTO on the landing rollout is answered before the gate: `TryApplyTowerCommand` calls `GroundCommandHandler.TryTaxi` / `TryTaxiAuto`, which hand an aircraft whose current phase is `LandingPhase` to `GroundCommandHandler.RolloutTaxi.cs` (an instructed exit plus a route stored on `PhaseList.TaxiRoute`; [landing-and-runway-exit.md](landing-and-runway-exit.md) § TAXI on the rollout).
 3. **Dry-run validation.** Only the **first block** — and only when it is unconditioned — is run on a clone of the aircraft (`DryRunValidate`). If it fails (e.g. unknown fix, illegal intercept), the user gets the error and **state is unchanged**. Later blocks (and anything behind a condition) are validated only when they fire; a fire-time failure discards the rest of that compound's chain and warns — see [command-chaining.md](command-chaining.md#abort-on-fire-time-failure).
@@ -218,10 +220,11 @@ A queued `CommandBlock` carries:
 - `Dimensions` — which axes this block touches, for selective clearing.
 - `ApplyAction` — closure `(AircraftState, bool firedFromQueue) → CommandResult` that runs when the trigger fires; the bool is false when the dispatch applies the block on the spot and true when `FlightPhysics.ApplyBlock` fires it from the queue, where no one reads the result line.
 - `SourceCommandText` — the canonical compound string (snapshot/replay support).
+- `TransmissionId` — the transmission that queued the block; its blocks form one chain with its own frontier. `IsPassed` — the queue has advanced past the block. `IsNavigationFollowUp` — the block a `JRADO`/`JRADI`/`JAWY`/`DEPART` dispatch inserted behind itself. All three are snapshotted (`CommandBlockDto`, the last two only when true, no schema bump).
 
-Each tick, step 9 of `FlightPhysics.Update` (`UpdateCommandQueue`) checks the current block's trigger. When met, the closure runs. `ReadyToAdvance` gates lateral changes until they're complete; altitude/speed continue in parallel when paired with lateral work.
+Each tick, step 9 of `FlightPhysics.Update` (`UpdateCommandQueue`) checks each transmission's frontier block (its first block not passed; see [command-chaining.md](command-chaining.md)): an unapplied one's trigger, and when met the closure runs. `ReadyToAdvance` gates lateral changes until they're complete; altitude/speed continue in parallel when paired with lateral work.
 
-While the current block is still running, `ApplyReadyConditionalBlocks` scans the contiguous conditional blocks behind it so `AT`, `LV`, `ATFN`, radial/FRD, and handoff triggers can fire without waiting for the current target to complete. Active phases still skip ordinary queue advancement, but run the same triggered-block scan; fix and ground triggers can also fire through `NotifyFixSequenced` and `NotifyGroundEntityReached`.
+While the current block is still running, `ApplyReadyConditionalBlocks` scans the contiguous conditional blocks behind it, within its own transmission, so `AT`, `LV`, `ATFN`, radial/FRD, and handoff triggers can fire without waiting for the current target to complete. Active phases still skip ordinary queue advancement, but run the same triggered-block scan; fix and ground triggers can also fire through `NotifyFixSequenced` and `NotifyGroundEntityReached`.
 
 Exception: while the current phase is a terminal command-waiting phase (`Phase.IsIdleAwaitingCommands` — AtParking, HoldingAfterPushback, HoldingAfterExit, HoldingInPosition, HoldingShort, LinedUpAndWaiting), `AdvanceQueueWhileIdle` also applies untriggered blocks in strict `;` order: the phase never completes on its own, so the queue is the aircraft's only source of progress (issue #407 — `PUSH; SQ; SQNORM; TAXI …` used to strand forever in HoldingAfterPushback).
 
@@ -268,6 +271,7 @@ Threaded through `DispatchCompound` and every handler. Holds:
 | `ValidateDctFixes` | strict mode for direct-to off-route fixes |
 | `AutoCrossRunwayMode` | which runway crossings to pre-clear (Off / All / InactiveOnly, the last judged against `ActiveRunways`) |
 | `SoloTrainingMode`, `SoloRpoCommandsAllowed`, `RpoShowPilotSpeech` | scenario flags |
+| `ScriptedArm` | required, nullable: the engine's scripted route (`ApplyScriptedArm`) for a room-wide squawk a chain carries; null in a test harness, where such a chain is refused; the dry run swaps in one that answers success without running the body |
 | `IsScenarioScripted` | the dispatch is a scenario preset, the automated tower or an AI controller, never the student establishing contact (see `DispatchOrigin`) |
 | `TerminalEmitter` | broadcasts SAY-class verbs to the terminal log; **null in dry-run / tests**, otherwise SAYs would fire twice |
 | `SpeechContextFor` | aircraft → `PilotSpeechContext` for the CT/FCA readbacks a handler builds: the engine's `PilotSpeechContextFor` on its sites, `PilotSpeechContext.Canonical` on non-answering paths and in tests |
@@ -283,7 +287,7 @@ Adding a new contextual flag to handlers? Add it to `DispatchContext`, set it at
 `TrackOwnership` arm (`Simulation/Actions/ActionArms.Track`) for the live room, a Sim replay, a server reconstruction
 and the bare test engine alike; its identity guard is `TrackEngine.RequiresIdentity`. `ApplyHandoff` / `ApplyPointOut`
 land an unattended target on its attended consolidation owner through the `ConsolidationRedirect` built from the engine's
-`Attendance` — the recorded input the live room syncs from `PositionRegistry` and every other run kind replays, so a
+`Attendance` (typed input, presets, immediate or deferred, and triggered track blocks alike: `SimulationEngine.ConsolidationRedirectFor`) — the recorded input the live room syncs from `PositionRegistry` and every other run kind replays, so a
 rewind redirects exactly as live did. The arm
 also runs the tails a track verb has beyond the track itself, on every run kind: a `TRACK` applies the facility's
 scratchpad rules and voids the aircraft's coordination items (`SimulationEngine.RemoveCoordinationOnRadarAcquisition`), an `INHCA` drops the aircraft's active
@@ -321,7 +325,7 @@ The `ActionRouter` routes each unit in turn through `RouteUnits` (so each record
 
 One combined `Command` echo + one combined `Response` is emitted, joined with `" ; then "` (across `;` blocks) / `", "` (parallel), matching `CommandDispatcher`. Aviation-only blocks in the compound are kept whole and still flow through the aviation arm → `DispatchCompound`, preserving their triggers.
 
-**Non-compoundable rejection.** A genuinely multi-command compound containing a rejection-set command (PAUSE, spawn, flight-plan ops, room-wide commands — `CompoundPolicy.IsNonCompoundable` in Yaat.Sim, the single predicate shared with the client's pre-send check in `MainViewModel`) is rejected outright with *"{verb} cannot be part of a chained command"* instead of falling through to the single-command router, where the queued unit would no-op at fire time.
+**Non-compoundable rejection.** A genuinely multi-command compound containing a rejection-set command (PAUSE, spawn, flight-plan ops, room-wide commands — `CompoundPolicy.IsNonCompoundable` in Yaat.Sim, the single predicate shared with the client's pre-send check in `MainViewModel`) is rejected outright with *"{verb} cannot be part of a chained command"* instead of falling through to the single-command router, where the queued unit would no-op at fire time. `SQALL` / `SNALL` / `SSALL` are the exception (`CompoundPolicy.IsChainableGlobal`): `CompoundPolicy.FindRefusedInChain` refuses them only beside a scoped special (a track, coordination, strip or TDLS verb), whose units the router would split apart from the scripted route.
 
 Only a line whose whole-line parse is a genuinely free-text command (`NOTE`/`RMK`, or a coordination special carrying text) is exempt from the chain walk; a structured verb whose parser accepts any tail (`HO 3G; PAUSE`, `SP1 ABC; PAUSE`, `ACCEPT 3G; PAUSE`) no longer counts as "accepted whole" and is refused like any other chain.
 
@@ -335,11 +339,17 @@ The walk runs over the `NormalizeSeparatorAliases` output — `THEN`→`;`, `AND
 
 `SimulationEngine.TickCoordinationTimers` (post-physics) expires an acknowledged release `SimScenarioState.CoordinationAckExpirySeconds` (180 s) after the ack, flags the departure-expiration warning once `CoordinationExpiryWarningSeconds` (120 s) remain, and reverts a recalled item to Unsent after `CoordinationRecallLingerSeconds` (10 s).
 
-The sender keeps the item with its text, and CRC draws an Unsent item only at its origin TCP (`docs/crc/stars.md` §Recalled), so no per-viewer split is needed; a later `RDH` re-sends it, `RDR` deletes it, and `RD` is refused while it stands. A `TRACK` removes the aircraft's items (`RemoveCoordinationOnRadarAcquisition`, from the Track arm).
+The sender keeps the item with its text, and CRC draws an Unsent item only at its origin TCP (`docs/crc/stars.md` §Recalled), so no per-viewer split is needed; a later `RDH` re-sends it, `RDR` deletes it, and `RD` is refused while it stands. Once the item is sent (any status but Unsent or Recalled), `RDH` is refused too with `RD`'s text (`<callsign> already has a coordination item on list <id>`), typed or from CRC. `RDH` with text on an Unsent item is refused too (`<callsign> already has an unsent item on list <id>: change its text with RDTXT, then send it with RDH`), typed or from CRC (`/ ## TEXT` only creates a held message); plain `RDH` sends it. `RDH` and `RDR` that name a list refuse a position that does not send on it (`TCP <tcp> is not a sender on list <id>`), as the list-less form does. Any STARS acquisition of the departure removes the aircraft's items (`RemoveCoordinationOnRadarAcquisition`): the `TRACK` arm, the deferred autotrack, the `.AUTOTRACK` claim of an airborne departure and the flight-plan creator's autotrack. A departure acquired below the display floor keeps them, marked `AircraftTrack.RemoveCoordinationAtFloor`, until it climbs above the floor and STARS displays it. A handoff accept moves an owned track and removes nothing.
 
-Every mutation sets the engine's coordination dirty flag, drained as `IStateChangeConsumer.OnCoordinationChanged()` — the live room re-pushes the whole `StarsCoordination` topic.
+Every mutation sets the engine's coordination dirty flag, drained as `IStateChangeConsumer.OnCoordinationChanged()` — the live room re-pushes the whole `StarsCoordination` topic. A consolidation change (a position activating, deactivating or disconnecting) re-pushes it too, for that room only and right after the consolidation push, because CRC builds a list's items only when a coordination push arrives, judged by the consolidated set it holds then: a position that logs on later gets its lists.
 
 CRC's F13 entries (`CrcClientState.CrcCoordination` in yaat-server `CrcClientState.Stars.cs`) build the verb, fill a list-less sender verb with the sender's single list (`CoordinationCommandHandler.InferSenderListId`), and issue its canonical text through `RoomEngine.RecordAndDispatch`, so every entry is a recorded `AS {tcp} RD…` command a rewind re-applies.
+
+A position answers for the lists of its own TCP and of every TCP consolidated under it (`CoordinationAuthority`: `AnswersFor`, `IsSender`, `IsReceiver`, over the engine's attendance and manual overrides), the one rule the engine's verbs and the F13 entry both judge by, so a list whose receiver consolidated into the active position is that position's to acknowledge.
+
+A bare FLID resolves sender first: a position that is both sender and receiver on a list is shown it as its sender, so an existing item is its to delete, not acknowledge. A receiver's bare FLID with no list is CRC's one-pending shorthand, standing for the single unacknowledged message across every list the position receives on; any other count answers `AMB MSG`, as bare `<F13><ENTER>` does.
+
+`RD` for an aircraft whose recalled item is still inside its linger sends that item again in place, under the same id, never a second entry; only the item's own sender revives it.
 
 The canonical forms round-trip through the parser (`CoordinationCanonicalRoundTripTests`): `RDH {list} {text}` carries the held text, and a list-qualified modify is `RDTXT /{list} {text}` — a leading `/token` is the list, a message never starts with a slash.
 
@@ -347,7 +357,7 @@ The canonical forms round-trip through the parser (`CoordinationCanonicalRoundTr
 
 (`DeferredDispatch` in `src/Yaat.Sim/CommandQueue.cs`; ticked by `SimulationEngine.ProcessDeferredDispatches`)
 
-Distinct from the CommandQueue (§6): a queued `CommandBlock` holds *part* of an already-dispatched compound behind a trigger and writes `ControlTargets` when the trigger fires. A `DeferredDispatch` instead holds the **entire un-dispatched compound** and re-runs it through `DispatchCompound` from scratch when its timer/condition expires — phases, queue clearing, and validation all happen fresh at fire time, not at issue time. Each aircraft owns a `DeferredDispatches` list (snapshot-serialized).
+Distinct from the CommandQueue (§6): a queued `CommandBlock` holds *part* of an already-dispatched compound behind a trigger and writes `ControlTargets` when the trigger fires. A `DeferredDispatch` instead holds the **entire un-dispatched compound** and re-runs it through `DispatchCompound` from scratch when its timer/condition expires — phases, queue clearing, and validation all happen fresh at fire time, not at issue time. Each aircraft owns a `DeferredDispatches` list (snapshot-serialized). A scenario preset that leads with `AS {tcp}` (`WAIT n AS 2B RD …`) carries the position as `DeferredDispatch.ActingAs`; `FireDeferredDispatch` dispatches the payload acting as it, and the snapshot restores it.
 
 Three things create a deferred dispatch:
 
@@ -373,7 +383,9 @@ The hold: while the aircraft's current phase is a `PushbackPhase`, a scenario-sc
 
 Scripted commands that never reach the gate (`SN`, squawk, strip ops) fire on time, and instructor-typed commands are not held. A newly held command emits "{command} held until pushback completes" on the terminal. Details in [ground/pushback.md](ground/pushback.md).
 
-**Non-standard payloads at fire time.** A ready payload that is a *pure track* compound (e.g. `WAIT 5 SP1 …`) is routed through `TryDispatchImmediateTrackPreset` → `TrackEngine.Dispatch` before `DispatchCompound`, mirroring the immediate-preset path (`DispatchSinglePreset`) — otherwise the transparent-command fast-path would send a track command to `ApplyCommand`'s no-dispatcher-arm default and fail.
+**Non-standard payloads at fire time.** A ready payload that is a *pure track* compound (e.g. `WAIT 5 SP1 …`) is routed through `TryDispatchImmediateTrackPreset` → `TrackEngine.Dispatch` before `DispatchCompound`, mirroring the immediate-preset path (`DispatchSinglePreset`, which also tries `TryDispatchImmediateCoordinationPreset`) — otherwise the transparent-command fast-path would send a track command to `ApplyCommand`'s no-dispatcher-arm default and fail.
+
+**Flight-plan and global verbs in a preset.** A preset (immediate, timed or behind a bare `WAIT` / `WAITD`) that is one unconditional block of `DA`, `FP`, `VP`, `REMARKS`, `SQALL`, `SNALL` or `SSALL` runs through the scripted route (`SimulationEngine.ScriptedArms.cs`: `TryApplyScriptedPreset` from `TryDispatchRoutedPreset`, `TryApplyScriptedArms` from `FireDeferredDispatch`): each command goes through its `ArmTable` row on the bare host with `ArmContext.IsScripted` set, the same arm body a typed line runs, so what it changes reaches a live room through the tick's state-change step. The route records nothing, since a replay dispatches the preset again and a record would apply it twice; a record an arm appends anyway is logged as an error and dropped. An arm that would write strip state inline queues it instead: a preset flight-plan edit sets `AircraftState.PendingDepartureStripReprint`, which `TickStripDispatches` prints (see [flight-strips.md](flight-strips.md)). `PAUSE`, `UNPAUSE`, `SIMRATE`, `SPAWN` and a bare `AS` answer `{command} cannot run from a preset` (`IsRefusedInPreset`), and a block holding one refuses whole, a `WAIT` payload at issue time. A compound of any other shape stays with the dispatcher, which refuses a flight-plan edit at its public entries; a squawk in a chain with other commands runs when its block applies, through `DispatchContext.ScriptedArm` (the engine's `ScriptedArmFor`, set on every engine-built context and acting as the preset's position), and a chain that holds `PAUSE`, `UNPAUSE`, `SIMRATE` or `SPAWN` refuses whole as before.
 
 *Strip* payloads (e.g. `WAIT 2 ANNOTATE 10 ✓`) do reach `DispatchCompound`, but `ApplyCommand` queues them onto `AircraftState.PendingStripDispatches` for the host to apply (strip state is host-owned — see [flight-strips.md](flight-strips.md)) rather than failing. Before these two routes existed, every deferred/preset strip command and every deferred *transparent*-track command failed with `[Deferred] could not apply: …`.
 
@@ -429,7 +441,7 @@ Commands/CommandScheme.cs           # CanonicalCommandType → CommandPattern (a
 Commands/CommandSchemeParser.cs     # Parse/ParseCompound (;/, syntax); ExpandSpeedUntil; concatenation fallback; ToCanonical()
 Commands/ConditionalList.cs         # Unified conditional list: pending queue trigger blocks + DeferredDispatches (WAIT/WAITD/BEHIND)
                                     # Enumerate/ToLines/Delete — backs SHOWAT/SHOWCOND, Pending Cmds column, DELAT/DELCOND/DC; excludes reaction-delay deferrals
-Commands/DispatchContext.cs         # Record: GroundLayout, Rng, Weather, FindAircraft/ListAircraft, ValidateDctFixes, AutoCrossRunwayMode, PreserveConditionals, IsScenarioScripted, SpeechContextFor,
+Commands/DispatchContext.cs         # Record: GroundLayout, Rng, Weather, FindAircraft/ListAircraft, ValidateDctFixes, AutoCrossRunwayMode, PreserveConditionals, IsScenarioScripted, ScriptedArm, SpeechContextFor,
                                     # TransmissionId (set by the dispatcher and the block's apply action only: a DVIA's crossing-restriction scoping, and the transmission a speed is stamped with),
                                     # SessionStartUtc (the session clock for pilot speech that names a time of day — SAYEXIT's estimate; never DateTime.UtcNow),
                                     # AsdexSafetyLogicConfigs (required: the room's live Safety Logic configuration per facility, for RunwaySafetyAdvisor's stand-down)
@@ -444,10 +456,11 @@ Commands/CommandDescriber.cs        # Static: DescribeCommand, DescribeNatural, 
                                     # commands are phase-transparent (STRIP/STRIPD/SCAN/etc., half-strip, separators, blanks)
                                     # InstallsIndefiniteHoldPhase: HP/VFR-hold/FOLLOW installers → dispatch-time chain warning
 Commands/CompoundPolicy.cs          # Shared client+server chained-command policy: IsRadioInstruction (the commands a pilot tuned elsewhere does not hear), IsNonCompoundable rejection set +
-                                    # FindNonCompoundableInChain ("{verb} cannot be part of a chained command"); DEL/DEST excluded (they chain);
+                                    # IsChainableGlobal (SQALL/SNALL/SSALL ride a chain) / IsRefusedInChain / FindRefusedInChain ("{verb} cannot be part of a chained command"; a global squawk beside a scoped special too); DEL/DEST excluded (they chain);
                                     # ASSUME/UNASSUME are in the set (a spaced "ASSUME ; H 180" parses as one UnsupportedCommand and slips this
                                     # pre-check, so CommandDispatcher carries its own guard with the same message)
-                                    # IsFlightPlanCommand: identifies DA/FP/RMK (flight-plan amend commands that skip replay and bypass dispatch)
+                                    # IsFlightPlanCommand: identifies DA/FP/VP/REMARKS (flight-plan amend commands that bypass dispatch); IsScriptedArmCommand adds SQALL/SNALL/SSALL: the verbs a typed line or a preset runs through
+                                    # its router arm body (SimulationEngine.ScriptedArms.cs), which the dispatcher refuses alone and runs in a chain through DispatchContext.ScriptedArm
 Commands/TrafficAdvisoryCandidate.cs  # TrafficAdvisoryCandidate (the matcher's per-aircraft input: position, heading, track, type, IsManeuvering, AssignedRunwayId, PatternPosition; From/FromAll build it from AircraftState) + PatternPosition (leg, side, distance) — plain data, so a client with the hub DTO can build one too
 Commands/TrafficAdvisoryMatcher.cs  # Public. Shared RTIS/SAFAL target matching over TrafficAdvisoryCandidate: clock + VFR relative-octant/pattern-leg/landmark forms, best-candidate-by-weighted-error + Exact/Imprecise grade
 Commands/AltitudeResolver.cs        # Plain int or AGL format → feet MSL

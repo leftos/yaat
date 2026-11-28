@@ -30,6 +30,65 @@
       </Border>
       <Border Classes="card">
         <StackPanel Spacing="12">
+          <TextBlock Text="Sounds" FontWeight="SemiBold" />
+          <StackPanel Spacing="4">
+            <CheckBox Content="Play a sound for SAY and pilot speech" IsChecked="{Binding SoundCueSayEnabled}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="28,0,0,0">
+              <TextBlock Text="SAY sound:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="90" />
+              <ComboBox ItemsSource="{Binding SoundCueSayChoices}" SelectedIndex="{Binding SelectedSoundCueSayIndex}" Width="220">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SoundCueChoice">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <Button Content="Play" Command="{Binding PreviewSoundCueSayCommand}" ToolTip.Tip="Plays the chosen SAY sound at the cue volume." />
+              <Button
+                Content="Choose file..."
+                Command="{Binding ChooseSoundCueSayFileCommand}"
+                ToolTip.Tip="Picks a WAV file of your own for the SAY sound."
+              />
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <CheckBox Content="Play a sound for WRN" IsChecked="{Binding SoundCueWarningEnabled}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="28,0,0,0">
+              <TextBlock Text="WRN sound:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="90" />
+              <ComboBox ItemsSource="{Binding SoundCueWarningChoices}" SelectedIndex="{Binding SelectedSoundCueWarningIndex}" Width="220">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SoundCueChoice">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <Button Content="Play" Command="{Binding PreviewSoundCueWarningCommand}" ToolTip.Tip="Plays the chosen WRN sound at the cue volume." />
+              <Button
+                Content="Choose file..."
+                Command="{Binding ChooseSoundCueWarningFileCommand}"
+                ToolTip.Tip="Picks a WAV file of your own for the WRN sound."
+              />
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Cue volume:" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
+            <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="False" Value="{Binding SoundCueVolume}" Width="220" />
+            <TextBlock
+              Text="{Binding SoundCueVolume, StringFormat='{}{0}%'}"
+              MinWidth="44"
+              VerticalAlignment="Center"
+              Foreground="{DynamicResource SubtleTextBrush}"
+            />
+          </StackPanel>
+          <TextBlock
+            Text="SAY sounds only when the transmission is not spoken aloud."
+            TextWrapping="Wrap"
+            Foreground="{DynamicResource SubtleTextBrush}"
+            FontSize="11"
+          />
+        </StackPanel>
+      </Border>
+      <Border Classes="card">
+        <StackPanel Spacing="12">
           <TextBlock Text="Terminal Channels" FontWeight="SemiBold" />
           <StackPanel Spacing="4">
             <StackPanel Orientation="Horizontal" Spacing="8">

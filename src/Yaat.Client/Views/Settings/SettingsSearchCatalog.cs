@@ -20,6 +20,7 @@ public static class SettingsSearchCatalog
     private static readonly string[] Verb = ["verb", "alias"];
     private static readonly string[] Macro = ["macro"];
     private static readonly string[] QuickCommand = ["quick commands", "context menu", "right-click", "icon strip", "menu commands"];
+    private static readonly string[] ScopeTextWords = ["font", "size", "datablock", "scope", "terminus", "realistic", "compact"];
     private static readonly string[] None = [];
     private static readonly string[] Imagery = ["imagery", "satellite", "tower cab", "airport editor"];
     private static readonly string[] Snap = ["snap", "airport editor"];
@@ -27,6 +28,7 @@ public static class SettingsSearchCatalog
 
     private const string AlwaysOnTop = "Always on Top";
     private const string FontSizes = "Font Sizes";
+    private const string ScopeText = "Scope text";
     private const string CommandRunDelay = "Command run delay (seconds):";
     private const string AutoClearToLand = "Auto-clear aircraft to land";
     private const string ArrivalSpacing = "Auto arrival spacing behind traffic on the runway";
@@ -36,6 +38,10 @@ public static class SettingsSearchCatalog
     private const string AirportEditorSnapping = "Airport Editor Snapping";
     private const string TerminalChannels = "Terminal Channels";
     private const string TerminalHistory = "Terminal History";
+    private const string TerminalSounds = "Sounds";
+    private const string SaySound = "SAY sound:";
+    private const string WrnSound = "WRN sound:";
+    private static readonly string[] SoundCue = ["sound", "cue", "audio", "ding", "chime", "beep", "alert", "notification"];
     private const string WhisperModel = "Whisper Model (speech-to-text)";
     private const string LlmModel = "LLM Model (command interpretation)";
     private const string Acceleration = "Acceleration";
@@ -108,6 +114,10 @@ public static class SettingsSearchCatalog
             SettingWithin(s, "InterfaceFontSize", "Interface (tabs, buttons, lists)", FontSizes, Font),
             SettingWithin(s, "StripsZoomPercent", "Strips Zoom %", FontSizes, Zoom),
             SettingWithin(s, "TdlsZoomPercent", "vTDLS Zoom %", FontSizes, Zoom),
+            SettingWithin(s, "SelectedStarsScopeTextStyleIndex", "STARS text", ScopeText, ScopeTextWords),
+            SettingWithin(s, "StarsScopeTextSize", "STARS size", ScopeText, ScopeTextWords),
+            SettingWithin(s, "SelectedEramScopeTextStyleIndex", "ERAM text", ScopeText, ScopeTextWords),
+            SettingWithin(s, "EramScopeTextSize", "ERAM size", ScopeText, ScopeTextWords),
             SettingWithin(s, "SelectedRendererModeIndex", "Renderer:", "Graphics", None),
         ];
     }
@@ -142,7 +152,6 @@ public static class SettingsSearchCatalog
             SettingWithin(s, "AutoArrivalSpacingOnOccupiedRunwayTwr", "TWR", ArrivalSpacing, None),
             Setting(s, "SelectedVfrCommandsForIfrIndex", "VFR commands for IFR aircraft:", None),
             Setting(s, "RpoShowPilotSpeech", "Show sim-initiated pilot transmissions as pilot speech (RPO mode)", None),
-            Setting(s, "RpoPilotSpeechAudibleAlert", "Audible alert on pilot transmissions", None),
         ];
     }
 
@@ -152,7 +161,6 @@ public static class SettingsSearchCatalog
         return
         [
             .. ViewLinks(s, "Font sizes → Appearance"),
-            Setting(s, "EuroScopeMode", "EuroScope-style interactive tags", None),
             Setting(s, "SelectedScopeFieldMenuStyleIndex", "ERAM field menus", None),
             Setting(s, "ScopeStarsFieldMenus", "STARS field menus", None),
             Setting(s, "FlashNoLandingClearance", "Flash 'NoLndgClnc' on datablock when approaching final without landing clearance", None),
@@ -230,6 +238,21 @@ public static class SettingsSearchCatalog
                 TerminalHistory,
                 ["clear", "terminal", "console", "history", "scenario", "restart"]
             ),
+            SettingWithin(s, "SoundCueSayEnabled", "Play a sound for SAY and pilot speech", TerminalSounds, ["say", "pilot", .. SoundCue]),
+            SettingWithin(s, "SelectedSoundCueSayIndex", SaySound, TerminalSounds, ["say", "wav", "file", .. SoundCue]),
+            SettingWithin(s, "PreviewSoundCueSayCommand", "Play", SaySound, ["say", "preview", .. SoundCue]),
+            SettingWithin(s, "ChooseSoundCueSayFileCommand", "Choose file...", SaySound, ["say", "wav", "file", "own", "choose", .. SoundCue]),
+            SettingWithin(s, "SoundCueWarningEnabled", "Play a sound for WRN", TerminalSounds, ["wrn", "warning", .. SoundCue]),
+            SettingWithin(s, "SelectedSoundCueWarningIndex", WrnSound, TerminalSounds, ["wrn", "warning", "wav", "file", .. SoundCue]),
+            SettingWithin(s, "PreviewSoundCueWarningCommand", "Play", WrnSound, ["wrn", "warning", "preview", .. SoundCue]),
+            SettingWithin(
+                s,
+                "ChooseSoundCueWarningFileCommand",
+                "Choose file...",
+                WrnSound,
+                ["wrn", "warning", "wav", "file", "own", "choose", .. SoundCue]
+            ),
+            SettingWithin(s, "SoundCueVolume", "Cue volume:", TerminalSounds, ["volume", "loudness", .. SoundCue]),
             SettingWithin(s, "TerminalCommandColor", "Command:", TerminalChannels, Colour),
             SettingWithin(s, "TerminalResponseColor", "Response:", TerminalChannels, Colour),
             SettingWithin(s, "TerminalSystemColor", "System:", TerminalChannels, Colour),

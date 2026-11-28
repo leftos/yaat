@@ -360,7 +360,10 @@ public partial class MainViewModel
             line.Command,
             line.Scheme,
             out ParseFailure? parseFailure,
-            target is null ? FixResolutionContext.None : new FixResolutionContext(target.Destination, target.Departure)
+            (target is null ? FixResolutionContext.None : new FixResolutionContext(target.Destination, target.Departure)) with
+            {
+                ChecksNavaidCapability = true,
+            }
         );
         if (compound is not null)
         {
@@ -525,7 +528,7 @@ public partial class MainViewModel
             normalization.CanonicalCommand,
             _preferences.CommandScheme,
             out ParseFailure? mappedFailure,
-            new FixResolutionContext(target.Destination, target.Departure)
+            new FixResolutionContext(target.Destination, target.Departure) { ChecksNavaidCapability = true }
         );
         if (mappedCompound is null)
         {

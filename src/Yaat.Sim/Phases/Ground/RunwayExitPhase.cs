@@ -589,7 +589,7 @@ public sealed class RunwayExitPhase : Phase
         // Use ground rollout decel (category-specific, 5 kt/s jet, 2 kt/s
         // piston) rather than the airborne default from AircraftPerformance.DecelRate.
         ctx.Targets.DesiredDecelRate = CategoryPerformance.TaxiDecelRate(ctx.Category);
-        // Use ground turn rate (20 deg/s jet, 35 deg/s piston) rather than the
+        // Use ground turn rate (12 deg/s jet, 20 deg/s piston) rather than the
         // airborne turn rate (~2.5 deg/s). On the ground FlightPhysics uses this
         // override via TurnRateOverride; V1 achieved the same effect by writing
         // Aircraft.TrueHeading directly with GroundTurnRate.
@@ -2938,7 +2938,7 @@ public sealed class RunwayExitPhase : Phase
         {
             _exitTaxiway = dto.ExitTaxiway,
             _runwayId = dto.RunwayId,
-            _runwayHeading = new TrueHeading(dto.RunwayHeadingDeg),
+            _runwayHeading = TrueHeading.FromSnapshot(dto.RunwayHeadingDeg),
             _state = (ExitState)dto.ExitStateValue,
             _lastResolvedPreference = dto.LastResolvedPreference.HasValue
                 ? new ExitPreference { Side = (ExitSide)dto.LastResolvedPreference.Value, Taxiway = dto.LastResolvedPreferenceTaxiway }

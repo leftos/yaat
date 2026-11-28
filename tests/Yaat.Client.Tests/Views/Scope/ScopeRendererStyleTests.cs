@@ -338,7 +338,7 @@ public class ScopeRendererStyleTests
             ScopeFieldAction.None
         );
 
-        using SKPath path = ScopeRenderer.HsfPath(field, font, 0);
+        using SKPath path = ScopeRenderer.HsfPath(field, font, 0, glyphPitch: null);
 
         SKPoint[] p = path.Points;
         Assert.Equal(p[0].Y, p[1].Y);
@@ -517,7 +517,7 @@ public class ScopeRendererStyleTests
             for (int x = area.Left; x < area.Right; x++)
             {
                 SKColor c = bitmap.GetPixel(x, y);
-                if ((Brightness(c) > 0) && (c.Red == c.Green) && (c.Green == c.Blue))
+                if ((Brightness(c) > 0) && (c.Red == c.Green) && (c.Blue == 0))
                 {
                     return true;
                 }

@@ -39,6 +39,14 @@ public sealed class AircraftSnapshotDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LatLon? DeclinationCachePosition { get; init; }
 
+    /// <summary>
+    /// A departure-strip reprint the scripted route queued and the strip step has not printed yet
+    /// (<c>AircraftState.PendingDepartureStripReprint</c>). Written only while true and left out of the JSON otherwise, so
+    /// earlier snapshots restore none and no SnapshotSchemaMigrator step or SchemaVersion bump is required.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? PendingDepartureStripReprint { get; init; }
+
     public required double Altitude { get; init; }
     public required double IndicatedAirspeed { get; init; }
     public required double VerticalSpeed { get; init; }
@@ -174,6 +182,97 @@ public sealed class AircraftSnapshotDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? BravoExitSinceSeconds { get; init; }
+
+    /// <summary>
+    /// The Class B the pilot is told to remain outside (<see cref="AircraftState.RemainOutsideBravo"/>), by area name.
+    /// Optional and left out of the JSON while null: earlier snapshots restore none, so no SnapshotSchemaMigrator step or
+    /// SchemaVersion bump is required.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RemainOutsideBravoIdent { get; init; }
+
+    /// <summary>The minutes the pilot was told to expect clearance in under that instruction; null when none were given.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RemainOutsideBravoMinutes { get; init; }
+
+    /// <summary>When the pilot's "any estimate on the bravo?" ask is due, in scenario-elapsed seconds; null for none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? RemainOutsideBravoAskDueSeconds { get; init; }
+
+    /// <summary>The pilot has voiced its one ask under that instruction. Optional and left out of the JSON while false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RemainOutsideBravoAskVoiced { get; init; }
+
+    /// <summary>
+    /// The Class B the pilot's own shelf cap sits under (<see cref="AircraftState.BravoCap"/>), by area name; null when no
+    /// cap stands. Optional and left out of the JSON while null, as are the cap's other fields: earlier snapshots restore
+    /// none, so no SnapshotSchemaMigrator step or SchemaVersion bump is required.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? BravoCapAreaName { get; init; }
+
+    /// <summary>The id of the shelf volume the cap sits under.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? BravoCapVolumeId { get; init; }
+
+    /// <summary>The cap's level beneath the shelf floor, ft MSL.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? BravoCapFtMsl { get; init; }
+
+    /// <summary>The ceiling in force before the cap (a controller's bound, or none).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? BravoCapPriorCeiling { get; init; }
+
+    /// <summary>The target altitude the cap puts back on release.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? BravoCapPriorTargetAltitude { get; init; }
+
+    /// <summary>
+    /// How many controller altitude commands the aircraft has been given (<see cref="AircraftState.ControllerAltitudeCommandCount"/>).
+    /// Optional and left out while 0: earlier snapshots restore none, so no SnapshotSchemaMigrator step or SchemaVersion bump
+    /// is required.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int ControllerAltitudeCommandCount { get; init; }
+
+    /// <summary>
+    /// The controller altitude command the pilot last advised unable for under a Class B shelf
+    /// (<see cref="AircraftState.AirspaceUnableAdvisedCommand"/>); left out of the JSON while null.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? AirspaceUnableAdvisedCommand { get; init; }
+
+    /// <summary>
+    /// The Class B the pilot said it is unable to hold for while flying a running phase below 400 ft AGL
+    /// (<see cref="AircraftState.InPhaseHoldUnableArea"/>); left out of the JSON while null.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? InPhaseHoldUnableArea { get; init; }
+
+    /// <summary>
+    /// The scenario second the unable-to-hold entry was last projected (<see cref="AircraftState.InPhaseHoldUnableSeenAtSeconds"/>);
+    /// left out while null.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? InPhaseHoldUnableSeenAtSeconds { get; init; }
+
+    /// <summary>The phase the unable-to-hold was said in (<see cref="AircraftState.InPhaseHoldUnablePhase"/>); left out while null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? InPhaseHoldUnablePhase { get; init; }
+
+    /// <summary>
+    /// The Class B an RPO session's instructor was warned of for a running phase (<see cref="AircraftState.InPhaseWarnedArea"/>);
+    /// left out of the JSON while null.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? InPhaseWarnedArea { get; init; }
+
+    /// <summary>
+    /// The Class B of an in-phase orbit whose advisory is still owed (<see cref="AircraftState.InPhaseOrbitAdvisoryOwed"/>);
+    /// left out of the JSON while null.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? InPhaseOrbitAdvisoryOwed { get; init; }
 
     /// <summary>
     /// Set after <c>LinedUpAndWaitingPhase</c>'s 10-second "ready" reminder has fired once.

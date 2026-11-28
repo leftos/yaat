@@ -16,13 +16,141 @@
 - Tools › Airport Editor opens an airport map from the vNAS cache, a file or a folder, over its vNAS satellite image or USGS aerial tiles, and shows each feature's properties when clicked.
 - Load Scenario's ARTCC tab can download an ARTCC's scenarios for offline use, and lists the downloaded ones when the server's list is unavailable.
 - `TAXI … @B*` and `TAXIAUTO @B*` taxi an arrival to a free stand whose name starts with B and fits its type; the readback names the stand.
+- SAY and pilot-speech lines that aren't spoken aloud, and WRN warnings, play a soft sound you can change or turn off in Settings › Terminal › Sounds.
+- `HFROFF <airport> <minutes>` releases the held departures one every N minutes until they are back on schedule.
+
+### Changed
+
+- The audible alert on pilot transmissions is now the SAY sound in Settings › Terminal › Sounds, on by default.
+- Under HFR, the first due runway departure spawns on time, held at its hold-short, and HFROFF keeps the scenario's spacing instead of bunching them.
+- A RUNDOWN entry's Modify… opens with the entry's current message filled in and selected, on the Radar and in the Rundowns window.
+- Typed commands refuse a radial, distance or FRD off a navaid that cannot give it, such as a DME distance off a plain VOR.
 
 ### Fixed
 
+- Standalone TACANs and DMEs, such as Moffett (NUQ) and Watsonville (WVI), are known fixes for routes, holds and readbacks, spoken "Moffett TACAN" and "Watsonville DME".
+- DA takes only the fields CRC lists and refuses a token it cannot read, such as KOAK*KAPC, instead of filing it as the aircraft type.
+- Scenario presets run DA, FP, VP, REMARKS, SQALL, SNALL and SSALL, also after WAIT, instead of refusing them as server-applied.
+- SQALL, SNALL and SSALL can be chained with other commands, typed or in a preset, such as `WAIT 5 SQALL`.
+- HFR holds departures again after an HFROFF and a new HFR; HFROFF releases only the held departures already due, and the rest keep their schedule.
+- On macOS, Settings › Keys no longer reports a clash with the Notes window's find and replace keys, which are Cmd chords there.
+- The Notes window puts the caret in its text when it opens or is brought forward, so find and replace work without clicking first.
+
+## v0.20.1-beta [2026/11/26]
+
+### Highlights
+
+- Radar: the PROFILE button alone picks the datablock look, with a new EUROSCOPE profile for EuroScope-style tags.
+- Hawaii, Alaska and Guam airports have their approaches, SIDs, STARs, ground layouts and weather.
+- RDH and RDR refuse the cases that used to send the wrong rundown item or drop its text.
+- In a narrow Radar, the STARS DCB and the ERAM toolbar scroll so every button stays reachable.
+
+### Changed
+
+- Radar: the profile alone picks the datablock look; the TEMPLATE control and `.scope template` are gone, and PROFILE gains EUROSCOPE for EuroScope-style tags.
+- Radar: until the room's profile arrives, the Radar runs the STARS profile, with the STARS DCB instead of the classic bar.
+- Settings › Radar's EuroScope-style tags option is gone; if it was on, the EuroScope profile becomes your pick in every room, once.
+- Radar: a profile picked by hand in a room without a student position is remembered for later rooms without one.
+
+### Fixed
+
+- `RDH` with text on a release that has not been sent is refused, pointing to `RDTXT` then `RDH`, instead of sending it and dropping the text.
+- Radar: with Realistic scope text, the ERAM HSF, VCI and ≠ marks and the climb and descend arrows draw crisp in Terminus like the rest of the datablock.
+- `RDH` on an aircraft whose rundown item was already sent is refused with RD's message instead of adding a second item.
+- `RDH` and `RDR` naming a rundown list are refused from a position that does not send on that list.
+- Preset and triggered handoffs and point-outs to an unstaffed position follow STARS consolidation, as typed ones do.
+- The RUNDOWN list shows an entry's STARS line number as soon as the aircraft gets one, as CRC does.
+- Radar: the STARS DCB's YAAT page lights OTHERS while the others level is pinned and AUTO while any band pin is set.
+- Radar: popping the Radar out while it is the only docked tab, then docking it back, leaves the STARS DCB on its Main page.
+- Radar: a sideways touchpad swipe scrolls a narrow STARS DCB, and PageUp and PageDown reach your key bindings while a bar tile has focus.
+- Radar: in a narrow Radar the ERAM Master Toolbar scrolls with the wheel or a swipe, its open menus moving with it, so YAAT and HIDE TOOLBAR stay reachable.
+- Hawaii, Alaska and Guam airports (PHNL, PHOG, PANC, PGUM) have their approaches, SIDs and STARs, by ICAO or FAA id.
+- Aircraft filed to PHNL, PHOG or PANC get the airport's ground layout, so they push back and taxi; scenarios there load the vNAS ground map.
+- Weather for Hawaii and Alaska airports reads the right station, PHNL rather than KHNL.
+
+## v0.20.0-beta [2026/11/26]
+
+### Highlights
+
+- Radar: the STARS profile shows CRC's STARS DCB and the ERAM profile CRC's ERAM Master Toolbar; YAAT's own controls sit behind a YAAT tile or menu.
+- Rundowns: the room's STARS rundown lists show on the Radar as one RUNDOWN list, and View › Bars › Rundowns… opens them in a window with hold-for-release.
+- Radar: ERAM-template tracks draw in CRC's ERAM look, and datablocks can use Terminus text at CRC's sizes.
+- Solo: uncleared VFR pilots respect Class B: they stay under its shelves, orbit outside and ask for the bravo; `RMOB` keeps them out.
+
+### Added
+
+- Radar: the room's STARS rundown lists show as one RUNDOWN list in CRC's colours; drag it anywhere and right-click an entry to act on it.
+- View › Bars › Rundowns… opens a window of the room's rundown lists and hold-for-release, which replaces the command bar's Releases button.
+- Radar: under the ERAM profile the Radar bar is CRC's ERAM Master Toolbar; its menus reach today's Scope features, fit narrow windows, the rest dimmed.
+- `.scope hist auto` and `.scope vector auto` unpin just the history count or the vector length, back to the zoom band's value.
+- Radar: the STARS profile's Radar bar is CRC's STARS DCB with latching spinners, submenus and the Aux page; a narrow bar scrolls with the wheel.
+- Radar: a YAAT tile on the STARS DCB and a YAAT menu on the ERAM toolbar hold the YAAT-only controls, range rings and brightness included.
+- Radar: HIDE on any Radar bar, or `.scope bar hide`, folds it to a small SHOW tile; pref sets remember it.
+- Radar: a pending point-out, whoever it is addressed to, shows its STARS block full and steady yellow with `PO` after the callsign.
+- `DVXM 250 SUNOL` (or `DVXM 250`, `DVXM M.78 SUNOL`) clears a descend via, except maintain a speed until a fix; published speeds resume past it.
+- RPO sessions warn the instructor, at the clearance or in flight, when an uncleared VFR pattern or approach path will enter a Class B; the pilot flies on.
+- Radar: ERAM-template tracks draw CRC's ERAM look: a target glyph per state, track symbols, glyph history, CRC's leader and ERAM yellow.
+- Settings › Appearance › Scope text draws STARS and ERAM datablocks Compact or Realistic: Terminus Bold at CRC's text sizes, sized per kind.
+- View › Layout › Save layout "{name}" saves the current windows over the layout you last loaded; YAAT remembers which one across restarts.
+- `TAXI … @B*` and `TAXIAUTO @B*` taxi an arrival to a free stand whose name starts with B and fits its type; the readback names the stand.
+- Solo: a pattern entry, approach or `PTAC` clearance whose path enters an uncleared Class B is read back "that'll take us into the bravo, request bravo clearance".
+- Solo: `RMOB` or `RMOB {minutes}` keeps a VFR pilot outside the Class B, holding at its boundary until `CLBRV`; it asks once for an estimate.
+- Quick commands offer Ident for an airborne aircraft no STARS or ERAM facility tracks yet.
+- RPO sessions: the terminal announces a point-out to a position nobody is working, so the RPO can answer it with `OK` or `UN`.
+- Radar: each scenario keeps its own Scope view, its range, centre and maps, restored when the scenario loads instead of the facility's.
+- The Notes window gains find (Ctrl+F) and replace (Ctrl+H), a word and character count, Save as and, on Windows, Print.
+
+### Changed
+
+- `CFIX {fix} A{alt}` at or below the aircraft's cleared or held altitude is only a floor: it assigns nothing, and the aircraft keeps its level.
+- Solo: a VFR pilot's first call names its type and asks for a transition, Bravo transition or flight following, and re-calls once if unanswered.
+- Quick commands offer Accept handoff for every handoff in progress, including one from your own position, beside Cancel handoff.
+- Aircraft taxiing, rolling out, exiting a runway or lining up now ease their nose into and out of turns, following the taxi route through bends and fillets, and turn more gently at high speed.
+- Radar: on the Mixed template, tracks nobody owns draw as STARS tracks up to 120 NM range and as ERAM tracks beyond.
+- `ADCT` and `ADCTF` responses now list the aircraft's whole route after the appended fixes.
+
+### Removed
+
+- Radar: toolbar buttons no longer tear off onto the scope; `.scope tearoff` and the DEL TEAROFF tiles are gone. View cards still float.
+
+### Fixed
+- Scenario presets may lead with `AS {tcp}`, also after `WAIT` or `WAITD`: `AS 1Z RD PMRY` now releases acting as 1Z instead of failing.
+- Presets and chained commands no longer stall behind an unrelated earlier instruction: each transmission's commands now advance on their own.
+- A `;` after `JRADO`, `JRADI`, `JAWY` or `DEPART` now waits until the aircraft joins the radial, is established on it, or reaches the fix.
+- A heading given before a `JRADO`, `JRADI`, `JAWY` or `DEPART` takes effect cancels the pending join and the rest of that transmission.
+- `JAWY` with no airway fix behind the aircraft now intercepts the airway instead of possibly never turning onto it.
+- The Follow traffic menu now offers traffic a VFR aircraft has reported in sight, instead of greying it out.
+- Arrivals descending via a STAR or cleared to cross a fix hold their altitude and speed until top of descent, changing speed only just before each restriction.
+- Every release package now ships NOTICE and the bundled fonts' licence texts beside the program.
+- Solo: uncleared VFR pilots now stay under a Class B shelf in the pattern, approaches, go-arounds and departures, saying unable once per altitude into it.
+- Solo: an uncleared VFR pattern or approach whose path enters a Class B orbits outside, asks for the bravo, then resumes once cleared or clear.
+- Solo: a pattern entry or approach to an airport outside the Class B no longer clears a waiting VFR pilot into that Bravo or answers its request.
 - AI Ground no longer holds a jet's push on standby for a tow in its ramp area that is itself stopped for that jet.
+- An aircraft given a route that turns back on itself at a fix now flies to the fix before turning, instead of turning up to 5 nm short.
 - Solo: a Class B clearance (`CLBRV` or an implied one) now covers only that Bravo and ends two minutes after leaving it or at a full-stop landing.
 - Solo: a VFR pilot waiting at the Class B boundary now says it is orbiting outside, or level below, the bravo when it asks again.
+- A FOLLOW pilot no longer turns back against the downwind when its lead turns base from a fix.
+- A FOLLOW pilot ahead of its lead now turns out to fall in behind, instead of S-turning and cutting the lead off.
 - `SEP` with a rack past the bay's last now names the rack you typed in its out-of-range error, not one less.
+- After a Shift+F12 switch of the active STARS position, CRC now redraws every track's ownership instead of keeping the old sector's tracks white.
+- Departures on a SID whose transition ends in a fly-heading, expect-vectors leg, such as LOUPE1, now fly that heading instead of turning for the next fix.
+- A point-out to a position nobody is working now stays pending until answered instead of being dropped; solo sessions approve it after a short delay.
+- CRC rundown (RD) lists now consolidate to the position working a consolidated TCP, and appear for a position that signs on later.
+- An acknowledged CRC rundown item is removed once STARS tracks the departure, at the latest when it climbs into radar coverage.
+- Recalling a CRC rundown item already on the list re-sends it instead of adding a second, flashing entry.
+
+## v0.19.3-beta [2026/11/23]
+
+### Fixed
+
+- A handoff to a neighbouring center's sector (`J30` from Tampa) now reaches the scenario's controller working that sector.
+- Loading a scenario no longer warns about a neighbouring center vNAS has no config for, such as ZWY.
+
+## v0.19.2-beta [2026/11/22]
+
+### Fixed
+
+- vStrips and vTDLS in CRC download a compressed copy of their program once and keep it, instead of the full 33 MB on every load.
 
 ## v0.19.1-beta [2026/11/21]
 

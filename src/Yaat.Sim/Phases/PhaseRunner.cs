@@ -33,6 +33,11 @@ public static class PhaseRunner
             return;
         }
 
+        if (TryEndPairedHold(aircraft, ctx, phases, current))
+        {
+            return;
+        }
+
         TerminatorKind kind = ClassifyTerminator(current);
         StampLandingScore(aircraft, ctx, kind);
 
@@ -62,6 +67,37 @@ public static class PhaseRunner
 
         // The list is settled (plain advance, or a new circuit appended), so offer queued blocks to the new current phase.
         FlightPhysics.NotifyPhaseAdvanced(aircraft);
+    }
+
+    /// <summary>
+    /// Ends the boundary hold standing in front of the aircraft's held phase (<see cref="PhaseList.EndHold"/>), starts a restart
+    /// copy that took the held phase's place, and offers queued blocks to the phase now current, as an advance does.
+    /// </summary>
+    public static void EndHold(AircraftState aircraft, PhaseContext ctx, HoldResume resume)
+    {
+        PhaseList phases = aircraft.Phases ?? throw new InvalidOperationException("The aircraft has no phase list to end a hold in");
+        phases.EndHold(ctx, resume);
+        StartPendingPhase(ctx, phases);
+        FlightPhysics.NotifyPhaseAdvanced(aircraft);
+    }
+
+    /// <summary>
+    /// A boundary hold standing in front of a held phase that finished on its own (cleared in, or the volume can no longer be
+    /// entered) ends through <see cref="EndHold"/>, resuming the held phase as it declares: in place, or by a restart copy.
+    /// The resume is asked for before the hold's <c>OnEnd</c> runs, with the aircraft where the orbit left it. Nothing else of
+    /// the advance runs: the hold is no terminator, and the held phase was never completed. False, and nothing changes, for a
+    /// hold that is not paired (free flight, or its held phase went away), which advances as any phase does.
+    /// </summary>
+    private static bool TryEndPairedHold(AircraftState aircraft, PhaseContext ctx, PhaseList phases, Phase current)
+    {
+        if ((current is not AirspaceBoundaryHoldPhase) || (phases.HeldPhase is not { } held))
+        {
+            return false;
+        }
+
+        HoldResume resume = held.ResumeAfterBoundaryHold(ctx);
+        EndHold(aircraft, ctx, resume);
+        return true;
     }
 
     /// <summary>

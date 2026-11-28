@@ -36,6 +36,9 @@ public sealed partial class SimulationEngine
     // load and snapshot restore.
     private readonly HashSet<string> _loggedExitCapacityRefusals = [];
 
+    // The phase context the in-phase boundary step reads, as a delegate built once per engine (no per-aircraft closure).
+    private Func<AircraftState, PhaseContext>? _boundaryHoldContextFor;
+
     /// <summary>
     /// Pre-physics: process delayed spawns, generators, triggers, timed presets,
     /// and ensure ground layout. Returns a list of aircraft spawned this tick.
@@ -173,6 +176,7 @@ public sealed partial class SimulationEngine
                     PreserveConditionals = true,
                     IsScenarioScripted = block.IsScenarioScripted,
                     FacilityHint = Scenario?.StudentPosition?.FacilityId,
+                    ScriptedArm = ScriptedArmFor(null),
                     StudentPosition = Scenario?.StudentPosition,
                     LayoutForAirport = ResolveAirportLayout,
                     SpeechContextFor = ac => PilotSpeechContextFor(ac, ac.HasControllerAcknowledgedInitialContact),
@@ -210,11 +214,6 @@ public sealed partial class SimulationEngine
             );
             aircraft.PendingWarnings.Add($"{aircraft.Callsign} queued command lost after restore: {block.Description}");
             aircraft.Queue.Blocks.Remove(block);
-        }
-
-        if (aircraft.Queue.CurrentBlockIndex >= aircraft.Queue.Blocks.Count)
-        {
-            aircraft.Queue.CurrentBlockIndex = Math.Max(0, aircraft.Queue.Blocks.Count - 1);
         }
     }
 
@@ -261,12 +260,31 @@ public sealed partial class SimulationEngine
             // request follow-ups gate themselves on whether anyone (student or AI position) answers pilots.
             if (solo)
             {
-                Pilot.PilotProactive.TickAirborneCheckIn(ac, scenario, LookupAirportPosition);
+                Pilot.PilotProactive.TickAirborneCheckIn(ac, scenario, AirspaceDatabase.Default, LookupAirportPosition);
                 Pilot.PilotProactive.TickArrivalApproachRequest(ac, scenario, LookupAirportPosition);
                 Pilot.PilotProactive.TickDescentRequest(ac, scenario, LookupAirportPosition);
                 Pilot.PilotProactive.TickFurtherClearanceRequest(ac, scenario);
                 Pilot.PilotProactive.TickBravoClearanceExpiry(ac, AirspaceDatabase.Default, scenario.ElapsedSeconds);
-                Pilot.PilotProactive.TickAirspaceBoundaryRespect(ac, scenario, AirspaceDatabase.Default, LookupAirportPosition);
+                Pilot.PilotProactive.TickRemainOutsideBravoAsk(ac, scenario, LookupAirportPosition);
+                Pilot.PilotProactive.TickBravoCap(ac, scenario, AirspaceDatabase.Default);
+                Pilot.PilotProactive.TickAirspaceBoundaryRespect(
+                    ac,
+                    scenario,
+                    AirspaceDatabase.Default,
+                    LookupAirportPosition,
+                    _boundaryHoldContextFor ??= BuildBoundaryHoldContext
+                );
+            }
+            else
+            {
+                // An RPO session: the instructor alone is warned of a phase's path into an uncleared Class B; the pilot flies on.
+                Pilot.PilotProactive.TickRpoPathWarning(ac, scenario, AirspaceDatabase.Default, _boundaryHoldContextFor ??= BuildBoundaryHoldContext);
+                if (ac.BravoCap is not null)
+                {
+                    // A Class B cap left standing when the session stopped being solo training is released (RPO sessions fly
+                    // every command as given).
+                    Pilot.PilotProactive.TickBravoCap(ac, scenario, AirspaceDatabase.Default);
+                }
             }
 
             Pilot.PilotProactive.TickPendingRequests(ac, scenario, LookupAirportPosition);
@@ -598,7 +616,7 @@ public sealed partial class SimulationEngine
                     bool trafficStillHeld = (ac.Approach.FollowingCallsign is not null) && ac.Approach.HasReportedTrafficInSight;
                     if (!trafficStillHeld)
                     {
-                        VisualApproachHelper.EndVisualLostReference(BuildPhaseContext(ac, 0.0), true, false, null);
+                        RunWithHoldLifted(ac, ctx => VisualApproachHelper.EndVisualLostReference(ctx, true, false, null));
                     }
                 }
             }
@@ -670,7 +688,7 @@ public sealed partial class SimulationEngine
                             // nothing else is in sight) is owned by VisualApproachHelper — the
                             // same handler CheckLeadLifecycle routes to, so the loss event gets
                             // one outcome regardless of which detector saw it first.
-                            VisualApproachHelper.HandleTrafficContactLost(BuildPhaseContext(ac, 0.0), followCs, fieldLostThisTick);
+                            RunWithHoldLifted(ac, ctx => VisualApproachHelper.HandleTrafficContactLost(ctx, followCs, fieldLostThisTick));
                         }
                     }
                 }
@@ -697,7 +715,7 @@ public sealed partial class SimulationEngine
             if (
                 (ac.Phases?.ActiveApproach?.ApproachId.StartsWith("VIS", StringComparison.Ordinal) == true)
                 && (!ac.IsOnGround)
-                && (ac.Phases.CurrentPhase is not GoAroundPhase)
+                && (ac.Phases.EffectivePhase is not GoAroundPhase)
                 && (!ac.Approach.HasReportedFieldInSight)
                 && (!((ac.Approach.FollowingCallsign is not null) && ac.Approach.HasReportedTrafficInSight))
             )
@@ -708,8 +726,26 @@ public sealed partial class SimulationEngine
                     ac.Phases.ActiveApproach.ApproachId,
                     scenario.ElapsedSeconds
                 );
-                VisualApproachHelper.EndVisualLostReference(BuildPhaseContext(ac, 0.0), false, false, null);
+                RunWithHoldLifted(ac, ctx => VisualApproachHelper.EndVisualLostReference(ctx, false, false, null));
             }
+        }
+    }
+
+    /// <summary>
+    /// Runs a visual-reference loss consequence with a boundary hold standing in front of a held phase lifted out of the list
+    /// (<see cref="CommandDispatcher.BeginHoldLift"/>), so a held base or final is judged and ended as the current phase, the
+    /// way an unheld one is; the hold goes back only when the held phase survived (<see cref="CommandDispatcher.EndHoldLift"/>).
+    /// </summary>
+    private void RunWithHoldLifted(AircraftState ac, Action<PhaseContext> consequence)
+    {
+        HoldLift? lift = CommandDispatcher.BeginHoldLift(ac);
+        try
+        {
+            consequence(BuildPhaseContext(ac, 0.0));
+        }
+        finally
+        {
+            CommandDispatcher.EndHoldLift(ac, lift);
         }
     }
 
@@ -1800,6 +1836,9 @@ public sealed partial class SimulationEngine
 
         PhaseRunner.Tick(aircraft, BuildPhaseContext(aircraft, deltaSeconds));
     }
+
+    /// <summary>The context the in-phase boundary step reads: <see cref="BuildPhaseContext"/> outside the sub-tick loop.</summary>
+    private PhaseContext BuildBoundaryHoldContext(AircraftState aircraft) => BuildPhaseContext(aircraft, 0.0);
 
     /// <summary>
     /// Builds the full-fidelity <see cref="PhaseContext"/> the phase machinery runs under.

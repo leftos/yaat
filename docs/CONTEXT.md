@@ -186,6 +186,10 @@ _Avoid_: global command (`CommandDefinition.IsGlobal` is a different question: t
 A route altitude restriction that drives the aircraft now, decided by its restriction source (`AltitudeRestrictionInForce`): a controller's crossing always, a pattern-phase point while that phase flies, a published approach altitude once an approach clearance is active or a deferred one's connecting fix is behind the aircraft, a published SID or STAR altitude only under a climb via or descend via. A maintain leaves the published altitudes on the route but out of force.
 _Avoid_: active restriction (a restriction's speed applies whether or not its altitude is in force)
 
+**Chain frontier**:
+A transmission's first block the queue has not passed (`CommandQueue.FrontierOf`, keyed by `CommandBlock.TransmissionId`). Each transmission's chain advances on its own frontier, so one chain never holds another.
+_Avoid_: cursor (the queue has none; `CurrentBlockIndex` is only the first block not passed)
+
 **Clearance-limit direct**:
 The route target (`NavigationTarget.IsClearanceLimitDirect`) an airborne aircraft flies to its cleared destination when its route runs out. It is not a fix the controller cleared: a route holding only it counts as no route (`ControlTargets.HasRouteToFly`), and a fix appended to the route replaces it.
 _Avoid_: destination fix
@@ -209,6 +213,10 @@ _Avoid_: filed altitude (that is the scope-editable `FlightPlan.Altitude`)
 **Latent restriction**:
 A published route altitude or speed restriction the radar Show-nav-route overlay draws dimmed because it is on the route but does not bind now. An altitude (`AltitudeRestrictionInForce.IsShownLatent`) is latent when it is not in force by its restriction source, or is a published restriction above a climb via's "except maintain" top or below a descend via's bottom. A published SID or STAR speed (`NavRouteSpeedLatency.LatentAlongRoute`, judged by `FlightPhysics.PublishedSpeedApplies`) is latent when an ATC speed or a delete-speed-restrictions is in force at that fix, judged fix by fix past crossings that revert or resume. A controller's crossing speed is never latent.
 _Avoid_: inactive restriction, cancelled restriction (a maintain does not delete it, and a later via clearance makes it bind again)
+
+**Navigation follow-on**:
+The block a `JRADO`, `JRADI`, `JAWY` or `DEPART` dispatch inserts directly behind itself (`CommandQueue.InsertFollowUp`, flagged `CommandBlock.IsNavigationFollowUp`) to fire at the intercept or the fix, so the next `;` block waits behind it. A later lateral instruction discards it with its chain; a block the controller typed in the same shape is an ordinary conditional.
+_Avoid_: conditional (a typed `AT OAK120 JRADO OAK120` is one; a follow-on is part of its immediate instruction)
 
 **Restriction source**:
 Who wrote a route altitude restriction (`CifpAltitudeRestriction.Source`, a `CifpAltitudeRestrictionSource`): Procedure (a SID's or STAR's published restriction, the default), Approach (a published approach-segment altitude inserted with an approach clearance), Atc (a controller's crossing, from a CFIX or constrained DCTF), or System (a point a phase inserts as the pilot's own plan: pattern entry, teardrop re-entry). It decides whether the altitude is in force.
@@ -657,15 +665,24 @@ An airborne aircraft on the final course of its expected approach by geometry al
 The 7110.65 §5-7-1.b.4 limit (`FlightCommandHandler.FinalGateNm`, 5 nm from the landing threshold) inside which an arrival on final takes no ATC speed assignment: `SPD`, a `CFIX` or constrained `DCTF` speed are refused, controller speeds are released and no speed revert is applied. A forced speed (`SPEEDF`/`SPEEDN`) overrides it.
 _Avoid_: 5 nm gate
 
+**Held phase**:
+The running phase directly behind an `AirspaceBoundaryHoldPhase` that `PhaseList.InsertHoldInFront` stood in front of it: still Active, not ticked, no `OnEnd` while held. `PhaseList.HeldPhase` finds it; `EffectivePhase` and `EffectiveIndex` read it for a reader that asks what the aircraft is flying (docs/phases.md, *A boundary hold in front of a running phase*).
+
 **Held until established**:
 A controller's altitude (CM, DM, forced altitude, `EXP <alt>`) given outside the published final approach fix to an aircraft cleared for an approach: the approach stays and the altitude is flown in place of the published altitudes until glideslope capture, until approach navigation sequences its next fix, or, when held above the glideslope, until the aircraft crosses the published FAF
 (`ApproachClearance.AltitudeHeldUntilEstablished`, docs/phases.md, *Commands on an aircraft cleared for an approach*).
+
+**Hold lift**:
+Taking the boundary hold out of the list (`PhaseList.LiftHold`) for the span of a controller command or the engine's visual-reference loss pass, so the held phase is `CurrentPhase` while it is judged; `PutBackHold` restores the hold only if the held phase survived (docs/phases.md, *A boundary hold in front of a running phase*).
 
 **Inside the FAF**:
 Established on the final and no further out than a limit measured to the landing threshold. For the speed gate and the FOLLOW refusal the limit is the published FAF capped at 5 NM (`FinalApproachFix.IsInside`); for the altitude hold and the bare-go-around refusal it is the published FAF uncapped (`FinalApproachFix.IsInsidePublishedFaf`, docs/approach-and-pattern-geometry.md).
 
 **Pattern compression**:
 A traffic pattern flown narrower, at slower speeds and a 25° bank, because its normal size would cross another active runway; all or nothing, and only down to the type's compressed floor (`PatternCompression`, docs/approach-and-pattern-geometry.md, *Pattern compression*).
+
+**Self-release**:
+A boundary hold in front of a held phase ending itself, uncleared, because the held phase's remaining path (through the resume the hold would install) clears the held Class B by one orbit radius (`PilotProactive`, `BravoPathPredictor.PredictResume`; docs/airspace-database.md, *Path lookahead and self-release*).
 
 **Protected corridor** (of a runway):
 A runway's pavement plus its extended centerline 1 NM past each end, which pattern compression keeps a circuit's legs out of and the "crosses runway" warning tests (`PatternCompression`).
@@ -681,8 +698,11 @@ A type's maximum operating Mach number (`AircraftPerformance.MaxOperatingMach`),
 **Roll-in (turn)**:
 Under the ramp turn model, the time an airborne turn takes to go from wings level to its full turn rate (`CategoryPerformance.RollInSeconds`: jet 5 s, turboprop 4 s, piston 3 s, helicopter 2 s, judgement values). The roll-out mirrors it, so the wings are level on the target heading; a turn-start point moves back by the lead the roll-in costs (`TurnShape.LeadNm`). Not the stand roll-in (the last leg into a parking stand, under Ground movement). See `docs/flight-physics.md`, Heading integration.
 
+**Top of descent**:
+The point where a descend via or a controller's crossing ceiling starts the aircraft down: the latest, over every in-force ceiling ahead, of the 3:1 distance (300 ft per NM, `FlightPhysics.TopOfDescentFtPerNm`) plus 1 NM per 10 kt it must slow by the ceiling's fix. Until then the aircraft holds level; a plain `DM` has none and descends at once. See `docs/flight-physics.md`, Vertical integration.
+
 **Turn model**:
-The scenario setting (`SimScenarioState.TurnModel`) for how airborne aircraft enter and leave a turn: `Instant` (the full rate from the first tick, stopping dead on the heading) or `Ramp` (a roll-in and roll-out). A fresh live load flies `Ramp`; a recording, checkpoint or rebuild keeps its own, and one made before the field existed reads `Instant`.
+The scenario setting (`SimScenarioState.TurnModel`) for how aircraft enter and leave a turn: `Instant` (the full rate from the first tick, stopping dead on the heading) or `Ramp` (a roll-in and roll-out; a rolling non-helicopter's nose-wheel steering ramps too, `CategoryPerformance.GroundSteerRampSeconds`). A fresh live load flies `Ramp`; a recording, checkpoint or rebuild keeps its own, and one made before the field existed reads `Instant`.
 
 **Vmo**:
 A type's maximum operating indicated airspeed in KCAS, from a type-certificate or OpenAP override figure or its pybada speed envelope class, raised to what the type's own profile schedule flies. See `docs/aircraft-performance.md`, Speed limits.
@@ -827,9 +847,6 @@ The one `ScopeViewModel` the main view model builds at startup (`MainViewModel.P
 **Extra Radar window**:
 Another Radar window ("YAAT Radar #2", "#3", …; View › Windows › New Radar window…) over a `ScopeViewInstance` with its own `ScopeViewModel` and state, saved in its own slot of the facility's current state; the primary Scope is the implicit #1, and extra windows are not reopened at startup.
 
-**Profile**:
-A Radar display file (STARS, ERAM or Mixed; `scope/profiles/{stars,eram,mixed}.json`) that sets the datablock template, the zoom bands, the toolbar order and the views order; picked once per room when the student position first arrives (an ERAM sector is ERAM, a TRACON or ATCT position STARS, else Mixed, or the profile last picked by hand for that position type) and changed with the PROFILE menu or `.scope profile`; a pref set is the same shape with one user's values.
-
 **Layout**:
 A saved, named window arrangement in the desktop client (View › Layout): window geometries, the pop-out windows (the Scope's included), extra Radar/Ground windows, Aircraft List columns, favorite sets and the open Strips/vTDLS tabs; never radar, ground or terminal view settings.
 _Avoid_: window profile (its old name); Profile (a Radar display file)
@@ -845,6 +862,10 @@ The marker that starts a YAAT command on the Scope's entry line (`$DM 110`, `$ U
 
 **Brightness group (Radar)**:
 One BRITE spinner's setting (`ScopeBrightnessGroup`): MAP A, MAP B, TARGETS, FDB, ALERTS (0 to 100 percent) or the modifiers LINE 4 (-20 to 0) and DWELL (0 to 20), each scaling the colours of the layer it names; per Radar window, never saved or sent.
+
+**Compact text (Radar)**:
+A Scope kind's datablock text drawn in the system monospace font at the Radar's CHAR size (`ScopeTextStyle.Compact`, the default for STARS and for ERAM); the other style is **Realistic text**.
+_Avoid_: normal text
 
 **CRC alias (YAAT)**:
 A line in a `.aliases` file that CRC, and YAAT's dot handlers, expand into a command; not a CRC dialect.
@@ -886,7 +907,7 @@ The words the Preview area shows before the entry to say how it will be read (`$
 ERAM's boxed text entry area at the bottom left of the display; in Radar on ERAM and Mixed, the box under the Response Area that holds the Preview area over the Feedback area.
 
 **Mixed (Radar template)**:
-The Template pick that draws each track in its owner's block: an ERAM sector's owner gets the ERAM block, a STARS position's the STARS block, an unowned track or an owner with no sector code the ERAM block; a routing id resolved per track (`ScopeOwnerKind.Resolve`), not a template of its own.
+The Mixed profile's datablock look, which draws each track in its owner's block: an ERAM sector's owner gets the ERAM block, a STARS position's the STARS block, an owner with no sector code the ERAM block, an unowned track the look its zoom band's `unowned` field names (STARS up to 120 NM, ERAM beyond, as shipped); a routing id resolved per track (`ScopeOwnerKind.Resolve`), not a template of its own.
 
 **Monitor cones (Radar)**:
 The DB menu's MONITOR CONES toggle (`.scope db monitorcones`): whether an ATPA pair in the Monitor state draws its cone on the Scope; on at open. The Warning and Alert states have their own toggle, **Alert cones**.
@@ -901,7 +922,7 @@ The right column of an ERAM popup (gold, "sends a pilot command"): the Maintain 
 A value set by hand over the zoom band's default (others' level, vector minutes, history, rings) that stands until AUTO or `.scope auto` clears every pin; kept in pref sets and the saved state (`pinOthersLevel`, `pinVectorMin`, `pinHistory`, `pinRings`) and across a profile change.
 
 **Pref set (Radar)**:
-A named snapshot of a Radar's range, centre, template, profile, maps, brightness, display settings, open views and tear-offs, kept per facility (the viewer's facility) and managed by `.scope pref` and the PREF button. The Scope's own state saves itself per facility as the same record and comes back when the Scope opens for that facility, and a pref set is a named copy on top.
+A named snapshot of a Radar's range, centre, template, profile, maps, brightness, display settings and open views, kept per facility (the viewer's facility) and managed by `.scope pref` and the PREF button. The Scope's own state saves itself per facility, and per scenario, as the same record and comes back when the Scope opens for that facility or the scenario loads, and a pref set is a named copy on top.
 
 **Press ladder (Radar)**:
 The ordered list of rungs a pointer press on the Scope runs through (`ScopeCanvas.RunPressLadder`); the first rung that handles the press ends it, so an interactive mode inserted at the wrong place steals clicks from a lower rung. The release ladder and the move hooks are the same shape.
@@ -911,6 +932,9 @@ The part of the Scope's entry area that shows the entry being typed, with its Ki
 
 **Range data block (RDB)**:
 The small text beside an ERAM full data block's target giving the track's distance to its CRR group's point, in the group's colour, placed by CRC's RdbOrientation table.
+
+**Realistic text (Radar)**:
+A Scope kind's datablock text drawn in Terminus Bold at CRC's text size for it (`ScopeTextStyle.Realistic`; STARS 0-6, ERAM 0-4), in fixed glyph cells and with CRC's row pitches, ignoring CHAR; chosen per kind in Settings > Appearance > Scope text, so a Mixed Radar can draw one kind realistic and the other compact.
 
 **Response Area (RA)**:
 ERAM's message area above the MCA; in Radar on ERAM and Mixed an empty box above the MCA, kept for readouts.
@@ -929,6 +953,9 @@ The status area, a view of the Scope, open by default and floating at the scope'
 **Status slot (Radar)**:
 ERAM line 3's single status text: the first applicable of special-purpose code, handoff, recently accepted, beacon mismatch or `NONE`, `FRZN`, `CST`, never time-shared.
 
+**Target symbol (Radar)**:
+The glyph an ERAM-template track draws at its target for the return's state: `\` correlated beacon, `/` uncorrelated beacon, V for 1200, X or + for a primary, three bars for ident, none while coasting (`EramTargetGlyph`, `EramSymbolState.TargetOf`). Distinct from the *Track symbol*.
+
 **TDM (Radar)**:
 Top-down mode: the Scope's TDM toggle (button, `.scope tdm on|off`, Ctrl+Shift+T in the Radar window) that draws on-ground aircraft (with the ground-target block on STARS and ERAM), below-the-display-floor aircraft and the TDM-only maps; a saved display setting, not a pin.
 
@@ -936,13 +963,10 @@ Top-down mode: the Scope's TDM toggle (button, `.scope tdm on|off`, Ctrl+Shift+T
 A video map vNAS flags `TdmOnly` (an airport diagram): the Radar draws it only while TDM is on, even with its toggle on.
 
 **Tear-off (Radar)**:
-A toolbar button or view pulled out of its place onto the scope, as in CRC's ERAM tear-offs. A button copy (left press on the button's *Tear-off strip*) behaves like its bar button, is one per button and removed with the DEL TEAROFF mode; a view floats as its card (left press on its title to move it, `▸` to dock it again). Either is anchored to the nearest scope corner by a dx/dy distance (`ScopePlacement`) and set by `.scope tearoff` or `.view … tear` (`ScopeTearoffLayer`).
-
-**Tear-off strip (Radar)**:
-The narrow band over a tile's left edge, the tile's full height, that shows gold under the pointer; a left press on it copies the button onto the scope as a *Tear-off*.
+A view pulled out of the dock onto the scope as its floating card (left press on its title to move it, `▸` to dock it again), anchored to the nearest scope corner by a dx/dy distance (`ScopePlacement`) and set by `.view … tear` (`ScopeTearoffLayer`).
 
 **Template (Radar)**:
-A C# description of a datablock's lines: which fixed named slots each line places, their separators and gaps; selected by id ("stars", "eram", "euroscope", or "mixed", which routes each track to its owner's template) and chosen by a profile or by the Template button on the Scope's toolbar.
+A C# description of a datablock's lines: which fixed named slots each line places, their separators and gaps; selected by id ("stars", "eram", "euroscope", or "mixed", which routes each track to its owner's template) and picked by the Scope profile alone (`ScopeViewModel.TemplateId` follows the profile kind); the Scope has no Template button.
 
 **Tile (Radar)**:
 One button of the Scope's toolbar or of a tray: a full-height tile on the bar, or a half tile stacked in a pair with another; a tray's tiles are half height with one line.
@@ -954,6 +978,9 @@ The full-width navy row of buttons across the top of the Radar window (`Views/Sc
 **TrackPresenter**:
 The pure Radar step from an aircraft's model, template id, ATPA peer, flash phase and selection to a `TrackPresentation`: slotted fields, each with its text, stable text, color token, click action and field style.
 
+**Track symbol (Radar)**:
+The track-position symbol an ERAM-template track draws under a Full or Dwell block, over its *Target symbol*: a flat diamond (correlated with a destination), a free D, a coast hash or a frozen bow-tie (`EramTrackSymbol`, `EramSymbolState.TrackOf`).
+
 **Tray (Radar)**:
 The grid of a menu button's children shown under the toolbar while the main row stays visible: two rows of one-line tiles filled column by column, continued in a further two-row block when wider than the window.
 
@@ -964,7 +991,7 @@ The position the Scope is viewed from: the instructor's active position (the sce
 The fixed-width right-hand column of the Scope under the toolbar that holds its docked views and hides when none is docked: today the SSA and the LA/CA/MCI list, each a card opened and closed by the VIEWS tray or `.view`, and floating off the dock when torn off (`Views/Scope/Dock/`); the Tab list is planned (docs/plans/yaat-scope/README.md).
 
 **Zoom band**:
-A range interval in a profile (e.g. up to 30 NM, 30–120 NM, beyond) that sets defaults such as other controllers' block level, vector length and history count; the Scope's band is the first whose `maxNm` is null or at least the range (inclusive). A manual change pins the value until AUTO.
+A range interval in a profile (e.g. up to 30 NM, 30–120 NM, beyond) that sets defaults such as other controllers' block level, vector length and history count; the Scope's band is the first whose `maxNm` is null or at least the range (inclusive); its `unowned` (`stars` or `eram`) is the look an unowned track draws in on the Mixed template. A manual change pins the value until AUTO.
 
 **Swept position**:
 An aircraft's ERAM position as of its last 12 s sweep (`EramSweptPosition` in yaat-server's `AircraftChangeTracker`): what CRC's ERAM display shows, and where a coverage coast and a QT without a location start from, rather than the live position.
@@ -1076,6 +1103,13 @@ The first alias of a command in the controller's command scheme (`CommandPattern
 **Scope preview**:
 What a pointed or focused Give way to… / Follow… row draws on the ground views (`ScopePreview`, sent through `IMenuHost.SetScopePreview`): a ring on the row's aircraft, the commanded aircraft's route solid and the row aircraft's dashed, and, for Give way to…, the **meet point** ringed in amber. A pointed or focused Hold short of… stop draws the bar boxed and the aircraft's route solid to it, with no ring. It clears when the menu closes and is not drawn on the radar or the Scope.
 
+**Scope profile**:
+A Radar display file (STARS, ERAM, Mixed or EuroScope; `scope/profiles/{stars,eram,mixed,euroscope}.json`) that picks the bar, the datablock look (the renderer's template: stars, eram, mixed per owner, euroscope), the zoom bands, the toolbar order and the views order;
+
+picked once per room when the student position first arrives (an ERAM sector is ERAM, a TRACON or ATCT position STARS, else Mixed, or the profile last picked by hand for that position type) and changed with the PROFILE menu or `.scope profile`, and the STARS profile until the room has one;
+
+a pref set is the same shape with one user's values.
+
 **Staffed position**:
 A position in the room's controller list that has a controller signed on (a live CRC client or a scenario auto-connect position, `OnlineControllerDto.IsActive`), as against a standby one. The Initiate handoff… and Point out… flyouts list only staffed positions.
 
@@ -1120,8 +1154,20 @@ The CRC connection whose session a direct connection joins; the joiner reads the
 **Negotiated joiner**:
 A direct connection that also negotiated first (Tower Cab 3D): it keeps its negotiate id as its connection token, so it can register for UDP entity updates, while its CID comes from its access token.
 
+**RD list**:
+A STARS coordination (rundown) list: the items a tower sends a departure on, to the receiving sector (`CoordinationChannel`, the `RD` verbs). A position shows the lists of its own TCP and of every TCP consolidated under it, and an item leaves the list when STARS acquires the departure. Not the hold-for-release rundown.
+
 **Room session**:
 The synthetic `room:<roomId>` session `GetSessions` offers a Tower Cab 3D connection whose CID has no CRC primary: joining it attaches the connection to the room its CID joined most recently (`TowerCabRooms`, docs/vatsim-auth.md).
+
+**Rundown (hold-for-release)**:
+The live list of departures held at each armed field (`HeldDeparturesChanged`, the Rundowns window's Hold for release section), in docs/hold-for-release.md. Not an RD list.
+
+**RUNDOWN list**:
+The Radar view's overlay that merges the room's RD lists (every channel, unfiltered by position) into one screen-space list with a channel column, the user can drag (`ScopeRundownList`, docs/radar-rendering.md). Not the hold-for-release rundown.
+
+**Rundowns window**:
+The View › Bars › Rundowns… window: one section per STARS RD list that has items, each row a coordination line with a right-click menu like the RUNDOWN list's, then the hold-for-release rundown's Release next and Release buttons while a field is armed (`RundownsWindow`, docs/client-file-map.md). Not the Radar view's RUNDOWN list.
 
 **Tower Cab member**:
 A Tower Cab 3D connection listed in Room Members (`ClientKind.TowerCab`, keyed by its CRC client id): it never counts toward attendance or OpenPositions, is never persisted, and a kick of its CID removes it with the CID's other connections.
@@ -1157,8 +1203,8 @@ Report field in sight… in RPO and in solo training: the user types the clock a
 An incoming named entry (a macro, a favorite set, a layout) that matches an existing one under Merge, resolved per entry by Skip, Overwrite or Rename.
 
 **Room-only setting**:
-A session setting with no default in Settings › Scenario defaults: it belongs to the room, and any RPO in it changes it only in the session flyout or on its own button (live traffic; releases). Scenario defaults lists them in its "Room only" card (USER_GUIDE.md "Scenario defaults").
-_Avoid_: flyout-only setting (releases have their own button, not the flyout)
+A session setting with no default in Settings › Scenario defaults: it belongs to the room, and any RPO in it changes it only in the session flyout or on its own button or window (live traffic; releases). Scenario defaults lists them in its "Room only" card (USER_GUIDE.md "Scenario defaults").
+_Avoid_: flyout-only setting (releases live in the Rundowns window, not the flyout)
 
 **Section link**:
 A button in a Settings section that opens the section where a shared setting lives (its one home), such as Radar's font-size link to Appearance; it carries that setting's search aliases, so a search finds the setting at its home and at each link (docs/client-settings-and-menus.md).
@@ -1175,6 +1221,9 @@ Report traffic in sight… in a solo session: the student types the advisory as 
 
 **Solo advisory settings**:
 The two client-only solo settings, "Pre-fill traffic advisories" (True values or Left for the student) and "Live advisory check" (grade the student's advisory as they type): a default in Settings › Scenario defaults › Solo training and a session copy in the session flyout that never leaves the client and reseeds from the default on a room change or a scenario or recording load (docs/client-settings-and-menus.md). Not the load prompt's **Pre-fill**.
+
+**Sound cue**:
+A short sound the terminal plays for a live SAY or WRN entry (Settings › Terminal › Sounds): the SAY cue also covers RPO pilot-speech lines and stays silent only when the pilot voice speaks the line (voice on, volume above 0, the line `Voiced`), and the same cue within 500 ms plays once (docs/client-settings-and-menus.md).
 
 ## Session access
 
@@ -1395,11 +1444,20 @@ _Avoid_: lock, resource pin (that holds a room's airport layouts and ARTCC confi
 **ARTCC config**:
 One ARTCC's whole vNAS configuration (facility tree, positions, airports, maps) as data-api serves it at `/api/artccs/{ID}`, held on disk at `cache/artcc/{ID}.json` under `YaatPaths` and read by `ArtccConfigSource` and `ArtccAirportResolver`; not the `Data/ARTCCs/{ARTCC}/` sidecar folder.
 
+**ILS/DME**:
+The DME paired with an ILS localizer; `CifpParser` parses it (type `ILS/DME`) but `LoadCifpNavaids` never makes it a fix or any lookup.
+
+**Navaid capability**:
+What a loaded CIFP navaid gives, read from its ARINC 424 class field into `NavaidCapabilities`: Radial (VOR, VOR/DME, VORTAC, TACAN), Distance (VOR/DME, VORTAC, TACAN, DME) and Bearing (an NDB). A typed command that needs one a navaid lacks is refused; a fix that is not a loaded navaid is never refused.
+
 **Position id**:
 A vNAS position's own id inside its facility's config, the one a scenario stores for a controller position; a position is identified by ARTCC, facility and position id together, never by callsign (one callsign can sit under two facilities).
 
 **Sidecar**:
 A JSON file under `src/Yaat.Sim/Data/ARTCCs/{ARTCC}/` that adds facility rules beside what the vNAS data supplies; the airport sidecar (`Airports/{airport}.json`) carries per-airport ground-routing overrides ([`ARTCC_CUSTOMIZATION.md`](../ARTCC_CUSTOMIZATION.md)).
+
+**Standalone DME**:
+A DME station with no VOR (CIFP type `DME`): it loads as a named fix and gives distance but no radials, so it is never a radial navaid or an FRD anchor, and a typed radial off it is refused.
 
 **Tower-cab videomap**:
 The vNAS GeoJSON map CRC Tower Cab draws over the satellite image, named by the facility's `towerCabConfiguration.videoMapId`; `TowerCabVideoMap.Read` keeps its two-point line segments (painted hold-short bars), and `LayoutInputs.VideoMap` carries them to the layout build (null = none).

@@ -44,8 +44,9 @@ internal static class NavigationCommandHandler
         aircraft.Targets.AssignedMagneticHeading = aircraft.MagneticHeading;
         aircraft.Targets.PreferredTurnDirection = null;
 
-        // Block 1: on radial intercept, fly outbound heading (the radial is magnetic, referenced to the station's variation)
-        aircraft.Queue.Blocks.Add(BuildJradoInterceptBlock(cmd));
+        // Block 1: on radial intercept, fly outbound heading (the radial is magnetic, referenced to the station's variation).
+        // It goes directly behind this block, so the next ';' block of the chain waits until the radial is joined.
+        aircraft.Queue.InsertFollowUp(BuildJradoInterceptBlock(cmd, aircraft.Queue.Applying?.TransmissionId ?? 0));
 
         return CommandDispatcher.Ok($"Fly present heading, intercept {FixDisplay(cmd.FixName)} {cmd.Radial:D3} radial outbound");
     }
@@ -54,9 +55,9 @@ internal static class NavigationCommandHandler
     /// The block a JRADO leaves queued behind itself: on intercepting the radial, fly it outbound. Built here
     /// rather than inline so <c>CommandDispatcher.RehydrateRestoredBlock</c> rebuilds a restored block from the
     /// same closure; applying the re-parsed instruction instead would set the immediate half and queue a
-    /// second block.
+    /// second block. <paramref name="transmissionId"/> is the JRADO block's own, so the follow-on belongs to its transmission.
     /// </summary>
-    internal static CommandBlock BuildJradoInterceptBlock(JoinRadialOutboundCommand cmd)
+    internal static CommandBlock BuildJradoInterceptBlock(JoinRadialOutboundCommand cmd, int transmissionId)
     {
         TrueHeading trueRadial = RadialToTrueBearing(cmd.FixName, cmd.FixLat, cmd.FixLon, cmd.Radial);
         var block = new CommandBlock
@@ -83,6 +84,9 @@ internal static class NavigationCommandHandler
             NaturalDescription = $"On {FixDisplay(cmd.FixName)} {cmd.Radial:D3} radial: fly heading {cmd.Radial:D3}",
             ParsedCommands = [cmd],
             SourceCommandText = CommandDescriber.DescribeCommand(cmd),
+            TransmissionId = transmissionId,
+            IsNavigationFollowUp = true,
+            Dimensions = CommandDimension.Lateral,
         };
         block.Commands.Add(new TrackedCommand { Type = TrackedCommandType.Heading });
         return block;
@@ -96,17 +100,18 @@ internal static class NavigationCommandHandler
         aircraft.Targets.AssignedMagneticHeading = aircraft.MagneticHeading;
         aircraft.Targets.PreferredTurnDirection = null;
 
-        // Block 1: on radial intercept, navigate inbound to fix
-        aircraft.Queue.Blocks.Add(BuildJradiInterceptBlock(cmd));
+        // Block 1: on radial intercept, navigate inbound to fix. It goes directly behind this block, so the next ';' block of
+        // the chain waits until the aircraft is established inbound.
+        aircraft.Queue.InsertFollowUp(BuildJradiInterceptBlock(cmd, aircraft.Queue.Applying?.TransmissionId ?? 0));
 
         return CommandDispatcher.Ok($"Fly present heading, intercept {FixDisplay(cmd.FixName)} {cmd.Radial:D3} radial inbound");
     }
 
     /// <summary>
     /// The block a JRADI leaves queued behind itself: on intercepting the radial, proceed inbound to the fix.
-    /// Built here for the same reason as <see cref="BuildJradoInterceptBlock"/>.
+    /// Built here for the same reason as <see cref="BuildJradoInterceptBlock"/>, and carries <paramref name="transmissionId"/> the same way.
     /// </summary>
-    internal static CommandBlock BuildJradiInterceptBlock(JoinRadialInboundCommand cmd)
+    internal static CommandBlock BuildJradiInterceptBlock(JoinRadialInboundCommand cmd, int transmissionId)
     {
         var block = new CommandBlock
         {
@@ -132,8 +137,11 @@ internal static class NavigationCommandHandler
             NaturalDescription = $"On {FixDisplay(cmd.FixName)} {cmd.Radial:D3} radial: proceed inbound to {FixDisplay(cmd.FixName)}",
             ParsedCommands = [cmd],
             SourceCommandText = CommandDescriber.DescribeCommand(cmd),
+            TransmissionId = transmissionId,
+            IsNavigationFollowUp = true,
+            Dimensions = CommandDimension.Lateral,
         };
-        block.Commands.Add(new TrackedCommand { Type = TrackedCommandType.Navigation });
+        block.Commands.Add(new TrackedCommand { Type = TrackedCommandType.Established });
         return block;
     }
 
@@ -187,8 +195,9 @@ internal static class NavigationCommandHandler
             }
         );
 
-        // Block 1: on reaching fix, fly heading (controller heading)
-        aircraft.Queue.Blocks.Add(BuildDepartBlock(cmd));
+        // Block 1: on reaching fix, fly heading (controller heading). It goes directly behind this block, so the next ';'
+        // block of the chain waits until the fix is reached and the heading flown.
+        aircraft.Queue.InsertFollowUp(BuildDepartBlock(cmd, aircraft.Queue.Applying?.TransmissionId ?? 0));
 
         return (fixIndex >= 0)
             ? CommandDispatcher.Ok($"Depart {FixDisplay(cmd.FixName)} heading {cmd.MagneticHeading.ToDisplayInt():000}")
@@ -198,9 +207,9 @@ internal static class NavigationCommandHandler
     /// <summary>
     /// The block a DEPART leaves queued behind itself: on reaching the fix, turn to the depart heading and
     /// publish any crossing-restriction speed stamped on that fix as the aircraft's ceiling. Built here for
-    /// the same reason as <see cref="BuildJradoInterceptBlock"/>.
+    /// the same reason as <see cref="BuildJradoInterceptBlock"/>, and carries <paramref name="transmissionId"/> the same way.
     /// </summary>
-    internal static CommandBlock BuildDepartBlock(DepartFixCommand cmd)
+    internal static CommandBlock BuildDepartBlock(DepartFixCommand cmd, int transmissionId)
     {
         var block = new CommandBlock
         {
@@ -234,6 +243,9 @@ internal static class NavigationCommandHandler
             NaturalDescription = $"At {FixDisplay(cmd.FixName)}: fly heading {cmd.MagneticHeading.ToDisplayInt():000}",
             ParsedCommands = [cmd],
             SourceCommandText = CommandDescriber.DescribeCommand(cmd),
+            TransmissionId = transmissionId,
+            IsNavigationFollowUp = true,
+            Dimensions = CommandDimension.Lateral,
         };
         block.Commands.Add(new TrackedCommand { Type = TrackedCommandType.Heading });
         return block;
@@ -338,7 +350,8 @@ internal static class NavigationCommandHandler
                 plainHolder?.RevertAssignedSpeed,
                 plainHolder?.RevertSpeedFloor,
                 plainHolder?.RevertSpeedCeiling,
-                route.Find(fix => fix.RevertResume is not null)?.RevertResume
+                // A DVXM's end is never carried to another fix: the crossing or direct that reads these drops it instead.
+                route.Find(fix => (fix.RevertResume is not null) && (fix.RevertResume != SpeedResumeKind.ExceptSpeed))?.RevertResume
             );
         }
     }
@@ -444,6 +457,7 @@ internal static class NavigationCommandHandler
         // The reverts already on the route are read before the stamp below, which clears them when this CFIX restates the
         // speed on the fix that holds them.
         var pending = PendingSpeedReverts.Read(route);
+        ExceptSpeedOfTransmission? keptEnd = (speedRestriction is not null) ? ExceptSpeedPlacedIn(aircraft, route, transmissionId) : null;
 
         // CFIX stamps a fix already on the route in place, keeping the other fixes and their restrictions, so CFIX commands
         // are additive. A fix not on the route is appended, so a chain of CFIX on a vectored aircraft builds a crossing
@@ -473,6 +487,9 @@ internal static class NavigationCommandHandler
         fix.CrossingTransmissionId = crossingTransmissionId;
         if (speedRestriction is not null)
         {
+            // A crossing speed ends an earlier transmission's DVXM exception: the crossing then governs as any CFIX does. One
+            // in the DVXM's own transmission keeps the end, put back below (KeepExceptSpeedEnd).
+            DropExceptSpeedEnd(route);
             fix.SpeedRestriction = speedRestriction;
             fix.SpeedTransmissionId = crossingTransmissionId;
             if (!speedRestated)
@@ -486,40 +503,158 @@ internal static class NavigationCommandHandler
         // Let the planner handle altitude on the next tick — don't set TargetAltitude directly.
         // But do set AssignedAltitude for the datablock display, unless this transmission's DVIA or CVIA already applied
         // and cleared it: both orders of "CFIX, DVIA" and of "CFIX, CVIA" then end with no assigned altitude. A cleared
-        // altitude that already meets the crossing's bound stays the altitude flown (CrossingBoundMetByClearance). While a
-        // SID handover is pending only a floor above the cleared altitude is written (AssignsCrossingAltitude): any other crossing
-        // there gives no new altitude to maintain, and the handover reads the assigned altitude to choose the altitude it
-        // holds after the coded legs.
+        // altitude that already meets the crossing's bound stays the altitude flown, and an at-or-above floor at or below the
+        // altitude cleared or held assigns nothing (CrossingAssignsAltitude). While a SID handover is pending only a floor
+        // above the cleared altitude is written (AssignsCrossingAltitude): any other crossing there gives no new altitude to
+        // maintain, and the handover reads the assigned altitude to choose the altitude it holds after the coded legs.
         if ((!restatedWithVia) && AssignsCrossingAltitude(aircraft, altRestriction, handoverPending))
         {
             aircraft.Targets.AssignedAltitude = cmd.Altitude;
+            aircraft.NoteControllerAltitudeCommand();
         }
 
         if (cmd.Speed is { } spdVal)
         {
-            aircraft.Targets.AssignedSpeed = spdVal;
-            aircraft.Targets.SpeedLimitsLifted = false;
-            // A crossing speed is an ATC speed act like SPD, so it ends a forced speed's override of the final gate.
-            aircraft.Targets.SpeedOverridesFinalGate = false;
-            // A Mach hold stays live until the planner hands it over to the crossing speed (PlanCrossingUnderMach).
-            FlightCommandHandler.EndSpeedMaxHold(aircraft);
-
-            // An acceleration toward the CFIX speed starts at once; the look-ahead planner (UpdateSpeedPlanning) times a
-            // deceleration.
-            if (spdVal > aircraft.IndicatedAirspeed)
-            {
-                aircraft.Targets.TargetSpeed = spdVal;
-            }
-
-            // Restated with a via clearance that has already applied: apply the first constrained fix again, as that
-            // clearance does, so "DVIA, CFIX X 110 230" ends where "CFIX X 110 230, DVIA" does.
-            if (restatedWithVia)
-            {
-                ApplyFirstConstrainedFix(aircraft);
-            }
+            AssignCrossingSpeed(aircraft, spdVal, restatedWithVia);
         }
 
+        KeepExceptSpeedEnd(aircraft, route, keptEnd, transmissionId);
         return CommandDispatcher.Ok(CrossFixReadback(cmd));
+    }
+
+    /// <summary>
+    /// The speed state a CFIX carrying <paramref name="spdVal"/> sets on the aircraft: the crossing speed is the assigned
+    /// one, an acceleration toward it starts at once, and one restated with a via clearance that has already applied
+    /// (<paramref name="restatedWithVia"/>) applies the first constrained fix again, as that clearance does.
+    /// </summary>
+    private static void AssignCrossingSpeed(AircraftState aircraft, int spdVal, bool restatedWithVia)
+    {
+        aircraft.Targets.AssignedSpeed = spdVal;
+        aircraft.Targets.SpeedLimitsLifted = false;
+        // A crossing speed is an ATC speed act like SPD, so it ends a forced speed's override of the final gate.
+        aircraft.Targets.SpeedOverridesFinalGate = false;
+        // A Mach hold stays live until the planner hands it over to the crossing speed (PlanCrossingUnderMach).
+        FlightCommandHandler.EndSpeedMaxHold(aircraft);
+
+        // An acceleration toward the CFIX speed starts at once; the look-ahead planner (UpdateSpeedPlanning) times a
+        // deceleration.
+        if (spdVal > aircraft.IndicatedAirspeed)
+        {
+            aircraft.Targets.TargetSpeed = spdVal;
+        }
+
+        // Restated with a via clearance that has already applied: apply the first constrained fix again, as that
+        // clearance does, so "DVIA, CFIX X 110 230" ends where "CFIX X 110 230, DVIA" does.
+        if (restatedWithVia)
+        {
+            ApplyFirstConstrainedFix(aircraft);
+        }
+    }
+
+    /// <summary>A DVXM's pending end (<see cref="SpeedResumeKind.ExceptSpeed"/>) and the knots it holds until that end.</summary>
+    private readonly record struct ExceptSpeedOfTransmission(NavigationTarget End, double Speed);
+
+    /// <summary>
+    /// The DVXM end on <paramref name="route"/> that a DVXM in knots of transmission <paramref name="transmissionId"/>
+    /// placed, with its speed: its descend via applied in that transmission and the assigned speed was accepted in it. None
+    /// for an end from an earlier transmission or a Mach DVXM.
+    /// </summary>
+    private static ExceptSpeedOfTransmission? ExceptSpeedPlacedIn(AircraftState aircraft, List<NavigationTarget> route, int transmissionId)
+    {
+        ControlTargets targets = aircraft.Targets;
+        bool ofTransmission = ViaAppliedInTransmission(aircraft, transmissionId) && (targets.AssignedSpeedTransmissionId == transmissionId);
+        NavigationTarget? end = route.Find(f => f.RevertResume == SpeedResumeKind.ExceptSpeed);
+        return (ofTransmission && (end is not null) && (targets.TargetMach is null) && (HeldExceptSpeed(route, targets) is { } speed))
+            ? new ExceptSpeedOfTransmission(end, speed)
+            : null;
+    }
+
+    /// <summary>
+    /// The knots a DVXM holds until its end: the plain revert's assigned speed once a crossing before the end holds it,
+    /// else the assigned speed, which no crossing has replaced.
+    /// </summary>
+    private static double? HeldExceptSpeed(List<NavigationTarget> route, ControlTargets targets) =>
+        route.Find(HasPlainRevert)?.RevertAssignedSpeed ?? targets.AssignedSpeed;
+
+    /// <summary>
+    /// After a CFIX speed in a DVXM's own transmission (<paramref name="kept"/>), puts the DVXM's end back on its fix and
+    /// flies the two in route order (<see cref="OrderExceptSpeedWithCrossing"/>), as when the CFIX comes first.
+    /// </summary>
+    private static void KeepExceptSpeedEnd(AircraftState aircraft, List<NavigationTarget> route, ExceptSpeedOfTransmission? kept, int transmissionId)
+    {
+        if (kept is not { } except)
+        {
+            return;
+        }
+
+        except.End.RevertResume = SpeedResumeKind.ExceptSpeed;
+        OrderExceptSpeedWithCrossing(aircraft, route, transmissionId, except.Speed);
+    }
+
+    /// <summary>
+    /// A CFIX speed and a DVXM end (<paramref name="exceptSpeed"/> until its fix) of one transmission
+    /// (<paramref name="transmissionId"/>), flown in route order whichever comes first in it (7110.65 5-7-2.e; AIM
+    /// 4-4-12.f). A crossing before the end is flown at its speed, then the DVXM's speed comes back past it and holds to the
+    /// end, then the published speeds: the plain revert sits on the last controller-set crossing before the end. An end
+    /// before the crossing holds the DVXM's speed to the end; the crossing is then flown as its fix's own restriction. A
+    /// crossing at the end fix governs at it. Nothing changes with no crossing speed of the transmission or no end.
+    /// </summary>
+    private static void OrderExceptSpeedWithCrossing(AircraftState aircraft, List<NavigationTarget> route, int transmissionId, double exceptSpeed)
+    {
+        int end = route.FindIndex(f => f.RevertResume == SpeedResumeKind.ExceptSpeed);
+        int crossing = route.FindIndex(f => IsSpeedStampedBy(f, transmissionId) && (f.SpeedRestriction is not null));
+        if ((end < 0) || (crossing < 0))
+        {
+            return;
+        }
+
+        ControlTargets targets = aircraft.Targets;
+        if (end < crossing)
+        {
+            targets.AssignedSpeed = exceptSpeed;
+            return;
+        }
+
+        if (end > crossing)
+        {
+            // A crossing of this transmission at the end fix itself is flown at its own speed from the crossing before it.
+            double held = IsSpeedStampedBy(route[end], transmissionId) ? (route[end].SpeedRestriction?.SpeedKts ?? exceptSpeed) : exceptSpeed;
+            PlacePlainRevertBefore(route, end, held, targets);
+        }
+
+        targets.AssignedSpeed = route[crossing].SpeedRestriction?.SpeedKts;
+    }
+
+    /// <summary>
+    /// <see cref="PlacePlainRevert"/> for a DVXM's speed held to its end at <paramref name="end"/>: the revert to
+    /// <paramref name="speed"/>, with the bounds in force, sits on the last controller-set fix before the end and on no other.
+    /// Unlike <see cref="PlacePlainRevert"/> it clears no resume on the holder: the descend via and
+    /// <see cref="PlaceExceptSpeedEnd"/> have already cleared every resume but the end's.
+    /// </summary>
+    private static void PlacePlainRevertBefore(List<NavigationTarget> route, int end, double speed, ControlTargets targets)
+    {
+        int holder = route.FindLastIndex(end - 1, end, FlightPhysics.IsControllerSetSpeed);
+        WritePlainRevert(route, holder, (speed, speed, targets.SpeedFloor, targets.SpeedCeiling));
+    }
+
+    /// <summary>
+    /// Writes the plain revert (speed, assignment, bounds) on the fix at <paramref name="holder"/> and clears it on every
+    /// other fix of <paramref name="route"/>; a holder of -1 clears it everywhere.
+    /// </summary>
+    private static void WritePlainRevert(
+        List<NavigationTarget> route,
+        int holder,
+        (double? Speed, double? AssignedSpeed, double? Floor, double? Ceiling) revert
+    )
+    {
+        for (int i = 0; i < route.Count; i++)
+        {
+            bool holds = i == holder;
+            route[i].RevertSpeed = holds ? revert.Speed : null;
+            route[i].RevertAssignedSpeed = holds ? revert.AssignedSpeed : null;
+            route[i].RevertSpeedFloor = holds ? revert.Floor : null;
+            route[i].RevertSpeedCeiling = holds ? revert.Ceiling : null;
+        }
     }
 
     /// <summary>
@@ -684,7 +819,7 @@ internal static class NavigationCommandHandler
     {
         if (!handoverPending)
         {
-            return !CrossingBoundMetByClearance(aircraft, restriction);
+            return CrossingAssignsAltitude(aircraft, restriction);
         }
 
         bool floor = restriction.Type is CifpAltitudeRestrictionType.At or CifpAltitudeRestrictionType.AtOrAbove;
@@ -694,6 +829,25 @@ internal static class NavigationCommandHandler
         }
 
         return restriction.Altitude1Ft > cleared;
+    }
+
+    /// <summary>
+    /// Whether a controller's crossing off a SID's climb window writes its altitude as the assigned altitude, the altitude to
+    /// maintain. An at-or-above does only when its floor lies above the altitude the aircraft is cleared to
+    /// (<see cref="ClearedAltitude"/>), else the one it holds: the climb to the floor is then the altitude to maintain,
+    /// while a floor at or below it is a bound the route restriction keeps, not a new altitude (7110.65 4-5-7.a, .c, .d;
+    /// AIM 4-4-10.a, .d, .e). Any other bound writes unless the cleared altitude already meets it
+    /// (<see cref="CrossingBoundMetByClearance"/>).
+    /// </summary>
+    internal static bool CrossingAssignsAltitude(AircraftState aircraft, CifpAltitudeRestriction restriction)
+    {
+        if (restriction.Type != CifpAltitudeRestrictionType.AtOrAbove)
+        {
+            return !CrossingBoundMetByClearance(aircraft, restriction);
+        }
+
+        double reference = ClearedAltitude(aircraft) ?? (aircraft.Altitude + FlightPhysics.AltitudeSnapFt);
+        return restriction.Altitude1Ft > reference;
     }
 
     /// <summary>
@@ -1413,8 +1567,9 @@ internal static class NavigationCommandHandler
         aircraft.Targets.AssignedMagneticHeading = aircraft.MagneticHeading;
         aircraft.Targets.PreferredTurnDirection = null;
 
-        // Block 1: on segment intercept, navigate the airway fix sequence
-        aircraft.Queue.Blocks.Add(BuildAirwayInterceptBlock(cmd, plan));
+        // Block 1: on segment intercept, navigate the airway fix sequence. It goes directly behind this block, so the next ';'
+        // block of the chain waits until the aircraft is established on the segment.
+        aircraft.Queue.InsertFollowUp(BuildAirwayInterceptBlock(cmd, plan, aircraft.Queue.Applying?.TransmissionId ?? 0));
 
         return planned;
     }
@@ -1435,9 +1590,9 @@ internal static class NavigationCommandHandler
 
     /// <summary>
     /// The block a JAWY leaves queued behind itself: on intercepting the segment, navigate the remaining fixes.
-    /// Built here for the same reason as <see cref="BuildJradoInterceptBlock"/>.
+    /// Built here for the same reason as <see cref="BuildJradoInterceptBlock"/>, and carries <paramref name="transmissionId"/> the same way.
     /// </summary>
-    internal static CommandBlock BuildAirwayInterceptBlock(JoinAirwayCommand cmd, AirwayInterceptPlan plan)
+    internal static CommandBlock BuildAirwayInterceptBlock(JoinAirwayCommand cmd, AirwayInterceptPlan plan, int transmissionId)
     {
         var block = new CommandBlock
         {
@@ -1466,8 +1621,11 @@ internal static class NavigationCommandHandler
             NaturalDescription = $"On {cmd.AirwayId}: proceed via {string.Join(" ", plan.RemainingFixes.Select(FixDisplay))}",
             ParsedCommands = [cmd],
             SourceCommandText = CommandDescriber.DescribeCommand(cmd),
+            TransmissionId = transmissionId,
+            IsNavigationFollowUp = true,
+            Dimensions = CommandDimension.Lateral,
         };
-        block.Commands.Add(new TrackedCommand { Type = TrackedCommandType.Navigation });
+        block.Commands.Add(new TrackedCommand { Type = TrackedCommandType.Established });
         return block;
     }
 
@@ -1509,8 +1667,10 @@ internal static class NavigationCommandHandler
         }
         else
         {
-            // No fix behind — aircraft is before the first fix. Direct to first fix.
-            segmentCourse = GeoMath.BearingTo(aircraft.Position, new LatLon(aheadPos.Lat, aheadPos.Lon));
+            // No fix behind — aircraft is before the first fix. Direct to first fix. The intercept trigger measures the
+            // bearing from its fix to the aircraft, so the radial is the one the aircraft already sits on: the intercept
+            // fires on the next tick and the aircraft proceeds direct to the first fix and on along the airway.
+            segmentCourse = GeoMath.BearingTo(new LatLon(aheadPos.Lat, aheadPos.Lon), aircraft.Position);
             interceptFixLat = aheadPos.Lat;
             interceptFixLon = aheadPos.Lon;
             interceptFixName = airwayFixes[aheadIdx];
@@ -2140,6 +2300,205 @@ internal static class NavigationCommandHandler
         return ((sidId is null) || string.IsNullOrEmpty(departure)) ? null : NavigationDatabase.Instance.GetSid(departure, sidId);
     }
 
+    /// <summary>
+    /// DVXM, "descend via the STAR, except maintain {speed} until {fix}" (7110.65 5-7-2.e; Mach at or above FL240, 5-7-1.g): the
+    /// speed (or Mach) is assigned and stamped with this transmission, so the descend via that follows keeps it
+    /// (<see cref="SpeedStandsUnderClearance"/>); then its end goes on the named fix (<see cref="PlaceExceptSpeedEnd"/>). With
+    /// no fix there is no end: the speed stands until ATC changes it. No STAR to descend via, a fix not on the STAR part of
+    /// the route and a Mach below FL240 are refused before anything changes.
+    /// </summary>
+    internal static CommandResult DispatchDescendViaExceptSpeed(DescendViaExceptSpeedCommand cmd, AircraftState aircraft, DispatchContext ctx)
+    {
+        if (RefuseDescendViaExceptSpeed(cmd, aircraft) is { } refused)
+        {
+            return refused;
+        }
+
+        CommandResult speed = cmd switch
+        {
+            { Mach: { } mach } => FlightCommandHandler.ApplyMach(new MachCommand(mach), aircraft, ctx),
+            { Speed: { } knots } => FlightCommandHandler.ApplySpeed(new SpeedCommand(knots), aircraft, ctx),
+            _ => throw new InvalidOperationException("DVXM carries neither a speed nor a Mach number"),
+        };
+        if (!speed.Success)
+        {
+            return speed;
+        }
+
+        aircraft.Targets.AssignedSpeedTransmissionId = ctx.TransmissionId;
+        CommandResult via = DispatchDescendVia(new DescendViaCommand(null), aircraft, ctx.TransmissionId);
+        if (!via.Success)
+        {
+            return via;
+        }
+
+        PlaceDvxmEnd(cmd, aircraft, ctx.TransmissionId);
+        return CommandDispatcher.Ok(CommandDescriber.DescribeDvxmNatural(cmd, cmd.FixName is { } named ? FixDisplay(named) : null));
+    }
+
+    /// <summary>
+    /// Puts a DVXM's end on its named fix (<see cref="PlaceExceptSpeedEnd"/>), and for a DVXM in knots flies a CFIX speed
+    /// earlier in transmission <paramref name="transmissionId"/> with the end in route order
+    /// (<see cref="OrderExceptSpeedWithCrossing"/>). With no fix there is no end: the speed stands past the STAR until ATC
+    /// changes it (7110.65 5-7-2.e).
+    /// </summary>
+    private static void PlaceDvxmEnd(DescendViaExceptSpeedCommand cmd, AircraftState aircraft, int transmissionId)
+    {
+        if (cmd.FixName is not { } endFix)
+        {
+            return;
+        }
+
+        PlaceExceptSpeedEnd(aircraft.Targets.NavigationRoute, endFix);
+        if (cmd.Speed is { } held)
+        {
+            OrderExceptSpeedWithCrossing(aircraft, aircraft.Targets.NavigationRoute, transmissionId, held);
+        }
+    }
+
+    /// <summary>The altitude at and above which a Mach number is assigned (7110.65 5-7-1.g).</summary>
+    private const double DvxmMachFloorFt = 24000;
+
+    private static CommandResult? RefuseDescendViaExceptSpeed(DescendViaExceptSpeedCommand cmd, AircraftState aircraft)
+    {
+        if ((aircraft.Procedure.ActiveStarId is null) && (FiledStar(aircraft) is null))
+        {
+            return new CommandResult(false, NoStarForDescendVia);
+        }
+
+        if ((cmd.FixName is { } fixName) && !IsOnStarPartOfRoute(aircraft, fixName))
+        {
+            return new CommandResult(false, $"Fix {FixDisplay(fixName)} not found in current route");
+        }
+
+        if ((cmd.Mach is not null) && (aircraft.Altitude < DvxmMachFloorFt - FlightPhysics.AltitudeSnapFt))
+        {
+            return new CommandResult(false, "Unable, Mach speeds are assigned at or above FL240");
+        }
+
+        return null;
+    }
+
+    private const string NoStarForDescendVia = "No active STAR — descend via requires a STAR in the filed route";
+
+    /// <summary>The STAR the flight-plan route files, as a descend via with no active STAR activates it.</summary>
+    private static (string Id, CifpStarProcedure Procedure)? FiledStar(AircraftState aircraft) =>
+        FiledProcedureLookup.FindStar(NavigationDatabase.Instance, aircraft.FlightPlan.Destination, aircraft.FlightPlan.Route);
+
+    /// <summary>
+    /// Whether <paramref name="fixName"/> is a route fix at or after the first route fix of the STAR part of the route: the
+    /// common legs, the enroute transition flown into them (<see cref="FlownEnrouteTransitions"/>) and the runway transition, of
+    /// the active STAR, else of the filed one. With an active STAR that does not resolve, any route fix counts, as a descend
+    /// via still accepts it. With no junction on the route (<see cref="StarJunctionIndex"/>), no fix counts.
+    /// </summary>
+    private static bool IsOnStarPartOfRoute(AircraftState aircraft, string fixName)
+    {
+        List<NavigationTarget> route = aircraft.Targets.NavigationRoute;
+        int fixIndex = route.FindIndex(f => string.Equals(f.Name, fixName, StringComparison.OrdinalIgnoreCase));
+        CifpStarProcedure? star = (aircraft.Procedure.ActiveStarId is not null) ? ResolveActiveStar(aircraft) : FiledStar(aircraft)?.Procedure;
+        if (star is null)
+        {
+            return fixIndex >= 0;
+        }
+
+        FlownStarEntry entry = FlownEnrouteTransitions(star, aircraft);
+        return (entry.JunctionIndex >= 0) && (fixIndex >= entry.StartIndex);
+    }
+
+    /// <summary>
+    /// Where the STAR starts on the live route: <see cref="JunctionIndex"/> is where an enroute transition meets the rest of
+    /// the STAR (<see cref="StarJunctionIndex"/>, -1 with none), <see cref="StartIndex"/> the first fix of the enroute
+    /// transition flown into it, and <see cref="Transitions"/> that
+    /// transition (more than one only where their fixes coincide and the filed route names none of them).
+    /// </summary>
+    private readonly record struct FlownStarEntry(int JunctionIndex, int StartIndex, List<CifpTransition> Transitions);
+
+    /// <summary>
+    /// The enroute transition the aircraft flies into the rest of <paramref name="star"/>, read from the live route as a
+    /// <c>JARR</c> or the filed route left it: from the junction (<see cref="StarJunctionIndex"/>), walk back while the fixes before it all
+    /// belong to one enroute transition. A fix of another transition ahead of that run is not the STAR's. The filed route's
+    /// token only breaks a tie between transitions whose fixes coincide. Both the descend via's overlay
+    /// (<see cref="PublishedStarRestrictions"/>) and DVXM's fix check read it.
+    /// </summary>
+    private static FlownStarEntry FlownEnrouteTransitions(CifpStarProcedure star, AircraftState aircraft)
+    {
+        List<NavigationTarget> route = aircraft.Targets.NavigationRoute;
+        int junction = StarJunctionIndex(star, aircraft);
+        int start = junction;
+        List<CifpTransition> flown = [];
+        List<CifpTransition> candidates = [.. star.EnrouteTransitions.Values];
+        for (int i = junction - 1; i >= 0; i--)
+        {
+            string name = route[i].Name;
+            List<CifpTransition> holding = candidates.FindAll(t =>
+                t.Legs.Any(l => string.Equals(l.FixIdentifier, name, StringComparison.OrdinalIgnoreCase))
+            );
+            if (holding.Count == 0)
+            {
+                break;
+            }
+
+            candidates = holding;
+            flown = holding;
+            start = i;
+        }
+
+        return new FlownStarEntry(junction, start, BreakTransitionTieByFiledRoute(star, flown, aircraft));
+    }
+
+    /// <summary>
+    /// The route index where an enroute transition meets the rest of <paramref name="star"/>: the route's first common-leg fix,
+    /// else, with none on the route (a STAR that publishes no common legs, or one whose common legs are behind), its first
+    /// fix of the runway transition (<see cref="RunwayTransitionFixNames"/>); -1 with neither.
+    /// </summary>
+    private static int StarJunctionIndex(CifpStarProcedure star, AircraftState aircraft)
+    {
+        List<NavigationTarget> route = aircraft.Targets.NavigationRoute;
+        var commonFixes = new HashSet<string>(star.CommonLegs.Select(l => l.FixIdentifier).OfType<string>(), StringComparer.OrdinalIgnoreCase);
+        int common = route.FindIndex(f => commonFixes.Contains(f.Name));
+        if (common >= 0)
+        {
+            return common;
+        }
+
+        HashSet<string> runwayFixes = RunwayTransitionFixNames(star, aircraft);
+        return route.FindIndex(f => runwayFixes.Contains(f.Name));
+    }
+
+    /// <summary>Of several transitions flown alike, the one the filed route names, when it names exactly one; else all of them.</summary>
+    private static List<CifpTransition> BreakTransitionTieByFiledRoute(CifpStarProcedure star, List<CifpTransition> flown, AircraftState aircraft)
+    {
+        if (flown.Count < 2)
+        {
+            return flown;
+        }
+
+        var filed = new HashSet<string>(FiledRouteTokens(aircraft), StringComparer.OrdinalIgnoreCase);
+        List<CifpTransition> named = [.. star.EnrouteTransitions.Where(p => filed.Contains(p.Key) && flown.Contains(p.Value)).Select(p => p.Value)];
+        return (named.Count == 1) ? named : flown;
+    }
+
+    /// <summary>The fixes of the runway transition for the aircraft's runway, or of every runway transition when none resolves.</summary>
+    private static HashSet<string> RunwayTransitionFixNames(CifpStarProcedure star, AircraftState aircraft)
+    {
+        string? runway = aircraft.Phases?.AssignedRunway?.Designator ?? aircraft.Procedure.DestinationRunway;
+        CifpTransition? flownRunway = string.IsNullOrEmpty(runway) ? null : LookupRunwayTransition(star.RunwayTransitions, runway);
+        IEnumerable<CifpLeg> legs = flownRunway?.Legs ?? star.RunwayTransitions.Values.SelectMany(t => t.Legs);
+        return new HashSet<string>(legs.Select(l => l.FixIdentifier).OfType<string>(), StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Drops a DVXM's pending end (<see cref="SpeedResumeKind.ExceptSpeed"/>) from every fix of <paramref name="route"/>,
+    /// applying nothing.
+    /// </summary>
+    internal static void DropExceptSpeedEnd(List<NavigationTarget> route)
+    {
+        foreach (NavigationTarget fix in route.Where(f => f.RevertResume == SpeedResumeKind.ExceptSpeed))
+        {
+            fix.RevertResume = null;
+        }
+    }
+
     internal static CommandResult DispatchDescendVia(DescendViaCommand cmd, AircraftState aircraft, int transmissionId)
     {
         // DVIA SPD <speed> <fix> names a fix on the route; refuse one off it before anything changes.
@@ -2171,7 +2530,7 @@ internal static class NavigationCommandHandler
 
         if (!starReady)
         {
-            return new CommandResult(false, "No active STAR — descend via requires a STAR in the filed route");
+            return new CommandResult(false, NoStarForDescendVia);
         }
 
         SupersedeEarlierCrossingRestrictions(aircraft, transmissionId, ActiveStarRestrictions);
@@ -2266,7 +2625,7 @@ internal static class NavigationCommandHandler
     /// </summary>
     private static bool TryActivateFiledStar(AircraftState aircraft, int transmissionId)
     {
-        if (FiledProcedureLookup.FindStar(NavigationDatabase.Instance, aircraft.FlightPlan.Destination, aircraft.FlightPlan.Route) is not { } filed)
+        if (FiledStar(aircraft) is not { } filed)
         {
             return false;
         }
@@ -2445,6 +2804,14 @@ internal static class NavigationCommandHandler
     {
         foreach (NavigationTarget holder in holders)
         {
+            // A DVXM's end goes with the route unapplied: a vector or direct ends the via and its exception, while the speed
+            // ATC assigned stands (7110.65 5-7-1.e).
+            if (holder.RevertResume == SpeedResumeKind.ExceptSpeed)
+            {
+                holder.RevertResume = null;
+                continue;
+            }
+
             FlightPhysics.RestoreSpeedPastFix(aircraft, holder, []);
         }
     }
@@ -2557,18 +2924,35 @@ internal static class NavigationCommandHandler
     internal static void PlacePlainRevert(List<NavigationTarget> route, double? speed, double? assignedSpeed, double? floor, double? ceiling)
     {
         int last = route.FindLastIndex(FlightPhysics.IsControllerSetSpeed);
-        for (int i = 0; i < route.Count; i++)
-        {
-            bool holds = i == last;
-            route[i].RevertSpeed = holds ? speed : null;
-            route[i].RevertAssignedSpeed = holds ? assignedSpeed : null;
-            route[i].RevertSpeedFloor = holds ? floor : null;
-            route[i].RevertSpeedCeiling = holds ? ceiling : null;
-        }
+        WritePlainRevert(route, last, (speed, assignedSpeed, floor, ceiling));
 
         if (last >= 0)
         {
             route[last].RevertResume = null;
+        }
+    }
+
+    /// <summary>
+    /// Puts a DVXM's end (<see cref="SpeedResumeKind.ExceptSpeed"/>) on the route fix named <paramref name="fixName"/>
+    /// and clears the resumes and plain reverts on every other fix, as <see cref="PlaceResumeRevert"/> does, so the route
+    /// keeps one pending end. The fix that holds it keeps no other speed revert.
+    /// </summary>
+    internal static void PlaceExceptSpeedEnd(List<NavigationTarget> route, string fixName)
+    {
+        int index = route.FindIndex(f => string.Equals(f.Name, fixName, StringComparison.OrdinalIgnoreCase));
+        foreach (NavigationTarget fix in route)
+        {
+            fix.RevertResume = null;
+            fix.RevertSpeed = null;
+            fix.RevertAssignedSpeed = null;
+            fix.RevertSpeedFloor = null;
+            fix.RevertSpeedCeiling = null;
+        }
+
+        if (index >= 0)
+        {
+            ClearSpeedReverts(route[index]);
+            route[index].RevertResume = SpeedResumeKind.ExceptSpeed;
         }
     }
 
@@ -2853,21 +3237,17 @@ internal static class NavigationCommandHandler
 
     /// <summary>
     /// The restrictions <paramref name="star"/> publishes on the legs <paramref name="aircraft"/> flies, by fix name,
-    /// in the order <c>JARR</c> builds them: the enroute transition(s) its route is on, the common route, then the
-    /// runway transition for its runway (the assigned runway, else the procedure's destination runway). Where no
+    /// in the order <c>JARR</c> builds them: the enroute transition flown into the rest of the STAR
+    /// (<see cref="FlownEnrouteTransitions"/>), the common route, then the runway transition for its runway (the assigned
+    /// runway, else the procedure's destination runway). Where no
     /// runway transition resolves for it, every runway transition is read, the first to name a fix winning.
     /// </summary>
     private static Dictionary<string, NavigationTarget> PublishedStarRestrictions(CifpStarProcedure star, AircraftState aircraft)
     {
-        var commonFixes = new HashSet<string>(star.CommonLegs.Select(l => l.FixIdentifier), StringComparer.OrdinalIgnoreCase);
-        var routeFixes = new HashSet<string>(aircraft.Targets.NavigationRoute.Select(f => f.Name), StringComparer.OrdinalIgnoreCase);
         var orderedLegs = new List<CifpLeg>();
-        foreach (CifpTransition transition in star.EnrouteTransitions.Values)
+        foreach (CifpTransition transition in FlownEnrouteTransitions(star, aircraft).Transitions)
         {
-            if (transition.Legs.Any(l => routeFixes.Contains(l.FixIdentifier) && !commonFixes.Contains(l.FixIdentifier)))
-            {
-                orderedLegs.AddRange(transition.Legs);
-            }
+            orderedLegs.AddRange(transition.Legs);
         }
 
         orderedLegs.AddRange(star.CommonLegs);

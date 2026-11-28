@@ -67,7 +67,7 @@
          its build and content assets are excluded because the voice pack ships the identical espeak-ng-data. -->
     <PackageReference Include="com.github.csukuangfj.piper.phonemize" Version="1.5.9" ExcludeAssets="build;contentFiles" />
     <!-- NAudio supplies the managed DSP pieces used by radio FX. Actual playback uses
-         PortAudioSharp2 so pilot voice and the optional pilot-speech ding remain cross-platform. -->
+         PortAudioSharp2 so pilot voice and the terminal sound cues remain cross-platform. -->
     <PackageReference Include="NAudio" Version="2.2.1" />
     <PackageReference Include="PortAudioSharp2" Version="1.0.6" />
     <PackageReference Include="SharpCompress" Version="0.48.0" />
@@ -95,6 +95,38 @@
   <!-- The shipped YAAT Scope profiles, written under scope/profiles when absent (ScopeProfileStore). -->
   <ItemGroup>
     <EmbeddedResource Include="Resources\ScopeProfiles\*.json" LogicalName="Yaat.Client.ScopeProfiles.%(Filename).json" />
+  </ItemGroup>
+
+  <!-- Terminus TTF Bold (OFL 1.1, see NOTICE), the Scope's realistic datablock font, read by ScopeTextFonts. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\Fonts\TerminusTTF-Bold.ttf" LogicalName="Yaat.Client.Fonts.TerminusTTF-Bold.ttf" />
+  </ItemGroup>
+
+  <!-- The shipped SAY and WRN cue sounds (CC0 1.0, see NOTICE and Assets/Sounds/README.md), read by SoundCueService. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\Sounds\*.wav" LogicalName="Yaat.Client.Sounds.%(Filename).wav" />
+  </ItemGroup>
+
+  <!-- OFL 1.1 asks that each bundled font's licence travel with the font. NOTICE and both font
+       licences are copied beside the EXE on build and publish, so every packager (vpk packs the
+       whole publish folder) ships them without a per-script copy. Pack="false" keeps them out of
+       a NuGet package. -->
+  <ItemGroup>
+    <None Include="..\..\NOTICE" Link="NOTICE" Pack="false" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None
+      Include="Assets\Fonts\TerminusTTF-OFL.txt"
+      Link="licenses\TerminusTTF-OFL.txt"
+      Pack="false"
+      CopyToOutputDirectory="PreserveNewest"
+      CopyToPublishDirectory="PreserveNewest"
+    />
+    <None
+      Include="..\Yaat.Client.Strips\Resources\Fonts\OFL.txt"
+      Link="licenses\JetBrainsMono-OFL.txt"
+      Pack="false"
+      CopyToOutputDirectory="PreserveNewest"
+      CopyToPublishDirectory="PreserveNewest"
+    />
   </ItemGroup>
 
   <!-- Ship the generated cheatsheet HTML next to the EXE so Help → Command Cheatsheet

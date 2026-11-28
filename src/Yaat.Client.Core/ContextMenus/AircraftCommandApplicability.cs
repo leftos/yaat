@@ -679,6 +679,13 @@ public static class AircraftCommandApplicability
     public static bool ShowsSquawkAssigned(IMenuAircraft? ac) => ac is not null && TryGetSquawkMismatch(ac, out _, out _);
 
     /// <summary>
+    /// Ident shows in the quick list while no STARS or ERAM position tracks the aircraft: no owner and no owner sector code
+    /// (<see cref="IsOwned"/> false). Once a position owns the track, All Commands keeps the entry and the quick list
+    /// leaves it out; a missing aircraft shows nothing.
+    /// </summary>
+    public static bool ShowsIdentWhenUntracked(IMenuAircraft? ac) => (ac is not null) && (!IsOwned(ac));
+
+    /// <summary>
     /// Whether the aircraft has a beacon code assigned, so bare <c>SQ</c> has a code to reset to; without one it would
     /// squawk 0000.
     /// </summary>
@@ -927,11 +934,11 @@ public static class AircraftCommandApplicability
     public static bool IsUntracked(IMenuAircraft? ac) => !IsOwned(ac) && !HasHandoffInProgress(ac) && !HasPendingPointout(ac);
 
     /// <summary>
-    /// Accept handoff shows in the quick list for a handoff in progress to the position the client acts as (the peer, or
-    /// the position that redirected it: <see cref="TrackCoordinationView.IsHandoffToActing"/>); never while that position is
-    /// unknown. All Commands keeps <see cref="HasHandoffInProgress"/>.
+    /// True for a handoff in progress to the position the client acts as (the peer, or the position that redirected it:
+    /// <see cref="TrackCoordinationView.IsHandoffToActing"/>); never while that position is unknown. The Scope's handoff
+    /// field click uses it to open Accept rather than Cancel.
     /// </summary>
-    public static bool ShowsAcceptHandoff(IMenuAircraft? ac, MenuContext context) =>
+    public static bool IsHandoffToActing(IMenuAircraft? ac, MenuContext context) =>
         (ac is not null) && (context.Acting is { } acting) && TrackCoordinationView.IsHandoffToActing(HandoffPeerOf(ac), RedirectedByOf(ac), acting);
 
     /// <summary>

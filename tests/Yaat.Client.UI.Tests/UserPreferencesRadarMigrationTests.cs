@@ -196,7 +196,7 @@ public class UserPreferencesRadarMigrationTests
         string firstLayouts = JsonSerializer.Serialize(first.Layouts);
 
         JsonNode saved = JsonNode.Parse(File.ReadAllText(PreferencesPath))!;
-        Assert.Equal(4, saved["preferencesVersion"]!.GetValue<int>());
+        Assert.Equal(UserPreferences.CurrentPreferencesVersion, saved["preferencesVersion"]!.GetValue<int>());
         Assert.Null(saved["radarViewWindowGeometry"]);
         Assert.DoesNotContain(GeometryKeys(saved["windowGeometries"]), k => k.StartsWith("RadarView", StringComparison.Ordinal));
         foreach (JsonNode? layout in saved["layouts"]!.AsArray())
@@ -447,7 +447,7 @@ public class UserPreferencesRadarMigrationTests
     }
 
     [Fact]
-    public void FileWithNoRadarFields_IsUnchanged_AndVersionIsFour()
+    public void FileWithNoRadarFields_IsUnchanged_AndVersionIsCurrent()
     {
         WriteV3File(
             new JsonObject
@@ -466,7 +466,10 @@ public class UserPreferencesRadarMigrationTests
         Assert.Equal(["ScopeView", "ScopeView#2"], layout.WindowGeometries.Keys.Order(StringComparer.Ordinal));
         AssertGeometry(layout.WindowGeometries["ScopeView"], 1, 1, 111, 111);
         AssertGeometry(layout.WindowGeometries["ScopeView#2"], 2, 2, 222, 222);
-        Assert.Equal(4, JsonNode.Parse(File.ReadAllText(PreferencesPath))!["preferencesVersion"]!.GetValue<int>());
+        Assert.Equal(
+            UserPreferences.CurrentPreferencesVersion,
+            JsonNode.Parse(File.ReadAllText(PreferencesPath))!["preferencesVersion"]!.GetValue<int>()
+        );
     }
 
     [Fact]
@@ -618,5 +621,42 @@ public class UserPreferencesRadarMigrationTests
         string[] removed = ["radarDcbVisible", "collapseStudentDatablocks", "radarViewWindowGeometry", "isRadarViewPoppedOut", "extraRadarViews"];
         Assert.All(removed, key => Assert.False(saved.ContainsKey(key), key));
         Assert.Equal(16, saved["radarFlyoutFontSize"]!.GetValue<int>());
+    }
+
+    /// <summary>The room types the classifier gives, then a room with none.</summary>
+    private static readonly string?[] EuroScopeRoomTypes = ["TWR", "GND", "APP", "CTR", null];
+
+    /// <summary>Writes a v5 file with the retired EuroScope-mode preference set to <paramref name="on"/> and the given picks.</summary>
+    private static void WriteV5EuroScopeFile(bool on, JsonObject picks) =>
+        File.WriteAllText(
+            PreferencesPath,
+            new JsonObject
+            {
+                ["preferencesVersion"] = 5,
+                ["euroScopeMode"] = on,
+                ["scopeProfileByPositionType"] = picks,
+            }.ToJsonString()
+        );
+
+    [Fact]
+    public void V5EuroScopeModeOn_MakesEuroScopeEveryTypesAndTheNoTypePick_OverwritingAHandPick()
+    {
+        WriteV5EuroScopeFile(true, new JsonObject { ["APP"] = "stars" });
+
+        var prefs = new UserPreferences();
+
+        Assert.Equal(["euroscope", "euroscope", "euroscope", "euroscope", "euroscope"], EuroScopeRoomTypes.Select(prefs.GetScopeProfileOverride));
+        Assert.False(WrittenFile().ContainsKey("euroScopeMode"));
+    }
+
+    [Fact]
+    public void V5EuroScopeModeOff_AddsNoPick_AndLeavesTheNoTypePickEmpty()
+    {
+        WriteV5EuroScopeFile(false, []);
+
+        var prefs = new UserPreferences();
+
+        Assert.All(EuroScopeRoomTypes, type => Assert.Null(prefs.GetScopeProfileOverride(type)));
+        Assert.Empty(WrittenFile()["scopeProfileByPositionType"]!.AsObject());
     }
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -8,6 +9,7 @@ using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Training;
 
 namespace Yaat.Sim.Pilot;
 
@@ -39,8 +41,16 @@ public static class PilotProactive
     /// student's frequency (<see cref="AircraftState.TunedPosition"/> null). A pilot tuned to a position that is neither the
     /// student's, an AI-staffed one, nor its own track owner, with no handoff to the student pending, holds the call instead:
     /// the instructor is warned once (<see cref="AircraftState.AirborneCheckInHeldWarned"/>) and the check-in stays owed.
+    /// A VFR check-in is recorded as a pending request (<see cref="RecordVfrCheckIn"/>): the Class B request it carries, else
+    /// an initial-contact request the pilot re-calls once if the controller never answers. <paramref name="airspace"/>
+    /// places the Class B ahead.
     /// </summary>
-    public static void TickAirborneCheckIn(AircraftState aircraft, SimScenarioState scenario, Func<string, LatLon?> airportLookup)
+    public static void TickAirborneCheckIn(
+        AircraftState aircraft,
+        SimScenarioState scenario,
+        AirspaceDatabase airspace,
+        Func<string, LatLon?> airportLookup
+    )
     {
         if (!IsAirborneCheckInDue(aircraft, scenario))
         {
@@ -58,7 +68,7 @@ public static class PilotProactive
             return;
         }
 
-        PilotSpeechText? line = PilotResponder.BuildAirborneCheckIn(aircraft, scenario, airportPos);
+        PilotSpeechText? line = PilotResponder.BuildAirborneCheckIn(aircraft, scenario, airportPos, airspace, airportLookup);
         if (line is null)
         {
             return;
@@ -76,6 +86,47 @@ public static class PilotProactive
         PilotResponder.QueueSoloPilotTransmission(aircraft, line, PilotTransmissionKind.Proactive, initialContact: true);
         aircraft.HasMadeInitialContact = true;
         aircraft.TunedPosition = null;
+        if (aircraft.FlightPlan.IsVfr)
+        {
+            RecordVfrCheckIn(aircraft, scenario, airspace, airportLookup, line);
+        }
+    }
+
+    /// <summary>
+    /// Records the VFR check-in <paramref name="line"/> as the aircraft's open request. One that asked for a Class B
+    /// transition is that Class B's airspace-entry request, recorded as <see cref="TryRequestBravoClearance"/> records it, so
+    /// the pilot does not ask for the same Class B again and the request's own follow-ups re-ask it. Any other is an
+    /// initial-contact request (<see cref="PilotPendingRequestKind.InitialContact"/>) for the facility the pilot called.
+    /// </summary>
+    private static void RecordVfrCheckIn(
+        AircraftState aircraft,
+        SimScenarioState scenario,
+        AirspaceDatabase airspace,
+        Func<string, LatLon?> airportLookup,
+        PilotSpeechText line
+    )
+    {
+        if (PilotResponder.CheckInBravoEntry(aircraft, scenario, airspace) is { } crossing)
+        {
+            AirspaceVolume volume = crossing.Volume;
+            PilotPendingRequest request = PilotRequestTracker.RecordRequest(
+                aircraft,
+                PilotPendingRequestKind.AirspaceEntry,
+                scenario.ElapsedSeconds,
+                line,
+                PilotRequestContext.Airspace(AirspaceClass.Bravo, ImplicitBravoClearance.AreaName(volume), ResolveReference(crossing, airportLookup))
+            );
+            request.BravoWording = ImplicitBravoClearance.WordingFor(aircraft, volume.Ident, airspace, airportLookup);
+            return;
+        }
+
+        PilotRequestTracker.RecordRequest(
+            aircraft,
+            PilotPendingRequestKind.InitialContact,
+            scenario.ElapsedSeconds,
+            line,
+            PilotRequestContext.Facility(PilotResponder.AirborneCheckInFacilityCallName(scenario))
+        );
     }
 
     /// <summary>Logs at Debug that the airborne check-in is held because the pilot is tuned to <paramref name="tuned"/>.</summary>
@@ -111,7 +162,7 @@ public static class PilotProactive
         // Inside the tower's arrival-side jurisdiction (final, landing, pattern, go-around) the pilot is the tower's:
         // an aircraft on a three-mile final never makes an initial call to approach, even when a tower staffed by the
         // AI answered its on-final call and the human student is the radar position (AIM 5-4-3.a).
-        if (Phases.TowerCabPhases.IsArrivalSide(aircraft.Phases?.CurrentPhase))
+        if (Phases.TowerCabPhases.IsArrivalSide(aircraft.Phases?.EffectivePhase))
         {
             return false;
         }
@@ -1157,29 +1208,25 @@ public static class PilotProactive
     /// Watches airborne VFR aircraft in solo training and inserts a self-clearing boundary
     /// hold when the projected track would enter Class B/C before the required gate is met.
     /// AIM §3-2-1.4 places responsibility on the pilot to meet Class B/C/D entry
-    /// requirements before entry; this models that responsibility for the student.
+    /// requirements before entry; this models that responsibility for the student. An aircraft flying a running phase that
+    /// can be suspended gets an orbit in front of that phase instead (<see cref="TickInPhaseBoundaryHold"/>);
+    /// <paramref name="phaseContextFor"/> builds the context its gates read, only once the cheap gates pass.
     /// </summary>
     public static void TickAirspaceBoundaryRespect(
         AircraftState aircraft,
         SimScenarioState scenario,
         AirspaceDatabase airspace,
-        Func<string, LatLon?> airportLookup
+        Func<string, LatLon?> airportLookup,
+        Func<AircraftState, PhaseContext> phaseContextFor
     )
     {
-        if (!scenario.SoloTrainingMode)
+        if (!IsSoloFreeFlightVfr(aircraft, scenario))
         {
+            TickInPhaseBoundaryHold(aircraft, scenario, airspace, airportLookup, phaseContextFor);
             return;
         }
 
-        if (aircraft.IsOnGround || !aircraft.FlightPlan.IsVfr)
-        {
-            return;
-        }
-
-        if (aircraft.Phases is { IsComplete: false })
-        {
-            return;
-        }
+        EndInPhaseLatches(aircraft);
 
         // The request looks further ahead than the hold, so any Bravo entry the hold is about to act on was already
         // seen here: the request goes out first, or with the hold on the same tick.
@@ -1201,9 +1248,33 @@ public static class PilotProactive
             : null;
         AirspaceHoldMode mode = levelOffCeiling is null ? AirspaceHoldMode.Orbit : AirspaceHoldMode.LevelOff;
 
+        // A Class B cap that outlived its phases (a departure's, or one a skipped level-off handed over) owns the ceiling
+        // beneath its own Class B: no level-off goes on top of it. Lateral orbits and other classes hold as usual.
+        if ((mode == AirspaceHoldMode.LevelOff) && IsUnderOwnBravoCap(aircraft, volume))
+        {
+            return;
+        }
+
         AnnounceUnableAssignedAltitude(aircraft, volume, levelOffCeiling);
 
-        var phase = new AirspaceBoundaryHoldPhase
+        AirspaceBoundaryHoldPhase phase = BuildBoundaryHold(aircraft, crossing, reference, mode, levelOffCeiling);
+
+        var phases = new PhaseList();
+        phases.Add(phase);
+        aircraft.Phases = phases;
+    }
+
+    /// <summary>The boundary hold for <paramref name="crossing"/>, orbiting away from the entry point (free flight and in a phase alike).</summary>
+    private static AirspaceBoundaryHoldPhase BuildBoundaryHold(
+        AircraftState aircraft,
+        AirspaceBoundaryCrossing crossing,
+        LatLon reference,
+        AirspaceHoldMode mode,
+        int? levelOffCeiling
+    )
+    {
+        AirspaceVolume volume = crossing.Volume;
+        return new AirspaceBoundaryHoldPhase
         {
             AirspaceClass = volume.Class,
             Ident = string.IsNullOrWhiteSpace(volume.Ident) ? volume.IcaoId : volume.Ident,
@@ -1216,10 +1287,792 @@ public static class PilotProactive
             VolumeId = volume.Id,
             LevelOffCeilingFtMsl = levelOffCeiling,
         };
+    }
 
-        var phases = new PhaseList();
-        phases.Add(phase);
-        aircraft.Phases = phases;
+    /// <summary>Solo training, an airborne VFR aircraft, and no running phase: the free-flight boundary step's scope.</summary>
+    private static bool IsSoloFreeFlightVfr(AircraftState aircraft, SimScenarioState scenario) =>
+        scenario.SoloTrainingMode && !aircraft.IsOnGround && aircraft.FlightPlan.IsVfr && (aircraft.Phases is not { IsComplete: false });
+
+    /// <summary>Solo training, an airborne VFR aircraft, and a running phase: the in-phase boundary step's scope.</summary>
+    private static bool IsSoloInPhaseVfr(AircraftState aircraft, SimScenarioState scenario) =>
+        scenario.SoloTrainingMode && !aircraft.IsOnGround && aircraft.FlightPlan.IsVfr && (aircraft.Phases is { IsComplete: false });
+
+    /// <summary>
+    /// An uncleared VFR aircraft whose running phase would carry it laterally into a Class B within 60 s along the phase's
+    /// predicted path (<see cref="BravoPathPredictor"/>; the straight ray for a phase with no path source) orbits in front
+    /// of that phase (<see cref="PhaseList.InsertHoldInFront"/>) the second it is seen, and says so when it can (<see cref="InsertInPhaseHold"/>):
+    /// staying out of the Class B uncleared (AIM 3-2-3.b, 14 CFR 91.131, 7110.65
+    /// §7-9-2.a) comes before AIM 4-3-5's advisory before a 360. Only a current, Active phase that declares it can be
+    /// suspended (<see cref="Phase.CanSuspendForBoundaryHold"/>) is held; a Pending phase or a hold already standing is
+    /// judged again next second. A Charlie or Delta, a vertical entry (<see cref="TickBravoCap"/> owns it) and a cleared
+    /// Class B never hold a phase. Below <see cref="GoAroundPhase.NoTurnAgl"/> AGL the pilot does not orbit and says once per
+    /// encounter that it is unable to hold (<see cref="AdviseUnableToHold"/>). An advisory still owed is serviced first,
+    /// every second; the phase context is built only for an Active, unheld phase with a Class B within its 60 s reach
+    /// (<see cref="BravoPathPredictor.AnyBravoWithin"/>), and the path, the footprint and the clearance are judged under it.
+    /// </summary>
+    private static void TickInPhaseBoundaryHold(
+        AircraftState aircraft,
+        SimScenarioState scenario,
+        AirspaceDatabase airspace,
+        Func<string, LatLon?> airportLookup,
+        Func<AircraftState, PhaseContext> phaseContextFor
+    )
+    {
+        if (!IsSoloInPhaseVfr(aircraft, scenario) || (aircraft.Phases is not { CurrentPhase: { } current } phases))
+        {
+            EndInPhaseLatches(aircraft);
+            return;
+        }
+
+        var speech = new InPhaseSpeech(scenario, airspace, airportLookup);
+        ServiceOwedOrbitAdvisory(aircraft, phases, speech);
+        if (!IsActiveUnheldPhase(current))
+        {
+            return;
+        }
+
+        // The cheap gate: no Class B within the 60 s reach means no entry, and no phase context is built.
+        if (!BravoPathPredictor.AnyBravoWithin(airspace, aircraft, BravoPathPredictor.TriggerLookaheadSeconds))
+        {
+            ExpireUnableToHoldEncounter(aircraft, scenario.ElapsedSeconds, current, crossing: null);
+            return;
+        }
+
+        PhaseContext ctx = phaseContextFor(aircraft);
+        AirspaceBoundaryCrossing? crossing = FindInPhaseBravoEntry(
+            aircraft,
+            airspace,
+            new InPhaseRun(phases, current, ctx, Pending: false, HorizonSeconds: BravoPathPredictor.TriggerLookaheadSeconds)
+        );
+        ExpireUnableToHoldEncounter(aircraft, scenario.ElapsedSeconds, current, crossing);
+        if (crossing is null)
+        {
+            return;
+        }
+
+        if (!current.CanSuspendForBoundaryHold(ctx))
+        {
+            return;
+        }
+
+        double agl = aircraft.Altitude - ctx.FieldElevation;
+        if (agl < GoAroundPhase.NoTurnAgl)
+        {
+            AdviseUnableToHold(aircraft, scenario, crossing.Volume, current, agl);
+            return;
+        }
+
+        EndUnableToHoldEncounter(aircraft);
+        InsertInPhaseHold(aircraft, new InPhaseEntry(phases, current, crossing), speech);
+    }
+
+    /// <summary>What the in-phase step words the orbit advisory and records its request with.</summary>
+    internal readonly record struct InPhaseSpeech(SimScenarioState Scenario, AirspaceDatabase Airspace, Func<string, LatLon?> AirportLookup);
+
+    /// <summary>The running phase list, its current phase, and the Class B entry that holds that phase.</summary>
+    private readonly record struct InPhaseEntry(PhaseList Phases, Phase Current, AirspaceBoundaryCrossing Crossing);
+
+    /// <summary>
+    /// The Class B a controller clearance's cleared path enters uncleared, as the dispatch sees it: the area name, where the
+    /// path crosses in, how many seconds of travel ahead, whether the entry is vertical (from inside the footprint, which the
+    /// in-phase cap owns in solo training), and the phase that path belongs to. Whether the read-back asks for the clearance
+    /// is decided once the dispatch's controller response has run (<see cref="ShouldAskForBravoClearance"/>).
+    /// </summary>
+    public sealed record BravoDispatchAdvisory(string Area, LatLon Reference, double Seconds, bool Vertical, string PhaseName);
+
+    /// <summary>How long a below-400 ft boundary encounter outlasts the last second its Class B entry was projected.</summary>
+    private const double UnableToHoldEncounterGapSeconds = 30.0;
+
+    private static bool IsActiveUnheldPhase(Phase phase) => phase is { Status: PhaseStatus.Active } and not AirspaceBoundaryHoldPhase;
+
+    /// <summary>Whether the aircraft is already inside any volume of the Class B <paramref name="area"/>, its band included.</summary>
+    private static bool IsInsideBravoArea(AircraftState aircraft, AirspaceDatabase airspace, string area) =>
+        airspace.ClassBArea(area).Any(v => v.Contains(aircraft.Position, aircraft.Altitude));
+
+    /// <summary>
+    /// The running phase list, its current phase, the phase context the path is predicted under, how far ahead the path is
+    /// judged, and whether the phase has not started yet: then it is planned by
+    /// <see cref="BravoPathPredictor.PredictPending"/> (no live route or altitude target), else by
+    /// <see cref="BravoPathPredictor.Predict"/> as it runs.
+    /// </summary>
+    private readonly record struct InPhaseRun(PhaseList Phases, Phase Current, PhaseContext Context, bool Pending, double HorizonSeconds);
+
+    /// <summary>
+    /// The Class B entry that would hold the running phase: the phase's predicted path over the run's horizon
+    /// (<see cref="FindPathBravoEntry"/>) enters a Class B through its side (from inside the footprint is a vertical
+    /// entry), and the aircraft is not cleared into it. Whether the phase can be suspended is asked after.
+    /// </summary>
+    private static AirspaceBoundaryCrossing? FindInPhaseBravoEntry(AircraftState aircraft, AirspaceDatabase airspace, InPhaseRun run)
+    {
+        (AirspaceBoundaryCrossing? crossing, bool vertical) = FindPathBravoEntry(aircraft, airspace, run);
+        return vertical ? null : crossing;
+    }
+
+    /// <summary>
+    /// The first entry into an uncleared Class B within the run's horizon (<see cref="InPhaseRun.HorizonSeconds"/>: 60 s from
+    /// the in-phase tick, 600 s from a dispatch) along the phase's predicted path (<see cref="BravoPathPredictor"/>), at the
+    /// path's altitude, with whether it is vertical (from inside the volume's footprint). A phase with no path keeps the
+    /// straight 60 s ray, on which an entry is vertical when the present position is already inside the footprint. Null when
+    /// there is none, or when the aircraft is cleared into it.
+    /// </summary>
+    private static (AirspaceBoundaryCrossing? Crossing, bool Vertical) FindPathBravoEntry(
+        AircraftState aircraft,
+        AirspaceDatabase airspace,
+        InPhaseRun run
+    )
+    {
+        PredictedPath? path = run.Pending
+            ? BravoPathPredictor.PredictPending(aircraft, run.Phases, run.Context, run.HorizonSeconds)
+            : BravoPathPredictor.Predict(aircraft, run.Phases, run.Current, run.Context, run.HorizonSeconds);
+        if (path is null)
+        {
+            AirspaceBoundaryCrossing? ray = airspace.FindFirstProjectedEntry(aircraft, lookaheadSeconds: 60, AirspaceClass.Bravo);
+            if ((ray is null) || EntryGateSatisfied(aircraft, ray.Volume))
+            {
+                return (null, false);
+            }
+
+            return (ray, ray.Volume.ContainsLateral(aircraft.Position));
+        }
+
+        if (
+            (BravoPathPredictor.FirstEntry(path, airspace, marginNm: 0, onlyArea: null) is not { } entry)
+            || EntryGateSatisfied(aircraft, entry.Volume)
+        )
+        {
+            return (null, false);
+        }
+
+        var crossing = new AirspaceBoundaryCrossing
+        {
+            Volume = entry.Volume,
+            Intersection = entry.Point,
+            DistanceNm = entry.AlongNm,
+            LookaheadSeconds = run.HorizonSeconds,
+            TimeToEntrySeconds = entry.Seconds,
+            EntryAltitudeFtMsl = entry.AltitudeFt,
+        };
+        return (crossing, entry.Vertical);
+    }
+
+    /// <summary>
+    /// An RPO session's instructor warning, never a hold, an unable or a pilot line, since in an RPO session the pilot flies
+    /// every command as given and the student must not hear of a bust the RPO may be setting up: the first second an
+    /// airborne VFR aircraft's running phase is seen to enter an uncleared Class B within 60 s along its predicted path
+    /// (<see cref="FindPathBravoEntry"/>, vertical entries included), one amber Warning line
+    /// goes to the RPO terminal through <see cref="AircraftState.PendingWarnings"/>, once per encounter
+    /// (<see cref="AircraftState.InPhaseWarnedArea"/>). The encounter ends the second the entry is no longer seen, a
+    /// clearance into it included, or the aircraft leaves the scope. It writes nothing else on the aircraft, so the
+    /// pilot flies on as commanded. An aircraft already inside a volume of that Class B gets no warning for it. The phase
+    /// context is built only for an airborne VFR aircraft on an Active, unheld phase with a Class B within its 60 s reach
+    /// (<see cref="BravoPathPredictor.AnyBravoWithin"/>).
+    /// </summary>
+    public static void TickRpoPathWarning(
+        AircraftState aircraft,
+        SimScenarioState scenario,
+        AirspaceDatabase airspace,
+        Func<AircraftState, PhaseContext> phaseContextFor
+    )
+    {
+        if (
+            !IsRpoWarningCandidate(aircraft, scenario, airspace)
+            || (aircraft.Phases is not { CurrentPhase: { } current } phases)
+            || !IsActiveUnheldPhase(current)
+        )
+        {
+            aircraft.InPhaseWarnedArea = null;
+            return;
+        }
+
+        (AirspaceBoundaryCrossing? crossing, _) = FindPathBravoEntry(
+            aircraft,
+            airspace,
+            new InPhaseRun(phases, current, phaseContextFor(aircraft), Pending: false, HorizonSeconds: BravoPathPredictor.TriggerLookaheadSeconds)
+        );
+
+        // Already inside a volume of that Class B, the aircraft cannot enter it: nothing to warn of.
+        if ((crossing is null) || IsInsideBravoArea(aircraft, airspace, ImplicitBravoClearance.AreaName(crossing.Volume)))
+        {
+            aircraft.InPhaseWarnedArea = null;
+            return;
+        }
+
+        string area = ImplicitBravoClearance.AreaName(crossing.Volume);
+        if (string.Equals(aircraft.InPhaseWarnedArea, area, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        aircraft.InPhaseWarnedArea = area;
+        int seconds = (int)Math.Round(crossing.TimeToEntrySeconds);
+        aircraft.PendingWarnings.Add(
+            $"{aircraft.Callsign}: {current.Name} path enters the {area} Class B uncleared in {seconds} s (RPO session: no hold)"
+        );
+        LogBoundaryHold(
+            aircraft,
+            "RPO warning: {Phase} path enters the {Area} Class B in {Seconds:F0} s",
+            current.Name,
+            area,
+            crossing.TimeToEntrySeconds
+        );
+    }
+
+    /// <summary>An airborne VFR aircraft in a session that is not solo training, with a Class B within its 60 s reach.</summary>
+    private static bool IsRpoWarningCandidate(AircraftState aircraft, SimScenarioState scenario, AirspaceDatabase airspace) =>
+        !scenario.SoloTrainingMode
+        && !aircraft.IsOnGround
+        && aircraft.FlightPlan.IsVfr
+        && BravoPathPredictor.AnyBravoWithin(airspace, aircraft, BravoPathPredictor.TriggerLookaheadSeconds);
+
+    /// <summary>How soon after a self-release a new hold is logged as a warning: a sign the trigger and the release disagree.</summary>
+    private const double ReHoldWarningSeconds = 30.0;
+
+    /// <summary>
+    /// A hold put in within <see cref="ReHoldWarningSeconds"/> of the last self-release of this aircraft's hold
+    /// (<see cref="AirspaceBoundaryHoldPhase.SelfReleasedAtSeconds"/>) is logged as a warning.
+    /// </summary>
+    private static void WarnOfAQuickReHold(AircraftState aircraft, double nowSeconds, string area)
+    {
+        if ((AirspaceBoundaryHoldPhase.SelfReleasedAtSeconds(aircraft) is not { } releasedAt) || (nowSeconds - releasedAt >= ReHoldWarningSeconds))
+        {
+            return;
+        }
+
+        Log.LogWarning(
+            "[BoundaryHold] {Callsign}: held again {Seconds} s after a self-release at the {Area} Class B",
+            aircraft.Callsign,
+            (int)Math.Round(nowSeconds - releasedAt),
+            area
+        );
+    }
+
+    /// <summary>
+    /// Puts the orbit in front of the running phase at once, whether or not the pilot can speak. The advisory is owed
+    /// (<see cref="AircraftState.InPhaseOrbitAdvisoryOwed"/>) and said now when the pilot is in contact and on the student's
+    /// frequency (<see cref="ServiceOwedOrbitAdvisory"/>); tuned away it orbits silently and says it, with its request, the
+    /// first second it is back; not yet in contact, with its first call.
+    /// </summary>
+    private static void InsertInPhaseHold(AircraftState aircraft, InPhaseEntry entry, InPhaseSpeech speech)
+    {
+        LatLon reference = ResolveReference(entry.Crossing, speech.AirportLookup);
+        AirspaceBoundaryHoldPhase hold = BuildBoundaryHold(aircraft, entry.Crossing, reference, AirspaceHoldMode.Orbit, levelOffCeiling: null);
+        entry.Phases.InsertHoldInFront(hold);
+        WarnOfAQuickReHold(aircraft, speech.Scenario.ElapsedSeconds, hold.Ident);
+        bool tunedAway = aircraft.IsTunedAwayFrom(speech.Scenario.StudentPosition);
+        LogBoundaryHold(
+            aircraft,
+            "orbit {Direction} inserted in front of {Phase} for the {Area} Class B (tuned away: {TunedAway})",
+            hold.OrbitDirection,
+            entry.Current.Name,
+            hold.Ident,
+            tunedAway
+        );
+        aircraft.InPhaseOrbitAdvisoryOwed = hold.Ident;
+        ServiceOwedOrbitAdvisory(aircraft, entry.Phases, speech);
+    }
+
+    /// <summary>
+    /// Says an owed orbit advisory (<see cref="AircraftState.InPhaseOrbitAdvisoryOwed"/>) the first second the pilot is in
+    /// contact and on the student's frequency, whatever else is queued or open (<see cref="SayOrbitAdvisory"/>). Dropped
+    /// unsaid once the orbit in front of the phase is over.
+    /// </summary>
+    private static void ServiceOwedOrbitAdvisory(AircraftState aircraft, PhaseList phases, InPhaseSpeech speech)
+    {
+        if (aircraft.InPhaseOrbitAdvisoryOwed is not { } area)
+        {
+            return;
+        }
+
+        if ((phases.CurrentPhase is not AirspaceBoundaryHoldPhase hold) || (phases.HeldPhase is null))
+        {
+            aircraft.InPhaseOrbitAdvisoryOwed = null;
+            LogBoundaryHold(aircraft, "orbit advisory for the {Area} Class B dropped unsaid, the orbit is over", area);
+            return;
+        }
+
+        if (!aircraft.HasMadeInitialContact || aircraft.IsTunedAwayFrom(speech.Scenario.StudentPosition))
+        {
+            return;
+        }
+
+        aircraft.InPhaseOrbitAdvisoryOwed = null;
+        SayOrbitAdvisory(aircraft, hold, speech);
+    }
+
+    /// <summary>
+    /// Queues the orbit advisory: "that'll take us into the bravo; we'll orbit left here, request bravo clearance." It goes
+    /// behind whatever is queued. Not told to remain outside, a queued repeat of the open request gives up its place to it,
+    /// and the pilot's Class B request is recorded as <see cref="TryRequestBravoClearance"/> records it, so CLBRV or RMOB
+    /// answer it and the tracker repeats it; it replaces any other open request, and an open request for this same Class B
+    /// is kept as it stands and its request clause dropped (no repeat of "request bravo clearance", whoever recorded it).
+    /// With the clause dropped, or under RMOB where it asks nothing and records no request, it replaces no queued line and
+    /// goes behind the open request's queued repeat or unspoken first call, which still asks for the clearance.
+    /// </summary>
+    private static void SayOrbitAdvisory(AircraftState aircraft, AirspaceBoundaryHoldPhase hold, InPhaseSpeech speech)
+    {
+        string area = hold.Ident;
+        bool remainOutside = aircraft.IsRemainOutsideBravo(area);
+        bool requestClearance = !remainOutside && !IsOpenBravoRequestFor(aircraft, area);
+        PilotSpeechText line = PilotResponder.BuildBravoOrbitAdvisory(aircraft, hold.OrbitDirection, requestClearance);
+        if (requestClearance)
+        {
+            QueueInPlaceOfARepeat(aircraft, line);
+        }
+        else
+        {
+            PilotResponder.QueueSoloPilotTransmission(aircraft, line, PilotTransmissionKind.Proactive, initialContact: false);
+        }
+
+        LogBoundaryHold(aircraft, "said the orbit advisory for the {Area} Class B (remain outside: {RemainOutside})", area, remainOutside);
+        RecordBravoRequestFromAdvisory(aircraft, area, hold.ReferencePosition, speech);
+    }
+
+    /// <summary>
+    /// The Class B entry a controller clearance's cleared path would take an unprotected aircraft into, judged at dispatch:
+    /// the first entry, along <see cref="BravoPathPredictor.ReleaseHorizonSeconds"/> of travel (the straight 60 s ray for a
+    /// phase with no path source), into a Class B the aircraft is not cleared into. The phase is planned as it runs when it has
+    /// started (<see cref="BravoPathPredictor.Predict"/>) and as it will start when it has not
+    /// (<see cref="BravoPathPredictor.PredictPending"/>). It returns null unless the aircraft is airborne and VFR, a landing
+    /// clearance applies now, the phase list has a current phase that is not the pilot's own hold, and a Class B is inside the
+    /// path's reach (<see cref="IsDispatchAdvisoryCandidate"/>); and then also for an aircraft already inside a volume of that
+    /// Class B (it cannot enter it) and — with <paramref name="includeVerticalEntries"/> false — for a vertical entry, which
+    /// the in-phase cap owns. The RPO warning passes true: no cap runs there. Whether the read-back asks for the clearance
+    /// is decided once the dispatch's controller response has run (<see cref="ShouldAskForBravoClearance"/>).
+    /// </summary>
+    public static BravoDispatchAdvisory? FindDispatchBravoAdvisory(
+        AircraftState aircraft,
+        CompoundCommand compound,
+        AirspaceDatabase airspace,
+        bool includeVerticalEntries,
+        Func<AircraftState, PhaseContext> phaseContextFor
+    )
+    {
+        if (!IsDispatchAdvisoryCandidate(aircraft, compound, airspace) || (aircraft.Phases is not { CurrentPhase: { } current } phases))
+        {
+            return null;
+        }
+
+        (AirspaceBoundaryCrossing? crossing, bool vertical) = FindPathBravoEntry(
+            aircraft,
+            airspace,
+            new InPhaseRun(
+                phases,
+                current,
+                phaseContextFor(aircraft),
+                Pending: current.Status == PhaseStatus.Pending,
+                HorizonSeconds: BravoPathPredictor.ReleaseHorizonSeconds
+            )
+        );
+        if ((crossing is null) || (vertical && !includeVerticalEntries))
+        {
+            return null;
+        }
+
+        string area = ImplicitBravoClearance.AreaName(crossing.Volume);
+        if (IsInsideBravoArea(aircraft, airspace, area))
+        {
+            return null;
+        }
+
+        return new BravoDispatchAdvisory(area, crossing.Intersection, crossing.TimeToEntrySeconds, vertical, current.Name);
+    }
+
+    /// <summary>
+    /// Whether the read-back of a cleared path into <paramref name="area"/>'s Class B asks for the clearance: not told to
+    /// remain outside it, and no request for that Class B standing — judged after the dispatch's controller response has
+    /// closed or kept the previous request, so what the pilot says and what the tracker records agree.
+    /// </summary>
+    internal static bool ShouldAskForBravoClearance(AircraftState aircraft, string area) =>
+        !aircraft.IsRemainOutsideBravo(area) && !IsOpenBravoRequestFor(aircraft, area);
+
+    /// <summary>
+    /// Whether a dispatch can draw the Class B advisory at all: an airborne VFR aircraft, a phase list with a current phase
+    /// that is not the pilot's own hold, an immediately applied command of <paramref name="compound"/> that ends in a landing
+    /// (<see cref="ImplicitBravoClearance.IsLandingClearanceCommand"/>), and a Class B within the whole path's reach
+    /// (<see cref="BravoPathPredictor.AnyBravoWithin"/>) — so no phase context is built for nothing.
+    /// </summary>
+    private static bool IsDispatchAdvisoryCandidate(AircraftState aircraft, CompoundCommand compound, AirspaceDatabase airspace) =>
+        !aircraft.IsOnGround
+        && aircraft.FlightPlan.IsVfr
+        && (aircraft.Phases is { IsComplete: false, CurrentPhase: { } current })
+        && (current is not AirspaceBoundaryHoldPhase)
+        && (SoloTrainingEvaluator.EnumerateImmediatelyAppliedCommands(compound).Any(ImplicitBravoClearance.IsLandingClearanceCommand))
+        && (BravoPathPredictor.AnyBravoWithin(airspace, aircraft, BravoPathPredictor.ReleaseHorizonSeconds));
+
+    /// <summary>
+    /// Records the Class B request an advisory just voiced, as <see cref="TryRequestBravoClearance"/> records it
+    /// (<see cref="PilotResponder.BuildBravoClearanceRequest"/> is the recorded line, so the tracker's re-ask asks for the
+    /// clearance again): an open request for the same Class B is kept as it stands, a new one replaces whatever other
+    /// request stands, and a pilot told to remain outside that Class B asks for nothing.
+    /// </summary>
+    internal static void RecordBravoRequestFromAdvisory(AircraftState aircraft, string area, LatLon reference, InPhaseSpeech speech)
+    {
+        if (aircraft.IsRemainOutsideBravo(area) || IsOpenBravoRequestFor(aircraft, area))
+        {
+            return;
+        }
+
+        BravoClearanceWording wording = ImplicitBravoClearance.WordingFor(aircraft, area, speech.Airspace, speech.AirportLookup);
+        PilotPendingRequest request = PilotRequestTracker.RecordRequest(
+            aircraft,
+            PilotPendingRequestKind.AirspaceEntry,
+            speech.Scenario.ElapsedSeconds,
+            PilotResponder.BuildBravoClearanceRequest(aircraft, wording),
+            PilotRequestContext.Airspace(AirspaceClass.Bravo, area, reference)
+        );
+        request.BravoWording = wording;
+    }
+
+    /// <summary>
+    /// The instructor's warning that a clearance just issued takes an RPO session's aircraft into an uncleared Class B
+    /// (<see cref="FindDispatchBravoAdvisory"/> with vertical entries kept): one amber line on the aircraft and nothing
+    /// else, since there the pilot flies every command as given (RPO session: no hold). The warning latches
+    /// (<see cref="AircraftState.InPhaseWarnedArea"/>) only when the entry is inside the in-phase lookahead, so the tick
+    /// warns again once a farther entry comes inside it; an encounter the tick already warned of is not warned twice.
+    /// </summary>
+    public static void WarnRpoAtDispatch(AircraftState aircraft, BravoDispatchAdvisory advisory)
+    {
+        if (string.Equals(aircraft.InPhaseWarnedArea, advisory.Area, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        int seconds = (int)Math.Round(advisory.Seconds);
+        string phase = advisory.PhaseName;
+        string area = advisory.Area;
+        aircraft.PendingWarnings.Add(
+            $"{aircraft.Callsign}: {phase} cleared path enters the {area} Class B uncleared in {seconds} s (RPO session: no hold)"
+        );
+        if (advisory.Seconds <= BravoPathPredictor.TriggerLookaheadSeconds)
+        {
+            aircraft.InPhaseWarnedArea = area;
+        }
+    }
+
+    /// <summary>Queues <paramref name="line"/>, in the place of a queued repeat of the open request when there is one.</summary>
+    private static void QueueInPlaceOfARepeat(AircraftState aircraft, PilotSpeechText line)
+    {
+        int repeat = IndexOfQueuedRequestRepeat(aircraft);
+        PilotResponder.QueueSoloPilotTransmission(aircraft, line, PilotTransmissionKind.Proactive, initialContact: false);
+        if (repeat < 0)
+        {
+            return;
+        }
+
+        List<PilotTransmission> queue = aircraft.PendingPilotTransmissions;
+        queue[repeat] = queue[^1];
+        queue.RemoveAt(queue.Count - 1);
+    }
+
+    /// <summary>The index of a queued line that repeats the open request's last line, or -1.</summary>
+    private static int IndexOfQueuedRequestRepeat(AircraftState aircraft)
+    {
+        if (aircraft.PendingPilotRequest is not { IsOpen: true } open)
+        {
+            return -1;
+        }
+
+        List<PilotTransmission> queue = aircraft.PendingPilotTransmissions;
+        for (int i = 0; i < queue.Count; i++)
+        {
+            // An initial call is never a repeat: a Class B check-in recorded as the open request keeps its place and goes first.
+            if (
+                (queue[i].Kind == PilotTransmissionKind.Proactive)
+                && !queue[i].IsInitialContact
+                && string.Equals(queue[i].Text, open.LastPilotLine, StringComparison.Ordinal)
+            )
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Whether the open request is the pilot's airspace-entry request for the Class B <paramref name="area"/>.</summary>
+    private static bool IsOpenBravoRequestFor(AircraftState aircraft, string area) =>
+        (aircraft.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.AirspaceEntry } open)
+        && (open.AirspaceClass == nameof(AirspaceClass.Bravo))
+        && string.Equals(open.AirspaceIdent, area, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Below <see cref="GoAroundPhase.NoTurnAgl"/> AGL the pilot does not orbit: it says "unable to hold, continuing." once per
+    /// boundary encounter (<see cref="AircraftState.InPhaseHoldUnableArea"/>) and flies on under the altitude cap. A Class B
+    /// surface area starts at the surface, so near it below 400 ft the pilot flies into it uncleared: the owner's accepted
+    /// trade-off for not turning that low. When it cannot speak this second it says it the first second it can.
+    /// </summary>
+    private static void AdviseUnableToHold(AircraftState aircraft, SimScenarioState scenario, AirspaceVolume volume, Phase current, double agl)
+    {
+        string area = ImplicitBravoClearance.AreaName(volume);
+        if (string.Equals(aircraft.InPhaseHoldUnableArea, area, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        LogBoundaryHold(aircraft, "no orbit for the {Area} Class B at {Agl:F0} ft AGL", area, agl);
+        if (!CanRequestBravoClearance(aircraft, scenario.StudentPosition))
+        {
+            LogBoundaryHold(aircraft, "unable to hold waits, the pilot cannot speak this second");
+            return;
+        }
+
+        PilotResponder.QueueSoloPilotTransmission(
+            aircraft,
+            PilotResponder.BuildUnableToHold(aircraft),
+            PilotTransmissionKind.Proactive,
+            initialContact: false
+        );
+        aircraft.InPhaseHoldUnableArea = area;
+        aircraft.InPhaseHoldUnableSeenAtSeconds = scenario.ElapsedSeconds;
+        aircraft.InPhaseHoldUnablePhase = current.Name;
+        LogBoundaryHold(aircraft, "said unable to hold for the {Area} Class B", area);
+    }
+
+    /// <summary>
+    /// Ends the below-400 ft encounter the pilot said "unable to hold" for once it is over
+    /// (<see cref="IsUnableEncounterOver"/>); while the entry is projected, keeps its last-seen second.
+    /// </summary>
+    private static void ExpireUnableToHoldEncounter(AircraftState aircraft, double nowSeconds, Phase current, AirspaceBoundaryCrossing? crossing)
+    {
+        if (aircraft.InPhaseHoldUnableArea is not { } area)
+        {
+            return;
+        }
+
+        bool projected =
+            (crossing is not null) && string.Equals(ImplicitBravoClearance.AreaName(crossing.Volume), area, StringComparison.OrdinalIgnoreCase);
+        if (IsUnableEncounterOver(aircraft, area, current, projected, nowSeconds))
+        {
+            EndUnableToHoldEncounter(aircraft);
+            LogBoundaryHold(aircraft, "unable-to-hold encounter with the {Area} Class B over", area);
+        }
+        else if (projected)
+        {
+            aircraft.InPhaseHoldUnableSeenAtSeconds = nowSeconds;
+        }
+    }
+
+    /// <summary>
+    /// Whether the below-400 ft encounter with the Class B <paramref name="area"/> is over: a clearance into it is held, the
+    /// current phase is another, or <see cref="UnableToHoldEncounterGapSeconds"/> have passed with no projected entry into
+    /// it (<paramref name="projected"/>). A ray that drops out briefly does not end it.
+    /// </summary>
+    private static bool IsUnableEncounterOver(AircraftState aircraft, string area, Phase current, bool projected, double nowSeconds)
+    {
+        double seenAt = aircraft.InPhaseHoldUnableSeenAtSeconds ?? nowSeconds;
+        return aircraft.IsClearedIntoBravo(area)
+            || !string.Equals(aircraft.InPhaseHoldUnablePhase, current.Name, StringComparison.Ordinal)
+            || (!projected && ((nowSeconds - seenAt) >= UnableToHoldEncounterGapSeconds));
+    }
+
+    /// <summary>
+    /// A debug line of the in-phase boundary step: the aircraft's callsign, then <paramref name="template"/> with its
+    /// <paramref name="args"/> in the structured-logging form, built only when debug logging is on.
+    /// </summary>
+    [SuppressMessage(
+        "Usage",
+        "CA2254:Template should be a static expression",
+        Justification = "Every caller passes a constant template, so each call site's template stays fixed behind the constant prefix"
+    )]
+    private static void LogBoundaryHold(AircraftState aircraft, string template, params object?[] args)
+    {
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("[BoundaryHold] {Callsign}: " + template, [aircraft.Callsign, .. args]);
+        }
+    }
+
+    /// <summary>Ends a below-400 ft boundary encounter: the next one draws its own "unable to hold".</summary>
+    private static void EndUnableToHoldEncounter(AircraftState aircraft)
+    {
+        aircraft.InPhaseHoldUnableArea = null;
+        aircraft.InPhaseHoldUnableSeenAtSeconds = null;
+        aircraft.InPhaseHoldUnablePhase = null;
+    }
+
+    /// <summary>Out of the in-phase scope: the below-400 ft encounter is over and an owed orbit advisory is dropped.</summary>
+    private static void EndInPhaseLatches(AircraftState aircraft)
+    {
+        EndUnableToHoldEncounter(aircraft);
+        aircraft.InPhaseOrbitAdvisoryOwed = null;
+        aircraft.InPhaseWarnedArea = null;
+    }
+
+    private static bool IsUnderOwnBravoCap(AircraftState aircraft, AirspaceVolume volume) =>
+        (volume.Class == AirspaceClass.Bravo)
+        && (aircraft.BravoCap is { } cap)
+        && string.Equals(cap.AreaName, AirspaceDatabase.ClassBAreaName(volume), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The pilot's own cap beneath a Class B shelf while a phase runs, solo training only: an RPO session flies every
+    /// command as given, and a cap standing when the session stops being solo is released on its next step. An uncleared
+    /// VFR aircraft in scope (<see cref="BravoCapScope.Applies"/>) under a shelf, or entering one within
+    /// <see cref="BravoCapScope.LookaheadSeconds"/>, gets <see cref="AircraftState.BravoCap"/>, which caps the ceiling at the
+    /// level the free-flight level-off uses, lowered under a lower shelf of the same Class B ahead. A controller altitude
+    /// command ends the cap (<see cref="AircraftState.NoteControllerAltitudeCommand"/>) and it is judged afresh here; one
+    /// that still reaches the shelf draws one unable per command (AIM 5-5-6.a.3; AIM 4-4-1.b; 7110.65 §7-9-2 NOTE 1). The
+    /// cap ends on a Class B clearance, laterally clear of the Class B, IFR or on the ground.
+    /// </summary>
+    public static void TickBravoCap(AircraftState aircraft, SimScenarioState scenario, AirspaceDatabase airspace)
+    {
+        if (!scenario.SoloTrainingMode)
+        {
+            ReleaseBravoCap(aircraft, "the session is no longer solo training");
+            return;
+        }
+
+        if (aircraft.BravoCap is { } cap)
+        {
+            if (aircraft.Targets.AltitudeCeiling == cap.Ceiling)
+            {
+                TickStandingBravoCap(aircraft, cap, scenario, airspace);
+                return;
+            }
+
+            if (Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug(
+                    "{Callsign}: Class B cap {Cap} under {Area} replaced by a phase's own ceiling {Ceiling}, re-judged",
+                    aircraft.Callsign,
+                    cap.CapFtMsl,
+                    cap.AreaName,
+                    aircraft.Targets.AltitudeCeiling
+                );
+            }
+
+            aircraft.DropBravoCap();
+        }
+
+        TryStartBravoCap(aircraft, scenario, airspace);
+    }
+
+    private static void TickStandingBravoCap(AircraftState aircraft, BravoCap cap, SimScenarioState scenario, AirspaceDatabase airspace)
+    {
+        if (BravoCapScope.ReleaseReason(aircraft, cap, airspace) is { } reason)
+        {
+            ReleaseBravoCap(aircraft, reason);
+            return;
+        }
+
+        TryLowerBravoCap(aircraft, cap, scenario, airspace);
+    }
+
+    private static void ReleaseBravoCap(AircraftState aircraft, string reason)
+    {
+        if (aircraft.BravoCap is not { } cap)
+        {
+            return;
+        }
+
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("{Callsign}: Class B cap {Cap} under {Area} released, {Reason}", aircraft.Callsign, cap.CapFtMsl, cap.AreaName, reason);
+        }
+
+        aircraft.ReleaseBravoCap();
+    }
+
+    /// <summary>
+    /// Lowers a standing cap (never raises it) when the aircraft is under, or within the look-ahead reaches, a lower shelf
+    /// of the same Class B: the pilot descends beneath the lower shelf rather than fly into it. Only a shelf whose floor is
+    /// below the floor of the cap's own shelf counts, so a course swing never re-judges the cap under its own shelf.
+    /// </summary>
+    private static void TryLowerBravoCap(AircraftState aircraft, BravoCap cap, SimScenarioState scenario, AirspaceDatabase airspace)
+    {
+        if (airspace.FindById(cap.VolumeId) is not { } own)
+        {
+            return;
+        }
+
+        AirspaceVolume? lowest = null;
+        int lowestCap = cap.CapFtMsl;
+        foreach (AirspaceVolume volume in BravoCapScope.ShelvesAlongTrack(aircraft, cap.AreaName, airspace))
+        {
+            if ((volume.LowerFtMsl < own.LowerFtMsl) && (ResolveBravoCapFt(aircraft, volume, scenario) is { } capFt) && (capFt < lowestCap))
+            {
+                lowest = volume;
+                lowestCap = capFt;
+            }
+        }
+
+        if (lowest is null)
+        {
+            return;
+        }
+
+        aircraft.StartBravoCap(cap with { VolumeId = lowest.Id, CapFtMsl = lowestCap });
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "{Callsign}: Class B cap lowered from {Old} to {New} under the lower shelf {Volume} (floor {Floor})",
+                aircraft.Callsign,
+                cap.CapFtMsl,
+                lowestCap,
+                lowest.Id,
+                lowest.LowerFtMsl
+            );
+        }
+    }
+
+    /// <summary>
+    /// The cap beneath <paramref name="volume"/>: the free-flight level-off's level, but never below a controller-assigned
+    /// altitude that is itself below the floor (a "maintain 3,500" under a 4,000 floor is flown at 3,500). Null under a
+    /// surface area, where there is no flyable airspace beneath.
+    /// </summary>
+    private static int? ResolveBravoCapFt(AircraftState aircraft, AirspaceVolume volume, SimScenarioState scenario)
+    {
+        if (ResolveLevelOffCeiling(aircraft, volume, scenario.MagneticModelDateUtc) is not { } levelOff)
+        {
+            return null;
+        }
+
+        return ((aircraft.Targets.AssignedAltitude is { } assigned) && (assigned < volume.LowerFtMsl) && (assigned > levelOff))
+            ? (int)assigned
+            : levelOff;
+    }
+
+    private static void TryStartBravoCap(AircraftState aircraft, SimScenarioState scenario, AirspaceDatabase airspace)
+    {
+        if (!BravoCapScope.Applies(aircraft, airspace) || (BravoCapScope.FindCappingVolume(aircraft, airspace) is not { } volume))
+        {
+            return;
+        }
+
+        if (ResolveBravoCapFt(aircraft, volume, scenario) is not { } capFt)
+        {
+            return;
+        }
+
+        int? unable = BravoCapScope.ConflictingAssignment(aircraft, volume);
+        var cap = new BravoCap(
+            AirspaceDatabase.ClassBAreaName(volume),
+            volume.Id,
+            capFt,
+            aircraft.Targets.AltitudeCeiling,
+            aircraft.Targets.TargetAltitude
+        );
+        aircraft.StartBravoCap(cap);
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "{Callsign}: Class B cap set at {Ceiling} under {Area} (floor {Floor}, phase {Phase}, unable {Unable})",
+                aircraft.Callsign,
+                cap.Ceiling,
+                cap.AreaName,
+                volume.LowerFtMsl,
+                aircraft.Phases?.CurrentPhase?.Name,
+                unable
+            );
+        }
+
+        // Once per controller command: a cap released and started again (a touch-and-go, a brief lateral clear) does not
+        // advise again for a command already answered.
+        if ((unable is { } assigned) && aircraft.IsAirspaceUnableDue)
+        {
+            PilotSpeechText line = PilotResponder.BuildUnableAirspaceAltitude(aircraft, assigned, capFt, "bravo");
+            PilotResponder.QueueSoloPilotTransmission(aircraft, line, PilotTransmissionKind.Readback, initialContact: false);
+            aircraft.MarkAirspaceUnableAdvised();
+        }
     }
 
     /// <summary>
@@ -1270,6 +2123,54 @@ public static class PilotProactive
     }
 
     /// <summary>
+    /// The one "{callsign}, any estimate on the bravo?" of a pilot told to remain outside a Class B it was waiting on,
+    /// once its ask is due (<see cref="ImplicitBravoClearance.ApplyRemainOutside"/>). It is recorded as an open
+    /// airspace-entry request for that Class B, so the controller can answer it: a second <c>RMOB</c> denies it, a
+    /// <c>CLBRV</c> clears the aircraft in, and the tracker repeats it once if it goes unanswered. Like the Class B request,
+    /// it waits for the pilot to be free to call the student; on the ground it waits. A pilot sent to another frequency
+    /// drops the ask and keeps the instruction (AIM 4-4-10.a).
+    /// </summary>
+    public static void TickRemainOutsideBravoAsk(AircraftState aircraft, SimScenarioState scenario, Func<string, LatLon?> airportLookup)
+    {
+        if ((aircraft.RemainOutsideBravo is not { AskDueSeconds: { } due } remain) || aircraft.IsOnGround)
+        {
+            return;
+        }
+
+        if (aircraft.IsTunedAwayFrom(scenario.StudentPosition))
+        {
+            if (Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug("{Callsign}: off the frequency, the RMOB ask for {Ident} is cancelled", aircraft.Callsign, remain.Ident);
+            }
+
+            aircraft.CancelRemainOutsideAsk();
+            return;
+        }
+
+        if ((scenario.ElapsedSeconds < due) || !CanRequestBravoClearance(aircraft, scenario.StudentPosition))
+        {
+            return;
+        }
+
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("{Callsign}: asks for an estimate on {Ident} under RMOB", aircraft.Callsign, remain.Ident);
+        }
+
+        PilotSpeechText line = PilotResponder.BuildBravoEstimateAsk(aircraft);
+        PilotResponder.QueueSoloPilotTransmission(aircraft, line, PilotTransmissionKind.Proactive, initialContact: false);
+        PilotRequestTracker.RecordRequest(
+            aircraft,
+            PilotPendingRequestKind.AirspaceEntry,
+            scenario.ElapsedSeconds,
+            line,
+            PilotRequestContext.Airspace(AirspaceClass.Bravo, remain.Ident, airportLookup(remain.Ident) ?? aircraft.Position)
+        );
+        aircraft.MarkRemainOutsideAskVoiced();
+    }
+
+    /// <summary>
     /// Whether an entry into the Class B named <paramref name="ident"/> is projected within
     /// <see cref="ImplicitBravoClearance.EntryLookaheadSeconds"/>, whatever other Class B the track crosses first.
     /// </summary>
@@ -1283,17 +2184,39 @@ public static class PilotProactive
 
     /// <summary>
     /// The pilot is free to call the student for a Class B clearance: in contact with the student and not sent to another
-    /// frequency, nothing queued to say, and no request open that holds its calls back. Whether it already holds the
-    /// clearance into the Class B ahead is asked of that Class B (<see cref="TryRequestBravoClearance"/>).
+    /// frequency, nothing queued to say, and no request open that holds its calls back. An unanswered initial call does not
+    /// hold it back: the Class B call replaces it (<see cref="PilotRequestTracker.RecordRequest"/>) and is itself a new call
+    /// to the student. Whether it already holds the clearance into the Class B ahead is asked of that Class B
+    /// (<see cref="TryRequestBravoClearance"/>).
     /// </summary>
     private static bool CanRequestBravoClearance(AircraftState aircraft, TrackOwner? studentPosition) =>
         aircraft.HasMadeInitialContact
         && !aircraft.IsTunedAwayFrom(studentPosition)
         && (aircraft.PendingPilotTransmissions.Count == 0)
-        && (aircraft.PendingPilotRequest is not { BlocksOtherCalls: true });
+        && (aircraft.PendingPilotRequest is not { BlocksOtherCalls: true, Kind: not PilotPendingRequestKind.InitialContact });
 
     private static LatLon ResolveReference(AirspaceBoundaryCrossing crossing, Func<string, LatLon?> airportLookup) =>
         airportLookup(crossing.Volume.Ident) ?? airportLookup(crossing.Volume.IcaoId) ?? crossing.Intersection;
+
+    /// <summary>
+    /// The Class B entry a VFR pilot asks for, or null: the first Class B entry projected along the present track within
+    /// <paramref name="lookaheadSeconds"/>, entered through its side (a climb into a shelf from beneath it is not asked
+    /// for), into a Class B the pilot is not cleared into. A pilot cleared into one Class B still asks for a different one
+    /// ahead; one told to remain outside a Class B does not ask for it again: its one ask is scheduled
+    /// (<see cref="TickRemainOutsideBravoAsk"/>). The Class B request (<see cref="TryRequestBravoClearance"/>) and the
+    /// airborne check-in (<see cref="PilotResponder.CheckInBravoEntry"/>) each pass their own lookahead.
+    /// </summary>
+    internal static AirspaceBoundaryCrossing? FindRequestableBravoEntry(AircraftState aircraft, AirspaceDatabase airspace, double lookaheadSeconds)
+    {
+        AirspaceBoundaryCrossing? crossing = airspace.FindFirstProjectedEntry(aircraft, lookaheadSeconds, AirspaceClass.Bravo);
+        if ((crossing is null) || crossing.Volume.ContainsLateral(aircraft.Position))
+        {
+            return null;
+        }
+
+        string area = ImplicitBravoClearance.AreaName(crossing.Volume);
+        return (aircraft.IsClearedIntoBravo(area) || aircraft.IsRemainOutsideBravo(area)) ? null : crossing;
+    }
 
     /// <summary>
     /// The pilot calls for a Class B clearance ahead of the boundary (7110.65 §7-9-2.a; AIM 3-2-3) when the track
@@ -1316,17 +2239,7 @@ public static class PilotProactive
             return;
         }
 
-        AirspaceBoundaryCrossing? crossing = airspace.FindFirstProjectedEntry(
-            aircraft,
-            ImplicitBravoClearance.EntryLookaheadSeconds,
-            AirspaceClass.Bravo
-        );
-        // A pilot cleared into one Class B still asks for a different one ahead.
-        if (
-            (crossing is null)
-            || crossing.Volume.ContainsLateral(aircraft.Position)
-            || aircraft.IsClearedIntoBravo(ImplicitBravoClearance.AreaName(crossing.Volume))
-        )
+        if (FindRequestableBravoEntry(aircraft, airspace, ImplicitBravoClearance.EntryLookaheadSeconds) is not { } crossing)
         {
             return;
         }
@@ -1360,9 +2273,20 @@ public static class PilotProactive
             return;
         }
 
-        string airspaceName = volume.Class == AirspaceClass.Bravo ? "bravo" : "charlie";
-        PilotSpeechText line = PilotResponder.BuildUnableAirspaceAltitude(aircraft, (int)assigned, ceiling, airspaceName);
+        // Under a Class B shelf the unable is once per controller command, shared with the in-phase cap that may take this
+        // level-off over (AircraftState.AirspaceUnableAdvisedCommand).
+        bool bravo = volume.Class == AirspaceClass.Bravo;
+        if (bravo && !aircraft.IsAirspaceUnableDue)
+        {
+            return;
+        }
+
+        PilotSpeechText line = PilotResponder.BuildUnableAirspaceAltitude(aircraft, (int)assigned, ceiling, bravo ? "bravo" : "charlie");
         PilotResponder.QueueSoloPilotTransmission(aircraft, line, PilotTransmissionKind.Readback, initialContact: false);
+        if (bravo)
+        {
+            aircraft.MarkAirspaceUnableAdvised();
+        }
     }
 
     /// <summary>

@@ -87,14 +87,30 @@ public sealed class PatternEntryPhase : Phase
     public override string Name => "Pattern Entry";
     public override bool ManagesSpeed => true;
 
+    /// <inheritdoc/>
+    public override bool CanSuspendForBoundaryHold(PhaseContext ctx) => true;
+
+    /// <summary>
+    /// In place: the entry flies to fixed points, so it carries on from wherever the orbit left the aircraft. A second
+    /// <see cref="OnStart"/> would rebuild the route and repeat the initial call.
+    /// </summary>
+    public override HoldResume ResumeAfterBoundaryHold(PhaseContext ctx) => HoldResume.InPlace;
+
     public override void OnStart(PhaseContext ctx)
     {
         ctx.Targets.NavigationRoute.Clear();
 
         if (LeadInLat is not null && LeadInLon is not null)
         {
+            // The lead-in shapes the turn onto the leg being joined, so it is always flown fly-by, however sharp the
+            // heading change it asks for.
             ctx.Targets.NavigationRoute.Add(
-                new NavigationTarget { Position = new LatLon(LeadInLat.Value, LeadInLon.Value), Name = LeadInTargetName }
+                new NavigationTarget
+                {
+                    Position = new LatLon(LeadInLat.Value, LeadInLon.Value),
+                    Name = LeadInTargetName,
+                    ForceFlyBy = true,
+                }
             );
         }
 

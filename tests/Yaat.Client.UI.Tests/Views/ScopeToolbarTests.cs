@@ -20,6 +20,7 @@ using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Prefs;
 using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Client.Views.Scope.Toolbar;
+using Yaat.Client.Views.Scope.Toolbar.Eram;
 
 namespace Yaat.Client.UI.Tests.Views;
 
@@ -44,6 +45,7 @@ public class ScopeToolbarTests
     )
     {
         MainViewModel main = await ScopeTestFixture.MainAsync();
+        main.PickScopeProfileByHand(ScopeProfileKind.Mixed);
         beforeScope(main);
         var scope = new ScopeViewModel(main, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot);
         main.OpenScope = scope;
@@ -158,20 +160,17 @@ public class ScopeToolbarTests
     }
 
     [AvaloniaFact]
-    public async Task TheBar_ReplacesTheMenu_AndShowsTemplateAndRange()
+    public async Task TheBar_ReplacesTheMenu_AndShowsRange()
     {
         (_, _, ScopeWindow window) = await OpenAsync();
         try
         {
             Assert.Empty(window.GetLogicalDescendants().OfType<Menu>());
-            Button template = ButtonOf(window, ScopeButtonId.Template);
             Button range = ButtonOf(window, ScopeButtonId.Range);
-            Assert.Equal("TEMPLATE ▸", DrawnText(template));
             Assert.Equal("RANGE 40", DrawnText(range));
             Run value = ((TextBlock)range.Content!).Inlines!.OfType<Run>().Last();
             Assert.Equal("40", value.Text);
             Assert.Equal(FontWeight.Bold, value.FontWeight);
-            Assert.Equal("TEMPLATE", Label(template));
             Assert.Equal("RANGE 40", Label(range));
             Assert.Empty(TrayButtons(window));
         }
@@ -182,7 +181,7 @@ public class ScopeToolbarTests
     }
 
     [AvaloniaFact]
-    public async Task ProfileMenu_ShowsTheProfile_AndPickingEramSwitchesAndLightsIt()
+    public async Task ProfileMenu_ShowsTheProfile_AndPickingEramSwitchesToTheEramBar()
     {
         (MainViewModel main, ScopeViewModel scope, ScopeWindow window) = await OpenAsync();
         try
@@ -193,18 +192,36 @@ public class ScopeToolbarTests
             Assert.Equal("MIXED", scope.SpinnerValue(ScopeToolbarButtons.Find(ScopeButtonId.Profile)!));
 
             Click(profile);
-            Assert.Equal(["STARS", "ERAM", "MIXED"], TrayButtons(window).Select(DrawnText));
+            Assert.Equal(["STARS", "ERAM", "MIXED", "EUROSCOPE"], TrayButtons(window).Select(DrawnText));
             Assert.Contains("active", ButtonOf(window, ScopeButtonId.ProfileMixed).Classes);
 
             Click(ButtonOf(window, ScopeButtonId.ProfileEram));
 
             Assert.Equal(ScopeProfileKind.Eram, main.ScopeProfile);
             Assert.Equal("Radar profile ERAM", main.StatusText);
-            Assert.Empty(TrayButtons(window));
-            Assert.Equal("ERAM", ((TextBlock)ButtonOf(window, ScopeButtonId.Profile).Content!).Inlines!.OfType<Run>().Last().Text);
+            Assert.Single(window.GetVisualDescendants().OfType<EramBar>());
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ProfileMenu_OffersEuroScope_AndPickingItShowsTheEuroScopeLook()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeWindow window) = await OpenAsync();
+        try
+        {
             Click(ButtonOf(window, ScopeButtonId.Profile));
-            Assert.Contains("active", ButtonOf(window, ScopeButtonId.ProfileEram).Classes);
-            Assert.DoesNotContain("active", ButtonOf(window, ScopeButtonId.ProfileMixed).Classes);
+            Click(ButtonOf(window, ScopeButtonId.ProfileEuroScope));
+
+            Assert.Equal(ScopeProfileKind.EuroScope, main.ScopeProfile);
+            Assert.Equal(ScopeProfileKind.EuroScope, scope.ProfileKind);
+            Assert.Equal(ScopeTemplates.EuroScopeId, scope.TemplateId);
+            Assert.Equal(ScopeBarKind.Classic, scope.BarKind);
+            Assert.Equal("Radar profile EUROSCOPE", main.StatusText);
+            Assert.Single(window.GetVisualDescendants().OfType<ScopeToolbar>());
         }
         finally
         {
@@ -224,6 +241,7 @@ public class ScopeToolbarTests
         File.WriteAllText(mixedFile, edited.ToJsonString());
         MainViewModel main = await ScopeTestFixture.MainAsync();
         var scope = new ScopeViewModel(main, prefStore: null, profileStore: store, ScopePrefSetStore.PrimarySlot);
+        main.PickScopeProfileByHand(ScopeProfileKind.Mixed);
         main.OpenScope = scope;
         var window = new ScopeWindow(main.Preferences, scope);
         window.Show();
@@ -244,7 +262,6 @@ public class ScopeToolbarTests
                     ScopeButtonId.Maps,
                     ScopeButtonId.Range,
                     ScopeButtonId.Profile,
-                    ScopeButtonId.Template,
                     ScopeButtonId.Others,
                     ScopeButtonId.Vector,
                     ScopeButtonId.Hist,
@@ -259,7 +276,7 @@ public class ScopeToolbarTests
                     ScopeButtonId.Lens,
                     ScopeButtonId.Brite,
                     ScopeButtonId.Pref,
-                    ScopeButtonId.DeleteTearoff,
+                    ScopeButtonId.BarHide,
                 ],
                 bar
             );
@@ -281,7 +298,7 @@ public class ScopeToolbarTests
             Rect bounds = canvas.Bounds;
             double range = scope.RangeNm;
 
-            Click(ButtonOf(window, ScopeButtonId.Template));
+            Click(ButtonOf(window, ScopeButtonId.Profile));
             window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
 
@@ -292,45 +309,13 @@ public class ScopeToolbarTests
             Point belowTray = tray.TranslatePoint(new Point(canvas.Bounds.Width / 2, tray.Bounds.Height + 10), window)!.Value;
             Assert.True(HitsCanvas(window, canvas, belowTray), "a point below the open tray reaches the canvas");
 
-            Click(ButtonOf(window, ScopeButtonId.Template));
+            Click(ButtonOf(window, ScopeButtonId.Profile));
             window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
 
             Assert.Equal(bounds, canvas.Bounds);
             Assert.Equal(range, scope.RangeNm);
             Assert.True(HitsCanvas(window, canvas, belowTray), "a point below the closed tray's edge reaches the canvas");
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
-
-    [AvaloniaFact]
-    public async Task TemplateMenu_OpensATray_PickingEramSwitchesAndClosesIt()
-    {
-        (MainViewModel main, ScopeViewModel scope, ScopeWindow window) = await OpenAsync();
-        try
-        {
-            Click(ButtonOf(window, ScopeButtonId.Template));
-
-            Assert.Equal(["STARS", "ERAM", "MIXED", "EUROSCOPE"], TrayButtons(window).Select(DrawnText));
-            Assert.Equal(["STARS", "ERAM", "MIXED", "EUROSCOPE"], TrayButtons(window).Select(Label));
-            Assert.True(ButtonOf(window, ScopeButtonId.Range).IsEffectivelyVisible);
-
-            Click(ButtonOf(window, ScopeButtonId.TemplateEram));
-
-            Assert.Equal(ScopeTemplates.EramId, scope.TemplateId);
-            Assert.Empty(TrayButtons(window));
-            Assert.Equal(".scope template eram", main.StatusText);
-
-            Click(ButtonOf(window, ScopeButtonId.Template));
-            Assert.Contains("active", ButtonOf(window, ScopeButtonId.TemplateEram).Classes);
-            Assert.DoesNotContain("active", ButtonOf(window, ScopeButtonId.TemplateStars).Classes);
-
-            // Clicking the open menu's button again closes its tray.
-            Click(ButtonOf(window, ScopeButtonId.Template));
-            Assert.Empty(TrayButtons(window));
         }
         finally
         {
@@ -832,7 +817,7 @@ public class ScopeToolbarTests
     }
 
     [AvaloniaFact]
-    public async Task ANarrowWindow_ShowsBothChevrons_AndScrollsDelTearoffIntoView()
+    public async Task ANarrowWindow_ShowsBothChevrons_AndScrollsHideIntoView()
     {
         (_, _, ScopeWindow window) = await OpenAsync(new Size(500, 800));
         try
@@ -845,15 +830,15 @@ public class ScopeToolbarTests
             Assert.False(left.IsEnabled, "the left chevron is disabled at the bar's left end");
             Assert.True(right.IsEnabled, "the right chevron is enabled at the bar's left end");
 
-            Button del = ButtonOf(window, ScopeButtonId.DeleteTearoff);
-            Point delEnd = del.TranslatePoint(new Point(del.Bounds.Width, 0), scroller)!.Value;
-            Assert.True(delEnd.X > scroller.Viewport.Width, "DEL TEAROFF starts past the bar's right edge");
+            Button hide = ButtonOf(window, ScopeButtonId.BarHide);
+            Point hideEnd = hide.TranslatePoint(new Point(hide.Bounds.Width, 0), scroller)!.Value;
+            Assert.True(hideEnd.X > scroller.Viewport.Width, "HIDE starts past the bar's right edge");
 
             PressUntilDisabled(right, 5);
 
             Assert.False(right.IsEnabled, "the right chevron disables at the bar's right end");
-            Point delLeft = del.TranslatePoint(default, scroller)!.Value;
-            Assert.InRange(delLeft.X, 0, scroller.Viewport.Width - del.Bounds.Width);
+            Point hideLeft = hide.TranslatePoint(default, scroller)!.Value;
+            Assert.InRange(hideLeft.X, 0, scroller.Viewport.Width - hide.Bounds.Width);
             Assert.True(left.IsEnabled, "the left chevron enables once the bar is scrolled");
         }
         finally
@@ -877,6 +862,52 @@ public class ScopeToolbarTests
             window.Close();
         }
     }
+
+    [AvaloniaFact]
+    public async Task TheHideTile_AFullTileAtTheBarsEnd_HidesTheBar()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeWindow window) = await OpenAsync();
+        try
+        {
+            Button hide = ButtonOf(window, ScopeButtonId.BarHide);
+            Assert.Equal("HIDE", DrawnText(hide));
+            Assert.Equal(45d, hide.Bounds.Height);
+            Assert.Equal(ScopeButtonId.BarHide, BarTileIds(window)[^1]);
+
+            Click(hide);
+
+            Assert.True(scope.IsBarHidden);
+            Assert.Equal("Radar bar hidden", main.StatusText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Hiding_WithATrayOpen_ClosesTheTray()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeWindow window) = await OpenAsync();
+        try
+        {
+            Click(ButtonOf(window, ScopeButtonId.Profile));
+            Assert.Equal(ScopeButtonId.Profile, scope.OpenMenu);
+
+            main.RunScopeCommand(".scope bar hide");
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Null(scope.OpenMenu);
+            Assert.False(window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Tray").IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static ScopeButtonId[] BarTileIds(Window window) =>
+        [.. MainRowOf(window).GetVisualDescendants().OfType<Button>().Where(b => b.Tag is ScopeButtonId).Select(b => (ScopeButtonId)b.Tag!)];
 
     /// <summary>The bar's row of tiles.</summary>
     private static StackPanel MainRowOf(Window window) => window.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "MainRow");
@@ -904,7 +935,7 @@ public class ScopeToolbarTests
             Assert.False(Chevron(window, "ScrollRight").IsEffectivelyVisible, "the bar fits the default window, so there is no right chevron");
             Grid row = window.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "BarRow");
             Button[] bar = [.. MainRowOf(window).GetVisualDescendants().OfType<Button>().Where(b => b.Tag is ScopeButtonId)];
-            Assert.Equal(19, bar.Length);
+            Assert.Equal(18, bar.Length);
             Assert.All(
                 bar,
                 b => Assert.True(b.TranslatePoint(new Point(b.Bounds.Width, 0), row)!.Value.X <= row.Bounds.Width, $"{Label(b)} ends inside the bar")
@@ -929,11 +960,9 @@ public class ScopeToolbarTests
                 ScopeButtonId.Vector,
                 ScopeButtonId.Hist,
                 ScopeButtonId.Profile,
-                ScopeButtonId.Template,
                 ScopeButtonId.Lens,
                 ScopeButtonId.Brite,
                 ScopeButtonId.Pref,
-                ScopeButtonId.DeleteTearoff,
             ];
             Assert.All(full, id => Assert.Equal(45d, ButtonOf(window, id).Bounds.Height));
 
@@ -1083,15 +1112,15 @@ public class ScopeToolbarTests
         try
         {
             ScrollViewer scroller = Scroller(window);
-            Button del = ButtonOf(window, ScopeButtonId.DeleteTearoff);
-            Point delEnd = del.TranslatePoint(new Point(del.Bounds.Width, 0), scroller)!.Value;
-            Assert.True(delEnd.X > scroller.Viewport.Width, "DEL TEAROFF starts past the bar's right edge");
+            Button hide = ButtonOf(window, ScopeButtonId.BarHide);
+            Point hideEnd = hide.TranslatePoint(new Point(hide.Bounds.Width, 0), scroller)!.Value;
+            Assert.True(hideEnd.X > scroller.Viewport.Width, "HIDE starts past the bar's right edge");
 
-            del.Focus(NavigationMethod.Tab);
+            hide.Focus(NavigationMethod.Tab);
             Settle(window);
 
-            Point delLeft = del.TranslatePoint(default, scroller)!.Value;
-            Assert.InRange(delLeft.X, 0, scroller.Viewport.Width - del.Bounds.Width);
+            Point hideLeft = hide.TranslatePoint(default, scroller)!.Value;
+            Assert.InRange(hideLeft.X, 0, scroller.Viewport.Width - hide.Bounds.Width);
         }
         finally
         {
@@ -1158,6 +1187,27 @@ public class ScopeToolbarTests
     }
 
     [AvaloniaFact]
+    public async Task TileFocused_PageDown_IsNotHandledByTheBar()
+    {
+        (_, _, ScopeWindow window) = await OpenAsync(new Size(500, 800));
+        try
+        {
+            Assert.True(ButtonOf(window, ScopeButtonId.Auto).Focus());
+            bool? handled = null;
+            window.AddHandler(InputElement.KeyDownEvent, (_, e) => handled = e.Handled, RoutingStrategies.Bubble, handledEventsToo: true);
+
+            window.KeyPressQwerty(PhysicalKey.PageDown, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task Widening_UntilTheBarFits_HidesTheChevrons_AndResetsTheOffset()
     {
         (_, _, ScopeWindow window) = await OpenAsync(new Size(500, 800));
@@ -1197,54 +1247,6 @@ public class ScopeToolbarTests
 
             Assert.Equal(before - 1, scope.RangeNm);
             Assert.Equal(0d, scroller.Offset.X);
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
-
-    [AvaloniaFact]
-    public async Task ATearoff_FromAScrolledBar_GrabsTheButtonUnderThePointer()
-    {
-        (_, ScopeViewModel scope, ScopeWindow window) = await OpenAsync(new Size(500, 800));
-        try
-        {
-            ScrollViewer scroller = Scroller(window);
-            PressUntilDisabled(Chevron(window, "ScrollRight"), 5);
-            double offset = scroller.Offset.X;
-            Assert.True(offset > 0, "the bar scrolled to its right end");
-            Settle(window);
-
-            ScopeButtonControl brite = window
-                .GetVisualDescendants()
-                .OfType<ScopeButtonControl>()
-                .Single(c => !c.IsTearoff && (c.Model.Id == ScopeButtonId.Brite) && c.IsEffectivelyVisible);
-            Border strip = brite.Strip!;
-            var stripCentre = new Point(strip.Bounds.Width / 2, strip.Bounds.Height / 2);
-            Point grab = strip.TranslatePoint(stripCentre, brite)!.Value;
-            Point press = strip.TranslatePoint(stripCentre, window)!.Value;
-
-            window.MouseMove(press);
-            window.MouseDown(press, MouseButton.Left);
-            window.MouseUp(press, MouseButton.Left);
-            Settle(window);
-
-            ScopeTearoffLayer layer = window.GetVisualDescendants().OfType<ScopeTearoffLayer>().Single();
-            ScopeButtonControl follower = layer.Children.OfType<ScopeButtonControl>().Single(c => !c.IsHitTestVisible && c.IsTearoff);
-            Point at = follower.TranslatePoint(default, window)!.Value;
-            Assert.Equal(press.X - grab.X, at.X, 1);
-            Assert.Equal(press.Y - grab.Y, at.Y, 1);
-            Assert.Equal(offset, scroller.Offset.X);
-
-            Point drop = layer.TranslatePoint(new Point(250, 400), window)!.Value;
-            window.MouseMove(drop);
-            window.MouseDown(drop, MouseButton.Left);
-            window.MouseUp(drop, MouseButton.Left);
-            Settle(window);
-
-            ScopeTearoff tearoff = Assert.Single(scope.Tearoffs);
-            Assert.Equal(new ScopeButtonKey(ScopeButtonId.Brite, null), tearoff.Key);
         }
         finally
         {

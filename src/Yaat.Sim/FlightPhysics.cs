@@ -12,7 +12,8 @@ using Yaat.Sim.Simulation;
 namespace Yaat.Sim;
 
 /// <summary>
-/// How an airborne aircraft enters and leaves a turn. <see cref="Instant"/> turns at the full rate from the first tick and
+/// How an aircraft enters and leaves a turn, airborne and, under <see cref="Ramp"/>, rolling on the ground at 3 kt or more
+/// (a non-helicopter's nose wheel ramps in and out the same way). <see cref="Instant"/> turns at the full rate from the first tick and
 /// stops dead on the target heading (the model every session recorded before the ramp flies, and the value wherever none
 /// is recorded); <see cref="Ramp"/> rolls in and out, ramping the applied turn rate up to the full rate and easing it out so
 /// the wings are level exactly at the target heading. Carried by the scenario (<see cref="Simulation.SimScenarioState.TurnModel"/>).
@@ -267,7 +268,7 @@ public static class FlightPhysics
 
             if (controllerCrossingEnds || !IsControllerSetSpeed(sequenced))
             {
-                RecordCrossedPublishedSpeed(aircraft, crossedRestriction);
+                RecordCrossedPublishedSpeed(aircraft, crossedRestriction, sequenced);
             }
 
             // AIM 5-4-1 NOTE 2 / 7110.65 §5-7-1.g NOTE 3: once at a "cross at" speed the
@@ -539,75 +540,315 @@ public static class FlightPhysics
         if ((plan.TargetFt is { } target) && (target < aircraft.Altitude))
         {
             aircraft.Targets.TargetAltitude = target;
-            aircraft.Targets.PlannedVerticalRate = -plan.RateFpm;
+            double? rate = CrossingTopOfDescentRate(aircraft, cat, route, plan.RateFpm) ?? plan.RateFpm;
+            aircraft.Targets.PlannedVerticalRate = DescentRateSigned(rate);
         }
     }
 
     /// <summary>
-    /// Step-descent planning under a descend via. Finds the next altitude constraint in the route and computes the descent
-    /// rate required to meet it at the sequencing point, adjusting the rate (steeper or shallower) rather than using a fixed
-    /// rate with a distance-based trigger: one constraint at a time.
+    /// The 3:1 rule: a descent loses 300 ft per NM flown, three NM per 1,000 ft (AIM 5-4-2.b's 250-350 ft per NM window). The
+    /// top-of-descent planner (<see cref="TopOfDescentRate"/>) flies it, and the generator projects a STAR arrival's
+    /// establishment altitude up the same gradient, so spawned and cleared arrivals fly one profile.
+    /// </summary>
+    internal const double TopOfDescentFtPerNm = 300;
+
+    /// <summary>The top of descent moves one NM earlier per 10 kt the descent must slow by its ceiling's fix.</summary>
+    private const double DecelNmPer10Kt = 1;
+
+    /// <summary>
+    /// How far below the 3:1 path an aircraft already descending keeps descending rather than levelling, so a small drift
+    /// below the path (a groundspeed or sequencing-point change) does not flicker the descent on and off.
+    /// </summary>
+    private const double TopOfDescentHoldBandNm = 1;
+
+    /// <summary>The most ceilings the top-of-descent scan holds on the stack; a longer route uses the heap.</summary>
+    private const int TopOfDescentStackCeilings = 64;
+
+    /// <summary>
+    /// One in-force ceiling ahead for the top-of-descent planner (<see cref="TopOfDescentRate"/>): its altitude, the
+    /// along-track NM to where its fix sequences (<see cref="SequencingDistanceNm"/>), and the speed the aircraft must be at
+    /// by then (<see cref="CeilingSpeedKts"/>; <see cref="double.MaxValue"/> for none).
+    /// </summary>
+    private readonly record struct TopOfDescentCeiling(double AltitudeFt, double SequencingDistNm, double SpeedKts);
+
+    /// <summary>
+    /// The descent rate magnitude (fpm) the top-of-descent planner flies, or 0 to hold level. Each ceiling below the aircraft
+    /// puts its top of descent its drop at <see cref="TopOfDescentFtPerNm"/> plus <see cref="DecelNmPer10Kt"/> per 10 kt of
+    /// deceleration before where its fix sequences; the aircraft holds level until it is inside the earliest one (within
+    /// <see cref="TopOfDescentHoldBandNm"/> while it is already descending). Inside it descends at
+    /// <see cref="TopOfDescentFtPerNm"/> over the ground, at least the rate any ceiling needs to be met, capped at twice
+    /// <paramref name="standardRate"/>, with no minimum: a descent from inside the top of descent starts at once. Floors only
+    /// bound the target and never trigger a descent, and with no ceiling below the aircraft it holds level.
+    /// </summary>
+    private static double TopOfDescentRate(
+        AircraftState aircraft,
+        ReadOnlySpan<TopOfDescentCeiling> ceilings,
+        double groundSpeedKts,
+        double standardRate
+    )
+    {
+        double marginNm = double.PositiveInfinity;
+        double neededFpm = 0;
+        foreach (TopOfDescentCeiling ceiling in ceilings)
+        {
+            double loseFt = aircraft.Altitude - ceiling.AltitudeFt;
+            if (loseFt <= AltitudeSnapFt)
+            {
+                continue;
+            }
+
+            double decelNm = Math.Max(0, aircraft.IndicatedAirspeed - ceiling.SpeedKts) / 10.0 * DecelNmPer10Kt;
+            marginNm = Math.Min(marginNm, ceiling.SequencingDistNm - (loseFt / TopOfDescentFtPerNm) - decelNm);
+            neededFpm = Math.Max(neededFpm, NeededClimbRate(loseFt, ceiling.SequencingDistNm, groundSpeedKts, standardRate) ?? 0);
+        }
+
+        double holdBandNm = (aircraft.VerticalSpeed < 0) ? TopOfDescentHoldBandNm : 0;
+        if (marginNm > holdBandNm)
+        {
+            return 0;
+        }
+
+        double pathFpm = TopOfDescentFtPerNm * groundSpeedKts / 60.0;
+        return Math.Min(Math.Max(pathFpm, neededFpm), standardRate * 2.0);
+    }
+
+    /// <summary>
+    /// The speed the aircraft must be at by a ceiling at <paramref name="ceilingFt"/>: the lowest published speed at or
+    /// before its fix (<paramref name="publishedKts"/>), and 250 kt when the descent to it crosses 10,000 ft from above and
+    /// 14 CFR 91.117(a) is not waived.
+    /// </summary>
+    private static double CeilingSpeedKts(AircraftState aircraft, double ceilingFt, double publishedKts)
+    {
+        bool crossesTenThousand = (ceilingFt < TenThousandFt) && (aircraft.Altitude > TenThousandFt) && !IsSpeedLimitWaived(aircraft);
+        return crossesTenThousand ? Math.Min(publishedKts, SpeedLimitBelow10kKts) : publishedKts;
+    }
+
+    /// <summary>
+    /// The lowest of <paramref name="lowestKts"/> and <paramref name="fix"/>'s published speed, when that applies
+    /// (<see cref="PublishedSpeedApplies"/>) and is not a minimum: the speed a descent must slow to by the fix.
+    /// </summary>
+    private static double LowestSpeedThrough(AircraftState aircraft, NavigationTarget fix, double lowestKts)
+    {
+        bool applies = PublishedSpeedApplies(fix, aircraft.Targets.HasExplicitSpeedCommand, aircraft.Procedure.SpeedRestrictionsDeleted);
+        return (applies && (fix.SpeedRestriction is { Type: not CifpSpeedRestrictionType.AtOrAbove } speed))
+            ? Math.Min(lowestKts, speed.SpeedKts)
+            : lowestKts;
+    }
+
+    /// <summary>
+    /// A planned descent rate magnitude as the signed <see cref="ControlTargets.PlannedVerticalRate"/>: 0, never -0, to hold
+    /// level.
+    /// </summary>
+    private static double? DescentRateSigned(double? rateFpm) => rateFpm is { } rate ? ((rate > 0) ? -rate : 0) : null;
+
+    /// <summary>
+    /// The top-of-descent rate (<see cref="TopOfDescentRate"/>) for a descent off a via toward a controller's crossing, or
+    /// null for a prompt descent: no crossing ahead or a cleared altitude below every one
+    /// (<see cref="ClearedBelowEveryCrossing"/>), or a cleared altitude at or above every crossing (within
+    /// <see cref="AltitudeSnapFt"/>) with no ceiling below the aircraft. Otherwise every in-force ceiling ahead plans the top
+    /// of descent (AIM 4-4-10.e: pilot's discretion until the fix); an "at or above" only bounds. Inside the top of descent
+    /// the steeper of the top-of-descent rate and <paramref name="scanRateFpm"/> (the scan's) is flown.
+    /// </summary>
+    private static double? CrossingTopOfDescentRate(AircraftState aircraft, AircraftCategory cat, List<NavigationTarget> route, double? scanRateFpm)
+    {
+        if (ClearedBelowEveryCrossing(aircraft, route))
+        {
+            return null;
+        }
+
+        Span<TopOfDescentCeiling> buffer =
+            (route.Count <= TopOfDescentStackCeilings) ? stackalloc TopOfDescentCeiling[route.Count] : new TopOfDescentCeiling[route.Count];
+        ReadOnlySpan<TopOfDescentCeiling> ceilings = buffer[..CollectCeilings(aircraft, route, buffer)];
+        // A cleared altitude at or above every crossing (within the snap) with no ceiling below the aircraft is a descend and
+        // maintain the crossings only bound: the descent is prompt (AIM 4-4-10.d). Inside the pilot's-discretion window
+        // AIM 4-4-10.e allows (a binding at-or-above floor above the cleared altitude) the sim chooses the prompt descent too.
+        // With none cleared the crossings alone bound the target, and an at-or-above never triggers a descent.
+        if ((NavigationCommandHandler.ClearedAltitude(aircraft) is not null) && !HasCeilingBelow(aircraft, ceilings))
+        {
+            return null;
+        }
+
+        double standardRate = AircraftPerformance.DescentRate(aircraft.AircraftType, cat, aircraft.Altitude);
+        double rate = TopOfDescentRate(aircraft, ceilings, aircraft.GroundSpeed, standardRate);
+        return (rate > 0) ? Math.Max(rate, scanRateFpm ?? 0) : 0;
+    }
+
+    /// <summary>
+    /// Whether no controller's crossing on <paramref name="route"/> bounds the descent: there is none, or the cleared altitude
+    /// (<see cref="NavigationCommandHandler.ClearedAltitude"/>) lies more than <see cref="AltitudeSnapFt"/> below the lowest
+    /// one (<see cref="LowestCrossingFt"/>), a descend and maintain through every crossing. False with no cleared altitude.
+    /// </summary>
+    private static bool ClearedBelowEveryCrossing(AircraftState aircraft, List<NavigationTarget> route)
+    {
+        if (LowestCrossingFt(route) is not { } lowestFt)
+        {
+            return true;
+        }
+
+        return (NavigationCommandHandler.ClearedAltitude(aircraft) is { } cleared) && (cleared - lowestFt < -AltitudeSnapFt);
+    }
+
+    /// <summary>The lowest altitude a controller's crossing on <paramref name="route"/> allows (its floor, else its value); null for none.</summary>
+    private static double? LowestCrossingFt(List<NavigationTarget> route)
+    {
+        double? lowestFt = null;
+        foreach (NavigationTarget fix in route)
+        {
+            if (fix.AltitudeRestriction is { Source: CifpAltitudeRestrictionSource.Atc } crossing)
+            {
+                lowestFt = Math.Min(lowestFt ?? double.MaxValue, DescentFloorFt(crossing) ?? crossing.Altitude1Ft);
+            }
+        }
+
+        return lowestFt;
+    }
+
+    /// <summary>Whether any of <paramref name="ceilings"/> lies more than <see cref="AltitudeSnapFt"/> below the aircraft.</summary>
+    private static bool HasCeilingBelow(AircraftState aircraft, ReadOnlySpan<TopOfDescentCeiling> ceilings)
+    {
+        foreach (TopOfDescentCeiling ceiling in ceilings)
+        {
+            if (ceiling.AltitudeFt < aircraft.Altitude - AltitudeSnapFt)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Writes the in-force ceilings on <paramref name="route"/> (an at, an at-or-below, a window's top, a glideslope
+    /// intercept) into <paramref name="ceilings"/> in route order,
+    /// each no lower than a descend via's floor (<see cref="AircraftProcedure.StarViaFloor"/>), and returns how many.
+    /// </summary>
+    private static int CollectCeilings(AircraftState aircraft, List<NavigationTarget> route, Span<TopOfDescentCeiling> ceilings)
+    {
+        int count = 0;
+        double cumulativeDistNm = 0;
+        double publishedKts = double.MaxValue;
+        for (int i = 0; i < route.Count; i++)
+        {
+            cumulativeDistNm += GeoMath.DistanceNm((i == 0) ? aircraft.Position : route[i - 1].Position, route[i].Position);
+            publishedKts = LowestSpeedThrough(aircraft, route[i], publishedKts);
+            if (TopOfDescentCeilingFt(aircraft, route[i]) is not { } altitudeFt)
+            {
+                continue;
+            }
+
+            double sequencingDistNm = SequencingDistanceNm(aircraft, route, i, cumulativeDistNm);
+            ceilings[count++] = new TopOfDescentCeiling(altitudeFt, sequencingDistNm, CeilingSpeedKts(aircraft, altitudeFt, publishedKts));
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// The ceiling <paramref name="fix"/>'s in-force restriction puts over a top of descent (<see cref="DescentCeilingFt"/>),
+    /// no lower than a descend via's floor; null for none, a floor only, or one not a controller's with
+    /// <paramref name="crossingsOnly"/>.
+    /// </summary>
+    private static double? TopOfDescentCeilingFt(AircraftState aircraft, NavigationTarget fix)
+    {
+        if (
+            (fix.AltitudeRestriction is not { } restriction)
+            || (DescentCeilingFt(restriction) is not { } ceilingFt)
+            || !AltitudeRestrictionInForce.IsInForce(aircraft, restriction)
+        )
+        {
+            return null;
+        }
+
+        return Math.Max(ceilingFt, aircraft.Procedure.StarViaFloor ?? ceilingFt);
+    }
+
+    /// <summary>
+    /// Step-descent planning under a descend via. The target is the next depicted altitude that calls for a descent
+    /// (<see cref="DescendViaTarget"/>), never below a floor still ahead of it, so a window's floor holds until its fix
+    /// sequences; the rate is the top-of-descent planner's (<see cref="TopOfDescentRate"/>) over every in-force ceiling ahead,
+    /// so the aircraft holds its altitude until the controlling ceiling's top of descent and has no level segment at the top
+    /// of a window on the way down (AIM 5-4-1.a.2(a)(1): the descent is at the pilot's discretion).
     /// </summary>
     private static void UpdateDescendViaPlanning(AircraftState aircraft, AircraftCategory cat, List<NavigationTarget> route)
     {
-        double cumulativeDistNm = GeoMath.DistanceNm(aircraft.Position, route[0].Position);
+        if (DescendViaTarget(aircraft, route) is not { } target)
+        {
+            return;
+        }
 
+        aircraft.Targets.TargetAltitude = target.AltitudeFt;
+        int capacity = route.Count + 1;
+        Span<TopOfDescentCeiling> buffer =
+            (capacity <= TopOfDescentStackCeilings) ? stackalloc TopOfDescentCeiling[capacity] : new TopOfDescentCeiling[capacity];
+        int count = CollectCeilings(aircraft, route, buffer);
+
+        // The via descends to an at-or-above's altitude (the procedure's bottom), so that target plans a top of descent too
+        if (route[target.Index].AltitudeRestriction is { Type: CifpAltitudeRestrictionType.AtOrAbove })
+        {
+            buffer[count++] = ViaTargetCeiling(aircraft, route, target.Index, target.AltitudeFt);
+        }
+
+        double standardRate = AircraftPerformance.DescentRate(aircraft.AircraftType, cat, aircraft.Altitude);
+        aircraft.Targets.PlannedVerticalRate = DescentRateSigned(TopOfDescentRate(aircraft, buffer[..count], aircraft.GroundSpeed, standardRate));
+    }
+
+    /// <summary>
+    /// The depicted altitude the first in-force restriction on <paramref name="route"/> that calls for a descent resolves to
+    /// under a descend via, never below the via's floor (<see cref="AircraftProcedure.StarViaFloor"/>) nor below the highest
+    /// floor (<see cref="DescentFloorFt"/>) not above the aircraft of an in-force restriction before it, whose fix has not
+    /// sequenced. A via clearance flies to the depicted altitudes, so the cleared altitude never meets a bound
+    /// (<see cref="ClearedAltitudeMeetingBound"/>) and each restriction resolves as a descent. Returns that altitude and the
+    /// route index of its fix; null when none calls for a descent below the aircraft.
+    /// </summary>
+    private static (double AltitudeFt, int Index)? DescendViaTarget(AircraftState aircraft, List<NavigationTarget> route)
+    {
+        double floorFt = aircraft.Procedure.StarViaFloor ?? double.MinValue;
         for (int i = 0; i < route.Count; i++)
         {
-            if (i > 0)
-            {
-                cumulativeDistNm += GeoMath.DistanceNm(route[i - 1].Position, route[i].Position);
-            }
-
             if ((route[i].AltitudeRestriction is not { } restriction) || !AltitudeRestrictionInForce.IsInForce(aircraft, restriction))
             {
                 continue;
             }
 
-            if (PlanDescendViaFix(aircraft, cat, restriction, SequencingDistanceNm(aircraft, route, i, cumulativeDistNm)))
+            double targetAlt = Math.Max(ResolveAltitudeRestriction(aircraft, restriction, isDescending: true) ?? double.MaxValue, floorFt);
+            if (targetAlt < aircraft.Altitude)
             {
-                break; // Step descent: only target the next constraint
+                return (targetAlt, i);
             }
+
+            floorFt = RaisedViaFloor(aircraft, restriction, floorFt);
         }
+
+        return null;
     }
 
     /// <summary>
-    /// Targets the depicted altitude <paramref name="restriction"/> calls for under a descend via, never below the via's
-    /// floor (<see cref="AircraftProcedure.StarViaFloor"/>), at the rate that reaches it where the fix sequences,
-    /// <paramref name="sequencingDistNm"/> ahead. A via clearance flies to the depicted altitudes, so the cleared altitude
-    /// never meets a bound (<see cref="ClearedAltitudeMeetingBound"/>) and each restriction resolves as a descent. False when
-    /// the restriction calls for no descent, and the step descent looks at the next one.
+    /// <paramref name="floorFt"/> raised to <paramref name="restriction"/>'s floor (<see cref="DescentFloorFt"/>) when that
+    /// is not above the aircraft: a floor above it is one it is already under, which bounds nothing it could still descend
+    /// through.
     /// </summary>
-    private static bool PlanDescendViaFix(AircraftState aircraft, AircraftCategory cat, CifpAltitudeRestriction restriction, double sequencingDistNm)
+    private static double RaisedViaFloor(AircraftState aircraft, CifpAltitudeRestriction restriction, double floorFt) =>
+        ((DescentFloorFt(restriction) is { } restrictionFloorFt) && (restrictionFloorFt <= aircraft.Altitude + AltitudeSnapFt))
+            ? Math.Max(floorFt, restrictionFloorFt)
+            : floorFt;
+
+    /// <summary>
+    /// The descend via's own at-or-above target at <paramref name="route"/>[<paramref name="index"/>] as a top-of-descent
+    /// ceiling at <paramref name="altitudeFt"/>: a via clears the pilot down to that altitude, so the path is planned to it as
+    /// to the last constraint, measured to where its fix sequences, with the speed the aircraft must be at by then.
+    /// </summary>
+    private static TopOfDescentCeiling ViaTargetCeiling(AircraftState aircraft, List<NavigationTarget> route, int index, double altitudeFt)
     {
-        // Only a descent is planned: a depicted altitude at or above the aircraft calls for none
-        if ((ResolveAltitudeRestriction(aircraft, restriction, isDescending: true) is not { } targetAlt) || (targetAlt >= aircraft.Altitude))
+        double cumulativeDistNm = 0;
+        double publishedKts = double.MaxValue;
+        for (int i = 0; i <= index; i++)
         {
-            return false;
+            cumulativeDistNm += GeoMath.DistanceNm((i == 0) ? aircraft.Position : route[i - 1].Position, route[i].Position);
+            publishedKts = LowestSpeedThrough(aircraft, route[i], publishedKts);
         }
 
-        if (aircraft.Procedure.StarViaFloor is { } floor)
-        {
-            targetAlt = Math.Max(targetAlt, floor);
-        }
-
-        double altDelta = aircraft.Altitude - targetAlt;
-        if (altDelta <= 0)
-        {
-            return false;
-        }
-
-        aircraft.Targets.TargetAltitude = targetAlt;
-
-        // Compute the descent rate required to reach targetAlt where the fix sequences
-        double standardRate = AircraftPerformance.DescentRate(aircraft.AircraftType, cat, aircraft.Altitude);
-        double timeMinutes = sequencingDistNm / (aircraft.GroundSpeed / 60.0);
-
-        // Cap at 2× standard rate; no minimum — use a gentle rate if there's plenty of distance. Almost at the
-        // sequencing point the time is floored at one physics tick: on track the required rate holds steady and arrives on
-        // the last tick, never steepening into the level-off.
-        aircraft.Targets.PlannedVerticalRate = -Math.Min(altDelta / Math.Max(timeMinutes, 1.0 / 60), standardRate * 2.0);
-        return true;
+        double sequencingDistNm = SequencingDistanceNm(aircraft, route, index, cumulativeDistNm);
+        return new TopOfDescentCeiling(altitudeFt, sequencingDistNm, CeilingSpeedKts(aircraft, altitudeFt, publishedKts));
     }
 
     /// <summary>
@@ -1393,10 +1634,17 @@ public static class FlightPhysics
             // The constraint holds where the fix sequences, its sequencing threshold before the fix itself.
             double sequencingDistNm = SequencingDistanceNm(aircraft, route, i, cumulativeDistNm);
             CifpSpeedRestriction planned = CappedAtSkippedCeiling(restriction, skippedCeilingKts);
-            if (PlanConstraintSpeed(aircraft, cat, planned, sequencingDistNm, speedLimitWaived))
+            if (PlanConstraintSpeed(aircraft, cat, planned, sequencingDistNm, IsControllerSetSpeed(route[i])))
             {
-                break; // Step planning: only target the first speed-constrained fix
+                return; // Step planning: only target the first speed-constrained fix
             }
+        }
+
+        // No fix speed ahead to plan: on a STAR a published speed reached holds (AIM 5-4-1.a.2(a) NOTE 2); past a SID's last
+        // speed the climb schedule takes over (AIM 5-2-9)
+        if (aircraft.Procedure.ActiveStarId is not null)
+        {
+            HoldReachedPublishedSpeed(aircraft);
         }
     }
 
@@ -1415,7 +1663,7 @@ public static class FlightPhysics
             return;
         }
 
-        PlanConstraintSpeed(aircraft, cat, crossing.Restriction, crossing.SequencingDistNm, IsSpeedLimitWaived(aircraft));
+        PlanConstraintSpeed(aircraft, cat, crossing.Restriction, crossing.SequencingDistNm, controllerSet: true);
     }
 
     /// <summary>Whether 14 CFR 91.117's 250 KIAS limit is waived: for the type, or on a military route that waives it.</summary>
@@ -1426,16 +1674,18 @@ public static class FlightPhysics
     /// Plans a fix's speed <paramref name="restriction"/>, <paramref name="sequencingDistNm"/> before the point the fix
     /// sequences (<see cref="PlannedConstraintSpeed"/>, then under a Mach hold <see cref="PlanCrossingUnderMach"/>, else
     /// <see cref="PlanFixSpeed"/>). False when the planner skips the restriction (<see cref="IsPlannedSpeedFix"/>).
+    /// <paramref name="controllerSet"/> says a controller set the speed (<see cref="IsControllerSetSpeed"/>), an assignment
+    /// the aircraft speeds up to at once.
     /// </summary>
     private static bool PlanConstraintSpeed(
         AircraftState aircraft,
         AircraftCategory cat,
         CifpSpeedRestriction restriction,
         double sequencingDistNm,
-        bool speedLimitWaived
+        bool controllerSet
     )
     {
-        (double constraintSpeed, bool floorGivesWay) = PlannedConstraintSpeed(aircraft, restriction, speedLimitWaived);
+        (double constraintSpeed, bool floorGivesWay) = PlannedConstraintSpeed(aircraft, restriction, IsSpeedLimitWaived(aircraft));
         if (!IsPlannedSpeedFix(aircraft, restriction, constraintSpeed))
         {
             return false;
@@ -1447,7 +1697,12 @@ public static class FlightPhysics
         }
         else
         {
-            PlanFixSpeed(aircraft, cat, constraintSpeed, floorGivesWay, sequencingDistNm);
+            PlanFixSpeed(
+                aircraft,
+                cat,
+                new FixSpeedPlan(constraintSpeed, restriction.SpeedKts, floorGivesWay, restriction.Type, controllerSet),
+                sequencingDistNm
+            );
         }
 
         return true;
@@ -1549,41 +1804,172 @@ public static class FlightPhysics
     }
 
     /// <summary>
-    /// Plans the fix speed <paramref name="constraintSpeed"/>, <paramref name="sequencingDistNm"/> before the point the
-    /// fix sequences, with no Mach hold in force: an acceleration is targeted at once, a deceleration at its slowdown point.
+    /// A fix speed the planner plans: the speed (<see cref="PlannedConstraintSpeed"/>), whether a procedure floor gives way to
+    /// it, the restriction's type, and whether a controller set it (<see cref="IsControllerSetSpeed"/>).
     /// </summary>
-    private static void PlanFixSpeed(
-        AircraftState aircraft,
-        AircraftCategory cat,
-        double constraintSpeed,
-        bool floorGivesWay,
-        double sequencingDistNm
-    )
+    private readonly record struct FixSpeedPlan(
+        double Speed,
+        double PublishedKts,
+        bool FloorGivesWay,
+        CifpSpeedRestrictionType Type,
+        bool ControllerSet
+    );
+
+    /// <summary>
+    /// Plans the fix speed <paramref name="plan"/>, <paramref name="sequencingDistNm"/> before the point the fix sequences,
+    /// with no Mach hold in force: the change toward it, faster or slower, starts in its window
+    /// (<see cref="SpeedChangeStartsNow"/>), and a speed-up once started runs on to it. Short of the window a speed-up waits at
+    /// the present speed while level, pinned as the target so the auto speed schedule does not move it (AIM 5-4-1.a.2(a)
+    /// NOTE 2); climbing or descending the schedule flies until the window. A published "at or below" above the present speed
+    /// is a maximum only (7110.65 5-7-2), never a speed to fly toward (<see cref="CapTargetAtMaximum"/>). A speed-up to a
+    /// controller's crossing speed is an assignment and starts at once.
+    /// </summary>
+    private static void PlanFixSpeed(AircraftState aircraft, AircraftCategory cat, FixSpeedPlan plan, double sequencingDistNm)
     {
-        double speedDelta = Math.Abs(aircraft.IndicatedAirspeed - constraintSpeed);
-        if (speedDelta < SpeedSnapKts)
+        double constraintSpeed = plan.Speed;
+        if (IsMaximumAboveTheSpeed(aircraft, plan))
         {
-            // Pin TargetSpeed to the constraint so the auto speed schedule
-            // doesn't override it while the constrained fix is still ahead.
-            SetPlannedSpeed(aircraft, constraintSpeed, floorGivesWay);
+            HoldReachedPublishedSpeed(aircraft);
+            CapTargetAtMaximum(aircraft, constraintSpeed);
             return;
         }
 
-        bool needsDecel = aircraft.IndicatedAirspeed > constraintSpeed;
-        double rate = needsDecel
-            ? AircraftPerformance.DecelRate(aircraft.AircraftType, cat)
-            : AircraftPerformance.AccelRate(aircraft.AircraftType, cat);
-        double changeTimeSeconds = speedDelta / rate;
-        double timeToFixSeconds = sequencingDistNm / (aircraft.GroundSpeed / 3600.0);
+        bool speedUp = constraintSpeed > aircraft.IndicatedAirspeed;
+        bool started = speedUp && (aircraft.Targets.TargetSpeed is { } target) && (target >= constraintSpeed - SpeedSnapKts);
 
-        // Acceleration: set TargetSpeed immediately — there's no benefit to
-        // delaying, and starting early ensures the aircraft meets the constraint.
-        // Deceleration: wait until time-to-fix is within 10% of change time so the
-        // aircraft doesn't slow down prematurely.
-        if (!needsDecel || (timeToFixSeconds <= changeTimeSeconds * 1.1))
+        // Within the snap the target is pinned to the constraint, so the schedule does not override it before the fix.
+        if ((speedUp && (plan.ControllerSet || started)) || SpeedChangeStartsNow(aircraft, cat, constraintSpeed, sequencingDistNm))
         {
-            SetPlannedSpeed(aircraft, constraintSpeed, floorGivesWay);
+            SetPlannedSpeed(aircraft, constraintSpeed, plan.FloorGivesWay);
+            return;
         }
+
+        HoldSpeedOutsideWindow(aircraft, speedUp);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="plan"/> is a published "at or below" above the present speed, a maximum only (7110.65 5-7-2).
+    /// </summary>
+    private static bool IsMaximumAboveTheSpeed(AircraftState aircraft, FixSpeedPlan plan) =>
+        (plan.Type == CifpSpeedRestrictionType.AtOrBelow) && !plan.ControllerSet && (plan.PublishedKts >= aircraft.IndicatedAirspeed + SpeedSnapKts);
+
+    /// <summary>
+    /// The speed held short of a fix speed's change window: the present speed while a speed-up waits level (AIM 5-4-1.a.2(a)
+    /// NOTE 2), else a published speed the aircraft has reached (<see cref="HoldReachedPublishedSpeed"/>).
+    /// </summary>
+    private static void HoldSpeedOutsideWindow(AircraftState aircraft, bool speedUp)
+    {
+        if (speedUp && IsLevelForSpeed(aircraft))
+        {
+            PinTargetSpeed(aircraft, aircraft.IndicatedAirspeed);
+            return;
+        }
+
+        HoldReachedPublishedSpeed(aircraft);
+    }
+
+    /// <summary>
+    /// Holds the last crossed published speed (<see cref="AircraftProcedure.LastCrossedPublishedSpeedKts"/>) once the
+    /// aircraft flies it within <see cref="SpeedSnapKts"/>, climbing, level or descending, so the auto speed schedule does
+    /// not pull it off until the next restriction needs a change (AIM 5-4-1.a.2(a) NOTE 2). Nothing under an ATC speed or a
+    /// Mach hold, in an approach or in a phase that manages speed; every speed ceiling still caps the target in
+    /// <see cref="UpdateSpeed"/>. Below 10,000 ft the pin aims at the published speed, UpdateSpeed's 14 CFR 91.117 clamp
+    /// holds the aircraft at the limit, and the target held short there keeps the hold once the IAS is outside the snap.
+    /// </summary>
+    private static void HoldReachedPublishedSpeed(AircraftState aircraft)
+    {
+        if (
+            !aircraft.Targets.HasExplicitSpeedCommand
+            && (aircraft.Targets.TargetMach is null)
+            && (aircraft.Phases?.ActiveApproach is null)
+            && (aircraft.Phases?.CurrentPhase?.ManagesSpeed != true)
+            && (aircraft.Procedure.LastCrossedPublishedSpeedKts is { } publishedKts)
+            && (Math.Abs(aircraft.IndicatedAirspeed - publishedKts) <= SpeedSnapKts)
+        )
+        {
+            PinTargetSpeed(aircraft, publishedKts);
+        }
+    }
+
+    /// <summary>Pins the target to <paramref name="kts"/>, never under the speed floor in force.</summary>
+    private static void PinTargetSpeed(AircraftState aircraft, double kts) =>
+        aircraft.Targets.TargetSpeed = Math.Max(kts, aircraft.Targets.SpeedFloor ?? 0);
+
+    /// <summary>
+    /// Whether the aircraft is level: no target altitude, one within <see cref="AltitudeSnapFt"/>, or a top-of-descent
+    /// hold (<see cref="ControlTargets.PlannedVerticalRate"/> 0), which holds it level until its top of descent.
+    /// </summary>
+    private static bool IsLevelForSpeed(AircraftState aircraft) =>
+        (aircraft.Targets.TargetAltitude is not { } targetFt)
+        || (Math.Abs(targetFt - aircraft.Altitude) <= AltitudeSnapFt)
+        || (aircraft.Targets.PlannedVerticalRate == 0);
+
+    /// <summary>Holds a target above the maximum <paramref name="maximumKts"/> down to it; writes nothing otherwise.</summary>
+    private static void CapTargetAtMaximum(AircraftState aircraft, double maximumKts)
+    {
+        if ((aircraft.Targets.TargetSpeed is { } target) && (target > maximumKts))
+        {
+            aircraft.Targets.TargetSpeed = maximumKts;
+        }
+    }
+
+    /// <summary>
+    /// How much earlier than the change's own time at the type's rate a speed change toward a fix's speed starts.
+    /// </summary>
+    private const double SpeedChangeWindowMargin = 1.1;
+
+    /// <summary>
+    /// Whether the change from the present IAS to <paramref name="targetKts"/>, needed where a fix sequences
+    /// <paramref name="sequencingDistNm"/> ahead, starts now: the time to there is within <see cref="SpeedChangeWindowMargin"/>
+    /// times the change's time at the type's acceleration or deceleration rate, so the speed is met at the fix rather than
+    /// early (AIM 5-4-1.a.2(a) NOTE 2; 7110.65 5-7-1.g NOTE 3). A slowdown judges the time at the present ground speed, as
+    /// before; a speed-up at the mean ground speed over the change (the present one plus half the true airspeed it gains at
+    /// this altitude), so a large speed-up still crosses at its speed. True within the speed snap or with no ground speed.
+    /// The one judge the planner (<see cref="PlanFixSpeed"/>), the at-once fix speeds (<see cref="FixSpeedTargetNow"/>), an
+    /// "at or above" floor (<see cref="ApplyMinimumSpeedFloor"/>) and, by its margin, <see cref="PlanCrossingUnderMach"/>
+    /// share.
+    /// </summary>
+    private static bool SpeedChangeStartsNow(AircraftState aircraft, AircraftCategory cat, double targetKts, double sequencingDistNm)
+    {
+        double deltaKts = targetKts - aircraft.IndicatedAirspeed;
+        if ((Math.Abs(deltaKts) < SpeedSnapKts) || (aircraft.GroundSpeed <= 0))
+        {
+            return true;
+        }
+
+        bool speedUp = deltaKts > 0;
+        double rate = speedUp ? AircraftPerformance.AccelRate(aircraft.AircraftType, cat) : AircraftPerformance.DecelRate(aircraft.AircraftType, cat);
+        double gainedTas =
+            WindInterpolator.IasToTas(targetKts, aircraft.Altitude) - WindInterpolator.IasToTas(aircraft.IndicatedAirspeed, aircraft.Altitude);
+        double groundSpeedKts = speedUp ? aircraft.GroundSpeed + (gainedTas / 2.0) : aircraft.GroundSpeed;
+        double timeToFixSeconds = sequencingDistNm / (groundSpeedKts / 3600.0);
+        return timeToFixSeconds <= (Math.Abs(deltaKts) / rate * SpeedChangeWindowMargin);
+    }
+
+    /// <summary>
+    /// <see cref="SpeedChangeStartsNow"/> for <paramref name="fix"/>: judged at its sequencing distance along the route, and
+    /// at once for a fix no longer on it.
+    /// </summary>
+    private static bool FixSpeedChangeStartsNow(AircraftState aircraft, NavigationTarget fix, double targetKts)
+    {
+        List<NavigationTarget> route = aircraft.Targets.NavigationRoute;
+        double cumulativeDistNm = 0;
+        for (int i = 0; i < route.Count; i++)
+        {
+            cumulativeDistNm += GeoMath.DistanceNm((i == 0) ? aircraft.Position : route[i - 1].Position, route[i].Position);
+            if (ReferenceEquals(route[i], fix))
+            {
+                AircraftCategory cat = AircraftCategorization.Categorize(aircraft.AircraftType);
+                return SpeedChangeStartsNow(aircraft, cat, targetKts, SequencingDistanceNm(aircraft, route, i, cumulativeDistNm));
+            }
+        }
+
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("{Callsign}: {Fix} is off the route; its {Speed:F0} kt applies at once", aircraft.Callsign, fix.Name, targetKts);
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -1617,12 +2003,12 @@ public static class FlightPhysics
         if (constraintSpeed < startSpeed)
         {
             double decelSeconds = (startSpeed - constraintSpeed) / AircraftPerformance.DecelRate(aircraft.AircraftType, cat);
-            windowOpen = timeToFixSeconds <= decelSeconds * 1.1;
+            windowOpen = timeToFixSeconds <= decelSeconds * SpeedChangeWindowMargin;
         }
         else
         {
             double accelSeconds = (constraintSpeed - machIas) / AircraftPerformance.AccelRate(aircraft.AircraftType, cat);
-            windowOpen = (machIas >= constraintSpeed - SpeedSnapKts) || (timeToFixSeconds <= accelSeconds * 1.1);
+            windowOpen = (machIas >= constraintSpeed - SpeedSnapKts) || (timeToFixSeconds <= accelSeconds * SpeedChangeWindowMargin);
         }
 
         if (!windowOpen && (aircraft.Altitude > MachHandOverAltitudeFt))
@@ -1716,11 +2102,19 @@ public static class FlightPhysics
     }
 
     /// <summary>
+    /// The largest course change, in degrees, flown fly-by at a route fix; a larger one is flown fly-over (a judgement
+    /// call: no FAA source sets a limit).
+    /// </summary>
+    internal const double MaxFlyByCourseChangeDeg = 120.0;
+
+    /// <summary>
     /// The distance before <paramref name="fix"/>, flown from <paramref name="legStart"/>, at which the sequencer starts
     /// the turn, or sequences the fix: for a fly-by fix with <paramref name="nextFix"/> after it the larger of its turn
-    /// anticipation and <see cref="NavArrivalNm"/>, for a fly-over or last fix <see cref="NavArrivalNm"/> alone. Also
-    /// returns the anticipation distance (0 for the latter). Under <see cref="TurnModel.Ramp"/> the anticipation includes
-    /// the roll-in lead (<see cref="TurnShape.LeadNm"/>).
+    /// anticipation and <see cref="NavArrivalNm"/>; for a fly-over or last fix, and for a fix whose course change exceeds
+    /// <see cref="MaxFlyByCourseChangeDeg"/>, <see cref="NavArrivalNm"/> alone — except a fix marked
+    /// <see cref="NavigationTarget.ForceFlyBy"/>, flown fly-by whatever its course change. Also returns the anticipation
+    /// distance (0 alongside <see cref="NavArrivalNm"/>). Under <see cref="TurnModel.Ramp"/> the anticipation includes the
+    /// roll-in lead (<see cref="TurnShape.LeadNm"/>).
     /// </summary>
     internal static (double ThresholdNm, double AnticipationNm) SequencingThreshold(
         AircraftState aircraft,
@@ -1737,6 +2131,14 @@ public static class FlightPhysics
 
         double currentLegBearing = GeoMath.BearingTo(legStart, fix.Position);
         double nextLegBearing = GeoMath.BearingTo(fix.Position, nextFix.Position);
+
+        // A change larger than a fly-by turn can take is flown fly-over: reach the fix, then turn. A fix marked
+        // ForceFlyBy is exempt: a phase's own lead-in point shapes a turn, not a gate to fly over.
+        if ((!fix.ForceFlyBy) && (Math.Abs(NormalizeAngle(nextLegBearing - currentLegBearing)) > MaxFlyByCourseChangeDeg))
+        {
+            return (NavArrivalNm, 0);
+        }
+
         FlyByTurn turn = FlyByTurnFor(aircraft, currentLegBearing, nextLegBearing, turnModel);
 
         // Whether the fix is flown as an arc is decided without the roll-in lead: a turn whose bare anticipation is inside
@@ -1908,8 +2310,9 @@ public static class FlightPhysics
     /// <summary>
     /// As <see cref="ApplyFixConstraints(AircraftState, NavigationTarget)"/>, for the first constrained fix when a climb via
     /// or descend via is issued: the slowdown for a lower speed there is left to the planner's deceleration timing rather
-    /// than started at once (7110.65 5-7-1.g NOTE 3; AIM 5-4-1.a.2(a) NOTE 2). A higher speed or an "at or
-    /// above" minimum still applies at once, and the speed is still remembered as the last published one.
+    /// than started at once (7110.65 5-7-1.g NOTE 3; AIM 5-4-1.a.2(a) NOTE 2). A higher speed or an "at or above" minimum
+    /// above the present speed waits for its acceleration window (<see cref="SpeedChangeStartsNow"/>), and the speed is still
+    /// remembered as the last published one.
     /// </summary>
     internal static void ApplyViaClearanceFixConstraints(AircraftState aircraft, NavigationTarget target) =>
         ApplyFixConstraints(aircraft, target, slowdownLeftToPlanner: true);
@@ -1923,7 +2326,8 @@ public static class FlightPhysics
     /// applied at all (an assigned speed outranks it, AIM 5-4-1.a.1); under a Mach nobody assigned (live traffic) it is
     /// applied at once, but the Mach rewrites the target speed each tick while it is held, so of what it sets only the
     /// <see cref="ControlTargets.SpeedFloor"/> and <see cref="AircraftProcedure.LastProcedureSpeedKts"/> outlast the
-    /// Mach. An altitude, an acceleration and an "at or above" floor are left immediate by the flag itself.
+    /// Mach. An altitude is left immediate by the flag itself; an acceleration and an "at or above" floor above the present
+    /// speed wait for their acceleration window (<see cref="SpeedChangeStartsNow"/>) whatever the flag.
     /// </summary>
     internal static void ApplySequencedFixConstraints(AircraftState aircraft, NavigationTarget target) =>
         ApplyFixConstraints(aircraft, target, slowdownLeftToPlanner: (aircraft.Targets.TargetMach is null) || IsControllerSetSpeed(target));
@@ -1951,8 +2355,8 @@ public static class FlightPhysics
 
     /// <summary>
     /// Targets the speed on the first route fix that has one when reaching it means speeding up: a speed above the
-    /// present one, or an "at or above" minimum, which becomes the floor. A resume on a STAR then starts toward it at once
-    /// rather than waiting for the planner, which only times slowdowns. A lower speed is left to the planner's
+    /// present one, or an "at or above" minimum, which becomes the floor. Either waits for its acceleration window
+    /// (<see cref="SpeedChangeStartsNow"/>), which the planner then opens. A lower speed is left to the planner's
     /// deceleration timing, so the aircraft keeps its present speed until it has to slow (7110.65 5-7-1.g NOTE 3;
     /// AIM 4-4-12.f.3 NOTE). Nothing while the published speeds are deleted or an ATC speed is assigned.
     /// </summary>
@@ -1978,7 +2382,7 @@ public static class FlightPhysics
         || Commands.NavigationCommandHandler.HasPlainRevert(fix)
         || (fix.RevertMach is not null)
         || fix.RevertSpeedMax
-        || (fix.RevertResume is not null);
+        || ((fix.RevertResume is { } resume) && (resume != SpeedResumeKind.ExceptSpeed));
 
     /// <summary>
     /// Whether <paramref name="fix"/>'s speed restriction binds under the given speed state: it has one, the published
@@ -2011,55 +2415,73 @@ public static class FlightPhysics
         {
             if (spd.Type == CifpSpeedRestrictionType.AtOrAbove)
             {
-                // Minimum crossing speed: establish a floor (the 91.117 cap is enforced against
-                // the floor in UpdateSpeed). Do not pull TargetSpeed down toward the minimum the
-                // way an at-or-below restriction does, and don't record it as a terminating
-                // ceiling memory.
-                aircraft.Targets.SpeedFloor = aircraft.Targets.SpeedFloor is { } existingFloor ? Math.Max(existingFloor, spd.SpeedKts) : spd.SpeedKts;
+                ApplyMinimumSpeedFloor(aircraft, target, spd.SpeedKts);
             }
             else
             {
-                double targetSpeed = ClampFixSpeedToApproachFloor(aircraft, spd.SpeedKts);
-
-                // 14 CFR 91.117: cap speed restrictions at 250 KIAS below 10,000 ft MSL.
-                if (!aircraft.IsOnGround && aircraft.Altitude < 10_000)
-                {
-                    targetSpeed = Math.Min(targetSpeed, 250);
-                }
-
-                // Clamp via-mode speed to active floor/ceiling
-                if (aircraft.Targets.SpeedFloor is { } floor)
-                {
-                    targetSpeed = Math.Max(targetSpeed, floor);
-                }
-
-                if (aircraft.Targets.SpeedCeiling is { } ceiling)
-                {
-                    targetSpeed = Math.Min(targetSpeed, ceiling);
-                }
-
-                if (FixSpeedTargetNow(aircraft, target, targetSpeed, slowdownLeftToPlanner) is { } now)
-                {
-                    aircraft.Targets.TargetSpeed = now;
-                }
-
-                // AIM 5-4-1 NOTE 2: remember the last published speed so that if the
-                // procedure terminates without further ATC instruction the aircraft
-                // does not accelerate beyond it. Under a via clearance a crossing speed
-                // the controller set ends at its fix (7110.65 5-7-2.e), so it is not one.
-                if (!(aircraft.Procedure.ProcedureSpeedsInForce && IsControllerSetSpeed(target)))
-                {
-                    aircraft.Procedure.LastProcedureSpeedKts = targetSpeed;
-                }
+                ApplyFixTargetSpeed(aircraft, target, spd.SpeedKts, slowdownLeftToPlanner);
             }
+        }
+    }
+
+    /// <summary>
+    /// An "at or above" minimum <paramref name="minimumKts"/> on <paramref name="target"/>: the floor (the 91.117 cap is
+    /// enforced against it in UpdateSpeed), never a pull down toward the minimum and never a terminating ceiling memory.
+    /// Below the minimum and short of its acceleration window (<see cref="FixSpeedChangeStartsNow"/>) a published floor waits:
+    /// the planner speeds up to it in its window, and crossing the fix sets it. A controller's minimum is set at once.
+    /// </summary>
+    private static void ApplyMinimumSpeedFloor(AircraftState aircraft, NavigationTarget target, double minimumKts)
+    {
+        if (
+            (aircraft.IndicatedAirspeed >= minimumKts - SpeedSnapKts)
+            || IsControllerSetSpeed(target)
+            || FixSpeedChangeStartsNow(aircraft, target, minimumKts)
+        )
+        {
+            aircraft.Targets.SpeedFloor = aircraft.Targets.SpeedFloor is { } existingFloor ? Math.Max(existingFloor, minimumKts) : minimumKts;
+        }
+    }
+
+    /// <summary>
+    /// An "at" or "at or below" speed <paramref name="fixKts"/> on <paramref name="target"/>: capped at 250 below 10,000 ft
+    /// and clamped to the floor and ceiling in force, targeted when <see cref="FixSpeedTargetNow"/> says so, and remembered as
+    /// the last published speed.
+    /// </summary>
+    private static void ApplyFixTargetSpeed(AircraftState aircraft, NavigationTarget target, double fixKts, bool slowdownLeftToPlanner)
+    {
+        double targetSpeed = ClampFixSpeedToApproachFloor(aircraft, fixKts);
+
+        // 14 CFR 91.117: cap speed restrictions at 250 KIAS below 10,000 ft MSL.
+        if (!aircraft.IsOnGround && (aircraft.Altitude < 10_000))
+        {
+            targetSpeed = Math.Min(targetSpeed, 250);
+        }
+
+        // Clamp via-mode speed to active floor/ceiling
+        targetSpeed = Math.Min(Math.Max(targetSpeed, aircraft.Targets.SpeedFloor ?? 0), aircraft.Targets.SpeedCeiling ?? double.MaxValue);
+
+        if (FixSpeedTargetNow(aircraft, target, targetSpeed, slowdownLeftToPlanner) is { } now)
+        {
+            aircraft.Targets.TargetSpeed = now;
+        }
+
+        // AIM 5-4-1 NOTE 2: remember the last published speed so that if the
+        // procedure terminates without further ATC instruction the aircraft
+        // does not accelerate beyond it. Under a via clearance a crossing speed
+        // the controller set ends at its fix (7110.65 5-7-2.e), so it is not one.
+        if (!(aircraft.Procedure.ProcedureSpeedsInForce && IsControllerSetSpeed(target)))
+        {
+            aircraft.Procedure.LastProcedureSpeedKts = targetSpeed;
         }
     }
 
     /// <summary>
     /// The target <see cref="ApplyFixSpeedConstraint"/> sets at once for <paramref name="fix"/>'s speed
     /// <paramref name="fixSpeed"/>, or null to set none: a slowdown unless it is left to the planner; above the airspeed, the
-    /// fix speed, or for a ceiling only (<see cref="IsCeilingOnly"/>) the lower of the present target and the ceiling, which
-    /// pulls a higher target down at once and never pulls the aircraft up to it.
+    /// fix speed once its acceleration window is open (<see cref="FixSpeedChangeStartsNow"/>; before it the planner speeds up
+    /// in the window), or for a ceiling only (<see cref="IsCeilingOnly"/>) the lower of the present target and the ceiling,
+    /// which pulls a higher target down at once and never pulls the aircraft up to it. A published "at or below" above the
+    /// airspeed is a maximum only (7110.65 5-7-2): it pulls a higher target down to it and otherwise sets nothing.
     /// </summary>
     private static double? FixSpeedTargetNow(AircraftState aircraft, NavigationTarget fix, double fixSpeed, bool slowdownLeftToPlanner)
     {
@@ -2068,7 +2490,21 @@ public static class FlightPhysics
             return slowdownLeftToPlanner ? null : fixSpeed;
         }
 
-        return IsCeilingOnly(aircraft, fix) ? Math.Min(aircraft.Targets.TargetSpeed ?? aircraft.IndicatedAirspeed, fixSpeed) : fixSpeed;
+        if (IsCeilingOnly(aircraft, fix))
+        {
+            return Math.Min(aircraft.Targets.TargetSpeed ?? aircraft.IndicatedAirspeed, fixSpeed);
+        }
+
+        if (
+            (fix.SpeedRestriction is { Type: CifpSpeedRestrictionType.AtOrBelow } maximum)
+            && (maximum.SpeedKts > aircraft.IndicatedAirspeed)
+            && !IsControllerSetSpeed(fix)
+        )
+        {
+            return ((aircraft.Targets.TargetSpeed is { } target) && (target > fixSpeed)) ? fixSpeed : null;
+        }
+
+        return (IsControllerSetSpeed(fix) || FixSpeedChangeStartsNow(aircraft, fix, fixSpeed)) ? fixSpeed : null;
     }
 
     /// <summary>
@@ -2434,11 +2870,17 @@ public static class FlightPhysics
     /// it was flying, so a later "resume normal speed" or "resume published speed" holds it as the ceiling until the next
     /// published speed restriction (AIM 5-4-1 NOTE 2). The caller passes only a published speed, never one a controller
     /// set (<see cref="IsControllerSetSpeed"/>). An "at or above" speed is a minimum, never a ceiling, and leaves the
-    /// memory as it was.
+    /// memory as it was. A DVXM's named fix (<paramref name="sequenced"/> holding the
+    /// <see cref="SpeedResumeKind.ExceptSpeed"/> end) records nothing: its own published speed was replaced by the assigned one,
+    /// and the end has just cleared the memory, so past it only the next published speed beyond governs.
     /// </summary>
-    private static void RecordCrossedPublishedSpeed(AircraftState aircraft, CifpSpeedRestriction? published)
+    private static void RecordCrossedPublishedSpeed(AircraftState aircraft, CifpSpeedRestriction? published, NavigationTarget sequenced)
     {
-        if ((published is not { } crossed) || (crossed.Type == CifpSpeedRestrictionType.AtOrAbove))
+        if (
+            (published is not { } crossed)
+            || (crossed.Type == CifpSpeedRestrictionType.AtOrAbove)
+            || (sequenced.RevertResume == SpeedResumeKind.ExceptSpeed)
+        )
         {
             return;
         }
@@ -2453,10 +2895,24 @@ public static class FlightPhysics
     /// </summary>
     private static void MoveAssignedSpeedPastControllerCrossing(AircraftState aircraft, NavigationTarget crossed, List<NavigationTarget> route)
     {
-        if (!aircraft.Targets.HasExplicitSpeedCommand && !crossed.RevertSpeedMax)
+        NavigationTarget? next = route.Find(IsControllerSetSpeed);
+        bool moves = !aircraft.Targets.HasExplicitSpeedCommand || CrossingBeforeExceptSpeedEnd(aircraft, route, next);
+        if (moves && !crossed.RevertSpeedMax)
         {
-            aircraft.Targets.AssignedSpeed = route.Find(IsControllerSetSpeed)?.SpeedRestriction?.SpeedKts;
+            aircraft.Targets.AssignedSpeed = next?.SpeedRestriction?.SpeedKts;
         }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="next"/> is a crossing of the transmission that assigned the explicit speed in force, lying
+    /// before that transmission's DVXM end (<see cref="SpeedResumeKind.ExceptSpeed"/>): the DVXM's speed comes back only past
+    /// the last such crossing, so each crossing before it is flown at its own speed, as without the DVXM.
+    /// </summary>
+    private static bool CrossingBeforeExceptSpeedEnd(AircraftState aircraft, List<NavigationTarget> route, NavigationTarget? next)
+    {
+        int index = (next is null) ? -1 : route.IndexOf(next);
+        int end = route.FindIndex(f => f.RevertResume == SpeedResumeKind.ExceptSpeed);
+        return (index >= 0) && (end > index) && (next?.SpeedTransmissionId is { } id) && (aircraft.Targets.AssignedSpeedTransmissionId == id);
     }
 
     /// <summary>
@@ -2824,24 +3280,112 @@ public static class FlightPhysics
             return;
         }
 
-        // Aircraft on the ground at zero ground speed cannot physically
-        // pivot in place. Reject rotation even if an upstream phase left a
-        // stale target heading — the physics contract is the last line of
-        // defence against "aircraft pirouettes while parked" artifacts.
-        // Airborne helicopters at zero ground speed (hover) are unaffected
-        // because IsOnGround is false.
-        if (aircraft.IsOnGround && aircraft.GroundSpeed < StationaryGroundSpeedKts)
+        if (IsStationaryOnGround(aircraft))
         {
             aircraft.BankAngle = 0;
             aircraft.AppliedTurnRateDegPerSec = null;
             return;
         }
 
-        bool ramp = (turnModel == TurnModel.Ramp) && UsesTurnRamp(aircraft, cat);
         double goal = target.Value.Degrees;
-        double diff = NormalizeAngle(goal - aircraft.TrueHeading.Degrees);
+        if (SteersOnGround(aircraft, cat, turnModel))
+        {
+            UpdateGroundSteering(aircraft, cat, deltaSeconds, goal);
+            return;
+        }
+
+        bool ramp = (turnModel == TurnModel.Ramp) && UsesTurnRamp(aircraft, cat);
+        TurnToward(aircraft, deltaSeconds, goal, ramp, DefaultTurnLimits(aircraft, cat));
+    }
+
+    /// <summary>
+    /// Whether the aircraft is on the ground at zero ground speed, where it cannot physically pivot in place: rotation is
+    /// rejected even if an upstream phase left a stale target heading — the physics contract is the last line of defence
+    /// against "aircraft pirouettes while parked" artifacts. Airborne helicopters at zero ground speed (hover) are
+    /// unaffected because IsOnGround is false.
+    /// </summary>
+    private static bool IsStationaryOnGround(AircraftState aircraft) => aircraft.IsOnGround && (aircraft.GroundSpeed < StationaryGroundSpeedKts);
+
+    /// <summary>
+    /// Whether the heading change is nose-wheel steering (<see cref="UpdateGroundSteering"/>): under
+    /// <see cref="TurnModel.Ramp"/>, on the ground, and not a helicopter (which pedal-turns instantly on its wheels).
+    /// </summary>
+    private static bool SteersOnGround(AircraftState aircraft, AircraftCategory cat, TurnModel turnModel) =>
+        (turnModel == TurnModel.Ramp) && aircraft.IsOnGround && (cat != AircraftCategory.Helicopter);
+
+    /// <summary>
+    /// The turn limits of every turn but a ramped ground steer: the full rate is the phase's override or the type's
+    /// standard rate, and the roll acceleration reaches it in the category's roll-in time.
+    /// </summary>
+    private static TurnLimits DefaultTurnLimits(AircraftState aircraft, AircraftCategory cat)
+    {
         double turnRate = aircraft.Targets.TurnRateOverride ?? AircraftPerformance.TurnRate(aircraft.AircraftType, cat);
-        var limits = new TurnLimits(turnRate, turnRate / CategoryPerformance.RollInSeconds(cat));
+        return new TurnLimits(turnRate, turnRate / CategoryPerformance.RollInSeconds(cat));
+    }
+
+    /// <summary>Within this many degrees a ground heading counts as written onto its target (floating-point equality).</summary>
+    private const double GroundSteerOnTargetDeg = 1e-9;
+
+    /// <summary>
+    /// Ground steering under <see cref="TurnModel.Ramp"/> for a non-helicopter rolling on its wheels. At or above
+    /// <see cref="CategoryPerformance.SlowTurnSpeedKts"/> the nose swings through the ramp (<see cref="GroundSteerLimits"/>):
+    /// the yaw rate builds, holds and eases out, and passes through zero before it reverses. Below it (a creep) the turn
+    /// stays the instant one, at the same ceiling the ramp steers at, and the rate it turned at, signed heading change over
+    /// the tick, is written as the applied rate, so the ramp takes over from the rate the nose already has once the aircraft
+    /// speeds up. A heading already on the target (within <see cref="GroundSteerOnTargetDeg"/>, a pose written onto it) while
+    /// more than one tick's rate step is still on is finished as it stands: the heading is not moved, so a pose a ground
+    /// navigator wrote this tick is never pushed past its target, and the rate bleeds toward zero by one rate step a tick
+    /// (never past it), so a stale rate never seeds the next turn. The tolerance is far inside
+    /// <see cref="RampFinishDeg"/> on purpose: the ramp's own roll-out comes within that with more than a step still on, and
+    /// must keep easing out rather than freeze there.
+    /// </summary>
+    private static void UpdateGroundSteering(AircraftState aircraft, AircraftCategory cat, double deltaSeconds, double goal)
+    {
+        TurnLimits limits = GroundSteerLimits(aircraft, cat);
+        if (aircraft.GroundSpeed < CategoryPerformance.SlowTurnSpeedKts)
+        {
+            double before = aircraft.TrueHeading.Degrees;
+            TurnToward(aircraft, deltaSeconds, goal, ramp: false, limits);
+            aircraft.AppliedTurnRateDegPerSec = NormalizeAngle(aircraft.TrueHeading.Degrees - before) / deltaSeconds;
+            return;
+        }
+
+        bool onTarget = Math.Abs(NormalizeAngle(goal - aircraft.TrueHeading.Degrees)) < GroundSteerOnTargetDeg;
+        double carried = aircraft.AppliedTurnRateDegPerSec ?? 0;
+        double rateStep = limits.RollAccelDegPerSec2 * deltaSeconds;
+        if (onTarget && (Math.Abs(carried) > rateStep))
+        {
+            aircraft.AppliedTurnRateDegPerSec = carried - (Math.Sign(carried) * rateStep);
+            return;
+        }
+
+        TurnToward(aircraft, deltaSeconds, goal, ramp: true, limits);
+    }
+
+    /// <summary>
+    /// A ground steer's limits: the full rate is <see cref="CategoryPerformance.GroundSteerRateCeilingDegPerSec"/> (the
+    /// phase's override or the category ceiling, capped by lateral acceleration and by v/R at the ground speed), and the yaw
+    /// acceleration reaches the category's <see cref="CategoryPerformance.GroundTurnRate"/> in
+    /// <see cref="CategoryPerformance.GroundSteerRampSeconds"/>.
+    /// </summary>
+    private static TurnLimits GroundSteerLimits(AircraftState aircraft, AircraftCategory cat)
+    {
+        double maxRate = CategoryPerformance.GroundSteerRateCeilingDegPerSec(
+            cat,
+            aircraft.AircraftType,
+            aircraft.GroundSpeed,
+            aircraft.Targets.TurnRateOverride
+        );
+        return new TurnLimits(maxRate, CategoryPerformance.GroundTurnRate(cat) / CategoryPerformance.GroundSteerRampSeconds(cat));
+    }
+
+    /// <summary>
+    /// One tick of a turn toward <paramref name="goal"/>: the snap when the turn is finished, otherwise a ramped or an
+    /// instant step within <paramref name="limits"/>.
+    /// </summary>
+    private static void TurnToward(AircraftState aircraft, double deltaSeconds, double goal, bool ramp, TurnLimits limits)
+    {
+        double diff = NormalizeAngle(goal - aircraft.TrueHeading.Degrees);
         if (IsTurnFinished(aircraft, diff, ramp, limits.RollAccelDegPerSec2 * deltaSeconds))
         {
             SnapToTarget(aircraft, goal, ramp);
@@ -2854,7 +3398,7 @@ public static class FlightPhysics
             return;
         }
 
-        ApplyInstantTurn(aircraft, deltaSeconds, diff, turnRate);
+        ApplyInstantTurn(aircraft, deltaSeconds, diff, limits.MaxRateDegPerSec);
     }
 
     /// <summary>
@@ -2933,9 +3477,10 @@ public static class FlightPhysics
     }
 
     /// <summary>
-    /// Whether an aircraft's heading change rolls in and out under <see cref="TurnModel.Ramp"/>: airborne only, and not a
-    /// helicopter below <see cref="CategoryPerformance.HelicopterInstantTurnBelowIndicatedAirspeedKts"/> (hovering,
-    /// air-taxiing or slow, where the turn is a yaw rather than a banked turn).
+    /// Whether an airborne aircraft's heading change rolls in and out under <see cref="TurnModel.Ramp"/>: not a helicopter
+    /// below <see cref="CategoryPerformance.HelicopterInstantTurnBelowIndicatedAirspeedKts"/> (hovering, air-taxiing or
+    /// slow, where the turn is a yaw rather than a banked turn). On the ground it is false: a non-helicopter's nose-wheel
+    /// steering ramps in <see cref="UpdateGroundSteering"/>, and a helicopter on its wheels pedal-turns instantly.
     /// </summary>
     private static bool UsesTurnRamp(AircraftState aircraft, AircraftCategory cat)
     {
@@ -2963,12 +3508,13 @@ public static class FlightPhysics
         double remaining = Math.Abs(errDeg);
         double sign = Math.Sign(errDeg);
         double maxStep = limits.RollAccelDegPerSec2 * deltaSeconds;
-        double brakingRate = Math.Sqrt((2.0 * limits.RollAccelDegPerSec2 * remaining) + (maxStep * maxStep / 4.0)) - (maxStep / 2.0);
-        double commanded = sign * Math.Min(limits.MaxRateDegPerSec, brakingRate);
-
-        double applied = aircraft.AppliedTurnRateDegPerSec ?? 0;
-        double step = commanded - applied;
-        applied = Math.Abs(step) <= maxStep ? commanded : applied + (Math.Sign(step) * maxStep);
+        double applied = StepRampedRate(
+            aircraft.AppliedTurnRateDegPerSec ?? 0,
+            errDeg,
+            limits.MaxRateDegPerSec,
+            limits.RollAccelDegPerSec2,
+            deltaSeconds
+        );
 
         double turn = applied * deltaSeconds;
         bool reachesTarget = (Math.Abs(turn) >= remaining) && ((turn * sign) >= 0);
@@ -2978,6 +3524,36 @@ public static class FlightPhysics
 
         double tasKts = WindInterpolator.IasToTas(aircraft.IndicatedAirspeed, aircraft.Altitude);
         aircraft.BankAngle = Math.Atan(tasKts * applied * BankAngleCoeff) * (180.0 / Math.PI);
+    }
+
+    /// <summary>
+    /// The ramp's rate law, shared by the airborne roll-in and ground steering: the commanded rate is
+    /// <paramref name="maxRateDegPerSec"/>, or less near the target on the discrete braking law
+    /// sqrt(2 * alpha * remaining + (alpha * dt / 2)^2) - alpha * dt / 2, and the applied rate steps from
+    /// <paramref name="appliedDegPerSec"/> toward it by at most alpha * dt, so a reversal passes through zero.
+    /// </summary>
+    /// <param name="appliedDegPerSec">The signed rate on now, deg/s.</param>
+    /// <param name="errDeg">The signed remaining heading change, positive right.</param>
+    /// <param name="maxRateDegPerSec">The full rate the turn may reach.</param>
+    /// <param name="accelDegPerSec2">The rate acceleration alpha.</param>
+    /// <param name="deltaSeconds">The tick length.</param>
+    /// <returns>The signed rate applied this tick, deg/s.</returns>
+    internal static double StepRampedRate(
+        double appliedDegPerSec,
+        double errDeg,
+        double maxRateDegPerSec,
+        double accelDegPerSec2,
+        double deltaSeconds
+    )
+    {
+        double remaining = Math.Abs(errDeg);
+        double sign = Math.Sign(errDeg);
+        double maxStep = accelDegPerSec2 * deltaSeconds;
+        double brakingRate = Math.Sqrt((2.0 * accelDegPerSec2 * remaining) + (maxStep * maxStep / 4.0)) - (maxStep / 2.0);
+        double commanded = sign * Math.Min(maxRateDegPerSec, brakingRate);
+
+        double step = commanded - appliedDegPerSec;
+        return Math.Abs(step) <= maxStep ? commanded : appliedDegPerSec + (Math.Sign(step) * maxStep);
     }
 
     private static void UpdateAltitude(AircraftState aircraft, AircraftCategory cat, double deltaSeconds)
@@ -3049,8 +3625,9 @@ public static class FlightPhysics
         }
         else
         {
+            // A planner's level hold flies a zero rate toward a lower target: it reads 0, never -0
             aircraft.Altitude -= change;
-            aircraft.VerticalSpeed = -rate;
+            aircraft.VerticalSpeed = (rate > 0) ? -rate : 0;
         }
     }
 
@@ -3824,7 +4401,7 @@ public static class FlightPhysics
     /// <summary>
     /// The speed the auto schedule (<see cref="ApplyAutoSpeedSchedule"/>) flies the aircraft at here, or null when the
     /// schedule does not run: on the ground, under an explicit SPD command, in an approach or a phase that manages speed,
-    /// or level at its target altitude.
+    /// level at its target altitude, or level before its top of descent (<see cref="IsHoldingForTopOfDescent"/>).
     /// </summary>
     private static double? AutoScheduleSpeed(AircraftState aircraft, AircraftCategory cat, double envelopeLimit)
     {
@@ -3833,8 +4410,7 @@ public static class FlightPhysics
             || aircraft.Targets.HasExplicitSpeedCommand
             || aircraft.Phases?.ActiveApproach is not null
             || aircraft.Phases?.CurrentPhase?.ManagesSpeed == true
-            || aircraft.Targets.TargetAltitude is null
-            || Math.Abs(aircraft.Altitude - aircraft.Targets.TargetAltitude.Value) <= AltitudeSnapFt
+            || IsLevelForSchedule(aircraft)
         )
         {
             return null;
@@ -3852,6 +4428,25 @@ public static class FlightPhysics
         // Nor past what the type can fly here, so the schedule never sets a target the cap would then hold short of.
         return Math.Min(defaultSpeed, envelopeLimit);
     }
+
+    /// <summary>
+    /// Whether the aircraft is level for the auto speed schedule: no target altitude, one within
+    /// <see cref="AltitudeSnapFt"/>, or a level hold before its top of descent (<see cref="IsHoldingForTopOfDescent"/>).
+    /// </summary>
+    private static bool IsLevelForSchedule(AircraftState aircraft) =>
+        (aircraft.Targets.TargetAltitude is not { } targetFt)
+        || (Math.Abs(aircraft.Altitude - targetFt) <= AltitudeSnapFt)
+        || IsHoldingForTopOfDescent(aircraft);
+
+    /// <summary>
+    /// Whether the aircraft is held level for its top of descent: a planner's level hold
+    /// (<see cref="ControlTargets.PlannedVerticalRate"/> 0) toward a target altitude more than <see cref="AltitudeSnapFt"/>
+    /// below it, a descend via's or a controller crossing's. Level before the top of descent the present speed holds.
+    /// </summary>
+    private static bool IsHoldingForTopOfDescent(AircraftState aircraft) =>
+        (aircraft.Targets.PlannedVerticalRate == 0)
+        && (aircraft.Targets.TargetAltitude is { } targetFt)
+        && (targetFt < aircraft.Altitude - AltitudeSnapFt);
 
     /// <summary>
     /// The speed target that corrects a bound the aircraft is violating, or null when it is within all of them.
@@ -4084,6 +4679,30 @@ public static class FlightPhysics
         }
     }
 
+    /// <summary>
+    /// How many transmissions a queue scan tracks on the stack; a queue with more unpassed blocks than this
+    /// (<see cref="ChainScanCapacity"/>) tracks them in a heap array for that call.
+    /// </summary>
+    internal const int MaxStackChains = 32;
+
+    /// <summary>
+    /// The size of a queue scan's per-transmission state: the queue's unpassed blocks, which bound its live transmissions.
+    /// Passed blocks stay in the queue for the session but belong to no live chain, so they never push a scan onto the heap.
+    /// </summary>
+    internal static int ChainScanCapacity(CommandQueue queue)
+    {
+        int count = 0;
+        foreach (CommandBlock block in queue.Blocks)
+        {
+            if (!block.IsPassed)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
     private static void UpdateCommandQueue(AircraftState aircraft, double deltaSeconds, Func<string, AircraftState?>? aircraftLookup)
     {
         CommandQueue queue = aircraft.Queue;
@@ -4093,6 +4712,13 @@ public static class FlightPhysics
         }
 
         DiscardMissedCycleTerminatorBlocks(aircraft);
+
+        // Each transmission's blocks (a chain) advance on their own. The scan state is per call and lives on the stack:
+        // a block's apply can re-enter and change the queue, so it is never shared between calls.
+        int capacity = ChainScanCapacity(queue);
+        Span<int> keys = capacity <= MaxStackChains ? stackalloc int[MaxStackChains] : new int[capacity];
+        Span<byte> states = capacity <= MaxStackChains ? stackalloc byte[MaxStackChains] : new byte[capacity];
+        var scan = new ChainScan(keys, states, queue.FrontierKeys(keys));
 
         // During active phases, the phase system owns control targets. The full
         // command queue logic (block advancement, untriggered block application) is
@@ -4104,326 +4730,443 @@ public static class FlightPhysics
         // phase never completes on its own, so the queue is the only source of progress.
         if (aircraft.Phases?.CurrentPhase is { } activePhase)
         {
-            int triggerStart = queue.CurrentBlock is { IsApplied: true } ? queue.CurrentBlockIndex + 1 : queue.CurrentBlockIndex;
+            CompleteGroundedAltitudeCommands(aircraft);
             if (activePhase.IsIdleAwaitingCommands)
             {
-                AdvanceQueueWhileIdle(aircraft, queue, triggerStart, deltaSeconds, aircraftLookup);
+                AdvanceQueueWhileIdle(aircraft, scan, deltaSeconds, aircraftLookup);
             }
             else
             {
-                ApplyReadyConditionalBlocks(aircraft, queue, triggerStart, deltaSeconds, aircraftLookup);
+                ScanTriggeredBlocks(aircraft, scan, deltaSeconds, aircraftLookup, skipFrontiers: false);
             }
             return;
         }
 
-        CommandBlock? block = queue.CurrentBlock;
-        if (block is null)
+        // No phase: step each chain's frontier, then one triggered-block scan in queue order that skips the frontiers
+        // (each block is visited at most once per call, so a counting WAIT is never counted twice).
+        if (StepFrontiers(aircraft, scan, deltaSeconds, aircraftLookup))
         {
-            return;
+            ScanTriggeredBlocks(aircraft, scan, deltaSeconds, aircraftLookup, skipFrontiers: true);
+        }
+    }
+
+    /// <summary>
+    /// The first pass with no phase active: steps each chain's frontier, in frontier order, and seeds the chain's scan state
+    /// from the result. Returns false when the tick's queue work ends here: an apply failed (the queue changed under the
+    /// scan) or a block installed a phase.
+    /// </summary>
+    private static bool StepFrontiers(AircraftState aircraft, ChainScan scan, double deltaSeconds, Func<string, AircraftState?>? aircraftLookup)
+    {
+        for (int k = 0; k < scan.Count; k++)
+        {
+            int key = scan.KeyAt(k);
+            FrontierStep step = StepChainFrontier(aircraft, key, deltaSeconds, aircraftLookup);
+            if ((step == FrontierStep.StopTick) || (aircraft.Phases?.CurrentPhase is not null))
+            {
+                return false;
+            }
+
+            scan.Set(key, SeedState(step));
         }
 
-        // Check completion of commands in the current applied block
+        return true;
+    }
+
+    private static ChainState SeedState(FrontierStep step) =>
+        step switch
+        {
+            FrontierStep.Lookahead => ChainState.Open,
+            FrontierStep.Latch => ChainState.Holding,
+            _ => ChainState.Blocked,
+        };
+
+    /// <summary>
+    /// One chain's frontier step: the chain's first block not passed is checked for completion (and passed when ready to
+    /// advance) or, when unapplied, for its trigger and applied. At most one block is passed per call.
+    /// </summary>
+    private static FrontierStep StepChainFrontier(AircraftState aircraft, int key, double deltaSeconds, Func<string, AircraftState?>? aircraftLookup)
+    {
+        CommandQueue queue = aircraft.Queue;
+        CommandBlock? block = queue.FrontierOf(key);
+        if (block is null)
+        {
+            return FrontierStep.Done;
+        }
+
         if (block.IsApplied)
         {
             UpdateBlockCompletion(aircraft, block, deltaSeconds);
-
-            if (block.ReadyToAdvance)
+            if (!block.ReadyToAdvance)
             {
-                queue.CurrentBlockIndex++;
-                block = queue.CurrentBlock;
-                if (block is null)
-                {
-                    return;
-                }
+                // Lookahead: the chain's following conditional blocks may fire while this block is still running. This
+                // allows "DCT A B C; AT B CM 014", "CM 100; LV 050 FH 270", and "SPD 210; ATFN 10 RNS" to fire on their
+                // trigger without waiting for the current lateral, altitude, or speed target to complete.
+                return FrontierStep.Lookahead;
             }
-            else
+
+            block.IsPassed = true;
+            block = queue.FrontierOf(key);
+            if (block is null || block.IsApplied)
             {
-                // Lookahead: check following conditional blocks while the current
-                // block is still running. This allows "DCT A B C; AT B CM 014",
-                // "CM 100; LV 050 FH 270", and "SPD 210; ATFN 10 RNS" to fire
-                // on their trigger without waiting for the current lateral,
-                // altitude, or speed target to complete.
-                ApplyReadyConditionalBlocks(aircraft, queue, queue.CurrentBlockIndex + 1, deltaSeconds, aircraftLookup);
-                return;
+                return FrontierStep.Done;
             }
         }
 
-        // For unapplied blocks, check if trigger is met
-        if (!block.IsApplied)
+        return StepUnappliedFrontier(aircraft, block, deltaSeconds, aircraftLookup);
+    }
+
+    /// <summary>
+    /// An unapplied frontier: an unmet trigger holds the chain (no lookahead); otherwise the block applies. A triggered
+    /// WAIT holds its payload until its countdown elapses, and the chain's following triggered blocks latch meanwhile so a
+    /// ReachFix trigger survives the aircraft flying past the fix during the countdown. A Failed apply has already
+    /// discarded the chain remainder and stops the tick; a Deferred one waits for its departure's release, unapplied.
+    /// </summary>
+    private static FrontierStep StepUnappliedFrontier(
+        AircraftState aircraft,
+        CommandBlock block,
+        double deltaSeconds,
+        Func<string, AircraftState?>? aircraftLookup
+    )
+    {
+        if ((block.Trigger is not null) && !LatchTrigger(aircraft, block, deltaSeconds, aircraftLookup))
         {
-            if (block.Trigger is not null && !block.TriggerMet)
-            {
-                block.TriggerMet = IsTriggerMet(aircraft, block, deltaSeconds, aircraftLookup);
-                if (!block.TriggerMet)
-                {
-                    TrackFrdMiss(aircraft, block);
-                    return;
-                }
+            return FrontierStep.Done;
+        }
 
-                if (block.Trigger.Type is BlockTriggerType.OnHandoff)
-                {
-                    aircraft.Track.HandoffAccepted = false;
-                }
-            }
+        return ApplyOrCountdownWait(aircraft, block, deltaSeconds) switch
+        {
+            BlockApplyOutcome.WaitCounting => FrontierStep.Latch,
+            BlockApplyOutcome.Failed => FrontierStep.StopTick,
+            _ => FrontierStep.Done,
+        };
+    }
 
-            // Apply the block's commands (a triggered WAIT holds the payload until its countdown
-            // elapses; a Failed apply has already discarded the chain remainder — stop for this tick; a Deferred one
-            // waits for its departure's release, unapplied, and is retried next tick).
-            if (ApplyOrCountdownWait(aircraft, block, deltaSeconds) == BlockApplyOutcome.WaitCounting)
+    /// <summary>
+    /// Latches a triggered block's trigger: once met it stays met, so a post-trigger WAIT (and any later block held behind
+    /// it) survives the aircraft flying past the fix (a ReachFix check would otherwise flip back to false and orphan the
+    /// block). Returns true when the trigger is met.
+    /// </summary>
+    private static bool LatchTrigger(AircraftState aircraft, CommandBlock block, double deltaSeconds, Func<string, AircraftState?>? aircraftLookup)
+    {
+        if (block.TriggerMet)
+        {
+            return true;
+        }
+
+        block.TriggerMet = IsTriggerMet(aircraft, block, deltaSeconds, aircraftLookup);
+        if (!block.TriggerMet)
+        {
+            TrackFrdMiss(aircraft, block);
+            return false;
+        }
+
+        if (block.Trigger?.Type is BlockTriggerType.OnHandoff)
+        {
+            aircraft.Track.HandoffAccepted = false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Applies ready conditional blocks, in queue order, per chain: each chain's contiguous triggered run fires, and the
+    /// chain stops at its first unapplied untriggered block so ordinary semicolon sequencing is preserved; other chains
+    /// carry on. With <paramref name="skipFrontiers"/> each chain's frontier is left to the frontier step that already
+    /// visited it this call.
+    /// </summary>
+    private static void ScanTriggeredBlocks(
+        AircraftState aircraft,
+        ChainScan scan,
+        double deltaSeconds,
+        Func<string, AircraftState?>? aircraftLookup,
+        bool skipFrontiers
+    )
+    {
+        List<CommandBlock> blocks = aircraft.Queue.Blocks;
+        for (int i = 0; i < blocks.Count; i++)
+        {
+            CommandBlock block = blocks[i];
+            if (
+                scan.Visits(block, skipFrontiers)
+                && (ScanTriggeredBlock(aircraft, block, scan, deltaSeconds, aircraftLookup) == BlockApplyOutcome.Failed)
+            )
             {
-                // The current block is a WAIT still counting down. Latch the triggers of the following
-                // `;`-sequenced blocks now (without applying them) so a ReachFix trigger survives the
-                // aircraft flying past the fix during the countdown — otherwise the trailing block orphans
-                // when the queue finally advances to it. Mirrors the holdApplies latching in
-                // ApplyReadyConditionalBlocks, which only covers the lookahead (current-block-applied) path.
-                LatchFollowingTriggers(aircraft, queue, queue.CurrentBlockIndex + 1, deltaSeconds, aircraftLookup);
+                // Chain remainder already discarded; the queue list mutated under this loop — stop scanning for the tick
+                // (latched triggers re-fire next sub-tick).
+                return;
             }
         }
     }
 
     /// <summary>
-    /// Latches (but does not apply) the triggers of the contiguous run of conditional blocks starting at
-    /// <paramref name="startIndex"/>. Used while a current-block WAIT counts down so a trailing block's
-    /// <see cref="BlockTriggerType.ReachFix"/> trigger stays met even after the aircraft flies past the fix.
-    /// Stops at the first unapplied untriggered block so ordinary `;` sequencing is preserved.
+    /// One block of <see cref="ScanTriggeredBlocks"/>. An untriggered block ends its chain's scan. Once a preceding
+    /// triggered WAIT of the chain is still counting down, the chain's following blocks are held too (a semicolon
+    /// sequences them after the wait's payload); their trigger stays latched so they apply once the wait clears. A Deferred
+    /// block waits for its departure's release, trigger latched, and is skipped like an unmet trigger. Null when nothing
+    /// was applied.
     /// </summary>
-    private static void LatchFollowingTriggers(
+    private static BlockApplyOutcome? ScanTriggeredBlock(
         AircraftState aircraft,
-        CommandQueue queue,
-        int startIndex,
+        CommandBlock block,
+        ChainScan scan,
         double deltaSeconds,
         Func<string, AircraftState?>? aircraftLookup
     )
     {
-        for (int i = startIndex; i < queue.Blocks.Count; i++)
+        int key = block.TransmissionId;
+        if (block.Trigger is null)
         {
-            CommandBlock block = queue.Blocks[i];
-            if (block.IsApplied)
-            {
-                continue;
-            }
-
-            if (block.Trigger is null)
-            {
-                break;
-            }
-
-            if (!block.TriggerMet)
-            {
-                block.TriggerMet = IsTriggerMet(aircraft, block, deltaSeconds, aircraftLookup);
-                if (!block.TriggerMet)
-                {
-                    TrackFrdMiss(aircraft, block);
-                    continue;
-                }
-
-                if (block.Trigger.Type is BlockTriggerType.OnHandoff)
-                {
-                    aircraft.Track.HandoffAccepted = false;
-                }
-            }
+            scan.Set(key, ChainState.Blocked);
+            return null;
         }
-    }
 
-    /// <summary>
-    /// Applies ready conditional blocks in the contiguous triggered run starting at
-    /// <paramref name="startIndex"/>. Stops at the first unapplied untriggered block
-    /// so ordinary semicolon sequencing is preserved.
-    /// </summary>
-    private static void ApplyReadyConditionalBlocks(
-        AircraftState aircraft,
-        CommandQueue queue,
-        int startIndex,
-        double deltaSeconds,
-        Func<string, AircraftState?>? aircraftLookup
-    )
-    {
-        bool holdApplies = false;
-        for (int i = startIndex; i < queue.Blocks.Count; i++)
+        if (!LatchTrigger(aircraft, block, deltaSeconds, aircraftLookup) || (scan.Get(key) == ChainState.Holding))
         {
-            CommandBlock block = queue.Blocks[i];
-            if (block.IsApplied)
-            {
-                continue;
-            }
-
-            if (block.Trigger is null)
-            {
-                break;
-            }
-
-            // Latch the trigger: once met it stays met, so a post-trigger WAIT (and any later block held
-            // behind it) survives the aircraft flying past the fix (a ReachFix check would otherwise flip
-            // back to false and orphan the block).
-            if (!block.TriggerMet)
-            {
-                block.TriggerMet = IsTriggerMet(aircraft, block, deltaSeconds, aircraftLookup);
-                if (!block.TriggerMet)
-                {
-                    TrackFrdMiss(aircraft, block);
-                    continue;
-                }
-
-                if (block.Trigger.Type is BlockTriggerType.OnHandoff)
-                {
-                    aircraft.Track.HandoffAccepted = false;
-                }
-            }
-
-            // Once a preceding triggered WAIT is still counting down, hold the following blocks too:
-            // `;` sequences them after the wait's payload. Their trigger stays latched (above) so they
-            // apply once the wait clears, rather than firing at the fix in parallel with the wait.
-            if (holdApplies)
-            {
-                continue;
-            }
-
-            BlockApplyOutcome outcome = ApplyOrCountdownWait(aircraft, block, deltaSeconds);
-            if (outcome == BlockApplyOutcome.Failed)
-            {
-                // Chain remainder already discarded; the queue list mutated under this loop —
-                // stop scanning for the tick (latched triggers re-fire next sub-tick).
-                return;
-            }
-            if (outcome == BlockApplyOutcome.Deferred)
-            {
-                // Waiting for its departure's release, trigger latched: skipped like an unmet trigger, so the
-                // triggered blocks behind it still fire; the next sub-tick retries it.
-                continue;
-            }
-            if (outcome == BlockApplyOutcome.WaitCounting)
-            {
-                holdApplies = true;
-            }
+            return null;
         }
+
+        BlockApplyOutcome outcome = ApplyOrCountdownWait(aircraft, block, deltaSeconds);
+        if (outcome == BlockApplyOutcome.WaitCounting)
+        {
+            scan.Set(key, ChainState.Holding);
+        }
+
+        return outcome;
     }
 
     /// <summary>
     /// Queue advancement while the aircraft sits in a terminal command-waiting phase
-    /// (<see cref="Phase.IsIdleAwaitingCommands"/>). Triggered blocks are handled exactly like
-    /// <see cref="ApplyReadyConditionalBlocks"/>; additionally, untriggered blocks are applied in
-    /// strict `;` order — an idle phase never completes on its own, so without this the blocks
-    /// queued behind PUSH / TAXI-to-hold-short strand forever (issue #407). An untriggered block
-    /// never leapfrogs an earlier unfired block, is held while a non-transparent command before its
-    /// first phase-clearing command is Rejected by the idle phase (it stays queued and visible; the
-    /// pre-check stops at the first phase-clearing command), counts a WAIT down before firing
-    /// its payload, and stops advancing the moment an applied block leaves the idle phase.
+    /// (<see cref="Phase.IsIdleAwaitingCommands"/>), per chain. Triggered blocks are handled like
+    /// <see cref="ScanTriggeredBlocks"/>; additionally, untriggered blocks are applied in strict semicolon order — an
+    /// idle phase never completes on its own, so without this the blocks queued behind PUSH / TAXI-to-hold-short strand
+    /// forever (issue #407). An untriggered block never leapfrogs an earlier unfired block of its chain, is held while a
+    /// non-transparent command before its first phase-clearing command is Rejected by the idle phase (it stays queued and
+    /// visible; the pre-check stops at the first phase-clearing command), counts a WAIT down before firing its payload, and
+    /// stops the scan the moment an applied block leaves the idle phase. A chain that waits never holds another chain.
     /// </summary>
     private static void AdvanceQueueWhileIdle(
         AircraftState aircraft,
-        CommandQueue queue,
-        int startIndex,
+        ChainScan scan,
         double deltaSeconds,
         Func<string, AircraftState?>? aircraftLookup
     )
     {
-        bool holdApplies = false;
-        bool frontierBroken = false;
-        for (int i = startIndex; i < queue.Blocks.Count; i++)
+        List<CommandBlock> blocks = aircraft.Queue.Blocks;
+        for (int i = 0; i < blocks.Count; i++)
         {
-            CommandBlock block = queue.Blocks[i];
-            if (block.IsApplied)
+            CommandBlock block = blocks[i];
+            if (!scan.Visits(block, skipFrontier: false))
             {
                 continue;
             }
 
-            if (block.Trigger is not null)
+            IdleApply outcome = block.Trigger is not null
+                ? AdvanceIdleTriggeredBlock(aircraft, block, scan, deltaSeconds, aircraftLookup)
+                : AdvanceIdleUntriggeredBlock(aircraft, block, scan, deltaSeconds);
+            if (outcome == IdleApply.StopScan)
             {
-                // Mirror ApplyReadyConditionalBlocks: latch the trigger once met; an unmet trigger
-                // is skipped (later triggered siblings may still fire out of order) but pins the
-                // frontier so no untriggered block behind it can jump the sequence.
-                if (!block.TriggerMet)
-                {
-                    block.TriggerMet = IsTriggerMet(aircraft, block, deltaSeconds, aircraftLookup);
-                    if (!block.TriggerMet)
-                    {
-                        TrackFrdMiss(aircraft, block);
-                        frontierBroken = true;
-                        continue;
-                    }
-
-                    if (block.Trigger.Type is BlockTriggerType.OnHandoff)
-                    {
-                        aircraft.Track.HandoffAccepted = false;
-                    }
-                }
-
-                if (holdApplies)
-                {
-                    continue;
-                }
-
-                BlockApplyOutcome outcome = ApplyOrCountdownWait(aircraft, block, deltaSeconds);
-                if (outcome == BlockApplyOutcome.Failed)
-                {
-                    // Chain remainder already discarded; stop scanning the mutated queue this tick.
-                    return;
-                }
-                if (outcome == BlockApplyOutcome.Deferred)
-                {
-                    // Waiting for its departure's release: like an unmet trigger, later triggered blocks may still
-                    // fire, but no untriggered block behind it jumps the sequence.
-                    frontierBroken = true;
-                    continue;
-                }
-                if (outcome == BlockApplyOutcome.WaitCounting)
-                {
-                    holdApplies = true;
-                }
-
-                continue;
-            }
-
-            if (frontierBroken || holdApplies)
-            {
-                break;
-            }
-
-            if (!TryApplyIdleUntriggeredBlock(aircraft, block, deltaSeconds))
-            {
-                break;
+                return;
             }
         }
     }
 
     /// <summary>
-    /// Applies one untriggered block while the aircraft idles. Returns <c>false</c> when the idle
-    /// scan must stop: the aircraft left its idle phase (an earlier applied block installed a new
-    /// one), the idle phase rejects a command in the block ahead of its first phase-clearing command
-    /// (it stays queued and visible), or an untriggered WAIT is still counting down. Consecutive
-    /// returns of <c>true</c> deliberately do NOT wait for the previous block's tracked commands to complete — completion tracking does
-    /// not run while a phase is active, so gating on it would re-strand pre-arm chains like
-    /// <c>PUSH; CM 5000; TAXI ...</c> whose altitude target cannot complete on the ground.
+    /// A triggered block of the idle scan: an unmet trigger is skipped (later triggered blocks of its chain may still fire
+    /// out of order) but pins the chain's frontier so no untriggered block behind it jumps the sequence; a block waiting
+    /// for its departure's release does the same. A Failed apply has already discarded the chain remainder and stops the
+    /// scan of the mutated queue.
     /// </summary>
-    private static bool TryApplyIdleUntriggeredBlock(AircraftState aircraft, CommandBlock block, double deltaSeconds)
+    private static IdleApply AdvanceIdleTriggeredBlock(
+        AircraftState aircraft,
+        CommandBlock block,
+        ChainScan scan,
+        double deltaSeconds,
+        Func<string, AircraftState?>? aircraftLookup
+    )
+    {
+        int key = block.TransmissionId;
+        if (!LatchTrigger(aircraft, block, deltaSeconds, aircraftLookup))
+        {
+            scan.Break(key);
+            return IdleApply.ChainWaits;
+        }
+
+        if (scan.Get(key) == ChainState.Holding)
+        {
+            return IdleApply.ChainWaits;
+        }
+
+        switch (ApplyOrCountdownWait(aircraft, block, deltaSeconds))
+        {
+            case BlockApplyOutcome.Failed:
+                return IdleApply.StopScan;
+            case BlockApplyOutcome.Deferred:
+                scan.Break(key);
+                return IdleApply.ChainWaits;
+            case BlockApplyOutcome.WaitCounting:
+                scan.Set(key, ChainState.Holding);
+                return IdleApply.ChainWaits;
+            default:
+                return IdleApply.Applied;
+        }
+    }
+
+    /// <summary>
+    /// An untriggered block of the idle scan: applied unless its chain's frontier is pinned or held, or the idle phase
+    /// does not take it; a block that cannot apply ends its chain's scan.
+    /// </summary>
+    private static IdleApply AdvanceIdleUntriggeredBlock(AircraftState aircraft, CommandBlock block, ChainScan scan, double deltaSeconds)
+    {
+        int key = block.TransmissionId;
+        IdleApply outcome = scan.Get(key) is ChainState.Open ? TryApplyIdleUntriggeredBlock(aircraft, block, deltaSeconds) : IdleApply.ChainWaits;
+        if (outcome == IdleApply.ChainWaits)
+        {
+            scan.Set(key, ChainState.Blocked);
+        }
+
+        return outcome;
+    }
+
+    /// <summary>
+    /// Applies one untriggered block while the aircraft idles. Returns <see cref="IdleApply.StopScan"/> when the aircraft
+    /// left its idle phase (an earlier applied block installed a new one) or the apply failed (the chain remainder is
+    /// already discarded), and <see cref="IdleApply.ChainWaits"/> when the idle phase rejects a command in the block ahead
+    /// of its first phase-clearing command (it stays queued and visible), an untriggered WAIT is still counting down, or the
+    /// block waits for its departure's release. Consecutive applies deliberately do NOT wait for the previous block's
+    /// tracked commands to complete — completion tracking does not run while a phase is active, so gating on it would
+    /// re-strand pre-arm chains like <c>PUSH; CM 5000; TAXI ...</c> whose altitude target cannot complete on the ground.
+    /// </summary>
+    private static IdleApply TryApplyIdleUntriggeredBlock(AircraftState aircraft, CommandBlock block, double deltaSeconds)
     {
         // An applied block may have installed a new phase (TAXI → TaxiingPhase) or cleared the
         // chain; only keep advancing while the aircraft is still idling.
         if (aircraft.Phases?.CurrentPhase is not { IsIdleAwaitingCommands: true } idlePhase)
         {
-            return false;
+            return IdleApply.StopScan;
         }
 
-        if (block.ParsedCommands is not { Count: > 0 } parsed)
+        if ((block.ParsedCommands is not { Count: > 0 } parsed) || !IdlePhaseAcceptsBlock(idlePhase, parsed))
         {
-            return false;
-        }
-
-        if (!IdlePhaseAcceptsBlock(idlePhase, parsed))
-        {
-            return false;
+            return IdleApply.ChainWaits;
         }
 
         // An untriggered WAIT holds its payload until the countdown elapses (a triggered WAIT
         // is handled by ApplyOrCountdownWait on the triggered path).
         if (block.IsWaitBlock && !CheckWaitComplete(block, aircraft, deltaSeconds))
         {
-            return false;
+            return IdleApply.ChainWaits;
         }
 
-        // A failed apply has already discarded the chain remainder, and a block waiting for its departure's release holds
-        // its `;` successors behind it; either way stop the idle scan this tick.
-        return ApplyBlock(aircraft, block) == BlockApplyOutcome.Applied;
+        return ApplyBlock(aircraft, block) switch
+        {
+            BlockApplyOutcome.Applied => IdleApply.Applied,
+            BlockApplyOutcome.Failed => IdleApply.StopScan,
+            _ => IdleApply.ChainWaits,
+        };
+    }
+
+    /// <summary>One chain's state in a queue scan.</summary>
+    private enum ChainState : byte
+    {
+        /// <summary>Triggered blocks fire; the next untriggered block applies (idle scan) or ends the chain's scan.</summary>
+        Open,
+
+        /// <summary>Idle scan: an unmet or deferred triggered block pins the chain's order; later triggered blocks still fire.</summary>
+        Broken,
+
+        /// <summary>A triggered WAIT of the chain is counting down: later triggered blocks latch without applying.</summary>
+        Holding,
+
+        /// <summary>Nothing more of the chain is looked at in this scan.</summary>
+        Blocked,
+    }
+
+    /// <summary>What a chain's frontier step leaves for the triggered-block scan.</summary>
+    private enum FrontierStep
+    {
+        /// <summary>Nothing more of the chain this tick.</summary>
+        Done,
+
+        /// <summary>The frontier is applied and still running: the chain's following triggered blocks may fire.</summary>
+        Lookahead,
+
+        /// <summary>The frontier is a counting WAIT: the chain's following triggered blocks latch without applying.</summary>
+        Latch,
+
+        /// <summary>An apply failed and changed the queue: no more queue work this tick.</summary>
+        StopTick,
+    }
+
+    /// <summary>What one block of the idle scan leaves for the rest of the scan.</summary>
+    private enum IdleApply
+    {
+        Applied,
+        ChainWaits,
+        StopScan,
+    }
+
+    /// <summary>
+    /// Per-chain state of one queue scan, keyed by <see cref="CommandBlock.TransmissionId"/> over caller-owned storage.
+    /// It also tracks which chains the scan has met an unpassed block of, so the first one met is the chain's frontier.
+    /// </summary>
+    private readonly ref struct ChainScan
+    {
+        private const byte SeenBit = 0x80;
+        private readonly Span<int> _keys;
+        private readonly Span<byte> _states;
+
+        public ChainScan(Span<int> keys, Span<byte> states, int count)
+        {
+            _keys = keys[..count];
+            _states = states[..count];
+            _states.Clear();
+        }
+
+        public int Count => _keys.Length;
+
+        public int KeyAt(int index) => _keys[index];
+
+        /// <summary>The chain's state; a chain the scan does not track (queued mid-scan) reads as blocked.</summary>
+        public ChainState Get(int key)
+        {
+            int index = _keys.IndexOf(key);
+            return index < 0 ? ChainState.Blocked : (ChainState)(_states[index] & ~SeenBit);
+        }
+
+        public void Set(int key, ChainState state)
+        {
+            int index = _keys.IndexOf(key);
+            if (index >= 0)
+            {
+                _states[index] = (byte)((_states[index] & SeenBit) | (byte)state);
+            }
+        }
+
+        /// <summary>Pins an open chain's order; a holding or blocked chain keeps its state.</summary>
+        public void Break(int key)
+        {
+            if (Get(key) == ChainState.Open)
+            {
+                Set(key, ChainState.Broken);
+            }
+        }
+
+        /// <summary>
+        /// Whether the scan looks at <paramref name="block"/>: not passed, not applied, of a tracked chain that is not
+        /// blocked, and, with <paramref name="skipFrontier"/>, not its chain's frontier.
+        /// </summary>
+        public bool Visits(CommandBlock block, bool skipFrontier)
+        {
+            int index = block.IsPassed ? -1 : _keys.IndexOf(block.TransmissionId);
+            if (index < 0)
+            {
+                return false;
+            }
+
+            bool frontier = (_states[index] & SeenBit) == 0;
+            _states[index] |= SeenBit;
+            return !block.IsApplied && !(frontier && skipFrontier) && (Get(block.TransmissionId) != ChainState.Blocked);
+        }
     }
 
     /// <summary>
@@ -4862,6 +5605,38 @@ public static class FlightPhysics
         aircraft.Ground.HoldElapsedSeconds = 0;
     }
 
+    /// <summary>
+    /// While a phase owns a grounded aircraft (lined up, taking off, taxiing), completion tracking does not run, so
+    /// the on-ground Altitude escape in <see cref="UpdateBlockCompletion"/> never reaches a climb issued there.
+    /// Marks every applied block's pending Altitude command complete on the ground, giving the same answer that
+    /// escape gives, so the chain's frontier passes the climb once the phases end. The altitude target stays armed for
+    /// departure, and no other command type is touched: the phase owns heading and navigation, and a WAIT
+    /// countdown runs elsewhere.
+    /// </summary>
+    private static void CompleteGroundedAltitudeCommands(AircraftState aircraft)
+    {
+        if (!aircraft.IsOnGround)
+        {
+            return;
+        }
+
+        foreach (CommandBlock block in aircraft.Queue.Blocks)
+        {
+            if (!block.IsApplied)
+            {
+                continue;
+            }
+
+            foreach (TrackedCommand cmd in block.Commands)
+            {
+                if (cmd.Type == TrackedCommandType.Altitude)
+                {
+                    cmd.IsComplete = true;
+                }
+            }
+        }
+    }
+
     private static void UpdateBlockCompletion(AircraftState aircraft, CommandBlock block, double deltaSeconds)
     {
         foreach (TrackedCommand cmd in block.Commands)
@@ -4883,6 +5658,7 @@ public static class FlightPhysics
                 // may fly here and the instruction is as done as it can be, which is what the chain advances on.
                 TrackedCommandType.Speed => (aircraft.Targets.TargetSpeed is null) || IsSpeedAssignmentHeldAtSpeedLimit(aircraft),
                 TrackedCommandType.Navigation => !aircraft.Targets.HasRouteToFly,
+                TrackedCommandType.Established => IsEstablishedOnRoute(aircraft),
                 TrackedCommandType.Immediate => true,
                 TrackedCommandType.Wait => CheckWaitComplete(block, aircraft, deltaSeconds),
                 _ => true,
@@ -4904,6 +5680,24 @@ public static class FlightPhysics
 
         double diff = NormalizeAngle(aircraft.TrueHeading.Degrees - target.Degrees);
         return Math.Abs(diff) < HeadingSnapDeg;
+    }
+
+    /// <summary>
+    /// Whether a JRADI or JAWY follow-on is established: its intercept has applied (the block is only checked once applied)
+    /// and the ground track is within the radial-intercept tolerance of the course to the active fix, the inbound course or the
+    /// airway leg. Track, not heading: in a crosswind the aircraft holds a wind-corrected heading off the course it flies. A
+    /// route already flown out counts as established, so the chain never waits past the fix.
+    /// </summary>
+    private static bool IsEstablishedOnRoute(AircraftState aircraft)
+    {
+        NavigationTarget? active = aircraft.Targets.NavigationRoute.Find(t => !t.IsClearanceLimitDirect);
+        if (active is null)
+        {
+            return true;
+        }
+
+        double course = GeoMath.BearingTo(aircraft.Position, active.Position);
+        return Math.Abs(NormalizeAngle(aircraft.TrueTrack.Degrees - course)) < RadialInterceptDeg;
     }
 
     private static bool CheckWaitComplete(CommandBlock block, AircraftState aircraft, double deltaSeconds)
@@ -5036,9 +5830,10 @@ public static class FlightPhysics
     /// stop-and-go from firing during its stop on the runway, where the phase has ended for the
     /// roll but the aircraft has not gone anywhere yet.
     /// </summary>
-    private static bool IsAfterCycleTerminatorMet(AircraftState aircraft, CommandBlock block)
+    internal static bool IsAfterCycleTerminatorMet(AircraftState aircraft, CommandBlock block)
     {
-        Phase? phase = aircraft.Phases?.CurrentPhase;
+        // A terminator held behind a boundary hold is still the terminator: the climb-out after it has not begun.
+        Phase? phase = aircraft.Phases?.EffectivePhase;
         if (
             phase
             is Yaat.Sim.Phases.Tower.TouchAndGoPhase
@@ -5108,10 +5903,6 @@ public static class FlightPhysics
             if (index >= 0)
             {
                 queue.Blocks.RemoveAt(index);
-                if (queue.CurrentBlockIndex > index)
-                {
-                    queue.CurrentBlockIndex--;
-                }
             }
 
             string src = !string.IsNullOrEmpty(block.SourceCommandText)
@@ -5123,11 +5914,6 @@ public static class FlightPhysics
                 warning += $" — rest of transmission discarded ({discarded.Count}): {string.Join("; ", discarded)}";
             }
             aircraft.PendingWarnings.Add(warning);
-        }
-
-        if (queue.CurrentBlockIndex > queue.Blocks.Count)
-        {
-            queue.CurrentBlockIndex = queue.Blocks.Count;
         }
     }
 
@@ -5410,7 +6196,17 @@ public static class FlightPhysics
         }
 
         block.IsApplied = true;
-        CommandResult? result = block.ApplyAction?.Invoke(aircraft, true);
+        CommandBlock? previous = aircraft.Queue.Applying;
+        aircraft.Queue.Applying = block;
+        CommandResult? result;
+        try
+        {
+            result = block.ApplyAction?.Invoke(aircraft, true);
+        }
+        finally
+        {
+            aircraft.Queue.Applying = previous;
+        }
 
         if (result is not null && !result.Success)
         {
@@ -5454,9 +6250,32 @@ public static class FlightPhysics
         {
             string desc = RunwayIdentifier.ToDisplayDesignator(block.NaturalDescription.Length > 0 ? block.NaturalDescription : block.Description);
             aircraft.PendingNotifications.Add($"[Executing] {desc}");
+            DiscardFollowUpsSupersededByHeading(aircraft, block);
         }
 
         return BlockApplyOutcome.Applied;
+    }
+
+    /// <summary>
+    /// A heading that takes effect from a condition supersedes the other transmissions' pending JRADO, JRADI, JAWY and DEPART
+    /// follow-ons as a typed heading does, at the moment it fires: each is dropped with the rest of its transmission's chain,
+    /// and one warning names what was dropped.
+    /// </summary>
+    private static void DiscardFollowUpsSupersededByHeading(AircraftState aircraft, CommandBlock block)
+    {
+        if (block.IsNavigationFollowUp || !block.Commands.Exists(c => c.Type == TrackedCommandType.Heading))
+        {
+            return;
+        }
+
+        List<string> discarded = aircraft.Queue.DiscardFollowUpsSupersededBy(block);
+        if (discarded.Count == 0)
+        {
+            return;
+        }
+
+        string src = !string.IsNullOrEmpty(block.SourceCommandText) ? block.SourceCommandText : block.Description;
+        aircraft.PendingWarnings.Add($"{aircraft.Callsign} queue cleared by {src} (lost: {string.Join(", ", discarded)})");
     }
 
     /// <summary>
@@ -5548,21 +6367,15 @@ public static class FlightPhysics
             return;
         }
 
-        bool pendingWaitAhead = false;
+        var held = new TransmissionSet(stackalloc int[TransmissionSet.StackCapacity]);
         for (int i = 0; i < queue.Blocks.Count; i++)
         {
             CommandBlock block = queue.Blocks[i];
-            if (block.IsApplied)
-            {
-                continue;
-            }
-
-            if (block.Trigger is not { Type: BlockTriggerType.ReachFix } trigger)
-            {
-                continue;
-            }
-
-            if (!string.Equals(trigger.FixName, fixName, StringComparison.OrdinalIgnoreCase))
+            if (
+                block.IsApplied
+                || (block.Trigger is not { Type: BlockTriggerType.ReachFix } trigger)
+                || !string.Equals(trigger.FixName, fixName, StringComparison.OrdinalIgnoreCase)
+            )
             {
                 continue;
             }
@@ -5572,24 +6385,32 @@ public static class FlightPhysics
                 Log.LogDebug("[AtFix] {Callsign}: fix {Fix} sequenced from route, firing block {Idx}", aircraft.Callsign, fixName, i);
             }
 
-            block.TriggerMet = true;
-
-            // A triggered WAIT latches its trigger here but is applied only once its countdown elapses,
-            // driven by the per-tick queue update — so the payload fires n seconds after the fix, not on
-            // it (issue #286). Blocks sequenced after it (`;`) latch too but must not fire ahead of the
-            // wait's payload, so hold them for the per-tick update as well.
-            if (block.IsWaitBlock)
+            if (FireEventTriggeredBlock(aircraft, block, ref held))
             {
-                pendingWaitAhead = true;
-            }
-            else if (!pendingWaitAhead && (ApplyBlock(aircraft, block) == BlockApplyOutcome.Failed))
-            {
-                // Chain remainder already discarded; stop scanning the mutated queue. A block deferred for its
-                // departure's release keeps its latched trigger and the scan goes on, so a later block on the same
-                // event still latches and fires.
                 return;
             }
         }
+    }
+
+    /// <summary>
+    /// Fires a block whose event trigger (a fix sequenced, a ground entity reached) just happened. A triggered WAIT latches
+    /// its trigger here but is applied only once its countdown elapses, driven by the per-tick queue update — so the payload
+    /// fires n seconds after the event, not on it (issue #286). The blocks of its transmission sequenced after it (`;`)
+    /// latch too but must not fire ahead of the wait's payload, so they are held for the per-tick update as well; other
+    /// transmissions are not held. Returns true when the apply failed: the chain remainder is already discarded and the
+    /// caller stops scanning the mutated queue. A block deferred for its departure's release keeps its latched trigger and
+    /// the scan goes on, so a later block on the same event still latches and fires.
+    /// </summary>
+    private static bool FireEventTriggeredBlock(AircraftState aircraft, CommandBlock block, ref TransmissionSet held)
+    {
+        block.TriggerMet = true;
+        if (block.IsWaitBlock)
+        {
+            held.Add(block.TransmissionId);
+            return false;
+        }
+
+        return !held.Contains(block.TransmissionId) && (ApplyBlock(aircraft, block) == BlockApplyOutcome.Failed);
     }
 
     /// <summary>
@@ -5614,27 +6435,11 @@ public static class FlightPhysics
             return;
         }
 
-        bool pendingWaitAhead = false;
+        var held = new TransmissionSet(stackalloc int[TransmissionSet.StackCapacity]);
         for (int i = 0; i < queue.Blocks.Count; i++)
         {
             CommandBlock block = queue.Blocks[i];
-            if (block.IsApplied)
-            {
-                continue;
-            }
-
-            if (block.Trigger is not { Type: BlockTriggerType.AtGroundEntity } trigger)
-            {
-                continue;
-            }
-
-            bool nodeMatch = arrivedNodeId.HasValue && trigger.GroundNodeId == arrivedNodeId.Value;
-            bool taxiwayMatch =
-                !string.IsNullOrEmpty(newTaxiwayName)
-                && !string.IsNullOrEmpty(trigger.GroundTaxiwayName)
-                && string.Equals(trigger.GroundTaxiwayName, newTaxiwayName, StringComparison.OrdinalIgnoreCase);
-
-            if (!nodeMatch && !taxiwayMatch)
+            if (block.IsApplied || !GroundEntityTriggerMatches(block.Trigger, arrivedNodeId, newTaxiwayName))
             {
                 continue;
             }
@@ -5644,41 +6449,47 @@ public static class FlightPhysics
                 Log.LogDebug(
                     "[AtGround] {Callsign}: ground entity reached (kind={Kind}, node={Node}, taxiway={Taxi}), firing block {Idx}",
                     aircraft.Callsign,
-                    trigger.GroundKind,
+                    block.Trigger?.GroundKind,
                     arrivedNodeId,
                     newTaxiwayName,
                     i
                 );
             }
 
-            block.TriggerMet = true;
-
-            // See NotifyFixSequenced: a triggered WAIT latches here and applies its payload only after
-            // its countdown; blocks sequenced after it (`;`) are held for the per-tick update too.
-            if (block.IsWaitBlock)
+            if (FireEventTriggeredBlock(aircraft, block, ref held))
             {
-                pendingWaitAhead = true;
-            }
-            else if (!pendingWaitAhead && (ApplyBlock(aircraft, block) == BlockApplyOutcome.Failed))
-            {
-                // Chain remainder already discarded; stop scanning the mutated queue. A block deferred for its
-                // departure's release keeps its latched trigger and the scan goes on, so a later block on the same
-                // event still latches and fires.
                 return;
             }
         }
+    }
+
+    /// <summary>True when an AT ground-entity trigger names the node arrived at or the taxiway just entered.</summary>
+    private static bool GroundEntityTriggerMatches(BlockTrigger? trigger, int? arrivedNodeId, string? newTaxiwayName)
+    {
+        if (trigger is not { Type: BlockTriggerType.AtGroundEntity })
+        {
+            return false;
+        }
+
+        bool nodeMatch = arrivedNodeId.HasValue && (trigger.GroundNodeId == arrivedNodeId.Value);
+        return nodeMatch
+            || (
+                !string.IsNullOrEmpty(newTaxiwayName)
+                && !string.IsNullOrEmpty(trigger.GroundTaxiwayName)
+                && string.Equals(trigger.GroundTaxiwayName, newTaxiwayName, StringComparison.OrdinalIgnoreCase)
+            );
     }
 
     /// <summary>
     /// Called by <see cref="Phases.PhaseRunner"/> after a phase advances to a new
     /// current phase. If the new phase is a "wait" phase (has at least one
     /// unsatisfied clearance requirement, e.g. HoldingShortPhase waiting on
-    /// RunwayCrossing) and the head of the command queue is an untriggered,
+    /// RunwayCrossing) and the head of a transmission's chain is an untriggered,
     /// unapplied block whose commands the new phase accepts, fire it now. This
     /// lets sequential compounds like <c>TAXI ... ; CTO MRT</c> auto-fire the
     /// second block when the aircraft reaches the hold-short —
     /// <see cref="UpdateCommandQueue"/> early-returns while a phase is active,
-    /// and <see cref="ApplyReadyConditionalBlocks"/> stops at the first
+    /// and <see cref="ScanTriggeredBlocks"/> stops each chain at its first
     /// untriggered block, so without this hook the queued block would sit
     /// untouched until the next user dispatch.
     ///
@@ -5707,7 +6518,7 @@ public static class FlightPhysics
 
         // Fire when the aircraft reaches a phase that waits for input (an unsatisfied clearance
         // requirement). Additionally, fire a queued runway-crossing clearance as soon as the
-        // aircraft is taxiing again (see the CROSS guard in the loop below): a CROSS block
+        // aircraft is taxiing again (see the CROSS guard in PhaseAdvanceAccepts): a CROSS block
         // pre-clears an upcoming crossing and is idempotent, so applying it while moving lets
         // "RES; CROSS 28L" clear 28L before arrival instead of installing a transient
         // HoldingShortPhase — and its spurious "holding short" warning — at the runway crossed.
@@ -5720,52 +6531,36 @@ public static class FlightPhysics
                 break;
             }
         }
+
         bool movingGroundPhase = currentPhase is Phases.Ground.TaxiingPhase or Phases.Ground.CrossingRunwayPhase;
         if (!isWaitPhase && !movingGroundPhase)
         {
             return;
         }
 
-        // Locate the head unapplied block (matches ApplyReadyConditionalBlocks's
-        // start-index logic: skip the current applied block, then look forward).
-        int startIndex = queue.CurrentBlock is { IsApplied: true } ? queue.CurrentBlockIndex + 1 : queue.CurrentBlockIndex;
-        for (int i = startIndex; i < queue.Blocks.Count; i++)
+        FireFirstAcceptedChainHead(aircraft, currentPhase, isWaitPhase);
+    }
+
+    /// <summary>
+    /// Fires the first chain head (a transmission's first unapplied block) the new phase accepts, in queue order; a head it
+    /// does not accept leaves its chain queued and the scan moves on to the next chain. Fires at most one block.
+    /// </summary>
+    private static void FireFirstAcceptedChainHead(AircraftState aircraft, Phase currentPhase, bool isWaitPhase)
+    {
+        CommandQueue queue = aircraft.Queue;
+        var seen = new TransmissionSet(stackalloc int[TransmissionSet.StackCapacity]);
+        for (int i = 0; i < queue.Blocks.Count; i++)
         {
             CommandBlock block = queue.Blocks[i];
-            if (block.IsApplied)
+            if (block.IsApplied || seen.Contains(block.TransmissionId))
             {
                 continue;
             }
 
-            // Triggered blocks are handled by their own trigger pathway.
-            if (block.Trigger is not null)
+            seen.Add(block.TransmissionId);
+            if (!PhaseAdvanceAccepts(currentPhase, block, isWaitPhase))
             {
-                return;
-            }
-
-            // Untriggered head block: ask the new current phase whether it accepts
-            // every command in the block. Any Rejected leaves the block queued.
-            if (block.ParsedCommands is not { Count: > 0 } parsed)
-            {
-                return;
-            }
-
-            // On a moving (non-wait) ground phase, only eager-apply runway-crossing clearances.
-            // Other queued blocks (e.g. HOLD) keep waiting for the next hold-short phase so the
-            // aircraft doesn't stop prematurely.
-            if (!isWaitPhase && !parsed.Exists(c => c is CrossRunwayCommand))
-            {
-                return;
-            }
-
-            foreach (ParsedCommand cmd in parsed)
-            {
-                CanonicalCommandType canonical = CommandDescriber.ToCanonicalType(cmd);
-                CommandAcceptance acceptance = currentPhase.CanAcceptCommand(canonical);
-                if (acceptance.IsRejected)
-                {
-                    return;
-                }
+                continue;
             }
 
             if (Log.IsEnabled(LogLevel.Debug))
@@ -5785,6 +6580,35 @@ public static class FlightPhysics
             _ = ApplyBlock(aircraft, block);
             return;
         }
+    }
+
+    /// <summary>
+    /// Whether the new phase takes a chain head: an untriggered block (a triggered one is handled by its own trigger
+    /// pathway) whose every command the phase accepts. On a moving (non-wait) ground phase only a runway-crossing
+    /// clearance is eagerly applied; other queued blocks (e.g. HOLD) keep waiting for the next hold-short phase so the
+    /// aircraft doesn't stop prematurely.
+    /// </summary>
+    private static bool PhaseAdvanceAccepts(Phase currentPhase, CommandBlock block, bool isWaitPhase)
+    {
+        if ((block.Trigger is not null) || (block.ParsedCommands is not { Count: > 0 } parsed))
+        {
+            return false;
+        }
+
+        if (!isWaitPhase && !parsed.Exists(c => c is CrossRunwayCommand))
+        {
+            return false;
+        }
+
+        foreach (ParsedCommand cmd in parsed)
+        {
+            if (currentPhase.CanAcceptCommand(CommandDescriber.ToCanonicalType(cmd)).IsRejected)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     // --- Math helpers ---

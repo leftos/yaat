@@ -133,7 +133,22 @@ public sealed partial class UserPreferences
     /// migrated once when loaded and saved back at this version, so a migrated value the user changes afterwards is
     /// kept. A file written before the field existed (≤ 0.13.1) reads as 0.
     /// </summary>
-    internal const int CurrentPreferencesVersion = 4;
+    internal const int CurrentPreferencesVersion = 6;
+
+    /// <summary>
+    /// The <see cref="SavedPrefs.ScopeProfileByPositionType"/> key of rooms with no student position type: a scenario without one, or a
+    /// callsign suffix <see cref="Yaat.Sim.AtcPositionTypeClassifier"/> does not classify. No real type can be "*".
+    /// </summary>
+    private const string NoPositionTypeKey = "*";
+
+    /// <summary>
+    /// The keys the v6 migration gives the EuroScope profile: every type <see cref="Yaat.Sim.AtcPositionTypeClassifier"/> returns,
+    /// and <see cref="NoPositionTypeKey"/>.
+    /// </summary>
+    private static readonly string[] EuroScopeModePositionTypes = ["GND", "TWR", "APP", "CTR", NoPositionTypeKey];
+
+    /// <summary>The EuroScope profile's name, as the Scope's profile picker writes it.</summary>
+    private const string EuroScopeProfileName = "euroscope";
 
     /// <summary>The old Radar view's primary window key and extra-window key prefix, read only by the v4 migration.</summary>
     private const string RadarViewKey = "RadarView";
@@ -157,6 +172,22 @@ public sealed partial class UserPreferences
         MenuIds.TrackAcceptHandoff,
         MenuIds.TrackCancelHandoff,
         MenuIds.TrackAcknowledgePointout,
+    ];
+
+    /// <summary>The situations whose default quick list carries Ident: every airborne one, so no ground or Live traffic list gains it.</summary>
+    private static readonly AircraftSituation[] IdentSituations =
+    [
+        AircraftSituation.Departing,
+        AircraftSituation.IfrEnroute,
+        AircraftSituation.IfrArrival,
+        AircraftSituation.VfrFlightFollowing,
+        AircraftSituation.Approach,
+        AircraftSituation.Holding,
+        AircraftSituation.Pattern,
+        AircraftSituation.Final,
+        AircraftSituation.GoAround,
+        AircraftSituation.VfrArrivalInbound,
+        AircraftSituation.VfrDeparting,
     ];
 
     /// <summary>
@@ -218,6 +249,9 @@ public sealed partial class UserPreferences
     /// v2 → v3: every stored quick-command list but Live traffic's gains Altitude… for VFR aircraft
     /// (<see cref="InsertVfrAltitudeRows"/>). v3 → v4: every saved layout's Radar window rows become Scope window rows
     /// (<see cref="MigrateRadarWindows"/>), and so do the window-geometry store's (<see cref="MigrateTopLevelRadarWindows"/>).
+    /// v4 → v5: every stored quick-command list of an airborne situation gains Ident after its squawk rows
+    /// (<see cref="InsertIdentRow"/>). v5 → v6: the retired EuroScope-mode preference, when it was on, becomes the EuroScope
+    /// profile of every position type and of rooms with none, over any hand pick (<see cref="MigrateEuroScopeMode"/>).
     /// </summary>
     private void MigratePreferences()
     {
@@ -247,17 +281,21 @@ public sealed partial class UserPreferences
 
         if (fromVersion < 4)
         {
-            int changed = 0;
-            foreach (SavedLayout layout in _data.Layouts)
-            {
-                if (MigrateRadarWindows(layout))
-                {
-                    changed++;
-                }
-            }
-
+            int changed = _data.Layouts.Count(MigrateRadarWindows);
             bool storeChanged = MigrateTopLevelRadarWindows();
             LogMigratedToV4(fromVersion, changed, storeChanged);
+        }
+
+        if (fromVersion < 5)
+        {
+            int changed = InsertIdentRow();
+            LogMigratedToV5(fromVersion, changed);
+        }
+
+        if (fromVersion < 6)
+        {
+            int set = MigrateEuroScopeMode();
+            LogMigratedToV6(fromVersion, set);
         }
 
         _data.PreferencesVersion = CurrentPreferencesVersion;
@@ -317,6 +355,47 @@ public sealed partial class UserPreferences
                 storeChanged
             );
         }
+    }
+
+    /// <summary>Logs at Information the v5 migration and how many stored lists gained the Ident row.</summary>
+    private static void LogMigratedToV5(int fromVersion, int changed)
+    {
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation("Preferences v{From} → v5: Ident quick command added to {Count} stored list(s)", fromVersion, changed);
+        }
+    }
+
+    /// <summary>Logs at Information the v6 migration and how many position types it gave the EuroScope profile.</summary>
+    private static void LogMigratedToV6(int fromVersion, int set)
+    {
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation("Preferences v{From} → v6: EuroScope mode made the EuroScope profile for {Count} position type(s)", fromVersion, set);
+        }
+    }
+
+    /// <summary>
+    /// The v6 step: when the retired EuroScope-mode preference was on, each of <see cref="EuroScopeModePositionTypes"/> (every
+    /// position type and the no-type key) gets the EuroScope profile, overwriting a hand pick: EuroScope mode applied to every
+    /// room. The preference is then dropped.
+    /// </summary>
+    /// <returns>The number of keys given the EuroScope profile.</returns>
+    private int MigrateEuroScopeMode()
+    {
+        bool wasOn = _data.LegacyEuroScopeMode == true;
+        _data.LegacyEuroScopeMode = null;
+        if (!wasOn)
+        {
+            return 0;
+        }
+
+        foreach (string type in EuroScopeModePositionTypes)
+        {
+            _data.ScopeProfileByPositionType[type] = EuroScopeProfileName;
+        }
+
+        return EuroScopeModePositionTypes.Length;
     }
 
     /// <summary>
@@ -562,6 +641,27 @@ public sealed partial class UserPreferences
         return entries;
     }
 
+    /// <summary>
+    /// Brings Ident to each stored list of an airborne situation that does not hold it yet, after the list's last squawk
+    /// entry (Squawk assigned code or Squawk normal), else last. A ground or Live traffic list, and one already holding
+    /// Ident, is left alone. A list that then equals its default stops being stored.
+    /// </summary>
+    /// <returns>How many stored lists gained the row.</returns>
+    private int InsertIdentRow() => RewriteStoredLists(WithIdentRow);
+
+    private static List<QuickCommandEntry> WithIdentRow(AircraftSituation situation, IReadOnlyList<QuickCommandEntry> stored)
+    {
+        List<QuickCommandEntry> entries = [.. stored];
+        if ((!IdentSituations.Contains(situation)) || (IndexOfCatalogEntry(entries, MenuIds.SquawkIdent) >= 0))
+        {
+            return entries;
+        }
+
+        int lastSquawk = Math.Max(IndexOfCatalogEntry(entries, MenuIds.SquawkAssigned), IndexOfCatalogEntry(entries, MenuIds.SquawkNormal));
+        entries.Insert((lastSquawk >= 0) ? lastSquawk + 1 : entries.Count, new CatalogQuickCommandEntry(MenuIds.SquawkIdent, null));
+        return entries;
+    }
+
     private static int IndexOfCatalogEntry(List<QuickCommandEntry> entries, string catalogId) =>
         entries.FindIndex(entry =>
             (entry is CatalogQuickCommandEntry catalog) && string.Equals(catalog.CatalogId, catalogId, StringComparison.Ordinal)
@@ -704,7 +804,6 @@ public sealed partial class UserPreferences
     /// </summary>
     public string? CrcAliasDirectory => _data.CrcAliasDirectory;
     public bool ValidateDctFixes => _data.ValidateDctFixes;
-    public bool EuroScopeMode => _data.EuroScopeMode;
 
     /// <summary>The surface an ERAM block's altitude, heading or speed click opens. Default <see cref="ScopeFieldMenuStyle.Tabbed"/>.</summary>
     public ScopeFieldMenuStyle ScopeFieldMenuStyle =>
@@ -717,6 +816,33 @@ public sealed partial class UserPreferences
     /// <see cref="ScopeFieldMenuStyle"/>; off, as in CRC's STARS, it only selects the track. Default off.
     /// </summary>
     public bool ScopeStarsFieldMenus => _data.ScopeStarsFieldMenus;
+
+    /// <summary>The highest CRC STARS text size (the ladder runs 0 to this).</summary>
+    public const int MaxStarsScopeTextSize = 6;
+
+    /// <summary>The highest CRC ERAM text size (the ladder runs 0 to this).</summary>
+    public const int MaxEramScopeTextSize = 4;
+
+    /// <summary>CRC's default STARS text size.</summary>
+    public const int DefaultStarsScopeTextSize = 2;
+
+    /// <summary>CRC's default ERAM text size.</summary>
+    public const int DefaultEramScopeTextSize = 1;
+
+    /// <summary>How a Scope draws STARS datablock text. Default <see cref="ScopeTextStyle.Compact"/>.</summary>
+    public ScopeTextStyle StarsScopeTextStyle => ParseScopeTextStyle(_data.StarsScopeTextStyle);
+
+    /// <summary>The CRC STARS text size (0-6) realistic STARS text draws at. Default 2.</summary>
+    public int StarsScopeTextSize => Math.Clamp(_data.StarsScopeTextSize, 0, MaxStarsScopeTextSize);
+
+    /// <summary>How a Scope draws ERAM datablock text. Default <see cref="ScopeTextStyle.Compact"/>.</summary>
+    public ScopeTextStyle EramScopeTextStyle => ParseScopeTextStyle(_data.EramScopeTextStyle);
+
+    /// <summary>The CRC ERAM text size (0-4) realistic ERAM text draws at. Default 1.</summary>
+    public int EramScopeTextSize => Math.Clamp(_data.EramScopeTextSize, 0, MaxEramScopeTextSize);
+
+    private static ScopeTextStyle ParseScopeTextStyle(string stored) =>
+        (Enum.TryParse<ScopeTextStyle>(stored, out ScopeTextStyle style) && Enum.IsDefined(style)) ? style : ScopeTextStyle.Compact;
 
     /// <summary>
     /// The column the last command sent or staged from an ERAM field menu came from, which a tabbed menu opens on. Default
@@ -784,7 +910,37 @@ public sealed partial class UserPreferences
     /// <summary>Whether a new solo session grades a traffic advisory part by part as the student types it.</summary>
     public bool SoloAdvisoryLiveCheck => _data.SoloAdvisoryLiveCheck;
     public bool RpoShowPilotSpeech => _data.RpoShowPilotSpeech;
-    public bool RpoPilotSpeechAudibleAlert => _data.RpoPilotSpeechAudibleAlert;
+
+    /// <summary>The shipped sound the SAY cue plays out of the box.</summary>
+    public const string SoundCueSayDefault = "say-soft-tap";
+
+    /// <summary>The shipped sound the WRN cue plays out of the box.</summary>
+    public const string SoundCueWarningDefault = "wrn-low-chime";
+
+    /// <summary>The shared cue volume out of the box, 0-100.</summary>
+    public const int SoundCueVolumeDefault = 60;
+
+    /// <summary>Whether a SAY or pilot-speech entry that is not spoken aloud plays a sound.</summary>
+    public bool SoundCueSayEnabled => _data.SoundCueSayEnabled;
+
+    /// <summary>The SAY cue's sound: a shipped sound id, or "custom" for <see cref="SoundCueSayFile"/>.</summary>
+    public string SoundCueSaySound => string.IsNullOrEmpty(_data.SoundCueSaySound) ? SoundCueSayDefault : _data.SoundCueSaySound;
+
+    /// <summary>The user's own WAV file for the SAY cue, or null.</summary>
+    public string? SoundCueSayFile => _data.SoundCueSayFile;
+
+    /// <summary>Whether a WRN entry plays a sound.</summary>
+    public bool SoundCueWarningEnabled => _data.SoundCueWarningEnabled;
+
+    /// <summary>The WRN cue's sound: a shipped sound id, or "custom" for <see cref="SoundCueWarningFile"/>.</summary>
+    public string SoundCueWarningSound => string.IsNullOrEmpty(_data.SoundCueWarningSound) ? SoundCueWarningDefault : _data.SoundCueWarningSound;
+
+    /// <summary>The user's own WAV file for the WRN cue, or null.</summary>
+    public string? SoundCueWarningFile => _data.SoundCueWarningFile;
+
+    /// <summary>The shared volume of both cues, 0-100.</summary>
+    public int SoundCueVolume => Math.Clamp(_data.SoundCueVolume, 0, 100);
+
     public bool PilotVoiceEnabled => _data.PilotVoiceEnabled;
     public int PilotVoiceVolume => Math.Clamp(_data.PilotVoiceVolume, 0, 100);
     public bool PilotVoiceRadioFxEnabled => _data.PilotVoiceRadioFxEnabled;
@@ -895,6 +1051,11 @@ public sealed partial class UserPreferences
         int removed = _data.Layouts.RemoveAll(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
         if (removed > 0)
         {
+            if (string.Equals(_data.LoadedLayoutName, name, StringComparison.OrdinalIgnoreCase))
+            {
+                _data.LoadedLayoutName = null;
+            }
+
             Save();
             RaiseLayoutsChanged();
         }
@@ -925,6 +1086,11 @@ public sealed partial class UserPreferences
             }
         }
 
+        if (string.Equals(_data.LoadedLayoutName, oldName, StringComparison.OrdinalIgnoreCase))
+        {
+            _data.LoadedLayoutName = trimmed;
+        }
+
         existing.Name = trimmed;
         existing.ModifiedUtc = DateTime.UtcNow;
         _data.Layouts.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
@@ -934,6 +1100,28 @@ public sealed partial class UserPreferences
     }
 
     public SavedLayout? GetLayout(string name) => _data.Layouts.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// The layout last applied by name, saved or updated from the current arrangement, while a saved layout has that
+    /// name; null when none is loaded or it is gone. Kept on this machine only: it never travels in a settings bundle.
+    /// </summary>
+    public string? LoadedLayoutName => (_data.LoadedLayoutName is { } name) ? GetLayout(name)?.Name : null;
+
+    /// <summary>
+    /// Records the loaded layout, saves, and raises <see cref="LayoutsChanged"/>; does nothing when it is already the
+    /// stored name, so re-applying the same layout writes nothing.
+    /// </summary>
+    public void SetLoadedLayout(string name)
+    {
+        if (string.Equals(_data.LoadedLayoutName, name, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _data.LoadedLayoutName = name;
+        Save();
+        RaiseLayoutsChanged();
+    }
 
     /// <summary>Raised after the Layouts collection changes (add/delete/rename) so the View menu can re-populate.</summary>
     public event Action? LayoutsChanged;
@@ -995,6 +1183,9 @@ public sealed partial class UserPreferences
 
     /// <summary>When true, the pop-out Favorites Panel window was open at last shutdown and is reopened on the next launch.</summary>
     public bool IsFavoritesPanelOpen => _data.IsFavoritesPanelOpen;
+
+    /// <summary>When true, the Rundowns window was open at last shutdown and is reopened on the next launch.</summary>
+    public bool IsRundownsWindowOpen => _data.IsRundownsWindowOpen;
     public bool SpeechEnabled => _data.SpeechEnabled;
     public string WhisperModelSize => _data.WhisperModelSize;
     public string LlmModelPath => _data.LlmModelPath;
@@ -1151,6 +1342,9 @@ public sealed partial class UserPreferences
 
     /// <summary>Raised when any font-size preference changes (debounced via the single Save call).</summary>
     public event Action? FontSizesChanged;
+
+    /// <summary>Raised when the Scope's STARS or ERAM datablock text style or realistic size changes.</summary>
+    public event Action? ScopeTextChanged;
 
     public void SetSavedServers(IEnumerable<SavedServer> servers, string lastUsedUrl)
     {
@@ -1425,36 +1619,30 @@ public sealed partial class UserPreferences
     }
 
     /// <summary>
-    /// The YAAT Scope profile name (<c>stars</c>, <c>eram</c> or <c>mixed</c>) picked by hand for rooms whose student
-    /// position type is <paramref name="positionType"/>, or null when none was picked or the type is unknown.
+    /// The YAAT Scope profile name (<c>stars</c>, <c>eram</c>, <c>mixed</c> or <c>euroscope</c>) picked by hand for rooms whose student
+    /// position type is <paramref name="positionType"/>, or null when none was picked. A null or empty type reads the pick of
+    /// rooms with no student position type.
     /// </summary>
     public string? GetScopeProfileOverride(string? positionType) =>
-        ((!string.IsNullOrEmpty(positionType)) && (_data.ScopeProfileByPositionType.TryGetValue(positionType, out string? profile))) ? profile : null;
+        _data.ScopeProfileByPositionType.TryGetValue(ScopeProfileKey(positionType), out string? profile) ? profile : null;
 
     /// <summary>
-    /// Saves <paramref name="profile"/> as the hand-picked Scope profile for <paramref name="positionType"/>; a null type
-    /// saves nothing.
+    /// Saves <paramref name="profile"/> as the hand-picked Scope profile for <paramref name="positionType"/>; a null or empty
+    /// type saves it as the pick of rooms with no student position type.
     /// </summary>
     public void SetScopeProfileOverride(string? positionType, string profile)
     {
-        if (string.IsNullOrEmpty(positionType))
-        {
-            return;
-        }
-
-        _data.ScopeProfileByPositionType[positionType] = profile;
+        _data.ScopeProfileByPositionType[ScopeProfileKey(positionType)] = profile;
         Save();
     }
 
-    /// <summary>Drops the hand-picked Scope profile for <paramref name="positionType"/>; a null type or one without a pick changes nothing.</summary>
+    /// <summary>
+    /// Drops the hand-picked Scope profile for <paramref name="positionType"/> (a null or empty type: the no-type pick); a type
+    /// without a pick changes nothing.
+    /// </summary>
     public void ClearScopeProfileOverride(string? positionType)
     {
-        if (string.IsNullOrEmpty(positionType))
-        {
-            return;
-        }
-
-        bool removed = _data.ScopeProfileByPositionType.Remove(positionType);
+        bool removed = _data.ScopeProfileByPositionType.Remove(ScopeProfileKey(positionType));
         if (!removed)
         {
             return;
@@ -1463,9 +1651,28 @@ public sealed partial class UserPreferences
         Save();
     }
 
-    public void SetRpoPilotSpeechAudibleAlert(bool enabled)
+    /// <summary>The <see cref="SavedPrefs.ScopeProfileByPositionType"/> key of <paramref name="positionType"/>: the type, or <see cref="NoPositionTypeKey"/>.</summary>
+    private static string ScopeProfileKey(string? positionType) => string.IsNullOrEmpty(positionType) ? NoPositionTypeKey : positionType;
+
+    public void SetSoundCueSay(bool enabled, string sound, string? file)
     {
-        _data.RpoPilotSpeechAudibleAlert = enabled;
+        _data.SoundCueSayEnabled = enabled;
+        _data.SoundCueSaySound = sound;
+        _data.SoundCueSayFile = file;
+        Save();
+    }
+
+    public void SetSoundCueWarning(bool enabled, string sound, string? file)
+    {
+        _data.SoundCueWarningEnabled = enabled;
+        _data.SoundCueWarningSound = sound;
+        _data.SoundCueWarningFile = file;
+        Save();
+    }
+
+    public void SetSoundCueVolume(int volume)
+    {
+        _data.SoundCueVolume = Math.Clamp(volume, 0, 100);
         Save();
     }
 
@@ -1484,16 +1691,28 @@ public sealed partial class UserPreferences
         return Math.Round(clamped * 20.0, MidpointRounding.AwayFromZero) / 20.0;
     }
 
-    public void SetEuroScopeMode(bool enabled)
-    {
-        _data.EuroScopeMode = enabled;
-        Save();
-    }
-
     public void SetScopeFieldMenuStyle(ScopeFieldMenuStyle style)
     {
         _data.ScopeFieldMenuStyle = style.ToString();
         Save();
+    }
+
+    /// <summary>
+    /// Sets the Scope's STARS and ERAM datablock text styles and realistic sizes, clamping each size to its CRC ladder
+    /// (STARS 0-6, ERAM 0-4), and raises <see cref="ScopeTextChanged"/> when any of the four changed.
+    /// </summary>
+    public void SetScopeText(ScopeTextStyle starsStyle, int starsSize, ScopeTextStyle eramStyle, int eramSize)
+    {
+        (string, int, string, int) before = (_data.StarsScopeTextStyle, _data.StarsScopeTextSize, _data.EramScopeTextStyle, _data.EramScopeTextSize);
+        _data.StarsScopeTextStyle = starsStyle.ToString();
+        _data.StarsScopeTextSize = Math.Clamp(starsSize, 0, MaxStarsScopeTextSize);
+        _data.EramScopeTextStyle = eramStyle.ToString();
+        _data.EramScopeTextSize = Math.Clamp(eramSize, 0, MaxEramScopeTextSize);
+        Save();
+        if (before != (_data.StarsScopeTextStyle, _data.StarsScopeTextSize, _data.EramScopeTextStyle, _data.EramScopeTextSize))
+        {
+            ScopeTextChanged?.Invoke();
+        }
     }
 
     public void SetScopeStarsFieldMenus(bool enabled)
@@ -1947,6 +2166,18 @@ public sealed partial class UserPreferences
         }
 
         _data.IsFavoritesPanelOpen = isOpen;
+        Save();
+    }
+
+    /// <summary>Records whether the Rundowns window is open, so the next launch reopens it.</summary>
+    public void SetRundownsWindowOpen(bool isOpen)
+    {
+        if (_data.IsRundownsWindowOpen == isOpen)
+        {
+            return;
+        }
+
+        _data.IsRundownsWindowOpen = isOpen;
         Save();
     }
 
@@ -2775,10 +3006,14 @@ public sealed partial class UserPreferences
             Macros = GetFieldOr<List<SavedMacro>>(obj, "macros", []),
             CrcAliasDirectory = GetFieldOr<string?>(obj, "crcAliasDirectory", null),
             ValidateDctFixes = GetFieldOr(obj, "validateDctFixes", false),
-            EuroScopeMode = GetFieldOr(obj, "euroScopeMode", false),
+            LegacyEuroScopeMode = GetFieldOr<bool?>(obj, "euroScopeMode", null),
             ScopeFieldMenuStyle = GetFieldOr(obj, "scopeFieldMenuStyle", nameof(Services.ScopeFieldMenuStyle.Tabbed)),
             ScopeFieldMenuLastMode = GetFieldOr(obj, "scopeFieldMenuLastMode", nameof(ScopeFieldMenuMode.Eram)),
             ScopeStarsFieldMenus = GetFieldOr(obj, "scopeStarsFieldMenus", false),
+            StarsScopeTextStyle = GetFieldOr(obj, "starsScopeTextStyle", nameof(Services.ScopeTextStyle.Compact)),
+            StarsScopeTextSize = GetFieldOr(obj, "starsScopeTextSize", DefaultStarsScopeTextSize),
+            EramScopeTextStyle = GetFieldOr(obj, "eramScopeTextStyle", nameof(Services.ScopeTextStyle.Compact)),
+            EramScopeTextSize = GetFieldOr(obj, "eramScopeTextSize", DefaultEramScopeTextSize),
             FlashNoLandingClearance = GetFieldOr(obj, "flashNoLandingClearance", true),
             ShowConflictAlerts = GetFieldOr(obj, "showConflictAlerts", true),
             ShowTypeMismatchHints = GetFieldOr(obj, "showTypeMismatchHints", true),
@@ -2810,7 +3045,13 @@ public sealed partial class UserPreferences
             SoloAdvisoryPrefill = GetFieldOr(obj, "soloAdvisoryPrefill", nameof(Services.SoloAdvisoryPrefill.TrueValues)),
             SoloAdvisoryLiveCheck = GetFieldOr(obj, "soloAdvisoryLiveCheck", false),
             RpoShowPilotSpeech = GetFieldOr(obj, "rpoShowPilotSpeech", false),
-            RpoPilotSpeechAudibleAlert = GetFieldOr(obj, "rpoPilotSpeechAudibleAlert", false),
+            SoundCueSayEnabled = GetFieldOr(obj, "soundCueSayEnabled", true),
+            SoundCueSaySound = GetFieldOr(obj, "soundCueSaySound", SoundCueSayDefault),
+            SoundCueSayFile = GetFieldOr<string?>(obj, "soundCueSayFile", null),
+            SoundCueWarningEnabled = GetFieldOr(obj, "soundCueWarningEnabled", true),
+            SoundCueWarningSound = GetFieldOr(obj, "soundCueWarningSound", SoundCueWarningDefault),
+            SoundCueWarningFile = GetFieldOr<string?>(obj, "soundCueWarningFile", null),
+            SoundCueVolume = GetFieldOr(obj, "soundCueVolume", SoundCueVolumeDefault),
             PilotVoiceEnabled = GetFieldOr(obj, "pilotVoiceEnabled", false),
             PilotVoiceVolume = GetFieldOr(obj, "pilotVoiceVolume", 80),
             PilotVoiceRadioFxEnabled = GetFieldOr(obj, "pilotVoiceRadioFxEnabled", true),
@@ -2843,6 +3084,7 @@ public sealed partial class UserPreferences
             ClearTerminalOnScenarioLoad = GetFieldOr(obj, "clearTerminalOnScenarioLoad", false),
             ShowFavoritesBar = GetFieldOr(obj, "showFavoritesBar", true),
             IsFavoritesPanelOpen = GetFieldOr(obj, "isFavoritesPanelOpen", false),
+            IsRundownsWindowOpen = GetFieldOr(obj, "isRundownsWindowOpen", false),
             HiddenTerminalKinds = GetFieldOr<List<string>>(obj, "hiddenTerminalKinds", []),
             GroundShowRunwayLabels = GetFieldOr(obj, "groundShowRunwayLabels", true),
             GroundShowTaxiwayLabels = GetFieldOr(obj, "groundShowTaxiwayLabels", true),
@@ -3201,6 +3443,9 @@ public sealed partial class UserPreferences
         public Dictionary<string, SavedWindowGeometry> WindowGeometries { get; set; } = [];
         public List<SavedLayout> Layouts { get; set; } = [];
 
+        // The layout the View > Layout named save writes over; see LoadedLayoutName.
+        public string? LoadedLayoutName { get; set; }
+
         // Layouts were saved as window profiles under this key; kept deserializable only so the load-time rename
         // (MigrateLegacyWindowProfiles) can move them into Layouts, nulled (and thus dropped from the file) afterwards.
         [JsonPropertyName("windowProfiles")]
@@ -3219,12 +3464,23 @@ public sealed partial class UserPreferences
         public List<SavedMacro> Macros { get; set; } = [];
         public string? CrcAliasDirectory { get; set; }
         public bool ValidateDctFixes { get; set; }
-        public bool EuroScopeMode { get; set; }
+
+        // The EuroScope-mode preference the EuroScope profile replaced, kept deserializable only so the v6 migration
+        // (MigrateEuroScopeMode) can read it; nulled (and thus dropped from the file) afterwards.
+        [JsonPropertyName("euroScopeMode")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? LegacyEuroScopeMode { get; set; }
 
         // ScopeFieldMenuStyle and ScopeFieldMenuMode names, stored as strings so enum reordering can't misassign them.
         public string ScopeFieldMenuStyle { get; set; } = nameof(Services.ScopeFieldMenuStyle.Tabbed);
         public string ScopeFieldMenuLastMode { get; set; } = nameof(ScopeFieldMenuMode.Eram);
         public bool ScopeStarsFieldMenus { get; set; }
+
+        // ScopeTextStyle names, stored as strings so enum reordering can't misassign them; sizes are CRC's ladder indices.
+        public string StarsScopeTextStyle { get; set; } = nameof(Services.ScopeTextStyle.Compact);
+        public int StarsScopeTextSize { get; set; } = DefaultStarsScopeTextSize;
+        public string EramScopeTextStyle { get; set; } = nameof(Services.ScopeTextStyle.Compact);
+        public int EramScopeTextSize { get; set; } = DefaultEramScopeTextSize;
 
         public bool FlashNoLandingClearance { get; set; } = true;
         public bool ShowConflictAlerts { get; set; } = true;
@@ -3283,10 +3539,17 @@ public sealed partial class UserPreferences
         // global default above.
         public Dictionary<string, int> SoloGoAroundProbabilityByScenario { get; set; } = [];
 
-        // The YAAT Scope profile picked by hand, keyed by the room's student position type (GND, TWR, APP, CTR).
+        // The YAAT Scope profile picked by hand, keyed by the room's student position type (GND, TWR, APP, CTR), or "*" for rooms
+        // with none (UserPreferences.NoPositionTypeKey).
         public Dictionary<string, string> ScopeProfileByPositionType { get; set; } = [];
         public bool RpoShowPilotSpeech { get; set; }
-        public bool RpoPilotSpeechAudibleAlert { get; set; }
+        public bool SoundCueSayEnabled { get; set; } = true;
+        public string SoundCueSaySound { get; set; } = SoundCueSayDefault;
+        public string? SoundCueSayFile { get; set; }
+        public bool SoundCueWarningEnabled { get; set; } = true;
+        public string SoundCueWarningSound { get; set; } = SoundCueWarningDefault;
+        public string? SoundCueWarningFile { get; set; }
+        public int SoundCueVolume { get; set; } = SoundCueVolumeDefault;
         public bool PilotVoiceEnabled { get; set; }
         public int PilotVoiceVolume { get; set; } = 80;
         public bool PilotVoiceRadioFxEnabled { get; set; } = true;
@@ -3330,6 +3593,7 @@ public sealed partial class UserPreferences
         public bool ClearTerminalOnScenarioLoad { get; set; }
         public bool ShowFavoritesBar { get; set; } = true;
         public bool IsFavoritesPanelOpen { get; set; }
+        public bool IsRundownsWindowOpen { get; set; }
         public List<string> HiddenTerminalKinds { get; set; } = [];
         public bool GroundShowRunwayLabels { get; set; } = true;
         public bool GroundShowTaxiwayLabels { get; set; } = true;
@@ -3635,6 +3899,12 @@ public sealed class SavedLayout
     public bool? IsFavoritesPanelOpen { get; set; }
 
     /// <summary>
+    /// Whether the Rundowns window was open at capture time. Null on layouts captured before the window's open state was
+    /// captured; applying such a layout leaves the window as it is.
+    /// </summary>
+    public bool? IsRundownsWindowOpen { get; set; }
+
+    /// <summary>
     /// The Strips and vTDLS tabs open at capture time beside the student's own. Null on layouts captured before
     /// open tabs were saved — applying such a layout leaves the open tabs as they are (same convention as
     /// <see cref="LoadedFavoriteSetIds"/>).
@@ -3726,6 +3996,24 @@ public static class ScopeFieldMenuStyleLabels
 {
     /// <summary>One label per <see cref="ScopeFieldMenuStyle"/> value, indexed by the value.</summary>
     public static IReadOnlyList<string> Options { get; } = ["Simple (CRC)", "Tabbed", "Side by side"];
+}
+
+/// <summary>
+/// How a Scope draws STARS or ERAM datablock text: compact (the monospace system font at the CHAR size) or realistic
+/// (Terminus Bold from its bitmap strikes at CRC's size ladder). Stored by name; the Settings choice follows this order
+/// (<see cref="ScopeTextStyleLabels"/>).
+/// </summary>
+public enum ScopeTextStyle
+{
+    Compact,
+    Realistic,
+}
+
+/// <summary>The words the "STARS text" and "ERAM text" choices show for each <see cref="ScopeTextStyle"/>.</summary>
+public static class ScopeTextStyleLabels
+{
+    /// <summary>One label per <see cref="ScopeTextStyle"/> value, indexed by the value.</summary>
+    public static IReadOnlyList<string> Options { get; } = ["Compact", "Realistic"];
 }
 
 /// <summary>Which column of an ERAM field menu a command came from: the ERAM scope-data entry or the pilot command.</summary>

@@ -51,6 +51,37 @@ public sealed class ApproachNavigationPhase : Phase
 
     public override string Name => "ApproachNav";
 
+    /// <summary>
+    /// Outside the published final approach fix only (<see cref="FinalApproachFix.IsInsidePublishedFaf"/> on the context's
+    /// runway): this phase completes at the FAF, so a boundary met inside it is the final approach's to judge. With no
+    /// runway in the context it can be suspended, and so can a missed-approach leg, flown away from the runway.
+    /// </summary>
+    public override bool CanSuspendForBoundaryHold(PhaseContext ctx)
+    {
+        if (IsMissedApproach)
+        {
+            return true;
+        }
+
+        if ((ctx.Runway is not { } runway) || !FinalApproachFix.IsInsidePublishedFaf(ctx.Aircraft, runway, ctx.GroundLayout))
+        {
+            return true;
+        }
+
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("[ApproachNav] {Callsign}: inside the published FAF, no boundary hold", ctx.Aircraft.Callsign);
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// In place, the missed approach too: the leg is driven by its fix index, which a second <see cref="OnStart"/> would
+    /// reset, and the hold puts the route to the current fix back.
+    /// </summary>
+    public override HoldResume ResumeAfterBoundaryHold(PhaseContext ctx) => HoldResume.InPlace;
+
     public override void OnStart(PhaseContext ctx)
     {
         _currentFixIndex = PostTurnJoin is { } join ? FirstFixAheadOnInbound(ctx.Aircraft.Position, join) : 0;
@@ -386,7 +417,7 @@ public sealed class ApproachNavigationPhase : Phase
     {
         ProcedureTurnInbound? postTurnJoin =
             (dto.PostTurnAnchorLat is { } lat) && (dto.PostTurnAnchorLon is { } lon) && (dto.PostTurnInboundCourseDeg is { } course)
-                ? new ProcedureTurnInbound(new LatLon(lat, lon), new TrueHeading(course))
+                ? new ProcedureTurnInbound(new LatLon(lat, lon), TrueHeading.FromSnapshot(course))
                 : null;
         var phase = new ApproachNavigationPhase
         {

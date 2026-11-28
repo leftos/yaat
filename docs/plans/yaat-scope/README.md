@@ -14,14 +14,14 @@ An instructor radar that takes the strongest parts of STARS and ERAM without cop
   - Column 0 holds the VCI (on-frequency mark) and `R` (not your control).
   - There are four levels: Limited, Partial, Full, and Dwell (hover expands the block).
   - Held keys stand in for time-sharing: F1 shows beacon codes, F10 shows type and destination, Alt shows scratchpads.
-- **Colors** follow STARS ownership (white yours, green others', amber inbound handoff, yellow point out, cyan highlight, red CA). Brightness is set per group, as in ERAM.
+- **Colors** follow STARS ownership on a STARS-template track (white yours, green others', amber inbound handoff, yellow point out, cyan highlight, red CA); an ERAM-template track draws in CRC's ERAM yellow, with no ownership colour. Brightness is set per group, as in ERAM.
 - **Semantic zoom**: zoomed in it behaves like STARS (other controllers' blocks shown full, ATPA cones, rings). At medium range, others' blocks drop to partial and vector lines run 1 minute. Zoomed out it behaves like ERAM (vector lines 4 minutes, route lines, DRI halos). Band edges live in the profile. A manual change pins a value until AUTO is pressed.
 - **Input**: four ways to enter a command, all feeding one command pipeline.
   - Type, then click the track (STARS). A `$` command gets the clicked track's callsign after the `$`.
   - Select the track, then type `$` and a YAAT command (`$DM 110` or `$ DM 110`). The Scope entry line reads only STARS and ERAM entries otherwise; other pilot commands go through the main command input.
   - Middle-click executes (ERAM).
   - Click a datablock field to open a menu. Field menus split scope data from pilot commands.
-- **Toolbar** combines ERAM menus, STARS spinners, tear-offs (any button or view can be pulled onto the scope) and named pref sets. The views dock holds the views: the status area (SSA) and the lists.
+- **Toolbar** combines ERAM menus, STARS spinners, floating views (any view can be pulled onto the scope) and named pref sets. The views dock holds the views: the status area (SSA) and the lists.
 - **Tools**: measure (range, bearing, time to fix), minimum separation, speed-to-time, rings (J-ring, cone or halo), CRR groups, and ERAM-style route display.
 
 ## Decisions
@@ -30,7 +30,7 @@ An instructor radar that takes the strongest parts of STARS and ERAM without cop
 - **ERAM vs STARS altitudes.** When ERAM and STARS viewers are sent different flight-plan altitudes, the scope shows the profile's value and marks it when the other side differs. The dwell view lists both.
 
   The mark is a `≠` cell in the block colour right after the ERAM altitude. The STARS template carries no mark (its line 2 is the Mode C altitude, never the filed one), and its dwell view lists the ERAM altitude. Mock: [`canvases/scope-2c-iii/`](../canvases/scope-2c-iii/index.html).
-- **Profile at room open.** The student position picks STARS or ERAM; no student, or both kinds, opens Mixed. The Mixed template draws each track in its owner's display kind: an ERAM-sector owner's track gets the ERAM block, a STARS position's the STARS block, an unowned track the ERAM block. A manual pick per room type overrides this.
+- **Profile at room open.** The student position picks STARS or ERAM; no student, or both kinds, opens Mixed. The Mixed template draws each track in its owner's display kind: an ERAM-sector owner's track gets the ERAM block, a STARS position's the STARS block, and an unowned track the block of its zoom band's `unowned` look (STARS up to 120 NM, ERAM beyond). A manual pick per room type overrides this.
 
   The pick runs once, when the room's student position first arrives (room open or scenario load); a later `AS` keeps the profile, and the PROFILE menu changes it by hand. A position with an ERAM sector picks ERAM, a TRACON or tower position picks STARS, anything else picks Mixed. The manual pick is saved per student position type (GND, TWR, APP, CTR).
 - **Viewer.** The viewer's ERAM sector (VCI, R, dwell lock, line-3 handoff text) is the instructor's active position: the scenario's student position by default, changed with the `AS` command.
@@ -44,11 +44,13 @@ An instructor radar that takes the strongest parts of STARS and ERAM without cop
 - **Layout cost.** Each block's layout is cached and re-laid out only when a field changes.
 - **Step 3 views.** The dock ships with the SSA and the Conflict alert list (LA/CA/MCI); the Tab list (CRC's FLIGHT PLAN list) and the other CRC lists are not part of step 3.
 - **Step 3 toolbar, dock and pref sets** (orchestrator decisions from the canvas's boards 01, 04 and 06 and from CRC, open to the owner):
-  - The toolbar is one full-width row of buttons in one dark navy theme with a cyan active state, for every template. An opened menu is a tray below the bar, and the main row stays visible. A button shows once its behaviour exists; later steps' buttons are absent, never disabled. There is no show/hide hotkey.
+  - The bar follows the room's profile, not the template: CRC's STARS DCB (a black band of green bevelled tiles) under STARS, CRC's ERAM Master Toolbar under ERAM, and under Mixed the classic bar, one full-width row of buttons in one dark navy theme with a cyan active state. YAAT's own controls sit on the DCB's YAAT page and in the Master Toolbar's YAAT menu, and a CRC tile or button with no YAAT feature is dimmed.
+
+    On the classic bar an opened menu is a tray below the bar, and the main row stays visible; a button shows once its behaviour exists, and later steps' buttons are absent, never disabled. There is no show/hide hotkey: each bar's HIDE button and `.scope bar hide|show` hide it to a SHOW tile and bring it back.
   - The dock is a fixed-width right-hand column that hides when no view is open in it. The SSA is a view, placed by default on the scope at its top-left (torn off), as the canvas draws it.
-  - Tear-offs follow CRC's ERAM tear-offs (copy, move, anchored to the nearest corner, one per button, DELETE TEAROFF) and apply to views too. A button tears off by a left press on its 4 px left-edge strip over the tile's full height and a view moves by a left press on its card title, both placed by a click and cancelled by Esc; `.scope tearoff` and `.view <ssa|ca|rpoq> tear|dock` are the verbs, and the last bar button, DEL TEAROFF, deletes button copies only.
+  - Views float as cards, anchored to the nearest corner as CRC's ERAM tear-offs are. A view moves by a left press on its card title, placed by a click and cancelled by Esc; `.view <ssa|ca|rpoq> tear|dock` are the verbs. Toolbar buttons do not tear off.
   - BRITE ships a group per layer the Scope draws (MAP A, MAP B, TARGETS, FDB, LINE 4, ALERTS, DWELL), scaling colour by value/100 as CRC does; defaults keep today's look (100, MAP B 60, LINE 4 0, DWELL 20), and DWELL lifts a dwelled track toward full brightness by CRC's rule. The SSA draws CRC's UTC time, the primary airport's altimeter, the tracking status and the range; fields whose data YAAT lacks are left out.
-  - A pref set saves range, centre, maps, brightness, the DB settings, the views and the tear-offs. Pref sets are kept per facility, as CRC keeps STARS pref sets. The Scope's current state also saves itself, and a pref set is a named snapshot on top. The instructor's dwell locks are not saved. The verbs are `.scope pref save|saveas|load|rename|delete`, and the saved state is written when the Scope closes or its facility changes and restored when the Scope opens for a facility.
+  - A pref set saves range, centre, maps, brightness, the DB settings and the views. Pref sets are kept per facility, as CRC keeps STARS pref sets. The Scope's current state also saves itself, and a pref set is a named snapshot on top. The instructor's dwell locks are not saved. The verbs are `.scope pref save|saveas|load|rename|delete`, and the saved state is written when the Scope closes or its facility changes and restored when the Scope opens for a facility.
 
 ## Architecture
 
@@ -56,7 +58,7 @@ An instructor radar that takes the strongest parts of STARS and ERAM without cop
 - **`DatablockTemplate` engine** (new): lays the fields out into lines and returns one `FieldRect` list that both drawing and hit-testing use. It carries the STARS, ERAM, Mixed and EuroScope templates, which ends the draw-vs-hit-test duplication described in `docs/radar-rendering.md`.
 - **Render thread**: the render snapshot copies the rects; the render thread reads no StyledProperty. Layers draw back to front, each with its own brightness group: maps A/B, weather, rings, routes/tools, history, vectors, targets, blocks, alerts, pilot lens.
 - **Actions**: a field action produces command text sent through `SendCommandAsync`, so a menu can do nothing the command line can't. Toolbar and view actions are dot commands (`.scope …`, `.view …`) and echo in the feedback line.
-- **Profiles**: STARS, ERAM and Mixed ship as JSON files under `YaatPaths`; a pref set is the same shape holding one user's values. The shape carries the toolbar's button ids (`toolbar`) and the open views (`views`).
+- **Profiles**: STARS, ERAM and Mixed ship as JSON files under `YaatPaths`; a pref set is the same shape holding one user's values. The shape carries the classic bar's button ids (`toolbar`, in `mixed.json` only, since the STARS and ERAM bars are fixed) and the open views (`views`).
 
 ## Build order
 

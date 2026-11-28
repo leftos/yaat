@@ -16,25 +16,29 @@ namespace Yaat.Client.ViewModels;
 /// </summary>
 public partial class MainViewModel
 {
-    // The HIST range text, built from the largest count the scope takes.
-    private static readonly string ScopeHistRange = $"<0-{ScopeViewModel.MaxHistory.ToString(CultureInfo.InvariantCulture)}>";
+    // The HIST range text, built from the largest count the scope takes, with the word that unpins it.
+    private static readonly string ScopeHistRange = $"<0-{ScopeViewModel.MaxHistory.ToString(CultureInfo.InvariantCulture)}|{ScopeUnpinWord}>";
+
+    // The word that unpins one band value: .scope hist auto, .scope vector auto.
+    private const string ScopeUnpinWord = "auto";
 
     private static readonly string ScopeUsage =
-        "Usage: .scope range <0.125-256> | .scope template <stars|eram|mixed|euroscope> | .scope brite <group> <value>"
+        "Usage: .scope range <0.125-256> | .scope brite <group> <value>"
         + " | .scope map <id> <on|off> | .scope db <item> <value>"
-        + " | .scope tearoff <button> <corner> <dx> <dy> | .scope tearoff delete <button>..."
-        + " | .scope pref <save|saveas|load|rename|delete> | .scope profile <stars|eram|mixed>"
-        + $" | .scope others <full|partial> | .scope auto | .scope vector <0|0.5|1|1.5|2|2.5|3|4|8|own|all> | .scope hist {ScopeHistRange}"
+        + " | .scope pref <save|saveas|load|rename|delete> | .scope profile <stars|eram|mixed|euroscope>"
+        + $" | .scope others <full|partial> | .scope auto | .scope vector <0|0.5|1|1.5|2|2.5|3|4|8|own|all|auto> | .scope hist {ScopeHistRange}"
         + " | .scope rings <jring|cone> <size> <callsign> | .scope rings <dri5|dri3> <callsign> | .scope rings clear [callsign]"
         + " | .scope tdm <on|off> | .scope ptl <callsign> | .scope ptl clear [callsign]"
         + " | .scope lens <on|off> | .scope lens path <on|off|callsign> | .scope lens <queue|checkin> <on|off>"
         + " | .scope mva <on|off> | .scope lock <on|off> | .scope center"
         + " | .scope rr <on|off|place|center> | .scope rr size <2|5|10|15|20> | .scope wx <on|off> | .scope fix <on|off>"
-        + " | .scope dcnf <off|snap|free>";
+        + " | .scope dcnf <off|snap|free> | .scope bar <hide|show>";
 
     private const string ScopeLensUsage = "Usage: .scope lens <on|off> | .scope lens <path|queue|checkin> <on|off> | .scope lens path <callsign>";
 
     private const string ScopeTdmUsage = "Usage: .scope tdm <on|off>";
+
+    private const string ScopeBarUsage = "Usage: .scope bar <hide|show>";
 
     private const string ScopePtlUsage = "Usage: .scope ptl <callsign> | .scope ptl clear [callsign]";
 
@@ -46,7 +50,7 @@ public partial class MainViewModel
 
     private const string ScopeOthersUsage = "Usage: .scope others <full|partial>";
 
-    private const string ScopeVectorUsage = "Usage: .scope vector <0|0.5|1|1.5|2|2.5|3|4|8> | .scope vector <own|all>";
+    private const string ScopeVectorUsage = "Usage: .scope vector <0|0.5|1|1.5|2|2.5|3|4|8|auto> | .scope vector <own|all>";
 
     private static readonly string ScopeHistUsage = $"Usage: .scope hist {ScopeHistRange}";
 
@@ -55,8 +59,6 @@ public partial class MainViewModel
     private const string PrefUsage =
         "Usage: .scope pref save | .scope pref saveas <name> | .scope pref load <name>"
         + " | .scope pref rename <old> <new> | .scope pref delete <name>";
-
-    private const string ScopeTearoffUsage = "Usage: .scope tearoff <button> <tl|tr|bl|br> <dx> <dy> | .scope tearoff delete <button>...";
 
     private const string ScopeRangeUsage = "Usage: .scope range <0.125-256>";
 
@@ -67,7 +69,7 @@ public partial class MainViewModel
 
     private const string ScopeDbUsage = "Usage: .scope db <4thline|dwell|atpa|alertcones|monitorcones|caring> <on|off> | .scope db char <8-24>";
 
-    private const string ScopeProfileUsage = "Usage: .scope profile <stars|eram|mixed>";
+    private const string ScopeProfileUsage = "Usage: .scope profile <stars|eram|mixed|euroscope>";
 
     private ScopeProfileKind? _scopeProfile;
 
@@ -96,17 +98,13 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// Picks <paramref name="kind"/> by hand, as <c>.scope profile</c> does, saving it for the room's student position type
-    /// when that is known.
+    /// Picks <paramref name="kind"/> by hand, as <c>.scope profile</c> does, saving it for the room's student position type; a
+    /// room with no student position type saves it as the no-type pick, which the next such room gets.
     /// </summary>
     internal void PickScopeProfileByHand(ScopeProfileKind kind)
     {
         _isScopeProfileProvisional = false;
-        if (StudentPositionType is { } type)
-        {
-            Preferences.SetScopeProfileOverride(type, ScopeProfilePicker.NameOf(kind));
-        }
-
+        Preferences.SetScopeProfileOverride(StudentPositionType, ScopeProfilePicker.NameOf(kind));
         ScopeProfile = kind;
     }
 
@@ -159,7 +157,10 @@ public partial class MainViewModel
         }
     }
 
-    /// <summary>The profile picked by hand for the student position type, else the active position's kind.</summary>
+    /// <summary>
+    /// The profile picked by hand for the student position type (or the no-type pick while there is none), else the active
+    /// position's kind.
+    /// </summary>
     private ScopeProfileKind AutomaticScopeProfile() =>
         ScopeProfilePicker.TryParseKind(Preferences.GetScopeProfileOverride(StudentPositionType), out ScopeProfileKind kind)
             ? kind
@@ -172,7 +173,7 @@ public partial class MainViewModel
     internal void RunScopeCommand(string text) => RunScopeCommand(OpenScope, text);
 
     /// <summary>
-    /// Runs a <c>.scope</c> command from <paramref name="scope"/>'s toolbar, tear-offs or cards against that Scope, whichever
+    /// Runs a <c>.scope</c> command from <paramref name="scope"/>'s toolbar or cards against that Scope, whichever
     /// Scope has the focus; nothing is added to the command history.
     /// </summary>
     public void RunScopeCommand(ScopeViewModel scope, string text) => TryHandleScopeCommand(text, new CommandLineSink(this), scope);
@@ -188,7 +189,7 @@ public partial class MainViewModel
 
     /// <summary>
     /// Handles <c>.scope range</c>, <c>.scope template</c>, <c>.scope brite</c>, <c>.scope map</c>, <c>.scope db</c>,
-    /// <c>.scope tearoff</c>, <c>.scope pref</c>, <c>.scope profile</c>, <c>.scope others</c>, <c>.scope auto</c>,
+    /// <c>.scope pref</c>, <c>.scope profile</c>, <c>.scope others</c>, <c>.scope auto</c>,
     /// <c>.scope vector</c>, <c>.scope hist</c>, <c>.scope rings</c>, <c>.scope tdm</c>, <c>.scope ptl</c> and <c>.scope lens</c> against
     /// <paramref name="scope"/> (<see cref="OpenScope"/> for the typed line), reporting the echo or the error to <paramref name="sink"/>.
     /// </summary>
@@ -212,11 +213,10 @@ public partial class MainViewModel
         Func<ScopeViewModel, string[], string>? handler = verb switch
         {
             "RANGE" => SetScopeRange,
-            "TEMPLATE" => PickScopeTemplate,
+            "TEMPLATE" => static (_, _) => ScopeTemplateRetired,
             "BRITE" => SetScopeBrightness,
             "MAP" => SetScopeMap,
             "DB" => SetScopeDb,
-            "TEAROFF" => SetScopeTearoff,
             "PREF" => RunScopePref,
             "PROFILE" => PickScopeProfile,
             "OTHERS" => PinScopeOthers,
@@ -225,6 +225,7 @@ public partial class MainViewModel
             "HIST" => PinScopeHist,
             "RINGS" => RunScopeRings,
             "TDM" => SetScopeTdm,
+            "BAR" => SetScopeBar,
             "PTL" => RunScopePtl,
             "LENS" => RunScopeLens,
             _ => null,
@@ -303,39 +304,9 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// <c>.scope tearoff &lt;button&gt; tl|tr|bl|br &lt;dx&gt; &lt;dy&gt;</c> (tear the button off, or move its tear-off) or
-    /// <c>.scope tearoff delete &lt;button&gt;...</c>.
-    /// </summary>
-    private static string SetScopeTearoff(ScopeViewModel scope, string[] parts)
-    {
-        if ((parts.Length >= 3) && string.Equals(parts[2], "delete", StringComparison.OrdinalIgnoreCase))
-        {
-            return DeleteScopeTearoffs(scope, parts);
-        }
-
-        if (!TryParsePlacement(parts, 3, out ScopePlacement? place))
-        {
-            return ScopeTearoffUsage;
-        }
-
-        if (!ScopeToolbarButtons.TryParseKey(parts[2], out ScopeButtonKey? key))
-        {
-            return $"Unknown Radar button: {parts[2]}";
-        }
-
-        if ((key.Id == ScopeButtonId.MapToggle) && (scope.FindMapToggle(key.Value ?? "") is null))
-        {
-            return $"Unknown video map: {key.Value}";
-        }
-
-        scope.PlaceTearoff(key, place);
-        return ScopeToolbarButtons.TearoffCommand(key, place);
-    }
-
-    /// <summary>
-    /// The placement that ends a command's <paramref name="parts"/> at <paramref name="index"/>, as in <c>.scope tearoff
-    /// &lt;button&gt; &lt;corner&gt; &lt;dx&gt; &lt;dy&gt;</c> and <c>.view &lt;name&gt; tear &lt;corner&gt; &lt;dx&gt; &lt;dy&gt;</c>:
-    /// exactly three last parts, a corner name and two non-negative whole offsets.
+    /// The placement that ends a command's <paramref name="parts"/> at <paramref name="index"/>, as in
+    /// <c>.view &lt;name&gt; tear &lt;corner&gt; &lt;dx&gt; &lt;dy&gt;</c>: exactly three last parts, a corner name and two
+    /// non-negative whole offsets.
     /// </summary>
     /// <returns>False when the parts are no such placement.</returns>
     private static bool TryParsePlacement(string[] parts, int index, [NotNullWhen(true)] out ScopePlacement? place)
@@ -352,34 +323,6 @@ public partial class MainViewModel
         return place is not null;
     }
 
-    /// <summary><c>.scope tearoff delete &lt;button&gt;...</c>: all or nothing, every name torn off.</summary>
-    private static string DeleteScopeTearoffs(ScopeViewModel scope, string[] parts)
-    {
-        if (parts.Length < 4)
-        {
-            return ScopeTearoffUsage;
-        }
-
-        List<ScopeButtonKey> keys = [];
-        foreach (string name in parts.Skip(3))
-        {
-            if (!ScopeToolbarButtons.TryParseKey(name, out ScopeButtonKey? key))
-            {
-                return $"Unknown Radar button: {name}";
-            }
-
-            if (!scope.IsTornOff(key))
-            {
-                return $"No tear-off: {name}";
-            }
-
-            keys.Add(key);
-        }
-
-        scope.DeleteTearoffs(keys);
-        return ScopeToolbarButtons.TearoffDeleteCommand(keys);
-    }
-
     /// <summary><c>.scope tdm on|off</c>: turns top-down mode, which shows ground targets, on or off.</summary>
     private static string SetScopeTdm(ScopeViewModel scope, string[] parts)
     {
@@ -390,6 +333,27 @@ public partial class MainViewModel
 
         scope.IsTdm = on;
         return on ? "Radar TDM ON" : "Radar TDM OFF";
+    }
+
+    /// <summary><c>.scope bar hide|show</c>: hides the Scope's bar to its SHOW tile or shows it again.</summary>
+    private static string SetScopeBar(ScopeViewModel scope, string[] parts)
+    {
+        bool? hide =
+            (parts.Length == 3)
+                ? parts[2].ToLowerInvariant() switch
+                {
+                    "hide" => true,
+                    "show" => false,
+                    _ => null,
+                }
+                : null;
+        if (hide is not { } hidden)
+        {
+            return ScopeBarUsage;
+        }
+
+        scope.SetBarHidden(hidden);
+        return hidden ? ScopeToolbarButtons.BarHiddenEcho : ScopeToolbarButtons.BarShownEcho;
     }
 
     /// <summary><c>on</c> is true and <c>off</c> false (case-insensitive); any other word is null.</summary>
@@ -432,24 +396,13 @@ public partial class MainViewModel
         return ScopeToolbarButtons.RangeCommand(rangeNm);
     }
 
-    private static string PickScopeTemplate(ScopeViewModel scope, string[] parts)
-    {
-        if (parts.Length != 3)
-        {
-            return ScopeUsage;
-        }
+    /// <summary>What <c>.scope template</c>, with any arguments, answers: the profile alone picks the look now.</summary>
+    internal const string ScopeTemplateRetired = "retired: use .scope profile";
 
-        string id = parts[2].ToLowerInvariant();
-        if (!ScopeTemplates.IsSelectable(id))
-        {
-            return $"Unknown Radar template: {parts[2]}";
-        }
-
-        scope.PickTemplateCommand.Execute(id);
-        return ScopeToolbarButtons.TemplateCommand(id);
-    }
-
-    /// <summary><c>.scope profile stars|eram|mixed</c>: the room's profile, picked by hand and saved for its student position type.</summary>
+    /// <summary>
+    /// <c>.scope profile stars|eram|mixed|euroscope</c>: the room's profile, picked by hand and saved for its student position
+    /// type.
+    /// </summary>
     private static string PickScopeProfile(ScopeViewModel scope, string[] parts)
     {
         if (parts.Length != 3)
@@ -480,8 +433,8 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// <c>.scope vector 0|0.5|1|1.5|2|2.5|3|4|8</c>: pins the vector minutes until <c>.scope auto</c>; <c>.scope vector own|all</c>: the
-    /// tracks vectors draw on, a setting that never pins.
+    /// <c>.scope vector 0|0.5|1|1.5|2|2.5|3|4|8</c>: pins the vector minutes until <c>.scope auto</c> or <c>.scope vector auto</c>,
+    /// which unpins them alone; <c>.scope vector own|all</c>: the tracks vectors draw on, a setting that never pins.
     /// </summary>
     private static string SetScopeVector(ScopeViewModel scope, string[] parts)
     {
@@ -496,6 +449,12 @@ public partial class MainViewModel
             return $"Radar vector {ScopeVectorOwnerships.NameOf(ownership).ToUpperInvariant()}";
         }
 
+        if (string.Equals(parts[2], ScopeUnpinWord, StringComparison.OrdinalIgnoreCase))
+        {
+            scope.UnpinVectorMin();
+            return "Radar vector AUTO";
+        }
+
         if (
             (!double.TryParse(parts[2], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double minutes))
             || (!ScopeViewModel.IsVectorMinutes(minutes))
@@ -508,9 +467,18 @@ public partial class MainViewModel
         return $"Radar vector {minutes.ToString(CultureInfo.InvariantCulture)} MIN (pinned)";
     }
 
-    /// <summary><c>.scope hist &lt;0-10&gt;</c>: pins the history dot count until <c>.scope auto</c>.</summary>
+    /// <summary>
+    /// <c>.scope hist &lt;0-10&gt;</c>: pins the history dot count until <c>.scope auto</c>; <c>.scope hist auto</c> unpins it
+    /// alone.
+    /// </summary>
     private static string PinScopeHist(ScopeViewModel scope, string[] parts)
     {
+        if ((parts.Length == 3) && string.Equals(parts[2], ScopeUnpinWord, StringComparison.OrdinalIgnoreCase))
+        {
+            scope.UnpinHistory();
+            return "Radar history AUTO";
+        }
+
         if (
             (parts.Length != 3)
             || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int count)
@@ -841,8 +809,8 @@ public partial class MainViewModel
             return $"Unknown pref set: {typed}";
         }
 
-        // The set's profile goes first, so the set's own template wins over the profile's.
-        string profileNote = scope.ApplyPrefSetProfile(set.Kind);
+        // The set's profile goes first, so the set's own values win over the profile's.
+        string profileNote = scope.ApplyPrefSetProfile(set.ProfileKindToApply());
         int missing = scope.ApplyPrefSet(set);
         scope.ActivePrefSet = name;
         return $".scope pref load {name}{PrefLoadNote(scope, missing)}{profileNote}";

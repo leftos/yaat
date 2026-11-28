@@ -4,6 +4,7 @@ using Xunit;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
+using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.ViewModels;
 using Yaat.Sim.Situation;
 
@@ -214,17 +215,35 @@ public class SettingsViewModelApplyTests
     }
 
     [AvaloniaTheory(Timeout = 60_000)]
-    [InlineData(Key.M, "Also used by Measure tool")]
-    [InlineData(Key.F, "Also used by Strips and vTDLS find")]
-    [InlineData(Key.D, "Also used by Ground view debug overlay")]
-    public void AClashWithAFixedChord_BlocksApply_AndNamesTheFixedAction(Key key, string message)
+    [InlineData(Key.M, "Also used by Measure tool", "Also used by Measure tool")]
+    [InlineData(Key.F, "Also used by Strips and vTDLS find, Notes find", "Also used by Strips and vTDLS find")]
+    [InlineData(Key.D, "Also used by Ground view debug overlay", "Also used by Ground view debug overlay")]
+    public void AClashWithAFixedChord_BlocksApply_AndNamesTheFixedAction(Key key, string message, string macMessage)
     {
         var vm = new SettingsViewModel();
 
         Capture(vm, "QuickBookmark", key, KeyModifiers.Control);
 
         Assert.True(vm.HasKeybindClash);
-        Assert.Equal(message, Row(vm, "QuickBookmark").ClashMessage);
+        Assert.Equal(OperatingSystem.IsMacOS() ? macMessage : message, Row(vm, "QuickBookmark").ClashMessage);
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void CtrlH_ClashesWithNotesReplace_OffMacOSOnly()
+    {
+        var vm = new SettingsViewModel();
+
+        Capture(vm, "QuickBookmark", Key.H, KeyModifiers.Control);
+
+        if (OperatingSystem.IsMacOS())
+        {
+            Assert.False(vm.HasKeybindClash);
+        }
+        else
+        {
+            Assert.True(vm.HasKeybindClash);
+            Assert.Equal("Also used by Notes replace", Row(vm, "QuickBookmark").ClashMessage);
+        }
     }
 
     /// <summary>The window's OK and Apply handlers call Execute directly, so Apply itself refuses while a quick command is invalid.</summary>
@@ -469,5 +488,102 @@ public class SettingsViewModelApplyTests
 
         Assert.Equal(topmost, preferences.GetWindowGeometry(MainViewModel.ScopeViewKey)?.IsTopmost);
         Assert.Equal(topmost, preferences.GetWindowGeometry("ScopeView#2")?.IsTopmost);
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void Apply_WritesEverySoundCueSetting()
+    {
+        var picker = new FakeFilePickerService();
+        picker.QueueOpenFile(@"C:\sounds\mine.wav");
+        var vm = new SettingsViewModel { FilePicker = picker, SoundCueSayEnabled = false };
+        vm.SelectedSoundCueSayIndex = vm.SoundCueSayChoices.Count - 1;
+        vm.SoundCueWarningEnabled = false;
+        vm.SelectedSoundCueWarningIndex = 2;
+        vm.SoundCueVolume = 25;
+        vm.ApplyCommand.Execute(null);
+
+        var saved = new UserPreferences();
+        Assert.False(saved.SoundCueSayEnabled);
+        Assert.Equal(SoundCueCatalog.OwnFileId, saved.SoundCueSaySound);
+        Assert.Equal(@"C:\sounds\mine.wav", saved.SoundCueSayFile);
+        Assert.False(saved.SoundCueWarningEnabled);
+        Assert.Equal("wrn-glass-ding", saved.SoundCueWarningSound);
+        Assert.Equal(25, saved.SoundCueVolume);
+        RecordedCall call = Assert.Single(picker.Calls);
+        OpenFileOptions options = Assert.IsType<OpenFileOptions>(call.Options);
+        Assert.Contains(options.Filters, f => f.Patterns.Contains("*.wav"));
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void ChoosingOwnFile_WithAPickedFile_NamesTheFileInTheList()
+    {
+        var picker = new FakeFilePickerService();
+        picker.QueueOpenFile(Path.Combine(Path.GetTempPath(), "sounds", "mine.wav"));
+        var vm = new SettingsViewModel { FilePicker = picker };
+
+        vm.SelectedSoundCueWarningIndex = vm.SoundCueWarningChoices.Count - 1;
+
+        Assert.Equal(vm.SoundCueWarningChoices.Count - 1, vm.SelectedSoundCueWarningIndex);
+        Assert.Equal("Own file: mine.wav", vm.SoundCueWarningChoices[^1].Label);
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void ChoosingOwnFile_AndCancellingThePick_RevertsToThePreviousChoice()
+    {
+        var picker = new FakeFilePickerService();
+        picker.QueueOpenFile(null);
+        var vm = new SettingsViewModel(UserPreferences.CreateDefaults()) { FilePicker = picker, SelectedSoundCueSayIndex = 1 };
+
+        vm.SelectedSoundCueSayIndex = vm.SoundCueSayChoices.Count - 1;
+
+        Assert.Equal(1, vm.SelectedSoundCueSayIndex);
+        Assert.Null(vm.SoundCueSayFile);
+        Assert.Equal("Own file...", vm.SoundCueSayChoices[^1].Label);
+        Assert.Single(picker.Calls);
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void ChoosingOwnFile_WhenThePickerThrows_RevertsToThePreviousChoice()
+    {
+        var vm = new SettingsViewModel(UserPreferences.CreateDefaults()) { FilePicker = new ThrowingFilePicker(), SelectedSoundCueSayIndex = 1 };
+
+        Exception? thrown = Record.Exception(() => vm.SelectedSoundCueSayIndex = vm.SoundCueSayChoices.Count - 1);
+
+        Assert.Null(thrown);
+        Assert.Equal(1, vm.SelectedSoundCueSayIndex);
+        Assert.Null(vm.SoundCueSayFile);
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void ChooseFile_WithAnOwnFileSelected_PicksAnotherAndApplySavesIt()
+    {
+        string first = Path.Combine(Path.GetTempPath(), "sounds", "a.wav");
+        string second = Path.Combine(Path.GetTempPath(), "sounds", "b.wav");
+        var picker = new FakeFilePickerService();
+        picker.QueueOpenFile(first);
+        picker.QueueOpenFile(second);
+        var vm = new SettingsViewModel { FilePicker = picker };
+        vm.SelectedSoundCueSayIndex = vm.SoundCueSayChoices.Count - 1;
+        Assert.Equal("Own file: a.wav", vm.SoundCueSayChoices[^1].Label);
+
+        vm.ChooseSoundCueSayFileCommand.Execute(null);
+        vm.ApplyCommand.Execute(null);
+
+        Assert.Equal("Own file: b.wav", vm.SoundCueSayChoices[^1].Label);
+        Assert.Equal(vm.SoundCueSayChoices.Count - 1, vm.SelectedSoundCueSayIndex);
+        var saved = new UserPreferences();
+        Assert.Equal(SoundCueCatalog.OwnFileId, saved.SoundCueSaySound);
+        Assert.Equal(second, saved.SoundCueSayFile);
+    }
+
+    private sealed class ThrowingFilePicker : IFilePickerService
+    {
+        public Task<string?> OpenFileAsync(OpenFileOptions options) => throw new InvalidOperationException("The picker failed");
+
+        public Task<IReadOnlyList<string>> OpenFilesAsync(OpenFileOptions options) => throw new InvalidOperationException("The picker failed");
+
+        public Task<string?> SaveFileAsync(SaveFileOptions options) => throw new InvalidOperationException("The picker failed");
+
+        public Task<string?> OpenFolderAsync(OpenFolderOptions options) => throw new InvalidOperationException("The picker failed");
     }
 }
