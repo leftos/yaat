@@ -210,6 +210,58 @@ public sealed class ApplyRouteRefreshWindowTests : IDisposable
         }
     }
 
+    [AvaloniaFact]
+    public async Task RefreshMode_TitleNamesTheAircraftCount()
+    {
+        ScenarioEditorWindow editor = NewEditorWindow(OakStore());
+        try
+        {
+            await OpenWithSelectedAsync(editor, 2);
+            ScenarioAircraftViewModel aircraft = editor.Editor.Aircraft!;
+            aircraft.SetSelectedIds([aircraft.Rows[2].Id, aircraft.Rows[3].Id]);
+            MainWindowHost.Pump();
+            ApplyRouteWindow window = OpenFromTools(editor);
+            ApplyRouteViewModel vm = Assert.IsType<ApplyRouteViewModel>(window.DataContext);
+
+            vm.IsRefreshMode = true;
+            MainWindowHost.Pump();
+
+            Assert.Equal("Refresh 2 aircraft", window.Title);
+        }
+        finally
+        {
+            CloseAll(editor);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task LeavingRefreshMode_RestoresTheApplyRouteTitle()
+    {
+        ScenarioEditorWindow editor = NewEditorWindow(OakStore());
+        try
+        {
+            ScenarioAircraftRowViewModel row = await OpenWithSelectedAsync(editor, 2);
+            ScenarioAircraftViewModel aircraft = editor.Editor.Aircraft!;
+            aircraft.SetSelectedIds([aircraft.Rows[2].Id, aircraft.Rows[3].Id]);
+            MainWindowHost.Pump();
+            ApplyRouteWindow window = OpenFromTools(editor);
+            ApplyRouteViewModel vm = Assert.IsType<ApplyRouteViewModel>(window.DataContext);
+
+            vm.IsRefreshMode = true;
+            MainWindowHost.Pump();
+            Assert.Equal("Refresh 2 aircraft", window.Title);
+
+            vm.IsRefreshMode = false;
+            MainWindowHost.Pump();
+
+            Assert.Equal($"Apply Route — {row.Callsign}", window.Title);
+        }
+        finally
+        {
+            CloseAll(editor);
+        }
+    }
+
     // The modifier the platform adds a row to a selection with: Ctrl, or Cmd on macOS.
     private static RawInputModifiers CommandModifier() =>
         (RawInputModifiers)(int)(Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control);
@@ -455,6 +507,8 @@ public sealed class ApplyRouteRefreshWindowTests : IDisposable
     private sealed class DiscardingPrompts : IScenarioBrowserPrompts
     {
         public Task<bool> ConfirmDeleteAsync(ScenarioBrowserRowViewModel row) => Task.FromResult(false);
+
+        public Task<bool> ConfirmRemoveAircraftAsync(int count) => Task.FromResult(false);
 
         public Task<IReadOnlyList<string>> PickImportFilesAsync() => Task.FromResult<IReadOnlyList<string>>([]);
 

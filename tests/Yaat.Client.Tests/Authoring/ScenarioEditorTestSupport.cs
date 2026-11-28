@@ -343,6 +343,18 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
 
     public Task<bool> ConfirmDeleteAsync(ScenarioBrowserRowViewModel row) => Task.FromResult(ConfirmDelete);
 
+    /// <summary>Gets or sets the answer to the remove-several-aircraft question.</summary>
+    public bool ConfirmRemoveAircraft { get; set; } = true;
+
+    /// <summary>Gets how many aircraft each remove-several-aircraft question counted.</summary>
+    public List<int> RemoveAircraftAsked { get; } = [];
+
+    public Task<bool> ConfirmRemoveAircraftAsync(int count)
+    {
+        RemoveAircraftAsked.Add(count);
+        return Task.FromResult(ConfirmRemoveAircraft);
+    }
+
     /// <summary>Gets or sets the answer to the replace-the-running-scenario question Test in Room asks.</summary>
     public bool ConfirmReplaceRunning { get; set; }
 

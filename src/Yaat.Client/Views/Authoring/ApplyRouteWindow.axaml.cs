@@ -40,8 +40,9 @@ public partial class ApplyRouteWindow : Window
     // The problem the editor's Message shows, so a fixed list clears only its own message.
     private string? _shownProblem;
 
-    // The header in Apply mode, "Apply Route to {callsign}".
+    // The header in Apply mode, "Apply Route to {callsign}", and the window's title there, "Apply Route — {callsign}".
     private readonly string _applyHeader = "Apply Route";
+    private readonly string _applyTitle = "Apply Route";
 
     // Parameterless ctor for the Avalonia designer / XamlLoader: the layout alone, over no aircraft.
     public ApplyRouteWindow()
@@ -57,7 +58,7 @@ public partial class ApplyRouteWindow : Window
         _geometry = new WindowGeometryHelper(this, preferences, GeometryKey, 900, 760);
         _geometry.Restore();
         string callsign = wiring.Aircraft.Selected?.Callsign ?? "";
-        Title = $"Apply Route — {callsign}";
+        _applyTitle = $"Apply Route — {callsign}";
         _applyHeader = $"Apply Route to {callsign}";
         HeaderText.Text = _applyHeader;
         DataContext = wiring.ViewModel;
@@ -252,13 +253,22 @@ public partial class ApplyRouteWindow : Window
         }
     }
 
-    // The switch's two buttons, the header and the main button follow the view model's mode.
+    // The switch's two buttons, the window's title, the header and the main button follow the view model's mode.
     private void ShowMode()
     {
         bool refresh = _wiring?.ViewModel.IsRefreshMode ?? false;
         ApplyModeButton.IsChecked = !refresh;
         RefreshModeButton.IsChecked = refresh;
-        HeaderText.Text = (_wiring?.ViewModel is { IsRefreshMode: true } vm) ? vm.RefreshHeading : _applyHeader;
+        string heading = _applyHeader;
+        string title = _applyTitle;
+        if (refresh && (_wiring?.ViewModel is { } vm))
+        {
+            heading = vm.RefreshHeading;
+            title = vm.RefreshHeading;
+        }
+
+        HeaderText.Text = heading;
+        Title = title;
         RefreshApply();
     }
 

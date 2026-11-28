@@ -895,6 +895,8 @@ public sealed class ApplyRouteWindowTests : IDisposable
     {
         public Task<bool> ConfirmDeleteAsync(ScenarioBrowserRowViewModel row) => Task.FromResult(false);
 
+        public Task<bool> ConfirmRemoveAircraftAsync(int count) => Task.FromResult(false);
+
         public Task<IReadOnlyList<string>> PickImportFilesAsync() => Task.FromResult<IReadOnlyList<string>>([]);
 
         public Task<string?> PickCompareFileAsync() => Task.FromResult<string?>(null);

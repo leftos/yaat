@@ -324,6 +324,162 @@ public sealed class ScenarioAircraftViewModelTests : IDisposable
         Assert.False(session.CanUndo);
     }
 
+    [Fact]
+    public void Duplicate_WithTwoSelected_CopiesBothInOneUndoStep()
+    {
+        (ScenarioEditSession session, ScenarioAircraftViewModel vm) = OpenCorpus();
+        string before = session.Document.Write();
+        string firstId = vm.Rows[0].Id;
+        string thirdId = vm.Rows[2].Id;
+        vm.Selected = vm.Rows[0];
+        vm.SetSelectedIds([firstId, thirdId]);
+
+        vm.DuplicateAircraftCommand.Execute(null);
+
+        List<ScenarioAircraft> aircraft = session.Document.Scenario.Aircraft;
+        Assert.Equal(108, vm.Rows.Count);
+        Assert.Equal(firstId, aircraft[0].Id);
+        Assert.Equal(thirdId, aircraft[3].Id);
+        Assert.Equal(vm.Rows[0].Type, vm.Rows[1].Type);
+        Assert.Equal(vm.Rows[0].Start, vm.Rows[1].Start);
+        Assert.Equal(vm.Rows[3].Type, vm.Rows[4].Type);
+        Assert.Equal(vm.Rows[3].Start, vm.Rows[4].Start);
+        Assert.NotEqual(vm.Rows[0].Id, vm.Rows[1].Id);
+        Assert.NotEqual(vm.Rows[3].Id, vm.Rows[4].Id);
+        Assert.Single(aircraft, a => string.Equals(a.AircraftId, vm.Rows[1].Callsign, StringComparison.OrdinalIgnoreCase));
+        Assert.Single(aircraft, a => string.Equals(a.AircraftId, vm.Rows[4].Callsign, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("Duplicate 2 aircraft", session.UndoDescription);
+
+        Assert.True(session.Undo());
+
+        Assert.False(session.CanUndo);
+        Assert.Equal(106, vm.Rows.Count);
+        Assert.Equal(before, session.Document.Write());
+    }
+
+    [Fact]
+    public void Duplicate_WithTwoSelected_SelectsTheLastCopy()
+    {
+        (_, ScenarioAircraftViewModel vm) = OpenCorpus();
+        vm.Selected = vm.Rows[0];
+        vm.SetSelectedIds([vm.Rows[0].Id, vm.Rows[2].Id]);
+
+        vm.DuplicateAircraftCommand.Execute(null);
+
+        Assert.Equal(108, vm.Rows.Count);
+        Assert.Equal(vm.Rows[4].Id, vm.Selected?.Id);
+        Assert.Same(vm.Rows[4], vm.Selected);
+    }
+
+    [Fact]
+    public void Duplicate_WithTwoSelected_WhoseSourcesShareACallsign_GivesEachCopyItsOwn()
+    {
+        (ScenarioEditSession session, ScenarioAircraftViewModel vm) = OpenCorpus();
+        const string shared = "N1AA";
+        _ = session.Edit(
+            "share a callsign",
+            s =>
+            {
+                s.Aircraft[0].AircraftId = shared;
+                s.Aircraft[2].AircraftId = shared;
+            }
+        );
+        vm.Selected = vm.Rows[0];
+        vm.SetSelectedIds([vm.Rows[0].Id, vm.Rows[2].Id]);
+
+        vm.DuplicateAircraftCommand.Execute(null);
+
+        List<ScenarioAircraft> aircraft = session.Document.Scenario.Aircraft;
+        Assert.Equal(108, vm.Rows.Count);
+        string first = aircraft[1].AircraftId;
+        string second = aircraft[4].AircraftId;
+        Assert.NotEqual(shared, first);
+        Assert.NotEqual(shared, second);
+        Assert.NotEqual(first, second);
+        Assert.Single(aircraft, a => string.Equals(a.AircraftId, first, StringComparison.OrdinalIgnoreCase));
+        Assert.Single(aircraft, a => string.Equals(a.AircraftId, second, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Duplicate_WithTwoAdjacentSelected_InsertsEachCopyAfterItsOriginal()
+    {
+        (ScenarioEditSession session, ScenarioAircraftViewModel vm) = OpenCorpus();
+        string firstId = vm.Rows[0].Id;
+        string secondId = vm.Rows[1].Id;
+        vm.Selected = vm.Rows[0];
+        vm.SetSelectedIds([firstId, secondId]);
+
+        vm.DuplicateAircraftCommand.Execute(null);
+
+        List<ScenarioAircraft> aircraft = session.Document.Scenario.Aircraft;
+        Assert.Equal(108, vm.Rows.Count);
+        Assert.Equal(firstId, aircraft[0].Id);
+        Assert.Equal(secondId, aircraft[2].Id);
+        Assert.NotEqual(firstId, aircraft[1].Id);
+        Assert.NotEqual(secondId, aircraft[3].Id);
+        Assert.Equal(vm.Rows[0].Type, vm.Rows[1].Type);
+        Assert.Equal(vm.Rows[0].Start, vm.Rows[1].Start);
+        Assert.Equal(vm.Rows[2].Type, vm.Rows[3].Type);
+        Assert.Equal(vm.Rows[2].Start, vm.Rows[3].Start);
+        Assert.Equal("Duplicate 2 aircraft", session.UndoDescription);
+    }
+
+    [Fact]
+    public void Remove_WithTwoSelected_AsksOnce_ThenRemovesBothInOneUndoStep()
+    {
+        (ScenarioEditSession session, ScenarioAircraftViewModel vm) = OpenCorpus();
+        string before = session.Document.Write();
+        string first = vm.Rows[1].Id;
+        string second = vm.Rows[3].Id;
+        string next = vm.Rows[2].Id;
+        vm.Selected = vm.Rows[1];
+        vm.SetSelectedIds([first, second]);
+
+        vm.RemoveAircraftCommand.Execute(null);
+
+        Assert.Equal(104, vm.Rows.Count);
+        Assert.DoesNotContain(session.Document.Scenario.Aircraft, a => (a.Id == first) || (a.Id == second));
+        Assert.Equal(2, Assert.Single(_fx.Prompts.RemoveAircraftAsked));
+        Assert.Equal("Remove 2 aircraft", session.UndoDescription);
+        Assert.Equal(next, vm.Selected?.Id);
+        Assert.Equal(1, vm.Selected?.Index);
+
+        Assert.True(session.Undo());
+
+        Assert.Equal(106, vm.Rows.Count);
+        Assert.Equal(before, session.Document.Write());
+        Assert.False(session.CanUndo);
+    }
+
+    [Fact]
+    public void Remove_WithTwoSelected_DeclinedRemovesNothing()
+    {
+        (ScenarioEditSession session, ScenarioAircraftViewModel vm) = OpenCorpus();
+        _fx.Prompts.ConfirmRemoveAircraft = false;
+        string before = session.Document.Write();
+        vm.Selected = vm.Rows[1];
+        vm.SetSelectedIds([vm.Rows[1].Id, vm.Rows[3].Id]);
+
+        vm.RemoveAircraftCommand.Execute(null);
+
+        Assert.Equal(106, vm.Rows.Count);
+        Assert.Equal(before, session.Document.Write());
+        Assert.False(session.CanUndo);
+        Assert.Equal(2, Assert.Single(_fx.Prompts.RemoveAircraftAsked));
+    }
+
+    [Fact]
+    public void Remove_WithOneSelected_DoesNotAsk()
+    {
+        (ScenarioEditSession session, ScenarioAircraftViewModel vm) = OpenCorpus();
+        vm.Selected = vm.Rows[1];
+
+        vm.RemoveAircraftCommand.Execute(null);
+
+        Assert.Empty(_fx.Prompts.RemoveAircraftAsked);
+        Assert.Equal(105, session.Document.Scenario.Aircraft.Count);
+    }
+
     private (ScenarioEditSession Session, ScenarioAircraftViewModel Aircraft) OpenCorpus() => OpenOn(CorpusText());
 
     // The corpus scenario with its first aircraft changed by hand.

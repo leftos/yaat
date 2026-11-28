@@ -969,6 +969,8 @@ public sealed class ScenarioMergeWindowTests
     {
         public Task<bool> ConfirmDeleteAsync(ScenarioBrowserRowViewModel row) => Unasked<bool>();
 
+        public Task<bool> ConfirmRemoveAircraftAsync(int count) => Unasked<bool>();
+
         public Task<IReadOnlyList<string>> PickImportFilesAsync() => Unasked<IReadOnlyList<string>>();
 
         public Task<string?> PickCompareFileAsync() => Unasked<string?>();

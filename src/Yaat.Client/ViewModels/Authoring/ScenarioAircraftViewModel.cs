@@ -89,31 +89,83 @@ public sealed partial class ScenarioAircraftViewModel : ObservableObject
         Apply("Add aircraft", s => s.Aircraft.Add(aircraft), aircraft.Id);
     }
 
-    /// <summary>Inserts a copy of the selected aircraft (new ids, a callsign no other aircraft has) right after it and selects it.</summary>
+    /// <summary>
+    /// Inserts a copy of each selected aircraft right after it, each with a new id and a callsign no other aircraft has, all
+    /// as one undo step ("Duplicate aircraft", or "Duplicate {n} aircraft" for several), and selects the last copy in
+    /// document order.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void DuplicateAircraft()
     {
-        if (SelectedDocumentIndex("Duplicate aircraft") is not { } index)
+        int[] indices = SelectedDocumentIndices("Duplicate aircraft");
+        if (indices.Length == 0)
         {
             return;
         }
 
-        Scenario scenario = _session.Document.Scenario;
-        ScenarioAircraft copy = ScenarioAircraftFactory.Duplicate(scenario, scenario.Aircraft[index], _services.Clock.GetUtcNow(), _services.Random);
-        _priorSelection[copy.Id] = Selected?.Id;
-        Apply("Duplicate aircraft", s => s.Aircraft.Insert(index + 1, copy), copy.Id);
+        DateTimeOffset now = _services.Clock.GetUtcNow();
+        var working = new Scenario { Aircraft = [.. _session.Document.Scenario.Aircraft] };
+        List<(int Index, ScenarioAircraft Copy)> copies = [];
+        for (int k = indices.Length - 1; k >= 0; k--)
+        {
+            ScenarioAircraft copy = ScenarioAircraftFactory.Duplicate(working, working.Aircraft[indices[k]], now, _services.Random);
+            working.Aircraft.Insert(indices[k] + 1, copy);
+            copies.Add((indices[k] + 1, copy));
+            _priorSelection[copy.Id] = Selected?.Id;
+        }
+
+        string description = (indices.Length == 1) ? "Duplicate aircraft" : $"Duplicate {indices.Length} aircraft";
+        Apply(
+            description,
+            s =>
+            {
+                foreach ((int index, ScenarioAircraft copy) in copies)
+                {
+                    s.Aircraft.Insert(index, copy);
+                }
+            },
+            copies[0].Copy.Id
+        );
     }
 
-    /// <summary>Removes the selected aircraft; the row now at its index is selected, else the last row, else none.</summary>
+    /// <summary>
+    /// Removes the selected aircraft, asking first when more than one is selected, all as one undo step ("Remove aircraft",
+    /// or "Remove {n} aircraft" for several); the row now at the first removed index is selected, else the last row, else none.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(HasSelection))]
-    private void RemoveAircraft()
+    private async Task RemoveAircraftAsync()
     {
-        if ((SelectedDocumentIndex("Remove aircraft") is not { } index) || (Selected is not { } selected))
+        int count = SelectedIds.Count;
+        if (count == 0)
         {
             return;
         }
 
-        Apply("Remove aircraft", s => s.Aircraft.RemoveAt(index), selected.Id);
+        if ((count > 1) && (!await _services.Prompts.ConfirmRemoveAircraftAsync(count)))
+        {
+            return;
+        }
+
+        int[] indices = SelectedDocumentIndices("Remove aircraft");
+        if (indices.Length == 0)
+        {
+            return;
+        }
+
+        string firstId = _session.Document.Scenario.Aircraft[indices[0]].Id;
+        string description = (indices.Length == 1) ? "Remove aircraft" : $"Remove {indices.Length} aircraft";
+        Apply(
+            description,
+            s =>
+            {
+                for (int k = indices.Length - 1; k >= 0; k--)
+                {
+                    s.Aircraft.RemoveAt(indices[k]);
+                }
+            },
+            firstId,
+            indices[0]
+        );
     }
 
     private bool HasSelection() => Selected is not null;
@@ -147,12 +199,36 @@ public sealed partial class ScenarioAircraftViewModel : ObservableObject
         return null;
     }
 
-    // One edit as one undo step, then the rows rebuilt with selectId selected (by the selection rule when it is gone). An
+    // The selected aircraft's document indices, in document order, as SelectedIds reports them; an id the document no
+    // longer holds is skipped (logged).
+    private int[] SelectedDocumentIndices(string what)
+    {
+        List<string> ids = [.. SelectedIds];
+        var indices = new List<int>(ids.Count);
+        foreach (string id in ids)
+        {
+            int index = DocumentIndexOf(id);
+            if (index >= 0)
+            {
+                indices.Add(index);
+            }
+            else if (Log.IsEnabled(LogLevel.Warning))
+            {
+                Log.LogWarning("Scenario editor: {What} skipped: the selected aircraft {Id} is not in the document", what, id);
+            }
+        }
+
+        return [.. indices];
+    }
+
+    // One edit as one undo step, then the rows rebuilt with selectId selected (by the selection rule when it is gone).
+    private void Apply(string description, Action<Scenario> change, string selectId) => Apply(description, change, selectId, Selected?.Index ?? -1);
+
+    // One edit as one undo step, then the rows rebuilt with selectId selected, the row at oldIndex when it is gone. An
     // edit that changed nothing keeps the rows and the selection, re-shows only the committed field's value (every other
     // field keeps its text and its error) and reports nothing.
-    private void Apply(string description, Action<Scenario> change, string selectId)
+    private void Apply(string description, Action<Scenario> change, string selectId, int oldIndex)
     {
-        int oldIndex = Selected?.Index ?? -1;
         if (!_session.Edit(description, change))
         {
             ReloadField(description);

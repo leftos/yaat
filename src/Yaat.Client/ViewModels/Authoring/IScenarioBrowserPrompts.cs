@@ -13,6 +13,11 @@ public interface IScenarioBrowserPrompts
     /// <returns>True to delete it.</returns>
     Task<bool> ConfirmDeleteAsync(ScenarioBrowserRowViewModel row);
 
+    /// <summary>Asks before several aircraft are removed from the scenario.</summary>
+    /// <param name="count">How many aircraft are selected to remove.</param>
+    /// <returns>True to remove them all.</returns>
+    Task<bool> ConfirmRemoveAircraftAsync(int count);
+
     /// <summary>Asks for the scenario files to import.</summary>
     /// <returns>The picked files' paths; empty when the user cancelled.</returns>
     Task<IReadOnlyList<string>> PickImportFilesAsync();

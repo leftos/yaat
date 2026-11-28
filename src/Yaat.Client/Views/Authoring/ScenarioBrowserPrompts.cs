@@ -28,6 +28,7 @@ namespace Yaat.Client.Views.Authoring;
 /// <param name="preferences">Keeps the Compare picker's position and size.</param>
 internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService picker, UserPreferences preferences) : IScenarioBrowserPrompts
 {
+    private const string RemoveButton = "Remove";
     private const string ReplaceButton = "Replace";
     private const string CancelButton = "Cancel";
     private const string ExportAllButton = "Export all";
@@ -55,6 +56,13 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
             ButtonEnum.YesNo
         );
         return result == ButtonResult.Yes;
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> ConfirmRemoveAircraftAsync(int count)
+    {
+        string message = $"Remove {count} aircraft from this scenario? Undo brings them back.";
+        return await ShowChoicesAsync("Remove aircraft", message, [RemoveButton]) == RemoveButton;
     }
 
     /// <inheritdoc/>

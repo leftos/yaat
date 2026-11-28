@@ -1100,6 +1100,8 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
             return ConfirmGate ?? Task.FromResult(ConfirmDelete);
         }
 
+        public Task<bool> ConfirmRemoveAircraftAsync(int count) => Task.FromResult(true);
+
         public Task<IReadOnlyList<string>> PickImportFilesAsync() => Task.FromResult(ImportFiles);
 
         public Task<string?> PickCompareFileAsync() => Task.FromResult<string?>(null);
