@@ -1547,7 +1547,7 @@ _Avoid_: sorted rack (a rack can happen to be in order without the flag)
 One named strip area of a facility (Ground 1, Local) holding a fixed number of racks; vNAS configures it, and bay names are unique only within a facility.
 
 **External strip step**:
-A preset of a scenario aircraft that holds a strip command the strip editor does not own (it has a condition, sits in a compound, or uses a keyed or bay-scoped form); the editor shows it with its source text and never rewrites it.
+A preset of a scenario aircraft that holds a strip command the strip editor does not own (it has a condition, sits in a compound, or uses a keyed or bay-scoped form); the editor shows it with its source text and never rewrites it; one that provably targets the aircraft's strip at a certain time is folded into the strip at its derived time, the second the engine fires it.
 _Avoid_: foreign step
 
 **Half-strip step**:

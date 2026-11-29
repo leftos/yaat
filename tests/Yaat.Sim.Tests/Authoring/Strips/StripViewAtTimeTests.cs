@@ -199,8 +199,7 @@ public class StripViewAtTimeTests
         StripStep a = new(StripStepKind.Annotate, 10, Box: Box("1"), Text: "A");
         StripStep b = new(StripStepKind.Annotate, 10, Box: Box("1"), Text: "B");
 
-        // Steps not yet written (no preset index) at one second apply in the given order, as Write writes them, so the
-        // later step applies last.
+        // Steps not yet written (no preset index) at one second fold in their given order, so the later step applies last.
         Assert.Equal("B", StripViewAtTime.Fold([a, b], [], new StripStart(GroundOne(), null), Inputs(), 10).BoxText(Box("1")));
         Assert.Equal("A", StripViewAtTime.Fold([b, a], [], new StripStart(GroundOne(), null), Inputs(), 10).BoxText(Box("1")));
     }

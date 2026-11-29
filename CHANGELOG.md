@@ -6,7 +6,7 @@
 
 - The Airport Editor exports its map as GeoJSON (Ctrl+S), warns before overwriting a file's comments, and asks before closing with unsaved edits.
 - The Airport Editor marks taxiways as movement or non-movement area and writes the marks into the airport's sidecar in a YAAT source checkout.
-- The Scenario Editor's Flight Strip Editor shows an aircraft's flight strip or half-strip at any time and sets its spawn bay, boxes, moves and half-strip lines.
+- The Scenario Editor's Flight Strip Editor shows a strip or half-strip at any time, including other presets' strip commands, and sets its bay, boxes and moves.
 - An ARTCC's `cornerFillets` sidecar entries can remove a taxiway corner's curve, set its radius, pin its tangent points, or add one the generator skipped.
 - Tools › Scenario Editor lists, creates, imports and saves each ARTCC's scenario copies, edits them with undo, and flags problems beside each field as you edit.
 - The Scenario Editor's Test in Room loads a working copy into the room, asking first when a scenario is already running.
