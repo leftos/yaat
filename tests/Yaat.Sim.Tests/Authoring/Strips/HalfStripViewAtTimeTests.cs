@@ -417,4 +417,24 @@ public class HalfStripViewAtTimeTests
               ]
             }
             """;
+
+    [Fact]
+    public void Fix_ExternalCreateWithNoRack_IsInRackOne_AndTheOwnedAmendAfterItApplies()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AccessibleBay friant = Zoa().GetAllAccessibleStripBays("FAT_F_APP").First(b => b.Bay.Name == "FRIANT");
+        var inputs = new StripCheckInputs(_zoa, "FAT_F_APP", "APP", "FAT");
+        IReadOnlyList<StripStep> external = External(($"WAIT 10 HSC {friant.Owner.Id}/FRIANT RWY30", 0));
+        StripStep[] owned = [new(StripStepKind.HalfAmend, 20, Lines: ["AMENDED"])];
+
+        HalfStripView created = HalfStripViewAtTime.Fold(owned, external, inputs, Callsign, 10);
+        HalfStripView amended = HalfStripViewAtTime.Fold(owned, external, inputs, Callsign, 20);
+
+        Assert.Equal(($"In {friant.Owner.Id} / FRIANT, rack 1", "RWY30"), (created.Description, string.Join('|', created.Lines)));
+        Assert.Equal(["AMENDED"], amended.Lines);
+    }
 }

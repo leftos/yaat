@@ -207,7 +207,7 @@ public static class StripPresets
                 }
 
                 steps.Add(
-                    ExternalFields(command, kind, owner) with
+                    Previewable(ExternalFields(command, kind, owner)) with
                     {
                         TimeOffsetSeconds = preset.TimeOffset,
                         PresetId = preset.Id,
@@ -250,7 +250,7 @@ public static class StripPresets
                 0,
                 FacilityId: create.FacilityId,
                 BayName: create.BayName,
-                Rack: create.Rack + 1,
+                Rack: (create.Rack ?? 0) + 1,
                 Lines: create.Lines,
                 AppliesHere: true
             ),
@@ -282,21 +282,49 @@ public static class StripPresets
             tokens = [.. tokens.Skip(1)];
         }
 
-        StripStep fields = BayStep(StripStepKind.Move, tokens) ?? new StripStep(StripStepKind.Move, 0);
+        StripStep fields = ExternalBayStep(StripStepKind.Move, tokens) ?? new StripStep(StripStepKind.Move, 0);
         return fields with { AppliesHere = owner.IsOwnStrip(stripId) };
     }
 
     /// <summary>An HSM's destination, unkeyed or keyed by this aircraft's callsign (<c>HSM SWA1 OAK/Local/1</c>).</summary>
     private static StripStep ExternalHalfMove(HalfStripMoveCommand move, StripOwner owner)
     {
-        if (BayStep(StripStepKind.HalfMove, move.Tokens) is { } unkeyed)
+        if (ExternalBayStep(StripStepKind.HalfMove, move.Tokens) is { } unkeyed)
         {
             return unkeyed with { AppliesHere = true };
         }
 
         bool keyed = (move.Tokens.Count >= 2) && owner.IsOwnKey(move.Tokens[0]);
-        StripStep? fields = keyed ? BayStep(StripStepKind.HalfMove, [.. move.Tokens.Skip(1)]) : null;
+        StripStep? fields = keyed ? ExternalBayStep(StripStepKind.HalfMove, [.. move.Tokens.Skip(1)]) : null;
         return fields is null ? new StripStep(StripStepKind.HalfMove, 0) : fields with { AppliesHere = true };
+    }
+
+    /// <summary>
+    /// A bay step as the engine reads an external command's destination: <c>FAC/Bay</c> with no rack is rack 1, the
+    /// engine's rack index 0 (<see cref="StripMutations.ResolveStripDest"/>).
+    /// </summary>
+    private static StripStep? ExternalBayStep(StripStepKind kind, IReadOnlyList<string> tokens)
+    {
+        string joined = string.Join(' ', tokens);
+        return BayStep(kind, tokens) ?? ((joined.Split('/').Length == 2) ? BayStep(kind, [joined + "/1"]) : null);
+    }
+
+    /// <summary>
+    /// An applying external step the editor's judges cannot rebuild (<see cref="StripCommandText.TryFormat"/>) applies
+    /// nowhere and is marked <see cref="StripStep.CannotPreview"/>, so the checks say so instead of silently skipping it.
+    /// </summary>
+    private static StripStep Previewable(StripStep step)
+    {
+        if ((!step.AppliesHere) || StripCommandText.TryFormat(step, null, out _, out _))
+        {
+            return step;
+        }
+
+        return step with
+        {
+            AppliesHere = false,
+            CannotPreview = true,
+        };
     }
 
     /// <summary>The owned step one strip command reads as (time and preset id unset), or null when it is not in the editor's spelling.</summary>
@@ -450,11 +478,12 @@ public static class StripPresets
     /// <param name="Callsign">The aircraft's callsign, trimmed: the half-strip's lookup key.</param>
     private sealed record StripOwner(string? ArrivalStripId, string Callsign)
     {
-        private string OwnStripId => ArrivalStripId ?? $"{StripMutations.DepartureStripIdPrefix}{Callsign}";
+        private string DepartureStripId => $"{StripMutations.DepartureStripIdPrefix}{Callsign}";
+
+        private string OwnStripId => ArrivalStripId ?? DepartureStripId;
 
         // A full-strip command's id, or the departure strip for the bare form, names this aircraft's strip.
-        public bool IsOwnStrip(string? stripId) =>
-            string.Equals(stripId ?? $"{StripMutations.DepartureStripIdPrefix}{Callsign}", OwnStripId, StringComparison.OrdinalIgnoreCase);
+        public bool IsOwnStrip(string? stripId) => string.Equals(stripId ?? DepartureStripId, OwnStripId, StringComparison.OrdinalIgnoreCase);
 
         // A half-strip lookup key is absent or this aircraft's callsign.
         public bool IsOwnKey(string? key) => (key is null) || string.Equals(key, Callsign, StringComparison.OrdinalIgnoreCase);

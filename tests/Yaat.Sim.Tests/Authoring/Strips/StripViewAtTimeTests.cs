@@ -474,4 +474,36 @@ public class StripViewAtTimeTests
         AccessibleBay ground = Zoa().GetAllAccessibleStripBays("OAK_TWR").First(b => b.Bay.Name == "Ground 1");
         return new StripSpawnTarget(StripSpawnTargetKind.Bay, ground, 0, "OAK", ShowDestination: true);
     }
+
+    [Fact]
+    public void Fix_ExternalMoveWithNoRack_LandsInRackOne_AndTheOwnedAnnotateAfterItShows()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        var printer = new StripSpawnTarget(StripSpawnTargetKind.DeparturePrinter, FacilityId: "OAK");
+        IReadOnlyList<StripStep> external = External(("WAIT 10 STRIP OAK/Ground 1", 0));
+        StripStep[] owned = [new(StripStepKind.Annotate, 20, Box: Box("1"), Text: "X")];
+
+        Assert.Equal("In the departure printer", StripViewAtTime.Fold(owned, external, printer, Inputs(), 9).Description);
+        Assert.Equal("In OAK / Ground 1, rack 1", StripViewAtTime.Fold(owned, external, printer, Inputs(), 10).Description);
+        Assert.Equal("X", StripViewAtTime.Fold(owned, external, printer, Inputs(), 20).BoxText(Box("1")));
+    }
+
+    [Fact]
+    public void ExternalStepsReachingTheSameTime_ApplyInPresetOrder()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<StripStep> ab = External(("WAIT 10 AN 1 A", 0), ("AN 1 B; FH 270", 10));
+        IReadOnlyList<StripStep> ba = External(("AN 1 B; FH 270", 10), ("WAIT 10 AN 1 A", 0));
+
+        Assert.Equal("B", StripViewAtTime.Fold([], ab, GroundOne(), Inputs(), 10).BoxText(Box("1")));
+        Assert.Equal("A", StripViewAtTime.Fold([], ba, GroundOne(), Inputs(), 10).BoxText(Box("1")));
+    }
 }

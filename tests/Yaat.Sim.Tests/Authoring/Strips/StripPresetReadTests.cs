@@ -684,4 +684,47 @@ public class StripPresetReadTests
         Assert.Equal(externals, result.Where(p => p.Id != "O1"), ReferenceEqualityComparer.Instance);
         Assert.Equal(before, JsonSerializer.Serialize(result.Where(p => p.Id != "O1")));
     }
+
+    [Fact]
+    public void Fix_ExternalStripMoveWithNoRack_IsRackOne()
+    {
+        StripStep step = Assert.Single(Externals("WAIT 10 STRIP OAK/Ground 1"));
+
+        Assert.Equal(("OAK", "GROUND 1", 1, true, false), (step.FacilityId, step.BayName, step.Rack, step.AppliesHere, step.CannotPreview));
+    }
+
+    [Fact]
+    public void Fix_ExternalHalfCreateWithNoRack_IsRackOne()
+    {
+        StripStep step = Assert.Single(Externals("WAIT 10 HSC FAT/FRIANT RWY30"));
+
+        Assert.Equal(("FAT", 1, true, false), (step.FacilityId, step.Rack, step.AppliesHere, step.CannotPreview));
+    }
+
+    [Fact]
+    public void Fix_ApplyingExternalStepTheEditorCannotWrite_AppliesNowhere()
+    {
+        StripStep step = Assert.Single(Externals("WAIT 5 HSC OAK/Local 1/1 A\\B\\C\\D\\E\\F"));
+
+        Assert.Equal((StripStepKind.HalfCreate, false, true), (step.Kind, step.AppliesHere, step.CannotPreview));
+    }
+
+    // YAAT's parser takes no fractional WAIT seconds in a block of its own (YAAT-3170), so no fractional sum is reachable.
+    [Theory]
+    [InlineData("WAIT 2.5; WAIT 2.5; AN 10 X")]
+    [InlineData("WAIT 2.4; AN 10 X")]
+    public void FractionalWaitBlocks_DoNotParse_AndGiveNoStep(string command) => AssertNoStep(command);
+
+    // Before a command on the same block, the parser reads a WAIT whose argument is not a whole number as a fix name
+    // (WAIT FIX cmd → AT FIX cmd), and a second such WAIT does not parse.
+    [Fact]
+    public void FractionalWaitBeforeACommand_ReadsAsAnAtFixCondition() =>
+        Assert.Equal([Earliest(StripStepKind.Annotate, 42, "at 2.4")], Externals("WAIT 2.4 AN 10 X").Select(Shape));
+
+    [Fact]
+    public void TwoFractionalWaitsBeforeACommand_GiveNoStep() => AssertNoStep("WAIT 2.5 WAIT 2.5 AN 10 X");
+
+    [Fact]
+    public void OwnCallsignKey_IsCaseInsensitive() =>
+        Assert.Equal([Exact(StripStepKind.HalfDelete, 42)], Externals("HSD swa1", Aircraft("KOAK", "KSEA", Airborne, "SWA1")).Select(Shape));
 }

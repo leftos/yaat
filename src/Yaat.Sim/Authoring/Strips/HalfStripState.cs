@@ -5,13 +5,13 @@ using Yaat.Sim.Data.Vnas;
 namespace Yaat.Sim.Authoring.Strips;
 
 /// <summary>
-/// An aircraft's half-strip as its owned half-strip steps move it, judged as the half-strip handlers judge each step: the
-/// one judge <see cref="StripChecks"/> and <see cref="HalfStripViewAtTime"/> share. HSC creates one in a bay the student
-/// position can target (<see cref="StripPreconditions.ResolveBay"/>) with a rack the bay has; HSA, HSM, HSO, HSS and HSD
-/// find it by the callsign line, so with none they fail "No half-strip matching" and after a second HSC "Multiple
-/// half-strips match"; an HSM checks its destination first (<see cref="StripPreconditions.ResolveMoveDestination"/>). A
-/// refused step changes nothing; a second HSC makes a second half-strip, and the first stays the one shown. Full-strip
-/// steps do not touch it.
+/// An aircraft's half-strip as its owned half-strip steps and its applying external ones move it
+/// (<see cref="StripViewAtTime.Applied"/>), judged as the half-strip handlers judge each step: the one judge
+/// <see cref="StripChecks"/> and <see cref="HalfStripViewAtTime"/> share. HSC creates one in a bay the student position can
+/// target (<see cref="StripPreconditions.ResolveBay"/>) with a rack the bay has; HSA, HSM, HSO, HSS and HSD find it by the
+/// callsign line, so with none they fail "No half-strip matching" and after a second HSC "Multiple half-strips match"; an
+/// HSM checks its destination first (<see cref="StripPreconditions.ResolveMoveDestination"/>). A refused step changes
+/// nothing; a second HSC makes a second half-strip, and the first stays the one shown. Full-strip steps do not touch it.
 /// </summary>
 /// <param name="inputs">The session's strip inputs.</param>
 /// <param name="callsign">The aircraft's callsign, the half-strip's lookup key in the handlers' messages.</param>

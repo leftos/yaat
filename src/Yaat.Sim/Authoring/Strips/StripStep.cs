@@ -26,6 +26,9 @@ namespace Yaat.Sim.Authoring.Strips;
 /// <param name="AppliesHere">True when an external step provably targets this aircraft's strip and is not
 /// <see cref="StripStepKind.Other"/>: unscoped, keyed by the aircraft's own callsign, or naming its own strip id. False for
 /// an owned step, whose meaning is "owned" (<paramref name="PresetId"/> names an owned preset).</param>
+/// <param name="CannotPreview">True for an external step that targets this aircraft's strip but whose fields the editor
+/// cannot write back as a command (<see cref="StripCommandText.TryFormat"/>), so neither the folds nor the checks can
+/// apply it; its <paramref name="AppliesHere"/> is then false. False for an owned step.</param>
 public sealed record StripStep(
     StripStepKind Kind,
     int TimeOffsetSeconds,
@@ -41,5 +44,6 @@ public sealed record StripStep(
     string? ConditionText = null,
     int? DerivedTimeSeconds = null,
     bool AtOrAfter = false,
-    bool AppliesHere = false
+    bool AppliesHere = false,
+    bool CannotPreview = false
 );

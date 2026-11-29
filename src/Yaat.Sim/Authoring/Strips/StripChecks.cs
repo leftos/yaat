@@ -8,10 +8,9 @@ namespace Yaat.Sim.Authoring.Strips;
 
 /// <summary>
 /// The Scenario Editor's strip checks for one aircraft: its owned strip steps and the external steps that target its strip
-/// at a certain time replayed in time order over where the
-/// strip starts (<see cref="StripSpawnDefault"/>), each judged by the handlers' own preconditions
-/// (<see cref="StripPreconditions"/>), plus the arrival and approach-student timing notes and the spawn-placement
-/// notes. An aircraft with no strip step and no spawn placement gets none; with no ARTCC configuration or student
+/// at a certain time, replayed in time order over where the strip starts (<see cref="StripSpawnDefault"/>), each judged
+/// by the handlers' own preconditions (<see cref="StripPreconditions"/>), plus the arrival and approach-student timing
+/// notes and the spawn-placement notes. An aircraft with no strip step and no spawn placement gets none; with no ARTCC configuration or student
 /// position the checks report themselves not checked.
 /// </summary>
 public static class StripChecks
@@ -60,6 +59,11 @@ public static class StripChecks
     /// <returns>The text.</returns>
     public static string ConditionalStepText(string condition) => $"Not checked: this step waits for a condition ({condition})";
 
+    /// <summary>The finding on an external step that targets this aircraft but that the editor cannot rebuild as a command.</summary>
+    /// <param name="source">The step's preset text (<see cref="StripStep.SourceText"/>).</param>
+    /// <returns>The text.</returns>
+    public static string CannotPreviewText(string source) => $"Not checked: the editor cannot preview {source}";
+
     private enum StripLocation
     {
         Absent,
@@ -86,7 +90,7 @@ public static class StripChecks
         ArgumentNullException.ThrowIfNull(inputs);
         (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, inputs.PrimaryAirportId);
         List<StripStep> applying = [.. external.Where(s => s.AppliesHere)];
-        int stepCount = owned.Count + applying.Count;
+        int stepCount = owned.Count + applying.Count + external.Count(s => s.CannotPreview);
         ScenarioStripBayAssignment? assignment = StripSpawnPlacement.Get(scenario, aircraft.Id);
         if ((stepCount == 0) && (assignment is null))
         {
@@ -115,7 +119,7 @@ public static class StripChecks
         AddTargetFindings(aircraft, assignment, target, issues);
         var replay = new Replay(aircraft, inputs, target, StripPrintSource.FindDaPreset(aircraft)?.FiringTimeSeconds);
         AddStepFindings(replay, StripViewAtTime.Applied(owned, external), issues);
-        AddConditionalFindings(aircraft, applying, issues);
+        AddUnreplayedFindings(aircraft, external, issues);
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug("Strip checks of {Callsign}: {Count} findings over {Steps} steps", aircraft.AircraftId, issues.Count, stepCount);
@@ -128,13 +132,20 @@ public static class StripChecks
     private static bool HasMixedKinds(IReadOnlyList<StripStep> steps) =>
         steps.Any(s => HalfStripState.IsHalfStripKind(s.Kind)) && steps.Any(s => IsFullStripKind(s.Kind));
 
-    // An applying external step whose time is only its earliest is not replayed: the checks cannot judge it, and never
-    // raise an error from a guessed time.
-    private static void AddConditionalFindings(ScenarioAircraft aircraft, IEnumerable<StripStep> applying, List<ScenarioEditIssue> issues)
+    // External steps that target this aircraft but are not replayed: one whose time is only its earliest (the checks
+    // never raise an error from a guessed time), and one the editor cannot rebuild as a command.
+    private static void AddUnreplayedFindings(ScenarioAircraft aircraft, IEnumerable<StripStep> external, List<ScenarioEditIssue> issues)
     {
-        foreach (StripStep step in applying.Where(s => s.AtOrAfter))
+        foreach (StripStep step in external)
         {
-            issues.Add(StepIssue(ScenarioEditIssueSeverity.NotChecked, aircraft, step, ConditionalStepText(step.ConditionText ?? "")));
+            string? message =
+                step.CannotPreview ? CannotPreviewText(step.SourceText ?? "")
+                : (step.AppliesHere && step.AtOrAfter) ? ConditionalStepText(step.ConditionText ?? "")
+                : null;
+            if (message is not null)
+            {
+                issues.Add(StepIssue(ScenarioEditIssueSeverity.NotChecked, aircraft, step, message));
+            }
         }
     }
 
@@ -169,9 +180,9 @@ public static class StripChecks
         kind is StripStepKind.Move or StripStepKind.Annotate or StripStepKind.Offset or StripStepKind.Delete;
 
     // Replays the owned steps and the time-certain applying external steps in firing order (StripViewAtTime.Applied: ties
-    // owned first, then preset order, as the preset queue fires them), moving the strip's
-    // place as a move or a delete would, and judging each step where the strip is when it fires. Half-strips skip the
-    // printer, so the takeoff-roll and arrival-printer notes are the full strip's alone.
+    // owned first, then preset order, as the preset queue fires them), moving the strip's place as a move or a delete
+    // would, and judging each step where the strip is when it fires. Half-strips skip the printer, so the takeoff-roll
+    // and arrival-printer notes are the full strip's alone.
     private static void AddStepFindings(Replay replay, IEnumerable<StripStep> steps, List<ScenarioEditIssue> issues)
     {
         foreach (StripStep step in steps)

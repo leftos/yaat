@@ -683,6 +683,88 @@ public class StripChecksTests
         return json.Remove(start, end - start);
     }
 
+    [Fact]
+    public void Fix_ExternalMoveWithNoRack_ThenAnOwnedAnnotate_HasNoError()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"), Annotate(20));
+        aircraft.PresetCommands.Add(ExternalPreset("WAIT 10 STRIP OAK/Ground 1"));
+
+        Assert.Empty(Check(scenario, aircraft, "OAK_GND", "GND"));
+    }
+
+    [Fact]
+    public void ExternalTimeCertainMove_ThenAnOwnedAnnotate_HasNoError()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"), Annotate(10));
+        aircraft.PresetCommands.Add(ExternalPreset("WAIT 5 STRIP OAK/Ground 1/1"));
+
+        Assert.Empty(Check(scenario, aircraft, "OAK_GND", "GND"));
+    }
+
+    [Fact]
+    public void Fix_ExternalHalfCreateWithNoRack_ThenAnOwnedAmend_HasNoError()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AccessibleBay friant = _zoa.GetAllAccessibleStripBays("FAT_F_APP").First(b => b.Bay.Name == "FRIANT");
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("FAT"), new StripStep(StripStepKind.HalfAmend, 20, Lines: ["IFR"]));
+        aircraft.PresetCommands.Add(ExternalPreset($"WAIT 10 HSC {friant.Owner.Id}/FRIANT RWY30"));
+
+        Assert.Empty(Check(scenario, aircraft, "FAT_F_APP", "APP"));
+    }
+
+    [Fact]
+    public void ExternalStepBeforeTheTakeoffRoll_IsJudgedAtItsFiringTime_AsAnOwnedStepThere()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario ownedScenario, ScenarioAircraft ownedAircraft) = WithSteps(OnGroundAt("FAT"), Annotate(5));
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("FAT"));
+        aircraft.PresetCommands.Add(ExternalPreset("WAIT 5 AN 10 X"));
+
+        ScenarioEditIssue owned = Assert.Single(Check(ownedScenario, ownedAircraft, "FAT_F_APP", "APP"));
+        ScenarioEditIssue external = Assert.Single(Check(scenario, aircraft, "FAT_F_APP", "APP"));
+
+        Assert.Equal(ScenarioEditIssueSeverity.Warning, owned.Severity);
+        Assert.Equal((owned.Severity, owned.Message, "E1"), (external.Severity, external.Message, external.PresetId));
+    }
+
+    [Fact]
+    public void Fix_ApplyingExternalStepTheEditorCannotPreview_IsNotChecked()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        const string command = "WAIT 5 HSC OAK/Local 1/1 A\\B\\C\\D\\E\\F";
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"));
+        aircraft.PresetCommands.Add(ExternalPreset(command));
+
+        ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"));
+
+        Assert.Equal(
+            (ScenarioEditIssueSeverity.NotChecked, "E1", StripChecks.CannotPreviewText(command)),
+            (issue.Severity, issue.PresetId, issue.Message)
+        );
+    }
+
     private static PresetCommand ExternalPreset(string command) =>
         new()
         {
