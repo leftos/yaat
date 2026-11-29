@@ -6,7 +6,9 @@ using Yaat.Client.Services;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Sim;
 using Yaat.Sim.Authoring.AirportMap;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Testing;
 
 namespace Yaat.Client.Tests.Authoring;
 
@@ -1125,6 +1127,9 @@ public sealed class AirportEditorViewModelTests : IDisposable
     [Fact]
     public async Task Export_OfAMapInTheVnasCacheFolder_SuggestsTheFallback_AndAPickedCachePathIsRefusedAndThePickerReopens()
     {
+        // The airport id comes from the file stem checked against the real navdata; a parallel class may swap the
+        // process-wide database for a synthetic one without OAK, so this test reads the real one through its own scope.
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
         var prompts = new FakeAirportEditorPrompts();
         string cacheFolder = Path.Combine(YaatPaths.Combine("cache", "airports"), "editor-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(cacheFolder);
