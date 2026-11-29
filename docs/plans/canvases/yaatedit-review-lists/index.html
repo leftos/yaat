@@ -1,0 +1,187 @@
+<!doctype html><html><head><meta charset="utf-8"><title>YAAT-2510 / YAAT-2511 &#xB7; Scenario Editor review lists</title><style>
+:root{--page:#0d0e11;--win:#1f1f1f;--border:#3d3d3d;--text:#e6e6e6;--sub:#b0b0b0;--dim:#8a8a8a;--sel:#2d5b86;--btn:#353535;--btnb:#4a4a4a;--amber:#e0a33a;--red:#ff8a8a;--green:#63b97d;--accent:#2d6fb0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:#ddd;font:14px/1.45 "Segoe UI",Inter,system-ui,sans-serif;padding:28px 28px 60px;min-width:1600px}
+h1{font-size:24px;margin:0 0 4px;color:#fff}
+.lede{color:#9aa;margin:0 0 18px;max-width:1400px}
+section{border-top:1px solid #2a2d33;padding:22px 0 30px}
+h2{font-size:19px;margin:0 0 4px;color:#fff}
+p.q{margin:0 0 16px;color:#cfd6e0;font-size:15px;max-width:1400px}
+.lanes{display:flex;gap:40px;align-items:flex-start}
+.lane{flex:0 0 auto;max-width:760px}
+.lanehead{font-weight:600;color:#e8edf3;margin:0 0 6px;font-size:15px}
+.tag{display:inline-block;background:#3a3a3a;color:#ddd;border-radius:4px;padding:1px 8px;margin-right:8px;font-size:13px}
+.tag.rec{background:#1d3324;color:#9fe0b0;border:1px solid #356a45}
+.meta{font-size:13px;color:#aeb6c1;margin:0 0 12px;max-width:740px;min-height:76px}
+.meta div{margin:2px 0}.meta b{color:#d5dbe3;font-weight:600}
+.win{font:12px/1.35 Inter,"Segoe UI",system-ui,sans-serif;color:var(--text);background:var(--win);border:1px solid #444;border-radius:6px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 6px 24px #0008}
+.titlebar{height:30px;flex:0 0 30px;display:flex;align-items:center;padding-left:12px;background:#202020;border-bottom:1px solid #333;font-size:12px;color:#ddd}
+.titlebar .tt{flex:1}.wc{display:flex}.wc span{width:42px;text-align:center;color:#bbb}
+.wbody{display:flex;flex-direction:column}
+.form{padding:8px 10px;background:#242424;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:6px}
+.frow{display:flex;align-items:center;gap:7px}
+.lab{font-size:11px;color:var(--sub)}
+.arrow{color:var(--dim)}
+.lnk{color:#60a5fa;font-size:11px}
+.tbox{display:inline-flex;align-items:center;height:24px;padding:0 7px;background:#2b2b2b;border:1px solid #555;border-bottom-color:#888;border-radius:4px;color:#eee;white-space:nowrap;overflow:hidden}
+.tbox.combo{justify-content:space-between}.chev{width:10px;height:10px;margin-left:6px;flex:0 0 auto}
+.btn{display:inline-flex;align-items:center;gap:4px;background:var(--btn);border:1px solid var(--btnb);border-radius:4px;padding:3px 9px;font-size:12px;color:var(--text);white-space:nowrap}
+.btn.accent{background:var(--accent);border-color:#3f86cc;color:#fff}
+.vsep{width:1px;height:20px;background:var(--border);margin:0 3px}
+.grow{flex:1}
+.ic{width:14px;height:14px;flex:0 0 auto}
+.mono{font-family:"JetBrains Mono",Consolas,monospace;font-size:11px}
+.b{font-weight:700;color:#fff}
+.dim{color:var(--dim)}
+.shead,.ghead{display:flex;align-items:center;gap:6px;padding:4px 10px;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--sub);background:#2e2e2e;border-bottom:1px solid var(--border)}
+.shead{text-transform:uppercase}
+.ghead{background:#2a3038;color:#cfe3ff;letter-spacing:0;font-size:11.5px}
+.cnt{color:#bdbdbd;font-weight:400;letter-spacing:0;text-transform:none;background:#3a3a3a;border-radius:8px;padding:0 6px;font-size:10px}
+.tbl{display:flex;flex-direction:column}
+.th,.tr{display:grid;align-items:center;column-gap:8px;padding:0 10px}
+.th{font-size:11px;font-weight:600;color:var(--sub);background:#262626;border-bottom:1px solid var(--border);min-height:24px}
+.tr{min-height:26px;border-bottom:1px solid #2c2c2c;padding-top:3px;padding-bottom:3px}
+.tr:nth-child(odd){background:#ffffff08}
+.q1a .th,.q1a .tr{grid-template-columns:18px 168px 56px 38px 1fr 1fr 168px}
+.q1b .th,.q1b .tr{grid-template-columns:230px 70px 50px 1fr}
+.q2a .th,.q2a .tr{grid-template-columns:18px 70px 72px 160px 1fr}
+.q2b .th,.q2b .tr{grid-template-columns:70px 72px 1fr 150px 48px}
+.scn{display:flex;flex-direction:column;gap:2px;min-width:0}
+.nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.val{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.old{color:#ff9d9d;text-decoration:line-through;text-decoration-color:#a85050}
+.new{color:#8fe0a6}
+.newbad{color:#ff8a8a;font-weight:700}
+.tr.bad{background:#3a1f1f88 !important}
+.chk{display:flex;align-items:center;gap:5px;font-size:11px}
+.chkcol{display:flex;flex-direction:column;gap:3px}.chkline{display:flex;gap:5px;align-items:flex-start}
+.anyway{display:flex;align-items:center;gap:5px;color:var(--sub)}
+.st.green{color:var(--green)}.st.red{color:var(--red)}
+.pill{display:inline-block;font-size:10px;line-height:14px;padding:0 5px;border-radius:7px;border:1px solid;white-space:nowrap}
+.pill.amber{color:var(--amber);border-color:#7a5c26;background:#3a2f1a}
+.pill.blue{color:#8cc4ff;border-color:#2f5c80;background:#1c2d3c}
+.pill.grey{color:#a8a8a8;border-color:#555;background:#333}
+.pill.green{color:var(--green);border-color:#356a45;background:#1d3324}
+.cb{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border:1px solid #9a9a9a;border-radius:3px;background:#2a2a2a;flex:0 0 auto}
+.cb.on{background:var(--accent);border-color:var(--accent)}
+.cb svg{width:12px;height:12px}
+.cb.none{border-color:transparent;background:transparent}
+.tr.achd{background:#232323 !important;min-height:22px}
+.tr.it>span:nth-child(2){padding-left:12px}
+.tr.list{color:#7d7d7d}.tr.list .mono{color:#7d7d7d}
+.note2{font-size:11px;color:var(--sub)}
+.tr.list .note2{color:#8a8a8a;font-style:italic}
+.more{padding:5px 10px 5px 40px;color:#7fb4e8;font-size:11px;border-bottom:1px solid #2c2c2c}
+.seg{display:inline-flex;border:1px solid var(--btnb);border-radius:4px;overflow:hidden}
+.seg span{padding:3px 10px;background:var(--btn);font-size:12px}
+.seg span+span{border-left:1px solid var(--btnb)}
+.seg span.on{background:var(--sel);color:#fff}
+.actions{display:flex;align-items:center;gap:6px;padding:8px 10px;border-top:1px solid var(--border);background:#242424}
+.hint{font-size:11px;color:var(--dim)}
+.wstatus{display:flex;align-items:center;padding:4px 10px;border-top:1px solid var(--border);background:#242424;min-height:24px}
+.status{color:var(--sub);font-size:11px;display:flex;align-items:center;gap:5px}
+.status b.g{color:var(--green)}.status b.a{color:var(--amber)}
+.wtool{display:flex;align-items:center;gap:5px;padding:5px 8px;border-bottom:1px solid var(--border);background:#242424;min-height:36px}
+.artcc{display:inline-flex;align-items:baseline;gap:5px}.artcc .cap{font-size:10px;color:var(--sub)}.artcc b{font-size:14px;color:#fff}
+.unsaved{display:inline-flex;align-items:center;gap:4px;color:var(--amber);font-size:11.5px;margin-left:4px}.unsaved i{width:8px;height:8px;border-radius:4px;background:var(--amber)}
+.edfill{height:70px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px}
+</style></head><body>
+<h1>YAAT-2510 / YAAT-2511 &#xB7; Scenario Editor review lists</h1>
+<p class="lede">Two review-window questions for the Scenario Editor. Each question shows the recommended design (lane A) beside the upstream YAATEdit shape (lane B). Data comes from the committed ZOA scenario S2-OAK-5 (2) | Practical Exam Preparation/Advanced Concepts (EJA921, SWA897, VOI5907, PCM8702, FDX5813, SWA970) and S1-OAK-2/3/4 | Clean Clearances/Taxiing/VFR (SWA5456); the other scenario names and callsigns (EJA388, EJA207, EJA655, SWA1504, N51KJ) are made up for the mock. Successor procedure names (CNDEL6, OAK7, SIZLR4, ZIGGY8, YUTES3) are examples, not checked against a cycle.</p>
+<section id="q1">
+<h2>Question 1 &#xB7; YAAT-2510 Search and replace</h2>
+<p class="q">When an author replaces a value across many scenarios (here a STAR name in routes), should YAAT show every hit as a route-checked preview list to tick before anything is written, or apply the replacement at once to the loaded scenarios and let the author save them?</p>
+<div class="lanes">
+<div class="lane"><div class="lanehead"><span class="tag rec">A &#xB7; Recommended</span>Preview list before anything is written</div><div class="meta"><div><b>How it works:</b> Find/replace pairs build a preview of every hit across the chosen working copies; each row&#x2019;s new route is checked against navdata, nothing is written until Apply checked, and Revert last apply puts the files back.</div><div><b>Worst case in use:</b> A big replace is a long list the author may tick through without reading; the route check only catches names that do not exist, not a wrong-but-real procedure.</div></div><div class="win" style="width:760px"><div class="titlebar"><span class="tt">Search and replace &#x2014; ZOA</span><span class="wc"><span>&#x2013;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="wbody">
+ <div class="form">
+  <div class="frow"><span class="lab">Find</span><span class="tbox mono" style="width:150px">SIZLR3</span><span class="arrow">&#x2192;</span><span class="lab">Replace with</span><span class="tbox mono" style="width:150px">SIZLR4</span><span class="lnk">remove</span></div>
+  <div class="frow"><span class="lab">Find</span><span class="tbox mono" style="width:150px">ZIGGY7</span><span class="arrow">&#x2192;</span><span class="lab">Replace with</span><span class="tbox mono" style="width:150px">ZIGGY9</span><span class="lnk">remove</span></div>
+  <div class="frow"><span class="btn">+ Add pair</span><span class="vsep"></span><span class="lab">Fields</span><span class="tbox combo" style="width:140px">Route, Nav path<svg class="chev" viewBox="0 0 10 10"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#bbb" stroke-width="1.2"/></svg></span><span class="lab">In</span><span class="tbox combo" style="width:190px">All working copies in ZOA<svg class="chev" viewBox="0 0 10 10"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#bbb" stroke-width="1.2"/></svg></span><span class="grow"></span><span class="btn accent">Preview</span></div>
+ </div>
+ <div class="shead">Preview &#x2014; nothing written yet <span class="cnt">5 hits in 4 scenarios</span></div>
+ <div class="tbl q1a">
+<div class="th"><span></span><span>Scenario</span><span>Callsign</span><span>Field</span><span>Old</span><span>New</span><span>Route check</span></div>
+<div class="tr"><span><span class="cb on"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 L5 8.7 L9.6 3.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="scn"><span class="nm">S2-OAK-5 (2) | Practical Exam Preparation/Advanced Concepts</span><span><span class="pill blue">open in editor (undo step, unsaved)</span></span></span><span class="mono">EJA921</span><span>Route</span><span class="mono val"><span class="dim">…CLASN </span><span class="old">SIZLR3</span></span><span class="mono val"><span class="dim">…CLASN </span><span class="new">SIZLR4</span></span><span class="chk"><svg class="ic" viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="#63B97D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="st green">No new findings</span></span></div>
+<div class="tr"><span><span class="cb on"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 L5 8.7 L9.6 3.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="scn"><span class="nm">S1-OAK-2/3/4 | Clean Clearances/Taxiing/VFR</span></span><span class="mono">EJA388</span><span>Route</span><span class="mono val"><span class="dim">…CLASN </span><span class="old">SIZLR3</span></span><span class="mono val"><span class="dim">…CLASN </span><span class="new">SIZLR4</span></span><span class="chk"><svg class="ic" viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="#63B97D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="st green">No new findings</span></span></div>
+<div class="tr"><span><span class="cb on"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 L5 8.7 L9.6 3.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="scn"><span class="nm">S3-OAK-2 | Local Control Push</span></span><span class="mono">EJA207</span><span>Route</span><span class="mono val"><span class="dim">…CLASN </span><span class="old">SIZLR3</span></span><span class="mono val"><span class="dim">…CLASN </span><span class="new">SIZLR4</span></span><span class="chk"><svg class="ic" viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="#63B97D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="st green">No new findings</span></span></div>
+<div class="tr"><span><span class="cb on"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 L5 8.7 L9.6 3.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="scn"><span class="nm">S1-OAK-1 | Clearance Delivery</span><span><span class="pill amber">mirror &#x2192; new working copy</span></span></span><span class="mono">EJA655</span><span>Route</span><span class="mono val"><span class="dim">…CLASN </span><span class="old">SIZLR3</span></span><span class="mono val"><span class="dim">…CLASN </span><span class="new">SIZLR4</span></span><span class="chk"><svg class="ic" viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="#63B97D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="st green">No new findings</span></span></div>
+<div class="tr bad"><span><span class="cb"></span></span><span class="scn"><span class="nm">S1-OAK-2/3/4 | Clean Clearances/Taxiing/VFR</span></span><span class="mono">SWA1504</span><span>Route</span><span class="mono val"><span class="dim">…EHF </span><span class="old">ZIGGY7</span></span><span class="mono val"><span class="dim">…EHF </span><span class="newbad">ZIGGY9</span></span><span class="chk"><div class="chkcol"><div class="chkline"><svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#FF8A8A" stroke-width="1.4"/><path d="M5.5 5.5 L10.5 10.5 M10.5 5.5 L5.5 10.5" stroke="#FF8A8A" stroke-width="1.4" stroke-linecap="round"/></svg><span class="st red">New error: STAR ZIGGY9 not found</span></div><label class="anyway"><span class="cb"></span>write anyway</label></div></span></div>
+</div>
+ <div class="actions"><span class="btn accent">Apply checked (4)</span><span class="btn">Revert last apply</span><span class="grow"></span><span class="hint">Route check runs each new route against current navdata</span></div>
+ <div class="wstatus"><span class="status"><span>Last apply 14:02: <b class="g">saved 3</b>, <b class="a">skipped 1</b> (route check), 1 left as an unsaved undo step in the editor</span></span></div>
+</div></div></div>
+<div class="lane"><div class="lanehead"><span class="tag">B &#xB7; Upstream YAATEdit</span>Applies at once, then Save Changed Scenarios</div><div class="meta"><div><b>How it works:</b> Replace All edits every loaded scenario in memory immediately; the hits list shows the new values and Save Changed Scenarios writes them all.</div><div><b>Worst case in use:</b> A typo such as ZIGGY9 lands in every scenario with no warning and is saved with the rest; undoing it means another replace by hand, and server mirrors cannot be saved at all.</div></div><div class="win" style="width:700px"><div class="titlebar"><span class="tt">Search &amp; Replace</span><span class="wc"><span>&#x2013;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="wbody">
+ <div class="form">
+  <div class="frow"><span class="lab">Search</span><span class="tbox mono" style="width:170px">ZIGGY7</span><span class="lab">Replace</span><span class="tbox mono" style="width:170px">ZIGGY9</span><span class="btn">Replace All</span></div>
+  <div class="frow"><span class="lab">Field</span><span class="tbox combo" style="width:150px">Nav Path / Route<svg class="chev" viewBox="0 0 10 10"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#bbb" stroke-width="1.2"/></svg></span><span class="lab">Scope</span><span class="tbox combo" style="width:150px">Loaded scenarios<svg class="chev" viewBox="0 0 10 10"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#bbb" stroke-width="1.2"/></svg></span></div>
+ </div>
+ <div class="shead">Hits <span class="cnt">4</span></div>
+ <div class="tbl q1b"><div class="th"><span>Scenario</span><span>Callsign</span><span>Field</span><span>Value</span></div>
+ <div class="tr"><span class="scn"><span class="nm">S2-OAK-5 (2) | Practical Exam Preparation/Advanced Concepts</span></span><span class="mono">EJA921</span><span>Route</span><span class="mono">CNDEL5 KAYEX LOSHN CLASN SIZLR4</span></div>
+<div class="tr"><span class="scn"><span class="nm">S1-OAK-2/3/4 | Clean Clearances/Taxiing/VFR</span></span><span class="mono">EJA388</span><span>Route</span><span class="mono">CNDEL5 KAYEX LOSHN CLASN SIZLR4</span></div>
+<div class="tr"><span class="scn"><span class="nm">S3-OAK-2 | Local Control Push</span></span><span class="mono">EJA207</span><span>Route</span><span class="mono">CNDEL5 KAYEX LOSHN CLASN SIZLR4</span></div>
+<div class="tr"><span class="scn"><span class="nm">S1-OAK-2/3/4 | Clean Clearances/Taxiing/VFR</span></span><span class="mono">SWA1504</span><span>Route</span><span class="mono">CNDEL5 KAYEX LOSHN EHF ZIGGY9</span></div>
+ </div>
+ <div class="actions"><span class="btn accent">Save Changed Scenarios</span><span class="grow"></span></div>
+ <div class="wstatus"><span class="status">2 replaces applied in memory (SIZLR3 &#x2192; SIZLR4, ZIGGY7 &#x2192; ZIGGY9) &#xB7; 3 scenarios changed, not saved</span></div>
+</div></div></div>
+</div>
+</section>
+<section id="q2">
+<h2>Question 2 &#xB7; YAAT-2511 Procedure fixup</h2>
+<p class="q">When a navdata cycle renames or drops procedures used in scenarios, should YAAT show every finding in one list to review (renames ticked, guesses unticked, unfixable items explained), or rename versions automatically on open and ask only about what it could not resolve?</p>
+<div class="lanes">
+<div class="lane"><div class="lanehead"><span class="tag rec">A &#xB7; Recommended</span>One reviewable list, grouped by scenario then aircraft</div><div class="meta"><div><b>How it works:</b> Every procedure finding is a row: AUTO version renames come ticked, SUGGEST substitutions come unticked for the author to judge, LIST rows are read-only with the reason; nothing changes until Fix selected, for this scenario or every ZOA working copy.</div><div><b>Worst case in use:</b> Across all working copies the list runs to dozens of AUTO rows and one click rewrites many files; a wrong AUTO rename is caught only if the author reads the rows.</div></div><div class="win" style="width:760px"><div class="titlebar"><span class="tt">Procedure fixup &#x2014; ZOA</span><span class="wc"><span>&#x2013;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="wbody">
+ <div class="form"><div class="frow"><span class="lab">Scope</span><span class="seg"><span>This scenario</span><span class="on">All working copies in ZOA</span></span><span class="grow"></span><span class="lab">Navdata cycle 2512</span></div></div>
+ <div class="tbl q2a">
+<div class="th"><span></span><span>Action</span><span>Field</span><span>Change</span><span>Why</span></div>
+<div class="ghead">S2-OAK-5 (2) | Practical Exam Preparation/Advanced Concepts <span class="cnt">32 AUTO &#xB7; 1 SUGGEST &#xB7; 2 LIST</span></div>
+<div class="tr achd"><span></span><span class="mono b">VOI5907</span><span class="dim">A320</span><span class="dim mono" style="grid-column:4/6">KOAK &#x2192; MMGL</span></div>
+<div class="tr it "><span><span class="cb on"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 L5 8.7 L9.6 3.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span><span class="pill green">AUTO</span></span><span>SID</span><span class="mono">CNDEL5 <span class="dim">&#x2192;</span> <span class="new">CNDEL6</span></span><span class="note2">version rename</span></div>
+<div class="tr it "><span><span class="cb"></span></span><span><span class="pill amber">SUGGEST</span></span><span>Transition</span><span class="mono">KTINA <span class="dim">&#x2192;</span> <span class="new">NTELL</span></span><span class="note2">KTINA not on CNDEL6; nearest transition</span></div>
+<div class="tr achd"><span></span><span class="mono b">EJA921</span><span class="dim">C68A</span><span class="dim mono" style="grid-column:4/6">KOAK &#x2192; KUDD</span></div>
+<div class="tr it "><span><span class="cb on"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 L5 8.7 L9.6 3.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span><span class="pill green">AUTO</span></span><span>SID</span><span class="mono">CNDEL5 <span class="dim">&#x2192;</span> <span class="new">CNDEL6</span></span><span class="note2">version rename</span></div>
+<div class="tr it "><span><span class="cb on"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 L5 8.7 L9.6 3.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span><span class="pill green">AUTO</span></span><span>STAR</span><span class="mono">SIZLR3 <span class="dim">&#x2192;</span> <span class="new">SIZLR4</span></span><span class="note2">version rename</span></div>
+<div class="tr it list"><span><span class="cb none"></span></span><span><span class="pill grey">LIST</span></span><span>STAR</span><span class="mono">SIZLR4</span><span class="note2">SIZLR4 has no runway transitions: ends in vectors</span></div>
+<div class="tr achd"><span></span><span class="mono b">PCM8702</span><span class="dim">C208</span><span class="dim mono" style="grid-column:4/6">KOAK &#x2192; KVIS</span></div>
+<div class="tr it list"><span><span class="cb none"></span></span><span><span class="pill grey">LIST</span></span><span>SID</span><span class="mono">NIMI5</span><span class="note2">NIMI5: sources disagree, not renamed</span></div>
+<div class="tr achd"><span></span><span class="mono b">FDX5813</span><span class="dim">B77L</span><span class="dim mono" style="grid-column:4/6">KOAK &#x2192; PANC</span></div>
+<div class="tr it "><span><span class="cb on"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 L5 8.7 L9.6 3.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span><span class="pill green">AUTO</span></span><span>SID</span><span class="mono">OAK6 <span class="dim">&#x2192;</span> <span class="new">OAK7</span></span><span class="note2">version rename</span></div>
+<div class="tr achd"><span></span><span class="mono b">SWA897</span><span class="dim">B38M</span><span class="dim mono" style="grid-column:4/6">KOAK &#x2192; KONT</span></div>
+<div class="tr it "><span><span class="cb on"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 L5 8.7 L9.6 3.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span><span class="pill green">AUTO</span></span><span>SID</span><span class="mono">CNDEL5 <span class="dim">&#x2192;</span> <span class="new">CNDEL6</span></span><span class="note2">version rename</span></div>
+<div class="tr it "><span><span class="cb on"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 L5 8.7 L9.6 3.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span><span class="pill green">AUTO</span></span><span>STAR</span><span class="mono">ZIGGY7 <span class="dim">&#x2192;</span> <span class="new">ZIGGY8</span></span><span class="note2">version rename</span></div>
+<div class="tr achd"><span></span><span class="mono b">SWA970</span><span class="dim">B38M</span><span class="dim mono" style="grid-column:4/6">KOAK &#x2192; KSLC</span></div>
+<div class="tr it "><span><span class="cb on"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 L5 8.7 L9.6 3.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span><span class="pill green">AUTO</span></span><span>SID</span><span class="mono">OAK6 <span class="dim">&#x2192;</span> <span class="new">OAK7</span></span><span class="note2">version rename</span></div>
+<div class="tr it "><span><span class="cb on"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 L5 8.7 L9.6 3.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span><span class="pill green">AUTO</span></span><span>STAR</span><span class="mono">YUTES1 <span class="dim">&#x2192;</span> <span class="new">YUTES3</span></span><span class="note2">version rename</span></div>
+<div class="more">+ 24 more AUTO rows on 15 aircraft (CNDEL5 &#x2192; CNDEL6, OAK6 &#x2192; OAK7)</div>
+<div class="ghead">S1-OAK-2/3/4 | Clean Clearances/Taxiing/VFR <span class="cnt">12 AUTO &#xB7; 1 LIST</span></div>
+<div class="tr achd"><span></span><span class="mono b">SWA5456</span><span class="dim">B737</span><span class="dim mono" style="grid-column:4/6">KOAK &#x2192; KDEN</span></div>
+<div class="tr it "><span><span class="cb on"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 L5 8.7 L9.6 3.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span><span class="pill green">AUTO</span></span><span>SID</span><span class="mono">OAK6 <span class="dim">&#x2192;</span> <span class="new">OAK7</span></span><span class="note2">version rename</span></div>
+<div class="tr achd"><span></span><span class="mono b">N51KJ</span><span class="dim">C25B</span><span class="dim mono" style="grid-column:4/6">KOAK &#x2192; KVNY</span></div>
+<div class="tr it list"><span><span class="cb none"></span></span><span><span class="pill grey">LIST</span></span><span>STAR</span><span class="mono">ROKKR3</span><span class="note2">STAR ROKKR3 not published at KVNY</span></div>
+<div class="more">+ 11 more AUTO rows on 9 aircraft</div>
+</div>
+ <div class="actions"><span class="btn accent">Fix selected (44)</span><span class="grow"></span><span class="hint">AUTO ticked &#xB7; SUGGEST needs a tick &#xB7; LIST is read-only</span></div>
+ <div class="wstatus"><span class="status">2 scenarios &#xB7; 44 AUTO &#xB7; 1 SUGGEST &#xB7; 3 LIST &#xB7; nothing written yet</span></div>
+</div></div></div>
+<div class="lane"><div class="lanehead"><span class="tag">B &#xB7; Upstream-like</span>Silent renames on open, then a dialog for the rest</div><div class="meta"><div><b>How it works:</b> Version renames are applied as soon as a scenario opens and reported only as a count; a second dialog lists the items it could not resolve, each with a free-text New value and a Partial box.</div><div><b>Worst case in use:</b> The author never sees which five procedures changed, so a bad rename surfaces only when the scenario flies; every leftover needs a typed name with no list of valid choices, and Skip All leaves them broken.</div></div><div class="win" style="width:700px"><div class="titlebar"><span class="tt">Scenario Editor</span><span class="wc"><span>&#x2013;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="wtool"><span class="artcc"><span class="cap">ARTCC</span><b>ZOA</b></span><span class="vsep"></span><span class="btn">New</span><span class="btn">Duplicate</span><span class="vsep"></span><span class="btn">Test in Room</span><span class="vsep"></span><span class="btn">Undo</span><span class="btn">Redo</span><span class="vsep"></span><span class="btn accent">Save</span><span class="unsaved"><i></i>Unsaved changes</span></div>
+<div class="edfill"><span class="dim">S2-OAK-5 (2) | Practical Exam Preparation/Advanced Concepts</span><span class="dim">&#x2026; Aircraft tab &#x2026;</span></div>
+<div class="wstatus"><span class="status"><svg class="ic" viewBox="0 0 16 16"><path d="M8 2 L14.5 13.5 H1.5 Z M8 6.5 V9.5 M8 11.3 V11.6" fill="none" stroke="#E0A33A" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg><span style="color:#E0A33A">5 procedures auto-updated</span><span class="dim" style="margin-left:8px">Opened S2-OAK-5 (2)</span></span></div>
+</div><div class="win" style="width:700px;margin-top:14px"><div class="titlebar"><span class="tt">Fix Procedures</span><span class="wc"><span>&#x2013;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+<div class="wbody">
+ <div class="form"><div class="frow"><span class="dim">4 procedures could not be updated automatically.</span></div></div>
+ <div class="tbl q2b"><div class="th"><span>Callsign</span><span>Field</span><span>Problem</span><span>New value</span><span>Partial</span></div>
+ <div class="tr"><span class="mono">VOI5907</span><span>Transition</span><span>KTINA not on CNDEL6</span><span><span class="tbox mono" style="width:140px"></span></span><span><span class="cb"></span></span></div>
+<div class="tr"><span class="mono">EJA921</span><span>STAR</span><span>SIZLR4: runway transition not found</span><span><span class="tbox mono" style="width:140px"></span></span><span><span class="cb"></span></span></div>
+<div class="tr"><span class="mono">PCM8702</span><span>SID</span><span>NIMI5 not found</span><span><span class="tbox mono" style="width:140px">NIMI5</span></span><span><span class="cb"></span></span></div>
+<div class="tr"><span class="mono">N51KJ</span><span>STAR</span><span>ROKKR3 not found at KVNY</span><span><span class="tbox mono" style="width:140px"></span></span><span><span class="cb"></span></span></div>
+ </div>
+ <div class="actions"><span class="grow"></span><span class="btn accent">Apply</span><span class="btn">Skip All</span></div>
+</div></div></div>
+</div>
+</section>
+</body></html>
