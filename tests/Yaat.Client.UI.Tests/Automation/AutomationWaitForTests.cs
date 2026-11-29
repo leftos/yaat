@@ -3,6 +3,7 @@ using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 using Yaat.Client.Automation;
 using Yaat.Client.Automation.Protocol;
@@ -18,6 +19,9 @@ public sealed class AutomationWaitForTests : AutomationHostFixture
 {
     private static readonly TimeSpan ChangeDelay = TimeSpan.FromMilliseconds(300);
     private static readonly TimeSpan PollDeadline = TimeSpan.FromMinutes(2);
+
+    /// <summary>wait_for's own pause between polls; a test advances the clock by one to queue the next poll.</summary>
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
 
     /// <summary>A border whose <see cref="Probe"/> getter counts its reads, so a test sees each UI-thread poll of <c>[Probe=...]</c>.</summary>
     private sealed class ProbeBorder : Border
@@ -88,7 +92,7 @@ public sealed class AutomationWaitForTests : AutomationHostFixture
         var stopwatch = Stopwatch.StartNew();
         while (probe.Reads == 0)
         {
-            Assert.True(stopwatch.Elapsed < PollDeadline, "wait_for never polled the probe.");
+            Assert.True(stopwatch.Elapsed < PollDeadline, "hung: wait_for never polled the probe.");
             await Task.Delay(20);
         }
     }
@@ -268,32 +272,68 @@ public sealed class AutomationWaitForTests : AutomationHostFixture
         Assert.Equal(0, error.GetProperty("details").GetProperty("matchCount").GetInt32());
     }
 
-    /// <summary>A hang guard on holding the UI thread for the next poll; a passing run ends the hold after one poll interval.</summary>
+    /// <summary>A hang guard on a wait that holds the UI thread. A passing run never reaches it.</summary>
     private static readonly TimeSpan QueueHangGuard = TimeSpan.FromMinutes(2);
 
     /// <summary>
-    /// Holds the UI thread, as a loaded machine does, until wait_for's next poll is queued behind it. The jobs already
-    /// queued (a shown window's Loaded work) run first, so the job that ends the hold is the poll.
+    /// Holds the UI thread until wait_for's next poll is queued behind it: the pause after the poll that just ran fires, and
+    /// the poll posts its job, which nothing runs. The clock's own timers say when, so a stray dispatcher job cannot pass for
+    /// the poll.
     /// </summary>
-    private static void UntilNextPollQueued()
+    private static void UntilNextPollQueued(PollClock clock)
     {
-        Dispatcher.UIThread.RunJobs();
-        var stopwatch = Stopwatch.StartNew();
-        while (!Dispatcher.UIThread.HasJobsWithPriority(DispatcherPriority.Default))
-        {
-            Assert.True(stopwatch.Elapsed < QueueHangGuard, "wait_for never queued its next poll.");
-            Thread.Sleep(5);
-        }
+        clock.UntilPaused(); // the pause after the poll that ran is armed
+        int created = clock.Created;
+        clock.Advance(PollInterval); // the pause fires: the next poll posts its job
+        clock.UntilCreated(created + 1); // that poll armed its next timer, so its job is on the queue
     }
 
-    /// <summary>Holds the UI thread until the host withdraws the queued poll: the moment it has seen the client go.</summary>
-    private static void UntilQueuedPollWithdrawn()
+    /// <summary>
+    /// A FakeTimeProvider that counts the timers made on it, and the poll pauses among them, so the test advances only once
+    /// the wait has armed the one it means.
+    /// </summary>
+    private sealed class PollClock(FakeTimeProvider inner) : TimeProvider
     {
-        var stopwatch = Stopwatch.StartNew();
-        while (Dispatcher.UIThread.HasJobsWithPriority(DispatcherPriority.Default))
+        private int _created;
+        private int _pauses;
+
+        public int Created => Volatile.Read(ref _created);
+
+        public override long TimestampFrequency => inner.TimestampFrequency;
+
+        public override long GetTimestamp() => inner.GetTimestamp();
+
+        public override DateTimeOffset GetUtcNow() => inner.GetUtcNow();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
-            Assert.True(stopwatch.Elapsed < QueueHangGuard, "The host never withdrew the poll queued before the client went.");
-            Thread.Sleep(5);
+            ITimer timer = inner.CreateTimer(callback, state, dueTime, period);
+            Interlocked.Increment(ref _created);
+            if (dueTime == PollInterval)
+            {
+                Interlocked.Increment(ref _pauses);
+            }
+
+            return timer;
+        }
+
+        public void Advance(TimeSpan by) => inner.Advance(by);
+
+        /// <summary>Waits until wait_for has armed a pause between polls, failing as hung once the hang guard passes.</summary>
+        public void UntilPaused() => Until(() => Volatile.Read(ref _pauses) > 0, "hung: wait_for never armed its poll pause.");
+
+        /// <summary>Waits until the wait has created <paramref name="count"/> timers, failing as hung once the hang guard passes.</summary>
+        public void UntilCreated(int count) =>
+            Until(() => Volatile.Read(ref _created) >= count, $"hung: wait_for never armed timer {count} of its poll.");
+
+        private static void Until(Func<bool> armed, string message)
+        {
+            var guard = Stopwatch.StartNew();
+            while (!armed())
+            {
+                Assert.True(guard.Elapsed < QueueHangGuard, message);
+                Thread.Sleep(5);
+            }
         }
     }
 
@@ -302,11 +342,12 @@ public sealed class AutomationWaitForTests : AutomationHostFixture
     {
         var probe = new ProbeBorder();
         ShowWindow("WaitWindow", probe, null);
-        using AutomationHost host = StartHost(() => Windows);
+        var clock = new PollClock(new FakeTimeProvider());
+        using AutomationHost host = StartHost(() => Windows, () => null, clock);
         await using AutomationPipeTestClient client = await Connect();
         await client.WriteLineAsync(NeverMetRequest());
         await UntilPolled(probe);
-        UntilNextPollQueued();
+        UntilNextPollQueued(clock);
         int readsAtDispose = probe.Reads;
 
         host.Dispose();
@@ -322,16 +363,21 @@ public sealed class AutomationWaitForTests : AutomationHostFixture
     {
         var probe = new ProbeBorder();
         ShowWindow("WaitWindow", probe, null);
-        using AutomationHost host = StartHost(() => Windows);
+        var clock = new PollClock(new FakeTimeProvider());
+        using AutomationHost host = StartHost(() => Windows, () => null, clock);
         AutomationPipeTestClient client = await Connect();
         await client.WriteLineAsync(NeverMetRequest());
         await UntilPolled(probe);
-        UntilNextPollQueued();
+        UntilNextPollQueued(clock);
         int readsAtDisconnect = probe.Reads;
+
+        // Subscribed before the client goes, so the host's signal ends the wait.
+        var withdrawn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.RequestCancelledByDisconnect += () => withdrawn.TrySetResult();
 
         // Started without yielding the UI thread, so the queued poll cannot run before the host has seen the client go.
         ValueTask disconnecting = client.DisposeAsync();
-        UntilQueuedPollWithdrawn();
+        Assert.True(withdrawn.Task.Wait(QueueHangGuard), "hung: the host never cancelled the wait_for after the client disconnected.");
         await disconnecting;
 
         Dispatcher.UIThread.RunJobs();

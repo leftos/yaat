@@ -30,6 +30,12 @@ public sealed class AutomationHost(string pipeName, string discoveryDirectory, A
     /// <summary>The path of this process's discovery file.</summary>
     public string DiscoveryFilePath => _discoveryFile.FilePath;
 
+    /// <summary>
+    /// Raised once a request is cancelled because its client disconnected, on the thread that saw the connection end. The
+    /// request's token is already cancelled when it fires.
+    /// </summary>
+    internal event Action? RequestCancelledByDisconnect;
+
     public void Start()
     {
         _transport.Start(HandleConnection);
@@ -85,6 +91,7 @@ public sealed class AutomationHost(string pipeName, string discoveryDirectory, A
             {
                 Log.LogDebug("Automation request cancelled on pipe {PipeName}: the client disconnected", pipeName);
             }
+            RequestCancelledByDisconnect?.Invoke();
             return null;
         }
     }
