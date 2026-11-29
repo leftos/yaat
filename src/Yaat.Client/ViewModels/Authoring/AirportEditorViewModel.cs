@@ -701,6 +701,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         SelectionRows = AirportEditorPropertyRows.Build(feature, index, doc.Features.Count, SelectedVertexIndex, EditorFor);
         OnPropertyChanged(nameof(SelectionRows));
         RebuildMarkPanel();
+        RebuildGateAreaPanel();
     }
 
     // A text typed against a map that has since changed is dropped: its row was rebuilt with the map, so a late focus loss

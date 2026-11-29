@@ -43,8 +43,8 @@ public interface IAirportEditorPrompts
     Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName);
 
     /// <summary>
-    /// Asks what to do with movement-area marks Write sidecar has not written, before the window closes or another map
-    /// opens: "Sidecar changes not written".
+    /// Asks what to do with movement-area marks and gate areas Write sidecar has not written, before the window closes or
+    /// another map opens: "Sidecar changes not written".
     /// </summary>
     /// <param name="airportName">The open map's airport, else its name.</param>
     /// <param name="closing">True when the window is closing; false when another map is about to open.</param>
@@ -55,13 +55,13 @@ public interface IAirportEditorPrompts
 /// <summary>The answer to <see cref="IAirportEditorPrompts.AskUnsavedSidecarAsync"/>.</summary>
 public enum UnsavedSidecarChoice
 {
-    /// <summary>Write sidecar, then go on once it wrote the marks (Write and close).</summary>
+    /// <summary>Write sidecar, then go on once it wrote the marks and gate areas (Write and close).</summary>
     Write,
 
-    /// <summary>Drop the marks and go on.</summary>
+    /// <summary>Drop the marks and gate-area edits and go on.</summary>
     Discard,
 
-    /// <summary>Keep the marks; do not go on.</summary>
+    /// <summary>Keep the marks and gate-area edits; do not go on.</summary>
     Cancel,
 }
 
@@ -110,11 +110,11 @@ public static class AirportEditorPromptText
     /// <returns>The question.</returns>
     public static string UnsavedChanges(string mapName) => $"Export your changes to {mapName} before closing?";
 
-    /// <summary>The unwritten-marks question: <c>Sidecar changes not written</c>, naming the airport.</summary>
+    /// <summary>The unwritten marks and gate areas question: <c>Sidecar changes not written</c>, naming the airport.</summary>
     /// <param name="airportName">The open map's airport.</param>
     /// <returns>The question.</returns>
     public static string UnsavedSidecar(string airportName) =>
-        $"Sidecar changes not written: the movement-area marks for {airportName} are kept only in this editor.";
+        $"Sidecar changes not written: the movement-area marks and gate areas for {airportName} are kept only in this editor.";
 
     /// <summary>Write sidecar's success line, naming the file and the precompute check due before a commit.</summary>
     /// <param name="file">The written sidecar, relative to the checkout.</param>

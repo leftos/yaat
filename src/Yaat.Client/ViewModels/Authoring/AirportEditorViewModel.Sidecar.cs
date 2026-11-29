@@ -8,10 +8,10 @@ using Yaat.Sim.Data.Airport;
 namespace Yaat.Client.ViewModels.Authoring;
 
 /// <remarks>
-/// Movement-area marks: the selected taxiway's mark is set in the Properties panel (<see cref="MarkPanel"/>) and kept in
+/// Movement-area marks and gate areas: the selected taxiway's mark is set in the Properties panel (<see cref="MarkPanel"/>) and kept in
 /// the editor, never fed to the sim's classification, until Write sidecar writes the marks into the airport's sidecar in
 /// the YAAT source checkout (<see cref="AirportSidecarWriter"/>). Unwritten marks are asked about before the window
-/// closes or another map opens.
+/// closes or another map opens, as are unwritten gate-area edits (AirportEditorViewModel.GateAreas.cs).
 /// </remarks>
 public sealed partial class AirportEditorViewModel
 {
@@ -32,12 +32,13 @@ public sealed partial class AirportEditorViewModel
     private string? _baselineAirport;
     private IReadOnlyDictionary<string, IReadOnlyList<string>> _otherListings = new Dictionary<string, IReadOnlyList<string>>();
     private MovementAreaClassification? _classification;
+    private AirportGroundLayout? _classifiedLayout;
 
     /// <summary>Gets or sets where Write sidecar finds the YAAT source checkout; the window reads it from the preferences.</summary>
     public Func<string?> SidecarCheckoutFolder { get; set; } = () => null;
 
-    /// <summary>Gets a value indicating whether marks are set that Write sidecar has not written.</summary>
-    public bool HasUnwrittenSidecarChanges => _pendingMarks.Count > 0;
+    /// <summary>Gets a value indicating whether marks or gate-area edits are set that Write sidecar has not written.</summary>
+    public bool HasUnwrittenSidecarChanges => (_pendingMarks.Count > 0) || HasUnwrittenAreaEdits;
 
     /// <summary>Gets the marks Write sidecar would write: each touched taxiway and its mark (Inferred clears it).</summary>
     public IReadOnlyDictionary<string, MovementAreaMark> PendingMarks => _pendingMarks;
@@ -87,11 +88,12 @@ public sealed partial class AirportEditorViewModel
     /// <returns>True when the marks were written (or there was nothing to write).</returns>
     public bool WriteSidecarNow()
     {
-        AirportSidecarWriteResult result = AirportSidecarWriter.WriteMovementMarks(
+        AirportSidecarWriteResult result = AirportSidecarWriter.WriteSidecar(
             SidecarCheckoutFolder(),
             AirportId,
             _imageryArtccId,
-            _pendingMarks
+            _pendingMarks,
+            PendingAreaEdits
         );
         if (result.Status is not (SidecarWriteStatus.Written or SidecarWriteStatus.NothingToWrite or SidecarWriteStatus.Unchanged))
         {
@@ -107,9 +109,11 @@ public sealed partial class AirportEditorViewModel
         }
 
         _pendingMarks.Clear();
+        _areaDrafts.Clear();
         LoadBaseline();
         RefreshMarks();
         RebuildMarkPanel();
+        RebuildGateAreaPanel();
         return true;
     }
 
@@ -133,8 +137,10 @@ public sealed partial class AirportEditorViewModel
         if (choice == UnsavedSidecarChoice.Discard)
         {
             _pendingMarks.Clear();
+            DiscardAreaEdits();
             RefreshMarks();
             RebuildMarkPanel();
+            RebuildGateAreaPanel();
             return true;
         }
 
@@ -150,6 +156,8 @@ public sealed partial class AirportEditorViewModel
         _baselineRead = false;
         _classifiedDocument = null;
         _classification = null;
+        _classifiedLayout = null;
+        ForgetAreas();
     }
 
     // Rereads the baseline when the checkout folder or the airport changed since it was read.
@@ -181,10 +189,13 @@ public sealed partial class AirportEditorViewModel
             _pendingMarks.Remove(name);
         }
 
+        LoadAreaBaseline();
         if (settled.Count > 0)
         {
             RefreshMarks();
         }
+
+        AreasChanged();
     }
 
     private void RecordMark(string name, MovementAreaMark mark)
@@ -294,13 +305,23 @@ public sealed partial class AirportEditorViewModel
         {
             _classifiedDocument = doc;
             _classifiedAirport = AirportId;
-            _classification = BuildClassification(doc, AirportId);
+            (_classifiedLayout, _classification) = BuildClassification(doc, AirportId);
         }
 
         return _classification;
     }
 
-    private static MovementAreaClassification? BuildClassification(AirportMapDocument document, string? airportId)
+    // The open map's layout, built with its movement-area verdicts; null when it did not build.
+    private AirportGroundLayout? GateLayout()
+    {
+        Classification();
+        return _classifiedLayout;
+    }
+
+    private static (AirportGroundLayout? Layout, MovementAreaClassification? Classification) BuildClassification(
+        AirportMapDocument document,
+        string? airportId
+    )
     {
         string id = string.IsNullOrWhiteSpace(airportId) ? "map" : airportId;
         try
@@ -308,7 +329,7 @@ public sealed partial class AirportEditorViewModel
             AirportSidecarCatalog sidecars = NavigationDatabase.InstanceOrNull?.AirportSidecars ?? AirportSidecarCatalog.Empty;
             var inputs = new LayoutInputs(sidecars.GetStandLeadIns(id), null, sidecars.GetSpotEdges(id), sidecars.GetCornerFillets(id));
             AirportGroundLayout layout = GeoJsonParser.Parse(id.ToLowerInvariant(), document.Write(), airportId, inputs);
-            return MovementAreaClassification.Build(layout, AirportSidecarCatalog.Empty);
+            return (layout, MovementAreaClassification.Build(layout, AirportSidecarCatalog.Empty));
         }
         catch (Exception ex)
         {
@@ -317,7 +338,7 @@ public sealed partial class AirportEditorViewModel
                 Log.LogWarning(ex, "Building {Airport}'s layout for its movement-area verdicts failed", id);
             }
 
-            return null;
+            return (null, null);
         }
     }
 }

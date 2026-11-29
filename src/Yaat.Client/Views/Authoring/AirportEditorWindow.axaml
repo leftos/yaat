@@ -253,6 +253,257 @@
                   </DataTemplate>
                 </ContentControl.ContentTemplate>
               </ContentControl>
+              <ContentControl x:Name="GateAreaHost" Content="{Binding GateAreaPanel}" Margin="10,0,10,8">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="vm:AirportEditorGateAreaPanel">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="Gate area" FontWeight="SemiBold" Foreground="#E0E0E0" FontSize="12" Margin="0,4,0,2" />
+                      <TextBlock
+                        x:Name="GateRefusalText"
+                        Text="{Binding Refusal}"
+                        IsVisible="{Binding Refusal, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Foreground="#FF6B6B"
+                        FontSize="10"
+                        TextWrapping="Wrap"
+                      />
+                      <StackPanel Spacing="2" IsVisible="{Binding CanEdit}">
+                        <TextBlock
+                          x:Name="GateNoAreaText"
+                          Text="{Binding NoAreaText}"
+                          IsVisible="{Binding NoAreaText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          FontSize="11"
+                          TextWrapping="Wrap"
+                        />
+                        <Grid ColumnDefinitions="96,*,Auto">
+                          <TextBlock Text="Area" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" Margin="0,0,6,0" />
+                          <ComboBox
+                            x:Name="GateAreaChoice"
+                            Grid.Column="1"
+                            ItemsSource="{Binding Choices}"
+                            SelectedIndex="{Binding ShownIndex}"
+                            FontSize="11"
+                            HorizontalAlignment="Stretch"
+                          />
+                          <Button
+                            x:Name="GateNewAreaButton"
+                            Grid.Column="2"
+                            Content="New area"
+                            Command="{Binding NewAreaCommand}"
+                            FontSize="11"
+                            Margin="4,0,0,0"
+                          />
+                        </Grid>
+                        <StackPanel Spacing="2" IsVisible="{Binding HasShownArea}">
+                          <Grid ColumnDefinitions="96,*" IsVisible="{Binding IsAreaEditable}">
+                            <TextBlock Text="Name" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBox
+                              x:Name="GateAreaNameBox"
+                              Grid.Column="1"
+                              Text="{Binding AreaName}"
+                              ToolTip.Tip="Enter renames the area"
+                              FontSize="11"
+                              Padding="2"
+                              MinHeight="0"
+                            >
+                              <TextBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding RenameCommand}" />
+                              </TextBox.KeyBindings>
+                            </TextBox>
+                          </Grid>
+                          <TextBlock
+                            Text="{Binding NameError}"
+                            IsVisible="{Binding NameError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Foreground="#FF6B6B"
+                            FontSize="10"
+                            TextWrapping="Wrap"
+                          />
+                          <TextBlock
+                            x:Name="GateShownLabelText"
+                            Text="{Binding ShownLabel}"
+                            IsVisible="{Binding !IsAreaEditable}"
+                            FontSize="11"
+                            TextWrapping="Wrap"
+                          />
+                          <TextBlock Text="Airlines" FontSize="11" Foreground="#B0B0B0" Margin="0,4,0,0" />
+                          <TextBlock
+                            Text="{Binding AnyAirlineText}"
+                            IsVisible="{Binding AnyAirlineText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            FontSize="11"
+                          />
+                          <ItemsControl x:Name="GateAirlineChips" ItemsSource="{Binding Airlines}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate>
+                                <WrapPanel />
+                              </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="x:String">
+                                <Border Background="#3A3A3A" CornerRadius="3" Padding="4,1" Margin="0,1,4,1">
+                                  <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock Text="{Binding}" FontSize="11" VerticalAlignment="Center" />
+                                    <Button
+                                      Content="×"
+                                      Padding="2,0"
+                                      FontSize="10"
+                                      ToolTip.Tip="Remove this airline"
+                                      IsVisible="{Binding $parent[ItemsControl].((vm:AirportEditorGateAreaPanel)DataContext).IsAreaEditable}"
+                                      Command="{Binding $parent[ItemsControl].((vm:AirportEditorGateAreaPanel)DataContext).RemoveAirlineCommand}"
+                                      CommandParameter="{Binding}"
+                                    />
+                                  </StackPanel>
+                                </Border>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <StackPanel Spacing="2" IsVisible="{Binding IsAreaEditable}">
+                            <TextBox
+                              x:Name="GateAirlineBox"
+                              Text="{Binding AirlineText}"
+                              PlaceholderText="ICAO code, e.g. UAL"
+                              ToolTip.Tip="Enter adds the airline"
+                              FontSize="11"
+                              Padding="2"
+                              MinHeight="0"
+                            >
+                              <TextBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding AddAirlineCommand}" />
+                              </TextBox.KeyBindings>
+                            </TextBox>
+                            <ItemsControl x:Name="GateAirlineSuggestions" ItemsSource="{Binding AirlineSuggestions}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                  <Button
+                                    Content="{Binding}"
+                                    FontSize="10"
+                                    Padding="4,1"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Background="Transparent"
+                                    Command="{Binding $parent[ItemsControl].((vm:AirportEditorGateAreaPanel)DataContext).PickSuggestionCommand}"
+                                    CommandParameter="{Binding}"
+                                  />
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </StackPanel>
+                          <TextBlock
+                            Text="{Binding AirlineError}"
+                            IsVisible="{Binding AirlineError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Foreground="#FF6B6B"
+                            FontSize="10"
+                            TextWrapping="Wrap"
+                          />
+                          <TextBlock
+                            Text="{Binding AirlineNotes}"
+                            IsVisible="{Binding AirlineNotes, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Foreground="#FFB74D"
+                            FontSize="10"
+                            TextWrapping="Wrap"
+                          />
+                          <TextBlock
+                            Text="{x:Static vm:AirportEditorGateAreaPanel.RegionalHint}"
+                            Foreground="#B0B0B0"
+                            FontSize="10"
+                            TextWrapping="Wrap"
+                          />
+                          <TextBlock
+                            Text="{x:Static vm:AirportEditorGateAreaPanel.SizeLabel}"
+                            FontSize="11"
+                            Foreground="#B0B0B0"
+                            Margin="0,4,0,0"
+                            TextWrapping="Wrap"
+                          />
+                          <ComboBox
+                            x:Name="GateMaxAdgChoice"
+                            ItemsSource="{Binding AdgOptions}"
+                            SelectedIndex="{Binding AdgIndex}"
+                            IsEnabled="{Binding IsAreaEditable}"
+                            FontSize="11"
+                          />
+                          <TextBlock
+                            x:Name="GateEstimateText"
+                            Text="{Binding EstimateText}"
+                            IsVisible="{Binding EstimateText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Foreground="#B0B0B0"
+                            FontSize="10"
+                            TextWrapping="Wrap"
+                          />
+                          <TextBlock
+                            Text="{Binding SizeNotesText}"
+                            IsVisible="{Binding SizeNotesText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Foreground="#FFB74D"
+                            FontSize="10"
+                            TextWrapping="Wrap"
+                          />
+                          <TextBlock Text="Stands" FontSize="11" Foreground="#B0B0B0" Margin="0,4,0,0" />
+                          <ItemsControl x:Name="GateStandChips" ItemsSource="{Binding StandChips}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate>
+                                <WrapPanel />
+                              </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:AirportEditorGateStandChip">
+                                <Border Background="#3A3A3A" CornerRadius="3" Padding="4,1" Margin="0,1,4,1">
+                                  <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock Text="{Binding Name}" FontSize="11" VerticalAlignment="Center" />
+                                    <TextBlock
+                                      Text="{Binding Note}"
+                                      IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                      Foreground="#FFB74D"
+                                      FontSize="10"
+                                      VerticalAlignment="Center"
+                                    />
+                                    <Button
+                                      Content="×"
+                                      Padding="2,0"
+                                      FontSize="10"
+                                      ToolTip.Tip="Take this stand out of the area"
+                                      IsVisible="{Binding CanRemove}"
+                                      IsEnabled="{Binding $parent[ItemsControl].((vm:AirportEditorGateAreaPanel)DataContext).IsAreaEditable}"
+                                      Command="{Binding $parent[ItemsControl].((vm:AirportEditorGateAreaPanel)DataContext).RemoveChipCommand}"
+                                      CommandParameter="{Binding Name}"
+                                    />
+                                  </StackPanel>
+                                </Border>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <Button
+                            x:Name="GateAddStandButton"
+                            Content="{Binding AddStandText}"
+                            Command="{Binding AddStandCommand}"
+                            IsVisible="{Binding CanAddStand}"
+                            FontSize="11"
+                          />
+                          <Button
+                            x:Name="GateRemoveStandButton"
+                            Content="{Binding RemoveStandText}"
+                            Command="{Binding RemoveStandCommand}"
+                            IsVisible="{Binding CanRemoveStand}"
+                            FontSize="11"
+                          />
+                          <TextBlock
+                            Text="{Binding StandError}"
+                            IsVisible="{Binding StandError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Foreground="#FF6B6B"
+                            FontSize="10"
+                            TextWrapping="Wrap"
+                          />
+                          <TextBlock
+                            x:Name="GateWarningsText"
+                            Text="{Binding WarningsText}"
+                            IsVisible="{Binding WarningsText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Foreground="#FFB74D"
+                            FontSize="10"
+                            TextWrapping="Wrap"
+                          />
+                        </StackPanel>
+                      </StackPanel>
+                    </StackPanel>
+                  </DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
             </StackPanel>
           </ScrollViewer>
         </Panel>

@@ -1,0 +1,418 @@
+using Microsoft.Extensions.Logging;
+using Yaat.Client.Views.Authoring;
+using Yaat.Sim.Authoring.Gates;
+using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases;
+using Yaat.Sim.Speech;
+
+namespace Yaat.Client.ViewModels.Authoring;
+
+/// <remarks>
+/// Gate areas: the selected stand's parkingAreas entry is edited in the Properties panel (<see cref="GateAreaPanel"/>) and
+/// kept in the editor, never fed to the sim (which reads only the written, reloaded catalog), until Write sidecar writes the
+/// edits with the marks into the airport's sidecar in the YAAT source checkout. The baseline is read with
+/// <see cref="AirportSidecarWriter.ReadParkingAreas"/> beside the marks' baseline.
+/// </remarks>
+public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
+{
+    private readonly List<AreaDraft> _areaDrafts = [];
+    private SidecarParkingAreas _areaBaseline = NoAreas();
+    private IReadOnlyList<string>? _airlineLabels;
+    private string? _airlineLabelsAirport;
+
+    /// <summary>Gets the Gate area section for the selected stand, or null when no stand is selected.</summary>
+    public AirportEditorGateAreaPanel? GateAreaPanel { get; private set; }
+
+    /// <summary>Gets the area edits Write sidecar would write: emptied areas first (they delete), then the others in order.</summary>
+    public IReadOnlyList<ParkingAreaEdit> PendingAreaEdits =>
+        [
+            .. _areaDrafts
+                .Where(d => d.Changed)
+                .OrderBy(d => d.Deleted ? 0 : 1)
+                .Select(d => new ParkingAreaEdit(d.Source?.Area ?? d.State.Name, d.State)),
+        ];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> AirlineLabels
+    {
+        get
+        {
+            if ((_airlineLabels is null) || (!string.Equals(_airlineLabelsAirport, AirportId, StringComparison.Ordinal)))
+            {
+                _airlineLabelsAirport = AirportId;
+                _airlineLabels = [.. AirlineDirectory.Suggestions(AirportId).Select(s => s.Label)];
+            }
+
+            return _airlineLabels;
+        }
+    }
+
+    private bool HasUnwrittenAreaEdits => _areaDrafts.Exists(d => d.Changed);
+
+    /// <inheritdoc/>
+    public AirportEditorGateAreaView View(string stand, string? shownLabel)
+    {
+        EnsureBaseline();
+        if (_areaBaseline.NonGateParking.Contains(stand))
+        {
+            return new AirportEditorGateAreaView(stand, GateAreaRules.NonGateRefusal(stand), false, [], -1, null);
+        }
+
+        List<AreaEntry> entries = AreaEntries();
+        AirportGroundLayout? layout = GateLayout();
+        int owner = entries.FindIndex(e => Covers(e, stand, layout));
+        int shown = shownLabel is null ? owner : entries.FindIndex(e => string.Equals(e.Label, shownLabel, StringComparison.Ordinal));
+        shown = shown < 0 ? owner : shown;
+        AirportEditorGateAreaShown? area = shown < 0 ? null : Describe(entries, shown, stand, layout);
+        return new AirportEditorGateAreaView(stand, null, owner < 0, [.. entries.Select(e => e.Label)], shown, area);
+    }
+
+    /// <inheritdoc/>
+    public string? RenameArea(string area, string name)
+    {
+        if (FindDraft(area) is not { } draft)
+        {
+            return null;
+        }
+
+        (List<SidecarParkingArea> all, SidecarParkingArea? self) = AllAreas(draft);
+        if (GateAreaRules.CheckAreaName(name, self, all) is { } refusal)
+        {
+            return refusal;
+        }
+
+        draft.State = draft.State with { Name = name.Trim() };
+        AreasChanged();
+        return null;
+    }
+
+    /// <inheritdoc/>
+    public AirlineCodeCheck AddAirline(string area, string text)
+    {
+        if (FindDraft(area) is not { } draft)
+        {
+            return new AirlineCodeCheck(null, null, []);
+        }
+
+        AirlineCodeCheck check = GateAreaRules.CheckAirline(text, draft.State.Airlines, AirportId);
+        if (check.Code is { } code)
+        {
+            draft.State = draft.State with { Airlines = [.. draft.State.Airlines, code] };
+            AreasChanged();
+        }
+
+        return check;
+    }
+
+    /// <inheritdoc/>
+    public void RemoveAirline(string area, string code)
+    {
+        if (FindDraft(area) is { } draft)
+        {
+            draft.State = draft.State with
+            {
+                Airlines = [.. draft.State.Airlines.Where(a => !string.Equals(a, code, StringComparison.OrdinalIgnoreCase))],
+            };
+            AreasChanged();
+        }
+    }
+
+    /// <inheritdoc/>
+    public void SetMaxAdg(string area, AirplaneDesignGroup? group)
+    {
+        if (FindDraft(area) is { } draft)
+        {
+            draft.State = draft.State with { MaxAdg = group };
+            AreasChanged();
+        }
+    }
+
+    /// <inheritdoc/>
+    public string? EditStand(string area, string stand, bool add)
+    {
+        if (FindDraft(area) is not { } draft)
+        {
+            return null;
+        }
+
+        if (add && _areaBaseline.NonGateParking.Contains(stand))
+        {
+            return GateAreaRules.NonGateRefusal(stand);
+        }
+
+        StandEditCheck check = CheckStand(draft.State, stand, add);
+        if (check.Outcome != StandEditOutcome.Allowed)
+        {
+            return check.Message;
+        }
+
+        if (add)
+        {
+            draft.State = draft.State with { Stands = [.. draft.State.Stands, stand] };
+        }
+        else
+        {
+            TakeOut(draft, stand);
+        }
+
+        AreasChanged();
+        return null;
+    }
+
+    /// <inheritdoc/>
+    public (string? Name, string? Refusal) NewArea(string stand)
+    {
+        if (stand.IndexOfAny(['*', '{', '}']) >= 0)
+        {
+            return (null, GateAreaRules.PatternNameRefusal(stand));
+        }
+
+        string name = GateAreaRules.NewAreaName(AllAreas(null).All);
+        _areaDrafts.Add(new AreaDraft(null, new ParkingAreaState(name, [stand], [], null)));
+        AreasChanged();
+        return (name, null);
+    }
+
+    private static SidecarParkingAreas NoAreas() => new(null, [], [], new HashSet<string>(StringComparer.OrdinalIgnoreCase), FromCatalog: true);
+
+    private static ParkingAreaState StateOf(SidecarParkingArea area) => new(area.Area, area.Stands, area.Airlines, area.MaxAdg);
+
+    private static bool SameNames(IReadOnlyList<string> a, IReadOnlyList<string> b) => a.SequenceEqual(b, StringComparer.Ordinal);
+
+    private static bool IsStand(string entry, string stand) => string.Equals(entry.Trim(), stand.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private void RebuildGateAreaPanel()
+    {
+        AirportEditorGateAreaPanel? panel = null;
+        if ((SelectedFeature is { FeatureType: "parking" } feature) && (AirportEditorScene.NameOf(feature) is { } raw) && (raw.Trim().Length > 0))
+        {
+            panel = new AirportEditorGateAreaPanel(this, raw.Trim());
+        }
+
+        GateAreaPanel = panel;
+        OnPropertyChanged(nameof(GateAreaPanel));
+    }
+
+    // Reads the areas from the checkout (the app's catalog without one); the edits not yet written are carried onto the
+    // new baseline, and an edit the baseline already gives is no longer pending.
+    private void LoadAreaBaseline()
+    {
+        List<AreaDraft> carried = [.. _areaDrafts.Where(d => d.Changed)];
+        AirportSidecarCatalog catalog = NavigationDatabase.InstanceOrNull?.AirportSidecars ?? AirportSidecarCatalog.Empty;
+        _areaBaseline = AirportSidecarWriter.ReadParkingAreas(SidecarCheckoutFolder()?.Trim(), AirportId, _imageryArtccId, catalog);
+        ResetAreaDrafts();
+        foreach (AreaDraft edit in carried)
+        {
+            Carry(edit);
+        }
+
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "Gate areas for {Airport}: {Count} in {File}, {Carried} edits carried",
+                AirportId,
+                _areaBaseline.Target.Count,
+                _areaBaseline.File,
+                carried.Count
+            );
+        }
+    }
+
+    private void Carry(AreaDraft edit)
+    {
+        AreaDraft? match = edit.Source is { } source
+            ? _areaDrafts.Find(d => ParkingAreaState.Compact(d.Source?.Area) == ParkingAreaState.Compact(source.Area))
+            : null;
+        if (match is not null)
+        {
+            match.State = edit.State;
+        }
+        else if (!edit.Deleted)
+        {
+            _areaDrafts.Add(new AreaDraft(null, edit.State));
+        }
+    }
+
+    private void ResetAreaDrafts()
+    {
+        _areaDrafts.Clear();
+        _areaDrafts.AddRange(_areaBaseline.Target.Where(a => !a.Skipped).Select(a => new AreaDraft(a, StateOf(a))));
+    }
+
+    private void DiscardAreaEdits()
+    {
+        ResetAreaDrafts();
+        AreasChanged();
+    }
+
+    private void ForgetAreas()
+    {
+        _areaDrafts.Clear();
+        _areaBaseline = NoAreas();
+    }
+
+    private void AreasChanged()
+    {
+        OnPropertyChanged(nameof(HasUnwrittenSidecarChanges));
+        OnPropertyChanged(nameof(PendingAreaEdits));
+        WriteSidecarCommand.NotifyCanExecuteChanged();
+    }
+
+    private AreaDraft? FindDraft(string area) => _areaDrafts.Find(d => (!d.Deleted) && string.Equals(d.State.Name, area, StringComparison.Ordinal));
+
+    // Takes the stand out; the area's last stand deletes it (a new area is dropped, a written one is emptied, which deletes
+    // its entry on Write sidecar).
+    private void TakeOut(AreaDraft draft, string stand)
+    {
+        List<string> left = [.. draft.State.Stands.Where(s => !IsStand(s, stand))];
+        if (left.Count > 0)
+        {
+            draft.State = draft.State with { Stands = left };
+            return;
+        }
+
+        string name = draft.State.Name;
+        if (draft.Source is null)
+        {
+            _areaDrafts.Remove(draft);
+        }
+        else
+        {
+            draft.State = draft.State with { Stands = [] };
+        }
+
+        StatusText = AirportEditorGateAreaText.AreaRemoved(name);
+    }
+
+    // The sim's rule for the edit when the layout holds the stand; else only the rules that need no layout.
+    private StandEditCheck CheckStand(ParkingAreaState state, string stand, bool add)
+    {
+        if ((GateLayout() is { } layout) && (layout.FindParkingByName(stand) is { } node))
+        {
+            return GateAreaRules.CheckStandEdit(layout, state, node, add);
+        }
+
+        if (state.UsesNumber)
+        {
+            return new StandEditCheck(StandEditOutcome.Refused, GateAreaRules.NumberAreaRefusal(state.Name));
+        }
+
+        bool patternName = add && (stand.IndexOfAny(['*', '{', '}']) >= 0);
+        return patternName
+            ? new StandEditCheck(StandEditOutcome.Refused, GateAreaRules.PatternNameRefusal(stand))
+            : new StandEditCheck(StandEditOutcome.Allowed, null);
+    }
+
+    // The areas in match order: the other files' (read-only), then the written file's as edited; skipped entries are not listed.
+    private List<AreaEntry> AreaEntries()
+    {
+        List<AreaEntry> entries =
+        [
+            .. _areaBaseline
+                .Others.Where(a => !a.Skipped)
+                .Select(a => new AreaEntry(GateAreaRules.OtherFileLabel(a.Area, a.File ?? ""), a.Alias!, null, a)),
+        ];
+        entries.AddRange(_areaDrafts.Where(d => !d.Deleted).Select(d => new AreaEntry(d.State.Name, d.State.ToAlias(), d, ToArea(d))));
+        return entries;
+    }
+
+    // Every area of the airport for the name rules, with the renamed draft's own entry.
+    private (List<SidecarParkingArea> All, SidecarParkingArea? Self) AllAreas(AreaDraft? self)
+    {
+        List<SidecarParkingArea> all = [.. _areaBaseline.Others, .. _areaBaseline.Target.Where(a => a.Skipped)];
+        SidecarParkingArea? own = null;
+        foreach (AreaDraft draft in _areaDrafts.Where(d => !d.Deleted))
+        {
+            SidecarParkingArea area = ToArea(draft);
+            own = ReferenceEquals(draft, self) ? area : own;
+            all.Add(area);
+        }
+
+        return (all, own);
+    }
+
+    private SidecarParkingArea ToArea(AreaDraft draft) =>
+        new(draft.State.Name, draft.State.Stands, draft.State.Airlines, draft.State.MaxAdg, _areaBaseline.File) { Alias = draft.State.ToAlias() };
+
+    private static bool Covers(AreaEntry entry, string stand, AirportGroundLayout? layout)
+    {
+        if (entry.Alias.Stands.Any(s => IsStand(s, stand)))
+        {
+            return true;
+        }
+
+        return (layout is not null) && ArrivalExitSide.AllAreaStands(layout, [entry.Alias])[0].Stands.Any(s => IsStand(s.Name, stand));
+    }
+
+    private static AirportEditorGateAreaShown Describe(List<AreaEntry> entries, int index, string stand, AirportGroundLayout? layout)
+    {
+        AreaEntry entry = entries[index];
+        ParkingAreaState state = entry.Draft?.State ?? StateOf(entry.Area);
+        GateAreaFitResult? fit = layout is null ? null : GateAreaFit.ForArea(layout, entry.Alias);
+        string? estimate = fit?.Tightest is { } tightest ? AirportEditorGateAreaText.Estimate(tightest) : null;
+        IReadOnlyList<string> sizeNotes =
+            (layout is null) || (fit is null) ? [] : GateAreaRules.SizeNotes(state.MaxAdg, fit, GateAreaFit.AirportCeiling(layout));
+        return new AirportEditorGateAreaShown(
+            entry.Label,
+            state.Name,
+            entry.Draft is not null,
+            state.UsesNumber,
+            Covers(entry, stand, layout),
+            state.Airlines,
+            state.MaxAdg,
+            Chips(state, entry.Alias, layout),
+            estimate,
+            sizeNotes,
+            Warnings(entries, index, state, layout)
+        );
+    }
+
+    private static List<string> Warnings(List<AreaEntry> entries, int index, ParkingAreaState state, AirportGroundLayout? layout)
+    {
+        if (layout is null)
+        {
+            return [];
+        }
+
+        List<SidecarParkingArea> earlier = [.. entries.Take(index).Select(e => e.Area)];
+        return [.. GateAreaRules.OverlapWarnings(layout, earlier, entries[index].Alias), .. GateAreaRules.NoMatchWarnings(layout, state)];
+    }
+
+    // The stands the area covers in the layout (read-only when a pattern covers them), then its exact names the layout lacks.
+    private static List<AirportEditorGateStandChip> Chips(ParkingAreaState state, ParkingAreaAlias alias, AirportGroundLayout? layout)
+    {
+        List<string> exact = [.. state.Stands.Where(s => !SidecarParkingArea.IsPattern(s)).Select(s => s.Trim())];
+        List<string> covered = layout is null
+            ? []
+            : [.. ArrivalExitSide.AllAreaStands(layout, [alias])[0].Stands.Select(s => s.Name.Trim()).Distinct(StringComparer.OrdinalIgnoreCase)];
+        List<AirportEditorGateStandChip> chips =
+        [
+            .. covered.Select(name => new AirportEditorGateStandChip(name, state.UsesNumber || !exact.Exists(e => IsStand(e, name)), null)),
+        ];
+        string? note = layout is null ? null : GateAreaRules.NotInLayout;
+        chips.AddRange(exact.Where(e => !covered.Exists(c => IsStand(c, e))).Select(e => new AirportEditorGateStandChip(e, state.UsesNumber, note)));
+        return chips;
+    }
+
+    // One area the panel lists: its drop-down label, the alias the loader reads, its draft when the written file holds it,
+    // and its entry as written (or as it would be).
+    private sealed record AreaEntry(string Label, ParkingAreaAlias Alias, AreaDraft? Draft, SidecarParkingArea Area);
+
+    // One entry of the written file as edited: the entry it came from (null for a new area) and its state now.
+    private sealed class AreaDraft(SidecarParkingArea? source, ParkingAreaState state)
+    {
+        public SidecarParkingArea? Source { get; } = source;
+
+        public ParkingAreaState State { get; set; } = state;
+
+        public bool Deleted => State.Stands.Count == 0;
+
+        public bool Changed =>
+            (Source is not { } s)
+            || (!string.Equals(s.Area, State.Name, StringComparison.Ordinal))
+            || (!SameNames(s.Stands, State.Stands))
+            || (!SameNames(s.Airlines, State.Airlines))
+            || (s.MaxAdg != State.MaxAdg);
+    }
+}
