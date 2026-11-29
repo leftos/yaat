@@ -122,7 +122,7 @@ This is what makes Enter (with the auto-expand preference on) equivalent to Tab+
 
 - It first checks `ArgMode` and bails if `None` or `ParameterIndex < 0` (`ArgumentSuggester.cs:34`–`42`). `ArgMode` is *derived* from the overloads + modifiers (`CommandDefinition.cs:27`), not hand-set.
 - `OverloadMatchesPrecedingArgs` (`ArgumentSuggester.cs:189`) ensures earlier **literal** parameters match what the user actually typed before an overload contributes a suggestion.
-- The parameter's `TypeHint` is matched by **substring**: `runway`, `fix name`, `approach ID`, `callsign`, `pattern leg` (`IsRunwayHint`/`IsFixHint`/`IsApproachHint`/`IsCallsignHint`/`IsPatternLegHint`, lines 299–322). Literals come from `param.IsLiteral`.
+- The parameter's `TypeHint` is matched by **substring**: `runway`, `fix name`, `approach ID`, `callsign`, `pattern leg` (`IsRunwayHint`/`IsFixHint`/`IsApproachHint`/`IsCallsignHint`/`IsPatternLegHint`; each is a private method in `ArgumentSuggester.cs`). Literals come from `param.IsLiteral`.
 - `CompoundModifiers` keywords are offered (`AddCompoundModifierSuggestions`, skipping non-repeatable modifiers already typed) once the modifier gate opens: from slot 0 for a command with any parameterless overload (`CROSS `, `CTO `, `CLAND `, `EL `), otherwise once every overload has `ParameterIndex >= RequiredBeforeModifiers` — its fixed parameter count, and at least 1, so a command whose only overload is a trailing repeatable (`TAXI`'s `route…`) keeps its first slot for the route, plus any `CompoundModifier` flagged `StandsAlone` (a complete form at the first slot by itself: `TAXI`/`RTAXI`'s `RWY`, `@` and `$`). At that slot `OfferableModifiers` returns only the stand-alone ones, listed after the taxiway names with dropdown room reserved for them at the row cap; `HS`, `CROSS`, `NODEL` and `EXP` wait for a route token, and every later slot is unchanged.
 
   A trailing repeatable parameter keeps offering its own values past its declared index (`TAXI C D ` offers taxiways and the keywords; `CROSS 28R ` offers runways and `HS`). `OfferableModifiers` drops a `LeadingTokenOnly` modifier from the keyword list past parameter 0.
@@ -139,7 +139,7 @@ This set is deliberately narrower than ADD's `ParkingNamesProvider` (Parking + H
 
 **The one custom path inside `ArgumentSuggester`:** `CVA FOLLOW <callsign>`. The `ClearedVisualApproach` definition declares only a `runway` overload (`CommandRegistry.cs:1545`–`1551`); its `LEFT|RIGHT|FOLLOW <cs>` modifiers are a custom server-side parser, not registry metadata. So `ArgumentSuggester` special-cases it: if `ParameterIndex >= 1` and the previous typed arg is `FOLLOW`, it offers callsign suggestions and returns (`ArgumentSuggester.cs:63`–`77`).
 
-Runway, approach, and fix suggestions are sourced per-context: runways from `NavigationDatabase.Instance.GetRunways(primaryAirportId)` (both ends unless they're equal); approaches from `GetApproaches(targetAircraft.Destination)`; fixes via `FixSuggester` (below).
+Runway, approach, and fix suggestions are sourced per-context: runways from `NavigationDatabase.Instance.GetRunways(primaryAirportId)` (both ends unless they're equal); approaches from `GetApproaches(targetAircraft.Destination)` (`EAPP` also offers `VIS{rwy}` per runway end of the destination, after the published approaches, described "Visual approach"); fixes via `FixSuggester` (below).
 
 ## The ADD command grammar
 

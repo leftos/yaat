@@ -1655,7 +1655,7 @@ The PT is **not** engaged when the aircraft is on a NoPT transition (a published
 
 If a STAR is already loaded, its runway-transition fixes for the new runway are appended to the live navigation route so the published radar-vector tail enters the route immediately, without waiting for `CAPP`. A `JARR` issued after `EAPP` (no prior `RWY`) picks up the runway transition too. Does not clear the aircraft for the approach.
 
-`EAPP VIS28R [airport]` (alias `EXPECT`) expects a **visual approach** to runway 28R (7110.65 §4-7-10.d, "expect visual approach runway"): *"Expecting visual approach runway 28R"*. The runway comes from the navigation data, not CIFP, so a runway with no published approach can be expected too; an unknown one is refused (*"Unknown runway 28R at OAK"*).
+`EAPP VIS28R [airport]` (alias `EXPECT`) expects a **visual approach** to runway 28R (7110.65 §4-7-10.d, "expect visual approach runway"): *"Expecting visual approach runway 28R"*. The runway comes from the navigation data, not CIFP, so a runway with no published approach can be expected too; an unknown one is refused (*"Unknown runway 28R at OAK"*). Autocomplete offers `VIS{rwy}` for each runway end of the destination after the instrument approaches.
 
 It writes what the procedure form writes — the expected approach (`VIS28R`), the `DestinationRunway`, and the STAR's runway transition. The pilot reads it back as *"expect visual approach runway two eight right"*, and `SEAPP` answers *"Expecting the visual approach runway 28R"*.
 
