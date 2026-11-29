@@ -2470,7 +2470,7 @@ A menu bar (**File** and **Tools**) sits above the toolbar. The **File** menu an
 - **Save a copy...**: writes the selected scenario to a file of your choice.
 - **Export JSON...**, **Export clean JSON...** and **Export all unexported...**: see [Exporting JSON](#exporting-json).
 
-The toolbar keeps the ARTCC, **New**, **Duplicate**, **Test in Room** (below), **Refresh** (downloads the server scenarios again), **Undo**, **Redo** and **Save**. **Tools > Spawn planner...** opens the [Spawn planner](#spawn-planner) over the open copy; it is greyed out while no copy is open. **Tools > Route composer...** opens the [Route composer](#route-composer) the same way. **Tools > Apply Route...** opens [Apply Route](#apply-route) for the selected aircraft; it is greyed out while none is selected. **Tools > Scenario metrics...** opens [Scenario metrics](#scenario-metrics) over the open copy; it is greyed out while no copy is open. **Tools > Export RPO sheet...** opens the export window of [Routes and Timing](#routes-and-timing) over the shown ARTCC; it is greyed out only while no ARTCC is shown.
+The toolbar keeps the ARTCC, **New**, **Duplicate**, **Test in Room** (below), **Refresh** (downloads the server scenarios again), **Undo**, **Redo** and **Save**. **Tools > Spawn planner...** opens the [Spawn planner](#spawn-planner) over the open copy; it is greyed out while no copy is open. **Tools > Route composer...** opens the [Route composer](#route-composer) the same way. **Tools > Apply Route...** opens [Apply Route](#apply-route) for the selected aircraft; it is greyed out while none is selected. **Tools > Scenario metrics...** opens [Scenario metrics](#scenario-metrics) over the open copy; it is greyed out while no copy is open. **Tools > Export RPO sheet...** opens the export window of [Routes and Timing](#routes-and-timing) over the shown ARTCC; it is greyed out only while no ARTCC is shown. **Tools > Search and replace...** opens [Search and replace](#search-and-replace) over the shown ARTCC; it is always enabled, and with no ARTCC shown a click opens nothing.
 
 ### Comparing and merging
 
@@ -2623,6 +2623,20 @@ Each scenario then has its own sheet, named after the scenario. A sheet name is 
 - **Notes** is the aircraft's RPO note.
 
 An aircraft starting at parking or on the runway is a departure; every other aircraft is an arrival. Arrivals are listed by spawn time. Departures are listed by taxi time when it is over 0, else by spawn time, and the time shown follows the same rule.
+
+### Search and Replace
+
+**Tools > Search and replace...** finds aircraft across every working copy and server scenario of the shown ARTCC and rewrites values in them, such as a changed fix name in every route. The menu item is always enabled; with no ARTCC shown a click opens nothing. One window is open at a time, a second click brings it forward, and it stays open while you open other copies. It closes when you switch to another ARTCC and when the editor closes.
+
+The window, "Search and replace - {ARTCC}", has three blocks:
+
+- **Filter.** Each row is a field (an aircraft field such as Callsign, Route or Preset commands, or Scenario name), a comparison (Contains, Equals, Starts with, Ends with, Does not contain, Does not equal, Is empty, Is not empty; none is case-sensitive), a value and a **Regex** tick that reads the value as a regular expression. **+ Add condition** adds a row and **remove** deletes one. **Match All** selects aircraft meeting every row, **Match Any** those meeting at least one. A regex that is invalid or takes over a second stops the run with a message naming the row.
+- **Replace.** Each **Find** → **Replace with** pair replaces its text inside the value of every ticked field, and **+ Add pair** adds another. Pairs apply in order, each on what the pair before left, so A to B followed by B to C turns A into C. **Fields** ticks the fields the replacement writes; Route and Nav path start ticked. **In** names what is searched: all working copies and server scenarios of the ARTCC.
+- **Preview.** **Preview** lists every change it would make, headed "Preview — nothing written yet" with a count of hits and scenarios. A row shows the scenario, callsign, field, old and new value, and its route check. A row of the copy open in the editor is marked "open in editor (undo step, unsaved)", and a row of a server scenario "mirror → new working copy". A server scenario that already has a working copy is searched through that copy. A scenario that cannot be read is left out, and the status line says how many.
+
+The route check runs each changed route against the current navdata and shows only what the change adds: "No new findings", or "New error", "New warning" and "New note" lines. A row that adds an error starts unticked and can be ticked only after its **write anyway** box is; a new warning or note is shown without holding the row back. A change that could not be made shows "Not changed" with the reason and cannot be ticked. When navdata is not loaded the check does not run, a route change cannot be ticked, and the window says why.
+
+**Apply checked (n)** writes the ticked rows. Before a copy is changed, YAAT keeps its old text as a backup, as under Backups above. A server scenario's rows are written to a new working copy of it. The copy open in the editor is not written: its rows become one unsaved undo step named "Search and replace", and its file changes at Save; if the open copy changed since the preview, its rows are refused and you preview again. The status line reads "Last apply {time}: saved {n}, skipped {n} (route check), {n} left as an unsaved undo step in the editor", with one line per scenario below it. **Revert last apply** puts back the copies that apply wrote and deletes the working copies it made from server scenarios; the open copy's line says "open in the editor: use Undo there". The revert lasts while the window is open.
 
 ### Exporting JSON
 

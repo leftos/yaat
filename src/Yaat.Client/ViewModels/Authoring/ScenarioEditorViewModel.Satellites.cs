@@ -164,19 +164,101 @@ public sealed partial class ScenarioEditorViewModel
         return finder;
     }
 
+    /// <summary>The undo description of a Search and replace applied to the open copy.</summary>
+    public const string SearchReplaceUndoText = "Search and replace";
+
+    /// <summary>
+    /// Gets the open copy as a Search and replace source: its working-copy ref over a snapshot of the open session's current
+    /// document, unsaved edits included, so a search off the UI thread never reads the live document.
+    /// </summary>
+    /// <returns>The source; null when no copy is open.</returns>
+    public ScenarioSearchSource? OpenCopySearchSource()
+    {
+        if (Session is not { } session)
+        {
+            return null;
+        }
+
+        var copy = new ScenarioCopyRef(ScenarioSourceKind.WorkingCopy, session.ScenarioId);
+        return new ScenarioSearchSource(copy, ScenarioDocument.Read(session.Document.Write()));
+    }
+
+    /// <summary>
+    /// Applies a Search and replace plan's changes of the open copy to its session as one undo step
+    /// (<see cref="SearchReplaceUndoText"/>), leaving it dirty and its file unwritten until Save; changes of other copies
+    /// are ignored.
+    /// </summary>
+    /// <param name="changes">The plan's changes, of any copies.</param>
+    /// <returns>The number of changes applied; zero when no copy is open.</returns>
+    public int ApplyToOpenCopy(IReadOnlyList<ScenarioChange> changes)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        if (Session is not { } session)
+        {
+            return 0;
+        }
+
+        var copy = new ScenarioCopyRef(ScenarioSourceKind.WorkingCopy, session.ScenarioId);
+        int applied = 0;
+        bool recorded = ApplyToSession(session, SearchReplaceUndoText, scenario => applied = ScenarioSearch.Apply(scenario, copy, changes));
+        return recorded ? applied : 0;
+    }
+
+    /// <summary>
+    /// Creates Search and replace over the shown ARTCC's working copies and server mirror; it reads the open copy's unsaved
+    /// document and applies the open copy's changes here as one undo step (<see cref="ApplyToOpenCopy"/>).
+    /// </summary>
+    /// <returns>The view model, which the caller disposes; null when no ARTCC is shown.</returns>
+    public ScenarioSearchViewModel? CreateSearchReplace() =>
+        (CreateSearchReplaceContext() is { } context) ? new ScenarioSearchViewModel(context) : null;
+
+    /// <summary>
+    /// Creates what Search and replace works over for the shown ARTCC: the services' store, clock, random source and post,
+    /// the open copy when it is of that ARTCC, and the navdata as loaded.
+    /// </summary>
+    /// <returns>The context; null when no ARTCC is shown.</returns>
+    public ScenarioSearchContext? CreateSearchReplaceContext()
+    {
+        if (_browser.SelectedArtcc is not { } artccId)
+        {
+            return null;
+        }
+
+        return new ScenarioSearchContext
+        {
+            Store = _services.Store,
+            ArtccId = artccId,
+            OpenCopyId = () => OpenSessionIn(artccId)?.ScenarioId,
+            OpenCopySource = () => (OpenSessionIn(artccId) is null) ? null : OpenCopySearchSource(),
+            ApplyToOpenCopy = ApplyToOpenCopy,
+            Navigation = () => NavigationDatabase.InstanceOrNull,
+            Post = _services.Post,
+            Clock = _services.Clock,
+            Random = _services.Random,
+        };
+    }
+
+    // The open session when its copy belongs to the ARTCC; null otherwise.
+    private ScenarioEditSession? OpenSessionIn(string artccId) =>
+        ((Session is { } session) && string.Equals(session.ArtccId, artccId, StringComparison.OrdinalIgnoreCase)) ? session : null;
+
     // A satellite's edit on the copy it was opened over; one on a copy no longer open writes nothing.
-    private void ApplyToSession(ScenarioEditSession session, string description, Action<Scenario> change)
+    // Returns whether the edit was recorded as an undo step.
+    private bool ApplyToSession(ScenarioEditSession session, string description, Action<Scenario> change)
     {
         if (!ReferenceEquals(session, Session))
         {
-            return;
+            return false;
         }
 
-        if (session.Edit(description, change))
+        if (!session.Edit(description, change))
         {
-            Aircraft?.Reload();
-            OnEdited(this, EventArgs.Empty);
+            return false;
         }
+
+        Aircraft?.Reload();
+        OnEdited(this, EventArgs.Empty);
+        return true;
     }
 
     private void RefreshSatellites()

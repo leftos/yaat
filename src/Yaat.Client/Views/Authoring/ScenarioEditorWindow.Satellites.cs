@@ -10,7 +10,9 @@ namespace Yaat.Client.Views.Authoring;
 /// the editor, a second click brings it forward, and it closes when the open copy closes or changes and when the editor
 /// closes. Apply Route, from the Tools menu or the aircraft detail's button, opens modal over the editor for the selected
 /// aircraft. Export RPO sheet is over the shown ARTCC, not the open copy: enabled whenever an ARTCC is shown, it stays open
-/// when the copy closes or changes, and closes when the shown ARTCC switches and when the editor closes.
+/// when the copy closes or changes, and closes when the shown ARTCC switches and when the editor closes. Search and replace
+/// is ARTCC-scoped the same way, always enabled (with no ARTCC shown a click opens nothing): one modeless window that a
+/// second click brings forward, staying open when the copy closes or changes.
 /// </summary>
 public partial class ScenarioEditorWindow
 {
@@ -22,6 +24,8 @@ public partial class ScenarioEditorWindow
 
     private RpoSheetWindow? _rpoSheetWindow;
 
+    private ScenarioSearchWindow? _searchWindow;
+
     // Set while Apply Route is open, so a second request does nothing.
     private bool _applyRouteOpen;
 
@@ -32,7 +36,9 @@ public partial class ScenarioEditorWindow
         RouteComposerMenuItem.Click += OnRouteComposerClick;
         ApplyRouteMenuItem.Click += OnApplyRouteClick;
         RpoSheetMenuItem.Click += OnRpoSheetClick;
+        SearchReplaceMenuItem.Click += OnSearchReplaceClick;
         Browser.PropertyChanged += OnRpoSheetBrowserChanged;
+        Browser.PropertyChanged += OnSearchBrowserChanged;
         RpoSheetMenuItem.Bind(IsEnabledProperty, CompiledBinding.Create<ScenarioBrowserViewModel, bool>(vm => vm.HasArtcc, source: Browser));
         AircraftView.ApplyRouteRequested += OnApplyRouteRequested;
         Editor.SatellitesClosing += OnSatellitesClosing;
@@ -45,12 +51,15 @@ public partial class ScenarioEditorWindow
         RouteComposerMenuItem.Click -= OnRouteComposerClick;
         ApplyRouteMenuItem.Click -= OnApplyRouteClick;
         RpoSheetMenuItem.Click -= OnRpoSheetClick;
+        SearchReplaceMenuItem.Click -= OnSearchReplaceClick;
         Browser.PropertyChanged -= OnRpoSheetBrowserChanged;
+        Browser.PropertyChanged -= OnSearchBrowserChanged;
         AircraftView.ApplyRouteRequested -= OnApplyRouteRequested;
         Editor.SatellitesClosing -= OnSatellitesClosing;
         CloseSatellites();
-        // ARTCC-scoped, so not among the satellites the open copy closes; it closes with the editor only.
+        // ARTCC-scoped, so not among the satellites the open copy closes; they close with the editor only.
         _rpoSheetWindow?.Close();
+        _searchWindow?.Close();
     }
 
     private void OnSpawnPlannerClick(object? sender, RoutedEventArgs e) => OpenSpawnPlanner();
@@ -215,6 +224,54 @@ public partial class ScenarioEditorWindow
         if (ReferenceEquals(window, _rpoSheetWindow))
         {
             _rpoSheetWindow = null;
+        }
+    }
+
+    private void OnSearchReplaceClick(object? sender, RoutedEventArgs e) => OpenSearchReplace();
+
+    private void OpenSearchReplace()
+    {
+        if (_searchWindow is { } open)
+        {
+            open.RestoreAndActivate();
+            return;
+        }
+
+        if (Editor.CreateSearchReplace() is not { } search)
+        {
+            return;
+        }
+
+        var window = ScenarioSearchWindow.Create(search, _preferences);
+        window.Closed += OnSearchClosed;
+        _searchWindow = window;
+        window.Show(this);
+    }
+
+    // The window searches one ARTCC; once another ARTCC is shown it closes, and the next click opens one for it.
+    private void OnSearchBrowserChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (
+            (e.PropertyName == nameof(ScenarioBrowserViewModel.SelectedArtcc))
+            && (_searchWindow is { DataContext: ScenarioSearchViewModel search } window)
+            && !string.Equals(search.ArtccId, Browser.SelectedArtcc, StringComparison.Ordinal)
+        )
+        {
+            window.Close();
+        }
+    }
+
+    private void OnSearchClosed(object? sender, EventArgs e)
+    {
+        if (sender is not ScenarioSearchWindow window)
+        {
+            return;
+        }
+
+        window.Closed -= OnSearchClosed;
+        if (ReferenceEquals(window, _searchWindow))
+        {
+            _searchWindow = null;
         }
     }
 

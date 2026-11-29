@@ -1,0 +1,243 @@
+<Window
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:vm="using:Yaat.Client.ViewModels.Authoring"
+  xmlns:sys="using:System"
+  x:Class="Yaat.Client.Views.Authoring.ScenarioSearchWindow"
+  x:DataType="vm:ScenarioSearchViewModel"
+  x:CompileBindings="True"
+  Icon="avares://Yaat.Client/Resources/icon.png"
+  Title="Search and replace"
+  Background="#1F1F1F"
+  Width="980"
+  Height="640"
+  MinWidth="760"
+  MinHeight="420"
+  CanResize="True"
+>
+  <Window.Styles>
+    <Style Selector="TextBlock.lab">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="#B0B0B0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.th">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="#B0B0B0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="Consolas,JetBrains Mono,monospace" />
+      <Setter Property="FontSize" Value="11" />
+    </Style>
+    <Style Selector="Border.pill">
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="5,0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+  </Window.Styles>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,0,0,1" Padding="10,8">
+      <StackPanel Spacing="6">
+        <ItemsControl x:Name="ConditionList" ItemsSource="{Binding Conditions}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ScenarioSearchConditionViewModel">
+              <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,0,4">
+                <TextBlock Classes="lab" Text="Where" />
+                <ComboBox Width="160" ItemsSource="{x:Static vm:ScenarioSearchFieldOption.All}" SelectedItem="{Binding Field}" />
+                <ComboBox Width="140" ItemsSource="{x:Static vm:ScenarioSearchOperatorOption.All}" SelectedItem="{Binding Operator}" />
+                <TextBox Width="200" Classes="mono" Text="{Binding Value}" />
+                <CheckBox Content="Regex" IsChecked="{Binding IsRegex}" />
+                <Button Content="remove" Command="{Binding RemoveCommand}" Padding="6,2" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Orientation="Horizontal" Spacing="7">
+          <Button x:Name="AddConditionButton" Content="+ Add condition" Command="{Binding AddConditionCommand}" Padding="9,3" />
+          <TextBlock Classes="lab" Text="Match" />
+          <RadioButton x:Name="MatchAllRadio" GroupName="Join" Content="All" IsChecked="{Binding MatchAll}" />
+          <RadioButton x:Name="MatchAnyRadio" GroupName="Join" Content="Any" IsChecked="{Binding MatchAny}" />
+        </StackPanel>
+        <!-- The replace block: the one seam (ScenarioReplaceFormViewModel) the preview reads its replacements from. -->
+        <ItemsControl x:Name="PairList" ItemsSource="{Binding Replace.Pairs}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ScenarioReplacePairViewModel">
+              <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,0,4">
+                <TextBlock Classes="lab" Text="Find" />
+                <TextBox Width="150" Classes="mono" Text="{Binding Find}" />
+                <TextBlock Text="→" Foreground="#8A8A8A" VerticalAlignment="Center" />
+                <TextBlock Classes="lab" Text="Replace with" />
+                <TextBox Width="150" Classes="mono" Text="{Binding ReplaceWith}" />
+                <Button Content="remove" Command="{Binding RemoveCommand}" Padding="6,2" Foreground="#60A5FA" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <DockPanel>
+          <Button
+            x:Name="PreviewButton"
+            DockPanel.Dock="Right"
+            Content="Preview"
+            Command="{Binding PreviewCommand}"
+            Background="#2D6FB0"
+            Foreground="White"
+            Padding="9,3"
+          />
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <Button x:Name="AddPairButton" Content="+ Add pair" Command="{Binding Replace.AddPairCommand}" Padding="9,3" />
+            <Border Width="1" Height="20" Background="#3D3D3D" Margin="3,0" />
+            <TextBlock Classes="lab" Text="Fields" />
+            <DropDownButton x:Name="FieldsBox" Width="200" Content="{Binding Replace.FieldsText}">
+              <DropDownButton.Flyout>
+                <Flyout Placement="BottomEdgeAlignedLeft">
+                  <ItemsControl ItemsSource="{Binding Replace.Fields}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ScenarioReplaceFieldChoice">
+                        <CheckBox Content="{Binding Option.Label}" IsChecked="{Binding IsChecked}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Flyout>
+              </DropDownButton.Flyout>
+            </DropDownButton>
+            <TextBlock Classes="lab" Text="In" />
+            <ComboBox x:Name="ScopeBox" Width="300" ItemsSource="{Binding ScopeOptions}" SelectedItem="{Binding Scope}" />
+          </StackPanel>
+        </DockPanel>
+      </StackPanel>
+    </Border>
+    <Border DockPanel.Dock="Top" Background="#2E2E2E" BorderBrush="#3D3D3D" BorderThickness="0,0,0,1" Padding="10,4">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <TextBlock
+          x:Name="PreviewHeader"
+          Text="{x:Static vm:ScenarioSearchViewModel.PreviewHeaderText}"
+          FontSize="11"
+          FontWeight="SemiBold"
+          Foreground="#B0B0B0"
+        />
+        <Border Background="#3A3A3A" CornerRadius="8" Padding="6,0">
+          <TextBlock x:Name="HitCountText" Text="{Binding HitCountText}" FontSize="10" Foreground="#BDBDBD" />
+        </Border>
+      </StackPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,1,0,0" Padding="10,4" MinHeight="24">
+      <StackPanel Spacing="2">
+        <TextBlock
+          x:Name="StatusText"
+          Text="{Binding StatusText}"
+          FontSize="11"
+          Foreground="#B0B0B0"
+          IsVisible="{Binding StatusText, Converter={x:Static ObjectConverters.IsNotNull}}"
+        />
+        <ItemsControl x:Name="OutcomeList" ItemsSource="{Binding OutcomeLines}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="sys:String">
+              <TextBlock Text="{Binding}" FontSize="11" Foreground="#B0B0B0" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,1,0,0" Padding="10,8">
+      <DockPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6" DockPanel.Dock="Left">
+          <Button
+            x:Name="ApplyButton"
+            Content="{Binding ApplyText}"
+            Command="{Binding ApplyCommand}"
+            Background="#2D6FB0"
+            Foreground="White"
+            Padding="9,3"
+          />
+          <Button x:Name="RevertButton" Content="Revert last apply" Command="{Binding RevertCommand}" Padding="9,3" />
+        </StackPanel>
+        <TextBlock
+          Text="{x:Static vm:ScenarioSearchViewModel.RouteCheckHintText}"
+          FontSize="11"
+          Foreground="#8A8A8A"
+          HorizontalAlignment="Right"
+          VerticalAlignment="Center"
+        />
+      </DockPanel>
+    </Border>
+    <StackPanel DockPanel.Dock="Top" Margin="10,4" Spacing="2">
+      <TextBlock
+        x:Name="ErrorText"
+        Text="{Binding ErrorText}"
+        Foreground="#FF8A8A"
+        TextWrapping="Wrap"
+        IsVisible="{Binding ErrorText, Converter={x:Static ObjectConverters.IsNotNull}}"
+      />
+      <TextBlock
+        x:Name="RefusalText"
+        Text="{Binding RouteRefusalText}"
+        Foreground="#E0A33A"
+        TextWrapping="Wrap"
+        IsVisible="{Binding RouteRefusalText, Converter={x:Static ObjectConverters.IsNotNull}}"
+      />
+    </StackPanel>
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="24,220,70,90,*,*,220" Background="#262626" Margin="10,0">
+      <TextBlock Grid.Column="1" Classes="th" Text="Scenario" />
+      <TextBlock Grid.Column="2" Classes="th" Text="Callsign" />
+      <TextBlock Grid.Column="3" Classes="th" Text="Field" />
+      <TextBlock Grid.Column="4" Classes="th" Text="Old" />
+      <TextBlock Grid.Column="5" Classes="th" Text="New" />
+      <TextBlock Grid.Column="6" Classes="th" Text="Route check" />
+    </Grid>
+    <ScrollViewer Margin="10,0">
+      <ItemsControl x:Name="RowList" ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ScenarioSearchRowViewModel">
+            <Border BorderBrush="#2C2C2C" BorderThickness="0,0,0,1" Padding="0,3">
+              <Grid ColumnDefinitions="24,220,70,90,*,*,220">
+                <CheckBox Grid.Column="0" IsChecked="{Binding IsIncluded}" IsEnabled="{Binding CanInclude}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Spacing="2" Margin="0,0,8,0">
+                  <TextBlock Text="{Binding ScenarioName}" TextTrimming="CharacterEllipsis" Foreground="#E6E6E6" />
+                  <Border Classes="pill" Background="#1C2D3C" BorderBrush="#2F5C80" IsVisible="{Binding IsOpenCopy}">
+                    <TextBlock Text="{x:Static vm:ScenarioSearchViewModel.OpenCopyBadgeText}" FontSize="10" Foreground="#8CC4FF" />
+                  </Border>
+                  <Border Classes="pill" Background="#3A2F1A" BorderBrush="#7A5C26" IsVisible="{Binding IsFromMirror}">
+                    <TextBlock Text="{x:Static vm:ScenarioSearchViewModel.MirrorBadgeText}" FontSize="10" Foreground="#E0A33A" />
+                  </Border>
+                </StackPanel>
+                <TextBlock Grid.Column="2" Classes="mono" Text="{Binding Callsign}" Foreground="#E6E6E6" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Text="{Binding FieldText}" Foreground="#E6E6E6" VerticalAlignment="Center" />
+                <TextBlock
+                  Grid.Column="4"
+                  Classes="mono"
+                  Text="{Binding OldValue}"
+                  Foreground="#FF9D9D"
+                  TextTrimming="CharacterEllipsis"
+                  VerticalAlignment="Center"
+                  Margin="0,0,8,0"
+                />
+                <TextBlock
+                  Grid.Column="5"
+                  Classes="mono"
+                  Text="{Binding NewValue}"
+                  Foreground="#8FE0A6"
+                  TextTrimming="CharacterEllipsis"
+                  VerticalAlignment="Center"
+                  Margin="0,0,8,0"
+                />
+                <StackPanel Grid.Column="6" Spacing="3" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding RouteText}" FontSize="11" TextWrapping="Wrap" Foreground="#FF8A8A" IsVisible="{Binding !RouteIsClean}" />
+                  <TextBlock Text="{Binding RouteText}" FontSize="11" TextWrapping="Wrap" Foreground="#63B97D" IsVisible="{Binding RouteIsClean}" />
+                  <CheckBox
+                    Content="{x:Static vm:ScenarioSearchViewModel.WriteAnywayText}"
+                    IsChecked="{Binding WriteAnyway}"
+                    IsVisible="{Binding ShowsWriteAnyway}"
+                    FontSize="11"
+                  />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</Window>
