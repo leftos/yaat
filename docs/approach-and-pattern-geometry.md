@@ -1321,10 +1321,14 @@ stabilized approach / go-around logic. AIM §4-3-5; 7110.65 §5-7-1.b.4 (no mane
 ## Approach scoring — `ApproachEvaluator` + `ApproachScore`
 
 `ApproachScore` (`src/Yaat.Sim/Phases/ApproachScore.cs`) captures intercept metrics at establishment (angle,
-distance, glideslope deviation, speed, forced flag, §5-9-1 legality flags) and the landing timestamp.
+distance, glideslope deviation, speed, forced flag, §5-9-1 legality flags), the glideslope deviation at the final approach fix, and the landing timestamp.
 `FinalApproachPhase` creates it when the aircraft is **established on the localizer** (cross-track <
 `InterceptCrossTrackThresholdNm = 0.1` and heading diff < `InterceptHeadingThresholdDeg = 15°`), preferring the
 capture distance/angle that `InterceptCoursePhase` recorded over the stricter establishment values.
+
+**The minimum intercept distance is scored only on a vector.** §5-9-1's minimum binds an aircraft vectored onto the final approach course, so `IsInterceptDistanceLegal` is judged only when the clearance carries `InterceptCaptureDistanceNm`, which only `InterceptCoursePhase.Capture` records (PTAC, the implied PTAC of a CAPP on a heading, JFAC/JLOC). A final reached through the published legs, a held clearance flown as the route, or a direct-to has no capture: the establishment distance is recorded on the score and in the report, and is not judged. A CAPP that rebuilds the clearance after a JFAC capture drops that capture with the old clearance.
+
+**The graded glideslope term is measured at the FAF.** `GlideSlopeDeviationFt` keeps the establishment value (the establishment broadcast prints it); `GlideSlopeDeviationAtFafFt` is sampled by `FinalApproachPhase.SampleGlideslopeAtFaf` on the first tick the established aircraft is inside `FinalApproachFix.IsInsidePublishedFaf`: the runway's table FAF (the same distance on a visual, and on another procedure to the runway), or five miles on a runway with no published FAF. An aircraft established inside the FAF is sampled on its establishment tick. Only an established phase samples (its establishment check done, or a resume copy of one), so a score left by an approach broken off outside the FAF is not sampled by a later final that has not established. The latch is the score's own field, so it survives a resume, a phase rebuild and a snapshot. An approach that never reaches the FAF has no sample (null) and no letter grade.
 
 **§5-9-1 legality** is anchored by `ApproachGateDatabase` (`src/Yaat.Sim/Data/ApproachGateDatabase.cs`), which
 **precomputes per-(airport, runway) FAF→threshold distances** from CIFP FAF positions at init and finishes the
@@ -1354,8 +1358,8 @@ maxAngle   = (distToGate < 2nm) ? 20° : farGate     // the 20° row applies to 
 `ApproachEvaluator` (`src/Yaat.Sim/Phases/ApproachEvaluator.cs`) is the per-room tracker. `RecordEstablishment`
 computes separation to the closest preceding established same-runway aircraft (using live snapshot positions when
 still airborne); `RecordLanding` stamps the landing time and grades. The **demerit rubric** (`ComputeGrade`,
-`ApproachEvaluator.cs:100`): forced +3, illegal angle +2, illegal distance +2, GS > 500 ft +2 / > 300 ft +1; then
-`0 demerits & |GS| ≤ 100 ⇒ A`, `0 ⇒ B`, `1 ⇒ C`, `2 ⇒ D`, else `F`. `BuildReport` aggregates per-runway stats
+`ApproachEvaluator.ComputeGrade`): forced +3, illegal angle +2, illegal distance +2, GS at the FAF > 500 ft +2 / > 300 ft +1; then
+`0 demerits & |GS| ≤ 100 ⇒ A`, `0 ⇒ B`, `1 ⇒ C`, `2 ⇒ D`, else `F`. An approach with no FAF sample gets no letter grade: `ComputeGrade` returns `ApproachEvaluator.NoGrade` ("n/a"), the report's Grade column shows it with the approach's other columns, and the overall grade averages only the graded approaches ("N/A" when none is). The landing broadcast reads "Landed Rwy 29R — Grade: A (GS -20ft below at the FAF)", or "Grade: n/a (GS n/a)" without a sample; `RecordLanding` copies the landing score's FAF sample onto the stored score, since after a snapshot restore the landing score is a fresh instance, so the report grades what the landing line printed. `BuildReport` aggregates per-runway stats
 (arrival rate, avg time between landings, min separation) and an overall grade.
 
 ## Construction call-sites

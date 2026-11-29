@@ -897,6 +897,7 @@ public sealed class FinalApproachPhase : Phase
         }
 
         CheckInterceptDistance(ctx, distNm);
+        SampleGlideslopeAtFaf(ctx, distNm);
 
         // Visual-alignment ramp: blend the lateral guidance reference (cross-track course
         // AND anchor) from the published FAC toward the runway centerline as the aircraft
@@ -1672,9 +1673,9 @@ public sealed class FinalApproachPhase : Phase
         // Aircraft is established on the localizer — check distance
         _interceptChecked = true;
 
-        // Use the capture distance (when InterceptCoursePhase recorded it) for distance-based
-        // checks. The capture moment is when the aircraft actually turned onto the localizer;
-        // FinalApproachPhase's stricter establishment criteria fire later, closer in.
+        // The capture distance InterceptCoursePhase recorded on a vector is where the aircraft turned onto the localizer;
+        // with none (published legs, a held clearance flown as the route, a direct-to) the establishment distance is
+        // recorded in its place, for the report only: IsInterceptDistanceLegal does not judge it.
         double captureDistNm = ctx.Aircraft.Phases?.ActiveApproach?.InterceptCaptureDistanceNm ?? distNm;
 
         // 7110.65 §5-9-1/§5-9-2 govern vectors to the final approach course of an *instrument*
@@ -1700,9 +1701,8 @@ public sealed class FinalApproachPhase : Phase
         double interceptAngle =
             ctx.Aircraft.Phases?.ActiveApproach?.InterceptCaptureAngleDeg ?? ctx.Aircraft.TrueHeading.AbsAngleTo(_finalApproachCourse);
 
-        // Distance legality is checked at capture time (InterceptCoursePhase.Capture),
-        // but recorded on the score for the approach report.
-        bool isDistanceLegal = notVectoredToFac || captureDistNm >= minIntercept;
+        // The distance is judged on a vectored capture only; the score records it either way.
+        bool isDistanceLegal = IsInterceptDistanceLegal(notVectoredToFac, interceptClearance, minIntercept);
 
         // TBL 5-9-1: max intercept angle depends on distance to approach gate and on category.
         // Approach gate = minIntercept - 2nm (the 2nm padding is from gate to min intercept)
@@ -1755,6 +1755,46 @@ public sealed class FinalApproachPhase : Phase
 
         ctx.Aircraft.ActiveApproachScore = score;
         ctx.Aircraft.PendingApproachScores.Add(score);
+    }
+
+    /// <summary>
+    /// 7110.65 §5-9-1's minimum intercept distance binds an aircraft vectored onto the final approach course, so it is judged
+    /// only on a capture InterceptCoursePhase recorded (only a vector installs that phase: PTAC, the implied PTAC of a CAPP on
+    /// a heading, JFAC/JLOC). A final reached by the published legs, a held clearance flown as the route or a direct-to has no
+    /// capture and is not scored for the distance.
+    /// </summary>
+    private static bool IsInterceptDistanceLegal(bool notVectoredToFac, ApproachClearance? clearance, double minInterceptNm) =>
+        notVectoredToFac || (clearance?.InterceptCaptureDistanceNm is not { } vectoredCaptureNm) || (vectoredCaptureNm >= minInterceptNm);
+
+    /// <summary>
+    /// Records the approach grade's glideslope offset (<see cref="ApproachScore.GlideSlopeDeviationAtFafFt"/>) on the first tick
+    /// the established aircraft is inside the final approach fix: <see cref="FinalApproachFix.IsInsidePublishedFaf"/>, the
+    /// runway's table FAF (on a visual too) or five miles without one. An aircraft established inside the FAF is sampled on its
+    /// establishment tick. The latch is the score's own field, so it survives a resume (<see cref="SkipInterceptCheck"/>), a
+    /// phase rebuild and a snapshot. Only an established phase samples (its own establishment check done, or a resume copy of
+    /// one), so a score left by an approach broken off outside the FAF is not sampled by a later final that has not
+    /// established; a landed score is no longer the active one.
+    /// </summary>
+    private void SampleGlideslopeAtFaf(PhaseContext ctx, double distNm)
+    {
+        if (
+            (!_interceptChecked && !SkipInterceptCheck)
+            || (ctx.Aircraft.ActiveApproachScore is not { GlideSlopeDeviationAtFafFt: null } score)
+            || (ctx.Runway is not { } runway)
+            || !score.RunwayId.Equals(runway.Designator, StringComparison.Ordinal)
+            || !FinalApproachFix.IsInsidePublishedFaf(ctx.Aircraft, runway, ctx.GroundLayout)
+        )
+        {
+            return;
+        }
+
+        double gsAltitude = GlideSlopeGeometry.AltitudeAtDistance(
+            distNm,
+            _thresholdElevation,
+            CategoryPerformance.WheelCrossingHeightFt(ctx.Category),
+            _gsAngleDeg
+        );
+        score.GlideSlopeDeviationAtFafFt = ctx.Aircraft.Altitude - gsAltitude;
     }
 
     private static bool HasLandingClearance(PhaseContext ctx)

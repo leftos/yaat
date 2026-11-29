@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Tests;
@@ -72,6 +74,7 @@ public class ActiveApproachScoreSnapshotTests
             InterceptDistanceNm = 8.2,
             MinInterceptDistanceNm = 7.9,
             GlideSlopeDeviationFt = 145.0,
+            GlideSlopeDeviationAtFafFt = -20.0,
             SpeedAtInterceptKts = 165.0,
             WasForced = true,
             IsPatternTraffic = true,
@@ -95,6 +98,7 @@ public class ActiveApproachScoreSnapshotTests
         Assert.Equal(score.InterceptDistanceNm, restored.InterceptDistanceNm);
         Assert.Equal(score.MinInterceptDistanceNm, restored.MinInterceptDistanceNm);
         Assert.Equal(score.GlideSlopeDeviationFt, restored.GlideSlopeDeviationFt);
+        Assert.Equal(score.GlideSlopeDeviationAtFafFt, restored.GlideSlopeDeviationAtFafFt);
         Assert.Equal(score.SpeedAtInterceptKts, restored.SpeedAtInterceptKts);
         Assert.Equal(score.WasForced, restored.WasForced);
         Assert.Equal(score.IsPatternTraffic, restored.IsPatternTraffic);
@@ -105,6 +109,46 @@ public class ActiveApproachScoreSnapshotTests
         Assert.Equal(score.LandedAtSeconds, restored.LandedAtSeconds);
         Assert.Equal(score.EstablishedLat, restored.EstablishedLat);
         Assert.Equal(score.EstablishedLon, restored.EstablishedLon);
+    }
+
+    [Fact]
+    public void ApproachScore_NoFafSample_RoundTripsAsNull()
+    {
+        var score = new ApproachScore
+        {
+            Callsign = "AAL987",
+            AircraftType = "A320",
+            ApproachId = "I28L",
+            RunwayId = "28L",
+            AirportCode = "OAK",
+            GlideSlopeDeviationFt = -1300.0,
+        };
+
+        ApproachScoreDto dto = score.ToSnapshot();
+        var restored = ApproachScore.FromSnapshot(dto);
+
+        Assert.Null(dto.GlideSlopeDeviationAtFafFt);
+        Assert.Null(restored.GlideSlopeDeviationAtFafFt);
+    }
+
+    [Fact]
+    public void ApproachScoreDto_LeavesOutAnUnsampledFafDeviation()
+    {
+        var score = new ApproachScore
+        {
+            Callsign = "AAL987",
+            AircraftType = "A320",
+            ApproachId = "I28L",
+            RunwayId = "28L",
+            AirportCode = "OAK",
+        };
+
+        string unsampled = JsonSerializer.Serialize(score.ToSnapshot(), RecordingJsonOptions.Default);
+        score.GlideSlopeDeviationAtFafFt = -20.0;
+        string sampled = JsonSerializer.Serialize(score.ToSnapshot(), RecordingJsonOptions.Default);
+
+        Assert.DoesNotContain("GlideSlopeDeviationAtFafFt", unsampled, StringComparison.Ordinal);
+        Assert.Contains("\"GlideSlopeDeviationAtFafFt\":-20", sampled, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -3,7 +3,7 @@ using Yaat.Sim.Simulation.Snapshots;
 namespace Yaat.Sim.Phases;
 
 /// <summary>
-/// Captures approach quality metrics at localizer establishment and landing.
+/// Captures approach quality metrics at localizer establishment, the glideslope offset at the final approach fix, and landing.
 /// Created in FinalApproachPhase when the aircraft is established on the localizer;
 /// stamped with landing time in PhaseRunner when the landing phase completes.
 /// </summary>
@@ -21,6 +21,13 @@ public sealed class ApproachScore
     public double InterceptDistanceNm { get; set; }
     public double MinInterceptDistanceNm { get; set; }
     public double GlideSlopeDeviationFt { get; set; }
+
+    /// <summary>
+    /// The glideslope offset (ft, + above) on the first tick the aircraft was inside the final approach fix while established
+    /// (on a visual, at the FAF's distance; a runway with no published FAF, five miles). The grade reads it; null when the
+    /// approach never reached the FAF, which grades no glideslope term.
+    /// </summary>
+    public double? GlideSlopeDeviationAtFafFt { get; set; }
     public double SpeedAtInterceptKts { get; set; }
     public bool WasForced { get; set; }
     public bool IsPatternTraffic { get; set; }
@@ -50,6 +57,7 @@ public sealed class ApproachScore
             InterceptDistanceNm = InterceptDistanceNm,
             MinInterceptDistanceNm = MinInterceptDistanceNm,
             GlideSlopeDeviationFt = GlideSlopeDeviationFt,
+            GlideSlopeDeviationAtFafFt = GlideSlopeDeviationAtFafFt,
             SpeedAtInterceptKts = SpeedAtInterceptKts,
             WasForced = WasForced,
             IsPatternTraffic = IsPatternTraffic,
@@ -74,6 +82,7 @@ public sealed class ApproachScore
             InterceptDistanceNm = dto.InterceptDistanceNm,
             MinInterceptDistanceNm = dto.MinInterceptDistanceNm,
             GlideSlopeDeviationFt = dto.GlideSlopeDeviationFt,
+            GlideSlopeDeviationAtFafFt = dto.GlideSlopeDeviationAtFafFt,
             SpeedAtInterceptKts = dto.SpeedAtInterceptKts,
             WasForced = dto.WasForced,
             IsPatternTraffic = dto.IsPatternTraffic,

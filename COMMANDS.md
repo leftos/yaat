@@ -1791,7 +1791,7 @@ The leg keywords are the same whether arming or cancelling — `BASE`, `FINAL`, 
 
 **Aircraft size affects detection range:** Larger aircraft are visible from farther away. A Super (A388) can be spotted at up to 15nm, while a Small (C172) is only visible at about 3nm. Detection range scales with the target aircraft's FAA wake turbulence group.
 
-**Approach scoring:** When an aircraft completes an approach, the terminal shows an approach report evaluating the quality of the approach setup. Scored criteria include intercept angle, glideslope interception altitude, final approach speed, and stabilization. **Scenario > Approach Report** opens a summary window showing all approach reports from the current session.
+**Approach scoring:** When an aircraft completes an approach, the terminal shows an approach report evaluating the quality of the approach setup. Scored criteria include intercept angle, the minimum intercept distance (only for an aircraft vectored onto the final approach course; a final reached through the published procedure or a direct-to records the distance but is not graded on it), the glideslope deviation as the aircraft crosses the final approach fix (on a visual, at the FAF's distance), final approach speed, and stabilization. The report's "GS @ FAF" column shows that deviation. An approach that never reached the FAF has no glideslope sample and gets no letter grade: its Grade and "GS @ FAF" read "n/a", the landing line reads "Grade: n/a (GS n/a)", and the overall grade leaves it out. **Scenario > Approach Report** opens a summary window showing all approach reports from the current session.
 
 ### Direct To (DCT)
 

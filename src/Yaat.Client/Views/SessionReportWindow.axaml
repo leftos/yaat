@@ -214,8 +214,8 @@
               />
               <DataGridTextColumn
                 x:DataType="svc:ApproachScoreDto"
-                Header="GS Dev"
-                Binding="{Binding GlideSlopeDeviationFt, StringFormat={}{0:+0;-0;0}}"
+                Header="GS @ FAF"
+                Binding="{Binding GlideSlopeDeviationAtFafFt, StringFormat={}{0:+0;-0;0}, TargetNullValue=n/a}"
                 Width="90"
                 IsReadOnly="True"
               />

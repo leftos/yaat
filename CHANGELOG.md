@@ -14,6 +14,8 @@
 
 - A visual approach cleared after a heading (`FH 260, CVA 29R`) holds that heading and turns onto final where it meets the centerline, instead of entering the pattern.
 - CAPP and JAPP judge the procedure turn and the straight-in limit from the assigned heading when it meets the final approach course.
+- The approach grade measures the glideslope as the aircraft crosses the final approach fix; an approach that never reaches it shows "n/a" instead of a letter.
+- An approach flown on the published procedure, a held clearance or a direct-to is no longer marked down for the minimum intercept distance.
 - A delayed visual approach clearance the pilot would refuse (field or traffic not in sight) is refused when you issue it, with the pilot's "unable", not "Pilot complying" and a later warning.
 - The audible alert on pilot transmissions is now the SAY sound in Settings › Terminal › Sounds, on by default.
 - Under HFR, the first due runway departure spawns on time, held at its hold-short, and HFROFF keeps the scenario's spacing instead of bunching them.

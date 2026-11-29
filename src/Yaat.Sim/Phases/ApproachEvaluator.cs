@@ -9,6 +9,9 @@ namespace Yaat.Sim.Phases;
 /// </summary>
 public sealed class ApproachEvaluator
 {
+    /// <summary>The grade of an approach that never reached the final approach fix: it has no glideslope sample to grade.</summary>
+    public const string NoGrade = "n/a";
+
     private readonly List<StoredApproach> _stored = [];
 
     // --- Public API ---
@@ -38,6 +41,9 @@ public sealed class ApproachEvaluator
         }
 
         stored.Score.LandedAtSeconds = score.LandedAtSeconds;
+
+        // After a snapshot restore the landing score is a fresh instance; the grade reads the sample the landing line printed.
+        stored.Score.GlideSlopeDeviationAtFafFt = score.GlideSlopeDeviationAtFafFt;
         stored.Grade = ComputeGrade(stored.Score);
     }
 
@@ -70,15 +76,14 @@ public sealed class ApproachEvaluator
 
     /// <summary>
     /// Formats a one-line landing broadcast suitable for the terminal panel.
-    /// Example: "Landed Rwy 28R — Grade: B (GS +180ft above)"
+    /// Example: "Landed Rwy 28R — Grade: B (GS +180ft above at the FAF)", or "Grade: n/a (GS n/a)" for an approach that never
+    /// reached the FAF.
     /// </summary>
     public static string FormatLandingBroadcast(ApproachScore score)
     {
         string grade = ComputeGrade(score);
-        string gsSign = score.GlideSlopeDeviationFt >= 0 ? "+" : "";
-        string gsDetail = $"GS {gsSign}{score.GlideSlopeDeviationFt:F0}ft";
-        string side = score.GlideSlopeDeviationFt >= 0 ? "above" : "below";
-        return $"Landed Rwy {RunwayIdentifier.ToDisplayDesignator(score.RunwayId)} — Grade: {grade} ({gsDetail} {side})";
+        string gsDetail = score.GlideSlopeDeviationAtFafFt is { } gs ? $"GS {gs:+0;-0;0}ft {(gs >= 0 ? "above" : "below")} at the FAF" : "GS n/a";
+        return $"Landed Rwy {RunwayIdentifier.ToDisplayDesignator(score.RunwayId)} — Grade: {grade} ({gsDetail})";
     }
 
     /// <summary>Clears all stored scores. Called on scenario unload.</summary>
@@ -88,6 +93,8 @@ public sealed class ApproachEvaluator
 
     /// <summary>
     /// Demerit-based grading rubric:
+    /// The GS term is the offset at the final approach fix (<see cref="ApproachScore.GlideSlopeDeviationAtFafFt"/>); an
+    /// approach that never reached the FAF has none and gets no letter grade (<see cref="NoGrade"/>).
     /// A — all legal, GS within ±100 ft, not forced
     /// B — all legal, GS within ±300 ft
     /// C — one minor violation (angle near limit, or GS 300–500 ft off)
@@ -96,33 +103,13 @@ public sealed class ApproachEvaluator
     /// </summary>
     public static string ComputeGrade(ApproachScore score)
     {
-        int demerits = 0;
-
-        if (score.WasForced)
+        if (score.GlideSlopeDeviationAtFafFt is not { } gsAtFafFt)
         {
-            demerits += 3;
+            return NoGrade;
         }
 
-        if (!score.IsInterceptAngleLegal)
-        {
-            demerits += 2;
-        }
-
-        if (!score.IsInterceptDistanceLegal)
-        {
-            demerits += 2;
-        }
-
-        double absGs = Math.Abs(score.GlideSlopeDeviationFt);
-        if (absGs > 500)
-        {
-            demerits += 2;
-        }
-        else if (absGs > 300)
-        {
-            demerits += 1;
-        }
-
+        double absGs = Math.Abs(gsAtFafFt);
+        int demerits = InterceptDemerits(score) + GlideslopeDemerits(absGs);
         return demerits switch
         {
             0 when absGs <= 100 => "A",
@@ -132,6 +119,16 @@ public sealed class ApproachEvaluator
             _ => "F",
         };
     }
+
+    /// <summary>Forced +3, illegal angle +2, illegal distance +2.</summary>
+    private static int InterceptDemerits(ApproachScore score) =>
+        (score.WasForced ? 3 : 0) + (score.IsInterceptAngleLegal ? 0 : 2) + (score.IsInterceptDistanceLegal ? 0 : 2);
+
+    /// <summary>GS more than 500 ft off +2, more than 300 ft +1.</summary>
+    private static int GlideslopeDemerits(double absGsFt) =>
+        (absGsFt > 500) ? 2
+        : (absGsFt > 300) ? 1
+        : 0;
 
     // --- Private helpers ---
 
@@ -268,7 +265,14 @@ public sealed class ApproachEvaluator
                 _ => 0,
             };
 
-        double avg = approaches.Average(a => GradeValue(a.Grade));
+        // An approach with no letter grade (it never reached the FAF) is left out of the average.
+        List<ScoredApproach> graded = [.. approaches.Where(a => a.Grade != NoGrade)];
+        if (graded.Count == 0)
+        {
+            return "N/A";
+        }
+
+        double avg = graded.Average(a => GradeValue(a.Grade));
 
         return avg switch
         {

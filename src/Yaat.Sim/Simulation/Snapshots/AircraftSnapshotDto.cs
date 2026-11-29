@@ -548,6 +548,10 @@ public sealed class ApproachScoreDto
     public double InterceptDistanceNm { get; init; }
     public double MinInterceptDistanceNm { get; init; }
     public double GlideSlopeDeviationFt { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? GlideSlopeDeviationAtFafFt { get; init; }
+
     public double SpeedAtInterceptKts { get; init; }
     public bool WasForced { get; init; }
     public bool IsPatternTraffic { get; init; }

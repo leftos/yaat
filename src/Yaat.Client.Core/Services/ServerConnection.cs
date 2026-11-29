@@ -2498,7 +2498,8 @@ public record ApproachScoreDto(
     string Grade,
     double EstablishedAtSeconds,
     double? LandedAtSeconds,
-    double? SeparationNm
+    double? SeparationNm,
+    double? GlideSlopeDeviationAtFafFt
 );
 
 public record RunwayStatsDto(
