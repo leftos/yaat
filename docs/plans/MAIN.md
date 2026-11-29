@@ -13,7 +13,7 @@
 - [ ] YAAT-3089 Search and replace: route-check the flight-plan route, not only the nav path
 - [ ] YAAT-3084 N-number finder: include US territory ZIP centroids (PR, VI, GU, MP, AS)
 
-### M4 Airport editor (8/14 done)
+### M4 Airport editor (9/14 done)
 - [ ] YAAT-2517 YAATEdit M4.5: Live graph validation (sub-issue of YAAT-1989) · release vNext
 - [ ] YAAT-2518 YAATEdit M4.6: Gate tags, movement areas and save (sub-issue of YAAT-1989) · release vNext
 - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor (sub-issue of YAAT-1989) · release vNext
@@ -25,7 +25,6 @@
     - [ ] YAAT-2952 Merge window: one public field-label and section table from Yaat.Sim
   - [ ] YAAT-2517 YAATEdit M4.5: Live graph validation · release vNext
   - [ ] YAAT-2518 YAATEdit M4.6: Gate tags, movement areas and save · release vNext
-    - [ ] YAAT-3130 YAATEdit M4.6b: Sidecar checkout setting, sidecar writer and movement-area marks · release vNext
     - [ ] YAAT-3131 YAATEdit M4.6c: Gate tags (airlines and size) for parking areas · release vNext
   - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor · release vNext
   - [ ] YAAT-2671 Merge feat/yaatedit to main (#1392) · release vNext
@@ -51,9 +50,9 @@
   - [ ] YAAT-2966 Route composer: let the author select and delete a saved point that no longer resolves
   - [ ] YAAT-2973 Scenario Editor: author the scenario sidecar (active runways, student lowest position) · release vNext
   - [ ] YAAT-2974 YAATEdit: flight strip editor in the Scenario Editor (upstream strip editor port) · release vNext
-    - [ ] YAAT-2978 YAATEdit strip editor C3: half-strips (HSC, HSA, HSM, HSO, HSS, HSD) · release vNext
     - [ ] YAAT-2979 YAATEdit strip editor C4: prepopulate from the flight plan or DA preset, and strip commands found in other presets · release vNext
     - [ ] YAAT-3087 Carry flight-strip entries along when a scenario aircraft's callsign is renamed
+    - [ ] YAAT-3148 Flight Strip Editor: the full-strip Move slot tooltip says 1 = top
   - [ ] YAAT-2984 Scenario merge: let the picker load end when its UI post never runs
   - [ ] YAAT-2988 Spawn planner: a control point dragged to the graph's edge shows a long decimal in its time box
   - [ ] YAAT-2989 Scenario browser: the notices heading calls an import's informational notes problems
@@ -73,6 +72,7 @@
   - [ ] YAAT-3021 Scenario Editor unknown-type warning ignores the engine's sibling-type fallback
   - [ ] YAAT-3082 Aircraft tab: undoing a multi-aircraft Remove does not reselect the restored aircraft
   - [ ] YAAT-3083 Route composer: decide whether an FRD may anchor on a TACAN-only station
+  - [ ] YAAT-3150 Split FlightStripControl.OnHalfCellLostFocus under the complexity limit
 - [ ] YAAT-2788 Scenario Editor: Save over an imported copy asks "before closing it?" · release vNext
 - [ ] YAAT-2961 Scenario Editor: a resync overwrites the Export all result after the close question
 
@@ -445,7 +445,7 @@
 
 ## Runway exits and landing rollout
 
-### 1 Defects (13/37 done)
+### 1 Defects (13/38 done)
 - [ ] YAAT-353 Stop a landed aircraft re-accelerating on the exit route before the hold-bar stop (C172 OAK 28R H: +1 kt)
 - [ ] YAAT-364 C172 exiting OAK 28R at H stops with its tail 0.7 ft short of clearing the bar
 - [ ] YAAT-365 Check RunwayExitPhase's exit-preference reference compares survive a restore
@@ -468,6 +468,7 @@
 - [ ] YAAT-1901 Let the runway-exit 'no exit found' warnings fire: they share a timer the trace log resets
 - [ ] YAAT-1941 Keep a helicopter's landing phase when LAHSO declines for it
 - [ ] YAAT-1979 After a LAHSO hold, the runway exit drops a TAXI stored on a forced rollout instead of joining it
+- [ ] YAAT-3158 No flare: touchdowns at 640-670 fpm
 
 ### 2 Refinements and rulings (3/23 done)
 - [ ] YAAT-1302 Bring a runway exit's tail-clear arrival to one sub-tick of braking before CompleteExit
@@ -947,7 +948,7 @@
 
 ## Speed control and performance limits
 
-### 1 Defects (19/57 done)
+### 1 Defects (19/58 done)
 - [ ] YAAT-188 Cap descent by angle in UpdateDescentPlanning
 - [ ] YAAT-190 Use one snap tolerance in FlightPhysics.BoundsCorrectionTarget
 - [ ] YAAT-853 Refuse a rolling takeoff to a Super or heavy that has no aircraft profile (A388, A225, IL76, KC10)
@@ -984,6 +985,7 @@
 - [ ] YAAT-1917 Correct the C680 performance profile and source per-type Mmo for business jets on the BZJT class figure
 - [ ] YAAT-1918 Apply a speed revert that holds only RevertAssignedSpeed when its fix is sequenced
 - [ ] YAAT-2365 DEPART drops route fixes without applying their pending speed reverts
+- [ ] YAAT-3153 Approaches slow late and abruptly on the 3° path (about 2 kt/s near 1,000 ft AGL)
 
 ### 2 Refinements and rulings (6/26 done)
 - [ ] YAAT-189 Model 14 CFR 91.117(b) 200 kt near Class C/D airports
@@ -1099,7 +1101,7 @@
 
 ## Approaches and holds
 
-### 1 Defects (8/37 done)
+### 1 Defects (8/40 done)
 - [ ] YAAT-48 Check the SFO I28L MAP/DA (65 ft) against CIFP
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
 - [ ] YAAT-134 Procedure-turn leftovers: HOLDP magnetic course, LOC declination, navaid key
@@ -1127,8 +1129,11 @@
 - [ ] YAAT-3138 CAPP direct to the FAF never reaches final
 - [ ] YAAT-3142 Grade a sidestepped approach at the new runway's FAF
 - [ ] YAAT-3144 A repeated visual clearance under a pilot reaction delay still drops pending WAITs
+- [ ] YAAT-3151 RFIS never resolves with the field below or abeam the aircraft (forward-hemisphere only)
+- [ ] YAAT-3152 A CVA after FH drops the assigned heading instead of holding it to the turn point
+- [ ] YAAT-3155 A jet on a crosswind CVA descends to 500 ft AGL on the downwind side, far off course
 
-### 2 Refinements and rulings (1/18 done)
+### 2 Refinements and rulings (3/18 done)
 - [ ] YAAT-193 Add the HOLDP EFC argument and release path
 - [ ] YAAT-913 Read charted enroute holds from CIFP
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
@@ -1138,13 +1143,11 @@
 - [ ] YAAT-1145 Clear circling approaches (CAPP VOR-A) instead of refusing them
 - [ ] YAAT-1898 Decide how fast a captured aircraft below the glidepath recovers to it
 - [ ] YAAT-1903 Go around when a captured final stays well below the glidepath
-- [ ] YAAT-3111 Accept an approach clearance with an intercept over 30° and warn, instead of silently capturing or busting · release vNext
 - [ ] YAAT-3128 Recheck a standing field-in-sight report when a visual is cleared, and void it on a missed approach
 - [ ] YAAT-3133 Treat a vector that meets the visual final inside 1-2 nm as unusable for the join
 - [ ] YAAT-3139 Model the 5-9-1 intercept-distance exceptions in approach scoring
-- [ ] YAAT-3141 Grade an ILS intercept above the glideslope alongside the FAF glideslope check · release vNext
 
-### 3 Hygiene and tests (0/8 done)
+### 3 Hygiene and tests (1/8 done)
 - [ ] YAAT-147 Give ApproachGateDatabase a scoped override; fix the XRWY refusal wording
 - [ ] YAAT-149 Test a published FAF inside 5 NM in FinalApproachFix.IsInside
 - [ ] YAAT-841 Tidy the visual-approach and towered-airport code paths after YAAT-828
@@ -1152,16 +1155,20 @@
 - [ ] YAAT-2307 Split InterceptCoursePhase.OnTick under the 100-line limit
 - [ ] YAAT-2389 Split ApproachCommandHandler.SelectBestTransition under the 100-line limit
 - [ ] YAAT-3127 Check KOAK 28R's runway length in the test navdata and align ScenarioRunwaySignals with towered CVA
-- [ ] YAAT-3143 Test CVA from a variety of positions around a field and judge each approach flown · release vNext
 
 ### No milestone
 - [ ] YAAT-2362 HOLDP to a fix on the route: keep the route and compute the entry at the fix
 - [ ] YAAT-2423 Take a fly-by turn's inbound leg bearing from the leg, not the aircraft's live position
 - [ ] YAAT-2424 Stop a localizer intercept steepening to about 40 degrees just after capture
+- [ ] YAAT-3145 Show the judged intercept angle in the Session Report beside the course angle
+- [ ] YAAT-3146 Check the CVA suite for a climb before the gate and a low turn far off course
+- [ ] YAAT-3147 Keep VerticalSpeed current while ApproachNavigationPhase and LandingPhase move the altitude
+- [ ] YAAT-3163 Clear an approach clearance's capture fields when the clearance is flown again by its published legs
+- [ ] YAAT-3164 Split InterceptCoursePhase.Capture under the complexity limit
 
 ## Traffic pattern and airborne FOLLOW
 
-### 1 Defects (16/45 done)
+### 1 Defects (16/50 done)
 - [ ] YAAT-254 Visual follower behind a heavier lead lands beyond its touchdown point
 - [ ] YAAT-257 A follower whose lead has landed joins final instead of re-entering the pattern
 - [ ] YAAT-1334 Check N342T's 28L touch-and-go touchdown point near the pavement end (#1357 bundle)
@@ -1191,6 +1198,11 @@
 - [ ] YAAT-2793 FOLLOW fall-in keeps steering toward the lead's track after crossing it before it is established
 - [ ] YAAT-2794 LeadPathTrail.Project jumps to an older segment when the lead's path loops back near the follower
 - [ ] YAAT-2795 Measure whether teardrop re-entry targets loop under YAAT-2779's fly-over rule
+- [ ] YAAT-3154 No turn lead onto final: aircraft overshoot the centerline from a base or downwind
+- [ ] YAAT-3156 A single on downwind reaches the 300 ft gate still in its final turn
+- [ ] YAAT-3157 PatternEntry S-turns in to a standard downwind offset from a wide downwind
+- [ ] YAAT-3159 A CVA FOLLOW lands with the lead still on the runway instead of going around
+- [ ] YAAT-3160 A light single following a heavy lands short of the heavy's touchdown point
 
 ### 2 Refinements and rulings (7/22 done)
 - [ ] YAAT-1043 Name the pattern side in the unarmed midfield-downwind reminder
@@ -1263,6 +1275,7 @@
 
 ### No milestone
 - [ ] YAAT-3002 Command input and ADD preview show a typed FRD off a VOR without DME as valid until send
+- [ ] YAAT-3162 Map ARINC altitude codes G, H, I and J to their own CIFP restriction kinds
 
 ## Pilot readbacks and phraseology
 
@@ -1577,6 +1590,7 @@
 - [ ] YAAT-2762 Verify the student leader-direction sync on the YAAT Scope's STARS and ERAM templates
 - [ ] YAAT-3012 Command suggestions throw before navdata loads: honour CommandInputController.NavDbReady
 - [ ] YAAT-3103 Split CommandInputController.ParseCommandInput and UpdateSuggestions under the function-size limit
+- [ ] YAAT-3161 Plan STARS and ERAM hot keys in the Radar view (End for MIN and the rest of the vNAS command reference) · release vNext+1
 
 ## Client-driver MCP and automation pipe
 
@@ -1646,7 +1660,7 @@
 
 ## Test infrastructure and CI
 
-### 1 Defects (32/44 done)
+### 1 Defects (32/45 done)
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
 - [ ] YAAT-1277 Find the test-host crash (signal 11) in Yaat.Sim.Tests on the Mac builder
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
@@ -1659,6 +1673,7 @@
 - [ ] YAAT-2677 Point Yaat.Sim.Tests at a temp app-data folder so no test writes the real %LOCALAPPDATA%/yaat
 - [ ] YAAT-2713 Ship the OpenFlights ODbL licence text in every package, as the font licences are
 - [ ] YAAT-2967 UI tests hang when a MessageBox.Avalonia box shows a blank line under the headless platform
+- [ ] YAAT-3165 Replace the process-wide fake NavigationDatabase installs in Yaat.Client.Tests with ScopedOverride
 
 ### 2 Refinements and rulings (3/7 done)
 - [ ] YAAT-985 Run the desktop-gated UI tests the routed builder skips before a landing counts as green
