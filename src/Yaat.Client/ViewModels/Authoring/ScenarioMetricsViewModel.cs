@@ -26,8 +26,8 @@ public sealed partial class ScenarioMetricsViewModel : ObservableObject, IDispos
     /// <summary>The text an hourly-rate row shows when its aircraft share one effective time.</summary>
     public const string NoSpanText = "(no span)";
 
-    /// <summary>The hourly-rate card's subtitle: departures are timed by spawn delay plus taxi time.</summary>
-    public const string Subtitle = "(departures by spawn + taxi time)";
+    /// <summary>The window's subtitle: departures are timed by taxi time when set, else by spawn delay.</summary>
+    public const string Subtitle = "(departures by taxi time when set)";
 
     private readonly ScenarioEditSession _session;
     private readonly UserPreferences _preferences;

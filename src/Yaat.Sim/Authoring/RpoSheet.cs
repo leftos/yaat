@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Yaat.Sim.Authoring.Gates;
 using Yaat.Sim.Scenarios;
 
 namespace Yaat.Sim.Authoring;
@@ -71,7 +70,7 @@ public static class RpoSheet
         [
             .. aircraft
                 .Where(ScenarioMetrics.IsDeparture)
-                .OrderBy(DepartureTimeOf)
+                .OrderBy(ScenarioMetrics.DepartureTime)
                 .ThenBy(a => a.AircraftId, StringComparer.Ordinal)
                 .Select(a => RowOf(a, departure: true)),
         ];
@@ -86,7 +85,7 @@ public static class RpoSheet
 
     private static RpoAircraftRow RowOf(ScenarioAircraft aircraft, bool departure) =>
         new(
-            TimeText(departure ? DepartureTimeOf(aircraft) : aircraft.SpawnDelay),
+            TimeText(departure ? ScenarioMetrics.DepartureTime(aircraft) : aircraft.SpawnDelay),
             aircraft.AircraftId,
             aircraft.AircraftType,
             departure ? DepartureParking(aircraft) : ArrivalParking(aircraft),
@@ -106,10 +105,6 @@ public static class RpoSheet
             arrivals,
             departures
         );
-
-    /// <summary>A departure's time: its taxi seconds when it has a whole, positive one, else its spawn delay.</summary>
-    private static int DepartureTimeOf(ScenarioAircraft aircraft) =>
-        (GateRanking.TaxiSecondsOf(aircraft) is > 0 and int taxiSeconds) ? taxiSeconds : aircraft.SpawnDelay;
 
     /// <summary>
     /// The HHMMSS text of a second count: hours zero-padded to at least two digits, minutes and seconds to two, with no

@@ -31,7 +31,7 @@
         <!-- Bounds are ScenarioMetrics.MinimumIntervalMinutes (1) and MaximumIntervalMinutes (120); an x:Static int cannot set NumericUpDown's decimal Minimum. -->
         <NumericUpDown x:Name="IntervalBox" Value="{Binding IntervalMinutes}" Minimum="1" Maximum="120" Increment="1" FormatString="0" Width="120" />
         <Button x:Name="CategoriesButton" Content="Categories…" Padding="8,3" />
-        <TextBlock Text="(departures by spawn + taxi time)" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" />
+        <TextBlock Text="(departures by taxi time when set)" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" />
       </StackPanel>
     </StackPanel>
     <ScrollViewer>

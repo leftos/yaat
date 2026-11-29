@@ -8,7 +8,7 @@ namespace Yaat.Sim.Tests.Authoring;
 /// <summary>
 /// <see cref="ScenarioMetrics"/> measures a scenario the way the Scenario Metrics window shows it: the summary counts, the
 /// count cards, the rate per interval by effective time, and the hourly rates with cumulative difficulty tiers. A
-/// departure is timed by its spawn delay plus its taxi time, everything else by its spawn delay.
+/// departure is timed by its taxi seconds when set, else by its spawn delay; everything else by its spawn delay alone.
 /// </summary>
 public class ScenarioMetricsTests
 {
@@ -42,20 +42,25 @@ public class ScenarioMetricsTests
     }
 
     [Fact]
-    public void Departure_IsTimedBySpawnPlusTaxi()
+    public void Departure_IsTimedByTaxiSecondsWhenSet()
     {
         ScenarioAircraft parking = Departure(60, null, 300);
-        ScenarioAircraft runway = Departure(120, null, null);
+        ScenarioAircraft runway = Departure(180, null, null);
         runway.StartingConditions.Type = StartingConditionKinds.OnRunway;
-        ScenarioAircraft negativeTaxi = Departure(180, null, -90);
+        ScenarioAircraft negativeTaxi = Departure(240, null, -90);
         negativeTaxi.StartingConditions.Type = StartingConditionKinds.OnRunway;
+        ScenarioAircraft zeroTaxi = Departure(360, null, 0);
+        ScenarioAircraft fractionalTaxi = WithTaxiElement(Departure(420, null, null), JsonSerializer.SerializeToElement(300.5));
         ScenarioAircraft arrivalWithTaxi = WithTaxi(Arrival(30, null), 600);
-        Scenario scenario = ScenarioOf(parking, runway, negativeTaxi, arrivalWithTaxi);
+        Scenario scenario = ScenarioOf(parking, runway, negativeTaxi, zeroTaxi, fractionalTaxi, arrivalWithTaxi);
 
         ScenarioMetricsResult result = ScenarioMetrics.Compute(scenario, 1);
 
-        Assert.Equal([0, 120, 180, 360], [.. result.IntervalRates.Select(bucket => bucket.StartSeconds)]);
-        Assert.Equal([1, 1, 1, 1], [.. result.IntervalRates.Select(bucket => bucket.Count)]);
+        // parking counts at its taxi time 300, not spawn 60 plus taxi; runway has none and counts at 180; a negative or a
+        // fractional taxi counts as none; a zero taxi counts at spawn 360; the arrival counts at its spawn 30, not its 600 s
+        // taxi time, which lands it in the first bucket with the 30.
+        Assert.Equal([0, 180, 240, 300, 360, 420], [.. result.IntervalRates.Select(bucket => bucket.StartSeconds)]);
+        Assert.Equal([1, 1, 1, 1, 1, 1], [.. result.IntervalRates.Select(bucket => bucket.Count)]);
     }
 
     [Fact]
@@ -338,12 +343,12 @@ public class ScenarioMetricsTests
         };
     }
 
-    private static ScenarioAircraft WithTaxi(ScenarioAircraft aircraft, int seconds)
+    private static ScenarioAircraft WithTaxi(ScenarioAircraft aircraft, int seconds) =>
+        WithTaxiElement(aircraft, JsonSerializer.SerializeToElement(seconds));
+
+    private static ScenarioAircraft WithTaxiElement(ScenarioAircraft aircraft, JsonElement seconds)
     {
-        aircraft.ExtensionData = new Dictionary<string, JsonElement>
-        {
-            [WorkingCopyExporter.AircraftTaxiSecondsKey] = JsonSerializer.SerializeToElement(seconds),
-        };
+        aircraft.ExtensionData = new Dictionary<string, JsonElement> { [WorkingCopyExporter.AircraftTaxiSecondsKey] = seconds };
         return aircraft;
     }
 

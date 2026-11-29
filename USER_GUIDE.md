@@ -2594,7 +2594,7 @@ The line on top gives the total aircraft, how many are in the air and how many a
 - **Rate Per Interval** counts the aircraft that spawn in each interval of the scenario, the interval being the **Interval (minutes)** box on top (1 to 120, default 5). Intervals with no aircraft are left out.
 - **Hourly Rate** gives aircraft per hour over the stretch the aircraft spawn in: overall, then departures and arrivals or overflights for each airport. A group whose aircraft all spawn at one moment has no span and shows its count with "(no span)" instead of a rate.
 - Where the aircraft of a row differ in difficulty, the row adds cumulative tiers: **Easy** counts the Easy aircraft, **Medium** the Easy and Medium ones, and **Hard** all three, each as its own hourly rate. A custom difficulty level is reported alone, and a blank one is in no tier.
-- A departure (a parking or on-runway start) is timed by its spawn delay plus its taxi seconds, as the line "(departures by spawn + taxi time)" says; every other aircraft is timed by its spawn delay alone.
+- A departure (a parking or on-runway start) is timed by its taxi seconds when they are over 0, else by its spawn delay, as the line "(departures by taxi time when set)" says; every other aircraft is timed by its spawn delay alone.
 
 **Categories...** opens a dialog with one box per card, checked while the card is shown, and **Show All**. The cards you hide stay hidden the next time the window opens. In **Tools > Settings > Session > Scenario Editor**, **Scenario metrics interval (minutes)** sets the interval the window opens with, and **Reset hidden metric cards** shows every card again once you press **Apply** or **OK**.
 

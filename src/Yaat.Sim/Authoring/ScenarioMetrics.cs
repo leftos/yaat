@@ -9,10 +9,10 @@ namespace Yaat.Sim.Authoring;
 /// scenario and nothing ticks.
 ///
 /// <para>A departure (a <see cref="StartingConditionKinds.Parking"/> or <see cref="StartingConditionKinds.OnRunway"/>
-/// start) is timed by its spawn delay plus its taxi time, <c>yaatTaxiSeconds</c>, read through the gate ranking's own
-/// rule; every other aircraft is timed by its spawn delay alone. The rate per interval buckets those effective times;
-/// the hourly rate is the group's aircraft divided by its span in hours, so a group whose aircraft all share one
-/// effective time has no rate.</para>
+/// start) is timed by its taxi seconds, <c>yaatTaxiSeconds</c>, when it has them, else by its spawn delay, through
+/// <see cref="DepartureTime"/>; every other aircraft is timed by its spawn delay alone. The rate per interval buckets
+/// those effective times; the hourly rate is the group's aircraft divided by its span in hours, so a group whose aircraft
+/// all share one effective time has no rate.</para>
 ///
 /// <para>The difficulty tiers roll in: Easy is the Easy aircraft, Medium the Easy and Medium ones, Hard all three, each
 /// as its own hourly rate, and each airport row carries them only when its aircraft span more than one distinct
@@ -128,12 +128,19 @@ public static class ScenarioMetrics
         || (string.Equals(aircraft.StartingConditions?.Type, StartingConditionKinds.OnRunway, StringComparison.Ordinal));
 
     /// <summary>
-    /// The effective time a metrics figure counts: a departure's spawn delay plus its taxi time, every other aircraft's
-    /// spawn delay alone. The taxi read is <see cref="GateRanking.TaxiSecondsOf"/>, the gate ranking's own, so the two
-    /// cannot drift apart.
+    /// The effective time a metrics figure counts: a departure's <see cref="DepartureTime"/>, every other aircraft's spawn
+    /// delay alone.
     /// </summary>
-    private static int EffectiveTime(ScenarioAircraft aircraft) =>
-        (IsDeparture(aircraft) ? aircraft.SpawnDelay + (GateRanking.TaxiSecondsOf(aircraft) ?? 0) : aircraft.SpawnDelay);
+    private static int EffectiveTime(ScenarioAircraft aircraft) => IsDeparture(aircraft) ? DepartureTime(aircraft) : aircraft.SpawnDelay;
+
+    /// <summary>
+    /// The time a departure counts at: its taxi seconds, <c>yaatTaxiSeconds</c>, when it has a whole, positive one, else its
+    /// spawn delay. The one rule for the metrics window and the RPO sheet; the taxi read is
+    /// <see cref="GateRanking.TaxiSecondsOf"/>, the gate ranking's own, so the stand window and the metrics cannot drift
+    /// apart.
+    /// </summary>
+    internal static int DepartureTime(ScenarioAircraft aircraft) =>
+        (GateRanking.TaxiSecondsOf(aircraft) is > 0 and int taxiSeconds) ? taxiSeconds : aircraft.SpawnDelay;
 
     /// <summary>The non-empty rate-per-interval buckets, ascending, each a start and end second and a count.</summary>
     private static IReadOnlyList<IntervalRateBucket> IntervalBuckets(IReadOnlyList<int> times, int intervalSeconds) =>
