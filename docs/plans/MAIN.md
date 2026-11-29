@@ -25,7 +25,7 @@
     - [ ] YAAT-2952 Merge window: one public field-label and section table from Yaat.Sim
   - [ ] YAAT-2517 YAATEdit M4.5: Live graph validation · release vNext
   - [ ] YAAT-2518 YAATEdit M4.6: Gate tags, movement areas and save · release vNext
-    - [ ] YAAT-3131 YAATEdit M4.6c: Gate tags (airlines and size) for parking areas · release vNext
+    - [/] YAAT-3131 YAATEdit M4.6c: Gate tags (airlines and size) for parking areas · release vNext
   - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor · release vNext
   - [ ] YAAT-2671 Merge feat/yaatedit to main (#1392) · release vNext
   - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON · release vNext
@@ -51,6 +51,10 @@
   - [ ] YAAT-2973 Scenario Editor: author the scenario sidecar (active runways, student lowest position) · release vNext
   - [ ] YAAT-2974 YAATEdit: flight strip editor in the Scenario Editor (upstream strip editor port) · release vNext
     - [ ] YAAT-2979 YAATEdit strip editor C4: prepopulate from the flight plan or DA preset, and strip commands found in other presets · release vNext
+      - [/] YAAT-3166 YAATEdit strip editor C4a: print source, DA preset and external-step times in Yaat.Sim · release vNext
+      - [ ] YAAT-3167 YAATEdit strip editor C4b: locked rows, print-source line and no-plan placeholders in the window · release vNext
+      - [ ] YAAT-3168 Strip editor checks: judge owned steps after a conditional external strip step
+      - [ ] YAAT-3169 Strip editor DA preview: follow an earlier FP/VP preset and an unknown AS position
     - [ ] YAAT-3087 Carry flight-strip entries along when a scenario aircraft's callsign is renamed
     - [ ] YAAT-3148 Flight Strip Editor: the full-strip Move slot tooltip says 1 = top
   - [ ] YAAT-2984 Scenario merge: let the picker load end when its UI post never runs
@@ -72,7 +76,6 @@
   - [ ] YAAT-3021 Scenario Editor unknown-type warning ignores the engine's sibling-type fallback
   - [ ] YAAT-3082 Aircraft tab: undoing a multi-aircraft Remove does not reselect the restored aircraft
   - [ ] YAAT-3083 Route composer: decide whether an FRD may anchor on a TACAN-only station
-  - [ ] YAAT-3150 Split FlightStripControl.OnHalfCellLostFocus under the complexity limit
 - [ ] YAAT-2788 Scenario Editor: Save over an imported copy asks "before closing it?" · release vNext
 - [ ] YAAT-2961 Scenario Editor: a resync overwrites the Export all result after the close question
 
@@ -894,7 +897,7 @@
 
 ## Command parser and queue
 
-### 1 Defects (7/29 done)
+### 1 Defects (7/30 done)
 - [ ] YAAT-1864 Command pipeline: with the pilot-reaction delay on, a fresh immediate command fails to supersede a pending triggered queue block (#420 sibling for conditionals, not just WAIT/BEHIND)
 - [ ] YAAT-52 Keep the line-up yaw rate when a command fires mid resumed rollout
 - [ ] YAAT-91 Close dry-run fidelity gaps: split re-parse fallback, FinalApproach DTO field
@@ -915,6 +918,7 @@
 - [ ] YAAT-2398 PRA 0 is refused as an invalid altitude instead of clearing the pilot-reported altitude
 - [ ] YAAT-2811 Fire a typed AS-prefixed WAIT coordination command (AS 1Z WAIT 5 RD PMRY) with its acting position
 - [ ] YAAT-3132 Hold a WAIT-led line that mixes coordination or TDLS verbs with other commands behind its wait
+- [ ] YAAT-3170 Inline WAIT with fractional seconds is read as AT {n}
 
 ### 2 Refinements and rulings (3/13 done)
 - [ ] YAAT-431 Decide whether a split queued block keeps its original dispatch's scripted provenance
@@ -1590,7 +1594,7 @@
 - [ ] YAAT-2762 Verify the student leader-direction sync on the YAAT Scope's STARS and ERAM templates
 - [ ] YAAT-3012 Command suggestions throw before navdata loads: honour CommandInputController.NavDbReady
 - [ ] YAAT-3103 Split CommandInputController.ParseCommandInput and UpdateSuggestions under the function-size limit
-- [ ] YAAT-3161 Plan STARS and ERAM hot keys in the Radar view (End for MIN and the rest of the vNAS command reference) · release vNext+1
+- [ ] YAAT-3161 Plan STARS and ERAM hot keys in the Radar view (End for MIN and the rest of the vNAS command reference) · release vNext
 
 ## Client-driver MCP and automation pipe
 
