@@ -57,7 +57,7 @@ public static class StripPresets
     {
         (string? route, FixResolutionContext context) = Parsing(aircraft);
         var owner = new StripOwner(StripCommandText.ArrivalStripId(aircraft, primaryAirportId), aircraft.AircraftId.Trim());
-        bool spawnsAtLoad = aircraft.SpawnDelay == 0;
+        bool spawnsAtLoad = SimulationEngine.SpawnsAtLoad(aircraft);
         var owned = new List<StripStep>();
         var external = new List<StripStep>();
         for (int index = 0; index < aircraft.PresetCommands.Count; index++)
@@ -106,7 +106,7 @@ public static class StripPresets
         var kept = new List<PresetCommand>();
         foreach (PresetCommand preset in aircraft.PresetCommands)
         {
-            if (Classify(preset, route, context, owner, aircraft.SpawnDelay == 0).Owned is null)
+            if (Classify(preset, route, context, owner, SimulationEngine.SpawnsAtLoad(aircraft)).Owned is null)
             {
                 kept.Add(preset);
                 continue;

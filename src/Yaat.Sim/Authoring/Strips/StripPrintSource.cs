@@ -124,15 +124,16 @@ public static class StripPrintSource
         }
 
         List<PresetCommand> presets = aircraft.PresetCommands;
-        bool spawnsAtLoad = aircraft.SpawnDelay == 0;
+        bool spawnsAtLoad = SimulationEngine.SpawnsAtLoad(aircraft);
         return presets
-            .Select((preset, index) => (Found: DaOf(preset, spawnsAtLoad), Offset: preset.TimeOffset, Index: index))
-            .Where(e => e.Found is not null)
-            .OrderBy(e => e.Found!.Value.Da.FiringTimeSeconds)
-            .ThenBy(e => e.Found!.Value.Deferred)
-            .ThenBy(e => e.Offset)
-            .ThenBy(e => SimulationEngine.SameSecondPresetRank(e.Offset, e.Index))
-            .Select(e => e.Found!.Value.Da)
+            .SelectMany<PresetCommand, (StripDaPreset Da, bool Deferred, int TimeOffset, int Index)>(
+                (preset, index) => (DaOf(preset, spawnsAtLoad) is { } found) ? [(found.Da, found.Deferred, preset.TimeOffset, Index: index)] : []
+            )
+            .OrderBy(e => e.Da.FiringTimeSeconds)
+            .ThenBy(e => e.Deferred)
+            .ThenBy(e => e.TimeOffset)
+            .ThenBy(e => SimulationEngine.SameSecondPresetRank(e.TimeOffset, e.Index))
+            .Select(e => e.Da)
             .FirstOrDefault();
     }
 

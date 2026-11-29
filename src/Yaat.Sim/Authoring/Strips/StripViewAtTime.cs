@@ -78,21 +78,6 @@ public static class StripViewAtTime
 {
     private static readonly ILogger Log = SimLog.CreateLogger("StripViewAtTime");
 
-    /// <summary>The strip at a view time.</summary>
-    /// <param name="owned">The aircraft's owned steps (<see cref="StripPresets.Read"/>).</param>
-    /// <param name="external">The aircraft's external steps (<see cref="StripPresets.Read"/>).</param>
-    /// <param name="spawn">Where the strip starts.</param>
-    /// <param name="inputs">The session's strip inputs, which judge a move's destination.</param>
-    /// <param name="timeSeconds">The view time, in seconds after spawn.</param>
-    /// <returns>The strip as the steps leave it.</returns>
-    public static StripView Fold(
-        IReadOnlyList<StripStep> owned,
-        IReadOnlyList<StripStep> external,
-        StripSpawnTarget spawn,
-        StripCheckInputs inputs,
-        int timeSeconds
-    ) => Fold(owned, external, new StripStart(spawn, null), inputs, timeSeconds);
-
     /// <summary>The strip at a view time, from where it starts and when a DA preset prints it.</summary>
     /// <param name="owned">The aircraft's owned steps (<see cref="StripPresets.Read"/>).</param>
     /// <param name="external">The aircraft's external steps (<see cref="StripPresets.Read"/>).</param>
@@ -134,10 +119,10 @@ public static class StripViewAtTime
     /// The steps a fold or the checks' replay applies, in firing order: the owned steps, and the external steps that
     /// target this aircraft's strip at a certain time (<see cref="StripStep.AppliesHere"/> and not
     /// <see cref="StripStep.AtOrAfter"/>) at their derived time, as owned-shaped steps (no source text) so the handlers'
-    /// judges can write them. Steps due in one second go as the engine fires them: the presets by the engine's preset rank
-    /// (<see cref="SimulationEngine.SameSecondPresetRank"/>, by <see cref="StripStep.PresetIndex"/>), a step not yet written
-    /// (no preset index) after them in its place, as <see cref="StripPresets.Write"/> writes it, then the WAIT payloads
-    /// (<see cref="StripStep.FiresDeferred"/>) in the order their presets fired.
+    /// judges can write them. Steps due in one second go in this order: the read steps as the engine fires their presets,
+    /// by its preset rank (<see cref="SimulationEngine.SameSecondPresetRank"/>, by <see cref="StripStep.PresetIndex"/>); a
+    /// step not yet written (no preset index) after the read steps of its second, in its given order; then the WAIT
+    /// payloads (<see cref="StripStep.FiresDeferred"/>) in the order their presets fired.
     /// </summary>
     /// <param name="owned">The owned steps.</param>
     /// <param name="external">The external steps.</param>
@@ -171,8 +156,8 @@ public static class StripViewAtTime
 
     // The steps in the engine's firing order, each with its place in the given sequence: by firing time, a second's
     // presets before its WAIT payloads, those by their presets' offsets, then the steps read from a preset by the engine's
-    // preset rank (by the preset's list place) and after them the steps not yet written in their place, as Write's
-    // BuildBlock writes them.
+    // preset rank (by the preset's list place); a step not yet written goes after the read steps of its second, in its
+    // given order.
     private static IEnumerable<(StripStep Step, int Place)> InFiringOrder(IEnumerable<StripStep> steps) =>
         steps
             .Select((step, place) => (Step: step, Place: place))

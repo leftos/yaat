@@ -487,12 +487,20 @@ public sealed partial class SimulationEngine
     /// </summary>
     /// <param name="presetOffset">The preset's time offset.</param>
     /// <param name="waitSeconds">The wait, in whole seconds rounded up.</param>
-    /// <param name="spawnsAtLoad">Whether the aircraft is loaded with the scenario (no spawn delay).</param>
+    /// <param name="spawnsAtLoad">Whether the aircraft spawns at load (<see cref="SpawnsAtLoad"/>).</param>
     /// <returns>The firing second.</returns>
     internal static int WaitPayloadFiringSecond(int presetOffset, int waitSeconds, bool spawnsAtLoad) =>
         (waitSeconds <= 0) ? presetOffset
         : ((presetOffset > 0) || (!spawnsAtLoad)) ? presetOffset + waitSeconds - 1
         : waitSeconds;
+
+    /// <summary>
+    /// Whether an aircraft spawns at load: an aircraft the scenario loader does not queue for a delayed spawn;
+    /// <see cref="ScenarioLoader"/> queues only <c>SpawnDelaySeconds &gt; 0</c>.
+    /// </summary>
+    /// <param name="aircraft">The scenario aircraft.</param>
+    /// <returns>Whether the aircraft spawns at load.</returns>
+    internal static bool SpawnsAtLoad(ScenarioAircraft aircraft) => aircraft.SpawnDelay <= 0;
 
     /// <summary>
     /// Dispatches every due timed preset in fire-time order; presets due at the same time keep the reverse queue order the

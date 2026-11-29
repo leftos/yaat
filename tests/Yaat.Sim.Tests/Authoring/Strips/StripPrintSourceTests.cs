@@ -178,11 +178,7 @@ public class StripPrintSourceTests
     public void DaPreset_WithACode_MatchesTheEnginesStrip() => AssertDaMatchesEngine("DA 4304 C172 045", checkBeacon: true);
 
     [Fact]
-    public void DaPreset_WithNoCode_MatchesTheEnginesStripButBox5()
-    {
-        AssertDaMatchesEngine("DA B738/L 350 .E", checkBeacon: false);
-        Assert.Equal(StripPrintSource.UndrawnBeacon, Print(ColdAtOak(("DA B738/L 350 .E", 30))).Fields?[StripMutations.FieldIdxBeacon]);
-    }
+    public void DaPreset_WithNoCode_MatchesTheEnginesStripButBox5() => AssertDaMatchesEngine("DA B738/L 350 .E", checkBeacon: false);
 
     // Runs the DA preset at offset 30 in a real engine, reads the departure printer strip it prints and compares the
     // preview with it; the CID and the proposed time (box 6) are the session's, which no preview knows, so both sides

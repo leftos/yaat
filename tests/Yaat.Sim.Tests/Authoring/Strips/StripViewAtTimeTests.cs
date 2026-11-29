@@ -36,8 +36,8 @@ public class StripViewAtTimeTests
             new(StripStepKind.Annotate, 120, Box: Box("1"), Text: "28R"),
         ];
 
-        StripView early = StripViewAtTime.Fold(steps, [], GroundOne(), Inputs(), 59);
-        StripView later = StripViewAtTime.Fold(steps, [], GroundOne(), Inputs(), 90);
+        StripView early = StripViewAtTime.Fold(steps, [], new StripStart(GroundOne(), null), Inputs(), 59);
+        StripView later = StripViewAtTime.Fold(steps, [], new StripStart(GroundOne(), null), Inputs(), 90);
 
         Assert.Equal(StripViewLocation.Bay, early.Location);
         Assert.Equal("In OAK / Ground 1, rack 1", early.Description);
@@ -47,7 +47,7 @@ public class StripViewAtTimeTests
         Assert.Equal("In OAK / Local 1, rack 2, slot 1", later.Description);
         Assert.Equal("RW30", later.BoxText(Box("1")));
         Assert.Equal("H\u2713", later.BoxText(Box("8a")));
-        Assert.Equal("28R", StripViewAtTime.Fold(steps, [], GroundOne(), Inputs(), 120).BoxText(Box("1")));
+        Assert.Equal("28R", StripViewAtTime.Fold(steps, [], new StripStart(GroundOne(), null), Inputs(), 120).BoxText(Box("1")));
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public class StripViewAtTimeTests
             new(StripStepKind.Move, 50, FacilityId: "OAK", BayName: "LOCAL 1", Rack: 1),
         ];
 
-        StripView view = StripViewAtTime.Fold(steps, [], GroundOne(), Inputs(), 60);
+        StripView view = StripViewAtTime.Fold(steps, [], new StripStart(GroundOne(), null), Inputs(), 60);
 
         Assert.Equal(StripViewLocation.Deleted, view.Location);
         Assert.Equal("Strip deleted", view.Description);
@@ -82,9 +82,9 @@ public class StripViewAtTimeTests
 
         StripStep[] steps = [new(StripStepKind.Offset, 10), new(StripStepKind.Offset, 20)];
 
-        Assert.False(StripViewAtTime.Fold(steps, [], GroundOne(), Inputs(), 5).IsOffset);
-        Assert.True(StripViewAtTime.Fold(steps, [], GroundOne(), Inputs(), 15).IsOffset);
-        Assert.False(StripViewAtTime.Fold(steps, [], GroundOne(), Inputs(), 25).IsOffset);
+        Assert.False(StripViewAtTime.Fold(steps, [], new StripStart(GroundOne(), null), Inputs(), 5).IsOffset);
+        Assert.True(StripViewAtTime.Fold(steps, [], new StripStart(GroundOne(), null), Inputs(), 15).IsOffset);
+        Assert.False(StripViewAtTime.Fold(steps, [], new StripStart(GroundOne(), null), Inputs(), 25).IsOffset);
     }
 
     [Fact]
@@ -92,14 +92,20 @@ public class StripViewAtTimeTests
     {
         var printer = new StripSpawnTarget(StripSpawnTargetKind.DeparturePrinter, FacilityId: "OAK");
 
-        StripView empty = StripViewAtTime.Fold([], [], printer, Inputs(), 0);
-        StripView annotated = StripViewAtTime.Fold([new(StripStepKind.Annotate, 0, Box: Box("1"), Text: "X")], [], printer, Inputs(), 0);
+        StripView empty = StripViewAtTime.Fold([], [], new StripStart(printer, null), Inputs(), 0);
+        StripView annotated = StripViewAtTime.Fold(
+            [new(StripStepKind.Annotate, 0, Box: Box("1"), Text: "X")],
+            [],
+            new StripStart(printer, null),
+            Inputs(),
+            0
+        );
 
         Assert.Equal(StripViewLocation.Printer, empty.Location);
         Assert.Equal("In the departure printer", empty.Description);
         Assert.False(empty.IsOffset);
         Assert.Equal("", annotated.BoxText(Box("1")));
-        Assert.Equal("No strip", StripViewAtTime.Fold([], [], StripSpawnTarget.None, Inputs(), 0).Description);
+        Assert.Equal("No strip", StripViewAtTime.Fold([], [], new StripStart(StripSpawnTarget.None, null), Inputs(), 0).Description);
     }
 
     [Fact]
@@ -113,7 +119,7 @@ public class StripViewAtTimeTests
         StripView view = StripViewAtTime.Fold(
             [new(StripStepKind.Move, 10, FacilityId: "OAK", BayName: "NOSUCH", Rack: 1)],
             [],
-            GroundOne(),
+            new StripStart(GroundOne(), null),
             Inputs(),
             20
         );
@@ -134,7 +140,7 @@ public class StripViewAtTimeTests
         StripView view = StripViewAtTime.Fold(
             [new(StripStepKind.Move, 10, FacilityId: "OAK", BayName: "Local 1", Rack: racks + 1)],
             [],
-            GroundOne(),
+            new StripStart(GroundOne(), null),
             Inputs(),
             20
         );
@@ -159,7 +165,7 @@ public class StripViewAtTimeTests
             new(StripStepKind.Offset, 0),
         ];
 
-        StripView view = StripViewAtTime.Fold(steps, [], roll, Inputs(), 10);
+        StripView view = StripViewAtTime.Fold(steps, [], new StripStart(roll, null), Inputs(), 10);
 
         Assert.Equal(StripViewLocation.Pending, view.Location);
         Assert.Equal("Not printed yet: it appears in the Ground 1 bay at the takeoff roll", view.Description);
@@ -178,8 +184,8 @@ public class StripViewAtTimeTests
         var printer = new StripSpawnTarget(StripSpawnTargetKind.ArrivalPrinter, FacilityId: "OAK");
         StripStep[] steps = [new(StripStepKind.Move, 30, FacilityId: "OAK", BayName: "Local 1", Rack: 2)];
 
-        Assert.Equal("In the arrival printer", StripViewAtTime.Fold(steps, [], printer, Inputs(), 10).Description);
-        Assert.Equal("In OAK / Local 1, rack 2", StripViewAtTime.Fold(steps, [], printer, Inputs(), 30).Description);
+        Assert.Equal("In the arrival printer", StripViewAtTime.Fold(steps, [], new StripStart(printer, null), Inputs(), 10).Description);
+        Assert.Equal("In OAK / Local 1, rack 2", StripViewAtTime.Fold(steps, [], new StripStart(printer, null), Inputs(), 30).Description);
     }
 
     [Fact]
@@ -195,8 +201,8 @@ public class StripViewAtTimeTests
 
         // Steps not yet written (no preset index) at one second apply in the given order, as Write writes them, so the
         // later step applies last.
-        Assert.Equal("B", StripViewAtTime.Fold([a, b], [], GroundOne(), Inputs(), 10).BoxText(Box("1")));
-        Assert.Equal("A", StripViewAtTime.Fold([b, a], [], GroundOne(), Inputs(), 10).BoxText(Box("1")));
+        Assert.Equal("B", StripViewAtTime.Fold([a, b], [], new StripStart(GroundOne(), null), Inputs(), 10).BoxText(Box("1")));
+        Assert.Equal("A", StripViewAtTime.Fold([b, a], [], new StripStart(GroundOne(), null), Inputs(), 10).BoxText(Box("1")));
     }
 
     [Fact]
@@ -205,7 +211,7 @@ public class StripViewAtTimeTests
         var printer = new StripSpawnTarget(StripSpawnTargetKind.DeparturePrinter, FacilityId: "OAK");
         StripStep[] steps = [new(StripStepKind.Offset, 0), new(StripStepKind.Annotate, 0, Box: Box("8b"), Text: "X")];
 
-        StripView view = StripViewAtTime.Fold(steps, [], printer, Inputs(), 0);
+        StripView view = StripViewAtTime.Fold(steps, [], new StripStart(printer, null), Inputs(), 0);
 
         Assert.False(view.IsOffset);
         Assert.Equal("", view.BoxText(Box("8b")));
@@ -242,8 +248,8 @@ public class StripViewAtTimeTests
         bool[] moved =
         [
             .. owned.Select(s =>
-                StripViewAtTime.Fold(owned, [], spawn, inputs, s.TimeOffsetSeconds).Description
-                != StripViewAtTime.Fold(owned, [], spawn, inputs, s.TimeOffsetSeconds - 1).Description
+                StripViewAtTime.Fold(owned, [], new StripStart(spawn, null), inputs, s.TimeOffsetSeconds).Description
+                != StripViewAtTime.Fold(owned, [], new StripStart(spawn, null), inputs, s.TimeOffsetSeconds - 1).Description
             ),
         ];
 
@@ -262,8 +268,8 @@ public class StripViewAtTimeTests
         IReadOnlyList<StripStep> external = External(("WAIT 30 STRIP OAK/Local 1/2", 10));
 
         // WAIT 30 at offset 10 fires in second 39, the wait's last counted second (SimulationEngine.WaitPayloadFiringSecond).
-        Assert.Equal("In OAK / Ground 1, rack 1", StripViewAtTime.Fold([], external, GroundOne(), Inputs(), 38).Description);
-        Assert.Equal("In OAK / Local 1, rack 2", StripViewAtTime.Fold([], external, GroundOne(), Inputs(), 39).Description);
+        Assert.Equal("In OAK / Ground 1, rack 1", StripViewAtTime.Fold([], external, new StripStart(GroundOne(), null), Inputs(), 38).Description);
+        Assert.Equal("In OAK / Local 1, rack 2", StripViewAtTime.Fold([], external, new StripStart(GroundOne(), null), Inputs(), 39).Description);
     }
 
     [Fact]
@@ -276,8 +282,8 @@ public class StripViewAtTimeTests
 
         IReadOnlyList<StripStep> external = External(("WAIT 20 AN 1 RW30", 0));
 
-        Assert.Equal("", StripViewAtTime.Fold([], external, GroundOne(), Inputs(), 19).BoxText(Box("1")));
-        Assert.Equal("RW30", StripViewAtTime.Fold([], external, GroundOne(), Inputs(), 20).BoxText(Box("1")));
+        Assert.Equal("", StripViewAtTime.Fold([], external, new StripStart(GroundOne(), null), Inputs(), 19).BoxText(Box("1")));
+        Assert.Equal("RW30", StripViewAtTime.Fold([], external, new StripStart(GroundOne(), null), Inputs(), 20).BoxText(Box("1")));
     }
 
     [Fact]
@@ -290,8 +296,8 @@ public class StripViewAtTimeTests
 
         IReadOnlyList<StripStep> external = External(("WAIT 20 STRIPO", 0));
 
-        Assert.False(StripViewAtTime.Fold([], external, GroundOne(), Inputs(), 19).IsOffset);
-        Assert.True(StripViewAtTime.Fold([], external, GroundOne(), Inputs(), 20).IsOffset);
+        Assert.False(StripViewAtTime.Fold([], external, new StripStart(GroundOne(), null), Inputs(), 19).IsOffset);
+        Assert.True(StripViewAtTime.Fold([], external, new StripStart(GroundOne(), null), Inputs(), 20).IsOffset);
     }
 
     [Fact]
@@ -304,8 +310,8 @@ public class StripViewAtTimeTests
 
         IReadOnlyList<StripStep> external = External(("WAIT 20 STRIPD", 0));
 
-        Assert.Equal(StripViewLocation.Bay, StripViewAtTime.Fold([], external, GroundOne(), Inputs(), 19).Location);
-        Assert.Equal(StripViewLocation.Deleted, StripViewAtTime.Fold([], external, GroundOne(), Inputs(), 20).Location);
+        Assert.Equal(StripViewLocation.Bay, StripViewAtTime.Fold([], external, new StripStart(GroundOne(), null), Inputs(), 19).Location);
+        Assert.Equal(StripViewLocation.Deleted, StripViewAtTime.Fold([], external, new StripStart(GroundOne(), null), Inputs(), 20).Location);
     }
 
     [Fact]
@@ -322,7 +328,7 @@ public class StripViewAtTimeTests
             ("AN STRIP_OTHER1 1 X", 0),
             ("SCAN NCT/NCT/1", 0)
         );
-        StripView view = StripViewAtTime.Fold([], external, GroundOne(), Inputs(), 1000);
+        StripView view = StripViewAtTime.Fold([], external, new StripStart(GroundOne(), null), Inputs(), 1000);
 
         Assert.Equal(4, external.Count);
         Assert.Equal(("In OAK / Ground 1, rack 1", false), (view.Description, view.IsOffset));
@@ -330,7 +336,7 @@ public class StripViewAtTimeTests
     }
 
     [Fact]
-    public void OwnedAndExternalSteps_MergeByTime_OwnedFirstOnATie()
+    public void OwnedAndExternalSteps_MergeByTime_TiesInTheEnginesFiringOrder()
     {
         if (_zoa is null)
         {
@@ -341,8 +347,8 @@ public class StripViewAtTimeTests
         StripStep[] tie = [new(StripStepKind.Annotate, 20, Box: Box("1"), Text: "OWN")];
         StripStep[] later = [new(StripStepKind.Annotate, 30, Box: Box("1"), Text: "OWN")];
 
-        Assert.Equal("EXT", StripViewAtTime.Fold(tie, external, GroundOne(), Inputs(), 20).BoxText(Box("1")));
-        Assert.Equal("OWN", StripViewAtTime.Fold(later, external, GroundOne(), Inputs(), 30).BoxText(Box("1")));
+        Assert.Equal("EXT", StripViewAtTime.Fold(tie, external, new StripStart(GroundOne(), null), Inputs(), 20).BoxText(Box("1")));
+        Assert.Equal("OWN", StripViewAtTime.Fold(later, external, new StripStart(GroundOne(), null), Inputs(), 30).BoxText(Box("1")));
     }
 
     [Fact]
@@ -383,7 +389,7 @@ public class StripViewAtTimeTests
     private StripStart PlanlessWithDa(int offset)
     {
         TestVnasData.EnsureInitialized();
-        string json = WithoutFlightPlan(OnGroundAtOak());
+        string json = StripTestJson.WithoutFlightPlan(OnGroundAtOak());
         ScenarioAircraft aircraft = ScenarioDocument.Read(json).Scenario.Aircraft[0];
         Assert.Null(aircraft.FlightPlan);
         aircraft.PresetCommands =
@@ -398,14 +404,6 @@ public class StripViewAtTimeTests
         StripSpawnTarget spawn = StripSpawnDefault.Resolve(Inputs(), aircraft, null);
         Assert.Equal(StripSpawnTarget.None, spawn);
         return new StripStart(spawn, StripPrintSource.FindDaPreset(aircraft)?.FiringTimeSeconds);
-    }
-
-    // The scenario with its aircraft's flight plan block taken out.
-    private static string WithoutFlightPlan(string json)
-    {
-        int start = json.IndexOf("\"flightplan\"", StringComparison.Ordinal);
-        int end = json.IndexOf("},", start, StringComparison.Ordinal) + 2;
-        return json.Remove(start, end - start);
     }
 
     // The external steps of the parked Oakland departure carrying the given presets.
@@ -493,9 +491,9 @@ public class StripViewAtTimeTests
         IReadOnlyList<StripStep> external = External(("WAIT 10 STRIP OAK/Ground 1", 0));
         StripStep[] owned = [new(StripStepKind.Annotate, 20, Box: Box("1"), Text: "X")];
 
-        Assert.Equal("In the departure printer", StripViewAtTime.Fold(owned, external, printer, Inputs(), 9).Description);
-        Assert.Equal("In OAK / Ground 1, rack 1", StripViewAtTime.Fold(owned, external, printer, Inputs(), 10).Description);
-        Assert.Equal("X", StripViewAtTime.Fold(owned, external, printer, Inputs(), 20).BoxText(Box("1")));
+        Assert.Equal("In the departure printer", StripViewAtTime.Fold(owned, external, new StripStart(printer, null), Inputs(), 9).Description);
+        Assert.Equal("In OAK / Ground 1, rack 1", StripViewAtTime.Fold(owned, external, new StripStart(printer, null), Inputs(), 10).Description);
+        Assert.Equal("X", StripViewAtTime.Fold(owned, external, new StripStart(printer, null), Inputs(), 20).BoxText(Box("1")));
     }
 
     [Fact]
@@ -510,8 +508,8 @@ public class StripViewAtTimeTests
         (string, int)[] ab = [("WAIT 10 AN 1 A", 0), ("AN 1 B; FH 270", 10)];
         (string, int)[] ba = [("AN 1 B; FH 270", 10), ("WAIT 10 AN 1 A", 0)];
 
-        Assert.Equal("A", StripViewAtTime.Fold([], External(ab), GroundOne(), Inputs(), 10).BoxText(Box("1")));
-        Assert.Equal("A", StripViewAtTime.Fold([], External(ba), GroundOne(), Inputs(), 10).BoxText(Box("1")));
+        Assert.Equal("A", StripViewAtTime.Fold([], External(ab), new StripStart(GroundOne(), null), Inputs(), 10).BoxText(Box("1")));
+        Assert.Equal("A", StripViewAtTime.Fold([], External(ba), new StripStart(GroundOne(), null), Inputs(), 10).BoxText(Box("1")));
         Assert.Equal(("A", "A"), (EngineBox1(WithPresets(ab), 10), EngineBox1(WithPresets(ba), 10)));
     }
 
@@ -596,10 +594,10 @@ public class StripViewAtTimeTests
     [Fact]
     public void ExternalWaitBlockAnnotate_TheEngineAnnotatesInItsDerivedSecond() => AssertAnnotatesInItsDerivedSecond("WAIT 5; AN 1 X");
 
-    // A step not yet written (no preset index) at a read step's second fires after it, as Write writes it, so the fold's
-    // order is the order the written presets fire in.
+    // A step not yet written (no preset index) at a read step's second folds after it, in its given order; for two
+    // annotations Write writes them in that order too, so the fold's order is the order the written presets fire in.
     [Fact]
-    public void FiringOrder_NewStepBesideAReadStep_SameSecond_PreviewsWhatWriteWrites()
+    public void FiringOrder_NewStepBesideAReadStep_SameSecond_FoldsAfterTheReadStep()
     {
         TestVnasData.EnsureInitialized();
         ScenarioAircraft aircraft = ScenarioDocument.Read(WithPresets(("AN 1 READ", 20))).Scenario.Aircraft[0];
@@ -688,7 +686,7 @@ public class StripViewAtTimeTests
         TestVnasData.EnsureInitialized();
         ScenarioAircraft aircraft = ScenarioDocument.Read(WithPresets(presets)).Scenario.Aircraft[0];
         (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, "OAK");
-        return StripViewAtTime.Fold(owned, external, GroundOne(), Inputs(), time).BoxText(Box("1"));
+        return StripViewAtTime.Fold(owned, external, new StripStart(GroundOne(), null), Inputs(), time).BoxText(Box("1"));
     }
 
     // Box 1 of the engine's strip for the scenario after the given seconds, the student at OAK_TWR.

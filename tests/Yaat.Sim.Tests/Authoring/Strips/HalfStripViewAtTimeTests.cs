@@ -220,8 +220,8 @@ public class HalfStripViewAtTimeTests
         StripStep create = Create(10, "Local 1", 1, "CREATED");
         StripStep amend = new(StripStepKind.HalfAmend, 10, Lines: ["AMENDED"]);
 
-        // Steps not yet written (no preset index) at one second apply in the given order, as Write writes them: the create
-        // then the amend; the amend before the create is refused, then the create.
+        // Steps not yet written (no preset index) at one second fold in their given order: the create then the amend; the
+        // amend before the create is refused, then the create.
         Assert.Equal(["AMENDED"], HalfStripViewAtTime.Fold([create, amend], [], Inputs(), Callsign, 10).Lines);
         Assert.Equal(["CREATED"], HalfStripViewAtTime.Fold([amend, create], [], Inputs(), Callsign, 10).Lines);
     }

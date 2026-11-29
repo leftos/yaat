@@ -519,6 +519,15 @@ public class StripPresetReadTests
     public void WaitPayloadFiringSecond_FiresInTheEnginesSecond(bool spawnsAtLoad, int offset, int wait, int expected) =>
         Assert.Equal(expected, SimulationEngine.WaitPayloadFiringSecond(offset, wait, spawnsAtLoad));
 
+    // An aircraft spawns at load unless the scenario loader queues it for a delayed spawn, which it does only for a
+    // positive delay.
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(10, false)]
+    [InlineData(-5, true)]
+    public void SpawnsAtLoad_UnlessTheLoaderQueuesADelayedSpawn(int spawnDelay, bool expected) =>
+        Assert.Equal(expected, SimulationEngine.SpawnsAtLoad(new ScenarioAircraft { SpawnDelay = spawnDelay }));
+
     [Fact]
     public void Case03_Delay_AddsItsSeconds() => Assert.Equal([Exact(StripStepKind.Annotate, 46)], Externals("DELAY 5 AN 10 X").Select(Shape));
 

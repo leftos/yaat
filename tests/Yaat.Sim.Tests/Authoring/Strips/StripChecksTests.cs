@@ -654,7 +654,7 @@ public class StripChecksTests
             return;
         }
 
-        string json = WithoutFlightPlan(OnGroundAt("OAK"));
+        string json = StripTestJson.WithoutFlightPlan(OnGroundAt("OAK"));
         (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(json, Move("Ground 1", 1, 10), Move("Ground 1", 1, 30));
         Assert.Null(aircraft.FlightPlan);
         ScenarioEditIssue[] withoutDa = [.. Check(scenario, aircraft, "OAK_TWR", "TWR")];
@@ -673,14 +673,6 @@ public class StripChecksTests
         Assert.Equal(withoutDa[0], issue);
         Assert.Equal((ScenarioEditIssueSeverity.Error, $"No flight strip for {Departure}"), (issue.Severity, issue.Message));
         Assert.Equal(aircraft.PresetCommands[0].Id, issue.PresetId);
-    }
-
-    // The scenario with its aircraft's flight plan block taken out.
-    private static string WithoutFlightPlan(string json)
-    {
-        int start = json.IndexOf("\"flightplan\"", StringComparison.Ordinal);
-        int end = json.IndexOf("},", start, StringComparison.Ordinal) + 2;
-        return json.Remove(start, end - start);
     }
 
     [Fact]

@@ -86,7 +86,6 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
     private List<StripStep> _external = [];
     private string[] _printed = [];
     private StripCheckInputs _inputs = new(null, "", null, null);
-    private StripSpawnTarget _spawn = StripSpawnTarget.None;
 
     // Where the fold starts the strip: the spawn target, and when a DA preset prints a planless aircraft's strip.
     private StripStart _start = new(StripSpawnTarget.None, null);
@@ -522,8 +521,8 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         _inputs = StripCheckInputs.From(scenario, _context.Config());
         _isArrival = StripCommandText.IsArrival(aircraft, scenario.PrimaryAirportId);
         ScenarioStripBayAssignment? assignment = StripSpawnPlacement.Get(scenario, aircraft.Id);
-        _spawn = StripSpawnDefault.Resolve(_inputs, aircraft, assignment);
-        _start = new StripStart(_spawn, StripPrintSource.FindDaPreset(aircraft)?.FiringTimeSeconds);
+        StripSpawnTarget spawn = StripSpawnDefault.Resolve(_inputs, aircraft, assignment);
+        _start = new StripStart(spawn, StripPrintSource.FindDaPreset(aircraft)?.FiringTimeSeconds);
         (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, scenario.PrimaryAirportId);
         (_owned, _external) = ([.. owned], [.. external]);
         LoadTabs(aircraftChanged);
@@ -631,7 +630,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         AircraftState state = ScenarioLoader.CreateBaseState(aircraft, primaryAirportId, primaryApproach: null);
         string[] built = _isArrival
             ? StripMutations.BuildArrivalStripFields(state, (DateTime?)null, 0)
-            : StripMutations.BuildDepartureStripFields(state, (DateTime?)null, _spawn.ShowDestination);
+            : StripMutations.BuildDepartureStripFields(state, (DateTime?)null, _start.Spawn.ShowDestination);
         string[] fields = new string[21];
         for (int i = 0; i < Math.Min(built.Length, 10); i++)
         {
