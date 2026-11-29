@@ -87,7 +87,8 @@ public class StripPrintSourceTests
     }
 
     [Fact]
-    public void WaitDa_FiresAtTheOffsetPlusTheWait() => Assert.Equal(15, Da(("WAIT 5 DA C172", 10))?.FiringTimeSeconds);
+    // The engine counts a timed preset's wait down in the second the preset fires: offset 10 plus WAIT 5 fires in second 14.
+    public void WaitDa_FiresAtTheOffsetPlusTheWait() => Assert.Equal(14, Da(("WAIT 5 DA C172", 10))?.FiringTimeSeconds);
 
     [Fact]
     public void WaitDistanceDa_CountsAtItsOffset_TheEarliest() => Assert.Equal(10, Da(("WAITD 2 DA C172", 10))?.FiringTimeSeconds);
@@ -194,16 +195,18 @@ public class StripPrintSourceTests
         }
 
         string json = ColdAtOak((command, 30));
-        SimulationEngine engine = AiTestFixture.Load(json, _zoa, 7, []);
-        SimScenarioState scenario = engine.Scenario!;
-        scenario.StudentPosition = _zoa.ResolvePosition(OakTwrPositionId);
-        scenario.StudentTcp = _zoa.GetTcpForPosition(OakTwrPositionId);
-        engine.InitializeFromArtcc();
+        SimulationEngine engine = ColdEngine(json, _zoa);
         Tick(engine, 29);
         Assert.DoesNotContain(engine.Strips.Items.Values, s => s.AircraftId == Cold);
 
         Tick(engine, 1);
         StripItemRecord strip = Assert.Single(engine.Strips.Items.Values, s => s.AircraftId == Cold);
+        Assert.Contains(strip.Id, engine.Strips.DeparturePrinterQueue);
+        if (!checkBeacon)
+        {
+            Assert.NotEqual("", strip.FieldValues[StripMutations.FieldIdxBeacon]);
+        }
+
         bool showDest = _zoa.GetAllAccessibleStripBays("OAK_TWR")
             .First(b => !b.IsExternal)
             .Owner.FlightStripsConfiguration!.DisplayDestinationAirportIds;
@@ -213,6 +216,74 @@ public class StripPrintSourceTests
             ? [StripMutations.FieldIdxCid, StripMutations.FieldIdxPropDep]
             : [StripMutations.FieldIdxCid, StripMutations.FieldIdxPropDep, StripMutations.FieldIdxBeacon];
         Assert.Equal(Without(strip.FieldValues, dropped), Without(preview.Fields!, dropped));
+    }
+
+    [Fact]
+    public void WaitDa_TheEnginePrintsInTheSecondThePreviewSays()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        string json = ColdAtOak(("WAIT 5 DA C172", 10));
+        int preview = Assert.IsType<StripDaPreset>(StripPrintSource.FindDaPreset(Aircraft(json))).FiringTimeSeconds;
+        SimulationEngine engine = ColdEngine(json, _zoa);
+        int printed = 0;
+        for (int second = 1; (second <= 20) && (printed == 0); second++)
+        {
+            Tick(engine, 1);
+            printed = engine.Strips.Items.Values.Any(s => s.AircraftId == Cold) ? second : 0;
+        }
+
+        Assert.Equal((14, 14), (preview, printed));
+        StripItemRecord strip = Assert.Single(engine.Strips.Items.Values, s => s.AircraftId == Cold);
+        Assert.Contains(strip.Id, engine.Strips.DeparturePrinterQueue);
+    }
+
+    // Timed presets due in one second fire later-listed first (the engine's preset order), so the later DA files the plan
+    // and the earlier one is refused DUP NEW ID.
+    [Fact]
+    public void TwoTimedDasDueTogether_TheLaterListedFiles()
+    {
+        string json = ColdAtOak(("DA C172 045", 30), ("DA B738", 30));
+
+        Assert.Equal("p1", StripPrintSource.FindDaPreset(Aircraft(json))?.PresetId);
+        AssertEngineFiles(json, 30, "B738");
+    }
+
+    // Offset-0 presets fire at spawn in list order, so the first DA files the plan.
+    [Fact]
+    public void TwoOffsetZeroDas_TheFirstListedFiles()
+    {
+        string json = ColdAtOak(("DA C172 045", 0), ("DA B738", 0));
+
+        Assert.Equal("p0", StripPrintSource.FindDaPreset(Aircraft(json))?.PresetId);
+        AssertEngineFiles(json, 1, "C172");
+    }
+
+    private void AssertEngineFiles(string json, int seconds, string type)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = ColdEngine(json, _zoa);
+        Tick(engine, seconds);
+
+        Assert.Equal(type, engine.FindAircraft(Cold)!.FlightPlan.AircraftType);
+    }
+
+    // A bare engine over the scenario with the student at OAK_TWR, set as the server's load resolves it.
+    private static SimulationEngine ColdEngine(string json, ArtccConfigRoot zoa)
+    {
+        SimulationEngine engine = AiTestFixture.Load(json, zoa, 7, []);
+        SimScenarioState scenario = engine.Scenario!;
+        scenario.StudentPosition = zoa.ResolvePosition(OakTwrPositionId);
+        scenario.StudentTcp = zoa.GetTcpForPosition(OakTwrPositionId);
+        engine.InitializeFromArtcc();
+        return engine;
     }
 
     private static string[] Without(IEnumerable<string?> fields, int[] dropped) => [.. fields.Select((f, i) => dropped.Contains(i) ? "" : (f ?? ""))];

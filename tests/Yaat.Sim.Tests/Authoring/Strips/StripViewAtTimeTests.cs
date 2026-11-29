@@ -3,6 +3,9 @@ using Yaat.Sim.Authoring;
 using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Scenarios;
+using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Strips;
+using Yaat.Sim.Tests.ControllerAi;
 
 namespace Yaat.Sim.Tests.Authoring.Strips;
 
@@ -190,8 +193,9 @@ public class StripViewAtTimeTests
         StripStep a = new(StripStepKind.Annotate, 10, Box: Box("1"), Text: "A");
         StripStep b = new(StripStepKind.Annotate, 10, Box: Box("1"), Text: "B");
 
-        Assert.Equal("B", StripViewAtTime.Fold([a, b], [], GroundOne(), Inputs(), 10).BoxText(Box("1")));
-        Assert.Equal("A", StripViewAtTime.Fold([b, a], [], GroundOne(), Inputs(), 10).BoxText(Box("1")));
+        // Timed presets due together fire later-listed first, so the earlier-listed step applies last.
+        Assert.Equal("A", StripViewAtTime.Fold([a, b], [], GroundOne(), Inputs(), 10).BoxText(Box("1")));
+        Assert.Equal("B", StripViewAtTime.Fold([b, a], [], GroundOne(), Inputs(), 10).BoxText(Box("1")));
     }
 
     [Fact]
@@ -256,8 +260,9 @@ public class StripViewAtTimeTests
 
         IReadOnlyList<StripStep> external = External(("WAIT 30 STRIP OAK/Local 1/2", 10));
 
-        Assert.Equal("In OAK / Ground 1, rack 1", StripViewAtTime.Fold([], external, GroundOne(), Inputs(), 39).Description);
-        Assert.Equal("In OAK / Local 1, rack 2", StripViewAtTime.Fold([], external, GroundOne(), Inputs(), 40).Description);
+        // WAIT 30 at offset 10 fires in second 39, the wait's last counted second (SimulationEngine.WaitPayloadFiringSecond).
+        Assert.Equal("In OAK / Ground 1, rack 1", StripViewAtTime.Fold([], external, GroundOne(), Inputs(), 38).Description);
+        Assert.Equal("In OAK / Local 1, rack 2", StripViewAtTime.Fold([], external, GroundOne(), Inputs(), 39).Description);
     }
 
     [Fact]
@@ -493,17 +498,152 @@ public class StripViewAtTimeTests
     }
 
     [Fact]
-    public void ExternalStepsReachingTheSameTime_ApplyInPresetOrder()
+    public void ExternalStepsReachingTheSameTime_ApplyInTheEnginesOrder()
     {
         if (_zoa is null)
         {
             return;
         }
 
-        IReadOnlyList<StripStep> ab = External(("WAIT 10 AN 1 A", 0), ("AN 1 B; FH 270", 10));
-        IReadOnlyList<StripStep> ba = External(("AN 1 B; FH 270", 10), ("WAIT 10 AN 1 A", 0));
+        // A WAIT's payload fires in the second's physics, after every preset of that second, in either list order.
+        (string, int)[] ab = [("WAIT 10 AN 1 A", 0), ("AN 1 B; FH 270", 10)];
+        (string, int)[] ba = [("AN 1 B; FH 270", 10), ("WAIT 10 AN 1 A", 0)];
 
-        Assert.Equal("B", StripViewAtTime.Fold([], ab, GroundOne(), Inputs(), 10).BoxText(Box("1")));
-        Assert.Equal("A", StripViewAtTime.Fold([], ba, GroundOne(), Inputs(), 10).BoxText(Box("1")));
+        Assert.Equal("A", StripViewAtTime.Fold([], External(ab), GroundOne(), Inputs(), 10).BoxText(Box("1")));
+        Assert.Equal("A", StripViewAtTime.Fold([], External(ba), GroundOne(), Inputs(), 10).BoxText(Box("1")));
+        Assert.Equal(("A", "A"), (EngineBox1(WithPresets(ab), 10), EngineBox1(WithPresets(ba), 10)));
+    }
+
+    // An owned and an external step at one timed second fire in the engine's preset order: later-listed first.
+    [Fact]
+    public void OwnedAndExternalSteps_AtOneTimedSecond_ApplyInTheEnginesOrder()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (string, int)[] ownedFirst = [("AN 1 OWN", 20), ("AN 1 EXT, AN 2 Y", 20)];
+        (string, int)[] externalFirst = [("AN 1 EXT, AN 2 Y", 20), ("AN 1 OWN", 20)];
+
+        Assert.Equal(("OWN", "OWN"), (FoldBox1(ownedFirst, 20), EngineBox1(WithPresets(ownedFirst), 20)));
+        Assert.Equal(("EXT", "EXT"), (FoldBox1(externalFirst, 20), EngineBox1(WithPresets(externalFirst), 20)));
+    }
+
+    // The engine moves the strip for "WAIT 5 STRIP ..." at offset 10 in the second the step's derived time says.
+    [Fact]
+    public void ExternalWaitMove_TheEngineMovesTheStripInItsDerivedSecond()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (string, int)[] presets = [("WAIT 5 STRIP OAK/Ground 1/1", 10)];
+        SimulationEngine engine = SpawnedEngine(WithPresets(presets), "OAK_GND", "GND");
+        string id = EngineStrip(engine).Id;
+        Assert.Contains(id, engine.Strips.DeparturePrinterQueue);
+        int moved = 0;
+        for (int second = 1; (second <= 20) && (moved == 0); second++)
+        {
+            Tick(engine, 1);
+            moved = engine.Strips.DeparturePrinterQueue.Contains(id) ? 0 : second;
+        }
+
+        Assert.Equal((14, 14), (External(presets)[0].DerivedTimeSeconds, moved));
+        Assert.NotEqual("", EngineStrip(engine).BayId);
+    }
+
+    // The editor writes a move and an annotation at one timed second so the engine fires the move first: no refusal, and
+    // the annotation lands.
+    [Fact]
+    public void WrittenMoveAndAnnotate_AtOneTimedSecond_FireWithoutARefusal()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        TestVnasData.EnsureInitialized();
+        ScenarioAircraft aircraft = ScenarioDocument.Read(OnGroundAtOak()).Scenario.Aircraft[0];
+        StripStep[] steps =
+        [
+            new(StripStepKind.Move, 20, FacilityId: "OAK", BayName: "Ground 1", Rack: 1),
+            new(StripStepKind.Annotate, 20, Box: Box("1"), Text: "X"),
+        ];
+        int next = 0;
+        List<PresetCommand> written = StripPresets.Write(aircraft, "OAK", steps, () => $"W{next++}");
+        SimulationEngine engine = SpawnedEngine(WithPresets([.. written.Select(p => (p.Command, p.TimeOffset))]), "OAK_GND", "GND");
+        var warnings = new List<string>();
+        engine.TerminalEntryEmitted += e =>
+        {
+            if (e.Kind == "Warning")
+            {
+                warnings.Add(e.Message);
+            }
+        };
+
+        Tick(engine, 20);
+
+        Assert.Empty(warnings);
+        Assert.Equal("X", EngineBox1(engine));
+        Assert.NotEqual("", EngineStrip(engine).BayId);
+    }
+
+    // The parked Oakland departure carrying the given presets, as scenario JSON.
+    private static string WithPresets(params (string Command, int Time)[] presets) =>
+        OnGroundAtOak()
+            .Replace(
+                "\"presetCommands\": []",
+                "\"presetCommands\": ["
+                    + string.Join(", ", presets.Select((p, i) => $"{{ \"id\": \"E{i}\", \"command\": \"{p.Command}\", \"timeOffset\": {p.Time} }}"))
+                    + "]",
+                StringComparison.Ordinal
+            );
+
+    // Box 1 of the folded strip of the parked departure carrying the presets, at the OAK tower's Ground 1 spawn.
+    private string FoldBox1((string Command, int Time)[] presets, int time)
+    {
+        TestVnasData.EnsureInitialized();
+        ScenarioAircraft aircraft = ScenarioDocument.Read(WithPresets(presets)).Scenario.Aircraft[0];
+        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, "OAK");
+        return StripViewAtTime.Fold(owned, external, GroundOne(), Inputs(), time).BoxText(Box("1"));
+    }
+
+    // Box 1 of the engine's strip for the scenario after the given seconds, the student at OAK_TWR.
+    private string EngineBox1(string json, int seconds)
+    {
+        SimulationEngine engine = SpawnedEngine(json, "OAK_TWR", "TWR");
+        Tick(engine, seconds);
+        return EngineBox1(engine);
+    }
+
+    private static string EngineBox1(SimulationEngine engine)
+    {
+        Assert.True(StripMutations.TryResolveAnnotationFieldIndex("1", out int index));
+        return EngineStrip(engine).FieldValues.ElementAtOrDefault(index) ?? "";
+    }
+
+    private static StripItemRecord EngineStrip(SimulationEngine engine) => Assert.Single(engine.Strips.Items.Values, s => s.AircraftId == "SWA1234");
+
+    // A bare engine over the scenario with the student at the given position, its spawn strip printed.
+    private SimulationEngine SpawnedEngine(string json, string position, string type)
+    {
+        TestVnasData.EnsureInitialized();
+        SimulationEngine engine = AiTestFixture.Load(json, Zoa(), 7, []);
+        SimScenarioState scenario = engine.Scenario!;
+        scenario.StudentPosition = TrackOwner.CreateStars(position, position[..3], 3, "O");
+        scenario.StudentPositionType = type;
+        engine.InitializeFromArtcc();
+        engine.AfterAircraftSpawned(engine.FindAircraft("SWA1234")!);
+        return engine;
+    }
+
+    private static void Tick(SimulationEngine engine, int seconds)
+    {
+        for (int i = 0; i < seconds; i++)
+        {
+            engine.TickOneSecond();
+        }
     }
 }

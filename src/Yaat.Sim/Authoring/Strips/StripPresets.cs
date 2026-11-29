@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Scenarios;
+using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Strips;
 
 namespace Yaat.Sim.Authoring.Strips;
@@ -58,16 +59,16 @@ public static class StripPresets
         var owner = new StripOwner(StripCommandText.ArrivalStripId(aircraft, primaryAirportId), aircraft.AircraftId.Trim());
         var owned = new List<StripStep>();
         var external = new List<StripStep>();
-        foreach (PresetCommand preset in aircraft.PresetCommands)
+        for (int index = 0; index < aircraft.PresetCommands.Count; index++)
         {
-            (StripStep? ownedStep, IReadOnlyList<StripStep> externalSteps) = Classify(preset, route, context, owner);
+            (StripStep? ownedStep, IReadOnlyList<StripStep> externalSteps) = Classify(aircraft.PresetCommands[index], route, context, owner);
             if (ownedStep is not null)
             {
-                owned.Add(ownedStep);
+                owned.Add(ownedStep with { PresetIndex = index });
             }
             else
             {
-                external.AddRange(externalSteps);
+                external.AddRange(externalSteps.Select(s => s with { PresetIndex = index }));
             }
         }
 
@@ -125,7 +126,25 @@ public static class StripPresets
     )
     {
         var block = new List<PresetCommand>();
-        foreach (StripStep step in steps.OrderBy(s => s.TimeOffsetSeconds).ThenBy(s => WriteRank(s.Kind)))
+        // One second's steps fire move, annotate, offset, delete; within a kind a step read from a preset keeps its place in
+        // the engine's firing order (its preset rank) and a new step fires after them, in the given order. The engine fires
+        // a timed second's presets later-listed first, so they are written in the order its preset rank fires them so.
+        List<StripStep> firing =
+        [
+            .. steps
+                .Select((step, index) => (Step: step, Index: index))
+                .OrderBy(e => e.Step.TimeOffsetSeconds)
+                .ThenBy(e => WriteRank(e.Step.Kind))
+                .ThenBy(e => e.Step.PresetIndex is null)
+                .ThenBy(e => (e.Step.PresetIndex is { } preset) ? SimulationEngine.SameSecondPresetRank(e.Step.TimeOffsetSeconds, preset) : e.Index)
+                .Select(e => e.Step),
+        ];
+        IEnumerable<StripStep> ordered = firing
+            .Select((step, index) => (Step: step, Index: index))
+            .OrderBy(e => e.Step.TimeOffsetSeconds)
+            .ThenBy(e => SimulationEngine.SameSecondPresetRank(e.Step.TimeOffsetSeconds, e.Index))
+            .Select(e => e.Step);
+        foreach (StripStep step in ordered)
         {
             if (!StripCommandText.TryFormat(step, arrivalStripId, out string? command, out string? error))
             {
@@ -213,8 +232,9 @@ public static class StripPresets
                         PresetId = preset.Id,
                         SourceText = preset.Command,
                         ConditionText = timing.Text(),
-                        DerivedTimeSeconds = preset.TimeOffset + timing.Seconds,
+                        DerivedTimeSeconds = SimulationEngine.WaitPayloadFiringSecond(preset.TimeOffset, timing.Seconds),
                         AtOrAfter = timing.AtOrAfter,
+                        FiresDeferred = timing.Seconds > 0,
                     }
                 );
             }

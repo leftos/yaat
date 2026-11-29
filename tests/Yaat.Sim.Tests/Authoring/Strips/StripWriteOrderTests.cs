@@ -5,7 +5,11 @@ using Yaat.Sim.Scenarios;
 
 namespace Yaat.Sim.Tests.Authoring.Strips;
 
-/// <summary>The owned block Write produces: time, then move, annotate, offset, delete; stable ties; id reuse; minting.</summary>
+/// <summary>
+/// The owned block Write produces: time, then move, annotate, offset, delete in firing order, which at a timed second is
+/// the reverse of the written order (the engine fires timed presets due together later-listed first); stable ties; id
+/// reuse; minting.
+/// </summary>
 public class StripWriteOrderTests
 {
     private static readonly StripBox Box10 = StripBox.FromCanonical("1")!;
@@ -60,7 +64,7 @@ public class StripWriteOrderTests
 
         List<PresetCommand> result = StripPresets.Write(Departure(), "OAK", steps, Counter("N"));
 
-        Assert.Equal(["AN 10 EARLY", "STRIP OAK/GROUND 1/1", "AN 10 X", "STRIPO", "STRIPD"], result.Select(p => p.Command).ToList());
+        Assert.Equal(["AN 10 EARLY", "STRIPD", "STRIPO", "AN 10 X", "STRIP OAK/GROUND 1/1"], result.Select(p => p.Command).ToList());
         Assert.Equal([0, 10, 10, 10, 10], result.Select(p => p.TimeOffset).ToList());
     }
 
@@ -111,7 +115,8 @@ public class StripWriteOrderTests
 
         List<PresetCommand> result = StripPresets.Write(Departure(), "OAK", steps, Counter("N"));
 
-        Assert.Equal(["AN 12 ZULU", "AN 10 ALPHA", "AN 11 MIKE"], result.Select(p => p.Command).ToList());
+        // At a timed second the written order is reversed, so the engine fires them in the given order.
+        Assert.Equal(["AN 11 MIKE", "AN 10 ALPHA", "AN 12 ZULU"], result.Select(p => p.Command).ToList());
     }
 
     [Fact]

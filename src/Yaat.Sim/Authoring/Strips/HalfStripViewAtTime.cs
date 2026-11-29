@@ -27,7 +27,7 @@ public sealed record HalfStripView(
 /// <summary>
 /// The strip editor's half-strip at a view time, a pure fold: an aircraft's owned half-strip steps, and its external ones
 /// that target its half-strip at a certain time (<see cref="StripViewAtTime.Applied"/>), at or before the time,
-/// in time order (ties in preset order, as the preset queue fires them), each applied as its handler would
+/// in time order (ties as the engine fires them, <see cref="StripViewAtTime.Applied"/>), each applied as its handler would
 /// (<see cref="HalfStripState"/>, the judge <see cref="StripChecks"/> uses too). Half-strips skip the printer, so where
 /// the full strip starts does not matter, and full-strip steps do not touch the half-strip.
 /// </summary>

@@ -254,14 +254,15 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         }
 
         var steps = new List<StripStep>(_owned);
-        // The last of the box's steps at the view time is the one the fold shows, so it is the one typed over.
-        int at = steps.FindLastIndex(s =>
-            (s.Kind == StripStepKind.Annotate) && ReferenceEquals(s.Box, stripBox) && (s.TimeOffsetSeconds == _viewTime)
+        // The box's step at the view time the engine fires last is the one the fold shows, so it is the one typed over.
+        int at = StripViewAtTime.FiresLast(
+            steps,
+            s => (s.Kind == StripStepKind.Annotate) && ReferenceEquals(s.Box, stripBox) && (s.TimeOffsetSeconds == _viewTime)
         );
         var step = new StripStep(StripStepKind.Annotate, _viewTime, Box: stripBox, Text: (typed.Length == 0) ? null : typed);
         if (at >= 0)
         {
-            steps[at] = step with { PresetId = steps[at].PresetId };
+            steps[at] = step with { PresetId = steps[at].PresetId, PresetIndex = steps[at].PresetIndex };
         }
         else
         {
@@ -692,7 +693,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
     private void RebuildSteps()
     {
         Steps.Clear();
-        foreach (StripStep step in _owned.Where(s => IsTimelineKind(s.Kind)).OrderBy(s => s.TimeOffsetSeconds))
+        foreach (StripStep step in StripViewAtTime.FiringOrder(_owned).Where(s => IsTimelineKind(s.Kind)))
         {
             var row = new FlightStripStepRowViewModel(this, step, step.TimeOffsetSeconds == _viewTime);
             if ((_rowError is { } refused) && ReferenceEquals(refused.Step, step))

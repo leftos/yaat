@@ -461,6 +461,38 @@ public sealed partial class SimulationEngine
         && first.Commands.Any(HeldReleaseService.IsRunwayEntryCommand);
 
     /// <summary>
+    /// Where a timed preset fires among an aircraft's presets due in the same second: the later-listed first, the order
+    /// the timed-preset walk has always used (<see cref="ProcessTimedPresets"/>). Lower fires first.
+    /// </summary>
+    /// <param name="listIndex">The preset's place in the list.</param>
+    /// <returns>The rank.</returns>
+    internal static int TimedPresetRank(int listIndex) => -listIndex;
+
+    /// <summary>
+    /// Where a preset fires among an aircraft's presets due in the same second: an offset-0 preset at spawn in list order
+    /// (<see cref="DispatchImmediatePresets"/>), a timed one by <see cref="TimedPresetRank"/>. Lower fires first. The Flight
+    /// Strip Editor orders one second's strip steps and DA presets by it, and writes its own steps so they fire in order.
+    /// </summary>
+    /// <param name="timeOffset">The preset's time offset, in seconds after spawn.</param>
+    /// <param name="listIndex">The preset's place in the aircraft's preset list.</param>
+    /// <returns>The rank.</returns>
+    internal static int SameSecondPresetRank(int timeOffset, int listIndex) => (timeOffset > 0) ? TimedPresetRank(listIndex) : listIndex;
+
+    /// <summary>
+    /// The second, after spawn, a preset's bare <c>WAIT</c> payload fires: a timed preset fires before its second's physics,
+    /// which already counts the wait down, so the payload fires in the wait's last counted second (offset + wait - 1); an
+    /// offset-0 preset of a load-time aircraft is dispatched before the first second, so its payload fires at the wait. A
+    /// payload fires in physics, after every preset of its second.
+    /// </summary>
+    /// <param name="presetOffset">The preset's time offset.</param>
+    /// <param name="waitSeconds">The wait, in whole seconds rounded up.</param>
+    /// <returns>The firing second.</returns>
+    internal static int WaitPayloadFiringSecond(int presetOffset, int waitSeconds) =>
+        (waitSeconds <= 0) ? presetOffset
+        : (presetOffset > 0) ? presetOffset + waitSeconds - 1
+        : waitSeconds;
+
+    /// <summary>
     /// Dispatches every due timed preset in fire-time order; presets due at the same time keep the reverse queue order the
     /// timed-preset walk has always used (a later-listed preset first). Once an aircraft has a preset held until its release
     /// (<see cref="IsHeldUntilRelease"/>), every later-due preset for it is held too, so none jumps ahead; on the release
@@ -475,7 +507,7 @@ public sealed partial class SimulationEngine
                 .PresetQueue.Select((preset, index) => (Preset: preset, Index: index))
                 .Where(entry => scenario.ElapsedSeconds >= entry.Preset.FireAtSeconds)
                 .OrderBy(entry => entry.Preset.FireAtSeconds)
-                .ThenByDescending(entry => entry.Index)
+                .ThenBy(entry => TimedPresetRank(entry.Index))
                 .Select(entry => entry.Preset),
         ];
         if (due.Count == 0)

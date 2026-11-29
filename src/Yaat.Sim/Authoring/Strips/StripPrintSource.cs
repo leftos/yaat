@@ -37,7 +37,10 @@ public sealed record StripPrintResult(
 /// <param name="PresetId">The preset's id.</param>
 /// <param name="PresetText">The preset's command text.</param>
 /// <param name="Command">The DA it files.</param>
-/// <param name="FiringTimeSeconds">When it fires: the preset's offset plus a leading WAIT's seconds (a WAITD's earliest).</param>
+/// <param name="FiringTimeSeconds">
+/// When it fires: the preset's offset, or behind a leading WAIT the second the engine fires its payload
+/// (<c>SimulationEngine.WaitPayloadFiringSecond</c>); behind a WAITD its earliest, the preset's offset.
+/// </param>
 public sealed record StripDaPreset(string PresetId, string PresetText, CreateAbbreviatedFlightPlanCommand Command, int FiringTimeSeconds);
 
 /// <summary>
@@ -104,10 +107,11 @@ public static class StripPrintSource
     }
 
     /// <summary>
-    /// The DA preset the session runs for an aircraft with no flight plan: the earliest by firing time (ties in preset
-    /// order) of the presets the scripted route takes as a block holding a DA (<c>SimulationEngine.ScriptedPresetCommands</c>),
-    /// read after a leading <c>AS {tcp}</c> as the engine splits it. Null for an aircraft with a plan, whose DA the engine
-    /// refuses (DUP NEW ID).
+    /// The DA preset the session runs for an aircraft with no flight plan: the first the engine fires (by firing time,
+    /// then a second's presets before its WAIT payloads, then <c>SimulationEngine.SameSecondPresetRank</c>) of the presets
+    /// the scripted route takes as a block holding a DA (<c>SimulationEngine.ScriptedPresetCommands</c>), read after a
+    /// leading <c>AS {tcp}</c> as the engine splits it. Null for an aircraft with a plan, whose DA the engine refuses
+    /// (DUP NEW ID).
     /// </summary>
     /// <param name="aircraft">The scenario aircraft.</param>
     /// <returns>The DA preset, or null.</returns>
@@ -119,20 +123,21 @@ public static class StripPrintSource
             return null;
         }
 
-        StripDaPreset? earliest = null;
-        foreach (PresetCommand preset in aircraft.PresetCommands)
-        {
-            if ((DaOf(preset) is { } da) && ((earliest is null) || (da.FiringTimeSeconds < earliest.FiringTimeSeconds)))
-            {
-                earliest = da;
-            }
-        }
-
-        return earliest;
+        List<PresetCommand> presets = aircraft.PresetCommands;
+        return presets
+            .Select((preset, index) => (Found: DaOf(preset), Offset: preset.TimeOffset, Index: index))
+            .Where(e => e.Found is not null)
+            .OrderBy(e => e.Found!.Value.Da.FiringTimeSeconds)
+            .ThenBy(e => e.Found!.Value.Deferred)
+            .ThenBy(e => e.Offset)
+            .ThenBy(e => SimulationEngine.SameSecondPresetRank(e.Offset, e.Index))
+            .Select(e => e.Found!.Value.Da)
+            .FirstOrDefault();
     }
 
-    // The preset's DA when the scripted route runs it: its first DA, unless the block holds a verb a preset refuses.
-    private static StripDaPreset? DaOf(PresetCommand preset)
+    // The preset's DA when the scripted route runs it: its first DA, unless the block holds a verb a preset refuses; and
+    // whether it fires from a WAIT or WAITD deferral, in its second's physics after that second's presets.
+    private static (StripDaPreset Da, bool Deferred)? DaOf(PresetCommand preset)
     {
         string command = PresetActingAs.Split(preset.Command).Command;
         ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(command, null, ctx: FixResolutionContext.None);
@@ -148,7 +153,8 @@ public static class StripPrintSource
         }
 
         int waitSeconds = (gate is WaitCommand wait) ? (int)Math.Ceiling(wait.Seconds) : 0;
-        return new StripDaPreset(preset.Id, preset.Command, da, preset.TimeOffset + waitSeconds);
+        int firing = SimulationEngine.WaitPayloadFiringSecond(preset.TimeOffset, waitSeconds);
+        return (new StripDaPreset(preset.Id, preset.Command, da, firing), gate is not null);
     }
 
     // The departure strip the DA prints: the base state amended as the engine amends it, box 5 marked when the DA gives no

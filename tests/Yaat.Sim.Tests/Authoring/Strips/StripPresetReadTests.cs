@@ -501,16 +501,17 @@ public class StripPresetReadTests
         );
 
     [Fact]
-    public void Case02_Wait_AddsItsSeconds() => Assert.Equal([Exact(StripStepKind.Annotate, 47)], Externals("WAIT 5 AN 10 X").Select(Shape));
+    // A timed preset's WAIT payload fires in the wait's last counted second (SimulationEngine.WaitPayloadFiringSecond).
+    public void Case02_Wait_AddsItsSeconds() => Assert.Equal([Exact(StripStepKind.Annotate, 46)], Externals("WAIT 5 AN 10 X").Select(Shape));
 
     [Fact]
-    public void Case03_Delay_AddsItsSeconds() => Assert.Equal([Exact(StripStepKind.Annotate, 47)], Externals("DELAY 5 AN 10 X").Select(Shape));
+    public void Case03_Delay_AddsItsSeconds() => Assert.Equal([Exact(StripStepKind.Annotate, 46)], Externals("DELAY 5 AN 10 X").Select(Shape));
 
     [Fact]
-    public void Case04_TwoWaits_AddTheirSum() => Assert.Equal([Exact(StripStepKind.Annotate, 57)], Externals("WAIT 5 WAIT 10 AN 10 X").Select(Shape));
+    public void Case04_TwoWaits_AddTheirSum() => Assert.Equal([Exact(StripStepKind.Annotate, 56)], Externals("WAIT 5 WAIT 10 AN 10 X").Select(Shape));
 
     [Fact]
-    public void Case05_WaitBlock_AddsItsSeconds() => Assert.Equal([Exact(StripStepKind.Annotate, 47)], Externals("WAIT 5; AN 10 X").Select(Shape));
+    public void Case05_WaitBlock_AddsItsSeconds() => Assert.Equal([Exact(StripStepKind.Annotate, 46)], Externals("WAIT 5; AN 10 X").Select(Shape));
 
     [Theory]
     [InlineData("WAIT 2NM AN 10 X")]
@@ -524,7 +525,7 @@ public class StripPresetReadTests
 
     [Fact]
     public void Case08_AtFixThenWait_IsAtOrAfterThePresetTimePlusTheWait() =>
-        Assert.Equal([Earliest(StripStepKind.Annotate, 47, "at SUNOL, then 5s")], Externals("AT SUNOL WAIT 5 AN 10 X").Select(Shape));
+        Assert.Equal([Earliest(StripStepKind.Annotate, 46, "at SUNOL, then 5s")], Externals("AT SUNOL WAIT 5 AN 10 X").Select(Shape));
 
     [Fact]
     public void Case09_Level_IsAtOrAfterThePresetTime() =>
@@ -591,7 +592,7 @@ public class StripPresetReadTests
     public void Case22_OwnStripId_AppliesHere()
     {
         Assert.Equal([Exact(StripStepKind.Annotate, 42)], Externals("AN STRIP_CS 10 X").Select(Shape));
-        Assert.Equal([Exact(StripStepKind.Annotate, 47)], Externals("WAIT 5 AN ARRIVAL_CS 10 X", Arrival()).Select(Shape));
+        Assert.Equal([Exact(StripStepKind.Annotate, 46)], Externals("WAIT 5 AN ARRIVAL_CS 10 X", Arrival()).Select(Shape));
     }
 
     [Theory]

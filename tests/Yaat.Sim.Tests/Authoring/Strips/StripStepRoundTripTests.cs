@@ -72,7 +72,7 @@ public class StripStepRoundTripTests
     private static void AssertRoundTrips(StripStep step, string canonical, ScenarioAircraft? aircraft = null)
     {
         StripStep read = RoundTrip(step, canonical, aircraft);
-        Assert.Equivalent(step with { PresetId = PresetId }, read, strict: true);
+        Assert.Equivalent(step with { PresetId = PresetId, PresetIndex = 0 }, read, strict: true);
     }
 
     [Fact]

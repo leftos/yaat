@@ -180,7 +180,7 @@ public static class StripChecks
         kind is StripStepKind.Move or StripStepKind.Annotate or StripStepKind.Offset or StripStepKind.Delete;
 
     // Replays the owned steps and the time-certain applying external steps in firing order (StripViewAtTime.Applied: ties
-    // owned first, then preset order, as the preset queue fires them), moving the strip's place as a move or a delete
+    // as the engine fires them), moving the strip's place as a move or a delete
     // would, and judging each step where the strip is when it fires. Half-strips skip the printer, so the takeoff-roll
     // and arrival-printer notes are the full strip's alone.
     private static void AddStepFindings(Replay replay, IEnumerable<StripStep> steps, List<ScenarioEditIssue> issues)

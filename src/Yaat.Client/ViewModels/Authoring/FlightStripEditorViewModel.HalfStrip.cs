@@ -133,13 +133,13 @@ public sealed partial class FlightStripEditorViewModel
         return cleaned;
     }
 
-    // The steps with the lines written at the view time: into the HSA there (the write ranks it after the HSC, so it is
-    // the one shown), else into the HSC there, else a new HSA.
+    // The steps with the lines written at the view time: into the HSA there the engine fires last (the write ranks it
+    // after the HSC, so it is the one shown), else into the HSC there, else a new HSA.
     private List<StripStep> WithLinesAtViewTime(List<string> lines)
     {
         List<StripStep> steps = [.. _owned];
-        int amend = steps.FindLastIndex(s => (s.Kind == StripStepKind.HalfAmend) && (s.TimeOffsetSeconds == _viewTime));
-        int create = steps.FindLastIndex(s => (s.Kind == StripStepKind.HalfCreate) && (s.TimeOffsetSeconds == _viewTime));
+        int amend = StripViewAtTime.FiresLast(steps, s => (s.Kind == StripStepKind.HalfAmend) && (s.TimeOffsetSeconds == _viewTime));
+        int create = StripViewAtTime.FiresLast(steps, s => (s.Kind == StripStepKind.HalfCreate) && (s.TimeOffsetSeconds == _viewTime));
         if (amend >= 0)
         {
             steps[amend] = steps[amend] with { Lines = lines };

@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Authoring.Strips;
 
@@ -65,7 +66,8 @@ public sealed record StripStart(StripSpawnTarget Spawn, int? DaPrintSeconds);
 /// <summary>
 /// The strip editor's view at a time, a pure fold: an aircraft's owned strip steps, and its external steps that target its
 /// strip at a certain time (<see cref="Applied"/>), at or before the time, in time order
-/// (ties in preset order, as the preset queue fires them), over where the strip starts (<see cref="StripSpawnDefault"/>).
+/// (ties as the engine fires them: a second's presets by its preset rank, then the WAIT payloads), over where the strip
+/// starts (<see cref="StripSpawnDefault"/>).
 /// A step applies as its handler would: a move or a delete needs a strip in a printer or a bay, and a move a destination
 /// the student position can target with a rack the bay has (<see cref="StripPreconditions.ResolveMoveDestination"/>, the
 /// precondition <see cref="StripChecks"/> judges the same move by), so a refused move leaves the strip where it was; an
@@ -132,13 +134,50 @@ public static class StripViewAtTime
     /// The steps a fold or the checks' replay applies, in firing order: the owned steps, and the external steps that
     /// target this aircraft's strip at a certain time (<see cref="StripStep.AppliesHere"/> and not
     /// <see cref="StripStep.AtOrAfter"/>) at their derived time, as owned-shaped steps (no source text) so the handlers'
-    /// judges can write them. Ties go owned first, then preset order.
+    /// judges can write them. Steps due in one second go as the engine fires them: the presets by the engine's preset rank
+    /// (<see cref="SimulationEngine.SameSecondPresetRank"/>, by <see cref="StripStep.PresetIndex"/>, else the step's place),
+    /// then the WAIT payloads (<see cref="StripStep.FiresDeferred"/>) in the order their presets fired.
     /// </summary>
     /// <param name="owned">The owned steps.</param>
     /// <param name="external">The external steps.</param>
     /// <returns>The steps in firing order.</returns>
     internal static IEnumerable<StripStep> Applied(IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) =>
-        owned.Concat(external.Where(s => s.AppliesHere && (!s.AtOrAfter)).Select(s => s with { SourceText = null })).OrderBy(FiringTime);
+        InFiringOrder(owned.Concat(external.Where(s => s.AppliesHere && (!s.AtOrAfter)).Select(s => s with { SourceText = null })))
+            .Select(e => e.Step);
+
+    /// <summary>
+    /// The place in <paramref name="steps"/> of the matching step the engine fires last, by the order
+    /// <see cref="Applied"/> folds in: the step a fold shows, so the one the editor rewrites.
+    /// </summary>
+    /// <param name="steps">The steps, as <see cref="StripPresets.Read"/> gives them.</param>
+    /// <param name="match">Which steps count.</param>
+    /// <returns>The place, or -1 when no step matches.</returns>
+    public static int FiresLast(IReadOnlyList<StripStep> steps, Predicate<StripStep> match)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        ArgumentNullException.ThrowIfNull(match);
+        return InFiringOrder(steps).Where(e => match(e.Step)).Select(e => e.Place).DefaultIfEmpty(-1).Last();
+    }
+
+    /// <summary>The steps in the order the engine fires them, the order <see cref="Applied"/> folds in.</summary>
+    /// <param name="steps">The steps, as <see cref="StripPresets.Read"/> gives them.</param>
+    /// <returns>The steps in firing order.</returns>
+    public static IEnumerable<StripStep> FiringOrder(IReadOnlyList<StripStep> steps)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        return InFiringOrder(steps).Select(e => e.Step);
+    }
+
+    // The steps in the engine's firing order, each with its place in the given sequence: by firing time, a second's
+    // presets before its WAIT payloads, those by their presets' offsets, then the engine's preset rank (by the preset's
+    // list place, else the step's place).
+    private static IEnumerable<(StripStep Step, int Place)> InFiringOrder(IEnumerable<StripStep> steps) =>
+        steps
+            .Select((step, place) => (Step: step, Place: place))
+            .OrderBy(e => FiringTime(e.Step))
+            .ThenBy(e => e.Step.FiresDeferred)
+            .ThenBy(e => e.Step.TimeOffsetSeconds)
+            .ThenBy(e => SimulationEngine.SameSecondPresetRank(e.Step.TimeOffsetSeconds, e.Step.PresetIndex ?? e.Place));
 
     /// <summary>When a step fires: an external step's derived time, an owned step's time offset.</summary>
     /// <param name="step">The step.</param>

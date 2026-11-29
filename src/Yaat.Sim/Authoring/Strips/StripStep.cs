@@ -29,6 +29,10 @@ namespace Yaat.Sim.Authoring.Strips;
 /// <param name="CannotPreview">True for an external step that targets this aircraft's strip but whose fields the editor
 /// cannot write back as a command (<see cref="StripCommandText.TryFormat"/>), so neither the folds nor the checks can
 /// apply it; its <paramref name="AppliesHere"/> is then false. False for an owned step.</param>
+/// <param name="PresetIndex">The step's preset's place in the aircraft's preset list, which orders steps due in one second
+/// as the engine fires them (<c>SimulationEngine.SameSecondPresetRank</c>); null for a step not read from a preset.</param>
+/// <param name="FiresDeferred">True for an external step behind a WAIT: it fires from a deferral in its second's physics,
+/// after every preset of that second. False for an owned step.</param>
 public sealed record StripStep(
     StripStepKind Kind,
     int TimeOffsetSeconds,
@@ -45,5 +49,7 @@ public sealed record StripStep(
     int? DerivedTimeSeconds = null,
     bool AtOrAfter = false,
     bool AppliesHere = false,
-    bool CannotPreview = false
+    bool CannotPreview = false,
+    int? PresetIndex = null,
+    bool FiresDeferred = false
 );

@@ -220,8 +220,9 @@ public class HalfStripViewAtTimeTests
         StripStep create = Create(10, "Local 1", 1, "CREATED");
         StripStep amend = new(StripStepKind.HalfAmend, 10, Lines: ["AMENDED"]);
 
-        Assert.Equal(["AMENDED"], HalfStripViewAtTime.Fold([create, amend], [], Inputs(), Callsign, 10).Lines);
-        Assert.Equal(["CREATED"], HalfStripViewAtTime.Fold([amend, create], [], Inputs(), Callsign, 10).Lines);
+        // Timed presets due together fire later-listed first: the amend before the create is refused, then the create.
+        Assert.Equal(["CREATED"], HalfStripViewAtTime.Fold([create, amend], [], Inputs(), Callsign, 10).Lines);
+        Assert.Equal(["AMENDED"], HalfStripViewAtTime.Fold([amend, create], [], Inputs(), Callsign, 10).Lines);
     }
 
     [Fact]

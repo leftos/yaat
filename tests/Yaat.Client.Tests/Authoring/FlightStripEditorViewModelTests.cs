@@ -221,7 +221,8 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
     [Fact]
     public async Task TypingOverTheShownBox_RewritesTheLastStepAtThatTime()
     {
-        ScenarioEditorViewModel editor = await OpenOakAsync(("an-a", "AN 10 A", 60), ("an-b", "AN 10 B", 60));
+        // Timed presets due together fire later-listed first, so an-b, listed first, fires last and shows.
+        ScenarioEditorViewModel editor = await OpenOakAsync(("an-b", "AN 10 B", 60), ("an-a", "AN 10 A", 60));
         Select(editor, Target);
         FlightStripEditorViewModel strips = Open(editor);
         Assert.True(strips.CommitViewTime("1:00"));
@@ -430,7 +431,8 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
 
         strips.DeleteHalfCommand.Execute(null);
 
-        Assert.Equal(["HSM OAK/LOCAL 1/2/1", "HSO", "HSS", "HSD"], Presets(editor).Where(p => p.TimeOffset == 30).Select(p => p.Command));
+        // A timed second's steps are written in reverse, so the engine fires them later-listed first: HSM, HSO, HSS, HSD.
+        Assert.Equal(["HSD", "HSS", "HSO", "HSM OAK/LOCAL 1/2/1"], Presets(editor).Where(p => p.TimeOffset == 30).Select(p => p.Command));
         Assert.False(strips.HasHalfStrip);
         Assert.Equal(FlightStripEditorViewModel.NoHalfStripText, strips.HalfStatusText);
         Assert.Equal(["Half create", "Half move", "Half offset", "Half slide", "Half delete"], strips.Steps.Select(s => s.KindText));
@@ -563,7 +565,8 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
     [Fact]
     public async Task HalfLines_AtASecondWithAnHscAndAnHsa_LandInTheHsa_AndTheFoldShowsThem()
     {
-        ScenarioEditorViewModel editor = await OpenOakAsync(("hsc", "HSC OAK/LOCAL 1/1 RWY 30", 20), ("hsa", "HSA RWY 30\\IFR", 20));
+        // Timed presets due together fire later-listed first, so the HSC, listed last, fires before the HSA.
+        ScenarioEditorViewModel editor = await OpenOakAsync(("hsa", "HSA RWY 30\\IFR", 20), ("hsc", "HSC OAK/LOCAL 1/1 RWY 30", 20));
         Select(editor, Target);
         FlightStripEditorViewModel strips = Open(editor);
         Assert.True(strips.CommitViewTime("0:20"));
