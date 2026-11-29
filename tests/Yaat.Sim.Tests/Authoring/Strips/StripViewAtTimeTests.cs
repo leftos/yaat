@@ -193,9 +193,10 @@ public class StripViewAtTimeTests
         StripStep a = new(StripStepKind.Annotate, 10, Box: Box("1"), Text: "A");
         StripStep b = new(StripStepKind.Annotate, 10, Box: Box("1"), Text: "B");
 
-        // Timed presets due together fire later-listed first, so the earlier-listed step applies last.
-        Assert.Equal("A", StripViewAtTime.Fold([a, b], [], GroundOne(), Inputs(), 10).BoxText(Box("1")));
-        Assert.Equal("B", StripViewAtTime.Fold([b, a], [], GroundOne(), Inputs(), 10).BoxText(Box("1")));
+        // Steps not yet written (no preset index) at one second apply in the given order, as Write writes them, so the
+        // later step applies last.
+        Assert.Equal("B", StripViewAtTime.Fold([a, b], [], GroundOne(), Inputs(), 10).BoxText(Box("1")));
+        Assert.Equal("A", StripViewAtTime.Fold([b, a], [], GroundOne(), Inputs(), 10).BoxText(Box("1")));
     }
 
     [Fact]
@@ -554,6 +555,86 @@ public class StripViewAtTimeTests
         Assert.NotEqual("", EngineStrip(engine).BayId);
     }
 
+    // An aircraft with a spawn delay runs its offset-0 presets at its spawn, before that second's physics counts the wait
+    // down, so "WAIT 5 STRIP ..." moves the strip in the second the step's derived time says, counted from the spawn.
+    [Fact]
+    public void ExternalWaitMove_OnADelayedAircraft_TheEngineMovesTheStripInItsDerivedSecond()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        string json = WithPresets(("WAIT 5 STRIP OAK/Ground 1/1", 0)).Replace("\"spawnDelay\": 0", "\"spawnDelay\": 10", StringComparison.Ordinal);
+        int? derived = StripPresets.Read(ScenarioDocument.Read(json).Scenario.Aircraft[0], "OAK").External[0].DerivedTimeSeconds;
+        SimulationEngine engine = LoadedEngine(json, "OAK_GND", "GND");
+        int spawned = -1;
+        int moved = -1;
+        string? id = null;
+        for (int second = 1; (second <= 30) && (moved < 0); second++)
+        {
+            Tick(engine, 1);
+            if ((id is null) && (engine.FindAircraft("SWA1234") is not null))
+            {
+                spawned = second;
+                id = EngineStrip(engine).Id;
+                Assert.Contains(id, engine.Strips.DeparturePrinterQueue);
+            }
+
+            moved = ((id is not null) && (!engine.Strips.DeparturePrinterQueue.Contains(id))) ? second - spawned : -1;
+        }
+
+        Assert.Equal((4, 4), (derived, moved));
+        Assert.NotEqual("", EngineStrip(engine).BayId);
+    }
+
+    // Two WAITs: the engine annotates box 1 in the second the external step's derived time says.
+    [Fact]
+    public void ExternalTwoWaitsAnnotate_TheEngineAnnotatesInItsDerivedSecond() => AssertAnnotatesInItsDerivedSecond("WAIT 5 WAIT 10 AN 1 X");
+
+    // A WAIT block: the engine annotates box 1 in the second the external step's derived time says.
+    [Fact]
+    public void ExternalWaitBlockAnnotate_TheEngineAnnotatesInItsDerivedSecond() => AssertAnnotatesInItsDerivedSecond("WAIT 5; AN 1 X");
+
+    // A step not yet written (no preset index) at a read step's second fires after it, as Write writes it, so the fold's
+    // order is the order the written presets fire in.
+    [Fact]
+    public void FiringOrder_NewStepBesideAReadStep_SameSecond_PreviewsWhatWriteWrites()
+    {
+        TestVnasData.EnsureInitialized();
+        ScenarioAircraft aircraft = ScenarioDocument.Read(WithPresets(("AN 1 READ", 20))).Scenario.Aircraft[0];
+        StripStep read = Assert.Single(StripPresets.Read(aircraft, "OAK").Owned);
+        StripStep[] steps = [new(StripStepKind.Annotate, 20, Box: Box("1"), Text: "NEW"), read];
+        string[] previewed = [.. StripViewAtTime.FiringOrder(steps).Select(s => $"{s.Kind} {s.Text}")];
+        int next = 0;
+        aircraft.PresetCommands = StripPresets.Write(aircraft, "OAK", steps, () => $"W{next++}");
+        string[] written = [.. StripViewAtTime.FiringOrder(StripPresets.Read(aircraft, "OAK").Owned).Select(s => $"{s.Kind} {s.Text}")];
+
+        Assert.Equal(["Annotate READ", "Annotate NEW"], previewed);
+        Assert.Equal(previewed, written);
+    }
+
+    // The engine run of the parked departure carrying the preset at offset 42: box 1 reads X first in the second the
+    // external step's derived time says.
+    private void AssertAnnotatesInItsDerivedSecond(string command)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (string, int)[] presets = [(command, 42)];
+        SimulationEngine engine = SpawnedEngine(WithPresets(presets), "OAK_TWR", "TWR");
+        int annotated = -1;
+        for (int second = 1; (second <= 80) && (annotated < 0); second++)
+        {
+            Tick(engine, 1);
+            annotated = (EngineBox1(engine) == "X") ? second : -1;
+        }
+
+        Assert.Equal(External(presets)[0].DerivedTimeSeconds, annotated);
+    }
+
     // The editor writes a move and an annotation at one timed second so the engine fires the move first: no refusal, and
     // the annotation lands.
     [Fact]
@@ -629,13 +710,21 @@ public class StripViewAtTimeTests
     // A bare engine over the scenario with the student at the given position, its spawn strip printed.
     private SimulationEngine SpawnedEngine(string json, string position, string type)
     {
+        SimulationEngine engine = LoadedEngine(json, position, type);
+        engine.AfterAircraftSpawned(engine.FindAircraft("SWA1234")!);
+        return engine;
+    }
+
+    // A bare engine over the scenario with the student at the given position; an aircraft with a spawn delay spawns, and
+    // prints its strip, when the engine's ticks reach it.
+    private SimulationEngine LoadedEngine(string json, string position, string type)
+    {
         TestVnasData.EnsureInitialized();
         SimulationEngine engine = AiTestFixture.Load(json, Zoa(), 7, []);
         SimScenarioState scenario = engine.Scenario!;
         scenario.StudentPosition = TrackOwner.CreateStars(position, position[..3], 3, "O");
         scenario.StudentPositionType = type;
         engine.InitializeFromArtcc();
-        engine.AfterAircraftSpawned(engine.FindAircraft("SWA1234")!);
         return engine;
     }
 

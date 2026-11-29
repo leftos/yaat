@@ -479,17 +479,19 @@ public sealed partial class SimulationEngine
     internal static int SameSecondPresetRank(int timeOffset, int listIndex) => (timeOffset > 0) ? TimedPresetRank(listIndex) : listIndex;
 
     /// <summary>
-    /// The second, after spawn, a preset's bare <c>WAIT</c> payload fires: a timed preset fires before its second's physics,
-    /// which already counts the wait down, so the payload fires in the wait's last counted second (offset + wait - 1); an
-    /// offset-0 preset of a load-time aircraft is dispatched before the first second, so its payload fires at the wait. A
-    /// payload fires in physics, after every preset of its second.
+    /// The second, after spawn, a preset's bare <c>WAIT</c> payload fires. A preset dispatched in a tick's pre-physics (a
+    /// timed one, or an offset-0 one of an aircraft with a spawn delay, dispatched at its spawn) fires before that second's
+    /// physics, which already counts the wait down, so the payload fires in the wait's last counted second (offset + wait
+    /// - 1); an offset-0 preset of an aircraft loaded with the scenario is dispatched before the first second, so its
+    /// payload fires at the wait. A payload fires in physics, after every preset of its second.
     /// </summary>
     /// <param name="presetOffset">The preset's time offset.</param>
     /// <param name="waitSeconds">The wait, in whole seconds rounded up.</param>
+    /// <param name="spawnsAtLoad">Whether the aircraft is loaded with the scenario (no spawn delay).</param>
     /// <returns>The firing second.</returns>
-    internal static int WaitPayloadFiringSecond(int presetOffset, int waitSeconds) =>
+    internal static int WaitPayloadFiringSecond(int presetOffset, int waitSeconds, bool spawnsAtLoad) =>
         (waitSeconds <= 0) ? presetOffset
-        : (presetOffset > 0) ? presetOffset + waitSeconds - 1
+        : ((presetOffset > 0) || (!spawnsAtLoad)) ? presetOffset + waitSeconds - 1
         : waitSeconds;
 
     /// <summary>

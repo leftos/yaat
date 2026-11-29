@@ -57,11 +57,18 @@ public static class StripPresets
     {
         (string? route, FixResolutionContext context) = Parsing(aircraft);
         var owner = new StripOwner(StripCommandText.ArrivalStripId(aircraft, primaryAirportId), aircraft.AircraftId.Trim());
+        bool spawnsAtLoad = aircraft.SpawnDelay == 0;
         var owned = new List<StripStep>();
         var external = new List<StripStep>();
         for (int index = 0; index < aircraft.PresetCommands.Count; index++)
         {
-            (StripStep? ownedStep, IReadOnlyList<StripStep> externalSteps) = Classify(aircraft.PresetCommands[index], route, context, owner);
+            (StripStep? ownedStep, IReadOnlyList<StripStep> externalSteps) = Classify(
+                aircraft.PresetCommands[index],
+                route,
+                context,
+                owner,
+                spawnsAtLoad
+            );
             if (ownedStep is not null)
             {
                 owned.Add(ownedStep with { PresetIndex = index });
@@ -99,7 +106,7 @@ public static class StripPresets
         var kept = new List<PresetCommand>();
         foreach (PresetCommand preset in aircraft.PresetCommands)
         {
-            if (Classify(preset, route, context, owner).Owned is null)
+            if (Classify(preset, route, context, owner, aircraft.SpawnDelay == 0).Owned is null)
             {
                 kept.Add(preset);
                 continue;
@@ -180,7 +187,8 @@ public static class StripPresets
         PresetCommand preset,
         string? route,
         FixResolutionContext context,
-        StripOwner owner
+        StripOwner owner,
+        bool spawnsAtLoad
     )
     {
         if (string.IsNullOrWhiteSpace(preset.Command))
@@ -199,7 +207,7 @@ public static class StripPresets
             return (owned with { TimeOffsetSeconds = preset.TimeOffset, PresetId = preset.Id }, []);
         }
 
-        return (null, External(compound, preset, owner));
+        return (null, External(compound, preset, owner, spawnsAtLoad));
     }
 
     private static ParsedCommand? OwnedCommand(CompoundCommand compound) =>
@@ -207,10 +215,11 @@ public static class StripPresets
 
     /// <summary>
     /// One external step per strip command of the preset, in command order: its command's fields, its derived time (the
-    /// preset's offset plus every WAIT second before it), whether that time is only its earliest, its condition text, and
-    /// whether it provably targets this aircraft's strip.
+    /// second the engine fires it, <see cref="SimulationEngine.WaitPayloadFiringSecond"/>, which depends on whether the
+    /// aircraft spawns at load), whether that time is only its earliest, its condition text, and whether it provably
+    /// targets this aircraft's strip.
     /// </summary>
-    private static List<StripStep> External(CompoundCommand compound, PresetCommand preset, StripOwner owner)
+    private static List<StripStep> External(CompoundCommand compound, PresetCommand preset, StripOwner owner, bool spawnsAtLoad)
     {
         var steps = new List<StripStep>();
         var timing = new ExternalTiming();
@@ -232,7 +241,7 @@ public static class StripPresets
                         PresetId = preset.Id,
                         SourceText = preset.Command,
                         ConditionText = timing.Text(),
-                        DerivedTimeSeconds = SimulationEngine.WaitPayloadFiringSecond(preset.TimeOffset, timing.Seconds),
+                        DerivedTimeSeconds = SimulationEngine.WaitPayloadFiringSecond(preset.TimeOffset, timing.Seconds, spawnsAtLoad),
                         AtOrAfter = timing.AtOrAfter,
                         FiresDeferred = timing.Seconds > 0,
                     }

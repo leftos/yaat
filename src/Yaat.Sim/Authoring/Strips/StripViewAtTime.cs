@@ -135,8 +135,9 @@ public static class StripViewAtTime
     /// target this aircraft's strip at a certain time (<see cref="StripStep.AppliesHere"/> and not
     /// <see cref="StripStep.AtOrAfter"/>) at their derived time, as owned-shaped steps (no source text) so the handlers'
     /// judges can write them. Steps due in one second go as the engine fires them: the presets by the engine's preset rank
-    /// (<see cref="SimulationEngine.SameSecondPresetRank"/>, by <see cref="StripStep.PresetIndex"/>, else the step's place),
-    /// then the WAIT payloads (<see cref="StripStep.FiresDeferred"/>) in the order their presets fired.
+    /// (<see cref="SimulationEngine.SameSecondPresetRank"/>, by <see cref="StripStep.PresetIndex"/>), a step not yet written
+    /// (no preset index) after them in its place, as <see cref="StripPresets.Write"/> writes it, then the WAIT payloads
+    /// (<see cref="StripStep.FiresDeferred"/>) in the order their presets fired.
     /// </summary>
     /// <param name="owned">The owned steps.</param>
     /// <param name="external">The external steps.</param>
@@ -169,15 +170,17 @@ public static class StripViewAtTime
     }
 
     // The steps in the engine's firing order, each with its place in the given sequence: by firing time, a second's
-    // presets before its WAIT payloads, those by their presets' offsets, then the engine's preset rank (by the preset's
-    // list place, else the step's place).
+    // presets before its WAIT payloads, those by their presets' offsets, then the steps read from a preset by the engine's
+    // preset rank (by the preset's list place) and after them the steps not yet written in their place, as Write's
+    // BuildBlock writes them.
     private static IEnumerable<(StripStep Step, int Place)> InFiringOrder(IEnumerable<StripStep> steps) =>
         steps
             .Select((step, place) => (Step: step, Place: place))
             .OrderBy(e => FiringTime(e.Step))
             .ThenBy(e => e.Step.FiresDeferred)
             .ThenBy(e => e.Step.TimeOffsetSeconds)
-            .ThenBy(e => SimulationEngine.SameSecondPresetRank(e.Step.TimeOffsetSeconds, e.Step.PresetIndex ?? e.Place));
+            .ThenBy(e => e.Step.PresetIndex is null)
+            .ThenBy(e => (e.Step.PresetIndex is { } preset) ? SimulationEngine.SameSecondPresetRank(e.Step.TimeOffsetSeconds, preset) : e.Place);
 
     /// <summary>When a step fires: an external step's derived time, an owned step's time offset.</summary>
     /// <param name="step">The step.</param>

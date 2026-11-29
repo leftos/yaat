@@ -4,6 +4,7 @@ using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Commands;
 using Yaat.Sim.LiveTraffic;
 using Yaat.Sim.Scenarios;
+using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Strips;
 
 namespace Yaat.Sim.Tests.Authoring.Strips;
@@ -503,6 +504,20 @@ public class StripPresetReadTests
     [Fact]
     // A timed preset's WAIT payload fires in the wait's last counted second (SimulationEngine.WaitPayloadFiringSecond).
     public void Case02_Wait_AddsItsSeconds() => Assert.Equal([Exact(StripStepKind.Annotate, 46)], Externals("WAIT 5 AN 10 X").Select(Shape));
+
+    // A WAIT payload fires in the wait's last counted second when its preset is dispatched in a tick's pre-physics (a timed
+    // preset, or an offset-0 preset of an aircraft with a spawn delay), and at the wait for an offset-0 preset of an
+    // aircraft loaded with the scenario.
+    [Theory]
+    [InlineData(true, 0, 0, 0)]
+    [InlineData(true, 0, 5, 5)]
+    [InlineData(true, 10, 5, 14)]
+    [InlineData(false, 0, 0, 0)]
+    [InlineData(false, 0, 5, 4)]
+    [InlineData(false, 10, 5, 14)]
+    [InlineData(false, 10, 0, 10)]
+    public void WaitPayloadFiringSecond_FiresInTheEnginesSecond(bool spawnsAtLoad, int offset, int wait, int expected) =>
+        Assert.Equal(expected, SimulationEngine.WaitPayloadFiringSecond(offset, wait, spawnsAtLoad));
 
     [Fact]
     public void Case03_Delay_AddsItsSeconds() => Assert.Equal([Exact(StripStepKind.Annotate, 46)], Externals("DELAY 5 AN 10 X").Select(Shape));

@@ -241,6 +241,33 @@ public class StripPrintSourceTests
         Assert.Contains(strip.Id, engine.Strips.DeparturePrinterQueue);
     }
 
+    // An aircraft with a spawn delay runs its offset-0 presets at its spawn, before that second's physics counts the wait
+    // down, so the DA fires in the wait's last counted second after the spawn.
+    [Fact]
+    public void WaitDa_OnADelayedAircraft_TheEnginePrintsInTheSecondThePreviewSays()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        string json = ColdAtOak(("WAIT 5 DA C172", 0)).Replace("\"spawnDelay\": 0", "\"spawnDelay\": 10", StringComparison.Ordinal);
+        int preview = Assert.IsType<StripDaPreset>(StripPrintSource.FindDaPreset(Aircraft(json))).FiringTimeSeconds;
+        SimulationEngine engine = ColdEngine(json, _zoa);
+        int spawned = -1;
+        int printed = -1;
+        for (int second = 1; (second <= 30) && (printed < 0); second++)
+        {
+            Tick(engine, 1);
+            spawned = ((spawned < 0) && (engine.FindAircraft(Cold) is not null)) ? second : spawned;
+            printed = ((spawned > 0) && engine.Strips.Items.Values.Any(s => s.AircraftId == Cold)) ? second - spawned : -1;
+        }
+
+        Assert.Equal((4, 4), (preview, printed));
+        StripItemRecord strip = Assert.Single(engine.Strips.Items.Values, s => s.AircraftId == Cold);
+        Assert.Contains(strip.Id, engine.Strips.DeparturePrinterQueue);
+    }
+
     // Timed presets due in one second fire later-listed first (the engine's preset order), so the later DA files the plan
     // and the earlier one is refused DUP NEW ID.
     [Fact]

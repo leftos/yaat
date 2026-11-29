@@ -124,8 +124,9 @@ public static class StripPrintSource
         }
 
         List<PresetCommand> presets = aircraft.PresetCommands;
+        bool spawnsAtLoad = aircraft.SpawnDelay == 0;
         return presets
-            .Select((preset, index) => (Found: DaOf(preset), Offset: preset.TimeOffset, Index: index))
+            .Select((preset, index) => (Found: DaOf(preset, spawnsAtLoad), Offset: preset.TimeOffset, Index: index))
             .Where(e => e.Found is not null)
             .OrderBy(e => e.Found!.Value.Da.FiringTimeSeconds)
             .ThenBy(e => e.Found!.Value.Deferred)
@@ -136,8 +137,9 @@ public static class StripPrintSource
     }
 
     // The preset's DA when the scripted route runs it: its first DA, unless the block holds a verb a preset refuses; and
-    // whether it fires from a WAIT or WAITD deferral, in its second's physics after that second's presets.
-    private static (StripDaPreset Da, bool Deferred)? DaOf(PresetCommand preset)
+    // whether it fires from a WAIT or WAITD deferral, in its second's physics after that second's presets. Its firing
+    // second depends on whether the aircraft spawns at load (SimulationEngine.WaitPayloadFiringSecond).
+    private static (StripDaPreset Da, bool Deferred)? DaOf(PresetCommand preset, bool spawnsAtLoad)
     {
         string command = PresetActingAs.Split(preset.Command).Command;
         ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(command, null, ctx: FixResolutionContext.None);
@@ -153,7 +155,7 @@ public static class StripPrintSource
         }
 
         int waitSeconds = (gate is WaitCommand wait) ? (int)Math.Ceiling(wait.Seconds) : 0;
-        int firing = SimulationEngine.WaitPayloadFiringSecond(preset.TimeOffset, waitSeconds);
+        int firing = SimulationEngine.WaitPayloadFiringSecond(preset.TimeOffset, waitSeconds, spawnsAtLoad);
         return (new StripDaPreset(preset.Id, preset.Command, da, firing), gate is not null);
     }
 
