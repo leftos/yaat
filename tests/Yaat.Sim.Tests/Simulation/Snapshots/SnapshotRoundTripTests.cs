@@ -355,9 +355,15 @@ public class SnapshotRoundTripTests
         ApproachClearance captured = Cleared();
         captured.InterceptCaptureJudgedAngleDeg = 28.5;
         captured.InterceptCapturedOnJoin = true;
+        captured.InterceptCaptureAltitudeFt = 4000.0;
+        captured.InterceptCaptureGsDeviationFt = 480.0;
+        captured.InterceptCaptureMinGsInterceptFt = 1800.0;
         ApproachClearance restored = RoundTripThroughJson(captured);
         Assert.Equal(28.5, restored.InterceptCaptureJudgedAngleDeg);
         Assert.True(restored.InterceptCapturedOnJoin);
+        Assert.Equal(4000.0, restored.InterceptCaptureAltitudeFt);
+        Assert.Equal(480.0, restored.InterceptCaptureGsDeviationFt);
+        Assert.Equal(1800.0, restored.InterceptCaptureMinGsInterceptFt);
 
         ApproachClearance none = RoundTripThroughJson(Cleared());
         Assert.Null(none.InterceptCaptureJudgedAngleDeg);
@@ -365,6 +371,12 @@ public class SnapshotRoundTripTests
         string json = JsonSerializer.Serialize(Cleared().ToSnapshot(), RecordingJsonOptions.Default);
         Assert.DoesNotContain("InterceptCaptureJudgedAngleDeg", json, StringComparison.Ordinal);
         Assert.DoesNotContain("InterceptCapturedOnJoin", json, StringComparison.Ordinal);
+        Assert.Null(none.InterceptCaptureGsDeviationFt);
+        Assert.Null(none.InterceptCaptureAltitudeFt);
+        Assert.Null(none.InterceptCaptureMinGsInterceptFt);
+        Assert.DoesNotContain("InterceptCaptureAltitudeFt", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("InterceptCaptureGsDeviationFt", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("InterceptCaptureMinGsInterceptFt", json, StringComparison.Ordinal);
     }
 
     /// <summary>

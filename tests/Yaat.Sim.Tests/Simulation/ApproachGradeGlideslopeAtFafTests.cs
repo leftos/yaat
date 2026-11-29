@@ -120,7 +120,7 @@ public class ApproachGradeGlideslopeAtFafTests
         ApproachReportData report = evaluator.BuildReport(600);
         Assert.Equal("n/a", Assert.Single(report.Approaches).Grade);
         Assert.Equal("N/A", report.OverallGrade);
-        Assert.Contains("Grade: n/a (GS n/a)", ApproachEvaluator.FormatLandingBroadcast(score), StringComparison.Ordinal);
+        Assert.Matches(@"Grade: n/a \(GS n/a, GS -\d+ft below at the intercept\)", ApproachEvaluator.FormatLandingBroadcast(score));
     }
 
     /// <summary>

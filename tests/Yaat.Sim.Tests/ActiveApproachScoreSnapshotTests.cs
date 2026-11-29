@@ -76,6 +76,9 @@ public class ActiveApproachScoreSnapshotTests
             MinInterceptDistanceNm = 7.9,
             GlideSlopeDeviationFt = 145.0,
             GlideSlopeDeviationAtFafFt = -20.0,
+            GlideSlopeDeviationAtInterceptFt = 480.0,
+            InterceptAltitudeFt = 4000.0,
+            MinGlideSlopeInterceptAltitudeFt = 1800.0,
             SpeedAtInterceptKts = 165.0,
             WasForced = true,
             IsPatternTraffic = true,
@@ -101,6 +104,9 @@ public class ActiveApproachScoreSnapshotTests
         Assert.Equal(score.MinInterceptDistanceNm, restored.MinInterceptDistanceNm);
         Assert.Equal(score.GlideSlopeDeviationFt, restored.GlideSlopeDeviationFt);
         Assert.Equal(score.GlideSlopeDeviationAtFafFt, restored.GlideSlopeDeviationAtFafFt);
+        Assert.Equal(score.GlideSlopeDeviationAtInterceptFt, restored.GlideSlopeDeviationAtInterceptFt);
+        Assert.Equal(score.InterceptAltitudeFt, restored.InterceptAltitudeFt);
+        Assert.Equal(score.MinGlideSlopeInterceptAltitudeFt, restored.MinGlideSlopeInterceptAltitudeFt);
         Assert.Equal(score.SpeedAtInterceptKts, restored.SpeedAtInterceptKts);
         Assert.Equal(score.WasForced, restored.WasForced);
         Assert.Equal(score.IsPatternTraffic, restored.IsPatternTraffic);
@@ -150,6 +156,9 @@ public class ActiveApproachScoreSnapshotTests
         string sampled = JsonSerializer.Serialize(score.ToSnapshot(), RecordingJsonOptions.Default);
 
         Assert.DoesNotContain("GlideSlopeDeviationAtFafFt", unsampled, StringComparison.Ordinal);
+        Assert.DoesNotContain("GlideSlopeDeviationAtInterceptFt", unsampled, StringComparison.Ordinal);
+        Assert.DoesNotContain("InterceptAltitudeFt", unsampled, StringComparison.Ordinal);
+        Assert.DoesNotContain("MinGlideSlopeInterceptAltitudeFt", unsampled, StringComparison.Ordinal);
         Assert.Contains("\"GlideSlopeDeviationAtFafFt\":-20", sampled, StringComparison.Ordinal);
     }
 

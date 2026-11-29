@@ -119,6 +119,26 @@ public sealed class ApproachClearance
     public bool ForcedInterceptCapture { get; set; }
 
     /// <summary>
+    /// The aircraft's altitude (ft MSL) when InterceptCoursePhase captured the localizer; null on a clearance with no recorded
+    /// capture. The approach grade judges it against <see cref="InterceptCaptureMinGsInterceptFt"/>.
+    /// </summary>
+    public double? InterceptCaptureAltitudeFt { get; set; }
+
+    /// <summary>
+    /// The altitude at the capture minus the glideslope's there (ft, + above), on the category's glidepath
+    /// (<see cref="GlideSlopeGeometry"/>); null on a clearance with no recorded capture.
+    /// </summary>
+    public double? InterceptCaptureGsDeviationFt { get; set; }
+
+    /// <summary>
+    /// The chart's minimum glideslope intercept altitude (ft MSL): the second altitude of the first common leg whose restriction is
+    /// a glideslope intercept, read at the capture from <see cref="Procedure"/>, or from <see cref="Data.NavigationDatabase"/> when
+    /// a restore dropped it, so a snapshot taken after the capture keeps the value; null when neither has the approach or it has
+    /// no such leg, and the below side is not graded.
+    /// </summary>
+    public double? InterceptCaptureMinGsInterceptFt { get; set; }
+
+    /// <summary>
     /// True when the controller assigned an altitude (CM, DM or a forced altitude) outside the final approach fix while the
     /// approach was being flown: the approach is kept and the assigned altitude is held — "maintain until established"
     /// (AIM 5-4-7.f) — in place of the published altitudes, climb or descent included, even below a published floor or the
@@ -147,6 +167,9 @@ public sealed class ApproachClearance
             InterceptCaptureJudgedAngleDeg = InterceptCaptureJudgedAngleDeg,
             InterceptCapturedOnJoin = InterceptCapturedOnJoin ? true : null,
             ForcedInterceptCapture = ForcedInterceptCapture,
+            InterceptCaptureAltitudeFt = InterceptCaptureAltitudeFt,
+            InterceptCaptureGsDeviationFt = InterceptCaptureGsDeviationFt,
+            InterceptCaptureMinGsInterceptFt = InterceptCaptureMinGsInterceptFt,
             AltitudeHeldUntilEstablished = AltitudeHeldUntilEstablished ? true : null,
             MapHold = MapHold?.ToSnapshot(),
             MissedApproachFixes = MissedApproachFixes.Count > 0 ? [.. MissedApproachFixes.Select(f => f.ToSnapshot())] : null,
@@ -172,6 +195,9 @@ public sealed class ApproachClearance
             InterceptCaptureJudgedAngleDeg = dto.InterceptCaptureJudgedAngleDeg,
             InterceptCapturedOnJoin = dto.InterceptCapturedOnJoin == true,
             ForcedInterceptCapture = dto.ForcedInterceptCapture,
+            InterceptCaptureAltitudeFt = dto.InterceptCaptureAltitudeFt,
+            InterceptCaptureGsDeviationFt = dto.InterceptCaptureGsDeviationFt,
+            InterceptCaptureMinGsInterceptFt = dto.InterceptCaptureMinGsInterceptFt,
             AltitudeHeldUntilEstablished = dto.AltitudeHeldUntilEstablished == true,
             MapHold = dto.MapHold is not null ? MissedApproachHold.FromSnapshot(dto.MapHold) : null,
             MissedApproachFixes = dto.MissedApproachFixes?.Select(ApproachFix.FromSnapshot).ToList() ?? [],

@@ -34,6 +34,18 @@ public sealed class ApproachScore
     /// approach never reached the FAF, which grades no glideslope term.
     /// </summary>
     public double? GlideSlopeDeviationAtFafFt { get; set; }
+
+    /// <summary>
+    /// The glideslope offset (ft, + above) where InterceptCoursePhase captured the localizer of a vectored ILS or GLS; null when
+    /// the intercept is not graded (no capture, another approach type, or an exempt final). More than one dot above is graded.
+    /// </summary>
+    public double? GlideSlopeDeviationAtInterceptFt { get; set; }
+
+    /// <summary>The altitude (ft MSL) at that capture, judged against <see cref="MinGlideSlopeInterceptAltitudeFt"/>; null when not graded.</summary>
+    public double? InterceptAltitudeFt { get; set; }
+
+    /// <summary>The chart's minimum glideslope intercept altitude (ft MSL); null when not graded or the data has none.</summary>
+    public double? MinGlideSlopeInterceptAltitudeFt { get; set; }
     public double SpeedAtInterceptKts { get; set; }
     public bool WasForced { get; set; }
     public bool IsPatternTraffic { get; set; }
@@ -65,6 +77,9 @@ public sealed class ApproachScore
             MinInterceptDistanceNm = MinInterceptDistanceNm,
             GlideSlopeDeviationFt = GlideSlopeDeviationFt,
             GlideSlopeDeviationAtFafFt = GlideSlopeDeviationAtFafFt,
+            GlideSlopeDeviationAtInterceptFt = GlideSlopeDeviationAtInterceptFt,
+            InterceptAltitudeFt = InterceptAltitudeFt,
+            MinGlideSlopeInterceptAltitudeFt = MinGlideSlopeInterceptAltitudeFt,
             SpeedAtInterceptKts = SpeedAtInterceptKts,
             WasForced = WasForced,
             IsPatternTraffic = IsPatternTraffic,
@@ -91,6 +106,9 @@ public sealed class ApproachScore
             MinInterceptDistanceNm = dto.MinInterceptDistanceNm,
             GlideSlopeDeviationFt = dto.GlideSlopeDeviationFt,
             GlideSlopeDeviationAtFafFt = dto.GlideSlopeDeviationAtFafFt,
+            GlideSlopeDeviationAtInterceptFt = dto.GlideSlopeDeviationAtInterceptFt,
+            InterceptAltitudeFt = dto.InterceptAltitudeFt,
+            MinGlideSlopeInterceptAltitudeFt = dto.MinGlideSlopeInterceptAltitudeFt,
             SpeedAtInterceptKts = dto.SpeedAtInterceptKts,
             WasForced = dto.WasForced,
             IsPatternTraffic = dto.IsPatternTraffic,

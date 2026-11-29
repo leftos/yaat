@@ -175,6 +175,18 @@ public sealed class ApproachClearanceDto
     /// relaxed JFAC/JLOC joins round-trip to the gated behavior.</summary>
     public bool ForcedInterceptCapture { get; init; }
 
+    /// <summary>The altitude at the localizer capture; older snapshots and clearances with no capture omit it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? InterceptCaptureAltitudeFt { get; init; }
+
+    /// <summary>The altitude against the glideslope at the localizer capture (+ above); omitted with no capture.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? InterceptCaptureGsDeviationFt { get; init; }
+
+    /// <summary>The chart's minimum glideslope intercept altitude read at the capture; omitted when none was read.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? InterceptCaptureMinGsInterceptFt { get; init; }
+
     /// <summary>True while a controller's altitude given outside the final approach fix is held until established; written
     /// only when true, so older snapshots omit it and restore unheld.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

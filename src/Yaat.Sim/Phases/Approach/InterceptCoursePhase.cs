@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation.Snapshots;
 
@@ -427,6 +428,7 @@ public sealed class InterceptCoursePhase : Phase
             // Only a PTACF forced intercept bypasses the glideslope-established gate. A relaxed
             // JFAC/JLOC join captures at any angle too, but must hold altitude until established.
             clearance.ForcedInterceptCapture = ForcedIntercept;
+            RecordInterceptAltitude(ctx, clearance, captureDistNm);
 
             // A JFAC/JLOC join with no approach clearance in force has no legal limits to warn about.
             if (!joinWithoutClearance)
@@ -466,6 +468,51 @@ public sealed class InterceptCoursePhase : Phase
         }
         return true;
     }
+
+    /// <summary>
+    /// Records the altitude at the capture against the category's glideslope <paramref name="captureDistNm"/> from the threshold,
+    /// and the chart's minimum glideslope intercept altitude, for the approach grade (7110.65 5-9-1: not above the glideslope,
+    /// not below the minimum glideslope intercept altitude). Recorded on every capture; the grade decides what it judges.
+    /// </summary>
+    private static void RecordInterceptAltitude(PhaseContext ctx, ApproachClearance clearance, double captureDistNm)
+    {
+        if (ctx.Runway is not { } runway)
+        {
+            clearance.InterceptCaptureAltitudeFt = null;
+            clearance.InterceptCaptureGsDeviationFt = null;
+            clearance.InterceptCaptureMinGsInterceptFt = null;
+            return;
+        }
+
+        double gsAltitude = GlideSlopeGeometry.AltitudeAtDistance(captureDistNm, runway.ElevationFt, ctx.Category);
+        clearance.InterceptCaptureAltitudeFt = ctx.Aircraft.Altitude;
+        clearance.InterceptCaptureGsDeviationFt = ctx.Aircraft.Altitude - gsAltitude;
+        // A snapshot restored between the clearance and the capture leaves the clearance without its procedure: read it again.
+        CifpApproachProcedure? procedure =
+            clearance.Procedure ?? NavigationDatabase.Instance.GetApproach(clearance.AirportCode, clearance.ApproachId);
+        clearance.InterceptCaptureMinGsInterceptFt = MinGlideSlopeInterceptAltitudeFt(procedure);
+        if (
+            Tower.FinalApproachPhase.HasGlideslope(clearance.ApproachId)
+            && (clearance.InterceptCaptureMinGsInterceptFt is null)
+            && Log.IsEnabled(LogLevel.Debug)
+        )
+        {
+            Log.LogDebug(
+                "[InterceptCourse] {Callsign}: no glideslope intercept altitude for {Approach}; the intercept's below side is not graded",
+                ctx.Aircraft.Callsign,
+                clearance.ApproachId
+            );
+        }
+    }
+
+    /// <summary>
+    /// The chart's minimum glideslope intercept altitude: the second altitude (ARINC 424 codes I and J carry the glideslope
+    /// intercept altitude there) of the first common leg whose restriction is a glideslope intercept; null with none.
+    /// </summary>
+    private static double? MinGlideSlopeInterceptAltitudeFt(CifpApproachProcedure? procedure) =>
+        procedure
+            ?.CommonLegs.FirstOrDefault(l => l.Altitude is { Type: CifpAltitudeRestrictionType.GlideSlopeIntercept, Altitude2Ft: not null })
+            ?.Altitude?.Altitude2Ft;
 
     private static void CheckInterceptLegality(PhaseContext ctx, ApproachClearance clearance, double captureDistNm)
     {

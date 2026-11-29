@@ -1720,7 +1720,7 @@ public sealed class FinalApproachPhase : Phase
             _gsAngleDeg
         );
 
-        return new ApproachScore
+        var score = new ApproachScore
         {
             Callsign = ctx.Aircraft.Callsign,
             AircraftType = ctx.Aircraft.AircraftType,
@@ -1742,7 +1742,29 @@ public sealed class FinalApproachPhase : Phase
             EstablishedLat = ctx.Aircraft.Position.Lat,
             EstablishedLon = ctx.Aircraft.Position.Lon,
         };
+        RecordInterceptAltitude(score, ctx.Aircraft.Phases?.ActiveApproach);
+        return score;
     }
+
+    /// <summary>
+    /// Copies the capture's altitude against the glideslope onto <paramref name="score"/> for the grade (7110.65 5-9-1): only on
+    /// an ILS or GLS (an approach id starting I or J) that is not exempt from the vectoring criteria
+    /// (<see cref="IsInterceptExempt"/>). A final with no recorded capture carries no value and is not graded for it.
+    /// </summary>
+    private void RecordInterceptAltitude(ApproachScore score, ApproachClearance? clearance)
+    {
+        if ((clearance is null) || IsInterceptExempt(clearance, _isPatternTraffic) || !HasGlideslope(clearance.ApproachId))
+        {
+            return;
+        }
+
+        score.GlideSlopeDeviationAtInterceptFt = clearance.InterceptCaptureGsDeviationFt;
+        score.InterceptAltitudeFt = clearance.InterceptCaptureAltitudeFt;
+        score.MinGlideSlopeInterceptAltitudeFt = clearance.InterceptCaptureMinGsInterceptFt;
+    }
+
+    /// <summary>True for an approach with a glideslope the intercept is graded against: an ILS or GLS (an id starting I or J).</summary>
+    internal static bool HasGlideslope(string approachId) => approachId.StartsWith('I') || approachId.StartsWith('J');
 
     /// <summary>
     /// The intercept's legality verdicts and TBL 5-9-1's maximum angle for a capture <paramref name="captureDistNm"/> from the

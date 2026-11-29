@@ -44,6 +44,9 @@ public sealed class ApproachEvaluator
 
         // After a snapshot restore the landing score is a fresh instance; the grade reads the sample the landing line printed.
         stored.Score.GlideSlopeDeviationAtFafFt = score.GlideSlopeDeviationAtFafFt;
+        stored.Score.GlideSlopeDeviationAtInterceptFt = score.GlideSlopeDeviationAtInterceptFt;
+        stored.Score.InterceptAltitudeFt = score.InterceptAltitudeFt;
+        stored.Score.MinGlideSlopeInterceptAltitudeFt = score.MinGlideSlopeInterceptAltitudeFt;
         stored.Grade = ComputeGrade(stored.Score);
     }
 
@@ -82,12 +85,16 @@ public sealed class ApproachEvaluator
     /// <summary>
     /// Formats a one-line landing broadcast suitable for the terminal panel.
     /// Example: "Landed Rwy 28R — Grade: B (GS +180ft above at the FAF)", or "Grade: n/a (GS n/a)" for an approach that never
-    /// reached the FAF.
+    /// reached the FAF; a graded intercept adds ", GS +500ft above at the intercept" (or "below").
     /// </summary>
     public static string FormatLandingBroadcast(ApproachScore score)
     {
         string grade = ComputeGrade(score);
         string gsDetail = score.GlideSlopeDeviationAtFafFt is { } gs ? $"GS {gs:+0;-0;0}ft {(gs >= 0 ? "above" : "below")} at the FAF" : "GS n/a";
+        if (score.GlideSlopeDeviationAtInterceptFt is { } atIntercept)
+        {
+            gsDetail += $", GS {atIntercept:+0;-0;0}ft {(atIntercept >= 0 ? "above" : "below")} at the intercept";
+        }
         return $"Landed Rwy {RunwayIdentifier.ToDisplayDesignator(score.RunwayId)} — Grade: {grade} ({gsDetail})";
     }
 
@@ -98,36 +105,73 @@ public sealed class ApproachEvaluator
 
     /// <summary>
     /// Demerit-based grading rubric:
-    /// The GS term is the offset at the final approach fix (<see cref="ApproachScore.GlideSlopeDeviationAtFafFt"/>); an
-    /// approach that never reached the FAF has none and gets no letter grade (<see cref="NoGrade"/>).
-    /// A — all legal, GS within ±100 ft, not forced
-    /// B — all legal, GS within ±300 ft
-    /// C — one minor violation (angle near limit, or GS 300–500 ft off)
-    /// D — illegal angle or illegal distance
-    /// F — multiple violations or forced
+    /// The GS term is the offset at the final approach fix (<see cref="ApproachScore.GlideSlopeDeviationAtFafFt"/>). The intercept
+    /// terms are forced +3, an illegal angle +2, an illegal distance +2, and the intercept's altitude against the glideslope
+    /// (<see cref="InterceptAltitudeDemerits"/>: more than one dot above +2, more than 100 ft under the minimum glideslope
+    /// intercept altitude +2). An approach that never reached the FAF has no GS term: it is graded on the intercept terms when
+    /// its intercept altitude was judged and breached, and otherwise gets no letter grade (<see cref="NoGrade"/>).
+    /// A — no demerits, GS within ±100 ft
+    /// B — no demerits
+    /// C — one demerit (GS 300–500 ft off)
+    /// D — two demerits (an illegal angle or distance, an intercept above the glideslope or below the minimum, GS over 500 ft)
+    /// F — three or more (several violations, or forced)
     /// </summary>
     public static string ComputeGrade(ApproachScore score)
     {
         if (score.GlideSlopeDeviationAtFafFt is not { } gsAtFafFt)
         {
-            return NoGrade;
+            return (InterceptAltitudeDemerits(score) > 0) ? Letter(InterceptDemerits(score), double.PositiveInfinity) : NoGrade;
         }
 
         double absGs = Math.Abs(gsAtFafFt);
-        int demerits = InterceptDemerits(score) + GlideslopeDemerits(absGs);
-        return demerits switch
+        return Letter(InterceptDemerits(score) + GlideslopeDemerits(absGs), absGs);
+    }
+
+    /// <summary>The letter for <paramref name="demerits"/>; a clean approach is an A only within 100 ft at the FAF.</summary>
+    private static string Letter(int demerits, double absGsAtFafFt) =>
+        demerits switch
         {
-            0 when absGs <= 100 => "A",
+            0 when absGsAtFafFt <= 100 => "A",
             0 => "B",
             1 => "C",
             2 => "D",
             _ => "F",
         };
-    }
 
-    /// <summary>Forced +3, illegal angle +2, illegal distance +2.</summary>
+    /// <summary>Forced +3, illegal angle +2, illegal distance +2, and the intercept's altitude (<see cref="InterceptAltitudeDemerits"/>).</summary>
     private static int InterceptDemerits(ApproachScore score) =>
-        (score.WasForced ? 3 : 0) + (score.IsInterceptAngleLegal ? 0 : 2) + (score.IsInterceptDistanceLegal ? 0 : 2);
+        (score.WasForced ? 3 : 0)
+        + (score.IsInterceptAngleLegal ? 0 : 2)
+        + (score.IsInterceptDistanceLegal ? 0 : 2)
+        + InterceptAltitudeDemerits(score);
+
+    /// <summary>One dot of glideslope deviation, in degrees.</summary>
+    private const double GlideslopeDotDeg = 0.35;
+
+    /// <summary>The least height above the glideslope graded as above it, however close the capture.</summary>
+    private const double MinAboveGlideslopeFt = 100.0;
+
+    /// <summary>How far under the minimum glideslope intercept altitude a capture may be before it is graded below it.</summary>
+    private const double BelowMinimumToleranceFt = 100.0;
+
+    /// <summary>
+    /// 7110.65 5-9-1: the intercept is not above the glideslope nor below the minimum glideslope intercept altitude. More than one
+    /// dot (never under 100 ft) above the glideslope at the capture distance +2; more than 100 ft under the chart's minimum +2.
+    /// A side with no value is not graded.
+    /// </summary>
+    private static int InterceptAltitudeDemerits(ApproachScore score)
+    {
+        double oneDotFt = Math.Max(
+            MinAboveGlideslopeFt,
+            score.InterceptDistanceNm * GeoMath.FeetPerNm * Math.Tan(GlideslopeDotDeg * Math.PI / 180.0)
+        );
+        bool above = (score.GlideSlopeDeviationAtInterceptFt is { } deviationFt) && (deviationFt > oneDotFt);
+        bool below =
+            (score.InterceptAltitudeFt is { } altitudeFt)
+            && (score.MinGlideSlopeInterceptAltitudeFt is { } minimumFt)
+            && (altitudeFt < minimumFt - BelowMinimumToleranceFt);
+        return (above ? 2 : 0) + (below ? 2 : 0);
+    }
 
     /// <summary>GS more than 500 ft off +2, more than 300 ft +1.</summary>
     private static int GlideslopeDemerits(double absGsFt) =>

@@ -2499,7 +2499,8 @@ public record ApproachScoreDto(
     double EstablishedAtSeconds,
     double? LandedAtSeconds,
     double? SeparationNm,
-    double? GlideSlopeDeviationAtFafFt
+    double? GlideSlopeDeviationAtFafFt,
+    double? GlideSlopeDeviationAtInterceptFt
 );
 
 public record RunwayStatsDto(
