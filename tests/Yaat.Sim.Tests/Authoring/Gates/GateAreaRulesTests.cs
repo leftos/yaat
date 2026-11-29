@@ -29,6 +29,51 @@ public class GateAreaRulesTests
         Assert.Equal("'UA1' is not a three-letter ICAO airline code.", check.Refusal);
     }
 
+    [Theory]
+    [InlineData("UA", "iata")]
+    [InlineData("B6", "iata")]
+    [InlineData("9E", "iata")]
+    [InlineData("U2", "iata")]
+    [InlineData("U-", "format")]
+    [InlineData("UA1", "format")]
+    [InlineData("U", "format")]
+    [InlineData("UAL", "none")]
+    public void CheckAirline_CodeShapes_TwoLettersOrDigitsAsIata_OthersAsBadFormat(string code, string kind)
+    {
+        string? expected = kind switch
+        {
+            "iata" => $"'{code}' looks like an IATA two-letter code. Use the ICAO three-letter code (for example UAL).",
+            "format" => $"'{code}' is not a three-letter ICAO airline code.",
+            _ => null,
+        };
+
+        AirlineCodeCheck check = GateAreaRules.CheckAirline(code, [], "OAK");
+
+        Assert.Equal(expected, check.Refusal);
+        Assert.Equal(expected is null, check.Accepted);
+    }
+
+    [Fact]
+    public void CheckAirline_KnownOnlyToTheFleets_NotServedInfoGivesTheCodeAlone()
+    {
+        Assert.True(AirportAirlines.TryGetAirlinesForAirport("OAK", out IReadOnlyList<AirportAirlineEntry>? served));
+        string? code = AirlineFleets
+            .AllAirlineIcaos()
+            .Select(c => c.Trim().ToUpperInvariant())
+            .FirstOrDefault(c =>
+                (c.Length == 3)
+                && c.All(char.IsAsciiLetterUpper)
+                && !AirlineDirectory.Contains(c)
+                && !served.Any(e => string.Equals(e.Icao, c, StringComparison.OrdinalIgnoreCase))
+            );
+        Assert.NotNull(code);
+
+        AirlineCodeCheck check = GateAreaRules.CheckAirline(code, ["SWA"], "OAK");
+
+        Assert.Equal(code, check.Code);
+        Assert.Equal([$"{code} is not among the airlines that serve OAK in YAAT's airline data."], check.Notes);
+    }
+
     [Fact]
     public void CheckAirline_UnknownCode_WarnedAndAccepted()
     {
@@ -68,19 +113,64 @@ public class GateAreaRulesTests
     public void SizeNotes_AboveTheEstimate_CountsTheStandsAndNamesTheTightest()
     {
         AirportGroundLayout layout = Oak();
+        AirplaneDesignGroup ceiling = GateAreaFit.AirportCeiling(layout);
+        Assert.Equal(AirplaneDesignGroup.V, ceiling);
+        string expected = AboveEstimateText(AirplaneDesignGroup.V, AirplaneDesignGroup.V, Estimates(layout, "MTN"));
         GateAreaFitResult fit = GateAreaFit.ForArea(layout, new ParkingAreaAlias("NORTHFIELD", ["MTN*"], null));
-        StandEstimate tightest = fit.Tightest!;
-        int below = fit.CountBelow(AirplaneDesignGroup.V);
-        Assert.InRange(below, 1, fit.Stands.Count);
 
-        IReadOnlyList<string> notes = GateAreaRules.SizeNotes(AirplaneDesignGroup.V, fit, GateAreaFit.AirportCeiling(layout));
+        IReadOnlyList<string> notes = GateAreaRules.SizeNotes(AirplaneDesignGroup.V, fit, ceiling);
 
-        string expected =
-            $"ADG V is larger than stand spacing suggests for {below} of {fit.Stands.Count} stands "
-            + $"(tightest: {tightest.Name}, about ADG {tightest.About}). "
-            + "Every stand in this area will take ADG V aircraft. Keep it only if the airport's gate chart says these stands take ADG V; "
-            + "otherwise split the area.";
         Assert.Equal([expected], notes);
+    }
+
+    [Fact]
+    public void SizeNotes_DeclaredAtOrBelowEveryEstimate_NoAboveEstimateWarning()
+    {
+        AirportGroundLayout layout = Oak();
+        List<StandEstimate> estimates = Estimates(layout, "MTN");
+        AirplaneDesignGroup lowest = estimates.Min(e => e.About);
+        Assert.All(estimates, e => Assert.True(e.CapFt >= AirplaneDesignGroups.MaxWingspanFt(lowest)));
+        GateAreaFitResult fit = GateAreaFit.ForArea(layout, new ParkingAreaAlias("NORTHFIELD", ["MTN*"], null));
+
+        Assert.Empty(GateAreaRules.SizeNotes(lowest, fit, GateAreaFit.AirportCeiling(layout)));
+    }
+
+    [Fact]
+    public void SizeNotes_AboveTheCeiling_EveryStandAtTheCeiling_OnlyTheAboveCeilingWarning()
+    {
+        AirportGroundLayout layout = Oak();
+        AirplaneDesignGroup ceiling = GateAreaFit.AirportCeiling(layout);
+        double ceilingSpan = AirplaneDesignGroups.MaxWingspanFt(ceiling);
+        string[] open =
+        [
+            .. Parking(layout)
+                .Where(n => GateAreaFit.Estimate(layout, n).CapFt >= ceilingSpan)
+                .Select(n => n.Name!.Trim().ToUpperInvariant())
+                .Distinct(StringComparer.Ordinal)
+                .Take(3),
+        ];
+        Assert.NotEmpty(open);
+        GateAreaFitResult fit = GateAreaFit.ForArea(layout, new ParkingAreaAlias("OPEN", open, null));
+        Assert.All(fit.Stands, s => Assert.Equal(ceilingSpan, s.CapFt));
+
+        IReadOnlyList<string> notes = GateAreaRules.SizeNotes(AirplaneDesignGroup.VI, fit, ceiling);
+
+        Assert.Equal([CeilingText(AirplaneDesignGroup.VI, ceiling), ViText], notes);
+    }
+
+    [Fact]
+    public void SizeNotes_AboveTheCeiling_SomeStandsBelowIt_BothWarnings_CountingOnlyThoseBelowTheCeiling()
+    {
+        AirportGroundLayout layout = Oak();
+        AirplaneDesignGroup ceiling = GateAreaFit.AirportCeiling(layout);
+        List<StandEstimate> estimates = Estimates(layout, "MTN");
+        Assert.Contains(estimates, e => e.CapFt >= AirplaneDesignGroups.MaxWingspanFt(ceiling));
+        string expected = AboveEstimateText(AirplaneDesignGroup.VI, ceiling, estimates);
+        GateAreaFitResult fit = GateAreaFit.ForArea(layout, new ParkingAreaAlias("NORTHFIELD", ["MTN*"], null));
+
+        IReadOnlyList<string> notes = GateAreaRules.SizeNotes(AirplaneDesignGroup.VI, fit, ceiling);
+
+        Assert.Equal([expected, CeilingText(AirplaneDesignGroup.VI, ceiling), ViText], notes);
     }
 
     [Fact]
@@ -110,13 +200,22 @@ public class GateAreaRulesTests
         SidecarParkingArea allSig = Listed("All SIG", "SIG*", "src/Yaat.Sim/Data/ARTCCs/ZOA/Airports/sfo.json");
         var area = new ParkingAreaState("Mixed", ["SIG1", "SIG2", "A*"], [], null);
 
-        IReadOnlyList<string> warnings = GateAreaRules.OverlapWarnings(layout, [signature, terminalA, allSig], area.ToAlias());
+        IReadOnlyList<string> warnings = GateAreaRules.OverlapWarnings(
+            layout,
+            "src/Yaat.Sim/Data/ARTCCs/ZOA/Airports/sfo.json",
+            [signature, terminalA, allSig],
+            area.ToAlias()
+        );
 
         int sig = Parking(layout).Count(n => n.Name is "SIG1" or "SIG2");
         int a = Parking(layout).Count(n => n.Name!.StartsWith('A'));
-        const string Tail = "which comes first in the file; this area's airlines and size will not apply to them.";
+        const string Tail = "this area's airlines and size will not apply to them.";
         Assert.Equal(
-            [$"{sig} of these stands are already in area 'Signature', {Tail}", $"{a} of these stands are already in area 'Terminal A', {Tail}"],
+            [
+                $"{sig} of these stands are already in area 'Signature' in src/Yaat.Sim/Data/ARTCCs/ZOA/Airports/a.json, "
+                    + $"which is matched first; {Tail}",
+                $"{a} of these stands are already in area 'Terminal A', which comes first in the file; {Tail}",
+            ],
             warnings
         );
     }
@@ -195,6 +294,33 @@ public class GateAreaRulesTests
         Assert.Contains(suggestions, s => (s.Label == "ASA  Alaska Airlines") || (s.Icao == "ASA"));
         Assert.Equal(suggestions.Count, suggestions.Select(s => s.Icao).Distinct(StringComparer.Ordinal).Count());
     }
+
+    private const string ViText = "Only an area marked ADG VI takes aircraft with a wingspan of 262 ft or more.";
+
+    private static string CeilingText(AirplaneDesignGroup declared, AirplaneDesignGroup ceiling) =>
+        $"ADG {declared} is larger than this airport's design group (ADG {ceiling}, from its widest runway). "
+        + "Aircraft that size are unlikely to operate here.";
+
+    // The above-estimate warning counted from each stand's own estimate: the stands whose cap is below the span ceiling of
+    // the group it is measured against, the tightest being the smallest cap; the text names the declared group.
+    private static string AboveEstimateText(AirplaneDesignGroup declared, AirplaneDesignGroup measured, List<StandEstimate> estimates)
+    {
+        double limit = AirplaneDesignGroups.MaxWingspanFt(measured);
+        int below = estimates.Count(e => e.CapFt < limit);
+        Assert.InRange(below, 1, estimates.Count);
+        StandEstimate tightest = estimates.OrderBy(e => e.CapFt).First();
+        return $"ADG {declared} is larger than stand spacing suggests for {below} of {estimates.Count} stands "
+            + $"(tightest: {tightest.Name}, about ADG {tightest.About}). Every stand in this area will take ADG {declared} aircraft. "
+            + $"Keep it only if the airport's gate chart says these stands take ADG {declared}; otherwise split the area.";
+    }
+
+    // Each estimate of the layout's named parking stands whose name starts with the prefix, in layout order.
+    private static List<StandEstimate> Estimates(AirportGroundLayout layout, string prefix) =>
+        [
+            .. Parking(layout)
+                .Where(n => n.Name!.Trim().StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .Select(n => GateAreaFit.Estimate(layout, n)),
+        ];
 
     private static SidecarParkingArea Listed(string area, string stand, string file) =>
         new(area, [stand], [], null, file) { Alias = new ParkingAreaAlias(ParkingAreaState.Compact(area), [stand], null) };

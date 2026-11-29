@@ -49,6 +49,9 @@ public enum SidecarWriteStatus
     /// </summary>
     UnreadableSidecar,
 
+    /// <summary>An area edit was refused; nothing was written.</summary>
+    RefusedEdit,
+
     /// <summary>The file system refused a read or the write; the file was left as it was.</summary>
     Failed,
 }
@@ -367,7 +370,7 @@ public static class AirportSidecarWriter
         }
 
         List<JsonNode?> entries = JsonNode.Parse(ReadText(file))?[ParkingAreasKey] is JsonArray array ? [.. array] : [];
-        ParkingAreaAlias?[] aliases = LoaderAliases(file, entries);
+        ParkingAreaAlias?[] aliases = LoaderAliases(file, entries).Aliases;
         string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
         for (int i = 0; i < entries.Count; i++)
         {
@@ -462,7 +465,7 @@ public static class AirportSidecarWriter
         (string? areas, string? refusal) = AreaSplice.Apply(null, [], areaEdits, target.RelativePath);
         if (refusal is not null)
         {
-            return new AirportSidecarWriteResult(SidecarWriteStatus.UnreadableSidecar, target.Path, refusal);
+            return new AirportSidecarWriteResult(SidecarWriteStatus.RefusedEdit, target.Path, refusal);
         }
 
         if ((movement.Count == 0) && (nonMovement.Count == 0) && (areas is null))
@@ -523,9 +526,9 @@ public static class AirportSidecarWriter
         var values = new List<(string Key, string Value)>();
         AddChanged(values, parsed, MovementAreaKey, movement);
         AddChanged(values, parsed, NonMovementKey, nonMovement);
-        if (AddAreas(values, parsed, target, areaEdits) is { } refusal)
+        if (AddAreas(values, parsed, target, areaEdits) is { } areaRefusal)
         {
-            return new AirportSidecarWriteResult(SidecarWriteStatus.UnreadableSidecar, path, refusal);
+            return areaRefusal;
         }
 
         if (values.Count == 0)
@@ -539,10 +542,10 @@ public static class AirportSidecarWriter
     }
 
     /// <summary>
-    /// Adds the new <c>parkingAreas</c> value when the edits change it, or returns why they are refused; no edit adds
-    /// nothing.
+    /// Adds the new <c>parkingAreas</c> value when the edits change it, or returns the refusal: unreadable for a value that
+    /// is not a list, a refused edit otherwise; no edit adds nothing.
     /// </summary>
-    private static string? AddAreas(
+    private static AirportSidecarWriteResult? AddAreas(
         List<(string Key, string Value)> values,
         SidecarText parsed,
         SidecarTarget target,
@@ -557,28 +560,59 @@ public static class AirportSidecarWriter
         if (parsed.Has(ParkingAreasKey) && (parsed.AreaNodes() is null))
         {
             string notAList = $"{target.RelativePath} has a {ParkingAreasKey} value that is not a list; it was left untouched.";
-            return notAList + " Fix it by hand, then write again.";
+            return new AirportSidecarWriteResult(SidecarWriteStatus.UnreadableSidecar, target.Path, notAList + " Fix it by hand, then write again.");
         }
 
-        IReadOnlyList<ParkingAreaAlias?> loaded = LoaderAliases(target.Path, parsed.AreaNodes() ?? []);
-        (string? areas, string? refusal) = AreaSplice.Apply(parsed, loaded, areaEdits, target.RelativePath);
-        if (areas is not null)
+        (ParkingAreaAlias?[] loaded, bool matched) = LoaderAliases(target.Path, parsed.AreaNodes() ?? []);
+        string? refusal = matched ? null : GateAreaRules.LoaderMismatchRefusal(target.RelativePath);
+        if (refusal is null)
         {
-            values.Add((ParkingAreasKey, areas));
+            (string? areas, refusal) = AreaSplice.Apply(parsed, loaded, areaEdits, target.RelativePath);
+            if (areas is not null)
+            {
+                values.Add((ParkingAreasKey, areas));
+            }
         }
 
-        return refusal;
+        return refusal is null ? null : new AirportSidecarWriteResult(SidecarWriteStatus.RefusedEdit, target.Path, refusal);
     }
 
     /// <summary>
-    /// The alias the loader reads from each <c>parkingAreas</c> entry of the file, or null for an entry it skips: the
-    /// loader's areas are the valid entries in file order, so each is matched to the next entry its area and stands equal.
+    /// The alias the loader reads from each <c>parkingAreas</c> entry of the file (<see cref="PairWithLoader"/>), with a
+    /// warning logged when some area the loader reads matched no entry.
     /// </summary>
-    private static ParkingAreaAlias?[] LoaderAliases(string path, List<JsonNode?> entries)
+    private static (ParkingAreaAlias?[] Aliases, bool Matched) LoaderAliases(string path, List<JsonNode?> entries)
     {
         IReadOnlyList<ParkingAreaAlias> loaded = AirportSidecarLoader.LoadFiles([path]).Airports is [AirportSidecar sidecar]
             ? sidecar.ParkingAreas
             : [];
+        (ParkingAreaAlias?[] aliases, bool matched) = PairWithLoader(entries, loaded);
+        if ((!matched) && Log.IsEnabled(LogLevel.Warning))
+        {
+            int paired = aliases.Count(a => a is not null);
+            Log.LogWarning(
+                "{File}: only {Paired} of the {Loaded} parking areas the loader reads matched its parkingAreas entries",
+                path,
+                paired,
+                loaded.Count
+            );
+        }
+
+        return (aliases, matched);
+    }
+
+    /// <summary>
+    /// The alias the loader read from each <c>parkingAreas</c> entry, or null for an entry it skips: the loader's areas are
+    /// the valid entries in file order, so each is matched to the next entry its area and stands equal. Matched is false
+    /// when some of the loader's areas matched no entry, so the pairing cannot be trusted.
+    /// </summary>
+    /// <param name="entries">The file's <c>parkingAreas</c> entries as written.</param>
+    /// <param name="loaded">The areas the loader read from the same file, in its order.</param>
+    /// <returns>Each entry's alias, and whether every loaded area was paired.</returns>
+    internal static (ParkingAreaAlias?[] Aliases, bool Matched) PairWithLoader(List<JsonNode?> entries, IReadOnlyList<ParkingAreaAlias> loaded)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        ArgumentNullException.ThrowIfNull(loaded);
         var aliases = new ParkingAreaAlias?[entries.Count];
         int next = 0;
         for (int i = 0; (i < entries.Count) && (next < loaded.Count); i++)
@@ -589,7 +623,7 @@ public static class AirportSidecarWriter
             }
         }
 
-        return aliases;
+        return (aliases, next == loaded.Count);
     }
 
     /// <summary>An entry's area and stands normalized as the loader normalizes them, or null when they are not strings.</summary>
@@ -630,7 +664,7 @@ public static class AirportSidecarWriter
         return strings;
     }
 
-    private static string? AreaOf(JsonObject? entry) => (entry?["area"] is JsonValue value) && value.TryGetValue(out string? area) ? area : null;
+    private static string? AreaOf(JsonObject? entry) => ((entry?["area"] is JsonValue value) && value.TryGetValue(out string? area)) ? area : null;
 
     /// <summary>
     /// Adds the key's new value when its entries changed: the list, or an empty list for a key the file has and the
@@ -830,7 +864,7 @@ public static class AirportSidecarWriter
         /// <summary>The new value, or null when the edits leave the list as it is; or why the edits are refused.</summary>
         public static (string? Value, string? Refusal) Apply(
             SidecarText? parsed,
-            IReadOnlyList<ParkingAreaAlias?> loaded,
+            ParkingAreaAlias?[] loaded,
             IReadOnlyList<ParkingAreaEdit> edits,
             string file
         )
@@ -840,7 +874,7 @@ public static class AirportSidecarWriter
             for (int i = 0; i < nodes.Count; i++)
             {
                 var entry = nodes[i] as JsonObject;
-                slots.Add(new AreaSlot(i, entry, entry?.DeepClone().AsObject(), (i < loaded.Count) && (loaded[i] is not null)));
+                slots.Add(new AreaSlot(i, entry, entry?.DeepClone().AsObject(), (i < loaded.Length) && (loaded[i] is not null)));
             }
 
             foreach (ParkingAreaEdit edit in edits)
@@ -859,7 +893,12 @@ public static class AirportSidecarWriter
             ParkingAreaState state = edit.State;
             string key = ParkingAreaState.Compact(edit.Area);
             string newKey = ParkingAreaState.Compact(state.Name);
-            AreaSlot? slot = slots.Find(s => s.Live && (s.Key == key)) ?? slots.Find(s => s.Live && (s.Key == newKey));
+            AreaSlot? slot = slots.Find(s => s.Live && (s.Key == key));
+            if ((slot is null) && slots.Exists(s => s.Live && (s.Key == newKey)))
+            {
+                return GateAreaRules.AreaExistsRefusal(state.Name, file);
+            }
+
             if (state.Stands.Count == 0)
             {
                 slot?.Deleted = true;
@@ -894,7 +933,8 @@ public static class AirportSidecarWriter
                 return GateAreaRules.EmptyNameRefusal;
             }
 
-            if (slots.Find(s => (!s.Valid) && (s.Key == newKey)) is { } invalid)
+            bool newOrRenamed = (slot is null) || (slot.Key != newKey);
+            if (newOrRenamed && (slots.Find(s => (!s.Valid) && (s.Key == newKey)) is { } invalid))
             {
                 return GateAreaRules.InvalidEntryRefusal(file, AreaOf(invalid.Node) ?? state.Name);
             }

@@ -376,7 +376,11 @@ public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
         }
 
         List<SidecarParkingArea> earlier = [.. entries.Take(index).Select(e => e.Area)];
-        return [.. GateAreaRules.OverlapWarnings(layout, earlier, entries[index].Alias), .. GateAreaRules.NoMatchWarnings(layout, state)];
+        return
+        [
+            .. GateAreaRules.OverlapWarnings(layout, entries[index].Area.File, earlier, entries[index].Alias),
+            .. GateAreaRules.NoMatchWarnings(layout, state),
+        ];
     }
 
     // The stands the area covers in the layout (read-only when a pattern covers them), then its exact names the layout lacks.

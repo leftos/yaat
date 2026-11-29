@@ -109,13 +109,12 @@ public static class GateAreaRules
 
     private static string? FormatRefusal(string code)
     {
-        bool letters = code.All(char.IsAsciiLetterUpper);
-        if ((code.Length == 2) && letters)
+        if ((code.Length == 2) && code.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c)))
         {
             return IataRefusal(code);
         }
 
-        return ((code.Length != 3) || !letters) ? BadFormatRefusal(code) : null;
+        return ((code.Length != 3) || !code.All(char.IsAsciiLetterUpper)) ? BadFormatRefusal(code) : null;
     }
 
     /// <summary>The refusal of a two-letter code.</summary>
@@ -153,8 +152,8 @@ public static class GateAreaRules
             return null;
         }
 
-        string name = AirlineDirectory.TryGetName(code, out string? known) ? known : code;
-        return $"{name} ({code}) is not among the airlines that serve {airportId.Trim().ToUpperInvariant()} in YAAT's airline data.";
+        string named = AirlineDirectory.TryGetName(code, out string? known) ? $"{known} ({code})" : code;
+        return $"{named} is not among the airlines that serve {airportId.Trim().ToUpperInvariant()} in YAAT's airline data.";
     }
 
     /// <summary>
@@ -174,7 +173,8 @@ public static class GateAreaRules
         }
 
         var notes = new List<string>();
-        if (AboveEstimateWarning(group, fit) is { } above)
+        AirplaneDesignGroup measured = (group < ceiling) ? group : ceiling;
+        if (AboveEstimateWarning(group, measured, fit) is { } above)
         {
             notes.Add(above);
         }
@@ -192,14 +192,18 @@ public static class GateAreaRules
         return notes;
     }
 
-    /// <summary>The warning for a declared group above some stands' estimates, or null when none is below it.</summary>
-    /// <param name="declared">The declared group.</param>
+    /// <summary>
+    /// The warning for a declared group above some stands' estimates, or null when none is below it. The stands are counted
+    /// against the lower of the declared group and the airport's, since every estimate is capped at the airport's group.
+    /// </summary>
+    /// <param name="declared">The declared group, which the text names.</param>
+    /// <param name="measured">The group the stands' estimates are counted against.</param>
     /// <param name="fit">The area's stand estimates.</param>
     /// <returns>The text, or null.</returns>
-    public static string? AboveEstimateWarning(AirplaneDesignGroup declared, GateAreaFitResult fit)
+    public static string? AboveEstimateWarning(AirplaneDesignGroup declared, AirplaneDesignGroup measured, GateAreaFitResult fit)
     {
         ArgumentNullException.ThrowIfNull(fit);
-        int below = fit.CountBelow(declared);
+        int below = fit.CountBelow(measured);
         if ((below == 0) || (fit.Tightest is not { } tightest))
         {
             return null;
@@ -223,10 +227,16 @@ public static class GateAreaRules
     /// each stand is counted under the first of <paramref name="earlier"/> covering it. Entries the loader skips are ignored.
     /// </summary>
     /// <param name="layout">The layout.</param>
+    /// <param name="file">The file the area is in; an earlier area of another file is named with its file.</param>
     /// <param name="earlier">The areas before this one in match order: the other files' areas, then the target file's before it.</param>
     /// <param name="area">The area, as it would be written (<see cref="ParkingAreaState.ToAlias"/>).</param>
     /// <returns>The warnings, in the earlier areas' order.</returns>
-    public static IReadOnlyList<string> OverlapWarnings(AirportGroundLayout layout, IReadOnlyList<SidecarParkingArea> earlier, ParkingAreaAlias area)
+    public static IReadOnlyList<string> OverlapWarnings(
+        AirportGroundLayout layout,
+        string? file,
+        IReadOnlyList<SidecarParkingArea> earlier,
+        ParkingAreaAlias area
+    )
     {
         ArgumentNullException.ThrowIfNull(earlier);
         List<SidecarParkingArea> live = [.. earlier.Where(a => a.Alias is not null)];
@@ -252,7 +262,17 @@ public static class GateAreaRules
             }
         }
 
-        List<string> warnings = [.. Enumerable.Range(0, live.Count).Where(i => counts[i] > 0).Select(i => OverlapWarning(counts[i], live[i].Area))];
+        var warnings = new List<string>();
+        for (int i = 0; i < live.Count; i++)
+        {
+            if (counts[i] > 0)
+            {
+                warnings.Add(
+                    OverlapWarning(counts[i], live[i].Area, string.Equals(live[i].File, file, StringComparison.Ordinal) ? null : live[i].File)
+                );
+            }
+        }
+
         if ((warnings.Count > 0) && Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug("{Airport} area {Area}: {Count} overlap warnings", layout.AirportId, area.Area, warnings.Count);
@@ -264,10 +284,21 @@ public static class GateAreaRules
     /// <summary>The warning for stands an earlier area takes first.</summary>
     /// <param name="count">How many of this area's stands it takes.</param>
     /// <param name="other">The earlier area.</param>
+    /// <param name="otherFile">The earlier area's file when it is another of the airport's files, or null for the same file.</param>
     /// <returns>The text.</returns>
-    public static string OverlapWarning(int count, string other) =>
-        $"{count} of these stands are already in area '{other}', which comes first in the file; "
-        + "this area's airlines and size will not apply to them.";
+    public static string OverlapWarning(int count, string other, string? otherFile) =>
+        otherFile is null
+            ? $"{count} of these stands are already in area '{other}', which comes first in the file; "
+                + "this area's airlines and size will not apply to them."
+            : $"{count} of these stands are already in area '{other}' in {otherFile}, which is matched first; "
+                + "this area's airlines and size will not apply to them.";
+
+    /// <summary>The refusal of an area write when the file's entries cannot be paired with what the loader reads from it.</summary>
+    /// <param name="file">The file.</param>
+    /// <returns>The text.</returns>
+    public static string LoaderMismatchRefusal(string file) =>
+        $"{file} could not be matched entry by entry to what YAAT loads from it, so no gate area was written. "
+        + "Check its parkingAreas entries by hand.";
 
     /// <summary>One warning per stand pattern (<c>*</c> or <c>{n}</c>) of the area that covers no stand in the layout.</summary>
     /// <param name="layout">The layout.</param>

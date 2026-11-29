@@ -371,7 +371,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
         string path = Copy("oak.json");
         string original = File.ReadAllText(path);
 
-        AirportSidecarWriteResult result = WriteAreas(Area("Cargo", ["PCM1", "PCM2"]));
+        AirportSidecarWriteResult result = WriteAreas(Area("Cargo", ["PCM1", "PCM2"], [], null));
 
         Assert.True(result.Written, result.Message);
         int end = LastValueEnd(original);
@@ -384,7 +384,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
     {
         string before = OakWithAreas(TerminalEntry, NorthEntry);
 
-        WriteAreas(Area("Cargo", ["PCM1"]));
+        WriteAreas(Area("Cargo", ["PCM1"], [], null));
 
         string added = ",\n    {\n      \"area\": \"Cargo\",\n      \"stands\": [\"PCM1\"]\n    }";
         Assert.Equal(before.Replace(NorthEntry + "\n  ]", NorthEntry + added + "\n  ]", StringComparison.Ordinal), OakText());
@@ -416,7 +416,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
     {
         string before = OakWithAreas(TerminalEntry, NorthEntry);
 
-        AirportSidecarWriteResult result = WriteAreas(Area("Terminal 1", []));
+        AirportSidecarWriteResult result = WriteAreas(Area("Terminal 1", [], [], null));
 
         Assert.True(result.Written, result.Message);
         Assert.Equal(before.Replace(TerminalEntry + ",\n", "", StringComparison.Ordinal), OakText());
@@ -427,7 +427,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
     {
         string before = OakWithAreas(TerminalEntry);
 
-        WriteAreas(Area("Terminal 1", []));
+        WriteAreas(Area("Terminal 1", [], [], null));
 
         Assert.Equal(before.Replace("[\n" + TerminalEntry + "\n  ]", "[]", StringComparison.Ordinal), OakText());
     }
@@ -437,11 +437,11 @@ public sealed class AirportSidecarWriterTests : IDisposable
     {
         string before = OakWithAreas(TerminalEntry, NorthEntry);
 
-        WriteAreas(Area("Terminal 1", ["S7", "S8B"], adg: AirplaneDesignGroup.IV));
+        WriteAreas(Area("Terminal 1", ["S7", "S8B"], [], AirplaneDesignGroup.IV));
         string withAdg = before.Replace("\"South ramp.\"\n", "\"South ramp.\",\n      \"maxAdg\": \"IV\"\n", StringComparison.Ordinal);
         Assert.Equal(withAdg, OakText());
 
-        WriteAreas(Area("Terminal 1", ["S7", "S8B"]));
+        WriteAreas(Area("Terminal 1", ["S7", "S8B"], [], null));
         Assert.Equal(before, OakText());
     }
 
@@ -450,11 +450,11 @@ public sealed class AirportSidecarWriterTests : IDisposable
     {
         string before = OakWithAreas(TerminalEntry, NorthEntry);
 
-        WriteAreas(Area("Terminal 1", ["S7", "S8B"], ["UAL", "SKW"]));
+        WriteAreas(Area("Terminal 1", ["S7", "S8B"], ["UAL", "SKW"], null));
         string tagged = before.Replace("\"South ramp.\"\n", "\"South ramp.\",\n      \"airlines\": [\"UAL\", \"SKW\"]\n", StringComparison.Ordinal);
         Assert.Equal(tagged, OakText());
 
-        WriteAreas(Area("Terminal 1", ["S7", "S8B"]), Area("North Field", ["MTN1", "MTN2"]));
+        WriteAreas(Area("Terminal 1", ["S7", "S8B"], [], null), Area("North Field", ["MTN1", "MTN2"], [], null));
         string north = "    {\n      \"area\": \"North Field\",\n      \"stands\": [\"MTN1\", \"MTN2\"]\n    }";
         Assert.Equal(before.Replace(NorthEntry, north, StringComparison.Ordinal), OakText());
     }
@@ -462,8 +462,13 @@ public sealed class AirportSidecarWriterTests : IDisposable
     [Fact]
     public void SfoPlotAreaTagged_SignatureInlineEntryUntouched()
     {
-        string path = Copy("sfo.json");
-        string original = File.ReadAllText(path);
+        string shipped = File.ReadAllText(Path.Combine(ShippedAirports, "sfo.json"));
+        string signature = EntryText(shipped, "Signature");
+        string reformatted = signature.Replace("\"stands\": [\"SIG*\"],", "\"stands\": [\n          \"SIG*\"\n    ],", StringComparison.Ordinal);
+        Assert.NotEqual(signature, reformatted);
+        string original = shipped.Replace(signature, reformatted, StringComparison.Ordinal);
+        string path = Path.Combine(ZoaAirports, "sfo.json");
+        File.WriteAllText(path, original);
         const string Notes = "\"A numbered plot covers the stands named after it: Plot 9 is 9-3 to 9-9B.\"";
 
         AirportSidecarWriteResult result = AirportSidecarWriter.WriteSidecar(
@@ -471,14 +476,15 @@ public sealed class AirportSidecarWriterTests : IDisposable
             "SFO",
             "ZOA",
             new Dictionary<string, MovementAreaMark>(),
-            [Area("Plot {n}", ["{n}-*"], ["UAL"])]
+            [Area("Plot {n}", ["{n}-*"], ["UAL"], null)]
         );
 
         Assert.True(result.Written, result.Message);
+        string written = File.ReadAllText(path);
+        Assert.Equal(reformatted, EntryText(written, "Signature"));
         string expected = original.Replace(Notes + "\n", Notes + ",\n      \"airlines\": [\"UAL\"]\n", StringComparison.Ordinal);
         Assert.NotEqual(original, expected);
-        Assert.Equal(expected, File.ReadAllText(path));
-        Assert.Contains("      \"stands\": [\"SIG*\"],\n", File.ReadAllText(path), StringComparison.Ordinal);
+        Assert.Equal(expected, written);
     }
 
     [Fact]
@@ -492,7 +498,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
             "OAK",
             "ZOA",
             new Dictionary<string, MovementAreaMark> { ["TC"] = MovementAreaMark.MovementArea },
-            [Area("Cargo", ["PCM1"])]
+            [Area("Cargo", ["PCM1"], [], null)]
         );
 
         Assert.True(result.Written, result.Message);
@@ -526,7 +532,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
             "SQL",
             "ZOA",
             new Dictionary<string, MovementAreaMark>(),
-            [Area("Ramp", ["A1"])]
+            [Area("Ramp", ["A1"], [], null)]
         );
 
         string path = Path.Combine(ZoaAirports, "sql.json");
@@ -544,7 +550,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
         string entry = "    {\r\n      \"area\": \"Ramp\",\r\n      \"stands\": [\"S7\"]\r\n    }";
         File.WriteAllText(path, "{\r\n  \"airportId\": \"KOAK\",\r\n  \"parkingAreas\": [\r\n" + entry + "\r\n  ]\r\n}\r\n");
 
-        WriteAreas(Area("Ramp", ["S7", "S8B"], adg: AirplaneDesignGroup.III), Area("Cargo", ["PCM1"]));
+        WriteAreas(Area("Ramp", ["S7", "S8B"], [], AirplaneDesignGroup.III), Area("Cargo", ["PCM1"], [], null));
 
         string ramp = "    {\r\n      \"area\": \"Ramp\",\r\n      \"stands\": [\"S7\", \"S8B\"],\r\n      \"maxAdg\": \"III\"\r\n    }";
         string cargo = ",\r\n    {\r\n      \"area\": \"Cargo\",\r\n      \"stands\": [\"PCM1\"]\r\n    }";
@@ -558,7 +564,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
             "    {\n      \"area\": \"Ramp\",\n      \"source\": \"airport chart\",\n      \"stands\": [\"S7\"],\n      \"notes\": \"West.\"\n    }";
         string before = OakWithAreas(entry);
 
-        WriteAreas(Area("Ramp", ["S7", "S8B"]));
+        WriteAreas(Area("Ramp", ["S7", "S8B"], [], null));
 
         Assert.Equal(before.Replace("[\"S7\"]", "[\"S7\", \"S8B\"]", StringComparison.Ordinal), OakText());
     }
@@ -569,14 +575,142 @@ public sealed class AirportSidecarWriterTests : IDisposable
         const string Invalid = "    { \"area\": \"Bad\", \"stands\": [] }";
         string before = OakWithAreas(Invalid, TerminalEntry);
 
-        WriteAreas(Area("Terminal 1", ["S7"]));
+        WriteAreas(Area("Terminal 1", ["S7"], [], null));
         string edited = OakText();
         Assert.StartsWith(before[..before.IndexOf(Invalid, StringComparison.Ordinal)] + Invalid + ",\n", edited, StringComparison.Ordinal);
 
-        AirportSidecarWriteResult refused = WriteAreas(Area("bad", ["S8B"]));
-        Assert.Equal(SidecarWriteStatus.UnreadableSidecar, refused.Status);
+        AirportSidecarWriteResult refused = WriteAreas(Area("bad", ["S8B"], [], null));
+        Assert.Equal(SidecarWriteStatus.RefusedEdit, refused.Status);
         Assert.Equal(OakFile + " already has an invalid entry named 'Bad'; fix it by hand first.", refused.Message);
         Assert.Equal(edited, OakText());
+    }
+
+    [Fact]
+    public void NewArea_NamedLikeAnExistingArea_RefusedFileUntouched()
+    {
+        string before = OakWithAreas(TerminalEntry, NorthEntry);
+
+        AirportSidecarWriteResult result = WriteAreas(new ParkingAreaEdit("Area 3", new ParkingAreaState("Terminal 1", ["PCM1"], [], null)));
+
+        Assert.Equal(SidecarWriteStatus.RefusedEdit, result.Status);
+        Assert.Equal("An area named 'Terminal 1' already exists in " + OakFile + ".", result.Message);
+        Assert.Equal(before, OakText());
+    }
+
+    [Fact]
+    public void RenameOntoAnotherArea_RefusedFileUntouched()
+    {
+        string before = OakWithAreas(TerminalEntry, NorthEntry);
+
+        AirportSidecarWriteResult result = WriteAreas(
+            new ParkingAreaEdit("Terminal 1", new ParkingAreaState("North Field", ["S7", "S8B"], [], null))
+        );
+
+        Assert.Equal(SidecarWriteStatus.RefusedEdit, result.Status);
+        Assert.Equal("An area named 'North Field' already exists in " + OakFile + ".", result.Message);
+        Assert.Equal(before, OakText());
+    }
+
+    [Fact]
+    public void EmptiedNewArea_NamedLikeAnExistingArea_DoesNotDeleteIt()
+    {
+        string before = OakWithAreas(TerminalEntry, NorthEntry);
+
+        AirportSidecarWriteResult result = WriteAreas(new ParkingAreaEdit("Area 3", new ParkingAreaState("Terminal 1", [], [], null)));
+
+        Assert.Equal(SidecarWriteStatus.RefusedEdit, result.Status);
+        Assert.Equal("An area named 'Terminal 1' already exists in " + OakFile + ".", result.Message);
+        Assert.Equal(before, OakText());
+    }
+
+    [Fact]
+    public void EditOfAValidArea_SharingAnInvalidEntrysName_IsWritten()
+    {
+        const string Invalid = "    { \"area\": \"Terminal 1\", \"stands\": [] }";
+        string before = OakWithAreas(Invalid, TerminalEntry);
+
+        AirportSidecarWriteResult result = WriteAreas(Area("Terminal 1", ["S7"], [], null));
+
+        Assert.True(result.Written, result.Message);
+        Assert.Equal(before.Replace("[\"S7\", \"S8B\"]", "[\"S7\"]", StringComparison.Ordinal), OakText());
+    }
+
+    [Fact]
+    public void EmptyAreaName_Refused_FileUntouched()
+    {
+        string before = OakWithAreas(TerminalEntry);
+
+        AirportSidecarWriteResult result = WriteAreas(Area("  ", ["PCM1"], [], null));
+
+        Assert.Equal(SidecarWriteStatus.RefusedEdit, result.Status);
+        Assert.Equal("An area needs a name.", result.Message);
+        Assert.Equal(before, OakText());
+    }
+
+    [Fact]
+    public void ParkingAreasNotAList_WithAreaEdits_RefusedAsUnreadable_FileUntouched()
+    {
+        string before = OakWith(",\n  \"parkingAreas\": { \"area\": \"Ramp\" }");
+
+        AirportSidecarWriteResult result = WriteAreas(Area("Cargo", ["PCM1"], [], null));
+
+        Assert.Equal(SidecarWriteStatus.UnreadableSidecar, result.Status);
+        Assert.Equal(
+            OakFile + " has a parkingAreas value that is not a list; it was left untouched. Fix it by hand, then write again.",
+            result.Message
+        );
+        Assert.Equal(before, OakText());
+    }
+
+    [Fact]
+    public void ParkingAreasKeySpelledOtherwise_WithAreaEdits_Refused_FileUntouched()
+    {
+        string before = OakWith(",\n  \"ParkingAreas\": [\n" + TerminalEntry + "\n  ]");
+
+        AirportSidecarWriteResult result = WriteAreas(Area("Cargo", ["PCM1"], [], null));
+
+        Assert.Equal(SidecarWriteStatus.UnreadableSidecar, result.Status);
+        Assert.Contains("has the key ParkingAreas where the editor writes parkingAreas", result.Message, StringComparison.Ordinal);
+        Assert.Equal(before, OakText());
+    }
+
+    [Fact]
+    public void RemoveTheMiddleOfThreeAreas_FirstAndThirdKept_WithTheSeparatorBeforeTheThird()
+    {
+        const string Cargo = "    { \"area\": \"Cargo\", \"stands\": [\"PCM1\"] }";
+        string before = OakWith(",\n  \"parkingAreas\": [\n" + TerminalEntry + ",\n" + NorthEntry + " ,\n\n" + Cargo + "\n  ]");
+
+        AirportSidecarWriteResult result = WriteAreas(Area("North Field", [], [], null));
+
+        Assert.True(result.Written, result.Message);
+        Assert.Equal(before.Replace(",\n" + NorthEntry + " ,\n\n", " ,\n\n", StringComparison.Ordinal), OakText());
+    }
+
+    [Fact]
+    public void PairWithLoader_ShippedSfo_EveryEntryPaired()
+    {
+        string path = Path.Combine(ShippedAirports, "sfo.json");
+        List<JsonNode?> entries = ShippedAreaNodes(path);
+        IReadOnlyList<ParkingAreaAlias> loaded = Assert.Single(AirportSidecarLoader.LoadFiles([path]).Airports).ParkingAreas;
+
+        (ParkingAreaAlias?[] aliases, bool matched) = AirportSidecarWriter.PairWithLoader(entries, loaded);
+
+        Assert.True(matched);
+        Assert.Equal<ParkingAreaAlias?>(loaded, aliases);
+    }
+
+    [Fact]
+    public void PairWithLoader_AnAreaNoEntryMatches_IsAMismatch()
+    {
+        string path = Path.Combine(ShippedAirports, "sfo.json");
+        List<JsonNode?> entries = ShippedAreaNodes(path);
+        IReadOnlyList<ParkingAreaAlias> loaded = Assert.Single(AirportSidecarLoader.LoadFiles([path]).Airports).ParkingAreas;
+        entries.RemoveAt(entries.Count - 1);
+
+        (ParkingAreaAlias?[] aliases, bool matched) = AirportSidecarWriter.PairWithLoader(entries, loaded);
+
+        Assert.False(matched);
+        Assert.Equal<ParkingAreaAlias?>(loaded.Take(entries.Count), aliases);
     }
 
     [Fact]
@@ -584,7 +718,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
     {
         string before = OakWithAreas(TerminalEntry, NorthEntry);
 
-        AirportSidecarWriteResult result = WriteAreas(Area("Terminal 1", ["S7", "S8B"]));
+        AirportSidecarWriteResult result = WriteAreas(Area("Terminal 1", ["S7", "S8B"], [], null));
 
         Assert.Equal(SidecarWriteStatus.Unchanged, result.Status);
         Assert.Equal(before, OakText());
@@ -595,7 +729,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
     {
         string before = OakWithAreas("    { \"area\": \"Ramp\", \"Stands\": [\"S7\"] }");
 
-        AirportSidecarWriteResult result = WriteAreas(Area("Cargo", ["PCM1"]));
+        AirportSidecarWriteResult result = WriteAreas(Area("Cargo", ["PCM1"], [], null));
 
         Assert.Equal(SidecarWriteStatus.UnreadableSidecar, result.Status);
         Assert.Contains("Stands in parkingAreas", result.Message, StringComparison.Ordinal);
@@ -689,22 +823,36 @@ public sealed class AirportSidecarWriterTests : IDisposable
         Assert.All(read.Target, a => Assert.NotNull(a.Alias));
     }
 
-    private static ParkingAreaEdit Area(string name, string[] stands, string[]? airlines = null, AirplaneDesignGroup? adg = null) =>
-        new(name, new ParkingAreaState(name, stands, airlines ?? [], adg));
+    private static ParkingAreaEdit Area(string name, string[] stands, string[] airlines, AirplaneDesignGroup? adg) =>
+        new(name, new ParkingAreaState(name, stands, airlines, adg));
 
     private static int LastValueEnd(string original) => original.TrimEnd()[..^1].TrimEnd().Length;
 
     private string OakText() => File.ReadAllText(Path.Combine(ZoaAirports, "oak.json"));
 
     // The shipped oak.json with a parkingAreas list of the given entries appended, written as the target.
-    private string OakWithAreas(params string[] entries)
+    private string OakWithAreas(params string[] entries) => OakWith(",\n  \"parkingAreas\": [\n" + string.Join(",\n", entries) + "\n  ]");
+
+    // The shipped oak.json with the text appended after its last value, written as the target.
+    private string OakWith(string appended)
     {
         string original = File.ReadAllText(Path.Combine(ShippedAirports, "oak.json"));
         int end = LastValueEnd(original);
-        string text = original[..end] + ",\n  \"parkingAreas\": [\n" + string.Join(",\n", entries) + "\n  ]" + original[end..];
+        string text = original[..end] + appended + original[end..];
         File.WriteAllText(Path.Combine(ZoaAirports, "oak.json"), text);
         return text;
     }
+
+    // The text of the area's parkingAreas entry, from its opening brace to its closing brace.
+    private static string EntryText(string text, string area)
+    {
+        int at = text.IndexOf($"\"area\": \"{area}\"", StringComparison.Ordinal);
+        Assert.True(at >= 0, $"no entry for {area}");
+        int start = text.LastIndexOf('{', at);
+        return text[start..(text.IndexOf('}', at) + 1)];
+    }
+
+    private static List<JsonNode?> ShippedAreaNodes(string path) => [.. JsonNode.Parse(File.ReadAllText(path))!["parkingAreas"]!.AsArray()];
 
     private AirportSidecarWriteResult WriteAreas(params ParkingAreaEdit[] edits) =>
         AirportSidecarWriter.WriteSidecar(_root, "OAK", "ZOA", new Dictionary<string, MovementAreaMark>(), edits);
