@@ -6248,12 +6248,73 @@ public static class FlightPhysics
 
         if (block.Trigger is not null)
         {
-            string desc = RunwayIdentifier.ToDisplayDesignator(block.NaturalDescription.Length > 0 ? block.NaturalDescription : block.Description);
-            aircraft.PendingNotifications.Add($"[Executing] {desc}");
+            aircraft.PendingNotifications.Add($"[Executing] {ExecutingLine(block)}");
             DiscardFollowUpsSupersededByHeading(aircraft, block);
         }
 
         return BlockApplyOutcome.Applied;
+    }
+
+    /// <summary>
+    /// The "[Executing]" line of a block that just applied. A block held behind a WAIT or WAITD has already done its wait
+    /// by the time it fires, so the line names each wait as done and then the payload ("Wait 30 seconds done; executing
+    /// Descend and maintain 11000") rather than restating the handler message ("Wait 30 seconds") as the wait starting.
+    /// A block with no wait keeps its plain line.
+    /// </summary>
+    private static string ExecutingLine(CommandBlock block)
+    {
+        string raw = block.NaturalDescription.Length > 0 ? block.NaturalDescription : block.Description;
+        List<string> messages = [.. raw.Split(", ").Where(s => s.Length > 0)];
+        List<string> waits = TakeCompletedWaits(block, messages);
+        string rest = RunwayIdentifier.ToDisplayDesignator(string.Join(", ", messages));
+        if (waits.Count == 0)
+        {
+            return rest;
+        }
+
+        string wait = string.Join(", ", waits);
+        return rest.Length > 0 ? $"{wait}; executing {rest}" : wait;
+    }
+
+    /// <summary>
+    /// Takes each of <paramref name="block"/>'s wait commands out of the joined description
+    /// (<paramref name="messages"/>) and returns it as a completed-wait clause ("Wait 30 seconds done"), in command
+    /// order. The clause is built from the command's own value, not matched off arbitrary text, so a payload message
+    /// that merely happens to contain a wait is left alone.
+    /// </summary>
+    private static List<string> TakeCompletedWaits(CommandBlock block, List<string> messages)
+    {
+        List<string> waits = [];
+        foreach (ParsedCommand cmd in block.ParsedCommands ?? [])
+        {
+            if (cmd is not (WaitCommand or WaitDistanceCommand))
+            {
+                continue;
+            }
+
+            string message = CommandDescriber.DescribeNatural(cmd);
+            int at = messages.IndexOf(message);
+            if (at < 0)
+            {
+                // The wait goes unnamed only on a block whose description was already rewritten (a restore, or a
+                // handler that replaced the message): worth a trace, since the line then reads like the plain case.
+                if (Log.IsEnabled(LogLevel.Debug))
+                {
+                    Log.LogDebug(
+                        "Wait message '{WaitMessage}' not found in the applied block's description '{Description}'",
+                        message,
+                        block.Description
+                    );
+                }
+
+                continue;
+            }
+
+            messages.RemoveAt(at);
+            waits.Add($"{message} done");
+        }
+
+        return waits;
     }
 
     /// <summary>

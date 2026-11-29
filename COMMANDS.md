@@ -169,6 +169,8 @@ Commands can be combined using `,` (parallel) and `;` (sequential):
   ```
   Climb to 1,400 ft and turn to 090. Then turn to 180. Then proceed direct MYCOB.
 
+- **`;` after a speed waits for the speed.** `SPD 170; DM 060` slows to 170 kt first and starts the descent only once it has slowed, which from a high speed can take a minute or two. `SPD 170, DM 060` slows and descends at once.
+
 - **Word aliases (`AND` / `THEN`)** — `AND` is a case-insensitive alias for `,` and `THEN` is a case-insensitive alias for `;`. Both are substituted at parse time, so `CM 014 AND FH 090 THEN FH 180` is treated exactly like `CM 014, FH 090; FH 180`. The aliases are skipped inside `SAY` / `SAYF` literal text, so `SAYF READING YOU LOUD AND CLEAR` is transmitted verbatim.
 
 Chaining also works for the STARS ownership commands — track (`HO`, `ACCEPT`, `TRACK`, `DROP`, `PO`, …), coordination (`RD…`), strip, and TDLS — so `HO 3G; ACCEPT` initiates a handoff and then accepts an inbound one on a single line. These are immediate, so `;` and `,` both just run them in order; the response reads `<first> ; then <second>` for `;` and `<first>, <second>` for `,`.
