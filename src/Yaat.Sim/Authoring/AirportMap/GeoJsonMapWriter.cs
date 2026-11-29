@@ -57,9 +57,9 @@ public static class GeoJsonMapWriter
         ArgumentNullException.ThrowIfNull(document);
         ArgumentException.ThrowIfNullOrEmpty(path);
         string fullPath = Path.GetFullPath(path);
-        string cacheDir = VnasCacheFolder.FullPath("airports");
-        if (VnasCacheFolder.Contains(cacheDir, fullPath))
+        if (IsInVnasCache(fullPath))
         {
+            string cacheDir = VnasCacheFolder.FullPath("airports");
             throw new InvalidOperationException(
                 $"Refusing to write the airport map to {path}: it is inside the vNAS airport cache ({cacheDir}), which only the downloader writes."
             );
@@ -70,6 +70,18 @@ public static class GeoJsonMapWriter
         {
             Log.LogInformation("Wrote airport map {Path} ({Count} features)", fullPath, document.Features.Count);
         }
+    }
+
+    /// <summary>
+    /// Whether a path lies in the vNAS airport cache, which only the downloader writes: <see cref="WriteFile"/> refuses it,
+    /// so an export never offers or takes it.
+    /// </summary>
+    /// <param name="path">The path; made full first.</param>
+    /// <returns>True when the path is the cache folder or inside it.</returns>
+    public static bool IsInVnasCache(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        return VnasCacheFolder.Contains(VnasCacheFolder.FullPath("airports"), path);
     }
 
     private static JsonObject ToNode(MapFeature feature)

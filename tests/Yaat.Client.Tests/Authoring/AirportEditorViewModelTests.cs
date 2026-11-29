@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels.Authoring;
+using Yaat.Sim;
 using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Data.Airport;
 
@@ -19,6 +20,8 @@ public sealed class AirportEditorViewModelTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     private const string EmptyMap = """{"type":"FeatureCollection","features":[]}""";
+
+    private static readonly string CmhText = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "CMH.geojson"));
 
     private static readonly ImmutableArray<MapPosition> Line = [new(-122.2, 37.7), new(-122.21, 37.71)];
 
@@ -913,10 +916,275 @@ public sealed class AirportEditorViewModelTests : IDisposable
         return new MapPosition((a.Lon + b.Lon) / 2, (a.Lat + b.Lat) / 2);
     }
 
-    private async Task<AirportEditorViewModel> OpenOakAsync()
+    [Fact]
+    public async Task TheOpenedOutcome_ReportsCmhsSkippedCommentLines_AndTheStatusLineShowsThem()
+    {
+        string cmh = _folder.WriteFile("cmh.geojson", CmhText);
+        string oak = _folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText);
+        AirportMapOpenOutcome.Opened opened = Assert.IsType<AirportMapOpenOutcome.Opened>(
+            await AirportMapSourceLoader.OpenFileAsync(cmh, TestContext.Current.CancellationToken)
+        );
+        AirportMapOpenOutcome.Opened plain = Assert.IsType<AirportMapOpenOutcome.Opened>(
+            await AirportMapSourceLoader.OpenFileAsync(oak, TestContext.Current.CancellationToken)
+        );
+        using var vm = new AirportEditorViewModel(_folder.Loader(), new FakeAirportEditorPrompts(), NoAirportImagery.Instance, null);
+
+        await vm.OpenFilePathAsync(cmh);
+
+        Assert.Equal(7, opened.SkippedCommentLines);
+        Assert.Equal(cmh, opened.FilePath);
+        Assert.Equal(0, plain.SkippedCommentLines);
+        Assert.Equal(
+            $"Opened {cmh}: {opened.Document.Features.Count} features. 7 comment lines were skipped; an export will not keep them.",
+            vm.StatusText
+        );
+        await vm.OpenFilePathAsync(oak);
+        Assert.Equal($"Opened {oak}: {AirportEditorTestFolder.OakFeatureCount} features.", vm.StatusText);
+    }
+
+    [Fact]
+    public async Task Export_IsPrefilledWithTheOpenedFilesPath_WritesTheEditedMap_AndLeavesItClean()
+    {
+        var prompts = new FakeAirportEditorPrompts();
+        string oak = _folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText);
+        using var vm = new AirportEditorViewModel(_folder.Loader(), prompts, NoAirportImagery.Instance, null);
+        await vm.OpenFilePathAsync(oak);
+        vm.DeleteFeature(0);
+        Assert.True(vm.IsDirty);
+        string target = Path.Combine(_folder.Root, "out", "oak-export.geojson");
+        prompts.ExportPicks.Enqueue(target);
+
+        await vm.ExportMapCommand.ExecuteAsync(null);
+
+        Assert.Equal([oak], prompts.ExportSuggestions);
+        Assert.Equal(vm.Document!.Write(), File.ReadAllText(target));
+        Assert.False(vm.IsDirty);
+        Assert.Empty(prompts.OverwriteQuestions);
+        Assert.Equal($"Exported {AirportEditorTestFolder.OakFeatureCount - 1} features to {target}.", vm.StatusText);
+        Assert.Equal(Path.GetDirectoryName(target), vm.LastExportFolder);
+        Assert.True(await vm.CanCloseAsync());
+        Assert.Empty(prompts.UnsavedQuestions);
+    }
+
+    [Fact]
+    public async Task Export_OfAVnasCacheMap_IsPrefilledWithItsFaaIdInTheLastExportFolder_AndACancelledPickWritesNothing()
+    {
+        AirportLayoutDownloader downloader = _folder.Downloader(_ => StubMapHandler.Ok(AirportEditorTestFolder.OakText));
+        var prompts = new FakeAirportEditorPrompts { AirportId = "KOAK" };
+        using var vm = new AirportEditorViewModel(new AirportMapSourceLoader(downloader), prompts, NoAirportImagery.Instance, null);
+        await vm.OpenFromCacheCommand.ExecuteAsync(null);
+        string[] cacheFiles = Directory.GetFileSystemEntries(downloader.CacheDir);
+
+        Assert.False(await vm.ExportAsync());
+        vm.LastExportFolder = _folder.Root;
+        Assert.False(await vm.ExportAsync());
+
+        Assert.Equal("OAK", vm.AirportId);
+        Assert.Equal(["OAK.geojson", Path.Combine(_folder.Root, "OAK.geojson")], prompts.ExportSuggestions);
+        Assert.False(File.Exists(Path.Combine(_folder.Root, "OAK.geojson")));
+        Assert.Equal(cacheFiles, Directory.GetFileSystemEntries(downloader.CacheDir));
+    }
+
+    [Fact]
+    public async Task Export_OverAFileWithoutComments_AsksNothing_AndOverACommentedFile_AsksWithItsCountFirst()
+    {
+        var prompts = new FakeAirportEditorPrompts();
+        using AirportEditorViewModel vm = await OpenOakAsync(prompts);
+        string plain = _folder.WriteFile("plain.geojson", EmptyMap);
+        string commented = _folder.WriteFile("CMH.geojson", CmhText);
+        prompts.ExportPicks.Enqueue(plain);
+        prompts.ExportPicks.Enqueue(commented);
+        prompts.OverwriteChoices.Enqueue(MapOverwriteChoice.Overwrite);
+
+        Assert.True(await vm.ExportAsync());
+        Assert.Empty(prompts.OverwriteQuestions);
+        Assert.True(await vm.ExportAsync());
+
+        Assert.Equal(("CMH.geojson", new MapCommentLines(7, "///Parking///")), Assert.Single(prompts.OverwriteQuestions));
+        Assert.Equal(vm.Document!.Write(), File.ReadAllText(plain));
+        Assert.Equal(vm.Document!.Write(), File.ReadAllText(commented));
+    }
+
+    [Fact]
+    public async Task CancelAndSaveElsewhere_AtTheCommentWarning_WriteNothingToTheCommentedFile()
+    {
+        var prompts = new FakeAirportEditorPrompts();
+        using AirportEditorViewModel vm = await OpenOakAsync(prompts);
+        vm.DeleteFeature(0);
+        string commented = _folder.WriteFile("CMH.geojson", CmhText);
+        byte[] before = File.ReadAllBytes(commented);
+        string elsewhere = Path.Combine(_folder.Root, "elsewhere.geojson");
+        prompts.ExportPicks.Enqueue(commented);
+        prompts.OverwriteChoices.Enqueue(MapOverwriteChoice.Cancel);
+
+        Assert.False(await vm.ExportAsync());
+        Assert.Equal(before, File.ReadAllBytes(commented));
+        Assert.True(vm.IsDirty);
+
+        prompts.ExportPicks.Enqueue(commented);
+        prompts.ExportPicks.Enqueue(elsewhere);
+        prompts.OverwriteChoices.Enqueue(MapOverwriteChoice.SaveElsewhere);
+        Assert.True(await vm.ExportAsync());
+
+        Assert.Equal(before, File.ReadAllBytes(commented));
+        Assert.Equal(vm.Document!.Write(), File.ReadAllText(elsewhere));
+        Assert.Equal(commented, prompts.ExportSuggestions[^1]);
+        Assert.Equal(2, prompts.OverwriteQuestions.Count);
+        Assert.False(vm.IsDirty);
+    }
+
+    [Fact]
+    public async Task CanClose_WithUnsavedEdits_Asks_CancelRefuses_DiscardAllows_ExportExportsThenAllows()
+    {
+        var prompts = new FakeAirportEditorPrompts();
+        using AirportEditorViewModel vm = await OpenOakAsync(prompts);
+        vm.DeleteFeature(0);
+        string target = Path.Combine(_folder.Root, "closed.geojson");
+
+        prompts.UnsavedChoice = UnsavedMapChoice.Cancel;
+        Assert.False(await vm.CanCloseAsync());
+        prompts.UnsavedChoice = UnsavedMapChoice.Discard;
+        Assert.True(await vm.CanCloseAsync());
+        Assert.True(vm.IsDirty);
+        prompts.UnsavedChoice = UnsavedMapChoice.Export;
+        Assert.False(await vm.CanCloseAsync());
+        prompts.ExportPicks.Enqueue(target);
+        Assert.True(await vm.CanCloseAsync());
+
+        Assert.Equal(["oak.geojson", "oak.geojson", "oak.geojson", "oak.geojson"], prompts.UnsavedQuestions);
+        Assert.Equal(vm.Document!.Write(), File.ReadAllText(target));
+        Assert.False(vm.IsDirty);
+    }
+
+    [Fact]
+    public async Task CanClose_WithNoMapOrACleanMap_AsksNothing()
+    {
+        var prompts = new FakeAirportEditorPrompts();
+        using var empty = new AirportEditorViewModel(_folder.Loader(), prompts, NoAirportImagery.Instance, null);
+        using AirportEditorViewModel vm = await OpenOakAsync(prompts);
+
+        Assert.True(await empty.CanCloseAsync());
+        Assert.True(await vm.CanCloseAsync());
+        vm.DeleteFeature(0);
+        vm.UndoCommand.Execute(null);
+        Assert.True(await vm.CanCloseAsync());
+
+        Assert.Empty(prompts.UnsavedQuestions);
+    }
+
+    [Fact]
+    public async Task OpeningAnotherMap_OverUnsavedEdits_Asks_CancelKeepsTheEdits_DiscardOpensIt()
+    {
+        var prompts = new FakeAirportEditorPrompts();
+        using AirportEditorViewModel vm = await OpenOakAsync(prompts);
+        vm.DeleteFeature(0);
+        AirportMapDocument edited = vm.Document!;
+        prompts.File = _folder.WriteFile("empty.geojson", EmptyMap);
+        prompts.UnsavedChoice = UnsavedMapChoice.Cancel;
+
+        await vm.OpenFileCommand.ExecuteAsync(null);
+        Assert.Same(edited, vm.Document);
+
+        prompts.UnsavedChoice = UnsavedMapChoice.Discard;
+        await vm.OpenFileCommand.ExecuteAsync(null);
+        Assert.Empty(vm.Document!.Features);
+
+        await vm.OpenFileCommand.ExecuteAsync(null);
+        Assert.Equal(["oak.geojson", "oak.geojson"], prompts.UnsavedQuestions);
+    }
+
+    [Fact]
+    public void ThePromptTexts_AreTheDecidedWordings()
+    {
+        Assert.Equal(
+            "CMH.geojson has 7 comment lines (such as ///Parking///) that the export will not keep.",
+            AirportEditorPromptText.CommentLoss("CMH.geojson", new MapCommentLines(7, "///Parking///"))
+        );
+        Assert.Equal(
+            "a.geojson has 1 comment line (such as // note) that the export will not keep.",
+            AirportEditorPromptText.CommentLoss("a.geojson", new MapCommentLines(1, "// note"))
+        );
+        Assert.Equal(
+            "a.geojson has 3 comment lines that the export will not keep.",
+            AirportEditorPromptText.CommentLoss("a.geojson", new MapCommentLines(3, null))
+        );
+        Assert.Equal("Export your changes to oak.geojson before closing?", AirportEditorPromptText.UnsavedChanges("oak.geojson"));
+    }
+
+    [Fact]
+    public async Task TheOpenedStatusLine_SaysOneCommentLineInTheSingular()
+    {
+        string path = _folder.WriteFile("one.geojson", "{\"type\": \"FeatureCollection\",\n// one note\n\"features\": []}");
+        using var vm = new AirportEditorViewModel(_folder.Loader(), new FakeAirportEditorPrompts(), NoAirportImagery.Instance, null);
+
+        await vm.OpenFilePathAsync(path);
+
+        Assert.Equal($"Opened {path}: 0 features. 1 comment line was skipped; an export will not keep it.", vm.StatusText);
+    }
+
+    [Fact]
+    public async Task Export_OfAMapInTheVnasCacheFolder_SuggestsTheFallback_AndAPickedCachePathIsRefusedAndThePickerReopens()
+    {
+        var prompts = new FakeAirportEditorPrompts();
+        string cacheFolder = Path.Combine(YaatPaths.Combine("cache", "airports"), "editor-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(cacheFolder);
+        string cached = Path.Combine(cacheFolder, "oak.geojson");
+        File.WriteAllText(cached, AirportEditorTestFolder.OakText);
+        byte[] before = File.ReadAllBytes(cached);
+        try
+        {
+            using var vm = new AirportEditorViewModel(_folder.Loader(), prompts, NoAirportImagery.Instance, null);
+            await vm.OpenFilePathAsync(cached);
+            vm.DeleteFeature(0);
+            string elsewhere = Path.Combine(_folder.Root, "oak-out.geojson");
+            prompts.ExportPicks.Enqueue(cached);
+            prompts.ExportPicks.Enqueue(elsewhere);
+
+            Assert.True(await vm.ExportAsync());
+
+            Assert.Equal("OAK", vm.AirportId);
+            Assert.Equal(["OAK.geojson", "OAK.geojson"], prompts.ExportSuggestions);
+            Assert.Equal(before, File.ReadAllBytes(cached));
+            Assert.Equal(vm.Document!.Write(), File.ReadAllText(elsewhere));
+
+            prompts.ExportPicks.Enqueue(cached);
+            Assert.False(await vm.ExportAsync());
+
+            Assert.Equal(AirportEditorViewModel.VnasCacheReadOnlyText, vm.StatusText);
+            Assert.Equal([elsewhere, Path.Combine(_folder.Root, "OAK.geojson")], prompts.ExportSuggestions[2..]);
+            Assert.Equal(before, File.ReadAllBytes(cached));
+        }
+        finally
+        {
+            Directory.Delete(cacheFolder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Export_OverADestinationWhoseCommentsCannotBeRead_AsksNothing_AndWrites()
+    {
+        var prompts = new FakeAirportEditorPrompts();
+        string oak = _folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText);
+        using var vm = new AirportEditorViewModel(_folder.Loader(), prompts, NoAirportImagery.Instance, null)
+        {
+            CountDestinationComments = _ => throw new IOException("locked"),
+        };
+        await vm.OpenFilePathAsync(oak);
+        string target = _folder.WriteFile("CMH.geojson", CmhText);
+        prompts.ExportPicks.Enqueue(target);
+
+        Assert.True(await vm.ExportAsync());
+
+        Assert.Empty(prompts.OverwriteQuestions);
+        Assert.Equal(vm.Document!.Write(), File.ReadAllText(target));
+    }
+
+    private Task<AirportEditorViewModel> OpenOakAsync() => OpenOakAsync(new FakeAirportEditorPrompts());
+
+    private async Task<AirportEditorViewModel> OpenOakAsync(FakeAirportEditorPrompts prompts)
     {
         string oak = _folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText);
-        var vm = new AirportEditorViewModel(_folder.Loader(), new FakeAirportEditorPrompts(), NoAirportImagery.Instance, null);
+        var vm = new AirportEditorViewModel(_folder.Loader(), prompts, NoAirportImagery.Instance, null);
         await vm.OpenFilePathAsync(oak);
         return vm;
     }
@@ -942,4 +1210,40 @@ internal sealed class FakeAirportEditorPrompts : IAirportEditorPrompts
     public Task<string?> PickMapFileAsync() => Task.FromResult(File);
 
     public Task<string?> PickMapFolderAsync() => Task.FromResult(Folder);
+
+    /// <summary>Gets the paths the export picker answers with, in order; none left is a cancel.</summary>
+    public Queue<string?> ExportPicks { get; } = new();
+
+    /// <summary>Gets the path each export picker opened prefilled with.</summary>
+    public List<string> ExportSuggestions { get; } = [];
+
+    /// <summary>Gets the answers to the comment warning, in order; none left is a cancel.</summary>
+    public Queue<MapOverwriteChoice> OverwriteChoices { get; } = new();
+
+    /// <summary>Gets each comment warning asked: the file's name and its comment lines.</summary>
+    public List<(string FileName, MapCommentLines Comments)> OverwriteQuestions { get; } = [];
+
+    /// <summary>Gets or sets the answer to the unsaved-changes question.</summary>
+    public UnsavedMapChoice UnsavedChoice { get; set; } = UnsavedMapChoice.Cancel;
+
+    /// <summary>Gets the map name each unsaved-changes question named.</summary>
+    public List<string> UnsavedQuestions { get; } = [];
+
+    public Task<string?> PickExportFileAsync(string suggestedPath)
+    {
+        ExportSuggestions.Add(suggestedPath);
+        return Task.FromResult(ExportPicks.Count > 0 ? ExportPicks.Dequeue() : null);
+    }
+
+    public Task<MapOverwriteChoice> AskOverwriteCommentsAsync(string fileName, MapCommentLines comments)
+    {
+        OverwriteQuestions.Add((fileName, comments));
+        return Task.FromResult(OverwriteChoices.Count > 0 ? OverwriteChoices.Dequeue() : MapOverwriteChoice.Cancel);
+    }
+
+    public Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName)
+    {
+        UnsavedQuestions.Add(mapName);
+        return Task.FromResult(UnsavedChoice);
+    }
 }

@@ -34,15 +34,34 @@ public abstract record AirportMapOpenOutcome
     /// <param name="SourceLabel">Where it came from: <c>{FAA} (vNAS cache)</c>, or the file's path.</param>
     /// <param name="CachedCopy">Why the map is the cache's copy, or <see cref="CachedCopyReason.None"/>.</param>
     /// <param name="FaaCode">The airport's FAA code for a map from the vNAS cache; null for a file.</param>
-    public sealed record Opened(AirportMapDocument Document, string SourceLabel, CachedCopyReason CachedCopy, string? FaaCode) : AirportMapOpenOutcome
+    /// <param name="SkippedCommentLines">How many comment lines the map's text held, which the read skipped and an export does not keep.</param>
+    /// <param name="FilePath">The opened file's path for a file or folder open; null for a map from the vNAS cache.</param>
+    public sealed record Opened(
+        AirportMapDocument Document,
+        string SourceLabel,
+        CachedCopyReason CachedCopy,
+        string? FaaCode,
+        int SkippedCommentLines,
+        string? FilePath
+    ) : AirportMapOpenOutcome
     {
         /// <inheritdoc />
-        public override string Message =>
+        public override string Message => OpenedText() + SkippedCommentsText();
+
+        private string OpenedText() =>
             CachedCopy switch
             {
                 CachedCopyReason.Offline => "vNAS not reachable; showing the cached copy.",
                 CachedCopyReason.NoLongerListed => $"vNAS no longer lists {FaaCode}; showing the cached copy.",
                 _ => $"Opened {SourceLabel}: {Document.Features.Count} features.",
+            };
+
+        private string SkippedCommentsText() =>
+            SkippedCommentLines switch
+            {
+                0 => "",
+                1 => " 1 comment line was skipped; an export will not keep it.",
+                _ => $" {SkippedCommentLines} comment lines were skipped; an export will not keep them.",
             };
     }
 
@@ -224,11 +243,11 @@ public sealed class AirportMapSourceLoader(AirportLayoutDownloader downloader)
             // A fresh 404 serves the disk copy; one inside the downloader's 404 memory serves nothing, so read it here.
             if (result.Content is not null)
             {
-                return Parse(result.Content, cachePath, new OpenedAs(label, CachedCopyReason.NoLongerListed, faaCode));
+                return Parse(result.Content, cachePath, new OpenedAs(label, CachedCopyReason.NoLongerListed, faaCode, FilePath: null));
             }
 
             return File.Exists(cachePath)
-                ? await ReadFileAsync(cachePath, new OpenedAs(label, CachedCopyReason.NoLongerListed, faaCode), cancellationToken)
+                ? await ReadFileAsync(cachePath, new OpenedAs(label, CachedCopyReason.NoLongerListed, faaCode, FilePath: null), cancellationToken)
                     .ConfigureAwait(false)
                 : new AirportMapOpenOutcome.NotFound(faaCode);
         }
@@ -239,11 +258,11 @@ public sealed class AirportMapSourceLoader(AirportLayoutDownloader downloader)
         }
 
         CachedCopyReason reason = result.RefreshFailed ? CachedCopyReason.Offline : CachedCopyReason.None;
-        return Parse(result.Content, cachePath, new OpenedAs(label, reason, faaCode));
+        return Parse(result.Content, cachePath, new OpenedAs(label, reason, faaCode, FilePath: null));
     }
 
     private static Task<AirportMapOpenOutcome> ReadFileAsync(string path, string label, CancellationToken cancellationToken) =>
-        ReadFileAsync(path, new OpenedAs(label, CachedCopyReason.None, FaaCode: null), cancellationToken);
+        ReadFileAsync(path, new OpenedAs(label, CachedCopyReason.None, FaaCode: null, FilePath: path), cancellationToken);
 
     private static async Task<AirportMapOpenOutcome> ReadFileAsync(string path, OpenedAs openedAs, CancellationToken cancellationToken)
     {
@@ -270,8 +289,8 @@ public sealed class AirportMapSourceLoader(AirportLayoutDownloader downloader)
         // when the editor first shows the feature.
         try
         {
-            var document = AirportMapDocument.Read(text);
-            return new AirportMapOpenOutcome.Opened(document, openedAs.Label, openedAs.Reason, openedAs.FaaCode);
+            (AirportMapDocument document, MapCommentLines comments) = GeoJsonMapReader.ReadWithComments(text);
+            return new AirportMapOpenOutcome.Opened(document, openedAs.Label, openedAs.Reason, openedAs.FaaCode, comments.Count, openedAs.FilePath);
         }
         catch (JsonException ex)
         {
@@ -279,6 +298,7 @@ public sealed class AirportMapSourceLoader(AirportLayoutDownloader downloader)
         }
     }
 
-    // How a map that reads is labelled once open.
-    private sealed record OpenedAs(string Label, CachedCopyReason Reason, string? FaaCode);
+    // How a map that reads is labelled once open: a vNAS-cache open has an FAA code and no file path, a file or folder open
+    // a file path and no FAA code.
+    private sealed record OpenedAs(string Label, CachedCopyReason Reason, string? FaaCode, string? FilePath);
 }

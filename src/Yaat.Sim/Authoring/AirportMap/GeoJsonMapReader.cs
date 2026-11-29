@@ -28,9 +28,20 @@ public static partial class GeoJsonMapReader
     /// <returns>The document.</returns>
     /// <exception cref="JsonException">
     /// The text is malformed, repeats a property name, is not a FeatureCollection, or a feature is not a Feature object.</exception>
-    public static AirportMapDocument Read(string json)
+    public static AirportMapDocument Read(string json) => ReadWithComments(json).Document;
+
+    /// <summary>
+    /// Reads a GeoJSON FeatureCollection as <see cref="Read"/> does, and reports the comment lines the read skipped, which
+    /// a write of the document does not keep.
+    /// </summary>
+    /// <param name="json">The FeatureCollection text.</param>
+    /// <returns>The document, and the comment lines its text held.</returns>
+    /// <exception cref="JsonException">
+    /// The text is malformed, repeats a property name, is not a FeatureCollection, or a feature is not a Feature object.</exception>
+    public static (AirportMapDocument Document, MapCommentLines Comments) ReadWithComments(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
+        MapCommentLines comments = CountCommentLines(json);
         JsonObject root =
             JsonNode.Parse(SanitizeJson(json), documentOptions: LenientOptions) as JsonObject
             ?? throw new JsonException("Airport map JSON is not an object; expected a GeoJSON FeatureCollection.");
@@ -58,13 +69,46 @@ public static partial class GeoJsonMapReader
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug(
-                "Read airport map: {FeatureCount} features, {ForeignCount} foreign members",
+                "Read airport map: {FeatureCount} features, {ForeignCount} foreign members, {CommentLines} comment lines skipped",
                 document.Features.Count,
-                document.ForeignMembers.Count
+                document.ForeignMembers.Count,
+                comments.Count
             );
         }
 
-        return document;
+        return (document, comments);
+    }
+
+    /// <summary>
+    /// Counts the comment lines in a map's text: a line comment is one line, a block comment one per line it spans. A
+    /// <c>//</c> or <c>/*</c> inside a string literal (a URL) is not a comment.
+    /// </summary>
+    /// <param name="text">The map text.</param>
+    /// <returns>The count and an example: the first comment line that holds text.</returns>
+    public static MapCommentLines CountCommentLines(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var tally = new CommentTally();
+        foreach (Match match in LeadingZeroRegex().Matches(text))
+        {
+            tally.Add(match);
+        }
+
+        return tally.Result;
+    }
+
+    /// <summary>
+    /// Counts the comment lines of the file an export is about to overwrite (see <see cref="CountCommentLines"/>); a file
+    /// that does not exist holds none.
+    /// </summary>
+    /// <param name="path">The destination file.</param>
+    /// <returns>The count and the first comment's first line.</returns>
+    /// <exception cref="IOException">The file exists and cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file exists and cannot be read.</exception>
+    public static MapCommentLines CountFileCommentLines(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        return File.Exists(path) ? CountCommentLines(File.ReadAllText(path)) : default;
     }
 
     /// <summary>
@@ -176,4 +220,53 @@ public static partial class GeoJsonMapReader
         (node is JsonValue value) && value.TryGetValue(out string? text) && string.Equals(text, expected, StringComparison.Ordinal);
 
     private static ForeignMember ToForeign(KeyValuePair<string, JsonNode?> member) => new(member.Key, member.Value?.ToJsonString() ?? "null");
+
+    // The comment spans LeadingZeroRegex matches whole, counted by line; strings and numbers it matches are not comments.
+    private sealed class CommentTally
+    {
+        private const int MaxExampleLength = 60;
+
+        private int _count;
+        private string? _first;
+
+        public MapCommentLines Result => new(_count, _first);
+
+        public void Add(Match match)
+        {
+            string text = match.Value;
+            if ((!text.StartsWith("//", StringComparison.Ordinal)) && (!text.StartsWith("/*", StringComparison.Ordinal)))
+            {
+                return;
+            }
+
+            _count += 1 + text.Count(c => c == '\n');
+            _first ??= ExampleLine(text);
+        }
+
+        // The comment's first line that holds more than comment markers, trimmed and cut to MaxExampleLength with an
+        // ellipsis; null when every line is bare markers (a lone "/*" or a "////" rule).
+        private static string? ExampleLine(string comment)
+        {
+            foreach (string raw in comment.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.Trim('/', '*', ' ', '\t').Length == 0)
+                {
+                    continue;
+                }
+
+                return (line.Length > MaxExampleLength) ? string.Concat(line.AsSpan(0, MaxExampleLength - 1), "…") : line;
+            }
+
+            return null;
+        }
+    }
 }
+
+/// <summary>The comment lines an airport map's text holds, which a write of its document does not keep.</summary>
+/// <param name="Count">How many lines the comments span; zero when the text has none.</param>
+/// <param name="First">
+/// The first comment line that holds text, trimmed and cut to 60 characters with an ellipsis (<c>///Parking///</c>); null
+/// when there is none.
+/// </param>
+public readonly record struct MapCommentLines(int Count, string? First);

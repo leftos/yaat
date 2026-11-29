@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Sim.Authoring.AirportMap;
+using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Sim.Tests.Authoring;
 
@@ -315,6 +316,104 @@ public class AirportMapDocumentRoundTripTests
         Assert.Null(document.Features[0].FeatureType);
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(original), JsonNode.Parse(written)), "the written map differs from the source");
     }
+
+    /// <summary>
+    /// Export GeoJSON: the file written for the committed KOAK map parses to the layout the map itself gives, and so does the
+    /// file of an edited copy, which carries its edit into the layout.
+    /// </summary>
+    [Fact]
+    public void Export_OakAndAnEditedOak_WriteFilesGeoJsonParserReadsToTheDocumentsLayout()
+    {
+        var oak = AirportMapDocument.Read(File.ReadAllText(OakPath));
+        int taxiway = oak.Features.FindIndex(f => (f.FeatureType == "taxiway") && (f.GeometryType == "LineString"));
+        string renamedFrom = oak.Features[taxiway].CloneProperties()!["name"]!.GetValue<string>();
+        Assert.NotEqual("ZZ9", renamedFrom);
+        AirportMapDocument edited = MapEdits.SetProperty(oak, taxiway, "name", JsonValue.Create("ZZ9"));
+        string folder = Path.Combine(Path.GetTempPath(), "yaat-map-export-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            foreach ((string name, AirportMapDocument document) in new[] { ("oak.geojson", oak), ("edited.geojson", edited) })
+            {
+                string path = Path.Combine(folder, name);
+
+                GeoJsonMapWriter.WriteFile(document, path);
+
+                string expected = LayoutText(document.Write());
+                Assert.Equal(expected, LayoutText(File.ReadAllText(path)));
+            }
+
+            AirportGroundLayout editedLayout = OakLayout(File.ReadAllText(Path.Combine(folder, "edited.geojson")));
+            Assert.Contains(editedLayout.Edges, e => e.TaxiwayName == "ZZ9");
+            Assert.NotEqual(LayoutText(File.ReadAllText(OakPath)), LayoutText(File.ReadAllText(Path.Combine(folder, "edited.geojson"))));
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The comment counter counts a destination's comment lines: CMH's seven section comments (the first is
+    /// <c>///Parking///</c>), a block comment by its lines, none for a map without comments, and never a <c>//</c> inside a
+    /// string.
+    /// </summary>
+    [Fact]
+    public void CountCommentLines_CountsCmhsSectionComments_BlockCommentLines_AndNothingInsideAString()
+    {
+        MapCommentLines cmh = GeoJsonMapReader.CountCommentLines(File.ReadAllText(Path.Combine(TestDataDir, "CMH.geojson")));
+        MapCommentLines oak = GeoJsonMapReader.CountCommentLines(File.ReadAllText(OakPath));
+        MapCommentLines block = GeoJsonMapReader.CountCommentLines("{/* one\ntwo\nthree */\"type\": \"FeatureCollection\"}");
+        MapCommentLines url = GeoJsonMapReader.CountCommentLines("{\"href\": \"http://example.com/a\", \"b\": \"/* not */\"}");
+
+        Assert.Equal(new MapCommentLines(7, "///Parking///"), cmh);
+        Assert.Equal(new MapCommentLines(0, null), oak);
+        Assert.Equal(new MapCommentLines(3, "/* one"), block);
+        Assert.Equal(new MapCommentLines(0, null), url);
+
+        MapCommentLines bare = GeoJsonMapReader.CountCommentLines("{/*\n   Parking area\n*/ \"a\": 1}");
+        MapCommentLines rule = GeoJsonMapReader.CountCommentLines("{//////////\n// Ramp\n\"a\": 1}");
+        MapCommentLines longLine = GeoJsonMapReader.CountCommentLines("{// " + new string('a', 100) + "\n\"a\": 1}");
+        Assert.Equal(new MapCommentLines(3, "Parking area"), bare);
+        Assert.Equal(new MapCommentLines(2, "// Ramp"), rule);
+        Assert.Equal(60, longLine.First!.Length);
+        Assert.Equal("// " + new string('a', 56) + "…", longLine.First);
+    }
+
+    /// <summary>The read that opens a map reports the comment lines it skipped, CMH's seven, with the same document.</summary>
+    [Fact]
+    public void ReadWithComments_ReportsTheSkippedCommentLines_AndReadsTheSameDocument()
+    {
+        string cmhText = File.ReadAllText(Path.Combine(TestDataDir, "CMH.geojson"));
+
+        (AirportMapDocument document, MapCommentLines comments) = GeoJsonMapReader.ReadWithComments(cmhText);
+        (_, MapCommentLines oakComments) = GeoJsonMapReader.ReadWithComments(File.ReadAllText(OakPath));
+
+        Assert.Equal(new MapCommentLines(7, "///Parking///"), comments);
+        Assert.Equal(0, oakComments.Count);
+        Assert.Equal(AirportMapDocument.Read(cmhText).Write(), document.Write());
+    }
+
+    // The layout GeoJsonParser builds from a map's text, as one line per node, edge, arc and runway in id order.
+    private static string LayoutText(string geoJson)
+    {
+        AirportGroundLayout layout = OakLayout(geoJson);
+        IEnumerable<string> nodes = layout
+            .Nodes.Values.OrderBy(n => n.Id)
+            .Select(n => string.Create(CultureInfo.InvariantCulture, $"N {n.Id} {n.Type} {n.Name} {n.Position.Lat:R} {n.Position.Lon:R}"));
+        IEnumerable<string> edges = layout.Edges.Select(e =>
+            string.Create(CultureInfo.InvariantCulture, $"E {e.Nodes[0].Id}-{e.Nodes[1].Id} {e.TaxiwayName} {e.DistanceNm:R}")
+        );
+        IEnumerable<string> arcs = layout.Arcs.Select(a =>
+            string.Create(CultureInfo.InvariantCulture, $"A {a.Nodes[0].Id}-{a.Nodes[1].Id} {string.Join('/', a.TaxiwayNames)} {a.DistanceNm:R}")
+        );
+        IEnumerable<string> runways = layout.Runways.Select(r => $"R {r.Name}");
+        return string.Join('\n', nodes.Concat(edges).Concat(arcs).Concat(runways));
+    }
+
+    private static AirportGroundLayout OakLayout(string geoJson) => GeoJsonParser.Parse("OAK", geoJson, "OAK", TestLayoutInputs.For("OAK", null));
 
     // Oak's first parking feature drawn as a point: picked by its properties and geometry, never by position in the file.
     private static JsonNode OakParkingPointFeature()

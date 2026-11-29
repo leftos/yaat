@@ -18,8 +18,10 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// </summary>
 /// <remarks>
 /// The map is one immutable <see cref="AirportMapDocument"/> replaced whole, so an undo can hold earlier values. An open
-/// that fails keeps the map that was open and shows why in <see cref="StatusText"/>. The view model only reads maps: it
-/// never writes a file, and the vNAS cache is refreshed only by the downloader behind <see cref="AirportMapSourceLoader"/>.
+/// that fails keeps the map that was open and shows why in <see cref="StatusText"/>. The one file it writes is the map
+/// Export GeoJSON writes where the user picks, through <see cref="GeoJsonMapWriter.WriteFile"/>, which refuses the vNAS
+/// cache; the cache is refreshed only by the downloader behind <see cref="AirportMapSourceLoader"/>. Unsaved edits are
+/// asked about before the window closes (<see cref="CanCloseAsync"/>) and before another map opens over them.
 /// </remarks>
 public sealed partial class AirportEditorViewModel : ObservableObject, IAirportEditorEditTarget, IDisposable
 {
@@ -33,7 +35,8 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     private readonly IAirportImagerySource _imagery;
     private readonly string? _preferredArtccId;
     private readonly UndoStack<AirportMapDocument> _undo = new();
-    private AirportMapDocument? _openedDocument;
+    private AirportMapDocument? _cleanDocument;
+    private string? _mapFilePath;
     private CancellationTokenSource? _openCts;
     private CancellationTokenSource? _imageryCts;
     private string? _imageryArtccId;
@@ -107,8 +110,21 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     [NotifyPropertyChangedFor(nameof(IsDirty))]
     private AirportMapDocument? _document;
 
-    /// <summary>Gets whether the open map differs from the one last opened.</summary>
-    public bool IsDirty => (Document is not null) && (!ReferenceEquals(Document, _openedDocument));
+    /// <summary>Gets whether the open map differs from the one last opened or exported.</summary>
+    public bool IsDirty => (Document is not null) && (!ReferenceEquals(Document, _cleanDocument));
+
+    /// <summary>
+    /// Gets how an export counts the comment lines of the file it is about to overwrite; a test seam, set to a counter that
+    /// throws to stand in for an unreadable destination.
+    /// </summary>
+    internal Func<string, MapCommentLines> CountDestinationComments { get; init; } = GeoJsonMapReader.CountFileCommentLines;
+
+    /// <summary>
+    /// The folder the last export wrote into, where an export of a map with no file of its own is prefilled; null before
+    /// the first. The window keeps it across its windows for the app's run.
+    /// </summary>
+    [ObservableProperty]
+    private string? _lastExportFolder;
 
     /// <summary>Gets the Undo button's tooltip, <c>Undo {edit}</c>, or null when there is nothing to undo.</summary>
     public string? UndoDescription => _undo.NextUndoDescription is { } edit ? $"Undo {edit}" : null;
@@ -126,6 +142,9 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     /// <summary>Where the open map came from: <c>{FAA} (vNAS cache)</c> or the file's path; empty before the first open.</summary>
     [ObservableProperty]
     private string _sourceLabel = "";
+
+    /// <summary>The status line an export shows when the picked file is in the vNAS cache, before the picker opens again.</summary>
+    public const string VnasCacheReadOnlyText = "The vNAS cache is read only: pick another file.";
 
     /// <summary>The status line: what the last open did, or why it opened nothing.</summary>
     [ObservableProperty]
@@ -383,6 +402,58 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         }
     }
 
+    /// <summary>
+    /// Export GeoJSON: asks where to write the open map in a save picker, prefilled with the map's file (the opened one, or
+    /// the last export's), else <c>{FAA}.geojson</c> in the last export folder. Before overwriting a file whose text holds
+    /// comment lines it asks whether to overwrite it, pick another file, or stop; a file in the vNAS cache is refused (the
+    /// status line says why) and the picker opens again. A written map is no longer unsaved.
+    /// </summary>
+    /// <returns>True when the map was written; false when no map is open, the user cancelled, or the write failed.</returns>
+    public async Task<bool> ExportAsync()
+    {
+        if (Document is not { } document)
+        {
+            return false;
+        }
+
+        string suggested = SuggestedExportPath();
+        while (true)
+        {
+            string? path = await _prompts.PickExportFileAsync(suggested);
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return false;
+            }
+
+            if (GeoJsonMapWriter.IsInVnasCache(path))
+            {
+                StatusText = VnasCacheReadOnlyText;
+                suggested = FallbackExportPath();
+                continue;
+            }
+
+            MapOverwriteChoice choice = await ConfirmOverwriteAsync(path);
+            if (choice == MapOverwriteChoice.Overwrite)
+            {
+                return WriteExport(document, path);
+            }
+
+            if (choice == MapOverwriteChoice.Cancel)
+            {
+                return false;
+            }
+
+            suggested = path;
+        }
+    }
+
+    /// <summary>
+    /// Whether the window may close: at once with no unsaved work; otherwise as the user answers
+    /// "Export your changes to {name} before closing?" (Export... closes once the export wrote the map).
+    /// </summary>
+    /// <returns>True to close; false to stay open with the edits.</returns>
+    public Task<bool> CanCloseAsync() => ResolveUnsavedWorkAsync();
+
     /// <summary>Cancels an open in flight; a later open does nothing.</summary>
     public void Dispose()
     {
@@ -413,6 +484,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         UndoCommand.NotifyCanExecuteChanged();
         RedoCommand.NotifyCanExecuteChanged();
         DeleteSelectedCommand.NotifyCanExecuteChanged();
+        ExportMapCommand.NotifyCanExecuteChanged();
     }
 
     // Turned on, vNAS is asked again only when it has not answered (the toggle cancelled the request); turned off, a
@@ -647,11 +719,12 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         return null;
     }
 
+    // Each open asks about unsaved work once the user has picked what to open, so a cancelled pick asks nothing.
     [RelayCommand]
     private async Task OpenFromCacheAsync()
     {
         string? airportId = await _prompts.AskAirportIdAsync();
-        if (!string.IsNullOrWhiteSpace(airportId))
+        if ((!string.IsNullOrWhiteSpace(airportId)) && (await ResolveUnsavedWorkAsync()))
         {
             await OpenAirportAsync(airportId);
         }
@@ -661,7 +734,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     private async Task OpenFileAsync()
     {
         string? path = await _prompts.PickMapFileAsync();
-        if (!string.IsNullOrWhiteSpace(path))
+        if ((!string.IsNullOrWhiteSpace(path)) && (await ResolveUnsavedWorkAsync()))
         {
             await OpenFilePathAsync(path);
         }
@@ -671,10 +744,96 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     private async Task OpenFolderAsync()
     {
         string? folder = await _prompts.PickMapFolderAsync();
-        if (!string.IsNullOrWhiteSpace(folder))
+        if ((!string.IsNullOrWhiteSpace(folder)) && (await ResolveUnsavedWorkAsync()))
         {
             await OpenFolderPathAsync(folder);
         }
+    }
+
+    private bool HasDocument() => Document is not null;
+
+    [RelayCommand(CanExecute = nameof(HasDocument))]
+    private async Task ExportMapAsync() => await ExportAsync();
+
+    // True when nothing is lost by going on: no unsaved work, the user discarded it, or the export they chose wrote it.
+    private async Task<bool> ResolveUnsavedWorkAsync()
+    {
+        if (!IsDirty)
+        {
+            return true;
+        }
+
+        UnsavedMapChoice choice = await _prompts.AskUnsavedMapChangesAsync(MapName());
+        return choice switch
+        {
+            UnsavedMapChoice.Export => await ExportAsync(),
+            UnsavedMapChoice.Discard => true,
+            _ => false,
+        };
+    }
+
+    // The map's file name, else its airport, else where it came from.
+    private string MapName()
+    {
+        string? fileName = _mapFilePath is { } path ? Path.GetFileName(path) : null;
+        return (fileName is { Length: > 0 }) ? fileName : AirportId ?? SourceLabel;
+    }
+
+    // The map's own file, unless it is in the vNAS cache, which an export never writes.
+    private string SuggestedExportPath() => ((_mapFilePath is { } path) && (!GeoJsonMapWriter.IsInVnasCache(path))) ? path : FallbackExportPath();
+
+    // {FAA}.geojson in the last export folder, or the bare name when nothing has been exported yet.
+    private string FallbackExportPath()
+    {
+        string fileName = $"{AirportId ?? "airport"}.geojson";
+        return LastExportFolder is { Length: > 0 } folder ? Path.Combine(folder, fileName) : fileName;
+    }
+
+    // The destination's comment lines are read now, so a file edited since the map opened is judged as it is; one that
+    // cannot be read is left to the write, which reports why.
+    private async Task<MapOverwriteChoice> ConfirmOverwriteAsync(string path)
+    {
+        MapCommentLines comments;
+        try
+        {
+            comments = CountDestinationComments(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (Log.IsEnabled(LogLevel.Warning))
+            {
+                Log.LogWarning(ex, "Couldn't read {Path} to count its comment lines before the export", path);
+            }
+
+            return MapOverwriteChoice.Overwrite;
+        }
+
+        return comments.Count > 0 ? await _prompts.AskOverwriteCommentsAsync(Path.GetFileName(path), comments) : MapOverwriteChoice.Overwrite;
+    }
+
+    private bool WriteExport(AirportMapDocument document, string path)
+    {
+        try
+        {
+            GeoJsonMapWriter.WriteFile(document, path);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            if (Log.IsEnabled(LogLevel.Warning))
+            {
+                Log.LogWarning(ex, "Exporting the airport map to {Path} failed", path);
+            }
+
+            StatusText = $"Couldn't export to {path}: {ex.Message}";
+            return false;
+        }
+
+        _cleanDocument = document;
+        _mapFilePath = path;
+        LastExportFolder = Path.GetDirectoryName(Path.GetFullPath(path));
+        OnPropertyChanged(nameof(IsDirty));
+        StatusText = $"Exported {document.Features.Count} features to {path}.";
+        return true;
     }
 
     // A new open cancels the one in flight, whose outcome is then dropped, so the last open asked for is the one shown.
@@ -719,7 +878,8 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
             _undo.Clear();
             Mode = AirportEditorMode.Select;
             DrawingCancelRequested?.Invoke(this, EventArgs.Empty);
-            _openedDocument = opened.Document;
+            _cleanDocument = opened.Document;
+            _mapFilePath = opened.FilePath;
             Document = opened.Document;
             RefreshEditState();
             SourceLabel = opened.SourceLabel;

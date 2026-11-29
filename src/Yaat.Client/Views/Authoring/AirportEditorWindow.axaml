@@ -46,6 +46,12 @@
         <Button x:Name="OpenFromCacheButton" Content="Open from vNAS cache…" Command="{Binding OpenFromCacheCommand}" />
         <Button x:Name="OpenFileButton" Content="Open file…" Command="{Binding OpenFileCommand}" />
         <Button x:Name="OpenFolderButton" Content="Open folder…" Command="{Binding OpenFolderCommand}" />
+        <Button
+          x:Name="ExportButton"
+          Content="Export GeoJSON…"
+          Command="{Binding ExportMapCommand}"
+          ToolTip.Tip="Export the map as a GeoJSON file for vNAS data-admin (Ctrl+S)"
+        />
         <ToggleButton
           x:Name="ImageryToggle"
           Content="Imagery"

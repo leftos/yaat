@@ -6,9 +6,14 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using MsBox.Avalonia.Dto;
+using MsBox.Avalonia.Models;
+using Yaat.Client.Logging;
 using Yaat.Client.Services;
 using Yaat.Client.Services.Imagery;
 using Yaat.Client.ViewModels.Authoring;
+using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.Views.Authoring;
@@ -19,7 +24,9 @@ namespace Yaat.Client.Views.Authoring;
 /// status line along the bottom. It answers the view model's questions itself: the app's file and folder pickers and a
 /// small prompt for the airport. The toolbar's Imagery toggle shows the airport's vNAS tower-cab image under the map, or
 /// the USGS NAIPPlus tiles once vNAS has none. The mode buttons (and Esc, T, R, P, S and H) pick what a click on the map
-/// does. Closing it cancels an open, an image request and the tile fetches in flight.
+/// does. Export GeoJSON… (and Ctrl+S) writes the map where the user picks, asking first before it overwrites a file that
+/// holds comments. Closing it with unsaved edits asks first, as opening another map over them does (an app or OS shutdown
+/// never asks); once closed it cancels an open, an image request and the tile fetches in flight.
 /// </summary>
 public partial class AirportEditorWindow : Window, IAirportEditorPrompts
 {
@@ -27,6 +34,12 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
     public const string GeometryKey = "AirportEditor";
 
     private const string BaseTitle = "Airport Editor";
+
+    private const string OverwriteButton = "Overwrite";
+    private const string SaveElsewhereButton = "Save elsewhere…";
+    private const string ExportButtonName = "Export…";
+    private const string DiscardButton = "Discard";
+    private const string CancelButton = "Cancel";
 
     private static readonly KeyGesture FallbackUndo = new(Key.Z, KeyModifiers.Control);
     private static readonly KeyGesture CtrlY = new(Key.Y, KeyModifiers.Control);
@@ -36,6 +49,16 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
     private static readonly Lazy<AirportLayoutDownloader> SharedDownloader = new(() => new AirportLayoutDownloader());
 
     private static readonly IReadOnlyList<FilePickerFilter> MapFilter = [new FilePickerFilter("Airport map", ["*.geojson", "*.json"])];
+
+    private static readonly IReadOnlyList<FilePickerFilter> ExportFilter = [new FilePickerFilter("GeoJSON", ["*.geojson"])];
+
+    private static readonly ILogger Log = AppLog.CreateLogger("AirportEditorWindow");
+
+    // The folder the last export from any Airport Editor wrote into, for the app's run.
+    private static string? _lastExportFolder;
+
+    private bool _closeAllowed;
+    private Task<bool>? _pendingClose;
 
     private readonly WindowGeometryHelper _geometry;
     private readonly IFilePickerService _filePicker;
@@ -84,6 +107,8 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         _preferences = preferences;
         _filePicker = FilePickerFactory.Create(this);
         ViewModel = createViewModel(this);
+        ViewModel.LastExportFolder ??= _lastExportFolder;
+        CanCloseNow = ViewModel.CanCloseAsync;
         ViewModel.ShowImagery = preferences.AirportEditorShowImagery;
         DataContext = ViewModel;
         _geometry = new WindowGeometryHelper(this, preferences, GeometryKey, 1100, 700);
@@ -113,6 +138,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         Activated += OnActivated;
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
         PropertyRows.AddHandler(LostFocusEvent, OnPropertyBoxLostFocus, RoutingStrategies.Bubble, handledEventsToo: true);
+        Closing += OnClosing;
         Closed += OnClosed;
         MapCanvas.ShowImagery = ViewModel.ShowImagery;
         MapCanvas.ImageryBrightness = preferences.AirportEditorImageryBrightness;
@@ -129,6 +155,12 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
 
     /// <summary>Gets the view model the window shows.</summary>
     internal AirportEditorViewModel ViewModel { get; }
+
+    /// <summary>
+    /// Gets or sets whether the window may close now: the view model's <see cref="AirportEditorViewModel.CanCloseAsync"/>;
+    /// tests replace it.
+    /// </summary>
+    internal Func<Task<bool>> CanCloseNow { get; set; }
 
     /// <inheritdoc />
     public async Task<string?> AskAirportIdAsync()
@@ -173,6 +205,63 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
     /// <inheritdoc />
     public Task<string?> PickMapFolderAsync() => _filePicker.OpenFolderAsync(new OpenFolderOptions("Open airport map folder"));
 
+    /// <inheritdoc />
+    public Task<string?> PickExportFileAsync(string suggestedPath)
+    {
+        string? folder = Path.GetDirectoryName(suggestedPath);
+        var options = new SaveFileOptions("Export GeoJSON", Path.GetFileName(suggestedPath), ExportFilter, DefaultExtension: "geojson")
+        {
+            StartFolder = string.IsNullOrEmpty(folder) ? null : folder,
+        };
+        return _filePicker.SaveFileAsync(options);
+    }
+
+    /// <inheritdoc />
+    public async Task<MapOverwriteChoice> AskOverwriteCommentsAsync(string fileName, MapCommentLines comments)
+    {
+        var parameters = new MessageBoxCustomParams
+        {
+            ContentTitle = "Export GeoJSON",
+            ContentMessage = AirportEditorPromptText.CommentLoss(fileName, comments),
+            ButtonDefinitions =
+            [
+                new ButtonDefinition { Name = OverwriteButton },
+                new ButtonDefinition { Name = SaveElsewhereButton },
+                new ButtonDefinition { Name = CancelButton, IsCancel = true },
+            ],
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        return await MessageBoxPresenter.ShowCustomAsync(this, parameters) switch
+        {
+            OverwriteButton => MapOverwriteChoice.Overwrite,
+            SaveElsewhereButton => MapOverwriteChoice.SaveElsewhere,
+            _ => MapOverwriteChoice.Cancel,
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName)
+    {
+        var parameters = new MessageBoxCustomParams
+        {
+            ContentTitle = "Unsaved changes",
+            ContentMessage = AirportEditorPromptText.UnsavedChanges(mapName),
+            ButtonDefinitions =
+            [
+                new ButtonDefinition { Name = ExportButtonName, IsDefault = true },
+                new ButtonDefinition { Name = DiscardButton },
+                new ButtonDefinition { Name = CancelButton, IsCancel = true },
+            ],
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        return await MessageBoxPresenter.ShowCustomAsync(this, parameters) switch
+        {
+            ExportButtonName => UnsavedMapChoice.Export,
+            DiscardButton => UnsavedMapChoice.Discard,
+            _ => UnsavedMapChoice.Cancel,
+        };
+    }
+
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(AirportEditorViewModel.Document))
@@ -190,6 +279,10 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         else if (e.PropertyName == nameof(AirportEditorViewModel.Mode))
         {
             ApplyMode();
+        }
+        else if (e.PropertyName == nameof(AirportEditorViewModel.LastExportFolder))
+        {
+            _lastExportFolder = ViewModel.LastExportFolder;
         }
         else
         {
@@ -269,6 +362,11 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
     // in a property's value box Enter commits and Esc restores the value.
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        if (HandleExportKey(e))
+        {
+            return;
+        }
+
         if (e.Source is TextBox { IsReadOnly: false } box)
         {
             HandlePropertyBoxKey(box, e);
@@ -291,6 +389,116 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         if (command.CanExecute(null))
         {
             command.Execute(null);
+        }
+    }
+
+    // Ctrl+S (Cmd+S on macOS, the platform's command modifier) runs Export GeoJSON, taking the property value being typed
+    // first, from a value box too.
+    private bool HandleExportKey(KeyEventArgs e)
+    {
+        KeyModifiers command = Avalonia.Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+        if ((e.Key != Key.S) || (e.KeyModifiers != command))
+        {
+            return false;
+        }
+
+        e.Handled = true;
+        CommitFocusedProperty();
+        if (ViewModel.ExportMapCommand.CanExecute(null))
+        {
+            ViewModel.ExportMapCommand.Execute(null);
+        }
+
+        return true;
+    }
+
+    // The property value box with focus applies what it holds, as leaving it would.
+    private void CommitFocusedProperty()
+    {
+        if (FocusManager?.GetFocusedElement() is TextBox { IsReadOnly: false, DataContext: AirportEditorPropertyRow { Editor: { } editor } })
+        {
+            editor.Commit();
+        }
+    }
+
+    // The value being typed is taken first. An application or OS shutdown closes without asking; otherwise an answer
+    // already known decides this close, and one that asks the user cancels it and closes again once allowed. A close
+    // while that answer is pending is cancelled without asking again.
+    private void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_closeAllowed)
+        {
+            return;
+        }
+
+        CommitFocusedProperty();
+        if (ClosesForShutdown(e.CloseReason))
+        {
+            return;
+        }
+
+        if (_pendingClose is not null)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        Task<bool> guard = CanCloseNow();
+        if (guard.IsCompleted)
+        {
+            if ((guard.Exception is { } failure) && (Log.IsEnabled(LogLevel.Error)))
+            {
+                Log.LogError(failure.GetBaseException(), "Asking before the Airport Editor closes failed");
+            }
+
+            e.Cancel = !(guard.IsCompletedSuccessfully && guard.Result);
+            return;
+        }
+
+        e.Cancel = true;
+        _pendingClose = guard;
+        _ = CloseWhenAllowedAsync(guard);
+    }
+
+    // An application or OS shutdown is never held by the unsaved-changes question, nor asks it: the edits are dropped,
+    // with a warning.
+    private bool ClosesForShutdown(WindowCloseReason reason)
+    {
+        if (reason is not (WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown))
+        {
+            return false;
+        }
+
+        if ((ViewModel.IsDirty) && (Log.IsEnabled(LogLevel.Warning)))
+        {
+            Log.LogWarning("The app is shutting down with unsaved edits in the Airport Editor; they are dropped");
+        }
+
+        return true;
+    }
+
+    private async Task CloseWhenAllowedAsync(Task<bool> guard)
+    {
+        bool allowed;
+        try
+        {
+            allowed = await guard;
+        }
+        catch (Exception ex)
+        {
+            if (Log.IsEnabled(LogLevel.Error))
+            {
+                Log.LogError(ex, "Asking before the Airport Editor closes failed");
+            }
+
+            allowed = false;
+        }
+
+        _pendingClose = null;
+        if (allowed)
+        {
+            _closeAllowed = true;
+            Close();
         }
     }
 
@@ -404,6 +612,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        Closing -= OnClosing;
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         ViewModel.FitRequested -= OnFitRequested;
         MapCanvas.SelectionChanged -= OnCanvasSelectionChanged;

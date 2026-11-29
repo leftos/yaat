@@ -1493,12 +1493,225 @@ public partial class AirportEditorWindowTests
         }
     }
 
+    // Closing with unsaved edits asks first: Cancel keeps the window open with its edits, Discard closes it.
+    [AvaloniaFact]
+    public async Task Closing_WithUnsavedEdits_Asks_CancelKeepsItOpen_AndDiscardClosesIt()
+    {
+        var prompts = new OakPrompts { UnsavedChoice = UnsavedMapChoice.Cancel };
+        using var downloader = new AirportLayoutDownloader();
+        AirportEditorWindow window = NewWindow(downloader, prompts);
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        try
+        {
+            await ShowAndOpenOakAsync(window);
+            window.ViewModel.DeleteFeature(0);
+
+            window.Close();
+            MainWindowHost.Pump();
+            Assert.False(closed);
+            Assert.True(window.ViewModel.IsDirty);
+
+            prompts.UnsavedChoice = UnsavedMapChoice.Discard;
+            window.Close();
+            MainWindowHost.Pump();
+
+            Assert.True(closed);
+            Assert.Equal(["oak.geojson", "oak.geojson"], prompts.UnsavedQuestions);
+        }
+        finally
+        {
+            prompts.UnsavedChoice = UnsavedMapChoice.Discard;
+            window.Close();
+        }
+    }
+
+    // Export... at the close question exports the map, then the window closes.
+    [AvaloniaFact]
+    public async Task Closing_WithUnsavedEdits_AndExport_ExportsTheMapThenCloses()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "yaat-editor-export-" + Guid.NewGuid().ToString("N"));
+        string target = Path.Combine(folder, "oak-edited.geojson");
+        var prompts = new OakPrompts { UnsavedChoice = UnsavedMapChoice.Export };
+        prompts.ExportPicks.Enqueue(target);
+        using var downloader = new AirportLayoutDownloader();
+        AirportEditorWindow window = NewWindow(downloader, prompts);
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        try
+        {
+            await ShowAndOpenOakAsync(window);
+            window.ViewModel.DeleteFeature(0);
+            string expected = window.ViewModel.Document!.Write();
+
+            window.Close();
+            MainWindowHost.Pump();
+
+            Assert.True(closed);
+            Assert.Equal(expected, File.ReadAllText(target));
+        }
+        finally
+        {
+            prompts.UnsavedChoice = UnsavedMapChoice.Discard;
+            window.Close();
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Closing_ACleanMap_ClosesAtOnce_WithoutAsking()
+    {
+        var prompts = new OakPrompts { UnsavedChoice = UnsavedMapChoice.Cancel };
+        using var downloader = new AirportLayoutDownloader();
+        AirportEditorWindow window = NewWindow(downloader, prompts);
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        try
+        {
+            await ShowAndOpenOakAsync(window);
+
+            window.Close();
+            MainWindowHost.Pump();
+
+            Assert.True(closed);
+            Assert.Empty(prompts.UnsavedQuestions);
+        }
+        finally
+        {
+            prompts.UnsavedChoice = UnsavedMapChoice.Discard;
+            window.Close();
+        }
+    }
+
+    // Ctrl+S runs Export GeoJSON, whose picker opens prefilled with the opened file's path; the toolbar button runs the same.
+    [AvaloniaFact]
+    public async Task CtrlS_RunsExport_AndTheToolbarButtonIsBoundToIt()
+    {
+        var prompts = new OakPrompts();
+        using var downloader = new AirportLayoutDownloader();
+        AirportEditorWindow window = NewWindow(downloader, prompts);
+        try
+        {
+            await ShowAndOpenOakAsync(window);
+
+            PressExportKey(window);
+
+            Assert.Equal([OakPath], prompts.ExportSuggestions);
+            Button button = window.FindControl<Button>("ExportButton")!;
+            Assert.Equal("Export GeoJSON…", button.Content);
+            Assert.Same(window.ViewModel.ExportMapCommand, button.Command);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // A close whose question is still open is cancelled; another close then asks nothing new, and Discard closes it.
+    [AvaloniaFact]
+    public async Task Closing_WhileTheQuestionIsPending_AsksOnce_AndDiscardThenCloses()
+    {
+        var answer = new TaskCompletionSource<UnsavedMapChoice>();
+        var prompts = new OakPrompts { HeldUnsaved = answer };
+        using var downloader = new AirportLayoutDownloader();
+        AirportEditorWindow window = NewWindow(downloader, prompts);
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        try
+        {
+            await ShowAndOpenOakAsync(window);
+            window.ViewModel.DeleteFeature(0);
+
+            window.Close();
+            MainWindowHost.Pump();
+            Assert.False(closed);
+            window.Close();
+            MainWindowHost.Pump();
+            Assert.False(closed);
+            Assert.Single(prompts.UnsavedQuestions);
+
+            answer.SetResult(UnsavedMapChoice.Discard);
+            MainWindowHost.Pump();
+
+            Assert.True(closed);
+            Assert.Single(prompts.UnsavedQuestions);
+        }
+        finally
+        {
+            answer.TrySetResult(UnsavedMapChoice.Discard);
+            prompts.HeldUnsaved = null;
+            window.Close();
+        }
+    }
+
+    // A value typed in a property box is taken by Ctrl+S: the exported file holds it, and the window then closes clean.
+    [AvaloniaFact]
+    public async Task ATypedPropertyValue_ThenCtrlS_ExportsTheTypedValue_AndCloseAsksNothing()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "yaat-editor-export-" + Guid.NewGuid().ToString("N"));
+        string target = Path.Combine(folder, "typed.geojson");
+        var prompts = new OakPrompts { UnsavedChoice = UnsavedMapChoice.Cancel };
+        prompts.ExportPicks.Enqueue(target);
+        using var downloader = new AirportLayoutDownloader();
+        AirportEditorWindow window = NewWindow(downloader, prompts);
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        try
+        {
+            int added = await ShowOakAndDrawATaxiwayAsync(window);
+            TextBox box = ValueBox(window, "name");
+            box.Focus();
+            MainWindowHost.Pump();
+
+            box.Text = "ZQ";
+            PressExportKey(window);
+
+            Assert.Equal("ZQ", FeatureName(window.ViewModel.Document!.Features[added]));
+            JsonArray features = JsonNode.Parse(File.ReadAllText(target))!["features"]!.AsArray();
+            Assert.Equal("ZQ", features[added]!["properties"]!["name"]!.GetValue<string>());
+            Assert.False(window.ViewModel.IsDirty);
+
+            window.Close();
+            MainWindowHost.Pump();
+
+            Assert.True(closed);
+            Assert.Empty(prompts.UnsavedQuestions);
+        }
+        finally
+        {
+            prompts.UnsavedChoice = UnsavedMapChoice.Discard;
+            window.Close();
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
+    // The platform's command modifier with S: Ctrl+S, or Cmd+S on macOS.
+    private static void PressExportKey(Window window)
+    {
+        KeyModifiers command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+        window.KeyPressQwerty(PhysicalKey.S, (command == KeyModifiers.Meta) ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        MainWindowHost.Pump();
+    }
+
     private static TowerCabImage NewImage()
     {
         using var bitmap = new SKBitmap(4, 4);
         bitmap.Erase(SKColors.Red);
         return new TowerCabImage(SKImage.FromBitmap(bitmap), 37.70, -122.25, 37.74, -122.19);
     }
+
+    private static AirportEditorWindow NewWindow(AirportLayoutDownloader downloader, OakPrompts prompts) =>
+        new(
+            new UserPreferences(),
+            _ => new AirportEditorViewModel(new AirportMapSourceLoader(downloader), prompts, NoAirportImagery.Instance, null),
+            new TileStub(serveFirst: 0).CreateCache
+        );
 
     private static AirportEditorWindow NewWindow(AirportLayoutDownloader downloader) =>
         NewWindow(downloader, NoAirportImagery.Instance, new TileStub(serveFirst: 0));
@@ -1601,9 +1814,35 @@ public partial class AirportEditorWindowTests
         MainWindowHost.Pump();
     }
 
-    // Answers the file picker with the committed KOAK map; the airport and folder prompts are cancelled.
+    // Answers the file picker with the committed KOAK map; the airport and folder prompts are cancelled, the export picker
+    // answers from its queue (cancelled once empty) and the unsaved-changes question with UnsavedChoice (Discard unless set).
     private sealed class OakPrompts : IAirportEditorPrompts
     {
+        public Queue<string?> ExportPicks { get; } = new();
+
+        public List<string> ExportSuggestions { get; } = [];
+
+        public UnsavedMapChoice UnsavedChoice { get; set; } = UnsavedMapChoice.Discard;
+
+        public TaskCompletionSource<UnsavedMapChoice>? HeldUnsaved { get; set; }
+
+        public List<string> UnsavedQuestions { get; } = [];
+
+        public Task<string?> PickExportFileAsync(string suggestedPath)
+        {
+            ExportSuggestions.Add(suggestedPath);
+            return Task.FromResult(ExportPicks.Count > 0 ? ExportPicks.Dequeue() : null);
+        }
+
+        public Task<MapOverwriteChoice> AskOverwriteCommentsAsync(string fileName, MapCommentLines comments) =>
+            Task.FromResult(MapOverwriteChoice.Cancel);
+
+        public Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName)
+        {
+            UnsavedQuestions.Add(mapName);
+            return HeldUnsaved?.Task ?? Task.FromResult(UnsavedChoice);
+        }
+
         public Task<string?> AskAirportIdAsync() => Task.FromResult<string?>(null);
 
         public Task<string?> PickMapFileAsync() => Task.FromResult<string?>(OakPath);

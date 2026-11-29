@@ -9,8 +9,10 @@ namespace Yaat.Sim.Authoring.AirportMap;
 /// <remarks>
 /// Immutable: an edit builds a new document that shares the unchanged features, so an undo snapshot is a reference.
 /// The read accepts what <c>GeoJsonParser</c> accepts (comments, trailing commas, leading-zero number literals); comments
-/// and trailing commas are dropped and a leading-zero literal is written without its zeros. No file I/O happens here;
-/// <see cref="GeoJsonMapWriter.WriteFile"/> writes a document to disk.
+/// and trailing commas are dropped and a leading-zero literal is written without its zeros. The dropped comments are
+/// reported: <see cref="GeoJsonMapReader.ReadWithComments"/> counts the comment lines a read skipped, and
+/// <see cref="GeoJsonMapReader.CountFileCommentLines"/> those of a file an export is about to overwrite. No file I/O happens
+/// here; <see cref="GeoJsonMapWriter.WriteFile"/> writes a document to disk.
 /// </remarks>
 public sealed class AirportMapDocument
 {

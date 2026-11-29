@@ -151,7 +151,7 @@ Editor logic lives under `src/Yaat.Sim/Authoring/`, so the boundary between auth
   `SnapEngine` snaps within `SnapOptions.ThresholdFt` feet (10 by default; a target exactly at the threshold snaps, 0 turns snapping off) with a toggle per target kind, never targets the vertex being dragged, and breaks a tie in the order parking, spot, helipad, runway vertex, taxiway vertex.
 
   `LayoutValidator` lives in `src/Yaat.Sim/Data/Airport/` (moved from `tools/Yaat.LayoutInspector`), and LayoutInspector calls it there. `AirportMapValidation` runs `GeoJsonParser.ParseWithDiagnostics` and `LayoutValidator` over the document with caller-supplied `LayoutInputs` and returns the parsed `AirportGroundLayout` with its issues, each carrying a code (`unknown-feature-type`, `malformed-feature`, `parse-failure` or a `LayoutValidator` code) and a resolved feature index.
-- **Sidecar writing.** `AirportSidecarWriter` writes the gate tags (and the movement-area keys) of one airport's sidecar, keeping every other key and the file's key order. Gate tags extend the existing `parkingAreas` entries, which already carry stands and `maxAdg`, with an `airlines` list.
+- **Sidecar writing.** `AirportSidecarWriter` writes the gate tags (and the movement-area keys) of one airport's sidecar, keeping every other key and the file's key order. Gate tags extend the existing `parkingAreas` entries, which already carry stands, `maxAdg` and an `airlines` list (`AirportSidecarDefinition`); the editor writes them.
 
 ### Yaat.Client.Core
 

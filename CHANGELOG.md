@@ -4,6 +4,7 @@
 
 ### Added
 
+- The Airport Editor exports its map as GeoJSON (Ctrl+S), warns before overwriting a file's comments, and asks before closing with unsaved edits.
 - An ARTCC's `cornerFillets` sidecar entries can remove a taxiway corner's curve, set its radius, pin its tangent points, or add one the generator skipped.
 - Tools › Scenario Editor lists, creates, imports and saves each ARTCC's scenario copies, edits them with undo, and flags problems beside each field as you edit.
 - The Scenario Editor's Test in Room loads a working copy into the room, asking first when a scenario is already running.
