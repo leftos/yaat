@@ -25,6 +25,7 @@ public static class SettingsSearchCatalog
     private static readonly string[] Imagery = ["imagery", "satellite", "tower cab", "airport editor"];
     private static readonly string[] Snap = ["snap", "airport editor"];
     private static readonly string[] Backup = ["backup", "scenario"];
+    private static readonly string[] NNumberFinder = ["n-number", "registry", "tail number"];
 
     private const string AlwaysOnTop = "Always on Top";
     private const string FontSizes = "Font Sizes";
@@ -79,6 +80,9 @@ public static class SettingsSearchCatalog
             "Reset hidden metric cards",
             ["metrics", "cards", "hidden", "scenario"]
         ),
+        Setting(SettingsSectionId.ScenarioEditor, "NNumberFinderRadiusNm", "N-number finder radius (NM)", NNumberFinder),
+        Setting(SettingsSectionId.ScenarioEditor, "NNumberFinderMaxRows", "N-number finder row limit", NNumberFinder),
+        Setting(SettingsSectionId.ScenarioEditor, "NNumberFinderExcludeHelicopters", "N-number finder hides helicopters", NNumberFinder),
         .. Radar(),
         .. Ground(),
         .. ViewLinks(SettingsSectionId.AircraftList, "Font size → Appearance"),

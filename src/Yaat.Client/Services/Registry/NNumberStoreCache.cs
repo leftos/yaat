@@ -89,6 +89,21 @@ public sealed class NNumberStoreCache : IDisposable
     }
 
     /// <summary>
+    /// Gets the rebuild running now, or null when none is; awaiting it never starts one, so a caller whose own wait on a
+    /// shared rebuild was cancelled can wait for the rebuild another caller started.
+    /// </summary>
+    public Task<NNumberStore>? RunningRebuild
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return (_rebuild is { IsCompleted: false } running) ? running : null;
+            }
+        }
+    }
+
+    /// <summary>
     /// The bytes a rebuild downloads as the servers report them (each zip's Content-Length), or null when a server does not
     /// say; for the download prompt.
     /// </summary>

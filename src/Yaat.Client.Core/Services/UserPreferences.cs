@@ -797,6 +797,36 @@ public sealed partial class UserPreferences
     /// <summary>The Scenario Metrics cards the window hides, by card title; empty until the window hides one.</summary>
     public IReadOnlyList<string> ScenarioMetricsHiddenCards => _data.ScenarioMetricsHiddenCards;
 
+    /// <summary>The N-number finder's radius around the primary airport until the window or Settings changes it, NM.</summary>
+    public const int NNumberFinderDefaultRadiusNm = 25;
+
+    /// <summary>The smallest N-number finder radius kept, NM.</summary>
+    public const int NNumberFinderMinRadiusNm = 1;
+
+    /// <summary>The largest N-number finder radius kept, NM.</summary>
+    public const int NNumberFinderMaxRadiusNm = 250;
+
+    /// <summary>The N-number finder's row limit until the window or Settings changes it.</summary>
+    public const int NNumberFinderDefaultMaxRows = 400;
+
+    /// <summary>The smallest N-number finder row limit kept.</summary>
+    public const int NNumberFinderMinRows = 1;
+
+    /// <summary>The largest N-number finder row limit kept.</summary>
+    public const int NNumberFinderMaxRowsLimit = 2000;
+
+    /// <summary>
+    /// The N-number finder's radius around the primary airport, NM; 25 until the window or Settings changes it. Read clamped to
+    /// 1 to 250, as a file read whole is not clamped as it loads.
+    /// </summary>
+    public int NNumberFinderRadiusNm => Math.Clamp(_data.NNumberFinderRadiusNm, NNumberFinderMinRadiusNm, NNumberFinderMaxRadiusNm);
+
+    /// <summary>The most rows the N-number finder lists; 400 until the window or Settings changes it. Read clamped to 1 to 2000.</summary>
+    public int NNumberFinderMaxRows => Math.Clamp(_data.NNumberFinderMaxRows, NNumberFinderMinRows, NNumberFinderMaxRowsLimit);
+
+    /// <summary>Whether the N-number finder hides helicopters; true until the window or Settings changes it.</summary>
+    public bool NNumberFinderExcludeHelicopters => _data.NNumberFinderExcludeHelicopters;
+
     /// <summary>The Scenario Editor aircraft grid's column order, widths and sort; null until the grid saved one.</summary>
     public SavedGridLayout? ScenarioEditorAircraftGrid => _data.ScenarioEditorAircraftGrid;
 
@@ -1552,6 +1582,30 @@ public sealed partial class UserPreferences
     public void SetScenarioMetricsIntervalMinutes(int minutes)
     {
         _data.ScenarioMetricsIntervalMinutes = Math.Clamp(minutes, ScenarioMetrics.MinimumIntervalMinutes, ScenarioMetrics.MaximumIntervalMinutes);
+        Save();
+    }
+
+    /// <summary>Remembers the N-number finder's radius, clamped to 1 to 250 NM.</summary>
+    /// <param name="radiusNm">The radius around the primary airport, NM.</param>
+    public void SetNNumberFinderRadiusNm(int radiusNm)
+    {
+        _data.NNumberFinderRadiusNm = Math.Clamp(radiusNm, NNumberFinderMinRadiusNm, NNumberFinderMaxRadiusNm);
+        Save();
+    }
+
+    /// <summary>Remembers the N-number finder's row limit, clamped to 1 to 2000.</summary>
+    /// <param name="maxRows">The most rows the finder lists.</param>
+    public void SetNNumberFinderMaxRows(int maxRows)
+    {
+        _data.NNumberFinderMaxRows = Math.Clamp(maxRows, NNumberFinderMinRows, NNumberFinderMaxRowsLimit);
+        Save();
+    }
+
+    /// <summary>Remembers whether the N-number finder hides helicopters.</summary>
+    /// <param name="exclude">True to hide them.</param>
+    public void SetNNumberFinderExcludeHelicopters(bool exclude)
+    {
+        _data.NNumberFinderExcludeHelicopters = exclude;
         Save();
     }
 
@@ -3030,6 +3084,17 @@ public sealed partial class UserPreferences
                 ScenarioMetrics.MaximumIntervalMinutes
             ),
             ScenarioMetricsHiddenCards = GetFieldOr<List<string>>(obj, "scenarioMetricsHiddenCards", []),
+            NNumberFinderRadiusNm = Math.Clamp(
+                GetFieldOr(obj, "nNumberFinderRadiusNm", NNumberFinderDefaultRadiusNm),
+                NNumberFinderMinRadiusNm,
+                NNumberFinderMaxRadiusNm
+            ),
+            NNumberFinderMaxRows = Math.Clamp(
+                GetFieldOr(obj, "nNumberFinderMaxRows", NNumberFinderDefaultMaxRows),
+                NNumberFinderMinRows,
+                NNumberFinderMaxRowsLimit
+            ),
+            NNumberFinderExcludeHelicopters = GetFieldOr(obj, "nNumberFinderExcludeHelicopters", true),
             ScenarioEditorAircraftGrid = GetFieldOr<SavedGridLayout?>(obj, "scenarioEditorAircraftGrid", null),
             LastLiveSession = GetFieldOr<LiveSessionChoice?>(obj, "lastLiveSession", null),
             LastWeatherFolder = GetFieldOr<string?>(obj, "lastWeatherFolder", null),
@@ -3490,6 +3555,9 @@ public sealed partial class UserPreferences
         public string? SpawnPlannerLastFolder { get; set; }
         public int ScenarioMetricsIntervalMinutes { get; set; } = ScenarioMetrics.DefaultIntervalMinutes;
         public List<string> ScenarioMetricsHiddenCards { get; set; } = [];
+        public int NNumberFinderRadiusNm { get; set; } = NNumberFinderDefaultRadiusNm;
+        public int NNumberFinderMaxRows { get; set; } = NNumberFinderDefaultMaxRows;
+        public bool NNumberFinderExcludeHelicopters { get; set; } = true;
         public SavedGridLayout? ScenarioEditorAircraftGrid { get; set; }
         public LiveSessionChoice? LastLiveSession { get; set; }
         public string? LastWeatherFolder { get; set; }

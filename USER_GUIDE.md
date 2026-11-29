@@ -42,6 +42,7 @@ YAAT (Yet Another ATC Trainer) is an instructor/[RPO](#glossary) desktop client 
   - [Apply Route](#apply-route)
   - [Live Findings](#live-findings)
   - [Scenario metrics](#scenario-metrics)
+  - [N-number finder](#n-number-finder)
   - [Routes and Timing](#routes-and-timing)
   - [Exporting JSON](#exporting-json)
   - [Airport Editor](#airport-editor)
@@ -2470,7 +2471,7 @@ A menu bar (**File** and **Tools**) sits above the toolbar. The **File** menu an
 - **Save a copy...**: writes the selected scenario to a file of your choice.
 - **Export JSON...**, **Export clean JSON...** and **Export all unexported...**: see [Exporting JSON](#exporting-json).
 
-The toolbar keeps the ARTCC, **New**, **Duplicate**, **Test in Room** (below), **Refresh** (downloads the server scenarios again), **Undo**, **Redo** and **Save**. **Tools > Spawn planner...** opens the [Spawn planner](#spawn-planner) over the open copy; it is greyed out while no copy is open. **Tools > Route composer...** opens the [Route composer](#route-composer) the same way. **Tools > Apply Route...** opens [Apply Route](#apply-route) for the selected aircraft; it is greyed out while none is selected. **Tools > Scenario metrics...** opens [Scenario metrics](#scenario-metrics) over the open copy; it is greyed out while no copy is open. **Tools > Export RPO sheet...** opens the export window of [Routes and Timing](#routes-and-timing) over the shown ARTCC; it is greyed out only while no ARTCC is shown. **Tools > Search and replace...** opens [Search and replace](#search-and-replace) over the shown ARTCC; it is always enabled, and with no ARTCC shown a click opens nothing.
+The toolbar keeps the ARTCC, **New**, **Duplicate**, **Test in Room** (below), **Refresh** (downloads the server scenarios again), **Undo**, **Redo** and **Save**. **Tools > Spawn planner...** opens the [Spawn planner](#spawn-planner) over the open copy; it is greyed out while no copy is open. **Tools > Route composer...** opens the [Route composer](#route-composer) the same way. **Tools > Apply Route...** opens [Apply Route](#apply-route) for the selected aircraft; it is greyed out while none is selected. **Tools > Scenario metrics...** opens [Scenario metrics](#scenario-metrics) over the open copy; it is greyed out while no copy is open. **Tools > N-number finder...** opens the [N-number finder](#n-number-finder) over the open copy; it is greyed out while no copy is open. **Tools > Export RPO sheet...** opens the export window of [Routes and Timing](#routes-and-timing) over the shown ARTCC; it is greyed out only while no ARTCC is shown. **Tools > Search and replace...** opens [Search and replace](#search-and-replace) over the shown ARTCC; it is always enabled, and with no ARTCC shown a click opens nothing.
 
 ### Comparing and merging
 
@@ -2598,6 +2599,20 @@ The line on top gives the total aircraft, how many are in the air and how many a
 - A departure (a parking or on-runway start) is timed by its taxi seconds when they are over 0, else by its spawn delay, as the line "(departures by taxi time when set)" says; every other aircraft is timed by its spawn delay alone.
 
 **Categories...** opens a dialog with one box per card, checked while the card is shown, and **Show All**. The cards you hide stay hidden the next time the window opens. In **Tools > Settings > Session > Scenario Editor**, **Scenario metrics interval (minutes)** sets the interval the window opens with, and **Reset hidden metric cards** shows every card again once you press **Apply** or **OK**.
+
+### N-number finder
+
+**Tools > N-number finder...** opens "N-number finder - {scenario}" over the open copy: a list of US-registered aircraft whose owner's ZIP code is near the scenario's primary airport, to give an aircraft a real callsign and type. Each row shows the N-number, the type, the make and model, **Registered near** (the owner's city and state) and **Distance (NM)** from the primary airport, nearest first. The window is separate from the editor and stays open while you keep editing; only one is open at a time, and it closes when the open copy closes or another copy opens, and when the editor closes. A scenario with no primary airport shows "The scenario has no primary airport."
+
+The distance is to the centre of the owner's ZIP code, not to where the aircraft is based, so "registered near" is a guide to what local traffic looks like, not a position.
+
+**Radius (NM)** (1 to 250, default 25), **Rows** (1 to 2000, default 400), **Type** (an aircraft type designator such as C172, blank for any) and **Hide helicopters** (on by default) narrow the list. The radius, rows and helicopter choice are remembered, and are also set in **Tools > Settings > Session > Scenario Editor**.
+
+**The FAA registry is downloaded when you ask.** Until then the window says the registry has not been downloaded and offers **Download** (with the size when the servers report it). The download shows its stage and a progress bar with **Cancel**; the FAA registry and ZIP code centroids are fetched once and kept on this computer. A registry older than 30 days still works and shows how old it is with **Rebuild**; a failed download shows the reason with **Try again**, and a registry already on disk stays in use.
+
+Select a row and press **Use for selected aircraft** to set the selected Aircraft tab aircraft's callsign to the N-number and its type to the registered type, as one undo step ("Set N-number"). The filed type's count, heavy indicator and equipment suffix stay. A row whose N-number another aircraft of the scenario already uses is greyed out and cannot be used. The button is off while no aircraft is selected.
+
+Credit: aircraft registry data is from the FAA, and ZIP code centroids are from GeoNames, licensed CC BY 4.0. The window's footer shows "Aircraft registry data: FAA. ZIP code centroids: GeoNames (CC BY 4.0)."
 
 ### Routes and Timing
 

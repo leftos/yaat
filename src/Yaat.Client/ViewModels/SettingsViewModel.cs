@@ -254,6 +254,23 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private int _scenarioMetricsIntervalMinutes;
 
+    // What the N-number finder preferences held when these values were loaded, so Apply writes each only when edited here.
+    private readonly int _openedNNumberFinderRadiusNm;
+    private readonly int _openedNNumberFinderMaxRows;
+    private readonly bool _openedNNumberFinderExcludeHelicopters;
+
+    /// <summary>The N-number finder's radius around the primary airport, NM (Scenario Editor section).</summary>
+    [ObservableProperty]
+    private int _nNumberFinderRadiusNm;
+
+    /// <summary>The most rows the N-number finder lists (Scenario Editor section).</summary>
+    [ObservableProperty]
+    private int _nNumberFinderMaxRows;
+
+    /// <summary>Whether the N-number finder hides helicopters (Scenario Editor section).</summary>
+    [ObservableProperty]
+    private bool _nNumberFinderExcludeHelicopters;
+
     /// <summary>Whether Apply clears the stored hidden metric cards (Scenario Editor section); Cancel discards it.</summary>
     [ObservableProperty]
     private bool _hiddenMetricCardsReset;
@@ -902,6 +919,12 @@ public partial class SettingsViewModel : ObservableObject
         _scenarioBackupsKept = _preferences.ScenarioBackupsKept;
         _scenarioMetricsIntervalMinutes = _preferences.ScenarioMetricsIntervalMinutes;
         _openedScenarioMetricsIntervalMinutes = _scenarioMetricsIntervalMinutes;
+        _nNumberFinderRadiusNm = _preferences.NNumberFinderRadiusNm;
+        _openedNNumberFinderRadiusNm = _nNumberFinderRadiusNm;
+        _nNumberFinderMaxRows = _preferences.NNumberFinderMaxRows;
+        _openedNNumberFinderMaxRows = _nNumberFinderMaxRows;
+        _nNumberFinderExcludeHelicopters = _preferences.NNumberFinderExcludeHelicopters;
+        _openedNNumberFinderExcludeHelicopters = _nNumberFinderExcludeHelicopters;
         _commandRunDelayMinSeconds = _preferences.CommandRunDelayMinSeconds;
         _commandRunDelayMaxSeconds = _preferences.CommandRunDelayMaxSeconds;
         _selectedAutoDeleteIndex = AutoDeleteOverrideToIndex(_preferences.AutoDeleteOverride);
@@ -1181,6 +1204,7 @@ public partial class SettingsViewModel : ObservableObject
             _preferences.SetScenarioMetricsIntervalMinutes(ScenarioMetricsIntervalMinutes);
         }
 
+        ApplyNNumberFinder();
         if (HiddenMetricCardsReset)
         {
             _preferences.SetScenarioMetricsHiddenCards([]);
@@ -2061,6 +2085,25 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void ResetHiddenMetricCards() => HiddenMetricCardsReset = true;
 
+    // Each finder preference is written only when edited here, so the finder window's own change since is kept.
+    private void ApplyNNumberFinder()
+    {
+        if (NNumberFinderRadiusNm != _openedNNumberFinderRadiusNm)
+        {
+            _preferences.SetNNumberFinderRadiusNm(NNumberFinderRadiusNm);
+        }
+
+        if (NNumberFinderMaxRows != _openedNNumberFinderMaxRows)
+        {
+            _preferences.SetNNumberFinderMaxRows(NNumberFinderMaxRows);
+        }
+
+        if (NNumberFinderExcludeHelicopters != _openedNNumberFinderExcludeHelicopters)
+        {
+            _preferences.SetNNumberFinderExcludeHelicopters(NNumberFinderExcludeHelicopters);
+        }
+    }
+
     // ---------- Reset section ----------
 
     private const string ResetPendingNote = " Apply or OK keeps the change; Cancel discards it.";
@@ -2076,6 +2119,9 @@ public partial class SettingsViewModel : ObservableObject
             vm.ScenarioBackupsKept = defaults.ScenarioBackupsKept;
             vm.ScenarioMetricsIntervalMinutes = defaults.ScenarioMetricsIntervalMinutes;
             vm.HiddenMetricCardsReset = false;
+            vm.NNumberFinderRadiusNm = defaults.NNumberFinderRadiusNm;
+            vm.NNumberFinderMaxRows = defaults.NNumberFinderMaxRows;
+            vm.NNumberFinderExcludeHelicopters = defaults.NNumberFinderExcludeHelicopters;
         },
         [SettingsSectionId.Radar] = static (vm, defaults) => vm.ResetRadar(defaults),
         [SettingsSectionId.Ground] = static (vm, defaults) => vm.ResetGround(defaults),

@@ -1,18 +1,19 @@
 using System.ComponentModel;
 using Avalonia.Data;
 using Avalonia.Interactivity;
+using Yaat.Client.Services.Registry;
 using Yaat.Client.ViewModels.Authoring;
 
 namespace Yaat.Client.Views.Authoring;
 
 /// <summary>
-/// The Tools menu's satellite windows — the spawn planner and the route composer: each opens once, modeless and owned by
-/// the editor, a second click brings it forward, and it closes when the open copy closes or changes and when the editor
-/// closes. Apply Route, from the Tools menu or the aircraft detail's button, opens modal over the editor for the selected
-/// aircraft. Export RPO sheet is over the shown ARTCC, not the open copy: enabled whenever an ARTCC is shown, it stays open
-/// when the copy closes or changes, and closes when the shown ARTCC switches and when the editor closes. Search and replace
-/// is ARTCC-scoped the same way, always enabled (with no ARTCC shown a click opens nothing): one modeless window that a
-/// second click brings forward, staying open when the copy closes or changes.
+/// The Tools menu's satellite windows — the spawn planner, the Scenario Metrics, the route composer and the N-number finder:
+/// each opens once, modeless and owned by the editor, a second click brings it forward, and it closes when the open copy
+/// closes or changes and when the editor closes. Apply Route, from the Tools menu or the aircraft detail's button, opens
+/// modal over the editor for the selected aircraft. Export RPO sheet is over the shown ARTCC, not the open copy: enabled
+/// whenever an ARTCC is shown, it stays open when the copy closes or changes, and closes when the shown ARTCC switches and
+/// when the editor closes. Search and replace is ARTCC-scoped the same way, always enabled (with no ARTCC shown a click
+/// opens nothing): one modeless window that a second click brings forward, staying open when the copy closes or changes.
 /// </summary>
 public partial class ScenarioEditorWindow
 {
@@ -26,8 +27,19 @@ public partial class ScenarioEditorWindow
 
     private ScenarioSearchWindow? _searchWindow;
 
+    private NNumberFinderWindow? _nNumberFinderWindow;
+
+    private NNumberStoreCache? _nNumberCache;
+
     // Set while Apply Route is open, so a second request does nothing.
     private bool _applyRouteOpen;
+
+    /// <summary>Gets or sets the registry store cache the N-number finder reads and builds; the app's shared one by default.</summary>
+    internal NNumberStoreCache NNumberCache
+    {
+        get => _nNumberCache ??= NNumberServices.Shared.Value;
+        set => _nNumberCache = value;
+    }
 
     private void WireSatellites()
     {
@@ -36,6 +48,7 @@ public partial class ScenarioEditorWindow
         RouteComposerMenuItem.Click += OnRouteComposerClick;
         ApplyRouteMenuItem.Click += OnApplyRouteClick;
         RpoSheetMenuItem.Click += OnRpoSheetClick;
+        NNumberFinderMenuItem.Click += OnNNumberFinderClick;
         SearchReplaceMenuItem.Click += OnSearchReplaceClick;
         Browser.PropertyChanged += OnRpoSheetBrowserChanged;
         Browser.PropertyChanged += OnSearchBrowserChanged;
@@ -51,6 +64,7 @@ public partial class ScenarioEditorWindow
         RouteComposerMenuItem.Click -= OnRouteComposerClick;
         ApplyRouteMenuItem.Click -= OnApplyRouteClick;
         RpoSheetMenuItem.Click -= OnRpoSheetClick;
+        NNumberFinderMenuItem.Click -= OnNNumberFinderClick;
         SearchReplaceMenuItem.Click -= OnSearchReplaceClick;
         Browser.PropertyChanged -= OnRpoSheetBrowserChanged;
         Browser.PropertyChanged -= OnSearchBrowserChanged;
@@ -121,6 +135,47 @@ public partial class ScenarioEditorWindow
         if (ReferenceEquals(window, _metricsWindow))
         {
             _metricsWindow = null;
+        }
+    }
+
+    private void OnNNumberFinderClick(object? sender, RoutedEventArgs e) => OpenNNumberFinder();
+
+    private void OpenNNumberFinder()
+    {
+        if (_nNumberFinderWindow is { } open)
+        {
+            open.RestoreAndActivate();
+            return;
+        }
+
+        if (Editor.CreateNNumberFinder(NNumberCache) is not { } finder)
+        {
+            return;
+        }
+
+        var window = NNumberFinderWindow.Create(finder, _preferences, OpenCopyName());
+        window.Closed += OnNNumberFinderClosed;
+        _nNumberFinderWindow = window;
+        window.Show(this);
+    }
+
+    // The window disposed its finder; the editor stops refreshing it.
+    private void OnNNumberFinderClosed(object? sender, EventArgs e)
+    {
+        if (sender is not NNumberFinderWindow window)
+        {
+            return;
+        }
+
+        window.Closed -= OnNNumberFinderClosed;
+        if (window.DataContext is NNumberFinderViewModel finder)
+        {
+            Editor.ReleaseNNumberFinder(finder);
+        }
+
+        if (ReferenceEquals(window, _nNumberFinderWindow))
+        {
+            _nNumberFinderWindow = null;
         }
     }
 
@@ -319,5 +374,6 @@ public partial class ScenarioEditorWindow
         _spawnPlannerWindow?.Close();
         _metricsWindow?.Close();
         _routeComposerWindow?.Close();
+        _nNumberFinderWindow?.Close();
     }
 }

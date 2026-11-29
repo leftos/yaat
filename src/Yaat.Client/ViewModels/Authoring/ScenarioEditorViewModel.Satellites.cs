@@ -1,3 +1,4 @@
+using Yaat.Client.Services.Registry;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Authoring.Routes;
 using Yaat.Sim.Commands;
@@ -10,7 +11,8 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// The editor's satellites: the spawn planner over the open copy, refreshed after each edit made in the editor, its
 /// applied plans written as one undo step the Aircraft tab shows, and closed with the copy; and what the route composer
 /// opens over, the open copy's ARTCC and its video maps; and Apply Route for the selected aircraft, with the Find Route it
-/// runs in its own window; and Export RPO sheet over the shown ARTCC's working copies, which reads saved files, so it is
+/// runs in its own window; the Scenario Metrics and the N-number finder over the open copy, each refreshed after each edit and
+/// closed with the copy; and Export RPO sheet over the shown ARTCC's working copies, which reads saved files, so it is
 /// neither refreshed by edits nor closed with the copy.
 /// </summary>
 public sealed partial class ScenarioEditorViewModel
@@ -18,6 +20,8 @@ public sealed partial class ScenarioEditorViewModel
     private SpawnPlannerViewModel? _spawnPlanner;
 
     private ScenarioMetricsViewModel? _metrics;
+
+    private NNumberFinderViewModel? _nNumberFinder;
 
     /// <summary>Raised when the open copy closes or changes, so the window closes the satellite windows over it.</summary>
     public event EventHandler? SatellitesClosing;
@@ -70,6 +74,42 @@ public sealed partial class ScenarioEditorViewModel
         if (ReferenceEquals(_metrics, metrics))
         {
             _metrics = null;
+        }
+    }
+
+    /// <summary>
+    /// Creates the N-number finder over the open copy and keeps it as the current one, which each edit refreshes; its pick
+    /// changes the Aircraft tab's selected aircraft, found again at the click, as one undo step the Aircraft tab shows.
+    /// </summary>
+    /// <param name="cache">The registry store cache the finder reads and builds.</param>
+    /// <returns>The finder, which the caller disposes; null when no copy is open.</returns>
+    public NNumberFinderViewModel? CreateNNumberFinder(NNumberStoreCache cache)
+    {
+        ArgumentNullException.ThrowIfNull(cache);
+        if (Session is not { } session)
+        {
+            return null;
+        }
+
+        var target = new NNumberFinderTarget(
+            session,
+            (description, change) => ApplyToSession(session, description, change),
+            () => Aircraft?.SelectedForStamp(),
+            index => Aircraft?.CallsignsExcept(index) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            Aircraft
+        );
+        var finder = new NNumberFinderViewModel(target, cache, _services.Preferences, _services.Post);
+        _nNumberFinder = finder;
+        return finder;
+    }
+
+    /// <summary>Stops refreshing a finder whose window closed; a finder that is no longer the current one is ignored.</summary>
+    /// <param name="finder">The finder whose window closed.</param>
+    public void ReleaseNNumberFinder(NNumberFinderViewModel finder)
+    {
+        if (ReferenceEquals(_nNumberFinder, finder))
+        {
+            _nNumberFinder = null;
         }
     }
 
@@ -265,6 +305,7 @@ public sealed partial class ScenarioEditorViewModel
     {
         _spawnPlanner?.Refresh();
         _metrics?.Refresh();
+        _nNumberFinder?.Refresh();
     }
 
     private void CloseSatellites() => SatellitesClosing?.Invoke(this, EventArgs.Empty);

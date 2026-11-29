@@ -1,0 +1,95 @@
+<Window
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:vm="using:Yaat.Client.ViewModels.Authoring"
+  x:Class="Yaat.Client.Views.Authoring.NNumberFinderWindow"
+  x:DataType="vm:NNumberFinderViewModel"
+  x:CompileBindings="True"
+  Icon="avares://Yaat.Client/Resources/icon.png"
+  Title="N-number finder"
+  Background="#1F1F1F"
+  Width="900"
+  Height="600"
+  MinWidth="640"
+  MinHeight="360"
+  CanResize="True"
+>
+  <DockPanel Margin="12">
+    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <TextBlock Text="Radius (NM):" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" />
+        <!-- Bounds are UserPreferences.NNumberFinderMinRadiusNm (1) and NNumberFinderMaxRadiusNm (250). -->
+        <NumericUpDown x:Name="RadiusBox" Value="{Binding RadiusNm}" Minimum="1" Maximum="250" Increment="5" FormatString="0" Width="110" />
+        <TextBlock Text="Rows:" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" />
+        <!-- Bounds are UserPreferences.NNumberFinderMinRows (1) and NNumberFinderMaxRowsLimit (2000). -->
+        <NumericUpDown x:Name="MaxRowsBox" Value="{Binding MaxRows}" Minimum="1" Maximum="2000" Increment="50" FormatString="0" Width="110" />
+        <TextBlock Text="Type:" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" />
+        <TextBox x:Name="TypeFilterBox" Text="{Binding TypeFilter}" Watermark="any" Width="80" />
+        <CheckBox x:Name="HideHelicoptersBox" Content="Hide helicopters" IsChecked="{Binding ExcludeHelicopters}" />
+      </StackPanel>
+      <TextBlock
+        x:Name="AirportMessageText"
+        Text="{Binding AirportMessage}"
+        IsVisible="{Binding AirportMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+        Foreground="#E0A040"
+      />
+      <StackPanel x:Name="DownloadPanel" Orientation="Horizontal" Spacing="10" IsVisible="{Binding ShowsDownload}">
+        <TextBlock Text="{x:Static vm:NNumberFinderViewModel.NoStoreText}" Foreground="White" VerticalAlignment="Center" />
+        <Button x:Name="DownloadButton" Content="{Binding DownloadText}" Command="{Binding DownloadCommand}" Padding="8,3" />
+      </StackPanel>
+      <StackPanel x:Name="StalePanel" Orientation="Horizontal" Spacing="10" IsVisible="{Binding ShowsStale}">
+        <TextBlock Text="{Binding StaleText}" Foreground="#E0A040" VerticalAlignment="Center" />
+        <Button x:Name="RebuildButton" Content="Rebuild" Command="{Binding DownloadCommand}" Padding="8,3" />
+      </StackPanel>
+      <StackPanel x:Name="BuildingPanel" Orientation="Horizontal" Spacing="10" IsVisible="{Binding ShowsBuilding}">
+        <ProgressBar
+          x:Name="BuildProgress"
+          Value="{Binding ProgressPercent}"
+          IsIndeterminate="{Binding IsProgressIndeterminate}"
+          Minimum="0"
+          Maximum="100"
+          Width="240"
+          VerticalAlignment="Center"
+        />
+        <TextBlock x:Name="StageText" Text="{Binding StageText}" Foreground="White" VerticalAlignment="Center" />
+        <Button x:Name="CancelButton" Content="Cancel" Command="{Binding CancelCommand}" Padding="8,3" />
+      </StackPanel>
+      <StackPanel x:Name="FailurePanel" Orientation="Horizontal" Spacing="10" IsVisible="{Binding ShowsFailure}">
+        <TextBlock Text="{Binding FailureText}" Foreground="#E06060" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="640" />
+        <Button x:Name="TryAgainButton" Content="Try again" Command="{Binding DownloadCommand}" Padding="8,3" />
+      </StackPanel>
+    </StackPanel>
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+      <Button x:Name="PickButton" DockPanel.Dock="Right" Content="Use for selected aircraft" Command="{Binding PickCommand}" Padding="8,3" />
+      <TextBlock Text="{x:Static vm:NNumberFinderViewModel.AttributionText}" FontSize="11" Foreground="#909090" VerticalAlignment="Center" />
+    </DockPanel>
+    <Grid RowDefinitions="Auto,*">
+      <Grid ColumnDefinitions="100,70,*,200,100" Margin="12,0,12,4">
+        <TextBlock Grid.Column="0" Text="N-number" FontWeight="SemiBold" Foreground="#B0B0B0" />
+        <TextBlock Grid.Column="1" Text="Type" FontWeight="SemiBold" Foreground="#B0B0B0" />
+        <TextBlock Grid.Column="2" Text="Make and model" FontWeight="SemiBold" Foreground="#B0B0B0" />
+        <TextBlock Grid.Column="3" Text="Registered near" FontWeight="SemiBold" Foreground="#B0B0B0" />
+        <TextBlock Grid.Column="4" Text="Distance (NM)" FontWeight="SemiBold" Foreground="#B0B0B0" TextAlignment="Right" />
+      </Grid>
+      <ListBox x:Name="RowList" Grid.Row="1" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:NNumberFinderRow">
+            <Grid
+              x:Name="RowGrid"
+              ColumnDefinitions="100,70,*,200,100"
+              Opacity="{Binding RowOpacity}"
+              ToolTip.Tip="{Binding TakenToolTip}"
+              Background="Transparent"
+            >
+              <TextBlock Grid.Column="0" Text="{Binding NNumber}" />
+              <TextBlock Grid.Column="1" Text="{Binding Type}" />
+              <TextBlock Grid.Column="2" Text="{Binding MakeAndModel}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="3" Text="{Binding RegisteredNear}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="4" Text="{Binding DistanceText}" TextAlignment="Right" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Grid>
+  </DockPanel>
+</Window>

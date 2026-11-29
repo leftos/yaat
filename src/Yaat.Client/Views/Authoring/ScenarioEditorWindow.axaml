@@ -153,6 +153,7 @@
         />
         <MenuItem x:Name="MetricsMenuItem" Header="Scenario metrics…" IsEnabled="{Binding IsOpen}" />
         <MenuItem x:Name="RpoSheetMenuItem" Header="Export RPO sheet…" />
+        <MenuItem x:Name="NNumberFinderMenuItem" Header="N-number finder…" IsEnabled="{Binding IsOpen}" />
         <MenuItem x:Name="SearchReplaceMenuItem" Header="Search and replace…" />
       </MenuItem>
     </Menu>
