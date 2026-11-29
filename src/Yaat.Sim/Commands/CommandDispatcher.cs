@@ -1593,13 +1593,13 @@ public static class CommandDispatcher
 
             // --- Altitude ---
             case ClimbMaintainCommand cmd:
-                return NavigationCommandHandler.CancelEarlierWindowCrossingAltitudes(
+                return NavigationCommandHandler.CancelEarlierCrossingAltitudes(
                     FlightCommandHandler.ApplyClimbMaintain(cmd, aircraft, ctx.GroundLayout),
                     aircraft,
                     ctx.TransmissionId
                 );
             case DescendMaintainCommand cmd:
-                return NavigationCommandHandler.CancelEarlierWindowCrossingAltitudes(
+                return NavigationCommandHandler.CancelEarlierCrossingAltitudes(
                     FlightCommandHandler.ApplyDescendMaintain(cmd, aircraft, ctx.GroundLayout),
                     aircraft,
                     ctx.TransmissionId

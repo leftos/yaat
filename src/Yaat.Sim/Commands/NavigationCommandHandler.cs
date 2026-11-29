@@ -968,39 +968,69 @@ internal static class NavigationCommandHandler
     }
 
     /// <summary>
-    /// A "maintain" (CM or DM) accepted while a SID handover is pending (<see cref="PendingDepartureRoute"/>: the initial
-    /// climb or the departure phase's coded legs) cancels the altitude of every controller crossing an earlier transmission
-    /// stamped on the pending route (<see cref="CrossingStampedBefore"/>): the fix gets the SID's published restriction
-    /// back, as a via clearance gives it (<see cref="SupersedeEarlierCrossingRestrictions"/>), and loses its altitude
+    /// A "maintain" (CM or DM) cancels the altitude of every controller crossing an earlier transmission
+    /// (<see cref="CrossingStampedBefore"/>) stamped on the route it acts on, <see cref="EffectiveRoute"/>: the pending route
+    /// while a SID handover is pending (the initial climb or the departure phase's coded legs), else the live route. A new
+    /// altitude clearance that omits earlier altitude restrictions cancels them (AIM 4-4-10.g; Example 3 for an arrival),
+    /// so each such fix gets its procedure's published restriction back, as a via clearance gives it
+    /// (<see cref="SupersedeEarlierCrossingRestrictions"/>, <see cref="PublishedRestrictionLookup"/>), and loses its altitude
     /// reverts. A crossing stamped in the maintain's own transmission stays (7110.65 4-2-5.b Example 1), and every crossing
     /// keeps its speed and speed reverts, since speed restrictions remain in effect until the controller cancels them
-    /// (7110.65 4-5-7.h.11 NOTE 1). The live route is left alone. Returns <paramref name="result"/> unchanged.
+    /// (7110.65 4-5-7.h.11 NOTE 1). Returns <paramref name="result"/> unchanged.
     /// </summary>
-    internal static CommandResult CancelEarlierWindowCrossingAltitudes(CommandResult result, AircraftState aircraft, int transmissionId)
+    internal static CommandResult CancelEarlierCrossingAltitudes(CommandResult result, AircraftState aircraft, int transmissionId)
     {
-        if ((!result.Success) || (PendingDepartureRoute(aircraft) is not { } pending))
+        if (!result.Success)
         {
             return result;
         }
 
-        var published = new Lazy<Dictionary<string, NavigationTarget>>(() => ActiveSidRestrictions(aircraft));
+        List<NavigationTarget> route = EffectiveRoute(aircraft);
+        Func<string, CifpAltitudeRestriction?> published = PublishedRestrictionLookup(aircraft, PendingDepartureRoute(aircraft) is not null);
         foreach (
-            NavigationTarget fix in pending.Where(f =>
+            NavigationTarget fix in route.Where(f =>
                 (f.AltitudeRestriction?.Source == CifpAltitudeRestrictionSource.Atc) && CrossingStampedBefore(f, transmissionId)
             )
         )
         {
-            fix.AltitudeRestriction = published.Value.GetValueOrDefault(fix.Name)?.AltitudeRestriction;
+            fix.AltitudeRestriction = published(fix.Name);
             fix.CrossingTransmissionId = null;
             fix.RevertAltitude = null;
             fix.RevertAssignedAltitude = null;
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("{Callsign}: the maintain cancels the crossing altitude at {Fix} on the pending route", aircraft.Callsign, fix.Name);
+                Log.LogDebug("{Callsign}: the maintain cancels the crossing altitude at {Fix}", aircraft.Callsign, fix.Name);
             }
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The published restriction a cancelled crossing gets back, by fix name, from the fix's own procedure: the SID's while
+    /// a handover is pending (<paramref name="pendingHandover"/>); on the live route the STAR's, and where the STAR publishes
+    /// none for the fix, the SID's while <see cref="AircraftProcedure.ActiveSidId"/> still names one, since the live route
+    /// keeps the SID's fixes past the handover. Neither lookup runs until a fix needs it.
+    /// </summary>
+    private static Func<string, CifpAltitudeRestriction?> PublishedRestrictionLookup(AircraftState aircraft, bool pendingHandover)
+    {
+        var sid = new Lazy<Dictionary<string, NavigationTarget>>(() => ActiveSidRestrictions(aircraft));
+        if (pendingHandover)
+        {
+            return name => sid.Value.GetValueOrDefault(name)?.AltitudeRestriction;
+        }
+
+        var star = new Lazy<Dictionary<string, NavigationTarget>>(() => ActiveStarRestrictions(aircraft));
+        return name =>
+        {
+            CifpAltitudeRestriction? fromStar = star.Value.GetValueOrDefault(name)?.AltitudeRestriction;
+            if (fromStar is not null)
+            {
+                return fromStar;
+            }
+
+            return (aircraft.Procedure.ActiveSidId is null) ? null : sid.Value.GetValueOrDefault(name)?.AltitudeRestriction;
+        };
     }
 
     /// <summary>
@@ -3220,7 +3250,7 @@ internal static class NavigationCommandHandler
     {
         if (ResolveActiveStar(aircraft) is not { } star)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
+            if ((aircraft.Procedure.ActiveStarId is not null) && Log.IsEnabled(LogLevel.Debug))
             {
                 Log.LogDebug(
                     "{Callsign}: STAR {Star} at {Dest} unresolved; superseded crossing restrictions are cleared, not restored",

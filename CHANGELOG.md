@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- A later CM or DM cancels an earlier crossing altitude on the aircraft's route, so it no longer levels at the old crossing (speeds still stand).
 - The take control (Ctrl+T) and quick bookmark keys work from every window, including a popped-out Radar, terminal or aircraft list.
 - Command autocomplete, argument suggestions and signature help work after the `** ` force-override prefix.
 - Standalone TACANs and DMEs, such as Moffett (NUQ) and Watsonville (WVI), are known fixes for routes, holds and readbacks, spoken "Moffett TACAN" and "Watsonville DME".
