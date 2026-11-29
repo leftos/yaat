@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
@@ -716,42 +717,72 @@ public partial class FlightStripControl : UserControl
     /// </summary>
     private void OnHalfCellLostFocus(object? sender, RoutedEventArgs e)
     {
-        if (sender is not TextBox tb || tb.Tag is not string tag || !tag.StartsWith('h'))
+        if (sender is not TextBox { Tag: string tag } tb || !tag.StartsWith('h'))
         {
             return;
         }
-        if (_halfCellCancelPending)
-        {
-            _halfCellCancelPending = false;
-            return;
-        }
-        if (DataContext is not StripItemViewModel strip || !strip.IsHalfStrip)
+        if (ConsumeHalfCellCancel())
         {
             return;
         }
-        if (!int.TryParse(tag.AsSpan(1), out int slot) || slot is < 0 or > 5)
+        if (DataContext is not StripItemViewModel { IsHalfStrip: true } strip || !TryParseHalfSlot(tag, out int slot))
         {
             return;
         }
-
-        // In editor mode the callsign cell is YAAT's: only the line cells commit.
-        if ((IsAuthoring && (slot == 0)) || (FindHost() is not { } host))
+        if (!TryGetCommitHost(slot, out IFlightStripHost? host))
         {
             return;
         }
 
-        string[] slots = new string[6];
-        for (int i = 0; i < 6; i++)
-        {
-            slots[i] = i < strip.FieldValues.Length ? strip.FieldValues[i] ?? "" : "";
-        }
-        slots[slot] = tb.Text ?? "";
-        if (string.Equals(slots[slot], strip.FieldValues.Length > slot ? strip.FieldValues[slot] ?? "" : "", StringComparison.Ordinal))
+        string[]? slots = ChangedHalfSlots(strip, slot, tb.Text);
+        if (slots is null)
         {
             return; // unchanged — skip the round-trip
         }
 
         host.CommitHalfStripCells(strip, slots);
+    }
+
+    private bool ConsumeHalfCellCancel()
+    {
+        if (!_halfCellCancelPending)
+        {
+            return false;
+        }
+        _halfCellCancelPending = false;
+        return true;
+    }
+
+    private static bool TryParseHalfSlot(string tag, out int slot) => int.TryParse(tag.AsSpan(1), out slot) && slot is >= 0 and <= 5;
+
+    private bool TryGetCommitHost(int slot, [NotNullWhen(true)] out IFlightStripHost? host)
+    {
+        // In editor mode the callsign cell is YAAT's: only the line cells commit.
+        if (IsAuthoring && (slot == 0))
+        {
+            host = null;
+            return false;
+        }
+        host = FindHost();
+        return host is not null;
+    }
+
+    private static string HalfSlotValue(StripItemViewModel strip, int index) =>
+        index < strip.FieldValues.Length ? strip.FieldValues[index] ?? "" : "";
+
+    private static string[]? ChangedHalfSlots(StripItemViewModel strip, int slot, string? text)
+    {
+        string[] slots = new string[6];
+        for (int i = 0; i < 6; i++)
+        {
+            slots[i] = HalfSlotValue(strip, i);
+        }
+        slots[slot] = text ?? "";
+        if (string.Equals(slots[slot], HalfSlotValue(strip, slot), StringComparison.Ordinal))
+        {
+            return null;
+        }
+        return slots;
     }
 
     /// <summary>
