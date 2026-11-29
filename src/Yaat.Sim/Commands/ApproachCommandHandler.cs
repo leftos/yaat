@@ -1421,7 +1421,7 @@ public static class ApproachCommandHandler
     /// 4-4-7.b) in 7110.65 7-4-3.c.4's words, "cleared visual approach runway two eight right", then the pattern side and the
     /// traffic to follow. The student's text says "follow the traffic"; the RPO's names its callsign.
     /// </summary>
-    private static CommandResult RunwayVisualCleared(ClearedVisualApproachCommand cmd, string runwayId)
+    internal static CommandResult RunwayVisualCleared(ClearedVisualApproachCommand cmd, string runwayId)
     {
         string message = $"Cleared visual approach runway {RunwayIdentifier.ToDisplayDesignator(runwayId)}";
         if (cmd.FollowCallsign is { } follow)
