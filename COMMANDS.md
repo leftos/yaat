@@ -1709,10 +1709,12 @@ The one-shot **`CVAF`** (`VISUALF`, RPO-only, rejected in solo training) folds t
 | `CVA 28R FOLLOW AAL123` | Visual approach following AAL123 (requires RTIS first; not authorized behind a super) |
 | `CVAF 28R` | Forced visual approach — bypasses the RFIS/RTIS prerequisites and the weather gates (RPO-only) |
 
-The aircraft execution path depends on its position relative to the runway:
+The aircraft execution path depends on the angle between its heading and the final course. The heading is the assigned one (an `FH` in the same transmission or still standing, even mid-turn) when the aircraft, holding it, meets the runway's extended centerline ahead, before the threshold and within 30 nm of it; otherwise it is the current heading. The pattern-entry ceiling margin above judges the same angle:
 - **Straight-in** (≤30° off final course): flies directly to final approach and landing
-- **Angled join** (30°–90° off): navigates to an intercept point, then final
+- **Angled join** (30°–90° off): on a usable assigned heading, holds that heading and turns onto final where it meets the centerline (`FH 260, CVA 29R` at KFAT joins on 260). A pilot who has not reached the centerline by its predicted time (the turn onto the heading and the leg along it, plus a minute, at least three minutes) says *"unable to join the final for runway 29R, request vectors"* and the approach is cancelled; otherwise navigates to an intercept point, then final
 - **Pattern entry** (>90° off): enters downwind → base → final
+
+`CAPP`, `CAPPSI` and `JAPP` judge their intercept angle (the procedure-turn trigger and the straight-in refusal) from a usable assigned heading the same way.
 
 The `FOLLOW` option requires the pilot to have reported traffic in sight first (via `RTIS`/`RTISF` in RPO mode, or structured `RTIS` in solo training). The follower adjusts speed and extends downwind to maintain visual separation from the leader. See [Pattern Commands](#pattern-commands) for follow behavior details.
 

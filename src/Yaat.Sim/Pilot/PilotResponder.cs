@@ -2897,6 +2897,19 @@ public static partial class PilotResponder
     }
 
     /// <summary>
+    /// A visual approach's join onto the final never met the centerline in the time its vector predicted, so the pilot asks for
+    /// vectors. A visual join has no localizer to name, so the call names the runway's final.
+    /// </summary>
+    public static PilotSpeechText BuildUnableToJoinFinalRequestVectors(AircraftState aircraft, string runway)
+    {
+        string spoken = SpokenOwnCallsign(aircraft);
+        return new PilotSpeechText(
+            $"unable to join the final for runway {PhraseologyVerbalizer.CompactRunway(runway)}, request vectors.",
+            $"{spoken}, unable to join the final for runway {PhraseologyVerbalizer.SpellRunway(runway)}, request vectors."
+        );
+    }
+
+    /// <summary>
     /// A bare go-around issued outside the final approach fix: the published missed approach does not start from where the
     /// aircraft is, so the pilot refuses and asks for a vector, following the AIM §5-5-16.a.1 unable → reason → request
     /// structure. <paramref name="where"/> is the reason clause ("we're in the procedure turn", "we're in the hold",

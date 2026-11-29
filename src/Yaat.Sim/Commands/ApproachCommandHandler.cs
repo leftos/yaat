@@ -43,6 +43,12 @@ public static class ApproachCommandHandler
     /// </summary>
     private const double PatternEntryCeilingMarginFt = 500.0;
 
+    /// <summary>The margin a visual join's timeout adds to its predicted time to the centerline.</summary>
+    private const double VisualJoinTimeoutMarginSeconds = 60.0;
+
+    /// <summary>How far out the extended centerline reaches when judging whether an assigned heading meets it.</summary>
+    private const double ExtendedCenterlineNm = 30.0;
+
     /// <summary>
     /// How closely the heading target must match the assigned heading for a vector to still count as
     /// in force at a <c>PTAC PH</c>; beyond it a hold, procedure or pattern owns the heading.
@@ -455,7 +461,13 @@ public static class ApproachCommandHandler
             cmd.DctFix is not null
             && procedure.ProcedureTurnLeg is not null
             && procedure.ProcedureTurnLeg.FixIdentifier.Equals(cmd.DctFix, StringComparison.OrdinalIgnoreCase);
-        double interceptAngleDeg = aircraft.TrueHeading.AbsAngleTo(finalCourse);
+        // A usable assigned heading is the one the intercept is judged from, as a visual join judges it.
+        double interceptAngleDeg = JudgedJoinHeading(
+            aircraft,
+            finalCourse,
+            facResult.AnchorOr(new LatLon(approachRunway.ThresholdLatitude, approachRunway.ThresholdLongitude))
+        )
+            .Heading.AbsAngleTo(finalCourse);
         bool interceptTooSteep = interceptAngleDeg > 90.0 && transition is not null;
         bool needsProcedureTurn =
             procedure.ProcedureTurnLeg is not null && !transitionIsNoPt && (transitionContainsPi || dctMatchesPtAnchor || interceptTooSteep);
@@ -690,7 +702,12 @@ public static class ApproachCommandHandler
         // published — controller asked to skip a maneuver the geometry actually requires.
         bool jappTransitionContainsPi = transition is not null && transition.Legs.Any(l => l.PathTerminator == CifpPathTerminator.PI);
         bool jappTransitionIsNoPt = transition is not null && transition.IsNoPt;
-        double japInterceptAngle = aircraft.TrueHeading.AbsAngleTo(finalCourse);
+        double japInterceptAngle = JudgedJoinHeading(
+            aircraft,
+            finalCourse,
+            facResult.AnchorOr(new LatLon(approachRunway.ThresholdLatitude, approachRunway.ThresholdLongitude))
+        )
+            .Heading.AbsAngleTo(finalCourse);
         bool japInterceptTooSteep = japInterceptAngle > 90.0;
         if (straightIn && japInterceptTooSteep && (procedure.ProcedureTurnLeg is not null || procedure.HasHoldInLieu))
         {
@@ -1156,6 +1173,14 @@ public static class ApproachCommandHandler
 
         RunwayInfo approachRunway = runway.IsActiveEnd(runwayId) ? runway : runway.ForApproach(runwayId);
 
+        // The heading the join is judged from, read once before the clearance nulls the assigned heading: the pattern-entry
+        // ceiling gate, the join bands and the downwind test all judge it.
+        JoinBasis join = JudgedJoinHeading(
+            aircraft,
+            approachRunway.TrueHeading,
+            new LatLon(approachRunway.ThresholdLatitude, approachRunway.ThresholdLongitude)
+        );
+
         // Weather gates. 7110.65 §7-4-3.b / AIM §5-5-11.b.1: no visual approach clearance
         // unless the reported weather is at/above basic-VFR minimums (1000 ft ceiling /
         // 3 SM). GetWeatherForAirport falls back to area weather interpolated from nearby
@@ -1178,7 +1203,7 @@ public static class ApproachCommandHandler
                 return new CommandResult(false, $"Unable, {airport} weather below visual approach minimums ({ceilingText}, {visText})");
             }
 
-            double joinAngleOff = aircraft.TrueHeading.AbsAngleTo(approachRunway.TrueHeading);
+            double joinAngleOff = join.Heading.AbsAngleTo(approachRunway.TrueHeading);
             if (
                 (joinAngleOff > 90.0)
                 && ceilingFt is { } patternCeiling
@@ -1222,7 +1247,7 @@ public static class ApproachCommandHandler
 
         // Determine execution path based on aircraft position
         TrueHeading finalCourse = approachRunway.TrueHeading;
-        double angleOff = aircraft.TrueHeading.AbsAngleTo(finalCourse);
+        double angleOff = join.Heading.AbsAngleTo(finalCourse);
 
         if (cmd.FollowCallsign is not null)
         {
@@ -1240,11 +1265,8 @@ public static class ApproachCommandHandler
         }
         else if (angleOff <= 90.0)
         {
-            // Angled join: navigate to intercept point, then final
-            double interceptDistNm = category is AircraftCategory.Jet ? 5.0 : 3.0;
-            (double Lat, double Lon) interceptPoint = ComputeInterceptPoint(approachRunway, interceptDistNm);
-
-            aircraft.Phases.Add(new ApproachNavigationPhase { Fixes = [new ApproachFix("INTCP", interceptPoint.Lat, interceptPoint.Lon)] });
+            // Angled join: hold a usable assigned heading to the centerline, or navigate to an intercept point; then final
+            AddAngledVisualJoin(aircraft, aircraft.Phases, approachRunway, join, category);
             aircraft.Phases.Add(new FinalApproachPhase());
             aircraft.Phases.Add(isHeli ? new HelicopterLandingPhase() : new LandingPhase());
         }
@@ -1306,7 +1328,7 @@ public static class ApproachCommandHandler
                 new LatLon(waypoints.DownwindAbeamLat, waypoints.DownwindAbeamLon),
                 waypoints.DownwindHeading
             );
-            double headingDiff = aircraft.TrueHeading.AbsAngleTo(waypoints.DownwindHeading);
+            double headingDiff = join.Heading.AbsAngleTo(waypoints.DownwindHeading);
             bool isOnDownwind = (Math.Abs(crossTrack) < 0.5) && (headingDiff < 45);
 
             if (!aircraft.IsOnGround && !isOnDownwind)
@@ -3218,6 +3240,111 @@ public static class ApproachCommandHandler
                 standingReductionKts
             )
         );
+    }
+
+    /// <summary>
+    /// The heading a join is judged from; on a usable assigned heading, that heading and how far the aircraft flies along it to
+    /// the centerline.
+    /// </summary>
+    private readonly record struct JoinBasis(TrueHeading Heading, MagneticHeading? UsableAssigned, double DistanceToCenterlineNm);
+
+    /// <summary>
+    /// The heading a join onto a final course is judged from: the assigned heading, in true terms, when it is usable, else the
+    /// current heading. The assigned heading is usable when the pilot, holding it, meets the course's extended centerline
+    /// (drawn <see cref="ExtendedCenterlineNm"/> out from the anchor) ahead, on the approach side of the anchor. An aircraft
+    /// still turning onto its vector is judged by the vector. Read before an approach clearance nulls the assigned heading.
+    /// </summary>
+    private static JoinBasis JudgedJoinHeading(AircraftState aircraft, TrueHeading finalCourse, LatLon anchor)
+    {
+        if (aircraft.Targets.AssignedMagneticHeading is not { } assigned)
+        {
+            return new JoinBasis(aircraft.TrueHeading, null, 0.0);
+        }
+
+        TrueHeading assignedTrue = assigned.ToTrue(aircraft.Declination);
+        // Long enough to reach every point of the extended centerline, so usability is the geometry alone.
+        double rayNm = GeoMath.DistanceNm(aircraft.Position, anchor) + ExtendedCenterlineNm;
+        LatLon rayEnd = GeoMath.ProjectPoint(aircraft.Position, assignedTrue, rayNm);
+        LatLon centerlineOuter = GeoMath.ProjectPoint(anchor, finalCourse.ToReciprocal(), ExtendedCenterlineNm);
+        double? distanceNm = GeoMath.SegmentsIntersect(aircraft.Position, rayEnd, centerlineOuter, anchor) is { } hit
+            ? GeoMath.DistanceNm(aircraft.Position, hit.Point)
+            : null;
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[Join] {Callsign}: assigned {Assigned:000} ({True:F0} true) {Verdict}",
+                aircraft.Callsign,
+                assigned.Degrees,
+                assignedTrue.Degrees,
+                distanceNm is { } d
+                    ? $"meets the centerline {d:F1}nm ahead: judged from it"
+                    : "misses the centerline: judged from the current heading"
+            );
+        }
+
+        return distanceNm is { } dist ? new JoinBasis(assignedTrue, assigned, dist) : new JoinBasis(aircraft.TrueHeading, null, 0.0);
+    }
+
+    /// <summary>
+    /// A visual angled join's lateral phase. On a usable assigned heading the pilot holds the vector and turns on where it
+    /// meets the centerline, at whatever cut it gives: a visual join is the pilot's, not a vector judged against the 7110.65
+    /// §5-9-2 intercept limits, so it never busts through. Without one it navigates to an intercept point on the final.
+    /// </summary>
+    private static void AddAngledVisualJoin(
+        AircraftState aircraft,
+        PhaseList phases,
+        RunwayInfo approachRunway,
+        JoinBasis join,
+        AircraftCategory category
+    )
+    {
+        if (join.UsableAssigned is { } assigned)
+        {
+            aircraft.Targets.TargetTrueHeading = join.Heading;
+            LatLon threshold = LandingThreshold.Resolve(approachRunway, aircraft.Ground.Layout);
+            phases.Add(
+                new InterceptCoursePhase
+                {
+                    FinalApproachCourse = approachRunway.TrueHeading,
+                    ThresholdLat = threshold.Lat,
+                    ThresholdLon = threshold.Lon,
+                    ApproachId = phases.ActiveApproach?.ApproachId,
+                    AssignedInterceptHeading = assigned,
+                    RelaxedJoin = true,
+                    VisualJoin = true,
+                    TimeoutSeconds = VisualJoinTimeoutSeconds(aircraft, join, category),
+                }
+            );
+            return;
+        }
+
+        double interceptDistNm = category is AircraftCategory.Jet ? 5.0 : 3.0;
+        (double Lat, double Lon) interceptPoint = ComputeInterceptPoint(approachRunway, interceptDistNm);
+        phases.Add(new ApproachNavigationPhase { Fixes = [new ApproachFix("INTCP", interceptPoint.Lat, interceptPoint.Lon)] });
+    }
+
+    /// <summary>
+    /// How long a visual join on a vector may take before the pilot asks for vectors: the turn onto the vector at the type's
+    /// turn rate (the long way round when a turn direction was given that way), plus the leg along it to the centerline at
+    /// the current ground speed, plus <see cref="VisualJoinTimeoutMarginSeconds"/>; never less than the intercept's default.
+    /// </summary>
+    private static double VisualJoinTimeoutSeconds(AircraftState aircraft, JoinBasis join, AircraftCategory category)
+    {
+        double turnSeconds = TurnToVectorDeg(aircraft, join.Heading) / AircraftPerformance.TurnRate(aircraft.AircraftType, category);
+        double legSeconds = join.DistanceToCenterlineNm / Math.Max(aircraft.GroundSpeed, 1.0) * 3600.0;
+        return Math.Max(InterceptCoursePhase.DefaultTimeoutSeconds, turnSeconds + legSeconds + VisualJoinTimeoutMarginSeconds);
+    }
+
+    /// <summary>The degrees the aircraft turns onto <paramref name="vector"/>: the given turn direction's way, else the short way.</summary>
+    private static double TurnToVectorDeg(AircraftState aircraft, TrueHeading vector)
+    {
+        double rightDeg = aircraft.TrueHeading.SignedAngleTo(vector);
+        return aircraft.Targets.PreferredTurnDirection switch
+        {
+            TurnDirection.Right => rightDeg >= 0.0 ? rightDeg : rightDeg + 360.0,
+            TurnDirection.Left => rightDeg <= 0.0 ? -rightDeg : 360.0 - rightDeg,
+            _ => Math.Abs(rightDeg),
+        };
     }
 
     private static void ClearExistingPhases(AircraftState aircraft)

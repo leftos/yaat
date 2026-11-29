@@ -91,6 +91,8 @@ No schema bump: nothing is given up in snapshot 0, whose hash yaat-server pins. 
 
 `NavigationTargetDto.RevertSpeedFloor` (double?), `RevertSpeedCeiling` (double?) and `RevertResume` (int?, a `SpeedResumeKind` code: RNS, RPS or DSR given in a crossing's own transmission, or `ExceptSpeed` = 3, the end of a DVXM's speed on its named fix) carry the matching `NavigationTarget` members, written only when set; absence restores "no bound to restore" and "no resume", so older snapshots and their hashes are unchanged; no schema bump.
 
+`InterceptCoursePhaseDto.TimeoutSeconds` (double?) and `VisualJoin` (bool?), both `WhenWritingNull`, carry `InterceptCoursePhase.TimeoutSeconds` and `VisualJoin`: a visual approach's join onto the final, whose timeout is its predicted time to the centerline plus a margin and whose timeout call names the runway's final. Every other intercept writes neither, so older snapshots and their hashes are unchanged and restore the 180 s default and the localizer wording; no schema bump.
+
 `StateSnapshotDto.FrequencyTransmissions` (`List<FrequencyTransmissionDto>?` of `{Start, Duration}`, `WhenWritingNull`) carries the active frequency's `FrequencyActivityMeter` intervals in recorded order, so a rewind or restore resumes in the load band the run was in ([solo-training-pilot-speech.md](solo-training-pilot-speech.md) § the activity meter).
 
 `CaptureSnapshot` writes it only when the meter holds a transmission, so a snapshot of a silent frequency omits the field and the pinned snapshot-zero hash stays put.

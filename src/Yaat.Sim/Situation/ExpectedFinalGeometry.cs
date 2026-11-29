@@ -275,7 +275,7 @@ public static class ExpectedFinalGeometry
         public static FinalFrame Of(RunwayInfo runway, FinalApproachCourseResult fac)
         {
             var threshold = new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude);
-            LatLon anchor = ((fac.AnchorLat is { } lat) && (fac.AnchorLon is { } lon)) ? new LatLon(lat, lon) : threshold;
+            LatLon anchor = fac.AnchorOr(threshold);
             return new FinalFrame(threshold, anchor, fac.Course);
         }
 

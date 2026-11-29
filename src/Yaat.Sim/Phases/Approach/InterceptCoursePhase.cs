@@ -48,7 +48,8 @@ namespace Yaat.Sim.Phases.Approach;
 /// not this join, so a steeper cut is flown rather than refused. It is kept distinct from
 /// <see cref="ForcedIntercept"/> so the glideslope-established gate stays scoped to PTACF.
 ///
-/// Times out after <see cref="MaxElapsedSeconds"/> if the aircraft never reaches the centerline
+/// Times out after <see cref="TimeoutSeconds"/> (<see cref="DefaultTimeoutSeconds"/> unless the install site predicts longer)
+/// if the aircraft never reaches the centerline
 /// (e.g., flying parallel). The approach is cleared the same way, but the pilot reports being
 /// unable to intercept and asks for vectors — it never reached the course, so it cannot report
 /// having passed through it.
@@ -60,7 +61,9 @@ public sealed class InterceptCoursePhase : Phase
     private const double AlreadyOnCourseThresholdNm = 0.15;
     private const double SpeedAnticipationThresholdNm = 2.0;
     internal const double InterceptSpeedFasMultiplier = 1.3;
-    private const double MaxElapsedSeconds = 180.0;
+
+    /// <summary>How long an intercept is flown before the pilot gives up, unless the install site sets a longer one.</summary>
+    public const double DefaultTimeoutSeconds = 180.0;
 
     /// <summary>
     /// How far the published final approach course may sit from the runway number before the runway
@@ -111,6 +114,17 @@ public sealed class InterceptCoursePhase : Phase
     /// </summary>
     public bool RelaxedJoin { get; init; }
 
+    /// <summary>
+    /// Seconds after which the pilot, never having reached the centerline, asks for vectors. A visual join sets its predicted
+    /// time to the centerline plus a margin; every other intercept keeps <see cref="DefaultTimeoutSeconds"/>.
+    /// </summary>
+    public double TimeoutSeconds { get; init; } = DefaultTimeoutSeconds;
+
+    /// <summary>
+    /// A visual approach's join onto the runway's final: on a timeout the pilot asks to join the final, not the localizer.
+    /// </summary>
+    public bool VisualJoin { get; init; }
+
     public override string Name => "InterceptCourse";
 
     /// <inheritdoc/>
@@ -131,6 +145,8 @@ public sealed class InterceptCoursePhase : Phase
                 AssignedInterceptHeading = AssignedInterceptHeading,
                 ForcedIntercept = ForcedIntercept,
                 RelaxedJoin = RelaxedJoin,
+                TimeoutSeconds = TimeoutSeconds,
+                VisualJoin = VisualJoin,
             }
         );
 
@@ -308,7 +324,7 @@ public sealed class InterceptCoursePhase : Phase
         _previousSignedCrossTrack = signedCrossTrack;
 
         // Safety timeout
-        if (ElapsedSeconds >= MaxElapsedSeconds)
+        if (ElapsedSeconds >= TimeoutSeconds)
         {
             if (Log.IsEnabled(LogLevel.Information))
             {
@@ -538,10 +554,20 @@ public sealed class InterceptCoursePhase : Phase
     private void HandleInterceptTimeout(PhaseContext ctx)
     {
         string label = ApproachId ?? "approach";
-        PilotSpeechText text = Pilot.PilotResponder.BuildUnableToInterceptRequestVectors(ctx.Aircraft) with
+        PilotSpeechText text;
+        if (VisualJoin && (ctx.Aircraft.Phases?.AssignedRunway?.Designator is { } runway))
         {
-            RpoTerminal = $"unable to intercept the localizer, request vectors — {label}.",
-        };
+            PilotSpeechText join = Pilot.PilotResponder.BuildUnableToJoinFinalRequestVectors(ctx.Aircraft, runway);
+            text = join with { RpoTerminal = $"{join.Terminal.TrimEnd('.')} — {label}." };
+        }
+        else
+        {
+            text = Pilot.PilotResponder.BuildUnableToInterceptRequestVectors(ctx.Aircraft) with
+            {
+                RpoTerminal = $"unable to intercept the localizer, request vectors — {label}.",
+            };
+        }
+
         RefuseIntercept(ctx, text);
     }
 
@@ -600,6 +626,8 @@ public sealed class InterceptCoursePhase : Phase
             ApproachSpeedSet = _approachSpeedSet,
             ForcedIntercept = ForcedIntercept,
             RelaxedJoin = RelaxedJoin,
+            TimeoutSeconds = TimeoutSeconds == DefaultTimeoutSeconds ? null : TimeoutSeconds,
+            VisualJoin = VisualJoin ? true : null,
         };
 
     public static InterceptCoursePhase FromSnapshot(InterceptCoursePhaseDto dto)
@@ -613,6 +641,8 @@ public sealed class InterceptCoursePhase : Phase
             AssignedInterceptHeading = dto.AssignedInterceptHeadingDeg is { } hdg ? new MagneticHeading(hdg) : null,
             ForcedIntercept = dto.ForcedIntercept,
             RelaxedJoin = dto.RelaxedJoin,
+            TimeoutSeconds = dto.TimeoutSeconds ?? DefaultTimeoutSeconds,
+            VisualJoin = dto.VisualJoin ?? false,
             Status = (PhaseStatus)dto.Status,
             ElapsedSeconds = dto.ElapsedSeconds,
             _previousSignedCrossTrack = dto.PreviousSignedCrossTrack,

@@ -2345,6 +2345,14 @@ public sealed class InterceptCoursePhaseDto : PhaseDto
     /// <summary>JFAC/JLOC relaxed armed join (captures at any cut). Optional (defaults
     /// false) so recordings made before the field deserialize cleanly.</summary>
     public bool RelaxedJoin { get; init; }
+
+    /// <summary>A visual join's predicted timeout in seconds; null (left out) is the 180 s default.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? TimeoutSeconds { get; init; }
+
+    /// <summary>True for a visual approach's join onto the final; null (left out) is any other intercept.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? VisualJoin { get; init; }
 }
 
 public sealed class DepartureProcedurePhaseDto : PhaseDto

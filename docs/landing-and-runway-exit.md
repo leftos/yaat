@@ -664,7 +664,7 @@ The `SA` (Make Short Approach) compressed pattern has two coupled geometry invar
   - illegal intercept check (§5-9-1)
   - uncontrolled decel stages: clean → approach flap (`FinalApproachSpeedSchedule`, ~9 nm) → 1.3·Vref (5 nm) → Vref at a per-aircraft distance (`FinalApproachSpeedVariety`); the flap/config latches fire only at the stage's kinematic trigger, not merely from already being at/below the stage speed, so an arrival sped back up after a restore still flies the stage later
   - `FasReachGateNm` / `MaxConfigTriggerNm` / `ApproachFlapTriggerHeadroomNm` and `ConfigurationReachGateNm` are internal for `SimulationEngine.Generators`' post-ceiling speed-restore gate
-- `src/Yaat.Sim/Data/Vnas/FinalApproachCourseExtractor.cs` — Derives the published FAC from the CIFP MAP leg
+- `src/Yaat.Sim/Data/Vnas/FinalApproachCourseExtractor.cs` — Derives the published FAC from the CIFP MAP leg; `FinalApproachCourseResult.Anchor`/`AnchorOr(threshold)` is the one "published anchor else threshold" helper
 - `src/Yaat.Sim/Phases/Pattern/BasePhase.cs` — Short-approach base-leg descent geometry
 
 ## Anti-Patterns to Avoid
