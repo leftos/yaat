@@ -223,13 +223,14 @@ public class TrackPresenterTests
         return TrackPresenter.Present(input).BlockColor;
     }
 
-    private static ScopeDisplayOptions Display(bool sync, string? initials, bool assignmentTint, bool unassignedTint) =>
+    private static ScopeDisplayOptions Display(bool sync, string? initials, bool assignmentTint, bool unassignedTint, bool otherRpoTint) =>
         ScopeTestAircraft.AllDisplay with
         {
             SyncStudentColors = sync,
             UserInitials = initials,
             AssignmentTint = assignmentTint,
             UnassignedTint = unassignedTint,
+            OtherRpoTint = otherRpoTint,
         };
 
     [Theory]
@@ -237,7 +238,13 @@ public class TrackPresenterTests
     public void BlockColor_HighlightOverTint(string templateId) =>
         Assert.Equal(
             ScopeBlockColor.Highlighted,
-            BlockColorOf(templateId, ac => ac.AssignedTo = Initials, Display(true, Initials, true, false), isHighlighted: true, isSelected: false)
+            BlockColorOf(
+                templateId,
+                ac => ac.AssignedTo = Initials,
+                Display(true, Initials, true, false, false),
+                isHighlighted: true,
+                isSelected: false
+            )
         );
 
     [Theory]
@@ -248,7 +255,7 @@ public class TrackPresenterTests
         ac.AssignedTo = Initials;
         TrackPresenterInput input = ScopeTestAircraft.Input(ac, templateId) with
         {
-            Display = Display(true, Initials, true, false),
+            Display = Display(true, Initials, true, false, false),
             IsHighlighted = true,
         };
 
@@ -270,7 +277,47 @@ public class TrackPresenterTests
                     ac.AssignedTo = Initials;
                     ac.StudentDatablockColor = StarsDatablockColor.Unowned;
                 },
-                Display(true, Initials, true, false),
+                Display(true, Initials, true, false, false),
+                isHighlighted: false,
+                isSelected: false
+            )
+        );
+
+    /// <summary>
+    /// The RPO tint cases: each of mine (M), unassigned (U) and other-RPO (O) tints is listed in <c>tintsOn</c> when enabled. An
+    /// aircraft assigned to me takes my tint, one assigned to no RPO the unassigned tint, one assigned to another RPO the
+    /// other-RPO tint; a role whose tint is off falls to the student colour (Owned here, sync on).
+    /// </summary>
+    public static TheoryData<string, string?, string, ScopeBlockColor> RpoTintCases()
+    {
+        var cases = new TheoryData<string, string?, string, ScopeBlockColor>();
+        foreach (string templateId in new[] { ScopeTemplates.StarsId, ScopeTemplates.EuroScopeId })
+        {
+            cases.Add(templateId, Initials, "MUO", ScopeBlockColor.AssignedToMe);
+            cases.Add(templateId, "", "MUO", ScopeBlockColor.Unassigned);
+            cases.Add(templateId, null, "MUO", ScopeBlockColor.Unassigned);
+            cases.Add(templateId, "XY", "MUO", ScopeBlockColor.AssignedToOther);
+            cases.Add(templateId, "XY", "MU", ScopeBlockColor.StudentOwned);
+            cases.Add(templateId, "", "MO", ScopeBlockColor.StudentOwned);
+            cases.Add(templateId, Initials, "UO", ScopeBlockColor.StudentOwned);
+        }
+
+        return cases;
+    }
+
+    [Theory]
+    [MemberData(nameof(RpoTintCases))]
+    public void BlockColor_RpoTintCases(string templateId, string? assignedTo, string tintsOn, ScopeBlockColor expected) =>
+        Assert.Equal(
+            expected,
+            BlockColorOf(
+                templateId,
+                ac =>
+                {
+                    ac.AssignedTo = assignedTo;
+                    ac.StudentDatablockColor = StarsDatablockColor.Owned;
+                },
+                Display(true, Initials, tintsOn.Contains('M'), tintsOn.Contains('U'), tintsOn.Contains('O')),
                 isHighlighted: false,
                 isSelected: false
             )
@@ -278,10 +325,35 @@ public class TrackPresenterTests
 
     [Theory]
     [MemberData(nameof(TemplateIds))]
-    public void BlockColor_OthersTint(string templateId) =>
+    public void BlockColor_OtherRpoTintOff_SyncOff_IsDefault(string templateId) =>
         Assert.Equal(
-            ScopeBlockColor.AssignedToOther,
-            BlockColorOf(templateId, ac => ac.AssignedTo = "XX", Display(true, Initials, false, true), isHighlighted: false, isSelected: false)
+            ScopeBlockColor.Default,
+            BlockColorOf(templateId, ac => ac.AssignedTo = "XY", Display(false, Initials, true, true, false), isHighlighted: false, isSelected: false)
+        );
+
+    [Theory]
+    [MemberData(nameof(TemplateIds))]
+    public void Tint_OtherRpoAndUnassigned_CarryTheirOwnRoles(string templateId)
+    {
+        AircraftModel other = ScopeTestAircraft.CreateModel();
+        other.AssignedTo = "XY";
+        AircraftModel unassigned = ScopeTestAircraft.CreateModel();
+        unassigned.AssignedTo = "";
+        ScopeDisplayOptions display = Display(true, Initials, true, true, true);
+
+        ScopeTintRole otherTint = TrackPresenter.Present(ScopeTestAircraft.Input(other, templateId) with { Display = display }).Tint;
+        ScopeTintRole unassignedTint = TrackPresenter.Present(ScopeTestAircraft.Input(unassigned, templateId) with { Display = display }).Tint;
+
+        Assert.Equal(ScopeTintRole.AssignedToOther, otherTint);
+        Assert.Equal(ScopeTintRole.Unassigned, unassignedTint);
+    }
+
+    [Theory]
+    [MemberData(nameof(TemplateIds))]
+    public void BlockColor_HighlightOverOtherRpoTint(string templateId) =>
+        Assert.Equal(
+            ScopeBlockColor.Highlighted,
+            BlockColorOf(templateId, ac => ac.AssignedTo = "XY", Display(true, Initials, false, false, true), isHighlighted: true, isSelected: false)
         );
 
     [Theory]
@@ -289,7 +361,7 @@ public class TrackPresenterTests
     public void BlockColor_CaseInsensitiveMe(string templateId) =>
         Assert.Equal(
             ScopeBlockColor.AssignedToMe,
-            BlockColorOf(templateId, ac => ac.AssignedTo = "ab", Display(true, Initials, true, false), isHighlighted: false, isSelected: false)
+            BlockColorOf(templateId, ac => ac.AssignedTo = "ab", Display(true, Initials, true, false, false), isHighlighted: false, isSelected: false)
         );
 
     [Theory]
@@ -304,7 +376,7 @@ public class TrackPresenterTests
                     ac.AssignedTo = Initials;
                     ac.StudentDatablockColor = StarsDatablockColor.Pointout;
                 },
-                Display(true, Initials, false, false),
+                Display(true, Initials, false, false, false),
                 isHighlighted: false,
                 isSelected: false
             )
@@ -318,7 +390,7 @@ public class TrackPresenterTests
             BlockColorOf(
                 templateId,
                 ac => ac.StudentDatablockColor = StarsDatablockColor.Owned,
-                Display(true, null, true, true),
+                Display(true, null, true, true, true),
                 isHighlighted: false,
                 isSelected: false
             )
@@ -332,7 +404,7 @@ public class TrackPresenterTests
             BlockColorOf(
                 templateId,
                 ac => ac.StudentDatablockColor = StarsDatablockColor.Unowned,
-                Display(false, null, false, false),
+                Display(false, null, false, false, false),
                 isHighlighted: false,
                 isSelected: false
             )
@@ -353,7 +425,7 @@ public class TrackPresenterTests
             BlockColorOf(
                 templateId,
                 ac => ac.StudentDatablockColor = student,
-                Display(true, null, false, false),
+                Display(true, null, false, false, false),
                 isHighlighted: false,
                 isSelected: false
             )
@@ -367,7 +439,7 @@ public class TrackPresenterTests
             BlockColorOf(
                 templateId,
                 ac => ac.StudentDatablockColor = null,
-                Display(true, null, false, false),
+                Display(true, null, false, false, false),
                 isHighlighted: false,
                 isSelected: false
             )
@@ -378,7 +450,7 @@ public class TrackPresenterTests
     public void BlockColor_SelectionIgnored(string templateId) =>
         Assert.Equal(
             ScopeBlockColor.Default,
-            BlockColorOf(templateId, _ => { }, Display(true, null, false, false), isHighlighted: false, isSelected: true)
+            BlockColorOf(templateId, _ => { }, Display(true, null, false, false, false), isHighlighted: false, isSelected: true)
         );
 
     [Fact]
@@ -388,7 +460,7 @@ public class TrackPresenterTests
             BlockColorOf(
                 ScopeTemplates.StarsId,
                 ac => ac.PointoutStatus = "Pending",
-                Display(false, null, false, false),
+                Display(false, null, false, false, false),
                 isHighlighted: false,
                 isSelected: false
             )
@@ -405,7 +477,7 @@ public class TrackPresenterTests
                     ac.PointoutStatus = "Pending";
                     ac.AssignedTo = Initials;
                 },
-                Display(true, Initials, true, false),
+                Display(true, Initials, true, false, false),
                 isHighlighted: false,
                 isSelected: false
             )
@@ -422,7 +494,7 @@ public class TrackPresenterTests
                     ac.PointoutStatus = "Pending";
                     ac.StudentDatablockColor = StarsDatablockColor.Owned;
                 },
-                Display(true, null, false, false),
+                Display(true, null, false, false, false),
                 isHighlighted: false,
                 isSelected: false
             )
@@ -437,9 +509,26 @@ public class TrackPresenterTests
                 ac =>
                 {
                     ac.PointoutStatus = "Pending";
-                    ac.AssignedTo = "XX";
+                    ac.AssignedTo = "";
                 },
-                Display(true, Initials, false, true),
+                Display(true, Initials, false, true, false),
+                isHighlighted: false,
+                isSelected: false
+            )
+        );
+
+    [Fact]
+    public void PendingPointout_Stars_BeatsTheOtherRpoTint() =>
+        Assert.Equal(
+            ScopeBlockColor.StudentPointout,
+            BlockColorOf(
+                ScopeTemplates.StarsId,
+                ac =>
+                {
+                    ac.PointoutStatus = "Pending";
+                    ac.AssignedTo = "XY";
+                },
+                Display(true, Initials, false, false, true),
                 isHighlighted: false,
                 isSelected: false
             )
@@ -452,7 +541,7 @@ public class TrackPresenterTests
             BlockColorOf(
                 ScopeTemplates.StarsId,
                 ac => ac.PointoutStatus = "Pending",
-                Display(false, null, false, false),
+                Display(false, null, false, false, false),
                 isHighlighted: true,
                 isSelected: false
             )
@@ -468,7 +557,7 @@ public class TrackPresenterTests
             BlockColorOf(
                 ScopeTemplates.StarsId,
                 ac => ac.PointoutStatus = pointoutStatus,
-                Display(false, null, false, false),
+                Display(false, null, false, false, false),
                 isHighlighted: false,
                 isSelected: false
             )
@@ -480,7 +569,13 @@ public class TrackPresenterTests
     public void PendingPointout_OtherTemplates_Unchanged(string templateId) =>
         Assert.Equal(
             ScopeBlockColor.Default,
-            BlockColorOf(templateId, ac => ac.PointoutStatus = "Pending", Display(false, null, false, false), isHighlighted: false, isSelected: false)
+            BlockColorOf(
+                templateId,
+                ac => ac.PointoutStatus = "Pending",
+                Display(false, null, false, false, false),
+                isHighlighted: false,
+                isSelected: false
+            )
         );
 
     [Fact]
@@ -914,7 +1009,7 @@ internal static class ScopeTestAircraft
     );
 
     /// <summary>
-    /// Every display hint on and student colour sync on, as the preferences default; no initials, both tints off; the STARS field
+    /// Every display hint on and student colour sync on, as the preferences default; no initials, all three tints off; the STARS field
     /// menus on.
     /// </summary>
     public static readonly ScopeDisplayOptions AllDisplay = new(
@@ -925,6 +1020,7 @@ internal static class ScopeTestAircraft
         UserInitials: null,
         AssignmentTint: false,
         UnassignedTint: false,
+        OtherRpoTint: false,
         Viewer: ScopeViewer.None,
         EramLine4Type: true,
         EramLine4Destination: true,

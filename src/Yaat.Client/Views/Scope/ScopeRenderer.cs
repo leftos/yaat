@@ -944,9 +944,10 @@ public sealed record ScopeRenderSnapshot(
 
 /// <summary>The user-chosen colours a frame draws with; the render thread reads no preferences.</summary>
 /// <param name="AssignedToMe">The assignment tint, or null when it is off or its colour does not parse.</param>
-/// <param name="AssignedToOther">The unassigned tint, or null when it is off or its colour does not parse.</param>
+/// <param name="Unassigned">The unassigned tint, or null when it is off or its colour does not parse.</param>
 /// <param name="SelectedSymbol">The selected track's symbol colour.</param>
-public sealed record ScopePalette(SKColor? AssignedToMe, SKColor? AssignedToOther, SKColor SelectedSymbol);
+/// <param name="AssignedToOther">The other-RPO tint, or null when it is off or its colour does not parse.</param>
+public sealed record ScopePalette(SKColor? AssignedToMe, SKColor? Unassigned, SKColor SelectedSymbol, SKColor? AssignedToOther);
 
 /// <summary>
 /// Draws a <see cref="ScopeRenderSnapshot"/> back to front: background, video maps, every track's rings (J-ring, DRI halo,
@@ -2149,6 +2150,7 @@ public sealed partial class ScopeRenderer : IDisposable
         SKColor? tint = track.Tint switch
         {
             ScopeTintRole.AssignedToMe => palette.AssignedToMe,
+            ScopeTintRole.Unassigned => palette.Unassigned,
             ScopeTintRole.AssignedToOther => palette.AssignedToOther,
             _ => null,
         };
@@ -2157,7 +2159,7 @@ public sealed partial class ScopeRenderer : IDisposable
     }
 
     /// <summary>
-    /// An ERAM-look block's colour: the middle-click highlight, else the user's assignment tint when set, else ERAM yellow
+    /// An ERAM-look block's colour: the middle-click highlight, else the user's RPO tint when set, else ERAM yellow
     /// (<see cref="EramDefaultBlockColor"/>); the student's ownership colours do not apply, as ERAM shows no ownership colour.
     /// </summary>
     private static SKColor ResolveEramBlockColor(ScopeTrack track, ScopePalette palette)
@@ -2167,6 +2169,7 @@ public sealed partial class ScopeRenderer : IDisposable
         {
             ScopeBlockColor.Highlighted => HighlightColor,
             ScopeBlockColor.AssignedToMe => palette.AssignedToMe ?? yellow,
+            ScopeBlockColor.Unassigned => palette.Unassigned ?? yellow,
             ScopeBlockColor.AssignedToOther => palette.AssignedToOther ?? yellow,
             _ => yellow,
         };
@@ -2219,6 +2222,7 @@ public sealed partial class ScopeRenderer : IDisposable
             ScopeBlockColor.StudentHighlighted => StarsHighlightColor,
             ScopeBlockColor.Highlighted => HighlightColor,
             ScopeBlockColor.AssignedToMe => palette.AssignedToMe ?? BlockColor,
+            ScopeBlockColor.Unassigned => palette.Unassigned ?? BlockColor,
             ScopeBlockColor.AssignedToOther => palette.AssignedToOther ?? BlockColor,
             _ => BlockColor,
         };

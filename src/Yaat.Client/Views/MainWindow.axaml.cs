@@ -3410,6 +3410,7 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
                 vm.ApplyTdlsZoomPercent(settingsVm.TdlsZoomPercent);
                 vm.Preferences.SetAssignmentTint(settingsVm.AssignmentTintEnabled, settingsVm.AssignmentTintColor);
                 vm.Preferences.SetUnassignedTint(settingsVm.UnassignedTintEnabled, settingsVm.UnassignedTintColor);
+                vm.Preferences.SetOtherRpoTint(settingsVm.OtherRpoTintEnabled, settingsVm.OtherRpoTintColor);
                 vm.Preferences.SetSelectedColor(settingsVm.SelectedColor);
                 vm.Preferences.SetScopeBarScales(settingsVm.BarScales);
                 SyncAllGroundViewSpeechBubbles();
@@ -3465,6 +3466,7 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
         vm.ApplyTdlsZoomPercent(snapshot.TdlsZoomPercent);
         vm.Preferences.SetAssignmentTint(snapshot.AssignmentTintEnabled, snapshot.AssignmentTintColor);
         vm.Preferences.SetUnassignedTint(snapshot.UnassignedTintEnabled, snapshot.UnassignedTintColor);
+        vm.Preferences.SetOtherRpoTint(snapshot.OtherRpoTintEnabled, snapshot.OtherRpoTintColor);
         vm.Preferences.SetSelectedColor(snapshot.SelectedColor);
         vm.Preferences.SetScopeBarScales(snapshot.BarScales);
         SyncAllGroundViewSpeechBubbles();
@@ -3481,6 +3483,8 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
         string AssignmentTintColor,
         bool UnassignedTintEnabled,
         string UnassignedTintColor,
+        bool OtherRpoTintEnabled,
+        string OtherRpoTintColor,
         string SelectedColor,
         double TerminalFontSize,
         int InterfaceFontSize,
@@ -3500,6 +3504,8 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
                 vm.Preferences.AssignmentTintColor,
                 vm.Preferences.UnassignedTintEnabled,
                 vm.Preferences.UnassignedTintColor,
+                vm.Preferences.OtherRpoTintEnabled,
+                vm.Preferences.OtherRpoTintColor,
                 vm.Preferences.SelectedColor,
                 vm.TerminalFontSize,
                 vm.Preferences.InterfaceFontSize,

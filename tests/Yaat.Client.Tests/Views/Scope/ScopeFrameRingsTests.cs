@@ -105,7 +105,7 @@ public class ScopeFrameRingsTests
                 new Dictionary<string, string>(),
                 brightness,
                 FontSize,
-                new ScopePalette(null, null, SKColors.White),
+                new ScopePalette(null, null, SKColors.White, null),
                 [],
                 null,
                 new Dictionary<int, SKRect>(),

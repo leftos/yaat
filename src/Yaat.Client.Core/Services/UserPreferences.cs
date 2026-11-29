@@ -1205,6 +1205,8 @@ public sealed partial class UserPreferences
     public string AssignmentTintColor => _data.AssignmentTintColor;
     public bool UnassignedTintEnabled => _data.UnassignedTintEnabled;
     public string UnassignedTintColor => _data.UnassignedTintColor;
+    public bool OtherRpoTintEnabled => _data.OtherRpoTintEnabled;
+    public string OtherRpoTintColor => _data.OtherRpoTintColor;
     public string SelectedColor => _data.SelectedColor;
 
     public GroundColorScheme GroundColors =>
@@ -2144,6 +2146,13 @@ public sealed partial class UserPreferences
         Save();
     }
 
+    public void SetOtherRpoTint(bool enabled, string color)
+    {
+        _data.OtherRpoTintEnabled = enabled;
+        _data.OtherRpoTintColor = color;
+        Save();
+    }
+
     public void SetSelectedColor(string color)
     {
         _data.SelectedColor = color;
@@ -3059,6 +3068,8 @@ public sealed partial class UserPreferences
             AssignmentTintColor = GetFieldOr(obj, "assignmentTintColor", "#00FF00"),
             UnassignedTintEnabled = GetFieldOr(obj, "unassignedTintEnabled", false),
             UnassignedTintColor = GetFieldOr(obj, "unassignedTintColor", "#888888"),
+            OtherRpoTintEnabled = GetFieldOr(obj, "otherRpoTintEnabled", false),
+            OtherRpoTintColor = GetFieldOr(obj, "otherRpoTintColor", "#FFA500"),
             SelectedColor = GetFieldOr(obj, "selectedColor", "#FFFFFF"),
             GroundBackgroundColor = GetFieldOr(obj, "groundBackgroundColor", GroundColorScheme.DefaultBackground),
             GroundTaxiwayColor = GetFieldOr(obj, "groundTaxiwayColor", GroundColorScheme.DefaultTaxiway),
@@ -3555,6 +3566,8 @@ public sealed partial class UserPreferences
         public string AssignmentTintColor { get; set; } = "#00FF00";
         public bool UnassignedTintEnabled { get; set; }
         public string UnassignedTintColor { get; set; } = "#888888";
+        public bool OtherRpoTintEnabled { get; set; }
+        public string OtherRpoTintColor { get; set; } = "#FFA500";
         public string SelectedColor { get; set; } = "#FFFFFF";
         public string GroundBackgroundColor { get; set; } = GroundColorScheme.DefaultBackground;
         public string GroundTaxiwayColor { get; set; } = GroundColorScheme.DefaultTaxiway;

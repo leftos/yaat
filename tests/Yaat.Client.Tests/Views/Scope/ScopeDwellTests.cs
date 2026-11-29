@@ -20,7 +20,7 @@ public class ScopeDwellTests
     private const int Width = 1000;
     private const int Height = 800;
 
-    private static readonly ScopePalette NoTints = new(null, null, SKColors.White);
+    private static readonly ScopePalette NoTints = new(null, null, SKColors.White, null);
 
     private static MapViewport Viewport() =>
         new()

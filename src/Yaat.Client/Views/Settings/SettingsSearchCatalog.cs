@@ -16,6 +16,7 @@ public static class SettingsSearchCatalog
     private static readonly string[] Keybind = ["hotkey", "keybind", "shortcut"];
     private static readonly string[] Colour = ["colour", "color"];
     private static readonly string[] Tint = ["tint", "colour", "color"];
+    private static readonly string[] OtherRpo = ["other rpo", "tint", "colour", "color"];
     private static readonly string[] Delay = ["delay"];
     private static readonly string[] Verb = ["verb", "alias"];
     private static readonly string[] Macro = ["macro"];
@@ -184,6 +185,8 @@ public static class SettingsSearchCatalog
             SettingWithin(s, "AssignmentTintColor", "Tint Color:", "Tint my assigned aircraft", Tint),
             Setting(s, "UnassignedTintEnabled", "Tint unassigned aircraft", Tint),
             SettingWithin(s, "UnassignedTintColor", "Tint Color:", "Tint unassigned aircraft", Tint),
+            Setting(s, "OtherRpoTintEnabled", "Assigned to other RPOs", OtherRpo),
+            SettingWithin(s, "OtherRpoTintColor", "Tint Color:", "Assigned to other RPOs", OtherRpo),
             Setting(s, "SelectedColor", "Selected Aircraft Color:", Colour),
         ];
     }

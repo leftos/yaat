@@ -4,6 +4,7 @@
 
 ### Added
 
+- The Radar can tint aircraft assigned to other RPOs in their own colour (Settings › Radar, off by default); the Unassigned tint now covers only aircraft no RPO holds.
 - Settings › Radar › Toolbar Scale sizes the STARS DCB, ERAM toolbar and YAAT Scope bar separately, from 50 to 300 percent.
 - SAY and pilot-speech lines that aren't spoken aloud, and WRN warnings, play a soft sound you can change or turn off in Settings › Terminal › Sounds.
 - `HFROFF <airport> <minutes>` releases the held departures one every N minutes until they are back on schedule.
@@ -18,6 +19,7 @@
 
 ### Fixed
 
+- Aircraft held by an RPO who leaves, disconnects or is kicked show as unassigned on the other RPOs' screens at once.
 - A later CM or DM cancels an earlier crossing altitude on the aircraft's route, so it no longer levels at the old crossing (speeds still stand).
 - The take control (Ctrl+T) and quick bookmark keys work from every window, including a popped-out Radar, terminal or aircraft list.
 - Command autocomplete, argument suggestions and signature help work after the `** ` force-override prefix.

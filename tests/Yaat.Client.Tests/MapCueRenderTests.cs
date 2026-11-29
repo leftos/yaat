@@ -220,7 +220,7 @@ public class MapCueRenderTests
             new Dictionary<string, string>(),
             ScopeBrightness.Default,
             FontSize,
-            new ScopePalette(null, null, SKColors.White),
+            new ScopePalette(null, null, SKColors.White, null),
             [],
             null,
             new Dictionary<int, SKRect>(),

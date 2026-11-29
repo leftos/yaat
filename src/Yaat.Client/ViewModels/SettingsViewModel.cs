@@ -434,6 +434,12 @@ public partial class SettingsViewModel : ObservableObject
     private string _unassignedTintColor = "#888888";
 
     [ObservableProperty]
+    private bool _otherRpoTintEnabled;
+
+    [ObservableProperty]
+    private string _otherRpoTintColor = "#FFA500";
+
+    [ObservableProperty]
     private string _selectedColor = "#FFFFFF";
 
     // Ground view colors
@@ -987,6 +993,8 @@ public partial class SettingsViewModel : ObservableObject
         _assignmentTintColor = _preferences.AssignmentTintColor;
         _unassignedTintEnabled = _preferences.UnassignedTintEnabled;
         _unassignedTintColor = _preferences.UnassignedTintColor;
+        _otherRpoTintEnabled = _preferences.OtherRpoTintEnabled;
+        _otherRpoTintColor = _preferences.OtherRpoTintColor;
         _selectedColor = _preferences.SelectedColor;
         GroundColorScheme groundColors = _preferences.GroundColors;
         _groundBackgroundColor = groundColors.Background;
@@ -1292,6 +1300,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         _preferences.SetAssignmentTint(AssignmentTintEnabled, AssignmentTintColor);
         _preferences.SetUnassignedTint(UnassignedTintEnabled, UnassignedTintColor);
+        _preferences.SetOtherRpoTint(OtherRpoTintEnabled, OtherRpoTintColor);
         _preferences.SetSelectedColor(SelectedColor);
         _preferences.SetGroundColors(GetCurrentGroundColors());
         _preferences.SetTerminalColors(
@@ -2150,6 +2159,8 @@ public partial class SettingsViewModel : ObservableObject
         AssignmentTintColor = defaults.AssignmentTintColor;
         UnassignedTintEnabled = defaults.UnassignedTintEnabled;
         UnassignedTintColor = defaults.UnassignedTintColor;
+        OtherRpoTintEnabled = defaults.OtherRpoTintEnabled;
+        OtherRpoTintColor = defaults.OtherRpoTintColor;
         SelectedColor = defaults.SelectedColor;
     }
 
@@ -2311,6 +2322,10 @@ public partial class SettingsViewModel : ObservableObject
     partial void OnUnassignedTintEnabledChanged(bool value) => VisualSettingsChanged?.Invoke();
 
     partial void OnUnassignedTintColorChanged(string value) => VisualSettingsChanged?.Invoke();
+
+    partial void OnOtherRpoTintEnabledChanged(bool value) => VisualSettingsChanged?.Invoke();
+
+    partial void OnOtherRpoTintColorChanged(string value) => VisualSettingsChanged?.Invoke();
 
     partial void OnSelectedColorChanged(string value) => VisualSettingsChanged?.Invoke();
 

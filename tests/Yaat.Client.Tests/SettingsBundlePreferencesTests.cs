@@ -280,6 +280,39 @@ public class SettingsBundlePreferencesTests
         }
     }
 
+    [Fact]
+    public void OtherRpoTint_TravelsInABundle()
+    {
+        const string EnabledKey = "otherRpoTintEnabled";
+        const string ColorKey = "otherRpoTintColor";
+        Assert.Contains(EnabledKey, UserPreferences.BundledPreferenceKeys);
+        Assert.Contains(ColorKey, UserPreferences.BundledPreferenceKeys);
+
+        var preferences = new UserPreferences();
+        bool beforeEnabled = preferences.OtherRpoTintEnabled;
+        string beforeColor = preferences.OtherRpoTintColor;
+        try
+        {
+            JsonObject exported = preferences.ExportBundlePreferences();
+            Assert.Equal(beforeEnabled, exported[EnabledKey]?.GetValue<bool>());
+            Assert.Equal(beforeColor, exported[ColorKey]?.GetValue<string>());
+
+            PreferencesImportResult result = preferences.ImportBundlePreferences(
+                new JsonObject { [EnabledKey] = !beforeEnabled, [ColorKey] = "#123456" }
+            );
+
+            string[] applied = [ColorKey, EnabledKey];
+            Assert.Equal(applied, result.AppliedKeys.Order(StringComparer.Ordinal));
+            var reloaded = new UserPreferences();
+            Assert.Equal(!beforeEnabled, reloaded.OtherRpoTintEnabled);
+            Assert.Equal("#123456", reloaded.OtherRpoTintColor);
+        }
+        finally
+        {
+            preferences.SetOtherRpoTint(beforeEnabled, beforeColor);
+        }
+    }
+
     private static string AllEntryText(byte[] bundle)
     {
         using var zip = new ZipArchive(new MemoryStream(bundle), ZipArchiveMode.Read);

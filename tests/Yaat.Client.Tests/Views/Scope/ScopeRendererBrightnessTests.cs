@@ -31,7 +31,7 @@ public class ScopeRendererBrightnessTests
     // VideoMapRenderer's grey map base.
     private const int MapGrey = 160;
 
-    private static readonly ScopePalette NoTints = new(null, null, SKColors.White);
+    private static readonly ScopePalette NoTints = new(null, null, SKColors.White, null);
 
     private static MapViewport Viewport() =>
         new()

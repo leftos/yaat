@@ -82,6 +82,8 @@ public sealed partial class UserPreferences
         ("assignmentTintColor", Color),
         ("unassignedTintEnabled", Flag),
         ("unassignedTintColor", Color),
+        ("otherRpoTintEnabled", Flag),
+        ("otherRpoTintColor", Color),
         ("selectedColor", Color),
         ("radarDatablockFontSize", IntRange(8, 24)),
         ("starsScopeTextStyle", EnumName<ScopeTextStyle>()),

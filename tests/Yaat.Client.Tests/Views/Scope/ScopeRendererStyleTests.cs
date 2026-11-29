@@ -35,7 +35,7 @@ public class ScopeRendererStyleTests
     private const byte StaleAlpha = 128;
 
     /// <summary>The palette with no preferences: no tints, a white selected symbol.</summary>
-    private static readonly ScopePalette NoTints = new(null, null, SKColors.White);
+    private static readonly ScopePalette NoTints = new(null, null, SKColors.White, null);
 
     /// <summary>KOAK, inside a 2,000 ft MVA sector.</summary>
     private static readonly LatLon Koak = new(37.7213, -122.2208);
@@ -307,20 +307,62 @@ public class ScopeRendererStyleTests
     }
 
     [Fact]
-    public void AssignedToOtherTrack_DrawsItsSymbolInTheUnassignedTint()
+    public void UnassignedTrack_DrawsItsSymbolInTheUnassignedTint()
     {
         using var pin = MapBlinkPin.Phase(true);
         AircraftModel ac = ScopeTestAircraft.CreateModel();
-        ac.AssignedTo = "XX";
+        ac.AssignedTo = "";
         ScopeDisplayOptions display = ScopeTestAircraft.AllDisplay with { UserInitials = "AB", UnassignedTint = true };
         ScopeFrame frame = Frame(ac, selected: false, display);
         var tint = new SKColor(0xFF, 0x80, 0x00);
 
-        using SKBitmap bitmap = Render(frame, NoTints with { AssignedToOther = tint });
+        using SKBitmap bitmap = Render(frame, NoTints with { Unassigned = tint });
+
+        ScopeTrack track = Assert.Single(frame.Tracks);
+        Assert.Equal(ScopeBlockColor.Unassigned, track.BlockColor);
+        Assert.True(AnyPixel(bitmap, SymbolLeftEdge(track), tint), "no unassigned-tint pixel on the symbol");
+    }
+
+    [Fact]
+    public void OtherRpoTrack_DrawsItsTextLeaderAndSymbolInTheOtherRpoTint()
+    {
+        using var pin = MapBlinkPin.Phase(true);
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.AssignedTo = "XY";
+        ScopeDisplayOptions display = ScopeTestAircraft.AllDisplay with { UserInitials = "AB", UnassignedTint = true, OtherRpoTint = true };
+        ScopeFrame frame = Frame(ac, selected: false, display);
+        var tint = new SKColor(0xFF, 0xA5, 0x00);
+
+        using SKBitmap bitmap = Render(frame, NoTints with { Unassigned = new SKColor(0x88, 0x88, 0x88), AssignedToOther = tint });
 
         ScopeTrack track = Assert.Single(frame.Tracks);
         Assert.Equal(ScopeBlockColor.AssignedToOther, track.BlockColor);
-        Assert.True(AnyPixel(bitmap, SymbolLeftEdge(track), tint), "no unassigned-tint pixel on the symbol");
+        Assert.True(AnyPixel(bitmap, PixelsOf(FieldOf(frame, ScopeFieldSlot.Callsign)), tint), "no other-RPO tint pixel in the callsign");
+        Assert.True(AnyPixel(bitmap, LeaderMidpoint(track), tint), "no other-RPO tint pixel on the leader");
+        Assert.True(AnyPixel(bitmap, SymbolLeftEdge(track), tint), "no other-RPO tint pixel on the symbol");
+    }
+
+    // The STARS look and the ERAM look alike: the block and the symbol take the other-RPO tint, and a selected symbol the
+    // selected colour.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OtherRpoTrack_BlockAndSymbolTakeTheOtherRpoTint_AndASelectedSymbolTheSelectedColour(bool eramLook)
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.AssignedTo = "XY";
+        ScopeDisplayOptions display = ScopeTestAircraft.AllDisplay with { UserInitials = "AB", OtherRpoTint = true };
+        var tint = new SKColor(0xFF, 0xA5, 0x00);
+        var selectedColour = new SKColor(0x00, 0x40, 0xFF);
+        ScopePalette palette = NoTints with { AssignedToOther = tint, SelectedSymbol = selectedColour };
+
+        ScopeTrack track = Assert.Single(Frame(ac, selected: false, display).Tracks) with { EramLook = eramLook };
+        ScopeTrack selected = Assert.Single(Frame(ac, selected: true, display).Tracks) with { EramLook = eramLook };
+
+        Assert.Equal(ScopeBlockColor.AssignedToOther, track.BlockColor);
+        Assert.Equal(tint, ScopeRenderer.BlockColorOf(track, palette));
+        Assert.Equal(tint, ScopeRenderer.SymbolColorOf(track, palette));
+        Assert.Equal(selectedColour, ScopeRenderer.SymbolColorOf(selected, palette));
     }
 
     [Fact]

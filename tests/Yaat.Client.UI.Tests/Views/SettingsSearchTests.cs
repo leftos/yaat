@@ -49,6 +49,18 @@ public class SettingsSearchTests
     }
 
     [Fact]
+    public void AssignedToOtherRpos_FindsItsTintAndColour()
+    {
+        SettingsSearchEntry enabled = Entry(SettingsSectionId.Radar, "OtherRpoTintEnabled");
+        SettingsSearchEntry colour = Entry(SettingsSectionId.Radar, "OtherRpoTintColor");
+
+        Assert.Contains(enabled, Search("Assigned to other RPOs").Matches);
+        Assert.Contains(enabled, Search("other rpo").Matches);
+        Assert.Contains(colour, Search("other rpo color").Matches);
+        Assert.DoesNotContain(Entry(SettingsSectionId.Radar, "UnassignedTintColor"), Search("other rpo color").Matches);
+    }
+
+    [Fact]
     public void Font_FindsTheAppearanceHome_AndAViewSectionsLink()
     {
         SettingsSearchResult result = Search("font");

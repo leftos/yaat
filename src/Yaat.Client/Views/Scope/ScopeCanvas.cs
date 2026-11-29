@@ -1344,6 +1344,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
             prefs?.SyncStudentDatablockColors ?? true,
             prefs?.UserInitials,
             palette.AssignedToMe is not null,
+            palette.Unassigned is not null,
             palette.AssignedToOther is not null,
             Viewer,
             EramLine4Type: line4,
@@ -1358,17 +1359,20 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         UserPreferences? prefs = Preferences;
         if (prefs is null)
         {
-            return new ScopePalette(null, null, new SKColor(255, 255, 255));
+            return new ScopePalette(null, null, new SKColor(255, 255, 255), null);
         }
 
         SKColor? assignedToMe = prefs.AssignmentTintEnabled
             ? ParsePreferenceColor(nameof(UserPreferences.AssignmentTintColor), prefs.AssignmentTintColor)
             : null;
-        SKColor? assignedToOther = prefs.UnassignedTintEnabled
+        SKColor? unassigned = prefs.UnassignedTintEnabled
             ? ParsePreferenceColor(nameof(UserPreferences.UnassignedTintColor), prefs.UnassignedTintColor)
             : null;
+        SKColor? assignedToOther = prefs.OtherRpoTintEnabled
+            ? ParsePreferenceColor(nameof(UserPreferences.OtherRpoTintColor), prefs.OtherRpoTintColor)
+            : null;
         SKColor selected = ParsePreferenceColor(nameof(UserPreferences.SelectedColor), prefs.SelectedColor) ?? new SKColor(255, 255, 255);
-        return new ScopePalette(assignedToMe, assignedToOther, selected);
+        return new ScopePalette(assignedToMe, unassigned, selected, assignedToOther);
     }
 
     /// <summary>

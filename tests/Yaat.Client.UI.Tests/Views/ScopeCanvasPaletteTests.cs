@@ -19,6 +19,36 @@ public class ScopeCanvasPaletteTests
 {
     private const string Malformed = "#zzzzzz";
     private const string BadTintWarning = "AssignmentTintColor colour #zzzzzz does not parse; using the default";
+    private const string BadOtherRpoTintWarning = "OtherRpoTintColor colour #zzzzzz does not parse; using the default";
+
+    // The other-RPO tint warns about a bad colour the same way: once, and the tint it cannot give is left off.
+    [AvaloniaFact]
+    public async Task AMalformedOtherRpoTintColour_LogsOneWarning_AcrossManyFrames()
+    {
+        (_, ScopeView view, Window window) = await OpenAsync();
+        UserPreferences prefs = Assert.IsType<UserPreferences>(view.Canvas.Preferences);
+        try
+        {
+            prefs.SetOtherRpoTint(true, Malformed);
+            long mark = LogMark();
+
+            for (int i = 0; i < 5; i++)
+            {
+                view.Canvas.DropCachedFrame();
+                Assert.NotNull(view.Canvas.CurrentFrame);
+                Assert.Null(view.Canvas.RenderSnapshotForTesting().Palette.AssignedToOther);
+            }
+
+            Assert.Equal(1, WarningCount(mark, BadOtherRpoTintWarning));
+            prefs.SetOtherRpoTint(true, "#FFA500");
+            Assert.Equal(new SKColor(0xFF, 0xA5, 0x00), view.Canvas.RenderSnapshotForTesting().Palette.AssignedToOther);
+        }
+        finally
+        {
+            prefs.SetOtherRpoTint(false, "#FFA500");
+            Close(window);
+        }
+    }
 
     // Five frames with one bad value: parsed once and warned about once, and the tint it cannot give is left off.
     [AvaloniaFact]
@@ -38,7 +68,7 @@ public class ScopeCanvasPaletteTests
                 Assert.Null(view.Canvas.RenderSnapshotForTesting().Palette.AssignedToMe);
             }
 
-            Assert.Equal(1, WarningCount(mark));
+            Assert.Equal(1, WarningCount(mark, BadTintWarning));
         }
         finally
         {
@@ -64,7 +94,7 @@ public class ScopeCanvasPaletteTests
             prefs.SetAssignmentTint(true, Malformed);
             Assert.Null(view.Canvas.RenderSnapshotForTesting().Palette.AssignedToMe);
 
-            Assert.Equal(1, WarningCount(mark));
+            Assert.Equal(1, WarningCount(mark, BadTintWarning));
         }
         finally
         {
@@ -125,11 +155,11 @@ public class ScopeCanvasPaletteTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    /// <summary>How many log lines since byte <paramref name="offset"/> name the bad tint colour.</summary>
-    private static int WarningCount(long offset)
+    /// <summary>How many log lines since byte <paramref name="offset"/> name the bad tint colour (<paramref name="warning"/>).</summary>
+    private static int WarningCount(long offset, string warning)
     {
         string[] lines = ReadLogSince(offset).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
-        return lines.Count(line => line.Contains(BadTintWarning, StringComparison.Ordinal));
+        return lines.Count(line => line.Contains(warning, StringComparison.Ordinal));
     }
 
     /// <summary>The current length of the run's log file, the offset a test reads from.</summary>
