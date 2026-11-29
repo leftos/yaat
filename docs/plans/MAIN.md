@@ -13,11 +13,11 @@
 - [ ] YAAT-3089 Search and replace: route-check the flight-plan route, not only the nav path
 - [ ] YAAT-3084 N-number finder: include US territory ZIP centroids (PR, VI, GU, MP, AS)
 
-### M4 Airport editor (7/11 done)
+### M4 Airport editor (8/14 done)
 - [ ] YAAT-2517 YAATEdit M4.5: Live graph validation (sub-issue of YAAT-1989) · release vNext
 - [ ] YAAT-2518 YAATEdit M4.6: Gate tags, movement areas and save (sub-issue of YAAT-1989) · release vNext
 - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor (sub-issue of YAAT-1989) · release vNext
-- [ ] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON (sub-issue of YAAT-1989) · release vNext
+- [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON (sub-issue of YAAT-1989) · release vNext
 
 ### No milestone
 - [ ] YAAT-1989 Bring YAATEdit (scenario and airport ground editor) into the YAAT codebase · release vNext
@@ -25,9 +25,11 @@
     - [ ] YAAT-2952 Merge window: one public field-label and section table from Yaat.Sim
   - [ ] YAAT-2517 YAATEdit M4.5: Live graph validation · release vNext
   - [ ] YAAT-2518 YAATEdit M4.6: Gate tags, movement areas and save · release vNext
+    - [ ] YAAT-3130 YAATEdit M4.6b: Sidecar checkout setting, sidecar writer and movement-area marks · release vNext
+    - [ ] YAAT-3131 YAATEdit M4.6c: Gate tags (airlines and size) for parking areas · release vNext
   - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor · release vNext
   - [ ] YAAT-2671 Merge feat/yaatedit to main (#1392) · release vNext
-  - [ ] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON · release vNext
+  - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON · release vNext
   - [ ] YAAT-2710 Keep RNAV-only fixes and low-altitude navaid legs out of non-RNAV navdata routes · release vNext
   - [ ] YAAT-2714 Scenario Editor: word the no-ARTCC state by its cause, and re-read the ARTCC list on Refresh · release vNext
   - [ ] YAAT-2728 Fold AtomicTextFile into StoreFiles to close the Data.Vnas to Authoring.AirportMap edge · release vNext
@@ -47,11 +49,8 @@
   - [ ] YAAT-2964 Pass the navdata database into RouteStamp.Apply instead of reading the singleton
   - [ ] YAAT-2965 Route composer: ask before New or another route drops unsaved edits
   - [ ] YAAT-2966 Route composer: let the author select and delete a saved point that no longer resolves
-  - [ ] YAAT-2971 Scenario Editor: live checks match YAATEdit's YAAT Check · release vNext
   - [ ] YAAT-2973 Scenario Editor: author the scenario sidecar (active runways, student lowest position) · release vNext
   - [ ] YAAT-2974 YAATEdit: flight strip editor in the Scenario Editor (upstream strip editor port) · release vNext
-    - [ ] YAAT-2976 YAATEdit strip editor C1: Yaat.Sim strip step model, preset read and write, and checks · release vNext
-    - [ ] YAAT-2977 YAATEdit strip editor C2: strip editor window with the full strip and the spawn bay · release vNext
     - [ ] YAAT-2978 YAATEdit strip editor C3: half-strips (HSC, HSA, HSM, HSO, HSS, HSD) · release vNext
     - [ ] YAAT-2979 YAATEdit strip editor C4: prepopulate from the flight plan or DA preset, and strip commands found in other presets · release vNext
     - [ ] YAAT-3087 Carry flight-strip entries along when a scenario aircraft's callsign is renamed
@@ -217,7 +216,6 @@
 
 ## Bug reports and feature requests
 
-- [ ] YAAT-3096 A typed WAIT N; HO wipes the aircraft's queued preset AT-fix WAIT, DM and RNS · release vNext
 - [!] YAAT-539 vTBFM: follow each user's chosen YAAT room (contributed PR)
 
 ## Context-menu quick commands (#471)
@@ -823,7 +821,7 @@
 - [ ] YAAT-1610 Keep ASDE-X CONVERGING when a two-arrival handover finds no RWY OCCUPIED to replace it
 - [ ] YAAT-1971 Judge a stopped exit and the hold after it against the exit's own bar for runway fouling
 
-### 2 Refinements and rulings (0/16 done)
+### 2 Refinements and rulings (0/17 done)
 - [ ] YAAT-810 Judge a runway crosser for the go-around from the hold line, using its route's speed profile
 - [ ] YAAT-819 Widen the rejected-takeoff obstruction to the departing aircraft's span
 - [ ] YAAT-844 Judge the solo evaluator's preceding-landing clear test by the controller definition
@@ -836,6 +834,7 @@
 - [ ] YAAT-1582 Keep an aircraft past its departure phase from reading as an arrival in a parallel's ASDE-X box
 - [ ] YAAT-1614 Judge a crosser's runway occupancy by its whole body, not its reference position
 - [ ] YAAT-1881 Floor the occupied-runway go-around edge band at the runway's half-width when a bar is painted very near
+- [ ] YAAT-3140 Grade a direct-to-the-IF approach clearance against 4-8-1.h.2
 
 ### 3 Hygiene and tests (0/0 done)
 
@@ -894,7 +893,7 @@
 
 ## Command parser and queue
 
-### 1 Defects (7/28 done)
+### 1 Defects (7/29 done)
 - [ ] YAAT-1864 Command pipeline: with the pilot-reaction delay on, a fresh immediate command fails to supersede a pending triggered queue block (#420 sibling for conditionals, not just WAIT/BEHIND)
 - [ ] YAAT-52 Keep the line-up yaw rate when a command fires mid resumed rollout
 - [ ] YAAT-91 Close dry-run fidelity gaps: split re-parse fallback, FinalApproach DTO field
@@ -914,14 +913,17 @@
 - [ ] YAAT-2244 Keep FH 360 / TL 360 / TR 360 as 360 in canonical text (today FH 000, which does not re-parse)
 - [ ] YAAT-2398 PRA 0 is refused as an invalid altitude instead of clearing the pilot-reported altitude
 - [ ] YAAT-2811 Fire a typed AS-prefixed WAIT coordination command (AS 1Z WAIT 5 RD PMRY) with its acting position
+- [ ] YAAT-3132 Hold a WAIT-led line that mixes coordination or TDLS verbs with other commands behind its wait
 
-### 2 Refinements and rulings (3/11 done)
+### 2 Refinements and rulings (3/13 done)
 - [ ] YAAT-431 Decide whether a split queued block keeps its original dispatch's scripted provenance
 - [ ] YAAT-202 BEHIND grammar extensions
 - [ ] YAAT-1098 Fail a REPORT cancel with unrecognised tokens instead of cancelling every report
 - [ ] YAAT-2236 Enforce the VFR-only command policy at Sim dispatch, not only in the client
 - [ ] YAAT-2808 Warn at dispatch when a JRADO or JRADI heading never intercepts the radial
 - [ ] YAAT-2812 Carry an AS acting position to a conditional block (AS 1Z AT fix TRACK)
+- [ ] YAAT-3135 Carry the issuer's identity on queued blocks so a deferred TRACK in a mixed block acts as the issuer
+- [ ] YAAT-3136 Refuse a WAIT-held TRACK or RD at issue when the issuer has no active position
 
 ### 3 Hygiene and tests (0/8 done)
 - [ ] YAAT-89 Declare each verb's fired dimension on CommandDefinition (FiredDimension)
@@ -1097,25 +1099,21 @@
 
 ## Approaches and holds
 
-### 1 Defects (4/32 done)
+### 1 Defects (8/37 done)
 - [ ] YAAT-48 Check the SFO I28L MAP/DA (65 ft) against CIFP
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
 - [ ] YAAT-134 Procedure-turn leftovers: HOLDP magnetic course, LOC declination, navaid key
 - [ ] YAAT-920 Track a hold's inbound course to the fix instead of flying direct
 - [ ] YAAT-476 Read each CIFP approach's type from its route type, and fix the approach type names and readback
-- [ ] YAAT-3107 CVA/CAPP after an FH in the same block picks the visual path from the old heading · release vNext
 - [ ] YAAT-1033 Honour a CAPP crossing restriction's at-or-above / at-or-below prefix
 - [ ] YAAT-1413 Keep a slower assigned speed in a hold instead of accelerating to the maximum holding speed
 - [ ] YAAT-203 Measure ApproachEvaluator separation at a common instant, not the current lead
 - [ ] YAAT-1071 Keep the approach on a bare EXP, and decide whether SPDN overrides the procedure-turn speed ceiling
 - [ ] YAAT-1072 Fly a controller's CM/DM during the published missed approach
-- [ ] YAAT-3112 Do not score the minimum intercept distance on an aircraft flying the published procedure · release vNext
 - [ ] YAAT-1073 Trim the approach transition at a direct-to fix instead of looping back through it
 - [ ] YAAT-1403 Keep approach transition and last STAR speed true after a later DCT or approach clearance (YAAT-1356 review)
-- [ ] YAAT-3114 Re-issuing the same visual clearance keeps the current path with no warning · release vNext
 - [ ] YAAT-1886 Report the commanded descent rate on a pre-FAF continuous descent (ApproachNavigationPhase snaps VerticalSpeed to 0)
 - [ ] YAAT-1909 Fly a queued hold's standard leg at the altitude its block assigns, as the overlay draws it
-- [ ] YAAT-3116 Approach grade penalises a glideslope offset measured 16-19 nm out · release vNext
 - [ ] YAAT-2178 Keep an ATC-assigned speed over a published approach fix speed in NavigateToCurrentFix
 - [ ] YAAT-2305 Continue the approach in place for a CAPP combined with other commands, and JFAC, CAPP from vectors
 - [ ] YAAT-2306 Final approach started inside its FAS trigger flies the no-wind approach speed
@@ -1124,8 +1122,13 @@
 - [ ] YAAT-2385 CAPP on a vector drops the crossing restriction at the route fix (CFIX KLIDE 40 then CAPP descends at once)
 - [ ] YAAT-2386 JAPP after a crossing restriction at an IAF starts the approach past that IAF (KLIDE skipped, enters at ZULUP)
 - [ ] YAAT-2388 CAPP on a vector with a mid-transition route fix flies back to the transition's first fix
+- [ ] YAAT-3134 Skip the procedure turn on CAPP when the aircraft is on a radar vector to the final course
+- [ ] YAAT-3137 Sample the approach glideslope at the FAF on an offset final course
+- [ ] YAAT-3138 CAPP direct to the FAF never reaches final
+- [ ] YAAT-3142 Grade a sidestepped approach at the new runway's FAF
+- [ ] YAAT-3144 A repeated visual clearance under a pilot reaction delay still drops pending WAITs
 
-### 2 Refinements and rulings (1/15 done)
+### 2 Refinements and rulings (1/18 done)
 - [ ] YAAT-193 Add the HOLDP EFC argument and release path
 - [ ] YAAT-913 Read charted enroute holds from CIFP
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
@@ -1137,8 +1140,11 @@
 - [ ] YAAT-1903 Go around when a captured final stays well below the glidepath
 - [ ] YAAT-3111 Accept an approach clearance with an intercept over 30° and warn, instead of silently capturing or busting · release vNext
 - [ ] YAAT-3128 Recheck a standing field-in-sight report when a visual is cleared, and void it on a missed approach
+- [ ] YAAT-3133 Treat a vector that meets the visual final inside 1-2 nm as unusable for the join
+- [ ] YAAT-3139 Model the 5-9-1 intercept-distance exceptions in approach scoring
+- [ ] YAAT-3141 Grade an ILS intercept above the glideslope alongside the FAF glideslope check · release vNext
 
-### 3 Hygiene and tests (0/7 done)
+### 3 Hygiene and tests (0/8 done)
 - [ ] YAAT-147 Give ApproachGateDatabase a scoped override; fix the XRWY refusal wording
 - [ ] YAAT-149 Test a published FAF inside 5 NM in FinalApproachFix.IsInside
 - [ ] YAAT-841 Tidy the visual-approach and towered-airport code paths after YAAT-828
@@ -1146,6 +1152,7 @@
 - [ ] YAAT-2307 Split InterceptCoursePhase.OnTick under the 100-line limit
 - [ ] YAAT-2389 Split ApproachCommandHandler.SelectBestTransition under the 100-line limit
 - [ ] YAAT-3127 Check KOAK 28R's runway length in the test navdata and align ScenarioRunwaySignals with towered CVA
+- [ ] YAAT-3143 Test CVA from a variety of positions around a field and judge each approach flown · release vNext
 
 ### No milestone
 - [ ] YAAT-2362 HOLDP to a fix on the route: keep the route and compute the entry at the fix
