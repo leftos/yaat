@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -47,12 +48,163 @@ public partial class FlightStripControl : UserControl
                 {
                     RefreshRouteBlocks();
                 }
+                if (args.PropertyName is nameof(StripItemViewModel.FieldValues))
+                {
+                    RefreshAuthoring();
+                }
             };
         }
         RefreshVisuals();
         RefreshRouteBlocks();
+        RefreshAuthoring();
         TryApplyRequestedFocus();
     }
+
+    /// <summary>Defines the <see cref="AnnotationLockText"/> property.</summary>
+    public static readonly StyledProperty<string?> AnnotationLockTextProperty = AvaloniaProperty.Register<FlightStripControl, string?>(
+        nameof(AnnotationLockText)
+    );
+
+    // True while the cells carry editor mode's styling, so turning it off puts them back.
+    private bool _authoringStyled;
+
+    /// <summary>
+    /// Gets or sets why the annotation boxes are read-only in editor mode, shown as their tooltip; null leaves them
+    /// editable. The Flight Strip Editor sets it while the strip is not in a bay at the view time.
+    /// </summary>
+    public string? AnnotationLockText
+    {
+        get => GetValue(AnnotationLockTextProperty);
+        set => SetValue(AnnotationLockTextProperty, value);
+    }
+
+    /// <summary>Defines the <see cref="IsAuthoring"/> property.</summary>
+    public static readonly StyledProperty<bool> IsAuthoringProperty = AvaloniaProperty.Register<FlightStripControl, bool>(nameof(IsAuthoring));
+
+    // The texts the Scenario Editor prints where the session fills a field in later; muted in editor mode.
+    private static readonly HashSet<string> Placeholders = new(StringComparer.Ordinal) { "###", "####", "P----", "----", "(no flight plan)" };
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the strip is drawn for the Scenario Editor's Flight Strip Editor: the
+    /// annotation boxes carry a pencil-blue outline and a tooltip, the printed boxes 4 to 8 a tooltip, placeholders are
+    /// muted, and half-strip and separator cells are read-only and never commit. Off in vStrips.
+    /// </summary>
+    public bool IsAuthoring
+    {
+        get => GetValue(IsAuthoringProperty);
+        set => SetValue(IsAuthoringProperty, value);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if ((change.Property == IsAuthoringProperty) || (change.Property == AnnotationLockTextProperty))
+        {
+            RefreshAuthoring();
+        }
+    }
+
+    // The host the edited cells commit to: the nearest ancestor implementing IFlightStripHost; none outside a host.
+    private IFlightStripHost? FindHost() => this.FindAncestorOfType<IFlightStripHost>();
+
+    private void RefreshAuthoring()
+    {
+        bool authoring = IsAuthoring;
+        // vStrips never turns editor mode on: nothing to style or to put back.
+        if ((!authoring) && (!_authoringStyled))
+        {
+            return;
+        }
+
+        _authoringStyled = authoring;
+        string? locked = authoring ? AnnotationLockText : null;
+        foreach (TextBox box in this.GetLogicalDescendants().OfType<TextBox>())
+        {
+            if (box.Classes.Contains("annotation"))
+            {
+                box.Classes.Set("editable", authoring && (locked is null));
+                box.IsReadOnly = locked is not null;
+                ToolTip.SetTip(box, (authoring && (box.Tag is string tag)) ? (locked ?? AnnotationTip(tag)) : null);
+                ResyncAnnotation(box, authoring);
+            }
+            else
+            {
+                box.IsReadOnly = authoring;
+            }
+        }
+
+        RefreshPrintedCells(authoring);
+    }
+
+    // In editor mode a redraw puts each box back to the strip's text, even when the value is unchanged (a commit that
+    // wrote nothing), which the OneWay binding would skip. SetCurrentValue keeps the binding.
+    private void ResyncAnnotation(TextBox box, bool authoring)
+    {
+        if (authoring && (!box.IsKeyboardFocusWithin) && (DataContext is StripItemViewModel strip) && (box.Tag is string tag))
+        {
+            box.SetCurrentValue(TextBox.TextProperty, AnnotationValue(strip, tag));
+        }
+    }
+
+    // FieldValues[10..18] for canonical "1".."9", [19] and [20] for "8a" and "8b".
+    private static string AnnotationValue(StripItemViewModel strip, string tag)
+    {
+        int index = tag switch
+        {
+            "8a" => 19,
+            "8b" => 20,
+            _ => (tag.Length == 1) ? tag[0] - '0' + 9 : -1,
+        };
+        return ((index >= 0) && (index < strip.FieldValues.Length)) ? (strip.FieldValues[index] ?? "") : "";
+    }
+
+    // "Box 10: AN 10 <text>" for canonical "1", "Box 8A: AN 8a <text>" for "8a".
+    private static string AnnotationTip(string tag)
+    {
+        string written = (tag.Length == 1) ? (tag[0] - '0' + 9).ToString(System.Globalization.CultureInfo.InvariantCulture) : tag;
+        return $"Box {written.ToUpperInvariant()}: AN {written} <text>";
+    }
+
+    private void RefreshPrintedCells(bool authoring)
+    {
+        var strip = DataContext as StripItemViewModel;
+        TextBlock[] cells = [CidText, BeaconText, PropDepText, ReqAltitudeText, Field8Text, RouteBlockNoRemarks, RouteBlockWithRemarks];
+        string[] texts =
+            (strip is null)
+                ? [.. cells.Select(_ => "")]
+                : [strip.Cid, strip.BeaconCode, strip.PropDep, strip.ReqAltitude, strip.Field8A, strip.RouteText, strip.RouteText];
+        string?[] tips = PrintedTips(strip is { IsArrival: true });
+        for (int i = 0; i < cells.Length; i++)
+        {
+            ToolTip.SetTip(cells[i], authoring ? tips[i] : null);
+            cells[i].Classes.Set("placeholder", authoring && Placeholders.Contains(texts[i]));
+        }
+    }
+
+    // The printed boxes' tooltips in editor mode, in the order RefreshPrintedCells lists the cells; the route has none.
+    private static string?[] PrintedTips(bool arrival) =>
+        arrival
+            ?
+            [
+                "4: CID (assigned by YAAT)",
+                "5: beacon code (YAAT assigns one unless a DA preset gives it)",
+                "6: previous fix",
+                "7: coordination fix",
+                "8: estimated time of arrival",
+                null,
+                null,
+            ]
+            :
+            [
+                "4: CID (assigned by YAAT)",
+                "5: beacon code (YAAT assigns one unless a DA preset gives it)",
+                "6: proposed departure time (YAAT prints the session time)",
+                "7: requested altitude",
+                "8: departure airport",
+                null,
+                null,
+            ];
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -390,12 +542,7 @@ public partial class FlightStripControl : UserControl
         {
             return;
         }
-        VStripsView? host = this.FindAncestorOfType<Views.VStrips.VStripsView>();
-        if (host is null || host.DataContext is not VStripsViewModel vm)
-        {
-            return;
-        }
-        _ = vm.AnnotateAsync(strip, box, tb.Text);
+        FindHost()?.CommitAnnotation(strip, box, tb.Text);
     }
 
     /// <summary>
@@ -542,8 +689,7 @@ public partial class FlightStripControl : UserControl
             return;
         }
 
-        VStripsView? host = this.FindAncestorOfType<Views.VStrips.VStripsView>();
-        if (host is null || host.DataContext is not VStripsViewModel vm)
+        if (IsAuthoring || (FindHost() is not { } host))
         {
             return;
         }
@@ -559,7 +705,7 @@ public partial class FlightStripControl : UserControl
             return; // unchanged — skip the round-trip
         }
 
-        _ = vm.AmendHalfStripAsync(strip, slots);
+        host.CommitHalfStripCells(strip, slots);
     }
 
     /// <summary>
@@ -654,12 +800,12 @@ public partial class FlightStripControl : UserControl
         {
             return;
         }
-        VStripsView? host = this.FindAncestorOfType<Views.VStrips.VStripsView>();
-        if (host is null || host.DataContext is not VStripsViewModel vm)
+        if (IsAuthoring || (FindHost() is not { } host))
         {
             return;
         }
-        _ = vm.EditSeparatorLabelAsync(strip, newLabel);
+
+        host.CommitSeparatorLabel(strip, newLabel);
     }
 
     /// <summary>

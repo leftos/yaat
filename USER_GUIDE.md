@@ -2600,6 +2600,24 @@ The line on top gives the total aircraft, how many are in the air and how many a
 
 **Categories...** opens a dialog with one box per card, checked while the card is shown, and **Show All**. The cards you hide stay hidden the next time the window opens. In **Tools > Settings > Session > Scenario Editor**, **Scenario metrics interval (minutes)** sets the interval the window opens with, and **Reset hidden metric cards** shows every card again once you press **Apply** or **OK**.
 
+### Flight Strip Editor
+
+**Flight Strip Editor...** beside **Apply Route...** on the Aircraft tab opens "Flight Strip Editor: {callsign}" for the selected aircraft: its flight strip as vStrips draws it, where it starts, and the strip changes its preset commands make over time. The window is separate from the editor; only one is open, it follows the aircraft you select, and it closes when the open copy closes or another copy opens, and when the editor closes.
+
+Every change is written to the aircraft's preset commands at once as one undo step.
+
+- **Starts in [bay] rack [n]** sets where the strip is when the aircraft spawns: **YAAT default** (the window says where that is, such as the first Ground bay for a tower student) or a bay the student position can use, with its rack. An arrival's strip prints to the arrival printer, so its row is read-only. Without a downloaded ARTCC config or a student position the bay pickers are disabled; set the student position on the General tab.
+- **Showing the strip at T+** is the time after spawn the strip is drawn at (typed as in the preset list's T+ column), with **-15 s** and **+15 s**, and where the strip is then ("In OAK / Ground 1, rack 1", "Strip deleted").
+- **The strip**: the blue-outlined boxes (8A, 8B and 10 to 18) are the controller annotation boxes. Type in one and press Enter or Tab to record the text at the time shown; Escape cancels. While the strip is not in a bay at the time shown (still in the printer, waiting for the takeoff roll, or deleted) the boxes cannot be typed in, and hovering over one says why. A "?" shows as a check mark, and commas and semicolons are removed because they split commands.
+
+  The printed boxes come from the flight plan; the beacon, CID and times are filled in by YAAT when the session runs, so they show as `####`, `###` and `P----`. Hover over a box for what it holds.
+- **Strip timeline** lists the strip moves, annotations, offsets and deletes in time order: edit a T+ to move a change, **Show** to draw the strip at that time, **Delete** to remove it. The change at the time shown is highlighted.
+- **Move to [bay] rack [n] slot [n]** with **+ Move** adds a move at the time shown (slot 1 is the top; 0 or blank appends), **+ Offset** offsets the strip and **+ Delete strip** removes it.
+- Strip commands written another way (with a condition, inside a compound command, or for a half-strip) are counted in one line and edited in **Preset commands**.
+- **Checks** lists this aircraft's strip findings, the same ones shown beside its preset commands.
+
+Removing an aircraft removes it from the strip placements too, in the same undo step; a duplicated aircraft starts with no placement.
+
 ### N-number finder
 
 **Tools > N-number finder...** opens "N-number finder - {scenario}" over the open copy: a list of US-registered aircraft whose owner's ZIP code is near the scenario's primary airport, to give an aircraft a real callsign and type. Each row shows the N-number, the type, the make and model, **Registered near** (the owner's city and state) and **Distance (NM)** from the primary airport, nearest first. The window is separate from the editor and stays open while you keep editing; only one is open at a time, and it closes when the open copy closes or another copy opens, and when the editor closes. A scenario with no primary airport shows "The scenario has no primary airport."

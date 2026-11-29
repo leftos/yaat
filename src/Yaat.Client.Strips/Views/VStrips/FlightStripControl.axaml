@@ -68,6 +68,27 @@
     <Style Selector="TextBox.annotation:pointerover">
       <Setter Property="Foreground" Value="{StaticResource StripPrintedBrush}" />
     </Style>
+    <!-- Editor mode (FlightStripControl.IsAuthoring): the boxes an author types in keep a pencil-blue outline in every
+             state, after the flat styles above so it wins over them; placeholders the session fills in later are muted. -->
+    <Style Selector="TextBox.annotation.editable /template/ Border#PART_BorderElement">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="#1F3FA0" />
+    </Style>
+    <Style Selector="TextBox.annotation.editable:pointerover /template/ Border#PART_BorderElement">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="#1F3FA0" />
+    </Style>
+    <Style Selector="TextBox.annotation.editable:focus /template/ Border#PART_BorderElement">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="#1F3FA0" />
+    </Style>
+    <Style Selector="TextBox.annotation.editable:focus-within /template/ Border#PART_BorderElement">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="#1F3FA0" />
+    </Style>
+    <Style Selector="TextBlock.placeholder">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
     <!-- 3×3 grid cells center their text per CRC. -->
     <Style Selector="TextBox.annotation.grid">
       <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -247,6 +268,7 @@
           <Grid ColumnDefinitions="Auto,*">
             <TextBlock
               Grid.Column="0"
+              x:Name="CidText"
               Text="{Binding Cid}"
               FontFamily="{StaticResource MonoFont}"
               FontSize="13"
@@ -262,6 +284,7 @@
                      already comes out of the VM with the "P" prefix. -->
         <Border Grid.Row="0" Grid.Column="1" BorderBrush="{StaticResource StripBorderBrush}" BorderThickness="0,0,1,0" Padding="4,0">
           <TextBlock
+            x:Name="BeaconText"
             Text="{Binding BeaconCode}"
             FontFamily="{StaticResource MonoFont}"
             FontSize="13"
@@ -272,6 +295,7 @@
         </Border>
         <Border Grid.Row="1" Grid.Column="1" BorderBrush="{StaticResource StripBorderBrush}" BorderThickness="0,0,1,0" Padding="4,0">
           <TextBlock
+            x:Name="PropDepText"
             Text="{Binding PropDep}"
             FontFamily="{StaticResource MonoFont}"
             FontSize="13"
@@ -297,6 +321,7 @@
             <TextBlock
               Canvas.Left="0"
               Canvas.Top="3"
+              x:Name="ReqAltitudeText"
               Text="{Binding ReqAltitude}"
               FontFamily="{StaticResource MonoFont}"
               FontSize="13"
@@ -316,6 +341,7 @@
                      dispatch in VStripsView / FlightStripControl. -->
         <Border Grid.Row="0" Grid.Column="2" BorderBrush="{StaticResource StripBorderBrush}" BorderThickness="0,0,1,0" Padding="4,0">
           <TextBlock
+            x:Name="Field8Text"
             Text="{Binding Field8A}"
             FontFamily="{StaticResource MonoFont}"
             FontSize="13"

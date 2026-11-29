@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
 using Yaat.Client.Services;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Scenarios;
 
 namespace Yaat.Client.ViewModels.Authoring;
@@ -153,6 +154,7 @@ public sealed partial class ScenarioAircraftViewModel : ObservableObject
         }
 
         string firstId = _session.Document.Scenario.Aircraft[indices[0]].Id;
+        string[] removedIds = [.. indices.Select(i => _session.Document.Scenario.Aircraft[i].Id)];
         string description = (indices.Length == 1) ? "Remove aircraft" : $"Remove {indices.Length} aircraft";
         Apply(
             description,
@@ -161,6 +163,12 @@ public sealed partial class ScenarioAircraftViewModel : ObservableObject
                 for (int k = indices.Length - 1; k >= 0; k--)
                 {
                     s.Aircraft.RemoveAt(indices[k]);
+                }
+
+                // A removed aircraft's spawn placement goes with it, in the same undo step.
+                foreach (string removed in removedIds)
+                {
+                    StripSpawnPlacement.Prune(s, removed);
                 }
             },
             firstId,

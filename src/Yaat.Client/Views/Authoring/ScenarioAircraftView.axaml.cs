@@ -74,6 +74,12 @@ public partial class ScenarioAircraftView : UserControl
     public event EventHandler? ApplyRouteRequested;
 
     /// <summary>
+    /// Raised when the detail panel's Flight Strip Editor… button is clicked, for the window to open the editor on the shown
+    /// aircraft.
+    /// </summary>
+    public event EventHandler? FlightStripEditorRequested;
+
+    /// <summary>
     /// Gets or sets a value indicating whether only the selected aircraft's detail panel shows: the toolbar (Add, Duplicate,
     /// Remove), Apply Route… and the grid are hidden, as the merge window's MERGED AIRCRAFT strip hosts the view. Off by default.
     /// </summary>
@@ -93,6 +99,7 @@ public partial class ScenarioAircraftView : UserControl
             AircraftToolbar.IsVisible = full;
             AircraftGrid.IsVisible = full;
             ApplyRouteButton.IsVisible = full;
+            FlightStripEditorButton.IsVisible = full;
             DetailPanel.BorderThickness = full ? _detailBorder : default;
             if (full)
             {
@@ -167,6 +174,9 @@ public partial class ScenarioAircraftView : UserControl
 
     // Apply Route…: the window hosting the view opens Apply Route on the shown (the selected) aircraft.
     private void OnApplyRouteClick(object? sender, RoutedEventArgs e) => ApplyRouteRequested?.Invoke(this, EventArgs.Empty);
+
+    // Flight Strip Editor…: the window hosting the view opens the editor on the shown (the selected) aircraft.
+    private void OnFlightStripEditorClick(object? sender, RoutedEventArgs e) => FlightStripEditorRequested?.Invoke(this, EventArgs.Empty);
 
     // Pick on map: opens the parking picker on the aircraft's airport and writes the picked stand as one parking edit;
     // a cancelled pick, or one with no map, changes nothing.

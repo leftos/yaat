@@ -303,7 +303,7 @@
             Text="{Binding CruiseSpeedError}"
             IsVisible="{Binding CruiseSpeedError, Converter={x:Static ObjectConverters.IsNotNull}}"
           />
-          <Grid ColumnDefinitions="*,Auto,Auto">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto">
             <TextBlock Classes="lbl" VerticalAlignment="Bottom" Text="Route" />
             <Button x:Name="FindRouteButton" Grid.Column="1" Margin="0,6,0,2" Padding="8,2">
               <StackPanel Orientation="Horizontal" Spacing="4">
@@ -332,6 +332,16 @@
               Content="Apply Route…"
               ToolTip.Tip="Stamp a library or found route and a profile onto this aircraft"
               Click="OnApplyRouteClick"
+            />
+            <Button
+              x:Name="FlightStripEditorButton"
+              Grid.Column="3"
+              Margin="4,6,0,2"
+              Padding="8,2"
+              Content="Flight Strip Editor…"
+              ToolTip.Tip="Edit this aircraft's flight strip: spawn bay, annotation boxes and strip moves over time"
+              IsEnabled="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}"
+              Click="OnFlightStripEditorClick"
             />
           </Grid>
           <TextBox x:Name="RouteBox" TextWrapping="Wrap" Text="{Binding FlightPlanRoute}" Tag="{Binding CommitFlightPlanRouteCommand}" />

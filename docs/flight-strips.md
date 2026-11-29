@@ -817,6 +817,40 @@ The YAATEdit strip editor's model lives in `src/Yaat.Sim/Authoring/Strips/` (UI-
 
 **Preconditions and checks.** `StripPreconditions` holds the refusals the strip handlers and the editor share (`MustBeInBay`, `ResolveMoveDestination`, `ResolveBay`, `RackOutOfRange`, `LineCapError`), so the editor's wording is the handler's. `StripChecks.Check(scenario, aircraft, inputs)` replays an aircraft's owned steps in time order over where its strip starts (the `StripSpawnTarget`), moving the strip as a move or a delete would, and judges each step by those preconditions: a step on a strip that is absent, a bay or rack the student cannot reach and an over-long half-strip are errors. Notes: an arrival's steps warn that its strip prints only when the aircraft is close (`ArrivalPrintText`), a spawn placement on an arrival and an arrival whose facility has arrival strips off warn, and a step before an approach student's takeoff roll warns (an error at time 0 or earlier; `TakeoffRollText`). Not checked: a full-strip step of pattern traffic that names its `ARRIVAL_` strip ("Not checked: pattern traffic also gets an arrival strip"), and every step when no ARTCC config is loaded or the scenario names no student position the config resolves (`NoConfigText`, `NoStudentText`). An aircraft with no strip step and no spawn placement gets no finding. `ScenarioEditChecks` runs it per aircraft (see [scenario-validation.md](scenario-validation.md)).
 
+**View at time.** `StripViewAtTime.Fold(owned, spawn, timeSeconds)` is the editor's strip at a view time, a pure function C3 reuses for half-strips: the owned steps at or before the time, in time order (ties in preset order, as the preset queue fires them), folded over the `StripSpawnTarget` the strip starts at.
+
+Each step applies as its handler would: a move or a delete needs a strip in a printer or a bay, and a move a destination the student position can target with a rack the bay has (`StripPreconditions.ResolveMoveDestination`, the precondition `StripChecks` judges the same move by, so `Fold` takes the `StripCheckInputs`), so a refused move leaves the strip where it was; an annotation or an offset needs a strip in a bay, a delete ends the strip so nothing after it applies, and each offset toggles.
+
+It returns a `StripView`: the `StripViewLocation` (`None`, `Printer`, `Bay`, `Pending`, `Deleted`), the bay, rack and slot, the offset, each box's text (a `?` shown as a check mark, as the engine prints it) and the editor's `Description` ("In OAK / Ground 1, rack 1", "In the departure printer", "Strip deleted", "No strip").
+
+### Flight Strip Editor window
+
+The Scenario Editor's **Flight Strip Editor...** button on the Aircraft tab opens `FlightStripEditorWindow` over `FlightStripEditorViewModel` for the selected aircraft (one window per open copy; it follows the selection, re-reads after every edit, undo and redo, and closes with the copy and the editor).
+
+Top to bottom: the header (strip kind and student position), the spawn row, the view time with -15 s and +15 s, the location text, the strip, the timeline, the Add move row, a line counting strip commands it does not show, and the strip checks.
+
+- **The strip** is `FlightStripControl` at 1x with `IsAuthoring` on. Its printed boxes come from the engine's own strip code (`ScenarioLoader.CreateBaseState`, then `StripMutations.BuildDepartureStripFields` or `BuildArrivalStripFields` with no clock); the view adds the placeholders `###` (CID), `####` (beacon), `P----` (proposed time; `----` for an arrival's ETA) and "(no flight plan)", which the control mutes. Annotation boxes come from the fold.
+- **A box typed in** (Enter, Tab or focus loss; Escape cancels) updates the box's last `Annotate` step at exactly the view time (the one the fold shows), else adds one; the typed text is compared after `StripCommandText.CleanText`, so text the write would drop changes nothing.
+
+  While the strip is not in a bay at the view time (in a printer, waiting for the takeoff roll, deleted) the boxes are read-only with the tooltip "The strip is not in a bay at this time" (`FlightStripControl.AnnotationLockText`).
+
+  Every change writes `StripPresets.Write` as one undo step, and only when the owned steps differ by content from what `Read` returned (`StripStep` compares its `Lines` by reference, so they are compared apart), so a commit that changes nothing never respells a hand-typed preset.
+
+  A step `StripCommandText.TryFormat` refuses writes nothing: the reason shows in the error line of what was edited (the box, the row's T+ or the move row) and the strip redraws, so no box keeps text that was not written; a write clears the errors.
+- **The spawn row** offers YAAT's default (`StripSpawnDefault`'s text when no entry exists) and the bays the student position can target (`StripPreconditions.CommandTargetableBays`, another facility's bay marked "(other facility)"), with a 1-based rack; a pick is `StripSpawnPlacement.Set` or `Clear` as one undo step, and a refusal shows under the row. An arrival's row is read-only and says "Arrival strips print to the arrival printer".
+
+  With no ARTCC config or no student position the pickers are disabled with `StripChecks.NoConfigText` or `NoStudentText` and a hint to set the student position on the General tab.
+- **The timeline** lists the owned move, annotation, offset and delete steps (T+ parsed as the preset list's T+ column, `ScenarioFieldText.Time`; Show; Delete), the step at the view time highlighted. **Add move** writes a `Move` at the view time (slot 0 or blank appends); **+ Offset** and **+ Delete strip** write `Offset` and `Delete`.
+
+  External steps and owned half-strip steps are not rows: one line counts them ("{n} strip commands in other presets (edit them in Preset commands)", or "1 strip command in another preset (edit it in Preset commands)").
+- **The checks** are `StripChecks.Check` for the aircraft, with the Checks badge's severity marks.
+- An edit made here reloads the General tab's strip placement rows, which read the same `FlightStripConfigurations`; **Remove aircraft** prunes the removed aircraft's placement (`StripSpawnPlacement.Prune`) in the same undo step, and **Duplicate** copies no placement.
+
+**Hosting the strip control.** `FlightStripControl` commits its edited cells to the nearest ancestor implementing `IFlightStripHost` (`CommitAnnotation`, `CommitHalfStripCells`, `CommitSeparatorLabel`); outside one, a commit does nothing. `VStripsView` implements it by sending `AN`, `HSA` and `SEPE` through `VStripsViewModel`; `FlightStripEditorWindow` implements it by writing the box as a strip step.
+
+`IsAuthoring` is the editor mode: the annotation boxes carry a pencil-blue outline and a tooltip, printed boxes 4 to 8 a tooltip, placeholders are muted, and half-strip and separator cells are read-only and never commit.
+
+
 ## CRC protocol integration
 
 The server ships strip state to CRC clients on the **FlightStrips**
@@ -1082,7 +1116,8 @@ Views/Find/
 Views/VStrips/
   VStripsView.axaml(.cs)        # Embedded vStrips UserControl. Pointer-capture strip drag (no OS DnD): display-rate ghost + animated drop-preview gap with index hysteresis, Esc cancel, wheel scroll + edge autoscroll mid-drag, drop-settle animation. Also hosts the FindBar overlay (Ctrl+F, scoped to the shown bay), sticky-bottom rack scroll, the "Auto-sort this rack" menu item and the pinned top "auto-sort on" rack banner (PinAutoSortBanners).
   StickyScroll.cs               # Pure decision for the racks ScrollViewer sticky-bottom behavior — re-pin to bottom when content grows while the user was already at the bottom. Unit-tested.
-  FlightStripControl.axaml(.cs) # Custom control rendering CRC-matching strip visuals (cream cells, barcode, handwriting, offset, disconnected ✗, selection ring, cyan find-match highlight)
+  FlightStripControl.axaml(.cs) # Custom control rendering CRC-matching strip visuals (cream cells, barcode, handwriting, offset, disconnected ✗, selection ring, cyan find-match highlight); commits edited cells to its IFlightStripHost ancestor; IsAuthoring is the Flight Strip Editor mode
+  IFlightStripHost.cs           # What FlightStripControl commits annotations, half-strip cells and separator labels to; VStripsView and the Scenario Editor's FlightStripEditorWindow implement it
   InlineTextEditPopup.axaml(.cs) # Shared popup editor for annotations, half-strip lines, separator labels
 
 Resources/Fonts/                # JetBrainsMono-Regular.ttf, JetBrainsMono-Bold.ttf, JetBrainsMono-Italic.ttf, JetBrainsMono-BoldItalic.ttf, OFL.txt — embedded for cross-platform monospace consistency (Inter doesn't column-align); italic variants are needed so annotation cells (FontStyle=Italic + FontWeight=Bold) render real bold on WASM where Segoe Script / Lucida Handwriting aren't available
@@ -1152,6 +1187,7 @@ Authoring/Strips/StripBox.cs            # StripBox: the closed set of annotation
 Authoring/Strips/StripCommandText.cs    # TryFormat writes a step as its one preset command; IsArrival / ArrivalStripId decide the arrival forms by the engine's own rule; MaxHalfStripUserLines
 Authoring/Strips/StripPresets.cs        # Read → owned and external steps of an aircraft's presets; Write → the new preset list, owned block replaced and everything else kept
 Authoring/Strips/StripSpawnPlacement.cs # Set / Get / Clear / Prune: an aircraft's spawn bay in Scenario.FlightStripConfigurations
+Authoring/Strips/StripViewAtTime.cs     # The strip editor's view at a time: owned steps folded over the spawn target (StripView, StripViewLocation)
 Authoring/Strips/StripCheckInputs.cs    # StripCheckInputs: ARTCC config, student callsign and position type, primary airport; From(SimScenarioState) for the engine, From(Scenario, ArtccConfigRoot?) for the editor
 Authoring/Strips/StripSpawnDefault.cs   # Resolve → the StripSpawnTarget of an aircraft (configured bay, else the default by student position type; arrival printer for an arrival); IsDepartureStripAircraft / IsDepartureScenarioAircraft; IsArrivalPrintDue; DefaultText; shared by the engine's print paths and the editor
 Authoring/Strips/StripSpawnTarget.cs    # StripSpawnTarget: Kind, Bay, Rack, FacilityId, ShowDestination, IsConfigured; Destination is the editor's wording; None

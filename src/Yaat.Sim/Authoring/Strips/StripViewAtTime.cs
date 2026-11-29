@@ -1,0 +1,217 @@
+using System.Globalization;
+using Microsoft.Extensions.Logging;
+using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Vnas;
+
+namespace Yaat.Sim.Authoring.Strips;
+
+/// <summary>Where an aircraft's full strip is at a view time.</summary>
+public enum StripViewLocation
+{
+    /// <summary>The session gives the aircraft no strip.</summary>
+    None,
+
+    /// <summary>In the departure or arrival printer.</summary>
+    Printer,
+
+    /// <summary>In a bay's rack.</summary>
+    Bay,
+
+    /// <summary>Not printed yet: the approach student's strip appears at the takeoff roll.</summary>
+    Pending,
+
+    /// <summary>Removed by a STRIPD step.</summary>
+    Deleted,
+}
+
+/// <summary>An aircraft's full strip as its owned steps leave it at a view time.</summary>
+/// <param name="Location">Where the strip is.</param>
+/// <param name="FacilityId">The bay's facility, for a strip in a bay.</param>
+/// <param name="BayName">The bay's name, for a strip in or pending into a bay.</param>
+/// <param name="Rack">The 1-based rack, for a strip in a bay.</param>
+/// <param name="Slot">The 1-based slot a move named, or null.</param>
+/// <param name="IsOffset">True when the strip is offset.</param>
+/// <param name="Boxes">The annotation boxes' text by canonical box (<see cref="StripBox.Canonical"/>), a '?' shown as a check mark.</param>
+/// <param name="Description">Where the strip is, as the editor says it: "In OAK / Ground 1, rack 1", "Strip deleted", ….</param>
+public sealed record StripView(
+    StripViewLocation Location,
+    string? FacilityId,
+    string? BayName,
+    int? Rack,
+    int? Slot,
+    bool IsOffset,
+    IReadOnlyDictionary<string, string> Boxes,
+    string Description
+)
+{
+    /// <summary>The box's text; empty when the box is blank.</summary>
+    /// <param name="box">The box.</param>
+    /// <returns>The text.</returns>
+    public string BoxText(StripBox box)
+    {
+        ArgumentNullException.ThrowIfNull(box);
+        return Boxes.TryGetValue(box.Canonical, out string? text) ? text : "";
+    }
+}
+
+/// <summary>
+/// The strip editor's view at a time, a pure fold: an aircraft's owned strip steps at or before the time, in time order
+/// (ties in preset order, as the preset queue fires them), over where the strip starts (<see cref="StripSpawnDefault"/>).
+/// A step applies as its handler would: a move or a delete needs a strip in a printer or a bay, and a move a destination
+/// the student position can target with a rack the bay has (<see cref="StripPreconditions.ResolveMoveDestination"/>, the
+/// precondition <see cref="StripChecks"/> judges the same move by), so a refused move leaves the strip where it was; an
+/// annotation or an offset needs a strip in a bay; a delete ends the strip, so nothing after it applies; each offset
+/// toggles. Half-strip steps do not touch the full strip.
+/// </summary>
+public static class StripViewAtTime
+{
+    private static readonly ILogger Log = SimLog.CreateLogger("StripViewAtTime");
+
+    /// <summary>The strip at a view time.</summary>
+    /// <param name="owned">The aircraft's owned steps (<see cref="StripPresets.Read"/>).</param>
+    /// <param name="spawn">Where the strip starts.</param>
+    /// <param name="inputs">The session's strip inputs, which judge a move's destination.</param>
+    /// <param name="timeSeconds">The view time, in seconds after spawn.</param>
+    /// <returns>The strip as the steps leave it.</returns>
+    public static StripView Fold(IReadOnlyList<StripStep> owned, StripSpawnTarget spawn, StripCheckInputs inputs, int timeSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(owned);
+        ArgumentNullException.ThrowIfNull(spawn);
+        ArgumentNullException.ThrowIfNull(inputs);
+        var state = new State(spawn, inputs);
+        foreach (StripStep step in owned.Where(s => s.TimeOffsetSeconds <= timeSeconds).OrderBy(s => s.TimeOffsetSeconds))
+        {
+            state.Apply(step);
+        }
+
+        StripView view = state.ToView();
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("Strip view at {Time}s over {Steps} steps: {Description}", timeSeconds, owned.Count, view.Description);
+        }
+
+        return view;
+    }
+
+    // The strip as the fold moves it.
+    private sealed class State
+    {
+        private readonly Dictionary<string, string> _boxes = new(StringComparer.OrdinalIgnoreCase);
+        private readonly string _printer;
+        private readonly StripCheckInputs _inputs;
+        private StripViewLocation _location;
+        private string? _facilityId;
+        private string? _bayName;
+        private int? _rack;
+        private int? _slot;
+        private bool _isOffset;
+
+        public State(StripSpawnTarget spawn, StripCheckInputs inputs)
+        {
+            _inputs = inputs;
+            _printer = (spawn.Kind == StripSpawnTargetKind.ArrivalPrinter) ? "the arrival printer" : "the departure printer";
+            _location = spawn.Kind switch
+            {
+                StripSpawnTargetKind.Bay => StripViewLocation.Bay,
+                StripSpawnTargetKind.DeparturePrinter or StripSpawnTargetKind.ArrivalPrinter => StripViewLocation.Printer,
+                StripSpawnTargetKind.TakeoffRollBay => StripViewLocation.Pending,
+                _ => StripViewLocation.None,
+            };
+            _facilityId = (_location == StripViewLocation.Bay) ? spawn.FacilityId : null;
+            _bayName = spawn.Bay?.Bay.Name;
+            _rack = (_location == StripViewLocation.Bay) ? spawn.Rack + 1 : null;
+        }
+
+        private bool Exists => _location is StripViewLocation.Printer or StripViewLocation.Bay;
+
+        public void Apply(StripStep step)
+        {
+            switch (step.Kind)
+            {
+                case StripStepKind.Move when Exists:
+                    Move(step);
+                    break;
+                case StripStepKind.Annotate when _location == StripViewLocation.Bay:
+                    Annotate(step);
+                    break;
+                case StripStepKind.Offset when _location == StripViewLocation.Bay:
+                    _isOffset = !_isOffset;
+                    break;
+                case StripStepKind.Delete when Exists:
+                    _location = StripViewLocation.Deleted;
+                    break;
+            }
+        }
+
+        public StripView ToView() =>
+            new(_location, _facilityId, _bayName, _rack, _slot, _isOffset, new Dictionary<string, string>(_boxes), Describe());
+
+        // A move the handler accepts lands in the bay it resolves to, named as the configuration names it; a refused one
+        // leaves the strip where it was.
+        private void Move(StripStep step)
+        {
+            if (Destination(step) is not { } destination)
+            {
+                return;
+            }
+
+            (_location, _facilityId, _bayName, _rack, _slot) = (
+                StripViewLocation.Bay,
+                destination.FacilityId,
+                destination.Bay.Name,
+                destination.Rack + 1,
+                step.Slot
+            );
+        }
+
+        // The move's destination as the STRIP handler resolves it from the command the step writes; null when refused.
+        private (StripBayConfig Bay, string? FacilityId, int Rack)? Destination(StripStep step)
+        {
+            if (!StripCommandText.TryFormat(step, null, out string? command, out _))
+            {
+                return null;
+            }
+
+            ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(command, null, ctx: FixResolutionContext.None);
+            if (parsed.Value?.Blocks.FirstOrDefault()?.Commands.FirstOrDefault() is not StripMoveCommand move)
+            {
+                return null;
+            }
+
+            (StripBayConfig? bay, string? facilityId, int rack, _, string? error) = StripPreconditions.ResolveMoveDestination(
+                _inputs.Config,
+                _inputs.StudentCallsign,
+                move.Tokens
+            );
+            return ((error is null) && (bay is not null)) ? (bay, facilityId, rack) : null;
+        }
+
+        private void Annotate(StripStep step)
+        {
+            if (step.Box is not { } box)
+            {
+                return;
+            }
+
+            if (string.IsNullOrEmpty(step.Text))
+            {
+                _boxes.Remove(box.Canonical);
+            }
+            else
+            {
+                _boxes[box.Canonical] = step.Text.Replace('?', '\u2713');
+            }
+        }
+
+        private string Describe() =>
+            _location switch
+            {
+                StripViewLocation.Bay => string.Create(CultureInfo.InvariantCulture, $"In {_facilityId} / {_bayName}, rack {_rack}")
+                    + ((_slot is { } slot) ? string.Create(CultureInfo.InvariantCulture, $", slot {slot}") : ""),
+                StripViewLocation.Printer => $"In {_printer}",
+                StripViewLocation.Pending => $"Not printed yet: it appears in the {_bayName} bay at the takeoff roll",
+                StripViewLocation.Deleted => "Strip deleted",
+                _ => "No strip",
+            };
+    }
+}

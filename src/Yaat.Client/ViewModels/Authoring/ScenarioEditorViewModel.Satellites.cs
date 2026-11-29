@@ -24,6 +24,8 @@ public sealed partial class ScenarioEditorViewModel
 
     private NNumberFinderViewModel? _nNumberFinder;
 
+    private FlightStripEditorViewModel? _flightStripEditor;
+
     /// <summary>Raised when the open copy closes or changes, so the window closes the satellite windows over it.</summary>
     public event EventHandler? SatellitesClosing;
 
@@ -111,6 +113,42 @@ public sealed partial class ScenarioEditorViewModel
         if (ReferenceEquals(_nNumberFinder, finder))
         {
             _nNumberFinder = null;
+        }
+    }
+
+    /// <summary>
+    /// Creates the Flight Strip Editor over the open copy's selected aircraft and keeps it as the current one, which each
+    /// edit refreshes; each of its changes is one undo step the Aircraft tab and the General tab's strip placements show.
+    /// </summary>
+    /// <returns>The editor, which the caller disposes; null when no copy is open.</returns>
+    public FlightStripEditorViewModel? CreateFlightStripEditor()
+    {
+        if (Session is not { } session)
+        {
+            return null;
+        }
+
+        var context = new FlightStripEditorContext
+        {
+            Session = session,
+            Apply = (description, change) => ApplyStripEdit(session, description, change),
+            Selected = () => Aircraft?.SelectedForStamp(),
+            SelectionSource = Aircraft,
+            Config = () => General?.CheckedArtccConfig,
+            NewId = () => ScenarioIdGenerator.Create(_services.Clock.GetUtcNow(), _services.Random),
+        };
+        var editor = new FlightStripEditorViewModel(context);
+        _flightStripEditor = editor;
+        return editor;
+    }
+
+    /// <summary>Stops refreshing a Flight Strip Editor whose window closed; one that is no longer the current one is ignored.</summary>
+    /// <param name="editor">The editor whose window closed.</param>
+    public void ReleaseFlightStripEditor(FlightStripEditorViewModel editor)
+    {
+        if (ReferenceEquals(_flightStripEditor, editor))
+        {
+            _flightStripEditor = null;
         }
     }
 
@@ -364,11 +402,24 @@ public sealed partial class ScenarioEditorViewModel
         return true;
     }
 
+    // A Flight Strip Editor edit: the General tab's strip placement rows read the same configurations, so they reload too.
+    private bool ApplyStripEdit(ScenarioEditSession session, string description, Action<Scenario> change)
+    {
+        if (!ApplyToSession(session, description, change))
+        {
+            return false;
+        }
+
+        General?.Reload();
+        return true;
+    }
+
     private void RefreshSatellites()
     {
         _spawnPlanner?.Refresh();
         _metrics?.Refresh();
         _nNumberFinder?.Refresh();
+        _flightStripEditor?.Refresh();
     }
 
     private void CloseSatellites() => SatellitesClosing?.Invoke(this, EventArgs.Empty);

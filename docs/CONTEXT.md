@@ -1553,6 +1553,16 @@ A preset of a scenario aircraft whose whole command is one unconditional strip c
 **Rack**:
 One column of strips in a bay, numbered from 1 in commands and from 0 in the engine; index 0 is its visual bottom and the newest strip stacks on top.
 
+**Spawn bay**:
+The bay and rack a scenario aircraft's departure strip is in when it spawns, held only in the scenario's `flightStripConfigurations` entry that names the aircraft; with none, YAAT's default placement for the student position applies, and an arrival never has one.
+_Avoid_: spawn placement in a sidecar (the configurations are its one home)
+
+**Strip timeline**:
+The Flight Strip Editor's list of an aircraft's owned move, annotation, offset and delete steps in time order, each a preset command at its T+.
+
+**View at time**:
+The Flight Strip Editor's strip at a time after spawn: the owned steps at or before it folded over where the strip starts (`StripViewAtTime.Fold`); a box typed in records its step at that time.
+
 ## vTDLS
 
 **Highlight** (vTDLS):

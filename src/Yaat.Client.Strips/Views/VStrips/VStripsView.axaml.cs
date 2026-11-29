@@ -21,7 +21,7 @@ namespace Yaat.Client.Views.VStrips;
 /// Every user action funnels through <see cref="VStripsViewModel"/> helpers
 /// which emit canonical commands — the view never mutates strip state directly.
 /// </summary>
-public partial class VStripsView : UserControl
+public partial class VStripsView : UserControl, IFlightStripHost
 {
     private static readonly ILogger Log = SimLog.CreateLogger("VStripsView");
 
@@ -132,6 +132,33 @@ public partial class VStripsView : UserControl
     // edge before the preview index flips — keeps the gap from
     // flickering under hand tremor at band boundaries.
     private const double DropIndexHysteresis = 6.0;
+
+    /// <inheritdoc/>
+    void IFlightStripHost.CommitAnnotation(StripItemViewModel strip, string box, string? text)
+    {
+        if (DataContext is VStripsViewModel vm)
+        {
+            _ = vm.AnnotateAsync(strip, box, text);
+        }
+    }
+
+    /// <inheritdoc/>
+    void IFlightStripHost.CommitHalfStripCells(StripItemViewModel strip, IReadOnlyList<string> cells)
+    {
+        if (DataContext is VStripsViewModel vm)
+        {
+            _ = vm.AmendHalfStripAsync(strip, cells);
+        }
+    }
+
+    /// <inheritdoc/>
+    void IFlightStripHost.CommitSeparatorLabel(StripItemViewModel strip, string label)
+    {
+        if (DataContext is VStripsViewModel vm)
+        {
+            _ = vm.EditSeparatorLabelAsync(strip, label);
+        }
+    }
 
     public VStripsView()
     {

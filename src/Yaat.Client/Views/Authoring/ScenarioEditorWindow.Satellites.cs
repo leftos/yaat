@@ -32,6 +32,8 @@ public partial class ScenarioEditorWindow
 
     private NNumberFinderWindow? _nNumberFinderWindow;
 
+    private FlightStripEditorWindow? _flightStripEditorWindow;
+
     private NNumberStoreCache? _nNumberCache;
 
     // Set while Apply Route is open, so a second request does nothing.
@@ -59,6 +61,7 @@ public partial class ScenarioEditorWindow
         Browser.PropertyChanged += OnFixupBrowserChanged;
         RpoSheetMenuItem.Bind(IsEnabledProperty, CompiledBinding.Create<ScenarioBrowserViewModel, bool>(vm => vm.HasArtcc, source: Browser));
         AircraftView.ApplyRouteRequested += OnApplyRouteRequested;
+        AircraftView.FlightStripEditorRequested += OnFlightStripEditorRequested;
         Editor.SatellitesClosing += OnSatellitesClosing;
     }
 
@@ -76,6 +79,7 @@ public partial class ScenarioEditorWindow
         Browser.PropertyChanged -= OnSearchBrowserChanged;
         Browser.PropertyChanged -= OnFixupBrowserChanged;
         AircraftView.ApplyRouteRequested -= OnApplyRouteRequested;
+        AircraftView.FlightStripEditorRequested -= OnFlightStripEditorRequested;
         Editor.SatellitesClosing -= OnSatellitesClosing;
         CloseSatellites();
         // ARTCC-scoped, so not among the satellites the open copy closes; they close with the editor only.
@@ -206,6 +210,51 @@ public partial class ScenarioEditorWindow
         window.Closed += OnRouteComposerClosed;
         _routeComposerWindow = window;
         window.Show(this);
+    }
+
+    private void OnFlightStripEditorRequested(object? sender, EventArgs e) => OpenFlightStripEditor();
+
+    // The Flight Strip Editor over the selected aircraft, once a field still being typed in is committed; one window, a
+    // second request brings it forward.
+    private void OpenFlightStripEditor()
+    {
+        if (_flightStripEditorWindow is { } open)
+        {
+            open.RestoreAndActivate();
+            return;
+        }
+
+        GeneralView.CommitFocusedField();
+        AircraftView.CommitFocusedField();
+        if (Editor.CreateFlightStripEditor() is not { } strips)
+        {
+            return;
+        }
+
+        var window = FlightStripEditorWindow.Create(strips, _preferences);
+        window.Closed += OnFlightStripEditorClosed;
+        _flightStripEditorWindow = window;
+        window.Show(this);
+    }
+
+    // The window disposed its editor; the editor stops refreshing it.
+    private void OnFlightStripEditorClosed(object? sender, EventArgs e)
+    {
+        if (sender is not FlightStripEditorWindow window)
+        {
+            return;
+        }
+
+        window.Closed -= OnFlightStripEditorClosed;
+        if (window.DataContext is FlightStripEditorViewModel strips)
+        {
+            Editor.ReleaseFlightStripEditor(strips);
+        }
+
+        if (ReferenceEquals(window, _flightStripEditorWindow))
+        {
+            _flightStripEditorWindow = null;
+        }
     }
 
     private async void OnApplyRouteClick(object? sender, RoutedEventArgs e) => await OpenApplyRouteAsync();
@@ -431,5 +480,6 @@ public partial class ScenarioEditorWindow
         _metricsWindow?.Close();
         _routeComposerWindow?.Close();
         _nNumberFinderWindow?.Close();
+        _flightStripEditorWindow?.Close();
     }
 }

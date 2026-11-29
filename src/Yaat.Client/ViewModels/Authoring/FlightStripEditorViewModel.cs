@@ -1,0 +1,706 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using Yaat.Client.Logging;
+using Yaat.Client.Services;
+using Yaat.Sim;
+using Yaat.Sim.Authoring;
+using Yaat.Sim.Authoring.Strips;
+using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Scenarios;
+using Yaat.Sim.Simulation.Strips;
+using StripItemType = Yaat.Client.Services.StripItemType;
+
+namespace Yaat.Client.ViewModels.Authoring;
+
+/// <summary>What the Flight Strip Editor works over: the open copy, its edit path, the selected aircraft and the ARTCC config.</summary>
+public sealed class FlightStripEditorContext
+{
+    /// <summary>Gets the open copy.</summary>
+    public required ScenarioEditSession Session { get; init; }
+
+    /// <summary>Gets the edit path: writes one change as one undo step with its description; false when nothing was recorded.</summary>
+    public required Func<string, Action<Scenario>, bool> Apply { get; init; }
+
+    /// <summary>Gets the selected aircraft as the document holds it, with its index; null with none selected.</summary>
+    public required Func<(int Index, ScenarioAircraft Aircraft)?> Selected { get; init; }
+
+    /// <summary>Gets what raises a change of its Selected property, so the editor follows the selection; may be null.</summary>
+    public INotifyPropertyChanged? SelectionSource { get; init; }
+
+    /// <summary>Gets the scenario ARTCC's configuration as the General tab loaded it; null until it has.</summary>
+    public required Func<ArtccConfigRoot?> Config { get; init; }
+
+    /// <summary>Gets the source of new preset and placement ids.</summary>
+    public required Func<string> NewId { get; init; }
+}
+
+/// <summary>A bay the spawn row or the Add move row offers; the spawn row's first option is YAAT's default (no bay).</summary>
+/// <param name="Label">What the picker shows.</param>
+/// <param name="FacilityId">The bay's facility; null for the default.</param>
+/// <param name="BayId">The bay's id; null for the default.</param>
+/// <param name="BayName">The bay's name; null for the default.</param>
+/// <param name="Racks">The bay's racks.</param>
+public sealed record FlightStripBayOption(string Label, string? FacilityId, string? BayId, string? BayName, int Racks)
+{
+    /// <summary>Gets a value indicating whether this is YAAT's default placement rather than a bay.</summary>
+    public bool IsDefault => BayId is null;
+
+    /// <inheritdoc/>
+    public override string ToString() => Label;
+}
+
+/// <summary>
+/// The Flight Strip Editor over the selected aircraft of the open copy: the full strip as vStrips draws it at a view
+/// time (printed fields from the engine's own strip code, the owned steps folded by <see cref="StripViewAtTime"/>), the
+/// spawn bay, the timeline of owned steps, Add move, and this aircraft's strip checks. Every change writes the aircraft's
+/// owned strip presets (or its spawn placement) at once as one undo step, and only when the steps differ by content from
+/// what was read, so an unchanged commit never respells a preset. It follows the selection and re-reads after every edit,
+/// undo and redo.
+/// </summary>
+public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisposable
+{
+    /// <summary>The spawn row's text for an arrival, whose strip never prints into a bay at spawn.</summary>
+    public const string ArrivalSpawnText = "Arrival strips print to the arrival printer";
+
+    /// <summary>The hint added to the no-config and no-student texts.</summary>
+    public const string StudentHintText = "Set the student position on the General tab.";
+
+    /// <summary>The spawn row's text when the student position can target no bay.</summary>
+    public const string NoBaysText = "No strip bays the student position can target.";
+
+    /// <summary>The annotation boxes' tooltip while the strip is not in a bay at the view time, when they are read-only.</summary>
+    public const string NotInBayText = "The strip is not in a bay at this time";
+
+    /// <summary>The timeline's text with no owned step.</summary>
+    public const string NoStepsText = "No strip changes yet. Type in a box or add a move.";
+
+    private const int Nudge = 15;
+
+    private static readonly ILogger Log = AppLog.CreateLogger<FlightStripEditorViewModel>();
+
+    private readonly FlightStripEditorContext _context;
+    private List<StripStep> _owned = [];
+    private string[] _printed = [];
+    private StripCheckInputs _inputs = new(null, "", null, null);
+    private StripSpawnTarget _spawn = StripSpawnTarget.None;
+    private string? _aircraftId;
+    private string _callsign = "";
+    private bool _isArrival;
+    private int _viewTime;
+
+    // A timeline row's refused write, shown on the row the redraw makes for the same step.
+    private (StripStep Step, string Error)? _rowError;
+    private bool _loading;
+
+    [ObservableProperty]
+    private bool _hasAircraft;
+
+    [ObservableProperty]
+    private string _title = "Flight Strip Editor";
+
+    [ObservableProperty]
+    private string _headerText = "";
+
+    [ObservableProperty]
+    private string _viewTimeText = "0:00";
+
+    [ObservableProperty]
+    private string? _viewTimeError;
+
+    [ObservableProperty]
+    private string _locationText = "";
+
+    [ObservableProperty]
+    private string? _boxError;
+
+    [ObservableProperty]
+    private string? _boxLockText;
+
+    [ObservableProperty]
+    private IReadOnlyList<FlightStripBayOption> _spawnOptions = [];
+
+    [ObservableProperty]
+    private FlightStripBayOption? _selectedSpawn;
+
+    [ObservableProperty]
+    private int _spawnRack = 1;
+
+    [ObservableProperty]
+    private int _spawnRackMax = 1;
+
+    [ObservableProperty]
+    private bool _canPickSpawn;
+
+    [ObservableProperty]
+    private string? _spawnNote;
+
+    [ObservableProperty]
+    private string? _spawnRefusal;
+
+    [ObservableProperty]
+    private IReadOnlyList<FlightStripBayOption> _moveOptions = [];
+
+    [ObservableProperty]
+    private FlightStripBayOption? _selectedMoveBay;
+
+    [ObservableProperty]
+    private int _moveRack = 1;
+
+    [ObservableProperty]
+    private int _moveRackMax = 1;
+
+    [ObservableProperty]
+    private string _moveSlotText = "";
+
+    [ObservableProperty]
+    private string? _moveError;
+
+    [ObservableProperty]
+    private bool _canPickBays;
+
+    [ObservableProperty]
+    private bool _hasNoSteps = true;
+
+    [ObservableProperty]
+    private string? _otherStepsText;
+
+    /// <summary>Initializes a new instance of the <see cref="FlightStripEditorViewModel"/> class on the selected aircraft.</summary>
+    /// <param name="context">The open copy, its edit path, the selection and the configuration.</param>
+    public FlightStripEditorViewModel(FlightStripEditorContext context)
+    {
+        _context = context ?? throw new ArgumentNullException(nameof(context));
+        _context.Session.DocumentReplaced += OnDocumentReplaced;
+        if (_context.SelectionSource is { } source)
+        {
+            source.PropertyChanged += OnSelectionSourceChanged;
+        }
+
+        Reload();
+    }
+
+    /// <summary>Gets the strip as drawn at the view time; one instance, updated in place.</summary>
+    public StripItemViewModel Strip { get; } = new(new StripItemDto("", null, false, StripItemType.DepartureStrip, false, []));
+
+    /// <summary>Gets the owned move, annotation, offset and delete steps, in time order.</summary>
+    public ObservableCollection<FlightStripStepRowViewModel> Steps { get; } = [];
+
+    /// <summary>Gets this aircraft's strip checks.</summary>
+    public ObservableCollection<FlightStripCheckRowViewModel> Checks { get; } = [];
+
+    /// <summary>Gets a value indicating whether the view model was disposed.</summary>
+    public bool IsDisposed { get; private set; }
+
+    /// <summary>Gets the view time in seconds after spawn.</summary>
+    public int ViewTime => _viewTime;
+
+    /// <summary>Re-reads the selected aircraft after an edit, an undo or a redo.</summary>
+    public void Refresh() => Reload();
+
+    /// <summary>Sets the view time from text as the preset list's T+ column reads it.</summary>
+    /// <param name="text">The time typed.</param>
+    /// <returns>Whether it parsed.</returns>
+    public bool CommitViewTime(string? text)
+    {
+        if (!ScenarioFieldText.Time.TryParse(text ?? "", out int seconds) || (seconds < 0))
+        {
+            ViewTimeError = ScenarioFieldText.Time.ErrorText;
+            return false;
+        }
+
+        ViewTimeError = null;
+        ShowAt(seconds);
+        return true;
+    }
+
+    /// <summary>
+    /// Commits an annotation box typed at the view time: updates the box's step at exactly the view time, else adds one;
+    /// nothing when the box already shows the text.
+    /// </summary>
+    /// <param name="box">The canonical box.</param>
+    /// <param name="text">The text; empty clears the box.</param>
+    public void CommitBox(string box, string? text)
+    {
+        if ((_aircraftId is null) || (StripBox.FromCanonical(box) is not { } stripBox))
+        {
+            return;
+        }
+
+        // Not in a bay, an annotation would be refused: the boxes are read-only, and a stray commit puts the box back.
+        if (BoxLockText is not null)
+        {
+            BoxError = null;
+            Redraw();
+            return;
+        }
+
+        // The control shows a typed '?' as a check mark; the preset keeps the '?' the engine swaps at apply time. Text the
+        // write would drop (a comma, a semicolon) changes nothing.
+        string typed = StripCommandText.CleanText((text ?? "").Replace('\u2713', '?'));
+        string shown = StripCommandText.CleanText(StripViewAtTime.Fold(_owned, _spawn, _inputs, _viewTime).BoxText(stripBox).Replace('\u2713', '?'));
+        if (string.Equals(typed, shown, StringComparison.Ordinal))
+        {
+            BoxError = null;
+            Redraw();
+            return;
+        }
+
+        var steps = new List<StripStep>(_owned);
+        // The last of the box's steps at the view time is the one the fold shows, so it is the one typed over.
+        int at = steps.FindLastIndex(s =>
+            (s.Kind == StripStepKind.Annotate) && ReferenceEquals(s.Box, stripBox) && (s.TimeOffsetSeconds == _viewTime)
+        );
+        var step = new StripStep(StripStepKind.Annotate, _viewTime, Box: stripBox, Text: (typed.Length == 0) ? null : typed);
+        if (at >= 0)
+        {
+            steps[at] = step with { PresetId = steps[at].PresetId };
+        }
+        else
+        {
+            steps.Add(step);
+        }
+
+        Write($"Edit strip {stripBox.Label}", steps, error => BoxError = error);
+    }
+
+    /// <summary>The boxes' read-only tooltip for where the strip is: null in a bay, <see cref="NotInBayText"/> anywhere else.</summary>
+    /// <param name="location">Where the strip is at the view time.</param>
+    /// <returns>The tooltip, or null when the boxes are editable.</returns>
+    public static string? BoxLockTextFor(StripViewLocation location) => (location == StripViewLocation.Bay) ? null : NotInBayText;
+
+    /// <summary>Sets the spawn bay and 1-based rack, or clears it for the default option, as one undo step.</summary>
+    /// <param name="option">The bay; null or the default option clears the placement.</param>
+    /// <param name="rack">The 1-based rack.</param>
+    public void SetSpawnBay(FlightStripBayOption? option, int rack)
+    {
+        if (_aircraftId is not { } id)
+        {
+            return;
+        }
+
+        string? refusal = null;
+        if (option is not { FacilityId: { } facility, BayId: { } bayId })
+        {
+            _context.Apply("Clear spawn bay", s => StripSpawnPlacement.Clear(s, id));
+        }
+        else
+        {
+            int rack0 = Math.Clamp(rack, 1, Math.Max(1, option.Racks)) - 1;
+            _context.Apply("Set spawn bay", s => refusal = StripSpawnPlacement.Set(s, id, facility, bayId, rack0, _context.NewId));
+        }
+
+        Reload();
+        SpawnRefusal = refusal;
+    }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        IsDisposed = true;
+        _context.Session.DocumentReplaced -= OnDocumentReplaced;
+        if (_context.SelectionSource is { } source)
+        {
+            source.PropertyChanged -= OnSelectionSourceChanged;
+        }
+    }
+
+    [RelayCommand]
+    private void ShowEarlier() => ShowAt(Math.Max(0, _viewTime - Nudge));
+
+    [RelayCommand]
+    private void ShowLater() => ShowAt(_viewTime + Nudge);
+
+    [RelayCommand]
+    private void AddMove()
+    {
+        if (SelectedMoveBay is not { IsDefault: false } bay)
+        {
+            MoveError = "Pick a bay.";
+            return;
+        }
+
+        int? slot = null;
+        string slotText = MoveSlotText.Trim();
+        if (slotText.Length > 0)
+        {
+            if (!int.TryParse(slotText, System.Globalization.CultureInfo.InvariantCulture, out int typed) || (typed < 0))
+            {
+                MoveError = "Enter a slot of 1 or more, or 0 or blank to append.";
+                return;
+            }
+
+            slot = (typed == 0) ? null : typed;
+        }
+
+        MoveError = null;
+        int rack = Math.Clamp(MoveRack, 1, Math.Max(1, bay.Racks));
+        var step = new StripStep(StripStepKind.Move, _viewTime, FacilityId: bay.FacilityId, BayName: bay.BayName, Rack: rack, Slot: slot);
+        Write("Add strip move", [.. _owned, step], error => MoveError = error);
+    }
+
+    [RelayCommand]
+    private void AddOffset() => Write("Add strip offset", [.. _owned, new StripStep(StripStepKind.Offset, _viewTime)], error => MoveError = error);
+
+    [RelayCommand]
+    private void AddDelete() => Write("Add strip delete", [.. _owned, new StripStep(StripStepKind.Delete, _viewTime)], error => MoveError = error);
+
+    partial void OnSelectedSpawnChanged(FlightStripBayOption? value)
+    {
+        if (!_loading)
+        {
+            SetSpawnBay(value, SpawnRack);
+        }
+    }
+
+    partial void OnSpawnRackChanged(int value)
+    {
+        if ((!_loading) && (SelectedSpawn is { IsDefault: false } bay))
+        {
+            SetSpawnBay(bay, value);
+        }
+    }
+
+    partial void OnSelectedMoveBayChanged(FlightStripBayOption? value)
+    {
+        MoveRackMax = Math.Max(1, value?.Racks ?? 1);
+        MoveRack = Math.Clamp(MoveRack, 1, MoveRackMax);
+    }
+
+    // A timeline row's T+ committed: the step moves to the new time.
+    internal void CommitStepTime(FlightStripStepRowViewModel row, string? text)
+    {
+        if (!ScenarioFieldText.Time.TryParse(text ?? "", out int seconds) || (seconds < 0))
+        {
+            row.TimeError = ScenarioFieldText.Time.ErrorText;
+            return;
+        }
+
+        row.TimeError = null;
+        int at = _owned.IndexOf(row.Step);
+        if (at < 0)
+        {
+            return;
+        }
+
+        List<StripStep> steps = [.. _owned];
+        steps[at] = row.Step with { TimeOffsetSeconds = seconds };
+        Write("Edit strip step time", steps, error => _rowError = (row.Step, error));
+    }
+
+    internal void RemoveStep(FlightStripStepRowViewModel row) =>
+        Write("Remove strip step", [.. _owned.Where(s => !ReferenceEquals(s, row.Step))], error => _rowError = (row.Step, error));
+
+    internal void ShowStep(FlightStripStepRowViewModel row) => ShowAt(row.Step.TimeOffsetSeconds);
+
+    private void ShowAt(int seconds)
+    {
+        _viewTime = Math.Max(0, seconds);
+        Redraw();
+    }
+
+    // Writes the owned steps as one undo step, only when they differ by content from what was read. A refused write shows
+    // its reason where the edit was made and redraws, so no box keeps text that was not written; a write clears the errors.
+    private void Write(string description, List<StripStep> steps, Action<string> refused)
+    {
+        (BoxError, MoveError, SpawnRefusal, _rowError) = (null, null, null, null);
+        if (_aircraftId is not { } id)
+        {
+            return;
+        }
+
+        if (SameSteps(_owned, steps))
+        {
+            Redraw();
+            return;
+        }
+
+        if (Refusal(id, steps) is { } error)
+        {
+            refused(error);
+            Redraw();
+            return;
+        }
+
+        _context.Apply(
+            description,
+            s =>
+            {
+                if (s.Aircraft.FirstOrDefault(a => a.Id == id) is { } target)
+                {
+                    target.PresetCommands = StripPresets.Write(target, s.PrimaryAirportId, steps, _context.NewId);
+                }
+            }
+        );
+        Reload();
+    }
+
+    // Why a step cannot be written, as StripCommandText says it; null when every step can.
+    private string? Refusal(string aircraftId, List<StripStep> steps)
+    {
+        Scenario scenario = _context.Session.Document.Scenario;
+        ScenarioAircraft? aircraft = scenario.Aircraft.FirstOrDefault(a => a.Id == aircraftId);
+        string? arrivalId = (aircraft is null) ? null : StripCommandText.ArrivalStripId(aircraft, scenario.PrimaryAirportId);
+        foreach (StripStep step in steps)
+        {
+            if (!StripCommandText.TryFormat(step, arrivalId, out _, out string? error))
+            {
+                return error;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool SameSteps(List<StripStep> read, List<StripStep> steps) =>
+        (read.Count == steps.Count) && read.Zip(steps).All(pair => SameStep(pair.First, pair.Second));
+
+    // StripStep compares its Lines list by reference, so the lines are compared apart.
+    private static bool SameStep(StripStep a, StripStep b) =>
+        ((a with { Lines = null }) == (b with { Lines = null })) && (a.Lines ?? []).SequenceEqual(b.Lines ?? []);
+
+    private void Reload()
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            if (_context.Selected() is not { } selected)
+            {
+                ShowNone();
+                return;
+            }
+
+            Load(selected.Aircraft);
+            Redraw();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void ShowNone()
+    {
+        (_aircraftId, _callsign, _owned) = (null, "", []);
+        HasAircraft = false;
+        Title = "Flight Strip Editor";
+        HeaderText = "Select an aircraft to edit its flight strip.";
+        Steps.Clear();
+        Checks.Clear();
+        (OtherStepsText, LocationText, SpawnRefusal) = (null, "", null);
+    }
+
+    private void Load(ScenarioAircraft aircraft)
+    {
+        Scenario scenario = _context.Session.Document.Scenario;
+        if (!string.Equals(_aircraftId, aircraft.Id, StringComparison.Ordinal))
+        {
+            (_aircraftId, _viewTime, SpawnRefusal, MoveError, BoxError) = (aircraft.Id, 0, null, null, null);
+        }
+
+        _callsign = aircraft.AircraftId;
+        _inputs = StripCheckInputs.From(scenario, _context.Config());
+        _isArrival = StripCommandText.IsArrival(aircraft, scenario.PrimaryAirportId);
+        ScenarioStripBayAssignment? assignment = StripSpawnPlacement.Get(scenario, aircraft.Id);
+        _spawn = StripSpawnDefault.Resolve(_inputs, aircraft, assignment);
+        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, scenario.PrimaryAirportId);
+        _owned = [.. owned];
+        int others = external.Count + owned.Count(s => !IsFullStripKind(s.Kind));
+        OtherStepsText = others switch
+        {
+            0 => null,
+            1 => "1 strip command in another preset (edit it in Preset commands)",
+            _ => $"{others} strip commands in other presets (edit them in Preset commands)",
+        };
+        HasAircraft = true;
+        Title = $"Flight Strip Editor: {_callsign}";
+        HeaderText = Header(scenario, aircraft);
+        LoadBays(aircraft, assignment);
+        LoadChecks(scenario, aircraft);
+        _printed = PrintedFields(aircraft, scenario.PrimaryAirportId);
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("Flight strip editor on {Callsign}: {Owned} owned steps, {Others} others", _callsign, owned.Count, others);
+        }
+    }
+
+    private static bool IsFullStripKind(StripStepKind kind) =>
+        kind is StripStepKind.Move or StripStepKind.Annotate or StripStepKind.Offset or StripStepKind.Delete;
+
+    private string Header(Scenario scenario, ScenarioAircraft aircraft)
+    {
+        string kind = _isArrival ? $"Arrival strip ({StripCommandText.ArrivalStripId(aircraft, scenario.PrimaryAirportId)})" : "Departure strip";
+        string student = string.IsNullOrEmpty(_inputs.StudentCallsign)
+            ? " \u00b7 no student position set"
+            : $" \u00b7 student {_inputs.StudentCallsign}";
+        return kind + student + ((_inputs.Config is null) ? " \u00b7 no ARTCC config" : "");
+    }
+
+    private void LoadBays(ScenarioAircraft aircraft, ScenarioStripBayAssignment? assignment)
+    {
+        IReadOnlyList<AccessibleBay> bays = StripPreconditions.CommandTargetableBays(_inputs.Config, _inputs.StudentCallsign);
+        List<FlightStripBayOption> options =
+        [
+            .. bays.Select(b => new FlightStripBayOption(BayLabel(b), b.Owner.Id, b.Bay.Id, b.Bay.Name, b.Bay.NumberOfRacks)),
+        ];
+        StripSpawnTarget fallback = StripSpawnDefault.Resolve(_inputs, aircraft, null);
+        var none = new FlightStripBayOption($"YAAT default ({fallback.Destination})", null, null, null, 1);
+        FlightStripBayOption? found = (assignment is null) ? null : options.FirstOrDefault(o => o.BayId == assignment.BayId);
+        FlightStripBayOption placed = (assignment is null) ? none : (found ?? Unlisted(assignment));
+        SpawnOptions = ((assignment is not null) && (found is null)) ? [none, .. options, placed] : [none, .. options];
+
+        SelectedSpawn = placed;
+        SpawnRackMax = Math.Max(1, placed.Racks);
+        SpawnRack = Math.Clamp((assignment?.Rack ?? 0) + 1, 1, SpawnRackMax);
+        CanPickBays = options.Count > 0;
+        CanPickSpawn = (!_isArrival) && CanPickBays;
+        SpawnNote = SpawnNoteFor(assignment, options.Count, fallback);
+        string? keptMove = SelectedMoveBay?.BayId;
+        MoveOptions = options;
+        SelectedMoveBay = options.FirstOrDefault(o => o.BayId == keptMove) ?? options.FirstOrDefault();
+    }
+
+    // The spawn row's note: the arrival text, why no bay is offered, or the default's text when no entry exists.
+    private string? SpawnNoteFor(ScenarioStripBayAssignment? assignment, int bayCount, StripSpawnTarget fallback) =>
+        _isArrival ? ArrivalSpawnText
+        : (bayCount == 0) ? NoBaysNote()
+        : (assignment is null) ? StripSpawnDefault.DefaultText(fallback)
+        : null;
+
+    private string NoBaysNote() =>
+        (_inputs.Config is null) ? $"{StripChecks.NoConfigText}. {StudentHintText}"
+        : string.IsNullOrEmpty(_inputs.StudentCallsign) ? $"{StripChecks.NoStudentText}. {StudentHintText}"
+        : NoBaysText;
+
+    // A placement in a bay the student position cannot target, named as the configuration names the bay.
+    private FlightStripBayOption Unlisted(ScenarioStripBayAssignment assignment)
+    {
+        string name = BayNameOf(_inputs.Config?.Facility, assignment.BayId) ?? assignment.BayId;
+        return new FlightStripBayOption($"{assignment.FacilityId} / {name}", assignment.FacilityId, assignment.BayId, name, assignment.Rack + 1);
+    }
+
+    private static string? BayNameOf(FacilityConfig? facility, string bayId)
+    {
+        if (facility is null)
+        {
+            return null;
+        }
+
+        StripBayConfig? bay = facility.FlightStripsConfiguration?.StripBays.FirstOrDefault(b => b.Id == bayId);
+        return bay?.Name ?? facility.ChildFacilities.Select(c => BayNameOf(c, bayId)).FirstOrDefault(n => n is not null);
+    }
+
+    private static string BayLabel(AccessibleBay bay) => $"{bay.Owner.Id} / {bay.Bay.Name}" + (bay.IsExternal ? " (other facility)" : "");
+
+    private void LoadChecks(Scenario scenario, ScenarioAircraft aircraft)
+    {
+        Checks.Clear();
+        foreach (ScenarioEditIssue issue in StripChecks.Check(scenario, aircraft, _inputs))
+        {
+            Checks.Add(new FlightStripCheckRowViewModel(issue.Severity, issue.Message));
+        }
+    }
+
+    // The printed boxes from the engine's own strip code, with the view's placeholders where the session fills a box in.
+    private string[] PrintedFields(ScenarioAircraft aircraft, string? primaryAirportId)
+    {
+        AircraftState state = ScenarioLoader.CreateBaseState(aircraft, primaryAirportId, primaryApproach: null);
+        string[] built = _isArrival
+            ? StripMutations.BuildArrivalStripFields(state, (DateTime?)null, 0)
+            : StripMutations.BuildDepartureStripFields(state, (DateTime?)null, _spawn.ShowDestination);
+        string[] fields = new string[21];
+        for (int i = 0; i < Math.Min(built.Length, 10); i++)
+        {
+            fields[i] = built[i] ?? "";
+        }
+
+        Placeholder(fields, 3, "###");
+        Placeholder(fields, 4, "####");
+        Placeholder(fields, _isArrival ? 8 : 5, "----");
+        if (aircraft.FlightPlan is null)
+        {
+            fields[9] = "(no flight plan)";
+        }
+
+        return fields;
+    }
+
+    private static void Placeholder(string[] fields, int index, string text)
+    {
+        if (string.IsNullOrEmpty(fields[index]))
+        {
+            fields[index] = text;
+        }
+    }
+
+    private void Redraw()
+    {
+        if (_aircraftId is null)
+        {
+            return;
+        }
+
+        StripView view = StripViewAtTime.Fold(_owned, _spawn, _inputs, _viewTime);
+        ViewTimeText = ScenarioFieldText.FormatTime(_viewTime);
+        LocationText = view.Description;
+        BoxLockText = BoxLockTextFor(view.Location);
+        string[] fields = [.. _printed.Select(f => f ?? "")];
+        foreach (StripBox box in StripBox.All)
+        {
+            fields[FieldIndex(box)] = view.BoxText(box);
+        }
+
+        string prefix = _isArrival ? StripMutations.ArrivalStripIdPrefix : StripMutations.DepartureStripIdPrefix;
+        StripItemType type = _isArrival ? StripItemType.ArrivalStrip : StripItemType.DepartureStrip;
+        Strip.UpdateFromDto(new StripItemDto(prefix + _callsign, _callsign, false, type, view.IsOffset, fields));
+        RebuildSteps();
+    }
+
+    // Boxes 10 to 18 at FieldValues[10..18] (canonical 1 to 9), 8a and 8b at [19] and [20], as the engine stores them.
+    private static int FieldIndex(StripBox box) =>
+        box.Canonical switch
+        {
+            "8a" => 19,
+            "8b" => 20,
+            _ => int.Parse(box.Canonical, System.Globalization.CultureInfo.InvariantCulture) + 9,
+        };
+
+    private void RebuildSteps()
+    {
+        Steps.Clear();
+        foreach (StripStep step in _owned.Where(s => IsFullStripKind(s.Kind)).OrderBy(s => s.TimeOffsetSeconds))
+        {
+            var row = new FlightStripStepRowViewModel(this, step, step.TimeOffsetSeconds == _viewTime);
+            if ((_rowError is { } refused) && ReferenceEquals(refused.Step, step))
+            {
+                row.TimeError = refused.Error;
+            }
+
+            Steps.Add(row);
+        }
+
+        _rowError = null;
+        HasNoSteps = Steps.Count == 0;
+    }
+
+    private void OnDocumentReplaced(object? sender, EventArgs e) => Reload();
+
+    private void OnSelectionSourceChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ScenarioAircraftViewModel.Selected))
+        {
+            Reload();
+        }
+    }
+}

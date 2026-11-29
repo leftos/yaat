@@ -198,8 +198,13 @@ public static class StripCommandText
 
     private static string CleanBayPart(string? part) => CollapseWhitespace((part ?? "").Replace("/", "", StringComparison.Ordinal));
 
-    /// <summary>Removes the compound separators and their word aliases, and collapses whitespace runs.</summary>
-    private static string CleanText(string? text)
+    /// <summary>
+    /// The text as a written step keeps it: the compound separators and their word aliases removed, whitespace runs
+    /// collapsed. The editor compares a typed box with this, so text the write would drop changes nothing.
+    /// </summary>
+    /// <param name="text">The text typed.</param>
+    /// <returns>The text the command would carry.</returns>
+    public static string CleanText(string? text)
     {
         string withoutSeparators = (text ?? "").Replace(",", "", StringComparison.Ordinal).Replace(";", "", StringComparison.Ordinal);
         IEnumerable<string> words = withoutSeparators
