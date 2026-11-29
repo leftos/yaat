@@ -644,6 +644,45 @@ public class StripChecksTests
         );
     }
 
+    // A planless aircraft's DA preset prints its strip at the DA's time: a step before it finds no strip, as it does with
+    // no DA at all, and a step from it finds the strip in the departure printer.
+    [Fact]
+    public void DaPreset_AStepBeforeTheDaHasNoStrip_AStepFromItPasses()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        string json = WithoutFlightPlan(OnGroundAt("OAK"));
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(json, Move("Ground 1", 1, 10), Move("Ground 1", 1, 30));
+        Assert.Null(aircraft.FlightPlan);
+        ScenarioEditIssue[] withoutDa = [.. Check(scenario, aircraft, "OAK_TWR", "TWR")];
+        aircraft.PresetCommands.Add(
+            new PresetCommand
+            {
+                Id = "DA1",
+                Command = "DA C172 045",
+                TimeOffset = 30,
+            }
+        );
+
+        ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"));
+
+        Assert.Equal(2, withoutDa.Length);
+        Assert.Equal(withoutDa[0], issue);
+        Assert.Equal((ScenarioEditIssueSeverity.Error, $"No flight strip for {Departure}"), (issue.Severity, issue.Message));
+        Assert.Equal(aircraft.PresetCommands[0].Id, issue.PresetId);
+    }
+
+    // The scenario with its aircraft's flight plan block taken out.
+    private static string WithoutFlightPlan(string json)
+    {
+        int start = json.IndexOf("\"flightplan\"", StringComparison.Ordinal);
+        int end = json.IndexOf("},", start, StringComparison.Ordinal) + 2;
+        return json.Remove(start, end - start);
+    }
+
     private static PresetCommand ExternalPreset(string command) =>
         new()
         {

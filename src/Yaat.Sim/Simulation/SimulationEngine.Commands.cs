@@ -670,12 +670,8 @@ public sealed partial class SimulationEngine
             return new CommandResult(false, $"Aircraft '{callsign}' not found");
         }
 
-        bool wasFiled = ac.FlightPlan.HasFlightPlan;
-
         ClearSentPdcAltitudeOnFacilityChange(ac, amendment.Departure);
-        ApplyAircraftAndAirportFields(ac, amendment);
-        ApplyClearanceFields(ac, amendment);
-        ApplyStarsAndBeaconFields(ac, amendment);
+        bool filed = ApplyFlightPlanAmendment(ac, amendment);
 
         // Resolve ground layout if departure/destination changed
         if (amendment.Departure is not null || amendment.Destination is not null)
@@ -683,15 +679,46 @@ public sealed partial class SimulationEngine
             ac.Ground.Layout = ResolveGroundLayout(ac);
         }
 
-        // Editing a flight plan via the Flight Plan Editor on a radar-only (no-plan) target
-        // files the plan: establish it and issue a discrete beacon code (VFR draws from the
-        // VFR bank, IFR from the IFR bank). Don't flip Transponder.Code — the pilot keeps
-        // squawking their current code until the controller issues SQ. This is the single
-        // owner of "filing establishes the plan + assigns a beacon" and of the /A default for
-        // a new plan filed with a type but no equipment suffix; the typed DA/VP/NEW create
-        // path reaches it through its own AmendFlightPlan call. On a plan already filed, a
-        // null suffix leaves the filed one alone. An amendment that deletes the beacon code
-        // (ERAM AM BCN deletion) leaves the plan with no code, so nothing is drawn for it.
+        // Filing a plan on a radar-only (no-plan) target issues a discrete beacon code (VFR draws from the VFR bank, IFR
+        // from the IFR bank). Don't flip Transponder.Code — the pilot keeps squawking their current code until the
+        // controller issues SQ. An amendment that deletes the beacon code (ERAM AM BCN deletion) leaves the plan with no
+        // code, so nothing is drawn for it.
+        if (filed && (ac.Transponder.AssignedCode == 0) && !amendment.ClearBeaconCode)
+        {
+            // Attribute the filing draw to whatever the amendment carries: the ERAM VP path stamps
+            // its sector (7110.65 §5-2-7.a); instructor/STARS filing paths carry null.
+            ac.Transponder.AssignCode(
+                BeaconCodePool.AssignNextCode(ac.FlightPlan.IsVfr),
+                amendment.BeaconAssignedByFacilityId,
+                amendment.BeaconAssignedBySectorId
+            );
+        }
+
+        ExpireItemsAtOtherFacilities(callsign);
+        MarkTdlsItemsChanged(callsign);
+        return new CommandResult(true, $"Amended {callsign}");
+    }
+
+    /// <summary>
+    /// Applies a flight-plan amendment to the aircraft's own state, the part of <see cref="AmendFlightPlan"/> that needs no
+    /// engine: the filed fields, the scratchpads and the amendment's beacon, and on an aircraft with no plan the filing
+    /// itself. The Flight Strip Editor runs it on a scenario aircraft's base state to preview a DA preset's strip, so the
+    /// preview and the session apply one code. Returns true when the amendment filed a new plan, which owes the beacon
+    /// draw only the engine can make.
+    /// </summary>
+    /// <param name="ac">The aircraft.</param>
+    /// <param name="amendment">The amendment.</param>
+    /// <returns>Whether the aircraft had no plan before.</returns>
+    internal static bool ApplyFlightPlanAmendment(AircraftState ac, FlightPlanAmendment amendment)
+    {
+        bool wasFiled = ac.FlightPlan.HasFlightPlan;
+        ApplyAircraftAndAirportFields(ac, amendment);
+        ApplyClearanceFields(ac, amendment);
+        ApplyStarsAndBeaconFields(ac, amendment);
+
+        // Filing establishes the plan. This is the single owner of "filing establishes the plan" and of the /A default
+        // for a new plan filed with a type but no equipment suffix; the typed DA/VP/NEW create path reaches it through
+        // its own AmendFlightPlan call. On a plan already filed, a null suffix leaves the filed one alone.
         if (!wasFiled)
         {
             ac.FlightPlan.HasFlightPlan = true;
@@ -701,26 +728,13 @@ public sealed partial class SimulationEngine
             {
                 ac.FlightPlan.EquipmentSuffix = "A";
             }
-            if ((ac.Transponder.AssignedCode == 0) && !amendment.ClearBeaconCode)
-            {
-                // Attribute the filing draw to whatever the amendment carries: the ERAM VP path stamps
-                // its sector (7110.65 §5-2-7.a); instructor/STARS filing paths carry null.
-                ac.Transponder.AssignCode(
-                    BeaconCodePool.AssignNextCode(ac.FlightPlan.IsVfr),
-                    amendment.BeaconAssignedByFacilityId,
-                    amendment.BeaconAssignedBySectorId
-                );
-            }
         }
 
         // Bump the revision counter so the strip can render the new value.
         // CRC displays revision regardless of which fields changed — the counter
         // is a "has been edited" signal, not a per-field diff.
         ac.FlightPlan.RevisionNumber++;
-
-        ExpireItemsAtOtherFacilities(callsign);
-        MarkTdlsItemsChanged(callsign);
-        return new CommandResult(true, $"Amended {callsign}");
+        return !wasFiled;
     }
 
     /// <summary>

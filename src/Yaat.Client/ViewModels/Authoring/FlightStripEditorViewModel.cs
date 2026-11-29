@@ -87,6 +87,9 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
     private string[] _printed = [];
     private StripCheckInputs _inputs = new(null, "", null, null);
     private StripSpawnTarget _spawn = StripSpawnTarget.None;
+
+    // Where the fold starts the strip: the spawn target, and when a DA preset prints a planless aircraft's strip.
+    private StripStart _start = new(StripSpawnTarget.None, null);
     private string? _aircraftId;
     private string _callsign = "";
     private bool _isArrival;
@@ -241,7 +244,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         // write would drop (a comma, a semicolon) changes nothing.
         string typed = StripCommandText.CleanText((text ?? "").Replace('\u2713', '?'));
         string shown = StripCommandText.CleanText(
-            StripViewAtTime.Fold(_owned, _external, _spawn, _inputs, _viewTime).BoxText(stripBox).Replace('\u2713', '?')
+            StripViewAtTime.Fold(_owned, _external, _start, _inputs, _viewTime).BoxText(stripBox).Replace('\u2713', '?')
         );
         if (string.Equals(typed, shown, StringComparison.Ordinal))
         {
@@ -519,6 +522,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         _isArrival = StripCommandText.IsArrival(aircraft, scenario.PrimaryAirportId);
         ScenarioStripBayAssignment? assignment = StripSpawnPlacement.Get(scenario, aircraft.Id);
         _spawn = StripSpawnDefault.Resolve(_inputs, aircraft, assignment);
+        _start = new StripStart(_spawn, StripPrintSource.FindDaPreset(aircraft)?.FiringTimeSeconds);
         (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, scenario.PrimaryAirportId);
         (_owned, _external) = ([.. owned], [.. external]);
         LoadTabs(aircraftChanged);
@@ -659,7 +663,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
             return;
         }
 
-        StripView view = StripViewAtTime.Fold(_owned, _external, _spawn, _inputs, _viewTime);
+        StripView view = StripViewAtTime.Fold(_owned, _external, _start, _inputs, _viewTime);
         ViewTimeText = ScenarioFieldText.FormatTime(_viewTime);
         LocationText = view.Description;
         BoxLockText = BoxLockTextFor(view.Location);

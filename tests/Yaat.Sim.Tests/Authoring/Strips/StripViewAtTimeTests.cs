@@ -339,6 +339,69 @@ public class StripViewAtTimeTests
         Assert.Equal("OWN", StripViewAtTime.Fold(later, external, GroundOne(), Inputs(), 30).BoxText(Box("1")));
     }
 
+    [Fact]
+    public void DaPreset_PrintsAPlanlessAircraftsStrip_InTheDeparturePrinterAtItsTime()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        StripStart start = PlanlessWithDa(30);
+
+        StripView before = StripViewAtTime.Fold([], [], start, Inputs(), 29);
+        StripView at = StripViewAtTime.Fold([], [], start, Inputs(), 30);
+
+        Assert.Equal((StripViewLocation.None, "No strip"), (before.Location, before.Description));
+        Assert.Equal((StripViewLocation.Printer, "In the departure printer"), (at.Location, at.Description));
+    }
+
+    [Fact]
+    public void DaPreset_AMoveBeforeTheDaChangesNothing_AMoveFromItLands()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        StripStart start = PlanlessWithDa(30);
+        StripStep[] early = [new(StripStepKind.Move, 10, FacilityId: "OAK", BayName: "Local 1", Rack: 2)];
+        StripStep[] onTime = [new(StripStepKind.Move, 30, FacilityId: "OAK", BayName: "Local 1", Rack: 2)];
+
+        Assert.Equal("In the departure printer", StripViewAtTime.Fold(early, [], start, Inputs(), 40).Description);
+        Assert.Equal("In OAK / Local 1, rack 2", StripViewAtTime.Fold(onTime, [], start, Inputs(), 30).Description);
+    }
+
+    // The parked Oakland aircraft with its flight plan taken out and one DA preset at the given offset, started as the
+    // editor starts it.
+    private StripStart PlanlessWithDa(int offset)
+    {
+        TestVnasData.EnsureInitialized();
+        string json = WithoutFlightPlan(OnGroundAtOak());
+        ScenarioAircraft aircraft = ScenarioDocument.Read(json).Scenario.Aircraft[0];
+        Assert.Null(aircraft.FlightPlan);
+        aircraft.PresetCommands =
+        [
+            new PresetCommand
+            {
+                Id = "DA1",
+                Command = "DA C172 045",
+                TimeOffset = offset,
+            },
+        ];
+        StripSpawnTarget spawn = StripSpawnDefault.Resolve(Inputs(), aircraft, null);
+        Assert.Equal(StripSpawnTarget.None, spawn);
+        return new StripStart(spawn, StripPrintSource.FindDaPreset(aircraft)?.FiringTimeSeconds);
+    }
+
+    // The scenario with its aircraft's flight plan block taken out.
+    private static string WithoutFlightPlan(string json)
+    {
+        int start = json.IndexOf("\"flightplan\"", StringComparison.Ordinal);
+        int end = json.IndexOf("},", start, StringComparison.Ordinal) + 2;
+        return json.Remove(start, end - start);
+    }
+
     // The external steps of the parked Oakland departure carrying the given presets.
     private static IReadOnlyList<StripStep> External(params (string Command, int Time)[] presets)
     {

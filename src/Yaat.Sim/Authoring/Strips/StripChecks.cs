@@ -113,7 +113,8 @@ public static class StripChecks
 
         StripSpawnTarget target = StripSpawnDefault.Resolve(inputs, aircraft, assignment);
         AddTargetFindings(aircraft, assignment, target, issues);
-        AddStepFindings(new Replay(aircraft, inputs, target), StripViewAtTime.Applied(owned, external), issues);
+        var replay = new Replay(aircraft, inputs, target, StripPrintSource.FindDaPreset(aircraft)?.FiringTimeSeconds);
+        AddStepFindings(replay, StripViewAtTime.Applied(owned, external), issues);
         AddConditionalFindings(aircraft, applying, issues);
         if (Log.IsEnabled(LogLevel.Debug))
         {
@@ -175,6 +176,7 @@ public static class StripChecks
     {
         foreach (StripStep step in steps)
         {
+            replay.Advance(StripViewAtTime.FiringTime(step));
             if (HalfStripState.IsHalfStripKind(step.Kind))
             {
                 AddIssue(replay, step, replay.Apply(step), issues);
@@ -233,9 +235,12 @@ public static class StripChecks
             _ => StripLocation.Absent,
         };
 
-    // One aircraft's strip as its steps move it: where it is, and what each step's handler would answer there.
-    private sealed class Replay(ScenarioAircraft aircraft, StripCheckInputs inputs, StripSpawnTarget target)
+    // One aircraft's strip as its steps move it: where it is, and what each step's handler would answer there. A planless
+    // aircraft's DA preset prints its strip to the departure printer at the DA's time (daPrintSeconds), as the fold has it.
+    private sealed class Replay(ScenarioAircraft aircraft, StripCheckInputs inputs, StripSpawnTarget target, int? daPrintSeconds)
     {
+        private int? _daPrintSeconds = daPrintSeconds;
+
         private readonly string? _arrivalStripId = StripCommandText.ArrivalStripId(aircraft, inputs.PrimaryAirportId);
 
         // The aircraft's half-strip, judged as the fold judges it.
@@ -264,6 +269,21 @@ public static class StripChecks
 
         // True for a full-strip step of departure-classified traffic that names its ARRIVAL_ strip, which is not tracked.
         public bool NamesUntrackedArrivalStrip(StripStep step) => _isDeparture && (_arrivalStripId is not null) && IsFullStripKind(step.Kind);
+
+        // The DA's print once a step fires at or after its time: a strip that does not exist yet appears in the printer.
+        public void Advance(int timeSeconds)
+        {
+            if ((_daPrintSeconds is not { } at) || (timeSeconds < at))
+            {
+                return;
+            }
+
+            _daPrintSeconds = null;
+            if (Location == StripLocation.Absent)
+            {
+                Location = StripLocation.Printer;
+            }
+        }
 
         // The step's refusal where the strip is now, or null; a move that lands and a delete move the strip.
         public string? Apply(StripStep step) =>

@@ -114,15 +114,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     private static CommandResult? TryDeferScriptedArms(CompoundCommand compound, AircraftState aircraft, TrackOwner? identity)
     {
-        if ((compound.Blocks is not [{ Condition: null } first, ..]) || (first.Commands.Find(IsDeferralGate) is not { } gate))
-        {
-            return null;
-        }
-
-        if (
-            (CommandDispatcher.StripDeferralGateBlocks(compound) is not { } blocks)
-            || (SoleUnconditionalBlockOf(new CompoundCommand(blocks), IsScriptedOrRefused) is not { } commands)
-        )
+        if ((DeferredScriptedPayload(compound, out ParsedCommand? gate) is not { } commands) || (gate is null))
         {
             return null;
         }
@@ -149,6 +141,44 @@ public sealed partial class SimulationEngine
         aircraft.DeferredDispatches.Add(deferred);
         string timer = deferred.IsDistanceBased ? $"{deferred.RemainingDistanceNm}nm" : $"{deferred.RemainingSeconds}s";
         return new CommandResult(true, $"Will execute in {timer}: {DescribeDeferredPayload(deferred)}");
+    }
+
+    /// <summary>
+    /// The commands the scripted route takes a preset's compound as (<see cref="TryApplyScriptedPreset"/>): the one
+    /// unconditional block <see cref="TryApplyScriptedArms"/> runs now, else the payload <see cref="TryDeferScriptedArms"/>
+    /// defers behind a bare <c>WAIT</c> or <c>WAITD</c>, with that gate in <paramref name="gate"/> (null when it runs now).
+    /// Null for a compound that belongs to the dispatcher. A refused verb among the commands refuses the preset whole. The
+    /// Flight Strip Editor reads a DA preset by it, so it finds the DA the session runs.
+    /// </summary>
+    /// <param name="compound">The preset's compound, its leading <c>AS</c> split off.</param>
+    /// <param name="gate">The deferral gate, or null.</param>
+    /// <returns>The commands, or null.</returns>
+    internal static List<ParsedCommand>? ScriptedPresetCommands(CompoundCommand compound, out ParsedCommand? gate)
+    {
+        gate = null;
+        return SoleUnconditionalBlockOf(compound, IsScriptedOrRefused) ?? DeferredScriptedPayload(compound, out gate);
+    }
+
+    // The payload of a compound led by a bare WAIT or WAITD gate when it is one unconditional block of scripted or refused
+    // verbs, with the gate; null for any other compound.
+    private static List<ParsedCommand>? DeferredScriptedPayload(CompoundCommand compound, out ParsedCommand? gate)
+    {
+        gate = null;
+        if ((compound.Blocks is not [{ Condition: null } first, ..]) || (first.Commands.Find(IsDeferralGate) is not { } found))
+        {
+            return null;
+        }
+
+        if (
+            (CommandDispatcher.StripDeferralGateBlocks(compound) is not { } blocks)
+            || (SoleUnconditionalBlockOf(new CompoundCommand(blocks), IsScriptedOrRefused) is not { } commands)
+        )
+        {
+            return null;
+        }
+
+        gate = found;
+        return commands;
     }
 
     private static bool IsDeferralGate(ParsedCommand command) => command is WaitCommand or WaitDistanceCommand;
