@@ -99,6 +99,18 @@ public class ArgumentSuggesterExpectApproachTests
     }
 
     [Fact]
+    public void OverridePrefix_VisualPrefix_KeepsThePrefixInEveryInsert()
+    {
+        TestVnasData.EnsureInitialized();
+
+        ObservableCollection<SuggestionItem> suggestions = Suggest("** UAL1 EAPP VIS");
+
+        Assert.Contains(suggestions, s => s.Text == "VIS28R");
+        Assert.All(suggestions, s => Assert.StartsWith("** UAL1 EAPP VIS", s.InsertText));
+        Assert.All(suggestions, s => Assert.Equal(s.InsertText.Length, s.CaretAfterInsert));
+    }
+
+    [Fact]
     public void ClearedApproach_OffersNoVisual()
     {
         TestVnasData.EnsureInitialized();

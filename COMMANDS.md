@@ -2638,7 +2638,7 @@ When you need to immediately correct an aircraft's state (rather than waiting fo
 | `SPDN RFAS` / `SPDN FAS` | Force final approach speed: immediately set IAS to the type's final approach speed (also via `SLN` and `SPEEDN`); the reply is `Force final approach speed (NNN kts)` |
 | `TRATE 3` | Set turn rate: override default turn rate to 3°/sec (range 0.5–45; omit argument to clear) |
 
-These commands set the aircraft's state immediately — no gradual transition. Useful for RPO corrections when an aircraft is in the wrong state. `TRATE` overrides the category-based turn rate for fine control over vectoring behavior.
+These commands set the aircraft's state immediately — no gradual transition. (The separate `** ` assignment-override prefix, as in `** UAL1 FH 270`, must start the line and be followed by a space; command autocomplete, argument suggestions and signature help work after it, and accepting a suggestion keeps the prefix.) Useful for RPO corrections when an aircraft is in the wrong state. `TRATE` overrides the category-based turn rate for fine control over vectoring behavior.
 
 Note: a force speed (`SPDN`, `SPDN RFAS`) never cancels an approach clearance, on any leg, inside 5nm final or in a procedure turn or hold included. A force altitude (`CMN`/`DMN`) follows the altitude rule under [Approach Control Commands](#approach-control-commands).
 

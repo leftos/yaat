@@ -18,6 +18,7 @@
 ### Fixed
 
 - The take control (Ctrl+T) and quick bookmark keys work from every window, including a popped-out Radar, terminal or aircraft list.
+- Command autocomplete, argument suggestions and signature help work after the `** ` force-override prefix.
 - Standalone TACANs and DMEs, such as Moffett (NUQ) and Watsonville (WVI), are known fixes for routes, holds and readbacks, spoken "Moffett TACAN" and "Watsonville DME".
 - DA takes only the fields CRC lists and refuses a token it cannot read, such as KOAK*KAPC, instead of filing it as the aircraft type.
 - Scenario presets run DA, FP, VP, REMARKS, SQALL, SNALL and SSALL, also after WAIT, instead of refusing them as server-applied.

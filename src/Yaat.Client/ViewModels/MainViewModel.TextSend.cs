@@ -6,12 +6,12 @@ using Yaat.Sim.Commands;
 namespace Yaat.Client.ViewModels;
 
 /// <summary>
-/// Where <see cref="MainViewModel.SendTextAsync(string, ICommandTextSink, CommandScheme)"/> reports every outcome of a line, so the line can come from an entry other
-/// than the main command line: its own steps (say-again guard, chat, the dot-command fallthrough, bare-callsign select,
-/// callsign resolution, RPO control, parse errors, the VFR and compound gates, the send to an aircraft) and the handlers it
-/// hands the line to (the global verbs, the dot commands <c>.scope</c>, <c>.view</c>, scope markers, measure and CRC aliases,
-/// the take/give/release control calls, <c>ResolveAircraft</c>'s ambiguity message, the measuring tool's reports and the bookmark
-/// seeks' rewind status). Each handler takes the sink as a parameter.
+/// Where <see cref="MainViewModel.SendTextAsync(string, ICommandTextSink, CommandScheme)"/> reports every outcome of a line,
+/// so the line can come from an entry other than the main command line: its own steps (say-again guard, chat, the dot-command
+/// fallthrough, bare-callsign select, callsign resolution, RPO control, parse errors, the VFR and compound gates, the send to
+/// an aircraft) and the handlers it hands the line to (the global verbs, the dot commands <c>.scope</c>, <c>.view</c>, scope
+/// markers, measure and CRC aliases, the take/give/release control calls, <c>ResolveAircraft</c>'s ambiguity message, the
+/// measuring tool's reports and the bookmark seeks' rewind status). Each handler takes the sink as a parameter.
 /// </summary>
 internal interface ICommandTextSink
 {
@@ -78,10 +78,11 @@ public partial class MainViewModel
     /// <summary>Assignment override: a <c>"** "</c> prefix bypasses the ownership check.</summary>
     private static void StripOverridePrefix(TypedLine line)
     {
-        if (line.Text.StartsWith("** ", StringComparison.Ordinal))
+        int prefixLength = CommandInputController.OverridePrefixLength(line.Text);
+        if (prefixLength > 0)
         {
             line.ForceOverride = true;
-            line.Text = line.Text[3..].TrimStart();
+            line.Text = line.Text[prefixLength..];
         }
     }
 

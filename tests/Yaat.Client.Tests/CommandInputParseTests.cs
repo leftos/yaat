@@ -472,4 +472,100 @@ public class CommandInputParseTests
         Assert.Equal(1, result.VerbIndex);
         Assert.Equal(CanonicalCommandType.ClimbMaintain, result.CommandType);
     }
+
+    // -------------------------------------------------------------------------
+    // "** " force-override prefix (autocomplete after the override marker)
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public void OverridePrefix_CallsignThenVerb_FindsVerbAtIndex1()
+    {
+        // "** UAL1 FH 270" parses as "UAL1 FH 270": the prefix is not a token.
+        CommandInputParseResult? result = Parse("** UAL1 FH 270");
+
+        Assert.NotNull(result);
+        Assert.Equal(1, result.VerbIndex);
+        Assert.Equal("FH", result.Verb);
+        Assert.Equal(CanonicalCommandType.FlyHeading, result.CommandType);
+        Assert.Equal(0, result.ParameterIndex);
+        Assert.Equal(2, result.ActiveTokenIndex);
+        Assert.Equal(11, result.ActiveTokenStart);
+        Assert.Equal(14, result.ActiveTokenEnd);
+        Assert.DoesNotContain("**", result.Tokens);
+    }
+
+    [Fact]
+    public void OverridePrefix_VerbFirst_OffsetsStayInFullTextCoordinates()
+    {
+        CommandInputParseResult? result = Parse("** FH 2");
+
+        Assert.NotNull(result);
+        Assert.Equal(0, result.VerbIndex);
+        Assert.Equal("FH", result.Verb);
+        Assert.Equal(6, result.ActiveTokenStart);
+        Assert.Equal(7, result.ActiveTokenEnd);
+    }
+
+    [Theory]
+    [InlineData("**")]
+    [InlineData("** ")]
+    public void OverridePrefix_Alone_FindsNoVerb(string text)
+    {
+        CommandInputParseResult? result = Parse(text);
+
+        Assert.True((result is null) || (result.VerbIndex < 0));
+    }
+
+    [Fact]
+    public void OverridePrefix_CaretInsideThePrefix_ReturnsNull() => Assert.Null(ParseAt("** UAL1 FH", 1));
+
+    [Theory]
+    [InlineData("UAL1 ** FH")]
+    [InlineData("**FH")]
+    public void OverridePrefix_NotAtLineStartOrWithoutASpace_StaysAnOrdinaryToken(string text)
+    {
+        CommandInputParseResult? result = Parse(text);
+
+        Assert.NotNull(result);
+        Assert.Equal(-1, result.VerbIndex);
+        Assert.Contains(result.Tokens, t => t.StartsWith("**", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("  ** UAL1 FH 270")]
+    [InlineData("**   UAL1 FH 270")]
+    public void OverridePrefix_LeadingAndExtraSpaces_BoundsStayInFullTextCoordinates(string text)
+    {
+        CommandInputParseResult? result = Parse(text);
+
+        Assert.NotNull(result);
+        Assert.Equal(1, result.VerbIndex);
+        Assert.Equal("FH", result.Verb);
+        Assert.Equal("", result.LeadingCallsign);
+        Assert.Equal(13, result.ActiveTokenStart);
+        Assert.Equal(16, result.ActiveTokenEnd);
+    }
+
+    [Fact]
+    public void OverridePrefix_WithCallsignThenCondition_LeadingCallsignIsTheTypedCallsign()
+    {
+        CommandInputParseResult? result = Parse("** UAL1 AT SUNOL FH");
+
+        Assert.NotNull(result);
+        Assert.Equal("UAL1", result.LeadingCallsign);
+        Assert.Equal("AT", result.ConditionVerb);
+        Assert.Equal("FH", result.Verb);
+    }
+
+    [Fact]
+    public void OverridePrefix_AfterFragmentSeparator_StaysAnOrdinaryToken()
+    {
+        // "FH, ** FH": only the line-start prefix is special; here "**" is a token and "FH" the verb at index 1.
+        CommandInputParseResult? result = Parse("FH, ** FH");
+
+        Assert.NotNull(result);
+        Assert.Equal(1, result.VerbIndex);
+        Assert.Equal("FH", result.Verb);
+        Assert.Equal("**", result.Tokens[0]);
+    }
 }

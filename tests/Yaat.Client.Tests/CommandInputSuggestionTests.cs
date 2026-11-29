@@ -433,6 +433,50 @@ public class CommandInputSuggestionTests
         Assert.Contains(controller.Suggestions, s => s.Kind == SuggestionKind.Callsign && s.Text == "AAL1234");
     }
 
+    // --- "** " force-override prefix ---
+    // The prefix is not command syntax: suggestions after it behave as if it were absent, and every
+    // inserted line keeps it so the override still reaches the send path.
+
+    [Fact]
+    public void OverridePrefix_CallsignPartial_OffersPrefixPreservingSuggestions()
+    {
+        CommandInputController controller = Controller();
+        IReadOnlyCollection<AircraftModel> aircraft = [Ac("UAL900"), Ac("AAL1234")];
+
+        string text = "** UAL";
+        controller.UpdateSuggestions(text, text.Length, aircraft, Scheme);
+
+        Assert.True(controller.IsSuggestionsVisible);
+        Assert.Contains(controller.Suggestions, s => (s.Kind == SuggestionKind.Callsign) && (s.Text == "UAL900"));
+        Assert.All(controller.Suggestions, s => Assert.StartsWith("** ", s.InsertText));
+    }
+
+    [Theory]
+    [InlineData("** 'tell him, FH")]
+    [InlineData("** .ff F")]
+    public void OverridePrefix_ChatAndDotCommands_SuppressSuggestions(string text)
+    {
+        CommandInputController controller = Controller();
+        IReadOnlyCollection<AircraftModel> aircraft = [Ac("AAL1234")];
+
+        controller.UpdateSuggestions(text, text.Length, aircraft, Scheme);
+
+        Assert.False(controller.IsSuggestionsVisible);
+        Assert.Empty(controller.Suggestions);
+    }
+
+    [Fact]
+    public void OverridePrefix_ChatPrefix_SuppressesSignatureHelp()
+    {
+        // "/tell him, FH 270" ends in a FlyHeading-shaped fragment; after the override prefix the leading
+        // chat prefix must still keep signature help hidden.
+        CommandInputController controller = Controller();
+
+        controller.UpdateSignatureHelp("** 'tell him, FH 270", "** 'tell him, FH 270".Length, Scheme);
+
+        Assert.False(controller.SignatureHelp.IsVisible);
+    }
+
     [Fact]
     public void SingleToken_CompleteCommandAlias_RanksCommandAbovePartialCallsign()
     {

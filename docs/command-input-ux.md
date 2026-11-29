@@ -34,9 +34,9 @@ It also performs **one** server-bound mutation: `CallsignArgumentResolver.TryRew
 
 ## The parse-once contract
 
-Both autocomplete and signature help consume the **same** `CommandInputParseResult`, produced once per keystroke or caret move by `CommandInputController.ParseCommandInput(text, caretIndex, scheme)` (`CommandInputController.cs:237`).
+Both autocomplete and signature help consume the **same** `CommandInputParseResult`, produced once per keystroke or caret move by `CommandInputController.ParseCommandInput(text, caretIndex, scheme)`.
 
-There is no second parse for signature help — `UpdateSignatureHelp` (`CommandInputController.cs:207`) calls `ParseCommandInput` again, but it is the same static method over the same inputs, so the contract is "parse describes the token at the caret, both consumers read from it."
+There is no second parse for signature help — `UpdateSignatureHelp` calls `ParseCommandInput` again, but it is the same static method over the same inputs, so the contract is "parse describes the token at the caret, both consumers read from it."
 
 The result is an immutable record (`CommandInputParseResult.cs:9`). It is **positional with no per-field XML docs** — read this table before constructing or destructuring it:
 
@@ -59,7 +59,7 @@ The result is an immutable record (`CommandInputParseResult.cs:9`). It is **posi
 | 14 | `ActiveTokenEnd` | Full-text end offset of the active token (= caret when on an insertion point). |
 | 15 | `ActiveTokenIndex` | Index of the active token in `Tokens`, or `Tokens.Length` for a trailing insertion slot. |
 
-**"Active token" means the token at the caret, not the trailing token of the text.** Editing mid-string suggests for the token under the cursor (`ParseCommandInput` scans `tokenBounds` for the one straddling `caretIndex` at `CommandInputController.cs:419`). A test that assumes trailing-token behavior is wrong.
+**"Active token" means the token at the caret, not the trailing token of the text.** Editing mid-string suggests for the token under the cursor (`ParseCommandInput` scans `tokenBounds` for the one straddling `caretIndex`). A test that assumes trailing-token behavior is wrong.
 
 `ParseCommandInput` returns null for empty text, an all-whitespace fragment, or a zero-token stripped fragment. Both consumers treat null as "dismiss."
 
@@ -67,7 +67,8 @@ The result is an immutable record (`CommandInputParseResult.cs:9`). It is **posi
 
 All bounds in the parse result are **full-text coordinates**, not fragment-relative, so a suggester can splice directly into the original string.
 
-- **Fragment location.** Walk backward from the caret to the nearest `;`/`,` for `fragmentStart`, forward for `fragmentEnd` (`CommandInputController.cs:255`–`272`). `contentStart` skips leading spaces.
+- **Fragment location.** Walk backward from the caret to the nearest `;`/`,` for `fragmentStart`, forward for `fragmentEnd`. `contentStart` skips leading spaces.
+- **Override prefix.** A leading `** ` (optional whitespace, two stars, at least one space; `CommandInputController.OverridePrefixLength`) is not command syntax. In the first fragment `contentStart` moves past it, so `** UAL1 FH 270` parses exactly like `UAL1 FH 270`; every bound stays a full-text offset, so accepting a suggestion splices into the original line and keeps the prefix. A caret still inside the prefix makes `ParseCommandInput` return null (nothing to suggest). `MainViewModel.StripOverridePrefix` strips the send side through the same `OverridePrefixLength`, so the two cannot drift. `**` with no following space is not a prefix.
 - **Tokenization.** `TokenizeWithBounds` (`CommandInputController.cs:483`) produces tokens plus `(Start, End)` spans offset by `strippedStartInText`, so every span is already in full-text coordinates.
 - **Active token vs insertion point.** If the caret sits inside a token's `[Start, End]`, that token is active and `HasTrailingSpace` is false locally. If the caret is in whitespace, `ActiveTokenStart == ActiveTokenEnd == caret`, `ActiveTokenIndex` is the next-token slot, and the local trailing-space flag is true (`CommandInputController.cs:429`–`451`). Autocomplete reads `isInsertionPoint = ActiveTokenStart == ActiveTokenEnd` to decide whether to flood callsign/verb options.
 - **ParameterIndex math.** `paramIndex = ActiveTokenIndex - VerbIndex - 1` (`CommandInputController.cs:456`). So `paramIndex == 0` is "the first argument" whether the verb is at token 0 (`FH 270`) or token 1 (`UAL1 FH 270`). Off-by-one here silently shifts every suggestion.
@@ -95,7 +96,7 @@ When the caret is still inside the condition argument (or the prefix itself), `P
 
 1. **Suppression gate.** If `_pendingSuppressions > 0`, decrement, clear, hide, return. (See accept flow.)
 2. **History reset.** If navigating history, reset.
-3. **Chat-prefix gate.** `StartsWithChatPrefix(text)` (`CommandInputController.cs`) → clear, hide, return. A line whose first non-whitespace character is `'`, `/`, or `>` is broadcast chat, not a command (the same prefix set `MainViewModel.SendCommandAsync` routes to `SendChatAsync`).
+3. **Chat-prefix gate.** `StartsWithChatPrefix` on the text after any `** ` override prefix → clear, hide, return. A line whose first non-whitespace character (after that prefix) is `'`, `/`, or `>` is broadcast chat, not a command (the same prefix set `MainViewModel.SendCommandAsync` routes to `SendChatAsync`).
 
    Without this gate a chat line containing a `,`/`;` — e.g. `/tell him, FH 270` — would have its trailing fragment parsed as a `FlyHeading` command and pop suggestions. `UpdateSignatureHelp` applies the same gate first.
 4. **Condition-argument branch.** Empty `StrippedFragment` → fix/callsign suggestions for the condition arg (above).
@@ -167,7 +168,7 @@ Type and airline names come from `AircraftGenerator.GetTypesForCombo` / `GetAirl
 
 ## Signature help
 
-`UpdateSignatureHelp` (`CommandInputController.cs:207`) dismisses unless there's a verb + definition, and waits until the user has typed past the verb (a space after it). It then builds `CommandSignatureSet.FromDefinition(Definition, Aliases)` (`Commands/CommandSignature.cs:15`), which turns each `CommandOverload` into a `CommandSignature`, and calls `SignatureHelp.Show(set, ParameterIndex, TypedArgs)`.
+`UpdateSignatureHelp` dismisses unless there's a verb + definition, and waits until the user has typed past the verb (a space after it). It then builds `CommandSignatureSet.FromDefinition(Definition, Aliases)` (`Commands/CommandSignature.cs:15`), which turns each `CommandOverload` into a `CommandSignature`, and calls `SignatureHelp.Show(set, ParameterIndex, TypedArgs)`.
 
 `SignatureHelpState.FindBestOverload` (`SignatureHelpState.cs:155`) is a **hand-tuned additive scoring heuristic**:
 

@@ -25,6 +25,14 @@ public class SignatureHelpVerbGateTests
     }
 
     [Fact]
+    public void OverridePrefix_WithTrailingSpaceAfterVerb_ShowsSignatureHelp()
+    {
+        var c = new CommandInputController();
+        c.UpdateSignatureHelp("** UAL1 FH ", "** UAL1 FH ".Length, Scheme);
+        Assert.True(c.SignatureHelp.IsVisible);
+    }
+
+    [Fact]
     public void CallsignThenVerb_NoTrailingSpace_DoesNotShowSignatureHelp()
     {
         var c = new CommandInputController();
