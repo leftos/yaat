@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Authoring.AirportMap;
+using Yaat.Sim.Authoring.Gates;
 using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Sim.Data;
@@ -72,14 +73,99 @@ public sealed record AirportSidecarWriteResult(SidecarWriteStatus Status, string
 }
 
 /// <summary>
-/// Writes the Airport Editor's movement-area marks into an airport's sidecar in a YAAT source checkout, as a
+/// The state the Airport Editor gives one sidecar <c>parkingAreas</c> entry, as <see cref="AirportSidecarWriter.WriteSidecar"/>
+/// writes it: the area's name as typed, its stands as written, its airline codes (empty writes no <c>airlines</c> key), and
+/// its largest design group (null, "Estimate", writes no <c>maxAdg</c> key). No stand deletes the entry.
+/// </summary>
+/// <param name="Name">The area as typed, e.g. <c>"Terminal 1"</c>; matched to other areas by <see cref="Compact"/>.</param>
+/// <param name="Stands">The stand names and patterns, as written into <c>stands</c>.</param>
+/// <param name="Airlines">The three-letter ICAO airline codes, as written into <c>airlines</c>.</param>
+/// <param name="MaxAdg">The largest design group, or null for the layout's estimate.</param>
+public sealed record ParkingAreaState(string Name, IReadOnlyList<string> Stands, IReadOnlyList<string> Airlines, AirplaneDesignGroup? MaxAdg)
+{
+    /// <summary>Gets whether the area carries <c>{n}</c>, the number a remark gives.</summary>
+    public bool UsesNumber => Name.Contains("{n}", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>An area name as the loader matches it: whitespace removed, upper-cased.</summary>
+    /// <param name="name">The name, or null.</param>
+    /// <returns>The compacted name; empty for null or blank.</returns>
+    public static string Compact(string? name) => string.Concat((name ?? "").Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant();
+
+    /// <summary>The alias the loader would read from this state once written.</summary>
+    /// <returns>The alias: the compacted area, the stands trimmed and upper-cased, the airlines upper-cased.</returns>
+    public ParkingAreaAlias ToAlias() =>
+        new(Compact(Name), [.. Stands.Select(s => s.Trim().ToUpperInvariant())], null)
+        {
+            MaxAdg = MaxAdg,
+            Airlines = [.. Airlines.Select(a => a.Trim().ToUpperInvariant())],
+        };
+}
+
+/// <summary>One edit of a <c>parkingAreas</c> entry: the entry the target file names <paramref name="Area"/> takes the new state.</summary>
+/// <param name="Area">
+/// The area as the file names it, matched by <see cref="ParkingAreaState.Compact"/>; for a new area, its new name. No entry of
+/// that name (nor of the state's name) appends one at the end of the list.
+/// </param>
+/// <param name="State">The entry's new state; no stand deletes it.</param>
+public sealed record ParkingAreaEdit(string Area, ParkingAreaState State);
+
+/// <summary>One <c>parkingAreas</c> entry of an airport's sidecar file, as written there, for the Airport Editor's Gate area panel.</summary>
+/// <param name="Area">The area as written (the loader's compacted form when read from the loaded catalog).</param>
+/// <param name="Stands">The stand names and patterns as written.</param>
+/// <param name="Airlines">The airline codes as the loader reads them (as written for an entry the loader skips).</param>
+/// <param name="MaxAdg">The design group as the loader reads it, or null.</param>
+/// <param name="File">The file, relative to the checkout's root; null when read from the loaded catalog.</param>
+public sealed record SidecarParkingArea(
+    string Area,
+    IReadOnlyList<string> Stands,
+    IReadOnlyList<string> Airlines,
+    AirplaneDesignGroup? MaxAdg,
+    string? File
+)
+{
+    /// <summary>Gets the alias the loader reads from the entry, or null when the loader skips it as invalid.</summary>
+    public ParkingAreaAlias? Alias { get; init; }
+
+    /// <summary>Gets whether the loader skips the entry as invalid; it is kept in the file byte for byte and not shown.</summary>
+    public bool Skipped => Alias is null;
+
+    /// <summary>Gets whether the area carries <c>{n}</c>, the number a remark gives.</summary>
+    public bool UsesNumber => Area.Contains("{n}", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Gets whether any stand is a pattern (<see cref="IsPattern"/>).</summary>
+    public bool HasPattern => Stands.Any(IsPattern);
+
+    /// <summary>Whether a stand entry is a pattern rather than one exact name: it holds <c>*</c> or <c>{n}</c>.</summary>
+    /// <param name="stand">The stand entry.</param>
+    /// <returns>True for a pattern.</returns>
+    public static bool IsPattern(string stand) => stand.Contains('*') || stand.Contains("{n}", StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>An airport's parking areas as its sidecars in a checkout write them, for the Airport Editor's Gate area panel.</summary>
+/// <param name="File">The file <see cref="AirportSidecarWriter.WriteSidecar"/> writes, relative to the checkout; null from the catalog.</param>
+/// <param name="Target">That file's entries in file order, skipped ones included.</param>
+/// <param name="Others">The airport's other sidecar files' entries, in load order (each loads, and matches, first).</param>
+/// <param name="NonGateParking">The stands every sidecar file of the airport lists under <c>nonGateParking</c>.</param>
+/// <param name="FromCatalog">Whether these were read from the loaded catalog because no checkout file could be read.</param>
+public sealed record SidecarParkingAreas(
+    string? File,
+    IReadOnlyList<SidecarParkingArea> Target,
+    IReadOnlyList<SidecarParkingArea> Others,
+    IReadOnlySet<string> NonGateParking,
+    bool FromCatalog
+);
+
+/// <summary>
+/// Writes the Airport Editor's movement-area marks and gate areas into an airport's sidecar in a YAAT source checkout, as a
 /// minimal-diff text edit: only a touched top-level key whose entries change has its value replaced, a missing key is
 /// appended at the end of the file's object, and every other key keeps its text and its place. The file is the airport's
 /// sidecar that loads last (<see cref="AirportSidecarLoader.SidecarFilesInLoadOrder"/>; the last file wins), else a new
 /// <c>{ARTCC}/Airports/{faa id}.json</c> holding only <c>airportId</c> and the touched keys. A name is never left in both
 /// lists, and a name already in the list its mark names keeps its place. The file is checked to parse before it is
 /// touched and replaced only through <see cref="AtomicTextFile"/> (UTF-8 without a byte order mark); the edited value is
-/// written with the file's own line end, and the rest of its text is kept as it is.
+/// written with the file's own line end, and the rest of its text is kept as it is. A <c>parkingAreas</c> edit splices
+/// per entry: a touched entry is re-serialized alone (its string lists on one line, its other keys kept), a new one is
+/// appended, an emptied one deleted, and every other entry keeps its bytes.
 /// </summary>
 public static class AirportSidecarWriter
 {
@@ -88,6 +174,9 @@ public static class AirportSidecarWriter
 
     /// <summary>The sidecar key listing taxiways treated as non-movement ramp taxilanes.</summary>
     public const string NonMovementKey = "nonMovementTaxilanes";
+
+    /// <summary>The sidecar key listing parking areas.</summary>
+    public const string ParkingAreasKey = "parkingAreas";
 
     /// <summary>The refusal for a folder that is not a YAAT source checkout.</summary>
     public const string NotACheckoutMessage = "Write sidecar needs a YAAT source checkout. Choose one under Settings > Sidecar checkout folder.";
@@ -115,9 +204,28 @@ public static class AirportSidecarWriter
         string? airportId,
         string? artccId,
         IReadOnlyDictionary<string, MovementAreaMark> marks
+    ) => WriteSidecar(checkoutFolder, airportId, artccId, marks, []);
+
+    /// <summary>
+    /// Writes <paramref name="marks"/> and <paramref name="areaEdits"/> into the airport's sidecar in the checkout, in one
+    /// atomic save of one file.
+    /// </summary>
+    /// <param name="checkoutFolder">The YAAT source checkout's root.</param>
+    /// <param name="airportId">The map's airport, FAA or ICAO, or null when unknown.</param>
+    /// <param name="artccId">The airport's ARTCC, needed only when no sidecar holds the airport yet; null when unknown.</param>
+    /// <param name="marks">The touched names and their marks; a name not given keeps whatever entry the file has.</param>
+    /// <param name="areaEdits">The touched parking areas, applied in order; an area not given keeps its entry's bytes.</param>
+    /// <returns>The outcome; nothing is written unless it is <see cref="SidecarWriteStatus.Written"/>.</returns>
+    public static AirportSidecarWriteResult WriteSidecar(
+        string? checkoutFolder,
+        string? airportId,
+        string? artccId,
+        IReadOnlyDictionary<string, MovementAreaMark> marks,
+        IReadOnlyList<ParkingAreaEdit> areaEdits
     )
     {
         ArgumentNullException.ThrowIfNull(marks);
+        ArgumentNullException.ThrowIfNull(areaEdits);
         string? root = checkoutFolder?.Trim();
         try
         {
@@ -127,7 +235,9 @@ public static class AirportSidecarWriter
                 return refusal!;
             }
 
-            AirportSidecarWriteResult result = File.Exists(target.Path) ? EditExisting(target, marks) : CreateNew(target, marks);
+            AirportSidecarWriteResult result = File.Exists(target.Path)
+                ? EditExisting(target, marks, areaEdits)
+                : CreateNew(target, marks, areaEdits);
             return result with { RelativePath = target.RelativePath, AlsoListed = AlsoListed(target, marks) };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -180,6 +290,92 @@ public static class AirportSidecarWriter
             }
 
             return null;
+        }
+    }
+
+    /// <summary>
+    /// The airport's parking areas as its sidecars in the checkout write them: the entries of the file
+    /// <see cref="WriteSidecar"/> would write (none when it does not exist yet), the other sidecar files' entries in load
+    /// order, and every file's <c>nonGateParking</c>. Falls back to <paramref name="catalog"/> when the folder is no checkout,
+    /// the airport cannot be resolved, or the file cannot be read or parsed.
+    /// </summary>
+    /// <param name="checkoutFolder">The YAAT source checkout's root.</param>
+    /// <param name="airportId">The map's airport, FAA or ICAO, or null when unknown.</param>
+    /// <param name="artccId">The airport's ARTCC, or null when unknown.</param>
+    /// <param name="catalog">The app's loaded sidecars, read when the checkout cannot be.</param>
+    /// <returns>The areas; <see cref="SidecarParkingAreas.FromCatalog"/> says which source they came from.</returns>
+    public static SidecarParkingAreas ReadParkingAreas(string? checkoutFolder, string? airportId, string? artccId, AirportSidecarCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        try
+        {
+            if (Resolve(checkoutFolder?.Trim(), airportId, artccId).Target is not { } target)
+            {
+                return CatalogAreas(catalog, airportId);
+            }
+
+            var nonGate = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var others = new List<SidecarParkingArea>();
+            foreach (string other in target.OtherHolders)
+            {
+                AddFileAreas(others, nonGate, target.Root, other);
+            }
+
+            var own = new List<SidecarParkingArea>();
+            if (File.Exists(target.Path))
+            {
+                AddFileAreas(own, nonGate, target.Root, target.Path);
+            }
+
+            return new SidecarParkingAreas(target.RelativePath, own, others, nonGate, FromCatalog: false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        {
+            if (Log.IsEnabled(LogLevel.Warning))
+            {
+                Log.LogWarning(ex, "Reading {Airport}'s parking areas from {Checkout} failed; using the loaded sidecars", airportId, checkoutFolder);
+            }
+
+            return CatalogAreas(catalog, airportId);
+        }
+    }
+
+    private static SidecarParkingAreas CatalogAreas(AirportSidecarCatalog catalog, string? airportId)
+    {
+        if (string.IsNullOrWhiteSpace(airportId))
+        {
+            return new SidecarParkingAreas(null, [], [], new HashSet<string>(StringComparer.OrdinalIgnoreCase), FromCatalog: true);
+        }
+
+        string id = airportId.Trim();
+        List<SidecarParkingArea> areas =
+        [
+            .. catalog
+                .GetParkingAreas(id)
+                .Select(alias => new SidecarParkingArea(alias.Area, alias.Stands, alias.Airlines, alias.MaxAdg, null) { Alias = alias }),
+        ];
+        var nonGate = new HashSet<string>(catalog.GetNonGateParking(id), StringComparer.OrdinalIgnoreCase);
+        return new SidecarParkingAreas(null, areas, [], nonGate, FromCatalog: true);
+    }
+
+    // One file's parkingAreas entries as written, each with the alias the loader reads from it, and its nonGateParking.
+    private static void AddFileAreas(List<SidecarParkingArea> areas, HashSet<string> nonGate, string root, string file)
+    {
+        if (AirportSidecarLoader.LoadFiles([file]).Airports is [AirportSidecar sidecar])
+        {
+            nonGate.UnionWith(sidecar.NonGateParking);
+        }
+
+        List<JsonNode?> entries = JsonNode.Parse(ReadText(file))?[ParkingAreasKey] is JsonArray array ? [.. array] : [];
+        ParkingAreaAlias?[] aliases = LoaderAliases(file, entries);
+        string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+        for (int i = 0; i < entries.Count; i++)
+        {
+            var entry = entries[i] as JsonObject;
+            ParkingAreaAlias? alias = aliases[i];
+            List<string> stands = Strings(entry?["stands"]) ?? [];
+            IReadOnlyList<string> airlines = alias?.Airlines ?? Strings(entry?["airlines"]) ?? [];
+            areas.Add(new SidecarParkingArea(AreaOf(entry) ?? "", stands, airlines, alias?.MaxAdg, relative) { Alias = alias });
         }
     }
 
@@ -256,12 +452,25 @@ public static class AirportSidecarWriter
             ? null
             : Path.Combine(artccsFolder, artccId.Trim().ToUpperInvariant(), "Airports", faaId.ToLowerInvariant() + ".json");
 
-    private static AirportSidecarWriteResult CreateNew(SidecarTarget target, IReadOnlyDictionary<string, MovementAreaMark> marks)
+    private static AirportSidecarWriteResult CreateNew(
+        SidecarTarget target,
+        IReadOnlyDictionary<string, MovementAreaMark> marks,
+        IReadOnlyList<ParkingAreaEdit> areaEdits
+    )
     {
         (List<JsonNode> movement, List<JsonNode> nonMovement) = Apply([], [], marks);
-        if ((movement.Count == 0) && (nonMovement.Count == 0))
+        (string? areas, string? refusal) = AreaSplice.Apply(null, [], areaEdits, target.RelativePath);
+        if (refusal is not null)
         {
-            string nothing = $"No marks to write: {target.FaaId} has no sidecar and every mark is Inferred.";
+            return new AirportSidecarWriteResult(SidecarWriteStatus.UnreadableSidecar, target.Path, refusal);
+        }
+
+        if ((movement.Count == 0) && (nonMovement.Count == 0) && (areas is null))
+        {
+            string nothing =
+                areaEdits.Count == 0
+                    ? $"No marks to write: {target.FaaId} has no sidecar and every mark is Inferred."
+                    : $"Nothing to write: {target.FaaId} has no sidecar, every mark is Inferred and no gate area has a stand.";
             return new AirportSidecarWriteResult(SidecarWriteStatus.NothingToWrite, target.Path, nothing);
         }
 
@@ -269,6 +478,11 @@ public static class AirportSidecarWriter
         text.Append("{\n  \"airportId\": ").Append(JsonSerializer.Serialize(target.FaaId, ValueOptions));
         AppendKey(text, MovementAreaKey, movement);
         AppendKey(text, NonMovementKey, nonMovement);
+        if (areas is not null)
+        {
+            text.Append(",\n  \"").Append(ParkingAreasKey).Append("\": ").Append(areas);
+        }
+
         text.Append("\n}\n");
         return Save(target.Path, text.ToString());
     }
@@ -281,7 +495,11 @@ public static class AirportSidecarWriter
         }
     }
 
-    private static AirportSidecarWriteResult EditExisting(SidecarTarget target, IReadOnlyDictionary<string, MovementAreaMark> marks)
+    private static AirportSidecarWriteResult EditExisting(
+        SidecarTarget target,
+        IReadOnlyDictionary<string, MovementAreaMark> marks,
+        IReadOnlyList<ParkingAreaEdit> areaEdits
+    )
     {
         string path = target.Path;
         SidecarText parsed;
@@ -295,7 +513,7 @@ public static class AirportSidecarWriter
             return new AirportSidecarWriteResult(SidecarWriteStatus.UnreadableSidecar, path, unreadable);
         }
 
-        if (parsed.MisspelledKey() is { } misspelled)
+        if (parsed.MisspelledKey(areaEdits.Count > 0) is { } misspelled)
         {
             string refused = $"{path} has the key {misspelled}; it was left untouched. Fix it by hand, then write again.";
             return new AirportSidecarWriteResult(SidecarWriteStatus.UnreadableSidecar, path, refused);
@@ -305,14 +523,114 @@ public static class AirportSidecarWriter
         var values = new List<(string Key, string Value)>();
         AddChanged(values, parsed, MovementAreaKey, movement);
         AddChanged(values, parsed, NonMovementKey, nonMovement);
+        if (AddAreas(values, parsed, target, areaEdits) is { } refusal)
+        {
+            return new AirportSidecarWriteResult(SidecarWriteStatus.UnreadableSidecar, path, refusal);
+        }
+
         if (values.Count == 0)
         {
-            string unchanged = $"No changes to write: {target.RelativePath} already holds these marks.";
+            string held = areaEdits.Count == 0 ? "these marks" : "these marks and gate areas";
+            string unchanged = $"No changes to write: {target.RelativePath} already holds {held}.";
             return new AirportSidecarWriteResult(SidecarWriteStatus.Unchanged, path, unchanged);
         }
 
         return Save(path, parsed.WithValues(values));
     }
+
+    /// <summary>
+    /// Adds the new <c>parkingAreas</c> value when the edits change it, or returns why they are refused; no edit adds
+    /// nothing.
+    /// </summary>
+    private static string? AddAreas(
+        List<(string Key, string Value)> values,
+        SidecarText parsed,
+        SidecarTarget target,
+        IReadOnlyList<ParkingAreaEdit> areaEdits
+    )
+    {
+        if (areaEdits.Count == 0)
+        {
+            return null;
+        }
+
+        if (parsed.Has(ParkingAreasKey) && (parsed.AreaNodes() is null))
+        {
+            string notAList = $"{target.RelativePath} has a {ParkingAreasKey} value that is not a list; it was left untouched.";
+            return notAList + " Fix it by hand, then write again.";
+        }
+
+        IReadOnlyList<ParkingAreaAlias?> loaded = LoaderAliases(target.Path, parsed.AreaNodes() ?? []);
+        (string? areas, string? refusal) = AreaSplice.Apply(parsed, loaded, areaEdits, target.RelativePath);
+        if (areas is not null)
+        {
+            values.Add((ParkingAreasKey, areas));
+        }
+
+        return refusal;
+    }
+
+    /// <summary>
+    /// The alias the loader reads from each <c>parkingAreas</c> entry of the file, or null for an entry it skips: the
+    /// loader's areas are the valid entries in file order, so each is matched to the next entry its area and stands equal.
+    /// </summary>
+    private static ParkingAreaAlias?[] LoaderAliases(string path, List<JsonNode?> entries)
+    {
+        IReadOnlyList<ParkingAreaAlias> loaded = AirportSidecarLoader.LoadFiles([path]).Airports is [AirportSidecar sidecar]
+            ? sidecar.ParkingAreas
+            : [];
+        var aliases = new ParkingAreaAlias?[entries.Count];
+        int next = 0;
+        for (int i = 0; (i < entries.Count) && (next < loaded.Count); i++)
+        {
+            if ((Normalized(entries[i]) is { } entry) && (entry.Area == loaded[next].Area) && entry.Stands.SequenceEqual(loaded[next].Stands))
+            {
+                aliases[i] = loaded[next++];
+            }
+        }
+
+        return aliases;
+    }
+
+    /// <summary>An entry's area and stands normalized as the loader normalizes them, or null when they are not strings.</summary>
+    private static (string Area, List<string> Stands)? Normalized(JsonNode? entry)
+    {
+        if ((entry is not JsonObject obj) || (Strings(obj["stands"]) is not { } stands))
+        {
+            return null;
+        }
+
+        return (ParkingAreaState.Compact(AreaOf(obj)), [.. stands.Select(s => s.Trim().ToUpperInvariant())]);
+    }
+
+    /// <summary>A list of strings, empty for no node, or null when the node is not a list of strings.</summary>
+    private static List<string>? Strings(JsonNode? node)
+    {
+        if (node is null)
+        {
+            return [];
+        }
+
+        if (node is not JsonArray array)
+        {
+            return null;
+        }
+
+        var strings = new List<string>();
+        foreach (JsonNode? item in array)
+        {
+            if ((item is not JsonValue value) || !value.TryGetValue(out string? text))
+            {
+                return null;
+            }
+
+            strings.Add(text);
+        }
+
+        return strings;
+    }
+
+    private static string? AreaOf(JsonObject? entry) => (entry?["area"] is JsonValue value) && value.TryGetValue(out string? area) ? area : null;
 
     /// <summary>
     /// Adds the key's new value when its entries changed: the list, or an empty list for a key the file has and the
@@ -500,6 +818,219 @@ public static class AirportSidecarWriter
         return new AirportSidecarWriteResult(SidecarWriteStatus.Failed, path, $"Writing {path} failed: {ex.Message}");
     }
 
+    /// <summary>
+    /// The <c>parkingAreas</c> value after a list of area edits, spliced per entry: an untouched entry keeps its bytes and its
+    /// separators, a touched one is re-serialized alone at the list's indent, a new one is appended, an emptied one deleted.
+    /// An entry the loader skips is never matched, and a new or renamed area of its name is refused.
+    /// </summary>
+    private static class AreaSplice
+    {
+        private const string FreshIndent = "    ";
+
+        /// <summary>The new value, or null when the edits leave the list as it is; or why the edits are refused.</summary>
+        public static (string? Value, string? Refusal) Apply(
+            SidecarText? parsed,
+            IReadOnlyList<ParkingAreaAlias?> loaded,
+            IReadOnlyList<ParkingAreaEdit> edits,
+            string file
+        )
+        {
+            List<JsonNode?> nodes = parsed?.AreaNodes() ?? [];
+            var slots = new List<AreaSlot>();
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var entry = nodes[i] as JsonObject;
+                slots.Add(new AreaSlot(i, entry, entry?.DeepClone().AsObject(), (i < loaded.Count) && (loaded[i] is not null)));
+            }
+
+            foreach (ParkingAreaEdit edit in edits)
+            {
+                if (ApplyEdit(slots, edit, file) is { } refusal)
+                {
+                    return (null, refusal);
+                }
+            }
+
+            return (Render(parsed, slots), null);
+        }
+
+        private static string? ApplyEdit(List<AreaSlot> slots, ParkingAreaEdit edit, string file)
+        {
+            ParkingAreaState state = edit.State;
+            string key = ParkingAreaState.Compact(edit.Area);
+            string newKey = ParkingAreaState.Compact(state.Name);
+            AreaSlot? slot = slots.Find(s => s.Live && (s.Key == key)) ?? slots.Find(s => s.Live && (s.Key == newKey));
+            if (state.Stands.Count == 0)
+            {
+                slot?.Deleted = true;
+
+                return null;
+            }
+
+            if (Refusal(slots, slot, state, file) is { } refusal)
+            {
+                return refusal;
+            }
+
+            if (slot is null)
+            {
+                var entry = new JsonObject();
+                Update(entry, state);
+                slots.Add(new AreaSlot(-1, null, entry, valid: true));
+            }
+            else
+            {
+                Update(slot.Node!, state);
+            }
+
+            return null;
+        }
+
+        private static string? Refusal(List<AreaSlot> slots, AreaSlot? slot, ParkingAreaState state, string file)
+        {
+            string newKey = ParkingAreaState.Compact(state.Name);
+            if (newKey.Length == 0)
+            {
+                return GateAreaRules.EmptyNameRefusal;
+            }
+
+            if (slots.Find(s => (!s.Valid) && (s.Key == newKey)) is { } invalid)
+            {
+                return GateAreaRules.InvalidEntryRefusal(file, AreaOf(invalid.Node) ?? state.Name);
+            }
+
+            return slots.Exists(s => s.Live && (s != slot) && (s.Key == newKey)) ? GateAreaRules.AreaExistsRefusal(state.Name, file) : null;
+        }
+
+        // The keys the editor owns, in the shipped order for a new entry; an existing key keeps its place.
+        private static void Update(JsonObject entry, ParkingAreaState state)
+        {
+            entry["area"] = state.Name;
+            entry["stands"] = StringArray(state.Stands);
+            SetOrRemove(entry, "maxAdg", state.MaxAdg is { } group ? JsonValue.Create(group.ToString()) : null);
+            SetOrRemove(entry, "airlines", state.Airlines.Count > 0 ? StringArray(state.Airlines) : null);
+        }
+
+        private static JsonArray StringArray(IReadOnlyList<string> strings) => new([.. strings.Select(s => JsonValue.Create(s))]);
+
+        private static void SetOrRemove(JsonObject entry, string key, JsonNode? value)
+        {
+            if (value is null)
+            {
+                entry.Remove(key);
+            }
+            else
+            {
+                entry[key] = value;
+            }
+        }
+
+        private static string? Render(SidecarText? parsed, List<AreaSlot> slots)
+        {
+            if (!slots.Exists(s => s.Changed))
+            {
+                return null;
+            }
+
+            List<AreaSlot> remaining = [.. slots.Where(s => !s.Deleted)];
+            if (remaining.Count == 0)
+            {
+                return parsed?.Has(ParkingAreasKey) == true ? "[]" : null;
+            }
+
+            if ((parsed is null) || (parsed.AreaSpans.Count == 0))
+            {
+                string nl = parsed?.NewLine ?? "\n";
+                string separator = "," + nl + FreshIndent;
+                return "[" + nl + FreshIndent + string.Join(separator, remaining.Select(s => Serialize(s.Node!, FreshIndent, nl))) + nl + "  ]";
+            }
+
+            return Splice(parsed, remaining);
+        }
+
+        private static string Splice(SidecarText parsed, List<AreaSlot> remaining)
+        {
+            string text = parsed.Text;
+            List<(int Start, int End)> spans = parsed.AreaSpans;
+            (int start, int end) = parsed.ValueSpan(ParkingAreasKey);
+            string leading = text[(start + 1)..spans[0].Start];
+            string indent = IndentBefore(text, spans[0].Start);
+            string fallback = spans.Count > 1 ? Separator(text, spans, 1) : (leading.Contains('\n') ? "," + leading : ", ");
+            StringBuilder value = new StringBuilder("[").Append(leading);
+            for (int i = 0; i < remaining.Count; i++)
+            {
+                AreaSlot slot = remaining[i];
+                if (i > 0)
+                {
+                    value.Append(slot.Index > 0 ? Separator(text, spans, slot.Index) : fallback);
+                }
+
+                value.Append(slot.Changed ? Serialize(slot.Node!, indent, parsed.NewLine) : text[spans[slot.Index].Start..spans[slot.Index].End]);
+            }
+
+            return value.Append(text[spans[^1].End..(end - 1)]).Append(']').ToString();
+        }
+
+        private static string Separator(string text, List<(int Start, int End)> spans, int index) => text[spans[index - 1].End..spans[index].Start];
+
+        // The whitespace that starts the element's line, or the fresh indent when the element does not start its line.
+        private static string IndentBefore(string text, int position)
+        {
+            int lineStart = text.LastIndexOf('\n', position - 1) + 1;
+            string lead = text[lineStart..position];
+            return (lineStart > 0) && lead.All(c => c is ' ' or '\t') ? lead : FreshIndent;
+        }
+
+        // One entry as an indented object, each list of strings on one line.
+        private static string Serialize(JsonObject entry, string indent, string newLine)
+        {
+            if (entry.Count == 0)
+            {
+                return "{}";
+            }
+
+            string inner = indent + "  ";
+            IEnumerable<string> keys = entry.Select(p =>
+                inner + JsonSerializer.Serialize(p.Key, ValueOptions) + ": " + ValueText(p.Value, inner, newLine)
+            );
+            return "{" + newLine + string.Join("," + newLine, keys) + newLine + indent + "}";
+        }
+
+        private static string ValueText(JsonNode? value, string inner, string newLine)
+        {
+            if (value is null)
+            {
+                return "null";
+            }
+
+            if ((value is JsonArray) && (Strings(value) is { } strings))
+            {
+                return "[" + string.Join(", ", strings.Select(s => JsonSerializer.Serialize(s, ValueOptions))) + "]";
+            }
+
+            return value.ToJsonString(ValueOptions).Replace("\n", newLine + inner, StringComparison.Ordinal);
+        }
+
+        /// <summary>One <c>parkingAreas</c> element: its place in the file (-1 when new), its text before and after the edits.</summary>
+        private sealed class AreaSlot(int index, JsonObject? original, JsonObject? node, bool valid)
+        {
+            public int Index { get; } = index;
+
+            public JsonObject? Node { get; } = node;
+
+            /// <summary>Gets whether the loader reads the entry; one it skips is never matched or changed.</summary>
+            public bool Valid { get; } = valid;
+
+            public bool Deleted { get; set; }
+
+            public string Key => ParkingAreaState.Compact(AreaOf(Node));
+
+            public bool Live => Valid && !Deleted;
+
+            public bool Changed => Deleted || (Index < 0) || !JsonNode.DeepEquals(original, Node);
+        }
+    }
+
     /// <summary>The file a write goes to, and the airport's other sidecars in the checkout.</summary>
     private sealed record SidecarTarget(string Root, string Path, string RelativePath, string FaaId, IReadOnlyList<string> OtherHolders);
 
@@ -515,6 +1046,8 @@ public static class AirportSidecarWriter
         private static readonly string[] WrittenKeys = [MovementAreaKey, NonMovementKey];
 
         private static readonly JsonDocumentOptions StrictDocument = new() { AllowDuplicateProperties = false };
+
+        private static readonly string[] AreaEntryKeys = ["area", "stands", "maxAdg", "airlines"];
 
         private readonly string _text;
         private readonly JsonObject _root;
@@ -533,6 +1066,24 @@ public static class AirportSidecarWriter
         /// <summary>Gets the file's line end: CRLF when its text holds one, else LF.</summary>
         public string NewLine { get; }
 
+        /// <summary>Gets the file's text.</summary>
+        public string Text => _text;
+
+        /// <summary>Gets the spans of the <c>parkingAreas</c> list's elements, in order; empty without the key or a list.</summary>
+        public List<(int Start, int End)> AreaSpans { get; } = [];
+
+        /// <summary>The span of a top-level key's value.</summary>
+        public (int Start, int End) ValueSpan(string key) => _valueSpans[key];
+
+        /// <summary>A copy of the <c>parkingAreas</c> list's elements (nulls kept), empty without the key, or null when it is no list.</summary>
+        public List<JsonNode?>? AreaNodes() =>
+            _root[ParkingAreasKey] switch
+            {
+                JsonArray array => [.. array.Select(node => node?.DeepClone())],
+                null => Has(ParkingAreasKey) ? null : [],
+                _ => null,
+            };
+
         /// <summary>Parses strict JSON (no comments, no trailing commas) whose root is an object.</summary>
         /// <exception cref="JsonException">The text is not valid JSON.</exception>
         /// <exception cref="InvalidOperationException">The root is not an object.</exception>
@@ -542,6 +1093,7 @@ public static class AirportSidecarWriter
             JsonObject root = JsonNode.Parse(text, null, StrictDocument)?.AsObject() ?? throw new InvalidOperationException("The file holds null.");
             byte[] utf8 = Encoding.UTF8.GetBytes(text);
             var spans = new Dictionary<string, (int Start, int End)>(StringComparer.Ordinal);
+            var areaSpans = new List<(int Start, int End)>();
             var reader = new Utf8JsonReader(utf8);
             reader.Read();
             int lastValueEnd = (int)reader.BytesConsumed;
@@ -550,26 +1102,54 @@ public static class AirportSidecarWriter
                 string name = reader.GetString() ?? "";
                 reader.Read();
                 int start = (int)reader.TokenStartIndex;
-                reader.Skip();
+                if ((name == ParkingAreasKey) && (reader.TokenType == JsonTokenType.StartArray))
+                {
+                    ReadElementSpans(ref reader, utf8, areaSpans);
+                }
+                else
+                {
+                    reader.Skip();
+                }
+
                 lastValueEnd = (int)reader.BytesConsumed;
                 spans[name] = (CharIndex(utf8, start), CharIndex(utf8, lastValueEnd));
             }
 
-            return new SidecarText(text, root, spans, CharIndex(utf8, lastValueEnd));
+            var parsed = new SidecarText(text, root, spans, CharIndex(utf8, lastValueEnd));
+            parsed.AreaSpans.AddRange(areaSpans);
+            return parsed;
+        }
+
+        // The reader is on a list's start; it ends on the list's end, each element's span recorded.
+        private static void ReadElementSpans(ref Utf8JsonReader reader, byte[] utf8, List<(int Start, int End)> spans)
+        {
+            while (reader.Read() && (reader.TokenType != JsonTokenType.EndArray))
+            {
+                int start = (int)reader.TokenStartIndex;
+                reader.Skip();
+                spans.Add((CharIndex(utf8, start), CharIndex(utf8, (int)reader.BytesConsumed)));
+            }
         }
 
         /// <summary>
         /// A key the loader reads case-insensitively but this writer matches exactly, spelled otherwise: a top-level
-        /// movement key, or an entry's <c>name</c>; null when every one is spelled as written.
+        /// movement key, or an entry's <c>name</c>, and with <paramref name="withAreas"/> the <c>parkingAreas</c> key or an
+        /// area entry's <c>area</c>, <c>stands</c>, <c>maxAdg</c> or <c>airlines</c>; null when every one is spelled as written.
         /// </summary>
-        public string? MisspelledKey()
+        public string? MisspelledKey(bool withAreas)
         {
+            string[] topKeys = withAreas ? [.. WrittenKeys, ParkingAreasKey] : WrittenKeys;
             foreach (string key in _valueSpans.Keys)
             {
-                if (WrittenKeys.FirstOrDefault(k => k.Equals(key, StringComparison.OrdinalIgnoreCase) && (k != key)) is { } expected)
+                if (Misspelling(topKeys, key) is { } expected)
                 {
                     return $"{key} where the editor writes {expected}";
                 }
+            }
+
+            if (withAreas && (MisspelledAreaKey() is { } areaKey))
+            {
+                return areaKey;
             }
 
             foreach (string key in WrittenKeys)
@@ -617,6 +1197,25 @@ public static class AirportSidecarWriter
 
             return result.ToString();
         }
+
+        private string? MisspelledAreaKey()
+        {
+            foreach (JsonObject entry in (AreaNodes() ?? []).OfType<JsonObject>())
+            {
+                foreach (string key in entry.Select(p => p.Key))
+                {
+                    if (Misspelling(AreaEntryKeys, key) is { } expected)
+                    {
+                        return $"{key} in {ParkingAreasKey} where the editor writes {expected}";
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static string? Misspelling(string[] keys, string key) =>
+            keys.FirstOrDefault(k => k.Equals(key, StringComparison.OrdinalIgnoreCase) && (k != key));
 
         private static bool IsMisspelledName(string key) => key.Equals(NameKey, StringComparison.OrdinalIgnoreCase) && (key != NameKey);
 
