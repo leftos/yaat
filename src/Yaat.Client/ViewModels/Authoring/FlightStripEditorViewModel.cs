@@ -184,7 +184,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
     /// <summary>Gets the strip as drawn at the view time; one instance, updated in place.</summary>
     public StripItemViewModel Strip { get; } = new(new StripItemDto("", null, false, StripItemType.DepartureStrip, false, []));
 
-    /// <summary>Gets the owned move, annotation, offset and delete steps, in time order.</summary>
+    /// <summary>Gets the owned full-strip and half-strip steps, in time order.</summary>
     public ObservableCollection<FlightStripStepRowViewModel> Steps { get; } = [];
 
     /// <summary>Gets this aircraft's strip checks.</summary>
@@ -409,7 +409,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
     // its reason where the edit was made and redraws, so no box keeps text that was not written; a write clears the errors.
     private void Write(string description, List<StripStep> steps, Action<string> refused)
     {
-        (BoxError, MoveError, SpawnRefusal, _rowError) = (null, null, null, null);
+        (BoxError, MoveError, SpawnRefusal, HalfError, _rowError) = (null, null, null, null, null);
         if (_aircraftId is not { } id)
         {
             return;
@@ -492,7 +492,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
 
     private void ShowNone()
     {
-        (_aircraftId, _callsign, _owned) = (null, "", []);
+        (_aircraftId, _callsign, _owned, _halfDraft) = (null, "", [], []);
         HasAircraft = false;
         Title = "Flight Strip Editor";
         HeaderText = "Select an aircraft to edit its flight strip.";
@@ -504,9 +504,11 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
     private void Load(ScenarioAircraft aircraft)
     {
         Scenario scenario = _context.Session.Document.Scenario;
-        if (!string.Equals(_aircraftId, aircraft.Id, StringComparison.Ordinal))
+        bool aircraftChanged = !string.Equals(_aircraftId, aircraft.Id, StringComparison.Ordinal);
+        if (aircraftChanged)
         {
             (_aircraftId, _viewTime, SpawnRefusal, MoveError, BoxError) = (aircraft.Id, 0, null, null, null);
+            (_halfDraft, HalfError) = ([], null);
         }
 
         _callsign = aircraft.AircraftId;
@@ -516,7 +518,8 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         _spawn = StripSpawnDefault.Resolve(_inputs, aircraft, assignment);
         (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, scenario.PrimaryAirportId);
         _owned = [.. owned];
-        int others = external.Count + owned.Count(s => !IsFullStripKind(s.Kind));
+        LoadTabs(aircraftChanged);
+        int others = external.Count + owned.Count(s => !IsTimelineKind(s.Kind));
         OtherStepsText = others switch
         {
             0 => null,
@@ -535,8 +538,8 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         }
     }
 
-    private static bool IsFullStripKind(StripStepKind kind) =>
-        kind is StripStepKind.Move or StripStepKind.Annotate or StripStepKind.Offset or StripStepKind.Delete;
+    // The owned kinds the timeline lists: the full-strip and the half-strip steps.
+    private static bool IsTimelineKind(StripStepKind kind) => StripChecks.IsFullStripKind(kind) || HalfStripState.IsHalfStripKind(kind);
 
     private string Header(Scenario scenario, ScenarioAircraft aircraft)
     {
@@ -567,8 +570,10 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         CanPickSpawn = (!_isArrival) && CanPickBays;
         SpawnNote = SpawnNoteFor(assignment, options.Count, fallback);
         string? keptMove = SelectedMoveBay?.BayId;
+        string? keptHalf = SelectedHalfBay?.BayId;
         MoveOptions = options;
         SelectedMoveBay = options.FirstOrDefault(o => o.BayId == keptMove) ?? options.FirstOrDefault();
+        SelectedHalfBay = options.FirstOrDefault(o => o.BayId == keptHalf) ?? options.FirstOrDefault();
     }
 
     // The spawn row's note: the arrival text, why no bay is offered, or the default's text when no entry exists.
@@ -664,6 +669,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         string prefix = _isArrival ? StripMutations.ArrivalStripIdPrefix : StripMutations.DepartureStripIdPrefix;
         StripItemType type = _isArrival ? StripItemType.ArrivalStrip : StripItemType.DepartureStrip;
         Strip.UpdateFromDto(new StripItemDto(prefix + _callsign, _callsign, false, type, view.IsOffset, fields));
+        RedrawHalf();
         RebuildSteps();
     }
 
@@ -679,7 +685,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
     private void RebuildSteps()
     {
         Steps.Clear();
-        foreach (StripStep step in _owned.Where(s => IsFullStripKind(s.Kind)).OrderBy(s => s.TimeOffsetSeconds))
+        foreach (StripStep step in _owned.Where(s => IsTimelineKind(s.Kind)).OrderBy(s => s.TimeOffsetSeconds))
         {
             var row = new FlightStripStepRowViewModel(this, step, step.TimeOffsetSeconds == _viewTime);
             if ((_rowError is { } refused) && ReferenceEquals(refused.Step, step))

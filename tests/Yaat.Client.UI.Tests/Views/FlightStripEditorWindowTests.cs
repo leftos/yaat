@@ -27,8 +27,9 @@ namespace Yaat.Client.UI.Tests.Views;
 /// <summary>
 /// The Flight Strip Editor window from the Aircraft tab's button, over the committed Oakland scenario and ZOA
 /// configuration: the button needs a selection, one window opens and a second click brings it forward, it closes with
-/// the copy and the editor, Enter and Tab in a box commit and Escape cancels, and the strip control in editor mode never
-/// commits its half-strip or separator cells.
+/// the copy and the editor, Enter and Tab in a box commit and Escape cancels, the strip control in editor mode commits a
+/// half-strip's line cells but never its callsign cell or a separator label, and the Half-strip tab writes an HSC, an HSA
+/// and an HSS as its cells and buttons are used.
 /// </summary>
 public sealed class FlightStripEditorWindowTests
 {
@@ -204,7 +205,7 @@ public sealed class FlightStripEditorWindowTests
     }
 
     [AvaloniaFact]
-    public void InEditorMode_HalfStripAndSeparatorCellsNeverCommit_WhileAnnotationsDo()
+    public void InEditorMode_HalfStripLinesCommit_WhileTheCallsignCellAndSeparatorsDoNot()
     {
         var host = new RecordingHost();
         var half = new StripItemViewModel(new StripItemDto("HSTRIP_1", null, false, StripItemType.HalfStripLeft, false, ["A", "", "", "", "", ""]));
@@ -218,8 +219,15 @@ public sealed class FlightStripEditorWindowTests
         try
         {
             MainWindowHost.Pump();
+            TextBox callsign = Field(halfControl, "h0");
+            Assert.True(callsign.IsReadOnly);
+            Assert.Equal(FlightStripControl.HalfCallsignTip, ToolTip.GetTip(callsign));
+            callsign.Text = "Z";
+            callsign.RaiseEvent(new RoutedEventArgs(InputElement.LostFocusEvent));
+
             TextBox cell = Field(halfControl, "h1");
-            Assert.True(cell.IsReadOnly);
+            Assert.False(cell.IsReadOnly);
+            Assert.Contains("editable", cell.Classes);
             cell.Text = "B";
             cell.RaiseEvent(new RoutedEventArgs(InputElement.LostFocusEvent));
 
@@ -232,18 +240,76 @@ public sealed class FlightStripEditorWindowTests
             box.Text = "RW30";
             box.RaiseEvent(new RoutedEventArgs(InputElement.LostFocusEvent));
 
-            Assert.Equal(0, host.HalfStripCommits);
+            string[] committed = Assert.Single(host.HalfStripCells);
+            Assert.Equal(["A", "B", "", "", "", ""], committed);
             Assert.Equal(0, host.SeparatorCommits);
             Assert.Equal([("1", "RW30")], host.Annotations);
 
             fullControl.IsAuthoring = false;
             halfControl.IsAuthoring = false;
-            Assert.False(Field(halfControl, "h1").IsReadOnly);
+            Assert.False(Field(halfControl, "h0").IsReadOnly);
+            Assert.Null(ToolTip.GetTip(Field(halfControl, "h0")));
             Assert.Null(ToolTip.GetTip(Field(fullControl, "1")));
         }
         finally
         {
             host.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task OnTheHalfStripTab_ADraftLineAndCreate_WriteAnHsc_AndTheButtonsFollowTheHalfStrip()
+    {
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(), new QuietPrompts());
+        try
+        {
+            await ShowAsync(window);
+            await OpenOakAsync(window);
+            Select(window, Target);
+            Click(EditorButton(window));
+            FlightStripEditorWindow strips = Assert.Single(EditorsOf(window));
+            FlightStripEditorViewModel viewModel = Assert.IsType<FlightStripEditorViewModel>(strips.DataContext);
+            TabControl tabs = strips.FindControl<TabControl>("StripTabs")!;
+            Assert.Equal(0, tabs.SelectedIndex);
+
+            tabs.SelectedIndex = 1;
+            MainWindowHost.Pump();
+            FlightStripControl half = strips.FindControl<FlightStripControl>("HalfStripControl")!;
+            Border panel = strips.FindControl<Border>("HalfPanel")!;
+            Assert.Equal(1, viewModel.SelectedTabIndex);
+            Assert.Equal(0.55, panel.Opacity, 2);
+            Assert.True(strips.FindControl<Button>("CreateHalfButton")!.IsEffectivelyVisible);
+            Assert.False(strips.FindControl<Button>("SlideHalfButton")!.IsEffectivelyVisible);
+            Assert.Equal(FlightStripEditorViewModel.NoHalfStripText, strips.FindControl<TextBlock>("HalfStatusText")!.Text);
+
+            TypeIn(Field(half, "h1"), "RWY 30", Key.Enter);
+            Assert.Equal("RWY 30", viewModel.HalfStrip.HalfCell1);
+            viewModel.SelectedHalfBay = viewModel.MoveOptions.Single(o => o.BayName == "Local 1");
+            Press(strips.FindControl<Button>("CreateHalfButton")!);
+
+            List<PresetCommand> presets = window.Editor.Session!.Document.Scenario.Aircraft.Single(a => a.AircraftId == Target).PresetCommands;
+            Assert.Contains(presets, p => p.Command == "HSC OAK/Local 1/1 RWY 30");
+            Assert.Equal(1.0, panel.Opacity, 2);
+            Assert.False(strips.FindControl<Button>("CreateHalfButton")!.IsEffectivelyVisible);
+            Assert.True(strips.FindControl<Button>("SlideHalfButton")!.IsEffectivelyVisible);
+            Assert.False(strips.FindControl<TabItem>("FullStripTab")!.IsEnabled);
+            Assert.True(Field(half, "h0").IsReadOnly);
+            Assert.Equal(Target, Field(half, "h0").Text);
+
+            Assert.True(viewModel.CommitViewTime("1:00"));
+            TypeIn(Field(half, "h2"), "IFR", Key.Tab);
+            presets = window.Editor.Session!.Document.Scenario.Aircraft.Single(a => a.AircraftId == Target).PresetCommands;
+            Assert.Contains(presets, p => (p.Command == "HSA RWY 30\\IFR") && (p.TimeOffset == 60));
+
+            Press(strips.FindControl<Button>("SlideHalfButton")!);
+
+            Assert.True(viewModel.HalfStrip.IsHalfStripRight);
+            Assert.Equal("In OAK / Local 1, rack 1 \u00b7 slid right", strips.FindControl<TextBlock>("HalfStatusText")!.Text);
+        }
+        finally
+        {
+            CloseEditors(window);
+            CloseNow(window);
         }
     }
 
@@ -336,9 +402,10 @@ public sealed class FlightStripEditorWindowTests
         MainWindowHost.Pump();
     }
 
-    private static void Type(FlightStripEditorWindow strips, string tag, string text, Key key)
+    private static void Type(FlightStripEditorWindow strips, string tag, string text, Key key) => TypeIn(Box(strips, tag), text, key);
+
+    private static void TypeIn(TextBox box, string text, Key key)
     {
-        TextBox box = Box(strips, tag);
         box.Focus();
         MainWindowHost.Pump();
         box.Text = text;
@@ -371,6 +438,14 @@ public sealed class FlightStripEditorWindowTests
         MainWindowHost.Pump();
     }
 
+    // A command button pressed as a click would: shown and enabled, its command run.
+    private static void Press(Button button)
+    {
+        Assert.True(button.IsEffectivelyVisible && button.IsEffectivelyEnabled);
+        button.Command!.Execute(button.CommandParameter);
+        MainWindowHost.Pump();
+    }
+
     private static FlightStripEditorWindow[] EditorsOf(ScenarioEditorWindow window) =>
         [.. OpenWindows.All.OfType<FlightStripEditorWindow>().Where(w => ReferenceEquals(w.Owner, window))];
 
@@ -389,13 +464,13 @@ public sealed class FlightStripEditorWindowTests
     {
         public List<(string Box, string? Text)> Annotations { get; } = [];
 
-        public int HalfStripCommits { get; private set; }
+        public List<string[]> HalfStripCells { get; } = [];
 
         public int SeparatorCommits { get; private set; }
 
         public void CommitAnnotation(StripItemViewModel strip, string box, string? text) => Annotations.Add((box, text));
 
-        public void CommitHalfStripCells(StripItemViewModel strip, IReadOnlyList<string> cells) => HalfStripCommits++;
+        public void CommitHalfStripCells(StripItemViewModel strip, IReadOnlyList<string> cells) => HalfStripCells.Add([.. cells]);
 
         public void CommitSeparatorLabel(StripItemViewModel strip, string label) => SeparatorCommits++;
     }

@@ -337,6 +337,257 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
         Assert.DoesNotContain(Scenario(editor).FlightStripConfigurations, c => c.AircraftIds.Contains(copy.Id));
     }
 
+    [Fact]
+    public async Task CreateHalf_WritesAnHscWithTheDraftLines_AtTheViewTime()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync();
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = Open(editor);
+        Assert.True(strips.CommitViewTime("0:45"));
+        Assert.False(strips.HasHalfStrip);
+        Assert.Equal(FlightStripEditorViewModel.NoHalfStripText, strips.HalfStatusText);
+
+        strips.CommitHalfLines([Target, "RWY 30", "IFR", "", "", ""]);
+
+        Assert.False(editor.Session!.IsDirty);
+        Assert.Equal((Target, "RWY 30", "IFR"), (strips.HalfStrip.HalfCell0, strips.HalfStrip.HalfCell1, strips.HalfStrip.HalfCell2));
+
+        strips.SelectedHalfBay = strips.MoveOptions.Single(o => o.BayName == "Local 1");
+        strips.HalfRack = 2;
+        strips.CreateHalfCommand.Execute(null);
+
+        PresetCommand create = Assert.Single(Presets(editor), p => p.Command.StartsWith("HSC ", StringComparison.Ordinal));
+        Assert.Equal(("HSC OAK/Local 1/2 RWY 30\\IFR", 45), (create.Command, create.TimeOffset));
+        Assert.True(strips.HasHalfStrip);
+        Assert.Equal("In OAK / Local 1, rack 2", strips.HalfStatusText);
+        Assert.Equal((Target, "RWY 30"), (strips.HalfStrip.HalfCell0, strips.HalfStrip.HalfCell1));
+        FlightStripStepRowViewModel row = Assert.Single(strips.Steps);
+        Assert.Equal(("Half create", "OAK / LOCAL 1, rack 2: RWY 30 \\ IFR"), (row.KindText, row.ArgumentsText));
+        Assert.Null(strips.OtherStepsText);
+    }
+
+    [Fact]
+    public async Task HalfLines_AtTheCreateTime_RewriteTheHsc_ElsewhereAddThenUpdateAnHsa()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync();
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = CreatedHalfStrip(editor);
+        string createId = Presets(editor).Single(p => p.Command.StartsWith("HSC ", StringComparison.Ordinal)).Id;
+
+        strips.CommitHalfLines([Target, "RWY 28R", "", "", "", ""]);
+
+        PresetCommand create = Assert.Single(Presets(editor), p => p.Command.StartsWith("HSC ", StringComparison.Ordinal));
+        Assert.Equal((createId, "HSC OAK/LOCAL 1/1 RWY 28R"), (create.Id, create.Command));
+        Assert.DoesNotContain(Presets(editor), p => p.Command.StartsWith("HSA", StringComparison.Ordinal));
+
+        Assert.True(strips.CommitViewTime("1:00"));
+        strips.CommitHalfLines([Target, "RWY 28R", "VFR", "", "", ""]);
+        PresetCommand amend = Assert.Single(Presets(editor), p => p.Command.StartsWith("HSA", StringComparison.Ordinal));
+        Assert.Equal(("HSA RWY 28R\\VFR", 60), (amend.Command, amend.TimeOffset));
+
+        strips.CommitHalfLines([Target, "RWY 28R", "VFR", "HOLD", "", ""]);
+
+        PresetCommand updated = Assert.Single(Presets(editor), p => p.Command.StartsWith("HSA", StringComparison.Ordinal));
+        Assert.Equal((amend.Id, "HSA RWY 28R\\VFR\\HOLD"), (updated.Id, updated.Command));
+        Assert.Equal("Half amend", strips.Steps[1].KindText);
+        Assert.Equal("RWY 28R \\ VFR \\ HOLD", strips.Steps[1].ArgumentsText);
+    }
+
+    [Fact]
+    public async Task HalfLinesEqualToTheShownOnes_WriteNothing()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync();
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = CreatedHalfStrip(editor);
+        Assert.True(strips.CommitViewTime("1:00"));
+
+        strips.CommitHalfLines(["typed over the callsign", "RWY 30", "", "", "", ""]);
+
+        Assert.DoesNotContain(Presets(editor), p => p.Command.StartsWith("HSA", StringComparison.Ordinal));
+        Assert.Equal(Target, strips.HalfStrip.HalfCell0);
+        Assert.True(editor.Session!.Undo());
+        Assert.False(editor.Session!.CanUndo);
+    }
+
+    [Fact]
+    public async Task MoveOffsetSlideAndDeleteHalf_WriteHsmHsoHssAndHsd()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync();
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = CreatedHalfStrip(editor);
+        Assert.True(strips.CommitViewTime("0:30"));
+        strips.SelectedHalfBay = strips.MoveOptions.Single(o => o.BayName == "Local 1");
+        strips.HalfRack = 2;
+        strips.HalfSlotText = "1";
+
+        strips.MoveHalfCommand.Execute(null);
+        strips.OffsetHalfCommand.Execute(null);
+        strips.SlideHalfCommand.Execute(null);
+
+        Assert.Equal("In OAK / Local 1, rack 2, slot 1 \u00b7 slid right \u00b7 offset", strips.HalfStatusText);
+        Assert.True(strips.HalfStrip.IsHalfStripRight);
+        Assert.True(strips.HalfStrip.IsOffset);
+
+        strips.DeleteHalfCommand.Execute(null);
+
+        Assert.Equal(["HSM OAK/LOCAL 1/2/1", "HSO", "HSS", "HSD"], Presets(editor).Where(p => p.TimeOffset == 30).Select(p => p.Command));
+        Assert.False(strips.HasHalfStrip);
+        Assert.Equal(FlightStripEditorViewModel.NoHalfStripText, strips.HalfStatusText);
+        Assert.Equal(["Half create", "Half move", "Half offset", "Half slide", "Half delete"], strips.Steps.Select(s => s.KindText));
+        Assert.Null(strips.OtherStepsText);
+    }
+
+    [Fact]
+    public async Task Undo_RevertsOneHalfStep_AndTheHalfStripRedraws()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync();
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = CreatedHalfStrip(editor);
+        strips.SlideHalfCommand.Execute(null);
+        Assert.True(strips.HalfStrip.IsHalfStripRight);
+
+        editor.UndoCommand.Execute(null);
+
+        Assert.False(strips.HalfStrip.IsHalfStripRight);
+        Assert.Equal("Half create", Assert.Single(strips.Steps).KindText);
+    }
+
+    [Fact]
+    public async Task ASecondCreate_IsAnErrorInTheChecks()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync();
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = CreatedHalfStrip(editor);
+        Assert.True(strips.CommitViewTime("0:30"));
+
+        strips.CreateHalfCommand.Execute(null);
+
+        Assert.Contains(strips.Checks, c => c.IsError && (c.Message == StripChecks.SecondHalfStripText));
+    }
+
+    [Fact]
+    public async Task ARefusedHsa_ShowsTheReasonInTheHalfErrorLine_AndRedraws()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync();
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = CreatedHalfStrip(editor);
+        Assert.True(strips.CommitViewTime("1:00"));
+
+        strips.CommitHalfLines([Target, "OAK/X", "", "", "", ""]);
+
+        Assert.Equal("the first line's first word 'OAK/X' would read as a bay or a half-strip id", strips.HalfError);
+        Assert.Equal("RWY 30", strips.HalfStrip.HalfCell1);
+        Assert.DoesNotContain(Presets(editor), p => p.Command.StartsWith("HSA", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Tabs_OpenOnTheAircraftsStripKind_AndTheOtherKindIsDisabled()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync();
+        Select(editor, Target);
+        FlightStripEditorViewModel first = Open(editor);
+        Assert.Equal((0, true, true), (first.SelectedTabIndex, first.CanUseFullTab, first.CanUseHalfTab));
+
+        first.CommitBox("1", "RW30");
+
+        Assert.False(first.CanUseHalfTab);
+        Assert.Equal("This aircraft has a full strip. An aircraft has one or the other, not both.", first.HalfTabTip);
+        Assert.True(editor.Session!.Undo());
+
+        FlightStripEditorViewModel strips = CreatedHalfStrip(editor);
+        FlightStripEditorViewModel reopened = Open(editor);
+
+        Assert.Equal((1, false, true), (reopened.SelectedTabIndex, reopened.CanUseFullTab, reopened.CanUseHalfTab));
+        Assert.Equal("This aircraft has a half-strip. An aircraft has one or the other, not both.", reopened.FullTabTip);
+        Assert.Equal(1, strips.SelectedTabIndex);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("0")]
+    [InlineData("1")]
+    public async Task MoveHalf_WithABlankZeroOrFirstSlot_GoesToTheBottomSlot(string slotText)
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync();
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = CreatedHalfStrip(editor);
+        Assert.True(strips.CommitViewTime("0:30"));
+        strips.SelectedHalfBay = strips.MoveOptions.Single(o => o.BayName == "Local 1");
+        strips.HalfRack = 2;
+        strips.HalfSlotText = slotText;
+
+        strips.MoveHalfCommand.Execute(null);
+
+        PresetCommand move = Assert.Single(Presets(editor), p => p.Command.StartsWith("HSM ", StringComparison.Ordinal));
+        string expected = (slotText == "1") ? "HSM OAK/Local 1/2/1" : "HSM OAK/Local 1/2";
+        Assert.Equal(expected, move.Command);
+        Assert.Null(strips.HalfError);
+        Assert.StartsWith("In OAK / Local 1, rack 2", strips.HalfStatusText, StringComparison.Ordinal);
+        Assert.Contains("1 = bottom", FlightStripEditorViewModel.HalfSlotTip, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("x")]
+    public async Task MoveHalf_WithASlotBelowZeroOrNotANumber_ShowsTheSlotError_AndWritesNoHsm(string slotText)
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync();
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = CreatedHalfStrip(editor);
+        strips.HalfSlotText = slotText;
+
+        strips.MoveHalfCommand.Execute(null);
+
+        Assert.Equal("Enter a slot of 1 or more, or 0 or blank for the bottom.", strips.HalfError);
+        Assert.DoesNotContain(Presets(editor), p => p.Command.StartsWith("HSM", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ACreateAtTheTimeOfADelete_IsRefused_AndWritesNothing()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync();
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = CreatedHalfStrip(editor);
+        Assert.True(strips.CommitViewTime("0:30"));
+        strips.DeleteHalfCommand.Execute(null);
+        List<string> before = [.. Presets(editor).Select(p => p.Command)];
+
+        strips.CreateHalfCommand.Execute(null);
+
+        Assert.Equal(FlightStripEditorViewModel.DeletedAtViewTimeText, strips.HalfError);
+        Assert.Equal("A half-strip is deleted at this time. Move the view time to create a new one.", strips.HalfError);
+        Assert.Equal(before, Presets(editor).Select(p => p.Command));
+        Assert.False(strips.HasHalfStrip);
+    }
+
+    [Fact]
+    public async Task HalfLines_AtASecondWithAnHscAndAnHsa_LandInTheHsa_AndTheFoldShowsThem()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync(("hsc", "HSC OAK/LOCAL 1/1 RWY 30", 20), ("hsa", "HSA RWY 30\\IFR", 20));
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = Open(editor);
+        Assert.True(strips.CommitViewTime("0:20"));
+        Assert.Equal("IFR", strips.HalfStrip.HalfCell2);
+
+        strips.CommitHalfLines([Target, "RWY 30", "VFR", "", "", ""]);
+
+        Assert.Equal("HSA RWY 30\\VFR", Presets(editor).Single(p => p.Id == "hsa").Command);
+        Assert.Equal("HSC OAK/LOCAL 1/1 RWY 30", Presets(editor).Single(p => p.Id == "hsc").Command);
+        Assert.Equal(("RWY 30", "VFR"), (strips.HalfStrip.HalfCell1, strips.HalfStrip.HalfCell2));
+    }
+
+    // The target with a half-strip created at T+0 in OAK / Local 1, rack 1, with the line "RWY 30".
+    private FlightStripEditorViewModel CreatedHalfStrip(ScenarioEditorViewModel editor)
+    {
+        FlightStripEditorViewModel strips = Open(editor);
+        strips.CommitHalfLines([Target, "RWY 30", "", "", "", ""]);
+        strips.SelectedHalfBay = strips.MoveOptions.Single(o => o.BayName == "Local 1");
+        strips.HalfRack = 1;
+        strips.CreateHalfCommand.Execute(null);
+        Assert.True(strips.HasHalfStrip);
+        return strips;
+    }
+
     private async Task<ScenarioEditorViewModel> OpenOakAsync(params (string Id, string Command, int Time)[] targetPresets)
     {
         string json = File.ReadAllText(SimTestData("issue153-s2-oak-5-2-scenario.json"));

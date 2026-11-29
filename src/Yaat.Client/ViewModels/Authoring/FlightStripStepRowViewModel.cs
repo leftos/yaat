@@ -32,15 +32,26 @@ public sealed partial class FlightStripStepRowViewModel : ObservableObject
             StripStepKind.Annotate => "Annotate",
             StripStepKind.Offset => "Offset",
             StripStepKind.Delete => "Delete strip",
+            StripStepKind.HalfCreate => "Half create",
+            StripStepKind.HalfAmend => "Half amend",
+            StripStepKind.HalfMove => "Half move",
+            StripStepKind.HalfOffset => "Half offset",
+            StripStepKind.HalfSlide => "Half slide",
+            StripStepKind.HalfDelete => "Half delete",
             _ => Step.Kind.ToString(),
         };
 
-    /// <summary>Gets the step's arguments: the bay of a move, the box and text of an annotation.</summary>
+    /// <summary>
+    /// Gets the step's arguments: the bay of a move or a half-strip move, the box and text of an annotation, the bay and lines
+    /// of a half-strip create, the lines of a half-strip amend.
+    /// </summary>
     public string ArgumentsText =>
         Step.Kind switch
         {
-            StripStepKind.Move => $"{Step.FacilityId} / {Step.BayName}, rack {Step.Rack}" + ((Step.Slot is { } slot) ? $", slot {slot}" : ""),
+            StripStepKind.Move or StripStepKind.HalfMove => BayText(),
             StripStepKind.Annotate => $"{Step.Box?.Label}: {Step.Text ?? "(clear)"}",
+            StripStepKind.HalfCreate => (LinesText() is { Length: > 0 } lines) ? $"{BayText()}: {lines}" : BayText(),
+            StripStepKind.HalfAmend => (LinesText() is { Length: > 0 } lines) ? lines : "(no lines)",
             _ => "",
         };
 
@@ -48,6 +59,11 @@ public sealed partial class FlightStripStepRowViewModel : ObservableObject
     public bool IsAtViewTime { get; }
 
     internal StripStep Step { get; }
+
+    private string BayText() => $"{Step.FacilityId} / {Step.BayName}, rack {Step.Rack}" + ((Step.Slot is { } slot) ? $", slot {slot}" : "");
+
+    // The lines as the half-strip shows them, a backslash between two lines as the command writes it.
+    private string LinesText() => string.Join(" \\ ", (Step.Lines ?? []).Reverse().SkipWhile(l => l.Length == 0).Reverse());
 
     /// <summary>Commits the typed T+, or shows the error.</summary>
     /// <param name="text">The time typed.</param>

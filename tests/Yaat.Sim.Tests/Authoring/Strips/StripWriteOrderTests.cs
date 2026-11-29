@@ -81,6 +81,24 @@ public class StripWriteOrderTests
     }
 
     [Fact]
+    public void Write_EveryHalfStripKind_SortsCreateAndMoveFirst_ThenAmend_ThenOffsetAndSlide_ThenDelete()
+    {
+        List<StripStep> steps =
+        [
+            new(StripStepKind.HalfDelete, 0),
+            new(StripStepKind.HalfSlide, 0),
+            new(StripStepKind.HalfAmend, 0, Lines: ["B"]),
+            new(StripStepKind.HalfOffset, 0),
+            new(StripStepKind.HalfCreate, 0, FacilityId: "OAK", BayName: "LOCAL 1", Rack: 1, Lines: ["A"]),
+            new(StripStepKind.HalfMove, 0, FacilityId: "OAK", BayName: "GROUND 1", Rack: 2, Slot: 1),
+        ];
+
+        List<PresetCommand> result = StripPresets.Write(Departure(), "OAK", steps, Counter("N"));
+
+        Assert.Equal(["HSC OAK/LOCAL 1/1 A", "HSM OAK/GROUND 1/2/1", "HSA B", "HSS", "HSO", "HSD"], result.Select(p => p.Command).ToList());
+    }
+
+    [Fact]
     public void Write_EqualTimeAndKind_KeepsTheGivenOrder()
     {
         // Boxes and text both run against the given order, so a sort by either one shows up as a different list.

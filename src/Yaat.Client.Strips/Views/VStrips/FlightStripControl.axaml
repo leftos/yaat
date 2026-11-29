@@ -137,6 +137,11 @@
     <Style Selector="TextBox.halfcell:pointerover">
       <Setter Property="Foreground" Value="{StaticResource StripPrintedBrush}" />
     </Style>
+    <!-- Editor mode: a half-strip's line cells (h1 to h5) keep the annotation boxes' pencil-blue outline in every state. -->
+    <Style Selector="TextBox.halfcell.editable /template/ Border#PART_BorderElement, TextBox.halfcell.editable:pointerover /template/ Border#PART_BorderElement, TextBox.halfcell.editable:focus /template/ Border#PART_BorderElement, TextBox.halfcell.editable:focus-within /template/ Border#PART_BorderElement">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="#1F3FA0" />
+    </Style>
     <!-- Separator label TextBox: a single line centered across the
              full-height colored band. Background and border come from the
              Border the TextBox lives inside; only the text foreground /

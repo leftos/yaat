@@ -1,7 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
-using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation.Strips;
 
@@ -40,6 +39,16 @@ public static class StripChecks
     /// <summary>The finding when the scenario names no student position the configuration resolves.</summary>
     public const string NoStudentText = "Not checked: no student position";
 
+    /// <summary>
+    /// The finding on an HSC while the aircraft's half-strip exists: the handler makes a second one, after which every
+    /// half-strip verb fails to tell them apart.
+    /// </summary>
+    public const string SecondHalfStripText =
+        "A half-strip already exists: this makes a second one, and every later half-strip step fails with \"Multiple half-strips match\"";
+
+    /// <summary>The note on an aircraft whose owned steps are both full-strip and half-strip steps.</summary>
+    public const string MixedStripKindsText = "This aircraft has full-strip and half-strip steps. An aircraft has one or the other, not both.";
+
     private static readonly ILogger Log = SimLog.CreateLogger("StripChecks");
 
     private enum StripLocation
@@ -73,13 +82,24 @@ public static class StripChecks
             return [];
         }
 
+        // The mixed-kinds note reads the steps alone, so it needs neither the configuration nor the student position.
+        var issues = new List<ScenarioEditIssue>();
+        if (owned.Any(s => HalfStripState.IsHalfStripKind(s.Kind)) && owned.Any(s => IsFullStripKind(s.Kind)))
+        {
+            issues.Add(AircraftIssue(ScenarioEditIssueSeverity.Warning, aircraft, ScenarioEditFields.FlightStrip, MixedStripKindsText));
+        }
+
         // A spawn placement alone is no strip step: without its inputs it is skipped, not reported.
         if (NotCheckedReason(inputs) is { } reason)
         {
-            return (owned.Count == 0) ? [] : [AircraftIssue(ScenarioEditIssueSeverity.NotChecked, aircraft, ScenarioEditFields.FlightStrip, reason)];
+            if (owned.Count > 0)
+            {
+                issues.Add(AircraftIssue(ScenarioEditIssueSeverity.NotChecked, aircraft, ScenarioEditFields.FlightStrip, reason));
+            }
+
+            return issues;
         }
 
-        var issues = new List<ScenarioEditIssue>();
         StripSpawnTarget target = StripSpawnDefault.Resolve(inputs, aircraft, assignment);
         AddTargetFindings(aircraft, assignment, target, issues);
         AddStepFindings(new Replay(aircraft, inputs, target), owned, issues);
@@ -115,12 +135,25 @@ public static class StripChecks
         }
     }
 
+    /// <summary>True for the four full-strip step kinds.</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>Whether it is a full-strip kind.</returns>
+    public static bool IsFullStripKind(StripStepKind kind) =>
+        kind is StripStepKind.Move or StripStepKind.Annotate or StripStepKind.Offset or StripStepKind.Delete;
+
     // Replays the owned steps in time order (ties in preset order, as the preset queue fires them), moving the strip's
-    // place as a move or a delete would, and judging each step where the strip is when it fires.
+    // place as a move or a delete would, and judging each step where the strip is when it fires. Half-strips skip the
+    // printer, so the takeoff-roll and arrival-printer notes are the full strip's alone.
     private static void AddStepFindings(Replay replay, IReadOnlyList<StripStep> owned, List<ScenarioEditIssue> issues)
     {
         foreach (StripStep step in owned.OrderBy(s => s.TimeOffsetSeconds))
         {
+            if (HalfStripState.IsHalfStripKind(step.Kind))
+            {
+                AddIssue(replay, step, replay.Apply(step), issues);
+                continue;
+            }
+
             if (replay.Location == StripLocation.Pending)
             {
                 issues.Add(TakeoffRollIssue(replay, step));
@@ -138,10 +171,15 @@ public static class StripChecks
                 issues.Add(StepIssue(ScenarioEditIssueSeverity.Warning, replay.Aircraft, step, ArrivalPrintText));
             }
 
-            if (replay.Apply(step) is { } error)
-            {
-                issues.Add(StepIssue(ScenarioEditIssueSeverity.Error, replay.Aircraft, step, error));
-            }
+            AddIssue(replay, step, replay.Apply(step), issues);
+        }
+    }
+
+    private static void AddIssue(Replay replay, StripStep step, string? error, List<ScenarioEditIssue> issues)
+    {
+        if (error is not null)
+        {
+            issues.Add(StepIssue(ScenarioEditIssueSeverity.Error, replay.Aircraft, step, error));
         }
     }
 
@@ -173,6 +211,9 @@ public static class StripChecks
     {
         private readonly string? _arrivalStripId = StripCommandText.ArrivalStripId(aircraft, inputs.PrimaryAirportId);
 
+        // The aircraft's half-strip, judged as the fold judges it.
+        private readonly HalfStripState _half = new(inputs, aircraft.AircraftId.Trim());
+
         // The replay tracks the strip its target follows: a departure-classified aircraft (pattern traffic included)
         // its departure strip, whatever its arrival id says.
         private readonly bool _isDeparture = StripSpawnDefault.IsDepartureScenarioAircraft(aircraft, inputs.PrimaryAirportId);
@@ -195,10 +236,7 @@ public static class StripChecks
         private string StripId => _trackedArrivalId ?? $"{StripMutations.DepartureStripIdPrefix}{Callsign}";
 
         // True for a full-strip step of departure-classified traffic that names its ARRIVAL_ strip, which is not tracked.
-        public bool NamesUntrackedArrivalStrip(StripStep step) =>
-            _isDeparture
-            && (_arrivalStripId is not null)
-            && (step.Kind is StripStepKind.Move or StripStepKind.Annotate or StripStepKind.Offset or StripStepKind.Delete);
+        public bool NamesUntrackedArrivalStrip(StripStep step) => _isDeparture && (_arrivalStripId is not null) && IsFullStripKind(step.Kind);
 
         // The step's refusal where the strip is now, or null; a move that lands and a delete move the strip.
         public string? Apply(StripStep step) =>
@@ -207,7 +245,7 @@ public static class StripChecks
                 StripStepKind.Move => Move(step),
                 StripStepKind.Annotate or StripStepKind.Offset => MustBeInBay(),
                 StripStepKind.Delete => Delete(),
-                StripStepKind.HalfCreate => HalfCreate(step),
+                _ when HalfStripState.IsHalfStripKind(step.Kind) => _half.Apply(step),
                 _ => null,
             };
 
@@ -259,28 +297,6 @@ public static class StripChecks
 
             Location = StripLocation.Bay;
             return null;
-        }
-
-        private string? HalfCreate(StripStep step)
-        {
-            if (Parse(step) is not HalfStripCreateCommand create)
-            {
-                return null;
-            }
-
-            (AccessibleBay? bay, string? error) = StripPreconditions.ResolveBay(
-                inputs.Config,
-                inputs.StudentCallsign,
-                create.FacilityId,
-                create.BayName
-            );
-            if ((error is not null) || (bay is null))
-            {
-                return error;
-            }
-
-            return StripPreconditions.RackOutOfRange(bay.Bay, create.Rack ?? 0)
-                ?? StripPreconditions.LineCapError("HSC", StripPreconditions.HalfStripLineCount(Callsign, create.Lines?.Count ?? 0));
         }
 
         // The step's preset parsed as the preset queue parses it: its one strip command.

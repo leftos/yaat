@@ -421,6 +421,183 @@ public class StripChecksTests
         Assert.Equal((ScenarioEditIssueSeverity.Error, $"No flight strip for {Departure}"), (issue.Severity, issue.Message));
     }
 
+    [Theory]
+    [InlineData(StripStepKind.HalfAmend)]
+    [InlineData(StripStepKind.HalfMove)]
+    [InlineData(StripStepKind.HalfOffset)]
+    [InlineData(StripStepKind.HalfSlide)]
+    [InlineData(StripStepKind.HalfDelete)]
+    public void HalfStripVerb_WithNoHalfStrip_FailsWithTheHandlersMessage(StripStepKind kind)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"), HalfVerb(kind, 0));
+
+        ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"));
+
+        Assert.Equal((ScenarioEditIssueSeverity.Error, $"No half-strip matching '{Departure}'"), (issue.Severity, issue.Message));
+        Assert.Equal(issue.Message, HandleAtSpawn(OnGroundAt("OAK"), "OAK_TWR", "TWR", aircraft.PresetCommands[0].Command).Message);
+    }
+
+    [Theory]
+    [InlineData(StripStepKind.HalfAmend)]
+    [InlineData(StripStepKind.HalfMove)]
+    [InlineData(StripStepKind.HalfOffset)]
+    [InlineData(StripStepKind.HalfSlide)]
+    [InlineData(StripStepKind.HalfDelete)]
+    public void HalfStripVerb_AfterACreate_Passes(StripStepKind kind)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"), HalfCreate("Ground 1", 0), HalfVerb(kind, 10));
+
+        Assert.Empty(Check(scenario, aircraft, "OAK_TWR", "TWR"));
+    }
+
+    [Fact]
+    public void HalfStripVerb_AfterADelete_Fails()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(
+            OnGroundAt("OAK"),
+            HalfCreate("Ground 1", 0),
+            new StripStep(StripStepKind.HalfDelete, 10),
+            new StripStep(StripStepKind.HalfOffset, 20)
+        );
+
+        ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"));
+
+        Assert.Equal((aircraft.PresetCommands[2].Id, $"No half-strip matching '{Departure}'"), (issue.PresetId, issue.Message));
+    }
+
+    [Fact]
+    public void HalfMove_ToAnUnknownBay_FailsWithTheHandlersMessage()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        var move = new StripStep(StripStepKind.HalfMove, 10, FacilityId: "OAK", BayName: "Nowhere", Rack: 1);
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"), HalfCreate("Ground 1", 0), move);
+
+        ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"));
+
+        Assert.Equal((ScenarioEditIssueSeverity.Error, aircraft.PresetCommands[1].Id), (issue.Severity, issue.PresetId));
+        Assert.StartsWith("Unknown strip bay or invalid rack/index", issue.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ASecondHalfCreate_IsAnError_AndLaterHalfStepsFailAsTheHandlerWould()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(
+            OnGroundAt("OAK"),
+            HalfCreate("Ground 1", 0),
+            HalfCreate("Local 1", 10),
+            new StripStep(StripStepKind.HalfOffset, 20)
+        );
+
+        IReadOnlyList<ScenarioEditIssue> issues = Check(scenario, aircraft, "OAK_TWR", "TWR");
+
+        Assert.Equal(
+            [(ScenarioEditIssueSeverity.Error, aircraft.PresetCommands[1].Id), (ScenarioEditIssueSeverity.Error, aircraft.PresetCommands[2].Id)],
+            issues.Select(i => (i.Severity, i.PresetId))
+        );
+        Assert.Equal(StripChecks.SecondHalfStripText, issues[0].Message);
+        Assert.StartsWith($"Multiple half-strips match '{Departure}'", issues[1].Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FullAndHalfStripSteps_OnOneAircraft_Warn()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"), Annotate(0), HalfCreate("Ground 1", 10));
+
+        ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"));
+
+        Assert.Equal((ScenarioEditIssueSeverity.Warning, ScenarioEditFields.FlightStrip, null), (issue.Severity, issue.Field, issue.PresetId));
+        Assert.Equal(StripChecks.MixedStripKindsText, issue.Message);
+        Assert.Contains("full-strip", issue.Message, StringComparison.Ordinal);
+        Assert.Contains("half-strip", issue.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FullAndHalfStripSteps_WithNoConfigOrNoStudent_WarnAndReportNotChecked()
+    {
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"), Annotate(0), HalfCreate("Ground 1", 10));
+
+        IReadOnlyList<ScenarioEditIssue> noConfig = StripChecks.Check(scenario, aircraft, new StripCheckInputs(null, "", null, "OAK"));
+        IReadOnlyList<ScenarioEditIssue> noStudent = StripChecks.Check(scenario, aircraft, new StripCheckInputs(_zoa, "", null, "OAK"));
+
+        Assert.Equal(
+            [(ScenarioEditIssueSeverity.Warning, StripChecks.MixedStripKindsText), (ScenarioEditIssueSeverity.NotChecked, StripChecks.NoConfigText)],
+            noConfig.Select(i => (i.Severity, i.Message))
+        );
+        Assert.Equal(
+            [(ScenarioEditIssueSeverity.Warning, StripChecks.MixedStripKindsText), (ScenarioEditIssueSeverity.NotChecked, StripChecks.NoStudentText)],
+            noStudent.Select(i => (i.Severity, i.Message))
+        );
+    }
+
+    [Fact]
+    public void Arrival_HalfStripSteps_HaveNoPrinterNote()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        var create = new StripStep(StripStepKind.HalfCreate, 0, FacilityId: "NCT", BayName: "NCT", Rack: 1, Lines: ["A"]);
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(InboundToOak(), create, new StripStep(StripStepKind.HalfOffset, 10));
+
+        Assert.Empty(Check(scenario, aircraft, "OAK_APP", "APP"));
+    }
+
+    [Fact]
+    public void ApproachStudent_HalfStripStepsBeforeTheTakeoffRoll_HaveNoTakeoffRollFinding()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AccessibleBay friant = _zoa.GetAllCommandTargetableStripBays("FAT_F_APP").First(b => b.Bay.Name == "FRIANT");
+        var create = new StripStep(StripStepKind.HalfCreate, 0, FacilityId: friant.Owner.Id, BayName: friant.Bay.Name, Rack: 1, Lines: ["A"]);
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("FAT"), create, new StripStep(StripStepKind.HalfSlide, 30));
+
+        Assert.Empty(Check(scenario, aircraft, "FAT_F_APP", "APP"));
+    }
+
+    private static StripStep HalfCreate(string bay, int time) =>
+        new(StripStepKind.HalfCreate, time, FacilityId: "OAK", BayName: bay, Rack: 1, Lines: ["RWY 30"]);
+
+    private static StripStep HalfVerb(StripStepKind kind, int time) =>
+        kind switch
+        {
+            StripStepKind.HalfAmend => new(kind, time, Lines: ["IFR"]),
+            StripStepKind.HalfMove => new(kind, time, FacilityId: "OAK", BayName: "Local 1", Rack: 1),
+            _ => new(kind, time),
+        };
+
     private IReadOnlyList<ScenarioEditIssue> Check(Scenario scenario, ScenarioAircraft aircraft, string callsign, string type) =>
         StripChecks.Check(scenario, aircraft, new StripCheckInputs(_zoa, callsign, type, scenario.PrimaryAirportId));
 

@@ -1547,6 +1547,9 @@ One named strip area of a facility (Ground 1, Local) holding a fixed number of r
 A preset of a scenario aircraft that holds a strip command the strip editor does not own (it has a condition, sits in a compound, or uses a keyed or bay-scoped form); the editor shows it with its source text and never rewrites it.
 _Avoid_: foreign step
 
+**Half-strip step**:
+An owned strip step of one of the six half-strip kinds (HSC, HSA, HSM, HSO, HSS, HSD); an aircraft's owned steps are of one kind, full-strip or half-strip, and the editor warns when they are mixed.
+
 **Owned strip step**:
 A preset of a scenario aircraft whose whole command is one unconditional strip command in the editor's spelling, with its time in the preset's time offset; the strip editor reads and writes these, derived on every read and never stored.
 
@@ -1558,10 +1561,10 @@ The bay and rack a scenario aircraft's departure strip is in when it spawns, hel
 _Avoid_: spawn placement in a sidecar (the configurations are its one home)
 
 **Strip timeline**:
-The Flight Strip Editor's list of an aircraft's owned move, annotation, offset and delete steps in time order, each a preset command at its T+.
+The Flight Strip Editor's list of an aircraft's owned full-strip and half-strip steps in time order, each a preset command at its T+.
 
 **View at time**:
-The Flight Strip Editor's strip at a time after spawn: the owned steps at or before it folded over where the strip starts (`StripViewAtTime.Fold`); a box typed in records its step at that time.
+The Flight Strip Editor's strip at a time after spawn: the owned steps at or before it folded over where the strip starts (`StripViewAtTime.Fold`, or `HalfStripViewAtTime.Fold` for the half-strip); a box typed in records its step at that time.
 
 ## vTDLS
 

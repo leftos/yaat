@@ -78,6 +78,9 @@ public partial class FlightStripControl : UserControl
         set => SetValue(AnnotationLockTextProperty, value);
     }
 
+    /// <summary>The tooltip of a half-strip's first cell in editor mode, where only the user lines are typed.</summary>
+    public const string HalfCallsignTip = "YAAT writes the callsign";
+
     /// <summary>Defines the <see cref="IsAuthoring"/> property.</summary>
     public static readonly StyledProperty<bool> IsAuthoringProperty = AvaloniaProperty.Register<FlightStripControl, bool>(nameof(IsAuthoring));
 
@@ -87,7 +90,8 @@ public partial class FlightStripControl : UserControl
     /// <summary>
     /// Gets or sets a value indicating whether the strip is drawn for the Scenario Editor's Flight Strip Editor: the
     /// annotation boxes carry a pencil-blue outline and a tooltip, the printed boxes 4 to 8 a tooltip, placeholders are
-    /// muted, and half-strip and separator cells are read-only and never commit. Off in vStrips.
+    /// muted, a half-strip's line cells (h1 to h5) carry the outline and commit while its callsign cell (h0) is read-only
+    /// with <see cref="HalfCallsignTip"/>, and separator labels are read-only and never commit. Off in vStrips.
     /// </summary>
     public bool IsAuthoring
     {
@@ -123,10 +127,11 @@ public partial class FlightStripControl : UserControl
         {
             if (box.Classes.Contains("annotation"))
             {
-                box.Classes.Set("editable", authoring && (locked is null));
-                box.IsReadOnly = locked is not null;
-                ToolTip.SetTip(box, (authoring && (box.Tag is string tag)) ? (locked ?? AnnotationTip(tag)) : null);
-                ResyncAnnotation(box, authoring);
+                RefreshAnnotationBox(box, authoring, locked);
+            }
+            else if (box.Classes.Contains("halfcell"))
+            {
+                RefreshHalfCell(box, authoring);
             }
             else
             {
@@ -135,6 +140,15 @@ public partial class FlightStripControl : UserControl
         }
 
         RefreshPrintedCells(authoring);
+    }
+
+    // In editor mode an annotation box carries the outline and its tooltip, or is read-only with the lock reason.
+    private void RefreshAnnotationBox(TextBox box, bool authoring, string? locked)
+    {
+        box.Classes.Set("editable", authoring && (locked is null));
+        box.IsReadOnly = locked is not null;
+        ToolTip.SetTip(box, (authoring && (box.Tag is string tag)) ? (locked ?? AnnotationTip(tag)) : null);
+        ResyncAnnotation(box, authoring);
     }
 
     // In editor mode a redraw puts each box back to the strip's text, even when the value is unchanged (a commit that
@@ -146,6 +160,37 @@ public partial class FlightStripControl : UserControl
             box.SetCurrentValue(TextBox.TextProperty, AnnotationValue(strip, tag));
         }
     }
+
+    // In editor mode the callsign cell is read-only with its tooltip and the line cells carry the outline; a redraw puts
+    // each cell back to the half-strip's text, as for the annotation boxes.
+    private void RefreshHalfCell(TextBox box, bool authoring)
+    {
+        bool callsign = Equals(box.Tag, "h0");
+        box.IsReadOnly = authoring && callsign;
+        box.Classes.Set("editable", authoring && (!callsign));
+        ToolTip.SetTip(box, (authoring && callsign) ? HalfCallsignTip : null);
+        if (authoring && (!box.IsKeyboardFocusWithin) && (DataContext is StripItemViewModel strip))
+        {
+            ResyncHalfCell(box, strip);
+        }
+    }
+
+    // The cell's text put back to the half-strip's FieldValues[n] for its tag "hn"; SetCurrentValue keeps the binding.
+    private static void ResyncHalfCell(TextBox box, StripItemViewModel strip)
+    {
+        int slot = HalfCellSlot(box.Tag);
+        if (slot < 0)
+        {
+            return;
+        }
+
+        string text = (slot < strip.FieldValues.Length) ? (strip.FieldValues[slot] ?? "") : "";
+        box.SetCurrentValue(TextBox.TextProperty, text);
+    }
+
+    // The 0-based cell index of a half-strip cell tag "h0".."h5"; -1 for any other tag.
+    private static int HalfCellSlot(object? tag) =>
+        ((tag is string { Length: 2 } text) && (text[0] == 'h') && (text[1] is >= '0' and <= '5')) ? text[1] - '0' : -1;
 
     // FieldValues[10..18] for canonical "1".."9", [19] and [20] for "8a" and "8b".
     private static string AnnotationValue(StripItemViewModel strip, string tag)
@@ -689,7 +734,8 @@ public partial class FlightStripControl : UserControl
             return;
         }
 
-        if (IsAuthoring || (FindHost() is not { } host))
+        // In editor mode the callsign cell is YAAT's: only the line cells commit.
+        if ((IsAuthoring && (slot == 0)) || (FindHost() is not { } host))
         {
             return;
         }

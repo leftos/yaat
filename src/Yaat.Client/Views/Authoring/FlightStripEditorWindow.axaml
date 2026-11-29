@@ -127,19 +127,90 @@
           Text="{Binding ViewTimeError}"
           IsVisible="{Binding ViewTimeError, Converter={x:Static ObjectConverters.IsNotNull}}"
         />
-        <Border x:Name="StripHost" Focusable="True" HorizontalAlignment="Left" Background="#2A2A2A" Padding="4">
-          <vs:FlightStripControl x:Name="StripControl" DataContext="{Binding Strip}" IsAuthoring="True" />
-        </Border>
-        <TextBlock
-          x:Name="BoxErrorText"
-          Classes="err"
-          Text="{Binding BoxError}"
-          IsVisible="{Binding BoxError, Converter={x:Static ObjectConverters.IsNotNull}}"
-        />
-        <TextBlock
-          Classes="hint"
-          Text="Blue boxes are the controller annotation boxes (8A, 8B, 10-18): type and press Enter or Tab, Escape cancels. A '?' shows as a check mark, and commas or semicolons are removed because they split commands. Printed boxes come from the flight plan; beacon, CID and times are filled in by YAAT."
-        />
+        <TabControl x:Name="StripTabs" SelectedIndex="{Binding SelectedTabIndex}" Padding="0,4,0,0">
+          <TabItem
+            x:Name="FullStripTab"
+            Header="Full strip"
+            IsEnabled="{Binding CanUseFullTab}"
+            ToolTip.Tip="{Binding FullTabTip}"
+            ToolTip.ShowOnDisabled="True"
+          >
+            <StackPanel Spacing="6">
+              <Border x:Name="StripHost" Focusable="True" HorizontalAlignment="Left" Background="#2A2A2A" Padding="4">
+                <vs:FlightStripControl x:Name="StripControl" DataContext="{Binding Strip}" IsAuthoring="True" />
+              </Border>
+              <TextBlock
+                x:Name="BoxErrorText"
+                Classes="err"
+                Text="{Binding BoxError}"
+                IsVisible="{Binding BoxError, Converter={x:Static ObjectConverters.IsNotNull}}"
+              />
+              <TextBlock
+                Classes="hint"
+                Text="Blue boxes are the controller annotation boxes (8A, 8B, 10-18): type and press Enter or Tab, Escape cancels. A '?' shows as a check mark, and commas or semicolons are removed because they split commands. Printed boxes come from the flight plan; beacon, CID and times are filled in by YAAT."
+              />
+            </StackPanel>
+          </TabItem>
+          <TabItem
+            x:Name="HalfStripTab"
+            Header="Half-strip"
+            IsEnabled="{Binding CanUseHalfTab}"
+            ToolTip.Tip="{Binding HalfTabTip}"
+            ToolTip.ShowOnDisabled="True"
+          >
+            <StackPanel Spacing="6">
+              <Border x:Name="HalfPanel" Focusable="True" HorizontalAlignment="Left" Background="#2A2A2A" Padding="4" Opacity="{Binding HalfOpacity}">
+                <vs:FlightStripControl x:Name="HalfStripControl" DataContext="{Binding HalfStrip}" IsAuthoring="True" />
+              </Border>
+              <TextBlock x:Name="HalfStatusText" Classes="lbl" Text="{Binding HalfStatusText}" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding CanPickBays}">
+                  <TextBlock Classes="lbl" Text="Create in" IsVisible="{Binding !HasHalfStrip}" />
+                  <TextBlock Classes="lbl" Text="Move to" IsVisible="{Binding HasHalfStrip}" />
+                  <ComboBox x:Name="HalfBayBox" MinWidth="220" ItemsSource="{Binding MoveOptions}" SelectedItem="{Binding SelectedHalfBay}" />
+                  <TextBlock Classes="lbl" Text="rack" />
+                  <NumericUpDown
+                    x:Name="HalfRackBox"
+                    Width="100"
+                    Minimum="1"
+                    Maximum="{Binding HalfRackMax}"
+                    Increment="1"
+                    FormatString="0"
+                    Value="{Binding HalfRack}"
+                  />
+                  <TextBlock Classes="lbl" Text="slot" IsVisible="{Binding HasHalfStrip}" />
+                  <TextBox
+                    x:Name="HalfSlotBox"
+                    Width="50"
+                    Text="{Binding HalfSlotText}"
+                    IsVisible="{Binding HasHalfStrip}"
+                    ToolTip.Tip="{x:Static vm:FlightStripEditorViewModel.HalfSlotTip}"
+                  />
+                  <Button
+                    x:Name="CreateHalfButton"
+                    Content="+ Create half-strip"
+                    Command="{Binding CreateHalfCommand}"
+                    IsVisible="{Binding !HasHalfStrip}"
+                  />
+                  <Button x:Name="MoveHalfButton" Content="+ Move half" Command="{Binding MoveHalfCommand}" IsVisible="{Binding HasHalfStrip}" />
+                </StackPanel>
+                <Button x:Name="OffsetHalfButton" Content="+ Offset half" Command="{Binding OffsetHalfCommand}" IsVisible="{Binding HasHalfStrip}" />
+                <Button x:Name="SlideHalfButton" Content="+ Slide half" Command="{Binding SlideHalfCommand}" IsVisible="{Binding HasHalfStrip}" />
+                <Button x:Name="DeleteHalfButton" Content="+ Delete half" Command="{Binding DeleteHalfCommand}" IsVisible="{Binding HasHalfStrip}" />
+              </StackPanel>
+              <TextBlock
+                x:Name="HalfErrorText"
+                Classes="err"
+                Text="{Binding HalfError}"
+                IsVisible="{Binding HalfError, Converter={x:Static ObjectConverters.IsNotNull}}"
+              />
+              <TextBlock
+                Classes="hint"
+                Text="Line 1 is the callsign, written by YAAT. Blue cells are lines 2 to 6: type and press Enter or Tab, Escape cancels."
+              />
+            </StackPanel>
+          </TabItem>
+        </TabControl>
         <TextBlock Classes="head" Text="Strip timeline (written to the preset commands)" />
         <TextBlock Classes="hint" Text="{x:Static vm:FlightStripEditorViewModel.NoStepsText}" IsVisible="{Binding HasNoSteps}" />
         <ItemsControl x:Name="StepList" ItemsSource="{Binding Steps}">
@@ -164,7 +235,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <StackPanel Orientation="Horizontal" Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsFullStripTab}">
           <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding CanPickBays}">
             <TextBlock Classes="lbl" Text="Move to" />
             <ComboBox x:Name="MoveBayBox" MinWidth="220" ItemsSource="{Binding MoveOptions}" SelectedItem="{Binding SelectedMoveBay}" />

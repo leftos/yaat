@@ -12,10 +12,10 @@ using Yaat.Sim.Scenarios;
 namespace Yaat.Client.Views.Authoring;
 
 /// <summary>
-/// The Flight Strip Editor window over the open copy's selected aircraft: the strip at a view time, its spawn bay, its
-/// timeline and Add move row, and its strip checks. It hosts the strip control, so a box typed in commits through the
-/// view model as one undo step; Enter, Tab and focus loss commit a T+ box and Escape cancels it. Closing it disposes the
-/// view model.
+/// The Flight Strip Editor window over the open copy's selected aircraft: the full strip or the half-strip at a view time
+/// (one tab each; an aircraft has one or the other), its spawn bay, its timeline and Add move row, and its strip checks.
+/// It hosts both strip controls, so a box or a half-strip line typed in commits through the view model as one undo step;
+/// Enter, Tab and focus loss commit a T+ box and Escape cancels it. Closing it disposes the view model.
 /// </summary>
 public partial class FlightStripEditorWindow : Window, IFlightStripHost
 {
@@ -59,10 +59,11 @@ public partial class FlightStripEditorWindow : Window, IFlightStripHost
     /// <inheritdoc/>
     void IFlightStripHost.CommitAnnotation(StripItemViewModel strip, string box, string? text) => _viewModel.CommitBox(box, text);
 
-    // The editor's strip control is in editor mode, which never commits half-strip cells or separator labels.
+    // The half-strip control in editor mode commits only its line cells; the callsign cell is YAAT's.
     /// <inheritdoc/>
-    void IFlightStripHost.CommitHalfStripCells(StripItemViewModel strip, IReadOnlyList<string> cells) { }
+    void IFlightStripHost.CommitHalfStripCells(StripItemViewModel strip, IReadOnlyList<string> cells) => _viewModel.CommitHalfLines(cells);
 
+    // The editor's strip controls are in editor mode, which never commits separator labels.
     /// <inheritdoc/>
     void IFlightStripHost.CommitSeparatorLabel(StripItemViewModel strip, string label) { }
 
@@ -82,18 +83,23 @@ public partial class FlightStripEditorWindow : Window, IFlightStripHost
         );
     }
 
-    // Enter and Escape in a strip box end its edit: the strip control has no focusable root to move the focus to, so the
-    // window moves the focus to the strip's frame, and the box's focus loss commits (Enter) or is skipped (Escape) as the control decides.
+    // Enter and Escape in a strip box or a half-strip cell end its edit: the strip control has no focusable root to move the
+    // focus to, so the window moves the focus to the strip's frame, and the box's focus loss commits (Enter) or is skipped
+    // (Escape) as the control decides.
     private void OnBoxKeyDown(object? sender, KeyEventArgs e)
     {
-        if (
-            (e.Key is Key.Enter or Key.Escape)
-            && (e.Source is TextBox box)
-            && box.Classes.Contains("annotation")
-            && StripControl.IsVisualAncestorOf(box)
-        )
+        if ((e.Key is not (Key.Enter or Key.Escape)) || (e.Source is not TextBox box))
+        {
+            return;
+        }
+
+        if (box.Classes.Contains("annotation") && StripControl.IsVisualAncestorOf(box))
         {
             StripHost.Focus();
+        }
+        else if (box.Classes.Contains("halfcell") && HalfStripControl.IsVisualAncestorOf(box))
+        {
+            HalfPanel.Focus();
         }
     }
 
