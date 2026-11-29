@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using Avalonia.Data;
 using Avalonia.Interactivity;
 using Yaat.Client.ViewModels.Authoring;
 
@@ -7,7 +9,8 @@ namespace Yaat.Client.Views.Authoring;
 /// The Tools menu's satellite windows — the spawn planner and the route composer: each opens once, modeless and owned by
 /// the editor, a second click brings it forward, and it closes when the open copy closes or changes and when the editor
 /// closes. Apply Route, from the Tools menu or the aircraft detail's button, opens modal over the editor for the selected
-/// aircraft.
+/// aircraft. Export RPO sheet is over the shown ARTCC, not the open copy: enabled whenever an ARTCC is shown, it stays open
+/// when the copy closes or changes, and closes when the shown ARTCC switches and when the editor closes.
 /// </summary>
 public partial class ScenarioEditorWindow
 {
@@ -16,6 +19,8 @@ public partial class ScenarioEditorWindow
     private ScenarioMetricsWindow? _metricsWindow;
 
     private RouteComposerWindow? _routeComposerWindow;
+
+    private RpoSheetWindow? _rpoSheetWindow;
 
     // Set while Apply Route is open, so a second request does nothing.
     private bool _applyRouteOpen;
@@ -26,6 +31,9 @@ public partial class ScenarioEditorWindow
         MetricsMenuItem.Click += OnMetricsClick;
         RouteComposerMenuItem.Click += OnRouteComposerClick;
         ApplyRouteMenuItem.Click += OnApplyRouteClick;
+        RpoSheetMenuItem.Click += OnRpoSheetClick;
+        Browser.PropertyChanged += OnRpoSheetBrowserChanged;
+        RpoSheetMenuItem.Bind(IsEnabledProperty, CompiledBinding.Create<ScenarioBrowserViewModel, bool>(vm => vm.HasArtcc, source: Browser));
         AircraftView.ApplyRouteRequested += OnApplyRouteRequested;
         Editor.SatellitesClosing += OnSatellitesClosing;
     }
@@ -36,9 +44,13 @@ public partial class ScenarioEditorWindow
         MetricsMenuItem.Click -= OnMetricsClick;
         RouteComposerMenuItem.Click -= OnRouteComposerClick;
         ApplyRouteMenuItem.Click -= OnApplyRouteClick;
+        RpoSheetMenuItem.Click -= OnRpoSheetClick;
+        Browser.PropertyChanged -= OnRpoSheetBrowserChanged;
         AircraftView.ApplyRouteRequested -= OnApplyRouteRequested;
         Editor.SatellitesClosing -= OnSatellitesClosing;
         CloseSatellites();
+        // ARTCC-scoped, so not among the satellites the open copy closes; it closes with the editor only.
+        _rpoSheetWindow?.Close();
     }
 
     private void OnSpawnPlannerClick(object? sender, RoutedEventArgs e) => OpenSpawnPlanner();
@@ -153,6 +165,56 @@ public partial class ScenarioEditorWindow
         finally
         {
             _applyRouteOpen = false;
+        }
+    }
+
+    private void OnRpoSheetClick(object? sender, RoutedEventArgs e) => OpenRpoSheet();
+
+    private void OpenRpoSheet()
+    {
+        if (_rpoSheetWindow is { } open)
+        {
+            open.RestoreAndActivate();
+            return;
+        }
+
+        // The save prompt shows over the window, which exists by the time Export can be pressed.
+        RpoSheetWindow? window = null;
+        if (Editor.CreateRpoSheet(name => window?.PickSavePathAsync(name) ?? Task.FromResult<string?>(null)) is not { } sheet)
+        {
+            return;
+        }
+
+        window = RpoSheetWindow.Create(sheet, _preferences);
+        window.Closed += OnRpoSheetClosed;
+        _rpoSheetWindow = window;
+        window.Show(this);
+    }
+
+    // The window lists one ARTCC's copies; once another ARTCC is shown it closes, and the next click opens one for it.
+    private void OnRpoSheetBrowserChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (
+            (e.PropertyName == nameof(ScenarioBrowserViewModel.SelectedArtcc))
+            && (_rpoSheetWindow is { DataContext: RpoSheetViewModel sheet } window)
+            && !string.Equals(sheet.ArtccId, Browser.SelectedArtcc, StringComparison.Ordinal)
+        )
+        {
+            window.Close();
+        }
+    }
+
+    private void OnRpoSheetClosed(object? sender, EventArgs e)
+    {
+        if (sender is not RpoSheetWindow window)
+        {
+            return;
+        }
+
+        window.Closed -= OnRpoSheetClosed;
+        if (ReferenceEquals(window, _rpoSheetWindow))
+        {
+            _rpoSheetWindow = null;
         }
     }
 

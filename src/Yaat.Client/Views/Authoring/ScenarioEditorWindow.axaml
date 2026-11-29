@@ -152,6 +152,7 @@
           IsEnabled="{Binding Aircraft.Selected, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
         />
         <MenuItem x:Name="MetricsMenuItem" Header="Scenario metrics…" IsEnabled="{Binding IsOpen}" />
+        <MenuItem x:Name="RpoSheetMenuItem" Header="Export RPO sheet…" />
       </MenuItem>
     </Menu>
     <Border DockPanel.Dock="Top" Classes="toolbar" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,0,0,1" Padding="8,5" MinHeight="36">

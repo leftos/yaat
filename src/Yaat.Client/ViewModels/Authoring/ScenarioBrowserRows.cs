@@ -123,8 +123,12 @@ internal static class ScenarioBrowserRows
         return [.. candidates.Where(c => c.On).Select(c => c.Badge)];
     }
 
-    // The working copy's name field, or null (logged) when the file cannot be read or has no text name.
-    private static string? ReadName(LocalScenarioStore store, string artccId, string id)
+    /// <summary>Reads a working copy's name field; the browser's rows and the RPO sheet chooser list a copy by it.</summary>
+    /// <param name="store">The store holding the copy.</param>
+    /// <param name="artccId">The ARTCC whose folder holds the copy.</param>
+    /// <param name="id">The working copy's id.</param>
+    /// <returns>The name; null (logged) when the file cannot be read or has no text name.</returns>
+    internal static string? ReadName(LocalScenarioStore store, string artccId, string id)
     {
         try
         {

@@ -42,6 +42,7 @@ YAAT (Yet Another ATC Trainer) is an instructor/[RPO](#glossary) desktop client 
   - [Apply Route](#apply-route)
   - [Live Findings](#live-findings)
   - [Scenario metrics](#scenario-metrics)
+  - [Routes and Timing](#routes-and-timing)
   - [Exporting JSON](#exporting-json)
   - [Airport Editor](#airport-editor)
 - [Solo Training](#solo-training)
@@ -2469,7 +2470,7 @@ A menu bar (**File** and **Tools**) sits above the toolbar. The **File** menu an
 - **Save a copy...**: writes the selected scenario to a file of your choice.
 - **Export JSON...**, **Export clean JSON...** and **Export all unexported...**: see [Exporting JSON](#exporting-json).
 
-The toolbar keeps the ARTCC, **New**, **Duplicate**, **Test in Room** (below), **Refresh** (downloads the server scenarios again), **Undo**, **Redo** and **Save**. **Tools > Spawn planner...** opens the [Spawn planner](#spawn-planner) over the open copy; it is greyed out while no copy is open. **Tools > Route composer...** opens the [Route composer](#route-composer) the same way. **Tools > Apply Route...** opens [Apply Route](#apply-route) for the selected aircraft; it is greyed out while none is selected. **Tools > Scenario metrics...** opens [Scenario metrics](#scenario-metrics) over the open copy; it is greyed out while no copy is open.
+The toolbar keeps the ARTCC, **New**, **Duplicate**, **Test in Room** (below), **Refresh** (downloads the server scenarios again), **Undo**, **Redo** and **Save**. **Tools > Spawn planner...** opens the [Spawn planner](#spawn-planner) over the open copy; it is greyed out while no copy is open. **Tools > Route composer...** opens the [Route composer](#route-composer) the same way. **Tools > Apply Route...** opens [Apply Route](#apply-route) for the selected aircraft; it is greyed out while none is selected. **Tools > Scenario metrics...** opens [Scenario metrics](#scenario-metrics) over the open copy; it is greyed out while no copy is open. **Tools > Export RPO sheet...** opens the export window of [Routes and Timing](#routes-and-timing) over the shown ARTCC; it is greyed out only while no ARTCC is shown.
 
 ### Comparing and merging
 
@@ -2597,6 +2598,31 @@ The line on top gives the total aircraft, how many are in the air and how many a
 - A departure (a parking or on-runway start) is timed by its taxi seconds when they are over 0, else by its spawn delay, as the line "(departures by taxi time when set)" says; every other aircraft is timed by its spawn delay alone.
 
 **Categories...** opens a dialog with one box per card, checked while the card is shown, and **Show All**. The cards you hide stay hidden the next time the window opens. In **Tools > Settings > Session > Scenario Editor**, **Scenario metrics interval (minutes)** sets the interval the window opens with, and **Reset hidden metric cards** shows every card again once you press **Apply** or **OK**.
+
+### Routes and Timing
+
+**Tools > Export RPO sheet...** writes an Excel workbook (.xlsx) for the RPOs who fly a session: one sheet per scenario, listing its aircraft with their times, routes and notes. It is enabled whenever an ARTCC is shown, with or without a copy open. Only one window is open at a time, a second click brings it forward, and it stays open while you open other copies. It closes when you switch to another ARTCC (the next click opens one for the new ARTCC) and when the editor closes.
+
+The window, "Export RPO sheet - {ARTCC}", lists the shown ARTCC's working copies, each with a tick box, its name and its id; every copy starts ticked. A copy whose file is not a readable scenario is listed greyed out with "(unreadable)" and is never written. **Select all** ticks every readable copy and **Select none** clears them; the line beside them counts how many are ticked. When the ARTCC has no working copies the list says "No working copies". **Export...** is enabled while at least one copy is ticked.
+
+**Export...** asks where to save the workbook, offering "{ARTCC}-RPO-sheet.xlsx". When the copy open in the editor is ticked and has unsaved changes, it first asks whether to save them, as before a JSON export: **Yes** saves and goes on, **No** writes the copy as last saved, and **Cancel** writes nothing. The line at the bottom then says "Wrote {n} scenarios to {file}" ("1 scenario" for one), with any unreadable copies it skipped, or why nothing was written.
+
+The workbook reads the working copies as saved on this computer, so it needs no server connection, and it leaves them untouched. Writing it is not an export of the scenarios, so the Unexported badge stays as it was.
+
+The first sheet, **Summary**, has one row per scenario with the columns Scenario, Airport, Min Rating, Auto Delete, Primary Approach, Student Position, ARR (the arrival count) and DEP (the departure count).
+
+Each scenario then has its own sheet, named after the scenario. A sheet name is cut to 31 characters with the characters Excel forbids replaced by "_", and a name already used gets " (2)", " (3)" and so on. On each sheet:
+
+- **A1** holds the scenario's name and **F1** its primary approach, when it has one.
+- Arrivals run down the left, columns A-F, under the label **ARR**; departures run down the right, columns H-M, under **DEP**; column G is a narrow gap. Rows 1-4 stay in view as you scroll.
+- Both sides have the columns Time, Callsign, Type, Parking, Route and Notes.
+- **Time** is the aircraft's time in the scenario as six digits, HHMMSS: 000130 is one minute thirty seconds after the start.
+- **Callsign** is bold, red for an IFR flight plan and blue for VFR.
+- **Parking** is the parking spot, or the runway for an aircraft starting on the runway or on final, the fix for one starting at a fix, and the latitude and longitude for one starting at coordinates.
+- **Route** is "* {route} {approach}" for an arrival and "{route} *" for a departure.
+- **Notes** is the aircraft's RPO note.
+
+An aircraft starting at parking or on the runway is a departure; every other aircraft is an arrival. Arrivals are listed by spawn time. Departures are listed by taxi time when it is over 0, else by spawn time, and the time shown follows the same rule.
 
 ### Exporting JSON
 

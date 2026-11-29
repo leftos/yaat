@@ -10,7 +10,8 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// The editor's satellites: the spawn planner over the open copy, refreshed after each edit made in the editor, its
 /// applied plans written as one undo step the Aircraft tab shows, and closed with the copy; and what the route composer
 /// opens over, the open copy's ARTCC and its video maps; and Apply Route for the selected aircraft, with the Find Route it
-/// runs in its own window.
+/// runs in its own window; and Export RPO sheet over the shown ARTCC's working copies, which reads saved files, so it is
+/// neither refreshed by edits nor closed with the copy.
 /// </summary>
 public sealed partial class ScenarioEditorViewModel
 {
@@ -70,6 +71,23 @@ public sealed partial class ScenarioEditorViewModel
         {
             _metrics = null;
         }
+    }
+
+    /// <summary>
+    /// Creates Export RPO sheet over the shown ARTCC's working copies; a ticked copy open with unsaved edits is asked about
+    /// as before a JSON export (<see cref="PrepareForExportAsync"/>).
+    /// </summary>
+    /// <param name="pickPath">Asks where to write the workbook, offered the suggested file name; null when cancelled.</param>
+    /// <returns>The chooser; null when no ARTCC is shown.</returns>
+    public RpoSheetViewModel? CreateRpoSheet(Func<string, Task<string?>> pickPath)
+    {
+        ArgumentNullException.ThrowIfNull(pickPath);
+        if (_browser.SelectedArtcc is not { } artccId)
+        {
+            return null;
+        }
+
+        return new RpoSheetViewModel(_services.Store, artccId, PrepareForExportAsync, pickPath);
     }
 
     /// <summary>
