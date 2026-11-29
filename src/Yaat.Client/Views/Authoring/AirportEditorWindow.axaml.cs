@@ -39,6 +39,8 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
     private const string SaveElsewhereButton = "Save elsewhere…";
     private const string ExportButtonName = "Export…";
     private const string DiscardButton = "Discard";
+    private const string WriteAndCloseButton = "Write and close";
+    private const string WriteAndOpenButton = "Write and open";
     private const string CancelButton = "Cancel";
 
     private static readonly KeyGesture FallbackUndo = new(Key.Z, KeyModifiers.Control);
@@ -109,6 +111,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         ViewModel = createViewModel(this);
         ViewModel.LastExportFolder ??= _lastExportFolder;
         CanCloseNow = ViewModel.CanCloseAsync;
+        ViewModel.SidecarCheckoutFolder = () => preferences.SidecarCheckoutFolder;
         ViewModel.ShowImagery = preferences.AirportEditorShowImagery;
         DataContext = ViewModel;
         _geometry = new WindowGeometryHelper(this, preferences, GeometryKey, 1100, 700);
@@ -150,6 +153,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         // A view model handed in with a map already open (createViewModel may open one) shows it, fitted once the canvas
         // has a size; a fresh one has none, so this does nothing.
         MapCanvas.Document = ViewModel.Document;
+        MapCanvas.TaxiwayMarks = ViewModel.TaxiwayMarks;
         MapCanvas.FitToFeatures();
     }
 
@@ -262,6 +266,31 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         };
     }
 
+    /// <inheritdoc />
+    public async Task<UnsavedSidecarChoice> AskUnsavedSidecarAsync(string airportName, bool closing)
+    {
+        string write = closing ? WriteAndCloseButton : WriteAndOpenButton;
+        var parameters = new MessageBoxCustomParams
+        {
+            ContentTitle = "Unsaved changes",
+            ContentMessage = AirportEditorPromptText.UnsavedSidecar(airportName),
+            ButtonDefinitions =
+            [
+                new ButtonDefinition { Name = write, IsDefault = true },
+                new ButtonDefinition { Name = DiscardButton },
+                new ButtonDefinition { Name = CancelButton, IsCancel = true },
+            ],
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        string? answer = await MessageBoxPresenter.ShowCustomAsync(this, parameters);
+        if (answer == write)
+        {
+            return UnsavedSidecarChoice.Write;
+        }
+
+        return answer == DiscardButton ? UnsavedSidecarChoice.Discard : UnsavedSidecarChoice.Cancel;
+    }
+
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(AirportEditorViewModel.Document))
@@ -286,7 +315,19 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         }
         else
         {
-            OnImageryPropertyChanged(e.PropertyName);
+            OnOtherPropertyChanged(e.PropertyName);
+        }
+    }
+
+    private void OnOtherPropertyChanged(string? propertyName)
+    {
+        if (propertyName == nameof(AirportEditorViewModel.TaxiwayMarks))
+        {
+            MapCanvas.TaxiwayMarks = ViewModel.TaxiwayMarks;
+        }
+        else
+        {
+            OnImageryPropertyChanged(propertyName);
         }
     }
 
@@ -469,9 +510,9 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
             return false;
         }
 
-        if ((ViewModel.IsDirty) && (Log.IsEnabled(LogLevel.Warning)))
+        if (((ViewModel.IsDirty) || (ViewModel.HasUnwrittenSidecarChanges)) && (Log.IsEnabled(LogLevel.Warning)))
         {
-            Log.LogWarning("The app is shutting down with unsaved edits in the Airport Editor; they are dropped");
+            Log.LogWarning("The app is shutting down with unsaved edits or unwritten sidecar marks in the Airport Editor; they are dropped");
         }
 
         return true;

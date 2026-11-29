@@ -452,7 +452,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     /// "Export your changes to {name} before closing?" (Export... closes once the export wrote the map).
     /// </summary>
     /// <returns>True to close; false to stay open with the edits.</returns>
-    public Task<bool> CanCloseAsync() => ResolveUnsavedWorkAsync();
+    public Task<bool> CanCloseAsync() => ResolveUnsavedWorkAsync(closing: true);
 
     /// <summary>Cancels an open in flight; a later open does nothing.</summary>
     public void Dispose()
@@ -473,6 +473,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     partial void OnDocumentChanged(AirportMapDocument? value)
     {
         RebuildSelectionRows();
+        RefreshMarks();
         RefreshEditState();
     }
 
@@ -699,6 +700,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
                 : null;
         SelectionRows = AirportEditorPropertyRows.Build(feature, index, doc.Features.Count, SelectedVertexIndex, EditorFor);
         OnPropertyChanged(nameof(SelectionRows));
+        RebuildMarkPanel();
     }
 
     // A text typed against a map that has since changed is dropped: its row was rebuilt with the map, so a late focus loss
@@ -724,7 +726,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     private async Task OpenFromCacheAsync()
     {
         string? airportId = await _prompts.AskAirportIdAsync();
-        if ((!string.IsNullOrWhiteSpace(airportId)) && (await ResolveUnsavedWorkAsync()))
+        if ((!string.IsNullOrWhiteSpace(airportId)) && (await ResolveUnsavedWorkAsync(closing: false)))
         {
             await OpenAirportAsync(airportId);
         }
@@ -734,7 +736,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     private async Task OpenFileAsync()
     {
         string? path = await _prompts.PickMapFileAsync();
-        if ((!string.IsNullOrWhiteSpace(path)) && (await ResolveUnsavedWorkAsync()))
+        if ((!string.IsNullOrWhiteSpace(path)) && (await ResolveUnsavedWorkAsync(closing: false)))
         {
             await OpenFilePathAsync(path);
         }
@@ -744,7 +746,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     private async Task OpenFolderAsync()
     {
         string? folder = await _prompts.PickMapFolderAsync();
-        if ((!string.IsNullOrWhiteSpace(folder)) && (await ResolveUnsavedWorkAsync()))
+        if ((!string.IsNullOrWhiteSpace(folder)) && (await ResolveUnsavedWorkAsync(closing: false)))
         {
             await OpenFolderPathAsync(folder);
         }
@@ -755,21 +757,26 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     [RelayCommand(CanExecute = nameof(HasDocument))]
     private async Task ExportMapAsync() => await ExportAsync();
 
-    // True when nothing is lost by going on: no unsaved work, the user discarded it, or the export they chose wrote it.
-    private async Task<bool> ResolveUnsavedWorkAsync()
+    // True when nothing is lost by going on: no unsaved work, the user discarded it, or the export they chose wrote it;
+    // then the same for the unwritten sidecar marks.
+    private async Task<bool> ResolveUnsavedWorkAsync(bool closing)
     {
-        if (!IsDirty)
+        if (IsDirty)
         {
-            return true;
+            UnsavedMapChoice choice = await _prompts.AskUnsavedMapChangesAsync(MapName());
+            bool goOn = choice switch
+            {
+                UnsavedMapChoice.Export => await ExportAsync(),
+                UnsavedMapChoice.Discard => true,
+                _ => false,
+            };
+            if (!goOn)
+            {
+                return false;
+            }
         }
 
-        UnsavedMapChoice choice = await _prompts.AskUnsavedMapChangesAsync(MapName());
-        return choice switch
-        {
-            UnsavedMapChoice.Export => await ExportAsync(),
-            UnsavedMapChoice.Discard => true,
-            _ => false,
-        };
+        return await ResolveUnwrittenSidecarAsync(closing);
     }
 
     // The map's file name, else its airport, else where it came from.
@@ -880,10 +887,13 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
             DrawingCancelRequested?.Invoke(this, EventArgs.Empty);
             _cleanDocument = opened.Document;
             _mapFilePath = opened.FilePath;
+            ForgetMarks();
             Document = opened.Document;
             RefreshEditState();
             SourceLabel = opened.SourceLabel;
             SetImageryTarget(opened);
+            LoadBaseline();
+            RefreshMarks();
         }
 
         StatusText = outcome.Message;

@@ -13,6 +13,7 @@ using Yaat.Client.Services.Speech;
 using Yaat.Client.Services.Speech.Bench;
 using Yaat.Client.Views;
 using Yaat.Sim;
+using Yaat.Sim.Authoring;
 using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -651,8 +652,36 @@ public partial class SettingsViewModel : ObservableObject
         CrcAliasStore.ResolveDirectory(string.IsNullOrWhiteSpace(CrcAliasDirectory) ? null : CrcAliasDirectory)
         ?? "No CRC installation detected — aliases are unavailable";
 
+    /// <summary>The YAAT source checkout the Airport Editor's Write sidecar writes into; blank for none.</summary>
+    [ObservableProperty]
+    private string _sidecarCheckoutFolder = "";
+
+    /// <summary>What the chosen checkout folder is, shown under the Settings field: blank, a checkout, or why it is not one.</summary>
+    [ObservableProperty]
+    private string _sidecarCheckoutFolderHint = SidecarCheckoutNoneHint;
+
+    /// <summary>The hint when no checkout folder is chosen.</summary>
+    public const string SidecarCheckoutNoneHint =
+        "No folder chosen. The Airport Editor's Write sidecar writes airport sidecars into a YAAT source checkout (a clone of the yaat repository).";
+
+    /// <summary>The hint when the chosen folder is a YAAT source checkout.</summary>
+    public const string SidecarCheckoutValidHint = "A YAAT source checkout: Write sidecar writes under src/Yaat.Sim/Data/ARTCCs.";
+
     [ObservableProperty]
     private bool _isCapturingKey;
+
+    // The folder is checked once per change, not on every read of the hint.
+    partial void OnSidecarCheckoutFolderChanged(string value) => SidecarCheckoutFolderHint = SidecarCheckoutHintFor(value);
+
+    private static string SidecarCheckoutHintFor(string folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            return SidecarCheckoutNoneHint;
+        }
+
+        return YaatCheckout.Validate(folder).Problem ?? SidecarCheckoutValidHint;
+    }
 
     // Speech recognition settings
     [ObservableProperty]
@@ -1094,6 +1123,8 @@ public partial class SettingsViewModel : ObservableObject
         _groundShowTaxiRouteOnHover = _preferences.GroundShowTaxiRouteOnHover;
         _groundShowAllTaxiRoutes = _preferences.GroundShowAllTaxiRoutes;
         _crcAliasDirectory = _preferences.CrcAliasDirectory ?? "";
+        _sidecarCheckoutFolder = _preferences.SidecarCheckoutFolder ?? "";
+        _sidecarCheckoutFolderHint = SidecarCheckoutHintFor(_sidecarCheckoutFolder);
         LoadMacros();
         LoadQuickCommandLists();
     }
@@ -1421,6 +1452,7 @@ public partial class SettingsViewModel : ObservableObject
         );
         _preferences.SetGroundTaxiRouteDisplay(GroundShowTaxiRouteOnHover, GroundShowAllTaxiRoutes);
         _preferences.SetCrcAliasDirectory(CrcAliasDirectory);
+        _preferences.SetSidecarCheckoutFolder(SidecarCheckoutFolder);
     }
 
     /// <summary>Builds the full command scheme currently shown in the verb grid, for export to a shareable file.</summary>
@@ -2279,6 +2311,7 @@ public partial class SettingsViewModel : ObservableObject
         GroundBrightness = colors.Brightness;
         GroundSatelliteImageBrightness = defaults.GroundSatelliteImageBrightness;
         AirportEditorShowImagery = defaults.AirportEditorShowImagery;
+        SidecarCheckoutFolder = defaults.SidecarCheckoutFolder ?? "";
         AirportEditorImageryBrightness = defaults.AirportEditorImageryBrightness;
         AirportEditorSnapThresholdFt = defaults.AirportEditorSnapThresholdFt;
         AirportEditorSnapTaxiwayVertices = defaults.AirportEditorSnapTaxiwayVertices;

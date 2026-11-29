@@ -13,6 +13,7 @@ using Yaat.Client.ViewModels.Authoring;
 using Yaat.Client.Views.Map;
 using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Authoring.Imagery;
+using Yaat.Sim.Data;
 
 namespace Yaat.Client.Views.Authoring;
 
@@ -53,6 +54,7 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
     private UsgsImageryTileCache? _tileCache;
     private bool _tilesActive;
     private string? _imageryProgressText;
+    private IReadOnlyDictionary<string, MovementAreaMark> _taxiwayMarks = AirportEditorRenderSnapshot.NoMarks;
 
     // Where the pointer last moved over the canvas, or null once it has left.
     private Point? _pointerAt;
@@ -180,6 +182,20 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
             if (_tilesActive != value)
             {
                 _tilesActive = value;
+                MarkDirty();
+            }
+        }
+    }
+
+    /// <summary>Gets or sets the marked taxiways by name, tinted by their mark on the map; set on the UI thread.</summary>
+    public IReadOnlyDictionary<string, MovementAreaMark> TaxiwayMarks
+    {
+        get => _taxiwayMarks;
+        set
+        {
+            if (!ReferenceEquals(_taxiwayMarks, value))
+            {
+                _taxiwayMarks = value;
                 MarkDirty();
             }
         }
@@ -457,6 +473,7 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
             Tiles = tiles,
             ShowCredit = !tiles.IsEmpty,
             StatusLine = status,
+            TaxiwayMarks = _taxiwayMarks,
         };
     }
 

@@ -528,7 +528,7 @@ An entry with fewer than three points, or with a point that is not a two-number 
 
 Overrides for the movement-area verdict YAAT infers from taxiway names and the airport map. A name in `movementAreaTaxiways` is treated as movement area; a name in `nonMovementTaxilanes` is treated as a ramp taxilane (non-movement). The verdict drives pilot discretion on ramps, tug moves and the router.
 
-Use these only for a one-off exception checked against the real airport: anything the layout can show belongs in the inference rules ([`docs/ground/pathfinder.md`](../../../../docs/ground/pathfinder.md)). No shipped airport carries entries.
+Use these only for a one-off exception checked against the real airport: anything the layout can show belongs in the inference rules ([`docs/ground/pathfinder.md`](../../../../docs/ground/pathfinder.md)). No shipped airport carries entries. The Airport Editor can write both lists: pick a taxiway, mark it Movement area or Non-movement in its Properties panel and press Write sidecar (it needs the YAAT source checkout chosen in Settings › Ground › Sidecar checkout folder). It edits only these two keys in `{ARTCC}/Airports/{faa id, lower case}.json`, or in the airport's last-loading sidecar when several files hold it, and creates the file with `airportId` and the key when the airport has none. Every other key keeps its text and its order, as does the file's line end, a new key goes at the end, and a name moved to one list is removed from the other. The `notes` the editor shows are not written. Run the precompute check before committing the file; it stales the push-target cache entry.
 
 ```json
 "movementAreaTaxiways": [ { "name": "B7", "notes": "Controlled by ground, not the ramp tower." } ],

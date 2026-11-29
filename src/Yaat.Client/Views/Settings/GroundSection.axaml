@@ -250,6 +250,27 @@
               FontSize="11"
               Margin="0,4,0,0"
             />
+            <Separator Margin="0,8" />
+            <TextBlock Text="Sidecar checkout folder" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <TextBlock
+              Text="Where the Airport Editor's Write sidecar writes movement-area marks: a YAAT source checkout."
+              TextWrapping="Wrap"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              FontSize="11"
+              Margin="0,0,0,4"
+            />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBox Text="{Binding SidecarCheckoutFolder}" PlaceholderText="A clone of the yaat repository" Width="380" />
+              <Button Content="Browse..." x:Name="BrowseSidecarCheckoutFolderButton" />
+              <Button Content="Clear" x:Name="ClearSidecarCheckoutFolderButton" />
+            </StackPanel>
+            <TextBlock
+              Text="{Binding SidecarCheckoutFolderHint}"
+              TextWrapping="Wrap"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              FontSize="11"
+              Margin="0,4,0,0"
+            />
           </StackPanel>
         </StackPanel>
       </Border>

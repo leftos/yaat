@@ -1246,4 +1246,7 @@ internal sealed class FakeAirportEditorPrompts : IAirportEditorPrompts
         UnsavedQuestions.Add(mapName);
         return Task.FromResult(UnsavedChoice);
     }
+
+    // No test here sets a mark, so the question never comes; were it to, the marks are dropped.
+    public Task<UnsavedSidecarChoice> AskUnsavedSidecarAsync(string airportName, bool closing) => Task.FromResult(UnsavedSidecarChoice.Discard);
 }

@@ -1848,5 +1848,7 @@ public partial class AirportEditorWindowTests
         public Task<string?> PickMapFileAsync() => Task.FromResult<string?>(OakPath);
 
         public Task<string?> PickMapFolderAsync() => Task.FromResult<string?>(null);
+
+        public Task<UnsavedSidecarChoice> AskUnsavedSidecarAsync(string airportName, bool closing) => Task.FromResult(UnsavedSidecarChoice.Discard);
     }
 }

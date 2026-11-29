@@ -45,6 +45,8 @@ public partial class SettingsWindow : Window
 
     private readonly SpeechSection _speech = new();
 
+    private readonly GroundSection _ground = new();
+
     private readonly Dictionary<SettingsSectionId, Control> _sections;
 
     private SettingsSearchResult _search = SettingsSearchResult.Unfiltered("");
@@ -192,7 +194,7 @@ public partial class SettingsWindow : Window
             [SettingsSectionId.ScenarioDefaults] = new ScenarioDefaultsSection(),
             [SettingsSectionId.ScenarioEditor] = new ScenarioEditorSection(),
             [SettingsSectionId.Radar] = new RadarSection(),
-            [SettingsSectionId.Ground] = new GroundSection(),
+            [SettingsSectionId.Ground] = _ground,
             [SettingsSectionId.AircraftList] = new AircraftListSection(),
             [SettingsSectionId.StripsAndTdls] = new StripsAndTdlsSection(),
             [SettingsSectionId.Terminal] = new TerminalSection(),
@@ -227,6 +229,14 @@ public partial class SettingsWindow : Window
         _macros.MacroDataGrid.SelectionChanged += (_, _) =>
             _macros.ExportSelectedMacrosButton.IsEnabled = _macros.MacroDataGrid.SelectedItems.Count > 0;
         _macros.BrowseCrcAliasDirectoryButton.Click += OnBrowseCrcAliasDirectoryClick;
+        _ground.BrowseSidecarCheckoutFolderButton.Click += OnBrowseSidecarCheckoutFolderClick;
+        _ground.ClearSidecarCheckoutFolderButton.Click += (_, _) =>
+        {
+            if (DataContext is SettingsViewModel vm)
+            {
+                vm.SidecarCheckoutFolder = "";
+            }
+        };
         _verbs.ImportVerbsButton.Click += (_, _) => OpenImportExport([SettingsItemType.Verbs], ImportExportTab.Import, selectedMacros: null);
         _verbs.ExportVerbsButton.Click += (_, _) => OpenImportExport([SettingsItemType.Verbs], ImportExportTab.Export, selectedMacros: null);
         _speech.BrowseLlmModelButton.Click += OnBrowseLlmModelClick;
@@ -644,6 +654,20 @@ public partial class SettingsWindow : Window
         if (folder is not null)
         {
             vm.CrcAliasDirectory = folder;
+        }
+    }
+
+    private async void OnBrowseSidecarCheckoutFolderClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not SettingsViewModel vm)
+        {
+            return;
+        }
+
+        string? folder = await _filePicker.OpenFolderAsync(new OpenFolderOptions("Select a YAAT source checkout"));
+        if (folder is not null)
+        {
+            vm.SidecarCheckoutFolder = folder;
         }
     }
 

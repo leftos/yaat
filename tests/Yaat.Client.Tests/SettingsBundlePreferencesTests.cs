@@ -425,6 +425,31 @@ public class SettingsBundlePreferencesTests
         }
     }
 
+    [Fact]
+    public void SidecarCheckoutFolder_IsAPathOnThisMachine_SavedButNeverBundled()
+    {
+        const string Key = "sidecarCheckoutFolder";
+        Assert.Equal("a path on this machine", UserPreferences.UnbundledPreferenceKeys[Key]);
+        Assert.DoesNotContain(Key, UserPreferences.BundledPreferenceKeys);
+
+        var preferences = new UserPreferences();
+        string? before = preferences.SidecarCheckoutFolder;
+        try
+        {
+            preferences.SetSidecarCheckoutFolder(@"  C:\bundle-test-checkout  ");
+
+            Assert.Equal(@"C:\bundle-test-checkout", new UserPreferences().SidecarCheckoutFolder);
+            Assert.False(preferences.ExportBundlePreferences().ContainsKey(Key));
+
+            preferences.SetSidecarCheckoutFolder(" ");
+            Assert.Null(new UserPreferences().SidecarCheckoutFolder);
+        }
+        finally
+        {
+            preferences.SetSidecarCheckoutFolder(before);
+        }
+    }
+
     private static string AllEntryText(byte[] bundle)
     {
         using var zip = new ZipArchive(new MemoryStream(bundle), ZipArchiveMode.Read);

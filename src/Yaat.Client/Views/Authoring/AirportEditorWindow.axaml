@@ -52,6 +52,12 @@
           Command="{Binding ExportMapCommand}"
           ToolTip.Tip="Export the map as a GeoJSON file for vNAS data-admin (Ctrl+S)"
         />
+        <Button
+          x:Name="WriteSidecarButton"
+          Content="Write sidecar"
+          Command="{Binding WriteSidecarCommand}"
+          ToolTip.Tip="Write the movement-area marks into the airport's sidecar in the checkout set in Settings &gt; Sidecar checkout folder"
+        />
         <ToggleButton
           x:Name="ImageryToggle"
           Content="Imagery"
@@ -118,51 +124,136 @@
             IsVisible="{Binding SelectedFeature, Converter={x:Static ObjectConverters.IsNull}}"
           />
           <ScrollViewer IsVisible="{Binding SelectedFeature, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <ItemsControl x:Name="PropertyRows" ItemsSource="{Binding SelectionRows}" Margin="10,0,10,8">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:AirportEditorPropertyRow">
-                  <Grid ColumnDefinitions="96,*" Margin="0,1">
-                    <TextBlock
-                      Text="{Binding Name}"
-                      FontSize="11"
-                      Foreground="#B0B0B0"
-                      VerticalAlignment="Top"
-                      Margin="0,4,6,0"
-                      TextTrimming="CharacterEllipsis"
-                    />
-                    <TextBox
-                      Grid.Column="1"
-                      Text="{Binding Value, Mode=OneWay}"
-                      IsReadOnly="True"
-                      IsVisible="{Binding !IsEditable}"
-                      BorderThickness="0"
-                      Background="Transparent"
-                      TextWrapping="Wrap"
-                      FontSize="11"
-                      Padding="2"
-                      MinHeight="0"
-                    />
-                    <StackPanel Grid.Column="1" IsVisible="{Binding IsEditable}">
+            <StackPanel>
+              <ItemsControl x:Name="PropertyRows" ItemsSource="{Binding SelectionRows}" Margin="10,0,10,8">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:AirportEditorPropertyRow">
+                    <Grid ColumnDefinitions="96,*" Margin="0,1">
+                      <TextBlock
+                        Text="{Binding Name}"
+                        FontSize="11"
+                        Foreground="#B0B0B0"
+                        VerticalAlignment="Top"
+                        Margin="0,4,6,0"
+                        TextTrimming="CharacterEllipsis"
+                      />
                       <TextBox
-                        Text="{Binding Editor.Text}"
-                        ToolTip.Tip="Enter or leaving the box applies the value; Esc restores it"
+                        Grid.Column="1"
+                        Text="{Binding Value, Mode=OneWay}"
+                        IsReadOnly="True"
+                        IsVisible="{Binding !IsEditable}"
+                        BorderThickness="0"
+                        Background="Transparent"
+                        TextWrapping="Wrap"
                         FontSize="11"
                         Padding="2"
                         MinHeight="0"
                       />
+                      <StackPanel Grid.Column="1" IsVisible="{Binding IsEditable}">
+                        <TextBox
+                          Text="{Binding Editor.Text}"
+                          ToolTip.Tip="Enter or leaving the box applies the value; Esc restores it"
+                          FontSize="11"
+                          Padding="2"
+                          MinHeight="0"
+                        />
+                        <TextBlock
+                          Text="{Binding Editor.Error}"
+                          IsVisible="{Binding Editor.Error, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          Foreground="#FF6B6B"
+                          FontSize="10"
+                          TextWrapping="Wrap"
+                          Margin="2,1,0,2"
+                        />
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ContentControl x:Name="MovementMarkHost" Content="{Binding MarkPanel}" Margin="10,0,10,8">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="vm:AirportEditorMarkPanel">
+                    <StackPanel Spacing="2" ToolTip.Tip="{x:Static vm:AirportEditorMarkPanel.HelpText}" Background="Transparent">
+                      <TextBlock Text="Movement area" FontWeight="SemiBold" Foreground="#E0E0E0" FontSize="12" Margin="0,4,0,2" />
                       <TextBlock
-                        Text="{Binding Editor.Error}"
-                        IsVisible="{Binding Editor.Error, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        x:Name="MarkRefusalText"
+                        Text="{Binding Refusal}"
+                        IsVisible="{Binding Refusal, Converter={x:Static ObjectConverters.IsNotNull}}"
                         Foreground="#FF6B6B"
                         FontSize="10"
                         TextWrapping="Wrap"
-                        Margin="2,1,0,2"
                       />
+                      <RadioButton
+                        x:Name="MarkInferredChoice"
+                        GroupName="MovementMark"
+                        IsChecked="{Binding IsInferred}"
+                        IsEnabled="{Binding CanMark}"
+                      >
+                        <StackPanel>
+                          <TextBlock Text="Inferred" FontSize="11" />
+                          <TextBlock Text="{Binding InferredText}" FontSize="10" Foreground="#B0B0B0" TextWrapping="Wrap" />
+                        </StackPanel>
+                      </RadioButton>
+                      <RadioButton
+                        x:Name="MarkMovementChoice"
+                        GroupName="MovementMark"
+                        Content="Movement area"
+                        FontSize="11"
+                        IsChecked="{Binding IsMovementArea}"
+                        IsEnabled="{Binding CanMark}"
+                      />
+                      <RadioButton
+                        x:Name="MarkNonMovementChoice"
+                        GroupName="MovementMark"
+                        Content="Non-movement"
+                        FontSize="11"
+                        IsChecked="{Binding IsNonMovement}"
+                        IsEnabled="{Binding CanMark}"
+                      />
+                      <Grid ColumnDefinitions="96,*" Margin="0,4,0,0">
+                        <TextBlock Text="Notes" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+                        <TextBox
+                          x:Name="MarkNotesBox"
+                          Grid.Column="1"
+                          Text="{Binding Notes}"
+                          PlaceholderText="Source, e.g. the airport's ramp chart"
+                          TextWrapping="Wrap"
+                          FontSize="11"
+                          Padding="2"
+                          MinHeight="0"
+                          IsEnabled="{Binding CanMark}"
+                        />
+                      </Grid>
+                      <TextBlock
+                        x:Name="MarkWarningText"
+                        Text="{Binding Warning}"
+                        IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Foreground="#FFB74D"
+                        FontSize="10"
+                        TextWrapping="Wrap"
+                      />
+                      <TextBlock
+                        x:Name="MarkAlsoListedText"
+                        Text="{Binding AlsoListedText}"
+                        IsVisible="{Binding AlsoListedText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Foreground="#FFB74D"
+                        FontSize="10"
+                        TextWrapping="Wrap"
+                      />
+                      <TextBlock
+                        x:Name="MarkNoticeText"
+                        Text="{Binding Notice}"
+                        IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Foreground="#E0E0E0"
+                        FontSize="10"
+                        TextWrapping="Wrap"
+                      />
+                      <TextBlock Text="{Binding Hint}" Foreground="#B0B0B0" FontSize="10" TextWrapping="Wrap" />
                     </StackPanel>
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+                  </DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
+            </StackPanel>
           </ScrollViewer>
         </Panel>
       </DockPanel>

@@ -840,6 +840,13 @@ public sealed partial class UserPreferences
     /// <c>Aliases</c> folder — see <see cref="CrcAliasStore.ResolveDirectory" />.
     /// </summary>
     public string? CrcAliasDirectory => _data.CrcAliasDirectory;
+
+    /// <summary>
+    /// The YAAT source checkout the Airport Editor's Write sidecar writes airport sidecars into, or null when none is
+    /// chosen (see <see cref="Yaat.Sim.Authoring.YaatCheckout"/>). A path on this machine, never in a settings bundle.
+    /// </summary>
+    public string? SidecarCheckoutFolder => _data.SidecarCheckoutFolder;
+
     public bool ValidateDctFixes => _data.ValidateDctFixes;
 
     /// <summary>The surface an ERAM block's altitude, heading or speed click opens. Default <see cref="ScopeFieldMenuStyle.Tabbed"/>.</summary>
@@ -1953,6 +1960,13 @@ public sealed partial class UserPreferences
     public void SetCrcAliasDirectory(string? directory)
     {
         _data.CrcAliasDirectory = string.IsNullOrWhiteSpace(directory) ? null : directory.Trim();
+        Save();
+    }
+
+    /// <summary>Sets <see cref="SidecarCheckoutFolder"/>; null or blank clears it.</summary>
+    public void SetSidecarCheckoutFolder(string? folder)
+    {
+        _data.SidecarCheckoutFolder = string.IsNullOrWhiteSpace(folder) ? null : folder.Trim();
         Save();
     }
 
@@ -3100,6 +3114,7 @@ public sealed partial class UserPreferences
             LastWeatherFolder = GetFieldOr<string?>(obj, "lastWeatherFolder", null),
             Macros = GetFieldOr<List<SavedMacro>>(obj, "macros", []),
             CrcAliasDirectory = GetFieldOr<string?>(obj, "crcAliasDirectory", null),
+            SidecarCheckoutFolder = GetFieldOr<string?>(obj, "sidecarCheckoutFolder", null),
             ValidateDctFixes = GetFieldOr(obj, "validateDctFixes", false),
             LegacyEuroScopeMode = GetFieldOr<bool?>(obj, "euroScopeMode", null),
             ScopeFieldMenuStyle = GetFieldOr(obj, "scopeFieldMenuStyle", nameof(Services.ScopeFieldMenuStyle.Tabbed)),
@@ -3563,6 +3578,7 @@ public sealed partial class UserPreferences
         public string? LastWeatherFolder { get; set; }
         public List<SavedMacro> Macros { get; set; } = [];
         public string? CrcAliasDirectory { get; set; }
+        public string? SidecarCheckoutFolder { get; set; }
         public bool ValidateDctFixes { get; set; }
 
         // The EuroScope-mode preference the EuroScope profile replaced, kept deserializable only so the v6 migration

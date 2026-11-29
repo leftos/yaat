@@ -1456,6 +1456,9 @@ A vNAS position's own id inside its facility's config, the one a scenario stores
 **Sidecar**:
 A JSON file under `src/Yaat.Sim/Data/ARTCCs/{ARTCC}/` that adds facility rules beside what the vNAS data supplies; the airport sidecar (`Airports/{airport}.json`) carries per-airport ground-routing overrides ([`ARTCC_CUSTOMIZATION.md`](../ARTCC_CUSTOMIZATION.md)).
 
+**Sidecar checkout**:
+The clone (or worktree) of the yaat repository the Airport Editor's Write sidecar writes airport sidecars into, chosen per machine in Settings › Ground and never carried in a settings bundle; `YaatCheckout.Validate` accepts a folder holding `yaat.slnx` and `src/Yaat.Sim/Data/ARTCCs` with an ARTCC folder in it, with or without `.git`.
+
 **Standalone DME**:
 A DME station with no VOR (CIFP type `DME`): it loads as a named fix and gives distance but no radials, so it is never a radial navaid or an FRD anchor, and a typed radial off it is refused.
 

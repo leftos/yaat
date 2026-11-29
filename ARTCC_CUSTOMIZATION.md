@@ -208,6 +208,8 @@ Limits how many aircraft may stand on an exit taxiway between two parallel runwa
 
 Overrides YAAT's inferred verdict for a taxiway name, either way: movement area, or ramp taxilane. The verdict drives how pilots behave on ramps, tug moves and routing. Use it only for a real exception that the inference rules cannot see. A name in both lists is movement area. Details: [`movementAreaTaxiways` / `nonMovementTaxilanes`](src/Yaat.Sim/Data/ARTCCs/README.md#movementareataxiways--nonmovementtaxilanes).
 
+You do not have to edit the JSON by hand: in a YAAT source checkout, the Airport Editor (Tools › Airport Editor…) marks a taxiway Movement area or Non-movement in its Properties panel and **Write sidecar** writes just these two lists into the airport's sidecar, creating the file when the airport has none and leaving every other key as it was. Set the checkout under Settings › Ground › Sidecar checkout folder, then open a pull request with the changed file.
+
 ```json
 "nonMovementTaxilanes": [ { "name": "TC", "notes": "Ramp-controlled." } ]
 ```

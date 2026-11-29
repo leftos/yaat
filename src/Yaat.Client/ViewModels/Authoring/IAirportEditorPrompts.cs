@@ -41,6 +41,28 @@ public interface IAirportEditorPrompts
     /// <param name="mapName">The open map's name: its file's name, else its airport, else where it came from.</param>
     /// <returns>Export them first, drop them, or keep the map open with them and stop.</returns>
     Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName);
+
+    /// <summary>
+    /// Asks what to do with movement-area marks Write sidecar has not written, before the window closes or another map
+    /// opens: "Sidecar changes not written".
+    /// </summary>
+    /// <param name="airportName">The open map's airport, else its name.</param>
+    /// <param name="closing">True when the window is closing; false when another map is about to open.</param>
+    /// <returns>Write them first, drop them, or keep them and stop.</returns>
+    Task<UnsavedSidecarChoice> AskUnsavedSidecarAsync(string airportName, bool closing);
+}
+
+/// <summary>The answer to <see cref="IAirportEditorPrompts.AskUnsavedSidecarAsync"/>.</summary>
+public enum UnsavedSidecarChoice
+{
+    /// <summary>Write sidecar, then go on once it wrote the marks (Write and close).</summary>
+    Write,
+
+    /// <summary>Drop the marks and go on.</summary>
+    Discard,
+
+    /// <summary>Keep the marks; do not go on.</summary>
+    Cancel,
 }
 
 /// <summary>The answer to <see cref="IAirportEditorPrompts.AskOverwriteCommentsAsync"/>.</summary>
@@ -87,4 +109,16 @@ public static class AirportEditorPromptText
     /// <param name="mapName">The open map's name.</param>
     /// <returns>The question.</returns>
     public static string UnsavedChanges(string mapName) => $"Export your changes to {mapName} before closing?";
+
+    /// <summary>The unwritten-marks question: <c>Sidecar changes not written</c>, naming the airport.</summary>
+    /// <param name="airportName">The open map's airport.</param>
+    /// <returns>The question.</returns>
+    public static string UnsavedSidecar(string airportName) =>
+        $"Sidecar changes not written: the movement-area marks for {airportName} are kept only in this editor.";
+
+    /// <summary>Write sidecar's success line, naming the file and the precompute check due before a commit.</summary>
+    /// <param name="file">The written sidecar, relative to the checkout.</param>
+    /// <returns>The status line.</returns>
+    public static string SidecarWritten(string file) =>
+        $"Wrote {file}. Run the precompute check before committing: dotnet run -c Release --project tools/Yaat.PrecomputeCache -- --check.";
 }

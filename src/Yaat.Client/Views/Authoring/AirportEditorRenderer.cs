@@ -8,6 +8,7 @@ using Yaat.Client.Services.Imagery;
 using Yaat.Client.Views.Map;
 using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Authoring.Imagery;
+using Yaat.Sim.Data;
 
 namespace Yaat.Client.Views.Authoring;
 
@@ -192,6 +193,15 @@ public sealed record AirportEditorRenderSnapshot(
 
     /// <summary>Gets the drawing in progress, drawn with a dashed ghost line to the cursor, or null when there is none.</summary>
     public AirportEditorDrawGhost? Ghost { get; init; }
+
+    /// <summary>
+    /// Gets the marked taxiways by name: each is drawn rose (movement area) or violet (non-movement) over its amber line,
+    /// with a legend top-right while any is marked.
+    /// </summary>
+    public IReadOnlyDictionary<string, MovementAreaMark> TaxiwayMarks { get; init; } = NoMarks;
+
+    /// <summary>No marked taxiways.</summary>
+    internal static IReadOnlyDictionary<string, MovementAreaMark> NoMarks { get; } = new Dictionary<string, MovementAreaMark>();
 }
 
 /// <summary>A taxiway or runway drawing in progress, as one frame draws it.</summary>
@@ -221,10 +231,29 @@ public sealed class AirportEditorRenderer : IDisposable
     private const float CrosshairArm = 10f;
     private const float CrosshairRadius = 5f;
 
+    private const float LegendWidth = 204f;
+    private const float LegendHeight = 62f;
+    private const float LegendRowStep = 16f;
+
     /// <summary>The snap crosshair's colour, magenta.</summary>
     internal static readonly SKColor SnapColour = SKColor.Parse("#FF00FF");
 
     private static readonly SKColor Amber = SKColor.Parse("#FFC107");
+
+    /// <summary>A taxiway marked movement area: rose.</summary>
+    internal static readonly SKColor MovementMarkColour = SKColor.Parse("#ff5f87");
+
+    /// <summary>A taxiway marked non-movement: violet.</summary>
+    internal static readonly SKColor NonMovementMarkColour = SKColor.Parse("#b48cff");
+
+    private readonly SKPaint _movementMarkPaint = LinePaint(MovementMarkColour, 1.4f);
+    private readonly SKPaint _nonMovementMarkPaint = LinePaint(NonMovementMarkColour, 1.4f);
+    private readonly SKPaint _legendMovementPaint = LinePaint(MovementMarkColour, 3f);
+    private readonly SKPaint _legendNonMovementPaint = LinePaint(NonMovementMarkColour, 3f);
+    private readonly SKPaint _legendInferredPaint = LinePaint(SKColor.Parse("#ffc83c"), 3f);
+    private readonly SKPaint _legendFillPaint = FillPaint(new SKColor(14, 14, 26, 209));
+    private readonly SKPaint _legendEdgePaint = LinePaint(SKColor.Parse("#3D3D3D"), 1f);
+    private readonly SKFont _legendFont = PlatformHelper.MonospaceFontBold(10);
 
     private readonly SKPaint _selectedLinePaint = LinePaint(Amber, 0f);
     private readonly SKPaint _selectedRingPaint = LinePaint(Amber, 2f);
@@ -275,6 +304,7 @@ public sealed class AirportEditorRenderer : IDisposable
         ImmutableArray<AirportEditorShape> shapes = snapshot.Scene.Shapes;
         DrawLines(canvas, viewport, shapes, AirportEditorFeatureKind.Runway, _runwayPaint);
         DrawLines(canvas, viewport, shapes, AirportEditorFeatureKind.Taxiway, _taxiwayPaint);
+        DrawMarkedTaxiways(canvas, viewport, shapes, snapshot.TaxiwayMarks);
         foreach (AirportEditorShape shape in shapes)
         {
             if (!AirportEditorHitTest.IsLine(shape.Kind))
@@ -333,6 +363,62 @@ public sealed class AirportEditorRenderer : IDisposable
             var at = new SKPoint(viewport.PixelWidth - HudInset, baseline);
             DrawHaloText(canvas, UsgsImageryTileCache.Credit, at, SKTextAlign.Right, _creditFont, _hudPaint);
         }
+
+        DrawMarkLegend(canvas, viewport, snapshot.TaxiwayMarks);
+    }
+
+    // Each marked taxiway again over its amber line, in its mark's colour.
+    private void DrawMarkedTaxiways(
+        SKCanvas canvas,
+        MapViewport viewport,
+        ImmutableArray<AirportEditorShape> shapes,
+        IReadOnlyDictionary<string, MovementAreaMark> marks
+    )
+    {
+        if (marks.Count == 0)
+        {
+            return;
+        }
+
+        using var movement = new SKPath();
+        using var nonMovement = new SKPath();
+        foreach (AirportEditorShape shape in shapes)
+        {
+            if (
+                (shape.Kind == AirportEditorFeatureKind.Taxiway)
+                && (shape.Label is { } name)
+                && marks.TryGetValue(name.Trim(), out MovementAreaMark mark)
+            )
+            {
+                AddLine(mark == MovementAreaMark.MovementArea ? movement : nonMovement, viewport, shape);
+            }
+        }
+
+        canvas.DrawPath(movement, _movementMarkPaint);
+        canvas.DrawPath(nonMovement, _nonMovementMarkPaint);
+    }
+
+    // Top-right while any taxiway is marked: the two mark colours and the unmarked amber.
+    private void DrawMarkLegend(SKCanvas canvas, MapViewport viewport, IReadOnlyDictionary<string, MovementAreaMark> marks)
+    {
+        if (marks.Count == 0)
+        {
+            return;
+        }
+
+        float left = viewport.PixelWidth - HudInset - LegendWidth;
+        var box = SKRect.Create(left, HudInset, LegendWidth, LegendHeight);
+        canvas.DrawRoundRect(box, 3f, 3f, _legendFillPaint);
+        canvas.DrawRoundRect(box, 3f, 3f, _legendEdgePaint);
+        DrawLegendRow(canvas, left, HudInset + LegendRowStep, _legendMovementPaint, "Movement area (marked)");
+        DrawLegendRow(canvas, left, HudInset + (2 * LegendRowStep), _legendNonMovementPaint, "Non-movement (marked)");
+        DrawLegendRow(canvas, left, HudInset + (3 * LegendRowStep), _legendInferredPaint, "Inferred (no mark)");
+    }
+
+    private void DrawLegendRow(SKCanvas canvas, float left, float y, SKPaint line, string text)
+    {
+        canvas.DrawLine(left + 10f, y, left + 34f, y, line);
+        canvas.DrawText(text, left + 42f, y + 3.5f, SKTextAlign.Left, _legendFont, _hudPaint);
     }
 
     /// <inheritdoc />
@@ -361,6 +447,14 @@ public sealed class AirportEditorRenderer : IDisposable
         _runwayLabelFont.Dispose();
         _hudFont.Dispose();
         _creditFont.Dispose();
+        _movementMarkPaint.Dispose();
+        _nonMovementMarkPaint.Dispose();
+        _legendMovementPaint.Dispose();
+        _legendNonMovementPaint.Dispose();
+        _legendInferredPaint.Dispose();
+        _legendFillPaint.Dispose();
+        _legendEdgePaint.Dispose();
+        _legendFont.Dispose();
     }
 
     private static SKPaint LinePaint(SKColor color, float width) =>

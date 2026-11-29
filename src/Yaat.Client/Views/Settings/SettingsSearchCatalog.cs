@@ -24,6 +24,7 @@ public static class SettingsSearchCatalog
     private static readonly string[] None = [];
     private static readonly string[] Imagery = ["imagery", "satellite", "tower cab", "airport editor"];
     private static readonly string[] Snap = ["snap", "airport editor"];
+    private static readonly string[] Sidecar = ["sidecar", "checkout", "repository", "airport editor"];
     private static readonly string[] Backup = ["backup", "scenario"];
     private static readonly string[] NNumberFinder = ["n-number", "registry", "tail number"];
 
@@ -37,6 +38,7 @@ public static class SettingsSearchCatalog
     private const string LayerBrightness = "Layer Brightness";
     private const string AirportEditorImagery = "Airport Editor Imagery";
     private const string AirportEditorSnapping = "Airport Editor Snapping";
+    private const string SidecarCheckoutFolder = "Sidecar checkout folder";
     private const string TerminalChannels = "Terminal Channels";
     private const string TerminalHistory = "Terminal History";
     private const string TerminalSounds = "Sounds";
@@ -238,6 +240,9 @@ public static class SettingsSearchCatalog
             SettingWithin(s, "AirportEditorSnapParking", "Snap to parking positions", AirportEditorSnapping, Snap),
             SettingWithin(s, "AirportEditorSnapSpot", "Snap to spots", AirportEditorSnapping, Snap),
             SettingWithin(s, "AirportEditorSnapHelipad", "Snap to helipads", AirportEditorSnapping, Snap),
+            Setting(s, "SidecarCheckoutFolder", SidecarCheckoutFolder, Sidecar),
+            SettingWithin(s, "BrowseSidecarCheckoutFolderButton", "Browse...", SidecarCheckoutFolder, Sidecar),
+            SettingWithin(s, "ClearSidecarCheckoutFolderButton", "Clear", SidecarCheckoutFolder, Sidecar),
         ];
     }
 

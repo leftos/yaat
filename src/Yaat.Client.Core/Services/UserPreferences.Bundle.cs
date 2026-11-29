@@ -223,6 +223,7 @@ public sealed partial class UserPreferences
         ["soundCueWarningFile"] = "a path on this machine",
         ["lastWeatherFolder"] = "a path on this machine",
         ["crcAliasDirectory"] = "a path on this machine",
+        ["sidecarCheckoutFolder"] = "a path on this machine",
         ["recentScenarios"] = "recent files on this machine",
         ["recentWeatherFiles"] = "recent files on this machine",
         ["audioInputDevice"] = "an audio device on this machine",

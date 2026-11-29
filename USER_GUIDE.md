@@ -2724,7 +2724,13 @@ The editor never writes into the vNAS cache: a map opened from a file in it is p
 
 Before an export overwrites a file whose text holds comment lines, the editor asks: "{file name} has {n} comment lines (such as ///Parking///) that the export will not keep." **Overwrite** writes over it, **Save elsewhere…** opens the picker again so you can pick another file, and **Cancel** exports nothing; the commented file is untouched unless you choose Overwrite.
 
-**Unsaved edits.** Closing the window, or opening another map, while the map has edits you have not exported asks "Export your changes to {name} before closing?": **Export…** exports first (and goes on only once the export is written), **Discard** drops the edits, and **Cancel** keeps the map open with them. With no edits since the map was opened or last exported, nothing is asked. Quitting YAAT closes the editor without asking.
+**Movement area marks.** With a taxiway selected, the Properties panel has a **Movement area** section with three choices: **Inferred** (no mark: YAAT decides from the taxiway's name and the map), **Movement area** and **Non-movement**. The inferred verdict and the rule behind it show beside the choices, and a note says a mark covers the whole name, so it cannot show a boundary partway along a taxiway. A notes box beside the choices is for your own reference and is not written to the sidecar. Any named taxiway in the map can be marked either way; runways, `RAMP`, stands, helipads, spots and names the map does not have are refused with the reason. A mark equal to the inferred verdict shows a warning, but still writes. A mark that changes the verdict YAAT would use shows a notice: entering a movement area needs ATC approval, tug moves and push targets change, and the push-target precompute goes stale. When another sidecar of the airport also lists the taxiway, a line names it.
+
+The map tints a marked taxiway rose (Movement area) or violet (Non-movement), with a small legend. Marks stay in the editor until you write them.
+
+**Writing the sidecar.** **Write sidecar** in the toolbar, beside **Export GeoJSON…**, writes the marks into `{ARTCC}/Airports/{airport}.json` in the YAAT source checkout chosen under **Settings > Ground > Sidecar checkout folder**: the airport's last-loading sidecar when it has one, else a new file holding only `airportId` and the marks. Only the `movementAreaTaxiways` and `nonMovementTaxilanes` keys change; every other key, its text, its order and the file's line ends stay as they were. A name marked one way is removed from the other list, and **Inferred** removes it from both. Without a checkout the status line reads "Write sidecar needs a YAAT source checkout. Choose one under Settings > Sidecar checkout folder."; a map whose airport or ARTCC YAAT cannot tell is refused with what is missing. On success the line reads "Wrote {file}. Run the precompute check before committing: dotnet run -c Release --project tools/Yaat.PrecomputeCache -- --check." Open a pull request with the changed file.
+
+**Unsaved edits.** Closing the window, or opening another map, while the map has edits you have not exported asks "Export your changes to {name} before closing?": **Export…** exports first (and goes on only once the export is written), **Discard** drops the edits, and **Cancel** keeps the map open with them. With no edits since the map was opened or last exported, nothing is asked. Quitting YAAT closes the editor without asking. Marks not yet written with **Write sidecar** are asked about the same way ("Sidecar changes not written"): **Write and close** (**Write and open** before another map opens) writes them first and goes on only once they are written, **Discard** drops the marks and **Cancel** keeps the map open with them.
 
 ---
 
@@ -3794,6 +3800,8 @@ Links at the top: **Font sizes → Appearance**, **Speech bubbles → Radar**, *
 |---------|--------------|---------|
 | **Snap distance (ft)** | How close, 0 to 100 feet, a checked target must be to catch the point; 0 turns snapping off. | 10 |
 | **Snap to taxiway vertices**, **runway vertices**, **parking positions**, **spots**, **helipads** | Which kinds of target the point snaps to. | All on |
+
+**Sidecar checkout folder** — the YAAT source checkout (a clone or worktree of the yaat repository) the [Airport Editor](#airport-editor)'s **Write sidecar** writes into, with **Browse...** and **Clear**; searching Settings for "sidecar" finds it. A hint under the field says whether the folder is a YAAT source checkout or why it is not. It is a path on this machine, so it is never part of an exported settings bundle. Default: none.
 
 #### Aircraft list
 
