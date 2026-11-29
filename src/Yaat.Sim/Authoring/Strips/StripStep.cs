@@ -18,7 +18,14 @@ namespace Yaat.Sim.Authoring.Strips;
 /// <param name="Lines">The half-strip's user lines, for <see cref="StripStepKind.HalfCreate"/> and <see cref="StripStepKind.HalfAmend"/>.</param>
 /// <param name="SourceText">An external step's whole preset command text; null for an owned step.</param>
 /// <param name="ConditionText">An external step's condition, as text; null when its strip command has none.</param>
-/// <param name="DerivedTimeSeconds">An external step's derived firing time; not derived yet, so always null.</param>
+/// <param name="DerivedTimeSeconds">An external step's derived firing time in seconds after spawn: the preset's time offset
+/// plus every WAIT/DELAY second before its strip command in the preset; a lower bound when <paramref name="AtOrAfter"/>
+/// is true. Every external step carries it; null for an owned step.</param>
+/// <param name="AtOrAfter">True when an external step's <paramref name="DerivedTimeSeconds"/> is only its earliest time:
+/// a block condition, a distance wait (WAITD) or an earlier block whose completion gates it. False for an owned step.</param>
+/// <param name="AppliesHere">True when an external step provably targets this aircraft's strip and is not
+/// <see cref="StripStepKind.Other"/>: unscoped, keyed by the aircraft's own callsign, or naming its own strip id. False for
+/// an owned step, whose meaning is "owned" (<paramref name="PresetId"/> names an owned preset).</param>
 public sealed record StripStep(
     StripStepKind Kind,
     int TimeOffsetSeconds,
@@ -32,5 +39,7 @@ public sealed record StripStep(
     IReadOnlyList<string>? Lines = null,
     string? SourceText = null,
     string? ConditionText = null,
-    int? DerivedTimeSeconds = null
+    int? DerivedTimeSeconds = null,
+    bool AtOrAfter = false,
+    bool AppliesHere = false
 );

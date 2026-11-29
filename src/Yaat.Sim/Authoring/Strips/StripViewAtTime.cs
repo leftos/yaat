@@ -55,7 +55,8 @@ public sealed record StripView(
 }
 
 /// <summary>
-/// The strip editor's view at a time, a pure fold: an aircraft's owned strip steps at or before the time, in time order
+/// The strip editor's view at a time, a pure fold: an aircraft's owned strip steps, and its external steps that target its
+/// strip at a certain time (<see cref="Applied"/>), at or before the time, in time order
 /// (ties in preset order, as the preset queue fires them), over where the strip starts (<see cref="StripSpawnDefault"/>).
 /// A step applies as its handler would: a move or a delete needs a strip in a printer or a bay, and a move a destination
 /// the student position can target with a rack the bay has (<see cref="StripPreconditions.ResolveMoveDestination"/>, the
@@ -69,17 +70,25 @@ public static class StripViewAtTime
 
     /// <summary>The strip at a view time.</summary>
     /// <param name="owned">The aircraft's owned steps (<see cref="StripPresets.Read"/>).</param>
+    /// <param name="external">The aircraft's external steps (<see cref="StripPresets.Read"/>).</param>
     /// <param name="spawn">Where the strip starts.</param>
     /// <param name="inputs">The session's strip inputs, which judge a move's destination.</param>
     /// <param name="timeSeconds">The view time, in seconds after spawn.</param>
     /// <returns>The strip as the steps leave it.</returns>
-    public static StripView Fold(IReadOnlyList<StripStep> owned, StripSpawnTarget spawn, StripCheckInputs inputs, int timeSeconds)
+    public static StripView Fold(
+        IReadOnlyList<StripStep> owned,
+        IReadOnlyList<StripStep> external,
+        StripSpawnTarget spawn,
+        StripCheckInputs inputs,
+        int timeSeconds
+    )
     {
         ArgumentNullException.ThrowIfNull(owned);
+        ArgumentNullException.ThrowIfNull(external);
         ArgumentNullException.ThrowIfNull(spawn);
         ArgumentNullException.ThrowIfNull(inputs);
         var state = new State(spawn, inputs);
-        foreach (StripStep step in owned.Where(s => s.TimeOffsetSeconds <= timeSeconds).OrderBy(s => s.TimeOffsetSeconds))
+        foreach (StripStep step in Applied(owned, external).Where(s => FiringTime(s) <= timeSeconds))
         {
             state.Apply(step);
         }
@@ -87,11 +96,28 @@ public static class StripViewAtTime
         StripView view = state.ToView();
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Strip view at {Time}s over {Steps} steps: {Description}", timeSeconds, owned.Count, view.Description);
+            Log.LogDebug("Strip view at {Time}s over {Steps} steps: {Description}", timeSeconds, owned.Count + external.Count, view.Description);
         }
 
         return view;
     }
+
+    /// <summary>
+    /// The steps a fold or the checks' replay applies, in firing order: the owned steps, and the external steps that
+    /// target this aircraft's strip at a certain time (<see cref="StripStep.AppliesHere"/> and not
+    /// <see cref="StripStep.AtOrAfter"/>) at their derived time, as owned-shaped steps (no source text) so the handlers'
+    /// judges can write them. Ties go owned first, then preset order.
+    /// </summary>
+    /// <param name="owned">The owned steps.</param>
+    /// <param name="external">The external steps.</param>
+    /// <returns>The steps in firing order.</returns>
+    internal static IEnumerable<StripStep> Applied(IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) =>
+        owned.Concat(external.Where(s => s.AppliesHere && (!s.AtOrAfter)).Select(s => s with { SourceText = null })).OrderBy(FiringTime);
+
+    /// <summary>When a step fires: an external step's derived time, an owned step's time offset.</summary>
+    /// <param name="step">The step.</param>
+    /// <returns>Seconds after spawn.</returns>
+    internal static int FiringTime(StripStep step) => step.DerivedTimeSeconds ?? step.TimeOffsetSeconds;
 
     // The strip as the fold moves it.
     private sealed class State

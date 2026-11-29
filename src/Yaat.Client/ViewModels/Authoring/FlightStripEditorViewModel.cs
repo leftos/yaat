@@ -83,6 +83,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
 
     private readonly FlightStripEditorContext _context;
     private List<StripStep> _owned = [];
+    private List<StripStep> _external = [];
     private string[] _printed = [];
     private StripCheckInputs _inputs = new(null, "", null, null);
     private StripSpawnTarget _spawn = StripSpawnTarget.None;
@@ -239,7 +240,9 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         // The control shows a typed '?' as a check mark; the preset keeps the '?' the engine swaps at apply time. Text the
         // write would drop (a comma, a semicolon) changes nothing.
         string typed = StripCommandText.CleanText((text ?? "").Replace('\u2713', '?'));
-        string shown = StripCommandText.CleanText(StripViewAtTime.Fold(_owned, _spawn, _inputs, _viewTime).BoxText(stripBox).Replace('\u2713', '?'));
+        string shown = StripCommandText.CleanText(
+            StripViewAtTime.Fold(_owned, _external, _spawn, _inputs, _viewTime).BoxText(stripBox).Replace('\u2713', '?')
+        );
         if (string.Equals(typed, shown, StringComparison.Ordinal))
         {
             BoxError = null;
@@ -492,7 +495,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
 
     private void ShowNone()
     {
-        (_aircraftId, _callsign, _owned, _halfDraft) = (null, "", [], []);
+        (_aircraftId, _callsign, _owned, _external, _halfDraft) = (null, "", [], [], []);
         HasAircraft = false;
         Title = "Flight Strip Editor";
         HeaderText = "Select an aircraft to edit its flight strip.";
@@ -517,7 +520,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         ScenarioStripBayAssignment? assignment = StripSpawnPlacement.Get(scenario, aircraft.Id);
         _spawn = StripSpawnDefault.Resolve(_inputs, aircraft, assignment);
         (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, scenario.PrimaryAirportId);
-        _owned = [.. owned];
+        (_owned, _external) = ([.. owned], [.. external]);
         LoadTabs(aircraftChanged);
         int others = external.Count + owned.Count(s => !IsTimelineKind(s.Kind));
         OtherStepsText = others switch
@@ -656,7 +659,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
             return;
         }
 
-        StripView view = StripViewAtTime.Fold(_owned, _spawn, _inputs, _viewTime);
+        StripView view = StripViewAtTime.Fold(_owned, _external, _spawn, _inputs, _viewTime);
         ViewTimeText = ScenarioFieldText.FormatTime(_viewTime);
         LocationText = view.Description;
         BoxLockText = BoxLockTextFor(view.Location);

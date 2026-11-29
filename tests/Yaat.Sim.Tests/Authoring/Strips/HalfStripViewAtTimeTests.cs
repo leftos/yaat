@@ -25,8 +25,8 @@ public class HalfStripViewAtTimeTests
 
         StripStep[] steps = [Create(10, "Local 1", 2, "RWY 30", "IFR")];
 
-        HalfStripView before = HalfStripViewAtTime.Fold(steps, Inputs(), Callsign, 9);
-        HalfStripView after = HalfStripViewAtTime.Fold(steps, Inputs(), Callsign, 10);
+        HalfStripView before = HalfStripViewAtTime.Fold(steps, [], Inputs(), Callsign, 9);
+        HalfStripView after = HalfStripViewAtTime.Fold(steps, [], Inputs(), Callsign, 10);
 
         Assert.False(before.Exists);
         Assert.Equal("No half-strip", before.Description);
@@ -49,8 +49,8 @@ public class HalfStripViewAtTimeTests
 
         StripStep[] steps = [Create(0, "Local 1", 1, "RWY 30"), new(StripStepKind.HalfAmend, 20, Lines: ["RWY 28R", "VFR", "HOLD"])];
 
-        Assert.Equal(["RWY 30"], HalfStripViewAtTime.Fold(steps, Inputs(), Callsign, 19).Lines);
-        Assert.Equal(["RWY 28R", "VFR", "HOLD"], HalfStripViewAtTime.Fold(steps, Inputs(), Callsign, 20).Lines);
+        Assert.Equal(["RWY 30"], HalfStripViewAtTime.Fold(steps, [], Inputs(), Callsign, 19).Lines);
+        Assert.Equal(["RWY 28R", "VFR", "HOLD"], HalfStripViewAtTime.Fold(steps, [], Inputs(), Callsign, 20).Lines);
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public class HalfStripViewAtTimeTests
 
         StripStep[] steps = [Create(0, "Ground 1", 1), Move(30, "Local 1", 2, slot: 1)];
 
-        HalfStripView view = HalfStripViewAtTime.Fold(steps, Inputs(), Callsign, 30);
+        HalfStripView view = HalfStripViewAtTime.Fold(steps, [], Inputs(), Callsign, 30);
 
         Assert.Equal("In OAK / Local 1, rack 2, slot 1", view.Description);
         Assert.Equal(1, view.Slot);
@@ -80,7 +80,7 @@ public class HalfStripViewAtTimeTests
         int racks = Zoa().GetAllAccessibleStripBays("OAK_TWR").First(b => b.Bay.Name == "Ground 1").Bay.NumberOfRacks;
         StripStep[] steps = [Create(0, "Local 1", 1), Move(10, "NOSUCH", 1), Move(20, "Ground 1", racks + 1)];
 
-        Assert.Equal("In OAK / Local 1, rack 1", HalfStripViewAtTime.Fold(steps, Inputs(), Callsign, 30).Description);
+        Assert.Equal("In OAK / Local 1, rack 1", HalfStripViewAtTime.Fold(steps, [], Inputs(), Callsign, 30).Description);
     }
 
     [Fact]
@@ -100,10 +100,10 @@ public class HalfStripViewAtTimeTests
             new(StripStepKind.HalfOffset, 40),
         ];
 
-        HalfStripView slid = HalfStripViewAtTime.Fold(steps, Inputs(), Callsign, 10);
-        HalfStripView both = HalfStripViewAtTime.Fold(steps, Inputs(), Callsign, 20);
-        HalfStripView offsetOnly = HalfStripViewAtTime.Fold(steps, Inputs(), Callsign, 30);
-        HalfStripView neither = HalfStripViewAtTime.Fold(steps, Inputs(), Callsign, 40);
+        HalfStripView slid = HalfStripViewAtTime.Fold(steps, [], Inputs(), Callsign, 10);
+        HalfStripView both = HalfStripViewAtTime.Fold(steps, [], Inputs(), Callsign, 20);
+        HalfStripView offsetOnly = HalfStripViewAtTime.Fold(steps, [], Inputs(), Callsign, 30);
+        HalfStripView neither = HalfStripViewAtTime.Fold(steps, [], Inputs(), Callsign, 40);
 
         Assert.Equal((true, false), (slid.IsRight, slid.IsOffset));
         Assert.Equal("In OAK / Local 1, rack 2 \u00b7 slid right", slid.Description);
@@ -129,8 +129,8 @@ public class HalfStripViewAtTimeTests
             Create(20, "Ground 1", 1, "NEW"),
         ];
 
-        HalfStripView deleted = HalfStripViewAtTime.Fold(steps, Inputs(), Callsign, 10);
-        HalfStripView again = HalfStripViewAtTime.Fold(steps, Inputs(), Callsign, 20);
+        HalfStripView deleted = HalfStripViewAtTime.Fold(steps, [], Inputs(), Callsign, 10);
+        HalfStripView again = HalfStripViewAtTime.Fold(steps, [], Inputs(), Callsign, 20);
 
         Assert.False(deleted.Exists);
         Assert.Equal("Half-strip deleted", deleted.Description);
@@ -157,7 +157,7 @@ public class HalfStripViewAtTimeTests
             new(StripStepKind.HalfDelete, 20),
         ];
 
-        HalfStripView view = HalfStripViewAtTime.Fold(steps, Inputs(), Callsign, 30);
+        HalfStripView view = HalfStripViewAtTime.Fold(steps, [], Inputs(), Callsign, 30);
 
         Assert.False(view.Exists);
         Assert.Equal("No half-strip", view.Description);
@@ -175,7 +175,7 @@ public class HalfStripViewAtTimeTests
 
         StripStep[] steps = [Create(0, "Local 1", 1, "FIRST"), Create(10, "Ground 1", 1, "SECOND")];
 
-        HalfStripView view = HalfStripViewAtTime.Fold(steps, Inputs(), Callsign, 10);
+        HalfStripView view = HalfStripViewAtTime.Fold(steps, [], Inputs(), Callsign, 10);
 
         Assert.Equal(["FIRST"], view.Lines);
         Assert.Equal("In OAK / Local 1, rack 1", view.Description);
@@ -191,9 +191,9 @@ public class HalfStripViewAtTimeTests
 
         int racks = Zoa().GetAllAccessibleStripBays("OAK_TWR").First(b => b.Bay.Name == "Local 1").Bay.NumberOfRacks;
 
-        Assert.False(HalfStripViewAtTime.Fold([Create(0, "NOSUCH", 1)], Inputs(), Callsign, 0).Exists);
-        Assert.False(HalfStripViewAtTime.Fold([Create(0, "Local 1", racks + 1)], Inputs(), Callsign, 0).Exists);
-        Assert.False(HalfStripViewAtTime.Fold([Create(0, "Local 1", 1)], new StripCheckInputs(null, "", null, "OAK"), Callsign, 0).Exists);
+        Assert.False(HalfStripViewAtTime.Fold([Create(0, "NOSUCH", 1)], [], Inputs(), Callsign, 0).Exists);
+        Assert.False(HalfStripViewAtTime.Fold([Create(0, "Local 1", racks + 1)], [], Inputs(), Callsign, 0).Exists);
+        Assert.False(HalfStripViewAtTime.Fold([Create(0, "Local 1", 1)], [], new StripCheckInputs(null, "", null, "OAK"), Callsign, 0).Exists);
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public class HalfStripViewAtTimeTests
             return;
         }
 
-        HalfStripView view = HalfStripViewAtTime.Fold([Create(0, "Local 1", 1, "A", "B", "C", "D", "E")], Inputs(), Callsign, 0);
+        HalfStripView view = HalfStripViewAtTime.Fold([Create(0, "Local 1", 1, "A", "B", "C", "D", "E")], [], Inputs(), Callsign, 0);
 
         Assert.Equal(["A", "B", "C", "D", "E"], view.Lines);
     }
@@ -220,8 +220,8 @@ public class HalfStripViewAtTimeTests
         StripStep create = Create(10, "Local 1", 1, "CREATED");
         StripStep amend = new(StripStepKind.HalfAmend, 10, Lines: ["AMENDED"]);
 
-        Assert.Equal(["AMENDED"], HalfStripViewAtTime.Fold([create, amend], Inputs(), Callsign, 10).Lines);
-        Assert.Equal(["CREATED"], HalfStripViewAtTime.Fold([amend, create], Inputs(), Callsign, 10).Lines);
+        Assert.Equal(["AMENDED"], HalfStripViewAtTime.Fold([create, amend], [], Inputs(), Callsign, 10).Lines);
+        Assert.Equal(["CREATED"], HalfStripViewAtTime.Fold([amend, create], [], Inputs(), Callsign, 10).Lines);
     }
 
     [Fact]
@@ -234,7 +234,7 @@ public class HalfStripViewAtTimeTests
 
         StripStep[] steps = [Create(0, "Local 1", 1), new(StripStepKind.Delete, 5), new(StripStepKind.Offset, 6)];
 
-        HalfStripView view = HalfStripViewAtTime.Fold(steps, Inputs(), Callsign, 10);
+        HalfStripView view = HalfStripViewAtTime.Fold(steps, [], Inputs(), Callsign, 10);
 
         Assert.True(view.Exists);
         Assert.False(view.IsOffset);
@@ -284,8 +284,86 @@ public class HalfStripViewAtTimeTests
 
     private static string Shown(IReadOnlyList<StripStep> owned, StripCheckInputs inputs, int time)
     {
-        HalfStripView view = HalfStripViewAtTime.Fold(owned, inputs, Callsign, time);
+        HalfStripView view = HalfStripViewAtTime.Fold(owned, [], inputs, Callsign, time);
         return $"{view.Exists} {view.Description} {string.Join('|', view.Lines)}";
+    }
+
+    [Fact]
+    public void ExternalCreate_AppliesAtItsDerivedTime_NotBefore()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<StripStep> external = External(("WAIT 10 HSC OAK/Local 1/1 RWY 30", 0));
+
+        Assert.False(HalfStripViewAtTime.Fold([], external, Inputs(), Callsign, 9).Exists);
+        HalfStripView view = HalfStripViewAtTime.Fold([], external, Inputs(), Callsign, 10);
+        Assert.Equal(("In OAK / Local 1, rack 1", "RWY 30"), (view.Description, string.Join('|', view.Lines)));
+    }
+
+    [Theory]
+    [InlineData("WAIT 10 HSA AMENDED", 0, "In OAK / Local 1, rack 1 AMENDED")]
+    [InlineData("HSM SWA1234 OAK/Local 1/2", 10, "In OAK / Local 1, rack 2 RWY 30")]
+    [InlineData("WAIT 10 HSO", 0, "In OAK / Local 1, rack 1 \u00b7 offset RWY 30")]
+    [InlineData("HSS SWA1234", 10, "In OAK / Local 1, rack 1 \u00b7 slid right RWY 30")]
+    [InlineData("HSD SWA1234", 10, "Half-strip deleted ")]
+    public void ExternalHalfStep_AppliesAtItsDerivedTime_NotBefore(string command, int time, string shownAt10)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        StripStep[] owned = [Create(0, "Local 1", 1, "RWY 30")];
+        IReadOnlyList<StripStep> external = External((command, time));
+
+        Assert.Equal("In OAK / Local 1, rack 1 RWY 30", Seen(owned, external, 9));
+        Assert.Equal(shownAt10, Seen(owned, external, 10));
+    }
+
+    [Fact]
+    public void AtOrAfterAndForeignExternalSteps_ChangeNothing()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        StripStep[] owned = [Create(0, "Local 1", 1, "RWY 30")];
+        IReadOnlyList<StripStep> external = External(("AT SUNOL HSD", 0), ("HSD OTHER1", 0), ("HSO KEY", 0), ("FH 270; HSS", 0));
+
+        Assert.Equal(4, external.Count);
+        Assert.Equal("In OAK / Local 1, rack 1 RWY 30", Seen(owned, external, 1000));
+    }
+
+    private string Seen(IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external, int time)
+    {
+        HalfStripView view = HalfStripViewAtTime.Fold(owned, external, Inputs(), Callsign, time);
+        return $"{view.Description} {string.Join('|', view.Lines)}";
+    }
+
+    // The external steps of the parked Oakland departure carrying the given presets.
+    private static IReadOnlyList<StripStep> External(params (string Command, int Time)[] presets)
+    {
+        TestVnasData.EnsureInitialized();
+        ScenarioAircraft aircraft = ScenarioDocument.Read(OnGroundAtOak()).Scenario.Aircraft[0];
+        aircraft.PresetCommands =
+        [
+            .. presets.Select(
+                (p, i) =>
+                    new PresetCommand
+                    {
+                        Id = $"E{i}",
+                        Command = p.Command,
+                        TimeOffset = p.Time,
+                    }
+            ),
+        ];
+        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, "OAK");
+        Assert.Empty(owned);
+        return external;
     }
 
     private static StripStep Create(int time, string bay, int rack, params string[] lines) =>

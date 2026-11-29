@@ -46,25 +46,28 @@ public static class StripPresets
         [typeof(BlankDeleteCommand)] = StripStepKind.Other,
     };
 
-    /// <summary>Reads the owned and external strip steps of an aircraft's own presets, in preset order.</summary>
+    /// <summary>
+    /// Reads the owned and external strip steps of an aircraft's own presets, in preset order. An external preset gives one
+    /// step per strip command, in command order, each with its derived time, condition and whether it targets this strip.
+    /// </summary>
     /// <param name="aircraft">The aircraft whose presets are read: its route, fix context and arrival id come from it.</param>
     /// <param name="primaryAirportId">The scenario's primary airport, which decides the arrival strip forms; null means no arrival.</param>
     public static (IReadOnlyList<StripStep> Owned, IReadOnlyList<StripStep> External) Read(ScenarioAircraft aircraft, string? primaryAirportId)
     {
         (string? route, FixResolutionContext context) = Parsing(aircraft);
-        string? arrivalStripId = StripCommandText.ArrivalStripId(aircraft, primaryAirportId);
+        var owner = new StripOwner(StripCommandText.ArrivalStripId(aircraft, primaryAirportId), aircraft.AircraftId.Trim());
         var owned = new List<StripStep>();
         var external = new List<StripStep>();
         foreach (PresetCommand preset in aircraft.PresetCommands)
         {
-            (StripStep? ownedStep, StripStep? externalStep) = Classify(preset, route, context, arrivalStripId);
+            (StripStep? ownedStep, IReadOnlyList<StripStep> externalSteps) = Classify(preset, route, context, owner);
             if (ownedStep is not null)
             {
                 owned.Add(ownedStep);
             }
-            else if (externalStep is not null)
+            else
             {
-                external.Add(externalStep);
+                external.AddRange(externalSteps);
             }
         }
 
@@ -89,12 +92,13 @@ public static class StripPresets
         ArgumentNullException.ThrowIfNull(idFactory);
         (string? route, FixResolutionContext context) = Parsing(aircraft);
         string? arrivalStripId = StripCommandText.ArrivalStripId(aircraft, primaryAirportId);
+        var owner = new StripOwner(arrivalStripId, aircraft.AircraftId.Trim());
         var ownedById = new Dictionary<string, PresetCommand>(StringComparer.Ordinal);
         int blockAt = -1;
         var kept = new List<PresetCommand>();
         foreach (PresetCommand preset in aircraft.PresetCommands)
         {
-            if (Classify(preset, route, context, arrivalStripId).Owned is null)
+            if (Classify(preset, route, context, owner).Owned is null)
             {
                 kept.Add(preset);
                 continue;
@@ -153,55 +157,146 @@ public static class StripPresets
             _ => 3,
         };
 
-    private static (StripStep? Owned, StripStep? External) Classify(
+    private static (StripStep? Owned, IReadOnlyList<StripStep> External) Classify(
         PresetCommand preset,
         string? route,
         FixResolutionContext context,
-        string? arrivalStripId
+        StripOwner owner
     )
     {
         if (string.IsNullOrWhiteSpace(preset.Command))
         {
-            return (null, null);
+            return (null, []);
         }
 
         ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(preset.Command, route, null, context);
         if (parsed.Value is not { } compound)
         {
-            return (null, null);
+            return (null, []);
         }
 
-        if ((OwnedCommand(compound) is { } single) && (OwnedStep(single, arrivalStripId) is { } owned))
+        if ((OwnedCommand(compound) is { } single) && (OwnedStep(single, owner.ArrivalStripId) is { } owned))
         {
-            return (owned with { TimeOffsetSeconds = preset.TimeOffset, PresetId = preset.Id }, null);
+            return (owned with { TimeOffsetSeconds = preset.TimeOffset, PresetId = preset.Id }, []);
         }
 
-        return (null, External(compound, preset));
+        return (null, External(compound, preset, owner));
     }
 
     private static ParsedCommand? OwnedCommand(CompoundCommand compound) =>
         compound.Blocks is [{ Condition: null, Commands: [ParsedCommand single] }] ? single : null;
 
-    private static StripStep? External(CompoundCommand compound, PresetCommand preset)
+    /// <summary>
+    /// One external step per strip command of the preset, in command order: its command's fields, its derived time (the
+    /// preset's offset plus every WAIT second before it), whether that time is only its earliest, its condition text, and
+    /// whether it provably targets this aircraft's strip.
+    /// </summary>
+    private static List<StripStep> External(CompoundCommand compound, PresetCommand preset, StripOwner owner)
     {
+        var steps = new List<StripStep>();
+        var timing = new ExternalTiming();
         foreach (ParsedBlock block in compound.Blocks)
         {
+            timing.EnterBlock(block.Condition);
             foreach (ParsedCommand command in block.Commands)
             {
-                if (KindByRecord.TryGetValue(command.GetType(), out StripStepKind kind))
+                if (!KindByRecord.TryGetValue(command.GetType(), out StripStepKind kind))
                 {
-                    return new StripStep(
-                        kind,
-                        preset.TimeOffset,
-                        PresetId: preset.Id,
-                        SourceText: preset.Command,
-                        ConditionText: DescribeCondition(block.Condition)
-                    );
+                    timing.Note(command);
+                    continue;
                 }
+
+                steps.Add(
+                    ExternalFields(command, kind, owner) with
+                    {
+                        TimeOffsetSeconds = preset.TimeOffset,
+                        PresetId = preset.Id,
+                        SourceText = preset.Command,
+                        ConditionText = timing.Text(),
+                        DerivedTimeSeconds = preset.TimeOffset + timing.Seconds,
+                        AtOrAfter = timing.AtOrAfter,
+                    }
+                );
             }
+
+            timing.LeaveBlock();
         }
 
-        return null;
+        return steps;
+    }
+
+    /// <summary>An external strip command's fields as an owned step carries them, and whether it targets this aircraft's strip.</summary>
+    private static StripStep ExternalFields(ParsedCommand command, StripStepKind kind, StripOwner owner) =>
+        command switch
+        {
+            StripAnnotateCommand annotate => new StripStep(
+                kind,
+                0,
+                Box: StripBox.FromCanonical(annotate.Box),
+                Text: annotate.Text,
+                AppliesHere: owner.IsOwnStrip(annotate.StripId)
+            ),
+            StripMoveCommand move => ExternalMove(move, owner),
+            StripOffsetCommand offset => new StripStep(kind, 0, AppliesHere: owner.IsOwnStrip(offset.StripId)),
+            StripDeleteCommand delete => new StripStep(kind, 0, AppliesHere: owner.IsOwnStrip(delete.StripId)),
+            _ => ExternalHalfFields(command, kind, owner),
+        };
+
+    private static StripStep ExternalHalfFields(ParsedCommand command, StripStepKind kind, StripOwner owner) =>
+        command switch
+        {
+            HalfStripCreateCommand create => new StripStep(
+                kind,
+                0,
+                FacilityId: create.FacilityId,
+                BayName: create.BayName,
+                Rack: create.Rack + 1,
+                Lines: create.Lines,
+                AppliesHere: true
+            ),
+            HalfStripAmendCommand amend => new StripStep(
+                kind,
+                0,
+                Lines: amend.Tokens,
+                AppliesHere: (amend.FacilityId is null) && (!IsHalfStripId(amend.Tokens))
+            ),
+            HalfStripMoveCommand move => ExternalHalfMove(move, owner),
+            HalfStripOffsetCommand offset => new StripStep(kind, 0, AppliesHere: (offset.FacilityId is null) && owner.IsOwnKey(offset.LookupKey)),
+            HalfStripSlideCommand slide => new StripStep(kind, 0, AppliesHere: (slide.FacilityId is null) && owner.IsOwnKey(slide.LookupKey)),
+            HalfStripDeleteCommand delete => new StripStep(kind, 0, AppliesHere: (delete.FacilityId is null) && owner.IsOwnKey(delete.Tokens)),
+            _ => new StripStep(kind, 0),
+        };
+
+    /// <summary>True when the first token is an <c>HSTRIP_</c> half-strip id.</summary>
+    private static bool IsHalfStripId(IReadOnlyList<string> tokens) =>
+        (tokens.Count > 0) && tokens[0].StartsWith(StripMutations.HalfStripIdPrefix, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A STRIP move's bay and the strip it names: a leading STRIP_/ARRIVAL_ id, or none for the bare form.</summary>
+    private static StripStep ExternalMove(StripMoveCommand move, StripOwner owner)
+    {
+        IReadOnlyList<string> tokens = move.Tokens;
+        string? stripId = null;
+        if ((tokens.Count > 0) && StripPreconditions.IsFullStripId(tokens[0]))
+        {
+            stripId = tokens[0];
+            tokens = [.. tokens.Skip(1)];
+        }
+
+        StripStep fields = BayStep(StripStepKind.Move, tokens) ?? new StripStep(StripStepKind.Move, 0);
+        return fields with { AppliesHere = owner.IsOwnStrip(stripId) };
+    }
+
+    /// <summary>An HSM's destination, unkeyed or keyed by this aircraft's callsign (<c>HSM SWA1 OAK/Local/1</c>).</summary>
+    private static StripStep ExternalHalfMove(HalfStripMoveCommand move, StripOwner owner)
+    {
+        if (BayStep(StripStepKind.HalfMove, move.Tokens) is { } unkeyed)
+        {
+            return unkeyed with { AppliesHere = true };
+        }
+
+        bool keyed = (move.Tokens.Count >= 2) && owner.IsOwnKey(move.Tokens[0]);
+        StripStep? fields = keyed ? BayStep(StripStepKind.HalfMove, [.. move.Tokens.Skip(1)]) : null;
+        return fields is null ? new StripStep(StripStepKind.HalfMove, 0) : fields with { AppliesHere = true };
     }
 
     /// <summary>The owned step one strip command reads as (time and preset id unset), or null when it is not in the editor's spelling.</summary>
@@ -349,4 +444,103 @@ public static class StripPresets
             OnTheGoCondition => "on the go",
             _ => condition.GetType().Name,
         };
+
+    /// <summary>The strip an aircraft's strip commands target: its arrival strip id, or its departure strip by callsign.</summary>
+    /// <param name="ArrivalStripId">The aircraft's <see cref="StripCommandText.ArrivalStripId"/>; null for a departure.</param>
+    /// <param name="Callsign">The aircraft's callsign, trimmed: the half-strip's lookup key.</param>
+    private sealed record StripOwner(string? ArrivalStripId, string Callsign)
+    {
+        private string OwnStripId => ArrivalStripId ?? $"{StripMutations.DepartureStripIdPrefix}{Callsign}";
+
+        // A full-strip command's id, or the departure strip for the bare form, names this aircraft's strip.
+        public bool IsOwnStrip(string? stripId) =>
+            string.Equals(stripId ?? $"{StripMutations.DepartureStripIdPrefix}{Callsign}", OwnStripId, StringComparison.OrdinalIgnoreCase);
+
+        // A half-strip lookup key is absent or this aircraft's callsign.
+        public bool IsOwnKey(string? key) => (key is null) || string.Equals(key, Callsign, StringComparison.OrdinalIgnoreCase);
+
+        // An HSD's tokens are none or this aircraft's callsign alone.
+        public bool IsOwnKey(IReadOnlyList<string> tokens) => (tokens.Count == 0) || ((tokens.Count == 1) && IsOwnKey(tokens[0]));
+    }
+
+    /// <summary>
+    /// The time and condition of each strip command as the preset queue reaches it: WAIT seconds add up; a block's own
+    /// condition, a distance wait (WAITD) or an earlier block holding a condition or a command that must complete makes the
+    /// time only the earliest, and each such gate is named once, in order, with the WAIT seconds after the last one.
+    /// </summary>
+    private sealed class ExternalTiming
+    {
+        private const string EarlierBlockText = "after an earlier block";
+
+        private readonly List<string> _gates = [];
+        private double _seconds;
+        private double _secondsAfterGate;
+        private string? _blockCondition;
+        private bool _blockGates;
+
+        public int Seconds => (int)Math.Ceiling(_seconds);
+
+        public bool AtOrAfter => (_gates.Count > 0) || (_blockCondition is not null);
+
+        public void EnterBlock(BlockCondition? condition)
+        {
+            _blockCondition = DescribeCondition(condition);
+            _blockGates = condition is not null;
+            _secondsAfterGate = (condition is null) ? _secondsAfterGate : 0;
+        }
+
+        public void Note(ParsedCommand command)
+        {
+            switch (command)
+            {
+                case WaitCommand wait:
+                    _seconds += wait.Seconds;
+                    _secondsAfterGate += wait.Seconds;
+                    break;
+                case WaitDistanceCommand distance:
+                    AddGate(string.Create(CultureInfo.InvariantCulture, $"after {distance.DistanceNm:0.##}nm"));
+                    break;
+                default:
+                    _blockGates = true;
+                    break;
+            }
+        }
+
+        public void LeaveBlock()
+        {
+            if (_blockGates)
+            {
+                AddGate(EarlierBlockText);
+            }
+
+            _blockCondition = null;
+        }
+
+        public string? Text()
+        {
+            List<string> parts = [.. _gates];
+            if ((_blockCondition is not null) && (!parts.Contains(_blockCondition)))
+            {
+                parts.Add(_blockCondition);
+            }
+
+            if (parts.Count == 0)
+            {
+                return null;
+            }
+
+            string text = string.Join(", ", parts);
+            return (_secondsAfterGate > 0) ? string.Create(CultureInfo.InvariantCulture, $"{text}, then {Math.Ceiling(_secondsAfterGate)}s") : text;
+        }
+
+        private void AddGate(string gate)
+        {
+            if (!_gates.Contains(gate))
+            {
+                _gates.Add(gate);
+            }
+
+            _secondsAfterGate = 0;
+        }
+    }
 }

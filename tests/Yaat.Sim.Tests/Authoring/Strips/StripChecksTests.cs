@@ -587,6 +587,71 @@ public class StripChecksTests
         Assert.Empty(Check(scenario, aircraft, "FAT_F_APP", "APP"));
     }
 
+    [Fact]
+    public void ExternalOnlyAircraft_IsChecked_AsAnOwnedStepWouldBe()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"));
+        aircraft.PresetCommands.Add(ExternalPreset("WAIT 5 AN 10 X"));
+
+        ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "OAK_GND", "GND"));
+
+        Assert.Equal((ScenarioEditIssueSeverity.Error, ScenarioEditFields.PresetCommand, "E1"), (issue.Severity, issue.Field, issue.PresetId));
+        Assert.Equal($"Flight strip for {Departure} is still in the printer — move it to a bay first", issue.Message);
+    }
+
+    [Fact]
+    public void AtOrAfterExternalStep_NeverYieldsAnError()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"));
+        aircraft.PresetCommands.Add(ExternalPreset("AT SUNOL AN 10 X"));
+
+        IReadOnlyList<ScenarioEditIssue> issues = Check(scenario, aircraft, "OAK_GND", "GND");
+
+        Assert.DoesNotContain(issues, i => i.Severity == ScenarioEditIssueSeverity.Error);
+        ScenarioEditIssue issue = Assert.Single(issues);
+        Assert.Equal(
+            (ScenarioEditIssueSeverity.NotChecked, "E1", StripChecks.ConditionalStepText("at SUNOL")),
+            (issue.Severity, issue.PresetId, issue.Message)
+        );
+    }
+
+    [Fact]
+    public void ExternalHalfStep_BesideOwnedFullSteps_Warns()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"), Annotate(0));
+        aircraft.PresetCommands.Add(ExternalPreset("WAIT 10 HSC OAK/Ground 1/1 RWY 30"));
+
+        ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"));
+
+        Assert.Equal(
+            (ScenarioEditIssueSeverity.Warning, ScenarioEditFields.FlightStrip, StripChecks.MixedStripKindsText),
+            (issue.Severity, issue.Field, issue.Message)
+        );
+    }
+
+    private static PresetCommand ExternalPreset(string command) =>
+        new()
+        {
+            Id = "E1",
+            Command = command,
+            TimeOffset = 0,
+        };
+
     private static StripStep HalfCreate(string bay, int time) =>
         new(StripStepKind.HalfCreate, time, FacilityId: "OAK", BayName: bay, Rack: 1, Lines: ["RWY 30"]);
 

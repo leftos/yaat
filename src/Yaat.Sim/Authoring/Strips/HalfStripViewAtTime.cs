@@ -25,7 +25,8 @@ public sealed record HalfStripView(
 );
 
 /// <summary>
-/// The strip editor's half-strip at a view time, a pure fold: an aircraft's owned half-strip steps at or before the time,
+/// The strip editor's half-strip at a view time, a pure fold: an aircraft's owned half-strip steps, and its external ones
+/// that target its half-strip at a certain time (<see cref="StripViewAtTime.Applied"/>), at or before the time,
 /// in time order (ties in preset order, as the preset queue fires them), each applied as its handler would
 /// (<see cref="HalfStripState"/>, the judge <see cref="StripChecks"/> uses too). Half-strips skip the printer, so where
 /// the full strip starts does not matter, and full-strip steps do not touch the half-strip.
@@ -36,17 +37,25 @@ public static class HalfStripViewAtTime
 
     /// <summary>The half-strip at a view time.</summary>
     /// <param name="owned">The aircraft's owned steps (<see cref="StripPresets.Read"/>).</param>
+    /// <param name="external">The aircraft's external steps (<see cref="StripPresets.Read"/>).</param>
     /// <param name="inputs">The session's strip inputs, which judge a create's bay and a move's destination.</param>
     /// <param name="callsign">The aircraft's callsign, trimmed as <see cref="StripChecks"/> trims it: the half-strip's callsign line.</param>
     /// <param name="timeSeconds">The view time, in seconds after spawn.</param>
     /// <returns>The half-strip as the steps leave it.</returns>
-    public static HalfStripView Fold(IReadOnlyList<StripStep> owned, StripCheckInputs inputs, string callsign, int timeSeconds)
+    public static HalfStripView Fold(
+        IReadOnlyList<StripStep> owned,
+        IReadOnlyList<StripStep> external,
+        StripCheckInputs inputs,
+        string callsign,
+        int timeSeconds
+    )
     {
         ArgumentNullException.ThrowIfNull(owned);
+        ArgumentNullException.ThrowIfNull(external);
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(callsign);
         var state = new HalfStripState(inputs, callsign);
-        foreach (StripStep step in owned.Where(s => s.TimeOffsetSeconds <= timeSeconds).OrderBy(s => s.TimeOffsetSeconds))
+        foreach (StripStep step in StripViewAtTime.Applied(owned, external).Where(s => StripViewAtTime.FiringTime(s) <= timeSeconds))
         {
             state.Apply(step);
         }
@@ -54,7 +63,7 @@ public static class HalfStripViewAtTime
         HalfStripView view = state.ToView();
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Half-strip view at {Time}s over {Steps} steps: {Description}", timeSeconds, owned.Count, view.Description);
+            Log.LogDebug("Half-strip view at {Time}s over {Steps} steps: {Description}", timeSeconds, owned.Count + external.Count, view.Description);
         }
 
         return view;

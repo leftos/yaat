@@ -7,7 +7,8 @@ using Yaat.Sim.Simulation.Strips;
 namespace Yaat.Sim.Authoring.Strips;
 
 /// <summary>
-/// The Scenario Editor's strip checks for one aircraft: its owned strip steps replayed in time order over where the
+/// The Scenario Editor's strip checks for one aircraft: its owned strip steps and the external steps that target its strip
+/// at a certain time replayed in time order over where the
 /// strip starts (<see cref="StripSpawnDefault"/>), each judged by the handlers' own preconditions
 /// (<see cref="StripPreconditions"/>), plus the arrival and approach-student timing notes and the spawn-placement
 /// notes. An aircraft with no strip step and no spawn placement gets none; with no ARTCC configuration or student
@@ -51,6 +52,14 @@ public static class StripChecks
 
     private static readonly ILogger Log = SimLog.CreateLogger("StripChecks");
 
+    /// <summary>
+    /// The finding on an external step that applies to this aircraft's strip but fires only at or after its derived time:
+    /// the checks do not replay it, so they cannot judge it.
+    /// </summary>
+    /// <param name="condition">The step's condition text (<see cref="StripStep.ConditionText"/>).</param>
+    /// <returns>The text.</returns>
+    public static string ConditionalStepText(string condition) => $"Not checked: this step waits for a condition ({condition})";
+
     private enum StripLocation
     {
         Absent,
@@ -75,16 +84,18 @@ public static class StripChecks
         ArgumentNullException.ThrowIfNull(scenario);
         ArgumentNullException.ThrowIfNull(aircraft);
         ArgumentNullException.ThrowIfNull(inputs);
-        IReadOnlyList<StripStep> owned = StripPresets.Read(aircraft, inputs.PrimaryAirportId).Owned;
+        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, inputs.PrimaryAirportId);
+        List<StripStep> applying = [.. external.Where(s => s.AppliesHere)];
+        int stepCount = owned.Count + applying.Count;
         ScenarioStripBayAssignment? assignment = StripSpawnPlacement.Get(scenario, aircraft.Id);
-        if ((owned.Count == 0) && (assignment is null))
+        if ((stepCount == 0) && (assignment is null))
         {
             return [];
         }
 
         // The mixed-kinds note reads the steps alone, so it needs neither the configuration nor the student position.
         var issues = new List<ScenarioEditIssue>();
-        if (owned.Any(s => HalfStripState.IsHalfStripKind(s.Kind)) && owned.Any(s => IsFullStripKind(s.Kind)))
+        if (HasMixedKinds([.. owned, .. applying]))
         {
             issues.Add(AircraftIssue(ScenarioEditIssueSeverity.Warning, aircraft, ScenarioEditFields.FlightStrip, MixedStripKindsText));
         }
@@ -92,7 +103,7 @@ public static class StripChecks
         // A spawn placement alone is no strip step: without its inputs it is skipped, not reported.
         if (NotCheckedReason(inputs) is { } reason)
         {
-            if (owned.Count > 0)
+            if (stepCount > 0)
             {
                 issues.Add(AircraftIssue(ScenarioEditIssueSeverity.NotChecked, aircraft, ScenarioEditFields.FlightStrip, reason));
             }
@@ -102,13 +113,28 @@ public static class StripChecks
 
         StripSpawnTarget target = StripSpawnDefault.Resolve(inputs, aircraft, assignment);
         AddTargetFindings(aircraft, assignment, target, issues);
-        AddStepFindings(new Replay(aircraft, inputs, target), owned, issues);
+        AddStepFindings(new Replay(aircraft, inputs, target), StripViewAtTime.Applied(owned, external), issues);
+        AddConditionalFindings(aircraft, applying, issues);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Strip checks of {Callsign}: {Count} findings over {Steps} steps", aircraft.AircraftId, issues.Count, owned.Count);
+            Log.LogDebug("Strip checks of {Callsign}: {Count} findings over {Steps} steps", aircraft.AircraftId, issues.Count, stepCount);
         }
 
         return issues;
+    }
+
+    // An external half-strip step that targets this aircraft beside full-strip steps mixes kinds as an owned one does.
+    private static bool HasMixedKinds(IReadOnlyList<StripStep> steps) =>
+        steps.Any(s => HalfStripState.IsHalfStripKind(s.Kind)) && steps.Any(s => IsFullStripKind(s.Kind));
+
+    // An applying external step whose time is only its earliest is not replayed: the checks cannot judge it, and never
+    // raise an error from a guessed time.
+    private static void AddConditionalFindings(ScenarioAircraft aircraft, IEnumerable<StripStep> applying, List<ScenarioEditIssue> issues)
+    {
+        foreach (StripStep step in applying.Where(s => s.AtOrAfter))
+        {
+            issues.Add(StepIssue(ScenarioEditIssueSeverity.NotChecked, aircraft, step, ConditionalStepText(step.ConditionText ?? "")));
+        }
     }
 
     private static string? NotCheckedReason(StripCheckInputs inputs) =>
@@ -141,12 +167,13 @@ public static class StripChecks
     public static bool IsFullStripKind(StripStepKind kind) =>
         kind is StripStepKind.Move or StripStepKind.Annotate or StripStepKind.Offset or StripStepKind.Delete;
 
-    // Replays the owned steps in time order (ties in preset order, as the preset queue fires them), moving the strip's
+    // Replays the owned steps and the time-certain applying external steps in firing order (StripViewAtTime.Applied: ties
+    // owned first, then preset order, as the preset queue fires them), moving the strip's
     // place as a move or a delete would, and judging each step where the strip is when it fires. Half-strips skip the
     // printer, so the takeoff-roll and arrival-printer notes are the full strip's alone.
-    private static void AddStepFindings(Replay replay, IReadOnlyList<StripStep> owned, List<ScenarioEditIssue> issues)
+    private static void AddStepFindings(Replay replay, IEnumerable<StripStep> steps, List<ScenarioEditIssue> issues)
     {
-        foreach (StripStep step in owned.OrderBy(s => s.TimeOffsetSeconds))
+        foreach (StripStep step in steps)
         {
             if (HalfStripState.IsHalfStripKind(step.Kind))
             {
@@ -185,7 +212,7 @@ public static class StripChecks
 
     private static ScenarioEditIssue TakeoffRollIssue(Replay replay, StripStep step) =>
         StepIssue(
-            (step.TimeOffsetSeconds <= 0) ? ScenarioEditIssueSeverity.Error : ScenarioEditIssueSeverity.Warning,
+            (StripViewAtTime.FiringTime(step) <= 0) ? ScenarioEditIssueSeverity.Error : ScenarioEditIssueSeverity.Warning,
             replay.Aircraft,
             step,
             TakeoffRollText(replay.Target.Bay?.Bay.Name ?? "")
@@ -299,9 +326,15 @@ public static class StripChecks
             return null;
         }
 
-        // The step's preset parsed as the preset queue parses it: its one strip command.
+        // The step's preset parsed as the preset queue parses it: its one strip command. An external step's preset may hold
+        // other commands first, so its command is the one its fields write.
         private ParsedCommand? Parse(StripStep step)
         {
+            if (step.DerivedTimeSeconds is not null)
+            {
+                return Formatted(step);
+            }
+
             PresetCommand? preset = Aircraft.PresetCommands.FirstOrDefault(p => string.Equals(p.Id, step.PresetId, StringComparison.Ordinal));
             if (preset is null)
             {
@@ -311,6 +344,16 @@ public static class StripChecks
             var context = new FixResolutionContext(Aircraft.FlightPlan?.Destination, Aircraft.FlightPlan?.Departure);
             ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(preset.Command, Aircraft.FlightPlan?.Route, ctx: context);
             return parsed.Value?.Blocks.FirstOrDefault()?.Commands.FirstOrDefault();
+        }
+
+        private static ParsedCommand? Formatted(StripStep step)
+        {
+            if (!StripCommandText.TryFormat(step, null, out string? text, out _))
+            {
+                return null;
+            }
+
+            return CommandParser.ParseCompound(text, null, ctx: FixResolutionContext.None).Value?.Blocks.FirstOrDefault()?.Commands.FirstOrDefault();
         }
     }
 }

@@ -93,7 +93,7 @@ public sealed partial class FlightStripEditorViewModel
         }
 
         List<string> typed = CleanLines(cells.Skip(1));
-        HalfStripView view = HalfStripViewAtTime.Fold(_owned, _inputs, _callsign.Trim(), _viewTime);
+        HalfStripView view = HalfStripViewAtTime.Fold(_owned, _external, _inputs, _callsign.Trim(), _viewTime);
         if (!view.Exists)
         {
             (_halfDraft, HalfError) = (typed, null);
@@ -254,7 +254,7 @@ public sealed partial class FlightStripEditorViewModel
     // The half-strip at the view time, or the draft when there is none: the callsign line, then the user lines.
     private void RedrawHalf()
     {
-        HalfStripView view = HalfStripViewAtTime.Fold(_owned, _inputs, _callsign.Trim(), _viewTime);
+        HalfStripView view = HalfStripViewAtTime.Fold(_owned, _external, _inputs, _callsign.Trim(), _viewTime);
         HasHalfStrip = view.Exists;
         HalfStatusText = view.Exists ? view.Description : NoHalfStripText;
         IReadOnlyList<string> lines = view.Exists ? view.Lines : _halfDraft;

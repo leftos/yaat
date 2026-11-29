@@ -77,7 +77,8 @@ public class StripPresetReadTests
     private static (IReadOnlyList<StripStep> Owned, IReadOnlyList<StripStep> External) Read(
         string command,
         ScenarioAircraft? aircraft = null,
-        string? primaryAirportId = "OAK"
+        string? primaryAirportId = "OAK",
+        int timeOffset = 42
     )
     {
         ScenarioAircraft target = aircraft ?? Departure();
@@ -87,7 +88,7 @@ public class StripPresetReadTests
             {
                 Id = "P1",
                 Command = command,
-                TimeOffset = 42,
+                TimeOffset = timeOffset,
             },
         ];
         return StripPresets.Read(target, primaryAirportId);
@@ -111,7 +112,7 @@ public class StripPresetReadTests
         StripStep step = Assert.Single(external);
         Assert.Equal("P1", step.PresetId);
         Assert.Equal(command, step.SourceText);
-        Assert.Null(step.DerivedTimeSeconds);
+        Assert.NotNull(step.DerivedTimeSeconds);
         return step;
     }
 
@@ -301,10 +302,12 @@ public class StripPresetReadTests
     }
 
     [Fact]
-    public void SemicolonChain_IsExternal() => Assert.Equal(StripStepKind.Annotate, External("AN 10 X; AN 11 Y").Kind);
+    public void SemicolonChain_IsExternal() =>
+        Assert.Equal([StripStepKind.Annotate, StripStepKind.Annotate], Externals("AN 10 X; AN 11 Y").Select(s => s.Kind));
 
     [Fact]
-    public void CommaChain_IsExternal() => Assert.Equal(StripStepKind.Annotate, External("AN 10 X, STRIPO").Kind);
+    public void CommaChain_IsExternal() =>
+        Assert.Equal([StripStepKind.Annotate, StripStepKind.Offset], Externals("AN 10 X, STRIPO").Select(s => s.Kind));
 
     [Fact]
     public void FlightPlanThenStrip_IsExternal() => Assert.Equal(StripStepKind.Move, External("DA C172 055; STRIP OAK/Ground 1/2").Kind);
@@ -468,5 +471,217 @@ public class StripPresetReadTests
         Assert.Same(owned, aircraft.PresetCommands[1]);
         Assert.Same(keyed, aircraft.PresetCommands[2]);
         Assert.Same(chain, aircraft.PresetCommands[3]);
+    }
+
+    // The case table of external steps: one step per strip command, its derived time (the preset's offset plus the WAIT
+    // seconds before it), whether that time is only a lower bound, the condition text, and whether it targets this strip.
+
+    private static IReadOnlyList<StripStep> Externals(string command, ScenarioAircraft? aircraft = null, int timeOffset = 42)
+    {
+        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = Read(command, aircraft, timeOffset: timeOffset);
+        Assert.Empty(owned);
+        Assert.All(external, s => Assert.Equal(("P1", command, timeOffset), (s.PresetId, s.SourceText, s.TimeOffsetSeconds)));
+        return external;
+    }
+
+    private static (StripStepKind Kind, int? Derived, bool AtOrAfter, string? Condition, bool Applies) Shape(StripStep step) =>
+        (step.Kind, step.DerivedTimeSeconds, step.AtOrAfter, step.ConditionText, step.AppliesHere);
+
+    private static (StripStepKind, int?, bool, string?, bool) Exact(StripStepKind kind, int time, bool applies = true) =>
+        (kind, time, false, null, applies);
+
+    private static (StripStepKind, int?, bool, string?, bool) Earliest(StripStepKind kind, int time, string condition) =>
+        (kind, time, true, condition, true);
+
+    [Fact]
+    public void Case01_TwoStripBlocks_GiveTwoStepsAtThePresetTime() =>
+        Assert.Equal(
+            [Exact(StripStepKind.Annotate, 30), Exact(StripStepKind.Annotate, 30)],
+            Externals("AN 10 X; AN 11 Y", timeOffset: 30).Select(Shape)
+        );
+
+    [Fact]
+    public void Case02_Wait_AddsItsSeconds() => Assert.Equal([Exact(StripStepKind.Annotate, 47)], Externals("WAIT 5 AN 10 X").Select(Shape));
+
+    [Fact]
+    public void Case03_Delay_AddsItsSeconds() => Assert.Equal([Exact(StripStepKind.Annotate, 47)], Externals("DELAY 5 AN 10 X").Select(Shape));
+
+    [Fact]
+    public void Case04_TwoWaits_AddTheirSum() => Assert.Equal([Exact(StripStepKind.Annotate, 57)], Externals("WAIT 5 WAIT 10 AN 10 X").Select(Shape));
+
+    [Fact]
+    public void Case05_WaitBlock_AddsItsSeconds() => Assert.Equal([Exact(StripStepKind.Annotate, 47)], Externals("WAIT 5; AN 10 X").Select(Shape));
+
+    [Theory]
+    [InlineData("WAIT 2NM AN 10 X")]
+    [InlineData("WAITD 2 AN 10 X")]
+    public void Case06_DistanceWait_IsAtOrAfterThePresetTime(string command) =>
+        Assert.Equal([Earliest(StripStepKind.Annotate, 42, "after 2nm")], Externals(command).Select(Shape));
+
+    [Fact]
+    public void Case07_AtFix_IsAtOrAfterThePresetTime() =>
+        Assert.Equal([Earliest(StripStepKind.Annotate, 42, "at SUNOL")], Externals("AT SUNOL AN 10 X").Select(Shape));
+
+    [Fact]
+    public void Case08_AtFixThenWait_IsAtOrAfterThePresetTimePlusTheWait() =>
+        Assert.Equal([Earliest(StripStepKind.Annotate, 47, "at SUNOL, then 5s")], Externals("AT SUNOL WAIT 5 AN 10 X").Select(Shape));
+
+    [Fact]
+    public void Case09_Level_IsAtOrAfterThePresetTime() =>
+        Assert.Equal([Earliest(StripStepKind.Move, 42, "at 10000ft")], Externals("LV 100 STRIP OAK/Ground 1/2").Select(Shape));
+
+    [Fact]
+    public void Case12_SpeedUntil_GatesTheNextBlock() =>
+        Assert.Equal([Earliest(StripStepKind.Annotate, 42, "after an earlier block")], Externals("SPD 210 UNTIL SUNOL; AN 10 X").Select(Shape));
+
+    [Fact]
+    public void Case13_HeadingBlock_GatesTheNextBlock() =>
+        Assert.Equal([Earliest(StripStepKind.Annotate, 42, "after an earlier block")], Externals("FH 270; AN 10 X").Select(Shape));
+
+    [Fact]
+    public void Case14_StripBlockFirst_IsExact() => Assert.Equal([Exact(StripStepKind.Annotate, 42)], Externals("AN 10 X; FH 270").Select(Shape));
+
+    [Fact]
+    public void Case15_ParallelWithAHeading_IsExact() =>
+        Assert.Equal([Exact(StripStepKind.Annotate, 42)], Externals("FH 270, AN 10 X").Select(Shape));
+
+    [Fact]
+    public void Case16_TwoParallelStripCommands_GiveTwoSteps() =>
+        Assert.Equal([Exact(StripStepKind.Annotate, 42), Exact(StripStepKind.Offset, 42)], Externals("AN 10 X, STRIPO").Select(Shape));
+
+    [Fact]
+    public void Case17_HsdKeyedByItsOwnCallsign_AppliesHere() =>
+        Assert.Equal([Exact(StripStepKind.HalfDelete, 42)], Externals("HSD CS").Select(Shape));
+
+    [Theory]
+    [InlineData("HSO CS", StripStepKind.HalfOffset)]
+    [InlineData("HSS CS", StripStepKind.HalfSlide)]
+    public void Case18_HsoAndHssKeyedByItsOwnCallsign_ApplyHere(string command, StripStepKind kind) =>
+        Assert.Equal([Exact(kind, 42)], Externals(command).Select(Shape));
+
+    [Fact]
+    public void Case19_HsmKeyedByItsOwnCallsign_AppliesHereWithItsDestination()
+    {
+        StripStep step = Assert.Single(Externals("HSM CS OAK/Local 1/1"));
+
+        Assert.Equal(Exact(StripStepKind.HalfMove, 42), Shape(step));
+        Assert.Equal(("OAK", "LOCAL 1", 1, (int?)null), (step.FacilityId, step.BayName, step.Rack, step.Slot));
+    }
+
+    [Fact]
+    public void Case20_HsdKeyedByAnotherCallsign_DoesNotApplyHere() =>
+        Assert.Equal([Exact(StripStepKind.HalfDelete, 42, applies: false)], Externals("HSD OTHER1").Select(Shape));
+
+    [Theory]
+    [InlineData("HSA OAK/Ground 1/1 KEY\\l2", StripStepKind.HalfAmend)]
+    [InlineData("HSD HSTRIP_x", StripStepKind.HalfDelete)]
+    [InlineData("HSO KEY", StripStepKind.HalfOffset)]
+    public void Case21_BayScopedIdOrForeignKey_DoesNotApplyHere(string command, StripStepKind kind) =>
+        Assert.Equal([Exact(kind, 42, applies: false)], Externals(command).Select(Shape));
+
+    [Fact]
+    public void Case22_ArrivalIdOnADeparture_DoesNotApplyHere() =>
+        Assert.Equal([Exact(StripStepKind.Annotate, 42, applies: false)], Externals("AN ARRIVAL_CS 10 X").Select(Shape));
+
+    [Fact]
+    public void Case22_BareFormOnAnArrival_DoesNotApplyHere() =>
+        Assert.Equal([Exact(StripStepKind.Annotate, 42, applies: false)], Externals("AN 10 X", Arrival()).Select(Shape));
+
+    [Fact]
+    public void Case22_OwnStripId_AppliesHere()
+    {
+        Assert.Equal([Exact(StripStepKind.Annotate, 42)], Externals("AN STRIP_CS 10 X").Select(Shape));
+        Assert.Equal([Exact(StripStepKind.Annotate, 47)], Externals("WAIT 5 AN ARRIVAL_CS 10 X", Arrival()).Select(Shape));
+    }
+
+    [Theory]
+    [InlineData("SCAN NCT/NCT/1")]
+    [InlineData("SEP H OAK/Ground 1/1 HOLD")]
+    [InlineData("RACKSORT OAK/Ground/1 ON")]
+    [InlineData("BLANK OAK/Ground 1/1")]
+    public void Case23_OtherKinds_NeverApply(string command) =>
+        Assert.Equal([Exact(StripStepKind.Other, 42, applies: false)], Externals(command).Select(Shape));
+
+    [Theory]
+    [InlineData("ONHO AN 10 X", "on handoff")]
+    [InlineData("ONHS AN 10 X", "on hold short")]
+    [InlineData("OTG AN 10 X", "on the go")]
+    public void Case24_EventConditions_AreAtOrAfterThePresetTime(string command, string condition) =>
+        Assert.Equal([Earliest(StripStepKind.Annotate, 42, condition)], Externals(command).Select(Shape));
+
+    [Fact]
+    public void CaseD7_Until_DoesNotParse_AndGivesNoStep()
+    {
+        Assert.False(CommandParser.ParseCompound("UNTIL SUNOL AN 10 X").IsSuccess);
+        AssertNoStep("UNTIL SUNOL AN 10 X");
+    }
+
+    // BEHIND before a verb that is not a ground verb is the standalone give-way command, which takes the rest of the text:
+    // the preset parses, holds no strip command, and gives no step.
+    [Fact]
+    public void CaseD7_Behind_ParsesAsTheGiveWayCommand_AndGivesNoStep()
+    {
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound("BEHIND SWA1 AN 10 X");
+
+        Assert.True(parsed.IsSuccess, parsed.Reason);
+        Assert.DoesNotContain(parsed.Value!.Blocks.SelectMany(b => b.Commands), c => c is StripAnnotateCommand);
+        AssertNoStep("BEHIND SWA1 AN 10 X");
+    }
+
+    [Fact]
+    public void ExternalSteps_CarryTheirCommandsFields()
+    {
+        StripStep move = Assert.Single(Externals("WAIT 5 STRIP OAK/Ground 1/2"));
+        StripStep annotate = Assert.Single(Externals("WAIT 5 AN 10 X"));
+        StripStep create = Assert.Single(Externals("WAIT 5 HSC OAK/Local 1/1 A\\B"));
+        StripStep amend = Assert.Single(Externals("WAIT 5 HSA RWY 30"));
+
+        Assert.Equal(("OAK", "GROUND 1", 2, (int?)null), (move.FacilityId, move.BayName, move.Rack, move.Slot));
+        Assert.Equal((((StripAnnotateCommand)ParseOne("AN 10 X")).Box, "X"), (annotate.Box?.Canonical, annotate.Text));
+        Assert.Equal(("OAK", "LOCAL 1", 1), (create.FacilityId, create.BayName?.ToUpperInvariant(), create.Rack));
+        Assert.Equal(["A", "B"], create.Lines!);
+        Assert.Equal(["RWY 30"], amend.Lines!);
+    }
+
+    [Fact]
+    public void OwnedSteps_AreNeitherAtOrAfterNorApplyingExternals()
+    {
+        StripStep step = Owned("AN 10 X");
+
+        Assert.Equal((false, false, (int?)null), (step.AtOrAfter, step.AppliesHere, step.DerivedTimeSeconds));
+    }
+
+    [Fact]
+    public void Write_KeepsEveryExternalPresetByteForByte_AfterTheNewReader()
+    {
+        string[] commands = ["AN 10 X; AN 11 Y", "AT SUNOL WAIT 5 AN 10 X", "HSD OTHER1", "SCAN NCT/NCT/1", "AN 10 X, STRIPO", "FH 270; AN 10 X"];
+        List<PresetCommand> externals =
+        [
+            .. commands.Select(
+                (c, i) =>
+                    new PresetCommand
+                    {
+                        Id = $"E{i}",
+                        Command = c,
+                        TimeOffset = i * 7,
+                    }
+            ),
+        ];
+        var owned = new PresetCommand
+        {
+            Id = "O1",
+            Command = "AN 10 X",
+            TimeOffset = 20,
+        };
+        ScenarioAircraft aircraft = Departure();
+        aircraft.PresetCommands = [externals[0], owned, .. externals.Skip(1)];
+        string before = JsonSerializer.Serialize(externals);
+        (IReadOnlyList<StripStep> read, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, "OAK");
+
+        List<PresetCommand> result = StripPresets.Write(aircraft, "OAK", [read[0] with { Text = "Y" }], () => "NEW");
+
+        Assert.Equal(8, external.Count);
+        Assert.Equal(externals, result.Where(p => p.Id != "O1"), ReferenceEqualityComparer.Instance);
+        Assert.Equal(before, JsonSerializer.Serialize(result.Where(p => p.Id != "O1")));
     }
 }
