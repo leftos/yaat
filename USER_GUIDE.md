@@ -3400,6 +3400,14 @@ Links at the top: **Font sizes → Appearance**, **Always on top → General**.
 | **Show ATPA cones and in-trail distance on the radar** | For arrivals in trail on the same final, draws the STARS ATPA cone (blue / yellow / orange by Monitor / Warning / Alert) from the trailing aircraft toward its leader and adds the in-trail distance to its datablock. See [ATPA cones and in-trail distance](#atpa-cones-and-in-trail-distance). | Off |
 | **Highlight filed-vs-actual aircraft type mismatches** | Tints the aircraft-type token on datablock line 2 amber when the scenario's actual aircraft differs from the type on its flight plan — an A388 arriving with a B744 filed, say. An instructor aid: the student's STARS shows only the filed type, and the ground view only the actual one. The Aircraft List's **Filed** column shows the same mismatches whatever this setting says; hide it through the column chooser. | On |
 
+**Toolbar Scale** — the size each Scope bar is drawn at, one scale per bar kind. A change shows on the open Scope at once and is undone by **Cancel**; a typed value snaps to the nearest 10%, and the Radar section's **Reset** returns all three to 100%. The bar's submenus, menus and tray, and the SHOW tile a hidden bar leaves, scale with it; a bar wider than the window scrolls sideways as before.
+
+| Setting | What it does | Default |
+|---------|--------------|---------|
+| **STARS DCB scale** | Scales the STARS DCB, the bar under the STARS profile, from 50% to 300% in 10% steps. | 100% |
+| **ERAM toolbar scale** | Scales the ERAM Master Toolbar, the bar under the ERAM profile, from 50% to 300% in 10% steps. | 100% |
+| **YAAT Scope bar scale** | Scales the YAAT Scope bar, the bar under the Mixed profile, from 50% to 300% in 10% steps. | 100% |
+
 **Student Scope Sync** — mirror how the student sees each track in STARS. See [Mirroring the Student's STARS Scope](#mirroring-the-students-stars-scope).
 
 | Setting | What it does | Default |

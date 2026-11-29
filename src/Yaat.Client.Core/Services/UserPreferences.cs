@@ -48,6 +48,15 @@ public readonly record struct FontSizePrefs(
     int Interface
 );
 
+/// <summary>
+/// The three Scope bar scales in percent, one per bar kind: the STARS DCB, the ERAM Master Toolbar and the classic YAAT
+/// Scope bar. Bundled into one record so <see cref="UserPreferences.SetScopeBarScales"/> takes a single parameter.
+/// </summary>
+/// <param name="StarsDcb">The STARS DCB's scale, percent.</param>
+/// <param name="EramToolbar">The ERAM Master Toolbar's scale, percent.</param>
+/// <param name="ScopeBar">The classic YAAT Scope bar's scale, percent.</param>
+public readonly record struct ScopeBarScales(int StarsDcb, int EramToolbar, int ScopeBar);
+
 public sealed partial class UserPreferences
 {
     private static readonly ILogger Log = AppLog.CreateLogger<UserPreferences>();
@@ -89,6 +98,7 @@ public sealed partial class UserPreferences
     {
         _filePath = FilePath;
         _data = Load(_filePath);
+        NormalizeBarScales(_data);
         MigrateLegacyWindowProfiles(_data);
         _commandScheme = _data.CommandScheme is not null ? FromSaved(_data.CommandScheme) ?? CommandScheme.Default() : CommandScheme.Default();
         _macros = [.. _data.Macros.Select(m => new MacroDefinition { Name = m.Name, Expansion = m.Expansion })];
@@ -1275,6 +1285,18 @@ public sealed partial class UserPreferences
     public int StripsZoomPercent => _data.StripsZoomPercent;
     public int TdlsZoomPercent => _data.TdlsZoomPercent;
 
+    /// <summary>The STARS DCB's scale in percent, 50-300 in 10 % steps; 100 draws it at its own size.</summary>
+    public int StarsDcbScalePercent => _data.StarsDcbScalePercent;
+
+    /// <summary>The ERAM Master Toolbar's scale in percent, 50-300 in 10 % steps; 100 draws it at its own size.</summary>
+    public int EramToolbarScalePercent => _data.EramToolbarScalePercent;
+
+    /// <summary>The classic YAAT Scope bar's scale in percent, 50-300 in 10 % steps; 100 draws it at its own size.</summary>
+    public int ScopeBarScalePercent => _data.ScopeBarScalePercent;
+
+    /// <summary>The three Scope bar scales together.</summary>
+    public ScopeBarScales BarScales => new(_data.StarsDcbScalePercent, _data.EramToolbarScalePercent, _data.ScopeBarScalePercent);
+
     /// <summary>
     /// Split layout of the student strips tab ("None" / "SideBySide" / "Stacked"); the enum lives in Yaat.Client so this
     /// stays a string.
@@ -1292,6 +1314,9 @@ public sealed partial class UserPreferences
 
     /// <summary>Raised when the Scope's STARS or ERAM datablock text style or realistic size changes.</summary>
     public event Action? ScopeTextChanged;
+
+    /// <summary>Raised when any of the three Scope bar scales changes, by a setter or a bundle import.</summary>
+    public event Action? BarScalesChanged;
 
     public void SetSavedServers(IEnumerable<SavedServer> servers, string lastUsedUrl)
     {
@@ -2230,6 +2255,56 @@ public sealed partial class UserPreferences
         Save();
     }
 
+    /// <summary>The smallest Scope bar scale, percent.</summary>
+    public const int MinBarScalePercent = 50;
+
+    /// <summary>The largest Scope bar scale, percent.</summary>
+    public const int MaxBarScalePercent = 300;
+
+    /// <summary>The step a Scope bar scale moves in, percent.</summary>
+    public const int BarScaleStepPercent = 10;
+
+    /// <summary>
+    /// Persists the three Scope bar scales, each brought into range by <see cref="SnapBarScalePercent"/>, and raises
+    /// <see cref="BarScalesChanged"/> when any of them changed. A set that changes none of them writes nothing.
+    /// </summary>
+    /// <param name="scales">The scales to store, percent.</param>
+    public void SetScopeBarScales(ScopeBarScales scales)
+    {
+        ScopeBarScales before = BarScales;
+        _data.StarsDcbScalePercent = scales.StarsDcb;
+        _data.EramToolbarScalePercent = scales.EramToolbar;
+        _data.ScopeBarScalePercent = scales.ScopeBar;
+        NormalizeBarScales(_data);
+        if (BarScales == before)
+        {
+            return;
+        }
+
+        Save();
+        BarScalesChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// A Scope bar scale clamped to <see cref="MinBarScalePercent"/>-<see cref="MaxBarScalePercent"/> and rounded to the
+    /// nearest <see cref="BarScaleStepPercent"/> step, a half step rounding up (155 is 160).
+    /// </summary>
+    /// <param name="percent">The scale asked for, percent.</param>
+    /// <returns>The scale stored, percent.</returns>
+    public static int SnapBarScalePercent(int percent) =>
+        (int)(
+            Math.Round(Math.Clamp(percent, MinBarScalePercent, MaxBarScalePercent) / (double)BarScaleStepPercent, MidpointRounding.AwayFromZero)
+            * BarScaleStepPercent
+        );
+
+    // Brings each stored Scope bar scale into range and onto a step: after a load, a set and a bundle import.
+    private static void NormalizeBarScales(SavedPrefs data)
+    {
+        data.StarsDcbScalePercent = SnapBarScalePercent(data.StarsDcbScalePercent);
+        data.EramToolbarScalePercent = SnapBarScalePercent(data.EramToolbarScalePercent);
+        data.ScopeBarScalePercent = SnapBarScalePercent(data.ScopeBarScalePercent);
+    }
+
     /// <summary>Persists the student strips tab's split layout ("None" / "SideBySide" / "Stacked").</summary>
     public void SetVStripsSplitMode(string mode)
     {
@@ -3010,6 +3085,9 @@ public sealed partial class UserPreferences
             DataGridFontSize = GetFieldOr(obj, "dataGridFontSize", 12),
             RadarDatablockFontSize = GetFieldOr(obj, "radarDatablockFontSize", 12),
             RadarFlyoutFontSize = GetFieldOr(obj, "radarFlyoutFontSize", 12),
+            StarsDcbScalePercent = GetFieldOr(obj, "starsDcbScalePercent", 100),
+            EramToolbarScalePercent = GetFieldOr(obj, "eramToolbarScalePercent", 100),
+            ScopeBarScalePercent = GetFieldOr(obj, "scopeBarScalePercent", 100),
             GroundDatablockFontSize = GetFieldOr(obj, "groundDatablockFontSize", 12),
             GroundLabelFontSize = GetFieldOr(obj, "groundLabelFontSize", 13),
             ScenarioNames = GetFieldOr<Dictionary<string, string>>(obj, "scenarioNames", []),
@@ -3529,6 +3607,11 @@ public sealed partial class UserPreferences
         public int InterfaceFontSize { get; set; } = 12;
         public int StripsZoomPercent { get; set; } = 80;
         public int TdlsZoomPercent { get; set; } = 100;
+
+        // The Scope bar scales (percent), one per bar kind; read back through NormalizeBarScales.
+        public int StarsDcbScalePercent { get; set; } = 100;
+        public int EramToolbarScalePercent { get; set; } = 100;
+        public int ScopeBarScalePercent { get; set; } = 100;
 
         // Student strips tab split layout — StripsSplitMode enum name string
         // (the enum lives in Yaat.Client) plus the first-pane fraction.

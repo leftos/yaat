@@ -133,6 +133,10 @@ public sealed partial class UserPreferences
         ("autoExpandSuggestionOnEnter", Flag),
         ("stripsZoomPercent", IntRange(50, 200)),
         ("tdlsZoomPercent", IntRange(50, 200)),
+        // Scope bars
+        ("starsDcbScalePercent", IntRange(MinBarScalePercent, MaxBarScalePercent)),
+        ("eramToolbarScalePercent", IntRange(MinBarScalePercent, MaxBarScalePercent)),
+        ("scopeBarScalePercent", IntRange(MinBarScalePercent, MaxBarScalePercent)),
         // Keys
         ("aircraftSelectKey", KeyName),
         ("focusInputKey", KeyName),
@@ -162,6 +166,11 @@ public sealed partial class UserPreferences
     private static readonly Dictionary<string, BundledPreferenceRule> RulesByKey = BundledRules.ToDictionary(
         r => r.Key,
         r => r.Rule,
+        StringComparer.Ordinal
+    );
+
+    private static readonly HashSet<string> BarScaleKeys = new(
+        ["starsDcbScalePercent", "eramToolbarScalePercent", "scopeBarScalePercent"],
         StringComparer.Ordinal
     );
 
@@ -324,6 +333,7 @@ public sealed partial class UserPreferences
             _data.CommandRunDelayMaxSeconds
         );
         (string, int, string, int) scopeTextBefore = ScopeTextValues();
+        ScopeBarScales barScalesBefore = BarScales;
         foreach ((string key, object? parsed) in accepted)
         {
             PreferenceProperties.Value[key].Set!(_data, parsed);
@@ -337,6 +347,11 @@ public sealed partial class UserPreferences
             if (ScopeTextValues() != scopeTextBefore)
             {
                 ScopeTextChanged?.Invoke();
+            }
+
+            if (BarScales != barScalesBefore)
+            {
+                BarScalesChanged?.Invoke();
             }
         }
 
@@ -474,8 +489,24 @@ public sealed partial class UserPreferences
             return false;
         }
 
+        if (IsOffStepBarScale(key, parsed))
+        {
+            Log.LogWarning(
+                "Ignored imported preference '{Key}' = {Value}: it must be a multiple of {Step}",
+                key,
+                value?.ToJsonString(),
+                BarScaleStepPercent
+            );
+            parsed = null;
+            return false;
+        }
+
         return true;
     }
+
+    // A Scope bar scale off its 10 % steps is rejected like a value outside its range, never snapped.
+    private static bool IsOffStepBarScale(string key, object? parsed) =>
+        BarScaleKeys.Contains(key) && (parsed is int percent) && ((percent % BarScaleStepPercent) != 0);
 
     private static Dictionary<string, JsonPropertyInfo> BuildPreferenceProperties()
     {

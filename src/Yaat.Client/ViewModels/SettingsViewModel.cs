@@ -572,6 +572,21 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private int _stripsZoomPercent;
 
+    /// <summary>The STARS DCB's scale, percent (Settings › Radar › Toolbar Scale).</summary>
+    [ObservableProperty]
+    private int _starsDcbScalePercent;
+
+    /// <summary>The ERAM Master Toolbar's scale, percent (Settings › Radar › Toolbar Scale).</summary>
+    [ObservableProperty]
+    private int _eramToolbarScalePercent;
+
+    /// <summary>The classic YAAT Scope bar's scale, percent (Settings › Radar › Toolbar Scale).</summary>
+    [ObservableProperty]
+    private int _scopeBarScalePercent;
+
+    /// <summary>The three Scope bar scales as the window shows them, for Apply and the live preview.</summary>
+    public ScopeBarScales BarScales => new(StarsDcbScalePercent, EramToolbarScalePercent, ScopeBarScalePercent);
+
     [ObservableProperty]
     private int _tdlsZoomPercent;
 
@@ -1016,6 +1031,9 @@ public partial class SettingsViewModel : ObservableObject
         _interfaceFontSize = _preferences.InterfaceFontSize;
         _stripsZoomPercent = _preferences.StripsZoomPercent;
         _tdlsZoomPercent = _preferences.TdlsZoomPercent;
+        _starsDcbScalePercent = _preferences.StarsDcbScalePercent;
+        _eramToolbarScalePercent = _preferences.EramToolbarScalePercent;
+        _scopeBarScalePercent = _preferences.ScopeBarScalePercent;
         _groundHideDataBlocksByDefault = _preferences.GroundHideDataBlocksByDefault;
         _groundShowTaxiRouteOnHover = _preferences.GroundShowTaxiRouteOnHover;
         _groundShowAllTaxiRoutes = _preferences.GroundShowAllTaxiRoutes;
@@ -1320,6 +1338,7 @@ public partial class SettingsViewModel : ObservableObject
         );
         _preferences.SetStripsZoomPercent(StripsZoomPercent);
         _preferences.SetTdlsZoomPercent(TdlsZoomPercent);
+        _preferences.SetScopeBarScales(BarScales);
         _preferences.SetGroundHideDataBlocksByDefault(GroundHideDataBlocksByDefault);
         _preferences.SetGroundTaxiRouteDisplay(GroundShowTaxiRouteOnHover, GroundShowAllTaxiRoutes);
         _preferences.SetCrcAliasDirectory(CrcAliasDirectory);
@@ -2117,6 +2136,9 @@ public partial class SettingsViewModel : ObservableObject
         MvaHintDefaultTwr = defaults.MvaHintDefaultTwr;
         SpeechBubbleDurationMultiplier = defaults.SpeechBubbleDurationMultiplier;
         ShowWarningSpeechBubbles = defaults.ShowWarningSpeechBubbles;
+        StarsDcbScalePercent = defaults.StarsDcbScalePercent;
+        EramToolbarScalePercent = defaults.EramToolbarScalePercent;
+        ScopeBarScalePercent = defaults.ScopeBarScalePercent;
         SpeechBubblesStayUntilClicked = defaults.SpeechBubblesStayUntilClicked;
         AlwaysShowGroundBubblesOnRadar = defaults.AlwaysShowGroundBubblesOnRadar;
         SyncStudentDatablockColors = defaults.SyncStudentDatablockColors;
@@ -2331,6 +2353,44 @@ public partial class SettingsViewModel : ObservableObject
     partial void OnStripsZoomPercentChanged(int value) => VisualSettingsChanged?.Invoke();
 
     partial void OnTdlsZoomPercentChanged(int value) => VisualSettingsChanged?.Invoke();
+
+    // A scale typed off its 10 % step snaps to the nearest one in a second change, which raises the preview, so this window's
+    // own export never carries a value the importer rejects.
+    partial void OnStarsDcbScalePercentChanged(int value)
+    {
+        int snapped = UserPreferences.SnapBarScalePercent(value);
+        if (snapped != value)
+        {
+            StarsDcbScalePercent = snapped;
+            return;
+        }
+
+        VisualSettingsChanged?.Invoke();
+    }
+
+    partial void OnEramToolbarScalePercentChanged(int value)
+    {
+        int snapped = UserPreferences.SnapBarScalePercent(value);
+        if (snapped != value)
+        {
+            EramToolbarScalePercent = snapped;
+            return;
+        }
+
+        VisualSettingsChanged?.Invoke();
+    }
+
+    partial void OnScopeBarScalePercentChanged(int value)
+    {
+        int snapped = UserPreferences.SnapBarScalePercent(value);
+        if (snapped != value)
+        {
+            ScopeBarScalePercent = snapped;
+            return;
+        }
+
+        VisualSettingsChanged?.Invoke();
+    }
 
     partial void OnGroundHideDataBlocksByDefaultChanged(bool value) => VisualSettingsChanged?.Invoke();
 

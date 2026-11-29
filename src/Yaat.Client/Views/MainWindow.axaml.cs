@@ -3411,6 +3411,7 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
                 vm.Preferences.SetAssignmentTint(settingsVm.AssignmentTintEnabled, settingsVm.AssignmentTintColor);
                 vm.Preferences.SetUnassignedTint(settingsVm.UnassignedTintEnabled, settingsVm.UnassignedTintColor);
                 vm.Preferences.SetSelectedColor(settingsVm.SelectedColor);
+                vm.Preferences.SetScopeBarScales(settingsVm.BarScales);
                 SyncAllGroundViewSpeechBubbles();
             });
         }
@@ -3465,6 +3466,7 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
         vm.Preferences.SetAssignmentTint(snapshot.AssignmentTintEnabled, snapshot.AssignmentTintColor);
         vm.Preferences.SetUnassignedTint(snapshot.UnassignedTintEnabled, snapshot.UnassignedTintColor);
         vm.Preferences.SetSelectedColor(snapshot.SelectedColor);
+        vm.Preferences.SetScopeBarScales(snapshot.BarScales);
         SyncAllGroundViewSpeechBubbles();
     }
 
@@ -3483,7 +3485,8 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
         double TerminalFontSize,
         int InterfaceFontSize,
         int StripsZoomPercent,
-        int TdlsZoomPercent
+        int TdlsZoomPercent,
+        ScopeBarScales BarScales
     )
     {
         public static SettingsPreviewSnapshot Take(MainViewModel vm) =>
@@ -3501,7 +3504,8 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
                 vm.TerminalFontSize,
                 vm.Preferences.InterfaceFontSize,
                 vm.Preferences.StripsZoomPercent,
-                vm.Preferences.TdlsZoomPercent
+                vm.Preferences.TdlsZoomPercent,
+                vm.Preferences.BarScales
             );
     }
 

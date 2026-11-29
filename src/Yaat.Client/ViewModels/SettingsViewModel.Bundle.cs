@@ -343,6 +343,9 @@ public partial class SettingsViewModel
             Field("autoExpandSuggestionOnEnter", vm => vm.AutoExpandSuggestionOnEnter, (vm, v) => vm.AutoExpandSuggestionOnEnter = v),
             Field("stripsZoomPercent", vm => vm.StripsZoomPercent, (vm, v) => vm.StripsZoomPercent = v),
             Field("tdlsZoomPercent", vm => vm.TdlsZoomPercent, (vm, v) => vm.TdlsZoomPercent = v),
+            Field("starsDcbScalePercent", vm => vm.StarsDcbScalePercent, (vm, v) => vm.StarsDcbScalePercent = v),
+            Field("eramToolbarScalePercent", vm => vm.EramToolbarScalePercent, (vm, v) => vm.EramToolbarScalePercent = v),
+            Field("scopeBarScalePercent", vm => vm.ScopeBarScalePercent, (vm, v) => vm.ScopeBarScalePercent = v),
             Field("speechEnabled", vm => vm.SpeechEnabled, (vm, v) => vm.SpeechEnabled = v),
             Field(
                 "whisperModelSize",

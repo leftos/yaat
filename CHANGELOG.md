@@ -4,6 +4,7 @@
 
 ### Added
 
+- Settings › Radar › Toolbar Scale sizes the STARS DCB, ERAM toolbar and YAAT Scope bar separately, from 50 to 300 percent.
 - SAY and pilot-speech lines that aren't spoken aloud, and WRN warnings, play a soft sound you can change or turn off in Settings › Terminal › Sounds.
 - `HFROFF <airport> <minutes>` releases the held departures one every N minutes until they are back on schedule.
 - EAPP's autocomplete offers a visual approach to each runway, such as `VIS28R`, after the published approaches.
