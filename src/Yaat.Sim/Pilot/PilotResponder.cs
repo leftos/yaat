@@ -2872,6 +2872,18 @@ public static partial class PilotResponder
     }
 
     /// <summary>
+    /// The pilot's answer to a visual approach refused for want of an in-sight report: "unable the visual, negative field in
+    /// sight" or "unable the visual, negative contact on the traffic". It opens the way
+    /// <see cref="BuildUnableVisualRequestVectors"/> does, without that builder's reason → unable → request structure:
+    /// nothing was lost, since the pilot never had the field or the traffic.
+    /// </summary>
+    public static PilotSpeechText BuildUnableTheVisual(AircraftState aircraft, string phrase)
+    {
+        string spoken = SpokenOwnCallsign(aircraft);
+        return new PilotSpeechText($"unable the visual, {phrase}.", $"{spoken}, unable the visual, {phrase}.");
+    }
+
+    /// <summary>
     /// The assigned vector never delivered the aircraft to the final approach course — it flew
     /// parallel or diverging until the intercept gave up. The pilot advises and asks for a new
     /// vector, following the AIM §5-5-16.a.1 reason → unable → request structure. Distinct from the

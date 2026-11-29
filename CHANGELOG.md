@@ -12,6 +12,7 @@
 
 ### Changed
 
+- A delayed visual approach clearance the pilot would refuse (field or traffic not in sight) is refused when you issue it, with the pilot's "unable", not "Pilot complying" and a later warning.
 - The audible alert on pilot transmissions is now the SAY sound in Settings › Terminal › Sounds, on by default.
 - Under HFR, the first due runway departure spawns on time, held at its hold-short, and HFROFF keeps the scenario's spacing instead of bunching them.
 - A RUNDOWN entry's Modify… opens with the entry's current message filled in and selected, on the Radar and in the Rundowns window.

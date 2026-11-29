@@ -1090,7 +1090,10 @@ public static class ApproachCommandHandler
         {
             if (!aircraft.Approach.HasReportedTrafficInSight)
             {
-                return new CommandResult(false, "Traffic not in sight — issue RTIS first");
+                return new CommandResult(false, "Traffic not in sight — issue RTIS first")
+                {
+                    PilotUnable = PilotResponder.BuildUnableTheVisual(aircraft, "negative contact on the traffic"),
+                };
             }
 
             // §7-4-3.c.2: the report must be about THE PRECEDING AIRCRAFT. A still-standing
@@ -1103,7 +1106,10 @@ public static class ApproachCommandHandler
                 && !reportedCs.Equals(cmd.FollowCallsign, StringComparison.OrdinalIgnoreCase)
             )
             {
-                return new CommandResult(false, $"Traffic in sight was reported for {reportedCs} — issue RTIS {cmd.FollowCallsign} first");
+                return new CommandResult(false, $"Traffic in sight was reported for {reportedCs} — issue RTIS {cmd.FollowCallsign} first")
+                {
+                    PilotUnable = PilotResponder.BuildUnableTheVisual(aircraft, "negative contact on the traffic"),
+                };
             }
 
             // Visual separation — and therefore CVA FOLLOW — is not authorized behind a super
@@ -1120,7 +1126,10 @@ public static class ApproachCommandHandler
         }
         else if (!aircraft.Approach.HasReportedFieldInSight)
         {
-            return new CommandResult(false, "Field not in sight — issue RFIS first");
+            return new CommandResult(false, "Field not in sight — issue RFIS first")
+            {
+                PilotUnable = PilotResponder.BuildUnableTheVisual(aircraft, "negative field in sight"),
+            };
         }
 
         NavigationDatabase navDb = NavigationDatabase.Instance;

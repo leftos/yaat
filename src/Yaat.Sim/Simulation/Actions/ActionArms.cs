@@ -68,14 +68,10 @@ internal static class ActionArms
         CommandResult result;
         if (delay is double seconds)
         {
-            SimulationEngine.DeferForReaction(aircraft, compound, seconds, origin);
+            // Baked whether the command is refused below or deferred, so a replay reads the same delay and reaches the
+            // same issue-time verdict.
             ctx.ReactionDelaySeconds = seconds;
-            // In solo training mode the student is the pilot's only audience: showing the exact sampled delay would
-            // reveal how long the aircraft will take to comply. The pilot's read-back is the acknowledgement.
-            result =
-                scenario?.SoloTrainingMode == true
-                    ? new CommandResult(true, null)
-                    : new CommandResult(true, $"Pilot complying in {(int)Math.Round(seconds)}s");
+            result = TryRefuseAtIssue(ctx, compound) ?? DeferAccepted(ctx, compound, seconds);
         }
         else
         {
@@ -112,6 +108,71 @@ internal static class ActionArms
 
         engine.ApplyPostDispatch(aircraft, compound, result, origin, capture);
         return result;
+    }
+
+    /// <summary>
+    /// The issue-time verdict on a reaction-delayed compound: the refusal an immediate dispatch of it would return from its
+    /// dry run (<see cref="CommandDispatcher.ValidateAtIssue"/>, which follows the immediate dispatch's routing and context),
+    /// so a command its checks would refuse is refused when it is issued, with the immediate refusal's result, rather than
+    /// acknowledged and then reported as "[Deferred] could not apply". The deferral still fires under the deferred context
+    /// against the state the delay leaves, so its fire-time check stays the backstop. Skipped (null) while an earlier reaction
+    /// deferral pending on the aircraft carries a command that sets state the new command's dry run reads: an in-sight report
+    /// (RFIS, RFISF, RTIS, RTISF), the forced follow or visual clearance that asserts one (FOLLOWF, CVAF), an IFR pattern entry
+    /// (which grants the field in sight), an expected approach or a new destination. Their effect is not on the aircraft yet, so
+    /// the new command is deferred behind them and judged when it fires.
+    /// </summary>
+    private static CommandResult? TryRefuseAtIssue(ArmContext ctx, CompoundCommand compound)
+    {
+        AircraftState aircraft = ctx.Aircraft!;
+        if (aircraft.DeferredDispatches.Exists(PendsADryRunPrecondition))
+        {
+            return null;
+        }
+
+        DispatchContext dispatchContext = ctx.Engine.BuildDispatchContext(
+            aircraft,
+            ctx.Origin == DispatchOrigin.ControllerAi,
+            ctx.Identity?.FacilityId
+        );
+        return CommandDispatcher.ValidateAtIssue(compound, aircraft, dispatchContext);
+    }
+
+    /// <summary>A pending reaction deferral whose compound carries a command that sets a dry run's precondition.</summary>
+    private static bool PendsADryRunPrecondition(DeferredDispatch deferred) =>
+        (deferred.IsReactionDelay) && deferred.Payload.Blocks.Exists(block => block.Commands.Exists(SetsADryRunPrecondition));
+
+    /// <summary>
+    /// The commands whose effect a later command's dry run reads before the effect reaches the aircraft: an in-sight report
+    /// field or traffic, plain or forced; the forced follow or visual clearance that asserts one; an IFR pattern entry, which
+    /// grants the field in sight; and an expected approach or a new destination.
+    /// </summary>
+    private static bool SetsADryRunPrecondition(ParsedCommand command) =>
+        CommandDescriber.ToCanonicalType(command)
+            is CanonicalCommandType.ReportFieldInSight
+                or CanonicalCommandType.ReportFieldInSightForced
+                or CanonicalCommandType.ReportTrafficInSight
+                or CanonicalCommandType.ReportTrafficInSightForced
+                or CanonicalCommandType.FollowForce
+                or CanonicalCommandType.ClearedVisualApproachForce
+                or CanonicalCommandType.EnterLeftDownwind
+                or CanonicalCommandType.EnterRightDownwind
+                or CanonicalCommandType.EnterLeftCrosswind
+                or CanonicalCommandType.EnterRightCrosswind
+                or CanonicalCommandType.EnterLeftBase
+                or CanonicalCommandType.EnterRightBase
+                or CanonicalCommandType.EnterFinal
+                or CanonicalCommandType.ExpectApproach
+                or CanonicalCommandType.ChangeDestination;
+
+    /// <summary>Defers an accepted compound for the pilot's reaction delay and answers "Pilot complying in Ns".</summary>
+    private static CommandResult DeferAccepted(ArmContext ctx, CompoundCommand compound, double seconds)
+    {
+        SimulationEngine.DeferForReaction(ctx.Aircraft!, compound, seconds, ctx.Origin);
+        // In solo training mode the student is the pilot's only audience: showing the exact sampled delay would
+        // reveal how long the aircraft will take to comply. The pilot's read-back is the acknowledgement.
+        return (ctx.Engine.Scenario?.SoloTrainingMode == true)
+            ? new CommandResult(true, null)
+            : new CommandResult(true, $"Pilot complying in {(int)Math.Round(seconds)}s");
     }
 
     /// <summary>

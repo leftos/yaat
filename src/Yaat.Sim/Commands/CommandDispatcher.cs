@@ -244,9 +244,23 @@ public static class CommandDispatcher
 
     private static readonly ILogger Log = SimLog.CreateLogger("CommandDispatcher");
 
+    /// <summary>A typed ASSUME alone: the whole instruction, with no follow-on command that can refuse it.</summary>
+    private static bool IsLoneAssume(CompoundCommand compound) => compound.Blocks is [{ Condition: null, Commands: [AssumeCommand] }];
+
+    /// <summary>
+    /// <paramref name="ctx"/> for a transmission being dispatched: its own transmission id, drawn from the aircraft's queue (a
+    /// refused transmission hands it back through <see cref="RewindTransmission"/>), and the REPORTs its readback answers.
+    /// </summary>
+    private static DispatchContext ForTransmission(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx) =>
+        ctx with
+        {
+            TransmissionId = aircraft.Queue.NextTransmissionId(),
+            ReportsAnsweredByReadback = ReportsAnsweredByReadback(compound, ctx),
+        };
+
     public static CommandResult DispatchCompound(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
     {
-        if (compound.Blocks is [{ Condition: null, Commands: [AssumeCommand] }])
+        if (IsLoneAssume(compound))
         {
             // A typed ASSUME is the whole instruction: there is no follow-on command that can refuse it, so the
             // undo token the automatic gate below needs is discarded here.
@@ -278,7 +292,7 @@ public static class CommandDispatcher
         // id back, so it leaves the counter where it was; scenario presets and replay dispatch through here too, so the
         // ids follow dispatch order alone.
         int lastTransmissionId = aircraft.Queue.LastTransmissionId;
-        ctx = ctx with { TransmissionId = aircraft.Queue.NextTransmissionId(), ReportsAnsweredByReadback = ReportsAnsweredByReadback(compound, ctx) };
+        ctx = ForTransmission(compound, aircraft, ctx);
 
         CommandResult? refusal = TryAssumeShadow(aircraft, compound, ctx, out AssumeUndo? autoAssumed);
         if (refusal is not null)
@@ -527,134 +541,236 @@ public static class CommandDispatcher
         lift.Discard(BuildMinimalContext(aircraft, ActiveRunways.Empty));
     }
 
-    private static CommandResult DispatchCompoundBody(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    /// <summary>The route a transmission takes through <see cref="DispatchCompoundBody"/> before the phase gate.</summary>
+    internal enum DispatchRoute
     {
-        // Leading WAIT → deferred dispatch: extract the timer and store the remaining
-        // blocks as a deferred payload. The payload dispatches fresh when the timer expires,
-        // without touching phases or the command queue.
-        CommandResult? deferredResult = TryDeferLeadingWait(compound, aircraft, ctx);
-        if (deferredResult is not null)
+        /// <summary>A leading <c>WAIT</c>/<c>WAITD</c> with a payload: deferred (<see cref="TryDeferLeadingWait"/>).</summary>
+        LeadingWait,
+
+        /// <summary>A leading <c>BEHIND</c>: deferred behind the give-way (<see cref="TryDeferGiveWay"/>).</summary>
+        GiveWay,
+
+        /// <summary>Every command phase-transparent: applied directly (<see cref="ApplyTransparentCompound"/>).</summary>
+        AllTransparent,
+
+        /// <summary>A <c>;</c>-sequenced compound led by an all-transparent block: the head peeled off.</summary>
+        TransparentHead,
+
+        /// <summary>A parallel first block led by <c>APT</c>: the destination change peeled off.</summary>
+        DestinationHead,
+
+        /// <summary>Pattern modifiers on an aircraft with no active phase: applied directly.</summary>
+        NoPhaseModifiers,
+
+        /// <summary>A landing clearance pre-issued behind a queued pattern entry, no phase list: applied directly.</summary>
+        PendingLandingClearance,
+
+        /// <summary>A plain CAPP for the approach being flown: cleared in place (<see cref="ClearApproachInPlace"/>).</summary>
+        ClearInPlace,
+
+        /// <summary><c>JFAC, CAPP</c> while flying the approach's fixes: joined, then cleared in place (<see cref="JoinThenClear"/>).</summary>
+        JoinThenClearInPlace,
+
+        /// <summary>Refused before the phase gate (<see cref="DispatchRoutePlan.Refusal"/>).</summary>
+        Refused,
+
+        /// <summary>The aircraft has an active phase: the phase gate decides, then the dry run when it lets the command through.</summary>
+        PhaseGate,
+
+        /// <summary>Straight to the dry run.</summary>
+        DryRun,
+    }
+
+    /// <summary>
+    /// <see cref="PlanDispatchRoute"/>'s verdict: the route, and the compound and context it runs with — rewritten
+    /// (<see cref="FoldTrafficDirectionIntoTakeoffClearance"/>, <see cref="NormalizeCrossThenClearanceAtCrossingHold"/>,
+    /// <see cref="ForTransmissionBlock"/>) on the routes that reach the phase gate or the dry run.
+    /// </summary>
+    internal sealed record DispatchRoutePlan(DispatchRoute Route, CompoundCommand Compound, DispatchContext Ctx)
+    {
+        public (ParsedBlock Head, ParsedBlock Tail)? DestinationSplit { get; init; }
+
+        public ApproachClearance? Clearance { get; init; }
+
+        public CommandResult? Refusal { get; init; }
+
+        public Phase? PhaseBefore { get; init; }
+
+        public bool HadPendingCrossing { get; init; }
+    }
+
+    /// <summary>
+    /// Decides, without changing anything, the route <see cref="DispatchCompoundBody"/> sends
+    /// <paramref name="compound"/> down before the phase gate. Shared by the dispatch and by <see cref="ValidateAtIssue"/>, so
+    /// the issue-time verdict and the dispatch cannot route a command differently.
+    /// </summary>
+    private static DispatchRoutePlan PlanDispatchRoute(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx) =>
+        PlanGateOrTransparentRoute(compound, ctx) ?? PlanNoPhaseRoute(compound, aircraft, ctx) ?? PlanRewrittenRoute(compound, aircraft, ctx);
+
+    /// <summary>
+    /// The deferral gates and the phase-transparent routes. Phase-transparent commands (squawk, ident, say, RFIS/RTIS, etc.)
+    /// apply directly without consulting phases, clearing the queue, or clearing deferred dispatches — regardless of phase
+    /// state: the same <c>None</c>-dimension fast path in ClearConflictingBlocks that wipes the queue when phases are active
+    /// also wipes it when phases are null, so the protection must apply both ways (N435C in S2-OAK-5).
+    /// <para>
+    /// A <c>;</c>-sequenced compound led by an all-transparent block (<c>SQ; SQNORM; PUSH; ...</c>) has the transparent block
+    /// peeled off, applied immediately, and the remainder dispatched fresh — so the phase gate is driven by the first block that
+    /// actually contains a phase-interactive command (issue #407). Inside a <c>,</c> block only APT is peeled to the front
+    /// (<c>APT OAK, ELB 28L 4, CLAND</c>), because a pattern entry or approach behind it resolves its runway at whichever
+    /// airport the flight plan names when it runs (N428KK). No other phase-transparent verb is peeled: TR, EXP and DELAT each
+    /// have to keep their place among their siblings. A peeled head that applied stays applied when the rest fails.
+    /// </para>
+    /// </summary>
+    private static DispatchRoutePlan? PlanGateOrTransparentRoute(CompoundCommand compound, DispatchContext ctx)
+    {
+        if (DefersBehindLeadingWait(compound))
         {
-            return deferredResult;
+            return new DispatchRoutePlan(DispatchRoute.LeadingWait, compound, ctx);
         }
 
-        // GiveWay condition → deferred dispatch: the aircraft stays in its current phase
-        // and the payload dispatches when the target aircraft passes.
-        CommandResult? gwResult = TryDeferGiveWay(compound, aircraft, ctx);
-        if (gwResult is not null)
+        if (DefersBehindGiveWay(compound))
         {
-            return gwResult;
+            return new DispatchRoutePlan(DispatchRoute.GiveWay, compound, ctx);
         }
 
-        // Phase-transparent commands (squawk, ident, say, RFIS/RTIS, etc.) — apply
-        // directly without consulting phases, clearing the queue, or clearing
-        // deferred dispatches. Fires regardless of phase state: the same `None`-
-        // dimension fast path in ClearConflictingBlocks that wipes the queue when
-        // phases are active also wipes it when phases are null, so the protection
-        // must apply both ways. Without the unconditional check, transparent
-        // commands like RTIS would wipe a queued pattern entry on an aircraft
-        // that hadn't yet transitioned into a phase (see N435C in S2-OAK-5).
         if (IsAllTransparent(compound))
         {
-            return ApplyTransparentCompound(compound, aircraft, ctx);
+            return new DispatchRoutePlan(DispatchRoute.AllTransparent, compound, ctx);
         }
 
-        // A `;`-sequenced compound led by an all-transparent block (`SQ; SQNORM; PUSH; ...`):
-        // peel the transparent block off, apply it immediately, and dispatch the remainder
-        // fresh — so the phase gate is driven by the first block that actually contains a
-        // phase-interactive command, and WAIT-deferral / give-way / modifier entry checks see
-        // the remainder as if it had been typed alone. Without the peel, the lone transparent
-        // command became the phase-gate driver and a restrictive phase (AtParkingPhase)
-        // rejected the whole compound (issue #407). Sequencing a transparent command is
-        // instantaneous, so applying it up front preserves `;` semantics; a sequential head may
-        // commit before a later block fails — that partial progress is inherent to `;`.
-        //
-        // Inside a `,` block only APT is peeled to the front (`APT OAK, ELB 28L 4, CLAND` → head
-        // `APT OAK`, remainder `ELB 28L 4, CLAND`), because a pattern entry or approach behind it
-        // resolves its runway at whichever airport the flight plan names when it runs — unpeeled, the
-        // block applied the entry first and refused it with "Runway 28L not found at SJC" (N428KK).
-        // No other phase-transparent verb is peeled: the list is not a list of order-free commands.
-        // TR sets a turn-rate override that a following phase-clearing verb (FH) wipes, EXP assigns an
-        // altitude, DELAT edits the queue the rest of the block then writes — each of those has to keep
-        // its place among its siblings. The price of the peel is that such a `,` head carries the same
-        // partial-commit caveat as a `;` head: the block is no longer one atomic instant gated before
-        // anything applies, so a head that applied stays applied when the rest of its own block fails
-        // (the response then reads "<head>; but <why>").
-        if (compound.Blocks.Count > 1 && IsFullyTransparentBlock(compound.Blocks[0]))
+        if ((compound.Blocks.Count > 1) && IsFullyTransparentBlock(compound.Blocks[0]))
         {
-            var sequentialRemainder = new CompoundCommand([.. compound.Blocks.Skip(1)]) { SourceText = compound.SourceText };
-            return PeelTransparentHead(compound.Blocks[0], sequentialRemainder, " ; then ", aircraft, ctx);
+            return new DispatchRoutePlan(DispatchRoute.TransparentHead, compound, ctx);
         }
 
-        if (compound.Blocks.Count > 0 && TakeLeadingDestinationChanges(compound.Blocks[0]) is { } split)
+        if ((compound.Blocks.Count > 0) && (TakeLeadingDestinationChanges(compound.Blocks[0]) is { } destinationSplit))
         {
-            var parallelRemainder = new CompoundCommand([split.Tail, .. compound.Blocks.Skip(1)]) { SourceText = compound.SourceText };
-            return PeelTransparentHead(split.Head, parallelRemainder, ", ", aircraft, ctx);
+            return new DispatchRoutePlan(DispatchRoute.DestinationHead, compound, ctx) { DestinationSplit = destinationSplit };
         }
 
-        // Pattern modifiers (EXT / SA / MNA) on an aircraft with no active phase must apply directly,
-        // without the All/None-dimension ClearConflictingBlocks fast path — which would otherwise wipe
-        // a queued pattern entry (e.g. an ERD sitting behind DCT VPCOL) the moment the modifiers'
-        // dispatcher arms make dry-run succeed. ApplyCommand pre-arms the queued entry so each modifier
-        // fires when it builds its circuit. This covers both a lone modifier and a compound of only
-        // modifiers (e.g. "EXT DOWNWIND; SA"): a multi-block modifier compound skips the single-block
-        // form, dry-run validates only its first block, and the fast-path wipe then destroys the queued
-        // entry — so the command fails ("no upcoming downwind leg to extend") having already silently
-        // dropped it. The last-armed modifier wins (single PendingEntryModifier slot). With an active
-        // phase the phase-gate path below already applies these in place without a queue wipe.
-        if (aircraft.Phases?.CurrentPhase is null && compound.Blocks.Count > 0 && compound.Blocks.All(IsImmediatePhaseModifierBlock))
+        return null;
+    }
+
+    /// <summary>
+    /// The routes that must not reach ClearConflictingBlocks's All/None-dimension fast path, which would wipe a queued pattern
+    /// entry (an ERD sitting behind DCT VPCOL): pattern modifiers (EXT / SA / MNA) on an aircraft with no active phase, which
+    /// ApplyCommand pre-arms against the queued entry (the last-armed modifier wins), and a landing/option clearance pre-issued
+    /// behind a still-queued pattern entry with no phase list at all — a CLAND with nothing queued keeps the ordinary
+    /// dry-run-guarded path and its ordinary rejection. Then a plain CAPP for the approach the aircraft is already on, cleared
+    /// in place (<see cref="PlanClearApproachInPlace"/>).
+    /// </summary>
+    private static DispatchRoutePlan? PlanNoPhaseRoute(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    {
+        if (IsNoPhaseModifierCompound(compound, aircraft))
         {
-            return ApplyTransparentCompound(compound, aircraft, ctx);
+            return new DispatchRoutePlan(DispatchRoute.NoPhaseModifiers, compound, ctx);
         }
 
-        // Same queue-wipe footgun, for a landing/option clearance pre-issued behind a still-queued
-        // pattern entry (CLAND while ERD 28R sits behind DCT VPCOL). These verbs carry CommandDimension
-        // .All, so the fast path would drop the entry the clearance is meant to attach to. Scoped hard:
-        // only with NO PhaseList at all, and only when an entry is actually queued — a CLAND with
-        // nothing queued keeps the ordinary dry-run-guarded path and its ordinary rejection.
-        if (
-            aircraft.Phases is null
-            && compound.Blocks.Count > 0
-            && compound.Blocks.All(IsPendingLandingClearanceBlock)
-            && PatternCommandHandler.HasQueuedPatternEntry(aircraft)
-        )
+        if (IsPendingLandingClearanceCompound(compound, aircraft))
         {
-            return ApplyTransparentCompound(compound, aircraft, ctx);
+            return new DispatchRoutePlan(DispatchRoute.PendingLandingClearance, compound, ctx);
         }
 
-        // A plain CAPP for the approach the aircraft is already on clears it in place — it does not
-        // tear the approach down and rebuild it from the filed transition (which would emit a spurious
-        // "… cancelled by CAPP" warning). On a JFAC/JLOC lateral join it authorizes the descent; on an
-        // approach already cleared it continues from where the aircraft is (YAAT-2299).
-        CommandResult? clearedInPlace = TryClearApproachInPlace(compound, aircraft, ctx);
-        if (clearedInPlace is not null)
-        {
-            return clearedInPlace;
-        }
+        return PlanClearApproachInPlace(compound, aircraft, ctx);
+    }
 
-        // Capture the active phase before dispatch so post-clear logic (e.g.
-        // auto-attaching the AfterRunwayCrossing trigger when CROSS clears a
-        // runway hold-short) can inspect it after the phase has been cleared.
-        Phase? currentPhaseBeforeDispatch = aircraft.Phases?.CurrentPhase;
+    private static bool IsNoPhaseModifierCompound(CompoundCommand compound, AircraftState aircraft) =>
+        (aircraft.Phases?.CurrentPhase is null) && (compound.Blocks.Count > 0) && compound.Blocks.All(IsImmediatePhaseModifierBlock);
 
-        // Same reason, for the taxiing aircraft that CROSS pre-clears ahead of: the route already
-        // carries the clearance by the time the trigger is attached, so we need the before-picture to
-        // tell "this CROSS armed the crossing" from "a crossing was already pending".
-        bool hadPendingCrossingBeforeDispatch = HasPendingRunwayCrossing(aircraft, ctx);
+    private static bool IsPendingLandingClearanceCompound(CompoundCommand compound, AircraftState aircraft) =>
+        (aircraft.Phases is null)
+        && (compound.Blocks.Count > 0)
+        && compound.Blocks.All(IsPendingLandingClearanceBlock)
+        && PatternCommandHandler.HasQueuedPatternEntry(aircraft);
 
+    /// <summary>
+    /// The routes that reach the phase gate or the dry run, with the transmission's dispatch-time rewrites applied: the
+    /// takeoff clearance folded with its traffic direction (or refused for conflicting departure instructions), a one-block
+    /// <c>CROSS, CTO</c> at a crossing hold split into its sequenced form, and the first block's view of its transmission. The
+    /// phase before dispatch and whether a crossing was already pending are captured first, for the post-clear logic (the
+    /// AfterRunwayCrossing trigger a CROSS arms) to compare against.
+    /// </summary>
+    private static DispatchRoutePlan PlanRewrittenRoute(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    {
+        Phase? phaseBefore = aircraft.Phases?.CurrentPhase;
+        bool hadPendingCrossing = HasPendingRunwayCrossing(aircraft, ctx);
         if (FoldTrafficDirectionIntoTakeoffClearance(ref compound) is { } conflictingDeparture)
         {
-            return conflictingDeparture;
+            return new DispatchRoutePlan(DispatchRoute.Refused, compound, ctx) { Refusal = conflictingDeparture };
         }
 
-        compound = NormalizeCrossThenClearanceAtCrossingHold(compound, aircraft, currentPhaseBeforeDispatch, hadPendingCrossingBeforeDispatch, ctx);
+        compound = NormalizeCrossThenClearanceAtCrossingHold(compound, aircraft, phaseBefore, hadPendingCrossing, ctx);
 
         // The first block's view of its transmission: a takeoff or line-up clearance after its CROSS carries that crossing.
         ctx = ForTransmissionBlock(ctx, compound.Blocks, 0);
         if (RefuseCarriedCrossings(compound, aircraft, ctx) is { } carriedRefusal)
         {
-            return carriedRefusal;
+            return new DispatchRoutePlan(DispatchRoute.Refused, compound, ctx) { Refusal = carriedRefusal };
         }
+
+        DispatchRoute route = (aircraft.Phases?.CurrentPhase is not null) ? DispatchRoute.PhaseGate : DispatchRoute.DryRun;
+        return new DispatchRoutePlan(route, compound, ctx) { PhaseBefore = phaseBefore, HadPendingCrossing = hadPendingCrossing };
+    }
+
+    /// <summary>
+    /// Runs a route that ends before the phase gate. The phase gate and dry-run routes never reach it:
+    /// <see cref="DispatchCompoundBody"/> returns them to the phase gate instead. A route that reaches it without the
+    /// payload its plan guarantees (a clear-in-place plan with no clearance, a refusal with no result), or one of those two
+    /// routes, is a broken plan and throws rather than applying as transparent.
+    /// </summary>
+    internal static CommandResult ApplyBypassRoute(DispatchRoutePlan plan, AircraftState aircraft) =>
+        plan switch
+        {
+            { Route: DispatchRoute.LeadingWait } => TryDeferLeadingWait(plan.Compound, aircraft, plan.Ctx),
+            { Route: DispatchRoute.GiveWay } => TryDeferGiveWay(plan.Compound, aircraft, plan.Ctx),
+            { Route: DispatchRoute.ClearInPlace, Clearance: { } clearance } => ClearApproachInPlace(plan.Compound, aircraft, clearance, plan.Ctx),
+            { Route: DispatchRoute.JoinThenClearInPlace, Clearance: { } clearance } => JoinThenClear(plan.Compound, clearance, aircraft, plan.Ctx),
+            { Route: DispatchRoute.Refused, Refusal: { } refusal } => refusal,
+            {
+                Route: DispatchRoute.AllTransparent
+                    or DispatchRoute.TransparentHead
+                    or DispatchRoute.DestinationHead
+                    or DispatchRoute.NoPhaseModifiers
+                    or DispatchRoute.PendingLandingClearance,
+            } => ApplyTransparentRoute(plan, aircraft),
+            _ => throw new InvalidOperationException(
+                $"{aircraft.Callsign}: dispatch route {plan.Route} reached the bypass apply without its payload"
+            ),
+        };
+
+    /// <summary>Runs a phase-transparent route: the peel of a transparent head or a destination change, else the direct apply.</summary>
+    private static CommandResult ApplyTransparentRoute(DispatchRoutePlan plan, AircraftState aircraft)
+    {
+        CompoundCommand compound = plan.Compound;
+        if (plan.Route == DispatchRoute.TransparentHead)
+        {
+            var sequentialRemainder = new CompoundCommand([.. compound.Blocks.Skip(1)]) { SourceText = compound.SourceText };
+            return PeelTransparentHead(compound.Blocks[0], sequentialRemainder, " ; then ", aircraft, plan.Ctx);
+        }
+
+        if ((plan.Route == DispatchRoute.DestinationHead) && (plan.DestinationSplit is { } split))
+        {
+            var parallelRemainder = new CompoundCommand([split.Tail, .. compound.Blocks.Skip(1)]) { SourceText = compound.SourceText };
+            return PeelTransparentHead(split.Head, parallelRemainder, ", ", aircraft, plan.Ctx);
+        }
+
+        return ApplyTransparentCompound(compound, aircraft, plan.Ctx);
+    }
+
+    private static CommandResult DispatchCompoundBody(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    {
+        // Every route a transmission can take before the phase gate, decided in one place (PlanDispatchRoute) so the
+        // issue-time verdict on a reaction-delayed command (ValidateAtIssue) follows the same routing.
+        DispatchRoutePlan plan = PlanDispatchRoute(compound, aircraft, ctx);
+        if (plan.Route is not (DispatchRoute.PhaseGate or DispatchRoute.DryRun))
+        {
+            return ApplyBypassRoute(plan, aircraft);
+        }
+
+        compound = plan.Compound;
+        ctx = plan.Ctx;
+        Phase? currentPhaseBeforeDispatch = plan.PhaseBefore;
+        bool hadPendingCrossingBeforeDispatch = plan.HadPendingCrossing;
 
         // Phase interaction: check if aircraft has active phases
         bool shouldClearPhases = false;
@@ -1048,32 +1164,37 @@ public static class CommandDispatcher
     /// final or intercepting is that CAPP alone; while flying the approach's fixes it is the join, then upgraded in place.
     /// </para>
     /// </summary>
-    private static CommandResult? TryClearApproachInPlace(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    private static DispatchRoutePlan? PlanClearApproachInPlace(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
     {
-        if ((compound.Blocks.Count != 1) || (compound.Blocks[0].Condition is not null))
+        if (InPlaceCandidate(compound, aircraft) is not { } clearance)
         {
             return null;
         }
 
-        // A pattern circuit's final (a VFR go-around re-entering the pattern) is not the approach being continued.
-        if ((aircraft.Phases?.ActiveApproach is not { } clearance) || (aircraft.Phases.TrafficDirection is not null))
+        DispatchRoute? route = compound.Blocks[0].Commands switch
         {
-            return null;
-        }
-
-        return compound.Blocks[0].Commands switch
-        {
-            [ClearedApproachCommand capp] when ContinuesInPlace(capp, clearance, aircraft) => ClearApproachInPlace(
-                compound,
-                aircraft,
-                clearance,
-                ctx
-            ),
+            [ClearedApproachCommand capp] when ContinuesInPlace(capp, clearance, aircraft) => DispatchRoute.ClearInPlace,
             [JoinFinalApproachCourseCommand jfac, ClearedApproachCommand capp] when JoinNamesActiveApproach(jfac, clearance, aircraft) =>
-                TryJoinThenClearInPlace(compound, capp, clearance, aircraft, ctx),
+                JoinThenClearInPlaceRoute(capp, clearance, aircraft),
             _ => null,
         };
+        return route is { } found ? new DispatchRoutePlan(found, compound, ctx) { Clearance = clearance } : null;
     }
+
+    /// <summary>
+    /// The active approach a single unconditioned block could be cleared in place for; null for a conditional or multi-block
+    /// transmission, an aircraft on no approach, or a pattern circuit's final (a VFR go-around re-entering the pattern is not
+    /// the approach being continued).
+    /// </summary>
+    private static ApproachClearance? InPlaceCandidate(CompoundCommand compound, AircraftState aircraft) =>
+        (
+            (compound.Blocks.Count == 1)
+            && (compound.Blocks[0].Condition is null)
+            && (aircraft.Phases?.ActiveApproach is { } clearance)
+            && (aircraft.Phases.TrafficDirection is null)
+        )
+            ? clearance
+            : null;
 
     /// <summary>
     /// A JFAC that joins <paramref name="clearance"/>'s approach: naming it, or bare while the expected approach is unset
@@ -1168,13 +1289,7 @@ public static class CommandDispatcher
     /// the clearance upgraded in place, never restarted at the transition. Null — the ordinary dispatch — for any other
     /// phase, or a forced or rich CAPP. The JFAC has already been checked to join this approach.
     /// </summary>
-    private static CommandResult? TryJoinThenClearInPlace(
-        CompoundCommand compound,
-        ClearedApproachCommand capp,
-        ApproachClearance clearance,
-        AircraftState aircraft,
-        DispatchContext ctx
-    )
+    private static DispatchRoute? JoinThenClearInPlaceRoute(ClearedApproachCommand capp, ApproachClearance clearance, AircraftState aircraft)
     {
         if (!ContinuesInPlace(capp, clearance, aircraft))
         {
@@ -1183,8 +1298,8 @@ public static class CommandDispatcher
 
         return aircraft.Phases?.CurrentPhase switch
         {
-            FinalApproachPhase or InterceptCoursePhase => ClearApproachInPlace(compound, aircraft, clearance, ctx),
-            ApproachNavigationPhase { IsMissedApproach: false } => JoinThenClear(compound, clearance, aircraft, ctx),
+            FinalApproachPhase or InterceptCoursePhase => DispatchRoute.ClearInPlace,
+            ApproachNavigationPhase { IsMissedApproach: false } => DispatchRoute.JoinThenClearInPlace,
             _ => null,
         };
     }
@@ -2207,35 +2322,8 @@ public static class CommandDispatcher
             return null;
         }
 
-        var clone = AircraftState.FromSnapshot(aircraft.ToSnapshot(), ctx.GroundLayout);
-
-        // ApproachClearance.Procedure is not serialized, so the clone's active approach comes back without it and
-        // GetProgrammedFixes — which reads it — would report a smaller programmed set than the real aircraft. Re-attach
-        // the real procedure so DCT-fix validation below sees the true set and cannot reject a direct-to onto a fix of
-        // the approach the aircraft is already flying.
-        if (clone.Phases?.ActiveApproach is { Procedure: null } cloneApproach)
-        {
-            cloneApproach.Procedure = aircraft.Phases?.ActiveApproach?.Procedure;
-        }
-
-        // PendingObservations is ephemeral runtime state that no snapshot carries, so the clone comes back with an empty
-        // list — and a bare FOLLOWF or RTISF that folds in a still-pending traffic acquisition would be rejected here
-        // for a reason the real aircraft does not have. The clone is discarded, so sharing the entries is safe.
-        clone.PendingObservations.AddRange(aircraft.PendingObservations);
-
-        // Dry-run uses a deterministic RNG and suppresses auto-cross-runway side effects and terminal emission.
-        // The clone is discarded; emitting SAY broadcasts here would surface phantom pilot transmissions before the
-        // trigger actually fires. DCT-fix validation stays ENABLED: the real path clears conflicting queue blocks and
-        // every deferred dispatch before applying the first block, so a rejection that reaches ApplyBlock destroys
-        // unrelated pending work on its way out. Catching it here keeps the contract that a rejected command leaves
-        // state unchanged.
-        DispatchContext dryCtx = ctx with
-        {
-            Rng = new Random(0),
-            AutoCrossRunwayMode = AutoCrossRunwayMode.Off,
-            TerminalEmitter = null,
-            ScriptedArm = ctx.ScriptedArm is null ? null : static (_, _) => new CommandResult(true, ""),
-        };
+        AircraftState clone = CloneForDryRun(aircraft, ctx);
+        DispatchContext dryCtx = DryRunContext(ctx);
 
         // Model the real dispatch path's pre-application queue clear on the clone so a block whose
         // application reads the queue (a pattern modifier scanning for a queued entry) is validated
@@ -2268,6 +2356,110 @@ public static class CommandDispatcher
         }
 
         return null;
+    }
+
+    /// <summary>A snapshot clone of <paramref name="aircraft"/> for a dry run, discarded afterwards.</summary>
+    private static AircraftState CloneForDryRun(AircraftState aircraft, DispatchContext ctx)
+    {
+        var clone = AircraftState.FromSnapshot(aircraft.ToSnapshot(), ctx.GroundLayout);
+
+        // ApproachClearance.Procedure is not serialized, so the clone's active approach comes back without it and
+        // GetProgrammedFixes — which reads it — would report a smaller programmed set than the real aircraft. Re-attach
+        // the real procedure so DCT-fix validation below sees the true set and cannot reject a direct-to onto a fix of
+        // the approach the aircraft is already flying.
+        if (clone.Phases?.ActiveApproach is { Procedure: null } cloneApproach)
+        {
+            cloneApproach.Procedure = aircraft.Phases?.ActiveApproach?.Procedure;
+        }
+
+        // PendingObservations is ephemeral runtime state that no snapshot carries, so the clone comes back with an empty
+        // list — and a bare FOLLOWF or RTISF that folds in a still-pending traffic acquisition would be rejected here
+        // for a reason the real aircraft does not have. The clone is discarded, so sharing the entries is safe.
+        clone.PendingObservations.AddRange(aircraft.PendingObservations);
+        return clone;
+    }
+
+    /// <summary>The context a dry run applies its commands under.</summary>
+    private static DispatchContext DryRunContext(DispatchContext ctx)
+    {
+        // Dry-run uses a deterministic RNG and suppresses auto-cross-runway side effects and terminal emission.
+        // The clone is discarded; emitting SAY broadcasts here would surface phantom pilot transmissions before the
+        // trigger actually fires. DCT-fix validation stays ENABLED: the real path clears conflicting queue blocks and
+        // every deferred dispatch before applying the first block, so a rejection that reaches ApplyBlock destroys
+        // unrelated pending work on its way out. Catching it here keeps the contract that a rejected command leaves
+        // state unchanged.
+        return ctx with
+        {
+            Rng = new Random(0),
+            AutoCrossRunwayMode = AutoCrossRunwayMode.Off,
+            TerminalEmitter = null,
+            ScriptedArm = ctx.ScriptedArm is null ? null : static (_, _) => new CommandResult(true, ""),
+        };
+    }
+
+    /// <summary>
+    /// The issue-time verdict on a reaction-delayed compound: the refusal an immediate dispatch of it would return from
+    /// <see cref="DryRunValidate"/>, or null. It follows the immediate dispatch's routing (<see cref="PlanDispatchRoute"/>, then
+    /// the phase gate on a clone) and its context — the transmission id handed back afterwards, the boundary hold lifted as
+    /// <see cref="DispatchCompoundCore"/> lifts it — so a compound an immediate dispatch applies without the dry run (a
+    /// phase-transparent or in-place route, a tower command the phase gate handles), or refuses before it, gets no verdict
+    /// here and is judged when its deferral fires. That fire-time dispatch runs under the deferred context
+    /// (<c>PreserveConditionals</c> set), so it can still differ: state changes during the delay, and the fire-time
+    /// "[Deferred] could not apply" warning stays the backstop.
+    /// </summary>
+    internal static CommandResult? ValidateAtIssue(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    {
+        if (
+            (compound.Blocks.Count == 0)
+            || IsLoneAssume(compound)
+            || (RefuseUnroutedScriptedVerb(compound, ctx) is not null)
+            || (FindChainedNonCompoundable(compound) is not null)
+        )
+        {
+            return null;
+        }
+
+        int lastTransmissionId = aircraft.Queue.LastTransmissionId;
+        DispatchContext transmissionCtx = ForTransmission(compound, aircraft, ctx);
+        HoldLift? lift = BeginHoldLift(aircraft);
+        try
+        {
+            return DryRunVerdictOnRoute(compound, aircraft, transmissionCtx);
+        }
+        finally
+        {
+            EndHoldLift(aircraft, lift);
+            RewindTransmission(aircraft, lastTransmissionId);
+        }
+    }
+
+    /// <summary>The dry run's refusal when the dispatch would route <paramref name="compound"/> to it; null otherwise.</summary>
+    private static CommandResult? DryRunVerdictOnRoute(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    {
+        DispatchRoutePlan plan = PlanDispatchRoute(compound, aircraft, ctx);
+        bool reachesDryRun = plan.Route switch
+        {
+            DispatchRoute.DryRun => true,
+            DispatchRoute.PhaseGate => PhaseGateReachesDryRun(plan.Compound, aircraft, plan.Ctx),
+            _ => false,
+        };
+        return reachesDryRun ? DryRunValidate(plan.Compound, aircraft, plan.Ctx) : null;
+    }
+
+    /// <summary>
+    /// Whether <see cref="DispatchWithPhase"/> lets <paramref name="compound"/> through to the dry run (no result, or the
+    /// clear-the-phases sentinel), judged on a dry-run clone since a tower command it handles applies as it goes.
+    /// </summary>
+    private static bool PhaseGateReachesDryRun(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    {
+        AircraftState clone = CloneForDryRun(aircraft, ctx);
+        if (clone.Phases?.CurrentPhase is not { } clonePhase)
+        {
+            return false;
+        }
+
+        CommandResult? gate = DispatchWithPhase(compound, clone, clonePhase, DryRunContext(ctx));
+        return (gate is null) || ReferenceEquals(gate, PhaseShouldBeCleared);
     }
 
     /// <summary>
@@ -2791,17 +2983,14 @@ public static class CommandDispatcher
     }
 
     /// <summary>
-    /// If the first block is a bare (unconditioned) WAIT, extract it as a deferred dispatch.
-    /// The remaining blocks become the payload, validated now but dispatched later when the
-    /// timer expires. Returns null if the compound doesn't start with a bare WAIT.
+    /// Defers a compound whose first block is a bare (unconditioned) WAIT behind it: the remaining blocks become the payload,
+    /// validated now but dispatched later when the timer expires. The route guarantees both the WAIT and the payload —
+    /// <see cref="PlanGateOrTransparentRoute"/> picks <see cref="DispatchRoute.LeadingWait"/> only when the strip yields one —
+    /// so a missing gate fails loudly instead of falling back to the queue.
     /// </summary>
-    private static CommandResult? TryDeferLeadingWait(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    private static CommandResult TryDeferLeadingWait(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
     {
         ParsedBlock firstBlock = compound.Blocks[0];
-        if (firstBlock.Condition is not null)
-        {
-            return null;
-        }
 
         // Find a WAIT command in the first block (could be sole command or parallel with others)
         WaitCommand? waitCmd = null;
@@ -2821,20 +3010,11 @@ public static class CommandDispatcher
             }
         }
 
-        if (waitCmd is null && waitDistCmd is null)
-        {
-            return null;
-        }
-
         // Build payload: sibling commands from the same block (minus WAIT) + subsequent blocks.
         // "WAIT 10, FH 270" → payload is [FH 270]; "WAIT 10; FH 270" → payload is [FH 270].
-        List<ParsedBlock>? payloadBlocks = StripDeferralGateBlocks(compound);
-
-        // Bare WAIT with no payload — standalone wait, let queue handle it
-        if (payloadBlocks is null)
-        {
-            return null;
-        }
+        List<ParsedBlock> payloadBlocks =
+            StripDeferralGateBlocks(compound)
+            ?? throw new InvalidOperationException($"{aircraft.Callsign}: the leading-wait route stripped no payload");
 
         var payload = new CompoundCommand(payloadBlocks);
 
@@ -2868,9 +3048,9 @@ public static class CommandDispatcher
             };
             timerDesc = $"{waitCmd.Seconds}s";
         }
-        else
+        else if (waitDistCmd is not null)
         {
-            deferred = new DeferredDispatch(payload, waitDistCmd!.DistanceNm)
+            deferred = new DeferredDispatch(payload, waitDistCmd.DistanceNm)
             {
                 SourceText = compound.SourceText,
                 IsScenarioScripted = ctx.IsScenarioScripted,
@@ -2878,21 +3058,15 @@ public static class CommandDispatcher
             };
             timerDesc = $"{waitDistCmd.DistanceNm}nm";
         }
+        else
+        {
+            throw new InvalidOperationException($"{aircraft.Callsign}: the leading-wait route found no WAIT command");
+        }
 
         aircraft.DeferredDispatches.Add(deferred);
         return new CommandResult(true, $"Will execute in {timerDesc}: {payloadDesc}");
     }
 
-    /// <summary>
-    /// If the first block has a GiveWay condition, defer the entire compound as a
-    /// give-way-gated deferred dispatch. The aircraft stays in its current phase
-    /// (e.g. AtParkingPhase) and the payload dispatches fresh when the target passes.
-    /// Returns null if the compound doesn't start with a GiveWay condition.
-    ///
-    /// When <paramref name="ctx"/>.FindAircraft is wired (production), an unresolved
-    /// target callsign is hard-rejected so typos don't silently fire the deferred
-    /// payload via the "target gone → MET" shortcut in IsGiveWayMet.
-    /// </summary>
     /// <summary>
     /// Builds the payload blocks a deferred dispatch runs when its gate fires, by stripping that gate off
     /// <paramref name="compound"/>: a <c>WAIT</c>/<c>WAITD</c> command out of the first block's commands, or a
@@ -2943,23 +3117,35 @@ public static class CommandDispatcher
         return payloadBlocks.Count > 0 ? payloadBlocks : null;
     }
 
-    private static CommandResult? TryDeferGiveWay(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    /// <summary>
+    /// Whether <see cref="TryDeferLeadingWait"/> defers <paramref name="compound"/>: an unconditioned first block holding a
+    /// <c>WAIT</c>/<c>WAITD</c> with something left to run once it is stripped (a bare WAIT is queued instead).
+    /// </summary>
+    private static bool DefersBehindLeadingWait(CompoundCommand compound) =>
+        (compound.Blocks[0].Condition is null) && (StripDeferralGateBlocks(compound) is not null);
+
+    /// <summary>Whether <see cref="TryDeferGiveWay"/> takes <paramref name="compound"/>: a first block behind a give-way condition.</summary>
+    private static bool DefersBehindGiveWay(CompoundCommand compound) => compound.Blocks[0].Condition is GiveWayCondition;
+
+    /// <summary>
+    /// Defers a compound whose first block is behind a give-way condition as a give-way-gated deferred dispatch: the aircraft
+    /// stays in its current phase (e.g. AtParkingPhase) and the payload dispatches fresh when the target passes. The route
+    /// guarantees the give-way head and the payload behind it, so a missing one fails loudly rather than dropping the
+    /// clearance.
+    ///
+    /// When <paramref name="ctx"/>.FindAircraft is wired (production), an unresolved target callsign is hard-rejected so typos
+    /// don't silently fire the deferred payload via the "target gone → MET" shortcut in IsGiveWayMet.
+    /// </summary>
+    private static CommandResult TryDeferGiveWay(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
     {
-        if (compound.Blocks[0].Condition is not GiveWayCondition gw)
+        if ((compound.Blocks[0].Condition is not GiveWayCondition gw) || (StripDeferralGateBlocks(compound) is not { } payloadBlocks))
         {
-            return null;
+            throw new InvalidOperationException($"{aircraft.Callsign}: the give-way route has no give-way head with a payload");
         }
 
-        if (ctx.FindAircraft is { } findAircraft && findAircraft(gw.TargetCallsign) is null)
+        if ((ctx.FindAircraft is { } findAircraft) && (findAircraft(gw.TargetCallsign) is null))
         {
             return new CommandResult(false, $"BEHIND target {gw.TargetCallsign} not found");
-        }
-
-        // Strip the condition from the first block; keep the commands and subsequent blocks
-        List<ParsedBlock>? payloadBlocks = StripDeferralGateBlocks(compound);
-        if (payloadBlocks is null)
-        {
-            return null;
         }
 
         var payload = new CompoundCommand(payloadBlocks) { SourceText = compound.SourceText };
