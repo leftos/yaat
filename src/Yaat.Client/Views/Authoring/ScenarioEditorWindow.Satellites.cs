@@ -14,6 +14,7 @@ namespace Yaat.Client.Views.Authoring;
 /// whenever an ARTCC is shown, it stays open when the copy closes or changes, and closes when the shown ARTCC switches and
 /// when the editor closes. Search and replace is ARTCC-scoped the same way, always enabled (with no ARTCC shown a click
 /// opens nothing): one modeless window that a second click brings forward, staying open when the copy closes or changes.
+/// Procedure fixup is ARTCC-scoped the same way as Search and replace.
 /// </summary>
 public partial class ScenarioEditorWindow
 {
@@ -26,6 +27,8 @@ public partial class ScenarioEditorWindow
     private RpoSheetWindow? _rpoSheetWindow;
 
     private ScenarioSearchWindow? _searchWindow;
+
+    private ProcedureFixupWindow? _fixupWindow;
 
     private NNumberFinderWindow? _nNumberFinderWindow;
 
@@ -50,8 +53,10 @@ public partial class ScenarioEditorWindow
         RpoSheetMenuItem.Click += OnRpoSheetClick;
         NNumberFinderMenuItem.Click += OnNNumberFinderClick;
         SearchReplaceMenuItem.Click += OnSearchReplaceClick;
+        ProcedureFixupMenuItem.Click += OnProcedureFixupClick;
         Browser.PropertyChanged += OnRpoSheetBrowserChanged;
         Browser.PropertyChanged += OnSearchBrowserChanged;
+        Browser.PropertyChanged += OnFixupBrowserChanged;
         RpoSheetMenuItem.Bind(IsEnabledProperty, CompiledBinding.Create<ScenarioBrowserViewModel, bool>(vm => vm.HasArtcc, source: Browser));
         AircraftView.ApplyRouteRequested += OnApplyRouteRequested;
         Editor.SatellitesClosing += OnSatellitesClosing;
@@ -66,14 +71,17 @@ public partial class ScenarioEditorWindow
         RpoSheetMenuItem.Click -= OnRpoSheetClick;
         NNumberFinderMenuItem.Click -= OnNNumberFinderClick;
         SearchReplaceMenuItem.Click -= OnSearchReplaceClick;
+        ProcedureFixupMenuItem.Click -= OnProcedureFixupClick;
         Browser.PropertyChanged -= OnRpoSheetBrowserChanged;
         Browser.PropertyChanged -= OnSearchBrowserChanged;
+        Browser.PropertyChanged -= OnFixupBrowserChanged;
         AircraftView.ApplyRouteRequested -= OnApplyRouteRequested;
         Editor.SatellitesClosing -= OnSatellitesClosing;
         CloseSatellites();
         // ARTCC-scoped, so not among the satellites the open copy closes; they close with the editor only.
         _rpoSheetWindow?.Close();
         _searchWindow?.Close();
+        _fixupWindow?.Close();
     }
 
     private void OnSpawnPlannerClick(object? sender, RoutedEventArgs e) => OpenSpawnPlanner();
@@ -327,6 +335,54 @@ public partial class ScenarioEditorWindow
         if (ReferenceEquals(window, _searchWindow))
         {
             _searchWindow = null;
+        }
+    }
+
+    private void OnProcedureFixupClick(object? sender, RoutedEventArgs e) => OpenProcedureFixup();
+
+    private void OpenProcedureFixup()
+    {
+        if (_fixupWindow is { } open)
+        {
+            open.RestoreAndActivate();
+            return;
+        }
+
+        if (Editor.CreateProcedureFixup() is not { } fixup)
+        {
+            return;
+        }
+
+        var window = ProcedureFixupWindow.Create(fixup, _preferences, fixup.Title);
+        window.Closed += OnFixupClosed;
+        _fixupWindow = window;
+        window.Show(this);
+    }
+
+    // The window fixes one ARTCC; once another ARTCC is shown it closes, and the next click opens one for it.
+    private void OnFixupBrowserChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (
+            (e.PropertyName == nameof(ScenarioBrowserViewModel.SelectedArtcc))
+            && (_fixupWindow is { DataContext: ProcedureFixupViewModel fixup } window)
+            && !string.Equals(fixup.ArtccId, Browser.SelectedArtcc, StringComparison.Ordinal)
+        )
+        {
+            window.Close();
+        }
+    }
+
+    private void OnFixupClosed(object? sender, EventArgs e)
+    {
+        if (sender is not ProcedureFixupWindow window)
+        {
+            return;
+        }
+
+        window.Closed -= OnFixupClosed;
+        if (ReferenceEquals(window, _fixupWindow))
+        {
+            _fixupWindow = null;
         }
     }
 

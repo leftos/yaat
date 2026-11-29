@@ -19,7 +19,7 @@ using Yaat.Sim.Data.Vnas;
 namespace Yaat.Client.UI.Tests.Views;
 
 /// <summary>
-/// Search and replace from the Scenario Editor's Tools menu: the item is the menu's last, enabled with no copy open; it
+/// Search and replace from the Scenario Editor's Tools menu: the item is directly before Procedure fixup, enabled with no copy open; it
 /// opens one modeless window owned by the editor, titled with the shown ARTCC, that a second click brings forward; the
 /// window stays open when another copy opens, closes when the shown ARTCC switches and when the editor closes; Preview
 /// fills its list with one row per planned change.
@@ -32,7 +32,7 @@ public class ScenarioSearchWindowTests
     private const string OakId = "01HHWYG5C2DCFR09A7S5A0Q0KP";
 
     [AvaloniaFact]
-    public async Task MenuItem_IsTheLastToolsItem_EnabledWithNoCopyOpen()
+    public async Task MenuItem_IsDirectlyBeforeProcedureFixup_EnabledWithNoCopyOpen()
     {
         ScenarioEditorWindow window = NewEditorWindow(OakStore(), new QuietPrompts());
         try
@@ -42,7 +42,8 @@ public class ScenarioSearchWindowTests
             MenuItem tools = window.FindControl<MenuItem>("ToolsMenu")!;
 
             Assert.Equal("Search and replace…", item.Header);
-            Assert.Same(item, tools.Items.OfType<MenuItem>().Last());
+            MenuItem[] items = [.. tools.Items.OfType<MenuItem>()];
+            Assert.Same(window.FindControl<MenuItem>("ProcedureFixupMenuItem"), items[Array.IndexOf(items, item) + 1]);
             Assert.Null(window.Editor.Session);
             Assert.True(item.IsEnabled);
         }

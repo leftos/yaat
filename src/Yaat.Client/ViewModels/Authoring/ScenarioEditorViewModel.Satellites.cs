@@ -13,7 +13,8 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// opens over, the open copy's ARTCC and its video maps; and Apply Route for the selected aircraft, with the Find Route it
 /// runs in its own window; the Scenario Metrics and the N-number finder over the open copy, each refreshed after each edit and
 /// closed with the copy; and Export RPO sheet over the shown ARTCC's working copies, which reads saved files, so it is
-/// neither refreshed by edits nor closed with the copy.
+/// neither refreshed by edits nor closed with the copy; and Search and replace and Procedure fixup over the shown ARTCC's
+/// working copies, which read the open copy's unsaved document and apply its changes here as one undo step.
 /// </summary>
 public sealed partial class ScenarioEditorViewModel
 {
@@ -275,6 +276,68 @@ public sealed partial class ScenarioEditorViewModel
             Post = _services.Post,
             Clock = _services.Clock,
             Random = _services.Random,
+        };
+    }
+
+    /// <summary>The undo description of a Procedure fixup applied to the open copy.</summary>
+    public const string ProcedureFixupUndoText = "Procedure fixup";
+
+    /// <summary>
+    /// Gets a snapshot of the open session's current scenario, unsaved edits included, so an analysis off the UI thread never
+    /// reads the live document.
+    /// </summary>
+    /// <returns>The snapshot; null when no copy is open.</returns>
+    public Scenario? OpenCopyFixupScenario() => (Session is { } session) ? ScenarioDocument.Read(session.Document.Write()).Scenario : null;
+
+    /// <summary>
+    /// Applies Procedure fixup rows of the open copy to its session as one undo step (<see cref="ProcedureFixupUndoText"/>),
+    /// leaving it dirty and its file unwritten until Save.
+    /// </summary>
+    /// <param name="rows">The rows the author ticked, analysed over the open copy.</param>
+    /// <returns>The number of fields changed; zero when no copy is open or nothing was recorded.</returns>
+    public int ApplyProcedureFixupToOpenCopy(IReadOnlyCollection<ProcedureFixupRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        if (Session is not { } session)
+        {
+            return 0;
+        }
+
+        int changed = 0;
+        bool recorded = ApplyToSession(session, ProcedureFixupUndoText, scenario => changed = ProcedureFixup.Apply(scenario, rows).Count);
+        return recorded ? changed : 0;
+    }
+
+    /// <summary>
+    /// Creates Procedure fixup over the shown ARTCC's working copies; it analyses the open copy's unsaved document and
+    /// applies the open copy's rows here as one undo step (<see cref="ApplyProcedureFixupToOpenCopy"/>).
+    /// </summary>
+    /// <returns>The view model, which the caller disposes; null when no ARTCC is shown.</returns>
+    public ProcedureFixupViewModel? CreateProcedureFixup() =>
+        (CreateProcedureFixupContext() is { } context) ? new ProcedureFixupViewModel(context) : null;
+
+    /// <summary>
+    /// Creates what Procedure fixup works over for the shown ARTCC: the services' store and post, the open copy when it is
+    /// of that ARTCC, and the navdata as loaded.
+    /// </summary>
+    /// <returns>The context; null when no ARTCC is shown.</returns>
+    public ProcedureFixupContext? CreateProcedureFixupContext()
+    {
+        if (_browser.SelectedArtcc is not { } artccId)
+        {
+            return null;
+        }
+
+        return new ProcedureFixupContext
+        {
+            Store = _services.Store,
+            ArtccId = artccId,
+            OpenCopyId = () => OpenSessionIn(artccId)?.ScenarioId,
+            OpenCopyScenario = () => (OpenSessionIn(artccId) is null) ? null : OpenCopyFixupScenario(),
+            OpenCopyText = () => OpenSessionIn(artccId)?.Document.Write(),
+            ApplyToOpenCopy = rows => (OpenSessionIn(artccId) is null) ? 0 : ApplyProcedureFixupToOpenCopy(rows),
+            Navigation = () => NavigationDatabase.InstanceOrNull,
+            Post = _services.Post,
         };
     }
 

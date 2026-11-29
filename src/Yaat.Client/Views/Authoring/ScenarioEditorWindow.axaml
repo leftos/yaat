@@ -155,6 +155,7 @@
         <MenuItem x:Name="RpoSheetMenuItem" Header="Export RPO sheet…" />
         <MenuItem x:Name="NNumberFinderMenuItem" Header="N-number finder…" IsEnabled="{Binding IsOpen}" />
         <MenuItem x:Name="SearchReplaceMenuItem" Header="Search and replace…" />
+        <MenuItem x:Name="ProcedureFixupMenuItem" Header="Procedure fixup…" />
       </MenuItem>
     </Menu>
     <Border DockPanel.Dock="Top" Classes="toolbar" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,0,0,1" Padding="8,5" MinHeight="36">

@@ -16,6 +16,7 @@
 - The Scenario Editor's Tools › Scenario metrics shows the open scenario's counts, interval and hourly rates, and cumulative difficulty tiers, following each edit.
 - The Scenario Editor's Tools › Export RPO sheet writes an Excel workbook of chosen working copies: a summary sheet, then each scenario's arrivals and departures.
 - The Scenario Editor's Tools › Search and replace previews find-and-replace pairs across an ARTCC's scenarios, with route checks, and writes only the ticked rows.
+- The Scenario Editor's Tools › Procedure fixup lists out-of-date SIDs and STARs in one scenario or every working copy of an ARTCC and rewrites the ticked ones.
 - The Scenario Editor's Tools › N-number finder lists real N-numbers registered near the primary airport, by type, to give an aircraft a local callsign.
 - The Scenario Editor's route composer writes a clicked point as an FRD off a VOR/DME, VORTAC or TACAN within its service volume, else as a lat/lon point.
 - The Scenario Editor's Aircraft tab duplicates or removes every selected aircraft as one undo step, asking before it removes more than one.
