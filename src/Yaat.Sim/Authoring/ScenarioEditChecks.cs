@@ -251,6 +251,23 @@ public static partial class ScenarioEditChecks
         return issues;
     }
 
+    /// <summary>
+    /// The scenario validator's findings on one aircraft, as <see cref="Run"/> reports them: preset parse failures, procedure
+    /// issues, transition fix substitutions and filed-type mismatches. Reads <see cref="NavigationDatabase.Instance"/>, so
+    /// navdata must be loaded.
+    /// </summary>
+    /// <param name="scenario">The aircraft's scenario, read for its id and name; left unchanged.</param>
+    /// <param name="aircraft">The aircraft validated alone; left unchanged.</param>
+    /// <returns>The findings, in the order <see cref="Run"/> lists them.</returns>
+    public static IReadOnlyList<ScenarioEditIssue> ValidatorFindings(Scenario scenario, ScenarioAircraft aircraft)
+    {
+        ArgumentNullException.ThrowIfNull(scenario);
+        ArgumentNullException.ThrowIfNull(aircraft);
+        var issues = new List<ScenarioEditIssue>();
+        AddValidatorFindings(scenario, aircraft, issues);
+        return issues;
+    }
+
     // ScenarioValidator over a scenario of this one aircraft, so each finding belongs to it whatever callsign another shares;
     // a parse failure names its preset by its command text, the first of the aircraft's presets with that text not yet named.
     private static void AddValidatorFindings(Scenario scenario, ScenarioAircraft aircraft, List<ScenarioEditIssue> issues)

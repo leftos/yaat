@@ -13,7 +13,7 @@ Anchors: worktree root `X:/dev/yaat.wt/feat-yaatedit/yaat` (call it W), upstream
 
   Not shared: 33fbb3d, bf70b8f push-drop, 2a352e5 (no push, no sidecar split).
 - One JSON-compat defect IS possibly shared, on import only: an older YAATEdit file with `"timeOffset": null` (or null generator numbers) is accepted by `LocalScenarioStore.CheckScenario` (a JsonNode check) but `ScenarioDocument.Read` deserializes into non-nullable `int` members, which System.Text.Json refuses (unmeasured, standard behaviour). Q15 sends YAATEdit users through exactly this import path. New issue A.
-- Three small residual hardening gaps: no backup before an overwrite by import-keep-id, by merge Apply, or by delete (upstream now backs up every overwrite; its delete moves to `_backups/`). New issue B (decision D2).
+- No residual backup gap: the store backs up a working copy before every overwrite (import keep-id, merge Apply, save) and delete, to `_backups/` (`LocalScenarioStore.BackUpWorkingCopy`), as upstream does.
 - Real features the port lacks: the flight strip editor (largest, new issue C), preset-command autocomplete (D), scenario-sidecar authoring (E), YAAT Check advisories beyond `ScenarioEditChecks` (F), facility filter in the browser (G), fleet-aware type pick in Apply Route (fold into YAAT-2504), lazy video maps in the composer (fold into YAAT-2502).
 - No open Linear issue owns the strip editor, sidecar authoring, autocomplete, or the null-import defect.
 
@@ -35,9 +35,9 @@ Anchors: worktree root `X:/dev/yaat.wt/feat-yaatedit/yaat` (call it W), upstream
 
   YAAT: the root cause cannot occur (separate `server/` mirror and `local/` working-copy folders, `StoredId`, `ImportOverMirror` which makes the import the mirror's working copy based on the current mirror; `MarkGoneFromServer` only flags, so an empty server list deletes nothing; `Load` re-adds unlisted mirror files, `LocalScenarioStore.cs:404`).
 
-  Residual: no `_backups` anywhere (rg backup in `LocalScenarioStore*.cs`: none), so import keep-id over an existing working copy (`ImportKeepingId`, Authoring.cs ~273), merge Apply (`ApplyMerge`, LocalScenarioStore.cs ~297) and `DeleteWorkingCopy` (Authoring.cs:191, confirmed in the UI by `ConfirmDeleteAsync`) discard the previous text with no copy. Unsaved-edit save before resync: YAAT-2961 (open) and YAAT-2788 touch the same area.
+  Backups: `LocalScenarioStore.BackUpWorkingCopy` writes the old text to `_backups/{ARTCC}/{id}/` before import keep-id over an existing working copy, merge Apply, save and `DeleteWorkingCopy`, so none of them discards the previous text. Unsaved-edit save before resync: YAAT-2961 (open) and YAAT-2788 touch the same area.
 
-  Owner: none for the backup. New issue B.
+  Owner: none needed for the backup.
 
 ### Group 3: Yaat.Sim integration, JSON compat and tests (3415b36, e8e7863, d5dbdd4, 85921b7, 4b20672)
 
@@ -175,7 +175,7 @@ CLAUDE.md records, session logs, optimization notes, `.gitignore`, untracking bi
 | bf70b8f | strip editor (Aircraft tab); aircraftIds on push | editor lacks; aircraftIds typed in ScenarioModels (no loss) | none | new issue C (feature); the aircraftIds fix is moot |
 | a9139ab | half-strips HSC/HSA/HSM/HSO/HSS/HSD | lacks | none | part of C |
 | f4c6f60 | strip editor window; prepopulate from flight plan or DA | lacks | none | part of C |
-| 33fbb3d | local scenario data loss on refresh/re-download | structurally avoided (mirror vs working copy); no backups on overwrite or delete | none | new issue B (hardening) |
+| 33fbb3d | local scenario data loss on refresh/re-download | structurally avoided (mirror vs working copy); backed up before overwrite and delete | none | none |
 | 892863d | strip editor shows commands from any preset | lacks | none | part of C |
 | 2a352e5 | YAAT-only data to the scenario sidecar, not data admin | push half moot; sidecar generators idea open | none | decision D1; sidecar authoring in E |
 
@@ -213,7 +213,7 @@ The table lists 28 commit rows, one per commit in `git log 37b8392..2a352e5`.
 ## OPEN DECISIONS
 
 - **D1. Should YAAT's `ScenarioSidecar` carry `vfrArrivalGenerators`/`overflightGenerators`?** Options: (a) no, generators stay in the scenario JSON; (b) yes, the loader merges them into a scenario that arrives without them, and E writes them. Recommendation: (a) now; vNAS upload loss is unmeasured (Q7 warning exists). Revisit when vNAS is seen dropping them. The creator's own note says YAAT does not read them from the sidecar yet.
-- **D2. Backups.** Options: (a) none, the author's confirm dialogs suffice; (b) one `{id}.json.bak` before each overwrite or delete; (c) timestamped `_backups/` as upstream. Recommendation (b) in issue B, small, atomic via `StoreFiles`; upstream lost a user's data with no backup, which is the evidence.
+- **D2. Backups.** Options: (a) none, the author's confirm dialogs suffice; (b) one `{id}.json.bak` before each overwrite or delete; (c) timestamped `_backups/` as upstream. Built as (c): timestamped `_backups/` before each overwrite or delete, pruned to the newest few.
 - **D3. Resync TTL (6 h).** Options: none; TTL in the browser; HEAD/version check only. Recommendation: none, `ApplyServerBody` already skips an unchanged body; only add a TTL if resync cost on open is measured as a problem.
 - **D4. Preset taxi routes from airport sidecars into the editor.** Options: none (dropped by ruling); offer a picker of sidecar `taxiRoutes` when adding a TAXI preset. Recommendation: none; `ScenarioEditChecks` plus YAAT's pathing replace it.
 - **D5. Strip editor scope.** Options: full port (C1-C4); only spawn bay plus presets list view; half-strips later. Recommendation: C1+C2 first, then C3, C4, since C2 covers the data-loss-relevant `aircraftIds` path and C3/C4 are additive.
