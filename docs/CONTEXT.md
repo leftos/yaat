@@ -1492,6 +1492,9 @@ A published route's expanded length (departure airport, every fix, arrival airpo
 **Preferred route**:
 A route the FAA publishes for an origin and destination pair in its preferred IFR routes file (PFR, in the NASR 28-day subscription), of a type such as high, low or tower en route (TEC); `PreferredRouteSource` offers it with the FAA's notes in `FoundRoute.Preferred` (`PreferredRouteInfo`). Not the same as a published SID and STAR pairing (`PublishedRouteInfo`).
 
+**Procedure fixup**:
+The Scenario Editor's one reviewable list of out-of-date SIDs and STARs in a scenario's routes, nav paths, JARR/ARR/STAR/JSTAR presets and ADD spawn triggers (`ProcedureFixup.Analyze`), each judged at the filed airport (a SID at the departure, a STAR at the destination, current cycle plus ARTCC fragments). A row is AUTO (a rename, selected), SUGGEST (a transition change, unselected), LIST (read-only, the author acts) or REFUSE (never rewritten); nothing changes until the selected rows are applied (`ProcedureFixup.Apply`). Not the same as the validator's procedure findings, which cover nav paths only.
+
 **Registered near**:
 How the N-number finder places an aircraft: the distance from the airport to the centroid of its owner's ZIP code, since the registry holds no aircraft position.
 

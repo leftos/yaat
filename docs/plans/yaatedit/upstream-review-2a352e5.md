@@ -51,7 +51,7 @@ Anchors: worktree root `X:/dev/yaat.wt/feat-yaatedit/yaat` (call it W), upstream
 
   `ScenarioDocumentRoundTripTests` has no null-timeOffset case (rg: only `Read_JsonNull_ThrowsJsonException`, a whole-document null). The plan's Q15 ("a local-only YAATEdit scenario reaches YAAT by exporting it to JSON and importing that file") makes this the migration path; files saved before 2026-11-25 by YAATEdit carry the nulls (upstream: "files saved by older YAATEdit versions"). Unmeasured: no test was run. Owner: none. New issue A.
 - Test parity: the plan's M1 round-trip test list (section 7) covers unknown fields; add upstream's null cases (see A).
-- Route validation in Search and Replace: owner YAAT-2510 (M3.13) and YAAT-2511 (M3.14). Plan row for nav-path fixup already says "SIDs as well as STARs, on YAAT's procedure-version resolution". Nothing to add except: S&R route validation must use `ScenarioValidator`, any token (fold into YAAT-2510).
+- Route validation in Search and Replace: owner YAAT-2510 (M3.13) and YAAT-2511 (M3.14). Plan row for nav-path fixup already says "SIDs as well as STARs, on YAAT's procedure-version resolution". Nothing to add except: S&R route validation must use `ScenarioValidator`, any token (fold into YAAT-2510). Note: `ScenarioValidator` checks nav paths only; `ProcedureFixup` (YAAT-2511) scans routes itself.
 - 85921b7 / 4b20672 (CLAUDE.md notes on YAAT download/caching, fields, validator, JSON-compat rules): moot as docs; the rules they record are covered by A.
 
 ### Group 4: YAAT Check, fleet, facility filter, generators (f3fa02b, 038eb2d, 732e1eb)
