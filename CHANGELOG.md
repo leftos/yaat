@@ -20,6 +20,8 @@
 
 ### Fixed
 
+- An instrument approach clearance keeps the pilot's field-in-sight report, so a later CVA needs no new RFIS.
+- At a towered field a bare CVA clears the visual to the expected approach's runway instead of asking for the runway.
 - Aircraft held by an RPO who leaves, disconnects or is kicked show as unassigned on the other RPOs' screens at once.
 - A later CM or DM cancels an earlier crossing altitude on the aircraft's route, so it no longer levels at the old crossing (speeds still stand).
 - The terminal's "[Executing]" line for a block held behind a WAIT now reads "Wait 30 seconds done; executing …", not as if the wait were starting.

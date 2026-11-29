@@ -1673,7 +1673,7 @@ Per 7110.65 §7-4-3 the pilot must have reported **either** the field in sight (
 
 `CVA` takes `CVA [runway] [airport] [LEFT|RIGHT] [FOLLOW callsign]`, the runway first: `CVA 28R OAK` names the airport too, `CVA OAK` is the airport-level form, and a bare `CVA` uses the aircraft's destination. `FOLLOW` and `LEFT`/`RIGHT` are never read as a runway. An airport before the runway is refused (*"CVA takes the runway before the airport: CVA 28R OAK"*), as is any other stray argument (*"Unexpected CVA argument 'X'; expected CVA [runway] [airport] [LEFT|RIGHT] [FOLLOW callsign]"*).
 
-**Airport-level `CVA`** ("cleared visual approach to (airport)", 7110.65 §7-4-3.c.4) is for a field with no control tower. At a **towered** field the runway is required: *"Unable, say the runway for a visual approach to OAK"* — unless a visual is expected (`EAPP VIS28R`), in which case a bare `CVA` clears that visual; with none expected it is refused.
+**Airport-level `CVA`** ("cleared visual approach to (airport)", 7110.65 §7-4-3.c.4) is for a field with no control tower. At a **towered** field a bare `CVA` clears the visual to the runway of the expected approach (`EAPP VIS28R` or `EAPP I28R`) or the arrival runway already assigned; with none it is refused: *"Unable, say the runway for a visual approach to OAK"*.
 
 At an untowered field the pilot picks the runway — the one the controller already named (the expected visual, else the destination runway, when the airport is the destination), else among the room's active arrival runways, else among every runway end of the airport.
 

@@ -521,7 +521,7 @@ landed while the field was never reported — after the field re-acquisition att
 Supporting invariants:
 
 - **CVA preserves its gating basis.** `TryClearedVisualApproach` restores the in-sight flag(s) the acquisition gate
-  consumed after `ClearExistingPhases` wipes them (traffic flag only for a FOLLOW clearance). Without this every CVA
+  consumed after `ClearExistingPhases` wipes the traffic flag (the field flag survives it). Without this a FOLLOW CVA
   would open with nothing in sight and the backstop would end it immediately; it also removes the post-CVA re-report
   chatter.
 - **Any go-around off a visual voids the clearance** (`InstallGoAroundPhases`), covering the manual `GA` command and

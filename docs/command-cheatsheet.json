@@ -110,7 +110,7 @@
         { "verb": "CFIX", "aliases": ["cf"], "description": "Cross fix at altitude" },
         { "verb": "DEPART", "aliases": ["dep", "d"], "description": "Depart fix on heading" },
         { "verb": "APPS", "aliases": [], "description": "List approaches [airport]", "global": true },
-        { "verb": "CVA", "aliases": ["visual"], "description": "Cleared visual approach (CVA [runway] [airport]); requires field-in-sight first (RFIS) and reported weather ≥ 1000/3; CVA <airport> without a runway only at an untowered field" },
+        { "verb": "CVA", "aliases": ["visual"], "description": "Cleared visual approach (CVA [runway] [airport]); requires field-in-sight first (RFIS) and reported weather ≥ 1000/3; a bare CVA at a towered field uses the expected approach's runway or the assigned arrival runway, else is refused" },
         { "verb": "CVAF", "aliases": ["visualf"], "description": "Forced cleared visual approach (CVAF [runway] [airport]; a bare or airport-only form is for an untowered field) — bypasses RFIS/RTIS prerequisites and weather minimums (RPO-only)" },
         { "verb": "FOLLOW", "aliases": ["fol"], "description": "Follow traffic (airborne)" },
         { "verb": "FOLLOWF", "aliases": ["folf"], "description": "Forced follow — bypasses RTIS prerequisite (RPO-only)" },

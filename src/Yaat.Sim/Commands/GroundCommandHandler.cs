@@ -7926,9 +7926,10 @@ public static partial class GroundCommandHandler
 
     /// <summary>
     /// The runway of the aircraft's expected approach (<see cref="AircraftApproachState.Expected"/>): a visual's from its id
-    /// (<c>VIS30</c>), a published approach's as EAPP resolved it. Null with no expected approach or none resolved.
+    /// (<c>VIS30</c>), a published approach's through <see cref="ApproachCommandHandler.ResolveApproach"/>. Null with no
+    /// expected approach or none resolved.
     /// </summary>
-    private static string? ExpectedApproachRunway(AircraftState aircraft)
+    internal static string? ExpectedApproachRunway(AircraftState aircraft)
     {
         string? expected = aircraft.Approach.Expected;
         if (string.IsNullOrEmpty(expected))

@@ -1050,9 +1050,9 @@ public static class ApproachCommandHandler
             return new CommandResult(false, "CVA requires an IFR flight plan");
         }
 
-        if ((cmd.RunwayId is null) && (ExpectedVisualAtToweredField(cmd, aircraft, ctx) is { } expectedRunway))
+        if ((cmd.RunwayId is null) && (NamedRunwayAtToweredField(cmd, aircraft, ctx) is { } namedRunway))
         {
-            cmd = cmd with { RunwayId = expectedRunway };
+            cmd = cmd with { RunwayId = namedRunway };
         }
 
         if ((cmd.RunwayId is null) && (RefuseAirportLevelVisual(cmd, aircraft, ctx) is { } airportLevelRefusal))
@@ -1196,18 +1196,14 @@ public static class ApproachCommandHandler
         // Clear assigned heading — approach takes over steering
         aircraft.Targets.AssignedMagneticHeading = null;
 
-        // The clearance is predicated on these reports (the acquisition gate above) —
-        // ClearExistingPhases wipes them as generic approach state, so restore the basis the
-        // gate consumed. Without this every CVA opens with both flags false: the pilot
-        // re-reports a field they already reported, and the AIM §5-5-11.a.3 lost-reference
-        // consequence would read a freshly-cleared visual as "nothing in sight". The traffic
-        // report only carries when this clearance actually follows someone.
-        bool hadFieldReport = aircraft.Approach.HasReportedFieldInSight;
+        // The clearance is predicated on the traffic report (the acquisition gate above) and ClearExistingPhases wipes it
+        // as generic approach state, so restore the basis the gate consumed. The report only carries when this clearance
+        // actually follows someone. The field-in-sight report survives ClearExistingPhases itself: an approach clearance
+        // does not put the field out of sight.
         bool hadTrafficReport = aircraft.Approach.HasReportedTrafficInSight;
 
         // Clear existing phases
         ClearExistingPhases(aircraft);
-        aircraft.Approach.HasReportedFieldInSight = hadFieldReport;
         aircraft.Approach.HasReportedTrafficInSight = (cmd.FollowCallsign is not null) && hadTrafficReport;
 
         var clearance = new ApproachClearance
@@ -1360,11 +1356,13 @@ public static class ApproachCommandHandler
     }
 
     /// <summary>
-    /// The runway of the visual a runway-less <c>CVA</c> to a towered field clears: the expected <c>VIS{rwy}</c>'s, which
-    /// already named the runway 7110.65 7-4-3.c.4 wants in a towered clearance, so it clears that visual as bare <c>CAPP</c>
-    /// does. Null at an untowered field, with no visual expected, or when the airport is not the destination.
+    /// The runway a runway-less <c>CVA</c> to a towered field clears the visual to: the runway the controller already named
+    /// (<see cref="ControllerNamedRunway"/>), which is what 7110.65 7-4-3.c.4 wants named in a towered clearance, so the
+    /// clearance clears the visual to it as bare <c>CAPP</c> does. The pilot does not choose it, so it is not held to the
+    /// landability a pilot's own pick is (<see cref="ControllerNamedVisualRunway"/>). Null at an untowered field, with no
+    /// runway named, or when the airport is not the destination.
     /// </summary>
-    private static string? ExpectedVisualAtToweredField(ClearedVisualApproachCommand cmd, AircraftState aircraft, DispatchContext ctx)
+    private static string? NamedRunwayAtToweredField(ClearedVisualApproachCommand cmd, AircraftState aircraft, DispatchContext ctx)
     {
         string destination = CommandDispatcher.ResolveAirport(aircraft);
         if (
@@ -1376,10 +1374,24 @@ public static class ApproachCommandHandler
             return null;
         }
 
-        return
-            NavigationDatabase.AirportIdsMatch(airport, destination) && ApproachIds.TryParseVisual(aircraft.Approach.Expected, out string? runwayId)
-            ? runwayId
-            : null;
+        return ControllerNamedRunway(airport, destination, aircraft.Approach.Expected, aircraft.Procedure.DestinationRunway)?.Designator
+            ?? ExpectedInstrumentRunway(airport, destination, aircraft);
+    }
+
+    /// <summary>
+    /// The runway the aircraft's expected instrument approach serves, when <paramref name="airport"/> is its destination and the
+    /// airport publishes that runway: the expected approach names its runway even before an EAPP wrote it to the destination
+    /// runway.
+    /// </summary>
+    private static string? ExpectedInstrumentRunway(string airport, string destination, AircraftState aircraft)
+    {
+        if (!NavigationDatabase.AirportIdsMatch(airport, destination))
+        {
+            return null;
+        }
+
+        string? runway = GroundCommandHandler.ExpectedApproachRunway(aircraft);
+        return (runway is not null) && (NavigationDatabase.Instance.GetRunway(airport, runway) is not null) ? runway : null;
     }
 
     /// <summary>
@@ -1450,10 +1462,10 @@ public static class ApproachCommandHandler
         };
 
     /// <summary>
-    /// The airport-level <c>CVA</c> refusals, checked before any report is forced: a towered field must be given the runway
-    /// (7110.65 7-4-3.c.4 allows "cleared visual approach to (airport)" only where no control tower operates), and following
-    /// traffic (7-4-3.c.2, c.3, both towered-only) needs a runway. Null when the clearance may proceed, or when the airport
-    /// does not resolve (the clearance's own airport checks report that).
+    /// The airport-level <c>CVA</c> refusals, checked before any report is forced: a towered field with no runway already
+    /// named is refused (7110.65 7-4-3.c.4 allows "cleared visual approach to (airport)" only where no control tower
+    /// operates), and following traffic (7-4-3.c.2, c.3, both towered-only) needs a runway. Null when the clearance may
+    /// proceed, or when the airport does not resolve (the clearance's own airport checks report that).
     /// </summary>
     private static CommandResult? RefuseAirportLevelVisual(ClearedVisualApproachCommand cmd, AircraftState aircraft, DispatchContext ctx)
     {
@@ -1538,16 +1550,9 @@ public static class ApproachCommandHandler
 
     /// <summary>
     /// The runway the controller already named for a visual to <paramref name="airport"/>: the expected visual's
-    /// (<c>VIS{rwy}</c>), else the destination runway, when <paramref name="airport"/> is the destination and the type can
-    /// land on it; else null.
+    /// (<c>VIS{rwy}</c>), else the destination runway, when <paramref name="airport"/> is the destination; else null.
     /// </summary>
-    internal static RunwayInfo? ControllerNamedVisualRunway(
-        string airport,
-        string destinationAirport,
-        string? expectedApproach,
-        string? destinationRunway,
-        string aircraftType
-    )
+    internal static RunwayInfo? ControllerNamedRunway(string airport, string destinationAirport, string? expectedApproach, string? destinationRunway)
     {
         if (!NavigationDatabase.AirportIdsMatch(airport, destinationAirport))
         {
@@ -1555,10 +1560,22 @@ public static class ApproachCommandHandler
         }
 
         string? named = ApproachIds.TryParseVisual(expectedApproach, out string? visualRunway) ? visualRunway : destinationRunway;
-        return (named is not null) && (NavigationDatabase.Instance.GetRunway(airport, named) is { } runway) && IsLandable(runway, aircraftType)
+        return (named is not null) ? NavigationDatabase.Instance.GetRunway(airport, named) : null;
+    }
+
+    /// <summary>
+    /// <see cref="ControllerNamedRunway"/>, held to the end the type can land on: the pilot's own pick at an untowered field.
+    /// </summary>
+    internal static RunwayInfo? ControllerNamedVisualRunway(
+        string airport,
+        string destinationAirport,
+        string? expectedApproach,
+        string? destinationRunway,
+        string aircraftType
+    ) =>
+        (ControllerNamedRunway(airport, destinationAirport, expectedApproach, destinationRunway) is { } runway) && IsLandable(runway, aircraftType)
             ? runway
             : null;
-    }
 
     private static bool IsLandable(RunwayInfo end, string aircraftType) =>
         RunwayLandability.IsLandable(RunwayLandability.LandingDistanceAvailableFt(NavigationDatabase.Instance, end), aircraftType);
@@ -3220,8 +3237,8 @@ public static class ApproachCommandHandler
 
         ClearPendingApproach(aircraft);
 
-        // Clear visual approach state
-        aircraft.Approach.HasReportedFieldInSight = false;
+        // Clear the traffic-in-sight and follow state, not the field-in-sight report: an approach clearance does not put
+        // the field out of sight (a destination change does, in ClearArrivalProcedureState).
         aircraft.Approach.HasReportedTrafficInSight = false;
         Phases.AirborneFollowHelper.ClearFollowState(aircraft);
         aircraft.PendingObservations.RemoveAll(o => o is TrafficAcquisitionObservation);
