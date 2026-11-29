@@ -1,5 +1,8 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.Services.Imagery;
@@ -43,15 +46,20 @@ public sealed class AirportEditorGateAreaTests : IDisposable
 
     private readonly string _checkout = Path.Combine(Path.GetTempPath(), "yaat-gate-checkout-" + Guid.NewGuid().ToString("N"));
 
+    private readonly string _otherCheckout = Path.Combine(Path.GetTempPath(), "yaat-gate-checkout-" + Guid.NewGuid().ToString("N"));
+
     private string Airports => Path.Combine(_checkout, "src", "Yaat.Sim", "Data", "ARTCCs", "ZOA", "Airports");
 
     private string OakSidecar => Path.Combine(Airports, "oak.json");
 
     public void Dispose()
     {
-        if (Directory.Exists(_checkout))
+        foreach (string checkout in new[] { _checkout, _otherCheckout })
         {
-            Directory.Delete(_checkout, recursive: true);
+            if (Directory.Exists(checkout))
+            {
+                Directory.Delete(checkout, recursive: true);
+            }
         }
     }
 
@@ -100,6 +108,7 @@ public sealed class AirportEditorGateAreaTests : IDisposable
             Assert.True(panel.ContainsStand);
             Assert.Null(panel.NoAreaText);
             ParkingAreaEdit edit = Assert.Single(window.ViewModel.PendingAreaEdits);
+            Assert.Equal("Area 1", edit.Area);
             Assert.Equal("Area 1", edit.State.Name);
             Assert.Equal(["1"], edit.State.Stands);
             Assert.True(window.ViewModel.HasUnwrittenSidecarChanges);
@@ -343,7 +352,7 @@ public sealed class AirportEditorGateAreaTests : IDisposable
 
             panel.RemoveStandCommand.Execute(null);
 
-            Assert.Equal("Area Solo removed: it had no stands left.", window.ViewModel.StatusText);
+            Assert.Equal("Area 'Solo' removed: it had no stands left.", window.ViewModel.StatusText);
             Assert.Equal("25 is in no gate area", panel.NoAreaText);
             Assert.DoesNotContain("Solo", panel.Choices);
             Assert.Empty(Assert.Single(window.ViewModel.PendingAreaEdits).State.Stands);
@@ -416,6 +425,210 @@ public sealed class AirportEditorGateAreaTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task OtherFileArea_ShowsNoEditControls()
+    {
+        const string Earlier = """
+            {
+              "airportId": "KOAK",
+              "parkingAreas": [ { "area": "Cargo", "stands": ["S9", "S8"] } ]
+            }
+
+            """;
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("a.json", Earlier), ("oak.json", OakAreas));
+        try
+        {
+            AirportEditorGateAreaPanel panel = Select(window, "S9");
+
+            Assert.False(panel.IsAreaEditable);
+            Assert.NotEmpty(panel.StandChips);
+            Assert.All(panel.StandChips, c => Assert.False(c.CanRemove, c.Name));
+            Assert.Equal(GateAreaRules.EstimateOption, panel.MaxAdgText);
+            Assert.False(panel.CanNewArea);
+            Assert.False(panel.CanAddStand);
+            Assert.False(panel.CanRemoveStand);
+
+            panel.NewAreaCommand.Execute(null);
+            Assert.Empty(window.ViewModel.PendingAreaEdits);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task RenameOntoAnUnwrittenOldName_IsRefused()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("oak.json", OakAreas));
+        try
+        {
+            AirportEditorGateAreaPanel first = Select(window, "21");
+            first.AreaName = "Gates 20s";
+            first.RenameCommand.Execute(null);
+
+            AirportEditorGateAreaPanel second = Select(window, "4");
+            second.AreaName = "Terminal 1";
+            second.RenameCommand.Execute(null);
+
+            Assert.Equal($"An area named 'Terminal 1' already exists in {OakFile}.", second.NameError);
+            Assert.Equal("Terminal 2", second.AreaName);
+            Assert.Equal("Terminal 1", Assert.Single(window.ViewModel.PendingAreaEdits).Area);
+
+            AirportEditorGateAreaPanel back = Select(window, "21");
+            back.AreaName = "Terminal 1";
+            back.RenameCommand.Execute(null);
+            Assert.Null(back.NameError);
+            Assert.Empty(window.ViewModel.PendingAreaEdits);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task NewArea_SkipsAnUnwrittenOldName()
+    {
+        const string Areas = """
+            {
+              "airportId": "KOAK",
+              "parkingAreas": [ { "area": "Area 1", "stands": ["25"] } ]
+            }
+
+            """;
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("oak.json", Areas));
+        try
+        {
+            AirportEditorGateAreaPanel renamed = Select(window, "25");
+            renamed.AreaName = "Solo";
+            renamed.RenameCommand.Execute(null);
+            Assert.Null(renamed.NameError);
+
+            AirportEditorGateAreaPanel panel = Select(window, "1");
+            panel.NewAreaCommand.Execute(null);
+
+            Assert.Equal("Area 2", panel.AreaName);
+            Assert.Equal(["1"], Assert.Single(window.ViewModel.PendingAreaEdits, e => e.Area == "Area 2").State.Stands);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CarriedNewArea_NamedLikeAnAreaOfTheNewFile_IsRenamedNotWrittenOver()
+    {
+        const string Other = """
+            {
+              "airportId": "KOAK",
+              "parkingAreas": [ { "area": "Area 1", "stands": ["4"] } ]
+            }
+
+            """;
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("oak.json", OakAreas));
+        try
+        {
+            Select(window, "1").NewAreaCommand.Execute(null);
+            string other = Checkout(_otherCheckout, ("oak.json", Other));
+            window.ViewModel.SidecarCheckoutFolder = () => other;
+
+            AirportEditorGateAreaPanel panel = Select(window, "1");
+
+            Assert.Equal($"Area 'Area 1' was renamed to 'Area 2': {OakFile} already has an area with that name.", window.ViewModel.StatusText);
+            Assert.Equal("Area 2", panel.AreaName);
+            ParkingAreaEdit edit = Assert.Single(window.ViewModel.PendingAreaEdits);
+            Assert.Equal("Area 2", edit.Area);
+            Assert.Equal(["1"], edit.State.Stands);
+            Assert.Equal("Area 1", Select(window, "4").AreaName);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task NewArea_ForAStandInAnArea_MovesTheStand()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("oak.json", OakAreas));
+        try
+        {
+            AirportEditorGateAreaPanel panel = Select(window, "21");
+            Assert.True(panel.CanNewArea);
+
+            panel.NewAreaCommand.Execute(null);
+
+            Assert.Equal("Area 1", panel.AreaName);
+            Assert.True(panel.ContainsStand);
+            IReadOnlyList<ParkingAreaEdit> edits = window.ViewModel.PendingAreaEdits;
+            Assert.Equal(["20", "22"], Assert.Single(edits, e => e.Area == "Terminal 1").State.Stands);
+            Assert.Equal(["21"], Assert.Single(edits, e => e.Area == "Area 1").State.Stands);
+            Assert.Equal("Area 1", Select(window, "21").AreaName);
+
+            AirportEditorGateAreaPanel solo = Select(window, "25");
+            solo.NewAreaCommand.Execute(null);
+
+            Assert.Equal("Area 'Solo' removed: it had no stands left.", window.ViewModel.StatusText);
+            Assert.Equal("Area 2", solo.AreaName);
+            Assert.DoesNotContain("Solo", solo.Choices);
+            Assert.Empty(Assert.Single(window.ViewModel.PendingAreaEdits, e => e.Area == "Solo").State.Stands);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task NewArea_ForAPatternCoveredStand_IsNotOffered()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(SfoPath, ("sfo.json", ShippedSfo()));
+        try
+        {
+            AirportEditorGateAreaPanel signature = Select(window, "SIG1");
+            Assert.False(signature.CanNewArea);
+            signature.NewAreaCommand.Execute(null);
+            Assert.Empty(window.ViewModel.PendingAreaEdits);
+
+            Assert.False(Select(window, "9-3").CanNewArea);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TheNameBox_RenamesOnLeaving_AndEscRestoresTheName()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("oak.json", OakAreas));
+        try
+        {
+            Select(window, "21");
+            TextBox box = GateBox(window, "GateAreaNameBox");
+            box.Focus();
+            MainWindowHost.Pump();
+
+            box.Text = "Gates 20s";
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            MainWindowHost.Pump();
+            Assert.Equal("Terminal 1", box.Text);
+            Assert.Empty(window.ViewModel.PendingAreaEdits);
+
+            box.Text = "Gates 20s";
+            GateBox(window, "GateAirlineBox").Focus();
+            MainWindowHost.Pump();
+
+            Assert.Equal("Gates 20s", Assert.Single(window.ViewModel.PendingAreaEdits).State.Name);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task AStandUnderNonGateParking_IsRefused_WithNoEditControls()
     {
         const string NonGate = "{\n  \"airportId\": \"KOAK\",\n  \"nonGateParking\": [\"1\"]\n}\n";
@@ -471,6 +684,83 @@ public sealed class AirportEditorGateAreaTests : IDisposable
             Assert.Equal(["1"], area.Stands);
             Assert.Equal(5, written.ParkingAreas.Count);
             Assert.Equal("Area 1", Select(window, "1").AreaName);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task WriteSidecar_IsEnabledByAnAreaOnlyEdit_AndNotAfterTheWrite()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("oak.json", OakAreas));
+        try
+        {
+            AirportEditorViewModel vm = window.ViewModel;
+            AirportEditorGateAreaPanel panel = Select(window, "21");
+            Assert.False(vm.WriteSidecarCommand.CanExecute(null));
+            int raised = 0;
+            vm.WriteSidecarCommand.CanExecuteChanged += (_, _) => raised++;
+
+            panel.RemoveAirlineCommand.Execute("SWA");
+
+            Assert.True(raised > 0);
+            Assert.Empty(vm.PendingMarks);
+            Assert.True(vm.WriteSidecarCommand.CanExecute(null));
+
+            vm.WriteSidecarCommand.Execute(null);
+
+            Assert.False(vm.WriteSidecarCommand.CanExecute(null));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task WriteSidecar_WritesARename()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("oak.json", OakAreas));
+        try
+        {
+            AirportEditorGateAreaPanel panel = Select(window, "21");
+            panel.AreaName = "Gates 20s";
+            panel.RenameCommand.Execute(null);
+
+            Assert.True(window.ViewModel.WriteSidecarNow());
+
+            AirportSidecar written = Assert.Single(AirportSidecarLoader.LoadFiles([OakSidecar]).Airports);
+            Assert.Equal(["20", "21", "22"], Assert.Single(written.ParkingAreas, a => a.Area == "GATES20S").Stands);
+            Assert.DoesNotContain(written.ParkingAreas, a => a.Area == "TERMINAL1");
+            Assert.Equal(4, written.ParkingAreas.Count);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Closing_WithDiscard_DropsTheAreaEdits()
+    {
+        (AirportEditorWindow window, GatePrompts prompts) = await OpenAsync(OakPath, ("oak.json", OakAreas));
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        try
+        {
+            Select(window, "21").RemoveAirlineCommand.Execute("SWA");
+            prompts.SidecarChoice = UnsavedSidecarChoice.Discard;
+
+            window.Close();
+            MainWindowHost.Pump();
+
+            Assert.True(closed);
+            Assert.Single(prompts.SidecarQuestions);
+            Assert.Empty(window.ViewModel.PendingAreaEdits);
+            Assert.False(window.ViewModel.HasUnwrittenSidecarChanges);
+            Assert.Equal(["SWA"], window.ViewModel.GateAreaPanel!.Airlines);
         }
         finally
         {
@@ -554,14 +844,24 @@ public sealed class AirportEditorGateAreaTests : IDisposable
         return GeoJsonParser.Parse(id.ToLowerInvariant(), vm.Document!.Write(), id, inputs);
     }
 
-    private async Task<(AirportEditorWindow Window, GatePrompts Prompts)> OpenAsync(string map, params (string Name, string Text)[] sidecars)
+    private static string Checkout(string root, params (string Name, string Text)[] sidecars)
     {
-        File.WriteAllText(Path.Combine(Directory.CreateDirectory(_checkout).FullName, "yaat.slnx"), "<Solution />");
-        Directory.CreateDirectory(Airports);
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(root).FullName, "yaat.slnx"), "<Solution />");
+        string airports = Directory.CreateDirectory(Path.Combine(root, "src", "Yaat.Sim", "Data", "ARTCCs", "ZOA", "Airports")).FullName;
         foreach ((string name, string text) in sidecars)
         {
-            File.WriteAllText(Path.Combine(Airports, name), text);
+            File.WriteAllText(Path.Combine(airports, name), text);
         }
+
+        return root;
+    }
+
+    private static TextBox GateBox(AirportEditorWindow window, string name) =>
+        window.FindControl<ContentControl>("GateAreaHost")!.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == name);
+
+    private async Task<(AirportEditorWindow Window, GatePrompts Prompts)> OpenAsync(string map, params (string Name, string Text)[] sidecars)
+    {
+        Checkout(_checkout, sidecars);
 
         var preferences = new UserPreferences();
         preferences.SetAirportEditorShowImagery(false);

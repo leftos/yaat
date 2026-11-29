@@ -279,7 +279,7 @@
                           <ComboBox
                             x:Name="GateAreaChoice"
                             Grid.Column="1"
-                            ItemsSource="{Binding Choices}"
+                            ItemsSource="{Binding ChoiceItems}"
                             SelectedIndex="{Binding ShownIndex}"
                             FontSize="11"
                             HorizontalAlignment="Stretch"
@@ -289,6 +289,7 @@
                             Grid.Column="2"
                             Content="New area"
                             Command="{Binding NewAreaCommand}"
+                            IsVisible="{Binding CanNewArea}"
                             FontSize="11"
                             Margin="4,0,0,0"
                           />
@@ -300,7 +301,7 @@
                               x:Name="GateAreaNameBox"
                               Grid.Column="1"
                               Text="{Binding AreaName}"
-                              ToolTip.Tip="Enter renames the area"
+                              ToolTip.Tip="Enter or leaving the box renames the area; Esc restores the name"
                               FontSize="11"
                               Padding="2"
                               MinHeight="0"
@@ -417,9 +418,10 @@
                             x:Name="GateMaxAdgChoice"
                             ItemsSource="{Binding AdgOptions}"
                             SelectedIndex="{Binding AdgIndex}"
-                            IsEnabled="{Binding IsAreaEditable}"
+                            IsVisible="{Binding IsAreaEditable}"
                             FontSize="11"
                           />
+                          <TextBlock x:Name="GateMaxAdgText" Text="{Binding MaxAdgText}" IsVisible="{Binding !IsAreaEditable}" FontSize="11" />
                           <TextBlock
                             x:Name="GateEstimateText"
                             Text="{Binding EstimateText}"
@@ -460,7 +462,6 @@
                                       FontSize="10"
                                       ToolTip.Tip="Take this stand out of the area"
                                       IsVisible="{Binding CanRemove}"
-                                      IsEnabled="{Binding $parent[ItemsControl].((vm:AirportEditorGateAreaPanel)DataContext).IsAreaEditable}"
                                       Command="{Binding $parent[ItemsControl].((vm:AirportEditorGateAreaPanel)DataContext).RemoveChipCommand}"
                                       CommandParameter="{Binding Name}"
                                     />

@@ -15,6 +15,20 @@ public sealed record AirportEditorGateStandChip(string Name, bool IsReadOnly, st
     public bool CanRemove => !IsReadOnly;
 }
 
+/// <summary>
+/// One entry of the Area drop-down. Each rebuild of the list makes new entries, so the drop-down never keeps a pick from
+/// the list before (by an equal label) and writes it back over the area the section shows.
+/// </summary>
+/// <param name="label">The entry's label.</param>
+public sealed class AirportEditorGateAreaChoice(string label)
+{
+    /// <summary>Gets the entry's label.</summary>
+    public string Label { get; } = label;
+
+    /// <inheritdoc/>
+    public override string ToString() => Label;
+}
+
 /// <summary>The gate area the section shows.</summary>
 /// <param name="Label">How the Area drop-down lists it.</param>
 /// <param name="Name">Its name as written.</param>
@@ -45,6 +59,9 @@ public sealed record AirportEditorGateAreaShown(
 /// <param name="Stand">The stand.</param>
 /// <param name="Refusal">Why the stand cannot be tagged (it is under <c>nonGateParking</c>), or null.</param>
 /// <param name="InNoArea">Whether no area covers the stand.</param>
+/// <param name="NewAreaOffered">
+/// Whether New area is offered: no area covers the stand, or an editable area lists it by name (New area moves it).
+/// </param>
 /// <param name="Choices">The Area drop-down: other files' areas, then the written file's.</param>
 /// <param name="ShownIndex">The shown area's place in <paramref name="Choices"/>, or -1.</param>
 /// <param name="Shown">The shown area, or null.</param>
@@ -52,6 +69,7 @@ public sealed record AirportEditorGateAreaView(
     string Stand,
     string? Refusal,
     bool InNoArea,
+    bool NewAreaOffered,
     IReadOnlyList<string> Choices,
     int ShownIndex,
     AirportEditorGateAreaShown? Shown
@@ -98,7 +116,7 @@ public interface IAirportEditorGateAreaHost
     /// <returns>The refusal, or null.</returns>
     string? EditStand(string area, string stand, bool add);
 
-    /// <summary>Appends a new area holding the stand.</summary>
+    /// <summary>Appends a new area holding the stand, taking it out of the editable area that lists it, if any.</summary>
     /// <param name="stand">The stand.</param>
     /// <returns>The new area's name, or the refusal.</returns>
     (string? Name, string? Refusal) NewArea(string stand);
@@ -126,6 +144,7 @@ public sealed partial class AirportEditorGateAreaPanel : ObservableObject
         nameof(CanEdit),
         nameof(NoAreaText),
         nameof(Choices),
+        nameof(ChoiceItems),
         nameof(ShownIndex),
         nameof(HasShownArea),
         nameof(ShownLabel),
@@ -133,6 +152,8 @@ public sealed partial class AirportEditorGateAreaPanel : ObservableObject
         nameof(Airlines),
         nameof(AnyAirlineText),
         nameof(AdgIndex),
+        nameof(MaxAdgText),
+        nameof(CanNewArea),
         nameof(EstimateText),
         nameof(SizeNotesText),
         nameof(StandChips),
@@ -146,6 +167,7 @@ public sealed partial class AirportEditorGateAreaPanel : ObservableObject
     private readonly IAirportEditorGateAreaHost _host;
     private AirportEditorGateAreaView _view;
     private string? _shownLabel;
+    private IReadOnlyList<AirportEditorGateAreaChoice> _choiceItems = [];
 
     [ObservableProperty]
     private string _areaName = "";
@@ -192,6 +214,9 @@ public sealed partial class AirportEditorGateAreaPanel : ObservableObject
     /// <summary>Gets the Area drop-down's entries.</summary>
     public IReadOnlyList<string> Choices => _view.Choices;
 
+    /// <summary>Gets the Area drop-down's items, one per entry of <see cref="Choices"/>.</summary>
+    public IReadOnlyList<AirportEditorGateAreaChoice> ChoiceItems => _choiceItems;
+
     /// <summary>Gets or sets the shown area's place in <see cref="Choices"/>; -1 when none is shown.</summary>
     public int ShownIndex
     {
@@ -211,6 +236,9 @@ public sealed partial class AirportEditorGateAreaPanel : ObservableObject
             Load();
         }
     }
+
+    /// <summary>Gets whether "New area" shows: the stand is in no area, or in an editable area that lists it by name.</summary>
+    public bool CanNewArea => (CanEdit) && (_view.NewAreaOffered);
 
     /// <summary>Gets whether an area is shown.</summary>
     public bool HasShownArea => _view.Shown is not null;
@@ -249,6 +277,9 @@ public sealed partial class AirportEditorGateAreaPanel : ObservableObject
         }
     }
 
+    /// <summary>Gets the picked Max ADG choice's text, which a read-only area shows in place of the picker.</summary>
+    public string MaxAdgText => AdgOptions[AdgIndex];
+
     /// <summary>Gets the estimate line, or null.</summary>
     public string? EstimateText => _view.Shown?.Estimate;
 
@@ -265,10 +296,10 @@ public sealed partial class AirportEditorGateAreaPanel : ObservableObject
     public bool ContainsStand => _view.Shown?.ContainsStand == true;
 
     /// <summary>Gets whether "Add {stand} to area" shows.</summary>
-    public bool CanAddStand => IsAreaEditable && !ContainsStand;
+    public bool CanAddStand => (IsAreaEditable) && (!ContainsStand);
 
     /// <summary>Gets whether "Remove {stand} from area" shows.</summary>
-    public bool CanRemoveStand => IsAreaEditable && ContainsStand;
+    public bool CanRemoveStand => (IsAreaEditable) && (ContainsStand);
 
     /// <summary>Gets the add button's text.</summary>
     public string AddStandText => AirportEditorGateAreaText.AddStand(StandName);
@@ -305,6 +336,14 @@ public sealed partial class AirportEditorGateAreaPanel : ObservableObject
         Load();
     }
 
+    // Esc in the Name box: the shown area's name goes back into the box, renaming nothing.
+    [RelayCommand]
+    private void RestoreName()
+    {
+        AreaName = _view.Shown?.Name ?? "";
+        NameError = null;
+    }
+
     [RelayCommand]
     private void AddAirline() => ApplyAirline(AirlineText);
 
@@ -325,6 +364,11 @@ public sealed partial class AirportEditorGateAreaPanel : ObservableObject
     [RelayCommand]
     private void NewArea()
     {
+        if (!CanNewArea)
+        {
+            return;
+        }
+
         (string? name, string? refusal) = _host.NewArea(StandName);
         StandError = refusal;
         if (name is not null)
@@ -381,6 +425,7 @@ public sealed partial class AirportEditorGateAreaPanel : ObservableObject
     {
         _view = _host.View(StandName, _shownLabel);
         _shownLabel = _view.Shown?.Label;
+        _choiceItems = [.. _view.Choices.Select(c => new AirportEditorGateAreaChoice(c))];
         AreaName = _view.Shown?.Name ?? "";
         foreach (string name in Refreshed)
         {
@@ -411,8 +456,22 @@ public static class AirportEditorGateAreaText
 
     /// <summary>The status line when taking out an area's last stand deletes the area.</summary>
     /// <param name="area">The area.</param>
-    /// <returns>"Area {name} removed: it had no stands left.".</returns>
-    public static string AreaRemoved(string area) => $"Area {area} removed: it had no stands left.";
+    /// <returns>"Area '{name}' removed: it had no stands left.".</returns>
+    public static string AreaRemoved(string area) => $"Area '{area}' removed: it had no stands left.";
+
+    /// <summary>Why New area cannot take a stand out of another file's area (the section hides New area then).</summary>
+    /// <param name="stand">The stand.</param>
+    /// <param name="label">The area's drop-down label.</param>
+    /// <returns>"{stand} is in {label}, which Write sidecar does not write.".</returns>
+    public static string InReadOnlyArea(string stand, string label) => $"{stand} is in {label}, which Write sidecar does not write.";
+
+    /// <summary>The status line when a carried new area is renamed because the new baseline already has its name.</summary>
+    /// <param name="old">The area's name.</param>
+    /// <param name="name">The name it now has.</param>
+    /// <param name="file">The file holding the area with that name.</param>
+    /// <returns>"Area '{old}' was renamed to '{name}': {file} already has an area with that name.".</returns>
+    public static string AreaRenamed(string old, string name, string file) =>
+        $"Area '{old}' was renamed to '{name}': {file} already has an area with that name.";
 
     /// <summary>The read-only estimate line from the area's tightest stand.</summary>
     /// <param name="tightest">The stand with the smallest estimated cap.</param>

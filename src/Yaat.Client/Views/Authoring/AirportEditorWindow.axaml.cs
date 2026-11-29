@@ -141,6 +141,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         Activated += OnActivated;
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
         PropertyRows.AddHandler(LostFocusEvent, OnPropertyBoxLostFocus, RoutingStrategies.Bubble, handledEventsToo: true);
+        GateAreaHost.AddHandler(LostFocusEvent, OnGateAreaBoxLostFocus, RoutingStrategies.Bubble, handledEventsToo: true);
         Closing += OnClosing;
         Closed += OnClosed;
         MapCanvas.ShowImagery = ViewModel.ShowImagery;
@@ -543,9 +544,22 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         }
     }
 
+    // In the Gate area's Name box Esc restores the name (Enter renames through the box's key binding).
     private static void HandlePropertyBoxKey(TextBox box, KeyEventArgs e)
     {
-        if ((box.DataContext is not AirportEditorPropertyRow { Editor: { } editor }) || (e.KeyModifiers != KeyModifiers.None))
+        if (e.KeyModifiers != KeyModifiers.None)
+        {
+            return;
+        }
+
+        if ((e.Key == Key.Escape) && (box is { Name: "GateAreaNameBox", DataContext: AirportEditorGateAreaPanel panel }))
+        {
+            panel.RestoreNameCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (box.DataContext is not AirportEditorPropertyRow { Editor: { } editor })
         {
             return;
         }
@@ -568,6 +582,15 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         if (e.Source is TextBox { IsReadOnly: false, DataContext: AirportEditorPropertyRow { Editor: { } editor } })
         {
             editor.Commit();
+        }
+    }
+
+    // Leaving the Gate area's Name box renames the area to what it holds, as leaving a property's value box commits it.
+    private static void OnGateAreaBoxLostFocus(object? sender, FocusChangedEventArgs e)
+    {
+        if (e.Source is TextBox { Name: "GateAreaNameBox", DataContext: AirportEditorGateAreaPanel panel })
+        {
+            panel.RenameCommand.Execute(null);
         }
     }
 
@@ -667,6 +690,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         Activated -= OnActivated;
         RemoveHandler(KeyDownEvent, OnWindowKeyDown);
         PropertyRows.RemoveHandler(LostFocusEvent, OnPropertyBoxLostFocus);
+        GateAreaHost.RemoveHandler(LostFocusEvent, OnGateAreaBoxLostFocus);
 
         // The canvas first: its Dispose waits out a frame in progress, so no frame draws once the view model and the
         // cache let go of their images (which are dropped, never disposed: a published SKImage stays valid).
