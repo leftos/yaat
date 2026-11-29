@@ -181,3 +181,15 @@ bundled with the installer and are not covered by YAAT's license.
             (the License.txt inside each package)
 
 Copyright (c) NVIDIA Corporation.
+
+## GeoNames US postal codes (CC BY 4.0)
+
+On first use, the Scenario Editor's N-number finder downloads the GeoNames
+US postal code file to place each registered aircraft near its owner's ZIP
+code centroid. It is not bundled with the installer.
+
+  Upstream: https://download.geonames.org/export/zip/US.zip
+  License:  Creative Commons Attribution 4.0 International
+            (https://creativecommons.org/licenses/by/4.0/)
+
+Data from GeoNames (https://www.geonames.org/).
