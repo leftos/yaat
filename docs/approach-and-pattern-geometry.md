@@ -1479,14 +1479,7 @@ writes nothing to the aircraft. It is silent when nothing stands, and when the l
   (re-asserts it every tick), so it is cleared in the single phase-exit hook `FinalApproachPhase.OnEnd` — never in the
   individual go-around paths (a manual `GA` rebuild once left the flash stuck on forever). Both latches are
   snapshot-serialized. Test: `GoAroundClearsNoLandingClearanceFlashTests`.
-- **Pattern re-entry picks its terminal phase from `LandingClearance`, not `TrafficDirection`.** `PhaseList.TrafficDirection`
-  is overloaded (turn-side geometry *and*, historically, touch-and-go intent), and `PatternCommandHandler.TryEnterPattern`
-  stamps it on every EF/ERB/ELB/… rebuild to preserve the turn side — so choosing the rebuilt circuit's terminal from that
-  field silently converted a landing into a touch-and-go on the *second* entry (turn side now non-null). Branch on
-  `aircraft.Phases.LandingClearance`: `ClearedToLand` → full-stop `LandingPhase`; `ClearedForOption`/`TouchAndGo`/`StopAndGo`/`LowApproach`
-  → touch-and-go family; no clearance → fall back to `TrafficDirection is not null` (closed-traffic work). A touch-and-go
-  is authorized only by `TG`/`COPT`/`SG`/`LA`, never as a side effect of re-entering the pattern. Tests:
-  `PatternEntryPreservesLandingClearanceTests`, `N713UpErbLandingClearanceTests`.
+- **Pattern re-entry picks its terminal phase from `LandingClearance` first, then from two `TrafficDirection` fields.** `AircraftPattern.TrafficDirection` is the persistent closed-traffic side the controller assigned (MRT/MLT, CTO MLT/MRT; it survives an FH vector). `PhaseList.TrafficDirection` is the circuit's own turn side, and `PatternCommandHandler.TryEnterPattern` stamps it on every EF/ERB/ELB/… rebuild, so it alone says nothing about intent — reading it alone once turned a landing into a touch-and-go on the *second* entry (YAAT-3109). `PatternCommandHandler.PatternTerminalIsTouchAndGo` (shared by the entry rebuild and `RebuildPatternFromLeg`, so an EXT/extend-pattern rollback agrees) branches on the standing `LandingClearance`: `ClearedToLand` → full-stop `LandingPhase`; `ClearedForOption`/`TouchAndGo`/`StopAndGo`/`LowApproach` → touch-and-go family; no clearance → touch-and-go only when **both** fields are set (closed traffic re-entering). An arrival given EF again on final keeps its landing; closed traffic vectored off (FH) keeps only the persistent field, so a following EF full-stops. A touch-and-go is authorized only by `TG`/`COPT`/`SG`/`LA` or closed-traffic work, never as a side effect of re-entering the pattern. Tests: `PatternEntryPreservesLandingClearanceTests`, `N713UpErbLandingClearanceTests`.
 - **Re-inserting a phase re-runs its `OnStart`.** `PhaseList.AdvanceToNext`/`Start`/`SkipTo` always call `OnStart` when a
   phase becomes current (only snapshot restore sets `CurrentIndex` without it), so an in-final maneuver that does
   `InsertAfterCurrent([maneuver, resumeFinal])` re-fires the resume phase's `OnStart` side effects. All three in-final

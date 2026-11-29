@@ -1312,7 +1312,7 @@ A `GA` with a heading or `RH` and no altitude climbs, on an instrument approach,
 
 Pattern-entry verbs (`ELD`, `ERD`, `ELB`, `ERB`, `EF`, `ELC`, `ERC`) require the aircraft to be airborne and rejected with feedback otherwise. For closed-traffic departures from the ground, use `CTO MLT 28R` / `CTO MRT 28R` instead, which sets up the pattern as part of takeoff clearance.
 
-A pattern-entry verb re-shapes the approach geometry only — it preserves the aircraft's current landing clearance. An aircraft already cleared to land (`CLAND`) stays cleared for a full stop when re-sequenced; to clear a touch-and-go or the option instead, use `TG` / `COPT` (or `SG` / `LA`).
+A pattern-entry verb re-shapes the approach geometry only — it preserves the aircraft's current landing clearance. An aircraft already cleared to land (`CLAND`) stays cleared for a full stop when re-sequenced; to clear a touch-and-go or the option instead, use `TG` / `COPT` (or `SG` / `LA`). With no landing clearance, closed traffic (`MRT`/`MLT`, `CTO MLT`/`MRT`, an option clearance, a `GA` into the traffic pattern) re-enters with a touch-and-go, while an arrival given `EF` again on final keeps its landing, as does an `EXT` rollback after it; closed traffic vectored off (`FH`) and then given `EF` makes a full stop.
 
 A pattern entry that is still **queued** behind another instruction (`DCT VPCOL; ERD 28R`) also accepts a clearance ahead of time: `CLAND` / `TG` / `SG` / `LA` / `COPT` issued in that window is pre-issued against the queued entry and becomes the circuit's standing clearance the moment the entry builds it. See the `CLAND` rows in the Tower Commands table.
 
