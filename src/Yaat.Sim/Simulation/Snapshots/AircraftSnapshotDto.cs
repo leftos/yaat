@@ -545,6 +545,10 @@ public sealed class ApproachScoreDto
 
     // Intercept metrics
     public double InterceptAngleDeg { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? InterceptJudgedAngleDeg { get; init; }
+
     public double InterceptDistanceNm { get; init; }
     public double MinInterceptDistanceNm { get; init; }
     public double GlideSlopeDeviationFt { get; init; }

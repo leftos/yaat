@@ -335,7 +335,7 @@ Tests: `tests/Yaat.Sim.Tests/Training/SoloRunwayUserScoringTests.cs` (the runway
 
 The Approaches bucket is the **only** bucket whose data is sourced outside `SoloTrainingEvaluator`.
 `ApproachEvaluator` (`src/Yaat.Sim/Phases/ApproachEvaluator.cs`) is a separate per-room object. The server drains
-`ApproachScore` objects (intercept angle legality, the minimum-distance legality of a vectored intercept, glide-slope deviation at the final approach fix, forced flag) from the world's
+`ApproachScore` objects (intercept angle legality, judged by the pilot's capture rule rather than the course angle alone; the minimum-distance legality of a vectored intercept; neither for a JFAC/JLOC join captured with no approach clearance in force; glide-slope deviation at the final approach fix, forced flag) from the world's
 per-tick outbox (`DrainAllApproachScores` in `ProcessApproachScores`) and calls `RecordLanding`
 or `RecordEstablishment`. It grades each approach A–F by demerits (`ComputeGrade`)
 and produces an `ApproachReportData`.

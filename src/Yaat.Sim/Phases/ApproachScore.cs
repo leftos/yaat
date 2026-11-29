@@ -18,6 +18,12 @@ public sealed class ApproachScore
 
     // Intercept metrics
     public double InterceptAngleDeg { get; set; }
+
+    /// <summary>
+    /// The intercept angle the pilot's capture rule judged (the runway number counts as well as the final approach course), which
+    /// <see cref="IsInterceptAngleLegal"/> is graded on; null when no capture recorded one, and the course angle is graded.
+    /// </summary>
+    public double? InterceptJudgedAngleDeg { get; set; }
     public double InterceptDistanceNm { get; set; }
     public double MinInterceptDistanceNm { get; set; }
     public double GlideSlopeDeviationFt { get; set; }
@@ -54,6 +60,7 @@ public sealed class ApproachScore
             RunwayId = RunwayId,
             AirportCode = AirportCode,
             InterceptAngleDeg = InterceptAngleDeg,
+            InterceptJudgedAngleDeg = InterceptJudgedAngleDeg,
             InterceptDistanceNm = InterceptDistanceNm,
             MinInterceptDistanceNm = MinInterceptDistanceNm,
             GlideSlopeDeviationFt = GlideSlopeDeviationFt,
@@ -79,6 +86,7 @@ public sealed class ApproachScore
             RunwayId = dto.RunwayId,
             AirportCode = dto.AirportCode,
             InterceptAngleDeg = dto.InterceptAngleDeg,
+            InterceptJudgedAngleDeg = dto.InterceptJudgedAngleDeg,
             InterceptDistanceNm = dto.InterceptDistanceNm,
             MinInterceptDistanceNm = dto.MinInterceptDistanceNm,
             GlideSlopeDeviationFt = dto.GlideSlopeDeviationFt,

@@ -16,6 +16,7 @@
 - CAPP and JAPP judge the procedure turn and the straight-in limit from the assigned heading when it meets the final approach course.
 - The approach grade measures the glideslope as the aircraft crosses the final approach fix; an approach that never reaches it shows "n/a" instead of a letter.
 - An approach flown on the published procedure, a held clearance or a direct-to is no longer marked down for the minimum intercept distance.
+- The approach grade judges intercept angles by the pilot's rule (runway number or course) and skips JFAC or JLOC joins without an approach clearance.
 - A delayed visual approach clearance the pilot would refuse (field or traffic not in sight) is refused when you issue it, with the pilot's "unable", not "Pilot complying" and a later warning.
 - The audible alert on pilot transmissions is now the SAY sound in Settings › Terminal › Sounds, on by default.
 - Under HFR, the first due runway departure spawns on time, held at its hold-short, and HFROFF keeps the scenario's spacing instead of bunching them.

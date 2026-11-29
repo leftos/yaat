@@ -336,6 +336,38 @@ public class SnapshotRoundTripTests
     }
 
     /// <summary>
+    /// YAAT-3111: the capture's judged intercept angle and its JFAC/JLOC join flag round-trip through the recording serializer,
+    /// and a clearance with no capture writes neither.
+    /// </summary>
+    [Fact]
+    public void ApproachClearance_InterceptCaptureJudgement_RoundTrips()
+    {
+        static ApproachClearance Cleared() =>
+            new()
+            {
+                TransitionName = null,
+                ApproachId = "I29RY",
+                AirportCode = "KFAT",
+                RunwayId = "29R",
+                FinalApproachCourse = new TrueHeading(305),
+            };
+
+        ApproachClearance captured = Cleared();
+        captured.InterceptCaptureJudgedAngleDeg = 28.5;
+        captured.InterceptCapturedOnJoin = true;
+        ApproachClearance restored = RoundTripThroughJson(captured);
+        Assert.Equal(28.5, restored.InterceptCaptureJudgedAngleDeg);
+        Assert.True(restored.InterceptCapturedOnJoin);
+
+        ApproachClearance none = RoundTripThroughJson(Cleared());
+        Assert.Null(none.InterceptCaptureJudgedAngleDeg);
+        Assert.False(none.InterceptCapturedOnJoin);
+        string json = JsonSerializer.Serialize(Cleared().ToSnapshot(), RecordingJsonOptions.Default);
+        Assert.DoesNotContain("InterceptCaptureJudgedAngleDeg", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("InterceptCapturedOnJoin", json, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The REPORT REACHING / LEAVING altitudes and the previous report sample round-trip through the recording serializer,
     /// and an approach state with none armed writes none of them.
     /// </summary>

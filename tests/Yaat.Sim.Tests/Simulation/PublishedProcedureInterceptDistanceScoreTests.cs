@@ -139,10 +139,10 @@ public class PublishedProcedureInterceptDistanceScoreTests(ITestOutputHelper out
 
     /// <summary>
     /// A JFAC vectored inside the minimum, then a plain CAPP upgrading the same clearance in place, keeps the capture and is
-    /// scored.
+    /// not scored for it: the join was flown with no legal limits (YAAT-3111).
     /// </summary>
     [Fact]
-    public void JoinThenCappInPlace_KeepsTheCaptureAndIsScored()
+    public void JoinThenCappInPlace_KeepsTheCaptureAndIsNotScored()
     {
         using IDisposable gate = ApproachGateDatabase.ScopedOverride(ApproachPublishedFafTests.Cifp.Value);
         var h = FatFinalHarness.Build(alongNm: 6.5, offsetNm: 1.5, magneticHeading: 270, altitudeFt: 2500);
@@ -156,7 +156,7 @@ public class PublishedProcedureInterceptDistanceScoreTests(ITestOutputHelper out
         ApproachScore score = Assert.IsType<ApproachScore>(h.Aircraft.ActiveApproachScore);
         Assert.Same(joined, h.Aircraft.Phases?.ActiveApproach);
         Assert.NotNull(joined.InterceptCaptureDistanceNm);
-        Assert.False(score.IsInterceptDistanceLegal);
+        Assert.True(score.IsInterceptDistanceLegal);
     }
 
     /// <summary>

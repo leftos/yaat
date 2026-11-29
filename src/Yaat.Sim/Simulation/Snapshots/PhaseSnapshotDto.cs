@@ -160,6 +160,16 @@ public sealed class ApproachClearanceDto
     public double? InterceptCaptureDistanceNm { get; init; }
     public double? InterceptCaptureAngleDeg { get; init; }
 
+    /// <summary>The intercept angle the capture's own rule judged; older snapshots omit it and the grade falls back to the
+    /// angle against the final approach course.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? InterceptCaptureJudgedAngleDeg { get; init; }
+
+    /// <summary>True for a capture made by a JFAC/JLOC join with no approach clearance in force; written only when true,
+    /// so older snapshots omit it and restore as a graded capture.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? InterceptCapturedOnJoin { get; init; }
+
     /// <summary>True when a PTACF forced intercept captured the localizer (the glideslope-
     /// established gate is bypassed for it). Optional (defaults false) so older snapshots and
     /// relaxed JFAC/JLOC joins round-trip to the gated behavior.</summary>

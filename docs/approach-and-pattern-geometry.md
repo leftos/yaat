@@ -554,11 +554,11 @@ construction call-sites below.
 
 **Turn anticipation.** Rather than waiting to cross the centerline, the phase computes a lead distance equal to
 the turn radius (`turnRadiusNm = groundSpeed / (turnRate · 62.832)`) and begins the capture turn when
-`crossTrack ≤ leadDistNm` (`InterceptCoursePhase.cs:139`), provided the intercept is legal. This prevents lateral
+`crossTrack ≤ leadDistNm`, provided the intercept is legal (`InterceptCoursePhase.OnTick`). This prevents lateral
 overshoot and hands the (possibly still-turning) aircraft to `FinalApproachPhase` early so the turn-on completes
 under lateral tracking. There is also an already-on-course fast path
 (`crossTrack < AlreadyOnCourseThresholdNm = 0.15`) and a sign-flip centerline-crossing detector
-(`InterceptCoursePhase.cs:169`) as the fallback when anticipation didn't fire.
+(`InterceptCoursePhase.OnTick`) as the fallback when anticipation didn't fire.
 
 > **Glideslope descent waits for lateral establishment, not capture.** The early/anticipated capture hands off
 > while the aircraft may still be a full category gate off the FAC (30°, 45° for a helicopter);
@@ -576,7 +576,7 @@ under lateral tracking. There is also an already-on-course fast path
 **The three heading-diff checks (mag-var tolerance).** The capture/bust-through decision must tolerate the gap
 between the published FAC, the runway-number heading, and the controller's assigned magnetic heading. A two-way
 comparison reintroduces a false bust-through bug, so the effective diff
-(`ComputeEffectiveHeadingDiff`, `InterceptCoursePhase.cs:231`) takes the **minimum** of:
+(`InterceptCoursePhase.ComputeEffectiveHeadingDiff`) takes the **minimum** of:
 
 1. **Aircraft true heading vs FAC** — `aircraftHeading.AbsAngleTo(FinalApproachCourse)`.
 2. **Aircraft *magnetic* heading vs runway-number heading** — both magnetic. The runway is parsed from `ApproachId` by
@@ -598,7 +598,7 @@ check #1 alone, otherwise `Math.Min` would authorise a cut far outside TBL 5-9-1
 
 In the anticipation branch, check #3 is gated on the aircraft having actually *reached* the assigned heading
 (within 5° via `onAssignedHeading`) so a mid-turn aircraft isn't waved through prematurely
-(`InterceptCoursePhase.cs:146`).
+(`InterceptCoursePhase.OnTick`).
 
 **The bust-through gate is per-category.** `InterceptAngleLimits.BeyondGateAngleForCategory` returns 30°, or
 45° for `AircraftCategory.Helicopter` — TBL 5-9-1's "2 miles or more" row reads "30 degrees (45 degrees for
@@ -670,7 +670,7 @@ AIM 4-4-12 (210 / 170 kt jet floors), 14 CFR §91.117 (250 below 10,000).
 
 **Capture & intercept legality.** `Capture` records the capture distance/angle on the clearance
 (`InterceptCaptureDistanceNm`/`InterceptCaptureAngleDeg`) and runs `CheckInterceptLegality` against the approach
-gate (see scoring below). VFR, visual (`VIS…`), and pattern traffic skip the §5-9-1 check.
+gate (see scoring below). VFR, visual (`VIS…`), and pattern traffic skip the §5-9-1 check. `Capture` also records `InterceptCaptureJudgedAngleDeg`, the angle by the capture rule (the same minimum as the three heading-diff checks above, measured on the capturing heading), which the grade judges. A JFAC/JLOC join captured while `LateralInterceptOnly` is still set (no approach clearance in force) sets `InterceptCapturedOnJoin`, runs no `CheckInterceptLegality` and so draws no "Illegal intercept" warning; a CAPP after the join clears `LateralInterceptOnly`, and the next capture is checked and graded.
 
 ## Approach-fix navigation — `ApproachNavigationPhase`
 
@@ -1326,7 +1326,9 @@ distance, glideslope deviation, speed, forced flag, §5-9-1 legality flags), the
 `InterceptCrossTrackThresholdNm = 0.1` and heading diff < `InterceptHeadingThresholdDeg = 15°`), preferring the
 capture distance/angle that `InterceptCoursePhase` recorded over the stricter establishment values.
 
-**The minimum intercept distance is scored only on a vector.** §5-9-1's minimum binds an aircraft vectored onto the final approach course, so `IsInterceptDistanceLegal` is judged only when the clearance carries `InterceptCaptureDistanceNm`, which only `InterceptCoursePhase.Capture` records (PTAC, the implied PTAC of a CAPP on a heading, JFAC/JLOC). A final reached through the published legs, a held clearance flown as the route, or a direct-to has no capture: the establishment distance is recorded on the score and in the report, and is not judged. A CAPP that rebuilds the clearance after a JFAC capture drops that capture with the old clearance.
+**The minimum intercept distance is scored only on a vector.** §5-9-1's minimum binds an aircraft vectored onto the final approach course, so `IsInterceptDistanceLegal` is judged only when the clearance carries `InterceptCaptureDistanceNm`, which only `InterceptCoursePhase.Capture` records (PTAC, the implied PTAC of a CAPP on a heading, JFAC/JLOC with a CAPP in force). A final reached through the published legs, a held clearance flown as the route, or a direct-to has no capture: the establishment distance is recorded on the score and in the report, and is not judged. A CAPP that rebuilds the clearance after a JFAC capture drops that capture with the old clearance. A JFAC/JLOC join captured with no approach clearance in force (`ApproachClearance.InterceptCapturedOnJoin`, which survives a CAPP that upgrades the clearance in place) has no legal limits: `FinalApproachPhase.IsInterceptExempt` exempts it, like a visual, pattern traffic or a final with no clearance, from the distance and the angle verdicts, and `CheckInterceptLegality` does not run for it; a JFAC/JLOC capture made after a CAPP is graded.
+
+**The angle is judged by the capture rule; the score reports the course angle.** `ApproachScore.InterceptAngleDeg` is the heading against the final approach course (`InterceptCaptureAngleDeg`), and the establishment broadcast prints it. `IsInterceptAngleLegal` is graded on `ApproachScore.InterceptJudgedAngleDeg` (the clearance's `InterceptCaptureJudgedAngleDeg`): the smallest of the heading against the course and, on an aligned straight-in, the magnetic heading and the assigned heading against the runway number, so a PTAC the pilot accepts as 30° off the runway number is not graded 32.9° off the course. A clearance with no judged angle falls back to the course angle. When the judged angle is at least 1° below the course angle the broadcast adds it: `Established: angle=37° (30° by the runway number), dist=13.6nm, …`.
 
 **The graded glideslope term is measured at the FAF.** `GlideSlopeDeviationFt` keeps the establishment value (the establishment broadcast prints it); `GlideSlopeDeviationAtFafFt` is sampled by `FinalApproachPhase.SampleGlideslopeAtFaf` on the first tick the established aircraft is inside `FinalApproachFix.IsInsidePublishedFaf`: the runway's table FAF (the same distance on a visual, and on another procedure to the runway), or five miles on a runway with no published FAF. An aircraft established inside the FAF is sampled on its establishment tick. Only an established phase samples (its establishment check done, or a resume copy of one), so a score left by an approach broken off outside the FAF is not sampled by a later final that has not established. The latch is the score's own field, so it survives a resume, a phase rebuild and a snapshot. An approach that never reaches the FAF has no sample (null) and no letter grade.
 
@@ -1346,8 +1348,8 @@ aircraft's distance to the landing threshold too, so they pass
 `LandingThreshold.DisplacementFt(runway, ctx.GroundLayout) / GeoMath.FeetPerNm`. Pass 0 and the runway reads
 as undisplaced, which is the no-layout fallback.
 
-The **max intercept angle** is *not* precomputed here — `FinalApproachPhase` derives it at establishment from the
-capture distance, reconstructing the gate as `minIntercept − 2nm` (`FinalApproachPhase.cs:953`–955):
+The **max intercept angle** is *not* precomputed here — `FinalApproachPhase.JudgeIntercept` derives it at establishment from the
+capture distance, reconstructing the gate as `minIntercept − 2nm` (`FinalApproachPhase.JudgeIntercept`):
 
 ```
 distToGate = captureDistNm − approachGate

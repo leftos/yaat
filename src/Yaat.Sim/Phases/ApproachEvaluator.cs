@@ -60,11 +60,16 @@ public sealed class ApproachEvaluator
 
     /// <summary>
     /// Formats a one-line establishment broadcast suitable for the terminal panel.
-    /// Example: "Established: angle=15°, dist=8.2nm, GS +120ft, 160kts"
+    /// Example: "Established: angle=15°, dist=8.2nm, GS +120ft, 160kts"; an angle judged at least 1° smaller by the runway
+    /// number reads "angle=33° (28° by the runway number)".
     /// </summary>
     public static string FormatEstablishmentBroadcast(ApproachScore score)
     {
         string angleStr = $"{score.InterceptAngleDeg:F0}°";
+        if ((score.InterceptJudgedAngleDeg is { } judged) && (judged <= score.InterceptAngleDeg - 1.0))
+        {
+            angleStr += $" ({judged:F0}° by the runway number)";
+        }
         string distStr = $"{score.InterceptDistanceNm:F1}nm";
         string gsSign = score.GlideSlopeDeviationFt >= 0 ? "+" : "";
         string gsStr = $"GS {gsSign}{score.GlideSlopeDeviationFt:F0}ft";

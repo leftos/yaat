@@ -71,6 +71,7 @@ public class ActiveApproachScoreSnapshotTests
             RunwayId = "28L",
             AirportCode = "OAK",
             InterceptAngleDeg = 24.5,
+            InterceptJudgedAngleDeg = 21.5,
             InterceptDistanceNm = 8.2,
             MinInterceptDistanceNm = 7.9,
             GlideSlopeDeviationFt = 145.0,
@@ -95,6 +96,7 @@ public class ActiveApproachScoreSnapshotTests
         Assert.Equal(score.RunwayId, restored.RunwayId);
         Assert.Equal(score.AirportCode, restored.AirportCode);
         Assert.Equal(score.InterceptAngleDeg, restored.InterceptAngleDeg);
+        Assert.Equal(score.InterceptJudgedAngleDeg, restored.InterceptJudgedAngleDeg);
         Assert.Equal(score.InterceptDistanceNm, restored.InterceptDistanceNm);
         Assert.Equal(score.MinInterceptDistanceNm, restored.MinInterceptDistanceNm);
         Assert.Equal(score.GlideSlopeDeviationFt, restored.GlideSlopeDeviationFt);

@@ -1672,44 +1672,44 @@ public sealed class FinalApproachPhase : Phase
 
         // Aircraft is established on the localizer — check distance
         _interceptChecked = true;
+        ApproachScore score = ScoreInterception(ctx, ctx.Runway, distNm);
+        ctx.Aircraft.ActiveApproachScore = score;
+        ctx.Aircraft.PendingApproachScores.Add(score);
+    }
 
+    /// <summary>The approach grade's intercept score at establishment, <paramref name="distNm"/> from the threshold.</summary>
+    private ApproachScore ScoreInterception(PhaseContext ctx, RunwayInfo runway, double distNm)
+    {
         // The capture distance InterceptCoursePhase recorded on a vector is where the aircraft turned onto the localizer;
         // with none (published legs, a held clearance flown as the route, a direct-to) the establishment distance is
         // recorded in its place, for the report only: IsInterceptDistanceLegal does not judge it.
-        double captureDistNm = ctx.Aircraft.Phases?.ActiveApproach?.InterceptCaptureDistanceNm ?? distNm;
-
-        // 7110.65 §5-9-1/§5-9-2 govern vectors to the final approach course of an *instrument*
-        // approach, and TBL 5-9-1's angle limits come with them. Three finals are not that: a visual
-        // approach, pattern traffic, and a final flown with no approach clearance at all (an EF
-        // straight-in). §7-4-2/§7-4-3 govern those, and the parallel-intercept limit is §7-4-4, not
-        // TBL 5-9-1 — grading them against the vectoring criteria fails a controller who did the
-        // right thing. The score is still recorded for the report; only the legality verdicts below
-        // are exempt. Mirrors the same reasoning in IsLaterallyEstablishedForGs.
-        ApproachClearance? interceptClearance = ctx.Aircraft.Phases?.ActiveApproach;
-        bool notVectoredToFac =
-            interceptClearance is null || _isPatternTraffic || interceptClearance.ApproachId.StartsWith("VIS", StringComparison.Ordinal);
-
-        double minIntercept = ApproachGateDatabase.GetMinInterceptDistanceNm(
-            ctx.Runway.AirportId,
-            ctx.Runway.Designator,
-            LandingThreshold.DisplacementFt(ctx.Runway, ctx.GroundLayout) / GeoMath.FeetPerNm
-        );
+        double captureDistNm = distNm;
 
         // Use the capture angle (recorded at the actual intercept moment) when available.
         // At establishment time the aircraft is already aligned (< 15°), making the current
         // heading diff meaningless for scoring.
-        double interceptAngle =
-            ctx.Aircraft.Phases?.ActiveApproach?.InterceptCaptureAngleDeg ?? ctx.Aircraft.TrueHeading.AbsAngleTo(_finalApproachCourse);
+        double interceptAngle = ctx.Aircraft.TrueHeading.AbsAngleTo(_finalApproachCourse);
+        string approachId = "";
+        string airportCode = runway.AirportId;
+        bool wasForced = false;
+        double? judgedAngle = null;
+        if (ctx.Aircraft.Phases?.ActiveApproach is { } clearance)
+        {
+            captureDistNm = clearance.InterceptCaptureDistanceNm ?? distNm;
+            interceptAngle = clearance.InterceptCaptureAngleDeg ?? interceptAngle;
+            approachId = clearance.ApproachId;
+            airportCode = clearance.AirportCode;
+            wasForced = clearance.Force;
+            judgedAngle = clearance.InterceptCaptureJudgedAngleDeg;
+        }
 
-        // The distance is judged on a vectored capture only; the score records it either way.
-        bool isDistanceLegal = IsInterceptDistanceLegal(notVectoredToFac, interceptClearance, minIntercept);
+        double minIntercept = ApproachGateDatabase.GetMinInterceptDistanceNm(
+            runway.AirportId,
+            runway.Designator,
+            LandingThreshold.DisplacementFt(runway, ctx.GroundLayout) / GeoMath.FeetPerNm
+        );
 
-        // TBL 5-9-1: max intercept angle depends on distance to approach gate and on category.
-        // Approach gate = minIntercept - 2nm (the 2nm padding is from gate to min intercept)
-        double approachGate = minIntercept - 2.0;
-        double distToGate = captureDistNm - approachGate;
-        double maxAngle = InterceptAngleLimits.MaxAngleForCategory(ctx.Category, distToGate);
-        bool isAngleLegal = notVectoredToFac || interceptAngle <= maxAngle;
+        (bool angleLegal, bool distanceLegal, double maxAngle) = JudgeIntercept(ctx, _isPatternTraffic, captureDistNm, interceptAngle, minIntercept);
 
         // Glideslope deviation at establishment, against the path this aircraft is actually flying —
         // a helicopter established on its 6° path is not 300 ft high on a 3° one.
@@ -1719,52 +1719,91 @@ public sealed class FinalApproachPhase : Phase
             CategoryPerformance.WheelCrossingHeightFt(ctx.Category),
             _gsAngleDeg
         );
-        double gsDeviation = ctx.Aircraft.Altitude - gsAltitude;
 
-        // Speed at intercept
-        double speedAtIntercept = ctx.Aircraft.IndicatedAirspeed > 0 ? ctx.Aircraft.IndicatedAirspeed : ctx.Aircraft.GroundSpeed;
-
-        // Was this a forced approach clearance?
-        bool wasForced = ctx.Aircraft.Phases?.ActiveApproach?.Force ?? false;
-
-        // Capture approach score
-        string approachId = ctx.Aircraft.Phases?.ActiveApproach?.ApproachId ?? "";
-        string airportCode = ctx.Aircraft.Phases?.ActiveApproach?.AirportCode ?? ctx.Runway.AirportId;
-
-        var score = new ApproachScore
+        return new ApproachScore
         {
             Callsign = ctx.Aircraft.Callsign,
             AircraftType = ctx.Aircraft.AircraftType,
             ApproachId = approachId,
-            RunwayId = ctx.Runway.Designator,
+            RunwayId = runway.Designator,
             AirportCode = airportCode,
             InterceptAngleDeg = interceptAngle,
+            InterceptJudgedAngleDeg = judgedAngle,
             InterceptDistanceNm = captureDistNm,
             MinInterceptDistanceNm = minIntercept,
-            GlideSlopeDeviationFt = gsDeviation,
-            SpeedAtInterceptKts = speedAtIntercept,
+            GlideSlopeDeviationFt = ctx.Aircraft.Altitude - gsAltitude,
+            SpeedAtInterceptKts = ctx.Aircraft.IndicatedAirspeed > 0 ? ctx.Aircraft.IndicatedAirspeed : ctx.Aircraft.GroundSpeed,
             WasForced = wasForced,
             IsPatternTraffic = _isPatternTraffic,
             MaxAllowedAngleDeg = maxAngle,
-            IsInterceptAngleLegal = isAngleLegal,
-            IsInterceptDistanceLegal = isDistanceLegal,
+            IsInterceptAngleLegal = angleLegal,
+            IsInterceptDistanceLegal = distanceLegal,
             EstablishedAtSeconds = ctx.ScenarioElapsedSeconds,
             EstablishedLat = ctx.Aircraft.Position.Lat,
             EstablishedLon = ctx.Aircraft.Position.Lon,
         };
-
-        ctx.Aircraft.ActiveApproachScore = score;
-        ctx.Aircraft.PendingApproachScores.Add(score);
     }
 
     /// <summary>
-    /// 7110.65 §5-9-1's minimum intercept distance binds an aircraft vectored onto the final approach course, so it is judged
-    /// only on a capture InterceptCoursePhase recorded (only a vector installs that phase: PTAC, the implied PTAC of a CAPP on
-    /// a heading, JFAC/JLOC). A final reached by the published legs, a held clearance flown as the route or a direct-to has no
-    /// capture and is not scored for the distance.
+    /// The intercept's legality verdicts and TBL 5-9-1's maximum angle for a capture <paramref name="captureDistNm"/> from the
+    /// threshold. The angle graded is the clearance's <see cref="ApproachClearance.InterceptCaptureJudgedAngleDeg"/> when
+    /// present, else <paramref name="interceptAngle"/>, the angle against the final approach course.
     /// </summary>
-    private static bool IsInterceptDistanceLegal(bool notVectoredToFac, ApproachClearance? clearance, double minInterceptNm) =>
-        notVectoredToFac || (clearance?.InterceptCaptureDistanceNm is not { } vectoredCaptureNm) || (vectoredCaptureNm >= minInterceptNm);
+    private static (bool AngleLegal, bool DistanceLegal, double MaxAngle) JudgeIntercept(
+        PhaseContext ctx,
+        bool isPatternTraffic,
+        double captureDistNm,
+        double interceptAngle,
+        double minIntercept
+    )
+    {
+        // 7110.65 §5-9-1/§5-9-2 govern vectors to the final approach course of an *instrument*
+        // approach, and TBL 5-9-1's angle limits come with them. Four finals are not that: a visual
+        // approach, pattern traffic, a final flown with no approach clearance at all (an EF
+        // straight-in), and a JFAC/JLOC join captured with no approach clearance in force, which has
+        // no legal limits. §7-4-2/§7-4-3 govern the first three, and the parallel-intercept limit is
+        // §7-4-4, not TBL 5-9-1 — grading them against the vectoring criteria fails a controller who
+        // did the right thing. The score is still recorded for the report; only the legality verdicts
+        // are exempt.
+        ApproachClearance? clearance = ctx.Aircraft.Phases?.ActiveApproach;
+        bool exempt = IsInterceptExempt(clearance, isPatternTraffic);
+
+        // The distance is judged on a vectored capture only; the score records it either way.
+        bool distanceLegal = IsInterceptDistanceLegal(exempt, clearance, minIntercept);
+
+        // TBL 5-9-1: max intercept angle depends on distance to approach gate and on category.
+        // Approach gate = minIntercept - 2nm (the 2nm padding is from gate to min intercept)
+        double approachGate = minIntercept - 2.0;
+        double maxAngle = InterceptAngleLimits.MaxAngleForCategory(ctx.Category, captureDistNm - approachGate);
+
+        // The angle is judged by the capture's own rule (the runway number counts as well as the course); the score still
+        // reports the angle against the course.
+        double judgedAngle = clearance?.InterceptCaptureJudgedAngleDeg ?? interceptAngle;
+        bool angleLegal = exempt || (judgedAngle <= maxAngle);
+        return (angleLegal, distanceLegal, maxAngle);
+    }
+
+    /// <summary>
+    /// True when the intercept is exempt from the vectoring criteria: not vectored to the final approach course (no approach
+    /// clearance, pattern traffic, a visual approach), or captured on a JFAC/JLOC join with no approach clearance in force,
+    /// which stays exempt even after a CAPP upgraded the clearance in place.
+    /// </summary>
+    private static bool IsInterceptExempt(ApproachClearance? clearance, bool isPatternTraffic) =>
+        (clearance is null)
+        || isPatternTraffic
+        || clearance.ApproachId.StartsWith("VIS", StringComparison.Ordinal)
+        || clearance.InterceptCapturedOnJoin;
+
+    /// <summary>
+    /// 7110.65 §5-9-1's minimum intercept distance binds an aircraft vectored onto the final approach course under an approach
+    /// clearance, so it is judged only on a capture InterceptCoursePhase recorded (only a vector installs that phase: PTAC,
+    /// the implied PTAC of a CAPP on a heading, a JFAC/JLOC join, judged only when a CAPP was in force at the capture). A
+    /// final reached by the published legs, a held clearance flown as the route or a direct-to has no capture and is not
+    /// scored for the distance; an <paramref name="exempt"/> final (not vectored to the final approach course, or a JFAC/JLOC
+    /// join captured with no approach clearance in force) is not judged either.
+    /// </summary>
+    private static bool IsInterceptDistanceLegal(bool exempt, ApproachClearance? clearance, double minInterceptNm) =>
+        exempt || (clearance?.InterceptCaptureDistanceNm is not { } vectoredCaptureNm) || (vectoredCaptureNm >= minInterceptNm);
 
     /// <summary>
     /// Records the approach grade's glideslope offset (<see cref="ApproachScore.GlideSlopeDeviationAtFafFt"/>) on the first tick

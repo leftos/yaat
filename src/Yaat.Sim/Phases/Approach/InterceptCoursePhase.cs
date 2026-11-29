@@ -243,7 +243,7 @@ public sealed class InterceptCoursePhase : Phase
         ApplyPreFinalSpacing(ctx, crossTrack);
 
         // Already on the centerline with heading roughly aligned — complete immediately.
-        if ((crossTrack < AlreadyOnCourseThresholdNm) && (ComputeEffectiveHeadingDiff(ctx) <= maxAlignmentDeg))
+        if ((crossTrack < AlreadyOnCourseThresholdNm) && (ComputeEffectiveHeadingDiff(ctx, ctx.Aircraft.TrueHeading) <= maxAlignmentDeg))
         {
             return Capture(ctx, aircraftHeading, crossTrack, "already on course");
         }
@@ -292,7 +292,7 @@ public sealed class InterceptCoursePhase : Phase
             bool signFlipped = ((prev > 0) && (signedCrossTrack <= 0)) || ((prev < 0) && (signedCrossTrack >= 0));
             if (signFlipped)
             {
-                double effectiveDiff = ComputeEffectiveHeadingDiff(ctx);
+                double effectiveDiff = ComputeEffectiveHeadingDiff(ctx, ctx.Aircraft.TrueHeading);
                 if (effectiveDiff <= maxAlignmentDeg)
                 {
                     return Capture(ctx, aircraftHeading, crossTrack, "centerline crossing");
@@ -378,21 +378,22 @@ public sealed class InterceptCoursePhase : Phase
     }
 
     /// <summary>
-    /// Computes the effective heading diff for capture/bust-through decisions at crossing.
-    /// Takes the minimum of: true heading vs the final approach course, magnetic heading vs the
-    /// runway number, and the controller's assigned magnetic heading vs the runway number. The two
-    /// runway-number terms apply only on an aligned straight-in (see
+    /// Computes the effective heading diff for capture/bust-through decisions at crossing, for
+    /// <paramref name="trueHeading"/>. Takes the minimum of: that heading vs the final approach course,
+    /// that heading in magnetic vs the runway number, and the controller's assigned magnetic heading vs
+    /// the runway number. The two runway-number terms apply only on an aligned straight-in (see
     /// <see cref="AlignedRunwayNumberHeading"/>); on an offset final the course is the only measure.
+    /// The approach grade judges the capture's angle by the same rule (see <see cref="Capture"/>).
     /// </summary>
-    private double ComputeEffectiveHeadingDiff(PhaseContext ctx)
+    private double ComputeEffectiveHeadingDiff(PhaseContext ctx, TrueHeading trueHeading)
     {
-        double effectiveDiff = ctx.Aircraft.TrueHeading.AbsAngleTo(FinalApproachCourse);
+        double effectiveDiff = trueHeading.AbsAngleTo(FinalApproachCourse);
         if (AlignedRunwayNumberHeading(ctx) is not { } rwyMag)
         {
             return effectiveDiff;
         }
 
-        effectiveDiff = Math.Min(effectiveDiff, ctx.Aircraft.MagneticHeading.AbsAngleTo(rwyMag));
+        effectiveDiff = Math.Min(effectiveDiff, trueHeading.ToMagnetic(ctx.Aircraft.Declination).AbsAngleTo(rwyMag));
 
         // Also check controller's intended intercept angle: assigned magnetic heading
         // vs runway-number heading (both magnetic). Accounts for magnetic variation.
@@ -418,11 +419,20 @@ public sealed class InterceptCoursePhase : Phase
             double captureDistNm = GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(ThresholdLat, ThresholdLon));
             clearance.InterceptCaptureDistanceNm = captureDistNm;
             clearance.InterceptCaptureAngleDeg = aircraftHeading.AbsAngleTo(FinalApproachCourse);
+            // The grade judges the angle by the capture's own rule, and a JFAC/JLOC join captured with no approach clearance in
+            // force (a CAPP clears LateralInterceptOnly) not at all.
+            bool joinWithoutClearance = RelaxedJoin && clearance.LateralInterceptOnly;
+            clearance.InterceptCaptureJudgedAngleDeg = ComputeEffectiveHeadingDiff(ctx, aircraftHeading);
+            clearance.InterceptCapturedOnJoin = joinWithoutClearance;
             // Only a PTACF forced intercept bypasses the glideslope-established gate. A relaxed
             // JFAC/JLOC join captures at any angle too, but must hold altitude until established.
             clearance.ForcedInterceptCapture = ForcedIntercept;
 
-            CheckInterceptLegality(ctx, clearance, captureDistNm);
+            // A JFAC/JLOC join with no approach clearance in force has no legal limits to warn about.
+            if (!joinWithoutClearance)
+            {
+                CheckInterceptLegality(ctx, clearance, captureDistNm);
+            }
         }
 
         double headingDiff = aircraftHeading.AbsAngleTo(FinalApproachCourse);

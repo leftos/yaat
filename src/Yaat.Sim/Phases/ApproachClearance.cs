@@ -96,6 +96,20 @@ public sealed class ApproachClearance
     public double? InterceptCaptureAngleDeg { get; set; }
 
     /// <summary>
+    /// The intercept angle (degrees) the pilot's capture rule judged at the capture: the smallest of the heading against the
+    /// final approach course and, on an aligned straight-in, the magnetic heading and the assigned intercept heading against
+    /// the runway number. The approach grade judges the angle on this; null on a clearance with no recorded capture.
+    /// </summary>
+    public double? InterceptCaptureJudgedAngleDeg { get; set; }
+
+    /// <summary>
+    /// True for a capture made by a JFAC/JLOC join with no approach clearance in force, which has no legal limits: the approach
+    /// grade judges neither its intercept angle nor its distance, even after a plain CAPP upgrades the clearance in place.
+    /// Set by InterceptCoursePhase.Capture(). Defaults false.
+    /// </summary>
+    public bool InterceptCapturedOnJoin { get; set; }
+
+    /// <summary>
     /// True when the localizer was captured by a PTACF FORCED intercept (which intentionally
     /// overshoots and S-turns back). FinalApproachPhase bypasses the glideslope-established gate
     /// for these so they are not stranded high. A relaxed JFAC/JLOC join captures at any angle too
@@ -130,6 +144,8 @@ public sealed class ApproachClearance
             MapDistanceNm = MapDistanceNm,
             InterceptCaptureDistanceNm = InterceptCaptureDistanceNm,
             InterceptCaptureAngleDeg = InterceptCaptureAngleDeg,
+            InterceptCaptureJudgedAngleDeg = InterceptCaptureJudgedAngleDeg,
+            InterceptCapturedOnJoin = InterceptCapturedOnJoin ? true : null,
             ForcedInterceptCapture = ForcedInterceptCapture,
             AltitudeHeldUntilEstablished = AltitudeHeldUntilEstablished ? true : null,
             MapHold = MapHold?.ToSnapshot(),
@@ -153,6 +169,8 @@ public sealed class ApproachClearance
             MapDistanceNm = dto.MapDistanceNm,
             InterceptCaptureDistanceNm = dto.InterceptCaptureDistanceNm,
             InterceptCaptureAngleDeg = dto.InterceptCaptureAngleDeg,
+            InterceptCaptureJudgedAngleDeg = dto.InterceptCaptureJudgedAngleDeg,
+            InterceptCapturedOnJoin = dto.InterceptCapturedOnJoin == true,
             ForcedInterceptCapture = dto.ForcedInterceptCapture,
             AltitudeHeldUntilEstablished = dto.AltitudeHeldUntilEstablished == true,
             MapHold = dto.MapHold is not null ? MissedApproachHold.FromSnapshot(dto.MapHold) : null,
