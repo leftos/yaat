@@ -2950,7 +2950,7 @@ All three support callsign prefix: `AAL123 TAKE`, `AAL123 GIVE AB`, `AAL123 GIVE
 **Visual indicators:**
 - The **RPO** column shows assigned controller initials
 - The radar datablock shows `[INITIALS]` on line 3
-- Optional color tint: in **Settings › Radar**, enable **Tint my assigned aircraft** (default green `#00FF00`); **Tint unassigned aircraft** colours aircraft with no RPO, and **Tint aircraft assigned to other RPOs** (default orange `#FFA500`) colours those held by someone else
+- Optional color tint: in **Settings › Radar**, enable **Tint my assigned aircraft** (default green `#00FF00`); **Tint unassigned aircraft** colours aircraft with no RPO, and **Assigned to other RPOs** (default orange `#FFA500`) colours those held by someone else
 
 Assignments are cleared when a member leaves (the other RPOs' lists and tints update at once), an aircraft is deleted, or the scenario is unloaded.
 
@@ -3445,7 +3445,7 @@ Links at the top: **Font sizes → Appearance**, **Always on top → General**.
 |---------|--------------|---------|
 | **Tint my assigned aircraft** + **Tint Color** | Colors targets and datablocks of aircraft assigned to you. | Off / `#00FF00` (green) |
 | **Tint unassigned aircraft** + **Tint Color** | Colors aircraft with no RPO assigned. | Off / `#888888` (gray) |
-| **Tint aircraft assigned to other RPOs** + **Tint Color** | Colors aircraft assigned to an RPO who is not you. Found in Settings search as "other rpo". | Off / `#FFA500` (orange) |
+| **Assigned to other RPOs** + **Tint Color** | Colors aircraft assigned to an RPO who is not you. Found in Settings search as "other rpo". | Off / `#FFA500` (orange) |
 | **Selected Aircraft Color** | Symbol and datablock color for the currently selected aircraft. | `#FFFFFF` (white) |
 
 #### Ground

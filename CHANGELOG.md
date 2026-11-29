@@ -1,12 +1,19 @@
 # Changelog
 
-## Unreleased
+## v0.20.2-beta [2026/11/29]
+
+### Highlights
+
+- The Radar can tint aircraft assigned to other RPOs in their own colour (Settings › Radar).
+- Settings › Radar › Toolbar Scale sizes the STARS DCB, ERAM toolbar and YAAT Scope bar separately.
+- Unspoken SAY and pilot lines and WRN warnings play a soft sound, on by default (Settings › Terminal › Sounds).
+- The approach grade checks the glideslope at the final approach fix and marks down an ILS joined above it.
 
 ### Added
 
 - The Radar can tint aircraft assigned to other RPOs in their own colour (Settings › Radar, off by default); the Unassigned tint now covers only aircraft no RPO holds.
 - Settings › Radar › Toolbar Scale sizes the STARS DCB, ERAM toolbar and YAAT Scope bar separately, from 50 to 300 percent.
-- SAY and pilot-speech lines that aren't spoken aloud, and WRN warnings, play a soft sound you can change or turn off in Settings › Terminal › Sounds.
+- SAY and pilot-speech lines that aren't spoken aloud, and WRN warnings, now play a soft sound in every session, on by default; change or turn it off in Settings › Terminal › Sounds.
 - `HFROFF <airport> <minutes>` releases the held departures one every N minutes until they are back on schedule.
 - EAPP's autocomplete offers a visual approach to each runway, such as `VIS28R`, after the published approaches.
 
@@ -17,9 +24,9 @@
 - The approach grade measures the glideslope as the aircraft crosses the final approach fix; an approach that never reaches it shows "n/a" unless its intercept was marked down.
 - The approach grade marks down an ILS joined above the glideslope or below its intercept altitude, shown in the Session Report's new GS @ intercept column.
 - An approach flown on the published procedure, a held clearance or a direct-to is no longer marked down for the minimum intercept distance.
-- The approach grade judges intercept angles by the pilot's rule (runway number or course) and skips JFAC or JLOC joins without an approach clearance.
-- A delayed visual approach clearance the pilot would refuse (field or traffic not in sight) is refused when you issue it, with the pilot's "unable", not "Pilot complying" and a later warning.
-- The audible alert on pilot transmissions is now the SAY sound in Settings › Terminal › Sounds, on by default.
+- The approach grade judges intercept angles by the pilot's rule (runway number or course), and a JFAC or JLOC join without an approach clearance is neither graded nor warned as an illegal intercept.
+- With a pilot reaction delay set, a command the pilot would refuse, such as a visual approach without the field or traffic in sight, is refused when you issue it, not answered "Pilot complying" and warned later.
+- The old audible alert on pilot transmissions (off by default) is replaced by the SAY sound, which is on for everyone whatever the old setting was.
 - Under HFR, the first due runway departure spawns on time, held at its hold-short, and HFROFF keeps the scenario's spacing instead of bunching them.
 - A RUNDOWN entry's Modify… opens with the entry's current message filled in and selected, on the Radar and in the Rundowns window.
 - Typed commands refuse a radial, distance or FRD off a navaid that cannot give it, such as a DME distance off a plain VOR.
