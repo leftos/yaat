@@ -132,3 +132,38 @@ public sealed record ProcedureFixupPlan(IReadOnlyList<ProcedureFixupRow> Rows, s
 /// <param name="Before">The text before.</param>
 /// <param name="After">The text after.</param>
 public sealed record ProcedureFixupChange(string AircraftId, ProcedureFixupField Field, int ItemIndex, string Before, string After);
+
+/// <summary>One working copy in an ARTCC-wide procedure fixup analysis.</summary>
+/// <param name="CopyId">The working copy's id.</param>
+/// <param name="Name">The scenario's name; empty when the copy could not be read.</param>
+/// <param name="Plan">The copy's findings; null when the copy could not be analysed.</param>
+/// <param name="Reason">Why the copy could not be analysed; null when it was.</param>
+public sealed record ProcedureFixupCopy(string CopyId, string Name, ProcedureFixupPlan? Plan, string? Reason);
+
+/// <summary>The findings of one ARTCC-wide analysis, one entry per working copy.</summary>
+/// <param name="Copies">The copies, in the store's listing order.</param>
+public sealed record ProcedureFixupArtccPlan(IReadOnlyList<ProcedureFixupCopy> Copies);
+
+/// <summary>What became of one working copy in an ARTCC-wide fixup write.</summary>
+/// <param name="CopyId">The working copy's id.</param>
+/// <param name="Name">The scenario's name; empty when the copy was not read (open in the editor) or could not be read.</param>
+/// <param name="Outcome">What became of the copy.</param>
+/// <param name="Changes">
+/// The fields the selection rewrote when the copy was written; empty for a copy open in the editor, whose selection the
+/// editor applies to its own scenario inside one undo step.
+/// </param>
+/// <param name="Reason">
+/// Why the copy was not written: its read or save failed, it is corrupt, or it is open in the editor and so left to the
+/// editor; null when it was written or the selection changed nothing.
+/// </param>
+public sealed record ProcedureFixupCopyOutcome(
+    string CopyId,
+    string Name,
+    ScenarioCopyWriteOutcome Outcome,
+    IReadOnlyList<ProcedureFixupChange> Changes,
+    string? Reason
+);
+
+/// <summary>What an ARTCC-wide fixup write did, per copy.</summary>
+/// <param name="Copies">One outcome per copy of the selection, in copy-id order.</param>
+public sealed record ProcedureFixupArtccResult(IReadOnlyList<ProcedureFixupCopyOutcome> Copies);

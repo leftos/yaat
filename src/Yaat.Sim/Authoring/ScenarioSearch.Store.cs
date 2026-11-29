@@ -12,7 +12,7 @@ namespace Yaat.Sim.Authoring;
 public static partial class ScenarioSearch
 {
     /// <summary>The reason a copy open in the editor is not written or reverted.</summary>
-    public const string OpenInEditorText = "open in the editor";
+    public const string OpenInEditorText = WorkingCopyWrite.OpenInEditorText;
 
     /// <summary>The reason a mirror's changes are not written when a working copy of it already exists.</summary>
     public const string MirrorHasCopyText = "a working copy of this server scenario already exists";
@@ -125,8 +125,8 @@ public static partial class ScenarioSearch
             return Outcome(copy, ScenarioCopyWriteOutcome.Failed, readError);
         }
 
-        (string? newText, int applied, string? corrupt) = Changed(oldText, copy, changes);
-        if (newText is null)
+        (ScenarioDocument? document, int applied, string? corrupt) = Changed(oldText, copy, changes);
+        if (document is null)
         {
             return Outcome(copy, ScenarioCopyWriteOutcome.SkippedCorrupt, corrupt);
         }
@@ -136,9 +136,10 @@ public static partial class ScenarioSearch
             return Outcome(copy, ScenarioCopyWriteOutcome.Unchanged, null);
         }
 
+        string newText = document.Write();
         return mirror
             ? SaveFromMirror(store, artccId, copy, (oldText, newText), applied)
-            : SaveInPlace(store, artccId, copy, (oldText, newText), applied);
+            : WorkingCopyWrite.Save(store, artccId, copy, (oldText, newText), applied);
     }
 
     private static (string? Text, string? Error) ReadCopyText(LocalScenarioStore store, string artccId, ScenarioCopyRef copy)
@@ -155,8 +156,8 @@ public static partial class ScenarioSearch
         }
     }
 
-    // The copy's text with its changes applied, or null and why the text is not a scenario that can be changed.
-    private static (string? Text, int Applied, string? Corrupt) Changed(string text, ScenarioCopyRef copy, List<ScenarioChange> changes)
+    // The copy's document with its changes applied, or null and why the text is not a scenario that can be changed.
+    private static (ScenarioDocument? Document, int Applied, string? Corrupt) Changed(string text, ScenarioCopyRef copy, List<ScenarioChange> changes)
     {
         string? reason = LocalScenarioStore.CheckScenario(text, out JsonObject? _);
         if (reason is not null)
@@ -175,27 +176,7 @@ public static partial class ScenarioSearch
         }
 
         int applied = Apply(document.Scenario, copy, changes);
-        return (document.Write(), applied, null);
-    }
-
-    private static ScenarioCopyWrite SaveInPlace(
-        LocalScenarioStore store,
-        string artccId,
-        ScenarioCopyRef copy,
-        (string Old, string New) text,
-        int applied
-    )
-    {
-        try
-        {
-            store.SaveWorkingCopy(artccId, copy.Id, text.New);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return Outcome(copy, ScenarioCopyWriteOutcome.Failed, ex.Message);
-        }
-
-        return new ScenarioCopyWrite(copy, ScenarioCopyWriteOutcome.Saved, copy.Id, applied, null, text.Old, text.New);
+        return (document, applied, null);
     }
 
     // Makes the mirror's working copy, checks it holds the mirror text the changes were made on, then saves the changed
