@@ -7,7 +7,7 @@ using Yaat.Sim.Scenarios;
 namespace Yaat.Sim.Authoring;
 
 /// <summary>
-/// Search and Replace over scenario documents, with no I/O: finds aircraft by field conditions, plans a replacement
+/// Search and Replace over scenario documents: finds aircraft by field conditions, plans a replacement
 /// without changing anything, applies a plan in place, and reports the route issues a plan adds to the aircraft it changes.
 /// </summary>
 public static partial class ScenarioSearch

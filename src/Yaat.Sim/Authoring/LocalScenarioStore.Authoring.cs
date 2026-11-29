@@ -202,6 +202,31 @@ public sealed partial class LocalScenarioStore
     }
 
     /// <summary>
+    /// Removes a working copy the caller has just created and not changed: its file, its sidecar and its base text file,
+    /// any of which may be absent, with no backup, since the copy holds nothing but what it was made from.
+    /// </summary>
+    /// <param name="artccId">The ARTCC.</param>
+    /// <param name="id">The working copy's id.</param>
+    /// <returns>Whether any file was deleted.</returns>
+    internal bool DiscardNewWorkingCopy(string artccId, string id)
+    {
+        string dir = ArtccDirectory(artccId);
+        RequireValidId(id);
+        lock (_gate)
+        {
+            bool deleted = DeleteIfPresent(LocalPath(dir, id));
+            deleted |= DeleteIfPresent(SidecarPath(dir, id));
+            deleted |= DeleteIfPresent(BasePath(dir, id));
+            if (deleted && Log.IsEnabled(LogLevel.Information))
+            {
+                Log.LogInformation("Discarded new working copy {Id} of {ArtccId}", id, artccId);
+            }
+
+            return deleted;
+        }
+    }
+
+    /// <summary>
     /// Imports a scenario file's text as a working copy. <see cref="ImportIdChoice.NewId"/> takes a fresh id from
     /// <paramref name="newId"/> and rewrites the JSON <c>id</c> (local-only); <see cref="ImportIdChoice.Skip"/> writes
     /// nothing; <see cref="ImportIdChoice.KeepId"/> keeps the file's id and text: over an existing working copy it

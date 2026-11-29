@@ -222,3 +222,76 @@ public sealed record ScenarioRouteIssue(ScenarioCopyRef Copy, string AircraftId,
 /// <param name="Issues">The new issues, in source and document order; empty on a refusal.</param>
 /// <param name="Refusal">Why the check did not run; null when it ran.</param>
 public sealed record ScenarioRouteCheck(IReadOnlyList<ScenarioRouteIssue> Issues, string? Refusal);
+
+/// <summary>What became of one copy when a plan was written.</summary>
+public enum ScenarioCopyWriteOutcome
+{
+    /// <summary>Written: a working copy in place, or a mirror's changes on a new working copy of it.</summary>
+    Saved,
+
+    /// <summary>Not written: the copy is open in the editor, or a mirror already has a working copy.</summary>
+    Refused,
+
+    /// <summary>Not written: reading or writing failed (a backup that could not be written, say); the copy is as it was.</summary>
+    Failed,
+
+    /// <summary>Not written: the copy's file is not a readable scenario.</summary>
+    SkippedCorrupt,
+
+    /// <summary>Not written: none of its changes still applies (its aircraft or preset commands are gone).</summary>
+    Unchanged,
+}
+
+/// <summary>One copy's result of writing a plan.</summary>
+/// <param name="Copy">The copy the changes were planned on.</param>
+/// <param name="Outcome">What became of it.</param>
+/// <param name="WorkingCopyId">The working copy written: the copy's own id, or the new copy's for a mirror; null unless saved.</param>
+/// <param name="Applied">The number of changes made; zero unless saved.</param>
+/// <param name="Reason">Why it was not written; null when saved.</param>
+/// <param name="PreviousText">
+/// A saved working copy's text before the write, which a revert restores; null for a copy made from a mirror (a revert
+/// deletes it) and for a copy not saved.
+/// </param>
+/// <param name="WrittenText">
+/// The text the write left in the working copy, which a revert requires the copy still to hold; null unless saved.
+/// </param>
+public sealed record ScenarioCopyWrite(
+    ScenarioCopyRef Copy,
+    ScenarioCopyWriteOutcome Outcome,
+    string? WorkingCopyId,
+    int Applied,
+    string? Reason,
+    string? PreviousText,
+    string? WrittenText
+);
+
+/// <summary>What writing a plan did, per copy; carries what a revert needs.</summary>
+/// <param name="Copies">One result per copy the plan's changes touch, in the order the changes first name them.</param>
+public sealed record ScenarioSearchWriteResult(IReadOnlyList<ScenarioCopyWrite> Copies);
+
+/// <summary>What became of one saved copy when a write was reverted.</summary>
+public enum ScenarioRevertOutcome
+{
+    /// <summary>The working copy's previous text was saved back (and the reverted text backed up).</summary>
+    Restored,
+
+    /// <summary>The working copy the write made from a mirror was deleted.</summary>
+    Deleted,
+
+    /// <summary>Not reverted: the revert's write failed, or the copy is already gone (nothing is recreated).</summary>
+    Failed,
+
+    /// <summary>Not reverted: the copy is open in the editor, or its text changed since the write; it is left as it is.</summary>
+    Refused,
+}
+
+/// <summary>One copy's result of a revert.</summary>
+/// <param name="Copy">The copy the changes were planned on.</param>
+/// <param name="WorkingCopyId">The working copy restored or deleted.</param>
+/// <param name="Outcome">What became of it.</param>
+/// <param name="Reason">Why it was not reverted; null otherwise.</param>
+public sealed record ScenarioCopyRevert(ScenarioCopyRef Copy, string WorkingCopyId, ScenarioRevertOutcome Outcome, string? Reason);
+
+/// <summary>What a revert did, per copy the write saved.</summary>
+/// <param name="Copies">One result per saved copy, in the write's order.</param>
+public sealed record ScenarioSearchRevertResult(IReadOnlyList<ScenarioCopyRevert> Copies);
