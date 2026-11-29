@@ -1498,6 +1498,9 @@ The per-user folder of named routes the author composed (`RouteLibrary`: one `{g
 **Route source**:
 One provider of candidate routes for a departure and destination pair (an `IRouteSource`, such as the csko source), whose routes `RouteFinder` merges, checks against navdata and orders; a source that fails is reported beside the others' routes, never fatal.
 
+**RPO sheet**:
+The Excel workbook an RPO reads during a session: a Summary sheet, then one sheet per chosen scenario with arrivals on the left and departures on the right (`RpoSheet` builds the rows from working copies, `RpoSheetWriter` writes the .xlsx).
+
 **Satellite window**:
 A window the Scenario Editor's Tools menu opens over the open copy (the spawn planner and the route composer): modeless and owned by the editor, one at a time, refreshed after each edit made in the editor, and closed with the copy or the editor (`ScenarioEditorWindow.Satellites.cs`, `ScenarioEditorViewModel.Satellites.cs`).
 

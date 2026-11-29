@@ -123,7 +123,7 @@ public static class ScenarioMetrics
     }
 
     /// <summary>Whether the aircraft starts on the ground as a departure: a parking spot or the runway.</summary>
-    private static bool IsDeparture(ScenarioAircraft aircraft) =>
+    internal static bool IsDeparture(ScenarioAircraft aircraft) =>
         (string.Equals(aircraft.StartingConditions?.Type, StartingConditionKinds.Parking, StringComparison.Ordinal))
         || (string.Equals(aircraft.StartingConditions?.Type, StartingConditionKinds.OnRunway, StringComparison.Ordinal));
 

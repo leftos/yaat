@@ -71,6 +71,9 @@
     <PackageReference Include="NAudio" Version="2.2.1" />
     <PackageReference Include="PortAudioSharp2" Version="1.0.6" />
     <PackageReference Include="SharpCompress" Version="0.48.0" />
+    <!-- Writes the Excel RPO sheet (Services/RpoSheetWriter.cs); its rows come from Yaat.Sim's RpoSheet, so no
+         spreadsheet type reaches that library. -->
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
     <!-- SharpHook gives us a cross-platform global keyboard hook so PTT works while another
          window has focus. We consume KeyPressed/KeyReleased events in passthrough mode — we
          never suppress, so other apps still see the key. -->
