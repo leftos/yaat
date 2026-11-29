@@ -6,8 +6,9 @@ namespace Yaat.Client.Services.Registry;
 
 /// <summary>
 /// The US-registered aircraft the FAA registry lists, each with the ICAO type its make and model match and the centroid of
-/// its owner's ZIP code, queried by distance from an airport. A registration is dropped when its status is not a registered one, its owner is not in the US, its
-/// make and model match no type in the FAA data or the aircraft specs, or its ZIP code has no centroid; each drop is counted.
+/// its owner's ZIP code, queried by distance from an airport. A registration is dropped when its status is not a registered
+/// one, its owner is not in the US, its make and model match no type in the FAA data or the aircraft specs, or its ZIP code
+/// has no centroid; each drop is counted.
 /// </summary>
 public sealed class NNumberIndex
 {
@@ -41,7 +42,7 @@ public sealed class NNumberIndex
         "28",
     };
 
-    private NNumberIndex(List<NNumberEntry> entries, Tally tally)
+    private NNumberIndex(List<NNumberEntry> entries, NNumberBuildTally tally)
     {
         Entries = entries;
         NotRegisteredCount = tally.NotRegistered;
@@ -69,26 +70,32 @@ public sealed class NNumberIndex
     /// <exception cref="InvalidDataException">A registry file is empty or lacks a column the index reads.</exception>
     public static NNumberIndex Build(TextReader master, TextReader aircraftReference, TextReader zipCentroids, RegistryTypeMatch typeMatch)
     {
-        IReadOnlyList<RegistryMasterRow> rows = RegistryParser.ReadMaster(master);
+        var tally = new NNumberBuildTally();
+        List<NNumberEntry> entries = [.. Enumerate(master, aircraftReference, zipCentroids, typeMatch, tally)];
+        return new NNumberIndex(entries, tally);
+    }
+
+    /// <summary>
+    /// The registrations <see cref="Build"/> keeps, in MASTER order, read one MASTER row at a time so a full registry is
+    /// never held whole; <paramref name="tally"/> counts the kept and dropped rows as the enumeration goes. The ACFTREF and
+    /// postal-code files are read on this call, MASTER as the enumeration runs.
+    /// </summary>
+    /// <param name="tally">Counts the enumeration fills; complete once the enumeration has run to its end.</param>
+    /// <exception cref="InvalidDataException">A registry file is empty or lacks a column the index reads.</exception>
+    public static IEnumerable<NNumberEntry> Enumerate(
+        TextReader master,
+        TextReader aircraftReference,
+        TextReader zipCentroids,
+        RegistryTypeMatch typeMatch,
+        NNumberBuildTally tally
+    )
+    {
+        ArgumentNullException.ThrowIfNull(master);
+        ArgumentNullException.ThrowIfNull(typeMatch);
+        ArgumentNullException.ThrowIfNull(tally);
         IReadOnlyDictionary<string, RegistryAircraftReference> references = RegistryParser.ReadAircraftReference(aircraftReference);
         IReadOnlyDictionary<string, LatLon> centroids = RegistryParser.ReadZipCentroids(zipCentroids);
-
-        var tally = new Tally(references, centroids, typeMatch);
-        var entries = new List<NNumberEntry>(rows.Count);
-        foreach (RegistryMasterRow row in rows)
-        {
-            if (tally.Admit(row) is { } entry)
-            {
-                entries.Add(entry);
-            }
-        }
-
-        if ((tally.NoCentroid > 0) && Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("N-number index: {Count} registrations dropped because their ZIP code has no centroid", tally.NoCentroid);
-        }
-
-        return new NNumberIndex(entries, tally);
+        return Admitted(RegistryParser.EnumerateMaster(master), new Admitter(references, centroids, typeMatch, tally), tally);
     }
 
     /// <summary>
@@ -106,12 +113,35 @@ public sealed class NNumberIndex
             return [];
         }
 
-        string? type = string.IsNullOrWhiteSpace(icaoTypeFilter) ? null : icaoTypeFilter.Trim();
+        string? type = TypeFilter(icaoTypeFilter);
+        return Nearest(
+            Entries
+                .Where(e => !(excludeHelicopters && e.IsHelicopter))
+                .Where(e => (type is null) || e.IcaoType.Equals(type, StringComparison.OrdinalIgnoreCase)),
+            airport,
+            radiusNm,
+            maxRows
+        );
+    }
+
+    /// <summary>A type filter as Near applies it: trimmed, and null when blank (no filter).</summary>
+    internal static string? TypeFilter(string? icaoTypeFilter) => string.IsNullOrWhiteSpace(icaoTypeFilter) ? null : icaoTypeFilter.Trim();
+
+    /// <summary>
+    /// The candidates within <paramref name="radiusNm"/> of <paramref name="airport"/> by great-circle distance to their
+    /// centroid, nearest first and by N-number (ordinal) on a tie, at most <paramref name="maxRows"/>: the one distance
+    /// and ordering rule every Near answers by.
+    /// </summary>
+    internal static IReadOnlyList<NNumberEntry> Nearest(IEnumerable<NNumberEntry> candidates, LatLon airport, double radiusNm, int maxRows)
+    {
+        if (maxRows <= 0)
+        {
+            return [];
+        }
+
         return
         [
-            .. Entries
-                .Where(e => !(excludeHelicopters && e.IsHelicopter))
-                .Where(e => (type is null) || e.IcaoType.Equals(type, StringComparison.OrdinalIgnoreCase))
+            .. candidates
                 .Select(e => (Entry: e, DistanceNm: GeoMath.DistanceNm(airport, e.Centroid)))
                 .Where(x => x.DistanceNm <= radiusNm)
                 .OrderBy(x => x.DistanceNm)
@@ -121,32 +151,42 @@ public sealed class NNumberIndex
         ];
     }
 
-    /// <summary>Admits a MASTER row as an entry or counts why it is dropped.</summary>
-    private sealed class Tally(
+    private static IEnumerable<NNumberEntry> Admitted(IEnumerable<RegistryMasterRow> rows, Admitter admitter, NNumberBuildTally tally)
+    {
+        foreach (RegistryMasterRow row in rows)
+        {
+            if (admitter.Admit(row) is { } entry)
+            {
+                tally.Kept++;
+                yield return entry;
+            }
+        }
+
+        if ((tally.NoCentroid > 0) && Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("N-number index: {Count} registrations dropped because their ZIP code has no centroid", tally.NoCentroid);
+        }
+    }
+
+    /// <summary>Admits a MASTER row as an entry or counts in the tally why it is dropped.</summary>
+    private sealed class Admitter(
         IReadOnlyDictionary<string, RegistryAircraftReference> references,
         IReadOnlyDictionary<string, LatLon> centroids,
-        RegistryTypeMatch typeMatch
+        RegistryTypeMatch typeMatch,
+        NNumberBuildTally tally
     )
     {
-        public int NotRegistered { get; private set; }
-
-        public int Foreign { get; private set; }
-
-        public int Unmatched { get; private set; }
-
-        public int NoCentroid { get; private set; }
-
         public NNumberEntry? Admit(RegistryMasterRow row)
         {
             if (!RegisteredStatusCodes.Contains(row.StatusCode))
             {
-                NotRegistered++;
+                tally.NotRegistered++;
                 return null;
             }
 
             if (!row.Country.Equals("US", StringComparison.OrdinalIgnoreCase))
             {
-                Foreign++;
+                tally.Foreign++;
                 return null;
             }
 
@@ -155,13 +195,13 @@ public sealed class NNumberIndex
                 || (typeMatch.Match(aircraft.Manufacturer, aircraft.Model) is not { } type)
             )
             {
-                Unmatched++;
+                tally.Unmatched++;
                 return null;
             }
 
             if (!centroids.TryGetValue(row.Zip5, out LatLon centroid))
             {
-                NoCentroid++;
+                tally.NoCentroid++;
                 return null;
             }
 
@@ -188,4 +228,23 @@ public sealed class NNumberIndex
                 Centroid = centroid,
             };
     }
+}
+
+/// <summary>The counts of one N-number index build: the registrations kept and, for each reason, the ones dropped.</summary>
+public sealed class NNumberBuildTally
+{
+    /// <summary>Registrations kept as entries.</summary>
+    public int Kept { get; internal set; }
+
+    /// <summary>Registrations dropped for a status not in <see cref="NNumberIndex.RegisteredStatusCodes"/>.</summary>
+    public int NotRegistered { get; internal set; }
+
+    /// <summary>Registered aircraft dropped because the owner's COUNTRY is not US.</summary>
+    public int Foreign { get; internal set; }
+
+    /// <summary>Registrations dropped because their MFR MDL CODE has no ACFTREF row or their make and model match no type.</summary>
+    public int Unmatched { get; internal set; }
+
+    /// <summary>Registrations with a type dropped because their ZIP code has no centroid.</summary>
+    public int NoCentroid { get; internal set; }
 }

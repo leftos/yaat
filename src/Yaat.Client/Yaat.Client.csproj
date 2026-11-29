@@ -62,6 +62,8 @@
     <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="10.0.14" />
     <PackageReference Include="MetadataExtractor" Version="2.9.2" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.13" />
+    <!-- The N-number finder's FAA registry index (NNumberStore). -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.1" />
     <!-- sherpa-onnx 2.0 dropped espeak-ng from its native, so this phonemizes TTS text (GPL-3.0-or-later);
          its build and content assets are excluded because the voice pack ships the identical espeak-ng-data. -->
@@ -78,9 +80,9 @@
          window has focus. We consume KeyPressed/KeyReleased events in passthrough mode — we
          never suppress, so other apps still see the key. -->
     <PackageReference Include="SharpHook" Version="7.0.0" />
-    <!-- Transitive via LM-Kit.NET 2026.7.4 -> Microsoft.Data.Sqlite 10.0.10 -> SQLitePCLRaw.bundle_e_sqlite3 2.1.11;
-         pin the native SQLite binary to patched 3.50.3 (GHSA-2m69-gcr7-jv3q). The managed core/provider stay at
-         2.1.11; the SQLite C API the provider P/Invokes is forward-compatible with the newer native lib. -->
+    <!-- Microsoft.Data.Sqlite 10.0.15 is a direct reference above (LM-Kit.NET 2026.7.4 also brings it); its
+         SQLitePCLRaw.bundle_e_sqlite3, core and provider resolve 2.1.13. Pin the native SQLite binary to patched
+         3.50.3 (GHSA-2m69-gcr7-jv3q); the SQLite C API the provider P/Invokes is forward-compatible with it. -->
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.50.3" />
     <!-- Transitive via LM-Kit.NET 2026.7.4 -> MimeKit 4.17.0 -> System.Security.Cryptography.Pkcs 10.0.0;
          pin the patched 10.0.13 (GHSA-846f-f764-76mx, GHSA-2fmv-rv2c-59x7). -->

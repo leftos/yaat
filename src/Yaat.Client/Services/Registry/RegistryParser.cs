@@ -46,10 +46,16 @@ public static class RegistryParser
 
     /// <summary>Read every registration of a MASTER file; a row with no N-number is skipped.</summary>
     /// <exception cref="InvalidDataException">The file is empty or its header lacks a column the index reads.</exception>
-    public static IReadOnlyList<RegistryMasterRow> ReadMaster(TextReader reader)
+    public static IReadOnlyList<RegistryMasterRow> ReadMaster(TextReader reader) => [.. EnumerateMaster(reader)];
+
+    /// <summary>
+    /// Read the registrations of a MASTER file one row at a time, so a full registry is never held whole; a row with no
+    /// N-number is skipped. The header is read and checked when the enumeration starts.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The file is empty or its header lacks a column the index reads.</exception>
+    public static IEnumerable<RegistryMasterRow> EnumerateMaster(TextReader reader)
     {
         int[] col = ReadHeader(reader, "N-NUMBER", "MFR MDL CODE", "CITY", "STATE", "ZIP CODE", "STATUS CODE", "COUNTRY");
-        var rows = new List<RegistryMasterRow>();
         foreach (string[] f in ReadRows(reader, ','))
         {
             string number = Field(f, col[0]);
@@ -59,20 +65,16 @@ public static class RegistryParser
             }
 
             string zip = Field(f, col[4]);
-            rows.Add(
-                new RegistryMasterRow(
-                    number,
-                    Field(f, col[1]),
-                    Field(f, col[2]),
-                    Field(f, col[3]),
-                    zip.Length > 5 ? zip[..5] : zip,
-                    Field(f, col[5]),
-                    Field(f, col[6])
-                )
+            yield return new RegistryMasterRow(
+                number,
+                Field(f, col[1]),
+                Field(f, col[2]),
+                Field(f, col[3]),
+                zip.Length > 5 ? zip[..5] : zip,
+                Field(f, col[5]),
+                Field(f, col[6])
             );
         }
-
-        return rows;
     }
 
     /// <summary>Read an ACFTREF file into its rows by CODE; a row with no code is skipped.</summary>

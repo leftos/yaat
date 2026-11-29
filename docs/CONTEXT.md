@@ -1480,6 +1480,9 @@ Opening the merge window over two scenarios: the import clash's Compare… (the 
 **Cumulative difficulty tier**:
 A Scenario Metrics hourly-rate tier that rolls the lower levels in: Easy counts the Easy aircraft, Medium the Easy and Medium ones, Hard all three (`ScenarioMetrics`); a custom level is reported alone and a blank one is in no tier.
 
+**N-number store**:
+The SQLite file of the registered aircraft the N-number finder searches (`NNumberStore`, `registry/nnumber.sqlite` under the app data folder): built from the FAA registry files to a `.tmp` file and moved into place, so every open store is disposed before a rebuild; `Near` answers as `NNumberIndex.Near` does.
+
 **NAIPPlus**:
 The USGS National Map aerial imagery service the Airport Editor draws under a map, fetched as Web Mercator tiles and credited to the USGS.
 
@@ -1488,6 +1491,9 @@ A published route's expanded length (departure airport, every fix, arrival airpo
 
 **Preferred route**:
 A route the FAA publishes for an origin and destination pair in its preferred IFR routes file (PFR, in the NASR 28-day subscription), of a type such as high, low or tower en route (TEC); `PreferredRouteSource` offers it with the FAA's notes in `FoundRoute.Preferred` (`PreferredRouteInfo`). Not the same as a published SID and STAR pairing (`PublishedRouteInfo`).
+
+**Registered near**:
+How the N-number finder places an aircraft: the distance from the airport to the centroid of its owner's ZIP code, since the registry holds no aircraft position.
 
 **Route history**:
 The routes, aircraft types and airline prefixes yaat-server has seen in live SWIM flight plans, kept in a rolling window of per-day buckets (`RouteHistoryIndex`) and offered by `RouteHistorySource`; a full callsign is never kept, only a three-letter airline prefix.

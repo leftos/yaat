@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Collections.ObjectModel;
 using Microsoft.Extensions.Logging;
 
 namespace Yaat.Sim.Data.Vnas;
@@ -24,7 +25,10 @@ public static class AircraftTypeCatalog
     private static Snapshot _snapshot = Snapshot.Empty;
 
     /// <summary>Replaces the catalog with the types in <paramref name="specs"/>, fed from the same load as the aircraft categories.</summary>
-    /// <param name="specs">The AircraftSpecs rows; rows with a blank designator are skipped, and a repeated designator keeps its first row.</param>
+    /// <param name="specs">
+    /// The AircraftSpecs rows, every one kept in <see cref="Specs"/>; the types skip rows with a blank designator, and a repeated
+    /// designator keeps its first row.
+    /// </param>
     public static void Initialize(IEnumerable<AircraftSpecEntry> specs)
     {
         var built = Snapshot.Build(specs);
@@ -58,6 +62,12 @@ public static class AircraftTypeCatalog
     /// override included.
     /// </summary>
     public static bool IsEmpty => Current().Entries.Length == 0;
+
+    /// <summary>
+    /// Gets every AircraftSpecs row the catalog was fed, in file order, each variant row of a designator included, read as
+    /// <see cref="Search"/> reads it, a scoped override included.
+    /// </summary>
+    public static IReadOnlyList<AircraftSpecEntry> Specs => Current().Specs;
 
     /// <summary>The catalog types whose designator starts with <paramref name="prefix"/>, ignoring case, in ordinal designator order.</summary>
     /// <param name="prefix">The typed text; it is trimmed, and a blank prefix finds nothing.</param>
@@ -94,21 +104,24 @@ public static class AircraftTypeCatalog
         public void Dispose() => Scoped.Value = previous;
     }
 
-    // One immutable catalog: the entries in ordinal designator order and their designators, swapped as one reference.
-    private sealed class Snapshot(AircraftTypeEntry[] entries)
+    // One immutable catalog: the entries in ordinal designator order, their designators and every row it was fed, swapped as one reference.
+    private sealed class Snapshot(AircraftTypeEntry[] entries, ReadOnlyCollection<AircraftSpecEntry> specs)
     {
-        public static readonly Snapshot Empty = new([]);
+        public static readonly Snapshot Empty = new([], []);
 
         public AircraftTypeEntry[] Entries { get; } = entries;
+
+        public ReadOnlyCollection<AircraftSpecEntry> Specs { get; } = specs;
 
         public FrozenSet<string> Designators { get; } = entries.Select(e => e.Designator).ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
         public static Snapshot Build(IEnumerable<AircraftSpecEntry> specs)
         {
             ArgumentNullException.ThrowIfNull(specs);
+            AircraftSpecEntry[] rows = [.. specs];
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var entries = new List<AircraftTypeEntry>();
-            foreach (AircraftSpecEntry spec in specs)
+            foreach (AircraftSpecEntry spec in rows)
             {
                 if (!string.IsNullOrWhiteSpace(spec.Designator) && seen.Add(spec.Designator))
                 {
@@ -116,7 +129,7 @@ public static class AircraftTypeCatalog
                 }
             }
 
-            return new Snapshot([.. entries.OrderBy(e => e.Designator, StringComparer.Ordinal)]);
+            return new Snapshot([.. entries.OrderBy(e => e.Designator, StringComparer.Ordinal)], Array.AsReadOnly(rows));
         }
     }
 }

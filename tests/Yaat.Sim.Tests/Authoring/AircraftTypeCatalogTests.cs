@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Data.Vnas;
@@ -78,6 +79,54 @@ public class AircraftTypeCatalogTests
         TestVnasData.EnsureInitialized();
 
         Assert.Empty(AircraftTypeCatalog.Search("B73", limit));
+    }
+
+    [Fact]
+    public void Specs_HoldsEveryRow_IncludingEachRowOfOneDesignator()
+    {
+        TestVnasData.EnsureInitialized();
+        List<AircraftSpecEntry> rows = ReadSpecs();
+
+        Assert.Equal(rows.Count, AircraftTypeCatalog.Specs.Count);
+        // C172: the real data files the Skyhawk under many rows ("172", "172 Cutlass", "Hawk XP", ...).
+        string[] c172Models = [.. rows.Where(s => s.Designator == "C172").Select(s => s.Model)];
+        Assert.True(c172Models.Length > 1, $"only {c172Models.Length} C172 rows in the specs");
+        Assert.Equal(c172Models, AircraftTypeCatalog.Specs.Where(s => s.Designator == "C172").Select(s => s.Model));
+    }
+
+    [Fact]
+    public void Specs_IsReadOnly_NotTheSnapshotsArray()
+    {
+        TestVnasData.EnsureInitialized();
+
+        Assert.IsType<ReadOnlyCollection<AircraftSpecEntry>>(AircraftTypeCatalog.Specs);
+        Assert.False(AircraftTypeCatalog.Specs is AircraftSpecEntry[]);
+    }
+
+    [Fact]
+    public void Search_OffersOneEntryForADesignatorWithManyRows()
+    {
+        TestVnasData.EnsureInitialized();
+        AircraftSpecEntry first = ReadSpecs().First(s => s.Designator == "C172");
+
+        AircraftTypeEntry c172 = Assert.Single(AircraftTypeCatalog.Search("C172", 10), e => e.Designator == "C172");
+
+        Assert.Equal(new AircraftTypeEntry("C172", first.Manufacturer, first.Model, first.Wtc), c172);
+    }
+
+    [Fact]
+    public void ScopedOverride_ItsRowsAreTheSpecsInsideTheScope()
+    {
+        TestVnasData.EnsureInitialized();
+        AircraftSpecEntry[] twoC172Rows = [.. ReadSpecs().Where(s => s.Designator == "C172").Take(2)];
+
+        using (AircraftTypeCatalog.ScopedOverride(twoC172Rows))
+        {
+            Assert.Equal(twoC172Rows, AircraftTypeCatalog.Specs);
+            Assert.Single(AircraftTypeCatalog.Search("C172", 5));
+        }
+
+        Assert.Equal(ReadSpecs().Count, AircraftTypeCatalog.Specs.Count);
     }
 
     [Fact]
