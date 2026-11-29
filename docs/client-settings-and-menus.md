@@ -98,7 +98,7 @@ Copying view settings from the loaded scenario is a source in the Apply Layout d
 - **A new preference key needs a bundle decision.** Place it in `BundledRules` with a validation rule, or in `UnbundledKeys` with a reason; `SettingsBundlePreferencesTests.EverySettingsSectionPreference_IsAllowlistedOrNamedExcluded` fails until it is.
 - **A new view gets "Settings for this view…".** Its right-click menu appends `ViewSettingsMenu`'s item after the shared aircraft menu, pinned per view by `ViewSettingsMenuTests`.
 - **A new View menu pop-out gets an item under Windows.** `ViewMenuPopOutTests.ViewMenu_HasAPopOutItemForEveryDockablePanel` fails otherwise, and an item with a hotkey shows it (`ViewMenu_PopOutAndBarItems_ShowTheirCurrentHotkey`).
-- **A new hotkey is a preference plus a keybind descriptor.** Its `UserPreferences` field and its entry in the view model's keybind list give it its Keys row, its search entry, its clash check and its reset; dispatch goes through `WindowHotkeys` (the Task Index row "Add or rebind a configurable hotkey").
+- **A new hotkey is a preference plus a keybind descriptor.** Its `UserPreferences` field and its entry in the view model's keybind list give it its Keys row, its search entry, its clash check and its reset; dispatch goes through `WindowHotkeys` (the Task Index row "Add or rebind a configurable hotkey"). Every configurable hotkey, take control and quick bookmark included, dispatches there, never in `MainWindow.OnKeyDown`: a key matched only in the main window is dead whenever its panel is popped out.
 - **A new session setting is decided as a default or room-only.** A room setting either gets a Scenario defaults control in the same form as the flyout's, or a line in the "Room only" card.
 
 ## File map

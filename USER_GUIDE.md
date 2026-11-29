@@ -249,10 +249,10 @@ To the left of the command box, the **active-position selector** shows the [TCP]
 | Key | Action |
 |-----|--------|
 | ~ (tilde) | Focus the command input from anywhere in the app *(default)* |
-| Ctrl+T | Take control of the selected aircraft *(default)* |
+| Ctrl+T | Take control of the selected aircraft, from any YAAT window including pop-outs *(default)* |
 | Ctrl+Shift+T | In the Radar, docked with focus in it or popped out (Cmd+Shift+T on macOS): toggle TDM |
 | Ctrl+Shift+T | Toggle window always-on-top *(default)* |
-| Ctrl+B | Drop a quick timeline bookmark *(default)* |
+| Ctrl+B | Drop a quick timeline bookmark, from any YAAT window *(default)* |
 | Ctrl+Shift+L / G / R / E / C / M | Pop out or dock the aircraft list / ground view / Radar / terminal / controllers / METAR *(default)* |
 | Ctrl+Shift+F | Show or hide the favorites bar *(default)* |
 | Ctrl+Shift+N | Stamp the sim time and selected aircraft into the Notes window (only while it is focused; fixed) |
@@ -2932,7 +2932,7 @@ When multiple instructors/RPOs are in the same room, aircraft can be assigned to
 
 The items act on the aircraft you right-clicked.
 
-**Keybind:** Press **Ctrl+T** (configurable) with an aircraft selected to take control instantly.
+**Keybind:** Press **Ctrl+T** (configurable) with an aircraft selected to take control instantly, from any YAAT window including a popped-out Radar, terminal or aircraft list. With no aircraft selected the key does nothing.
 
 **Terminal commands:**
 - `TAKE` — assign the selected aircraft to yourself
@@ -3539,9 +3539,9 @@ Click a button, then press the key or combo to rebind it. While a button is wait
 |---------|--------------|---------|
 | **Aircraft Select Key** | In the command input, selects the aircraft matching the typed callsign without sending a command. | Numpad + |
 | **Focus Command Input Key** | From anywhere in the app, moves focus to the command input. | ~ (tilde) |
-| **Take Control Key** | Assigns the selected aircraft to yourself (RPO take control). | Ctrl+T |
+| **Take Control Key** | Assigns the selected aircraft to yourself (RPO take control), from any YAAT window; does nothing with no aircraft selected. | Ctrl+T |
 | **Always on Top Key** | Toggles always-on-top for the focused pop-out window. | Ctrl+Shift+T |
-| **Quick Bookmark Key** | Drops an unnamed bookmark on the timeline at the current position. | Ctrl+B |
+| **Quick Bookmark Key** | Drops an unnamed bookmark on the timeline at the current position, from any YAAT window. | Ctrl+B |
 
 #### Speech
 

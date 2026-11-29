@@ -30,6 +30,10 @@ namespace Yaat.Client.Views;
 /// <item><b>Open Settings</b> — Ctrl+, by default asks the <see cref="MainViewModel"/> for Settings with no section of its
 /// own: an open Settings window comes to the front on the section it is on, and a closed one opens at General. Scoped to
 /// YAAT working windows, so it does nothing inside Settings itself.</item>
+/// <item><b>Take control and quick bookmark</b> — the Take control key assigns the selected aircraft to you (the TAKE
+/// command's take control), and the quick-bookmark key adds an unnamed bookmark at the current time. Both are rebindable in
+/// Settings, and both stay unhandled when there is nothing to act on (no selected aircraft, no timeline). Scoped to YAAT
+/// working windows.</item>
 /// </list>
 ///
 /// These are in-app shortcuts (they only fire while a YAAT window has focus), deliberately unlike the
@@ -101,7 +105,7 @@ internal static class WindowHotkeys
             return;
         }
 
-        // Both hotkeys read their keybind from the single application preferences, resolved via the
+        // Every hotkey reads its keybind from the single application preferences, resolved via the
         // one MainViewModel. Strips/TDLS windows carry their own VM, so resolution falls back to the
         // app MainWindow.
         MainViewModel? vm = ResolveMainViewModel(window);
@@ -140,8 +144,42 @@ internal static class WindowHotkeys
         }
     }
 
+    /// <summary>
+    /// Runs the take-control key when it matches and an aircraft is selected; false (the press stays unhandled) otherwise.
+    /// </summary>
+    private static bool RunTakeControlKey(MainViewModel vm, KeyEventArgs e)
+    {
+        if ((vm.SelectedAircraft is not { } aircraft) || (!Matches(vm.Preferences.TakeControlKey, e)))
+        {
+            return false;
+        }
+
+        _ = vm.TakeControlAsync(aircraft.Callsign);
+        return true;
+    }
+
+    /// <summary>
+    /// Runs the quick-bookmark key when it matches and the timeline is up; false (the press stays unhandled) otherwise.
+    /// </summary>
+    private static bool RunQuickBookmarkKey(MainViewModel vm, KeyEventArgs e)
+    {
+        if ((!vm.IsTimelineAvailable) || (!Matches(vm.Preferences.QuickBookmarkKey, e)))
+        {
+            return false;
+        }
+
+        vm.QuickAddBookmarkCommand.Execute(null);
+        return true;
+    }
+
     private static void RunScopedKeyAction(MainViewModel vm, KeyEventArgs e)
     {
+        if (RunTakeControlKey(vm, e) || RunQuickBookmarkKey(vm, e))
+        {
+            e.Handled = true;
+            return;
+        }
+
         foreach ((Func<UserPreferences, string> keybind, Action<MainViewModel> action) in ScopedKeyActions)
         {
             if (Matches(keybind(vm.Preferences), e))

@@ -3663,10 +3663,6 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
         return Task.CompletedTask;
     }
 
-    private Key _takeControlKey = Key.T;
-    private KeyModifiers _takeControlModifiers = KeyModifiers.Control;
-    private Key _quickBookmarkKey = Key.B;
-    private KeyModifiers _quickBookmarkModifiers = KeyModifiers.Control;
     private Key _pttKey = Key.RightCtrl;
     private KeyModifiers _pttModifiers = KeyModifiers.None;
 
@@ -3723,18 +3719,6 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
         if (cmdView is not null && SettingsViewModel.ParseKeybind(prefs.AircraftSelectKey, out Key selKey, out KeyModifiers selMods))
         {
             cmdView.SetAircraftSelectKeybind(selKey, selMods);
-        }
-
-        if (SettingsViewModel.ParseKeybind(prefs.TakeControlKey, out Key takeKey, out KeyModifiers takeMods))
-        {
-            _takeControlKey = takeKey;
-            _takeControlModifiers = takeMods;
-        }
-
-        if (SettingsViewModel.ParseKeybind(prefs.QuickBookmarkKey, out Key bmKey, out KeyModifiers bmMods))
-        {
-            _quickBookmarkKey = bmKey;
-            _quickBookmarkModifiers = bmMods;
         }
 
         if (SettingsViewModel.ParseKeybind(prefs.PttKey, out Key pttKey, out KeyModifiers pttMods))
@@ -4184,30 +4168,6 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (
-            e.Key == _takeControlKey
-            && e.KeyModifiers == _takeControlModifiers
-            && DataContext is MainViewModel takeVm
-            && takeVm.SelectedAircraft is not null
-        )
-        {
-            _ = takeVm.TakeControlAsync(takeVm.SelectedAircraft.Callsign);
-            e.Handled = true;
-            return;
-        }
-
-        if (
-            e.Key == _quickBookmarkKey
-            && e.KeyModifiers == _quickBookmarkModifiers
-            && DataContext is MainViewModel bookmarkVm
-            && bookmarkVm.IsTimelineAvailable
-        )
-        {
-            bookmarkVm.QuickAddBookmarkCommand.Execute(null);
-            e.Handled = true;
-            return;
-        }
-
         // PTT start. Windows auto-repeats held keys, so StartPtt is a no-op after the first press
         // and SpeechRecognitionService only actually records once. Works even when the command
         // input has focus because this handler runs at the Window level.
