@@ -63,7 +63,7 @@ public class IssueSwa5131PtKccrS19RTests(ITestOutputHelper output)
             IndicatedAirspeed = 200,
             Declination = 13.0, // Approx for KCCR area; matches snapshot at t=1605.
             FlightPlan = new AircraftFlightPlan { Destination = "KCCR", Route = "" },
-            Procedure = new AircraftProcedure { DestinationRunway = null },
+            Procedure = new AircraftProcedure(),
         };
     }
 

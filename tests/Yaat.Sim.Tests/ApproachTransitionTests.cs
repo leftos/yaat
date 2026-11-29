@@ -30,7 +30,7 @@ public class ApproachTransitionTests(ITestOutputHelper output)
         string? destinationRunway = null
     )
     {
-        return new AircraftState
+        var aircraft = new AircraftState
         {
             Callsign = callsign,
             AircraftType = aircraftType,
@@ -38,8 +38,10 @@ public class ApproachTransitionTests(ITestOutputHelper output)
             Altitude = 5000,
             Position = new LatLon(lat, lon),
             FlightPlan = new AircraftFlightPlan { Destination = destination, Route = route },
-            Procedure = new AircraftProcedure { DestinationRunway = destinationRunway },
+            Procedure = new AircraftProcedure(),
         };
+        aircraft.Procedure.SetDestinationRunway(destinationRunway, fromStar: false);
+        return aircraft;
     }
 
     // --- CNF fixes absent from vNAS NavData (resolved from CIFP terminal waypoints) ---
@@ -293,7 +295,7 @@ public class ApproachTransitionTests(ITestOutputHelper output)
 
         var eapp = new ExpectApproachCommand("I30", null);
         Assert.True(CommandDispatcher.Dispatch(eapp, aircraft, TestDispatch.Context(Random.Shared)).Success);
-        aircraft.Procedure.DestinationRunway = "30";
+        aircraft.Procedure.SetDestinationRunway("30", fromStar: false);
 
         int allxxIdxBeforeH30 = aircraft.Targets.NavigationRoute.ToList().FindIndex(t => t.Name == "ALLXX");
         Assert.True(allxxIdxBeforeH30 >= 0);

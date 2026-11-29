@@ -478,7 +478,7 @@ public sealed class ProceedOnCourseTests
     {
         AircraftState ac = OnLeg(Fix("KATTS"), Fix("INYOE"), 0.5, AseToSfo());
         ac.Targets.AssignedMagneticHeading = new MagneticHeading(250);
-        ac.Procedure.DestinationRunway = "28L";
+        ac.Procedure.SetDestinationRunway("28L", fromStar: true);
 
         CommandResult result = Send(ac, "OC");
 
@@ -493,7 +493,7 @@ public sealed class ProceedOnCourseTests
         AircraftState probe = OnLeg(Fix("KATTS"), Fix("INYOE"), 0.5, AseToSfo());
         List<ResolvedFix> resolved = Expanded(AseToSfo());
         LiveTrafficAssumer.InstallRouteFrom(probe, resolved, resolved.FindIndex(f => f.Name == "INYOE"));
-        probe.Procedure.DestinationRunway = runway;
+        probe.Procedure.SetDestinationRunway(runway, fromStar: false);
         ArrivalRouteResolver.ApplyStarSpeedRestrictions(probe, probe.FlightPlan.Route, []);
         return [.. probe.Targets.NavigationRoute.Select(t => t.SpeedRestriction)];
     }

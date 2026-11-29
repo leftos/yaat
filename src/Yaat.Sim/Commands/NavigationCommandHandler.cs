@@ -1115,9 +1115,19 @@ internal static class NavigationCommandHandler
         // CIFP runway-transition lookup and downstream approach selection use it. Zero-pad it to the
         // same form as RunwayInfo.Designator so a single-digit designator ("1R") matches the CIFP
         // "RW01R" key rather than silently dropping the transition (issue #273).
+        string? priorRunway = aircraft.Procedure.DestinationRunway;
+        bool priorRunwayFromStar = aircraft.Procedure.DestinationRunwayFromStar;
         if (cmd.RunwayTransition is { } runwayArg)
         {
-            aircraft.Procedure.DestinationRunway = RunwayIdentifier.NormalizeDesignator(runwayArg);
+            aircraft.Procedure.SetDestinationRunway(RunwayIdentifier.NormalizeDesignator(runwayArg), fromStar: true);
+        }
+
+        // A refused JARR must not leave the runway its own argument named behind as the landing runway a later vector
+        // would then be entitled to clear.
+        CommandResult Fail(string message)
+        {
+            aircraft.Procedure.SetDestinationRunway(priorRunway, priorRunwayFromStar);
+            return new CommandResult(false, message);
         }
 
         // Try CIFP STAR first for constrained navigation targets
@@ -1150,7 +1160,7 @@ internal static class NavigationCommandHandler
         IReadOnlyList<string>? starBody = navDb.GetStarBody(cmd.StarId);
         if (starBody is null || starBody.Count == 0)
         {
-            return new CommandResult(false, $"Unknown STAR: {cmd.StarId}");
+            return Fail($"Unknown STAR: {cmd.StarId}");
         }
 
         List<string> routeFixes;
@@ -1175,7 +1185,7 @@ internal static class NavigationCommandHandler
                 }
                 else
                 {
-                    return new CommandResult(false, $"Unknown transition or fix '{cmd.Transition}' for STAR {cmd.StarId}");
+                    return Fail($"Unknown transition or fix '{cmd.Transition}' for STAR {cmd.StarId}");
                 }
             }
         }
@@ -1186,7 +1196,7 @@ internal static class NavigationCommandHandler
 
         if (routeFixes.Count == 0)
         {
-            return new CommandResult(false, $"No navigable fixes found for STAR {cmd.StarId}");
+            return Fail($"No navigable fixes found for STAR {cmd.StarId}");
         }
 
         // Deduplicate adjacent identical fix names
@@ -1213,7 +1223,7 @@ internal static class NavigationCommandHandler
 
         if (aircraft.Targets.NavigationRoute.Count == 0)
         {
-            return new CommandResult(false, $"Could not resolve fixes for STAR {cmd.StarId}");
+            return Fail($"Could not resolve fixes for STAR {cmd.StarId}");
         }
 
         // Set STAR state even for NavData fallback (allows DVIA later)
@@ -1386,7 +1396,7 @@ internal static class NavigationCommandHandler
     /// </summary>
     internal static void SyncDestinationRunwayWithActiveStar(AircraftState aircraft, string runwayDesignator)
     {
-        aircraft.Procedure.DestinationRunway = runwayDesignator;
+        aircraft.Procedure.SetDestinationRunway(runwayDesignator, fromStar: false);
         ExtendActiveStarWithRunwayTransition(aircraft, runwayDesignator);
     }
 
@@ -2041,7 +2051,7 @@ internal static class NavigationCommandHandler
         };
 
         aircraft.Phases = new PhaseList { AssignedRunway = approachRunway, ActiveApproach = clearance };
-        aircraft.Procedure.DestinationRunway = approachRunway.Designator;
+        aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
 
         aircraft.Phases.Add(interceptPhase);
         aircraft.Phases.Add(finalPhase);

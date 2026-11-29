@@ -858,7 +858,7 @@ public class NavRouteOverlayProjectorTests
         AircraftState ac = Routed([new NavigationTarget { Name = "EMZOH", Position = new LatLon(lat, lon) }, hirmo]);
         ac.Position = new LatLon(37.5, -121.8);
         ac.Approach.Expected = "H12-Z";
-        ac.Procedure.DestinationRunway = "12";
+        ac.Procedure.SetDestinationRunway("12", fromStar: false);
 
         var cmd = new ClearedApproachCommand("H12-Z", "KOAK", false, null, null, null, null, null, null, null, null);
         CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, ac);

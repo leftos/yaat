@@ -585,7 +585,7 @@ public static class LiveTrafficAssumer
             string display = RunwayIdentifier.ToDisplayDesignator(runway.Designator);
             if (distNm <= gateNm && offDeg <= EstablishedHeadingDeg && xtkNm <= EstablishedCrossTrackNm)
             {
-                ac.Procedure.DestinationRunway = runway.Designator;
+                ac.Procedure.SetDestinationRunway(runway.Designator, fromStar: false);
                 CommandResult result = ApproachCommandHandler.TryClearedApproach(
                     new ClearedApproachCommand(null, runway.AirportId, true, null, null, null, null, null, null, null, null),
                     ac

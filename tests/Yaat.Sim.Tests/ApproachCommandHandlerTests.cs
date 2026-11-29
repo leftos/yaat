@@ -882,7 +882,7 @@ public class ApproachCommandHandlerTests
     {
         AircraftState aircraft = MakeAircraft();
         aircraft.Approach.Expected = "I28R";
-        aircraft.Procedure.DestinationRunway = "28L";
+        aircraft.Procedure.SetDestinationRunway("28L", fromStar: false);
         NavigationDatabase navDb = MakeNavDb();
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
 

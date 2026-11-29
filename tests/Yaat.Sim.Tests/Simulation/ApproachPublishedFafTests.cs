@@ -79,7 +79,7 @@ public class ApproachPublishedFafTests(ITestOutputHelper output)
                 Altitude = PlannedAltitude.Ifr(5000),
                 CruiseSpeed = 250,
             },
-            Procedure = new AircraftProcedure { DestinationRunway = null },
+            Procedure = new AircraftProcedure(),
         };
         var capp = new ClearedApproachCommand("I28L", "KSFO", false, null, null, null, null, null, null, null, null);
         CommandResult cleared = ApproachCommandHandler.TryClearedApproach(capp, ac);

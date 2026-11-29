@@ -223,7 +223,7 @@ public class ProcedureCommandTests
         AircraftState aircraft = CreateAircraft(altitude: 15000);
         aircraft.FlightPlan.Destination = "KSEA";
         aircraft.Procedure.ActiveStarId = "CHINS5";
-        aircraft.Procedure.DestinationRunway = "34R";
+        aircraft.Procedure.SetDestinationRunway("34R", fromStar: false);
         (double Lat, double Lon) raddy = NavigationDatabase.Instance.GetFixPosition("RADDY")!.Value;
         aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = "RADDY", Position = new LatLon(raddy.Lat, raddy.Lon) });
 

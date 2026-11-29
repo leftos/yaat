@@ -53,7 +53,7 @@ public class N182akCcrS19RFawneIafTests(ITestOutputHelper output)
                 Route = "OAK ENI KEARN",
                 FlightRules = "IFR",
             },
-            Procedure = new AircraftProcedure { DestinationRunway = null },
+            Procedure = new AircraftProcedure(),
         };
     }
 

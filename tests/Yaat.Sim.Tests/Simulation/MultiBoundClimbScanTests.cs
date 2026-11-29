@@ -393,8 +393,9 @@ public class MultiBoundClimbScanTests
             IndicatedAirspeed = 210,
             Position = new LatLon(37.5, -121.8),
             FlightPlan = new AircraftFlightPlan { Destination = "KOAK", Route = "KBUR.OROSZ2.COREZ..RGOOD.EMZOH4.KOAK" },
-            Procedure = new AircraftProcedure { DestinationRunway = "12" },
+            Procedure = new AircraftProcedure(),
         };
+        ac.Procedure.SetDestinationRunway("12", fromStar: false);
         ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = "EMZOH", Position = new LatLon(emzoh.Lat, emzoh.Lon) });
         ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = "HIRMO", Position = new LatLon(hirmo.Lat, hirmo.Lon) });
         ac.Approach.Expected = "H12-Z";

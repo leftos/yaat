@@ -139,7 +139,7 @@ public class Issue63CappExpectedApproachTests(ITestOutputHelper output)
 
         // Clear the scenario-set ExpectedApproach so EAPP's own write is the only source.
         aircraft.Approach.Expected = null;
-        aircraft.Procedure.DestinationRunway = null;
+        aircraft.Procedure.SetDestinationRunway(null, fromStar: false);
 
         CommandResult result = engine.SendCommand("USC28", "EAPP I30");
 

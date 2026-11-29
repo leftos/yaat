@@ -618,8 +618,9 @@ public class NavRouteRestrictionLatencyTests
         return aircraft;
     }
 
-    private static AircraftState ApproachAircraft() =>
-        new()
+    private static AircraftState ApproachAircraft()
+    {
+        var aircraft = new AircraftState
         {
             Callsign = "N123",
             AircraftType = "B738",
@@ -627,8 +628,11 @@ public class NavRouteRestrictionLatencyTests
             Altitude = 5000,
             Position = new LatLon(37.5, -121.8),
             FlightPlan = new AircraftFlightPlan { Destination = "KOAK", Route = "KBUR.OROSZ2.COREZ..RGOOD.EMZOH4.KOAK" },
-            Procedure = new AircraftProcedure { DestinationRunway = "12" },
+            Procedure = new AircraftProcedure(),
         };
+        aircraft.Procedure.SetDestinationRunway("12", fromStar: false);
+        return aircraft;
+    }
 
     private static void SendOk(DescendViaSupersedesEarlierAltitudeTests.Harness harness, string command)
     {

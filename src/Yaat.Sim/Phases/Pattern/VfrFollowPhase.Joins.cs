@@ -781,7 +781,7 @@ public sealed partial class VfrFollowPhase
         }
 
         ctx.Aircraft.Approach.FollowingCallsign = keepFollowing ? TargetCallsign : null;
-        ctx.Aircraft.Procedure.DestinationRunway = runway.Designator;
+        ctx.Aircraft.Procedure.SetDestinationRunway(runway.Designator, fromStar: false);
         ApplyArmedLandingClearance(ctx.Aircraft, armedClearance, armedClearedRunwayId, runway);
         ctx.Aircraft.Phases.Start(ctx);
     }

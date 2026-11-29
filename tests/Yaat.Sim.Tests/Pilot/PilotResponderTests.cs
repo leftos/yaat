@@ -1909,7 +1909,7 @@ public class PilotResponderTests
         // the aircraft was on, because the parser leaves Leg=null and the verbalizer
         // tied on capture count and fell to the first-declared rule.
         AircraftState ac = MakeAircraftWithAssignedRunway("N342T", "28R");
-        ac.Procedure.DestinationRunway = "28R";
+        ac.Procedure.SetDestinationRunway("28R", fromStar: false);
         ac.Phases!.Add(new DownwindPhase());
         CompoundCommand compound = Compound(new ExtendPatternCommand());
 
@@ -1922,7 +1922,7 @@ public class PilotResponderTests
     public void BuildReadback_ExtendOnUpwind_SaysUpwindWithRunway()
     {
         AircraftState ac = MakeAircraftWithAssignedRunway("N342T", "28R");
-        ac.Procedure.DestinationRunway = "28R";
+        ac.Procedure.SetDestinationRunway("28R", fromStar: false);
         ac.Phases!.Add(new UpwindPhase());
         CompoundCommand compound = Compound(new ExtendPatternCommand());
 
@@ -1935,7 +1935,7 @@ public class PilotResponderTests
     public void BuildReadback_ExtendOnCrosswind_SaysCrosswindWithRunway()
     {
         AircraftState ac = MakeAircraftWithAssignedRunway("N342T", "28R");
-        ac.Procedure.DestinationRunway = "28R";
+        ac.Procedure.SetDestinationRunway("28R", fromStar: false);
         ac.Phases!.Add(new CrosswindPhase());
         CompoundCommand compound = Compound(new ExtendPatternCommand());
 

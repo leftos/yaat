@@ -41,7 +41,7 @@ public class HoldInLieuInboundCourseTests(ITestOutputHelper output)
             IndicatedAirspeed = 110,
             Declination = 15.0,
             FlightPlan = new AircraftFlightPlan { Destination = "KACV", Route = "" },
-            Procedure = new AircraftProcedure { DestinationRunway = null },
+            Procedure = new AircraftProcedure(),
         };
         aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = "SEGVE", Position = new LatLon(segve.Value.Lat, segve.Value.Lon) });
 

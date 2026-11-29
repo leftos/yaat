@@ -206,8 +206,9 @@ public class FlightPlanCommandHandlerTests
             Callsign = "N123",
             AircraftType = "B738",
             FlightPlan = new AircraftFlightPlan { Destination = "KSFO" },
-            Procedure = new AircraftProcedure { ActiveStarId = "EMZOH4", DestinationRunway = "12" },
+            Procedure = new AircraftProcedure { ActiveStarId = "EMZOH4" },
         };
+        aircraft.Procedure.SetDestinationRunway("12", fromStar: true);
         aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = "HIRMO", Position = new LatLon(hirmoPos.Value.Lat, hirmoPos.Value.Lon) });
         aircraft.Approach.Expected = "H28R";
         // The pending clearance belongs to the airport being LEFT (KSFO): an approach at the NEW
@@ -253,9 +254,10 @@ public class FlightPlanCommandHandlerTests
             TrueHeading = new TrueHeading(280),
             IsOnGround = true,
             FlightPlan = new AircraftFlightPlan { Departure = "KOAK", Destination = "KSFO" },
-            Procedure = new AircraftProcedure { ActiveStarId = "EMZOH4", DestinationRunway = "28R" },
+            Procedure = new AircraftProcedure { ActiveStarId = "EMZOH4" },
             Phases = new PhaseList(),
         };
+        aircraft.Procedure.SetDestinationRunway("28R", fromStar: true);
         aircraft.Phases.Add(new TaxiingPhase());
         aircraft.Phases.Start(
             new PhaseContext

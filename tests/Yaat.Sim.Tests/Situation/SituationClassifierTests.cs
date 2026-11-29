@@ -230,7 +230,7 @@ public sealed class SituationClassifierTests
     public void Classify_IfrWithDestinationRunway_IsArrival()
     {
         AircraftState ac = Airborne("IFR", "LAX", "OAK", Radial.Away(150, 200));
-        ac.Procedure.DestinationRunway = "30";
+        ac.Procedure.SetDestinationRunway("30", fromStar: false);
 
         Assert.Equal(AircraftSituation.IfrArrival, SituationClassifier.Classify(ac, Now, AircraftSituation.Unknown));
     }

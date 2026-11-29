@@ -3248,7 +3248,7 @@ public static class FlightPhysics
         // has no assigned runway at all.
         if (aircraft.Phases?.AssignedRunway is null)
         {
-            aircraft.Procedure.DestinationRunway = null;
+            aircraft.Procedure.SetDestinationRunway(null, fromStar: false);
         }
         aircraft.Procedure.LastProcedureSpeedKts = null;
         aircraft.Procedure.LastCrossedPublishedSpeedKts = null;

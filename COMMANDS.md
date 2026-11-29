@@ -1653,7 +1653,7 @@ The PT is **not** engaged when the aircraft is on a NoPT transition (a published
 
 "Inside the final approach fix" for the altitude rule and the `GA` refusal means established on the final and no further out than the runway's published FAF distance (5nm when none is published), not the 5nm speed gate.
 
-**Expect approach:** `EAPP I28R` tells the pilot to expect the ILS 28R approach. This sets the expected approach on the aircraft state (visible in the data grid), programs the approach fix names for display, and assigns the approach's runway as the aircraft's `DestinationRunway` — matching real-world phraseology where "expect ILS Runway 28R" implies arrival runway 28R.
+**Expect approach:** `EAPP I28R` tells the pilot to expect the ILS 28R approach. This sets the expected approach on the aircraft state (visible in the data grid), programs the approach fix names for display, and assigns the approach's runway as the aircraft's `DestinationRunway` — matching real-world phraseology where "expect ILS Runway 28R" implies arrival runway 28R. That runway outlives the STAR: a later heading or direct that ends the STAR keeps it.
 
 If a STAR is already loaded, its runway-transition fixes for the new runway are appended to the live navigation route so the published radar-vector tail enters the route immediately, without waiting for `CAPP`. A `JARR` issued after `EAPP` (no prior `RWY`) picks up the runway transition too. Does not clear the aircraft for the approach.
 
@@ -1834,7 +1834,7 @@ In solo training with a radar student, the IFR pilot asks for further clearance 
 | `JARR OAK.SALI2` | Join [STAR](#glossary): navigate to nearest fix on the SALI2 arrival into OAK |
 | `JARR SALI2` | Join STAR by name (airport inferred from destination; version digit optional, e.g. `SALI`) |
 | `JARR SALI2 KENNO` | Join STAR via specific entry fix KENNO |
-| `JARR SALI2 28R` | Join STAR for landing runway 28R (selects the runway transition, sets the destination runway) |
+| `JARR SALI2 28R` | Join STAR for landing runway 28R (selects the runway transition, sets the destination runway; the runway ends with the STAR unless an approach, pattern entry, `EAPP`, `JFAC`, `FOLLOW` or live traffic has set it since) |
 | `JARR SALI2 KENNO 28R` | Join STAR via entry fix KENNO for runway 28R |
 | `JARR OAK.SALI2 KENNO` | Join STAR with both airport qualifier and entry fix |
 | `JAWY V25` | Join airway: intercept and join airway V25, following fixes in the direction of travel |
@@ -1856,7 +1856,7 @@ In solo training with a radar student, the IFR pilot asks for further clearance 
 `OC` (also "on course" / "proceed on course" by speech, and the **Proceed on course** menu row) sends an airborne aircraft back to its filed route. It is distinct from `CTO OC` / `CTOPP OC`, which are takeoff modifiers; any takeoff clearance followed by "on course" by speech is `CTO … OC`.
 
 - **IFR**: rejoins the filed route at the next fix ahead (the end fix of the closest route leg, whatever the aircraft's track), then flies the rest of the route. Readback "on course, direct {fix}" (variants "proceeding on course, direct {fix}, {callsign}"; a busy pilot says "direct {fix}").
-- **Procedures**: an active SID or STAR, with its climb via / descend via, stays when no heading is assigned and the rejoin fix is on that procedure's body or filed transition; otherwise it ends. When the remainder reaches the filed STAR it is re-activated with its published speeds (no descend via). Past the SID's end under a climb via, the aircraft keeps climbing to the via's top altitude. Still on the SID's coded legs (departure phase) it answers "Proceed on course: already on the {SID} departure".
+- **Procedures**: an active SID or STAR, with its climb via / descend via, stays when no heading is assigned and the rejoin fix is on that procedure's body or filed transition; otherwise it ends. Ending a STAR (this, a heading, a direct) clears the destination runway only when the STAR's own runway transition set it (`JARR` with a runway, a scenario's on-STAR spawn with one); a runway an approach, pattern entry, `EAPP`, `JFAC`, `FOLLOW` or live traffic set stays. `APT` and the route's end clear it as before. When the remainder reaches the filed STAR it is re-activated with its published speeds (no descend via). Past the SID's end under a climb via, the aircraft keeps climbing to the via's top altitude. Still on the SID's coded legs (departure phase) it answers "Proceed on course: already on the {SID} departure".
 - **No route fix ahead, or no route**: clearance-limit direct to the destination, where it holds. **VFR**: plain direct to the destination, flown past. Readback "on course".
 - **Kept and cleared**: the assigned altitude and speed stay; the assigned heading and turn direction are cleared. A plain hold ends; a VFR aircraft leaves the pattern on upwind, crosswind, downwind or base.
 - **Refused**: "Unable, short final" on a pattern final; "Unable, on the approach" in the approach phases; "Unable, cleared {approach} approach" or "Unable, cleared for the approach, say intentions" with an approach clearance; "Unable, on the route" on a military route; "OC is an airborne command: {callsign} is on the ground"; "OC: {callsign} has no filed route fix ahead and no destination to proceed to".

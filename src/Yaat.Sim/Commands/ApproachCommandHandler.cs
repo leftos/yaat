@@ -492,7 +492,7 @@ public static class ApproachCommandHandler
                     AssignedRunway = approachRunway,
                     ConnectingFix = reclearedEstablished ? aircraft.Approach.PendingClearance!.ConnectingFix : connectingFix,
                 };
-                aircraft.Procedure.DestinationRunway = approachRunway.Designator;
+                aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
 
                 // Append approach fixes after the connecting fix in the NavigationRoute
                 AppendApproachFixesToNavRoute(aircraft, trimmedFixes);
@@ -513,7 +513,7 @@ public static class ApproachCommandHandler
         ApproachClearance immClearance = BuildClearance(procedure, transition, airport, facResult, approachRunway, cmd.Force);
 
         aircraft.Phases = new PhaseList { AssignedRunway = approachRunway, ActiveApproach = immClearance };
-        aircraft.Procedure.DestinationRunway = approachRunway.Designator;
+        aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
 
         // Clear assigned heading — approach takes over steering
         aircraft.Targets.AssignedMagneticHeading = null;
@@ -728,7 +728,7 @@ public static class ApproachCommandHandler
         };
 
         aircraft.Phases = new PhaseList { AssignedRunway = approachRunway, ActiveApproach = clearance };
-        aircraft.Procedure.DestinationRunway = approachRunway.Designator;
+        aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
 
         // Insert procedure turn (PI) if needed — approach navigation then flies the common route from the first
         // fix still ahead on the inbound course (as for CAPP above).
@@ -853,7 +853,7 @@ public static class ApproachCommandHandler
         };
 
         aircraft.Phases = new PhaseList { AssignedRunway = approachRunway, ActiveApproach = clearance };
-        aircraft.Procedure.DestinationRunway = approachRunway.Designator;
+        aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
 
         // The intercept's threshold is the landing threshold: its distance is scored against the
         // approach gate, which the P/CG measures from there.
@@ -1221,7 +1221,7 @@ public static class ApproachCommandHandler
         };
 
         aircraft.Phases = new PhaseList { AssignedRunway = approachRunway, ActiveApproach = clearance };
-        aircraft.Procedure.DestinationRunway = approachRunway.Designator;
+        aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
         aircraft.Approach.Expected = ApproachIds.Visual(approachRunway.Designator);
 
         // Determine execution path based on aircraft position
@@ -1626,7 +1626,7 @@ public static class ApproachCommandHandler
 
         string designator = runway.Designator;
         aircraft.Approach.Expected = ApproachIds.Visual(designator);
-        aircraft.Procedure.DestinationRunway = designator;
+        aircraft.Procedure.SetDestinationRunway(designator, fromStar: false);
         NavigationCommandHandler.ExtendActiveStarWithRunwayTransition(aircraft, designator);
         return new CommandResult(true, ApproachIds.ExpectingText(aircraft.Approach.Expected));
     }
@@ -3068,7 +3068,7 @@ public static class ApproachCommandHandler
         aircraft.Approach.Expected = null;
         aircraft.ExpectedApproachAdvisedAtSeconds = null;
         aircraft.Targets.NavigationRoute.Clear();
-        aircraft.Procedure.DestinationRunway = null;
+        aircraft.Procedure.SetDestinationRunway(null, fromStar: false);
         aircraft.Targets.AssignedMagneticHeading = null;
         aircraft.Procedure.ActiveStarId = null;
         aircraft.Procedure.StarViaMode = false;

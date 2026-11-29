@@ -231,6 +231,35 @@ public class SnapshotRoundTripTests
     }
 
     /// <summary>
+    /// Whether a STAR's runway transition set the destination runway round-trips, so a resumed or replayed aircraft keeps
+    /// the record of where its runway came from; a non-STAR runway writes no flag, and a snapshot without it restores false.
+    /// </summary>
+    [Fact]
+    public void AircraftProcedure_DestinationRunwayFromStar_RoundTrips()
+    {
+        var fromStar = new AircraftProcedure();
+        fromStar.SetDestinationRunway("28R", fromStar: true);
+
+        string json = JsonSerializer.Serialize(fromStar.ToSnapshot(), RecordingJsonOptions.Default);
+        var restored = AircraftProcedure.FromSnapshot(JsonSerializer.Deserialize<AircraftProcedureDto>(json, RecordingJsonOptions.Default)!);
+
+        Assert.Equal("28R", restored.DestinationRunway);
+        Assert.True(restored.DestinationRunwayFromStar);
+
+        var nonStar = new AircraftProcedure();
+        nonStar.SetDestinationRunway("28R", fromStar: false);
+        string nonStarJson = JsonSerializer.Serialize(nonStar.ToSnapshot(), RecordingJsonOptions.Default);
+        Assert.DoesNotContain(nameof(AircraftProcedureDto.DestinationRunwayFromStar), nonStarJson, StringComparison.Ordinal);
+
+        JsonObject older = JsonNode.Parse(json)!.AsObject();
+        Assert.True(older.Remove(nameof(AircraftProcedureDto.DestinationRunwayFromStar)));
+        var withoutFlag = AircraftProcedure.FromSnapshot(older.Deserialize<AircraftProcedureDto>(RecordingJsonOptions.Default)!);
+
+        Assert.Equal("28R", withoutFlag.DestinationRunway);
+        Assert.False(withoutFlag.DestinationRunwayFromStar);
+    }
+
+    /// <summary>
     /// A fix's speed stamp round-trips through the recording serializer apart from its crossing stamp, and a published speed
     /// with no stamp comes back unstamped.
     /// </summary>

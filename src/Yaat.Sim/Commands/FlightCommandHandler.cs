@@ -1413,8 +1413,9 @@ internal static class FlightCommandHandler
         if (!keepsStar && (aircraft.Procedure.ActiveStarId is not null))
         {
             string? destinationRunway = aircraft.Procedure.DestinationRunway;
+            bool destinationRunwayFromStar = aircraft.Procedure.DestinationRunwayFromStar;
             ClearActiveStar(aircraft);
-            aircraft.Procedure.DestinationRunway = destinationRunway;
+            aircraft.Procedure.SetDestinationRunway(destinationRunway, destinationRunwayFromStar);
         }
 
         if (KeptProcedureStillActive(aircraft, keepsSid, keepsStar))
@@ -2581,14 +2582,22 @@ internal static class FlightCommandHandler
         aircraft.Procedure.LastCrossedPublishedSpeedKts = null;
     }
 
-    /// <summary>The STAR half of <see cref="ClearActiveProcedure"/>: the STAR, its descend via and the destination runway.</summary>
+    /// <summary>
+    /// The STAR half of <see cref="ClearActiveProcedure"/>: the STAR, its descend via and the destination runway when
+    /// the STAR's own transition set it.
+    /// </summary>
     private static void ClearActiveStar(AircraftState aircraft)
     {
         aircraft.Procedure.ActiveStarId = null;
         aircraft.Procedure.StarViaMode = false;
         aircraft.Procedure.StarViaTransmissionId = null;
         aircraft.Procedure.StarViaFloor = null;
-        aircraft.Procedure.DestinationRunway = null;
+        // A runway a STAR's own transition set ends with the STAR; an approach's or a pattern's outlives it.
+        if (aircraft.Procedure.DestinationRunwayFromStar)
+        {
+            aircraft.Procedure.SetDestinationRunway(null, fromStar: false);
+        }
+
         aircraft.Procedure.LastCrossedPublishedSpeedKts = null;
     }
 

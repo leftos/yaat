@@ -1921,7 +1921,7 @@ public static class CommandDispatcher
                 // Telling a pilot to expect "ILS 30" implies the arrival runway is 30. Set
                 // DestinationRunway so the active STAR can load its runway transition (and
                 // anything else that keys off the assigned runway) without a separate RWY.
-                aircraft.Procedure.DestinationRunway = eappRunway.Designator;
+                aircraft.Procedure.SetDestinationRunway(eappRunway.Designator, fromStar: false);
                 // If a STAR is already active, extend the live NavigationRoute with the
                 // runway transition for the new runway — otherwise the published vector
                 // segment off the STAR's final fix never enters the route until CAPP.

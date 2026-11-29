@@ -220,7 +220,7 @@ Every per-domain handler follows the same read/write rules:
   - `aircraft.Targets.*` (`ControlTargets`, `src/Yaat.Sim/ControlTargets.cs`) — the autopilot panel. Lateral: `TargetTrueHeading`,
     `AssignedMagneticHeading`, `PreferredTurnDirection`, `NavigationRoute` (get-only list). Vertical: `TargetAltitude`, `AssignedAltitude`,
     `AltitudeFloor`, `AltitudeCeiling`. Speed: `TargetSpeed`, `AssignedSpeed`, `SpeedFloor`, `SpeedCeiling`, `TargetMach`, `HasExplicitSpeedCommand`.
-  - `aircraft.Procedure.*` (SID/STAR via-mode, active procedure IDs, `DestinationRunway`).
+  - `aircraft.Procedure.*` (SID/STAR via-mode, active procedure IDs, `DestinationRunway`, written only through `AircraftProcedure.SetDestinationRunway(runway, fromStar)`; `ClearActiveStar` clears it only when `DestinationRunwayFromStar` is set).
   - A fresh `PhaseList` installed on `aircraft.Phases` (approach/pattern/ground handlers do this).
 - **Return** `CommandResult(true, message)` on success or `CommandResult(false, reason)` on failure. Success messages are joined for the RPO. A handler that knows the pilot's own words sets `PilotReadback` (success) or `PilotUnable` (refusal) on the result; see [Handler-built readbacks](#handler-built-readbacks).
 - **Never move the aircraft directly.** Physics reads `Targets` next tick and turns/climbs/accelerates toward them ([tick-loop.md](tick-loop.md)).
