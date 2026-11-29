@@ -2664,6 +2664,8 @@ When a new command replaces queued work, YAAT clears only conflicting control su
 
 This means adjusting speed does not cancel a turn, and issuing a heading does not cancel a previously queued altitude trigger unless that queued block also contained lateral work. A heading does cancel a pending `JRADO`, `JRADI`, `JAWY` or `DEPART` from an earlier transmission, together with the rest of that transmission (`JRADO SNS264; DCT SHOEY` then `FH 360` leaves only the heading).
 
+A bare `WAIT n` / `WAITD n` (or `SQ 1200; WAIT 30`) claims no dimension, so it drops nothing and leaves the phase alone; `WARP` and `WARPG` clear the whole queue and every pending deferral, and say so in the warning. `SPDN RFAS` is speed work like `SPDN`. `WAIT 180; HO 4U` holds the handoff until the wait ends and keeps the queued blocks.
+
 If a queued block is dropped, YAAT adds a terminal warning naming the lost block. Note that the supersede-on-conflict behavior applies only to **immediate** commands; commands gated by a precondition (`AT`/`ONHO`/`WAIT`/`BEHIND`/…) are additive and never cancel each other (see below).
 
 A fresh `TAXI`, `TAXIAUTO`, `PUSH` or `PUSHM` replaces the taxi plan queued behind the current movement, including a pending `WAIT`/`GIVEWAY` that would taxi the aircraft later, and the warning names what was dropped (`lost: WAIT 30 TAXI M4 M1`). `HOLD`, `RES`, a lone `HS` or `CROSS`, and a mid-push `PUSH FACE`/`PUSH TAIL` leave the queued route alone.

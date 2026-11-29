@@ -20,6 +20,9 @@
 
 ### Fixed
 
+- `WAIT 180; HO 4U` holds the handoff until the wait ends and keeps the aircraft's queued preset blocks, such as an AT-fix descent.
+- A bare WAIT or WAITD no longer clears the aircraft's queued commands or cancels its visual approach on final.
+- SPDN RFAS replaces only queued speed instructions instead of clearing the aircraft's whole queue.
 - An instrument approach clearance keeps the pilot's field-in-sight report, so a later CVA needs no new RFIS.
 - At a towered field a bare CVA clears the visual to the expected approach's runway instead of asking for the runway.
 - Aircraft held by an RPO who leaves, disconnects or is kicked show as unassigned on the other RPOs' screens at once.

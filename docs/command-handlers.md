@@ -120,7 +120,7 @@ A follower's driven route carries no hold short, so a bare `RES` to one answers 
 3b. **Pure pattern-modifier reroute** — a compound whose every block is a single-command, no-condition `EXT`/`SA`/`MNA`
    (`compound.Blocks.All(IsImmediatePhaseModifierBlock)`, `CommandDispatcher.cs`) on an aircraft with **no active phase** is applied directly via
    `ApplyTransparentCompound` too — `EXT DOWNWIND; SA` included, the last-armed modifier winning the single `PendingEntryModifier` slot. These are
-   tower commands → dimension `All`, and `ClearConflictingBlocks`'s fast path fires for `All` and `None` alike, so without this the queue wipe
+   tower commands → dimension `All`, and `ClearConflictingBlocks`'s fast path fires for `All` (a `None` compound supersedes nothing), so without this the queue wipe
    (step 7) would destroy a queued pattern entry the moment their dispatcher arm makes dry-run succeed. Applying directly pre-arms the queued entry
    (`AircraftPattern.PendingEntryModifier`, consumed by `TryEnterPattern` when it builds the circuit) without touching the queue. With an active
    phase the phase gate (step 4) already returns before the wipe, so this reroute is scoped to the no-phase case only. A modifier-*led mixed*
@@ -499,8 +499,8 @@ Enum + registry + scheme + parser are covered in `architecture.md`. Inside the d
   queued pattern entry they exist to modify. The dispatcher-local `IsPhaseTransparentCommand` (`CommandDispatcher.cs`) is a **narrow** subset used by the phase gate to
   fall through to normal dispatch (apply via the handler without clearing the active phase). They are not interchangeable. The real hazard runs the
   other way: a "harmless" status verb that is **omitted** from the broad list but whose `GetCommandDimension` resolves to `None` falls through to
-  normal dispatch, where `ClearConflictingBlocks`'s `All`/`None` fast path clears the **entire** pending queue — wiping a
-  queued pattern entry whether or not a phase is active (the in-code comment at `CommandDispatcher.cs` documents this, citing N435C in S2-OAK-5).
+  normal dispatch. There a `None` compound supersedes nothing in `ClearConflictingBlocks`, so the queue survives; the hazard is the phase gate,
+  where the active phase's `CanAcceptCommand` can refuse the verb or clear the phase for it (N435C in S2-OAK-5 was the queue-wipe form of this).
   The **broad** list has a second job inside the gate: it is what `FindPhaseGateDriverIndex` uses to skip transparent siblings when picking the
   command the phase's `CanAcceptCommand` is asked about. Adding a status verb to only the narrow list therefore still lets it wrongly drive the gate
   when it leads a mixed parallel block.

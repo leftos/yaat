@@ -610,8 +610,7 @@ public static class CommandDispatcher
     /// <summary>
     /// The deferral gates and the phase-transparent routes. Phase-transparent commands (squawk, ident, say, RFIS/RTIS, etc.)
     /// apply directly without consulting phases, clearing the queue, or clearing deferred dispatches — regardless of phase
-    /// state: the same <c>None</c>-dimension fast path in ClearConflictingBlocks that wipes the queue when phases are active
-    /// also wipes it when phases are null, so the protection must apply both ways (N435C in S2-OAK-5).
+    /// state, whether phases are active or null (N435C in S2-OAK-5).
     /// <para>
     /// A <c>;</c>-sequenced compound led by an all-transparent block (<c>SQ; SQNORM; PUSH; ...</c>) has the transparent block
     /// peeled off, applied immediately, and the remainder dispatched fresh — so the phase gate is driven by the first block that
@@ -652,7 +651,7 @@ public static class CommandDispatcher
     }
 
     /// <summary>
-    /// The routes that must not reach ClearConflictingBlocks's All/None-dimension fast path, which would wipe a queued pattern
+    /// The routes that must not reach ClearConflictingBlocks's All-dimension fast path, which would wipe a queued pattern
     /// entry (an ERD sitting behind DCT VPCOL): pattern modifiers (EXT / SA / MNA) on an aircraft with no active phase, which
     /// ApplyCommand pre-arms against the queued entry (the last-armed modifier wins), and a landing/option clearance pre-issued
     /// behind a still-queued pattern entry with no phase list at all — a CLAND with nothing queued keeps the ordinary
@@ -909,9 +908,10 @@ public static class CommandDispatcher
 
         // Conditional incoming commands are purely additive: append the triggered block
         // without disturbing existing queue blocks or pending deferred dispatches. A fresh
-        // immediate command supersedes (dimension-aware clear + cancel pending WAITs); a
-        // firing deferral (ctx.PreserveConditionals) supersedes conflicting *untriggered*
-        // work but keeps triggered conditionals and other deferrals.
+        // immediate command supersedes (dimension-aware clear + cancel pending WAITs; one that
+        // claims no axis, a bare WAIT, supersedes nothing); a firing deferral
+        // (ctx.PreserveConditionals) supersedes conflicting *untriggered* work but keeps
+        // triggered conditionals and other deferrals.
         bool conditionalIncoming = IsConditionalIncoming(compound);
         List<CommandBlock> preserved;
         if (conditionalIncoming)
@@ -1383,14 +1383,16 @@ public static class CommandDispatcher
     /// The supersede a fresh, unconditional transmission runs in <see cref="DispatchCompoundCore"/> before it enqueues: queued
     /// blocks conflicting with <paramref name="compound"/>'s dimensions are dropped (with the queue-clear warning) and the
     /// non-conflicting ones returned for the caller to put back, and pending WAITs are cancelled unless a firing deferral
-    /// is dispatching.
+    /// is dispatching. A compound that claims no axis (a bare WAIT) drops nothing and cancels nothing.
     /// </summary>
     private static List<CommandBlock> SupersedeForTransmission(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
     {
         CommandDimension incomingDims = CommandDescriber.GetCompoundDimensions(compound);
         List<CommandBlock> preserved = ClearConflictingBlocks(aircraft, incomingDims, ctx, ctx.PreserveConditionals, out List<CommandBlock> dropped);
         EmitQueueClearWarning(aircraft, dropped, [], compound);
-        if (!ctx.PreserveConditionals)
+
+        // A compound that claims no axis (a bare WAIT) supersedes nothing, pending WAIT payloads included.
+        if ((!ctx.PreserveConditionals) && (incomingDims != CommandDimension.None))
         {
             aircraft.DeferredDispatches.Clear();
         }
@@ -2539,7 +2541,7 @@ public static class CommandDispatcher
     /// <summary>
     /// True when a block is a single, unconditional landing/option clearance (CLAND/TG/SG/LA/COPT).
     /// These are tower commands, so <see cref="CommandDescriber.GetCommandDimension"/> reports
-    /// <see cref="CommandDimension.All"/> and the All/None fast path in
+    /// <see cref="CommandDimension.All"/> and the All fast path in
     /// <see cref="ClearConflictingBlocks"/> wipes the whole queue — destroying the very queued pattern
     /// entry the clearance is meant to pre-arm. (Today a no-phase CLAND survives only because
     /// DryRunValidate rejects it before dispatch reaches the wipe.) Deliberately distinct from
@@ -3121,7 +3123,7 @@ public static class CommandDispatcher
     /// Whether <see cref="TryDeferLeadingWait"/> defers <paramref name="compound"/>: an unconditioned first block holding a
     /// <c>WAIT</c>/<c>WAITD</c> with something left to run once it is stripped (a bare WAIT is queued instead).
     /// </summary>
-    private static bool DefersBehindLeadingWait(CompoundCommand compound) =>
+    internal static bool DefersBehindLeadingWait(CompoundCommand compound) =>
         (compound.Blocks[0].Condition is null) && (StripDeferralGateBlocks(compound) is not null);
 
     /// <summary>Whether <see cref="TryDeferGiveWay"/> takes <paramref name="compound"/>: a first block behind a give-way condition.</summary>
@@ -3210,22 +3212,16 @@ public static class CommandDispatcher
             return null;
         }
 
-        // Sim-control bypass: destructive teleports (WARP/WARPG) that wipe phase/queue/route
-        // state inside the handler. The phase gate would otherwise reject them in any phase
-        // whose CanAcceptCommand switch doesn't whitelist them — and there's nothing for the
-        // gate to protect, since the handler clears everything before applying the warp.
+        // Sim-control bypass: destructive teleports (WARP/WARPG). Their handlers clear the phases and
+        // route (WARPG the queue too), and their All dimension supersedes the queue and pending WAITs.
+        // The phase gate would otherwise reject them in any phase whose CanAcceptCommand switch
+        // doesn't whitelist them — and there's nothing for the gate to protect.
         if (IsSimControlBypass(cmdType))
         {
             return null;
         }
 
-        // A bare WAIT (nothing chained: a WAIT with a payload was deferred before this gate) only queues a pause, so on an
-        // approach leg it must not cancel the approach. Every other phase keeps its own acceptance (pushback refuses it).
-        if (
-            (aircraft.Phases?.ActiveApproach is not null)
-            && ApproachAltitudeHold.IsApproachPhase(currentPhase)
-            && (firstCmd is WaitCommand or WaitDistanceCommand)
-        )
+        if (IsBareWaitKeepingThePhase(firstCmd, aircraft, currentPhase, cmdType))
         {
             return null;
         }
@@ -3275,6 +3271,27 @@ public static class CommandDispatcher
         // <see cref="BuildApplyAction"/> after a successful apply so a later
         // validation/apply failure does not release internal state (e.g. RV SID hold).
         return null;
+    }
+
+    /// <summary>
+    /// A bare WAIT or WAITD (nothing chained: a WAIT with a payload was deferred before the phase gate) only queues a pause,
+    /// so it keeps whatever phase is active: on an approach leg with the approach clearance in force, and in every phase
+    /// whose acceptance would otherwise clear the phase for it (a VFR final). A phase that refuses it (pushback) still
+    /// refuses it.
+    /// </summary>
+    private static bool IsBareWaitKeepingThePhase(ParsedCommand firstCmd, AircraftState aircraft, Phase currentPhase, CanonicalCommandType cmdType)
+    {
+        if (firstCmd is not (WaitCommand or WaitDistanceCommand))
+        {
+            return false;
+        }
+
+        if ((aircraft.Phases?.ActiveApproach is not null) && ApproachAltitudeHold.IsApproachPhase(currentPhase))
+        {
+            return true;
+        }
+
+        return !currentPhase.CanAcceptCommand(cmdType).IsRejected;
     }
 
     /// <summary>
@@ -4954,13 +4971,21 @@ public static class CommandDispatcher
         CommandQueue queue = aircraft.Queue;
         droppedBlocks = [];
 
-        // Fast path: All/None → clear everything (original behavior). Skipped when
-        // preserving triggered blocks (a firing deferral must keep pending conditionals)
-        // so the per-block loop below can spare them.
-        if (
-            !preserveTriggeredBlocks
-            && ((incomingDimensions & CommandDimension.AllAirborne) == CommandDimension.AllAirborne || incomingDimensions == CommandDimension.None)
-        )
+        if (preserveTriggeredBlocks)
+        {
+            return PartitionQueue(queue, incomingDimensions, ctx, preserveTriggeredBlocks, droppedBlocks);
+        }
+
+        // A compound that claims no axis (a bare WAIT or WAITD, SQ; WAIT n) instructs nothing, so it conflicts with nothing
+        // queued: the queue stays as it is.
+        if (incomingDimensions == CommandDimension.None)
+        {
+            return [];
+        }
+
+        // Fast path: every airborne axis → clear everything. A firing deferral (preserving triggered blocks) took the
+        // per-block partition above, so its pending conditionals are spared.
+        if ((incomingDimensions & CommandDimension.AllAirborne) == CommandDimension.AllAirborne)
         {
             // Every passed block was applied, so scanning from the start reports exactly the unapplied blocks.
             for (int i = 0; i < queue.Blocks.Count; i++)
@@ -4974,7 +4999,7 @@ public static class CommandDispatcher
             return [];
         }
 
-        return PartitionQueue(queue, incomingDimensions, ctx, preserveTriggeredBlocks, droppedBlocks);
+        return PartitionQueue(queue, incomingDimensions, ctx, preserveTriggeredBlocks: false, droppedBlocks);
     }
 
     /// <summary>

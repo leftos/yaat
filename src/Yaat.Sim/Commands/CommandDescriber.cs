@@ -495,10 +495,9 @@ public static class CommandDescriber
 
         // Force* are per-axis overrides — they teleport one axis (FHN heading, CMN/DMN altitude, SPDN speed)
         // and set the same Assigned* targets their non-forced counterparts do (FH, CM/DM, SPD), clearing nothing
-        // else on the aircraft. Their TrackedCommandType is Immediate → None, which would otherwise send them
-        // through the None-dimension ClearConflictingBlocks fast path and wipe the ENTIRE queue (the N435C
-        // regression class). They are NOT sim-control bypasses (only WARP wipes phase/queue/route in the
-        // handler), so they must declare the real axis they seize so unrelated queued work survives.
+        // else on the aircraft. Their TrackedCommandType is Immediate → None, which claims no axis and so would
+        // supersede nothing queued. They are NOT sim-control bypasses (WARP and WARPG are), so they declare the
+        // real axis they seize: queued work on that axis is superseded and unrelated queued work survives.
         if (command is ForceHeadingCommand)
         {
             return CommandDimension.Lateral;
@@ -509,9 +508,16 @@ public static class CommandDescriber
             return CommandDimension.Vertical;
         }
 
-        if (command is ForceSpeedCommand)
+        if (command is ForceSpeedCommand or ForceFinalApproachSpeedCommand)
         {
             return CommandDimension.Speed;
+        }
+
+        // WARP and WARPG are teleports that start the aircraft over, so they supersede every queued block and pending WAIT. Declared, not left to the
+        // Immediate → None default, since a command that claims no axis keeps the queue.
+        if (command is WarpCommand or WarpGroundCommand)
+        {
+            return CommandDimension.All;
         }
 
         // Default: derive from TrackedCommandType
@@ -533,7 +539,7 @@ public static class CommandDescriber
     /// LUAW positions an aircraft on the runway and assigns nothing else (§3-9-4.a); CTOC cancels the
     /// takeoff clearance and nothing else (§3-9-11); GO releases a stopped departure into its takeoff roll
     /// and carries no departure instruction of its own. All three are the surface plan alone. None is never
-    /// returned: that value trips the clear-everything fast path in <c>ClearConflictingBlocks</c>.
+    /// returned: that value claims no axis, so <c>ClearConflictingBlocks</c> would supersede nothing for them.
     /// </summary>
     private static CommandDimension TakeoffFamilyDimension(ParsedCommand command) =>
         command switch

@@ -217,9 +217,7 @@ the words cannot drift. `LV`, `ATFN`, `ONHS` and `OTG` never reach this case: ea
 
    A single-block fresh taxi or pushback clearance (`TAXI`, `TAXIAUTO`, `RTAXI`, `PUSH`, `PUSHM`, forced forms) given during a phase supersedes like a multi-block compound for ground work: it drops queued `Ground` blocks and cancels pending or expired `WAIT` / `GIVEWAY` deferrals carrying surface work, and the `lost:` warning names the cancelled deferrals. Deferrals with no ground axis stay. `HOLD`, `RES`, a lone `HS` / `CROSS`, `AIRTAXI`, `FOLLOWG` and a mid-push `PUSH FACE` / `PUSH TAIL` keep the chain.
 
-   Note the word `None` means opposite things on the two sides: an *incoming* `None` trips the
-   clear-everything fast path in `ClearConflictingBlocks`, while a *queued* `None` means nothing
-   supersedes it.
+   Note the word `None` means the same thing on both sides, no axis: an *incoming* `None` (a bare `WAIT`) supersedes nothing in `ClearConflictingBlocks`, and a *queued* `None` is superseded by nothing.
 4. **Split-block metadata loss** (#281): `SplitBlockNonConflicting` rebuilds a partially-superseded
    block; every `CommandBlock` field must be re-derived or copied. `SplitBlockPreservationTests`
    pins the full property set by reflection. `TransmissionId` belongs to the transmission that queued the kept commands, so the rebuilt block copies it rather than taking the superseding transmission's; so do `CrossingsClearedInTransmission` and `CrossFeedsFollowingClearance`, which are serialized and never recomputed from `SourceCommandText`, since a repeated or split block cannot be placed in its transmission from the text.

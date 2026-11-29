@@ -163,7 +163,7 @@ public class QueuedCommandDimensionTests
     // Ground bit could have introduced: a ground verb fires as Ground, and Ground & Ground is not None, so
     // the queued Ground value stays reachable by the only family that should reach it. It matters on the
     // reaction-delay path, where DeferForReaction re-dispatches with PreserveConditionals: true and the
-    // All/None clear-everything fast path is skipped, leaving the per-command QueuedDimension test decisive.
+    // clear-everything fast path for All is skipped, leaving the per-command QueuedDimension test decisive.
     // ---------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -388,8 +388,8 @@ public class QueuedCommandDimensionTests
     // The registry-wide form of the same invariant. The curated theory above pins the verbs a reader needs
     // to see; this sweep catches the ones nobody listed. A verb in no family predicate and no ClassifyCommand
     // arm fires as None while its registry row declares a real queued axis — "occupies the surface plan while
-    // it waits, seizes nothing when it fires" — and that None also trips the clear-everything fast path in
-    // ClearConflictingBlocks, so the queue is wiped on the way to a command that claims no axis at all.
+    // it waits, seizes nothing when it fires" — and that None claims no axis in ClearConflictingBlocks, so
+    // the fired command supersedes nothing, not even the queued work on the axis it really takes.
     // ---------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -911,8 +911,8 @@ public class QueuedCommandDimensionTests
     // axis and must survive it.
     //
     // A pin, not a regression catcher: this case is green on both sides of APT's None → Lateral change
-    // (verified by reverting the arm). With the fast path skipped, an incoming None overlaps nothing either,
-    // so the queued altitude survived for the wrong reason before. It is here so the right reason is asserted.
+    // (verified by reverting the arm). An incoming None supersedes nothing on any path, so the queued
+    // altitude survived for the wrong reason before. It is here so the right reason is asserted.
     // ---------------------------------------------------------------------------------------------------
 
     [Fact]

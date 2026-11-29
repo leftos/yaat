@@ -274,6 +274,10 @@ Use `WAIT` and `WAITD` to delay the next command in a `;` sequence by time or di
 
 These commands occupy their own block in a compound sequence and do not change the aircraft's heading, altitude, or speed. They simply delay progression to the next block.
 
+A bare `WAIT n` or `WAITD n` (also `SQ 1200; WAIT 30`) instructs nothing, so it supersedes nothing: the queued blocks, the pending `WAIT` deferrals and the aircraft's phase stay as they were (on a VFR final it no longer cancels the approach), and no `queue cleared by WAIT` warning is printed. `WARP` and `WARPG` still clear everything queued.
+
+A track or coordination command after the wait (`WAIT 180; HO 4U`, `WAIT 30; RD POAK`) is held until the wait ends: the reply reads `Will execute in 180s: …`, the handoff goes out then, as the controller who typed it, and the line is recorded once as typed. A line that mixes a TDLS command (`WAIT 30; TDLSQ`), a coordination command with another command, or free text (`WAIT 30; RDTXT /1 HOLD, GO`) with other commands, or a bare `TRACK` beside others (`WAIT 30; TRACK; DM 050`), is not held: the special part runs at once.
+
 **Examples:**
 
 ```

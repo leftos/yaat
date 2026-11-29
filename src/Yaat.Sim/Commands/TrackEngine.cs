@@ -1300,12 +1300,19 @@ public static partial class TrackEngine
     /// Used by <see cref="Dispatch"/> to skip the no-active-position guard.
     /// </summary>
     private static bool RequiresIdentity(ParsedCommand parsed, AircraftState ac) =>
+        (parsed is PointOutCommand) ? (MayRequireIdentity(parsed) && (ac.Track.Pointout is { IsAccepted: false })) : MayRequireIdentity(parsed);
+
+    /// <summary>
+    /// <see cref="RequiresIdentity"/> without the track's state: whether <paramref name="parsed"/> can need the issuer's
+    /// identity. A bare pointout counts, since it needs one while a non-accepted point-out exists. Every non-track command
+    /// counts too (the table's default), so a caller asks it of track commands.
+    /// </summary>
+    internal static bool MayRequireIdentity(ParsedCommand parsed) =>
         parsed switch
         {
-            // Pointout initiation, and a bare pointout with none to acknowledge or retract, infers the sender
-            // from the track owner; a bare pointout with a non-accepted point-out still needs identity to tell
-            // an acknowledge from a retract.
-            PointOutCommand po => (po.TcpCode is null) && (ac.Track.Pointout is { IsAccepted: false }),
+            // Pointout initiation infers the sender from the track owner; a bare pointout may have a non-accepted point-out
+            // to acknowledge or retract, which needs identity.
+            PointOutCommand po => po.TcpCode is null,
             // Ownership commands infer the acting position from the track's owner / handoff peer.
             DropTrackCommand or InitiateHandoffCommand or AcceptHandoffCommand or CancelHandoffCommand => false,
             // TRACK with a position argument names the owner explicitly, so it needs no active position.

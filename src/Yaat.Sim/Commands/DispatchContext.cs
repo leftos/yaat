@@ -127,8 +127,9 @@ public sealed record DispatchContext
     /// <summary>
     /// The position a scenario preset acts as, resolved from its leading <c>AS {tcp}</c>
     /// (<see cref="Simulation.PresetActingAs"/>), or the one a deferred preset payload carries to its fire time
-    /// (<see cref="DeferredDispatch.ActingAs"/>); null for every other dispatch and for a preset that names none. The
-    /// preset and deferred-dispatch context builders set it.
+    /// (<see cref="DeferredDispatch.ActingAs"/>), or the issuer of a controller's typed line (the action router's aviation
+    /// arm), which a deferral the line creates carries to its fire time; null for every other dispatch and for a preset
+    /// that names none. The preset, deferred-dispatch and aviation-arm context builders set it.
     /// </summary>
     public TrackOwner? ActingAs { get; init; }
 

@@ -78,7 +78,11 @@ internal static class ActionArms
             result = CommandDispatcher.DispatchCompound(
                 compound,
                 aircraft,
-                engine.BuildDispatchContext(aircraft, origin == DispatchOrigin.ControllerAi, ctx.Identity?.FacilityId)
+                // The issuer's identity rides a deferral this line creates (WAIT 30; TRACK), so its payload acts as the issuer.
+                engine.BuildDispatchContext(aircraft, origin == DispatchOrigin.ControllerAi, ctx.Identity?.FacilityId) with
+                {
+                    ActingAs = ctx.Identity,
+                }
             );
         }
 
