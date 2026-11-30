@@ -1843,6 +1843,8 @@ In solo training with a radar student, the IFR pilot asks for further clearance 
 
 **Route validation** — When **Validate DCT fixes against route** is enabled in Settings › Scenario defaults, DCT commands to fixes not in the aircraft's filed route or expected approach are rejected. Use `DCTF` (force direct to) to override. Issue `EAPP` (Expect Approach) first to program approach fixes into the aircraft's route for validation purposes.
 
+**On a cleared approach.** A `DCT`, `DCTF`, `TLDCT` or `TRDCT` to one fix of the cleared `CAPP`/`JAPP` approach that the aircraft has not yet flown keeps the approach clearance, with no "cancelled by" warning: the aircraft proceeds direct to the fix and flies the approach on from it (AIM 5-4-6.h). A fix before or at the hold-in-lieu still flies one circuit; a fix past it skips the hold. With no assigned altitude, a direct that skips fixes holds the present altitude (rounded down to 100 ft) until the direct's fix. Established on the final, a fix ahead on the final course (within 30° of it) keeps the approach as flown and one behind cancels it. The readback is the plain "Proceed direct X" or "Turn left, direct X", without ", then filed route". A block that also holds another command that clears the phase still cancels, as do a constrained `DCTF`, a fix on another transition, a direct to several fixes, a vectored intercept and a missed-approach fix.
+
 ### Navigation Commands
 
 | Command | Effect |

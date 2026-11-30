@@ -910,7 +910,8 @@ public static class CommandDispatcher
         }
 
         // Now that validation passed, clear phases if the command requires it
-        if (shouldClearPhases)
+        // A direct to a fix on the cleared approach keeps it: the block's apply re-points the chain (ApproachDirectTo).
+        if (shouldClearPhases && !ApproachDirectTo.KeepsApproach(aircraft, compound.Blocks[0].Commands))
         {
             string src = compound.SourceText ?? CommandDescriber.DescribeNatural(compound.Blocks[0].Commands[0]);
             ClearPhaseChainForBlock(aircraft, compound.Blocks[0].Commands, src);
@@ -5956,7 +5957,7 @@ public static class CommandDispatcher
     /// a tower verb goes through <see cref="TryApplyTowerCommand"/>, clearing the phase chain first when it asks to. Anything
     /// else, or with no phase, is <see cref="ApplyCommand"/>.
     /// </summary>
-    private static CommandResult ApplyBlockCommand(ParsedCommand cmd, AircraftState ac, DispatchContext ctx, bool firedFromQueue)
+    private static CommandResult ApplyBlockCommand(ParsedCommand cmd, AircraftState ac, DispatchContext ctx, bool firedFromQueue, bool keepsApproach)
     {
         if (ac.Phases?.CurrentPhase is not { } currentPhase)
         {
@@ -5969,6 +5970,13 @@ public static class CommandDispatcher
                 return ApplyAndHoldApproachAltitude(cmd, ac, ctx);
             case ApproachAltitudeOutcome.CancelApproach:
                 return CancelApproachAndApply(cmd, ac, ctx);
+        }
+
+        // A direct to a fix on the cleared approach, live or fired from the queue, re-points the chain instead of clearing it
+        // when its whole block keeps the approach (ApproachDirectTo.KeepsApproach, judged once for the block).
+        if (keepsApproach && (ApproachDirectTo.TryKeep(cmd, ac) is { } kept))
+        {
+            return kept;
         }
 
         CommandResult? towerResult = TryApplyTowerCommand(cmd, ac, currentPhase, ctx, firedFromQueue);
@@ -6040,11 +6048,12 @@ public static class CommandDispatcher
         HandlerReadback? readback = null;
         TaxiCommand? reRouteAs = null;
         var taxiReadback = new BlockTaxiReadback();
+        bool keepsApproach = ApproachDirectTo.KeepsApproach(ac, captured);
 
         for (int index = 0; index < captured.Count; index++)
         {
             ParsedCommand cmd = captured[index];
-            CommandResult result = ApplyBlockCommand(cmd, ac, ForBlockCommand(current, captured, index), firedFromQueue);
+            CommandResult result = ApplyBlockCommand(cmd, ac, ForBlockCommand(current, captured, index), firedFromQueue, keepsApproach);
 
             if (!result.Success)
             {

@@ -202,6 +202,13 @@ public sealed class ApproachNavigationPhase : Phase
             // Fire any AT fix triggers in the command queue for this fix
             FlightPhysics.NotifyFixSequenced(ctx.Aircraft, fix.Name);
 
+            // A block that trigger fired may have ended this phase (a direct re-pointing the approach past it, a clear): it
+            // flies nothing more.
+            if (Status is PhaseStatus.Skipped or PhaseStatus.Completed)
+            {
+                return false;
+            }
+
             if (_currentFixIndex >= Fixes.Count)
             {
                 return true;
@@ -245,6 +252,20 @@ public sealed class ApproachNavigationPhase : Phase
         ctx.Runway is { } runway
             ? GeoMath.DistanceNm(ctx.Aircraft.Position, LandingThreshold.Resolve(runway, ctx.GroundLayout))
             : double.PositiveInfinity;
+
+    /// <summary>
+    /// Points the running phase at the fix at <paramref name="fixIndex"/>: the aircraft proceeds direct to it and flies the
+    /// approach on from it, the fixes before it skipped (a direct to a fix on the cleared approach, AIM 5-4-6.h).
+    /// </summary>
+    /// <param name="fixIndex">Index into <see cref="Fixes"/> of the fix to proceed direct to.</param>
+    /// <param name="ctx">The context of the aircraft flying this phase.</param>
+    internal void RejoinAt(int fixIndex, PhaseContext ctx)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(fixIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(fixIndex, Fixes.Count);
+        _currentFixIndex = fixIndex;
+        NavigateToCurrentFix(ctx);
+    }
 
     private void NavigateToCurrentFix(PhaseContext ctx)
     {
@@ -439,7 +460,8 @@ public sealed class ApproachNavigationPhase : Phase
             // the phase list itself for a re-sequence; clearing the phase first would drop the approach.
             CanonicalCommandType.Follow => CommandAcceptance.Allowed,
             CanonicalCommandType.OnCourse => OnCourseOnApproach,
-            // Everything else (heading, direct-to, etc.) takes the aircraft off the approach
+            // Everything else (heading, direct-to, etc.) takes the aircraft off the approach, except a direct to a fix on
+            // the cleared approach, which the dispatcher keeps before it clears anything (ApproachDirectTo).
             _ => CommandAcceptance.ClearsPhase,
         };
     }

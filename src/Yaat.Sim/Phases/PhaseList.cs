@@ -788,6 +788,39 @@ public sealed class PhaseList
     }
 
     /// <summary>
+    /// Ends the current phase Skipped, leaving it in the list as every other transition does, and makes the phase at
+    /// <paramref name="index"/> current: the phases between the two never started and leave the list, with no <c>OnStart</c>
+    /// and no <c>OnEnd</c>; the current index moves one on, to the target. Used by a direct past them
+    /// on a cleared approach (<see cref="Commands.ApproachDirectTo"/>). Throws <see cref="InvalidOperationException"/> while a
+    /// boundary hold stands in front of <see cref="HeldPhase"/> (lift it first, <see cref="LiftHold"/>).
+    /// </summary>
+    /// <param name="index">The index of the phase to make current; after the current phase.</param>
+    /// <param name="ctx">The context of the aircraft flying the list.</param>
+    public void SkipAheadTo(int index, PhaseContext ctx)
+    {
+        ThrowIfHoldStands(nameof(SkipAheadTo));
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(index, CurrentIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Phases.Count);
+        if (CurrentPhase is { } current)
+        {
+            current.Status = PhaseStatus.Skipped;
+            current.OnEnd(ctx, PhaseStatus.Skipped);
+        }
+
+        int dropped = index - CurrentIndex - 1;
+        Phases.RemoveRange(CurrentIndex + 1, dropped);
+        CurrentIndex++;
+        Phase next = Phases[CurrentIndex];
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("[PhaseList] skipped ahead past {Dropped} phase(s) to {Next}", dropped, next.Name);
+        }
+
+        next.Status = PhaseStatus.Active;
+        next.OnStart(ctx);
+    }
+
+    /// <summary>
     /// Skip forward to the first pending phase of type T.
     /// All intermediate phases get Skipped status.
     /// </summary>

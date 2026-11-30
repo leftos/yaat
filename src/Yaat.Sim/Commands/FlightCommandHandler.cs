@@ -17,6 +17,25 @@ namespace Yaat.Sim.Commands;
 
 internal static class FlightCommandHandler
 {
+    /// <summary>
+    /// The readback of a direct to <paramref name="fixNames"/>: "Proceed direct", or with a turn direction "Turn left, direct" /
+    /// "Turn right, direct", then the fixes, and ", then filed route" when the direct rejoins the filed route.
+    /// </summary>
+    /// <param name="fixNames">The fixes, spaced as the controller gave them.</param>
+    /// <param name="direction">The turn direction a TLDCT or TRDCT gives; null for the shortest turn.</param>
+    /// <param name="routeRejoined">True when the direct is followed by the rest of the filed route.</param>
+    /// <returns>The readback text.</returns>
+    internal static string DirectToReadback(string fixNames, TurnDirection? direction, bool routeRejoined)
+    {
+        string label = direction switch
+        {
+            TurnDirection.Left => "Turn left, direct",
+            TurnDirection.Right => "Turn right, direct",
+            _ => "Proceed direct",
+        };
+        return routeRejoined ? $"{label} {fixNames}, then filed route" : $"{label} {fixNames}";
+    }
+
     /// <summary>Space-joined fix list for command responses, each fix as "NAME (ID)" when it has
     /// an authored display name (e.g. "LAKE CHABOT (VPCBT)"), or the bare identifier otherwise.</summary>
     private static string FixListSpaced(IEnumerable<ResolvedFix> fixes) =>
@@ -1239,7 +1258,7 @@ internal static class FlightCommandHandler
         if (cmd.Fixes.Count == 1 && TryPreserveProcedure(aircraft, cmd.Fixes[0].Name))
         {
             aircraft.Targets.AssignedMagneticHeading = null;
-            return CommandDispatcher.Ok($"Proceed direct {fixNames}");
+            return CommandDispatcher.Ok(DirectToReadback(fixNames, null, routeRejoined: false));
         }
 
         List<NavigationTarget> replacedRoute = [.. aircraft.Targets.NavigationRoute];
@@ -1255,9 +1274,7 @@ internal static class FlightCommandHandler
         }
         aircraft.Targets.RecordDroppedFixes(replacedRoute, cmd.Fixes.Select(f => f.Name));
         bool routeRejoined = resolved.Count > originalCount;
-        return routeRejoined
-            ? CommandDispatcher.Ok($"Proceed direct {fixNames}, then filed route")
-            : CommandDispatcher.Ok($"Proceed direct {fixNames}");
+        return CommandDispatcher.Ok(DirectToReadback(fixNames, null, routeRejoined));
     }
 
     /// <summary>
@@ -1584,14 +1601,13 @@ internal static class FlightCommandHandler
             }
         }
 
-        string dirLabel = direction == TurnDirection.Left ? "Turn left, direct" : "Turn right, direct";
         string fixNames = FixListSpaced(fixes);
 
         if (fixes.Count == 1 && TryPreserveProcedure(aircraft, fixes[0].Name))
         {
             aircraft.Targets.AssignedMagneticHeading = null;
             aircraft.Targets.PreferredTurnDirection = direction;
-            return CommandDispatcher.Ok($"{dirLabel} {fixNames}");
+            return CommandDispatcher.Ok(DirectToReadback(fixNames, direction, routeRejoined: false));
         }
 
         List<NavigationTarget> replacedRoute = [.. aircraft.Targets.NavigationRoute];
@@ -1608,7 +1624,7 @@ internal static class FlightCommandHandler
         }
         aircraft.Targets.RecordDroppedFixes(replacedRoute, fixes.Select(f => f.Name));
         bool routeRejoined = resolved.Count > originalCount;
-        return routeRejoined ? CommandDispatcher.Ok($"{dirLabel} {fixNames}, then filed route") : CommandDispatcher.Ok($"{dirLabel} {fixNames}");
+        return CommandDispatcher.Ok(DirectToReadback(fixNames, direction, routeRejoined));
     }
 
     internal static CommandResult ApplyForceDirectTo(ForceDirectToCommand cmd, AircraftState aircraft)
@@ -1622,7 +1638,7 @@ internal static class FlightCommandHandler
         if (cmd.Fixes.Count == 1 && TryPreserveProcedure(aircraft, cmd.Fixes[0].Name))
         {
             aircraft.Targets.AssignedMagneticHeading = null;
-            return CommandDispatcher.Ok($"Proceed direct {fixNames}");
+            return CommandDispatcher.Ok(DirectToReadback(fixNames, null, routeRejoined: false));
         }
 
         List<NavigationTarget> replacedRoute = [.. aircraft.Targets.NavigationRoute];
@@ -1638,9 +1654,7 @@ internal static class FlightCommandHandler
         }
         aircraft.Targets.RecordDroppedFixes(replacedRoute, cmd.Fixes.Select(f => f.Name));
         bool routeRejoined = resolved.Count > originalCount;
-        return routeRejoined
-            ? CommandDispatcher.Ok($"Proceed direct {fixNames}, then filed route")
-            : CommandDispatcher.Ok($"Proceed direct {fixNames}");
+        return CommandDispatcher.Ok(DirectToReadback(fixNames, null, routeRejoined));
     }
 
     /// <summary>
@@ -1743,7 +1757,7 @@ internal static class FlightCommandHandler
         }
 
         string fixNames = FixListSpaced(cmd.Fixes);
-        return CommandDispatcher.Ok($"Proceed direct {fixNames}");
+        return CommandDispatcher.Ok(DirectToReadback(fixNames, null, routeRejoined: false));
     }
 
     /// <summary>

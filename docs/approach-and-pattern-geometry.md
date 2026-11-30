@@ -677,16 +677,17 @@ gate (see scoring below). VFR, visual (`VIS…`), and pattern traffic skip the �
 `ApproachNavigationPhase` (`src/Yaat.Sim/Phases/Approach/ApproachNavigationPhase.cs`) flies a CIFP fix sequence
 (IAF → IF → FAF) and completes at the last fix, handing off to `FinalApproachPhase`. Key behaviors:
 
-- **Fly-by anticipation vs fly-over** (`ApproachNavigationPhase.cs:57`): a fly-by fix with a following fix uses
+- **Fly-by anticipation vs fly-over** (`ApproachNavigationPhase`): a fly-by fix with a following fix uses
   `FlightPhysics.ComputeAnticipationDistanceNm` to start the turn early; inside the anticipation zone it sequences
   once the aircraft is along-track *past* the waypoint toward the next fix. A fly-over fix
   (`IsFlyOver`) sequences only on physical arrival within `FixArrivalThresholdNm = 0.5`. This phase keeps its own CIFP fly-by logic and does not apply the 120° `FlightPhysics.MaxFlyByCourseChangeDeg` limit that route navigation does.
-- **Continuous descent** (`ApplyContinuousDescentTarget`, `ApproachNavigationPhase.cs:151`): each tick it sets
+- **Continuous descent** (`ApplyContinuousDescentTarget`): each tick it sets
   `TargetAltitude` to the published 3°/6° glideslope altitude at the current distance from threshold, **bounded
   below** by the highest remaining `AtOrAbove`/`At`/`GlideSlopeIntercept` constraint (and the lower bound of a
   `Between`), and **bounded above** by the current altitude — the aircraft never climbs to capture the profile from
   below, except to climb back to the highest published floor (`HighestPublishedFloorFt`) once a held altitude is released. The controller's `AssignedAltitude` caps it, unless it is held until established (below), when it is flown as given.
 - **Entry and crossings** (`ApproachCommandHandler`): `SelectBestTransition` picks the transition, then `TrimToNavRouteConnection` (the immediate path as well as the deferred one) starts its fixes at the first fix on the aircraft's `NavigationRoute`, and a JAPP with none on the route falls to `TrimToNearestEntry`. `BuildApproachFixesWithTransition` merges adjacent legs at one fix into one `ApproachFix` (the arriving leg's altitude, fly-over if any leg flies over). `CarryControllerCrossings` puts a controller's `CFIX` on the approach fix of that name, replacing its published restriction there only, with its speed only when given in the clearance's own transmission; no revert is stored. `AddNavigationAndHold` assembles the phases.
+- **A direct to a fix of the cleared approach re-points the phase** (`ApproachDirectTo`, `RejoinAt`): the fixes before it are skipped and the approach clearance stays (AIM 5-4-6.h). A hold-in-lieu or procedure turn before the fix leaves the chain with them, one at or past it is flown; with no assigned altitude the present altitude, rounded down to 100 ft, is held until the fix. Details and the cases that still cancel: [phases.md](phases.md) (Commands on an aircraft cleared for an approach).
 - Remaining fixes are appended to `NavigationRoute` with their speed restrictions so
   `FlightPhysics.UpdateSpeedPlanning` can look ahead; altitude is owned by the continuous-descent path, not the
   route.
