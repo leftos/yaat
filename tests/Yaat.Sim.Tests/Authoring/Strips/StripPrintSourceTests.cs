@@ -1,6 +1,7 @@
 using Xunit;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Authoring.Strips;
+using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
@@ -69,7 +70,8 @@ public class StripPrintSourceTests
 
     private static ScenarioAircraft Aircraft(string json) => ScenarioDocument.Read(json).Scenario.Aircraft[0];
 
-    private static StripDaPreset? Da(params (string Command, int Time)[] presets) => StripPrintSource.FindDaPreset(Aircraft(ColdAtOak(presets)));
+    private static StripFilingPreset? Da(params (string Command, int Time)[] presets) =>
+        StripPrintSource.FindFilingPreset(Aircraft(ColdAtOak(presets)));
 
     private static StripPrintResult Print(string json) => StripPrintSource.Resolve(Aircraft(json), "OAK", null, true, null);
 
@@ -80,10 +82,11 @@ public class StripPrintSourceTests
     [InlineData("DA B738/L 350 .E", "B738/L", 35000, "IFR")]
     public void DaPreset_IsTheDa_AtItsOffset(string command, string type, int altitude, string rules)
     {
-        StripDaPreset da = Assert.IsType<StripDaPreset>(Da((command, 10)));
+        StripFilingPreset da = Assert.IsType<StripFilingPreset>(Da((command, 10)));
+        CreateAbbreviatedFlightPlanCommand daCommand = Assert.IsType<CreateAbbreviatedFlightPlanCommand>(da.Command);
 
         Assert.Equal(("p0", command, 10), (da.PresetId, da.PresetText, da.FiringTimeSeconds));
-        Assert.Equal((type, altitude, rules), (da.Command.AircraftType, da.Command.CruiseAltitude, da.Command.FlightRules));
+        Assert.Equal((type, altitude, rules), (daCommand.AircraftType, daCommand.CruiseAltitude, daCommand.FlightRules));
     }
 
     [Fact]
@@ -99,7 +102,7 @@ public class StripPrintSourceTests
     [Fact]
     public void WaitedDa_LosesToAnEarlierFiringDa()
     {
-        StripDaPreset? da = Da(("WAIT 30 DA C172", 0), ("DA B738", 20));
+        StripFilingPreset? da = Da(("WAIT 30 DA C172", 0), ("DA B738", 20));
 
         Assert.Equal(("p1", 20), (da?.PresetId, da?.FiringTimeSeconds));
     }
@@ -113,12 +116,13 @@ public class StripPrintSourceTests
     public void PresetTheEngineDoesNotRunAsADa_IsNoDa(string command) => Assert.Null(Da((command, 0)));
 
     [Fact]
-    public void DaPreset_OnAnAircraftWithAPlan_IsNoDa() => Assert.Null(StripPrintSource.FindDaPreset(Aircraft(FiledAtOak(("DA C172 045", 0)))));
+    public void DaPreset_OnAnAircraftWithAPlan_IsNoDa() => Assert.Null(StripPrintSource.FindFilingPreset(Aircraft(FiledAtOak(("DA C172 045", 0)))));
 
     // The engine splits the leading AS off and runs the rest by the scripted route; whether the TCP resolves is the
     // session's, which the editor does not have.
     [Fact]
-    public void AsTcpDa_IsTheDa() => Assert.Equal("C172", Da(("AS 3O DA C172 045", 0))?.Command.AircraftType);
+    public void AsTcpDa_IsTheDa() =>
+        Assert.Equal("C172", Assert.IsType<CreateAbbreviatedFlightPlanCommand>(Da(("AS 3O DA C172 045", 0))?.Command).AircraftType);
 
     [Fact]
     public void FiledAircraft_PrintsItsPlan_AsTheStripCodeBuildsIt()
@@ -223,7 +227,7 @@ public class StripPrintSourceTests
         }
 
         string json = ColdAtOak(("WAIT 5 DA C172", 10));
-        int preview = Assert.IsType<StripDaPreset>(StripPrintSource.FindDaPreset(Aircraft(json))).FiringTimeSeconds;
+        int preview = Assert.IsType<StripFilingPreset>(StripPrintSource.FindFilingPreset(Aircraft(json))).FiringTimeSeconds;
         SimulationEngine engine = ColdEngine(json, _zoa);
         int printed = 0;
         for (int second = 1; (second <= 20) && (printed == 0); second++)
@@ -248,7 +252,7 @@ public class StripPrintSourceTests
         }
 
         string json = ColdAtOak(("WAIT 5 DA C172", 0)).Replace("\"spawnDelay\": 0", "\"spawnDelay\": 10", StringComparison.Ordinal);
-        int preview = Assert.IsType<StripDaPreset>(StripPrintSource.FindDaPreset(Aircraft(json))).FiringTimeSeconds;
+        int preview = Assert.IsType<StripFilingPreset>(StripPrintSource.FindFilingPreset(Aircraft(json))).FiringTimeSeconds;
         SimulationEngine engine = ColdEngine(json, _zoa);
         int spawned = -1;
         int printed = -1;
@@ -271,7 +275,7 @@ public class StripPrintSourceTests
     {
         string json = ColdAtOak(("DA C172 045", 30), ("DA B738", 30));
 
-        Assert.Equal("p1", StripPrintSource.FindDaPreset(Aircraft(json))?.PresetId);
+        Assert.Equal("p1", StripPrintSource.FindFilingPreset(Aircraft(json))?.PresetId);
         AssertEngineFiles(json, 30, "B738");
     }
 
@@ -281,8 +285,62 @@ public class StripPrintSourceTests
     {
         string json = ColdAtOak(("DA C172 045", 0), ("DA B738", 0));
 
-        Assert.Equal("p0", StripPrintSource.FindDaPreset(Aircraft(json))?.PresetId);
+        Assert.Equal("p0", StripPrintSource.FindFilingPreset(Aircraft(json))?.PresetId);
         AssertEngineFiles(json, 1, "C172");
+    }
+
+    // An earlier FP files the plan and prints the strip; the later DA answers DUP NEW ID and prints nothing.
+    [Fact]
+    public void FpPresetBeforeADa_IsThePrintSource_AtItsTime()
+    {
+        string json = ColdAtOak(("FP B738 220 KOAK KSFO", 30), ("DA C172", 60));
+
+        StripPrintResult result = Print(json);
+
+        Assert.Equal(
+            (StripPrintSourceKind.FpPreset, "p0", "FP B738 220 KOAK KSFO", 30),
+            (result.Source, result.PresetId, result.PresetText, result.FiringTimeSeconds)
+        );
+        Assert.Equal("FP", StripPrintSource.FindFilingPreset(Aircraft(json))?.Verb);
+        AssertEngineFiles(json, 30, "B738");
+    }
+
+    // Offset-0 presets led by a CFIX and holding another command join into one compound, whose DA the dispatcher refuses.
+    [Fact]
+    public void OffsetZeroDaJoinedAfterACfix_IsNoDa()
+    {
+        string json = ColdAtOak(("CFIX GRUDG A110", 0), ("DA C172 045", 0));
+
+        StripPrintResult result = Print(json);
+
+        Assert.Equal((StripPrintSourceKind.None, null), (result.Source, result.Fields));
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = ColdEngine(json, _zoa);
+        Tick(engine, 5);
+        Assert.DoesNotContain(engine.Strips.Items.Values, s => s.AircraftId == Cold);
+    }
+
+    // A preset led by AS {tcp} never joins the CFIX compound, so its DA is still the print source.
+    [Fact]
+    public void AsTcpDaBesideAJoinedCfix_IsStillTheDa()
+    {
+        StripPrintResult result = Print(ColdAtOak(("CFIX GRUDG A110", 0), ("FH 090", 0), ("AS 3O DA C172 045", 0)));
+
+        Assert.Equal((StripPrintSourceKind.DaPreset, "p2", "DA"), (result.Source, result.PresetId, result.Verb));
+    }
+
+    // A planless aircraft whose only filing preset is a VP prints the strip the VP files.
+    [Fact]
+    public void VpPresetAlone_IsThePrintSource_AndMatchesTheEnginesStripButBox5()
+    {
+        StripPrintResult result = Print(ColdAtOak(("VP C172 5500 KOAK KSFO", 30)));
+
+        Assert.Equal((StripPrintSourceKind.FpPreset, "p0", 30), (result.Source, result.PresetId, result.FiringTimeSeconds));
+        AssertDaMatchesEngine("VP C172 5500 KOAK KSFO", checkBeacon: false);
     }
 
     private void AssertEngineFiles(string json, int seconds, string type)

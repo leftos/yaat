@@ -722,6 +722,17 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task PrintSourceLine_NamesAnFpPreset_AndDrawsTheStrip()
+    {
+        ScenarioEditorViewModel editor = await OpenOakPlanlessAsync(("P-FP", "FP B738 220 KOAK KSFO", 30));
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = Open(editor);
+
+        Assert.Equal("No flight plan: printed from the FP preset at T+0:30", strips.PrintSourceText);
+        Assert.False(strips.DrawsNoStrip);
+    }
+
+    [Fact]
     public async Task NoFlightPlanAndNoDaPreset_DrawsNoStrip_OnlyThePlaceholderLine()
     {
         ScenarioEditorViewModel editor = await OpenOakPlanlessAsync();

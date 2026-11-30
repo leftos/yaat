@@ -64,6 +64,17 @@ public static class StripChecks
     /// <returns>The text.</returns>
     public static string CannotPreviewText(string source) => $"Not checked: the editor cannot preview {source}";
 
+    /// <summary>
+    /// The warning that replaces a step's location- or state-dependent error when an unreplayed conditional step that
+    /// targets this strip may fire before it and move, delete or make the strip first.
+    /// </summary>
+    /// <param name="message">The error the step would raise.</param>
+    /// <param name="conditionalSource">The conditional step's preset text (<see cref="StripStep.SourceText"/>).</param>
+    /// <param name="earliestSeconds">The conditional step's earliest firing time, in seconds after spawn.</param>
+    /// <returns>The text.</returns>
+    public static string MayDifferText(string message, string conditionalSource, int earliestSeconds) =>
+        $"{message} (may differ: {conditionalSource} at or after T+{ScenarioTime.Format(earliestSeconds)}" + " may have changed the strip first)";
+
     private enum StripLocation
     {
         Absent,
@@ -117,8 +128,8 @@ public static class StripChecks
 
         StripSpawnTarget target = StripSpawnDefault.Resolve(inputs, aircraft, assignment);
         AddTargetFindings(aircraft, assignment, target, issues);
-        var replay = new Replay(aircraft, inputs, target, StripPrintSource.FindDaPreset(aircraft)?.FiringTimeSeconds);
-        AddStepFindings(replay, StripViewAtTime.Applied(owned, external), issues);
+        var replay = new Replay(aircraft, inputs, target, StripPrintSource.FindFilingPreset(aircraft)?.FiringTimeSeconds);
+        AddStepFindings(replay, StripViewAtTime.Applied(owned, external), new Conditionals(owned, external), issues);
         AddUnreplayedFindings(aircraft, external, issues);
         if (Log.IsEnabled(LogLevel.Debug))
         {
@@ -183,20 +194,20 @@ public static class StripChecks
     // as the engine fires them), moving the strip's place as a move or a delete
     // would, and judging each step where the strip is when it fires. Half-strips skip the printer, so the takeoff-roll
     // and arrival-printer notes are the full strip's alone.
-    private static void AddStepFindings(Replay replay, IEnumerable<StripStep> steps, List<ScenarioEditIssue> issues)
+    private static void AddStepFindings(Replay replay, IEnumerable<StripStep> steps, Conditionals conditionals, List<ScenarioEditIssue> issues)
     {
         foreach (StripStep step in steps)
         {
             replay.Advance(StripViewAtTime.FiringTime(step));
             if (HalfStripState.IsHalfStripKind(step.Kind))
             {
-                AddIssue(replay, step, replay.Apply(step), issues);
+                AddIssue(replay, step, replay.Apply(step), conditionals, issues);
                 continue;
             }
 
             if (replay.Location == StripLocation.Pending)
             {
-                issues.Add(TakeoffRollIssue(replay, step));
+                issues.Add(TakeoffRollIssue(replay, step, conditionals));
                 continue;
             }
 
@@ -211,25 +222,72 @@ public static class StripChecks
                 issues.Add(StepIssue(ScenarioEditIssueSeverity.Warning, replay.Aircraft, step, ArrivalPrintText));
             }
 
-            AddIssue(replay, step, replay.Apply(step), issues);
+            AddIssue(replay, step, replay.Apply(step), conditionals, issues);
         }
     }
 
-    private static void AddIssue(Replay replay, StripStep step, string? error, List<ScenarioEditIssue> issues)
+    private static void AddIssue(Replay replay, StripStep step, Refusal? refusal, Conditionals conditionals, List<ScenarioEditIssue> issues)
     {
-        if (error is not null)
+        if (refusal is not { } found)
         {
-            issues.Add(StepIssue(ScenarioEditIssueSeverity.Error, replay.Aircraft, step, error));
+            return;
         }
+
+        (ScenarioEditIssueSeverity severity, string message) = found.DependsOnStrip
+            ? conditionals.Judge(step, found.Message)
+            : (ScenarioEditIssueSeverity.Error, found.Message);
+        issues.Add(StepIssue(severity, replay.Aircraft, step, message));
     }
 
-    private static ScenarioEditIssue TakeoffRollIssue(Replay replay, StripStep step) =>
-        StepIssue(
-            (StripViewAtTime.FiringTime(step) <= 0) ? ScenarioEditIssueSeverity.Error : ScenarioEditIssueSeverity.Warning,
-            replay.Aircraft,
-            step,
-            TakeoffRollText(replay.Target.Bay?.Bay.Name ?? "")
-        );
+    private static ScenarioEditIssue TakeoffRollIssue(Replay replay, StripStep step, Conditionals conditionals)
+    {
+        string text = TakeoffRollText(replay.Target.Bay?.Bay.Name ?? "");
+        (ScenarioEditIssueSeverity severity, string message) =
+            (StripViewAtTime.FiringTime(step) <= 0) ? conditionals.Judge(step, text) : (ScenarioEditIssueSeverity.Warning, text);
+        return StepIssue(severity, replay.Aircraft, step, message);
+    }
+
+    // The kinds of step that move, delete or make a strip or half-strip; the others change nothing the checks judge.
+    private static bool ChangesStrip(StripStepKind kind) =>
+        kind is StripStepKind.Move or StripStepKind.Delete or StripStepKind.HalfCreate or StripStepKind.HalfMove or StripStepKind.HalfDelete;
+
+    // The half-strip findings that depend on which half-strips exist: the lookup's none or several, and a second HSC.
+    private static bool IsHalfStripStateError(string message) =>
+        string.Equals(message, SecondHalfStripText, StringComparison.Ordinal)
+        || message.StartsWith("No half-strip matching ", StringComparison.Ordinal)
+        || message.StartsWith("Multiple half-strips match ", StringComparison.Ordinal);
+
+    // A step's refusal, and whether it depends on where the strip is or which half-strips exist.
+    private readonly record struct Refusal(string Message, bool DependsOnStrip);
+
+    // The external steps that target this strip but wait for a condition, so the replay does not run them, and that may
+    // move, delete or make the strip; and the owned steps they may fire before.
+    private sealed class Conditionals(IReadOnlyList<StripStep> owned, IEnumerable<StripStep> external)
+    {
+        private readonly HashSet<StripStep> _owned = new(owned, ReferenceEqualityComparer.Instance);
+
+        private readonly List<StripStep> _steps = [.. external.Where(s => s.AppliesHere && s.AtOrAfter && ChangesStrip(s.Kind))];
+
+        // An owned step's location- or state-dependent error: a warning naming the first conditional step of the same
+        // strip kind (full or half) whose earliest time is at or before the step's, which may have changed the strip
+        // first; else the error.
+        public (ScenarioEditIssueSeverity Severity, string Message) Judge(StripStep step, string message)
+        {
+            int time = StripViewAtTime.FiringTime(step);
+            bool isHalf = HalfStripState.IsHalfStripKind(step.Kind);
+            StripStep? first = _owned.Contains(step)
+                ? _steps.Find(c => (HalfStripState.IsHalfStripKind(c.Kind) == isHalf) && (StripViewAtTime.FiringTime(c) <= time))
+                : null;
+            if (first is null)
+            {
+                return (ScenarioEditIssueSeverity.Error, message);
+            }
+
+            string source =
+                first.SourceText ?? throw new InvalidOperationException($"External strip step {first.PresetId} ({first.Kind}) has no source text");
+            return (ScenarioEditIssueSeverity.Warning, MayDifferText(message, source, StripViewAtTime.FiringTime(first)));
+        }
+    }
 
     private static ScenarioEditIssue StepIssue(ScenarioEditIssueSeverity severity, ScenarioAircraft aircraft, StripStep step, string message) =>
         new(severity, aircraft.Id, aircraft.AircraftId, ScenarioEditFields.PresetCommand, step.PresetId, message);
@@ -247,10 +305,11 @@ public static class StripChecks
         };
 
     // One aircraft's strip as its steps move it: where it is, and what each step's handler would answer there. A planless
-    // aircraft's DA preset prints its strip to the departure printer at the DA's time (daPrintSeconds), as the fold has it.
-    private sealed class Replay(ScenarioAircraft aircraft, StripCheckInputs inputs, StripSpawnTarget target, int? daPrintSeconds)
+    // aircraft's filing preset (DA, FP or VP) prints its strip to the departure printer at its firing time
+    // (filingPrintSeconds), as the fold has it.
+    private sealed class Replay(ScenarioAircraft aircraft, StripCheckInputs inputs, StripSpawnTarget target, int? filingPrintSeconds)
     {
-        private int? _daPrintSeconds = daPrintSeconds;
+        private int? _filingPrintSeconds = filingPrintSeconds;
 
         private readonly string? _arrivalStripId = StripCommandText.ArrivalStripId(aircraft, inputs.PrimaryAirportId);
 
@@ -281,15 +340,15 @@ public static class StripChecks
         // True for a full-strip step of departure-classified traffic that names its ARRIVAL_ strip, which is not tracked.
         public bool NamesUntrackedArrivalStrip(StripStep step) => _isDeparture && (_arrivalStripId is not null) && IsFullStripKind(step.Kind);
 
-        // The DA's print once a step fires at or after its time: a strip that does not exist yet appears in the printer.
+        // The filing preset's print once a step fires at or after its time: a strip that does not exist yet appears in the printer.
         public void Advance(int timeSeconds)
         {
-            if ((_daPrintSeconds is not { } at) || (timeSeconds < at))
+            if ((_filingPrintSeconds is not { } at) || (timeSeconds < at))
             {
                 return;
             }
 
-            _daPrintSeconds = null;
+            _filingPrintSeconds = null;
             if (Location == StripLocation.Absent)
             {
                 Location = StripLocation.Printer;
@@ -297,15 +356,19 @@ public static class StripChecks
         }
 
         // The step's refusal where the strip is now, or null; a move that lands and a delete move the strip.
-        public string? Apply(StripStep step) =>
+        public Refusal? Apply(StripStep step) =>
             step.Kind switch
             {
                 StripStepKind.Move => Move(step),
-                StripStepKind.Annotate or StripStepKind.Offset => MustBeInBay(),
-                StripStepKind.Delete => Delete(),
-                _ when HalfStripState.IsHalfStripKind(step.Kind) => _half.Apply(step),
+                StripStepKind.Annotate or StripStepKind.Offset => OnStrip(MustBeInBay()),
+                StripStepKind.Delete => OnStrip(Delete()),
+                _ when HalfStripState.IsHalfStripKind(step.Kind) => OfHalfStrip(_half.Apply(step)),
                 _ => null,
             };
+
+        private static Refusal? OnStrip(string? message) => (message is null) ? null : new Refusal(message, true);
+
+        private static Refusal? OfHalfStrip(string? message) => (message is null) ? null : new Refusal(message, IsHalfStripStateError(message));
 
         private string? MustBeInBay()
         {
@@ -332,7 +395,7 @@ public static class StripChecks
             return null;
         }
 
-        private string? Move(StripStep step)
+        private Refusal? Move(StripStep step)
         {
             if (Parse(step) is not StripMoveCommand move)
             {
@@ -345,12 +408,12 @@ public static class StripChecks
             string? error = StripPreconditions.ResolveMoveDestination(inputs.Config, inputs.StudentCallsign, tokens).Error;
             if (error is not null)
             {
-                return error;
+                return new Refusal(error, false);
             }
 
             if (Location == StripLocation.Absent)
             {
-                return NoStrip();
+                return OnStrip(NoStrip());
             }
 
             Location = StripLocation.Bay;

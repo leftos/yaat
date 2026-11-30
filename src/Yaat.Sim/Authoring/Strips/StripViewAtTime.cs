@@ -55,13 +55,13 @@ public sealed record StripView(
     }
 }
 
-/// <summary>Where an aircraft's full strip starts: its spawn target, and when a DA preset prints it.</summary>
+/// <summary>Where an aircraft's full strip starts: its spawn target, and when a filing preset (DA, FP or VP) prints it.</summary>
 /// <param name="Spawn">Where the strip starts (<see cref="StripSpawnDefault"/>).</param>
-/// <param name="DaPrintSeconds">
-/// When the aircraft's DA preset fires (<see cref="StripPrintSource.FindDaPreset"/>), or null: a planless aircraft has no
+/// <param name="FilingPrintSeconds">
+/// When the aircraft's first filing preset fires (<see cref="StripPrintSource.FindFilingPreset"/>), or null: a planless aircraft has no
 /// strip until then, and from then its strip is in the departure printer, where the engine prints it after the amendment.
 /// </param>
-public sealed record StripStart(StripSpawnTarget Spawn, int? DaPrintSeconds);
+public sealed record StripStart(StripSpawnTarget Spawn, int? FilingPrintSeconds);
 
 /// <summary>
 /// The strip editor's view at a time, a pure fold: an aircraft's owned strip steps, and its external steps that target its
@@ -78,10 +78,10 @@ public static class StripViewAtTime
 {
     private static readonly ILogger Log = SimLog.CreateLogger("StripViewAtTime");
 
-    /// <summary>The strip at a view time, from where it starts and when a DA preset prints it.</summary>
+    /// <summary>The strip at a view time, from where it starts and when a filing preset prints it.</summary>
     /// <param name="owned">The aircraft's owned steps (<see cref="StripPresets.Read"/>).</param>
     /// <param name="external">The aircraft's external steps (<see cref="StripPresets.Read"/>).</param>
-    /// <param name="start">Where the strip starts, and the DA's print time.</param>
+    /// <param name="start">Where the strip starts, and the filing preset's print time.</param>
     /// <param name="inputs">The session's strip inputs, which judge a move's destination.</param>
     /// <param name="timeSeconds">The view time, in seconds after spawn.</param>
     /// <returns>The strip as the steps leave it.</returns>
@@ -189,13 +189,13 @@ public static class StripViewAtTime
         private int? _slot;
         private bool _isOffset;
 
-        // When the DA preset prints the strip, until it has.
-        private int? _daPrintSeconds;
+        // When the filing preset prints the strip, until it has.
+        private int? _filingPrintSeconds;
 
         public State(StripStart start, StripCheckInputs inputs)
         {
             StripSpawnTarget spawn = start.Spawn;
-            _daPrintSeconds = start.DaPrintSeconds;
+            _filingPrintSeconds = start.FilingPrintSeconds;
             _inputs = inputs;
             _printer = (spawn.Kind == StripSpawnTargetKind.ArrivalPrinter) ? "the arrival printer" : "the departure printer";
             _location = spawn.Kind switch
@@ -212,17 +212,17 @@ public static class StripViewAtTime
 
         private bool Exists => _location is StripViewLocation.Printer or StripViewLocation.Bay;
 
-        // The DA's print once its time comes: the engine prints a planless aircraft's strip to the departure printer
-        // when the DA files its plan (ReprintDepartureStripAfterAmendment, which never takes a spawn placement), ahead of
+        // The filing preset's print once its time comes: the engine prints a planless aircraft's strip to the departure
+        // printer when the preset files its plan (ReprintDepartureStripAfterAmendment, which never takes a spawn placement), ahead of
         // the strip commands of that second.
         public void Advance(int timeSeconds)
         {
-            if ((_daPrintSeconds is not { } at) || (timeSeconds < at))
+            if ((_filingPrintSeconds is not { } at) || (timeSeconds < at))
             {
                 return;
             }
 
-            _daPrintSeconds = null;
+            _filingPrintSeconds = null;
             if (_location == StripViewLocation.None)
             {
                 _location = StripViewLocation.Printer;

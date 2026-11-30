@@ -85,11 +85,8 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
     /// <summary>The print-source line of a strip printed from the aircraft's flight plan.</summary>
     public const string FlightPlanSourceText = "Printed from the flight plan";
 
-    /// <summary>The print-source line of a DA print source that came back with no firing time.</summary>
-    public const string DaSourceNoTimeText = "No flight plan: printed from the DA preset";
-
-    /// <summary>What the Full strip tab shows in place of the strip for an aircraft with no flight plan and no DA preset.</summary>
-    public const string NoPrintSourceText = "No flight plan or DA preset: YAAT prints no strip for this aircraft";
+    /// <summary>What the Full strip tab shows in place of the strip for an aircraft with no flight plan and no filing preset.</summary>
+    public const string NoPrintSourceText = "No flight plan and no DA, FP or VP preset: YAAT prints no strip for this aircraft";
 
     /// <summary>The Full strip tab's hint under the strip.</summary>
     public const string FullStripHintText =
@@ -106,7 +103,8 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
     private string[] _printed = [];
     private StripCheckInputs _inputs = new(null, "", null, null);
 
-    // Where the fold starts the strip: the spawn target, and when a DA preset prints a planless aircraft's strip.
+    // Where the fold starts the strip: the spawn target, and when a filing preset (DA, FP or VP) prints a planless
+    // aircraft's strip.
     private StripStart _start = new(StripSpawnTarget.None, null);
     private string? _aircraftId;
     private string _callsign = "";
@@ -566,7 +564,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         _isArrival = StripCommandText.IsArrival(aircraft, scenario.PrimaryAirportId);
         ScenarioStripBayAssignment? assignment = StripSpawnPlacement.Get(scenario, aircraft.Id);
         StripSpawnTarget spawn = StripSpawnDefault.Resolve(_inputs, aircraft, assignment);
-        _start = new StripStart(spawn, StripPrintSource.FindDaPreset(aircraft)?.FiringTimeSeconds);
+        _start = new StripStart(spawn, StripPrintSource.FindFilingPreset(aircraft)?.FiringTimeSeconds);
         (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, scenario.PrimaryAirportId);
         (_owned, _external) = ([.. owned], [.. external]);
         LoadTabs(aircraftChanged);
@@ -661,7 +659,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         }
     }
 
-    // The printed boxes from the engine's own strip code (a filed plan's, or the fill of the DA preset that files one),
+    // The printed boxes from the engine's own strip code (a filed plan's, or the fill of the filing preset that files one),
     // with the view's placeholders where the session fills a box in, and the print-source line that says which.
     private string[] PrintedFields(ScenarioAircraft aircraft, string? primaryAirportId)
     {
@@ -675,7 +673,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         (PrintSourceText, DrawsNoStrip) = print.Source switch
         {
             StripPrintSourceKind.FlightPlan => (FlightPlanSourceText, false),
-            StripPrintSourceKind.DaPreset => (DaPresetSourceText(print), false),
+            StripPrintSourceKind.DaPreset or StripPrintSourceKind.FpPreset => (PresetSourceText(print), false),
             _ => ((string?)null, true),
         };
         IReadOnlyList<string> built = print.Fields ?? [];
@@ -696,21 +694,35 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         return fields;
     }
 
-    /// <summary>The print-source line of a planless aircraft's strip, which its DA preset prints when it fires.</summary>
-    /// <param name="seconds">When the DA fires, in seconds after spawn.</param>
+    /// <summary>The print-source line of a planless aircraft's strip printed from its DA preset.</summary>
+    /// <param name="seconds">When the DA preset fires, in seconds after spawn.</param>
     /// <returns>The line.</returns>
-    public static string DaSourceText(int seconds) => $"No flight plan: printed from the DA preset at T+{ScenarioFieldText.FormatTime(seconds)}";
+    public static string DaSourceText(int seconds) => FilingSourceText("DA", seconds);
 
-    // A DA print source's line at its firing time; one with no time is a fault upstream, logged and shown without a time.
-    private string DaPresetSourceText(StripPrintResult print)
+    /// <summary>The print-source line of a planless aircraft's strip, which its filing preset prints when it fires.</summary>
+    /// <param name="verb">The filing preset's verb: <c>DA</c>, <c>FP</c> or <c>VP</c>.</param>
+    /// <param name="seconds">When the preset fires, in seconds after spawn.</param>
+    /// <returns>The line.</returns>
+    public static string FilingSourceText(string verb, int seconds) =>
+        $"No flight plan: printed from the {verb} preset at T+{ScenarioFieldText.FormatTime(seconds)}";
+
+    /// <summary>The print-source line of a filing print source that came back with no firing time.</summary>
+    /// <param name="verb">The filing preset's verb: <c>DA</c>, <c>FP</c> or <c>VP</c>.</param>
+    /// <returns>The line.</returns>
+    public static string FilingSourceNoTimeText(string verb) => $"No flight plan: printed from the {verb} preset";
+
+    // A filing print source's line at its firing time; one with no time is a fault upstream, logged and shown without a
+    // time.
+    private string PresetSourceText(StripPrintResult print)
     {
+        string verb = print.Verb ?? throw new InvalidOperationException($"Print source {print.Source} of {_callsign} has no filing verb");
         if (print.FiringTimeSeconds is { } seconds)
         {
-            return DaSourceText(seconds);
+            return FilingSourceText(verb, seconds);
         }
 
-        Log.LogWarning("Flight strip editor on {Callsign}: DA preset {PresetId} has no firing time", _callsign, print.PresetId);
-        return DaSourceNoTimeText;
+        Log.LogWarning("Flight strip editor on {Callsign}: {Verb} preset {PresetId} has no firing time", _callsign, verb, print.PresetId);
+        return FilingSourceNoTimeText(verb);
     }
 
     private static void Placeholder(string[] fields, int index, string text)

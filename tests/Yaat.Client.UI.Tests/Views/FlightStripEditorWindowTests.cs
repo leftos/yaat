@@ -488,7 +488,7 @@ public sealed class FlightStripEditorWindowTests
             Assert.False(strips.FindControl<Border>("StripHost")!.IsEffectivelyVisible);
             TextBlock text = strips.FindControl<TextBlock>("NoStripText")!;
             Assert.True(text.IsEffectivelyVisible);
-            Assert.Equal("No flight plan or DA preset: YAAT prints no strip for this aircraft", text.Text);
+            Assert.Equal("No flight plan and no DA, FP or VP preset: YAAT prints no strip for this aircraft", text.Text);
             Assert.False(strips.FindControl<TextBlock>("PrintSourceLine")!.IsEffectivelyVisible);
         }
         finally

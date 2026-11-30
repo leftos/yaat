@@ -915,7 +915,7 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>Whether <paramref name="presets"/> lead with a CFIX that a non-CFIX command follows.</summary>
-    private static bool ComposesCfix(List<string> presets)
+    internal static bool ComposesCfix(List<string> presets)
     {
         static bool IsCfix(string p) => p.TrimStart().StartsWith("CFIX ", StringComparison.OrdinalIgnoreCase);
         return (presets.Count >= 2) && IsCfix(presets[0]) && !presets.TrueForAll(IsCfix);

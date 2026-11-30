@@ -402,7 +402,7 @@ public class StripViewAtTimeTests
         ];
         StripSpawnTarget spawn = StripSpawnDefault.Resolve(Inputs(), aircraft, null);
         Assert.Equal(StripSpawnTarget.None, spawn);
-        return new StripStart(spawn, StripPrintSource.FindDaPreset(aircraft)?.FiringTimeSeconds);
+        return new StripStart(spawn, StripPrintSource.FindFilingPreset(aircraft)?.FiringTimeSeconds);
     }
 
     // The external steps of the parked Oakland departure carrying the given presets.

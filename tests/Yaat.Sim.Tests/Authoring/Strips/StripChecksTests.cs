@@ -757,6 +757,157 @@ public class StripChecksTests
         );
     }
 
+    // A conditional external step that targets this strip may fire before a later owned step and move the strip, so the
+    // owned step's printer finding is a warning naming it.
+    [Fact]
+    public void ConditionalExternalMove_ThenAnOwnedAnnotateInThePrinter_Warns()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"), Annotate(60));
+        aircraft.PresetCommands.Add(ExternalPreset("AT SUNOL STRIP OAK/Local 1/1"));
+
+        IReadOnlyList<ScenarioEditIssue> issues = Check(scenario, aircraft, "OAK_GND", "GND");
+
+        Assert.DoesNotContain(issues, i => i.Severity == ScenarioEditIssueSeverity.Error);
+        ScenarioEditIssue owned = Assert.Single(issues, i => i.PresetId == aircraft.PresetCommands[0].Id);
+        Assert.Equal(
+            (
+                ScenarioEditIssueSeverity.Warning,
+                $"Flight strip for {Departure} is still in the printer — move it to a bay first"
+                    + " (may differ: AT SUNOL STRIP OAK/Local 1/1 at or after T+0:00 may have changed the strip first)"
+            ),
+            (owned.Severity, owned.Message)
+        );
+    }
+
+    // A destination error does not depend on where the strip is, so a conditional step before it leaves it an error.
+    [Fact]
+    public void ConditionalExternalMove_ThenAnOwnedMoveToARackTheBayDoesNotHave_StaysAnError()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        int racks = _zoa.GetAllCommandTargetableStripBays("OAK_TWR").First(b => b.Bay.Name == "Ground 1").Bay.NumberOfRacks;
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"), Move("Ground 1", racks + 1, 60));
+        aircraft.PresetCommands.Add(ExternalPreset("AT SUNOL STRIP OAK/Local 1/1"));
+
+        ScenarioEditIssue owned = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"), i => i.PresetId == aircraft.PresetCommands[0].Id);
+
+        Assert.Equal(
+            (ScenarioEditIssueSeverity.Error, $"Rack {racks + 1} out of range (bay Ground 1 has {racks} racks)"),
+            (owned.Severity, owned.Message)
+        );
+    }
+
+    // Only a conditional step of the same strip kind may change what a step depends on: a half-strip HSC does not move
+    // the full strip.
+    [Fact]
+    public void ConditionalExternalHalfCreate_ThenAnOwnedAnnotateInThePrinter_StaysAnError()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"), Annotate(60));
+        aircraft.PresetCommands.Add(ExternalPreset("AT SUNOL HSC OAK/Ground 1/1 RWY 30"));
+
+        ScenarioEditIssue owned = Assert.Single(Check(scenario, aircraft, "OAK_GND", "GND"), i => i.PresetId == aircraft.PresetCommands[0].Id);
+
+        Assert.Equal(
+            (ScenarioEditIssueSeverity.Error, $"Flight strip for {Departure} is still in the printer — move it to a bay first"),
+            (owned.Severity, owned.Message)
+        );
+    }
+
+    [Fact]
+    public void ConditionalExternalMove_ThenAnOwnedHalfMoveWithNoHalfStrip_StaysAnError()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"), HalfVerb(StripStepKind.HalfMove, 60));
+        aircraft.PresetCommands.Add(ExternalPreset("AT SUNOL STRIP OAK/Local 1/1"));
+
+        ScenarioEditIssue owned = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"), i => i.PresetId == aircraft.PresetCommands[0].Id);
+
+        Assert.Equal((ScenarioEditIssueSeverity.Error, $"No half-strip matching '{Departure}'"), (owned.Severity, owned.Message));
+    }
+
+    // A conditional step whose earliest time is after the owned step cannot have fired first.
+    [Fact]
+    public void ConditionalExternalMoveAfterTheOwnedStep_LeavesThePrinterError()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"), Annotate(60));
+        aircraft.PresetCommands.Add(ExternalPreset("WAIT 90 AT SUNOL STRIP OAK/Local 1/1"));
+
+        ScenarioEditIssue owned = Assert.Single(Check(scenario, aircraft, "OAK_GND", "GND"), i => i.PresetId == aircraft.PresetCommands[0].Id);
+
+        Assert.Equal(
+            (ScenarioEditIssueSeverity.Error, $"Flight strip for {Departure} is still in the printer — move it to a bay first"),
+            (owned.Severity, owned.Message)
+        );
+    }
+
+    [Fact]
+    public void ConditionalExternalHalfCreate_ThenAnOwnedHalfMove_Warns()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"), HalfVerb(StripStepKind.HalfMove, 60));
+        aircraft.PresetCommands.Add(ExternalPreset("AT SUNOL HSC OAK/Local 1/1 RWY 30"));
+
+        ScenarioEditIssue owned = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"), i => i.PresetId == aircraft.PresetCommands[0].Id);
+
+        Assert.Equal(
+            (
+                ScenarioEditIssueSeverity.Warning,
+                $"No half-strip matching '{Departure}'"
+                    + " (may differ: AT SUNOL HSC OAK/Local 1/1 RWY 30 at or after T+0:00 may have changed the strip first)"
+            ),
+            (owned.Severity, owned.Message)
+        );
+    }
+
+    [Fact]
+    public void ConditionalExternalMove_ThenAnOwnedStepBeforeTheTakeoffRollAtZero_Warns()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("FAT"), Annotate(0));
+        aircraft.PresetCommands.Add(ExternalPreset("AT SUNOL STRIP OAK/Local 1/1"));
+
+        ScenarioEditIssue owned = Assert.Single(Check(scenario, aircraft, "FAT_F_APP", "APP"), i => i.PresetId == aircraft.PresetCommands[0].Id);
+
+        Assert.Equal(
+            (
+                ScenarioEditIssueSeverity.Warning,
+                "the strip appears in the FRIANT bay when the aircraft starts its takeoff roll. A step before then fails unless a spawn bay is set."
+                    + " (may differ: AT SUNOL STRIP OAK/Local 1/1 at or after T+0:00 may have changed the strip first)"
+            ),
+            (owned.Severity, owned.Message)
+        );
+    }
+
     private static PresetCommand ExternalPreset(string command) =>
         new()
         {
