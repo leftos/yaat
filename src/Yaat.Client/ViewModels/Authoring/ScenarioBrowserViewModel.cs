@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
+using Yaat.Client.Services;
 using Yaat.Sim.Authoring;
 
 namespace Yaat.Client.ViewModels.Authoring;
@@ -15,8 +16,14 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// </summary>
 public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDisposable
 {
-    /// <summary>The status line when the user may edit no ARTCC.</summary>
-    public const string NoArtccText = "No ARTCC to edit: set your ARTCC in Settings.";
+    /// <summary>The empty-state text when the server lists no ARTCC to edit.</summary>
+    public const string NoServerArtccsText = "No ARTCCs to edit on this server.";
+
+    /// <summary>The empty-state text when nothing is known: no cached list and no Settings ARTCC.</summary>
+    public const string OfflineNoArtccText = "Offline. Connect, or set your ARTCC in Settings.";
+
+    /// <summary>The empty-state text's lead when reading the list failed.</summary>
+    public const string ArtccListUnavailablePrefix = "ARTCC list unavailable: ";
 
     /// <summary>The facility filter's first option, which shows every row of its tab.</summary>
     public const string AllFacilities = "All";
@@ -28,13 +35,17 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
     private IReadOnlyList<string> _storeProblems = [];
     private IReadOnlyList<string> _artccs = [];
     private CancellationTokenSource _runCts = new();
+    private CancellationTokenSource? _readCts;
+    private string _listEmptyText = OfflineNoArtccText;
     private RowSelection? _pendingSelection;
 
     // The switch guard still waiting on the user's answer; null when none is pending.
     private Task<bool>? _switchGuard;
     private string? _artcc;
     private int _loadSeq;
+    private int _artccsSeq;
     private int _resyncSeq;
+    private int _resyncRequested;
     private volatile bool _disposed;
     private bool _isStatusOffline;
     private bool _writingOfflineStatus;
@@ -66,6 +77,13 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
 
     [ObservableProperty]
     private int _progressTotal;
+
+    /// <summary>
+    /// Gets the empty-state text the browser's status line and empty states and the editor's content area show: null
+    /// while an ARTCC is shown, else the cause's one line.
+    /// </summary>
+    [ObservableProperty]
+    private string? _emptyStateText;
 
     /// <summary>Initializes a new instance of the <see cref="ScenarioBrowserViewModel"/> class.</summary>
     /// <param name="services">The store, network, prompts, room and UI-thread seams it works through.</param>
@@ -249,11 +267,25 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
             return;
         }
 
-        CancellationToken ct = _runCts.Token;
-        (IReadOnlyList<string> ids, string? failure) = await ReadArtccsAsync(ct).ConfigureAwait(false);
-        await OnUiAsync(() => ShowArtccs(ids, failure)).ConfigureAwait(false);
+        int seq = Interlocked.Increment(ref _artccsSeq);
+        CancellationToken ct = StartRead();
+        (EditableArtccs? access, string? failure) = await ReadArtccsAsync(ct).ConfigureAwait(false);
+        if (ct.IsCancellationRequested || _disposed)
+        {
+            return;
+        }
+
+        await OnUiAsync(() => ShowArtccs(seq, access, failure)).ConfigureAwait(false);
         await ArtccSwitch.ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Re-reads the ARTCCs the user may edit and replaces the list: a shown ARTCC the list still has is kept as it is,
+    /// while one it has lost, or none shown at all, goes to the default through the same guard as a pick. Only the
+    /// newest read applies, and a disposed browser changes nothing.
+    /// </summary>
+    /// <returns>A task that finishes once the list and any switch are applied.</returns>
+    public Task ReloadArtccsAsync() => ReloadArtccsCoreAsync(startResync: false);
 
     /// <summary>Cancels a running resync; nothing that completes afterwards changes the browser.</summary>
     public void Dispose()
@@ -267,6 +299,8 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         Interlocked.Increment(ref _resyncSeq);
         _runCts.Cancel();
         _runCts.Dispose();
+        _readCts?.Cancel();
+        _readCts?.Dispose();
     }
 
     partial void OnSelectedTabChanged(ScenarioBrowserTab value) => OnSelectionChanged();
@@ -318,42 +352,241 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         NotifyCommands();
     }
 
-    // The ARTCC ids, or none and why; a cancel (the window closing) ends with none and no reason.
-    private async Task<(IReadOnlyList<string> Ids, string? Failure)> ReadArtccsAsync(CancellationToken ct)
+    // The ARTCCs and where they came from, or none and why; a cancel (the window closing) ends with none and no reason.
+    private async Task<(EditableArtccs? Access, string? Failure)> ReadArtccsAsync(CancellationToken ct)
     {
         try
         {
-            IReadOnlyList<string> ids = await _services.Access.GetEditableArtccsAsync(ct).ConfigureAwait(false);
-            return ([.. ids.Select(id => id.Trim().ToUpperInvariant()).Where(LocalScenarioStore.IsValidId).Distinct(StringComparer.Ordinal)], null);
+            EditableArtccs access = await _services.Access.GetEditableArtccsWithOriginAsync(ct).ConfigureAwait(false);
+            IReadOnlyList<string> ids =
+            [
+                .. access.Ids.Select(id => id.Trim().ToUpperInvariant()).Where(LocalScenarioStore.IsValidId).Distinct(StringComparer.Ordinal),
+            ];
+            return (access with { Ids = ids }, null);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return ([], null);
+            return (null, null);
         }
         catch (Exception ex)
         {
             LogFailure(ex, "reading the editable ARTCCs");
-            return ([], ex.Message);
+            return (null, ex.Message);
         }
     }
 
-    private void ShowArtccs(IReadOnlyList<string> ids, string? failure)
+    // On the UI thread: the newest read replaces the list; an older read that lands later changes nothing.
+    private void ShowArtccs(int seq, EditableArtccs? access, string? failure)
+    {
+        if (_disposed || (seq != Volatile.Read(ref _artccsSeq)))
+        {
+            return;
+        }
+
+        IReadOnlyList<string> ids = access?.Ids ?? [];
+        Artccs = ids;
+        _listEmptyText = EmptyStateTextFor(access, failure);
+        string? artcc = DefaultArtcc(ids);
+        if (artcc is null)
+        {
+            ShowNoArtcc(_listEmptyText);
+            NotifyArtccState();
+            return;
+        }
+
+        EmptyStateText = null;
+        ArtccSwitch = SwitchToAsync(artcc);
+    }
+
+    private async Task ReloadArtccsCoreAsync(bool startResync)
     {
         if (_disposed)
         {
             return;
         }
 
-        Artccs = ids;
-        string? artcc = DefaultArtcc(ids);
-        if (artcc is null)
+        if (startResync)
         {
-            StatusText = (failure is null) ? NoArtccText : $"Couldn't read the ARTCCs you can edit: {failure}";
-            NotifyArtccState();
+            Interlocked.Exchange(ref _resyncRequested, 1);
+        }
+
+        int seq = Interlocked.Increment(ref _artccsSeq);
+        CancellationToken ct = StartRead();
+        (EditableArtccs? access, string? failure) = await ReadArtccsAsync(ct).ConfigureAwait(false);
+        if (ct.IsCancellationRequested || _disposed)
+        {
             return;
         }
 
-        ArtccSwitch = SwitchToAsync(artcc);
+        Task switched = Task.CompletedTask;
+        await OnUiAsync(() => switched = ApplyReload(seq, access, failure, startResync)).ConfigureAwait(false);
+        await switched.ConfigureAwait(false);
+    }
+
+    // Replaces the running read: only the newest read applies, and a read cancelled for any reason applies nothing.
+    private CancellationToken StartRead()
+    {
+        _readCts?.Cancel();
+        _readCts?.Dispose();
+        _readCts = new CancellationTokenSource();
+        return _readCts.Token;
+    }
+
+    // On the UI thread: the newest read replaces the list; a shown ARTCC it still lists is kept with its rows, and one it
+    // has lost, or none shown at all, goes to the default through the switch guard. A resync a Refresh asked for is
+    // carried to whichever read applies.
+    private Task ApplyReload(int seq, EditableArtccs? access, string? failure, bool startResync)
+    {
+        if (_disposed || (seq != Volatile.Read(ref _artccsSeq)))
+        {
+            return Task.CompletedTask;
+        }
+
+        bool carried = Interlocked.Exchange(ref _resyncRequested, 0) == 1;
+        bool resync = startResync || carried;
+        IReadOnlyList<string> ids = access?.Ids ?? [];
+        Artccs = ids;
+        _listEmptyText = EmptyStateTextFor(access, failure);
+        EmptyStateText = null;
+        if (_artcc is null)
+        {
+            return ShowDefaultArtccAsync(ids);
+        }
+
+        if (ids.Contains(_artcc))
+        {
+            StartReloadResync(resync);
+            return Task.CompletedTask;
+        }
+
+        return LoseShownArtccAsync(resync);
+    }
+
+    // On the UI thread, with nothing shown: the default ARTCC, or the empty-state line when the list has none.
+    private Task ShowDefaultArtccAsync(IReadOnlyList<string> ids)
+    {
+        string? target = DefaultArtcc(ids);
+        if (target is null)
+        {
+            ShowNoArtcc(_listEmptyText);
+            NotifyArtccState();
+            return Task.CompletedTask;
+        }
+
+        ArtccSwitch = SwitchToAsync(target);
+        return ArtccSwitch;
+    }
+
+    // On the UI thread: the newest list lacks the shown ARTCC. A guard already pending asks nothing but starts the carried
+    // resync now, as the keep branch does while a pick's question is open, and an accepted pick cancels it through its
+    // switch; else the guard is asked, and its answer is judged against the newest list.
+    private Task LoseShownArtccAsync(bool startResync)
+    {
+        if (_disposed || (_artcc is null) || Artccs.Contains(_artcc))
+        {
+            return Task.CompletedTask;
+        }
+
+        if (_switchGuard is not null)
+        {
+            StartReloadResync(startResync);
+            return Task.CompletedTask;
+        }
+
+        return SwitchAfterGuardAsync(allowed => ApplyReloadAnswerAsync(allowed, startResync));
+    }
+
+    // On the UI thread: the lost-ARTCC guard's answer against the newest list. A refusal keeps the shown ARTCC listed and
+    // its resync running; an acceptance switches away only while the newest list still lacks it.
+    private Task ApplyReloadAnswerAsync(bool allowed, bool startResync)
+    {
+        if (_disposed || (_artcc is not { } shown))
+        {
+            return Task.CompletedTask;
+        }
+
+        if (!allowed)
+        {
+            KeepArtccListed(shown);
+            StartReloadResync(startResync);
+            return Task.CompletedTask;
+        }
+
+        if (Artccs.Contains(shown))
+        {
+            StartReloadResync(startResync);
+            return Task.CompletedTask;
+        }
+
+        string? target = DefaultArtcc(Artccs);
+        if (target is null)
+        {
+            SwitchToNone();
+            ArtccSwitch = Task.CompletedTask;
+            return Task.CompletedTask;
+        }
+
+        ArtccSwitch = SwitchToAsync(target);
+        return ArtccSwitch;
+    }
+
+    // On the UI thread: the shown ARTCC was declined a switch away, so it stays listed, at its sorted place, until the
+    // user leaves it.
+    private void KeepArtccListed(string artcc)
+    {
+        if (Artccs.Contains(artcc))
+        {
+            return;
+        }
+
+        List<string> ids = [.. Artccs];
+        int index = ids.Count(id => StringComparer.OrdinalIgnoreCase.Compare(id, artcc) <= 0);
+        ids.Insert(index, artcc);
+        Artccs = ids;
+    }
+
+    private void StartReloadResync(bool startResync)
+    {
+        if (startResync)
+        {
+            _ = StartResync();
+        }
+    }
+
+    // On the UI thread: nothing is shown any more; the shown ARTCC's runs are cancelled and its rows dropped.
+    private void SwitchToNone()
+    {
+        CancellationTokenSource old = _runCts;
+        _runCts = new CancellationTokenSource();
+        old.Cancel();
+        old.Dispose();
+        Interlocked.Increment(ref _resyncSeq);
+        _artcc = null;
+        ClearArtccState();
+        ShowNoArtcc(_listEmptyText);
+    }
+
+    // On the UI thread: the one line the status line and the empty states show when no ARTCC is shown.
+    private void ShowNoArtcc(string text)
+    {
+        EmptyStateText = text;
+        StatusText = text;
+    }
+
+    // The cause's one line: a read that threw, a hub call that failed, the server's empty list, or nothing known.
+    private static string EmptyStateTextFor(EditableArtccs? access, string? failure)
+    {
+        if (failure is not null)
+        {
+            return ArtccListUnavailablePrefix + failure;
+        }
+
+        if (access?.ServerFailure is { } serverFailure)
+        {
+            return ArtccListUnavailablePrefix + serverFailure;
+        }
+
+        return ((access?.Origin == ArtccListOrigin.Server) || (access?.Origin == ArtccListOrigin.Cache)) ? NoServerArtccsText : OfflineNoArtccText;
     }
 
     private string? DefaultArtcc(IReadOnlyList<string> ids)
@@ -386,6 +619,54 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
             return;
         }
 
+        ArtccSwitch = SwitchAfterGuardAsync(allowed => SwitchIfAllowed(value, allowed));
+    }
+
+    // On the UI thread: an accepted pick switches only while the newest list still has it, else it resolves against the
+    // newest list without asking again; a declined pick keeps the shown ARTCC listed, as a declined guard does.
+    private Task SwitchIfAllowed(string value, bool allowed)
+    {
+        if (_disposed)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (!allowed)
+        {
+            OnPropertyChanged(nameof(SelectedArtcc));
+            return KeepShownArtccAsync();
+        }
+
+        if ((value != _artcc) && Artccs.Contains(value))
+        {
+            _services.Preferences.SetScenarioEditorLastArtcc(value);
+            return SwitchToAsync(value);
+        }
+
+        OnPropertyChanged(nameof(SelectedArtcc));
+        return ApplyReloadAnswerAsync(allowed: true, startResync: false);
+    }
+
+    // On the UI thread: a declined pick leaves the shown ARTCC shown, listed at its sorted place when a re-read dropped it.
+    private Task KeepShownArtccAsync()
+    {
+        if ((_artcc is { } shown) && !Artccs.Contains(shown))
+        {
+            KeepArtccListed(shown);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    // On the UI thread: asks the switch guard and runs the apply action with its answer; a failed guard refuses, and a
+    // disposed browser runs nothing. While a guard is pending, callers ask nothing more.
+    private Task SwitchAfterGuardAsync(Func<bool, Task> apply)
+    {
+        if (_disposed)
+        {
+            return Task.CompletedTask;
+        }
+
         Task<bool> guard = CanSwitchArtccAsync();
         if (guard.IsCompleted)
         {
@@ -394,30 +675,15 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
                 LogFailure(failure.GetBaseException(), "asking before the ARTCC switch");
             }
 
-            ArtccSwitch = SwitchIfAllowed(value, guard.IsCompletedSuccessfully && guard.Result);
-            return;
+            return apply(guard.IsCompletedSuccessfully && guard.Result);
         }
 
         _switchGuard = guard;
-        ArtccSwitch = SwitchAfterGuardAsync(value, guard);
+        return AwaitGuardAsync(apply, guard);
     }
 
-    // On the UI thread: a refused switch re-raises SelectedArtcc so the selector snaps back to the ARTCC shown.
-    private Task SwitchIfAllowed(string value, bool allowed)
-    {
-        if (_disposed || !allowed || (value == _artcc))
-        {
-            OnPropertyChanged(nameof(SelectedArtcc));
-            return Task.CompletedTask;
-        }
-
-        _services.Preferences.SetScenarioEditorLastArtcc(value);
-        return SwitchToAsync(value);
-    }
-
-    // A guard that asks the user: its answer is applied through the post, and a failed guard refuses the switch. While it
-    // is pending, another pick snaps the selector back without asking.
-    private async Task SwitchAfterGuardAsync(string value, Task<bool> guard)
+    // A guard that asks the user: its answer is applied through the post, and a failed guard refuses the switch.
+    private async Task AwaitGuardAsync(Func<bool, Task> apply, Task<bool> guard)
     {
         bool allowed;
         try
@@ -430,14 +696,14 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
             allowed = false;
         }
 
-        Task switching = Task.CompletedTask;
+        Task applied = Task.CompletedTask;
         await OnUiAsync(() =>
             {
                 _switchGuard = null;
-                switching = SwitchIfAllowed(value, allowed);
+                applied = apply(allowed);
             })
             .ConfigureAwait(false);
-        await switching.ConfigureAwait(false);
+        await applied.ConfigureAwait(false);
     }
 
     // On the UI thread: cancels and disposes the old ARTCC's run, empties the lists, then loads the new ARTCC and starts

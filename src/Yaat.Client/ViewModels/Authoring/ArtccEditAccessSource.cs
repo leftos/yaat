@@ -24,6 +24,10 @@ public sealed class ArtccEditAccessSource(
         fetchFromHub ?? throw new ArgumentNullException(nameof(fetchFromHub));
 
     /// <inheritdoc/>
-    public Task<IReadOnlyList<string>> GetEditableArtccsAsync(CancellationToken ct) =>
+    public async Task<IReadOnlyList<string>> GetEditableArtccsAsync(CancellationToken ct) =>
+        (await GetEditableArtccsWithOriginAsync(ct).ConfigureAwait(false)).Ids;
+
+    /// <inheritdoc/>
+    public Task<EditableArtccs> GetEditableArtccsWithOriginAsync(CancellationToken ct) =>
         _isConnected() ? _access.RefreshAsync(_serverUrl(), _fetchFromHub, ct) : Task.FromResult(_access.GetOffline(_serverUrl()));
 }

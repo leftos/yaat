@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
 using Yaat.Client.Services;
@@ -145,6 +146,12 @@ public partial class ScenarioEditorWindow : Window
         if (e.PropertyName == nameof(ScenarioBrowserViewModel.ArtccLabelText))
         {
             _geometry.SetBaseTitle(Browser.HasArtcc ? $"{BaseTitle} — {Browser.ArtccLabelText}" : BaseTitle);
+        }
+        else if (e.PropertyName == nameof(ScenarioBrowserViewModel.Artccs))
+        {
+            // The selector drops a selection its new list lacks and writes null back; once the new items have been
+            // applied, the shown ARTCC is selected again.
+            Dispatcher.UIThread.Post(() => ArtccSelector.SelectedItem = Browser.SelectedArtcc, DispatcherPriority.Background);
         }
     }
 

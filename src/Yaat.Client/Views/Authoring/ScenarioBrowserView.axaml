@@ -135,7 +135,7 @@
             <TextBlock Classes="sub" Text="Use New or Import to add one." />
           </StackPanel>
           <StackPanel Classes="empty" IsVisible="{Binding !HasArtcc}">
-            <TextBlock Text="Set your ARTCC in Settings to list scenarios." />
+            <TextBlock Text="{Binding EmptyStateText}" />
           </StackPanel>
         </Panel>
       </DockPanel>
@@ -179,7 +179,7 @@
             <TextBlock Classes="sub" Text="Connect to the internet and press Refresh." />
           </StackPanel>
           <StackPanel Classes="empty" IsVisible="{Binding !HasArtcc}">
-            <TextBlock Text="Set your ARTCC in Settings to list scenarios." />
+            <TextBlock Text="{Binding EmptyStateText}" />
           </StackPanel>
         </Panel>
       </DockPanel>

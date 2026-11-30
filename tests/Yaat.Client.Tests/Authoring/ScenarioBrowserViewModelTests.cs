@@ -20,6 +20,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
 {
     private const string Zoa = "ZOA";
     private const string Zny = "ZNY";
+    private const string Zse = "ZSE";
     private const int Seed = 7;
 
     // Every wait's backstop: it fires only on a hang, so it is minutes, far past any load delay (load-proof-tests).
@@ -80,12 +81,13 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
 
         await _ui.Run(vm.InitializeAsync());
 
-        Assert.Equal("No ARTCC to edit: set your ARTCC in Settings.", vm.StatusText);
+        Assert.Equal(ScenarioBrowserViewModel.OfflineNoArtccText, vm.StatusText);
         Assert.False(vm.HasArtcc);
         Assert.Empty(vm.LocalRows);
         Assert.Empty(vm.ServerRows);
         Assert.Empty(_downloads.Calls);
-        Assert.All(AllCommands(vm), command => Assert.False(command.CanExecute(null)));
+        Assert.True(vm.RefreshCommand.CanExecute(null));
+        Assert.All(AllCommands(vm).Except([vm.RefreshCommand]), command => Assert.False(command.CanExecute(null)));
     }
 
     [Fact]
@@ -95,10 +97,632 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
 
         await _ui.Run(vm.InitializeAsync());
 
-        Assert.Equal("Couldn't read the ARTCCs you can edit: the server refused the request", vm.StatusText);
+        Assert.Equal("ARTCC list unavailable: the server refused the request", vm.StatusText);
+        Assert.Equal(vm.StatusText, vm.EmptyStateText);
         Assert.False(vm.HasArtcc);
         Assert.Empty(_downloads.Calls);
-        Assert.All(AllCommands(vm), command => Assert.False(command.CanExecute(null)));
+        Assert.True(vm.RefreshCommand.CanExecute(null));
+        Assert.All(AllCommands(vm).Except([vm.RefreshCommand]), command => Assert.False(command.CanExecute(null)));
+    }
+
+    [Fact]
+    public async Task EmptyState_ServerListsNone_SaysNoArtccsOnThisServer()
+    {
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => Task.FromResult(Done([], ArtccListOrigin.Server, null))));
+
+        await _ui.Run(vm.InitializeAsync());
+
+        Assert.Equal(ScenarioBrowserViewModel.NoServerArtccsText, vm.EmptyStateText);
+        Assert.Equal(vm.EmptyStateText, vm.StatusText);
+        Assert.False(vm.HasArtcc);
+        Assert.Empty(vm.Artccs);
+    }
+
+    [Fact]
+    public async Task EmptyState_OfflineNoCacheNoSettings_SaysOffline()
+    {
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => Task.FromResult(Done([], ArtccListOrigin.None, null))));
+
+        await _ui.Run(vm.InitializeAsync());
+
+        Assert.Equal(ScenarioBrowserViewModel.OfflineNoArtccText, vm.EmptyStateText);
+        Assert.Equal(vm.EmptyStateText, vm.StatusText);
+    }
+
+    [Fact]
+    public async Task EmptyState_ServerFailedAndNothingCached_SaysUnavailableWithTheReason()
+    {
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => Task.FromResult(Done([], ArtccListOrigin.None, "boom"))));
+
+        await _ui.Run(vm.InitializeAsync());
+
+        Assert.Equal("ARTCC list unavailable: boom", vm.EmptyStateText);
+        Assert.Equal(vm.EmptyStateText, vm.StatusText);
+    }
+
+    [Fact]
+    public async Task EmptyState_ReadThrows_SaysUnavailableWithTheMessage_AndStatusLineShowsTheSameText()
+    {
+        ScenarioBrowserViewModel vm = NewViewModel(new FailingArtccs("the server refused the request"));
+
+        await _ui.Run(vm.InitializeAsync());
+
+        Assert.Equal("ARTCC list unavailable: the server refused the request", vm.EmptyStateText);
+        Assert.Equal(vm.EmptyStateText, vm.StatusText);
+    }
+
+    [Fact]
+    public async Task EmptyState_LegacySourceWithNoOrigin_SaysOffline()
+    {
+        ScenarioBrowserViewModel vm = NewViewModel(new FixedArtccs([]));
+
+        await _ui.Run(vm.InitializeAsync());
+
+        Assert.Equal(ScenarioBrowserViewModel.OfflineNoArtccText, vm.EmptyStateText);
+    }
+
+    [Fact]
+    public async Task EmptyState_OfflineCachedEmptyList_SaysNoArtccsOnThisServer()
+    {
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => Task.FromResult(Done([], ArtccListOrigin.Cache, null))));
+
+        await _ui.Run(vm.InitializeAsync());
+
+        Assert.Equal(ScenarioBrowserViewModel.NoServerArtccsText, vm.EmptyStateText);
+        Assert.Equal(vm.EmptyStateText, vm.StatusText);
+    }
+
+    [Fact]
+    public async Task Refresh_WithNoArtccShown_IsEnabled_AndReReadsTheList_AndShowsTheNewArtcc()
+    {
+        var reads = new Queue<EditableArtccs>();
+        reads.Enqueue(Done([], ArtccListOrigin.None, null));
+        reads.Enqueue(Done([Zoa], ArtccListOrigin.Server, null));
+        var access = new OriginArtccs(_ => Task.FromResult(reads.Dequeue()));
+        ScenarioBrowserViewModel vm = NewViewModel(access);
+        await _ui.Run(vm.InitializeAsync());
+
+        Assert.False(vm.HasArtcc);
+        Assert.True(vm.RefreshCommand.CanExecute(null));
+
+        await _ui.Run(vm.RefreshCommand.ExecuteAsync(null));
+
+        Assert.True(vm.HasArtcc);
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+        Assert.Equal([Zoa], vm.Artccs);
+        Assert.Null(vm.EmptyStateText);
+        Assert.Contains(Zoa, _downloads.Calls.Select(c => c.Artcc));
+        Assert.Equal(2, access.Calls);
+    }
+
+    [Fact]
+    public async Task Refresh_ShownArtccStillListed_KeepsItAndItsRows_AndResyncs()
+    {
+        Mirror(Zoa, "A1", "Alpha");
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<EditableArtccs>();
+        reads.Enqueue(Done([Zoa], ArtccListOrigin.Server, null));
+        reads.Enqueue(Done([Zoa, Zny], ArtccListOrigin.Server, null));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => Task.FromResult(reads.Dequeue())));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var run = new TaskCompletionSource<DownloadReport>();
+        _downloads.Next = _ => run.Task;
+        ScenarioBrowserRowViewModel row = Assert.Single(vm.LocalRows);
+
+        Task refresh = vm.RefreshCommand.ExecuteAsync(null);
+        await _ui.WaitForPending(1);
+        _ui.Drain();
+        await WaitUntil(() => _downloads.Calls.Length == 2);
+
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+        Assert.Equal([Zoa, Zny], vm.Artccs);
+        Assert.Same(row, Assert.Single(vm.LocalRows));
+        Assert.True(vm.IsResyncRunning);
+        Assert.Null(vm.EmptyStateText);
+
+        run.SetResult(Online(Zoa));
+        await _ui.Run(refresh);
+
+        Assert.Equal(["Lima"], vm.LocalRows.Select(r => r.Name));
+    }
+
+    [Fact]
+    public async Task ReloadArtccs_ShownArtccNoLongerListed_AsksTheGuard_AndKeepsItWhenDeclined()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<EditableArtccs>();
+        reads.Enqueue(Done([Zoa], ArtccListOrigin.Server, null));
+        reads.Enqueue(Done([Zny], ArtccListOrigin.Server, null));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => Task.FromResult(reads.Dequeue())));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        bool asked = false;
+        vm.UnsavedCopy = () =>
+            new UnsavedOpenCopy(
+                Zoa,
+                "L1",
+                "Lima",
+                () => Task.FromResult(false),
+                () =>
+                {
+                    asked = true;
+                    return false;
+                }
+            );
+
+        await _ui.Run(vm.ReloadArtccsAsync());
+
+        Assert.True(asked);
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+        Assert.Equal([Zny, Zoa], vm.Artccs);
+        Assert.Equal(["Lima"], vm.LocalRows.Select(r => r.Name));
+        Assert.Null(vm.EmptyStateText);
+    }
+
+    [Fact]
+    public async Task ReloadArtccs_TwoOverlappingReads_TheNewerWins()
+    {
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var older = new TaskCompletionSource<EditableArtccs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var newer = new TaskCompletionSource<EditableArtccs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        reads.Enqueue(older.Task);
+        reads.Enqueue(newer.Task);
+
+        Task olderRead = vm.ReloadArtccsAsync();
+        Task newerRead = vm.ReloadArtccsAsync();
+        newer.SetResult(Done([Zoa, Zny], ArtccListOrigin.Server, null));
+        await _ui.Run(newerRead);
+        older.SetResult(Done([Zoa], ArtccListOrigin.Server, null));
+        await _ui.Run(olderRead);
+
+        Assert.Equal([Zoa, Zny], vm.Artccs);
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+    }
+
+    [Fact]
+    public async Task Reload_ArtccPickedMidRead_StillAppliesTheList()
+    {
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa, Zny], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var midRead = new TaskCompletionSource<EditableArtccs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        reads.Enqueue(midRead.Task);
+
+        Task reload = vm.ReloadArtccsAsync();
+        vm.SelectedArtcc = Zny;
+        await _ui.Run(vm.ArtccSwitch);
+        await _ui.Run(vm.ResyncTask);
+        midRead.SetResult(Done([Zoa, Zny], ArtccListOrigin.Server, null));
+        await _ui.Run(reload);
+
+        Assert.Equal([Zoa, Zny], vm.Artccs);
+        Assert.Equal(Zny, vm.SelectedArtcc);
+    }
+
+    [Fact]
+    public async Task Reload_WhileAGuardIsPending_AsksNoSecondQuestion()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa, Zny], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var gate = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.UnexportedGate = gate.Task;
+
+        vm.SelectedArtcc = Zny;
+        Task pick = vm.ArtccSwitch;
+        Assert.Equal(1, _prompts.UnexportedAsked);
+        reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
+
+        await _ui.Run(vm.ReloadArtccsAsync());
+
+        Assert.Equal([Zny], vm.Artccs);
+        Assert.Equal(1, _prompts.UnexportedAsked);
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+
+        gate.SetResult(UnexportedChangesChoice.Leave);
+        await _ui.Run(pick);
+        await _ui.Run(vm.ResyncTask);
+
+        Assert.Equal(Zny, vm.SelectedArtcc);
+    }
+
+    [Fact]
+    public async Task Reload_GuardAnsweredAfterANewerReadListsTheArtccAgain_KeepsIt()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa, Zny], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var gate = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.UnexportedGate = gate.Task;
+        var lost = new TaskCompletionSource<EditableArtccs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        reads.Enqueue(lost.Task);
+
+        Task older = vm.ReloadArtccsAsync();
+        lost.SetResult(Done([Zny], ArtccListOrigin.Server, null));
+        await _ui.WaitForPending(1);
+        _ui.RunAt(0);
+        Assert.Equal(1, _prompts.UnexportedAsked);
+
+        reads.Enqueue(Task.FromResult(Done([Zoa, Zny], ArtccListOrigin.Server, null)));
+        await _ui.Run(vm.ReloadArtccsAsync());
+
+        gate.SetResult(UnexportedChangesChoice.Leave);
+        await _ui.Run(older);
+
+        Assert.Equal([Zoa, Zny], vm.Artccs);
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+        Assert.Equal(1, _prompts.UnexportedAsked);
+    }
+
+    [Fact]
+    public async Task Reload_GuardAccepted_SwitchesToTheDefault()
+    {
+        _preferences.SetArtccId(Zoa);
+        var reads = new Queue<EditableArtccs>();
+        reads.Enqueue(Done([Zoa, Zny], ArtccListOrigin.Server, null));
+        reads.Enqueue(Done([Zny], ArtccListOrigin.Server, null));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => Task.FromResult(reads.Dequeue())));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+
+        await _ui.Run(vm.ReloadArtccsAsync());
+        await _ui.Run(vm.ResyncTask);
+
+        Assert.Equal(Zny, vm.SelectedArtcc);
+        Assert.Equal([Zny], vm.Artccs);
+        Assert.Equal([Zoa, Zny], _downloads.Calls.Select(c => c.Artcc));
+    }
+
+    [Fact]
+    public async Task Reload_GuardAccepted_WithNoOtherArtcc_SwitchesToNone()
+    {
+        var reads = new Queue<EditableArtccs>();
+        reads.Enqueue(Done([Zoa], ArtccListOrigin.Server, null));
+        reads.Enqueue(Done([], ArtccListOrigin.Server, null));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => Task.FromResult(reads.Dequeue())));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+
+        await _ui.Run(vm.ReloadArtccsAsync());
+
+        Assert.False(vm.HasArtcc);
+        Assert.Empty(vm.Artccs);
+        Assert.Equal(ScenarioBrowserViewModel.NoServerArtccsText, vm.EmptyStateText);
+        Assert.Equal(vm.EmptyStateText, vm.StatusText);
+    }
+
+    [Fact]
+    public async Task Reload_GuardDeclined_KeepsTheArtccListedAndShown()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var run = new TaskCompletionSource<DownloadReport>();
+        _downloads.Next = _ => run.Task;
+        var reads = new Queue<EditableArtccs>();
+        reads.Enqueue(Done([Zoa], ArtccListOrigin.Server, null));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => Task.FromResult(reads.Dequeue())));
+        await _ui.Run(vm.InitializeAsync());
+        await WaitUntil(() => _downloads.Calls.Length == 1);
+        reads.Enqueue(Done([Zny], ArtccListOrigin.Server, null));
+        bool declined = false;
+        vm.UnsavedCopy = () =>
+            new UnsavedOpenCopy(
+                Zoa,
+                "L1",
+                "Lima",
+                () => Task.FromResult(false),
+                () =>
+                {
+                    declined = true;
+                    return false;
+                }
+            );
+
+        await _ui.Run(vm.ReloadArtccsAsync());
+
+        Assert.True(declined);
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+        Assert.Equal([Zny, Zoa], vm.Artccs);
+        Assert.Equal(["Lima"], vm.LocalRows.Select(r => r.Name));
+        Assert.True(vm.IsResyncRunning);
+        Assert.False(_downloads.Calls[0].Ct.IsCancellationRequested);
+        Assert.Null(vm.EmptyStateText);
+
+        run.SetResult(Online(Zoa));
+        await _ui.Run(vm.ResyncTask);
+
+        Assert.Equal(["Lima"], vm.LocalRows.Select(r => r.Name));
+    }
+
+    [Fact]
+    public async Task Reload_AfterDispose_DoesNothing_AndDoesNotFault()
+    {
+        ScenarioBrowserViewModel vm = NewViewModel(Zoa);
+
+        vm.Dispose();
+        await _ui.Run(vm.ReloadArtccsAsync());
+
+        Assert.Empty(vm.Artccs);
+        Assert.Equal("", vm.StatusText);
+    }
+
+    [Fact]
+    public async Task GuardAnsweredAfterDispose_DoesNothing()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        ScenarioBrowserViewModel vm = NewViewModel(Zoa, Zny);
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var gate = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.UnexportedGate = gate.Task;
+
+        vm.SelectedArtcc = Zny;
+        Task pick = vm.ArtccSwitch;
+        Assert.Equal(1, _prompts.UnexportedAsked);
+
+        vm.Dispose();
+        gate.SetResult(UnexportedChangesChoice.Leave);
+        await _ui.Run(pick);
+
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+        Assert.Equal([Zoa, Zny], vm.Artccs);
+    }
+
+    [Fact]
+    public async Task Reload_GuardPending_SecondReadAlsoLacksTheArtcc_DeclineKeepsItListed()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa, Zny], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var gate = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.UnexportedGate = gate.Task;
+        reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
+
+        Task first = vm.ReloadArtccsAsync();
+        await _ui.WaitForPending(1);
+        _ui.RunAt(0);
+        Assert.Equal(1, _prompts.UnexportedAsked);
+
+        reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
+        await _ui.Run(vm.ReloadArtccsAsync());
+
+        gate.SetResult(UnexportedChangesChoice.Cancel);
+        await _ui.Run(first);
+
+        Assert.Equal([Zny, Zoa], vm.Artccs);
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+        Assert.Equal(1, _prompts.UnexportedAsked);
+    }
+
+    [Fact]
+    public async Task Pick_PromptOpen_ReReadDropsThePick_LeaveDoesNotSwitchToIt()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa, Zny], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var gate = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.UnexportedGate = gate.Task;
+
+        vm.SelectedArtcc = Zny;
+        Task pick = vm.ArtccSwitch;
+        Assert.Equal(1, _prompts.UnexportedAsked);
+        reads.Enqueue(Task.FromResult(Done([Zoa], ArtccListOrigin.Server, null)));
+        await _ui.Run(vm.ReloadArtccsAsync());
+
+        gate.SetResult(UnexportedChangesChoice.Leave);
+        await _ui.Run(pick);
+
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+        Assert.Equal([Zoa], vm.Artccs);
+        Assert.DoesNotContain(Zny, _downloads.Calls.Select(c => c.Artcc));
+    }
+
+    [Fact]
+    public async Task Pick_PromptOpen_ReReadDropsTheShownArtcc_CancelKeepsItListedWithoutAsking()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa, Zny], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var pickGate = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.UnexportedGate = pickGate.Task;
+
+        vm.SelectedArtcc = Zny;
+        Task pick = vm.ArtccSwitch;
+        reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
+        await _ui.Run(vm.ReloadArtccsAsync());
+
+        pickGate.SetResult(UnexportedChangesChoice.Cancel);
+        await _ui.Run(pick);
+
+        Assert.Equal(1, _prompts.UnexportedAsked);
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+        Assert.Contains(Zoa, vm.Artccs);
+        Assert.Equal(["Lima"], vm.LocalRows.Select(r => r.Name));
+    }
+
+    [Fact]
+    public async Task Pick_PromptOpen_ReReadDropsBothArtccs_LeaveSwitchesToTheDefaultWithoutAskingAgain()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa, Zny], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var gate = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.UnexportedGate = gate.Task;
+
+        vm.SelectedArtcc = Zny;
+        Task pick = vm.ArtccSwitch;
+        Assert.Equal(1, _prompts.UnexportedAsked);
+        reads.Enqueue(Task.FromResult(Done([Zse], ArtccListOrigin.Server, null)));
+        await _ui.Run(vm.ReloadArtccsAsync());
+
+        gate.SetResult(UnexportedChangesChoice.Leave);
+        await _ui.Run(pick);
+        await _ui.Run(vm.ResyncTask);
+
+        Assert.Equal(1, _prompts.UnexportedAsked);
+        Assert.Equal(Zse, vm.SelectedArtcc);
+        Assert.Equal([Zse], vm.Artccs);
+        Assert.Contains(Zse, _downloads.Calls.Select(c => c.Artcc));
+    }
+
+    [Fact]
+    public async Task Refresh_ReadDropsTheShownArtccWhileAPickIsAsked_CancelStillResyncs()
+    {
+        _preferences.SetArtccId(Zoa);
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa, Zny], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var pickGate = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.UnexportedGate = pickGate.Task;
+
+        vm.SelectedArtcc = Zny;
+        Task pick = vm.ArtccSwitch;
+        reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
+        await _ui.Run(vm.RefreshCommand.ExecuteAsync(null));
+
+        pickGate.SetResult(UnexportedChangesChoice.Cancel);
+        await _ui.Run(pick);
+        await _ui.Run(vm.ResyncTask);
+
+        Assert.Equal(1, _prompts.UnexportedAsked);
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+        Assert.Contains(Zoa, vm.Artccs);
+        Assert.Equal([Zoa, Zoa], _downloads.Calls.Select(c => c.Artcc));
+        Assert.False(vm.IsResyncRunning);
+    }
+
+    [Fact]
+    public async Task Refresh_ReadDropsTheShownArtccWhileAPickIsAsked_LeaveResyncsThePick()
+    {
+        _preferences.SetArtccId(Zoa);
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa, Zny], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var zoaRun = new TaskCompletionSource<DownloadReport>();
+        _downloads.Next = artcc => artcc == Zoa ? zoaRun.Task : Task.FromResult(Online(artcc));
+        var pickGate = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.UnexportedGate = pickGate.Task;
+
+        vm.SelectedArtcc = Zny;
+        Task pick = vm.ArtccSwitch;
+        reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
+        Task refresh = vm.RefreshCommand.ExecuteAsync(null);
+        await _ui.Run(WaitUntil(() => vm.Artccs.SequenceEqual([Zny])));
+
+        // Refresh's read started the shown ARTCC's resync; switch only once its download is in flight.
+        Assert.True(vm.IsResyncRunning);
+        await WaitUntil(() => _downloads.Calls.Count(c => c.Artcc == Zoa) == 2);
+        pickGate.SetResult(UnexportedChangesChoice.Leave);
+        await _ui.Run(pick);
+        await _ui.Run(vm.ResyncTask);
+
+        Assert.True(_downloads.Calls.Last(c => c.Artcc == Zoa).Ct.IsCancellationRequested);
+        zoaRun.SetResult(Online(Zoa) with { Downloaded = ["ZOA2"] });
+        await _ui.Run(refresh);
+
+        Assert.Equal(1, _prompts.UnexportedAsked);
+        Assert.Equal(Zny, vm.SelectedArtcc);
+        Assert.Equal([Zoa, Zoa, Zny], _downloads.Calls.Select(c => c.Artcc));
+        Assert.Empty(vm.LocalRows);
+        Assert.Equal("0 downloaded, 0 updated, 0 failed", vm.StatusText);
+        Assert.False(vm.IsResyncRunning);
+    }
+
+    [Fact]
+    public async Task ForcedSwitchToTheDefault_LeavesTheLastArtccUnchanged()
+    {
+        _preferences.SetArtccId(Zoa);
+        _preferences.SetScenarioEditorLastArtcc(Zoa);
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa, Zny], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var gate = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.UnexportedGate = gate.Task;
+
+        vm.SelectedArtcc = Zny;
+        Task pick = vm.ArtccSwitch;
+        reads.Enqueue(Task.FromResult(Done([Zse], ArtccListOrigin.Server, null)));
+        await _ui.Run(vm.ReloadArtccsAsync());
+
+        gate.SetResult(UnexportedChangesChoice.Leave);
+        await _ui.Run(pick);
+        await _ui.Run(vm.ResyncTask);
+
+        Assert.Equal(Zse, vm.SelectedArtcc);
+        Assert.Equal(Zoa, _preferences.ScenarioEditorLastArtcc);
+    }
+
+    [Fact]
+    public async Task Refresh_ReadApplies_ThenAReconnectReadStartsNoDownload()
+    {
+        var reads = new Queue<EditableArtccs>();
+        reads.Enqueue(Done([Zoa], ArtccListOrigin.Server, null));
+        reads.Enqueue(Done([Zoa], ArtccListOrigin.Server, null));
+        reads.Enqueue(Done([Zoa], ArtccListOrigin.Server, null));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => Task.FromResult(reads.Dequeue())));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+
+        await _ui.Run(vm.RefreshCommand.ExecuteAsync(null));
+        await _ui.Run(vm.ReloadArtccsAsync());
+        await _ui.Run(vm.ResyncTask);
+
+        Assert.Equal([Zoa, Zoa], _downloads.Calls.Select(c => c.Artcc));
+    }
+
+    [Fact]
+    public async Task Refresh_OvertakenByAConnectRead_StillResyncs()
+    {
+        var refreshRead = new TaskCompletionSource<EditableArtccs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        reads.Enqueue(refreshRead.Task);
+        reads.Enqueue(Task.FromResult(Done([Zoa], ArtccListOrigin.Server, null)));
+
+        Task refresh = vm.RefreshCommand.ExecuteAsync(null);
+        Task connected = vm.ReloadArtccsAsync();
+        await _ui.Run(connected);
+        refreshRead.SetResult(Done([Zoa], ArtccListOrigin.Server, null));
+        await _ui.Run(refresh);
+        await _ui.Run(vm.ResyncTask);
+
+        Assert.Equal([Zoa, Zoa], _downloads.Calls.Select(c => c.Artcc));
     }
 
     [Fact]
@@ -389,8 +1013,14 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
             return Task.FromResult(Online(artcc) with { Downloaded = ["B1"] });
         };
 
+        // The re-read applies first; the resync it starts is the post after that.
         Task refresh = vm.RefreshCommand.ExecuteAsync(null);
         await _ui.WaitForPending(1);
+
+        Assert.Equal(["A1"], vm.ServerRows.Select(r => r.Id));
+        Assert.False(vm.IsResyncRunning);
+
+        _ui.RunAt(0);
 
         Assert.Equal(["A1"], vm.ServerRows.Select(r => r.Id));
         Assert.Equal("Downloading…", vm.StatusText);
@@ -1029,9 +1659,28 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         return vm;
     }
 
+    private static EditableArtccs Done(IReadOnlyList<string> ids, ArtccListOrigin origin, string? serverFailure) => new(ids, origin, serverFailure);
+
     private sealed class FixedArtccs(IReadOnlyList<string> artccs) : IArtccAccessSource
     {
         public Task<IReadOnlyList<string>> GetEditableArtccsAsync(CancellationToken ct) => Task.FromResult(artccs);
+    }
+
+    // Answers each read through the given function and counts the reads; reads with the origin, never the legacy member.
+    private sealed class OriginArtccs(Func<CancellationToken, Task<EditableArtccs>> read) : IArtccAccessSource
+    {
+        private int _calls;
+
+        public int Calls => Volatile.Read(ref _calls);
+
+        public Task<EditableArtccs> GetEditableArtccsWithOriginAsync(CancellationToken ct)
+        {
+            Interlocked.Increment(ref _calls);
+            return read(ct);
+        }
+
+        public Task<IReadOnlyList<string>> GetEditableArtccsAsync(CancellationToken ct) =>
+            throw new NotSupportedException("the browser reads the list with its origin");
     }
 
     private sealed class FailingArtccs(string reason) : IArtccAccessSource
@@ -1141,8 +1790,15 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
             return Task.FromResult(ConfirmReplaceRunning);
         }
 
-        public Task<UnexportedChangesChoice> AskUnexportedChangesAsync(IReadOnlyList<string> names, UnexportedChangesContext context) =>
-            Task.FromResult(UnexportedChangesChoice.Leave);
+        public Task<UnexportedChangesChoice>? UnexportedGate { get; set; }
+
+        public int UnexportedAsked { get; private set; }
+
+        public Task<UnexportedChangesChoice> AskUnexportedChangesAsync(IReadOnlyList<string> names, UnexportedChangesContext context)
+        {
+            UnexportedAsked++;
+            return UnexportedGate ?? Task.FromResult(UnexportedChangesChoice.Leave);
+        }
 
         public Task<UnsavedAndUnexportedChoice> AskUnsavedAndUnexportedAsync(
             string openName,

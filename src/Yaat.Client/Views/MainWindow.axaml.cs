@@ -3622,11 +3622,13 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
             vm.NavDataInitialization
         );
 
-        // Test in Room follows the room while the window is open.
+        // Test in Room follows the room while the window is open, and the ARTCC list follows the connection.
         IDisposable roomLink = ScenarioBrowserRoomLink.Follow(vm, editor.Browser);
+        var accessLink = new ScenarioBrowserAccessLink(vm.Connection, editor.Browser);
         editor.Closed += (_, _) =>
         {
             roomLink.Dispose();
+            accessLink.Dispose();
             _scenarioEditorWindow = null;
         };
         _scenarioEditorWindow = editor;

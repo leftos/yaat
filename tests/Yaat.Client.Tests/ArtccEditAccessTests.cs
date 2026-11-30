@@ -82,12 +82,12 @@ public sealed class ArtccEditAccessTests
         (AuthServerStub stub, VatsimAuthClient auth) = await SignedInAsync(server);
         try
         {
-            IReadOnlyList<string> online = await new ArtccEditAccess(auth, () => "ZLA").RefreshAsync(server, Hub("ZMA", "ZOA"), Ct);
+            EditableArtccs online = await new ArtccEditAccess(auth, () => "ZLA").RefreshAsync(server, Hub("ZMA", "ZOA"), Ct);
 
             var reloaded = new VatsimAuthClient(new HttpClient(stub));
-            Assert.Equal(["ZMA", "ZOA"], online);
+            Assert.Equal(["ZMA", "ZOA"], online.Ids);
             Assert.Equal(["ZMA", "ZOA"], reloaded.GetEditableArtccs(server));
-            Assert.Equal(["ZMA", "ZOA"], new ArtccEditAccess(reloaded, () => "ZLA").GetOffline(server));
+            Assert.Equal(["ZMA", "ZOA"], new ArtccEditAccess(reloaded, () => "ZLA").GetOffline(server).Ids);
         }
         finally
         {
@@ -102,7 +102,7 @@ public sealed class ArtccEditAccessTests
         (_, VatsimAuthClient auth) = await SignedInAsync(server);
         try
         {
-            Assert.Equal(["ZLA"], new ArtccEditAccess(auth, () => " zla ").GetOffline(server));
+            Assert.Equal(["ZLA"], new ArtccEditAccess(auth, () => " zla ").GetOffline(server).Ids);
         }
         finally
         {
@@ -115,8 +115,8 @@ public sealed class ArtccEditAccessTests
     {
         var auth = new VatsimAuthClient(new HttpClient(new AuthServerStub()));
 
-        Assert.Equal(["ZOA"], new ArtccEditAccess(auth, () => "ZOA").GetOffline(NewServer()));
-        Assert.Empty(new ArtccEditAccess(auth, () => "").GetOffline(NewServer()));
+        Assert.Equal(["ZOA"], new ArtccEditAccess(auth, () => "ZOA").GetOffline(NewServer()).Ids);
+        Assert.Empty(new ArtccEditAccess(auth, () => "").GetOffline(NewServer()).Ids);
     }
 
     [Fact]
@@ -129,9 +129,9 @@ public sealed class ArtccEditAccessTests
         {
             static Task<List<string>> offline(CancellationToken _) => throw new InvalidOperationException("Not connected to server");
 
-            Assert.Equal(["ZLA"], await access.RefreshAsync(server, offline, Ct));
+            Assert.Equal(["ZLA"], (await access.RefreshAsync(server, offline, Ct)).Ids);
             await access.RefreshAsync(server, Hub("ZOA"), Ct);
-            Assert.Equal(["ZOA"], await access.RefreshAsync(server, offline, Ct));
+            Assert.Equal(["ZOA"], (await access.RefreshAsync(server, offline, Ct)).Ids);
         }
         finally
         {
@@ -147,8 +147,8 @@ public sealed class ArtccEditAccessTests
         var access = new ArtccEditAccess(auth, () => "ZLA");
         try
         {
-            Assert.Equal(["ZLA"], await access.RefreshAsync(server, _ => throw new TaskCanceledException("Connection closed"), Ct));
-            Assert.Equal(["ZLA"], await access.RefreshAsync(server, _ => throw new OperationCanceledException("Connection closed"), Ct));
+            Assert.Equal(["ZLA"], (await access.RefreshAsync(server, _ => throw new TaskCanceledException("Connection closed"), Ct)).Ids);
+            Assert.Equal(["ZLA"], (await access.RefreshAsync(server, _ => throw new OperationCanceledException("Connection closed"), Ct)).Ids);
         }
         finally
         {
@@ -270,6 +270,90 @@ public sealed class ArtccEditAccessTests
         {
             auth.SignOut(server);
         }
+    }
+
+    [Fact]
+    public async Task RefreshAsync_Success_ReturnsTheListAsOriginServer()
+    {
+        string server = NewServer();
+        (_, VatsimAuthClient auth) = await SignedInAsync(server);
+        try
+        {
+            EditableArtccs result = await new ArtccEditAccess(auth, () => "ZLA").RefreshAsync(server, Hub("ZMA", "ZOA"), Ct);
+
+            Assert.Equal(["ZMA", "ZOA"], result.Ids);
+            Assert.Equal(ArtccListOrigin.Server, result.Origin);
+            Assert.Null(result.ServerFailure);
+        }
+        finally
+        {
+            auth.SignOut(server);
+        }
+    }
+
+    [Fact]
+    public async Task RefreshAsync_HubFails_ReturnsTheFallbackWithTheServerFailure()
+    {
+        string server = NewServer();
+        (_, VatsimAuthClient auth) = await SignedInAsync(server);
+        try
+        {
+            static Task<List<string>> offline(CancellationToken _) => throw new InvalidOperationException("Not connected to server");
+
+            EditableArtccs result = await new ArtccEditAccess(auth, () => "ZLA").RefreshAsync(server, offline, Ct);
+
+            Assert.Equal(["ZLA"], result.Ids);
+            Assert.Equal(ArtccListOrigin.Settings, result.Origin);
+            Assert.Equal("Not connected to server", result.ServerFailure);
+        }
+        finally
+        {
+            auth.SignOut(server);
+        }
+    }
+
+    [Fact]
+    public async Task GetOffline_WithACachedList_ReportsCache()
+    {
+        string server = NewServer();
+        (_, VatsimAuthClient auth) = await SignedInAsync(server);
+        try
+        {
+            var access = new ArtccEditAccess(auth, () => "ZLA");
+            await access.RefreshAsync(server, Hub("ZMA", "ZOA"), Ct);
+
+            EditableArtccs result = access.GetOffline(server);
+
+            Assert.Equal(["ZMA", "ZOA"], result.Ids);
+            Assert.Equal(ArtccListOrigin.Cache, result.Origin);
+            Assert.Null(result.ServerFailure);
+        }
+        finally
+        {
+            auth.SignOut(server);
+        }
+    }
+
+    [Fact]
+    public void GetOffline_WithTheSettingsArtcc_ReportsSettings()
+    {
+        var access = new ArtccEditAccess(new VatsimAuthClient(new HttpClient(new AuthServerStub())), () => " zla ");
+
+        EditableArtccs result = access.GetOffline(NewServer());
+
+        Assert.Equal(["ZLA"], result.Ids);
+        Assert.Equal(ArtccListOrigin.Settings, result.Origin);
+    }
+
+    [Fact]
+    public void GetOffline_WithNothing_ReportsNone()
+    {
+        var access = new ArtccEditAccess(new VatsimAuthClient(new HttpClient(new AuthServerStub())), () => "");
+
+        EditableArtccs result = access.GetOffline(NewServer());
+
+        Assert.Empty(result.Ids);
+        Assert.Equal(ArtccListOrigin.None, result.Origin);
     }
 
     // The session file's at-rest encoding, as VatsimAuthClient writes it: DPAPI on Windows, plain UTF-8 elsewhere.

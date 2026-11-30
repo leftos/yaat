@@ -467,7 +467,7 @@
           VerticalAlignment="Center"
         />
         <TextBlock
-          Text="No ARTCC set."
+          Text="{Binding EmptyStateText}"
           IsVisible="{Binding !HasArtcc}"
           Foreground="#8A8A8A"
           FontSize="13"

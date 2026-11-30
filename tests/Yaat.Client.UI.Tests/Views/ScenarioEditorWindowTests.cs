@@ -811,6 +811,50 @@ public class ScenarioEditorWindowTests
         }
     }
 
+    // A re-read that drops the shown ARTCC writes null back into the selector; a newer read that lists it again must
+    // select it again, or the header shows a blank selector while an ARTCC is shown.
+    [AvaloniaFact]
+    public async Task ArtccSelector_ADroppedThenRelistedArtcc_IsSelectedAgain()
+    {
+        var access = new MutableAccess(Zoa, Zny);
+        var prompts = new CountingPrompts();
+        var answer = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        prompts.PendingUnexported = answer.Task;
+        ScenarioEditorWindow window = NewWindow(UnexportedStore(), access, prompts);
+        try
+        {
+            await ShowAsync(window);
+            Assert.Equal(Zoa, window.Browser.SelectedArtcc);
+            Assert.True(window.Browser.IsArtccSelectorVisible);
+
+            access.Artccs = [Zny];
+            Task dropped = window.Browser.ReloadArtccsAsync();
+            DateTime hangGuard = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+            while (prompts.UnexportedAsked == 0)
+            {
+                Assert.True(DateTime.UtcNow < hangGuard, "hung: the ARTCC guard was never asked");
+                MainWindowHost.Pump();
+                await Task.Delay(10, TestContext.Current.CancellationToken);
+            }
+
+            access.Artccs = [Zoa, Zny];
+            await window.Browser.ReloadArtccsAsync();
+            MainWindowHost.Pump();
+            Assert.Equal(Zoa, window.Browser.SelectedArtcc);
+
+            answer.SetResult(UnexportedChangesChoice.Leave);
+            await dropped.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            MainWindowHost.Pump();
+
+            ComboBox selector = window.FindControl<ComboBox>("ArtccSelector")!;
+            Assert.Equal(Zoa, selector.SelectedItem);
+        }
+        finally
+        {
+            CloseNow(window);
+        }
+    }
+
     [AvaloniaFact]
     public async Task OpeningACopy_ShowsTheGeneralView_WithItsName()
     {
@@ -2155,6 +2199,19 @@ public class ScenarioEditorWindowTests
 
     private static ScenarioEditorWindow NewWindow(LocalScenarioStore store, params string[] artccs) => NewWindow(store, NeverFinishes, artccs);
 
+    // A window over the store whose ARTCC list the test replaces between reads.
+    private static ScenarioEditorWindow NewWindow(LocalScenarioStore store, IArtccAccessSource access, IScenarioBrowserPrompts prompts)
+    {
+        var preferences = new UserPreferences();
+        return new ScenarioEditorWindow(
+            preferences,
+            _ => ScenarioBrowserServices.ForApp(preferences, prompts, access) with { Store = store, Download = NeverFinishes },
+            _ => new FakeFilePickerService(),
+            NoMaps(),
+            Task.CompletedTask
+        );
+    }
+
     private static ScenarioEditorWindow NewWindow(
         LocalScenarioStore store,
         Func<string, IProgress<DownloadProgress>, CancellationToken, Task<DownloadReport>> download,
@@ -2466,6 +2523,14 @@ public class ScenarioEditorWindowTests
         public Task<IReadOnlyList<string>> GetEditableArtccsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(artccs);
     }
 
+    // An access source whose list the test replaces between reads.
+    private sealed class MutableAccess(params string[] artccs) : IArtccAccessSource
+    {
+        public IReadOnlyList<string> Artccs { get; set; } = artccs;
+
+        public Task<IReadOnlyList<string>> GetEditableArtccsAsync(CancellationToken ct) => Task.FromResult(Artccs);
+    }
+
     // The window's dialogs, counting the unsaved-changes question and answering it Discard, the unexported-changes question
     // answering it UnexportedAnswer (Leave unless set) and the combined question answering it CombinedAnswer
     // (DiscardAndLeave unless set); nothing else is asked.
@@ -2511,10 +2576,13 @@ public class ScenarioEditorWindowTests
 
         public Task<bool> ConfirmReplaceRunningScenarioAsync(string scenarioName) => Task.FromResult(false);
 
+        // When set, the unexported question answers with this task (one the test completes later) instead of UnexportedAnswer.
+        public Task<UnexportedChangesChoice>? PendingUnexported { get; set; }
+
         public Task<UnexportedChangesChoice> AskUnexportedChangesAsync(IReadOnlyList<string> names, UnexportedChangesContext context)
         {
             UnexportedAsked++;
-            return Task.FromResult(UnexportedAnswer);
+            return PendingUnexported ?? Task.FromResult(UnexportedAnswer);
         }
 
         public Task<UnsavedAndUnexportedChoice> AskUnsavedAndUnexportedAsync(

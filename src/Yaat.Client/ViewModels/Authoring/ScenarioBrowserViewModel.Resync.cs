@@ -23,10 +23,14 @@ public sealed partial class ScenarioBrowserViewModel
         );
     }
 
-    private bool CanRefresh() => (_artcc is not null) && !IsResyncRunning;
+    private bool CanRefresh() => !IsResyncRunning;
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
-    private Task RefreshAsync() => StartResync();
+    private async Task RefreshAsync()
+    {
+        await ReloadArtccsCoreAsync(startResync: true).ConfigureAwait(false);
+        await ResyncTask.ConfigureAwait(false);
+    }
 
     // On the UI thread.
     private Task StartResync()

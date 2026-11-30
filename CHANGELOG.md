@@ -11,7 +11,7 @@
 - The Scenario Editor's Flight Strip Editor shows a strip or half-strip at any time and sets its bay, boxes and moves.
 - The Flight Strip Editor lists other presets' strip commands as locked rows linked to their preset, and shows where a strip's printed boxes come from.
 - An ARTCC's `cornerFillets` sidecar entries can remove a taxiway corner's curve, set its radius, pin its tangent points, or add one the generator skipped.
-- Tools › Scenario Editor lists, creates, imports and saves each ARTCC's scenario copies, edits them with undo, and flags problems beside each field as you edit.
+- Tools › Scenario Editor lists, creates, imports and saves scenario copies for each ARTCC you may edit, with undo and live problem flags beside each field.
 - The Scenario Editor's Test in Room loads a working copy into the room, asking first when a scenario is already running.
 - The Scenario Editor picks an aircraft's parking stand by clicking it on the airport map, no room needed.
 - The Scenario Editor's preset and trigger command boxes suggest commands as you type and show the command's signature; Tab accepts a suggestion.
