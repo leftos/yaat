@@ -1067,7 +1067,7 @@
 - [ ] YAAT-3085 Classify a nav-path SID or STAR by its filed airport in ScenarioValidator
 - [ ] YAAT-3172 Replace the crossing restriction when CFIX is restated for the same fix, instead of stacking the fix and looping back · release vNext
 
-### 2 Refinements and rulings (1/25 done)
+### 2 Refinements and rulings (1/26 done)
 - [ ] YAAT-1024 Decide what a separate CFIX does while an earlier descend/climb via is in force
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
 - [ ] YAAT-977 Decide what a departure does when vectored off a SID after a climb via
@@ -1091,6 +1091,7 @@
 - [ ] YAAT-2859 DVXM with Mach plus a same-transmission CFIX speed: rule and fly in route order
 - [ ] YAAT-2861 DVXM end before a CFIX crossing: the aircraft speeds up briefly past the end fix before slowing for the crossing
 - [ ] YAAT-2908 DM below a binding at-or-above CFIX shows the crossing floor as the assigned altitude until the fix
+- [ ] YAAT-3197 Keep a controller's direct to a STAR fix when APT cancels the STAR
 
 ### 3 Hygiene and tests (0/9 done)
 - [ ] YAAT-983 Read the active op config's SID top altitude before the others
@@ -1111,7 +1112,7 @@
 
 ## Approaches and holds
 
-### 1 Defects (8/40 done)
+### 1 Defects (8/41 done)
 - [ ] YAAT-48 Check the SFO I28L MAP/DA (65 ft) against CIFP
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
 - [ ] YAAT-134 Procedure-turn leftovers: HOLDP magnetic course, LOC declination, navaid key
@@ -1142,6 +1143,7 @@
 - [ ] YAAT-3151 RFIS never resolves with the field below or abeam the aircraft (forward-hemisphere only)
 - [ ] YAAT-3152 A CVA after FH drops the assigned heading instead of holding it to the turn point
 - [ ] YAAT-3155 A jet on a crosswind CVA descends to 500 ft AGL on the downwind side, far off course
+- [ ] YAAT-3198 Keep the approach clearance when DCT names a fix on the cleared approach · release vNext
 
 ### 2 Refinements and rulings (3/18 done)
 - [ ] YAAT-193 Add the HOLDP EFC argument and release path
@@ -1405,7 +1407,7 @@
 
 ## Server: CRC, ERAM, vEDST and rooms
 
-### 1 Defects (5/31 done)
+### 1 Defects (5/32 done)
 - [ ] YAAT-135 Record in-facility cab positions with SelectionCodeFor when ambiguous
 - [ ] YAAT-1489 Forward the disconnect-coast clears from RoomEngine.DrainStateChangesToRoom like the engine's own drain
 - [ ] YAAT-630 Treat a transponder set to Off as not replying, like Standby
@@ -1431,6 +1433,7 @@
 - [ ] YAAT-2711 Gate yaat-server's dev-auth every-ARTCC answers on the Development environment, as /auth/dev is
 - [ ] YAAT-2857 Guard the per-room STARS line-number store against the tick loop's concurrent writes
 - [ ] YAAT-2930 Skip held STARS line numbers when the counter wraps past 99
+- [/] YAAT-3195 Clear an acknowledged pointout in the Radar View when the student clicks the target in CRC STARS · release vNext
 
 ### 2 Refinements and rulings (1/8 done)
 - [ ] YAAT-197 Confirm which vNAS position entities go over UDP before moving any
@@ -1521,7 +1524,7 @@
 
 ## Client UI: views, menus and windows
 
-### 1 Defects (3/37 done)
+### 1 Defects (4/39 done)
 - [ ] YAAT-100 Fix scenario-activation leftovers: Save-As JSON paths, dead assignment
 - [ ] YAAT-159 Keep the last flight-rules situation as the classifier hysteresis input
 - [ ] YAAT-165 Async load client leftovers: early Unload refusal, stale LoadId
@@ -1556,8 +1559,9 @@
 - [ ] YAAT-2770 Write the tower-cab image to its cache by temp file then move
 - [ ] YAAT-2926 Bring a focused off-screen STARS DCB tile into view
 - [ ] YAAT-3176 Draw Radar View .ff markers as CRC STARS draws find-fix markers, so they read against the video maps · release vNext
+- [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
 
-### 2 Refinements and rulings (8/20 done)
+### 2 Refinements and rulings (8/21 done)
 - [ ] YAAT-99 Add the ATPA in-trail line to EuroScope tags; required view-model ctor params
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
 - [ ] YAAT-105 Show the sim's Zulu clock on the Radar and Ground views, CRC-style
@@ -1570,6 +1574,7 @@
 - [ ] YAAT-1368 Offer Resume published speed (RPS) in the speed context menus beside RNS
 - [ ] YAAT-1919 Let the nav-route speed-latency walk read queued AT-fix speed blocks (SPD until E, AT N SPD)
 - [ ] YAAT-2929 Draw the STARS CA-inhibit triangle aliased under realistic scope text
+- [ ] YAAT-3196 Show the Radar View's METAR stars as disabled when no scenario is loaded
 
 ### 3 Hygiene and tests (0/18 done)
 - [ ] YAAT-98 Observe and log a throwing onSubmit in MenuPopups' text-entry popup
