@@ -20,6 +20,10 @@ public abstract class MapCanvasBase : Control
 
     private readonly MapViewport _viewport = new();
     private bool _isPanning;
+
+    // The button whose press started the pan in progress, so its release ends it even when a subclass pans on a
+    // gesture as well.
+    private MouseButton? _panButton;
     private Point _lastPanPoint;
     private bool _isPanZoomEnabled = true;
 
@@ -96,11 +100,28 @@ public abstract class MapCanvasBase : Control
     protected abstract void RenderFromSnapshot(SKCanvas canvas, MapViewport viewport, object? snapshot);
 
     /// <summary>
-    /// The mouse button whose drag pans the map: right by default (the Scope and the Ground view); a canvas that keeps
-    /// the right button for its context menus pans on another one. A press of any other button never starts a pan, and
-    /// its release never ends one.
+    /// The button the default <see cref="IsPanPress"/> and <see cref="IsPanHeld"/> look for: right by default (the Scope
+    /// and the Ground view); a canvas that keeps the right button for its context menus pans on another one. A pan ends
+    /// on the release of the button whose press started it.
     /// </summary>
     protected virtual MouseButton PanButton => MouseButton.Right;
+
+    /// <summary>
+    /// Whether the press described by <paramref name="props"/> starts a pan: by default the press's own button is
+    /// <see cref="PanButton"/>. A canvas that also pans on a gesture overrides this; the press it accepts is the one a
+    /// subclass's own press handling must leave alone.
+    /// </summary>
+    /// <param name="props">The pressed pointer's properties.</param>
+    /// <returns>True when the press starts a pan.</returns>
+    protected virtual bool IsPanPress(PointerPointProperties props) => props.PointerUpdateKind.GetMouseButton() == PanButton;
+
+    /// <summary>
+    /// Whether the pointer still holds a pan in progress: by default the button in <see cref="PanButton"/> is down. A
+    /// canvas whose pan starts on a gesture overrides this so the pan lasts while its button is down.
+    /// </summary>
+    /// <param name="props">The pointer's properties.</param>
+    /// <returns>True while the pan's button is down.</returns>
+    protected virtual bool IsPanHeld(PointerPointProperties props) => IsPanButtonHeld(props);
 
     /// <summary>Called when the viewport changes (pan/zoom). Override to react.</summary>
     protected virtual void OnViewportChanged() { }
@@ -131,16 +152,18 @@ public abstract class MapCanvasBase : Control
         base.OnPointerPressed(e);
         PointerPointProperties props = e.GetCurrentPoint(this).Properties;
 
-        if (_isPanning && !IsPanButtonHeld(props))
+        if (_isPanning && !IsPanHeld(props))
         {
             // A pan whose release never reached this canvas, seen before any move ended it.
             _isPanning = false;
+            _panButton = null;
         }
 
         // The press's own button, not every button held: a second button pressed mid-drag does not restart the pan.
-        if ((props.PointerUpdateKind.GetMouseButton() == PanButton) && _isPanZoomEnabled)
+        if (IsPanPress(props) && _isPanZoomEnabled)
         {
             _isPanning = true;
+            _panButton = props.PointerUpdateKind.GetMouseButton();
             _lastPanPoint = e.GetPosition(this);
         }
     }
@@ -149,21 +172,18 @@ public abstract class MapCanvasBase : Control
     {
         base.OnPointerMoved(e);
 
-        if (_isPanning && !IsPanButtonHeld(e.GetCurrentPoint(this).Properties))
+        if (_isPanning && !IsPanHeld(e.GetCurrentPoint(this).Properties))
         {
             // The pan button's release never reached this canvas (a subclass handled it, or it happened elsewhere).
             _isPanning = false;
+            _panButton = null;
         }
 
         if (_isPanning)
         {
             Point pos = e.GetPosition(this);
-            float dx = (float)(pos.X - _lastPanPoint.X);
-            float dy = (float)(pos.Y - _lastPanPoint.Y);
-            _viewport.Pan(dx, dy);
+            PanByPixels(pos - _lastPanPoint);
             _lastPanPoint = pos;
-            OnViewportChanged();
-            InvalidateVisual();
             e.Handled = true;
         }
     }
@@ -172,11 +192,24 @@ public abstract class MapCanvasBase : Control
     {
         base.OnPointerReleased(e);
 
-        if (_isPanning && (e.InitialPressMouseButton == PanButton))
+        if (_isPanning && (e.InitialPressMouseButton == _panButton))
         {
             _isPanning = false;
+            _panButton = null;
             e.Handled = true;
         }
+    }
+
+    /// <summary>
+    /// Pans the view by a pointer's travel in this control's pixels: the map moves with the pointer, and the wheel pans
+    /// it the same way for its own scroll.
+    /// </summary>
+    /// <param name="delta">The travel in pixels.</param>
+    protected void PanByPixels(Vector delta)
+    {
+        _viewport.Pan((float)delta.X, (float)delta.Y);
+        OnViewportChanged();
+        InvalidateVisual();
     }
 
     private bool IsPanButtonHeld(PointerPointProperties props) =>

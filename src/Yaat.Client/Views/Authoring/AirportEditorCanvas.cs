@@ -19,7 +19,8 @@ namespace Yaat.Client.Views.Authoring;
 
 /// <summary>
 /// The Airport Editor's map: draws the open map's features through an <see cref="AirportEditorRenderer"/>, pans on a
-/// middle drag (the right button is kept for its context menus), zooms with the wheel, and fits itself to the map. In
+/// middle drag or a left drag with Space held (the right button is kept for its context menus), pans with the wheel and
+/// zooms with Ctrl+wheel, and fits itself to the map. In
 /// Select mode a left press selects the feature under it (or a vertex of the selected line), Esc clears the selection,
 /// the feature under the pointer is highlighted, and a right click selects as a left press does and opens its menu. A
 /// left press on a vertex of the selected line, or on a point, that moves past the platform's tap size drags it, snapped,
@@ -34,6 +35,9 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
 
     // A right press and release farther apart than this is a drag, which opens no menu.
     private const double ClickSlop = 4;
+
+    // How far one unit of wheel or two-finger scroll travel pans the map: one wheel notch is one unit.
+    private const double WheelPanPixels = 40;
 
     private static readonly ILogger Log = AppLog.CreateLogger("AirportEditorCanvas");
 
@@ -60,6 +64,15 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
 
     // Where the pointer last moved over the canvas, or null once it has left.
     private Point? _pointerAt;
+
+    // Space held over the focused canvas: a left press while it is held pans instead of drawing, dragging or selecting.
+    private bool _spaceHeld;
+
+    // The left button's press started a pan, which lasts until the button is released even if Space is released first.
+    private bool _leftPanArmed;
+
+    // A press whose release has not arrived: a capture loss seen while it is set came without its release.
+    private bool _pressInProgress;
     private ContextMenu? _activeContextMenu;
     private Func<string, Task>? _clipboardWriter;
     private bool _fitPending;
@@ -300,6 +313,18 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
     /// <inheritdoc />
     protected override MouseButton PanButton => MouseButton.Middle;
 
+    /// <inheritdoc />
+    protected override bool IsPanPress(PointerPointProperties props) =>
+        props.PointerUpdateKind.GetMouseButton() switch
+        {
+            MouseButton.Middle => true,
+            MouseButton.Left => _spaceHeld,
+            _ => false,
+        };
+
+    /// <inheritdoc />
+    protected override bool IsPanHeld(PointerPointProperties props) => props.IsMiddleButtonPressed || (props.IsLeftButtonPressed && _leftPanArmed);
+
     /// <summary>
     /// Fits the view to the box around every feature of the open map, with the viewport's own margin; a canvas not yet
     /// laid out fits once it has a size. Does nothing when no feature has a position.
@@ -389,12 +414,25 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
     /// <inheritdoc />
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
-        base.OnPointerPressed(e);
         MouseButton button = e.GetCurrentPoint(this).Properties.PointerUpdateKind.GetMouseButton();
+        if (button == MouseButton.Left)
+        {
+            _leftPanArmed = _spaceHeld;
+        }
+
+        base.OnPointerPressed(e);
+        _pressInProgress = true;
         if (button == MouseButton.Left)
         {
             CloseContextMenu();
             Focus();
+            if (_spaceHeld)
+            {
+                // The base starts the pan: this press never draws, drags or selects.
+                e.Handled = true;
+                return;
+            }
+
             Point at = e.GetPosition(this);
             if (_mode == AirportEditorMode.Select)
             {
@@ -417,14 +455,21 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
             _rightPressAt = e.GetPosition(this);
             e.Handled = true;
         }
+        else
+        {
+            // The base pans on the middle button, and the focused canvas is what hears Space.
+            Focus();
+        }
     }
 
     /// <inheritdoc />
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
+        _pressInProgress = false;
         base.OnPointerReleased(e);
         if (e.InitialPressMouseButton == MouseButton.Left)
         {
+            _leftPanArmed = false;
             EndDrag(e);
             return;
         }
@@ -472,6 +517,15 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
     {
         base.OnPointerCaptureLost(e);
 
+        // Every release echoes a capture loss, so Space and the armed pan survive it; a capture that goes without its
+        // release (another window took the pointer) ends both.
+        if (_pressInProgress)
+        {
+            _spaceHeld = false;
+            _leftPanArmed = false;
+            _pressInProgress = false;
+        }
+
         // A drag whose capture went without its release (another window took the pointer) is dropped, unapplied.
         if (_drag is not null)
         {
@@ -486,6 +540,63 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         _pointerAt = null;
         ClearDrawCursor();
         SetHover(null);
+    }
+
+    /// <inheritdoc />
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Key == Key.Space)
+        {
+            _spaceHeld = true;
+            e.Handled = true;
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnKeyUp(KeyEventArgs e)
+    {
+        base.OnKeyUp(e);
+        if (e.Key == Key.Space)
+        {
+            _spaceHeld = false;
+            e.Handled = true;
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnLostFocus(FocusChangedEventArgs e)
+    {
+        base.OnLostFocus(e);
+
+        // Space goes to whatever now has focus, so this canvas no longer sees it held.
+        _spaceHeld = false;
+    }
+
+    /// <inheritdoc />
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        if (!IsPanZoomEnabled)
+        {
+            return;
+        }
+
+        // Ctrl+wheel is the base's zoom; a plain wheel is a two-finger scroll, which pans.
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            base.OnPointerWheelChanged(e);
+            return;
+        }
+
+        PanByPixels(new Vector(e.Delta.X * WheelPanPixels, e.Delta.Y * WheelPanPixels));
+        if (_pointerAt is { } at)
+        {
+            // The map moved under a still pointer, so the crosshair and the hover follow it to the new position there.
+            UpdateDrawCursor(at);
+            SetHover(AirportEditorHitTest.Find(_scene, Viewport, (float)at.X, (float)at.Y, _selection?.FeatureIndex));
+        }
+
+        e.Handled = true;
     }
 
     /// <summary>Builds the frame the next render would draw, asking the tile cache as a render does. Test seam.</summary>
