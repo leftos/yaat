@@ -24,7 +24,7 @@
         <!-- Bounds are UserPreferences.NNumberFinderMinRows (1) and NNumberFinderMaxRowsLimit (2000). -->
         <NumericUpDown x:Name="MaxRowsBox" Value="{Binding MaxRows}" Minimum="1" Maximum="2000" Increment="50" FormatString="0" Width="110" />
         <TextBlock Text="Type:" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" />
-        <TextBox x:Name="TypeFilterBox" Text="{Binding TypeFilter}" Watermark="any" Width="80" />
+        <TextBox x:Name="TypeFilterBox" Text="{Binding TypeFilter}" PlaceholderText="any" Width="80" />
         <CheckBox x:Name="HideHelicoptersBox" Content="Hide helicopters" IsChecked="{Binding ExcludeHelicopters}" />
       </StackPanel>
       <TextBlock

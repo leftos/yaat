@@ -38,7 +38,8 @@ public partial class ScenarioAircraftView : UserControl
     // The type or airport box whose drop-down just closed, until the next dispatcher turn.
     private Control? _justClosed;
 
-    // The type or airport box whose text box lost the focus to its own open drop-down, until that drop-down closes.
+    // The type or airport box whose text box lost the focus to its own open drop-down, until the focus comes back to
+    // the box or that drop-down closes.
     private Control? _listFocused;
 
     // The type or airport box a pick from the drop-down is being committed for, until that commit runs.
@@ -230,7 +231,7 @@ public partial class ScenarioAircraftView : UserControl
 
     // A field commits when it loses the focus. A type or airport box (its text box and its drop-down together) commits its
     // text when the focus leaves it entirely, and nothing when the focus moves between its text box and its open
-    // drop-down; a move into the drop-down is remembered until it closes.
+    // drop-down; a move into the drop-down is remembered until the focus comes back to the box or the drop-down closes.
     private void OnFieldLostFocus(object? sender, FocusChangedEventArgs e)
     {
         if (ListBoxOf(e.Source as Visual) is not { } owner)
@@ -245,6 +246,12 @@ public partial class ScenarioAircraftView : UserControl
         else if (!IsInBoxTree(owner, e.NewFocusedElement))
         {
             _listFocused = owner;
+        }
+        else
+        {
+            // The focus came back from the drop-down to the box's own text box (Shift+Tab): a later close of the list
+            // commits nothing, leaving the typed text to commit when the focus leaves the box.
+            _listFocused = null;
         }
     }
 
@@ -262,10 +269,10 @@ public partial class ScenarioAircraftView : UserControl
 
     // The drop-down closed and the input that closed it is handled. The box's text is committed as its focus loss would
     // when the focus is no longer in the box (an item of a closed drop-down is not in it), or when the drop-down held the
-    // focus and closed without a pick: a click elsewhere dismisses the drop-down without reaching what it clicked, and the
-    // focus goes back to the box's text box. A commit of the text the document already holds records nothing. A pick
-    // already committed (its selection came before the close) commits nothing more, and neither does a close after the
-    // view left its window.
+    // focus and closed without a pick, as Escape does: the focus goes back to the box's text box. A click on another
+    // field reaches what it clicked and commits through that field's focus loss. A commit of the text the document
+    // already holds records nothing. A pick already committed (its selection came before the close) commits nothing
+    // more, and neither does a close after the view left its window.
     private void AfterListClosed(Control control, bool listHadFocus)
     {
         _justClosed = null;

@@ -52,6 +52,13 @@
     <Style Selector="Border.preset.selected">
       <Setter Property="BorderBrush" Value="#4A90E2" />
     </Style>
+    <!-- A click outside the type or airport drop-down reaches what it clicked, so one click moves to another field. -->
+    <Style Selector="AutoCompleteBox#TypeBox /template/ Popup">
+      <Setter Property="OverlayDismissEventPassThrough" Value="True" />
+    </Style>
+    <Style Selector="ComboBox#AirportBox /template/ Popup">
+      <Setter Property="OverlayDismissEventPassThrough" Value="True" />
+    </Style>
   </UserControl.Styles>
   <DockPanel>
     <Border x:Name="AircraftToolbar" DockPanel.Dock="Top" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,0,0,1" Padding="8,5">

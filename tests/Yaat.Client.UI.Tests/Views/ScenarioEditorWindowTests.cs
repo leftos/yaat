@@ -1330,12 +1330,123 @@ public class ScenarioEditorWindowTests
             MainWindowHost.Pump();
             Assert.False(session.CanUndo);
 
-            ClickInItsTopLevel(view.FindControl<TextBox>("TransponderBox")!);
+            TextBox callsign = view.FindControl<TextBox>("CallsignBox")!;
+            ClickInItsTopLevel(callsign);
 
+            Assert.Same(callsign, window.FocusManager?.GetFocusedElement());
             Assert.Equal("B73", session.Document.Scenario.Aircraft[0].AircraftType);
             Assert.Equal("Edit type", session.UndoDescription);
             Assert.True(session.Undo());
             Assert.False(session.CanUndo);
+        }
+        finally
+        {
+            CloseNow(window);
+        }
+    }
+
+    // A click on another field while the type suggestions are open reaches that field: it takes the focus and the
+    // list closes, so one click moves the user there.
+    [AvaloniaFact]
+    public async Task ClickingAFieldWhileTheTypeSuggestionsAreOpen_ReachesIt_WithoutASecondClick()
+    {
+        TestVnasData.EnsureAircraftDataInitialized();
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(), new CountingPrompts());
+        try
+        {
+            (ScenarioAircraftView view, ScenarioEditSession session) = await OpenFirstAircraftAsync(window);
+            AutoCompleteBox type = view.FindControl<AutoCompleteBox>("TypeBox")!;
+            TextBox typed = type.GetVisualDescendants().OfType<TextBox>().First();
+            typed.Focus();
+            typed.Text = "B73";
+            MainWindowHost.Pump();
+            Assert.True(type.IsDropDownOpen);
+            Assert.True(DropDownPopup(type).OverlayDismissEventPassThrough);
+
+            TextBox callsign = view.FindControl<TextBox>("CallsignBox")!;
+            ClickInItsTopLevel(callsign);
+
+            Assert.False(type.IsDropDownOpen);
+            Assert.Same(callsign, window.FocusManager?.GetFocusedElement());
+            Assert.Equal("B73", session.Document.Scenario.Aircraft[0].AircraftType);
+        }
+        finally
+        {
+            CloseNow(window);
+        }
+    }
+
+    // The same for the airport box's list: a click on a field outside it reaches that field and closes the list. The
+    // ComboBox then gives the focus back to its own text box, as it does whenever its list closes.
+    [AvaloniaFact]
+    public async Task ClickingAFieldWhileTheAirportListIsOpen_ReachesIt_AndClosesTheList()
+    {
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(), new CountingPrompts());
+        try
+        {
+            (ScenarioAircraftView view, ScenarioEditSession session) = await OpenFirstAircraftAsync(window);
+
+            // The list is 504 tall and covers the panel in the default window; a taller window drops it below its box.
+            window.Height = 1600;
+            MainWindowHost.Pump();
+            ComboBox airport = view.FindControl<ComboBox>("AirportBox")!;
+            airport.GetVisualDescendants().OfType<TextBox>().First().Focus();
+            airport.IsDropDownOpen = true;
+            MainWindowHost.Pump();
+            Assert.True(airport.IsDropDownOpen);
+            Assert.True(DropDownPopup(airport).OverlayDismissEventPassThrough);
+
+            TextBox callsign = view.FindControl<TextBox>("CallsignBox")!;
+            int reached = 0;
+            callsign.GotFocus += (_, _) => reached++;
+            ClickInItsTopLevel(callsign);
+
+            Assert.True(reached > 0);
+            Assert.False(airport.IsDropDownOpen);
+            Assert.False(session.CanUndo);
+        }
+        finally
+        {
+            CloseNow(window);
+        }
+    }
+
+    // The focus returns from the type suggestions to the box's own text box while the list stays open, as Shift+Tab
+    // does (the headless window routes no Tab key from the list to the text box, so the move is made directly); when
+    // the list then closes itself, the typed text is not committed: it still commits when the focus leaves the box.
+    [AvaloniaFact]
+    public async Task ReturningFromTheTypeSuggestionsToTheirTextBox_ThenTheirClose_CommitsNothingUntilLeaving()
+    {
+        TestVnasData.EnsureAircraftDataInitialized();
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(), new CountingPrompts());
+        try
+        {
+            (ScenarioAircraftView view, ScenarioEditSession session) = await OpenFirstAircraftAsync(window);
+            string current = session.Document.Scenario.Aircraft[0].AircraftType;
+            AutoCompleteBox type = view.FindControl<AutoCompleteBox>("TypeBox")!;
+            TextBox typed = type.GetVisualDescendants().OfType<TextBox>().First();
+            typed.Focus();
+            typed.Text = "B73";
+            MainWindowHost.Pump();
+            Assert.True(type.IsDropDownOpen);
+            ListBoxItem item = DropDownPopup(type).Child!.GetVisualDescendants().OfType<ListBoxItem>().First();
+            item.Focus();
+            MainWindowHost.Pump();
+            Assert.False(session.CanUndo);
+
+            typed.Focus();
+            MainWindowHost.Pump();
+            Assert.True(type.IsDropDownOpen);
+            type.IsDropDownOpen = false;
+            MainWindowHost.Pump();
+
+            Assert.Equal(current, session.Document.Scenario.Aircraft[0].AircraftType);
+            Assert.False(session.CanUndo);
+
+            ClickInItsTopLevel(view.FindControl<TextBox>("TransponderBox")!);
+
+            Assert.Equal("B73", session.Document.Scenario.Aircraft[0].AircraftType);
+            Assert.Equal("Edit type", session.UndoDescription);
         }
         finally
         {
@@ -2311,6 +2422,10 @@ public class ScenarioEditorWindowTests
         top.MouseUp(at, MouseButton.Left);
         MainWindowHost.Pump();
     }
+
+    // The drop-down popup a type or airport box's control template holds.
+    private static Avalonia.Controls.Primitives.Popup DropDownPopup(Control box) =>
+        box.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Popup>().Single();
 
     // Waits for the save a key press started, if any.
     private static async Task AwaitSaveAsync(ScenarioEditorWindow window)
