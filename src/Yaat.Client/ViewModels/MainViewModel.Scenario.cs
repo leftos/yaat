@@ -910,8 +910,7 @@ public partial class MainViewModel
         // Scenario auto-connect ATC positions appear in the controller list.
         _ = RefreshOnlineControllersAsync();
 
-        // With no weather loaded yet, show default standard METARs for the scenario's airports.
-        ApplyDefaultWeatherIfNoWeather();
+        RefreshWeatherForPositionFilter();
 
         StartRichPresence(bootstrap.ElapsedSeconds);
     }

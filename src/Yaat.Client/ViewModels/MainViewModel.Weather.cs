@@ -304,6 +304,9 @@ public partial class MainViewModel
     // The room's last weather broadcast, re-read when playback starts or ends (the "· recorded" suffix follows it).
     private WeatherChangedDto? _lastRoomWeather;
 
+    // The record the server sends when a room's weather is cleared, which is how every room exit drops it here.
+    private static readonly WeatherChangedDto NoRoomWeather = new(null, null, null, null, null, null, null);
+
     /// <summary>
     /// Where the active weather's winds aloft come from, shown under the weather name in the METAR header; null without weather.
     /// </summary>
@@ -1069,6 +1072,22 @@ public partial class MainViewModel
         IReadOnlyList<WeatherDisplayInfo>? allInfo = ExtractAllWeatherDisplay(defaults);
         _allWeatherInfo = allInfo;
         ApplyWeatherToAllViews(allInfo);
+    }
+
+    /// <summary>
+    /// Redraws the Scope's weather after the position's airport filter changed, which raises no change notification;
+    /// with no weather loaded, shows the default METARs instead.
+    /// </summary>
+    private void RefreshWeatherForPositionFilter()
+    {
+        if (HasActiveWeather)
+        {
+            RefreshScopeWeather();
+        }
+        else
+        {
+            ApplyDefaultWeatherIfNoWeather();
+        }
     }
 
     private List<string> CollectScenarioAirportIcaos()

@@ -1055,6 +1055,11 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(HasAnyAssignments));
         ClearScenarioState();
 
+        // Weather is the room's, not the client's: every room exit drops it, and the next join's WeatherChanged
+        // re-seeds it. It comes after ClearScenarioState so the default-METAR fallback finds no scenario airports
+        // and settles on an empty list.
+        ApplyWeatherChanged(NoRoomWeather);
+
         // Out of the room the strip views lose their facility scope too, not just their content: the bays came
         // from the room's ARTCC config, and the next room re-bootstraps them from its own. ApplyBayConfig(null)
         // is the drop — it takes the bays, the printer layout and the facility with it.
@@ -1186,15 +1191,7 @@ public partial class MainViewModel
                 ScopeMaps.ApplyPositionDisplayConfig(config);
             }
 
-            if (HasActiveWeather)
-            {
-                RefreshScopeWeather();
-            }
-            else
-            {
-                // Re-scope the default METARs and weather overlays to the new position's airports.
-                ApplyDefaultWeatherIfNoWeather();
-            }
+            RefreshWeatherForPositionFilter();
         });
     }
 

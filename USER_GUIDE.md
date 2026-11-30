@@ -2240,7 +2240,7 @@ Timers count in **sim time** — they pause when the sim is paused and run faste
 - **ARTCC Weather** (default) — lists weather profiles from the vNAS data API. Each entry shows the name and wind layer count.
 - **Local Files** — browse a local folder for ATCTrainer-format weather JSON files.
 
-Select a profile and click **Load** (or double-click). Weather is room-level and persists across scenario loads/unloads. Both API and local weather profiles appear in **Scenario > Load Recent Weather**.
+Select a profile and click **Load** (or double-click). Weather is room-level and persists across scenario loads/unloads; leaving the room drops it from your client, and joining a room shows that room's weather. Both API and local weather profiles appear in **Scenario > Load Recent Weather**.
 
 The active weather name is shown in the [METAR window](#viewing-metars) header, and the status bar reports each load. Clearing weather reports `Weather cleared` in the status bar.
 
