@@ -484,7 +484,7 @@ public class TrackPresenterTests
         );
 
     [Fact]
-    public void PendingPointout_Stars_BeatsTheStudentColor() =>
+    public void PendingPointout_ToStudent_Stars_BeatsTheStudentColor() =>
         Assert.Equal(
             ScopeBlockColor.StudentPointout,
             BlockColorOf(
@@ -573,6 +573,107 @@ public class TrackPresenterTests
                 templateId,
                 ac => ac.PointoutStatus = "Pending",
                 Display(false, null, false, false, false),
+                isHighlighted: false,
+                isSelected: false
+            )
+        );
+
+    [Fact]
+    public void PendingPointout_SentByStudent_SyncOn_IsTheStudentsOwnedColor() =>
+        Assert.Equal(
+            ScopeBlockColor.StudentOwned,
+            BlockColorOf(
+                ScopeTemplates.StarsId,
+                ac =>
+                {
+                    ac.PointoutStatus = "Pending";
+                    ac.PointoutSenderCode = "1M";
+                    ac.PointoutRecipientCode = "2W";
+                    ac.PointoutToTcpCode = "2W";
+                    ac.StudentDatablockColor = StarsDatablockColor.Owned;
+                },
+                Display(true, null, false, false, false),
+                isHighlighted: false,
+                isSelected: false
+            )
+        );
+
+    [Fact]
+    public void PendingPointout_SentByStudent_SyncOn_AssignedToMe_TheRpoTintWins() =>
+        Assert.Equal(
+            ScopeBlockColor.AssignedToMe,
+            BlockColorOf(
+                ScopeTemplates.StarsId,
+                ac =>
+                {
+                    ac.PointoutStatus = "Pending";
+                    ac.PointoutSenderCode = "1M";
+                    ac.PointoutRecipientCode = "2W";
+                    ac.PointoutToTcpCode = "2W";
+                    ac.StudentDatablockColor = StarsDatablockColor.Owned;
+                    ac.AssignedTo = Initials;
+                },
+                Display(true, Initials, true, false, false),
+                isHighlighted: false,
+                isSelected: false
+            )
+        );
+
+    [Fact]
+    public void PendingPointout_SentToStudent_SyncOn_IsPointoutColor() =>
+        Assert.Equal(
+            ScopeBlockColor.StudentPointout,
+            BlockColorOf(
+                ScopeTemplates.StarsId,
+                ac =>
+                {
+                    ac.PointoutStatus = "Pending";
+                    ac.PointoutSenderCode = "4U";
+                    ac.PointoutRecipientCode = "1M";
+                    ac.PointoutToTcpCode = null;
+                    ac.StudentDatablockColor = StarsDatablockColor.Pointout;
+                },
+                Display(true, null, false, false, false),
+                isHighlighted: false,
+                isSelected: false
+            )
+        );
+
+    [Fact]
+    public void PendingPointout_SentByStudent_SyncOff_IsPointoutColor() =>
+        Assert.Equal(
+            ScopeBlockColor.StudentPointout,
+            BlockColorOf(
+                ScopeTemplates.StarsId,
+                ac =>
+                {
+                    ac.PointoutStatus = "Pending";
+                    ac.PointoutSenderCode = "1M";
+                    ac.PointoutRecipientCode = "2W";
+                    ac.PointoutToTcpCode = "2W";
+                    ac.StudentDatablockColor = StarsDatablockColor.Owned;
+                },
+                Display(false, null, false, false, false),
+                isHighlighted: false,
+                isSelected: false
+            )
+        );
+
+    [Fact]
+    public void AcceptedPointout_ToStudent_RecentlyAccepted_SyncOn_KeepsTheStudentsPointoutColor() =>
+        Assert.Equal(
+            ScopeBlockColor.StudentPointout,
+            BlockColorOf(
+                ScopeTemplates.StarsId,
+                ac =>
+                {
+                    ac.PointoutStatus = "Accepted";
+                    ac.PointoutSenderCode = null;
+                    ac.PointoutRecipientCode = null;
+                    ac.PointoutToTcpCode = null;
+                    ac.StudentDatablockColor = StarsDatablockColor.Pointout;
+                },
+                Display(true, null, false, false, false),
                 isHighlighted: false,
                 isSelected: false
             )

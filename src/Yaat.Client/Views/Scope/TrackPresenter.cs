@@ -673,8 +673,9 @@ public static class TrackPresenter
 
     /// <summary>
     /// The block's colour role, in order: the middle-click highlight, then a pending point-out on a STARS-template block
-    /// (a Mixed track drawn as STARS included), then the RPO tint (mine, unassigned or other RPO), then the student's STARS colour when sync is on,
-    /// then the default. Selection does not change it.
+    /// (a Mixed track drawn as STARS included; with sync on, not one the student sent, which keeps the student's colour),
+    /// then the RPO tint (mine, unassigned or other RPO), then the student's STARS colour when sync is on, then the default.
+    /// Selection does not change it.
     /// </summary>
     private static ScopeBlockColor BlockColorFor(TrackPresenterInput input, ScopeTintRole tint)
     {
@@ -683,7 +684,7 @@ public static class TrackPresenter
             return ScopeBlockColor.Highlighted;
         }
 
-        if (ShowsPendingPointout(input))
+        if (ShowsPendingPointout(input) && !IsSyncedStudentSentPointout(input))
         {
             return ScopeBlockColor.StudentPointout;
         }
@@ -703,6 +704,13 @@ public static class TrackPresenter
     /// </summary>
     private static bool ShowsPendingPointout(TrackPresenterInput input) =>
         (input.TemplateId == ScopeTemplates.StarsId) && AircraftCommandApplicability.HasPendingPointout(input.Aircraft);
+
+    /// <summary>
+    /// Whether sync is on and the pending point-out is one the student's own position sent (<see cref="AircraftModel.PointoutToTcpCode"/>,
+    /// set only then), so the block takes the student's STARS colour rather than the pending point-out yellow.
+    /// </summary>
+    private static bool IsSyncedStudentSentPointout(TrackPresenterInput input) =>
+        input.Display.SyncStudentColors && !string.IsNullOrEmpty(input.Aircraft.PointoutToTcpCode);
 
     /// <summary>The <c>PO</c> a STARS block shows after its callsign while a point-out of the track is pending, else empty.</summary>
     private static string PendingPointoutMark(AircraftModel ac) => AircraftCommandApplicability.HasPendingPointout(ac) ? "PO" : "";
