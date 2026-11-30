@@ -63,7 +63,7 @@ public partial class MainViewModel
     private const string ScopeRangeUsage = "Usage: .scope range <0.125-256>";
 
     private const string ScopeBriteUsage =
-        "Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens 0-100; line4 -20-0; dwell 0-20";
+        "Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens, lst, text 0-100; line4 -20-0; dwell 0-20";
 
     private const string ScopeMapUsage = "Usage: .scope map <id> <on|off> | .scope map clear";
 

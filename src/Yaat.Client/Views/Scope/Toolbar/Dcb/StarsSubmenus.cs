@@ -95,7 +95,7 @@ public static class StarsSubmenus
         Lit("MPA", ScopeButtonId.BriteMapA),
         Lit("MPB", ScopeButtonId.BriteMapB),
         Lit("FDB", ScopeButtonId.BriteFdb),
-        Unlit("LST"),
+        Lit("LST", ScopeButtonId.BriteLst),
         Lit("POS", ScopeButtonId.BriteTargets),
         Unlit("LDB"),
         Lit("OTH", ScopeButtonId.BriteTargets),

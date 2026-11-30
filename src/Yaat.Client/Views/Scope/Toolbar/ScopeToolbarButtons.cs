@@ -142,6 +142,12 @@ public enum ScopeButtonId
     /// <summary>The BRITE menu's LENS spinner.</summary>
     BriteLens,
 
+    /// <summary>The BRITE menu's LST spinner: CRC STARS's list group, which the STARS pinned markers draw at.</summary>
+    BriteLst,
+
+    /// <summary>The BRITE menu's TEXT spinner: CRC ERAM's text group, which the ERAM pinned markers' labels draw at.</summary>
+    BriteText,
+
     /// <summary>The PILOT LENS menu; lit while the lens is on or its tray is open.</summary>
     Lens,
 
@@ -395,6 +401,8 @@ public static class ScopeToolbarButtons
                 BriteSpinner(ScopeButtonId.BriteVector, "VECTOR", "vector"),
                 BriteSpinner(ScopeButtonId.BriteRings, "RINGS", "rings"),
                 BriteSpinner(ScopeButtonId.BriteLens, "LENS", "lens"),
+                BriteSpinner(ScopeButtonId.BriteLst, "LST", "lst"),
+                BriteSpinner(ScopeButtonId.BriteText, "TEXT", "text"),
             ],
             null,
             null

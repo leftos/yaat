@@ -62,10 +62,7 @@ public class StarsSubmenusTests
         Assert.Equal(crc, own.Select(FirstLine));
         Assert.Equal([.. Enumerable.Repeat(H, 17), F], own.Select(e => e.Shape));
         Assert.Equal(StarsDcbPage.Main, own[^1].Opens);
-        Assert.Equal(
-            ["DCB", "BKC", "LST", "LDB", "CMP", "BCN", "PRI", "WX", "WXC"],
-            own.Where(e => e.Kind == DcbTileKind.Disabled).Select(FirstLine)
-        );
+        Assert.Equal(["DCB", "BKC", "LDB", "CMP", "BCN", "PRI", "WX", "WXC"], own.Where(e => e.Kind == DcbTileKind.Disabled).Select(FirstLine));
         var live = own.Where(e => e.Kind == DcbTileKind.Spinner).ToDictionary(FirstLine, e => e.Button);
         Assert.Equal(
             new Dictionary<string, ScopeButtonId?>
@@ -73,6 +70,7 @@ public class StarsSubmenusTests
                 ["MPA"] = ScopeButtonId.BriteMapA,
                 ["MPB"] = ScopeButtonId.BriteMapB,
                 ["FDB"] = ScopeButtonId.BriteFdb,
+                ["LST"] = ScopeButtonId.BriteLst,
                 ["POS"] = ScopeButtonId.BriteTargets,
                 ["OTH"] = ScopeButtonId.BriteTargets,
                 ["TLS"] = ScopeButtonId.BriteVector,

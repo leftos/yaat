@@ -18,6 +18,11 @@ namespace Yaat.Client.Views.Scope;
 /// <param name="Vector">The vector lines, 0 to 100; DWELL never lifts them.</param>
 /// <param name="Rings">The Rings tool's J-rings, cones and DRI halos and the ATPA cones, 0 to 100; DWELL never lifts them.</param>
 /// <param name="Lens">The pilot lens's overlays (the intent path), 0 to 100; DWELL never lifts them.</param>
+/// <param name="Lst">
+/// CRC STARS's LST group (<c>PrefSet.BrightnessLst</c>, default 75): the pinned markers' symbols and labels on any Scope but an
+/// ERAM one, 0 to 100.
+/// </param>
+/// <param name="Text">CRC ERAM's TEXT group (<c>Bcg.Text</c>, default 90): on an ERAM Scope, the pinned markers' labels, 0 to 100.</param>
 public sealed record ScopeBrightness(
     int MapA,
     int MapB,
@@ -29,14 +34,16 @@ public sealed record ScopeBrightness(
     int Hist,
     int Vector,
     int Rings,
-    int Lens
+    int Lens,
+    int Lst,
+    int Text
 )
 {
     /// <summary>The DWELL value at which a dwelled track draws at full brightness (CRC's modifier maximum).</summary>
     private const double FullDwell = 20.0;
 
     /// <summary>The values a Scope opens with; they draw today's pixels.</summary>
-    public static ScopeBrightness Default { get; } = new(100, 60, 100, 100, 0, 100, 20, 100, 100, 100, 100);
+    public static ScopeBrightness Default { get; } = new(100, 60, 100, 100, 0, 100, 20, 100, 100, 100, 100, 75, 90);
 
     /// <summary>The groups the <c>.scope brite</c> command and the BRITE spinners set, in spinner order.</summary>
     public static IReadOnlyList<ScopeBrightnessGroup> Groups { get; } =
@@ -52,6 +59,8 @@ public sealed record ScopeBrightness(
         new("vector", 0, 100, 5, b => b.Vector, (b, v) => b with { Vector = v }),
         new("rings", 0, 100, 5, b => b.Rings, (b, v) => b with { Rings = v }),
         new("lens", 0, 100, 5, b => b.Lens, (b, v) => b with { Lens = v }),
+        new("lst", 0, 100, 5, b => b.Lst, (b, v) => b with { Lst = v }),
+        new("text", 0, 100, 5, b => b.Text, (b, v) => b with { Text = v }),
     ];
 
     /// <summary>The group named <paramref name="name"/>, case-insensitive, or null.</summary>

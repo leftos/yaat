@@ -1154,7 +1154,7 @@ The bar across the top of the Radar follows the room's Radar profile: under STAR
 
 RANGE and RR latch on a click: the wheel then steps the range or the ring spacing live, a second click accepts and Esc puts the value back. MAPS, BRITE, CHAR SIZE and PREF open their submenu in place of the Main page, and **DONE** or Esc returns to Main. In the BRITE submenu the RR tile steps the RINGS brightness (the range ring, the Rings tool's rings and the ATPA cones). **SHIFT** shows the Aux page (HISTORY, PTL LNTH, PTL OWN, PTL ALL, DWELL ON, TPA/ATPA and CRC's other Aux tiles), and SHIFT there returns to Main.
 
-**YAAT** opens the YAAT page: **PROFILE** (showing the profile), **OTHERS**, **AUTO**, **TOOLS**, **TDM** over **MVA**, **DISPLAY**, **DB**, **VIEWS**, **PILOT LENS** and **DONE**. OTHERS is lit while the others level is pinned and AUTO while any zoom-band pin is set. Each menu tile opens a page holding the classic bar's tray of the same name, less what CRC's own tiles already cover, plus a few controls CRC's tiles lack: **RR SHOW** on DISPLAY, the **ALERTS**, **LINE 4** and **DWELL** brightness spinners on DB, and the **LENS BRITE** spinner on PILOT LENS.
+**YAAT** opens the YAAT page: **PROFILE** (showing the profile), **OTHERS**, **AUTO**, **TOOLS**, **TDM** over **MVA**, **DISPLAY**, **DB**, **VIEWS**, **PILOT LENS** and **DONE**. OTHERS is lit while the others level is pinned and AUTO while any zoom-band pin is set. Each menu tile opens a page holding the classic bar's tray of the same name, less what CRC's own tiles already cover, plus a few controls CRC's tiles lack: **RR SHOW** on DISPLAY, the **ALERTS**, **LINE 4** and **DWELL** brightness spinners on DB, and the **LENS BRITE** spinner on PILOT LENS. The BRITE submenu's **LST** tile steps the pinned markers' brightness.
 
 DONE or Esc there returns to the YAAT page; Esc on the YAAT page returns to Main. The PROFILE page offers **STARS**, **ERAM**, **MIXED** and **EUROSCOPE**. Every YAAT tile acts exactly as the classic button of the same name described below.
 
@@ -1166,7 +1166,7 @@ RANGE (its wheel zooms), VECTOR (its wheel steps the vector minutes), BRIGHT, FO
 
 The **YAAT** button opens the YAAT menu: **PROFILE** (showing the profile; its menu offers **STARS**, **ERAM**, **MIXED** and **EUROSCOPE**), **OTHERS** (showing its level), **AUTO**, **TOOLS**, **TDM**, **MVA**, **DISPLAY**, **DB**, **VIEWS**, **PILOT LENS** and **BRITE**. Its menus open as submenus and act as the classic buttons described below; opening TOOLS arms the Rings tool and closing it disarms.
 
-DISPLAY also holds the classic RR tray (**RR SHOW**, **PLACE RR**, **RR SIZE**, **RR CNTR**) and BRITE holds **ALERTS**, **RINGS** and **LENS**, which ERAM's own BRIGHT menu has no group for.
+DISPLAY also holds the classic RR tray (**RR SHOW**, **PLACE RR**, **RR SIZE**, **RR CNTR**) and BRITE holds **ALERTS**, **RINGS** and **LENS**, which ERAM's own BRIGHT menu has no group for; ERAM's own BRIGHT menu **TEXT** button sets the pinned markers' label brightness.
 
 When the Radar is narrower than the toolbar (about 1064 DIP), the toolbar scrolls sideways with no visible scrollbar: roll the wheel or swipe over it to move it, and an open menu moves with it; the wheel over RANGE still zooms. A menu or submenu that would run past the Radar's right edge opens to the left of its button instead, and shifts left, never past the left edge, when it fits on neither side. Popping out, docking or closing the pop-out Radar window, or swapping the bar, while YAAT > TOOLS or PILOT LENS is open closes that menu (TOOLS disarms the Rings tool). Switching to a profile with a different bar likewise closes an open tray. With the keyboard on the Radar, **Esc** closes the open submenu, then the open menu; it is the way to close a menu wider than the Radar, such as BRIGHT, which then covers its own button.
 
@@ -1263,9 +1263,9 @@ With the lens and CHECKIN on, a track can show one magenta tag, 6 px right of an
 
 Toggled tracks are this Radar's own: they are not saved, and drop when their aircraft is removed and on a scenario unload, restart or rewind. The lens's own switches are kept in the Radar's saved state and in pref sets. Nothing is sent to the server.
 
-**BRITE** is the button after PILOT LENS. Its tray holds these spinners, each showing its value in bold: **MAP A** (100), **MAP B** (60), **TARGETS** (100), **FDB** (100), **LINE 4** (0), **ALERTS** (100), **DWELL** (20), **HIST** (100), **VECTOR** (100), **RINGS** (100) and **LENS** (100). Roll the wheel over one to change it, wheel up for brighter: 5 per step for MAP A, MAP B, TARGETS, FDB, ALERTS, HIST, VECTOR, RINGS and LENS (0 to 100), 1 per step for LINE 4 (-20 to 0) and DWELL (0 to 20); a step that would pass a limit stops at it.
+**BRITE** is the button after PILOT LENS. Its tray holds these spinners, each showing its value in bold: **MAP A** (100), **MAP B** (60), **TARGETS** (100), **FDB** (100), **LINE 4** (0), **ALERTS** (100), **DWELL** (20), **HIST** (100), **VECTOR** (100), **RINGS** (100), **LENS** (100), **LST** (75) and **TEXT** (90). Roll the wheel over one to change it, wheel up for brighter: 5 per step for MAP A, MAP B, TARGETS, FDB, ALERTS, HIST, VECTOR, RINGS, LENS, LST and TEXT (0 to 100), 1 per step for LINE 4 (-20 to 0) and DWELL (0 to 20); a step that would pass a limit stops at it.
 
-MAP A and MAP B dim the video maps by their A or B category; TARGETS the position symbols; FDB the leaders, dwell boxes and the datablock text that is not an alert; ALERTS the conflict, no-landing-clearance and ATPA text and the conflict rings; HIST the history dots and VECTOR the vector lines and RINGS the Rings tool's rings and the ATPA cones, and LENS the pilot lens's intent paths, so LENS 0 draws none (DWELL never lifts these four). LINE 4 shifts the ERAM block's line 4 down from FDB, so at -10 and FDB 100 it draws at 90.
+MAP A and MAP B dim the video maps by their A or B category; TARGETS the position symbols; FDB the leaders, dwell boxes and the datablock text that is not an alert; ALERTS the conflict, no-landing-clearance and ATPA text and the conflict rings; HIST the history dots and VECTOR the vector lines and RINGS the Rings tool's rings and the ATPA cones, and LENS the pilot lens's intent paths, so LENS 0 draws none (DWELL never lifts these four). LST dims the pinned markers' symbols and labels on every Radar but an ERAM one, and TEXT their labels on an ERAM one. LINE 4 shifts the ERAM block's line 4 down from FDB, so at -10 and FDB 100 it draws at 90.
 
 DWELL lifts everything drawn for a dwelled block toward full brightness, as CRC does: at DWELL 20 a dwelled block draws at 100 whatever its groups say, and at 0 it keeps their dimming. A brightness scales each colour's red, green and blue by value/100 and leaves its transparency alone. The selection border never dims.
 
@@ -1317,7 +1317,7 @@ Measure lines placed on the Radar draw white over the tracks, with each readout 
 
 Every toolbar action is also a command typed in the command box, and the status line echoes it: `.scope range <0.125-256>`, `.scope profile <stars|eram|mixed|euroscope>` (echoes `Radar profile ERAM`; the old `.scope template` is retired and answers `retired: use .scope profile`),
 
-`.scope brite <group> <value>` (the group is `mapa`, `mapb`, `targets`, `fdb`, `alerts`, `hist`, `vector`, `rings`, `lens`, `line4` or `dwell`; `.scope brite fdb 80` echoes `.scope brite fdb 80`),
+`.scope brite <group> <value>` (the group is `mapa`, `mapb`, `targets`, `fdb`, `alerts`, `hist`, `vector`, `rings`, `lens`, `lst`, `text`, `line4` or `dwell`; `.scope brite fdb 80` echoes `.scope brite fdb 80`),
 
 `.scope map <starsId> <on|off>`, `.scope map clear`, `.scope others <full|partial>` (echoes `Radar others FULL (pinned)`), `.scope vector <0|0.5|1|1.5|2|2.5|3|4|8>` (echoes `Radar vector 2 MIN (pinned)`), `.scope vector <own|all>` (echoes `Radar vector OWN` or `ALL`; never pins),
 
@@ -1343,7 +1343,7 @@ A bad value answers `Usage: .scope range <0.125-256>`, `Unknown Radar profile '<
 
 `Usage: .scope hist <0-10>` `Usage: .scope tdm <on|off>`, `Usage: .scope mva <on|off>`, `Usage: .scope lock <on|off>` and `Usage: .scope center`.
 
-Further bad values answer `Usage: .scope db <4thline|dwell|atpa|alertcones|monitorcones|caring> <on|off> | .scope db char <8-24>`, `Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings 0-100; line4 -20-0; dwell 0-20`, `Usage: .scope rings <jring|cone> <1.0-9.9|10-30> <callsign> | .scope rings <dri5|dri3> <callsign> | .scope rings clear [callsign]`, `Usage: .scope ptl {callsign} | .scope ptl clear [callsign]`, and `Usage: .view <ssa|ca|rpoq> <on|off|dock> | .view <ssa|ca|rpoq> tear <tl|tr|bl|br> <dx> <dy>`.
+Further bad values answer `Usage: .scope db <4thline|dwell|atpa|alertcones|monitorcones|caring> <on|off> | .scope db char <8-24>`, `Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens, lst, text 0-100; line4 -20-0; dwell 0-20`, `Usage: .scope rings <jring|cone> <1.0-9.9|10-30> <callsign> | .scope rings <dri5|dri3> <callsign> | .scope rings clear [callsign]`, `Usage: .scope ptl {callsign} | .scope ptl clear [callsign]`, and `Usage: .view <ssa|ca|rpoq> <on|off|dock> | .view <ssa|ca|rpoq> tear <tl|tr|bl|br> <dx> <dy>`.
 
 The pref verbs answer `Usage: .scope pref save | .scope pref saveas <name> | .scope pref load <name> | .scope pref rename <old> <new> | .scope pref delete <name>`, `Pref sets are not available`, `No facility: pref sets need an active position`, `Unknown pref set: <typed>`, `Pref set exists: NAME`, `Bad pref set name: <typed> (1-16 of A-Z 0-9 - _)`, `No pref set is active: use .scope pref saveas <name>` and `Could not save pref sets: <message>`.
 
@@ -1583,14 +1583,14 @@ YAAT knows the FAA-charted Minimum Vectoring Altitude (MVA) for every facility t
 
 ##### Radar markers
 
-Pin reference fixes/NAVAIDs or arbitrary points on the Radar (matching CRC STARS' "Scope Markers"). Pins draw as yellow diamonds with a label and are **always visible**, independent of the **FIX** overlay toggle.
+Pin reference fixes/NAVAIDs or arbitrary points on the Radar (matching CRC STARS' "Scope Markers"). Pins draw as CRC STARS' .FF markers, a symbol with a label, and are **always visible**, independent of the **FIX** overlay toggle.
 
 - **Commands** (typed in the command box — they act on the [Radar](#radar-1) that last had focus, else the main window's Radar, local to you and never sent to aircraft):
   - `.ff <fix>` / `.marker <fix>` — toggle a fix, NAVAID or FRD marker on/off (e.g. `.marker SFO`). `.ff` and `.marker` are interchangeable. They echo "Radar markers updated", or "Radar markers updated; unknown fix: X" for a name no point answers to.
   - `.markers <fix1> <fix2> …` — toggle several at once.
   - `.nomarkers` — remove all markers ("Radar markers cleared").
 - **Right-click the map** — the point menu offers, after Copy FRD, **Pin marker here** (always; it pins the point's FRD), **Remove marker** (only when a marker is within 0.5 NM or 4% of the range, whichever is larger, of the click; it removes the nearest) and **Clear pinned markers** (only while any is pinned).
-- **On the Radar** — markers draw as yellow diamonds labelled with the fix name or FRD, at MAP B brightness, whatever **FIX** is set to. A pref set keeps them by name (placed once navigation data loads).
+- **On the Radar** — markers draw as CRC's .FF symbols, labelled with the fix name or FRD in a small bitmap font beside the symbol, whatever **FIX** is set to: a hollow square for an airport, a ring for a VOR or any other fix (and for an FRD), a ring with a slash for an NDB (a two-letter fix) and a triangle for an airway intersection (a five-letter fix). The STARS, Mixed and EuroScope looks draw in green at the **LST** brightness (BRITE, default 75); the ERAM look draws in ERAM green, the symbol at **TARGETS** and the label at **TEXT** (default 90). A pref set keeps them by name (placed once navigation data loads).
 
 The MVA is the radar-vectoring floor from 7110.65 §5-6-1; it is a controller-judgment aid, not a navigation source.
 

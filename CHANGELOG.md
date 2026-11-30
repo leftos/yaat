@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- The Radar View's `.ff` markers draw as CRC STARS find-fix symbols with labels, dimmed by the new LST brightness (on ERAM, TARGETS and TEXT).
+
 ### Fixed
 
 - A horizontal scroll or wheel tilt on the Radar View or Ground View no longer zooms out.

@@ -122,6 +122,7 @@ public sealed class EramBar : UserControl
             EramButtonType.PairedTargetBrightness or EramButtonType.UnpairedTargetBrightness => ScopeButtonId.BriteTargets,
             EramButtonType.PairedTargetHistoryBrightness or EramButtonType.UnpairedTargetHistoryBrightness => ScopeButtonId.BriteHist,
             EramButtonType.FdbBrightness => ScopeButtonId.BriteFdb,
+            EramButtonType.TextBrightness => ScopeButtonId.BriteText,
             EramButtonType.FdbLine4Brightness => ScopeButtonId.BriteLine4,
             EramButtonType.DwellBrightness => ScopeButtonId.BriteDwell,
             EramButtonType.MapBcg1 => ScopeButtonId.BriteMapA,

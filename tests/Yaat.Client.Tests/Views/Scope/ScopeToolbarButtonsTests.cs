@@ -167,15 +167,17 @@ public class ScopeToolbarButtonsTests
                 ScopeButtonId.BriteVector,
                 ScopeButtonId.BriteRings,
                 ScopeButtonId.BriteLens,
+                ScopeButtonId.BriteLst,
+                ScopeButtonId.BriteText,
             ],
             brite.Children.Select(c => c.Id)
         );
         Assert.Equal(
-            ["MAP A", "MAP B", "TARGETS", "FDB", "LINE 4", "ALERTS", "DWELL", "HIST", "VECTOR", "RINGS", "LENS"],
+            ["MAP A", "MAP B", "TARGETS", "FDB", "LINE 4", "ALERTS", "DWELL", "HIST", "VECTOR", "RINGS", "LENS", "LST", "TEXT"],
             brite.Children.Select(c => c.Label)
         );
         Assert.Equal(
-            ["mapa", "mapb", "targets", "fdb", "line4", "alerts", "dwell", "hist", "vector", "rings", "lens"],
+            ["mapa", "mapb", "targets", "fdb", "line4", "alerts", "dwell", "hist", "vector", "rings", "lens", "lst", "text"],
             brite.Children.Select(c => c.Value)
         );
         Assert.All(brite.Children, c => Assert.Equal(ScopeButtonKind.Spinner, c.Kind));

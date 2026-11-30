@@ -35,10 +35,33 @@ public readonly record struct ScopeMvaHover(string Text, SKPoint At);
 /// <param name="SizeNm">The spacing of its circles, in NM.</param>
 public readonly record struct ScopeRangeRing(LatLon Center, double SizeNm);
 
-/// <summary>One pinned marker: a yellow diamond labelled with its fix name or FRD.</summary>
+/// <summary>
+/// One pinned marker: CRC's .FF symbol for what it names, labelled with its fix name or FRD, in list green (the pinned
+/// markers' symbols and labels on any Scope but an ERAM one) and ERAM green on an ERAM one.
+/// </summary>
 /// <param name="Name">The fix name or FRD it was pinned by, upper-cased.</param>
 /// <param name="Position">Where it sits.</param>
-public readonly record struct ScopeMarker(string Name, LatLon Position);
+/// <param name="Symbol">The symbol it draws with, chosen by CRC's rule (<see cref="ScopeMarkerSymbol"/>).</param>
+public readonly record struct ScopeMarker(string Name, LatLon Position, ScopeMarkerSymbol Symbol);
+
+/// <summary>
+/// The symbol a pinned marker draws with, CRC's <c>SymbolStyle</c> for a .FF marker: a navdata fix by its id's length (2: NDB,
+/// 5: airway intersection, any other: VOR), else an airport. An FRD, which CRC lacks, draws the VOR ring.
+/// </summary>
+public enum ScopeMarkerSymbol
+{
+    /// <summary>A hollow 5 x 5 px square.</summary>
+    Airport,
+
+    /// <summary>A hollow 7 x 11 px ring.</summary>
+    Vor,
+
+    /// <summary>A hollow 7 x 6 px triangle.</summary>
+    AirwayIntersection,
+
+    /// <summary>The VOR ring crossed by a slash running out past it, top right to bottom left.</summary>
+    Ndb,
+}
 
 /// <summary>The FIX overlay: a cross per chart fix, the programmed and the hovered ones labelled.</summary>
 /// <param name="Fixes">The chart's fixes.</param>

@@ -361,7 +361,7 @@ public class ScopeToolbarTests
     private static void WheelOnce(Window window, Button button, bool up) => WheelOver(window, button, new Vector(0, up ? 1 : -1));
 
     [AvaloniaFact]
-    public async Task BriteMenu_OpensATrayOfTheElevenSpinners_WithTheirValues()
+    public async Task BriteMenu_OpensATrayOfTheThirteenSpinners_WithTheirValues()
     {
         (_, _, ScopeWindow window) = await OpenAsync();
         try
@@ -383,6 +383,8 @@ public class ScopeToolbarTests
                 "VECTOR 100",
                 "RINGS 100",
                 "LENS 100",
+                "LST 75",
+                "TEXT 90",
             ];
             Assert.Equal(expected, TrayButtons(window).Select(DrawnText));
             Assert.Equal(expected, TrayButtons(window).Select(Label));

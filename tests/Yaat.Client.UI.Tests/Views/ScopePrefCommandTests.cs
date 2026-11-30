@@ -735,6 +735,26 @@ public class ScopePrefCommandTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Load_AnOlderSetWithoutLst_OpensLstAt75()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
+        try
+        {
+            // A set saved before LST existed carries no "lst" key.
+            SaveBroken(main, set => set with { Brightness = new Dictionary<string, int> { ["fdb"] = 70 } });
+
+            main.RunScopeCommand(".scope pref load BAD");
+
+            Assert.Equal(70, scope.Brightness.Fdb);
+            Assert.Equal(75, scope.Brightness.Lst);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task Load_AnUnknownBriteGroup_LeavesTheBrightnessAlone()
     {
         (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();

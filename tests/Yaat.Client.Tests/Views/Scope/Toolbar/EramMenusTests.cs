@@ -140,6 +140,7 @@ public class EramMenusTests
         EramButtonType.FdbBrightness,
         EramButtonType.FdbLine4Brightness,
         EramButtonType.DwellBrightness,
+        EramButtonType.TextBrightness,
         EramButtonType.MapBrightnessMenu,
         EramButtonType.MapBcg1,
         EramButtonType.MapBcg2,

@@ -783,7 +783,8 @@ public static class EramButtonTypeExtensions
             or EramButtonType.UnpairedTargetHistoryBrightness
             or EramButtonType.FdbBrightness
             or EramButtonType.FdbLine4Brightness
-            or EramButtonType.DwellBrightness => true,
+            or EramButtonType.DwellBrightness
+            or EramButtonType.TextBrightness => true,
             EramButtonType.MapBrightnessMenu or EramButtonType.MapBcg1 or EramButtonType.MapBcg2 => true,
             EramButtonType.FdbFontSize or EramButtonType.DestinationDisplay or EramButtonType.AircraftDataDisplay => true,
             EramButtonType.HistoryFilter => true,

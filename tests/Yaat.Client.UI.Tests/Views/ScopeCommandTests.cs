@@ -32,7 +32,7 @@ public class ScopeCommandTests
     private const string VectorUsage = "Usage: .scope vector <0|0.5|1|1.5|2|2.5|3|4|8|auto> | .scope vector <own|all>";
 
     private const string BriteUsage =
-        "Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens 0-100; line4 -20-0; dwell 0-20";
+        "Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens, lst, text 0-100; line4 -20-0; dwell 0-20";
 
     [AvaloniaFact]
     public async Task Profile_SwitchesTheProfileAndItsTemplate_AndEchoes()
@@ -342,6 +342,10 @@ public class ScopeCommandTests
             main.RunScopeCommand(".scope brite line4 -20");
             Assert.Equal(-20, scope.Brightness.Line4);
             Assert.Equal(".scope brite line4 -20", main.StatusText);
+
+            main.RunScopeCommand(".scope brite lst 40");
+            Assert.Equal(40, scope.Brightness.Lst);
+            Assert.Equal(".scope brite lst 40", main.StatusText);
         }
         finally
         {

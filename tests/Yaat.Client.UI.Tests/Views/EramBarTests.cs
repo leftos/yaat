@@ -182,6 +182,25 @@ public class EramBarTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task BrightText_MiddleRaisesTheTextBrightnessOneStep_LeftLowersIt()
+    {
+        await using Opened scope = await OpenAsync();
+        ScopeBrightnessGroup text = ScopeBrightness.FindGroup("text")!;
+        int start = text.Min + text.Step;
+        scope.Scope.RunCommand(ScopeToolbarButtons.BriteCommand("text", start));
+        scope.Click(EramButtonType.BrightnessMenu);
+
+        scope.Click(EramButtonType.TextBrightness, MouseButton.Middle);
+
+        Assert.Equal(start + text.Step, text.Get(scope.Scope.Brightness));
+        Assert.StartsWith(".scope brite text", scope.Main.StatusText);
+
+        scope.Click(EramButtonType.TextBrightness, MouseButton.Left);
+
+        Assert.Equal(start, text.Get(scope.Scope.Brightness));
+    }
+
+    [AvaloniaFact]
     public async Task Vector_MiddleAndLeft_StepTheVectorMinutes()
     {
         await using Opened scope = await OpenAsync();
