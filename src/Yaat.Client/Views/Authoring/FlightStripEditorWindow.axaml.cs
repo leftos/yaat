@@ -79,6 +79,7 @@ public partial class FlightStripEditorWindow : Window, IFlightStripHost
                 Selected = () => null,
                 Config = () => null,
                 NewId = () => "designer",
+                EditPreset = _ => { },
             }
         );
     }

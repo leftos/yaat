@@ -70,6 +70,23 @@ public partial class ScenarioAircraftView : UserControl
         }
     }
 
+    /// <summary>
+    /// Brings a preset row of the detail panel into view, as the Flight Strip Editor's locked-row link asks, once the
+    /// tab that shows it is laid out: the link may have just brought the Aircraft tab forward.
+    /// </summary>
+    /// <param name="row">The row.</param>
+    public void RevealPreset(ScenarioPresetRowViewModel row) =>
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (PresetList.ContainerFromItem(row) is Control container)
+                {
+                    container.BringIntoView();
+                }
+            },
+            DispatcherPriority.Loaded
+        );
+
     /// <summary>Raised when the detail panel's Apply Route… button is clicked, for the window to open Apply Route on the shown aircraft.</summary>
     public event EventHandler? ApplyRouteRequested;
 

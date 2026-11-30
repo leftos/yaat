@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text;
+using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -47,7 +49,7 @@ public sealed class FlightStripEditorWindowTests
     [AvaloniaFact]
     public async Task Button_IsEnabledOnlyWithASelection()
     {
-        LocalScenarioStore store = OakStore();
+        LocalScenarioStore store = OakStore(s => s);
         store.CreateLocalScenario(Zoa, $$"""{"id":"{{CopyId}}","name":"Empty","artccId":"ZOA"}""", CopyId);
         ScenarioEditorWindow window = NewEditorWindow(store, new QuietPrompts());
         try
@@ -76,7 +78,7 @@ public sealed class FlightStripEditorWindowTests
     [AvaloniaFact]
     public async Task OpensOnce_SecondClickActivatesTheSameWindow()
     {
-        ScenarioEditorWindow window = NewEditorWindow(OakStore(), new QuietPrompts());
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(s => s), new QuietPrompts());
         try
         {
             await ShowAsync(window);
@@ -102,7 +104,7 @@ public sealed class FlightStripEditorWindowTests
     [AvaloniaFact]
     public async Task ClosesWithTheCopy_AndDisposesItsViewModel()
     {
-        LocalScenarioStore store = OakStore();
+        LocalScenarioStore store = OakStore(s => s);
         store.CreateLocalScenario(Zoa, $$"""{"id":"{{CopyId}}","name":"SMF_APP - Sacramento Arrivals","artccId":"ZOA"}""", CopyId);
         ScenarioEditorWindow window = NewEditorWindow(store, new QuietPrompts());
         try
@@ -132,7 +134,7 @@ public sealed class FlightStripEditorWindowTests
     [AvaloniaFact]
     public async Task ClosingTheEditor_ClosesTheStripEditor()
     {
-        ScenarioEditorWindow window = NewEditorWindow(OakStore(), new QuietPrompts());
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(s => s), new QuietPrompts());
         await ShowAsync(window);
         await OpenOakAsync(window);
         Select(window, Target);
@@ -148,7 +150,7 @@ public sealed class FlightStripEditorWindowTests
     [AvaloniaFact]
     public async Task EnterAndTab_CommitABox_AndEscapeCancels()
     {
-        ScenarioEditorWindow window = NewEditorWindow(OakStore(), new QuietPrompts());
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(s => s), new QuietPrompts());
         try
         {
             await ShowAsync(window);
@@ -183,7 +185,7 @@ public sealed class FlightStripEditorWindowTests
     [AvaloniaFact]
     public async Task TextTheWriteWouldDrop_PutsTheBoxBack()
     {
-        ScenarioEditorWindow window = NewEditorWindow(OakStore(), new QuietPrompts());
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(s => s), new QuietPrompts());
         try
         {
             await ShowAsync(window);
@@ -260,7 +262,7 @@ public sealed class FlightStripEditorWindowTests
     [AvaloniaFact]
     public async Task OnTheHalfStripTab_ADraftLineAndCreate_WriteAnHsc_AndTheButtonsFollowTheHalfStrip()
     {
-        ScenarioEditorWindow window = NewEditorWindow(OakStore(), new QuietPrompts());
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(s => s), new QuietPrompts());
         try
         {
             await ShowAsync(window);
@@ -365,7 +367,7 @@ public sealed class FlightStripEditorWindowTests
     [AvaloniaFact]
     public async Task WhenTheStripIsNotInABay_TheBoxesAreReadOnlyWithTheReason()
     {
-        ScenarioEditorWindow window = NewEditorWindow(OakStore(), new QuietPrompts());
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(s => s), new QuietPrompts());
         try
         {
             await ShowAsync(window);
@@ -421,6 +423,155 @@ public sealed class FlightStripEditorWindowTests
             .GetVisualDescendants()
             .OfType<TextBox>()
             .First(t => (t.Tag as string) == tag);
+
+    [AvaloniaFact]
+    public async Task ALockedRow_ReadsItsTimeAsText_HasNoDelete_AndItsLinkShowsThePresetOnTheAircraftTab()
+    {
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(WithTargetPresets(("P-OTHER", "HSD OTHER1", 60))), new QuietPrompts());
+        try
+        {
+            await ShowAsync(window);
+            await OpenOakAsync(window);
+            Select(window, Target);
+            Click(EditorButton(window));
+            FlightStripEditorWindow strips = Assert.Single(EditorsOf(window));
+            ItemsControl list = strips.FindControl<ItemsControl>("StepList")!;
+            MainWindowHost.Pump();
+
+            TextBlock time = Named<TextBlock>(list, "LockedTimeText");
+            Assert.True(time.IsEffectivelyVisible);
+            Assert.Equal("1:00", time.Text);
+            Assert.DoesNotContain(list.GetVisualDescendants().OfType<TextBox>(), t => t.IsEffectivelyVisible);
+            Assert.False(Named<Button>(list, "DeleteStepButton").IsEffectivelyVisible);
+            Assert.Equal("Locked \u00b7 Half delete", Named<TextBlock>(list, "StepKindText").Text);
+            Assert.Equal("not this strip (OTHER1)", Named<TextBlock>(list, "StepConditionText").Text);
+            Assert.Equal("Printed from the flight plan", strips.FindControl<TextBlock>("PrintSourceLine")!.Text);
+            TextBlock hint = strips.FindControl<TextBlock>("LockedRowsHint")!;
+            Assert.True(hint.IsEffectivelyVisible);
+            Assert.Equal("Locked rows come from other presets on this aircraft (edit them in Preset commands).", hint.Text);
+            Assert.Equal(
+                "Blue boxes are the controller annotation boxes (8A, 8B, 10-18): type and press Enter or Tab, Escape cancels. A '?' shows "
+                    + "as a check mark, and commas or semicolons are removed because they split commands. The beacon, CID and times are "
+                    + "filled in by YAAT.",
+                strips.FindControl<TextBlock>("FullStripHint")!.Text
+            );
+            Button link = Named<Button>(list, "EditPresetLink");
+            Assert.Equal("Edit in Preset Commands", link.Content);
+            window.FindControl<TabControl>("EditorTabs")!.SelectedItem = window.FindControl<TabItem>("GeneralTab");
+            MainWindowHost.Pump();
+
+            Press(link);
+
+            Assert.True(window.FindControl<TabItem>("AircraftTab")!.IsSelected);
+            Assert.Equal("P-OTHER", Assert.Single(window.Editor.Aircraft!.Presets, p => p.IsSelected).Id);
+        }
+        finally
+        {
+            CloseEditors(window);
+            CloseNow(window);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task NoFlightPlanAndNoDaPreset_TheFullStripTabDrawsOnlyTheDashedBox()
+    {
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(WithoutTargetFlightPlan), new QuietPrompts());
+        try
+        {
+            await ShowAsync(window);
+            await OpenOakAsync(window);
+            Select(window, Target);
+            Click(EditorButton(window));
+            FlightStripEditorWindow strips = Assert.Single(EditorsOf(window));
+            MainWindowHost.Pump();
+
+            Assert.False(strips.FindControl<Border>("StripHost")!.IsEffectivelyVisible);
+            TextBlock text = strips.FindControl<TextBlock>("NoStripText")!;
+            Assert.True(text.IsEffectivelyVisible);
+            Assert.Equal("No flight plan or DA preset: YAAT prints no strip for this aircraft", text.Text);
+            Assert.False(strips.FindControl<TextBlock>("PrintSourceLine")!.IsEffectivelyVisible);
+        }
+        finally
+        {
+            CloseEditors(window);
+            CloseNow(window);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TheLinkToTheLastOfManyPresets_FromTheGeneralTab_ShowsItsRowInTheAircraftTabsView()
+    {
+        (string Id, string Command, int Time)[] presets =
+        [
+            .. Enumerable.Range(0, 29).Select(i => ($"P-{i:00}", "FH 270", i * 10)),
+            ("P-LAST", "HSD OTHER1", 300),
+        ];
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(WithTargetPresets(presets)), new QuietPrompts());
+        try
+        {
+            await ShowAsync(window);
+            await OpenOakAsync(window);
+            Select(window, Target);
+            Click(EditorButton(window));
+            FlightStripEditorWindow strips = Assert.Single(EditorsOf(window));
+            MainWindowHost.Pump();
+            Button link = Named<Button>(strips.FindControl<ItemsControl>("StepList")!, "EditPresetLink");
+            window.FindControl<TabControl>("EditorTabs")!.SelectedItem = window.FindControl<TabItem>("GeneralTab");
+            MainWindowHost.Pump();
+
+            Press(link);
+            MainWindowHost.Pump();
+
+            Assert.True(window.FindControl<TabItem>("AircraftTab")!.IsSelected);
+            ScenarioPresetRowViewModel row = Assert.Single(window.Editor.Aircraft!.Presets, p => p.IsSelected);
+            Assert.Equal("P-LAST", row.Id);
+            ScrollViewer scroller = window.AircraftView.FindControl<ScrollViewer>("DetailPanel")!;
+            Control container = window.AircraftView.FindControl<ItemsControl>("PresetList")!.ContainerFromItem(row)!;
+            Point top = container.TranslatePoint(default, scroller)!.Value;
+            Assert.True(scroller.Extent.Height > scroller.Viewport.Height, "The preset list does not overflow its view.");
+            Assert.InRange(top.Y, 0, scroller.Viewport.Height - container.Bounds.Height);
+        }
+        finally
+        {
+            CloseEditors(window);
+            CloseNow(window);
+        }
+    }
+
+    // The one control of a name in a list's item templates, whose names are in each item's own scope.
+    private static T Named<T>(Control list, string name)
+        where T : Control => list.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+
+    // The committed scenario with the target aircraft's presets replaced by these.
+    private static Func<string, string> WithTargetPresets(params (string Id, string Command, int Time)[] presets) =>
+        json =>
+        {
+            JsonNode root = JsonNode.Parse(json)!;
+            JsonObject target = TargetOf(root);
+            target["presetCommands"] = new JsonArray([
+                .. presets.Select(p =>
+                    (JsonNode)
+                        new JsonObject
+                        {
+                            ["id"] = p.Id,
+                            ["command"] = p.Command,
+                            ["timeOffset"] = p.Time,
+                        }
+                ),
+            ]);
+            return root.ToJsonString();
+        };
+
+    // The committed scenario with the target aircraft's flight plan removed.
+    private static string WithoutTargetFlightPlan(string json)
+    {
+        JsonNode root = JsonNode.Parse(json)!;
+        JsonObject target = TargetOf(root);
+        target.Remove("flightplan");
+        return root.ToJsonString();
+    }
+
+    private static JsonObject TargetOf(JsonNode root) => root["aircraft"]!.AsArray().Single(a => (string?)a?["aircraftId"] == Target)!.AsObject();
 
     private static Button EditorButton(ScenarioEditorWindow window) => window.AircraftView.FindControl<Button>("FlightStripEditorButton")!;
 
@@ -503,10 +654,11 @@ public sealed class FlightStripEditorWindowTests
         window.Close();
     }
 
-    private static LocalScenarioStore OakStore()
+    private static LocalScenarioStore OakStore(Func<string, string> change)
     {
         var store = new LocalScenarioStore(YaatPaths.Combine("scenario-editor-tests", Guid.NewGuid().ToString("N")));
-        store.CreateLocalScenario(Zoa, File.ReadAllText(SimTestData("issue153-s2-oak-5-2-scenario.json")), OakId);
+        string json = File.ReadAllText(SimTestData("issue153-s2-oak-5-2-scenario.json"));
+        store.CreateLocalScenario(Zoa, change(json), OakId);
         return store;
     }
 

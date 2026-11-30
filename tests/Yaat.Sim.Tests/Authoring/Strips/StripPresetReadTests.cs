@@ -491,6 +491,9 @@ public class StripPresetReadTests
     private static (StripStepKind, int?, bool, string?, bool) Exact(StripStepKind kind, int time, bool applies = true) =>
         (kind, time, false, null, applies);
 
+    private static (StripStepKind, int?, bool, string?, bool) Waited(StripStepKind kind, int time, string wait, bool applies = true) =>
+        (kind, time, false, wait, applies);
+
     private static (StripStepKind, int?, bool, string?, bool) Earliest(StripStepKind kind, int time, string condition) =>
         (kind, time, true, condition, true);
 
@@ -503,7 +506,8 @@ public class StripPresetReadTests
 
     [Fact]
     // A timed preset's WAIT payload fires in the wait's last counted second (SimulationEngine.WaitPayloadFiringSecond).
-    public void Case02_Wait_AddsItsSeconds() => Assert.Equal([Exact(StripStepKind.Annotate, 46)], Externals("WAIT 5 AN 10 X").Select(Shape));
+    public void Case02_Wait_AddsItsSeconds() =>
+        Assert.Equal([Waited(StripStepKind.Annotate, 46, "after WAIT 5")], Externals("WAIT 5 AN 10 X").Select(Shape));
 
     // A WAIT payload fires in the wait's last counted second when its preset is dispatched in a tick's pre-physics (a timed
     // preset, or an offset-0 preset of an aircraft with a spawn delay), and at the wait for an offset-0 preset of an
@@ -529,13 +533,16 @@ public class StripPresetReadTests
         Assert.Equal(expected, SimulationEngine.SpawnsAtLoad(new ScenarioAircraft { SpawnDelay = spawnDelay }));
 
     [Fact]
-    public void Case03_Delay_AddsItsSeconds() => Assert.Equal([Exact(StripStepKind.Annotate, 46)], Externals("DELAY 5 AN 10 X").Select(Shape));
+    public void Case03_Delay_AddsItsSeconds() =>
+        Assert.Equal([Waited(StripStepKind.Annotate, 46, "after WAIT 5")], Externals("DELAY 5 AN 10 X").Select(Shape));
 
     [Fact]
-    public void Case04_TwoWaits_AddTheirSum() => Assert.Equal([Exact(StripStepKind.Annotate, 56)], Externals("WAIT 5 WAIT 10 AN 10 X").Select(Shape));
+    public void Case04_TwoWaits_AddTheirSum() =>
+        Assert.Equal([Waited(StripStepKind.Annotate, 56, "after WAIT 15")], Externals("WAIT 5 WAIT 10 AN 10 X").Select(Shape));
 
     [Fact]
-    public void Case05_WaitBlock_AddsItsSeconds() => Assert.Equal([Exact(StripStepKind.Annotate, 46)], Externals("WAIT 5; AN 10 X").Select(Shape));
+    public void Case05_WaitBlock_AddsItsSeconds() =>
+        Assert.Equal([Waited(StripStepKind.Annotate, 46, "after WAIT 5")], Externals("WAIT 5; AN 10 X").Select(Shape));
 
     [Theory]
     [InlineData("WAIT 2NM AN 10 X")]
@@ -550,6 +557,10 @@ public class StripPresetReadTests
     [Fact]
     public void Case08_AtFixThenWait_IsAtOrAfterThePresetTimePlusTheWait() =>
         Assert.Equal([Earliest(StripStepKind.Annotate, 46, "at SUNOL, then 5s")], Externals("AT SUNOL WAIT 5 AN 10 X").Select(Shape));
+
+    [Fact]
+    public void Case08_WaitThenAtFix_NamesTheWaitBeforeTheCondition() =>
+        Assert.Equal([Earliest(StripStepKind.Annotate, 46, "after WAIT 5, at SUNOL")], Externals("WAIT 5; AT SUNOL AN 10 X").Select(Shape));
 
     [Fact]
     public void Case09_Level_IsAtOrAfterThePresetTime() =>
@@ -616,7 +627,36 @@ public class StripPresetReadTests
     public void Case22_OwnStripId_AppliesHere()
     {
         Assert.Equal([Exact(StripStepKind.Annotate, 42)], Externals("AN STRIP_CS 10 X").Select(Shape));
-        Assert.Equal([Exact(StripStepKind.Annotate, 46)], Externals("WAIT 5 AN ARRIVAL_CS 10 X", Arrival()).Select(Shape));
+        Assert.Equal([Waited(StripStepKind.Annotate, 46, "after WAIT 5")], Externals("WAIT 5 AN ARRIVAL_CS 10 X", Arrival()).Select(Shape));
+    }
+
+    // The strip an external command names, and whether that is provably another strip than this aircraft's.
+    [Theory]
+    [InlineData("HSD OTHER1", "OTHER1", true)]
+    [InlineData("HSO OAK/LOCAL/2 OTHER1", "OAK/LOCAL/2 OTHER1", true)]
+    [InlineData("HSO OAK/LOCAL/1 SWA1822", "OAK/LOCAL/1 SWA1822", false)]
+    [InlineData("HSS OAK/LOCAL/1 SWA1822", "OAK/LOCAL/1 SWA1822", false)]
+    [InlineData("HSD OAK/LOCAL/1 SWA1822", "OAK/LOCAL/1 SWA1822", false)]
+    [InlineData("HSM SWA1822 NOWHERE", "SWA1822", false)]
+    [InlineData("HSM OTHER1 OAK/Local 1/1", "OTHER1", true)]
+    [InlineData("AN STRIP_X 10 Y", "STRIP_X", true)]
+    [InlineData("AN STRIP_SWA1822 10 X", "STRIP_SWA1822", false)]
+    [InlineData("STRIPO STRIP_X", "STRIP_X", true)]
+    [InlineData("HSA HSTRIP_x a\\b", "HSTRIP_x", false)]
+    [InlineData("HSO HSTRIP_SWA1822", "HSTRIP_SWA1822", false)]
+    [InlineData("HSO HSTRIP_OTHER1", "HSTRIP_OTHER1", false)]
+    [InlineData("HSS HSTRIP_SWA1822", "HSTRIP_SWA1822", false)]
+    [InlineData("HSS HSTRIP_OTHER1", "HSTRIP_OTHER1", false)]
+    [InlineData("HSD HSTRIP_SWA1822", "HSTRIP_SWA1822", false)]
+    [InlineData("HSD HSTRIP_OTHER1", "HSTRIP_OTHER1", false)]
+    [InlineData("HSM HSTRIP_SWA1822 OAK/Local 1/1", "HSTRIP_SWA1822", false)]
+    [InlineData("HSM HSTRIP_OTHER1 OAK/Local 1/1", "HSTRIP_OTHER1", false)]
+    [InlineData("AN 10 X; FH 270", null, false)]
+    public void TargetKey_NamesTheStrip_AndTargetsOtherStripOnlyWhenProvablyAnother(string command, string? key, bool other)
+    {
+        StripStep step = External(command, Aircraft("KOAK", "KSEA", Airborne, "SWA1822"));
+
+        Assert.Equal((key, other), (step.TargetKey, step.TargetsOtherStrip));
     }
 
     [Theory]

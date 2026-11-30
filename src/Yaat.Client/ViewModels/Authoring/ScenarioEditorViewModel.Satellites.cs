@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Yaat.Client.Services.Registry;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Authoring.Routes;
@@ -136,10 +137,26 @@ public sealed partial class ScenarioEditorViewModel
             SelectionSource = Aircraft,
             Config = () => General?.CheckedArtccConfig,
             NewId = () => ScenarioIdGenerator.Create(_services.Clock.GetUtcNow(), _services.Random),
+            EditPreset = RevealPreset,
         };
         var editor = new FlightStripEditorViewModel(context);
         _flightStripEditor = editor;
         return editor;
+    }
+
+    /// <summary>Raised when a preset of the selected aircraft is to be shown on the Aircraft tab, with its row selected.</summary>
+    public event EventHandler<ScenarioPresetRowViewModel>? PresetRevealRequested;
+
+    // A Flight Strip Editor locked row's link: the preset's row is selected, and the window shows it on the Aircraft tab.
+    private void RevealPreset(string presetId)
+    {
+        if (Aircraft?.SelectPreset(presetId) is { } row)
+        {
+            PresetRevealRequested?.Invoke(this, row);
+            return;
+        }
+
+        Log.LogWarning("Flight Strip Editor link: the selected aircraft has no preset {PresetId}", presetId);
     }
 
     /// <summary>Stops refreshing a Flight Strip Editor whose window closed; one that is no longer the current one is ignored.</summary>

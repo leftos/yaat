@@ -34,6 +34,10 @@ public sealed partial class ScenarioPresetRowViewModel : ObservableObject
     [ObservableProperty]
     private string? _offsetError;
 
+    /// <summary>Whether the row is the preset another window asked to show (the Flight Strip Editor's locked-row link).</summary>
+    [ObservableProperty]
+    private bool _isSelected;
+
     /// <summary>Initializes a new instance of the <see cref="ScenarioPresetRowViewModel"/> class from a preset.</summary>
     /// <param name="owner">The detail panel the row's commands write through.</param>
     /// <param name="preset">The preset, as the document holds it now.</param>

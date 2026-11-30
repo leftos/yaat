@@ -214,6 +214,14 @@ public partial class ScenarioEditorWindow
 
     private void OnFlightStripEditorRequested(object? sender, EventArgs e) => OpenFlightStripEditor();
 
+    // A Flight Strip Editor locked row's link: the Aircraft tab comes forward with the preset's row in view, once laid out.
+    private void OnPresetRevealRequested(object? sender, ScenarioPresetRowViewModel row)
+    {
+        AircraftTab.IsSelected = true;
+        this.RestoreAndActivate();
+        AircraftView.RevealPreset(row);
+    }
+
     // The Flight Strip Editor over the selected aircraft, once a field still being typed in is committed; one window, a
     // second request brings it forward.
     private void OpenFlightStripEditor()

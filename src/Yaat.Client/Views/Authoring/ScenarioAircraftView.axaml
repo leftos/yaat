@@ -45,6 +45,13 @@
       <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="Margin" Value="0,12,0,0" />
     </Style>
+    <!-- The preset row the Flight Strip Editor's "Edit in Preset Commands" link selected. -->
+    <Style Selector="Border.preset">
+      <Setter Property="BorderBrush" Value="#3D3D3D" />
+    </Style>
+    <Style Selector="Border.preset.selected">
+      <Setter Property="BorderBrush" Value="#4A90E2" />
+    </Style>
   </UserControl.Styles>
   <DockPanel>
     <Border x:Name="AircraftToolbar" DockPanel.Dock="Top" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,0,0,1" Padding="8,5">
@@ -355,7 +362,15 @@
         <ItemsControl x:Name="PresetList" ItemsSource="{Binding Presets}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ScenarioPresetRowViewModel">
-              <Border Margin="0,6,0,0" Padding="6" Background="#2A2A2A" BorderBrush="#3D3D3D" BorderThickness="1" CornerRadius="3">
+              <Border
+                Classes="preset"
+                Classes.selected="{Binding IsSelected}"
+                Margin="0,6,0,0"
+                Padding="6"
+                Background="#2A2A2A"
+                BorderThickness="1"
+                CornerRadius="3"
+              >
                 <StackPanel Spacing="3">
                   <Grid ColumnDefinitions="*,6,64">
                     <local:CommandSuggestBox

@@ -5,7 +5,6 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
 using Yaat.Client.Services;
-using Yaat.Sim;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Data.Vnas;
@@ -35,6 +34,9 @@ public sealed class FlightStripEditorContext
 
     /// <summary>Gets the source of new preset and placement ids.</summary>
     public required Func<string> NewId { get; init; }
+
+    /// <summary>Gets what shows a preset of the selected aircraft, by its id, selected in the Aircraft tab.</summary>
+    public required Action<string> EditPreset { get; init; }
 }
 
 /// <summary>A bay the spawn row or the Add move row offers; the spawn row's first option is YAAT's default (no bay).</summary>
@@ -76,6 +78,23 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
 
     /// <summary>The timeline's text with no owned step.</summary>
     public const string NoStepsText = "No strip changes yet. Type in a box or add a move.";
+
+    /// <summary>The hint under the timeline while it lists a locked row.</summary>
+    public const string LockedRowsHintText = "Locked rows come from other presets on this aircraft (edit them in Preset commands).";
+
+    /// <summary>The print-source line of a strip printed from the aircraft's flight plan.</summary>
+    public const string FlightPlanSourceText = "Printed from the flight plan";
+
+    /// <summary>The print-source line of a DA print source that came back with no firing time.</summary>
+    public const string DaSourceNoTimeText = "No flight plan: printed from the DA preset";
+
+    /// <summary>What the Full strip tab shows in place of the strip for an aircraft with no flight plan and no DA preset.</summary>
+    public const string NoPrintSourceText = "No flight plan or DA preset: YAAT prints no strip for this aircraft";
+
+    /// <summary>The Full strip tab's hint under the strip.</summary>
+    public const string FullStripHintText =
+        "Blue boxes are the controller annotation boxes (8A, 8B, 10-18): type and press Enter or Tab, Escape cancels. A '?' shows as a check "
+        + "mark, and commas or semicolons are removed because they split commands. The beacon, CID and times are filled in by YAAT.";
 
     private const int Nudge = 15;
 
@@ -168,7 +187,13 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
     private bool _hasNoSteps = true;
 
     [ObservableProperty]
-    private string? _otherStepsText;
+    private bool _hasLockedRows;
+
+    [ObservableProperty]
+    private string? _printSourceText;
+
+    [ObservableProperty]
+    private bool _drawsNoStrip;
 
     /// <summary>Initializes a new instance of the <see cref="FlightStripEditorViewModel"/> class on the selected aircraft.</summary>
     /// <param name="context">The open copy, its edit path, the selection and the configuration.</param>
@@ -187,7 +212,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
     /// <summary>Gets the strip as drawn at the view time; one instance, updated in place.</summary>
     public StripItemViewModel Strip { get; } = new(new StripItemDto("", null, false, StripItemType.DepartureStrip, false, []));
 
-    /// <summary>Gets the owned full-strip and half-strip steps, in time order.</summary>
+    /// <summary>Gets the owned full-strip and half-strip steps and the locked rows of the other presets, in firing order.</summary>
     public ObservableCollection<FlightStripStepRowViewModel> Steps { get; } = [];
 
     /// <summary>Gets this aircraft's strip checks.</summary>
@@ -379,9 +404,14 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         MoveRack = Math.Clamp(MoveRack, 1, MoveRackMax);
     }
 
-    // A timeline row's T+ committed: the step moves to the new time.
+    // A timeline row's T+ committed: the step moves to the new time. A locked row's time is its other preset's.
     internal void CommitStepTime(FlightStripStepRowViewModel row, string? text)
     {
+        if (row.IsLocked)
+        {
+            return;
+        }
+
         if (!ScenarioFieldText.Time.TryParse(text ?? "", out int seconds) || (seconds < 0))
         {
             row.TimeError = ScenarioFieldText.Time.ErrorText;
@@ -400,10 +430,24 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         Write("Edit strip step time", steps, error => _rowError = (row.Step, error));
     }
 
-    internal void RemoveStep(FlightStripStepRowViewModel row) =>
-        Write("Remove strip step", [.. _owned.Where(s => !ReferenceEquals(s, row.Step))], error => _rowError = (row.Step, error));
+    internal void RemoveStep(FlightStripStepRowViewModel row)
+    {
+        if (!row.IsLocked)
+        {
+            Write("Remove strip step", [.. _owned.Where(s => !ReferenceEquals(s, row.Step))], error => _rowError = (row.Step, error));
+        }
+    }
 
-    internal void ShowStep(FlightStripStepRowViewModel row) => ShowAt(row.Step.TimeOffsetSeconds);
+    internal void ShowStep(FlightStripStepRowViewModel row) => ShowAt(StripViewAtTime.FiringTime(row.Step));
+
+    // A locked row's link: its preset, selected in the Aircraft tab.
+    internal void EditPresetOf(FlightStripStepRowViewModel row)
+    {
+        if (row.IsLocked && (row.Step.PresetId is { } id))
+        {
+            _context.EditPreset(id);
+        }
+    }
 
     private void ShowAt(int seconds)
     {
@@ -504,7 +548,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         HeaderText = "Select an aircraft to edit its flight strip.";
         Steps.Clear();
         Checks.Clear();
-        (OtherStepsText, LocationText, SpawnRefusal) = (null, "", null);
+        (HasLockedRows, PrintSourceText, DrawsNoStrip, LocationText, SpawnRefusal) = (false, null, false, "", null);
     }
 
     private void Load(ScenarioAircraft aircraft)
@@ -526,13 +570,6 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, scenario.PrimaryAirportId);
         (_owned, _external) = ([.. owned], [.. external]);
         LoadTabs(aircraftChanged);
-        int others = external.Count + owned.Count(s => !IsTimelineKind(s.Kind));
-        OtherStepsText = others switch
-        {
-            0 => null,
-            1 => "1 strip command in another preset (edit it in Preset commands)",
-            _ => $"{others} strip commands in other presets (edit them in Preset commands)",
-        };
         HasAircraft = true;
         Title = $"Flight Strip Editor: {_callsign}";
         HeaderText = Header(scenario, aircraft);
@@ -541,11 +578,11 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         _printed = PrintedFields(aircraft, scenario.PrimaryAirportId);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Flight strip editor on {Callsign}: {Owned} owned steps, {Others} others", _callsign, owned.Count, others);
+            Log.LogDebug("Flight strip editor on {Callsign}: {Owned} owned steps, {Locked} locked", _callsign, owned.Count, external.Count);
         }
     }
 
-    // The owned kinds the timeline lists: the full-strip and the half-strip steps.
+    // The kinds the timeline lists, owned and locked alike: the full-strip and the half-strip steps.
     private static bool IsTimelineKind(StripStepKind kind) => StripChecks.IsFullStripKind(kind) || HalfStripState.IsHalfStripKind(kind);
 
     private string Header(Scenario scenario, ScenarioAircraft aircraft)
@@ -624,15 +661,26 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         }
     }
 
-    // The printed boxes from the engine's own strip code, with the view's placeholders where the session fills a box in.
+    // The printed boxes from the engine's own strip code (a filed plan's, or the fill of the DA preset that files one),
+    // with the view's placeholders where the session fills a box in, and the print-source line that says which.
     private string[] PrintedFields(ScenarioAircraft aircraft, string? primaryAirportId)
     {
-        AircraftState state = ScenarioLoader.CreateBaseState(aircraft, primaryAirportId, primaryApproach: null);
-        string[] built = _isArrival
-            ? StripMutations.BuildArrivalStripFields(state, (DateTime?)null, 0)
-            : StripMutations.BuildDepartureStripFields(state, (DateTime?)null, _start.Spawn.ShowDestination);
+        StripPrintResult print = StripPrintSource.Resolve(
+            aircraft,
+            primaryAirportId,
+            primaryApproach: null,
+            _start.Spawn.ShowDestination,
+            _isArrival ? 0 : null
+        );
+        (PrintSourceText, DrawsNoStrip) = print.Source switch
+        {
+            StripPrintSourceKind.FlightPlan => (FlightPlanSourceText, false),
+            StripPrintSourceKind.DaPreset => (DaPresetSourceText(print), false),
+            _ => ((string?)null, true),
+        };
+        IReadOnlyList<string> built = print.Fields ?? [];
         string[] fields = new string[21];
-        for (int i = 0; i < Math.Min(built.Length, 10); i++)
+        for (int i = 0; i < Math.Min(built.Count, 10); i++)
         {
             fields[i] = built[i] ?? "";
         }
@@ -640,12 +688,29 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         Placeholder(fields, 3, "###");
         Placeholder(fields, 4, "####");
         Placeholder(fields, _isArrival ? 8 : 5, "----");
-        if (aircraft.FlightPlan is null)
+        if (print.Source == StripPrintSourceKind.None)
         {
             fields[9] = "(no flight plan)";
         }
 
         return fields;
+    }
+
+    /// <summary>The print-source line of a planless aircraft's strip, which its DA preset prints when it fires.</summary>
+    /// <param name="seconds">When the DA fires, in seconds after spawn.</param>
+    /// <returns>The line.</returns>
+    public static string DaSourceText(int seconds) => $"No flight plan: printed from the DA preset at T+{ScenarioFieldText.FormatTime(seconds)}";
+
+    // A DA print source's line at its firing time; one with no time is a fault upstream, logged and shown without a time.
+    private string DaPresetSourceText(StripPrintResult print)
+    {
+        if (print.FiringTimeSeconds is { } seconds)
+        {
+            return DaSourceText(seconds);
+        }
+
+        Log.LogWarning("Flight strip editor on {Callsign}: DA preset {PresetId} has no firing time", _callsign, print.PresetId);
+        return DaSourceNoTimeText;
     }
 
     private static void Placeholder(string[] fields, int index, string text)
@@ -692,9 +757,10 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
     private void RebuildSteps()
     {
         Steps.Clear();
-        foreach (StripStep step in StripViewAtTime.FiringOrder(_owned).Where(s => IsTimelineKind(s.Kind)))
+        List<StripStep> listed = [.. _owned.Where(s => IsTimelineKind(s.Kind)), .. _external.Where(s => IsTimelineKind(s.Kind))];
+        foreach (StripStep step in StripViewAtTime.FiringOrder(listed))
         {
-            var row = new FlightStripStepRowViewModel(this, step, step.TimeOffsetSeconds == _viewTime);
+            var row = new FlightStripStepRowViewModel(this, step, StripViewAtTime.FiringTime(step) == _viewTime);
             if ((_rowError is { } refused) && ReferenceEquals(refused.Step, step))
             {
                 row.TimeError = refused.Error;
@@ -705,6 +771,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
 
         _rowError = null;
         HasNoSteps = Steps.Count == 0;
+        HasLockedRows = Steps.Any(s => s.IsLocked);
     }
 
     private void OnDocumentReplaced(object? sender, EventArgs e) => Reload();

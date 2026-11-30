@@ -75,6 +75,7 @@ public partial class ScenarioEditorWindow : Window
         ValidationStatus.DataContext = Editor;
         ChecksStatus.DataContext = Editor;
         Editor.GoToFindingRequested += OnGoToFinding;
+        Editor.PresetRevealRequested += OnPresetRevealRequested;
         ToolsMenu.DataContext = Editor;
         DataContext = Browser;
         WireSatellites();
@@ -265,6 +266,7 @@ public partial class ScenarioEditorWindow : Window
     {
         Browser.PropertyChanged -= OnBrowserPropertyChanged;
         Editor.GoToFindingRequested -= OnGoToFinding;
+        Editor.PresetRevealRequested -= OnPresetRevealRequested;
         UnwireSatellites();
         Editor.Dispose();
         Browser.Dispose();

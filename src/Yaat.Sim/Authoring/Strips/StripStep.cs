@@ -17,7 +17,8 @@ namespace Yaat.Sim.Authoring.Strips;
 /// <param name="Text">The annotation text; null clears the box.</param>
 /// <param name="Lines">The half-strip's user lines, for <see cref="StripStepKind.HalfCreate"/> and <see cref="StripStepKind.HalfAmend"/>.</param>
 /// <param name="SourceText">An external step's whole preset command text; null for an owned step.</param>
-/// <param name="ConditionText">An external step's condition, as text; null when its strip command has none.</param>
+/// <param name="ConditionText">An external step's condition, as text, with the WAIT seconds before it ("after WAIT 5");
+/// null when it has neither a condition nor a wait.</param>
 /// <param name="DerivedTimeSeconds">An external step's derived firing time in seconds after spawn: the preset's time offset
 /// plus every WAIT/DELAY second before its strip command in the preset; a lower bound when <paramref name="AtOrAfter"/>
 /// is true. Every external step carries it; null for an owned step.</param>
@@ -33,6 +34,12 @@ namespace Yaat.Sim.Authoring.Strips;
 /// as the engine fires them (<c>SimulationEngine.SameSecondPresetRank</c>); null for a step not read from a preset.</param>
 /// <param name="FiresDeferred">True for an external step behind a WAIT: it fires from a deferral in its second's physics,
 /// after every preset of that second. False for an owned step.</param>
+/// <param name="TargetKey">The strip an external step's command names, as typed: a full strip's <c>STRIP_</c> or
+/// <c>ARRIVAL_</c> id, or a half-strip's source bay and key (a callsign or an <c>HSTRIP_</c> id); null when the command names no strip
+/// (it acts on the aircraft's own), and for an owned step.</param>
+/// <param name="TargetsOtherStrip">True when an external step's command provably names a strip other than this aircraft's:
+/// a full-strip id that is not its own, or a half-strip key that is not its callsign. False when it names this aircraft's
+/// strip or none, when that cannot be told (an <c>HSTRIP_</c> id), and for an owned step.</param>
 public sealed record StripStep(
     StripStepKind Kind,
     int TimeOffsetSeconds,
@@ -51,5 +58,7 @@ public sealed record StripStep(
     bool AppliesHere = false,
     bool CannotPreview = false,
     int? PresetIndex = null,
-    bool FiresDeferred = false
+    bool FiresDeferred = false,
+    string? TargetKey = null,
+    bool TargetsOtherStrip = false
 );

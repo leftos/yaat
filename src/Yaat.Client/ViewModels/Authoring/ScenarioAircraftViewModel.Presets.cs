@@ -17,6 +17,21 @@ public sealed partial class ScenarioAircraftViewModel
     /// <summary>Gets the selected aircraft's preset commands, one row each, in the document's order.</summary>
     public ObservableCollection<ScenarioPresetRowViewModel> Presets { get; } = [];
 
+    /// <summary>Selects the selected aircraft's preset row with this id and clears every other row's selection.</summary>
+    /// <param name="presetId">The preset's id.</param>
+    /// <returns>The row, or null when the selected aircraft has no preset with that id.</returns>
+    public ScenarioPresetRowViewModel? SelectPreset(string presetId)
+    {
+        ScenarioPresetRowViewModel? found = null;
+        foreach (ScenarioPresetRowViewModel row in Presets)
+        {
+            row.IsSelected = string.Equals(row.Id, presetId, StringComparison.Ordinal);
+            found = row.IsSelected ? row : found;
+        }
+
+        return found;
+    }
+
     /// <summary>Writes the row's command text as every text field's commit takes it (trimmed at its ends, blank as empty).</summary>
     /// <param name="row">The row committed.</param>
     internal void CommitPresetCommand(ScenarioPresetRowViewModel row) =>
@@ -108,7 +123,7 @@ public sealed partial class ScenarioAircraftViewModel
         };
 
     // The rows from the aircraft's presets: refreshed in place while the presets have the rows' ids in the rows' order,
-    // made anew otherwise.
+    // made anew otherwise; either way no row stays selected, so the row the link selected is outlined until the next edit.
     private void LoadPresets(ScenarioAircraft aircraft)
     {
         List<PresetCommand> presets = aircraft.PresetCommands ?? [];
@@ -117,6 +132,7 @@ public sealed partial class ScenarioAircraftViewModel
             for (int i = 0; i < presets.Count; i++)
             {
                 Presets[i].Update(presets[i], i, presets.Count);
+                Presets[i].IsSelected = false;
             }
 
             return;

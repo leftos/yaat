@@ -37,6 +37,29 @@
       <Setter Property="Foreground" Value="#DDDDDD" />
       <Setter Property="Margin" Value="0,6,0,0" />
     </Style>
+    <!-- A locked row's condition when its command names another strip. -->
+    <Style Selector="TextBlock.lbl.no">
+      <Setter Property="Foreground" Value="#E0A33A" />
+    </Style>
+    <!-- A locked row's source: its preset's command text, after the arguments. -->
+    <Style Selector="Run.src">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="Foreground" Value="#8F99A6" />
+    </Style>
+    <!-- A locked row: a strip command in another preset. -->
+    <Style Selector="Border.step.locked">
+      <Setter Property="Background" Value="#232323" />
+    </Style>
+    <!-- A locked row's link to its preset in the Aircraft tab. -->
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="4,0" />
+      <Setter Property="Foreground" Value="#6FA8DC" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
     <!-- The timeline row of the step at the view time. -->
     <Style Selector="Border.step.now">
       <Setter Property="Background" Value="#2A3A55" />
@@ -77,7 +100,8 @@
       <Setter Property="Foreground" Value="#9FB2C6" />
     </Style>
   </Window.Styles>
-  <ScrollViewer HorizontalScrollBarVisibility="Auto">
+  <!-- No horizontal scroll: the content takes the window's width, so the hints wrap and each row's Show stays in view. -->
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="12" Spacing="6">
       <TextBlock x:Name="HeaderText" Classes="lbl" Text="{Binding HeaderText}" />
       <StackPanel Spacing="6" IsVisible="{Binding HasAircraft}">
@@ -136,9 +160,36 @@
             ToolTip.ShowOnDisabled="True"
           >
             <StackPanel Spacing="6">
-              <Border x:Name="StripHost" Focusable="True" HorizontalAlignment="Left" Background="#2A2A2A" Padding="4">
+              <Border
+                x:Name="StripHost"
+                Focusable="True"
+                HorizontalAlignment="Left"
+                Background="#2A2A2A"
+                Padding="4"
+                IsVisible="{Binding !DrawsNoStrip}"
+              >
                 <vs:FlightStripControl x:Name="StripControl" DataContext="{Binding Strip}" IsAuthoring="True" />
               </Border>
+              <!-- No flight plan and no DA preset: the engine prints no strip, so none is drawn. -->
+              <!-- The size of the strip host above (the strip's 535 x 74 grid, its border and margin, the host's padding). -->
+              <Grid x:Name="NoStripBox" HorizontalAlignment="Left" Width="547" Height="85" IsVisible="{Binding DrawsNoStrip}">
+                <Rectangle Stroke="#6A6A6A" StrokeThickness="1" StrokeDashArray="4,3" />
+                <TextBlock
+                  x:Name="NoStripText"
+                  Classes="lbl"
+                  Margin="16,0"
+                  HorizontalAlignment="Center"
+                  TextAlignment="Center"
+                  TextWrapping="Wrap"
+                  Text="{x:Static vm:FlightStripEditorViewModel.NoPrintSourceText}"
+                />
+              </Grid>
+              <TextBlock
+                x:Name="PrintSourceLine"
+                Classes="lbl"
+                Text="{Binding PrintSourceText}"
+                IsVisible="{Binding PrintSourceText, Converter={x:Static ObjectConverters.IsNotNull}}"
+              />
               <TextBlock
                 x:Name="BoxErrorText"
                 Classes="err"
@@ -146,8 +197,11 @@
                 IsVisible="{Binding BoxError, Converter={x:Static ObjectConverters.IsNotNull}}"
               />
               <TextBlock
+                x:Name="FullStripHint"
                 Classes="hint"
-                Text="Blue boxes are the controller annotation boxes (8A, 8B, 10-18): type and press Enter or Tab, Escape cancels. A '?' shows as a check mark, and commas or semicolons are removed because they split commands. Printed boxes come from the flight plan; beacon, CID and times are filled in by YAAT."
+                TextWrapping="Wrap"
+                IsVisible="{Binding !DrawsNoStrip}"
+                Text="{x:Static vm:FlightStripEditorViewModel.FullStripHintText}"
               />
             </StackPanel>
           </TabItem>
@@ -163,8 +217,9 @@
                 <vs:FlightStripControl x:Name="HalfStripControl" DataContext="{Binding HalfStrip}" IsAuthoring="True" />
               </Border>
               <TextBlock x:Name="HalfStatusText" Classes="lbl" Text="{Binding HalfStatusText}" />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding CanPickBays}">
+              <!-- Wraps rather than clips: the window has no sideways scroll, so every button stays reachable when narrow. -->
+              <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6">
+                <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6" IsEnabled="{Binding CanPickBays}">
                   <TextBlock Classes="lbl" Text="Create in" IsVisible="{Binding !HasHalfStrip}" />
                   <TextBlock Classes="lbl" Text="Move to" IsVisible="{Binding HasHalfStrip}" />
                   <ComboBox x:Name="HalfBayBox" MinWidth="220" ItemsSource="{Binding MoveOptions}" SelectedItem="{Binding SelectedHalfBay}" />
@@ -193,11 +248,11 @@
                     IsVisible="{Binding !HasHalfStrip}"
                   />
                   <Button x:Name="MoveHalfButton" Content="+ Move half" Command="{Binding MoveHalfCommand}" IsVisible="{Binding HasHalfStrip}" />
-                </StackPanel>
+                </WrapPanel>
                 <Button x:Name="OffsetHalfButton" Content="+ Offset half" Command="{Binding OffsetHalfCommand}" IsVisible="{Binding HasHalfStrip}" />
                 <Button x:Name="SlideHalfButton" Content="+ Slide half" Command="{Binding SlideHalfCommand}" IsVisible="{Binding HasHalfStrip}" />
                 <Button x:Name="DeleteHalfButton" Content="+ Delete half" Command="{Binding DeleteHalfCommand}" IsVisible="{Binding HasHalfStrip}" />
-              </StackPanel>
+              </WrapPanel>
               <TextBlock
                 x:Name="HalfErrorText"
                 Classes="err"
@@ -216,14 +271,58 @@
         <ItemsControl x:Name="StepList" ItemsSource="{Binding Steps}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:FlightStripStepRowViewModel">
-              <Border Classes="step" Classes.now="{Binding IsAtViewTime}" Padding="4,2">
+              <Border Classes="step" Classes.locked="{Binding IsLocked}" Classes.now="{Binding IsAtViewTime}" Padding="4,2">
                 <StackPanel>
-                  <Grid ColumnDefinitions="80,100,*,Auto,Auto">
-                    <TextBox Classes="time" Width="70" HorizontalAlignment="Left" Text="{Binding TimeText}" ToolTip.Tip="Time after spawn" />
-                    <TextBlock Grid.Column="1" Classes="lbl" Text="{Binding KindText}" />
-                    <TextBlock Grid.Column="2" Classes="lbl" Text="{Binding ArgumentsText}" />
-                    <Button Grid.Column="3" Content="Show" Command="{Binding ShowCommand}" ToolTip.Tip="Show the strip at this step's time" />
-                    <Button Grid.Column="4" Margin="4,0,0,0" Content="Delete" Command="{Binding DeleteCommand}" />
+                  <Grid ColumnDefinitions="110,150,150,*,Auto,Auto">
+                    <TextBox
+                      Classes="time"
+                      Width="70"
+                      HorizontalAlignment="Left"
+                      Text="{Binding TimeText}"
+                      ToolTip.Tip="Time after spawn"
+                      IsVisible="{Binding CanEditTime}"
+                    />
+                    <TextBlock
+                      x:Name="LockedTimeText"
+                      Classes="lbl"
+                      Text="{Binding TimeText}"
+                      IsVisible="{Binding IsLocked}"
+                      ToolTip.Tip="When the other preset fires this command, after spawn"
+                    />
+                    <TextBlock x:Name="StepKindText" Grid.Column="1" Classes="lbl" Text="{Binding KindText}" />
+                    <TextBlock
+                      x:Name="StepConditionText"
+                      Grid.Column="2"
+                      Classes="lbl"
+                      Classes.no="{Binding IsNotThisStrip}"
+                      Text="{Binding ConditionText}"
+                      TextTrimming="CharacterEllipsis"
+                    />
+                    <!-- One text, so the meaning and a locked row's source trim together and never draw over Show. -->
+                    <TextBlock x:Name="StepArgumentsText" Grid.Column="3" Classes="lbl" TextTrimming="CharacterEllipsis">
+                      <Run Text="{Binding MeaningText}" />
+                      <Run Text=" " />
+                      <Run Classes="src" Text="{Binding SourceArrowText}" />
+                    </TextBlock>
+                    <Button Grid.Column="4" Content="Show" Command="{Binding ShowCommand}" ToolTip.Tip="Show the strip at this step's time" />
+                    <Button
+                      x:Name="DeleteStepButton"
+                      Grid.Column="5"
+                      Margin="4,0,0,0"
+                      Content="Delete"
+                      Command="{Binding DeleteCommand}"
+                      IsVisible="{Binding CanDelete}"
+                    />
+                    <Button
+                      x:Name="EditPresetLink"
+                      Grid.Column="5"
+                      Margin="4,0,0,0"
+                      Classes="link"
+                      Content="Edit in Preset Commands"
+                      Command="{Binding EditInPresetCommandsCommand}"
+                      IsVisible="{Binding IsLocked}"
+                      ToolTip.Tip="Select this preset in the Scenario Editor's Aircraft tab"
+                    />
                   </Grid>
                   <TextBlock
                     Classes="err"
@@ -235,8 +334,8 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsFullStripTab}">
-          <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding CanPickBays}">
+        <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6" IsVisible="{Binding IsFullStripTab}">
+          <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6" IsEnabled="{Binding CanPickBays}">
             <TextBlock Classes="lbl" Text="Move to" />
             <ComboBox x:Name="MoveBayBox" MinWidth="220" ItemsSource="{Binding MoveOptions}" SelectedItem="{Binding SelectedMoveBay}" />
             <TextBlock Classes="lbl" Text="rack" />
@@ -257,27 +356,28 @@
               ToolTip.Tip="Slot in the rack, 1 = top. 0 or blank appends at the bottom."
             />
             <Button x:Name="AddMoveButton" Content="+ Move" Command="{Binding AddMoveCommand}" />
-          </StackPanel>
+          </WrapPanel>
           <Button x:Name="AddOffsetButton" Content="+ Offset" Command="{Binding AddOffsetCommand}" />
           <Button x:Name="AddDeleteButton" Content="+ Delete strip" Command="{Binding AddDeleteCommand}" />
-        </StackPanel>
+        </WrapPanel>
         <TextBlock Classes="err" Text="{Binding MoveError}" IsVisible="{Binding MoveError, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock
-          x:Name="OtherStepsLine"
+          x:Name="LockedRowsHint"
           Classes="hint"
-          Text="{Binding OtherStepsText}"
-          IsVisible="{Binding OtherStepsText, Converter={x:Static ObjectConverters.IsNotNull}}"
+          Text="{x:Static vm:FlightStripEditorViewModel.LockedRowsHintText}"
+          IsVisible="{Binding HasLockedRows}"
         />
         <TextBlock Classes="head" Text="Checks" />
         <ItemsControl x:Name="CheckList" ItemsSource="{Binding Checks}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:FlightStripCheckRowViewModel">
-              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,1">
+              <!-- A star column gives the message a finite width, so a long one wraps inside the window. -->
+              <Grid ColumnDefinitions="Auto,*" Margin="0,1">
                 <Border Classes="sev" Classes.e="{Binding IsError}" Classes.w="{Binding IsWarning}" Classes.i="{Binding IsInfoOrNotChecked}">
                   <TextBlock Text="{Binding SeverityText}" />
                 </Border>
-                <TextBlock Classes="lbl" Text="{Binding Message}" TextWrapping="Wrap" />
-              </StackPanel>
+                <TextBlock Grid.Column="1" Margin="6,0,0,0" Classes="lbl" Text="{Binding Message}" TextWrapping="Wrap" />
+              </Grid>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

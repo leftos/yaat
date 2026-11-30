@@ -263,11 +263,25 @@ public static class StripPresets
                 0,
                 Box: StripBox.FromCanonical(annotate.Box),
                 Text: annotate.Text,
-                AppliesHere: owner.IsOwnStrip(annotate.StripId)
+                AppliesHere: owner.IsOwnStrip(annotate.StripId),
+                TargetKey: annotate.StripId,
+                TargetsOtherStrip: owner.IsOtherStrip(annotate.StripId)
             ),
             StripMoveCommand move => ExternalMove(move, owner),
-            StripOffsetCommand offset => new StripStep(kind, 0, AppliesHere: owner.IsOwnStrip(offset.StripId)),
-            StripDeleteCommand delete => new StripStep(kind, 0, AppliesHere: owner.IsOwnStrip(delete.StripId)),
+            StripOffsetCommand offset => new StripStep(
+                kind,
+                0,
+                AppliesHere: owner.IsOwnStrip(offset.StripId),
+                TargetKey: offset.StripId,
+                TargetsOtherStrip: owner.IsOtherStrip(offset.StripId)
+            ),
+            StripDeleteCommand delete => new StripStep(
+                kind,
+                0,
+                AppliesHere: owner.IsOwnStrip(delete.StripId),
+                TargetKey: delete.StripId,
+                TargetsOtherStrip: owner.IsOtherStrip(delete.StripId)
+            ),
             _ => ExternalHalfFields(command, kind, owner),
         };
 
@@ -287,14 +301,52 @@ public static class StripPresets
                 kind,
                 0,
                 Lines: amend.Tokens,
-                AppliesHere: (amend.FacilityId is null) && (!IsHalfStripId(amend.Tokens))
+                AppliesHere: (amend.FacilityId is null) && (!IsHalfStripId(amend.Tokens)),
+                TargetKey: HalfKey(amend.FacilityId, amend.BayName, amend.Rack, IsHalfStripId(amend.Tokens) ? amend.Tokens[0] : null)
             ),
             HalfStripMoveCommand move => ExternalHalfMove(move, owner),
-            HalfStripOffsetCommand offset => new StripStep(kind, 0, AppliesHere: (offset.FacilityId is null) && owner.IsOwnKey(offset.LookupKey)),
-            HalfStripSlideCommand slide => new StripStep(kind, 0, AppliesHere: (slide.FacilityId is null) && owner.IsOwnKey(slide.LookupKey)),
-            HalfStripDeleteCommand delete => new StripStep(kind, 0, AppliesHere: (delete.FacilityId is null) && owner.IsOwnKey(delete.Tokens)),
+            HalfStripOffsetCommand offset => new StripStep(
+                kind,
+                0,
+                AppliesHere: (offset.FacilityId is null) && owner.IsOwnKey(offset.LookupKey),
+                TargetKey: HalfKey(offset.FacilityId, offset.BayName, offset.Rack, offset.LookupKey),
+                TargetsOtherStrip: owner.IsOtherKey(offset.LookupKey)
+            ),
+            HalfStripSlideCommand slide => new StripStep(
+                kind,
+                0,
+                AppliesHere: (slide.FacilityId is null) && owner.IsOwnKey(slide.LookupKey),
+                TargetKey: HalfKey(slide.FacilityId, slide.BayName, slide.Rack, slide.LookupKey),
+                TargetsOtherStrip: owner.IsOtherKey(slide.LookupKey)
+            ),
+            HalfStripDeleteCommand delete => new StripStep(
+                kind,
+                0,
+                AppliesHere: (delete.FacilityId is null) && owner.IsOwnKey(delete.Tokens),
+                TargetKey: HalfKey(
+                    delete.FacilityId,
+                    delete.BayName,
+                    delete.Rack,
+                    (delete.Tokens.Count > 0) ? string.Join(' ', delete.Tokens) : null
+                ),
+                TargetsOtherStrip: owner.IsOtherKey((delete.Tokens.Count == 1) ? delete.Tokens[0] : null)
+            ),
             _ => new StripStep(kind, 0),
         };
+
+    /// <summary>
+    /// The half-strip an external command names, as typed: its source bay (<c>FAC/Bay[/rack]</c>) and its key (a callsign
+    /// or an <c>HSTRIP_</c> id), joined by a space; null when it names neither.
+    /// </summary>
+    private static string? HalfKey(string? facilityId, string? bayName, int? rack, string? key)
+    {
+        string? scope =
+            (facilityId is null)
+                ? null
+                : $"{facilityId}/{bayName}" + ((rack is { } index) ? string.Create(CultureInfo.InvariantCulture, $"/{index + 1}") : "");
+        string joined = string.Join(' ', new[] { scope, key }.Where(p => p is not null));
+        return (joined.Length == 0) ? null : joined;
+    }
 
     /// <summary>True when the first token is an <c>HSTRIP_</c> half-strip id.</summary>
     private static bool IsHalfStripId(IReadOnlyList<string> tokens) =>
@@ -312,7 +364,7 @@ public static class StripPresets
         }
 
         StripStep fields = ExternalBayStep(StripStepKind.Move, tokens) ?? new StripStep(StripStepKind.Move, 0);
-        return fields with { AppliesHere = owner.IsOwnStrip(stripId) };
+        return fields with { AppliesHere = owner.IsOwnStrip(stripId), TargetKey = stripId, TargetsOtherStrip = owner.IsOtherStrip(stripId) };
     }
 
     /// <summary>An HSM's destination, unkeyed or keyed by this aircraft's callsign (<c>HSM SWA1 OAK/Local/1</c>).</summary>
@@ -323,9 +375,16 @@ public static class StripPresets
             return unkeyed with { AppliesHere = true };
         }
 
-        bool keyed = (move.Tokens.Count >= 2) && owner.IsOwnKey(move.Tokens[0]);
+        string? key = (move.Tokens.Count >= 2) ? move.Tokens[0] : null;
+        bool keyed = (key is not null) && owner.IsOwnKey(key);
         StripStep? fields = keyed ? ExternalBayStep(StripStepKind.HalfMove, [.. move.Tokens.Skip(1)]) : null;
-        return fields is null ? new StripStep(StripStepKind.HalfMove, 0) : fields with { AppliesHere = true };
+        return fields is null
+            ? new StripStep(StripStepKind.HalfMove, 0, TargetKey: key, TargetsOtherStrip: owner.IsOtherKey(key))
+            : fields with
+            {
+                AppliesHere = true,
+                TargetKey = key,
+            };
     }
 
     /// <summary>
@@ -514,8 +573,16 @@ public static class StripPresets
         // A full-strip command's id, or the departure strip for the bare form, names this aircraft's strip.
         public bool IsOwnStrip(string? stripId) => string.Equals(stripId ?? DepartureStripId, OwnStripId, StringComparison.OrdinalIgnoreCase);
 
+        // A full-strip command's id names a strip, and not this aircraft's; the bare form names none.
+        public bool IsOtherStrip(string? stripId) => (stripId is not null) && (!IsOwnStrip(stripId));
+
         // A half-strip lookup key is absent or this aircraft's callsign.
         public bool IsOwnKey(string? key) => (key is null) || string.Equals(key, Callsign, StringComparison.OrdinalIgnoreCase);
+
+        // A half-strip lookup key provably names another strip: a callsign not this aircraft's. An HSTRIP_ id cannot be
+        // told to be another strip, so it never is.
+        public bool IsOtherKey(string? key) =>
+            (key is not null) && (!IsOwnKey(key)) && (!key.StartsWith(StripMutations.HalfStripIdPrefix, StringComparison.OrdinalIgnoreCase));
 
         // An HSD's tokens are none or this aircraft's callsign alone.
         public bool IsOwnKey(IReadOnlyList<string> tokens) => (tokens.Count == 0) || ((tokens.Count == 1) && IsOwnKey(tokens[0]));
@@ -524,7 +591,8 @@ public static class StripPresets
     /// <summary>
     /// The time and condition of each strip command as the preset queue reaches it: WAIT seconds add up; a block's own
     /// condition, a distance wait (WAITD) or an earlier block holding a condition or a command that must complete makes the
-    /// time only the earliest, and each such gate is named once, in order, with the WAIT seconds after the last one.
+    /// time only the earliest, and each such gate is named once, in order, with the WAIT seconds before the first gate
+    /// ("after WAIT 5") and after the last one ("then 5s"); a command behind WAITs alone reads "after WAIT {seconds}".
     /// </summary>
     private sealed class ExternalTiming
     {
@@ -584,12 +652,21 @@ public static class StripPresets
 
             if (parts.Count == 0)
             {
-                return null;
+                return (_seconds > 0) ? WaitText(_seconds) : null;
+            }
+
+            // The WAIT seconds before the last gate come first, as the queue reaches them.
+            double before = _seconds - _secondsAfterGate;
+            if (before > 0)
+            {
+                parts.Insert(0, WaitText(before));
             }
 
             string text = string.Join(", ", parts);
             return (_secondsAfterGate > 0) ? string.Create(CultureInfo.InvariantCulture, $"{text}, then {Math.Ceiling(_secondsAfterGate)}s") : text;
         }
+
+        private static string WaitText(double seconds) => string.Create(CultureInfo.InvariantCulture, $"after WAIT {seconds:0.##}");
 
         private void AddGate(string gate)
         {

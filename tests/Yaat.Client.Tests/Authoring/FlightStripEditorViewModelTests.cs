@@ -133,7 +133,7 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
 
         Assert.Equal("RW30", strips.Strip.Annotation10);
         Assert.Equal("", strips.Strip.Annotation11);
-        Assert.Equal("Box 10: RW30", Assert.Single(strips.Steps).ArgumentsText);
+        Assert.Equal("Box 10: RW30", Assert.Single(strips.Steps).MeaningText);
     }
 
     [Fact]
@@ -363,8 +363,8 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
         Assert.Equal("In OAK / Local 1, rack 2", strips.HalfStatusText);
         Assert.Equal((Target, "RWY 30"), (strips.HalfStrip.HalfCell0, strips.HalfStrip.HalfCell1));
         FlightStripStepRowViewModel row = Assert.Single(strips.Steps);
-        Assert.Equal(("Half create", "OAK / LOCAL 1, rack 2: RWY 30 \\ IFR"), (row.KindText, row.ArgumentsText));
-        Assert.Null(strips.OtherStepsText);
+        Assert.Equal(("Half create", "OAK / LOCAL 1, rack 2: RWY 30 \\ IFR"), (row.KindText, row.MeaningText));
+        Assert.False(strips.HasLockedRows);
     }
 
     [Fact]
@@ -391,7 +391,7 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
         PresetCommand updated = Assert.Single(Presets(editor), p => p.Command.StartsWith("HSA", StringComparison.Ordinal));
         Assert.Equal((amend.Id, "HSA RWY 28R\\VFR\\HOLD"), (updated.Id, updated.Command));
         Assert.Equal("Half amend", strips.Steps[1].KindText);
-        Assert.Equal("RWY 28R \\ VFR \\ HOLD", strips.Steps[1].ArgumentsText);
+        Assert.Equal("RWY 28R \\ VFR \\ HOLD", strips.Steps[1].MeaningText);
     }
 
     [Fact]
@@ -436,7 +436,7 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
         Assert.False(strips.HasHalfStrip);
         Assert.Equal(FlightStripEditorViewModel.NoHalfStripText, strips.HalfStatusText);
         Assert.Equal(["Half create", "Half move", "Half offset", "Half slide", "Half delete"], strips.Steps.Select(s => s.KindText));
-        Assert.Null(strips.OtherStepsText);
+        Assert.False(strips.HasLockedRows);
     }
 
     [Fact]
@@ -603,6 +603,201 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
         (_, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn(OakId);
         Assert.NotNull(editor.General!.CheckedArtccConfig);
         return editor;
+    }
+
+    // Two owned steps and three strip commands in other presets, as the C4b mock draws them: a WAIT, a condition and a
+    // half-strip delete keyed by another aircraft. The aircraft spawns after a delay, so the WAIT 5 payload of a preset at
+    // 0:42 fires in the wait's last counted second, 0:46.
+    private static readonly (string Id, string Command, int Time)[] MockPresets =
+    [
+        ("P-OWNED-AN", "AN 10 RV", 0),
+        ("P-WAIT", "WAIT 5 AN 10 X", 42),
+        ("P-SUNOL", "AT SUNOL AN 11 Y", 42),
+        ("P-OTHER", "HSD OTHER1", 60),
+        ("P-OWNED-MOVE", "STRIP OAK/Local 1/1", 90),
+    ];
+
+    [Fact]
+    public async Task LockedRows_AreListedAmongTheOwnedOnes_WithTheirTimeKindConditionAndSource()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync(MockPresets);
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = Open(editor);
+
+        Assert.Equal(
+            [
+                ("0:00", "Annotate", "", "Box 10: RV", "", false),
+                ("at or after 0:42", "Locked \u00b7 Annotate", "at SUNOL", "Box 11: Y", "\u2190 AT SUNOL AN 11 Y", true),
+                ("0:46", "Locked \u00b7 Annotate", "after WAIT 5", "Box 10: X", "\u2190 WAIT 5 AN 10 X", true),
+                ("1:00", "Locked \u00b7 Half delete", "not this strip (OTHER1)", "OTHER1", "\u2190 HSD OTHER1", true),
+                ("1:30", "Move", "", "OAK / LOCAL 1, rack 1", "", false),
+            ],
+            strips.Steps.Select(s => (s.TimeText, s.KindText, s.ConditionText, s.MeaningText, s.SourceArrowText, s.IsLocked))
+        );
+        Assert.True(strips.HasLockedRows);
+
+        strips.Steps[2].ShowCommand.Execute(null);
+
+        Assert.Equal(46, strips.ViewTime);
+        Assert.Equal("X", strips.Strip.Annotation10);
+        Assert.True(strips.Steps[2].IsAtViewTime);
+    }
+
+    [Fact]
+    public async Task ALockedRow_HasNoDeleteAndNoEditableTime_AndWritesNothing()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync(MockPresets);
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = Open(editor);
+        FlightStripStepRowViewModel locked = strips.Steps.Single(s => s.SourceArrowText.EndsWith("WAIT 5 AN 10 X", StringComparison.Ordinal));
+
+        Assert.False(locked.CanDelete);
+        Assert.False(locked.CanEditTime);
+        Assert.False(locked.DeleteCommand.CanExecute(null));
+        locked.CommitTime("2:00");
+        locked.DeleteCommand.Execute(null);
+
+        Assert.False(editor.Session!.IsDirty);
+        Assert.Contains(Presets(editor), p => (p.Id == "P-WAIT") && (p.Command == "WAIT 5 AN 10 X") && (p.TimeOffset == 42));
+        FlightStripStepRowViewModel owned = strips.Steps[0];
+        Assert.True(owned.CanDelete && owned.CanEditTime);
+    }
+
+    [Fact]
+    public async Task ABoxCommit_OverALockedRowsText_WritesAnOwnedStep_AndLeavesTheOtherPresetAlone()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync(MockPresets);
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = Open(editor);
+        Assert.True(strips.CommitViewTime("0:46"));
+
+        strips.CommitBox("1", "Z");
+
+        Assert.Contains(Presets(editor), p => (p.Command == "AN 10 Z") && (p.TimeOffset == 46));
+        Assert.Contains(Presets(editor), p => (p.Id == "P-WAIT") && (p.Command == "WAIT 5 AN 10 X"));
+        editor.UndoCommand.Execute(null);
+        Assert.DoesNotContain(Presets(editor), p => p.Command == "AN 10 Z");
+        Assert.Contains(Presets(editor), p => (p.Id == "P-WAIT") && (p.Command == "WAIT 5 AN 10 X"));
+    }
+
+    [Fact]
+    public async Task EditInPresetCommands_SelectsThatPresetInTheAircraftTab()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync(MockPresets);
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = Open(editor);
+        ScenarioPresetRowViewModel? revealed = null;
+        editor.PresetRevealRequested += (_, row) => revealed = row;
+
+        strips.Steps.Single(s => s.SourceArrowText.EndsWith("HSD OTHER1", StringComparison.Ordinal)).EditInPresetCommandsCommand.Execute(null);
+
+        ScenarioPresetRowViewModel selected = Assert.Single(editor.Aircraft!.Presets, p => p.IsSelected);
+        Assert.Equal("P-OTHER", selected.Id);
+        Assert.Same(selected, revealed);
+        Assert.False(editor.Session!.IsDirty);
+    }
+
+    [Fact]
+    public async Task PrintSourceLine_NamesTheFlightPlan()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync();
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = Open(editor);
+
+        Assert.Equal("Printed from the flight plan", strips.PrintSourceText);
+        Assert.False(strips.DrawsNoStrip);
+    }
+
+    [Fact]
+    public async Task PrintSourceLine_NamesTheDaPreset_AndTheStripIsTheDasFill()
+    {
+        ScenarioEditorViewModel editor = await OpenOakPlanlessAsync(("P-DA", "DA C172 045", 30));
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = Open(editor);
+
+        Assert.Equal("No flight plan: printed from the DA preset at T+0:30", strips.PrintSourceText);
+        Assert.False(strips.DrawsNoStrip);
+        Assert.True(strips.CommitViewTime("0:30"));
+        Assert.Equal("In the departure printer", strips.LocationText);
+    }
+
+    [Fact]
+    public async Task NoFlightPlanAndNoDaPreset_DrawsNoStrip_OnlyThePlaceholderLine()
+    {
+        ScenarioEditorViewModel editor = await OpenOakPlanlessAsync();
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = Open(editor);
+
+        Assert.True(strips.DrawsNoStrip);
+        Assert.Null(strips.PrintSourceText);
+    }
+
+    // A locked row's condition column: "not this strip ({key})" only for a command that provably names another strip,
+    // then its condition and its wait, joined by ", ".
+    [Theory]
+    [InlineData("HSD OTHER1", "not this strip (OTHER1)")]
+    [InlineData("HSO OAK/LOCAL/2 OTHER1", "not this strip (OAK/LOCAL/2 OTHER1)")]
+    [InlineData("AN STRIP_X 10 Y", "not this strip (STRIP_X)")]
+    [InlineData("HSO OAK/LOCAL/1 SWA1822", "")]
+    [InlineData("HSS OAK/LOCAL/1 SWA1822", "")]
+    [InlineData("HSD OAK/LOCAL/1 SWA1822", "")]
+    [InlineData("HSM SWA1822 NOWHERE", "")]
+    [InlineData("AN STRIP_SWA1822 10 X", "")]
+    [InlineData("AT SUNOL HSD OTHER1", "not this strip (OTHER1), at SUNOL")]
+    [InlineData("WAIT 5; AT SUNOL AN 11 Y", "after WAIT 5, at SUNOL")]
+    public async Task ALockedRowsCondition_SaysNotThisStripOnlyForAnotherStrip_AndJoinsItsConditionAndWait(string command, string condition)
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync(("P-EXT", command, 60));
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = Open(editor);
+
+        FlightStripStepRowViewModel locked = Assert.Single(strips.Steps, s => s.IsLocked);
+        Assert.Equal((condition, condition.StartsWith("not this strip", StringComparison.Ordinal)), (locked.ConditionText, locked.IsNotThisStrip));
+    }
+
+    [Fact]
+    public async Task ALockedRowThatTargetsThisStripButCannotBePreviewed_DoesNotSayNotThisStrip()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync(("P-EXT", "HSC OAK/Local 1/1 A\\B\\C\\D\\E\\F", 60));
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = Open(editor);
+
+        FlightStripStepRowViewModel locked = Assert.Single(strips.Steps, s => s.IsLocked);
+        Assert.Equal(("", false), (locked.ConditionText, locked.IsNotThisStrip));
+        Assert.Equal("Half create", locked.KindText.Replace("Locked \u00b7 ", "", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AnExternalCommandOfAnotherKind_IsNotATimelineRow_AndShowsNoLockedRowsHint()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync(("P-SCAN", "SCAN NCT/NCT/1", 60));
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = Open(editor);
+
+        Assert.DoesNotContain(strips.Steps, s => s.IsLocked);
+        Assert.False(strips.HasLockedRows);
+    }
+
+    private async Task<ScenarioEditorViewModel> OpenOakPlanlessAsync(params (string Id, string Command, int Time)[] targetPresets)
+    {
+        string json = WithoutFlightPlan(WithPresets(File.ReadAllText(SimTestData("issue153-s2-oak-5-2-scenario.json")), targetPresets));
+        _fx.Store.CreateLocalScenario(ScenarioEditorFixture.Zoa, json, OakId);
+        (_, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn(OakId);
+        Assert.NotNull(editor.General!.CheckedArtccConfig);
+        return editor;
+    }
+
+    // The scenario with the target aircraft's flight plan removed.
+    private static string WithoutFlightPlan(string json)
+    {
+        JsonNode root = JsonNode.Parse(json) ?? throw new InvalidOperationException("The scenario is not JSON.");
+        JsonObject target =
+            (root["aircraft"]?.AsArray() ?? throw new InvalidOperationException("No aircraft."))
+                .Single(a => (string?)a?["aircraftId"] == Target)
+                ?.AsObject()
+            ?? throw new InvalidOperationException("No target aircraft.");
+        target.Remove("flightplan");
+        return root.ToJsonString();
     }
 
     private FlightStripEditorViewModel Open(ScenarioEditorViewModel editor)

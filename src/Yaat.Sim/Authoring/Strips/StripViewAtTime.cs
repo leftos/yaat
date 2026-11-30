@@ -170,7 +170,11 @@ public static class StripViewAtTime
     /// <summary>When a step fires: an external step's derived time, an owned step's time offset.</summary>
     /// <param name="step">The step.</param>
     /// <returns>Seconds after spawn.</returns>
-    internal static int FiringTime(StripStep step) => step.DerivedTimeSeconds ?? step.TimeOffsetSeconds;
+    public static int FiringTime(StripStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        return step.DerivedTimeSeconds ?? step.TimeOffsetSeconds;
+    }
 
     // The strip as the fold moves it.
     private sealed class State
