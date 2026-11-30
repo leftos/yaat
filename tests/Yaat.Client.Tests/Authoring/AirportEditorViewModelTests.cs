@@ -1328,6 +1328,164 @@ public sealed class AirportEditorViewModelTests : IDisposable
         Assert.Contains("boom", issue.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ShowGraph_IsOffOnOpen_AndStaysAsSetAcrossAnOpen()
+    {
+        var seams = new ValidationSeams();
+        using AirportEditorViewModel vm = EditorWith(seams);
+        Assert.False(vm.ShowGraph);
+
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+
+        Assert.False(vm.ShowGraph);
+
+        vm.ShowGraph = true;
+        await vm.OpenFilePathAsync(_folder.WriteFile(Path.Combine("other", "oak.geojson"), AirportEditorTestFolder.OakText));
+
+        Assert.True(vm.ShowGraph);
+    }
+
+    [Fact]
+    public async Task IssueCountText_CountsTheLiveIssues()
+    {
+        var seams = new ValidationSeams { Answer = (target, _) => Task.FromResult(RealOutcome(target)) };
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        Assert.Equal(0, vm.IssueCount);
+        Assert.Equal("No issues", vm.IssueCountText);
+
+        // A stand dragged well clear of the field reaches no taxiway.
+        vm.MoveFeature(FirstOfType(vm.Document!, "parking"), new MapPosition(-122.0, 37.9));
+        seams.Gates[0].Elapse();
+        await vm.ValidationLoad;
+
+        Assert.Equal(1, vm.IssueCount);
+        Assert.Equal("1 issue", vm.IssueCountText);
+        AirportEditorIssueRow row = Assert.Single(vm.Issues);
+        Assert.Equal(AirportEditorIssueSeverity.Error, row.Severity);
+        Assert.NotNull(row.Position);
+    }
+
+    [Fact]
+    public async Task IsValidating_TrueWhileARunIsPending_FalseAfterItPublishes()
+    {
+        var seams = new ValidationSeams();
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        Assert.False(vm.IsValidating);
+        var raised = new List<string?>();
+        vm.PropertyChanged += (_, args) => raised.Add(args.PropertyName);
+        var held = new TaskCompletionSource<AirportEditorValidationOutcome>();
+        seams.Answer = (_, _) => held.Task;
+
+        vm.AddFeature("taxiway", Line);
+
+        Assert.True(vm.IsValidating);
+        Assert.Contains(nameof(AirportEditorViewModel.IsValidating), raised);
+
+        seams.Gates[0].Elapse();
+
+        Assert.True(vm.IsValidating);
+
+        held.SetResult(new AirportEditorValidationOutcome(seams.Result, null));
+        await vm.ValidationLoad;
+
+        Assert.False(vm.IsValidating);
+    }
+
+    [Fact]
+    public async Task ParseFailure_NoLayout_ParseFailedTrue_IssuesHoldTheParseError()
+    {
+        var failure = new AirportMapValidationResult(null, [new AirportMapIssue("parse-failure", "the airport map could not be parsed: boom", null)]);
+        var seams = new ValidationSeams { Answer = (_, _) => Task.FromResult(new AirportEditorValidationOutcome(failure, null)) };
+        using AirportEditorViewModel vm = EditorWith(seams);
+        Assert.False(vm.ParseFailed);
+
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+
+        Assert.True(vm.ParseFailed);
+        Assert.Null(vm.Validation!.Layout);
+        AirportEditorIssueRow row = Assert.Single(vm.Issues);
+        Assert.Equal("the airport map could not be parsed: boom", row.Text);
+        Assert.Equal(AirportEditorIssueSeverity.Error, row.Severity);
+        Assert.Equal("1 issue", vm.IssueCountText);
+    }
+
+    [Fact]
+    public async Task CenterOnIssue_CentresOnTheIssuePosition()
+    {
+        var at = new LatLon(37.71, -122.21);
+        var result = new AirportMapValidationResult(null, [new AirportMapIssue("orphan-node", "Node #7 has no edges.", null) { Position = at }]);
+        var seams = new ValidationSeams { Answer = (_, _) => Task.FromResult(new AirportEditorValidationOutcome(result, null)) };
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        var zooms = new List<LatLon>();
+        vm.CenterOnRequested += (_, point) => zooms.Add(point);
+
+        vm.CenterOnIssueCommand.Execute(Assert.Single(vm.Issues));
+
+        Assert.Equal([at], zooms);
+    }
+
+    [Fact]
+    public async Task OneAtATime_ANewRunWaitsForTheRunningParse_AndOnlyTheNewestPendingRuns()
+    {
+        var seams = new ValidationSeams();
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        var parses = new ParseGate(seams.Result);
+        seams.Answer = parses.Answer;
+
+        vm.AddFeature("taxiway", Line);
+        AirportMapDocument first = vm.Document!;
+        seams.Gates[0].Elapse();
+        await parses.Entered(0);
+        vm.AddFeature("runway", Line);
+        seams.Gates[1].Elapse();
+        vm.AddFeature("parking", Point);
+        AirportMapDocument third = vm.Document!;
+        seams.Gates[2].Elapse();
+
+        // The first parse still runs: neither later run has started its own.
+        Assert.Equal(2, seams.Runs.Count);
+        Assert.True(seams.Gates[1].Token.IsCancellationRequested);
+
+        parses.Release(0);
+        await parses.Entered(1);
+        parses.Release(1);
+        await vm.ValidationLoad;
+
+        Assert.Equal(1, parses.MostInside);
+        Assert.Equal(3, seams.Runs.Count);
+        Assert.Same(first, seams.Runs[1].Document);
+        Assert.Same(third, seams.Runs[2].Document);
+        Assert.Same(third, vm.ValidatedDocument);
+    }
+
+    [Fact]
+    public async Task Open_ClearsThePreviousValidation_BeforeHandlersRun()
+    {
+        var seams = new ValidationSeams();
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        Assert.NotNull(vm.Validation);
+        var seen = new List<(AirportMapValidationResult? Validation, AirportMapDocument? Validated, int Issues)>();
+        vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(AirportEditorViewModel.Document))
+            {
+                seen.Add((vm.Validation, vm.ValidatedDocument, vm.IssueCount));
+            }
+        };
+
+        await vm.OpenFilePathAsync(_folder.WriteFile(Path.Combine("other", "oak.geojson"), AirportEditorTestFolder.OakText));
+
+        (AirportMapValidationResult? validation, AirportMapDocument? validated, int issues) = Assert.Single(seen);
+        Assert.Null(validation);
+        Assert.Null(validated);
+        Assert.Equal(0, issues);
+    }
+
     private AirportEditorViewModel EditorWith(ValidationSeams seams) =>
         new(_folder.Loader(), new FakeAirportEditorPrompts(), NoAirportImagery.Instance, null)
         {
@@ -1410,6 +1568,74 @@ internal sealed class ValidationSeams
         }
 
         return Answer?.Invoke(target, ct) ?? Task.FromResult(new AirportEditorValidationOutcome(Result, null));
+    }
+}
+
+/// <summary>
+/// Holds each validation parse until the test releases it, signals when each one starts, and counts how many run at once.
+/// </summary>
+internal sealed class ParseGate(AirportMapValidationResult result)
+{
+    private readonly Lock _lock = new();
+    private readonly List<TaskCompletionSource> _entered = [];
+    private readonly List<TaskCompletionSource> _releases = [];
+    private int _started;
+    private int _inside;
+
+    /// <summary>Gets the most parses that ran at once.</summary>
+    public int MostInside { get; private set; }
+
+    public async Task<AirportEditorValidationOutcome> Answer(AirportEditorValidationTarget target, CancellationToken ct)
+    {
+        _ = target;
+        _ = ct;
+        TaskCompletionSource release;
+        lock (_lock)
+        {
+            _inside++;
+            MostInside = Math.Max(MostInside, _inside);
+            int index = _started++;
+            release = Slot(_releases, index);
+            Slot(_entered, index).TrySetResult();
+        }
+
+        await release.Task;
+        lock (_lock)
+        {
+            _inside--;
+        }
+
+        return new AirportEditorValidationOutcome(result, null);
+    }
+
+    /// <summary>Completes once the parse with this place in start order has started.</summary>
+    public Task Entered(int index)
+    {
+        lock (_lock)
+        {
+            return Slot(_entered, index).Task;
+        }
+    }
+
+    public void Release(int index)
+    {
+        TaskCompletionSource release;
+        lock (_lock)
+        {
+            release = Slot(_releases, index);
+        }
+
+        release.TrySetResult();
+    }
+
+    private static TaskCompletionSource Slot(List<TaskCompletionSource> slots, int index)
+    {
+        while (slots.Count <= index)
+        {
+            slots.Add(new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+        }
+
+        return slots[index];
     }
 }
 

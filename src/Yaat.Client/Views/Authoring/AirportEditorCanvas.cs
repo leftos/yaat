@@ -11,6 +11,7 @@ using Yaat.Client.Services;
 using Yaat.Client.Services.Imagery;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Client.Views.Map;
+using Yaat.Sim;
 using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Authoring.Imagery;
 using Yaat.Sim.Data;
@@ -61,6 +62,7 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
     private IReadOnlyDictionary<string, MovementAreaMark> _taxiwayMarks = AirportEditorRenderSnapshot.NoMarks;
     private IReadOnlyDictionary<string, int> _areaStands = AirportEditorRenderSnapshot.NoAreaStands;
     private IReadOnlyList<AirportEditorAreaLegendRow> _areaLegend = AirportEditorRenderSnapshot.NoAreaLegend;
+    private AirportEditorGraphOverlay? _graphOverlay;
 
     // Where the pointer last moved over the canvas, or null once it has left.
     private Point? _pointerAt;
@@ -251,6 +253,22 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
     }
 
     /// <summary>
+    /// Gets or sets the ground graph drawn over the map, or null while the Graph toggle is off; set on the UI thread.
+    /// </summary>
+    internal AirportEditorGraphOverlay? GraphOverlay
+    {
+        get => _graphOverlay;
+        set
+        {
+            if (!ReferenceEquals(_graphOverlay, value))
+            {
+                _graphOverlay = value;
+                MarkDirty();
+            }
+        }
+    }
+
+    /// <summary>
     /// Gets or sets the area the Gate area section shows, or null when it shows none: a Ctrl+click on a stand toggles it in
     /// that area only while one is shown, and otherwise selects as a plain click. Set on the UI thread.
     /// </summary>
@@ -371,6 +389,16 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
             Viewport.CenterLon = (box.MinLon + box.MaxLon) / 2;
         }
 
+        OnViewportChanged();
+        MarkDirty();
+    }
+
+    /// <summary>Centres the view on a position, keeping the zoom, as <see cref="ZoomToFeature"/> does for a point.</summary>
+    /// <param name="at">The position.</param>
+    public void CenterOn(LatLon at)
+    {
+        Viewport.CenterLat = at.Lat;
+        Viewport.CenterLon = at.Lon;
         OnViewportChanged();
         MarkDirty();
     }
@@ -632,6 +660,7 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
             TaxiwayMarks = _taxiwayMarks,
             AreaStands = _areaStands,
             AreaLegend = _areaLegend,
+            GraphOverlay = _graphOverlay,
         };
     }
 

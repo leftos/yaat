@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -54,6 +55,13 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     private string? _imageryArtccId;
     private AirportMapValidationResult? _validation;
     private AirportMapDocument? _validatedDocument;
+
+    // The newest validation run; it alone ends IsValidating, so a run a newer edit cancelled leaves it set.
+    private CancellationTokenSource? _latestValidation;
+
+    // One parse runs at a time: a parse that has started cannot be stopped, so the next run waits for it to finish.
+    private readonly Lock _parseGate = new();
+    private Task _parseInFlight = Task.CompletedTask;
 
     // True while an open sets the map, so the set starts no debounced validation of its own: the open starts one once the
     // map's airport is known, and waits for it.
@@ -147,6 +155,35 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     /// result: it stays the earlier document while a newer one's run is pending.
     /// </summary>
     public AirportMapDocument? ValidatedDocument => _validatedDocument;
+
+    /// <summary>Whether the ground graph overlay and the issues panel are shown; off on construction, kept across opens.</summary>
+    [ObservableProperty]
+    private bool _showGraph;
+
+    /// <summary>Whether a validation run is pending: from the edit or open that started it until it publishes or is dropped.</summary>
+    [ObservableProperty]
+    private bool _isValidating;
+
+    /// <summary>Gets the latest validation's issues, one row each, and a row for each unreachable stand no issue names.</summary>
+    public ObservableCollection<AirportEditorIssueRow> Issues { get; } = [];
+
+    /// <summary>Gets how many rows <see cref="Issues"/> holds.</summary>
+    public int IssueCount => Issues.Count;
+
+    /// <summary>Gets a value indicating whether there is any issue, which turns the status bar's count amber.</summary>
+    public bool HasIssues => IssueCount > 0;
+
+    /// <summary>Gets the status bar's issue count: "No issues", "1 issue" or "{n} issues".</summary>
+    public string IssueCountText => AirportEditorIssueRows.CountText(IssueCount);
+
+    /// <summary>Gets the issues panel's header, "Issues ({n})".</summary>
+    public string IssuesHeaderText => string.Create(CultureInfo.InvariantCulture, $"Issues ({IssueCount})");
+
+    /// <summary>Gets a value indicating whether the latest validation found no layout: the map did not parse.</summary>
+    public bool ParseFailed => (_validation is not null) && (_validation.Layout is null);
+
+    /// <summary>Raised when an issue row asks the map to centre on its position.</summary>
+    public event EventHandler<LatLon>? CenterOnRequested;
 
     /// <summary>The open map, or null before the first successful open: one immutable value, replaced whole.</summary>
     [ObservableProperty]
@@ -981,11 +1018,15 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         _validationCts = null;
         if ((_disposed) || (Document is not { } document))
         {
+            _latestValidation = null;
+            IsValidating = false;
             return;
         }
 
         var cts = new CancellationTokenSource();
         _validationCts = cts;
+        _latestValidation = cts;
+        IsValidating = true;
         string? airport = AirportId;
         string layoutId = string.IsNullOrWhiteSpace(airport) ? MapLayoutId : airport.ToLowerInvariant();
         var target = new AirportEditorValidationTarget(document, layoutId, airport);
@@ -994,36 +1035,166 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
 
     private async Task RunValidationAsync(AirportEditorValidationTarget target, CancellationTokenSource cts, bool debounce)
     {
-        if ((debounce) && (!await WaitsForTheRunOfEditsAsync(cts)))
-        {
-            return;
-        }
-
-        AirportEditorValidationOutcome outcome;
         try
         {
-            outcome = await (ValidationWork ?? ParseOffThread)(target, cts.Token);
-        }
-        catch (OperationCanceledException) when (cts.IsCancellationRequested)
-        {
-            return;
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            outcome = FailedOutcome(target, ex);
+            if ((debounce) && (!await WaitsForTheRunOfEditsAsync(cts)))
+            {
+                return;
+            }
+
+            if ((await ParseInTurnAsync(target, cts) is { } outcome) && (IsCurrent(target, cts)))
+            {
+                PublishSafely(target, outcome);
+            }
         }
         finally
         {
             // Not disposed: a later Cancel on a disposed source would throw.
             Interlocked.CompareExchange(ref _validationCts, null, cts);
+            EndRun(cts);
         }
+    }
 
-        if (!IsCurrent(target, cts))
+    // The run's outcome, or null when a newer edit cancelled it before or during its parse.
+    private async Task<AirportEditorValidationOutcome?> ParseInTurnAsync(AirportEditorValidationTarget target, CancellationTokenSource cts)
+    {
+        if (await StartParseInTurnAsync(target, cts) is not { } parse)
         {
-            return;
+            return null;
         }
 
-        PublishSafely(target, outcome);
+        try
+        {
+            return await parse;
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return FailedOutcome(target, ex);
+        }
+    }
+
+    // Waits for the parse in flight, then starts this run's own unless a newer edit cancelled it meanwhile: of the runs
+    // that waited, only the newest is still uncancelled, so only it parses next.
+    private async Task<Task<AirportEditorValidationOutcome>?> StartParseInTurnAsync(AirportEditorValidationTarget target, CancellationTokenSource cts)
+    {
+        while (true)
+        {
+            (TaskCompletionSource? slot, Task running) = TakeParseSlot(cts);
+            if (slot is not null)
+            {
+                return StartParseInSlot(target, slot, cts.Token);
+            }
+
+            if ((cts.IsCancellationRequested) || (!await FinishesAsync(running, cts)))
+            {
+                return null;
+            }
+        }
+    }
+
+    // Under the gate only the slot is taken: a placeholder becomes the parse in flight, and the work starts outside the gate.
+    // A cancelled run takes nothing; while a parse runs, the caller gets it to wait on.
+    private (TaskCompletionSource? Slot, Task Running) TakeParseSlot(CancellationTokenSource cts)
+    {
+        lock (_parseGate)
+        {
+            if (cts.IsCancellationRequested)
+            {
+                return (null, Task.CompletedTask);
+            }
+
+            if (!_parseInFlight.IsCompleted)
+            {
+                return (null, _parseInFlight);
+            }
+
+            var slot = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _parseInFlight = slot.Task;
+            return (slot, slot.Task);
+        }
+    }
+
+    // The slot is released however the work ends: done, cancelled or thrown (a synchronous throw is a faulted task).
+    private Task<AirportEditorValidationOutcome> StartParseInSlot(
+        AirportEditorValidationTarget target,
+        TaskCompletionSource slot,
+        CancellationToken ct
+    )
+    {
+        Task<AirportEditorValidationOutcome> parse = StartParse(target, ct);
+        _ = parse.ContinueWith(_ => slot.TrySetResult(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        return parse;
+    }
+
+    private Task<AirportEditorValidationOutcome> StartParse(AirportEditorValidationTarget target, CancellationToken ct)
+    {
+        try
+        {
+            return (ValidationWork ?? ParseOffThread)(target, ct);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return Task.FromException<AirportEditorValidationOutcome>(ex);
+        }
+    }
+
+    // True once the parse in flight has ended, however it ended; false when this run was cancelled while waiting.
+    private static async Task<bool> FinishesAsync(Task running, CancellationTokenSource cts)
+    {
+        try
+        {
+            Task ended = running.ContinueWith(
+                static _ => { },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default
+            );
+            await ended.WaitAsync(cts.Token);
+            return true;
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    // The newest run ending, published or dropped, ends the pending state; an older run's end leaves the newer one pending.
+    private void EndRun(CancellationTokenSource cts)
+    {
+        if (ReferenceEquals(_latestValidation, cts))
+        {
+            _latestValidation = null;
+            IsValidating = false;
+        }
+    }
+
+    [RelayCommand]
+    private void CenterOnIssue(AirportEditorIssueRow? row)
+    {
+        if (row?.Position is { } at)
+        {
+            CenterOnRequested?.Invoke(this, at);
+        }
+    }
+
+    // The rows follow the published result; the count, its text and the parse state with them.
+    private void RefreshIssues()
+    {
+        Issues.Clear();
+        foreach (AirportEditorIssueRow row in AirportEditorIssueRows.Build(_validation))
+        {
+            Issues.Add(row);
+        }
+
+        OnPropertyChanged(nameof(IssueCount));
+        OnPropertyChanged(nameof(HasIssues));
+        OnPropertyChanged(nameof(IssueCountText));
+        OnPropertyChanged(nameof(IssuesHeaderText));
+        OnPropertyChanged(nameof(ParseFailed));
     }
 
     // Whether the run's result is the one to publish: not cancelled, the editor alive, and its document still the open one.
@@ -1065,6 +1236,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         _classifiedLayout = outcome.Validation.Layout;
         _classification = outcome.Classification;
         _validation = outcome.Validation;
+        RefreshIssues();
         OnPropertyChanged(nameof(ValidatedDocument));
         OnPropertyChanged(nameof(Validation));
         RefreshMarks();
@@ -1095,6 +1267,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         _classifiedLayout = null;
         _classification = null;
         _validation = null;
+        RefreshIssues();
         OnPropertyChanged(nameof(ValidatedDocument));
         OnPropertyChanged(nameof(Validation));
     }
@@ -1217,6 +1390,93 @@ internal sealed record AirportEditorValidationTarget(AirportMapDocument Document
 /// <param name="Validation">The validation result.</param>
 /// <param name="Classification">The movement-area verdicts, or null when the map did not parse.</param>
 internal sealed record AirportEditorValidationOutcome(AirportMapValidationResult Validation, MovementAreaClassification? Classification);
+
+/// <summary>How bad an Airport Editor issue is.</summary>
+public enum AirportEditorIssueSeverity
+{
+    /// <summary>The map works but something in it is suspect.</summary>
+    Warning,
+
+    /// <summary>The map does not parse, or a stand cannot be reached.</summary>
+    Error,
+}
+
+/// <summary>One row of the Airport Editor's issues panel.</summary>
+/// <param name="Severity">How bad the issue is.</param>
+/// <param name="Text">The issue's message.</param>
+/// <param name="Position">Where the issue is on the map, or null when it names no place.</param>
+public sealed record AirportEditorIssueRow(AirportEditorIssueSeverity Severity, string Text, LatLon? Position)
+{
+    /// <summary>Gets a value indicating whether the row is an error.</summary>
+    public bool IsError => Severity == AirportEditorIssueSeverity.Error;
+
+    /// <summary>Gets the row's severity word, "Error" or "Warning".</summary>
+    public string SeverityText => IsError ? "Error" : "Warning";
+}
+
+/// <summary>Builds the Airport Editor's issue rows from a validation result.</summary>
+internal static class AirportEditorIssueRows
+{
+    // The codes that mean the map, or a feature of it, could not be read at all.
+    private static readonly HashSet<string> ErrorCodes = new(StringComparer.Ordinal)
+    {
+        "parse-failure",
+        "validation-failure",
+        "malformed-feature",
+        "unknown-feature-type",
+    };
+
+    /// <summary>The rows: each issue in result order, then each unreachable stand whose node no issue names (by its node ids).</summary>
+    /// <param name="validation">The result, or null for none.</param>
+    /// <returns>The rows.</returns>
+    public static IReadOnlyList<AirportEditorIssueRow> Build(AirportMapValidationResult? validation)
+    {
+        if (validation is null)
+        {
+            return [];
+        }
+
+        var rows = new List<AirportEditorIssueRow>(validation.Issues.Count + validation.DisconnectedStands.Count);
+        var named = new HashSet<int>();
+        foreach (AirportMapIssue issue in validation.Issues)
+        {
+            named.UnionWith(issue.NodeIds);
+            rows.Add(new AirportEditorIssueRow(SeverityOf(issue, validation.Layout), issue.Message, issue.Position));
+        }
+
+        foreach (GroundNode stand in validation.DisconnectedStands.Where(s => !named.Contains(s.Id)))
+        {
+            rows.Add(new AirportEditorIssueRow(AirportEditorIssueSeverity.Error, StandText(stand), stand.Position));
+        }
+
+        return rows;
+    }
+
+    /// <summary>The status bar's count: "No issues", "1 issue" or "{n} issues".</summary>
+    /// <param name="count">How many issues there are.</param>
+    /// <returns>The text.</returns>
+    public static string CountText(int count) =>
+        count switch
+        {
+            0 => "No issues",
+            1 => "1 issue",
+            _ => string.Create(CultureInfo.InvariantCulture, $"{count} issues"),
+        };
+
+    private static AirportEditorIssueSeverity SeverityOf(AirportMapIssue issue, AirportGroundLayout? layout) =>
+        (ErrorCodes.Contains(issue.Code)) || ((issue.Code == "orphan-node") && (NamesAStand(issue, layout)))
+            ? AirportEditorIssueSeverity.Error
+            : AirportEditorIssueSeverity.Warning;
+
+    private static bool NamesAStand(AirportMapIssue issue, AirportGroundLayout? layout) =>
+        (layout is not null)
+        && (issue.NodeIds.Count > 0)
+        && (layout.Nodes.TryGetValue(issue.NodeIds[0], out GroundNode? node))
+        && (node.Type is GroundNodeType.Parking or GroundNodeType.Spot or GroundNodeType.Helipad);
+
+    private static string StandText(GroundNode stand) =>
+        string.Create(CultureInfo.InvariantCulture, $"{stand.Type} {stand.Name ?? $"#{stand.Id}"} is not connected to the taxiway network");
+}
 
 /// <summary>What vNAS answered for an Airport Editor map's tower-cab image.</summary>
 public enum AirportEditorVnasAnswer

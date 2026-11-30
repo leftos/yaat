@@ -7,6 +7,7 @@
 - The Airport Editor exports its map as GeoJSON (Ctrl+S), warns before overwriting a file's comments, and asks before closing with unsaved edits.
 - The Airport Editor marks taxiways as movement or non-movement area and writes the marks into the airport's sidecar in a YAAT source checkout.
 - The Airport Editor tags gate areas with airlines and a largest design group, tints their stands on the map, and Ctrl+click adds or removes a stand.
+- The Airport Editor's Graph toggle draws the ground graph YAAT builds from the map, with its issues, disconnected stands and a live issue count.
 - The Scenario Editor's Flight Strip Editor shows a strip or half-strip at any time and sets its bay, boxes and moves.
 - The Flight Strip Editor lists other presets' strip commands as locked rows linked to their preset, and shows where a strip's printed boxes come from.
 - An ARTCC's `cornerFillets` sidecar entries can remove a taxiway corner's curve, set its radius, pin its tangent points, or add one the generator skipped.

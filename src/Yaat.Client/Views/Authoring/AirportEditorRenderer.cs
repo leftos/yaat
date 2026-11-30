@@ -6,9 +6,11 @@ using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.Services.Imagery;
 using Yaat.Client.Views.Map;
+using Yaat.Sim;
 using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Authoring.Imagery;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.Views.Authoring;
 
@@ -229,6 +231,31 @@ public sealed record AirportEditorRenderSnapshot(
 
     /// <summary>No area to list.</summary>
     internal static IReadOnlyList<AirportEditorAreaLegendRow> NoAreaLegend { get; } = [];
+
+    /// <summary>
+    /// Gets the ground graph drawn over the map, between the taxiways and the points, with its legend; null while the
+    /// Graph toggle is off.
+    /// </summary>
+    internal AirportEditorGraphOverlay? GraphOverlay { get; init; }
+}
+
+/// <summary>One issue's marker on the graph overlay.</summary>
+/// <param name="Position">Where the issue is.</param>
+/// <param name="IsError">Whether the issue is an error (red) rather than a warning (amber).</param>
+internal readonly record struct AirportEditorIssueMarker(LatLon Position, bool IsError);
+
+/// <summary>What the graph overlay draws: the parsed layout, the issue markers and the stands no taxiway reaches.</summary>
+/// <param name="Layout">The parsed layout, or null when the map did not parse (then nothing of a graph is drawn).</param>
+/// <param name="Markers">The issues that name a place on the map.</param>
+/// <param name="DisconnectedStands">The stands no taxiway reaches, each ringed.</param>
+internal sealed record AirportEditorGraphOverlay(
+    AirportGroundLayout? Layout,
+    IReadOnlyList<AirportEditorIssueMarker> Markers,
+    IReadOnlyList<GroundNode> DisconnectedStands
+)
+{
+    /// <summary>Gets the overlay of a map that did not parse: no graph, no markers, no stands.</summary>
+    public static AirportEditorGraphOverlay NoGraph { get; } = new(null, [], []);
 }
 
 /// <summary>A taxiway or runway drawing in progress, as one frame draws it.</summary>
@@ -275,6 +302,15 @@ public sealed class AirportEditorRenderer : IDisposable
     private const float LegendTextLeft = 42f;
     private const float LegendTextPad = 6f;
 
+    // The graph overlay: its node dot, rings and issue marker sizes, and the arc's sample count.
+    private const float GraphNodeRadius = 1.8f;
+    private const float OrphanRingRadius = 5f;
+    private const float OrphanDotRadius = 2.2f;
+    private const float StandRingRadius = 7f;
+    private const float IssueMarkerSize = 12f;
+    private const float IssueMarkerLift = 12f;
+    private const int ArcSteps = 16;
+
     /// <summary>How wide a legend row's label may be before it is shortened.</summary>
     internal const float LegendLabelWidth = LegendWidth - LegendTextLeft - LegendTextPad;
 
@@ -291,6 +327,33 @@ public sealed class AirportEditorRenderer : IDisposable
 
     /// <summary>A taxiway marked non-movement: violet.</summary>
     internal static readonly SKColor NonMovementMarkColour = SKColor.Parse("#b48cff");
+
+    /// <summary>The graph overlay's edges and nodes: cyan.</summary>
+    internal static readonly SKColor GraphEdgeColour = SKColor.Parse("#39c5e0");
+
+    /// <summary>The graph overlay's fillet arcs: lilac.</summary>
+    internal static readonly SKColor GraphArcColour = SKColor.Parse("#c792ea");
+
+    /// <summary>An orphan node's ring and an error marker: red.</summary>
+    internal static readonly SKColor GraphErrorColour = SKColor.Parse("#ff5b5b");
+
+    /// <summary>A disconnected stand's ring: orange.</summary>
+    internal static readonly SKColor DisconnectedStandColour = SKColor.Parse("#ff9f43");
+
+    /// <summary>A warning marker: amber.</summary>
+    internal static readonly SKColor GraphWarningColour = SKColor.Parse("#ffb020");
+
+    // The graph legend's rows, top to bottom; the box is sized from them.
+    private static readonly string[] GraphLegendLabels =
+    [
+        "Node",
+        "Edge",
+        "Fillet arc",
+        "Ramp edge",
+        "Orphan node",
+        "Disconnected stand",
+        "Issue (warning / error)",
+    ];
 
     /// <summary>The dot of a parking stand in no gate area.</summary>
     internal static readonly SKColor ParkingDotColour = new(60, 180, 80);
@@ -315,6 +378,17 @@ public sealed class AirportEditorRenderer : IDisposable
     private readonly SKPaint _legendInferredPaint = LinePaint(SKColor.Parse("#ffc83c"), 3f);
     private readonly SKPaint _legendFillPaint = FillPaint(new SKColor(14, 14, 26, 209));
     private readonly SKPaint _legendEdgePaint = LinePaint(SKColor.Parse("#3D3D3D"), 1f);
+    private readonly SKPaint _graphEdgePaint = LinePaint(GraphEdgeColour, 1f);
+    private readonly SKPaint _graphRampPaint = DashedPaint(GraphEdgeColour, 1f, 3f, 2f);
+    private readonly SKPaint _graphArcPaint = LinePaint(GraphArcColour, 1.2f);
+    private readonly SKPaint _graphNodePaint = FillPaint(GraphEdgeColour);
+    private readonly SKPaint _graphOrphanRingPaint = LinePaint(GraphErrorColour, 1.4f);
+    private readonly SKPaint _graphOrphanDotPaint = FillPaint(GraphErrorColour);
+    private readonly SKPaint _graphStandRingPaint = LinePaint(DisconnectedStandColour, 1.6f);
+    private readonly SKPaint _graphWarningPaint = FillPaint(GraphWarningColour);
+    private readonly SKPaint _graphErrorPaint = FillPaint(GraphErrorColour);
+    private readonly SKPaint _graphMarkerEdgePaint = LinePaint(SKColor.Parse("#1b1d21"), 1f);
+    private readonly SKPaint _graphMarkerInkPaint = FillPaint(SKColor.Parse("#1b1d21"));
     private readonly SKFont _legendFont = PlatformHelper.MonospaceFontBold(10);
 
     private readonly SKPaint _selectedLinePaint = LinePaint(Amber, 0f);
@@ -370,6 +444,7 @@ public sealed class AirportEditorRenderer : IDisposable
         DrawLines(canvas, viewport, shapes, AirportEditorFeatureKind.Runway, _runwayPaint);
         DrawLines(canvas, viewport, shapes, AirportEditorFeatureKind.Taxiway, _taxiwayPaint);
         DrawMarkedTaxiways(canvas, viewport, shapes, snapshot.TaxiwayMarks);
+        DrawGraphOverlay(canvas, viewport, snapshot.GraphOverlay);
         foreach (AirportEditorShape shape in shapes)
         {
             if (AirportEditorHitTest.IsLine(shape.Kind))
@@ -439,27 +514,172 @@ public sealed class AirportEditorRenderer : IDisposable
             DrawHaloText(canvas, UsgsImageryTileCache.Credit, at, SKTextAlign.Right, _creditFont, _hudPaint);
         }
 
-        DrawMarkLegend(canvas, viewport, snapshot.TaxiwayMarks);
-        DrawAreaLegend(canvas, viewport, snapshot.AreaLegend, snapshot.TaxiwayMarks.Count > 0);
+        float belowMarks = DrawMarkLegend(canvas, viewport, snapshot.TaxiwayMarks);
+        float belowAreas = DrawAreaLegend(canvas, viewport, snapshot.AreaLegend, belowMarks);
+        if (snapshot.GraphOverlay?.Layout is not null)
+        {
+            DrawGraphLegend(canvas, viewport.PixelWidth - HudInset - LegendWidth, belowAreas);
+        }
     }
 
-    // Under the marks' legend (or at the top when none is drawn): a dot in each area's colour and the area's label, then
-    // the count of the areas the rows leave out.
-    private void DrawAreaLegend(SKCanvas canvas, MapViewport viewport, IReadOnlyList<AirportEditorAreaLegendRow> rows, bool belowMarks)
+    // The graph overlay's legend: one row per thing the overlay draws, each with its swatch.
+    private void DrawGraphLegend(SKCanvas canvas, float left, float top)
     {
-        if (rows.Count == 0)
+        var box = SKRect.Create(left, top, LegendWidth, (GraphLegendLabels.Length * LegendRowStep) + AreaLegendPad);
+        canvas.DrawRoundRect(box, 3f, 3f, _legendFillPaint);
+        canvas.DrawRoundRect(box, 3f, 3f, _legendEdgePaint);
+        float x = left + LegendSwatchLeft;
+        float Row(int row) => top + ((row + 1) * LegendRowStep);
+        canvas.DrawCircle(x, Row(0), GraphNodeRadius + 0.6f, _graphNodePaint);
+        canvas.DrawLine(left + 10f, Row(1), left + 34f, Row(1), _graphEdgePaint);
+        DrawLegendArc(canvas, x, Row(2));
+        canvas.DrawLine(left + 10f, Row(3), left + 34f, Row(3), _graphRampPaint);
+        DrawOrphanNode(canvas, x, Row(4));
+        canvas.DrawCircle(x, Row(5), StandRingRadius, _graphStandRingPaint);
+        DrawIssueMarker(canvas, x - 6f, Row(6), isError: false);
+        DrawIssueMarker(canvas, x + 6f, Row(6), isError: true);
+        for (int i = 0; i < GraphLegendLabels.Length; i++)
+        {
+            canvas.DrawText(GraphLegendLabels[i], left + LegendTextLeft, Row(i) + 3.5f, SKTextAlign.Left, _legendFont, _hudPaint);
+        }
+    }
+
+    // Between the taxiways and the points: the layout's edges, arcs and nodes, then the disconnected stands' rings and the
+    // issue markers, which are drawn at each issue's own position even while a newer run is pending.
+    private void DrawGraphOverlay(SKCanvas canvas, MapViewport viewport, AirportEditorGraphOverlay? overlay)
+    {
+        if (overlay?.Layout is not { } layout)
         {
             return;
         }
 
+        DrawGraphEdges(canvas, viewport, layout);
+        foreach (GroundNode node in layout.Nodes.Values)
+        {
+            (float x, float y) = viewport.LatLonToScreen(node.Position.Lat, node.Position.Lon);
+            if (node.Edges.Count == 0)
+            {
+                DrawOrphanNode(canvas, x, y);
+            }
+            else
+            {
+                canvas.DrawCircle(x, y, GraphNodeRadius, _graphNodePaint);
+            }
+        }
+
+        foreach (GroundNode stand in overlay.DisconnectedStands)
+        {
+            (float x, float y) = viewport.LatLonToScreen(stand.Position.Lat, stand.Position.Lon);
+            canvas.DrawCircle(x, y, StandRingRadius, _graphStandRingPaint);
+        }
+
+        foreach (AirportEditorIssueMarker marker in overlay.Markers)
+        {
+            (float x, float y) = viewport.LatLonToScreen(marker.Position.Lat, marker.Position.Lon);
+            DrawIssueMarker(canvas, x, y - IssueMarkerLift, marker.IsError);
+        }
+    }
+
+    // Straight edges solid, ramp edges dashed, fillet arcs along their bezier.
+    private void DrawGraphEdges(SKCanvas canvas, MapViewport viewport, AirportGroundLayout layout)
+    {
+        using var straight = new SKPath();
+        using var ramp = new SKPath();
+        foreach (GroundEdge edge in layout.Edges)
+        {
+            AddGraphEdge(edge.IsRamp ? ramp : straight, viewport, edge);
+        }
+
+        using var arcs = new SKPath();
+        foreach (GroundArc arc in layout.Arcs)
+        {
+            AddGraphArc(arcs, viewport, arc);
+        }
+
+        canvas.DrawPath(straight, _graphEdgePaint);
+        canvas.DrawPath(ramp, _graphRampPaint);
+        canvas.DrawPath(arcs, _graphArcPaint);
+    }
+
+    private static void AddGraphEdge(SKPath path, MapViewport viewport, GroundEdge edge)
+    {
+        (float x0, float y0) = viewport.LatLonToScreen(edge.Nodes[0].Position.Lat, edge.Nodes[0].Position.Lon);
+        path.MoveTo(x0, y0);
+        foreach ((double lat, double lon) in edge.IntermediatePoints)
+        {
+            (float x, float y) = viewport.LatLonToScreen(lat, lon);
+            path.LineTo(x, y);
+        }
+
+        (float x1, float y1) = viewport.LatLonToScreen(edge.Nodes[1].Position.Lat, edge.Nodes[1].Position.Lon);
+        path.LineTo(x1, y1);
+    }
+
+    private static void AddGraphArc(SKPath path, MapViewport viewport, GroundArc arc)
+    {
+        CubicBezier bezier = arc.ToBezier();
+        for (int step = 0; step <= ArcSteps; step++)
+        {
+            (double lat, double lon) = bezier.Evaluate((double)step / ArcSteps);
+            (float x, float y) = viewport.LatLonToScreen(lat, lon);
+            if (step == 0)
+            {
+                path.MoveTo(x, y);
+            }
+            else
+            {
+                path.LineTo(x, y);
+            }
+        }
+    }
+
+    private void DrawLegendArc(SKCanvas canvas, float x, float y)
+    {
+        using var arc = new SKPath();
+        arc.MoveTo(x - 7f, y - 5f);
+        arc.QuadTo(x + 6f, y - 5f, x + 6f, y + 6f);
+        canvas.DrawPath(arc, _graphArcPaint);
+    }
+
+    private void DrawOrphanNode(SKCanvas canvas, float x, float y)
+    {
+        canvas.DrawCircle(x, y, OrphanRingRadius, _graphOrphanRingPaint);
+        canvas.DrawCircle(x, y, OrphanDotRadius, _graphOrphanDotPaint);
+    }
+
+    // A warning (amber) or error (red) triangle with an exclamation mark, centred on the point.
+    private void DrawIssueMarker(SKCanvas canvas, float x, float y, bool isError)
+    {
+        const float size = IssueMarkerSize;
+        const float height = size * 0.88f;
+        using var path = new SKPath();
+        path.MoveTo(x, y - (height / 2));
+        path.LineTo(x + (size / 2), y + (height / 2));
+        path.LineTo(x - (size / 2), y + (height / 2));
+        path.Close();
+        canvas.DrawPath(path, isError ? _graphErrorPaint : _graphWarningPaint);
+        canvas.DrawPath(path, _graphMarkerEdgePaint);
+        canvas.DrawRect(x - 0.7f, y - (height / 2) + 3.2f, 1.4f, height * 0.42f, _graphMarkerInkPaint);
+        canvas.DrawRect(x - 0.7f, y + (height / 2) - 2.6f, 1.4f, 1.4f, _graphMarkerInkPaint);
+    }
+
+    // From the top the legends above it leave (under the marks' legend, or at the top when none is drawn): a dot in each
+    // area's colour and the area's label, then the count of the areas the rows leave out. Returns where the next legend
+    // starts: under this one, or the top it was given when it draws nothing.
+    private float DrawAreaLegend(SKCanvas canvas, MapViewport viewport, IReadOnlyList<AirportEditorAreaLegendRow> rows, float top)
+    {
+        if (rows.Count == 0)
+        {
+            return top;
+        }
+
         float left = viewport.PixelWidth - HudInset - LegendWidth;
-        float top = HudInset + (belowMarks ? LegendHeight + AreaLegendGap : 0f);
         var box = SKRect.Create(left, top, LegendWidth, (rows.Count * LegendRowStep) + AreaLegendPad);
         canvas.DrawRoundRect(box, 3f, 3f, _legendFillPaint);
         canvas.DrawRoundRect(box, 3f, 3f, _legendEdgePaint);
         for (int i = 0; i < rows.Count; i++)
         {
-            SKPoint swatch = AreaLegendSwatch(left, i, belowMarks);
+            var swatch = new SKPoint(left + LegendSwatchLeft, top + ((i + 1) * LegendRowStep));
             if (rows[i].ColourIndex is int index)
             {
                 _areaPaint.Color = AreaColours[index % AreaColours.Length];
@@ -469,6 +689,8 @@ public sealed class AirportEditorRenderer : IDisposable
             string label = LegendLabel(rows[i], _legendFont, LegendLabelWidth);
             canvas.DrawText(label, left + LegendTextLeft, swatch.Y + 3.5f, SKTextAlign.Left, _legendFont, _hudPaint);
         }
+
+        return box.Bottom + AreaLegendGap;
     }
 
     /// <summary>The centre of the area legend's swatch dot on a row; the tests read it to probe the frame.</summary>
@@ -557,11 +779,12 @@ public sealed class AirportEditorRenderer : IDisposable
     }
 
     // Top-right while any taxiway is marked: the two mark colours and the unmarked amber.
-    private void DrawMarkLegend(SKCanvas canvas, MapViewport viewport, IReadOnlyDictionary<string, MovementAreaMark> marks)
+    // Top-right while any taxiway is marked; returns where the next legend starts, under it or at the top.
+    private float DrawMarkLegend(SKCanvas canvas, MapViewport viewport, IReadOnlyDictionary<string, MovementAreaMark> marks)
     {
         if (marks.Count == 0)
         {
-            return;
+            return HudInset;
         }
 
         float left = viewport.PixelWidth - HudInset - LegendWidth;
@@ -571,6 +794,7 @@ public sealed class AirportEditorRenderer : IDisposable
         DrawLegendRow(canvas, left, HudInset + LegendRowStep, _legendMovementPaint, "Movement area (marked)");
         DrawLegendRow(canvas, left, HudInset + (2 * LegendRowStep), _legendNonMovementPaint, "Non-movement (marked)");
         DrawLegendRow(canvas, left, HudInset + (3 * LegendRowStep), _legendInferredPaint, "Inferred (no mark)");
+        return box.Bottom + AreaLegendGap;
     }
 
     private void DrawLegendRow(SKCanvas canvas, float left, float y, SKPaint line, string text)
@@ -614,6 +838,18 @@ public sealed class AirportEditorRenderer : IDisposable
         _legendFillPaint.Dispose();
         _legendEdgePaint.Dispose();
         _legendFont.Dispose();
+        _graphEdgePaint.Dispose();
+        _graphRampPaint.PathEffect?.Dispose();
+        _graphRampPaint.Dispose();
+        _graphArcPaint.Dispose();
+        _graphNodePaint.Dispose();
+        _graphOrphanRingPaint.Dispose();
+        _graphOrphanDotPaint.Dispose();
+        _graphStandRingPaint.Dispose();
+        _graphWarningPaint.Dispose();
+        _graphErrorPaint.Dispose();
+        _graphMarkerEdgePaint.Dispose();
+        _graphMarkerInkPaint.Dispose();
     }
 
     private static SKPaint LinePaint(SKColor color, float width) =>
@@ -627,10 +863,12 @@ public sealed class AirportEditorRenderer : IDisposable
             IsAntialias = true,
         };
 
-    private static SKPaint DashedPaint(SKColor color, float width)
+    private static SKPaint DashedPaint(SKColor color, float width) => DashedPaint(color, width, 6f, 4f);
+
+    private static SKPaint DashedPaint(SKColor color, float width, float on, float off)
     {
         SKPaint paint = LinePaint(color, width);
-        paint.PathEffect = SKPathEffect.CreateDash([6f, 4f], 0f);
+        paint.PathEffect = SKPathEffect.CreateDash([on, off], 0f);
         return paint;
     }
 

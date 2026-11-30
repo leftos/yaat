@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YAAT-3216: Airport Editor graph overlay — three questions</title>
+<style>
+  :root {
+    --page: #121316; --win: #1b1d21; --chrome: #25282e; --chrome2: #2c3037; --border: #363a42;
+    --text: #d6d8dc; --muted: #8e939c; --accent: #3d8bfd;
+    --edge: #39c5e0; --arc: #c792ea; --orphan: #ff5b5b; --disc: #ff9f43; --warn: #ffb020; --err: #ff5b5b; --ok: #5fcf80;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  .page { max-width: 1500px; margin: 0 auto; padding: 28px 24px 48px; }
+  h1 { font-size: 24px; margin: 0 0 6px; font-weight: 600; }
+  .intro { color: var(--muted); margin: 0 0 18px; max-width: 1100px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; background: #1a1c20; border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px; margin-bottom: 30px; font-size: 13px; }
+  .legend b { font-weight: 600; margin-right: 4px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  section { margin-bottom: 44px; }
+  h2 { font-size: 19px; margin: 0 0 2px; font-weight: 600; }
+  h2 .q { color: var(--accent); margin-right: 6px; }
+  .question { color: var(--muted); margin: 0 0 14px; }
+  .lanes { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+  .lane { width: 460px; flex: 0 0 460px; }
+  .lane-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; min-height: 30px; }
+  .letter { width: 28px; height: 28px; border-radius: 6px; background: #2b3a55; color: #cfe0ff; font-weight: 700; font-size: 16px;
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 28px; }
+  .lane-title { font-weight: 600; font-size: 15px; }
+  .rec { font-size: 11px; font-weight: 600; color: #0d2a12; background: var(--ok); border-radius: 10px; padding: 1px 8px; white-space: nowrap; }
+  .caption { font-size: 13px; color: #b9bdc4; margin: 8px 2px 0; }
+  .caption em { color: var(--warn); font-style: normal; }
+  .state { font-size: 12px; color: var(--muted); margin: 12px 0 5px; text-transform: uppercase; letter-spacing: .04em; }
+  .state:first-of-type { margin-top: 0; }
+  .note { font-size: 12px; color: #e9c46a; background: #2a2414; border: 1px solid #4a3d1c; border-radius: 6px; padding: 5px 8px; margin: 0 0 6px; }
+
+  .win { width: 460px; background: var(--win); border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
+    box-shadow: 0 6px 20px rgba(0,0,0,.35); font-size: 12px; }
+  .titlebar { height: 22px; background: #16181b; color: var(--muted); font-size: 11px; display: flex; align-items: center; padding: 0 8px; gap: 6px; }
+  .titlebar .dots { margin-left: auto; letter-spacing: 6px; color: #555a62; }
+  .toolbar { height: 30px; background: var(--chrome); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 4px; padding: 0 6px; }
+  .tb { height: 22px; padding: 0 8px; border: 1px solid #3c4048; border-radius: 4px; color: #c3c6cc; background: #2c3037;
+    display: inline-flex; align-items: center; font-size: 11.5px; }
+  .tb.active { border-color: #4a5060; background: #353a44; color: #fff; }
+  .sep { width: 1px; height: 18px; background: #3c4048; margin: 0 4px; }
+  .tb.graph { gap: 5px; }
+  .tb.graph .sw { width: 22px; height: 12px; border-radius: 6px; background: #4a4f58; position: relative; }
+  .tb.graph .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: #c8ccd2; }
+  .tb.graph.on { background: #1f3b66; border-color: var(--accent); color: #fff; }
+  .tb.graph.on .sw { background: var(--accent); }
+  .tb.graph.on .sw::after { left: 12px; background: #fff; }
+  .auto { font-size: 10px; color: #1b1400; background: var(--warn); border-radius: 3px; padding: 0 4px; font-weight: 600; }
+  .body { display: flex; height: 260px; }
+  .map { flex: 1 1 auto; min-width: 0; background: #1b1d21; position: relative; }
+  .map svg { display: block; width: 100%; height: 100%; }
+  .panel { flex: 0 0 172px; border-left: 1px solid var(--border); background: #1f2226; overflow: hidden; }
+  .panel-h { height: 24px; display: flex; align-items: center; padding: 0 8px; background: var(--chrome2); color: #c9ccd2; font-weight: 600; font-size: 11.5px; }
+  .row { display: flex; gap: 6px; padding: 6px 8px; border-bottom: 1px solid #2a2d33; font-size: 11px; line-height: 1.35; color: #cfd2d7; cursor: pointer; }
+  .row:hover { background: #262a31; }
+  .row svg { flex: 0 0 11px; margin-top: 2px; }
+  .row .sev-error { color: var(--err); font-weight: 600; }
+  .row .sev-warn { color: var(--warn); font-weight: 600; }
+  .status { height: 24px; background: #16181b; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 8px; padding: 0 8px; color: var(--muted); font-size: 11px; }
+  .status .right { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 10px; padding: 1px 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .chip.amber { background: #3a2c0c; color: var(--warn); border: 1px solid #6b5014; }
+  .chip.red { background: #3d1515; color: #ff8080; border: 1px solid #772626; }
+  .chip.blue { background: #142a4a; color: #9cc4ff; border: 1px solid #2a4f86; }
+  .chip.green { background: #14301c; color: #8fe0a6; border: 1px solid #285a36; }
+  .chip.flash { background: #0f3a44; color: #8ff0ff; border: 1px solid #2aa6bd; }
+  .spin { width: 9px; height: 9px; border-radius: 50%; border: 2px solid #3d6fb8; border-top-color: #cfe0ff; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .timeline { width: 460px; margin-top: 6px; background: #17191c; border: 1px solid var(--border); border-radius: 6px; }
+  .timeline svg { display: block; }
+  .controls { margin: 0 0 14px; display: flex; gap: 12px; align-items: center; color: var(--muted); font-size: 13px; }
+  button.replay { background: var(--accent); color: #fff; border: 0; border-radius: 5px; padding: 6px 16px; font: 600 13px "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+  button.replay:hover { background: #5a9cff; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>YAAT-3216: Airport Editor graph overlay — three questions</h1>
+  <p class="intro">The Airport Editor gains an overlay that draws the parsed ground graph over the map, with its issues listed beside it. The graph is rebuilt in the background after each edit (debounced) and on open. Answer each question by letter (A, B or C). The schematic airport below is not a real one; every lane draws the same map.</p>
+
+  <div class="legend" id="legend"></div>
+
+  <section id="q1">
+    <h2><span class="q">Q1</span>Overlay on open</h2>
+    <p class="question">When the editor opens a map, is the ground-graph overlay drawn, and where does an author see that the map has issues?</p>
+    <div class="lanes" id="q1-lanes"></div>
+  </section>
+
+  <section id="q2">
+    <h2><span class="q">Q2</span>While a rebuild runs, and after a parse failure</h2>
+    <p class="question">With the overlay on: what does it draw while a background rebuild runs, and what does it draw when the map text cannot be parsed at all?</p>
+    <div class="lanes" id="q2-lanes"></div>
+  </section>
+
+  <section id="q3">
+    <h2><span class="q">Q3</span>How soon the graph follows an edit (debounce)</h2>
+    <p class="question">An author drags the node where taxiway E meets B. The map (yellow) follows the pointer at once; the overlay (cyan) redraws only when the debounced rebuild fires. The drag lasts 1.2 s with a short pause in the middle, and the lanes run in sync on a 4 s loop.</p>
+    <div class="controls"><button class="replay" id="replay">Replay</button><span>Timeline: grey ticks are map edits, cyan ticks are rebuilds, the white line is now.</span></div>
+    <div class="lanes" id="q3-lanes"></div>
+  </section>
+</div>
+
+<script>
+"use strict";
+// ---------- Geometry (map units; viewBox 300 x 260) ----------
+const RW1 = 23, RW2 = 237, TWA = 52, TWB = 208, TWC = 45, TWD = 255, LANE = 150, STAND_Y = 92;
+const STAND_X = [80, 100, 120, 140, 160, 180, 200, 220];
+const E_END = { x: 150, y: 172 };
+const E_DEFAULT = 110;
+const ORPHAN = { x: 150, y: 130 };
+const DISC_STAND = 6; // stand 7 (index 6)
+const DISC_GAP_Y = 128;
+
+function warnTri(x, y, color, s) {
+  s = s || 10;
+  const h = s * 0.88;
+  return '<g transform="translate(' + x + ',' + y + ')">' +
+    '<path d="M0,' + (-h / 2) + ' L' + (s / 2) + ',' + (h / 2) + ' L' + (-s / 2) + ',' + (h / 2) + ' Z" fill="' + color + '" stroke="#1b1d21" stroke-width="1"/>' +
+    '<rect x="-0.6" y="' + (-h / 2 + 2.6) + '" width="1.2" height="' + (h * 0.42) + '" fill="#1b1d21"/>' +
+    '<rect x="-0.6" y="' + (h / 2 - 2.2) + '" width="1.2" height="1.2" fill="#1b1d21"/></g>';
+}
+
+function label(x, y, text) {
+  const w = 6 + text.length * 5.6;
+  return '<g><rect x="' + (x - w / 2) + '" y="' + (y - 6) + '" width="' + w + '" height="11" rx="1.5" fill="#d4a72c"/>' +
+    '<text x="' + x + '" y="' + (y + 2.8) + '" text-anchor="middle" font-size="8.5" font-weight="700" fill="#15161a">' + text + '</text></g>';
+}
+
+function baseMap(o) {
+  const s = [];
+  // apron
+  s.push('<rect x="62" y="70" width="176" height="102" rx="3" fill="#24272d" stroke="#30343b"/>');
+  // runways
+  for (const [y, l, r] of [[RW1, '9L', '27R'], [RW2, '9R', '27L']]) {
+    s.push('<rect x="12" y="' + (y - 6) + '" width="276" height="12" fill="#45484f"/>');
+    s.push('<line x1="30" y1="' + y + '" x2="270" y2="' + y + '" stroke="#e6e6e6" stroke-width="0.9" stroke-dasharray="7 6"/>');
+    s.push('<text x="17" y="' + (y + 2.8) + '" font-size="7.5" fill="#f0f0f0" font-weight="600">' + l + '</text>');
+    s.push('<text x="283" y="' + (y + 2.8) + '" font-size="7.5" fill="#f0f0f0" font-weight="600" text-anchor="end">' + r + '</text>');
+  }
+  const tw = 'stroke="#d4a72c" stroke-width="1.6" fill="none" stroke-linecap="round"';
+  const twThin = 'stroke="#c39a28" stroke-width="1.1" fill="none" stroke-linecap="round"';
+  // parallel taxiways and connectors
+  s.push('<path ' + tw + ' d="M25,' + TWA + ' H275 M25,' + TWB + ' H275"/>');
+  s.push('<path ' + tw + ' d="M30,' + (RW1 + 6) + ' V' + TWA + ' M150,' + (RW1 + 6) + ' V' + TWA + ' M270,' + (RW1 + 6) + ' V' + TWA +
+    ' M30,' + TWB + ' V' + (RW2 - 6) + ' M270,' + TWB + ' V' + (RW2 - 6) + '"/>');
+  s.push('<path ' + tw + ' d="M' + TWC + ',' + TWA + ' V' + TWB + ' M' + TWD + ',' + TWA + ' V' + TWB + '"/>');
+  // ramp taxilane and stand lead-ins
+  s.push('<path ' + twThin + ' d="M' + TWC + ',' + LANE + ' H' + TWD + '"/>');
+  STAND_X.forEach(function (x, i) {
+    const disc = o.disc && i === DISC_STAND;
+    s.push('<path ' + twThin + ' d="M' + x + ',' + (disc ? DISC_GAP_Y : LANE) + ' V' + (STAND_Y + 4) + '"/>');
+    s.push('<path stroke="#a3a9b1" stroke-width="1.2" fill="none" d="M' + (x - 5) + ',' + STAND_Y + ' H' + (x + 5) + ' M' + x + ',' + STAND_Y + ' V' + (STAND_Y + 5) + '"/>');
+    s.push('<text x="' + x + '" y="' + (STAND_Y - 9) + '" text-anchor="middle" font-size="8" fill="#c8ccd2">' + (i + 1) + '</text>');
+  });
+  // taxiway E (static in Q1/Q2)
+  if (o.eStatic) s.push('<path ' + tw + ' d="M' + E_DEFAULT + ',' + TWB + ' L' + E_END.x + ',' + E_END.y + ' V' + LANE + '"/>');
+  // labels
+  s.push(label(100, TWA - 9, 'A'), label(238, TWB + 10, 'B'), label(TWC - 9, 110, 'C'), label(TWD + 9, 110, 'D'));
+  s.push(label(140, 162, 'E'));
+  s.push(label(150, 62, 'RAMP'));
+  return s.join('');
+}
+
+function graphLayer(o) {
+  const s = [];
+  const edge = 'stroke="#39c5e0" stroke-width="1" fill="none"';
+  const ramp = 'stroke="#39c5e0" stroke-width="1" fill="none" stroke-dasharray="3 2"';
+  const nodes = [];
+  const along = function (xs, y) { xs.forEach(function (x) { nodes.push([x, y]); }); };
+  // edges
+  s.push('<path ' + edge + ' d="M25,' + TWA + ' H275 M25,' + TWB + ' H275"/>');
+  s.push('<path ' + edge + ' d="M30,' + (RW1 + 6) + ' V' + TWA + ' M150,' + (RW1 + 6) + ' V' + TWA + ' M270,' + (RW1 + 6) + ' V' + TWA +
+    ' M30,' + TWB + ' V' + (RW2 - 6) + ' M270,' + TWB + ' V' + (RW2 - 6) + '"/>');
+  s.push('<path ' + edge + ' d="M' + TWC + ',' + TWA + ' V' + TWB + ' M' + TWD + ',' + TWA + ' V' + TWB + '"/>');
+  s.push('<path ' + ramp + ' d="M' + TWC + ',' + LANE + ' H' + TWD + '"/>');
+  STAND_X.forEach(function (x, i) {
+    const disc = o.disc && i === DISC_STAND;
+    s.push('<path ' + ramp + ' d="M' + x + ',' + (disc ? DISC_GAP_Y : LANE) + ' V' + STAND_Y + '"/>');
+    nodes.push([x, STAND_Y]);
+    nodes.push([x, disc ? DISC_GAP_Y : LANE]);
+  });
+  if (o.eStatic) {
+    s.push('<path ' + edge + ' d="M' + E_DEFAULT + ',' + TWB + ' L' + E_END.x + ',' + E_END.y + ' V' + LANE + '"/>');
+    nodes.push([E_DEFAULT, TWB], [E_END.x, E_END.y], [E_END.x, LANE]);
+  } else {
+    nodes.push([E_END.x, E_END.y], [E_END.x, LANE]);
+  }
+  // fillet arcs (A/C has the bad 8 ft one)
+  const arcs = [[TWC, TWA, 1, 1, o.badArc ? 3 : 10], [TWD, TWA, -1, 1, 10], [TWC, TWB, 1, -1, 10], [TWD, TWB, -1, -1, 10],
+    [TWC, LANE, 1, -1, 7], [TWD, LANE, -1, -1, 7], [TWC, LANE, 1, 1, 7], [TWD, LANE, -1, 1, 7]];
+  arcs.forEach(function (a) {
+    const x = a[0], y = a[1], dx = a[2], dy = a[3], r = a[4];
+    s.push('<path stroke="#c792ea" stroke-width="1.2" fill="none" d="M' + (x + dx * r) + ',' + y + ' Q' + x + ',' + y + ' ' + x + ',' + (y + dy * r) + '"/>');
+    nodes.push([x + dx * r, y], [x, y + dy * r]);
+  });
+  along([25, 30, 90, 150, 200, 255, 270, 275], TWA);
+  along([25, 30, 255, 270, 275], TWB);
+  along([30, 150, 270], RW1 + 6);
+  along([30, 270], RW2 - 6);
+  along([TWC, TWD], LANE);
+  along([TWC, TWD], 100);
+  nodes.forEach(function (n) { s.push('<circle cx="' + n[0] + '" cy="' + n[1] + '" r="1.7" fill="#39c5e0"/>'); });
+  // problems
+  if (o.orphan) {
+    s.push('<circle cx="' + ORPHAN.x + '" cy="' + ORPHAN.y + '" r="4.5" fill="none" stroke="#ff5b5b" stroke-width="1.4"/>');
+    s.push('<circle cx="' + ORPHAN.x + '" cy="' + ORPHAN.y + '" r="2" fill="#ff5b5b"/>');
+  }
+  if (o.disc) {
+    const x = STAND_X[DISC_STAND];
+    s.push('<circle cx="' + x + '" cy="' + (STAND_Y + 2) + '" r="5.5" fill="none" stroke="#ff9f43" stroke-width="1.6"/>');
+  }
+  if (o.issues) {
+    if (o.badArc) s.push(warnTri(TWC + 9, TWA + 11, '#ffb020'));
+    if (o.orphan) s.push(warnTri(ORPHAN.x, ORPHAN.y - 12, '#ffb020'));
+    if (o.disc) s.push(warnTri(STAND_X[DISC_STAND] - 10, STAND_Y + 20, '#ff5b5b'));
+  }
+  return s.join('');
+}
+
+function mapSvg(o) {
+  let g = '';
+  if (o.graph === 'on') g = '<g>' + graphLayer(o) + '</g>';
+  if (o.graph === 'dim') g = '<g opacity="0.35">' + graphLayer(o) + '</g>';
+  let extra = '';
+  if (o.staleLabel) {
+    extra = '<g><rect x="146" y="179" width="104" height="15" rx="3" fill="#2b2f36" stroke="#5a606b"/>' +
+      '<text x="198" y="189.5" text-anchor="middle" font-size="8.5" fill="#e3e5e8" font-weight="600">Stale: last good graph</text></g>';
+  }
+  const dyn = o.dynId ? '<g id="' + o.dynId + '"></g>' : '';
+  return '<svg viewBox="0 0 300 260" preserveAspectRatio="xMidYMid meet" font-family="Segoe UI, sans-serif">' +
+    '<rect x="-200" y="-10" width="700" height="280" fill="#1b1d21"/>' + baseMap(o) + g + dyn + extra + '</svg>';
+}
+
+// ---------- Window chrome ----------
+const ISSUES = {
+  arc: { sev: 'warn', text: 'arc at A/C has radius 8 ft (aircraft cannot steer)' },
+  stand: { sev: 'error', text: 'stand 7 is not connected to the taxiway network' },
+  orphan: { sev: 'warn', text: 'node 214 is not on any edge (orphan)' },
+  parse: { sev: 'error', text: 'The map could not be parsed: unexpected \'}\' at line 212, column 4' },
+};
+
+function rowHtml(i) {
+  const color = i.sev === 'error' ? '#ff5b5b' : '#ffb020';
+  const word = i.sev === 'error' ? 'Error' : 'Warning';
+  return '<div class="row"><svg width="11" height="10" viewBox="-6 -5 12 10">' + warnTri(0, 0, color, 10).replace(/stroke="#1b1d21"/, 'stroke="none"') + '</svg>' +
+    '<div><span class="sev-' + i.sev + '">' + word + ':</span> ' + i.text + '</div></div>';
+}
+
+function win(o) {
+  const tb = '<div class="toolbar"><span class="tb active">Select</span><span class="tb">Node</span><span class="tb">Line</span><span class="tb">Stand</span>' +
+    '<span class="sep"></span><span class="tb">Imagery</span><span class="tb graph' + (o.graphOn ? ' on' : '') + '"><span class="sw"></span>Graph</span>' +
+    (o.auto ? '<span class="auto">turned on by itself</span>' : '') + '</div>';
+  const panel = o.rows ? '<div class="panel"><div class="panel-h">Issues (' + o.rows.length + ')</div>' + o.rows.map(rowHtml).join('') + '</div>' : '';
+  const chips = (o.chips || []).join('');
+  return '<div class="win"><div class="titlebar">Airport Editor — KXYZ ground map<span class="dots">● ● ●</span></div>' + tb +
+    '<div class="body"><div class="map">' + o.map + '</div>' + panel + '</div>' +
+    '<div class="status"><span' + (o.statusId ? ' id="' + o.statusId + '-left"' : '') + '>' + (o.left || 'Ready · 100%') + '</span>' +
+    '<span class="right"' + (o.statusId ? ' id="' + o.statusId + '"' : '') + '>' + chips + '</span></div></div>';
+}
+
+const chip = {
+  count: '<span class="chip amber">&#9650; 3 issues</span>',
+  validating: '<span class="chip blue"><span class="spin"></span>Validating…</span>',
+  parseFailed: '<span class="chip red">&#9650; Parse failed</span>',
+};
+
+function lane(letter, title, rec, inner, caption) {
+  return '<div class="lane"><div class="lane-head"><span class="letter">' + letter + '</span><span class="lane-title">' + title + '</span>' +
+    (rec ? '<span class="rec">Recommended</span>' : '') + '</div>' + inner + '<p class="caption">' + caption + '</p></div>';
+}
+
+const allIssues = [ISSUES.stand, ISSUES.arc, ISSUES.orphan];
+const full = { eStatic: true, disc: true, badArc: true, orphan: true, issues: true };
+function opts(extra) { return Object.assign({}, full, extra); }
+
+// ---------- Legend ----------
+document.getElementById('legend').innerHTML = '<b>Overlay legend</b>' + [
+  ['<svg width="16" height="10"><circle cx="8" cy="5" r="2.4" fill="#39c5e0"/></svg>', 'node'],
+  ['<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#39c5e0" stroke-width="1.6"/></svg>', 'edge'],
+  ['<svg width="16" height="14"><path d="M2,2 Q14,2 14,13" stroke="#c792ea" stroke-width="1.8" fill="none"/></svg>', 'fillet arc'],
+  ['<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#39c5e0" stroke-width="1.6" stroke-dasharray="4 3"/></svg>', 'ramp edge'],
+  ['<svg width="16" height="16"><circle cx="8" cy="8" r="6" fill="none" stroke="#ff5b5b" stroke-width="1.6"/><circle cx="8" cy="8" r="2.4" fill="#ff5b5b"/></svg>', 'orphan node'],
+  ['<svg width="16" height="16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="#ff9f43" stroke-width="1.8"/></svg>', 'disconnected stand'],
+  ['<svg width="14" height="12" viewBox="-7 -6 14 12">' + warnTri(0, 0, '#ffb020', 12) + '</svg><svg width="14" height="12" viewBox="-7 -6 14 12">' + warnTri(0, 0, '#ff5b5b', 12) + '</svg>', 'issue (warning / error)'],
+  ['<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#d4a72c" stroke-width="1.8"/></svg>', 'map centerline (not overlay)'],
+].map(function (l) { return '<span>' + l[0] + l[1] + '</span>'; }).join('');
+
+// ---------- Q1 ----------
+document.getElementById('q1-lanes').innerHTML = [
+  lane('A', 'Off on open; issue count always shown', true,
+    '<div class="state">On open</div>' +
+    win({ graphOn: false, map: mapSvg(opts({ graph: 'none' })), chips: [chip.count] }),
+    'Opens on the plain editing view; the status bar counts issues live whether the overlay is on or off, and the Graph toggle stays as set until the window closes. <em>Worst case:</em> an author who never turns Graph on sees the count but not where a warning sits.'),
+  lane('B', 'On on open', false,
+    '<div class="state">On open</div>' +
+    win({ graphOn: true, map: mapSvg(opts({ graph: 'on' })), rows: allIssues }),
+    'Every open draws the graph, its markers and the issues panel. <em>Worst case:</em> every open clutters the view and the panel takes map width, even for an author who only came to move one stand.'),
+  lane('C', 'Off on open, turns on by itself when an error appears', false,
+    '<div class="state">On open (map has warnings only)</div>' +
+    win({ graphOn: false, map: mapSvg(opts({ graph: 'none', disc: false })) }) +
+    '<div class="state">An edit cuts stand 7 off the network</div>' +
+    '<div class="note">The error makes the overlay and the issues panel turn on by themselves.</div>' +
+    win({ graphOn: true, auto: true, map: mapSvg(opts({ graph: 'on' })), rows: allIssues }),
+    'Hidden until the first error, then shows itself; warnings alone never show it. <em>Worst case:</em> a half-finished edit is briefly an error, and the view changes under the author\'s hand mid-drag.'),
+].join('');
+
+// ---------- Q2 ----------
+const parseRow = [ISSUES.parse];
+document.getElementById('q2-lanes').innerHTML = [
+  lane('A', 'No stale graph', true,
+    '<div class="state">1 · Rebuild running</div>' +
+    win({ graphOn: true, map: mapSvg(opts({ graph: 'on' })), rows: allIssues, chips: [chip.validating] }) +
+    '<div class="state">2 · After a parse failure</div>' +
+    win({ graphOn: true, map: mapSvg(opts({ graph: 'none' })), rows: parseRow, chips: [chip.parseFailed] }),
+    'Keeps the current graph drawn while validating; a failed parse draws no graph and says why. <em>Worst case:</em> until the text parses again the author has no graph to look at, only the error.'),
+  lane('B', 'Last good graph, dimmed', false,
+    '<div class="state">1 · Rebuild running</div>' +
+    win({ graphOn: true, map: mapSvg(opts({ graph: 'on' })), rows: allIssues, chips: [chip.validating] }) +
+    '<div class="state">2 · After a parse failure</div>' +
+    win({ graphOn: true, map: mapSvg(opts({ graph: 'dim', staleLabel: true })), rows: parseRow, chips: [chip.parseFailed] }),
+    'Same while validating; a failed parse leaves the last good graph at 35% with a label. <em>Worst case:</em> the faded graph shows edges and stands the current text no longer has, and the author trusts it.'),
+  lane('C', 'Clear during rebuild', false,
+    '<div class="state">1 · Rebuild running</div>' +
+    win({ graphOn: true, map: mapSvg(opts({ graph: 'none' })), rows: allIssues, chips: [chip.validating] }) +
+    '<div class="state">2 · After a parse failure (as A)</div>' +
+    win({ graphOn: true, map: mapSvg(opts({ graph: 'none' })), rows: parseRow, chips: [chip.parseFailed] }),
+    'The graph disappears for every rebuild and returns when it is done; a failed parse draws nothing. <em>Worst case:</em> the overlay blinks off and on after every edit, debounce plus parse time each.'),
+].join('');
+
+// ---------- Q3 animation ----------
+const LOOP = 4000, DRAG_END = 1200, PAUSE_A = 550, PAUSE_B = 710, X0 = 80, X1 = 200;
+const EDITS = [];
+for (let t = 50; t <= PAUSE_A; t += 50) EDITS.push(t);
+for (let t = PAUSE_B; t < DRAG_END; t += 50) EDITS.push(t);
+EDITS.push(DRAG_END);
+const MOVE_SPAN = DRAG_END - (PAUSE_B - PAUSE_A);
+
+function frac(t) {
+  const m = t <= PAUSE_A ? t : (t <= PAUSE_B ? PAUSE_A : t - (PAUSE_B - PAUSE_A));
+  return Math.max(0, Math.min(1, m / MOVE_SPAN));
+}
+function lastEditAt(t) { let e = 0; for (const x of EDITS) if (x <= t) e = x; return e; }
+function fires(d) {
+  const out = [];
+  EDITS.forEach(function (e, i) { const n = EDITS[i + 1]; if (n === undefined || n - e > d) out.push({ at: e + d, edit: e }); });
+  return out;
+}
+const LANES3 = [
+  { id: 'A', d: 300, title: '300 ms after the last change', rec: true,
+    cap: 'Rebuilds 300 ms after the last change, and at once on open. The mid-drag pause is too short to fire it: one rebuild per drag here. <em>Worst case:</em> the graph trails the map by 0.3 s plus parse time.' },
+  { id: 'B', d: 100, title: '100 ms after the last change', rec: false,
+    cap: 'Follows the pointer closely, but every short pause in a drag fires a rebuild (two here). <em>Worst case:</em> a slow parse runs several times per drag and the overlay jumps while the author is still moving.' },
+  { id: 'C', d: 1000, title: '1000 ms after the last change', rec: false,
+    cap: 'Fewest rebuilds. <em>Worst case:</em> after every edit the graph sits a full second behind the map, long enough to look wrong or broken.' },
+];
+LANES3.forEach(function (l) { l.fires = fires(l.d); });
+
+function tx(t) { return 34 + (t / LOOP) * 414; }
+function timelineSvg(l) {
+  const s = ['<svg width="458" height="76" font-family="Segoe UI, sans-serif">'];
+  s.push('<text x="6" y="22" font-size="10" fill="#8e939c">edits</text><text x="6" y="46" font-size="10" fill="#8e939c">rebuild</text>');
+  s.push('<line x1="34" y1="18" x2="448" y2="18" stroke="#2c2f35"/><line x1="34" y1="42" x2="448" y2="42" stroke="#2c2f35"/>');
+  EDITS.forEach(function (e) { s.push('<line x1="' + tx(e) + '" y1="12" x2="' + tx(e) + '" y2="24" stroke="#9aa0a8" stroke-width="1.2"/>'); });
+  l.fires.forEach(function (f) {
+    s.push('<path d="M' + tx(f.edit) + ',30 V33 H' + tx(f.at) + ' V30" stroke="#5c6470" fill="none"/>');
+    s.push('<line x1="' + tx(f.at) + '" y1="34" x2="' + tx(f.at) + '" y2="50" stroke="#39c5e0" stroke-width="2.4"/>');
+  });
+  const lastF = l.fires[l.fires.length - 1];
+  s.push('<text x="' + (tx(lastF.at) + 5) + '" y="49" font-size="10" fill="#8ff0ff">' + l.d + ' ms after last edit</text>');
+  for (let k = 0; k <= 4; k++) {
+    s.push('<line x1="' + tx(k * 1000) + '" y1="54" x2="' + tx(k * 1000) + '" y2="58" stroke="#5c6470"/>');
+    s.push('<text x="' + tx(k * 1000) + '" y="70" font-size="10" fill="#8e939c" text-anchor="middle">' + k + ' s</text>');
+  }
+  s.push('<line id="ph-' + l.id + '" x1="34" y1="6" x2="34" y2="58" stroke="#ffffff" stroke-width="1.2"/>');
+  s.push('</svg>');
+  return s.join('');
+}
+
+document.getElementById('q3-lanes').innerHTML = LANES3.map(function (l) {
+  return lane(l.id, l.title, l.rec,
+    win({ graphOn: true, map: mapSvg({ graph: 'on', eStatic: false, dynId: 'dyn-' + l.id }), statusId: 'st-' + l.id, left: 'Rebuilds this drag: 0' }) +
+    '<div class="timeline">' + timelineSvg(l) + '</div>', l.cap);
+}).join('');
+
+function eDyn(docX, graphX, pointerX, flash) {
+  const s = [];
+  s.push('<path stroke="#d4a72c" stroke-width="1.6" fill="none" stroke-linecap="round" d="M' + docX + ',' + TWB + ' L' + E_END.x + ',' + E_END.y + '"/>');
+  const w = flash ? 2.2 : 1;
+  const c = flash ? '#a8f3ff' : '#39c5e0';
+  s.push('<path stroke="' + c + '" stroke-width="' + w + '" fill="none" d="M' + graphX + ',' + TWB + ' L' + E_END.x + ',' + E_END.y + ' V' + LANE + '"/>');
+  s.push('<circle cx="' + graphX + '" cy="' + TWB + '" r="' + (flash ? 3 : 2.2) + '" fill="' + c + '"/>');
+  // drag handle on the map vertex
+  s.push('<circle cx="' + docX + '" cy="' + TWB + '" r="4" fill="none" stroke="#ffffff" stroke-width="1.3"/>');
+  const px = pointerX + 2, py = TWB + 3;
+  s.push('<path transform="translate(' + px + ',' + py + ')" d="M0,0 L0,13 L3.4,10 L6,15.5 L8,14.6 L5.5,9.2 L10,9.2 Z" fill="#ffffff" stroke="#111" stroke-width="0.8"/>');
+  return s.join('');
+}
+
+let start = performance.now();
+function frame(now) {
+  const elapsed = now - start;
+  const loop = Math.floor(elapsed / LOOP);
+  const t = elapsed - loop * LOOP;
+  const fwd = loop % 2 === 0;
+  const pos = function (f) { return fwd ? X0 + (X1 - X0) * f : X1 - (X1 - X0) * f; };
+  const pointerX = pos(frac(t));
+  const docX = pos(frac(lastEditAt(t)));
+  LANES3.forEach(function (l) {
+    let graphX = pos(0), count = 0, lastAt = -1;
+    l.fires.forEach(function (f) { if (f.at <= t) { graphX = pos(frac(f.edit)); count++; lastAt = f.at; } });
+    const flash = lastAt >= 0 && t - lastAt < 260;
+    document.getElementById('dyn-' + l.id).innerHTML = eDyn(docX, graphX, pointerX, flash);
+    document.getElementById('ph-' + l.id).setAttribute('x1', tx(t));
+    document.getElementById('ph-' + l.id).setAttribute('x2', tx(t));
+    const behind = Math.abs(docX - graphX) > 0.01;
+    document.getElementById('st-' + l.id + '-left').textContent = 'Rebuilds this drag: ' + count;
+    document.getElementById('st-' + l.id).innerHTML = flash ? '<span class="chip flash">Rebuilt</span>' :
+      (behind ? '<span class="chip amber">Graph behind the map</span>' : '<span class="chip green">Graph current</span>');
+  });
+  requestAnimationFrame(frame);
+}
+document.getElementById('replay').addEventListener('click', function () { start = performance.now(); });
+requestAnimationFrame(frame);
+
+// keep the three lanes side by side on narrower windows
+function fitWidth() { document.body.style.zoom = String(Math.min(1, window.innerWidth / 1480)); }
+window.addEventListener('resize', fitWidth);
+fitWidth();
+</script>
+</body>
+</html>

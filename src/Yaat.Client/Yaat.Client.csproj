@@ -12,6 +12,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Yaat.Client.Tests" />
     <InternalsVisibleTo Include="Yaat.Client.UI.Tests" />
+    <InternalsVisibleTo Include="Yaat.Client.UI.Render.Tests" />
     <InternalsVisibleTo Include="Yaat.SpeechSandbox" />
     <InternalsVisibleTo Include="Yaat.GuideCapture" />
   </ItemGroup>

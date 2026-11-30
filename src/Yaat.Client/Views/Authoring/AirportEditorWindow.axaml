@@ -34,6 +34,40 @@
       <Setter Property="Foreground" Value="#B0B0B0" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <Style Selector="Border.chip">
+      <Setter Property="Height" Value="15" />
+      <Setter Property="CornerRadius" Value="7.5" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.chip TextBlock">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.issueCount.amber">
+      <Setter Property="Foreground" Value="#FFB020" />
+    </Style>
+    <Style Selector="Run.severity">
+      <Setter Property="Foreground" Value="#FFB020" />
+    </Style>
+    <Style Selector="Run.severity.error">
+      <Setter Property="Foreground" Value="#FF5B5B" />
+    </Style>
+    <Style Selector="Path.severity">
+      <Setter Property="Fill" Value="#FFB020" />
+    </Style>
+    <Style Selector="Path.severity.error">
+      <Setter Property="Fill" Value="#FF5B5B" />
+    </Style>
+    <Style Selector="Button.issueRow">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="8,5" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
     <Style Selector="Path.icon">
       <Setter Property="Width" Value="16" />
       <Setter Property="Height" Value="16" />
@@ -63,6 +97,12 @@
           Content="Imagery"
           IsChecked="{Binding ShowImagery}"
           ToolTip.Tip="Show the airport's vNAS tower-cab image under the map"
+        />
+        <ToggleButton
+          x:Name="GraphToggle"
+          Content="Graph"
+          IsChecked="{Binding ShowGraph}"
+          ToolTip.Tip="Draw the ground graph the map builds over it, with its issues listed beside the map"
         />
         <Border Classes="vsep" />
         <Button x:Name="UndoButton" Command="{Binding UndoCommand}" ToolTip.Tip="{Binding UndoDescription}">
@@ -109,7 +149,18 @@
       </StackPanel>
     </Border>
     <Border DockPanel.Dock="Bottom" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,1,0,0" Padding="10,4" MinHeight="24">
-      <TextBlock x:Name="StatusText" Classes="status" Text="{Binding StatusText}" />
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
+          <Border x:Name="ValidatingChip" Classes="chip" Background="#142A4A" BorderBrush="#2A4F86" IsVisible="{Binding IsValidating}">
+            <TextBlock Text="Validating…" Foreground="#9CC4FF" />
+          </Border>
+          <Border x:Name="ParseFailedChip" Classes="chip" Background="#3D1515" BorderBrush="#772626" IsVisible="{Binding ParseFailed}">
+            <TextBlock Text="Parse failed" Foreground="#FF8080" />
+          </Border>
+          <TextBlock x:Name="IssueCountText" Classes="status issueCount" Classes.amber="{Binding HasIssues}" Text="{Binding IssueCountText}" />
+        </StackPanel>
+        <TextBlock x:Name="StatusText" Classes="status" Text="{Binding StatusText}" />
+      </DockPanel>
     </Border>
     <Border x:Name="PropertyPanel" DockPanel.Dock="Right" Width="300" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="1,0,0,0">
       <DockPanel>
@@ -508,6 +559,46 @@
             </StackPanel>
           </ScrollViewer>
         </Panel>
+      </DockPanel>
+    </Border>
+    <Border
+      x:Name="IssuesPanel"
+      DockPanel.Dock="Right"
+      Width="240"
+      Background="#1F2226"
+      BorderBrush="#3D3D3D"
+      BorderThickness="1,0,0,0"
+      IsVisible="{Binding ShowGraph}"
+    >
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Background="#2C3037" Padding="10,5">
+          <TextBlock x:Name="IssuesHeaderText" Text="{Binding IssuesHeaderText}" FontWeight="SemiBold" Foreground="#C9CCD2" />
+        </Border>
+        <ScrollViewer>
+          <ItemsControl x:Name="IssueRows" ItemsSource="{Binding Issues}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:AirportEditorIssueRow">
+                <Button x:Name="IssueRowButton" Classes="issueRow" Click="OnIssueRowClick" ToolTip.Tip="Centre the map on the issue">
+                  <Grid ColumnDefinitions="Auto,*">
+                    <Path
+                      Classes="severity"
+                      Classes.error="{Binding IsError}"
+                      Data="M6,0 L12,10.5 L0,10.5 Z"
+                      Width="12"
+                      Height="11"
+                      Margin="0,2,6,0"
+                      VerticalAlignment="Top"
+                    />
+                    <TextBlock Grid.Column="1" TextWrapping="Wrap" FontSize="11" Foreground="#CFD2D7">
+                      <Run Classes="severity" Classes.error="{Binding IsError}" Text="{Binding SeverityText}" FontWeight="SemiBold" />
+                      <Run Text="{Binding Text}" />
+                    </TextBlock>
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
       </DockPanel>
     </Border>
     <local:AirportEditorCanvas x:Name="MapCanvas" />

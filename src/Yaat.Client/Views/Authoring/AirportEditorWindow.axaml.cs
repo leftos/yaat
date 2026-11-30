@@ -13,6 +13,7 @@ using Yaat.Client.Logging;
 using Yaat.Client.Services;
 using Yaat.Client.Services.Imagery;
 using Yaat.Client.ViewModels.Authoring;
+using Yaat.Sim;
 using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Data.Airport;
 
@@ -124,6 +125,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         MapCanvas.StandToggleRequested += OnStandToggleRequested;
         MapCanvas.EditTarget = ViewModel;
         ViewModel.DrawingCancelRequested += OnDrawingCancelRequested;
+        ViewModel.CenterOnRequested += OnCenterOnRequested;
         _modeButtons =
         [
             (SelectModeButton, AirportEditorMode.Select),
@@ -159,6 +161,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         MapCanvas.AreaStands = ViewModel.AreaStands;
         MapCanvas.AreaLegend = ViewModel.AreaLegend;
         MapCanvas.ShownArea = ViewModel.ShownArea;
+        MapCanvas.GraphOverlay = GraphOverlayOf(ViewModel);
         MapCanvas.FitToFeatures();
     }
 
@@ -342,6 +345,10 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         {
             MapCanvas.ShownArea = ViewModel.ShownArea;
         }
+        else if (propertyName is nameof(AirportEditorViewModel.ShowGraph) or nameof(AirportEditorViewModel.Validation))
+        {
+            OnGraphPropertyChanged();
+        }
         else
         {
             OnImageryPropertyChanged(propertyName);
@@ -366,6 +373,45 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         else if (propertyName == nameof(AirportEditorViewModel.TilesActive))
         {
             ApplyTilesActive();
+        }
+    }
+
+    private void OnGraphPropertyChanged() => MapCanvas.GraphOverlay = GraphOverlayOf(ViewModel);
+
+    // Nothing while the toggle is off or before the first result; no graph and no markers for a map that did not parse;
+    // else the published layout, the markers of the issues that name a place, and the stands no taxiway reaches.
+    private static AirportEditorGraphOverlay? GraphOverlayOf(AirportEditorViewModel viewModel)
+    {
+        if ((!viewModel.ShowGraph) || (viewModel.Validation is not { } validation))
+        {
+            return null;
+        }
+
+        if (validation.Layout is not { } layout)
+        {
+            return AirportEditorGraphOverlay.NoGraph;
+        }
+
+        var markers = new List<AirportEditorIssueMarker>();
+        foreach (AirportEditorIssueRow row in viewModel.Issues)
+        {
+            if (row.Position is { } at)
+            {
+                markers.Add(new AirportEditorIssueMarker(at, row.IsError));
+            }
+        }
+
+        return new AirportEditorGraphOverlay(layout, markers, validation.DisconnectedStands);
+    }
+
+    private void OnCenterOnRequested(object? sender, LatLon at) => MapCanvas.CenterOn(at);
+
+    // An issue row's click centres the map on the issue.
+    private void OnIssueRowClick(object? sender, RoutedEventArgs e)
+    {
+        if ((sender is Button { DataContext: AirportEditorIssueRow row }) && (ViewModel.CenterOnIssueCommand.CanExecute(row)))
+        {
+            ViewModel.CenterOnIssueCommand.Execute(row);
         }
     }
 
@@ -702,6 +748,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         MapCanvas.StandToggleRequested -= OnStandToggleRequested;
         MapCanvas.EditTarget = null;
         ViewModel.DrawingCancelRequested -= OnDrawingCancelRequested;
+        ViewModel.CenterOnRequested -= OnCenterOnRequested;
         foreach ((ToggleButton button, _) in _modeButtons)
         {
             button.Click -= OnModeButtonClick;
