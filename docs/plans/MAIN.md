@@ -13,7 +13,7 @@
 - [ ] YAAT-3089 Search and replace: route-check the flight-plan route, not only the nav path
 - [ ] YAAT-3084 N-number finder: include US territory ZIP centroids (PR, VI, GU, MP, AS)
 
-### M4 Airport editor (10/16 done)
+### M4 Airport editor (12/16 done)
 - [ ] YAAT-2517 YAATEdit M4.5: Live graph validation (sub-issue of YAAT-1989) · release vNext
 - [ ] YAAT-2518 YAATEdit M4.6: Gate tags, movement areas and save (sub-issue of YAAT-1989) · release vNext
 - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor (sub-issue of YAAT-1989) · release vNext
@@ -25,8 +25,6 @@
     - [ ] YAAT-2952 Merge window: one public field-label and section table from Yaat.Sim
   - [ ] YAAT-2517 YAATEdit M4.5: Live graph validation · release vNext
   - [ ] YAAT-2518 YAATEdit M4.6: Gate tags, movement areas and save · release vNext
-    - [ ] YAAT-3174 Gate areas: send a new area to the sidecar writer with no key, so a name added on disk is refused · release vNext
-    - [ ] YAAT-3190 Gate areas: check a carried renamed area's name when the sidecar reloads, not only at write · release vNext
   - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor · release vNext
   - [ ] YAAT-2671 Merge feat/yaatedit to main (#1392) · release vNext
   - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON · release vNext
@@ -52,10 +50,10 @@
   - [ ] YAAT-2973 Scenario Editor: author the scenario sidecar (active runways, student lowest position) · release vNext
   - [ ] YAAT-2974 YAATEdit: flight strip editor in the Scenario Editor (upstream strip editor port) · release vNext
     - [ ] YAAT-2979 YAATEdit strip editor C4: prepopulate from the flight plan or DA preset, and strip commands found in other presets · release vNext
-      - [/] YAAT-3167 YAATEdit strip editor C4b: locked rows, print-source line and no-plan placeholders in the window · release vNext
       - [ ] YAAT-3168 Strip editor checks: judge owned steps after a conditional external strip step
       - [ ] YAAT-3169 Strip editor DA preview: follow an earlier FP/VP preset and an unknown AS position
       - [ ] YAAT-3173 Strip editor: preview a deferred aircraft's offset-0 WAIT payloads a second earlier, as a delayed one's · release vNext
+      - [ ] YAAT-3206 Strip editor: keep a locked row's arguments readable at the window's minimum width
     - [ ] YAAT-3087 Carry flight-strip entries along when a scenario aircraft's callsign is renamed
     - [ ] YAAT-3148 Flight Strip Editor: the full-strip Move slot tooltip says 1 = top
   - [ ] YAAT-2984 Scenario merge: let the picker load end when its UI post never runs
@@ -1037,7 +1035,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (31/59 done)
+### 1 Defects (32/59 done)
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
 - [ ] YAAT-1483 Sequence a SID's heading-to-intercept leg when the next leg is a fix-less course-to-altitude leg (KSJC SUNOL1 RW12B)
 - [ ] YAAT-1484 Parse TDLS initial altitudes written as 'MAINTAIN 5000FT' (every ZLA SID's hold is off)
@@ -1064,7 +1062,6 @@
 - [ ] YAAT-2858 CFIX then a later DVXM: the target speed is null past the crossing fix
 - [ ] YAAT-2907 A later at-or-above CFIX under a via compares against the present altitude, not the via's top
 - [ ] YAAT-3085 Classify a nav-path SID or STAR by its filed airport in ScenarioValidator
-- [/] YAAT-3172 Replace the crossing restriction when CFIX is restated for the same fix, instead of stacking the fix and looping back · release vNext
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
 
 ### 2 Refinements and rulings (1/26 done)
@@ -1108,11 +1105,10 @@
 - [ ] YAAT-1519 Restore a crossed published ceiling on a re-issued CVIA; lift a SID waypoint's ceiling once passed
 - [ ] YAAT-1868 Climb at no less than the profile rate toward a far constrained fix
 - [ ] YAAT-2828 Fly a SID FM leg as a wind-corrected track, not a heading
-- [ ] YAAT-3186 Warn when an IFR flight runs out of route and turns direct to its destination · release vNext
 
 ## Approaches and holds
 
-### 1 Defects (8/41 done)
+### 1 Defects (11/45 done)
 - [ ] YAAT-48 Check the SFO I28L MAP/DA (65 ft) against CIFP
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
 - [ ] YAAT-134 Procedure-turn leftovers: HOLDP magnetic course, LOC declination, navaid key
@@ -1132,9 +1128,6 @@
 - [ ] YAAT-2306 Final approach started inside its FAS trigger flies the no-wind approach speed
 - [ ] YAAT-2309 Rebuilt approach transition descends below the IAF's at-or-above altitude before the hold-in-lieu
 - [ ] YAAT-2311 Check that a bare CAPP to an aircraft vectored onto the final course flies no course reversal
-- [ ] YAAT-2385 CAPP on a vector drops the crossing restriction at the route fix (CFIX KLIDE 40 then CAPP descends at once) · release vNext
-- [ ] YAAT-2386 JAPP after a crossing restriction at an IAF starts the approach past that IAF (KLIDE skipped, enters at ZULUP) · release vNext
-- [ ] YAAT-2388 CAPP on a vector with a mid-transition route fix flies back to the transition's first fix · release vNext
 - [ ] YAAT-3134 Skip the procedure turn on CAPP when the aircraft is on a radar vector to the final course
 - [ ] YAAT-3137 Sample the approach glideslope at the FAF on an offset final course
 - [ ] YAAT-3138 CAPP direct to the FAF never reaches final
@@ -1144,8 +1137,12 @@
 - [ ] YAAT-3152 A CVA after FH drops the assigned heading instead of holding it to the turn point
 - [ ] YAAT-3155 A jet on a crosswind CVA descends to 500 ft AGL on the downwind side, far off course
 - [ ] YAAT-3198 Keep the approach clearance when DCT names a fix on the cleared approach · release vNext
+- [ ] YAAT-3208 CAPP on a vector with a crossing at a route fix: keep the heading until intercepting the approach, not fly to the fix
+- [ ] YAAT-3209 Carry a CFIX crossing on the right copy when the route names the fix twice
+- [ ] YAAT-3210 Fly a published or controller "at" approach altitude as an at, not as a floor
+- [ ] YAAT-3211 Keep an approach fix's published minimum when a carried CFIX is an at-or-below
 
-### 2 Refinements and rulings (3/19 done)
+### 2 Refinements and rulings (3/20 done)
 - [ ] YAAT-193 Add the HOLDP EFC argument and release path
 - [ ] YAAT-913 Read charted enroute holds from CIFP
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
@@ -1159,6 +1156,7 @@
 - [ ] YAAT-3133 Treat a vector that meets the visual final inside 1-2 nm as unusable for the join
 - [ ] YAAT-3139 Model the 5-9-1 intercept-distance exceptions in approach scoring
 - [ ] YAAT-3202 Keep the hold or approach when a CFIX is issued during it
+- [ ] YAAT-3207 Decide whether a feeder's minimum altitude binds an aircraft that joins the transition directly at its fix
 
 ### 3 Hygiene and tests (1/8 done)
 - [ ] YAAT-147 Give ApproachGateDatabase a scoped override; fix the XRWY refusal wording
@@ -1616,7 +1614,6 @@
 - [ ] YAAT-3179 Add CRC's .find command (blinking find square) to the Radar View
 - [ ] YAAT-3180 Add CRC ERAM's .fc runway centrelines and clear markers on a facility change
 - [ ] YAAT-3185 Add a favourite control to the Radar View's MAPS list
-- [/] YAAT-3187 Make Euroscope a datablock style, not a Radar profile, so any profile can use Euroscope datablocks · release vNext
 - [ ] YAAT-3192 Show the BRITE tray's LST and TEXT spinners only on the profiles they govern
 
 ## Client-driver MCP and automation pipe
