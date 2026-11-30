@@ -1408,7 +1408,7 @@
 
 ## Server: CRC, ERAM, vEDST and rooms
 
-### 1 Defects (5/32 done)
+### 1 Defects (6/32 done)
 - [ ] YAAT-135 Record in-facility cab positions with SelectionCodeFor when ambiguous
 - [ ] YAAT-1489 Forward the disconnect-coast clears from RoomEngine.DrainStateChangesToRoom like the engine's own drain
 - [ ] YAAT-630 Treat a transponder set to Off as not replying, like Standby
@@ -1434,7 +1434,6 @@
 - [ ] YAAT-2711 Gate yaat-server's dev-auth every-ARTCC answers on the Development environment, as /auth/dev is
 - [ ] YAAT-2857 Guard the per-room STARS line-number store against the tick loop's concurrent writes
 - [ ] YAAT-2930 Skip held STARS line numbers when the counter wraps past 99
-- [/] YAAT-3195 Clear an acknowledged pointout in the Radar View when the student clicks the target in CRC STARS · release vNext
 
 ### 2 Refinements and rulings (1/9 done)
 - [ ] YAAT-197 Confirm which vNAS position entities go over UDP before moving any
@@ -1526,7 +1525,7 @@
 
 ## Client UI: views, menus and windows
 
-### 1 Defects (5/39 done)
+### 1 Defects (5/40 done)
 - [ ] YAAT-100 Fix scenario-activation leftovers: Save-As JSON paths, dead assignment
 - [ ] YAAT-159 Keep the last flight-rules situation as the classifier hysteresis input
 - [ ] YAAT-165 Async load client leftovers: early Unload refusal, stale LoadId
@@ -1561,6 +1560,7 @@
 - [ ] YAAT-2770 Write the tower-cab image to its cache by temp file then move
 - [ ] YAAT-2926 Bring a focused off-screen STARS DCB tile into view
 - [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
+- [ ] YAAT-3203 A short callsign after a STARS scratchpad entry is read as scratchpad text
 
 ### 2 Refinements and rulings (8/21 done)
 - [ ] YAAT-99 Add the ATPA in-trail line to EuroScope tags; required view-model ctor params
@@ -1613,7 +1613,6 @@
 - [ ] YAAT-3012 Command suggestions throw before navdata loads: honour CommandInputController.NavDbReady
 - [ ] YAAT-3103 Split CommandInputController.ParseCommandInput and UpdateSuggestions under the function-size limit
 - [ ] YAAT-3161 Plan STARS and ERAM hot keys in the Radar view (End for MIN and the rest of the vNAS command reference) · release vNext
-- [ ] YAAT-3177 Keep Radar View settings per student position instead of per scenario · release vNext
 - [ ] YAAT-3179 Add CRC's .find command (blinking find square) to the Radar View
 - [ ] YAAT-3180 Add CRC ERAM's .fc runway centrelines and clear markers on a facility change
 - [ ] YAAT-3185 Add a favourite control to the Radar View's MAPS list
