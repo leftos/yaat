@@ -61,6 +61,15 @@ public sealed class HoldingPatternPhase : Phase
     /// <summary>True once the pilot has reported holding at the clearance limit and asked for further clearance.</summary>
     public bool ClearanceLimitReported { get; set; }
 
+    /// <summary>
+    /// The altitude a hold-in-lieu of a procedure turn is flown at once the aircraft reaches its fix: the hold leg's published
+    /// minimum, whatever crossing the controller gave at the fix, set by the approach clearance that builds the hold
+    /// (<see cref="ApproachCommandHandler"/>). The aircraft descends (or climbs) to it in the pattern and holds it until it
+    /// leaves inbound (AIM 5-4-9.a: a minimum altitude until established on the inbound course). Null for every other hold,
+    /// which leaves the altitude to the aircraft's targets.
+    /// </summary>
+    public double? HoldAltitudeFt { get; init; }
+
     private HoldState _state = HoldState.NavigatingToFix;
     private HoldingEntry _entry;
     private TrueHeading _outboundHeading;
@@ -97,6 +106,7 @@ public sealed class HoldingPatternPhase : Phase
                 Direction = Direction,
                 MaxCircuits = (MaxCircuits is { } max) ? Math.Max(1, max - _circuitsCompleted) : null,
                 IsHoldInLieu = IsHoldInLieu,
+                HoldAltitudeFt = HoldAltitudeFt,
                 IsMissedApproachHold = IsMissedApproachHold,
                 IsClearanceLimitHold = IsClearanceLimitHold,
                 ClearanceLimitReported = ClearanceLimitReported,
@@ -164,6 +174,8 @@ public sealed class HoldingPatternPhase : Phase
             return false;
         }
 
+        FlyHoldInLieuAltitude(ctx);
+
         switch (_state)
         {
             case HoldState.NavigatingToFix:
@@ -193,6 +205,21 @@ public sealed class HoldingPatternPhase : Phase
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Past the fix, a hold-in-lieu targets its altitude (<see cref="HoldAltitudeFt"/>); a controller's altitude held until
+    /// established (<see cref="ApproachAltitudeHold"/>) outranks it. On the way to the fix the targets stay as the approach
+    /// left them.
+    /// </summary>
+    private void FlyHoldInLieuAltitude(PhaseContext ctx)
+    {
+        if ((HoldAltitudeFt is not { } altitude) || (_state == HoldState.NavigatingToFix) || ApproachAltitudeHold.IsHeld(ctx.Aircraft))
+        {
+            return;
+        }
+
+        ctx.Targets.TargetAltitude = altitude;
     }
 
     private void TickNavigatingToFix(PhaseContext ctx)
@@ -524,6 +551,7 @@ public sealed class HoldingPatternPhase : Phase
             Entry = Entry is { } e ? (int)e : null,
             MaxCircuits = MaxCircuits,
             IsHoldInLieu = IsHoldInLieu,
+            HoldAltitudeFt = HoldAltitudeFt,
             IsMissedApproachHold = IsMissedApproachHold,
             IsClearanceLimitHold = IsClearanceLimitHold,
             ClearanceLimitReported = ClearanceLimitReported,
@@ -549,6 +577,7 @@ public sealed class HoldingPatternPhase : Phase
             Entry = dto.Entry is { } entry ? (HoldingEntry)entry : null,
             MaxCircuits = dto.MaxCircuits,
             IsHoldInLieu = dto.IsHoldInLieu,
+            HoldAltitudeFt = dto.HoldAltitudeFt,
             IsMissedApproachHold = dto.IsMissedApproachHold,
             IsClearanceLimitHold = dto.IsClearanceLimitHold,
             ClearanceLimitReported = dto.ClearanceLimitReported,

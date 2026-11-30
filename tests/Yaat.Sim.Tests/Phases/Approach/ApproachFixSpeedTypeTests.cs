@@ -86,7 +86,7 @@ public class ApproachFixSpeedTypeTests(ITestOutputHelper output)
             CrossFixAltitude: null,
             CrossFixAltType: null
         );
-        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac);
+        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac, 0);
         Assert.True(capp.Success, capp.Message);
         return ac;
     }
@@ -181,7 +181,7 @@ public class ApproachFixSpeedTypeTests(ITestOutputHelper output)
         ac.Procedure = new AircraftProcedure();
         ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = transition, Position = fix });
         var cmd = new ClearedApproachCommand(approach, airport, false, null, null, null, transition, fix.Lat, fix.Lon, null, null);
-        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac);
+        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac, 0);
         Assert.True(capp.Success, capp.Message);
         return ac;
     }
@@ -200,7 +200,7 @@ public class ApproachFixSpeedTypeTests(ITestOutputHelper output)
         ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = transition, Position = fix });
         ac.Approach.Expected = approach;
         var cmd = new ClearedApproachCommand(approach, airport, false, null, null, null, null, null, null, null, null);
-        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac);
+        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac, 0);
         Assert.True(capp.Success, capp.Message);
         Assert.Equal(transition, ac.Approach.PendingClearance?.ConnectingFix);
         return ac;

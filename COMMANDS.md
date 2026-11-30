@@ -1591,7 +1591,7 @@ Approach clearances use FAA [CIFP](#glossary) procedure data. Approach IDs can b
 | Command | Effect |
 |---------|--------|
 | `CAPP ILS28R` | Cleared ILS Runway 28R approach — navigates through the full procedure (IAF → IF → FAF → final) |
-| `JAPP ILS28R` | Join ILS 28R approach at nearest IAF/IF ahead of the aircraft |
+| `JAPP ILS28R` | Join ILS 28R approach at the approach fix on the aircraft's route, else the nearest IAF/IF ahead of the aircraft |
 | `CAPPSI ILS28R` | Cleared straight-in ILS 28R (skips hold-in-lieu of procedure turn) |
 | `JAPPSI ILS28R` | Join straight-in ILS 28R (skips hold-in-lieu) |
 | `CAPPF ILS28R` | Forced approach clearance — marks the clearance as forced and, on the implied-PTAC branch, forces the capture on the implied-PTAC branch: the aircraft captures the FAC regardless of angle instead of busting through (overshoots and S-turns back). Approach scoring records `WasForced`. |
@@ -1651,7 +1651,11 @@ Nothing is restated when no reduction is in force, or when the standing instruct
 
 **Localizer bust-through detection:** When an aircraft on a heading intercept crosses the final approach course but its heading is too far off to capture, the pilot says "unable, passing through the localizer" and the approach is cancelled. "Too far off" is the capture rule: more than 30° (45° for a helicopter) from the final approach course and, on a straight-in, from the runway number too, the smaller of the two counting; the assigned heading counts against the runway number as well. The aircraft continues on its current heading. `PTACF`/`CAPPF` force the capture and never bust through.
 
-**Hold-in-lieu:** When a procedure includes a hold-in-lieu of procedure turn (e.g., at an IAF), `JAPP` automatically executes one holding circuit before proceeding. Use `CAPPSI`/`JAPPSI` to skip it.
+**Entry fix:** A `CAPP` or `JAPP` whose route, `DCT` or `AT` fix lies on one of the approach's transitions enters the approach at that fix, never back at the transition's first fix, and lists no fix twice: with the aircraft past SNS, `SNS ZEBED ZEBED MINCK` becomes `ZEBED MINCK`. Adjacent legs at the same fix are one approach fix, with the arriving leg's altitude. `JAPP` prefers the approach fix on the route over the nearest IAF; with none on the route it joins at the nearest IAF/IF as before.
+
+**Crossing carried into the approach:** A `CFIX` given before `CAPP`/`JAPP`, or in the clearance itself, at a fix the approach flies stays on that approach fix as the controller's crossing: its altitude always, its speed only when given in the same transmission as the approach clearance (7110.65 §5-7-1). It replaces the published restriction at that fix only; past it the published altitudes govern. A `CFIX` at a fix the approach does not fly is not carried.
+
+**Hold-in-lieu:** When a procedure includes a hold-in-lieu of procedure turn at an IAF, `CAPP` or `JAPP` to that IAF (by route, `DCT` or `AT`) flies one circuit, starting when the aircraft reaches the fix, at the hold leg's published minimum altitude (KMRY I10R at ZEBED: 2,600) whatever crossing was given there, climbing to it when below; a `DM`/`CM` in the hold still wins. The fixes past the hold follow it, and until then the nav route lists them. `CAPPSI`/`JAPPSI`, a heading that intercepts the final approach course and a NoPT segment fly no circuit.
 
 **Procedure turn (PI):** When the published approach has a charted procedure turn (e.g. KCCR S19R via the COLLI transition), `CAPP` automatically engages it per AIM 5-4-9.1 when **any** of the following is true: (a) the aircraft is entering via the PI-bearing transition (e.g. CCR is in the nav route as the PT anchor), (b) you issued `DCT <fix>` to the PT anchor as part of CAPP, or (c) the aircraft's heading vs the inbound FAC exceeds 90° (no straight-in possible).
 

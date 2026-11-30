@@ -651,7 +651,7 @@ public class CfixRestatedAfterFixSequencedTests
             CrossFixAltitude: null,
             CrossFixAltType: null
         );
-        CommandResult cleared = ApproachCommandHandler.TryClearedApproach(capp, ac);
+        CommandResult cleared = ApproachCommandHandler.TryClearedApproach(capp, ac, 0);
         Assert.True(cleared.Success, cleared.Message);
         HoldingPatternPhase hold = Assert.Single(ac.Phases!.Phases.OfType<HoldingPatternPhase>());
         Assert.Equal(1, hold.MaxCircuits);

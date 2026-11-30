@@ -58,7 +58,7 @@ public class HoldInLieuInboundCourseTests(ITestOutputHelper output)
             CrossFixAltitude: null,
             CrossFixAltType: null
         );
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
         Assert.True(result.Success, result.Message);
         Assert.NotNull(aircraft.Phases);
 

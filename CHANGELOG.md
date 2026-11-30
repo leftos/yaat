@@ -16,6 +16,9 @@
 
 ### Fixed
 
+- CAPP and JAPP join the approach at the fix on the aircraft's route instead of flying back to the transition's start, listing each fix once.
+- A crossing given with CFIX before CAPP or JAPP stays in force at that fix through the approach clearance.
+- A hold-in-lieu at the approach's first fix starts on reaching the fix and is flown at its published altitude.
 - Restating `CFIX` for a fix already on the route replaces its crossing, so the aircraft no longer loops back to cross the fix again.
 - A `CFIX` at a fix the aircraft already passed or a direct skipped is refused, and one off the route is added with a warning.
 - A new instruction cancels only queued AT and WAIT blocks on its own axes, naming each lost one, so `DCT` no longer drops an unrelated `AT 2000 APT MRY`.

@@ -225,7 +225,7 @@ public class ApproachTransitionTests(ITestOutputHelper output)
         aircraft.Approach.Expected = "H12-Z";
 
         var cmd = new ClearedApproachCommand("H12-Z", "KOAK", false, null, null, null, null, null, null, null, null);
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
 
         output.WriteLine($"CAPP result: {result.Success} — {result.Message}");
         Assert.True(result.Success, result.Message);
@@ -285,7 +285,7 @@ public class ApproachTransitionTests(ITestOutputHelper output)
         }
 
         var cappH12 = new ClearedApproachCommand("H12-Z", "KOAK", false, null, null, null, null, null, null, null, null);
-        Assert.True(ApproachCommandHandler.TryClearedApproach(cappH12, aircraft).Success, "H12-Z deferred");
+        Assert.True(ApproachCommandHandler.TryClearedApproach(cappH12, aircraft, 0).Success, "H12-Z deferred");
         Assert.Equal("H12-Z", aircraft.Approach.PendingClearance!.Clearance.ApproachId);
         Assert.Equal("HIRMO", aircraft.Approach.PendingClearance.ConnectingFix);
 
@@ -305,7 +305,7 @@ public class ApproachTransitionTests(ITestOutputHelper output)
         }
 
         var cappH30 = new ClearedApproachCommand("H30-Z", "KOAK", false, null, null, null, null, null, null, null, null);
-        Assert.True(ApproachCommandHandler.TryClearedApproach(cappH30, aircraft).Success, "H30-Z deferred");
+        Assert.True(ApproachCommandHandler.TryClearedApproach(cappH30, aircraft, 0).Success, "H30-Z deferred");
         Assert.Equal("H30-Z", aircraft.Approach.PendingClearance!.Clearance.ApproachId);
         Assert.Equal("ALLXX", aircraft.Approach.PendingClearance.ConnectingFix);
 
@@ -316,7 +316,7 @@ public class ApproachTransitionTests(ITestOutputHelper output)
             reference.Targets.NavigationRoute.Add(new NavigationTarget { Name = name, Position = new LatLon(pos.Lat, pos.Lon) });
         }
 
-        Assert.True(ApproachCommandHandler.TryClearedApproach(cappH30, reference).Success);
+        Assert.True(ApproachCommandHandler.TryClearedApproach(cappH30, reference, 0).Success);
         var expectedTail = reference
             .Targets.NavigationRoute.Skip(reference.Targets.NavigationRoute.ToList().FindIndex(t => t.Name == "ALLXX") + 1)
             .Select(t => t.Name)
@@ -345,14 +345,14 @@ public class ApproachTransitionTests(ITestOutputHelper output)
         aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = "HIRMO", Position = new LatLon(hirmoPos.Value.Lat, hirmoPos.Value.Lon) });
 
         var first = new ClearedApproachCommand("H12-Z", "KOAK", false, null, null, null, null, null, null, null, null);
-        Assert.True(ApproachCommandHandler.TryClearedApproach(first, aircraft).Success);
+        Assert.True(ApproachCommandHandler.TryClearedApproach(first, aircraft, 0).Success);
 
         aircraft.Targets.NavigationRoute.Add(
             new NavigationTarget { Name = "STALE_TAIL", Position = new LatLon(hirmoPos.Value.Lat + 0.01, hirmoPos.Value.Lon) }
         );
 
         var second = new ClearedApproachCommand("H12-Z", "KOAK", false, null, null, null, null, null, null, null, null);
-        Assert.True(ApproachCommandHandler.TryClearedApproach(second, aircraft).Success);
+        Assert.True(ApproachCommandHandler.TryClearedApproach(second, aircraft, 0).Success);
         Assert.Equal("HIRMO", aircraft.Approach.PendingClearance?.ConnectingFix);
 
         var names = aircraft.Targets.NavigationRoute.Select(t => t.Name).ToList();
@@ -381,12 +381,12 @@ public class ApproachTransitionTests(ITestOutputHelper output)
         aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = "HIRMO", Position = new LatLon(hirmoPos.Value.Lat, hirmoPos.Value.Lon) });
 
         var deferred = new ClearedApproachCommand("H12-Z", "KOAK", false, null, null, null, null, null, null, null, null);
-        Assert.True(ApproachCommandHandler.TryClearedApproach(deferred, aircraft).Success);
+        Assert.True(ApproachCommandHandler.TryClearedApproach(deferred, aircraft, 0).Success);
         Assert.NotNull(aircraft.Approach.PendingClearance);
 
         aircraft.Targets.AssignedMagneticHeading = new MagneticHeading(320);
         var immediate = new ClearedApproachCommand("H12-Z", "KOAK", false, null, null, null, null, null, null, null, null);
-        Assert.True(ApproachCommandHandler.TryClearedApproach(immediate, aircraft).Success);
+        Assert.True(ApproachCommandHandler.TryClearedApproach(immediate, aircraft, 0).Success);
 
         Assert.Null(aircraft.Approach.PendingClearance);
         Assert.NotNull(aircraft.Phases);
@@ -424,7 +424,7 @@ public class ApproachTransitionTests(ITestOutputHelper output)
         aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = "HIRMO", Position = new LatLon(hirmoPos.Value.Lat, hirmoPos.Value.Lon) });
 
         var cmd = new ClearedApproachCommand("H12-Z", "KOAK", false, null, null, null, null, null, null, null, null);
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
 
         Assert.True(result.Success, result.Message);
         // On assigned heading → immediate activation via intercept
@@ -464,7 +464,7 @@ public class ApproachTransitionTests(ITestOutputHelper output)
         // AT HIRMO CAPP H12-Z — AT fix matches the connecting fix in the nav route,
         // so it defers just like a bare CAPP (the AT is redundant).
         var cmd = new ClearedApproachCommand("H12-Z", "KOAK", false, "HIRMO", hirmoPos.Value.Lat, hirmoPos.Value.Lon, null, null, null, null, null);
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
 
         Assert.True(result.Success, result.Message);
         // AT fix matches connecting fix → deferred, same as bare CAPP
@@ -504,7 +504,7 @@ public class ApproachTransitionTests(ITestOutputHelper output)
 
         // DCT HIRMO CAPP → immediate (DCT implies leaving the STAR route)
         var cmd = new ClearedApproachCommand("H12-Z", "KOAK", false, null, null, null, "HIRMO", hirmoPos.Value.Lat, hirmoPos.Value.Lon, null, null);
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
 
         Assert.True(result.Success, result.Message);
         Assert.NotNull(aircraft.Phases);
@@ -738,7 +738,7 @@ public class ApproachTransitionTests(ITestOutputHelper output)
         AircraftState aircraft = MakeAircraft(route: "SJC V334 UPEND", destinationRunway: "19L", heading: 320, lat: 37.5, lon: -122.1);
         var cmd = new ClearedApproachCommand("I19L", "KSFO", false, null, null, null, null, null, null, null, null);
 
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
 
         output.WriteLine($"CAPP result: {result.Success} — {result.Message}");
         Assert.True(result.Success, result.Message);
@@ -791,7 +791,7 @@ public class ApproachTransitionTests(ITestOutputHelper output)
         aircraft.Targets.HasExplicitSpeedCommand = true;
         var cmd = new ClearedApproachCommand("I19L", "KSFO", false, null, null, null, null, null, null, null, null);
 
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
 
         output.WriteLine($"CAPP result: {result.Success} — {result.Message}; target {aircraft.Targets.TargetSpeed?.ToString("F0") ?? "(none)"}");
         Assert.True(result.Success, result.Message);

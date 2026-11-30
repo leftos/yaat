@@ -147,7 +147,7 @@ public class AltitudeRestrictionSourceTests
         aircraft.Approach.Expected = "H12-Z";
 
         var cmd = new ClearedApproachCommand("H12-Z", "KOAK", false, null, null, null, null, null, null, null, null);
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
         Assert.True(result.Success, result.Message);
         Assert.NotNull(aircraft.Approach.PendingClearance);
 
@@ -302,7 +302,7 @@ public class AltitudeRestrictionSourceTests
         Assert.True(AltitudeRestrictionInForce.IsInForce(aircraft, approachAltitude), "past HIRMO the approach altitudes are not in force");
 
         var cmd = new ClearedApproachCommand("H12-Z", "KOAK", false, null, null, null, null, null, null, null, null);
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
         Assert.True(result.Success, result.Message);
         _output.WriteLine(
             $"pending {aircraft.Approach.PendingClearance?.ConnectingFix}, active {aircraft.Phases?.ActiveApproach?.ApproachId}, route "
@@ -771,7 +771,7 @@ public class AltitudeRestrictionSourceTests
         aircraft.Approach.Expected = "H12-Z";
 
         var cmd = new ClearedApproachCommand("H12-Z", "KOAK", false, null, null, null, null, null, null, null, null);
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
         Assert.True(result.Success, result.Message);
         Assert.NotNull(aircraft.Approach.PendingClearance);
         return aircraft;

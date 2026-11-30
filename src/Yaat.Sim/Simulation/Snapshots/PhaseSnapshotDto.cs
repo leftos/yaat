@@ -2289,6 +2289,11 @@ public sealed class HoldingPatternPhaseDto : PhaseDto
     /// before the field deserialize cleanly.</summary>
     public bool IsHoldInLieu { get; init; }
 
+    /// <summary>The altitude a hold-in-lieu is flown at past its fix. Optional (null for every other hold) and written only
+    /// when set, so recordings made before the field deserialize cleanly.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? HoldAltitudeFt { get; init; }
+
     /// <summary>The hold is the published missed-approach hold its approach's missed-approach fixes end in. Optional
     /// (defaults false) and written only when true, so recordings made before the field deserialize cleanly.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

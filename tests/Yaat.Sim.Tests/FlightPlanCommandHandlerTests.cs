@@ -499,7 +499,7 @@ public class FlightPlanCommandHandlerTests
             CrossFixAltitude: null,
             CrossFixAltType: null
         );
-        CommandResult cleared = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult cleared = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
         Assert.True(cleared.Success, cleared.Message);
         Assert.NotNull(aircraft.Phases?.CurrentPhase);
         Assert.NotNull(aircraft.Phases!.ActiveApproach);

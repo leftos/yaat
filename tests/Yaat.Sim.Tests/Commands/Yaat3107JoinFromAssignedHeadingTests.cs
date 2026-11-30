@@ -221,7 +221,7 @@ public sealed class Yaat3107JoinFromAssignedHeadingTests
         ac.Targets.AssignedMagneticHeading = vector.ToMagnetic(ac.Declination);
         ac.Targets.TargetTrueHeading = vector;
 
-        CommandResult result = ApproachCommandHandler.TryJoinApproach(new ClearedApproachStraightInCommand("S19R", "KCCR"), ac);
+        CommandResult result = ApproachCommandHandler.TryJoinApproach(new ClearedApproachStraightInCommand("S19R", "KCCR"), ac, 0);
 
         Assert.True(result.Success, result.Message);
     }

@@ -168,7 +168,7 @@ public class ApproachGoAroundAndWaitTests(ITestOutputHelper output)
             CrossFixAltitude: null,
             CrossFixAltType: null
         );
-        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac);
+        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac, 0);
         Assert.True(capp.Success, capp.Message);
         engine.World.AddAircraft(ac);
 

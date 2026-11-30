@@ -250,23 +250,32 @@ public sealed class ApproachNavigationPhase : Phase
     {
         ApproachFix fix = Fixes[_currentFixIndex];
 
+        // Past a hold-in-lieu at this phase's last fix the approach goes on through the fixes flown after the hold: on the
+        // route too, for the speed look-ahead and the route overlay, with the hold's fix flown over so the route never turns
+        // short of the hold.
+        IReadOnlyList<ApproachFix> pastHold = FixesPastHold(ctx.Aircraft.Phases);
+        bool overflyLast = pastHold.Count > 0;
+
         ctx.Targets.NavigationRoute.Clear();
-        ctx.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Latitude, fix.Longitude) });
+        ctx.Targets.NavigationRoute.Add(
+            new NavigationTarget
+            {
+                Name = fix.Name,
+                Position = new LatLon(fix.Latitude, fix.Longitude),
+                IsFlyOver = overflyLast && (_currentFixIndex == Fixes.Count - 1),
+            }
+        );
 
         // Add remaining fixes so UpdateSpeedPlanning can scan ahead for speed constraints.
         // Only SpeedRestriction is set — the phase handles altitude constraints itself.
         for (int i = _currentFixIndex + 1; i < Fixes.Count; i++)
         {
-            ApproachFix future = Fixes[i];
-            ctx.Targets.NavigationRoute.Add(
-                new NavigationTarget
-                {
-                    Name = future.Name,
-                    Position = new LatLon(future.Latitude, future.Longitude),
-                    SpeedRestriction = future.SpeedRestriction,
-                    IsFlyOver = future.IsFlyOver,
-                }
-            );
+            ctx.Targets.NavigationRoute.Add(LookAheadTarget(Fixes[i], overflyLast && (i == Fixes.Count - 1)));
+        }
+
+        foreach (ApproachFix future in pastHold)
+        {
+            ctx.Targets.NavigationRoute.Add(LookAheadTarget(future, false));
         }
 
         // Speed restriction is applied per fix; altitude is owned by the per-tick
@@ -278,6 +287,37 @@ public sealed class ApproachNavigationPhase : Phase
             ctx.Targets.TargetSpeed = speed;
             _spacingCeilingKts = speed;
         }
+    }
+
+    /// <summary>A route target ahead of the fix flown to: its position, fly-over and speed restriction, not its altitude.</summary>
+    private static NavigationTarget LookAheadTarget(ApproachFix fix, bool flyOver) =>
+        new()
+        {
+            Name = fix.Name,
+            Position = new LatLon(fix.Latitude, fix.Longitude),
+            SpeedRestriction = fix.SpeedRestriction,
+            IsFlyOver = fix.IsFlyOver || flyOver,
+        };
+
+    /// <summary>
+    /// The fixes of the approach navigation that <paramref name="phases"/> flies after a hold-in-lieu of a procedure turn
+    /// straight after this phase (the hold at this phase's last fix); empty when no hold-in-lieu follows it, as for every
+    /// approach without one.
+    /// </summary>
+    internal IReadOnlyList<ApproachFix> FixesPastHold(PhaseList? phases)
+    {
+        if ((phases is null) || IsMissedApproach)
+        {
+            return [];
+        }
+
+        int index = phases.Phases.IndexOf(this);
+        if ((index < 0) || (index + 2 >= phases.Phases.Count) || (phases.Phases[index + 1] is not HoldingPatternPhase { IsHoldInLieu: true }))
+        {
+            return [];
+        }
+
+        return (phases.Phases[index + 2] is ApproachNavigationPhase { IsMissedApproach: false } next) ? next.Fixes : [];
     }
 
     /// <summary>

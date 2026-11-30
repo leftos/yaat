@@ -686,6 +686,7 @@ gate (see scoring below). VFR, visual (`VIS…`), and pattern traffic skip the �
   below** by the highest remaining `AtOrAbove`/`At`/`GlideSlopeIntercept` constraint (and the lower bound of a
   `Between`), and **bounded above** by the current altitude — the aircraft never climbs to capture the profile from
   below, except to climb back to the highest published floor (`HighestPublishedFloorFt`) once a held altitude is released. The controller's `AssignedAltitude` caps it, unless it is held until established (below), when it is flown as given.
+- **Entry and crossings** (`ApproachCommandHandler`): `SelectBestTransition` picks the transition, then `TrimToNavRouteConnection` (the immediate path as well as the deferred one) starts its fixes at the first fix on the aircraft's `NavigationRoute`, and a JAPP with none on the route falls to `TrimToNearestEntry`. `BuildApproachFixesWithTransition` merges adjacent legs at one fix into one `ApproachFix` (the arriving leg's altitude, fly-over if any leg flies over). `CarryControllerCrossings` puts a controller's `CFIX` on the approach fix of that name, replacing its published restriction there only, with its speed only when given in the clearance's own transmission; no revert is stored. `AddNavigationAndHold` assembles the phases.
 - Remaining fixes are appended to `NavigationRoute` with their speed restrictions so
   `FlightPhysics.UpdateSpeedPlanning` can look ahead; altitude is owned by the continuous-descent path, not the
   route.
@@ -734,6 +735,8 @@ entry (Direct / Teardrop / Parallel) from `theta = (aircraftHeading − inboundC
 (`HoldState`): `NavigatingToFix → EntryOutbound → EntryReturn → TurnToOutbound → Outbound → TurnToInbound →
 Inbound`, then loops. It **never self-completes** unless `MaxCircuits` is set (1 for hold-in-lieu of procedure
 turn); most RPO commands exit via `ClearsPhase`, while CM/DM/Speed/Mach are allowed without leaving the hold.
+
+A hold-in-lieu built by CAPP/JAPP anchors at the IAF the aircraft enters at and starts when it reaches that fix (`ApproachNavigationPhase` does not run first; the nav route lists the fixes past the hold meanwhile). Past the fix `HoldAltitudeFt` is the altitude it flies: the hold leg's published minimum whatever crossing the controller gave at the fix, climbing to it when below, set each tick by `FlyHoldInLieuAltitude` unless `ApproachAltitudeHold` holds a controller's altitude. It is null for every other hold. CAPPSI/JAPPSI, a heading intercepting final and a NoPT segment build no hold-in-lieu.
 
 A CIFP hold leg's (HA/HF/HM) course field is the **inbound** holding course.
 
@@ -1590,7 +1593,7 @@ One entry per file; paths are relative to `src/Yaat.Sim/`.
 ApproachNavigationPhase.cs     # Navigate through CIFP fix sequence (IAF→IF→FAF) with alt/speed restrictions + next-fix speed look-ahead
 InterceptCoursePhase.cs        # Fly current heading until intercepting final approach course; detects bust-through (sign flip → "unable, passing through the localizer"; 180s timeout, `TimeoutSeconds` for a `VisualJoin` → "unable to intercept the localizer, request vectors", or "unable to join the final for runway {rwy}, request vectors" for a visual join) and routes the pilot transmission (solo TTS or RPO amber line) via PilotResponder. ForcedIntercept (PTACF, CAPPF implied-PTAC) bypasses the 30° capture gate — forces capture on steep cuts, overshoots expected
                                # AssignedInterceptHeading: the controller's vector captured by the installer (ApproachCommandHandler/NavigationCommandHandler) before the clearance/join nulls ctx.Targets.AssignedMagneticHeading — legality is judged against this, not the live (already-cleared) target
-HoldingPatternPhase.cs         # AIM 5-3-8 holding with entry determination; MaxCircuits for hold-in-lieu
+HoldingPatternPhase.cs         # AIM 5-3-8 holding with entry determination; MaxCircuits and HoldAltitudeFt for hold-in-lieu
 ProcedureTurnPhase.cs          # AIM 5-4-9 procedure turn (PI leg): outbound on FAC reciprocal → 45° offset → 180° turn back → intercept inbound. Engaged by CAPP when DCT matches PT anchor or intercept angle > 90°
 ApproachClearance.cs           # Record on PhaseList storing active approach state + pre-built MAP fixes; AltitudeHeldUntilEstablished flags a controller's altitude held outside the FAF
 ApproachAltitudeHold.cs        # A controller's CM/DM/forced altitude on an approach leg outside the published FAF: keeps the approach, held until established (glideslope capture or next fix); IsApproachPhase, IsOutsideFaf, HoldIfOutsideFaf, Release

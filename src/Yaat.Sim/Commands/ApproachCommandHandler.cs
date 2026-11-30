@@ -67,11 +67,16 @@ public static class ApproachCommandHandler
     /// </summary>
     private const double PtacLevelToleranceFt = 10.0;
 
-    public static CommandResult TryClearedApproach(ClearedApproachCommand cmd, AircraftState aircraft)
+    /// <summary>
+    /// <c>CAPP</c>, given in transmission <paramref name="transmissionId"/> (the dispatch's
+    /// <see cref="DispatchContext.TransmissionId"/>; 0 outside a dispatch): a crossing speed stamped by that transmission is
+    /// restated with the clearance and carried onto the approach.
+    /// </summary>
+    public static CommandResult TryClearedApproach(ClearedApproachCommand cmd, AircraftState aircraft, int transmissionId)
     {
         ResolvedApproach resolved = ResolveApproach(cmd.ApproachId, cmd.AirportCode, aircraft);
         CommandResult cleared = WithApproachReadback(
-            TryClearedApproachCore(cmd, aircraft, resolved),
+            TryClearedApproachCore(cmd, aircraft, resolved, transmissionId),
             CommandDescriber.ToCanonicalType(cmd),
             resolved,
             approach => ClearedApproachReadback(cmd, approach)
@@ -384,7 +389,12 @@ public static class ApproachCommandHandler
             : result;
     }
 
-    private static CommandResult TryClearedApproachCore(ClearedApproachCommand cmd, AircraftState aircraft, ResolvedApproach resolved)
+    private static CommandResult TryClearedApproachCore(
+        ClearedApproachCommand cmd,
+        AircraftState aircraft,
+        ResolvedApproach resolved,
+        int transmissionId
+    )
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
@@ -423,6 +433,13 @@ public static class ApproachCommandHandler
 
         // Check conditions for deferred vs immediate approach activation
         bool hasDctFix = cmd.DctFix is not null;
+
+        // The aircraft joins the transition at the first of its fixes on the aircraft's own route, never back at the
+        // transition's first fix (AIM 5-4-6.a/b); an AT or DCT fix in the clearance names the entry itself.
+        if ((transition is not null) && (cmd.AtFix is null) && !hasDctFix)
+        {
+            approachFixes = TrimToNavRouteConnection(approachFixes, aircraft);
+        }
 
         // The vector the aircraft is on is the angle an implied-PTAC intercept is judged against, so
         // it is captured here — with the flag derived from the same read — and not after
@@ -575,15 +592,8 @@ public static class ApproachCommandHandler
             );
         }
 
-        // Handle rich CAPP forms: AT fix, DCT fix — prepend to approach fixes
-        if (cmd.AtFix is not null && cmd.AtFixLat is not null && cmd.AtFixLon is not null)
-        {
-            approachFixes.Insert(0, new ApproachFix(cmd.AtFix, cmd.AtFixLat.Value, cmd.AtFixLon.Value));
-        }
-        else if (cmd.DctFix is not null && cmd.DctFixLat is not null && cmd.DctFixLon is not null)
-        {
-            approachFixes.Insert(0, new ApproachFix(cmd.DctFix, cmd.DctFixLat.Value, cmd.DctFixLon.Value));
-        }
+        // Rich CAPP forms: the AT or DCT fix is the entry
+        approachFixes = WithClearanceEntryFix(approachFixes, cmd);
 
         // Apply crossing fix altitude if specified
         if (cmd.CrossFixAltitude is { } cxAlt && cxAlt > 0)
@@ -607,28 +617,22 @@ public static class ApproachCommandHandler
             }
         }
 
-        // Build phase sequence
-        if (approachFixes.Count > 0)
-        {
-            aircraft.Phases.Add(new ApproachNavigationPhase { Fixes = approachFixes, PostTurnJoin = cappProcedureTurn?.InboundJoin });
-        }
+        approachFixes = CarryControllerCrossings(approachFixes, aircraft.Targets.NavigationRoute, transmissionId);
 
         // Hold-in-lieu of procedure turn: when the chosen transition includes a hold leg
-        // (HF/HM/HA), insert a one-circuit HoldingPatternPhase at the IAF after the
-        // navigation phase. The aircraft flies the entry fixes (e.g. MOD → ZELAT), then
-        // the hold phase takes over (one circuit course-reversal), then FinalApproachPhase
-        // captures the FAC inbound. Mirrors the JAPP HILPT block at TryJoinApproach above.
+        // (HF/HM/HA), a one-circuit HoldingPatternPhase at the IAF. The aircraft flies the
+        // entry fixes to the hold fix (e.g. MOD → ZELAT), the hold phase takes over there
+        // (one circuit course-reversal), then the fixes past it and FinalApproachPhase.
         // Skipped when a PI procedure turn is already engaged (PT and HILPT are mutually
         // exclusive on real procedures).
+        HoldingPatternPhase? cappHold = null;
         if (cappProcedureTurn is null && transitionHasHilpt && procedure.HoldInLieuLeg is { } cappHoldLeg)
         {
             string? holdNavaid = HoldInLieuNavaid(procedure, cappHoldLeg);
-            HoldingPatternPhase? holdPhase = BuildHoldInLieuPhase(cappHoldLeg, holdNavaid, approachFixes, approachRunway.AirportId, finalCourse);
-            if (holdPhase is not null)
-            {
-                aircraft.Phases.Add(holdPhase);
-            }
+            cappHold = BuildHoldInLieuPhase(cappHoldLeg, holdNavaid, approachFixes, approachRunway.AirportId, finalCourse);
         }
+
+        AddNavigationAndHold(aircraft.Phases, approachFixes, cappHold, cappProcedureTurn?.InboundJoin);
 
         aircraft.Phases.Add(new FinalApproachPhase());
         bool isHeliApch = AircraftCategorization.Categorize(aircraft.AircraftType) == AircraftCategory.Helicopter;
@@ -645,9 +649,10 @@ public static class ApproachCommandHandler
 
     /// <summary>
     /// <c>JAPP</c>/<c>JAPPF</c>, <c>CAPPSI</c> or <c>JAPPSI</c>, read back as that command's canonical type
-    /// (<see cref="CommandDescriber.ToCanonicalType"/>).
+    /// (<see cref="CommandDescriber.ToCanonicalType"/>), given in transmission <paramref name="transmissionId"/> as for
+    /// <see cref="TryClearedApproach"/>.
     /// </summary>
-    public static CommandResult TryJoinApproach(ParsedCommand cmd, AircraftState aircraft)
+    public static CommandResult TryJoinApproach(ParsedCommand cmd, AircraftState aircraft, int transmissionId)
     {
         (string approachId, string? airportCode, bool force, bool straightIn) = cmd switch
         {
@@ -659,7 +664,7 @@ public static class ApproachCommandHandler
         CanonicalCommandType readbackType = CommandDescriber.ToCanonicalType(cmd);
         ResolvedApproach resolved = ResolveApproach(approachId, airportCode, aircraft);
         CommandResult joined = WithApproachReadback(
-            TryJoinApproachCore(force, straightIn, aircraft, resolved),
+            TryJoinApproachCore(force, straightIn, aircraft, resolved, transmissionId),
             readbackType,
             resolved,
             approach => JoinApproachReadback(readbackType, approach)
@@ -667,7 +672,13 @@ public static class ApproachCommandHandler
         return AttachProcedureSourceAdvisory(joined, resolved);
     }
 
-    private static CommandResult TryJoinApproachCore(bool force, bool straightIn, AircraftState aircraft, ResolvedApproach resolved)
+    private static CommandResult TryJoinApproachCore(
+        bool force,
+        bool straightIn,
+        AircraftState aircraft,
+        ResolvedApproach resolved,
+        int transmissionId
+    )
     {
         if (!resolved.Success)
         {
@@ -689,8 +700,8 @@ public static class ApproachCommandHandler
             ? BuildApproachFixesWithTransition(transition, procedure)
             : BuildApproachFixes(procedure);
 
-        // For JAPP: find nearest IAF/IF ahead of aircraft
-        List<ApproachFix> trimmedFixes = TrimToNearestEntry(approachFixes, aircraft);
+        // For JAPP: the approach fix the aircraft proceeds to on its route (or holds a crossing at), else the nearest IAF/IF
+        List<ApproachFix> trimmedFixes = JoinEntryFixes(approachFixes, aircraft);
 
         // Hold-in-lieu: if procedure has one and NOT straight-in, insert hold
         bool needsHold = procedure.HasHoldInLieu && !straightIn;
@@ -760,21 +771,17 @@ public static class ApproachCommandHandler
             }
         }
 
-        // Insert hold-in-lieu if needed (skipped when a PT is already engaged)
+        trimmedFixes = CarryControllerCrossings(trimmedFixes, aircraft.Targets.NavigationRoute, transmissionId);
+
+        // Hold-in-lieu if needed (skipped when a PT is already engaged), flown on reaching its fix as for CAPP
+        HoldingPatternPhase? jappHold = null;
         if (jappProcedureTurn is null && needsHold && procedure.HoldInLieuLeg is { } holdLeg)
         {
             string? holdNavaid = HoldInLieuNavaid(procedure, holdLeg);
-            HoldingPatternPhase? holdPhase = BuildHoldInLieuPhase(holdLeg, holdNavaid, trimmedFixes, approachRunway.AirportId, finalCourse);
-            if (holdPhase is not null)
-            {
-                aircraft.Phases.Add(holdPhase);
-            }
+            jappHold = BuildHoldInLieuPhase(holdLeg, holdNavaid, trimmedFixes, approachRunway.AirportId, finalCourse);
         }
 
-        if (trimmedFixes.Count > 0)
-        {
-            aircraft.Phases.Add(new ApproachNavigationPhase { Fixes = trimmedFixes, PostTurnJoin = jappProcedureTurn?.InboundJoin });
-        }
+        AddNavigationAndHold(aircraft.Phases, trimmedFixes, jappHold, jappProcedureTurn?.InboundJoin);
 
         aircraft.Phases.Add(new FinalApproachPhase());
         bool isHeliApch = AircraftCategorization.Categorize(aircraft.AircraftType) == AircraftCategory.Helicopter;
@@ -2541,8 +2548,25 @@ public static class ApproachCommandHandler
             Direction = holdLeg.TurnDirection == 'L' ? TurnDirection.Left : TurnDirection.Right,
             MaxCircuits = 1,
             IsHoldInLieu = true,
+            HoldAltitudeFt = HoldInLieuAltitudeFt(holdLeg),
         };
     }
+
+    /// <summary>
+    /// The altitude a hold-in-lieu is flown at past its fix: the hold leg's published minimum (AIM 5-4-9.a: "a minimum altitude
+    /// until the aircraft is established on the inbound course"), read as a floor: an at, at-or-above or glideslope-intercept
+    /// altitude, or the lower bound of a window; null for an at-or-below leg or one with none. A controller's crossing at the
+    /// fix binds only at the fix: past it the published altitudes apply (AIM 5-4-7.f).
+    /// </summary>
+    private static double? HoldInLieuAltitudeFt(CifpLeg holdLeg) =>
+        holdLeg.Altitude switch
+        {
+            { Type: CifpAltitudeRestrictionType.Between, Altitude2Ft: { } lower } => lower,
+            {
+                Type: CifpAltitudeRestrictionType.At or CifpAltitudeRestrictionType.AtOrAbove or CifpAltitudeRestrictionType.GlideSlopeIntercept,
+            } floor => floor.Altitude1Ft,
+            _ => null,
+        };
 
     /// <summary>
     /// Build a <see cref="ProcedureTurnPhase"/> from the procedure's PI leg. The PT anchor
@@ -2807,7 +2831,8 @@ public static class ApproachCommandHandler
                 }
             }
 
-            result.Add(
+            AddOrMergeFix(
+                result,
                 new ApproachFix(
                     leg.FixIdentifier,
                     pos.Value.Lat,
@@ -2852,22 +2877,162 @@ public static class ApproachCommandHandler
 
     private static List<ApproachFix> TrimToNavRouteConnection(List<ApproachFix> fixes, AircraftState aircraft)
     {
-        if (fixes.Count == 0)
+        int first = FirstNavRouteFixIndex(fixes, aircraft);
+        return first >= 0 ? fixes.GetRange(first, fixes.Count - first) : fixes;
+    }
+
+    /// <summary>The index of the first of <paramref name="fixes"/> on the aircraft's navigation route, or -1 when none is.</summary>
+    private static int FirstNavRouteFixIndex(List<ApproachFix> fixes, AircraftState aircraft)
+    {
+        var navNames = new HashSet<string>(aircraft.Targets.NavigationRoute.Select(t => t.Name), StringComparer.OrdinalIgnoreCase);
+        return fixes.FindIndex(f => navNames.Contains(f.Name));
+    }
+
+    /// <summary>
+    /// JAPP's entry: from the first of <paramref name="fixes"/> on the aircraft's navigation route (the fix it proceeds to or
+    /// holds a crossing at), else from the nearest IAF or IF ahead of it.
+    /// </summary>
+    private static List<ApproachFix> JoinEntryFixes(List<ApproachFix> fixes, AircraftState aircraft)
+    {
+        int first = FirstNavRouteFixIndex(fixes, aircraft);
+        return first >= 0 ? fixes.GetRange(first, fixes.Count - first) : TrimToNearestEntry(fixes, aircraft);
+    }
+
+    /// <summary>
+    /// A CAPP naming its own AT or DCT fix enters there: at that fix of <paramref name="fixes"/> when it is one, the fixes
+    /// before it dropped, else with the fix put in front of them; the CAPP's own crossing altitude is stamped on that entry
+    /// (<see cref="WithClearanceCrossing"/>). Without either fix, <paramref name="fixes"/> unchanged.
+    /// </summary>
+    private static List<ApproachFix> WithClearanceEntryFix(List<ApproachFix> fixes, ClearedApproachCommand cmd)
+    {
+        (string? name, double? lat, double? lon) =
+            ((cmd.AtFix is not null) && (cmd.AtFixLat is not null) && (cmd.AtFixLon is not null))
+                ? (cmd.AtFix, cmd.AtFixLat, cmd.AtFixLon)
+                : (cmd.DctFix, cmd.DctFixLat, cmd.DctFixLon);
+        if ((name is null) || (lat is not { } entryLat) || (lon is not { } entryLon))
         {
             return fixes;
         }
 
-        var navNames = new HashSet<string>(aircraft.Targets.NavigationRoute.Select(t => t.Name), StringComparer.OrdinalIgnoreCase);
-
-        for (int i = 0; i < fixes.Count; i++)
+        int index = fixes.FindIndex(f => f.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (index >= 0)
         {
-            if (navNames.Contains(fixes[i].Name))
-            {
-                return fixes.GetRange(i, fixes.Count - i);
-            }
+            List<ApproachFix> trimmed = fixes.GetRange(index, fixes.Count - index);
+            trimmed[0] = WithClearanceCrossing(trimmed[0], cmd);
+            return trimmed;
         }
 
+        fixes.Insert(0, WithClearanceCrossing(new ApproachFix(name, entryLat, entryLon), cmd));
         return fixes;
+    }
+
+    /// <summary>
+    /// <paramref name="fix"/> carrying the crossing altitude given in the CAPP itself as its ATC-issued restriction, crossed
+    /// there as a carried CFIX is (<see cref="CarryControllerCrossings"/>); unchanged when the CAPP gives none.
+    /// </summary>
+    private static ApproachFix WithClearanceCrossing(ApproachFix fix, ClearedApproachCommand cmd) =>
+        ((cmd.CrossFixAltitude is { } crossingFt) && (crossingFt > 0))
+            ? fix with
+            {
+                Altitude = FlightCommandHandler.ToAltitudeRestriction(crossingFt, cmd.CrossFixAltType ?? CrossFixAltitudeType.At),
+            }
+            : fix;
+
+    /// <summary>
+    /// A leg ending at the fix the leg before it ended at (a TF to an IAF, then the IAF's HF hold) adds no point to fly: one
+    /// entry keeps the earlier leg's crossing altitude and speed, the first role either leg codes, and fly-over when either
+    /// leg flies over. The hold itself is the hold leg's own phase.
+    /// </summary>
+    private static void AddOrMergeFix(List<ApproachFix> fixes, ApproachFix fix)
+    {
+        if ((fixes.Count == 0) || !fixes[^1].Name.Equals(fix.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            fixes.Add(fix);
+            return;
+        }
+
+        ApproachFix earlier = fixes[^1];
+        bool earlierHasSpeed = earlier.SpeedKts is not null;
+        fixes[^1] = earlier with
+        {
+            Altitude = earlier.Altitude ?? fix.Altitude,
+            SpeedKts = earlierHasSpeed ? earlier.SpeedKts : fix.SpeedKts,
+            SpeedType = earlierHasSpeed ? earlier.SpeedType : fix.SpeedType,
+            Role = (earlier.Role != CifpFixRole.None) ? earlier.Role : fix.Role,
+            IsFlyOver = earlier.IsFlyOver || fix.IsFlyOver,
+        };
+    }
+
+    /// <summary>
+    /// A crossing the controller gave at a fix of the approach before clearing it stays binding at that fix (7110.65
+    /// 4-8-1.b.2, AIM 5-4-7.f): its altitude, of its own kind, replaces the published one there. Its speed replaces the
+    /// published speed only when given in the clearance's own transmission, <paramref name="transmissionId"/>: an approach
+    /// clearance cancels the speeds assigned before it unless they are restated (7110.65 5-7-1). Past the fix the published
+    /// altitudes govern; nothing reverts to an earlier assigned altitude.
+    /// </summary>
+    private static List<ApproachFix> CarryControllerCrossings(List<ApproachFix> fixes, IReadOnlyList<NavigationTarget> route, int transmissionId)
+    {
+        var carried = new List<ApproachFix>(fixes.Count);
+        foreach (ApproachFix fix in fixes)
+        {
+            NavigationTarget? crossing = route.FirstOrDefault(t => t.Name.Equals(fix.Name, StringComparison.OrdinalIgnoreCase));
+            ApproachFix kept = crossing is null ? fix : WithControllerCrossing(fix, crossing, transmissionId);
+            if (!ReferenceEquals(kept, fix) && Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug("Controller crossing carried onto approach fix {Fix}: alt={Alt} speed={Speed}", fix.Name, kept.Altitude, kept.SpeedKts);
+            }
+
+            carried.Add(kept);
+        }
+
+        return carried;
+    }
+
+    private static ApproachFix WithControllerCrossing(ApproachFix fix, NavigationTarget crossing, int transmissionId)
+    {
+        ApproachFix carried = crossing.AltitudeRestriction is { Source: CifpAltitudeRestrictionSource.Atc } altitude
+            ? fix with
+            {
+                Altitude = altitude,
+            }
+            : fix;
+        if ((transmissionId != 0) && (crossing.SpeedTransmissionId == transmissionId) && (crossing.SpeedRestriction is { } speed))
+        {
+            carried = carried with { SpeedKts = speed.SpeedKts, SpeedType = speed.Type };
+        }
+
+        return carried;
+    }
+
+    /// <summary>
+    /// The approach navigation, with a hold-in-lieu flown on reaching its fix: the fixes up to the hold fix, the hold, then
+    /// the fixes past it. Without a hold, one navigation phase. <see cref="BuildHoldInLieuPhase"/> builds a hold only at one
+    /// of the fixes it is given, these <paramref name="fixes"/>, so the hold's fix is always among them.
+    /// </summary>
+    private static void AddNavigationAndHold(PhaseList phases, List<ApproachFix> fixes, HoldingPatternPhase? hold, ProcedureTurnInbound? postTurnJoin)
+    {
+        if (hold is null)
+        {
+            if (fixes.Count > 0)
+            {
+                phases.Add(new ApproachNavigationPhase { Fixes = fixes, PostTurnJoin = postTurnJoin });
+            }
+
+            return;
+        }
+
+        int holdIndex = fixes.FindIndex(f => f.Name.Equals(hold.FixName, StringComparison.OrdinalIgnoreCase));
+        if (holdIndex < 0)
+        {
+            throw new InvalidOperationException($"The hold-in-lieu fix {hold.FixName} is not among the approach fixes.");
+        }
+
+        phases.Add(new ApproachNavigationPhase { Fixes = fixes.GetRange(0, holdIndex + 1), PostTurnJoin = postTurnJoin });
+        phases.Add(hold);
+        if (holdIndex + 1 < fixes.Count)
+        {
+            phases.Add(new ApproachNavigationPhase { Fixes = fixes.GetRange(holdIndex + 1, fixes.Count - holdIndex - 1) });
+        }
     }
 
     private static ApproachClearance BuildClearance(

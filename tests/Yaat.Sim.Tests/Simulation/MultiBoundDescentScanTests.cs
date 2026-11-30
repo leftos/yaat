@@ -560,7 +560,7 @@ public class MultiBoundDescentScanTests
         ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = "HIRMO", Position = new LatLon(hirmo.Lat, hirmo.Lon) });
         ac.Approach.Expected = "H12-Z";
         var cmd = new ClearedApproachCommand("H12-Z", "KOAK", false, null, null, null, null, null, null, null, null);
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, ac);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, ac, 0);
         Assert.True(result.Success, result.Message);
         Assert.NotNull(ac.Approach.PendingClearance);
 

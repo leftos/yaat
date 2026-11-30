@@ -588,7 +588,8 @@ public static class LiveTrafficAssumer
                 ac.Procedure.SetDestinationRunway(runway.Designator, fromStar: false);
                 CommandResult result = ApproachCommandHandler.TryClearedApproach(
                     new ClearedApproachCommand(null, runway.AirportId, true, null, null, null, null, null, null, null, null),
-                    ac
+                    ac,
+                    0
                 );
                 if (result.Success)
                 {

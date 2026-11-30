@@ -612,7 +612,7 @@ public class NavRouteRestrictionLatencyTests
         aircraft.Approach.Expected = "H12-Z";
 
         var cmd = new ClearedApproachCommand("H12-Z", "KOAK", false, null, null, null, null, null, null, null, null);
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
         Assert.True(result.Success, result.Message);
         Assert.NotNull(aircraft.Approach.PendingClearance);
         return aircraft;

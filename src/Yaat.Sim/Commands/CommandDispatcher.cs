@@ -2267,9 +2267,9 @@ public static class CommandDispatcher
                     ApplyApproachClearance(aircraft, ctx, () => ApproachCommandHandler.TryClearedVisualApproach(bareVisual, aircraft, ctx))
                 );
             case ClearedApproachCommand cmd:
-                return ApplyApproachClearance(aircraft, ctx, () => ApproachCommandHandler.TryClearedApproach(cmd, aircraft));
+                return ApplyApproachClearance(aircraft, ctx, () => ApproachCommandHandler.TryClearedApproach(cmd, aircraft, ctx.TransmissionId));
             case JoinApproachCommand or ClearedApproachStraightInCommand or JoinApproachStraightInCommand:
-                return ApplyApproachClearance(aircraft, ctx, () => ApproachCommandHandler.TryJoinApproach(command, aircraft));
+                return ApplyApproachClearance(aircraft, ctx, () => ApproachCommandHandler.TryJoinApproach(command, aircraft, ctx.TransmissionId));
             case PositionTurnAltitudeClearanceCommand cmd:
                 return ApplyApproachClearance(aircraft, ctx, () => ApproachCommandHandler.TryPtac(cmd, aircraft));
             case ClearedVisualApproachCommand cmd:
