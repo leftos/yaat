@@ -75,10 +75,11 @@ public class ScopeRendererBrightnessTests
             layers.HistoryCount,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            hovered,
+            HoveredCallsign: hovered,
             LensQueue: layers.QueueHovered,
             QueueHoveredCallsign: layers.QueueHovered ? aircraft[0].Callsign : null,
-            LensCheckIn: layers.CheckIn
+            LensCheckIn: layers.CheckIn,
+            SymbolTemplateId: templateId
         );
         return ScopeFrame.Build(input);
     }
@@ -405,7 +406,7 @@ public class ScopeRendererBrightnessTests
     {
         using var pin = MapBlinkPin.Phase(true);
         ScopeTrack track = Assert.Single(StarsWithLayers(SouthboundWithHistory()).Tracks);
-        ScopeFrame frame = new(ScopeTemplates.StarsId, [track]);
+        ScopeFrame frame = new(ScopeTemplates.StarsId, [track]) { SymbolTemplateId = ScopeTemplates.StarsId };
 
         using SKBitmap full = Render(frame, ScopeBrightness.Default with { Vector = 100 });
         using SKBitmap off = Render(frame, ScopeBrightness.Default with { Vector = 0 });
@@ -419,7 +420,7 @@ public class ScopeRendererBrightnessTests
     {
         using var pin = MapBlinkPin.Phase(true);
         ScopeTrack track = Assert.Single(StarsWithLayers(SouthboundWithHistory()).Tracks);
-        ScopeFrame frame = new(ScopeTemplates.StarsId, [track]);
+        ScopeFrame frame = new(ScopeTemplates.StarsId, [track]) { SymbolTemplateId = ScopeTemplates.StarsId };
 
         using SKBitmap full = Render(frame, ScopeBrightness.Default with { Hist = 100 });
         using SKBitmap off = Render(frame, ScopeBrightness.Default with { Hist = 0 });
@@ -446,7 +447,7 @@ public class ScopeRendererBrightnessTests
         int x = (int)MathF.Round(track.Symbol.X);
         int y = (int)MathF.Round(track.Symbol.Y);
         var underBox = new SKRectI(x - 1, y + 24, x + 2, y + 38);
-        ScopeFrame frame = new(ScopeTemplates.StarsId, [track]);
+        ScopeFrame frame = new(ScopeTemplates.StarsId, [track]) { SymbolTemplateId = ScopeTemplates.StarsId };
 
         using SKBitmap full = Render(frame, ScopeBrightness.Default with { Lens = 100, Vector = 100 });
         using SKBitmap off = Render(frame, ScopeBrightness.Default with { Lens = 0, Vector = 100 });
@@ -469,7 +470,7 @@ public class ScopeRendererBrightnessTests
         int x = (int)MathF.Round(track.Symbol.X);
         int y = (int)MathF.Round(track.Symbol.Y);
         var tagArea = new SKRectI(x + 6, y + 6, x + 6 + 40, y + 6 + (int)FontSize + 2);
-        ScopeFrame frame = new(ScopeTemplates.StarsId, [track]);
+        ScopeFrame frame = new(ScopeTemplates.StarsId, [track]) { SymbolTemplateId = ScopeTemplates.StarsId };
 
         using SKBitmap full = Render(frame, ScopeBrightness.Default with { Lens = 100 });
         using SKBitmap off = Render(frame, ScopeBrightness.Default with { Lens = 0 });
@@ -486,7 +487,10 @@ public class ScopeRendererBrightnessTests
         int x = (int)MathF.Round(track.Symbol.X);
         int y = (int)MathF.Round(track.Symbol.Y);
 
-        using SKBitmap bitmap = Render(new ScopeFrame(ScopeTemplates.StarsId, [track]), ScopeBrightness.Default);
+        using SKBitmap bitmap = Render(
+            new ScopeFrame(ScopeTemplates.StarsId, [track]) { SymbolTemplateId = ScopeTemplates.StarsId },
+            ScopeBrightness.Default
+        );
 
         // Below the symbol the white vector runs alone; where it crosses the symbol's bottom edge the blue ring covers it.
         Assert.True(Pixels(bitmap, new SKRectI(x - 1, y + 12, x + 2, y + 13)).Max(c => c.Red) > 200, "no white vector pixel below the symbol");
@@ -502,8 +506,14 @@ public class ScopeRendererBrightnessTests
         ScopeTrack freshTrack = Assert.Single(StarsWithLayers(SouthboundWithHistory()).Tracks);
         ScopeTrack staleTrack = Assert.Single(StarsWithLayers(stale).Tracks);
 
-        using SKBitmap freshBitmap = Render(new ScopeFrame(ScopeTemplates.StarsId, [freshTrack]), ScopeBrightness.Default);
-        using SKBitmap staleBitmap = Render(new ScopeFrame(ScopeTemplates.StarsId, [staleTrack]), ScopeBrightness.Default);
+        using SKBitmap freshBitmap = Render(
+            new ScopeFrame(ScopeTemplates.StarsId, [freshTrack]) { SymbolTemplateId = ScopeTemplates.StarsId },
+            ScopeBrightness.Default
+        );
+        using SKBitmap staleBitmap = Render(
+            new ScopeFrame(ScopeTemplates.StarsId, [staleTrack]) { SymbolTemplateId = ScopeTemplates.StarsId },
+            ScopeBrightness.Default
+        );
 
         Assert.True(staleTrack.IsStale);
         int fresh = MaxChannel(freshBitmap, VectorMidpoint(freshTrack));
@@ -560,7 +570,7 @@ public class ScopeRendererBrightnessTests
     {
         using var pin = MapBlinkPin.Phase(true);
         ScopeTrack track = TrackWithALegIntoItsSymbol();
-        var frame = new ScopeFrame(ScopeTemplates.StarsId, [track]);
+        var frame = new ScopeFrame(ScopeTemplates.StarsId, [track]) { SymbolTemplateId = ScopeTemplates.StarsId };
 
         using SKBitmap full = Render(frame, ScopeBrightness.Default);
         using SKBitmap half = Render(frame, ScopeBrightness.Default with { Lens = 50 });
@@ -578,7 +588,10 @@ public class ScopeRendererBrightnessTests
         using var pin = MapBlinkPin.Phase(true);
         ScopeTrack track = TrackWithALegIntoItsSymbol();
 
-        using SKBitmap bitmap = Render(new ScopeFrame(ScopeTemplates.StarsId, [track]), ScopeBrightness.Default);
+        using SKBitmap bitmap = Render(
+            new ScopeFrame(ScopeTemplates.StarsId, [track]) { SymbolTemplateId = ScopeTemplates.StarsId },
+            ScopeBrightness.Default
+        );
 
         Assert.True(AnyPixel(bitmap, SymbolLeftEdge(track), LensMagenta), "the symbol drew over the lens leg");
     }
@@ -590,8 +603,11 @@ public class ScopeRendererBrightnessTests
         ScopeTrack track = TrackWithALegIntoItsSymbol();
         ScopeBrightness lens0 = ScopeBrightness.Default with { Lens = 0 };
 
-        using SKBitmap withPath = Render(new ScopeFrame(ScopeTemplates.StarsId, [track]), lens0);
-        using SKBitmap noPath = Render(new ScopeFrame(ScopeTemplates.StarsId, [track with { IntentPath = null }]), lens0);
+        using SKBitmap withPath = Render(new ScopeFrame(ScopeTemplates.StarsId, [track]) { SymbolTemplateId = ScopeTemplates.StarsId }, lens0);
+        using SKBitmap noPath = Render(
+            new ScopeFrame(ScopeTemplates.StarsId, [track with { IntentPath = null }]) { SymbolTemplateId = ScopeTemplates.StarsId },
+            lens0
+        );
 
         SKRectI edge = SymbolLeftEdge(track);
         Assert.True(AnyPixel(withPath, edge, SymbolBlue), "no symbol-blue pixel at the symbol's left edge at LENS 0");
@@ -615,7 +631,7 @@ public class ScopeRendererBrightnessTests
         var lookup = new Dictionary<string, string> { ["a1"] = "A", ["b1"] = "B" };
 
         using SKBitmap bitmap = Render(
-            new ScopeFrame(ScopeTemplates.StarsId, []),
+            new ScopeFrame(ScopeTemplates.StarsId, []) { SymbolTemplateId = ScopeTemplates.StarsId },
             ScopeBrightness.Default with
             {
                 MapA = mapA,

@@ -883,6 +883,9 @@ The typed-entry grammar of the Scope's profile as CRC's own scope reads it (STAR
 **CRR group (ERAM)**:
 A named ERAM continuous range readout group (`LF`): a point and its member aircraft, each shown its distance to the point in a range data block; listed on the Radar's CRR view.
 
+**Datablock setting (Radar)**:
+The room's choice of datablock, beside the Scope profile: Default draws the profile's own block (STARS, ERAM, or each owner's under Mixed), EuroScope draws the EuroScope block, with its field clicks, flyouts, draw route and heading vector, on every track under any profile; the bar, target symbol, pinned markers, conflict ring and typed-entry dialect keep following the profile; picked and saved per student position type like the profile, changed with the DATABLOCK menu or `.scope datablock`, and carried by a pref set (`ScopeDatablockKind`).
+
 **Feedback area (Radar)**:
 The part of the Scope's entry area that shows the outcome of a sent entry (ACCEPT or the echo, a red error, or the handler's text); on STARS it replaces the Preview area, on ERAM/Mixed it is the lower half of the MCA, under the Preview area, and it clears on the next key (STARS), the next entry sent (ERAM/Mixed) or Esc.
 
@@ -977,7 +980,7 @@ A video map vNAS flags `TdmOnly` (an airport diagram): the Radar draws it only w
 A view pulled out of the dock onto the scope as its floating card (left press on its title to move it, `▸` to dock it again), anchored to the nearest scope corner by a dx/dy distance (`ScopePlacement`) and set by `.view … tear` (`ScopeTearoffLayer`).
 
 **Template (Radar)**:
-A C# description of a datablock's lines: which fixed named slots each line places, their separators and gaps; selected by id ("stars", "eram", "euroscope", or "mixed", which routes each track to its owner's template) and picked by the Scope profile alone (`ScopeViewModel.TemplateId` follows the profile kind); the Scope has no Template button.
+A C# description of a datablock's lines: which fixed named slots each line places, their separators and gaps; selected by id ("stars", "eram", "euroscope", or "mixed", which routes each track to its owner's template) and picked by the Scope profile and the datablock setting (`ScopeViewModel.TemplateId` is the EuroScope template on every track while the setting is EuroScope, else follows the profile kind); the Scope has no Template button.
 
 **Tile (Radar)**:
 One button of the Scope's toolbar or of a tray: a full-height tile on the bar, or a half tile stacked in a pair with another; a tray's tiles are half height with one line.
@@ -1115,9 +1118,9 @@ The first alias of a command in the controller's command scheme (`CommandPattern
 What a pointed or focused Give way to… / Follow… row draws on the ground views (`ScopePreview`, sent through `IMenuHost.SetScopePreview`): a ring on the row's aircraft, the commanded aircraft's route solid and the row aircraft's dashed, and, for Give way to…, the **meet point** ringed in amber. A pointed or focused Hold short of… stop draws the bar boxed and the aircraft's route solid to it, with no ring. It clears when the menu closes and is not drawn on the radar or the Scope.
 
 **Scope profile**:
-A Radar display file (STARS, ERAM, Mixed or EuroScope; `scope/profiles/{stars,eram,mixed,euroscope}.json`) that picks the bar, the datablock look (the renderer's template: stars, eram, mixed per owner, euroscope), the zoom bands, the toolbar order and the views order;
+A Radar display file (STARS, ERAM or Mixed; `scope/profiles/{stars,eram,mixed}.json`) that picks the bar, the target symbol, the default datablock look (the renderer's template: stars, eram, mixed per owner), the zoom bands, the typed-entry dialect, the toolbar order and the views order;
 
-picked once per room when the student position first arrives (an ERAM sector is ERAM, a TRACON or ATCT position STARS, else Mixed, or the profile last picked by hand for that position type) and changed with the PROFILE menu or `.scope profile`, and the STARS profile until the room has one;
+picked once per room when the student position first arrives (an ERAM sector is ERAM, a TRACON or ATCT position STARS, else Mixed, or the profile last picked by hand for that position type) and changed with the PROFILE menu or `.scope profile` (the datablock setting beside it has its own DATABLOCK menu and `.scope datablock`), and the STARS profile until the room has one;
 
 a pref set is the same shape with one user's values.
 

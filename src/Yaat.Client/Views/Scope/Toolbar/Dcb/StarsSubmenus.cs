@@ -32,6 +32,9 @@ public enum StarsDcbPage
     /// <summary>The YAAT page's PROFILE page.</summary>
     YaatProfile,
 
+    /// <summary>The YAAT page's DATABLOCK page.</summary>
+    YaatDatablock,
+
     /// <summary>The YAAT page's TOOLS page; while it shows, the Scope's open menu is TOOLS, so the Rings tool is armed.</summary>
     YaatTools,
 
@@ -194,13 +197,14 @@ public static class StarsSubmenus
 
     /// <summary>
     /// The YAAT page the Main page's YAAT tile shows: the classic bar's YAAT-only controls, PROFILE (its value the profile
-    /// name), OTHERS (its value the others level), AUTO, TOOLS, TDM and MVA, DISPLAY, DB, VIEWS and PILOT LENS, then DONE
-    /// back to the Main page. PROFILE, TOOLS, DISPLAY, DB, VIEWS and PILOT LENS open a page of their own; the rest act in
-    /// place.
+    /// name), DATABLOCK (its value the datablock setting), OTHERS (its value the others level), AUTO, TOOLS, TDM and MVA,
+    /// DISPLAY, DB, VIEWS and PILOT LENS, then DONE back to the Main page. PROFILE, DATABLOCK, TOOLS, DISPLAY, DB, VIEWS and
+    /// PILOT LENS open a page of their own; the rest act in place.
     /// </summary>
     public static IReadOnlyList<StarsDcbEntry> Yaat { get; } =
     [
         new("PROFILE\n%value%", DcbTileShape.Full, DcbTileKind.Normal, ScopeButtonId.Profile, NoMap) { Opens = StarsDcbPage.YaatProfile },
+        new("DATABLOCK\n%value%", DcbTileShape.Full, DcbTileKind.Normal, ScopeButtonId.Datablock, NoMap) { Opens = StarsDcbPage.YaatDatablock },
         new("OTHERS\n%value%", DcbTileShape.Full, DcbTileKind.Normal, ScopeButtonId.Others, NoMap),
         new("AUTO", DcbTileShape.Full, DcbTileKind.Normal, ScopeButtonId.Auto, NoMap),
         YaatOpener("TOOLS", StarsDcbPage.YaatTools),
@@ -214,8 +218,11 @@ public static class StarsSubmenus
         DoneTile(DcbTileShape.Full, StarsDcbPage.Main),
     ];
 
-    /// <summary>The PROFILE page: STARS, ERAM, MIXED and EUROSCOPE, each switching the Scope's profile.</summary>
+    /// <summary>The PROFILE page: STARS, ERAM and MIXED, each switching the Scope's profile.</summary>
     public static IReadOnlyList<StarsDcbEntry> YaatProfile { get; } = YaatMenu(StarsDcbPage.YaatProfile, ScopeButtonId.Profile, []);
+
+    /// <summary>The DATABLOCK page: DEFAULT and EUROSCOPE, each switching the room's datablock setting.</summary>
+    public static IReadOnlyList<StarsDcbEntry> YaatDatablock { get; } = YaatMenu(StarsDcbPage.YaatDatablock, ScopeButtonId.Datablock, []);
 
     /// <summary>The TOOLS page: J-RING, CONE, DRI 5, DRI 3 and the SIZE spinner.</summary>
     public static IReadOnlyList<StarsDcbEntry> YaatTools { get; } = YaatMenu(StarsDcbPage.YaatTools, ScopeButtonId.Tools, []);
@@ -272,6 +279,7 @@ public static class StarsSubmenus
             StarsDcbPage.TpaAtpa => TpaAtpa,
             StarsDcbPage.Yaat => Yaat,
             StarsDcbPage.YaatProfile => YaatProfile,
+            StarsDcbPage.YaatDatablock => YaatDatablock,
             StarsDcbPage.YaatTools => YaatTools,
             StarsDcbPage.YaatDisplay => YaatDisplay,
             StarsDcbPage.YaatDb => YaatDb,
@@ -311,6 +319,7 @@ public static class StarsSubmenus
     private static bool IsYaatMenu(StarsDcbPage page) =>
         page
             is StarsDcbPage.YaatProfile
+                or StarsDcbPage.YaatDatablock
                 or StarsDcbPage.YaatTools
                 or StarsDcbPage.YaatDisplay
                 or StarsDcbPage.YaatDb

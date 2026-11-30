@@ -1146,17 +1146,17 @@ When weather is loaded, wind direction/speed and altimeter setting are displayed
 
 ![The Radar under the Mixed profile with the classic navy bar of tiles, video maps and range rings](docs/user-guide/img/radar-view.png)
 
-The Radar shows video maps, target symbols, leader lines and datablocks in the look its profile picks: STARS, ERAM, Mixed or EuroScope tags.
+The Radar shows video maps, target symbols, leader lines and datablocks in the look its profile picks: STARS, ERAM or Mixed, with the datablock setting able to swap every datablock for EuroScope tags.
 
-The bar across the top of the Radar follows the room's Radar profile: under STARS it is the STARS DCB, under ERAM the ERAM Master Toolbar, and under Mixed or EuroScope the classic navy bar of tiles described further down. Picking a profile (PROFILE on any of the three bars, or `.scope profile <stars|eram|mixed|euroscope>`) swaps the bar at once, and every Radar window follows the room's profile.
+The bar across the top of the Radar follows the room's Radar profile: under STARS it is the STARS DCB, under ERAM the ERAM Master Toolbar, and under Mixed the classic navy bar of tiles described further down. Picking a profile (PROFILE on any of the three bars, or `.scope profile <stars|eram|mixed>`) swaps the bar at once, and every Radar window follows the room's profile. The datablock setting (DATABLOCK on any of the three bars, or `.scope datablock <default|euroscope>`) changes the datablock and leaves the bar alone.
 
 **The STARS DCB** is CRC's black band of green bevelled tiles, on its Main page in CRC's order: RANGE, PLACE CNTR, OFF CNTR, RR, PLACE RR, RR CNTR, MAPS, six map tiles, WX1 to WX6, BRITE, LDR DIR, LDR, CHAR SIZE, MODE, PREF, SITE, SSA FILTER, GI TEXT FILTER and SHIFT, with **HIDE DCB** and **YAAT** together at the bar's right edge. A tile with no YAAT feature behind it is dimmed and does nothing. When the window is narrower than the tiles, the bar scrolls sideways with no visible scrollbar: roll the wheel over the bar, or swipe sideways on a touchpad, to move the tiles (wheel down or a leftward swipe moves them left), and it never zooms the Radar. A click never scrolls the bar, but a spinner you latch scrolls fully into view, and while it is latched the wheel steps it; an unlatched spinner under the wheel scrolls the bar and keeps its value.
 
 RANGE and RR latch on a click: the wheel then steps the range or the ring spacing live, a second click accepts and Esc puts the value back. MAPS, BRITE, CHAR SIZE and PREF open their submenu in place of the Main page, and **DONE** or Esc returns to Main. In the BRITE submenu the RR tile steps the RINGS brightness (the range ring, the Rings tool's rings and the ATPA cones). **SHIFT** shows the Aux page (HISTORY, PTL LNTH, PTL OWN, PTL ALL, DWELL ON, TPA/ATPA and CRC's other Aux tiles), and SHIFT there returns to Main.
 
-**YAAT** opens the YAAT page: **PROFILE** (showing the profile), **OTHERS**, **AUTO**, **TOOLS**, **TDM** over **MVA**, **DISPLAY**, **DB**, **VIEWS**, **PILOT LENS** and **DONE**. OTHERS is lit while the others level is pinned and AUTO while any zoom-band pin is set. Each menu tile opens a page holding the classic bar's tray of the same name, less what CRC's own tiles already cover, plus a few controls CRC's tiles lack: **RR SHOW** on DISPLAY, the **ALERTS**, **LINE 4** and **DWELL** brightness spinners on DB, and the **LENS BRITE** spinner on PILOT LENS. The BRITE submenu's **LST** tile steps the pinned markers' brightness.
+**YAAT** opens the YAAT page: **PROFILE** (showing the profile), **DATABLOCK** (showing the datablock setting), **OTHERS**, **AUTO**, **TOOLS**, **TDM** over **MVA**, **DISPLAY**, **DB**, **VIEWS**, **PILOT LENS** and **DONE**. OTHERS is lit while the others level is pinned and AUTO while any zoom-band pin is set. Each menu tile opens a page holding the classic bar's tray of the same name, less what CRC's own tiles already cover, plus a few controls CRC's tiles lack: **RR SHOW** on DISPLAY, the **ALERTS**, **LINE 4** and **DWELL** brightness spinners on DB, and the **LENS BRITE** spinner on PILOT LENS. The BRITE submenu's **LST** tile steps the pinned markers' brightness.
 
-DONE or Esc there returns to the YAAT page; Esc on the YAAT page returns to Main. The PROFILE page offers **STARS**, **ERAM**, **MIXED** and **EUROSCOPE**. Every YAAT tile acts exactly as the classic button of the same name described below.
+DONE or Esc there returns to the YAAT page; Esc on the YAAT page returns to Main. The PROFILE page offers **STARS**, **ERAM** and **MIXED**, and the DATABLOCK page **DEFAULT** and **EUROSCOPE**. Every YAAT tile acts exactly as the classic button of the same name described below.
 
 ![The Radar under the STARS profile with the STARS DCB's YAAT page open](docs/user-guide/img/radar-bar-stars.png)
 
@@ -1164,7 +1164,7 @@ DONE or Esc there returns to the YAAT page; Esc on the YAAT page returns to Main
 
 RANGE (its wheel zooms), VECTOR (its wheel steps the vector minutes), BRIGHT, FONT, DB FIELDS, RADAR FILTER, VIEWS, ATC TOOLS, GEOMAP and PREFSET act through the classic bar's own buttons; ALT LIM, CURSOR, CHECK LISTS, DRAW, AB SETTING, COMMAND MENUS and the other buttons with no YAAT feature behind them are dimmed.
 
-The **YAAT** button opens the YAAT menu: **PROFILE** (showing the profile; its menu offers **STARS**, **ERAM**, **MIXED** and **EUROSCOPE**), **OTHERS** (showing its level), **AUTO**, **TOOLS**, **TDM**, **MVA**, **DISPLAY**, **DB**, **VIEWS**, **PILOT LENS** and **BRITE**. Its menus open as submenus and act as the classic buttons described below; opening TOOLS arms the Rings tool and closing it disarms.
+The **YAAT** button opens the YAAT menu: **PROFILE** (showing the profile; its menu offers **STARS**, **ERAM** and **MIXED**), **DATABLOCK** (showing the datablock setting; its menu offers **DEFAULT** and **EUROSCOPE**), **OTHERS** (showing its level), **AUTO**, **TOOLS**, **TDM**, **MVA**, **DISPLAY**, **DB**, **VIEWS**, **PILOT LENS** and **BRITE**. Its menus open as submenus and act as the classic buttons described below; opening TOOLS arms the Rings tool and closing it disarms.
 
 DISPLAY also holds the classic RR tray (**RR SHOW**, **PLACE RR**, **RR SIZE**, **RR CNTR**) and BRITE holds **ALERTS**, **RINGS** and **LENS**, which ERAM's own BRIGHT menu has no group for; ERAM's own BRIGHT menu **TEXT** button sets the pinned markers' label brightness.
 
@@ -1174,11 +1174,11 @@ When the Radar is narrower than the toolbar (about 1064 DIP), the toolbar scroll
 
 **Hiding the bar.** HIDE DCB, HIDE TOOLBAR, the classic bar's **HIDE** tile or `.scope bar hide` hides the bar, and the Radar grows up into its row. A SHOW tile in the bar's own style takes its place at the Radar's top-left: **SHOW DCB** under STARS, **SHOW TOOLBAR** under ERAM and **SHOW BAR** under Mixed. A press on it, or `.scope bar show`, brings the bar back. Pref sets keep whether the bar is hidden, so loading a set saved with the bar hidden hides it.
 
-Under Mixed or EuroScope, the classic navy bar of tiles runs across the top of the window, 45 px tall with thin dividers between the tiles. PROFILE, RANGE, OTHERS, VECTOR, HIST, PILOT LENS, BRITE and PREF are full-height tiles with the label over a bold value; TOOLS/AUTO, MAPS/TDM, MVA/DISPLAY and DB/VIEWS are pairs of half-height tiles stacked one above the other.
+Under Mixed, the classic navy bar of tiles runs across the top of the window, 45 px tall with thin dividers between the tiles. PROFILE, DATABLOCK, RANGE, OTHERS, VECTOR, HIST, PILOT LENS, BRITE and PREF are full-height tiles with the label over a bold value; TOOLS/AUTO, MAPS/TDM, MVA/DISPLAY and DB/VIEWS are pairs of half-height tiles stacked one above the other.
 
 PREF reads PREF over the active pref set's name, or over a dim — with none, and is wide enough for a 9-character name, so loading or clearing a set moves no tile.
 
-A small **▸** in a tile's top-right corner marks a button that opens a tray, and an active tile has a thin cyan ring. **PROFILE** is its first button and reads **PROFILE MIXED** (or STARS, ERAM, EUROSCOPE). Its tray holds **STARS**, **ERAM**, **MIXED** and **EUROSCOPE**; a pick switches the Radar's profile, which sets the bar, the datablock look and the order of the classic bar's buttons and views.
+A small **▸** in a tile's top-right corner marks a button that opens a tray, and an active tile has a thin cyan ring. **PROFILE** is its first button and reads **PROFILE MIXED** (or STARS, ERAM). Its tray holds **STARS**, **ERAM** and **MIXED**; a pick switches the Radar's profile, which sets the bar, the target symbol, the default datablock look and the order of the classic bar's buttons and views. **DATABLOCK** follows it and reads **DATABLOCK DEFAULT** (or EUROSCOPE); its tray holds **DEFAULT** and **EUROSCOPE**, and a pick switches the room's datablock setting.
 
 The default window is wide enough for the whole bar. When the classic bar is wider than the window, it scrolls sideways: a **‹** tile at its left end and a **›** at its right end appear, each greyed out at its end of the bar, and a press moves the bar three quarters of a window.
 
@@ -1186,10 +1186,10 @@ On the STARS DCB and the classic bar, PageUp and PageDown keep working as your k
 
 On the classic bar, the open button's tray stays under the bar at the window's full width. Every tray is a grid of one-line half-height tiles (`LABEL value`, and `ID NAME` for a map) filled column by column in two rows; a tray wider than the window continues in another two-row block underneath. The MAPS tray starts with CLR ALL.
 
-The profile is picked once per room, when your student position first arrives: ERAM for an ERAM sector, STARS for a TRACON or tower (ATCT) position, otherwise Mixed. Changing position later (`AS`) keeps it. A profile you pick by hand is remembered for that kind of student position (GND, TWR, APP, CTR) and wins in later rooms of that kind; picked in a room without a student position, it wins in later rooms without one.
-The profiles are files in `%LOCALAPPDATA%/yaat/scope/profiles/` (`stars.json`, `eram.json`, `mixed.json`, `euroscope.json`), written when absent and never overwritten, so you can edit them. A field that is wrong falls back to the shipped value, and a file that cannot be read is renamed to a `.bak` and replaced with the shipped copy.
+The profile is picked once per room, when your student position first arrives: ERAM for an ERAM sector, STARS for a TRACON or tower (ATCT) position, otherwise Mixed. Changing position later (`AS`) keeps it. A profile you pick by hand is remembered for that kind of student position (GND, TWR, APP, CTR) and wins in later rooms of that kind; picked in a room without a student position, it wins in later rooms without one. The datablock setting is picked the same way: DEFAULT, unless you picked one by hand for that kind of student position.
+The profiles are files in `%LOCALAPPDATA%/yaat/scope/profiles/` (`stars.json`, `eram.json`, `mixed.json`), written when absent and never overwritten, so you can edit them. A `euroscope.json` left from an older version is ignored, with a warning in the log. A field that is wrong falls back to the shipped value, and a file that cannot be read is renamed to a `.bak` and replaced with the shipped copy.
 
-`views` lists the views in the order you want them, and in `mixed.json` and `euroscope.json` `toolbar` lists the buttons of the classic bar the same way (`stars.json` and `eram.json` have no `toolbar`, since the STARS and ERAM bars are fixed; one left in a file you edited is ignored; a `template` field left in an old file is ignored too); ones you leave out follow in the default order.
+`views` lists the views in the order you want them, and in `mixed.json` `toolbar` lists the buttons of the classic bar the same way (`stars.json` and `eram.json` have no `toolbar`, since the STARS and ERAM bars are fixed; one left in a file you edited is ignored; a `template` field left in an old file is ignored too); ones you leave out follow in the default order.
 
 `bands` drive the Radar: the band is the first whose `maxNm` is null or at least the range (the edge is inclusive), and tracks you do not own draw at that band's `othersLevel`. Each band also has an `unowned` field, `stars` or `eram`: the look a track nobody owns draws in on the Mixed profile while that band is in effect (shipped: `stars` in every band of `stars.json`, `eram` in `eram.json`, and in `mixed.json` `stars` up to 30 NM and up to 120 NM and `eram` beyond).
 
@@ -1197,7 +1197,7 @@ A profile file written before the field existed gets it from the shipped band it
 
 **MIXED** draws each track in its owner's kind of block (an ERAM sector's owner gets the ERAM block, a STARS position's the STARS block, and an unowned track the look its zoom band's `unowned` field names: STARS up to 120 NM and ERAM beyond, as shipped).
 
-Middle click and the field menus on an unowned track follow the look it is drawn in, and the entry you type for it reads in that look's dialect; **EUROSCOPE** draws EuroScope-style tags on the classic bar, and what you type reads like Mixed. Until the room has a profile the Radar runs the STARS profile (the STARS bar, blocks, order and bands, with PROFILE reading STARS).
+Middle click and the field menus on an unowned track follow the look it is drawn in, and the entry you type for it reads in that look's dialect. Until the room has a profile the Radar runs the STARS profile (the STARS bar, blocks, order and bands, with PROFILE reading STARS).
 
 The **RANGE** button shows the range in nautical miles (**RANGE 40**). Roll the mouse wheel over it to change the range by 1 NM per step, wheel up to zoom in, between 1 and 256 NM, at the scroll sensitivity set under **Settings › Radar**; a click on it does nothing.
 
@@ -1277,7 +1277,7 @@ Brightness belongs to the Radar and is never sent to the server. It is kept in t
 
 A pref set is a named snapshot of the Radar: range, centre, profile, brightness (every BRITE group), whose tracks VECTOR draws on (OWN or ALL), TDM, the pilot lens's ON, PATH, QUEUE and CHECKIN switches, your pinned vector and history values, the DB settings (4TH LINE, DWELL, ATPA DIST, ALERT CONES, MONITOR CONES, CA RING, CHAR), the maps that are on, which views are open and and where each one sits.
 
-It does not hold your dwell locks, the MVA tint, the selection or an open menu. A name is 1 to 16 characters of A-Z, 0-9, `-` and `_`; any letter case, shown in capitals. Windows device names such as CON, NUL and COM1 are refused. A set an older version saved with the EuroScope template loads as the EuroScope profile.
+It does not hold your dwell locks, the MVA tint, the selection or an open menu. A name is 1 to 16 characters of A-Z, 0-9, `-` and `_`; any letter case, shown in capitals. Windows device names such as CON, NUL and COM1 are refused. A set keeps the datablock setting too (a set saved before it existed loads with the default datablock), and loading it switches the room's datablock setting. A set an older version saved with the EuroScope profile or template loads as the STARS profile with the EuroScope datablock.
 
 Loading a set replaces the Radar's state: the profile switches to the set's and the views open exactly as saved. A saved value that is out of range keeps the current one. A map the Radar does not have is skipped, and the echo names how many (`(2 maps not on this Radar)`). A load made while the Radar waits for the facility's maps applies its maps, range and centre once they arrive.
 
@@ -1315,7 +1315,7 @@ Measure lines placed on the Radar draw white over the tracks, with each readout 
 
 **Floating views**: a left press on a view card's title starts the move, a gold outline follows the pointer, a click drops the card at the nearest corner and Esc cancels. A floating card has a dock button **▸** (named "Dock") that sends it back to the dock. A view keeps its floating place when you close it and open it again.
 
-Every toolbar action is also a command typed in the command box, and the status line echoes it: `.scope range <0.125-256>`, `.scope profile <stars|eram|mixed|euroscope>` (echoes `Radar profile ERAM`; the old `.scope template` is retired and answers `retired: use .scope profile`),
+Every toolbar action is also a command typed in the command box, and the status line echoes it: `.scope range <0.125-256>`, `.scope profile <stars|eram|mixed>` (echoes `Radar profile ERAM`; `.scope profile euroscope` is retired and answers `retired: use .scope datablock euroscope`; the old `.scope template` is retired and answers `retired: use .scope profile`), `.scope datablock <default|euroscope>` (echoes `Radar datablock EUROSCOPE`),
 
 `.scope brite <group> <value>` (the group is `mapa`, `mapb`, `targets`, `fdb`, `alerts`, `hist`, `vector`, `rings`, `lens`, `lst`, `text`, `line4` or `dwell`; `.scope brite fdb 80` echoes `.scope brite fdb 80`),
 
@@ -1337,7 +1337,7 @@ The pref set verbs are `.scope pref save`, `.scope pref saveas <name>`, `.scope 
 
 `.view <ssa|ca|rpoq> tear …` opens the view if it is closed and floats it at that place, and `.view <ssa|ca|rpoq> dock` opens it if closed and docks it; both echo.
 
-A bad value answers `Usage: .scope range <0.125-256>`, `Unknown Radar profile '<id>'`, `Usage: .scope profile <stars|eram|mixed|euroscope>`, `Unknown video map: <id>`, `Usage: .scope map <id> <on|off> | .scope map clear`, `Unknown Radar DB item: <item>` (also for an unbuilt item)
+A bad value answers `Usage: .scope range <0.125-256>`, `Unknown Radar profile '<id>'`, `Usage: .scope profile <stars|eram|mixed>`, `Unknown Radar datablock '<id>'`, `Usage: .scope datablock <default|euroscope>`, `Unknown video map: <id>`, `Usage: .scope map <id> <on|off> | .scope map clear`, `Unknown Radar DB item: <item>` (also for an unbuilt item)
 
 `Usage: .scope others <full|partial>`, `Usage: .scope vector <0|0.5|1|1.5|2|2.5|3|4|8> | .scope vector <own|all>`
 
@@ -1379,7 +1379,7 @@ A click on the track the entry already names (first in a `$` entry, or as its la
 
 With an empty preview, middle-click on the HSF indicator or VCI cell runs its toggle, and on a field with a menu (altitude, ground speed, a line-4 token, squawk, line-3 handoff) opens that field's menu or popup, as a left click does; Shift does not change a middle click. Middle-click on Field A with an empty preview runs `QF {callsign}`, answered `NOT SUPPORTED` for now; elsewhere on the block it does nothing.
 
-Middle-click on a STARS or EuroScope block (a Mixed track owned by a STARS position too) toggles that block's highlight on this Radar, whatever the preview holds. Middle-click on the map, on an ERAM or Mixed Radar with text in the preview, appends the point and runs the entry; otherwise nothing. With the Rings tool armed a middle-click does nothing, and a left click places a ring.
+Middle-click on a STARS or EuroScope block (a Mixed track owned by a STARS position too) toggles that block's highlight on this Radar, whatever the preview holds. With the EuroScope datablock, a middle click with text typed follows the profile (an ERAM or Mixed profile fills the track and runs the entry), and with nothing typed the EuroScope block, which toggles its highlight. Middle-click on the map, on an ERAM or Mixed Radar with text in the preview, appends the point and runs the entry; otherwise nothing. With the Rings tool armed a middle-click does nothing, and a left click places a ring.
 
 On STARS blocks, with "mark student limited datablocks" on, the `(LDB)` or `(PDB)` marker shows after the callsign, and with type-mismatch hints on, the type token draws amber when the aircraft's actual type differs from its filed type (EuroScope tags show neither).
 
@@ -1407,7 +1407,7 @@ The detailed popup (Tabbed or Side by side) sits just below the block (above it,
 
 A click runs the entry at once and the answer shows in the feedback area; **Shift+click** puts the bare entry in the preview, focus goes to the Radar, and Enter sends it with the track as the pick. **PILOT** (gold, "sends a pilot command") is the Maintain altitude panel: a click sends, Shift+click stages `$ {callsign} CM nnnn` (a further Shift+click for the same aircraft appends `, {command}` to that entry). The popup closes after either, and Esc closes it. A click outside closes it and still reaches the Radar.
 
-Only one field menu, popup or aircraft menu is open at a time. With no ERAM position the ERAM column still shows and the server answers `NOT ADAPTED`. The EuroScope profile has its own altitude flyout; Mixed resolves each track to STARS or ERAM.
+Only one field menu, popup or aircraft menu is open at a time. With no ERAM position the ERAM column still shows and the server answers `NOT ADAPTED`. The EuroScope datablock has its own altitude flyout; Mixed resolves each track to STARS or ERAM.
 
 - **STARS**: with **STARS field menus** off (the default, as in CRC's STARS) a click on the altitude, ground speed, squawk or ident, or line 3 only selects the track, and only the instructor note still opens its note box. With it on, altitude opens Maintain altitude, ground speed Assign speed, squawk and ident Squawk…, and line 3 Scratchpad…. On Mixed, a STARS-owned track follows the setting. The callsign and other fields only select.
   - Altitude and ground speed follow the **ERAM field menus** style: **Side by side** opens the single-entry menus above; **Tabbed** opens a popup with one **PILOT** tab (the Maintain altitude or Assign speed panel); **Simple (CRC)** opens CRC's compact menu in STARS colours, with no ERAM | PILOT chip, lined up with the block's second line, whose picks send the pilot command (`CM`/`DM`, `SPD`/`MACH`/`RNS`). Squawk, ident and line 3 open the single-entry menus in every style. Shift+click stages, and a STARS pick never changes the tab the ERAM menus remember.
@@ -1592,7 +1592,7 @@ Pin reference fixes/NAVAIDs or arbitrary points on the Radar (matching CRC STARS
   - `.markers <fix1> <fix2> …` — toggle several at once.
   - `.nomarkers` — remove all markers ("Radar markers cleared").
 - **Right-click the map** — the point menu offers, after Copy FRD, **Pin marker here** (always; it pins the point's FRD), **Remove marker** (only when a marker is within 0.5 NM or 4% of the range, whichever is larger, of the click; it removes the nearest) and **Clear pinned markers** (only while any is pinned).
-- **On the Radar** — markers draw as CRC's .FF symbols, labelled with the fix name or FRD in a small bitmap font beside the symbol, whatever **FIX** is set to: a hollow square for an airport, a ring for a VOR or any other fix (and for an FRD), a ring with a slash for an NDB (a two-letter fix) and a triangle for an airway intersection (a five-letter fix). The STARS, Mixed and EuroScope looks draw in green at the **LST** brightness (BRITE, default 75); the ERAM look draws in ERAM green, the symbol at **TARGETS** and the label at **TEXT** (default 90). A pref set keeps them by name (placed once navigation data loads).
+- **On the Radar** — markers draw as CRC's .FF symbols, labelled with the fix name or FRD in a small bitmap font beside the symbol, whatever **FIX** is set to: a hollow square for an airport, a ring for a VOR or any other fix (and for an FRD), a ring with a slash for an NDB (a two-letter fix) and a triangle for an airway intersection (a five-letter fix). The STARS and Mixed looks (whatever the datablock setting) draw in green at the **LST** brightness (BRITE, default 75); the ERAM look draws in ERAM green, the symbol at **TARGETS** and the label at **TEXT** (default 90). A pref set keeps them by name (placed once navigation data loads).
 
 The MVA is the radar-vectoring floor from 7110.65 §5-6-1; it is a controller-judgment aid, not a navigation source.
 
@@ -1722,7 +1722,7 @@ Pick a preset distance (or type `JRING 3` / `CONE 5`, 1–30 NM) to draw a blue 
 
 #### EuroScope-Style Interactive Tags
 
-Pick the **EUROSCOPE** profile (the PROFILE button, or `.scope profile euroscope`) to switch the radar tag layout to a EuroScope pseudopilot-style block where individual fields are clickable. A user who had the old "EuroScope-style interactive tags" setting on starts with the EuroScope profile in every room, whatever the student position, replacing any profile picked before. With it on, every aircraft data block has four lines:
+Pick the **EUROSCOPE** datablock (the DATABLOCK button, or `.scope datablock euroscope`) to switch the radar tag layout to a EuroScope pseudopilot-style block where individual fields are clickable. It draws on every track under any profile, with its field clicks, flyouts, Draw route and heading vector; the bar, target symbol, pinned markers, conflict ring and the dialect of what you type keep following the profile, and MIXED draws the EuroScope block on every owner's track. A user who had the old "EuroScope-style interactive tags" setting on starts with the STARS profile and the EuroScope datablock in every room, whatever the student position, replacing any profile picked before. With it on, every aircraft data block has four lines:
 
 ```
 ABC CALLSIGN                 ← owner initials + callsign  ('--' if uncontrolled)

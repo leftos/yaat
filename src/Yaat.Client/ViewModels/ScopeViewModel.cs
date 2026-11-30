@@ -68,11 +68,19 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
     private bool _showMvaHints;
 
     /// <summary>
-    /// Id of the datablock template the scope draws (<see cref="ScopeTemplates"/>), derived from the profile alone
+    /// Id of the datablock template the scope draws (<see cref="ScopeTemplates"/>): the EuroScope template on every track while
+    /// the datablock setting is <see cref="ScopeDatablockKind.EuroScope"/>, else the profile's own
     /// (<see cref="ScopeProfilePicker.TemplateIdFor"/>), so the STARS template until the room has a profile, since the scope
-    /// runs the STARS profile then. It raises PropertyChanged whenever the profile changes.
+    /// runs the STARS profile then. It raises PropertyChanged whenever the profile or the datablock setting changes.
     /// </summary>
-    public string TemplateId => ScopeProfilePicker.TemplateIdFor(ProfileKind);
+    public string TemplateId =>
+        (DatablockKind == ScopeDatablockKind.EuroScope) ? ScopeTemplates.EuroScopeId : ScopeProfilePicker.TemplateIdFor(ProfileKind);
+
+    /// <summary>
+    /// Id of the template the scope's target symbols follow: the profile's own (<see cref="ScopeProfilePicker.TemplateIdFor"/>,
+    /// resolved per track under Mixed), whatever the datablock setting. It raises PropertyChanged whenever the profile changes.
+    /// </summary>
+    public string SymbolTemplateId => ScopeProfilePicker.TemplateIdFor(ProfileKind);
 
     /// <summary>
     /// The position the scope is viewed from: the main view model's active position, rebuilt whenever its TCP, position or
@@ -309,6 +317,9 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
                 break;
             case nameof(MainViewModel.ScopeProfile):
                 OnMainScopeProfileChanged();
+                break;
+            case nameof(MainViewModel.ScopeDatablock):
+                DatablockKind = Main.ScopeDatablock;
                 break;
         }
     }

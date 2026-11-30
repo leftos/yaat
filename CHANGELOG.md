@@ -8,6 +8,7 @@
 
 ### Changed
 
+- EUROSCOPE is now a Radar datablock setting beside PROFILE, so any profile can draw Euroscope datablocks; saved EuroScope picks become STARS with Euroscope datablocks.
 - The Radar View's `.ff` markers draw as CRC STARS find-fix symbols with labels, dimmed by the new LST brightness (on ERAM, TARGETS and TEXT).
 - The Aircraft List Info column leads with `DVIA {STAR}` or `CVIA {SID}` for an aircraft descending or climbing via its procedure.
 - The Radar View keeps its saved view, favourite video maps and METAR stars per student position, shared by every scenario for that position.

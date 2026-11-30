@@ -112,7 +112,7 @@ public class ScopeLeftClickTests
         return ac;
     }
 
-    // A track the Mixed and EuroScope profiles read as STARS's: a STARS position's sector code.
+    // A track the Mixed profile reads as STARS's: a STARS position's sector code.
     private static AircraftModel AddStarsOwned(MainViewModel main, string callsign)
     {
         AircraftModel ac = AddAircraft(main, callsign, 5000);
@@ -193,13 +193,14 @@ public class ScopeLeftClickTests
         }
     }
 
-    /// <summary>EuroScope reads a STARS-owned track as Mixed does: the click runs the entry on it.</summary>
+    /// <summary>Mixed with the EuroScope datablock reads a STARS-owned track as Mixed does: the click runs the entry on it.</summary>
     [AvaloniaFact]
-    public async Task OnEuroScope_AStarsOwnedTrack_RunsTheEntry()
+    public async Task OnMixedWithTheEuroScopeDatablock_AStarsOwnedTrack_RunsTheEntry()
     {
-        (MainViewModel main, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.EuroScope);
+        (MainViewModel main, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Mixed);
         using (scope)
         {
+            scope.DatablockKind = ScopeDatablockKind.EuroScope;
             AddStarsOwned(main, "AAL1");
             Assert.True(scope.TypeEntryText("4"));
 

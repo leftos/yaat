@@ -74,7 +74,8 @@ public class ScopeRendererStyleTests
             VectorOwnership: ScopeVectorOwnership.Own,
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
-            IntentPaths: new ScopeIntentPathCache()
+            IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: ScopeTemplates.StarsId
         );
         return ScopeFrame.Build(input);
     }
@@ -418,7 +419,8 @@ public class ScopeRendererStyleTests
             VectorOwnership: ScopeVectorOwnership.Own,
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
-            IntentPaths: new ScopeIntentPathCache()
+            IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: ScopeTemplates.EramId
         );
         var frame = ScopeFrame.Build(input);
         FieldRect indicator = FieldOf(frame, ScopeFieldSlot.HsfIndicator);
@@ -474,7 +476,7 @@ public class ScopeRendererStyleTests
         SKPoint pb = ScreenOf(converging.PointB);
         var mid = new SKPoint((pa.X + pb.X) / 2, (pa.Y + pb.Y) / 2);
 
-        using SKBitmap bitmap = Render(new ScopeFrame(ScopeTemplates.StarsId, []), Viewport(), pair);
+        using SKBitmap bitmap = Render(new ScopeFrame(ScopeTemplates.StarsId, []) { SymbolTemplateId = ScopeTemplates.StarsId }, Viewport(), pair);
 
         Assert.True(AnyWhite(bitmap, Around(pa, 1, -1, 2)), "no white marker at the first predicted point");
         Assert.True(AnyWhite(bitmap, Around(pb, 1, -1, 2)), "no white marker at the second predicted point");
@@ -490,7 +492,7 @@ public class ScopeRendererStyleTests
         Assert.IsType<MinSepDiverging>(pair.Result);
         SKPoint mid = ScreenOf(MinSepAt(0, 0));
 
-        using SKBitmap bitmap = Render(new ScopeFrame(ScopeTemplates.StarsId, []), Viewport(), pair);
+        using SKBitmap bitmap = Render(new ScopeFrame(ScopeTemplates.StarsId, []) { SymbolTemplateId = ScopeTemplates.StarsId }, Viewport(), pair);
 
         Assert.True(AnyWhite(bitmap, Around(mid, 20, -12, -3)), "no NO XING text above the line in the box");
         Assert.True(AnyWhite(bitmap, Around(mid, 20, 3, 12)), "no distance text below the line in the box");
@@ -512,7 +514,12 @@ public class ScopeRendererStyleTests
         ScopeTrack track = Assert.Single(Frame(ScopeTestAircraft.CreateModel()).Tracks);
         (bool dashed, bool arrow) = NavRouteShapeLook.For(kind);
         var shape = new ScopeIntentShape([ShapeTail, ShapeTip], dashed, arrow, null, []);
-        return Render(new ScopeFrame(ScopeTemplates.StarsId, [track with { IntentPath = new ScopeIntentPath([], [shape]) }]));
+        return Render(
+            new ScopeFrame(ScopeTemplates.StarsId, [track with { IntentPath = new ScopeIntentPath([], [shape]) }])
+            {
+                SymbolTemplateId = ScopeTemplates.StarsId,
+            }
+        );
     }
 
     [Fact]
@@ -643,7 +650,8 @@ public class ScopeRendererStyleTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             HoveredCallsign: hovered ? ac.Callsign : null,
-            CrrGroups: [new EramCrrGroupHubDto("A", "Coral", 36.8, -122.0)]
+            CrrGroups: [new EramCrrGroupHubDto("A", "Coral", 36.8, -122.0)],
+            SymbolTemplateId: ScopeTemplates.EramId
         );
         return ScopeFrame.Build(input);
     }
@@ -695,7 +703,8 @@ public class ScopeRendererStyleTests
             VectorOwnership: ScopeVectorOwnership.Own,
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
-            IntentPaths: new ScopeIntentPathCache()
+            IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: ScopeTemplates.StarsId
         );
         return ScopeFrame.Build(input);
     }

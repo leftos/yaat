@@ -32,7 +32,12 @@ public class ScopeConflictRingTests
         ScopeAlertOptions alerts,
         IReadOnlyList<ConflictAlertDto>? eramPairs,
         params AircraftModel[] aircraft
-    ) => ViewerFrame(templateId, alerts, eramPairs, aircraft, viewer: ScopeViewer.None);
+    ) => ScopeFrame.Build(Input(templateId, alerts, eramPairs, aircraft, viewer: ScopeViewer.None));
+
+    // Compact metrics measure with this font for as long as a frame built from them is read, so it lives as long as the class.
+    private static readonly SKFont Font = new() { Size = 12f };
+
+    private static readonly SKPaint Paint = new();
 
     /// <summary>
     /// A frame seen by <paramref name="viewer"/>; with a viewer, others' tracks draw Partial, so a Full block of another
@@ -44,17 +49,24 @@ public class ScopeConflictRingTests
         IReadOnlyList<ConflictAlertDto>? eramPairs,
         AircraftModel[] aircraft,
         ScopeViewer viewer
+    ) => ScopeFrame.Build(Input(templateId, alerts, eramPairs, aircraft, viewer));
+
+    /// <summary>The input of a frame seen by <paramref name="viewer"/>, its blocks and symbols drawn with <paramref name="templateId"/>.</summary>
+    private static ScopeFrameInput Input(
+        string templateId,
+        ScopeAlertOptions alerts,
+        IReadOnlyList<ConflictAlertDto>? eramPairs,
+        AircraftModel[] aircraft,
+        ScopeViewer viewer
     )
     {
         string othersLevel = (viewer == ScopeViewer.None) ? ScopeProfile.OthersFull : ScopeProfile.OthersPartial;
-        using var font = new SKFont { Size = 12f };
-        using var paint = new SKPaint();
-        var input = new ScopeFrameInput(
+        return new ScopeFrameInput(
             aircraft,
             null,
             Vp,
             templateId,
-            ScopeTextMetrics.FromStyle(new TextStyle(font, paint)),
+            ScopeTextMetrics.FromStyle(new TextStyle(Font, Paint)),
             alerts,
             ScopeTestAircraft.AllDisplay with
             {
@@ -69,9 +81,9 @@ public class ScopeConflictRingTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            EramConflicts: eramPairs
+            EramConflicts: eramPairs,
+            SymbolTemplateId: templateId
         );
-        return ScopeFrame.Build(input);
     }
 
     private static ScopeConflictRing? RingOf(ScopeFrame frame, string callsign) =>
@@ -182,6 +194,18 @@ public class ScopeConflictRingTests
         (AircraftModel a, AircraftModel b) = EramMembers(35000, 22000);
 
         ScopeFrame frame = Frame(ScopeTemplates.EramId, ScopeTestAircraft.AllAlerts, [EramPair(intruder: null)], a, b);
+
+        AssertRing(RingOf(frame, a.Callsign), a, 5.0, dimmed: false);
+        AssertRing(RingOf(frame, b.Callsign), b, 5.0, dimmed: false);
+    }
+
+    [Fact]
+    public void AnEramProfilesPair_WithTheEuroScopeDatablock_DrawsTheEramRing()
+    {
+        (AircraftModel a, AircraftModel b) = EramMembers(35000, 35000);
+        ScopeFrameInput input = Input(ScopeTemplates.EuroScopeId, ScopeTestAircraft.AllAlerts, [EramPair(intruder: null)], [a, b], ScopeViewer.None);
+
+        var frame = ScopeFrame.Build(input with { SymbolTemplateId = ScopeTemplates.EramId });
 
         AssertRing(RingOf(frame, a.Callsign), a, 5.0, dimmed: false);
         AssertRing(RingOf(frame, b.Callsign), b, 5.0, dimmed: false);

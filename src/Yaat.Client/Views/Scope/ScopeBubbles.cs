@@ -145,12 +145,12 @@ public static class ScopeBubbles
         return new SKRect(left, top, left + widest + (2 * Pad), top + height);
     }
 
-    // The symbol's extent: the circle's, or an ERAM-look track's glyph cell.
+    // The symbol's extent: the circle's, or an ERAM-symbol track's glyph cell.
     private static SKRect SymbolBounds(ScopeTrack track)
     {
         SKPoint symbol = track.Symbol;
-        float halfWidth = track.EramLook ? EramGlyphs.HalfWidth : ScopeRenderer.SymbolRadius;
-        float halfHeight = track.EramLook ? EramGlyphs.HalfHeight : ScopeRenderer.SymbolRadius;
+        float halfWidth = track.EramSymbolLook ? EramGlyphs.HalfWidth : ScopeRenderer.SymbolRadius;
+        float halfHeight = track.EramSymbolLook ? EramGlyphs.HalfHeight : ScopeRenderer.SymbolRadius;
         return new SKRect(symbol.X - halfWidth, symbol.Y - halfHeight, symbol.X + halfWidth, symbol.Y + halfHeight);
     }
 

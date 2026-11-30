@@ -667,19 +667,27 @@ public class EramBarTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task YaatProfileEuroScope_ShowsTheEuroScopeLookOnTheClassicToolbar()
+    public async Task YaatDatablockEuroScope_ShowsTheEuroScopeBlock_AndKeepsTheEramBar()
     {
         await using Opened scope = await OpenAsync();
+        ScopeProfileKind profile = scope.Scope.ProfileKind;
         scope.Click(EramButtonType.YaatMenu);
-        scope.Click(EramButtonType.YaatProfileMenu);
+        scope.Click(EramButtonType.YaatDatablockMenu);
 
-        scope.Click(EramButtonType.YaatProfileEuroScope);
+        scope.Click(EramButtonType.YaatDatablockEuroScope);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(ScopeProfileKind.EuroScope, scope.Scope.ProfileKind);
+        Assert.Equal(profile, scope.Scope.ProfileKind);
+        Assert.Equal(ScopeDatablockKind.EuroScope, scope.Scope.DatablockKind);
         Assert.Equal(ScopeTemplates.EuroScopeId, scope.Scope.TemplateId);
-        Assert.Single(scope.Host.GetVisualDescendants().OfType<ScopeToolbar>());
-        Assert.Empty(scope.Host.GetVisualDescendants().OfType<EramBar>());
+        Assert.Equal("EUROSCOPE", scope.Toolbar.Find(EramButtonType.YaatDatablockMenu)!.Line2);
+        Assert.Single(scope.Host.GetVisualDescendants().OfType<EramBar>());
+        Assert.Empty(scope.Host.GetVisualDescendants().OfType<ScopeToolbar>());
+
+        scope.Click(EramButtonType.YaatDatablockDefault);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(ScopeTemplates.EramId, scope.Scope.TemplateId);
     }
 
     [AvaloniaFact]

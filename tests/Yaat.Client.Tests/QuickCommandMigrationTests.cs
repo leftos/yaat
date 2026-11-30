@@ -246,13 +246,15 @@ public class QuickCommandMigrationTests : IDisposable
         {
             var prefs = new UserPreferences();
 
+            // The v7 step then makes each EuroScope pick the STARS profile with the EuroScope datablock.
+            Assert.Equal([null, "stars", "stars", "stars", null, "stars", "stars"], ScopeProfileTypes.Select(prefs.GetScopeProfileOverride));
             Assert.Equal(
                 [null, "euroscope", "euroscope", "euroscope", null, "euroscope", "euroscope"],
-                ScopeProfileTypes.Select(prefs.GetScopeProfileOverride)
+                ScopeProfileTypes.Select(prefs.GetScopeDatablockOverride)
             );
             JsonObject saved = JsonNode.Parse(File.ReadAllText(PreferencesPath))!.AsObject();
             Assert.False(saved.ContainsKey("euroScopeMode"));
-            Assert.Equal(6, StoredVersion());
+            Assert.Equal(7, StoredVersion());
             Assert.Equal(UserPreferences.CurrentPreferencesVersion, StoredVersion());
         }
         finally
@@ -276,9 +278,10 @@ public class QuickCommandMigrationTests : IDisposable
 
             var prefs = new UserPreferences();
 
+            Assert.Equal([null, "stars", "stars", "stars", null, "stars", "stars"], ScopeProfileTypes.Select(prefs.GetScopeProfileOverride));
             Assert.Equal(
                 [null, "euroscope", "euroscope", "euroscope", null, "euroscope", "euroscope"],
-                ScopeProfileTypes.Select(prefs.GetScopeProfileOverride)
+                ScopeProfileTypes.Select(prefs.GetScopeDatablockOverride)
             );
             Assert.False(JsonNode.Parse(File.ReadAllText(PreferencesPath))!.AsObject().ContainsKey("euroScopeMode"));
         }
@@ -298,7 +301,7 @@ public class QuickCommandMigrationTests : IDisposable
 
             Assert.All(ScopeProfileTypes, type => Assert.Null(prefs.GetScopeProfileOverride(type)));
             Assert.False(JsonNode.Parse(File.ReadAllText(PreferencesPath))!.AsObject().ContainsKey("euroScopeMode"));
-            Assert.Equal(6, StoredVersion());
+            Assert.Equal(7, StoredVersion());
         }
         finally
         {
@@ -430,6 +433,7 @@ public class QuickCommandMigrationTests : IDisposable
         foreach (string? type in ScopeProfileTypes)
         {
             prefs.ClearScopeProfileOverride(type);
+            prefs.ClearScopeDatablockOverride(type);
         }
     }
 

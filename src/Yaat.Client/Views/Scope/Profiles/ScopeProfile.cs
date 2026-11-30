@@ -4,7 +4,10 @@ using Yaat.Client.Views.Scope.Prefs;
 
 namespace Yaat.Client.Views.Scope.Profiles;
 
-/// <summary>The four Scope profiles: how the scope behaves for a STARS, an ERAM, a mixed or a EuroScope position.</summary>
+/// <summary>
+/// The three Scope profiles: how the scope behaves for a STARS, an ERAM or a mixed position. The datablock a track draws is
+/// a setting of its own (<see cref="ScopeDatablockKind"/>).
+/// </summary>
 public enum ScopeProfileKind
 {
     /// <summary>The STARS profile, for a TRACON or tower position.</summary>
@@ -15,11 +18,6 @@ public enum ScopeProfileKind
 
     /// <summary>The Mixed profile, for any other position and for no position.</summary>
     Mixed,
-
-    /// <summary>
-    /// The EuroScope profile: EuroScope-style tags over the classic bar, reading typed entries as Mixed does.
-    /// </summary>
-    EuroScope,
 }
 
 /// <summary>One zoom band of a profile: the values the scope takes while its range is at most <see cref="MaxNm"/>.</summary>
@@ -36,11 +34,11 @@ public sealed record ScopeZoomBand(double? MaxNm, string OthersLevel, double Vec
 
 /// <summary>
 /// One Scope profile as its file stores it: its name and kind, its zoom bands, and the order of the toolbar's buttons and of
-/// the views; the kind alone picks the datablock look. Every field holds text names, so a rename in code leaves the file
+/// the views; the kind and the datablock setting pick the datablock look. Every field holds text names, so a rename in code leaves the file
 /// readable.
 /// </summary>
 /// <param name="Name">The profile's name, such as <c>mixed</c>.</param>
-/// <param name="Kind">The profile's kind: <c>stars</c>, <c>eram</c>, <c>mixed</c> or <c>euroscope</c>.</param>
+/// <param name="Kind">The profile's kind: <c>stars</c>, <c>eram</c> or <c>mixed</c>.</param>
 /// <param name="Bands">The zoom bands, inner first.</param>
 /// <param name="Views">The view names, in the order they come first in the dock.</param>
 /// <param name="Toolbar">

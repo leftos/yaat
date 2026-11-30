@@ -645,7 +645,9 @@ public class UserPreferencesRadarMigrationTests
 
         var prefs = new UserPreferences();
 
-        Assert.Equal(["euroscope", "euroscope", "euroscope", "euroscope", "euroscope"], EuroScopeRoomTypes.Select(prefs.GetScopeProfileOverride));
+        // The v7 step then makes each the STARS profile with the EuroScope datablock.
+        Assert.Equal(["stars", "stars", "stars", "stars", "stars"], EuroScopeRoomTypes.Select(prefs.GetScopeProfileOverride));
+        Assert.Equal(["euroscope", "euroscope", "euroscope", "euroscope", "euroscope"], EuroScopeRoomTypes.Select(prefs.GetScopeDatablockOverride));
         Assert.False(WrittenFile().ContainsKey("euroScopeMode"));
     }
 
@@ -658,5 +660,33 @@ public class UserPreferencesRadarMigrationTests
 
         Assert.All(EuroScopeRoomTypes, type => Assert.Null(prefs.GetScopeProfileOverride(type)));
         Assert.Empty(WrittenFile()["scopeProfileByPositionType"]!.AsObject());
+    }
+
+    [Fact]
+    public void V6EuroScopePicks_BecomeStarsWithTheEuroScopeDatablock_AndOtherPicksAreUntouched()
+    {
+        File.WriteAllText(
+            PreferencesPath,
+            new JsonObject
+            {
+                ["preferencesVersion"] = 6,
+                ["scopeProfileByPositionType"] = new JsonObject
+                {
+                    ["APP"] = "euroscope",
+                    ["*"] = "EuroScope",
+                    ["TWR"] = "eram",
+                },
+            }.ToJsonString()
+        );
+
+        var prefs = new UserPreferences();
+
+        Assert.Equal(("stars", "euroscope"), (prefs.GetScopeProfileOverride("APP"), prefs.GetScopeDatablockOverride("APP")));
+        Assert.Equal(("stars", "euroscope"), (prefs.GetScopeProfileOverride(null), prefs.GetScopeDatablockOverride(null)));
+        Assert.Equal(("eram", null), (prefs.GetScopeProfileOverride("TWR"), prefs.GetScopeDatablockOverride("TWR")));
+        Assert.Equal((null, null), (prefs.GetScopeProfileOverride("GND"), prefs.GetScopeDatablockOverride("GND")));
+        JsonObject written = WrittenFile();
+        Assert.Equal("euroscope", written["scopeDatablockByPositionType"]!["APP"]!.GetValue<string>());
+        Assert.Equal(7, written["preferencesVersion"]!.GetValue<int>());
     }
 }

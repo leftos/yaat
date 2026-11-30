@@ -122,6 +122,7 @@ public sealed partial class ScopeViewModel
             Toolbar = (BarKind == ScopeBarKind.Classic) ? [.. ToolbarButtons.Select(ScopeToolbarButtons.NameOf)] : [],
             Views = [.. _allViews.Select(view => view.Name)],
             Kind = ScopeProfilePicker.NameOf(ProfileKind),
+            Datablock = ScopeProfilePicker.NameOf(DatablockKind),
             PinOthersLevel = Pins.OthersLevel,
             PinVectorMin = Pins.VectorMin,
             PinHistory = Pins.History,

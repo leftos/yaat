@@ -172,6 +172,7 @@ public class EramMenusTests
         (EramButtonType.YaatViewsMenu, 0, 4),
         (EramButtonType.YaatLensMenu, 1, 4),
         (EramButtonType.YaatBriteMenu, 0, 5),
+        (EramButtonType.YaatDatablockMenu, 1, 5),
     ];
 
     [Fact]
@@ -209,6 +210,7 @@ public class EramMenusTests
     [InlineData(EramButtonType.RadarFilterMenu)]
     [InlineData(EramButtonType.YaatMenu)]
     [InlineData(EramButtonType.YaatProfileMenu)]
+    [InlineData(EramButtonType.YaatDatablockMenu)]
     [InlineData(EramButtonType.YaatToolsMenu)]
     [InlineData(EramButtonType.YaatDisplayMenu)]
     [InlineData(EramButtonType.YaatDbMenu)]
@@ -339,6 +341,7 @@ public class EramMenusTests
     {
         [EramButtonType.YaatMenu] = EramButtonKind.Menu,
         [EramButtonType.YaatProfileMenu] = EramButtonKind.Menu,
+        [EramButtonType.YaatDatablockMenu] = EramButtonKind.Menu,
         [EramButtonType.YaatToolsMenu] = EramButtonKind.Menu,
         [EramButtonType.YaatDisplayMenu] = EramButtonKind.Menu,
         [EramButtonType.YaatDbMenu] = EramButtonKind.Menu,
@@ -350,7 +353,8 @@ public class EramMenusTests
         [EramButtonType.YaatProfileStars] = EramButtonKind.Command,
         [EramButtonType.YaatProfileEram] = EramButtonKind.Command,
         [EramButtonType.YaatProfileMixed] = EramButtonKind.Command,
-        [EramButtonType.YaatProfileEuroScope] = EramButtonKind.Command,
+        [EramButtonType.YaatDatablockDefault] = EramButtonKind.Command,
+        [EramButtonType.YaatDatablockEuroScope] = EramButtonKind.Command,
         [EramButtonType.YaatDisplayDcnf] = EramButtonKind.Command,
         [EramButtonType.YaatDisplayOffCntr] = EramButtonKind.Command,
         [EramButtonType.YaatToolSize] = EramButtonKind.IncDec,
@@ -471,14 +475,10 @@ public class EramMenusTests
             Cells(EramMenus.YaatLens)
         );
         Assert.Equal(
-            [
-                (EramButtonType.YaatProfileStars, 0, 0),
-                (EramButtonType.YaatProfileEram, 1, 0),
-                (EramButtonType.YaatProfileMixed, 0, 1),
-                (EramButtonType.YaatProfileEuroScope, 1, 1),
-            ],
+            [(EramButtonType.YaatProfileStars, 0, 0), (EramButtonType.YaatProfileEram, 1, 0), (EramButtonType.YaatProfileMixed, 0, 1)],
             Cells(EramMenus.YaatProfile)
         );
+        Assert.Equal([(EramButtonType.YaatDatablockDefault, 0, 0), (EramButtonType.YaatDatablockEuroScope, 1, 0)], Cells(EramMenus.YaatDatablock));
     }
 
     [Fact]
@@ -488,6 +488,7 @@ public class EramMenusTests
         [
             EramMenus.Yaat,
             EramMenus.YaatProfile,
+            EramMenus.YaatDatablock,
             EramMenus.YaatTools,
             EramMenus.YaatDisplay,
             EramMenus.YaatDb,

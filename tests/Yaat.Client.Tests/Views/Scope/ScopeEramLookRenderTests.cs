@@ -89,7 +89,8 @@ public class ScopeEramLookRenderTests
             VectorOwnership: ScopeVectorOwnership.Own,
             HistoryCount: setup.HistoryCount,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
-            IntentPaths: new ScopeIntentPathCache()
+            IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: setup.TemplateId
         );
         return ScopeFrame.Build(input);
     }

@@ -11,8 +11,8 @@ using Yaat.Client.Views.Scope.Toolbar;
 namespace Yaat.Client.UI.Tests.Views;
 
 /// <summary>
-/// The scope's datablock template follows the room's profile alone: the STARS template until the room has a profile, then
-/// the profile's own (STARS, ERAM, MIXED or EUROSCOPE).
+/// The scope's datablock template follows the room's profile under the default datablock setting: the STARS template until
+/// the room has a profile, then the profile's own (STARS, ERAM or MIXED).
 /// </summary>
 public class ScopeViewModelTemplateTests
 {
@@ -20,7 +20,6 @@ public class ScopeViewModelTemplateTests
     [InlineData(ScopeProfileKind.Stars, ScopeTemplates.StarsId)]
     [InlineData(ScopeProfileKind.Eram, ScopeTemplates.EramId)]
     [InlineData(ScopeProfileKind.Mixed, ScopeTemplates.MixedId)]
-    [InlineData(ScopeProfileKind.EuroScope, ScopeTemplates.EuroScopeId)]
     public void TemplateId_FollowsTheProfile(ScopeProfileKind kind, string expected)
     {
         var main = new MainViewModel(new FakeFilePickerService());

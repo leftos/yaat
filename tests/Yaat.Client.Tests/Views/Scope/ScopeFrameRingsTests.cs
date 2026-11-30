@@ -72,7 +72,8 @@ public class ScopeFrameRingsTests
             VectorOwnership: ScopeVectorOwnership.All,
             HistoryCount: 0,
             LocalRings: rings,
-            IntentPaths: new ScopeIntentPathCache()
+            IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: templateId
         );
         return ScopeFrame.Build(input);
     }

@@ -924,8 +924,8 @@ public partial class ScopeView : UserControl
         return true;
     }
 
-    // A middle click on a track: the row its resolved block kind picks (ScopeMiddleClick). A field or indicator cell click acts
-    // as a plain left click, Shift or not.
+    // A middle click on a track: the row the template it follows picks (ScopeViewModel.MiddleClickTemplateId, ScopeMiddleClick).
+    // A field or indicator cell click acts as a plain left click, Shift or not.
     private void OnAircraftMiddleClicked(string callsign, ScopeMiddleHit hit)
     {
         if ((DataContext is not ScopeViewModel vm) || (vm.FindAircraft(callsign) is not { } ac))
@@ -933,7 +933,8 @@ public partial class ScopeView : UserControl
             return;
         }
 
-        switch (ScopeMiddleClick.OnTrack(vm.TrackTemplateId(ac), hit, vm.EntryText.Length > 0, vm.IsRingToolArmed))
+        bool hasText = vm.EntryText.Length > 0;
+        switch (ScopeMiddleClick.OnTrack(vm.MiddleClickTemplateId(ac, hasText), hit, hasText, vm.IsRingToolArmed))
         {
             case ScopeMiddleClickAction.ToggleHighlight:
                 vm.ToggleHighlight(callsign);

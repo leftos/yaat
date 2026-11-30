@@ -77,6 +77,7 @@ public sealed class ScopeRealisticTextTests : IDisposable
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: templateId,
             EramMetrics: eram
         );
 

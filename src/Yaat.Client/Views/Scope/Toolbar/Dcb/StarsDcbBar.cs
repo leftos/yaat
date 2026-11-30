@@ -558,13 +558,13 @@ public sealed class StarsDcbBar : UserControl
 
     /// <summary>
     /// Whether the tile of <paramref name="entry"/> is lit by its Scope button's active state, as on the classic bar: a toggle,
-    /// a page opener over a button (PILOT LENS), a PROFILE pick, and OTHERS and AUTO, lit while their pins hold
+    /// a page opener over a button (PILOT LENS), a PROFILE or DATABLOCK pick, and OTHERS and AUTO, lit while their pins hold
     /// (<see cref="ScopeViewModel.IsActive"/>).
     /// </summary>
     private static bool ShowsActive(DcbTile tile, StarsDcbEntry entry) =>
         (tile.Kind == DcbTileKind.Toggle)
         || ((tile.Kind == DcbTileKind.Normal) && (entry.Opens is not null))
-        || ((entry.Button is { } id) && ScopeToolbarButtons.IsProfilePick(id))
+        || ((entry.Button is { } id) && (ScopeToolbarButtons.IsProfilePick(id) || ScopeToolbarButtons.IsDatablockPick(id)))
         || (entry.Button is ScopeButtonId.Others or ScopeButtonId.Auto);
 
     /// <summary>

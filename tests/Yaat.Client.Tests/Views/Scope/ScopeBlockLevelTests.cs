@@ -315,7 +315,8 @@ public class ScopeBlockLevelTests
             VectorOwnership: ScopeVectorOwnership.Own,
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
-            IntentPaths: new ScopeIntentPathCache()
+            IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: templateId
         );
 
         var frame = ScopeFrame.Build(input);
@@ -367,7 +368,8 @@ public class ScopeBlockLevelTests
             VectorOwnership: ScopeVectorOwnership.Own,
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
-            IntentPaths: new ScopeIntentPathCache()
+            IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: templateId
         );
         return Assert.Single(ScopeFrame.Build(input).Tracks).Level;
     }

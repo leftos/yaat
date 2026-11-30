@@ -30,10 +30,30 @@ public static class ScopeProfilePicker
         return stars ? ScopeProfileKind.Stars : ScopeProfileKind.Mixed;
     }
 
-    /// <summary>The text name of <paramref name="kind"/>: <c>stars</c>, <c>eram</c>, <c>mixed</c> or <c>euroscope</c>.</summary>
+    /// <summary>The text name of <paramref name="kind"/>: <c>stars</c>, <c>eram</c> or <c>mixed</c>.</summary>
     public static string NameOf(ScopeProfileKind kind) => kind.ToString().ToLowerInvariant();
 
-    /// <summary>Parses a kind's text name (<see cref="NameOf"/>), case-insensitive.</summary>
+    /// <summary>The text name of the datablock setting <paramref name="kind"/>: <c>default</c> or <c>euroscope</c>.</summary>
+    public static string NameOf(ScopeDatablockKind kind) => kind.ToString().ToLowerInvariant();
+
+    /// <summary>Parses a datablock setting's text name (<see cref="NameOf(ScopeDatablockKind)"/>), case-insensitive.</summary>
+    /// <returns>False when <paramref name="text"/> names no datablock setting.</returns>
+    public static bool TryParseDatablock(string? text, out ScopeDatablockKind kind)
+    {
+        foreach (ScopeDatablockKind candidate in Enum.GetValues<ScopeDatablockKind>())
+        {
+            if (string.Equals(NameOf(candidate), text, StringComparison.OrdinalIgnoreCase))
+            {
+                kind = candidate;
+                return true;
+            }
+        }
+
+        kind = ScopeDatablockKind.Default;
+        return false;
+    }
+
+    /// <summary>Parses a kind's text name (<see cref="NameOf(ScopeProfileKind)"/>), case-insensitive.</summary>
     /// <returns>False when <paramref name="text"/> names no kind.</returns>
     public static bool TryParseKind(string? text, out ScopeProfileKind kind)
     {
@@ -51,8 +71,9 @@ public static class ScopeProfilePicker
     }
 
     /// <summary>
-    /// The datablock template id the profile of <paramref name="kind"/> draws with: <c>stars</c>, <c>eram</c>, <c>mixed</c>
-    /// (the routing id) or <c>euroscope</c> (<see cref="ScopeTemplates"/>).
+    /// The datablock template id the profile of <paramref name="kind"/> draws with under the default datablock setting:
+    /// <c>stars</c>, <c>eram</c> or <c>mixed</c> (the routing id) (<see cref="ScopeTemplates"/>). The target symbol follows it
+    /// whatever the datablock setting.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> names no profile kind.</exception>
     public static string TemplateIdFor(ScopeProfileKind kind) =>
@@ -61,7 +82,6 @@ public static class ScopeProfilePicker
             ScopeProfileKind.Stars => ScopeTemplates.StarsId,
             ScopeProfileKind.Eram => ScopeTemplates.EramId,
             ScopeProfileKind.Mixed => ScopeTemplates.MixedId,
-            ScopeProfileKind.EuroScope => ScopeTemplates.EuroScopeId,
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown Scope profile kind"),
         };
 

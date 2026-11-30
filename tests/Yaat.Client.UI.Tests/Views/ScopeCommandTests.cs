@@ -20,7 +20,7 @@ public class ScopeCommandTests
     private const string Usage =
         "Usage: .scope range <0.125-256> | .scope brite <group> <value>"
         + " | .scope map <id> <on|off> | .scope db <item> <value>"
-        + " | .scope pref <save|saveas|load|rename|delete> | .scope profile <stars|eram|mixed|euroscope>"
+        + " | .scope pref <save|saveas|load|rename|delete> | .scope profile <stars|eram|mixed> | .scope datablock <default|euroscope>"
         + " | .scope others <full|partial> | .scope auto | .scope vector <0|0.5|1|1.5|2|2.5|3|4|8|own|all|auto> | .scope hist <0-10|auto>"
         + " | .scope rings <jring|cone> <size> <callsign> | .scope rings <dri5|dri3> <callsign> | .scope rings clear [callsign]"
         + " | .scope tdm <on|off> | .scope ptl <callsign> | .scope ptl clear [callsign]"
@@ -178,7 +178,7 @@ public class ScopeCommandTests
 
     [AvaloniaTheory]
     [InlineData(".scope profile wx", "Unknown Radar profile 'wx'")]
-    [InlineData(".scope profile", "Usage: .scope profile <stars|eram|mixed|euroscope>")]
+    [InlineData(".scope profile", "Usage: .scope profile <stars|eram|mixed>")]
     public async Task Profile_BadIdOrArity_SaysSo_AndKeepsTheProfile(string command, string expected)
     {
         (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();

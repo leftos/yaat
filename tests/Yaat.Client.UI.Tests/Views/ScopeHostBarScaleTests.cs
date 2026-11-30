@@ -308,7 +308,8 @@ public class ScopeHostBarScaleTests
     [AvaloniaFact]
     public async Task AtTwoHundredPercent_AClassicTrayButtonPress_RunsItsCommand()
     {
-        (MainViewModel main, ScopeViewModel scope, ScopeHost host, Window window) = await ShowHostAsync("mixed", Width);
+        // Wide enough that MAPS, after PROFILE and DATABLOCK, is on screen at twice the size.
+        (MainViewModel main, ScopeViewModel scope, ScopeHost host, Window window) = await ShowHostAsync("mixed", Width * 1.5);
         try
         {
             main.Preferences.SetScopeBarScales(new ScopeBarScales(100, 100, 200));

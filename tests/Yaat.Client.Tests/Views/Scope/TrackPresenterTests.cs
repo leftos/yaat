@@ -896,8 +896,9 @@ public class TrackPresenterTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            hovered,
-            ShowTopDown: showTopDown
+            HoveredCallsign: hovered,
+            ShowTopDown: showTopDown,
+            SymbolTemplateId: templateId
         );
         return Assert.Single(ScopeFrame.Build(input).Tracks);
     }

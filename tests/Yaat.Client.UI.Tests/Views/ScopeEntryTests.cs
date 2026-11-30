@@ -681,7 +681,7 @@ public class ScopeEntryTests
     }
 
     [AvaloniaFact]
-    public async Task AnUnownedTracksPreview_FollowsASwitchFromEramToTheEuroScopeProfile()
+    public async Task AnUnownedTracksPreview_FollowsASwitchFromEramToMixedWithTheEuroScopeDatablock()
     {
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
         try
@@ -694,8 +694,9 @@ public class ScopeEntryTests
             Assert.Equal(ScopeEntryKind.Eram, scope.EntryReading.Kind);
             Assert.StartsWith("ERAM QQ", Lines(view.EntryLayer.EramPreview)[0], StringComparison.Ordinal);
 
-            // The EuroScope profile reads entries as Mixed does: inside 120 NM an unowned track reads in the STARS dialect.
-            main.PickScopeProfileByHand(ScopeProfileKind.EuroScope);
+            // Mixed reads entries by owner whatever the datablock: inside 120 NM an unowned track reads in the STARS dialect.
+            main.SetScopeDatablockFromPrefSet(ScopeDatablockKind.EuroScope);
+            main.PickScopeProfileByHand(ScopeProfileKind.Mixed);
             Settle(window);
             Assert.Equal(ScopeEntryKind.None, scope.EntryReading.Kind);
             Assert.Equal("QQ 250_", Lines(view.EntryLayer.EramPreview)[0]);
@@ -707,7 +708,7 @@ public class ScopeEntryTests
     }
 
     [AvaloniaFact]
-    public async Task OnTheEuroScopeProfile_AnUnownedTrack_ReadsStarsAt40Nm_AndEramAt200Nm()
+    public async Task OnMixedWithTheEuroScopeDatablock_AnUnownedTrack_ReadsStarsAt40Nm_AndEramAt200Nm()
     {
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
         try
@@ -715,7 +716,8 @@ public class ScopeEntryTests
             // The band's unowned template picks an unowned track's dialect, as on Mixed: STARS inside 120 NM, where QQ is no
             // entry and reads as nothing, and ERAM beyond it.
             scope.RangeNm = 40;
-            main.PickScopeProfileByHand(ScopeProfileKind.EuroScope);
+            main.PickScopeProfileByHand(ScopeProfileKind.Mixed);
+            main.SetScopeDatablockFromPrefSet(ScopeDatablockKind.EuroScope);
             Assert.Equal(ScopeTemplates.EuroScopeId, scope.TemplateId);
             AircraftModel unowned = AddAircraft(main, "SKW5410", 5000);
             FocusCanvas(window, view);

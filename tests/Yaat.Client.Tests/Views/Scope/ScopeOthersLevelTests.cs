@@ -48,7 +48,8 @@ public class ScopeOthersLevelTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            hovered
+            HoveredCallsign: hovered,
+            SymbolTemplateId: templateId
         );
         return ScopeFrame.Build(input);
     }

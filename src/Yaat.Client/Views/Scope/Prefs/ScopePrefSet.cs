@@ -18,10 +18,14 @@ public sealed record ScopePrefSet : IJsonOnDeserialized
     private const string RetiredTearoffsKey = "tearoffs";
 
     /// <summary>
-    /// The key of the template id older files hold, read only by <see cref="ProfileKindToApply"/>: it lands in
-    /// <see cref="Extra"/>, and a set saved again from the Scope carries none.
+    /// The key of the template id older files hold, read only by <see cref="IsOldEuroScopeSet"/>, which
+    /// <see cref="ProfileKindToApply"/> and <see cref="DatablockToApply"/> both call: it lands in <see cref="Extra"/>, and a set
+    /// saved again from the Scope carries none.
     /// </summary>
     private const string RetiredTemplateIdKey = "templateId";
+
+    /// <summary>The retired EuroScope profile's name and look's template id, which older files hold as their kind or template.</summary>
+    private const string RetiredEuroScopeName = "euroscope";
 
     /// <summary>
     /// The serializer options every pref-set file is written and read with: camelCase names, indented, enums as text, an
@@ -74,10 +78,16 @@ public sealed record ScopePrefSet : IJsonOnDeserialized
     public IReadOnlyList<string> Views { get; init; } = [];
 
     /// <summary>
-    /// The name of the profile the Scope showed (<c>stars</c>, <c>eram</c>, <c>mixed</c> or <c>euroscope</c>).
+    /// The name of the profile the Scope showed (<c>stars</c>, <c>eram</c> or <c>mixed</c>; an older file's <c>euroscope</c>).
     /// <c>.scope pref load</c> switches to <see cref="ProfileKindToApply"/>; the saved-state restore leaves the profile alone.
     /// </summary>
     public required string Kind { get; init; }
+
+    /// <summary>
+    /// The name of the datablock setting the Scope drew with (<c>default</c> or <c>euroscope</c>); a file without it loads as
+    /// <c>default</c>. <c>.scope pref load</c> switches to <see cref="DatablockToApply"/>; the saved-state restore leaves it alone.
+    /// </summary>
+    public string Datablock { get; init; } = ScopeProfilePicker.NameOf(ScopeDatablockKind.Default);
 
     /// <summary>The pinned block level of others' tracks (<c>full</c> or <c>partial</c>), or null when it follows the band.</summary>
     public string? PinOthersLevel { get; init; }
@@ -117,17 +127,29 @@ public sealed record ScopePrefSet : IJsonOnDeserialized
     void IJsonOnDeserialized.OnDeserialized() => Extra?.Remove(RetiredTearoffsKey);
 
     /// <summary>
-    /// The profile name <c>.scope pref load</c> applies: <c>euroscope</c> when an older file's retired template id is
-    /// <c>euroscope</c> (any case), since that look is now the EuroScope profile, else <see cref="Kind"/>.
+    /// The profile name <c>.scope pref load</c> applies: <c>stars</c> for an older EuroScope set (<see cref="IsOldEuroScopeSet"/>),
+    /// whose look is now the STARS profile with the EuroScope datablock, else <see cref="Kind"/>.
     /// </summary>
-    public string ProfileKindToApply()
+    public string ProfileKindToApply() => IsOldEuroScopeSet() ? ScopeProfilePicker.NameOf(ScopeProfileKind.Stars) : Kind;
+
+    /// <summary>
+    /// The datablock setting name <c>.scope pref load</c> applies: <c>euroscope</c> for an older EuroScope set
+    /// (<see cref="IsOldEuroScopeSet"/>), else <see cref="Datablock"/>.
+    /// </summary>
+    public string DatablockToApply() => IsOldEuroScopeSet() ? ScopeProfilePicker.NameOf(ScopeDatablockKind.EuroScope) : Datablock;
+
+    /// <summary>
+    /// Whether an older file holds the retired EuroScope look: its kind is <c>euroscope</c>, or its retired template id is
+    /// (either in any case).
+    /// </summary>
+    private bool IsOldEuroScopeSet()
     {
         bool euroScopeTemplate =
             (Extra is { } extra)
             && extra.TryGetValue(RetiredTemplateIdKey, out JsonElement templateId)
             && (templateId.ValueKind == JsonValueKind.String)
-            && string.Equals(templateId.GetString(), ScopeTemplates.EuroScopeId, StringComparison.OrdinalIgnoreCase);
-        return euroScopeTemplate ? ScopeProfilePicker.NameOf(ScopeProfileKind.EuroScope) : Kind;
+            && string.Equals(templateId.GetString(), RetiredEuroScopeName, StringComparison.OrdinalIgnoreCase);
+        return euroScopeTemplate || string.Equals(Kind, RetiredEuroScopeName, StringComparison.OrdinalIgnoreCase);
     }
 
     private static JsonSerializerOptions CreateJsonOptions()

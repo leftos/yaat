@@ -56,7 +56,8 @@ public class ScopeDeconflictionTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             HiddenCallsigns: setup.Hidden,
-            SyncLeaderDirection: setup.SyncLeader
+            SyncLeaderDirection: setup.SyncLeader,
+            SymbolTemplateId: setup.TemplateId ?? ScopeTemplates.StarsId
         );
         return build(input);
     }

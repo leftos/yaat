@@ -167,7 +167,8 @@ public sealed class EramBar : UserControl
             EramButtonType.YaatProfileStars => ScopeButtonId.ProfileStars,
             EramButtonType.YaatProfileEram => ScopeButtonId.ProfileEram,
             EramButtonType.YaatProfileMixed => ScopeButtonId.ProfileMixed,
-            EramButtonType.YaatProfileEuroScope => ScopeButtonId.ProfileEuroScope,
+            EramButtonType.YaatDatablockDefault => ScopeButtonId.DatablockDefault,
+            EramButtonType.YaatDatablockEuroScope => ScopeButtonId.DatablockEuroScope,
             EramButtonType.YaatToolJRing => ScopeButtonId.ToolJRing,
             EramButtonType.YaatToolCone => ScopeButtonId.ToolCone,
             EramButtonType.YaatToolDri5 => ScopeButtonId.ToolDri5,
@@ -206,11 +207,12 @@ public sealed class EramBar : UserControl
             _ => null,
         };
 
-    /// <summary>The classic button whose value a button shows on its second line: a spinner's, PROFILE's or OTHERS'.</summary>
+    /// <summary>The classic button whose value a button shows on its second line: a spinner's, PROFILE's, DATABLOCK's or OTHERS'.</summary>
     private static ScopeButtonId? ValueIdOf(EramButtonType type) =>
         type switch
         {
             EramButtonType.YaatProfileMenu => ScopeButtonId.Profile,
+            EramButtonType.YaatDatablockMenu => ScopeButtonId.Datablock,
             EramButtonType.YaatOthers => ScopeButtonId.Others,
             _ => SpinnerOf(type),
         };

@@ -171,14 +171,10 @@ public sealed partial class ScopeViewModel
 
     /// <summary>
     /// The owner kind an entry reads <paramref name="ac"/>'s dialect from (<see cref="ScopeOwnerKind.TemplateIdFor"/>): an
-    /// unowned track takes the zoom band's <see cref="ScopeZoomBand.Unowned"/> on the Mixed and EuroScope profiles, which read
-    /// entries alike, and ERAM on any other.
+    /// unowned track takes the zoom band's <see cref="ScopeZoomBand.Unowned"/> on the Mixed profile, and ERAM on any other.
     /// </summary>
     private string EntryOwnerTemplateId(AircraftModel ac) =>
-        ScopeOwnerKind.TemplateIdFor(
-            ac,
-            (ProfileKind is ScopeProfileKind.Mixed or ScopeProfileKind.EuroScope) ? EffectiveBand.Unowned : ScopeTemplates.EramId
-        );
+        ScopeOwnerKind.TemplateIdFor(ac, (ProfileKind == ScopeProfileKind.Mixed) ? EffectiveBand.Unowned : ScopeTemplates.EramId);
 
     /// <summary>
     /// The entry and its caret, wrapped, the last <see cref="PreviewLineCap"/> lines; empty while nothing is typed. An entry
@@ -522,7 +518,7 @@ public sealed partial class ScopeViewModel
     /// </returns>
     public bool ExecuteEntry() => RunEntry(SelectedOwnerTemplateId);
 
-    // Runs the entry, read in the dialect the owner kind ownerTemplateId picks on Mixed or EuroScope.
+    // Runs the entry, read in the dialect the owner kind ownerTemplateId picks on Mixed.
     private bool RunEntry(string? ownerTemplateId)
     {
         string entry = EntryText.Trim();

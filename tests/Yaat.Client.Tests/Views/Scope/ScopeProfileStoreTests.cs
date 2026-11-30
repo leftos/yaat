@@ -36,25 +36,22 @@ public class ScopeProfileStoreTests : IDisposable
         Assert.True(File.Exists(FileOf("stars")));
         Assert.True(File.Exists(FileOf("eram")));
         Assert.True(File.Exists(FileOf("mixed")));
-        Assert.True(File.Exists(FileOf("euroscope")));
+        Assert.False(File.Exists(FileOf("euroscope")));
         JsonObject written = JsonNode.Parse(File.ReadAllText(FileOf("eram")))!.AsObject();
         Assert.Equal("eram", (string?)written["kind"]);
     }
 
     [Fact]
-    public void ShippedProfiles_IncludeEuroScope()
+    public void ARetiredEuroScopeProfileFile_IsIgnored_WithAWarningNamingIt()
     {
-        ScopeProfile shipped = ScopeProfileStore.Shipped(ScopeProfileKind.EuroScope);
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(FileOf("euroscope"), """{ "name": "euroscope", "kind": "euroscope", "bands": [], "views": [] }""");
 
-        Assert.Equal(("euroscope", "euroscope"), (shipped.Name, shipped.Kind));
+        ScopeProfile loaded = NewStore().Get(ScopeProfileKind.Stars);
 
-        _log.Warnings.Clear();
-        ScopeProfile loaded = NewStore().Get(ScopeProfileKind.EuroScope);
-
-        Assert.Equal(shipped.Bands, loaded.Bands);
-        Assert.Equal(shipped.Toolbar, loaded.Toolbar);
-        Assert.Equal(shipped.Views, loaded.Views);
-        Assert.Empty(_log.Warnings);
+        Assert.Equal(ScopeProfileStore.Shipped(ScopeProfileKind.Stars).Bands, loaded.Bands);
+        Assert.Contains(_log.Warnings, w => w.Contains(FileOf("euroscope"), StringComparison.Ordinal));
+        Assert.True(File.Exists(FileOf("euroscope")));
     }
 
     [Fact]

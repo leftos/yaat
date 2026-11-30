@@ -31,11 +31,13 @@ internal static class ScopeTestFixture
 
     /// <summary>
     /// Gives the room of <paramref name="main"/> the profile whose look is <paramref name="templateId"/>: none for STARS while
-    /// the room has no profile (it draws the STARS look already), else the Stars, Eram, Mixed or EuroScope profile picked by
-    /// hand.
+    /// the room has no profile (it draws the STARS look already), else the Stars, Eram or Mixed profile picked by hand; the
+    /// EuroScope look is the Stars profile picked by hand with the EuroScope datablock, set as a pref-set load sets it, so no
+    /// test leaves a saved datablock pick behind.
     /// </summary>
     public static void PickLook(MainViewModel main, string templateId)
     {
+        main.SetScopeDatablockFromPrefSet(templateId == ScopeTemplates.EuroScopeId ? ScopeDatablockKind.EuroScope : ScopeDatablockKind.Default);
         if ((templateId == ScopeTemplates.StarsId) && (main.ScopeProfile is null))
         {
             return;
@@ -44,10 +46,9 @@ internal static class ScopeTestFixture
         main.PickScopeProfileByHand(
             templateId switch
             {
-                ScopeTemplates.StarsId => ScopeProfileKind.Stars,
+                ScopeTemplates.StarsId or ScopeTemplates.EuroScopeId => ScopeProfileKind.Stars,
                 ScopeTemplates.EramId => ScopeProfileKind.Eram,
                 ScopeTemplates.MixedId => ScopeProfileKind.Mixed,
-                ScopeTemplates.EuroScopeId => ScopeProfileKind.EuroScope,
                 _ => throw new ArgumentException($"No profile draws template '{templateId}'.", nameof(templateId)),
             }
         );

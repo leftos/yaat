@@ -2377,6 +2377,28 @@ public partial class ScopeFieldMenuTests
     }
 
     [AvaloniaFact]
+    public async Task OnStarsWithTheEuroScopeDatablock_AnAltitudeClick_OpensTheEuroScopeFlyout_NotAStarsFieldMenu()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window, _) = await ClickFieldAsync(
+            ScopeTemplates.EuroScopeId,
+            ScopeFieldSlot.Altitude,
+            _ => { },
+            _ => { }
+        );
+        try
+        {
+            Assert.Equal(ScopeProfileKind.Stars, scope.ProfileKind);
+            Assert.Equal(ScopeDatablockKind.EuroScope, scope.DatablockKind);
+            Assert.Equal("Altitude — UAL238", EuroScopeHeaders(OpenEuroScopeMenu(view, "Altitude — UAL238"))[0]);
+            Assert.Null(view.ActiveFieldPopup);
+        }
+        finally
+        {
+            CloseWindow(window, view);
+        }
+    }
+
+    [AvaloniaFact]
     public void EuroScopeAltitudeFlyout_FL120AboveTheAircraft_SendsCm120_AndBelowItDm()
     {
         var host = new RecordingMenuHost("");

@@ -192,7 +192,7 @@ public class ScopeToolbarTests
             Assert.Equal("MIXED", scope.SpinnerValue(ScopeToolbarButtons.Find(ScopeButtonId.Profile)!));
 
             Click(profile);
-            Assert.Equal(["STARS", "ERAM", "MIXED", "EUROSCOPE"], TrayButtons(window).Select(DrawnText));
+            Assert.Equal(["STARS", "ERAM", "MIXED"], TrayButtons(window).Select(DrawnText));
             Assert.Contains("active", ButtonOf(window, ScopeButtonId.ProfileMixed).Classes);
 
             Click(ButtonOf(window, ScopeButtonId.ProfileEram));
@@ -208,19 +208,22 @@ public class ScopeToolbarTests
     }
 
     [AvaloniaFact]
-    public async Task ProfileMenu_OffersEuroScope_AndPickingItShowsTheEuroScopeLook()
+    public async Task DatablockMenu_OffersEuroScope_AndPickingItShowsTheEuroScopeBlock_KeepingTheProfile()
     {
         (MainViewModel main, ScopeViewModel scope, ScopeWindow window) = await OpenAsync();
         try
         {
-            Click(ButtonOf(window, ScopeButtonId.Profile));
-            Click(ButtonOf(window, ScopeButtonId.ProfileEuroScope));
+            ScopeProfileKind profile = scope.ProfileKind;
+            Click(ButtonOf(window, ScopeButtonId.Datablock));
+            Click(ButtonOf(window, ScopeButtonId.DatablockEuroScope));
 
-            Assert.Equal(ScopeProfileKind.EuroScope, main.ScopeProfile);
-            Assert.Equal(ScopeProfileKind.EuroScope, scope.ProfileKind);
+            Assert.Equal(ScopeDatablockKind.EuroScope, main.ScopeDatablock);
+            Assert.Equal(profile, scope.ProfileKind);
             Assert.Equal(ScopeTemplates.EuroScopeId, scope.TemplateId);
             Assert.Equal(ScopeBarKind.Classic, scope.BarKind);
-            Assert.Equal("Radar profile EUROSCOPE", main.StatusText);
+            Assert.Equal("Radar datablock EUROSCOPE", main.StatusText);
+            Assert.True(scope.IsActive(ScopeToolbarButtons.Find(ScopeButtonId.DatablockEuroScope)!));
+            Assert.Equal("EUROSCOPE", scope.SpinnerValue(ScopeToolbarButtons.Find(ScopeButtonId.Datablock)!));
             Assert.Single(window.GetVisualDescendants().OfType<ScopeToolbar>());
         }
         finally
@@ -262,6 +265,7 @@ public class ScopeToolbarTests
                     ScopeButtonId.Maps,
                     ScopeButtonId.Range,
                     ScopeButtonId.Profile,
+                    ScopeButtonId.Datablock,
                     ScopeButtonId.Others,
                     ScopeButtonId.Vector,
                     ScopeButtonId.Hist,
@@ -937,7 +941,7 @@ public class ScopeToolbarTests
             Assert.False(Chevron(window, "ScrollRight").IsEffectivelyVisible, "the bar fits the default window, so there is no right chevron");
             Grid row = window.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "BarRow");
             Button[] bar = [.. MainRowOf(window).GetVisualDescendants().OfType<Button>().Where(b => b.Tag is ScopeButtonId)];
-            Assert.Equal(18, bar.Length);
+            Assert.Equal(19, bar.Length);
             Assert.All(
                 bar,
                 b => Assert.True(b.TranslatePoint(new Point(b.Bounds.Width, 0), row)!.Value.X <= row.Bounds.Width, $"{Label(b)} ends inside the bar")

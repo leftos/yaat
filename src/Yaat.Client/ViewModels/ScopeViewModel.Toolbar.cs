@@ -242,11 +242,10 @@ public sealed partial class ScopeViewModel
 
     /// <summary>
     /// Whether <paramref name="button"/> draws in the active state: a menu while its tray is open, a toggle while what it
-    /// turns on is on (<see cref="IsToggleOn"/>), a profile pick while its profile is the shown one, a command button while
-    /// the template it picks is in use, a pref-set
-    /// button while its set is the active one, OTHERS, VECTOR and HIST while their own
-    /// value is pinned (VECTOR's minutes; OWN or ALL never pins), AUTO while any band value is, TDM while top-down mode
-    /// is on and PILOT LENS while the lens is on or its tray is open.
+    /// turns on is on (<see cref="IsToggleOn"/>), a profile pick while its profile is the shown one, a datablock pick while its
+    /// setting is the room's, a command button while the template it picks is in use, a pref-set button while its set is the
+    /// active one, OTHERS, VECTOR and HIST while their own value is pinned (VECTOR's minutes; OWN or ALL never pins), AUTO while
+    /// any band value is, TDM while top-down mode is on and PILOT LENS while the lens is on or its tray is open.
     /// </summary>
     public bool IsActive(ScopeButton button) =>
         button.Id switch
@@ -262,6 +261,7 @@ public sealed partial class ScopeViewModel
             ScopeButtonId.PrefSet => (button.Value is { } name) && (name == ActivePrefSet),
             ScopeButtonId.DisplayOffCntr or ScopeButtonId.RrPlace or ScopeButtonId.DisplayDcnf => IsMapToolActive(button.Id),
             _ when ScopeToolbarButtons.IsProfilePick(button.Id) => button.Value == ScopeProfilePicker.NameOf(ProfileKind),
+            _ when ScopeToolbarButtons.IsDatablockPick(button.Id) => button.Value == ScopeProfilePicker.NameOf(DatablockKind),
             _ => IsActiveByKind(button),
         };
 
@@ -281,13 +281,15 @@ public sealed partial class ScopeViewModel
     /// <summary>
     /// The value a spinner shows after its label (the range, the CHAR size, a BRITE group's value, the vector minutes in
     /// effect with OWN or ALL, as <c>1m OWN</c>, or the history count in effect), the active pref set's name after PREF's
-    /// label, the shown profile's name after PROFILE's, others' level in effect after OTHERS', or null for any other button.
+    /// label, the shown profile's name after PROFILE's, the datablock setting's after DATABLOCK's, others' level in effect after
+    /// OTHERS', or null for any other button.
     /// </summary>
     public string? SpinnerValue(ScopeButton button) =>
         button.Id switch
         {
             ScopeButtonId.Pref => ActivePrefSet,
             ScopeButtonId.Profile => ScopeProfilePicker.NameOf(ProfileKind).ToUpperInvariant(),
+            ScopeButtonId.Datablock => ScopeProfilePicker.NameOf(DatablockKind).ToUpperInvariant(),
             ScopeButtonId.Range => ScopeToolbarButtons.RangeLabel(RangeNm),
             ScopeButtonId.DbChar => DbSettings.CharSize.ToString(CultureInfo.InvariantCulture),
             ScopeButtonId.ToolSize => ScopeRingGeometry.FormatSize(RingSizeNm),

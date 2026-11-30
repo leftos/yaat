@@ -19,8 +19,14 @@ public enum ScopeButtonId
     /// <summary>The PROFILE menu's MIXED pick.</summary>
     ProfileMixed,
 
-    /// <summary>The PROFILE menu's EUROSCOPE pick.</summary>
-    ProfileEuroScope,
+    /// <summary>The DATABLOCK menu: the room's datablock setting.</summary>
+    Datablock,
+
+    /// <summary>The DATABLOCK menu's DEFAULT pick: the profile's own datablock.</summary>
+    DatablockDefault,
+
+    /// <summary>The DATABLOCK menu's EUROSCOPE pick: the EuroScope datablock on every track.</summary>
+    DatablockEuroScope,
 
     /// <summary>The range spinner.</summary>
     Range,
@@ -249,7 +255,7 @@ public enum ScopeButtonKind
 /// <param name="Kind">How the button acts.</param>
 /// <param name="Children">A menu's buttons, in tray order; empty for any other kind.</param>
 /// <param name="Value">
-/// The value the button stands for: the profile name a profile pick picks, the template id a template pick picks, the view
+/// The value the button stands for: the profile name a profile pick picks, the datablock setting name a datablock pick picks, the view
 /// name a view toggle opens, the group name
 /// a BRITE spinner steps, the STARS id a map toggle turns on, the set name a PREF set button loads, the item a DB button
 /// sets; else null.
@@ -284,7 +290,17 @@ public static class ScopeToolbarButtons
                 ProfilePick(ScopeButtonId.ProfileStars, "STARS", ScopeProfileKind.Stars),
                 ProfilePick(ScopeButtonId.ProfileEram, "ERAM", ScopeProfileKind.Eram),
                 ProfilePick(ScopeButtonId.ProfileMixed, "MIXED", ScopeProfileKind.Mixed),
-                ProfilePick(ScopeButtonId.ProfileEuroScope, "EUROSCOPE", ScopeProfileKind.EuroScope),
+            ],
+            null,
+            null
+        ),
+        new(
+            ScopeButtonId.Datablock,
+            "DATABLOCK",
+            ScopeButtonKind.Menu,
+            [
+                DatablockPick(ScopeButtonId.DatablockDefault, "DEFAULT", ScopeDatablockKind.Default),
+                DatablockPick(ScopeButtonId.DatablockEuroScope, "EUROSCOPE", ScopeDatablockKind.EuroScope),
             ],
             null,
             null
@@ -536,8 +552,13 @@ public static class ScopeToolbarButtons
     public static string ProfileCommand(ScopeProfileKind kind) => $".scope profile {ScopeProfilePicker.NameOf(kind)}";
 
     /// <summary>Whether the button with <paramref name="id"/> is a PROFILE menu pick.</summary>
-    public static bool IsProfilePick(ScopeButtonId id) =>
-        id is ScopeButtonId.ProfileStars or ScopeButtonId.ProfileEram or ScopeButtonId.ProfileMixed or ScopeButtonId.ProfileEuroScope;
+    public static bool IsProfilePick(ScopeButtonId id) => id is ScopeButtonId.ProfileStars or ScopeButtonId.ProfileEram or ScopeButtonId.ProfileMixed;
+
+    /// <summary>The command that picks the datablock setting <paramref name="kind"/> by hand.</summary>
+    public static string DatablockCommand(ScopeDatablockKind kind) => $".scope datablock {ScopeProfilePicker.NameOf(kind)}";
+
+    /// <summary>Whether the button with <paramref name="id"/> is a DATABLOCK menu pick.</summary>
+    public static bool IsDatablockPick(ScopeButtonId id) => id is ScopeButtonId.DatablockDefault or ScopeButtonId.DatablockEuroScope;
 
     /// <summary>The command that clears every pinned band value (AUTO).</summary>
     public const string AutoCommand = ".scope auto";
@@ -662,6 +683,9 @@ public static class ScopeToolbarButtons
 
     private static ScopeButton ProfilePick(ScopeButtonId id, string label, ScopeProfileKind kind) =>
         new(id, label, ScopeButtonKind.Command, [], ScopeProfilePicker.NameOf(kind), ProfileCommand(kind));
+
+    private static ScopeButton DatablockPick(ScopeButtonId id, string label, ScopeDatablockKind kind) =>
+        new(id, label, ScopeButtonKind.Command, [], ScopeProfilePicker.NameOf(kind), DatablockCommand(kind));
 
     private static ScopeButton ViewToggle(ScopeButtonId id, string label, string viewName) =>
         new(id, label, ScopeButtonKind.Toggle, [], viewName, ViewCommandStem(viewName));

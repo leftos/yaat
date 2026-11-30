@@ -63,7 +63,10 @@ public class ScopeProfilePickTests : IDisposable
         foreach (string type in PositionTypes)
         {
             preferences.ClearScopeProfileOverride(type);
+            preferences.ClearScopeDatablockOverride(type);
         }
+
+        preferences.ClearScopeDatablockOverride(null);
 
         if (Directory.Exists(_root))
         {
@@ -81,8 +84,10 @@ public class ScopeProfilePickTests : IDisposable
         foreach (string type in PositionTypes)
         {
             main.Preferences.ClearScopeProfileOverride(type);
+            main.Preferences.ClearScopeDatablockOverride(type);
         }
 
+        main.Preferences.ClearScopeDatablockOverride(null);
         return main;
     }
 
@@ -619,7 +624,62 @@ public class ScopeProfilePickTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task YaatProfileEuroScope_OnTheStarsBar_ShowsTheEuroScopeLookOnTheClassicToolbar()
+    public async Task DatablockPickByHand_WithTypeApp_IsSaved_AndANewAppRoomPicksItAgain()
+    {
+        MainViewModel main = await NewMain();
+        using ScopeViewModel scope = OpenScope(main, store: null);
+        main.SetStudentPositionType("APP");
+        main.SetActivePositionFromServer(Config(Tracon));
+
+        main.RunScopeCommand(".scope datablock euroscope");
+
+        Assert.Equal("euroscope", main.Preferences.GetScopeDatablockOverride("APP"));
+        Assert.Null(main.Preferences.GetScopeDatablockOverride("TWR"));
+        Assert.Equal(ScopeDatablockKind.EuroScope, main.ScopeDatablock);
+
+        main.SetActivePositionFromServer(null);
+        Assert.Equal(ScopeDatablockKind.Default, main.ScopeDatablock);
+        main.SetActivePositionFromServer(Config(Tracon));
+
+        Assert.Equal(ScopeProfileKind.Stars, main.ScopeProfile);
+        Assert.Equal(ScopeDatablockKind.EuroScope, main.ScopeDatablock);
+        Assert.Equal(ScopeTemplates.EuroScopeId, scope.TemplateId);
+    }
+
+    [AvaloniaFact]
+    public async Task PositionBeforeType_PicksTheDefaultDatablock_ThenThePositionTypesPick()
+    {
+        MainViewModel main = await NewMain();
+        main.Preferences.SetScopeDatablockOverride("TWR", "euroscope");
+
+        main.SetActivePositionFromServer(Config(Tracon));
+        Assert.Equal(ScopeDatablockKind.Default, main.ScopeDatablock);
+
+        main.SetStudentPositionType("TWR");
+        Assert.Equal(ScopeDatablockKind.EuroScope, main.ScopeDatablock);
+    }
+
+    [AvaloniaFact]
+    public async Task CapturedPrefSet_RecordsTheDatablock_AndALoadSwitchesIt_SavingNoPick()
+    {
+        MainViewModel main = await NewMain();
+        using ScopeViewModel scope = OpenScope(main, Store());
+        main.SetStudentPositionType("APP");
+        main.SetActivePositionFromServer(Config(Tracon));
+        Assert.Equal("default", scope.CapturePrefSet("DAY").Datablock);
+        Store().SaveSet("NCT", scope.CapturePrefSet("TAGS") with { Datablock = "euroscope" });
+
+        main.RunScopeCommand(".scope pref load TAGS");
+
+        Assert.Equal(ScopeDatablockKind.EuroScope, main.ScopeDatablock);
+        Assert.Equal(ScopeProfileKind.Stars, main.ScopeProfile);
+        Assert.EndsWith("; Radar datablock EUROSCOPE", main.StatusText, StringComparison.Ordinal);
+        Assert.Null(main.Preferences.GetScopeDatablockOverride("APP"));
+        Assert.Equal("euroscope", scope.CapturePrefSet("AGAIN").Datablock);
+    }
+
+    [AvaloniaFact]
+    public async Task YaatDatablockEuroScope_OnTheStarsBar_ShowsTheEuroScopeBlock_AndKeepsTheStarsBar()
     {
         MainViewModel main = await NewMain();
         ScopeViewModel scope = OpenScope(main, store: null);
@@ -637,14 +697,15 @@ public class ScopeProfilePickTests : IDisposable
         try
         {
             PressTile(window, host, e => e.Opens == StarsDcbPage.Yaat);
-            PressTile(window, host, e => e.Opens == StarsDcbPage.YaatProfile);
-            PressTile(window, host, e => e.Button == ScopeButtonId.ProfileEuroScope);
+            PressTile(window, host, e => e.Opens == StarsDcbPage.YaatDatablock);
+            PressTile(window, host, e => e.Button == ScopeButtonId.DatablockEuroScope);
 
-            Assert.Equal(ScopeProfileKind.EuroScope, scope.ProfileKind);
+            Assert.Equal(ScopeProfileKind.Stars, scope.ProfileKind);
+            Assert.Equal(ScopeDatablockKind.EuroScope, scope.DatablockKind);
             Assert.Equal(ScopeTemplates.EuroScopeId, scope.TemplateId);
-            Assert.Equal(ScopeBarKind.Classic, scope.BarKind);
-            Assert.Single(host.GetVisualDescendants().OfType<ScopeToolbar>());
-            Assert.Empty(host.GetVisualDescendants().OfType<StarsDcbBar>());
+            Assert.Equal(ScopeBarKind.Stars, scope.BarKind);
+            Assert.Single(host.GetVisualDescendants().OfType<StarsDcbBar>());
+            Assert.Empty(host.GetVisualDescendants().OfType<ScopeToolbar>());
         }
         finally
         {

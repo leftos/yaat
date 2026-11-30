@@ -133,7 +133,7 @@ public sealed partial class UserPreferences
     /// migrated once when loaded and saved back at this version, so a migrated value the user changes afterwards is
     /// kept. A file written before the field existed (≤ 0.13.1) reads as 0.
     /// </summary>
-    internal const int CurrentPreferencesVersion = 6;
+    internal const int CurrentPreferencesVersion = 7;
 
     /// <summary>
     /// The <see cref="SavedPrefs.ScopeProfileByPositionType"/> key of rooms with no student position type: a scenario without one, or a
@@ -147,8 +147,14 @@ public sealed partial class UserPreferences
     /// </summary>
     private static readonly string[] EuroScopeModePositionTypes = ["GND", "TWR", "APP", "CTR", NoPositionTypeKey];
 
-    /// <summary>The EuroScope profile's name, as the Scope's profile picker writes it.</summary>
+    /// <summary>The retired EuroScope profile's name, as the Scope's profile picker wrote it; the v6 step writes it, the v7 step reads it.</summary>
     private const string EuroScopeProfileName = "euroscope";
+
+    /// <summary>The STARS profile's name, which the v7 step gives each retired EuroScope profile pick.</summary>
+    private const string StarsProfileName = "stars";
+
+    /// <summary>The EuroScope datablock setting's name, which the v7 step gives each retired EuroScope profile pick.</summary>
+    private const string EuroScopeDatablockName = "euroscope";
 
     /// <summary>The old Radar view's primary window key and extra-window key prefix, read only by the v4 migration.</summary>
     private const string RadarViewKey = "RadarView";
@@ -251,7 +257,9 @@ public sealed partial class UserPreferences
     /// (<see cref="MigrateRadarWindows"/>), and so do the window-geometry store's (<see cref="MigrateTopLevelRadarWindows"/>).
     /// v4 → v5: every stored quick-command list of an airborne situation gains Ident after its squawk rows
     /// (<see cref="InsertIdentRow"/>). v5 → v6: the retired EuroScope-mode preference, when it was on, becomes the EuroScope
-    /// profile of every position type and of rooms with none, over any hand pick (<see cref="MigrateEuroScopeMode"/>).
+    /// profile of every position type and of rooms with none, over any hand pick (<see cref="MigrateEuroScopeMode"/>). v6 → v7:
+    /// every EuroScope profile pick becomes the STARS profile with the EuroScope datablock setting
+    /// (<see cref="MigrateEuroScopeProfile"/>).
     /// </summary>
     private void MigratePreferences()
     {
@@ -261,41 +269,12 @@ public sealed partial class UserPreferences
             return;
         }
 
-        if (fromVersion < 1)
+        foreach ((int version, Action<int> step) in MigrationSteps())
         {
-            _data.AutoArrivalSpacingOnOccupiedRunwayTwr = false;
-            LogMigratedToV1(fromVersion);
-        }
-
-        if (fromVersion < 2)
-        {
-            int changed = InsertTrackCoordinationRows();
-            LogMigratedToV2(fromVersion, changed);
-        }
-
-        if (fromVersion < 3)
-        {
-            int changed = InsertVfrAltitudeRows();
-            LogMigratedToV3(fromVersion, changed);
-        }
-
-        if (fromVersion < 4)
-        {
-            int changed = _data.Layouts.Count(MigrateRadarWindows);
-            bool storeChanged = MigrateTopLevelRadarWindows();
-            LogMigratedToV4(fromVersion, changed, storeChanged);
-        }
-
-        if (fromVersion < 5)
-        {
-            int changed = InsertIdentRow();
-            LogMigratedToV5(fromVersion, changed);
-        }
-
-        if (fromVersion < 6)
-        {
-            int set = MigrateEuroScopeMode();
-            LogMigratedToV6(fromVersion, set);
+            if (fromVersion < version)
+            {
+                step(fromVersion);
+            }
         }
 
         _data.PreferencesVersion = CurrentPreferencesVersion;
@@ -310,6 +289,36 @@ public sealed partial class UserPreferences
         {
             Log.LogWarning(ex, "Could not save migrated preferences to {Path}; the migration is retried on the next launch", _filePath);
         }
+    }
+
+    /// <summary>
+    /// The migration steps in version order, each the version it brings the file to and its step, which takes the version the
+    /// file was at for its log line. <see cref="MigratePreferences"/> runs every step above the file's version.
+    /// </summary>
+    private (int Version, Action<int> Step)[] MigrationSteps() =>
+        [
+            (1, MigrateToV1),
+            (2, from => LogMigratedToV2(from, InsertTrackCoordinationRows())),
+            (3, from => LogMigratedToV3(from, InsertVfrAltitudeRows())),
+            (4, MigrateToV4),
+            (5, from => LogMigratedToV5(from, InsertIdentRow())),
+            (6, from => LogMigratedToV6(from, MigrateEuroScopeMode())),
+            (7, from => LogMigratedToV7(from, MigrateEuroScopeProfile())),
+        ];
+
+    /// <summary>The v1 step: auto arrival spacing on an occupied runway (TWR) reset to off.</summary>
+    private void MigrateToV1(int fromVersion)
+    {
+        _data.AutoArrivalSpacingOnOccupiedRunwayTwr = false;
+        LogMigratedToV1(fromVersion);
+    }
+
+    /// <summary>The v4 step: the layouts' Radar window rows and the window-geometry store's become Scope window rows.</summary>
+    private void MigrateToV4(int fromVersion)
+    {
+        int changed = _data.Layouts.Count(MigrateRadarWindows);
+        bool storeChanged = MigrateTopLevelRadarWindows();
+        LogMigratedToV4(fromVersion, changed, storeChanged);
     }
 
     /// <summary>Logs at Information the v1 migration: auto arrival spacing on an occupied runway (TWR) reset to off.</summary>
@@ -396,6 +405,41 @@ public sealed partial class UserPreferences
         }
 
         return EuroScopeModePositionTypes.Length;
+    }
+
+    /// <summary>Logs at Information the v7 migration and how many EuroScope profile picks it made STARS with the EuroScope datablock.</summary>
+    private static void LogMigratedToV7(int fromVersion, int moved)
+    {
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation(
+                "Preferences v{From} → v7: EuroScope profile made the STARS profile with the EuroScope datablock for {Count} position type(s)",
+                fromVersion,
+                moved
+            );
+        }
+    }
+
+    /// <summary>
+    /// The v7 step: each position type (and the no-type key) whose profile pick is the retired EuroScope profile (any case)
+    /// gets the STARS profile and, under the same key, the EuroScope datablock setting. Other picks are left alone.
+    /// </summary>
+    /// <returns>The number of keys moved.</returns>
+    private int MigrateEuroScopeProfile()
+    {
+        string[] keys =
+        [
+            .. _data
+                .ScopeProfileByPositionType.Where(pick => string.Equals(pick.Value, EuroScopeProfileName, StringComparison.OrdinalIgnoreCase))
+                .Select(pick => pick.Key),
+        ];
+        foreach (string key in keys)
+        {
+            _data.ScopeProfileByPositionType[key] = StarsProfileName;
+            _data.ScopeDatablockByPositionType[key] = EuroScopeDatablockName;
+        }
+
+        return keys.Length;
     }
 
     /// <summary>
@@ -1562,7 +1606,7 @@ public sealed partial class UserPreferences
     }
 
     /// <summary>
-    /// The YAAT Scope profile name (<c>stars</c>, <c>eram</c>, <c>mixed</c> or <c>euroscope</c>) picked by hand for rooms whose student
+    /// The YAAT Scope profile name (<c>stars</c>, <c>eram</c> or <c>mixed</c>) picked by hand for rooms whose student
     /// position type is <paramref name="positionType"/>, or null when none was picked. A null or empty type reads the pick of
     /// rooms with no student position type.
     /// </summary>
@@ -1594,7 +1638,43 @@ public sealed partial class UserPreferences
         Save();
     }
 
-    /// <summary>The <see cref="SavedPrefs.ScopeProfileByPositionType"/> key of <paramref name="positionType"/>: the type, or <see cref="NoPositionTypeKey"/>.</summary>
+    /// <summary>
+    /// The YAAT Scope datablock setting name (<c>default</c> or <c>euroscope</c>) picked by hand for rooms whose student position
+    /// type is <paramref name="positionType"/>, or null when none was picked. A null or empty type reads the pick of rooms with
+    /// no student position type.
+    /// </summary>
+    public string? GetScopeDatablockOverride(string? positionType) =>
+        _data.ScopeDatablockByPositionType.TryGetValue(ScopeProfileKey(positionType), out string? datablock) ? datablock : null;
+
+    /// <summary>
+    /// Saves <paramref name="datablock"/> as the hand-picked Scope datablock setting for <paramref name="positionType"/>; a null
+    /// or empty type saves it as the pick of rooms with no student position type.
+    /// </summary>
+    public void SetScopeDatablockOverride(string? positionType, string datablock)
+    {
+        _data.ScopeDatablockByPositionType[ScopeProfileKey(positionType)] = datablock;
+        Save();
+    }
+
+    /// <summary>
+    /// Drops the hand-picked Scope datablock setting for <paramref name="positionType"/> (a null or empty type: the no-type
+    /// pick); a type without a pick changes nothing.
+    /// </summary>
+    public void ClearScopeDatablockOverride(string? positionType)
+    {
+        bool removed = _data.ScopeDatablockByPositionType.Remove(ScopeProfileKey(positionType));
+        if (!removed)
+        {
+            return;
+        }
+
+        Save();
+    }
+
+    /// <summary>
+    /// The <see cref="SavedPrefs.ScopeProfileByPositionType"/> and <see cref="SavedPrefs.ScopeDatablockByPositionType"/> key of
+    /// <paramref name="positionType"/>: the type, or <see cref="NoPositionTypeKey"/>.
+    /// </summary>
     private static string ScopeProfileKey(string? positionType) => string.IsNullOrEmpty(positionType) ? NoPositionTypeKey : positionType;
 
     public void SetSoundCueSay(bool enabled, string sound, string? file)
@@ -3153,6 +3233,7 @@ public sealed partial class UserPreferences
             SoloGoAroundProbabilityPercent = GetFieldOr(obj, "soloGoAroundProbabilityPercent", 0),
             SoloGoAroundProbabilityByScenario = GetFieldOr<Dictionary<string, int>>(obj, "soloGoAroundProbabilityByScenario", []),
             ScopeProfileByPositionType = GetFieldOr<Dictionary<string, string>>(obj, "scopeProfileByPositionType", []),
+            ScopeDatablockByPositionType = GetFieldOr<Dictionary<string, string>>(obj, "scopeDatablockByPositionType", []),
             SpeechTelemetryEnabled = GetFieldOr(obj, "speechTelemetryEnabled", false),
             SpeechTelemetryPromptShown = GetFieldOr(obj, "speechTelemetryPromptShown", false),
             QuickCommandLists = (obj["quickCommandLists"] as JsonObject)?.DeepClone().AsObject(),
@@ -3543,6 +3624,9 @@ public sealed partial class UserPreferences
         // The YAAT Scope profile picked by hand, keyed by the room's student position type (GND, TWR, APP, CTR), or "*" for rooms
         // with none (UserPreferences.NoPositionTypeKey).
         public Dictionary<string, string> ScopeProfileByPositionType { get; set; } = [];
+
+        // The YAAT Scope datablock setting picked by hand, keyed as ScopeProfileByPositionType is.
+        public Dictionary<string, string> ScopeDatablockByPositionType { get; set; } = [];
         public bool RpoShowPilotSpeech { get; set; }
         public bool SoundCueSayEnabled { get; set; } = true;
         public string SoundCueSaySound { get; set; } = SoundCueSayDefault;

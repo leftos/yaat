@@ -7,8 +7,9 @@ namespace Yaat.Client.ViewModels;
 
 /// <summary>
 /// The Scope's profile: the room's profile (<see cref="MainViewModel.ScopeProfile"/>), applied to this scope whenever it
-/// changes. Applying one orders the toolbar's buttons and the views by the profile's lists; the profile alone picks the
-/// datablock look (<see cref="TemplateId"/>). Until the room has a profile the scope runs the STARS profile.
+/// changes. Applying one orders the toolbar's buttons and the views by the profile's lists; the profile and the room's
+/// datablock setting (<see cref="MainViewModel.ScopeDatablock"/>) pick the datablock look (<see cref="TemplateId"/>). Until the
+/// room has a profile the scope runs the STARS profile.
 /// </summary>
 public sealed partial class ScopeViewModel
 {
@@ -18,6 +19,10 @@ public sealed partial class ScopeViewModel
     /// <summary>The kind of the profile the scope shows; the toolbar's PROFILE button names it.</summary>
     [ObservableProperty]
     private ScopeProfileKind _profileKind = ScopeProfileKind.Stars;
+
+    /// <summary>The room's datablock setting the scope draws with; the toolbar's DATABLOCK button names it.</summary>
+    [ObservableProperty]
+    private ScopeDatablockKind _datablockKind;
 
     /// <summary>The bar the scope shows, picked from <see cref="ProfileKind"/>.</summary>
     [ObservableProperty]
@@ -56,21 +61,51 @@ public sealed partial class ScopeViewModel
     }
 
     /// <summary>
+    /// Applies a pref set's datablock setting name <paramref name="name"/>, as <c>.scope pref load</c> does: a known name
+    /// switches the room's datablock setting, saved for no position type; an unknown one is kept as it is with a warning.
+    /// </summary>
+    /// <returns>The note the load's echo adds when the datablock setting changed, else empty.</returns>
+    internal string ApplyPrefSetDatablock(string name)
+    {
+        if (!ScopeProfilePicker.TryParseDatablock(name, out ScopeDatablockKind parsed))
+        {
+            Log.LogWarning("A pref set names unknown datablock '{Datablock}'; keeping {Current}", name, DatablockKind);
+            return "";
+        }
+
+        if (parsed == Main.ScopeDatablock)
+        {
+            return "";
+        }
+
+        Main.SetScopeDatablockFromPrefSet(parsed);
+        return $"; {MainViewModel.ScopeDatablockEcho(parsed)}";
+    }
+
+    /// <summary>
     /// The constructor's last step: the room's profile when it has one, else the STARS profile (its order, bands and bar)
-    /// without writing it to the room; either way <see cref="TemplateId"/> is announced.
+    /// without writing it to the room, and the room's datablock setting; either way <see cref="TemplateId"/> is announced.
     /// </summary>
     private void InitProfile()
     {
         ScopeProfileKind kind = Main.ScopeProfile ?? ScopeProfileKind.Stars;
+        DatablockKind = Main.ScopeDatablock;
         ApplyProfileOrder(ProfileFor(kind), kind);
         OnPropertyChanged(nameof(TemplateId));
+        OnPropertyChanged(nameof(SymbolTemplateId));
     }
 
     /// <summary>Follows the room's profile; a cleared one brings back the STARS profile.</summary>
     private void OnMainScopeProfileChanged() => InitProfile();
 
-    // The single-argument OnProfileKindChanged is ScopeViewModel.Measure's; this overload announces the derived look.
-    partial void OnProfileKindChanged(ScopeProfileKind oldValue, ScopeProfileKind newValue) => OnPropertyChanged(nameof(TemplateId));
+    // The single-argument OnProfileKindChanged is ScopeViewModel.Measure's; this overload announces the derived looks.
+    partial void OnProfileKindChanged(ScopeProfileKind oldValue, ScopeProfileKind newValue)
+    {
+        OnPropertyChanged(nameof(TemplateId));
+        OnPropertyChanged(nameof(SymbolTemplateId));
+    }
+
+    partial void OnDatablockKindChanged(ScopeDatablockKind value) => OnPropertyChanged(nameof(TemplateId));
 
     private ScopeProfile ProfileFor(ScopeProfileKind kind) => ProfileStore?.Get(kind) ?? ScopeProfileStore.Shipped(kind);
 

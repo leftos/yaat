@@ -97,6 +97,7 @@ public class ScopePrefSetTests
                 "toolbar",
                 "views",
                 "kind",
+                "datablock",
                 "pinOthersLevel",
                 "pinVectorMin",
                 "pinHistory",
@@ -141,7 +142,7 @@ public class ScopePrefSetTests
     [Fact]
     public void OldFileWithTemplateId_StillLoads_AndTheFieldIsKeptInExtra()
     {
-        ScopePrefSet loaded = JsonSerializer.Deserialize<ScopePrefSet>(OldSetJson("eram", "stars"), ScopePrefSet.JsonOptions)!;
+        ScopePrefSet loaded = JsonSerializer.Deserialize<ScopePrefSet>(OldSetJson("eram", "stars", datablock: null), ScopePrefSet.JsonOptions)!;
 
         Assert.Equal("SR-DAY", loaded.Name);
         Assert.Equal("stars", loaded.Kind);
@@ -149,19 +150,29 @@ public class ScopePrefSetTests
     }
 
     [Theory]
-    [InlineData("euroscope", "stars", "euroscope")]
-    [InlineData("euroscope", "eram", "euroscope")]
-    [InlineData("euroscope", "mixed", "euroscope")]
-    [InlineData("EUROSCOPE", "stars", "euroscope")]
-    [InlineData("stars", "eram", "eram")]
-    [InlineData("eram", "stars", "stars")]
-    [InlineData("mixed", "eram", "eram")]
-    [InlineData(null, "mixed", "mixed")]
-    public void ProfileKindToApply_IsEuroScope_ForAnOldEuroScopeTemplate(string? templateId, string kind, string expected)
+    [InlineData("euroscope", "stars", null, "stars", "euroscope")]
+    [InlineData("euroscope", "eram", null, "stars", "euroscope")]
+    [InlineData("euroscope", "mixed", null, "stars", "euroscope")]
+    [InlineData("EUROSCOPE", "stars", null, "stars", "euroscope")]
+    [InlineData(null, "euroscope", null, "stars", "euroscope")]
+    [InlineData(null, "EuroScope", "default", "stars", "euroscope")]
+    [InlineData(null, "eram", "euroscope", "eram", "euroscope")]
+    [InlineData(null, "stars", null, "stars", "default")]
+    [InlineData("stars", "eram", null, "eram", "default")]
+    [InlineData("eram", "stars", null, "stars", "default")]
+    [InlineData("mixed", "eram", "default", "eram", "default")]
+    [InlineData(null, "mixed", null, "mixed", "default")]
+    public void ProfileAndDatablockToApply_MakeAnOldEuroScopeSetStarsWithTheEuroScopeDatablock(
+        string? templateId,
+        string kind,
+        string? datablock,
+        string expectedProfile,
+        string expectedDatablock
+    )
     {
-        ScopePrefSet loaded = JsonSerializer.Deserialize<ScopePrefSet>(OldSetJson(templateId, kind), ScopePrefSet.JsonOptions)!;
+        ScopePrefSet loaded = JsonSerializer.Deserialize<ScopePrefSet>(OldSetJson(templateId, kind, datablock), ScopePrefSet.JsonOptions)!;
 
-        Assert.Equal(expected, loaded.ProfileKindToApply());
+        Assert.Equal((expectedProfile, expectedDatablock), (loaded.ProfileKindToApply(), loaded.DatablockToApply()));
     }
 
     [Fact]
@@ -427,10 +438,14 @@ public class ScopePrefSetTests
             BarHidden = true,
         };
 
-    /// <summary>A file's set, with the retired <c>templateId</c> key holding <paramref name="templateId"/> unless it is null.</summary>
-    private static string OldSetJson(string? templateId, string kind)
+    /// <summary>
+    /// A file's set, with the retired <c>templateId</c> key holding <paramref name="templateId"/> and the <c>datablock</c> key
+    /// holding <paramref name="datablock"/>, each unless it is null.
+    /// </summary>
+    private static string OldSetJson(string? templateId, string kind, string? datablock)
     {
         string template = (templateId is null) ? "" : $"\"templateId\": \"{templateId}\",";
+        template += (datablock is null) ? "" : $"\"datablock\": \"{datablock}\",";
         return $$"""
             {
               "name": "SR-DAY",

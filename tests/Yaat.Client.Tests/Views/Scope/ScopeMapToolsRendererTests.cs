@@ -3,6 +3,7 @@ using Xunit;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Map;
 using Yaat.Client.Views.Scope;
+using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Sim;
 using Yaat.Sim.Data;
 using Yaat.Sim.Testing;
@@ -139,6 +140,20 @@ public class ScopeMapToolsRendererTests
         using SKBitmap dimmed = DrawMarkerAtTheCentre(ScopeMarkerSymbol.Airport, "KSJC", halfTargets with { Text = 50 }, eramLook: true);
         AssertPixel(dimmed, (198, 148), new SKColor(0, 121, 0));
         AssertLabelBox(dimmed, new SKColor(0, 121, 0));
+    }
+
+    [Fact]
+    public void AnEramProfilesMarker_WithTheEuroScopeDatablock_KeepsTheEramLook()
+    {
+        ScopeBrightness halfTargets = ScopeBrightness.Default with { Targets = 50, Text = 100 };
+        MapViewport vp = Viewport();
+        (double lat, double lon) = vp.ScreenToLatLon(200, 150);
+        var marker = new ScopeMarker("KSJC", new LatLon(lat, lon), ScopeMarkerSymbol.Airport);
+
+        using SKBitmap bitmap = RenderFrame(vp, ProfileFrame(vp, ScopeTemplates.EuroScopeId, ScopeTemplates.EramId), marker, halfTargets);
+
+        AssertPixel(bitmap, (198, 148), new SKColor(0, 121, 0));
+        AssertLabelBox(bitmap, EramGreen);
     }
 
     [Fact]
@@ -280,6 +295,63 @@ public class ScopeMapToolsRendererTests
             CenterLat = 37.6,
             CenterLon = -121.9,
         };
+
+    private static readonly ScopePalette NoTints = new(null, null, SKColors.White, null);
+
+    // An empty frame whose blocks draw with templateId and whose symbols follow symbolTemplateId, as a profile under a datablock.
+    // The frame's metrics measure with this font for as long as the frame is read, so it lives as long as the class.
+    private static readonly SKFont FrameFont = new() { Size = 12f };
+
+    private static readonly SKPaint FramePaint = new();
+
+    private static ScopeFrame ProfileFrame(MapViewport vp, string templateId, string symbolTemplateId)
+    {
+        var input = new ScopeFrameInput(
+            [],
+            null,
+            vp,
+            templateId,
+            ScopeTextMetrics.FromStyle(new TextStyle(FrameFont, FramePaint)),
+            ScopeTestAircraft.AllAlerts,
+            ScopeTestAircraft.AllDisplay,
+            new Dictionary<string, SKPoint>(),
+            new HashSet<string>(),
+            MvaFacilityId: null,
+            ScopeProfile.OthersFull,
+            VectorMinutes: 0,
+            VectorOwnership: ScopeVectorOwnership.Own,
+            HistoryCount: 0,
+            LocalRings: new Dictionary<string, ScopeTrackRings>(),
+            IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: symbolTemplateId
+        );
+        return ScopeFrame.Build(input);
+    }
+
+    // Draws frame through the whole renderer, with marker as its one overlay.
+    private static SKBitmap RenderFrame(MapViewport vp, ScopeFrame frame, ScopeMarker marker, ScopeBrightness brightness)
+    {
+        var bitmap = new SKBitmap(400, 300);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.Black);
+        using var renderer = new ScopeRenderer();
+        var snapshot = new ScopeRenderSnapshot(
+            frame,
+            [],
+            new Dictionary<string, string>(),
+            brightness,
+            12f,
+            NoTints,
+            [],
+            null,
+            new Dictionary<int, SKRect>(),
+            null,
+            new ScopeOverlays { Markers = [marker] }
+        );
+        renderer.Render(canvas, vp, snapshot);
+        canvas.Flush();
+        return bitmap;
+    }
 
     private static SKBitmap DrawMarker(MapViewport vp, ScopeMarker marker, ScopeBrightness brightness, bool eramLook)
     {

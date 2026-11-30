@@ -58,6 +58,14 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         defaultValue: ScopeTemplates.StarsId
     );
 
+    /// <summary>
+    /// Id of the template the target symbols follow (the profile's own, see <see cref="ScopeTemplates"/>), whatever
+    /// <see cref="TemplateId"/> the datablock setting gives; null follows <see cref="TemplateId"/>.
+    /// </summary>
+    public static readonly StyledProperty<string?> SymbolTemplateIdProperty = AvaloniaProperty.Register<ScopeCanvas, string?>(
+        nameof(SymbolTemplateId)
+    );
+
     /// <summary>The position the scope is viewed from; read in <see cref="BuildFrame"/>, never on the render thread.</summary>
     public static readonly StyledProperty<ScopeViewer> ViewerProperty = AvaloniaProperty.Register<ScopeCanvas, ScopeViewer>(
         nameof(Viewer),
@@ -291,6 +299,12 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     {
         get => GetValue(TemplateIdProperty);
         set => SetValue(TemplateIdProperty, value);
+    }
+
+    public string? SymbolTemplateId
+    {
+        get => GetValue(SymbolTemplateIdProperty);
+        set => SetValue(SymbolTemplateIdProperty, value);
     }
 
     public ScopeViewer Viewer
@@ -560,7 +574,9 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     /// changed since. A disposed canvas builds none: a hit test then sees an empty frame.
     /// </summary>
     internal ScopeFrame CurrentFrame =>
-        _disposed ? new ScopeFrame(TemplateId, []) : (_lastFrame ??= BuildFrame(BuildPalette(), stepDeconfliction: false));
+        _disposed
+            ? new ScopeFrame(TemplateId, []) { SymbolTemplateId = SymbolTemplateId ?? TemplateId }
+            : (_lastFrame ??= BuildFrame(BuildPalette(), stepDeconfliction: false));
 
     /// <summary>The frame the last render snapshot drew, or null before the first. Test seam.</summary>
     internal ScopeFrame? LastRenderedFrame { get; private set; }
@@ -810,11 +826,12 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     }
 
     /// <summary>
-    /// Whether <paramref name="property"/> sets the vector, history, ring, PTL, pilot lens, CRR, RUNDOWN or top-down layer (its
-    /// TDM-only maps among them), which the frame lays out.
+    /// Whether <paramref name="property"/> sets the target symbols' template or the vector, history, ring, PTL, pilot lens, CRR,
+    /// RUNDOWN or top-down layer (its TDM-only maps among them), which the frame lays out.
     /// </summary>
     private static bool IsLayerProperty(AvaloniaProperty property) =>
-        (property == VectorMinutesProperty)
+        (property == SymbolTemplateIdProperty)
+        || (property == VectorMinutesProperty)
         || (property == CrrGroupsProperty)
         || (property == CoordinationListsProperty)
         || (property == ScenarioElapsedSecondsProperty)
@@ -1288,7 +1305,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
                     HistoryCount,
                     LocalRings,
                     _intentPaths,
-                    _hoveredCallsign,
+                    HoveredCallsign: _hoveredCallsign,
                     VciHoveredCallsign: _hoveredVciCallsign,
                     LocalDwellLockedCallsigns: DataBlockState?.DwellLockedCallsigns ?? NoCallsigns,
                     ShowTopDown: ShowTopDown,
@@ -1307,7 +1324,8 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
                     EramMetrics: eramMetrics,
                     UnownedTemplateId: UnownedTemplateId,
                     RundownRows: RundownRows.Build(CoordinationLists, ScenarioElapsedSeconds),
-                    RundownOrigin: ToSkPoint(ClampRundownOrigin(RundownOrigin))
+                    RundownOrigin: ToSkPoint(ClampRundownOrigin(RundownOrigin)),
+                    SymbolTemplateId: SymbolTemplateId ?? TemplateId
                 ),
                 stepDeconfliction
             )
