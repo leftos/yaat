@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- An IFR aircraft whose route runs out warns you once in the terminal as it turns direct to its destination.
+
 ### Changed
 
 - The Radar View's `.ff` markers draw as CRC STARS find-fix symbols with labels, dimmed by the new LST brightness (on ERAM, TARGETS and TEXT).

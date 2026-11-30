@@ -7,6 +7,7 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
+using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim;
@@ -2943,6 +2944,8 @@ public static class FlightPhysics
                     // Turn toward the airport now; the steering on the next tick corrects the heading for wind.
                     route.Add(direct);
                     aircraft.Targets.TargetTrueHeading = new TrueHeading(GeoMath.BearingTo(aircraft.Position, direct.Position));
+                    string lastFix = PhraseologyVerbalizer.FixDisplayTextUpper(sequenced.Name);
+                    aircraft.PendingWarnings.Add($"{aircraft.Callsign}: reached the end of its route at {lastFix}; now flying direct {direct.Name}");
                 }
                 else
                 {
