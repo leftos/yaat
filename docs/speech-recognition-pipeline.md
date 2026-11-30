@@ -892,6 +892,7 @@ Speech/ISpeechCommandMapper.cs # Interface + MapContext record (active callsigns
 Speech/CanonicalCommandGrammar.cs   # GBNF grammar generated from CommandRegistry.AliasToCanonicType; constrains LLM fallback output to valid canonical commands
 Speech/AtcNumberParser.cs      # Bidirectional spoken-numbers ↔ digit conversion (NormalizeDigits, FlightNumberToWords, AltitudeToWords)
 Speech/CallsignParser.cs       # Spoken callsign ↔ ICAO callsign (TryParseLeading/Trailing for transcripts; IcaoToSpoken for prompt seeding; ShortenedNNumberSpoken = "november" + the last three characters of an N-number)
+Speech/AirlineDirectory.cs     # The airlines of airlines.tsv by ICAO code with their names, for the Airport Editor's airline suggestions in a gate area (the same file AirlineTelephony reads; first row of a code wins)
 Speech/AirlineTelephony.cs     # Static bidirectional airline ICAO ↔ telephony map; data from OpenFlights airlines.dat (ODbL 1.0)
 Speech/AircraftTypeNames.cs    # Static ICAO type designator → spoken manufacturer/family name (e.g. C25C → "Citation"); preprocessed from vNAS AircraftSpecs
 Speech/ScenarioCallsignExtractor.cs # Pulls custom telephony designators from scenario flight-plan remarks for whisper initial_prompt seeding

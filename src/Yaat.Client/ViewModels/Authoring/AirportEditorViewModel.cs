@@ -474,6 +474,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     {
         RebuildSelectionRows();
         RefreshMarks();
+        RefreshAreaTint();
         RefreshEditState();
     }
 

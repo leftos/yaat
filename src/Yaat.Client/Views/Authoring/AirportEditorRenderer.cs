@@ -156,7 +156,11 @@ public sealed record AirportEditorBounds(double MinLat, double MaxLat, double Mi
 /// The area's place in <see cref="AirportEditorRenderer.AreaColours"/>, cycling past its length; null on the overflow row,
 /// which has no area and so no swatch.
 /// </param>
-public sealed record AirportEditorAreaLegendRow(string Label, int? ColourIndex);
+public sealed record AirportEditorAreaLegendRow(string Label, int? ColourIndex)
+{
+    /// <summary>Gets the file holding the area when it is another of the airport's files, or null for the written file's.</summary>
+    public string? File { get; init; }
+}
 
 /// <summary>
 /// What the render thread draws one Airport Editor frame from: the scene, the mode shown in the HUD, the selection,
@@ -247,7 +251,7 @@ public sealed class AirportEditorRenderer : IDisposable
     // A stand in a gate area is drawn one pixel larger than the plain parking dot.
     internal const float AreaPointRadius = PointRadius + 1f;
 
-    private const float HudInset = 8f;
+    internal const float HudInset = 8f;
     private const float HudLineGap = 4f;
     private const float SelectedLineExtraWidth = 3f;
     private const float SelectedRingExtraRadius = 4f;
@@ -258,13 +262,24 @@ public sealed class AirportEditorRenderer : IDisposable
     private const float CrosshairArm = 10f;
     private const float CrosshairRadius = 5f;
 
-    private const float LegendWidth = 204f;
+    internal const float LegendWidth = 204f;
     private const float LegendHeight = 62f;
-    private const float LegendRowStep = 16f;
+    internal const float LegendRowStep = 16f;
 
     // The area legend's gap under the marks' legend, and the room its box keeps below its last row.
     private const float AreaLegendGap = 6f;
     private const float AreaLegendPad = 14f;
+
+    // Where a legend row's swatch and text sit inside the box, and the room the text keeps from the box's right edge.
+    private const float LegendSwatchLeft = 22f;
+    private const float LegendTextLeft = 42f;
+    private const float LegendTextPad = 6f;
+
+    /// <summary>How wide a legend row's label may be before it is shortened.</summary>
+    internal const float LegendLabelWidth = LegendWidth - LegendTextLeft - LegendTextPad;
+
+    // What a shortened legend label ends in, and what a shortened path starts with.
+    private const string Ellipsis = "…";
 
     /// <summary>The snap crosshair's colour, magenta.</summary>
     internal static readonly SKColor SnapColour = SKColor.Parse("#FF00FF");
@@ -444,15 +459,59 @@ public sealed class AirportEditorRenderer : IDisposable
         canvas.DrawRoundRect(box, 3f, 3f, _legendEdgePaint);
         for (int i = 0; i < rows.Count; i++)
         {
-            float y = top + ((i + 1) * LegendRowStep);
+            SKPoint swatch = AreaLegendSwatch(left, i, belowMarks);
             if (rows[i].ColourIndex is int index)
             {
                 _areaPaint.Color = AreaColours[index % AreaColours.Length];
-                canvas.DrawCircle(left + 22f, y, AreaPointRadius, _areaPaint);
+                canvas.DrawCircle(swatch.X, swatch.Y, AreaPointRadius, _areaPaint);
             }
 
-            canvas.DrawText(rows[i].Label, left + 42f, y + 3.5f, SKTextAlign.Left, _legendFont, _hudPaint);
+            string label = LegendLabel(rows[i], _legendFont, LegendLabelWidth);
+            canvas.DrawText(label, left + LegendTextLeft, swatch.Y + 3.5f, SKTextAlign.Left, _legendFont, _hudPaint);
         }
+    }
+
+    /// <summary>The centre of the area legend's swatch dot on a row; the tests read it to probe the frame.</summary>
+    /// <param name="left">The legend box's left edge.</param>
+    /// <param name="row">The row's place, from zero.</param>
+    /// <param name="belowMarks">Whether the legend sits under the marks' legend.</param>
+    /// <returns>The dot's centre.</returns>
+    internal static SKPoint AreaLegendSwatch(float left, int row, bool belowMarks)
+    {
+        float top = HudInset + (belowMarks ? LegendHeight + AreaLegendGap : 0f);
+        return new SKPoint(left + LegendSwatchLeft, top + ((row + 1) * LegendRowStep));
+    }
+
+    // A row's label as it fits the box: its path shortened to its last two segments first, then an ending ellipsis.
+    internal static string LegendLabel(AirportEditorAreaLegendRow row, SKFont font, float available)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (font.MeasureText(row.Label) <= available)
+        {
+            return row.Label;
+        }
+
+        string label = row.File is { } file ? row.Label.Replace(file, ShortPath(file), StringComparison.Ordinal) : row.Label;
+        return (font.MeasureText(label) <= available) ? label : Ellipsized(label, font, available);
+    }
+
+    // A repo-relative path as the legend shows it: an ellipsis and its last two segments.
+    private static string ShortPath(string file)
+    {
+        string[] segments = file.Split('/');
+        return segments.Length > 1 ? $"{Ellipsis}/{segments[^2]}/{segments[^1]}" : $"{Ellipsis}/{segments[^1]}";
+    }
+
+    // The text cut at the width the font measures, ending in an ellipsis.
+    private static string Ellipsized(string text, SKFont font, float available)
+    {
+        int keep = text.Length - 1;
+        while ((keep > 0) && (font.MeasureText(text[..keep] + Ellipsis) > available))
+        {
+            keep--;
+        }
+
+        return text[..keep] + Ellipsis;
     }
 
     // The colour of the gate area whose stand this is, or null for a stand in no area (and for a spot or a helipad).
@@ -517,7 +576,7 @@ public sealed class AirportEditorRenderer : IDisposable
     private void DrawLegendRow(SKCanvas canvas, float left, float y, SKPaint line, string text)
     {
         canvas.DrawLine(left + 10f, y, left + 34f, y, line);
-        canvas.DrawText(text, left + 42f, y + 3.5f, SKTextAlign.Left, _legendFont, _hudPaint);
+        canvas.DrawText(text, left + LegendTextLeft, y + 3.5f, SKTextAlign.Left, _legendFont, _hudPaint);
     }
 
     /// <inheritdoc />

@@ -138,6 +138,8 @@ public sealed partial class AirportEditorGateAreaPanel : ObservableObject
 
     private const int SuggestionCount = 8;
 
+    // ChoiceItems comes before ShownIndex: the drop-down must list the new entries before the index picks one, or the
+    // setter reads the index against the list before it.
     private static readonly string[] Refreshed =
     [
         nameof(Refusal),
@@ -326,7 +328,6 @@ public sealed partial class AirportEditorGateAreaPanel : ObservableObject
         string typed = AreaName ?? "";
         if (string.Equals(typed, shown.Name, StringComparison.Ordinal))
         {
-            NameError = null;
             return;
         }
 
@@ -428,13 +429,21 @@ public sealed partial class AirportEditorGateAreaPanel : ObservableObject
     {
         _view = _host.View(StandName, _shownLabel);
         _shownLabel = _view.Shown?.Label;
-        _choiceItems = [.. _view.Choices.Select(c => new AirportEditorGateAreaChoice(c))];
+        if (!SameChoices(_view.Choices))
+        {
+            _choiceItems = [.. _view.Choices.Select(c => new AirportEditorGateAreaChoice(c))];
+        }
+
         AreaName = _view.Shown?.Name ?? "";
         foreach (string name in Refreshed)
         {
             OnPropertyChanged(name);
         }
     }
+
+    // Whether the drop-down already lists exactly these entries: keeping the list keeps its pick, which the ShownIndex
+    // notification would otherwise have to restore from inside the drop-down's own write, where Avalonia drops it.
+    private bool SameChoices(IReadOnlyList<string> choices) => _choiceItems.Select(c => c.Label).SequenceEqual(choices, StringComparer.Ordinal);
 
     private static string? Lines(IReadOnlyList<string>? lines) => (lines is { Count: > 0 }) ? string.Join("\n", lines) : null;
 }

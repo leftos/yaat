@@ -285,7 +285,7 @@ public static class GateAreaRules
     /// <param name="other">The earlier area.</param>
     /// <returns>The text.</returns>
     public static string OverlapWarning(int count, string other) =>
-        $"{count} of these stands are already in area '{other}', which is matched first; " + "this area's airlines and size will not apply to them.";
+        $"{count} of these stands are already in area '{other}', which is matched first; this area's airlines and size will not apply to them.";
 
     /// <summary>The warning for stands an earlier area takes first.</summary>
     /// <param name="count">How many of this area's stands it takes.</param>

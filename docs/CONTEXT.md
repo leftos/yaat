@@ -1303,6 +1303,9 @@ The `## File map` section that ends a subsystem doc: one entry per file the doc 
 **Gate**:
 `tools/gate.ps1` (the gate wrapper, which hands every call to the installed `gate.exe` and on a machine without one runs the command directly; called as `pwsh tools/gate.ps1 -Log <log> -TimeoutSeconds <seconds> -Slot heavy|light -- <command...>` from PowerShell or Bash): runs one build or test command with its whole output in a log under `.tmp/`, the tail on screen and the command's own exit status, and kills it (exit 124) when it stalls, passes its ceiling on the load-adjusted clock, or reaches the backstop.
 
+**Gate area**:
+The Airport Editor's name for one sidecar `parkingAreas` entry, edited in the Properties panel's Gate area section (airlines, `maxAdg` size and stands) and written by Write sidecar (`AirportEditorGateAreaPanel`, `GateAreaRules`).
+
 **Golden (menu golden)**:
 A committed text snapshot of an aircraft right-click menu for one view and one situation fixture (`tests/Yaat.Client.UI.Tests/Goldens/menu/{scope,ground,list}/<fixture>.txt`, written by `MenuTreeSnapshot`); `MenuGoldenTests` fails when a menu differs from its golden (the test process pins the magnetic evaluation day to the one the goldens were rendered on, so bearings do not follow the run date), and `YAAT_MENU_GOLDEN_REGENERATE=1` rewrites them.
 

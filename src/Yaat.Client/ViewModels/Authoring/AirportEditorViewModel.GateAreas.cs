@@ -216,33 +216,19 @@ public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
     /// <param name="featureIndex">The stand's index in the map's features.</param>
     public void ToggleStandInShownArea(int featureIndex)
     {
-        if ((Document is not { } document) || (featureIndex < 0) || (featureIndex >= document.Features.Count))
+        if ((StandAt(featureIndex) is not { } stand) || (ShownEntry() is not { } entry))
         {
             return;
         }
 
-        if (AirportEditorScene.NameOf(document.Features[featureIndex]) is not { } raw)
-        {
-            return;
-        }
-
-        EnsureBaseline();
-        List<AreaEntry> entries = AreaEntries();
-        string? label = GateAreaPanel?.ShownLabel;
-        int shown = label is null ? -1 : entries.FindIndex(e => string.Equals(e.Label, label, StringComparison.Ordinal));
-        if (shown < 0)
-        {
-            return;
-        }
-
-        string stand = raw.Trim();
-        AreaEntry entry = entries[shown];
         if (entry.Draft is not { } draft)
         {
             StatusText = AirportEditorGateAreaText.OtherFileArea(entry.Area.Area, entry.Area.File ?? "");
             return;
         }
 
+        // An earlier refusal does not outlive a successful edit; the edit's own line (an area removed) still shows.
+        StatusText = "";
         if (EditStand(draft.State.Name, stand, !Covers(entry, stand, GateLayout())) is { } refusal)
         {
             StatusText = refusal;
@@ -250,6 +236,30 @@ public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
         }
 
         GateAreaPanel?.Refresh();
+    }
+
+    // The stand a Ctrl+click hits, or null when the feature is not a named stand.
+    private string? StandAt(int featureIndex)
+    {
+        if ((Document is not { } document) || (featureIndex < 0) || (featureIndex >= document.Features.Count))
+        {
+            return null;
+        }
+
+        string? name = AirportEditorScene.NameOf(document.Features[featureIndex])?.Trim();
+        return string.IsNullOrEmpty(name) ? null : name;
+    }
+
+    // The area the Gate area section shows, or null when it shows none (or one no entry matches).
+    private AreaEntry? ShownEntry()
+    {
+        if (GateAreaPanel?.ShownLabel is not { } label)
+        {
+            return null;
+        }
+
+        EnsureBaseline();
+        return AreaEntries().Find(e => string.Equals(e.Label, label, StringComparison.Ordinal));
     }
 
     private static SidecarParkingAreas NoAreas() => new(null, [], [], new HashSet<string>(StringComparer.OrdinalIgnoreCase), FromCatalog: true);
@@ -392,10 +402,7 @@ public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
             }
         }
 
-        List<AirportEditorAreaLegendRow> legend =
-        [
-            .. ordered.Take(AreaLegendRowLimit).Select((entry, index) => new AirportEditorAreaLegendRow(entry.Label, index)),
-        ];
+        List<AirportEditorAreaLegendRow> legend = [.. ordered.Take(AreaLegendRowLimit).Select((entry, index) => LegendRow(entry, index))];
         if (ordered.Count > AreaLegendRowLimit)
         {
             legend.Add(new AirportEditorAreaLegendRow(AirportEditorGateAreaText.MoreAreas(ordered.Count - AreaLegendRowLimit), null));
@@ -406,6 +413,10 @@ public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
         OnPropertyChanged(nameof(AreaStands));
         OnPropertyChanged(nameof(AreaLegend));
     }
+
+    // One legend row: another file's area keeps its file so the map can shorten the path to fit its box.
+    private static AirportEditorAreaLegendRow LegendRow(AreaEntry entry, int index) =>
+        new(entry.Label, index) { File = entry.Draft is null ? entry.Area.File : null };
 
     // The names an area covers: its exact stand names, then the stands its patterns cover in the layout.
     private static List<string> CoveredStands(AreaEntry entry, AirportGroundLayout? layout)

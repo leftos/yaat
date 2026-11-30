@@ -57,7 +57,6 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
     private IReadOnlyDictionary<string, MovementAreaMark> _taxiwayMarks = AirportEditorRenderSnapshot.NoMarks;
     private IReadOnlyDictionary<string, int> _areaStands = AirportEditorRenderSnapshot.NoAreaStands;
     private IReadOnlyList<AirportEditorAreaLegendRow> _areaLegend = AirportEditorRenderSnapshot.NoAreaLegend;
-    private string? _shownArea;
 
     // Where the pointer last moved over the canvas, or null once it has left.
     private Point? _pointerAt;
@@ -242,11 +241,7 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
     /// Gets or sets the area the Gate area section shows, or null when it shows none: a Ctrl+click on a stand toggles it in
     /// that area only while one is shown, and otherwise selects as a plain click. Set on the UI thread.
     /// </summary>
-    public string? ShownArea
-    {
-        get => _shownArea;
-        set => _shownArea = value;
-    }
+    public string? ShownArea { get; set; }
 
     /// <summary>Gets or sets the vNAS download's progress line, or null while nothing downloads; set on the UI thread.</summary>
     public string? ImageryProgressText
@@ -644,19 +639,17 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
     // The platform's tap size for the pointer, 4 px square without platform settings.
     private static Size TapSize(PointerType type) => Application.Current?.PlatformSettings?.GetTapSize(type) ?? new Size(ClickSlop, ClickSlop);
 
-    // A Ctrl+click (Cmd on macOS) on a parking point while an area is shown asks to toggle the stand in that area instead
-    // of selecting it; anything else selects as a plain click.
+    // A Ctrl+click (Cmd on macOS) on a named parking point while an area is shown asks to toggle the stand in that area
+    // instead of selecting it; a point with no name, and anything else, selects as a plain click.
     private bool ToggleStandAt(PointerPressedEventArgs e, Point at)
     {
-        if ((_shownArea is null) || (!CommandModifierHeld(e.KeyModifiers)))
+        if ((ShownArea is null) || (!CommandModifierHeld(e.KeyModifiers)))
         {
             return false;
         }
 
-        if (
-            (AirportEditorHitTest.Find(_scene, Viewport, (float)at.X, (float)at.Y, _selection?.FeatureIndex) is not { } hit)
-            || (_scene.Shapes.FirstOrDefault(s => s.FeatureIndex == hit.FeatureIndex) is not { Kind: AirportEditorFeatureKind.Parking })
-        )
+        AirportEditorHit? hit = AirportEditorHitTest.Find(_scene, Viewport, (float)at.X, (float)at.Y, _selection?.FeatureIndex);
+        if ((hit is null) || (!IsNamedStand(hit.FeatureIndex)))
         {
             return false;
         }
@@ -664,6 +657,10 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         StandToggleRequested?.Invoke(hit.FeatureIndex);
         return true;
     }
+
+    // Whether the feature is a parking point the stand rules can name.
+    private bool IsNamedStand(int featureIndex) =>
+        _scene.Shapes.FirstOrDefault(s => s.FeatureIndex == featureIndex) is { Kind: AirportEditorFeatureKind.Parking, Label: not null };
 
     // The platform's command modifier: Ctrl, or Cmd on macOS.
     private static bool CommandModifierHeld(KeyModifiers modifiers)
