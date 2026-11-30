@@ -53,7 +53,7 @@
   - [ ] YAAT-2973 Scenario Editor: author the scenario sidecar (active runways, student lowest position) · release vNext
   - [ ] YAAT-2974 YAATEdit: flight strip editor in the Scenario Editor (upstream strip editor port) · release vNext
     - [ ] YAAT-2979 YAATEdit strip editor C4: prepopulate from the flight plan or DA preset, and strip commands found in other presets · release vNext
-      - [ ] YAAT-3167 YAATEdit strip editor C4b: locked rows, print-source line and no-plan placeholders in the window · release vNext
+      - [/] YAAT-3167 YAATEdit strip editor C4b: locked rows, print-source line and no-plan placeholders in the window · release vNext
       - [ ] YAAT-3168 Strip editor checks: judge owned steps after a conditional external strip step
       - [ ] YAAT-3169 Strip editor DA preview: follow an earlier FP/VP preset and an unknown AS position
       - [ ] YAAT-3173 Strip editor: preview a deferred aircraft's offset-0 WAIT payloads a second earlier, as a delayed one's · release vNext
@@ -1145,7 +1145,7 @@
 - [ ] YAAT-3155 A jet on a crosswind CVA descends to 500 ft AGL on the downwind side, far off course
 - [ ] YAAT-3198 Keep the approach clearance when DCT names a fix on the cleared approach · release vNext
 
-### 2 Refinements and rulings (3/18 done)
+### 2 Refinements and rulings (3/19 done)
 - [ ] YAAT-193 Add the HOLDP EFC argument and release path
 - [ ] YAAT-913 Read charted enroute holds from CIFP
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
@@ -1158,6 +1158,7 @@
 - [ ] YAAT-3128 Recheck a standing field-in-sight report when a visual is cleared, and void it on a missed approach
 - [ ] YAAT-3133 Treat a vector that meets the visual final inside 1-2 nm as unusable for the join
 - [ ] YAAT-3139 Model the 5-9-1 intercept-distance exceptions in approach scoring
+- [ ] YAAT-3202 Keep the hold or approach when a CFIX is issued during it
 
 ### 3 Hygiene and tests (1/8 done)
 - [ ] YAAT-147 Give ApproachGateDatabase a scoped override; fix the XRWY refusal wording
@@ -1255,7 +1256,7 @@
 
 ## Navigation data and route geometry
 
-### 1 Defects (5/18 done)
+### 1 Defects (5/19 done)
 - [ ] YAAT-676 Make a JAWY intercept planned with no airway fix behind the aircraft fire
 - [ ] YAAT-2021 Check the runway width YAAT derives for SFO (ADG ceiling comes out V, SFO runways are 200 ft)
 - [ ] YAAT-479 Load CIFP approaches for airports whose ident is a three-character FAA LID
@@ -1269,6 +1270,7 @@
 - [ ] YAAT-1688 Keep the offline CIFP stale-cache fallback to cycle-named files
 - [ ] YAAT-2739 Keep published at-or-below STAR speeds on the spawned route (ARYEL, DYAMD)
 - [ ] YAAT-2809 JRADO: correct for wind on the radial, and trigger the intercept from the right side only
+- [ ] YAAT-3201 DCTF to a fix on the route drops the route beyond it when no procedure is active
 
 ### 2 Refinements and rulings (5/15 done)
 - [ ] YAAT-214 Warn the RPO in the terminal when an amended flight plan has unresolvable route elements
@@ -1435,7 +1437,7 @@
 - [ ] YAAT-2930 Skip held STARS line numbers when the counter wraps past 99
 - [/] YAAT-3195 Clear an acknowledged pointout in the Radar View when the student clicks the target in CRC STARS · release vNext
 
-### 2 Refinements and rulings (1/8 done)
+### 2 Refinements and rulings (1/9 done)
 - [ ] YAAT-197 Confirm which vNAS position entities go over UDP before moving any
 - [ ] YAAT-198 Accept a Mode C Intruder ID in ERAM QN
 - [ ] YAAT-647 Count the ERAM coverage coast's 24 s from the anchor sweep, as the disconnect coast does
@@ -1443,6 +1445,7 @@
 - [ ] YAAT-1123 Check whether a stalled YAAT client's SignalR sends can stop the tick loop
 - [ ] YAAT-1364 Warn when the server is older than the client instead of a bare 'Failed to invoke' hub error
 - [ ] YAAT-2931 Decide whether CRC / ## on an existing Unsent item sends it
+- [ ] YAAT-3200 Decide whether a handoff ends a pending pointout
 
 ### 3 Hygiene and tests (1/11 done)
 - [ ] YAAT-132 Table-drive AircraftChangeTracker.DetectChanges comparisons (yaat-server)
@@ -1524,7 +1527,7 @@
 
 ## Client UI: views, menus and windows
 
-### 1 Defects (4/39 done)
+### 1 Defects (5/39 done)
 - [ ] YAAT-100 Fix scenario-activation leftovers: Save-As JSON paths, dead assignment
 - [ ] YAAT-159 Keep the last flight-rules situation as the classifier hysteresis input
 - [ ] YAAT-165 Async load client leftovers: early Unload refusal, stale LoadId
@@ -1558,7 +1561,6 @@
 - [ ] YAAT-2657 PAUSE typed with no server connection throws instead of reporting to the command line
 - [ ] YAAT-2770 Write the tower-cab image to its cache by temp file then move
 - [ ] YAAT-2926 Bring a focused off-screen STARS DCB tile into view
-- [ ] YAAT-3176 Draw Radar View .ff markers as CRC STARS draws find-fix markers, so they read against the video maps · release vNext
 - [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
 
 ### 2 Refinements and rulings (8/21 done)
@@ -1617,9 +1619,9 @@
 - [ ] YAAT-3180 Add CRC ERAM's .fc runway centrelines and clear markers on a facility change
 - [ ] YAAT-3185 Add a favourite control to the Radar View's MAPS list
 - [ ] YAAT-3187 Make Euroscope a datablock style, not a Radar profile, so any profile can use Euroscope datablocks · release vNext
-- [ ] YAAT-3189 Show descend-via and climb-via in the Aircraft List Info column, distinct from a plain route · release vNext
+- [/] YAAT-3189 Show descend-via and climb-via in the Aircraft List Info column, distinct from a plain route · release vNext
 - [ ] YAAT-3192 Show the BRITE tray's LST and TEXT spinners only on the profiles they govern
-- [ ] YAAT-3193 Execute STARS and ERAM entries on a target click (slew) as CRC does, e.g. *J3 then click · release vNext
+- [/] YAAT-3193 Execute STARS and ERAM entries on a target click (slew) as CRC does, e.g. *J3 then click · release vNext
 
 ## Client-driver MCP and automation pipe
 
