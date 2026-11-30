@@ -45,7 +45,8 @@ public enum SidecarWriteStatus
     Unchanged,
 
     /// <summary>
-    /// The sidecar file is not valid JSON, or spells a key the editor writes differently from it; it was left untouched.
+    /// The sidecar file is not valid JSON, spells a key the editor writes differently from it, or holds a <c>parkingAreas</c>
+    /// value that is not a list; it was left untouched.
     /// </summary>
     UnreadableSidecar,
 
@@ -579,13 +580,26 @@ public static class AirportSidecarWriter
 
     /// <summary>
     /// The alias the loader reads from each <c>parkingAreas</c> entry of the file (<see cref="PairWithLoader"/>), with a
-    /// warning logged when some area the loader reads matched no entry.
+    /// warning logged when the loader rejects the whole file or when some area the loader reads matched no entry.
     /// </summary>
     private static (ParkingAreaAlias?[] Aliases, bool Matched) LoaderAliases(string path, List<JsonNode?> entries)
     {
-        IReadOnlyList<ParkingAreaAlias> loaded = AirportSidecarLoader.LoadFiles([path]).Airports is [AirportSidecar sidecar]
-            ? sidecar.ParkingAreas
-            : [];
+        AirportSidecarLoadResult load = AirportSidecarLoader.LoadFiles([path]);
+        if (load.Airports is not [AirportSidecar sidecar])
+        {
+            if (Log.IsEnabled(LogLevel.Warning))
+            {
+                Log.LogWarning(
+                    "{File}: the loader rejected the file, so its parkingAreas entries could not be paired: {Warnings}",
+                    path,
+                    string.Join(" ", load.Warnings)
+                );
+            }
+
+            return (new ParkingAreaAlias?[entries.Count], false);
+        }
+
+        IReadOnlyList<ParkingAreaAlias> loaded = sidecar.ParkingAreas;
         (ParkingAreaAlias?[] aliases, bool matched) = PairWithLoader(entries, loaded);
         if ((!matched) && Log.IsEnabled(LogLevel.Warning))
         {

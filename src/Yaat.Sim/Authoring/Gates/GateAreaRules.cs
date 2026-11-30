@@ -267,9 +267,8 @@ public static class GateAreaRules
         {
             if (counts[i] > 0)
             {
-                warnings.Add(
-                    OverlapWarning(counts[i], live[i].Area, string.Equals(live[i].File, file, StringComparison.Ordinal) ? null : live[i].File)
-                );
+                string? otherFile = string.Equals(live[i].File, file, StringComparison.Ordinal) ? null : live[i].File;
+                warnings.Add(file is null ? OverlapWarning(counts[i], live[i].Area) : OverlapWarning(counts[i], live[i].Area, otherFile));
             }
         }
 
@@ -280,6 +279,13 @@ public static class GateAreaRules
 
         return warnings;
     }
+
+    /// <summary>The warning for stands an earlier area takes first, when no file names where the areas come from.</summary>
+    /// <param name="count">How many of this area's stands it takes.</param>
+    /// <param name="other">The earlier area.</param>
+    /// <returns>The text.</returns>
+    public static string OverlapWarning(int count, string other) =>
+        $"{count} of these stands are already in area '{other}', which is matched first; " + "this area's airlines and size will not apply to them.";
 
     /// <summary>The warning for stands an earlier area takes first.</summary>
     /// <param name="count">How many of this area's stands it takes.</param>

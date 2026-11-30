@@ -221,6 +221,28 @@ public class GateAreaRulesTests
     }
 
     [Fact]
+    public void OverlapWarnings_InCatalogMode_UseTheNeutralText()
+    {
+        AirportGroundLayout layout = Sfo();
+        SidecarParkingArea signature = Listed("Signature", "SIG*", null);
+        SidecarParkingArea terminalA = Listed("Terminal A", "A*", null);
+        var area = new ParkingAreaState("Mixed", ["SIG1", "SIG2", "A*"], [], null);
+
+        IReadOnlyList<string> warnings = GateAreaRules.OverlapWarnings(layout, null, [signature, terminalA], area.ToAlias());
+
+        int sig = Parking(layout).Count(n => n.Name is "SIG1" or "SIG2");
+        int a = Parking(layout).Count(n => n.Name!.StartsWith('A'));
+        const string Tail = "this area's airlines and size will not apply to them.";
+        Assert.Equal(
+            [
+                $"{sig} of these stands are already in area 'Signature', which is matched first; {Tail}",
+                $"{a} of these stands are already in area 'Terminal A', which is matched first; {Tail}",
+            ],
+            warnings
+        );
+    }
+
+    [Fact]
     public void NoMatchWarnings_APatternCoveringNoStand_IsNamed()
     {
         var area = new ParkingAreaState("North", ["ZZQ*", "MTN*", "S7"], [], null);
@@ -322,7 +344,7 @@ public class GateAreaRulesTests
                 .Select(n => GateAreaFit.Estimate(layout, n)),
         ];
 
-    private static SidecarParkingArea Listed(string area, string stand, string file) =>
+    private static SidecarParkingArea Listed(string area, string stand, string? file) =>
         new(area, [stand], [], null, file) { Alias = new ParkingAreaAlias(ParkingAreaState.Compact(area), [stand], null) };
 
     private static IEnumerable<GroundNode> Parking(AirportGroundLayout layout) =>

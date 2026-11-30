@@ -714,6 +714,23 @@ public sealed class AirportSidecarWriterTests : IDisposable
     }
 
     [Fact]
+    public void AreaEdit_OnAFileTheLoaderRejects_IsRefusedFileUntouched()
+    {
+        string before = OakWithAreas("    { \"area\": \"Terminal 1\", \"stands\": [\"S7\", \"S8B\"], \"maxAdg\": 4 }");
+
+        AirportSidecarWriteResult result = WriteAreas(Area("Cargo", ["PCM1"], [], null));
+
+        Assert.Equal(SidecarWriteStatus.RefusedEdit, result.Status);
+        Assert.Equal(
+            OakFile
+                + " could not be matched entry by entry to what YAAT loads from it, so no gate area was written. "
+                + "Check its parkingAreas entries by hand.",
+            result.Message
+        );
+        Assert.Equal(before, OakText());
+    }
+
+    [Fact]
     public void SameAreaState_Unchanged_FileNotRewritten()
     {
         string before = OakWithAreas(TerminalEntry, NorthEntry);
