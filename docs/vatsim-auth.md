@@ -160,7 +160,7 @@ client** with its own callback. Config (secrets via env / `appsettings.Local.jso
 | `Yaat:Vatsim:CallbackUrl` | This server's registered redirect — in Docker, derived as `https://<YAAT_DOMAIN>/auth/vatsim/callback` |
 | `Yaat:Vatusa:Enabled` / `ApiKey` | VATUSA training staff role lookup (disable for non-US; ApiKey optional) |
 | `Yaat:Vnas:ClientId` / `ClientSecret` | The server's second VATSIM Connect client, for vEDST (env `VNAS_VATSIM_CLIENT_ID` / `VNAS_VATSIM_CLIENT_SECRET`); only `/vnas/login` and `/vnas/auth/login` need it. Setup for the `Yaat:Vnas` keys: [vedst-sign-in.md](vedst-sign-in.md) |
-| `Yaat:Vnas:LoginReturnUrl` | Where `/vnas/login` sends the browser with the code (vEDST's `/login` page, e.g. `http://localhost:3000/login`); absolute http(s), validated at startup |
+| `Yaat:Vnas:LoginReturnUrl` | Where `/vnas/login` sends the browser with the code and a well-formed state (vEDST's `/login` page, e.g. `http://localhost:3000/login`); absolute http(s), validated at startup |
 | `Yaat:Vnas:PublicBaseUrl` | The server's public origin for the `/vnas/configuration` URLs and the expected vEDST redirect; compose sets `https://<YAAT_DOMAIN>`, blank derives it from the request |
 | `Yaat:Vnas:AllowedOrigins` | Exact browser origins allowed by the `vnas` CORS policy (env `VNAS_ALLOWED_ORIGINS`, comma-separated); blank is `http://localhost:3000` in Development and nothing in Production; must include `LoginReturnUrl`'s origin |
 | `Yaat:Vnas:RefreshTokenLifetimeHours` | Lifetime of a vEDST refresh token (default 24) |

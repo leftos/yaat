@@ -7,16 +7,16 @@ This page is the setup, step by step. The server's own VATSIM sign-in and token 
 ## How it works
 
 1. vEDST loads its configuration from `VITE_VNAS_CONFIG_URL`, the server's `/vnas/configuration`. It lists one environment, `YAAT`, whose `apiBaseUrl` is `<server>/vnas` and whose `clientHubUrl` is `<server>/hubs/client`; `<server>` is `Yaat:Vnas:PublicBaseUrl`, or the request's own scheme and host when that is blank.
-2. **Login with VATSIM** builds the VATSIM authorize URL in the browser. The host is hard-coded, `https://auth.vatsim.net/oauth/authorize` (upstream `src/login/Login.tsx:15`), with `client_id` = `VITE_VATSIM_CLIENT_ID`, `redirect_uri` = `<VITE_DOMAIN>/login` and `scope=vatsim_details`, and no PKCE and no `state`. With `VITE_DOMAIN=<server>/vnas` the redirect is the server's `/vnas/login`, the redirect registered on the server's vEDST client.
-3. VATSIM sends the browser to `<server>/vnas/login?code=…`, which answers 302 to `Yaat:Vnas:LoginReturnUrl` carrying the code and nothing else. No request parameter can change the target.
-4. vEDST's `/login` page, back on its own origin, redeems the code at `<server>/vnas/auth/login?code&redirectUrl&clientId`, a cross-origin fetch with credentials, so its origin must be in `Yaat:Vnas:AllowedOrigins`.
+2. **Login with VATSIM** builds the VATSIM authorize URL in the browser. The function is `redirectLogin` in `src/login/Login.tsx` (upstream): the host is `https://auth.vatsim.net` in a production build and `VITE_VATSIM_AUTH_BASE_URL` in a development build, with `client_id` = `VITE_VATSIM_CLIENT_ID`, `redirect_uri` = `<VITE_DOMAIN>/login`, `scope=vatsim_details`, a random `state`, and a PKCE `code_challenge` with `code_challenge_method=S256` (vEDST keeps the verifier). With `VITE_DOMAIN=<server>/vnas` the redirect is the server's `/vnas/login`, the redirect registered on the server's vEDST client.
+3. VATSIM sends the browser to `<server>/vnas/login?code=…`, which answers 302 to `Yaat:Vnas:LoginReturnUrl?code=<code>&state=<state>`. `state` is passed on only when it matches `^[A-Za-z0-9._~-]{1,128}$`; a missing, empty or malformed one is dropped, and with no code the redirect is `LoginReturnUrl` unchanged. No request parameter can change the target.
+4. vEDST's `/login` page, back on its own origin, checks the returned `state` against the one it started with, then redeems the code at `<server>/vnas/auth/login?code&redirectUrl&clientId&codeVerifier`, a cross-origin fetch with credentials, so its origin must be in `Yaat:Vnas:AllowedOrigins`.
 
-   The server requires `clientId` to equal `Yaat:Vnas:ClientId` and `redirectUrl` to equal `<server>/vnas/login`, exchanges the code with the vEDST client's id and secret, applies VATUSA, and answers `{nasToken, vatsimToken}`: a YAAT access token, and a YAAT refresh token that lives `Yaat:Vnas:RefreshTokenLifetimeHours` (default 24). vEDST keeps `vatsimToken` in localStorage under `vatsim-token`.
+   The server requires `clientId` to equal `Yaat:Vnas:ClientId` and `redirectUrl` to equal `<server>/vnas/login`, exchanges the code with the vEDST client's id and secret and, when `codeVerifier` is present, sends it as `code_verifier` (absent keeps the secret-only exchange; a non-empty malformed one answers 400 `invalid_request` before any VATSIM call), applies VATUSA, and answers `{nasToken, vatsimToken}`: a YAAT access token, and a YAAT refresh token that lives `Yaat:Vnas:RefreshTokenLifetimeHours` (default 24). vEDST keeps `vatsimToken` in localStorage under `vatsim-token`.
 5. vEDST trades the refresh token at `<server>/vnas/auth/refresh?vatsimToken=…` for an access token (plain text; the refresh token is not rotated), opens the CRC hub socket at `clientHubUrl` directly (`skipNegotiation`) with that token as `?access_token=`, and joins the CRC session of the same CID (`GetSessions` → `JoinSession`).
 
    The socket takes the token's CID and no room of its own; a missing or invalid token gets HTTP 401 before the upgrade, and the token is never logged. How the hub decides which sockets to accept is in [vatsim-auth.md](vatsim-auth.md#crc-hub-socket-direct-and-joined-clients).
 
-`LoginReturnUrl` is one value per server, so every vEDST user of a server returns to the same URL: a server set up for `http://localhost:3000/login` serves developers running vEDST locally, and a hosted vEDST needs a server whose `LoginReturnUrl` is its own `/login`.
+`LoginReturnUrl` is one value per server, so every vEDST user of a server returns to the same URL: a server set up for `http://localhost:3000/login` serves developers running vEDST locally, and a hosted vEDST needs a server whose `LoginReturnUrl` is its own `/login` ([Hosted vEDST for YAAT](#hosted-vedst-for-yaat)).
 
 The other endpoints: `/vnas/artccs/{id}` and `/vnas/airports/{id}` pass through to the vNAS data API with the upstream status, and `/vnas/auth/dev-login` mints a token pair without VATSIM on a Development server ([Against a local yaat-server](#against-a-local-yaat-server)). Only `/vnas/login` and `/vnas/auth/login` need the vEDST client configured; the configuration document, the passthroughs, the refresh and the dev login work without it.
 
@@ -24,7 +24,7 @@ The other endpoints: `/vnas/artccs/{id}` and `/vnas/airports/{id}` pass through 
 
 1. **Register a VATSIM Connect client for vEDST**, separate from the server's own (`Yaat:Vatsim`), with the redirect URL `https://<YAAT_DOMAIN>/vnas/login`.
 
-   It must be a **confidential** client with a secret, not one marked "Public client" in the VATSIM dashboard: vEDST sends no PKCE verifier, so the code exchange is authenticated by the secret alone, and the server treats vEDST sign-in as unconfigured while `Yaat:Vnas:ClientSecret` is blank (`VnasOptions.IsConfigured`, yaat-server `YaatOptions.cs:159-160`). yaat1 uses client 1985 ("yaat1 vedst"). Add a new client to the [registered-clients table](vatsim-auth.md#multi-domain-docker-deployment).
+   It must be a **confidential** client with a secret, not one marked "Public client" in the VATSIM dashboard: the exchange sends the secret as well as the PKCE verifier, and the server treats vEDST sign-in as unconfigured while `Yaat:Vnas:ClientSecret` is blank (`VnasOptions.IsConfigured` in yaat-server `YaatOptions.cs`). yaat1 uses client 1985 ("yaat1 vedst"). Add a new client to the [registered-clients table](vatsim-auth.md#multi-domain-docker-deployment).
 2. **Add the vEDST keys to the target's env file on the droplet**, `/home/yaat/yaat-server/.env.<target>` (the target's `RemoteEnvFile` in the yaat repo's `deploy-targets.ps1`; `.env.yaat1` for yaat1):
    ```dotenv
    VNAS_VATSIM_CLIENT_ID=1985
@@ -41,6 +41,20 @@ The other endpoints: `/vnas/artccs/{id}` and `/vnas/airports/{id}` pass through 
    - `curl -i https://<domain>/vnas/configuration -H "Origin: http://localhost:3000"` answers 200 with `Access-Control-Allow-Origin: http://localhost:3000` (use each origin you allowed).
    - `curl -i "https://<domain>/vnas/login?code=test"` answers 302 with `Location: <LoginReturnUrl>?code=test`. A 500 with `not_configured` means the client id, the secret or the return URL is missing.
 
+## Hosted vEDST for YAAT
+
+The YAAT app at `https://yaat.edst.vfds.dev` is a separate Vercel deployment of the vEDST repo, built with:
+
+```dotenv
+VITE_VNAS_CONFIG_URL=https://yaat1.leftos.dev/vnas/configuration
+VITE_PROD_DOMAIN=https://yaat1.leftos.dev/vnas
+VITE_PROD_VATSIM_CLIENT_ID=1985
+```
+
+1985 is yaat1's vEDST client. yaat1's env file sets `VNAS_LOGIN_RETURN_URL=https://yaat.edst.vfds.dev/login` and lists `https://yaat.edst.vfds.dev` in `VNAS_ALLOWED_ORIGINS`.
+
+Because `LoginReturnUrl` is one value per server, once yaat1 returns to the hosted app a vEDST checkout on localhost cannot sign in against yaat1: run it against a local yaat-server ([Against a local yaat-server](#against-a-local-yaat-server)).
+
 ## Connect a vEDST checkout to a deployed server (vEDST developer)
 
 1. Clone [`vFlightDataSystems/VATSIM_EDST_frontend`](https://github.com/vFlightDataSystems/VATSIM_EDST_frontend) and run `npm install` (the repo ships `package-lock.json`; it needs Node 18 or later).
@@ -50,8 +64,8 @@ The other endpoints: `/vnas/artccs/{id}` and `/vnas/airports/{id}` pass through 
    VITE_DOMAIN=https://<domain>/vnas
    VITE_VATSIM_CLIENT_ID=<the server's vEDST client id>
    ```
-   The client id is the server's `VNAS_VATSIM_CLIENT_ID` (1985 on yaat1). These two `VITE_DOMAIN`/`VITE_VATSIM_CLIENT_ID` keys apply to the dev server only; a production build reads `VITE_PROD_DOMAIN` and `VITE_PROD_VATSIM_CLIENT_ID` instead (upstream `src/utils/constants.ts:25-26`).
-3. Run `npm start`, which starts Vite on port 3000 (`vite.config.ts` in the EDST frontend repo), and open `http://localhost:3000`. The server must allow `http://localhost:3000` and return to `http://localhost:3000/login`; ask its owner if sign-in fails ([Troubleshooting](#troubleshooting)).
+   The client id is the server's `VNAS_VATSIM_CLIENT_ID` (1985 on yaat1). These two `VITE_DOMAIN`/`VITE_VATSIM_CLIENT_ID` keys apply to the dev server only; a production build reads `VITE_PROD_DOMAIN` and `VITE_PROD_VATSIM_CLIENT_ID` instead (`DOMAIN` and `VATSIM_CLIENT_ID` in upstream `src/utils/constants.ts`).
+3. Run `npm start`, which starts Vite on port 3000 (`vite.config.ts` in the EDST frontend repo), and open `http://localhost:3000`. The server must allow `http://localhost:3000` and have `LoginReturnUrl` set to `http://localhost:3000/login`, which is one value per server: a server that returns to the hosted app ([Hosted vEDST for YAAT](#hosted-vedst-for-yaat)), as yaat1 does, sends the browser there instead, so use [a local yaat-server](#against-a-local-yaat-server) for a localhost checkout; ask the owner if sign-in fails ([Troubleshooting](#troubleshooting)).
 4. Pick the `YAAT` environment (the only one listed) and press **Login with VATSIM**. After VATSIM, the browser comes back to `/login`, which shows "Waiting for vNAS Connection..." until there is a session to join.
 5. Sign in to CRC on the same server with the same CID and open an ERAM position, so vEDST has a session to join (CRC against a YAAT server: [USER_GUIDE.md](../USER_GUIDE.md#connecting-crc-for-students), yaat-server `docs/crc-first-session.md`). vEDST then joins it and opens.
 
@@ -81,13 +95,14 @@ Run the server from source in the yaat-server repo, `dotnet run --project src/Ya
 | The container stops at startup naming `Yaat:Vnas:AllowedOrigins` or `LoginReturnUrl` | An origin has a path or a wildcard, the return URL is not absolute http(s), or the origin list leaves out the return URL's origin. |
 | `/vnas/auth/login` answers 400 `invalid_client` | vEDST's `VITE_VATSIM_CLIENT_ID` differs from the server's `Yaat:Vnas:ClientId`. |
 | `/vnas/auth/login` answers 400 `invalid_redirect` | vEDST's `VITE_DOMAIN` + `/login` differs from `<server>/vnas/login`; the message names the URL the server expects. |
+| `/vnas/auth/login` answers 400 `invalid_request` | `codeVerifier` is present but not a valid PKCE verifier (outside `[A-Za-z0-9._~-]`, or not 43 to 128 characters), so vEDST's sign-in sent a malformed one; the server rejects it before calling VATSIM. |
 | `/vnas/auth/login` answers 401 `login_failed` | VATSIM refused the code exchange: a wrong secret, or a code already used or expired. Sign in again. |
 | `/vnas/airports/{id}` answers 404 | Normal: vNAS answers 404 for an airport it has no entry for, and vEDST treats it as no info. A 502 `upstream_unavailable` means the vNAS data API could not be reached. |
+| vEDST toasts "Sign-in failed: VATSIM returned a sign-in this page did not start" | The returned `state` is missing or differs from the one this tab stored: the sign-in was started in another tab, or the server dropped `state` because it is older than this change. Press **Login with VATSIM** again in one tab. |
 | vEDST stays on "Waiting for vNAS Connection..." | Signed in, but no CRC session with that CID on this server: sign in to CRC with the same CID and open an ERAM position. |
 
 ## Accepted risks
 
-Both are set by vEDST's protocol; closing them needs a vEDST change.
+This one is set by vEDST's protocol; closing it needs a vEDST change.
 
-- **Login codes are bearer secrets.** vEDST sends neither PKCE nor `state`, so whoever reads a code (browser history, a log, a referrer) can redeem it at `/vnas/auth/login`, and a crafted `/vnas/login?code=` link can sign a victim in as someone else. The server keeps the flow vEDST expects.
-- **The refresh token travels in a query string** (`?vatsimToken=`), and vEDST never rotates or revokes it. vEDST refresh tokens therefore live 24 hours, not the desktop's 30 days. Keep `Microsoft.AspNetCore` logging at Warning or above (the server warns at startup otherwise), and use the commented filter in `Caddyfile.example` if Caddy access logs are turned on; it deletes `vatsimToken` and `code` from logged URLs.
+- **The refresh token travels in a query string** (`?vatsimToken=`), and vEDST never rotates or revokes it. vEDST refresh tokens therefore live 24 hours, not the desktop's 30 days. Keep `Microsoft.AspNetCore` logging at Warning or above (the server warns at startup otherwise), and use the commented filter in `Caddyfile.example` if Caddy access logs are turned on; it deletes `vatsimToken`, `code`, `codeVerifier` and `state` from logged URLs.

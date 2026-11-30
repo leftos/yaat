@@ -13,6 +13,7 @@
 - The Aircraft List Info column leads with `DVIA {STAR}` or `CVIA {SID}` for an aircraft descending or climbing via its procedure.
 - The Radar View keeps its saved view, favourite video maps and METAR stars per student position, shared by every scenario for that position.
 - A left click on a STARS track runs the entry in the preview on that track, as CRC does; `MIN` and `*T` still wait for their clicks.
+- Signing in to vEDST on a YAAT server now carries vEDST's PKCE and state checks through, so a leaked login code can no longer be reused.
 
 ### Fixed
 

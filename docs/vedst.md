@@ -71,9 +71,9 @@ Built on System.Text.Json with camelCase names, a `JsonStringEnumConverter` that
 - `GET /vnas/artccs/{id}` and `GET /vnas/airports/{id}` pass through to `https://data-api.vnas.vatsim.net/api/...` and keep the upstream status, so a 404 means "no info" as vEDST expects. vEDST reads `facility.neighboringFacilityIds` and `eramConfiguration.nasId` from these. If an existing ARTCC-config fetch helper can be reused, use it.
 - **OAuth redirect bounce `GET /vnas/login?code`.** VATSIM Connect will not register a `localhost` redirect URI, so vEDST's redirect goes through yaat-server.
   - vEDST builds `redirect_uri` as `${VITE_DOMAIN}/login`, and `DOMAIN` is used nowhere else (vEDST's `constants` and `login/Login`). With `VITE_DOMAIN=https://yaat1.leftos.dev/vnas`, VATSIM sends the browser to `https://yaat1.leftos.dev/vnas/login?code=…`, an https URI on YAAT's own domain.
-  - This endpoint redirects to the configured `Yaat:Vnas:LoginReturnUrl` (e.g. `http://localhost:3000/login`), carrying `code` through unchanged.
+  - This endpoint redirects to the configured `Yaat:Vnas:LoginReturnUrl` (e.g. `http://localhost:3000/login`), carrying `code`, and `state` when it is well-formed (`^[A-Za-z0-9._~-]{1,128}$`), through unchanged.
   - vEDST's `/login` page then reads `code` and calls `/vnas/auth/login` with `redirectUrl` = the yaat URI, which is exactly the `redirect_uri` VATSIM needs for the exchange.
-  - vEDST sends no `state`, so the return target is a single configured value, never taken from the request. That keeps the endpoint from being an open redirect.
+  - The return target is a single configured value, never taken from the request, so the endpoint is not an open redirect; vEDST checks the returned `state` itself.
 - `GET /vnas/auth/login?code&redirectUrl&clientId`:
   - vEDST logs in through its own VATSIM Connect client, **separate from YAAT's own** (`Yaat:Vatsim`). On yaat1 that is client 1985, "yaat1 vedst" (confidential: it needs a secret), whose redirect is `/vnas/login`.
     - New options: `Yaat:Vnas:ClientId`, `Yaat:Vnas:ClientSecret` and `Yaat:Vnas:LoginReturnUrl`.
@@ -84,7 +84,7 @@ Built on System.Text.Json with camelCase names, a `JsonStringEnumConverter` that
   - Apply VATUSA.
   - Return `{nasToken: access, vatsimToken: refresh}` as YAAT-signed tokens. vEDST keeps only `vatsimToken` and decodes its `exp`; the YAAT refresh JWT has one.
   - Errors come back as a JSON body, because vEDST calls `.json()` even on a non-OK response.
-  - vEDST does not use PKCE (`login/Login`), so its exchange passes `codeVerifier: null` and depends on `client_secret`.
+  - vEDST sends an optional `codeVerifier` (PKCE) that the exchange passes to VATSIM as `code_verifier`; without one the exchange depends on `client_secret` alone, and a malformed one answers 400 `invalid_request`.
   - When VATSIM cannot be asked (a 5xx, 429 or 404 from userinfo, a 5xx or 429 from the token endpoint, a network failure or a timeout) the login and refresh answer 503 with `Retry-After: 30` and the same JSON error body (`vatsim_unavailable`), not a 500; see [vatsim-auth.md](vatsim-auth.md) ("VATSIM outage").
 - `GET /vnas/auth/refresh?vatsimToken` validates the refresh token with the revocation check and returns a fresh access token as **plain text**, which vEDST reads with `r.text()`. It does not rotate, following the reasoning in `IssueAccessFromCookieAsync`.
 - **CORS.** Add a named policy from `Yaat:Cors:AllowedOrigins`, set to `http://localhost:3000` in dev config. List the exact origins (no wildcard) and allow credentials, because `/auth/login` is fetched with `credentials: "include"`. Apply it to the `/vnas/*` endpoints only. The hub is a WebSocket, so CORS does not apply to it.
