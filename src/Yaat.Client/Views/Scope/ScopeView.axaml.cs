@@ -35,9 +35,11 @@ namespace Yaat.Client.Views.Scope;
 /// run their toggle, or with Shift stage it. Only one field menu, popup or aircraft menu is open at a time.
 /// While the Rings tool is armed a left click places a ring instead (<see cref="ScopeViewModel.PlaceRing"/>), selecting
 /// nothing, opening no menu and toggling no lock. With text in the preview (and the Rings tool not armed) a left click on a
-/// target or block fills that track into the entry and selects it (<see cref="ScopeViewModel.FillTrack"/>), opening no menu
-/// and toggling no lock, unless the entry already names that track (its pilot entry first, or any entry last), where the
-/// click acts as with an empty preview (<see cref="ScopeViewModel.FillsOnLeftClick"/>); a left click on the map fills the
+/// target or block runs the entry on that track when it reads as a STARS entry taking one clicked track (a dot command
+/// included) and otherwise fills that track into the entry, and it selects the track
+/// (<see cref="ScopeViewModel.LeftClickTrack"/>), opening no menu and toggling no lock, unless the entry already names that
+/// track (its pilot entry first, or any entry last), where the click acts as with an empty preview
+/// (<see cref="ScopeViewModel.FillsOnLeftClick"/>); a left click on the map fills the
 /// point (<see cref="ScopeViewModel.FillPoint"/>). A middle click takes the row <see cref="ScopeMiddleClick"/> picks: on an
 /// ERAM block it fills the track into a non-empty preview and runs it, or with an empty preview runs <c>QF</c> on Field A and
 /// acts as a plain left click on the HSF indicator, the VCI cell or a field with a menu;
@@ -966,13 +968,13 @@ public partial class ScopeView : UserControl
         }
     }
 
-    // A left click on a track with text in the preview: the track fills the entry (the second track of a MIN entry runs it) and
-    // is selected.
+    // A left click on a track with text in the preview: a STARS entry that takes one clicked track runs on it, as CRC's does,
+    // else the track fills the entry (the second track of a MIN entry runs it); the track is selected.
     private void OnAircraftFillRequested(string callsign)
     {
         if (DataContext is ScopeViewModel vm)
         {
-            vm.FillTrackFromClick(callsign);
+            vm.LeftClickTrack(callsign);
             vm.SelectAircraft(callsign);
         }
     }
