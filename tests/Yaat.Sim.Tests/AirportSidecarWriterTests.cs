@@ -586,15 +586,27 @@ public sealed class AirportSidecarWriterTests : IDisposable
     }
 
     [Fact]
-    public void NewArea_NamedLikeAnExistingArea_RefusedFileUntouched()
+    public void NewArea_NamedLikeALiveEntry_IsRefused()
     {
         string before = OakWithAreas(TerminalEntry, NorthEntry);
 
-        AirportSidecarWriteResult result = WriteAreas(new ParkingAreaEdit("Area 3", new ParkingAreaState("Terminal 1", ["PCM1"], [], null)));
+        AirportSidecarWriteResult result = WriteAreas(new ParkingAreaEdit(null, new ParkingAreaState("Terminal 1", ["PCM1"], [], null)));
 
         Assert.Equal(SidecarWriteStatus.RefusedEdit, result.Status);
         Assert.Equal("An area named 'Terminal 1' already exists in " + OakFile + ".", result.Message);
         Assert.Equal(before, OakText());
+    }
+
+    [Fact]
+    public void NewArea_WithANewName_IsAdded()
+    {
+        string before = OakWithAreas(TerminalEntry, NorthEntry);
+
+        AirportSidecarWriteResult result = WriteAreas(new ParkingAreaEdit(null, new ParkingAreaState("Gates 90s", ["PCM1"], [], null)));
+
+        string added = ",\n    {\n      \"area\": \"Gates 90s\",\n      \"stands\": [\"PCM1\"]\n    }";
+        Assert.True(result.Written, result.Message);
+        Assert.Equal(before.Replace(NorthEntry + "\n  ]", NorthEntry + added + "\n  ]", StringComparison.Ordinal), OakText());
     }
 
     [Fact]
@@ -616,7 +628,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
     {
         string before = OakWithAreas(TerminalEntry, NorthEntry);
 
-        AirportSidecarWriteResult result = WriteAreas(new ParkingAreaEdit("Area 3", new ParkingAreaState("Terminal 1", [], [], null)));
+        AirportSidecarWriteResult result = WriteAreas(new ParkingAreaEdit(null, new ParkingAreaState("Terminal 1", [], [], null)));
 
         Assert.Equal(SidecarWriteStatus.RefusedEdit, result.Status);
         Assert.Equal("An area named 'Terminal 1' already exists in " + OakFile + ".", result.Message);

@@ -32,12 +32,7 @@ public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
 
     /// <summary>Gets the area edits Write sidecar would write: emptied areas first (they delete), then the others in order.</summary>
     public IReadOnlyList<ParkingAreaEdit> PendingAreaEdits =>
-        [
-            .. _areaDrafts
-                .Where(d => d.Changed)
-                .OrderBy(d => d.Deleted ? 0 : 1)
-                .Select(d => new ParkingAreaEdit(d.Source?.Area ?? d.State.Name, d.State)),
-        ];
+        [.. _areaDrafts.Where(d => d.Changed).OrderBy(d => d.Deleted ? 0 : 1).Select(d => new ParkingAreaEdit(d.Source?.Area, d.State))];
 
     /// <summary>
     /// Gets the map's tint: each stand the areas cover and the place of its area's colour in the palette, in the order the
@@ -331,19 +326,23 @@ public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
             : null;
         if (match is not null)
         {
-            match.State = edit.State;
+            match.State = edit.Deleted ? edit.State : Renamed(edit.State, match);
         }
         else if (!edit.Deleted)
         {
-            _areaDrafts.Add(new AreaDraft(null, Unclashed(edit.State)));
+            _areaDrafts.Add(new AreaDraft(null, Unclashed(edit.State, null)));
         }
     }
 
-    // A carried new area keeps its name unless an area of the new baseline has it; then it takes the next "Area {n}".
-    private ParkingAreaState Unclashed(ParkingAreaState state)
+    // A carried rename keeps its name unless an area of the new baseline has it; then it takes the next "Area {n}".
+    private ParkingAreaState Renamed(ParkingAreaState state, AreaDraft self) =>
+        (ParkingAreaState.Compact(self.Source?.Area) == ParkingAreaState.Compact(state.Name)) ? state : Unclashed(state, self);
+
+    // A carried area keeps its name unless another area of the new baseline has it; then it takes the next "Area {n}".
+    private ParkingAreaState Unclashed(ParkingAreaState state, AreaDraft? draft)
     {
-        List<SidecarParkingArea> all = AllAreas(null).All;
-        if (GateAreaRules.CheckAreaName(state.Name, null, all) is null)
+        (List<SidecarParkingArea> all, SidecarParkingArea? self) = AllAreas(draft);
+        if (GateAreaRules.CheckAreaName(state.Name, self, all) is null)
         {
             return state;
         }

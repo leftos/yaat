@@ -107,11 +107,12 @@ public sealed record ParkingAreaState(string Name, IReadOnlyList<string> Stands,
 
 /// <summary>One edit of a <c>parkingAreas</c> entry: the entry the target file names <paramref name="Area"/> takes the new state.</summary>
 /// <param name="Area">
-/// The area as the file names it, matched by <see cref="ParkingAreaState.Compact"/>; for a new area, its new name. No entry of
-/// that name (nor of the state's name) appends one at the end of the list.
+/// The area as the file names it, matched by <see cref="ParkingAreaState.Compact"/>; null for a new area, appended under the
+/// state's name. An Area the file no longer has is appended the same way. A new area named as a live entry is refused;
+/// otherwise one with no stand writes nothing.
 /// </param>
 /// <param name="State">The entry's new state; no stand deletes it.</param>
-public sealed record ParkingAreaEdit(string Area, ParkingAreaState State);
+public sealed record ParkingAreaEdit(string? Area, ParkingAreaState State);
 
 /// <summary>One <c>parkingAreas</c> entry of an airport's sidecar file, as written there, for the Airport Editor's Gate area panel.</summary>
 /// <param name="Area">The area as written (the loader's compacted form when read from the loaded catalog).</param>
@@ -905,9 +906,8 @@ public static class AirportSidecarWriter
         private static string? ApplyEdit(List<AreaSlot> slots, ParkingAreaEdit edit, string file)
         {
             ParkingAreaState state = edit.State;
-            string key = ParkingAreaState.Compact(edit.Area);
             string newKey = ParkingAreaState.Compact(state.Name);
-            AreaSlot? slot = slots.Find(s => s.Live && (s.Key == key));
+            AreaSlot? slot = edit.Area is null ? null : slots.Find(s => s.Live && (s.Key == ParkingAreaState.Compact(edit.Area)));
             if ((slot is null) && slots.Exists(s => s.Live && (s.Key == newKey)))
             {
                 return GateAreaRules.AreaExistsRefusal(state.Name, file);
