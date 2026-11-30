@@ -1242,6 +1242,7 @@ internal static class FlightCommandHandler
             return CommandDispatcher.Ok($"Proceed direct {fixNames}");
         }
 
+        List<NavigationTarget> replacedRoute = [.. aircraft.Targets.NavigationRoute];
         ClearActiveProcedure(aircraft);
         NavigationCommandHandler.ClearRouteApplyingSpeedReverts(aircraft);
         aircraft.Targets.AssignedMagneticHeading = null;
@@ -1252,6 +1253,7 @@ internal static class FlightCommandHandler
         {
             aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
         }
+        aircraft.Targets.RecordDroppedFixes(replacedRoute, cmd.Fixes.Select(f => f.Name));
         bool routeRejoined = resolved.Count > originalCount;
         return routeRejoined
             ? CommandDispatcher.Ok($"Proceed direct {fixNames}, then filed route")
@@ -1368,12 +1370,16 @@ internal static class FlightCommandHandler
         bool keepsStar = notVectored && IsOnFiledStar(aircraft, fix.Name);
         EndProceduresNotKept(aircraft, keepsSid, keepsStar);
 
+        List<NavigationTarget> replacedRoute = [.. aircraft.Targets.NavigationRoute];
         if (!((keepsSid || keepsStar) && TruncateRouteBefore(aircraft, fix.Name)))
         {
             NavigationCommandHandler.ClearRouteApplyingSpeedReverts(aircraft);
             LiveTrafficAssumer.InstallRouteFrom(aircraft, resolved, candidate);
             RestoreKeptProcedureRestrictions(aircraft, keepsSid, keepsStar);
         }
+
+        // The fixes the rejoin passes by are dropped unflown, as a direct's are, with the rejoin fix as the anchor.
+        aircraft.Targets.RecordDroppedFixes(replacedRoute, [fix.Name]);
 
         if ((aircraft.Procedure.ActiveStarId is null) && ArrivalRouteResolver.RouteReachesFiledStar(aircraft, aircraft.FlightPlan.Route))
         {
@@ -1588,6 +1594,7 @@ internal static class FlightCommandHandler
             return CommandDispatcher.Ok($"{dirLabel} {fixNames}");
         }
 
+        List<NavigationTarget> replacedRoute = [.. aircraft.Targets.NavigationRoute];
         ClearActiveProcedure(aircraft);
         NavigationCommandHandler.ClearRouteApplyingSpeedReverts(aircraft);
         aircraft.Targets.AssignedMagneticHeading = null;
@@ -1599,6 +1606,7 @@ internal static class FlightCommandHandler
         {
             aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
         }
+        aircraft.Targets.RecordDroppedFixes(replacedRoute, fixes.Select(f => f.Name));
         bool routeRejoined = resolved.Count > originalCount;
         return routeRejoined ? CommandDispatcher.Ok($"{dirLabel} {fixNames}, then filed route") : CommandDispatcher.Ok($"{dirLabel} {fixNames}");
     }
@@ -1617,6 +1625,7 @@ internal static class FlightCommandHandler
             return CommandDispatcher.Ok($"Proceed direct {fixNames}");
         }
 
+        List<NavigationTarget> replacedRoute = [.. aircraft.Targets.NavigationRoute];
         ClearActiveProcedure(aircraft);
         NavigationCommandHandler.ClearRouteApplyingSpeedReverts(aircraft);
         aircraft.Targets.AssignedMagneticHeading = null;
@@ -1627,6 +1636,7 @@ internal static class FlightCommandHandler
         {
             aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
         }
+        aircraft.Targets.RecordDroppedFixes(replacedRoute, cmd.Fixes.Select(f => f.Name));
         bool routeRejoined = resolved.Count > originalCount;
         return routeRejoined
             ? CommandDispatcher.Ok($"Proceed direct {fixNames}, then filed route")
@@ -1647,16 +1657,9 @@ internal static class FlightCommandHandler
     /// </summary>
     internal static CommandResult ApplyConstrainedForceDirectTo(ConstrainedForceDirectToCommand cmd, AircraftState aircraft, DispatchContext ctx)
     {
-        // Crossing speeds are speed assignments, refused for an arrival on final inside 5 nm as a plain SPD is
-        // (7110.65 §5-7-1.b.4); altitudes alone are an altitude instruction and are accepted.
-        if ((cmd.SpeedConstraints is { Count: > 0 }) && (RefuseInsideFinalGate(aircraft) is { } insideFinal))
+        if (RefuseConstrainedDirect(cmd, aircraft, ctx) is { } refused)
         {
-            return insideFinal;
-        }
-
-        if (RefuseUnflyableCrossingSpeed(cmd, aircraft, ctx) is { } unflyable)
-        {
-            return unflyable;
+            return refused;
         }
 
         int transmissionId = ctx.TransmissionId;
@@ -1673,7 +1676,8 @@ internal static class FlightCommandHandler
             List<NavigationTarget> speedStamped,
             bool endsVia,
             bool restatedWithVia,
-            List<NavigationTarget> abandonedPending
+            List<NavigationTarget> abandonedPending,
+            List<NavigationTarget> replacedRoute
         ) = TakeRouteForConstrainedDirect(cmd, aircraft, starFixes, transmissionId);
 
         bool speedMaxPending = NavigationCommandHandler.SpeedMaxPending(aircraft, aircraft.Targets.NavigationRoute);
@@ -1728,6 +1732,11 @@ internal static class FlightCommandHandler
             takenResume
         );
         StampConstrainedDirectFixes(aircraft, starFixes, crossing);
+        // The old route's fixes behind the direct's first fix on it are dropped unflown, read against the new route so a
+        // fix it puts back is no longer dropped. A kept STAR's comes back empty and drops nothing more: the skipped STAR
+        // fixes were recorded as it was kept.
+        aircraft.Targets.RecordDroppedFixes(replacedRoute, cmd.Fixes.Select(f => f.Name));
+
         if (cmd.SpeedConstraints is { Count: > 0 })
         {
             PlaceConstrainedDirectSpeedReverts(aircraft, crossing, starFixes is not null, restatedWithVia, pending);
@@ -1735,6 +1744,21 @@ internal static class FlightCommandHandler
 
         string fixNames = FixListSpaced(cmd.Fixes);
         return CommandDispatcher.Ok($"Proceed direct {fixNames}");
+    }
+
+    /// <summary>
+    /// A constrained direct-to's refusals, before anything changes. Crossing speeds are speed assignments, refused for an
+    /// arrival on final inside 5 nm as a plain SPD is (7110.65 §5-7-1.b.4), and a crossing speed the aircraft cannot fly is
+    /// unable; altitudes alone are an altitude instruction and are accepted. Null when the direct-to may go ahead.
+    /// </summary>
+    private static CommandResult? RefuseConstrainedDirect(ConstrainedForceDirectToCommand cmd, AircraftState aircraft, DispatchContext ctx)
+    {
+        if ((cmd.SpeedConstraints is { Count: > 0 }) && (RefuseInsideFinalGate(aircraft) is { } insideFinal))
+        {
+            return insideFinal;
+        }
+
+        return RefuseUnflyableCrossingSpeed(cmd, aircraft, ctx);
     }
 
     /// <summary>
@@ -1820,14 +1844,16 @@ internal static class FlightCommandHandler
     /// or the whole live route, which it clears ending the procedure. Returns every holder taken and applied, the kept STAR
     /// fixes whose speed the direct-to sets, whether the STAR ends in a via, whether a DVIA of this transmission restates
     /// the crossing, and the abandoned pending route's holders, which the caller clears once its reads are done so the
-    /// departure phase's own abandonment finds none left.
+    /// departure phase's own abandonment finds none left. The route it replaced comes last, for the caller to record the
+    /// fixes the direct dropped: empty when it keeps the STAR, whose skipped fixes are recorded as it is kept.
     /// </summary>
     private static (
         List<NavigationTarget> Taken,
         List<NavigationTarget> SpeedStamped,
         bool EndsVia,
         bool RestatedWithVia,
-        List<NavigationTarget> AbandonedPending
+        List<NavigationTarget> AbandonedPending,
+        List<NavigationTarget> ReplacedRoute
     ) TakeRouteForConstrainedDirect(ConstrainedForceDirectToCommand cmd, AircraftState aircraft, StarCrossingFixes? starFixes, int transmissionId)
     {
         List<NavigationTarget> abandonedPending = NavigationCommandHandler.PendingDepartureRoute(aircraft) is { } pendingRoute
@@ -1844,10 +1870,12 @@ internal static class FlightCommandHandler
             // After a DVIA of this same transmission has applied, the crossing is restated with it, as a CFIX is: no reverts,
             // and the assigned altitude the via cleared is left alone. Read once every other via has ended (a CVIA too).
             bool restatedWithVia = NavigationCommandHandler.ViaAppliedInTransmission(aircraft, transmissionId);
-            return (taken, speedStamped, endsVia, restatedWithVia, abandonedPending);
+            return (taken, speedStamped, endsVia, restatedWithVia, abandonedPending, []);
         }
 
-        // Any other fixes replace the route, and the procedure ends.
+        // Any other fixes replace the route, and the procedure ends. The old route goes to the caller, which records the
+        // fixes the direct dropped once its new route is on the aircraft.
+        List<NavigationTarget> replacedRoute = [.. aircraft.Targets.NavigationRoute];
         ClearActiveProcedure(aircraft);
         List<NavigationTarget> replaced =
         [
@@ -1856,7 +1884,7 @@ internal static class FlightCommandHandler
         ];
         aircraft.Targets.NavigationRoute.Clear();
         NavigationCommandHandler.ApplyTakenSpeedReverts(aircraft, replaced);
-        return (replaced, [], false, false, abandonedPending);
+        return (replaced, [], false, false, abandonedPending, replacedRoute);
     }
 
     /// <summary>
@@ -2119,8 +2147,11 @@ internal static class FlightCommandHandler
         }
 
         List<NavigationTarget> route = aircraft.Targets.NavigationRoute;
-        List<NavigationTarget> taken = NavigationCommandHandler.TakePendingSpeedReverts(route.GetRange(0, starFixes.FirstIndex));
+        List<NavigationTarget> replacedRoute = [.. route];
+        List<NavigationTarget> skipped = route.GetRange(0, starFixes.FirstIndex);
+        List<NavigationTarget> taken = NavigationCommandHandler.TakePendingSpeedReverts(skipped);
         route.RemoveRange(0, starFixes.FirstIndex);
+        aircraft.Targets.RecordDroppedFixes(replacedRoute, [.. route.GetRange(0, starFixes.Stamped.Length).Select(f => f.Name)]);
         List<NavigationTarget> stampedHolders = NavigationCommandHandler.TakePendingSpeedReverts(speedStamped);
         taken.AddRange(stampedHolders);
         ApplySkippedSpeedReverts(aircraft, taken);
@@ -2306,6 +2337,7 @@ internal static class FlightCommandHandler
 
         ClearActiveProcedure(aircraft);
         aircraft.Targets.NavigationRoute.Clear();
+        aircraft.Targets.ClearSequencedFixes();
         if (aircraft.Phases is not null)
         {
             // No route to the room's active runways: this handler is not given the dispatch context.
@@ -2492,8 +2524,11 @@ internal static class FlightCommandHandler
         List<NavigationTarget> skippedReverts = [];
         if (matchIndex > 0)
         {
-            skippedReverts = NavigationCommandHandler.TakePendingSpeedReverts(route.GetRange(0, matchIndex));
+            List<NavigationTarget> replacedRoute = [.. route];
+            List<NavigationTarget> skipped = route.GetRange(0, matchIndex);
+            skippedReverts = NavigationCommandHandler.TakePendingSpeedReverts(skipped);
             route.RemoveRange(0, matchIndex);
+            aircraft.Targets.RecordDroppedFixes(replacedRoute, [firstFixName]);
         }
 
         // Disable via-mode but keep procedure ID

@@ -105,6 +105,9 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
 
         ctx.Aircraft.IsOnGround = false;
 
+        // The missed approach is a new route: no fix the first arrival sequenced is behind the aircraft on it.
+        ctx.Targets.ClearSequencedFixes();
+
         // TOGA power climb
         double climbRate = AircraftPerformance.InitialClimbRate(ctx.AircraftType, ctx.Category);
         double climbSpeed = AircraftPerformance.InitialClimbSpeed(ctx.AircraftType, ctx.Category);

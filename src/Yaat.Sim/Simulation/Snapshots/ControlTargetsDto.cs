@@ -39,6 +39,15 @@ public sealed class ControlTargetsDto
     public bool HasExplicitTurnRate { get; init; }
     public double? TargetMach { get; init; }
     public List<NavigationTargetDto>? NavigationRoute { get; init; }
+
+    // Additive, no schema bump: the fixes sequenced on the current route, written only when there are any, so a snapshot
+    // with none (and its hash) is unchanged. An older snapshot has none and restores null (unknown), which refuses nothing.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? SequencedFixes { get; init; }
+
+    // Additive, no schema bump, written the same way: the fixes a direct dropped from the route without flying them.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? DroppedFixes { get; init; }
 }
 
 public sealed class NavigationTargetDto

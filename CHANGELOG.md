@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- Restating `CFIX` for a fix already on the route replaces its crossing, so the aircraft no longer loops back to cross the fix again.
+- A `CFIX` at a fix the aircraft already passed or a direct skipped is refused, and one off the route is added with a warning.
 - A new instruction cancels only queued AT and WAIT blocks on its own axes, naming each lost one, so `DCT` no longer drops an unrelated `AT 2000 APT MRY`.
 - With datablock colour sync on, a pointout the student sent shows in the student's colour, and the terminal no longer reports it acknowledged when the student hands the track off.
 - A horizontal scroll or wheel tilt on the Radar View or Ground View no longer zooms out.

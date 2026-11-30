@@ -478,7 +478,7 @@ internal static class NavigationCommandHandler
         NavigationTarget fix = existing ?? new NavigationTarget { Name = cmd.FixName, Position = new LatLon(cmd.FixLat, cmd.FixLon) };
         if (existing is null)
         {
-            route.Insert(handoverPending ? 0 : route.Count, fix);
+            InsertCrossingFix(aircraft, route, fix, handoverPending, ctx);
         }
 
         fix.AltitudeRestriction = altRestriction;
@@ -520,6 +520,43 @@ internal static class NavigationCommandHandler
 
         KeepExceptSpeedEnd(aircraft, route, keptEnd, transmissionId);
         return CommandDispatcher.Ok(CrossFixReadback(cmd));
+    }
+
+    /// <summary>
+    /// Puts a crossing fix that is not on <paramref name="route"/> onto it: first on a pending departure route, where the
+    /// handover drops it as flown, else last. A controller's crossing on the live route warns the instructor that the fix
+    /// was off the route (<see cref="OffRouteCrossingWarning"/>).
+    /// </summary>
+    private static void InsertCrossingFix(
+        AircraftState aircraft,
+        List<NavigationTarget> route,
+        NavigationTarget fix,
+        bool handoverPending,
+        DispatchContext ctx
+    )
+    {
+        if ((!handoverPending) && (!ctx.IsScenarioScripted))
+        {
+            string? lastFix = (route.Count > 0) ? route[^1].Name : null;
+            aircraft.PendingWarnings.Add(OffRouteCrossingWarning(aircraft, fix.Name, lastFix));
+        }
+
+        route.Insert(handoverPending ? 0 : route.Count, fix);
+    }
+
+    /// <summary>
+    /// The instructor warning a controller's CFIX at a fix not on the live route raises: the crossing appended the fix, so
+    /// the aircraft now flies direct to it (<paramref name="lastFix"/> null: the route was empty) or after the route's last
+    /// fix. Labelled a simplification: a crossing restriction alone does not authorize a pilot to leave the route
+    /// (AIM 4-4-10.a).
+    /// </summary>
+    private static string OffRouteCrossingWarning(AircraftState aircraft, string fixName, string? lastFix)
+    {
+        const string simplification = "(a simplification: a real pilot would not leave the route without a route clearance)";
+        string fix = FixDisplay(fixName);
+        return lastFix is null
+            ? $"{aircraft.Callsign}: {fix} was not on the route; CFIX added it, so the aircraft now flies direct to {fix} {simplification}"
+            : $"{aircraft.Callsign}: {fix} was not on the route; CFIX added it after {FixDisplay(lastFix)} {simplification}";
     }
 
     /// <summary>
@@ -698,7 +735,34 @@ internal static class NavigationCommandHandler
             return unflyable;
         }
 
+        if ((pendingRoute is null) && (RefusePassedRouteFix(aircraft, cmd.FixName) is { } passed))
+        {
+            return passed;
+        }
+
         return RefuseOffPendingRoute(aircraft, pendingRoute, cmd.FixName);
+    }
+
+    /// <summary>
+    /// On the live route, refuses as unable a crossing at a fix that is not on it: one the aircraft has sequenced
+    /// (<see cref="ControlTargets.SequencedFixes"/>) is behind the aircraft, so a crossing there cannot be complied with, as
+    /// <see cref="RefusePassedCodedFix"/> says of a SID's coded fix; one a direct dropped unflown
+    /// (<see cref="ControlTargets.DroppedFixes"/>) is no longer on the route. A fix still on the route is stamped in place.
+    /// Null when the crossing may go ahead.
+    /// </summary>
+    private static CommandResult? RefusePassedRouteFix(AircraftState aircraft, string fixName)
+    {
+        if (aircraft.Targets.NavigationRoute.Exists(f => f.Name.Equals(fixName, StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        if (aircraft.Targets.HasSequenced(fixName))
+        {
+            return new CommandResult(false, $"unable, we're already past {FixDisplay(fixName)}");
+        }
+
+        return aircraft.Targets.HasDropped(fixName) ? new CommandResult(false, $"unable, {FixDisplay(fixName)} is no longer on our route") : null;
     }
 
     /// <summary>

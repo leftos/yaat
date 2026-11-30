@@ -500,6 +500,38 @@ public class LiveTrafficAssumeTests
         Assert.Contains("direct SAC", result.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The assume takes over a track the sim never flew: the fixes a previous route passed or dropped are forgotten, so a
+    /// CFIX at one is not refused as behind the aircraft (YAAT-3172).
+    /// </summary>
+    [Fact]
+    public void Assume_StartsThePassedAndDroppedFixesAgain()
+    {
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        (double Lat, double Lon) oak = navDb.ResolveFixOrFrd("OAK")!.Value;
+        (double Lat, double Lon) sac = navDb.ResolveFixOrFrd("SAC")!.Value;
+        var a = new LatLon(oak.Lat, oak.Lon);
+        var b = new LatLon(sac.Lat, sac.Lon);
+        var bearing = new TrueHeading(GeoMath.BearingTo(a, b));
+        LatLon pos = GeoMath.ProjectPoint(a, bearing, GeoMath.DistanceNm(a, b) * 0.4);
+        var plan = new AircraftFlightPlan
+        {
+            HasFlightPlan = true,
+            Departure = "KOAK",
+            Destination = "KRDD",
+            Route = "OAK SAC RBL",
+        };
+        AircraftState ac = Shadow(Sample(0, pos, 11_000, 300, bearing.Degrees, 0), plan);
+        ac.Targets.RecordSequencedFix("OAK");
+        ac.Targets.RecordDroppedFixes([new NavigationTarget { Name = "SUNOL", Position = new LatLon(37.6, -121.9) }], []);
+
+        CommandResult result = Assume(ac);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Empty(ac.Targets.SequencedFixes ?? []);
+        Assert.Empty(ac.Targets.DroppedFixes ?? []);
+    }
+
     [Fact]
     public void NextFixAhead_SkipsAFixAbeam_ButNeverTwo()
     {

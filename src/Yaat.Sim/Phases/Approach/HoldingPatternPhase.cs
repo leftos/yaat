@@ -107,10 +107,11 @@ public sealed class HoldingPatternPhase : Phase
     {
         _outboundHeading = new TrueHeading(InboundCourse + 180);
 
-        // The hold takes the aircraft off its vector.
+        // The hold takes the aircraft off its vector. It crosses the holding fix every lap, so the fix is not behind it.
         ctx.Targets.AssignedMagneticHeading = null;
         ctx.Targets.NavigationRoute.Clear();
         ctx.Targets.NavigationRoute.Add(new NavigationTarget { Name = FixName, Position = new LatLon(FixLat, FixLon) });
+        ctx.Targets.ForgetFix(FixName);
 
         TrueHeading entryHeading = _entryFromCourseToFix
             ? new TrueHeading(GeoMath.BearingTo(ctx.Aircraft.Position, new LatLon(FixLat, FixLon)))
@@ -128,6 +129,30 @@ public sealed class HoldingPatternPhase : Phase
                 _entry,
                 MaxCircuits?.ToString() ?? "unlimited"
             );
+        }
+    }
+
+    /// <summary>A hold that ends on its own, its circuits flown, leaves its fix behind the aircraft (<see cref="RecordFixPassed"/>).</summary>
+    public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
+    {
+        if (endStatus == PhaseStatus.Completed)
+        {
+            RecordFixPassed(ctx.Targets);
+        }
+    }
+
+    /// <summary>
+    /// Records the holding fix as passed (<see cref="ControlTargets.RecordSequencedFix(string)"/>) once the aircraft has
+    /// reached it: the hold forgot it when it started, and an aircraft leaving the hold has the fix it flew every lap behind
+    /// it. Called when the hold ends on its own (<see cref="OnEnd"/>) and when any command block ends it
+    /// (<see cref="CommandDispatcher"/>), except a block holding a CFIX at the holding fix. A hold still on its way to the fix
+    /// records nothing: the aircraft has not flown it.
+    /// </summary>
+    internal void RecordFixPassed(ControlTargets targets)
+    {
+        if (_state != HoldState.NavigatingToFix)
+        {
+            targets.RecordSequencedFix(FixName);
         }
     }
 

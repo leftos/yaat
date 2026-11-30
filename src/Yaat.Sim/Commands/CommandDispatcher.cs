@@ -4921,10 +4921,12 @@ public static class CommandDispatcher
     /// <summary>
     /// Clears the phase chain before <paramref name="commands"/> apply: <see cref="ClearPhaseChainKeepingDepartureClearance"/> when
     /// they hold an <c>RTAXI</c>, otherwise <see cref="ClearPhaseChain"/>. Both the dispatch of a transmission's first block and a
-    /// queued or conditional block firing (<c>ApplyBlockCommand</c>) clear through here.
+    /// queued or conditional block firing (<c>ApplyBlockCommand</c>) clear through here. A reached hold they end first records its
+    /// fix as passed unless they hold a CFIX at that fix (<see cref="RecordHoldingFixLeftBehind"/>).
     /// </summary>
     private static void ClearPhaseChainForBlock(AircraftState aircraft, IReadOnlyList<ParsedCommand> commands, string cancelledBy)
     {
+        RecordHoldingFixLeftBehind(aircraft, commands);
         if (commands.Any(c => c is ReRouteTaxiCommand))
         {
             ClearPhaseChainKeepingDepartureClearance(aircraft, cancelledBy);
@@ -4932,6 +4934,27 @@ public static class CommandDispatcher
         else
         {
             ClearPhaseChain(aircraft, cancelledBy);
+        }
+    }
+
+    /// <summary>
+    /// Every command block that clears the phase chain while a hold is the effective phase leaves the holding fix behind the
+    /// aircraft, which has flown it every lap: <see cref="HoldingPatternPhase.RecordFixPassed"/> records it as passed (once
+    /// the hold has reached it), as when the hold ends on its own. The one exception is a block holding a CFIX at the holding
+    /// fix, which records nothing, so that CFIX, validated against the hold, is not then refused as already past. A new route
+    /// or approach that holds the fix is still found by the on-route check, which runs before the passed list.
+    /// </summary>
+    private static void RecordHoldingFixLeftBehind(AircraftState aircraft, IReadOnlyList<ParsedCommand> commands)
+    {
+        if (aircraft.Phases?.EffectivePhase is not HoldingPatternPhase hold)
+        {
+            return;
+        }
+
+        bool cfixAtTheFix = commands.Any(c => (c is CrossFixCommand cfix) && cfix.FixName.Equals(hold.FixName, StringComparison.OrdinalIgnoreCase));
+        if (!cfixAtTheFix)
+        {
+            hold.RecordFixPassed(aircraft.Targets);
         }
     }
 

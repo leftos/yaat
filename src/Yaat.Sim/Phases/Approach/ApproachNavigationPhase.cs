@@ -84,6 +84,12 @@ public sealed class ApproachNavigationPhase : Phase
 
     public override void OnStart(PhaseContext ctx)
     {
+        // The missed approach is a new route: no fix the first arrival sequenced is behind the aircraft on it.
+        if (IsMissedApproach)
+        {
+            ctx.Targets.ClearSequencedFixes();
+        }
+
         _currentFixIndex = PostTurnJoin is { } join ? FirstFixAheadOnInbound(ctx.Aircraft.Position, join) : 0;
         if (_currentFixIndex < Fixes.Count)
         {

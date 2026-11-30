@@ -1462,6 +1462,8 @@ Before a scenario or ARTCC is loaded the Radar has no video maps to offer; it ta
 
   Under the boxes, "Route · next ●" lists the aircraft's route fixes with the distance and magnetic bearing from the aircraft and a ● on the next one; a fix it has passed greys to "passed" while the flyout stays open. Typing adds "All fixes · nearest first (n)", the 50 nearest other fixes starting with your text; with no text it reads "Type to search every fix, nearest first".
 
+  A `CFIX` for a fix you already gave a crossing replaces that crossing. One for a fix the aircraft has already passed is refused "unable, we're already past {fix}", and one for a fix a direct skipped, "unable, {fix} is no longer on our route". A `CFIX` for a fix off the route still appends it and raises a warning.
+
   Each row shows the whole command it would send with the boxes' values, `CFIX SUNOL A110 250`, or `CFIX SUNOL ···` while the altitude is missing.
 
   A row click, or Enter, with the command incomplete sends nothing: it fills the Fix box with that fix and moves focus to the box that is missing, which shows a red refusal ("Altitude required", "Not a valid altitude", "Speed in 5-knot steps", "Not a valid speed", "Heading required", "Not a valid heading").

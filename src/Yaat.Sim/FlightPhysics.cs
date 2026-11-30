@@ -229,6 +229,7 @@ public static class FlightPhysics
                     ? Commands.NavigationCommandHandler.ViaProcedureSpeedAt(aircraft, sequenced.Name)
                     : null;
             route.RemoveAt(0);
+            aircraft.Targets.RecordSequencedFix(sequenced);
 
             // Fire any AT fix triggers in the command queue for this fix. The clearance-limit direct is not a fix the
             // controller cleared: reaching the airport fires no trigger and releases no via bound.

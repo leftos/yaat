@@ -698,6 +698,27 @@ public class ConstrainedDctfKeepsStarTests
         Assert.True(result.Success, result.Message);
     }
 
+    /// <summary>
+    /// The constrained direct that keeps the STAR records the STAR fixes it skips, before its anchor, as dropped: a CFIX at
+    /// one is refused as no longer on the route (YAAT-3172).
+    /// </summary>
+    [Fact]
+    public void ConstrainedDctfOnTheStar_RecordsTheSkippedStarFixesAsDropped()
+    {
+        OakesHarness harness = BuildOakesRw12Harness();
+        AircraftState aircraft = harness.Aircraft;
+        string skipped = aircraft.Targets.NavigationRoute[0].Name;
+        string target = aircraft.Targets.NavigationRoute[2].Name;
+        SendOk(harness, $"DCTF {target}/A220");
+
+        Assert.Contains(skipped, aircraft.Targets.DroppedFixes ?? []);
+
+        CommandResult cfix = harness.Engine.SendCommand(aircraft.Callsign, $"CFIX {skipped} 110");
+        _output.WriteLine($"CFIX {skipped} 110 -> {cfix.Success} '{cfix.Message}'");
+        Assert.False(cfix.Success, $"the CFIX at a skipped STAR fix was accepted: {cfix.Message}");
+        Assert.Contains("is no longer on our route", cfix.Message);
+    }
+
     private static NavigationTarget RouteFix(AircraftState aircraft, string fixName) =>
         Assert.Single(aircraft.Targets.NavigationRoute, f => f.Name.Equals(fixName, StringComparison.OrdinalIgnoreCase));
 

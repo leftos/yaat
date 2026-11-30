@@ -198,6 +198,133 @@ public class ControlTargets
     /// </summary>
     public void StripClearanceLimitDirect() => NavigationRoute.RemoveAll(t => t.IsClearanceLimitDirect);
 
+    private List<string>? _sequencedFixes = [];
+
+    private List<string>? _droppedFixes = [];
+
+    /// <summary>
+    /// The fixes the aircraft has sequenced on its current route, in the order it sequenced them: popped off
+    /// <see cref="NavigationRoute"/> by <see cref="FlightPhysics"/>, flown as a SID's coded legs as each leg sequences, or a
+    /// holding fix the aircraft has left behind (<see cref="Phases.Approach.HoldingPatternPhase.RecordFixPassed"/>: the hold
+    /// ended on its own, or a DCT, a vector or a CFIX at another fix ended it). A CFIX naming one that is no longer on the
+    /// route is refused as already past. A new route keeps the list, since the on-route check comes first: a fix on the new
+    /// route is stamped in place and one behind the aircraft stays behind. WARP, the live-traffic assume, a go-around's start
+    /// and a missed approach's start begin it again (<see cref="ClearSequencedFixes"/>), and a hold forgets its own fix when
+    /// it starts (<see cref="ForgetFix"/>). Null after restoring a snapshot that held none, an older one included; null and
+    /// empty refuse nothing alike. The clearance-limit direct and synthetic arc vertices are never recorded.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<string>? SequencedFixes => _sequencedFixes;
+
+    /// <summary>
+    /// The fixes a direct dropped from the route without flying them: on the old route strictly before the direct's anchor
+    /// (its first fix that was on the old route), in the order dropped. A fix after the anchor is never here, even when the
+    /// direct's new route lacks it. A CFIX naming one that is not on the route is refused as no longer on the route. A fix
+    /// later flown, or on the route when a direct next drops fixes, is no longer dropped. Null after restoring a snapshot
+    /// that held none, an older one included; null and empty refuse nothing alike.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<string>? DroppedFixes => _droppedFixes;
+
+    /// <summary>Records <paramref name="fix"/> as sequenced, unless it is the clearance-limit direct (no fix the controller cleared).</summary>
+    public void RecordSequencedFix(NavigationTarget fix)
+    {
+        if (!fix.IsClearanceLimitDirect)
+        {
+            RecordSequencedFix(fix.Name);
+        }
+    }
+
+    /// <summary>Records the fix <paramref name="name"/> as sequenced, once, and no longer dropped; a synthetic arc vertex is not recorded.</summary>
+    public void RecordSequencedFix(string name)
+    {
+        if (NavigationTarget.IsSyntheticArcName(name))
+        {
+            return;
+        }
+
+        _droppedFixes?.RemoveAll(f => f.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (!HasSequenced(name))
+        {
+            (_sequencedFixes ??= []).Add(name);
+        }
+    }
+
+    /// <summary>Whether the fix <paramref name="name"/> has been sequenced on the current route (names compared ignoring case).</summary>
+    public bool HasSequenced(string name) => _sequencedFixes?.Exists(f => f.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? false;
+
+    /// <summary>
+    /// Forgets the fix <paramref name="name"/> in both lists: an aircraft holding at a fix crosses it every lap, so the fix
+    /// is never behind it there and a CFIX at it is never refused.
+    /// </summary>
+    public void ForgetFix(string name)
+    {
+        _sequencedFixes?.RemoveAll(f => f.Equals(name, StringComparison.OrdinalIgnoreCase));
+        _droppedFixes?.RemoveAll(f => f.Equals(name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Records the fixes a direct drops from the route without flying them, from the route it replaced
+    /// (<paramref name="oldRoute"/>) and the direct's own fixes in command order (<paramref name="directFixNames"/>): the
+    /// old-route fixes strictly before its anchor, the first of the direct's fixes that is on the old route, when the route
+    /// now in place (<see cref="NavigationRoute"/>) lacks them. A fix after the anchor is never recorded, even when the new
+    /// route lacks it. With no fix of the direct on the old route, every old-route fix the new route lacks is dropped. A fix
+    /// still on the route, or an earlier dropped one the route holds again, is not dropped; the clearance-limit direct and
+    /// synthetic arc vertices are never recorded.
+    /// </summary>
+    public void RecordDroppedFixes(IReadOnlyList<NavigationTarget> oldRoute, IEnumerable<string> directFixNames)
+    {
+        _droppedFixes?.RemoveAll(OnRoute);
+        int anchor = AnchorIndex(oldRoute, directFixNames);
+        int count = (anchor >= 0) ? anchor : oldRoute.Count;
+        for (int i = 0; i < count; i++)
+        {
+            NavigationTarget fix = oldRoute[i];
+            if ((fix.IsClearanceLimitDirect) || (NavigationTarget.IsSyntheticArcName(fix.Name)) || (OnRoute(fix.Name)) || (HasDropped(fix.Name)))
+            {
+                continue;
+            }
+
+            (_droppedFixes ??= []).Add(fix.Name);
+        }
+    }
+
+    /// <summary>The index on <paramref name="oldRoute"/> of the first of <paramref name="directFixNames"/> it carries, or -1.</summary>
+    private static int AnchorIndex(IReadOnlyList<NavigationTarget> oldRoute, IEnumerable<string> directFixNames)
+    {
+        foreach (string name in directFixNames)
+        {
+            for (int i = 0; i < oldRoute.Count; i++)
+            {
+                if (oldRoute[i].Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Whether a direct dropped the fix <paramref name="name"/> from the route without flying it (names compared ignoring case).</summary>
+    public bool HasDropped(string name) => _droppedFixes?.Exists(f => f.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? false;
+
+    private bool OnRoute(string name) => NavigationRoute.Exists(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Starts the sequenced and dropped lists again, so no fix is behind the aircraft: WARP puts it somewhere new, the
+    /// live-traffic assume takes over a track whose history the sim never flew, and a go-around's start
+    /// (<see cref="Phases.Tower.GoAroundPhase"/>) and a missed approach's start (<see cref="Phases.Approach.ApproachNavigationPhase"/>)
+    /// begin a new route. A hold touches only its own fix: it forgets it when it starts (<see cref="ForgetFix"/>) and records
+    /// it as passed when it ends on its own or a DCT, a vector or a CFIX at another fix ends it
+    /// (<see cref="Phases.Approach.HoldingPatternPhase.RecordFixPassed"/>).
+    /// </summary>
+    public void ClearSequencedFixes()
+    {
+        _sequencedFixes = [];
+        _droppedFixes = [];
+    }
+
     public ControlTargetsDto ToSnapshot() =>
         new()
         {
@@ -225,6 +352,8 @@ public class ControlTargets
             HasExplicitTurnRate = HasExplicitTurnRate,
             TargetMach = TargetMach,
             NavigationRoute = NavigationRoute.Count > 0 ? [.. NavigationRoute.Select(n => n.ToSnapshot())] : null,
+            SequencedFixes = _sequencedFixes is { Count: > 0 } sequenced ? [.. sequenced] : null,
+            DroppedFixes = _droppedFixes is { Count: > 0 } dropped ? [.. dropped] : null,
         };
 
     public static void RestoreFrom(ControlTargetsDto dto, ControlTargets targets)
@@ -260,6 +389,9 @@ public class ControlTargets
                 targets.NavigationRoute.Add(NavigationTarget.FromSnapshot(nav));
             }
         }
+
+        targets._sequencedFixes = dto.SequencedFixes is { } sequenced ? [.. sequenced] : null;
+        targets._droppedFixes = dto.DroppedFixes is { } dropped ? [.. dropped] : null;
     }
 }
 

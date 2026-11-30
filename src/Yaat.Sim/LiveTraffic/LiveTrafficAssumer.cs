@@ -726,6 +726,9 @@ public static class LiveTrafficAssumer
             return ("assumed on vectors — no route fix ahead within the rejoin cone", false);
         }
 
+        // The assume takes over a track the sim never flew: no fix is behind the aircraft yet. OC's rejoin, which installs
+        // the route the same way, keeps the list.
+        ac.Targets.ClearSequencedFixes();
         InstallRouteFrom(ac, resolved, candidate);
 
         var warnings = new List<string>();

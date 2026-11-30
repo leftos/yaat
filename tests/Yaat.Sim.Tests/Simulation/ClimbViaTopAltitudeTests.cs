@@ -77,7 +77,7 @@ public class ClimbViaTopAltitudeTests
 
     private sealed record FlightResult(double MinAltitude, double MaxAltitude, bool SawDepartureProcedure);
 
-    private sealed record Harness(SimulationEngine Engine, AircraftState Aircraft);
+    internal sealed record Harness(SimulationEngine Engine, AircraftState Aircraft);
 
     [Fact]
     public void BareClimbVia_AfterInterimClimb_ClimbsToSidTopAltitude_NotCruise()
@@ -2250,10 +2250,15 @@ public class ClimbViaTopAltitudeTests
             },
         };
 
-    /// <summary>A HUSSH2 TIPRE departure at HUSSH at 3,000 in an engine, its route NIITE REBAS TAMMM TIPRE as bare fixes.</summary>
-    private Harness BuildHussh2Harness()
+    private Harness BuildHussh2Harness() => BuildHussh2Harness(_output);
+
+    /// <summary>
+    /// A HUSSH2 TIPRE departure at HUSSH at 3,000 in an engine, its route NIITE REBAS TAMMM TIPRE as bare fixes. Shared with
+    /// <see cref="CfixRestatedAfterFixSequencedTests"/>.
+    /// </summary>
+    internal static Harness BuildHussh2Harness(ITestOutputHelper output)
     {
-        SimLogBuilder.CreateForTest(_output).InitializeSimLog();
+        SimLogBuilder.CreateForTest(output).InitializeSimLog();
         AircraftState aircraft = SidDeparture("KOAK", "HUSSH2", "RW30", "TIPRE", "HUSSH", 3000, sidAlreadyActive: false);
         Assert.Equal(["NIITE", "REBAS", "TAMMM", "TIPRE"], aircraft.Targets.NavigationRoute.Select(f => f.Name));
 
