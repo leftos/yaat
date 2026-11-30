@@ -588,7 +588,7 @@ dotnet run --project tools/Yaat.LayoutInspector -- <airport-geojson-path> [optio
 - **arc-degenerate-radius**: a genuine turn (more than 30°) whose minimum radius of curvature is under 5 ft (corrupt bezier)
 - **self-loop-edge** / **self-loop-arc**: both endpoints are the same node
 - **orphan-node**: a node with no edges
-- **disconnected-subgraph**: a connected component other than the largest, over non-runway-centerline edges plus arcs
+- **disconnected-subgraph**: a connected component other than the largest (ties go to the one with the smallest node id), over non-runway-centerline edges plus arcs
 
 ### Test Coverage
 
@@ -770,6 +770,7 @@ TowerCabVideoMap.cs            # TowerCabVideoMap.Read(geoJson): the two-point s
 TowerCabMapDownloader.cs       # The one downloader for a tower-cab videomap, shared by the client's ground view and yaat-server's layout build: FetchAsync(baseUrl, artccId, videoMapId) → HttpCacheResult via HttpFileCache (HeadLastModified), cached at %LOCALAPPDATA%/yaat/cache/towercab-maps/{ARTCC}/{id}.geojson; an empty base URL makes no request and serves the cached file (or none)
 GroundMapIssue.cs              # GroundMapIssue + GroundMapIssueKind: one feature GeoJsonParser left out of a layout (unknown/missing type, malformed), for the scenario validator's ground-map check
 LayoutValidator.cs             # LayoutValidator.Validate: post-fillet sanity checks over a layout (stale/missing node refs, tangent misalignment, degenerate arcs, self-loops, orphan nodes, disconnected subgraphs) as ValidationWarning(Code, Message, Origin); shared by LayoutInspector --validate. See "Validation Warnings"
+LayoutComponents.cs            # Of(layout): the connected components over non-runway-centerline edges plus arcs, largest first (node count, then smallest node id); Largest(layout) is the main graph. The one search LayoutValidator's disconnected-subgraph check and AirportMapValidation's disconnected stands share
 CoordinateIndex.cs             # Spatial index for coordinate-based lookups
 RunwayPaintPairing.cs          # Internal: pairs a crossing's generated hold-short point with a painted tower-cab videomap bar on its taxiway (Candidates, innermost first; snap band D_rule-60..+100 ft; PaintPair, PaintSource); RunwayCrossingDetector seats the bar on the first the placement can seat, see docs/ground/hold-short-placement.md
 RunwayCrossingDetector.cs      # Detect taxiway/runway crossings; PlanRunway resolves each runway's S (HoldShortStandoff) and seats hold-short bars at D, S plus the angled-taxiway term (MeasureCrossingAngleDeg), clamped short of where the path from S first enters another runway's holding area (CrossingStandoffNm), or at the paired painted bar's D_paint (SeatCrossing, PairWithPaint; GroundNode.PaintSegmentIndex), splitting twin-named edges between the same node pair at each bar (SplitTwinEdgesAtNode); `MarkShortBars` flags each bar hold line vs short bar as the last build step — see docs/ground/hold-short-placement.md

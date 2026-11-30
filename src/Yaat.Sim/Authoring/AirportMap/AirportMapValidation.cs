@@ -12,7 +12,20 @@ namespace Yaat.Sim.Authoring.AirportMap;
 /// </param>
 /// <param name="Message">What went wrong, for a facility engineer.</param>
 /// <param name="FeatureIndex">The index of the feature in <see cref="AirportMapDocument.Features"/> the issue belongs to, or null.</param>
-public sealed record AirportMapIssue(string Code, string Message, int? FeatureIndex);
+public sealed record AirportMapIssue(string Code, string Message, int? FeatureIndex)
+{
+    /// <summary>
+    /// Gets where the issue is on the map: the position of the first layout node its message names, or null when it names
+    /// none.
+    /// </summary>
+    public LatLon? Position { get; init; }
+
+    /// <summary>
+    /// Gets the ids of the layout nodes the issue's message names, in the order it names them (the validator lists at most the
+    /// first ten of a large subgraph).
+    /// </summary>
+    public IReadOnlyList<int> NodeIds { get; init; } = [];
+}
 
 /// <summary>
 /// What validating an <see cref="AirportMapDocument"/> found: the ground layout the map parsed into, or null when it did not
@@ -20,7 +33,14 @@ public sealed record AirportMapIssue(string Code, string Message, int? FeatureIn
 /// </summary>
 /// <param name="Layout">The parsed layout, or null when the map did not parse.</param>
 /// <param name="Issues">The parser's dropped features, a parse failure, and the layout validator's warnings.</param>
-public sealed record AirportMapValidationResult(AirportGroundLayout? Layout, IReadOnlyList<AirportMapIssue> Issues);
+public sealed record AirportMapValidationResult(AirportGroundLayout? Layout, IReadOnlyList<AirportMapIssue> Issues)
+{
+    /// <summary>
+    /// Gets the stands no taxiway reaches: a parking, spot or helipad node with no edges, or one whose every edge leads into
+    /// a component smaller than the graph's largest, the adjacency the validator's disconnected-subgraph check walks.
+    /// </summary>
+    public IReadOnlyList<GroundNode> DisconnectedStands { get; init; } = [];
+}
 
 /// <summary>
 /// Builds the ground layout an airport map describes and reports what is wrong with it, as the editor's live validation does:
@@ -95,7 +115,14 @@ public static partial class AirportMapValidation
 
         foreach (ValidationWarning warning in warnings)
         {
-            issues.Add(new AirportMapIssue(warning.Code, warning.Message, ResolveFeature(warning.Message, featuresByNode)));
+            (IReadOnlyList<int> nodeIds, LatLon? position) = LocateNodes(warning.Message, layout);
+            issues.Add(
+                new AirportMapIssue(warning.Code, warning.Message, ResolveFeature(warning.Message, featuresByNode))
+                {
+                    NodeIds = nodeIds,
+                    Position = position,
+                }
+            );
         }
 
         if (Log.IsEnabled(LogLevel.Debug))
@@ -103,8 +130,41 @@ public static partial class AirportMapValidation
             Log.LogDebug("Validated {Airport}: {FeatureCount} features, {IssueCount} issues", airportId, document.Features.Count, issues.Count);
         }
 
-        return new AirportMapValidationResult(layout, issues);
+        return new AirportMapValidationResult(layout, issues) { DisconnectedStands = FindDisconnectedStands(layout) };
     }
+
+    // Every layout node a warning message names ("#123") and the position of the first of them: most fillet warnings name nodes
+    // no document vertex equals, so the node's position is what an overlay can place a marker at.
+    private static (IReadOnlyList<int> NodeIds, LatLon? Position) LocateNodes(string message, AirportGroundLayout layout)
+    {
+        List<int> nodeIds = [];
+        LatLon? position = null;
+        foreach (Match match in NodeIdRegex().Matches(message))
+        {
+            if (
+                (!int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int nodeId))
+                || (!layout.Nodes.TryGetValue(nodeId, out GroundNode? node))
+            )
+            {
+                continue;
+            }
+
+            nodeIds.Add(nodeId);
+            position ??= node.Position;
+        }
+
+        return (nodeIds, position);
+    }
+
+    // A stand is a place an aircraft parks: the taxiways reach it through its connectors, so a stand outside the graph's
+    // largest component is one a pilot cannot taxi to.
+    private static IReadOnlyList<GroundNode> FindDisconnectedStands(AirportGroundLayout layout)
+    {
+        HashSet<int> reachable = LayoutComponents.Largest(layout);
+        return [.. layout.Nodes.Values.Where(node => IsStand(node.Type) && (!reachable.Contains(node.Id))).OrderBy(node => node.Id)];
+    }
+
+    private static bool IsStand(GroundNodeType type) => type is GroundNodeType.Parking or GroundNodeType.Spot or GroundNodeType.Helipad;
 
     // The features whose written form makes the parser throw before it classifies anything: one with no properties member (or
     // a properties member that is not an object), or one with no geometry member. Naming the feature is what a facility

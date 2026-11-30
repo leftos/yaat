@@ -1,13 +1,15 @@
 using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Sim.Authoring.AirportMap;
+using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Sim.Tests.Authoring;
 
 /// <summary>
 /// <see cref="AirportMapValidation"/> on the committed OAK map: the clean map reports nothing, a stand dragged just past the
-/// parser's connection range reports the validator's orphan-node warning with that feature's index, and a document the parser
-/// cannot read is reported as an issue naming the feature instead of thrown.
+/// parser's connection range reports the validator's orphan-node warning with that feature's index, the issue carries the
+/// layout node it names and the result lists the stands no taxiway reaches (a stand joined only into a smaller island as well
+/// as an orphan), and a document the parser cannot read is reported as an issue naming the feature instead of thrown.
 /// </summary>
 public class AirportMapValidationTests
 {
@@ -41,6 +43,58 @@ public class AirportMapValidationTests
         Assert.Equal(Stand25Index, orphan.FeatureIndex);
         Assert.Contains("GeoJson:parking", orphan.Message, StringComparison.Ordinal);
         Assert.NotNull(result.Layout);
+    }
+
+    [Fact]
+    public void AnOrphanedStand_CarriesItsLayoutNodesPositionAndId()
+    {
+        AirportMapDocument document = Oak();
+        MapPosition away = MovedOffTheGraph(document);
+        AirportMapDocument edited = MapEdits.MoveVertex(document, Stand25Index, 0, away);
+
+        AirportMapValidationResult result = AirportMapValidation.Run(edited, "OAK", "OAK", TestLayoutInputs.For("OAK", null));
+
+        AirportMapIssue orphan = Assert.Single(result.Issues, issue => issue.Code == "orphan-node");
+        GroundNode node = Assert.Single(orphan.NodeIds.Select(id => result.Layout!.Nodes[id]));
+        Assert.Equal(GroundNodeType.Parking, node.Type);
+        Assert.Equal(away.Lat, node.Position.Lat);
+        Assert.Equal(away.Lon, node.Position.Lon);
+        Assert.Equal(node.Position.Lat, orphan.Position!.Value.Lat);
+        Assert.Equal(node.Position.Lon, orphan.Position.Value.Lon);
+    }
+
+    [Fact]
+    public void AStandMovedOffTheGraph_IsDisconnected_WhileThatStandOnTheCleanMapIsNot()
+    {
+        AirportMapDocument clean = Oak();
+        MapPosition at = clean.Features[Stand25Index].Coordinates[0];
+        AirportMapValidationResult connected = AirportMapValidation.Run(clean, "OAK", "OAK", TestLayoutInputs.For("OAK", null));
+
+        Assert.DoesNotContain(connected.DisconnectedStands, node => IsAt(node, at));
+
+        MapPosition away = MovedOffTheGraph(clean);
+        AirportMapDocument edited = MapEdits.MoveVertex(clean, Stand25Index, 0, away);
+        AirportMapValidationResult result = AirportMapValidation.Run(edited, "OAK", "OAK", TestLayoutInputs.For("OAK", null));
+
+        GroundNode stand = Assert.Single(result.DisconnectedStands, node => IsAt(node, away));
+        Assert.Equal(GroundNodeType.Parking, stand.Type);
+    }
+
+    [Fact]
+    public void AStandWhoseEdgesLeadOnlyIntoASmallerIsland_IsListedAsDisconnected()
+    {
+        AirportMapValidationResult result = AirportMapValidation.Run(
+            AirportMapDocument.Read(TwoIslandsMap),
+            "OAK",
+            "OAK",
+            TestLayoutInputs.For("OAK", null)
+        );
+
+        Assert.NotNull(result.Layout);
+        GroundNode island = Assert.Single(result.DisconnectedStands, node => string.Equals(node.Name, "P2", StringComparison.Ordinal));
+        Assert.Equal(GroundNodeType.Parking, island.Type);
+        Assert.NotEmpty(island.Edges);
+        Assert.DoesNotContain(result.DisconnectedStands, node => string.Equals(node.Name, "P1", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -123,6 +177,39 @@ public class AirportMapValidationTests
         Assert.Null(result.Layout);
     }
 
+    // Two disconnected taxiways: TWYA carries stand P1 and the larger graph, TWYB only stand P2, so P2's edges reach no more
+    // than its own island.
+    private const string TwoIslandsMap = """
+        {
+          "type": "FeatureCollection",
+          "features": [
+            {
+              "type": "Feature",
+              "properties": { "type": "taxiway", "name": "TWYA" },
+              "geometry": {
+                "type": "LineString",
+                "coordinates": [[-122.2000, 37.7000], [-122.2010, 37.7005], [-122.2020, 37.7010], [-122.2030, 37.7015]]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": { "type": "parking", "name": "P1" },
+              "geometry": { "type": "Point", "coordinates": [-122.2010, 37.70055] }
+            },
+            {
+              "type": "Feature",
+              "properties": { "type": "taxiway", "name": "TWYB" },
+              "geometry": { "type": "LineString", "coordinates": [[-122.2100, 37.7100], [-122.2110, 37.7105]] }
+            },
+            {
+              "type": "Feature",
+              "properties": { "type": "parking", "name": "P2" },
+              "geometry": { "type": "Point", "coordinates": [-122.2100, 37.71005] }
+            }
+          ]
+        }
+        """;
+
     private const string StringGeometryMap = """
         {
           "type": "FeatureCollection",
@@ -174,4 +261,13 @@ public class AirportMapValidationTests
         """;
 
     private static AirportMapDocument Oak() => AirportMapDocument.Read(File.ReadAllText(OakPath));
+
+    // Stand 25 moved north by 0.2 nm: past the parser's 0.15 nm parking connector range, so it keeps no edge.
+    private static MapPosition MovedOffTheGraph(AirportMapDocument document)
+    {
+        MapPosition stand = document.Features[Stand25Index].Coordinates[0];
+        return new MapPosition(stand.Lon, stand.Lat + (0.2 / 60.0));
+    }
+
+    private static bool IsAt(GroundNode node, MapPosition at) => (node.Position.Lat == at.Lat) && (node.Position.Lon == at.Lon);
 }

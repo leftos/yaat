@@ -1,7 +1,6 @@
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Views.Authoring;
-using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 
@@ -19,8 +18,6 @@ public sealed partial class AirportEditorViewModel
 
     private readonly Dictionary<string, MovementAreaMark> _pendingMarks = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _markNotes = new(StringComparer.OrdinalIgnoreCase);
-    private AirportMapDocument? _classifiedDocument;
-    private string? _classifiedAirport;
 
     // The marks the airport's sidecar in the checkout gives today (the file Write sidecar writes), or null to read the
     // app's loaded catalog when no checkout is chosen or the file cannot be read.
@@ -154,9 +151,7 @@ public sealed partial class AirportEditorViewModel
         _markNotes.Clear();
         _baseline = null;
         _baselineRead = false;
-        _classifiedDocument = null;
-        _classification = null;
-        _classifiedLayout = null;
+        ClearValidation();
         ForgetAreas();
     }
 
@@ -293,52 +288,10 @@ public sealed partial class AirportEditorViewModel
         OnPropertyChanged(nameof(MarkPanel));
     }
 
-    // The inferred verdicts of the open map, built once per map and airport; never with the sidecar's lists or the editor's marks.
-    private MovementAreaClassification? Classification()
-    {
-        if (Document is not { } doc)
-        {
-            return null;
-        }
+    // The inferred verdicts of the map, as the editor's last background validation built them: they stay in force while a
+    // newer document's run is pending, so an edit never leaves a reader without a layout.
+    private MovementAreaClassification? Classification() => _classification;
 
-        if ((!ReferenceEquals(doc, _classifiedDocument)) || (!string.Equals(AirportId, _classifiedAirport, StringComparison.Ordinal)))
-        {
-            _classifiedDocument = doc;
-            _classifiedAirport = AirportId;
-            (_classifiedLayout, _classification) = BuildClassification(doc, AirportId);
-        }
-
-        return _classification;
-    }
-
-    // The open map's layout, built with its movement-area verdicts; null when it did not build.
-    private AirportGroundLayout? GateLayout()
-    {
-        Classification();
-        return _classifiedLayout;
-    }
-
-    private static (AirportGroundLayout? Layout, MovementAreaClassification? Classification) BuildClassification(
-        AirportMapDocument document,
-        string? airportId
-    )
-    {
-        string id = string.IsNullOrWhiteSpace(airportId) ? "map" : airportId;
-        try
-        {
-            AirportSidecarCatalog sidecars = NavigationDatabase.InstanceOrNull?.AirportSidecars ?? AirportSidecarCatalog.Empty;
-            var inputs = new LayoutInputs(sidecars.GetStandLeadIns(id), null, sidecars.GetSpotEdges(id), sidecars.GetCornerFillets(id));
-            AirportGroundLayout layout = GeoJsonParser.Parse(id.ToLowerInvariant(), document.Write(), airportId, inputs);
-            return (layout, MovementAreaClassification.Build(layout, AirportSidecarCatalog.Empty));
-        }
-        catch (Exception ex)
-        {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Building {Airport}'s layout for its movement-area verdicts failed", id);
-            }
-
-            return (null, null);
-        }
-    }
+    // The map's layout, built with those verdicts; null until the first validation lands and after an open.
+    private AirportGroundLayout? GateLayout() => _classifiedLayout;
 }

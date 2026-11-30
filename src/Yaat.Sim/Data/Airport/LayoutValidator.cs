@@ -219,99 +219,12 @@ public sealed class LayoutValidator(AirportGroundLayout layout)
 
     private void CheckTaxiwayConnectivity()
     {
-        // Build adjacency via non-runway-centerline edges only
-        var adj = new Dictionary<int, HashSet<int>>();
-        foreach (GroundEdge edge in _layout.Edges)
-        {
-            if (edge.IsRunwayCenterline)
-            {
-                continue;
-            }
-
-            int a = edge.Nodes[0].Id;
-            int b = edge.Nodes[1].Id;
-            if (!adj.ContainsKey(a))
-            {
-                adj[a] = [];
-            }
-
-            if (!adj.ContainsKey(b))
-            {
-                adj[b] = [];
-            }
-
-            adj[a].Add(b);
-            adj[b].Add(a);
-        }
-
-        foreach (GroundArc arc in _layout.Arcs)
-        {
-            int a = arc.Nodes[0].Id;
-            int b = arc.Nodes[1].Id;
-            if (!adj.ContainsKey(a))
-            {
-                adj[a] = [];
-            }
-
-            if (!adj.ContainsKey(b))
-            {
-                adj[b] = [];
-            }
-
-            adj[a].Add(b);
-            adj[b].Add(a);
-        }
-
-        if (adj.Count == 0)
-        {
-            return;
-        }
-
-        // BFS from first node to find main component
-        var visited = new HashSet<int>();
-        var components = new List<HashSet<int>>();
-
-        foreach (int startId in adj.Keys)
-        {
-            if (visited.Contains(startId))
-            {
-                continue;
-            }
-
-            var component = new HashSet<int>();
-            var queue = new Queue<int>();
-            queue.Enqueue(startId);
-            component.Add(startId);
-            visited.Add(startId);
-
-            while (queue.Count > 0)
-            {
-                int current = queue.Dequeue();
-                if (!adj.TryGetValue(current, out HashSet<int>? neighbors))
-                {
-                    continue;
-                }
-
-                foreach (int n in neighbors)
-                {
-                    if (component.Add(n))
-                    {
-                        visited.Add(n);
-                        queue.Enqueue(n);
-                    }
-                }
-            }
-
-            components.Add(component);
-        }
-
+        // The largest component is the main graph; every smaller one is reported, in the order every reader shares.
+        List<HashSet<int>> components = LayoutComponents.Of(_layout);
         if (components.Count <= 1)
         {
             return;
         }
-
-        // Sort by size descending — largest is the main graph
-        components.Sort((a, b) => b.Count.CompareTo(a.Count));
 
         for (int i = 1; i < components.Count; i++)
         {

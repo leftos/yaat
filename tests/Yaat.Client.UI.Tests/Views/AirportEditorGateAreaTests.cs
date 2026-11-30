@@ -1231,6 +1231,7 @@ public sealed class AirportEditorGateAreaTests : IDisposable
             Assert.True(vm.AreaStands.ContainsKey("SIG1"));
 
             RenameFeature(window, FeatureIndex(window, "parking", "A5"), "SIG20");
+            await vm.ValidationLoad;
 
             Assert.Equal(vm.AreaStands["SIG1"], vm.AreaStands["SIG20"]);
         }
@@ -1253,11 +1254,13 @@ public sealed class AirportEditorGateAreaTests : IDisposable
             MainWindowHost.Pump();
             vm.DeleteSelectedCommand.Execute(null);
             MainWindowHost.Pump();
+            await vm.ValidationLoad;
 
             Assert.False(vm.AreaStands.ContainsKey("SIG3"));
 
             vm.UndoCommand.Execute(null);
             MainWindowHost.Pump();
+            await vm.ValidationLoad;
 
             Assert.True(vm.AreaStands.ContainsKey("SIG3"));
         }

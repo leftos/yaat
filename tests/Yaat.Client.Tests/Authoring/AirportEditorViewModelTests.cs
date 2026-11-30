@@ -1184,6 +1184,157 @@ public sealed class AirportEditorViewModelTests : IDisposable
         Assert.Equal(vm.Document!.Write(), File.ReadAllText(target));
     }
 
+    [Fact]
+    public async Task AnOpen_ValidatesAtOnce_AndAnEditWaitsForTheDebounce()
+    {
+        var seams = new ValidationSeams();
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+
+        Assert.Single(seams.Runs);
+        Assert.Empty(seams.Gates);
+        Assert.Same(seams.Result, vm.Validation);
+
+        vm.AddFeature("taxiway", Line);
+
+        Assert.Single(seams.Gates);
+        Assert.Single(seams.Runs);
+        Assert.Same(seams.Result, vm.Validation);
+
+        seams.Gates[0].Elapse();
+        await vm.ValidationLoad;
+
+        Assert.Equal(2, seams.Runs.Count);
+        Assert.Same(seams.Result, vm.Validation);
+    }
+
+    [Fact]
+    public async Task AnEdit_KeepsTheLastClassificationAndNamesItsDocument_UntilTheNewOneLands()
+    {
+        var seams = new ValidationSeams { Answer = (target, _) => Task.FromResult(RealOutcome(target)) };
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        AirportMapDocument opened = vm.Document!;
+        AirportMapValidationResult openedValidation = vm.Validation!;
+        Assert.Same(opened, vm.ValidatedDocument);
+
+        vm.AddFeature("taxiway", Line);
+
+        // The added taxiway is not in the published layout yet: the map it was built from still answers.
+        Assert.Same(opened, vm.ValidatedDocument);
+        Assert.Same(openedValidation, vm.Validation);
+        Assert.StartsWith("TWY1 is not a taxiway in the layout", vm.MarkRefusal("TWY1"), StringComparison.Ordinal);
+
+        seams.Gates[0].Elapse();
+        await vm.ValidationLoad;
+
+        Assert.Same(vm.Document, vm.ValidatedDocument);
+        Assert.NotSame(openedValidation, vm.Validation);
+        Assert.Null(vm.MarkRefusal("TWY1"));
+    }
+
+    // The shared parse and the movement-area verdicts, as the real runner builds them, for the run's own document.
+    private static AirportEditorValidationOutcome RealOutcome(AirportEditorValidationTarget target)
+    {
+        var inputs = new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None);
+        AirportMapValidationResult validation = AirportMapValidation.Run(target.Document, target.LayoutId, target.Airport, inputs);
+        MovementAreaClassification? classification = validation.Layout is { } layout
+            ? MovementAreaClassification.Build(layout, AirportSidecarCatalog.Empty)
+            : null;
+        return new AirportEditorValidationOutcome(validation, classification);
+    }
+
+    [Fact]
+    public async Task ASecondEditWithinTheDebounce_CancelsTheFirstRunsWait()
+    {
+        var seams = new ValidationSeams();
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+
+        vm.AddFeature("taxiway", Line);
+        vm.AddFeature("runway", Line);
+
+        Assert.Equal(2, seams.Gates.Count);
+        Assert.True(seams.Gates[0].Token.IsCancellationRequested);
+        Assert.False(seams.Gates[1].Token.IsCancellationRequested);
+
+        seams.Gates[1].Elapse();
+        await vm.ValidationLoad;
+
+        Assert.Equal(2, seams.Runs.Count);
+        Assert.Same(seams.Result, vm.Validation);
+    }
+
+    [Fact]
+    public async Task ACancelledRun_PublishesNothing()
+    {
+        var seams = new ValidationSeams();
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        AirportMapDocument opened = vm.Document!;
+        var held = new TaskCompletionSource<AirportEditorValidationOutcome>();
+        seams.Answer = (_, _) => held.Task;
+
+        vm.AddFeature("taxiway", Line);
+        seams.Gates[0].Elapse();
+        Task inFlight = vm.ValidationLoad;
+        Assert.Equal(2, seams.Runs.Count);
+
+        vm.AddFeature("runway", Line);
+        held.SetResult(new AirportEditorValidationOutcome(new AirportMapValidationResult(null, []), null));
+        await inFlight;
+
+        Assert.Same(seams.Result, vm.Validation);
+        Assert.Same(opened, vm.ValidatedDocument);
+        Assert.Equal(2, seams.Gates.Count);
+    }
+
+    [Fact]
+    public async Task ADisposedViewModel_PublishesNothing()
+    {
+        var seams = new ValidationSeams();
+        AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        var held = new TaskCompletionSource<AirportEditorValidationOutcome>();
+        seams.Answer = (_, _) => held.Task;
+        vm.AddFeature("taxiway", Line);
+        seams.Gates[0].Elapse();
+        var published = new List<string?>();
+        vm.PropertyChanged += (_, args) => published.Add(args.PropertyName);
+
+        vm.Dispose();
+        held.SetResult(new AirportEditorValidationOutcome(new AirportMapValidationResult(null, []), null));
+
+        Assert.Same(seams.Result, vm.Validation);
+        Assert.DoesNotContain(nameof(AirportEditorViewModel.Validation), published);
+        Assert.DoesNotContain(nameof(AirportEditorViewModel.ValidatedDocument), published);
+    }
+
+    [Fact]
+    public async Task AValidationThatThrows_IsPublishedAsAnIssue_AndTheOpenReturns()
+    {
+        var seams = new ValidationSeams
+        {
+            Answer = (_, _) => Task.FromException<AirportEditorValidationOutcome>(new InvalidOperationException("boom")),
+        };
+        using AirportEditorViewModel vm = EditorWith(seams);
+
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+
+        AirportMapValidationResult result = vm.Validation!;
+        Assert.Null(result.Layout);
+        AirportMapIssue issue = Assert.Single(result.Issues);
+        Assert.Equal("validation-failure", issue.Code);
+        Assert.Contains("boom", issue.Message, StringComparison.Ordinal);
+    }
+
+    private AirportEditorViewModel EditorWith(ValidationSeams seams) =>
+        new(_folder.Loader(), new FakeAirportEditorPrompts(), NoAirportImagery.Instance, null)
+        {
+            ValidationDelay = seams.Delay,
+            ValidationWork = seams.Work,
+        };
+
     private Task<AirportEditorViewModel> OpenOakAsync() => OpenOakAsync(new FakeAirportEditorPrompts());
 
     private async Task<AirportEditorViewModel> OpenOakAsync(FakeAirportEditorPrompts prompts)
@@ -1199,6 +1350,85 @@ public sealed class AirportEditorViewModelTests : IDisposable
 
     private static int FirstOfType(AirportMapDocument document, string type) =>
         document.Features.Select((f, i) => (f, i)).First(x => x.f.FeatureType == type).i;
+}
+
+/// <summary>
+/// Drives an <see cref="AirportEditorViewModel"/>'s validation runner: the debounce elapses only when the test says, so no
+/// test sleeps, and every run is recorded with its token so a test can see that a newer edit cancelled an older run.
+/// </summary>
+internal sealed class ValidationSeams
+{
+    private readonly Lock _lock = new();
+    private readonly List<ValidationGate> _gates = [];
+    private readonly List<AirportEditorValidationTarget> _runs = [];
+
+    /// <summary>Gets the result every run answers with unless <see cref="Answer"/> says otherwise.</summary>
+    public AirportMapValidationResult Result { get; } = new(null, []);
+
+    /// <summary>Gets or sets what a run answers with; null for <see cref="Result"/>, at once.</summary>
+    public Func<AirportEditorValidationTarget, CancellationToken, Task<AirportEditorValidationOutcome>>? Answer { get; set; }
+
+    public IReadOnlyList<ValidationGate> Gates
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _gates];
+            }
+        }
+    }
+
+    public IReadOnlyList<AirportEditorValidationTarget> Runs
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _runs];
+            }
+        }
+    }
+
+    public Task Delay(TimeSpan delay, CancellationToken ct)
+    {
+        _ = delay; // The fake ignores the interval: each call waits on a gate the test opens.
+        var gate = new ValidationGate(ct);
+        lock (_lock)
+        {
+            _gates.Add(gate);
+        }
+
+        return gate.Task;
+    }
+
+    public Task<AirportEditorValidationOutcome> Work(AirportEditorValidationTarget target, CancellationToken ct)
+    {
+        lock (_lock)
+        {
+            _runs.Add(target);
+        }
+
+        return Answer?.Invoke(target, ct) ?? Task.FromResult(new AirportEditorValidationOutcome(Result, null));
+    }
+}
+
+/// <summary>One debounce wait: elapsing lets its run go on, and cancelling it reports the cancellation its token carries.</summary>
+internal sealed class ValidationGate
+{
+    private readonly TaskCompletionSource _elapsed = new();
+
+    public ValidationGate(CancellationToken token)
+    {
+        Token = token;
+        token.Register(() => _elapsed.TrySetCanceled(token));
+    }
+
+    public CancellationToken Token { get; }
+
+    public Task Task => _elapsed.Task;
+
+    public void Elapse() => _elapsed.TrySetResult();
 }
 
 /// <summary>Answers the Airport Editor's prompts with fixed values; null is a cancel.</summary>

@@ -10,6 +10,8 @@ using Yaat.Client.Services;
 using Yaat.Client.Views.Authoring;
 using Yaat.Sim;
 using Yaat.Sim.Authoring.AirportMap;
+using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.ViewModels.Authoring;
 
@@ -30,6 +32,15 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     // MapFeature.MinLineVertices, which is internal to Yaat.Sim: a line keeps at least two positions.
     private const int MinLineVertices = 2;
 
+    // How long a run of edits settles before the map is validated again; an open is validated at once.
+    private const int ValidationDebounceMilliseconds = 300;
+
+    // The layout id a map with no airport of its own is parsed under.
+    private const string MapLayoutId = "map";
+
+    // The issue code a validation run that threw is published under.
+    private const string ValidationFailureCode = "validation-failure";
+
     private readonly AirportMapSourceLoader _loader;
     private readonly IAirportEditorPrompts _prompts;
     private readonly IAirportImagerySource _imagery;
@@ -39,7 +50,14 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     private string? _mapFilePath;
     private CancellationTokenSource? _openCts;
     private CancellationTokenSource? _imageryCts;
+    private CancellationTokenSource? _validationCts;
     private string? _imageryArtccId;
+    private AirportMapValidationResult? _validation;
+    private AirportMapDocument? _validatedDocument;
+
+    // True while an open sets the map, so the set starts no debounced validation of its own: the open starts one once the
+    // map's airport is known, and waits for it.
+    private bool _openingDocument;
     private bool _disposed;
 
     /// <summary>Initializes a new instance of the <see cref="AirportEditorViewModel"/> class.</summary>
@@ -102,6 +120,33 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     /// that asks (the UI thread). Test seam.
     /// </summary>
     internal Action<Action>? ProgressPost { get; init; }
+
+    /// <summary>Gets the latest validation run, completed once its result is published or dropped. Test seam.</summary>
+    internal Task ValidationLoad { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// Gets how the debounce waits for the run of edits to settle, or null for <see cref="Task.Delay(TimeSpan, CancellationToken)"/>.
+    /// Test seam.
+    /// </summary>
+    internal Func<TimeSpan, CancellationToken, Task>? ValidationDelay { get; init; }
+
+    /// <summary>
+    /// Gets how the document is parsed and classified off the UI thread, or null for <see cref="ParseOffThread"/>. Test seam.
+    /// </summary>
+    internal Func<AirportEditorValidationTarget, CancellationToken, Task<AirportEditorValidationOutcome>>? ValidationWork { get; init; }
+
+    /// <summary>
+    /// Gets the latest validation of the map: the layout, the issues and the stands no taxiway reaches, as the editor's
+    /// background run found them. It stays published while a newer document's run is pending; <see cref="ValidatedDocument"/>
+    /// names the document it was built from.
+    /// </summary>
+    public AirportMapValidationResult? Validation => _validation;
+
+    /// <summary>
+    /// Gets the document <see cref="Validation"/> and the movement-area verdicts were built from, or null before the first
+    /// result: it stays the earlier document while a newer one's run is pending.
+    /// </summary>
+    public AirportMapDocument? ValidatedDocument => _validatedDocument;
 
     /// <summary>The open map, or null before the first successful open: one immutable value, replaced whole.</summary>
     [ObservableProperty]
@@ -468,6 +513,8 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         _openCts = null;
         _imageryCts?.Cancel();
         _imageryCts = null;
+        _validationCts?.Cancel();
+        _validationCts = null;
     }
 
     partial void OnDocumentChanged(AirportMapDocument? value)
@@ -476,6 +523,10 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         RefreshMarks();
         RefreshAreaTint();
         RefreshEditState();
+        if (!_openingDocument)
+        {
+            StartValidation(debounce: true);
+        }
     }
 
     // The undo and redo state follows the stack, and Delete follows the selection and the map.
@@ -872,9 +923,17 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
             Interlocked.CompareExchange(ref _openCts, null, cts);
         }
 
-        if (!cts.IsCancellationRequested)
+        if (cts.IsCancellationRequested)
         {
-            Apply(outcome);
+            return;
+        }
+
+        Apply(outcome);
+        if (outcome is AirportMapOpenOutcome.Opened)
+        {
+            // The opened map is validated at once, so its graph and classification are there when the open returns.
+            StartValidation(debounce: false);
+            await ValidationLoad;
         }
     }
 
@@ -890,7 +949,16 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
             _cleanDocument = opened.Document;
             _mapFilePath = opened.FilePath;
             ForgetMarks();
-            Document = opened.Document;
+            _openingDocument = true;
+            try
+            {
+                Document = opened.Document;
+            }
+            finally
+            {
+                _openingDocument = false;
+            }
+
             RefreshEditState();
             SourceLabel = opened.SourceLabel;
             SetImageryTarget(opened);
@@ -904,6 +972,151 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
             FitRequested?.Invoke(this, EventArgs.Empty);
         }
     }
+
+    // An open starts the map's validation at once; an edit waits for the run of edits to settle. Either way the run in flight
+    // is cancelled and its result dropped. The last result stays published meanwhile, cleared only by an open.
+    private void StartValidation(bool debounce)
+    {
+        _validationCts?.Cancel();
+        _validationCts = null;
+        if ((_disposed) || (Document is not { } document))
+        {
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _validationCts = cts;
+        string? airport = AirportId;
+        string layoutId = string.IsNullOrWhiteSpace(airport) ? MapLayoutId : airport.ToLowerInvariant();
+        var target = new AirportEditorValidationTarget(document, layoutId, airport);
+        ValidationLoad = RunValidationAsync(target, cts, debounce);
+    }
+
+    private async Task RunValidationAsync(AirportEditorValidationTarget target, CancellationTokenSource cts, bool debounce)
+    {
+        if ((debounce) && (!await WaitsForTheRunOfEditsAsync(cts)))
+        {
+            return;
+        }
+
+        AirportEditorValidationOutcome outcome;
+        try
+        {
+            outcome = await (ValidationWork ?? ParseOffThread)(target, cts.Token);
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            outcome = FailedOutcome(target, ex);
+        }
+        finally
+        {
+            // Not disposed: a later Cancel on a disposed source would throw.
+            Interlocked.CompareExchange(ref _validationCts, null, cts);
+        }
+
+        if (!IsCurrent(target, cts))
+        {
+            return;
+        }
+
+        PublishSafely(target, outcome);
+    }
+
+    // Whether the run's result is the one to publish: not cancelled, the editor alive, and its document still the open one.
+    private bool IsCurrent(AirportEditorValidationTarget target, CancellationTokenSource cts) =>
+        (!cts.IsCancellationRequested) && (!_disposed) && (ReferenceEquals(Document, target.Document));
+
+    // A run started by an edit is never awaited: a throw out of the panels a result refreshes would vanish, so it is logged.
+    private void PublishSafely(AirportEditorValidationTarget target, AirportEditorValidationOutcome outcome)
+    {
+        try
+        {
+            Publish(target, outcome);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (Log.IsEnabled(LogLevel.Error))
+            {
+                Log.LogError(ex, "Publishing {Airport}'s editor validation failed", target.LayoutId);
+            }
+        }
+    }
+
+    // Live validation runs after every edit: a failure over user-edited input is reported as an issue, never thrown.
+    private static AirportEditorValidationOutcome FailedOutcome(AirportEditorValidationTarget target, Exception ex)
+    {
+        if (Log.IsEnabled(LogLevel.Warning))
+        {
+            Log.LogWarning(ex, "Validating {Airport} for the editor failed", target.LayoutId);
+        }
+
+        return new AirportEditorValidationOutcome(FailedValidation(ex), null);
+    }
+
+    // The result, the layout and the verdicts it carries, and the panels that read them: the previous result serves an edit
+    // until the new one lands, so no reader sees a map without a layout.
+    private void Publish(AirportEditorValidationTarget target, AirportEditorValidationOutcome outcome)
+    {
+        _validatedDocument = target.Document;
+        _classifiedLayout = outcome.Validation.Layout;
+        _classification = outcome.Classification;
+        _validation = outcome.Validation;
+        OnPropertyChanged(nameof(ValidatedDocument));
+        OnPropertyChanged(nameof(Validation));
+        RefreshMarks();
+        RefreshAreaTint();
+        RebuildMarkPanel();
+        RebuildGateAreaPanel();
+    }
+
+    // True once the run of edits settled; false when a newer document change cancelled this run's wait.
+    private async Task<bool> WaitsForTheRunOfEditsAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            await (ValidationDelay ?? Task.Delay)(TimeSpan.FromMilliseconds(ValidationDebounceMilliseconds), cts.Token);
+            return true;
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    // A newly opened map starts with no result of the last one's: the graph, the verdicts and the issues go together, and
+    // nothing of an edit clears them.
+    private void ClearValidation()
+    {
+        _validatedDocument = null;
+        _classifiedLayout = null;
+        _classification = null;
+        _validation = null;
+        OnPropertyChanged(nameof(ValidatedDocument));
+        OnPropertyChanged(nameof(Validation));
+    }
+
+    // The shared parse: one validation of the document, and the movement-area verdicts built from the layout it produced.
+    private static Task<AirportEditorValidationOutcome> ParseOffThread(AirportEditorValidationTarget target, CancellationToken ct) =>
+        Task.Run(() => Parse(target), ct);
+
+    private static AirportEditorValidationOutcome Parse(AirportEditorValidationTarget target)
+    {
+        string key = target.Airport ?? MapLayoutId;
+        AirportSidecarCatalog sidecars = NavigationDatabase.InstanceOrNull?.AirportSidecars ?? AirportSidecarCatalog.Empty;
+        var inputs = new LayoutInputs(sidecars.GetStandLeadIns(key), null, sidecars.GetSpotEdges(key), sidecars.GetCornerFillets(key));
+        AirportMapValidationResult validation = AirportMapValidation.Run(target.Document, target.LayoutId, target.Airport, inputs);
+        MovementAreaClassification? classification = validation.Layout is { } layout
+            ? MovementAreaClassification.Build(layout, AirportSidecarCatalog.Empty)
+            : null;
+        return new AirportEditorValidationOutcome(validation, classification);
+    }
+
+    private static AirportMapValidationResult FailedValidation(Exception ex) =>
+        new(null, [new AirportMapIssue(ValidationFailureCode, $"the map could not be validated: {ex.Message}", null)]);
 
     // The new map's airport and ARTCC; the last map's image is another airport's, so it goes (not disposed: a render
     // snapshot may still hold it) and the new one is asked for.
@@ -993,6 +1206,17 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         public void Report(TowerCabDownloadProgress value) => post(() => handler(value));
     }
 }
+
+/// <summary>What one Airport Editor validation run is of.</summary>
+/// <param name="Document">The document to parse.</param>
+/// <param name="LayoutId">The layout id the parser builds the map under: the airport's lower-case id, or <c>map</c>.</param>
+/// <param name="Airport">The airport the run was started for, as the classification cache keys it, or null for none.</param>
+internal sealed record AirportEditorValidationTarget(AirportMapDocument Document, string LayoutId, string? Airport);
+
+/// <summary>One validation run's outcome: the map's validation, and the movement-area verdicts built from its layout.</summary>
+/// <param name="Validation">The validation result.</param>
+/// <param name="Classification">The movement-area verdicts, or null when the map did not parse.</param>
+internal sealed record AirportEditorValidationOutcome(AirportMapValidationResult Validation, MovementAreaClassification? Classification);
 
 /// <summary>What vNAS answered for an Airport Editor map's tower-cab image.</summary>
 public enum AirportEditorVnasAnswer
