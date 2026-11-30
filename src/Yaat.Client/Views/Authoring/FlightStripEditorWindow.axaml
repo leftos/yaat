@@ -170,7 +170,7 @@
               >
                 <vs:FlightStripControl x:Name="StripControl" DataContext="{Binding Strip}" IsAuthoring="True" />
               </Border>
-              <!-- No flight plan and no DA preset: the engine prints no strip, so none is drawn. -->
+              <!-- No flight plan and no DA, FP or VP preset: the engine prints no strip, so none is drawn. -->
               <!-- The size of the strip host above (the strip's 535 x 74 grid, its border and margin, the host's padding). -->
               <Grid x:Name="NoStripBox" HorizontalAlignment="Left" Width="547" Height="85" IsVisible="{Binding DrawsNoStrip}">
                 <Rectangle Stroke="#6A6A6A" StrokeThickness="1" StrokeDashArray="4,3" />
@@ -273,7 +273,7 @@
             <DataTemplate x:DataType="vm:FlightStripStepRowViewModel">
               <Border Classes="step" Classes.locked="{Binding IsLocked}" Classes.now="{Binding IsAtViewTime}" Padding="4,2">
                 <StackPanel>
-                  <Grid ColumnDefinitions="110,150,150,*,Auto,Auto">
+                  <Grid ColumnDefinitions="90,110,130,*,Auto,Auto" RowDefinitions="Auto,Auto">
                     <TextBox
                       Classes="time"
                       Width="70"
@@ -287,9 +287,10 @@
                       Classes="lbl"
                       Text="{Binding TimeText}"
                       IsVisible="{Binding IsLocked}"
+                      TextTrimming="CharacterEllipsis"
                       ToolTip.Tip="When the other preset fires this command, after spawn"
                     />
-                    <TextBlock x:Name="StepKindText" Grid.Column="1" Classes="lbl" Text="{Binding KindText}" />
+                    <TextBlock x:Name="StepKindText" Grid.Column="1" Classes="lbl" Text="{Binding KindText}" TextTrimming="CharacterEllipsis" />
                     <TextBlock
                       x:Name="StepConditionText"
                       Grid.Column="2"
@@ -315,8 +316,11 @@
                     />
                     <Button
                       x:Name="EditPresetLink"
-                      Grid.Column="5"
-                      Margin="4,0,0,0"
+                      Grid.Row="1"
+                      Grid.Column="3"
+                      Grid.ColumnSpan="3"
+                      Margin="0,2,0,0"
+                      HorizontalAlignment="Left"
                       Classes="link"
                       Content="Edit in Preset Commands"
                       Command="{Binding EditInPresetCommandsCommand}"
@@ -353,7 +357,7 @@
               x:Name="MoveSlotBox"
               Width="50"
               Text="{Binding MoveSlotText}"
-              ToolTip.Tip="Slot in the rack, 1 = top. 0 or blank appends at the bottom."
+              ToolTip.Tip="{x:Static vm:FlightStripEditorViewModel.MoveSlotTip}"
             />
             <Button x:Name="AddMoveButton" Content="+ Move" Command="{Binding AddMoveCommand}" />
           </WrapPanel>

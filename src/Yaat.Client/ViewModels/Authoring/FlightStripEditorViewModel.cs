@@ -93,6 +93,8 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         "Blue boxes are the controller annotation boxes (8A, 8B, 10-18): type and press Enter or Tab, Escape cancels. A '?' shows as a check "
         + "mark, and commas or semicolons are removed because they split commands. The beacon, CID and times are filled in by YAAT.";
 
+    public const string MoveSlotTip = "Slot in the rack, 1 = bottom. 0 or blank appends at the top, above the strips already there.";
+
     private const int Nudge = 15;
 
     private static readonly ILogger Log = AppLog.CreateLogger<FlightStripEditorViewModel>();

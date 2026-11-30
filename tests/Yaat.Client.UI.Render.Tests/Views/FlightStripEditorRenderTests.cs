@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia;
@@ -39,6 +40,9 @@ public sealed class FlightStripEditorRenderTests
 
     // The editor window's MinWidth.
     private const double NarrowWidth = 640;
+
+    // A locked row's meaning and source stay readable at the minimum width.
+    private const double MinArgumentsWidth = 160;
 
     public FlightStripEditorRenderTests()
     {
@@ -112,6 +116,7 @@ public sealed class FlightStripEditorRenderTests
             ("P-SUNOL", "AT SUNOL AN 11 Y", 42),
             ("P-OTHER", "HSD OTHER1", 60),
             ("P-OWNED-MOVE", "STRIP OAK/Local 1/1", 90),
+            ("P-DEL", "STRIPD STRIP_OTHER1", 120),
         ];
 
         Render(
@@ -128,8 +133,16 @@ public sealed class FlightStripEditorRenderTests
                 [
                     .. window.FindControl<ItemsControl>("StepList")!.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("step")),
                 ];
-                Assert.Equal(5, rows.Count);
+                Assert.Equal(6, rows.Count);
                 Assert.All(rows, row => AssertArgumentsLeftOfShow(window, row));
+                Assert.All(rows, row => AssertKindAndTimeFit(row));
+                List<Border> locked = [.. rows.Where(row => row.Classes.Contains("locked"))];
+                Assert.Equal(4, locked.Count);
+                List<string> widths = [.. locked.Select(row => ArgumentsOf(row).Bounds.Width.ToString(CultureInfo.InvariantCulture))];
+                Assert.True(
+                    locked.All(row => ArgumentsOf(row).Bounds.Width >= MinArgumentsWidth),
+                    $"Locked rows' arguments measure {string.Join(", ", widths)} wide, under the {MinArgumentsWidth} a locked row needs to read."
+                );
             },
             NarrowWidth
         );
@@ -177,12 +190,28 @@ public sealed class FlightStripEditorRenderTests
     // A row's arguments end left of its Show button, so a long one trims instead of drawing over it.
     private static void AssertArgumentsLeftOfShow(Window window, Border row)
     {
-        TextBlock arguments = row.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "StepArgumentsText");
+        TextBlock arguments = ArgumentsOf(row);
         Button show = row.GetVisualDescendants().OfType<Button>().Single(b => (b.Content as string) == "Show");
         AssertTextFits(arguments);
         double right = WindowBounds(window, arguments).Right;
         double showLeft = WindowBounds(window, show).Left;
         Assert.True(right <= showLeft, $"The arguments end at {right}, past Show at {showLeft}");
+    }
+
+    private static TextBlock ArgumentsOf(Border row) => row.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "StepArgumentsText");
+
+    // A row's kind and a locked row's time fit their columns: a longer one trims rather than drawing over the next column.
+    private static void AssertKindAndTimeFit(Border row)
+    {
+        List<TextBlock> texts =
+        [
+            .. row.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && (t.Name is "StepKindText" or "LockedTimeText")),
+        ];
+        string widths = string.Join(", ", texts.Select(t => $"{t.Text} {t.TextLayout.WidthIncludingTrailingWhitespace} wide in {t.Bounds.Width}"));
+        Assert.True(
+            texts.TrueForAll(t => t.TextLayout.WidthIncludingTrailingWhitespace <= t.Bounds.Width),
+            $"A row's kind and time must fit: {widths}"
+        );
     }
 
     // A control that lies across the window's client width; the window scrolls only up and down.

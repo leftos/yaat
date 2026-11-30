@@ -528,6 +528,13 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
         Assert.Contains("1 = bottom", FlightStripEditorViewModel.HalfSlotTip, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void MoveSlotTip_SaysSlotOneIsTheBottom_AndBlankAppendsAtTheTop()
+    {
+        Assert.Contains("1 = bottom", FlightStripEditorViewModel.MoveSlotTip, StringComparison.Ordinal);
+        Assert.Contains("0 or blank appends at the top", FlightStripEditorViewModel.MoveSlotTip, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("-1")]
     [InlineData("x")]
