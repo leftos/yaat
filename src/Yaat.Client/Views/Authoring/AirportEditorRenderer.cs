@@ -150,6 +150,14 @@ public sealed record AirportEditorBounds(double MinLat, double MaxLat, double Mi
     }
 }
 
+/// <summary>One row of the map's area legend.</summary>
+/// <param name="Label">The area's label ("{area}" or "{area} (in {file})"), or "and {n} more".</param>
+/// <param name="ColourIndex">
+/// The area's place in <see cref="AirportEditorRenderer.AreaColours"/>, cycling past its length; null on the overflow row,
+/// which has no area and so no swatch.
+/// </param>
+public sealed record AirportEditorAreaLegendRow(string Label, int? ColourIndex);
+
 /// <summary>
 /// What the render thread draws one Airport Editor frame from: the scene, the mode shown in the HUD, the selection,
 /// what the pointer is over, and the tower-cab image drawn under it all.
@@ -202,6 +210,21 @@ public sealed record AirportEditorRenderSnapshot(
 
     /// <summary>No marked taxiways.</summary>
     internal static IReadOnlyDictionary<string, MovementAreaMark> NoMarks { get; } = new Dictionary<string, MovementAreaMark>();
+
+    /// <summary>
+    /// Gets the stands the gate areas cover, each with the place of its area's colour in the palette; a stand in no area is
+    /// drawn as the plain parking dot.
+    /// </summary>
+    public IReadOnlyDictionary<string, int> AreaStands { get; init; } = NoAreaStands;
+
+    /// <summary>Gets the area legend, drawn under the movement-area legend; empty when the airport has no area.</summary>
+    public IReadOnlyList<AirportEditorAreaLegendRow> AreaLegend { get; init; } = NoAreaLegend;
+
+    /// <summary>No stand in an area.</summary>
+    internal static IReadOnlyDictionary<string, int> NoAreaStands { get; } = new Dictionary<string, int>();
+
+    /// <summary>No area to list.</summary>
+    internal static IReadOnlyList<AirportEditorAreaLegendRow> NoAreaLegend { get; } = [];
 }
 
 /// <summary>A taxiway or runway drawing in progress, as one frame draws it.</summary>
@@ -219,7 +242,11 @@ public sealed record AirportEditorDrawGhost(ImmutableArray<MapPosition> Vertices
 /// </summary>
 public sealed class AirportEditorRenderer : IDisposable
 {
-    private const float PointRadius = 2.6f;
+    internal const float PointRadius = 2.6f;
+
+    // A stand in a gate area is drawn one pixel larger than the plain parking dot.
+    internal const float AreaPointRadius = PointRadius + 1f;
+
     private const float HudInset = 8f;
     private const float HudLineGap = 4f;
     private const float SelectedLineExtraWidth = 3f;
@@ -235,6 +262,10 @@ public sealed class AirportEditorRenderer : IDisposable
     private const float LegendHeight = 62f;
     private const float LegendRowStep = 16f;
 
+    // The area legend's gap under the marks' legend, and the room its box keeps below its last row.
+    private const float AreaLegendGap = 6f;
+    private const float AreaLegendPad = 14f;
+
     /// <summary>The snap crosshair's colour, magenta.</summary>
     internal static readonly SKColor SnapColour = SKColor.Parse("#FF00FF");
 
@@ -245,6 +276,22 @@ public sealed class AirportEditorRenderer : IDisposable
 
     /// <summary>A taxiway marked non-movement: violet.</summary>
     internal static readonly SKColor NonMovementMarkColour = SKColor.Parse("#b48cff");
+
+    /// <summary>The dot of a parking stand in no gate area.</summary>
+    internal static readonly SKColor ParkingDotColour = new(60, 180, 80);
+
+    /// <summary>
+    /// The gate areas' colours in area order, cycling past the last: cornflower, teal, khaki, white, orange, lilac.
+    /// </summary>
+    internal static readonly SKColor[] AreaColours =
+    [
+        SKColor.Parse("#6f9dff"),
+        SKColor.Parse("#2ed3c0"),
+        SKColor.Parse("#e3d37a"),
+        SKColor.Parse("#e8e8e8"),
+        SKColor.Parse("#f0a050"),
+        SKColor.Parse("#c8a0f0"),
+    ];
 
     private readonly SKPaint _movementMarkPaint = LinePaint(MovementMarkColour, 1.4f);
     private readonly SKPaint _nonMovementMarkPaint = LinePaint(NonMovementMarkColour, 1.4f);
@@ -270,7 +317,10 @@ public sealed class AirportEditorRenderer : IDisposable
 
     private readonly SKPaint _runwayPaint = LinePaint(SKColor.Parse("#5fd0ff"), 2f);
     private readonly SKPaint _taxiwayPaint = LinePaint(SKColor.Parse("#ffc83c"), 1.4f);
-    private readonly SKPaint _parkingPaint = FillPaint(new SKColor(60, 180, 80));
+    private readonly SKPaint _parkingPaint = FillPaint(ParkingDotColour);
+
+    // Recoloured before each gate-area dot or legend swatch it draws.
+    private readonly SKPaint _areaPaint = FillPaint(AreaColours[0]);
     private readonly SKPaint _spotPaint = FillPaint(new SKColor(220, 160, 40));
     private readonly SKPaint _taxiwayLabelPaint = FillPaint(SKColors.White);
     private readonly SKPaint _runwayLabelPaint = FillPaint(SKColor.Parse("#9fe4ff"));
@@ -307,9 +357,19 @@ public sealed class AirportEditorRenderer : IDisposable
         DrawMarkedTaxiways(canvas, viewport, shapes, snapshot.TaxiwayMarks);
         foreach (AirportEditorShape shape in shapes)
         {
-            if (!AirportEditorHitTest.IsLine(shape.Kind))
+            if (AirportEditorHitTest.IsLine(shape.Kind))
             {
-                (float x, float y) = viewport.LatLonToScreen(shape.Positions[0].Lat, shape.Positions[0].Lon);
+                continue;
+            }
+
+            (float x, float y) = viewport.LatLonToScreen(shape.Positions[0].Lat, shape.Positions[0].Lon);
+            if (AreaColourOf(snapshot, shape) is { } colour)
+            {
+                _areaPaint.Color = colour;
+                canvas.DrawCircle(x, y, AreaPointRadius, _areaPaint);
+            }
+            else
+            {
                 canvas.DrawCircle(x, y, PointRadius, NormalPaint(shape.Kind));
             }
         }
@@ -365,6 +425,45 @@ public sealed class AirportEditorRenderer : IDisposable
         }
 
         DrawMarkLegend(canvas, viewport, snapshot.TaxiwayMarks);
+        DrawAreaLegend(canvas, viewport, snapshot.AreaLegend, snapshot.TaxiwayMarks.Count > 0);
+    }
+
+    // Under the marks' legend (or at the top when none is drawn): a dot in each area's colour and the area's label, then
+    // the count of the areas the rows leave out.
+    private void DrawAreaLegend(SKCanvas canvas, MapViewport viewport, IReadOnlyList<AirportEditorAreaLegendRow> rows, bool belowMarks)
+    {
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        float left = viewport.PixelWidth - HudInset - LegendWidth;
+        float top = HudInset + (belowMarks ? LegendHeight + AreaLegendGap : 0f);
+        var box = SKRect.Create(left, top, LegendWidth, (rows.Count * LegendRowStep) + AreaLegendPad);
+        canvas.DrawRoundRect(box, 3f, 3f, _legendFillPaint);
+        canvas.DrawRoundRect(box, 3f, 3f, _legendEdgePaint);
+        for (int i = 0; i < rows.Count; i++)
+        {
+            float y = top + ((i + 1) * LegendRowStep);
+            if (rows[i].ColourIndex is int index)
+            {
+                _areaPaint.Color = AreaColours[index % AreaColours.Length];
+                canvas.DrawCircle(left + 22f, y, AreaPointRadius, _areaPaint);
+            }
+
+            canvas.DrawText(rows[i].Label, left + 42f, y + 3.5f, SKTextAlign.Left, _legendFont, _hudPaint);
+        }
+    }
+
+    // The colour of the gate area whose stand this is, or null for a stand in no area (and for a spot or a helipad).
+    private static SKColor? AreaColourOf(AirportEditorRenderSnapshot snapshot, AirportEditorShape shape)
+    {
+        if ((shape.Kind != AirportEditorFeatureKind.Parking) || (shape.Label is not { } label))
+        {
+            return null;
+        }
+
+        return snapshot.AreaStands.TryGetValue(label.Trim(), out int index) ? AreaColours[index % AreaColours.Length] : null;
     }
 
     // Each marked taxiway again over its amber line, in its mark's colour.
@@ -427,6 +526,7 @@ public sealed class AirportEditorRenderer : IDisposable
         _runwayPaint.Dispose();
         _taxiwayPaint.Dispose();
         _parkingPaint.Dispose();
+        _areaPaint.Dispose();
         _spotPaint.Dispose();
         _taxiwayLabelPaint.Dispose();
         _runwayLabelPaint.Dispose();

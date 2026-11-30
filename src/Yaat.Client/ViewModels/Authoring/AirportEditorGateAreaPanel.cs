@@ -310,6 +310,9 @@ public sealed partial class AirportEditorGateAreaPanel : ObservableObject
     /// <summary>Gets the overlap and no-match warnings, one per line, or null when none applies.</summary>
     public string? WarningsText => Lines(_view.Shown?.Warnings);
 
+    /// <summary>Reloads what the section shows for the selected stand, keeping the area it shows.</summary>
+    public void Refresh() => Load();
+
     partial void OnAirlineTextChanged(string value) => OnPropertyChanged(nameof(AirlineSuggestions));
 
     [RelayCommand]
@@ -464,6 +467,17 @@ public static class AirportEditorGateAreaText
     /// <param name="label">The area's drop-down label.</param>
     /// <returns>"{stand} is in {label}, which Write sidecar does not write.".</returns>
     public static string InReadOnlyArea(string stand, string label) => $"{stand} is in {label}, which Write sidecar does not write.";
+
+    /// <summary>The status line when the shown area is in another of the airport's files, which Write sidecar does not write.</summary>
+    /// <param name="area">The area.</param>
+    /// <param name="file">The file holding it.</param>
+    /// <returns>"{area} is in {file}, which Write sidecar does not write; edit it there.".</returns>
+    public static string OtherFileArea(string area, string file) => $"{area} is in {file}, which Write sidecar does not write; edit it there.";
+
+    /// <summary>The area legend's last row when the airport has more areas than the legend lists.</summary>
+    /// <param name="count">How many areas the legend does not list.</param>
+    /// <returns>"and {count} more".</returns>
+    public static string MoreAreas(int count) => $"and {count} more";
 
     /// <summary>The status line when a carried new area is renamed because the new baseline already has its name.</summary>
     /// <param name="old">The area's name.</param>

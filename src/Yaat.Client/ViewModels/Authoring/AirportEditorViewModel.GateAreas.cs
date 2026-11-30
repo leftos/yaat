@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Views.Authoring;
 using Yaat.Sim.Authoring.Gates;
@@ -16,6 +17,11 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// </remarks>
 public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
 {
+    // How many areas the map's legend lists before it counts the rest on one row.
+    private const int AreaLegendRowLimit = 10;
+
+    private static readonly IReadOnlyDictionary<string, int> NoAreaStands = new Dictionary<string, int>();
+
     private readonly List<AreaDraft> _areaDrafts = [];
     private SidecarParkingAreas _areaBaseline = NoAreas();
     private IReadOnlyList<string>? _airlineLabels;
@@ -32,6 +38,21 @@ public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
                 .OrderBy(d => d.Deleted ? 0 : 1)
                 .Select(d => new ParkingAreaEdit(d.Source?.Area ?? d.State.Name, d.State)),
         ];
+
+    /// <summary>
+    /// Gets the map's tint: each stand the areas cover and the place of its area's colour in the palette, in the order the
+    /// sim matches areas (a stand two areas cover takes the first one's).
+    /// </summary>
+    public IReadOnlyDictionary<string, int> AreaStands { get; private set; } = NoAreaStands;
+
+    /// <summary>
+    /// Gets the map's area legend: the written file's areas in file order, then the other files', capped at
+    /// <see cref="AreaLegendRowLimit"/> rows and then "and {n} more"; empty when the airport has no area.
+    /// </summary>
+    public IReadOnlyList<AirportEditorAreaLegendRow> AreaLegend { get; private set; } = [];
+
+    /// <summary>Gets the drop-down label of the area the Gate area section shows, or null when it shows none.</summary>
+    public string? ShownArea => GateAreaPanel?.ShownLabel;
 
     /// <inheritdoc/>
     public IReadOnlyList<string> AirlineLabels
@@ -188,6 +209,49 @@ public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
         return (name, null);
     }
 
+    /// <summary>
+    /// Ctrl+click on a stand of the map: adds it to the area the Gate area section shows, or takes it out; a refusal goes to
+    /// the status line. The selection does not move.
+    /// </summary>
+    /// <param name="featureIndex">The stand's index in the map's features.</param>
+    public void ToggleStandInShownArea(int featureIndex)
+    {
+        if ((Document is not { } document) || (featureIndex < 0) || (featureIndex >= document.Features.Count))
+        {
+            return;
+        }
+
+        if (AirportEditorScene.NameOf(document.Features[featureIndex]) is not { } raw)
+        {
+            return;
+        }
+
+        EnsureBaseline();
+        List<AreaEntry> entries = AreaEntries();
+        string? label = GateAreaPanel?.ShownLabel;
+        int shown = label is null ? -1 : entries.FindIndex(e => string.Equals(e.Label, label, StringComparison.Ordinal));
+        if (shown < 0)
+        {
+            return;
+        }
+
+        string stand = raw.Trim();
+        AreaEntry entry = entries[shown];
+        if (entry.Draft is not { } draft)
+        {
+            StatusText = AirportEditorGateAreaText.OtherFileArea(entry.Area.Area, entry.Area.File ?? "");
+            return;
+        }
+
+        if (EditStand(draft.State.Name, stand, !Covers(entry, stand, GateLayout())) is { } refusal)
+        {
+            StatusText = refusal;
+            return;
+        }
+
+        GateAreaPanel?.Refresh();
+    }
+
     private static SidecarParkingAreas NoAreas() => new(null, [], [], new HashSet<string>(StringComparer.OrdinalIgnoreCase), FromCatalog: true);
 
     private static ParkingAreaState StateOf(SidecarParkingArea area) => new(area.Area, area.Stands, area.Airlines, area.MaxAdg);
@@ -204,8 +268,25 @@ public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
             panel = new AirportEditorGateAreaPanel(this, raw.Trim());
         }
 
+        if (GateAreaPanel is { } previous)
+        {
+            previous.PropertyChanged -= OnGateAreaPanelChanged;
+        }
+
         GateAreaPanel = panel;
+        panel?.PropertyChanged += OnGateAreaPanelChanged;
+
         OnPropertyChanged(nameof(GateAreaPanel));
+        OnPropertyChanged(nameof(ShownArea));
+    }
+
+    // The area the section shows decides whether a Ctrl+click on a stand toggles it or selects it.
+    private void OnGateAreaPanelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AirportEditorGateAreaPanel.ShownLabel))
+        {
+            OnPropertyChanged(nameof(ShownArea));
+        }
     }
 
     // Reads the areas from the checkout (the app's catalog without one); the edits not yet written are carried onto the
@@ -280,13 +361,62 @@ public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
     {
         _areaDrafts.Clear();
         _areaBaseline = NoAreas();
+        AreaStands = NoAreaStands;
+        AreaLegend = [];
+        OnPropertyChanged(nameof(AreaStands));
+        OnPropertyChanged(nameof(AreaLegend));
     }
 
     private void AreasChanged()
     {
+        RefreshAreaTint();
         OnPropertyChanged(nameof(HasUnwrittenSidecarChanges));
         OnPropertyChanged(nameof(PendingAreaEdits));
         WriteSidecarCommand.NotifyCanExecuteChanged();
+    }
+
+    // The map's tint and legend: the written file's areas first, then the other files'; a stand two areas cover takes the
+    // colour of the first in match order, as the sim ranks it. The edits not yet written are drawn as edited.
+    private void RefreshAreaTint()
+    {
+        List<AreaEntry> entries = AreaEntries();
+        List<AreaEntry> ordered = [.. entries.Where(e => e.Draft is not null), .. entries.Where(e => e.Draft is null)];
+        AirportGroundLayout? layout = ordered.Count > 0 ? GateLayout() : null;
+        var tint = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (AreaEntry entry in entries)
+        {
+            int colour = ordered.FindIndex(e => ReferenceEquals(e, entry));
+            foreach (string stand in CoveredStands(entry, layout))
+            {
+                tint.TryAdd(stand, colour);
+            }
+        }
+
+        List<AirportEditorAreaLegendRow> legend =
+        [
+            .. ordered.Take(AreaLegendRowLimit).Select((entry, index) => new AirportEditorAreaLegendRow(entry.Label, index)),
+        ];
+        if (ordered.Count > AreaLegendRowLimit)
+        {
+            legend.Add(new AirportEditorAreaLegendRow(AirportEditorGateAreaText.MoreAreas(ordered.Count - AreaLegendRowLimit), null));
+        }
+
+        AreaStands = tint;
+        AreaLegend = legend;
+        OnPropertyChanged(nameof(AreaStands));
+        OnPropertyChanged(nameof(AreaLegend));
+    }
+
+    // The names an area covers: its exact stand names, then the stands its patterns cover in the layout.
+    private static List<string> CoveredStands(AreaEntry entry, AirportGroundLayout? layout)
+    {
+        List<string> stands = [.. entry.Alias.Stands.Where(s => !SidecarParkingArea.IsPattern(s)).Select(s => s.Trim())];
+        if (layout is not null)
+        {
+            stands.AddRange(ArrivalExitSide.AllAreaStands(layout, [entry.Alias])[0].Stands.Select(s => s.Name.Trim()));
+        }
+
+        return stands;
     }
 
     private AreaDraft? FindDraft(string area) => _areaDrafts.Find(d => (!d.Deleted) && string.Equals(d.State.Name, area, StringComparison.Ordinal));

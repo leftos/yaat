@@ -1,8 +1,10 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using SkiaSharp;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.Services.Imagery;
@@ -828,6 +830,373 @@ public sealed class AirportEditorGateAreaTests : IDisposable
             "Sidecar changes not written: the movement-area marks and gate areas for KOAK are kept only in this editor.",
             AirportEditorPromptText.UnsavedSidecar("KOAK")
         );
+
+    [AvaloniaFact]
+    public async Task CtrlClick_OnAStandOfNoArea_AddsItToTheAreaShown()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("oak.json", OakAreas));
+        try
+        {
+            AirportEditorCanvas canvas = Fitted(window);
+            AirportEditorGateAreaPanel panel = Select(window, "21");
+            Assert.Equal("Terminal 1", panel.ShownLabel);
+
+            CtrlClick(window, canvas, StandPoint(window, canvas, "1"));
+
+            ParkingAreaEdit edit = Assert.Single(window.ViewModel.PendingAreaEdits);
+            Assert.Equal("Terminal 1", edit.Area);
+            Assert.Equal(["20", "21", "22", "1"], edit.State.Stands);
+            Assert.Equal(FeatureIndex(window, "parking", "21"), window.ViewModel.SelectedFeatureIndex);
+            Assert.Contains(panel.StandChips, c => c.Name == "1");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlClick_OnAStandOfTheAreaShown_TakesItOut()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("oak.json", OakAreas));
+        try
+        {
+            AirportEditorCanvas canvas = Fitted(window);
+            AirportEditorGateAreaPanel panel = Select(window, "21");
+
+            CtrlClick(window, canvas, StandPoint(window, canvas, "21"));
+
+            Assert.Equal(["20", "22"], Assert.Single(window.ViewModel.PendingAreaEdits).State.Stands);
+            Assert.False(panel.ContainsStand);
+            Assert.Null(panel.StandError);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlClick_OnAPatternCoveredStand_IsRefusedOnTheStatusLine()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(SfoPath, ("sfo.json", ShippedSfo()));
+        try
+        {
+            AirportEditorCanvas canvas = Fitted(window);
+            Select(window, "SIG1");
+            string covered = ParkingNames(window).First(n => n.StartsWith("SIG", StringComparison.Ordinal) && (n != "SIG1"));
+
+            CtrlClick(window, canvas, StandPoint(window, canvas, covered));
+
+            Assert.Equal(GateAreaRules.PatternRefusal(covered, "SIG*"), window.ViewModel.StatusText);
+            Assert.Empty(window.ViewModel.PendingAreaEdits);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlClick_WithNoAreaShown_SelectsAsAPlainClick()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("oak.json", OakAreas));
+        try
+        {
+            AirportEditorCanvas canvas = Fitted(window);
+            AirportEditorGateAreaPanel panel = Select(window, "1");
+            Assert.False(panel.HasShownArea);
+
+            CtrlClick(window, canvas, StandPoint(window, canvas, "4"));
+
+            Assert.Equal(FeatureIndex(window, "parking", "4"), window.ViewModel.SelectedFeatureIndex);
+            Assert.Empty(window.ViewModel.PendingAreaEdits);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlClick_OnATaxiway_SelectsAsAPlainClick()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("oak.json", OakAreas));
+        try
+        {
+            AirportEditorCanvas canvas = Fitted(window);
+            Select(window, "21");
+            (Point at, int taxiway) = ATaxiwayVertex(window, canvas);
+
+            CtrlClick(window, canvas, at);
+
+            Assert.Equal(taxiway, window.ViewModel.SelectedFeatureIndex);
+            Assert.Empty(window.ViewModel.PendingAreaEdits);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlClick_OnAStandOfAnotherFilesArea_SetsTheStatusLine()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("a.json", OtherFileAreas), ("oak.json", OakAreas));
+        try
+        {
+            AirportEditorCanvas canvas = Fitted(window);
+            Select(window, "S9");
+
+            CtrlClick(window, canvas, StandPoint(window, canvas, "S8"));
+
+            Assert.Equal(AirportEditorGateAreaText.OtherFileArea("Cargo", OtherFile), window.ViewModel.StatusText);
+            Assert.Empty(window.ViewModel.PendingAreaEdits);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AStandInAnArea_DrawsInTheAreasColour_AsALargerDot_AndAStandInNoAreaKeepsTodaysColour()
+    {
+        (AirportEditorWindow withAreas, _) = await OpenAsync(OakPath, ("oak.json", OakAreas));
+        (AirportEditorWindow withoutAreas, _) = await OpenAsync(OakPath, ("oak.json", NoAreas));
+        try
+        {
+            AirportEditorCanvas tintedCanvas = Fitted(withAreas);
+            AirportEditorCanvas plainCanvas = Fitted(withoutAreas);
+            Assert.Equal(tintedCanvas.Viewport.Zoom, plainCanvas.Viewport.Zoom);
+            Point inArea = StandPoint(withAreas, tintedCanvas, "20");
+            Point inNoArea = StandPoint(withAreas, tintedCanvas, "1");
+
+            using SKBitmap tinted = tintedCanvas.RenderForTesting();
+            using SKBitmap plain = plainCanvas.RenderForTesting();
+
+            int sized = CountNear(tinted, AirportEditorRenderer.AreaColours[0], Box(inArea));
+            int today = CountNear(plain, AirportEditorRenderer.ParkingDotColour, Box(inArea));
+            Assert.True(sized > today, $"a stand in an area covers {sized} px, a stand in no area {today}");
+            Assert.True(CountNear(tinted, AirportEditorRenderer.ParkingDotColour, Box(inNoArea)) > 0);
+            Assert.Equal(0, CountNear(tinted, AirportEditorRenderer.AreaColours[0], Box(inNoArea)));
+        }
+        finally
+        {
+            withAreas.Close();
+            withoutAreas.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TheSeventhAreasColour_CyclesBackToTheFirst()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("oak.json", SevenAreas));
+        try
+        {
+            AirportEditorCanvas canvas = Fitted(window);
+            using SKBitmap frame = canvas.RenderForTesting();
+            int left = frame.Width - 8 - 204;
+
+            Assert.True(CountNear(frame, AirportEditorRenderer.AreaColours[0], Swatch(left, 0)) > 3);
+            Assert.True(CountNear(frame, AirportEditorRenderer.AreaColours[5], Swatch(left, 5)) > 3);
+            Assert.True(CountNear(frame, AirportEditorRenderer.AreaColours[0], Swatch(left, 6)) > 3);
+            Assert.Equal(0, CountNear(frame, AirportEditorRenderer.AreaColours[1], Swatch(left, 6)));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TheAreaLegend_ListsTheWrittenFilesAreasFirst_ThenTheOtherFiles()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("a.json", OtherFileAreas), ("oak.json", OakAreas));
+        try
+        {
+            IReadOnlyList<AirportEditorAreaLegendRow> legend = window.ViewModel.AreaLegend;
+
+            Assert.Equal(
+                ["Terminal 1", "Terminal 2", "Solo", "Remote", GateAreaRules.OtherFileLabel("Cargo", OtherFile)],
+                legend.Select(r => r.Label)
+            );
+            Assert.Equal([0, 1, 2, 3, 4], legend.Select(r => r.ColourIndex!.Value));
+            Assert.Equal(0, window.ViewModel.AreaStands["20"]);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TheAreaLegend_ShowsTenRows_AndThenTheCountOfTheRest()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("oak.json", TwelveAreas));
+        try
+        {
+            IReadOnlyList<AirportEditorAreaLegendRow> legend = window.ViewModel.AreaLegend;
+
+            Assert.Equal(11, legend.Count);
+            Assert.Equal("Area 10", legend[9].Label);
+            Assert.Equal("and 2 more", legend[10].Label);
+            Assert.Null(legend[10].ColourIndex);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TheAreaLegend_IsEmptyWithNoArea()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("oak.json", NoAreas));
+        try
+        {
+            Assert.Empty(window.ViewModel.AreaLegend);
+            Assert.Empty(window.ViewModel.AreaStands);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private const string OtherFile = "src/Yaat.Sim/Data/ARTCCs/ZOA/Airports/a.json";
+
+    private const string NoAreas = """
+        {
+          "airportId": "KOAK"
+        }
+
+        """;
+
+    private const string OtherFileAreas = """
+        {
+          "airportId": "KOAK",
+          "parkingAreas": [ { "area": "Cargo", "stands": ["S9", "S8"] } ]
+        }
+
+        """;
+
+    private const string SevenAreas = """
+        {
+          "airportId": "KOAK",
+          "parkingAreas": [
+            { "area": "Area 1", "stands": ["X1"] },
+            { "area": "Area 2", "stands": ["X2"] },
+            { "area": "Area 3", "stands": ["X3"] },
+            { "area": "Area 4", "stands": ["X4"] },
+            { "area": "Area 5", "stands": ["X5"] },
+            { "area": "Area 6", "stands": ["X6"] },
+            { "area": "Area 7", "stands": ["X7"] }
+          ]
+        }
+
+        """;
+
+    private const string TwelveAreas = """
+        {
+          "airportId": "KOAK",
+          "parkingAreas": [
+            { "area": "Area 1", "stands": ["X1"] },
+            { "area": "Area 2", "stands": ["X2"] },
+            { "area": "Area 3", "stands": ["X3"] },
+            { "area": "Area 4", "stands": ["X4"] },
+            { "area": "Area 5", "stands": ["X5"] },
+            { "area": "Area 6", "stands": ["X6"] },
+            { "area": "Area 7", "stands": ["X7"] },
+            { "area": "Area 8", "stands": ["X8"] },
+            { "area": "Area 9", "stands": ["X9"] },
+            { "area": "Area 10", "stands": ["X10"] },
+            { "area": "Area 11", "stands": ["X11"] },
+            { "area": "Area 12", "stands": ["X12"] }
+          ]
+        }
+
+        """;
+
+    // The canvas, fitted to the map so every feature is on screen at a pixel a click can land on.
+    private static AirportEditorCanvas Fitted(AirportEditorWindow window)
+    {
+        AirportEditorCanvas canvas = window.FindControl<AirportEditorCanvas>("MapCanvas")!;
+        canvas.FitToFeatures();
+        MainWindowHost.Pump();
+        return canvas;
+    }
+
+    private static Point StandPoint(AirportEditorWindow window, AirportEditorCanvas canvas, string stand)
+    {
+        MapPosition at = window.ViewModel.Document!.Features[FeatureIndex(window, "parking", stand)].Coordinates[0];
+        (float x, float y) = canvas.Viewport.LatLonToScreen(at.Lat, at.Lon);
+        return new Point(Math.Round(x), Math.Round(y));
+    }
+
+    // A press and release of the left button with Ctrl held, unmoved, as a Ctrl+click on the map.
+    private static void CtrlClick(AirportEditorWindow window, AirportEditorCanvas canvas, Point at)
+    {
+        Point inWindow = canvas.TranslatePoint(at, window)!.Value;
+        window.MouseMove(inWindow);
+        MainWindowHost.Pump();
+        window.MouseDown(inWindow, MouseButton.Left, RawInputModifiers.Control);
+        MainWindowHost.Pump();
+        window.MouseUp(inWindow, MouseButton.Left, RawInputModifiers.Control);
+        MainWindowHost.Pump();
+    }
+
+    // A taxiway vertex whose own pixel hits that taxiway, in canvas coordinates.
+    private static (Point At, int Taxiway) ATaxiwayVertex(AirportEditorWindow window, AirportEditorCanvas canvas)
+    {
+        var scene = AirportEditorScene.Build(window.ViewModel.Document);
+        foreach (AirportEditorShape shape in scene.Shapes.Where(s => s.Kind == AirportEditorFeatureKind.Taxiway))
+        {
+            foreach (MapPosition vertex in shape.Positions)
+            {
+                (float x, float y) = canvas.Viewport.LatLonToScreen(vertex.Lat, vertex.Lon);
+                Point at = new(Math.Round(x), Math.Round(y));
+                if (
+                    AirportEditorHitTest.Find(scene, canvas.Viewport, (float)at.X, (float)at.Y, null) is { } hit
+                    && (hit.FeatureIndex == shape.FeatureIndex)
+                )
+                {
+                    return (at, shape.FeatureIndex);
+                }
+            }
+        }
+
+        throw new InvalidOperationException("No taxiway vertex under its own pixel");
+    }
+
+    private static IEnumerable<string> ParkingNames(AirportEditorWindow window) =>
+        window.ViewModel.Document!.Features.Where(f => f.FeatureType == "parking").Select(AirportEditorScene.NameOf).OfType<string>();
+
+    private static SKRectI Box(Point at) => new((int)at.X - 5, (int)at.Y - 5, (int)at.X + 6, (int)at.Y + 6);
+
+    private static SKRectI Swatch(int left, int row) => new(left + 17, (8 + (16 * (row + 1))) - 5, left + 28, (8 + (16 * (row + 1))) + 5);
+
+    private static int CountNear(SKBitmap bitmap, SKColor colour, SKRectI area)
+    {
+        int count = 0;
+        for (int y = Math.Max(0, area.Top); y < Math.Min(bitmap.Height, area.Bottom); y++)
+        {
+            for (int x = Math.Max(0, area.Left); x < Math.Min(bitmap.Width, area.Right); x++)
+            {
+                SKColor pixel = bitmap.GetPixel(x, y);
+                if (
+                    (Math.Abs(pixel.Red - colour.Red) <= 40)
+                    && (Math.Abs(pixel.Green - colour.Green) <= 40)
+                    && (Math.Abs(pixel.Blue - colour.Blue) <= 40)
+                )
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
+    }
 
     private static string ShippedSfo()
     {

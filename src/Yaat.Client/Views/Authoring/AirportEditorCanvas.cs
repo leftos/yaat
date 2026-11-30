@@ -55,6 +55,9 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
     private bool _tilesActive;
     private string? _imageryProgressText;
     private IReadOnlyDictionary<string, MovementAreaMark> _taxiwayMarks = AirportEditorRenderSnapshot.NoMarks;
+    private IReadOnlyDictionary<string, int> _areaStands = AirportEditorRenderSnapshot.NoAreaStands;
+    private IReadOnlyList<AirportEditorAreaLegendRow> _areaLegend = AirportEditorRenderSnapshot.NoAreaLegend;
+    private string? _shownArea;
 
     // Where the pointer last moved over the canvas, or null once it has left.
     private Point? _pointerAt;
@@ -65,6 +68,12 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
 
     /// <summary>Raised on the UI thread when a click, a right click or Esc changes <see cref="Selection"/>.</summary>
     public event EventHandler? SelectionChanged;
+
+    /// <summary>
+    /// Raised on the UI thread by a Ctrl+click (Cmd on macOS) on a parking point while <see cref="ShownArea"/> is set: the
+    /// feature's index in the map, for the window to add the stand to the shown area or take it out.
+    /// </summary>
+    public event Action<int>? StandToggleRequested;
 
     /// <summary>Gets or sets the map drawn; set on the UI thread. A plain property, read into each frame's snapshot.</summary>
     public AirportMapDocument? Document
@@ -199,6 +208,44 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
                 MarkDirty();
             }
         }
+    }
+
+    /// <summary>Gets or sets the stands the gate areas cover and their colours' places in the palette; set on the UI thread.</summary>
+    public IReadOnlyDictionary<string, int> AreaStands
+    {
+        get => _areaStands;
+        set
+        {
+            if (!ReferenceEquals(_areaStands, value))
+            {
+                _areaStands = value;
+                MarkDirty();
+            }
+        }
+    }
+
+    /// <summary>Gets or sets the map's area legend, drawn under the movement-area legend; set on the UI thread.</summary>
+    public IReadOnlyList<AirportEditorAreaLegendRow> AreaLegend
+    {
+        get => _areaLegend;
+        set
+        {
+            if (!ReferenceEquals(_areaLegend, value))
+            {
+                _areaLegend = value;
+                MarkDirty();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the area the Gate area section shows, or null when it shows none: a Ctrl+click on a stand toggles it in
+    /// that area only while one is shown, and otherwise selects as a plain click. Set on the UI thread.
+    /// </summary>
+    public string? ShownArea
+    {
+        get => _shownArea;
+        set => _shownArea = value;
     }
 
     /// <summary>Gets or sets the vNAS download's progress line, or null while nothing downloads; set on the UI thread.</summary>
@@ -356,8 +403,11 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
             Point at = e.GetPosition(this);
             if (_mode == AirportEditorMode.Select)
             {
-                SelectAt(at);
-                StartDrag(e, at);
+                if (!ToggleStandAt(e, at))
+                {
+                    SelectAt(at);
+                    StartDrag(e, at);
+                }
             }
             else
             {
@@ -474,6 +524,8 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
             ShowCredit = !tiles.IsEmpty,
             StatusLine = status,
             TaxiwayMarks = _taxiwayMarks,
+            AreaStands = _areaStands,
+            AreaLegend = _areaLegend,
         };
     }
 
@@ -591,6 +643,34 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
 
     // The platform's tap size for the pointer, 4 px square without platform settings.
     private static Size TapSize(PointerType type) => Application.Current?.PlatformSettings?.GetTapSize(type) ?? new Size(ClickSlop, ClickSlop);
+
+    // A Ctrl+click (Cmd on macOS) on a parking point while an area is shown asks to toggle the stand in that area instead
+    // of selecting it; anything else selects as a plain click.
+    private bool ToggleStandAt(PointerPressedEventArgs e, Point at)
+    {
+        if ((_shownArea is null) || (!CommandModifierHeld(e.KeyModifiers)))
+        {
+            return false;
+        }
+
+        if (
+            (AirportEditorHitTest.Find(_scene, Viewport, (float)at.X, (float)at.Y, _selection?.FeatureIndex) is not { } hit)
+            || (_scene.Shapes.FirstOrDefault(s => s.FeatureIndex == hit.FeatureIndex) is not { Kind: AirportEditorFeatureKind.Parking })
+        )
+        {
+            return false;
+        }
+
+        StandToggleRequested?.Invoke(hit.FeatureIndex);
+        return true;
+    }
+
+    // The platform's command modifier: Ctrl, or Cmd on macOS.
+    private static bool CommandModifierHeld(KeyModifiers modifiers)
+    {
+        KeyModifiers command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+        return (modifiers & command) == command;
+    }
 
     // The feature under the point, with the current selection's vertices first; a miss clears the selection.
     private void SelectAt(Point at) =>

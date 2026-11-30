@@ -121,6 +121,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         ViewModel.FitRequested += OnFitRequested;
         MapCanvas.SelectionChanged += OnCanvasSelectionChanged;
+        MapCanvas.StandToggleRequested += OnStandToggleRequested;
         MapCanvas.EditTarget = ViewModel;
         ViewModel.DrawingCancelRequested += OnDrawingCancelRequested;
         _modeButtons =
@@ -155,6 +156,9 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         // has a size; a fresh one has none, so this does nothing.
         MapCanvas.Document = ViewModel.Document;
         MapCanvas.TaxiwayMarks = ViewModel.TaxiwayMarks;
+        MapCanvas.AreaStands = ViewModel.AreaStands;
+        MapCanvas.AreaLegend = ViewModel.AreaLegend;
+        MapCanvas.ShownArea = ViewModel.ShownArea;
         MapCanvas.FitToFeatures();
     }
 
@@ -325,6 +329,18 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         if (propertyName == nameof(AirportEditorViewModel.TaxiwayMarks))
         {
             MapCanvas.TaxiwayMarks = ViewModel.TaxiwayMarks;
+        }
+        else if (propertyName == nameof(AirportEditorViewModel.AreaStands))
+        {
+            MapCanvas.AreaStands = ViewModel.AreaStands;
+        }
+        else if (propertyName == nameof(AirportEditorViewModel.AreaLegend))
+        {
+            MapCanvas.AreaLegend = ViewModel.AreaLegend;
+        }
+        else if (propertyName == nameof(AirportEditorViewModel.ShownArea))
+        {
+            MapCanvas.ShownArea = ViewModel.ShownArea;
         }
         else
         {
@@ -657,6 +673,9 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         ViewModel.SelectedVertexIndex = selection?.VertexIndex;
     }
 
+    // A Ctrl+click on a stand while an area is shown adds the stand to that area or takes it out; the selection stays.
+    private void OnStandToggleRequested(int featureIndex) => ViewModel.ToggleStandInShownArea(featureIndex);
+
     // Ctrl+Y redoes off macOS whether or not the platform lists it; without platform settings Ctrl+Z undoes.
     private IRelayCommand? CommandFor(KeyEventArgs e)
     {
@@ -680,6 +699,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         ViewModel.FitRequested -= OnFitRequested;
         MapCanvas.SelectionChanged -= OnCanvasSelectionChanged;
+        MapCanvas.StandToggleRequested -= OnStandToggleRequested;
         MapCanvas.EditTarget = null;
         ViewModel.DrawingCancelRequested -= OnDrawingCancelRequested;
         foreach ((ToggleButton button, _) in _modeButtons)
