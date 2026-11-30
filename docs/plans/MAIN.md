@@ -6,25 +6,22 @@
 
 ### M1 Scenario editor (9/9 done)
 
-### M2 Export (7/9 done)
-- [ ] YAAT-2496 YAATEdit M2.2: Three-way merge view: server changes, import clashes and any two scenarios (sub-issue of YAAT-1989) · release vNext
+### M2 Export (9/9 done)
 
 ### M3 Routes, timing and metrics (17/19 done)
 - [ ] YAAT-3089 Search and replace: route-check the flight-plan route, not only the nav path
 - [ ] YAAT-3084 N-number finder: include US territory ZIP centroids (PR, VI, GU, MP, AS)
 
-### M4 Airport editor (12/16 done)
+### M4 Airport editor (14/19 done)
 - [ ] YAAT-2517 YAATEdit M4.5: Live graph validation (sub-issue of YAAT-1989) · release vNext
-- [ ] YAAT-2518 YAATEdit M4.6: Gate tags, movement areas and save (sub-issue of YAAT-1989) · release vNext
 - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor (sub-issue of YAAT-1989) · release vNext
 - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON (sub-issue of YAAT-1989) · release vNext
 
 ### No milestone
 - [ ] YAAT-1989 Bring YAATEdit (scenario and airport ground editor) into the YAAT codebase · release vNext
-  - [ ] YAAT-2496 YAATEdit M2.2: Three-way merge view: server changes, import clashes and any two scenarios · release vNext
-    - [ ] YAAT-2952 Merge window: one public field-label and section table from Yaat.Sim
   - [ ] YAAT-2517 YAATEdit M4.5: Live graph validation · release vNext
-  - [ ] YAAT-2518 YAATEdit M4.6: Gate tags, movement areas and save · release vNext
+    - [ ] YAAT-3216 YAATEdit M4.5b: draw the ground graph, its issues and disconnected stands over the Airport Editor map · release vNext
+    - [ ] YAAT-3217 YAATEdit M4.5c: two-point taxi probe in the Airport Editor · release vNext
   - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor · release vNext
   - [ ] YAAT-2671 Merge feat/yaatedit to main (#1392) · release vNext
   - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON · release vNext
@@ -32,12 +29,10 @@
   - [ ] YAAT-2714 Scenario Editor: word the no-ARTCC state by its cause, and re-read the ARTCC list on Refresh · release vNext
   - [ ] YAAT-2728 Fold AtomicTextFile into StoreFiles to close the Data.Vnas to Authoring.AirportMap edge · release vNext
   - [ ] YAAT-2729 Scenario Editor: open and save working copies off the UI thread · release vNext
-  - [ ] YAAT-2744 YAATEdit: pan the Airport Editor's map without a middle button (touchpads) · release vNext
   - [ ] YAAT-2747 Warn when a corner fillet override asks for a radius aircraft cannot steer · release vNext
   - [ ] YAAT-2753 Test the remaining fillet-override force paths and split the oversized fillet functions · release vNext
   - [ ] YAAT-2763 Warn on a tight or lopsided pinned fillet corner (PINNED_TIGHT_RADIUS, pin asymmetry) · release vNext
   - [ ] YAAT-2768 Airport Editor imagery: free replaced tower-cab images; FAA ids for Alaska and Hawaii · release vNext
-  - [ ] YAAT-2780 A click outside an open Scenario Editor drop-down is swallowed · release vNext
   - [ ] YAAT-2935 Use the Sim's minimum line vertex count in the Airport Editor's delete rule
   - [ ] YAAT-2938 Map TEC class codes M, P and Q by cruise speed, not engine type
   - [ ] YAAT-2949 Airport Editor: the drawing ghost line lags a wheel zoom until the pointer moves
@@ -48,13 +43,12 @@
   - [ ] YAAT-2965 Route composer: ask before New or another route drops unsaved edits
   - [ ] YAAT-2966 Route composer: let the author select and delete a saved point that no longer resolves
   - [ ] YAAT-2973 Scenario Editor: author the scenario sidecar (active runways, student lowest position) · release vNext
+    - [ ] YAAT-3219 Scenario sidecar part 2: ScenarioSidecarWriter and the ARWY trigger reader
+    - [ ] YAAT-3220 Scenario sidecar part 3: the Scenario Editor sidecar window
+    - [ ] YAAT-3221 Scenario sidecar part 4: Duplicate and new-id notice, exporter interplay, sidecar-aware ARWY finding
   - [ ] YAAT-2974 YAATEdit: flight strip editor in the Scenario Editor (upstream strip editor port) · release vNext
     - [ ] YAAT-2979 YAATEdit strip editor C4: prepopulate from the flight plan or DA preset, and strip commands found in other presets · release vNext
-      - [ ] YAAT-3168 Strip editor checks: judge owned steps after a conditional external strip step
-      - [ ] YAAT-3169 Strip editor DA preview: follow an earlier FP/VP preset and an unknown AS position
-      - [ ] YAAT-3173 Strip editor: preview a deferred aircraft's offset-0 WAIT payloads a second earlier, as a delayed one's · release vNext
       - [ ] YAAT-3206 Strip editor: keep a locked row's arguments readable at the window's minimum width
-    - [ ] YAAT-3087 Carry flight-strip entries along when a scenario aircraft's callsign is renamed
     - [ ] YAAT-3148 Flight Strip Editor: the full-strip Move slot tooltip says 1 = top
   - [ ] YAAT-2984 Scenario merge: let the picker load end when its UI post never runs
   - [ ] YAAT-2988 Spawn planner: a control point dragged to the graph's edge shows a long decimal in its time box
@@ -75,7 +69,7 @@
   - [ ] YAAT-3021 Scenario Editor unknown-type warning ignores the engine's sibling-type fallback
   - [ ] YAAT-3082 Aircraft tab: undoing a multi-aircraft Remove does not reselect the restored aircraft
   - [ ] YAAT-3083 Route composer: decide whether an FRD may anchor on a TACAN-only station
-  - [ ] YAAT-3181 Replace the obsolete TextBox.Watermark in NNumberFinderWindow.axaml (AVLN5001) · release vNext
+  - [ ] YAAT-3224 Scenario Editor: a click away from an open airport drop-down leaves focus on the airport box
 - [ ] YAAT-2788 Scenario Editor: Save over an imported copy asks "before closing it?" · release vNext
 - [ ] YAAT-2961 Scenario Editor: a resync overwrites the Export all result after the close question
 
@@ -1108,7 +1102,10 @@
 
 ## Approaches and holds
 
-### 1 Defects (11/45 done)
+### 1 Defects (12/49 done)
+- [ ] YAAT-3214 DCT to a missed-approach fix keeps the rest of the missed approach and its hold · release vNext+1
+- [ ] YAAT-3213 Fly altitude and crossing restrictions the aviation way after a DCT on a cleared approach · release vNext+1
+- [ ] YAAT-3212 DCT to a fix on another transition, a trimmed JAPP fix, from a vectored intercept, or a multi-fix DCT keeps the approach clearance · release vNext+1
 - [ ] YAAT-48 Check the SFO I28L MAP/DA (65 ft) against CIFP
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
 - [ ] YAAT-134 Procedure-turn leftovers: HOLDP magnetic course, LOC declination, navaid key
@@ -1136,11 +1133,11 @@
 - [ ] YAAT-3151 RFIS never resolves with the field below or abeam the aircraft (forward-hemisphere only)
 - [ ] YAAT-3152 A CVA after FH drops the assigned heading instead of holding it to the turn point
 - [ ] YAAT-3155 A jet on a crosswind CVA descends to 500 ft AGL on the downwind side, far off course
-- [ ] YAAT-3198 Keep the approach clearance when DCT names a fix on the cleared approach · release vNext
 - [ ] YAAT-3208 CAPP on a vector with a crossing at a route fix: keep the heading until intercepting the approach, not fly to the fix
 - [ ] YAAT-3209 Carry a CFIX crossing on the right copy when the route names the fix twice
 - [ ] YAAT-3210 Fly a published or controller "at" approach altitude as an at, not as a floor
 - [ ] YAAT-3211 Keep an approach fix's published minimum when a carried CFIX is an at-or-below
+- [ ] YAAT-3223 A CAPP from a vectored intercept skips InterceptCourse, FinalApproach and Landing with no warning (KMRY I10R)
 
 ### 2 Refinements and rulings (3/20 done)
 - [ ] YAAT-193 Add the HOLDP EFC argument and release path
@@ -1684,7 +1681,7 @@
 
 ## Test infrastructure and CI
 
-### 1 Defects (32/45 done)
+### 1 Defects (33/46 done)
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
 - [ ] YAAT-1277 Find the test-host crash (signal 11) in Yaat.Sim.Tests on the Mac builder
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
@@ -1895,6 +1892,8 @@
 - [ ] YAAT-3106 Probe-run guidance: route .tmp probes through the gate instead of --local
 - [ ] YAAT-3120 Split CommandDispatcher.DispatchCompoundBody under the 100-line limit
 - [ ] YAAT-3125 Split TryClearedVisualApproach and TryDeferLeadingWait under the size and complexity limits
+- [ ] YAAT-3225 Suspend-rig recipe: route the test build to the Windows builder, keep --local only on the rig run
+- [ ] YAAT-3226 Replace line-number citations in docs/approach-and-pattern-geometry.md with symbols
 
 ## Backlog
 
@@ -1996,4 +1995,4 @@
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-1651, YAAT-2038, YAAT-2039, YAAT-2040
 - [yaat-1201-videomap-snap/aviation-standoff.md](yaat-1201-videomap-snap/aviation-standoff.md) — YAAT-1208
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope (feat/yaat-scope)
-- [yaatedit/README.md](yaatedit/README.md) — YAAT-1989, YAAT-2496, YAAT-2517, YAAT-2518, YAAT-2520, YAAT-3086, YAATEdit in YAAT
+- [yaatedit/README.md](yaatedit/README.md) — YAAT-1989, YAAT-2517, YAAT-2520, YAAT-3086, YAATEdit in YAAT
