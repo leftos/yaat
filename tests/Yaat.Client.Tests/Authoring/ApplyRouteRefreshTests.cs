@@ -435,6 +435,46 @@ public sealed class ApplyRouteRefreshTests : IDisposable
     }
 
     [Fact]
+    public void ApplyStamps_RewritesAnotherAircraftsReference_WithTheWholeBatchsPairsAtOnce()
+    {
+        (ScenarioEditSession session, ScenarioAircraftViewModel aircraft) = OpenCorpus();
+        aircraft.Selected = aircraft.Rows[0];
+        List<ScenarioAircraft> all = session.Document.Scenario.Aircraft;
+        Assert.True(
+            session.Edit(
+                "pair the refreshed aircraft",
+                s =>
+                {
+                    s.Aircraft[1].AircraftId = "X1";
+                    s.Aircraft[2].AircraftId = "Y1";
+                    s.Aircraft[2].PresetCommands =
+                    [
+                        new PresetCommand
+                        {
+                            Id = "P1",
+                            Command = "AN ARRIVAL_X1 10 X",
+                            TimeOffset = 0,
+                        },
+                    ];
+                }
+            )
+        );
+
+        int written = aircraft.ApplyStamps([(1, CopyWithCallsign(all[1], "X2")), (2, CopyWithCallsign(all[2], "Y2"))]);
+
+        Assert.Equal(2, written);
+        Assert.Equal("X2", all[1].AircraftId);
+        Assert.Equal("Y2", all[2].AircraftId);
+        Assert.Equal("AN ARRIVAL_X2 10 X", all[2].PresetCommands[0].Command);
+
+        Assert.True(session.Undo());
+
+        ScenarioAircraft undone = session.Document.Scenario.Aircraft[2];
+        Assert.Equal("Y1", undone.AircraftId);
+        Assert.Equal("AN ARRIVAL_X1 10 X", undone.PresetCommands[0].Command);
+    }
+
+    [Fact]
     public void ApplyStamps_EveryIndexStale_WritesNothing()
     {
         (ScenarioEditSession session, ScenarioAircraftViewModel aircraft) = OpenCorpus();

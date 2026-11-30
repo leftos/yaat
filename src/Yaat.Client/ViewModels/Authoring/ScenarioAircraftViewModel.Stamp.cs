@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Scenarios;
 
 namespace Yaat.Client.ViewModels.Authoring;
@@ -59,7 +60,16 @@ public sealed partial class ScenarioAircraftViewModel
             return;
         }
 
-        Apply(ApplyRouteStep, s => s.Aircraft[documentIndex] = stamped, stamped.Id);
+        Apply(
+            ApplyRouteStep,
+            s =>
+            {
+                string oldCallsign = s.Aircraft[documentIndex].AircraftId;
+                s.Aircraft[documentIndex] = stamped;
+                StripCallsignRename.Rename(s, oldCallsign, stamped.AircraftId);
+            },
+            stamped.Id
+        );
     }
 
     /// <summary>
@@ -88,10 +98,16 @@ public sealed partial class ScenarioAircraftViewModel
             RefreshStep,
             s =>
             {
+                // Every copy first, then the rename: a reference to one refreshed aircraft is rewritten with the whole
+                // batch's pairs, never chained through another aircraft's new callsign.
+                var renames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 foreach ((int index, ScenarioAircraft stamped) in fresh)
                 {
+                    renames[s.Aircraft[index].AircraftId] = stamped.AircraftId;
                     s.Aircraft[index] = stamped;
                 }
+
+                StripCallsignRename.Rename(s, renames);
             },
             Selected?.Id ?? fresh[0].Stamped.Id
         );

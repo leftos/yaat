@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
+using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Data;
 using Yaat.Sim.Scenarios;
 
@@ -126,6 +127,7 @@ public static partial class ScenarioSearch
         ArgumentNullException.ThrowIfNull(copy);
         ArgumentNullException.ThrowIfNull(changes);
         int applied = 0;
+        var renames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (ScenarioChange change in changes)
         {
             ScenarioAircraft? aircraft =
@@ -135,7 +137,17 @@ public static partial class ScenarioSearch
             if ((aircraft is not null) && ApplyOne(aircraft, change))
             {
                 applied++;
+                if (change.Field == ScenarioSearchField.Callsign)
+                {
+                    renames[change.OldValue ?? ""] = change.NewValue ?? "";
+                }
             }
+        }
+
+        // Every callsign the replace wrote, carried into the strip references keyed to the old ones, in this one apply.
+        if (renames.Count > 0)
+        {
+            StripCallsignRename.Rename(scenario, renames);
         }
 
         if (Log.IsEnabled(LogLevel.Debug))

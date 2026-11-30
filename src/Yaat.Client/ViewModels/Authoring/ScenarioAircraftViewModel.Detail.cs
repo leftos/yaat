@@ -3,6 +3,7 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Scenarios;
 
@@ -242,9 +243,32 @@ public sealed partial class ScenarioAircraftViewModel
         }
     }
 
-    /// <summary>Writes the callsign, trimmed.</summary>
+    /// <summary>
+    /// Writes the callsign, trimmed; the strip references keyed to the old callsign are carried over in the same step, so an
+    /// arrival's owned strip presets stay owned.
+    /// </summary>
     [RelayCommand]
-    private void CommitCallsign() => CommitText("Edit callsign", Callsign, (a, v) => a.AircraftId = v ?? "");
+    private void CommitCallsign()
+    {
+        if ((SelectedDocumentIndex("Edit callsign") is not { } index) || (Selected is not { } selected))
+        {
+            return;
+        }
+
+        string? value = string.IsNullOrWhiteSpace(Callsign) ? null : Callsign.Trim();
+        Apply(
+            "Edit callsign",
+            s =>
+            {
+                ScenarioAircraft aircraft = s.Aircraft[index];
+                string oldCallsign = aircraft.AircraftId;
+                aircraft.AircraftId = value ?? "";
+                StripCallsignRename.Rename(s, oldCallsign, aircraft.AircraftId);
+            },
+            selected.Id,
+            index
+        );
+    }
 
     /// <summary>Writes the type, trimmed; a type not in the catalog is written too, with the hint shown.</summary>
     [RelayCommand]

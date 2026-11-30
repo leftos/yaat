@@ -480,6 +480,40 @@ public sealed class ScenarioAircraftViewModelTests : IDisposable
         Assert.Equal(105, session.Document.Scenario.Aircraft.Count);
     }
 
+    [Fact]
+    public void CallsignEdit_CarriesTheArrivalsOwnedStripPresets_AndOneUndoRestoresBoth()
+    {
+        (ScenarioEditSession session, ScenarioAircraftViewModel vm) = OpenCorpus();
+        const int arrival = 53;
+        Assert.True(
+            session.Edit(
+                "key the strip to the callsign",
+                s =>
+                    s.Aircraft[arrival].PresetCommands = [
+                        new PresetCommand
+                        {
+                            Id = "P1",
+                            Command = "AN ARRIVAL_EJA512 10 X",
+                            TimeOffset = 0,
+                        },
+                    ]
+            )
+        );
+        vm.Selected = vm.Rows[arrival];
+
+        vm.Callsign = "N999ZZ";
+        vm.CommitCallsignCommand.Execute(null);
+
+        Assert.Equal("N999ZZ", session.Document.Scenario.Aircraft[arrival].AircraftId);
+        Assert.Equal("AN ARRIVAL_N999ZZ 10 X", session.Document.Scenario.Aircraft[arrival].PresetCommands[0].Command);
+        Assert.Equal("Edit callsign", session.UndoDescription);
+
+        Assert.True(session.Undo());
+
+        Assert.Equal("EJA512", session.Document.Scenario.Aircraft[arrival].AircraftId);
+        Assert.Equal("AN ARRIVAL_EJA512 10 X", session.Document.Scenario.Aircraft[arrival].PresetCommands[0].Command);
+    }
+
     private (ScenarioEditSession Session, ScenarioAircraftViewModel Aircraft) OpenCorpus() => OpenOn(CorpusText());
 
     // The corpus scenario with its first aircraft changed by hand.

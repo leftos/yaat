@@ -2606,6 +2606,8 @@ The line on top gives the total aircraft, how many are in the air and how many a
 
 Every change is written to the aircraft's preset commands at once as one undo step.
 
+Renaming the aircraft keeps its strip steps: when its callsign changes on the Aircraft tab, by the N-number finder, by a found route's Apply, by Apply Route or Refresh callsigns and routes, or by Search and replace on the Callsign field, the strip ids a preset command names (`ARRIVAL_{callsign}`, `STRIP_{callsign}`) and the half-strip keys (`HSO`, `HSS`, `HSD`, `HSM`) that use the old callsign follow it in every aircraft's presets, in the same undo step. Other text and other callsigns are left as typed.
+
 - **Starts in [bay] rack [n]** sets where the strip is when the aircraft spawns: **YAAT default** (the window says where that is, such as the first Ground bay for a tower student) or a bay the student position can use, with its rack. An arrival's strip prints to the arrival printer, so its row is read-only. Without a downloaded ARTCC config or a student position the bay pickers are disabled; set the student position on the General tab.
 - **Showing the strip at T+** is the time after spawn the strip is drawn at (typed as in the preset list's T+ column), with **-15 s** and **+15 s**, and where the strip is then ("In OAK / Ground 1, rack 1", "Strip deleted").
 - **Full strip** and **Half-strip** tabs: an aircraft has a full strip or a half-strip, not both. While its steps are all of one kind the other tab is disabled, and hovering over it says "This aircraft has a half-strip. An aircraft has one or the other, not both." (or a full strip).

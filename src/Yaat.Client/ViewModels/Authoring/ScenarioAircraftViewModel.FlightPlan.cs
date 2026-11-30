@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Authoring.Routes;
+using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Scenarios;
 
 namespace Yaat.Client.ViewModels.Authoring;
@@ -203,7 +204,18 @@ public sealed partial class ScenarioAircraftViewModel
             choice,
             _services.Clock.GetUtcNow().UtcDateTime
         );
-        ApplyToSelected(ApplyFoundRouteStep, write.ApplyTo);
+        Apply(
+            ApplyFoundRouteStep,
+            s =>
+            {
+                ScenarioAircraft aircraft = s.Aircraft[index];
+                string oldCallsign = aircraft.AircraftId;
+                write.ApplyTo(aircraft);
+                StripCallsignRename.Rename(s, oldCallsign, aircraft.AircraftId);
+            },
+            aircraftId,
+            index
+        );
     }
 
     private void CommitFlightRules()

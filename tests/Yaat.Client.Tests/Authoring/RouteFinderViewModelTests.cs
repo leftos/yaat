@@ -259,6 +259,42 @@ public sealed class RouteFinderViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Apply_CarriesTheArrivalsStripPresets_InTheSameUndoStep()
+    {
+        (ScenarioEditSession session, ScenarioAircraftViewModel vm) = Open(a =>
+        {
+            a["startingConditions"] = new JsonObject
+            {
+                ["type"] = "Coordinates",
+                ["coordinates"] = new JsonObject { ["lat"] = 37.85, ["lon"] = -122.3 },
+                ["altitude"] = 6000,
+                ["speed"] = 250,
+            };
+            a["flightplan"]!.AsObject()["destination"] = "KSFO";
+            a["presetCommands"] = new JsonArray(
+                new JsonObject
+                {
+                    ["id"] = "P1",
+                    ["command"] = "AN ARRIVAL_SWA2190 10 X",
+                    ["timeOffset"] = 0,
+                }
+            );
+        });
+        RouteFinderViewModel finder = await Search(vm, new FixedRandom(4321), new StubSource("history", null, Observed(OakSacFmg, "UAL", "A320")));
+        finder.UseRealCallsignAndType = true;
+
+        finder.ApplyCommand.Execute(null);
+
+        ScenarioAircraft aircraft = ScenarioAircraftPanel.First(session);
+        Assert.Equal("UAL4321", aircraft.AircraftId);
+        Assert.Equal("AN ARRIVAL_UAL4321 10 X", aircraft.PresetCommands[0].Command);
+
+        Assert.True(session.Undo());
+
+        Assert.Equal("AN ARRIVAL_SWA2190 10 X", ScenarioAircraftPanel.First(session).PresetCommands[0].Command);
+    }
+
+    [Fact]
     public void FreeCallsign_EveryDrawTaken_FallsBackToTheLowestFreeNumber()
     {
         var scenario = new Scenario();

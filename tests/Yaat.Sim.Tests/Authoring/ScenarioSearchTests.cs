@@ -257,6 +257,29 @@ public sealed class ScenarioSearchTests
     }
 
     [Fact]
+    public void CallsignReplace_CarriesTheAircraftsStripPresets()
+    {
+        ScenarioSearchSource source = Source(TrainingFixtures.IdA);
+        ScenarioAircraft target = source.Document.Scenario.Aircraft.Single(a => a.AircraftId == "HAL47");
+        target.PresetCommands =
+        [
+            new PresetCommand
+            {
+                Id = "P1",
+                Command = "AN ARRIVAL_HAL47 10 X",
+                TimeOffset = 0,
+            },
+        ];
+
+        ScenarioReplacePlan plan = Plan(source, Callsign("HAL47"), Spec(ScenarioSearchField.Callsign, ScenarioReplaceMode.Replace, "QFA1"));
+
+        Assert.Equal(1, ScenarioSearch.Apply(source.Document.Scenario, source.Copy, plan.Changes));
+
+        Assert.Equal("QFA1", target.AircraftId);
+        Assert.Equal("AN ARRIVAL_QFA1 10 X", target.PresetCommands[0].Command);
+    }
+
+    [Fact]
     public void PresetReplace_KeepsIdTimeOffsetAndExtensionData()
     {
         ScenarioSearchSource source = WorkingCopy(TrainingFixtures.IdA, WithPresets(TrainingFixtures.IdA));

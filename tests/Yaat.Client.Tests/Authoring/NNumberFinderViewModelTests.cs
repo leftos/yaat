@@ -97,6 +97,39 @@ public sealed class NNumberFinderViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Pick_CarriesTheStripPresetsKeyedToTheOldCallsign_InTheSameUndoStep()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync();
+        NNumberFinderViewModel finder = await FinderAsync(editor, await BuiltCacheAsync(new StubRegistryHandler()));
+        int index = SelectTarget(editor);
+        Assert.True(
+            editor.Session!.Edit(
+                "key a half strip to the callsign",
+                s =>
+                    s.Aircraft[index].PresetCommands = [
+                        new PresetCommand
+                        {
+                            Id = "P1",
+                            Command = "HSD OAK/Local/1 SWA1822",
+                            TimeOffset = 0,
+                        },
+                    ]
+            )
+        );
+
+        finder.SelectedRow = finder.Rows.Single(r => r.NNumber == "N6605D");
+        finder.PickCommand.Execute(null);
+
+        Assert.Equal("N6605D", editor.Session!.Document.Scenario.Aircraft[index].AircraftId);
+        Assert.Equal("HSD OAK/Local/1 N6605D", editor.Session!.Document.Scenario.Aircraft[index].PresetCommands[0].Command);
+
+        Assert.True(editor.Session!.Undo());
+
+        Assert.Equal(TargetCallsign, editor.Session!.Document.Scenario.Aircraft[index].AircraftId);
+        Assert.Equal("HSD OAK/Local/1 SWA1822", editor.Session!.Document.Scenario.Aircraft[index].PresetCommands[0].Command);
+    }
+
+    [Fact]
     public async Task CallsignTakenInOtherCase_IsFlagged_AndRefused()
     {
         ScenarioEditorViewModel editor = await OpenOakAsync();

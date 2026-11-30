@@ -8,6 +8,7 @@ using Yaat.Client.Services;
 using Yaat.Client.Services.Registry;
 using Yaat.Sim;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Scenarios;
@@ -329,6 +330,7 @@ public sealed partial class NNumberFinderViewModel : ObservableObject, IDisposab
             scenario =>
             {
                 ScenarioAircraft aircraft = scenario.Aircraft[index];
+                string oldCallsign = aircraft.AircraftId;
                 aircraft.AircraftId = callsign;
                 aircraft.AircraftType = type;
                 if (aircraft.FlightPlan is { } plan)
@@ -336,6 +338,8 @@ public sealed partial class NNumberFinderViewModel : ObservableObject, IDisposab
                     // Only the designator changes: the filed count, heavy indicator and equipment suffix stay.
                     plan.AircraftType = WithType(plan.AircraftType, type);
                 }
+
+                StripCallsignRename.Rename(scenario, oldCallsign, callsign);
             }
         );
     }

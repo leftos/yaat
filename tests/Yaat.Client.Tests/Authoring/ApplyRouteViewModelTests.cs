@@ -446,6 +446,59 @@ public sealed class ApplyRouteViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Apply_CarriesTheArrivalsStripPresets_InTheSameUndoStep()
+    {
+        (ScenarioEditSession session, ScenarioAircraftViewModel aircraft) = OpenCorpusWith(
+            0,
+            a =>
+            {
+                a["startingConditions"] = new JsonObject
+                {
+                    ["type"] = "Coordinates",
+                    ["coordinates"] = new JsonObject { ["lat"] = 37.85, ["lon"] = -122.3 },
+                    ["altitude"] = 6000,
+                    ["speed"] = 250,
+                };
+                a["flightplan"]!.AsObject()["destination"] = "KSFO";
+                a["presetCommands"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["id"] = "P1",
+                        ["command"] = "AN ARRIVAL_EJA427 10 X",
+                        ["timeOffset"] = 0,
+                    }
+                );
+            }
+        );
+        Save(
+            new StampProfile
+            {
+                Id = "pool",
+                Name = "Pool",
+                Pools = new StampPools { CallsignPrefixes = ["TST"] },
+            }
+        );
+        aircraft.Selected = aircraft.Rows[0];
+        using ApplyRouteViewModel vm = NewVm(aircraft);
+        vm.SelectedProfile = vm.Profiles.Single();
+        vm.UseFoundRoute(new FoundRoute("SFO MOD", 1, ["Test"], null, null, null));
+        vm.Preview();
+
+        vm.ApplyCommand.Execute(null);
+
+        ScenarioAircraft stamped = session.Document.Scenario.Aircraft[0];
+        Assert.StartsWith("TST", stamped.AircraftId, StringComparison.Ordinal);
+        Assert.Equal($"AN ARRIVAL_{stamped.AircraftId} 10 X", stamped.PresetCommands[0].Command);
+        Assert.Equal("Apply Route", session.UndoDescription);
+
+        Assert.True(session.Undo());
+
+        ScenarioAircraft undone = session.Document.Scenario.Aircraft[0];
+        Assert.Equal("EJA427", undone.AircraftId);
+        Assert.Equal("AN ARRIVAL_EJA427 10 X", undone.PresetCommands[0].Command);
+    }
+
+    [Fact]
     public void CorruptProfileFile_IsListedAsAProblem_AndTheOthersLoad()
     {
         (_, ScenarioAircraftViewModel aircraft) = OpenCorpus();
