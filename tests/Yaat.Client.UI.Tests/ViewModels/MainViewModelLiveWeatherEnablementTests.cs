@@ -26,7 +26,9 @@ public class MainViewModelLiveWeatherEnablementTests
     [AvaloniaFact]
     public void MarkNavDbReady_AfterConnectAndJoin_RaisesCanExecuteChanged()
     {
-        var vm = new MainViewModel(new FakeFilePickerService());
+        // The startup nav data load is held behind a gate the test never opens: left to run, it can finish and mark the nav
+        // db ready before the first assertion, which a busy machine makes likely.
+        (MainViewModel vm, _) = GatedStartupLoads.Create();
         vm.Preferences.SetArtccId("ZOA");
 
         // Order matters: both of the other CanExecute triggers fire while nav data is still loading,
