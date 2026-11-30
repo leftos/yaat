@@ -1016,4 +1016,105 @@ public class SmartStatusTests
         };
         Assert.Equal("→ VPCOL, COPT armed", Text(v));
     }
+
+    /// <summary>A descend via clearance is named in the status instead of the verb, ahead of the fixes still to cross.</summary>
+    [Fact]
+    public void NoPhase_Descending_StarViaMode_ShowsDviaAndFixes()
+    {
+        var v = new AircraftStatusView
+        {
+            CurrentPhase = "",
+            IsOnGround = false,
+            VerticalSpeed = -1500,
+            ActiveStarId = "RAZRR5",
+            StarViaMode = true,
+            NavigationRouteCount = 3,
+            NavigationRouteDisplay = "NIKKT GOTEE SHIKK",
+        };
+        Assert.Equal("DVIA RAZRR5 → NIKKT GOTEE SHIKK", Text(v));
+        Assert.Equal(AircraftStatusSeverity.Normal, Severity(v));
+    }
+
+    /// <summary>A climb via clearance likewise replaces the leading verb with its SID.</summary>
+    [Fact]
+    public void NoPhase_Climbing_SidViaMode_ShowsCviaAndFixes()
+    {
+        var v = new AircraftStatusView
+        {
+            CurrentPhase = "",
+            IsOnGround = false,
+            VerticalSpeed = 1500,
+            ActiveSidId = "CNDEL6",
+            SidViaMode = true,
+            NavigationRouteCount = 3,
+            NavigationRouteDisplay = "LEJAY CNDEL PORTE",
+        };
+        Assert.Equal("CVIA CNDEL6 → LEJAY CNDEL PORTE", Text(v));
+    }
+
+    /// <summary>The via clearance wins over a still-assigned altitude: the procedure is what the aircraft flies.</summary>
+    [Fact]
+    public void NoPhase_Descending_StarViaMode_BeatsAssignedAltitude()
+    {
+        var v = new AircraftStatusView
+        {
+            CurrentPhase = "",
+            IsOnGround = false,
+            VerticalSpeed = -1500,
+            AssignedAltitude = 11000,
+            ActiveStarId = "RAZRR5",
+            StarViaMode = true,
+            NavigationRouteCount = 3,
+            NavigationRouteDisplay = "NIKKT GOTEE SHIKK",
+        };
+        Assert.Equal("DVIA RAZRR5 → NIKKT GOTEE SHIKK", Text(v));
+    }
+
+    /// <summary>A STAR assigned but descended on a plain DM keeps the altitude arrow.</summary>
+    [Fact]
+    public void NoPhase_Descending_NoStarViaMode_KeepsAltitude()
+    {
+        var v = new AircraftStatusView
+        {
+            CurrentPhase = "",
+            IsOnGround = false,
+            VerticalSpeed = -1500,
+            AssignedAltitude = 11000,
+            ActiveStarId = "RAZRR5",
+            StarViaMode = false,
+            NavigationRouteCount = 3,
+            NavigationRouteDisplay = "NIKKT GOTEE SHIKK",
+        };
+        Assert.Equal("↓ 11,000 → NIKKT GOTEE SHIKK", Text(v));
+    }
+
+    [Fact]
+    public void NoPhase_Level_WithRoute_Unchanged()
+    {
+        var v = new AircraftStatusView
+        {
+            CurrentPhase = "",
+            IsOnGround = false,
+            VerticalSpeed = 0,
+            NavigationRouteCount = 2,
+            NavigationRouteDisplay = "WNDML FOOTO",
+        };
+        Assert.Equal("→ WNDML FOOTO", Text(v));
+    }
+
+    /// <summary>No STAR to name: the via flag alone does not change the status.</summary>
+    [Fact]
+    public void NoPhase_Descending_StarViaModeWithoutStar_KeepsTodayText()
+    {
+        var v = new AircraftStatusView
+        {
+            CurrentPhase = "",
+            IsOnGround = false,
+            VerticalSpeed = -1500,
+            AssignedAltitude = 11000,
+            ActiveStarId = "",
+            StarViaMode = true,
+        };
+        Assert.Equal("↓ 11,000", Text(v));
+    }
 }

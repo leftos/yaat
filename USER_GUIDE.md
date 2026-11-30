@@ -662,7 +662,7 @@ The **Info** column shows a contextual summary of each aircraft's state.
 
 **Departing aircraft** add their lateral clearance and climb target after the runway: the lateral part is the SID name, "hdg 270" (with "left/right turn" when a turn direction was assigned), "→ {fix}", "on course", "runway heading", or "{left/right} traffic" for closed traffic; the vertical part is "↑ {altitude}" for the climb target. Examples: "Departing 28R, OAK5, ↑ 5,000", "Departing 28R, → VPMID, ↑ 3,000", "Departing 28R, right traffic, ↑ 1,400".
 
-**No-phase fallback** (white, when no phase is active): Shows climb/descent arrows with altitude ("↑ FL350", "↓ 5,000"), navigation route ("→ OAK SFO LAX"), or "On ground" / "FL350, on course".
+**No-phase fallback** (white, when no phase is active): Shows climb/descent arrows with altitude ("↑ FL350", "↓ 5,000"), navigation route ("→ OAK SFO LAX"), or "On ground" / "FL350, on course". An aircraft descending via its STAR leads with `DVIA` and the STAR ("DVIA RAZRR5 → NIKKT GOTEE SHIKK"), and one climbing via its SID with `CVIA` and the SID ("CVIA CNDEL6 → LEJAY CNDEL PORTE"), so a via clearance reads differently from a plain route.
 
 If the aircraft has an assigned heading, ", hdg {heading}" is appended to the Info text.
 
