@@ -13,7 +13,7 @@
 - [ ] YAAT-3089 Search and replace: route-check the flight-plan route, not only the nav path
 - [ ] YAAT-3084 N-number finder: include US territory ZIP centroids (PR, VI, GU, MP, AS)
 
-### M4 Airport editor (9/16 done)
+### M4 Airport editor (10/16 done)
 - [ ] YAAT-2517 YAATEdit M4.5: Live graph validation (sub-issue of YAAT-1989) · release vNext
 - [ ] YAAT-2518 YAATEdit M4.6: Gate tags, movement areas and save (sub-issue of YAAT-1989) · release vNext
 - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor (sub-issue of YAAT-1989) · release vNext
@@ -25,7 +25,6 @@
     - [ ] YAAT-2952 Merge window: one public field-label and section table from Yaat.Sim
   - [ ] YAAT-2517 YAATEdit M4.5: Live graph validation · release vNext
   - [ ] YAAT-2518 YAATEdit M4.6: Gate tags, movement areas and save · release vNext
-    - [/] YAAT-3131 YAATEdit M4.6c: Gate tags (airlines and size) for parking areas · release vNext
     - [ ] YAAT-3174 Gate areas: send a new area to the sidecar writer with no key, so a name added on disk is refused · release vNext
     - [ ] YAAT-3190 Gate areas: check a carried renamed area's name when the sidecar reloads, not only at write · release vNext
   - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor · release vNext
@@ -1619,7 +1618,6 @@
 - [ ] YAAT-3180 Add CRC ERAM's .fc runway centrelines and clear markers on a facility change
 - [ ] YAAT-3185 Add a favourite control to the Radar View's MAPS list
 - [ ] YAAT-3187 Make Euroscope a datablock style, not a Radar profile, so any profile can use Euroscope datablocks · release vNext
-- [/] YAAT-3189 Show descend-via and climb-via in the Aircraft List Info column, distinct from a plain route · release vNext
 - [ ] YAAT-3192 Show the BRITE tray's LST and TEXT spinners only on the profiles they govern
 - [/] YAAT-3193 Execute STARS and ERAM entries on a target click (slew) as CRC does, e.g. *J3 then click · release vNext
 
