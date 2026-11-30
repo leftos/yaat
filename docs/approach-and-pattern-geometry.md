@@ -799,6 +799,58 @@ approach navigation, downwind/base descent, and final approach. Constants and he
 
 **A captured final does not target the path at its present distance.** Once `FinalApproachPhase` has captured the glideslope, its `TargetAltitude` is the path altitude a fixed lead (`LookaheadSec`) ahead along the closure toward the threshold, capped at least `MinLeadFt` below the aircraft (`CappedPathAheadFt`), and the rate it flies is `RequiredDescentRate` of the *closure* (groundspeed × cos of the track off the bearing to the threshold; from the threshold once past it; runway heading within `ThresholdBearingMinNm`), so the descent shows as a vertical speed instead of a per-tick snap. The path height falls at the closure, not the groundspeed: a final joined from a turn closes slower than it flies. The rate ceiling stays groundspeed-based, so an aircraft high in a turn onto final can still descend. Below the path it shallows its descent (0.5–1.0× the path rate) and never climbs back. An uncaptured aircraft holds its altitude as before.
 
+## Visual approach flown by a CVA — what is binding and what is judgement
+
+A CVA lets the pilot establish and get down to the runway at their discretion, by whatever lateral and vertical path it takes to get there safely. That is the owner framing: no fixed path, so `CvaVarietySuiteTests` judges the flown trace against measured limits, never a prescribed route.
+
+The limits are named constants in `CvaVarietySuiteTests` (the per-category `JetLimits`, `TurbopropLimits` and `SingleLimits` plus the shared `const` values, read by the judge in `CvaVarietyHarness`); this section says where each comes from. Most are sim judgement calls, because the FAA publications say very little about how a visual approach is flown.
+
+### What the publications say, and whom it binds
+
+- **Pilot, IFR in VMC** (AIM 5-4-23): the clearance authorizes proceeding visually and clear of clouds with the airport or the preceding identified aircraft in sight; pilots are encouraged to use other aids for lateral and vertical alignment. A visual approach is not an IAP and has no missed approach segment, so a go-around gets a tower instruction.
+
+  The pilot must advise ATC as soon as possible if a visual approach is not desired (the basis for an "unable" at issue). Accepting a visual approach behind a preceding aircraft accepts responsibility for the approach interval and wake separation.
+- **Controller** (7110.65 7-4-1, 7-4-4.c.2(d) NOTE 1): an aircraft unable to complete a landing from a visual approach is handled as any go-around. The 30 degree intercept intent binds the controller's assigned heading, never the pilot's own join, so no 30 degree limit applies to a pilot on own navigation; a join on an assigned heading is judged from that heading.
+- **Pilot, any rules** (AIM 2-1-2 VASI and PAPI): descent by the visual glidepath indicator is not begun until visually aligned with the runway; the PAPI gives obstruction clearance within 10 degrees of the extended centerline to 3.4 NM (VASI 4 NM); normal glide path angles are 3 degrees and as high as 4.5 at some sites. Applies only with a VGSI.
+- **Pilot, pattern** (AIM 4-3-3 and its figures): complete the turn to final at least a quarter mile from the runway; pattern altitude held until abeam the approach end; the pattern may be varied with aircraft performance; on parallel runways, do not overshoot final or penetrate the parallel's final.
+- **Pilot, wake** (AIM 7-4-8): heavier and large jets stay on or below the glidepath and close to the centerline; a lighter aircraft behind a strong-wake aircraft, on a visual approach only, stays on or above the glidepath.
+- **Pilot, regulatory** (AIM 3-2-4, 14 CFR 91.117(c)): no more than 200 knots at or below 2,500 ft above the surface within 4 NM of a Class C primary airport (`ClassCRadiusNm`, `ClassCCeilingAglFt`, `ClassCSpeedKts`).
+- **Definition** (P/CG): the touchdown zone is the first 3,000 ft of the runway from the threshold (`TouchdownZoneFt`).
+- **Design criterion, not a pilot rule** (AIM 5-4-16, SOIA): aircraft can be stabilized by 500 ft AGL on the extended centerline. It is the only stabilized-by-500-ft sentence in the local AIM.
+
+**Silent:** no local publication defines a stabilized-approach gate for a visual approach, a bank limit, a descent-rate limit on final, an overshoot allowance for a pilot's own join, a total-turn limit, or a "too high, go around" rule. The stabilized-approach criteria industry uses (FSF ALAR Briefing Note 7.1, FAA AC 120-71B, endorsed by FAA InFO 11009; `LandingPhase` already cites them) are not in the local references.
+
+They bind Part 121 and 135 operators through their SOPs, not Part 91 pilots or ATC: stabilized by 1,000 ft above airport elevation in IMC and 500 ft in VMC, small heading and pitch changes, Vref to Vref+20, sink rate no greater than 1,000 fpm, landing configuration. Treat them as anchors labelled industry SOP, not local. 14 CFR 91.129(e) (maintain at or above the glide slope on a VGSI runway) is likewise recalled, not in the local references.
+
+### Which limits the suite asserts
+
+- **Stable gate**, judged the first time the aircraft passes the gate height inbound: `GateHeightAglFt*`, `GateMinDistanceNm*`, `GateTrackErrorDeg*`, `GateCrossTrackNm`, `GateBankDeg`, `GateDescentFpmMax*`, `GatePathAngle*Deg*` and the `GateSpeed*VappKts` band, per category (jet, turboprop, light single). The jet and turboprop height is the industry VMC gate; the single's is lower.
+
+  The single's distance floor is AIM 4-3-3's quarter mile; the jet and turboprop floors are judgement. The path-angle band is anchored on AIM 2-1-2's 3 degrees normal and 4.5 ceiling, with the lower edge the PAPI all-red region (judgement); the single may fly steeper power-off approaches.
+
+  The bank, cross-track and speed margin follow the sim's own `LandingPhase` stabilized limits; the sim allows a steeper sink than the industry 1,000 fpm (`SimStabilizedVsiFpm`), judged at the threshold crossing.
+- **Whole-trace limits** from CVA issue to touchdown or go-around, all judgement unless noted: `MaxBankDeg` (plus `BankRampAllowanceDeg` for the turn model's ramp overshoot), `MaxBankBelowGateDeg*`, `MaxDescentFpmAboveGate*`, `MaxDescentFpmBelow1000Agl*` (AIM 4-4-10's rates govern an assigned altitude, not a visual).
+
+  Also `NoClimbAfterGateFt` (below path the pilot reduces descent and does not climb back), `ExcessTurnDeg` (cumulative turn beyond the geometric minimum; past it without a pilot advisory is a loop), `ReversalDeg`, `CenterlineOvershootNm*` (far and near of `OvershootJoinSplitNm`; also never more than half the parallel runway spacing, AIM 4-3-3), `TimeToTouchdownFactor` and `TimeToTouchdownExtraNm` (catches an aircraft that wanders).
+- **Anchored on a publication**: `NotBelowPathInsideNm` with `NotBelowPathToleranceFt` (AIM 7-4-8 lighter behind strong wake, 91.129(e) recalled, PAPI coverage; the tolerance is judgement); the Class C speed limit above (binding, so the suite spawns a jet at 200 knots or less in those cases); the touchdown inside the cleared runway's polygon and its touchdown zone.
+
+  Also no 360 without a spoken advisory; the join inside the PAPI cone (`PapiConeDeg`, only meaningful with a VGSI); no descent below pattern altitude before the track is roughly aligned (`PatternCeilingAglFt*`, `PatternDescentMarginFt`, AIM 2-1-2 descent after alignment and AIM 4-3-3 pattern altitude).
+- **Join basis**: a join on an assigned heading is judged from that heading (`HeldHeadingToleranceDeg`); capture angle is recorded from the intercept leg, never the mid-turn heading.
+
+### What a real pilot refuses or goes around from
+
+The test expects these outcomes, not a landing.
+
+- **High and close** (a required path angle far beyond the 4.5 degree ceiling, e.g. a jet 3 NM out at 3,000 ft AGL): an "unable" at issue (AIM 5-4-23), or an advisory and a self-maneuver (360 or pattern) before the gate. Pass is a refusal, a maneuver that meets the gate, or a go-around before 500 ft AGL; a touchdown that breaks a gate limit fails.
+
+  No local publication states a too-high or too-close refusal criterion: the 4.5 degree and gate values are judgement anchored on AIM 2-1-2 and industry SOP.
+- **High and fast straight-in** (a jet about 8 NM out at 6,000 ft and 250 knots, borderline because the 200 knot Class C limit uses some of the room): on path by the gate, or an advisory plus a 360 or S-turn, or a go-around at the gate. All pass; a landing past a busted gate fails.
+- **FOLLOW**: go around if the lead has not cleared the runway when the follower is about half a mile out or at 200 ft AGL (`FinalApproachPhase.AutoGoAroundAgl`). The controller rule is 7110.65 3-10-3; for the pilot it is the AIM 5-4-23 responsibility. A follower lighter than a heavy lead stays at or above the lead's path.
+- **Any case that reaches the gate height outside the gate limits**: under industry SOP an unstable approach below the gate requires a go-around, so the test treats a go-around there as correct and a landing as a defect.
+- **Low and slow** is never a refusal: the pilot holds altitude until intercepting the path, and a go-around there is a defect.
+
+Unmodelled: whether YAAT issues any geometric "unable" at CVA issue for a high-and-close case (the bare-CAPP refusal covers the field or traffic not in sight only), and terrain (the Oakland hills east of KOAK, the Sierra foothills east of KFAT). Without terrain, minimum AGL over the route is recorded as data, never checked. `FinalApproachPhase`'s too-high check is MAP-based and is not a visual-approach criterion.
+
 ## Visual following — `AirborneFollowHelper` + `VfrFollowPhase`
 
 `AirborneFollowHelper` (`src/Yaat.Sim/Phases/AirborneFollowHelper.cs`) provides speed/timing adjustments for any
