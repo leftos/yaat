@@ -299,6 +299,25 @@ public class ScenarioMergeViewModelTests
     }
 
     [Fact]
+    public void Sections_EveryGeneralSection_IsTheFacadesInViewOrder()
+    {
+        ScenarioMergeViewModel vm = SampleMerge();
+
+        string[] expected =
+        [
+            "General",
+            "ATC positions",
+            "Initialization triggers",
+            "Generators",
+            "VFR arrival generators",
+            "Overflight generators",
+            "Strip bays",
+        ];
+
+        Assert.Equal(expected, vm.Sections.Select(section => section.Name));
+    }
+
+    [Fact]
     public void ItemNotes_TwoWay_OnlyInOneSideAndNotInTheOther()
     {
         ScenarioMergeRowViewModel mineOnly = Row(Merge(null, WithExtraAircraft(Sample()), Sample()), "/aircraft/18");

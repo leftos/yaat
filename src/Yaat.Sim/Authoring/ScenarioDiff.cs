@@ -71,18 +71,11 @@ public static class ScenarioDiff
 /// <summary>The editor's tab or section for each top-level scenario key, and its label for each field.</summary>
 internal static class ScenarioFieldLabels
 {
-    public const string General = "General";
+    public const string General = ScenarioSections.General;
 
-    private static readonly Dictionary<string, (string Section, string Noun)> Lists = new(StringComparer.Ordinal)
-    {
-        ["aircraft"] = ("Aircraft", "Aircraft"),
-        ["atc"] = ("ATC positions", "ATC position"),
-        ["initializationTriggers"] = ("Initialization triggers", "Initialization trigger"),
-        ["aircraftGenerators"] = ("Generators", "Arrival generator"),
-        ["vfrArrivalGenerators"] = ("VFR arrival generators", "VFR arrival generator"),
-        ["overflightGenerators"] = ("Overflight generators", "Overflight generator"),
-        ["flightStripConfigurations"] = ("Strip bays", "Strip bay"),
-    };
+    private static readonly Dictionary<string, (string Section, string Noun)> Lists = ScenarioSections
+        .Entries.Where(entry => entry.Key is not null)
+        .ToDictionary(entry => entry.Key!, entry => (entry.Section, entry.Noun!), StringComparer.Ordinal);
 
     private static readonly Dictionary<string, Dictionary<string, string>> Fields = new(StringComparer.Ordinal)
     {
@@ -116,7 +109,7 @@ internal static class ScenarioFieldLabels
     };
 
     /// <summary>The tab or General-tab section a top-level key's value sits on.</summary>
-    public static string SectionOf(string rootKey) => Lists.TryGetValue(rootKey, out (string Section, string Noun) list) ? list.Section : General;
+    public static string SectionOf(string rootKey) => ScenarioSections.SectionOf(rootKey);
 
     /// <summary>
     /// The label of a field: <paramref name="labelPath"/> is its member names below the section's list item (below the root on

@@ -27,38 +27,15 @@ public enum ScenarioMergeTab
 /// </summary>
 public sealed partial class ScenarioMergeViewModel : ObservableObject
 {
-    internal const string GeneralSection = "General";
+    internal const string GeneralSection = ScenarioSections.General;
 
-    private const string AircraftSectionName = "Aircraft";
+    private const string AircraftSectionName = ScenarioSections.Aircraft;
 
     private const string AircraftKey = "aircraft";
 
     private static readonly ILogger Log = AppLog.CreateLogger<ScenarioMergeViewModel>();
 
     private static readonly JsonDocumentOptions ParseOptions = new() { CommentHandling = JsonCommentHandling.Skip };
-
-    // The General tab's lists in view order, by their scenario member.
-    private static readonly (string Key, string Section)[] Lists =
-    [
-        ("atc", "ATC positions"),
-        ("initializationTriggers", "Initialization triggers"),
-        ("aircraftGenerators", "Generators"),
-        ("vfrArrivalGenerators", "VFR arrival generators"),
-        ("overflightGenerators", "Overflight generators"),
-        ("flightStripConfigurations", "Strip bays"),
-    ];
-
-    private static readonly Dictionary<string, int> SectionRanks = new(StringComparer.Ordinal)
-    {
-        ["General"] = 0,
-        ["ATC positions"] = 1,
-        ["Initialization triggers"] = 2,
-        ["Generators"] = 3,
-        ["VFR arrival generators"] = 4,
-        ["Overflight generators"] = 5,
-        ["Strip bays"] = 6,
-        [AircraftSectionName] = 7,
-    };
 
     private readonly Dictionary<string, MergeChoice> _choices = new(StringComparer.Ordinal);
 
@@ -121,9 +98,9 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
         Plan = plan;
         Rows = [.. plan.Rows.Select((row, index) => new ScenarioMergeRowViewModel(row, plan.IsTwoWay, index, Choose))];
         WatchEditors();
-        _clashOrder = [.. Rows.Where(row => row.IsClash).OrderBy(row => RankOf(row.Section)).ThenBy(row => row.Index)];
+        _clashOrder = [.. Rows.Where(row => row.IsClash).OrderBy(row => ScenarioSections.Rank(row.Section)).ThenBy(row => row.Index)];
         var sides = MergeSides.Read(request.Texts);
-        Sections = [FieldSection(sides), .. Lists.Select(list => ListSection(sides, list.Key, list.Section))];
+        Sections = [FieldSection(sides), .. ScenarioSections.GeneralLists.Select(list => ListSection(sides, list.Key, list.Section))];
         AircraftLines = AircraftLinesOf(sides);
         AircraftSection = Section(AircraftSectionName, OrderLines(sides, AircraftSectionName, AircraftKey));
         Refresh();
@@ -219,8 +196,6 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
     private bool CanGoNext() => (MergedAircraft is null) && !_applying && (_position < (_clashOrder.Count - 1));
 
     private bool CanGoPrevious() => (MergedAircraft is null) && !_applying && (_position > 0);
-
-    private static int RankOf(string section) => SectionRanks[section];
 
     private static string Count(int count, string noun, string plural) => $"{count} {(count == 1 ? noun : plural)}";
 
@@ -370,8 +345,6 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
 
     private static string Escape(string key) => key.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
 
-    private static bool IsListKey(string key) => (key == AircraftKey) || Lists.Any(list => list.Key == key);
-
     private static string? IdOf(JsonObject? item) => ScenarioMergeItemKeys.IdOf(item);
 
     private static string? TextOf(JsonObject? item, string key) =>
@@ -434,18 +407,6 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
         return TextOf(item, "aircraftId") ?? TextOf(item, "command") ?? id;
     }
 
-    // The editor's labels for the settings fields, from the engine: each field planned against a scenario without it.
-    private static Dictionary<string, string> FieldLabels(MergeSides sides, List<string> keys)
-    {
-        var fields = new JsonObject();
-        foreach (string key in keys)
-        {
-            fields[key] = (sides.Mine.TryGetPropertyValue(key, out JsonNode? value) ? value : sides.Theirs[key])?.DeepClone();
-        }
-
-        return ScenarioMerge.Plan(null, fields.ToJsonString(), "{}").Rows.ToDictionary(row => row.Path, row => row.Label, StringComparer.Ordinal);
-    }
-
     private ScenarioMergeLineViewModel NewLine(ScenarioMergeLineText text, List<ScenarioMergeRowViewModel> rows, ScenarioMergeOrderListing? order)
     {
         var line = new ScenarioMergeLineViewModel(text, rows, order, ChooseRows);
@@ -471,9 +432,8 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
 
     private ScenarioMergeSectionViewModel FieldSection(MergeSides sides)
     {
-        List<string> keys = sides.Keys(key => !IsListKey(key));
-        Dictionary<string, string> labels = FieldLabels(sides, keys);
-        return Section(GeneralSection, [.. keys.Select(key => FieldLine(sides, key, labels["/" + Escape(key)]))]);
+        List<string> keys = sides.Keys(key => !ScenarioSections.IsListKey(key));
+        return Section(GeneralSection, [.. keys.Select(key => FieldLine(sides, key, ScenarioSections.FieldLabel(key)))]);
     }
 
     private ScenarioMergeLineViewModel FieldLine(MergeSides sides, string key, string label)
