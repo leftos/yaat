@@ -1,5 +1,7 @@
+using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Client.Services;
+using Yaat.Client.UI.Tests.Helpers;
 
 namespace Yaat.Client.UI.Tests;
 
@@ -40,7 +42,7 @@ public class UserPreferencesFavoriteVideoMapsTests
         // Same key string under different scopes must not bleed into one another.
         Assert.True(prefs.IsFavoriteVideoMap(FavoriteMapScope.Artcc, key, "map-shared"));
         Assert.False(prefs.IsFavoriteVideoMap(FavoriteMapScope.Airport, key, "map-shared"));
-        Assert.False(prefs.IsFavoriteVideoMap(FavoriteMapScope.Scenario, key, "map-shared"));
+        Assert.False(prefs.IsFavoriteVideoMap(FavoriteMapScope.Position, key, "map-shared"));
     }
 
     [Fact]
@@ -60,17 +62,17 @@ public class UserPreferencesFavoriteVideoMapsTests
     [Fact]
     public void SetFavoriteVideoMap_MultipleMapsPerKey_AreTracked()
     {
-        const string scenario = "TEST-fav-multi-scenario-XYZ";
+        const string position = "TEST-FAV-MULTI-POSITION_XYZ";
         var prefs = new UserPreferences();
-        prefs.SetFavoriteVideoMap(FavoriteMapScope.Scenario, scenario, "map-1", true);
-        prefs.SetFavoriteVideoMap(FavoriteMapScope.Scenario, scenario, "map-2", true);
+        prefs.SetFavoriteVideoMap(FavoriteMapScope.Position, position, "map-1", true);
+        prefs.SetFavoriteVideoMap(FavoriteMapScope.Position, position, "map-2", true);
 
-        Assert.True(prefs.IsFavoriteVideoMap(FavoriteMapScope.Scenario, scenario, "map-1"));
-        Assert.True(prefs.IsFavoriteVideoMap(FavoriteMapScope.Scenario, scenario, "map-2"));
+        Assert.True(prefs.IsFavoriteVideoMap(FavoriteMapScope.Position, position, "map-1"));
+        Assert.True(prefs.IsFavoriteVideoMap(FavoriteMapScope.Position, position, "map-2"));
 
         // Removing one leaves the other and keeps the entry alive.
-        prefs.SetFavoriteVideoMap(FavoriteMapScope.Scenario, scenario, "map-1", false);
-        Assert.Equal(["map-2"], prefs.GetFavoriteVideoMaps(FavoriteMapScope.Scenario, scenario));
+        prefs.SetFavoriteVideoMap(FavoriteMapScope.Position, position, "map-1", false);
+        Assert.Equal(["map-2"], prefs.GetFavoriteVideoMaps(FavoriteMapScope.Position, position));
     }
 
     [Fact]
@@ -82,5 +84,31 @@ public class UserPreferencesFavoriteVideoMapsTests
         prefs.SetFavoriteVideoMap(FavoriteMapScope.Artcc, artcc, "map-dup", true);
 
         Assert.Equal(["map-dup"], prefs.GetFavoriteVideoMaps(FavoriteMapScope.Artcc, artcc));
+    }
+
+    [Fact]
+    public void AdoptScenarioFavorites_PositionWithNone_TakesTheScenariosMaps_AndTheScenarioEntryIsDropped()
+    {
+        OldFavoritesFile.Write(metars: [], maps: new JsonObject { ["S1"] = new JsonArray("map-1") });
+        var prefs = new UserPreferences();
+
+        prefs.AdoptScenarioFavorites("S1", "SJC_APP");
+
+        Assert.Equal(["map-1"], prefs.GetFavoriteVideoMaps(FavoriteMapScope.Position, "SJC_APP"));
+        Assert.Equal(["map-1"], new UserPreferences().GetFavoriteVideoMaps(FavoriteMapScope.Position, "SJC_APP"));
+        prefs.AdoptScenarioFavorites("S1", "OAK_GND");
+        Assert.Empty(prefs.GetFavoriteVideoMaps(FavoriteMapScope.Position, "OAK_GND"));
+    }
+
+    [Fact]
+    public void AdoptScenarioFavorites_PositionWithMaps_KeepsItsOwn()
+    {
+        OldFavoritesFile.Write(metars: [], maps: new JsonObject { ["S1"] = new JsonArray("map-1") });
+        var prefs = new UserPreferences();
+        prefs.SetFavoriteVideoMap(FavoriteMapScope.Position, "SJC_APP", "map-2", true);
+
+        prefs.AdoptScenarioFavorites("S1", "SJC_APP");
+
+        Assert.Equal(["map-2"], prefs.GetFavoriteVideoMaps(FavoriteMapScope.Position, "SJC_APP"));
     }
 }

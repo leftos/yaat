@@ -10,10 +10,12 @@ using Yaat.Sim;
 namespace Yaat.Client.Views.Scope.Prefs;
 
 /// <summary>
-/// Per-facility and per-scenario store for the YAAT Scope pref sets and the Scope's saved current state: the named sets in
+/// Per-facility and per-position store for the YAAT Scope pref sets and the Scope's saved current state: the named sets in
 /// <c>&lt;root&gt;/prefsets/&lt;facility&gt;.json</c> and the current state in
-/// <c>&lt;root&gt;/current/&lt;facility&gt;.json</c>, beside each scenario's own current state in
-/// <c>&lt;root&gt;/current-scenario/&lt;scenario&gt;.json</c>. Each file is an envelope carrying a <c>version</c> beside its
+/// <c>&lt;root&gt;/current/&lt;facility&gt;.json</c>, beside each student position's own current state in
+/// <c>&lt;root&gt;/current-position/&lt;CALLSIGN&gt;.json</c>, and each scenario with no student position's own in
+/// <c>&lt;root&gt;/current-scenario/&lt;scenario&gt;.json</c>; a scenario with a student position has its file there adopted by
+/// the position, then deleted. Each file is an envelope carrying a <c>version</c> beside its
 /// <c>sets</c> or <c>state</c>; a file with no version, or version 0, is read as the current version, and a newer or
 /// unrecognised version is read for the fields this build knows, with one warning and no rewrite. Every entry is read on
 /// its own, so one malformed set is dropped with a warning while the rest load, and a file that is not valid JSON is copied
@@ -21,7 +23,8 @@ namespace Yaat.Client.Views.Scope.Prefs;
 /// other sets.
 /// </summary>
 /// <param name="rootDir">
-/// The folder holding the <c>prefsets</c>, <c>current</c> and <c>current-scenario</c> directories, created on write.
+/// The folder holding the <c>prefsets</c>, <c>current</c>, <c>current-position</c> and <c>current-scenario</c> directories,
+/// created on write.
 /// </param>
 /// <param name="log">The logger unreadable and unwritable files are reported to.</param>
 public sealed class ScopePrefSetStore(string rootDir, ILogger log)
@@ -37,9 +40,13 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
 
     private const int MaxScenarioIdLength = 64;
 
+    private const int MaxPositionIdLength = 64;
+
     private const string CurrentDir = "current";
 
     private const string ScenarioCurrentDir = "current-scenario";
+
+    private const string PositionCurrentDir = "current-position";
 
     // Serializes file IO across instances (parallel tests share processes).
     private static readonly Lock FileLock = new();
@@ -89,6 +96,25 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
     /// </summary>
     /// <param name="scenarioId">The scenario id to check.</param>
     public static bool IsSafeScenarioId([NotNullWhen(true)] string? scenarioId) => IsSafeToken(scenarioId, MaxScenarioIdLength);
+
+    /// <summary>
+    /// True with <paramref name="normalized"/> set to the uppercase form when <paramref name="positionId"/> can name a student
+    /// position's current-state files: 1 to 64 letters, digits, <c>_</c> or <c>-</c>, and not a device name; false with null
+    /// otherwise. The uppercase form is the key, so <c>sjc_app</c> and <c>SJC_APP</c> share one file.
+    /// </summary>
+    /// <param name="positionId">The student position's callsign to check.</param>
+    /// <param name="normalized">The uppercase invariant form, or null when the id is refused.</param>
+    public static bool TryNormalizePositionId(string? positionId, [NotNullWhen(true)] out string? normalized)
+    {
+        if (!IsSafeToken(positionId, MaxPositionIdLength))
+        {
+            normalized = null;
+            return false;
+        }
+
+        normalized = positionId.ToUpperInvariant();
+        return true;
+    }
 
     /// <summary>
     /// True with <paramref name="normalized"/> set to the uppercase form when <paramref name="name"/> is 1 to 16 letters,
@@ -323,6 +349,143 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
         ArgumentNullException.ThrowIfNull(state);
         EnsureSafeScenarioId(scenarioId);
         SaveCurrentAt(CurrentPath(ScenarioCurrentDir, scenarioId, slot), state);
+    }
+
+    /// <summary>
+    /// The current state saved in the student position's <paramref name="slot"/>, or null when it has none or it cannot be
+    /// read. The id is compared in its uppercase form.
+    /// </summary>
+    /// <param name="positionId">The student position's callsign.</param>
+    /// <param name="slot">The Scope window's slot: <see cref="PrimarySlot"/> for the primary Scope, n for extra window #n.</param>
+    /// <exception cref="ArgumentException"><paramref name="positionId"/> is not a safe position id.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="slot"/> is below <see cref="PrimarySlot"/>.</exception>
+    public ScopePrefSet? LoadPositionCurrent(string positionId, int slot) =>
+        LoadCurrentAt(CurrentPath(PositionCurrentDir, NormalizePositionId(positionId), slot));
+
+    /// <summary>Saves <paramref name="state"/> as the current state in the student position's <paramref name="slot"/>.</summary>
+    /// <param name="positionId">The student position's callsign, stored in its uppercase form.</param>
+    /// <param name="slot">The Scope window's slot: <see cref="PrimarySlot"/> for the primary Scope, n for extra window #n.</param>
+    /// <param name="state">The Scope's state; its name is the active set's, or null.</param>
+    /// <exception cref="ArgumentException"><paramref name="positionId"/> is not a safe position id.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="slot"/> is below <see cref="PrimarySlot"/>.</exception>
+    /// <exception cref="IOException">The file is corrupt with no backup, or its version is unknown, so writing would lose its contents.</exception>
+    public void SavePositionCurrent(string positionId, int slot, ScopePrefSet state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        SaveCurrentAt(CurrentPath(PositionCurrentDir, NormalizePositionId(positionId), slot), state);
+    }
+
+    /// <summary>The slots the scenario has an old per-scenario state file for, in ascending order; empty when it has none.</summary>
+    /// <param name="scenarioId">The scenario whose files to list.</param>
+    /// <exception cref="ArgumentException"><paramref name="scenarioId"/> is not a safe scenario id.</exception>
+    public IReadOnlyList<int> ScenarioCurrentSlots(string scenarioId)
+    {
+        EnsureSafeScenarioId(scenarioId);
+        lock (FileLock)
+        {
+            return [.. ScenarioFiles(scenarioId).Select(file => file.Slot).OfType<int>().Order()];
+        }
+    }
+
+    /// <summary>
+    /// Deletes the scenario's old per-scenario state: its primary file, each extra window's <c>#n</c> file and the
+    /// <c>.bak</c> copy of each. True when it deleted one; a file that cannot be deleted, or a folder that cannot be listed, is
+    /// logged and left.
+    /// </summary>
+    /// <param name="scenarioId">The scenario whose files to delete.</param>
+    /// <exception cref="ArgumentException"><paramref name="scenarioId"/> is not a safe scenario id.</exception>
+    public bool DeleteScenarioCurrent(string scenarioId)
+    {
+        EnsureSafeScenarioId(scenarioId);
+        bool deleted = false;
+        lock (FileLock)
+        {
+            if (ListScenarioFiles(scenarioId) is not { } files)
+            {
+                return false;
+            }
+
+            foreach ((string path, _) in files)
+            {
+                try
+                {
+                    File.Delete(path);
+                    deleted = true;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    log.LogWarning(ex, "Could not delete the old scope state file {Path}", path);
+                }
+            }
+        }
+
+        return deleted;
+    }
+
+    // The scenario's files in current-scenario, or null, with a warning naming the folder, when it cannot be listed.
+    private List<(string Path, int? Slot)>? ListScenarioFiles(string scenarioId)
+    {
+        try
+        {
+            return [.. ScenarioFiles(scenarioId)];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.LogWarning(ex, "Could not list the old scope state files in {Path}", Path.Combine(rootDir, ScenarioCurrentDir));
+            return null;
+        }
+    }
+
+    // The scenario's files in current-scenario: "{id}.json", "{id}#n.json" and their ".bak" copies; Slot is null for a copy.
+    private IEnumerable<(string Path, int? Slot)> ScenarioFiles(string scenarioId)
+    {
+        string dir = Path.Combine(rootDir, ScenarioCurrentDir);
+        if (!Directory.Exists(dir))
+        {
+            yield break;
+        }
+
+        foreach (string path in Directory.EnumerateFiles(dir, scenarioId + "*"))
+        {
+            string name = Path.GetFileName(path);
+            bool backup = name.EndsWith(".json.bak", StringComparison.OrdinalIgnoreCase);
+            string stem = name[..^(backup ? ".json.bak".Length : ".json".Length)];
+            if (!(backup || name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) || (ScenarioSlotOf(stem, scenarioId) is not { } slot))
+            {
+                continue;
+            }
+
+            yield return (path, backup ? null : slot);
+        }
+    }
+
+    // The slot a "{id}" or "{id}#n" file stem names for the scenario, or null when the stem is another scenario's.
+    private static int? ScenarioSlotOf(string stem, string scenarioId)
+    {
+        if (string.Equals(stem, scenarioId, StringComparison.Ordinal))
+        {
+            return PrimarySlot;
+        }
+
+        string prefix = scenarioId + "#";
+        bool extra =
+            (stem.Length > prefix.Length) && stem.StartsWith(prefix, StringComparison.Ordinal) && stem[prefix.Length..].All(char.IsAsciiDigit);
+        return (extra && int.TryParse(stem[prefix.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out int slot) && (slot > PrimarySlot))
+            ? slot
+            : null;
+    }
+
+    private static string NormalizePositionId(string positionId)
+    {
+        if (!TryNormalizePositionId(positionId, out string? normalized))
+        {
+            throw new ArgumentException(
+                $"'{positionId}' is not a safe position id: 1 to {MaxPositionIdLength} letters, digits, '_' or '-'.",
+                nameof(positionId)
+            );
+        }
+
+        return normalized;
     }
 
     private void SaveCurrentAt(string path, ScopePrefSet state)

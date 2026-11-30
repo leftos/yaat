@@ -1012,6 +1012,7 @@ public partial class MainViewModel
         RelabelRoomTitle(result.ArtccId);
         ResetPilotVoiceWarningSession();
         SaveOutgoingScopeStates();
+        ActiveStudentPositionKey = RadarSettingsKey.NormalizePosition(result.StudentPositionCallsign);
         ActiveScenarioId = result.ScenarioId;
         ActiveScenarioName = result.ScenarioName;
         SessionStartUtc = result.SessionStartUtc;
@@ -1070,7 +1071,7 @@ public partial class MainViewModel
         string artccId = result.ArtccId ?? _preferences.ArtccId;
         if (!string.IsNullOrEmpty(artccId))
         {
-            _ = ScopeMaps.LoadAsync(artccId, result.PrimaryAirportId, result.ScenarioId);
+            _ = ScopeMaps.LoadAsync(artccId, result.PrimaryAirportId, ActiveRadarSettingsKey);
 
             if (!string.IsNullOrEmpty(result.PrimaryAirportId))
             {
@@ -1082,8 +1083,9 @@ public partial class MainViewModel
         // exactly as the docked views just did.
         _lastScenarioId = result.ScenarioId;
 
-        // Each Scope saved the outgoing scenario's view first thing; now it restores the recording's scenario's view.
-        SetScopeScenario(result.ScenarioId);
+        // Each Scope saved the outgoing view first thing; now each restores the recording's, by its student position or,
+        // with none, by its scenario.
+        RestoreScopesForSettingsKey(result.ScenarioId, ActiveRadarSettingsKey);
 
         // Extra Ground windows follow their own airport, not the recording's: each re-evaluates whether it
         // mirrors the primary's layout.

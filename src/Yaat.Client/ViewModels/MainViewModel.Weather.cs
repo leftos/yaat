@@ -822,7 +822,7 @@ public partial class MainViewModel
             return;
         }
 
-        string? scenarioId = ActiveScenarioId;
+        RadarSettingsKey? favorites = ActiveRadarSettingsKey;
         var entries = new List<MetarEntry>(metars.Count);
         foreach (string raw in metars)
         {
@@ -838,8 +838,9 @@ public partial class MainViewModel
                 stationId = stationId[1..];
             }
 
-            bool canFavorite = (stationId is not null) && !string.IsNullOrEmpty(scenarioId);
-            bool isFavorite = canFavorite && _preferences.IsFavoriteMetarStation(scenarioId!, stationId!);
+            bool canFavorite = (stationId is not null) && (favorites is not null);
+            bool isFavorite =
+                (stationId is not null) && (favorites is { } key) && _preferences.IsFavoriteMetarStation(key.MetarScope, key.Value, stationId);
             entries.Add(new MetarEntry(stationId, raw.Trim(), isFavorite, canFavorite));
         }
 
@@ -857,8 +858,8 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// Re-sorts the METAR list from the last broadcast, picking up the active scenario's
-    /// favorites. Called after a favorite toggle and on every scenario transition.
+    /// Re-sorts the METAR list from the last broadcast, picking up the active student position's
+    /// (else the scenario's) favorites. Called after a favorite toggle and on every scenario transition.
     /// </summary>
     private void RefreshMetarOrdering()
     {
@@ -871,13 +872,12 @@ public partial class MainViewModel
     [RelayCommand]
     private void ToggleMetarFavorite(MetarEntry entry)
     {
-        string? scenarioId = ActiveScenarioId;
-        if ((entry.StationId is null) || string.IsNullOrEmpty(scenarioId))
+        if ((entry.StationId is null) || (ActiveRadarSettingsKey is not { } favorites))
         {
             return;
         }
 
-        _preferences.SetFavoriteMetarStation(scenarioId, entry.StationId, !entry.IsFavorite);
+        _preferences.SetFavoriteMetarStation(favorites.MetarScope, favorites.Value, entry.StationId, !entry.IsFavorite);
         RefreshMetarOrdering();
     }
 

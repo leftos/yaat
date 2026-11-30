@@ -2611,13 +2611,14 @@ public sealed partial class UserPreferences
         {
             FavoriteMapScope.Artcc => _data.FavoriteVideoMapsByArtcc,
             FavoriteMapScope.Airport => _data.FavoriteVideoMapsByAirport,
+            FavoriteMapScope.Position => _data.FavoriteVideoMapsByPosition,
             FavoriteMapScope.Scenario => _data.FavoriteVideoMapsByScenario,
             _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, "Unknown favorite-map scope"),
         };
 
     /// <summary>
-    /// Returns the favorited video-map ids saved under the given scope key (ARTCC id, airport id, or
-    /// scenario id). Empty when nothing has been favorited for that key.
+    /// Returns the favorited video-map ids saved under the given scope key (ARTCC id, airport id, student position key, or
+    /// the id of a scenario with no student position). Empty when nothing has been favorited for that key.
     /// </summary>
     public IReadOnlyList<string> GetFavoriteVideoMaps(FavoriteMapScope scope, string key) =>
         FavoriteVideoMapStore(scope).TryGetValue(key, out List<string>? maps) ? maps : [];
@@ -2660,25 +2661,34 @@ public sealed partial class UserPreferences
         Save();
     }
 
-    /// <summary>
-    /// True when the METAR station (display id, e.g. "OAK") is favorited for the given scenario.
-    /// </summary>
-    public bool IsFavoriteMetarStation(string scenarioId, string stationId) =>
-        _data.FavoriteMetarStationsByScenario.TryGetValue(scenarioId, out List<string>? stations) && stations.Contains(stationId);
+    private Dictionary<string, List<string>> FavoriteMetarStore(FavoriteMetarScope scope) =>
+        scope switch
+        {
+            FavoriteMetarScope.Position => _data.FavoriteMetarStationsByPosition,
+            FavoriteMetarScope.Scenario => _data.FavoriteMetarStationsByScenario,
+            _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, "Unknown favorite-METAR scope"),
+        };
 
     /// <summary>
-    /// Adds or removes <paramref name="stationId"/> from the METAR stations favorited for the given
-    /// scenario, dropping the scenario key entirely when its last favorite is removed, then persists.
+    /// True when the METAR station (display id, e.g. "OAK") is favorited under the given scope key: a student position key,
+    /// or the id of a scenario with no student position.
     /// </summary>
-    public void SetFavoriteMetarStation(string scenarioId, string stationId, bool isFavorite)
+    public bool IsFavoriteMetarStation(FavoriteMetarScope scope, string key, string stationId) =>
+        FavoriteMetarStore(scope).TryGetValue(key, out List<string>? stations) && stations.Contains(stationId);
+
+    /// <summary>
+    /// Adds or removes <paramref name="stationId"/> from the METAR stations favorited under the given
+    /// scope key, dropping the key entirely when its last favorite is removed, then persists.
+    /// </summary>
+    public void SetFavoriteMetarStation(FavoriteMetarScope scope, string key, string stationId, bool isFavorite)
     {
-        Dictionary<string, List<string>> store = _data.FavoriteMetarStationsByScenario;
+        Dictionary<string, List<string>> store = FavoriteMetarStore(scope);
         if (isFavorite)
         {
-            if (!store.TryGetValue(scenarioId, out List<string>? stations))
+            if (!store.TryGetValue(key, out List<string>? stations))
             {
                 stations = [];
-                store[scenarioId] = stations;
+                store[key] = stations;
             }
 
             if (!stations.Contains(stationId))
@@ -2686,16 +2696,51 @@ public sealed partial class UserPreferences
                 stations.Add(stationId);
             }
         }
-        else if (store.TryGetValue(scenarioId, out List<string>? stations))
+        else if (store.TryGetValue(key, out List<string>? stations))
         {
             stations.Remove(stationId);
             if (stations.Count == 0)
             {
-                store.Remove(scenarioId);
+                store.Remove(key);
             }
         }
 
         Save();
+    }
+
+    /// <summary>
+    /// Moves the favourite video maps and METAR stations an earlier build kept for <paramref name="scenarioId"/> to the
+    /// student position <paramref name="positionKey"/>: each list becomes the position's when the position has none, and the
+    /// scenario's entry is dropped either way. Saves when it changed anything.
+    /// </summary>
+    public void AdoptScenarioFavorites(string scenarioId, string positionKey)
+    {
+        bool maps = AdoptScenarioEntry(_data.FavoriteVideoMapsByScenario, _data.FavoriteVideoMapsByPosition, scenarioId, positionKey);
+        bool metars = AdoptScenarioEntry(_data.FavoriteMetarStationsByScenario, _data.FavoriteMetarStationsByPosition, scenarioId, positionKey);
+        if (maps || metars)
+        {
+            Save();
+        }
+    }
+
+    private static bool AdoptScenarioEntry(
+        Dictionary<string, List<string>> byScenario,
+        Dictionary<string, List<string>> byPosition,
+        string scenarioId,
+        string positionKey
+    )
+    {
+        if (!byScenario.Remove(scenarioId, out List<string>? old))
+        {
+            return false;
+        }
+
+        if ((!byPosition.ContainsKey(positionKey)) && (old.Count > 0))
+        {
+            byPosition[positionKey] = old;
+        }
+
+        return true;
     }
 
     public SavedGroundSettings? GetGroundSettings(string scenarioId)
@@ -2948,6 +2993,8 @@ public sealed partial class UserPreferences
             FavoriteVideoMapsByAirport = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteVideoMapsByAirport", []),
             FavoriteVideoMapsByScenario = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteVideoMapsByScenario", []),
             FavoriteMetarStationsByScenario = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteMetarStationsByScenario", []),
+            FavoriteVideoMapsByPosition = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteVideoMapsByPosition", []),
+            FavoriteMetarStationsByPosition = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteMetarStationsByPosition", []),
             WindowGeometries = GetFieldOr<Dictionary<string, SavedWindowGeometry>>(obj, "windowGeometries", []),
             Layouts = GetFieldOr<List<SavedLayout>>(obj, "layouts", []),
             LegacyWindowProfiles = GetFieldOr<List<SavedLayout>?>(obj, "windowProfiles", null),
@@ -3391,6 +3438,11 @@ public sealed partial class UserPreferences
         public Dictionary<string, List<string>> FavoriteVideoMapsByAirport { get; set; } = [];
         public Dictionary<string, List<string>> FavoriteVideoMapsByScenario { get; set; } = [];
         public Dictionary<string, List<string>> FavoriteMetarStationsByScenario { get; set; } = [];
+
+        // The favourites kept per student position (callsign uppercased). The two by-scenario keys above hold a scenario
+        // with no student position's own; a scenario with one adopts its entry on load, then drops it.
+        public Dictionary<string, List<string>> FavoriteVideoMapsByPosition { get; set; } = [];
+        public Dictionary<string, List<string>> FavoriteMetarStationsByPosition { get; set; } = [];
         public Dictionary<string, double> GroundRotationByAirport { get; set; } = [];
         public Dictionary<string, SavedWindowGeometry> WindowGeometries { get; set; } = [];
         public List<SavedLayout> Layouts { get; set; } = [];
@@ -3918,12 +3970,23 @@ public sealed class SavedMacro
 
 /// <summary>
 /// Scope a favorited video map is saved under: the whole ARTCC, the scenario's primary
-/// airport, or one specific scenario.
+/// airport, the scenario's student position, or, for a scenario with none, the scenario itself.
 /// </summary>
 public enum FavoriteMapScope
 {
     Artcc,
     Airport,
+    Position,
+    Scenario,
+}
+
+/// <summary>
+/// Scope a favorited METAR station is saved under: the scenario's student position, or, for a scenario with no student
+/// position, the scenario itself.
+/// </summary>
+public enum FavoriteMetarScope
+{
+    Position,
     Scenario,
 }
 

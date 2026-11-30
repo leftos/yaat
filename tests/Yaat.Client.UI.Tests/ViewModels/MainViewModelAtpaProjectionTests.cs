@@ -53,6 +53,7 @@ public class MainViewModelAtpaProjectionTests
                 ScenarioName = "ATPA Test",
                 PrimaryAirportId = "OAK",
                 PositionDisplayConfig = null,
+                StudentPositionCallsign = null,
                 FlightStripsConfig = null,
                 Aircraft = [.. callsigns.Select(MakeAircraft)],
                 ElapsedSeconds = 0,

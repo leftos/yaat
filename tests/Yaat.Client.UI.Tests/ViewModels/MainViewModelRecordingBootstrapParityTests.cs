@@ -71,6 +71,7 @@ public class MainViewModelRecordingBootstrapParityTests
                 ScenarioName = ScenarioName,
                 PrimaryAirportId = AirportId,
                 PositionDisplayConfig = null,
+                StudentPositionCallsign = null,
                 FlightStripsConfig = null,
                 Aircraft = aircraft,
                 ElapsedSeconds = 0,

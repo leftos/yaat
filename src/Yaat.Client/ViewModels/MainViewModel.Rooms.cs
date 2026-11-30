@@ -966,6 +966,7 @@ public partial class MainViewModel
                     ScenarioName = state.ScenarioName,
                     PrimaryAirportId = state.PrimaryAirportId,
                     PositionDisplayConfig = state.PositionDisplayConfig,
+                    StudentPositionCallsign = state.StudentPositionCallsign,
                     FlightStripsConfig = state.FlightStripsConfig,
                     Aircraft = state.AllAircraft,
                     ElapsedSeconds = state.ElapsedSeconds,

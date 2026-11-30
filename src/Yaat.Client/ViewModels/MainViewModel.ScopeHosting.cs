@@ -172,14 +172,14 @@ public partial class MainViewModel
         (ScopePrefSetStore? prefStore, ScopeProfileStore? profileStore) = ScopeStoreFactory();
         var instance = new ScopeViewInstance { Ordinal = ordinal, Vm = new ScopeViewModel(this, prefStore, profileStore, ordinal) };
 
-        // Its slot's state for the scenario showing wins over the facility's, as on a scenario load.
-        instance.Vm.SetScenario(ActiveScenarioId);
+        // Its slot's state for the Radar settings key showing wins over the facility's, as on a scenario load.
+        instance.Vm.SetSettingsKey(ActiveRadarSettingsKey);
         ExtraScopeViews.Add(instance);
         return instance;
     }
 
     /// <summary>
-    /// Saves every Scope's view under the facility and the scenario it shows, before a scenario or recording load
+    /// Saves every Scope's view under the facility and the Radar settings key it shows, before a scenario or recording load
     /// replaces it; a no-op with no scenario active, whose view an unload already saved.
     /// </summary>
     private void SaveOutgoingScopeStates()
@@ -195,12 +195,89 @@ public partial class MainViewModel
         }
     }
 
-    /// <summary>Makes <paramref name="scenarioId"/> the scenario every Scope shows, restoring each one's saved view of it.</summary>
-    private void SetScopeScenario(string? scenarioId)
+    /// <summary>
+    /// The active scenario's student position key (<see cref="RadarSettingsKey.NormalizePosition"/>), as the server sends it
+    /// on every scenario, room and recording load; null with no scenario, or a scenario with no student position the store
+    /// accepts. A rewind keeps it.
+    /// </summary>
+    public string? ActiveStudentPositionKey { get; internal set; }
+
+    /// <summary>
+    /// The key the active scenario's Radar settings are kept under (<see cref="RadarSettingsKey.For"/>): its student position,
+    /// else the scenario itself; null with no scenario.
+    /// </summary>
+    public RadarSettingsKey? ActiveRadarSettingsKey => RadarSettingsKey.For(ActiveStudentPositionKey, ActiveScenarioId);
+
+    /// <summary>
+    /// Restores every Scope's view for the scenario or recording just made active, keyed by <paramref name="key"/>: the
+    /// scenario's old per-scenario state goes to its student position first (<see cref="AdoptScenarioState"/>), then each
+    /// Scope restores the key's view over the facility's, and the METAR list re-sorts for the key's favourites.
+    /// </summary>
+    /// <param name="scenarioId">The scenario just made active.</param>
+    /// <param name="key">Its Radar settings key, or null.</param>
+    private void RestoreScopesForSettingsKey(string? scenarioId, RadarSettingsKey? key)
     {
+        AdoptScenarioState(scenarioId, key);
         foreach (ScopeViewModel scope in AllScopeViews)
         {
-            scope.SetScenario(scenarioId);
+            scope.SetSettingsKey(key);
+        }
+
+        RefreshMetarOrdering();
+    }
+
+    /// <summary>
+    /// Adopts a scenario's old per-scenario state into its student position, once, as the scenario loads: each Scope slot's
+    /// saved view becomes the position's when the position has none in that slot, and the favourite video maps and METAR
+    /// stations likewise; then the per-scenario copies are deleted, whether adopted or not. Nothing happens without a safe
+    /// scenario id (a live session's) or without a student position: a scenario with none keeps its own settings. A write
+    /// that fails keeps the scenario's files for the next load.
+    /// </summary>
+    /// <param name="scenarioId">The scenario being loaded.</param>
+    /// <param name="key">Its Radar settings key, or null.</param>
+    private void AdoptScenarioState(string? scenarioId, RadarSettingsKey? key)
+    {
+        if ((!ScopePrefSetStore.IsSafeScenarioId(scenarioId)) || (key?.Position is not { } position))
+        {
+            return;
+        }
+
+        _preferences.AdoptScenarioFavorites(scenarioId, position);
+        if (PrimaryScope.PrefStore is { } store)
+        {
+            AdoptScenarioScopeState(store, scenarioId, position);
+        }
+    }
+
+    /// <summary>Copies each of the scenario's saved Scope slots the position has none for into the position, then deletes them.</summary>
+    private void AdoptScenarioScopeState(ScopePrefSetStore store, string scenarioId, string position)
+    {
+        int adopted = 0;
+        try
+        {
+            foreach (int slot in store.ScenarioCurrentSlots(scenarioId))
+            {
+                if ((store.LoadPositionCurrent(position, slot) is null) && (store.LoadScenarioCurrent(scenarioId, slot) is { } state))
+                {
+                    store.SavePositionCurrent(position, slot, state);
+                    adopted++;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogWarning(ex, "Could not adopt scenario {ScenarioId}'s Scope state into position {Position}", scenarioId, position);
+            return;
+        }
+
+        if ((store.DeleteScenarioCurrent(scenarioId)) && (_log.IsEnabled(LogLevel.Information)))
+        {
+            _log.LogInformation(
+                "Deleted scenario {ScenarioId}'s old Scope state; position {Position} took {Adopted} of its slots and had the rest",
+                scenarioId,
+                position,
+                adopted
+            );
         }
     }
 
@@ -211,13 +288,15 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// Copies a scenario's old per-scenario Radar settings into the primary Scope's saved state for that scenario, once,
-    /// when the scenario has none, and into the student position's facility state when that has none, then drops the
-    /// entry from the preferences. A scenario that already has state only drops the entry. Nothing happens, and the entry
-    /// stays, without a safe scenario id; without a safe student facility only the scenario state is written.
+    /// Copies a scenario's old per-scenario Radar settings into the primary Scope's saved state, once, then drops the entry
+    /// from the preferences: into the student position's state when it has none, else, with no student position, into the
+    /// scenario's own state when it has none, as before the state moved to the position; and into the facility's when that
+    /// has none. A target that already has state only drops the entry. Nothing happens, and the entry stays, without a safe
+    /// scenario id.
     /// </summary>
     /// <param name="scenarioId">The scenario whose settings to migrate.</param>
-    private void MigrateRadarSettings(string? scenarioId)
+    /// <param name="key">The scenario's Radar settings key, or null.</param>
+    private void MigrateRadarSettings(string? scenarioId, RadarSettingsKey? key)
     {
         if ((!ScopePrefSetStore.IsSafeScenarioId(scenarioId)) || (PrimaryScope.PrefStore is not { } store))
         {
@@ -229,7 +308,8 @@ public partial class MainViewModel
             return;
         }
 
-        if (store.LoadScenarioCurrent(scenarioId, ScopePrefSetStore.PrimarySlot) is not null)
+        string? position = key?.Position;
+        if (MigrationTargetHasState(store, scenarioId, position))
         {
             _preferences.RemoveRadarSettings(scenarioId);
             return;
@@ -238,17 +318,32 @@ public partial class MainViewModel
         string? facilityToWrite = MigrationFacility(store);
         ScopePrefSet migrated = BuildMigratedPrefSet(PrimaryScope.CapturePrefSet(null), settings);
         PrimaryScope.ApplyPrefSet(migrated);
-        if (!TrySaveMigrated(store, scenarioId, facilityToWrite, migrated))
+        if (!TrySaveMigrated(store, scenarioId, position, facilityToWrite, migrated))
         {
             return;
         }
 
         _preferences.RemoveRadarSettings(scenarioId);
+        LogMigrated(scenarioId, position, facilityToWrite);
+    }
+
+    /// <summary>
+    /// True when the migration's target, the student position (or, with none, the scenario), already has a saved primary
+    /// Scope state.
+    /// </summary>
+    private static bool MigrationTargetHasState(ScopePrefSetStore store, string scenarioId, string? position) =>
+        (position is not null)
+            ? (store.LoadPositionCurrent(position, ScopePrefSetStore.PrimarySlot) is not null)
+            : (store.LoadScenarioCurrent(scenarioId, ScopePrefSetStore.PrimarySlot) is not null);
+
+    private void LogMigrated(string scenarioId, string? position, string? facilityToWrite)
+    {
         if (_log.IsEnabled(LogLevel.Information))
         {
             _log.LogInformation(
-                "Migrated scenario {ScenarioId}'s old Radar settings into its Scope state on {Facility}",
+                "Migrated scenario {ScenarioId}'s old Radar settings into position {Position} (null: the scenario) and facility {Facility}",
                 scenarioId,
+                position,
                 facilityToWrite
             );
         }
@@ -265,18 +360,28 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// Writes <paramref name="migrated"/> as the scenario's Scope state, and as the facility's when
-    /// <paramref name="facilityToWrite"/> is not null. False, with a warning logged, when the write fails.
+    /// Writes <paramref name="migrated"/> as the student position's Scope state when <paramref name="position"/> is not
+    /// null, else as the scenario's, and as the facility's when <paramref name="facilityToWrite"/> is not null. False, with
+    /// a warning logged, when the write fails.
     /// </summary>
     /// <param name="store">The store to write to.</param>
-    /// <param name="scenarioId">The scenario whose state is written.</param>
+    /// <param name="scenarioId">The scenario whose state is written when there is no student position.</param>
+    /// <param name="position">The student position whose state is written, or null for none.</param>
     /// <param name="facilityToWrite">The facility whose state is written, or null for none.</param>
     /// <param name="migrated">The state to write.</param>
-    private bool TrySaveMigrated(ScopePrefSetStore store, string scenarioId, string? facilityToWrite, ScopePrefSet migrated)
+    private bool TrySaveMigrated(ScopePrefSetStore store, string scenarioId, string? position, string? facilityToWrite, ScopePrefSet migrated)
     {
         try
         {
-            store.SaveScenarioCurrent(scenarioId, ScopePrefSetStore.PrimarySlot, migrated);
+            if (position is not null)
+            {
+                store.SavePositionCurrent(position, ScopePrefSetStore.PrimarySlot, migrated);
+            }
+            else
+            {
+                store.SaveScenarioCurrent(scenarioId, ScopePrefSetStore.PrimarySlot, migrated);
+            }
+
             if (facilityToWrite is not null)
             {
                 store.SaveCurrent(facilityToWrite, ScopePrefSetStore.PrimarySlot, migrated);
@@ -288,8 +393,9 @@ public partial class MainViewModel
         {
             _log.LogWarning(
                 ex,
-                "Could not migrate scenario {ScenarioId}'s old Radar settings to its Scope state on {Facility}",
+                "Could not migrate scenario {ScenarioId}'s old Radar settings to the Scope state of position {Position} and facility {Facility}",
                 scenarioId,
+                position,
                 facilityToWrite
             );
             return false;

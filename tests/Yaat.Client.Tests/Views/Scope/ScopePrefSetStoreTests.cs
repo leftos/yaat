@@ -241,6 +241,81 @@ public class ScopePrefSetStoreTests : IDisposable
     }
 
     [Fact]
+    public void PositionCurrent_RoundTrips_ApartFromTheScenarioAndFacilityState()
+    {
+        ScopePrefSetStore store = NewStore();
+        store.SavePositionCurrent("SJC_APP", ScopePrefSetStore.PrimarySlot, Set("SR-DAY", 25));
+        store.SavePositionCurrent("SJC_APP", 2, Set(null, 60));
+
+        ScopePrefSet? primary = NewStore().LoadPositionCurrent("SJC_APP", ScopePrefSetStore.PrimarySlot);
+
+        Assert.Equal("SR-DAY", primary!.Name);
+        Assert.Equal(25.0, primary.RangeNm);
+        Assert.Equal(60.0, NewStore().LoadPositionCurrent("SJC_APP", 2)!.RangeNm);
+        Assert.True(File.Exists(Path.Combine(_root, "current-position", "SJC_APP.json")));
+        Assert.True(File.Exists(Path.Combine(_root, "current-position", "SJC_APP#2.json")));
+        Assert.Null(NewStore().LoadCurrent("SJC_APP", ScopePrefSetStore.PrimarySlot));
+        Assert.Null(NewStore().LoadScenarioCurrent("SJC_APP", ScopePrefSetStore.PrimarySlot));
+    }
+
+    [Theory]
+    [InlineData("SJC_APP", "SJC_APP")]
+    [InlineData("sjc_app", "SJC_APP")]
+    [InlineData(
+        "A123456789012345678901234567890123456789012345678901234567890123",
+        "A123456789012345678901234567890123456789012345678901234567890123"
+    )]
+    public void PositionId_Safe_IsStoredUppercase(string id, string stored)
+    {
+        NewStore().SavePositionCurrent(id, ScopePrefSetStore.PrimarySlot, Set(null, 33));
+
+        Assert.True(ScopePrefSetStore.TryNormalizePositionId(id, out string? normalized));
+        Assert.Equal(stored, normalized);
+        Assert.Equal(stored + ".json", Path.GetFileName(Assert.Single(Directory.GetFiles(Path.Combine(_root, "current-position")))));
+        Assert.Equal(33.0, NewStore().LoadPositionCurrent(stored.ToLowerInvariant(), ScopePrefSetStore.PrimarySlot)!.RangeNm);
+    }
+
+    [Theory]
+    [InlineData("A1234567890123456789012345678901234567890123456789012345678901234")]
+    [InlineData("CON")]
+    [InlineData("A:B")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void PositionId_Unsafe_IsRefused(string? id)
+    {
+        ScopePrefSetStore store = NewStore();
+
+        Assert.False(ScopePrefSetStore.TryNormalizePositionId(id, out string? normalized));
+        Assert.Null(normalized);
+        Assert.Throws<ArgumentException>(() => store.LoadPositionCurrent(id!, ScopePrefSetStore.PrimarySlot));
+        Assert.Throws<ArgumentException>(() => store.SavePositionCurrent(id!, ScopePrefSetStore.PrimarySlot, Set(null)));
+        Assert.False(Directory.Exists(Path.Combine(_root, "current-position")));
+    }
+
+    [Fact]
+    public void DeleteScenarioCurrent_RemovesTheFile_ItsBackup_AndItsExtraSlots_ButNoOtherScenarios()
+    {
+        ScopePrefSetStore store = NewStore();
+        store.SaveScenarioCurrent("S1", ScopePrefSetStore.PrimarySlot, Set(null, 25));
+        store.SaveScenarioCurrent("S1", 2, Set(null, 60));
+        store.SaveScenarioCurrent("S10", ScopePrefSetStore.PrimarySlot, Set(null, 70));
+        string dir = Path.Combine(_root, "current-scenario");
+        WriteFile(Path.Combine(dir, "S1.json.bak"), "{not json");
+        WriteFile(Path.Combine(dir, "S1#a.json"), "{}");
+
+        Assert.Equal([ScopePrefSetStore.PrimarySlot, 2], store.ScenarioCurrentSlots("S1"));
+        Assert.True(store.DeleteScenarioCurrent("S1"));
+
+        Assert.False(File.Exists(Path.Combine(dir, "S1.json")));
+        Assert.False(File.Exists(Path.Combine(dir, "S1.json.bak")));
+        Assert.False(File.Exists(Path.Combine(dir, "S1#2.json")));
+        Assert.True(File.Exists(Path.Combine(dir, "S1#a.json")));
+        Assert.Equal(70.0, store.LoadScenarioCurrent("S10", ScopePrefSetStore.PrimarySlot)!.RangeNm);
+        Assert.Empty(store.ScenarioCurrentSlots("S1"));
+        Assert.False(store.DeleteScenarioCurrent("S1"));
+    }
+
+    [Fact]
     public void RootNotAnObject_LoadsEmpty_AndKeepsABackup()
     {
         string path = SetsPath("ZOA");

@@ -95,7 +95,7 @@ All views can be popped out simultaneously. Pop-out state and window positions a
 
 An extra Ground window shows that airport's ground layout (choosing the main view's airport simply shows the same layout again).
 
-Each extra window keeps its own centre, range, zoom, rotation, filters, DCB and datablock positions, and remembers them per scenario separately from the main view; the selected aircraft is shared across every window and the Aircraft List, so clicking a target anywhere selects it everywhere.
+Each extra window keeps its own centre, range, zoom, rotation, filters, DCB and datablock positions, and remembers them separately from the main view, per student position (per scenario when the scenario has none); the selected aircraft is shared across every window and the Aircraft List, so clicking a target anywhere selects it everywhere.
 
 Close an extra window to remove it; open extras (with their airports) are restored on the next launch and are saved in layouts. Settings toggles that apply app-wide act on the main Radar and Ground views only. The marker commands (`.ff`, `.markers`) act on the Radar that last took the focus.
 
@@ -111,7 +111,7 @@ Typed `.scope`, `.view`, map-tool and marker commands act on the Radar whose can
 
 **Layouts** save and restore named window arrangements — geometry, minimized/maximized/always-on-top state, dock/pop-out state of every pop-out window, the Radar's included (Controllers, METAR and the favorites panel too), the docked terminal's size, which extra Radar and Ground windows are open, whether the favorites bar is shown, whether the [Rundowns window](#hold-for-release) is open, DataGrid columns, which [favorite sets](#favorite-sets) are loaded and in what bar order, and which Strips and vTDLS tabs are open.
 
-A layout never holds Radar, ground or terminal view settings (a Radar window keeps its own saved state, per scenario too), so one layout works in every scenario. The **View > Layout** submenu lists your saved layouts (click one to apply it), then **Save layout "name"** (greyed out until a layout is loaded), **Save current as layout…**, **From this scenario's views…** (see [Applying a Layout or Another Scenario's Views](#applying-a-layout-or-another-scenarios-views)), **Manage layouts…** (apply, update from the current arrangement, rename or delete) and **Reset aircraft list columns**.
+A layout never holds Radar, ground or terminal view settings (a Radar window keeps its own saved state, per student position too), so one layout works in every scenario. The **View > Layout** submenu lists your saved layouts (click one to apply it), then **Save layout "name"** (greyed out until a layout is loaded), **Save current as layout…**, **From this scenario's views…** (see [Applying a Layout or Another Scenario's Views](#applying-a-layout-or-another-scenarios-views)), **Manage layouts…** (apply, update from the current arrangement, rename or delete) and **Reset aircraft list columns**.
 
 Applying a layout brings its saved windows to the front (un-minimizing them if needed) and leaves focus on the main window; a window the layout saved minimized is restored minimized. A layout saved before it recorded the open Strips/vTDLS tabs leaves your open tabs as they are, and a saved tab that no longer exists is skipped. Applying a layout pops the Radar in or out and opens or closes extra Radar windows to match, each extra window starting from its own saved state and placed at the layout's geometry; a layout saved before it recorded the Radar leaves your Radars as they are.
 
@@ -1285,7 +1285,7 @@ Sets belong to a facility, the one of your active position's track or listing, a
 
 The Radar also saves its own state per facility, in `%LOCALAPPDATA%/yaat/scope/current/<facility>.json`, when its pop-out window closes, when YAAT exits, and for the old facility when your active position changes facility. The state comes back when the Radar starts for that facility, or when your position moves to it, with the active set's name if that set still exists.
 
-Each scenario also remembers its own Radar view (range, centre, maps and the rest of the saved state), in `%LOCALAPPDATA%/yaat/scope/current-scenario/<scenario id>.json`. It is saved when you unload the scenario and when another scenario or a recording replaces it, and it comes back when the scenario is loaded again. A scenario you have not seen before starts from the facility's saved state until its maps seed.
+The Radar also remembers its view (range, centre, maps and the rest of the saved state) per student position, in `%LOCALAPPDATA%/yaat/scope/current-position/<CALLSIGN>.json`, so every scenario with the same student position (for example `SJC_APP`) shares it. A scenario with no student position keeps its own, in `current-scenario/<scenario id>.json`, as before. It is saved when you unload the scenario and when another scenario or a recording replaces it, and it comes back when a scenario with that position is loaded again. The first time a scenario with a student position loads, its old per-scenario view is adopted by the position when the position has none, then deleted. A position you have not seen before starts from the facility's saved state until its maps seed.
 
 A facility with no saved state keeps the screen as it is and clears the active set. A file that cannot be read is left alone and copied to a `.bak`; a bad entry is dropped with a warning in the client log.
 
@@ -1790,7 +1790,7 @@ The instructor radar can color and shape each aircraft's data block to match wha
 
 Video maps load automatically from the vNAS data API based on your [ARTCC](#glossary) ID.
 
-**Per-scenario persistence** — the Radar saves its view per scenario as well as per facility, and each scenario restores its own view when it is loaded again. The former radar view's per-scenario settings (range, centre, maps, range ring, FIX overlay, pins, pan/zoom lock, TDM, history and the brightness groups the Radar has) carry into the scenario's Radar state the first time that scenario loads, where it has none yet; a scenario that already has state keeps it.
+**Per-position persistence** — the Radar saves its view per student position (per scenario when the scenario has no student position) as well as per facility, and each scenario with that position restores the same view when it is loaded. The former radar view's per-scenario settings (range, centre, maps, range ring, FIX overlay, pins, pan/zoom lock, TDM, history and the brightness groups the Radar has) carry into the position's Radar state the first time a scenario with that position loads, where it has none yet; a position that already has state keeps it. Favourite video maps are kept the same way.
 
 ### Flight Strips
 
@@ -2248,7 +2248,7 @@ The active weather name is shown in the [METAR window](#viewing-metars) header, 
 
 ### Viewing METARs
 
-The **METAR** tab in the main window lists the METAR string for each airport in the currently active weather, with the station id labeled. Stations are listed **alphabetically**, and clicking the **☆ star** next to a station id favorites it **for the current scenario** — favorited stations surface to the top of the list (alphabetical among themselves) and stay favorited across sessions. Click the ★ again to unfavorite.
+The **METAR** tab in the main window lists the METAR string for each airport in the currently active weather, with the station id labeled. Stations are listed **alphabetically**, and clicking the **☆ star** next to a station id favorites it **for the scenario's student position** (for the scenario itself when it has none), so every scenario with that position shares the stars — favorited stations surface to the top of the list (alphabetical among themselves) and stay favorited across sessions. Click the ★ again to unfavorite.
 
 The text is selectable so you can copy it; pop the tab out via **View > Windows > METAR** (**Ctrl+Shift+M**). The list reflects whatever weather is loaded — the scenario's default weather or a profile you loaded over it. With **no weather loaded**, it shows default standard conditions (calm wind, 10SM, clear, 29.92) for each of the scenario's airports rather than nothing, and for the airport every Ground View depicts.
 

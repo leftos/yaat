@@ -54,6 +54,7 @@ public class AircraftListAutoScrollTests
                 ScenarioName = "Auto Scroll",
                 PrimaryAirportId = "OAK",
                 PositionDisplayConfig = null,
+                StudentPositionCallsign = null,
                 FlightStripsConfig = null,
                 Aircraft = [.. aircraft],
                 ElapsedSeconds = 0,

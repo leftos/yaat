@@ -499,7 +499,9 @@ The rest are `SoloParkingInitialCallupRatePercent`, `SoloArrivalGeneratorRatePer
 
 The level codes are `StudentLowestWorkedLevel` (the lowest position type the solo student works; null when unset or with no scenario) and `StudentOwnLevel` (the level of the student's own position; null with no typed student position).
 
-Both are nullable `string?` level codes (`DEL`, `GND`, `TWR`, `APP`, `CTR`) with a null default, read from the active scenario (`StudentLowestWorkedSeeding.WireLevel` / `WireOwnLevel`), so the `FromRoomCopy` path with no scenario sends null; they are not in `RoomSessionSettings` (the level is a per-scenario answer, carried in `ScenarioAnswers`).
+`StudentPositionCallsign` is not a session setting; it is a nullable `string?` on `LoadScenarioResult`, `RoomStateDto`, `ScenarioLoadedDto` and `RewindResultDto` (a recording load; null on a rewind's result): the scenario's student position's callsign as CRC knows it (`SJC_APP`), which keys the client's saved Radar view, favourite video maps and METAR stars (`RadarSettingsKey`); never the acting position, null when the scenario has no student position.
+
+Both level fields are nullable `string?` level codes (`DEL`, `GND`, `TWR`, `APP`, `CTR`) with a null default, read from the active scenario (`StudentLowestWorkedSeeding.WireLevel` / `WireOwnLevel`), so the `FromRoomCopy` path with no scenario sends null; they are not in `RoomSessionSettings` (the level is a per-scenario answer, carried in `ScenarioAnswers`).
 
 The four DTOs feed three different paths — initial join (`RoomStateDto`), scenario load (`LoadScenarioResult` / `ScenarioLoadedDto`), and live update (`SessionSettingsDto`). Add a setting to fewer than all four and it silently drops on whichever path you missed.
 

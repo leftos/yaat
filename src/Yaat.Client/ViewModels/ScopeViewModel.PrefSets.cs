@@ -28,8 +28,11 @@ public sealed partial class ScopeViewModel
     /// <summary>The facility the scope's state was last saved or restored for, or null when it has none.</summary>
     private string? _stateFacility;
 
-    /// <summary>The scenario the scope shows, whose own state it saves beside the facility's, or null when it has none.</summary>
-    private string? _stateScenario;
+    /// <summary>
+    /// The Radar settings key the scope shows (its student position, else its scenario), whose own state it saves beside the
+    /// facility's, or null when it has none that can hold state.
+    /// </summary>
+    private RadarSettingsKey? _stateKey;
 
     /// <summary>The active set's uppercase name, or null when no set is active.</summary>
     [ObservableProperty]
@@ -201,28 +204,29 @@ public sealed partial class ScopeViewModel
     }
 
     /// <summary>
-    /// Saves the scope's state as its facility's and its scenario's current state, as a facility change and
+    /// Saves the scope's state as its facility's and its Radar settings key's current state, as a facility change and
     /// <see cref="Dispose"/> do.
     /// </summary>
     public void SaveState() => SaveStateFor(_stateFacility);
 
     /// <summary>
-    /// Makes <paramref name="scenarioId"/> the scenario the scope shows, and restores that scenario's saved state over
-    /// the facility's; a scenario with no saved state restores the facility's last state again, so a map load in flight
-    /// holds it for the seed, and with neither the seed stands. An unsafe or empty id gives the scope no scenario state.
-    /// The caller saves the outgoing scenario's state (<see cref="SaveState"/>) before the load changes the viewer, since
-    /// by now the screen may hold the new facility's state.
+    /// Makes <paramref name="key"/> the Radar settings key the scope shows (the student position, else the scenario), and
+    /// restores that key's saved state over the facility's; a key with no saved state restores the facility's last state
+    /// again, so a map load in flight holds it for the seed, and with neither the seed stands. A null key, or a scenario id
+    /// that cannot name a file (a live session's), gives the scope no state of its own, so only the facility's is kept. The
+    /// caller saves the outgoing state (<see cref="SaveState"/>) before the load changes the viewer, since by now the screen
+    /// may hold the new facility's state.
     /// </summary>
-    /// <param name="scenarioId">The scenario just loaded, or null.</param>
-    internal void SetScenario(string? scenarioId)
+    /// <param name="key">The loaded scenario's Radar settings key, or null.</param>
+    internal void SetSettingsKey(RadarSettingsKey? key)
     {
-        _stateScenario = ScopePrefSetStore.IsSafeScenarioId(scenarioId) ? scenarioId : null;
+        _stateKey = (key is { HasScopeState: true }) ? key : null;
         if (PrefStore is not { } store)
         {
             return;
         }
 
-        ScopePrefSet? state = (_stateScenario is { } scenario) ? store.LoadScenarioCurrent(scenario, Ordinal) : null;
+        ScopePrefSet? state = _stateKey?.LoadScopeState(store, Ordinal);
         state ??= (ScopePrefSetStore.IsSafeFacility(_stateFacility)) ? store.LoadCurrent(_stateFacility, Ordinal) : null;
         if (state is not null)
         {
@@ -231,24 +235,24 @@ public sealed partial class ScopeViewModel
     }
 
     /// <summary>
-    /// Saves the scope's state under its facility and scenario, then detaches from both, as an unload does: the view
+    /// Saves the scope's state under its facility and Radar settings key, then detaches from both, as an unload does: the view
     /// left on screen, and the drop to no viewer that follows, save under no key.
     /// </summary>
     internal void EndScenario()
     {
         SaveState();
-        _stateScenario = null;
+        _stateKey = null;
         _stateFacility = null;
     }
 
     /// <summary>
-    /// Saves the scope's state as <paramref name="facility"/>'s current state and as the scenario's, warning when a file
+    /// Saves the scope's state as <paramref name="facility"/>'s current state and as its Radar settings key's, warning when a file
     /// cannot be written.
     /// </summary>
     private void SaveStateFor(string? facility)
     {
         string? safe = SafeFacility(facility);
-        if ((PrefStore is not { } store) || ((safe is null) && (_stateScenario is null)))
+        if ((PrefStore is not { } store) || ((safe is null) && (_stateKey is null)))
         {
             return;
         }
@@ -259,9 +263,9 @@ public sealed partial class ScopeViewModel
             TrySave(() => store.SaveCurrent(safe, Ordinal, state), "facility", safe);
         }
 
-        if (_stateScenario is { } scenario)
+        if (_stateKey is { } key)
         {
-            TrySave(() => store.SaveScenarioCurrent(scenario, Ordinal, state), "scenario", scenario);
+            TrySave(() => key.SaveScopeState(store, Ordinal, state), key.IsPosition ? "position" : "scenario", key.Value);
         }
     }
 

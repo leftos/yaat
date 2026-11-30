@@ -49,6 +49,7 @@ public class Issue709FlightPlanEditorDeleteTests
                 ScenarioName = "FP editor vs auto-delete",
                 PrimaryAirportId = "OAK",
                 PositionDisplayConfig = null,
+                StudentPositionCallsign = null,
                 FlightStripsConfig = null,
                 Aircraft = [MakeAircraft("UAL1"), MakeAircraft("DAL2")],
                 ElapsedSeconds = 0,

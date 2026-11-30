@@ -11,11 +11,15 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 
 /// <summary>
 /// A scenario load copies the old per-scenario Radar settings the preferences hold for it into the primary Scope's saved
-/// state for the scenario, once, when the scenario has none (and into the student position's facility state when there
-/// is a safe one with none), and drops the entry.
+/// state for the scenario's student position, once, when the position has none (and into the facility state when there
+/// is a safe one with none), else, with no student position, into the scenario's own state when it has none (and the
+/// facility's when that has none), as before the state moved to the position, and drops the entry.
 /// </summary>
 public class ScopeRadarSettingsMigrationTests
 {
+    // The scenarios' student position, the key the migrated state is saved under.
+    private const string Student = "OAK_44_CTR";
+
     private static readonly ActivePositionDto Sector44 = new(
         Callsign: "OAK_44_CTR",
         Name: "Sector 44",
@@ -60,7 +64,7 @@ public class ScopeRadarSettingsMigrationTests
         {
             MainViewModel vm = await ScopeTestFixture.MainAsync();
             ScopePrefSet before = vm.PrimaryScope.CapturePrefSet(null);
-            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44)));
+            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44), Student));
 
             ScopePrefSet state = SavedState(root)!;
             Assert.Equal(55, state.RangeNm);
@@ -92,7 +96,7 @@ public class ScopeRadarSettingsMigrationTests
     }
 
     [AvaloniaFact]
-    public async Task SavedScenarioState_IsKept_AndTheEntryIsRemoved()
+    public async Task SavedScenarioState_IsAdoptedByThePosition_AndTheEntryIsRemoved()
     {
         WritePreferences(("S1", new JsonObject { ["rangeNm"] = 55 }));
         string root = ScopeStoreFixture.NewStoreRoot();
@@ -105,7 +109,8 @@ public class ScopeRadarSettingsMigrationTests
 
             MainViewModel vm = await LoadAsync("S1");
 
-            ScopePrefSet kept = ScopeStoreFixture.Store(root).LoadScenarioCurrent("S1", ScopePrefSetStore.PrimarySlot)!;
+            Assert.Null(ScopeStoreFixture.Store(root).LoadScenarioCurrent("S1", ScopePrefSetStore.PrimarySlot));
+            ScopePrefSet kept = PositionState(root)!;
             Assert.Equal(25, kept.RangeNm);
             Assert.Equal(seededState.CenterLat, kept.CenterLat);
             Assert.Equal(seededState.CenterLon, kept.CenterLon);
@@ -120,7 +125,7 @@ public class ScopeRadarSettingsMigrationTests
     }
 
     [AvaloniaFact]
-    public async Task SecondScenarioAtTheSameFacility_MigratesIntoItsOwnScenarioState()
+    public async Task SecondScenarioOfTheSameStudentPosition_KeepsThePositionsState_AndDropsItsEntry()
     {
         WritePreferences(("S1", new JsonObject { ["rangeNm"] = 55 }), ("S2", new JsonObject { ["rangeNm"] = 70 }));
         string root = ScopeStoreFixture.NewStoreRoot();
@@ -128,13 +133,13 @@ public class ScopeRadarSettingsMigrationTests
         try
         {
             MainViewModel vm = await ScopeTestFixture.MainAsync();
-            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44)));
-            vm.ApplyScenarioBootstrap(Bootstrap("S2", Config(Sector44)));
+            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44), Student));
+            vm.ApplyScenarioBootstrap(Bootstrap("S2", Config(Sector44), Student));
 
-            Assert.Equal(70, vm.PrimaryScope.CapturePrefSet(null).RangeNm);
+            Assert.Equal(55, vm.PrimaryScope.CapturePrefSet(null).RangeNm);
             Assert.Equal(55, SavedState(root)!.RangeNm);
-            Assert.Equal(55, ScopeStoreFixture.Store(root).LoadScenarioCurrent("S1", ScopePrefSetStore.PrimarySlot)!.RangeNm);
-            Assert.Equal(70, ScopeStoreFixture.Store(root).LoadScenarioCurrent("S2", ScopePrefSetStore.PrimarySlot)!.RangeNm);
+            Assert.Equal(55, PositionState(root)!.RangeNm);
+            Assert.False(Directory.Exists(Path.Combine(root, "current-scenario")));
             Assert.Null(RadarSettings()["S1"]);
             Assert.Null(RadarSettings()["S2"]);
         }
@@ -176,7 +181,7 @@ public class ScopeRadarSettingsMigrationTests
     }
 
     [AvaloniaFact]
-    public async Task NoStudentPosition_MigratesIntoTheScenarioStateOnly_AndRemovesTheEntry()
+    public async Task NoStudentPositionNorFacility_MigratesIntoTheScenarioState_AndRemovesTheEntry()
     {
         WritePreferences(("S1", new JsonObject { ["rangeNm"] = 55 }));
         string root = ScopeStoreFixture.NewStoreRoot();
@@ -184,10 +189,11 @@ public class ScopeRadarSettingsMigrationTests
         try
         {
             MainViewModel vm = await ScopeTestFixture.MainAsync();
-            vm.ApplyScenarioBootstrap(Bootstrap("S1", config: null));
+            vm.ApplyScenarioBootstrap(Bootstrap("S1", config: null, studentPosition: null));
 
+            Assert.Equal(55, ScenarioState(root, "S1")!.RangeNm);
             Assert.False(File.Exists(Path.Combine(root, "current", "ZOA.json")));
-            Assert.Equal(55, ScopeStoreFixture.Store(root).LoadScenarioCurrent("S1", ScopePrefSetStore.PrimarySlot)!.RangeNm);
+            Assert.False(Directory.Exists(Path.Combine(root, "current-position")));
             Assert.Null(RadarSettings()["S1"]);
         }
         finally
@@ -197,7 +203,30 @@ public class ScopeRadarSettingsMigrationTests
     }
 
     [AvaloniaFact]
-    public async Task UnsafeFacility_MigratesIntoTheScenarioStateOnly_AndRemovesTheEntry()
+    public async Task NoStudentPosition_MigratesIntoTheScenarioAndFacilityState_AndRemovesTheEntry()
+    {
+        WritePreferences(("S1", new JsonObject { ["rangeNm"] = 55 }));
+        string root = ScopeStoreFixture.NewStoreRoot();
+        using IDisposable store = ScopeStoreFixture.UseStore(root);
+        try
+        {
+            MainViewModel vm = await ScopeTestFixture.MainAsync();
+            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44), studentPosition: null));
+
+            Assert.Equal(55, SavedState(root)!.RangeNm);
+            Assert.Equal(55, ScenarioState(root, "S1")!.RangeNm);
+            Assert.Equal(55, vm.PrimaryScope.CapturePrefSet(null).RangeNm);
+            Assert.False(Directory.Exists(Path.Combine(root, "current-position")));
+            Assert.Null(RadarSettings()["S1"]);
+        }
+        finally
+        {
+            ScopeStoreFixture.DeleteStoreRoot(root);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task UnsafeFacility_MigratesIntoThePositionStateOnly_AndRemovesTheEntry()
     {
         WritePreferences(("S1", new JsonObject { ["rangeNm"] = 55 }));
         string root = ScopeStoreFixture.NewStoreRoot();
@@ -207,7 +236,7 @@ public class ScopeRadarSettingsMigrationTests
             await LoadAsync("S1", Position(facilityId: "BAD/ID"));
 
             Assert.False(Directory.Exists(Path.Combine(root, "current")));
-            Assert.Equal(55, ScopeStoreFixture.Store(root).LoadScenarioCurrent("S1", ScopePrefSetStore.PrimarySlot)!.RangeNm);
+            Assert.Equal(55, PositionState(root)!.RangeNm);
             Assert.Null(RadarSettings()["S1"]);
         }
         finally
@@ -278,7 +307,7 @@ public class ScopeRadarSettingsMigrationTests
         {
             MainViewModel vm = await ScopeTestFixture.MainAsync();
             ScopePrefSet before = vm.PrimaryScope.CapturePrefSet(null);
-            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44)));
+            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44), Student));
 
             ScopePrefSet state = SavedState(root)!;
             Assert.Equal(ScopeViewModel.DefaultRangeNm, state.RangeNm);
@@ -306,7 +335,7 @@ public class ScopeRadarSettingsMigrationTests
             Directory.CreateDirectory(Path.Combine(root, "current", "ZOA.json"));
 
             MainViewModel vm = await ScopeTestFixture.MainAsync();
-            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44)));
+            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44), Student));
 
             Assert.Equal(55, vm.PrimaryScope.CapturePrefSet(null).RangeNm);
             Assert.NotNull(RadarSettings()["S1"]);
@@ -326,7 +355,7 @@ public class ScopeRadarSettingsMigrationTests
         try
         {
             MainViewModel vm = await ScopeTestFixture.MainAsync();
-            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44)));
+            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44), Student));
 
             Assert.NotNull(RadarSettings()["S1"]);
         }
@@ -356,7 +385,7 @@ public class ScopeRadarSettingsMigrationTests
         try
         {
             MainViewModel vm = await ScopeTestFixture.MainAsync();
-            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44)));
+            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44), Student));
 
             ScopePrefSet state = SavedState(root)!;
             Assert.Equal(0.5, state.PinVectorMin);
@@ -389,7 +418,7 @@ public class ScopeRadarSettingsMigrationTests
         try
         {
             MainViewModel vm = await ScopeTestFixture.MainAsync();
-            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44)));
+            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44), Student));
 
             ScopePrefSet state = SavedState(root)!;
             Assert.Equal(2.5, state.PinVectorMin);
@@ -421,7 +450,7 @@ public class ScopeRadarSettingsMigrationTests
         try
         {
             MainViewModel vm = await ScopeTestFixture.MainAsync();
-            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44)));
+            vm.ApplyScenarioBootstrap(Bootstrap("S1", Config(Sector44), Student));
 
             ScopePrefSet state = SavedState(root)!;
             Assert.Null(state.PinVectorMin);
@@ -454,13 +483,14 @@ public class ScopeRadarSettingsMigrationTests
     private static VideoMapInfoDto MapInfo(string id, string shortName, string brightness, int starsId) =>
         new(id, $"{shortName} full name", shortName, [], brightness, starsId, false, false);
 
-    private static ScenarioBootstrap Bootstrap(string scenarioId, PositionDisplayConfigDto? config) =>
+    private static ScenarioBootstrap Bootstrap(string scenarioId, PositionDisplayConfigDto? config, string? studentPosition) =>
         new()
         {
             ScenarioId = scenarioId,
             ScenarioName = null,
             PrimaryAirportId = "OAK",
             PositionDisplayConfig = config,
+            StudentPositionCallsign = studentPosition,
             FlightStripsConfig = null,
             Aircraft = [],
             ElapsedSeconds = 0,
@@ -470,7 +500,7 @@ public class ScopeRadarSettingsMigrationTests
     private static async Task<MainViewModel> LoadAsync(string scenarioId, ActivePositionDto? position = null)
     {
         MainViewModel vm = await ScopeTestFixture.MainAsync();
-        vm.ApplyScenarioBootstrap(Bootstrap(scenarioId, Config(position ?? Sector44)));
+        vm.ApplyScenarioBootstrap(Bootstrap(scenarioId, Config(position ?? Sector44), Student));
         return vm;
     }
 
@@ -487,6 +517,12 @@ public class ScopeRadarSettingsMigrationTests
 
     private static JsonObject RadarSettings() =>
         JsonNode.Parse(File.ReadAllText(UserPreferences.FilePath))!.AsObject()["radarSettings"]?.AsObject() ?? [];
+
+    private static ScopePrefSet? PositionState(string root) =>
+        ScopeStoreFixture.Store(root).LoadPositionCurrent(Student, ScopePrefSetStore.PrimarySlot);
+
+    private static ScopePrefSet? ScenarioState(string root, string scenarioId) =>
+        ScopeStoreFixture.Store(root).LoadScenarioCurrent(scenarioId, ScopePrefSetStore.PrimarySlot);
 
     private static ScopePrefSet? SavedState(string root) => ScopeStoreFixture.Store(root).LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot);
 }

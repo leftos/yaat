@@ -741,6 +741,7 @@ public partial class MainViewModel
                 ScenarioName = result.Name,
                 PrimaryAirportId = result.PrimaryAirportId,
                 PositionDisplayConfig = result.PositionDisplayConfig,
+                StudentPositionCallsign = result.StudentPositionCallsign,
                 FlightStripsConfig = result.FlightStripsConfig,
                 Aircraft = result.AllAircraft,
                 ElapsedSeconds = 0,
@@ -793,6 +794,7 @@ public partial class MainViewModel
                     ScenarioName = dto.ScenarioName,
                     PrimaryAirportId = dto.PrimaryAirportId,
                     PositionDisplayConfig = dto.PositionDisplayConfig,
+                    StudentPositionCallsign = dto.StudentPositionCallsign,
                     FlightStripsConfig = dto.FlightStripsConfig,
                     Aircraft = dto.AllAircraft,
                     ElapsedSeconds = 0,
@@ -827,6 +829,7 @@ public partial class MainViewModel
     internal void ApplyScenarioBootstrap(ScenarioBootstrap bootstrap)
     {
         SaveOutgoingScopeStates();
+        ActiveStudentPositionKey = RadarSettingsKey.NormalizePosition(bootstrap.StudentPositionCallsign);
         ActiveScenarioId = bootstrap.ScenarioId;
         ActiveScenarioName = bootstrap.ScenarioName;
         SessionStartUtc = bootstrap.SessionStartUtc;
@@ -901,11 +904,10 @@ public partial class MainViewModel
         // Seed the active-position indicator with the student position (server default) before any AS.
         SetActivePositionFromServer(bootstrap.PositionDisplayConfig);
 
-        // Each Scope saved the outgoing scenario's view first thing; now it restores the incoming scenario's view over
-        // the facility's.
-        SetScopeScenario(bootstrap.ScenarioId);
-
-        MigrateRadarSettings(bootstrap.ScenarioId);
+        // Each Scope saved the outgoing view first thing; now each restores the incoming one by the scenario's student
+        // position (which first adopts the scenario's old per-scenario state) or, with none, by the scenario itself.
+        RestoreScopesForSettingsKey(bootstrap.ScenarioId, ActiveRadarSettingsKey);
+        MigrateRadarSettings(bootstrap.ScenarioId, ActiveRadarSettingsKey);
 
         // Scenario auto-connect ATC positions appear in the controller list.
         _ = RefreshOnlineControllersAsync();
@@ -1033,6 +1035,7 @@ public partial class MainViewModel
         // Every way out of a scenario reaches here (unload, leave room, disconnect, kick, failed rejoin): a value typed
         // into the flyout but not sent yet belonged to that scenario and must not reach the next one.
         _sessionSettingCommitter.DiscardAll("the scenario was cleared");
+        ActiveStudentPositionKey = null;
         ActiveScenarioId = null;
         ActiveScenarioName = null;
         ActiveScenarioPrimaryAirportId = null;
