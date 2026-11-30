@@ -810,21 +810,12 @@ public static class CommandDispatcher
                 // A single block supersedes the queue only when it is a fresh taxi or pushback clearance: an
                 // amendment to the movement in progress (HOLD / RES / HS / CROSS / a mid-push PUSH FACE) keeps the
                 // chain queued behind it, but a new taxi clearance replaces the one that chain was issued with
-                // (issue #475). A compound of more than one block cancels every pending deferred dispatch; a single
-                // fresh clearance cancels only the WAIT / GIVEWAY payloads carrying surface work
+                // (issue #475). A compound of more than one block cancels the pending WAITs on its axes, as the main path
+                // does; a single fresh clearance cancels only the WAIT / GIVEWAY payloads carrying surface work
                 // (CancelSupersededDeferrals).
                 if (result.Success && ((compound.Blocks.Count > 1) || IsFreshGroundMovementClearance(compound, currentPhaseBeforeDispatch)))
                 {
-                    CommandDimension phaseIncomingDims = CommandDescriber.GetCompoundDimensions(compound);
-                    List<CommandBlock> phasePreserved = ClearConflictingBlocks(
-                        aircraft,
-                        phaseIncomingDims,
-                        ctx,
-                        ctx.PreserveConditionals,
-                        out List<CommandBlock>? phaseDropped
-                    );
-                    List<DeferredDispatch> cancelledDeferrals = CancelSupersededDeferrals(aircraft, compound, ctx);
-                    EmitQueueClearWarning(aircraft, phaseDropped, cancelledDeferrals, compound);
+                    List<CommandBlock> phasePreserved = SupersedeForPhase(compound, aircraft, ctx, clearsQueue: true);
 
                     var modifierMessages = new List<string>();
                     var remainingBlocks = new List<ParsedBlock>();
@@ -889,6 +880,10 @@ public static class CommandDispatcher
                         string combined = string.Join(" ; then ", combinedMessages.Where(m => !string.IsNullOrEmpty(m)));
                         return result with { Message = combined };
                     }
+                }
+                else if (result.Success)
+                {
+                    SupersedeForPhase(compound, aircraft, ctx, clearsQueue: false);
                 }
 
                 return result;
@@ -1136,13 +1131,30 @@ public static class CommandDispatcher
         };
 
     /// <summary>
+    /// The supersede for a compound the active phase took. When it clears the queue (a compound of more than one block, or a
+    /// fresh taxi or pushback clearance), the queue is partitioned by axis and the deferrals it supersedes cancelled
+    /// (<see cref="CancelSupersededDeferrals"/>), and the non-conflicting blocks are returned for the caller to put back;
+    /// otherwise the queue stays as it is and nothing is returned. Either way an approach clearance or pattern entry drops the
+    /// expected approaches it overtakes (<see cref="DropExpectedApproaches"/>), and the queue-clear warning names everything lost.
+    /// </summary>
+    private static List<CommandBlock> SupersedeForPhase(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx, bool clearsQueue)
+    {
+        List<CommandBlock> dropped = [];
+        List<CommandBlock> preserved = clearsQueue ? ClearForIncoming(compound, aircraft, ctx, out dropped) : [];
+        List<DeferredDispatch> cancelled = clearsQueue ? CancelSupersededDeferrals(aircraft, compound, ctx) : [];
+        cancelled.AddRange(DropExpectedApproaches(compound, aircraft, clearsQueue ? preserved : aircraft.Queue.Blocks, ctx, dropped));
+        EmitQueueClearWarning(aircraft, dropped, cancelled, compound);
+        return preserved;
+    }
+
+    /// <summary>
     /// Cancels the deferred dispatches a compound handled by the active phase supersedes, and returns the ones the lost
-    /// warning names. A compound of more than one block cancels every deferral, unnamed. A single fresh taxi or pushback
-    /// clearance cancels only the <c>WAIT</c> / <c>GIVEWAY</c> payloads that carry surface work (their dimensions
-    /// overlap <see cref="CommandDimension.Ground"/>), whether still pending or already expired and held, so none can
-    /// fire over the new clearance; a deferred frequency change, squawk, altitude or speed is kept, and a pilot-reaction
-    /// delay is never cancelled, so commands issued in a row still fire in order. A firing deferral
-    /// (<see cref="DispatchContext.PreserveConditionals"/>) cancels nothing.
+    /// warning names. A compound of more than one block cancels the deferrals on its axes (<see cref="CancelDeferralsOnAxes"/>),
+    /// each named. A single fresh taxi or pushback clearance cancels only the <c>WAIT</c> / <c>GIVEWAY</c> payloads that
+    /// carry surface work (their dimensions overlap <see cref="CommandDimension.Ground"/>), whether still pending or already
+    /// expired and held, so none can fire over the new clearance; a deferred frequency change, squawk, altitude or speed is
+    /// kept, and a pilot-reaction delay is never cancelled, so commands issued in a row still fire in order. A firing
+    /// deferral (<see cref="DispatchContext.PreserveConditionals"/>) cancels nothing.
     /// </summary>
     private static List<DeferredDispatch> CancelSupersededDeferrals(AircraftState aircraft, CompoundCommand compound, DispatchContext ctx)
     {
@@ -1153,8 +1165,7 @@ public static class CommandDispatcher
 
         if (compound.Blocks.Count > 1)
         {
-            aircraft.DeferredDispatches.Clear();
-            return [];
+            return CancelDeferralsOnAxes(aircraft, compound);
         }
 
         List<DeferredDispatch> cancelled = aircraft.DeferredDispatches.FindAll(CarriesSurfaceWork);
@@ -1162,7 +1173,7 @@ public static class CommandDispatcher
         return cancelled;
 
         static bool CarriesSurfaceWork(DeferredDispatch d) =>
-            !d.IsReactionDelay && ((CommandDescriber.GetCompoundDimensions(d.Payload) & CommandDimension.Ground) != 0);
+            !d.IsReactionDelay && ((CommandDescriber.GetQueuedCompoundDimensions(d.Payload) & CommandDimension.Ground) != 0);
     }
 
     /// <summary>
@@ -1494,23 +1505,208 @@ public static class CommandDispatcher
 
     /// <summary>
     /// The supersede a fresh, unconditional transmission runs in <see cref="DispatchCompoundCore"/> before it enqueues: queued
-    /// blocks conflicting with <paramref name="compound"/>'s dimensions are dropped (with the queue-clear warning) and the
-    /// non-conflicting ones returned for the caller to put back, and pending WAITs are cancelled unless a firing deferral
-    /// is dispatching. A compound that claims no axis (a bare WAIT) drops nothing and cancels nothing.
+    /// blocks conflicting with the axes <paramref name="compound"/> takes now are dropped and the non-conflicting ones
+    /// returned for the caller to put back, and the pending WAITs on those axes are cancelled unless a firing deferral is
+    /// dispatching (<see cref="CancelDeferralsOnAxes"/>). An approach clearance or pattern entry, fired from a deferral too,
+    /// also drops the expected approaches it overtakes (<see cref="DropExpectedApproaches"/>). The queue-clear warning names
+    /// all of them. A compound that claims no axis (a bare WAIT) drops nothing and cancels nothing.
     /// </summary>
     private static List<CommandBlock> SupersedeForTransmission(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
     {
-        CommandDimension incomingDims = CommandDescriber.GetCompoundDimensions(compound);
-        List<CommandBlock> preserved = ClearConflictingBlocks(aircraft, incomingDims, ctx, ctx.PreserveConditionals, out List<CommandBlock> dropped);
-        EmitQueueClearWarning(aircraft, dropped, [], compound);
+        List<CommandBlock> preserved = ClearForIncoming(compound, aircraft, ctx, out List<CommandBlock> dropped);
+        List<DeferredDispatch> cancelled = ctx.PreserveConditionals ? [] : CancelDeferralsOnAxes(aircraft, compound);
+        cancelled.AddRange(DropExpectedApproaches(compound, aircraft, preserved, ctx, dropped));
+        EmitQueueClearWarning(aircraft, dropped, cancelled, compound);
+        return preserved;
+    }
 
-        // A compound that claims no axis (a bare WAIT) supersedes nothing, pending WAIT payloads included.
-        if ((!ctx.PreserveConditionals) && (incomingDims != CommandDimension.None))
+    /// <summary>
+    /// Cancels the controller's pending WAIT / BEHIND deferrals whose payload holds an axis an unconditional
+    /// <paramref name="compound"/> takes now, and returns them for the queue-clear warning. A payload's axes are the ones it
+    /// would hold queued (<see cref="CommandDescriber.GetQueuedCompoundDimensions"/>), so a deferred squawk, frequency or
+    /// destination change, or one on another axis, is kept. A pilot-reaction delay is kept too, so commands issued in a row
+    /// still fire in order. A reset (WARP, WARPG, DEL) cancels every one, reaction delays included.
+    /// </summary>
+    internal static List<DeferredDispatch> CancelDeferralsOnAxes(AircraftState aircraft, CompoundCommand compound)
+    {
+        bool isReset = CommandDescriber.IsResetCompound(compound);
+        CommandDimension incomingDims = CommandDescriber.GetUnconditionalDimensions(compound);
+        List<DeferredDispatch> cancelled = aircraft.DeferredDispatches.FindAll(Superseded);
+        aircraft.DeferredDispatches.RemoveAll(Superseded);
+        return cancelled;
+
+        bool Superseded(DeferredDispatch d) =>
+            isReset || (!d.IsReactionDelay && ((CommandDescriber.GetQueuedCompoundDimensions(d.Payload) & incomingDims) != CommandDimension.None));
+    }
+
+    /// <summary>
+    /// <see cref="CancelDeferralsOnAxes"/> with the queue-clear warning that names what it cancelled, for a caller that
+    /// supersedes outside the dispatch (the pilot-reaction deferral, <c>SimulationEngine.DeferForReaction</c>).
+    /// </summary>
+    internal static void CancelDeferralsOnAxesAndWarn(AircraftState aircraft, CompoundCommand compound)
+    {
+        List<DeferredDispatch> cancelled = CancelDeferralsOnAxes(aircraft, compound);
+        EmitQueueClearWarning(aircraft, [], cancelled, compound);
+    }
+
+    /// <summary>
+    /// The queue clear for an unconditional <paramref name="compound"/>: a reset (WARP, WARPG, DEL) drops every unapplied
+    /// block, unless a firing deferral is dispatching it; anything else goes through <see cref="ClearConflictingBlocks"/> on
+    /// the axes its unconditional blocks take (<see cref="CommandDescriber.GetUnconditionalDimensions"/>), so a queued block
+    /// that occupies no axis (a squawk, an ident, a frequency change) survives even an instruction on every axis.
+    /// </summary>
+    private static List<CommandBlock> ClearForIncoming(
+        CompoundCommand compound,
+        AircraftState aircraft,
+        DispatchContext ctx,
+        out List<CommandBlock> droppedBlocks
+    )
+    {
+        if (!ctx.PreserveConditionals && CommandDescriber.IsResetCompound(compound))
         {
-            aircraft.DeferredDispatches.Clear();
+            droppedBlocks = WipeQueue(aircraft.Queue);
+            return [];
         }
 
-        return preserved;
+        CommandDimension incomingDims = CommandDescriber.GetUnconditionalDimensions(compound);
+        return ClearConflictingBlocks(aircraft, incomingDims, ctx, ctx.PreserveConditionals, out droppedBlocks);
+    }
+
+    /// <summary>True when an unconditional block of <paramref name="compound"/> clears an approach or enters the pattern.</summary>
+    private static bool ClearsForApproachOrPattern(CompoundCommand compound) =>
+        compound
+            .Blocks.Where(b => b.Condition is null)
+            .SelectMany(b => b.Commands)
+            .Any(c => CommandDescriber.IsApproachCommand(c) || CommandDescriber.IsPatternEntryCommand(c));
+
+    /// <summary>
+    /// An expected approach is advisory, and an approach clearance or pattern entry has precedence over it (AIM 4-4-10.g,
+    /// the last clearance has precedence). When an unconditional block of <paramref name="compound"/> is one, every unapplied
+    /// EAPP among <paramref name="blocks"/> is dropped (a block holding only EAPP whole, a mixed block split around it) into
+    /// <paramref name="dropped"/>, and every pending controller WAIT / BEHIND whose payload holds an EAPP is cancelled and
+    /// returned, both for the queue-clear warning. A pilot-reaction deferral is kept: it fires in issue order. EAPP's own
+    /// dimensions stay None, so nothing else cancels it. The one EAPP drop, on every path that applies such a clearance:
+    /// the dispatcher's supersede (firing deferrals included), the phase path's multi-block and single-block branches.
+    /// </summary>
+    private static List<DeferredDispatch> DropExpectedApproaches(
+        CompoundCommand compound,
+        AircraftState aircraft,
+        List<CommandBlock> blocks,
+        DispatchContext ctx,
+        List<CommandBlock> dropped
+    )
+    {
+        if (!ClearsForApproachOrPattern(compound))
+        {
+            return [];
+        }
+
+        DropExpectedApproachBlocks(blocks, ctx, dropped);
+        return TakeExpectedApproachDeferrals(compound, aircraft.DeferredDispatches);
+    }
+
+    /// <summary>
+    /// The deferral half of <see cref="DropExpectedApproaches"/>: removes from <paramref name="pool"/> and returns every
+    /// controller WAIT / BEHIND whose payload holds an EAPP, when <paramref name="compound"/> clears for an approach or enters
+    /// the pattern. The pool is the aircraft's pending deferrals at issue, or the ones the engine set aside while a deferral
+    /// fires (<see cref="CancelExpectedApproachDeferralsAndWarn"/>).
+    /// </summary>
+    private static List<DeferredDispatch> TakeExpectedApproachDeferrals(CompoundCommand compound, List<DeferredDispatch> pool)
+    {
+        if (!ClearsForApproachOrPattern(compound))
+        {
+            return [];
+        }
+
+        List<DeferredDispatch> cancelled = pool.FindAll(HoldsExpectedApproach);
+        pool.RemoveAll(HoldsExpectedApproach);
+        return cancelled;
+
+        static bool HoldsExpectedApproach(DeferredDispatch d) =>
+            !d.IsReactionDelay && d.Payload.Blocks.SelectMany(b => b.Commands).Any(c => c is ExpectApproachCommand);
+    }
+
+    /// <summary>
+    /// For the engine firing a deferred <paramref name="compound"/>: the expected-approach WAITs among the deferrals it set
+    /// aside for the fire (<paramref name="pool"/>) are cancelled by the same rule as at issue, and named in the queue-clear
+    /// warning.
+    /// </summary>
+    internal static void CancelExpectedApproachDeferralsAndWarn(AircraftState aircraft, CompoundCommand compound, List<DeferredDispatch> pool)
+    {
+        List<DeferredDispatch> cancelled = TakeExpectedApproachDeferrals(compound, pool);
+        EmitQueueClearWarning(aircraft, [], cancelled, compound);
+    }
+
+    /// <summary>
+    /// The queue half of <see cref="DropExpectedApproaches"/>: an applied block already fired and is left alone. A block that
+    /// cannot be split (its parsed commands missing or out of line with its tracked ones) is dropped whole when it describes
+    /// an EAPP, as <see cref="SplitBlockNonConflicting"/> drops an unsplittable conflicting block.
+    /// </summary>
+    private static void DropExpectedApproachBlocks(List<CommandBlock> blocks, DispatchContext ctx, List<CommandBlock> dropped)
+    {
+        for (int i = blocks.Count - 1; i >= 0; i--)
+        {
+            CommandBlock block = blocks[i];
+            if (block.IsApplied)
+            {
+                continue;
+            }
+
+            if ((block.ParsedCommands is { } commands) && (commands.Count == block.Commands.Count))
+            {
+                SplitOutExpectedApproach(blocks, i, commands, ctx, dropped);
+            }
+            else if (DescribesExpectedApproach(block))
+            {
+                Log.LogWarning("Dropping unsplittable queued block '{Block}' whole: it holds an expected approach", block.Description);
+                dropped.Add(block);
+                blocks.RemoveAt(i);
+            }
+        }
+    }
+
+    private static bool DescribesExpectedApproach(CommandBlock block) =>
+        (block.ParsedCommands?.Any(c => c is ExpectApproachCommand) == true)
+        || block.Description.Contains("EAPP ", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Drops the EAPP of <paramref name="blocks"/>[<paramref name="index"/>]: the block whole, or split around it.</summary>
+    private static void SplitOutExpectedApproach(
+        List<CommandBlock> blocks,
+        int index,
+        List<ParsedCommand> commands,
+        DispatchContext ctx,
+        List<CommandBlock> dropped
+    )
+    {
+        List<int> eapp = IndicesWhere(commands, c => c is ExpectApproachCommand);
+        if (eapp.Count == 0)
+        {
+            return;
+        }
+
+        CommandBlock block = blocks[index];
+        List<int> rest = IndicesWhere(commands, c => c is not ExpectApproachCommand);
+        if (rest.Count == 0)
+        {
+            dropped.Add(block);
+            blocks.RemoveAt(index);
+            return;
+        }
+
+        dropped.Add(RebuildKeeping(block, eapp, ctx));
+        blocks[index] = RebuildKeeping(block, rest, ctx);
+    }
+
+    private static List<int> IndicesWhere(List<ParsedCommand> commands, Func<ParsedCommand, bool> predicate) =>
+        [.. Enumerable.Range(0, commands.Count).Where(i => predicate(commands[i]))];
+
+    /// <summary>Empties <paramref name="queue"/> and returns its unapplied blocks, the ones a reset loses.</summary>
+    private static List<CommandBlock> WipeQueue(CommandQueue queue)
+    {
+        // Every passed block was applied, so scanning from the start reports exactly the unapplied blocks.
+        List<CommandBlock> dropped = queue.Blocks.FindAll(b => !b.IsApplied);
+        queue.Blocks.Clear();
+        return dropped;
     }
 
     /// <summary>
@@ -2434,13 +2630,7 @@ public static class CommandDispatcher
         // partition — it removes every pending block and returns the survivors — so the clone has to model
         // the caller's re-append too, or a handler that reads the queue to accept sees a queue the real
         // aircraft will never have.
-        List<CommandBlock> clonePreserved = ClearConflictingBlocks(
-            clone,
-            CommandDescriber.GetCompoundDimensions(compound),
-            ctx,
-            ctx.PreserveConditionals,
-            out _
-        );
+        List<CommandBlock> clonePreserved = ClearForIncoming(compound, clone, ctx, out _);
         clone.Queue.Blocks.AddRange(clonePreserved);
 
         ParsedBlock firstBlock = compound.Blocks[0];
@@ -5050,7 +5240,7 @@ public static class CommandDispatcher
     /// tracked commands as complete (superseded). Returns the preserved blocks (removed
     /// from the queue) so the caller can re-append them after enqueueing new blocks.
     /// <paramref name="droppedBlocks"/> receives every pending block that was lost outright
-    /// (full conflict or fast-path wipe), so callers can warn the RPO. Partial splits — where
+    /// (full conflict), so callers can warn the RPO. Partial splits — where
     /// some commands in a block were preserved — are NOT reported, since the queued
     /// instruction survived in modified form. Already-applied
     /// blocks are likewise NOT reported: their effect already took hold (e.g. a chain of
@@ -5080,22 +5270,8 @@ public static class CommandDispatcher
             return [];
         }
 
-        // Fast path: every airborne axis → clear everything. A firing deferral (preserving triggered blocks) took the
-        // per-block partition above, so its pending conditionals are spared.
-        if ((incomingDimensions & CommandDimension.AllAirborne) == CommandDimension.AllAirborne)
-        {
-            // Every passed block was applied, so scanning from the start reports exactly the unapplied blocks.
-            for (int i = 0; i < queue.Blocks.Count; i++)
-            {
-                if (!queue.Blocks[i].IsApplied)
-                {
-                    droppedBlocks.Add(queue.Blocks[i]);
-                }
-            }
-            queue.Blocks.Clear();
-            return [];
-        }
-
+        // An instruction on every axis still goes command by command: only a reset clears everything, and that is decided
+        // before this is called (ClearForIncoming).
         return PartitionQueue(queue, incomingDimensions, ctx, preserveTriggeredBlocks: false, droppedBlocks);
     }
 
@@ -5671,9 +5847,20 @@ public static class CommandDispatcher
             return block;
         }
 
-        // Rebuild a new block with only the non-conflicting commands, keeping the condition label ("at OAK: ") that
+        return RebuildKeeping(block, keepIndices, ctx);
+    }
+
+    /// <summary>
+    /// <paramref name="block"/> rebuilt with only the commands at <paramref name="keepIndices"/>, its runtime state carried
+    /// over. <paramref name="block"/>'s ParsedCommands must line up with its Commands.
+    /// </summary>
+    private static CommandBlock RebuildKeeping(CommandBlock block, List<int> keepIndices, DispatchContext ctx)
+    {
+        // Rebuild a new block with only the kept commands, keeping the condition label ("at OAK: ") that
         // tells the controller when the survivors will fire.
-        var keptParsed = keepIndices.Select(i => block.ParsedCommands[i]).ToList();
+        List<ParsedCommand> parsed =
+            block.ParsedCommands ?? throw new InvalidOperationException($"{block.Description}: a block without parsed commands cannot be split");
+        var keptParsed = keepIndices.Select(i => parsed[i]).ToList();
         var labels = new BlockLabels(block.DescriptionPrefix, block.NaturalDescriptionPrefix);
 
         // The kept commands still belong to the transmission that queued them, not to the superseding one.

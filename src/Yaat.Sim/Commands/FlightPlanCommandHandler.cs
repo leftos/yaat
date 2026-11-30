@@ -35,6 +35,7 @@ internal static class FlightPlanCommandHandler
         // On the clearance-limit direct, or holding at the limit, when the airport changes: the pilot turns direct to the new airport.
         bool flyingClearanceLimitDirect = (aircraft.Targets.NavigationRoute.Count > 0) && !aircraft.Targets.HasRouteToFly;
         bool inClearanceLimitHold = aircraft.Phases?.CurrentPhase is HoldingPatternPhase { IsClearanceLimitHold: true };
+        bool wasVectored = aircraft.Targets.AssignedMagneticHeading is not null;
         string previous = aircraft.FlightPlan.Destination;
         bool newAirport = !string.IsNullOrEmpty(previous) && !previous.Equals(canonical, StringComparison.OrdinalIgnoreCase);
         if (newAirport)
@@ -44,16 +45,24 @@ internal static class FlightPlanCommandHandler
 
         aircraft.FlightPlan.Destination = canonical;
         aircraft.ClearedDestination = canonical;
-        FollowTheNewClearanceLimit(aircraft, canonical, newAirport, flyingClearanceLimitDirect, inClearanceLimitHold);
+        bool turnedDirect = FollowTheNewClearanceLimit(aircraft, canonical, newAirport, flyingClearanceLimitDirect, inClearanceLimitHold);
+        if (turnedDirect && !wasVectored)
+        {
+            // The present heading a STAR cancel assigned (ApproachCommandHandler.ClearArrivalProcedureState) gives way to the
+            // direct the pilot now flies; a vector the controller had assigned before the change stands.
+            aircraft.Targets.AssignedMagneticHeading = null;
+        }
+
         return new CommandResult(true, $"Destination changed to {canonical}");
     }
 
     /// <summary>
     /// The clearance-limit part of a destination change: a pilot on the clearance-limit direct turns direct to
     /// <paramref name="canonical"/>, and so does one holding at the limit when the airport changed. A new airport is the
-    /// further clearance the pilot asked for, so an open request for it is answered.
+    /// further clearance the pilot asked for, so an open request for it is answered. Returns true when it installed the
+    /// direct.
     /// </summary>
-    private static void FollowTheNewClearanceLimit(
+    private static bool FollowTheNewClearanceLimit(
         AircraftState aircraft,
         string canonical,
         bool newAirport,
@@ -71,7 +80,10 @@ internal static class FlightPlanCommandHandler
         {
             aircraft.Targets.StripClearanceLimitDirect();
             aircraft.Targets.NavigationRoute.Add(direct);
+            return true;
         }
+
+        return false;
     }
 
     private static void AnswerFurtherClearanceRequest(AircraftState aircraft)

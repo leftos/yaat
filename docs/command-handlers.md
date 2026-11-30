@@ -120,7 +120,7 @@ A follower's driven route carries no hold short, so a bare `RES` to one answers 
 3b. **Pure pattern-modifier reroute** — a compound whose every block is a single-command, no-condition `EXT`/`SA`/`MNA`
    (`compound.Blocks.All(IsImmediatePhaseModifierBlock)`, `CommandDispatcher.cs`) on an aircraft with **no active phase** is applied directly via
    `ApplyTransparentCompound` too — `EXT DOWNWIND; SA` included, the last-armed modifier winning the single `PendingEntryModifier` slot. These are
-   tower commands → dimension `All`, and `ClearConflictingBlocks`'s fast path fires for `All` (a `None` compound supersedes nothing), so without this the queue wipe
+   tower commands → dimension `All`, which overlaps the queued entry's lateral axis (a `None` compound supersedes nothing), so without this the queue clear
    (step 7) would destroy a queued pattern entry the moment their dispatcher arm makes dry-run succeed. Applying directly pre-arms the queued entry
    (`AircraftPattern.PendingEntryModifier`, consumed by `TryEnterPattern` when it builds the circuit) without touching the queue. With an active
    phase the phase gate (step 4) already returns before the wipe, so this reroute is scoped to the no-phase case only. A modifier-*led mixed*
@@ -129,8 +129,8 @@ A follower's driven route carries no hold short, so a bare `RES` to one answers 
 3c. **Pre-issued landing/option clearance reroute** — a compound of only single-command, no-condition `CLAND`/`TG`/`SG`/`LA`/`COPT` blocks
    (`IsPendingLandingClearanceBlock`) on an aircraft with **no `PhaseList` at all** *and* an unfired pattern entry in the queue
    (`PatternCommandHandler.HasQueuedPatternEntry`) is likewise applied via `ApplyTransparentCompound`. Same footgun as 3b, opposite dimension: these are
-   tower commands → `CommandDimension.All`, which hits the *other* half of the step-7 fast path. Today they survive only because `DryRunValidate` rejects
-   them first; the moment the handler starts pre-issuing, dispatch would reach the wipe and destroy the entry the clearance is meant to attach to.
+   tower commands → `CommandDimension.All`, which overlaps the queued entry too. Today they survive only because `DryRunValidate` rejects
+   them first; the moment the handler starts pre-issuing, dispatch would reach the clear and destroy the entry the clearance is meant to attach to.
    Applying directly stores `AircraftPattern.PendingLandingClearance`, which `TryEnterPattern` folds into `standingClearance` when it builds the circuit.
    The `HasQueuedPatternEntry` guard keeps a clearance with nothing queued on the ordinary dry-run-guarded path and its ordinary rejection.
 4. **Phase gate** — after the lateral-join upgrade (`TryUpgradeLateralJoinInPlace`), the takeoff-clearance fold (`FoldTrafficDirectionIntoTakeoffClearance`), the CROSS-then-clearance split (`NormalizeCrossThenClearanceAtCrossingHold`) and the carried-crossing refusal (`RefuseCarriedCrossings`), if `aircraft.Phases?.CurrentPhase` exists, route through `DispatchWithPhase`. See [the phase gate](#the-phase-gate).
@@ -138,10 +138,20 @@ A follower's driven route carries no hold short, so a bare `RES` to one answers 
    clear it. If it fails, return the error; **real state is unchanged**.
 6. **Post-validation phase clear** — only now (after dry-run passes) does the deferred `ClearsPhase` actually clear the `PhaseList`
    (`CommandDispatcher.ClearPhaseChain`).
-7. **Dimension-aware queue clearing** — `ClearConflictingBlocks` removes queued blocks whose dimensions overlap the incoming command;
+7. **Dimension-aware queue clearing** — `SupersedeForTransmission` (see [Queue clearing by axis](#queue-clearing-by-axis)) removes queued blocks whose axes overlap the incoming command's, cancels the pending WAITs on those axes and drops an overtaken `EAPP`;
    non-conflicting blocks survive and are re-appended. A compound the phase gate (step 4) lets through to the phase path runs the same clearing there, under the rule in [the phase gate](#the-phase-gate).
 8. **Enqueue + apply first block** — `EnqueueBlocks` appends the new blocks; the first new block with no trigger is applied immediately via
    `ApplyBlock`. Triggered blocks wait for the physics tick.
+
+### Queue clearing by axis
+
+A fresh unconditional transmission supersedes queued work only on the axes it takes now. One rule serves the main path, the phase path, the pilot-reaction deferral and the firing of a deferral, so none of them clears more than another.
+
+- **Incoming axes.** `CommandDescriber.GetUnconditionalDimensions` ORs the `CommandDimension` of every unconditional block; a conditional block later in the line is additive and takes none until it fires. `APT` is `None` (a destination change is a flight-plan edit, not a lateral instruction), as are a squawk, ident, contact and frequency change, `CANCEL IFR` and `EAPP`; `FHN`, `CMN`/`DMN`, `SPDN` and `PS` carry Lateral, Vertical, Speed and Lateral.
+- **Reset-only wipe.** `CommandDefinition.IsReset` marks `WARP`, `WARPG` and `DEL`; `ClearForIncoming` wipes every unapplied block for them (`WipeQueue`) and `CancelDeferralsOnAxes` cancels every deferral, reaction delays included. There is no wipe for "every airborne axis": an instruction on all of them goes through `ClearConflictingBlocks` command by command like any other, so a queued block that holds no axis survives it.
+- **Deferrals by queued axis.** `CancelDeferralsOnAxes` cancels a pending WAIT / BEHIND deferral when `CommandDescriber.GetQueuedCompoundDimensions` of its payload overlaps the incoming axes, so `WAIT 120 CAPP I28R` survives `SPD 180` as `AT 2000 CAPP I28R` does. A pilot-reaction delay is kept unless the incoming is a reset. `SimulationEngine.DeferForReaction` runs the same cancel (`CancelDeferralsOnAxesAndWarn`) and names what it cancelled.
+- **`EAPP` dropped by approach and pattern clearances.** `DropExpectedApproaches` runs when an unconditional block is an approach command or a pattern entry (`ClearsForApproachOrPattern`): it drops every unapplied `EAPP` from the queue (a mixed block is split around it) and cancels a pending WAIT / BEHIND holding one. `EAPP` itself stays `None`, so nothing else touches it. It runs on the main path, on both phase-path branches (multi-block and single block) and for a firing deferral.
+- **One warning.** `EmitQueueClearWarning` names the dropped blocks, the cancelled WAITs and the dropped `EAPP` in a single `queue cleared by … (lost: …)`.
 
 ## The phase gate
 
@@ -183,13 +193,13 @@ The verdict is read by the same rule on the transparent fast path (`ApplyTranspa
 
 A bare `GA` outside the published final approach fix is refused in `TryApplyTowerCommandCore` by `RefuseBareGoAroundOutsideFaf`. See [phases.md](phases.md#commands-on-an-aircraft-cleared-for-an-approach).
 
-**Supersede on the phase path.** When the gate lets a compound through, `DispatchWithPhase` clears queued work only for a compound of more than one block (the full deferred clear) or a single block that is a *fresh* ground-movement clearance: `TAXI`, `TAXIAUTO`, `RTAXI`, `PUSH`, `PUSHM` and their forced forms (`IsFreshGroundMovementClearance`); for an `RTAXI` the dispatcher clears the phase chain but keeps the stored departure clearance for the handler to carry or void.
+**Supersede on the phase path.** When the gate lets a compound through, `DispatchWithPhase` clears queued work only for a compound of more than one block (the clear by axis of the main path) or a single block that is a *fresh* ground-movement clearance: `TAXI`, `TAXIAUTO`, `RTAXI`, `PUSH`, `PUSHM` and their forced forms (`IsFreshGroundMovementClearance`); for an `RTAXI` the dispatcher clears the phase chain but keeps the stored departure clearance for the handler to carry or void.
 
 `PUSH` is fresh only from a phase other than `PushbackPhase`, so a mid-push `PUSH FACE x` / `PUSH TAIL x` amends the push and keeps the chain. `AIRTAXI` and `FOLLOWG` are outside the fresh set (owner scope), as are `HOLD`, `RES`, a lone `HS` and a lone `CROSS`; they keep the queue, with no `lost:` warning.
 
 A fresh clearance runs `ClearConflictingBlocks` with the compound's dimensions (queued `Ground` work goes, queued altitude and speed stay) and `CancelSupersededDeferrals`, which cancels pending or already-expired `WAIT` / `GIVEWAY` deferrals whose payload dimension overlaps `Ground` (`All` included), so none fires over the new clearance.
 
-Deferrals with no ground axis (`CT`, `SQ`, altitude, speed) and pilot-reaction delays are kept, and a firing deferral (`ctx.PreserveConditionals`) cancels nothing. The no-phase main path (steps 5-8) is unchanged.
+For a single fresh clearance, deferrals with no ground axis (`CT`, `SQ`, altitude, speed) and pilot-reaction delays are kept, and a firing deferral (`ctx.PreserveConditionals`) cancels nothing. A single block the phase takes without superseding still drops a queued or pending `EAPP` when it is an approach clearance or pattern entry (`DropExpectedApproaches`).
 
 `EmitQueueClearWarning` reports the dropped blocks and the cancelled deferrals (named by source text, e.g. `(lost: WAIT 30 TAXI M4 M1)`) in one `queue cleared by … (lost: …)` warning, also when only deferrals were cancelled. A dropped unconditional block whose commands all appear among the incoming compound's unconditional commands is not reported; a repeat only inside a conditional incoming block still is.
 
@@ -203,7 +213,7 @@ Both are `CommandResult` values detected by identity/substring, **not** exceptio
   turn-rate overrides, `AirborneFollowHelper.ClearFollowState`, `ResumeAssignedAltitudeAfterPhaseClear`, then the "… cancelled by …" warning) is
   `CommandDispatcher.ClearPhaseChain(aircraft, cancelledBy)`, called from `DispatchCompoundCore` (immediate dispatch), the triggered re-dispatch,
   and `ApproachCommandHandler.ClearArrivalProcedureState` (an `APT` to an airport other than the one an arrival — approach, pattern, go-around or
-  landing clearance — is flown to; a departure's chain is never torn down, and an `APT` to the airport already being arrived at clears nothing).
+  landing clearance — is flown to; a departure's chain is never torn down, and an `APT` to the airport already being arrived at clears nothing; with no arrival intent it is a flight-plan edit that takes no axis, and a STAR to the old airport is cancelled by `CancelStarForNewDestination`: its legs go wherever they sit in the route, an appended fix stays, its published speeds end).
 - `CommandResult.NoDispatcherArm` — set true by `ApplyCommand`'s `default:` arm, which also logs the command type (for bug triage) and
   returns a plain user-facing message: a ground command to an airborne aircraft → "… requires the aircraft to be on the ground", otherwise
   "Unable to …". `DryRunApplyCommand` and `WithRejectedCommand` branch on the typed flag (no message-string parsing) to know a verb fell
@@ -606,7 +616,7 @@ Commands/CommandDispatcher.cs       # Static: DispatchCompound (phase interactio
                                     # runway = pattern-aware install on the follower's own side (#352), except a follower already in the
                                     # final-approach corridor (CanJoinLeadFinalDirectly) keeps the direct VfrFollowPhase in-trail join
                                     # IsConditionalIncoming: conditional commands are additive (no clear); only immediate supersede
-                                    # ClearConflictingBlocks: dimension-aware selective queue clearing (preserveTriggeredBlocks for deferred firing)
+                                    # ClearForIncoming / CancelDeferralsOnAxes / DropExpectedApproaches: the queue clear by axis (a reset wipes, IsReset); ClearConflictingBlocks: dimension-aware selective queue clearing (preserveTriggeredBlocks for deferred firing)
                                     # SplitBlockNonConflicting: splits mixed-dimension blocks on partial conflicts
                                     # RejectFlightPlanCommand: refuses DA/FP/RMK at both public entries (the server applies flight-plan edits; replay skips them)
                                     # ApplyCommandCore passes ctx.GroundLayout to CTOPP/ATXI/LAND handlers

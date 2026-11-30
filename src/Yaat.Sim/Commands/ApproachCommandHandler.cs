@@ -3068,20 +3068,15 @@ public static class ApproachCommandHandler
     /// through <see cref="CommandDispatcher.ClearPhaseChain"/> (runway assignment and landing clearance with
     /// it, the RPO warned that <paramref name="cancelledBy"/> cancelled it), so a following pattern entry
     /// resolves its runway at the new airport, and the route, STAR, expected approach and destination runway
-    /// are dropped. Departure-only fields such as <see cref="AircraftProcedure.DepartureRunway"/> are never
-    /// touched.
+    /// are dropped. Without such an arrival the destination change is a flight-plan edit that moves only the
+    /// clearance limit (AIM 4-4-3.a, 7110.65 §4-3-2.b): the controller's direct, route and assigned heading stand
+    /// (AIM 4-4-10.a/b). A STAR to the old airport is the exception (<see cref="CancelStarForNewDestination"/>),
+    /// unless it also serves the new one. Departure-only fields such as <see cref="AircraftProcedure.DepartureRunway"/>
+    /// are never touched.
     /// </summary>
     internal static void ClearArrivalProcedureState(AircraftState aircraft, string newDestination, string cancelledBy)
     {
-        Phase? current = aircraft.Phases?.CurrentPhase;
-        bool hasArrivalIntent =
-            aircraft.Approach.PendingClearance is not null
-            || aircraft.Phases?.ActiveApproach is not null
-            || IsArrivalApproachPhase(current)
-            || (current is not null && PhaseClearSummary.IsPatternFamily(current))
-            || current is GoAroundPhase
-            || aircraft.Phases?.LandingClearance is not null;
-
+        bool hasArrivalIntent = HasArrivalIntent(aircraft);
         string? arrivalAirport =
             aircraft.Phases?.AssignedRunway?.AirportId
             ?? aircraft.Phases?.ActiveApproach?.AirportCode
@@ -3091,6 +3086,8 @@ public static class ApproachCommandHandler
         {
             return;
         }
+
+        string? cancelledStar = hasArrivalIntent ? null : StarCancelledByDestinationChange(aircraft, newDestination);
 
         if (hasArrivalIntent && aircraft.Phases is not null)
         {
@@ -3106,16 +3103,119 @@ public static class ApproachCommandHandler
         ClearPendingApproach(aircraft);
         aircraft.Approach.Expected = null;
         aircraft.ExpectedApproachAdvisedAtSeconds = null;
-        aircraft.Targets.NavigationRoute.Clear();
         aircraft.Procedure.SetDestinationRunway(null, fromStar: false);
-        aircraft.Targets.AssignedMagneticHeading = null;
+        aircraft.Approach.HasReportedFieldInSight = false;
+        aircraft.Approach.HasReportedTrafficInSight = false;
+        aircraft.PendingObservations.RemoveAll(o => o is TrafficAcquisitionObservation);
+
+        if (hasArrivalIntent)
+        {
+            // The approach or circuit to the old airport is cancelled with the route and heading it was flown on.
+            aircraft.Targets.NavigationRoute.Clear();
+            aircraft.Targets.AssignedMagneticHeading = null;
+            ClearStarState(aircraft);
+        }
+        else if (cancelledStar is not null)
+        {
+            CancelStarForNewDestination(aircraft, cancelledStar, cancelledBy);
+        }
+    }
+
+    private static bool HasArrivalIntent(AircraftState aircraft)
+    {
+        Phase? current = aircraft.Phases?.CurrentPhase;
+        return aircraft.Approach.PendingClearance is not null
+            || aircraft.Phases?.ActiveApproach is not null
+            || IsArrivalApproachPhase(current)
+            || (current is not null && PhaseClearSummary.IsPatternFamily(current))
+            || current is GoAroundPhase
+            || aircraft.Phases?.LandingClearance is not null;
+    }
+
+    /// <summary>
+    /// The STAR the aircraft is on when it does not also serve <paramref name="newDestination"/>, else null: a STAR serves
+    /// every airport whose procedures publish it (CIFP files a multi-airport STAR such as PIRAT3 under each airport it serves).
+    /// </summary>
+    private static string? StarCancelledByDestinationChange(AircraftState aircraft, string newDestination) =>
+        ((aircraft.Procedure.ActiveStarId is { } starId) && (NavigationDatabase.Instance.GetStar(newDestination, starId) is null)) ? starId : null;
+
+    /// <summary>
+    /// Ends the STAR: its id, descend-via mode and floor, and, when a STAR was active, its published speeds the way a vector
+    /// off it ends them (7110.65 §5-7-1.e; <see cref="FlightCommandHandler.EndPublishedSpeedFloor"/>).
+    /// </summary>
+    private static void ClearStarState(AircraftState aircraft)
+    {
+        if (aircraft.Procedure.ActiveStarId is not null)
+        {
+            aircraft.Procedure.LastCrossedPublishedSpeedKts = null;
+            FlightCommandHandler.EndPublishedSpeedFloor(aircraft);
+        }
+
         aircraft.Procedure.ActiveStarId = null;
         aircraft.Procedure.StarViaMode = false;
         aircraft.Procedure.StarViaTransmissionId = null;
         aircraft.Procedure.StarViaFloor = null;
-        aircraft.Approach.HasReportedFieldInSight = false;
-        aircraft.Approach.HasReportedTrafficInSight = false;
-        aircraft.PendingObservations.RemoveAll(o => o is TrafficAcquisitionObservation);
+    }
+
+    /// <summary>
+    /// A STAR to the airport being left, cancelled the way leaving a STAR cancels it (AIM 5-4-1.a.2): the STAR's legs go
+    /// wherever they sit in the route, with their published restrictions, and the controller's other legs are kept; the
+    /// descend-via mode, its floor and the published speeds go; an aircraft left with no route flies present heading,
+    /// assigned; the last assigned altitude is held, or the current one when it was descending via (7110.65 §5-6-2.d NOTE:
+    /// without one the FMS may level at the procedure's bottom); and the RPO is told.
+    /// </summary>
+    private static void CancelStarForNewDestination(AircraftState aircraft, string starId, string cancelledBy)
+    {
+        string oldDestination = aircraft.FlightPlan.Destination;
+        bool wasDescendingVia = aircraft.Procedure.StarViaMode;
+        DropStarLegs(aircraft.Targets.NavigationRoute, StarLegNames(oldDestination, starId));
+        ClearStarState(aircraft);
+
+        if (aircraft.Targets.NavigationRoute.Count == 0)
+        {
+            aircraft.Targets.AssignedMagneticHeading = aircraft.MagneticHeading;
+        }
+
+        if (wasDescendingVia || (aircraft.Targets.AssignedAltitude is null))
+        {
+            double held = Math.Round(aircraft.Altitude / 100.0) * 100.0;
+            aircraft.Targets.AssignedAltitude = held;
+            aircraft.Targets.TargetAltitude = held;
+            aircraft.Targets.AltitudeFloor = null;
+            aircraft.Targets.AltitudeCeiling = null;
+        }
+
+        aircraft.PendingWarnings.Add($"{aircraft.Callsign} STAR {starId} cancelled by {cancelledBy}");
+    }
+
+    /// <summary>Every fix of <paramref name="starId"/> at <paramref name="airport"/>, transitions included, and the airport itself.</summary>
+    private static HashSet<string> StarLegNames(string airport, string starId)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { airport };
+        if (NavigationDatabase.Instance.GetStar(airport, starId) is { } star)
+        {
+            IEnumerable<CifpLeg> legs = star
+                .CommonLegs.Concat(star.EnrouteTransitions.Values.SelectMany(t => t.Legs))
+                .Concat(star.RunwayTransitions.Values.SelectMany(t => t.Legs));
+            names.UnionWith(legs.Select(l => l.FixIdentifier).Where(f => !string.IsNullOrEmpty(f)));
+        }
+
+        names.UnionWith(NavigationDatabase.Instance.GetStarBody(starId) ?? []);
+        return names;
+    }
+
+    /// <summary>
+    /// Drops every leg named in <paramref name="names"/>, every arc vertex and the clearance-limit direct, wherever it sits
+    /// in the route, so a fix the controller appended after the STAR is kept and the STAR's legs before it, with their
+    /// published restrictions, are not. A leg carries no provenance, so a controller's direct to a fix that is also on the
+    /// STAR is dropped with the STAR's legs.
+    /// </summary>
+    private static void DropStarLegs(List<NavigationTarget> route, HashSet<string> names)
+    {
+        route.RemoveAll(IsDroppable);
+
+        bool IsDroppable(NavigationTarget leg) =>
+            leg.IsClearanceLimitDirect || names.Contains(leg.Name) || NavigationTarget.IsSyntheticArcName(leg.Name);
     }
 
     /// <summary>

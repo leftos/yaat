@@ -87,7 +87,8 @@ public sealed partial class SimulationEngine
     /// <para>
     /// Deferring replaces the dispatch, so this performs the issue-time supersede
     /// <see cref="CommandDispatcher.DispatchCompound"/> would have done: a fresh immediate compound cancels the
-    /// controller-authored WAIT / BEHIND deferrals pending on the aircraft, exactly as the dispatcher clears them.
+    /// controller-authored WAIT / BEHIND deferrals pending on the axes it takes, exactly as the dispatcher cancels them
+    /// (<see cref="CommandDispatcher.CancelDeferralsOnAxes"/>), and names the ones it cancels in the same queue-clear warning.
     /// Sibling reaction deferrals are kept, so several commands issued in a row still fire in issue order. A
     /// conditional incoming (<see cref="CommandDispatcher.IsConditionalIncoming"/>) is purely additive and cancels
     /// nothing — the same rule the dispatcher applies.
@@ -97,7 +98,7 @@ public sealed partial class SimulationEngine
     {
         if (!CommandDispatcher.IsConditionalIncoming(compound))
         {
-            aircraft.DeferredDispatches.RemoveAll(d => !d.IsReactionDelay);
+            CommandDispatcher.CancelDeferralsOnAxesAndWarn(aircraft, compound);
         }
 
         aircraft.DeferredDispatches.Add(

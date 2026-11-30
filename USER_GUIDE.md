@@ -2660,11 +2660,11 @@ When a new command replaces queued work, YAAT clears only conflicting control su
 | Heading, turn, `FHN`, `DCT`, hold | Lateral blocks | Altitude and speed blocks |
 | `CM`, `DM`, `CMN`, `DMN`, `CVIA`, `DVIA` | Vertical blocks | Lateral and speed blocks |
 | `SPD`, `SPDN`, `RNS`, `RPS`, `RFAS`, `MACH` | Speed blocks | Lateral and altitude blocks |
-| Tower/ground phase commands | Usually all flight-control dimensions | Status/display commands |
+| Tower/ground phase commands | Usually all flight-control dimensions | Status/display commands, squawk, ident, contact and frequency changes |
 
 This means adjusting speed does not cancel a turn, and issuing a heading does not cancel a previously queued altitude trigger unless that queued block also contained lateral work. A heading does cancel a pending `JRADO`, `JRADI`, `JAWY` or `DEPART` from an earlier transmission, together with the rest of that transmission (`JRADO SNS264; DCT SHOEY` then `FH 360` leaves only the heading).
 
-A bare `WAIT n` / `WAITD n` (or `SQ 1200; WAIT 30`) claims no dimension, so it drops nothing and leaves the phase alone; `WARP` and `WARPG` clear the whole queue and every pending deferral, and say so in the warning. `SPDN RFAS` is speed work like `SPDN`. `WAIT 180; HO 4U` holds the handoff until the wait ends and keeps the queued blocks.
+A bare `WAIT n` / `WAITD n` (or `SQ 1200; WAIT 30`) claims no dimension, so it drops nothing and leaves the phase alone; only `WARP`, `WARPG` and `DEL` clear the whole queue and every pending deferral, and say so in the warning. Any other command cancels a queued block or a pending `WAIT` only when it holds the same axis, judged on what the queued instruction would hold while it waits (`WAIT 120 CAPP I28R` survives `SPD 180`), and every cancelled `WAIT` is named in the warning. `APT`, a squawk, ident and `CT`/frequency change cancel nothing queued. An approach clearance or a pattern entry drops a queued or pending `EAPP`. `SPDN RFAS` is speed work like `SPDN`. `WAIT 180; HO 4U` holds the handoff until the wait ends and keeps the queued blocks.
 
 If a queued block is dropped, YAAT adds a terminal warning naming the lost block. Note that the supersede-on-conflict behavior applies only to **immediate** commands; commands gated by a precondition (`AT`/`ONHO`/`WAIT`/`BEHIND`/…) are additive and never cancel each other (see below).
 

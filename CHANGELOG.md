@@ -11,6 +11,7 @@
 
 ### Fixed
 
+- A new instruction cancels only queued AT and WAIT blocks on its own axes, naming each lost one, so `DCT` no longer drops an unrelated `AT 2000 APT MRY`.
 - With datablock colour sync on, a pointout the student sent shows in the student's colour, and the terminal no longer reports it acknowledged when the student hands the track off.
 - A horizontal scroll or wheel tilt on the Radar View or Ground View no longer zooms out.
 - Leaving a room clears its weather from the client, and rejoining narrows the Radar View's weather stations to the student position again.

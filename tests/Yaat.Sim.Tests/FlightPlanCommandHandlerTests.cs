@@ -275,7 +275,8 @@ public class FlightPlanCommandHandlerTests
 
         Assert.True(result.Success);
         Assert.Equal("KOAK", aircraft.FlightPlan.Destination);
-        Assert.Null(aircraft.Procedure.ActiveStarId);
+        // EMZOH4 is published for KOAK, so the STAR also serves the new airport and is kept (YAAT-3178).
+        Assert.Equal("EMZOH4", aircraft.Procedure.ActiveStarId);
         Assert.Null(aircraft.Procedure.DestinationRunway);
         Assert.IsType<TaxiingPhase>(aircraft.Phases!.CurrentPhase);
     }

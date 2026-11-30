@@ -768,7 +768,9 @@ public class DescendViaSupersedesEarlierAltitudeTests
         SendOk(harness, $"CFIX {fixName} 110 230; AT {triggerFix} DVIA");
         Assert.Equal(11000, aircraft.Targets.AssignedAltitude);
         SendOk(harness, "DELAT 1");
-        Assert.DoesNotContain(aircraft.Queue.Blocks, CarriesDescendVia);
+        // The earlier transmission's applied DVIA stays in place as its frontier (YAAT-3178: no reset, so nothing wipes
+        // it); only the queued DVIA is dropped.
+        Assert.DoesNotContain(aircraft.Queue.Blocks, b => !b.IsApplied && CarriesDescendVia(b));
 
         NavigationTarget fix = aircraft.Targets.NavigationRoute.First(t => t.Name == fixName);
         Assert.Equal(250, fix.RevertAssignedSpeed);

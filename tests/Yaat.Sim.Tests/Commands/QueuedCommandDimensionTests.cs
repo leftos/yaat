@@ -528,19 +528,25 @@ public class QueuedCommandDimensionTests
         Assert.Equal(CommandDimension.Ground, CommandDescriber.GetCommandDimension(ctopp));
     }
 
-    // ...and the two re-plans that take the lateral axis alone. APT/DEST replaces the destination, and
-    // ChangeDestinationCommand's handler clears the arrival procedure state with it — a route amendment
-    // (§4-2-5.a.3), which is lateral work and nothing more. FOLLOW installs VfrFollowPhase: also a lateral
-    // plan, and one that accepts altitude and speed adjustments without being cancelled by them
-    // (VfrFollowPhase.CanAcceptCommand), so it must not claim those axes on the way in either.
-    [Theory]
-    [InlineData("APT KSFO")]
-    [InlineData("FOLLOW")]
-    public void LateralReplan_SeizesTheLateralAxisOnly(string text)
+    // ...the re-plan that takes the lateral axis alone. FOLLOW installs VfrFollowPhase: a lateral plan that
+    // accepts altitude and speed adjustments without being cancelled by them (VfrFollowPhase.CanAcceptCommand),
+    // so it must not claim those axes on the way in either. APT/DEST takes no axis at all: a destination change
+    // moves the clearance limit (AIM 4-4-3.a, 7110.65 §4-3-2.b), a flight-plan edit rather than a lateral
+    // instruction, so it seizes nothing when it fires and occupies nothing while it waits.
+    [Fact]
+    public void LateralReplan_SeizesTheLateralAxisOnly()
     {
-        ParseResult<ParsedCommand> parsed = CommandParser.Parse(text);
-        Assert.True(parsed.IsSuccess, $"parse failed for '{text}': {parsed.Reason}");
+        ParseResult<ParsedCommand> parsed = CommandParser.Parse("FOLLOW");
+        Assert.True(parsed.IsSuccess, $"parse failed for 'FOLLOW': {parsed.Reason}");
         Assert.Equal(CommandDimension.Lateral, CommandDescriber.GetCommandDimension(parsed.Value!));
+    }
+
+    [Fact]
+    public void DestinationChange_SeizesNoAxis()
+    {
+        ParseResult<ParsedCommand> parsed = CommandParser.Parse("APT KSFO");
+        Assert.True(parsed.IsSuccess, $"parse failed for 'APT KSFO': {parsed.Reason}");
+        Assert.Equal(CommandDimension.None, CommandDescriber.GetCommandDimension(parsed.Value!));
     }
 
     // ---------------------------------------------------------------------------------------------------
