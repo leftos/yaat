@@ -168,15 +168,33 @@ public abstract class MapCanvasBase : Control
             return;
         }
 
-        Point pos = e.GetPosition(this);
         bool fine = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        double step = fine ? 1.05 : 1.2;
-        double direction = e.Delta.Y > 0 ? 1.0 : -1.0;
-        double factor = Math.Pow(step, direction * ScrollSensitivity);
-        _viewport.ZoomAt((float)pos.X, (float)pos.Y, factor);
+        double? factor = WheelZoomFactor(e.Delta.Y, fine, ScrollSensitivity);
+        if (factor is null)
+        {
+            return;
+        }
+
+        Point pos = e.GetPosition(this);
+        _viewport.ZoomAt((float)pos.X, (float)pos.Y, factor.Value);
         OnViewportChanged();
         InvalidateVisual();
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// The zoom factor a wheel event applies, or null when the event carries no vertical delta (a
+    /// horizontal scroll or tilt), which must not zoom.
+    /// </summary>
+    internal static double? WheelZoomFactor(double deltaY, bool fine, double scrollSensitivity)
+    {
+        if (deltaY == 0)
+        {
+            return null;
+        }
+
+        double step = fine ? 1.05 : 1.2;
+        return Math.Pow(step, Math.Sign(deltaY) * scrollSensitivity);
     }
 
     private void OnInvalidateTick(object? sender, EventArgs e) =>

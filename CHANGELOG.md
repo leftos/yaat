@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A horizontal scroll or wheel tilt on the Radar View or Ground View no longer zooms out.
+- Leaving a room clears its weather from the client, and rejoining narrows the Radar View's weather stations to the student position again.
+
 ## v0.20.2-beta [2026/11/29]
 
 ### Highlights
@@ -33,7 +40,6 @@
 
 ### Fixed
 
-- Leaving a room clears its weather from the client, and rejoining narrows the Radar View's weather stations to the student position again.
 - Clearing an aircraft again for the visual approach it is already flying keeps its path, speeds and queued commands, with no "cancelled" warning.
 - `WAIT 180; HO 4U` holds the handoff until the wait ends and keeps the aircraft's queued preset blocks, such as an AT-fix descent.
 - A bare WAIT or WAITD no longer clears the aircraft's queued commands or cancels its visual approach on final.
