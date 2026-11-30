@@ -23,11 +23,24 @@ internal static class NavdataRoutePairer
     internal const int MaxRowsPerProcedureOnFirstPage = 2;
 
     /// <summary>
-    /// A direct leg may be at most this long for an aircraft whose equipment suffix is not RNAV-capable: AIM 5-1-6c.3(b)
-    /// allows navaids "not more than 260 NM apart" off established routes from 18,000 feet MSL to FL 450, the largest of its
-    /// bands, so a longer leg fails every band whatever the filed altitude.
+    /// The longest direct leg AIM 5-1-6c.3(b) allows between two high-altitude navaids: "Operation off established routes
+    /// from 18,000 feet MSL to FL 450 - Use aids not more than 260 NM apart."
     /// </summary>
-    internal const double MaxDirectLegNm = 260.0;
+    internal const double HighLegLimitNm = 260.0;
+
+    /// <summary>
+    /// The longest direct leg AIM 5-1-6c.3(c) allows when an end is a low-altitude navaid: "Operation off established
+    /// airways below 18,000 feet MSL - Use aids not more than 80 NM apart." Also the limit of a leg with no navaid end at
+    /// all, a judgement call: a leg between two named intersections is taken to be a low-structure leg.
+    /// </summary>
+    internal const double LowLegLimitNm = 80.0;
+
+    /// <summary>
+    /// The longest direct leg at an end AIM 5-1-6 gives no band for. A terminal-class (T) end: 25 + 25 NM from AIM 1-1-8
+    /// TBL 1-1-1, a judgement call (AIM 5-1-6 gives no T figure). An undefined-class or NDB end: an authoring heuristic, a
+    /// judgement call; no local rule fits.
+    /// </summary>
+    internal const double ShortLegLimitNm = 50.0;
 
     private static readonly ILogger Log = SimLog.CreateLogger("NavdataRoutePairer");
 
@@ -375,10 +388,12 @@ internal static class NavdataRoutePairer
     private static Candidate? BestPair(PairingContext ctx, ProcedureOption sid, ProcedureOption star)
     {
         bool nonRnav = !IsRnavCapable(ctx.Query.EquipmentSuffix);
+        IReadOnlyList<string?> exits = nonRnav ? KnownJoinFixes(ctx.NavDb, sid.JoinFixes) : sid.JoinFixes;
+        IReadOnlyList<string?> entries = nonRnav ? KnownJoinFixes(ctx.NavDb, star.JoinFixes) : star.JoinFixes;
         Candidate? best = null;
-        foreach (string? exit in sid.JoinFixes)
+        foreach (string? exit in exits)
         {
-            foreach (string? entry in star.JoinFixes)
+            foreach (string? entry in entries)
             {
                 string text = RouteText(sid.Id, exit, entry, star.Id);
                 if (Measure(ctx, text) is not { } length)
@@ -390,7 +405,7 @@ internal static class NavdataRoutePairer
                 {
                     if (Log.IsEnabled(LogLevel.Debug))
                     {
-                        Log.LogDebug("Navdata route {Route} dropped: a direct leg is over {Max} NM", text, MaxDirectLegNm);
+                        Log.LogDebug("Navdata route {Route} dropped: a direct leg is longer than its navaid classes allow", text);
                     }
 
                     continue;
@@ -406,8 +421,11 @@ internal static class NavdataRoutePairer
         return best;
     }
 
-    /// <summary>A leg of a route not flown along a published procedure: its two points and their great-circle length.</summary>
-    internal readonly record struct DirectLeg(string From, string To, double Nm);
+    /// <summary>
+    /// A leg of a route not flown along a published procedure: its two points, their great-circle length, and whether its
+    /// first end is the departure airport (the leg a radar-vector SID is flown on vectors to).
+    /// </summary>
+    internal readonly record struct DirectLeg(string From, string To, double Nm, bool StartsAtAirport);
 
     /// <summary>
     /// The route's direct legs, the ones not flown along a published SID, STAR or transition: the departure airport to a
@@ -483,16 +501,85 @@ internal static class NavdataRoutePairer
         ((sidKind == ProcedureRouteKind.RadarVector) && (path.Count > 0))
         && (navDb.GetAirportPosition(departure) is { } airport)
         && (navDb.GetFixPosition(path[0]) is { } first)
-            ? new DirectLeg(departure, path[0], Distance(airport, first))
+            ? new DirectLeg(departure, path[0], Distance(airport, first), StartsAtAirport: true)
             : null;
 
     /// <summary>The leg between two fixes, or null when the navdata does not know one of them.</summary>
     private static DirectLeg? LegBetween(NavigationDatabase navDb, string from, string to) =>
-        ((navDb.GetFixPosition(from) is { } start) && (navDb.GetFixPosition(to) is { } end)) ? new DirectLeg(from, to, Distance(start, end)) : null;
+        ((navDb.GetFixPosition(from) is { } start) && (navDb.GetFixPosition(to) is { } end))
+            ? new DirectLeg(from, to, Distance(start, end), StartsAtAirport: false)
+            : null;
 
-    /// <summary>True when one of the route's direct legs (see <see cref="DirectLegs"/>) is longer than <see cref="MaxDirectLegNm"/>.</summary>
+    /// <summary>
+    /// True when one of the route's direct legs (see <see cref="DirectLegs"/>) is longer than its own navaid-class limit (see
+    /// <see cref="LegLimitNm"/>).
+    /// </summary>
     private static bool HasLongDirectLeg(PairingContext ctx, string routeText, ProcedureOption sid) =>
-        DirectLegs(ctx.NavDb, ctx.Query.Departure, routeText, sid.Id, sid.Kind).Any(leg => leg.Nm > MaxDirectLegNm);
+        DirectLegs(ctx.NavDb, ctx.Query.Departure, routeText, sid.Id, sid.Kind).Any(leg => leg.Nm > LegLimitNm(ctx.NavDb, leg));
+
+    /// <summary>
+    /// The longest direct leg <paramref name="leg"/> may be for a non-RNAV aircraft: the smaller of its two navaid ends'
+    /// limits (AIM 5-1-6c.3: 260 NM between high-altitude aids, 80 NM off the low structure), or 50 NM at a terminal or
+    /// unreadable class, a judgement call. The 260 NM H to H band assumes FL180 to FL450, since the finder does not know
+    /// the cruise altitude; below 14,500 feet the AIM limit is 80 NM (5-1-6c.3(c)), and between 14,500 and 17,999 feet
+    /// 200 NM between H aids (5-1-6c.3(d)). An end that is not a navaid, such as a named intersection, does not limit the
+    /// leg, and a leg between two of them falls back to the low-structure band, a judgement call. The departure airport leg
+    /// is flown on vectors (7110.65 4-4-1.7), so its 260 NM is a plausibility cap, not an AIM value.
+    /// </summary>
+    internal static double LegLimitNm(NavigationDatabase navDb, DirectLeg leg)
+    {
+        if (leg.StartsAtAirport)
+        {
+            return HighLegLimitNm;
+        }
+
+        double? limit = null;
+        foreach (string fix in (ReadOnlySpan<string>)[leg.From, leg.To])
+        {
+            if (navDb.GetNavaidServiceVolume(fix) is { } volume)
+            {
+                limit = Math.Min(limit ?? double.MaxValue, NavaidLegLimitNm(volume));
+            }
+        }
+
+        return limit ?? LowLegLimitNm;
+    }
+
+    /// <summary>The longest direct leg a navaid of <paramref name="volume"/>'s class allows at its end.</summary>
+    private static double NavaidLegLimitNm(NavaidServiceVolume volume) =>
+        volume switch
+        {
+            NavaidServiceVolume.High => HighLegLimitNm,
+            NavaidServiceVolume.Low => LowLegLimitNm,
+            _ => ShortLegLimitNm,
+        };
+
+    /// <summary>
+    /// The join fixes a non-RNAV aircraft can name: null (the radar-vector no-exit form) and every fix that is not an
+    /// RNAV-only waypoint (CIFP ARINC 424 type W), which is defined by latitude and longitude alone and so cannot be
+    /// located by a VOR/DME aircraft (7110.65 P/CG "WAYPOINT"; AIM 5-1-6c.1: "Fixes selected to define the route must be
+    /// those over which the position of the aircraft can be accurately determined."). A named intersection (type C or R)
+    /// stays.
+    /// </summary>
+    private static List<string?> KnownJoinFixes(NavigationDatabase navDb, IReadOnlyList<string?> fixes)
+    {
+        List<string?> known = [];
+        foreach (string? fix in fixes)
+        {
+            if ((fix is null) || !navDb.IsRnavOnlyWaypoint(fix))
+            {
+                known.Add(fix);
+                continue;
+            }
+
+            if (Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug("Navdata join fix {Fix} dropped: an RNAV-only waypoint", fix);
+            }
+        }
+
+        return known;
+    }
 
     private static bool IsBetter(double length, string text, Candidate? best) =>
         (best is null) || (length < best.LengthNm) || ((length == best.LengthNm) && (string.CompareOrdinal(text, best.RouteText) < 0));

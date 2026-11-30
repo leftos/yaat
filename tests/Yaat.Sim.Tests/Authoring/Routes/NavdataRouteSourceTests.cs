@@ -386,7 +386,18 @@ public class NavdataRouteSourceTests
 
     // Row 16
     [Fact]
-    public async Task NonRnavSuffix_DropsEveryPairWithADirectLegOver260Nm_AndKeepsTheRest()
+    public void NavigationDatabase_SyrahIsRnavOnly_DerbbIsNot_PxnIsNot()
+    {
+        // SYRAH is an enroute waypoint of ARINC 424 type W (RNAV); DERBB one of type C (a combined named intersection);
+        // PXN is a VORTAC with no enroute waypoint record.
+        Assert.True(Db.IsRnavOnlyWaypoint("SYRAH"));
+        Assert.False(Db.IsRnavOnlyWaypoint("DERBB"));
+        Assert.False(Db.IsRnavOnlyWaypoint("PXN"));
+    }
+
+    // Row 16
+    [Fact]
+    public async Task NonRnavSuffix_DropsEveryPairWhoseDirectLegIsOverItsNavaidClassLimit_AndKeepsTheRest()
     {
         List<FoundRoute> routes = await FindAsync(Query("KOAK", "KLAS") with { EquipmentSuffix = "/A" });
 
@@ -396,9 +407,94 @@ public class NavdataRouteSourceTests
         Assert.DoesNotContain("OAK7 BTY PUMLE1", texts);
         Assert.DoesNotContain("SUNNE1 SUNNE DAG LARKK1", texts);
         Assert.DoesNotContain("SALAD6 ALTAM DAG LARKK1", texts);
+        Assert.DoesNotContain("SKYL2 PXN DAG LARKK1", texts);
         Assert.Contains("SALAD6 ALTAM BTY PUMLE1", texts);
         Assert.Contains("SUNNE1 SUNNE BTY PUMLE1", texts);
-        Assert.Contains("SKYL2 PXN DAG LARKK1", texts);
+    }
+
+    // Row 16
+    [Fact]
+    public async Task NonRnavSuffix_DropsSkyl2PxnDagLarkk1()
+    {
+        // PXN and DAG are both low-class VORTACs, 230 NM apart: AIM 5-1-6c.3(c) allows "not more than 80 NM apart" below
+        // 18,000 feet MSL, the band a low-structure aid serves.
+        List<FoundRoute> nonRnav = await FindAsync(Query("KOAK", "KLAS") with { EquipmentSuffix = "/A" });
+        List<FoundRoute> rnav = await FindAsync(Query("KOAK", "KLAS") with { EquipmentSuffix = "/L" });
+
+        Assert.DoesNotContain(nonRnav, r => r.RouteText == "SKYL2 PXN DAG LARKK1");
+        Assert.Contains(rnav, r => r.RouteText == "SKYL2 PXN DAG LARKK1");
+    }
+
+    // Row 16
+    [Fact]
+    public async Task NonRnavSuffix_KeepsARouteWhoseExitIsANamedIntersection()
+    {
+        // ALTAM is an ARINC 424 type C waypoint, a named intersection a VOR/DME aircraft can locate (7110.65 P/CG "FIX").
+        List<FoundRoute> routes = await FindAsync(Query("KOAK", "KLAS") with { EquipmentSuffix = "/A" });
+
+        Assert.Contains(routes, r => r.RouteText == "SALAD6 ALTAM BTY PUMLE1");
+    }
+
+    // Row 16
+    [Fact]
+    public async Task Oak_Las_RnavOnlySyrahJoin_OfferedForRnavSuffix_NotForNonRnav()
+    {
+        // SYRAH is an ARINC 424 type W waypoint, defined by latitude and longitude alone: a VOR/DME aircraft cannot locate
+        // it (7110.65 P/CG "WAYPOINT"; AIM 5-1-6c.1).
+        List<FoundRoute> nonRnav = await FindAsync(Query("KOAK", "KLAS") with { EquipmentSuffix = "/A" });
+        List<FoundRoute> rnav = await FindAsync(Query("KOAK", "KLAS") with { EquipmentSuffix = "/L" });
+
+        Assert.DoesNotContain(nonRnav, r => r.RouteText.Split(' ').Contains("SYRAH"));
+        Assert.Contains(rnav, r => r.RouteText == "HUSSH3 SYRAH BTY PUMLE1");
+    }
+
+    // Row 16
+    [Fact]
+    public async Task NonRnavSuffix_DropsAStarEntryThatIsAnRnavOnlyWaypoint()
+    {
+        // GAMES2's entry FUULL is an ARINC 424 type W waypoint. OAK7's no-exit form reaches it with a direct leg of 242 NM
+        // from OAK, inside the 260 NM limit its H-class end allows, so only the entry filter removes the route.
+        List<FoundRoute> nonRnav = await FindAsync(Query("KOAK", "KLAS") with { EquipmentSuffix = "/A" });
+        List<FoundRoute> rnav = await FindAsync(Query("KOAK", "KLAS") with { EquipmentSuffix = "/L" });
+
+        Assert.True(Db.IsRnavOnlyWaypoint("FUULL"));
+        Assert.DoesNotContain(nonRnav, r => r.RouteText == "OAK7 FUULL GAMES2");
+        Assert.Contains(rnav, r => r.RouteText == "OAK7 FUULL GAMES2");
+    }
+
+    // Row 16
+    [Fact]
+    public async Task NonRnavSuffix_KeepsTheRadarVectorNoExitRoute()
+    {
+        // SNS3 has no exit fixes at all, so a route names only the STAR entry: no join fix is an RNAV-only waypoint and the
+        // no-exit form stays. KSNS to SADDE8's entry DERBB is a departure-airport leg inside its 260 NM plausibility cap.
+        List<FoundRoute> nonRnav = await FindAsync(Query("KSNS", "KLAX") with { EquipmentSuffix = "/A" });
+
+        Assert.Contains(nonRnav, r => r.RouteText == "SNS3 DERBB SADDE8");
+    }
+
+    // Row 16
+    [Fact]
+    public void NavigationDatabase_BlankTypeAndVfrWaypoints_AreNotRnavOnly()
+    {
+        // KA03W's enroute waypoint type field is blank (unknown) and VPAAQ's is V (a VFR waypoint): neither is type W.
+        Assert.False(Db.IsRnavOnlyWaypoint("KA03W"));
+        Assert.False(Db.IsRnavOnlyWaypoint("VPAAQ"));
+    }
+
+    // Row 16
+    [Fact]
+    public async Task Sfo_Lax_NonRnavSuffix_DropsTheGapp7OsiRows()
+    {
+        // OSI is a low-class VOR/DME, so each of these direct legs is limited to the 80 NM low-structure band of AIM
+        // 5-1-6c.3(c): OSI-FIM is 246 NM, OSI-LHS 242 and OSI-DERBB 181.
+        List<FoundRoute> nonRnav = await FindAsync(Query("KSFO", "KLAX") with { EquipmentSuffix = "/A" });
+        List<FoundRoute> rnav = await FindAsync(Query("KSFO", "KLAX") with { EquipmentSuffix = "/L" });
+
+        Assert.DoesNotContain(nonRnav, r => r.RouteText.StartsWith("GAPP7 OSI FIM ", StringComparison.Ordinal));
+        Assert.DoesNotContain(nonRnav, r => r.RouteText.StartsWith("GAPP7 OSI LHS ", StringComparison.Ordinal));
+        Assert.DoesNotContain(nonRnav, r => r.RouteText.StartsWith("GAPP7 OSI DERBB ", StringComparison.Ordinal));
+        Assert.Contains(rnav, r => r.RouteText.StartsWith("GAPP7 OSI ", StringComparison.Ordinal));
     }
 
     // Row 16

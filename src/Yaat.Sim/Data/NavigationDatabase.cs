@@ -26,6 +26,7 @@ public sealed class NavigationDatabase
     private readonly Dictionary<string, double> _navaidDeclinations = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, NavaidCapability> _navaidCapabilities = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, NavaidServiceVolume> _navaidServiceVolumes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, char> _enrouteWaypointTypes = new(StringComparer.OrdinalIgnoreCase);
 
     // Spatial bucket of airports (1° × 1° grid; ~60nm bucket size). Used by
     // FindNearestAirportElevation for terrain-aware AGL lookups when the aircraft
@@ -303,6 +304,7 @@ public sealed class NavigationDatabase
         BuildIndex(navData);
         BuildProcedureIndex(navData);
         LoadCifpNavaids(cifpFilePath);
+        LoadCifpEnrouteWaypointTypes(cifpFilePath);
         LoadCustomProcedures(artccsBaseDir);
         LoadCustomFixes(artccsBaseDir);
         // After LoadCustomFixes so a name clash is detected against every real fix, and before
@@ -2569,7 +2571,8 @@ public sealed class NavigationDatabase
         if (CurrentCycleHasProcedure(normalizedAirport, procedureId, kind))
         {
             Log.LogWarning(
-                "Custom {Kind} {ProcedureId} at {Airport} ({Artcc}) is shadowed by the current FAA CIFP cycle, which publishes it — the fragment {File} is no longer needed",
+                "Custom {Kind} {ProcedureId} at {Airport} ({Artcc}) is shadowed by the current FAA CIFP cycle, which publishes it "
+                    + "— the fragment {File} is no longer needed",
                 kind,
                 procedureId,
                 normalizedAirport,
@@ -3432,6 +3435,23 @@ public sealed class NavigationDatabase
     }
 
     /// <summary>
+    /// Reads the enroute waypoint types from CIFP into the <see cref="IsRnavOnlyWaypoint"/> store. A missing file is
+    /// already reported by <see cref="LoadCifpNavaids"/>, which runs first.
+    /// </summary>
+    private void LoadCifpEnrouteWaypointTypes(string cifpFilePath)
+    {
+        if (!File.Exists(cifpFilePath))
+        {
+            return;
+        }
+
+        foreach ((string ident, char type) in CifpParser.ParseEnrouteWaypointTypes(cifpFilePath))
+        {
+            _enrouteWaypointTypes.TryAdd(ident, type);
+        }
+    }
+
+    /// <summary>
     /// Puts a CIFP navaid's position in the fix database; false when it is left out, and its name, type and declination
     /// with it. A navaid of a foreign ICAO region only fills an ident nothing holds yet, so it never displaces a USA fix or
     /// airport sharing its ident (TRI is Tri-Cities, not Piarco; PNA is Pinedale). A navaid of a US region places as the
@@ -3509,6 +3529,14 @@ public sealed class NavigationDatabase
     /// </summary>
     public NavaidServiceVolume? GetNavaidServiceVolume(string code) =>
         _navaidServiceVolumes.TryGetValue(code, out NavaidServiceVolume volume) ? volume : null;
+
+    /// <summary>
+    /// Whether <paramref name="ident"/> is an RNAV-only enroute waypoint: it has at least one CIFP enroute waypoint record
+    /// and every one of them carries ARINC 424 waypoint type W (an RNAV waypoint, defined by latitude and longitude alone).
+    /// A fix with a C (combined named intersection and RNAV waypoint) or R (named intersection) record anywhere is not, and
+    /// a navaid has no enroute waypoint record.
+    /// </summary>
+    public bool IsRnavOnlyWaypoint(string ident) => _enrouteWaypointTypes.TryGetValue(ident, out char type) && (type == 'W');
 
     /// <summary>
     /// Returns the navaid's station declination (east-positive degrees, the same sign as

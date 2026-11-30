@@ -1260,6 +1260,59 @@ public static class CifpParser
         return navaids;
     }
 
+    // The enroute waypoint record's waypoint type (ARINC 424 field 5.42, 1-based columns 27-29) at index 26: W an RNAV
+    // waypoint, C a combined named intersection and RNAV waypoint, R a named intersection, V a VFR waypoint, else blank.
+    private const int EnrouteWaypointTypeIndex = 26;
+    private const char RnavWaypointType = 'W';
+
+    /// <summary>
+    /// Parses enroute waypoint records (section EA, any area: "SUSAEAENRT", "SPACEAENRT", …) into identifier → waypoint
+    /// type, the first character of the ARINC 424 waypoint type field (columns 27-29): W an RNAV waypoint, C a combined
+    /// named intersection and RNAV waypoint, R a named intersection, V a VFR waypoint, blank when it codes none. An
+    /// identifier keeps the first type it gets that is not W, so a fix with a C or R record anywhere is not reported as
+    /// RNAV-only.
+    /// </summary>
+    public static IReadOnlyDictionary<string, char> ParseEnrouteWaypointTypes(string cifpFilePath)
+    {
+        var types = new Dictionary<string, char>(StringComparer.OrdinalIgnoreCase);
+        foreach (string line in File.ReadLines(cifpFilePath))
+        {
+            if (!TryClassifyEnrouteWaypointLine(line, out string ident))
+            {
+                continue;
+            }
+
+            if (!types.TryGetValue(ident, out char existing) || (existing == RnavWaypointType))
+            {
+                types[ident] = line[EnrouteWaypointTypeIndex];
+            }
+        }
+
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation("CIFP enroute waypoint types parsed: {Count}", types.Count);
+        }
+
+        return types;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="line"/> is an enroute waypoint primary record of any area: section E (column 5), subsection
+    /// A (column 6) and a continuation record number of 0 or 1 (column 22). <paramref name="ident"/> is its identifier
+    /// (columns 14-18).
+    /// </summary>
+    private static bool TryClassifyEnrouteWaypointLine(string line, out string ident)
+    {
+        if ((line.Length < 50) || (line[0] != 'S') || (line[4] != 'E') || (line[5] != 'A') || (line[21] is not ('0' or '1')))
+        {
+            ident = "";
+            return false;
+        }
+
+        ident = line[13..18].Trim();
+        return ident.Length > 0;
+    }
+
     /// <summary>
     /// Whether <paramref name="line"/> is a navaid record: section D (VHF "SUSAD " and NDB "SUSADB") or a terminal NDB
     /// (section PN, "SUSAPN"), of any area ("SPACD", "SCANPN", …), which share the enroute NDB record layout.
