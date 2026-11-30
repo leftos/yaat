@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Yaat.Sim.Authoring;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
@@ -13,6 +15,11 @@ namespace Yaat.Sim.Data;
 public sealed class ScenarioSidecar
 {
     /// <summary>
+    /// The sidecar file this was loaded from, which the merge's warnings name; null for a sidecar built in code.
+    /// </summary>
+    public string? SourcePath { get; init; }
+
+    /// <summary>
     /// The runways the scenario's room starts with, read from the sidecar's tokens without a navigation-database check.
     /// Null when the file has no <c>activeRunways</c> key (or it is JSON <c>null</c>): the sidecar leaves the runways to the
     /// room. A key whose every airport fails to read is not null but empty.
@@ -24,6 +31,51 @@ public sealed class ScenarioSidecar
     /// <c>APP</c> or <c>CTR</c>). Null when the file names none, or names one that does not read: the room asks instead.
     /// </summary>
     public AtcPositionLevel? StudentLowestPosition { get; init; }
+
+    /// <summary>
+    /// The scenario's VFR arrival generators (<c>vfrArrivalGenerators</c>), replacing the scenario JSON's list. Null when
+    /// the file has no such key: the scenario JSON's list stays.
+    /// </summary>
+    public IReadOnlyList<VfrArrivalGeneratorConfig>? VfrArrivalGenerators { get; init; }
+
+    /// <summary>
+    /// The scenario's overflight generators (<c>overflightGenerators</c>), replacing the scenario JSON's list. Null when the
+    /// file has no such key: the scenario JSON's list stays.
+    /// </summary>
+    public IReadOnlyList<OverflightGeneratorConfig>? OverflightGenerators { get; init; }
+
+    /// <summary>The scenario's <c>liveSession</c> flag, winning over the scenario JSON's. Null when the file names none.</summary>
+    public bool? LiveSession { get; init; }
+
+    /// <summary>
+    /// The enabled flag of the scenario's IFR generators (<c>aircraftGeneratorsEnabled</c>), by generator id, each winning
+    /// over the flag the scenario JSON's generator carries. Null when the file has no such key.
+    /// </summary>
+    public IReadOnlyDictionary<string, bool>? AircraftGeneratorsEnabled { get; init; }
+
+    /// <summary>
+    /// The YAAT-only fields of the scenario's aircraft (<c>aircraft</c>), by the scenario aircraft's id, each field winning
+    /// over the one the scenario JSON's aircraft carries. Null when the file has no such key.
+    /// </summary>
+    public IReadOnlyDictionary<string, ScenarioSidecarAircraft>? Aircraft { get; init; }
+
+    /// <summary>True when the sidecar carries any part <see cref="ScenarioSidecarMerge"/> applies to the scenario JSON.</summary>
+    internal bool HasScenarioParts =>
+        (VfrArrivalGenerators is not null)
+        || (OverflightGenerators is not null)
+        || (LiveSession is not null)
+        || (AircraftGeneratorsEnabled is not null)
+        || (Aircraft is not null);
+}
+
+/// <summary>The YAAT-only fields a scenario sidecar sets on one scenario aircraft; a null field leaves the JSON's.</summary>
+public sealed class ScenarioSidecarAircraft
+{
+    /// <summary>The aircraft's taxi time in whole seconds (<see cref="WorkingCopyExporter.AircraftTaxiSecondsKey"/>).</summary>
+    public int? YaatTaxiSeconds { get; init; }
+
+    /// <summary>The aircraft's RPO note (<see cref="WorkingCopyExporter.AircraftRpoNoteKey"/>).</summary>
+    public string? YaatRpoNote { get; init; }
 }
 
 /// <summary>The scenario sidecars found under one ARTCCs base directory, looked up by ARTCC id and scenario id.</summary>
@@ -145,12 +197,24 @@ public static class ScenarioSidecarLoader
             ? null
             : ActiveRunwayListParser.FromTokenLists(sidecarFile.ActiveRunways, filePath, warnings);
         AtcPositionLevel? lowest = ReadStudentLowestPosition(sidecarFile.StudentLowestPosition, filePath, warnings);
+        ScenarioSidecarParts parts = ScenarioSidecarPartsReader.Read(sidecarFile, filePath, warnings);
+        var sidecar = new ScenarioSidecar
+        {
+            SourcePath = filePath,
+            ActiveRunways = runways,
+            StudentLowestPosition = lowest,
+            VfrArrivalGenerators = parts.VfrArrivalGenerators,
+            OverflightGenerators = parts.OverflightGenerators,
+            LiveSession = parts.LiveSession,
+            AircraftGeneratorsEnabled = parts.AircraftGeneratorsEnabled,
+            Aircraft = parts.Aircraft,
+        };
         foreach (string warning in warnings)
         {
             result.Warn(artccId, warning);
         }
 
-        result.Add(artccId, filePath, new ScenarioSidecar { ActiveRunways = runways, StudentLowestPosition = lowest });
+        result.Add(artccId, filePath, sidecar);
     }
 
     private static AtcPositionLevel? ReadStudentLowestPosition(string? text, string filePath, List<string> warnings)
@@ -173,10 +237,256 @@ public static class ScenarioSidecarLoader
     /// The sidecar file's shape. Unknown top-level properties are ignored, so the file can carry settings a newer build
     /// understands without an older one refusing the scenario. A null list or a null entry is a warning, not a crash.
     /// </summary>
-    private sealed class ScenarioSidecarFile
+    internal sealed class ScenarioSidecarFile
     {
         public Dictionary<string, List<string>?>? ActiveRunways { get; init; }
 
         public string? StudentLowestPosition { get; init; }
+
+        public JsonElement? VfrArrivalGenerators { get; init; }
+
+        public JsonElement? OverflightGenerators { get; init; }
+
+        public JsonElement? LiveSession { get; init; }
+
+        public JsonElement? AircraftGeneratorsEnabled { get; init; }
+
+        public JsonElement? Aircraft { get; init; }
     }
+}
+
+/// <summary>
+/// Reads the scenario parts of a sidecar file (its generators, <c>liveSession</c>, the IFR generators' enabled overlay and
+/// the aircraft's YAAT-only fields). Anything that does not read is a warning naming the file and the entry, and only that
+/// entry is skipped.
+/// </summary>
+internal static class ScenarioSidecarPartsReader
+{
+    private static readonly ILogger Log = SimLog.CreateLogger("ScenarioSidecarPartsReader");
+
+    internal static ScenarioSidecarParts Read(ScenarioSidecarLoader.ScenarioSidecarFile file, string filePath, List<string> warnings) =>
+        new()
+        {
+            VfrArrivalGenerators = ReadGenerators<VfrArrivalGeneratorConfig>(file.VfrArrivalGenerators, "vfrArrivalGenerators", filePath, warnings),
+            OverflightGenerators = ReadGenerators<OverflightGeneratorConfig>(file.OverflightGenerators, "overflightGenerators", filePath, warnings),
+            LiveSession = ReadLiveSession(file.LiveSession, filePath, warnings),
+            AircraftGeneratorsEnabled = ReadEnabledOverlay(file.AircraftGeneratorsEnabled, filePath, warnings),
+            Aircraft = ReadAircraft(file.Aircraft, filePath, warnings),
+        };
+
+    // Records a skipped part's warning, and logs it at debug for whoever traces a load.
+    private static void Skip(List<string> warnings, string message)
+    {
+        warnings.Add(message);
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("Scenario sidecar: {Warning}", message);
+        }
+    }
+
+    private static JsonElement? Present(JsonElement? element) => element is { ValueKind: not JsonValueKind.Null } value ? value : null;
+
+    private static List<T>? ReadGenerators<T>(JsonElement? element, string key, string filePath, List<string> warnings)
+        where T : class
+    {
+        if (Present(element) is not { } value)
+        {
+            return null;
+        }
+
+        if (value.ValueKind != JsonValueKind.Array)
+        {
+            Skip(warnings, $"{filePath}: {key} is not a list; ignored");
+            return null;
+        }
+
+        var generators = new List<T>();
+        int position = 0;
+        foreach (JsonElement entry in value.EnumerateArray())
+        {
+            position++;
+            if (ReadGenerator<T>(entry, out string? problem) is { } generator)
+            {
+                generators.Add(generator);
+            }
+            else
+            {
+                Skip(warnings, $"{filePath}: {key} entry {EntryName(entry, position)} could not be read ({problem}); skipped");
+            }
+        }
+
+        return generators;
+    }
+
+    private static T? ReadGenerator<T>(JsonElement entry, out string? problem)
+        where T : class
+    {
+        problem = null;
+        if (entry.ValueKind != JsonValueKind.Object)
+        {
+            problem = "not an object";
+            return null;
+        }
+
+        try
+        {
+            return entry.Deserialize<T>(ScenarioLoader.JsonOptions);
+        }
+        catch (JsonException ex)
+        {
+            problem = ex.Message;
+            return null;
+        }
+    }
+
+    // An entry's id when it has a string one, else "#" and its 1-based position.
+    private static string EntryName(JsonElement entry, int position) =>
+        (entry.ValueKind == JsonValueKind.Object)
+        && entry.TryGetProperty("id", out JsonElement id)
+        && (id.ValueKind == JsonValueKind.String)
+        && (id.GetString() is { Length: > 0 } text)
+            ? $"'{text}'"
+            : $"#{position}";
+
+    private static bool? ReadLiveSession(JsonElement? element, string filePath, List<string> warnings)
+    {
+        if (Present(element) is not { } value)
+        {
+            return null;
+        }
+
+        if (value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            return value.GetBoolean();
+        }
+
+        Skip(warnings, $"{filePath}: liveSession is not true or false; ignored");
+        return null;
+    }
+
+    private static Dictionary<string, bool>? ReadEnabledOverlay(JsonElement? element, string filePath, List<string> warnings)
+    {
+        if (ReadObject(element, "aircraftGeneratorsEnabled", filePath, warnings) is not { } value)
+        {
+            return null;
+        }
+
+        var overlay = new Dictionary<string, bool>(StringComparer.Ordinal);
+        foreach (JsonProperty entry in value.EnumerateObject())
+        {
+            if (entry.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                overlay[entry.Name] = entry.Value.GetBoolean();
+            }
+            else
+            {
+                Skip(warnings, $"{filePath}: aircraftGeneratorsEnabled '{entry.Name}' is not true or false; skipped");
+            }
+        }
+
+        return overlay;
+    }
+
+    private static Dictionary<string, ScenarioSidecarAircraft>? ReadAircraft(JsonElement? element, string filePath, List<string> warnings)
+    {
+        if (ReadObject(element, "aircraft", filePath, warnings) is not { } value)
+        {
+            return null;
+        }
+
+        var aircraft = new Dictionary<string, ScenarioSidecarAircraft>(StringComparer.Ordinal);
+        foreach (JsonProperty entry in value.EnumerateObject())
+        {
+            if (entry.Value.ValueKind != JsonValueKind.Object)
+            {
+                Skip(warnings, $"{filePath}: aircraft '{entry.Name}' is not an object; skipped");
+                continue;
+            }
+
+            string where = $"{filePath}: aircraft '{entry.Name}'";
+            aircraft[entry.Name] = new ScenarioSidecarAircraft
+            {
+                YaatTaxiSeconds = ReadTaxiSeconds(entry.Value, where, warnings),
+                YaatRpoNote = ReadRpoNote(entry.Value, where, warnings),
+            };
+        }
+
+        return aircraft;
+    }
+
+    private static JsonElement? ReadObject(JsonElement? element, string key, string filePath, List<string> warnings)
+    {
+        if (Present(element) is not { } value)
+        {
+            return null;
+        }
+
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            return value;
+        }
+
+        Skip(warnings, $"{filePath}: {key} is not an object; ignored");
+        return null;
+    }
+
+    private static int? ReadTaxiSeconds(JsonElement entry, string where, List<string> warnings)
+    {
+        if (FindField(entry, WorkingCopyExporter.AircraftTaxiSecondsKey) is not { } value)
+        {
+            return null;
+        }
+
+        if ((value.ValueKind == JsonValueKind.Number) && value.TryGetInt32(out int seconds))
+        {
+            return seconds;
+        }
+
+        Skip(warnings, $"{where}: {WorkingCopyExporter.AircraftTaxiSecondsKey} is not a whole number; skipped");
+        return null;
+    }
+
+    private static string? ReadRpoNote(JsonElement entry, string where, List<string> warnings)
+    {
+        if (FindField(entry, WorkingCopyExporter.AircraftRpoNoteKey) is not { } value)
+        {
+            return null;
+        }
+
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            return value.GetString();
+        }
+
+        Skip(warnings, $"{where}: {WorkingCopyExporter.AircraftRpoNoteKey} is not a string; skipped");
+        return null;
+    }
+
+    // The entry's field named key, matched case-insensitively as the rest of the file is; null when absent or JSON null.
+    private static JsonElement? FindField(JsonElement entry, string key)
+    {
+        foreach (JsonProperty field in entry.EnumerateObject())
+        {
+            if (string.Equals(field.Name, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return Present(field.Value);
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>The scenario parts read from one sidecar file; each is null when the file does not name it.</summary>
+internal sealed record ScenarioSidecarParts
+{
+    public List<VfrArrivalGeneratorConfig>? VfrArrivalGenerators { get; init; }
+
+    public List<OverflightGeneratorConfig>? OverflightGenerators { get; init; }
+
+    public bool? LiveSession { get; init; }
+
+    public Dictionary<string, bool>? AircraftGeneratorsEnabled { get; init; }
+
+    public Dictionary<string, ScenarioSidecarAircraft>? Aircraft { get; init; }
 }

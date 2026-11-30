@@ -402,7 +402,7 @@ For those legacy recordings, the live host's playback pump (`LiveRoomHost.ApplyP
 
 **`layouts/` and `airport-geojson/`** hold every airport the room had pinned (`TrainingRoom.ResourcePin`), whether or not an aircraft referenced it, each under the layout's own `AirportId` (`LayoutAirportIds`, `AirportGeoJsonIds`; null when there is none). A server export and a soak run write them through `RecordingLayoutBundler.WritePinnedLayouts` over `ILayoutBundleWriter`, the path a room checkpoint uses too; a room with no pin bundles none.
 
-A recording bundles the built layout, sidecar `cornerFillets` overrides included, and replay never reads the sidecar, so a later sidecar edit cannot change a recorded airport's arcs.
+A recording bundles the built layout, sidecar `cornerFillets` overrides included, and replay never reads the sidecar, so a later sidecar edit cannot change a recorded airport's arcs. The same holds for the scenario sidecar's parts (generators, `liveSession`, enabled flags, aircraft fields): the server merges them into the scenario JSON once at a fresh load and the recording holds the merged JSON, so a rewind, restore or recording load never re-merges.
 
 `MissingLayoutAirportIds` lists the FAA codes the room had pinned with no map (empty in archives written before it), so a load pins them with none instead of falling through to the live map.
 

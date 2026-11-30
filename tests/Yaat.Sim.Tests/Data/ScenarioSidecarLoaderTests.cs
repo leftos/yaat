@@ -1,6 +1,7 @@
 using Xunit;
 using Yaat.Sim.Data;
 using Yaat.Sim.Pilot;
+using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Tests.Data;
@@ -352,12 +353,173 @@ public sealed class ScenarioSidecarLoaderTests
         Assert.Contains("ARTCCs directory not found", Assert.Single(result.WarningsOutside("ZOA")), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ScenarioParts_AreRead()
+    {
+        string root = NewRoot();
+        WriteSidecar(
+            root,
+            "ZOA",
+            "oak.json",
+            """
+            {
+              "vfrArrivalGenerators": [{ "id": "vfr-1", "bearingFrom": 90, "bearingTo": 180 }],
+              "overflightGenerators": [{ "id": "ovf-1", "altitudeMin": 5500 }],
+              "liveSession": true,
+              "aircraftGeneratorsEnabled": { "ifr-1": false, "ifr-2": true },
+              "aircraft": { "01HZY3K8Q0": { "yaatTaxiSeconds": 120, "yaatRpoNote": "Expect a late call" } }
+            }
+            """
+        );
+
+        try
+        {
+            ScenarioSidecarLoadResult result = ScenarioSidecarLoader.LoadAll(root);
+
+            Assert.Empty(result.Warnings);
+            ScenarioSidecar sidecar = result.Find("ZOA", "oak")!;
+            VfrArrivalGeneratorConfig vfr = Assert.Single(sidecar.VfrArrivalGenerators!);
+            Assert.Equal("vfr-1", vfr.Id);
+            Assert.Equal(90, vfr.BearingFrom);
+            OverflightGeneratorConfig overflight = Assert.Single(sidecar.OverflightGenerators!);
+            Assert.Equal("ovf-1", overflight.Id);
+            Assert.Equal(5500, overflight.AltitudeMin);
+            Assert.True(sidecar.LiveSession);
+            Assert.False(sidecar.AircraftGeneratorsEnabled!["ifr-1"]);
+            Assert.True(sidecar.AircraftGeneratorsEnabled!["ifr-2"]);
+            ScenarioSidecarAircraft aircraft = sidecar.Aircraft!["01HZY3K8Q0"];
+            Assert.Equal(120, aircraft.YaatTaxiSeconds);
+            Assert.Equal("Expect a late call", aircraft.YaatRpoNote);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void NoScenarioPartKeys_LeavesThePartsNull()
+    {
+        string root = NewRoot();
+        WriteSidecar(root, "ZOA", "oak.json", """{ "activeRunways": { "OAK": ["28L"] } }""");
+
+        try
+        {
+            ScenarioSidecar sidecar = ScenarioSidecarLoader.LoadAll(root).Find("ZOA", "oak")!;
+
+            Assert.Null(sidecar.VfrArrivalGenerators);
+            Assert.Null(sidecar.OverflightGenerators);
+            Assert.Null(sidecar.LiveSession);
+            Assert.Null(sidecar.AircraftGeneratorsEnabled);
+            Assert.Null(sidecar.Aircraft);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void MalformedVfrGenerator_IsSkippedWithAWarningAndTheRestLoads()
+    {
+        string root = NewRoot();
+        string path = WriteSidecar(
+            root,
+            "ZOA",
+            "oak.json",
+            """
+            {
+              "activeRunways": { "OAK": ["28L"] },
+              "vfrArrivalGenerators": [{ "id": "bad-vfr", "bearingFrom": "north" }, { "id": "good-vfr" }],
+              "liveSession": true
+            }
+            """
+        );
+
+        try
+        {
+            ScenarioSidecarLoadResult result = ScenarioSidecarLoader.LoadAll(root);
+
+            string warning = Assert.Single(result.Warnings);
+            Assert.Contains(path, warning, StringComparison.Ordinal);
+            Assert.Contains("bad-vfr", warning, StringComparison.Ordinal);
+            ScenarioSidecar sidecar = result.Find("ZOA", "oak")!;
+            Assert.Equal("good-vfr", Assert.Single(sidecar.VfrArrivalGenerators!).Id);
+            Assert.Equal("28L", Assert.Single(sidecar.ActiveRunways!.For("OAK")).Designator);
+            Assert.True(sidecar.LiveSession);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void MalformedEnabledFlag_IsSkippedWithAWarningAndTheRestLoads()
+    {
+        (ScenarioSidecar sidecar, string warning) = LoadWithOneWarning(
+            """{ "activeRunways": { "OAK": ["28L"] }, "aircraftGeneratorsEnabled": { "ifr-1": "no", "ifr-2": false } }"""
+        );
+
+        Assert.Contains("aircraftGeneratorsEnabled 'ifr-1' is not true or false", warning, StringComparison.Ordinal);
+        Assert.False(Assert.Single(sidecar.AircraftGeneratorsEnabled!, kv => kv.Key == "ifr-2").Value);
+        Assert.DoesNotContain("ifr-1", sidecar.AircraftGeneratorsEnabled!.Keys);
+        Assert.Equal("28L", Assert.Single(sidecar.ActiveRunways!.For("OAK")).Designator);
+    }
+
+    [Fact]
+    public void NonIntegerTaxiSeconds_IsSkippedWithAWarningAndTheRestLoads()
+    {
+        (ScenarioSidecar sidecar, string warning) = LoadWithOneWarning(
+            """{ "liveSession": true, "aircraft": { "01HZY3K8Q0": { "yaatTaxiSeconds": 12.5, "yaatRpoNote": "Kept" } } }"""
+        );
+
+        Assert.Contains("aircraft '01HZY3K8Q0': yaatTaxiSeconds is not a whole number", warning, StringComparison.Ordinal);
+        ScenarioSidecarAircraft aircraft = sidecar.Aircraft!["01HZY3K8Q0"];
+        Assert.Null(aircraft.YaatTaxiSeconds);
+        Assert.Equal("Kept", aircraft.YaatRpoNote);
+        Assert.True(sidecar.LiveSession);
+    }
+
+    [Fact]
+    public void GeneratorKeyThatIsNotAList_IsSkippedWithAWarningAndTheRestLoads()
+    {
+        (ScenarioSidecar sidecar, string warning) = LoadWithOneWarning(
+            """{ "overflightGenerators": { "id": "ovf-1" }, "vfrArrivalGenerators": [{ "id": "vfr-1" }], "liveSession": false }"""
+        );
+
+        Assert.Contains("overflightGenerators is not a list", warning, StringComparison.Ordinal);
+        Assert.Null(sidecar.OverflightGenerators);
+        Assert.Equal("vfr-1", Assert.Single(sidecar.VfrArrivalGenerators!).Id);
+        Assert.False(sidecar.LiveSession);
+    }
+
+    // Loads json as ZOA's oak sidecar, which must give exactly one warning naming the file; deletes the folder after.
+    private static (ScenarioSidecar Sidecar, string Warning) LoadWithOneWarning(string json)
+    {
+        string root = NewRoot();
+        string path = WriteSidecar(root, "ZOA", "oak.json", json);
+        try
+        {
+            ScenarioSidecarLoadResult result = ScenarioSidecarLoader.LoadAll(root);
+            string warning = Assert.Single(result.Warnings);
+            Assert.StartsWith(path, warning, StringComparison.Ordinal);
+            return (result.Find("ZOA", "oak")!, warning);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static string NewRoot() => Path.Combine(Path.GetTempPath(), "yaat-scenario-sidecar-tests", Guid.NewGuid().ToString("N"));
 
-    private static void WriteSidecar(string root, string artccId, string fileName, string json)
+    private static string WriteSidecar(string root, string artccId, string fileName, string json)
     {
         string dir = Path.Combine(root, artccId, "Scenarios");
         Directory.CreateDirectory(dir);
-        File.WriteAllText(Path.Combine(dir, fileName), json);
+        string path = Path.Combine(dir, fileName);
+        File.WriteAllText(path, json);
+        return path;
     }
 }

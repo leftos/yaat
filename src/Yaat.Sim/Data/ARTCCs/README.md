@@ -785,6 +785,38 @@ Anything this loader cannot read is skipped with a warning naming the file, and 
 
 A room takes the sidecar's list as its starting runways unless it already carries an answer for that scenario (the mentor's answer to the load prompt, or a later `ARWY`), which a load of the same scenario and a restart start on instead; a rewind starts on what the session started on. A scenario with a sidecar is never prompted for its active runways. A load reports only the warnings from its own ARTCC's sidecars; those of other ARTCCs go to the server log.
 
+### `studentLowestPosition`
+
+The lowest position type a solo student works: `DEL`, `GND`, `TWR`, `APP` or `CTR`. A value that is none of these is skipped with a warning, and the room asks instead, as it does when the key is absent.
+
+### Scenario parts
+
+The sidecar can also carry the YAAT-only parts of the scenario, which the vNAS scenario format does not have. They use the scenario JSON's own shapes:
+
+- `vfrArrivalGenerators` and `overflightGenerators` — lists of generators, each entry shaped as in the scenario JSON;
+- `liveSession` — `true` or `false`;
+- `aircraftGeneratorsEnabled` — an object from an IFR generator's `id` (a generator in the scenario JSON's `aircraftGenerators`, which stay in the JSON) to `true` or `false`, that generator's `enabled` flag;
+- `aircraft` — an object from a scenario aircraft's `id` (never its callsign) to an object holding that aircraft's `yaatTaxiSeconds` (a whole number of seconds) and `yaatRpoNote` (a string).
+
+```json
+{
+  "vfrArrivalGenerators": [{ "id": "oak-vfr-east", "bearingFrom": 45, "bearingTo": 135 }],
+  "liveSession": false,
+  "aircraftGeneratorsEnabled": { "oak-28r-arrivals": false },
+  "aircraft": { "01H06NVK7VN8BS7MCDXHKJZ7MQ": { "yaatTaxiSeconds": 120, "yaatRpoNote": "Calls late" } }
+}
+```
+
+The server merges these parts into the scenario JSON once, when it loads the scenario (`ScenarioSidecarMerge`). Precedence:
+
+- a sidecar generator list replaces the scenario JSON's list of the same kind, whole; a kind the sidecar does not name keeps the JSON's list;
+- the sidecar's `liveSession`, each enabled flag and each aircraft field win over the scenario JSON's value; a field the sidecar does not name keeps the JSON's;
+- an enabled flag or an aircraft entry naming an `id` the scenario does not have is skipped with a warning.
+
+The room stores, records and replays the merged JSON, so a rewind, a restore or a replay runs the scenario as it was loaded, and a later sidecar edit never changes a recording. A sidecar with none of these keys leaves the scenario JSON exactly as authored.
+
+A generator entry, an enabled flag or an aircraft field that does not read is skipped with a warning naming the file and the entry; the rest of the file still loads.
+
 Top-level properties YAAT does not recognize are ignored, so the file can carry settings a newer build understands without an older one refusing the scenario. The server reads the sidecar files again at each scenario load, so an edit applies from the next load.
 
 ---
