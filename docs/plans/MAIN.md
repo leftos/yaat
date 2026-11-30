@@ -13,7 +13,7 @@
 - [ ] YAAT-3089 Search and replace: route-check the flight-plan route, not only the nav path
 - [ ] YAAT-3084 N-number finder: include US territory ZIP centroids (PR, VI, GU, MP, AS)
 
-### M4 Airport editor (9/14 done)
+### M4 Airport editor (9/16 done)
 - [ ] YAAT-2517 YAATEdit M4.5: Live graph validation (sub-issue of YAAT-1989) · release vNext
 - [ ] YAAT-2518 YAATEdit M4.6: Gate tags, movement areas and save (sub-issue of YAAT-1989) · release vNext
 - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor (sub-issue of YAAT-1989) · release vNext
@@ -26,6 +26,8 @@
   - [ ] YAAT-2517 YAATEdit M4.5: Live graph validation · release vNext
   - [ ] YAAT-2518 YAATEdit M4.6: Gate tags, movement areas and save · release vNext
     - [/] YAAT-3131 YAATEdit M4.6c: Gate tags (airlines and size) for parking areas · release vNext
+    - [ ] YAAT-3174 Gate areas: send a new area to the sidecar writer with no key, so a name added on disk is refused · release vNext
+    - [ ] YAAT-3190 Gate areas: check a carried renamed area's name when the sidecar reloads, not only at write · release vNext
   - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor · release vNext
   - [ ] YAAT-2671 Merge feat/yaatedit to main (#1392) · release vNext
   - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON · release vNext
@@ -51,10 +53,10 @@
   - [ ] YAAT-2973 Scenario Editor: author the scenario sidecar (active runways, student lowest position) · release vNext
   - [ ] YAAT-2974 YAATEdit: flight strip editor in the Scenario Editor (upstream strip editor port) · release vNext
     - [ ] YAAT-2979 YAATEdit strip editor C4: prepopulate from the flight plan or DA preset, and strip commands found in other presets · release vNext
-      - [/] YAAT-3166 YAATEdit strip editor C4a: print source, DA preset and external-step times in Yaat.Sim · release vNext
       - [ ] YAAT-3167 YAATEdit strip editor C4b: locked rows, print-source line and no-plan placeholders in the window · release vNext
       - [ ] YAAT-3168 Strip editor checks: judge owned steps after a conditional external strip step
       - [ ] YAAT-3169 Strip editor DA preview: follow an earlier FP/VP preset and an unknown AS position
+      - [ ] YAAT-3173 Strip editor: preview a deferred aircraft's offset-0 WAIT payloads a second earlier, as a delayed one's · release vNext
     - [ ] YAAT-3087 Carry flight-strip entries along when a scenario aircraft's callsign is renamed
     - [ ] YAAT-3148 Flight Strip Editor: the full-strip Move slot tooltip says 1 = top
   - [ ] YAAT-2984 Scenario merge: let the picker load end when its UI post never runs
@@ -76,6 +78,7 @@
   - [ ] YAAT-3021 Scenario Editor unknown-type warning ignores the engine's sibling-type fallback
   - [ ] YAAT-3082 Aircraft tab: undoing a multi-aircraft Remove does not reselect the restored aircraft
   - [ ] YAAT-3083 Route composer: decide whether an FRD may anchor on a TACAN-only station
+  - [ ] YAAT-3181 Replace the obsolete TextBox.Watermark in NNumberFinderWindow.axaml (AVLN5001) · release vNext
 - [ ] YAAT-2788 Scenario Editor: Save over an imported copy asks "before closing it?" · release vNext
 - [ ] YAAT-2961 Scenario Editor: a resync overwrites the Export all result after the close question
 
@@ -897,7 +900,7 @@
 
 ## Command parser and queue
 
-### 1 Defects (7/30 done)
+### 1 Defects (7/31 done)
 - [ ] YAAT-1864 Command pipeline: with the pilot-reaction delay on, a fresh immediate command fails to supersede a pending triggered queue block (#420 sibling for conditionals, not just WAIT/BEHIND)
 - [ ] YAAT-52 Keep the line-up yaw rate when a command fires mid resumed rollout
 - [ ] YAAT-91 Close dry-run fidelity gaps: split re-parse fallback, FinalApproach DTO field
@@ -919,6 +922,7 @@
 - [ ] YAAT-2811 Fire a typed AS-prefixed WAIT coordination command (AS 1Z WAIT 5 RD PMRY) with its acting position
 - [ ] YAAT-3132 Hold a WAIT-led line that mixes coordination or TDLS verbs with other commands behind its wait
 - [ ] YAAT-3170 Inline WAIT with fractional seconds is read as AT {n}
+- [ ] YAAT-3178 DCT clears an unrelated queued conditional block (at 2000 ft: APT MRY) · release vNext
 
 ### 2 Refinements and rulings (3/13 done)
 - [ ] YAAT-431 Decide whether a split queued block keeps its original dispatch's scripted provenance
@@ -1034,7 +1038,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (31/57 done)
+### 1 Defects (31/58 done)
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
 - [ ] YAAT-1483 Sequence a SID's heading-to-intercept leg when the next leg is a fix-less course-to-altitude leg (KSJC SUNOL1 RW12B)
 - [ ] YAAT-1484 Parse TDLS initial altitudes written as 'MAINTAIN 5000FT' (every ZLA SID's hold is off)
@@ -1061,6 +1065,7 @@
 - [ ] YAAT-2858 CFIX then a later DVXM: the target speed is null past the crossing fix
 - [ ] YAAT-2907 A later at-or-above CFIX under a via compares against the present altitude, not the via's top
 - [ ] YAAT-3085 Classify a nav-path SID or STAR by its filed airport in ScenarioValidator
+- [ ] YAAT-3172 Replace the crossing restriction when CFIX is restated for the same fix, instead of stacking the fix and looping back · release vNext
 
 ### 2 Refinements and rulings (1/25 done)
 - [ ] YAAT-1024 Decide what a separate CFIX does while an earlier descend/climb via is in force
@@ -1102,6 +1107,7 @@
 - [ ] YAAT-1519 Restore a crossed published ceiling on a re-issued CVIA; lift a SID waypoint's ceiling once passed
 - [ ] YAAT-1868 Climb at no less than the profile rate toward a far constrained fix
 - [ ] YAAT-2828 Fly a SID FM leg as a wind-corrected track, not a heading
+- [ ] YAAT-3186 Warn when an IFR flight runs out of route and turns direct to its destination · release vNext
 
 ## Approaches and holds
 
@@ -1125,9 +1131,9 @@
 - [ ] YAAT-2306 Final approach started inside its FAS trigger flies the no-wind approach speed
 - [ ] YAAT-2309 Rebuilt approach transition descends below the IAF's at-or-above altitude before the hold-in-lieu
 - [ ] YAAT-2311 Check that a bare CAPP to an aircraft vectored onto the final course flies no course reversal
-- [ ] YAAT-2385 CAPP on a vector drops the crossing restriction at the route fix (CFIX KLIDE 40 then CAPP descends at once)
-- [ ] YAAT-2386 JAPP after a crossing restriction at an IAF starts the approach past that IAF (KLIDE skipped, enters at ZULUP)
-- [ ] YAAT-2388 CAPP on a vector with a mid-transition route fix flies back to the transition's first fix
+- [ ] YAAT-2385 CAPP on a vector drops the crossing restriction at the route fix (CFIX KLIDE 40 then CAPP descends at once) · release vNext
+- [ ] YAAT-2386 JAPP after a crossing restriction at an IAF starts the approach past that IAF (KLIDE skipped, enters at ZULUP) · release vNext
+- [ ] YAAT-2388 CAPP on a vector with a mid-transition route fix flies back to the transition's first fix · release vNext
 - [ ] YAAT-3134 Skip the procedure turn on CAPP when the aircraft is on a radar vector to the final course
 - [ ] YAAT-3137 Sample the approach glideslope at the FAF on an offset final course
 - [ ] YAAT-3138 CAPP direct to the FAF never reaches final
@@ -1280,6 +1286,7 @@
 ### No milestone
 - [ ] YAAT-3002 Command input and ADD preview show a typed FRD off a VOR without DME as valid until send
 - [ ] YAAT-3162 Map ARINC altitude codes G, H, I and J to their own CIFP restriction kinds
+- [ ] YAAT-3182 Resolve a duplicated fix name to the one nearest a point, as CRC does for radar markers
 
 ## Pilot readbacks and phraseology
 
@@ -1470,7 +1477,7 @@
 
 ## Weather and winds
 
-### 1 Defects (0/6 done)
+### 1 Defects (1/7 done)
 - [ ] YAAT-727 Refuse weather JSON whose root is not an object instead of throwing in a tick
 - [ ] YAAT-707 Treat simulated winds in one frame: physics adds magnetic winds to true headings
 - [ ] YAAT-713 Place the surface wind layer at each station's own elevation
@@ -1486,6 +1493,10 @@
 
 ### 3 Hygiene and tests (0/1 done)
 - [ ] YAAT-793 Catch WindGridLimitException at the LoadRecording hub method
+
+### No milestone
+- [ ] YAAT-3183 Ignore a weather push from the room the client just left
+- [ ] YAAT-3184 Use one test for whether room weather is loaded across the client
 
 ## Scenarios, spawning and fleets
 
@@ -1510,7 +1521,7 @@
 
 ## Client UI: views, menus and windows
 
-### 1 Defects (3/36 done)
+### 1 Defects (3/37 done)
 - [ ] YAAT-100 Fix scenario-activation leftovers: Save-As JSON paths, dead assignment
 - [ ] YAAT-159 Keep the last flight-rules situation as the classifier hysteresis input
 - [ ] YAAT-165 Async load client leftovers: early Unload refusal, stale LoadId
@@ -1544,6 +1555,7 @@
 - [ ] YAAT-2657 PAUSE typed with no server connection throws instead of reporting to the command line
 - [ ] YAAT-2770 Write the tower-cab image to its cache by temp file then move
 - [ ] YAAT-2926 Bring a focused off-screen STARS DCB tile into view
+- [ ] YAAT-3176 Draw Radar View .ff markers as CRC STARS draws find-fix markers, so they read against the video maps · release vNext
 
 ### 2 Refinements and rulings (8/20 done)
 - [ ] YAAT-99 Add the ATPA in-trail line to EuroScope tags; required view-model ctor params
@@ -1595,6 +1607,14 @@
 - [ ] YAAT-3012 Command suggestions throw before navdata loads: honour CommandInputController.NavDbReady
 - [ ] YAAT-3103 Split CommandInputController.ParseCommandInput and UpdateSuggestions under the function-size limit
 - [ ] YAAT-3161 Plan STARS and ERAM hot keys in the Radar view (End for MIN and the rest of the vNAS command reference) · release vNext
+- [ ] YAAT-3177 Keep Radar View settings per student position instead of per scenario · release vNext
+- [ ] YAAT-3179 Add CRC's .find command (blinking find square) to the Radar View
+- [ ] YAAT-3180 Add CRC ERAM's .fc runway centrelines and clear markers on a facility change
+- [ ] YAAT-3185 Add a favourite control to the Radar View's MAPS list
+- [ ] YAAT-3187 Make Euroscope a datablock style, not a Radar profile, so any profile can use Euroscope datablocks · release vNext
+- [ ] YAAT-3189 Show descend-via and climb-via in the Aircraft List Info column, distinct from a plain route · release vNext
+- [ ] YAAT-3192 Show the BRITE tray's LST and TEXT spinners only on the profiles they govern
+- [ ] YAAT-3193 Execute STARS and ERAM entries on a target click (slew) as CRC does, e.g. *J3 then click · release vNext
 
 ## Client-driver MCP and automation pipe
 
@@ -1755,6 +1775,8 @@
 - [ ] YAAT-2787 Make AircraftPerformance's profile-database state independent of test order
 - [ ] YAAT-2948 Check whether Yaat.Sim.Tests writes into the real app-data folder through YaatPaths
 - [ ] YAAT-3102 AutomationWaitForTests asserts wall-clock times (WaitFor_Exists elapsed < 1 s, timeout lower bounds)
+- [ ] YAAT-3188 Let the ZOA video-map cache tests route to a builder (no --local)
+- [ ] YAAT-3191 Keep test-all in a pair worktree on the pair's yaat-server so it routes
 
 ## Docs, agent tooling and repo hygiene
 
@@ -1939,6 +1961,7 @@
 - [ ] YAAT-2960 Split CommandDispatcher.ApplyCommandCore under the function length limit
 - [ ] YAAT-2962 A chained global squawk after a phase-starting block never fires
 - [ ] YAAT-3010 Pattern traffic gets both a departure strip and an arrival strip
+- [ ] YAAT-3171 Skip a null parkingAreas element in a sidecar instead of throwing in the loader
 
 ## Design files
 
