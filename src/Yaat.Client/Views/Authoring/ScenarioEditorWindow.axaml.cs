@@ -99,6 +99,9 @@ public partial class ScenarioEditorWindow : Window
             Task.CompletedTask
         ) { }
 
+    /// <summary>The window's geometry saver; tests settle its debounced save before comparing preferences.</summary>
+    public WindowGeometryHelper Geometry => _geometry;
+
     /// <summary>Gets the browser the window shows.</summary>
     internal ScenarioBrowserViewModel Browser { get; }
 

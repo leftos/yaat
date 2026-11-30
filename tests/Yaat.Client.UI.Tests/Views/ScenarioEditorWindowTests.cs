@@ -1854,6 +1854,9 @@ public class ScenarioEditorWindowTests
             await ShowAsync(window);
             await OpenOakAsync(window);
             DataGrid grid = ShowAircraftTab(window);
+            // Show arms the window's debounced geometry save; settle it so the baseline holds it and the click's pump
+            // has nothing of the open's left to run.
+            window.Geometry.FlushSavedGeometry();
             byte[] before = File.ReadAllBytes(UserPreferences.FilePath);
             DataGridCell cell = grid.GetVisualDescendants().OfType<DataGridCell>().First(c => c.IsEffectivelyVisible);
             Point at = cell.TranslatePoint(new Point(cell.Bounds.Width / 2, cell.Bounds.Height / 2), window)!.Value;
