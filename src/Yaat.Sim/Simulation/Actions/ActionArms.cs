@@ -688,7 +688,7 @@ internal static class ActionArms
     /// The FAA id an <c>ARWY</c> acts on — the airport named, else the scenario's primary — or the refusal: no airport
     /// to fall back on, a token that is not an airport id at all, or one the navigation data does not know.
     /// </summary>
-    private static bool TryResolveActiveRunwayAirport(
+    internal static bool TryResolveActiveRunwayAirport(
         string? named,
         NavigationDatabase navDb,
         [NotNullWhen(true)] out string? airport,

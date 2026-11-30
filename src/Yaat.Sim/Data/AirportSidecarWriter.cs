@@ -1094,44 +1094,36 @@ public static class AirportSidecarWriter
         public string Path { get; } = path;
     }
 
-    /// <summary>A sidecar's text with the spans of its top-level keys' values, for a splice that keeps everything else.</summary>
+    /// <summary>A sidecar's text read for the airport keys this writer edits, over the shared splicer.</summary>
     private sealed class SidecarText
     {
         private static readonly string[] WrittenKeys = [MovementAreaKey, NonMovementKey];
 
-        private static readonly JsonDocumentOptions StrictDocument = new() { AllowDuplicateProperties = false };
-
         private static readonly string[] AreaEntryKeys = ["area", "stands", "maxAdg", "airlines"];
 
-        private readonly string _text;
-        private readonly JsonObject _root;
-        private readonly Dictionary<string, (int Start, int End)> _valueSpans;
-        private readonly int _lastValueEnd;
+        private readonly SidecarJsonText _json;
 
-        private SidecarText(string text, JsonObject root, Dictionary<string, (int Start, int End)> valueSpans, int lastValueEnd)
+        private SidecarText(SidecarJsonText json)
         {
-            _text = text;
-            _root = root;
-            _valueSpans = valueSpans;
-            _lastValueEnd = lastValueEnd;
-            NewLine = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+            _json = json;
+            AreaSpans = [.. json.ElementSpans];
         }
 
         /// <summary>Gets the file's line end: CRLF when its text holds one, else LF.</summary>
-        public string NewLine { get; }
+        public string NewLine => _json.NewLine;
 
         /// <summary>Gets the file's text.</summary>
-        public string Text => _text;
+        public string Text => _json.Text;
 
         /// <summary>Gets the spans of the <c>parkingAreas</c> list's elements, in order; empty without the key or a list.</summary>
-        public List<(int Start, int End)> AreaSpans { get; } = [];
+        public List<(int Start, int End)> AreaSpans { get; }
 
         /// <summary>The span of a top-level key's value.</summary>
-        public (int Start, int End) ValueSpan(string key) => _valueSpans[key];
+        public (int Start, int End) ValueSpan(string key) => _json.ValueSpan(key);
 
         /// <summary>A copy of the <c>parkingAreas</c> list's elements (nulls kept), empty without the key, or null when it is no list.</summary>
         public List<JsonNode?>? AreaNodes() =>
-            _root[ParkingAreasKey] switch
+            _json.Root[ParkingAreasKey] switch
             {
                 JsonArray array => [.. array.Select(node => node?.DeepClone())],
                 null => Has(ParkingAreasKey) ? null : [],
@@ -1142,48 +1134,7 @@ public static class AirportSidecarWriter
         /// <exception cref="JsonException">The text is not valid JSON.</exception>
         /// <exception cref="InvalidOperationException">The root is not an object.</exception>
         /// <exception cref="ArgumentException">The root holds a key twice.</exception>
-        public static SidecarText Parse(string text)
-        {
-            JsonObject root = JsonNode.Parse(text, null, StrictDocument)?.AsObject() ?? throw new InvalidOperationException("The file holds null.");
-            byte[] utf8 = Encoding.UTF8.GetBytes(text);
-            var spans = new Dictionary<string, (int Start, int End)>(StringComparer.Ordinal);
-            var areaSpans = new List<(int Start, int End)>();
-            var reader = new Utf8JsonReader(utf8);
-            reader.Read();
-            int lastValueEnd = (int)reader.BytesConsumed;
-            while (reader.Read() && (reader.TokenType == JsonTokenType.PropertyName))
-            {
-                string name = reader.GetString() ?? "";
-                reader.Read();
-                int start = (int)reader.TokenStartIndex;
-                if ((name == ParkingAreasKey) && (reader.TokenType == JsonTokenType.StartArray))
-                {
-                    ReadElementSpans(ref reader, utf8, areaSpans);
-                }
-                else
-                {
-                    reader.Skip();
-                }
-
-                lastValueEnd = (int)reader.BytesConsumed;
-                spans[name] = (CharIndex(utf8, start), CharIndex(utf8, lastValueEnd));
-            }
-
-            var parsed = new SidecarText(text, root, spans, CharIndex(utf8, lastValueEnd));
-            parsed.AreaSpans.AddRange(areaSpans);
-            return parsed;
-        }
-
-        // The reader is on a list's start; it ends on the list's end, each element's span recorded.
-        private static void ReadElementSpans(ref Utf8JsonReader reader, byte[] utf8, List<(int Start, int End)> spans)
-        {
-            while (reader.Read() && (reader.TokenType != JsonTokenType.EndArray))
-            {
-                int start = (int)reader.TokenStartIndex;
-                reader.Skip();
-                spans.Add((CharIndex(utf8, start), CharIndex(utf8, (int)reader.BytesConsumed)));
-            }
-        }
+        public static SidecarText Parse(string text) => new(SidecarJsonText.Parse(text, ParkingAreasKey));
 
         /// <summary>
         /// A key the loader reads case-insensitively but this writer matches exactly, spelled otherwise: a top-level
@@ -1193,7 +1144,7 @@ public static class AirportSidecarWriter
         public string? MisspelledKey(bool withAreas)
         {
             string[] topKeys = withAreas ? [.. WrittenKeys, ParkingAreasKey] : WrittenKeys;
-            foreach (string key in _valueSpans.Keys)
+            foreach (string key in _json.Keys)
             {
                 if (Misspelling(topKeys, key) is { } expected)
                 {
@@ -1220,37 +1171,14 @@ public static class AirportSidecarWriter
 
         /// <summary>A copy of the key's entries, or an empty list when the file has no such key.</summary>
         public List<JsonNode> Entries(string key) =>
-            _root[key] is JsonArray array ? [.. array.Where(node => node is not null).Select(node => node!.DeepClone())] : [];
+            _json.Root[key] is JsonArray array ? [.. array.Where(node => node is not null).Select(node => node!.DeepClone())] : [];
 
         /// <summary>Whether the file has the top-level key.</summary>
-        public bool Has(string key) => _valueSpans.ContainsKey(key);
+        public bool Has(string key) => _json.Has(key);
 
         /// <summary>The text with each key's value replaced, or the key appended after the last one when the file lacks it.</summary>
-        public string WithValues(IReadOnlyList<(string Key, string Value)> values)
-        {
-            var replacements = new List<(int Start, int End, string Text)>();
-            var appended = new StringBuilder();
-            foreach ((string key, string value) in values)
-            {
-                if (_valueSpans.TryGetValue(key, out (int Start, int End) span))
-                {
-                    replacements.Add((span.Start, span.End, value));
-                    continue;
-                }
-
-                string comma = ((_valueSpans.Count > 0) || (appended.Length > 0)) ? "," : "";
-                appended.Append(comma).Append(NewLine).Append("  \"").Append(key).Append("\": ").Append(value);
-            }
-
-            var result = new StringBuilder(_text);
-            result.Insert(_lastValueEnd, appended.ToString());
-            foreach ((int start, int end, string text) in replacements.OrderByDescending(r => r.Start))
-            {
-                result.Remove(start, end - start).Insert(start, text);
-            }
-
-            return result.ToString();
-        }
+        public string WithValues(IReadOnlyList<(string Key, string Value)> values) =>
+            _json.WithValues([.. values.Select(v => (v.Key, (string?)v.Value))]);
 
         private string? MisspelledAreaKey()
         {
@@ -1272,7 +1200,5 @@ public static class AirportSidecarWriter
             keys.FirstOrDefault(k => k.Equals(key, StringComparison.OrdinalIgnoreCase) && (k != key));
 
         private static bool IsMisspelledName(string key) => key.Equals(NameKey, StringComparison.OrdinalIgnoreCase) && (key != NameKey);
-
-        private static int CharIndex(byte[] utf8, int byteIndex) => Encoding.UTF8.GetCharCount(utf8, 0, byteIndex);
     }
 }

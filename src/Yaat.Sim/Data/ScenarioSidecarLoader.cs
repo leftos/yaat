@@ -9,8 +9,8 @@ namespace Yaat.Sim.Data;
 
 /// <summary>
 /// The scenario-authored sidecar for one scenario: settings that ride beside the scenario JSON instead of inside it.
-/// Loaded from <c>ARTCCs/{ARTCC}/Scenarios/{scenarioId}.json</c>; authored data committed by pull request, never
-/// written by the app.
+/// Loaded from <c>ARTCCs/{ARTCC}/Scenarios/{scenarioId}.json</c>; authored by hand or by the Scenario Editor through
+/// <see cref="ScenarioSidecarWriter"/>, which edits only the keys it owns and keeps every other key.
 /// </summary>
 public sealed class ScenarioSidecar
 {
