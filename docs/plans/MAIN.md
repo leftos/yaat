@@ -899,7 +899,7 @@
 
 ## Command parser and queue
 
-### 1 Defects (7/31 done)
+### 1 Defects (8/31 done)
 - [ ] YAAT-1864 Command pipeline: with the pilot-reaction delay on, a fresh immediate command fails to supersede a pending triggered queue block (#420 sibling for conditionals, not just WAIT/BEHIND)
 - [ ] YAAT-52 Keep the line-up yaw rate when a command fires mid resumed rollout
 - [ ] YAAT-91 Close dry-run fidelity gaps: split re-parse fallback, FinalApproach DTO field
@@ -921,9 +921,8 @@
 - [ ] YAAT-2811 Fire a typed AS-prefixed WAIT coordination command (AS 1Z WAIT 5 RD PMRY) with its acting position
 - [ ] YAAT-3132 Hold a WAIT-led line that mixes coordination or TDLS verbs with other commands behind its wait
 - [ ] YAAT-3170 Inline WAIT with fractional seconds is read as AT {n}
-- [ ] YAAT-3178 DCT clears an unrelated queued conditional block (at 2000 ft: APT MRY) · release vNext
 
-### 2 Refinements and rulings (3/13 done)
+### 2 Refinements and rulings (3/14 done)
 - [ ] YAAT-431 Decide whether a split queued block keeps its original dispatch's scripted provenance
 - [ ] YAAT-202 BEHIND grammar extensions
 - [ ] YAAT-1098 Fail a REPORT cancel with unrecognised tokens instead of cancelling every report
@@ -932,6 +931,7 @@
 - [ ] YAAT-2812 Carry an AS acting position to a conditional block (AS 1Z AT fix TRACK)
 - [ ] YAAT-3135 Carry the issuer's identity on queued blocks so a deferred TRACK in a mixed block acts as the issuer
 - [ ] YAAT-3136 Refuse a WAIT-held TRACK or RD at issue when the issuer has no active position
+- [ ] YAAT-3204 A WAIT EAPP firing on the same sub-tick after a WAIT CAPP still fires
 
 ### 3 Hygiene and tests (0/8 done)
 - [ ] YAAT-89 Declare each verb's fired dimension on CommandDefinition (FiredDimension)
@@ -1562,7 +1562,7 @@
 - [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
 - [ ] YAAT-3203 A short callsign after a STARS scratchpad entry is read as scratchpad text
 
-### 2 Refinements and rulings (8/21 done)
+### 2 Refinements and rulings (9/21 done)
 - [ ] YAAT-99 Add the ATPA in-trail line to EuroScope tags; required view-model ctor params
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
 - [ ] YAAT-105 Show the sim's Zulu clock on the Radar and Ground views, CRC-style
@@ -1575,7 +1575,6 @@
 - [ ] YAAT-1368 Offer Resume published speed (RPS) in the speed context menus beside RNS
 - [ ] YAAT-1919 Let the nav-route speed-latency walk read queued AT-fix speed blocks (SPD until E, AT N SPD)
 - [ ] YAAT-2929 Draw the STARS CA-inhibit triangle aliased under realistic scope text
-- [ ] YAAT-3196 Show the Radar View's METAR stars as disabled when no scenario is loaded
 
 ### 3 Hygiene and tests (0/18 done)
 - [ ] YAAT-98 Observe and log a throwing onSubmit in MenuPopups' text-entry popup
@@ -1618,7 +1617,6 @@
 - [ ] YAAT-3185 Add a favourite control to the Radar View's MAPS list
 - [ ] YAAT-3187 Make Euroscope a datablock style, not a Radar profile, so any profile can use Euroscope datablocks · release vNext
 - [ ] YAAT-3192 Show the BRITE tray's LST and TEXT spinners only on the profiles they govern
-- [/] YAAT-3193 Execute STARS and ERAM entries on a target click (slew) as CRC does, e.g. *J3 then click · release vNext
 
 ## Client-driver MCP and automation pipe
 
