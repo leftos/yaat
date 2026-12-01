@@ -159,6 +159,11 @@
           Content="Probe"
           ToolTip.Tip="Probe the taxi route between two nodes: click one, then another (Esc clears)"
         />
+        <ToggleButton
+          x:Name="FilletModeButton"
+          Content="Fillet"
+          ToolTip.Tip="Inspect the fillet corners the map builds: click a corner (F; Esc clears)"
+        />
       </StackPanel>
     </Border>
     <Border DockPanel.Dock="Bottom" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,1,0,0" Padding="10,4" MinHeight="24">
@@ -300,12 +305,95 @@
             Margin="0,8,0,0"
           />
         </StackPanel>
+        <StackPanel x:Name="FilletSection" DockPanel.Dock="Top" IsVisible="{Binding IsFilletMode}" Margin="10,0,10,8">
+          <TextBlock
+            x:Name="FilletHint"
+            Text="{x:Static vm:AirportEditorViewModel.FilletHintText}"
+            IsVisible="{Binding ShowFilletHint}"
+            Foreground="#B0B0B0"
+            FontSize="10"
+            TextWrapping="Wrap"
+            Margin="0,4,0,4"
+          />
+          <ContentControl
+            x:Name="FilletCornerSection"
+            Content="{Binding CornerPanel}"
+            IsVisible="{Binding CornerPanel, Converter={x:Static ObjectConverters.IsNotNull}}"
+          >
+            <ContentControl.ContentTemplate>
+              <DataTemplate x:DataType="vm:AirportEditorCornerPanel">
+                <StackPanel>
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="#E0E0E0" FontSize="12" Margin="0,4,0,4" />
+                  <ItemsControl x:Name="FilletCornerRows" ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:AirportEditorCornerRow">
+                        <Grid ColumnDefinitions="96,*" Margin="0,1">
+                          <TextBlock Text="{Binding Name}" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+                          <TextBox
+                            Grid.Column="1"
+                            Text="{Binding Value, Mode=OneWay}"
+                            IsReadOnly="True"
+                            BorderThickness="0"
+                            Background="Transparent"
+                            TextWrapping="Wrap"
+                            FontSize="11"
+                            Padding="2"
+                            MinHeight="0"
+                          />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <ItemsControl x:Name="FilletCornerWarnings" ItemsSource="{Binding Warnings}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="sys:String">
+                        <TextBlock Text="{Binding}" Foreground="#FFB020" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock
+                    x:Name="FilletCornerRejected"
+                    Text="{Binding RejectedText}"
+                    IsVisible="{Binding RejectedText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    Foreground="#FFB020"
+                    FontSize="10"
+                    TextWrapping="Wrap"
+                    Margin="0,4,0,0"
+                  />
+                </StackPanel>
+              </DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
+          <StackPanel x:Name="FilletOrphanSection" IsVisible="{Binding ShowOrphanRows}" Margin="0,8,0,0">
+            <TextBlock Text="{Binding OrphanHeaderText}" FontWeight="SemiBold" Foreground="#E0E0E0" FontSize="12" Margin="0,4,0,4" />
+            <ItemsControl x:Name="FilletOrphanRows" ItemsSource="{Binding OrphanRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AirportEditorOrphanRow">
+                  <StackPanel Margin="0,2,0,6">
+                    <TextBlock Text="{Binding TaxiwaysText}" FontSize="11" Foreground="#E6E6E6" />
+                    <TextBlock Text="{Binding ApexText}" FontSize="10" Foreground="#B0B0B0" />
+                    <TextBlock Text="{Binding Detail}" FontSize="10" Foreground="#B0B0B0" TextWrapping="Wrap" />
+                    <Button
+                      x:Name="OrphanCentreButton"
+                      Content="Centre on"
+                      Command="{Binding $parent[ItemsControl].((vm:AirportEditorViewModel)DataContext).CenterOnOrphanCommand}"
+                      CommandParameter="{Binding}"
+                      ToolTip.Tip="Centre the map on the override's saved apex"
+                      Margin="0,4,0,0"
+                    />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel>
         <Panel>
           <TextBlock x:Name="NoSelectionText" Classes="status" Text="No feature selected." VerticalAlignment="Top" Margin="10,2,10,0">
             <TextBlock.IsVisible>
               <MultiBinding Converter="{x:Static BoolConverters.And}">
                 <Binding Path="SelectedFeature" Converter="{x:Static ObjectConverters.IsNull}" />
                 <Binding Path="!IsProbeMode" />
+                <Binding Path="!IsFilletMode" />
               </MultiBinding>
             </TextBlock.IsVisible>
           </TextBlock>

@@ -505,7 +505,8 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         }
     }
 
-    // A left press without Space: Select selects or drags, Probe picks the nearest layout node, the rest draw or place.
+    // A left press without Space: Select selects or drags, Probe picks the nearest layout node, Fillet the nearest corner,
+    // the rest draw or place.
     private void LeftPressAt(PointerPressedEventArgs e, Point at)
     {
         if (_mode == AirportEditorMode.Select)
@@ -522,6 +523,10 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
             {
                 ProbeNodePicked?.Invoke(nodeId);
             }
+        }
+        else if (_mode == AirportEditorMode.Fillet)
+        {
+            PickCornerAt(e, at);
         }
         else
         {
@@ -579,10 +584,11 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         SetHover(AirportEditorHitTest.Find(_scene, Viewport, (float)at.X, (float)at.Y, _selection?.FeatureIndex));
     }
 
-    // The draw cursor follows the pointer in a draw or place mode; Probe mode makes nothing, so it has no snapped cursor.
+    // The draw cursor follows the pointer in a draw or place mode; Probe and Fillet make nothing, so they have no snapped
+    // cursor.
     private void FollowPointer(Point at)
     {
-        if (_mode != AirportEditorMode.Probe)
+        if (_mode is not (AirportEditorMode.Probe or AirportEditorMode.Fillet))
         {
             UpdateDrawCursor(at);
         }
@@ -710,6 +716,7 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
             AreaLegend = _areaLegend,
             GraphOverlay = _graphOverlay,
             ProbeOverlay = _probeOverlay,
+            FilletOverlay = _filletOverlay,
         };
     }
 

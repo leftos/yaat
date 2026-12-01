@@ -1,0 +1,301 @@
+using SkiaSharp;
+using Yaat.Client.Views.Map;
+using Yaat.Sim;
+using Yaat.Sim.Data.Airport;
+
+namespace Yaat.Client.Views.Authoring;
+
+/// <summary>
+/// The Airport Editor renderer's Fillet layer: each corner's arc, chord, dot and override badge, the overrides that match
+/// no single corner, the selected corner's highlight, tangent handles and pin-range guides, and the Fillet legend.
+/// </summary>
+public sealed partial class AirportEditorRenderer
+{
+    // The Fillet mode's marks, as the approved mock draws them: the skipped corner's dot, the 12 px badge and its corner
+    // radius, the orphan ring, the selected corner's ring, and the pin-range guide's offset from the arm and tick size.
+    private const float FilletDotRadius = 3.2f;
+    private const float FilletBadgeHalf = 6f;
+    private const float FilletBadgeCorner = 2.5f;
+    private const float FilletOrphanRadius = 7f;
+    private const float FilletSelectedRingRadius = 9f;
+    private const float FilletGuideOffset = 6f;
+    private const float FilletTickHalf = 5f;
+
+    // The Fillet legend's rows, top to bottom; the box is sized from them.
+    private static readonly string[] FilletLegendLabels =
+    [
+        "Built (no mark)",
+        "Chord: too tight",
+        "Overridden (R F P)",
+        "Fillet removed (S)",
+        "Skipped, can force",
+        "Skipped, can't force",
+        "Override rejected",
+        "Orphaned override",
+        "Ambiguous override",
+    ];
+
+    /// <summary>An overridden corner's arc and badge: mint.</summary>
+    internal static readonly SKColor FilletOverrideColour = SKColor.Parse("#4ee6a0");
+
+    /// <summary>A skipped corner Force cannot build: grey.</summary>
+    internal static readonly SKColor FilletUnforceableColour = SKColor.Parse("#8a8f98");
+
+    // A badge's ink and a rejected badge's fill: the map's dark.
+    private static readonly SKColor FilletInkColour = SKColor.Parse("#0E0E1A");
+
+    private readonly SKPaint _filletOverridePaint = LinePaint(FilletOverrideColour, 1.6f);
+    private readonly SKPaint _filletAmberPaint = LinePaint(GraphWarningColour, 1.4f);
+    private readonly SKPaint _filletGreyPaint = LinePaint(FilletUnforceableColour, 1.4f);
+    private readonly SKPaint _filletBadgePaint = FillPaint(FilletOverrideColour);
+    private readonly SKPaint _filletInkPaint = FillPaint(FilletInkColour);
+    private readonly SKPaint _filletInkEdgePaint = LinePaint(FilletInkColour, 1f);
+    private readonly SKPaint _filletRejectedEdgePaint = LinePaint(GraphWarningColour, 1.4f);
+    private readonly SKPaint _filletRejectedInkPaint = FillPaint(GraphWarningColour);
+    private readonly SKPaint _filletOrphanRingPaint = DashedPaint(GraphErrorColour, 1.5f, 3f, 2f);
+    private readonly SKPaint _filletOrphanSlashPaint = LinePaint(GraphErrorColour, 1.5f);
+    private readonly SKPaint _filletAmbiguousRingPaint = DashedPaint(GraphWarningColour, 1.5f, 3f, 2f);
+    private readonly SKPaint _filletGuidePaint = DashedPaint(SKColors.White.WithAlpha(217), 1.6f, 1.5f, 3.5f);
+    private readonly SKPaint _filletTickPaint = LinePaint(SKColors.White, 1.4f);
+
+    /// <summary>Whether a corner is drawn with a line between its tangent points: an arc or chord that has both.</summary>
+    /// <param name="corner">The corner.</param>
+    /// <returns>True when the corner has a line.</returns>
+    internal static bool HasLine(AirportEditorFilletCorner corner) =>
+        (corner.Shape is AirportEditorCornerShape.Arc or AirportEditorCornerShape.Chord)
+        && (corner.TangentA is not null)
+        && (corner.TangentB is not null);
+
+    // The Fillet mode's corners, then the overrides that match no single corner at their saved apexes, then the selected
+    // corner on top of them.
+    private void DrawFilletOverlay(SKCanvas canvas, MapViewport viewport, AirportEditorFilletOverlay? overlay)
+    {
+        if (overlay is null)
+        {
+            return;
+        }
+
+        AirportEditorFilletCorner? selected = null;
+        foreach (AirportEditorFilletCorner corner in overlay.Corners)
+        {
+            if ((selected is null) && (corner.Key == overlay.Selected))
+            {
+                selected = corner;
+                continue;
+            }
+
+            DrawFilletCorner(canvas, viewport, corner);
+        }
+
+        foreach (AirportEditorFilletOrphan orphan in overlay.Orphans)
+        {
+            DrawFilletOrphan(canvas, AirportEditorCornerPick.Screen(viewport, orphan.Apex), orphan.Ambiguous);
+        }
+
+        if (selected is not null)
+        {
+            DrawSelectedCorner(canvas, viewport, selected);
+        }
+    }
+
+    // A corner's arc, chord or hollow dot, then its override's letter badge inside the corner (beyond the dot, if any).
+    private void DrawFilletCorner(SKCanvas canvas, MapViewport viewport, AirportEditorFilletCorner corner)
+    {
+        AirportEditorCornerGeometry geometry = AirportEditorCornerPick.GeometryOf(corner, viewport);
+        if (corner.Shape == AirportEditorCornerShape.SkipDot)
+        {
+            SKPoint dot = geometry.Along(AirportEditorCornerPick.SkipDotOffset);
+            canvas.DrawCircle(dot, FilletDotRadius, corner.Forceable ? _filletAmberPaint : _filletGreyPaint);
+        }
+        else
+        {
+            DrawCornerLine(canvas, viewport, corner, geometry.Apex, CornerLinePaint(corner));
+        }
+
+        if (corner.Badge is { } letter)
+        {
+            bool beyondDot = corner.Shape == AirportEditorCornerShape.SkipDot;
+            SKPoint at = geometry.Along(beyondDot ? AirportEditorCornerPick.DotBadgeOffset : AirportEditorCornerPick.BadgeOffset);
+            DrawFilletBadge(canvas, at, letter, corner.BadgeRejected);
+        }
+    }
+
+    private SKPaint CornerLinePaint(AirportEditorFilletCorner corner)
+    {
+        if (corner.Shape == AirportEditorCornerShape.Chord)
+        {
+            return _filletAmberPaint;
+        }
+
+        return corner.Overridden ? _filletOverridePaint : _graphArcPaint;
+    }
+
+    // An arc as a curve from tangent A pulled toward the apex to tangent B, or a chord straight between them; nothing for a
+    // corner with no tangent points or no line.
+    private static void DrawCornerLine(SKCanvas canvas, MapViewport viewport, AirportEditorFilletCorner corner, SKPoint apex, SKPaint paint)
+    {
+        if ((!HasLine(corner)) || (corner.TangentA is not { } a) || (corner.TangentB is not { } b))
+        {
+            return;
+        }
+
+        SKPoint tb = AirportEditorCornerPick.Screen(viewport, b);
+        using var path = new SKPath();
+        path.MoveTo(AirportEditorCornerPick.Screen(viewport, a));
+        if (corner.Shape == AirportEditorCornerShape.Chord)
+        {
+            path.LineTo(tb);
+        }
+        else
+        {
+            path.QuadTo(apex, tb);
+        }
+
+        canvas.DrawPath(path, paint);
+    }
+
+    // A 12 px rounded square with the letter: mint with dark ink, or for an override that did not apply a dark square with
+    // an amber edge and letter.
+    private void DrawFilletBadge(SKCanvas canvas, SKPoint at, char letter, bool rejected)
+    {
+        var box = SKRect.Create(at.X - FilletBadgeHalf, at.Y - FilletBadgeHalf, 2 * FilletBadgeHalf, 2 * FilletBadgeHalf);
+        canvas.DrawRoundRect(box, FilletBadgeCorner, FilletBadgeCorner, rejected ? _filletInkPaint : _filletBadgePaint);
+        canvas.DrawRoundRect(box, FilletBadgeCorner, FilletBadgeCorner, rejected ? _filletRejectedEdgePaint : _filletInkEdgePaint);
+        SKPaint ink = rejected ? _filletRejectedInkPaint : _filletInkPaint;
+        canvas.DrawText(letter.ToString(), at.X, at.Y + 3.6f, SKTextAlign.Center, _legendFont, ink);
+    }
+
+    // A dashed ring with a slash: red for an override that matches no corner, amber for one that matches several.
+    private void DrawFilletOrphan(SKCanvas canvas, SKPoint at, bool ambiguous)
+    {
+        canvas.DrawCircle(at, FilletOrphanRadius, ambiguous ? _filletAmbiguousRingPaint : _filletOrphanRingPaint);
+        const float reach = FilletOrphanRadius * 0.7f;
+        canvas.DrawLine(at.X - reach, at.Y + reach, at.X + reach, at.Y - reach, ambiguous ? _filletAmberPaint : _filletOrphanSlashPaint);
+    }
+
+    // The selected corner: its arc or chord over an amber stroke 3 px wider with white handles at its tangent points, or an
+    // amber ring at the apex of a corner with no line; and over each arm a dotted guide with end ticks across its pin range.
+    private void DrawSelectedCorner(SKCanvas canvas, MapViewport viewport, AirportEditorFilletCorner corner)
+    {
+        AirportEditorCornerGeometry geometry = AirportEditorCornerPick.GeometryOf(corner, viewport);
+        if (HasLine(corner))
+        {
+            _selectedLinePaint.StrokeWidth = CornerLinePaint(corner).StrokeWidth + SelectedLineExtraWidth;
+            DrawCornerLine(canvas, viewport, corner, geometry.Apex, _selectedLinePaint);
+        }
+        else
+        {
+            canvas.DrawCircle(geometry.Apex, FilletSelectedRingRadius, _selectedRingPaint);
+        }
+
+        DrawFilletCorner(canvas, viewport, corner);
+        DrawPinGuide(canvas, viewport, corner, geometry, armA: true);
+        DrawPinGuide(canvas, viewport, corner, geometry, armA: false);
+        DrawTangentHandles(canvas, viewport, corner);
+    }
+
+    // White handles at the tangent points of a corner drawn with a line.
+    private void DrawTangentHandles(SKCanvas canvas, MapViewport viewport, AirportEditorFilletCorner corner)
+    {
+        if ((!HasLine(corner)) || (corner.TangentA is not { } a) || (corner.TangentB is not { } b))
+        {
+            return;
+        }
+
+        foreach (LatLon at in (LatLon[])[a, b])
+        {
+            SKPoint handle = AirportEditorCornerPick.Screen(viewport, at);
+            canvas.DrawCircle(handle, HandleRadius, _handlePaint);
+            canvas.DrawCircle(handle, HandleRadius, _handleOutlinePaint);
+        }
+    }
+
+    // A dotted white line beside the arm, on the corner's side, from the nearest to the farthest pin the arm takes, with a
+    // tick across each end.
+    private void DrawPinGuide(
+        SKCanvas canvas,
+        MapViewport viewport,
+        AirportEditorFilletCorner corner,
+        AirportEditorCornerGeometry geometry,
+        bool armA
+    )
+    {
+        FilletPinRange? range = armA ? corner.PinRangeA : corner.PinRangeB;
+        if (range is null)
+        {
+            return;
+        }
+
+        double bearing = armA ? corner.Key.BearingA : corner.Key.BearingB;
+        (SKPoint along, SKPoint other) = armA ? (geometry.ArmA, geometry.ArmB) : (geometry.ArmB, geometry.ArmA);
+        var side = new SKPoint(-along.Y, along.X);
+        if (((side.X * other.X) + (side.Y * other.Y)) < 0)
+        {
+            side = new SKPoint(-side.X, -side.Y);
+        }
+
+        SKPoint near = GuidePoint(viewport, corner.Key.Apex, bearing, range.MinFt, side);
+        SKPoint far = GuidePoint(viewport, corner.Key.Apex, bearing, range.MaxFt, side);
+        canvas.DrawLine(near, far, _filletGuidePaint);
+        foreach (SKPoint end in (SKPoint[])[near, far])
+        {
+            canvas.DrawLine(
+                end.X - (side.X * FilletTickHalf),
+                end.Y - (side.Y * FilletTickHalf),
+                end.X + (side.X * FilletTickHalf),
+                end.Y + (side.Y * FilletTickHalf),
+                _filletTickPaint
+            );
+        }
+    }
+
+    private static SKPoint GuidePoint(MapViewport viewport, LatLon apex, double bearing, double feet, SKPoint side)
+    {
+        SKPoint on = AirportEditorCornerPick.Screen(viewport, AirportEditorCornerPick.AlongArm(apex, bearing, feet));
+        return new SKPoint(on.X + (side.X * FilletGuideOffset), on.Y + (side.Y * FilletGuideOffset));
+    }
+
+    // The Fillet mode's legend: one row per look a corner or an override takes.
+    private void DrawFilletLegend(SKCanvas canvas, float left, float top)
+    {
+        var box = SKRect.Create(left, top, LegendWidth, (FilletLegendLabels.Length * LegendRowStep) + AreaLegendPad);
+        canvas.DrawRoundRect(box, 3f, 3f, _legendFillPaint);
+        canvas.DrawRoundRect(box, 3f, 3f, _legendEdgePaint);
+        float x = left + LegendSwatchLeft;
+        float Row(int row) => top + ((row + 1) * LegendRowStep);
+        DrawLegendArc(canvas, x, Row(0), _graphArcPaint);
+        canvas.DrawLine(x - 7f, Row(1) + 5f, x + 6f, Row(1) - 5f, _filletAmberPaint);
+        DrawLegendArc(canvas, x - 6f, Row(2), _filletOverridePaint);
+        DrawFilletBadge(canvas, new SKPoint(x + 9f, Row(2)), 'R', rejected: false);
+        DrawFilletBadge(canvas, new SKPoint(x, Row(3)), 'S', rejected: false);
+        canvas.DrawCircle(x, Row(4), FilletDotRadius, _filletAmberPaint);
+        canvas.DrawCircle(x, Row(5), FilletDotRadius, _filletGreyPaint);
+        DrawFilletBadge(canvas, new SKPoint(x, Row(6)), 'F', rejected: true);
+        DrawFilletOrphan(canvas, new SKPoint(x, Row(7)), ambiguous: false);
+        DrawFilletOrphan(canvas, new SKPoint(x, Row(8)), ambiguous: true);
+        for (int i = 0; i < FilletLegendLabels.Length; i++)
+        {
+            canvas.DrawText(FilletLegendLabels[i], left + LegendTextLeft, Row(i) + 3.5f, SKTextAlign.Left, _legendFont, _hudPaint);
+        }
+    }
+
+    private void DisposeFillet()
+    {
+        _filletOverridePaint.Dispose();
+        _filletAmberPaint.Dispose();
+        _filletGreyPaint.Dispose();
+        _filletBadgePaint.Dispose();
+        _filletInkPaint.Dispose();
+        _filletInkEdgePaint.Dispose();
+        _filletRejectedEdgePaint.Dispose();
+        _filletRejectedInkPaint.Dispose();
+        _filletOrphanRingPaint.PathEffect?.Dispose();
+        _filletOrphanRingPaint.Dispose();
+        _filletOrphanSlashPaint.Dispose();
+        _filletAmbiguousRingPaint.PathEffect?.Dispose();
+        _filletAmbiguousRingPaint.Dispose();
+        _filletGuidePaint.PathEffect?.Dispose();
+        _filletGuidePaint.Dispose();
+        _filletTickPaint.Dispose();
+    }
+}

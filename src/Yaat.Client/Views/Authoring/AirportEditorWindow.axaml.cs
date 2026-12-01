@@ -24,8 +24,8 @@ namespace Yaat.Client.Views.Authoring;
 /// map from the vNAS cache, a file or a folder in a toolbar, the map on an <see cref="AirportEditorCanvas"/>, and the
 /// status line along the bottom. It answers the view model's questions itself: the app's file and folder pickers and a
 /// small prompt for the airport. The toolbar's Imagery toggle shows the airport's vNAS tower-cab image under the map, or
-/// the USGS NAIPPlus tiles once vNAS has none. The mode buttons (and Esc, T, R, P, S and H) pick what a click on the map
-/// does. Export GeoJSON… (and Ctrl+S) writes the map where the user picks, asking first before it overwrites a file that
+/// the USGS NAIPPlus tiles once vNAS has none. The mode buttons (and Esc, T, R, P, S, H and F) pick what a click on the
+/// map does. Export GeoJSON… (and Ctrl+S) writes the map where the user picks, asking first before it overwrites a file that
 /// holds comments. Closing it with unsaved edits asks first, as opening another map over them does (an app or OS shutdown
 /// never asks); once closed it cancels an open, an image request and the tile fetches in flight.
 /// </summary>
@@ -121,10 +121,12 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         MapCanvas.TileCache = _tiles;
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         ViewModel.PropertyChanged += OnProbePropertyChanged;
+        ViewModel.PropertyChanged += OnFilletPropertyChanged;
         ViewModel.FitRequested += OnFitRequested;
         MapCanvas.SelectionChanged += OnCanvasSelectionChanged;
         MapCanvas.StandToggleRequested += OnStandToggleRequested;
         MapCanvas.ProbeNodePicked += OnProbeNodePicked;
+        MapCanvas.CornerPicked += OnCornerPicked;
         MapCanvas.EditTarget = ViewModel;
         ViewModel.DrawingCancelRequested += OnDrawingCancelRequested;
         ViewModel.CenterOnRequested += OnCenterOnRequested;
@@ -137,6 +139,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
             (SpotModeButton, AirportEditorMode.PlaceSpot),
             (HelipadModeButton, AirportEditorMode.PlaceHelipad),
             (ProbeModeButton, AirportEditorMode.Probe),
+            (FilletModeButton, AirportEditorMode.Fillet),
         ];
         foreach ((ToggleButton button, _) in _modeButtons)
         {
@@ -167,6 +170,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         MapCanvas.GraphOverlay = GraphOverlayOf(ViewModel);
         MapCanvas.ProbeLayout = ViewModel.Validation?.Layout;
         MapCanvas.ProbeOverlay = ProbeOverlayOf(ViewModel);
+        MapCanvas.FilletOverlay = FilletOverlayOf(ViewModel);
         MapCanvas.FitToFeatures();
     }
 
@@ -426,6 +430,27 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         );
     }
 
+    // A Fillet-mode click on a corner selects it; one away from every corner clears the selection.
+    private void OnCornerPicked(AirportEditorCornerKey? corner) => ViewModel.SelectCorner(corner);
+
+    // The report, the mode or the selected corner changed: the canvas draws the fillet layer anew.
+    private void OnFilletPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (
+            e.PropertyName
+            is nameof(AirportEditorViewModel.FilletReport)
+                or nameof(AirportEditorViewModel.IsFilletMode)
+                or nameof(AirportEditorViewModel.SelectedCorner)
+        )
+        {
+            MapCanvas.FilletOverlay = FilletOverlayOf(ViewModel);
+        }
+    }
+
+    // Nothing outside Fillet mode or with nothing to draw; else the report's corners and orphans, and the selected corner.
+    private static AirportEditorFilletOverlay? FilletOverlayOf(AirportEditorViewModel viewModel) =>
+        viewModel.IsFilletMode ? AirportEditorFilletOverlay.Of(viewModel.FilletReport, viewModel.SelectedCorner) : null;
+
     private static LatLon? PositionOf(AirportGroundLayout layout, int? nodeId) =>
         (nodeId is { } id) && layout.Nodes.TryGetValue(id, out GroundNode? node) ? node.Position : null;
 
@@ -493,9 +518,9 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
     private void ApplyMode()
     {
         MapCanvas.Mode = ViewModel.Mode;
-        if (ViewModel.IsProbeMode)
+        if ((ViewModel.IsProbeMode) || (ViewModel.IsFilletMode))
         {
-            // Probe mode selects nothing: a selection made before it would hold the panel and the amber outline.
+            // Probe and Fillet modes select no feature: a selection made before would hold the panel and the amber outline.
             MapCanvas.ClearSelectionFromUser();
         }
 
@@ -713,7 +738,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         }
     }
 
-    // Esc, then with no modifier T, R, P, S and H pick a mode, and Enter finishes a taxiway drawing.
+    // Esc, then with no modifier T, R, P, S, H and F pick a mode, and Enter finishes a taxiway drawing.
     private bool HandleModeKey(KeyEventArgs e)
     {
         if (e.Key == Key.Escape)
@@ -755,14 +780,16 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
             Key.P => AirportEditorMode.PlaceParking,
             Key.S => AirportEditorMode.PlaceSpot,
             Key.H => AirportEditorMode.PlaceHelipad,
+            Key.F => AirportEditorMode.Fillet,
             _ => null,
         };
 
-    // Esc in Probe mode first clears the probe's picks. Otherwise it drops a drag or a drawing in progress; with neither, a
-    // draw, place or Probe mode returns to Select, and Select clears the selection.
+    // Esc in Probe mode first clears the probe's picks, and in Fillet mode the selected corner. Otherwise it drops a drag or
+    // a drawing in progress; with neither, a draw, place, Probe or Fillet mode returns to Select, and Select clears the
+    // selection.
     private void Escape()
     {
-        if ((ViewModel.IsProbeMode) && (ViewModel.ClearProbe()))
+        if (((ViewModel.IsProbeMode) && (ViewModel.ClearProbe())) || ((ViewModel.IsFilletMode) && (ViewModel.ClearSelectedCorner())))
         {
             return;
         }
@@ -806,10 +833,12 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         Closing -= OnClosing;
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         ViewModel.PropertyChanged -= OnProbePropertyChanged;
+        ViewModel.PropertyChanged -= OnFilletPropertyChanged;
         ViewModel.FitRequested -= OnFitRequested;
         MapCanvas.SelectionChanged -= OnCanvasSelectionChanged;
         MapCanvas.StandToggleRequested -= OnStandToggleRequested;
         MapCanvas.ProbeNodePicked -= OnProbeNodePicked;
+        MapCanvas.CornerPicked -= OnCornerPicked;
         MapCanvas.EditTarget = null;
         ViewModel.DrawingCancelRequested -= OnDrawingCancelRequested;
         ViewModel.CenterOnRequested -= OnCenterOnRequested;

@@ -23,6 +23,9 @@ public enum AirportEditorMode
 
     /// <summary>Picks two layout nodes and shows the taxi route between them; it makes no feature.</summary>
     Probe,
+
+    /// <summary>Draws the fillet pass's corners and selects the one a click lands on, for the corner inspector; it makes no feature.</summary>
+    Fillet,
 }
 
 /// <summary>The Airport Editor modes' names and the features they make.</summary>
@@ -32,7 +35,7 @@ public static class AirportEditorModes
     /// <param name="mode">The mode.</param>
     /// <returns>
     /// The name: <c>Select</c>, <c>Draw taxiway</c>, <c>Draw runway</c>, <c>Place parking</c>, <c>Place spot</c> or
-    /// <c>Place helipad</c> or <c>Probe</c>.
+    /// <c>Place helipad</c>, <c>Probe</c> or <c>Fillet</c>.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">The value is not a mode.</exception>
     public static string Text(AirportEditorMode mode) =>
@@ -45,12 +48,13 @@ public static class AirportEditorModes
             AirportEditorMode.PlaceSpot => "Place spot",
             AirportEditorMode.PlaceHelipad => "Place helipad",
             AirportEditorMode.Probe => "Probe",
+            AirportEditorMode.Fillet => "Fillet",
             _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Not an Airport Editor mode"),
         };
 
     /// <summary>The type of the feature a mode makes.</summary>
     /// <param name="mode">The mode.</param>
-    /// <returns><c>taxiway</c>, <c>runway</c>, <c>parking</c>, <c>spot</c> or <c>helipad</c>, or null for Select and Probe.</returns>
+    /// <returns><c>taxiway</c>, <c>runway</c>, <c>parking</c>, <c>spot</c> or <c>helipad</c>, or null for Select, Probe and Fillet.</returns>
     public static string? FeatureType(AirportEditorMode mode) =>
         mode switch
         {

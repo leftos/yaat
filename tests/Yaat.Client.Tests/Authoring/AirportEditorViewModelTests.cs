@@ -1581,6 +1581,141 @@ public sealed class AirportEditorViewModelTests : IDisposable
         Assert.Same(catalog, seams.Runs[^1].CornerFillets);
     }
 
+    [Fact]
+    public async Task SelectedCorner_SurvivesRevalidation()
+    {
+        var seams = new ValidationSeams { Answer = (target, _) => Task.FromResult(DraftOutcome(target)) };
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        FilletCornerReport built = vm.FilletReport.Corners.First(c => c.Outcome == FilletCornerOutcome.Built);
+        AirportEditorCornerKey key = AirportEditorCornerKey.Of(built)!;
+        vm.PickMode(AirportEditorMode.Fillet);
+        vm.SelectCorner(key);
+        FilletReport before = vm.FilletReport;
+
+        vm.AddFeature("taxiway", Line);
+        seams.Gates[0].Elapse();
+        await vm.ValidationLoad;
+
+        Assert.NotSame(before, vm.FilletReport);
+        Assert.Equal(key, vm.SelectedCorner);
+        FilletCornerReport row = Assert.IsType<FilletCornerReport>(vm.SelectedCornerReport);
+        Assert.Contains(row, vm.FilletReport.Corners);
+        AirportEditorCornerPanel panel = Assert.IsType<AirportEditorCornerPanel>(vm.CornerPanel);
+        Assert.Equal($"{built.TaxiwayA} / {built.TaxiwayB}", panel.TaxiwaysText);
+    }
+
+    [Fact]
+    public async Task SelectedCorner_ClearsWhenTheCornerIsGone()
+    {
+        bool gone = false;
+        var seams = new ValidationSeams();
+        seams.Answer = (target, _) => Task.FromResult(gone ? new AirportEditorValidationOutcome(seams.Result, null) : DraftOutcome(target));
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        FilletCornerReport built = vm.FilletReport.Corners.First(c => c.Outcome == FilletCornerOutcome.Built);
+        vm.PickMode(AirportEditorMode.Fillet);
+        vm.SelectCorner(AirportEditorCornerKey.Of(built));
+        Assert.NotNull(vm.CornerPanel);
+
+        gone = true;
+        vm.AddFeature("taxiway", Line);
+        seams.Gates[0].Elapse();
+        await vm.ValidationLoad;
+
+        Assert.Null(vm.SelectedCorner);
+        Assert.Null(vm.SelectedCornerReport);
+        Assert.Null(vm.CornerPanel);
+    }
+
+    [Fact]
+    public async Task Inspector_ShowsSkipReasonInWords()
+    {
+        var seams = new ValidationSeams { Answer = (target, _) => Task.FromResult(DraftOutcome(target)) };
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        FilletCornerReport built = vm.FilletReport.Corners.First(c => c.Outcome == FilletCornerOutcome.Built);
+        vm.ReplaceFilletDraft(new CornerFilletOverrides([SuppressOf(built)]));
+        seams.Gates[0].Elapse();
+        await vm.ValidationLoad;
+        vm.PickMode(AirportEditorMode.Fillet);
+
+        vm.SelectCorner(AirportEditorCornerKey.Of(built));
+
+        AirportEditorCornerPanel panel = Assert.IsType<AirportEditorCornerPanel>(vm.CornerPanel);
+        Assert.Equal("Skipped", panel.OutcomeText);
+        Assert.Equal("An override removes this fillet: the corner stays sharp.", panel.WhyText);
+        Assert.Equal("Remove fillet", panel.OverrideText);
+        Assert.Contains(panel.Rows, row => (row.Name == "Why") && (row.Value == panel.WhyText));
+        Assert.Null(panel.RejectedText);
+    }
+
+    [Fact]
+    public async Task OrphanRows_ListOrphanedOverrides()
+    {
+        var seams = new ValidationSeams { Answer = (target, _) => Task.FromResult(DraftOutcome(target)) };
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        FilletCornerReport built = vm.FilletReport.Corners.First(c => c.Outcome == FilletCornerOutcome.Built);
+        CornerFilletOverride moved = SuppressOf(built) with { ApexLat = built.ApexLat + 0.001 };
+        vm.ReplaceFilletDraft(new CornerFilletOverrides([moved]));
+        seams.Gates[0].Elapse();
+        await vm.ValidationLoad;
+        LatLon? centred = null;
+        vm.CenterOnRequested += (_, at) => centred = at;
+
+        AirportEditorOrphanRow row = Assert.Single(vm.OrphanRows);
+        Assert.Equal($"{moved.TaxiwayA} / {moved.TaxiwayB}", row.TaxiwaysText);
+        Assert.Equal(new LatLon(moved.ApexLat, moved.ApexLon), row.Apex);
+        Assert.False(vm.ShowOrphanRows);
+        vm.PickMode(AirportEditorMode.Fillet);
+        Assert.True(vm.ShowOrphanRows);
+        vm.CenterOnOrphanCommand.Execute(row);
+
+        Assert.Equal(row.Apex, centred);
+    }
+
+    [Fact]
+    public async Task SelectedCorner_IsTheReportRowsKey_ForAnABSwappedKey()
+    {
+        var seams = new ValidationSeams { Answer = (target, _) => Task.FromResult(DraftOutcome(target)) };
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        FilletCornerReport built = vm.FilletReport.Corners.First(c => c.Outcome == FilletCornerOutcome.Built);
+        AirportEditorCornerKey canonical = AirportEditorCornerKey.Of(built)!;
+        var swapped = new AirportEditorCornerKey(
+            built.ApexLat,
+            built.ApexLon,
+            built.TaxiwayB!.ToLowerInvariant(),
+            built.TaxiwayA!,
+            built.BearingB!.Value,
+            built.BearingA!.Value
+        );
+        vm.PickMode(AirportEditorMode.Fillet);
+
+        vm.SelectCorner(swapped);
+
+        Assert.Equal(canonical, vm.SelectedCorner);
+        Assert.Same(built, vm.SelectedCornerReport);
+    }
+
+    [Fact]
+    public async Task OrphanRows_ListAmbiguousOverrides()
+    {
+        var seams = new ValidationSeams { Answer = (target, _) => Task.FromResult(DraftOutcome(target)) };
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        FilletCornerReport built = vm.FilletReport.Corners.First(c => c.Outcome == FilletCornerOutcome.Built);
+        CornerFilletOverride suppress = SuppressOf(built);
+        vm.ReplaceFilletDraft(new CornerFilletOverrides([suppress, suppress with { Suppress = false, RadiusFt = 90 }]));
+        seams.Gates[0].Elapse();
+        await vm.ValidationLoad;
+
+        Assert.Equal(2, vm.OrphanRows.Count);
+        Assert.All(vm.OrphanRows, row => Assert.Equal(AirportEditorOrphanRow.AmbiguousDetail, row.Detail));
+        Assert.Equal("Overrides that match no single corner (2)", vm.OrphanHeaderText);
+    }
+
     // The catalog's corner fillet overrides for the open map's airport, as the editor looks them up.
     private static CornerFilletOverrides CatalogFillets(AirportEditorViewModel vm) =>
         (NavigationDatabase.InstanceOrNull?.AirportSidecars ?? AirportSidecarCatalog.Empty).GetCornerFillets(vm.AirportId ?? "map");

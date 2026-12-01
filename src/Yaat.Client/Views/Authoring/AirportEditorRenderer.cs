@@ -240,6 +240,9 @@ public sealed record AirportEditorRenderSnapshot(
 
     /// <summary>Gets what the taxi probe draws over the graph: its end rings and its route; null with nothing picked.</summary>
     internal AirportEditorProbeOverlay? ProbeOverlay { get; init; }
+
+    /// <summary>Gets the Fillet mode's corners, orphaned overrides and selection, with their legend; null outside the mode.</summary>
+    internal AirportEditorFilletOverlay? FilletOverlay { get; init; }
 }
 
 /// <summary>One issue's marker on the graph overlay.</summary>
@@ -281,7 +284,7 @@ public sealed record AirportEditorDrawGhost(ImmutableArray<MapPosition> Vertices
 /// runway labels, then the HUD.
 /// Owns its paints and fonts; dispose it once the canvas is done with it.
 /// </summary>
-public sealed class AirportEditorRenderer : IDisposable
+public sealed partial class AirportEditorRenderer : IDisposable
 {
     internal const float PointRadius = 2.6f;
 
@@ -469,6 +472,7 @@ public sealed class AirportEditorRenderer : IDisposable
         DrawMarkedTaxiways(canvas, viewport, shapes, snapshot.TaxiwayMarks);
         DrawGraphOverlay(canvas, viewport, snapshot.GraphOverlay);
         DrawProbe(canvas, viewport, snapshot.ProbeOverlay);
+        DrawFilletOverlay(canvas, viewport, snapshot.FilletOverlay);
         foreach (AirportEditorShape shape in shapes)
         {
             if (AirportEditorHitTest.IsLine(shape.Kind))
@@ -540,14 +544,22 @@ public sealed class AirportEditorRenderer : IDisposable
 
         float belowMarks = DrawMarkLegend(canvas, viewport, snapshot.TaxiwayMarks);
         float belowAreas = DrawAreaLegend(canvas, viewport, snapshot.AreaLegend, belowMarks);
+        float legendLeft = viewport.PixelWidth - HudInset - LegendWidth;
+        float belowGraph = belowAreas;
         if (snapshot.GraphOverlay?.Layout is not null)
         {
-            DrawGraphLegend(canvas, viewport.PixelWidth - HudInset - LegendWidth, belowAreas);
+            belowGraph = DrawGraphLegend(canvas, legendLeft, belowAreas);
+        }
+
+        if (snapshot.FilletOverlay is not null)
+        {
+            DrawFilletLegend(canvas, legendLeft, belowGraph);
         }
     }
 
-    // The graph overlay's legend: one row per thing the overlay draws, each with its swatch.
-    private void DrawGraphLegend(SKCanvas canvas, float left, float top)
+    // The graph overlay's legend: one row per thing the overlay draws, each with its swatch. Returns where the next legend
+    // starts, under it.
+    private float DrawGraphLegend(SKCanvas canvas, float left, float top)
     {
         var box = SKRect.Create(left, top, LegendWidth, (GraphLegendLabels.Length * LegendRowStep) + AreaLegendPad);
         canvas.DrawRoundRect(box, 3f, 3f, _legendFillPaint);
@@ -556,7 +568,7 @@ public sealed class AirportEditorRenderer : IDisposable
         float Row(int row) => top + ((row + 1) * LegendRowStep);
         canvas.DrawCircle(x, Row(0), GraphNodeRadius + 0.6f, _graphNodePaint);
         canvas.DrawLine(left + 10f, Row(1), left + 34f, Row(1), _graphEdgePaint);
-        DrawLegendArc(canvas, x, Row(2));
+        DrawLegendArc(canvas, x, Row(2), _graphArcPaint);
         canvas.DrawLine(left + 10f, Row(3), left + 34f, Row(3), _graphRampPaint);
         DrawOrphanNode(canvas, x, Row(4));
         canvas.DrawCircle(x, Row(5), StandRingRadius, _graphStandRingPaint);
@@ -566,6 +578,8 @@ public sealed class AirportEditorRenderer : IDisposable
         {
             canvas.DrawText(GraphLegendLabels[i], left + LegendTextLeft, Row(i) + 3.5f, SKTextAlign.Left, _legendFont, _hudPaint);
         }
+
+        return box.Bottom + AreaLegendGap;
     }
 
     // Between the taxiways and the points: the layout's edges, arcs and nodes, then the disconnected stands' rings and the
@@ -716,12 +730,12 @@ public sealed class AirportEditorRenderer : IDisposable
         }
     }
 
-    private void DrawLegendArc(SKCanvas canvas, float x, float y)
+    private static void DrawLegendArc(SKCanvas canvas, float x, float y, SKPaint paint)
     {
         using var arc = new SKPath();
         arc.MoveTo(x - 7f, y - 5f);
         arc.QuadTo(x + 6f, y - 5f, x + 6f, y + 6f);
-        canvas.DrawPath(arc, _graphArcPaint);
+        canvas.DrawPath(arc, paint);
     }
 
     private void DrawOrphanNode(SKCanvas canvas, float x, float y)
@@ -938,6 +952,7 @@ public sealed class AirportEditorRenderer : IDisposable
         _probeNotFoundRingPaint.Dispose();
         _probeNotFoundLinePaint.PathEffect?.Dispose();
         _probeNotFoundLinePaint.Dispose();
+        DisposeFillet();
     }
 
     private static SKPaint LinePaint(SKColor color, float width) =>
