@@ -21,16 +21,41 @@ public class AirportMapTaxiProbeTests
         GroundNode from = Parking(layout, "GA1");
         GroundNode to = Parking(layout, "A");
 
-        IReadOnlyList<int>? route = AirportMapTaxiProbe.Route(layout, from.Id, to.Id, AircraftCategory.Jet, WakeTurbulenceData.WakeClass.Large);
+        AirportMapTaxiProbeRoute? route = Route(layout, from.Id, to.Id);
 
         Assert.NotNull(route);
-        Assert.Equal(from.Id, route[0]);
-        Assert.Equal(to.Id, route[^1]);
-        Assert.True(route.Count > 2);
-        for (int index = 1; index < route.Count; index++)
+        Assert.Equal(from.Id, route.NodeIds[0]);
+        Assert.Equal(to.Id, route.NodeIds[^1]);
+        Assert.True(route.NodeIds.Count > 2);
+        for (int index = 1; index < route.NodeIds.Count; index++)
         {
-            Assert.True(Joined(layout, route[index - 1], route[index]), $"#{route[index - 1]} and #{route[index]} are not joined");
+            int previous = route.NodeIds[index - 1];
+            int next = route.NodeIds[index];
+            Assert.True(Joined(layout, previous, next), $"#{previous} and #{next} are not joined");
         }
+    }
+
+    [Fact]
+    public void Route_GA1ToA_CarriesTaxiwaysHoldShortsAndLength()
+    {
+        AirportGroundLayout layout = Layout(Oak());
+        GroundNode from = Parking(layout, "GA1");
+        GroundNode to = Parking(layout, "A");
+
+        AirportMapTaxiProbeRoute route = Assert.IsType<AirportMapTaxiProbeRoute>(Route(layout, from.Id, to.Id));
+
+        Assert.NotEmpty(route.Taxiways);
+        for (int index = 1; index < route.Taxiways.Count; index++)
+        {
+            Assert.NotEqual(route.Taxiways[index - 1], route.Taxiways[index]);
+        }
+
+        TaxiRoute expected = Assert.IsType<TaxiRoute>(
+            TaxiPathfinder.FindRoute(layout, from.Id, to.Id, AircraftCategory.Jet, WakeTurbulenceData.WakeClass.Large)
+        );
+
+        Assert.True(route.LengthFt > 0);
+        Assert.Equal(expected.TotalDistanceNm * GeoMath.FeetPerNm, route.LengthFt, 1e-6);
     }
 
     [Fact]
@@ -68,7 +93,7 @@ public class AirportMapTaxiProbeTests
     private static bool Joined(AirportGroundLayout layout, int from, int to) =>
         layout.Nodes[from].Edges.Any(edge => (edge.Nodes[0].Id == to) || (edge.Nodes[1].Id == to));
 
-    private static IReadOnlyList<int>? Route(AirportGroundLayout layout, int from, int to) =>
+    private static AirportMapTaxiProbeRoute? Route(AirportGroundLayout layout, int from, int to) =>
         AirportMapTaxiProbe.Route(layout, from, to, AircraftCategory.Jet, WakeTurbulenceData.WakeClass.Large);
 
     // The first stand, by id, the given stand routes to on the untouched map: the positive control the cut leaves alone.

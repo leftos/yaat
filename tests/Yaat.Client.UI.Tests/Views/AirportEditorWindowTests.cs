@@ -1600,9 +1600,12 @@ public partial class AirportEditorWindowTests
             PressExportKey(window);
 
             Assert.Equal([OakPath], prompts.ExportSuggestions);
-            Button button = window.FindControl<Button>("ExportButton")!;
-            Assert.Equal("Export GeoJSON…", button.Content);
-            Assert.Same(window.ViewModel.ExportMapCommand, button.Command);
+            MenuItem item = AirportEditorProbeTests.ClickFileMenuItem(window, "ExportButton");
+            await window.ViewModel.ExportMapCommand.ExecutionTask!;
+            MainWindowHost.Pump();
+            Assert.Equal("Export GeoJSON…", item.Header);
+            Assert.Same(window.ViewModel.ExportMapCommand, item.Command);
+            Assert.Equal([OakPath, OakPath], prompts.ExportSuggestions);
         }
         finally
         {

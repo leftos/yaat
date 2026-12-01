@@ -1,6 +1,7 @@
 using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
 using SkiaSharp;
 using Xunit;
 using Yaat.Client.Services;
@@ -215,14 +216,18 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
         (AirportEditorWindow window, _) = await OpenOakAsync(withCheckout: true, seededSidecar: null);
         try
         {
-            Button button = window.FindControl<Button>("WriteSidecarButton")!;
-            Assert.False(button.IsEffectivelyEnabled);
+            MenuFlyout menu = AirportEditorProbeTests.OpenFileMenu(window);
+            Assert.False(WriteSidecarItem(menu).IsEffectivelyEnabled);
+            menu.Hide();
+            MainWindowHost.Pump();
             SelectTe(window).IsMovementArea = true;
             Assert.NotNull(window.ViewModel.MarkPanel!.Notice);
             MainWindowHost.Pump();
-            Assert.True(button.IsEffectivelyEnabled);
+            MenuItem item = WriteSidecarItem(AirportEditorProbeTests.OpenFileMenu(window));
+            Assert.True(item.IsEffectivelyEnabled);
 
-            window.ViewModel.WriteSidecarCommand.Execute(null);
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            MainWindowHost.Pump();
 
             Assert.True(window.ViewModel.MarkPanel!.IsMovementArea);
             Assert.Null(window.ViewModel.MarkPanel.Notice);
@@ -652,4 +657,7 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
 
         public Task<string?> PickMapFolderAsync() => Task.FromResult<string?>(null);
     }
+
+    private static MenuItem WriteSidecarItem(MenuFlyout menu) =>
+        Assert.Single(menu.Items.OfType<MenuItem>(), item => item.Name == "WriteSidecarButton");
 }

@@ -120,9 +120,11 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         _tiles = createTileCache(MapCanvas.MarkDirty);
         MapCanvas.TileCache = _tiles;
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        ViewModel.PropertyChanged += OnProbePropertyChanged;
         ViewModel.FitRequested += OnFitRequested;
         MapCanvas.SelectionChanged += OnCanvasSelectionChanged;
         MapCanvas.StandToggleRequested += OnStandToggleRequested;
+        MapCanvas.ProbeNodePicked += OnProbeNodePicked;
         MapCanvas.EditTarget = ViewModel;
         ViewModel.DrawingCancelRequested += OnDrawingCancelRequested;
         ViewModel.CenterOnRequested += OnCenterOnRequested;
@@ -134,6 +136,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
             (ParkingModeButton, AirportEditorMode.PlaceParking),
             (SpotModeButton, AirportEditorMode.PlaceSpot),
             (HelipadModeButton, AirportEditorMode.PlaceHelipad),
+            (ProbeModeButton, AirportEditorMode.Probe),
         ];
         foreach ((ToggleButton button, _) in _modeButtons)
         {
@@ -162,6 +165,8 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         MapCanvas.AreaLegend = ViewModel.AreaLegend;
         MapCanvas.ShownArea = ViewModel.ShownArea;
         MapCanvas.GraphOverlay = GraphOverlayOf(ViewModel);
+        MapCanvas.ProbeLayout = ViewModel.Validation?.Layout;
+        MapCanvas.ProbeOverlay = ProbeOverlayOf(ViewModel);
         MapCanvas.FitToFeatures();
     }
 
@@ -376,7 +381,53 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         }
     }
 
-    private void OnGraphPropertyChanged() => MapCanvas.GraphOverlay = GraphOverlayOf(ViewModel);
+    // The graph overlay and the probe's layout both come from the same validation, the probe's whatever the Graph toggle says.
+    private void OnGraphPropertyChanged()
+    {
+        MapCanvas.GraphOverlay = GraphOverlayOf(ViewModel);
+        MapCanvas.ProbeLayout = ViewModel.Validation?.Layout;
+    }
+
+    // A Probe-mode click on a layout node picks it as the probe's next end.
+    private void OnProbeNodePicked(int nodeId) => ViewModel.PickProbeNode(nodeId);
+
+    // The probe's picks or route changed: the canvas draws them anew.
+    private void OnProbePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (
+            e.PropertyName
+            is nameof(AirportEditorViewModel.ProbeFrom)
+                or nameof(AirportEditorViewModel.ProbeTo)
+                or nameof(AirportEditorViewModel.ProbeRoute)
+                or nameof(AirportEditorViewModel.ProbeNotFoundText)
+        )
+        {
+            MapCanvas.ProbeOverlay = ProbeOverlayOf(ViewModel);
+        }
+    }
+
+    // Nothing before the first pick; else the picked ends' positions, the route's node positions in taxi order (empty while
+    // there is none) and whether the pathfinder found none, all on the published layout the picks belong to.
+    private static AirportEditorProbeOverlay? ProbeOverlayOf(AirportEditorViewModel viewModel)
+    {
+        if ((viewModel.ProbeFrom is null) || (viewModel.Validation?.Layout is not { } layout))
+        {
+            return null;
+        }
+
+        IReadOnlyList<LatLon> route = viewModel.ProbeRoute is { } found
+            ? [.. found.NodeIds.Where(layout.Nodes.ContainsKey).Select(id => layout.Nodes[id].Position)]
+            : [];
+        return new AirportEditorProbeOverlay(
+            PositionOf(layout, viewModel.ProbeFrom),
+            PositionOf(layout, viewModel.ProbeTo),
+            route,
+            viewModel.ProbeNotFoundText is not null
+        );
+    }
+
+    private static LatLon? PositionOf(AirportGroundLayout layout, int? nodeId) =>
+        (nodeId is { } id) && layout.Nodes.TryGetValue(id, out GroundNode? node) ? node.Position : null;
 
     // Nothing while the toggle is off or before the first result; no graph and no markers for a map that did not parse;
     // else the published layout, the markers of the issues that name a place, and the stands no taxiway reaches.
@@ -442,6 +493,12 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
     private void ApplyMode()
     {
         MapCanvas.Mode = ViewModel.Mode;
+        if (ViewModel.IsProbeMode)
+        {
+            // Probe mode selects nothing: a selection made before it would hold the panel and the amber outline.
+            MapCanvas.ClearSelectionFromUser();
+        }
+
         foreach ((ToggleButton button, AirportEditorMode mode) in _modeButtons)
         {
             button.IsChecked = mode == ViewModel.Mode;
@@ -701,10 +758,15 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
             _ => null,
         };
 
-    // Esc drops a drag or a drawing in progress; with neither, a draw or place mode returns to Select, and Select clears
-    // the selection.
+    // Esc in Probe mode first clears the probe's picks. Otherwise it drops a drag or a drawing in progress; with neither, a
+    // draw, place or Probe mode returns to Select, and Select clears the selection.
     private void Escape()
     {
+        if ((ViewModel.IsProbeMode) && (ViewModel.ClearProbe()))
+        {
+            return;
+        }
+
         if ((!MapCanvas.CancelGesture()) && (!ViewModel.ReturnToSelect()))
         {
             MapCanvas.ClearSelectionFromUser();
@@ -743,9 +805,11 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
     {
         Closing -= OnClosing;
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        ViewModel.PropertyChanged -= OnProbePropertyChanged;
         ViewModel.FitRequested -= OnFitRequested;
         MapCanvas.SelectionChanged -= OnCanvasSelectionChanged;
         MapCanvas.StandToggleRequested -= OnStandToggleRequested;
+        MapCanvas.ProbeNodePicked -= OnProbeNodePicked;
         MapCanvas.EditTarget = null;
         ViewModel.DrawingCancelRequested -= OnDrawingCancelRequested;
         ViewModel.CenterOnRequested -= OnCenterOnRequested;

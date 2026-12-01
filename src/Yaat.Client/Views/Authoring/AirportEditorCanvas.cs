@@ -15,6 +15,7 @@ using Yaat.Sim;
 using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Authoring.Imagery;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.Views.Authoring;
 
@@ -63,6 +64,7 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
     private IReadOnlyDictionary<string, int> _areaStands = AirportEditorRenderSnapshot.NoAreaStands;
     private IReadOnlyList<AirportEditorAreaLegendRow> _areaLegend = AirportEditorRenderSnapshot.NoAreaLegend;
     private AirportEditorGraphOverlay? _graphOverlay;
+    private AirportEditorProbeOverlay? _probeOverlay;
 
     // Where the pointer last moved over the canvas, or null once it has left.
     private Point? _pointerAt;
@@ -88,6 +90,12 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
     /// feature's index in the map, for the window to add the stand to the shown area or take it out.
     /// </summary>
     public event Action<int>? StandToggleRequested;
+
+    /// <summary>
+    /// Raised on the UI thread by a left click in Probe mode on a node of <see cref="ProbeLayout"/>: the node's id, for the
+    /// window to pick it as a probe end. A click away from every node raises nothing.
+    /// </summary>
+    public event Action<int>? ProbeNodePicked;
 
     /// <summary>Gets or sets the map drawn; set on the UI thread. A plain property, read into each frame's snapshot.</summary>
     public AirportMapDocument? Document
@@ -263,6 +271,26 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
             if (!ReferenceEquals(_graphOverlay, value))
             {
                 _graphOverlay = value;
+                MarkDirty();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the published layout whose nodes a Probe-mode click picks, whatever the Graph toggle says, or null before
+    /// the first validation or for a map that did not parse; set on the UI thread.
+    /// </summary>
+    internal AirportGroundLayout? ProbeLayout { get; set; }
+
+    /// <summary>Gets or sets what the taxi probe draws over the map, or null with nothing picked; set on the UI thread.</summary>
+    internal AirportEditorProbeOverlay? ProbeOverlay
+    {
+        get => _probeOverlay;
+        set
+        {
+            if (!ReferenceEquals(_probeOverlay, value))
+            {
+                _probeOverlay = value;
                 MarkDirty();
             }
         }
@@ -461,20 +489,7 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
                 return;
             }
 
-            Point at = e.GetPosition(this);
-            if (_mode == AirportEditorMode.Select)
-            {
-                if (!ToggleStandAt(e, at))
-                {
-                    SelectAt(at);
-                    StartDrag(e, at);
-                }
-            }
-            else
-            {
-                DrawAt(at, e.ClickCount);
-            }
-
+            LeftPressAt(e, e.GetPosition(this));
             e.Handled = true;
         }
         else if (button == MouseButton.Right)
@@ -487,6 +502,30 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         {
             // The base pans on the middle button, and the focused canvas is what hears Space.
             Focus();
+        }
+    }
+
+    // A left press without Space: Select selects or drags, Probe picks the nearest layout node, the rest draw or place.
+    private void LeftPressAt(PointerPressedEventArgs e, Point at)
+    {
+        if (_mode == AirportEditorMode.Select)
+        {
+            if (!ToggleStandAt(e, at))
+            {
+                SelectAt(at);
+                StartDrag(e, at);
+            }
+        }
+        else if (_mode == AirportEditorMode.Probe)
+        {
+            if (AirportEditorNodePick.Nearest(ProbeLayout, Viewport, at, TapSize(e.Pointer.Type)) is { } nodeId)
+            {
+                ProbeNodePicked?.Invoke(nodeId);
+            }
+        }
+        else
+        {
+            DrawAt(at, e.ClickCount);
         }
     }
 
@@ -525,7 +564,7 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         if (e.Handled)
         {
             // A pan step moved the map under the pointer.
-            UpdateDrawCursor(at);
+            FollowPointer(at);
             return;
         }
 
@@ -536,8 +575,17 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
             return;
         }
 
-        UpdateDrawCursor(at);
+        FollowPointer(at);
         SetHover(AirportEditorHitTest.Find(_scene, Viewport, (float)at.X, (float)at.Y, _selection?.FeatureIndex));
+    }
+
+    // The draw cursor follows the pointer in a draw or place mode; Probe mode makes nothing, so it has no snapped cursor.
+    private void FollowPointer(Point at)
+    {
+        if (_mode != AirportEditorMode.Probe)
+        {
+            UpdateDrawCursor(at);
+        }
     }
 
     /// <inheritdoc />
@@ -620,7 +668,7 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         if (_pointerAt is { } at)
         {
             // The map moved under a still pointer, so the crosshair and the hover follow it to the new position there.
-            UpdateDrawCursor(at);
+            FollowPointer(at);
             SetHover(AirportEditorHitTest.Find(_scene, Viewport, (float)at.X, (float)at.Y, _selection?.FeatureIndex));
         }
 
@@ -661,6 +709,7 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
             AreaStands = _areaStands,
             AreaLegend = _areaLegend,
             GraphOverlay = _graphOverlay,
+            ProbeOverlay = _probeOverlay,
         };
     }
 

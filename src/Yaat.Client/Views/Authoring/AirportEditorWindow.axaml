@@ -3,6 +3,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:vm="using:Yaat.Client.ViewModels.Authoring"
   xmlns:local="using:Yaat.Client.Views.Authoring"
+  xmlns:sys="using:System"
   x:Class="Yaat.Client.Views.Authoring.AirportEditorWindow"
   x:DataType="vm:AirportEditorViewModel"
   Icon="avares://Yaat.Client/Resources/icon.png"
@@ -77,21 +78,28 @@
   <DockPanel>
     <Border DockPanel.Dock="Top" Classes="toolbar" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,0,0,1" Padding="8,5" MinHeight="36">
       <StackPanel Orientation="Horizontal" Spacing="5">
-        <Button x:Name="OpenFromCacheButton" Content="Open from vNAS cache…" Command="{Binding OpenFromCacheCommand}" />
-        <Button x:Name="OpenFileButton" Content="Open file…" Command="{Binding OpenFileCommand}" />
-        <Button x:Name="OpenFolderButton" Content="Open folder…" Command="{Binding OpenFolderCommand}" />
-        <Button
-          x:Name="ExportButton"
-          Content="Export GeoJSON…"
-          Command="{Binding ExportMapCommand}"
-          ToolTip.Tip="Export the map as a GeoJSON file for vNAS data-admin (Ctrl+S)"
-        />
-        <Button
-          x:Name="WriteSidecarButton"
-          Content="Write sidecar"
-          Command="{Binding WriteSidecarCommand}"
-          ToolTip.Tip="Write the movement-area marks into the airport's sidecar in the checkout set in Settings &gt; Sidecar checkout folder"
-        />
+        <Button x:Name="FileMenuButton" Content="File">
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+              <MenuItem x:Name="OpenFromCacheButton" Header="Open from vNAS cache…" Command="{Binding OpenFromCacheCommand}" />
+              <MenuItem x:Name="OpenFileButton" Header="Open file…" Command="{Binding OpenFileCommand}" />
+              <MenuItem x:Name="OpenFolderButton" Header="Open folder…" Command="{Binding OpenFolderCommand}" />
+              <MenuItem
+                x:Name="ExportButton"
+                Header="Export GeoJSON…"
+                Command="{Binding ExportMapCommand}"
+                InputGesture="Ctrl+S"
+                ToolTip.Tip="Export the map as a GeoJSON file for vNAS data-admin (Ctrl+S)"
+              />
+              <MenuItem
+                x:Name="WriteSidecarButton"
+                Header="Write sidecar"
+                Command="{Binding WriteSidecarCommand}"
+                ToolTip.Tip="Write the movement-area marks into the airport's sidecar in the checkout set in Settings &gt; Sidecar checkout folder"
+              />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
         <ToggleButton
           x:Name="ImageryToggle"
           Content="Imagery"
@@ -146,6 +154,11 @@
         <ToggleButton x:Name="ParkingModeButton" Content="Parking" ToolTip.Tip="Place a parking position with a click (P)" />
         <ToggleButton x:Name="SpotModeButton" Content="Spot" ToolTip.Tip="Place a spot with a click (S)" />
         <ToggleButton x:Name="HelipadModeButton" Content="Helipad" ToolTip.Tip="Place a helipad with a click (H)" />
+        <ToggleButton
+          x:Name="ProbeModeButton"
+          Content="Probe"
+          ToolTip.Tip="Probe the taxi route between two nodes: click one, then another (Esc clears)"
+        />
       </StackPanel>
     </Border>
     <Border DockPanel.Dock="Bottom" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,1,0,0" Padding="10,4" MinHeight="24">
@@ -165,15 +178,137 @@
     <Border x:Name="PropertyPanel" DockPanel.Dock="Right" Width="300" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="1,0,0,0">
       <DockPanel>
         <TextBlock DockPanel.Dock="Top" Text="Properties" FontWeight="SemiBold" Foreground="#E0E0E0" Margin="10,8,10,6" />
-        <Panel>
+        <StackPanel x:Name="ProbeSection" DockPanel.Dock="Top" IsVisible="{Binding IsProbeMode}" Margin="10,0,10,8">
+          <TextBlock Text="Taxi probe" FontWeight="SemiBold" Foreground="#E0E0E0" FontSize="12" Margin="0,4,0,4" />
           <TextBlock
-            x:Name="NoSelectionText"
-            Classes="status"
-            Text="No feature selected."
-            VerticalAlignment="Top"
-            Margin="10,2,10,0"
-            IsVisible="{Binding SelectedFeature, Converter={x:Static ObjectConverters.IsNull}}"
+            x:Name="ProbeNotFoundText"
+            Text="{Binding ProbeNotFoundText}"
+            IsVisible="{Binding ProbeNotFoundText, Converter={x:Static ObjectConverters.IsNotNull}}"
+            Foreground="#FF6B6B"
+            FontSize="10"
+            TextWrapping="Wrap"
+            Margin="0,0,0,6"
           />
+          <Grid ColumnDefinitions="96,*" Margin="0,1" IsVisible="{Binding ProbeFromText, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="From" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+            <TextBox
+              Grid.Column="1"
+              Text="{Binding ProbeFromText, Mode=OneWay}"
+              IsReadOnly="True"
+              BorderThickness="0"
+              Background="Transparent"
+              TextWrapping="Wrap"
+              FontSize="11"
+              Padding="2"
+              MinHeight="0"
+            />
+          </Grid>
+          <Grid ColumnDefinitions="96,*" Margin="0,1" IsVisible="{Binding ProbeToText, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="To" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+            <TextBox
+              Grid.Column="1"
+              Text="{Binding ProbeToText, Mode=OneWay}"
+              IsReadOnly="True"
+              BorderThickness="0"
+              Background="Transparent"
+              TextWrapping="Wrap"
+              FontSize="11"
+              Padding="2"
+              MinHeight="0"
+            />
+          </Grid>
+          <Grid ColumnDefinitions="96,*" Margin="0,1" IsVisible="{Binding ProbeRoute, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="Taxiways" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+            <TextBox
+              Grid.Column="1"
+              Text="{Binding ProbeTaxiwaysText, Mode=OneWay}"
+              IsReadOnly="True"
+              BorderThickness="0"
+              Background="Transparent"
+              TextWrapping="Wrap"
+              FontSize="11"
+              Padding="2"
+              MinHeight="0"
+            />
+          </Grid>
+          <Grid ColumnDefinitions="96,*" Margin="0,1" IsVisible="{Binding ProbeRoute, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="Hold short" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+            <ItemsControl x:Name="ProbeHoldShortRows" Grid.Column="1" ItemsSource="{Binding ProbeHoldShortLines}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="sys:String">
+                  <TextBox
+                    Text="{Binding Mode=OneWay}"
+                    IsReadOnly="True"
+                    BorderThickness="0"
+                    Background="Transparent"
+                    TextWrapping="Wrap"
+                    FontSize="11"
+                    Padding="2"
+                    MinHeight="0"
+                  />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+          <Grid ColumnDefinitions="96,*" Margin="0,1" IsVisible="{Binding ProbeRoute, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="Length" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+            <TextBox
+              Grid.Column="1"
+              Text="{Binding ProbeLengthText, Mode=OneWay}"
+              IsReadOnly="True"
+              BorderThickness="0"
+              Background="Transparent"
+              TextWrapping="Wrap"
+              FontSize="11"
+              Padding="2"
+              MinHeight="0"
+            />
+          </Grid>
+          <Grid ColumnDefinitions="96,*" Margin="0,1">
+            <TextBlock Text="Aircraft" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+            <TextBox
+              Grid.Column="1"
+              Text="{x:Static vm:AirportEditorViewModel.ProbeAircraftText}"
+              IsReadOnly="True"
+              BorderThickness="0"
+              Background="Transparent"
+              TextWrapping="Wrap"
+              FontSize="11"
+              Padding="2"
+              MinHeight="0"
+            />
+          </Grid>
+          <Grid ColumnDefinitions="96,*" Margin="0,1">
+            <TextBlock Text="Config" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+            <TextBox
+              Grid.Column="1"
+              Text="{x:Static vm:AirportEditorViewModel.ProbeConfigText}"
+              IsReadOnly="True"
+              BorderThickness="0"
+              Background="Transparent"
+              TextWrapping="Wrap"
+              FontSize="11"
+              Padding="2"
+              MinHeight="0"
+            />
+          </Grid>
+          <TextBlock
+            Text="{x:Static vm:AirportEditorViewModel.ProbeHintText}"
+            Foreground="#B0B0B0"
+            FontSize="10"
+            TextWrapping="Wrap"
+            Margin="0,8,0,0"
+          />
+        </StackPanel>
+        <Panel>
+          <TextBlock x:Name="NoSelectionText" Classes="status" Text="No feature selected." VerticalAlignment="Top" Margin="10,2,10,0">
+            <TextBlock.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="SelectedFeature" Converter="{x:Static ObjectConverters.IsNull}" />
+                <Binding Path="!IsProbeMode" />
+              </MultiBinding>
+            </TextBlock.IsVisible>
+          </TextBlock>
           <ScrollViewer IsVisible="{Binding SelectedFeature, Converter={x:Static ObjectConverters.IsNotNull}}">
             <StackPanel>
               <ItemsControl x:Name="PropertyRows" ItemsSource="{Binding SelectionRows}" Margin="10,0,10,8">

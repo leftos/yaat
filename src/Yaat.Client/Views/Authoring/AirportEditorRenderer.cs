@@ -237,6 +237,9 @@ public sealed record AirportEditorRenderSnapshot(
     /// Graph toggle is off.
     /// </summary>
     internal AirportEditorGraphOverlay? GraphOverlay { get; init; }
+
+    /// <summary>Gets what the taxi probe draws over the graph: its end rings and its route; null with nothing picked.</summary>
+    internal AirportEditorProbeOverlay? ProbeOverlay { get; init; }
 }
 
 /// <summary>One issue's marker on the graph overlay.</summary>
@@ -257,6 +260,13 @@ internal sealed record AirportEditorGraphOverlay(
     /// <summary>Gets the overlay of a map that did not parse: no graph, no markers, no stands.</summary>
     public static AirportEditorGraphOverlay NoGraph { get; } = new(null, [], []);
 }
+
+/// <summary>What the taxi probe draws: a ring at each picked end and the route between them, node to node.</summary>
+/// <param name="From">Where the probe starts, or null before the first pick.</param>
+/// <param name="To">Where the probe ends, or null before the second pick.</param>
+/// <param name="Route">The route's node positions in taxi order; empty while there is no route.</param>
+/// <param name="NotFound">Whether the pathfinder found no route between the ends (the end ring is red).</param>
+internal sealed record AirportEditorProbeOverlay(LatLon? From, LatLon? To, IReadOnlyList<LatLon> Route, bool NotFound);
 
 /// <summary>A taxiway or runway drawing in progress, as one frame draws it.</summary>
 /// <param name="Vertices">The drawing's unsaved vertices, in click order; never empty.</param>
@@ -307,6 +317,9 @@ public sealed class AirportEditorRenderer : IDisposable
     private const float OrphanRingRadius = 5f;
     private const float OrphanDotRadius = 2.2f;
     private const float StandRingRadius = 7f;
+
+    // The taxi probe's end rings, as the mock draws them.
+    private const float ProbeRingRadius = 8f;
     private const float IssueMarkerSize = 12f;
     private const float IssueMarkerLift = 12f;
     private const int ArcSteps = 16;
@@ -358,6 +371,12 @@ public sealed class AirportEditorRenderer : IDisposable
     /// <summary>The dot of a parking stand in no gate area.</summary>
     internal static readonly SKColor ParkingDotColour = new(60, 180, 80);
 
+    /// <summary>The taxi probe's route colour.</summary>
+    internal static readonly SKColor ProbeRouteColour = SKColor.Parse("#b6ff3b");
+
+    /// <summary>The colour of the taxi probe's end ring and its dotted line when no route is found.</summary>
+    internal static readonly SKColor ProbeNotFoundColour = SKColor.Parse("#ff5b5b");
+
     /// <summary>
     /// The gate areas' colours in area order, cycling past the last: cornflower, teal, khaki, white, orange, lilac.
     /// </summary>
@@ -389,6 +408,10 @@ public sealed class AirportEditorRenderer : IDisposable
     private readonly SKPaint _graphErrorPaint = FillPaint(GraphErrorColour);
     private readonly SKPaint _graphMarkerEdgePaint = LinePaint(SKColor.Parse("#1b1d21"), 1f);
     private readonly SKPaint _graphMarkerInkPaint = FillPaint(SKColor.Parse("#1b1d21"));
+    private readonly SKPaint _probeRoutePaint = LinePaint(ProbeRouteColour, 3f);
+    private readonly SKPaint _probeRingPaint = LinePaint(SKColors.White, 2f);
+    private readonly SKPaint _probeNotFoundRingPaint = LinePaint(ProbeNotFoundColour, 2f);
+    private readonly SKPaint _probeNotFoundLinePaint = DashedPaint(ProbeNotFoundColour.WithAlpha(179), 1f, 2f, 4f);
     private readonly SKFont _legendFont = PlatformHelper.MonospaceFontBold(10);
 
     private readonly SKPaint _selectedLinePaint = LinePaint(Amber, 0f);
@@ -445,6 +468,7 @@ public sealed class AirportEditorRenderer : IDisposable
         DrawLines(canvas, viewport, shapes, AirportEditorFeatureKind.Taxiway, _taxiwayPaint);
         DrawMarkedTaxiways(canvas, viewport, shapes, snapshot.TaxiwayMarks);
         DrawGraphOverlay(canvas, viewport, snapshot.GraphOverlay);
+        DrawProbe(canvas, viewport, snapshot.ProbeOverlay);
         foreach (AirportEditorShape shape in shapes)
         {
             if (AirportEditorHitTest.IsLine(shape.Kind))
@@ -578,6 +602,65 @@ public sealed class AirportEditorRenderer : IDisposable
             (float x, float y) = viewport.LatLonToScreen(marker.Position.Lat, marker.Position.Lon);
             DrawIssueMarker(canvas, x, y - IssueMarkerLift, marker.IsError);
         }
+    }
+
+    // Over the graph: the route as a lime polyline, or a faint red dotted line between the ends when none is found, then a
+    // white ring at each end (the end ring red when none is found).
+    private void DrawProbe(SKCanvas canvas, MapViewport viewport, AirportEditorProbeOverlay? probe)
+    {
+        if (probe is null)
+        {
+            return;
+        }
+
+        DrawProbeLine(canvas, viewport, probe);
+        if (probe.From is { } from)
+        {
+            DrawProbeRing(canvas, viewport, from, _probeRingPaint);
+        }
+
+        if (probe.To is { } to)
+        {
+            DrawProbeRing(canvas, viewport, to, probe.NotFound ? _probeNotFoundRingPaint : _probeRingPaint);
+        }
+    }
+
+    private void DrawProbeLine(SKCanvas canvas, MapViewport viewport, AirportEditorProbeOverlay probe)
+    {
+        if (probe.NotFound && (probe.From is { } from) && (probe.To is { } to))
+        {
+            (float x0, float y0) = viewport.LatLonToScreen(from.Lat, from.Lon);
+            (float x1, float y1) = viewport.LatLonToScreen(to.Lat, to.Lon);
+            canvas.DrawLine(x0, y0, x1, y1, _probeNotFoundLinePaint);
+            return;
+        }
+
+        if (probe.Route.Count < 2)
+        {
+            return;
+        }
+
+        using var path = new SKPath();
+        for (int i = 0; i < probe.Route.Count; i++)
+        {
+            (float x, float y) = viewport.LatLonToScreen(probe.Route[i].Lat, probe.Route[i].Lon);
+            if (i == 0)
+            {
+                path.MoveTo(x, y);
+            }
+            else
+            {
+                path.LineTo(x, y);
+            }
+        }
+
+        canvas.DrawPath(path, _probeRoutePaint);
+    }
+
+    private static void DrawProbeRing(SKCanvas canvas, MapViewport viewport, LatLon at, SKPaint paint)
+    {
+        (float x, float y) = viewport.LatLonToScreen(at.Lat, at.Lon);
+        canvas.DrawCircle(x, y, ProbeRingRadius, paint);
     }
 
     // Straight edges solid, ramp edges dashed, fillet arcs along their bezier.
@@ -850,6 +933,11 @@ public sealed class AirportEditorRenderer : IDisposable
         _graphErrorPaint.Dispose();
         _graphMarkerEdgePaint.Dispose();
         _graphMarkerInkPaint.Dispose();
+        _probeRoutePaint.Dispose();
+        _probeRingPaint.Dispose();
+        _probeNotFoundRingPaint.Dispose();
+        _probeNotFoundLinePaint.PathEffect?.Dispose();
+        _probeNotFoundLinePaint.Dispose();
     }
 
     private static SKPaint LinePaint(SKColor color, float width) =>

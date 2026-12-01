@@ -552,6 +552,8 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         _imageryCts = null;
         _validationCts?.Cancel();
         _validationCts = null;
+        _probeCts?.Cancel();
+        _probeCts = null;
     }
 
     partial void OnDocumentChanged(AirportMapDocument? value)
@@ -1232,10 +1234,12 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     // until the new one lands, so no reader sees a map without a layout.
     private void Publish(AirportEditorValidationTarget target, AirportEditorValidationOutcome outcome)
     {
+        AirportGroundLayout? probedLayout = _validation?.Layout;
         _validatedDocument = target.Document;
         _classifiedLayout = outcome.Validation.Layout;
         _classification = outcome.Classification;
         _validation = outcome.Validation;
+        ClearProbeUnlessLayout(probedLayout);
         RefreshIssues();
         OnPropertyChanged(nameof(ValidatedDocument));
         OnPropertyChanged(nameof(Validation));
@@ -1263,10 +1267,12 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     // nothing of an edit clears them.
     private void ClearValidation()
     {
+        AirportGroundLayout? probedLayout = _validation?.Layout;
         _validatedDocument = null;
         _classifiedLayout = null;
         _classification = null;
         _validation = null;
+        ClearProbeUnlessLayout(probedLayout);
         RefreshIssues();
         OnPropertyChanged(nameof(ValidatedDocument));
         OnPropertyChanged(nameof(Validation));
