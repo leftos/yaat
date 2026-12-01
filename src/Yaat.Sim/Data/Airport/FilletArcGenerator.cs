@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data.Airport.Fillet;
+using Yaat.Sim.Data.Airport.Pathfinding;
 
 namespace Yaat.Sim.Data.Airport;
 
@@ -287,14 +289,15 @@ public sealed class FilletArcGenerator : IFilletArcGenerator
         }
 
         PinRefusal? pinRefusal = report.PinRefusalOf(corner) ?? honoured.RejectedPins.GetValueOrDefault(corner);
-        FilletOverrideReport row = resolved.Row with { Warnings = IgnoredEditWarnings(resolved.Row.Override, pinRefusal) };
+        ForceRefusal? forceRefusal = honoured.RejectedForces.TryGetValue(corner, out ForceRefusal refusedForce) ? refusedForce : null;
+        FilletOverrideReport row = resolved.Row with { Warnings = IgnoredEditWarnings(resolved.Row.Override, pinRefusal, forceRefusal) };
         CornerFilletOverride edit = resolved.Row.Override.AsApplied();
         if (IsEditFree(edit))
         {
             return row with { Effect = FilletOverrideEffect.Applied };
         }
 
-        if (honoured.RejectedForces.TryGetValue(corner, out ForceRefusal refusal))
+        if (forceRefusal is { } refusal)
         {
             return Rejected(row, refusal);
         }
@@ -346,32 +349,94 @@ public sealed class FilletArcGenerator : IFilletArcGenerator
     }
 
     /// <summary>
-    /// The edits of <paramref name="edit"/> the pass ignores, and what a refused pin hit: those a suppress wins over; the
-    /// detail of <paramref name="pinRefusal"/>; or the radius when the pin is honoured (both tangents pinned, or one pinned
-    /// and mirrored onto the other arm).
+    /// The warnings an override row carries: the edits of <paramref name="edit"/> the pass ignores, what a refused pin hit,
+    /// and a requested radius under what any aircraft, or a jet, can steer.
     /// </summary>
-    private static IReadOnlyList<string> IgnoredEditWarnings(CornerFilletOverride edit, PinRefusal? pinRefusal)
+    private static List<string> IgnoredEditWarnings(CornerFilletOverride edit, PinRefusal? pinRefusal, ForceRefusal? forceRefusal)
     {
         if (edit.SuppressIgnoredEditsWarning() is { } suppressWins)
         {
             return [suppressWins];
         }
 
+        List<string> warnings = [];
+        if (PinIgnoredWarning(edit, pinRefusal) is { } pinWarning)
+        {
+            warnings.Add(pinWarning);
+        }
+
+        if (RadiusAdvisory(edit, forceRefusal) is { } radiusWarning)
+        {
+            warnings.Add(radiusWarning);
+        }
+
+        return warnings;
+    }
+
+    /// <summary>
+    /// The warning for the pinned tangents <paramref name="edit"/> asks for: what a refused pin hit, or the radius the
+    /// honoured pins ignore (both tangents pinned, or one pinned and mirrored onto the other arm).
+    /// </summary>
+    private static string? PinIgnoredWarning(CornerFilletOverride edit, PinRefusal? pinRefusal)
+    {
         if (pinRefusal is not null)
         {
-            return (pinRefusal.Detail is { } detail) ? [detail] : [];
+            return pinRefusal.Detail;
         }
 
         bool anyPinned = (edit.TangentAFt is not null) || (edit.TangentBFt is not null);
         if ((edit.RadiusFt is null) || (!anyPinned))
         {
-            return [];
+            return null;
         }
 
         return (edit.TangentAFt, edit.TangentBFt) is ({ }, { })
-            ? ["both tangents pinned: radiusFt ignored"]
-            : ["one tangent pinned and mirrored: radiusFt ignored"];
+            ? "both tangents pinned: radiusFt ignored"
+            : "one tangent pinned and mirrored: radiusFt ignored";
     }
+
+    /// <summary>
+    /// The advisory for a requested radius under the smallest category's or the jet category's main-gear turn radius, or
+    /// null when the entry asks for no radius, pins both tangents (which ignore it), or forces a corner whose rejection
+    /// already reports its arc too tight.
+    /// </summary>
+    private static string? RadiusAdvisory(CornerFilletOverride edit, ForceRefusal? forceRefusal)
+    {
+        if ((edit.RadiusFt is not { } radiusFt) || RadiusAdvisoryIsMoot(edit, forceRefusal))
+        {
+            return null;
+        }
+
+        return (radiusFt < GeometricAdmissibility.MinSteerableArcRadiusFt) ? UnsteerableRadiusWarning(radiusFt) : JetRadiusWarning(radiusFt);
+    }
+
+    /// <summary>True when the entry's radius reaches no arc the pass builds, or the refused force already names it.</summary>
+    private static bool RadiusAdvisoryIsMoot(CornerFilletOverride edit, ForceRefusal? forceRefusal) =>
+        ((edit.TangentAFt is not null) && (edit.TangentBFt is not null)) || (forceRefusal is { Reason: FilletSkipReason.Unsteerable });
+
+    /// <summary>
+    /// The advisory for a requested radius under the smallest category's main-gear turn radius, which no aircraft can steer
+    /// round: taxi routing skips the arc for every category.
+    /// </summary>
+    private static string UnsteerableRadiusWarning(double radiusFt) =>
+        $"RadiusFt {FormatRadiusFt(radiusFt)} ft is below {FormatRadiusFt(GeometricAdmissibility.MinSteerableArcRadiusFt)} ft, "
+        + "the smallest main-gear turn radius of any aircraft category; taxi routing skips this arc for every aircraft.";
+
+    /// <summary>
+    /// The advisory for a requested radius under the jet category's main-gear turn radius, or null when it reaches it: jets
+    /// taxi such a corner as a slow tight turn, and larger jets need more.
+    /// </summary>
+    private static string? JetRadiusWarning(double radiusFt)
+    {
+        double jetRadiusFt = CategoryPerformance.MainGearTurnRadiusFt(AircraftCategory.Jet);
+        return (radiusFt < jetRadiusFt)
+            ? $"RadiusFt {FormatRadiusFt(radiusFt)} ft is below the jet category's {FormatRadiusFt(jetRadiusFt)} ft main-gear turn radius; "
+                + "jets taxi this corner as a slow tight turn, and larger jets need more."
+            : null;
+    }
+
+    /// <summary>The radius as the advisory prints it: at most two decimals, invariant culture.</summary>
+    private static string FormatRadiusFt(double radiusFt) => radiusFt.ToString("0.##", CultureInfo.InvariantCulture);
 
     private static FilletOverrideReport Rejected(FilletOverrideReport row, ForceRefusal refusal) =>
         row with

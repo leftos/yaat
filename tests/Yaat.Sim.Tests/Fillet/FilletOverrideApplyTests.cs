@@ -59,6 +59,117 @@ public class FilletOverrideApplyTests
     }
 
     [Fact]
+    public void RadiusOverride_UnderTheSteerableMinimum_WarnsNothingCanSteerIt()
+    {
+        FilletOverrideReport row = RadiusOnFirstBuiltCorner(5.0);
+
+        string expected =
+            "RadiusFt 5 ft is below 10 ft, the smallest main-gear turn radius of any aircraft category; "
+            + "taxi routing skips this arc for every aircraft.";
+        Assert.Equal([expected], row.Warnings);
+    }
+
+    [Fact]
+    public void RadiusOverride_AtTheSteerableMinimum_WarnsJetsCannotFollowIt()
+    {
+        FilletOverrideReport row = RadiusOnFirstBuiltCorner(10.0);
+
+        string expected =
+            "RadiusFt 10 ft is below the jet category's 25 ft main-gear turn radius; "
+            + "jets taxi this corner as a slow tight turn, and larger jets need more.";
+        Assert.Equal([expected], row.Warnings);
+    }
+
+    [Fact]
+    public void RadiusOverride_AtTheJetRadius_WarnsNothing()
+    {
+        FilletOverrideReport row = RadiusOnFirstBuiltCorner(25.0);
+
+        Assert.Empty(row.Warnings);
+    }
+
+    [Fact]
+    public void RadiusOverride_Suppressed_WarnsOnlyTheSuppressSentence()
+    {
+        FilletOverrideReport row = OnlyOverride(SidecarFilletOverrides.Entries().First(e => e.Suppress) with { RadiusFt = 5.0 });
+
+        Assert.Equal(["suppress wins: radiusFt ignored"], row.Warnings);
+    }
+
+    [Fact]
+    public void RadiusOverride_BothArmsPinned_WarnsOnlyTheIgnoredSentence()
+    {
+        FilletOverrideReport row = OnlyOverride(BothPinned() with { RadiusFt = 5.0 });
+
+        Assert.Equal(["both tangents pinned: radiusFt ignored"], row.Warnings);
+    }
+
+    [Fact]
+    public void RadiusOverride_OneArmPinned_StillWarns()
+    {
+        FilletOverrideReport row = OnlyOverride(BothPinned() with { RadiusFt = 5.0, TangentBFt = null });
+
+        string expected =
+            "RadiusFt 5 ft is below 10 ft, the smallest main-gear turn radius of any aircraft category; "
+            + "taxi routing skips this arc for every aircraft.";
+        Assert.Contains(expected, row.Warnings);
+    }
+
+    [Fact]
+    public void RadiusOverride_FractionalRadius_FormatsTwoDecimals()
+    {
+        FilletOverrideReport row = RadiusOnFirstBuiltCorner(7.25);
+
+        string expected =
+            "RadiusFt 7.25 ft is below 10 ft, the smallest main-gear turn radius of any aircraft category; "
+            + "taxi routing skips this arc for every aircraft.";
+        Assert.Equal([expected], row.Warnings);
+    }
+
+    [Fact]
+    public void RadiusOverride_JustUnderTheMinimum_NeverPrintsTheThreshold()
+    {
+        FilletOverrideReport row = RadiusOnFirstBuiltCorner(9.996);
+
+        // .NET prints 9.996 as "10" under "0.##", so the sentence names a radius equal to the threshold it is under.
+        string expected =
+            "RadiusFt 10 ft is below 10 ft, the smallest main-gear turn radius of any aircraft category; "
+            + "taxi routing skips this arc for every aircraft.";
+        Assert.Equal([expected], row.Warnings);
+    }
+
+    [Fact]
+    public void ForcedRadiusOverride_RejectedUnsteerable_AddsNoRadiusWarning()
+    {
+        AirportGroundLayout pre = Committed("oak");
+        FilletCornerReport plain = StandardRow("oak", 16, "W1", "W2", FilletSkipReason.NearHairpin);
+        (_, FilletReport report) = Run(pre, FilletReportLayouts.OverrideFor(plain) with { Force = true, RadiusFt = 5.0 });
+
+        FilletOverrideReport row = Assert.Single(report.Overrides);
+        Assert.Equal(FilletOverrideEffect.Rejected, row.Effect);
+        Assert.Equal(FilletSkipReason.Unsteerable, row.RejectedReason);
+        Assert.DoesNotContain(row.Warnings, warning => warning.StartsWith("RadiusFt ", StringComparison.Ordinal));
+    }
+
+    /// <summary>The override row of a radius-only entry on the first corner the Standard pass builds on OAK.</summary>
+    private static FilletOverrideReport RadiusOnFirstBuiltCorner(double radiusFt)
+    {
+        FilletCornerReport built = Standard("oak").Corners.First(c => (c.TaxiwayA is not null) && (c.Outcome == FilletCornerOutcome.Built));
+        return OnlyOverride(FilletReportLayouts.OverrideFor(built) with { RadiusFt = radiusFt });
+    }
+
+    /// <summary>The single override row of the one-entry sidecar <paramref name="entry"/> run on the committed OAK layout.</summary>
+    private static FilletOverrideReport OnlyOverride(CornerFilletOverride entry)
+    {
+        (_, FilletReport report) = Run(Committed("oak"), entry);
+        return Assert.Single(report.Overrides);
+    }
+
+    /// <summary>The committed OAK sidecar entry that pins both tangents, which the parse applies with its pins honoured.</summary>
+    private static CornerFilletOverride BothPinned() =>
+        SidecarFilletOverrides.Entries().First(e => (e.TangentAFt is not null) && (e.TangentBFt is not null));
+
+    [Fact]
     public void Force_OakJunction16_WW1_Collinear_IsRejectedNoTurn() =>
         AssertForce(
             new ForcedPair("oak", 16, "W", "W1", FilletSkipReason.Collinear),
