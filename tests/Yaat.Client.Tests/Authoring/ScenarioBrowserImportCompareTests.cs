@@ -279,6 +279,31 @@ public sealed class ScenarioBrowserImportCompareTests : IDisposable
     }
 
     [Fact]
+    public async Task Apply_ABackupThatCannotBeWritten_ThrowsNotWritten_AndKeepsTheCopy()
+    {
+        _fx.AddCopy("L1", "Lima");
+        byte[] before = _fx.CopyBytes("L1");
+        Directory.CreateDirectory(Path.Combine(_fx.Store.RootDirectory, "_backups", Zoa));
+        File.WriteAllText(Path.Combine(_fx.Store.RootDirectory, "_backups", Zoa, "L1"), "a file where the folder goes");
+        _fx.Prompts.ImportFiles = [_fx.WriteImportFile("lima.json", ScenarioEditorFixture.ScenarioJson("L1", "Lima from the file"))];
+        _fx.Prompts.ImportAnswers.Enqueue(Compare);
+        _fx.Prompts.ImportAnswers.Enqueue(Skip);
+        Exception? thrown = null;
+        _fx.Prompts.Merge = async request =>
+        {
+            thrown = await Record.ExceptionAsync(() => request.Write(ScenarioEditorFixture.ScenarioJson("L1", "Merged")));
+            return null;
+        };
+        ScenarioBrowserViewModel browser = await Browser();
+
+        await Import(browser);
+
+        IOException ex = Assert.IsType<IOException>(thrown);
+        Assert.StartsWith("Not written: the backup of L1 failed: ", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(before, _fx.CopyBytes("L1"));
+    }
+
+    [Fact]
     public async Task CompareCancelled_WritesNothing_AsksAgain_SkipImportsNothing()
     {
         _fx.AddCopy("L1", "Lima");

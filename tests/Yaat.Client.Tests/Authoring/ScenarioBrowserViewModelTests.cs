@@ -43,7 +43,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
 
     public ScenarioBrowserViewModelTests()
     {
-        _store = new LocalScenarioStore(Path.Combine(_root, "store"));
+        _store = new LocalScenarioStore(Path.Combine(_root, "store"), new FixedClock(Now), backupsKept: null);
         _savedArtccId = _preferences.ArtccId;
         _savedLastArtcc = _preferences.ScenarioEditorLastArtcc;
     }
@@ -1204,6 +1204,23 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         Assert.Equal(2, _prompts.DeleteAsked.Count);
         Assert.Empty(vm.LocalRows);
         Assert.False(File.Exists(_store.GetWorkingCopyPath(Zoa, "L1")));
+    }
+
+    [Fact]
+    public async Task Delete_BackupCannotBeWritten_ShowsANoticeAndKeepsTheCopy()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
+        Select(vm, Assert.Single(vm.LocalRows));
+        Directory.CreateDirectory(Path.Combine(_store.RootDirectory, "_backups", Zoa));
+        File.WriteAllText(Path.Combine(_store.RootDirectory, "_backups", Zoa, "L1"), "a file where the folder goes");
+        _prompts.ConfirmDelete = true;
+
+        await _ui.Run(vm.DeleteCommand.ExecuteAsync(null));
+
+        Assert.Single(vm.Notices, n => n.StartsWith("Lima: Not written: the backup of L1 failed: ", StringComparison.Ordinal));
+        Assert.Single(vm.LocalRows);
+        Assert.True(File.Exists(_store.GetWorkingCopyPath(Zoa, "L1")));
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
@@ -19,12 +20,22 @@ internal static partial class StoreFiles
     private static readonly ILogger Log = SimLog.CreateLogger("StoreFiles");
 
     /// <summary>
-    /// Whether <paramref name="id"/> is a valid scenario or ARTCC id: letters, digits, '_' and '-' only, and not a
-    /// Windows reserved device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9, any case).
+    /// Whether <paramref name="id"/> is a valid scenario or profile id: letters, digits, '_' and '-' only, and not a
+    /// Windows reserved device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9, any case). An ARTCC folder id is stricter; see
+    /// <see cref="IsValidArtccId"/>.
     /// </summary>
     /// <param name="id">The id to check.</param>
-    /// <returns>True when the id can name a file or folder of the store.</returns>
-    internal static bool IsValidId(string? id) => (id is not null) && IdPattern().IsMatch(id) && !ReservedNamePattern().IsMatch(id);
+    /// <returns>True when the id can name a file of the store.</returns>
+    internal static bool IsValidId([NotNullWhen(true)] string? id) =>
+        (id is not null) && IdPattern().IsMatch(id) && !ReservedNamePattern().IsMatch(id);
+
+    /// <summary>
+    /// Whether <paramref name="id"/> is a valid ARTCC id: a valid id that does not start with '_', because the store keeps
+    /// its own folders, such as <c>_backups</c>, beside the ARTCC folders.
+    /// </summary>
+    /// <param name="id">The id to check.</param>
+    /// <returns>True when the id can name an ARTCC folder of the store.</returns>
+    internal static bool IsValidArtccId(string? id) => (IsValidId(id)) && (id[0] != '_');
 
     /// <summary>
     /// Writes <paramref name="text"/> to <paramref name="path"/> as UTF-8 without a byte order mark: first to
@@ -53,6 +64,41 @@ internal static partial class StoreFiles
         try
         {
             File.WriteAllText(tmpPath, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            ReplaceWithRetry(tmpPath, path);
+        }
+        finally
+        {
+            DeleteTemp(tmpPath);
+        }
+    }
+
+    /// <summary>
+    /// Copies <paramref name="source"/> over <paramref name="path"/> byte for byte: first to <c>{path}.{guid}.tmp</c>
+    /// beside it, then moved over the target, so no reader sees a half-written file.
+    /// </summary>
+    /// <remarks>
+    /// A reader sees the old file or the new one. The replacing move is retried with a growing wait (about 0.7 s in all)
+    /// while a scan or another process holds the target open, and the temp file is deleted whatever happens.
+    /// </remarks>
+    /// <param name="source">The file to copy; it is never modified.</param>
+    /// <param name="path">The file to create or replace; its folder is created when it is missing.</param>
+    /// <exception cref="IOException">The target stayed locked through every attempt, or the copy could not be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The target or its folder cannot be written.</exception>
+    internal static void CopyAtomically(string source, string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(source);
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (!string.IsNullOrEmpty(folder))
+        {
+            Directory.CreateDirectory(folder);
+        }
+
+        string tmpPath = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.Copy(source, tmpPath, overwrite: false);
+            File.SetAttributes(tmpPath, FileAttributes.Normal);
             ReplaceWithRetry(tmpPath, path);
         }
         finally

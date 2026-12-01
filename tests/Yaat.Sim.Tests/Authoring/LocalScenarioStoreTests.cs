@@ -513,6 +513,17 @@ public class LocalScenarioStoreTests
     public void IsValidId_AcceptsNamesThatOnlyLookReserved(string id) => Assert.True(LocalScenarioStore.IsValidId(id));
 
     [Fact]
+    public void Load_BackupsFolderName_IsRefusedAsAnArtcc() =>
+        InRoot(
+            (_, store) =>
+            {
+                ArgumentException ex = Assert.Throws<ArgumentException>(() => store.Load("_backups"));
+
+                Assert.Equal("artccId", ex.ParamName);
+            }
+        );
+
+    [Fact]
     public void Load_UnindexedMirrorHoldingAnotherScenario_IsReported_NotListed_NotAdded() =>
         InRoot(
             (root, store) =>

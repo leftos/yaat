@@ -110,7 +110,7 @@ A text field commits like the General tab's, as one undo step "Edit <field>"; a 
 
 **Ctrl+S saves, and it commits the field being typed first** (on either tab). Closing the window commits that field too, then asks Save, Discard or Cancel when the copy has unsaved edits. An application or OS shutdown closes the window without asking and logs a warning, dropping the unsaved edits. The layout fits the window's 1100 x 700 default.
 
-**Working-copy backups are a store rule, set in Settings › Session › Scenario Editor.** `LocalScenarioStore` keeps the old text of a working copy as a timestamped file under `_backups/{ARTCC}/{id}/` before a save, a keep-id import over a copy, a merge or a delete replaces it, skips one when the newest backup already holds that text, and throws `IOException` with nothing written when the backup cannot be written. The count kept per scenario is the `scenarioBackupsKept` preference (0 to 100, default 10, 0 off), read through the `backupsKept` function `ScenarioBrowserServices.ForApp` hands the store, so a change applies at the next write.
+**Working-copy backups are a store rule, set in Settings › Session › Scenario Editor.** `LocalScenarioStore` keeps the old text of a working copy as a timestamped file under `_backups/{ARTCC}/{id}/` before a save, a keep-id import over a copy, a merge or a delete replaces it, skips one when the newest backup already holds the same bytes, and throws `IOException` with nothing written when the backup cannot be written. The count kept per scenario is the `scenarioBackupsKept` preference (0 to 100, default 10, 0 off), read through the `backupsKept` function `ScenarioBrowserServices.ForApp` hands the store, so a change applies at the next write.
 
 ## Tools menu: Airport Editor
 

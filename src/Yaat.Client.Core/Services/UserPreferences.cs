@@ -126,8 +126,8 @@ public sealed partial class UserPreferences
     /// <returns>A read-only instance holding the defaults of a fresh preferences file.</returns>
     public static UserPreferences CreateDefaults() => new(new SavedPrefs());
 
-    private const int ScenarioBackupsKeptDefault = 10;
-    private const int ScenarioBackupsKeptMax = 100;
+    private const int ScenarioBackupsKeptDefault = LocalScenarioStore.DefaultBackupsKept;
+    private const int ScenarioBackupsKeptMax = LocalScenarioStore.MaxBackupsKept;
 
     /// <summary>
     /// Version of the preferences file this build writes. It gates one-time preference migrations: a file below it is

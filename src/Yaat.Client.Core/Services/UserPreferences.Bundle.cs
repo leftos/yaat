@@ -60,7 +60,7 @@ public sealed partial class UserPreferences
         ("autoArrivalSpacingOnOccupiedRunwayTwr", Flag),
         ("raiseWindowsTogether", Flag),
         // Scenario Editor
-        ("scenarioBackupsKept", IntRange(0, 100)),
+        ("scenarioBackupsKept", IntRange(0, LocalScenarioStore.MaxBackupsKept)),
         ("scenarioMetricsIntervalMinutes", IntRange(ScenarioMetrics.MinimumIntervalMinutes, ScenarioMetrics.MaximumIntervalMinutes)),
         // Radar display
         ("flashNoLandingClearance", Flag),

@@ -163,6 +163,33 @@ public class ScenarioDownloadTests
         );
 
     [Fact]
+    public async Task Download_BackupsFolderName_IsRefusedAsAnArtcc_AndNeverCallsTheClient()
+    {
+        var handler = new FakeHandler { Responder = _ => Task.FromResult(Ok(Summaries(IdA))) };
+        using var client = new VnasTrainingClient(new HttpClient(handler));
+        string root = TrainingFixtures.NewRoot();
+        try
+        {
+            var downloader = new ScenarioDownloader(client, new LocalScenarioStore(root));
+
+            DownloadReport report = await downloader.DownloadArtccAsync("_backups", progress: null, CancellationToken.None);
+
+            Assert.True(report.Offline);
+            Assert.Equal("_backups", report.ArtccId);
+            Assert.NotNull(report.ListFailure);
+            Assert.Contains("'_backups'", report.ListFailure, StringComparison.Ordinal);
+            Assert.Contains("may not start with '_'", report.ListFailure, StringComparison.Ordinal);
+            Assert.Empty(report.Downloaded);
+            Assert.Empty(handler.Requests);
+            Assert.False(Directory.Exists(root));
+        }
+        finally
+        {
+            TrainingFixtures.DeleteDir(root);
+        }
+    }
+
+    [Fact]
     public async Task BulkDownload_Twice_EachIdLandsInTheListOfWhatChanged()
     {
         string idC = IdA + "-C";

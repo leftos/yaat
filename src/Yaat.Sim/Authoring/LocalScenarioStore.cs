@@ -31,8 +31,12 @@ public sealed partial class LocalScenarioStore
     private const string BaseSuffix = ".base";
     private const string BackupsFolder = "_backups";
     private const string BackupStampFormat = "yyyyMMdd-HHmmss-fff";
-    private const int DefaultBackupsKept = 10;
-    private const int MaxBackupsKept = 100;
+
+    /// <summary>The backups kept per scenario when no count is set.</summary>
+    public const int DefaultBackupsKept = 10;
+
+    /// <summary>The most backups a store keeps per scenario.</summary>
+    public const int MaxBackupsKept = 100;
 
     private static readonly ILogger Log = SimLog.CreateLogger<LocalScenarioStore>();
 
@@ -94,11 +98,12 @@ public sealed partial class LocalScenarioStore
     public string RootDirectory { get; }
 
     /// <summary>
-    /// Whether <paramref name="id"/> is a valid scenario or ARTCC id: letters, digits, '_' and '-' only, and not a
-    /// Windows reserved device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9, any case).
+    /// Whether <paramref name="id"/> is a valid scenario or profile id: letters, digits, '_' and '-' only, and not a
+    /// Windows reserved device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9, any case). An ARTCC folder id is a valid id
+    /// that does not start with '_'.
     /// </summary>
     /// <param name="id">The id to check.</param>
-    /// <returns>True when the id can name a file or folder of the store.</returns>
+    /// <returns>True when the id can name a file of the store.</returns>
     public static bool IsValidId(string? id) => StoreFiles.IsValidId(id);
 
     /// <summary>The full path of a scenario's server mirror file, whether or not it exists.</summary>
@@ -878,15 +883,15 @@ public sealed partial class LocalScenarioStore
         string folder = Path.Combine(RootDirectory, BackupsFolder, Path.GetFileName(dir), id);
         try
         {
-            string text = File.ReadAllText(path);
+            byte[] bytes = File.ReadAllBytes(path);
             List<string> backups = ListBackups(folder);
-            if ((backups.Count > 0) && string.Equals(File.ReadAllText(backups[^1]), text, StringComparison.Ordinal))
+            if ((backups.Count > 0) && bytes.AsSpan().SequenceEqual(File.ReadAllBytes(backups[^1])))
             {
                 return;
             }
 
             string backup = FreeBackupPath(folder, backups);
-            StoreFiles.WriteAtomically(backup, text);
+            StoreFiles.CopyAtomically(path, backup);
             backups.Add(backup);
             PruneBackups(backups, kept);
         }
@@ -896,10 +901,11 @@ public sealed partial class LocalScenarioStore
         }
     }
 
-    // A scenario's backups, oldest first: their names are UTC stamps, which sort in time order.
+    // A scenario's backups, oldest first: their names are UTC stamps, which sort in time order. A file in the folder that
+    // is not a stamp is never listed, counted, compared as the newest, or pruned.
     private static List<string> ListBackups(string folder) =>
         Directory.Exists(folder)
-            ? [.. Directory.EnumerateFiles(folder, "*.json").Where(p => p.EndsWith(".json", StringComparison.Ordinal)).Order(StringComparer.Ordinal)]
+            ? [.. Directory.EnumerateFiles(folder, "*.json").Where(p => StampOf(p) is not null).Order(StringComparer.Ordinal)]
             : [];
 
     // The count of backups to keep per scenario, read from the caller's setting before the root lock is taken, so no
@@ -1059,9 +1065,12 @@ public sealed partial class LocalScenarioStore
 
     private string ArtccDirectory(string artccId)
     {
-        if (!StoreFiles.IsValidId(artccId))
+        if (!StoreFiles.IsValidArtccId(artccId))
         {
-            throw new ArgumentException($"'{artccId}' is not a valid ARTCC id (letters, digits, '_' and '-' only).", nameof(artccId));
+            throw new ArgumentException(
+                $"'{artccId}' is not a valid ARTCC id (letters, digits, '_' and '-' only, and it may not start with '_').",
+                nameof(artccId)
+            );
         }
 
         return Path.Combine(RootDirectory, artccId);

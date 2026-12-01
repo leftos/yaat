@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text;
 using Xunit;
 using Yaat.Sim.Authoring;
 
@@ -42,6 +43,10 @@ public class LocalScenarioStoreBackupTests
         Directory.Exists(BackupDir(root, id)) ? [.. Directory.GetFiles(BackupDir(root, id)).Order(StringComparer.Ordinal)] : [];
 
     private static string[] BackupTexts(string root, string id) => [.. Backups(root, id).Select(File.ReadAllText)];
+
+    // The backups proper, without the foreign files a test places in the folder.
+    private static string[] RealBackups(string root, string id) =>
+        [.. Backups(root, id).Where(p => Path.GetFileName(p) is not ("keep.json" or "0-notes.json"))];
 
     private static string Local(int version) => TrainingFixtures.SuffixName(TrainingFixtures.WithId(IdB, LocalId), $" v{version}");
 
@@ -434,6 +439,49 @@ public class LocalScenarioStoreBackupTests
                 Assert.False(listing.IndexRebuilt);
                 Assert.Empty(listing.Problems);
                 Assert.Empty(listing.WorkingCopies);
+            }
+        );
+
+    [Fact]
+    public void ForeignFileInTheFolder_IsNotCompared_ListedOrPruned() =>
+        InRoot(
+            2,
+            (root, store, clock, _) =>
+            {
+                store.SaveWorkingCopy(Zoa, LocalId, Local(0));
+                string folder = BackupDir(root, LocalId);
+                Directory.CreateDirectory(folder);
+                string keep = Path.Combine(folder, "keep.json");
+                string early = Path.Combine(folder, "0-notes.json");
+                File.WriteAllText(keep, Local(1));
+                File.WriteAllText(early, "notes");
+                clock.Advance(TimeSpan.FromSeconds(1));
+
+                // The working copy now holds keep.json's text: were it the newest backup, no backup would be written.
+                SaveVersions(store, clock, LocalId, 1, 4);
+
+                Assert.True(File.Exists(keep));
+                Assert.True(File.Exists(early));
+                Assert.Equal(2, RealBackups(root, LocalId).Length);
+                Assert.Equal([Local(2), Local(3)], RealBackups(root, LocalId).Select(File.ReadAllText));
+            }
+        );
+
+    [Fact]
+    public void Save_OverACopyWithABom_BacksItUpByteForByte() =>
+        InRoot(
+            10,
+            (root, store, clock, _) =>
+            {
+                store.SaveWorkingCopy(Zoa, LocalId, Local(1));
+                byte[] withBom = [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(Local(2))];
+                File.WriteAllBytes(TrainingFixtures.LocalPath(root, LocalId), withBom);
+                clock.Advance(TimeSpan.FromSeconds(1));
+
+                store.SaveWorkingCopy(Zoa, LocalId, Local(3));
+
+                string backup = Assert.Single(Backups(root, LocalId));
+                Assert.Equal(withBom, File.ReadAllBytes(backup));
             }
         );
 

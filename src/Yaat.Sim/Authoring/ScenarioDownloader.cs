@@ -28,9 +28,12 @@ public sealed class ScenarioDownloader(VnasTrainingClient client, LocalScenarioS
     /// <returns>What landed, what was unchanged, changed or gone, and every failure.</returns>
     public async Task<DownloadReport> DownloadArtccAsync(string artccId, IProgress<DownloadProgress>? progress, CancellationToken ct)
     {
-        if (!StoreFiles.IsValidId(artccId))
+        if (!StoreFiles.IsValidArtccId(artccId))
         {
-            return DownloadReport.ListFailed(artccId ?? "", "invalid ARTCC id");
+            return DownloadReport.ListFailed(
+                artccId ?? "",
+                $"invalid ARTCC id '{artccId}' (letters, digits, '_' and '-' only, and it may not start with '_')"
+            );
         }
 
         VnasFetchResult<IReadOnlyList<TrainingScenarioSummary>> list = await _client.GetScenarioSummariesAsync(artccId, ct).ConfigureAwait(false);

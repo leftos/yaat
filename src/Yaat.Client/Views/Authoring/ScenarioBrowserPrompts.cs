@@ -52,7 +52,8 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
         ButtonResult result = await MessageBoxPresenter.ShowStandardAsync(
             owner,
             "Delete working copy",
-            $"Delete the working copy \"{row.Name}\"? This cannot be undone.",
+            $"Delete the working copy \"{row.Name}\"? Its text is kept as a backup unless backups are off in Settings; "
+                + "its server link and merge base are deleted.",
             ButtonEnum.YesNo
         );
         return result == ButtonResult.Yes;
