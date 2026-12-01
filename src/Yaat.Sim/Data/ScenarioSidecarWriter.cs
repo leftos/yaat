@@ -10,7 +10,7 @@ using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Data;
 
-/// <summary>What <see cref="ScenarioSidecarWriter.Write"/> did.</summary>
+/// <summary>What a scenario sidecar write, resolve or single-file read found.</summary>
 public enum ScenarioSidecarWriteStatus
 {
     /// <summary>The sidecar file was written.</summary>
@@ -22,7 +22,11 @@ public enum ScenarioSidecarWriteStatus
     /// <summary>The scenario's ARTCC or id is blank; nothing was written.</summary>
     UnknownScenario,
 
-    /// <summary>The file already holds the content, or there is no file and nothing to write; nothing was written.</summary>
+    /// <summary>
+    /// The file already holds the content, or there is no file and nothing to write; nothing was written. For
+    /// <see cref="ScenarioSidecarWriter.Resolve"/> and <see cref="ScenarioSidecarLoader.ReadOne"/>: the path resolved (and the
+    /// file, if any, was read).
+    /// </summary>
     Unchanged,
 
     /// <summary>The existing file does not parse, or spells an owned key in another case; it was left untouched.</summary>
@@ -30,17 +34,41 @@ public enum ScenarioSidecarWriteStatus
 
     /// <summary>Reading or writing the file failed.</summary>
     Failed,
+
+    /// <summary>The sidecar changed on disk since the caller read it; it was left untouched.</summary>
+    ChangedOnDisk,
 }
 
 /// <summary>The outcome of a scenario sidecar write.</summary>
 /// <param name="Status">What the write did.</param>
 /// <param name="FilePath">The sidecar file, or null when the refusal came before one was chosen.</param>
 /// <param name="Message">What to tell the user; empty when there is nothing to say.</param>
-public sealed record ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus Status, string? FilePath, string Message)
+/// <param name="Stamp">
+/// The file's stamp after the call (<see cref="ScenarioFileStamp"/>): the written text's, else the file's as it is, or
+/// <see cref="ScenarioFileStamp.Absent"/> when there is no file. Absent is also given when the file on a
+/// <see cref="ScenarioSidecarWriteStatus.Failed"/> or <see cref="ScenarioSidecarWriteStatus.ChangedOnDisk"/> result could
+/// not be read.
+/// </param>
+public sealed record ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus Status, string? FilePath, string Message, string Stamp)
 {
     /// <summary>Gets whether the file was written.</summary>
     public bool Written => Status == ScenarioSidecarWriteStatus.Written;
 }
+
+/// <summary>The scenario whose sidecar is read or written, in a YAAT source checkout.</summary>
+/// <param name="CheckoutFolder">The YAAT source checkout's root.</param>
+/// <param name="ArtccId">The scenario's ARTCC.</param>
+/// <param name="ScenarioId">The scenario's id, the sidecar's file name without its extension.</param>
+public sealed record ScenarioSidecarTarget(string? CheckoutFolder, string? ArtccId, string? ScenarioId);
+
+/// <summary>Where a scenario's sidecar is, or why it has no place.</summary>
+/// <param name="Status">
+/// <see cref="ScenarioSidecarWriteStatus.Unchanged"/> when the path was resolved; else
+/// <see cref="ScenarioSidecarWriteStatus.NotACheckout"/>, <see cref="ScenarioSidecarWriteStatus.UnknownScenario"/> or
+/// <see cref="ScenarioSidecarWriteStatus.Failed"/>.
+/// </param>
+/// <param name="Path">The sidecar file, existing or not; null when it could not be resolved.</param>
+public sealed record ScenarioSidecarResolve(ScenarioSidecarWriteStatus Status, string? Path);
 
 /// <summary>
 /// Writes a scenario's sidecar (<c>ARTCCs/{ARTCC}/Scenarios/{scenarioId}.json</c>) in a YAAT source checkout. It owns the
@@ -84,50 +112,91 @@ public static class ScenarioSidecarWriter
     };
 
     /// <summary>Writes <paramref name="content"/> into the scenario's sidecar in the checkout.</summary>
-    /// <param name="checkoutFolder">The YAAT source checkout's root.</param>
-    /// <param name="artccId">The scenario's ARTCC.</param>
-    /// <param name="scenarioId">The scenario's id, the sidecar's file name without its extension.</param>
+    /// <param name="target">The checkout and the scenario whose sidecar is written.</param>
     /// <param name="content">
     /// The parts to write; a null part keeps the file's key for it exactly as it is, present or absent. Its
     /// <see cref="ScenarioSidecar.SourcePath"/> is ignored.
     /// </param>
     /// <param name="removeKeys">The owned keys to remove from the file (such as <c>activeRunways</c>); their parts must be null.</param>
-    /// <returns>The outcome; nothing is written unless it is <see cref="ScenarioSidecarWriteStatus.Written"/>.</returns>
+    /// <param name="expectedStamp">
+    /// The file's stamp when the caller last read or wrote it (<see cref="ScenarioFileStamp"/>), or
+    /// <see cref="ScenarioFileStamp.Absent"/> when there was no file; a file that no longer has it is refused as
+    /// <see cref="ScenarioSidecarWriteStatus.ChangedOnDisk"/> before anything is written.
+    /// </param>
+    /// <returns>
+    /// The outcome with the file's stamp after the call; nothing is written unless it is
+    /// <see cref="ScenarioSidecarWriteStatus.Written"/>.
+    /// </returns>
     /// <exception cref="ArgumentException">
     /// <paramref name="removeKeys"/> names a key the writer does not own, or one whose part <paramref name="content"/> sets.
     /// </exception>
     public static ScenarioSidecarWriteResult Write(
-        string? checkoutFolder,
-        string? artccId,
-        string? scenarioId,
+        ScenarioSidecarTarget target,
         ScenarioSidecar content,
-        IReadOnlyCollection<string> removeKeys
+        IReadOnlyCollection<string> removeKeys,
+        string expectedStamp
     )
     {
+        ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(removeKeys);
+        ArgumentNullException.ThrowIfNull(expectedStamp);
         CheckRemovals(content, removeKeys);
-        string? root = checkoutFolder?.Trim();
-        if ((YaatCheckout.Validate(root).ArtccsFolder is not { } artccs) || (root is null))
+        (ScenarioSidecarResolve resolved, string message, string relative) = ResolveIn(target);
+        if (resolved.Path is not { } path)
         {
-            return new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.NotACheckout, null, NotACheckoutMessage);
+            return new ScenarioSidecarWriteResult(resolved.Status, null, message, ScenarioFileStamp.Absent);
         }
 
-        if (!IsPlainName(artccId) || !IsPlainName(scenarioId))
-        {
-            return new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.UnknownScenario, null, UnknownScenarioMessage);
-        }
-
-        string? path = null;
         try
         {
-            path = TargetPath(artccs, artccId, scenarioId);
-            string relative = Path.GetRelativePath(root, path).Replace('\\', '/');
-            return File.Exists(path) ? EditExisting(path, relative, content, removeKeys) : CreateNew(path, content);
+            return File.Exists(path)
+                ? EditExisting(path, relative, content, removeKeys, expectedStamp)
+                : CreateNew(path, relative, content, expectedStamp);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Failure(path ?? root, ex);
+            return Failure(path, ex);
+        }
+    }
+
+    /// <summary>
+    /// Resolves where a scenario's sidecar is, the path <see cref="Write"/> writes: the existing file in the ARTCC's
+    /// Scenarios folder whose name is the scenario's id (matched as the loader matches it), else the new file's path.
+    /// </summary>
+    /// <param name="target">The checkout and the scenario.</param>
+    /// <returns>The path with <see cref="ScenarioSidecarWriteStatus.Unchanged"/>, or the refusal with no path.</returns>
+    public static ScenarioSidecarResolve Resolve(ScenarioSidecarTarget target) => ResolveIn(target).Resolved;
+
+    // The resolve, with the refusal's message and the path relative to the validated checkout root ("" with no path).
+    private static (ScenarioSidecarResolve Resolved, string Message, string Relative) ResolveIn(ScenarioSidecarTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        string? root = target.CheckoutFolder?.Trim();
+        if ((YaatCheckout.Validate(root).ArtccsFolder is not { } artccs) || (root is null))
+        {
+            return (new ScenarioSidecarResolve(ScenarioSidecarWriteStatus.NotACheckout, null), NotACheckoutMessage, "");
+        }
+
+        if (!IsPlainName(target.ArtccId) || !IsPlainName(target.ScenarioId))
+        {
+            return (new ScenarioSidecarResolve(ScenarioSidecarWriteStatus.UnknownScenario, null), UnknownScenarioMessage, "");
+        }
+
+        try
+        {
+            string path = TargetPath(artccs, target.ArtccId, target.ScenarioId);
+            string relative = Path.GetRelativePath(root, path).Replace('\\', '/');
+            return (new ScenarioSidecarResolve(ScenarioSidecarWriteStatus.Unchanged, path), "", relative);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (Log.IsEnabled(LogLevel.Warning))
+            {
+                Log.LogWarning(ex, "Resolving the scenario sidecar under {Root} failed", root);
+            }
+
+            return (new ScenarioSidecarResolve(ScenarioSidecarWriteStatus.Failed, null), $"Writing {root} failed: {ex.Message}", "");
         }
     }
 
@@ -149,16 +218,28 @@ public static class ScenarioSidecarWriter
         return existing ?? Path.Combine(scenarios, scenarioId.Trim() + ".json");
     }
 
-    private static ScenarioSidecarWriteResult CreateNew(string path, ScenarioSidecar content)
+    // A new file is created only where none exists: one that appeared since the caller looked is not overwritten.
+    internal static ScenarioSidecarWriteResult CreateNew(string path, string relative, ScenarioSidecar content, string expectedStamp)
     {
+        if (expectedStamp != ScenarioFileStamp.Absent)
+        {
+            return ChangedOnDisk(path, relative, ScenarioFileStamp.Absent);
+        }
+
         List<string> entries = [.. Values(content, "\n").Where(v => v.Value is not null).Select(v => $"  \"{v.Key}\": {v.Value}")];
         if (entries.Count == 0)
         {
-            return new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.Unchanged, path, "");
+            return new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.Unchanged, path, "", ScenarioFileStamp.Absent);
         }
 
-        return Save(path, "{\n" + string.Join(",\n", entries) + "\n}\n");
+        string text = "{\n" + string.Join(",\n", entries) + "\n}\n";
+        return StoreFiles.TryCreateAtomically(path, text)
+            ? new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.Written, path, "", ScenarioFileStamp.Of(text))
+            : ChangedOnDisk(path, relative, StampOrAbsent(path));
     }
+
+    private static ScenarioSidecarWriteResult ChangedOnDisk(string path, string relative, string stamp) =>
+        new(ScenarioSidecarWriteStatus.ChangedOnDisk, path, $"{relative} changed on disk since it was read; it was left untouched.", stamp);
 
     // A removal must name an owned key whose part the content leaves null.
     private static void CheckRemovals(ScenarioSidecar content, IReadOnlyCollection<string> removeKeys)
@@ -199,10 +280,17 @@ public static class ScenarioSidecarWriter
         string path,
         string relative,
         ScenarioSidecar content,
-        IReadOnlyCollection<string> removeKeys
+        IReadOnlyCollection<string> removeKeys,
+        string expectedStamp
     )
     {
         string text = File.ReadAllText(path);
+        string stamp = ScenarioFileStamp.Of(text);
+        if (stamp != expectedStamp)
+        {
+            return ChangedOnDisk(path, relative, stamp);
+        }
+
         SidecarJsonText parsed;
         try
         {
@@ -211,13 +299,13 @@ public static class ScenarioSidecarWriter
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException)
         {
             string unreadable = $"{relative} is not valid JSON ({ex.Message}); it was left untouched.";
-            return new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.UnreadableSidecar, path, unreadable);
+            return new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.UnreadableSidecar, path, unreadable, stamp);
         }
 
         if (MisspelledOwnedKey(parsed) is { } misspelled)
         {
             string refused = $"{relative} spells {misspelled.Key} where the editor writes {misspelled.Owned}; it was left untouched.";
-            return new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.UnreadableSidecar, path, refused);
+            return new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.UnreadableSidecar, path, refused, stamp);
         }
 
         List<(string Key, string? Value)> values =
@@ -226,7 +314,7 @@ public static class ScenarioSidecarWriter
             .. removeKeys.Distinct(StringComparer.Ordinal).Select(key => (key, (string?)null)),
         ];
         string updated = parsed.WithValues(values);
-        return updated == text ? new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.Unchanged, path, "") : Save(path, updated);
+        return updated == text ? new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.Unchanged, path, "", stamp) : Save(path, updated);
     }
 
     // A top-level key equal to an owned key but for its case: the loader would read it, and a write would add the owned twin.
@@ -270,7 +358,7 @@ public static class ScenarioSidecarWriter
             return Failure(path, ex);
         }
 
-        return new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.Written, path, "");
+        return new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.Written, path, "", ScenarioFileStamp.Of(text));
     }
 
     private static ScenarioSidecarWriteResult Failure(string? path, Exception ex)
@@ -280,6 +368,24 @@ public static class ScenarioSidecarWriter
             Log.LogWarning(ex, "Writing the scenario sidecar {Path} failed", path);
         }
 
-        return new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.Failed, path, $"Writing {path} failed: {ex.Message}");
+        return new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.Failed, path, $"Writing {path} failed: {ex.Message}", StampOrAbsent(path));
+    }
+
+    // The file's stamp, or Absent when there is none or it cannot be read: a failure must not throw from its report.
+    private static string StampOrAbsent(string? path)
+    {
+        try
+        {
+            return string.IsNullOrEmpty(path) ? ScenarioFileStamp.Absent : ScenarioFileStamp.OfFile(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (Log.IsEnabled(LogLevel.Warning))
+            {
+                Log.LogWarning(ex, "Reading the scenario sidecar {Path} for its stamp failed", path);
+            }
+
+            return ScenarioFileStamp.Absent;
+        }
     }
 }

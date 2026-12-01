@@ -135,6 +135,28 @@ public sealed class ScenarioSidecarLoadResult
     internal static string NormalizeArtcc(string artccId) => artccId.Trim().ToUpperInvariant();
 }
 
+/// <summary>One scenario's sidecar read from its file in a YAAT source checkout, with the file's stamp.</summary>
+/// <param name="Status">
+/// Why there is no path (<see cref="ScenarioSidecarWriteStatus.NotACheckout"/>, <see cref="ScenarioSidecarWriteStatus.UnknownScenario"/>
+/// or <see cref="ScenarioSidecarWriteStatus.Failed"/>), a file that could not be read
+/// (<see cref="ScenarioSidecarWriteStatus.Failed"/>) or parsed (<see cref="ScenarioSidecarWriteStatus.UnreadableSidecar"/>),
+/// else <see cref="ScenarioSidecarWriteStatus.Unchanged"/>.
+/// </param>
+/// <param name="Path">The sidecar file <see cref="ScenarioSidecarWriter"/> writes, existing or not; null when it has no place.</param>
+/// <param name="Sidecar">The sidecar read, or null when there is no file or it did not parse.</param>
+/// <param name="Stamp">
+/// The file's stamp (<see cref="ScenarioFileStamp"/>), <see cref="ScenarioFileStamp.Absent"/> when there is no file. Absent
+/// is also given when the file on a <see cref="ScenarioSidecarWriteStatus.Failed"/> result could not be read.
+/// </param>
+/// <param name="Warnings">What in the file could not be read, as <see cref="ScenarioSidecarLoader.LoadAll"/> reports it.</param>
+public sealed record ScenarioSidecarFileRead(
+    ScenarioSidecarWriteStatus Status,
+    string? Path,
+    ScenarioSidecar? Sidecar,
+    string Stamp,
+    IReadOnlyList<string> Warnings
+);
+
 /// <summary>
 /// Scans <c>{artccsBaseDir}/{ARTCC}/Scenarios/*.json</c> across every ARTCC subdirectory and loads each scenario's
 /// sidecar. The file name without its extension is the scenario id, matched the way the rest of the app matches one
@@ -173,32 +195,101 @@ public static class ScenarioSidecarLoader
         return result;
     }
 
+    /// <summary>
+    /// Reads one scenario's sidecar from the file <see cref="ScenarioSidecarWriter"/> writes for it, as
+    /// <see cref="LoadAll"/> reads each file, with the stamp of the text it read.
+    /// </summary>
+    /// <param name="target">The checkout and the scenario.</param>
+    /// <returns>The read; never throws for a missing, unreadable or unparsable file.</returns>
+    public static ScenarioSidecarFileRead ReadOne(ScenarioSidecarTarget target)
+    {
+        ScenarioSidecarResolve resolved = ScenarioSidecarWriter.Resolve(target);
+        if (resolved.Path is not { } path)
+        {
+            return new ScenarioSidecarFileRead(resolved.Status, null, null, ScenarioFileStamp.Absent, []);
+        }
+
+        if (!File.Exists(path))
+        {
+            return new ScenarioSidecarFileRead(ScenarioSidecarWriteStatus.Unchanged, path, null, ScenarioFileStamp.Absent, []);
+        }
+
+        string text;
+        try
+        {
+            text = File.ReadAllText(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new ScenarioSidecarFileRead(ScenarioSidecarWriteStatus.Failed, path, null, ScenarioFileStamp.Absent, [ReadFailure(path, ex)]);
+        }
+
+        var warnings = new List<string>();
+        ScenarioSidecar? sidecar = ReadFile(path, text, warnings);
+        ScenarioSidecarWriteStatus status = sidecar is null ? ScenarioSidecarWriteStatus.UnreadableSidecar : ScenarioSidecarWriteStatus.Unchanged;
+        return new ScenarioSidecarFileRead(status, path, sidecar, ScenarioFileStamp.Of(text), warnings);
+    }
+
     private static void LoadFile(string filePath, string artccId, ScenarioSidecarLoadResult result)
+    {
+        var warnings = new List<string>();
+        ScenarioSidecar? sidecar;
+        try
+        {
+            sidecar = ReadFile(filePath, File.ReadAllText(filePath), warnings);
+        }
+        catch (Exception ex)
+        {
+            warnings.Add(ReadFailure(filePath, ex));
+            sidecar = null;
+        }
+
+        foreach (string warning in warnings)
+        {
+            result.Warn(artccId, warning);
+        }
+
+        if (sidecar is not null)
+        {
+            result.Add(artccId, filePath, sidecar);
+        }
+    }
+
+    private static string ReadFailure(string filePath, Exception ex) => $"{filePath}: could not be read or parsed: {ex.Message}";
+
+    /// <summary>
+    /// Reads one sidecar file's text, the per-file step of <see cref="LoadAll"/> and <see cref="ReadOne"/>: anything that
+    /// does not read is a warning, and a text that does not parse gives no sidecar.
+    /// </summary>
+    /// <param name="filePath">The file the text came from, which the warnings and the sidecar's source name.</param>
+    /// <param name="text">The file's text.</param>
+    /// <param name="warnings">Receives what could not be read.</param>
+    /// <returns>The sidecar, or null when the text does not parse.</returns>
+    internal static ScenarioSidecar? ReadFile(string filePath, string text, List<string> warnings)
     {
         ScenarioSidecarFile? sidecarFile;
         try
         {
-            sidecarFile = JsonSerializer.Deserialize<ScenarioSidecarFile>(File.ReadAllText(filePath), JsonOptions);
+            sidecarFile = JsonSerializer.Deserialize<ScenarioSidecarFile>(text, JsonOptions);
         }
         catch (Exception ex)
         {
-            result.Warn(artccId, $"{filePath}: could not be read or parsed: {ex.Message}");
-            return;
+            warnings.Add(ReadFailure(filePath, ex));
+            return null;
         }
 
         if (sidecarFile is null)
         {
-            result.Warn(artccId, $"{filePath}: deserialized to null; skipping");
-            return;
+            warnings.Add($"{filePath}: deserialized to null; skipping");
+            return null;
         }
 
-        var warnings = new List<string>();
         ActiveRunways? runways = sidecarFile.ActiveRunways is null
             ? null
             : ActiveRunwayListParser.FromTokenLists(sidecarFile.ActiveRunways, filePath, warnings);
         AtcPositionLevel? lowest = ReadStudentLowestPosition(sidecarFile.StudentLowestPosition, filePath, warnings);
         ScenarioSidecarParts parts = ScenarioSidecarPartsReader.Read(sidecarFile, filePath, warnings);
-        var sidecar = new ScenarioSidecar
+        return new ScenarioSidecar
         {
             SourcePath = filePath,
             ActiveRunways = runways,
@@ -209,12 +300,6 @@ public static class ScenarioSidecarLoader
             AircraftGeneratorsEnabled = parts.AircraftGeneratorsEnabled,
             Aircraft = parts.Aircraft,
         };
-        foreach (string warning in warnings)
-        {
-            result.Warn(artccId, warning);
-        }
-
-        result.Add(artccId, filePath, sidecar);
     }
 
     private static AtcPositionLevel? ReadStudentLowestPosition(string? text, string filePath, List<string> warnings)

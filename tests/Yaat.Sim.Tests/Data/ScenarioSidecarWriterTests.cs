@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -32,6 +33,10 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
         NewLine = "\n",
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
+
+    private static readonly DateTime OldStamp = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    private static readonly ScenarioSidecar Tower = new() { StudentLowestPosition = AtcPositionLevel.Tower };
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-scenario-sidecar-writer-" + Guid.NewGuid().ToString("N"));
 
@@ -243,7 +248,12 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
     [InlineData("ZOA", " ")]
     public void BlankIds_UnknownScenario(string? artccId, string? scenarioId)
     {
-        ScenarioSidecarWriteResult result = ScenarioSidecarWriter.Write(_root, artccId, scenarioId, new ScenarioSidecar { LiveSession = true }, []);
+        ScenarioSidecarWriteResult result = ScenarioSidecarWriter.Write(
+            new ScenarioSidecarTarget(_root, artccId, scenarioId),
+            new ScenarioSidecar { LiveSession = true },
+            [],
+            ScenarioFileStamp.Absent
+        );
 
         Assert.Equal(ScenarioSidecarWriteStatus.UnknownScenario, result.Status);
         Assert.Null(result.FilePath);
@@ -306,11 +316,10 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
         string path = Existing("01abc", "{\n  \"custom\": 1\n}\n");
 
         ScenarioSidecarWriteResult result = ScenarioSidecarWriter.Write(
-            _root,
-            "ZOA",
-            "01ABC",
+            new ScenarioSidecarTarget(_root, "ZOA", "01ABC"),
             new ScenarioSidecar { StudentLowestPosition = AtcPositionLevel.Tower },
-            []
+            [],
+            ScenarioFileStamp.OfFile(path)
         );
 
         Assert.True(result.Written, result.Message);
@@ -324,8 +333,152 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
 
     private static string Crlf(string text) => text.Replace("\n", "\r\n", StringComparison.Ordinal);
 
-    private ScenarioSidecarWriteResult Write(string scenarioId, ScenarioSidecar content, params string[] removeKeys) =>
-        ScenarioSidecarWriter.Write(_root, "ZOA", scenarioId, content, removeKeys);
+    [Fact]
+    public void StaleStamp_RefusedBeforeTheFirstByte()
+    {
+        string path = Existing("stale", ZetaFile);
+        File.SetLastWriteTimeUtc(path, OldStamp);
+        byte[] before = File.ReadAllBytes(path);
+
+        ScenarioSidecarWriteResult result = WriteExpecting("stale", Tower, ScenarioFileStamp.Of(Golden));
+
+        Assert.Equal(ScenarioSidecarWriteStatus.ChangedOnDisk, result.Status);
+        Assert.Equal(ScenarioFileStamp.Of(ZetaFile), result.Stamp);
+        Assert.Equal(path, result.FilePath);
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.Equal(OldStamp, File.GetLastWriteTimeUtc(path));
+    }
+
+    [Fact]
+    public void FilePresent_AbsentExpected_Refused()
+    {
+        string path = Existing("present", ZetaFile);
+        File.SetLastWriteTimeUtc(path, OldStamp);
+
+        ScenarioSidecarWriteResult result = WriteExpecting("present", Tower, ScenarioFileStamp.Absent);
+
+        Assert.Equal(ScenarioSidecarWriteStatus.ChangedOnDisk, result.Status);
+        Assert.Equal(ScenarioFileStamp.Of(ZetaFile), result.Stamp);
+        Assert.Equal(ZetaFile, File.ReadAllText(path));
+        Assert.Equal(OldStamp, File.GetLastWriteTimeUtc(path));
+    }
+
+    [Fact]
+    public void NoFile_StampExpected_Refused()
+    {
+        ScenarioSidecarWriteResult result = WriteExpecting("gone", Tower, ScenarioFileStamp.Of(ZetaFile));
+
+        Assert.Equal(ScenarioSidecarWriteStatus.ChangedOnDisk, result.Status);
+        Assert.Equal(ScenarioFileStamp.Absent, result.Stamp);
+        Assert.False(File.Exists(Path.Combine(Scenarios, "gone.json")));
+    }
+
+    [Fact]
+    public void MatchingStamp_Writes_ReturnsTheWrittenTextsStamp()
+    {
+        string path = Existing("zeta", ZetaFile);
+
+        ScenarioSidecarWriteResult result = WriteExpecting("zeta", Tower, ScenarioFileStamp.Of(ZetaFile));
+
+        Assert.True(result.Written, result.Message);
+        Assert.Equal(ScenarioFileStamp.Of(File.ReadAllText(path)), result.Stamp);
+        Assert.NotEqual(ScenarioFileStamp.Of(ZetaFile), result.Stamp);
+    }
+
+    [Fact]
+    public void NoFile_AbsentExpected_Creates_ReturnsTheWrittenTextsStamp()
+    {
+        ScenarioSidecarWriteResult result = WriteExpecting("fresh", Tower, ScenarioFileStamp.Absent);
+
+        Assert.True(result.Written, result.Message);
+        Assert.Equal(ScenarioFileStamp.Of(File.ReadAllText(Path.Combine(Scenarios, "fresh.json"))), result.Stamp);
+    }
+
+    [Fact]
+    public void BomOnlyDifference_StillMatches()
+    {
+        string path = Path.Combine(Directory.CreateDirectory(Scenarios).FullName, "bom.json");
+        File.WriteAllText(path, ZetaFile, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+
+        ScenarioSidecarWriteResult result = WriteExpecting("bom", Tower, ScenarioFileStamp.Of(ZetaFile));
+
+        Assert.True(result.Written, result.Message);
+    }
+
+    [Fact]
+    public void LineEndingDifference_Refused()
+    {
+        string path = Existing("crlf", Crlf(ZetaFile));
+
+        ScenarioSidecarWriteResult result = WriteExpecting("crlf", Tower, ScenarioFileStamp.Of(ZetaFile));
+
+        Assert.Equal(ScenarioSidecarWriteStatus.ChangedOnDisk, result.Status);
+        Assert.Equal(Crlf(ZetaFile), File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Unchanged_ReturnsTheCurrentStamp()
+    {
+        string path = Existing("golden", Golden);
+        var content = new ScenarioSidecar { ActiveRunways = Runways("28L", "28R"), StudentLowestPosition = AtcPositionLevel.Tower };
+
+        ScenarioSidecarWriteResult result = WriteExpecting("golden", content, ScenarioFileStamp.Of(Golden));
+
+        Assert.Equal(ScenarioSidecarWriteStatus.Unchanged, result.Status);
+        Assert.Equal(ScenarioFileStamp.OfFile(path), result.Stamp);
+    }
+
+    [Fact]
+    public void NothingToWrite_NoFile_UnchangedWithAbsent()
+    {
+        ScenarioSidecarWriteResult result = WriteExpecting("nothing", new ScenarioSidecar(), ScenarioFileStamp.Absent);
+
+        Assert.Equal(ScenarioSidecarWriteStatus.Unchanged, result.Status);
+        Assert.Equal(ScenarioFileStamp.Absent, result.Stamp);
+    }
+
+    [Fact]
+    public void FileCreatedAfterResolve_RefusedAsChangedOnDisk()
+    {
+        var target = new ScenarioSidecarTarget(_root, "ZOA", "late");
+        ScenarioSidecarResolve resolved = ScenarioSidecarWriter.Resolve(target);
+        Assert.False(File.Exists(resolved.Path));
+        Directory.CreateDirectory(Scenarios);
+        File.WriteAllText(resolved.Path!, "{}\n");
+
+        ScenarioSidecarWriteResult result = ScenarioSidecarWriter.Write(target, Tower, [], ScenarioFileStamp.Absent);
+
+        Assert.Equal(ScenarioSidecarWriteStatus.ChangedOnDisk, result.Status);
+        Assert.Equal(ScenarioFileStamp.Of("{}\n"), result.Stamp);
+        Assert.Equal("{}\n", File.ReadAllText(resolved.Path!));
+    }
+
+    [Fact]
+    public void CreateNew_FileAlreadyThere_RefusedAsChangedOnDisk_Untouched()
+    {
+        string path = Existing("raced", ZetaFile);
+        File.SetLastWriteTimeUtc(path, OldStamp);
+        byte[] before = File.ReadAllBytes(path);
+
+        ScenarioSidecarWriteResult result = ScenarioSidecarWriter.CreateNew(path, "raced.json", Tower, ScenarioFileStamp.Absent);
+
+        Assert.Equal(ScenarioSidecarWriteStatus.ChangedOnDisk, result.Status);
+        Assert.Equal(ScenarioFileStamp.Of(ZetaFile), result.Stamp);
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.Equal(OldStamp, File.GetLastWriteTimeUtc(path));
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(Scenarios)));
+    }
+
+    // Writes with the stamp of the file as it is now, as a caller that just read it would.
+    private ScenarioSidecarWriteResult Write(string scenarioId, ScenarioSidecar content, params string[] removeKeys)
+    {
+        var target = new ScenarioSidecarTarget(_root, "ZOA", scenarioId);
+        string stamp = ScenarioSidecarWriter.Resolve(target).Path is { } path ? ScenarioFileStamp.OfFile(path) : ScenarioFileStamp.Absent;
+        return ScenarioSidecarWriter.Write(target, content, removeKeys, stamp);
+    }
+
+    private ScenarioSidecarWriteResult WriteExpecting(string scenarioId, ScenarioSidecar content, string expectedStamp) =>
+        ScenarioSidecarWriter.Write(new ScenarioSidecarTarget(_root, "ZOA", scenarioId), content, [], expectedStamp);
 
     private string Existing(string scenarioId, string text)
     {

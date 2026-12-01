@@ -494,6 +494,128 @@ public sealed class ScenarioSidecarLoaderTests
         Assert.False(sidecar.LiveSession);
     }
 
+    [Fact]
+    public void ReadOne_MissingFile_IsAbsentAndNull()
+    {
+        string root = NewCheckout();
+        try
+        {
+            ScenarioSidecarFileRead read = ScenarioSidecarLoader.ReadOne(new ScenarioSidecarTarget(root, "ZOA", "oak"));
+
+            Assert.Equal(ScenarioSidecarWriteStatus.Unchanged, read.Status);
+            Assert.Equal(ScenarioFileStamp.Absent, read.Stamp);
+            Assert.Null(read.Sidecar);
+            Assert.NotNull(read.Path);
+            Assert.False(File.Exists(read.Path));
+            Assert.Empty(read.Warnings);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ReadOne_PresentFile_IsWhatLoadAllFinds_WithTheFilesStamp()
+    {
+        string root = NewCheckout();
+        string artccs = CheckoutArtccs(root);
+        string path = WriteSidecar(
+            artccs,
+            "ZOA",
+            "oak.json",
+            """
+            {
+              "activeRunways": { "OAK": ["28L"] },
+              "studentLowestPosition": "XYZ",
+              "liveSession": true,
+              "aircraftGeneratorsEnabled": { "ifr-1": false }
+            }
+            """
+        );
+        try
+        {
+            ScenarioSidecarLoadResult all = ScenarioSidecarLoader.LoadAll(artccs);
+            ScenarioSidecar expected = all.Find("ZOA", "oak")!;
+
+            ScenarioSidecarFileRead read = ScenarioSidecarLoader.ReadOne(new ScenarioSidecarTarget(root, "zoa", "OAK"));
+
+            Assert.Equal(ScenarioSidecarWriteStatus.Unchanged, read.Status);
+            Assert.Equal(ScenarioFileStamp.OfFile(path), read.Stamp);
+            Assert.Equal(Path.GetFullPath(path), Path.GetFullPath(read.Path!));
+            ScenarioSidecar actual = Assert.IsType<ScenarioSidecar>(read.Sidecar);
+            Assert.Equal(Path.GetFullPath(expected.SourcePath!), Path.GetFullPath(actual.SourcePath!));
+            Assert.Equal(expected.ActiveRunways, actual.ActiveRunways);
+            Assert.Equal(expected.StudentLowestPosition, actual.StudentLowestPosition);
+            Assert.Equal(expected.LiveSession, actual.LiveSession);
+            Assert.Equal(expected.AircraftGeneratorsEnabled, actual.AircraftGeneratorsEnabled);
+            Assert.Equal(expected.VfrArrivalGenerators, actual.VfrArrivalGenerators);
+            Assert.Equal(expected.OverflightGenerators, actual.OverflightGenerators);
+            Assert.Equal(expected.Aircraft, actual.Aircraft);
+            Assert.Equal(all.WarningsFor("ZOA").Count, read.Warnings.Count);
+            Assert.Single(read.Warnings);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ReadOne_UnparsableFile_IsUnreadableSidecar_WithItsStamp()
+    {
+        string root = NewCheckout();
+        string path = WriteSidecar(CheckoutArtccs(root), "ZOA", "oak.json", "{ not json");
+        try
+        {
+            ScenarioSidecarFileRead read = ScenarioSidecarLoader.ReadOne(new ScenarioSidecarTarget(root, "ZOA", "oak"));
+
+            Assert.Equal(ScenarioSidecarWriteStatus.UnreadableSidecar, read.Status);
+            Assert.Equal(ScenarioFileStamp.OfFile(path), read.Stamp);
+            Assert.Null(read.Sidecar);
+            Assert.StartsWith(path, Assert.Single(read.Warnings), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ReadOne_UnreadableFile_IsFailed_WithAbsent()
+    {
+        string root = NewCheckout();
+        string path = WriteSidecar(CheckoutArtccs(root), "ZOA", "oak.json", """{ "liveSession": true }""");
+        try
+        {
+            ScenarioSidecarFileRead read;
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                read = ScenarioSidecarLoader.ReadOne(new ScenarioSidecarTarget(root, "ZOA", "oak"));
+            }
+
+            Assert.Equal(ScenarioSidecarWriteStatus.Failed, read.Status);
+            Assert.Equal(ScenarioFileStamp.Absent, read.Stamp);
+            Assert.Null(read.Sidecar);
+            Assert.StartsWith(path, Assert.Single(read.Warnings), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    // A YAAT source checkout's root: its solution file and an empty ARTCCs folder.
+    private static string NewCheckout()
+    {
+        string root = NewRoot();
+        Directory.CreateDirectory(Path.Combine(CheckoutArtccs(root), "ZOA"));
+        File.WriteAllText(Path.Combine(root, "yaat.slnx"), "<Solution />");
+        return root;
+    }
+
+    private static string CheckoutArtccs(string root) => Path.Combine(root, "src", "Yaat.Sim", "Data", "ARTCCs");
+
     // Loads json as ZOA's oak sidecar, which must give exactly one warning naming the file; deletes the folder after.
     private static (ScenarioSidecar Sidecar, string Warning) LoadWithOneWarning(string json)
     {

@@ -73,6 +73,44 @@ internal static partial class StoreFiles
     }
 
     /// <summary>
+    /// Creates <paramref name="path"/> holding <paramref name="text"/> as UTF-8 without a byte order mark, only when no file
+    /// is there: first to <c>{path}.{guid}.tmp</c> beside it, then moved to the target without replacing, so no reader sees
+    /// a half-written file and a file that appeared meanwhile is never overwritten.
+    /// </summary>
+    /// <remarks>The move is tried once; the temp file is deleted whatever happens.</remarks>
+    /// <param name="path">The file to create; its folder is created when it is missing.</param>
+    /// <param name="text">The whole content.</param>
+    /// <returns>True when the file was created; false when a file was already there, which is left untouched.</returns>
+    /// <exception cref="IOException">The temp file could not be written, or the move failed for another reason.</exception>
+    /// <exception cref="UnauthorizedAccessException">The target's folder cannot be written.</exception>
+    internal static bool TryCreateAtomically(string path, string text)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(text);
+        string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (!string.IsNullOrEmpty(folder))
+        {
+            Directory.CreateDirectory(folder);
+        }
+
+        string tmpPath = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllText(tmpPath, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.Move(tmpPath, path, overwrite: false);
+            return true;
+        }
+        catch (IOException) when (File.Exists(path))
+        {
+            return false;
+        }
+        finally
+        {
+            DeleteTemp(tmpPath);
+        }
+    }
+
+    /// <summary>
     /// Copies <paramref name="source"/> over <paramref name="path"/> byte for byte: first to <c>{path}.{guid}.tmp</c>
     /// beside it, then moved over the target, so no reader sees a half-written file.
     /// </summary>

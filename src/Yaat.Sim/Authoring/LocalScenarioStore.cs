@@ -1,11 +1,10 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using Yaat.Sim.Data;
 
 namespace Yaat.Sim.Authoring;
 
@@ -121,11 +120,7 @@ public sealed partial class LocalScenarioStore
     /// <summary>The version of a mirror text: the lower-case hex SHA-256 of its UTF-8 bytes.</summary>
     /// <param name="text">The mirror text.</param>
     /// <returns>The version.</returns>
-    public static string ComputeVersion(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-    }
+    public static string ComputeVersion(string text) => ScenarioFileStamp.Of(text);
 
     /// <summary>
     /// Applies one server body for <paramref name="id"/>, the refresh step: a new id writes the mirror, a body equal to
@@ -259,7 +254,32 @@ public sealed partial class LocalScenarioStore
     /// <param name="id">The working copy's id.</param>
     /// <param name="json">The scenario JSON to keep.</param>
     /// <exception cref="IOException">The backup of the old text could not be written; nothing was written.</exception>
-    public void SaveWorkingCopy(string artccId, string id, string json)
+    public void SaveWorkingCopy(string artccId, string id, string json) => _ = SaveWorkingCopyCore(artccId, id, json, expectedStamp: null);
+
+    /// <summary>
+    /// Writes a working copy's text as <see cref="SaveWorkingCopy"/> does, but only when the copy on disk still has
+    /// <paramref name="expectedStamp"/>; the check is made under the store's lock, before the backup and the first byte.
+    /// </summary>
+    /// <param name="artccId">The ARTCC.</param>
+    /// <param name="id">The working copy's id.</param>
+    /// <param name="json">The scenario JSON to keep.</param>
+    /// <param name="expectedStamp">
+    /// The copy's stamp when the caller last read or wrote it (<see cref="ScenarioFileStamp"/>), or
+    /// <see cref="ScenarioFileStamp.Absent"/> when there was no copy.
+    /// </param>
+    /// <returns>
+    /// <see cref="WorkingCopySaveStatus.Saved"/> with the stamp of <paramref name="json"/>, or
+    /// <see cref="WorkingCopySaveStatus.ChangedOnDisk"/> with the copy's current stamp when nothing was written.
+    /// </returns>
+    /// <exception cref="IOException">The backup of the old text could not be written; nothing was written.</exception>
+    public WorkingCopySaveResult TrySaveWorkingCopy(string artccId, string id, string json, string expectedStamp)
+    {
+        ArgumentNullException.ThrowIfNull(expectedStamp);
+        return SaveWorkingCopyCore(artccId, id, json, expectedStamp);
+    }
+
+    // The one save of a working copy's text; a null expected stamp writes whatever is on disk.
+    private WorkingCopySaveResult SaveWorkingCopyCore(string artccId, string id, string json, string? expectedStamp)
     {
         string dir = ArtccDirectory(artccId);
         RequireValidId(id);
@@ -267,13 +287,21 @@ public sealed partial class LocalScenarioStore
         int kept = BackupsKept();
         lock (_gate)
         {
+            string path = LocalPath(dir, id);
+            if ((expectedStamp is not null) && (ScenarioFileStamp.OfFile(path) is var current) && (current != expectedStamp))
+            {
+                return new WorkingCopySaveResult(WorkingCopySaveStatus.ChangedOnDisk, current);
+            }
+
             BackUpWorkingCopy(dir, id, kept);
-            StoreFiles.WriteAtomically(LocalPath(dir, id), json);
+            StoreFiles.WriteAtomically(path, json);
             if (!File.Exists(SidecarPath(dir, id)))
             {
                 WriteSidecar(dir, id, LocalOnlySidecar);
             }
         }
+
+        return new WorkingCopySaveResult(WorkingCopySaveStatus.Saved, ScenarioFileStamp.Of(json));
     }
 
     /// <summary>
@@ -329,8 +357,9 @@ public sealed partial class LocalScenarioStore
     /// The working copy is missing or not a readable scenario, either text is not a readable scenario, its sidecar is
     /// corrupt, the copy has no server origin, or the version given is not the new base text's; nothing is written.
     /// </exception>
+    /// <returns>The copy's new stamp: the stamp of the text written, which is <paramref name="mergedJson"/> repaired.</returns>
     /// <exception cref="IOException">The backup of the copy's old text could not be written; nothing was written.</exception>
-    public void ApplyMerge(string artccId, string id, string mergedJson, string newBaseText, string newBaseVersion)
+    public string ApplyMerge(string artccId, string id, string mergedJson, string newBaseText, string newBaseVersion)
     {
         string dir = ArtccDirectory(artccId);
         RequireValidId(id);
@@ -391,6 +420,8 @@ public sealed partial class LocalScenarioStore
                 Log.LogInformation("Applied a merge to working copy {Id} of {ArtccId}", id, artccId);
             }
         }
+
+        return ScenarioFileStamp.Of(mergedJson);
     }
 
     /// <summary>
@@ -1196,3 +1227,18 @@ public sealed record ArtccStoreListing(
     bool IndexRebuilt,
     IReadOnlyList<StoreProblem> Problems
 );
+
+/// <summary>What <see cref="LocalScenarioStore.TrySaveWorkingCopy"/> did.</summary>
+public enum WorkingCopySaveStatus
+{
+    /// <summary>The working copy was written.</summary>
+    Saved,
+
+    /// <summary>The copy on disk no longer has the stamp the caller last saw; nothing was written and no backup taken.</summary>
+    ChangedOnDisk,
+}
+
+/// <summary>The outcome of a stamp-checked working copy save.</summary>
+/// <param name="Status">What the save did.</param>
+/// <param name="Stamp">The copy's stamp after the call: the saved text's, or the current file's when nothing was written.</param>
+public sealed record WorkingCopySaveResult(WorkingCopySaveStatus Status, string Stamp);

@@ -1528,6 +1528,9 @@ The on-disk copy of an ARTCC's scenarios exactly as vNAS last served them (`scen
 **Snap target**:
 A point on an airport map the editor's cursor can snap to (a `SnapTargetKind`: parking, spot, helipad, runway vertex or taxiway vertex) within `SnapOptions.ThresholdFt` feet; the vertex being dragged is never one.
 
+**Stamp** (of a file):
+The lower-case hex SHA-256 of a file's decoded text, or `absent` when there is no file (`ScenarioFileStamp`); a writer takes the stamp its caller last read or wrote and refuses with `ChangedOnDisk` when the file no longer has it (`LocalScenarioStore.TrySaveWorkingCopy`, `ScenarioSidecarWriter.Write`). Not a speed stamp.
+
 **Stamp profile**:
 A saved set of aircraft fields a route stamp writes onto scenario aircraft beside the route (flight plan, starting conditions, presets, auto-track, STAR aliases and random-value pools), one JSON file per profile under `stamp-profiles/` in the YAAT data folder (`StampProfile`, `StampProfileStore`); its preset text may hold stamp tokens such as `{CS}` (`StampTokens`).
 
@@ -1539,6 +1542,9 @@ A merge with no base version, where every difference is chosen.
 
 **Working copy**:
 A locally edited scenario (`scenarios/{ARTCC}/local/{id}.json` with an `{id}.meta.json` sidecar and, for a server-origin copy, an `{id}.base` file holding the server text it started from), kept apart from the server mirror and never deleted or overwritten by a download.
+
+**YAAT-only kind**:
+A kind of scenario part the vNAS format has no place for, which YAAT keeps in the scenario sidecar and folds into the scenario JSON at a fresh load (`ScenarioSidecarMerge.Merge`): `vfrArrivalGenerators`, `overflightGenerators`, `liveSession`, `aircraftGeneratorsEnabled` and an aircraft's `yaatTaxiSeconds` and `yaatRpoNote`. A clean export drops them.
 
 ## Flight strips
 
