@@ -25,7 +25,9 @@ public sealed partial class AirportEditorViewModel
     private IReadOnlyList<AirportEditorOrphanRow> _orphanRows = [];
 
     /// <summary>
-    /// Gets the corner fillet overrides the open map started from: the sidecar catalog's for its airport, set on every open.
+    /// Gets the corner fillet overrides the open map started from, set on every open and reread after Write sidecar: the
+    /// airport's sidecar in the checkout (<see cref="AirportSidecarWriter.ReadCornerFillets"/>) when one is set and readable,
+    /// else the sidecar catalog's for its airport.
     /// </summary>
     public CornerFilletOverrides FilletBaseline => _filletBaseline;
 
@@ -93,6 +95,8 @@ public sealed partial class AirportEditorViewModel
         ArgumentNullException.ThrowIfNull(draft);
         _filletDraft = draft;
         OnPropertyChanged(nameof(FilletDraft));
+        OnPropertyChanged(nameof(HasUnwrittenSidecarChanges));
+        WriteSidecarCommand.NotifyCanExecuteChanged();
         StartValidation(debounce: true);
     }
 
@@ -137,14 +141,90 @@ public sealed partial class AirportEditorViewModel
         OnPropertyChanged(nameof(ShowFilletHint));
     }
 
-    // An open starts from the catalog's overrides for the map's airport, the set the validation used before it had a draft.
+    // Whether the draft gives some corner other edits than the baseline: Write sidecar has an override edit to write.
+    private bool HasUnwrittenFilletEdits => FilletEdits().Count > 0;
+
+    // The edits Write sidecar writes: the draft compared with the baseline, corner by corner.
+    private IReadOnlyList<CornerFilletEdit> FilletEdits() => CornerFilletEdit.Between(_filletBaseline.Entries, _filletDraft.Entries);
+
+    // An open starts the draft from the baseline.
     private void ResetFilletDraft()
     {
-        AirportSidecarCatalog sidecars = NavigationDatabase.InstanceOrNull?.AirportSidecars ?? AirportSidecarCatalog.Empty;
-        _filletBaseline = sidecars.GetCornerFillets(AirportId ?? MapLayoutId);
+        _filletBaseline = ReadFilletBaseline();
         _filletDraft = _filletBaseline;
         OnPropertyChanged(nameof(FilletBaseline));
         OnPropertyChanged(nameof(FilletDraft));
+    }
+
+    // After Write sidecar the baseline is what the file now holds; the draft is kept.
+    private void ReloadFilletBaseline()
+    {
+        _filletBaseline = ReadFilletBaseline();
+        OnPropertyChanged(nameof(FilletBaseline));
+    }
+
+    // A baseline read for another checkout folder or airport: the draft's edits are replayed onto it, or the draft takes it
+    // when it had no edit of its own.
+    private void RebaseFilletDraft()
+    {
+        CornerFilletOverrides oldBaseline = _filletBaseline;
+        CornerFilletOverrides oldDraft = _filletDraft;
+        _filletBaseline = ReadFilletBaseline();
+        _filletDraft = ReferenceEquals(oldDraft, oldBaseline)
+            ? _filletBaseline
+            : new CornerFilletOverrides(Rebased(CornerFilletEdit.Between(oldBaseline.Entries, oldDraft.Entries), _filletBaseline.Entries));
+        OnPropertyChanged(nameof(FilletBaseline));
+        OnPropertyChanged(nameof(FilletDraft));
+        OnPropertyChanged(nameof(HasUnwrittenSidecarChanges));
+        WriteSidecarCommand.NotifyCanExecuteChanged();
+        if (CornerFilletEdit.Between(oldDraft.Entries, _filletDraft.Entries).Count > 0)
+        {
+            StartValidation(debounce: true);
+        }
+    }
+
+    // The baseline with each edit replayed: the corner's entries removed, and its new entry put where the first one stood
+    // (appended when the baseline lacks the corner) unless the edit removes it.
+    private static List<CornerFilletOverride> Rebased(IReadOnlyList<CornerFilletEdit> edits, IReadOnlyList<CornerFilletOverride> baseline)
+    {
+        List<CornerFilletOverride> entries = [.. baseline];
+        foreach (CornerFilletEdit edit in edits)
+        {
+            CornerFilletOverride corner = edit.Before ?? edit.After!;
+            int at = entries.FindIndex(e => e.HasSameKey(corner));
+            entries.RemoveAll(e => e.HasSameKey(corner));
+            if ((edit.After is { } after) && (!CornerFilletEdit.IsDefault(after)))
+            {
+                entries.Insert(at < 0 ? entries.Count : at, after);
+            }
+        }
+
+        return entries;
+    }
+
+    // Discarding the unwritten override edits returns the draft to the baseline and validates the map with it again.
+    private void DiscardFilletEdits()
+    {
+        if (ReferenceEquals(_filletDraft, _filletBaseline))
+        {
+            return;
+        }
+
+        _filletDraft = _filletBaseline;
+        OnPropertyChanged(nameof(FilletDraft));
+        StartValidation(debounce: true);
+    }
+
+    // The checkout's sidecar for the map's airport when one is set and readable, else the app's loaded catalog.
+    private CornerFilletOverrides ReadFilletBaseline()
+    {
+        if (AirportSidecarWriter.ReadCornerFillets(SidecarCheckoutFolder()?.Trim(), AirportId, _imageryArtccId) is { } read)
+        {
+            return read;
+        }
+
+        AirportSidecarCatalog sidecars = NavigationDatabase.InstanceOrNull?.AirportSidecars ?? AirportSidecarCatalog.Empty;
+        return sidecars.GetCornerFillets(AirportId ?? MapLayoutId);
     }
 
     // A new report: the orphan list is rebuilt, and the selection is found again in it or cleared.

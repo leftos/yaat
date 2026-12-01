@@ -1716,6 +1716,148 @@ public sealed class AirportEditorViewModelTests : IDisposable
         Assert.Equal("Overrides that match no single corner (2)", vm.OrphanHeaderText);
     }
 
+    [Fact]
+    public async Task Baseline_FromCheckout_WhenSet()
+    {
+        string checkout = FilletCheckout(",\n  \"cornerFillets\": [ " + CheckoutEntryJson + " ]");
+        var seams = new ValidationSeams();
+        using AirportEditorViewModel fromCheckout = EditorWith(seams);
+        fromCheckout.SidecarCheckoutFolder = () => checkout;
+
+        await fromCheckout.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+
+        Assert.Equal([CheckoutCorner], fromCheckout.FilletBaseline.Entries);
+        Assert.Same(fromCheckout.FilletBaseline, fromCheckout.FilletDraft);
+        Assert.Same(fromCheckout.FilletDraft, seams.Runs[^1].CornerFillets);
+        Assert.False(fromCheckout.HasUnwrittenSidecarChanges);
+
+        using AirportEditorViewModel fromCatalog = EditorWith(new ValidationSeams());
+        await fromCatalog.OpenFilePathAsync(_folder.WriteFile(Path.Combine("other", "oak.geojson"), AirportEditorTestFolder.OakText));
+
+        Assert.Same(CatalogFillets(fromCatalog), fromCatalog.FilletBaseline);
+        Assert.Same(fromCatalog.FilletBaseline, fromCatalog.FilletDraft);
+    }
+
+    [Fact]
+    public async Task WriteSidecar_ThenBaselineEqualsDraft()
+    {
+        string checkout = FilletCheckout("");
+        using AirportEditorViewModel vm = EditorWith(new ValidationSeams());
+        vm.SidecarCheckoutFolder = () => checkout;
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        Assert.Empty(vm.FilletBaseline.Entries);
+        var draft = new CornerFilletOverrides([CheckoutCorner]);
+
+        vm.ReplaceFilletDraft(draft);
+
+        Assert.True(vm.HasUnwrittenSidecarChanges);
+        Assert.True(vm.WriteSidecarCommand.CanExecute(null));
+        Assert.False(vm.IsDirty);
+
+        Assert.True(vm.WriteSidecarNow());
+
+        Assert.Equal(draft.Entries, vm.FilletBaseline.Entries);
+        Assert.Same(draft, vm.FilletDraft);
+        Assert.False(vm.HasUnwrittenSidecarChanges);
+        Assert.Equal(AirportEditorPromptText.SidecarWritten("src/Yaat.Sim/Data/ARTCCs/ZOA/Airports/oak.json"), vm.StatusText);
+        Assert.Equal(draft.Entries, AirportSidecarWriter.ReadCornerFillets(checkout, vm.AirportId, null)!.Entries);
+    }
+
+    [Fact]
+    public async Task UnwrittenOverrideEdit_AsksBeforeClose()
+    {
+        var prompts = new FakeAirportEditorPrompts { SidecarChoice = UnsavedSidecarChoice.Cancel };
+        using AirportEditorViewModel vm = await OpenOakAsync(prompts);
+        Assert.True(await vm.CanCloseAsync());
+        Assert.Empty(prompts.SidecarQuestions);
+
+        vm.ReplaceFilletDraft(new CornerFilletOverrides([CheckoutCorner]));
+
+        Assert.True(vm.HasUnwrittenSidecarChanges);
+        Assert.False(vm.IsDirty);
+        Assert.False(await vm.CanCloseAsync());
+        Assert.Equal([vm.AirportId!], prompts.SidecarQuestions);
+    }
+
+    [Fact]
+    public async Task Discard_ResetsDraftToBaseline()
+    {
+        var prompts = new FakeAirportEditorPrompts { SidecarChoice = UnsavedSidecarChoice.Discard };
+        using AirportEditorViewModel vm = await OpenOakAsync(prompts);
+        CornerFilletOverrides baseline = vm.FilletBaseline;
+        vm.ReplaceFilletDraft(new CornerFilletOverrides([CheckoutCorner]));
+
+        Assert.True(await vm.CanCloseAsync());
+
+        Assert.Single(prompts.SidecarQuestions);
+        Assert.Same(baseline, vm.FilletDraft);
+        Assert.False(vm.HasUnwrittenSidecarChanges);
+    }
+
+    [Fact]
+    public async Task CheckoutSetAfterOpen_ThenWrite_KeepsTheFilesEntries()
+    {
+        CornerFilletOverride catalogEntry = CheckoutCorner with { ApexLat = 37.8, ApexLon = -122.3, Suppress = false, RadiusFt = 70 };
+        var sidecars = new AirportSidecarCatalog([new AirportSidecar("OAK") { CornerFillets = [catalogEntry] }]);
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!.WithAirportSidecars(sidecars));
+        string checkout = FilletCheckout(",\n  \"cornerFillets\": [ " + CheckoutEntryJson + " ]");
+        using AirportEditorViewModel vm = EditorWith(new ValidationSeams());
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        Assert.Equal([catalogEntry], vm.FilletBaseline.Entries);
+        CornerFilletOverride added = CheckoutCorner with { ApexLat = 37.75, ApexLon = -122.25, Suppress = false, Force = true };
+        vm.ReplaceFilletDraft(new CornerFilletOverrides([catalogEntry, added]));
+
+        vm.SidecarCheckoutFolder = () => checkout;
+        Assert.True(vm.WriteSidecarNow());
+
+        Assert.Equal([CheckoutCorner, added], AirportSidecarWriter.ReadCornerFillets(checkout, vm.AirportId, null)!.Entries);
+        Assert.Equal([CheckoutCorner, added], vm.FilletBaseline.Entries);
+        Assert.False(vm.HasUnwrittenSidecarChanges);
+    }
+
+    [Fact]
+    public async Task ClearingACornersLastEdit_ThenWrite_LeavesNothingUnwritten()
+    {
+        string checkout = FilletCheckout(",\n  \"cornerFillets\": [ " + CheckoutEntryJson + " ]");
+        using AirportEditorViewModel vm = EditorWith(new ValidationSeams());
+        vm.SidecarCheckoutFolder = () => checkout;
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+
+        vm.ReplaceFilletDraft(new CornerFilletOverrides([CheckoutCorner with { Suppress = false }]));
+        Assert.True(vm.HasUnwrittenSidecarChanges);
+        Assert.True(vm.WriteSidecarNow());
+
+        Assert.Empty(AirportSidecarWriter.ReadCornerFillets(checkout, vm.AirportId, null)!.Entries);
+        Assert.Empty(vm.FilletBaseline.Entries);
+        Assert.False(vm.HasUnwrittenSidecarChanges);
+    }
+
+    private const string CheckoutEntryJson = "{ \"apex\": [-122.2, 37.7], \"taxiways\": [\"A\", \"B\"], \"bearings\": [0, 90], \"suppress\": true }";
+
+    private static readonly CornerFilletOverride CheckoutCorner = new(
+        37.7,
+        -122.2,
+        "A",
+        "B",
+        0.0,
+        90.0,
+        Suppress: true,
+        RadiusFt: null,
+        Force: false,
+        TangentAFt: null,
+        TangentBFt: null
+    );
+
+    // A YAAT source checkout whose ZOA oak.json holds KOAK and the given text after its airport id.
+    private string FilletCheckout(string afterAirportId)
+    {
+        string root = Path.Combine(_folder.Root, "checkout");
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(root).FullName, "yaat.slnx"), "<Solution />");
+        string airports = Directory.CreateDirectory(Path.Combine(root, "src", "Yaat.Sim", "Data", "ARTCCs", "ZOA", "Airports")).FullName;
+        File.WriteAllText(Path.Combine(airports, "oak.json"), "{\n  \"airportId\": \"KOAK\"" + afterAirportId + "\n}\n");
+        return root;
+    }
+
     // The catalog's corner fillet overrides for the open map's airport, as the editor looks them up.
     private static CornerFilletOverrides CatalogFillets(AirportEditorViewModel vm) =>
         (NavigationDatabase.InstanceOrNull?.AirportSidecars ?? AirportSidecarCatalog.Empty).GetCornerFillets(vm.AirportId ?? "map");
@@ -1983,6 +2125,15 @@ internal sealed class FakeAirportEditorPrompts : IAirportEditorPrompts
         return Task.FromResult(UnsavedChoice);
     }
 
-    // No test here sets a mark, so the question never comes; were it to, the marks are dropped.
-    public Task<UnsavedSidecarChoice> AskUnsavedSidecarAsync(string airportName, bool closing) => Task.FromResult(UnsavedSidecarChoice.Discard);
+    /// <summary>Gets or sets the answer to the unwritten-sidecar question.</summary>
+    public UnsavedSidecarChoice SidecarChoice { get; set; } = UnsavedSidecarChoice.Discard;
+
+    /// <summary>Gets the airport each unwritten-sidecar question named.</summary>
+    public List<string> SidecarQuestions { get; } = [];
+
+    public Task<UnsavedSidecarChoice> AskUnsavedSidecarAsync(string airportName, bool closing)
+    {
+        SidecarQuestions.Add(airportName);
+        return Task.FromResult(SidecarChoice);
+    }
 }

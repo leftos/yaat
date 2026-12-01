@@ -95,7 +95,7 @@
                 x:Name="WriteSidecarButton"
                 Header="Write sidecar"
                 Command="{Binding WriteSidecarCommand}"
-                ToolTip.Tip="Write the movement-area marks into the airport's sidecar in the checkout set in Settings &gt; Sidecar checkout folder"
+                ToolTip.Tip="Write the movement-area marks, gate areas and corner fillet overrides into the airport's sidecar in the checkout set in Settings &gt; Sidecar checkout folder"
               />
             </MenuFlyout>
           </Button.Flyout>

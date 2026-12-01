@@ -43,8 +43,8 @@ public interface IAirportEditorPrompts
     Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName);
 
     /// <summary>
-    /// Asks what to do with movement-area marks and gate areas Write sidecar has not written, before the window closes or
-    /// another map opens: "Sidecar changes not written".
+    /// Asks what to do with movement-area marks, gate areas and corner fillet override edits Write sidecar has not written,
+    /// before the window closes or another map opens: "Sidecar changes not written".
     /// </summary>
     /// <param name="airportName">The open map's airport, else its name.</param>
     /// <param name="closing">True when the window is closing; false when another map is about to open.</param>
@@ -52,13 +52,30 @@ public interface IAirportEditorPrompts
     Task<UnsavedSidecarChoice> AskUnsavedSidecarAsync(string airportName, bool closing);
 }
 
+/// <summary>The kinds of edit Write sidecar has not written, named by <see cref="AirportEditorPromptText.UnsavedSidecar"/>.</summary>
+[Flags]
+public enum UnwrittenSidecarKinds
+{
+    /// <summary>No unwritten edit.</summary>
+    None = 0,
+
+    /// <summary>Movement-area marks.</summary>
+    MovementMarks = 1,
+
+    /// <summary>Gate-area edits.</summary>
+    GateAreas = 2,
+
+    /// <summary>Corner fillet override edits.</summary>
+    CornerFillets = 4,
+}
+
 /// <summary>The answer to <see cref="IAirportEditorPrompts.AskUnsavedSidecarAsync"/>.</summary>
 public enum UnsavedSidecarChoice
 {
-    /// <summary>Write sidecar, then go on once it wrote the marks and gate areas (Write and close).</summary>
+    /// <summary>Write sidecar, then go on once it wrote the marks, gate areas and override edits (Write and close).</summary>
     Write,
 
-    /// <summary>Drop the marks and gate-area edits and go on.</summary>
+    /// <summary>Drop the marks, gate-area edits and override edits and go on.</summary>
     Discard,
 
     /// <summary>Keep the marks and gate-area edits; do not go on.</summary>
@@ -110,11 +127,40 @@ public static class AirportEditorPromptText
     /// <returns>The question.</returns>
     public static string UnsavedChanges(string mapName) => $"Export your changes to {mapName} before closing?";
 
-    /// <summary>The unwritten marks and gate areas question: <c>Sidecar changes not written</c>, naming the airport.</summary>
+    /// <summary>
+    /// The unwritten sidecar edits question: <c>Sidecar changes not written</c>, naming the airport and each kind of edit
+    /// unwritten, e.g. <c>the movement-area marks and corner fillet overrides for KOAK</c>.
+    /// </summary>
     /// <param name="airportName">The open map's airport.</param>
+    /// <param name="kinds">The kinds of edit unwritten; at least one.</param>
     /// <returns>The question.</returns>
-    public static string UnsavedSidecar(string airportName) =>
-        $"Sidecar changes not written: the movement-area marks and gate areas for {airportName} are kept only in this editor.";
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kinds"/> names no kind.</exception>
+    public static string UnsavedSidecar(string airportName, UnwrittenSidecarKinds kinds)
+    {
+        if (kinds == UnwrittenSidecarKinds.None)
+        {
+            throw new ArgumentOutOfRangeException(nameof(kinds), kinds, "The question needs at least one kind of unwritten edit.");
+        }
+
+        List<string> names = [];
+        if (kinds.HasFlag(UnwrittenSidecarKinds.MovementMarks))
+        {
+            names.Add("movement-area marks");
+        }
+
+        if (kinds.HasFlag(UnwrittenSidecarKinds.GateAreas))
+        {
+            names.Add("gate areas");
+        }
+
+        if (kinds.HasFlag(UnwrittenSidecarKinds.CornerFillets))
+        {
+            names.Add("corner fillet overrides");
+        }
+
+        string listed = names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
+        return $"Sidecar changes not written: the {listed} for {airportName} are kept only in this editor.";
+    }
 
     /// <summary>Write sidecar's success line, naming the file and the precompute check due before a commit.</summary>
     /// <param name="file">The written sidecar, relative to the checkout.</param>

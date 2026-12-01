@@ -986,10 +986,17 @@ public sealed class AirportEditorGateAreaTests : IDisposable
     }
 
     [Fact]
-    public void TheUnwrittenSidecarQuestion_NamesMarksAndGateAreas() =>
+    public void TheUnwrittenSidecarQuestion_NoKind_Throws() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => AirportEditorPromptText.UnsavedSidecar("KOAK", UnwrittenSidecarKinds.None));
+
+    [Theory]
+    [InlineData(UnwrittenSidecarKinds.MovementMarks | UnwrittenSidecarKinds.GateAreas, "movement-area marks and gate areas")]
+    [InlineData(UnwrittenSidecarKinds.GateAreas, "gate areas")]
+    [InlineData(UnwrittenSidecarKinds.MovementMarks | UnwrittenSidecarKinds.CornerFillets, "movement-area marks and corner fillet overrides")]
+    public void TheUnwrittenSidecarQuestion_NamesTheUnwrittenKinds(UnwrittenSidecarKinds kinds, string listed) =>
         Assert.Equal(
-            "Sidecar changes not written: the movement-area marks and gate areas for KOAK are kept only in this editor.",
-            AirportEditorPromptText.UnsavedSidecar("KOAK")
+            $"Sidecar changes not written: the {listed} for KOAK are kept only in this editor.",
+            AirportEditorPromptText.UnsavedSidecar("KOAK", kinds)
         );
 
     [AvaloniaFact]

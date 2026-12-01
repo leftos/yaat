@@ -157,7 +157,7 @@ A bad entry is skipped whole with a warning at load or layout build, and an edit
 
 Names one taxiway corner by its apex, the two taxiways that meet there and each arm's true bearing from the apex, to suppress its fillet arc or set its radius or tangent distances. `suppress` leaves the corner sharp, `radiusFt` caps the arc's radius and `force` fillets a corner YAAT would otherwise skip; each changes only the corner it names, and a force is ignored where the arc could not be steered. `tangentFt` pins both tangent points at those distances from the apex, and a pin the geometry cannot honour is refused with a reason in the fillet report. On one entry `suppress` wins over a radius, a force or a pin.
 
-An entry that fails its checks is skipped with a warning in the log, and an entry that matches no corner, or more than one, is never applied. A change edits the layout, so the airport's precompute-cache entry must be regenerated. Details: [`cornerFillets`](src/Yaat.Sim/Data/ARTCCs/README.md#cornerfillets).
+An entry that fails its checks is skipped with a warning in the log, and an entry that matches no corner, or more than one, is never applied. A change edits the layout, so the airport's precompute-cache entry must be regenerated. The Airport Editor writes these entries with **Write sidecar** (see [`movementAreaTaxiways` and `nonMovementTaxilanes`](#movementareataxiways-and-nonmovementtaxilanes)). Details: [`cornerFillets`](src/Yaat.Sim/Data/ARTCCs/README.md#cornerfillets).
 
 ```json
 "cornerFillets": [ { "apex": [-122.3731, 37.6149], "taxiways": ["L", "F"], "bearings": [32.5, 118.0], "radiusFt": 75, "note": "Charted radius." } ]
@@ -208,7 +208,7 @@ Limits how many aircraft may stand on an exit taxiway between two parallel runwa
 
 Overrides YAAT's inferred verdict for a taxiway name, either way: movement area, or ramp taxilane. The verdict drives how pilots behave on ramps, tug moves and routing. Use it only for a real exception that the inference rules cannot see. A name in both lists is movement area. Details: [`movementAreaTaxiways` / `nonMovementTaxilanes`](src/Yaat.Sim/Data/ARTCCs/README.md#movementareataxiways--nonmovementtaxilanes).
 
-You do not have to edit the JSON by hand: in a YAAT source checkout, the Airport Editor (Tools › Airport Editor…) marks a taxiway Movement area or Non-movement, or tags a stand's gate area with airlines, a size and stands, in its Properties panel and **Write sidecar** writes just these two lists and the `parkingAreas` entries it edited into the airport's sidecar, creating the file when the airport has none and leaving every other key as it was. Set the checkout under Settings › Ground › Sidecar checkout folder, then open a pull request with the changed file.
+You do not have to edit the JSON by hand: in a YAAT source checkout, the Airport Editor (Tools › Airport Editor…) marks a taxiway Movement area or Non-movement, or tags a stand's gate area with airlines, a size and stands, in its Properties panel and **Write sidecar** writes just these two lists, the `parkingAreas` entries it edited and the `cornerFillets` entries for corner fillet overrides into the airport's sidecar, creating the file when the airport has none and leaving every other key as it was. Set the checkout under Settings › Ground › Sidecar checkout folder, then open a pull request with the changed file.
 
 ```json
 "nonMovementTaxilanes": [ { "name": "TC", "notes": "Ramp-controlled." } ]

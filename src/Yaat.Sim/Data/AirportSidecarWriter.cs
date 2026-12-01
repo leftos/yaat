@@ -45,7 +45,7 @@ public enum SidecarWriteStatus
 
     /// <summary>
     /// The sidecar file is not valid JSON, spells a key the editor writes differently from it, or holds a <c>parkingAreas</c>
-    /// value that is not a list; it was left untouched.
+    /// or <c>cornerFillets</c> value that is not a list; it was left untouched.
     /// </summary>
     UnreadableSidecar,
 
@@ -160,8 +160,113 @@ public sealed record SidecarParkingAreas(
 );
 
 /// <summary>
-/// Writes the Airport Editor's movement-area marks and gate areas into an airport's sidecar in a YAAT source checkout, as a
-/// minimal-diff text edit: only a touched top-level key whose entries change has its value replaced, a missing key is
+/// One change of an airport's corner fillet overrides, as the Airport Editor's draft differs from the set it started from:
+/// a new corner (no <paramref name="Before"/>), a changed one, or a removed one (no <paramref name="After"/>).
+/// </summary>
+/// <param name="Before">The corner's entry in the baseline, or null for a corner the baseline lacks.</param>
+/// <param name="After">
+/// The corner's entry in the draft, or null when the draft removes it; an entry with no edit (<see cref="IsDefault"/>)
+/// removes it too.
+/// </param>
+public sealed record CornerFilletEdit(CornerFilletOverride? Before, CornerFilletOverride? After)
+{
+    /// <summary>Gets the corner's entry in the baseline, or null for a corner the baseline lacks.</summary>
+    /// <exception cref="ArgumentException">Neither <see cref="Before"/> nor <see cref="After"/> is set.</exception>
+    public CornerFilletOverride? Before { get; init; } =
+        (Before is null) && (After is null)
+            ? throw new ArgumentException("A corner fillet edit needs an entry before or after it.", nameof(Before))
+            : Before;
+
+    /// <summary>
+    /// The edits that turn <paramref name="baseline"/> into <paramref name="draft"/>, corners matched by
+    /// <see cref="CornerFilletOverride.HasSameKey"/>: each baseline corner the draft lacks or edits differently, in baseline
+    /// order, then each draft corner the baseline lacks, in draft order. Within either set a later entry of a corner wins; a
+    /// draft entry with no edit (<see cref="IsDefault"/>) counts as absent.
+    /// </summary>
+    /// <param name="baseline">The overrides the editor started from.</param>
+    /// <param name="draft">The overrides the editor holds now.</param>
+    /// <returns>The edits; empty when both sets give every corner the same edits.</returns>
+    public static IReadOnlyList<CornerFilletEdit> Between(IReadOnlyList<CornerFilletOverride> baseline, IReadOnlyList<CornerFilletOverride> draft)
+    {
+        ArgumentNullException.ThrowIfNull(baseline);
+        ArgumentNullException.ThrowIfNull(draft);
+        List<CornerFilletOverride> live = [.. draft.Where(d => !IsDefault(d))];
+        var edits = new List<CornerFilletEdit>();
+        foreach (CornerFilletOverride before in Winners(baseline))
+        {
+            CornerFilletOverride? after = live.LastOrDefault(d => d.HasSameKey(before));
+            if ((after is null) || !SameEdits(before, after))
+            {
+                edits.Add(new CornerFilletEdit(before, after));
+            }
+        }
+
+        foreach (CornerFilletOverride after in Winners(live).Where(d => !baseline.Any(b => b.HasSameKey(d))))
+        {
+            edits.Add(new CornerFilletEdit(null, after));
+        }
+
+        return edits;
+    }
+
+    /// <summary>Whether the entry asks nothing of its corner: no suppress, radius, force or pinned tangent.</summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>True for an entry a sidecar has no reason to hold.</returns>
+    public static bool IsDefault(CornerFilletOverride entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return (!entry.Suppress) && (entry.RadiusFt is null) && (!entry.Force) && (entry.TangentAFt is null) && (entry.TangentBFt is null);
+    }
+
+    /// <summary>
+    /// <paramref name="entry"/> with its arms in <paramref name="reference"/>'s order: swapped (taxiways, bearings and
+    /// tangents) when its first arm is the reference's second.
+    /// </summary>
+    internal static CornerFilletOverride Oriented(CornerFilletOverride entry, CornerFilletOverride reference)
+    {
+        bool sameOrder =
+            string.Equals(entry.TaxiwayA, reference.TaxiwayA, StringComparison.OrdinalIgnoreCase)
+            && (Math.Abs(((((entry.BearingA - reference.BearingA) % 360.0) + 540.0) % 360.0) - 180.0) <= CornerFilletOverride.BearingToleranceDeg);
+        return sameOrder
+            ? entry
+            : entry with
+            {
+                TaxiwayA = entry.TaxiwayB,
+                TaxiwayB = entry.TaxiwayA,
+                BearingA = entry.BearingB,
+                BearingB = entry.BearingA,
+                TangentAFt = entry.TangentBFt,
+                TangentBFt = entry.TangentAFt,
+            };
+    }
+
+    private static bool SameEdits(CornerFilletOverride first, CornerFilletOverride second)
+    {
+        CornerFilletOverride oriented = Oriented(second, first);
+        return (first.Suppress == oriented.Suppress)
+            && (first.RadiusFt == oriented.RadiusFt)
+            && (first.Force == oriented.Force)
+            && (first.TangentAFt == oriented.TangentAFt)
+            && (first.TangentBFt == oriented.TangentBFt);
+    }
+
+    private static IEnumerable<CornerFilletOverride> Winners(IReadOnlyList<CornerFilletOverride> entries) =>
+        entries.Where((entry, i) => !entries.Skip(i + 1).Any(later => later.HasSameKey(entry)));
+}
+
+/// <summary>Everything one Write sidecar writes into an airport's sidecar, in one atomic save of one file.</summary>
+/// <param name="Marks">The touched names and their marks; a name not given keeps whatever entry the file has.</param>
+/// <param name="AreaEdits">The touched parking areas, applied in order; an area not given keeps its entry's bytes.</param>
+/// <param name="CornerFillets">The corner fillet override edits, applied in order; a corner not given keeps its entry's bytes.</param>
+public sealed record AirportSidecarEdits(
+    IReadOnlyDictionary<string, MovementAreaMark> Marks,
+    IReadOnlyList<ParkingAreaEdit> AreaEdits,
+    IReadOnlyList<CornerFilletEdit> CornerFillets
+);
+
+/// <summary>
+/// Writes the Airport Editor's movement-area marks, gate areas and corner fillet overrides into an airport's sidecar in a
+/// YAAT source checkout, as a minimal-diff text edit: only a touched top-level key whose entries change has its value replaced, a missing key is
 /// appended at the end of the file's object, and every other key keeps its text and its place. The file is the airport's
 /// sidecar that loads last (<see cref="AirportSidecarLoader.SidecarFilesInLoadOrder"/>; the last file wins), else a new
 /// <c>{ARTCC}/Airports/{faa id}.json</c> holding only <c>airportId</c> and the touched keys. A name is never left in both
@@ -169,7 +274,8 @@ public sealed record SidecarParkingAreas(
 /// touched and replaced only through <see cref="StoreFiles.WriteAtomically"/> (UTF-8 without a byte order mark); the
 /// edited value is written with the file's own line end, and the rest of its text is kept as it is. A <c>parkingAreas</c>
 /// edit splices per entry: a touched entry is re-serialized alone (its string lists on one line, its other keys kept), a
-/// new one is appended, an emptied one deleted, and every other entry keeps its bytes.
+/// new one is appended, an emptied one deleted, and every other entry keeps its bytes. A <c>cornerFillets</c> edit splices
+/// the same way, entries keyed by apex and taxiway pair.
 /// </summary>
 public static class AirportSidecarWriter
 {
@@ -182,12 +288,18 @@ public static class AirportSidecarWriter
     /// <summary>The sidecar key listing parking areas.</summary>
     public const string ParkingAreasKey = "parkingAreas";
 
+    /// <summary>The sidecar key listing per-corner fillet overrides.</summary>
+    public const string CornerFilletsKey = "cornerFillets";
+
     /// <summary>The refusal for a folder that is not a YAAT source checkout.</summary>
     public const string NotACheckoutMessage = "Write sidecar needs a YAAT source checkout. Choose one under Settings > Sidecar checkout folder.";
 
     private const string NameKey = "name";
 
     private static readonly ILogger Log = SimLog.CreateLogger("AirportSidecarWriter");
+
+    // The loader reads cornerFillets entries with case-insensitive property names.
+    private static readonly JsonSerializerOptions FilletEntryOptions = new() { PropertyNameCaseInsensitive = true };
 
     private static readonly JsonSerializerOptions ValueOptions = new()
     {
@@ -208,28 +320,23 @@ public static class AirportSidecarWriter
         string? airportId,
         string? artccId,
         IReadOnlyDictionary<string, MovementAreaMark> marks
-    ) => WriteSidecar(checkoutFolder, airportId, artccId, marks, []);
+    ) => WriteSidecar(checkoutFolder, airportId, artccId, new AirportSidecarEdits(marks, [], []));
 
     /// <summary>
-    /// Writes <paramref name="marks"/> and <paramref name="areaEdits"/> into the airport's sidecar in the checkout, in one
-    /// atomic save of one file.
+    /// Writes <paramref name="edits"/> (marks, gate areas and corner fillet overrides) into the airport's sidecar in the
+    /// checkout, in one atomic save of one file.
     /// </summary>
     /// <param name="checkoutFolder">The YAAT source checkout's root.</param>
     /// <param name="airportId">The map's airport, FAA or ICAO, or null when unknown.</param>
     /// <param name="artccId">The airport's ARTCC, needed only when no sidecar holds the airport yet; null when unknown.</param>
-    /// <param name="marks">The touched names and their marks; a name not given keeps whatever entry the file has.</param>
-    /// <param name="areaEdits">The touched parking areas, applied in order; an area not given keeps its entry's bytes.</param>
+    /// <param name="edits">What to write; whatever it does not touch keeps its bytes.</param>
     /// <returns>The outcome; nothing is written unless it is <see cref="SidecarWriteStatus.Written"/>.</returns>
-    public static AirportSidecarWriteResult WriteSidecar(
-        string? checkoutFolder,
-        string? airportId,
-        string? artccId,
-        IReadOnlyDictionary<string, MovementAreaMark> marks,
-        IReadOnlyList<ParkingAreaEdit> areaEdits
-    )
+    public static AirportSidecarWriteResult WriteSidecar(string? checkoutFolder, string? airportId, string? artccId, AirportSidecarEdits edits)
     {
-        ArgumentNullException.ThrowIfNull(marks);
-        ArgumentNullException.ThrowIfNull(areaEdits);
+        ArgumentNullException.ThrowIfNull(edits);
+        ArgumentNullException.ThrowIfNull(edits.Marks);
+        ArgumentNullException.ThrowIfNull(edits.AreaEdits);
+        ArgumentNullException.ThrowIfNull(edits.CornerFillets);
         string? root = checkoutFolder?.Trim();
         try
         {
@@ -239,15 +346,54 @@ public static class AirportSidecarWriter
                 return refusal!;
             }
 
-            AirportSidecarWriteResult result = File.Exists(target.Path)
-                ? EditExisting(target, marks, areaEdits)
-                : CreateNew(target, marks, areaEdits);
-            return result with { RelativePath = target.RelativePath, AlsoListed = AlsoListed(target, marks) };
+            AirportSidecarWriteResult result = File.Exists(target.Path) ? EditExisting(target, edits) : CreateNew(target, edits);
+            return result with { RelativePath = target.RelativePath, AlsoListed = AlsoListed(target, edits.Marks) };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             string? path = (ex as SidecarFileException)?.Path ?? root;
             return Failure(path, ex);
+        }
+    }
+
+    /// <summary>
+    /// The corner fillet overrides the airport's sidecar in the checkout gives today: the file <see cref="WriteSidecar"/>
+    /// would write, read with <see cref="AirportSidecarLoader.LoadFiles"/> so they are what the loader reads; none when that
+    /// file does not exist yet.
+    /// </summary>
+    /// <param name="checkoutFolder">The YAAT source checkout's root.</param>
+    /// <param name="airportId">The map's airport, FAA or ICAO, or null when unknown.</param>
+    /// <param name="artccId">The airport's ARTCC, or null when unknown.</param>
+    /// <returns>
+    /// The file's overrides in file order, or null when the folder is no checkout, or the file cannot be chosen, read or
+    /// parsed.
+    /// </returns>
+    public static CornerFilletOverrides? ReadCornerFillets(string? checkoutFolder, string? airportId, string? artccId)
+    {
+        try
+        {
+            if (Resolve(checkoutFolder?.Trim(), airportId, artccId).Target is not { } target)
+            {
+                return null;
+            }
+
+            if (!File.Exists(target.Path))
+            {
+                return CornerFilletOverrides.None;
+            }
+
+            return AirportSidecarLoader.LoadFiles([target.Path]).Airports is [AirportSidecar sidecar]
+                ? new CornerFilletOverrides(sidecar.CornerFillets)
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (Log.IsEnabled(LogLevel.Warning))
+            {
+                Log.LogWarning(ex, "Reading {Airport}'s corner fillet overrides from {Checkout} failed", airportId, checkoutFolder);
+            }
+
+            return null;
         }
     }
 
@@ -456,39 +602,50 @@ public static class AirportSidecarWriter
             ? null
             : Path.Combine(artccsFolder, artccId.Trim().ToUpperInvariant(), "Airports", faaId.ToLowerInvariant() + ".json");
 
-    private static AirportSidecarWriteResult CreateNew(
-        SidecarTarget target,
-        IReadOnlyDictionary<string, MovementAreaMark> marks,
-        IReadOnlyList<ParkingAreaEdit> areaEdits
-    )
+    private static AirportSidecarWriteResult CreateNew(SidecarTarget target, AirportSidecarEdits edits)
     {
-        (List<JsonNode> movement, List<JsonNode> nonMovement) = Apply([], [], marks);
-        (string? areas, string? refusal) = AreaSplice.Apply(null, [], areaEdits, target.RelativePath);
-        if (refusal is not null)
+        (List<JsonNode> movement, List<JsonNode> nonMovement) = Apply([], [], edits.Marks);
+        (string? areas, string? areaRefusal) = AreaSplice.Apply(null, [], edits.AreaEdits, target.RelativePath);
+        (string? fillets, string? filletRefusal) = FilletSplice.Apply(null, edits.CornerFillets);
+        if ((areaRefusal ?? filletRefusal) is { } refusal)
         {
             return new AirportSidecarWriteResult(SidecarWriteStatus.RefusedEdit, target.Path, refusal);
         }
 
-        if ((movement.Count == 0) && (nonMovement.Count == 0) && (areas is null))
+        if ((movement.Count == 0) && (nonMovement.Count == 0) && (areas is null) && (fillets is null))
         {
-            string nothing =
-                areaEdits.Count == 0
-                    ? $"No marks to write: {target.FaaId} has no sidecar and every mark is Inferred."
-                    : $"Nothing to write: {target.FaaId} has no sidecar, every mark is Inferred and no gate area has a stand.";
-            return new AirportSidecarWriteResult(SidecarWriteStatus.NothingToWrite, target.Path, nothing);
+            return new AirportSidecarWriteResult(SidecarWriteStatus.NothingToWrite, target.Path, NothingToWrite(target.FaaId, edits));
         }
 
         var text = new StringBuilder();
         text.Append("{\n  \"airportId\": ").Append(JsonSerializer.Serialize(target.FaaId, ValueOptions));
         AppendKey(text, MovementAreaKey, movement);
         AppendKey(text, NonMovementKey, nonMovement);
-        if (areas is not null)
-        {
-            text.Append(",\n  \"").Append(ParkingAreasKey).Append("\": ").Append(areas);
-        }
-
+        AppendValue(text, ParkingAreasKey, areas);
+        AppendValue(text, CornerFilletsKey, fillets);
         text.Append("\n}\n");
         return Save(target.Path, text.ToString());
+    }
+
+    private static string NothingToWrite(string faaId, AirportSidecarEdits edits)
+    {
+        if (edits.CornerFillets.Count > 0)
+        {
+            return $"Nothing to write: {faaId} has no sidecar, every mark is Inferred, no gate area has a stand "
+                + "and no corner fillet override has an edit.";
+        }
+
+        return edits.AreaEdits.Count == 0
+            ? $"No marks to write: {faaId} has no sidecar and every mark is Inferred."
+            : $"Nothing to write: {faaId} has no sidecar, every mark is Inferred and no gate area has a stand.";
+    }
+
+    private static void AppendValue(StringBuilder text, string key, string? value)
+    {
+        if (value is not null)
+        {
+            text.Append(",\n  \"").Append(key).Append("\": ").Append(value);
+        }
     }
 
     private static void AppendKey(StringBuilder text, string key, List<JsonNode> entries)
@@ -499,11 +656,7 @@ public static class AirportSidecarWriter
         }
     }
 
-    private static AirportSidecarWriteResult EditExisting(
-        SidecarTarget target,
-        IReadOnlyDictionary<string, MovementAreaMark> marks,
-        IReadOnlyList<ParkingAreaEdit> areaEdits
-    )
+    private static AirportSidecarWriteResult EditExisting(SidecarTarget target, AirportSidecarEdits edits)
     {
         string path = target.Path;
         SidecarText parsed;
@@ -517,25 +670,24 @@ public static class AirportSidecarWriter
             return new AirportSidecarWriteResult(SidecarWriteStatus.UnreadableSidecar, path, unreadable);
         }
 
-        if (parsed.MisspelledKey(areaEdits.Count > 0) is { } misspelled)
+        if (parsed.MisspelledKey(edits.AreaEdits.Count > 0, edits.CornerFillets.Count > 0) is { } misspelled)
         {
             string refused = $"{path} has the key {misspelled}; it was left untouched. Fix it by hand, then write again.";
             return new AirportSidecarWriteResult(SidecarWriteStatus.UnreadableSidecar, path, refused);
         }
 
-        (List<JsonNode> movement, List<JsonNode> nonMovement) = Apply(parsed.Entries(MovementAreaKey), parsed.Entries(NonMovementKey), marks);
+        (List<JsonNode> movement, List<JsonNode> nonMovement) = Apply(parsed.Entries(MovementAreaKey), parsed.Entries(NonMovementKey), edits.Marks);
         var values = new List<(string Key, string Value)>();
         AddChanged(values, parsed, MovementAreaKey, movement);
         AddChanged(values, parsed, NonMovementKey, nonMovement);
-        if (AddAreas(values, parsed, target, areaEdits) is { } areaRefusal)
+        if ((AddAreas(values, parsed, target, edits.AreaEdits) ?? AddFillets(values, parsed, target, edits.CornerFillets)) is { } refusal)
         {
-            return areaRefusal;
+            return refusal;
         }
 
         if (values.Count == 0)
         {
-            string held = areaEdits.Count == 0 ? "these marks" : "these marks and gate areas";
-            string unchanged = $"No changes to write: {target.RelativePath} already holds {held}.";
+            string unchanged = $"No changes to write: {target.RelativePath} already holds {Held(edits)}.";
             return new AirportSidecarWriteResult(SidecarWriteStatus.Unchanged, path, unchanged);
         }
 
@@ -560,8 +712,7 @@ public static class AirportSidecarWriter
 
         if (parsed.Has(ParkingAreasKey) && (parsed.AreaNodes() is null))
         {
-            string notAList = $"{target.RelativePath} has a {ParkingAreasKey} value that is not a list; it was left untouched.";
-            return new AirportSidecarWriteResult(SidecarWriteStatus.UnreadableSidecar, target.Path, notAList + " Fix it by hand, then write again.");
+            return NotAList(target, ParkingAreasKey);
         }
 
         (ParkingAreaAlias?[] loaded, bool matched) = LoaderAliases(target.Path, parsed.AreaNodes() ?? []);
@@ -577,6 +728,99 @@ public static class AirportSidecarWriter
 
         return refusal is null ? null : new AirportSidecarWriteResult(SidecarWriteStatus.RefusedEdit, target.Path, refusal);
     }
+
+    /// <summary>
+    /// Adds the new <c>cornerFillets</c> value when the edits change it, or returns the refusal: unreadable for a value that
+    /// is not a list, a refused edit otherwise; no edit adds nothing.
+    /// </summary>
+    private static AirportSidecarWriteResult? AddFillets(
+        List<(string Key, string Value)> values,
+        SidecarText parsed,
+        SidecarTarget target,
+        IReadOnlyList<CornerFilletEdit> edits
+    )
+    {
+        if (edits.Count == 0)
+        {
+            return null;
+        }
+
+        if (parsed.FilletNodes() is not { } nodes)
+        {
+            return NotAList(target, CornerFilletsKey);
+        }
+
+        if (UnreadableFilletEntry(nodes, target.RelativePath) is { } unreadable)
+        {
+            return new AirportSidecarWriteResult(SidecarWriteStatus.UnreadableSidecar, target.Path, unreadable);
+        }
+
+        (string? fillets, string? refusal) = FilletSplice.Apply(parsed, edits);
+        if (refusal is not null)
+        {
+            return new AirportSidecarWriteResult(SidecarWriteStatus.RefusedEdit, target.Path, refusal);
+        }
+
+        if (fillets is not null)
+        {
+            values.Add((CornerFilletsKey, fillets));
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The refusal for the first non-null <c>cornerFillets</c> element the loader cannot read at all (not an object, or a
+    /// value of the wrong type, which fails the whole file), or null when every element can be read.
+    /// </summary>
+    private static string? UnreadableFilletEntry(List<JsonNode?> nodes, string file)
+    {
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            string? reason = nodes[i] switch
+            {
+                null => null,
+                JsonObject entry => DeserializeProblem(entry),
+                _ => "it is not an object",
+            };
+            if (reason is not null)
+            {
+                return $"{file} has a {CornerFilletsKey}[{i}] entry the loader cannot read ({reason}); it was left untouched. "
+                    + "Fix it by hand, then write again.";
+            }
+        }
+
+        return null;
+    }
+
+    private static string? DeserializeProblem(JsonObject entry)
+    {
+        try
+        {
+            entry.Deserialize<CornerFilletEntry>(FilletEntryOptions);
+            return null;
+        }
+        catch (JsonException ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    private static AirportSidecarWriteResult NotAList(SidecarTarget target, string key)
+    {
+        string notAList = $"{target.RelativePath} has a {key} value that is not a list; it was left untouched. Fix it by hand, then write again.";
+        return new AirportSidecarWriteResult(SidecarWriteStatus.UnreadableSidecar, target.Path, notAList);
+    }
+
+    // What an unchanged file already holds, by the kinds of edit the write carried.
+    private static string Held(AirportSidecarEdits edits) =>
+        (edits.AreaEdits.Count > 0, edits.CornerFillets.Count > 0) switch
+        {
+            (false, false) => "these marks",
+            (true, false) => "these marks and gate areas",
+            (false, true) => "these marks and corner fillet overrides",
+            (true, true) => "these marks, gate areas and corner fillet overrides",
+        };
 
     /// <summary>
     /// The alias the loader reads from each <c>parkingAreas</c> entry of the file (<see cref="PairWithLoader"/>), with a
@@ -873,8 +1117,6 @@ public static class AirportSidecarWriter
     /// </summary>
     private static class AreaSplice
     {
-        private const string FreshIndent = "    ";
-
         /// <summary>The new value, or null when the edits leave the list as it is; or why the edits are refused.</summary>
         public static (string? Value, string? Refusal) Apply(
             SidecarText? parsed,
@@ -966,103 +1208,14 @@ public static class AirportSidecarWriter
 
         private static JsonArray StringArray(IReadOnlyList<string> strings) => new([.. strings.Select(s => JsonValue.Create(s))]);
 
-        private static void SetOrRemove(JsonObject entry, string key, JsonNode? value)
-        {
-            if (value is null)
-            {
-                entry.Remove(key);
-            }
-            else
-            {
-                entry[key] = value;
-            }
-        }
-
-        private static string? Render(SidecarText? parsed, List<AreaSlot> slots)
-        {
-            if (!slots.Exists(s => s.Changed))
-            {
-                return null;
-            }
-
-            List<AreaSlot> remaining = [.. slots.Where(s => !s.Deleted)];
-            if (remaining.Count == 0)
-            {
-                return parsed?.Has(ParkingAreasKey) == true ? "[]" : null;
-            }
-
-            if ((parsed is null) || (parsed.AreaSpans.Count == 0))
-            {
-                string nl = parsed?.NewLine ?? "\n";
-                string separator = "," + nl + FreshIndent;
-                return "[" + nl + FreshIndent + string.Join(separator, remaining.Select(s => Serialize(s.Node!, FreshIndent, nl))) + nl + "  ]";
-            }
-
-            return Splice(parsed, remaining);
-        }
-
-        private static string Splice(SidecarText parsed, List<AreaSlot> remaining)
-        {
-            string text = parsed.Text;
-            List<(int Start, int End)> spans = parsed.AreaSpans;
-            (int start, int end) = parsed.ValueSpan(ParkingAreasKey);
-            string leading = text[(start + 1)..spans[0].Start];
-            string indent = IndentBefore(text, spans[0].Start);
-            string fallback = spans.Count > 1 ? Separator(text, spans, 1) : (leading.Contains('\n') ? "," + leading : ", ");
-            StringBuilder value = new StringBuilder("[").Append(leading);
-            for (int i = 0; i < remaining.Count; i++)
-            {
-                AreaSlot slot = remaining[i];
-                if (i > 0)
-                {
-                    value.Append(slot.Index > 0 ? Separator(text, spans, slot.Index) : fallback);
-                }
-
-                value.Append(slot.Changed ? Serialize(slot.Node!, indent, parsed.NewLine) : text[spans[slot.Index].Start..spans[slot.Index].End]);
-            }
-
-            return value.Append(text[spans[^1].End..(end - 1)]).Append(']').ToString();
-        }
-
-        private static string Separator(string text, List<(int Start, int End)> spans, int index) => text[spans[index - 1].End..spans[index].Start];
-
-        // The whitespace that starts the element's line, or the fresh indent when the element does not start its line.
-        private static string IndentBefore(string text, int position)
-        {
-            int lineStart = text.LastIndexOf('\n', position - 1) + 1;
-            string lead = text[lineStart..position];
-            return (lineStart > 0) && lead.All(c => c is ' ' or '\t') ? lead : FreshIndent;
-        }
-
-        // One entry as an indented object, each list of strings on one line.
-        private static string Serialize(JsonObject entry, string indent, string newLine)
-        {
-            if (entry.Count == 0)
-            {
-                return "{}";
-            }
-
-            string inner = indent + "  ";
-            IEnumerable<string> keys = entry.Select(p =>
-                inner + JsonSerializer.Serialize(p.Key, ValueOptions) + ": " + ValueText(p.Value, inner, newLine)
+        private static string? Render(SidecarText? parsed, List<AreaSlot> slots) =>
+            ListSplice.Render(
+                parsed,
+                ParkingAreasKey,
+                parsed?.AreaSpans ?? [],
+                slots.Exists(s => s.Changed),
+                [.. slots.Where(s => !s.Deleted).Select(s => new ListItem(s.Index, s.Changed, s.Node))]
             );
-            return "{" + newLine + string.Join("," + newLine, keys) + newLine + indent + "}";
-        }
-
-        private static string ValueText(JsonNode? value, string inner, string newLine)
-        {
-            if (value is null)
-            {
-                return "null";
-            }
-
-            if ((value is JsonArray) && (Strings(value) is { } strings))
-            {
-                return "[" + string.Join(", ", strings.Select(s => JsonSerializer.Serialize(s, ValueOptions))) + "]";
-            }
-
-            return value.ToJsonString(ValueOptions).Replace("\n", newLine + inner, StringComparison.Ordinal);
-        }
 
         /// <summary>One <c>parkingAreas</c> element: its place in the file (-1 when new), its text before and after the edits.</summary>
         private sealed class AreaSlot(int index, JsonObject? original, JsonObject? node, bool valid)
@@ -1084,6 +1237,253 @@ public static class AirportSidecarWriter
         }
     }
 
+    /// <summary>
+    /// The <c>cornerFillets</c> list after the corner edits: entries keyed by apex and taxiway pair
+    /// (<see cref="CornerFilletOverride.HasSameKey"/>), an untouched entry keeping its bytes, a changed one rewritten in its
+    /// place with its note and other keys kept, a removed or all-default one deleted, a new one appended.
+    /// </summary>
+    private static class FilletSplice
+    {
+        /// <summary>The new value, or null when the edits leave the list as it is; or why the edits are refused.</summary>
+        public static (string? Value, string? Refusal) Apply(SidecarText? parsed, IReadOnlyList<CornerFilletEdit> edits)
+        {
+            if (edits.Count == 0)
+            {
+                return (null, null);
+            }
+
+            if (edits.Select(e => HalfPinnedRefusal(e.After)).FirstOrDefault(r => r is not null) is { } refusal)
+            {
+                return (null, refusal);
+            }
+
+            List<FilletSlot> slots = Slots(parsed);
+            foreach (CornerFilletEdit edit in edits)
+            {
+                ApplyEdit(slots, edit);
+            }
+
+            List<ListItem> remaining = [.. slots.Where(s => !s.Deleted).Select(s => new ListItem(s.Index, s.Changed, s.Node))];
+            return (ListSplice.Render(parsed, CornerFilletsKey, parsed?.FilletSpans ?? [], slots.Exists(s => s.Changed), remaining), null);
+        }
+
+        // One slot per element of the file's list, each with the corner the loader reads from it, or none when it skips it.
+        private static List<FilletSlot> Slots(SidecarText? parsed)
+        {
+            List<JsonNode?> nodes = parsed?.FilletNodes() ?? [];
+            var slots = new List<FilletSlot>();
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var entry = nodes[i] as JsonObject;
+                slots.Add(new FilletSlot(i, entry, entry?.DeepClone().AsObject(), KeyOf(entry)));
+            }
+
+            return slots;
+        }
+
+        // Every live entry of the corner is deleted but the last, the one the loader keeps, which takes the new edits; an
+        // edit that removes the corner, or leaves it no edit, deletes them all; a corner the file lacks is appended.
+        private static void ApplyEdit(List<FilletSlot> slots, CornerFilletEdit edit)
+        {
+            CornerFilletOverride corner = edit.Before ?? edit.After!;
+            List<FilletSlot> matches = slots.FindAll(s => (!s.Deleted) && (s.Key is { } key) && key.HasSameKey(corner));
+            CornerFilletOverride? after = (edit.After is { } next) && (!CornerFilletEdit.IsDefault(next)) ? next : null;
+            FilletSlot? kept = after is null ? null : matches.LastOrDefault();
+            foreach (FilletSlot match in matches.Where(m => m != kept))
+            {
+                match.Deleted = true;
+            }
+
+            if (after is not null)
+            {
+                Place(slots, kept, after);
+            }
+        }
+
+        // The corner's new edits: into the entry kept, in that entry's arm order, or as a new entry appended.
+        private static void Place(List<FilletSlot> slots, FilletSlot? kept, CornerFilletOverride after)
+        {
+            if (kept is null)
+            {
+                var entry = new JsonObject();
+                WriteKey(entry, after);
+                WriteEdits(entry, after);
+                slots.Add(new FilletSlot(-1, null, entry, after));
+            }
+            else
+            {
+                WriteEdits(kept.Node!, CornerFilletEdit.Oriented(after, kept.Key!));
+            }
+        }
+
+        private static string? HalfPinnedRefusal(CornerFilletOverride? after) =>
+            (after is not null) && ((after.TangentAFt is null) != (after.TangentBFt is null))
+                ? $"The corner of {after.TaxiwayA} and {after.TaxiwayB} pins one tangent only; a sidecar entry pins both or neither."
+                : null;
+
+        /// <summary>
+        /// The corner an entry names, through the loader's own entry checks
+        /// (<see cref="AirportSidecarLoader.CornerFilletEntryProblem"/>); null for a null element or an entry the loader skips,
+        /// which is kept as it is and never matched. An entry that does not deserialize was refused before any splice.
+        /// </summary>
+        private static CornerFilletOverride? KeyOf(JsonObject? entry)
+        {
+            if (entry is null)
+            {
+                return null;
+            }
+
+            CornerFilletEntry? parsed = entry.Deserialize<CornerFilletEntry>(FilletEntryOptions);
+            return AirportSidecarLoader.CornerFilletEntryProblem(parsed) is null ? AirportSidecarLoader.ToCornerFilletOverride(parsed!) : null;
+        }
+
+        // The corner's key, in the shipped order for a new entry: apex as [lon, lat], then the taxiways and their bearings.
+        private static void WriteKey(JsonObject entry, CornerFilletOverride corner)
+        {
+            entry["apex"] = new JsonArray(JsonValue.Create(corner.ApexLon), JsonValue.Create(corner.ApexLat));
+            entry["taxiways"] = new JsonArray(JsonValue.Create(corner.TaxiwayA), JsonValue.Create(corner.TaxiwayB));
+            entry["bearings"] = new JsonArray(JsonValue.Create(corner.BearingA), JsonValue.Create(corner.BearingB));
+        }
+
+        // The edit keys the editor owns; a default edit removes its key, an existing key keeps its place.
+        private static void WriteEdits(JsonObject entry, CornerFilletOverride corner)
+        {
+            SetOrRemove(entry, "suppress", corner.Suppress ? JsonValue.Create(true) : null);
+            SetOrRemove(entry, "radiusFt", corner.RadiusFt is { } radius ? JsonValue.Create(radius) : null);
+            SetOrRemove(entry, "force", corner.Force ? JsonValue.Create(true) : null);
+            JsonArray? tangents =
+                (corner.TangentAFt is { } a) && (corner.TangentBFt is { } b) ? new JsonArray(JsonValue.Create(a), JsonValue.Create(b)) : null;
+            SetOrRemove(entry, "tangentFt", tangents);
+        }
+
+        /// <summary>One <c>cornerFillets</c> element: its place in the file (-1 when new), its text before and after the edits.</summary>
+        private sealed class FilletSlot(int index, JsonObject? original, JsonObject? node, CornerFilletOverride? key)
+        {
+            public int Index { get; } = index;
+
+            public JsonObject? Node { get; } = node;
+
+            /// <summary>Gets the corner the entry names, or null when the loader skips the entry; such an entry is kept.</summary>
+            public CornerFilletOverride? Key { get; } = key;
+
+            public bool Deleted { get; set; }
+
+            public bool Changed => Deleted || (Index < 0) || !JsonNode.DeepEquals(original, Node);
+        }
+    }
+
+    /// <summary>One element a list splice keeps: its place in the file (-1 when new), whether it changed, and its node.</summary>
+    private sealed record ListItem(int Index, bool Changed, JsonObject? Node);
+
+    /// <summary>
+    /// Renders a top-level list of objects after its edits: an unchanged element keeps its text and the separator before it,
+    /// a changed or new one is written indented like the first element, each list of scalars on one line.
+    /// </summary>
+    private static class ListSplice
+    {
+        private const string FreshIndent = "    ";
+
+        /// <summary>The list's new value, or null when nothing changed or the file lacks the key and keeps no element.</summary>
+        public static string? Render(SidecarText? parsed, string key, List<(int Start, int End)> spans, bool anyChanged, List<ListItem> remaining)
+        {
+            if (!anyChanged)
+            {
+                return null;
+            }
+
+            if (remaining.Count == 0)
+            {
+                return parsed?.Has(key) == true ? "[]" : null;
+            }
+
+            if ((parsed is null) || (spans.Count == 0))
+            {
+                string nl = parsed?.NewLine ?? "\n";
+                string separator = "," + nl + FreshIndent;
+                return "[" + nl + FreshIndent + string.Join(separator, remaining.Select(s => Serialize(s.Node!, FreshIndent, nl))) + nl + "  ]";
+            }
+
+            return Splice(parsed, key, spans, remaining);
+        }
+
+        private static string Splice(SidecarText parsed, string key, List<(int Start, int End)> spans, List<ListItem> remaining)
+        {
+            string text = parsed.Text;
+            (int start, int end) = parsed.ValueSpan(key);
+            string leading = text[(start + 1)..spans[0].Start];
+            string indent = IndentBefore(text, spans[0].Start);
+            string fallback = spans.Count > 1 ? Separator(text, spans, 1) : (leading.Contains('\n') ? "," + leading : ", ");
+            StringBuilder value = new StringBuilder("[").Append(leading);
+            for (int i = 0; i < remaining.Count; i++)
+            {
+                ListItem item = remaining[i];
+                if (i > 0)
+                {
+                    value.Append(item.Index > 0 ? Separator(text, spans, item.Index) : fallback);
+                }
+
+                value.Append(item.Changed ? Serialize(item.Node!, indent, parsed.NewLine) : text[spans[item.Index].Start..spans[item.Index].End]);
+            }
+
+            return value.Append(text[spans[^1].End..(end - 1)]).Append(']').ToString();
+        }
+
+        private static string Separator(string text, List<(int Start, int End)> spans, int index) => text[spans[index - 1].End..spans[index].Start];
+
+        // The whitespace that starts the element's line, or the fresh indent when the element does not start its line.
+        private static string IndentBefore(string text, int position)
+        {
+            int lineStart = text.LastIndexOf('\n', position - 1) + 1;
+            string lead = text[lineStart..position];
+            return (lineStart > 0) && lead.All(c => c is ' ' or '\t') ? lead : FreshIndent;
+        }
+
+        // One entry as an indented object, each list of scalars on one line.
+        private static string Serialize(JsonObject entry, string indent, string newLine)
+        {
+            if (entry.Count == 0)
+            {
+                return "{}";
+            }
+
+            string inner = indent + "  ";
+            IEnumerable<string> keys = entry.Select(p =>
+                inner + JsonSerializer.Serialize(p.Key, ValueOptions) + ": " + ValueText(p.Value, inner, newLine)
+            );
+            return "{" + newLine + string.Join("," + newLine, keys) + newLine + indent + "}";
+        }
+
+        private static string ValueText(JsonNode? value, string inner, string newLine)
+        {
+            if (value is null)
+            {
+                return "null";
+            }
+
+            if ((value is JsonArray array) && array.All(item => item is JsonValue))
+            {
+                return "[" + string.Join(", ", array.Select(item => ScalarText((JsonValue)item!))) + "]";
+            }
+
+            return value.ToJsonString(ValueOptions).Replace("\n", newLine + inner, StringComparison.Ordinal);
+        }
+
+        private static string ScalarText(JsonValue value) =>
+            value.TryGetValue(out string? text) ? JsonSerializer.Serialize(text, ValueOptions) : value.ToJsonString(ValueOptions);
+    }
+
+    private static void SetOrRemove(JsonObject entry, string key, JsonNode? value)
+    {
+        if (value is null)
+        {
+            entry.Remove(key);
+        }
+        else
+        {
+            entry[key] = value;
+        }
+    }
+
     /// <summary>The file a write goes to, and the airport's other sidecars in the checkout.</summary>
     private sealed record SidecarTarget(string Root, string Path, string RelativePath, string FaaId, IReadOnlyList<string> OtherHolders);
 
@@ -1100,12 +1500,15 @@ public static class AirportSidecarWriter
 
         private static readonly string[] AreaEntryKeys = ["area", "stands", "maxAdg", "airlines"];
 
+        private static readonly string[] FilletEntryKeys = ["apex", "taxiways", "bearings", "suppress", "radiusFt", "force", "tangentFt", "note"];
+
         private readonly SidecarJsonText _json;
 
-        private SidecarText(SidecarJsonText json)
+        private SidecarText(SidecarJsonText json, SidecarJsonText fillets)
         {
             _json = json;
             AreaSpans = [.. json.ElementSpans];
+            FilletSpans = [.. fillets.ElementSpans];
         }
 
         /// <summary>Gets the file's line end: CRLF when its text holds one, else LF.</summary>
@@ -1117,43 +1520,44 @@ public static class AirportSidecarWriter
         /// <summary>Gets the spans of the <c>parkingAreas</c> list's elements, in order; empty without the key or a list.</summary>
         public List<(int Start, int End)> AreaSpans { get; }
 
+        /// <summary>Gets the spans of the <c>cornerFillets</c> list's elements, in order; empty without the key or a list.</summary>
+        public List<(int Start, int End)> FilletSpans { get; }
+
         /// <summary>The span of a top-level key's value.</summary>
         public (int Start, int End) ValueSpan(string key) => _json.ValueSpan(key);
 
         /// <summary>A copy of the <c>parkingAreas</c> list's elements (nulls kept), empty without the key, or null when it is no list.</summary>
-        public List<JsonNode?>? AreaNodes() =>
-            _json.Root[ParkingAreasKey] switch
-            {
-                JsonArray array => [.. array.Select(node => node?.DeepClone())],
-                null => Has(ParkingAreasKey) ? null : [],
-                _ => null,
-            };
+        public List<JsonNode?>? AreaNodes() => Nodes(ParkingAreasKey);
+
+        /// <summary>A copy of the <c>cornerFillets</c> list's elements (nulls kept), empty without the key, or null when it is no list.</summary>
+        public List<JsonNode?>? FilletNodes() => Nodes(CornerFilletsKey);
 
         /// <summary>Parses strict JSON (no comments, no trailing commas) whose root is an object.</summary>
         /// <exception cref="JsonException">The text is not valid JSON.</exception>
         /// <exception cref="InvalidOperationException">The root is not an object.</exception>
         /// <exception cref="ArgumentException">The root holds a key twice.</exception>
-        public static SidecarText Parse(string text) => new(SidecarJsonText.Parse(text, ParkingAreasKey));
+        public static SidecarText Parse(string text) =>
+            new(SidecarJsonText.Parse(text, ParkingAreasKey), SidecarJsonText.Parse(text, CornerFilletsKey));
 
         /// <summary>
         /// A key the loader reads case-insensitively but this writer matches exactly, spelled otherwise: a top-level
-        /// movement key, or an entry's <c>name</c>, and with <paramref name="withAreas"/> the <c>parkingAreas</c> key or an
-        /// area entry's <c>area</c>, <c>stands</c>, <c>maxAdg</c> or <c>airlines</c>; null when every one is spelled as written.
+        /// movement key, or an entry's <c>name</c>, with <paramref name="withAreas"/> the <c>parkingAreas</c> key or an
+        /// area entry's <c>area</c>, <c>stands</c>, <c>maxAdg</c> or <c>airlines</c>, and with <paramref name="withFillets"/>
+        /// the <c>cornerFillets</c> key or a key of one of its entries; null when every one is spelled as written.
         /// </summary>
-        public string? MisspelledKey(bool withAreas)
+        public string? MisspelledKey(bool withAreas, bool withFillets)
         {
-            string[] topKeys = withAreas ? [.. WrittenKeys, ParkingAreasKey] : WrittenKeys;
-            foreach (string key in _json.Keys)
+            if (MisspelledTopKey(withAreas, withFillets) is { } topKey)
             {
-                if (Misspelling(topKeys, key) is { } expected)
-                {
-                    return $"{key} where the editor writes {expected}";
-                }
+                return topKey;
             }
 
-            if (withAreas && (MisspelledAreaKey() is { } areaKey))
+            string? listEntryKey =
+                (withAreas ? MisspelledEntryKey(ParkingAreasKey, AreaEntryKeys) : null)
+                ?? (withFillets ? MisspelledEntryKey(CornerFilletsKey, FilletEntryKeys) : null);
+            if (listEntryKey is not null)
             {
-                return areaKey;
+                return listEntryKey;
             }
 
             foreach (string key in WrittenKeys)
@@ -1179,15 +1583,47 @@ public static class AirportSidecarWriter
         public string WithValues(IReadOnlyList<(string Key, string Value)> values) =>
             _json.WithValues([.. values.Select(v => (v.Key, (string?)v.Value))]);
 
-        private string? MisspelledAreaKey()
+        private string? MisspelledTopKey(bool withAreas, bool withFillets)
         {
-            foreach (JsonObject entry in (AreaNodes() ?? []).OfType<JsonObject>())
+            List<string> topKeys = [.. WrittenKeys];
+            if (withAreas)
+            {
+                topKeys.Add(ParkingAreasKey);
+            }
+
+            if (withFillets)
+            {
+                topKeys.Add(CornerFilletsKey);
+            }
+
+            foreach (string key in _json.Keys)
+            {
+                if (Misspelling(topKeys, key) is { } expected)
+                {
+                    return $"{key} where the editor writes {expected}";
+                }
+            }
+
+            return null;
+        }
+
+        private List<JsonNode?>? Nodes(string listKey) =>
+            _json.Root[listKey] switch
+            {
+                JsonArray array => [.. array.Select(node => node?.DeepClone())],
+                null => Has(listKey) ? null : [],
+                _ => null,
+            };
+
+        private string? MisspelledEntryKey(string listKey, string[] entryKeys)
+        {
+            foreach (JsonObject entry in (Nodes(listKey) ?? []).OfType<JsonObject>())
             {
                 foreach (string key in entry.Select(p => p.Key))
                 {
-                    if (Misspelling(AreaEntryKeys, key) is { } expected)
+                    if (Misspelling(entryKeys, key) is { } expected)
                     {
-                        return $"{key} in {ParkingAreasKey} where the editor writes {expected}";
+                        return $"{key} in {listKey} where the editor writes {expected}";
                     }
                 }
             }
@@ -1195,7 +1631,7 @@ public static class AirportSidecarWriter
             return null;
         }
 
-        private static string? Misspelling(string[] keys, string key) =>
+        private static string? Misspelling(IEnumerable<string> keys, string key) =>
             keys.FirstOrDefault(k => k.Equals(key, StringComparison.OrdinalIgnoreCase) && (k != key));
 
         private static bool IsMisspelledName(string key) => key.Equals(NameKey, StringComparison.OrdinalIgnoreCase) && (key != NameKey);

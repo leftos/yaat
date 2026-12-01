@@ -290,7 +290,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         var parameters = new MessageBoxCustomParams
         {
             ContentTitle = "Unsaved changes",
-            ContentMessage = AirportEditorPromptText.UnsavedSidecar(airportName),
+            ContentMessage = AirportEditorPromptText.UnsavedSidecar(airportName, ViewModel.UnwrittenSidecarKinds),
             ButtonDefinitions =
             [
                 new ButtonDefinition { Name = write, IsDefault = true },

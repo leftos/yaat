@@ -442,7 +442,7 @@ public static class AirportSidecarLoader
     }
 
     /// <summary>What is wrong with an authored corner-fillet entry, or null when it is usable.</summary>
-    private static string? CornerFilletEntryProblem(CornerFilletEntry? entry)
+    internal static string? CornerFilletEntryProblem(CornerFilletEntry? entry)
     {
         if (entry is null)
         {
@@ -544,7 +544,7 @@ public static class AirportSidecarLoader
     }
 
     /// <summary>A validated override from an entry <see cref="CornerFilletEntryProblem"/> passed.</summary>
-    private static CornerFilletOverride ToCornerFilletOverride(CornerFilletEntry entry) =>
+    internal static CornerFilletOverride ToCornerFilletOverride(CornerFilletEntry entry) =>
         new(
             ApexLat: entry.Apex![1],
             ApexLon: entry.Apex[0],

@@ -10,7 +10,8 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// Movement-area marks and gate areas: the selected taxiway's mark is set in the Properties panel (<see cref="MarkPanel"/>) and kept in
 /// the editor, never fed to the sim's classification, until Write sidecar writes the marks into the airport's sidecar in
 /// the YAAT source checkout (<see cref="AirportSidecarWriter"/>). Unwritten marks are asked about before the window
-/// closes or another map opens, as are unwritten gate-area edits (AirportEditorViewModel.GateAreas.cs).
+/// closes or another map opens, as are unwritten gate-area edits (AirportEditorViewModel.GateAreas.cs) and corner fillet
+/// override edits (AirportEditorViewModel.Fillets.cs).
 /// </remarks>
 public sealed partial class AirportEditorViewModel
 {
@@ -34,8 +35,17 @@ public sealed partial class AirportEditorViewModel
     /// <summary>Gets or sets where Write sidecar finds the YAAT source checkout; the window reads it from the preferences.</summary>
     public Func<string?> SidecarCheckoutFolder { get; set; } = () => null;
 
-    /// <summary>Gets a value indicating whether marks or gate-area edits are set that Write sidecar has not written.</summary>
-    public bool HasUnwrittenSidecarChanges => (_pendingMarks.Count > 0) || HasUnwrittenAreaEdits;
+    /// <summary>
+    /// Gets a value indicating whether marks, gate-area edits or corner fillet override edits are set that Write sidecar has
+    /// not written.
+    /// </summary>
+    public bool HasUnwrittenSidecarChanges => (_pendingMarks.Count > 0) || HasUnwrittenAreaEdits || HasUnwrittenFilletEdits;
+
+    /// <summary>Gets the kinds of edit Write sidecar has not written, for the unwritten-sidecar question.</summary>
+    public UnwrittenSidecarKinds UnwrittenSidecarKinds =>
+        (_pendingMarks.Count > 0 ? UnwrittenSidecarKinds.MovementMarks : UnwrittenSidecarKinds.None)
+        | (HasUnwrittenAreaEdits ? UnwrittenSidecarKinds.GateAreas : UnwrittenSidecarKinds.None)
+        | (HasUnwrittenFilletEdits ? UnwrittenSidecarKinds.CornerFillets : UnwrittenSidecarKinds.None);
 
     /// <summary>Gets the marks Write sidecar would write: each touched taxiway and its mark (Inferred clears it).</summary>
     public IReadOnlyDictionary<string, MovementAreaMark> PendingMarks => _pendingMarks;
@@ -78,20 +88,17 @@ public sealed partial class AirportEditorViewModel
     }
 
     /// <summary>
-    /// Write sidecar: writes the unwritten marks into the airport's sidecar in the checkout. The status line says what was
-    /// written and that the precompute check is due, or why nothing was (no checkout, no airport, a sidecar that does not
-    /// parse); a refused write keeps the marks.
+    /// Write sidecar: writes the unwritten marks, gate-area edits and corner fillet override edits into the airport's sidecar
+    /// in the checkout. The status line says what was written and that the precompute check is due, or why nothing was (no
+    /// checkout, no airport, a sidecar that does not parse); a refused write keeps the edits. After a write the override
+    /// baseline is reread from the file.
     /// </summary>
-    /// <returns>True when the marks were written (or there was nothing to write).</returns>
+    /// <returns>True when the edits were written (or there was nothing to write).</returns>
     public bool WriteSidecarNow()
     {
-        AirportSidecarWriteResult result = AirportSidecarWriter.WriteSidecar(
-            SidecarCheckoutFolder(),
-            AirportId,
-            _imageryArtccId,
-            _pendingMarks,
-            PendingAreaEdits
-        );
+        EnsureBaseline();
+        var edits = new AirportSidecarEdits(_pendingMarks, PendingAreaEdits, FilletEdits());
+        AirportSidecarWriteResult result = AirportSidecarWriter.WriteSidecar(SidecarCheckoutFolder(), AirportId, _imageryArtccId, edits);
         if (result.Status is not (SidecarWriteStatus.Written or SidecarWriteStatus.NothingToWrite or SidecarWriteStatus.Unchanged))
         {
             StatusText = result.Message;
@@ -107,6 +114,7 @@ public sealed partial class AirportEditorViewModel
 
         _pendingMarks.Clear();
         _areaDrafts.Clear();
+        ReloadFilletBaseline();
         LoadBaseline();
         RefreshMarks();
         RebuildMarkPanel();
@@ -117,9 +125,10 @@ public sealed partial class AirportEditorViewModel
     [RelayCommand(CanExecute = nameof(HasUnwrittenSidecarChanges))]
     private void WriteSidecar() => WriteSidecarNow();
 
-    // True when no unwritten marks are lost by going on: none, the user discarded them, or Write sidecar wrote them.
+    // True when no unwritten sidecar edits are lost by going on: none, the user discarded them, or Write sidecar wrote them.
     private async Task<bool> ResolveUnwrittenSidecarAsync(bool closing)
     {
+        EnsureBaseline();
         if (!HasUnwrittenSidecarChanges)
         {
             return true;
@@ -135,6 +144,7 @@ public sealed partial class AirportEditorViewModel
         {
             _pendingMarks.Clear();
             DiscardAreaEdits();
+            DiscardFilletEdits();
             RefreshMarks();
             RebuildMarkPanel();
             RebuildGateAreaPanel();
@@ -155,7 +165,8 @@ public sealed partial class AirportEditorViewModel
         ForgetAreas();
     }
 
-    // Rereads the baseline when the checkout folder or the airport changed since it was read.
+    // Rereads the baseline when the checkout folder or the airport changed since it was read; the fillet draft is rebased
+    // onto the new override baseline then, but not on the first read after an open, which reads its own.
     private void EnsureBaseline()
     {
         string? folder = SidecarCheckoutFolder()?.Trim();
@@ -163,7 +174,12 @@ public sealed partial class AirportEditorViewModel
             string.Equals(folder, _baselineFolder, StringComparison.Ordinal) && string.Equals(AirportId, _baselineAirport, StringComparison.Ordinal);
         if ((!_baselineRead) || (!current))
         {
+            bool rebase = _baselineRead;
             LoadBaseline();
+            if (rebase)
+            {
+                RebaseFilletDraft();
+            }
         }
     }
 

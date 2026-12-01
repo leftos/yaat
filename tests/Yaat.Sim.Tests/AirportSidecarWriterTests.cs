@@ -475,8 +475,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
             _root,
             "SFO",
             "ZOA",
-            new Dictionary<string, MovementAreaMark>(),
-            [Area("Plot {n}", ["{n}-*"], ["UAL"], null)]
+            new AirportSidecarEdits(new Dictionary<string, MovementAreaMark>(), [Area("Plot {n}", ["{n}-*"], ["UAL"], null)], [])
         );
 
         Assert.True(result.Written, result.Message);
@@ -497,8 +496,11 @@ public sealed class AirportSidecarWriterTests : IDisposable
             _root,
             "OAK",
             "ZOA",
-            new Dictionary<string, MovementAreaMark> { ["TC"] = MovementAreaMark.MovementArea },
-            [Area("Cargo", ["PCM1"], [], null)]
+            new AirportSidecarEdits(
+                new Dictionary<string, MovementAreaMark> { ["TC"] = MovementAreaMark.MovementArea },
+                [Area("Cargo", ["PCM1"], [], null)],
+                []
+            )
         );
 
         Assert.True(result.Written, result.Message);
@@ -531,8 +533,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
             _root,
             "SQL",
             "ZOA",
-            new Dictionary<string, MovementAreaMark>(),
-            [Area("Ramp", ["A1"], [], null)]
+            new AirportSidecarEdits(new Dictionary<string, MovementAreaMark>(), [Area("Ramp", ["A1"], [], null)], [])
         );
 
         string path = Path.Combine(ZoaAirports, "sql.json");
@@ -852,6 +853,311 @@ public sealed class AirportSidecarWriterTests : IDisposable
         Assert.All(read.Target, a => Assert.NotNull(a.Alias));
     }
 
+    private const string SuppressEntry =
+        "    { \"apex\": [-122.2, 37.7], \"taxiways\": [\"A\", \"B\"], \"bearings\": [0, 90], \"suppress\": true, \"note\": \"Kept.\" }";
+
+    private const string RadiusEntry =
+        "    {\n      \"apex\": [-122.21, 37.71],\n      \"taxiways\": [\"C\", \"D\"],\n"
+        + "      \"bearings\": [10, 200],\n      \"radiusFt\": 80\n    }";
+
+    private const string ForceEntry = "    { \"apex\": [-122.22, 37.72], \"taxiways\": [\"E\", \"F\"], \"bearings\": [45, 135], \"force\": true }";
+
+    private const string NewSuppressText =
+        "[\n    {\n      \"apex\": [-122.2, 37.7],\n      \"taxiways\": [\"A\", \"B\"],\n"
+        + "      \"bearings\": [0, 90],\n      \"suppress\": true\n    }\n  ]";
+
+    private static readonly CornerFilletOverride SuppressCorner = Corner(37.7, -122.2, "A", "B", 0, 90) with { Suppress = true };
+
+    private static readonly CornerFilletOverride RadiusCorner = Corner(37.71, -122.21, "C", "D", 10, 200) with { RadiusFt = 80 };
+
+    private static readonly CornerFilletOverride ForceCorner = Corner(37.72, -122.22, "E", "F", 45, 135) with { Force = true };
+
+    [Fact]
+    public void CornerFillets_NewSection_IntoAnExistingFile()
+    {
+        string path = Copy("oak.json");
+        string original = File.ReadAllText(path);
+
+        AirportSidecarWriteResult result = WriteFillets([], [SuppressCorner]);
+
+        Assert.True(result.Written, result.Message);
+        int end = LastValueEnd(original);
+        Assert.Equal(original[..end] + ",\n  \"cornerFillets\": " + NewSuppressText + original[end..], File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void CornerFillets_IntoANewFile()
+    {
+        AirportSidecarWriteResult result = AirportSidecarWriter.WriteSidecar(_root, "SQL", "ZOA", FilletEdits([], [SuppressCorner]));
+
+        Assert.True(result.Written, result.Message);
+        string path = Path.Combine(ZoaAirports, "sql.json");
+        Assert.Equal("{\n  \"airportId\": \"SQL\",\n  \"cornerFillets\": " + NewSuppressText + "\n}\n", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void CornerFillets_UntouchedEntriesKeepTheirBytes()
+    {
+        string before = OakWithFillets(SuppressEntry, RadiusEntry);
+
+        AirportSidecarWriteResult result = WriteFillets([SuppressCorner, RadiusCorner], [SuppressCorner, RadiusCorner, ForceCorner]);
+
+        Assert.True(result.Written, result.Message);
+        string after = OakText();
+        Assert.StartsWith(before[..(before.IndexOf(RadiusEntry, StringComparison.Ordinal) + RadiusEntry.Length)], after, StringComparison.Ordinal);
+        Assert.Equal([SuppressCorner, RadiusCorner, ForceCorner], LoadedFillets());
+    }
+
+    [Fact]
+    public void CornerFillets_ChangedEntryRewrittenInPlace()
+    {
+        string before = OakWithFillets(SuppressEntry, RadiusEntry);
+        CornerFilletOverride changed = SuppressCorner with { Suppress = false, RadiusFt = 60 };
+
+        AirportSidecarWriteResult result = WriteFillets([SuppressCorner, RadiusCorner], [changed, RadiusCorner]);
+
+        Assert.True(result.Written, result.Message);
+        string rewritten =
+            "    {\n      \"apex\": [-122.2, 37.7],\n      \"taxiways\": [\"A\", \"B\"],\n      \"bearings\": [0, 90],\n"
+            + "      \"note\": \"Kept.\",\n      \"radiusFt\": 60\n    }";
+        Assert.Equal(before.Replace(SuppressEntry, rewritten, StringComparison.Ordinal), OakText());
+        Assert.Equal([changed, RadiusCorner], LoadedFillets());
+    }
+
+    [Fact]
+    public void CornerFillets_RemovedEntryDeleted()
+    {
+        string before = OakWithFillets(SuppressEntry, RadiusEntry, ForceEntry);
+
+        AirportSidecarWriteResult result = WriteFillets([SuppressCorner, RadiusCorner, ForceCorner], [SuppressCorner, ForceCorner]);
+
+        Assert.True(result.Written, result.Message);
+        Assert.Equal(before.Replace(RadiusEntry + ",\n", "", StringComparison.Ordinal), OakText());
+    }
+
+    [Fact]
+    public void CornerFillets_AllDefaultEntryRemoved()
+    {
+        string before = OakWithFillets(SuppressEntry, RadiusEntry);
+        CornerFilletOverride cleared = RadiusCorner with { RadiusFt = null };
+
+        AirportSidecarWriteResult result = WriteFillets([SuppressCorner, RadiusCorner], [SuppressCorner, cleared]);
+
+        Assert.True(result.Written, result.Message);
+        Assert.Equal(before.Replace(",\n" + RadiusEntry, "", StringComparison.Ordinal), OakText());
+        Assert.Equal([SuppressCorner], LoadedFillets());
+    }
+
+    [Fact]
+    public void CornerFillets_RoundTripThroughTheLoader()
+    {
+        string path = Copy("oak.json");
+        CornerFilletOverride pinned = Corner(37.7123456789, -122.2234567891, "TC", "W", 12.345678, 271.5) with
+        {
+            RadiusFt = 75.5,
+            Force = true,
+            TangentAFt = 40,
+            TangentBFt = 55.25,
+        };
+
+        AirportSidecarWriteResult result = WriteFillets([], [pinned, SuppressCorner]);
+
+        Assert.True(result.Written, result.Message);
+        AirportSidecarLoadResult loaded = AirportSidecarLoader.LoadFiles([path]);
+        Assert.Empty(loaded.Warnings);
+        Assert.Equal([pinned, SuppressCorner], Assert.Single(loaded.Airports).CornerFillets);
+    }
+
+    [Fact]
+    public void CornerFillets_NonListValueLeftUntouchedAndRefused()
+    {
+        string before = OakWith(",\n  \"cornerFillets\": { \"apex\": [-122.2, 37.7] }");
+
+        AirportSidecarWriteResult result = WriteFillets([], [SuppressCorner]);
+
+        Assert.Equal(SidecarWriteStatus.UnreadableSidecar, result.Status);
+        Assert.Equal(
+            OakFile + " has a cornerFillets value that is not a list; it was left untouched. Fix it by hand, then write again.",
+            result.Message
+        );
+        Assert.Equal(before, OakText());
+    }
+
+    [Fact]
+    public void ReadCornerFillets_ReadsWhatWasWritten()
+    {
+        Copy("oak.json");
+        WriteFillets([], [RadiusCorner, ForceCorner]);
+
+        CornerFilletOverrides? read = AirportSidecarWriter.ReadCornerFillets(_root, "OAK", "ZOA");
+
+        Assert.NotNull(read);
+        Assert.Equal([RadiusCorner, ForceCorner], read.Entries);
+        Assert.Empty(AirportSidecarWriter.ReadCornerFillets(_root, "SQL", "ZOA")!.Entries);
+        Assert.Null(AirportSidecarWriter.ReadCornerFillets(Path.Combine(_root, "missing"), "OAK", "ZOA"));
+    }
+
+    [Fact]
+    public void Between_NewAllDefaultDraftEntry_ProducesNoEdit()
+    {
+        CornerFilletOverride bare = Corner(37.73, -122.23, "G", "H", 5, 95);
+
+        Assert.Empty(CornerFilletEdit.Between([], [bare]));
+        Assert.Empty(CornerFilletEdit.Between([RadiusCorner], [RadiusCorner, bare]));
+        Assert.Equal([new CornerFilletEdit(RadiusCorner, null)], CornerFilletEdit.Between([RadiusCorner], [RadiusCorner with { RadiusFt = null }]));
+        Assert.Throws<ArgumentException>(() => new CornerFilletEdit(null, null));
+    }
+
+    [Fact]
+    public void CornerFillets_LoaderSkippedEntries_KeptUntouchedAndNeverMatched()
+    {
+        string[] skipped =
+        [
+            "    { \"apex\": [-122.2, 37.7], \"taxiways\": [\"A\", \"B\"], \"bearings\": [0, 90], \"suppress\": true, \"foo\": 1 }",
+            "    { \"apex\": [-122.21, 37.71], \"taxiways\": [\"C\", \"D\"], \"bearings\": [10, 200], \"radiusFt\": 0 }",
+            "    { \"apex\": [-122.22, 37.72], \"taxiways\": [\"E\", \"F\"], \"bearings\": [45, 400], \"force\": true }",
+            "    { \"apex\": [-122.23, 37.73], \"taxiways\": [\"G\", \" \"], \"bearings\": [5, 95], \"suppress\": true }",
+        ];
+        string before = OakWithFillets(skipped);
+        CornerFilletOverride[] keys =
+        [
+            SuppressCorner,
+            RadiusCorner with
+            {
+                RadiusFt = 0,
+            },
+            Corner(37.72, -122.22, "E", "F", 45, 400) with
+            {
+                Force = true,
+            },
+            Corner(37.73, -122.23, "G", "", 5, 95) with
+            {
+                Suppress = true,
+            },
+        ];
+        CornerFilletOverride changed = SuppressCorner with { Suppress = false, RadiusFt = 60 };
+
+        AirportSidecarWriteResult result = WriteFillets(keys, [changed]);
+
+        Assert.True(result.Written, result.Message);
+        string after = OakText();
+        string lastSkipped = skipped[^1];
+        Assert.StartsWith(before[..(before.IndexOf(lastSkipped, StringComparison.Ordinal) + lastSkipped.Length)], after, StringComparison.Ordinal);
+        Assert.Equal(5, JsonNode.Parse(after)!["cornerFillets"]!.AsArray().Count);
+        Assert.Equal([changed], Assert.Single(AirportSidecarLoader.LoadFiles([Path.Combine(ZoaAirports, "oak.json")]).Airports).CornerFillets);
+    }
+
+    [Theory]
+    [InlineData("    { \"apex\": [-122.21, 37.71], \"taxiways\": [\"C\", \"D\"], \"bearings\": [10, 200], \"radiusFt\": \"80\" }")]
+    [InlineData("    { \"apex\": [-122.21, 37.71], \"taxiways\": [\"C\", \"D\"], \"bearings\": [10, 200], \"suppress\": \"yes\" }")]
+    [InlineData("    5")]
+    public void CornerFillets_EntryTheLoaderCannotRead_RefusedAsUnreadable_FileUntouched(string entry)
+    {
+        string before = OakWithFillets(entry);
+
+        AirportSidecarWriteResult result = WriteFillets([], [SuppressCorner]);
+
+        Assert.Equal(SidecarWriteStatus.UnreadableSidecar, result.Status);
+        Assert.StartsWith(OakFile + " has a cornerFillets[0] entry the loader cannot read (", result.Message, StringComparison.Ordinal);
+        Assert.EndsWith("); it was left untouched. Fix it by hand, then write again.", result.Message, StringComparison.Ordinal);
+        Assert.Equal(before, OakText());
+    }
+
+    [Fact]
+    public void CornerFillets_NullAndProblemEntries_KeptAndNeverMatched()
+    {
+        const string Problem = "    { \"apex\": [-122.21, 37.71], \"taxiways\": [\"C\", \"D\"], \"bearings\": [10, 200], \"radiusFt\": 0 }";
+        string before = OakWithFillets("    null", Problem);
+
+        AirportSidecarWriteResult result = WriteFillets([RadiusCorner with { RadiusFt = 0 }], [RadiusCorner]);
+
+        Assert.True(result.Written, result.Message);
+        string after = OakText();
+        Assert.StartsWith(before[..(before.IndexOf(Problem, StringComparison.Ordinal) + Problem.Length)], after, StringComparison.Ordinal);
+        Assert.Equal(3, JsonNode.Parse(after)!["cornerFillets"]!.AsArray().Count);
+    }
+
+    [Fact]
+    public void CornerFillets_HalfPinned_Refused()
+    {
+        string path = Copy("oak.json");
+        string before = File.ReadAllText(path);
+
+        AirportSidecarWriteResult result = WriteFillets([], [SuppressCorner with { Suppress = false, TangentAFt = 30 }]);
+
+        Assert.Equal(SidecarWriteStatus.RefusedEdit, result.Status);
+        Assert.Equal("The corner of A and B pins one tangent only; a sidecar entry pins both or neither.", result.Message);
+        Assert.Equal(before, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void CornerFillets_MisspelledEntryKey_Refused()
+    {
+        string before = OakWithFillets("    { \"apex\": [-122.21, 37.71], \"taxiways\": [\"C\", \"D\"], \"bearings\": [10, 200], \"RadiusFt\": 80 }");
+
+        AirportSidecarWriteResult result = WriteFillets([], [SuppressCorner]);
+
+        Assert.Equal(SidecarWriteStatus.UnreadableSidecar, result.Status);
+        Assert.Contains("has the key RadiusFt in cornerFillets where the editor writes radiusFt", result.Message, StringComparison.Ordinal);
+        Assert.Equal(before, OakText());
+    }
+
+    [Fact]
+    public void CornerFillets_DuplicateEntries_LastRewrittenEarlierDeleted()
+    {
+        const string Earlier = "    { \"apex\": [-122.21, 37.71], \"taxiways\": [\"C\", \"D\"], \"bearings\": [10, 200], \"radiusFt\": 50 }";
+        string before = OakWithFillets(Earlier, RadiusEntry);
+        CornerFilletOverride changed = RadiusCorner with { RadiusFt = 60 };
+
+        AirportSidecarWriteResult result = WriteFillets([RadiusCorner], [changed]);
+
+        Assert.True(result.Written, result.Message);
+        string rewritten = RadiusEntry.Replace("80", "60", StringComparison.Ordinal);
+        Assert.Equal(before.Replace(Earlier + ",\n" + RadiusEntry, rewritten, StringComparison.Ordinal), OakText());
+        Assert.Equal([changed], LoadedFillets());
+    }
+
+    [Fact]
+    public void CornerFillets_SwappedTaxiwayOrder_KeepsTheFilesOrder()
+    {
+        string before = OakWithFillets(
+            "    { \"apex\": [-122.2, 37.7], \"taxiways\": [\"B\", \"A\"], \"bearings\": [90, 0], \"tangentFt\": [10, 20] }"
+        );
+        CornerFilletOverride inFile = Corner(37.7, -122.2, "B", "A", 90, 0) with { TangentAFt = 10, TangentBFt = 20 };
+        CornerFilletOverride draft = Corner(37.7, -122.2, "A", "B", 0, 90) with { TangentAFt = 25, TangentBFt = 10 };
+
+        AirportSidecarWriteResult result = WriteFillets([inFile], [draft]);
+
+        Assert.True(result.Written, result.Message);
+        Assert.Contains(
+            "    {\n      \"apex\": [-122.2, 37.7],\n      \"taxiways\": [\"B\", \"A\"],\n"
+                + "      \"bearings\": [90, 0],\n      \"tangentFt\": [10, 25]\n    }",
+            OakText(),
+            StringComparison.Ordinal
+        );
+        Assert.NotEqual(before, OakText());
+        Assert.Equal([inFile with { TangentBFt = 25 }], LoadedFillets());
+    }
+
+    private static CornerFilletOverride Corner(double lat, double lon, string a, string b, double bearingA, double bearingB) =>
+        new(lat, lon, a, b, bearingA, bearingB, Suppress: false, RadiusFt: null, Force: false, TangentAFt: null, TangentBFt: null);
+
+    private static AirportSidecarEdits FilletEdits(CornerFilletOverride[] baseline, CornerFilletOverride[] draft) =>
+        new(new Dictionary<string, MovementAreaMark>(), [], CornerFilletEdit.Between(baseline, draft));
+
+    private AirportSidecarWriteResult WriteFillets(CornerFilletOverride[] baseline, CornerFilletOverride[] draft) =>
+        AirportSidecarWriter.WriteSidecar(_root, "OAK", "ZOA", FilletEdits(baseline, draft));
+
+    // The shipped oak.json with a cornerFillets list of the given entries appended, written as the target.
+    private string OakWithFillets(params string[] entries) => OakWith(",\n  \"cornerFillets\": [\n" + string.Join(",\n", entries) + "\n  ]");
+
+    private IReadOnlyList<CornerFilletOverride> LoadedFillets()
+    {
+        AirportSidecarLoadResult loaded = AirportSidecarLoader.LoadFiles([Path.Combine(ZoaAirports, "oak.json")]);
+        Assert.Empty(loaded.Warnings);
+        return Assert.Single(loaded.Airports).CornerFillets;
+    }
+
     private static ParkingAreaEdit Area(string name, string[] stands, string[] airlines, AirplaneDesignGroup? adg) =>
         new(name, new ParkingAreaState(name, stands, airlines, adg));
 
@@ -884,7 +1190,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
     private static List<JsonNode?> ShippedAreaNodes(string path) => [.. JsonNode.Parse(File.ReadAllText(path))!["parkingAreas"]!.AsArray()];
 
     private AirportSidecarWriteResult WriteAreas(params ParkingAreaEdit[] edits) =>
-        AirportSidecarWriter.WriteSidecar(_root, "OAK", "ZOA", new Dictionary<string, MovementAreaMark>(), edits);
+        AirportSidecarWriter.WriteSidecar(_root, "OAK", "ZOA", new AirportSidecarEdits(new Dictionary<string, MovementAreaMark>(), edits, []));
 
     private string Copy(string fileName)
     {
