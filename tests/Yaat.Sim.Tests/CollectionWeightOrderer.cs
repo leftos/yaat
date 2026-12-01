@@ -12,8 +12,9 @@ namespace Yaat.Sim.Tests;
 /// hands collections to its worker pool in this order and starts each next one as a lane frees up,
 /// which makes longest-first the greedy schedule the suite wants. Weights come from the committed
 /// <c>collection-weights.json</c> (rebuilt by <c>tools/refresh-sim-collection-weights.py</c>); a
-/// collection missing from it weighs 0 and runs after the known ones, and every tie sorts by key so
-/// the order is deterministic from run to run.
+/// collection missing from it weighs more than every listed one, so a collection new since the
+/// table was rebuilt starts first rather than last, and every tie sorts by key so the order is
+/// deterministic from run to run.
 /// </summary>
 internal sealed class CollectionWeightOrderer : ITestCollectionOrderer
 {
@@ -36,16 +37,28 @@ internal sealed class CollectionWeightOrderer : ITestCollectionOrderer
     /// <typeparam name="T">The collection type.</typeparam>
     /// <param name="collections">The collections to order.</param>
     /// <param name="keyOf">The weight-table key to look each collection up by.</param>
-    /// <param name="weights">The weight table; a key it lacks weighs 0.</param>
+    /// <param name="weights">The weight table; a key it lacks weighs <see cref="UnknownCollectionWeight"/>.</param>
     /// <returns>The same collections, heaviest first.</returns>
-    internal static IReadOnlyList<T> Order<T>(IReadOnlyCollection<T> collections, Func<T, string> keyOf, IReadOnlyDictionary<string, int> weights) =>
+    internal static IReadOnlyList<T> Order<T>(IReadOnlyCollection<T> collections, Func<T, string> keyOf, IReadOnlyDictionary<string, int> weights)
+    {
+        int unknownWeight = UnknownCollectionWeight(weights);
+        return
         [
             .. collections
                 .Select(collection => (Collection: collection, Key: keyOf(collection)))
-                .OrderByDescending(entry => weights.GetValueOrDefault(entry.Key))
+                .OrderByDescending(entry => weights.GetValueOrDefault(entry.Key, unknownWeight))
                 .ThenBy(entry => entry.Key, StringComparer.Ordinal)
                 .Select(entry => entry.Collection),
         ];
+    }
+
+    /// <summary>
+    /// The weight of a collection the table lacks: one above the table's heaviest, so a new heavy
+    /// collection starts first and a table gone stale never leaves it at the tail.
+    /// </summary>
+    /// <param name="weights">The weight table.</param>
+    /// <returns>The default weight for a collection the table does not list.</returns>
+    internal static int UnknownCollectionWeight(IReadOnlyDictionary<string, int> weights) => weights.Count == 0 ? 1 : weights.Values.Max() + 1;
 
     /// <summary>The weight-table key for a collection.</summary>
     /// <param name="collection">The collection to key.</param>

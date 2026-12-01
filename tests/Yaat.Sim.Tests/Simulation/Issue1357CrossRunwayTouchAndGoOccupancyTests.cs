@@ -6,6 +6,7 @@ using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Tests.Weather;
 
 namespace Yaat.Sim.Tests.Simulation;
 
@@ -23,6 +24,9 @@ namespace Yaat.Sim.Tests.Simulation;
 /// lining up, taking off or rejecting a takeoff, the assigned runway otherwise. Full replay from t=0: the fix changes no behaviour
 /// before the first misjudgement.
 /// </summary>
+// The replay pins a GFS wind grid, and WindGridRegistry.ResetForTests clears pinned entries: this class shares
+// the registry's collection so no reset runs during its replay.
+[Collection(WindGridRegistryCollection.Name)]
 public class Issue1357CrossRunwayTouchAndGoOccupancyTests(ITestOutputHelper output)
 {
     private const string RecordingPath = "TestData/issue1357-oak-cto-mlt-28l-occupancy-recording.zip";

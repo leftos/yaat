@@ -4,6 +4,7 @@ using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Tests.Weather;
 
 namespace Yaat.Sim.Tests.Simulation;
 
@@ -15,6 +16,9 @@ namespace Yaat.Sim.Tests.Simulation;
 /// <see cref="HoldingInPositionPhase"/>, where RES, CROSS and BREAK cannot move it. An aircraft is not clear of a runway
 /// until every part of it has crossed the holding position marking (AIM 2-3-5.a.1, AIM 4-3-21.b).
 /// </summary>
+// The replay pins a GFS wind grid, and WindGridRegistry.ResetForTests clears pinned entries: this class shares
+// the registry's collection so no reset runs during its replay.
+[Collection(WindGridRegistryCollection.Name)]
 public sealed class Issue1356CrossDestinationRunwayEndsClearTests(ITestOutputHelper output)
 {
     private const string RecordingPath = "TestData/issue1356-oak-n7lj-cross-far-bar-recording.yaat-bug-report-bundle.zip";

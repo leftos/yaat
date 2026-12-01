@@ -5,9 +5,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
-    <!-- Server GC: the suite runs 16 allocation-heavy replay tests at once; workstation GC left every
-         test thread waiting on gen0 suspensions (measured: 92 s -> 80 s for the Sim suite). -->
-    <ServerGarbageCollector>true</ServerGarbageCollector>
+    <!-- Server GC: the suite runs many allocation-heavy replay tests at once. On a 16-lane parallel subset it
+         measured faster in wall than workstation GC (48.3 s -> 45.2 s, two runs each), with a lower peak working set. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>
