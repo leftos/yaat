@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Text.Json;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Weather;
 
 namespace Yaat.Sim.Tests.Helpers;
 
@@ -13,7 +14,27 @@ public static class RecordingLoader
     // each) otherwise re-decode every Brotli snapshot per test.
     private static readonly ConcurrentDictionary<string, SessionRecording?> Cache = new(StringComparer.OrdinalIgnoreCase);
 
-    public static SessionRecording? Load(string path) => Cache.GetOrAdd(Path.GetFullPath(path), static p => LoadUncached(p));
+    /// <summary>
+    /// The recording at <paramref name="path"/>, decoded once per process. A recording that pins wind grids is refused inside
+    /// <see cref="WindGridRegistry.IsolateForTests"/>: its pins would live in the test's isolated store while the cache hands the
+    /// recording to every later test.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The recording pins wind grids and an isolated scope is open.</exception>
+    public static SessionRecording? Load(string path) =>
+        RefuseWindGridsInIsolation(Cache.GetOrAdd(Path.GetFullPath(path), static p => RefuseWindGridsInIsolation(LoadUncached(p))));
+
+    private static SessionRecording? RefuseWindGridsInIsolation(SessionRecording? recording)
+    {
+        if (!WindGridRegistry.IsIsolated || (recording?.WindGridPins is not { Hashes.Count: > 0 }))
+        {
+            return recording;
+        }
+
+        throw new InvalidOperationException(
+            "RecordingLoader caches recordings for the whole process: "
+                + "do not load a recording that pins wind grids inside WindGridRegistry.IsolateForTests()."
+        );
+    }
 
     private static SessionRecording? LoadUncached(string path)
     {

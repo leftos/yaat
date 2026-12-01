@@ -1,7 +1,6 @@
 using System.Text;
 using Xunit;
 using Yaat.Sim.Tests.Simulation;
-using Yaat.Sim.Tests.Weather;
 
 namespace Yaat.Sim.Tests;
 
@@ -65,7 +64,6 @@ public class CollectionWeightOrdererTests
 
         IReadOnlyDictionary<string, int> weights = CollectionWeightOrderer.Weights;
         Assert.Contains("NavDbMutator", weights.Keys);
-        Assert.Contains(WindGridRegistryCollection.Name, weights.Keys);
         Assert.Contains(typeof(Issue153S2Oak5GeneratorsE2ETests).FullName!, weights.Keys);
 
         const string unknownCollection = "test collection for X";

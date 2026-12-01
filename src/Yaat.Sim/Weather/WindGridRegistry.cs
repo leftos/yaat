@@ -31,21 +31,20 @@ public static class WindGridRegistry
     /// </summary>
     public const int MaxRoomGrids = 16;
 
-    private static readonly Lock Gate = new();
-    private static readonly Dictionary<string, Entry> Entries = new(StringComparer.Ordinal);
-    private static long _clock;
+    private static readonly Store Process = new();
+    private static readonly AsyncLocal<Store?> Isolated = new();
+
+    /// <summary>The store every member works on: the test's isolated one inside <see cref="IsolateForTests"/>, else the process's.</summary>
+    private static Store Current => Isolated.Value ?? Process;
 
     /// <summary>The number of grids held, pinned or not.</summary>
-    public static int Count
-    {
-        get
-        {
-            lock (Gate)
-            {
-                return Entries.Count;
-            }
-        }
-    }
+    public static int Count => Current.Count;
+
+    /// <summary>
+    /// Test-only: true while an <see cref="IsolateForTests"/> scope is open in the current async execution context, so the
+    /// registry works on that scope's store and not the process's.
+    /// </summary>
+    public static bool IsIsolated => Isolated.Value is not null;
 
     /// <summary>
     /// Decompresses a Brotli-compressed grid entry, reading at most <see cref="MaxGridBytes"/> + 1 bytes of its output, so an
@@ -90,7 +89,7 @@ public static class WindGridRegistry
     public static string Register(byte[] grib2)
     {
         string hash = HashOf(grib2);
-        Store(hash, grib2, pin: false);
+        Current.Insert(hash, grib2, pin: false);
         return hash;
     }
 
@@ -106,42 +105,14 @@ public static class WindGridRegistry
     public static IDisposable RegisterAndPin(byte[] grib2, out string hash)
     {
         hash = HashOf(grib2);
-        return Store(hash, grib2, pin: true)!;
+        return Current.Insert(hash, grib2, pin: true)!;
     }
 
     /// <summary>The decoded field registered under <paramref name="hash"/>; marks the entry used.</summary>
-    public static bool TryGetField(string hash, [NotNullWhen(true)] out GriddedWindField? field)
-    {
-        lock (Gate)
-        {
-            if (Entries.TryGetValue(hash, out Entry? entry))
-            {
-                entry.LastUse = ++_clock;
-                field = entry.Field;
-                return true;
-            }
-        }
-
-        field = null;
-        return false;
-    }
+    public static bool TryGetField(string hash, [NotNullWhen(true)] out GriddedWindField? field) => Current.TryGetField(hash, out field);
 
     /// <summary>The raw GRIB2 bytes registered under <paramref name="hash"/>; marks the entry used.</summary>
-    public static bool TryGetBytes(string hash, out ReadOnlyMemory<byte> bytes)
-    {
-        lock (Gate)
-        {
-            if (Entries.TryGetValue(hash, out Entry? entry))
-            {
-                entry.LastUse = ++_clock;
-                bytes = entry.Bytes;
-                return true;
-            }
-        }
-
-        bytes = ReadOnlyMemory<byte>.Empty;
-        return false;
-    }
+    public static bool TryGetBytes(string hash, out ReadOnlyMemory<byte> bytes) => Current.TryGetBytes(hash, out bytes);
 
     /// <summary>
     /// Keeps the grid under <paramref name="hash"/> from eviction until the returned handle is disposed. Pins count: the
@@ -152,22 +123,7 @@ public static class WindGridRegistry
         TryPin(hash, out IDisposable? pin) ? pin : throw new KeyNotFoundException($"Cannot pin GFS wind grid {hash}: it is not registered");
 
     /// <summary><see cref="Pin"/>, returning false instead of throwing when no grid is registered under <paramref name="hash"/>.</summary>
-    public static bool TryPin(string hash, [NotNullWhen(true)] out IDisposable? pin)
-    {
-        lock (Gate)
-        {
-            if (!Entries.TryGetValue(hash, out Entry? entry))
-            {
-                pin = null;
-                return false;
-            }
-
-            entry.LastUse = ++_clock;
-            entry.PinCount++;
-            pin = new PinHandle(hash, entry);
-            return true;
-        }
-    }
+    public static bool TryPin(string hash, [NotNullWhen(true)] out IDisposable? pin) => Current.TryPin(hash, out pin);
 
     /// <summary>
     /// Sets <paramref name="profile"/>'s <see cref="WeatherProfile.WindGrid"/> from its <see cref="WeatherProfile.WindGridHash"/>.
@@ -208,96 +164,189 @@ public static class WindGridRegistry
         (profile.Metars.Count > 0) && (profile.WindLayers.Count > 0) && (profile.WindLayers[0].Altitude == 0);
 
     /// <summary>
-    /// Forgets every grid and pin, so a test starts from an empty registry. A pin handle taken before the reset releases
-    /// nothing afterwards, even when the same bytes have been registered again.
+    /// Test-only: gives the current async execution context (and every task and thread it flows into) an empty registry of
+    /// its own until the returned scope is disposed, so the test's registrations, pins and <see cref="ResetForTests"/> never
+    /// reach the process-wide store, which is never reset. Disposing restores the store the scope replaced, so scopes nest;
+    /// a second dispose does nothing.
     /// </summary>
+    public static IDisposable IsolateForTests()
+    {
+        var scope = new IsolationScope(Isolated.Value);
+        Isolated.Value = new Store();
+        return scope;
+    }
+
+    /// <summary>
+    /// Forgets every grid and pin in the current isolated store (<see cref="IsolateForTests"/>), so a test starts again from an
+    /// empty registry. A pin handle taken before the reset releases nothing afterwards, even when the same bytes have been
+    /// registered again. The process-wide store is never reset.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No <see cref="IsolateForTests"/> scope is open.</exception>
     public static void ResetForTests()
     {
-        lock (Gate)
-        {
-            Entries.Clear();
-            _clock = 0;
-        }
+        Store store =
+            Isolated.Value
+            ?? throw new InvalidOperationException(
+                "WindGridRegistry.ResetForTests needs an isolated scope: open WindGridRegistry.IsolateForTests() in the test class's constructor."
+            );
+        store.Reset();
     }
 
-    /// <summary>Inserts the grid unless held, marks it used, pins it when asked, then evicts past the unpinned bound.</summary>
-    private static PinHandle? Store(string hash, byte[] grib2, bool pin)
+    /// <summary>One registry's grids: the process's, or a test's isolated one.</summary>
+    private sealed class Store
     {
-        lock (Gate)
+        private readonly Lock _gate = new();
+        private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
+        private long _clock;
+
+        public int Count
         {
-            if (Entries.TryGetValue(hash, out Entry? held))
+            get
             {
-                return UseAndPin(hash, held, pin);
+                lock (_gate)
+                {
+                    return _entries.Count;
+                }
             }
         }
 
-        byte[] copy = [.. grib2];
-        var field = GriddedWindField.FromMessages(Grib2Reader.Read(copy));
-        lock (Gate)
+        public bool TryGetField(string hash, [NotNullWhen(true)] out GriddedWindField? field)
         {
-            if (Entries.TryGetValue(hash, out Entry? raced))
+            lock (_gate)
             {
-                return UseAndPin(hash, raced, pin);
+                if (_entries.TryGetValue(hash, out Entry? entry))
+                {
+                    entry.LastUse = ++_clock;
+                    field = entry.Field;
+                    return true;
+                }
             }
 
-            var entry = new Entry(copy, field);
-            Entries[hash] = entry;
-            if (Log.IsEnabled(LogLevel.Information))
+            field = null;
+            return false;
+        }
+
+        public bool TryGetBytes(string hash, out ReadOnlyMemory<byte> bytes)
+        {
+            lock (_gate)
             {
-                Log.LogInformation(
-                    "Registered GFS wind grid {Hash}: {Bytes} bytes, run {ReferenceTimeUtc:u} f{ForecastHours:D3}, {Levels} levels",
-                    hash,
-                    copy.Length,
-                    field.ReferenceTimeUtc,
-                    field.ForecastHours,
-                    field.LevelsHpa.Count
-                );
+                if (_entries.TryGetValue(hash, out Entry? entry))
+                {
+                    entry.LastUse = ++_clock;
+                    bytes = entry.Bytes;
+                    return true;
+                }
             }
-            PinHandle? handle = UseAndPin(hash, entry, pin);
-            EvictUnpinned();
-            return handle;
-        }
-    }
 
-    private static PinHandle? UseAndPin(string hash, Entry entry, bool pin)
-    {
-        entry.LastUse = ++_clock;
-        if (!pin)
-        {
-            return null;
+            bytes = ReadOnlyMemory<byte>.Empty;
+            return false;
         }
 
-        entry.PinCount++;
-        return new PinHandle(hash, entry);
-    }
-
-    private static void Unpin(string hash, Entry pinned)
-    {
-        lock (Gate)
+        public bool TryPin(string hash, [NotNullWhen(true)] out IDisposable? pin)
         {
-            // The entry a handle pinned may have been dropped by ResetForTests and the bytes registered again as a new entry;
-            // the handle then has nothing to release.
-            if (Entries.TryGetValue(hash, out Entry? entry) && ReferenceEquals(entry, pinned) && (entry.PinCount > 0))
+            lock (_gate)
             {
-                entry.PinCount--;
+                if (!_entries.TryGetValue(hash, out Entry? entry))
+                {
+                    pin = null;
+                    return false;
+                }
+
+                entry.LastUse = ++_clock;
+                entry.PinCount++;
+                pin = new PinHandle(this, hash, entry);
+                return true;
+            }
+        }
+
+        public void Reset()
+        {
+            lock (_gate)
+            {
+                _entries.Clear();
+                _clock = 0;
+            }
+        }
+
+        /// <summary>Inserts the grid unless held, marks it used, pins it when asked, then evicts past the unpinned bound.</summary>
+        public PinHandle? Insert(string hash, byte[] grib2, bool pin)
+        {
+            lock (_gate)
+            {
+                if (_entries.TryGetValue(hash, out Entry? held))
+                {
+                    return UseAndPin(hash, held, pin);
+                }
+            }
+
+            byte[] copy = [.. grib2];
+            var field = GriddedWindField.FromMessages(Grib2Reader.Read(copy));
+            lock (_gate)
+            {
+                if (_entries.TryGetValue(hash, out Entry? raced))
+                {
+                    return UseAndPin(hash, raced, pin);
+                }
+
+                var entry = new Entry(copy, field);
+                _entries[hash] = entry;
+                if (Log.IsEnabled(LogLevel.Information))
+                {
+                    Log.LogInformation(
+                        "Registered GFS wind grid {Hash}: {Bytes} bytes, run {ReferenceTimeUtc:u} f{ForecastHours:D3}, {Levels} levels",
+                        hash,
+                        copy.Length,
+                        field.ReferenceTimeUtc,
+                        field.ForecastHours,
+                        field.LevelsHpa.Count
+                    );
+                }
+                PinHandle? handle = UseAndPin(hash, entry, pin);
                 EvictUnpinned();
+                return handle;
             }
         }
-    }
 
-    private static void EvictUnpinned()
-    {
-        List<KeyValuePair<string, Entry>> unpinned = [.. Entries.Where(e => e.Value.PinCount == 0).OrderBy(e => e.Value.LastUse)];
-        for (int i = 0; i < unpinned.Count - MaxUnpinned; i++)
+        public void Unpin(string hash, Entry pinned)
         {
-            Entries.Remove(unpinned[i].Key);
-            if (Log.IsEnabled(LogLevel.Information))
+            lock (_gate)
             {
-                Log.LogInformation(
-                    "Evicted GFS wind grid {Hash}, the least recently used of {Count} unpinned grids",
-                    unpinned[i].Key,
-                    unpinned.Count
-                );
+                // The entry a handle pinned may have been dropped by ResetForTests and the bytes registered again as a new entry;
+                // the handle then has nothing to release.
+                if (_entries.TryGetValue(hash, out Entry? entry) && ReferenceEquals(entry, pinned) && (entry.PinCount > 0))
+                {
+                    entry.PinCount--;
+                    EvictUnpinned();
+                }
+            }
+        }
+
+        private PinHandle? UseAndPin(string hash, Entry entry, bool pin)
+        {
+            entry.LastUse = ++_clock;
+            if (!pin)
+            {
+                return null;
+            }
+
+            entry.PinCount++;
+            return new PinHandle(this, hash, entry);
+        }
+
+        private void EvictUnpinned()
+        {
+            List<KeyValuePair<string, Entry>> unpinned = [.. _entries.Where(e => e.Value.PinCount == 0).OrderBy(e => e.Value.LastUse)];
+            for (int i = 0; i < unpinned.Count - MaxUnpinned; i++)
+            {
+                _entries.Remove(unpinned[i].Key);
+                if (Log.IsEnabled(LogLevel.Information))
+                {
+                    Log.LogInformation(
+                        "Evicted GFS wind grid {Hash}, the least recently used of {Count} unpinned grids",
+                        unpinned[i].Key,
+                        unpinned.Count
+                    );
+                }
             }
         }
     }
@@ -310,7 +359,8 @@ public static class WindGridRegistry
         public int PinCount { get; set; }
     }
 
-    private sealed class PinHandle(string hash, Entry entry) : IDisposable
+    /// <summary>A pin on one entry of one store; it releases in that store whichever store is current when it is disposed.</summary>
+    private sealed class PinHandle(Store store, string hash, Entry entry) : IDisposable
     {
         private int _disposed;
 
@@ -318,7 +368,20 @@ public static class WindGridRegistry
         {
             if (Interlocked.Exchange(ref _disposed, 1) == 0)
             {
-                Unpin(hash, entry);
+                store.Unpin(hash, entry);
+            }
+        }
+    }
+
+    private sealed class IsolationScope(Store? previous) : IDisposable
+    {
+        private int _disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            {
+                Isolated.Value = previous;
             }
         }
     }

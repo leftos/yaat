@@ -11,9 +11,14 @@ using Yaat.Sim.Weather;
 
 namespace Yaat.Sim.Tests.Simulation;
 
-[Collection(WindGridRegistryCollection.Name)]
-public class RecordingArchiveTests
+public class RecordingArchiveTests : IDisposable
 {
+    private readonly IDisposable _isolation;
+
+    public RecordingArchiveTests() => _isolation = WindGridRegistry.IsolateForTests();
+
+    public void Dispose() => _isolation.Dispose();
+
     private static SessionRecording CreateTestRecording(int snapshotCount)
     {
         var actions = new List<RecordedAction>

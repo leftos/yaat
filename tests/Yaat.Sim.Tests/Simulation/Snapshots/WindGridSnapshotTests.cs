@@ -12,14 +12,17 @@ namespace Yaat.Sim.Tests.Simulation.Snapshots;
 /// A snapshot carries the GFS grid by its hash inside the weather JSON and the aircraft's declination cache position, so
 /// a restore flies on the same grid and the same declination as the run it was taken from.
 /// </summary>
-[Collection(WindGridRegistryCollection.Name)]
-public sealed class WindGridSnapshotTests
+public sealed class WindGridSnapshotTests : IDisposable
 {
+    private readonly IDisposable _isolation;
+
     public WindGridSnapshotTests()
     {
         TestVnasData.EnsureInitialized();
-        WindGridRegistry.ResetForTests();
+        _isolation = WindGridRegistry.IsolateForTests();
     }
+
+    public void Dispose() => _isolation.Dispose();
 
     [Fact]
     public void Snapshot_WithGridHash_RestoresTheGrid()

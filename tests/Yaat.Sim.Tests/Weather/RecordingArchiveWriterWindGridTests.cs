@@ -9,10 +9,13 @@ namespace Yaat.Sim.Tests.Weather;
 /// <see cref="RecordingArchiveWriter.WriteReferencedWindGrids"/> bundles every grid the weather text names, wherever it is
 /// named, once per hash, for the writers that hold the weather and the action log but no <see cref="SessionRecording"/>.
 /// </summary>
-[Collection(WindGridRegistryCollection.Name)]
-public sealed class RecordingArchiveWriterWindGridTests
+public sealed class RecordingArchiveWriterWindGridTests : IDisposable
 {
-    public RecordingArchiveWriterWindGridTests() => WindGridRegistry.ResetForTests();
+    private readonly IDisposable _isolation;
+
+    public RecordingArchiveWriterWindGridTests() => _isolation = WindGridRegistry.IsolateForTests();
+
+    public void Dispose() => _isolation.Dispose();
 
     [Fact]
     public void WriteReferencedWindGrids_FromWeatherAndActions_WritesEachHashOnce()
