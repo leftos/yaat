@@ -439,61 +439,80 @@ internal static class SharedArmTangentPass
         ReconcileContext context
     )
     {
-        (JunctionPlan jp1, TaxiwayArm arm1) = side1;
-        (JunctionPlan jp2, TaxiwayArm arm2) = side2;
-        List<ResolvedArmCut> cuts1 = UnforcedCutsOn(jp1, arm1, context.AllCuts);
-        List<ResolvedArmCut> cuts2 = UnforcedCutsOn(jp2, arm2, context.AllCuts);
+        List<ResolvedArmCut> cuts1 = UnforcedCutsOn(side1.Plan, side1.Arm, context.AllCuts);
+        List<ResolvedArmCut> cuts2 = UnforcedCutsOn(side2.Plan, side2.Arm, context.AllCuts);
         if ((cuts1.Count == 0) && (cuts2.Count == 0))
         {
             return;
         }
 
-        double d1 = cuts1.Count > 0 ? cuts1.Max(c => c.DistanceAlongArmFt) : 0;
-        double d2 = cuts2.Count > 0 ? cuts2.Max(c => c.DistanceAlongArmFt) : 0;
+        double reach1 = MaxReach(cuts1);
+        double reach2 = MaxReach(cuts2);
         double sharedLengthFt = SharedLengthFt(side1, side2);
-        double clearGapFt = sharedLengthFt - (d1 + d2);
-        if (clearGapFt >= FilletConstants.MinSharedArmClearGapFt)
+        var pair = new UnforcedArmPair(side1, side2, cuts1, cuts2, reach1, reach2, sharedLengthFt, sharedLengthFt - (reach1 + reach2));
+        if (pair.ClearGapFt >= FilletConstants.MinSharedArmClearGapFt)
         {
             return;
         }
 
-        if ((clearGapFt > FilletConstants.CoincidentNodeThresholdFt) && (sharedLengthFt > FilletConstants.MinSharedArmClearGapFt))
+        if ((pair.ClearGapFt > FilletConstants.CoincidentNodeThresholdFt) && (pair.SharedLengthFt > FilletConstants.MinSharedArmClearGapFt))
         {
-            // Dead zone: the cut sets don't collide, but the straight left between them is shorter
-            // than the navigator's look-ahead cap — an orbit-trap sliver the pure-pursuit follower
-            // cannot converge on. Scale both sets down so a navigable straight remains. (Sets within
-            // the coincident threshold fall through to the abut-and-merge path below, which fuses
-            // them into one shared tangent node.)
-            double shrink = (sharedLengthFt - FilletConstants.MinSharedArmClearGapFt) / (d1 + d2);
-            ScaleCutSet(jp1, arm1, cuts1, shrink, context.AllCuts);
-            ScaleCutSet(jp2, arm2, cuts2, shrink, context.AllCuts);
-            context.Warnings.Add(
-                new PlanWarning(
-                    jp1.JunctionNodeId,
-                    null,
-                    PlanWarning.SharedArmScaled,
-                    $"Scaled shared arm {arm1.TaxiwayName} between J{jp1.JunctionNodeId}/J{jp2.JunctionNodeId} by {shrink:F3} "
-                        + $"to keep a {FilletConstants.MinSharedArmClearGapFt:F0} ft navigable straight"
-                )
-            );
+            ScaleToKeepStraight(pair, context);
             return;
         }
 
-        double scale = (sharedLengthFt - 1.0) / (d1 + d2);
-        ScaleCutSet(jp1, arm1, cuts1, scale, context.AllCuts);
-        ScaleCutSet(jp2, arm2, cuts2, scale, context.AllCuts);
+        AbutAndMerge(pair, context);
+    }
 
+    /// <summary>One shared arm's two unforced cut sets, their reaches and the straight left between them, feet.</summary>
+    private readonly record struct UnforcedArmPair(
+        (JunctionPlan Plan, TaxiwayArm Arm) Side1,
+        (JunctionPlan Plan, TaxiwayArm Arm) Side2,
+        List<ResolvedArmCut> Cuts1,
+        List<ResolvedArmCut> Cuts2,
+        double Reach1,
+        double Reach2,
+        double SharedLengthFt,
+        double ClearGapFt
+    );
+
+    /// <summary>
+    /// The dead zone: the cut sets don't collide, but the straight left between them is shorter than the navigator's
+    /// look-ahead cap — an orbit-trap sliver the pure-pursuit follower cannot converge on. Scale both sets down so a navigable
+    /// straight remains. (Sets within the coincident threshold take <see cref="AbutAndMerge"/> instead, which fuses them into
+    /// one shared tangent node.)
+    /// </summary>
+    private static void ScaleToKeepStraight(UnforcedArmPair pair, ReconcileContext context)
+    {
+        double shrink = (pair.SharedLengthFt - FilletConstants.MinSharedArmClearGapFt) / (pair.Reach1 + pair.Reach2);
+        ScaleCutSet(pair.Side1.Plan, pair.Side1.Arm, pair.Cuts1, shrink, context.AllCuts);
+        ScaleCutSet(pair.Side2.Plan, pair.Side2.Arm, pair.Cuts2, shrink, context.AllCuts);
         context.Warnings.Add(
-            new PlanWarning(
-                jp1.JunctionNodeId,
-                null,
-                PlanWarning.SharedArmScaled,
-                $"Scaled shared arm {arm1.TaxiwayName} between J{jp1.JunctionNodeId}/J{jp2.JunctionNodeId} by {scale:F3}"
+            SharedArmScaledWarning(
+                pair.Side1.Plan,
+                pair.Side2.Plan,
+                pair.Side1.Arm,
+                shrink,
+                $" to keep a {FilletConstants.MinSharedArmClearGapFt:F0} ft navigable straight"
             )
         );
+    }
 
-        ResolvedArmCut? far1 = UsedUnforcedCutsOn(jp1, arm1, context).OrderByDescending(c => c.DistanceAlongArmFt).FirstOrDefault();
-        ResolvedArmCut? far2 = UsedUnforcedCutsOn(jp2, arm2, context).OrderByDescending(c => c.DistanceAlongArmFt).FirstOrDefault();
+    /// <summary>Overlapping or near-abutting cut sets: scale them to abut, then merge their far cuts into one tangent node.</summary>
+    private static void AbutAndMerge(UnforcedArmPair pair, ReconcileContext context)
+    {
+        double scale = (pair.SharedLengthFt - 1.0) / (pair.Reach1 + pair.Reach2);
+        ScaleCutSet(pair.Side1.Plan, pair.Side1.Arm, pair.Cuts1, scale, context.AllCuts);
+        ScaleCutSet(pair.Side2.Plan, pair.Side2.Arm, pair.Cuts2, scale, context.AllCuts);
+        context.Warnings.Add(SharedArmScaledWarning(pair.Side1.Plan, pair.Side2.Plan, pair.Side1.Arm, scale, string.Empty));
+        MergeFarCuts(pair.Side1, pair.Side2, context);
+    }
+
+    /// <summary>Merges the pair's far cuts into one shared tangent node when the scaled sets land within the coincident threshold.</summary>
+    private static void MergeFarCuts((JunctionPlan Plan, TaxiwayArm Arm) side1, (JunctionPlan Plan, TaxiwayArm Arm) side2, ReconcileContext context)
+    {
+        ResolvedArmCut? far1 = UsedUnforcedCutsOn(side1.Plan, side1.Arm, context).OrderByDescending(c => c.DistanceAlongArmFt).FirstOrDefault();
+        ResolvedArmCut? far2 = UsedUnforcedCutsOn(side2.Plan, side2.Arm, context).OrderByDescending(c => c.DistanceAlongArmFt).FirstOrDefault();
         if ((far1 is not null) && (far2 is not null))
         {
             double gapFt = GeoMath.DistanceNm(far1.Position, far2.Position) * GeoMath.FeetPerNm;
@@ -503,6 +522,18 @@ internal static class SharedArmTangentPass
             }
         }
     }
+
+    /// <summary>The warning that a shared arm's cut sets were scaled by <paramref name="scale"/>, <paramref name="suffix"/> after it.</summary>
+    private static PlanWarning SharedArmScaledWarning(JunctionPlan jp1, JunctionPlan jp2, TaxiwayArm arm, double scale, string suffix) =>
+        new(
+            jp1.JunctionNodeId,
+            null,
+            PlanWarning.SharedArmScaled,
+            $"Scaled shared arm {arm.TaxiwayName} between J{jp1.JunctionNodeId}/J{jp2.JunctionNodeId} by {scale:F3}{suffix}"
+        );
+
+    /// <summary>The farthest cut of a set from its junction, feet; zero for an empty set.</summary>
+    private static double MaxReach(List<ResolvedArmCut> cuts) => cuts.Select(c => c.DistanceAlongArmFt).DefaultIfEmpty(0).Max();
 
     /// <summary>
     /// Refuses each forced-only cut of the shared arm that reaches past its arm's unforced cuts when, with the forced-only
@@ -521,8 +552,8 @@ internal static class SharedArmTangentPass
             return;
         }
 
-        double reach1 = all1.Select(c => c.DistanceAlongArmFt).DefaultIfEmpty(0).Max();
-        double reach2 = all2.Select(c => c.DistanceAlongArmFt).DefaultIfEmpty(0).Max();
+        double reach1 = MaxReach(all1);
+        double reach2 = MaxReach(all2);
         if ((SharedLengthFt(side1, side2) - (reach1 + reach2)) >= FilletConstants.MinSharedArmClearGapFt)
         {
             return;

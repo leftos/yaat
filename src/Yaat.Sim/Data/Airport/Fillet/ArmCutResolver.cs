@@ -191,68 +191,133 @@ internal static class ArmCutResolver
         var activeCorners = junction.Corners.ToList();
         (CutAssignment assignment, Dictionary<CutId, ResolvedArmCut> sizingOnly) = PlaceCuts(junction, activeCorners, cutIds, warnings);
 
+        (List<CornerSpec> surviving, List<CornerArcOp> cornerArcs) = ArcCornersOf(junction, activeCorners, assignment, (report, warnings));
+        List<TangentMergeOp> merges = CoalesceMerges(junction, assignment.Cuts, warnings);
+        List<StraightConnectorOp> straightConnectors = StraightConnectors(junction, activeCorners, assignment, cornerArcs);
+        return new JunctionCutResult(assignment.Cuts, merges, cornerArcs, straightConnectors, warnings, surviving) { SizingOnlyCuts = sizingOnly };
+    }
+
+    /// <summary>
+    /// The corner arcs of <paramref name="activeCorners"/> that get one and the corners that survive, each classified and
+    /// recorded in planner order.
+    /// </summary>
+    private static (List<CornerSpec> Surviving, List<CornerArcOp> CornerArcs) ArcCornersOf(
+        JunctionPlan junction,
+        List<CornerSpec> activeCorners,
+        CutAssignment assignment,
+        (FilletReportCollector Report, List<PlanWarning> Warnings) into
+    )
+    {
         var surviving = new List<CornerSpec>();
         var cornerArcs = new List<CornerArcOp>();
-        Dictionary<CutId, ResolvedArmCut> cuts = assignment.Cuts;
-        foreach (CornerSpec? corner in activeCorners)
+        foreach (CornerSpec corner in activeCorners)
         {
-            if (
-                !assignment.CornerToCutA.TryGetValue(corner.CornerId, out CutId cutA)
-                || !assignment.CornerToCutB.TryGetValue(corner.CornerId, out CutId cutB)
-            )
+            CornerResolution resolution = ClassifyCorner(junction, corner, assignment, into);
+            if (resolution.Outcome != CornerArcOutcome.Arc)
             {
-                warnings.Add(
-                    new PlanWarning(junction.JunctionNodeId, corner.CornerId, PlanWarning.NoOwningCut, "Corner has no owning cut after resolve")
-                );
-                report.CornerDropped(junction.JunctionNodeId, corner.CornerId, FilletSkipReason.NoOwningCut);
-                continue;
-            }
-
-            ResolvedArmCut cA = cuts[cutA];
-            ResolvedArmCut cB = cuts[cutB];
-            double r = FilletGeometry.EffectiveMinRadiusFt(
-                cA.DistanceAlongArmFt,
-                cB.DistanceAlongArmFt,
-                corner.BearingAToJunctionDeg,
-                corner.BearingBToJunctionDeg,
-                cA.Position,
-                cB.Position
-            );
-
-            if (IsBelowFloor(corner, r))
-            {
-                warnings.Add(
-                    new PlanWarning(junction.JunctionNodeId, corner.CornerId, PlanWarning.DegenerateRadius, $"Effective radius {r:F1}ft below floor")
-                );
-                if (cutA == cutB)
-                {
-                    report.CornerDropped(junction.JunctionNodeId, corner.CornerId, FilletSkipReason.CoincidentCuts);
-                }
-                else
-                {
-                    report.CornerStraightened(junction.JunctionNodeId, corner.CornerId, FilletSkipReason.DegenerateRadius);
-                }
-
-                continue;
-            }
-
-            if (cutA == cutB)
-            {
-                report.CornerDropped(junction.JunctionNodeId, corner.CornerId, FilletSkipReason.CoincidentCuts);
                 continue;
             }
 
             surviving.Add(corner);
             // Emit FilletEndpoint.Cut for both arms; FilletPlanCutRedirect will rewrite to
             // FilletEndpoint.Node when a cut redirects to a stable anchor.
-            cornerArcs.Add(new CornerArcOp(junction.JunctionNodeId, corner.CornerId, new FilletEndpoint.Cut(cutA), new FilletEndpoint.Cut(cutB)));
+            cornerArcs.Add(
+                new CornerArcOp(
+                    junction.JunctionNodeId,
+                    corner.CornerId,
+                    new FilletEndpoint.Cut(resolution.CutA),
+                    new FilletEndpoint.Cut(resolution.CutB)
+                )
+            );
         }
 
+        return (surviving, cornerArcs);
+    }
+
+    /// <summary>What one corner gets out of its owning cuts: an arc, or why it gets none.</summary>
+    private enum CornerArcOutcome
+    {
+        /// <summary>The corner has no cut on one of its arms.</summary>
+        NoOwningCut,
+
+        /// <summary>The cuts leave an effective radius under the floor and the corner is not forced.</summary>
+        BelowFloor,
+
+        /// <summary>The corner's two cuts are the same cut.</summary>
+        Coincident,
+
+        /// <summary>The corner gets an arc between its two cuts.</summary>
+        Arc,
+    }
+
+    /// <summary>The two cuts a corner resolved to, and what it gets out of them.</summary>
+    private readonly record struct CornerResolution(CornerArcOutcome Outcome, CutId CutA, CutId CutB);
+
+    /// <summary>
+    /// Classifies one corner out of its owning cuts, recording the warning and the report row of a corner that gets no arc.
+    /// </summary>
+    private static CornerResolution ClassifyCorner(
+        JunctionPlan junction,
+        CornerSpec corner,
+        CutAssignment assignment,
+        (FilletReportCollector Report, List<PlanWarning> Warnings) into
+    )
+    {
+        if (
+            !assignment.CornerToCutA.TryGetValue(corner.CornerId, out CutId cutA)
+            || !assignment.CornerToCutB.TryGetValue(corner.CornerId, out CutId cutB)
+        )
+        {
+            into.Warnings.Add(
+                new PlanWarning(junction.JunctionNodeId, corner.CornerId, PlanWarning.NoOwningCut, "Corner has no owning cut after resolve")
+            );
+            into.Report.CornerDropped(junction.JunctionNodeId, corner.CornerId, FilletSkipReason.NoOwningCut);
+            return new CornerResolution(CornerArcOutcome.NoOwningCut, default, default);
+        }
+
+        ResolvedArmCut cA = assignment.Cuts[cutA];
+        ResolvedArmCut cB = assignment.Cuts[cutB];
+        double r = FilletGeometry.EffectiveMinRadiusFt(
+            cA.DistanceAlongArmFt,
+            cB.DistanceAlongArmFt,
+            corner.BearingAToJunctionDeg,
+            corner.BearingBToJunctionDeg,
+            cA.Position,
+            cB.Position
+        );
+
+        if (IsBelowFloor(corner, r))
+        {
+            into.Warnings.Add(
+                new PlanWarning(junction.JunctionNodeId, corner.CornerId, PlanWarning.DegenerateRadius, $"Effective radius {r:F1}ft below floor")
+            );
+            if (cutA == cutB)
+            {
+                into.Report.CornerDropped(junction.JunctionNodeId, corner.CornerId, FilletSkipReason.CoincidentCuts);
+            }
+            else
+            {
+                into.Report.CornerStraightened(junction.JunctionNodeId, corner.CornerId, FilletSkipReason.DegenerateRadius);
+            }
+
+            return new CornerResolution(CornerArcOutcome.BelowFloor, cutA, cutB);
+        }
+
+        if (cutA == cutB)
+        {
+            into.Report.CornerDropped(junction.JunctionNodeId, corner.CornerId, FilletSkipReason.CoincidentCuts);
+            return new CornerResolution(CornerArcOutcome.Coincident, cutA, cutB);
+        }
+
+        return new CornerResolution(CornerArcOutcome.Arc, cutA, cutB);
+    }
+
+    /// <summary>The junction's tangent merges: intra-arm first, then cross-arm.</summary>
+    private static List<TangentMergeOp> CoalesceMerges(JunctionPlan junction, Dictionary<CutId, ResolvedArmCut> cuts, List<PlanWarning> warnings)
+    {
         var merges = SharedArmTangentPass.ApplyIntraArmCoalesce(junction, cuts, warnings).ToList();
         merges.AddRange(SharedArmTangentPass.ApplyCrossArmCoalesce(junction, cuts, warnings));
-
-        List<StraightConnectorOp> straightConnectors = StraightConnectors(junction, activeCorners, assignment, cornerArcs);
-        return new JunctionCutResult(cuts, merges, cornerArcs, straightConnectors, warnings, surviving) { SizingOnlyCuts = sizingOnly };
+        return merges;
     }
 
     /// <summary>

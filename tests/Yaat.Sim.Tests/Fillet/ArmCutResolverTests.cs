@@ -107,8 +107,8 @@ public class ArmCutResolverTests
     public void SharedShortArm_ScalesAndMergesAcrossJunctions()
     {
         AirportGroundLayout layout = BuildSharedArmLayout(sharedLengthFt: 80);
-        JunctionPlan jp1 = PlanAt(layout, 1);
-        JunctionPlan jp2 = PlanAt(layout, 2);
+        JunctionPlan jp1 = PlanAt(layout, 1, new FilletReportCollector());
+        JunctionPlan jp2 = PlanAt(layout, 2, new FilletReportCollector());
 
         var cutIds = new ArmCutResolver.CutIds(new CutId(1), new CutId(1_000_000));
         ArmCutResolver.JunctionCutResult r1 = ArmCutResolver.Resolve(jp1, cutIds, new FilletReportCollector());
@@ -117,6 +117,98 @@ public class ArmCutResolverTests
 
         Assert.Contains(plan.Warnings, w => w.Code == PlanWarning.SharedArmScaled);
         Assert.NotEmpty(plan.TangentMerges);
+    }
+
+    [Fact]
+    public void SharedArm_InTheDeadZone_ScalesToKeepAStraight()
+    {
+        // Each junction's 90° corner takes DefaultRadiusFt (75 ft) of tangent on the shared arm, so a 175 ft arm
+        // leaves a 25 ft straight: above CoincidentNodeThresholdFt (5) and under MinSharedArmClearGapFt (50).
+        double sharedLengthFt = (2.0 * FilletConstants.DefaultRadiusFt) + 25.0;
+        AirportGroundLayout layout = BuildSharedArmLayout(sharedLengthFt);
+        JunctionPlan jp1 = PlanAt(layout, 1, new FilletReportCollector());
+        JunctionPlan jp2 = PlanAt(layout, 2, new FilletReportCollector());
+
+        var cutIds = new ArmCutResolver.CutIds(new CutId(1), new CutId(1_000_000));
+        ArmCutResolver.JunctionCutResult r1 = ArmCutResolver.Resolve(jp1, cutIds, new FilletReportCollector());
+        ArmCutResolver.JunctionCutResult r2 = ArmCutResolver.Resolve(jp2, cutIds, new FilletReportCollector());
+        FilletPlan plan = FilletPlanBuilder.Build(layout, [jp1, jp2], [r1, r2], new FilletReportCollector());
+
+        PlanWarning scaled = Assert.Single([.. plan.Warnings.Where(w => w.Code == PlanWarning.SharedArmScaled)]);
+        Assert.Contains("navigable straight", scaled.Message, StringComparison.Ordinal);
+        Assert.Empty(plan.TangentMerges);
+    }
+
+    [Fact]
+    public void ForcedCorner_ThatUnpreservesItsNode_WarnsForcedCornerUnpreserves()
+    {
+        // The helper builds an unpreserved junction, and the forced 5° pair is the only corner it has, so
+        // filleting it drops the node the junction preserved without the force.
+        JunctionPlan junction = BuildJunction(arms: [(0, 0.0, 800), (1, 175.0, 800), (2, 90.0, 800)], corners: [(0, 1, 75.0), (0, 2, 75.0)]);
+        CornerSpec forced = junction.Corners.First(c => (c.ArmIdA == 0) && (c.ArmIdB == 1));
+        Assert.InRange(forced.TurnAngleDeg, 0.0, FilletConstants.CollinearThresholdDeg);
+        junction = junction with
+        {
+            Corners = [.. junction.Corners.Select(c => (c.CornerId == forced.CornerId) ? (c with { Force = CornerForce.Added }) : c)],
+        };
+
+        ArmCutResolver.JunctionCutResult result = Resolve(junction);
+
+        PlanWarning warning = Assert.Single([.. result.Warnings.Where(w => w.Code == PlanWarning.ForcedCornerUnpreserves)]);
+        Assert.Contains("A0/A1", warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ForcedCutInTheSharedArmGap_IsRefusedSharedArmClearGap()
+    {
+        // The same 175 ft shared arm, with the first junction's corner planned only by a force: its forced-only cut
+        // reaches the neighbour's cut, leaving 25 ft of straight, so the force's arc is dropped.
+        double sharedLengthFt = (2.0 * FilletConstants.DefaultRadiusFt) + 25.0;
+        AirportGroundLayout layout = BuildSharedArmLayout(sharedLengthFt);
+        var report = new FilletReportCollector();
+        JunctionPlan jp1 = PlanAt(layout, 1, report);
+        JunctionPlan jp2 = PlanAt(layout, 2, report);
+        CornerSpec corner = Assert.Single(jp1.Corners);
+        jp1 = jp1 with { Corners = [corner with { Force = CornerForce.Added }] };
+
+        var cutIds = new ArmCutResolver.CutIds(new CutId(1), new CutId(1_000_000));
+        ArmCutResolver.JunctionCutResult r1 = ArmCutResolver.Resolve(jp1, cutIds, report);
+        ArmCutResolver.JunctionCutResult r2 = ArmCutResolver.Resolve(jp2, cutIds, report);
+        FilletPlan plan = FilletPlanBuilder.Build(layout, [jp1, jp2], [r1, r2], report);
+
+        ResolvedCorner resolved = new(jp1.JunctionNodeId, Math.Min(corner.ArmIdA, corner.ArmIdB), Math.Max(corner.ArmIdA, corner.ArmIdB));
+        Assert.Equal(FilletSkipReason.SharedArmClearGap, report.SkipOf(resolved));
+        Assert.DoesNotContain(plan.CornerArcs, a => (a.JunctionNodeId == jp1.JunctionNodeId) && (a.CornerId == corner.CornerId));
+    }
+
+    [Fact]
+    public void ForcedCornerOnADistortedArm_AttachesToTheNearestCut()
+    {
+        // Arm 0 is multi-cut through its collinear corner (0, 2), and its 18 ft cut is the one nearest the forced
+        // corner's 15.01 ft ideal tangent, ahead of the 10 ft cut.
+        JunctionPlan junction = BuildJunctionWithExplicitIdeals(
+            arms: [(0, 0.0, 800), (1, 90.0, 800), (2, 180.0, 800), (3, 270.0, 800)],
+            corners: [(0, 1, 15.01), (0, 2, 10.0), (0, 3, 18.0)]
+        );
+        CornerSpec forced = junction.Corners.First(c => (c.ArmIdA == 0) && (c.ArmIdB == 1));
+        junction = junction with
+        {
+            Corners = [.. junction.Corners.Select(c => (c.CornerId == forced.CornerId) ? (c with { Force = CornerForce.Added }) : c)],
+        };
+
+        ArmCutResolver.JunctionCutResult result = Resolve(junction);
+
+        CornerArcOp arc = Assert.Single([.. result.CornerArcs.Where(a => a.CornerId == forced.CornerId)]);
+        FilletEndpoint.Cut endA = Assert.IsType<FilletEndpoint.Cut>(arc.EndpointAtArmA);
+        List<ResolvedArmCut> placed = [.. result.Cuts.Values.Where(c => c.ArmId == 0)];
+        Assert.Equal(2, placed.Count);
+        ResolvedArmCut nearest =
+            placed.MinBy(c => Math.Abs(c.DistanceAlongArmFt - forced.IdealTangentFt)) ?? throw new InvalidOperationException("no cut on arm 0");
+        Assert.Equal(nearest.CutId, endA.Id);
+        Assert.True(
+            Math.Abs(nearest.DistanceAlongArmFt - forced.IdealTangentFt) > 2.0,
+            $"the forced corner's ideal {forced.IdealTangentFt:F2} ft met a cut at {nearest.DistanceAlongArmFt:F2} ft"
+        );
     }
 
     [Fact]
@@ -233,7 +325,7 @@ public class ArmCutResolverTests
     private static IEnumerable<ResolvedArmCut> CutsOnArm(ArmCutResolver.JunctionCutResult result, int armId) =>
         result.Cuts.Values.Where(c => c.ArmId == armId);
 
-    private static JunctionPlan PlanAt(AirportGroundLayout layout, int nodeId)
+    private static JunctionPlan PlanAt(AirportGroundLayout layout, int nodeId, FilletReportCollector report)
     {
         GroundNode node = layout.Nodes[nodeId];
         IReadOnlyList<TaxiwayArm> arms = TaxiwayArmBuilder.BuildArms(node, []);
@@ -241,7 +333,7 @@ public class ArmCutResolverTests
             node,
             arms,
             FilletCornerEdits.From([]),
-            new FilletReportCollector()
+            report
         );
         return new JunctionPlan(nodeId, node, JunctionKind.MultiCorner, collinear.Count > 0, arms, corners, collinear, suppressed);
     }

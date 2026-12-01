@@ -110,6 +110,26 @@ public class FilletOverrideApplyTests
         AssertOtherBuiltCornersKeepTheirRadii("sfo", 34, "A", "B5");
     }
 
+    [Fact]
+    public void ForceAtSfoJunction34_KeepsTheNeighbourJunctionsRadii()
+    {
+        FilletReport standard = Standard("sfo");
+        FilletCornerReport plain = StandardRow("sfo", 34, "A", "B5", FilletSkipReason.NearHairpin);
+        AirportGroundLayout pre = Committed("sfo");
+        (_, FilletReport report) = Run(pre, FilletReportLayouts.OverrideFor(plain) with { Force = true });
+
+        List<int> neighbours = NeighbourJunctionIds(pre, plain, standard);
+        Assert.True(
+            neighbours.Count > 0,
+            $"J{plain.JunctionNodeId} {plain.TaxiwayA}/{plain.TaxiwayB}: arms end at node(s) "
+                + string.Join(", ", ArmTerminalIds(pre, plain).Select(id => DescribeJunction(standard, id)))
+        );
+        foreach (int junctionNodeId in neighbours)
+        {
+            AssertBuiltCornersKeepTheirRadii(standard, report, junctionNodeId, except: null);
+        }
+    }
+
     /// <summary>
     /// Forces <paramref name="a"/>/<paramref name="b"/> at the junction and asserts every other corner the plain pass builds
     /// there is built at exactly its plain achieved radius.
@@ -120,19 +140,56 @@ public class FilletOverrideApplyTests
         FilletCornerReport forced = standard.Corners.First(c => (c.JunctionNodeId == junctionNodeId) && (c.TaxiwayA == a) && (c.TaxiwayB == b));
         (_, FilletReport report) = Run(Committed(shortId), FilletReportLayouts.OverrideFor(forced) with { Force = true });
 
-        List<FilletCornerReport> others =
+        AssertBuiltCornersKeepTheirRadii(standard, report, junctionNodeId, except: forced);
+    }
+
+    /// <summary>Asserts every corner the plain pass builds at <paramref name="junctionNodeId"/> keeps its plain achieved radius.</summary>
+    private static void AssertBuiltCornersKeepTheirRadii(FilletReport standard, FilletReport report, int junctionNodeId, FilletCornerReport? except)
+    {
+        List<FilletCornerReport> built =
         [
             .. standard.Corners.Where(c =>
-                (c.JunctionNodeId == junctionNodeId) && (c.TaxiwayA is not null) && (c.Outcome == FilletCornerOutcome.Built) && (c != forced)
+                (c.JunctionNodeId == junctionNodeId) && (c.TaxiwayA is not null) && (c.Outcome == FilletCornerOutcome.Built) && (c != except)
             ),
         ];
-        Assert.NotEmpty(others);
-        foreach (FilletCornerReport plain in others)
+        Assert.NotEmpty(built);
+        foreach (FilletCornerReport plain in built)
         {
             FilletCornerReport after = RowLike(report, plain);
             Assert.Equal(FilletCornerOutcome.Built, after.Outcome);
             Assert.Equal(plain.AchievedRadiusFt, after.AchievedRadiusFt);
         }
+    }
+
+    /// <summary>
+    /// The junction node ids a corner's two arms end at, keeping only those the plain pass builds a corner on: the junctions
+    /// whose cuts the corner's arm shares.
+    /// </summary>
+    private static List<int> NeighbourJunctionIds(AirportGroundLayout pre, FilletCornerReport corner, FilletReport standard) =>
+        [
+            .. ArmTerminalIds(pre, corner)
+                .Where(id =>
+                    (id != corner.JunctionNodeId)
+                    && standard.Corners.Any(r => (r.JunctionNodeId == id) && (r.TaxiwayA is not null) && (r.Outcome == FilletCornerOutcome.Built))
+                ),
+        ];
+
+    /// <summary>What the plain pass reports at a node, for a failure message.</summary>
+    private static string DescribeJunction(FilletReport standard, int junctionNodeId)
+    {
+        List<FilletCornerReport> rows = [.. standard.Corners.Where(r => r.JunctionNodeId == junctionNodeId)];
+        return $"{junctionNodeId} ({rows.Count} row(s), {rows.Count(r => r.Outcome == FilletCornerOutcome.Built)} built, "
+            + string.Join("/", rows.Select(r => r.SkipReason))
+            + ")";
+    }
+
+    /// <summary>The node ids a corner's two pre-fillet arms end at.</summary>
+    private static List<int> ArmTerminalIds(AirportGroundLayout pre, FilletCornerReport corner)
+    {
+        AirportGroundLayout copy = LayoutCloner.DeepClone(pre);
+        copy.RebuildAdjacencyLists();
+        (TaxiwayArm armA, TaxiwayArm armB) = SidecarFilletOverrides.Arms(copy, ManualArcDetector.Detect(copy), corner);
+        return [.. new[] { armA.TerminalNode.Id, armB.TerminalNode.Id }.Distinct()];
     }
 
     [Fact]
@@ -461,7 +518,7 @@ internal static class SidecarFilletOverrides
     }
 
     /// <summary>The corner's two pre-fillet arms, the first the one <see cref="FilletCornerReport.TaxiwayA"/> names.</summary>
-    private static (TaxiwayArm A, TaxiwayArm B) Arms(AirportGroundLayout pre, HashSet<int> manualArcNodes, FilletCornerReport corner)
+    internal static (TaxiwayArm A, TaxiwayArm B) Arms(AirportGroundLayout pre, HashSet<int> manualArcNodes, FilletCornerReport corner)
     {
         IReadOnlyList<TaxiwayArm> arms = TaxiwayArmBuilder.BuildArms(pre.Nodes[corner.JunctionNodeId], manualArcNodes);
         TaxiwayArm armA = arms.First(x => (x.TaxiwayName == corner.TaxiwayA) && (x.BearingFromJunctionDeg == corner.BearingA));
