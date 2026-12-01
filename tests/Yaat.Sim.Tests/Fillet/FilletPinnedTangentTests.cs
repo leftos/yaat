@@ -264,6 +264,130 @@ public class FilletPinnedTangentTests
     }
 
     [Fact]
+    public void PinnedCorner_TightButSteerable_WarnsPinnedTightRadius()
+    {
+        CornerCase corner = OakJ136UT();
+        (_, FilletReport report) = Run(corner.Pre, Pinned(corner, 12.0, 12.0));
+
+        FilletCornerReport row = RowLike(report, corner.Row);
+        Assert.Equal(FilletCornerOutcome.Built, row.Outcome);
+        Assert.Equal(ExpectedTightRadius(row.AchievedRadiusFt!.Value), Assert.Single(TightRadiusWarnings(row)));
+    }
+
+    [Fact]
+    public void PinnedCorner_AtOrAboveTheJetRadius_WarnsNothing()
+    {
+        CornerCase corner = OakJ136UT();
+        (_, FilletReport report) = Run(corner.Pre, Pinned(corner, 45.0, 40.0));
+
+        FilletCornerReport row = RowLike(report, corner.Row);
+        Assert.Equal(FilletCornerOutcome.Built, row.Outcome);
+        Assert.Empty(TightRadiusWarnings(row));
+    }
+
+    [Fact]
+    public void PinnedCorner_Unsteerable_IsRefusedWithoutAWarning()
+    {
+        CornerCase corner = OakJ136UT();
+        (AirportGroundLayout layout, FilletReport report) = Run(corner.Pre, Pinned(corner, 8.0, 8.0));
+
+        FilletOverrideReport refused = Assert.Single(report.Overrides);
+        Assert.Equal((FilletOverrideEffect.Rejected, FilletSkipReason.Unsteerable), (refused.Effect!.Value, refused.RejectedReason!.Value));
+        Assert.DoesNotContain(report.Corners.SelectMany(c => c.Warnings), IsPinWarning);
+        Assert.Equal(PlainSerialized(corner.Pre), GroundLayoutSerializer.Serialize(layout));
+    }
+
+    [Fact]
+    public void OneArmPin_TightRadius_StillWarns()
+    {
+        CornerCase corner = OakJ136UT();
+        (_, FilletReport report) = Run(corner.Pre, PinnedOne(corner, corner.ArmA, 14.0));
+
+        FilletCornerReport row = RowLike(report, corner.Row);
+        Assert.Equal(FilletCornerOutcome.Built, row.Outcome);
+        Assert.Equal(ExpectedTightRadius(row.AchievedRadiusFt!.Value), Assert.Single(TightRadiusWarnings(row)));
+    }
+
+    [Fact]
+    public void BothArmsPinned_RatioOverTheThreshold_WarnsLopsided()
+    {
+        CornerCase corner = OakJ136UT();
+        (_, FilletReport report) = Run(corner.Pre, Pinned(corner, 80.0, 39.9));
+
+        FilletCornerReport row = RowLike(report, corner.Row);
+        Assert.Equal(FilletCornerOutcome.Built, row.Outcome);
+        Assert.Contains(ExpectedLopsided(80.0, 39.9), row.Warnings);
+    }
+
+    [Fact]
+    public void BothArmsPinned_LopsidedAndTight_WarnsBoth()
+    {
+        CornerCase corner = OakJ136UT();
+        (_, FilletReport report) = Run(corner.Pre, Pinned(corner, 80.0, 39.9));
+
+        FilletCornerReport row = RowLike(report, corner.Row);
+        Assert.Equal(FilletCornerOutcome.Built, row.Outcome);
+        Assert.Equal(ExpectedTightRadius(row.AchievedRadiusFt!.Value), Assert.Single(TightRadiusWarnings(row)));
+        Assert.Contains(ExpectedLopsided(80.0, 39.9), row.Warnings);
+    }
+
+    [Fact]
+    public void BothArmsPinned_RatioExactlyTwo_WarnsNothing()
+    {
+        CornerCase corner = OakJ136UT();
+        (_, FilletReport report) = Run(corner.Pre, Pinned(corner, 80.0, 40.0));
+
+        FilletCornerReport row = RowLike(report, corner.Row);
+        Assert.Equal(FilletCornerOutcome.Built, row.Outcome);
+        Assert.Empty(LopsidedWarnings(row));
+    }
+
+    [Fact]
+    public void BothArmsPinned_NearEqual_WarnsNothing()
+    {
+        CornerCase corner = OakJ136UT();
+        (_, FilletReport report) = Run(corner.Pre, Pinned(corner, 45.0, 40.0));
+
+        FilletCornerReport row = RowLike(report, corner.Row);
+        Assert.Equal(FilletCornerOutcome.Built, row.Outcome);
+        Assert.Empty(LopsidedWarnings(row));
+    }
+
+    [Fact]
+    public void OneArmPin_IsNeverLopsided()
+    {
+        CornerCase corner = OakJ136UT();
+        (_, FilletReport report) = Run(corner.Pre, PinnedOne(corner, corner.ArmA, 14.0));
+
+        FilletCornerReport row = RowLike(report, corner.Row);
+        Assert.Equal(FilletCornerOutcome.Built, row.Outcome);
+        Assert.Empty(LopsidedWarnings(report.Corners.SelectMany(c => c.Warnings)));
+    }
+
+    private static string ExpectedTightRadius(double radiusFt) =>
+        $"PINNED_TIGHT_RADIUS: Pinned corner's tightest radius is {Feet(radiusFt)} ft, "
+        + "under the jet category's 25 ft main-gear turn radius; jets slow right down to take it, and larger jets need a wider radius.";
+
+    private static string ExpectedLopsided(double longer, double shorter) =>
+        $"PINNED_LOPSIDED: Pinned tangents {Feet(longer)} ft and {Feet(shorter)} ft differ by more than 2x; "
+        + $"no circular arc meets both, so the turn tightens at the {Feet(shorter)} ft end. Pin both arms at the same distance, "
+        + "or pin one arm and let it mirror.";
+
+    private static string Feet(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
+
+    private static IEnumerable<string> TightRadiusWarnings(FilletCornerReport row) =>
+        row.Warnings.Where(w => w.StartsWith(PlanWarning.PinnedTightRadius, StringComparison.Ordinal));
+
+    private static IEnumerable<string> LopsidedWarnings(FilletCornerReport row) => LopsidedWarnings(row.Warnings);
+
+    private static IEnumerable<string> LopsidedWarnings(IEnumerable<string> warnings) =>
+        warnings.Where(w => w.StartsWith(PlanWarning.PinnedLopsided, StringComparison.Ordinal));
+
+    private static bool IsPinWarning(string warning) =>
+        warning.StartsWith(PlanWarning.PinnedTightRadius, StringComparison.Ordinal)
+        || warning.StartsWith(PlanWarning.PinnedLopsided, StringComparison.Ordinal);
+
+    [Fact]
     public void PinHalfAFootFromAShapePoint_IsRefusedPinOnNode_NamingTheNode()
     {
         CornerCase corner = OakJ136UT();

@@ -35,6 +35,7 @@ public sealed class FilletArcGenerator : IFilletArcGenerator
         FilletPlanExecutor.ExecuteResult exec = FilletPlanExecutor.Execute(layout, plan, pass.Junctions, idCounter, pass.Report);
         int structuralCleanups = FilletGraphNormalizer.Normalize(layout);
         ReportDroppedPinnedArcs(layout, exec, pass.Report);
+        IReadOnlyList<PlanWarning> warnings = [.. plan.Warnings, .. PinnedCornerCheck.BuiltWarnings(pass.Junctions, honoured.PinRadii, pass.Report)];
 
         var stats = new FilletStatistics(
             FilletedNodes: exec.FilletedNodes,
@@ -48,8 +49,8 @@ public sealed class FilletArcGenerator : IFilletArcGenerator
             DirectShortensAdded: 0
         )
         {
-            Warnings = plan.Warnings,
-            Report = pass.Report.Build(plan.Warnings, [.. resolved.Select(r => WithEffect(r, pass.Report, honoured))]),
+            Warnings = warnings,
+            Report = pass.Report.Build(warnings, [.. resolved.Select(r => WithEffect(r, pass.Report, honoured))]),
         };
 
         if (Log.IsEnabled(LogLevel.Information))
@@ -88,7 +89,8 @@ public sealed class FilletArcGenerator : IFilletArcGenerator
     private sealed record HonouredPass(
         PlannedPass Pass,
         Dictionary<ResolvedCorner, ForceRefusal> RejectedForces,
-        Dictionary<ResolvedCorner, PinRefusal> RejectedPins
+        Dictionary<ResolvedCorner, PinRefusal> RejectedPins,
+        IReadOnlyDictionary<ResolvedCorner, double> PinRadii
     );
 
     /// <summary>
@@ -124,10 +126,10 @@ public sealed class FilletArcGenerator : IFilletArcGenerator
                 continue;
             }
 
-            Dictionary<ResolvedCorner, PinRefusal> pins = BuiltPinRefusals(layout, pass, edits);
+            (Dictionary<ResolvedCorner, PinRefusal> pins, Dictionary<ResolvedCorner, double> pinRadii) = BuiltPinRefusals(layout, pass, edits);
             if (pins.Count == 0)
             {
-                return new HonouredPass(pass, rejectedForces, rejectedPins);
+                return new HonouredPass(pass, rejectedForces, rejectedPins, pinRadii);
             }
 
             Record(pins, rejectedPins, "Pinned corner", r => r.Reason);
@@ -172,19 +174,32 @@ public sealed class FilletArcGenerator : IFilletArcGenerator
         return forces;
     }
 
-    /// <summary>The pins of <paramref name="edits"/> whose arc, built as the planned <paramref name="pass"/> builds it, is refused.</summary>
-    private static Dictionary<ResolvedCorner, PinRefusal> BuiltPinRefusals(AirportGroundLayout layout, PlannedPass pass, FilletCornerEdits edits)
+    /// <summary>
+    /// The pins of <paramref name="edits"/> whose arc, built as the planned <paramref name="pass"/> builds it, is refused, and
+    /// the built tightest radius of every pin that stands, by corner.
+    /// </summary>
+    private static (Dictionary<ResolvedCorner, PinRefusal> Refusals, Dictionary<ResolvedCorner, double> Radii) BuiltPinRefusals(
+        AirportGroundLayout layout,
+        PlannedPass pass,
+        FilletCornerEdits edits
+    )
     {
         var pins = new Dictionary<ResolvedCorner, PinRefusal>();
+        var radii = new Dictionary<ResolvedCorner, double>();
         foreach (ResolvedCorner corner in edits.PinnedCorners)
         {
-            if (PinnedCornerCheck.Refusal(layout, pass.Plan, pass.Junctions, pass.Report, corner) is { } refusal)
+            (PinRefusal? refusal, double? radiusFt) = PinnedCornerCheck.Refusal(layout, pass.Plan, pass.Junctions, pass.Report, corner);
+            if (refusal is not null)
             {
                 pins[corner] = refusal;
             }
+            else if (radiusFt is { } built)
+            {
+                radii[corner] = built;
+            }
         }
 
-        return pins;
+        return (pins, radii);
     }
 
     private static void Record<T>(
