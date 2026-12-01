@@ -5,7 +5,6 @@
 ## Do first
 
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
-- [ ] YAAT-3291 WindGridRegistry.ResetForTests drops pinned grids under a parallel replay test (flaky) · release vNext — Urgent · Test infrastructure and CI
 
 ## YAATEdit in YAAT
 
@@ -40,7 +39,7 @@
     - [ ] YAAT-3220 Scenario sidecar part 3: the Scenario Editor loads and saves the sidecar with the working copy, unseen · release vNext
       - [ ] YAAT-3260 Scenario Editor: share a scenario with its sidecar as a two-file zip that loads back as a local scenario · release vNext
       - [ ] YAAT-3269 Scenario Editor sidecar: checkout setting wording, unreadable-sidecar status line and docs · release vNext
-      - [ ] YAAT-3278 Scenario sidecar: keep a sidecar beside each local working copy when no YAAT source checkout is set · release vNext
+      - [/] YAAT-3278 Scenario sidecar: keep a sidecar beside each local working copy when no YAAT source checkout is set · release vNext
       - [ ] YAAT-3290 Changed on disk box says Reload drops your edits after a partial save kept them in the sidecar
       - [ ] YAAT-3292 Scenario sidecar-only fields: Overwrite leaves stale values, a pre-navdata ICAO key can throw on save
     - [ ] YAAT-3276 Test that a held-back aircraftGeneratorsEnabled entry is dropped once the scenario gains that generator
@@ -1700,7 +1699,7 @@
 
 ## Test infrastructure and CI
 
-### 1 Defects (33/48 done)
+### 1 Defects (34/48 done)
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
 - [ ] YAAT-1277 Find the test-host crash (signal 11) in Yaat.Sim.Tests on the Mac builder
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
@@ -1799,6 +1798,7 @@
 - [ ] YAAT-3188 Let the ZOA video-map cache tests route to a builder (no --local)
 - [ ] YAAT-3191 Keep test-all in a pair worktree on the pair's yaat-server so it routes
 - [ ] YAAT-3289 MessageBox.Avalonia boxes with a newline in the message hang the headless UI test host
+- [ ] YAAT-3293 Regenerate collection-weights.json so the Issue1356/Issue1357 replay classes carry weights after YAAT-3291
 
 ## Docs, agent tooling and repo hygiene
 
