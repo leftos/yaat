@@ -345,7 +345,14 @@ internal static class ActionArms
 
     private static void TagCreator(AircraftState? aircraft, TrackOwner? identity)
     {
-        if ((aircraft is not null) && (identity is not null))
+        if (aircraft is null)
+        {
+            return;
+        }
+
+        // A filed plan arms a new departure, whose airport auto-track an earlier drop did not use up.
+        aircraft.Track.AirportAutoTrackConsumed = false;
+        if (identity is not null)
         {
             aircraft.FlightPlan.CreatedByOwner = identity;
         }

@@ -179,11 +179,12 @@ public static partial class TrackEngine
         }
         // A QT coast ends with the track it coasts (QX Drop Track).
         ac.Eram.EndCoast();
-        // Consume the FP-creator auto-track entitlement so the next tick's
-        // TickFlightPlanCreatorAutoTrack doesn't immediately re-acquire when
-        // the pilot is still squawking the assigned code. Without this, manual
-        // TERM CTLs are silently undone every tick (bug N427MX six-drop loop).
+        // Consume both auto-track entitlements so the next tick doesn't immediately re-acquire:
+        // TickFlightPlanCreatorAutoTrack while the pilot still squawks the assigned code (bug N427MX
+        // six-drop loop), and TickDeferredAutoTrack for a departure above the display floor.
+        // Without this, manual TERM CTLs are silently undone every tick.
         ac.FlightPlan.CreatedByOwner = null;
+        ac.Track.AirportAutoTrackConsumed = true;
         return new CommandResult(true, $"Dropped {ac.Callsign}");
     }
 

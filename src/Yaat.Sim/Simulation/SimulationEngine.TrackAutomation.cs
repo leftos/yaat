@@ -496,6 +496,7 @@ public sealed partial class SimulationEngine
             RemoveCoordinationAtFloorCrossing(ac);
             if (
                 ac.Track.Owner is not null
+                || ac.Track.AirportAutoTrackConsumed
                 || FieldElevationResolver.IsBelowDisplayFloor(ac, NavigationDatabase.Instance)
                 || string.IsNullOrEmpty(ac.FlightPlan.Departure)
             )

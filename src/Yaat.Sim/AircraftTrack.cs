@@ -49,6 +49,9 @@ public class AircraftTrack
     /// </summary>
     public bool RemoveCoordinationAtFloor { get; set; }
 
+    /// <summary>A controller dropped the track, so the airport auto-track never re-acquires it.</summary>
+    public bool AirportAutoTrackConsumed { get; set; }
+
     public AircraftTrackDto ToSnapshot() =>
         new()
         {
@@ -61,6 +64,7 @@ public class AircraftTrack
             HandoffInitiatedAt = HandoffInitiatedAt,
             Pointout = Pointout?.ToSnapshot(),
             RemoveCoordinationAtFloor = RemoveCoordinationAtFloor,
+            AirportAutoTrackConsumed = AirportAutoTrackConsumed,
         };
 
     public static AircraftTrack FromSnapshot(AircraftTrackDto dto)
@@ -75,6 +79,7 @@ public class AircraftTrack
             HandoffInitiatedAt = dto.HandoffInitiatedAt,
             Pointout = dto.Pointout is not null ? StarsPointout.FromSnapshot(dto.Pointout) : null,
             RemoveCoordinationAtFloor = dto.RemoveCoordinationAtFloor,
+            AirportAutoTrackConsumed = dto.AirportAutoTrackConsumed,
         };
         if (dto.OwnerFromLiveFeed)
         {

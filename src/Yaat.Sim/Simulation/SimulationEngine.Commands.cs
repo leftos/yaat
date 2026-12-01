@@ -769,14 +769,30 @@ public sealed partial class SimulationEngine
         {
             ac.FlightPlan.NumberOfAircraft = amendment.NumberOfAircraft.Value == 0 ? null : amendment.NumberOfAircraft.Value;
         }
-        if (amendment.Departure is not null)
-        {
-            ac.FlightPlan.Departure = amendment.Departure;
-        }
+        ApplyAmendedDeparture(ac, amendment.Departure);
         if (amendment.Destination is not null)
         {
             ac.FlightPlan.Destination = amendment.Destination;
         }
+    }
+
+    /// <summary>
+    /// A departure amended to another airport is a new departure, whose airport auto-track a drop of the old one did not
+    /// use up; a filing that repeats the same departure leaves a dropped track dropped.
+    /// </summary>
+    private static void ApplyAmendedDeparture(AircraftState ac, string? departure)
+    {
+        if (departure is null)
+        {
+            return;
+        }
+
+        if (!Data.NavigationDatabase.AirportIdsMatch(ac.FlightPlan.Departure, departure))
+        {
+            ac.Track.AirportAutoTrackConsumed = false;
+        }
+
+        ac.FlightPlan.Departure = departure;
     }
 
     /// <summary>

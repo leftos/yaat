@@ -18,6 +18,7 @@
 ### Fixed
 
 - A dialog opened from a window pinned on top, such as naming a new favorites set in the Favorites Editor, opens above it instead of hidden behind it.
+- STARS TERM CNTL (F4) or DROP on a departure the airport auto-track picked up now sticks, instead of the track being taken back within a second.
 - CAPP and JAPP join the approach at the fix on the aircraft's route instead of flying back to the transition's start, listing each fix once.
 - A crossing given with CFIX before CAPP or JAPP stays in force at that fix through the approach clearance.
 - A hold-in-lieu at the approach's first fix starts on reaching the fix and is flown at its published altitude.

@@ -284,7 +284,7 @@ spine's (`SpineOrder` in Yaat.Sim, [tick-loop.md](tick-loop.md)), and `RoomHost`
 
   The strip auto-print, the deferred strip dispatch and the four TDLS steps are Sim steps (`SimulationEngine.Strips.cs` / `.Tdls.cs`); the room only pushes what the change trackers drained (`RoomHost.OnStripsChanged` / `OnTdlsChanged` → `StripBroadcaster` / `TdlsBroadcaster.BroadcastChanges`).
 
-  (`SimulationEngine.TickDeferredAutoTrack` claims a departure only once it first appears on STARS — i.e. crosses the acquisition floor, `FieldElevationResolver.IsBelowDisplayFloor` — so a track is never owned before it is displayed; `TickFlightPlanCreatorAutoTrack` runs before it so an explicit VP/DA controller wins over scenario `AutoTrackAirportIds` for the aircraft they just filed for.)
+  (`SimulationEngine.TickDeferredAutoTrack` claims a departure only once it first appears on STARS — i.e. crosses the acquisition floor, `FieldElevationResolver.IsBelowDisplayFloor` — so a track is never owned before it is displayed, and never takes back a track a controller dropped (`AircraftTrack.AirportAutoTrackConsumed`, set by `TrackEngine.HandleDrop` and cleared when a new plan is filed or the departure airport is amended); `TickFlightPlanCreatorAutoTrack` runs before it so an explicit VP/DA controller wins over scenario `AutoTrackAirportIds` for the aircraft they just filed for.)
 
 `TickAutoDelete` removes, each second: an aircraft whose queued `DEL` fired (`Ground.PendingAutoDelete`, which overrides `AutoDeleteExempt`); a landed aircraft stuck at an airport with no taxi graph (no layout, or a runway-only map); a generated overflight past its exit radius (stamped `CompletionReason.Transited`).
 

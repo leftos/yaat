@@ -4,6 +4,7 @@ using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Actions;
 using Yaat.Sim.Tests.ControllerAi;
 
 namespace Yaat.Sim.Tests.Simulation;
@@ -448,6 +449,85 @@ public class AutoTrackStepTests
         Assert.NotNull(aircraft.Track.Owner);
         Assert.True(aircraft.Track.Owner!.MatchesPosition(Nct4U));
         Assert.Contains(lines, line => line.Contains("[AutoTrack] On STARS", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void DroppedDepartureAboveTheFloorIsNotReAcquiredByTheAirportsPosition()
+    {
+        if (Engine(["OAK"]) is not { } engine)
+        {
+            return;
+        }
+
+        AircraftState aircraft = engine.FindAircraft(AiTestFixture.Callsign)!;
+        List<string> lines = CaptureTerminal(engine);
+        aircraft.IsOnGround = false;
+        aircraft.Altitude = 3000;
+        AiTestFixture.Tick(engine, 1);
+        Assert.True(aircraft.Track.Owner!.MatchesPosition(Nct4U));
+
+        Assert.True(TrackEngine.HandleDrop(aircraft).Success);
+        AiTestFixture.Tick(engine, 1);
+
+        Assert.Null(aircraft.Track.Owner);
+        Assert.Single(lines, line => line.Contains("[AutoTrack] On STARS", StringComparison.Ordinal));
+        Assert.True(AircraftTrack.FromSnapshot(aircraft.Track.ToSnapshot()).AirportAutoTrackConsumed);
+    }
+
+    [Fact]
+    public void DroppedBelowTheFloorIsNotAcquiredWhenItClimbsThroughIt()
+    {
+        if (Engine(["OAK"]) is not { } engine)
+        {
+            return;
+        }
+
+        // Parked at OAK, below the floor: the flight-plan creator's auto-track owns it there.
+        AircraftState aircraft = engine.FindAircraft(AiTestFixture.Callsign)!;
+        List<string> lines = CaptureTerminal(engine);
+        aircraft.FlightPlan.CreatedByOwner = Nct4Q;
+        aircraft.Transponder.AssignedCode = 1234;
+        aircraft.Transponder.Code = 1234;
+        AiTestFixture.Tick(engine, 1);
+        Assert.True(aircraft.Track.Owner!.MatchesPosition(Nct4Q));
+
+        Assert.True(TrackEngine.HandleDrop(aircraft).Success);
+        aircraft.IsOnGround = false;
+        aircraft.Altitude = 3000;
+        AiTestFixture.Tick(engine, 1);
+
+        Assert.Null(aircraft.Track.Owner);
+        Assert.DoesNotContain(lines, line => line.Contains("[AutoTrack] On STARS", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void DroppedThenNewDepartureFlightPlan_IsAcquiredAgain()
+    {
+        if (Engine(["OAK"]) is not { } engine)
+        {
+            return;
+        }
+
+        AircraftState aircraft = engine.FindAircraft(AiTestFixture.Callsign)!;
+        aircraft.IsOnGround = false;
+        aircraft.Altitude = 3000;
+        AiTestFixture.Tick(engine, 1);
+        Assert.True(TrackEngine.HandleDrop(aircraft).Success);
+        AiTestFixture.Tick(engine, 1);
+        Assert.Null(aircraft.Track.Owner);
+
+        // A new departure plan filed through the flight-plan arm (the VP / DA path) is a new departure to acquire.
+        ActionOutcome outcome = engine.Actions.Issue(
+            new ActionInput(AiTestFixture.Callsign, "VP C172 055 OAK SFO", "conn-1", "XX", Baked: null),
+            new AttendanceActionHost()
+        );
+        Assert.True(outcome.Result.Success, outcome.Result.Message);
+        // Not squawking the plan's assigned code, so the flight-plan creator's auto-track leaves it to the airport's.
+        aircraft.Transponder.Code = aircraft.Transponder.AssignedCode == 1200 ? 1201u : 1200u;
+        AiTestFixture.Tick(engine, 1);
+
+        Assert.NotNull(aircraft.Track.Owner);
+        Assert.True(aircraft.Track.Owner.MatchesPosition(Nct4U));
     }
 
     [Fact]
