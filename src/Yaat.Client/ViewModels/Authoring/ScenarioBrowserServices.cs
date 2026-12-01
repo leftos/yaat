@@ -19,7 +19,8 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// <param name="Post">Runs an action on the UI thread; tests queue it and choose the order.</param>
 /// <param name="CanLoadInRoom">Whether a scenario can be loaded into the room now; re-read through
 /// <see cref="ScenarioBrowserViewModel.RefreshTestInRoom"/>.</param>
-/// <param name="LoadInRoom">Loads a scenario into the room: its JSON, display name and server origin id (null when local-only).</param>
+/// <param name="LoadInRoom">Loads a scenario into the room: its JSON, display name, server origin id (null when local-only)
+/// and the scenario sidecar file's text the load carries ("{}" when the editor has none).</param>
 /// <param name="RoomHasScenario">Whether the room runs a scenario now, which Test in Room asks to replace before it loads.</param>
 /// <param name="Configs">The ARTCC configs the editor's position and airport pickers list their options from.</param>
 /// <param name="RouteFinding">What Find Route searches: the route history's HTTP client and endpoint, and the other route sources.</param>
@@ -36,7 +37,7 @@ public sealed record ScenarioBrowserServices(
     Random Random,
     Action<Action> Post,
     Func<bool> CanLoadInRoom,
-    Func<string, string, string?, Task> LoadInRoom,
+    Func<string, string, string?, string?, Task> LoadInRoom,
     Func<bool> RoomHasScenario,
     ArtccConfigSource Configs,
     RouteFindingServices RouteFinding,
@@ -76,7 +77,7 @@ public sealed record ScenarioBrowserServices(
             Random.Shared,
             action => Dispatcher.UIThread.Post(action),
             () => false,
-            (_, _, _) => Task.CompletedTask,
+            (_, _, _, _) => Task.CompletedTask,
             () => false,
             AppConfigs,
             RouteFindingServices.ForApp(),

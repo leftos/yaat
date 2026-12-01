@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Scenarios;
 
@@ -63,6 +64,27 @@ public sealed class ScenarioMergedCopy
     public IReadOnlyList<string> Warnings { get; init; } = [];
 }
 
+/// <summary>What copying a scenario's sidecar to a new id did.</summary>
+public enum ScenarioSidecarCopyStatus
+{
+    /// <summary>The source's sidecar file was copied to the new id.</summary>
+    Copied,
+
+    /// <summary>Nothing to copy: no checkout is chosen, the folder is not a checkout, or the source has no sidecar file.</summary>
+    NoSource,
+
+    /// <summary>The new id already has a sidecar file, which was kept untouched.</summary>
+    TargetExists,
+
+    /// <summary>The copy failed; <see cref="ScenarioSidecarCopyResult.Message"/> says why.</summary>
+    Failed,
+}
+
+/// <summary>What copying a scenario's sidecar to a new id did, with the failure's message.</summary>
+/// <param name="Status">What the copy did.</param>
+/// <param name="Message">Why it failed; null unless <see cref="ScenarioSidecarCopyStatus.Failed"/>.</param>
+public sealed record ScenarioSidecarCopyResult(ScenarioSidecarCopyStatus Status, string? Message);
+
 /// <summary>
 /// Reads a working copy together with its scenario sidecar in a YAAT source checkout: one read gives the merged scenario,
 /// both files' stamps and the sidecar's place, the load every reader of what the Scenario Editor shows makes. The sidecar is
@@ -72,6 +94,8 @@ public sealed class ScenarioMergedCopy
 public static class ScenarioSidecarFiles
 {
     private const string KeptInCopy = "YAAT-only settings stay in the scenario file.";
+
+    private static readonly ILogger Log = SimLog.CreateLogger("ScenarioSidecarFiles");
 
     /// <summary>Reads a working copy from the store and merges its scenario sidecar in.</summary>
     /// <param name="store">The store holding the working copy.</param>
@@ -121,6 +145,69 @@ public static class ScenarioSidecarFiles
 
         return MergeRead(copyText, copyStamp, new ScenarioSidecarTarget(checkoutFolder, jsonArtcc, jsonId), shape);
     }
+
+    /// <summary>
+    /// Copies a scenario's sidecar file in a YAAT source checkout to a new id beside it: the sidecar's text is copied
+    /// unchanged as UTF-8 (every key, those the writer does not own included; a leading byte order mark is not kept). The
+    /// file holds no id, its name is the id. A sidecar the new id already has is never replaced.
+    /// </summary>
+    /// <param name="checkoutFolder">The YAAT source checkout, or null or blank for none.</param>
+    /// <param name="artccId">The ARTCC both scenarios are under.</param>
+    /// <param name="sourceId">The id whose sidecar is copied.</param>
+    /// <param name="newId">The id the copy is for.</param>
+    /// <returns>What the copy did; never throws for a missing, unreadable or unwritable file.</returns>
+    public static ScenarioSidecarCopyResult CopyToNewId(string? checkoutFolder, string artccId, string sourceId, string newId)
+    {
+        if (string.IsNullOrWhiteSpace(checkoutFolder))
+        {
+            return new ScenarioSidecarCopyResult(ScenarioSidecarCopyStatus.NoSource, null);
+        }
+
+        var source = new ScenarioSidecarTarget(checkoutFolder, artccId, sourceId);
+        var target = new ScenarioSidecarTarget(checkoutFolder, artccId, newId);
+        try
+        {
+            return CopyFile(source, target);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (Log.IsEnabled(LogLevel.Warning))
+            {
+                Log.LogWarning(ex, "Copying the scenario sidecar of {SourceId} to {NewId} failed", sourceId, newId);
+            }
+
+            return new ScenarioSidecarCopyResult(ScenarioSidecarCopyStatus.Failed, ex.Message);
+        }
+    }
+
+    // The copy of the source's file to the target's place: nothing when either has no place or the source has no file.
+    private static ScenarioSidecarCopyResult CopyFile(ScenarioSidecarTarget source, ScenarioSidecarTarget target)
+    {
+        ScenarioSidecarResolve from = ScenarioSidecarWriter.Resolve(source);
+        if ((from.Path is not { } sourcePath) || !File.Exists(sourcePath))
+        {
+            return PlaceFailure(from, source) ?? new ScenarioSidecarCopyResult(ScenarioSidecarCopyStatus.NoSource, null);
+        }
+
+        ScenarioSidecarResolve to = ScenarioSidecarWriter.Resolve(target);
+        if (to.Path is not { } targetPath)
+        {
+            return PlaceFailure(to, target) ?? new ScenarioSidecarCopyResult(ScenarioSidecarCopyStatus.NoSource, null);
+        }
+
+        if (File.Exists(targetPath) || !StoreFiles.TryCreateAtomically(targetPath, File.ReadAllText(sourcePath)))
+        {
+            return new ScenarioSidecarCopyResult(ScenarioSidecarCopyStatus.TargetExists, null);
+        }
+
+        return new ScenarioSidecarCopyResult(ScenarioSidecarCopyStatus.Copied, null);
+    }
+
+    // A resolve that failed reading the checkout, as the copy's failure; null for any other refusal.
+    private static ScenarioSidecarCopyResult? PlaceFailure(ScenarioSidecarResolve resolved, ScenarioSidecarTarget target) =>
+        resolved.Status == ScenarioSidecarWriteStatus.Failed
+            ? new ScenarioSidecarCopyResult(ScenarioSidecarCopyStatus.Failed, ScenarioSidecarWriter.ResolveMessage(target))
+            : null;
 
     // The read of a target that resolved from the JSON: the sidecar merged in, or writing off when it has no place, does
     // not read, or holds what the writer would refuse to edit.

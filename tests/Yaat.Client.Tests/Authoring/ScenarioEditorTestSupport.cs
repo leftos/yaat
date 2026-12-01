@@ -161,7 +161,7 @@ internal sealed class ScenarioEditorFixture : IDisposable
             new Random(7),
             Ui.Post,
             () => false,
-            (_, _, _) => Task.CompletedTask,
+            (_, _, _, _) => Task.CompletedTask,
             () => false,
             new ArtccConfigSource(new HttpClient(new StubArtccHandler(ZoaOnly)), ArtccCacheDir, () => DateTime.UtcNow),
             NoRouteFinding(),

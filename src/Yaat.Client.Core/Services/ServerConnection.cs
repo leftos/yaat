@@ -421,11 +421,16 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
 
     // --- Scenario lifecycle ---
 
+    /// <summary>
+    /// Loads a scenario into the room. <paramref name="scenarioSidecarJson"/> is the scenario sidecar file's text a Test in
+    /// Room load carries, which the server uses in place of its bundled sidecar ("{}" for none); null for every other load.
+    /// </summary>
     public async Task<LoadScenarioResultDto> LoadScenarioAsync(
         string scenarioJson,
         int soloParkingInitialCallupRatePercent,
         int soloArrivalGeneratorRatePercent,
-        int soloGoAroundProbabilityPercent
+        int soloGoAroundProbabilityPercent,
+        string? scenarioSidecarJson = null
     )
     {
         EnsureConnected();
@@ -439,7 +444,8 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
             scenarioJson,
             soloParkingInitialCallupRatePercent,
             soloArrivalGeneratorRatePercent,
-            soloGoAroundProbabilityPercent
+            soloGoAroundProbabilityPercent,
+            scenarioSidecarJson
         );
     }
 

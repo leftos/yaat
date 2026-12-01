@@ -776,7 +776,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
             s with
             {
                 CanLoadInRoom = () => true,
-                LoadInRoom = (json, _, _) =>
+                LoadInRoom = (json, _, _, _) =>
                 {
                     loaded.Add(json);
                     return Task.CompletedTask;

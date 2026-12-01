@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.Input;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
 
 namespace Yaat.Client.ViewModels.Authoring;
 
@@ -69,6 +70,7 @@ public sealed partial class ScenarioBrowserViewModel
         LocalScenarioStore store = _services.Store;
         if (await TryDoAsync(row.Name, "duplicating", () => store.DuplicateWorkingCopy(artcc, row.Id, id)).ConfigureAwait(false))
         {
+            await CopySidecarToNewIdAsync(artcc, row.Id, id).ConfigureAwait(false);
             await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, id)).ConfigureAwait(false);
         }
     }
@@ -175,24 +177,81 @@ public sealed partial class ScenarioBrowserViewModel
         }
 
         LocalScenarioStore store = _services.Store;
-        (bool read, string? json) = await TryStoreAsync(row.Name, "reading", () => store.ReadWorkingCopyText(artcc, row.Id)).ConfigureAwait(false);
-        if (!read || (json is null) || !await PromptAsync(row.Name, () => MayReplaceRunningAsync(row), false).ConfigureAwait(false))
+        string? checkout = SidecarCheckoutFolder();
+        (bool read, RoomLoad? load) = await TryStoreAsync(row.Name, "reading", () => ReadForRoom(store, artcc, row.Id, checkout))
+            .ConfigureAwait(false);
+        if (!read || (load is null) || !await PromptAsync(row.Name, () => MayReplaceRunningAsync(row), false).ConfigureAwait(false))
         {
             return;
         }
 
-        await PromptAsync(row.Name, () => LoadInRoomAsync(json, row), false).ConfigureAwait(false);
+        await PromptAsync(row.Name, () => LoadInRoomAsync(load, row), false).ConfigureAwait(false);
+    }
+
+    // What Test in Room sends: the working copy's own text, and its scenario sidecar file's text when the copy merges one
+    // (the server merges it as it merges a bundled one), else "{}": the editor shows the plain copy, so nothing is merged.
+    private static RoomLoad ReadForRoom(LocalScenarioStore store, string artcc, string id, string? checkout)
+    {
+        string json = store.ReadWorkingCopyText(artcc, id);
+        ScenarioMergedCopy merged = ScenarioSidecarFiles.Merge(json, artcc, id, checkout);
+        if ((merged.Off != ScenarioSidecarOff.None) || (merged.SidecarPath is not { } path) || !File.Exists(path))
+        {
+            return new RoomLoad(json, NoSidecar);
+        }
+
+        try
+        {
+            return new RoomLoad(json, File.ReadAllText(path));
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // The file went between the merge and this read: the copy now has no sidecar.
+            return new RoomLoad(json, NoSidecar);
+        }
     }
 
     // True at once with no scenario running; else the user's answer to replacing it.
     private Task<bool> MayReplaceRunningAsync(ScenarioBrowserRowViewModel row) =>
         _services.RoomHasScenario() ? _services.Prompts.ConfirmReplaceRunningScenarioAsync(row.Name) : Task.FromResult(true);
 
-    private async Task<bool> LoadInRoomAsync(string json, ScenarioBrowserRowViewModel row)
+    private async Task<bool> LoadInRoomAsync(RoomLoad load, ScenarioBrowserRowViewModel row)
     {
-        await _services.LoadInRoom(json, row.Name, row.OriginId).ConfigureAwait(false);
+        await _services.LoadInRoom(load.Json, row.Name, row.OriginId, load.SidecarJson).ConfigureAwait(false);
         return true;
     }
+
+    /// <summary>
+    /// Copies the scenario sidecar of <paramref name="sourceId"/> to <paramref name="newId"/> in the sidecar checkout, once
+    /// a copy was written under the new id. No checkout or no source sidecar copies nothing and says nothing; a sidecar the
+    /// new id already has is kept, and a failure leaves the copy as written; either says so on the status line.
+    /// </summary>
+    private async Task CopySidecarToNewIdAsync(string artcc, string sourceId, string newId)
+    {
+        string? checkout = SidecarCheckoutFolder();
+        ScenarioSidecarCopyResult result = await Task.Run(() => ScenarioSidecarFiles.CopyToNewId(checkout, artcc, sourceId, newId))
+            .ConfigureAwait(false);
+        string? line = result.Status switch
+        {
+            ScenarioSidecarCopyStatus.TargetExists => $"A scenario sidecar already exists for {newId}; it was kept.",
+            ScenarioSidecarCopyStatus.Failed => $"Couldn't copy the scenario sidecar: {result.Message}",
+            _ => null,
+        };
+        if (line is not null)
+        {
+            await OnUiAsync(() => StatusText = line).ConfigureAwait(false);
+        }
+    }
+
+    // The text Test in Room carries for a copy with no sidecar: the server merges nothing.
+    private const string NoSidecar = "{}";
+
+    private sealed record RoomLoad(string Json, string SidecarJson);
+
+    /// <summary>
+    /// The YAAT source checkout Test in Room reads the sidecar from and new-id copies copy it in: the user's Settings choice
+    /// (<see cref="UserPreferences.SidecarCheckoutFolder"/>); tests replace it.
+    /// </summary>
+    internal Func<string?> SidecarCheckoutFolder { get; set; }
 
     private async Task<bool> CreateWorkingCopyAsync(string artcc, ScenarioBrowserRowViewModel row)
     {

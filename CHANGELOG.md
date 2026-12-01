@@ -15,7 +15,7 @@
 - The Airport Editor's Fillet mode shows every taxiway corner's fillet, why a corner was skipped, any override on it, and overrides that match no corner.
 - The Airport Editor's Write sidecar also writes corner fillet overrides into the airport's sidecar, and asks before closing with any left unwritten.
 - Tools › Scenario Editor lists, creates, imports and saves scenario copies in the background for each ARTCC you may edit, with undo and live problem flags beside each field.
-- The Scenario Editor's Test in Room loads a working copy into the room, asking first when a scenario is already running.
+- The Scenario Editor's Test in Room loads a working copy into the room with its scenario sidecar's settings, asking first when a scenario is already running.
 - The Scenario Editor picks an aircraft's parking stand by clicking it on the airport map, no room needed.
 - The Scenario Editor's preset and trigger command boxes suggest commands as you type and show the command's signature; Tab accepts a suggestion.
 - The Scenario Editor's live checks also flag unknown types, airline-fleet mismatches, held departures, missing ARWY triggers, unrecognised ratings, unprefixed names and generator range errors.
@@ -32,6 +32,7 @@
 - The Scenario Editor keeps timestamped backups of a working copy before a save, import, merge or delete replaces it; Settings sets how many.
 - With a YAAT source checkout set, the Scenario Editor saves a scenario's YAAT-only settings into its sidecar and refuses a save when either file changed on disk.
 - The Scenario Editor's JSON export notices, RPO sheet and merge checks also read YAAT-only settings kept in the scenario's sidecar.
+- Duplicating a scenario copy, importing one under a new id, or making a fresh copy also copies its scenario sidecar in the YAAT source checkout.
 - The Scenario Editor's live checks flag a flight-strip preset step that would fail in the room, such as moving a strip the aircraft never gets.
 - The Scenario Editor badges every YAAT-only setting, and its status bar says whether the scenario stays ATCTrainer-compatible, listing what does not.
 - Tools › Airport Editor opens an airport map from the vNAS cache, a file or a folder, over its vNAS satellite image or USGS aerial tiles, and shows each feature's properties when clicked.

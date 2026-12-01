@@ -265,6 +265,7 @@ public sealed partial class ScenarioBrowserViewModel
         await OnUiAsync(() => newId = NextId()).ConfigureAwait(false);
         LocalScenarioStore store = _services.Store;
         await Task.Run(() => store.CreateFreshCopyFromMirror(artcc, mirrorId, newId)).ConfigureAwait(false);
+        await CopySidecarToNewIdAsync(artcc, mirrorId, newId).ConfigureAwait(false);
         await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, newId)).ConfigureAwait(false);
     }
 }

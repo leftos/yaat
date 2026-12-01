@@ -119,7 +119,7 @@ public class ScenarioEditorTestInRoomTests
         await room.LoadScenarioFromJsonAsync(Scenario("O1", "Oscar"), "Oscar", "O1");
         Assert.True(room.ShowScenarioSwitchConfirmation);
 
-        await room.LoadTestScenarioAsync(Scenario("T1", "Tango"), "Tango", "A1");
+        await room.LoadTestScenarioAsync(Scenario("T1", "Tango"), "Tango", "A1", null);
 
         Assert.False(room.ShowScenarioSwitchConfirmation);
     }
@@ -136,7 +136,7 @@ public class ScenarioEditorTestInRoomTests
 
         // Solo mode off, so the test load itself needs no setup.
         room.Preferences.SetSoloTrainingMode(false);
-        await room.LoadTestScenarioAsync(Scenario("T1", "Tango"), "Tango", "A1");
+        await room.LoadTestScenarioAsync(Scenario("T1", "Tango"), "Tango", "A1", null);
 
         Assert.False(room.ShowScenarioSetup);
         List<string> begun = BeginsOf(room);
@@ -152,7 +152,7 @@ public class ScenarioEditorTestInRoomTests
         await room.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
         List<bool> rememberedAtBegin = RememberAtEachBegin(room, "A1");
 
-        await room.LoadTestScenarioAsync(Scenario("T1", "Tango"), "Tango", "A1");
+        await room.LoadTestScenarioAsync(Scenario("T1", "Tango"), "Tango", "A1", null);
 
         Assert.False(room.ShowScenarioSwitchConfirmation);
         Assert.Equal([false], rememberedAtBegin);
@@ -171,7 +171,7 @@ public class ScenarioEditorTestInRoomTests
         MainViewModel room = MentorInRoom();
         List<bool> rememberedAtBegin = RememberAtEachBegin(room, "A1");
 
-        await room.LoadTestScenarioAsync(PacedScenario, "Paced", "A1");
+        await room.LoadTestScenarioAsync(PacedScenario, "Paced", "A1", null);
 
         Assert.True(room.ShowScenarioSetup);
         await room.ConfirmScenarioSetupCommand.ExecuteAsync(null);
@@ -179,6 +179,83 @@ public class ScenarioEditorTestInRoomTests
         Assert.Equal([false, false], rememberedAtBegin);
         room.RememberLoadedScenario(Result("Paced"), "A1");
         Assert.Contains(room.Preferences.RecentScenarios, r => r.ApiId == "A1");
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public async Task LoadTestScenario_ThroughTheSetupDialog_SendsTheCarriedSidecar_AndTheNextOrdinaryLoadSendsNone()
+    {
+        // MainViewModel's own UserPreferences reads the per-test file this instance wrote ([PreferencesFilePerTest]).
+        var stored = new UserPreferences();
+        stored.SetSoloTrainingMode(true);
+        MainViewModel room = MentorInRoom();
+        List<string?> sent = SidecarsSent(room);
+
+        await room.LoadTestScenarioAsync(PacedScenario, "Paced", "A1", CarriedSidecar);
+        Assert.True(room.ShowScenarioSetup);
+        await room.ConfirmScenarioSetupCommand.ExecuteAsync(null);
+
+        Assert.Equal([CarriedSidecar], sent);
+        room.Preferences.SetSoloTrainingMode(false);
+        await room.LoadScenarioFromJsonAsync(Scenario("O1", "Oscar"), "Oscar", "O1");
+        Assert.Equal([CarriedSidecar, null], sent);
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public async Task LoadTestScenario_SetupDialogCancelled_TheNextOrdinaryLoadSendsNoSidecar()
+    {
+        // MainViewModel's own UserPreferences reads the per-test file this instance wrote ([PreferencesFilePerTest]).
+        var stored = new UserPreferences();
+        stored.SetSoloTrainingMode(true);
+        MainViewModel room = MentorInRoom();
+        List<string?> sent = SidecarsSent(room);
+
+        await room.LoadTestScenarioAsync(PacedScenario, "Paced", "A1", CarriedSidecar);
+        Assert.True(room.ShowScenarioSetup);
+        room.CancelScenarioSetupCommand.Execute(null);
+        room.Preferences.SetSoloTrainingMode(false);
+        await room.LoadScenarioFromJsonAsync(Scenario("O1", "Oscar"), "Oscar", "O1");
+
+        Assert.Equal([null], sent);
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public async Task OrdinaryLoad_WhileATestInRoomLoadIsBeingSent_SendsNoSidecar()
+    {
+        MainViewModel room = MentorInRoom();
+        var sent = new List<string?>();
+        var reached = new TaskCompletionSource();
+        var release = new TaskCompletionSource<LoadScenarioResultDto>();
+        room.SendLoadScenario = (_, payload, _) =>
+        {
+            sent.Add(payload.CarriedSidecarJson);
+            if (!payload.Json.Contains("Tango", StringComparison.Ordinal))
+            {
+                return Task.FromResult(Failed);
+            }
+
+            reached.TrySetResult();
+            return release.Task;
+        };
+
+        Task testLoad = room.LoadTestScenarioAsync(Scenario("T1", "Tango"), "Tango", "A1", CarriedSidecar);
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await room.LoadScenarioFromJsonAsync(Scenario("O1", "Oscar"), "Oscar", "O1");
+        release.SetResult(Failed);
+        await testLoad;
+
+        Assert.Equal([CarriedSidecar, null], sent);
+    }
+
+    // Records the sidecar text each load sends; every load is answered as failed, so the room never runs a scenario.
+    private static List<string?> SidecarsSent(MainViewModel room)
+    {
+        var sent = new List<string?>();
+        room.SendLoadScenario = (_, payload, _) =>
+        {
+            sent.Add(payload.CarriedSidecarJson);
+            return Task.FromResult(Failed);
+        };
+        return sent;
     }
 
     [AvaloniaFact]
@@ -231,6 +308,10 @@ public class ScenarioEditorTestInRoomTests
 
     private static string Scenario(string id, string name) => $$"""{"id":"{{id}}","name":"{{name}}","artccId":"ZOA"}""";
 
+    private const string CarriedSidecar = "{ \"studentLowestPosition\": \"TWR\" }";
+
+    private static readonly LoadScenarioResultDto Failed = Result("Failed") with { Success = false };
+
     private static LoadScenarioResultDto Result(string name) => new(true, name, "T1", 0, 0, true, 1, null, [], [], [], null, [], null);
 
     // The main window's wiring over a test store, with prompts that answer Yes to replacing the running scenario; the room
@@ -255,13 +336,13 @@ public class ScenarioEditorTestInRoomTests
                         Prompts = yes,
                     }
                 ).WithRoom(room);
-                Func<string, string, string?, Task> load = wired.LoadInRoom;
+                Func<string, string, string?, string?, Task> load = wired.LoadInRoom;
                 return wired with
                 {
-                    LoadInRoom = (json, name, originId) =>
+                    LoadInRoom = (json, name, originId, sidecar) =>
                     {
                         calls.Add((json, name, originId));
-                        return load(json, name, originId);
+                        return load(json, name, originId, sidecar);
                     },
                 };
             },

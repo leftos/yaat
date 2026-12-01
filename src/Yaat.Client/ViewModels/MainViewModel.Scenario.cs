@@ -22,6 +22,23 @@ public partial class MainViewModel
     private bool _skipRecentScenario;
     private bool _pendingDifficultySkipRecent;
 
+    // The scenario sidecar text a Test in Room load parked at the setup dialog carries (ScenarioPayload.CarriedSidecarJson),
+    // held for the dialog's round trip; null for every other load.
+    private string? _pendingDifficultySidecarJson;
+
+    /// <summary>
+    /// Sends a load to the server: the scenario and the sidecar it carries, with the three solo pacing percentages
+    /// (parking initial call-up, arrival generator, go-around). Tests replace it to see what a load sends.
+    /// </summary>
+    internal Func<
+        ServerConnection,
+        ScenarioPayload,
+        (int Parking, int Arrival, int GoAround),
+        Task<LoadScenarioResultDto>
+    > SendLoadScenario { get; set; } =
+        static (connection, payload, rates) =>
+            connection.LoadScenarioAsync(payload.Json, rates.Parking, rates.Arrival, rates.GoAround, payload.CarriedSidecarJson);
+
     // When the active scenario started, as Discord counts it: a joiner's is back-dated by the room's
     // elapsed time so the timer on their profile matches everyone else's rather than restarting at zero.
     private long _richPresenceStartUnixSeconds;
@@ -47,7 +64,7 @@ public partial class MainViewModel
             return;
         }
 
-        await ExecuteLoadScenario();
+        await ExecuteLoadScenario(null);
     }
 
     /// <summary>
@@ -145,7 +162,7 @@ public partial class MainViewModel
             _pendingApiScenarioId = null;
             (int defaultParkingRate, int defaultArrivalRate) = NoDialogLoadRates();
             await SendScenarioToServer(
-                scenarioJson,
+                new ScenarioPayload(scenarioJson, null),
                 apiId,
                 defaultParkingRate,
                 defaultArrivalRate,
@@ -211,7 +228,7 @@ public partial class MainViewModel
             return;
         }
 
-        await ExecuteLoadScenario();
+        await ExecuteLoadScenario(null);
     }
 
     /// <summary>
@@ -223,8 +240,12 @@ public partial class MainViewModel
     /// <param name="json">The working copy's scenario JSON.</param>
     /// <param name="displayName">The scenario's name, shown as the load's title.</param>
     /// <param name="apiId">The server scenario the copy came from; null for a local-only copy.</param>
+    /// <param name="scenarioSidecarJson">
+    /// The Scenario Editor's sidecar file text the load carries ("{}" when the editor has none), which the server uses in
+    /// place of its bundled sidecar; null sends none.
+    /// </param>
     /// <returns>A task that completes when the load has run, or has stopped at the setup dialog.</returns>
-    public async Task LoadTestScenarioAsync(string json, string displayName, string? apiId)
+    public async Task LoadTestScenarioAsync(string json, string displayName, string? apiId, string? scenarioSidecarJson)
     {
         ShowScenarioSwitchConfirmation = false;
         if (ShowScenarioSetup)
@@ -238,7 +259,7 @@ public partial class MainViewModel
         _skipRecentScenario = true;
         try
         {
-            await ExecuteLoadScenario();
+            await ExecuteLoadScenario(scenarioSidecarJson);
         }
         finally
         {
@@ -250,7 +271,7 @@ public partial class MainViewModel
     private async Task ConfirmScenarioSwitchAsync()
     {
         ShowScenarioSwitchConfirmation = false;
-        await ExecuteLoadScenario();
+        await ExecuteLoadScenario(null);
     }
 
     [RelayCommand]
@@ -261,7 +282,9 @@ public partial class MainViewModel
         _pendingApiScenarioId = null;
     }
 
-    private async Task ExecuteLoadScenario()
+    // Loads the pending scenario (or the file at ScenarioFilePath), carrying carriedSidecarJson with it (null for every load
+    // but Test in Room's).
+    private async Task ExecuteLoadScenario(string? carriedSidecarJson)
     {
         LoadOverlay.BeginLocal(ScenarioLoadTitle(fromCatalog: _pendingScenarioSource is not null));
         try
@@ -301,12 +324,18 @@ public partial class MainViewModel
             if (setupPlan.RequiresSetup)
             {
                 LoadOverlay.ApplyRefusal();
-                ShowScenarioSetupDialog(setupPlan, json, apiId);
+                ShowScenarioSetupDialog(setupPlan, new ScenarioPayload(json, carriedSidecarJson), apiId);
                 return;
             }
 
             (int defaultParkingRate, int defaultArrivalRate) = NoDialogLoadRates();
-            await SendScenarioToServer(json, apiId, defaultParkingRate, defaultArrivalRate, goAroundProbability);
+            await SendScenarioToServer(
+                new ScenarioPayload(json, carriedSidecarJson),
+                apiId,
+                defaultParkingRate,
+                defaultArrivalRate,
+                goAroundProbability
+            );
         }
         catch (Exception ex)
         {
@@ -316,7 +345,7 @@ public partial class MainViewModel
         }
     }
 
-    private void ShowScenarioSetupDialog(ScenarioSetupPlan setupPlan, string json, string? apiId)
+    private void ShowScenarioSetupDialog(ScenarioSetupPlan setupPlan, ScenarioPayload payload, string? apiId)
     {
         DifficultyOptions.Clear();
         foreach (DifficultyOption option in setupPlan.DifficultyOptions)
@@ -336,9 +365,10 @@ public partial class MainViewModel
         );
         ScenarioSetupArrivalGeneratorRatePercent = setupPlan.ArrivalGeneratorRatePercent;
         ScenarioSetupSoloGoAroundProbabilityPercent = setupPlan.GoAroundProbabilityPercent;
-        _pendingScenarioJson = json;
+        _pendingScenarioJson = payload.Json;
         _pendingDifficultyApiId = apiId;
         _pendingDifficultySkipRecent = _skipRecentScenario;
+        _pendingDifficultySidecarJson = payload.CarriedSidecarJson;
         ShowScenarioSetup = true;
     }
 
@@ -349,9 +379,11 @@ public partial class MainViewModel
         string? json = _pendingScenarioJson;
         string? apiId = _pendingDifficultyApiId;
         bool skipRecent = _pendingDifficultySkipRecent;
+        string? sidecarJson = _pendingDifficultySidecarJson;
         _pendingScenarioJson = null;
         _pendingDifficultyApiId = null;
         _pendingDifficultySkipRecent = false;
+        _pendingDifficultySidecarJson = null;
 
         if (json is null)
         {
@@ -375,7 +407,7 @@ public partial class MainViewModel
         _skipRecentScenario = skipRecent;
         try
         {
-            await SendConfirmedScenarioAsync(json, level, apiId, setup.SaveGoAround, setup.Rates);
+            await SendConfirmedScenarioAsync(new ScenarioPayload(json, sidecarJson), level, apiId, setup.SaveGoAround, setup.Rates);
         }
         finally
         {
@@ -418,7 +450,7 @@ public partial class MainViewModel
     /// go-around probability for the scenario when the dialog offered it, and sends the scenario.
     /// </summary>
     private async Task SendConfirmedScenarioAsync(
-        string json,
+        ScenarioPayload payload,
         string? level,
         string? apiId,
         bool saveGoAround,
@@ -428,7 +460,7 @@ public partial class MainViewModel
         LoadOverlay.BeginLocal(ScenarioLoadTitle(fromCatalog: apiId is not null));
         try
         {
-            (string scenarioJson, List<string> warnings, string scenarioId) = await Task.Run(() => FilterAndResolve(json, level));
+            (string scenarioJson, List<string> warnings, string scenarioId) = await Task.Run(() => FilterAndResolve(payload.Json, level));
             foreach (string w in warnings)
             {
                 AddWarningEntry($"[WARN] {w}");
@@ -439,7 +471,7 @@ public partial class MainViewModel
                 _preferences.SetSoloGoAroundProbabilityForScenario(scenarioId, rates.GoAroundProbability);
             }
 
-            await SendScenarioToServer(scenarioJson, apiId, rates.ParkingRate, rates.ArrivalRate, rates.GoAroundProbability);
+            await SendScenarioToServer(payload with { Json = scenarioJson }, apiId, rates.ParkingRate, rates.ArrivalRate, rates.GoAroundProbability);
         }
         catch (Exception ex)
         {
@@ -456,6 +488,7 @@ public partial class MainViewModel
         _pendingScenarioJson = null;
         _pendingDifficultyApiId = null;
         _pendingDifficultySkipRecent = false;
+        _pendingDifficultySidecarJson = null;
         DifficultyOptions.Clear();
         OnPropertyChanged(nameof(ShowScenarioSetupDifficulty));
         ShowScenarioSetupPacingControls = false;
@@ -505,19 +538,18 @@ public partial class MainViewModel
     }
 
     private async Task SendScenarioToServer(
-        string json,
+        ScenarioPayload payload,
         string? apiId,
         int soloParkingInitialCallupRatePercent,
         int soloArrivalGeneratorRatePercent,
         int soloGoAroundProbabilityPercent
     )
     {
-        StashLoadedScenarioJson(json);
-        LoadScenarioResultDto result = await _connection.LoadScenarioAsync(
-            json,
-            soloParkingInitialCallupRatePercent,
-            soloArrivalGeneratorRatePercent,
-            soloGoAroundProbabilityPercent
+        StashLoadedScenarioJson(payload.Json);
+        LoadScenarioResultDto result = await SendLoadScenario(
+            _connection,
+            payload,
+            (soloParkingInitialCallupRatePercent, soloArrivalGeneratorRatePercent, soloGoAroundProbabilityPercent)
         );
 
         if (!result.Success)
@@ -1206,6 +1238,14 @@ public partial class MainViewModel
         // No scenario airports → clear the default METARs and weather overlays.
         ApplyDefaultWeatherIfNoWeather();
     }
+
+    /// <summary>
+    /// A scenario load's payload: the scenario JSON and the scenario sidecar file text it carries (Test in Room), which the
+    /// server uses in place of its bundled sidecar; null for every other load.
+    /// </summary>
+    /// <param name="Json">The scenario JSON.</param>
+    /// <param name="CarriedSidecarJson">The carried sidecar text, or null.</param>
+    internal sealed record ScenarioPayload(string Json, string? CarriedSidecarJson);
 }
 
 public record DifficultyOption(string Level, int AircraftCount)

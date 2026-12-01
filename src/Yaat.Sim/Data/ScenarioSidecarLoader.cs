@@ -288,6 +288,17 @@ public static class ScenarioSidecarLoader
         return new ScenarioSidecarFileRead(status, path, sidecar, ScenarioFileStamp.Of(text), warnings);
     }
 
+    /// <summary>
+    /// Reads a sidecar's text that came from somewhere other than a file under the ARTCCs folder (the sidecar a Test in
+    /// Room load carries), as each file is read: anything that does not read is a warning, and a text that does not parse
+    /// gives no sidecar. An empty object gives a sidecar with nothing set.
+    /// </summary>
+    /// <param name="label">What the text is, which the warnings and the sidecar's source name.</param>
+    /// <param name="text">The sidecar's text.</param>
+    /// <param name="warnings">Receives what could not be read.</param>
+    /// <returns>The sidecar, or null when the text does not parse.</returns>
+    public static ScenarioSidecar? ReadText(string label, string text, List<string> warnings) => ReadFile(label, text, warnings);
+
     private static void LoadFile(string filePath, string artccId, ScenarioSidecarLoadResult result)
     {
         var warnings = new List<string>();

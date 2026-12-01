@@ -102,6 +102,15 @@ public sealed partial class ScenarioBrowserViewModel
         {
             run.LastId = result.Id ?? run.LastId;
             await OnUiAsync(() => NoteImport(artcc, file, result)).ConfigureAwait(false);
+            if (
+                (choice == ImportIdChoice.NewId)
+                && (result.Outcome == ImportOutcome.Imported)
+                && (file.Id is { } sourceId)
+                && (result.Id is { } newId)
+            )
+            {
+                await CopySidecarToNewIdAsync(artcc, sourceId, newId).ConfigureAwait(false);
+            }
         }
     }
 
