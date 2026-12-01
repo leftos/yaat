@@ -305,7 +305,7 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
 
     public List<string> UnsavedAsked { get; } = [];
 
-    /// <summary>Gets what each unsaved-changes question was asked before: closing or exporting.</summary>
+    /// <summary>Gets what each unsaved-changes question was asked before: closing, exporting, merging or saving over an import.</summary>
     public List<UnsavedChangesContext> UnsavedContexts { get; } = [];
 
     /// <summary>Gets or sets the path the export picker answers; null as the user cancelling it.</summary>

@@ -45,7 +45,7 @@ public interface IScenarioBrowserPrompts
     /// <returns>The choice, and whether it applies to the remaining files of the import, or Compare.</returns>
     Task<ImportConflictAnswer> AskImportConflictAsync(ImportConflictQuestion question);
 
-    /// <summary>Asks what to do with the open scenario's unsaved edits before it is closed, exported or merged.</summary>
+    /// <summary>Asks what to do with the open scenario's unsaved edits before it is closed, exported, merged or saved over an import.</summary>
     /// <param name="scenarioName">The open scenario's name.</param>
     /// <param name="context">What is about to happen to the scenario, which the question names.</param>
     /// <returns>Save them, discard them, or keep the scenario open with them and stop.</returns>
@@ -107,8 +107,11 @@ public enum UnsavedChangesChoice
 /// <summary>What <see cref="IScenarioBrowserPrompts.AskUnsavedChangesAsync"/> asks before.</summary>
 public enum UnsavedChangesContext
 {
-    /// <summary>Closing the scenario: another copy opens, or a save writes over an import.</summary>
+    /// <summary>Closing the scenario: another copy opens or the editor closes.</summary>
     Close,
+
+    /// <summary>Saving over a copy that an import replaced since it was opened.</summary>
+    OverwriteImport,
 
     /// <summary>Exporting the scenario as vNAS JSON.</summary>
     Export,

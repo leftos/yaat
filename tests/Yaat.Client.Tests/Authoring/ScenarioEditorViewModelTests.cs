@@ -1169,7 +1169,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         await _fx.Ui.Run(export);
 
         Assert.False(await export);
-        Assert.Equal([UnsavedChangesContext.Export, UnsavedChangesContext.Close], _fx.Prompts.UnsavedContexts);
+        Assert.Equal([UnsavedChangesContext.Export, UnsavedChangesContext.OverwriteImport], _fx.Prompts.UnsavedContexts);
         AssertKeptOverTheImport(editor, write, "Lima Imported", "Lima Three");
     }
 
@@ -1188,7 +1188,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         await _fx.Ui.Run(export);
 
         Assert.False(await export);
-        Assert.Equal([UnsavedChangesContext.Export, UnsavedChangesContext.Close], _fx.Prompts.UnsavedContexts);
+        Assert.Equal([UnsavedChangesContext.Export, UnsavedChangesContext.OverwriteImport], _fx.Prompts.UnsavedContexts);
         AssertImportReloaded(editor, write, "Lima Imported");
     }
 
@@ -1237,7 +1237,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         await _fx.Ui.Run(merge);
 
         Assert.False(await merge);
-        Assert.Equal([UnsavedChangesContext.Merge, UnsavedChangesContext.Close], _fx.Prompts.UnsavedContexts);
+        Assert.Equal([UnsavedChangesContext.Merge, UnsavedChangesContext.OverwriteImport], _fx.Prompts.UnsavedContexts);
         Assert.Empty(_fx.Prompts.MergeRequests);
         AssertKeptOverTheImport(editor, write, "Lima Imported", "Lima Three");
     }
@@ -1283,6 +1283,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         await _fx.Ui.Run(save);
 
         Assert.Equal(2, _fx.Prompts.UnsavedAsked.Count);
+        Assert.All(_fx.Prompts.UnsavedContexts, context => Assert.Equal(UnsavedChangesContext.OverwriteImport, context));
         AssertKeptOverTheImport(editor, write, "Lima Imported Two", "Lima Four");
     }
 

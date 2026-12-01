@@ -93,6 +93,8 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
         {
             UnsavedChangesContext.Export => $"Save your changes to \"{scenarioName}\" before exporting it?",
             UnsavedChangesContext.Merge => $"Save your changes to \"{scenarioName}\" before merging?",
+            UnsavedChangesContext.OverwriteImport => $"\"{scenarioName}\" was replaced by an import since you opened it. Save your changes over it? "
+                + "No discards them and opens the imported version.",
             _ => $"Save your changes to \"{scenarioName}\" before closing it?",
         };
         ButtonResult result = await MessageBoxPresenter.ShowStandardAsync(owner, "Unsaved changes", question, ButtonEnum.YesNoCancel);

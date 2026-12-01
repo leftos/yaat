@@ -216,7 +216,7 @@ public sealed partial class ScenarioEditorViewModel
     {
         try
         {
-            return await _services.Prompts.AskUnsavedChangesAsync(DisplayName(session), UnsavedChangesContext.Close);
+            return await _services.Prompts.AskUnsavedChangesAsync(DisplayName(session), UnsavedChangesContext.OverwriteImport);
         }
         catch (Exception ex)
         {

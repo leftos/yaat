@@ -274,7 +274,7 @@ public sealed class ScenarioExportViewModelTests : IDisposable
         Rename(editor, "Lima Three");
         await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
 
-        Assert.Equal([UnsavedChangesContext.Export, UnsavedChangesContext.Close], _fx.Prompts.UnsavedContexts);
+        Assert.Equal([UnsavedChangesContext.Export, UnsavedChangesContext.OverwriteImport], _fx.Prompts.UnsavedContexts);
         Assert.Equal("Lima Three", _fx.CopyJsonString("L1", "name"));
         Assert.False(editor.IsDirty);
     }
