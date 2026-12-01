@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Scenarios;
 
@@ -121,12 +122,21 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
     /// <summary>Initializes a new instance of the <see cref="ScenarioGeneralViewModel"/> class and starts loading its pickers.</summary>
     /// <param name="session">The open working copy's session.</param>
     /// <param name="services">The ARTCC configs, airport ids and UI-thread post the pickers load through.</param>
-    public ScenarioGeneralViewModel(ScenarioEditSession session, ScenarioBrowserServices services)
+    /// <param name="navDataReady">The startup navdata load, after which the active-runways boxes are rebuilt; null for none.</param>
+    /// <param name="navData">The navdata the active-runways boxes read; null for the app's.</param>
+    public ScenarioGeneralViewModel(
+        ScenarioEditSession session,
+        ScenarioBrowserServices services,
+        Task? navDataReady = null,
+        Func<NavigationDatabase?>? navData = null
+    )
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _services = services ?? throw new ArgumentNullException(nameof(services));
+        _navData = navData ?? (() => NavigationDatabase.InstanceOrNull);
         Reload();
         PickersLoaded = LoadPickersAsync(session.ArtccId, _cts.Token);
+        NavDataRefreshed = (navDataReady is null) ? Task.CompletedTask : RefreshWhenNavDataReadyAsync(navDataReady);
     }
 
     /// <summary>Raised after a commit wrote to the document (whether or not it changed it).</summary>
@@ -231,6 +241,7 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
         PrimaryAirportId = scenario.PrimaryAirportId ?? "";
         PrimaryApproach = scenario.PrimaryApproach ?? "";
         AutoDeleteMode = scenario.AutoDeleteMode ?? "";
+        ReloadSidecarFields();
         RebuildRows();
         RebuildOptions();
         RefreshSummaries();
@@ -317,6 +328,7 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
         // A commit that changed nothing still refreshes the summaries and reports itself, as the editor's state follows it.
         _ = _session.Edit(description, change);
         RebuildOptions();
+        RebuildActiveRunwayRows(keepTyped: true);
         RefreshSummaries();
         Edited?.Invoke(this, EventArgs.Empty);
     }

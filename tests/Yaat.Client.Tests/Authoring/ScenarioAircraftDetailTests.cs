@@ -524,7 +524,7 @@ public sealed class ScenarioAircraftDetailTests : IDisposable
     // as ScenarioValidationViewModel pushes them; empty for none.
     private static string TypeFinding(ScenarioEditSession session, ScenarioAircraftViewModel vm)
     {
-        var inputs = new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null, null);
+        var inputs = new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null, null, null);
         vm.ApplyIssues(ScenarioEditChecks.Run(session.Document.Scenario, inputs));
         return vm.AircraftTypeIssue?.Text ?? "";
     }

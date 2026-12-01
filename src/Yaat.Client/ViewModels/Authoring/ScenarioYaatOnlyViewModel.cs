@@ -1,14 +1,17 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Pilot;
 using Yaat.Sim.Scenarios;
 
 namespace Yaat.Client.ViewModels.Authoring;
 
 /// <summary>
-/// The Scenario Editor's YAAT-only chip in the status bar: whether the open scenario is still ATCTrainer-compatible, and
-/// otherwise each YAAT-only setting it uses (one per part <see cref="WorkingCopyExporter.FindYaatOnlyParts"/> finds, the
-/// scan the export runs), each with a link to where it is edited. Runs on the UI thread, reading the live document.
+/// The Scenario Editor's YAAT-only chip in the status bar: whether an export of the open scenario is ATCTrainer-compatible,
+/// and each YAAT-only setting it uses, each with a link to where it is edited: one per part
+/// <see cref="WorkingCopyExporter.FindYaatOnlyParts"/> finds (the scan the export runs), then the settings that live only in
+/// the sidecar (each airport's active runways, the student's lowest position). Those are listed but leave the scenario
+/// compatible: an export neither carries nor loses them. Runs on the UI thread, reading the live document.
 /// </summary>
 public sealed partial class ScenarioYaatOnlyViewModel : ObservableObject
 {
@@ -50,13 +53,13 @@ public sealed partial class ScenarioYaatOnlyViewModel : ObservableObject
     }
 
     /// <summary>Gets a value indicating whether the scenario uses no YAAT-only setting, so ATCTrainer can run it.</summary>
-    public bool IsCompatible => Rows.Count == 0;
+    public bool IsCompatible => Rows.All(r => r.KeepsCompatibility);
 
     /// <summary>Gets the chip's text: "ATCTrainer-compatible", "YAAT-only: 1 setting" or "YAAT-only: {n} settings".</summary>
     public string ChipText =>
         Rows.Count switch
         {
-            0 => CompatibleText,
+            _ when IsCompatible => CompatibleText,
             1 => "YAAT-only: 1 setting",
             int n => $"YAAT-only: {n} settings",
         };
@@ -68,10 +71,14 @@ public sealed partial class ScenarioYaatOnlyViewModel : ObservableObject
     public void Recompute()
     {
         Scenario scenario = _session.Document.Scenario;
-        Rows = [.. WorkingCopyExporter.FindYaatOnlyParts(scenario).Select(p => ScenarioYaatOnlyRow.Of(p, scenario))];
+        Rows =
+        [
+            .. WorkingCopyExporter.FindYaatOnlyParts(scenario).Select(p => ScenarioYaatOnlyRow.Of(p, scenario)),
+            .. ScenarioYaatOnlyRow.SidecarOnlyRows(_session.SidecarOnly),
+        ];
     }
 
-    // A row's link: goes to its setting; a row without one (liveSession) does nothing.
+    // A row's link: goes to its setting; a row without one does nothing.
     [RelayCommand]
     private void GoTo(ScenarioYaatOnlyRow? row)
     {
@@ -85,18 +92,36 @@ public sealed partial class ScenarioYaatOnlyViewModel : ObservableObject
 /// <summary>One row of the YAAT-only list: the setting, which one, and the tab it is edited on.</summary>
 /// <param name="Setting">What the setting is ("VFR arrival generator", "Taxi time").</param>
 /// <param name="Detail">
-/// Which one: the generator's id or the aircraft's callsign (else "#" and its 1-based position); empty for the live session
-/// flag.
+/// Which one: the generator's id or the aircraft's callsign (else "#" and its 1-based position), the airport of active
+/// runways or the lowest position's code; empty for the live session flag.
 /// </param>
 /// <param name="Place">The tab it is edited on: "General" or "Aircraft".</param>
-/// <param name="Target">Where to go; null for a setting the editor has no control for yet (the live session flag).</param>
+/// <param name="Target">Where to go; null for a setting the editor has no control for.</param>
 public sealed record ScenarioYaatOnlyRow(string Setting, string Detail, string Place, YaatOnlyTarget? Target)
 {
+    /// <summary>The list of a target in the General tab's Settings section; its field names the control.</summary>
+    public const string SettingsList = "settings";
+
+    /// <summary>The list of an active-runways target; its field is the airport.</summary>
+    public const string ActiveRunwaysList = "activeRunways";
+
+    /// <summary>The field of the live session flag's target.</summary>
+    public const string LiveSessionField = "liveSession";
+
+    /// <summary>The field of the student lowest position's target.</summary>
+    public const string LowestPositionField = "studentLowestPosition";
+
     private const string General = "General";
     private const string AircraftTab = "Aircraft";
 
     /// <summary>Gets a value indicating whether the row links to its setting.</summary>
     public bool HasLink => Target is not null;
+
+    /// <summary>
+    /// Gets a value indicating whether the setting leaves the scenario ATCTrainer-compatible: one that lives only in the
+    /// sidecar (active runways, the student's lowest position), which an export neither carries nor loses.
+    /// </summary>
+    public bool KeepsCompatibility { get; init; }
 
     /// <summary>The row of a part the scan found.</summary>
     /// <param name="part">The part.</param>
@@ -113,9 +138,37 @@ public sealed record ScenarioYaatOnlyRow(string Setting, string Detail, string P
             WorkingCopyExporter.OverflightGeneratorKind => new("Overflight generator", part.Name, General, target),
             WorkingCopyExporter.GeneratorEnabledKind => new("Arrival generator Enabled", part.Name, General, target),
             WorkingCopyExporter.AircraftYaatFieldKind => AircraftRow(part, scenario),
-            WorkingCopyExporter.LiveSessionKind => new("Live session", "", General, null),
+            WorkingCopyExporter.LiveSessionKind => new("Live session", "", General, new YaatOnlyTarget(SettingsList, 0, null, LiveSessionField)),
             _ => new(part.Kind, part.Name, General, null),
         };
+    }
+
+    /// <summary>The rows of the sidecar-only settings: one per airport with active runways, then the student's lowest position.</summary>
+    /// <param name="settings">The session's sidecar-only settings.</param>
+    /// <returns>The rows, each linking to its field.</returns>
+    public static IEnumerable<ScenarioYaatOnlyRow> SidecarOnlyRows(ScenarioSidecarOnly settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        foreach (string airport in settings.ActiveRunwayTokens.Keys)
+        {
+            yield return new ScenarioYaatOnlyRow("Active runways", airport, General, new YaatOnlyTarget(ActiveRunwaysList, 0, null, airport))
+            {
+                KeepsCompatibility = true,
+            };
+        }
+
+        if (settings.StudentLowestPosition is { } level)
+        {
+            yield return new ScenarioYaatOnlyRow(
+                "Student lowest position",
+                AtcPositionLevels.Code(level),
+                General,
+                new YaatOnlyTarget(SettingsList, 0, null, LowestPositionField)
+            )
+            {
+                KeepsCompatibility = true,
+            };
+        }
     }
 
     // An aircraft part: its field, and the aircraft by callsign (else "#" and its position); its own name without a target.

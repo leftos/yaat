@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Scenarios;
@@ -62,6 +63,12 @@ public sealed class ScenarioMergedCopy
 
     /// <summary>Gets what in the sidecar could not be read or merged.</summary>
     public IReadOnlyList<string> Warnings { get; init; } = [];
+
+    /// <summary>
+    /// Gets the sidecar's active runways and student's lowest position, which the merged text has no place for; empty when
+    /// sidecar writing is off or the sidecar holds neither.
+    /// </summary>
+    public ScenarioSidecarOnly SidecarOnly { get; init; } = ScenarioSidecarOnly.Empty;
 }
 
 /// <summary>What copying a scenario's sidecar to a new id did.</summary>
@@ -242,7 +249,31 @@ public static class ScenarioSidecarFiles
             Warnings = warnings,
             UnmatchedAircraft = Unmatched(read.Sidecar?.Aircraft, shape.AircraftIds),
             UnmatchedGeneratorsEnabled = Unmatched(read.Sidecar?.AircraftGeneratorsEnabled, shape.GeneratorIds),
+            SidecarOnly = ScenarioSidecarOnly.Of(read.Sidecar, UnreadRunwayAirports(path, read.Sidecar)),
         };
+    }
+
+    // The airports the sidecar file's activeRunways names whose list the loader could not read, so it dropped them.
+    private static List<string> UnreadRunwayAirports(string path, ScenarioSidecar? sidecar)
+    {
+        try
+        {
+            if (
+                !File.Exists(path)
+                || (JsonNode.Parse(File.ReadAllText(path)) is not JsonObject root)
+                || (root["activeRunways"] is not JsonObject listed)
+            )
+            {
+                return [];
+            }
+
+            IReadOnlyDictionary<string, IReadOnlyList<string>> read = sidecar?.ActiveRunwayTokens ?? new Dictionary<string, IReadOnlyList<string>>();
+            return [.. listed.Select(entry => entry.Key).Where(airport => !read.ContainsKey(NavigationDatabase.NormalizeAirport(airport)))];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return [];
+        }
     }
 
     // A sidecar with no place: not a checkout, or the resolve's own reason.

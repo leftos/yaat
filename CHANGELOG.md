@@ -34,6 +34,7 @@
 - With a YAAT source checkout set, the Scenario Editor saves a scenario's YAAT-only settings into its sidecar and asks to overwrite, reload or cancel when either file changed on disk.
 - The Scenario Editor's JSON export notices, RPO sheet and merge checks also read YAAT-only settings kept in the scenario's sidecar.
 - Duplicating a scenario copy, importing one under a new id, or making a fresh copy also copies its scenario sidecar in the YAAT source checkout.
+- The Scenario Editor's General tab edits active runways per airport, the student's lowest position and the live-session flag, each marked YAAT-only.
 - The Scenario Editor's live checks flag a flight-strip preset step that would fail in the room, such as moving a strip the aircraft never gets.
 - The Scenario Editor badges every YAAT-only setting, and its status bar says whether the scenario stays ATCTrainer-compatible, listing what does not.
 - Tools › Airport Editor opens an airport map from the vNAS cache, a file or a folder, over its vNAS satellite image or USGS aerial tiles, and shows each feature's properties when clicked.

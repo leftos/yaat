@@ -79,6 +79,11 @@ public sealed class ScenarioSidecar
     /// </summary>
     public IReadOnlyDictionary<string, ScenarioSidecarAircraft>? Aircraft { get; init; }
 
+    /// <summary>Throws when token lists are not canonical, as setting <see cref="ActiveRunwayTokens"/> would.</summary>
+    /// <param name="tokens">The token lists by airport.</param>
+    /// <exception cref="ArgumentException">The lists are not canonical.</exception>
+    internal static void RequireCanonical(IReadOnlyDictionary<string, IReadOnlyList<string>> tokens) => CanonicalCopy(tokens);
+
     // A fresh copy of token lists that must read with no warning and already be in the form they read as.
     private static Dictionary<string, IReadOnlyList<string>> CanonicalCopy(IReadOnlyDictionary<string, IReadOnlyList<string>> tokens)
     {

@@ -234,7 +234,7 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
     private IReadOnlyList<ScenarioEditIssue> CheckAtApply(ScenarioMergeRequest request, string merged, IReadOnlySet<string>? positionIds)
     {
         // The merge window loads no ARTCC config, so its Apply check reports strip steps as not checked.
-        var inputs = new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, positionIds, null, null, null);
+        var inputs = new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, positionIds, null, null, null, null);
         return
         [
             .. ScenarioMergeViewModel

@@ -61,12 +61,17 @@ public sealed record ScenarioEditIssue(
 /// The vNAS ground-map checks of the scenario's map-required airports, keyed by FAA id (case-insensitive); null means the
 /// maps were not fetched, and both ground-map checks (an airport with no map, a parking spot not on its map) are skipped.
 /// </param>
+/// <param name="SidecarOnly">
+/// The editing session's sidecar-only settings, whose active runways stand in for an ARWY trigger; null when the checks run
+/// without a session's sidecar (the merge window's).
+/// </param>
 public sealed record ScenarioEditInputs(
     Func<bool> IsNavDataLoaded,
     IReadOnlySet<string>? PositionIds,
     IAirportGroundData? Layouts,
     ArtccConfigRoot? ArtccConfig,
-    IReadOnlyDictionary<string, GroundMapCheckResult>? GroundMaps
+    IReadOnlyDictionary<string, GroundMapCheckResult>? GroundMaps,
+    ScenarioSidecarOnly? SidecarOnly
 );
 
 /// <summary>The field keys of <see cref="ScenarioEditIssue.Field"/>; a starting condition's member is keyed by its JSON name.</summary>
@@ -191,6 +196,14 @@ public static partial class ScenarioEditChecks
     /// <summary>The scenario-level finding when navdata is not loaded: nothing else is checked.</summary>
     public const string NavdataNotLoadedText = "Navdata not loaded: the scenario was not checked.";
 
+    /// <summary>
+    /// The finding of a scenario with aircraft that sets no active runways at its start: no ARWY initialization trigger, and
+    /// no active runways in the sidecar.
+    /// </summary>
+    public const string NoArwyTriggerText =
+        "No ARWY initialization trigger or active runways; YAAT will ask the mentor to choose active runways when this scenario loads. "
+        + "Set them in Active runways.";
+
     private static readonly ILogger Log = SimLog.CreateLogger("ScenarioEditChecks");
 
     private static readonly GroundCommandHandler.TaxiDispatch PresetTaxiDispatch = new(
@@ -236,7 +249,7 @@ public static partial class ScenarioEditChecks
         AddUnknownTypes(scenario, issues);
         AddFleetRealism(scenario, issues);
         AddHoldForRelease(scenario, inputs.Layouts, issues);
-        AddArwyTrigger(scenario, issues);
+        AddArwyTrigger(scenario, inputs.SidecarOnly, issues);
         AddMinimumRating(scenario, issues);
         AddFacilityPrefix(scenario, issues);
         AddVfrArrivalGenerators(scenario, issues);
@@ -762,13 +775,18 @@ public static partial class ScenarioEditChecks
     [GeneratedRegex(@"(^|\s)ARWY(\s|$)", RegexOptions.IgnoreCase)]
     private static partial Regex ArwyRegex();
 
-    // A scenario with aircraft and no initialization trigger that runs ARWY; the sidecar half waits for YAAT-2973.
-    private static void AddArwyTrigger(Scenario scenario, List<ScenarioEditIssue> issues)
+    // A scenario with aircraft whose room would ask for active runways: no initialization trigger runs ARWY, and the
+    // session's sidecar-only settings give no airport active runways (the room skips the question when the sidecar has any).
+    private static void AddArwyTrigger(Scenario scenario, ScenarioSidecarOnly? sidecarOnly, List<ScenarioEditIssue> issues)
     {
-        if ((scenario.Aircraft.Count > 0) && (!(scenario.InitializationTriggers ?? []).Any(t => ArwyRegex().IsMatch(t.Command ?? ""))))
+        bool sidecarRunways = sidecarOnly?.HasActiveRunways ?? false;
+        if (
+            (scenario.Aircraft.Count > 0)
+            && !sidecarRunways
+            && (!(scenario.InitializationTriggers ?? []).Any(t => ArwyRegex().IsMatch(t.Command ?? "")))
+        )
         {
-            const string message = "No ARWY initialization trigger; YAAT will ask the mentor to choose active runways when this scenario loads.";
-            issues.Add(ScenarioFinding(ScenarioEditIssueSeverity.Info, ScenarioEditFields.Triggers, message));
+            issues.Add(ScenarioFinding(ScenarioEditIssueSeverity.Info, ScenarioEditFields.Triggers, NoArwyTriggerText));
         }
     }
 

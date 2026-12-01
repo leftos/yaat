@@ -1,7 +1,9 @@
 using Xunit;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
 using Yaat.Sim.Scenarios;
+using Yaat.Sim.Testing;
 
 namespace Yaat.Client.Tests.Authoring;
 
@@ -286,6 +288,67 @@ public sealed class ScenarioGeneralViewModelTests : IDisposable
 
         Assert.Equal(0, general.GeneratorsCount);
         Assert.Equal("None", general.GeneratorsSummary);
+    }
+
+    [Fact]
+    public async Task SidecarFields_SidecarWritingOff_AreDisabled_WithTheSessionsNote()
+    {
+        _fx.AddCopy("L1", "Lima");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1", null);
+        var general = new ScenarioGeneralViewModel(session, _fx.Services());
+        _generals.Add(general);
+        await _fx.Ui.Run(general.PickersLoaded);
+
+        Assert.False(general.IsSidecarEditable);
+        Assert.NotNull(session.SidecarNote);
+        Assert.Equal(session.SidecarNote, general.SidecarOffNote);
+        general.LowestPositionSelection = general.LowestPositionOptions[3];
+        Assert.False(session.CanUndo);
+        Assert.Equal("", general.LowestPositionSelection?.Value);
+    }
+
+    [Fact]
+    public async Task LiveSession_Toggle_WritesTheScenariosFlag_AsOneUndoStep()
+    {
+        (ScenarioEditSession session, ScenarioGeneralViewModel general) = await Open("Lima");
+        Assert.False(general.LiveSession);
+
+        general.LiveSession = true;
+
+        Assert.True(session.Document.Scenario.LiveSession);
+        Assert.Equal("Edit live session", session.UndoDescription);
+        Assert.True(session.Undo());
+        general.Reload();
+        Assert.False(general.LiveSession);
+        Assert.False(session.IsDirty);
+    }
+
+    [Fact]
+    public async Task ActiveRunways_OpenedBeforeNavdata_FollowTheNavdataLoad()
+    {
+        TestVnasData.EnsureInitialized();
+        _fx.AddCopy(
+            "L1",
+            "Lima",
+            "\"primaryAirportId\": \"OAK\", \"aircraft\": [{\"id\": \"A1\", \"aircraftId\": \"N1\", \"aircraftType\": \"C172\", "
+                + "\"airportId\": \"SFO\", \"startingConditions\": {\"type\": \"Parking\"}, \"presetCommands\": []}], "
+                + "\"initializationTriggers\": [{\"command\": \"ARWY OAK 28R 30\", \"timeOffset\": 0}]"
+        );
+        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        bool loaded = false;
+        var ready = new TaskCompletionSource();
+        var general = new ScenarioGeneralViewModel(session, _fx.Services(), ready.Task, () => loaded ? NavigationDatabase.Instance : null);
+        _generals.Add(general);
+        await _fx.Ui.Run(general.PickersLoaded);
+        Assert.Equal(["OAK"], general.ActiveRunwayRows.Select(r => r.Airport));
+        Assert.Null(general.ActiveRunwayRows[0].Watermark);
+
+        loaded = true;
+        ready.SetResult();
+        await _fx.Ui.Run(general.NavDataRefreshed);
+
+        Assert.Equal(["OAK", "SFO"], general.ActiveRunwayRows.Select(r => r.Airport));
+        Assert.Equal("From ARWY trigger: 28R 30", general.ActiveRunwayRows[0].Watermark);
     }
 
     // Working copy L1 with the name and extra members, its session, and a General tab whose pickers have loaded.

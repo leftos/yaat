@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Data;
+using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim.Tests.Authoring;
 
@@ -514,5 +515,186 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
         Assert.Equal(ScenarioSaveOutcome.ChangedOnDisk, again.Outcome);
         Assert.Equal(ScenarioSaveFile.WorkingCopy, again.ChangedFile);
         Assert.True(session.IsDirty);
+    }
+
+    private const string RunwaysBytes = "\"activeRunways\": {\n    \"OAK\": [\n      \"28R\"\n    ]\n  }";
+
+    private const string LowestBytes = "\"studentLowestPosition\": \"TWR\"";
+
+    private ScenarioEditSession OpenOverRoomOnly()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar(RoomOnly);
+        return ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+    }
+
+    [Fact]
+    public void Open_ReadsTheActiveRunwaysAndTheStudentsLowestPosition()
+    {
+        ScenarioEditSession session = OpenOverRoomOnly();
+
+        Assert.True(session.HoldsSidecar);
+        Assert.Equal(["28R"], session.SidecarOnly.ActiveRunwayTokens["OAK"]);
+        Assert.Equal(AtcPositionLevel.Tower, session.SidecarOnly.StudentLowestPosition);
+        Assert.False(session.IsDirty);
+    }
+
+    [Fact]
+    public void EditSidecarOnly_IsOneUndoStep_UndoAndRedoRestoreIt()
+    {
+        ScenarioEditSession session = OpenOverRoomOnly();
+        ScenarioSidecarOnly opened = session.SidecarOnly;
+        int replaced = 0;
+        session.DocumentReplaced += (_, _) => replaced++;
+
+        Assert.True(
+            session.EditSidecarOnly("Edit active runways", opened.WithRunways("OAK", ["28L", "28R"]).WithLowestPosition(AtcPositionLevel.Ground))
+        );
+        Assert.True(session.IsDirty);
+        Assert.Equal("Edit active runways", session.UndoDescription);
+
+        Assert.True(session.Undo());
+        Assert.True(session.SidecarOnly.SameAs(opened));
+        Assert.False(session.IsDirty);
+        Assert.True(session.Redo());
+        Assert.Equal(["28L", "28R"], session.SidecarOnly.ActiveRunwayTokens["OAK"]);
+        Assert.Equal(AtcPositionLevel.Ground, session.SidecarOnly.StudentLowestPosition);
+        Assert.True(session.IsDirty);
+        Assert.Equal(2, replaced);
+    }
+
+    [Fact]
+    public void EditSidecarOnly_TheSameValue_RecordsNothing_StaysClean()
+    {
+        ScenarioEditSession session = OpenOverRoomOnly();
+
+        Assert.False(session.EditSidecarOnly("Edit active runways", session.SidecarOnly.WithRunways("OAK", ["28R"])));
+
+        Assert.False(session.CanUndo);
+        Assert.False(session.IsDirty);
+    }
+
+    [Fact]
+    public void Save_ChangedLowestPosition_WritesIt_KeepsTheRunwaysBytes()
+    {
+        ScenarioEditSession session = OpenOverRoomOnly();
+        _ = session.EditSidecarOnly("Edit student lowest position", session.SidecarOnly.WithLowestPosition(AtcPositionLevel.Approach));
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        Assert.False(session.IsDirty);
+        string text = File.ReadAllText(SidecarPath);
+        Assert.Contains(RunwaysBytes, text, StringComparison.Ordinal);
+        Assert.Equal("APP", Parse(text)["studentLowestPosition"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Save_ChangedRunways_WritesThem_KeepsTheLowestPositionBytes()
+    {
+        ScenarioEditSession session = OpenOverRoomOnly();
+        _ = session.EditSidecarOnly("Edit active runways", session.SidecarOnly.WithRunways("OAK", ["28L", "D28R"]));
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        string text = File.ReadAllText(SidecarPath);
+        Assert.Contains(LowestBytes, text, StringComparison.Ordinal);
+        Assert.Equal(["28L", "D28R"], Parse(text)["activeRunways"]!["OAK"]!.AsArray().Select(t => t!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void Save_ClearedFields_RemoveTheirKeys()
+    {
+        ScenarioEditSession session = OpenOverRoomOnly();
+        _ = session.EditSidecarOnly("Clear", session.SidecarOnly.WithRunways("OAK", null).WithLowestPosition(null));
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        JsonObject sidecar = Parse(File.ReadAllText(SidecarPath));
+        Assert.False(sidecar.ContainsKey("activeRunways"));
+        Assert.False(sidecar.ContainsKey("studentLowestPosition"));
+        Assert.False(session.IsDirty);
+    }
+
+    [Fact]
+    public void Save_NoneAirport_IsWrittenAsAnEmptyList()
+    {
+        ScenarioEditSession session = OpenOverRoomOnly();
+        _ = session.EditSidecarOnly("Edit active runways", session.SidecarOnly.WithRunways("SFO", []));
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        JsonObject runways = Parse(File.ReadAllText(SidecarPath))["activeRunways"]!.AsObject();
+        Assert.Empty(runways["SFO"]!.AsArray());
+        Assert.Equal("28R", runways["OAK"]![0]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Save_SidecarOnlyEdit_NoSidecarFile_CreatesIt()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.EditSidecarOnly("Edit student lowest position", session.SidecarOnly.WithLowestPosition(AtcPositionLevel.Ground));
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        Assert.Equal("GND", Parse(File.ReadAllText(SidecarPath))["studentLowestPosition"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void NoCheckout_SidecarOnlyIsEmpty_AndASaveWritesNoSidecar()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar(RoomOnly);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, null);
+
+        Assert.False(session.HoldsSidecar);
+        Assert.True(session.SidecarOnly.IsEmpty);
+        Assert.Throws<InvalidOperationException>(() =>
+            session.EditSidecarOnly("Edit student lowest position", ScenarioSidecarOnly.Empty.WithLowestPosition(AtcPositionLevel.Tower))
+        );
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+        Assert.Equal(RoomOnly, File.ReadAllText(SidecarPath));
+    }
+
+    [Fact]
+    public void Save_UnreadRunwayEntry_RefusesARunwaysChange_AndKeepsTheEntryOtherwise()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        const string sidecar = """{"activeRunways": {"OAK": ["28R"], "SFO": ["28 L"]}}""";
+        WriteSidecar(sidecar);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        Assert.Equal(["SFO"], session.SidecarOnly.UnreadRunwayAirports);
+        _ = session.EditSidecarOnly("Edit active runways", session.SidecarOnly.WithRunways("OAK", ["28L"]));
+
+        ScenarioSaveResult refused = session.Save();
+
+        Assert.Equal(ScenarioSaveOutcome.Refused, refused.Outcome);
+        Assert.Contains("SFO", refused.Reason, StringComparison.Ordinal);
+        Assert.Equal(sidecar, File.ReadAllText(SidecarPath));
+        Assert.True(session.Undo());
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+        Assert.Contains("\"28 L\"", File.ReadAllText(SidecarPath), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Open_HandWrittenEmptyActiveRunways_CountsAsSet_SilencesTheArwyFinding_AndIsKept()
+    {
+        Yaat.Sim.Testing.TestVnasData.EnsureInitialized();
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar("""{"activeRunways": {}}""");
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+
+        Assert.True(session.SidecarOnly.HasActiveRunways);
+        var inputs = new ScenarioEditInputs(() => true, null, null, null, null, session.SidecarOnly);
+        Assert.DoesNotContain(ScenarioEditChecks.Run(session.Document.Scenario, inputs), i => i.Field == ScenarioEditFields.Triggers);
+        var none = new ScenarioEditInputs(() => true, null, null, null, null, ScenarioSidecarOnly.Empty);
+        Assert.Contains(ScenarioEditChecks.Run(session.Document.Scenario, none), i => i.Field == ScenarioEditFields.Triggers);
+
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+        Assert.Contains("\"activeRunways\": {}", File.ReadAllText(SidecarPath), StringComparison.Ordinal);
     }
 }

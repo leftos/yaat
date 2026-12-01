@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Data;
+using Yaat.Sim.Pilot;
 using Yaat.Sim.Scenarios;
 
 namespace Yaat.Sim.Authoring;
@@ -26,7 +27,7 @@ public sealed class ScenarioEditSession
 
     private static readonly JsonSerializerOptions CopyWriteOptions = new() { WriteIndented = true };
 
-    private readonly UndoStack<string> _undo = new();
+    private readonly UndoStack<ScenarioEditUndoState> _undo = new();
 
     // The document as last saved (or as opened), in Write() form, so a fresh open reads clean whatever the file's spelling.
     private string _lastSavedText;
@@ -36,6 +37,10 @@ public sealed class ScenarioEditSession
 
     // The scenario sidecar's checkout and scenario, and its file; null when sidecar writing is off.
     private readonly ScenarioSidecarTarget? _sidecar;
+
+    // The sidecar-only settings as they are now, and as last saved (or opened).
+    private ScenarioSidecarOnly _sidecarOnly;
+    private ScenarioSidecarOnly _savedSidecarOnly;
     private readonly string? _sidecarPath;
 
     // Each file's stamp as last read or written by this session: a save refuses when the file no longer has it.
@@ -69,6 +74,8 @@ public sealed class ScenarioEditSession
         _sidecarPath = read.SidecarPath;
         _copyStamp = read.CopyStamp;
         _sidecarStamp = read.SidecarStamp;
+        _sidecarOnly = read.SidecarOnly;
+        _savedSidecarOnly = _sidecarOnly;
         _unmatchedAircraft = read.UnmatchedAircraft;
         _unmatchedGeneratorsEnabled = read.UnmatchedGeneratorsEnabled;
         SidecarOff = read.Off;
@@ -125,11 +132,20 @@ public sealed class ScenarioEditSession
     /// <summary>Gets the line that says why sidecar writing is off; null when it is on.</summary>
     public string? SidecarNote { get; }
 
+    /// <summary>
+    /// Gets the sidecar's active runways and the student's lowest position, which the merged document has no place for;
+    /// empty when sidecar writing is off. <see cref="EditSidecarOnly"/> changes it as one undo step.
+    /// </summary>
+    public ScenarioSidecarOnly SidecarOnly => _sidecarOnly;
+
+    /// <summary>Gets a value indicating whether the session holds the scenario sidecar, so a save writes it.</summary>
+    public bool HoldsSidecar => _sidecar is not null;
+
     /// <summary>Gets what in the sidecar could not be read or merged when the session was opened.</summary>
     public IReadOnlyList<string> SidecarWarnings { get; }
 
-    /// <summary>Gets whether the document differs from what was last saved (or opened).</summary>
-    public bool IsDirty => !string.Equals(_currentText, _lastSavedText, StringComparison.Ordinal);
+    /// <summary>Gets whether the document or the sidecar-only settings differ from what was last saved (or opened).</summary>
+    public bool IsDirty => !string.Equals(_currentText, _lastSavedText, StringComparison.Ordinal) || !_sidecarOnly.SameAs(_savedSidecarOnly);
 
     /// <summary>Gets whether there is an edit to undo.</summary>
     public bool CanUndo => _undo.CanUndo;
@@ -164,7 +180,7 @@ public sealed class ScenarioEditSession
         }
         catch
         {
-            _ = Replace(before);
+            _ = Replace(new ScenarioEditUndoState(before, _sidecarOnly));
             throw;
         }
 
@@ -173,18 +189,44 @@ public sealed class ScenarioEditSession
             return false;
         }
 
-        _undo.Record(description, before);
+        _undo.Record(description, new ScenarioEditUndoState(before, _sidecarOnly));
         _currentText = after;
+        return true;
+    }
+
+    /// <summary>
+    /// Sets the sidecar-only settings as one undo step; a value the same as the current one records no step.
+    /// </summary>
+    /// <param name="description">The edit's name, as an Undo menu item shows it.</param>
+    /// <param name="value">The new settings.</param>
+    /// <returns>Whether the settings changed and so recorded an undo step.</returns>
+    /// <exception cref="InvalidOperationException">Sidecar writing is off, so the session has no sidecar to hold them.</exception>
+    public bool EditSidecarOnly(string description, ScenarioSidecarOnly value)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+        ArgumentNullException.ThrowIfNull(value);
+        if (_sidecar is null)
+        {
+            throw new InvalidOperationException("Sidecar writing is off, so the session holds no sidecar-only settings to edit.");
+        }
+
+        if (value.SameAs(_sidecarOnly))
+        {
+            return false;
+        }
+
+        _undo.Record(description, new ScenarioEditUndoState(_currentText, _sidecarOnly));
+        _sidecarOnly = value;
         return true;
     }
 
     /// <summary>Reverts the last edit, replacing the document.</summary>
     /// <returns>Whether there was an edit to undo.</returns>
-    public bool Undo() => Replace(_undo.Undo(_currentText));
+    public bool Undo() => Replace(_undo.Undo(new ScenarioEditUndoState(_currentText, _sidecarOnly)));
 
     /// <summary>Reapplies the last undone edit, replacing the document.</summary>
     /// <returns>Whether there was an edit to redo.</returns>
-    public bool Redo() => Replace(_undo.Redo(_currentText));
+    public bool Redo() => Replace(_undo.Redo(new ScenarioEditUndoState(_currentText, _sidecarOnly)));
 
     /// <summary>
     /// Writes the document to the working copy when it changed since the last save; a scenario the store would call
@@ -227,7 +269,7 @@ public sealed class ScenarioEditSession
     {
         _ = RequireStore();
         string text = _currentText;
-        if (string.Equals(text, _lastSavedText, StringComparison.Ordinal))
+        if (string.Equals(text, _lastSavedText, StringComparison.Ordinal) && _sidecarOnly.SameAs(_savedSidecarOnly))
         {
             return ScenarioSavePreparation.Skip(new ScenarioSaveResult(ScenarioSaveOutcome.Unchanged, null));
         }
@@ -243,6 +285,12 @@ public sealed class ScenarioEditSession
             return ScenarioSavePreparation.Skip(new ScenarioSaveResult(ScenarioSaveOutcome.Refused, reason));
         }
 
+        ScenarioSidecarOnlyWrite sidecarWrite = _sidecarOnly.WriteFrom(_savedSidecarOnly);
+        if (_sidecarOnly.RunwaysRefusal(sidecarWrite) is { } unread)
+        {
+            return ScenarioSavePreparation.Skip(new ScenarioSaveResult(ScenarioSaveOutcome.Refused, unread));
+        }
+
         return ScenarioSavePreparation.Write(
             new ScenarioSaveTicket(this, text)
             {
@@ -252,6 +300,8 @@ public sealed class ScenarioEditSession
                 SidecarPath = _sidecarPath,
                 UnmatchedAircraft = _unmatchedAircraft,
                 UnmatchedGeneratorsEnabled = _unmatchedGeneratorsEnabled,
+                SidecarOnly = _sidecarOnly,
+                SidecarOnlyWrite = sidecarWrite,
             }
         );
     }
@@ -294,6 +344,7 @@ public sealed class ScenarioEditSession
 
         _copyStamp = copyStamp;
         _lastSavedText = ticket.Text;
+        _savedSidecarOnly = ticket.SidecarOnly;
     }
 
     /// <summary>
@@ -351,7 +402,7 @@ public sealed class ScenarioEditSession
     private ScenarioSaveResult WriteBoth(LocalScenarioStore store, ScenarioSaveTicket ticket, ScenarioSidecarTarget target, string sidecarPath)
     {
         ScenarioSidecarSplitResult split = ScenarioSidecarSplit.Split(ticket.Text, ScenarioSidecarKinds.All, []);
-        ScenarioSidecar parts = WithUnmatched(split.Parts, ticket);
+        ScenarioSidecar parts = WithSidecarOnly(WithUnmatched(split.Parts, ticket), ticket.SidecarOnlyWrite);
         string copyPath = store.GetWorkingCopyPath(ArtccId, ScenarioId);
         string? onDisk = File.Exists(copyPath) ? File.ReadAllText(copyPath) : null;
         string copyStamp = onDisk is null ? ScenarioFileStamp.Absent : ScenarioFileStamp.Of(onDisk);
@@ -360,7 +411,7 @@ public sealed class ScenarioEditSession
             return refused;
         }
 
-        if (!File.Exists(sidecarPath) && !CarriesSettings(parts))
+        if (WritesCopyAlone(sidecarPath, parts, ticket))
         {
             BeforeCopyWrite?.Invoke();
             return WriteCopy(store, ticket, ticket.Text, false);
@@ -380,6 +431,30 @@ public sealed class ScenarioEditSession
 
         BeforeCopyWrite?.Invoke();
         return WriteCopy(store, ticket, copyJson, moves);
+    }
+
+    // A save that moves no YAAT-only setting, sets no sidecar-only one and finds no sidecar writes the copy alone.
+    private static bool WritesCopyAlone(string sidecarPath, ScenarioSidecar parts, ScenarioSaveTicket ticket) =>
+        !File.Exists(sidecarPath) && !CarriesSettings(parts) && !ticket.SidecarOnlyWrite.Sets;
+
+    // The parts with the sidecar-only settings a save sets; the parts themselves when it sets none.
+    private static ScenarioSidecar WithSidecarOnly(ScenarioSidecar parts, ScenarioSidecarOnlyWrite write)
+    {
+        if (!write.Sets)
+        {
+            return parts;
+        }
+
+        return new ScenarioSidecar
+        {
+            ActiveRunwayTokens = write.ActiveRunwayTokens,
+            StudentLowestPosition = write.StudentLowestPosition,
+            VfrArrivalGenerators = parts.VfrArrivalGenerators,
+            OverflightGenerators = parts.OverflightGenerators,
+            LiveSession = parts.LiveSession,
+            AircraftGeneratorsEnabled = parts.AircraftGeneratorsEnabled,
+            Aircraft = parts.Aircraft,
+        };
     }
 
     // The split copy as the document writes it (indented); the document's own text when nothing moved out of it.
@@ -475,7 +550,8 @@ public sealed class ScenarioEditSession
         string sidecarPath
     )
     {
-        ScenarioSidecarWriteResult written = ScenarioSidecarWriter.Write(target, parts, AbsentKeys(parts), ticket.ExpectedSidecarStamp);
+        string[] removeKeys = [.. AbsentKeys(parts), .. ticket.SidecarOnlyWrite.RemoveKeys];
+        ScenarioSidecarWriteResult written = ScenarioSidecarWriter.Write(target, parts, removeKeys, ticket.ExpectedSidecarStamp);
         switch (written.Status)
         {
             case ScenarioSidecarWriteStatus.Written:
@@ -565,19 +641,23 @@ public sealed class ScenarioEditSession
         return ScenarioSidecarFiles.Read(store, artccId, scenarioId, checkoutFolder);
     }
 
-    private bool Replace(string? snapshot)
+    private bool Replace(ScenarioEditUndoState? snapshot)
     {
         if (snapshot is null)
         {
             return false;
         }
 
-        Document = ScenarioDocument.Read(snapshot);
-        _currentText = snapshot;
+        Document = ScenarioDocument.Read(snapshot.Text);
+        _currentText = snapshot.Text;
+        _sidecarOnly = snapshot.SidecarOnly;
         DocumentReplaced?.Invoke(this, EventArgs.Empty);
         return true;
     }
 }
+
+// One undo step's state: the document's text and the sidecar-only settings beside it.
+internal sealed record ScenarioEditUndoState(string Text, ScenarioSidecarOnly SidecarOnly);
 
 /// <summary>What one <see cref="ScenarioEditSession.Save"/> did.</summary>
 public enum ScenarioSaveOutcome
@@ -678,6 +758,10 @@ public sealed class ScenarioSaveTicket
         new Dictionary<string, ScenarioSidecarAircraft>();
 
     internal IReadOnlyDictionary<string, bool> UnmatchedGeneratorsEnabled { get; init; } = new Dictionary<string, bool>();
+
+    internal ScenarioSidecarOnly SidecarOnly { get; init; } = ScenarioSidecarOnly.Empty;
+
+    internal ScenarioSidecarOnlyWrite SidecarOnlyWrite { get; init; } = ScenarioSidecarOnlyWrite.None;
 }
 
 /// <summary>The outcome of <see cref="ScenarioEditSession.Save"/>.</summary>
@@ -722,3 +806,178 @@ public sealed record ScenarioSaveResult(ScenarioSaveOutcome Outcome, string? Rea
 /// <param name="SidecarChanged">Whether the scenario sidecar changed.</param>
 /// <param name="SidecarStamp">The sidecar's stamp now.</param>
 public sealed record ScenarioChangedOnDisk(bool CopyChanged, string CopyStamp, bool SidecarChanged, string SidecarStamp);
+
+/// <summary>
+/// The scenario sidecar's two keys the merged document has no place for: the active runways the scenario's room starts
+/// with (runway tokens by airport, an empty list for <c>NONE</c>) and the student's lowest position. A session holds it
+/// beside its document (<see cref="ScenarioEditSession.SidecarOnly"/>), read from the sidecar at open and written back by
+/// a save that changed it. Immutable; the empty value holds neither key.
+/// </summary>
+public sealed class ScenarioSidecarOnly
+{
+    private const string ActiveRunwaysKey = "activeRunways";
+    private const string StudentLowestPositionKey = "studentLowestPosition";
+
+    private readonly Dictionary<string, IReadOnlyList<string>> _runways;
+    private readonly IReadOnlyList<string> _unreadRunwayAirports;
+
+    /// <summary>Initializes a new instance of the <see cref="ScenarioSidecarOnly"/> class.</summary>
+    /// <param name="activeRunwayTokens">The runway tokens by airport, canonical as the sidecar carries them; copied.</param>
+    /// <param name="studentLowestPosition">The student's lowest position; null for none.</param>
+    public ScenarioSidecarOnly(IReadOnlyDictionary<string, IReadOnlyList<string>> activeRunwayTokens, AtcPositionLevel? studentLowestPosition)
+        : this(activeRunwayTokens, studentLowestPosition, false, []) { }
+
+    // The value with the sidecar's own active-runways key (present though it lists none) and the airports it could not read.
+    private ScenarioSidecarOnly(
+        IReadOnlyDictionary<string, IReadOnlyList<string>> activeRunwayTokens,
+        AtcPositionLevel? studentLowestPosition,
+        bool runwaysKey,
+        IReadOnlyList<string> unreadRunwayAirports
+    )
+    {
+        ArgumentNullException.ThrowIfNull(activeRunwayTokens);
+        _runways = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach ((string airport, IReadOnlyList<string> tokens) in activeRunwayTokens)
+        {
+            _runways[airport] = [.. tokens];
+        }
+
+        StudentLowestPosition = studentLowestPosition;
+        HasActiveRunways = runwaysKey || (_runways.Count > 0);
+        _unreadRunwayAirports = [.. unreadRunwayAirports];
+    }
+
+    /// <summary>Gets the value that holds neither key.</summary>
+    public static ScenarioSidecarOnly Empty { get; } = new(new Dictionary<string, IReadOnlyList<string>>(), null);
+
+    /// <summary>Gets the active runways by airport, in the order they were set; an empty list is <c>NONE</c>.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> ActiveRunwayTokens => _runways;
+
+    /// <summary>Gets the student's lowest position; null for none.</summary>
+    public AtcPositionLevel? StudentLowestPosition { get; }
+
+    /// <summary>Gets a value indicating whether the sidecar has active runways: an airport listed, or the key present with none.</summary>
+    public bool HasActiveRunways { get; }
+
+    /// <summary>Gets the airports the sidecar's active runways name whose list could not be read when it was opened.</summary>
+    public IReadOnlyList<string> UnreadRunwayAirports => _unreadRunwayAirports;
+
+    /// <summary>Gets a value indicating whether the value holds neither key.</summary>
+    public bool IsEmpty => (_runways.Count == 0) && (StudentLowestPosition is null);
+
+    /// <summary>
+    /// The value with one airport's runways set (an empty list for <c>NONE</c>) or, for null, removed. An airport already
+    /// listed keeps its place; a new one goes last.
+    /// </summary>
+    /// <param name="airportId">The airport, normalized as the sidecar keys it.</param>
+    /// <param name="tokens">The runway tokens, each as <see cref="Simulation.ActiveRunway.ToToken"/> gives it; null removes the airport.</param>
+    /// <returns>The new value.</returns>
+    /// <exception cref="ArgumentException">The tokens are not canonical.</exception>
+    public ScenarioSidecarOnly WithRunways(string airportId, IReadOnlyList<string>? tokens)
+    {
+        ArgumentNullException.ThrowIfNull(airportId);
+        string airport = NavigationDatabase.NormalizeAirport(airportId);
+        if (tokens is not null)
+        {
+            ScenarioSidecar.RequireCanonical(new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { [airport] = tokens });
+        }
+
+        var runways = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach ((string key, IReadOnlyList<string> list) in _runways)
+        {
+            if (key != airport)
+            {
+                runways[key] = list;
+            }
+            else if (tokens is not null)
+            {
+                runways[key] = tokens;
+            }
+        }
+
+        if (tokens is not null)
+        {
+            runways.TryAdd(airport, tokens);
+        }
+
+        return new ScenarioSidecarOnly(runways, StudentLowestPosition, false, _unreadRunwayAirports);
+    }
+
+    /// <summary>The value with the student's lowest position set, or for null removed.</summary>
+    /// <param name="level">The lowest position; null for none.</param>
+    /// <returns>The new value.</returns>
+    public ScenarioSidecarOnly WithLowestPosition(AtcPositionLevel? level) => new(_runways, level, HasActiveRunways, _unreadRunwayAirports);
+
+    /// <summary>Whether <paramref name="other"/> holds the same runways (airport order aside) and lowest position.</summary>
+    /// <param name="other">The other value.</param>
+    /// <returns>True when they hold the same settings.</returns>
+    public bool SameAs(ScenarioSidecarOnly other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return (StudentLowestPosition == other.StudentLowestPosition) && RunwaysSame(other);
+    }
+
+    // The two keys as a sidecar read at open holds them; empty for no sidecar.
+    internal static ScenarioSidecarOnly Of(ScenarioSidecar? sidecar, IReadOnlyList<string> unreadRunwayAirports) =>
+        (sidecar is null)
+            ? Empty
+            : new ScenarioSidecarOnly(
+                sidecar.ActiveRunwayTokens ?? new Dictionary<string, IReadOnlyList<string>>(),
+                sidecar.StudentLowestPosition,
+                sidecar.ActiveRunwayTokens is not null,
+                unreadRunwayAirports
+            );
+
+    // What a save writes from this value, against the one last saved: a changed key that is set is written, a changed key
+    // cleared to nothing is removed, and an unchanged key is left alone so the file keeps its bytes.
+    internal ScenarioSidecarOnlyWrite WriteFrom(ScenarioSidecarOnly saved)
+    {
+        bool runwaysChanged = !RunwaysSame(saved);
+        bool lowestChanged = StudentLowestPosition != saved.StudentLowestPosition;
+        var remove = new List<string>();
+        if (runwaysChanged && !HasActiveRunways)
+        {
+            remove.Add(ActiveRunwaysKey);
+        }
+
+        if (lowestChanged && (StudentLowestPosition is null))
+        {
+            remove.Add(StudentLowestPositionKey);
+        }
+
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? runways = (runwaysChanged && HasActiveRunways) ? _runways : null;
+        return new ScenarioSidecarOnlyWrite(runways, lowestChanged ? StudentLowestPosition : null, remove);
+    }
+
+    // Why a save that changes the active runways is refused: the sidecar names airports whose lists could not be read, and
+    // the write would drop them. Null when the save changes no runways or every list was read.
+    internal string? RunwaysRefusal(ScenarioSidecarOnlyWrite write) =>
+        ((_unreadRunwayAirports.Count > 0) && ((write.ActiveRunwayTokens is not null) || write.RemoveKeys.Contains(ActiveRunwaysKey)))
+            ? $"The sidecar's active runways for {string.Join(", ", _unreadRunwayAirports)} could not be read, and saving the active runways "
+                + "would drop them; fix them in the sidecar file, or undo the active runways change, then save."
+            : null;
+
+    private bool RunwaysSame(ScenarioSidecarOnly other) =>
+        (HasActiveRunways == other.HasActiveRunways)
+        && (_runways.Count == other._runways.Count)
+        && _runways.All(entry =>
+            other._runways.TryGetValue(entry.Key, out IReadOnlyList<string>? list) && list.SequenceEqual(entry.Value, StringComparer.Ordinal)
+        );
+}
+
+/// <summary>What a save writes of a session's <see cref="ScenarioSidecarOnly"/>: the parts to set and the keys to remove.</summary>
+/// <param name="ActiveRunwayTokens">The runways to write; null to leave the file's key.</param>
+/// <param name="StudentLowestPosition">The lowest position to write; null to leave the file's key.</param>
+/// <param name="RemoveKeys">The keys to remove from the file.</param>
+internal sealed record ScenarioSidecarOnlyWrite(
+    IReadOnlyDictionary<string, IReadOnlyList<string>>? ActiveRunwayTokens,
+    AtcPositionLevel? StudentLowestPosition,
+    IReadOnlyList<string> RemoveKeys
+)
+{
+    /// <summary>Gets the write of a value that did not change.</summary>
+    public static ScenarioSidecarOnlyWrite None { get; } = new(null, null, []);
+
+    /// <summary>Gets a value indicating whether the write sets a key.</summary>
+    public bool Sets => (ActiveRunwayTokens is not null) || (StudentLowestPosition is not null);
+}

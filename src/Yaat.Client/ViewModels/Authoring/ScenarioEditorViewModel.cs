@@ -497,7 +497,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     // Builds the open copy's tabs and live validation over a session read from its file, on the UI thread.
     private void HookUp(ScenarioEditSession session)
     {
-        var general = new ScenarioGeneralViewModel(session, _services);
+        var general = new ScenarioGeneralViewModel(session, _services, _navDataReady);
         var aircraft = new ScenarioAircraftViewModel(session, _services)
         {
             AirportOptions = general.AirportOptions,
@@ -797,6 +797,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         NotifyState();
         Validation?.Recompute();
         YaatOnly?.Recompute();
+        General?.RefreshActiveRunways();
         RefreshSatellites();
     }
 

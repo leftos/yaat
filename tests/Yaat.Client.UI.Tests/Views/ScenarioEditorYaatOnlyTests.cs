@@ -87,6 +87,35 @@ public class ScenarioEditorYaatOnlyTests
     }
 
     [AvaloniaFact]
+    public async Task SettingsFields_LiveSessionLowestPositionAndActiveRunways_CarryTheBadge()
+    {
+        ScenarioEditorWindow window = await OpenAsync();
+        try
+        {
+            ScenarioGeneralView general = window.FindControl<ScenarioGeneralView>("GeneralView")!;
+            Expander settings = general.FindControl<Expander>("SettingsSection")!;
+            settings.IsExpanded = true;
+            MainWindowHost.Pump();
+
+            foreach (string name in new[] { "LiveSessionLabel", "LowestPositionLabel", "ActiveRunwaysLabel" })
+            {
+                TextBlock label = general.FindControl<TextBlock>(name)!;
+                Assert.True(label.IsEffectivelyVisible, name);
+                Assert.Same(settings, label.FindLogicalAncestorOfType<Expander>());
+                AssertBadgeBeside(label);
+            }
+
+            Assert.True(general.FindControl<CheckBox>("LiveSessionBox")!.IsEffectivelyVisible);
+            Assert.True(general.FindControl<ComboBox>("LowestPositionPicker")!.IsEffectivelyVisible);
+            Assert.True(general.FindControl<ItemsControl>("ActiveRunwaysList")!.IsEffectivelyVisible);
+        }
+        finally
+        {
+            CloseNow(window);
+        }
+    }
+
+    [AvaloniaFact]
     public async Task ChipFlyout_ListsPartsAndGoesToEach()
     {
         ScenarioEditorWindow window = await OpenAsync();

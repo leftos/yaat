@@ -2,6 +2,9 @@ using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
+using Yaat.Sim.Simulation;
+using Yaat.Sim.Testing;
 
 namespace Yaat.Client.Tests.Authoring;
 
@@ -548,5 +551,209 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
             Rename(editor, "Lima Two");
             return replace;
         };
+    }
+
+    private const string OakPrimary = "\"primaryAirportId\": \"OAK\"";
+
+    private async Task<ScenarioEditorViewModel> OpenWithSidecar(string extra, string? sidecar)
+    {
+        TestVnasData.EnsureInitialized();
+        _fx.AddCopy("L1", "Lima", extra);
+        if (sidecar is not null)
+        {
+            File.WriteAllText(SidecarPath("L1"), sidecar);
+        }
+
+        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        return editor;
+    }
+
+    private async Task<JsonObject> SaveAndReadSidecar(ScenarioEditorViewModel editor)
+    {
+        await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
+        Assert.False(editor.IsDirty);
+        return JsonNode.Parse(File.ReadAllText(SidecarPath("L1")))!.AsObject();
+    }
+
+    [Fact]
+    public async Task ActiveRunways_OneBoxPerScenarioAirport_PrimaryFirst_ThenTheSidecarsOthers()
+    {
+        const string aircraft =
+            "\"aircraft\": [{\"id\": \"A1\", \"aircraftId\": \"N1\", \"aircraftType\": \"C172\", \"airportId\": \"SFO\", "
+            + "\"startingConditions\": {\"type\": \"Parking\"}, \"presetCommands\": []}]";
+        ScenarioEditorViewModel editor = await OpenWithSidecar(
+            OakPrimary + ", " + aircraft,
+            """{"activeRunways": {"SJC": ["30L"], "OAK": ["28R"]}}"""
+        );
+
+        ScenarioGeneralViewModel general = editor.General!;
+
+        Assert.Equal(["OAK", "SFO", "SJC"], general.ActiveRunwayRows.Select(r => r.Airport));
+        Assert.Equal(["28R", "", "30L"], general.ActiveRunwayRows.Select(r => r.Text));
+        Assert.True(general.IsSidecarEditable);
+        Assert.Null(general.SidecarOffNote);
+    }
+
+    [Fact]
+    public async Task ActiveRunways_ValidList_CommitsOneUndoStep()
+    {
+        ScenarioEditorViewModel editor = await OpenWithSidecar(OakPrimary, null);
+        ScenarioActiveRunwaysRowViewModel row = Assert.Single(editor.General!.ActiveRunwayRows);
+
+        row.Text = "28r, 30";
+        row.CommitCommand.Execute(null);
+
+        ScenarioEditSession session = editor.Session!;
+        Assert.Equal(["28R", "30"], session.SidecarOnly.ActiveRunwayTokens["OAK"]);
+        Assert.Equal("28R 30", row.Text);
+        Assert.Null(row.Error);
+        Assert.Equal("Edit active runways", session.UndoDescription);
+        Assert.True(editor.IsDirty);
+        Assert.True(session.Undo());
+        Assert.False(session.CanUndo);
+        Assert.Empty(session.SidecarOnly.ActiveRunwayTokens);
+        Assert.Equal("", Assert.Single(editor.General!.ActiveRunwayRows).Text);
+    }
+
+    [Fact]
+    public async Task ActiveRunways_InvalidList_ShowsTheParsersError_CommitsNothing()
+    {
+        ScenarioEditorViewModel editor = await OpenWithSidecar(OakPrimary, null);
+        ScenarioActiveRunwaysRowViewModel row = Assert.Single(editor.General!.ActiveRunwayRows);
+
+        row.Text = "28R 99";
+        row.CommitCommand.Execute(null);
+
+        Assert.Equal(ActiveRunwayListParser.ParseWithNone("OAK", "28R 99", NavigationDatabase.Instance).Error, row.Error);
+        Assert.NotNull(row.Error);
+        Assert.Equal("28R 99", row.Text);
+        Assert.False(editor.Session!.CanUndo);
+        Assert.Empty(editor.Session.SidecarOnly.ActiveRunwayTokens);
+    }
+
+    [Fact]
+    public async Task ActiveRunways_BlankBox_RemovesTheAirport_AndASaveRemovesTheKey()
+    {
+        ScenarioEditorViewModel editor = await OpenWithSidecar(OakPrimary, """{"activeRunways": {"OAK": ["28R"]}}""");
+        ScenarioActiveRunwaysRowViewModel row = Assert.Single(editor.General!.ActiveRunwayRows);
+
+        row.Text = "  ";
+        row.CommitCommand.Execute(null);
+
+        Assert.Empty(editor.Session!.SidecarOnly.ActiveRunwayTokens);
+        Assert.False((await SaveAndReadSidecar(editor)).ContainsKey("activeRunways"));
+    }
+
+    [Fact]
+    public async Task ActiveRunways_StartTimeArwyTrigger_IsTheWatermark_NotTheValue()
+    {
+        ScenarioEditorViewModel editor = await OpenWithSidecar(
+            OakPrimary + ", \"initializationTriggers\": [{\"command\": \"ARWY OAK 28R 30\", \"timeOffset\": 0}]",
+            null
+        );
+        ScenarioActiveRunwaysRowViewModel row = Assert.Single(editor.General!.ActiveRunwayRows);
+
+        Assert.Equal("From ARWY trigger: 28R 30", row.Watermark);
+        Assert.Equal("", row.Text);
+        Assert.Empty(editor.Session!.SidecarOnly.ActiveRunwayTokens);
+    }
+
+    [Fact]
+    public async Task LowestPosition_None_RemovesTheKey()
+    {
+        ScenarioEditorViewModel editor = await OpenWithSidecar(OakPrimary, """{"studentLowestPosition": "TWR"}""");
+        ScenarioGeneralViewModel general = editor.General!;
+        Assert.Equal("TWR", general.LowestPositionSelection?.Value);
+
+        general.LowestPositionSelection = general.LowestPositionOptions[0];
+
+        Assert.Equal("(none)", general.LowestPositionOptions[0].Label);
+        Assert.Null(editor.Session!.SidecarOnly.StudentLowestPosition);
+        Assert.Equal("Edit student lowest position", editor.Session.UndoDescription);
+        Assert.False((await SaveAndReadSidecar(editor)).ContainsKey("studentLowestPosition"));
+    }
+
+    [Fact]
+    public async Task YaatOnlyChip_CountsEachSidecarOnlySetting_EachWithALink()
+    {
+        ScenarioEditorViewModel editor = await OpenWithSidecar(
+            OakPrimary + ", \"liveSession\": true",
+            """{"activeRunways": {"OAK": ["28R"], "SFO": []}, "studentLowestPosition": "TWR"}"""
+        );
+
+        ScenarioYaatOnlyViewModel chip = editor.YaatOnly!;
+
+        Assert.Equal(
+            [("Live session", ""), ("Active runways", "OAK"), ("Active runways", "SFO"), ("Student lowest position", "TWR")],
+            chip.Rows.Select(r => (r.Setting, r.Detail))
+        );
+        Assert.All(chip.Rows, r => Assert.True(r.HasLink));
+        Assert.Equal("YAAT-only: 4 settings", chip.ChipText);
+    }
+
+    [Fact]
+    public async Task YaatOnlyChip_FollowsAnActiveRunwaysCommit()
+    {
+        ScenarioEditorViewModel editor = await OpenWithSidecar(OakPrimary, null);
+        Assert.True(editor.YaatOnly!.IsCompatible);
+        ScenarioActiveRunwaysRowViewModel row = Assert.Single(editor.General!.ActiveRunwayRows);
+
+        row.Text = "NONE";
+        row.CommitCommand.Execute(null);
+
+        Assert.Equal(("Active runways", "OAK"), (Assert.Single(editor.YaatOnly!.Rows).Setting, editor.YaatOnly.Rows[0].Detail));
+        Assert.Empty(editor.Session!.SidecarOnly.ActiveRunwayTokens["OAK"]);
+        Assert.Empty((await SaveAndReadSidecar(editor))["activeRunways"]!["OAK"]!.AsArray());
+    }
+
+    private static string Parked(string id, string airport) =>
+        $"{{\"id\": \"{id}\", \"aircraftId\": \"N{id}\", \"aircraftType\": \"C172\", \"airportId\": \"{airport}\", "
+        + "\"startingConditions\": {\"type\": \"Parking\"}, \"presetCommands\": []}";
+
+    [Fact]
+    public async Task ActiveRunways_AnAircraftTabEdit_RebuildsTheAirports_KeepingTypedText()
+    {
+        ScenarioEditorViewModel editor = await OpenWithSidecar(
+            OakPrimary + ", " + "\"aircraft\": [" + Parked("A1", "OAK") + ", " + Parked("A2", "SJC") + "]",
+            null
+        );
+        ScenarioGeneralViewModel general = editor.General!;
+        Assert.Equal(["OAK", "SJC"], general.ActiveRunwayRows.Select(r => r.Airport));
+        general.ActiveRunwayRows[0].Text = "28R";
+
+        editor.Aircraft!.Selected = editor.Aircraft.Rows.Single(r => r.Id == "A2");
+        await _fx.Ui.Run(editor.Aircraft.RemoveAircraftCommand.ExecuteAsync(null));
+
+        Assert.Equal(["OAK"], general.ActiveRunwayRows.Select(r => r.Airport));
+        Assert.Equal("28R", general.ActiveRunwayRows[0].Text);
+    }
+
+    [Fact]
+    public async Task ActiveRunways_UnreadSidecarEntry_RefusesTheRunwaysSave_WithAStatusLineNamingIt()
+    {
+        const string sidecar = """{"activeRunways": {"SFO": ["28 L"]}}""";
+        ScenarioEditorViewModel editor = await OpenWithSidecar(OakPrimary, sidecar);
+        Assert.Equal(["SFO"], editor.Session!.SidecarOnly.UnreadRunwayAirports);
+        ScenarioActiveRunwaysRowViewModel row = Assert.Single(editor.General!.ActiveRunwayRows);
+        row.Text = "28R";
+        row.CommitCommand.Execute(null);
+
+        await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
+
+        Assert.True(editor.IsDirty);
+        Assert.Contains("SFO", editor.SaveMessage, StringComparison.Ordinal);
+        Assert.Equal(sidecar, File.ReadAllText(SidecarPath("L1")));
+    }
+
+    [Fact]
+    public async Task YaatOnlyChip_OnlyActiveRunways_StaysAtcTrainerCompatible()
+    {
+        ScenarioEditorViewModel editor = await OpenWithSidecar(OakPrimary, """{"activeRunways": {"OAK": ["28R"]}}""");
+
+        ScenarioYaatOnlyViewModel chip = editor.YaatOnly!;
+
+        Assert.Equal(("Active runways", "OAK"), (Assert.Single(chip.Rows).Setting, chip.Rows[0].Detail));
+        Assert.True(chip.IsCompatible);
+        Assert.Equal("ATCTrainer-compatible", chip.ChipText);
     }
 }

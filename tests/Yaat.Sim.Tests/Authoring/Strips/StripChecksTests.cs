@@ -307,8 +307,14 @@ public class StripChecksTests
         (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"), Annotate(0));
         scenario.StudentPositionId = "01GEAMCGAZ418Q26GEPYNXWZ4A"; // OAK_GND
 
-        IReadOnlyList<ScenarioEditIssue> withConfig = ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(() => true, null, null, _zoa, null));
-        IReadOnlyList<ScenarioEditIssue> withoutConfig = ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(() => true, null, null, null, null));
+        IReadOnlyList<ScenarioEditIssue> withConfig = ScenarioEditChecks.Run(
+            scenario,
+            new ScenarioEditInputs(() => true, null, null, _zoa, null, null)
+        );
+        IReadOnlyList<ScenarioEditIssue> withoutConfig = ScenarioEditChecks.Run(
+            scenario,
+            new ScenarioEditInputs(() => true, null, null, null, null, null)
+        );
 
         ScenarioEditIssue issue = Assert.Single(withConfig, i => i.Field == ScenarioEditFields.PresetCommand);
         Assert.Equal(

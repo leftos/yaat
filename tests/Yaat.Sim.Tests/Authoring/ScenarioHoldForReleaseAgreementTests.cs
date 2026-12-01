@@ -38,7 +38,7 @@ public sealed class ScenarioHoldForReleaseAgreementTests
         var layouts = new TestAirportGroundData();
         bool engineHolds = EngineHolds(scenario, callsign, layouts);
         bool noted = ScenarioEditChecks
-            .Run(scenario, new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, layouts, null, null))
+            .Run(scenario, new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, layouts, null, null, null))
             .Any(i => (i.AircraftId == aircraft.Id) && i.Message.StartsWith(NotePrefix, StringComparison.Ordinal));
 
         Assert.Equal((held, held), (engineHolds, noted));

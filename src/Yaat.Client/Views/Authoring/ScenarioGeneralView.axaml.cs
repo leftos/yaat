@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Yaat.Client.ViewModels.Authoring;
 using Yaat.Sim.Authoring;
 
 namespace Yaat.Client.Views.Authoring;
@@ -57,9 +58,10 @@ public partial class ScenarioGeneralView : UserControl
     }
 
     /// <summary>
-    /// Goes to a YAAT-only setting of this tab, as a link of the status bar's YAAT-only list asks: expands the Generators
-    /// section, then focuses a VFR arrival or overflight generator row's first input, or an arrival generator row's Enabled
-    /// box. A target of another list does nothing.
+    /// Goes to a YAAT-only setting of this tab, as a link of the status bar's YAAT-only list asks: expands its section, then
+    /// focuses a VFR arrival or overflight generator row's first input, an arrival generator row's Enabled box, the live
+    /// session box, the student lowest position picker or an airport's active-runways box. A target of another list does
+    /// nothing.
     /// </summary>
     /// <param name="target">The setting's target.</param>
     public void FocusYaatOnlyPart(YaatOnlyTarget target)
@@ -71,6 +73,10 @@ public partial class ScenarioGeneralView : UserControl
             GeneratorsSection.IsExpanded = true;
             Dispatcher.UIThread.Post(() => FocusNow(() => EnabledBoxOf(index)), DispatcherPriority.Loaded);
         }
+        else if (target.List is ScenarioYaatOnlyRow.SettingsList or ScenarioYaatOnlyRow.ActiveRunwaysList)
+        {
+            FocusSidecarField(target);
+        }
         else if (target.List is ScenarioEditFields.VfrArrivalGeneratorList or ScenarioEditFields.OverflightGeneratorList)
         {
             FocusField(
@@ -79,6 +85,25 @@ public partial class ScenarioGeneralView : UserControl
                     : ScenarioEditFields.OverflightGenerator(target.Index)
             );
         }
+    }
+
+    // A Settings field of a YAAT-only target: the live session box, the lowest position picker, or an airport's runways box.
+    private void FocusSidecarField(YaatOnlyTarget target)
+    {
+        string? field = target.Field;
+        Func<Control?> find =
+            (target.List == ScenarioYaatOnlyRow.ActiveRunwaysList) ? () => ActiveRunwaysBoxOf(field)
+            : (field == ScenarioYaatOnlyRow.LowestPositionField) ? () => LowestPositionPicker
+            : () => LiveSessionBox;
+        SettingsSection.IsExpanded = true;
+        Dispatcher.UIThread.Post(() => FocusNow(find), DispatcherPriority.Loaded);
+    }
+
+    // An airport's active-runways box; null when it has none.
+    private TextBox? ActiveRunwaysBoxOf(string? airport)
+    {
+        int index = (DataContext is ScenarioGeneralViewModel general) ? general.ActiveRunwayRows.ToList().FindIndex(r => r.Airport == airport) : -1;
+        return (index < 0) ? null : ActiveRunwaysList.ContainerFromIndex(index)?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
     }
 
     // An arrival generator row's Enabled box; null when the row is not there.

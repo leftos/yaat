@@ -223,7 +223,7 @@
             <TextBlock Classes="summary" Text="{Binding SettingsSummary}" IsVisible="{Binding !$parent[Expander].IsExpanded}" />
           </DockPanel>
         </Expander.Header>
-        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="7">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="7">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="110" />
             <ColumnDefinition Width="3*" MinWidth="180" />
@@ -311,8 +311,28 @@
             DisplayMemberBinding="{Binding Label}"
             SelectedItem="{Binding AutoDeleteSelection}"
           />
-          <TextBlock Grid.Row="4" Classes="lbl" Text="Primary airport" />
-          <StackPanel Grid.Row="4" Grid.Column="1">
+          <WrapPanel Grid.Row="4" VerticalAlignment="Center">
+            <TextBlock x:Name="LowestPositionLabel" Classes="lbl" Text="Student lowest position" TextWrapping="Wrap" />
+            <ContentControl Classes="yaat-only" Margin="0,2,0,0" />
+          </WrapPanel>
+          <ComboBox
+            x:Name="LowestPositionPicker"
+            Grid.Row="4"
+            Grid.Column="1"
+            ItemsSource="{Binding LowestPositionOptions}"
+            DisplayMemberBinding="{Binding Label}"
+            SelectedItem="{Binding LowestPositionSelection}"
+            IsEnabled="{Binding IsSidecarEditable}"
+            ToolTip.Tip="{Binding SidecarOffNote}"
+            ToolTip.ShowOnDisabled="True"
+          />
+          <WrapPanel Grid.Row="4" Grid.Column="2" VerticalAlignment="Center">
+            <TextBlock x:Name="LiveSessionLabel" Classes="lbl" Text="Live session" />
+            <ContentControl Classes="yaat-only" Margin="6,0,0,0" />
+          </WrapPanel>
+          <CheckBox x:Name="LiveSessionBox" Grid.Row="4" Grid.Column="3" IsChecked="{Binding LiveSession}" />
+          <TextBlock Grid.Row="5" Classes="lbl" Text="Primary airport" />
+          <StackPanel Grid.Row="5" Grid.Column="1">
             <ComboBox
               x:Name="AirportPicker"
               Width="90"
@@ -339,10 +359,47 @@
               IsVisible="{Binding PrimaryAirportIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
             />
           </StackPanel>
-          <TextBlock Grid.Row="4" Grid.Column="2" Classes="lbl" Text="Primary approach" />
-          <TextBox Grid.Row="4" Grid.Column="3" Text="{Binding PrimaryApproach}" Tag="{Binding CommitPrimaryApproachCommand}" />
+          <TextBlock Grid.Row="5" Grid.Column="2" Classes="lbl" Text="Primary approach" />
+          <TextBox Grid.Row="5" Grid.Column="3" Text="{Binding PrimaryApproach}" Tag="{Binding CommitPrimaryApproachCommand}" />
+          <WrapPanel Grid.Row="6" VerticalAlignment="Top" Margin="0,4,0,0">
+            <TextBlock x:Name="ActiveRunwaysLabel" Classes="lbl" Text="Active runways" />
+            <ContentControl Classes="yaat-only" Margin="6,0,0,0" />
+          </WrapPanel>
+          <ItemsControl
+            x:Name="ActiveRunwaysList"
+            Grid.Row="6"
+            Grid.Column="1"
+            Grid.ColumnSpan="3"
+            ItemsSource="{Binding ActiveRunwayRows}"
+            IsEnabled="{Binding IsSidecarEditable}"
+            ToolTip.Tip="{Binding SidecarOffNote}"
+            ToolTip.ShowOnDisabled="True"
+          >
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ScenarioActiveRunwaysRowViewModel">
+                <Grid ColumnDefinitions="56,*" Margin="0,0,0,4">
+                  <TextBlock Classes="lbl" Text="{Binding Airport}" />
+                  <StackPanel Grid.Column="1">
+                    <TextBox
+                      Classes="mono"
+                      Text="{Binding Text}"
+                      PlaceholderText="{Binding Watermark}"
+                      Tag="{Binding CommitCommand}"
+                      Classes.error="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    />
+                    <TextBlock
+                      Classes="err"
+                      Text="{Binding Error}"
+                      TextWrapping="Wrap"
+                      IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
           <TextBlock
-            Grid.Row="5"
+            Grid.Row="7"
             Grid.ColumnSpan="4"
             Classes="problem"
             Text="{Binding ConfigProblem}"

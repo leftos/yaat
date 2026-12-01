@@ -147,7 +147,7 @@ public sealed class ScenarioEditChecksTests
         IReadOnlyList<ScenarioEditIssue> withCatalog = ScenarioEditChecks.Run(scenario, Inputs(scenario, null));
         IReadOnlyList<ScenarioEditIssue> withoutCatalog = ScenarioEditChecks.Run(
             scenario,
-            new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null, null)
+            new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null, null, null)
         );
 
         ScenarioEditIssue issue = Assert.Single(withCatalog, i => (i.AircraftId == aircraft.Id) && (i.Field == ScenarioEditFields.AutoTrackPosition));
@@ -254,7 +254,10 @@ public sealed class ScenarioEditChecksTests
     {
         Scenario scenario = Read(Example(Oak4));
 
-        IReadOnlyList<ScenarioEditIssue> issues = ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(() => false, null, Layouts, null, null));
+        IReadOnlyList<ScenarioEditIssue> issues = ScenarioEditChecks.Run(
+            scenario,
+            new ScenarioEditInputs(() => false, null, Layouts, null, null, null)
+        );
 
         ScenarioEditIssue issue = Assert.Single(issues);
         Assert.Null(issue.AircraftId);
@@ -558,7 +561,34 @@ public sealed class ScenarioEditChecksTests
         ScenarioEditIssue issue = Assert.Single(RunAll(scenario), i => i.Field == ScenarioEditFields.Triggers);
 
         Assert.Equal((ScenarioEditIssueSeverity.Info, null), (issue.Severity, issue.AircraftId));
-        Assert.Equal("No ARWY initialization trigger; YAAT will ask the mentor to choose active runways when this scenario loads.", issue.Message);
+        Assert.Equal(
+            "No ARWY initialization trigger or active runways; YAAT will ask the mentor to choose active runways when this scenario loads. "
+                + "Set them in Active runways.",
+            issue.Message
+        );
+        Assert.Equal(ScenarioEditChecks.NoArwyTriggerText, issue.Message);
+    }
+
+    [Fact]
+    public void Arwy_NoTriggerAndNoSidecarRunways_IsInfo()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        scenario.InitializationTriggers = [];
+        ScenarioSidecarOnly lowestOnly = ScenarioSidecarOnly.Empty.WithLowestPosition(Yaat.Sim.Pilot.AtcPositionLevel.Tower);
+
+        ScenarioEditIssue issue = Assert.Single(RunWith(scenario, lowestOnly), i => i.Field == ScenarioEditFields.Triggers);
+
+        Assert.Equal(ScenarioEditChecks.NoArwyTriggerText, issue.Message);
+    }
+
+    [Fact]
+    public void Arwy_SidecarRunwaysForTheAirport_IsSilent()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        scenario.InitializationTriggers = [];
+        ScenarioSidecarOnly runways = ScenarioSidecarOnly.Empty.WithRunways("OAK", ["28R"]);
+
+        Assert.DoesNotContain(RunWith(scenario, runways), i => i.Field == ScenarioEditFields.Triggers);
     }
 
     [Fact]
@@ -882,8 +912,14 @@ public sealed class ScenarioEditChecksTests
         Assert.Equal(ScenarioEditFields.PrimaryAirport, issue.Field);
     }
 
+    private static IReadOnlyList<ScenarioEditIssue> RunWith(Scenario scenario, ScenarioSidecarOnly sidecarOnly) =>
+        ScenarioEditChecks.Run(
+            scenario,
+            new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null, null, sidecarOnly)
+        );
+
     private static IReadOnlyList<ScenarioEditIssue> RunAll(Scenario scenario) =>
-        ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null, null));
+        ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null, null, null));
 
     private static Scenario GeneratorScenario() =>
         new()
@@ -929,7 +965,7 @@ public sealed class ScenarioEditChecksTests
     private static List<ScenarioEditIssue> SharedStandWarnings(Scenario scenario) =>
         [
             .. ScenarioEditChecks
-                .Run(scenario, new ScenarioEditInputs(() => true, null, null, null, null))
+                .Run(scenario, new ScenarioEditInputs(() => true, null, null, null, null, null))
                 .Where(i => i.Message.Contains("both name stand", StringComparison.Ordinal)),
         ];
 
@@ -949,7 +985,8 @@ public sealed class ScenarioEditChecksTests
             null,
             layouts,
             null,
-            maps?.ToDictionary(m => m.Airport, StringComparer.OrdinalIgnoreCase)
+            maps?.ToDictionary(m => m.Airport, StringComparer.OrdinalIgnoreCase),
+            null
         );
 
     // The ground-map findings of a run over the committed layouts with the given map checks.
@@ -964,7 +1001,7 @@ public sealed class ScenarioEditChecksTests
         scenario.Aircraft.Single(a => string.Equals(a.AircraftId, callsign, StringComparison.Ordinal));
 
     private static ScenarioEditInputs Inputs(Scenario scenario, TestAirportGroundData? layouts) =>
-        new(() => NavigationDatabase.InstanceOrNull is not null, Catalog(scenario), layouts, null, null);
+        new(() => NavigationDatabase.InstanceOrNull is not null, Catalog(scenario), layouts, null, null, null);
 
     // The committed ZOA and ZLA snapshots' positions, plus the scenario's own ATC rows.
     private static HashSet<string> Catalog(Scenario scenario)

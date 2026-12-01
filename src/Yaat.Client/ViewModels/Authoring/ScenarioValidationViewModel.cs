@@ -232,7 +232,7 @@ public sealed partial class ScenarioValidationViewModel(
 
         int generation = ++_generation;
         string json = _session.Document.Write();
-        Recomputed = RunAsync(json, _positionIds, _artccConfig, generation);
+        Recomputed = RunAsync(json, _positionIds, _artccConfig, _session.SidecarOnly, generation);
     }
 
     /// <summary>Drops every result still to come; the session is closed.</summary>
@@ -272,14 +272,20 @@ public sealed partial class ScenarioValidationViewModel(
         }
     }
 
-    private async Task RunAsync(string json, IReadOnlySet<string>? positionIds, ArtccConfigRoot? artccConfig, int generation)
+    private async Task RunAsync(
+        string json,
+        IReadOnlySet<string>? positionIds,
+        ArtccConfigRoot? artccConfig,
+        ScenarioSidecarOnly sidecarOnly,
+        int generation
+    )
     {
         IReadOnlyList<ScenarioEditIssue> issues;
         string? runIssue;
         CancellationToken ct = _cts.Token;
         try
         {
-            issues = await Task.Run(() => CheckAsync(json, positionIds, artccConfig, ct), ct).ConfigureAwait(false);
+            issues = await Task.Run(() => CheckAsync(json, positionIds, artccConfig, sidecarOnly, ct), ct).ConfigureAwait(false);
             bool notLoaded = issues.Any(i => (i.Field == ScenarioEditFields.Scenario) && (i.Message == ScenarioEditChecks.NavdataNotLoadedText));
             runIssue = notLoaded ? ScenarioEditChecks.NavdataNotLoadedText : null;
         }
@@ -321,6 +327,7 @@ public sealed partial class ScenarioValidationViewModel(
         string json,
         IReadOnlySet<string>? positionIds,
         ArtccConfigRoot? artccConfig,
+        ScenarioSidecarOnly sidecarOnly,
         CancellationToken ct
     )
     {
@@ -338,7 +345,8 @@ public sealed partial class ScenarioValidationViewModel(
         }
 
         ct.ThrowIfCancellationRequested();
-        return ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(_isNavDataLoaded, positionIds, layouts, artccConfig, groundMaps));
+        var inputs = new ScenarioEditInputs(_isNavDataLoaded, positionIds, layouts, artccConfig, groundMaps, sidecarOnly);
+        return ScenarioEditChecks.Run(scenario, inputs);
     }
 
     // The layouts of every airport an aircraft with a TAXI preset may start at and of every map-required airport, each

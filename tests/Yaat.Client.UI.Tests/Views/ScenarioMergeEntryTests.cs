@@ -314,6 +314,7 @@ public class ScenarioMergeEntryTests
                 merge.ViewModel.Pickers.CheckedPositionIds,
                 null,
                 null,
+                null,
                 null
             );
             IReadOnlyList<ScenarioEditIssue> findings = ScenarioMergeViewModel.CheckMerged(merge.ViewModel.Request, merged, inputs, null);
@@ -355,6 +356,7 @@ public class ScenarioMergeEntryTests
             var inputs = new ScenarioEditInputs(
                 () => NavigationDatabase.InstanceOrNull is not null,
                 merge.ViewModel.Pickers.CheckedPositionIds,
+                null,
                 null,
                 null,
                 null
@@ -486,7 +488,7 @@ public class ScenarioMergeEntryTests
                 _ => Task.CompletedTask
             );
             _ = NavigationDatabase.Instance;
-            var inputs = new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null, null);
+            var inputs = new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null, null, null);
 
             Assert.DoesNotContain(ScenarioMergeViewModel.CheckMerged(request, merged, inputs, null), IsOutOfRangeBand);
             Assert.Contains(ScenarioMergeViewModel.CheckMerged(request, merged, inputs, checkout), IsOutOfRangeBand);
