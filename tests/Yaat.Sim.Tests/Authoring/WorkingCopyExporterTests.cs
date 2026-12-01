@@ -70,11 +70,24 @@ public class WorkingCopyExporterTests
 
     private static ExportResult Written(string text, ExportKind kind)
     {
-        ExportResult result = WorkingCopyExporter.Prepare(text, kind, NoChecks);
+        ExportResult result = WorkingCopyExporter.Prepare(text, text, kind, NoChecks);
         Assert.Equal(ExportOutcome.Written, result.Outcome);
         Assert.NotNull(result.Json);
         return result;
     }
+
+    // The corpus scenario with no YAAT-only part of its own, merged with a VFR arrival generator and liveSession that
+    // live only in the sidecar.
+    private static (string CopyText, string MergedText) WithSidecarParts()
+    {
+        JsonObject copy = Source();
+        JsonObject merged = copy.DeepClone().AsObject();
+        merged["vfrArrivalGenerators"] = new JsonArray(new JsonObject { ["id"] = "VFR-SIDECAR" });
+        merged["liveSession"] = true;
+        return (copy.ToJsonString(), merged.ToJsonString());
+    }
+
+    private static YaatOnlyPart[] SidecarPartsExpected() => [new("vfrArrivalGenerator", "VFR-SIDECAR"), new("liveSession", "liveSession")];
 
     [Fact]
     public void Export_Full_IsJsonEqualToTheWorkingCopyRewrite_UnmodelledFieldIncluded()
@@ -89,7 +102,7 @@ public class WorkingCopyExporterTests
         Assert.Equal(7, exported["aircraft"]![0]!["unmodelledAircraftField"]!.GetValue<int>());
         Assert.Empty(result.Parts);
         Assert.Empty(result.Issues);
-        Assert.Null(WorkingCopyExporter.DescribeParts(ExportKind.Full, result.Parts));
+        Assert.Null(WorkingCopyExporter.DescribeParts(ExportKind.Full, result.Parts, []));
     }
 
     [Fact]
@@ -113,7 +126,7 @@ public class WorkingCopyExporterTests
         Assert.Equal(expected.Select(p => (p.Kind, p.Name)), full.Parts.Select(p => (p.Kind, p.Name)));
         Assert.Equal(
             $"Dropped YAAT-only parts: {callsign} taxi time, {callsign} RPO note.",
-            WorkingCopyExporter.DescribeParts(ExportKind.Clean, clean.Parts)
+            WorkingCopyExporter.DescribeParts(ExportKind.Clean, clean.Parts, [])
         );
     }
 
@@ -130,7 +143,7 @@ public class WorkingCopyExporterTests
 
         YaatOnlyPart[] expected = [new("aircraftYaatField", "#1 taxi time"), new("aircraftYaatField", "#1 RPO note")];
         Assert.Equal(expected.Select(p => (p.Kind, p.Name)), clean.Parts.Select(p => (p.Kind, p.Name)));
-        Assert.Equal("Dropped YAAT-only parts: #1 taxi time, #1 RPO note.", WorkingCopyExporter.DescribeParts(ExportKind.Clean, clean.Parts));
+        Assert.Equal("Dropped YAAT-only parts: #1 taxi time, #1 RPO note.", WorkingCopyExporter.DescribeParts(ExportKind.Clean, clean.Parts, []));
     }
 
     [Fact]
@@ -156,7 +169,7 @@ public class WorkingCopyExporterTests
             new("generatorEnabled", GeneratorId(source, 0)),
         ];
         Assert.Equal(expected.Select(p => (p.Kind, p.Name)), result.Parts.Select(p => (p.Kind, p.Name)));
-        string warning = WorkingCopyExporter.DescribeParts(ExportKind.Full, result.Parts)!;
+        string warning = WorkingCopyExporter.DescribeParts(ExportKind.Full, result.Parts, [])!;
         Assert.StartsWith("Kept", warning, StringComparison.Ordinal);
         Assert.Contains("VFR-NORTH", warning, StringComparison.Ordinal);
         Assert.Contains("OVER-1", warning, StringComparison.Ordinal);
@@ -211,7 +224,7 @@ public class WorkingCopyExporterTests
         Assert.Equal(source["name"]!.GetValue<string>(), exported["name"]!.GetValue<string>());
         YaatOnlyPart[] expected = [new("overflightGenerator", "OVER-1"), new("generatorEnabled", GeneratorId(source, 1))];
         Assert.Equal(expected.Select(p => (p.Kind, p.Name)), result.Parts.Select(p => (p.Kind, p.Name)));
-        string warning = WorkingCopyExporter.DescribeParts(ExportKind.Clean, result.Parts)!;
+        string warning = WorkingCopyExporter.DescribeParts(ExportKind.Clean, result.Parts, [])!;
         Assert.StartsWith("Dropped", warning, StringComparison.Ordinal);
         Assert.Contains("OVER-1", warning, StringComparison.Ordinal);
     }
@@ -232,7 +245,12 @@ public class WorkingCopyExporterTests
         string path = Path.Combine(dir, "export.json");
         try
         {
-            ExportResult result = WorkingCopyExporter.Prepare(source.ToJsonString(), ExportKind.Full, WorkingCopyExporter.DefaultChecks);
+            ExportResult result = WorkingCopyExporter.Prepare(
+                source.ToJsonString(),
+                source.ToJsonString(),
+                ExportKind.Full,
+                WorkingCopyExporter.DefaultChecks
+            );
 
             Assert.Equal(ExportOutcome.Refused, result.Outcome);
             Assert.Null(result.Json);
@@ -268,7 +286,12 @@ public class WorkingCopyExporterTests
         string other = filed.Contains("B738", StringComparison.Ordinal) ? "A320" : "B738";
         aircraft["aircraftType"] = other;
 
-        ExportResult result = WorkingCopyExporter.Prepare(source.ToJsonString(), ExportKind.Full, WorkingCopyExporter.DefaultChecks);
+        ExportResult result = WorkingCopyExporter.Prepare(
+            source.ToJsonString(),
+            source.ToJsonString(),
+            ExportKind.Full,
+            WorkingCopyExporter.DefaultChecks
+        );
 
         Assert.Equal(ExportOutcome.Written, result.Outcome);
         Assert.NotNull(result.Json);
@@ -281,7 +304,7 @@ public class WorkingCopyExporterTests
     {
         string text = File.ReadAllText(GeneratorScenarioPath)[..200];
 
-        ExportResult result = WorkingCopyExporter.Prepare(text, ExportKind.Clean, _ => throw new InvalidOperationException("checks ran"));
+        ExportResult result = WorkingCopyExporter.Prepare(text, text, ExportKind.Clean, _ => throw new InvalidOperationException("checks ran"));
 
         Assert.Equal(ExportOutcome.Corrupt, result.Outcome);
         Assert.Null(result.Json);
@@ -394,9 +417,69 @@ public class WorkingCopyExporterTests
     }
 
     [Fact]
+    public void Export_Full_SidecarOnlyParts_ListedFromTheMergedText_WithTheSidecarSentence()
+    {
+        (string copyText, string mergedText) = WithSidecarParts();
+
+        ExportResult result = WorkingCopyExporter.Prepare(copyText, mergedText, ExportKind.Full, NoChecks);
+
+        Assert.Equal(ExportOutcome.Written, result.Outcome);
+        JsonObject exported = JsonNode.Parse(result.Json!)!.AsObject();
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(ScenarioDocument.Read(copyText).Write()), exported));
+        Assert.False(exported.ContainsKey("vfrArrivalGenerators"));
+        Assert.False(exported.ContainsKey("liveSession"));
+        YaatOnlyPart[] expected = SidecarPartsExpected();
+        Assert.Equal(expected.Select(p => (p.Kind, p.Name)), result.Parts.Select(p => (p.Kind, p.Name)));
+        Assert.Equal(expected.Select(p => (p.Kind, p.Name)), result.SidecarParts.Select(p => (p.Kind, p.Name)));
+        Assert.Equal(
+            "Kept YAAT-only parts: VFR arrival generator VFR-SIDECAR, live session flag. "
+                + "Its YAAT-only settings in the sidecar are not in the exported file.",
+            WorkingCopyExporter.DescribeParts(ExportKind.Full, result.Parts, result.SidecarParts)
+        );
+    }
+
+    [Fact]
+    public void Export_Clean_SidecarOnlyParts_DroppedFromTheFile_AndListedWithoutTheSidecarSentence()
+    {
+        (string copyText, string mergedText) = WithSidecarParts();
+
+        ExportResult result = WorkingCopyExporter.Prepare(copyText, mergedText, ExportKind.Clean, NoChecks);
+
+        JsonObject exported = JsonNode.Parse(result.Json!)!.AsObject();
+        Assert.False(exported.ContainsKey("vfrArrivalGenerators"));
+        Assert.False(exported.ContainsKey("liveSession"));
+        YaatOnlyPart[] expected = SidecarPartsExpected();
+        Assert.Equal(expected.Select(p => (p.Kind, p.Name)), result.Parts.Select(p => (p.Kind, p.Name)));
+        Assert.Equal(
+            "Dropped YAAT-only parts: VFR arrival generator VFR-SIDECAR, live session flag.",
+            WorkingCopyExporter.DescribeParts(ExportKind.Clean, result.Parts, result.SidecarParts)
+        );
+    }
+
+    [Fact]
+    public void Export_Full_AnAircraftsSidecarRpoNote_IsReportedAsAPart()
+    {
+        JsonObject copy = Source();
+        JsonObject merged = copy.DeepClone().AsObject();
+        JsonNode first = merged["aircraft"]![0]!;
+        string callsign = first["aircraftId"]!.GetValue<string>();
+        first[WorkingCopyExporter.AircraftRpoNoteKey] = "Call ground on the hold short";
+
+        ExportResult result = WorkingCopyExporter.Prepare(copy.ToJsonString(), merged.ToJsonString(), ExportKind.Full, NoChecks);
+
+        Assert.False(JsonNode.Parse(result.Json!)!["aircraft"]![0]!.AsObject().ContainsKey("yaatRpoNote"));
+        Assert.Equal([("aircraftYaatField", $"{callsign} RPO note")], result.Parts.Select(p => (p.Kind, p.Name)));
+        Assert.Equal(result.Parts.Select(p => (p.Kind, p.Name)), result.SidecarParts.Select(p => (p.Kind, p.Name)));
+        Assert.Equal(
+            $"Kept YAAT-only parts: {callsign} RPO note. Its YAAT-only settings in the sidecar are not in the exported file.",
+            WorkingCopyExporter.DescribeParts(ExportKind.Full, result.Parts, result.SidecarParts)
+        );
+    }
+
+    [Fact]
     public void Export_ObjectWithNoIdOrName_IsCorrupt()
     {
-        ExportResult result = WorkingCopyExporter.Prepare("{}", ExportKind.Full, _ => throw new InvalidOperationException("checks ran"));
+        ExportResult result = WorkingCopyExporter.Prepare("{}", "{}", ExportKind.Full, _ => throw new InvalidOperationException("checks ran"));
 
         Assert.Equal(ExportOutcome.Corrupt, result.Outcome);
         Assert.Null(result.Json);
@@ -454,7 +537,8 @@ public class WorkingCopyExporterTests
             store.CreateWorkingCopy(Zoa, id);
             string[] before = [.. Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
 
-            ExportResult result = WorkingCopyExporter.Prepare(store.ReadWorkingCopyText(Zoa, id), ExportKind.Clean, NoChecks);
+            string copyText = store.ReadWorkingCopyText(Zoa, id);
+            ExportResult result = WorkingCopyExporter.Prepare(copyText, copyText, ExportKind.Clean, NoChecks);
             WorkingCopyExporter.WriteTo(result, path);
 
             string[] after = [.. Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];

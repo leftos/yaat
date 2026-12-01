@@ -14,7 +14,8 @@ namespace Yaat.Sim.Authoring;
 /// scenario document writes it, every field kept; the clean export drops every field YAAT does not model and the
 /// YAAT-only parts (VFR arrival and overflight generators, <c>liveSession</c>, a generator's <c>enabled</c>, an aircraft's
 /// <see cref="AircraftTaxiSecondsKey"/> and <see cref="AircraftRpoNoteKey"/>). Both name each YAAT-only part they found, and
-/// a copy whose checks report an error is refused.
+/// a copy whose checks report an error is refused. The checks and the parts report read the scenario the Scenario Editor
+/// shows (the copy merged with its scenario sidecar); the export itself writes the copy.
 /// </summary>
 public static class WorkingCopyExporter
 {
@@ -52,18 +53,23 @@ public static class WorkingCopyExporter
 
     /// <summary>
     /// Prepares an export of a working copy's text without touching any file: reads it, runs
-    /// <paramref name="checks"/> on it, and writes it as the export kind asks.
+    /// <paramref name="checks"/> on the scenario the editor shows, and writes the copy as the export kind asks.
     /// </summary>
-    /// <param name="workingCopyText">The working copy's stored text.</param>
+    /// <param name="workingCopyText">The working copy's stored text; the export writes it.</param>
+    /// <param name="checkedText">
+    /// The text the checks and the parts report read: the copy merged with its scenario sidecar, or the copy's own text
+    /// when there is no sidecar.
+    /// </param>
     /// <param name="kind">Which export to make.</param>
     /// <param name="checks">The checks run before the export; an error among their issues refuses it.</param>
     /// <returns>
     /// <see cref="ExportOutcome.Written"/> with the JSON to write, <see cref="ExportOutcome.Refused"/> when a check
-    /// reported an error, or <see cref="ExportOutcome.Corrupt"/> when the text is not a readable scenario.
+    /// reported an error, or <see cref="ExportOutcome.Corrupt"/> when the working copy's text is not a readable scenario.
     /// </returns>
-    public static ExportResult Prepare(string workingCopyText, ExportKind kind, Func<Scenario, IReadOnlyList<ExportIssue>> checks)
+    public static ExportResult Prepare(string workingCopyText, string checkedText, ExportKind kind, Func<Scenario, IReadOnlyList<ExportIssue>> checks)
     {
         ArgumentNullException.ThrowIfNull(workingCopyText);
+        ArgumentNullException.ThrowIfNull(checkedText);
         ArgumentNullException.ThrowIfNull(checks);
         if (!Enum.IsDefined(kind))
         {
@@ -72,19 +78,70 @@ public static class WorkingCopyExporter
 
         if (!TryRead(workingCopyText, out ScenarioDocument? document, out string? reason))
         {
-            return new ExportResult(ExportOutcome.Corrupt, null, [], [new ExportIssue(ExportIssueSeverity.Error, reason)]);
+            return new ExportResult(ExportOutcome.Corrupt, null, [], [new ExportIssue(ExportIssueSeverity.Error, reason)], []);
         }
 
-        IReadOnlyList<YaatOnlyPart> parts = FindYaatOnlyParts(document.Scenario);
-        IReadOnlyList<ExportIssue> issues = checks(document.Scenario);
+        Scenario checkedScenario = CheckedScenario(workingCopyText, checkedText, document.Scenario.Id) ?? document.Scenario;
+        IReadOnlyList<YaatOnlyPart> parts = FindYaatOnlyParts(checkedScenario);
+        IReadOnlyList<YaatOnlyPart> sidecarParts = SidecarOnly(parts, document.Scenario);
+        IReadOnlyList<ExportIssue> issues = checks(checkedScenario);
         if (issues.Any(i => i.Severity == ExportIssueSeverity.Error))
         {
-            LogRefused(document.Scenario, issues);
-            return new ExportResult(ExportOutcome.Refused, null, parts, issues);
+            LogRefused(checkedScenario, issues);
+            return new ExportResult(ExportOutcome.Refused, null, parts, issues, sidecarParts);
         }
 
         string json = (kind == ExportKind.Clean) ? WriteClean(document) : document.Write();
-        return new ExportResult(ExportOutcome.Written, ToLf(json), parts, issues);
+        return new ExportResult(ExportOutcome.Written, ToLf(json), parts, issues, sidecarParts);
+    }
+
+    // The merged text read as a scenario, so the checks and the parts report what the editor shows; null when the texts are
+    // the same or the merged one does not read, which leaves the copy's own scenario and adds nothing new.
+    private static Scenario? CheckedScenario(string workingCopyText, string checkedText, string scenarioId)
+    {
+        if (string.Equals(checkedText, workingCopyText, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        if (LocalScenarioStore.CheckScenario(checkedText, out _) is { } refusal)
+        {
+            LogUnreadableMerged(scenarioId, refusal, null);
+            return null;
+        }
+
+        try
+        {
+            return ScenarioDocument.Read(checkedText).Scenario;
+        }
+        catch (JsonException ex)
+        {
+            LogUnreadableMerged(scenarioId, ex.Message, ex);
+            return null;
+        }
+    }
+
+    // The merged text did not read, so the export checks the copy instead; said at warning level, since the sidecar's part of
+    // what the editor shows goes unchecked.
+    private static void LogUnreadableMerged(string scenarioId, string reason, Exception? exception)
+    {
+        if (Log.IsEnabled(LogLevel.Warning))
+        {
+            Log.LogWarning(
+                exception,
+                "The merged scenario {ScenarioId} does not read ({Reason}); the export checks the copy instead",
+                scenarioId,
+                reason
+            );
+        }
+    }
+
+    // The reported parts the copy's own text does not carry, matched on kind and name: the ones the merge brought in from
+    // the sidecar.
+    private static IReadOnlyList<YaatOnlyPart> SidecarOnly(IReadOnlyList<YaatOnlyPart> parts, Scenario copy)
+    {
+        var own = new HashSet<(string Kind, string Name)>(FindYaatOnlyParts(copy).Select(part => (part.Kind, part.Name)));
+        return [.. parts.Where(part => !own.Contains((part.Kind, part.Name)))];
     }
 
     /// <summary>Writes a prepared export to <paramref name="path"/> in one step, UTF-8 without a BOM, LF line ends.</summary>
@@ -143,20 +200,28 @@ public static class WorkingCopyExporter
         return issues;
     }
 
-    /// <summary>The warning naming each YAAT-only part an export kept or dropped; null when it found none.</summary>
+    /// <summary>
+    /// The warning naming each YAAT-only part an export kept or dropped, and, for a full export, that the parts only the
+    /// sidecar holds are not in the exported file; null when it found none.
+    /// </summary>
     /// <param name="kind">The export kind: a full export keeps the parts, a clean one drops them.</param>
     /// <param name="parts">The parts the export found.</param>
+    /// <param name="sidecarParts">The reported parts the copy's own text does not carry.</param>
     /// <returns>The warning text, or null.</returns>
-    public static string? DescribeParts(ExportKind kind, IReadOnlyList<YaatOnlyPart> parts)
+    public static string? DescribeParts(ExportKind kind, IReadOnlyList<YaatOnlyPart> parts, IReadOnlyList<YaatOnlyPart> sidecarParts)
     {
         ArgumentNullException.ThrowIfNull(parts);
+        ArgumentNullException.ThrowIfNull(sidecarParts);
         if (parts.Count == 0)
         {
             return null;
         }
 
         string verb = (kind == ExportKind.Clean) ? "Dropped" : "Kept";
-        return $"{verb} YAAT-only parts: {string.Join(", ", parts.Select(DescribePart))}.";
+        string text = $"{verb} YAAT-only parts: {string.Join(", ", parts.Select(DescribePart))}.";
+        return ((kind == ExportKind.Full) && (sidecarParts.Count > 0))
+            ? text + " Its YAAT-only settings in the sidecar are not in the exported file."
+            : text;
     }
 
     private static string DescribePart(YaatOnlyPart part) =>
@@ -488,4 +553,11 @@ public sealed record YaatOnlyTarget(string List, int Index, string? AircraftId, 
 /// <param name="Json">The JSON to write when <see cref="ExportOutcome.Written"/>; null otherwise.</param>
 /// <param name="Parts">Each YAAT-only part found: kept by a full export, dropped by a clean one.</param>
 /// <param name="Issues">The checks' findings, or the one reason a corrupt copy could not be read.</param>
-public sealed record ExportResult(ExportOutcome Outcome, string? Json, IReadOnlyList<YaatOnlyPart> Parts, IReadOnlyList<ExportIssue> Issues);
+/// <param name="SidecarParts">The reported parts the copy's own text does not carry, so the merge brought them in from the sidecar.</param>
+public sealed record ExportResult(
+    ExportOutcome Outcome,
+    string? Json,
+    IReadOnlyList<YaatOnlyPart> Parts,
+    IReadOnlyList<ExportIssue> Issues,
+    IReadOnlyList<YaatOnlyPart> SidecarParts
+);

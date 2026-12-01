@@ -209,15 +209,20 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
     public Task<ScenarioComparePick?> PickCompareAsync(ScenarioComparePickerViewModel picker) =>
         new ScenarioComparePickerWindow(picker, preferences).ShowAsync(owner);
 
-    // The checks at Apply, run off the UI thread: the Scenario Editor's checks over the merged text, with the position ids by
-    // the editor's rule once the pickers have loaded (none before, which skips the position checks). No ground layouts: the
-    // TAXI-route checks run in the editor's live checks once the copy reloads, not at Apply, so their not-checked findings are
-    // dropped here.
-    private static IReadOnlyList<ScenarioEditIssue> CheckAtApply(ScenarioMergeRequest request, string merged, IReadOnlySet<string>? positionIds)
+    // The checks at Apply, run off the UI thread: the Scenario Editor's checks over the merged text with the scenario sidecar
+    // merged in, with the position ids by the editor's rule once the pickers have loaded (none before, which skips the
+    // position checks). No ground layouts: the TAXI-route checks run in the editor's live checks once the copy reloads, not at
+    // Apply, so their not-checked findings are dropped here.
+    private IReadOnlyList<ScenarioEditIssue> CheckAtApply(ScenarioMergeRequest request, string merged, IReadOnlySet<string>? positionIds)
     {
         // The merge window loads no ARTCC config, so its Apply check reports strip steps as not checked.
         var inputs = new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, positionIds, null, null, null);
-        return [.. ScenarioMergeViewModel.CheckMerged(request, merged, inputs).Where(i => i.Severity != ScenarioEditIssueSeverity.NotChecked)];
+        return
+        [
+            .. ScenarioMergeViewModel
+                .CheckMerged(request, merged, inputs, preferences.SidecarCheckoutFolder)
+                .Where(i => i.Severity != ScenarioEditIssueSeverity.NotChecked),
+        ];
     }
 
     // The pickers' load once the window has closed and its token is cancelled; a failure is logged, never left unobserved.

@@ -367,6 +367,70 @@ public sealed class ScenarioExportViewModelTests : IDisposable
         Assert.Empty(_fx.Prompts.ReplaceAsked);
     }
 
+    [Fact]
+    public void Prepare_Full_CheckoutSidecar_ReportsTheSidecarsLiveSession_AndWritesTheCopyWithoutIt()
+    {
+        _fx.AddCopy("L1", "Lima");
+        string checkout = SidecarCheckoutTestFolder.Create(Zoa, "L1", "{\"liveSession\": true}");
+        string target = Target("lima.json");
+        try
+        {
+            var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System, () => checkout);
+
+            ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
+            export.Write(Zoa, "L1", result, target);
+
+            Assert.Contains(result.Parts, part => part.Kind == WorkingCopyExporter.LiveSessionKind);
+            Assert.Single(result.SidecarParts);
+            Assert.False(JsonNode.Parse(File.ReadAllText(target))!.AsObject().ContainsKey("liveSession"));
+        }
+        finally
+        {
+            Directory.Delete(checkout, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Prepare_NoCheckout_ReadsTheCopyPlain()
+    {
+        _fx.AddCopy("L1", "Lima");
+        string checkout = SidecarCheckoutTestFolder.Create(Zoa, "L1", "{\"liveSession\": true}");
+        try
+        {
+            var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System, () => null);
+
+            ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
+
+            Assert.Equal(ExportOutcome.Written, result.Outcome);
+            Assert.Empty(result.Parts);
+            Assert.Empty(result.SidecarParts);
+        }
+        finally
+        {
+            Directory.Delete(checkout, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Prepare_UnreadableSidecar_ReadsTheCopyPlain_WithoutThrowing()
+    {
+        _fx.AddCopy("L1", "Lima");
+        string checkout = SidecarCheckoutTestFolder.Create(Zoa, "L1", "{ not json");
+        try
+        {
+            var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System, () => checkout);
+
+            ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
+
+            Assert.Equal(ExportOutcome.Written, result.Outcome);
+            Assert.Empty(result.Parts);
+        }
+        finally
+        {
+            Directory.Delete(checkout, recursive: true);
+        }
+    }
+
     private static void Rename(ScenarioEditorViewModel editor, string name)
     {
         ScenarioGeneralViewModel general = editor.General ?? throw new InvalidOperationException("nothing is open");

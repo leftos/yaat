@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
 using Yaat.Client.Services;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
 using Yaat.Sim.Scenarios;
 
 namespace Yaat.Client.ViewModels.Authoring;
@@ -12,8 +13,9 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// <summary>
 /// Export RPO sheet, from the Scenario Editor's Tools menu: the shown ARTCC's working copies in the store's order, each
 /// with a tick box (all readable ones ticked), Select all and Select none, and Export, which writes one workbook of the
-/// ticked copies' saved files, one sheet each after the Summary sheet. A copy whose file is not a scenario is listed
-/// disabled and never exported; the working copies' files are only read, and an export is not recorded as one.
+/// ticked copies' saved files merged with their scenario sidecars, one sheet each after the Summary sheet. A copy whose
+/// file is not a scenario is listed disabled and never exported; the working copies' files are only read, and an export
+/// is not recorded as one.
 /// </summary>
 public sealed partial class RpoSheetViewModel : ObservableObject
 {
@@ -25,6 +27,7 @@ public sealed partial class RpoSheetViewModel : ObservableObject
     private readonly LocalScenarioStore _store;
     private readonly Func<string, string, Task<bool>> _guard;
     private readonly Func<string, Task<string?>> _pickPath;
+    private readonly Func<string?> _sidecarCheckoutFolder;
 
     [ObservableProperty]
     private string? _statusText;
@@ -41,12 +44,23 @@ public sealed partial class RpoSheetViewModel : ObservableObject
     /// the export; the editor's export guard, which asks about the open copy's unsaved edits.
     /// </param>
     /// <param name="pickPath">Asks where to write the workbook, offered the suggested file name; null when cancelled.</param>
-    public RpoSheetViewModel(LocalScenarioStore store, string artccId, Func<string, string, Task<bool>> guard, Func<string, Task<string?>> pickPath)
+    /// <param name="sidecarCheckoutFolder">
+    /// The YAAT source checkout each ticked copy's scenario sidecar is read from, so the sheet lists what the Scenario
+    /// Editor shows; null for none.
+    /// </param>
+    public RpoSheetViewModel(
+        LocalScenarioStore store,
+        string artccId,
+        Func<string, string, Task<bool>> guard,
+        Func<string, Task<string?>> pickPath,
+        Func<string?> sidecarCheckoutFolder
+    )
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         ArgumentException.ThrowIfNullOrWhiteSpace(artccId);
         _guard = guard ?? throw new ArgumentNullException(nameof(guard));
         _pickPath = pickPath ?? throw new ArgumentNullException(nameof(pickPath));
+        _sidecarCheckoutFolder = sidecarCheckoutFolder ?? throw new ArgumentNullException(nameof(sidecarCheckoutFolder));
         ArtccId = artccId;
         Copies = [.. store.Load(artccId).WorkingCopies.Select(RowOf)];
         foreach (RpoSheetCopyViewModel copy in Copies)
@@ -170,7 +184,7 @@ public sealed partial class RpoSheetViewModel : ObservableObject
         {
             try
             {
-                scenarios.Add(ScenarioDocument.Read(_store.ReadWorkingCopyText(ArtccId, copy.Id)).Scenario);
+                scenarios.Add(ScenarioDocument.Read(Merged(copy.Id)).Scenario);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
@@ -189,6 +203,14 @@ public sealed partial class RpoSheetViewModel : ObservableObject
         }
 
         return (scenarios.Count, skipped);
+    }
+
+    // A copy's saved text merged with its scenario sidecar, so the sheet lists the RPO notes and taxi times the Scenario
+    // Editor shows; a copy whose sidecar cannot be read is read plain, never skipped for it.
+    private string Merged(string id)
+    {
+        string copyText = _store.ReadWorkingCopyText(ArtccId, id);
+        return ScenarioSidecarFiles.Merge(copyText, ArtccId, id, _sidecarCheckoutFolder()).Text;
     }
 
     private List<RpoSheetCopyViewModel> Chosen() => [.. Copies.Where(c => c.IsReadable && c.IsSelected)];

@@ -183,7 +183,7 @@ public sealed partial class ScenarioEditorViewModel
             return null;
         }
 
-        return new RpoSheetViewModel(_services.Store, artccId, PrepareForExportAsync, pickPath);
+        return new RpoSheetViewModel(_services.Store, artccId, PrepareForExportAsync, pickPath, SidecarCheckoutFolder);
     }
 
     /// <summary>

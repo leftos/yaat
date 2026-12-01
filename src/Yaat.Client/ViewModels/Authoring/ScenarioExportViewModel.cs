@@ -1,24 +1,34 @@
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
 
 namespace Yaat.Client.ViewModels.Authoring;
 
 /// <summary>
 /// One ARTCC store's exports as vNAS JSON, for the browser's Export JSON, Export clean JSON and Export all unexported:
 /// prepares a working copy's export from its saved file, writes it and records it in the copy's sidecar, and words the
-/// notices and file names. Holds no UI state and runs off the UI thread; YAAT sends nothing to vNAS, so an export only
-/// ever writes the picked file and the copy's sidecar.
+/// notices and file names. The export writes the saved copy; its checks and its YAAT-only parts report read the copy
+/// merged with its scenario sidecar. Holds no UI state and runs off the UI thread; YAAT sends nothing to vNAS, so an
+/// export only ever writes the picked file and the copy's sidecar.
 /// </summary>
 /// <param name="store">The store whose working copies it exports.</param>
 /// <param name="clock">The clock an export's record is stamped with.</param>
-internal sealed class ScenarioExportViewModel(LocalScenarioStore store, TimeProvider clock)
+/// <param name="sidecarCheckoutFolder">The YAAT source checkout the scenario sidecar is read from; null for none.</param>
+internal sealed class ScenarioExportViewModel(LocalScenarioStore store, TimeProvider clock, Func<string?> sidecarCheckoutFolder)
 {
-    /// <summary>Reads a working copy's saved file and prepares its export, running the export's checks.</summary>
+    /// <summary>
+    /// Reads a working copy's saved file, merges its scenario sidecar in, and prepares its export: the checks and the
+    /// YAAT-only parts report run over the merged scenario, and the export writes the copy.
+    /// </summary>
     /// <param name="artccId">The ARTCC.</param>
     /// <param name="id">The working copy's id.</param>
     /// <param name="kind">Full or clean.</param>
     /// <returns>The prepared export: written, refused or corrupt.</returns>
-    public ExportResult Prepare(string artccId, string id, ExportKind kind) =>
-        WorkingCopyExporter.Prepare(store.ReadWorkingCopyText(artccId, id), kind, WorkingCopyExporter.DefaultChecks);
+    public ExportResult Prepare(string artccId, string id, ExportKind kind)
+    {
+        string copyText = store.ReadWorkingCopyText(artccId, id);
+        ScenarioMergedCopy merged = ScenarioSidecarFiles.Merge(copyText, artccId, id, sidecarCheckoutFolder());
+        return WorkingCopyExporter.Prepare(copyText, merged.Text, kind, WorkingCopyExporter.DefaultChecks);
+    }
 
     /// <summary>Writes a prepared export to the path, then records the export; a failed write records nothing.</summary>
     /// <param name="artccId">The ARTCC.</param>
@@ -54,7 +64,7 @@ internal sealed class ScenarioExportViewModel(LocalScenarioStore store, TimeProv
     public static IReadOnlyList<string> WarningNotices(string name, ExportKind kind, ExportResult result)
     {
         var notices = new List<string>();
-        if (WorkingCopyExporter.DescribeParts(kind, result.Parts) is { } parts)
+        if (WorkingCopyExporter.DescribeParts(kind, result.Parts, result.SidecarParts) is { } parts)
         {
             notices.Add($"{name}: {parts}");
         }

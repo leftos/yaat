@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
 
 namespace Yaat.Client.ViewModels.Authoring;
 
@@ -49,18 +50,28 @@ public sealed partial class ScenarioMergeViewModel
     /// <summary>Gets the merged-aircraft replacements of aircraft both sides hold, by aircraft line key.</summary>
     public IReadOnlyDictionary<string, JsonObject> AircraftEdits => _aircraftEdits;
 
-    /// <summary>Runs the Scenario Editor's checks over a merged text, read through a session opened over it.</summary>
+    /// <summary>
+    /// Runs the Scenario Editor's checks over a merged text with its scenario sidecar merged in, read through a session
+    /// opened over it. The merge is for the checks only: the window writes the plain merged text.
+    /// </summary>
     /// <param name="request">The request the window opened over: the ARTCC and the scenario id.</param>
     /// <param name="merged">The merged scenario text.</param>
     /// <param name="inputs">What the checks read: navdata, the position ids and the ground layouts.</param>
+    /// <param name="sidecarCheckoutFolder">The YAAT source checkout the scenario sidecar is read from; null for none.</param>
     /// <returns>The checks' findings, empty for none.</returns>
     /// <exception cref="JsonException">The text is not a readable scenario.</exception>
-    public static IReadOnlyList<ScenarioEditIssue> CheckMerged(ScenarioMergeRequest request, string merged, ScenarioEditInputs inputs)
+    public static IReadOnlyList<ScenarioEditIssue> CheckMerged(
+        ScenarioMergeRequest request,
+        string merged,
+        ScenarioEditInputs inputs,
+        string? sidecarCheckoutFolder
+    )
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(merged);
         ArgumentNullException.ThrowIfNull(inputs);
-        var session = ScenarioEditSession.OverText(request.ArtccId, request.ScenarioId, merged);
+        string checkedText = ScenarioSidecarFiles.Merge(merged, request.ArtccId, request.ScenarioId, sidecarCheckoutFolder).Text;
+        var session = ScenarioEditSession.OverText(request.ArtccId, request.ScenarioId, checkedText);
         return ScenarioEditChecks.Run(session.Document.Scenario, inputs);
     }
 

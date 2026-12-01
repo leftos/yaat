@@ -207,7 +207,58 @@ public sealed class RpoSheetViewModelTests : IDisposable
         Assert.Equal(before, fx.CopyBytes("L1"));
     }
 
-    private RpoSheetViewModel NewViewModel(bool allow, string? path = null, string artccId = Zoa) =>
+    [Fact]
+    public async Task SidecarRpoNote_ReachesItsAircraftsWorkbookRow()
+    {
+        string checkout = SidecarCheckoutTestFolder.Create(
+            Zoa,
+            IdA,
+            """{"aircraft": {"01H06NVK7VN8BS7MCDXHKJZ7MR": {"yaatRpoNote": "Hold for release"}}}"""
+        );
+        try
+        {
+            RpoSheetViewModel vm = NewViewModel(allow: true, checkout: checkout);
+
+            await vm.ExportCommand.ExecuteAsync(null);
+
+            using var workbook = new XLWorkbook(OutputPath);
+            IXLWorksheet sheet = workbook.Worksheet(ScenarioName(IdA));
+            IXLCell callsign = sheet.CellsUsed().Single(cell => cell.GetString() == "SWA5456");
+            IXLCell notesHeader = sheet
+                .CellsUsed()
+                .Where(cell => (cell.GetString() == "Notes") && (cell.Address.ColumnNumber > callsign.Address.ColumnNumber))
+                .OrderBy(cell => cell.Address.ColumnNumber)
+                .First();
+            Assert.Equal("Hold for release", sheet.Cell(callsign.Address.RowNumber, notesHeader.Address.ColumnNumber).GetString());
+        }
+        finally
+        {
+            Directory.Delete(checkout, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task UnreadableSidecar_ItsCopyIsStillWritten()
+    {
+        string checkout = SidecarCheckoutTestFolder.Create(Zoa, IdA, "{ not json");
+        try
+        {
+            RpoSheetViewModel vm = NewViewModel(allow: true, checkout: checkout);
+            string[] expected = [.. RpoSheet.BuildAll([Scenario(IdA), Scenario(IdB)]).Select(s => s.Name)];
+
+            await vm.ExportCommand.ExecuteAsync(null);
+
+            Assert.Equal($"Wrote 2 scenarios to {Path.GetFileName(OutputPath)}", vm.StatusText);
+            using var workbook = new XLWorkbook(OutputPath);
+            Assert.Equal([RpoSheet.SummarySheetName, .. expected], workbook.Worksheets.Select(w => w.Name));
+        }
+        finally
+        {
+            Directory.Delete(checkout, recursive: true);
+        }
+    }
+
+    private RpoSheetViewModel NewViewModel(bool allow, string? path = null, string artccId = Zoa, string? checkout = null) =>
         new(
             _store,
             artccId,
@@ -226,7 +277,8 @@ public sealed class RpoSheetViewModelTests : IDisposable
 
                 Directory.CreateDirectory(Path.GetDirectoryName(OutputPath)!);
                 return Task.FromResult<string?>(OutputPath);
-            }
+            },
+            () => checkout
         );
 
     private Scenario Scenario(string id) => ScenarioDocument.Read(_store.ReadWorkingCopyText(Zoa, id)).Scenario;
