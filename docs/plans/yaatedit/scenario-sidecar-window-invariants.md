@@ -59,4 +59,7 @@ Extend `ScenarioEditSession` in place: its document is the merged scenario, with
 - Owner: Test in Room runs the editor's sidecar; the load carries it and the server uses it instead of its bundled one (split item 6).
 - Owner: the on-disk change check runs on every save.
 - Owner: duplicating a copy whose parts live in the sidecar creates a new sidecar under the new id.
+- Owner: settings that make a scenario YAAT-only (they need its sidecar, and the scenario is no longer ATCTrainer-compatible) are clearly labelled as YAAT-only in the Scenario Editor, so an author can keep a scenario ATCTrainer-compatible by not using them (YAAT-3221).
+- Owner: every path that writes a copy under a new id (Duplicate, an import with a new id, a fresh copy saved under a new id) copies the source's sidecar to the new id (YAAT-3266).
+- Orchestrator: the split is tracked as YAAT-3261 to YAAT-3269 (items 1-9 in order) and YAAT-3260 (sharing as a two-file zip); the exporter's YAAT-only check and the ARWY finding read merged in YAAT-3267.
 - Orchestrator: a move takes one backup even with backups set to 0; the on-disk question offers Overwrite, Reload from disk and Cancel; a copy whose sidecar cannot be read shows a status line.
