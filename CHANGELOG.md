@@ -13,6 +13,7 @@
 - The Flight Strip Editor lists other presets' strip commands as locked rows linked to their preset, and shows where a strip's printed boxes come from.
 - An ARTCC's `cornerFillets` sidecar entries can remove a taxiway corner's curve, set its radius, pin its tangent points, or add one the generator skipped.
 - The Airport Editor's Fillet mode shows every taxiway corner's fillet, why a corner was skipped, any override on it, and overrides that match no corner.
+- The Airport Editor's Write sidecar also writes corner fillet overrides into the airport's sidecar, and asks before closing with any left unwritten.
 - Tools › Scenario Editor lists, creates, imports and saves scenario copies in the background for each ARTCC you may edit, with undo and live problem flags beside each field.
 - The Scenario Editor's Test in Room loads a working copy into the room, asking first when a scenario is already running.
 - The Scenario Editor picks an aircraft's parking stand by clicking it on the airport map, no room needed.

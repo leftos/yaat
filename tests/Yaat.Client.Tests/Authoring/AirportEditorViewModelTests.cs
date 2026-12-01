@@ -1719,6 +1719,7 @@ public sealed class AirportEditorViewModelTests : IDisposable
     [Fact]
     public async Task Baseline_FromCheckout_WhenSet()
     {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
         string checkout = FilletCheckout(",\n  \"cornerFillets\": [ " + CheckoutEntryJson + " ]");
         var seams = new ValidationSeams();
         using AirportEditorViewModel fromCheckout = EditorWith(seams);
@@ -1741,6 +1742,7 @@ public sealed class AirportEditorViewModelTests : IDisposable
     [Fact]
     public async Task WriteSidecar_ThenBaselineEqualsDraft()
     {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
         string checkout = FilletCheckout("");
         using AirportEditorViewModel vm = EditorWith(new ValidationSeams());
         vm.SidecarCheckoutFolder = () => checkout;
@@ -1766,6 +1768,7 @@ public sealed class AirportEditorViewModelTests : IDisposable
     [Fact]
     public async Task UnwrittenOverrideEdit_AsksBeforeClose()
     {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
         var prompts = new FakeAirportEditorPrompts { SidecarChoice = UnsavedSidecarChoice.Cancel };
         using AirportEditorViewModel vm = await OpenOakAsync(prompts);
         Assert.True(await vm.CanCloseAsync());
@@ -1818,6 +1821,7 @@ public sealed class AirportEditorViewModelTests : IDisposable
     [Fact]
     public async Task ClearingACornersLastEdit_ThenWrite_LeavesNothingUnwritten()
     {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
         string checkout = FilletCheckout(",\n  \"cornerFillets\": [ " + CheckoutEntryJson + " ]");
         using AirportEditorViewModel vm = EditorWith(new ValidationSeams());
         vm.SidecarCheckoutFolder = () => checkout;
