@@ -320,6 +320,31 @@ public sealed class ScenarioEditSession
     /// <exception cref="IOException">The working copy exists but could not be read.</exception>
     public void RestampCopy() => _copyStamp = ScenarioFileStamp.OfFile(RequireStore().GetWorkingCopyPath(ArtccId, ScenarioId));
 
+    /// <summary>
+    /// Adopts the files' stamps as they are on disk now, from the refusal of a save that found them changed, so the next
+    /// save writes over the change (the user's Overwrite); a file that had not changed keeps its stamp.
+    /// </summary>
+    /// <param name="changes">The stamps a <see cref="ScenarioSaveOutcome.ChangedOnDisk"/> result carries.</param>
+    public void AdoptChanges(ScenarioChangedOnDisk changes)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        if (changes.CopyChanged)
+        {
+            _copyStamp = changes.CopyStamp;
+        }
+
+        if (changes.SidecarChanged)
+        {
+            _sidecarStamp = changes.SidecarStamp;
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets a step run by a save that has sidecar writing on, after the checks and the sidecar's write, right
+    /// before the copy is written: how the tests change the copy between them. Null, doing nothing, everywhere else.
+    /// </summary>
+    internal Action? BeforeCopyWrite { get; set; }
+
     // The save with sidecar writing on: the split, both stamps checked before the first byte, the sidecar, then the copy.
     // A save that moves no YAAT-only setting and finds no sidecar writes the copy alone, as it reads.
     // The copy is written indented, as the document writes, so a save that changes only the sidecar leaves its bytes.
@@ -329,13 +354,15 @@ public sealed class ScenarioEditSession
         ScenarioSidecar parts = WithUnmatched(split.Parts, ticket);
         string copyPath = store.GetWorkingCopyPath(ArtccId, ScenarioId);
         string? onDisk = File.Exists(copyPath) ? File.ReadAllText(copyPath) : null;
-        if (ChangedOnDisk(ticket, copyPath, onDisk, sidecarPath) is { } refused)
+        string copyStamp = onDisk is null ? ScenarioFileStamp.Absent : ScenarioFileStamp.Of(onDisk);
+        if (ChangedOnDisk(ticket, copyPath, copyStamp, sidecarPath, ScenarioFileStamp.OfFile(sidecarPath)) is { } refused)
         {
             return refused;
         }
 
         if (!File.Exists(sidecarPath) && !CarriesSettings(parts))
         {
+            BeforeCopyWrite?.Invoke();
             return WriteCopy(store, ticket, ticket.Text, false);
         }
 
@@ -346,7 +373,13 @@ public sealed class ScenarioEditSession
 
         string copyJson = Indented(split.CopyJson, ticket.Text);
         bool moves = (onDisk is not null) && CarriesSettings(ScenarioSidecarSplit.Split(onDisk, ScenarioSidecarKinds.All, []).Parts);
-        return string.Equals(onDisk, copyJson, StringComparison.Ordinal) ? CopyKept(ticket) : WriteCopy(store, ticket, copyJson, moves);
+        if (string.Equals(onDisk, copyJson, StringComparison.Ordinal))
+        {
+            return CopyKept(ticket);
+        }
+
+        BeforeCopyWrite?.Invoke();
+        return WriteCopy(store, ticket, copyJson, moves);
     }
 
     // The split copy as the document writes it (indented); the document's own text when nothing moved out of it.
@@ -398,18 +431,38 @@ public sealed class ScenarioEditSession
         return kept;
     }
 
-    // The refusal of a save whose copy or sidecar no longer has the stamp the session holds; null when neither changed.
-    private static ScenarioSaveResult? ChangedOnDisk(ScenarioSaveTicket ticket, string copyPath, string? onDisk, string sidecarPath)
+    // The refusal of a save whose copy or sidecar no longer has the stamp the ticket expected, with both files' stamps
+    // as they are now; null when neither changed.
+    private static ScenarioSaveResult? ChangedOnDisk(
+        ScenarioSaveTicket ticket,
+        string copyPath,
+        string copyStamp,
+        string sidecarPath,
+        string sidecarStamp
+    )
     {
-        string copyStamp = onDisk is null ? ScenarioFileStamp.Absent : ScenarioFileStamp.Of(onDisk);
-        if (copyStamp != ticket.ExpectedCopyStamp)
+        bool copyChanged = copyStamp != ticket.ExpectedCopyStamp;
+        bool sidecarChanged = sidecarStamp != ticket.ExpectedSidecarStamp;
+        if (!copyChanged && !sidecarChanged)
         {
-            return ScenarioSaveResult.Changed(ScenarioSaveFile.WorkingCopy, copyPath, sidecarWritten: false);
+            return null;
         }
 
-        return ScenarioFileStamp.OfFile(sidecarPath) != ticket.ExpectedSidecarStamp
-            ? ScenarioSaveResult.Changed(ScenarioSaveFile.Sidecar, sidecarPath, sidecarWritten: false)
-            : null;
+        ScenarioChangedOnDisk changes = new(copyChanged, copyStamp, sidecarChanged, sidecarStamp);
+        return copyChanged
+            ? ScenarioSaveResult.Changed(ScenarioSaveFile.WorkingCopy, copyPath, changes, sidecarWritten: false)
+            : ScenarioSaveResult.Changed(ScenarioSaveFile.Sidecar, sidecarPath, changes, sidecarWritten: false);
+    }
+
+    // The refusal of a save whose own write found the named file changed on disk; the other file's stamp is the one the
+    // save left it at, so the question names only the file the write found.
+    private static ScenarioSaveResult ChangedRefusal(ScenarioSaveFile file, string path, string fileStamp, string otherStamp, bool sidecarWritten)
+    {
+        ScenarioChangedOnDisk changes =
+            (file == ScenarioSaveFile.WorkingCopy)
+                ? new ScenarioChangedOnDisk(true, fileStamp, false, otherStamp)
+                : new ScenarioChangedOnDisk(false, otherStamp, true, fileStamp);
+        return ScenarioSaveResult.Changed(file, path, changes, sidecarWritten);
     }
 
     // Writes the YAAT-only parts to the sidecar, each of the five scenario keys the merged document lacks removed from it;
@@ -430,7 +483,7 @@ public sealed class ScenarioEditSession
                 ticket.WrittenSidecarStamp = written.Stamp;
                 return null;
             case ScenarioSidecarWriteStatus.ChangedOnDisk:
-                return ScenarioSaveResult.Changed(ScenarioSaveFile.Sidecar, sidecarPath, sidecarWritten: false);
+                return ChangedRefusal(ScenarioSaveFile.Sidecar, sidecarPath, written.Stamp, ticket.ExpectedCopyStamp, sidecarWritten: false);
             default:
                 return new ScenarioSaveResult(ScenarioSaveOutcome.SidecarFailed, $"Couldn't write the sidecar: {written.Message}");
         }
@@ -444,7 +497,13 @@ public sealed class ScenarioEditSession
         if (saved.Status != WorkingCopySaveStatus.Saved)
         {
             string path = store.GetWorkingCopyPath(ArtccId, ScenarioId);
-            return ScenarioSaveResult.Changed(ScenarioSaveFile.WorkingCopy, path, ticket.WrittenSidecarStamp is not null);
+            return ChangedRefusal(
+                ScenarioSaveFile.WorkingCopy,
+                path,
+                saved.Stamp,
+                ticket.WrittenSidecarStamp ?? ticket.ExpectedSidecarStamp,
+                ticket.WrittenSidecarStamp is not null
+            );
         }
 
         ticket.WrittenCopyStamp = saved.Stamp;
@@ -632,8 +691,14 @@ public sealed record ScenarioSaveResult(ScenarioSaveOutcome Outcome, string? Rea
     /// <summary>Gets the path of the file that changed on disk; null unless <see cref="ChangedFile"/> is set.</summary>
     public string? ChangedPath { get; init; }
 
+    /// <summary>
+    /// Gets which files changed on disk and their stamps now, for <see cref="ScenarioSaveOutcome.ChangedOnDisk"/>; null
+    /// otherwise.
+    /// </summary>
+    public ScenarioChangedOnDisk? Changes { get; init; }
+
     // The refusal of a file changed on disk, saying whether the sidecar was written before the copy's check found it.
-    internal static ScenarioSaveResult Changed(ScenarioSaveFile file, string path, bool sidecarWritten) =>
+    internal static ScenarioSaveResult Changed(ScenarioSaveFile file, string path, ScenarioChangedOnDisk changes, bool sidecarWritten) =>
         new(
             ScenarioSaveOutcome.ChangedOnDisk,
             sidecarWritten
@@ -643,5 +708,17 @@ public sealed record ScenarioSaveResult(ScenarioSaveOutcome Outcome, string? Rea
         {
             ChangedFile = file,
             ChangedPath = path,
+            Changes = changes,
         };
 }
+
+/// <summary>
+/// Which of a session's two files changed on disk since it read them, and their stamps now: what a save refused for
+/// <see cref="ScenarioSaveOutcome.ChangedOnDisk"/> carries, so the question names every file that changed and an
+/// overwrite can adopt their stamps.
+/// </summary>
+/// <param name="CopyChanged">Whether the working copy changed.</param>
+/// <param name="CopyStamp">The working copy's stamp now.</param>
+/// <param name="SidecarChanged">Whether the scenario sidecar changed.</param>
+/// <param name="SidecarStamp">The sidecar's stamp now.</param>
+public sealed record ScenarioChangedOnDisk(bool CopyChanged, string CopyStamp, bool SidecarChanged, string SidecarStamp);

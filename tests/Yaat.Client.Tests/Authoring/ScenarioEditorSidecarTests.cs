@@ -243,4 +243,310 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
         Assert.StartsWith("Sidecar writing is off:", editor.SaveMessage, StringComparison.Ordinal);
         Assert.Contains(SidecarPath("L1"), editor.SaveMessage, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Save_CopyChangedOutside_Overwrite_WritesTheSessionText()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        Rename(editor, "Lima Two");
+        File.WriteAllText(_fx.Store.GetWorkingCopyPath(Zoa, "L1"), ScenarioEditorFixture.ScenarioJson("L1", "Changed elsewhere"));
+        _fx.Prompts.ChangedAnswers.Enqueue(ChangedOnDiskChoice.Overwrite);
+
+        await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
+
+        Assert.Equal([ChangedOnDiskFiles.ScenarioFile], _fx.Prompts.ChangedAsks);
+        Assert.Equal("Lima Two", CopyJson("L1")["name"]!.GetValue<string>());
+        Assert.False(editor.IsDirty);
+        Assert.Null(editor.SaveMessage);
+    }
+
+    [Fact]
+    public async Task Save_CopyChangedOutside_Reload_ReopensTheFileOnDisk()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        Rename(editor, "Lima Two");
+        File.WriteAllText(_fx.Store.GetWorkingCopyPath(Zoa, "L1"), ScenarioEditorFixture.ScenarioJson("L1", "Changed elsewhere"));
+        _fx.Prompts.ChangedAnswers.Enqueue(ChangedOnDiskChoice.Reload);
+
+        await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
+
+        Assert.Equal([ChangedOnDiskFiles.ScenarioFile], _fx.Prompts.ChangedAsks);
+        Assert.Equal("Changed elsewhere", CopyJson("L1")["name"]!.GetValue<string>());
+        Assert.Equal("Changed elsewhere", editor.General?.Name);
+        Assert.False(editor.IsDirty);
+    }
+
+    [Fact]
+    public async Task Save_CopyChangedOutside_Cancel_KeepsTheRefusalMessage()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        Rename(editor, "Lima Two");
+        string path = _fx.Store.GetWorkingCopyPath(Zoa, "L1");
+        File.WriteAllText(path, ScenarioEditorFixture.ScenarioJson("L1", "Changed elsewhere"));
+
+        await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
+
+        Assert.Equal([ChangedOnDiskFiles.ScenarioFile], _fx.Prompts.ChangedAsks);
+        Assert.Equal("Changed elsewhere", CopyJson("L1")["name"]!.GetValue<string>());
+        Assert.True(editor.IsDirty);
+        Assert.Equal($"{path} changed on disk since it was opened; nothing was saved", editor.SaveMessage);
+    }
+
+    [Fact]
+    public async Task Save_SidecarChangedOutside_Overwrite_WritesTheSessionParts()
+    {
+        _fx.AddCopy("L1", "Lima");
+        File.WriteAllText(SidecarPath("L1"), """{"liveSession": true}""");
+        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        Rename(editor, "Lima Two");
+        File.WriteAllText(SidecarPath("L1"), """{"vfrArrivalGenerators": [{"id": "vfr-outside"}]}""");
+        _fx.Prompts.ChangedAnswers.Enqueue(ChangedOnDiskChoice.Overwrite);
+
+        await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
+
+        Assert.Equal([ChangedOnDiskFiles.Sidecar], _fx.Prompts.ChangedAsks);
+        JsonObject sidecar = JsonNode.Parse(File.ReadAllText(SidecarPath("L1")))!.AsObject();
+        Assert.True(sidecar["liveSession"]!.GetValue<bool>());
+        Assert.False(sidecar.ContainsKey("vfrArrivalGenerators"));
+        Assert.False(editor.IsDirty);
+    }
+
+    [Fact]
+    public async Task Save_BothChangedOutside_AsksOnce_ForBothFiles()
+    {
+        _fx.AddCopy("L1", "Lima");
+        File.WriteAllText(SidecarPath("L1"), """{"liveSession": true}""");
+        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        Rename(editor, "Lima Two");
+        File.WriteAllText(_fx.Store.GetWorkingCopyPath(Zoa, "L1"), ScenarioEditorFixture.ScenarioJson("L1", "Changed elsewhere"));
+        File.WriteAllText(SidecarPath("L1"), """{"liveSession": false}""");
+        _fx.Prompts.ChangedAnswers.Enqueue(ChangedOnDiskChoice.Overwrite);
+
+        await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
+
+        Assert.Equal([ChangedOnDiskFiles.ScenarioFile | ChangedOnDiskFiles.Sidecar], _fx.Prompts.ChangedAsks);
+        Assert.Equal("Lima Two", CopyJson("L1")["name"]!.GetValue<string>());
+        Assert.True(JsonNode.Parse(File.ReadAllText(SidecarPath("L1")))!["liveSession"]!.GetValue<bool>());
+        Assert.False(editor.IsDirty);
+    }
+
+    [Fact]
+    public async Task Save_SidecarCreatedOutside_Cancel_WritesNothing()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        Rename(editor, "Lima Two");
+        File.WriteAllText(SidecarPath("L1"), """{"liveSession": true}""");
+
+        await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
+
+        Assert.Equal([ChangedOnDiskFiles.Sidecar], _fx.Prompts.ChangedAsks);
+        Assert.Equal("Lima", CopyJson("L1")["name"]!.GetValue<string>());
+        Assert.Equal("""{"liveSession": true}""", File.ReadAllText(SidecarPath("L1")));
+        Assert.True(editor.IsDirty);
+    }
+
+    [Fact]
+    public async Task Save_CopyDeletedOutside_Overwrite_WritesItAgain()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        Rename(editor, "Lima Two");
+        string path = _fx.Store.GetWorkingCopyPath(Zoa, "L1");
+        File.Delete(path);
+        _fx.Prompts.ChangedAnswers.Enqueue(ChangedOnDiskChoice.Overwrite);
+
+        await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
+
+        Assert.Equal([ChangedOnDiskFiles.ScenarioFile], _fx.Prompts.ChangedAsks);
+        Assert.True(File.Exists(path));
+        Assert.Equal("Lima Two", CopyJson("L1")["name"]!.GetValue<string>());
+        Assert.False(editor.IsDirty);
+    }
+
+    [Fact]
+    public async Task Save_NoCheckout_CopyChangedOutside_AsksForTheScenarioFile()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditor();
+        await _fx.OpenThrough(browser, editor, "L1");
+        Rename(editor, "Lima Two");
+        File.WriteAllText(_fx.Store.GetWorkingCopyPath(Zoa, "L1"), ScenarioEditorFixture.ScenarioJson("L1", "Changed elsewhere"));
+        _fx.Prompts.ChangedAnswers.Enqueue(ChangedOnDiskChoice.Overwrite);
+
+        await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
+
+        Assert.Equal([ChangedOnDiskFiles.ScenarioFile], _fx.Prompts.ChangedAsks);
+        Assert.Equal("Lima Two", CopyJson("L1")["name"]!.GetValue<string>());
+        Assert.False(editor.IsDirty);
+    }
+
+    [Fact]
+    public async Task Save_ImportedInProcess_AsksOnlyTheImportQuestion()
+    {
+        _fx.AddCopy("L1", "Lima", "\"liveSession\": true");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        ImportOverL1ThenEdit(browser, editor);
+        await _fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+        Assert.Equal(ScenarioEditorViewModel.ReplacedByImportText, editor.SaveMessage);
+        _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Save);
+
+        await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
+
+        Assert.Equal([UnsavedChangesContext.OverwriteImport], _fx.Prompts.UnsavedContexts);
+        Assert.Empty(_fx.Prompts.ChangedAsks);
+        Assert.Null(editor.SaveMessage);
+        Assert.False(editor.IsDirty);
+    }
+
+    [Fact]
+    public async Task Save_ImportedThenChangedOutside_AsksTheImportQuestionThenTheDiskOne()
+    {
+        _fx.AddCopy("L1", "Lima", "\"liveSession\": true");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        ImportOverL1ThenEdit(browser, editor);
+        await _fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+        File.WriteAllText(_fx.Store.GetWorkingCopyPath(Zoa, "L1"), ScenarioEditorFixture.ScenarioJson("L1", "Changed elsewhere"));
+        _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Save);
+        _fx.Prompts.ChangedAnswers.Enqueue(ChangedOnDiskChoice.Overwrite);
+
+        await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
+
+        Assert.Equal([UnsavedChangesContext.OverwriteImport], _fx.Prompts.UnsavedContexts);
+        Assert.Equal([ChangedOnDiskFiles.ScenarioFile], _fx.Prompts.ChangedAsks);
+        Assert.Equal("Lima Two", CopyJson("L1")["name"]!.GetValue<string>());
+        Assert.False(editor.IsDirty);
+    }
+
+    [Fact]
+    public async Task Save_TwoHeldTogether_CopyChangedOutside_AsksOnce()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        Rename(editor, "Lima Two");
+        string path = _fx.Store.GetWorkingCopyPath(Zoa, "L1");
+        using var write = new HeldStep();
+        Action<ScenarioEditSession, ScenarioSaveTicket> session = editor.WriteSession;
+        bool held = false;
+        editor.WriteSession = (saving, ticket) =>
+        {
+            if (!held)
+            {
+                held = true;
+                write.Hold();
+            }
+
+            session(saving, ticket);
+        };
+        Task first = editor.SaveCommand.ExecuteAsync(null);
+        _ = await write.Entered;
+        Task second = editor.SaveCommand.ExecuteAsync(null);
+        Assert.False(second.IsCompleted);
+        File.WriteAllText(path, ScenarioEditorFixture.ScenarioJson("L1", "Changed elsewhere"));
+        _fx.Prompts.ChangedAnswers.Enqueue(ChangedOnDiskChoice.Overwrite);
+        write.Release();
+
+        await _fx.Ui.Run(first);
+        await _fx.Ui.Run(second);
+
+        Assert.Single(_fx.Prompts.ChangedAsks);
+        Assert.Equal("Lima Two", CopyJson("L1")["name"]!.GetValue<string>());
+        Assert.False(editor.IsDirty);
+    }
+
+    [Fact]
+    public async Task Save_RefusedByTheStoresCheck_Overwrite_Writes()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditor();
+        await _fx.OpenThrough(browser, editor, "L1");
+        Rename(editor, "Lima Two");
+        string path = _fx.Store.GetWorkingCopyPath(Zoa, "L1");
+        Action<ScenarioEditSession, ScenarioSaveTicket> session = editor.WriteSession;
+        bool changed = false;
+        editor.WriteSession = (saving, ticket) =>
+        {
+            if (!changed)
+            {
+                changed = true;
+                File.WriteAllText(path, ScenarioEditorFixture.ScenarioJson("L1", "Changed elsewhere"));
+            }
+
+            session(saving, ticket);
+        };
+        _fx.Prompts.ChangedAnswers.Enqueue(ChangedOnDiskChoice.Overwrite);
+
+        await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
+
+        Assert.Equal([ChangedOnDiskFiles.ScenarioFile], _fx.Prompts.ChangedAsks);
+        Assert.Equal("Lima Two", CopyJson("L1")["name"]!.GetValue<string>());
+        Assert.False(editor.IsDirty);
+    }
+
+    [Fact]
+    public async Task Close_CopyChangedOutside_Cancel_StaysOpen()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        Rename(editor, "Lima Two");
+        File.WriteAllText(_fx.Store.GetWorkingCopyPath(Zoa, "L1"), ScenarioEditorFixture.ScenarioJson("L1", "Changed elsewhere"));
+        _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Save);
+        List<bool> canSave = RecordCanSave(editor);
+
+        Task<bool> leave = editor.ConfirmLeaveAsync();
+        await _fx.Ui.Run(leave);
+
+        Assert.False(await leave);
+        Assert.True(canSave[^1], "Save stays disabled after the refused save ended.");
+        Assert.Equal([ChangedOnDiskFiles.ScenarioFile], _fx.Prompts.ChangedAsks);
+        Assert.Equal("L1", editor.Session?.ScenarioId);
+        Assert.True(editor.IsDirty);
+        Assert.Equal("Changed elsewhere", CopyJson("L1")["name"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Close_WriteFails_StaysOpen_AndSaveIsEnabledAgain()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        Rename(editor, "Lima Two");
+        editor.WriteSession = (_, _) => throw new IOException("The disk is full.");
+        _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Save);
+        List<bool> canSave = RecordCanSave(editor);
+
+        Task<bool> leave = editor.ConfirmLeaveAsync();
+        await _fx.Ui.Run(leave);
+
+        Assert.False(await leave);
+        Assert.Equal("Couldn't save: The disk is full.", editor.SaveMessage);
+        Assert.True(editor.IsDirty);
+        Assert.NotEmpty(canSave);
+        Assert.True(canSave[^1], "Save stays disabled after the failed save ended.");
+    }
+
+    // What Save's CanExecute reads at each CanExecuteChanged the editor raises.
+    private static List<bool> RecordCanSave(ScenarioEditorViewModel editor)
+    {
+        List<bool> seen = [];
+        editor.SaveCommand.CanExecuteChanged += (_, _) => seen.Add(editor.SaveCommand.CanExecute(null));
+        return seen;
+    }
+
+    // An import of L1 keeping its id, under a new name; right after the replace answer the open copy is renamed, so the
+    // import keeps it open with the replaced warning.
+    private void ImportOverL1ThenEdit(ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor)
+    {
+        _fx.Prompts.ImportChoice = ImportIdChoice.KeepId;
+        _fx.Prompts.ImportFiles = [_fx.WriteImportFile("L1.json", ScenarioEditorFixture.ScenarioJson("L1", "Lima Imported"))];
+        Func<string, string, Task<bool>> replaceGuard = browser.ReplaceGuard;
+        browser.ReplaceGuard = async (artcc, id) =>
+        {
+            bool replace = await replaceGuard(artcc, id);
+            Rename(editor, "Lima Two");
+            return replace;
+        };
+    }
 }

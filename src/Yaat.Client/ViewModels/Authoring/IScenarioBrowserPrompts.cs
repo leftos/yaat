@@ -51,6 +51,12 @@ public interface IScenarioBrowserPrompts
     /// <returns>Save them, discard them, or keep the scenario open with them and stop.</returns>
     Task<UnsavedChangesChoice> AskUnsavedChangesAsync(string scenarioName, UnsavedChangesContext context);
 
+    /// <summary>Asks what to do with a save whose scenario file, or its sidecar, changed on disk since it was opened.</summary>
+    /// <param name="scenarioName">The open scenario's name.</param>
+    /// <param name="files">Which of the two files changed.</param>
+    /// <returns>Write over the change, drop the edits and open the files as they are now, or write nothing.</returns>
+    Task<ChangedOnDiskChoice> AskChangedOnDiskAsync(string scenarioName, ChangedOnDiskFiles files) => Task.FromResult(ChangedOnDiskChoice.Cancel);
+
     /// <summary>Asks whether an import may replace the working copy open with unsaved edits, losing them.</summary>
     /// <param name="scenarioName">The open scenario's name.</param>
     /// <returns>True to replace it; false to skip that file of the import.</returns>
@@ -118,6 +124,33 @@ public enum UnsavedChangesContext
 
     /// <summary>Merging server changes into the scenario: mine is read from its saved file.</summary>
     Merge,
+}
+
+/// <summary>The answer to <see cref="IScenarioBrowserPrompts.AskChangedOnDiskAsync"/>.</summary>
+public enum ChangedOnDiskChoice
+{
+    /// <summary>Write the session's text over the change on disk.</summary>
+    Overwrite,
+
+    /// <summary>Drop the edits and open both files as they are now.</summary>
+    Reload,
+
+    /// <summary>Write nothing; the scenario stays open with its edits.</summary>
+    Cancel,
+}
+
+/// <summary>Which of a scenario's two files <see cref="IScenarioBrowserPrompts.AskChangedOnDiskAsync"/> found changed.</summary>
+[Flags]
+public enum ChangedOnDiskFiles
+{
+    /// <summary>No file changed.</summary>
+    None = 0,
+
+    /// <summary>The scenario file: the working copy.</summary>
+    ScenarioFile = 1,
+
+    /// <summary>The scenario sidecar in the YAAT source checkout.</summary>
+    Sidecar = 2,
 }
 
 /// <summary>The answer to <see cref="IScenarioBrowserPrompts.AskUnexportedChangesAsync"/>.</summary>

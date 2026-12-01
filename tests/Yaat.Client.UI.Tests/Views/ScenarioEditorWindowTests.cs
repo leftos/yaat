@@ -2679,6 +2679,33 @@ public class ScenarioEditorWindowTests
         throw new FileNotFoundException($"{name} is not in tests/Yaat.Sim.Tests/TestData above {AppContext.BaseDirectory}");
     }
 
+    // The changed-on-disk box names the files that changed, then says what each answer does, and offers Overwrite, Reload
+    // from disk and Cancel in that order, Cancel being the default and the Escape answer. The parameters are checked
+    // without opening the box: a newline in a box's message spins the headless test host.
+    [Theory]
+    [InlineData(ChangedOnDiskFiles.ScenarioFile, "The scenario file for \"Lima\" changed on disk since it was opened.")]
+    [InlineData(ChangedOnDiskFiles.Sidecar, "The scenario sidecar for \"Lima\" changed on disk since it was opened.")]
+    [InlineData(
+        ChangedOnDiskFiles.ScenarioFile | ChangedOnDiskFiles.Sidecar,
+        "The scenario file and its sidecar for \"Lima\" changed on disk since they were opened."
+    )]
+    public void ChangedOnDiskBox_NamesTheFiles_AndOffersThreeButtonsInOrder_CancelOnEscape(ChangedOnDiskFiles files, string firstLine)
+    {
+        MsBox.Avalonia.Dto.MessageBoxCustomParams box = ScenarioBrowserPrompts.ChangedOnDiskParams("Lima", files);
+
+        Assert.Equal("Changed on disk", box.ContentTitle);
+        Assert.Equal(
+            firstLine
+                + "\n\nOverwrite replaces the change on disk with your edits. Reload from disk drops your edits and opens the files as they are now.",
+            box.ContentMessage
+        );
+        Assert.Equal(["Overwrite", "Reload from disk", "Cancel"], box.ButtonDefinitions!.Select(d => d.Name));
+        Assert.All(box.ButtonDefinitions!.Take(2), d => Assert.False(d.IsDefault || d.IsCancel));
+        MsBox.Avalonia.Models.ButtonDefinition cancel = box.ButtonDefinitions!.Last();
+        Assert.True(cancel.IsDefault);
+        Assert.True(cancel.IsCancel);
+    }
+
     private sealed class StubAccess(string[] artccs) : IArtccAccessSource
     {
         public Task<IReadOnlyList<string>> GetEditableArtccsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(artccs);

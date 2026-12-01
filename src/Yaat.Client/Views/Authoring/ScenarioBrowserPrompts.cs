@@ -18,6 +18,7 @@ namespace Yaat.Client.Views.Authoring;
 /// <item>the file pickers for Import, Compare, Save copy and the exports;</item>
 /// <item>the import id-conflict dialog, the Compare picker and the merge window;</item>
 /// <item>a Yes/No/Cancel box before unsaved edits are left, exported or merged;</item>
+/// <item>an Overwrite/Reload from disk/Cancel box before a save writes over a file changed on disk;</item>
 /// <item>a Replace/Cancel box before an import replaces the copy open with unsaved edits;</item>
 /// <item>before the window closes or the ARTCC switches, an unexported-changes box, or one combined box when the open copy
 /// also has unsaved edits.</item>
@@ -30,7 +31,12 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
 {
     private const string RemoveButton = "Remove";
     private const string ReplaceButton = "Replace";
+    private const string OverwriteButton = "Overwrite";
+    private const string ReloadOnDiskButton = "Reload from disk";
     private const string CancelButton = "Cancel";
+    private const string ChangedOnDiskTitle = "Changed on disk";
+    private const string ChangedOnDiskAdvice =
+        "Overwrite replaces the change on disk with your edits. Reload from disk drops your edits and opens the files as they are now.";
     private const string ExportAllButton = "Export all";
     private const string SaveAndExportAllButton = "Save and export all";
     private const string UnexportedMessage = "These scenarios have changes you have not exported:";
@@ -104,6 +110,18 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
             ButtonResult.No => UnsavedChangesChoice.Discard,
             _ => UnsavedChangesChoice.Cancel,
         };
+    }
+
+    /// <inheritdoc/>
+    public async Task<ChangedOnDiskChoice> AskChangedOnDiskAsync(string scenarioName, ChangedOnDiskFiles files)
+    {
+        string answer = await MessageBoxPresenter.ShowCustomAsync(owner, ChangedOnDiskParams(scenarioName, files));
+        if (answer == OverwriteButton)
+        {
+            return ChangedOnDiskChoice.Overwrite;
+        }
+
+        return (answer == ReloadOnDiskButton) ? ChangedOnDiskChoice.Reload : ChangedOnDiskChoice.Cancel;
     }
 
     /// <inheritdoc/>
@@ -243,10 +261,30 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
 
     private static string UnexportedBody(IReadOnlyList<string> names) => UnexportedMessage + "\n\n" + string.Join("\n", names);
 
-    // A box with the given buttons in order and then Cancel, the default and the Esc answer; the pressed button's label.
-    private Task<string> ShowChoicesAsync(string title, string message, IReadOnlyList<string> buttons)
+    // The first line names the files that changed; the second what each answer does.
+    private static string ChangedOnDiskQuestion(string scenarioName, ChangedOnDiskFiles files)
     {
-        var parameters = new MessageBoxCustomParams
+        string changed = files switch
+        {
+            ChangedOnDiskFiles.ScenarioFile => $"The scenario file for \"{scenarioName}\" changed on disk since it was opened.",
+            ChangedOnDiskFiles.Sidecar => $"The scenario sidecar for \"{scenarioName}\" changed on disk since it was opened.",
+            _ => $"The scenario file and its sidecar for \"{scenarioName}\" changed on disk since they were opened.",
+        };
+        return changed + "\n\n" + ChangedOnDiskAdvice;
+    }
+
+    // The changed-on-disk box's title, text and buttons: Overwrite, Reload from disk, then Cancel, the default and the Esc
+    // answer.
+    internal static MessageBoxCustomParams ChangedOnDiskParams(string scenarioName, ChangedOnDiskFiles files) =>
+        ChoicesParams(ChangedOnDiskTitle, ChangedOnDiskQuestion(scenarioName, files), [OverwriteButton, ReloadOnDiskButton]);
+
+    // A box with the given buttons in order and then Cancel, the default and the Esc answer; the pressed button's label.
+    private Task<string> ShowChoicesAsync(string title, string message, IReadOnlyList<string> buttons) =>
+        MessageBoxPresenter.ShowCustomAsync(owner, ChoicesParams(title, message, buttons));
+
+    // The parameters of a box with the given buttons in order and then Cancel, the default and the Esc answer.
+    private static MessageBoxCustomParams ChoicesParams(string title, string message, IReadOnlyList<string> buttons) =>
+        new()
         {
             ContentTitle = title,
             ContentMessage = message,
@@ -262,6 +300,4 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
             ],
             WindowStartupLocation = WindowStartupLocation.CenterScreen,
         };
-        return MessageBoxPresenter.ShowCustomAsync(owner, parameters);
-    }
 }

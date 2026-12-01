@@ -423,4 +423,96 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
         Assert.Contains("needs the scenario's ARTCC and id", read.OffNote, StringComparison.Ordinal);
         Assert.Same(Json, read.Text);
     }
+
+    [Fact]
+    public void Save_CopyChangedAfterTheChecks_RefusesWithTheStampNow_AndAdoptingWrites()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+        string copyPath = store.GetWorkingCopyPath(Zoa, Id);
+        string outside = Plain.Replace("Sidecar session", "Changed elsewhere", StringComparison.Ordinal);
+        session.BeforeCopyWrite = () => File.WriteAllText(copyPath, outside);
+
+        ScenarioSaveResult refused = session.Save();
+
+        Assert.Equal(ScenarioSaveOutcome.ChangedOnDisk, refused.Outcome);
+        Assert.Equal(ScenarioSaveFile.WorkingCopy, refused.ChangedFile);
+        Assert.Equal($"{copyPath} changed on disk since it was opened; nothing was saved", refused.Reason);
+        Assert.True(refused.Changes?.CopyChanged);
+        Assert.Equal(ScenarioFileStamp.Of(outside), refused.Changes?.CopyStamp);
+        Assert.False(refused.Changes?.SidecarChanged);
+        Assert.True(session.IsDirty);
+        session.BeforeCopyWrite = null;
+        session.AdoptChanges(refused.Changes!);
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+        Assert.False(session.IsDirty);
+        Assert.Equal("Renamed", CopyJson(store)["name"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Save_CopyRefusedAfterTheSidecarWasWritten_SaysSo_AndAdoptingFinishesTheMove()
+    {
+        LocalScenarioStore store = NewStore(WithParts);
+        WriteSidecar(RoomOnly);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+        string copyPath = store.GetWorkingCopyPath(Zoa, Id);
+        string outside = WithParts.Replace("Sidecar session", "Changed elsewhere", StringComparison.Ordinal);
+        session.BeforeCopyWrite = () => File.WriteAllText(copyPath, outside);
+
+        ScenarioSaveResult refused = session.Save();
+
+        Assert.Equal(ScenarioSaveOutcome.ChangedOnDisk, refused.Outcome);
+        Assert.Equal(ScenarioSaveFile.WorkingCopy, refused.ChangedFile);
+        Assert.Equal($"{copyPath} changed on disk since it was opened; the sidecar was saved, the scenario file was not", refused.Reason);
+        Assert.True(refused.Changes?.CopyChanged);
+        Assert.Equal(ScenarioFileStamp.Of(outside), refused.Changes?.CopyStamp);
+        Assert.False(refused.Changes?.SidecarChanged);
+        Assert.True(session.IsDirty);
+        Assert.True(Parse(File.ReadAllText(SidecarPath))["liveSession"]!.GetValue<bool>());
+        session.BeforeCopyWrite = null;
+        session.AdoptChanges(refused.Changes!);
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+        Assert.False(session.IsDirty);
+        Assert.False(CopyJson(store).ContainsKey("liveSession"));
+    }
+
+    [Fact]
+    public void AdoptChanges_WritesOverTheChangeOnDisk()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+        File.WriteAllText(store.GetWorkingCopyPath(Zoa, Id), Plain.Replace("Sidecar session", "Changed elsewhere", StringComparison.Ordinal));
+
+        ScenarioSaveResult refused = session.Save();
+        Assert.Equal(ScenarioSaveOutcome.ChangedOnDisk, refused.Outcome);
+        session.AdoptChanges(refused.Changes!);
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+        Assert.False(session.IsDirty);
+        Assert.Equal("Renamed", CopyJson(store)["name"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void AdoptChanges_AFurtherChangeIsStillRefused()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+        string copyPath = store.GetWorkingCopyPath(Zoa, Id);
+        File.WriteAllText(copyPath, Plain.Replace("Sidecar session", "Changed elsewhere", StringComparison.Ordinal));
+        ScenarioSaveResult refused = session.Save();
+        session.AdoptChanges(refused.Changes!);
+        File.WriteAllText(copyPath, WithParts.Replace("Sidecar session", "Changed again", StringComparison.Ordinal));
+
+        ScenarioSaveResult again = session.Save();
+
+        Assert.Equal(ScenarioSaveOutcome.ChangedOnDisk, again.Outcome);
+        Assert.Equal(ScenarioSaveFile.WorkingCopy, again.ChangedFile);
+        Assert.True(session.IsDirty);
+    }
 }

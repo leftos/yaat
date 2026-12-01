@@ -10,7 +10,9 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// thread, writes it on the pool and marks it saved back on the UI thread. One save runs at a time: a second save of the
 /// same copy waits for the one in flight and answers its outcome, and every leave question waits for it first. Every save
 /// funnels through one check: none starts while an import or merge is marked over its copy, and a copy an import
-/// replaced under unsaved edits asks before it is written over, once per replace for every save waiting together.
+/// replaced under unsaved edits asks before it is written over, once per replace for every save waiting together. A
+/// write refused for either file changed on disk asks once, for every save waiting together: Overwrite takes the stamps
+/// the files have now and writes again, Reload from disk reopens both files, and Cancel keeps the refusal's message.
 /// </summary>
 public sealed partial class ScenarioEditorViewModel
 {
@@ -314,8 +316,91 @@ public sealed partial class ScenarioEditorViewModel
         _pendingReplaces.Find(p => p.Covers(session.ArtccId, session.ScenarioId))?.Done.Task ?? Task.CompletedTask;
 
     // Never faults: the write's outcome, or the failure the UI step rethrows, ends the save's completion. A failure that
-    // kept the UI step from running (the post threw) also clears the save in flight, so no leave waits on it again.
+    // kept the UI step from running (the post threw) also clears the save in flight, so no leave waits on it again. The
+    // save stays in flight while a changed-on-disk question is up, so its waiters share the answer.
     private async Task WriteThenCompleteAsync(SaveInFlight saving, ScenarioSaveTicket ticket)
+    {
+        bool written;
+        try
+        {
+            written = await SaveUntilSettledAsync(saving, ticket);
+        }
+        catch (Exception ex)
+        {
+            EndSave(saving);
+            saving.Fail(ex);
+            return;
+        }
+
+        EndSave(saving);
+        saving.Finish(written);
+    }
+
+    // Clears the save in flight once it has ended, however it ended, then tells the view on the UI thread, so CanSave and
+    // IsSaving read it ended on every route: the Save command, Close, the browser's leave Save and the Export/Merge
+    // settle. A post that fails (the failure that ended the save may be one) is logged, so the save still completes.
+    private void EndSave(SaveInFlight saving)
+    {
+        if (ReferenceEquals(_saving, saving))
+        {
+            _saving = null;
+        }
+
+        try
+        {
+            _services.Post(() =>
+            {
+                if (!_disposed)
+                {
+                    NotifyState();
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            LogFailure(ex, "showing the end of a save");
+        }
+    }
+
+    // The write, and the question a write refused for a file changed on disk asks: Overwrite takes the stamps the files
+    // have now and writes again, Reload from disk reopens both files and writes nothing, Cancel keeps the refusal's
+    // message. A second change between the answer and the re-run asks again, so only an answer that stops, or a written
+    // save, ends the loop.
+    private async Task<bool> SaveUntilSettledAsync(SaveInFlight saving, ScenarioSaveTicket ticket)
+    {
+        bool written = await WriteOnceAsync(saving, ticket);
+        while (!written && (saving.Refused is { } refused))
+        {
+            saving.Refused = null;
+            ScenarioEditSession session = saving.Session;
+            ChangedOnDiskChoice choice = await AskChangedOnDiskAsync(session, refused);
+            if (choice != ChangedOnDiskChoice.Overwrite)
+            {
+                if ((choice == ChangedOnDiskChoice.Reload) && ReferenceEquals(Session, session))
+                {
+                    await ReloadAsync(session.ArtccId, session.ScenarioId);
+                }
+
+                return false;
+            }
+
+            if (OverwriteOnDisk(session, refused) is not { } again)
+            {
+                return false;
+            }
+
+            ticket = again;
+            SaveMessage = SavingText;
+            NotifyState();
+            written = await WriteOnceAsync(saving, ticket);
+        }
+
+        return written;
+    }
+
+    // One write of the ticket and its completion on the UI thread; the write's failure is handed to the completion, which
+    // rethrows what was not a save failure.
+    private async Task<bool> WriteOnceAsync(SaveInFlight saving, ScenarioSaveTicket ticket)
     {
         Action<ScenarioEditSession, ScenarioSaveTicket> write = WriteSession;
         Exception? failure = null;
@@ -328,30 +413,53 @@ public sealed partial class ScenarioEditorViewModel
             failure = ex;
         }
 
+        return await OnUiAsync(() => CompleteSaveOnUi(saving, ticket, failure));
+    }
+
+    // The Overwrite answer: the session takes the stamps the refused files have now, and the save prepares again over
+    // them; null when its session is no longer open or nothing is left to write (its message set).
+    private ScenarioSaveTicket? OverwriteOnDisk(ScenarioEditSession session, ScenarioSaveResult refused)
+    {
+        if (!ReferenceEquals(Session, session) || _disposed || (refused.Changes is not { } changes))
+        {
+            return null;
+        }
+
+        session.AdoptChanges(changes);
+        ScenarioSavePreparation prepared = session.PrepareSave();
+        if (!prepared.HasTicket)
+        {
+            SaveMessage = prepared.Skipped.Reason;
+            NotifyState();
+            return null;
+        }
+
+        return prepared.Ticket;
+    }
+
+    // The changed-on-disk question; a failed prompt is Cancel, which keeps the refusal's message.
+    private async Task<ChangedOnDiskChoice> AskChangedOnDiskAsync(ScenarioEditSession session, ScenarioSaveResult refused)
+    {
         try
         {
-            saving.Finish(await OnUiAsync(() => CompleteSaveOnUi(saving, ticket, failure)));
+            return await _services.Prompts.AskChangedOnDiskAsync(DisplayName(session), ChangedFiles(refused.Changes));
         }
         catch (Exception ex)
         {
-            if (ReferenceEquals(_saving, saving))
-            {
-                _saving = null;
-            }
-
-            saving.Fail(ex);
+            LogFailure(ex, "asking about a file changed on disk");
+            return ChangedOnDiskChoice.Cancel;
         }
     }
+
+    // Which files the refusal found changed, for the question's text.
+    private static ChangedOnDiskFiles ChangedFiles(ScenarioChangedOnDisk? changes) =>
+        (changes is { CopyChanged: true } ? ChangedOnDiskFiles.ScenarioFile : ChangedOnDiskFiles.None)
+        | (changes is { SidecarChanged: true } ? ChangedOnDiskFiles.Sidecar : ChangedOnDiskFiles.None);
 
     // On the UI thread once the write ended. A session no longer open gets nothing applied. An import that replaced the
     // file while it was written keeps the session dirty with the replaced warning, so its next Save asks first.
     private bool CompleteSaveOnUi(SaveInFlight saving, ScenarioSaveTicket ticket, Exception? failure)
     {
-        if (ReferenceEquals(_saving, saving))
-        {
-            _saving = null;
-        }
-
         ScenarioEditSession session = saving.Session;
         if (_disposed || !ReferenceEquals(Session, session))
         {
@@ -365,6 +473,7 @@ public sealed partial class ScenarioEditorViewModel
 
         if (ticket.Result is { Outcome: not ScenarioSaveOutcome.Saved } refused)
         {
+            saving.Refused = (refused.Outcome == ScenarioSaveOutcome.ChangedOnDisk) ? refused : null;
             return RefuseSave(session, ticket, refused);
         }
 
@@ -501,6 +610,9 @@ public sealed partial class ScenarioEditorViewModel
         public ScenarioEditSession Session { get; } = session;
 
         public int Replaces { get; } = replaces;
+
+        // The refusal of a file changed on disk, until the question about it is asked; null otherwise.
+        public ScenarioSaveResult? Refused { get; set; }
 
         public Task<bool> Completion => _done.Task;
 

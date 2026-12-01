@@ -355,6 +355,18 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
         return Task.FromResult(Answers.Count > 0 ? Answers.Dequeue() : UnsavedChangesChoice.Cancel);
     }
 
+    /// <summary>Gets the answers to the changed-on-disk question, in order; Cancel once it is empty.</summary>
+    public Queue<ChangedOnDiskChoice> ChangedAnswers { get; } = new();
+
+    /// <summary>Gets which files each changed-on-disk question found.</summary>
+    public List<ChangedOnDiskFiles> ChangedAsks { get; } = [];
+
+    public Task<ChangedOnDiskChoice> AskChangedOnDiskAsync(string scenarioName, ChangedOnDiskFiles files)
+    {
+        ChangedAsks.Add(files);
+        return Task.FromResult(ChangedAnswers.Count > 0 ? ChangedAnswers.Dequeue() : ChangedOnDiskChoice.Cancel);
+    }
+
     public Task<bool> ConfirmDeleteAsync(ScenarioBrowserRowViewModel row) => Task.FromResult(ConfirmDelete);
 
     /// <summary>Gets or sets the answer to the remove-several-aircraft question.</summary>
