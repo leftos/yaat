@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels.Authoring;
+using Yaat.Sim.Authoring;
 
 namespace Yaat.Client.Views.Authoring;
 
@@ -87,6 +88,36 @@ public partial class ScenarioAircraftView : UserControl
             },
             DispatcherPriority.Loaded
         );
+
+    /// <summary>
+    /// Focuses a YAAT-only field of the detail panel, as a link of the status bar's YAAT-only list asks, once the tab that
+    /// shows it is laid out: the taxi time or RPO note box. Any other field does nothing.
+    /// </summary>
+    /// <param name="field">
+    /// The field: <see cref="WorkingCopyExporter.AircraftTaxiSecondsKey"/> or <see cref="WorkingCopyExporter.AircraftRpoNoteKey"/>.
+    /// </param>
+    public void FocusField(string? field)
+    {
+        Control? box = field switch
+        {
+            WorkingCopyExporter.AircraftTaxiSecondsKey => TaxiTimeBox,
+            WorkingCopyExporter.AircraftRpoNoteKey => RpoNoteBox,
+            _ => null,
+        };
+        if (box is null)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                box.BringIntoView();
+                box.Focus();
+            },
+            DispatcherPriority.Loaded
+        );
+    }
 
     /// <summary>Raised when the detail panel's Apply Route… button is clicked, for the window to open Apply Route on the shown aircraft.</summary>
     public event EventHandler? ApplyRouteRequested;

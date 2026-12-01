@@ -229,6 +229,65 @@ public sealed class ScenarioGeneralViewModelTests : IDisposable
         Assert.Equal("Lima Two", _fx.CopyJsonString("L1", "name"));
     }
 
+    private const string IfrGenerator = "{\"id\": \"G1\", \"runway\": \"28L\", \"intervalTime\": 180}";
+
+    private const string VfrGenerator =
+        "{\"id\": \"V1\", \"bearingFrom\": 0, \"bearingTo\": 90, \"initialDistance\": 10, \"maxDistance\": 20, "
+        + "\"altitudeMin\": 2000, \"altitudeMax\": 4000, \"intervalTime\": 300}";
+
+    private const string OverflightGenerator =
+        "{\"id\": \"O1\", \"fromBearingFrom\": 0, \"fromBearingTo\": 90, \"toBearingFrom\": 180, \"toBearingTo\": 270, "
+        + "\"initialDistance\": 10, \"maxDistance\": 20, \"altitudeMin\": 5000, \"altitudeMax\": 9000, \"intervalTime\": 300}";
+
+    [Fact]
+    public async Task GeneratorsHeader_ArrivalOnly_CountsAndSummarizesIt()
+    {
+        (_, ScenarioGeneralViewModel general) = await Open("Lima", $"\"aircraftGenerators\": [{IfrGenerator}]");
+
+        Assert.Equal(1, general.GeneratorsCount);
+        Assert.Equal("Arrival 28L, every 3:00", general.GeneratorsSummary);
+    }
+
+    [Fact]
+    public async Task GeneratorsHeader_VfrOnly_CountsAndSummarizesIt()
+    {
+        (_, ScenarioGeneralViewModel general) = await Open("Lima", $"\"vfrArrivalGenerators\": [{VfrGenerator}]");
+
+        Assert.Equal(1, general.GeneratorsCount);
+        Assert.Equal("VFR arrival, every 5:00", general.GeneratorsSummary);
+    }
+
+    [Fact]
+    public async Task GeneratorsHeader_OverflightOnly_CountsAndSummarizesIt()
+    {
+        (_, ScenarioGeneralViewModel general) = await Open("Lima", $"\"overflightGenerators\": [{OverflightGenerator}]");
+
+        Assert.Equal(1, general.GeneratorsCount);
+        Assert.Equal("Overflight, every 5:00", general.GeneratorsSummary);
+    }
+
+    [Fact]
+    public async Task GeneratorsHeader_AllThreeKinds_CountsAllAndSummarizesArrivalsFirst()
+    {
+        (_, ScenarioGeneralViewModel general) = await Open(
+            "Lima",
+            $"\"aircraftGenerators\": [{IfrGenerator}], \"vfrArrivalGenerators\": [{VfrGenerator}], "
+                + $"\"overflightGenerators\": [{OverflightGenerator}]"
+        );
+
+        Assert.Equal(3, general.GeneratorsCount);
+        Assert.Equal("Arrival 28L, every 3:00 · VFR arrival, every 5:00 · Overflight, every 5:00", general.GeneratorsSummary);
+    }
+
+    [Fact]
+    public async Task GeneratorsHeader_NoGenerators_CountsZeroAndSaysNone()
+    {
+        (_, ScenarioGeneralViewModel general) = await Open("Lima");
+
+        Assert.Equal(0, general.GeneratorsCount);
+        Assert.Equal("None", general.GeneratorsSummary);
+    }
+
     // Working copy L1 with the name and extra members, its session, and a General tab whose pickers have loaded.
     private async Task<(ScenarioEditSession Session, ScenarioGeneralViewModel General)> Open(string name, string extra = "")
     {

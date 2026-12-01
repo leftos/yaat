@@ -12,8 +12,8 @@ public sealed partial class ScenarioGeneralViewModel
         nameof(SettingsSummary),
         nameof(AtcSummary),
         nameof(TriggersSummary),
+        nameof(GeneratorsCount),
         nameof(GeneratorsSummary),
-        nameof(YaatExtensionsSummary),
         nameof(StripsSummary),
     ];
 
@@ -94,27 +94,37 @@ public sealed partial class ScenarioGeneralViewModel
     public string TriggersSummary =>
         Join((_session.Document.Scenario.InitializationTriggers ?? []).Select(t => $"{ScenarioFieldText.FormatTime(t.TimeOffset)} {t.Command}"));
 
-    /// <summary>Gets the generators section's summary: each arrival generator as "Arrival 28L, every 3:00".</summary>
-    public string GeneratorsSummary =>
-        Join(
-            (_session.Document.Scenario.AircraftGenerators ?? []).Select(g =>
-                $"Arrival {g.Runway}, every {ScenarioFieldText.FormatTime(g.IntervalTime)}"
-            )
-        );
-
-    /// <summary>Gets the YAAT extensions section's summary: each VFR arrival and overflight generator and its interval.</summary>
-    public string YaatExtensionsSummary
+    /// <summary>Gets the generators section's count: its arrival, VFR arrival and overflight generators together.</summary>
+    public int GeneratorsCount
     {
         get
         {
             Scenario scenario = _session.Document.Scenario;
+            return (scenario.AircraftGenerators?.Count ?? 0)
+                + (scenario.VfrArrivalGenerators?.Count ?? 0)
+                + (scenario.OverflightGenerators?.Count ?? 0);
+        }
+    }
+
+    /// <summary>
+    /// Gets the generators section's summary: each arrival generator as "Arrival 28L, every 3:00", then each VFR arrival
+    /// generator as "VFR arrival, every 5:00" and each overflight generator as "Overflight, every 5:00".
+    /// </summary>
+    public string GeneratorsSummary
+    {
+        get
+        {
+            Scenario scenario = _session.Document.Scenario;
+            IEnumerable<string> arrivals = (scenario.AircraftGenerators ?? []).Select(g =>
+                $"Arrival {g.Runway}, every {ScenarioFieldText.FormatTime(g.IntervalTime)}"
+            );
             IEnumerable<string> vfr = (scenario.VfrArrivalGenerators ?? []).Select(g =>
                 $"VFR arrival, every {ScenarioFieldText.FormatTime(g.IntervalTime)}"
             );
             IEnumerable<string> overflights = (scenario.OverflightGenerators ?? []).Select(g =>
                 $"Overflight, every {ScenarioFieldText.FormatTime(g.IntervalTime)}"
             );
-            return Join(vfr.Concat(overflights));
+            return Join(arrivals.Concat(vfr).Concat(overflights));
         }
     }
 

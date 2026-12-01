@@ -51,6 +51,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     private ScenarioGeneralViewModel? _general;
     private ScenarioAircraftViewModel? _aircraft;
     private ScenarioValidationViewModel? _validation;
+    private ScenarioYaatOnlyViewModel? _yaatOnly;
     private ScenarioFieldIssue? _aircraftTabIssue;
     private int _openSeq;
     private bool _disposed;
@@ -151,6 +152,15 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     }
 
     /// <summary>
+    /// Gets the status bar's YAAT-only chip of the open copy, shown whatever its checks found; null when nothing is open.
+    /// </summary>
+    public ScenarioYaatOnlyViewModel? YaatOnly
+    {
+        get => _yaatOnly;
+        private set => SetProperty(ref _yaatOnly, value);
+    }
+
+    /// <summary>
     /// Gets the live validation's run-level status (navdata not loaded, or the live checks failed), for the status bar; null for
     /// none. Scenario-level findings show in the Checks list instead.
     /// </summary>
@@ -190,6 +200,12 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
 
     /// <summary>Raised when a Checks row was clicked: the view goes to the row's field (the aircraft is already selected).</summary>
     public event EventHandler<ScenarioFindingRow>? GoToFindingRequested;
+
+    /// <summary>
+    /// Raised when a link of the YAAT-only list was clicked: the view goes to the target's field (an aircraft field's aircraft
+    /// is already selected).
+    /// </summary>
+    public event EventHandler<YaatOnlyTarget>? GoToYaatOnlyPartRequested;
 
     /// <summary>Gets a value indicating whether a working copy is open.</summary>
     public bool IsOpen => Session is not null;
@@ -501,6 +517,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         General = general;
         Aircraft = aircraft;
         Validation = validation;
+        YaatOnly = new ScenarioYaatOnlyViewModel(session, GoToYaatOnlyPart);
         validation.SetArtccConfig(general.CheckedArtccConfig);
         validation.SetPositionIds(general.CheckedPositionIds);
     }
@@ -701,6 +718,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         General?.Reload();
         Aircraft?.Reload();
         Validation?.Recompute();
+        YaatOnly?.Recompute();
     }
 
     private void OnEdited(object? sender, EventArgs e)
@@ -708,6 +726,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         _edits++;
         NotifyState();
         Validation?.Recompute();
+        YaatOnly?.Recompute();
         RefreshSatellites();
     }
 
@@ -777,19 +796,45 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
             return;
         }
 
-        if ((row.AircraftId is { } id) && (Aircraft is { } aircraft))
+        if (row.AircraftId is { } id)
         {
-            if (aircraft.Rows.FirstOrDefault(r => r.Id == id) is { } target)
-            {
-                aircraft.Selected = target;
-            }
-            else if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Scenario editor: the finding's aircraft {AircraftId} is no longer in the scenario; nothing selected", id);
-            }
+            SelectAircraft(id);
         }
 
         GoToFindingRequested?.Invoke(this, row);
+    }
+
+    // A YAAT-only link: an aircraft field selects its aircraft on the Aircraft tab; the view then goes to the field.
+    private void GoToYaatOnlyPart(ScenarioYaatOnlyRow row)
+    {
+        if (row.Target is not { } target)
+        {
+            return;
+        }
+
+        if (target.AircraftId is { } id)
+        {
+            SelectAircraft(id);
+        }
+
+        GoToYaatOnlyPartRequested?.Invoke(this, target);
+    }
+
+    private void SelectAircraft(string id)
+    {
+        if (Aircraft is not { } aircraft)
+        {
+            return;
+        }
+
+        if (aircraft.Rows.FirstOrDefault(r => r.Id == id) is { } target)
+        {
+            aircraft.Selected = target;
+        }
+        else if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("Scenario editor: the aircraft {AircraftId} is no longer in the scenario; nothing selected", id);
+        }
     }
 
     private void CloseSession()
@@ -818,6 +863,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
             validation.Dispose();
         }
 
+        YaatOnly = null;
         Validation = null;
         Aircraft = null;
         General = null;

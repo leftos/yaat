@@ -49,6 +49,7 @@
     <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
     <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml" />
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+    <StyleInclude Source="avares://Yaat.Client/Views/Authoring/YaatOnlyBadgeStyles.axaml" />
 
     <!-- Smaller default font for data-dense ATC display. FontSize is driven by
              the UiFontSize dynamic resource so the Interface font-size preference

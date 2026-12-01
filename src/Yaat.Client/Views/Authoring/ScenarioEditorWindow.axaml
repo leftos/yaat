@@ -102,6 +102,41 @@
     <Style Selector="Border.sev.i > TextBlock">
       <Setter Property="Foreground" Value="#9FB2C6" />
     </Style>
+    <!-- The YAAT-only chip: purple with the count of YAAT-only settings, or a quiet green "ATCTrainer-compatible". -->
+    <Style Selector="Button.yaatchip">
+      <Setter Property="Background" Value="#2E2440" />
+      <Setter Property="BorderBrush" Value="#6B4F8F" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="8,1" />
+      <Setter Property="Foreground" Value="#D9B8FF" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.yaatchip">
+      <Setter Property="Background" Value="#1D3324" />
+      <Setter Property="BorderBrush" Value="#356A45" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.yaatchip TextBlock">
+      <Setter Property="Foreground" Value="#8FD6A4" />
+      <Setter Property="FontSize" Value="11.5" />
+    </Style>
+    <Style Selector="Button.yaatlink">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Foreground" Value="#7FB4E8" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.yaatlink TextBlock">
+      <Setter Property="TextDecorations" Value="Underline" />
+    </Style>
     <Style Selector="Button.finding">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="#2C2C2C" />
@@ -312,78 +347,147 @@
           Value="{Binding ProgressDone}"
           IsIndeterminate="{Binding IsProgressIndeterminate}"
         />
-        <Panel
-          x:Name="ChecksStatus"
-          Grid.Column="2"
-          x:DataType="vm:ScenarioEditorViewModel"
-          Margin="10,0,0,0"
-          IsVisible="{Binding ChecksBadgeVisible}"
-        >
-          <Button x:Name="ChecksBadge" Classes="checks" IsVisible="{Binding ChecksHasFindings}" ToolTip.Tip="Live checks: click for the list">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <Border Classes="sev e">
-                <TextBlock x:Name="ChecksErrorCount" Text="{Binding ChecksErrorCount}" />
-              </Border>
-              <Border Classes="sev w">
-                <TextBlock x:Name="ChecksWarningCount" Text="{Binding ChecksWarningCount}" />
-              </Border>
-              <Border Classes="sev i">
-                <TextBlock x:Name="ChecksInfoCount" Text="{Binding ChecksInfoCount}" />
-              </Border>
-              <TextBlock Text="Checks" FontWeight="SemiBold" VerticalAlignment="Center" />
-            </StackPanel>
-            <Button.Flyout>
-              <Flyout Placement="TopEdgeAlignedRight">
-                <StackPanel Width="470">
-                  <TextBlock x:Name="ChecksHeader" Text="{Binding ChecksHeaderText}" FontWeight="SemiBold" Margin="10,6" />
-                  <Border Height="1" Background="#444444" />
-                  <ScrollViewer MaxHeight="360">
-                    <ItemsControl x:Name="ChecksList" ItemsSource="{Binding Findings}" Margin="0,0,0,4">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ScenarioFindingRow">
-                          <Button
-                            x:Name="FindingRow"
-                            Classes="finding"
-                            Command="{Binding $parent[ItemsControl].((vm:ScenarioEditorViewModel)DataContext).GoToFindingCommand}"
-                            CommandParameter="{Binding}"
-                          >
-                            <Grid ColumnDefinitions="62,*,Auto" ColumnSpacing="8">
-                              <Border Classes="sev" Classes.e="{Binding IsError}" Classes.w="{Binding IsWarning}" Classes.i="{Binding IsInfo}">
-                                <TextBlock Text="{Binding SeverityText}" />
+        <StackPanel Grid.Column="2" Orientation="Horizontal">
+          <Panel
+            x:Name="YaatOnlyStatus"
+            x:DataType="vm:ScenarioEditorViewModel"
+            Margin="10,0,0,0"
+            IsVisible="{Binding YaatOnly, Converter={x:Static ObjectConverters.IsNotNull}}"
+          >
+            <Panel x:DataType="vm:ScenarioYaatOnlyViewModel" DataContext="{Binding YaatOnly}">
+              <Button
+                x:Name="YaatOnlyChip"
+                Classes="yaatchip"
+                IsVisible="{Binding !IsCompatible}"
+                ToolTip.Tip="YAAT-only settings: click for the list"
+              >
+                <TextBlock Text="{Binding ChipText}" />
+                <Button.Flyout>
+                  <Flyout Placement="TopEdgeAlignedRight">
+                    <StackPanel Width="430">
+                      <TextBlock x:Name="YaatOnlyHeader" Text="{Binding HeaderText}" FontWeight="SemiBold" Margin="10,6" />
+                      <Border Height="1" Background="#444444" />
+                      <TextBlock
+                        Text="{x:Static vm:ScenarioYaatOnlyViewModel.HintText}"
+                        Foreground="#B0B0B0"
+                        FontSize="11"
+                        TextWrapping="Wrap"
+                        Margin="10,6,10,2"
+                      />
+                      <ScrollViewer MaxHeight="360">
+                        <ItemsControl x:Name="YaatOnlyList" ItemsSource="{Binding Rows}" Margin="0,0,0,4">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ScenarioYaatOnlyRow">
+                              <Border BorderBrush="#2C2C2C" BorderThickness="0,0,0,1" Padding="10,5">
+                                <Grid ColumnDefinitions="170,*,Auto" ColumnSpacing="8">
+                                  <TextBlock Text="{Binding Setting}" Foreground="#EEEEEE" VerticalAlignment="Center" />
+                                  <TextBlock
+                                    Grid.Column="1"
+                                    Text="{Binding Detail}"
+                                    Foreground="#B0B0B0"
+                                    TextTrimming="CharacterEllipsis"
+                                    VerticalAlignment="Center"
+                                  />
+                                  <Button
+                                    x:Name="YaatOnlyLink"
+                                    Grid.Column="2"
+                                    Classes="yaatlink"
+                                    IsVisible="{Binding HasLink}"
+                                    Command="{Binding $parent[ItemsControl].((vm:ScenarioYaatOnlyViewModel)DataContext).GoToCommand}"
+                                    CommandParameter="{Binding}"
+                                  >
+                                    <TextBlock Text="{Binding Place}" />
+                                  </Button>
+                                  <TextBlock
+                                    Grid.Column="2"
+                                    Text="{Binding Place}"
+                                    Foreground="#8A8A8A"
+                                    FontSize="11"
+                                    VerticalAlignment="Center"
+                                    IsVisible="{Binding !HasLink}"
+                                  />
+                                </Grid>
                               </Border>
-                              <TextBlock
-                                Grid.Column="1"
-                                Text="{Binding Message}"
-                                TextWrapping="Wrap"
-                                Foreground="#EEEEEE"
-                                VerticalAlignment="Center"
-                              />
-                              <TextBlock Grid.Column="2" Classes="fieldpath" Text="{Binding FieldPath}" />
-                            </Grid>
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </ScrollViewer>
-                </StackPanel>
-              </Flyout>
-            </Button.Flyout>
-          </Button>
-          <Border x:Name="ChecksNoProblems" Classes="checks" IsVisible="{Binding !ChecksHasFindings}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <Viewbox Width="12" Height="12" VerticalAlignment="Center">
-                <Path
-                  Classes="icon"
-                  Data="{x:Static local:ScenarioEditorIcons.Check}"
-                  Stroke="{x:Static local:ScenarioEditorIcons.Green}"
-                  StrokeThickness="1.8"
-                />
-              </Viewbox>
-              <TextBlock Text="Checks" FontWeight="Medium" />
-              <TextBlock Text="{x:Static vm:ScenarioEditorViewModel.NoProblemsText}" />
-            </StackPanel>
-          </Border>
-        </Panel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </ScrollViewer>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+              <Border x:Name="YaatOnlyCompatible" Classes="yaatchip" IsVisible="{Binding IsCompatible}">
+                <TextBlock Text="{x:Static vm:ScenarioYaatOnlyViewModel.CompatibleText}" />
+              </Border>
+            </Panel>
+          </Panel>
+          <Panel x:Name="ChecksStatus" x:DataType="vm:ScenarioEditorViewModel" Margin="10,0,0,0" IsVisible="{Binding ChecksBadgeVisible}">
+            <Button x:Name="ChecksBadge" Classes="checks" IsVisible="{Binding ChecksHasFindings}" ToolTip.Tip="Live checks: click for the list">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Border Classes="sev e">
+                  <TextBlock x:Name="ChecksErrorCount" Text="{Binding ChecksErrorCount}" />
+                </Border>
+                <Border Classes="sev w">
+                  <TextBlock x:Name="ChecksWarningCount" Text="{Binding ChecksWarningCount}" />
+                </Border>
+                <Border Classes="sev i">
+                  <TextBlock x:Name="ChecksInfoCount" Text="{Binding ChecksInfoCount}" />
+                </Border>
+                <TextBlock Text="Checks" FontWeight="SemiBold" VerticalAlignment="Center" />
+              </StackPanel>
+              <Button.Flyout>
+                <Flyout Placement="TopEdgeAlignedRight">
+                  <StackPanel Width="470">
+                    <TextBlock x:Name="ChecksHeader" Text="{Binding ChecksHeaderText}" FontWeight="SemiBold" Margin="10,6" />
+                    <Border Height="1" Background="#444444" />
+                    <ScrollViewer MaxHeight="360">
+                      <ItemsControl x:Name="ChecksList" ItemsSource="{Binding Findings}" Margin="0,0,0,4">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:ScenarioFindingRow">
+                            <Button
+                              x:Name="FindingRow"
+                              Classes="finding"
+                              Command="{Binding $parent[ItemsControl].((vm:ScenarioEditorViewModel)DataContext).GoToFindingCommand}"
+                              CommandParameter="{Binding}"
+                            >
+                              <Grid ColumnDefinitions="62,*,Auto" ColumnSpacing="8">
+                                <Border Classes="sev" Classes.e="{Binding IsError}" Classes.w="{Binding IsWarning}" Classes.i="{Binding IsInfo}">
+                                  <TextBlock Text="{Binding SeverityText}" />
+                                </Border>
+                                <TextBlock
+                                  Grid.Column="1"
+                                  Text="{Binding Message}"
+                                  TextWrapping="Wrap"
+                                  Foreground="#EEEEEE"
+                                  VerticalAlignment="Center"
+                                />
+                                <TextBlock Grid.Column="2" Classes="fieldpath" Text="{Binding FieldPath}" />
+                              </Grid>
+                            </Button>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </ScrollViewer>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+            <Border x:Name="ChecksNoProblems" Classes="checks" IsVisible="{Binding !ChecksHasFindings}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Viewbox Width="12" Height="12" VerticalAlignment="Center">
+                  <Path
+                    Classes="icon"
+                    Data="{x:Static local:ScenarioEditorIcons.Check}"
+                    Stroke="{x:Static local:ScenarioEditorIcons.Green}"
+                    StrokeThickness="1.8"
+                  />
+                </Viewbox>
+                <TextBlock Text="Checks" FontWeight="Medium" />
+                <TextBlock Text="{x:Static vm:ScenarioEditorViewModel.NoProblemsText}" />
+              </StackPanel>
+            </Border>
+          </Panel>
+        </StackPanel>
       </Grid>
     </Border>
     <Grid ColumnDefinitions="300,4,*">

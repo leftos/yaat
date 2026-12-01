@@ -29,6 +29,7 @@
 - The Scenario Editor's Aircraft tab duplicates or removes every selected aircraft as one undo step, asking before it removes more than one.
 - The Scenario Editor keeps timestamped backups of a working copy before a save, import, merge or delete replaces it; Settings sets how many.
 - The Scenario Editor's live checks flag a flight-strip preset step that would fail in the room, such as moving a strip the aircraft never gets.
+- The Scenario Editor badges every YAAT-only setting, and its status bar says whether the scenario stays ATCTrainer-compatible, listing what does not.
 - Tools › Airport Editor opens an airport map from the vNAS cache, a file or a folder, over its vNAS satellite image or USGS aerial tiles, and shows each feature's properties when clicked.
 - Load Scenario's ARTCC tab can download an ARTCC's scenarios for offline use, and lists the downloaded ones when the server's list is unavailable.
 - `TAXI … @B*` and `TAXIAUTO @B*` taxi an arrival to a free stand whose name starts with B and fits its type; the readback names the stand.

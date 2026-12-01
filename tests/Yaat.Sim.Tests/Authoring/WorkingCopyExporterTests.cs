@@ -109,8 +109,8 @@ public class WorkingCopyExporterTests
         Assert.False(exported.ContainsKey("yaatRpoNote"));
         Assert.Equal(300, JsonNode.Parse(full.Json!)!["aircraft"]![0]!["yaatTaxiSeconds"]!.GetValue<int>());
         YaatOnlyPart[] expected = [new("aircraftYaatField", $"{callsign} taxi time"), new("aircraftYaatField", $"{callsign} RPO note")];
-        Assert.Equal(expected, clean.Parts);
-        Assert.Equal(expected, full.Parts);
+        Assert.Equal(expected.Select(p => (p.Kind, p.Name)), clean.Parts.Select(p => (p.Kind, p.Name)));
+        Assert.Equal(expected.Select(p => (p.Kind, p.Name)), full.Parts.Select(p => (p.Kind, p.Name)));
         Assert.Equal(
             $"Dropped YAAT-only parts: {callsign} taxi time, {callsign} RPO note.",
             WorkingCopyExporter.DescribeParts(ExportKind.Clean, clean.Parts)
@@ -129,7 +129,7 @@ public class WorkingCopyExporterTests
         ExportResult clean = Written(source.ToJsonString(), ExportKind.Clean);
 
         YaatOnlyPart[] expected = [new("aircraftYaatField", "#1 taxi time"), new("aircraftYaatField", "#1 RPO note")];
-        Assert.Equal(expected, clean.Parts);
+        Assert.Equal(expected.Select(p => (p.Kind, p.Name)), clean.Parts.Select(p => (p.Kind, p.Name)));
         Assert.Equal("Dropped YAAT-only parts: #1 taxi time, #1 RPO note.", WorkingCopyExporter.DescribeParts(ExportKind.Clean, clean.Parts));
     }
 
@@ -155,11 +155,37 @@ public class WorkingCopyExporterTests
             new("liveSession", "liveSession"),
             new("generatorEnabled", GeneratorId(source, 0)),
         ];
-        Assert.Equal(expected, result.Parts);
+        Assert.Equal(expected.Select(p => (p.Kind, p.Name)), result.Parts.Select(p => (p.Kind, p.Name)));
         string warning = WorkingCopyExporter.DescribeParts(ExportKind.Full, result.Parts)!;
         Assert.StartsWith("Kept", warning, StringComparison.Ordinal);
         Assert.Contains("VFR-NORTH", warning, StringComparison.Ordinal);
         Assert.Contains("OVER-1", warning, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FindYaatOnlyParts_GivesEachPartItsTarget()
+    {
+        JsonObject source = WithYaatOnlyParts();
+        JsonNode first = source["aircraft"]![0]!;
+        string aircraftId = first["id"]!.GetValue<string>();
+        first[WorkingCopyExporter.AircraftTaxiSecondsKey] = 300;
+        first[WorkingCopyExporter.AircraftRpoNoteKey] = "Call ground on the hold short";
+        Scenario scenario = ScenarioDocument.Read(source.ToJsonString()).Scenario;
+
+        IReadOnlyList<YaatOnlyPart> parts = WorkingCopyExporter.FindYaatOnlyParts(scenario);
+
+        YaatOnlyTarget?[] expected =
+        [
+            new(ScenarioEditFields.VfrArrivalGeneratorList, 0, null, null),
+            new(ScenarioEditFields.VfrArrivalGeneratorList, 1, null, null),
+            new(ScenarioEditFields.OverflightGeneratorList, 0, null, null),
+            null,
+            new(YaatOnlyTarget.AircraftGeneratorList, 0, null, YaatOnlyTarget.EnabledField),
+            new(ScenarioEditFields.Aircraft, 0, aircraftId, WorkingCopyExporter.AircraftTaxiSecondsKey),
+            new(ScenarioEditFields.Aircraft, 0, aircraftId, WorkingCopyExporter.AircraftRpoNoteKey),
+        ];
+        Assert.Equal(expected, parts.Select(p => p.Target));
+        Assert.Equal(WorkingCopyExporter.LiveSessionKind, parts[3].Kind);
     }
 
     [Fact]
@@ -184,7 +210,7 @@ public class WorkingCopyExporterTests
         Assert.Equal(source["aircraft"]!.AsArray().Count, exported["aircraft"]!.AsArray().Count);
         Assert.Equal(source["name"]!.GetValue<string>(), exported["name"]!.GetValue<string>());
         YaatOnlyPart[] expected = [new("overflightGenerator", "OVER-1"), new("generatorEnabled", GeneratorId(source, 1))];
-        Assert.Equal(expected, result.Parts);
+        Assert.Equal(expected.Select(p => (p.Kind, p.Name)), result.Parts.Select(p => (p.Kind, p.Name)));
         string warning = WorkingCopyExporter.DescribeParts(ExportKind.Clean, result.Parts)!;
         Assert.StartsWith("Dropped", warning, StringComparison.Ordinal);
         Assert.Contains("OVER-1", warning, StringComparison.Ordinal);

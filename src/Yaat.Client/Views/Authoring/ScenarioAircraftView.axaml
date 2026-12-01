@@ -115,7 +115,10 @@
           Text="{Binding SpawnDelayError}"
           IsVisible="{Binding SpawnDelayError, Converter={x:Static ObjectConverters.IsNotNull}}"
         />
-        <TextBlock Classes="lbl" Text="Taxi time (seconds)" />
+        <StackPanel Orientation="Horizontal" Spacing="5">
+          <TextBlock x:Name="TaxiTimeLabel" Classes="lbl" Text="Taxi time (seconds)" />
+          <ContentControl Classes="yaat-only" Margin="0,6,0,2" />
+        </StackPanel>
         <TextBox x:Name="TaxiTimeBox" Text="{Binding TaxiTime}" Tag="{Binding CommitTaxiTimeCommand}" />
         <TextBlock
           Classes="err"
@@ -145,7 +148,10 @@
         <TextBlock Classes="lbl" Text="Difficulty" />
         <TextBox x:Name="DifficultyBox" Text="{Binding Difficulty}" Tag="{Binding CommitDifficultyCommand}" />
         <CheckBox x:Name="AltitudeProfileBox" Margin="0,8,0,0" Content="On altitude profile" IsChecked="{Binding OnAltitudeProfile}" />
-        <TextBlock Classes="lbl" Text="RPO note" />
+        <StackPanel Orientation="Horizontal" Spacing="5">
+          <TextBlock x:Name="RpoNoteLabel" Classes="lbl" Text="RPO note" />
+          <ContentControl Classes="yaat-only" Margin="0,6,0,2" />
+        </StackPanel>
         <TextBox
           x:Name="RpoNoteBox"
           AcceptsReturn="True"

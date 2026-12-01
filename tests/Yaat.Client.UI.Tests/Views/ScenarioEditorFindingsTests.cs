@@ -127,12 +127,12 @@ public class ScenarioEditorFindingsTests
         try
         {
             ScenarioGeneralView general = window.FindControl<ScenarioGeneralView>("GeneralView")!;
-            general.FindControl<Expander>("YaatSection")!.IsExpanded = false;
+            general.FindControl<Expander>("GeneratorsSection")!.IsExpanded = false;
             MainWindowHost.Pump();
 
             ClickRow(window, r => r.Field == ScenarioEditFields.VfrArrivalGenerator(1));
 
-            Assert.True(general.FindControl<Expander>("YaatSection")!.IsExpanded);
+            Assert.True(general.FindControl<Expander>("GeneratorsSection")!.IsExpanded);
             Control row = general.FindControl<ItemsControl>("VfrArrivalGeneratorList")!.ContainerFromIndex(1)!;
             Visual focused = Assert.IsAssignableFrom<Visual>(window.FocusManager!.GetFocusedElement());
             Assert.True(row.IsVisualAncestorOf(focused));

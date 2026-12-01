@@ -11,8 +11,8 @@ namespace Yaat.Client.Views.Authoring;
 
 /// <summary>
 /// The Scenario Editor's General tab over a <see cref="ViewModels.Authoring.ScenarioGeneralViewModel"/>: one scrolling
-/// page whose sections (Settings, ATC positions, Initialization triggers, Generators, YAAT extensions, Strip bays)
-/// collapse to a one-line summary, each list a grid of rows edited in place. A text field commits when it loses focus or
+/// page whose sections (Settings, ATC positions, Initialization triggers, Generators, Strip bays) collapse to a one-line
+/// summary, each list a grid of rows edited in place. A text field commits when it loses focus or
 /// on Enter: it names its commit command in its Tag. A picker commits through the view model's pick property, which takes
 /// only the user's selection.
 /// </summary>
@@ -56,6 +56,39 @@ public partial class ScenarioGeneralView : UserControl
         Dispatcher.UIThread.Post(() => FocusNow(target.Find), DispatcherPriority.Loaded);
     }
 
+    /// <summary>
+    /// Goes to a YAAT-only setting of this tab, as a link of the status bar's YAAT-only list asks: expands the Generators
+    /// section, then focuses a VFR arrival or overflight generator row's first input, or an arrival generator row's Enabled
+    /// box. A target of another list does nothing.
+    /// </summary>
+    /// <param name="target">The setting's target.</param>
+    public void FocusYaatOnlyPart(YaatOnlyTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.List == YaatOnlyTarget.AircraftGeneratorList)
+        {
+            int index = target.Index;
+            GeneratorsSection.IsExpanded = true;
+            Dispatcher.UIThread.Post(() => FocusNow(() => EnabledBoxOf(index)), DispatcherPriority.Loaded);
+        }
+        else if (target.List is ScenarioEditFields.VfrArrivalGeneratorList or ScenarioEditFields.OverflightGeneratorList)
+        {
+            FocusField(
+                (target.List == ScenarioEditFields.VfrArrivalGeneratorList)
+                    ? ScenarioEditFields.VfrArrivalGenerator(target.Index)
+                    : ScenarioEditFields.OverflightGenerator(target.Index)
+            );
+        }
+    }
+
+    // An arrival generator row's Enabled box; null when the row is not there.
+    private CheckBox? EnabledBoxOf(int index) =>
+        ArrivalGeneratorList
+            .ContainerFromIndex(index)
+            ?.GetVisualDescendants()
+            .OfType<CheckBox>()
+            .FirstOrDefault(c => c.Name == "GeneratorEnabledBox");
+
     private (Expander Section, Func<Control?> Find)? TargetOf(string field)
     {
         if (ScenarioEditFields.ListItemOf(field) is { } item)
@@ -81,8 +114,8 @@ public partial class ScenarioGeneralView : UserControl
         list switch
         {
             ScenarioEditFields.AtcList => (AtcSection, () => FirstInput(AtcList, index)),
-            ScenarioEditFields.VfrArrivalGeneratorList => (YaatSection, () => FirstInput(VfrArrivalGeneratorList, index)),
-            _ => (YaatSection, () => FirstInput(OverflightGeneratorList, index)),
+            ScenarioEditFields.VfrArrivalGeneratorList => (GeneratorsSection, () => FirstInput(VfrArrivalGeneratorList, index)),
+            _ => (GeneratorsSection, () => FirstInput(OverflightGeneratorList, index)),
         };
 
     // The first visible input of a list's row; null when the row is not there.

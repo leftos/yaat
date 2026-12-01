@@ -30,11 +30,20 @@ public static class WorkingCopyExporter
     /// </summary>
     public const string AircraftRpoNoteKey = "yaatRpoNote";
 
-    private const string VfrArrivalGeneratorKind = "vfrArrivalGenerator";
-    private const string OverflightGeneratorKind = "overflightGenerator";
-    private const string LiveSessionKind = "liveSession";
-    private const string GeneratorEnabledKind = "generatorEnabled";
-    private const string AircraftYaatFieldKind = "aircraftYaatField";
+    /// <summary>The <see cref="YaatOnlyPart.Kind"/> of a VFR arrival generator.</summary>
+    public const string VfrArrivalGeneratorKind = "vfrArrivalGenerator";
+
+    /// <summary>The <see cref="YaatOnlyPart.Kind"/> of an overflight generator.</summary>
+    public const string OverflightGeneratorKind = "overflightGenerator";
+
+    /// <summary>The <see cref="YaatOnlyPart.Kind"/> of the scenario's <c>liveSession</c> flag.</summary>
+    public const string LiveSessionKind = "liveSession";
+
+    /// <summary>The <see cref="YaatOnlyPart.Kind"/> of an aircraft generator's <c>enabled</c> flag.</summary>
+    public const string GeneratorEnabledKind = "generatorEnabled";
+
+    /// <summary>The <see cref="YaatOnlyPart.Kind"/> of an aircraft's taxi time or RPO note.</summary>
+    public const string AircraftYaatFieldKind = "aircraftYaatField";
 
     private static readonly ILogger Log = SimLog.CreateLogger("WorkingCopyExporter");
 
@@ -194,8 +203,26 @@ public static class WorkingCopyExporter
         }
     }
 
-    private static List<YaatOnlyPart> FindYaatOnlyParts(Scenario scenario)
+    /// <summary>
+    /// The name an aircraft goes by in a YAAT-only part: its callsign or, when the callsign is empty, "#" and its 1-based
+    /// position in the scenario's aircraft list.
+    /// </summary>
+    /// <param name="aircraft">The aircraft; null names it by its position.</param>
+    /// <param name="index">Its 0-based index into the scenario's aircraft list.</param>
+    /// <returns>The callsign, or "#" and the position ("#2").</returns>
+    public static string AircraftLabel(ScenarioAircraft? aircraft, int index) =>
+        string.IsNullOrEmpty(aircraft?.AircraftId) ? $"#{index + 1}" : aircraft.AircraftId;
+
+    /// <summary>
+    /// Finds every YAAT-only part of a scenario, in this order: each VFR arrival generator, each overflight generator,
+    /// <c>liveSession</c> when it is true, each aircraft generator whose <c>enabled</c> is set, then each aircraft's taxi time
+    /// and RPO note. Each part but <c>liveSession</c> carries the <see cref="YaatOnlyPart.Target"/> an editor goes to.
+    /// </summary>
+    /// <param name="scenario">The scenario to scan; it is only read.</param>
+    /// <returns>The parts; empty for a scenario ATCTrainer can run as it is.</returns>
+    public static IReadOnlyList<YaatOnlyPart> FindYaatOnlyParts(Scenario scenario)
     {
+        ArgumentNullException.ThrowIfNull(scenario);
         var parts = new List<YaatOnlyPart>();
         AddParts(parts, VfrArrivalGeneratorKind, scenario.VfrArrivalGenerators ?? [], _ => true);
         AddParts(parts, OverflightGeneratorKind, scenario.OverflightGenerators ?? [], _ => true);
@@ -221,20 +248,24 @@ public static class WorkingCopyExporter
                 continue;
             }
 
-            string name = string.IsNullOrEmpty(one.AircraftId) ? $"#{i + 1}" : one.AircraftId;
+            string name = AircraftLabel(one, i);
             if (extension.ContainsKey(AircraftTaxiSecondsKey))
             {
-                parts.Add(new YaatOnlyPart(AircraftYaatFieldKind, $"{name} taxi time"));
+                parts.Add(AircraftPart($"{name} taxi time", i, one.Id, AircraftTaxiSecondsKey));
             }
 
             if (extension.ContainsKey(AircraftRpoNoteKey))
             {
-                parts.Add(new YaatOnlyPart(AircraftYaatFieldKind, $"{name} RPO note"));
+                parts.Add(AircraftPart($"{name} RPO note", i, one.Id, AircraftRpoNoteKey));
             }
         }
     }
 
-    // One part per generator the filter takes, named by its id or, when the id is empty, by "#" and its 1-based position.
+    private static YaatOnlyPart AircraftPart(string name, int index, string aircraftId, string field) =>
+        new(AircraftYaatFieldKind, name) { Target = new YaatOnlyTarget(ScenarioEditFields.Aircraft, index, aircraftId, field) };
+
+    // One part per generator the filter takes, named by its id or, when the id is empty, by "#" and its 1-based position;
+    // its target is the generator's row, or that row's enabled flag.
     private static void AddParts<T>(List<YaatOnlyPart> parts, string kind, List<T> generators, Func<T, bool> include)
         where T : IGeneratorConfig
     {
@@ -243,10 +274,21 @@ public static class WorkingCopyExporter
             T generator = generators[i];
             if ((generator is not null) && include(generator))
             {
-                parts.Add(new YaatOnlyPart(kind, string.IsNullOrEmpty(generator.Id) ? $"#{i + 1}" : generator.Id));
+                parts.Add(
+                    new YaatOnlyPart(kind, string.IsNullOrEmpty(generator.Id) ? $"#{i + 1}" : generator.Id) { Target = GeneratorTarget(kind, i) }
+                );
             }
         }
     }
+
+    private static YaatOnlyTarget GeneratorTarget(string kind, int index) =>
+        kind switch
+        {
+            VfrArrivalGeneratorKind => new YaatOnlyTarget(ScenarioEditFields.VfrArrivalGeneratorList, index, null, null),
+            OverflightGeneratorKind => new YaatOnlyTarget(ScenarioEditFields.OverflightGeneratorList, index, null, null),
+            GeneratorEnabledKind => new YaatOnlyTarget(YaatOnlyTarget.AircraftGeneratorList, index, null, YaatOnlyTarget.EnabledField),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a generator part kind."),
+        };
 
     // Clears every model object's extension data, writes the document, then removes the YAAT-only keys from the JSON:
     // the presence rule still writes a key the source held, an empty array included.
@@ -414,7 +456,32 @@ public sealed record ExportIssue(ExportIssueSeverity Severity, string Message);
 /// <c>liveSession</c>; or the aircraft's callsign, or <c>#</c> and its 1-based position when the callsign is empty, then
 /// its field (<c>AAL1 taxi time</c>, <c>#2 RPO note</c>).
 /// </param>
-public sealed record YaatOnlyPart(string Kind, string Name);
+public sealed record YaatOnlyPart(string Kind, string Name)
+{
+    /// <summary>Gets where the part is edited: its list and index, or its aircraft and field; null for <c>liveSession</c>.</summary>
+    public YaatOnlyTarget? Target { get; init; }
+}
+
+/// <summary>Where a <see cref="YaatOnlyPart"/> is edited in the Scenario Editor.</summary>
+/// <param name="List">
+/// The scenario list that holds it: <see cref="ScenarioEditFields.VfrArrivalGeneratorList"/>,
+/// <see cref="ScenarioEditFields.OverflightGeneratorList"/>, <see cref="AircraftGeneratorList"/> or
+/// <see cref="ScenarioEditFields.Aircraft"/>.
+/// </param>
+/// <param name="Index">Its 0-based index into that list.</param>
+/// <param name="AircraftId">The aircraft's document id for an aircraft field; null otherwise.</param>
+/// <param name="Field">
+/// The field within the item: <see cref="EnabledField"/>, <see cref="WorkingCopyExporter.AircraftTaxiSecondsKey"/> or
+/// <see cref="WorkingCopyExporter.AircraftRpoNoteKey"/>; null when the part is the whole item.
+/// </param>
+public sealed record YaatOnlyTarget(string List, int Index, string? AircraftId, string? Field)
+{
+    /// <summary>The list an aircraft generator's <see cref="EnabledField"/> target names: the scenario's aircraft generators.</summary>
+    public const string AircraftGeneratorList = "aircraftGenerators";
+
+    /// <summary>The field of an aircraft generator's <c>enabled</c> flag.</summary>
+    public const string EnabledField = "enabled";
+}
 
 /// <summary>The outcome of <see cref="WorkingCopyExporter.Prepare"/>.</summary>
 /// <param name="Outcome">Whether the export can be written.</param>

@@ -75,7 +75,9 @@ public partial class ScenarioEditorWindow : Window
         SaveMessageText.DataContext = Editor;
         ValidationStatus.DataContext = Editor;
         ChecksStatus.DataContext = Editor;
+        YaatOnlyStatus.DataContext = Editor;
         Editor.GoToFindingRequested += OnGoToFinding;
+        Editor.GoToYaatOnlyPartRequested += OnGoToYaatOnlyPart;
         Editor.PresetRevealRequested += OnPresetRevealRequested;
         ToolsMenu.DataContext = Editor;
         DataContext = Browser;
@@ -173,6 +175,22 @@ public partial class ScenarioEditorWindow : Window
 
         GeneralTab.IsSelected = true;
         GeneralView.FocusField(row.Field);
+    }
+
+    // A link of the YAAT-only list was clicked: the list closes, and the link's tab shows its field (the editor already
+    // selected an aircraft field's aircraft).
+    private void OnGoToYaatOnlyPart(object? sender, YaatOnlyTarget target)
+    {
+        YaatOnlyChip.Flyout?.Hide();
+        if (target.AircraftId is not null)
+        {
+            AircraftTab.IsSelected = true;
+            AircraftView.FocusField(target.Field);
+            return;
+        }
+
+        GeneralTab.IsSelected = true;
+        GeneralView.FocusYaatOnlyPart(target);
     }
 
     // Ctrl+S saves, taking the text field still being typed in first.
@@ -280,6 +298,7 @@ public partial class ScenarioEditorWindow : Window
     {
         Browser.PropertyChanged -= OnBrowserPropertyChanged;
         Editor.GoToFindingRequested -= OnGoToFinding;
+        Editor.GoToYaatOnlyPartRequested -= OnGoToYaatOnlyPart;
         Editor.PresetRevealRequested -= OnPresetRevealRequested;
         UnwireSatellites();
         Editor.Dispose();

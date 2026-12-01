@@ -1,0 +1,17 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The "YAAT-only" badge beside the label of a Scenario Editor field that needs the scenario's sidecar: an empty
+       ContentControl with the class yaat-only draws it and carries its tooltip. -->
+  <Style Selector="ContentControl.yaat-only">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="ToolTip.Tip" Value="Needs the scenario's sidecar: a scenario that uses this is no longer ATCTrainer-compatible." />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="#2E2440" BorderBrush="#6B4F8F" BorderThickness="1" CornerRadius="3" Padding="4,0">
+          <TextBlock Text="YAAT-only" FontSize="9" FontWeight="Bold" Foreground="#D9B8FF" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+</Styles>
