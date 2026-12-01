@@ -1836,6 +1836,382 @@ public sealed class AirportEditorViewModelTests : IDisposable
         Assert.False(vm.HasUnwrittenSidecarChanges);
     }
 
+    // ---- YAAT-3272: corner override edits from the Fillet inspector, one undo stack with the map ----
+
+    [Fact]
+    public async Task SetCornerSuppress_RemovesTheFillet_AsOneUndoStep()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+        (AirportEditorViewModel vm, ValidationSeams seams, FilletCornerReport built) = await OpenOakOnCornerAsync(IsPinnableBuilt);
+        using IDisposable owner = vm;
+
+        vm.SetCornerSuppress(true);
+
+        Assert.True(EntryOf(vm, built).Suppress);
+        Assert.True(vm.HasUnwrittenSidecarChanges);
+        Assert.False(vm.IsDirty);
+        Assert.Equal("Undo Remove fillet", vm.UndoDescription);
+        await SettleAsync(vm, seams);
+        FilletCornerReport row = RowOf(vm.FilletReport, built);
+        Assert.Equal((FilletCornerOutcome.Skipped, FilletSkipReason.Suppressed), (row.Outcome, row.SkipReason!.Value));
+    }
+
+    [Fact]
+    public async Task SetCornerSuppress_ThenUndo_RestoresTheBaseline_AndRedoReapplies()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+        (AirportEditorViewModel vm, ValidationSeams seams, FilletCornerReport built) = await OpenOakOnCornerAsync(IsPinnableBuilt);
+        using IDisposable owner = vm;
+        CornerFilletOverrides baseline = vm.FilletBaseline;
+        vm.SetCornerSuppress(true);
+        await SettleAsync(vm, seams);
+
+        vm.UndoCommand.Execute(null);
+
+        Assert.Same(baseline, vm.FilletDraft);
+        Assert.False(vm.HasUnwrittenSidecarChanges);
+        await SettleAsync(vm, seams);
+        Assert.Equal(FilletCornerOutcome.Built, RowOf(vm.FilletReport, built).Outcome);
+        Assert.Equal("Redo Remove fillet", vm.RedoDescription);
+
+        vm.RedoCommand.Execute(null);
+
+        Assert.True(EntryOf(vm, built).Suppress);
+        Assert.Equal("Undo Remove fillet", vm.UndoDescription);
+    }
+
+    [Fact]
+    public async Task SetCornerRadius_AsksTheRadius()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+        (AirportEditorViewModel vm, ValidationSeams seams, FilletCornerReport built) = await OpenOakOnCornerAsync(IsPinnableBuilt);
+        using IDisposable owner = vm;
+
+        vm.SetCornerRadius(60);
+
+        Assert.Equal(60, EntryOf(vm, built).RadiusFt);
+        Assert.Equal("Undo Set fillet radius", vm.UndoDescription);
+        await SettleAsync(vm, seams);
+        Assert.Equal(60, RowOf(vm.FilletReport, built).RequestedRadiusFt);
+    }
+
+    [Fact]
+    public async Task SetCornerRadiusNull_OnARadiusOnlyEntry_RemovesTheEntry()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+        (AirportEditorViewModel vm, _, FilletCornerReport built) = await OpenOakOnCornerAsync(IsPinnableBuilt);
+        using IDisposable owner = vm;
+        vm.SetCornerRadius(60);
+
+        vm.SetCornerRadius(null);
+
+        Assert.DoesNotContain(vm.FilletDraft.Entries, e => e.HasSameKey(SuppressOf(built)));
+        Assert.Equal("Undo Clear fillet radius", vm.UndoDescription);
+    }
+
+    [Fact]
+    public async Task SetCornerForce_OnAForceableSkippedCorner_GivesTheMeasuredOutcome()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+        (AirportEditorViewModel vm, ValidationSeams seams, FilletCornerReport skipped) = await OpenOakOnCornerAsync(IsForceableSkip);
+        using IDisposable owner = vm;
+
+        vm.SetCornerForce(true);
+
+        Assert.True(EntryOf(vm, skipped).Force);
+        Assert.Equal("Undo Force fillet", vm.UndoDescription);
+        await SettleAsync(vm, seams);
+        FilletCornerReport row = RowOf(vm.FilletReport, skipped);
+        FilletOverrideReport applied = vm.FilletReport.Overrides[row.AppliedOverrideIndex!.Value];
+        Assert.Equal(ForcedOutcome, (row.Outcome, row.SkipReason, applied.Effect, applied.RejectedReason));
+    }
+
+    [Fact]
+    public async Task SetCornerTangents_PinsBothArms()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+        (AirportEditorViewModel vm, ValidationSeams seams, FilletCornerReport built) = await OpenOakOnCornerAsync(IsPinnableBuilt);
+        using IDisposable owner = vm;
+
+        vm.SetCornerTangents(40, 40);
+
+        CornerFilletOverride entry = EntryOf(vm, built);
+        Assert.Equal((40.0, 40.0), (entry.TangentAFt!.Value, entry.TangentBFt!.Value));
+        Assert.Equal((40.0, 40.0), (vm.CornerPinA!.Value, vm.CornerPinB!.Value));
+        Assert.Equal("Undo Pin tangent points", vm.UndoDescription);
+        await SettleAsync(vm, seams);
+        FilletCornerReport row = RowOf(vm.FilletReport, built);
+        Assert.Equal(40, row.TangentA!.DistanceFt, 0.5);
+        Assert.Equal(40, row.TangentB!.DistanceFt, 0.5);
+    }
+
+    [Fact]
+    public async Task SetCornerTangents_WithOnePin_IsRefused()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+        (AirportEditorViewModel vm, ValidationSeams seams, _) = await OpenOakOnCornerAsync(IsPinnableBuilt);
+        using IDisposable owner = vm;
+        CornerFilletOverrides before = vm.FilletDraft;
+        int gates = seams.Gates.Count;
+
+        vm.SetCornerTangents(40, null);
+
+        Assert.Same(before, vm.FilletDraft);
+        Assert.Null(vm.UndoDescription);
+        Assert.Equal(gates, seams.Gates.Count);
+    }
+
+    [Fact]
+    public async Task TheSameEditTwice_RecordsOnce()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+        (AirportEditorViewModel vm, _, _) = await OpenOakOnCornerAsync(IsPinnableBuilt);
+        using IDisposable owner = vm;
+        CornerFilletOverrides baseline = vm.FilletBaseline;
+        vm.SetCornerRadius(60);
+        CornerFilletOverrides once = vm.FilletDraft;
+
+        vm.SetCornerRadius(60);
+
+        Assert.Same(once, vm.FilletDraft);
+        vm.UndoCommand.Execute(null);
+        Assert.Same(baseline, vm.FilletDraft);
+        Assert.Null(vm.UndoDescription);
+    }
+
+    [Fact]
+    public async Task DocumentEditThenFilletEdit_UndoesTheFilletEditFirst()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+        (AirportEditorViewModel vm, _, _) = await OpenOakOnCornerAsync(IsPinnableBuilt);
+        using IDisposable owner = vm;
+        AirportMapDocument opened = vm.Document!;
+        CornerFilletOverrides baseline = vm.FilletDraft;
+        vm.AddFeature("parking", Point);
+        AirportMapDocument edited = vm.Document!;
+        vm.SetCornerRadius(60);
+
+        vm.UndoCommand.Execute(null);
+
+        Assert.Same(baseline, vm.FilletDraft);
+        Assert.Same(edited, vm.Document);
+
+        vm.UndoCommand.Execute(null);
+
+        Assert.Same(opened, vm.Document);
+        Assert.Same(baseline, vm.FilletDraft);
+        Assert.False(vm.IsDirty);
+    }
+
+    [Fact]
+    public async Task FilletEditThenDocumentEdit_UndoOnce_KeepsTheDraft()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+        (AirportEditorViewModel vm, _, _) = await OpenOakOnCornerAsync(IsPinnableBuilt);
+        using IDisposable owner = vm;
+        AirportMapDocument opened = vm.Document!;
+        vm.SetCornerRadius(60);
+        CornerFilletOverrides edited = vm.FilletDraft;
+        vm.AddFeature("parking", Point);
+
+        vm.UndoCommand.Execute(null);
+
+        Assert.Same(opened, vm.Document);
+        Assert.Same(edited, vm.FilletDraft);
+        Assert.Equal("Undo Set fillet radius", vm.UndoDescription);
+    }
+
+    [Fact]
+    public async Task ResetCorner_RemovesTheEntry_AsOneStep()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+        (AirportEditorViewModel vm, _, FilletCornerReport built) = await OpenOakOnCornerAsync(IsPinnableBuilt);
+        using IDisposable owner = vm;
+        vm.SetCornerRadius(60);
+        vm.SetCornerTangents(40, 40);
+        CornerFilletOverrides pinned = vm.FilletDraft;
+        Assert.True(vm.CanResetCorner);
+
+        vm.ResetCornerCommand.Execute(null);
+
+        Assert.DoesNotContain(vm.FilletDraft.Entries, e => e.HasSameKey(SuppressOf(built)));
+        Assert.False(vm.CanResetCorner);
+        Assert.Equal("Undo Reset corner", vm.UndoDescription);
+        vm.UndoCommand.Execute(null);
+        Assert.Same(pinned, vm.FilletDraft);
+    }
+
+    [Fact]
+    public async Task OpeningAnotherMap_ClearsUndo_AndTakesTheNewBaseline()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+        (AirportEditorViewModel vm, _, _) = await OpenOakOnCornerAsync(IsPinnableBuilt);
+        using IDisposable owner = vm;
+        vm.SetCornerRadius(60);
+
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak2.geojson", AirportEditorTestFolder.OakText));
+
+        Assert.Null(vm.UndoDescription);
+        Assert.False(vm.UndoCommand.CanExecute(null));
+        Assert.Same(vm.FilletBaseline, vm.FilletDraft);
+    }
+
+    [Fact]
+    public async Task UndoAfterWriteSidecar_ShowsTheEditUnwrittenAgain()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+        string checkout = FilletCheckout("");
+        (AirportEditorViewModel vm, _, _) = await OpenOakOnCornerAsync(IsPinnableBuilt, checkout);
+        using IDisposable owner = vm;
+        vm.SetCornerSuppress(true);
+        Assert.True(vm.WriteSidecarNow());
+        Assert.False(vm.HasUnwrittenSidecarChanges);
+
+        vm.UndoCommand.Execute(null);
+
+        Assert.True(vm.HasUnwrittenSidecarChanges);
+    }
+
+    [Fact]
+    public async Task UndoAndRedo_EachStartOneValidationRun()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+        (AirportEditorViewModel vm, ValidationSeams seams, _) = await OpenOakOnCornerAsync(IsPinnableBuilt);
+        using IDisposable owner = vm;
+        vm.SetCornerRadius(60);
+        int gates = seams.Gates.Count;
+
+        vm.UndoCommand.Execute(null);
+
+        Assert.Equal(gates + 1, seams.Gates.Count);
+
+        vm.RedoCommand.Execute(null);
+
+        Assert.Equal(gates + 2, seams.Gates.Count);
+    }
+
+    [Fact]
+    public async Task UndoOfTheMapAndTheDraft_RestoresBoth_WithOneRun()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+        (AirportEditorViewModel vm, ValidationSeams seams, FilletCornerReport built) = await OpenOakOnCornerAsync(IsPinnableBuilt);
+        using IDisposable owner = vm;
+        AirportMapDocument opened = vm.Document!;
+        CornerFilletOverrides baseline = vm.FilletDraft;
+        vm.AddFeature("parking", Point);
+        vm.ReplaceFilletDraft(new CornerFilletOverrides([SuppressOf(built)]));
+        int gates = seams.Gates.Count;
+
+        vm.UndoCommand.Execute(null);
+
+        Assert.Same(opened, vm.Document);
+        Assert.Same(baseline, vm.FilletDraft);
+        Assert.Equal(gates + 1, seams.Gates.Count);
+    }
+
+    [Fact]
+    public async Task AnAppliedSidecarEntryWithRoundedBearings_IsTheCornersEntry()
+    {
+        FilletCornerReport built;
+        using (IDisposable plain = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!))
+        {
+            (AirportEditorViewModel probe, _, built) = await OpenOakOnCornerAsync(IsPinnableBuilt);
+            probe.Dispose();
+        }
+
+        CornerFilletOverride rounded = SuppressOf(built) with
+        {
+            BearingA = Math.Round(built.BearingA!.Value),
+            BearingB = Math.Round(built.BearingB!.Value),
+        };
+        Assert.NotEqual(built.BearingA!.Value, rounded.BearingA);
+        var sidecars = new AirportSidecarCatalog([new AirportSidecar("OAK") { CornerFillets = [rounded] }]);
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!.WithAirportSidecars(sidecars));
+        (AirportEditorViewModel vm, _, _) = await OpenOakOnCornerAsync(AirportEditorCornerKey.Of(built)!.Matches);
+        using IDisposable owner = vm;
+
+        Assert.True(vm.CornerSuppress);
+        Assert.True(vm.CanResetCorner);
+
+        vm.SetCornerRadius(60);
+        vm.SetCornerSuppress(false);
+
+        CornerFilletOverride entry = Assert.Single(vm.FilletDraft.Entries);
+        Assert.Equal((false, 60.0, rounded.BearingA, rounded.BearingB), (entry.Suppress, entry.RadiusFt!.Value, entry.BearingA, entry.BearingB));
+    }
+
+    [Fact]
+    public async Task CornerRadiusError_ClearsWhenUndoResetsTheRadius()
+    {
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+        (AirportEditorViewModel vm, _, _) = await OpenOakOnCornerAsync(IsPinnableBuilt);
+        using IDisposable owner = vm;
+        vm.SetCornerRadius(60);
+        Assert.False(vm.CommitCornerRadius(vm.SelectedCorner!, "abc"));
+        Assert.Equal(AirportEditorViewModel.RadiusErrorText, vm.CornerRadiusError);
+
+        vm.UndoCommand.Execute(null);
+
+        Assert.Equal("", vm.CornerRadiusText);
+        Assert.Null(vm.CornerRadiusError);
+    }
+
+    // What forcing the first forceable skipped corner of the committed OAK map gives, measured on the real generator.
+    private static readonly (FilletCornerOutcome, FilletSkipReason?, FilletOverrideEffect?, FilletSkipReason?) ForcedOutcome = (
+        FilletCornerOutcome.Skipped,
+        FilletSkipReason.Collinear,
+        FilletOverrideEffect.Rejected,
+        FilletSkipReason.NoTurn
+    );
+
+    // A built pair corner whose two arms both take a pin at 40 ft.
+    private static bool IsPinnableBuilt(FilletCornerReport c) =>
+        (c.Outcome == FilletCornerOutcome.Built)
+        && (AirportEditorCornerKey.Of(c) is not null)
+        && (c.PinRangeA is { MinFt: <= 40, MaxFt: >= 40 })
+        && (c.PinRangeB is { MinFt: <= 40, MaxFt: >= 40 });
+
+    private static bool IsForceableSkip(FilletCornerReport c) =>
+        (c.Outcome == FilletCornerOutcome.Skipped)
+        && (AirportEditorCornerKey.Of(c) is not null)
+        && (c.SkipReason is { } reason)
+        && AirportEditorCornerText.IsForceable(reason);
+
+    // Opens OAK with every validation run on the real generator with the run's draft, and selects the first corner the
+    // predicate takes in Fillet mode.
+    private async Task<(AirportEditorViewModel Vm, ValidationSeams Seams, FilletCornerReport Corner)> OpenOakOnCornerAsync(
+        Func<FilletCornerReport, bool> pick,
+        string? checkout = null
+    )
+    {
+        var seams = new ValidationSeams { Answer = (target, _) => Task.FromResult(DraftOutcome(target)) };
+        AirportEditorViewModel vm = EditorWith(seams);
+        if (checkout is not null)
+        {
+            vm.SidecarCheckoutFolder = () => checkout;
+        }
+
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        FilletCornerReport corner = vm.FilletReport.Corners.First(pick);
+        vm.PickMode(AirportEditorMode.Fillet);
+        vm.SelectCorner(AirportEditorCornerKey.Of(corner));
+        Assert.NotNull(vm.SelectedCornerReport);
+        return (vm, seams, corner);
+    }
+
+    // Lets the newest debounced validation run go, and waits for it.
+    private static async Task SettleAsync(AirportEditorViewModel vm, ValidationSeams seams)
+    {
+        seams.Gates[^1].Elapse();
+        await vm.ValidationLoad;
+    }
+
+    private static CornerFilletOverride EntryOf(AirportEditorViewModel vm, FilletCornerReport corner) =>
+        Assert.Single(vm.FilletDraft.Entries, e => e.HasSameKey(SuppressOf(corner)));
+
+    private static FilletCornerReport RowOf(FilletReport report, FilletCornerReport corner) =>
+        Assert.Single(report.Corners, c => AirportEditorCornerKey.Of(corner)!.Matches(c));
+
     private const string CheckoutEntryJson = "{ \"apex\": [-122.2, 37.7], \"taxiways\": [\"A\", \"B\"], \"bearings\": [0, 90], \"suppress\": true }";
 
     private static readonly CornerFilletOverride CheckoutCorner = new(

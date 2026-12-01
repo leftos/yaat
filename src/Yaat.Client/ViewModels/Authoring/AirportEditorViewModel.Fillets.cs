@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
@@ -93,11 +94,18 @@ public sealed partial class AirportEditorViewModel
     internal void ReplaceFilletDraft(CornerFilletOverrides draft)
     {
         ArgumentNullException.ThrowIfNull(draft);
+        SetFilletDraft(draft);
+        StartValidation(debounce: true);
+    }
+
+    // The draft replaced with no validation run of its own: ReplaceFilletDraft, and an undo or redo, which validates once.
+    private void SetFilletDraft(CornerFilletOverrides draft)
+    {
         _filletDraft = draft;
         OnPropertyChanged(nameof(FilletDraft));
         OnPropertyChanged(nameof(HasUnwrittenSidecarChanges));
         WriteSidecarCommand.NotifyCanExecuteChanged();
-        StartValidation(debounce: true);
+        RaiseCornerEditState();
     }
 
     /// <summary>
@@ -106,6 +114,7 @@ public sealed partial class AirportEditorViewModel
     /// <param name="corner">The corner, or null to clear the selection.</param>
     public void SelectCorner(AirportEditorCornerKey? corner)
     {
+        CornerRadiusError = null;
         SelectedCorner = IsFilletMode ? corner : null;
         RefreshCornerPanel();
     }
@@ -235,15 +244,374 @@ public sealed partial class AirportEditorViewModel
         OrphanRows = [.. report.Overrides.Where(o => o.Match != FilletOverrideMatch.Matched).Select(AirportEditorOrphanRow.Of)];
         OnPropertyChanged(nameof(ShowOrphanRows));
         OnPropertyChanged(nameof(OrphanHeaderText));
-        RefreshCornerPanel();
+        RefreshCornerPanel(keepKey: true);
     }
 
-    private void RefreshCornerPanel()
+    // A selection takes its report row's key; a new report keeps the held key while its row is the same corner.
+    private void RefreshCornerPanel(bool keepKey = false)
     {
         FilletCornerReport? row = SelectedCornerReport;
-        SelectedCorner = row is null ? null : AirportEditorCornerKey.Of(row);
+        SelectedCorner =
+            row is null ? null
+            : keepKey ? KeptKey(row)
+            : AirportEditorCornerKey.Of(row);
         CornerPanel = row is null ? null : AirportEditorCornerPanel.Of(row, _filletReport);
         OnPropertyChanged(nameof(SelectedCornerReport));
         OnPropertyChanged(nameof(ShowFilletHint));
+        RaiseCornerEditState();
+    }
+
+    /// <summary>What the Radius box shows under it when it holds no radius in feet.</summary>
+    public const string RadiusErrorText = "Enter a radius in feet.";
+
+    private string? _cornerRadiusError;
+
+    // The radius text the inspector last showed, so a message clears only when the text changes under it.
+    private string _shownRadiusText = "";
+
+    /// <summary>
+    /// Gets or sets whether the selected corner's draft entry removes its fillet; setting it is one undo step,
+    /// <c>Remove fillet</c> or <c>Restore fillet</c>.
+    /// </summary>
+    public bool CornerSuppress
+    {
+        get => SelectedCornerEntry?.Suppress ?? false;
+        set => SetCornerSuppress(value);
+    }
+
+    /// <summary>
+    /// Gets or sets whether the selected corner's draft entry forces a fillet; setting it is one undo step,
+    /// <c>Force fillet</c> or <c>Unforce fillet</c>.
+    /// </summary>
+    public bool CornerForce
+    {
+        get => SelectedCornerEntry?.Force ?? false;
+        set => SetCornerForce(value);
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the Force toggle is enabled: the selected corner names both arms and was skipped for a
+    /// reason a force bypasses, or its draft entry already forces it.
+    /// </summary>
+    public bool CanForceCorner =>
+        (SelectedCornerReport is { } row) && ((SelectedCornerEntry?.Force ?? false) || AirportEditorCornerText.CanForce(row));
+
+    /// <summary>Gets the Force toggle's tooltip: what it does, or why it cannot build the selected corner.</summary>
+    public string? CornerForceTip =>
+        SelectedCornerReport is not { } row ? null
+        : CanForceCorner ? AirportEditorCornerText.ForceTip
+        : AirportEditorCornerText.ForceRefusal(row.SkipReason);
+
+    /// <summary>Gets the Radius box's text: the selected corner's draft radius in feet, or empty when it asks none.</summary>
+    public string CornerRadiusText => RadiusText(SelectedCornerEntry);
+
+    /// <summary>Gets the message under the Radius box after a value that is not a radius, or null.</summary>
+    public string? CornerRadiusError
+    {
+        get => _cornerRadiusError;
+        private set => SetProperty(ref _cornerRadiusError, value);
+    }
+
+    /// <summary>Gets the selected corner's pinned tangent distance on arm A (its report row's first arm), feet, or null.</summary>
+    public double? CornerPinA => SelectedCornerPins().A;
+
+    /// <summary>Gets the selected corner's pinned tangent distance on arm B, feet, or null.</summary>
+    public double? CornerPinB => SelectedCornerPins().B;
+
+    /// <summary>Gets the Pin A read-out, e.g. <c>40 ft</c>, or <c>Not pinned</c>.</summary>
+    public string CornerPinAText => AirportEditorCornerText.Pin(CornerPinA);
+
+    /// <summary>Gets the Pin B read-out, e.g. <c>40 ft</c>, or <c>Not pinned</c>.</summary>
+    public string CornerPinBText => AirportEditorCornerText.Pin(CornerPinB);
+
+    /// <summary>Gets a value indicating whether the selected corner has a pinned tangent for Reset pins to clear.</summary>
+    public bool CanResetCornerPins => (CornerPinA is not null) || (CornerPinB is not null);
+
+    /// <summary>Gets a value indicating whether the selected corner has a draft entry for Reset corner to remove.</summary>
+    public bool CanResetCorner => SelectedCornerEntry is not null;
+
+    // The selected corner's entry in the draft, found by the sidecar's match rule, or null.
+    private CornerFilletOverride? SelectedCornerEntry => _selectedCorner is { } key ? EntryFor(key) : null;
+
+    /// <summary>
+    /// Applies one edit to the draft corner fillet overrides as one undo step, with the open map, and validates the map
+    /// again. Does nothing when no map is open or the edit leaves the draft's entries as they were.
+    /// </summary>
+    /// <param name="description">The edit's name, as the Undo tooltip shows it (<c>Remove fillet</c>).</param>
+    /// <param name="edit">Builds the new draft from the current one.</param>
+    public void ApplyFilletEdit(string description, Func<CornerFilletOverrides, CornerFilletOverrides> edit)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+        ArgumentNullException.ThrowIfNull(edit);
+        if (Document is not { } document)
+        {
+            return;
+        }
+
+        CornerFilletOverrides before = _filletDraft;
+        CornerFilletOverrides after = edit(before);
+        if ((ReferenceEquals(after, before)) || (after.Entries.SequenceEqual(before.Entries)))
+        {
+            return;
+        }
+
+        _undo.Record(description, new AirportEditorState(document, before));
+        ReplaceFilletDraft(after);
+        RefreshEditState();
+    }
+
+    /// <summary>Removes the selected corner's fillet, or restores it, as one undo step.</summary>
+    /// <param name="suppress">True to remove the fillet.</param>
+    public void SetCornerSuppress(bool suppress) =>
+        EditSelectedCorner(suppress ? "Remove fillet" : "Restore fillet", e => e with { Suppress = suppress });
+
+    /// <summary>Asks the selected corner for a radius, or clears the one it asks, as one undo step.</summary>
+    /// <param name="radiusFt">The radius in feet, above zero, or null to clear it; any other value is refused.</param>
+    public void SetCornerRadius(double? radiusFt)
+    {
+        if ((radiusFt is { } radius) && ((!double.IsFinite(radius)) || (radius <= 0)))
+        {
+            return;
+        }
+
+        EditSelectedCorner(radiusFt is null ? "Clear fillet radius" : "Set fillet radius", e => e with { RadiusFt = radiusFt });
+    }
+
+    /// <summary>Forces a fillet at the selected corner, or stops forcing it, as one undo step.</summary>
+    /// <param name="force">True to force the fillet.</param>
+    public void SetCornerForce(bool force) => EditSelectedCorner(force ? "Force fillet" : "Unforce fillet", e => e with { Force = force });
+
+    /// <summary>
+    /// Pins both of the selected corner's tangent points, or clears both pins, as one undo step. The sidecar keeps the pins
+    /// as a pair, so one pin without the other is refused.
+    /// </summary>
+    /// <param name="aFt">The pin on arm A (the report row's first arm), feet from the apex, or null.</param>
+    /// <param name="bFt">The pin on arm B, feet from the apex, or null.</param>
+    public void SetCornerTangents(double? aFt, double? bFt)
+    {
+        if (((aFt is null) != (bFt is null)) || (_selectedCorner is not { } key))
+        {
+            return;
+        }
+
+        EditSelectedCorner(
+            aFt is null ? "Reset tangent pins" : "Pin tangent points",
+            e => IsSwapped(e, key) ? e with { TangentAFt = bFt, TangentBFt = aFt } : e with { TangentAFt = aFt, TangentBFt = bFt }
+        );
+    }
+
+    /// <summary>Clears both of the selected corner's tangent pins as one <c>Reset tangent pins</c> step.</summary>
+    [RelayCommand(CanExecute = nameof(CanResetCornerPins))]
+    public void ResetCornerPins() => SetCornerTangents(null, null);
+
+    /// <summary>Removes the selected corner's draft entry as one <c>Reset corner</c> step.</summary>
+    [RelayCommand(CanExecute = nameof(CanResetCorner))]
+    public void ResetCorner()
+    {
+        if (_selectedCorner is { } key)
+        {
+            EditSelectedCorner("Reset corner", _ => EntryOf(key));
+        }
+    }
+
+    /// <summary>
+    /// Commits the Radius box's text to the corner it was typed for, whether or not that corner is still selected: blank
+    /// clears the radius, a number of feet above zero asks it, and anything else is refused with <see cref="RadiusErrorText"/>.
+    /// Text that already shows the corner's radius, and text for a corner the report no longer holds, is dropped.
+    /// </summary>
+    /// <param name="corner">The corner the text was typed for.</param>
+    /// <param name="text">What the box holds.</param>
+    /// <returns>True when the text was taken or dropped; false when the box should go back to <see cref="CornerRadiusText"/>.</returns>
+    public bool CommitCornerRadius(AirportEditorCornerKey corner, string? text)
+    {
+        ArgumentNullException.ThrowIfNull(corner);
+        string trimmed = (text ?? "").Trim();
+        if ((!_filletReport.Corners.Any(corner.Matches)) || (trimmed == RadiusText(EntryFor(corner))))
+        {
+            return true;
+        }
+
+        if (!TryParseRadius(trimmed, out double? radius))
+        {
+            // A corner no longer selected keeps its old radius; its message would show under another corner's box.
+            if (corner != _selectedCorner)
+            {
+                return true;
+            }
+
+            CornerRadiusError = RadiusErrorText;
+            OnPropertyChanged(nameof(CornerRadiusText));
+            return false;
+        }
+
+        CornerRadiusError = null;
+        EditCorner(corner, radius is null ? "Clear fillet radius" : "Set fillet radius", e => e with { RadiusFt = radius });
+        return true;
+    }
+
+    // Blank is no radius; a number of feet above zero is one; anything else is not a radius.
+    private static bool TryParseRadius(string text, out double? radius)
+    {
+        radius = null;
+        if (text.Length == 0)
+        {
+            return true;
+        }
+
+        bool parsed = double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value);
+        if ((!parsed) || (!double.IsFinite(value)) || (value <= 0))
+        {
+            return false;
+        }
+
+        radius = value;
+        return true;
+    }
+
+    private static string RadiusText(CornerFilletOverride? entry) =>
+        entry?.RadiusFt is { } radius ? radius.ToString("0.##", CultureInfo.InvariantCulture) : "";
+
+    // One edit of the selected corner's draft entry.
+    private void EditSelectedCorner(string description, Func<CornerFilletOverride, CornerFilletOverride> change)
+    {
+        if (_selectedCorner is { } key)
+        {
+            EditCorner(key, description, change);
+        }
+    }
+
+    // One edit of a corner's draft entry (a fresh one when it has none), the entry dropped when nothing is left on it.
+    private void EditCorner(AirportEditorCornerKey key, string description, Func<CornerFilletOverride, CornerFilletOverride> change) =>
+        ApplyFilletEdit(description, draft => WithCorner(draft, DraftIndexOf(draft.Entries, key), EntryOf(key), change));
+
+    private static CornerFilletOverrides WithCorner(
+        CornerFilletOverrides draft,
+        int at,
+        CornerFilletOverride fresh,
+        Func<CornerFilletOverride, CornerFilletOverride> change
+    )
+    {
+        List<CornerFilletOverride> entries = [.. draft.Entries];
+        CornerFilletOverride after = change(at < 0 ? fresh : entries[at]);
+        if (at >= 0)
+        {
+            entries.RemoveAt(at);
+        }
+
+        if (!CornerFilletEdit.IsDefault(after))
+        {
+            entries.Insert(at < 0 ? entries.Count : at, after);
+        }
+
+        return new CornerFilletOverrides(entries);
+    }
+
+    // A corner's entry in the draft, or null.
+    private CornerFilletOverride? EntryFor(AirportEditorCornerKey key)
+    {
+        int at = DraftIndexOf(_filletDraft.Entries, key);
+        return (at >= 0) ? _filletDraft.Entries[at] : null;
+    }
+
+    // Where a corner's entry is in a draft: the entry the generator applied to the corner's report row (matched within the
+    // generator's own tolerances) when the draft still holds it, else the entry keyed exactly on the corner; -1 for none.
+    private int DraftIndexOf(IReadOnlyList<CornerFilletOverride> entries, AirportEditorCornerKey key)
+    {
+        int found = (AppliedEntryOf(key) is { } applied) ? IndexOfKey(entries, applied) : -1;
+        return (found >= 0) ? found : IndexOfKey(entries, EntryOf(key));
+    }
+
+    // The override the latest report says the generator matched to the corner, or null.
+    private CornerFilletOverride? AppliedEntryOf(AirportEditorCornerKey key) =>
+        (
+            (_filletReport.Corners.FirstOrDefault(key.Matches) is { } row)
+            && (AirportEditorCornerPanel.AppliedOverride(row, _filletReport) is { } applied)
+        )
+            ? applied.Override
+            : null;
+
+    private static int IndexOfKey(IReadOnlyList<CornerFilletOverride> entries, CornerFilletOverride keyed)
+    {
+        for (int i = 0; i < entries.Count; i++)
+        {
+            if (entries[i].HasSameKey(keyed))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    // An entry with no edit, keyed on the corner as its report row names it: its arm A is the entry's arm A.
+    private static CornerFilletOverride EntryOf(AirportEditorCornerKey key) =>
+        new(
+            key.ApexLat,
+            key.ApexLon,
+            key.TaxiwayA.Trim().ToUpperInvariant(),
+            key.TaxiwayB.Trim().ToUpperInvariant(),
+            key.BearingA,
+            key.BearingB,
+            Suppress: false,
+            RadiusFt: null,
+            Force: false,
+            TangentAFt: null,
+            TangentBFt: null
+        );
+
+    // Whether an entry names the corner's arms the other way round, so its tangent A belongs to the row's arm B.
+    private static bool IsSwapped(CornerFilletOverride entry, AirportEditorCornerKey key) =>
+        !entry.HasArmAFirst(key.TaxiwayA.Trim(), key.BearingA, key.BearingB);
+
+    // The selected corner's pins in its report row's arm order.
+    private (double? A, double? B) SelectedCornerPins()
+    {
+        if ((_selectedCorner is not { } key) || (SelectedCornerEntry is not { } entry))
+        {
+            return (null, null);
+        }
+
+        return IsSwapped(entry, key) ? (entry.TangentBFt, entry.TangentAFt) : (entry.TangentAFt, entry.TangentBFt);
+    }
+
+    // The selection keeps its key while a new report's row is the same corner (SelectedCornerReport found it by the same
+    // rule), so a row that names the arms the other way round is not a new selection.
+    private AirportEditorCornerKey? KeptKey(FilletCornerReport row) =>
+        ((_selectedCorner is { } held) && held.Matches(row)) ? held : AirportEditorCornerKey.Of(row);
+
+    // The inspector's controls follow the selected corner, its draft entry and its report row; a Radius box message goes
+    // once the box's text is reset to another radius (an undo, a redo, a new report).
+    private void RaiseCornerEditState()
+    {
+        string radiusText = CornerRadiusText;
+        if (radiusText != _shownRadiusText)
+        {
+            // Raised only on a change: the box's one-way binding would otherwise overwrite text being typed.
+            _shownRadiusText = radiusText;
+            CornerRadiusError = null;
+            OnPropertyChanged(nameof(CornerRadiusText));
+        }
+
+        foreach (
+            string name in (string[])
+                [
+                    nameof(CornerSuppress),
+                    nameof(CornerForce),
+                    nameof(CanForceCorner),
+                    nameof(CornerForceTip),
+                    nameof(CornerPinA),
+                    nameof(CornerPinB),
+                    nameof(CornerPinAText),
+                    nameof(CornerPinBText),
+                    nameof(CanResetCornerPins),
+                    nameof(CanResetCorner),
+                ]
+        )
+        {
+            OnPropertyChanged(name);
+        }
+
+        ResetCornerPinsCommand.NotifyCanExecuteChanged();
+        ResetCornerCommand.NotifyCanExecuteChanged();
     }
 }

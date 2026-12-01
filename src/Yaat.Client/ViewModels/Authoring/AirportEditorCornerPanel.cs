@@ -229,6 +229,52 @@ public static class AirportEditorCornerText
     /// <returns>True when forcing the corner could build it.</returns>
     public static bool IsForceable(FilletSkipReason reason) => Forceable.Contains(reason);
 
+    /// <summary>The Force toggle's tooltip where it can act.</summary>
+    public const string ForceTip = "Fillet this corner where the generator skips it.";
+
+    /// <summary>What a pin read-out shows for an arm with no pin.</summary>
+    public const string NotPinned = "Not pinned";
+
+    /// <summary>
+    /// Whether Force could build a corner: its row names both arms and the pass skipped it for a reason a force bypasses.
+    /// </summary>
+    /// <param name="corner">The corner's report row.</param>
+    /// <returns>True when forcing the corner could build it.</returns>
+    public static bool CanForce(FilletCornerReport corner)
+    {
+        ArgumentNullException.ThrowIfNull(corner);
+        return (AirportEditorCornerKey.Of(corner) is not null) && (corner.SkipReason is { } reason) && IsForceable(reason);
+    }
+
+    /// <summary>The Force toggle's tooltip where it cannot act: why the corner cannot be forced.</summary>
+    /// <param name="reason">Why the pass skipped the corner, or null for a corner it built.</param>
+    /// <returns>E.g. <c>Force can't build this corner: Both arms reach the same next node.</c></returns>
+    public static string ForceRefusal(FilletSkipReason? reason) =>
+        $"Force can't build this corner: {(reason is { } skip ? SkipReason(skip) : "It already has a fillet.")}";
+
+    /// <summary>A pin read-out.</summary>
+    /// <param name="pinFt">The pinned distance from the apex, feet, or null.</param>
+    /// <returns>E.g. <c>40 ft</c>, or <see cref="NotPinned"/>.</returns>
+    public static string Pin(double? pinFt) => pinFt is { } pin ? string.Create(CultureInfo.InvariantCulture, $"{pin:0} ft") : NotPinned;
+
+    /// <summary>The dragged tangent handle's read-out.</summary>
+    /// <param name="taxiway">The dragged arm's taxiway.</param>
+    /// <param name="distanceFt">The handle's distance from the apex, feet.</param>
+    /// <param name="range">The distances a pin on the arm may take.</param>
+    /// <returns>E.g. <c>Pin on A 120 ft  (5–380 ft)</c>.</returns>
+    public static string DragReadout(string taxiway, double distanceFt, FilletPinRange range)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        return string.Create(CultureInfo.InvariantCulture, $"Pin on {taxiway.Trim()} {distanceFt:0} ft  ({range.MinFt:0}\u2013{range.MaxFt:0} ft)");
+    }
+
+    /// <summary>The mirrored tangent handle's read-out while the other arm's handle is dragged.</summary>
+    /// <param name="taxiway">The mirrored arm's taxiway.</param>
+    /// <param name="distanceFt">The mirrored handle's distance from the apex, feet.</param>
+    /// <returns>E.g. <c>B mirrors: 120 ft</c>.</returns>
+    public static string MirrorReadout(string taxiway, double distanceFt) =>
+        string.Create(CultureInfo.InvariantCulture, $"{taxiway.Trim()} mirrors: {distanceFt:0} ft");
+
     /// <summary>A corner's two taxiways, e.g. <c>A / B</c>.</summary>
     /// <param name="taxiwayA">The first arm's taxiway.</param>
     /// <param name="taxiwayB">The second arm's taxiway.</param>

@@ -526,7 +526,7 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         }
         else if (_mode == AirportEditorMode.Fillet)
         {
-            PickCornerAt(e, at);
+            FilletPressAt(e, at);
         }
         else
         {
@@ -542,7 +542,11 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         if (e.InitialPressMouseButton == MouseButton.Left)
         {
             _leftPanArmed = false;
-            EndDrag(e);
+            if (!EndTangentDrag(e))
+            {
+                EndDrag(e);
+            }
+
             return;
         }
 
@@ -580,6 +584,13 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
             return;
         }
 
+        if (_tangentDrag is { } tangentDrag)
+        {
+            UpdateTangentDrag(tangentDrag, at);
+            e.Handled = true;
+            return;
+        }
+
         FollowPointer(at);
         SetHover(AirportEditorHitTest.Find(_scene, Viewport, (float)at.X, (float)at.Y, _selection?.FeatureIndex));
     }
@@ -613,6 +624,8 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         {
             CancelDrag();
         }
+
+        CancelTangentDrag();
     }
 
     /// <inheritdoc />
@@ -716,7 +729,7 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
             AreaLegend = _areaLegend,
             GraphOverlay = _graphOverlay,
             ProbeOverlay = _probeOverlay,
-            FilletOverlay = _filletOverlay,
+            FilletOverlay = FilletOverlayForFrame(),
         };
     }
 

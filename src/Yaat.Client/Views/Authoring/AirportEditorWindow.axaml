@@ -364,6 +364,87 @@
               </DataTemplate>
             </ContentControl.ContentTemplate>
           </ContentControl>
+          <StackPanel x:Name="FilletCornerEdits" IsVisible="{Binding CornerPanel, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,6,0,0">
+            <CheckBox
+              x:Name="CornerRemoveToggle"
+              Content="Remove fillet"
+              IsChecked="{Binding CornerSuppress}"
+              FontSize="11"
+              ToolTip.Tip="Keep this corner sharp: no fillet arc"
+            />
+            <Grid ColumnDefinitions="96,*" Margin="0,4,0,1">
+              <TextBlock Text="Radius (ft)" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" Margin="0,0,6,0" />
+              <TextBox
+                x:Name="CornerRadiusBox"
+                Grid.Column="1"
+                Text="{Binding CornerRadiusText, Mode=OneWay}"
+                FontSize="11"
+                Padding="2"
+                MinHeight="0"
+                ToolTip.Tip="The radius this corner's fillet asks for; blank for the generator's own"
+              />
+            </Grid>
+            <TextBlock
+              x:Name="CornerRadiusError"
+              Text="{Binding CornerRadiusError}"
+              IsVisible="{Binding CornerRadiusError, Converter={x:Static ObjectConverters.IsNotNull}}"
+              Foreground="#FF6B6B"
+              FontSize="10"
+              TextWrapping="Wrap"
+              Margin="96,0,0,2"
+            />
+            <CheckBox
+              x:Name="CornerForceToggle"
+              Content="Force"
+              IsChecked="{Binding CornerForce}"
+              IsEnabled="{Binding CanForceCorner}"
+              ToolTip.Tip="{Binding CornerForceTip}"
+              ToolTip.ShowOnDisabled="True"
+              FontSize="11"
+            />
+            <Grid ColumnDefinitions="96,*" Margin="0,1">
+              <TextBlock Text="Pin A" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+              <TextBox
+                x:Name="CornerPinAText"
+                Grid.Column="1"
+                Text="{Binding CornerPinAText, Mode=OneWay}"
+                IsReadOnly="True"
+                BorderThickness="0"
+                Background="Transparent"
+                FontSize="11"
+                Padding="2"
+                MinHeight="0"
+              />
+            </Grid>
+            <Grid ColumnDefinitions="96,*" Margin="0,1">
+              <TextBlock Text="Pin B" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+              <TextBox
+                x:Name="CornerPinBText"
+                Grid.Column="1"
+                Text="{Binding CornerPinBText, Mode=OneWay}"
+                IsReadOnly="True"
+                BorderThickness="0"
+                Background="Transparent"
+                FontSize="11"
+                Padding="2"
+                MinHeight="0"
+              />
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
+              <Button
+                x:Name="CornerResetPinsButton"
+                Content="Reset pins"
+                Command="{Binding ResetCornerPinsCommand}"
+                ToolTip.Tip="Clear both tangent pins of this corner"
+              />
+              <Button
+                x:Name="CornerResetButton"
+                Content="Reset corner"
+                Command="{Binding ResetCornerCommand}"
+                ToolTip.Tip="Remove every override edit of this corner"
+              />
+            </StackPanel>
+          </StackPanel>
           <StackPanel x:Name="FilletOrphanSection" IsVisible="{Binding ShowOrphanRows}" Margin="0,8,0,0">
             <TextBlock Text="{Binding OrphanHeaderText}" FontWeight="SemiBold" Foreground="#E0E0E0" FontSize="12" Margin="0,4,0,4" />
             <ItemsControl x:Name="FilletOrphanRows" ItemsSource="{Binding OrphanRows}">

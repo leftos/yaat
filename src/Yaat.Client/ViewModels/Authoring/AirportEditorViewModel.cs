@@ -46,7 +46,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     private readonly IAirportEditorPrompts _prompts;
     private readonly IAirportImagerySource _imagery;
     private readonly string? _preferredArtccId;
-    private readonly UndoStack<AirportMapDocument> _undo = new();
+    private readonly UndoStack<AirportEditorState> _undo = new();
     private AirportMapDocument? _cleanDocument;
     private string? _mapFilePath;
     private CancellationTokenSource? _openCts;
@@ -313,7 +313,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
             return;
         }
 
-        _undo.Record(description, before);
+        _undo.Record(description, new AirportEditorState(before, _filletDraft));
         ReplaceDocument(after);
     }
 
@@ -616,18 +616,41 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private void Undo()
     {
-        if ((Document is { } current) && (_undo.Undo(current) is { } before))
+        if ((Document is { } current) && (_undo.Undo(new AirportEditorState(current, _filletDraft)) is { } before))
         {
-            ReplaceDocument(before);
+            RestoreState(before);
         }
     }
 
     [RelayCommand(CanExecute = nameof(CanRedo))]
     private void Redo()
     {
-        if ((Document is { } current) && (_undo.Redo(current) is { } after))
+        if ((Document is { } current) && (_undo.Redo(new AirportEditorState(current, _filletDraft)) is { } after))
         {
-            ReplaceDocument(after);
+            RestoreState(after);
+        }
+    }
+
+    // An undo or a redo: the draft is restored first without a run of its own, then the document when it differs, so one
+    // validation run covers both halves.
+    private void RestoreState(AirportEditorState state)
+    {
+        bool draftChanged = !ReferenceEquals(state.Fillets, _filletDraft);
+        if (draftChanged)
+        {
+            SetFilletDraft(state.Fillets);
+        }
+
+        if (!ReferenceEquals(state.Document, Document))
+        {
+            ReplaceDocument(state.Document);
+            return;
+        }
+
+        RefreshEditState();
+        if (draftChanged)
+        {
+            StartValidation(debounce: true);
         }
     }
 
@@ -1608,3 +1631,10 @@ internal static class AirportEditorPropertyRows
             _ => node.ToJsonString(),
         };
 }
+
+/// <summary>
+/// One undo step's snapshot of the Airport Editor: the open map and the draft corner fillet overrides, restored together.
+/// </summary>
+/// <param name="Document">The open map.</param>
+/// <param name="Fillets">The draft corner fillet overrides.</param>
+internal sealed record AirportEditorState(AirportMapDocument Document, CornerFilletOverrides Fillets);

@@ -1,4 +1,5 @@
 using SkiaSharp;
+using Yaat.Client.ViewModels.Authoring;
 using Yaat.Client.Views.Map;
 using Yaat.Sim;
 using Yaat.Sim.Data.Airport;
@@ -21,6 +22,11 @@ public sealed partial class AirportEditorRenderer
     private const float FilletGuideOffset = 6f;
     private const float FilletTickHalf = 5f;
 
+    // A tangent drag's marks: the dragged handle's radius, the mirrored handle's ring, and where a read-out sits from its handle.
+    private const float FilletDragHandleRadius = 6f;
+    private const float FilletMirrorRingRadius = 5f;
+    private const float FilletReadoutOffset = 10f;
+
     // The Fillet legend's rows, top to bottom; the box is sized from them.
     private static readonly string[] FilletLegendLabels =
     [
@@ -37,6 +43,9 @@ public sealed partial class AirportEditorRenderer
 
     /// <summary>An overridden corner's arc and badge: mint.</summary>
     internal static readonly SKColor FilletOverrideColour = SKColor.Parse("#4ee6a0");
+
+    /// <summary>The dragged tangent handle: amber.</summary>
+    internal static readonly SKColor FilletDragColour = SKColor.Parse("#FFC107");
 
     /// <summary>A skipped corner Force cannot build: grey.</summary>
     internal static readonly SKColor FilletUnforceableColour = SKColor.Parse("#8a8f98");
@@ -57,6 +66,9 @@ public sealed partial class AirportEditorRenderer
     private readonly SKPaint _filletAmbiguousRingPaint = DashedPaint(GraphWarningColour, 1.5f, 3f, 2f);
     private readonly SKPaint _filletGuidePaint = DashedPaint(SKColors.White.WithAlpha(217), 1.6f, 1.5f, 3.5f);
     private readonly SKPaint _filletTickPaint = LinePaint(SKColors.White, 1.4f);
+    private readonly SKPaint _filletDragHandlePaint = FillPaint(FilletDragColour);
+    private readonly SKPaint _filletMirrorRingPaint = LinePaint(SKColors.White, 1.6f);
+    private readonly SKPaint _filletDimLinePaint = LinePaint(SKColors.White.WithAlpha(70), 1.2f);
 
     /// <summary>Whether a corner is drawn with a line between its tangent points: an arc or chord that has both.</summary>
     /// <param name="corner">The corner.</param>
@@ -92,7 +104,16 @@ public sealed partial class AirportEditorRenderer
             DrawFilletOrphan(canvas, AirportEditorCornerPick.Screen(viewport, orphan.Apex), orphan.Ambiguous);
         }
 
-        if (selected is not null)
+        if (selected is null)
+        {
+            return;
+        }
+
+        if (overlay.Drag is { } drag)
+        {
+            DrawDraggedCorner(canvas, viewport, selected, drag);
+        }
+        else
         {
             DrawSelectedCorner(canvas, viewport, selected);
         }
@@ -194,10 +215,58 @@ public sealed partial class AirportEditorRenderer
         DrawTangentHandles(canvas, viewport, corner);
     }
 
-    // White handles at the tangent points of a corner drawn with a line.
+    // The selected corner while a tangent handle is dragged: its old arc dimmed until the release, the pin-range guides, the
+    // dragged handle amber and larger with its read-out, and the other arm's handle as a hollow ring with its read-out while
+    // it mirrors the drag, else white where its pin holds it.
+    private void DrawDraggedCorner(SKCanvas canvas, MapViewport viewport, AirportEditorFilletCorner corner, AirportEditorTangentDrag drag)
+    {
+        AirportEditorCornerGeometry geometry = AirportEditorCornerPick.GeometryOf(corner, viewport);
+        DrawCornerLine(canvas, viewport, corner, geometry.Apex, _filletDimLinePaint);
+        DrawPinGuide(canvas, viewport, corner, geometry, armA: true);
+        DrawPinGuide(canvas, viewport, corner, geometry, armA: false);
+        AirportEditorCornerKey key = corner.Key;
+        (string taxiway, double bearing, FilletPinRange? range) = drag.ArmA
+            ? (key.TaxiwayA, key.BearingA, corner.PinRangeA)
+            : (key.TaxiwayB, key.BearingB, corner.PinRangeB);
+        SKPoint dragged = AirportEditorCornerPick.Screen(viewport, AirportEditorCornerPick.AlongArm(key.Apex, bearing, drag.DistanceFt));
+        canvas.DrawCircle(dragged, FilletDragHandleRadius, _filletDragHandlePaint);
+        canvas.DrawCircle(dragged, FilletDragHandleRadius, _handleOutlinePaint);
+        if (range is not null)
+        {
+            DrawReadout(canvas, dragged, AirportEditorCornerText.DragReadout(taxiway, drag.DistanceFt, range));
+        }
+
+        (string otherTaxiway, double otherBearing, LatLon? otherTangent) = drag.ArmA
+            ? (key.TaxiwayB, key.BearingB, corner.TangentB)
+            : (key.TaxiwayA, key.BearingA, corner.TangentA);
+        if (drag.MirrorFt is { } mirror)
+        {
+            LatLon at = AirportEditorCornerPick.AlongArm(key.Apex, otherBearing, mirror);
+            SKPoint ring = AirportEditorCornerPick.Screen(viewport, at);
+            canvas.DrawCircle(ring, FilletMirrorRingRadius, _filletMirrorRingPaint);
+            DrawReadout(canvas, ring, AirportEditorCornerText.MirrorReadout(otherTaxiway, mirror));
+        }
+        else if (otherTangent is { } held)
+        {
+            SKPoint handle = AirportEditorCornerPick.Screen(viewport, held);
+            canvas.DrawCircle(handle, HandleRadius, _handlePaint);
+            canvas.DrawCircle(handle, HandleRadius, _handleOutlinePaint);
+        }
+    }
+
+    private void DrawReadout(SKCanvas canvas, SKPoint handle, string text) =>
+        canvas.DrawText(text, handle.X + FilletReadoutOffset, handle.Y - FilletReadoutOffset, SKTextAlign.Left, _legendFont, _hudPaint);
+
+    // White handles at the tangent points of a corner drawn with a line whose arms both take a pin: the handles a drag moves.
     private void DrawTangentHandles(SKCanvas canvas, MapViewport viewport, AirportEditorFilletCorner corner)
     {
-        if ((!HasLine(corner)) || (corner.TangentA is not { } a) || (corner.TangentB is not { } b))
+        if (
+            (!HasLine(corner))
+            || (corner.TangentA is not { } a)
+            || (corner.TangentB is not { } b)
+            || (corner.PinRangeA is null)
+            || (corner.PinRangeB is null)
+        )
         {
             return;
         }
@@ -297,5 +366,8 @@ public sealed partial class AirportEditorRenderer
         _filletGuidePaint.PathEffect?.Dispose();
         _filletGuidePaint.Dispose();
         _filletTickPaint.Dispose();
+        _filletDragHandlePaint.Dispose();
+        _filletMirrorRingPaint.Dispose();
+        _filletDimLinePaint.Dispose();
     }
 }

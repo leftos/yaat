@@ -50,6 +50,15 @@ internal sealed record AirportEditorFilletCorner(AirportEditorCornerKey Key, Air
     public bool BadgeRejected { get; init; }
 }
 
+/// <summary>The selected corner's tangent handle being dragged along its arm, as the canvas draws it until the release.</summary>
+/// <param name="ArmA">Whether the dragged handle is on arm A; else on arm B.</param>
+/// <param name="DistanceFt">The dragged handle's distance from the apex along its arm, feet, held to the arm's pin range.</param>
+/// <param name="MirrorFt">
+/// The other arm's handle, which follows at the same distance held to its own pin range while that arm has no pin, feet;
+/// null when that arm is pinned and its handle stays.
+/// </param>
+internal sealed record AirportEditorTangentDrag(bool ArmA, double DistanceFt, double? MirrorFt);
+
 /// <summary>An override drawn at its saved apex because it matches no single corner.</summary>
 /// <param name="Apex">The override's saved apex.</param>
 /// <param name="Ambiguous">Whether it matches several corners (amber) rather than none (red).</param>
@@ -65,6 +74,15 @@ internal sealed record AirportEditorFilletOverlay(IReadOnlyList<AirportEditorFil
 {
     /// <summary>Gets the selected corner, or null when none is.</summary>
     public AirportEditorCornerKey? Selected { get; init; }
+
+    /// <summary>Gets the selected corner's draft pin on arm A, feet, or null when that arm is not pinned.</summary>
+    public double? SelectedPinA { get; init; }
+
+    /// <summary>Gets the selected corner's draft pin on arm B, feet, or null when that arm is not pinned.</summary>
+    public double? SelectedPinB { get; init; }
+
+    /// <summary>Gets the selected corner's tangent handle being dragged, or null when none is.</summary>
+    public AirportEditorTangentDrag? Drag { get; init; }
 
     /// <summary>The layer of a fillet report.</summary>
     /// <param name="report">The report.</param>
@@ -91,8 +109,16 @@ internal sealed record AirportEditorFilletOverlay(IReadOnlyList<AirportEditorFil
                     o.Match == FilletOverrideMatch.Ambiguous
                 )),
         ];
-        return (corners.Count == 0) && (orphans.Count == 0) ? null : new AirportEditorFilletOverlay(corners, orphans) { Selected = selected };
+        return (corners.Count == 0) && (orphans.Count == 0)
+            ? null
+            : new AirportEditorFilletOverlay(corners, orphans) { Selected = DrawnKeyOf(report, selected) };
     }
+
+    // The selected corner as its report row names it: the drawn corner's key, which lists the arms in the row's order.
+    private static AirportEditorCornerKey? DrawnKeyOf(FilletReport report, AirportEditorCornerKey? selected) =>
+        (selected is not null) && (report.Corners.FirstOrDefault(selected.Matches) is { } row)
+            ? AirportEditorCornerKey.Of(row) ?? selected
+            : selected;
 
     private static AirportEditorFilletCorner? CornerOf(FilletCornerReport row, FilletOverrideReport? applied)
     {

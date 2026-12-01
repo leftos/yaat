@@ -55,6 +55,25 @@ public sealed record CornerFilletOverride(
         );
 
     /// <summary>
+    /// The angle between two bearings, degrees in [0, 180]: how far apart two arm directions are whichever way round.
+    /// </summary>
+    /// <param name="first">One bearing, degrees.</param>
+    /// <param name="second">The other bearing, degrees.</param>
+    /// <returns>The smaller angle between them.</returns>
+    public static double BearingDifferenceDeg(double first, double second) => Math.Abs(((((first - second) % 360.0) + 540.0) % 360.0) - 180.0);
+
+    /// <summary>
+    /// Whether this entry names a corner's arms in the corner's own order: its first taxiway is the corner's first, and its
+    /// first bearing is nearer the corner's first arm than its second. False means the entry's arm A is the corner's arm B.
+    /// </summary>
+    /// <param name="taxiwayA">The corner's first arm's taxiway.</param>
+    /// <param name="bearingA">The corner's first arm's bearing from the apex, degrees.</param>
+    /// <param name="bearingB">The corner's second arm's bearing from the apex, degrees.</param>
+    /// <returns>True when the entry's arm A is the corner's arm A.</returns>
+    public bool HasArmAFirst(string taxiwayA, double bearingA, double bearingB) =>
+        SameName(TaxiwayA, taxiwayA) && (BearingDifferenceDeg(BearingA, bearingA) <= BearingDifferenceDeg(BearingA, bearingB));
+
+    /// <summary>
     /// The warning for a suppress that wins over the entry's other edits, naming each one it ignores, or null when the entry
     /// does not suppress or has no other edit.
     /// </summary>
@@ -101,8 +120,7 @@ public sealed record CornerFilletOverride(
 
     private static bool SameName(string first, string second) => string.Equals(first, second, StringComparison.OrdinalIgnoreCase);
 
-    private static bool SameBearing(double first, double second) =>
-        Math.Abs(((((first - second) % 360.0) + 540.0) % 360.0) - 180.0) <= BearingToleranceDeg;
+    private static bool SameBearing(double first, double second) => BearingDifferenceDeg(first, second) <= BearingToleranceDeg;
 }
 
 /// <summary>

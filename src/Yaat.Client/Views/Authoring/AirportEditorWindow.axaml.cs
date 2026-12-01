@@ -60,6 +60,9 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
     // The folder the last export from any Airport Editor wrote into, for the app's run.
     private static string? _lastExportFolder;
 
+    // The corner the Radius box's text is being typed for: the one selected when the box took focus.
+    private AirportEditorCornerKey? _radiusCorner;
+
     private bool _closeAllowed;
     private Task<bool>? _pendingClose;
 
@@ -127,6 +130,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         MapCanvas.StandToggleRequested += OnStandToggleRequested;
         MapCanvas.ProbeNodePicked += OnProbeNodePicked;
         MapCanvas.CornerPicked += OnCornerPicked;
+        MapCanvas.TangentPinsRequested += OnTangentPinsRequested;
         MapCanvas.EditTarget = ViewModel;
         ViewModel.DrawingCancelRequested += OnDrawingCancelRequested;
         ViewModel.CenterOnRequested += OnCenterOnRequested;
@@ -151,6 +155,8 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
         PropertyRows.AddHandler(LostFocusEvent, OnPropertyBoxLostFocus, RoutingStrategies.Bubble, handledEventsToo: true);
         GateAreaHost.AddHandler(LostFocusEvent, OnGateAreaBoxLostFocus, RoutingStrategies.Bubble, handledEventsToo: true);
+        CornerRadiusBox.LostFocus += OnCornerRadiusBoxLostFocus;
+        CornerRadiusBox.GotFocus += OnCornerRadiusBoxGotFocus;
         Closing += OnClosing;
         Closed += OnClosed;
         MapCanvas.ShowImagery = ViewModel.ShowImagery;
@@ -441,15 +447,77 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
             is nameof(AirportEditorViewModel.FilletReport)
                 or nameof(AirportEditorViewModel.IsFilletMode)
                 or nameof(AirportEditorViewModel.SelectedCorner)
+                or nameof(AirportEditorViewModel.CornerPinA)
+                or nameof(AirportEditorViewModel.CornerPinB)
         )
         {
             MapCanvas.FilletOverlay = FilletOverlayOf(ViewModel);
         }
+
+        if (e.PropertyName == nameof(AirportEditorViewModel.SelectedCorner))
+        {
+            OnSelectedCornerChanged();
+        }
     }
 
-    // Nothing outside Fillet mode or with nothing to draw; else the report's corners and orphans, and the selected corner.
-    private static AirportEditorFilletOverlay? FilletOverlayOf(AirportEditorViewModel viewModel) =>
-        viewModel.IsFilletMode ? AirportEditorFilletOverlay.Of(viewModel.FilletReport, viewModel.SelectedCorner) : null;
+    // Nothing outside Fillet mode or with nothing to draw; else the report's corners and orphans, and the selected corner
+    // with its draft pins.
+    private static AirportEditorFilletOverlay? FilletOverlayOf(AirportEditorViewModel viewModel)
+    {
+        if ((!viewModel.IsFilletMode) || (AirportEditorFilletOverlay.Of(viewModel.FilletReport, viewModel.SelectedCorner) is not { } overlay))
+        {
+            return null;
+        }
+
+        bool reversed = IsDrawnReversed(overlay, viewModel);
+        return overlay with
+        {
+            SelectedPinA = reversed ? viewModel.CornerPinB : viewModel.CornerPinA,
+            SelectedPinB = reversed ? viewModel.CornerPinA : viewModel.CornerPinB,
+        };
+    }
+
+    // Whether the drawn selected corner names its arms the other way round from the view model's selection key.
+    private static bool IsDrawnReversed(AirportEditorFilletOverlay overlay, AirportEditorViewModel viewModel) =>
+        (overlay.Selected is { } drawn) && (viewModel.SelectedCorner is { } held) && (drawn != held);
+
+    // A released tangent handle drag pins both arms of the selected corner as one edit.
+    // The canvas gives the pins in the drawn corner's arm order.
+    private void OnTangentPinsRequested(double aFt, double bFt)
+    {
+        if ((MapCanvas.FilletOverlay is { } overlay) && (IsDrawnReversed(overlay, ViewModel)))
+        {
+            ViewModel.SetCornerTangents(bFt, aFt);
+            return;
+        }
+
+        ViewModel.SetCornerTangents(aFt, bFt);
+    }
+
+    // Leaving the Radius box commits what it holds, as Enter does.
+    private void OnCornerRadiusBoxLostFocus(object? sender, FocusChangedEventArgs e) => CommitCornerRadius();
+
+    // The Radius box's edits are for the corner selected when it took focus.
+    private void OnCornerRadiusBoxGotFocus(object? sender, FocusChangedEventArgs e) => _radiusCorner = ViewModel.SelectedCorner;
+
+    // The Radius box's value is taken for the corner it was typed for, or the box goes back to the draft's radius with the
+    // message under it.
+    private void CommitCornerRadius()
+    {
+        if ((_radiusCorner is { } corner) && (!ViewModel.CommitCornerRadius(corner, CornerRadiusBox.Text)))
+        {
+            CornerRadiusBox.Text = ViewModel.CornerRadiusText;
+        }
+    }
+
+    // Another corner selected: text typed for the corner before is committed to it, and the box shows the new corner's
+    // radius, its edits now for that corner while it keeps focus.
+    private void OnSelectedCornerChanged()
+    {
+        CommitCornerRadius();
+        CornerRadiusBox.Text = ViewModel.CornerRadiusText;
+        _radiusCorner = CornerRadiusBox.IsFocused ? ViewModel.SelectedCorner : null;
+    }
 
     private static LatLon? PositionOf(AirportGroundLayout layout, int? nodeId) =>
         (nodeId is { } id) && layout.Nodes.TryGetValue(id, out GroundNode? node) ? node.Position : null;
@@ -550,6 +618,13 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
     {
         if (HandleExportKey(e))
         {
+            return;
+        }
+
+        if ((e.Source is TextBox { Name: "CornerRadiusBox" }) && (e.Key == Key.Enter) && (e.KeyModifiers == KeyModifiers.None))
+        {
+            CommitCornerRadius();
+            e.Handled = true;
             return;
         }
 
@@ -789,6 +864,11 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
     // selection.
     private void Escape()
     {
+        if (MapCanvas.CancelTangentDrag())
+        {
+            return;
+        }
+
         if (((ViewModel.IsProbeMode) && (ViewModel.ClearProbe())) || ((ViewModel.IsFilletMode) && (ViewModel.ClearSelectedCorner())))
         {
             return;
@@ -839,6 +919,9 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         MapCanvas.StandToggleRequested -= OnStandToggleRequested;
         MapCanvas.ProbeNodePicked -= OnProbeNodePicked;
         MapCanvas.CornerPicked -= OnCornerPicked;
+        MapCanvas.TangentPinsRequested -= OnTangentPinsRequested;
+        CornerRadiusBox.LostFocus -= OnCornerRadiusBoxLostFocus;
+        CornerRadiusBox.GotFocus -= OnCornerRadiusBoxGotFocus;
         MapCanvas.EditTarget = null;
         ViewModel.DrawingCancelRequested -= OnDrawingCancelRequested;
         ViewModel.CenterOnRequested -= OnCenterOnRequested;

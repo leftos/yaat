@@ -224,10 +224,7 @@ public sealed record CornerFilletEdit(CornerFilletOverride? Before, CornerFillet
     /// </summary>
     internal static CornerFilletOverride Oriented(CornerFilletOverride entry, CornerFilletOverride reference)
     {
-        bool sameOrder =
-            string.Equals(entry.TaxiwayA, reference.TaxiwayA, StringComparison.OrdinalIgnoreCase)
-            && (Math.Abs(((((entry.BearingA - reference.BearingA) % 360.0) + 540.0) % 360.0) - 180.0) <= CornerFilletOverride.BearingToleranceDeg);
-        return sameOrder
+        return entry.HasArmAFirst(reference.TaxiwayA, reference.BearingA, reference.BearingB)
             ? entry
             : entry with
             {
