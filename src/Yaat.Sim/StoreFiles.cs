@@ -54,6 +54,22 @@ internal static partial class StoreFiles
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(text);
+        WriteBytesAtomically(path, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(text));
+    }
+
+    /// <summary>
+    /// Writes <paramref name="bytes"/> to <paramref name="path"/> as they are: first to <c>{path}.{guid}.tmp</c> beside it,
+    /// then moved over the target, so no reader sees a half-written file.
+    /// </summary>
+    /// <remarks>As the text overload: the move is retried while the target is held, and the temp file is always deleted.</remarks>
+    /// <param name="path">The file to create or replace; its folder is created when it is missing.</param>
+    /// <param name="bytes">The whole new content.</param>
+    /// <exception cref="IOException">The target stayed locked through every attempt, or the temp file could not be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The target or its folder cannot be written.</exception>
+    internal static void WriteBytesAtomically(string path, byte[] bytes)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(bytes);
         string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
         if (!string.IsNullOrEmpty(folder))
         {
@@ -63,7 +79,7 @@ internal static partial class StoreFiles
         string tmpPath = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            File.WriteAllText(tmpPath, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.WriteAllBytes(tmpPath, bytes);
             ReplaceWithRetry(tmpPath, path);
         }
         finally

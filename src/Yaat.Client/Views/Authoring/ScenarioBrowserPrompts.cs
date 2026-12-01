@@ -45,6 +45,10 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
 
     private static readonly IReadOnlyList<FilePickerFilter> JsonFilter = [new FilePickerFilter("Scenario JSON", ["*.json"])];
 
+    private static readonly IReadOnlyList<FilePickerFilter> ImportFilter = [new FilePickerFilter("Scenario files", ["*.json", "*.zip"])];
+
+    private static readonly IReadOnlyList<FilePickerFilter> ZipFilter = [new FilePickerFilter("Scenario zip", ["*.zip"])];
+
     /// <summary>
     /// Gets or sets what the merge window's MERGED AIRCRAFT editor and pickers work through: the browser's services, the
     /// ground layouts and the navdata load. The Scenario Editor window sets it once the browser's services are built.
@@ -73,7 +77,7 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
     }
 
     /// <inheritdoc/>
-    public Task<IReadOnlyList<string>> PickImportFilesAsync() => picker.OpenFilesAsync(new OpenFileOptions("Import scenarios", JsonFilter));
+    public Task<IReadOnlyList<string>> PickImportFilesAsync() => picker.OpenFilesAsync(new OpenFileOptions("Import scenarios", ImportFilter));
 
     /// <inheritdoc/>
     public Task<string?> PickCompareFileAsync() => picker.OpenFileAsync(new OpenFileOptions("Compare with a scenario file", JsonFilter));
@@ -85,6 +89,10 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
     /// <inheritdoc/>
     public Task<string?> PickExportPathAsync(string suggestedFileName) =>
         picker.SaveFileAsync(new SaveFileOptions("Export JSON", suggestedFileName, JsonFilter, DefaultExtension: "json"));
+
+    /// <inheritdoc/>
+    public Task<string?> PickExportZipPathAsync(string suggestedFileName) =>
+        picker.SaveFileAsync(new SaveFileOptions("Export JSON", suggestedFileName, ZipFilter, DefaultExtension: "zip"));
 
     /// <inheritdoc/>
     public Task<string?> PickExportFolderAsync() => picker.OpenFolderAsync(new OpenFolderOptions("Export all unexported scenarios"));

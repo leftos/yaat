@@ -56,8 +56,8 @@ public class LocalScenarioStoreAuthoringTests
                 string dup2 = newId();
                 store.DuplicateWorkingCopy(Zoa, IdA, dup1);
                 store.DuplicateWorkingCopy(Zoa, IdA, dup2);
-                ImportResult imp1 = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.NewId, newId);
-                ImportResult imp2 = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.NewId, newId);
+                ImportResult imp1 = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.NewId, newId, null);
+                ImportResult imp2 = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.NewId, newId, null);
 
                 string[] ids = [dup1, dup2, imp1.Id!, imp2.Id!];
                 Assert.Equal(4, ids.Distinct(StringComparer.Ordinal).Count());
@@ -160,7 +160,7 @@ public class LocalScenarioStoreAuthoringTests
             {
                 store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
 
-                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.NewId, Ids(3));
+                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.NewId, Ids(3), null);
 
                 Assert.Equal(ImportOutcome.Imported, result.Outcome);
                 Assert.NotEqual(IdA, result.Id);
@@ -176,10 +176,97 @@ public class LocalScenarioStoreAuthoringTests
         InRoot(
             (root, store) =>
             {
-                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.Skip, Ids(4));
+                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.Skip, Ids(4), null);
 
                 Assert.Equal(ImportOutcome.Skipped, result.Outcome);
                 Assert.Null(result.Id);
+                Assert.False(Directory.Exists(Path.Combine(root, Zoa, "local")));
+            }
+        );
+
+    private const string ZipSidecar = "{ \"studentLowestPosition\": \"GND\", \"unknownKey\": [1, 2] }\n";
+
+    private static byte[] Utf8(string text) => new System.Text.UTF8Encoding(false).GetBytes(text);
+
+    [Fact]
+    public void Import_KeepId_FreeId_WithASidecar_WritesItBesideTheCopy() =>
+        InRoot(
+            (root, store) =>
+            {
+                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.KeepId, Ids(50), ZipSidecar);
+
+                Assert.Equal(ImportOutcome.Imported, result.Outcome);
+                Assert.Equal(IdA, result.Id);
+                Assert.False(result.SidecarKept);
+                Assert.Equal(Utf8(ZipSidecar), File.ReadAllBytes(store.GetScenarioSidecarPath(Zoa, IdA)));
+            }
+        );
+
+    [Fact]
+    public void Import_NewId_WithASidecar_WritesItUnderTheNewId() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+
+                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.NewId, Ids(51), ZipSidecar);
+
+                Assert.Equal(ImportOutcome.Imported, result.Outcome);
+                Assert.NotEqual(IdA, result.Id);
+                Assert.False(result.SidecarKept);
+                Assert.Equal(Utf8(ZipSidecar), File.ReadAllBytes(store.GetScenarioSidecarPath(Zoa, result.Id!)));
+                Assert.False(File.Exists(store.GetScenarioSidecarPath(Zoa, IdA)));
+            }
+        );
+
+    [Fact]
+    public void Import_NewId_ASidecarAlreadyAtTheNewId_IsKept_AndTheResultSaysSo() =>
+        InRoot(
+            (root, store) =>
+            {
+                string newId = Ids(52)();
+                string existing = store.GetScenarioSidecarPath(Zoa, newId);
+                Directory.CreateDirectory(Path.GetDirectoryName(existing)!);
+                File.WriteAllText(existing, "{}");
+
+                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.NewId, Ids(52), ZipSidecar);
+
+                Assert.Equal(ImportOutcome.Imported, result.Outcome);
+                Assert.Equal(newId, result.Id);
+                Assert.True(result.SidecarKept);
+                Assert.Equal("{}", File.ReadAllText(existing));
+            }
+        );
+
+    [Fact]
+    public void Import_KeepId_OverAMirror_WithASidecar_WritesIt() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+
+                ImportResult result = store.ImportScenario(
+                    Zoa,
+                    TrainingFixtures.WithNameSuffix(IdA, " (mine)"),
+                    ImportIdChoice.KeepId,
+                    Ids(53),
+                    ZipSidecar
+                );
+
+                Assert.Equal(ImportOutcome.Imported, result.Outcome);
+                Assert.Equal(IdA, result.Id);
+                Assert.Equal(Utf8(ZipSidecar), File.ReadAllBytes(store.GetScenarioSidecarPath(Zoa, IdA)));
+            }
+        );
+
+    [Fact]
+    public void Import_Skip_WithASidecar_WritesNothing() =>
+        InRoot(
+            (root, store) =>
+            {
+                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.Skip, Ids(54), ZipSidecar);
+
+                Assert.Equal(ImportOutcome.Skipped, result.Outcome);
                 Assert.False(Directory.Exists(Path.Combine(root, Zoa, "local")));
             }
         );
@@ -195,7 +282,7 @@ public class LocalScenarioStoreAuthoringTests
                 string edited = TrainingFixtures.WithNameSuffix(IdA, " (imported)");
                 Assert.Equal(ScenarioIdConflict.Both, store.FindIdConflict(Zoa, IdA));
 
-                ImportResult result = store.ImportScenario(Zoa, edited, ImportIdChoice.KeepId, Ids(5));
+                ImportResult result = store.ImportScenario(Zoa, edited, ImportIdChoice.KeepId, Ids(5), null);
 
                 Assert.Equal(ImportOutcome.Imported, result.Outcome);
                 Assert.Equal(IdA, result.Id);
@@ -217,7 +304,7 @@ public class LocalScenarioStoreAuthoringTests
                 store.ApplyServerBody(Zoa, IdA, mirror);
                 Assert.Equal(ScenarioIdConflict.Mirror, store.FindIdConflict(Zoa, IdA));
 
-                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.WithNameSuffix(IdA, " (mine)"), ImportIdChoice.KeepId, Ids(6));
+                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.WithNameSuffix(IdA, " (mine)"), ImportIdChoice.KeepId, Ids(6), null);
 
                 Assert.Equal(ImportOutcome.Imported, result.Outcome);
                 Assert.Equal(IdA, result.Id);
@@ -241,7 +328,7 @@ public class LocalScenarioStoreAuthoringTests
             {
                 store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
 
-                store.ImportScenario(Zoa, TrainingFixtures.Reordered(IdA), ImportIdChoice.KeepId, Ids(7));
+                store.ImportScenario(Zoa, TrainingFixtures.Reordered(IdA), ImportIdChoice.KeepId, Ids(7), null);
 
                 WorkingCopyEntry copy = CopyOf(store, IdA);
                 Assert.Equal(IdA, copy.OriginId);
@@ -256,7 +343,7 @@ public class LocalScenarioStoreAuthoringTests
             {
                 Assert.Equal(ScenarioIdConflict.None, store.FindIdConflict(Zoa, IdB));
 
-                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdB), ImportIdChoice.KeepId, Ids(8));
+                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdB), ImportIdChoice.KeepId, Ids(8), null);
 
                 Assert.Equal(IdB, result.Id);
                 Assert.False(result.Overwrote);
@@ -276,7 +363,7 @@ public class LocalScenarioStoreAuthoringTests
                 store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
                 store.CreateWorkingCopy(Zoa, IdA);
 
-                ImportResult result = store.ImportScenario(Zoa, WithOlderEditorNulls(IdA), ImportIdChoice.KeepId, Ids(30));
+                ImportResult result = store.ImportScenario(Zoa, WithOlderEditorNulls(IdA), ImportIdChoice.KeepId, Ids(30), null);
 
                 Assert.Equal(ImportOutcome.Imported, result.Outcome);
                 Assert.True(result.Overwrote);
@@ -290,7 +377,7 @@ public class LocalScenarioStoreAuthoringTests
         InRoot(
             (root, store) =>
             {
-                ImportResult result = store.ImportScenario(Zoa, WithOlderEditorNulls(IdB), ImportIdChoice.NewId, Ids(31));
+                ImportResult result = store.ImportScenario(Zoa, WithOlderEditorNulls(IdB), ImportIdChoice.NewId, Ids(31), null);
 
                 Assert.Equal(ImportOutcome.Imported, result.Outcome);
                 Assert.NotEqual(IdB, result.Id);
@@ -306,7 +393,7 @@ public class LocalScenarioStoreAuthoringTests
             {
                 store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
 
-                ImportResult result = store.ImportScenario(Zoa, WithOlderEditorNulls(IdA), ImportIdChoice.KeepId, Ids(32));
+                ImportResult result = store.ImportScenario(Zoa, WithOlderEditorNulls(IdA), ImportIdChoice.KeepId, Ids(32), null);
 
                 Assert.Equal(ImportOutcome.Imported, result.Outcome);
                 Assert.False(result.Overwrote);
@@ -320,7 +407,7 @@ public class LocalScenarioStoreAuthoringTests
         InRoot(
             (root, store) =>
             {
-                ImportResult result = store.ImportScenario(Zoa, WithOlderEditorNulls(IdA), ImportIdChoice.Skip, Ids(33));
+                ImportResult result = store.ImportScenario(Zoa, WithOlderEditorNulls(IdA), ImportIdChoice.Skip, Ids(33), null);
 
                 Assert.Equal(ImportOutcome.Skipped, result.Outcome);
                 Assert.Equal(0, result.NullsFixed);
@@ -365,7 +452,7 @@ public class LocalScenarioStoreAuthoringTests
         InRoot(
             (root, store) =>
             {
-                ImportResult result = store.ImportScenario(Zoa, json, ImportIdChoice.KeepId, Ids(40));
+                ImportResult result = store.ImportScenario(Zoa, json, ImportIdChoice.KeepId, Ids(40), null);
 
                 Assert.Equal(ImportOutcome.Imported, result.Outcome);
                 Assert.Equal(0, result.NullsFixed);
@@ -390,7 +477,7 @@ public class LocalScenarioStoreAuthoringTests
         InRoot(
             (root, store) =>
             {
-                ImportResult result = store.ImportScenario(Zoa, json, choice, Ids(9));
+                ImportResult result = store.ImportScenario(Zoa, json, choice, Ids(9), null);
 
                 Assert.Equal(ImportOutcome.Rejected, result.Outcome);
                 Assert.StartsWith("not a scenario", result.Reason, StringComparison.Ordinal);
@@ -407,7 +494,7 @@ public class LocalScenarioStoreAuthoringTests
                 JsonObject scenario = JsonNode.Parse(TrainingFixtures.Read(IdB))!.AsObject();
                 scenario["artccId"] = "ZLA";
 
-                ImportResult result = store.ImportScenario(Zoa, scenario.ToJsonString(), ImportIdChoice.KeepId, Ids(10));
+                ImportResult result = store.ImportScenario(Zoa, scenario.ToJsonString(), ImportIdChoice.KeepId, Ids(10), null);
 
                 Assert.Equal(ImportOutcome.Imported, result.Outcome);
                 Assert.True(result.ArtccMismatch);
@@ -742,7 +829,7 @@ public class LocalScenarioStoreAuthoringTests
                 store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
                 Assert.Equal(ScenarioIdConflict.Mirror, store.FindIdConflict(Zoa, fileId));
 
-                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.WithId(IdA, fileId), ImportIdChoice.KeepId, Ids(20));
+                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.WithId(IdA, fileId), ImportIdChoice.KeepId, Ids(20), null);
 
                 Assert.Equal(ImportOutcome.Imported, result.Outcome);
                 Assert.Equal(IdA, result.Id);
@@ -773,7 +860,7 @@ public class LocalScenarioStoreAuthoringTests
                 store.CreateWorkingCopy(Zoa, IdA);
                 string lower = IdA.ToLowerInvariant();
 
-                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.WithId(IdA, lower), ImportIdChoice.KeepId, Ids(21));
+                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.WithId(IdA, lower), ImportIdChoice.KeepId, Ids(21), null);
 
                 Assert.Equal(IdA, result.Id);
                 Assert.True(result.Overwrote);
@@ -789,7 +876,7 @@ public class LocalScenarioStoreAuthoringTests
         InRoot(
             (root, store) =>
             {
-                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.WithId(IdB, "a/b"), ImportIdChoice.KeepId, Ids(22));
+                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.WithId(IdB, "a/b"), ImportIdChoice.KeepId, Ids(22), null);
 
                 Assert.Equal(ImportOutcome.Rejected, result.Outcome);
                 Assert.Contains("cannot name a file", result.Reason, StringComparison.Ordinal);
@@ -807,7 +894,7 @@ public class LocalScenarioStoreAuthoringTests
                 store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
                 File.WriteAllText(TrainingFixtures.MirrorPath(root, IdA), mirrorText ?? TrainingFixtures.Read(IdB));
 
-                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.KeepId, Ids(23));
+                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.KeepId, Ids(23), null);
 
                 Assert.Equal(ImportOutcome.Rejected, result.Outcome);
                 Assert.Contains(reason, result.Reason, StringComparison.Ordinal);
@@ -824,7 +911,7 @@ public class LocalScenarioStoreAuthoringTests
                 ImportResult result;
                 using (new FileStream(TrainingFixtures.MirrorPath(root, IdA), FileMode.Open, FileAccess.Read, FileShare.None))
                 {
-                    result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.KeepId, Ids(24));
+                    result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.KeepId, Ids(24), null);
                 }
 
                 Assert.Equal(ImportOutcome.Rejected, result.Outcome);
@@ -841,7 +928,7 @@ public class LocalScenarioStoreAuthoringTests
                 store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
                 File.WriteAllText(TrainingFixtures.MirrorPath(root, IdA), TrainingFixtures.Read(IdB));
 
-                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.KeepId, Ids(26));
+                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.KeepId, Ids(26), null);
 
                 Assert.Equal(ImportOutcome.Rejected, result.Outcome);
                 Assert.Equal(
@@ -861,7 +948,7 @@ public class LocalScenarioStoreAuthoringTests
                 JsonObject scenario = JsonNode.Parse(TrainingFixtures.Read(IdB))!.AsObject();
                 scenario["artccId"] = "ZLA";
 
-                ImportResult result = store.ImportScenario(Zoa, scenario.ToJsonString(), ImportIdChoice.Skip, Ids(25));
+                ImportResult result = store.ImportScenario(Zoa, scenario.ToJsonString(), ImportIdChoice.Skip, Ids(25), null);
 
                 Assert.Equal(ImportOutcome.Skipped, result.Outcome);
                 Assert.True(result.ArtccMismatch);
@@ -878,7 +965,7 @@ public class LocalScenarioStoreAuthoringTests
                 byte[] before = File.ReadAllBytes(TrainingFixtures.LocalPath(root, LocalId));
 
                 Assert.Throws<InvalidOperationException>(() =>
-                    store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.NewId, () => LocalId)
+                    store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.NewId, () => LocalId, null)
                 );
 
                 Assert.Equal(before, File.ReadAllBytes(TrainingFixtures.LocalPath(root, LocalId)));
@@ -892,7 +979,7 @@ public class LocalScenarioStoreAuthoringTests
             (root, store) =>
             {
                 Assert.Throws<ArgumentOutOfRangeException>(() =>
-                    store.ImportScenario(Zoa, TrainingFixtures.WithId(IdB, "a/b"), (ImportIdChoice)3, Ids(26))
+                    store.ImportScenario(Zoa, TrainingFixtures.WithId(IdB, "a/b"), (ImportIdChoice)3, Ids(26), null)
                 );
 
                 Assert.False(Directory.Exists(Path.Combine(root, Zoa)));
@@ -970,7 +1057,13 @@ public class LocalScenarioStoreAuthoringTests
                 // The copy's file goes and its exported sidecar stays behind, an orphan the import must not inherit.
                 File.Delete(TrainingFixtures.LocalPath(root, IdA));
 
-                ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.WithNameSuffix(IdA, " (mine)"), ImportIdChoice.KeepId, Ids(12));
+                ImportResult result = store.ImportScenario(
+                    Zoa,
+                    TrainingFixtures.WithNameSuffix(IdA, " (mine)"),
+                    ImportIdChoice.KeepId,
+                    Ids(12),
+                    null
+                );
 
                 Assert.Equal(ImportOutcome.Imported, result.Outcome);
                 Assert.False(result.Overwrote);

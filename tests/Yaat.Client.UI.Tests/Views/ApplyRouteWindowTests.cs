@@ -912,6 +912,8 @@ public sealed class ApplyRouteWindowTests : IDisposable
 
         public Task<string?> PickExportPathAsync(string suggestedFileName) => Task.FromResult<string?>(null);
 
+        public Task<string?> PickExportZipPathAsync(string suggestedFileName) => Task.FromResult<string?>(null);
+
         public Task<string?> PickExportFolderAsync() => Task.FromResult<string?>(null);
 
         public Task<UnsavedChangesChoice> AskUnsavedChangesAsync(string scenarioName, UnsavedChangesContext context) =>

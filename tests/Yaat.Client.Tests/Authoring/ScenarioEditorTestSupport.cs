@@ -314,6 +314,9 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
     /// <summary>Gets the file names the export picker was offered.</summary>
     public List<string> ExportSuggested { get; } = [];
 
+    /// <summary>Gets the file names the zip export picker offered, in order; it answers <see cref="ExportPath"/>.</summary>
+    public List<string> ExportZipSuggested { get; } = [];
+
     /// <summary>Gets or sets the folder the export-all picker answers; null as the user cancelling it.</summary>
     public string? ExportFolder { get; set; }
 
@@ -395,6 +398,12 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
     public Task<string?> PickExportPathAsync(string suggestedFileName)
     {
         ExportSuggested.Add(suggestedFileName);
+        return Task.FromResult(ExportPath);
+    }
+
+    public Task<string?> PickExportZipPathAsync(string suggestedFileName)
+    {
+        ExportZipSuggested.Add(suggestedFileName);
         return Task.FromResult(ExportPath);
     }
 

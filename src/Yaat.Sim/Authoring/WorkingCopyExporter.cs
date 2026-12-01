@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
+using System.IO.Compression;
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -160,6 +162,48 @@ public static class WorkingCopyExporter
             throw new InvalidOperationException($"An export that is {result.Outcome} has nothing to write; {path} was not written.");
         }
 
+        RefuseVnasCache(path);
+        StoreFiles.WriteAtomically(path, result.Json);
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation("Exported a scenario to {Path}", path);
+        }
+    }
+
+    /// <summary>
+    /// Writes a scenario zip to <paramref name="path"/> in one step: two entries at its root, <c>{scenarioId}.json</c>
+    /// holding <paramref name="json"/> and <c>{scenarioId}.sidecar.json</c> holding <paramref name="sidecarText"/>, both
+    /// UTF-8 without a BOM and written as given. The archive is built in memory, then written atomically.
+    /// </summary>
+    /// <param name="path">The file to create or replace; its folder is created when it is missing.</param>
+    /// <param name="json">The export's JSON: the <see cref="ExportResult.Json"/> of a written full export.</param>
+    /// <param name="sidecarText">The working copy's scenario sidecar text, as its file holds it.</param>
+    /// <param name="scenarioId">The working copy's id, which names both entries.</param>
+    /// <exception cref="ArgumentException"><paramref name="scenarioId"/> cannot name a file.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The path lies inside the vNAS cache, which only the downloaders write; nothing is written.
+    /// </exception>
+    public static void WriteZipTo(string path, string json, string sidecarText, string scenarioId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(json);
+        ArgumentNullException.ThrowIfNull(sidecarText);
+        if (!StoreFiles.IsValidId(scenarioId))
+        {
+            throw new ArgumentException($"The scenario id {scenarioId} cannot name a file.", nameof(scenarioId));
+        }
+
+        RefuseVnasCache(path);
+        StoreFiles.WriteBytesAtomically(path, ZipBytes(json, sidecarText, scenarioId));
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation("Exported scenario {ScenarioId} with its sidecar as a zip to {Path}", scenarioId, path);
+        }
+    }
+
+    // The vNAS cache is the downloaders' alone: an export into it is refused before any byte is written.
+    private static void RefuseVnasCache(string path)
+    {
         string cacheDir = VnasCacheFolder.FullPath();
         if (VnasCacheFolder.Contains(cacheDir, path))
         {
@@ -167,12 +211,26 @@ public static class WorkingCopyExporter
                 $"Refusing to export to {path}: it is inside the vNAS cache ({cacheDir}), which only the downloaders write."
             );
         }
+    }
 
-        StoreFiles.WriteAtomically(path, result.Json);
-        if (Log.IsEnabled(LogLevel.Information))
+    // The zip's bytes: the scenario entry, then the sidecar entry, no folder part in either name.
+    private static byte[] ZipBytes(string json, string sidecarText, string scenarioId)
+    {
+        using var buffer = new MemoryStream();
+        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         {
-            Log.LogInformation("Exported a scenario to {Path}", path);
+            AddZipEntry(zip, scenarioId + ".json", json);
+            AddZipEntry(zip, scenarioId + LocalScenarioStore.ScenarioSidecarSuffix, sidecarText);
         }
+
+        return buffer.ToArray();
+    }
+
+    private static void AddZipEntry(ZipArchive zip, string name, string text)
+    {
+        ZipArchiveEntry entry = zip.CreateEntry(name, CompressionLevel.Optimal);
+        using Stream stream = entry.Open();
+        stream.Write(new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(text));
     }
 
     /// <summary>

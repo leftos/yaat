@@ -116,7 +116,7 @@ public class LocalScenarioStoreBackupTests
             {
                 string old = CopyOfIdA(store);
 
-                store.ImportScenario(Zoa, TrainingFixtures.WithNameSuffix(IdA, " (imported)"), ImportIdChoice.KeepId, () => "UNUSED-1");
+                store.ImportScenario(Zoa, TrainingFixtures.WithNameSuffix(IdA, " (imported)"), ImportIdChoice.KeepId, () => "UNUSED-1", null);
 
                 Assert.Equal([old], BackupTexts(root, IdA));
             }
@@ -134,7 +134,8 @@ public class LocalScenarioStoreBackupTests
                     Zoa,
                     TrainingFixtures.WithNameSuffix(IdA, " (imported)"),
                     ImportIdChoice.KeepId,
-                    () => "UNUSED-1"
+                    () => "UNUSED-1",
+                    null
                 );
 
                 Assert.Equal(ImportOutcome.Imported, result.Outcome);
@@ -391,7 +392,7 @@ public class LocalScenarioStoreBackupTests
                             store.SaveWorkingCopy(Zoa, IdA, edited);
                             break;
                         case "import":
-                            store.ImportScenario(Zoa, edited, ImportIdChoice.KeepId, () => "UNUSED-1");
+                            store.ImportScenario(Zoa, edited, ImportIdChoice.KeepId, () => "UNUSED-1", null);
                             break;
                         case "merge":
                             store.ApplyMerge(Zoa, IdA, edited, changed, LocalScenarioStore.ComputeVersion(changed));
@@ -532,6 +533,75 @@ public class LocalScenarioStoreBackupTests
 
                 Assert.Equal(["{ \"v\": 2 }", "{ \"v\": 3 }"], [.. SidecarBackups(root, LocalId).Select(File.ReadAllText)]);
                 Assert.Contains("\"studentLowestPosition\": \"GND\"", File.ReadAllText(sidecar), StringComparison.Ordinal);
+            }
+        );
+
+    [Fact]
+    public void ImportKeepId_OverACopyWithALocalSidecar_BacksItUp_ThenWritesTheFilesSidecar() =>
+        InRoot(
+            10,
+            (root, store, _, _) =>
+            {
+                CopyOfIdA(store);
+                string sidecar = store.GetScenarioSidecarPath(Zoa, IdA);
+                File.WriteAllText(sidecar, "{ \"liveSession\": true }");
+
+                ImportResult result = store.ImportScenario(
+                    Zoa,
+                    TrainingFixtures.WithNameSuffix(IdA, " (imported)"),
+                    ImportIdChoice.KeepId,
+                    () => "UNUSED-1",
+                    "{ \"studentLowestPosition\": \"GND\" }"
+                );
+
+                Assert.Equal(ImportOutcome.Imported, result.Outcome);
+                Assert.Equal(["{ \"liveSession\": true }"], [.. SidecarBackups(root, IdA).Select(File.ReadAllText)]);
+                Assert.Equal("{ \"studentLowestPosition\": \"GND\" }", File.ReadAllText(sidecar));
+            }
+        );
+
+    [Fact]
+    public void ImportKeepId_OverACopyWithALocalSidecar_PlainJson_LeavesTheSidecar() =>
+        InRoot(
+            10,
+            (root, store, _, _) =>
+            {
+                CopyOfIdA(store);
+                string sidecar = store.GetScenarioSidecarPath(Zoa, IdA);
+                File.WriteAllText(sidecar, "{ \"liveSession\": true }");
+
+                store.ImportScenario(Zoa, TrainingFixtures.WithNameSuffix(IdA, " (imported)"), ImportIdChoice.KeepId, () => "UNUSED-1", null);
+
+                Assert.Equal("{ \"liveSession\": true }", File.ReadAllText(sidecar));
+            }
+        );
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ImportKeepId_WithASidecar_TheStraySidecarsBackupFails_WritesNoCopy(bool overMirror) =>
+        InRoot(
+            10,
+            (root, store, _, _) =>
+            {
+                if (overMirror)
+                {
+                    store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+                }
+
+                string stray = store.GetScenarioSidecarPath(Zoa, IdA);
+                Directory.CreateDirectory(Path.GetDirectoryName(stray)!);
+                File.WriteAllText(stray, "{ \"liveSession\": true }");
+                string blocker = SidecarBackupDir(root, IdA);
+                Directory.CreateDirectory(Path.GetDirectoryName(blocker)!);
+                File.WriteAllText(blocker, "a file where the sidecar backups folder goes");
+
+                Assert.ThrowsAny<IOException>(() =>
+                    store.ImportScenario(Zoa, TrainingFixtures.WithNameSuffix(IdA, " (imported)"), ImportIdChoice.KeepId, () => "UNUSED-1", "{}")
+                );
+
+                Assert.False(File.Exists(store.GetWorkingCopyPath(Zoa, IdA)));
+                Assert.Equal("{ \"liveSession\": true }", File.ReadAllText(stray));
             }
         );
 

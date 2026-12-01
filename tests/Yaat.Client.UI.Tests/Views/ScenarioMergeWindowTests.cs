@@ -980,6 +980,8 @@ public sealed class ScenarioMergeWindowTests
 
         public Task<string?> PickExportPathAsync(string suggestedFileName) => Unasked<string?>();
 
+        public Task<string?> PickExportZipPathAsync(string suggestedFileName) => Unasked<string?>();
+
         public Task<string?> PickExportFolderAsync() => Unasked<string?>();
 
         public Task<ImportConflictAnswer> AskImportConflictAsync(ImportConflictQuestion question) => Unasked<ImportConflictAnswer>();

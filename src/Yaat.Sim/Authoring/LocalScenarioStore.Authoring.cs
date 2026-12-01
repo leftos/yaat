@@ -327,12 +327,20 @@ public sealed partial class LocalScenarioStore
     /// <param name="json">The file's text.</param>
     /// <param name="choice">What to do with the file's id.</param>
     /// <param name="newId">Makes the id for <see cref="ImportIdChoice.NewId"/>.</param>
+    /// <param name="sidecarText">
+    /// The scenario sidecar the file came with (a scenario zip's), or null for a plain JSON file. It is written beside the
+    /// imported copy under the store's lock: under a new id it is created and never replaces a sidecar already there (the
+    /// result says so with <see cref="ImportResult.SidecarKept"/>); keeping the id it replaces the copy's sidecar, which is
+    /// backed up first; a skip writes nothing. Null leaves the sidecars as they are.
+    /// </param>
     /// <returns>What was written, or why nothing was.</returns>
     /// <exception cref="IOException">
-    /// Keep id over an existing working copy, and the backup of its old text could not be written; nothing was written.
+    /// Keep id over an existing working copy, and the backup of its old text or sidecar could not be written; or keep id
+    /// with a sidecar, and the backup of a sidecar already at the id could not be written: nothing was written. A new id's
+    /// sidecar is written before its copy, so a failed write leaves at most an orphan sidecar, never a copy without it.
     /// </exception>
     /// <exception cref="InvalidOperationException"><paramref name="newId"/> gave an id a working copy already has.</exception>
-    public ImportResult ImportScenario(string artccId, string json, ImportIdChoice choice, Func<string> newId)
+    public ImportResult ImportScenario(string artccId, string json, ImportIdChoice choice, Func<string> newId, string? sidecarText)
     {
         if (!Enum.IsDefined(choice))
         {
@@ -360,10 +368,10 @@ public sealed partial class LocalScenarioStore
             return new ImportResult(ImportOutcome.Skipped, null, false, mismatch, null, 0);
         }
 
-        ImportText text = TextToStore(scenario!, json);
+        ImportText text = TextToStore(scenario!, json, sidecarText);
         return choice switch
         {
-            ImportIdChoice.NewId => ImportWithNewId(dir, scenario!, newId(), mismatch, text.NullsFixed),
+            ImportIdChoice.NewId => ImportWithNewId(dir, scenario!, newId(), mismatch, text),
             ImportIdChoice.KeepId => StoreFiles.IsValidId(fileId)
                 ? ImportKeepingId(dir, fileId, scenario!, text, mismatch)
                 : ImportResult.Rejected($"its id {fileId} cannot name a file (letters, digits, '_' and '-' only)"),
@@ -373,7 +381,7 @@ public sealed partial class LocalScenarioStore
 
     // The text an import stores: the file's text, or the file with the empty numbers it holds as null repaired, and how
     // many values that fixed. Text JsonObject refuses (a repeated key) is stored as it is, as it always was.
-    private static ImportText TextToStore(JsonObject scenario, string json)
+    private static ImportText TextToStore(JsonObject scenario, string json, string? sidecarText)
     {
         string text = ScenarioNullNormalizer.Repair(json, out int nullsFixed);
         if (nullsFixed > 0)
@@ -383,20 +391,23 @@ public sealed partial class LocalScenarioStore
             ScenarioNullNormalizer.Fix(scenario);
         }
 
-        return new ImportText(text, nullsFixed);
+        return new ImportText(text, nullsFixed, sidecarText);
     }
 
     // The id comes from the caller's factory before the root lock is taken, so no foreign code runs under it.
-    private ImportResult ImportWithNewId(string dir, JsonObject scenario, string id, bool mismatch, int nullsFixed)
+    // A sidecar the file came with is created beside the new copy, never over one already there.
+    private ImportResult ImportWithNewId(string dir, JsonObject scenario, string id, bool mismatch, ImportText text)
     {
         RequireValidId(id);
+        bool sidecarKept;
         lock (_gate)
         {
             RequireNoWorkingCopy(dir, id);
+            sidecarKept = (text.SidecarText is { } sidecar) && !StoreFiles.TryCreateAtomically(ScenarioSidecarFilePath(dir, id), sidecar);
             WriteLocalOnly(dir, id, RewriteId(scenario, id));
         }
 
-        return new ImportResult(ImportOutcome.Imported, id, false, mismatch, null, nullsFixed);
+        return new ImportResult(ImportOutcome.Imported, id, false, mismatch, null, text.NullsFixed) { SidecarKept = sidecarKept };
     }
 
     // An id that matches a stored working copy or mirror in all but letter case takes the stored casing, in the file
@@ -416,16 +427,52 @@ public sealed partial class LocalScenarioStore
                     WriteSidecar(dir, copyId, LocalOnlySidecar);
                 }
 
+                WriteImportedSidecar(dir, copyId, text.SidecarText);
                 return new ImportResult(ImportOutcome.Imported, copyId, true, mismatch, null, text.NullsFixed);
             }
 
             if (StoredId(dir, ServerFolder, fileId) is { } mirrorId)
             {
-                return ImportOverMirror(dir, mirrorId, TextWithId(scenario, text.Text, fileId, mirrorId), mismatch, text.NullsFixed);
+                BackUpStraySidecar(dir, mirrorId, text.SidecarText, kept);
+                ImportResult overMirror = ImportOverMirror(
+                    dir,
+                    mirrorId,
+                    TextWithId(scenario, text.Text, fileId, mirrorId),
+                    mismatch,
+                    text.NullsFixed
+                );
+                if (overMirror.Outcome == ImportOutcome.Imported)
+                {
+                    WriteImportedSidecar(dir, mirrorId, text.SidecarText);
+                }
+
+                return overMirror;
             }
 
+            BackUpStraySidecar(dir, fileId, text.SidecarText, kept);
             WriteLocalOnly(dir, fileId, text.Text);
+            WriteImportedSidecar(dir, fileId, text.SidecarText);
             return new ImportResult(ImportOutcome.Imported, fileId, false, mismatch, null, text.NullsFixed);
+        }
+    }
+
+    // Before a keep-id import with a sidecar writes anything over a mirror or a free id, a stray local sidecar already at
+    // the id is backed up (a no-op when there is none or the newest backup holds it); a failed backup writes nothing.
+    private void BackUpStraySidecar(string dir, string id, string? sidecarText, int kept)
+    {
+        if (sidecarText is not null)
+        {
+            BackUpScenarioSidecar(dir, id, kept, force: false);
+        }
+    }
+
+    // A keep-id import's sidecar, under the lock, once any sidecar at the id is backed up: written over it. Nothing for a
+    // file that came without one.
+    private static void WriteImportedSidecar(string dir, string id, string? sidecarText)
+    {
+        if (sidecarText is not null)
+        {
+            StoreFiles.WriteAtomically(ScenarioSidecarFilePath(dir, id), sidecarText);
         }
     }
 
@@ -530,7 +577,7 @@ public sealed partial class LocalScenarioStore
     }
 
     // The text an import stores and how many empty numbers it fixed to make that text readable.
-    private sealed record ImportText(string Text, int NullsFixed);
+    private sealed record ImportText(string Text, int NullsFixed, string? SidecarText);
 }
 
 /// <summary>What an import does with the file's scenario id.</summary>
@@ -590,5 +637,11 @@ public enum ImportOutcome
 /// </param>
 public sealed record ImportResult(ImportOutcome Outcome, string? Id, bool Overwrote, bool ArtccMismatch, string? Reason, int NullsFixed)
 {
+    /// <summary>
+    /// Gets whether the file's scenario sidecar was not written because the new id already had one, which was kept; false
+    /// otherwise.
+    /// </summary>
+    public bool SidecarKept { get; init; }
+
     internal static ImportResult Rejected(string reason) => new(ImportOutcome.Rejected, null, false, false, reason, 0);
 }

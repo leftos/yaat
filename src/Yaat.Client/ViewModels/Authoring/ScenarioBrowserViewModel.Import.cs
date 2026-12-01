@@ -1,7 +1,14 @@
+using System.Collections.ObjectModel;
+using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using Yaat.Client.Services;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
+using Yaat.Sim.Simulation;
 
 namespace Yaat.Client.ViewModels.Authoring;
 
@@ -10,9 +17,13 @@ namespace Yaat.Client.ViewModels.Authoring;
 // of the same kind (working copy, server scenario or both); a clash of another kind asks again. Compare… opens the merge
 // window two-way over the scenario holding the id (mine) and the file (theirs), then asks the clash again; it is never
 // applied to the remaining files. A file that cannot be read, is rejected, names another ARTCC, or held empty numbers an
-// older YAATEdit version wrote is a notice.
+// older YAATEdit version wrote is a notice. A scenario zip (Export JSON of a copy with a scenario sidecar) brings its
+// sidecar, which the store writes beside the imported copy; a zip of any other shape is not imported.
 public sealed partial class ScenarioBrowserViewModel
 {
+    // The most one entry of a scenario zip may unpack to.
+    private const int MaxScenarioZipEntryBytes = 16 * 1024 * 1024;
+
     /// <summary>
     /// Gets or sets what is run, on the UI thread, before an import or merge writes over a working copy (its ARTCC and
     /// id; an import runs it before its ReplaceGuard is asked): the editor lets its save in flight land first and holds
@@ -54,6 +65,11 @@ public sealed partial class ScenarioBrowserViewModel
     private async Task ImportFileAsync(string artcc, string path, int remaining, ImportRun run)
     {
         (bool read, ImportFile? file) = await TryStoreAsync(Path.GetFileName(path), "reading", () => ReadImportFile(path)).ConfigureAwait(false);
+        if (read && (file is null))
+        {
+            await OnUiAsync(() => AddNotice(NotAScenarioZipNotice(Path.GetFileName(path)))).ConfigureAwait(false);
+        }
+
         if (!read || (file is null))
         {
             return;
@@ -96,7 +112,11 @@ public sealed partial class ScenarioBrowserViewModel
     private async Task ImportChosenAsync(string artcc, ImportFile file, ImportIdChoice choice, ImportRun run)
     {
         LocalScenarioStore store = _services.Store;
-        (_, ImportResult? result) = await TryStoreAsync(file.Label, "importing", () => store.ImportScenario(artcc, file.Text, choice, NextId))
+        (_, ImportResult? result) = await TryStoreAsync(
+                file.Label,
+                "importing",
+                () => store.ImportScenario(artcc, file.Text, choice, NextId, file.SidecarText)
+            )
             .ConfigureAwait(false);
         if (result is not null)
         {
@@ -105,12 +125,128 @@ public sealed partial class ScenarioBrowserViewModel
         }
     }
 
-    private static ImportFile ReadImportFile(string path)
+    // A JSON file as text, or a scenario zip's scenario and sidecar; null for a zip that is not a scenario zip. A sidecar
+    // that does not parse is dropped, and the file says so.
+    private static ImportFile? ReadImportFile(string path)
     {
-        string text = File.ReadAllText(path);
-        (string? id, string? name) = PeekIdAndName(text);
-        return new ImportFile(path, text, id, name);
+        byte[] bytes = File.ReadAllBytes(path);
+        if (!RecordingCompression.IsZipArchive(bytes))
+        {
+            string text = DecodeText(bytes);
+            (string? id, string? name) = PeekIdAndName(text);
+            return new ImportFile(path, text, id, name, null);
+        }
+
+        string fileName = Path.GetFileName(path);
+        if (ReadScenarioZip(fileName, bytes) is not { } zip)
+        {
+            return null;
+        }
+
+        (string? zipId, string? zipName) = PeekIdAndName(zip.Json);
+        bool sidecarReads = (zip.Sidecar is { } sidecar) && SidecarReads(fileName, sidecar);
+        return new ImportFile(path, zip.Json, zipId, zipName, sidecarReads ? zip.Sidecar : null)
+        {
+            SidecarDropped = (zip.Sidecar is not null) && !sidecarReads,
+        };
     }
+
+    // Whether a scenario zip's sidecar parses; when it does not, the loader's warnings are logged.
+    private static bool SidecarReads(string fileName, string sidecar)
+    {
+        var warnings = new List<string>();
+        if (ScenarioSidecarLoader.ReadText(fileName, sidecar, warnings) is not null)
+        {
+            return true;
+        }
+
+        if (Log.IsEnabled(LogLevel.Warning))
+        {
+            Log.LogWarning("Import: the sidecar in {File} does not read: {Warnings}", fileName, string.Join("; ", warnings));
+        }
+
+        return false;
+    }
+
+    // The text as File.ReadAllText reads it: UTF-8 unless a byte order mark names another encoding, the mark dropped.
+    private static string DecodeText(byte[] bytes)
+    {
+        using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd();
+    }
+
+    // A scenario zip's texts, read into memory by name and never extracted; null when the zip is damaged, is not a
+    // scenario zip's shape, or has an entry over the ceiling.
+    private static (string Json, string? Sidecar)? ReadScenarioZip(string fileName, byte[] bytes)
+    {
+        try
+        {
+            using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+            if (ScenarioZipEntries(zip.Entries) is not { } entries)
+            {
+                return null;
+            }
+
+            var reader = new BoundedZipReader(fileName);
+            string json = ReadZipEntryText(reader, entries.Scenario);
+            return (json, (entries.Sidecar is { } sidecar) ? ReadZipEntryText(reader, sidecar) : null);
+        }
+        catch (InvalidDataException ex)
+        {
+            if (Log.IsEnabled(LogLevel.Warning))
+            {
+                Log.LogWarning(ex, "Import: {File} is not a readable scenario zip", fileName);
+            }
+
+            return null;
+        }
+    }
+
+    // The scenario entry and the sidecar entry, or null when the zip is not a scenario zip: exactly one root entry named
+    // "{base}.json" (not ".sidecar.json") and at most one other, named "{base}.sidecar.json", matched exactly (letter case
+    // included) as the exporter writes them; no entry name holds a folder.
+    private static (ZipArchiveEntry Scenario, ZipArchiveEntry? Sidecar)? ScenarioZipEntries(ReadOnlyCollection<ZipArchiveEntry> entries)
+    {
+        if (
+            (entries.Count > 2)
+            || entries.Any(e => (e.FullName.Contains('/', StringComparison.Ordinal)) || (e.FullName.Contains('\\', StringComparison.Ordinal)))
+        )
+        {
+            return null;
+        }
+
+        ZipArchiveEntry[] scenarios = [.. entries.Where(e => IsScenarioEntryName(e.FullName))];
+        if (scenarios.Length != 1)
+        {
+            return null;
+        }
+
+        ZipArchiveEntry scenario = scenarios[0];
+        ZipArchiveEntry? other = entries.FirstOrDefault(e => !ReferenceEquals(e, scenario));
+        string sidecarName = scenario.FullName[..^".json".Length] + LocalScenarioStore.ScenarioSidecarSuffix;
+        return ((other is null) || string.Equals(other.FullName, sidecarName, StringComparison.Ordinal)) ? (scenario, other) : null;
+    }
+
+    private static bool IsScenarioEntryName(string name) =>
+        name.EndsWith(".json", StringComparison.Ordinal) && !name.EndsWith(LocalScenarioStore.ScenarioSidecarSuffix, StringComparison.Ordinal);
+
+    // One entry's text, refused past the scenario zip's ceiling: by its header first, then by what it unpacked to.
+    private static string ReadZipEntryText(BoundedZipReader reader, ZipArchiveEntry entry)
+    {
+        if (entry.Length > MaxScenarioZipEntryBytes)
+        {
+            throw EntryTooLarge(entry);
+        }
+
+        byte[] content = reader.Read(entry);
+        return (content.Length > MaxScenarioZipEntryBytes) ? throw EntryTooLarge(entry) : DecodeText(content);
+    }
+
+    private static InvalidDataException EntryTooLarge(ZipArchiveEntry entry) =>
+        new($"The entry {entry.FullName} is larger than {MaxScenarioZipEntryBytes} bytes.");
+
+    private static string NotAScenarioZipNotice(string fileName) =>
+        $"{fileName} is not a scenario zip: it must hold {{id}}.json and, optionally, {{id}}.sidecar.json.";
 
     // What holds the file's id; null when the file has no id that can name a file, so it takes a new one.
     private static ScenarioIdConflict? ConflictOf(LocalScenarioStore store, string artcc, ImportFile file) =>
@@ -273,7 +409,8 @@ public sealed partial class ScenarioBrowserViewModel
         LocalScenarioStore store = _services.Store;
         if (!hasCopy)
         {
-            ImportResult result = await Task.Run(() => store.ImportScenario(artcc, merged, ImportIdChoice.KeepId, NextId)).ConfigureAwait(false);
+            ImportResult result = await Task.Run(() => store.ImportScenario(artcc, merged, ImportIdChoice.KeepId, NextId, null))
+                .ConfigureAwait(false);
             if (result.Outcome != ImportOutcome.Imported)
             {
                 throw new InvalidOperationException($"Not written: {result.Reason}");
@@ -380,6 +517,23 @@ public sealed partial class ScenarioBrowserViewModel
         {
             AddNotice(WithFixedCount($"{file.Label}: imported", result.NullsFixed));
         }
+
+        NoteImportedSidecar(file, result);
+    }
+
+    // The notices of an imported file's scenario sidecar: dropped because it did not parse, or not written because the
+    // new id already had one.
+    private void NoteImportedSidecar(ImportFile file, ImportResult result)
+    {
+        if (file.SidecarDropped)
+        {
+            AddNotice($"The sidecar in {Path.GetFileName(file.Path)} could not be read; the scenario was imported without it.");
+        }
+
+        if (result.SidecarKept)
+        {
+            AddNotice($"A scenario sidecar already exists for {result.Id}; it was kept.");
+        }
     }
 
     // The notice with how many empty numbers the import fixed, as a clause after a semicolon; the notice alone when the
@@ -393,10 +547,13 @@ public sealed partial class ScenarioBrowserViewModel
     // the shown ARTCC ("imported into", "compared in").
     private static string OtherArtccNotice(string name, string verb, string artcc) => $"{name}: its artccId names another ARTCC; {verb} {artcc}";
 
-    // One picked file: its path, text, and the id and name it holds when it is a scenario object.
-    private sealed record ImportFile(string Path, string Text, string? Id, string? Name)
+    // One picked file: its path, its scenario text, the id and name that text holds when it is a scenario object, and the
+    // scenario sidecar a scenario zip brought (null for a plain JSON file, or when it did not parse: then SidecarDropped).
+    private sealed record ImportFile(string Path, string Text, string? Id, string? Name, string? SidecarText)
     {
         public string Label => Name ?? System.IO.Path.GetFileName(Path);
+
+        public bool SidecarDropped { get; init; }
     }
 
     // The state one import carries from file to file.

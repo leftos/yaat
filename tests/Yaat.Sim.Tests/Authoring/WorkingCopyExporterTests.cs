@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Reflection;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -275,6 +276,50 @@ public class WorkingCopyExporterTests
 
         Assert.Contains("vNAS cache", refused.Message, StringComparison.Ordinal);
         Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public void WriteZipTo_UnderCache_Throws_WritesNothing()
+    {
+        string path = YaatPaths.Combine("cache", "export-" + Guid.NewGuid().ToString("N") + ".zip");
+
+        InvalidOperationException refused = Assert.Throws<InvalidOperationException>(() =>
+            WorkingCopyExporter.WriteZipTo(path, "{}", "{}", TrainingFixtures.IdA)
+        );
+
+        Assert.Contains("vNAS cache", refused.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public void WriteZipTo_WritesTheScenarioAndTheSidecar_NamedByTheId_AsGiven()
+    {
+        const string Json = "{\n  \"id\": \"S1\",\n  \"name\": \"Zürich\"\n}";
+        const string Sidecar = "{ \"liveSession\": true, \"unknown\": 1 }\n";
+        string dir = TrainingFixtures.NewRoot();
+        string path = Path.Combine(dir, "nested", "s1.zip");
+        try
+        {
+            WorkingCopyExporter.WriteZipTo(path, Json, Sidecar, "S1");
+
+            using ZipArchive zip = ZipFile.OpenRead(path);
+            Assert.Equal(["S1.json", "S1.sidecar.json"], zip.Entries.Select(e => e.FullName));
+            Assert.Equal(new UTF8Encoding(false).GetBytes(Json), EntryBytes(zip.Entries[0]));
+            Assert.Equal(new UTF8Encoding(false).GetBytes(Sidecar), EntryBytes(zip.Entries[1]));
+            Assert.Equal([path], Directory.GetFiles(dir, "*", SearchOption.AllDirectories));
+        }
+        finally
+        {
+            TrainingFixtures.DeleteDir(dir);
+        }
+    }
+
+    private static byte[] EntryBytes(ZipArchiveEntry entry)
+    {
+        using Stream stream = entry.Open();
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
     }
 
     [Fact]

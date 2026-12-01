@@ -40,6 +40,39 @@ internal sealed class ScenarioExportViewModel(LocalScenarioStore store, TimeProv
         store.RecordExport(artccId, id, clock.GetUtcNow());
     }
 
+    /// <summary>
+    /// Whether Export JSON of the working copy writes a zip: a full export of a copy whose scenario sidecar file exists
+    /// beside it. A clean export never does.
+    /// </summary>
+    /// <param name="artccId">The ARTCC.</param>
+    /// <param name="id">The working copy's id.</param>
+    /// <param name="kind">Full or clean.</param>
+    /// <returns>True when the export is a zip of the copy and its sidecar.</returns>
+    public bool ZipsWith(string artccId, string id, ExportKind kind) =>
+        (kind == ExportKind.Full) && File.Exists(store.GetScenarioSidecarPath(artccId, id));
+
+    /// <summary>
+    /// Writes a prepared full export as a zip with the copy's scenario sidecar read from its file as it is, then records
+    /// the export; a failed write records nothing.
+    /// </summary>
+    /// <param name="artccId">The ARTCC.</param>
+    /// <param name="id">The working copy's id, which names both entries.</param>
+    /// <param name="result">A written result of <see cref="Prepare"/>.</param>
+    /// <param name="path">The zip to write.</param>
+    /// <exception cref="InvalidOperationException">The result has nothing to write; nothing is written.</exception>
+    public void WriteZip(string artccId, string id, ExportResult result, string path)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        if ((result.Outcome != ExportOutcome.Written) || (result.Json is null))
+        {
+            throw new InvalidOperationException($"An export that is {result.Outcome} has nothing to write; {path} was not written.");
+        }
+
+        string sidecarText = File.ReadAllText(store.GetScenarioSidecarPath(artccId, id));
+        WorkingCopyExporter.WriteZipTo(path, result.Json, sidecarText, id);
+        store.RecordExport(artccId, id, clock.GetUtcNow());
+    }
+
     /// <summary>The notice of a refused or corrupt export: the scenario's name and each error.</summary>
     /// <param name="name">The scenario's name.</param>
     /// <param name="result">The refused or corrupt result.</param>
@@ -59,11 +92,15 @@ internal sealed class ScenarioExportViewModel(LocalScenarioStore store, TimeProv
     /// <param name="name">The scenario's name.</param>
     /// <param name="kind">Full or clean.</param>
     /// <param name="result">The written result.</param>
+    /// <param name="sidecarIncluded">
+    /// Whether the export carries the scenario sidecar (a zip): then the parts only the sidecar holds are in it, and the
+    /// notice does not say they are missing.
+    /// </param>
     /// <returns>The notice lines.</returns>
-    public static IReadOnlyList<string> WarningNotices(string name, ExportKind kind, ExportResult result)
+    public static IReadOnlyList<string> WarningNotices(string name, ExportKind kind, ExportResult result, bool sidecarIncluded)
     {
         var notices = new List<string>();
-        if (WorkingCopyExporter.DescribeParts(kind, result.Parts, result.SidecarParts) is { } parts)
+        if (WorkingCopyExporter.DescribeParts(kind, result.Parts, sidecarIncluded ? [] : result.SidecarParts) is { } parts)
         {
             notices.Add($"{name}: {parts}");
         }
@@ -86,6 +123,11 @@ internal sealed class ScenarioExportViewModel(LocalScenarioStore store, TimeProv
     /// <param name="id">The scenario's id.</param>
     /// <returns>The file name, with <c>.json</c>.</returns>
     public static string BulkFileName(string name, string id) => (SafeName(name) is { Length: > 0 } safe ? $"{safe}-{id}" : id) + ".json";
+
+    /// <summary>A JSON export's file name with <c>.zip</c> in place of its extension, for a zip export.</summary>
+    /// <param name="fileName">The JSON file name from <see cref="FileName"/> or <see cref="BulkFileName"/>.</param>
+    /// <returns>The zip's file name.</returns>
+    public static string ZipFileName(string fileName) => Path.ChangeExtension(fileName, ".zip");
 
     // The name with every character a file name cannot hold replaced by an underscore, trimmed.
     private static string SafeName(string name)

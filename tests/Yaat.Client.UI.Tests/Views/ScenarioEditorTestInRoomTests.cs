@@ -417,6 +417,8 @@ public class ScenarioEditorTestInRoomTests
 
         public Task<string?> PickExportPathAsync(string suggestedFileName) => Task.FromResult<string?>(null);
 
+        public Task<string?> PickExportZipPathAsync(string suggestedFileName) => Task.FromResult<string?>(null);
+
         public Task<string?> PickExportFolderAsync() => Task.FromResult<string?>(null);
 
         public Task<ImportConflictAnswer> AskImportConflictAsync(ImportConflictQuestion question) =>

@@ -3,7 +3,8 @@ using Yaat.Sim.Authoring;
 
 namespace Yaat.Client.ViewModels.Authoring;
 
-// Export JSON, Export clean JSON and Export all unexported. Each asks the ExportGuard first (the editor asks Save /
+// Export JSON, Export clean JSON and Export all unexported. Export JSON (and Export all) of a copy with a scenario sidecar
+// writes a zip of the copy and its sidecar; every other export writes a single JSON file. Each asks the ExportGuard first (the editor asks Save /
 // Discard / Cancel when the copy is open with unsaved edits), then prepares the export from the saved file on a pool
 // thread: a refused or corrupt copy is a notice and writes nothing; a written one names its YAAT-only parts and
 // warnings in notices and sets the status line. A failed write is a notice and records nothing; the rows are re-read
@@ -108,8 +109,10 @@ public sealed partial class ScenarioBrowserViewModel
         List<ExportFailure> failures = [];
         foreach (ExportJob job in jobs)
         {
-            string path = Path.Combine(folder, BulkFileName(job, severalArtccs));
-            if (await ExportOneAsync(export, job, path).ConfigureAwait(false) is { } reason)
+            bool zip = export.ZipsWith(job.Artcc, job.Row.Id, job.Kind);
+            string name = BulkFileName(job, severalArtccs);
+            string path = Path.Combine(folder, zip ? ScenarioExportViewModel.ZipFileName(name) : name);
+            if (await ExportOneAsync(export, job, path, zip).ConfigureAwait(false) is { } reason)
             {
                 failures.Add(new ExportFailure(job.Row.Name, reason));
             }
@@ -134,8 +137,8 @@ public sealed partial class ScenarioBrowserViewModel
         return withArtcc ? $"{job.Artcc}-{name}" : name;
     }
 
-    // One copy's bulk export: null once written, else why it was not.
-    private async Task<string?> ExportOneAsync(ScenarioExportViewModel export, ExportJob job, string path)
+    // One copy's bulk export, as a zip when the copy has a scenario sidecar: null once written, else why it was not.
+    private async Task<string?> ExportOneAsync(ScenarioExportViewModel export, ExportJob job, string path, bool zip)
     {
         PreparedExport prepared = await PrepareExportAsync(export, job).ConfigureAwait(false);
         if (prepared.Result is not { } result)
@@ -143,7 +146,7 @@ public sealed partial class ScenarioBrowserViewModel
             return prepared.Failure;
         }
 
-        return await WriteExportAsync(export, job, result, path).ConfigureAwait(false);
+        return await WriteExportAsync(export, job, result, path, zip).ConfigureAwait(false);
     }
 
     private async Task ExportSelectedAsync(ExportKind kind)
@@ -161,17 +164,32 @@ public sealed partial class ScenarioBrowserViewModel
 
         var export = new ScenarioExportViewModel(_services.Store, _services.Clock);
         ExportResult? result = (await PrepareExportAsync(export, job).ConfigureAwait(false)).Result;
-        string suggested = ScenarioExportViewModel.FileName(row.Name, row.Id);
-        string? path =
-            (result is null)
-                ? null
-                : await PromptAsync<string?>(row.Name, () => _services.Prompts.PickExportPathAsync(suggested), null).ConfigureAwait(false);
-        if ((path is not null) && (result is { } prepared) && (await WriteExportAsync(export, job, prepared, path).ConfigureAwait(false) is null))
+        bool zip = (result is not null) && export.ZipsWith(job.Artcc, row.Id, kind);
+        string? path = (result is null) ? null : await PickExportPathAsync(row, zip).ConfigureAwait(false);
+        if (
+            (path is not null)
+            && (result is { } prepared)
+            && (await WriteExportAsync(export, job, prepared, path, zip).ConfigureAwait(false) is null)
+        )
         {
             await OnUiAsync(() => StatusText = $"Exported {row.Name} to {path}.").ConfigureAwait(false);
         }
 
         await ReloadAsync(job.Artcc, null).ConfigureAwait(false);
+    }
+
+    // Asks where a single export goes: the JSON picker, or the zip picker when the copy has a scenario sidecar.
+    private Task<string?> PickExportPathAsync(ScenarioBrowserRowViewModel row, bool zip)
+    {
+        string suggested = ScenarioExportViewModel.FileName(row.Name, row.Id);
+        return PromptAsync<string?>(
+            row.Name,
+            () =>
+                zip
+                    ? _services.Prompts.PickExportZipPathAsync(ScenarioExportViewModel.ZipFileName(suggested))
+                    : _services.Prompts.PickExportPathAsync(suggested),
+            null
+        );
     }
 
     // Asks the guard for each copy in turn (only the open copy with unsaved edits asks the user); false at the first no.
@@ -212,19 +230,17 @@ public sealed partial class ScenarioBrowserViewModel
         return new PreparedExport(result, null);
     }
 
-    // Writes and records the export, then posts its warnings: null once written. A failed write is a notice, records
-    // nothing and gives its reason.
-    private async Task<string?> WriteExportAsync(ScenarioExportViewModel export, ExportJob job, ExportResult result, string path)
+    // Writes and records the export, as a zip with the copy's scenario sidecar when zip is set, then posts its warnings:
+    // null once written. A failed write is a notice, records nothing and gives its reason.
+    private async Task<string?> WriteExportAsync(ScenarioExportViewModel export, ExportJob job, ExportResult result, string path, bool zip)
     {
-        if (
-            await TryStepAsync(job.Row.Name, "exporting", () => export.Write(job.Artcc, job.Row.Id, result, path)).ConfigureAwait(false) is
-            { } failure
-        )
+        Action write = zip ? () => export.WriteZip(job.Artcc, job.Row.Id, result, path) : () => export.Write(job.Artcc, job.Row.Id, result, path);
+        if (await TryStepAsync(job.Row.Name, "exporting", write).ConfigureAwait(false) is { } failure)
         {
             return failure;
         }
 
-        IReadOnlyList<string> notices = ScenarioExportViewModel.WarningNotices(job.Row.Name, job.Kind, result);
+        IReadOnlyList<string> notices = ScenarioExportViewModel.WarningNotices(job.Row.Name, job.Kind, result, sidecarIncluded: zip);
         if (notices.Count > 0)
         {
             await OnUiAsync(() =>

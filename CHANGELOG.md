@@ -34,6 +34,7 @@
 - The Scenario Editor keeps YAAT-only settings in a sidecar beside the working copy and asks before overwriting a file changed on disk.
 - The Scenario Editor's JSON export notices, RPO sheet and merge checks also read YAAT-only settings kept in the scenario's sidecar.
 - Duplicating a scenario copy also copies its sidecar, and a new working copy starts from the sidecar YAAT ships for that scenario.
+- Export JSON writes a zip of the scenario and its sidecar when the copy has YAAT-only settings, and Import reads that zip back.
 - The Scenario Editor's General tab edits active runways per airport, the student's lowest position and the live-session flag, each marked YAAT-only.
 - The Scenario Editor's live checks flag a flight-strip preset step that would fail in the room, such as moving a strip the aircraft never gets.
 - The Scenario Editor badges every YAAT-only setting, and its status bar says whether the scenario stays ATCTrainer-compatible, listing what does not.

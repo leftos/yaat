@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Text;
 using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Client.ViewModels.Authoring;
@@ -384,6 +386,22 @@ public sealed class ScenarioExportViewModelTests : IDisposable
     }
 
     [Fact]
+    public void WarningNotices_SidecarOnlyParts_SayTheyAreNotInTheFile_UnlessTheExportCarriesTheSidecar()
+    {
+        _fx.AddCopy("L1", "Lima");
+        File.WriteAllText(_fx.Store.GetScenarioSidecarPath(Zoa, "L1"), "{\"liveSession\": true}");
+        var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System);
+        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
+
+        IReadOnlyList<string> json = ScenarioExportViewModel.WarningNotices("Lima", ExportKind.Full, result, sidecarIncluded: false);
+        IReadOnlyList<string> zip = ScenarioExportViewModel.WarningNotices("Lima", ExportKind.Full, result, sidecarIncluded: true);
+
+        Assert.Contains(json, n => n.EndsWith(" Its YAAT-only settings in the sidecar are not in the exported file.", StringComparison.Ordinal));
+        Assert.Contains(zip, n => n.StartsWith("Lima: Kept YAAT-only parts: ", StringComparison.Ordinal));
+        Assert.DoesNotContain(zip, n => n.Contains("not in the exported file", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Prepare_NoLocalSidecar_ReadsTheCopyPlain()
     {
         _fx.AddCopy("L1", "Lima");
@@ -407,6 +425,78 @@ public sealed class ScenarioExportViewModelTests : IDisposable
 
         Assert.Equal(ExportOutcome.Written, result.Outcome);
         Assert.Empty(result.Parts);
+    }
+
+    [Fact]
+    public async Task Export_Full_WithALocalSidecar_WritesAZipOfTheCopyAndItsSidecar()
+    {
+        _fx.AddCopy("L1", "Lima");
+        string sidecar = _fx.Store.GetScenarioSidecarPath(Zoa, "L1");
+        File.WriteAllText(sidecar, "{ \"liveSession\": true, \"unknownKey\": 1 }\n");
+        ScenarioBrowserViewModel browser = await BrowserOn("L1");
+        string target = Target("lima.zip");
+        _fx.Prompts.ExportPath = target;
+
+        await _fx.Ui.Run(browser.ExportJsonCommand.ExecuteAsync(null));
+
+        string expected = ScenarioDocument.Read(_fx.Store.ReadWorkingCopyText(Zoa, "L1")).Write().Replace("\r\n", "\n", StringComparison.Ordinal);
+        Assert.Equal(["Lima.zip"], _fx.Prompts.ExportZipSuggested);
+        Assert.Empty(_fx.Prompts.ExportSuggested);
+        using (ZipArchive zip = ZipFile.OpenRead(target))
+        {
+            Assert.Equal(["L1.json", "L1.sidecar.json"], zip.Entries.Select(e => e.FullName));
+            Assert.Equal(expected, Encoding.UTF8.GetString(EntryBytes(zip.Entries[0])));
+            Assert.Equal(File.ReadAllBytes(sidecar), EntryBytes(zip.Entries[1]));
+        }
+
+        Assert.False(Marked(browser, "L1"));
+        Assert.Contains(browser.Notices, n => n.StartsWith("Lima: Kept YAAT-only parts: ", StringComparison.Ordinal));
+        Assert.DoesNotContain(browser.Notices, n => n.Contains("not in the exported file", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Export_Clean_WithALocalSidecar_WritesASingleJson()
+    {
+        _fx.AddCopy("L1", "Lima");
+        File.WriteAllText(_fx.Store.GetScenarioSidecarPath(Zoa, "L1"), "{ \"liveSession\": true }");
+        ScenarioBrowserViewModel browser = await BrowserOn("L1");
+        string target = Target("lima.json");
+        _fx.Prompts.ExportPath = target;
+
+        await _fx.Ui.Run(browser.ExportCleanJsonCommand.ExecuteAsync(null));
+
+        Assert.Equal(["Lima.json"], _fx.Prompts.ExportSuggested);
+        Assert.Empty(_fx.Prompts.ExportZipSuggested);
+        Assert.Equal("L1", JsonNode.Parse(File.ReadAllText(target))!["id"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task ExportAll_ACopyWithASidecar_IsAZip_TheOtherAJson()
+    {
+        _fx.AddCopy("A1", "Same");
+        _fx.AddCopy("A2", "Same");
+        File.WriteAllText(_fx.Store.GetScenarioSidecarPath(Zoa, "A1"), "{ \"liveSession\": true }");
+        ScenarioBrowserViewModel browser = await BrowserOn("A1");
+        _fx.Prompts.ExportFolder = _out;
+
+        await _fx.Ui.Run(browser.ExportAllUnexportedCommand.ExecuteAsync(null));
+
+        Assert.Equal(["Same-A1.zip", "Same-A2.json"], Directory.GetFiles(_out).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        using (ZipArchive zip = ZipFile.OpenRead(Target("Same-A1.zip")))
+        {
+            Assert.Equal(["A1.json", "A1.sidecar.json"], zip.Entries.Select(e => e.FullName));
+        }
+
+        Assert.Equal("A2", JsonNode.Parse(File.ReadAllText(Target("Same-A2.json")))!["id"]!.GetValue<string>());
+        Assert.DoesNotContain(browser.LocalRows, r => r.Badges.Contains(ScenarioBadge.Unexported));
+    }
+
+    private static byte[] EntryBytes(ZipArchiveEntry entry)
+    {
+        using Stream stream = entry.Open();
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
     }
 
     private static void Rename(ScenarioEditorViewModel editor, string name)

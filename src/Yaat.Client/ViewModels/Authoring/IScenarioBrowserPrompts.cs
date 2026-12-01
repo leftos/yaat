@@ -36,6 +36,14 @@ public interface IScenarioBrowserPrompts
     /// <returns>The path to write, or null when the user cancelled.</returns>
     Task<string?> PickExportPathAsync(string suggestedFileName);
 
+    /// <summary>
+    /// Asks where to write Export JSON of a working copy that has a scenario sidecar: a zip holding the scenario and its
+    /// sidecar.
+    /// </summary>
+    /// <param name="suggestedFileName">The file name offered, with <c>.zip</c>.</param>
+    /// <returns>The picked path, or null when the user cancelled.</returns>
+    Task<string?> PickExportZipPathAsync(string suggestedFileName);
+
     /// <summary>Asks for the folder Export all unexported writes its files into.</summary>
     /// <returns>The folder's path, or null when the user cancelled.</returns>
     Task<string?> PickExportFolderAsync();

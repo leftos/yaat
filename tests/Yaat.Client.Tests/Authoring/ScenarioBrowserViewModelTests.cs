@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.IO.Compression;
 using System.Text;
 using CommunityToolkit.Mvvm.Input;
 using Xunit;
@@ -1567,6 +1568,160 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         Assert.Equal(Sidecar, File.ReadAllText(local));
     }
 
+    private const string ZipSidecarText = "{ \"studentLowestPosition\": \"GND\", \"unknownKey\": [1, 2] }\n";
+
+    // A notice about a scenario zip or its sidecar; a first import into an ARTCC folder also notes the rebuilt index.
+    private static bool IsZipNotice(string notice) =>
+        notice.StartsWith("The sidecar in ", StringComparison.Ordinal)
+        || notice.StartsWith("A scenario sidecar already exists", StringComparison.Ordinal)
+        || notice.Contains(" is not a scenario zip: ", StringComparison.Ordinal);
+
+    private static string NotAScenarioZip(string fileName) =>
+        $"{fileName} is not a scenario zip: it must hold {{id}}.json and, optionally, {{id}}.sidecar.json.";
+
+    // A zip under the test root holding the named entries: a ".sidecar.json" entry holds the sidecar text, another ".json"
+    // entry a scenario named by its base, anything else plain text.
+    private string WriteZipFile(string name, params string[] entries)
+    {
+        string path = Path.Combine(_root, name);
+        Directory.CreateDirectory(_root);
+        using ZipArchive zip = ZipFile.Open(path, ZipArchiveMode.Create);
+        foreach (string entry in entries)
+        {
+            string text =
+                entry.EndsWith(".sidecar.json", StringComparison.Ordinal) ? ZipSidecarText
+                : entry.EndsWith(".json", StringComparison.Ordinal)
+                    ? Scenario(Path.GetFileNameWithoutExtension(entry).Replace(' ', '_'), "Zipped", Zoa)
+                : "hello";
+            using var writer = new StreamWriter(zip.CreateEntry(entry).Open(), new UTF8Encoding(false));
+            writer.Write(text);
+        }
+
+        return path;
+    }
+
+    [Fact]
+    public async Task Import_ScenarioZip_RoundTrip_FromAnExport_BothFilesByteEqual()
+    {
+        var source = new LocalScenarioStore(Path.Combine(_root, "source"), new FixedClock(Now), backupsKept: null, bundledArtccsFolder: null);
+        source.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        string sourceSidecar = source.GetScenarioSidecarPath(Zoa, "L1");
+        File.WriteAllText(sourceSidecar, ZipSidecarText);
+        var export = new ScenarioExportViewModel(source, TimeProvider.System);
+        ExportResult exported = export.Prepare(Zoa, "L1", ExportKind.Full);
+        string zipPath = Path.Combine(_root, "lima.zip");
+        export.WriteZip(Zoa, "L1", exported, zipPath);
+        _prompts.ImportFiles = [zipPath];
+        ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
+
+        await _ui.Run(vm.ImportCommand.ExecuteAsync(null));
+
+        Assert.Equal("L1", Assert.Single(vm.LocalRows).Id);
+        Assert.Equal(new UTF8Encoding(false).GetBytes(exported.Json!), File.ReadAllBytes(_store.GetWorkingCopyPath(Zoa, "L1")));
+        Assert.Equal(File.ReadAllBytes(sourceSidecar), File.ReadAllBytes(SidecarPath("L1")));
+        Assert.DoesNotContain(vm.Notices, IsZipNotice);
+    }
+
+    [Fact]
+    public async Task Import_ScenarioZip_NewId_TheSidecarGoesUnderTheNewId()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("S1", "Sierra", Zoa), "S1");
+        _prompts.ImportFiles = [WriteZipFile("s1.zip", "S1.json", "S1.sidecar.json")];
+        _prompts.ConflictAnswers.Enqueue(new ImportConflictAnswer(ImportIdChoice.NewId, ApplyToRemaining: false, Compare: false));
+        ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
+
+        await _ui.Run(vm.ImportCommand.ExecuteAsync(null));
+
+        string newId = Assert.Single(vm.LocalRows, r => r.Id != "S1").Id;
+        Assert.Equal(ZipSidecarText, File.ReadAllText(SidecarPath(newId)));
+        Assert.False(File.Exists(SidecarPath("S1")));
+    }
+
+    [Theory]
+    [InlineData("S1.json")]
+    [InlineData("S1.json", "S1.sidecar.json")]
+    [InlineData("My Scenario.json", "My Scenario.sidecar.json")]
+    public async Task Import_ScenarioZip_OfTheScenarioZipShape_IsImported(params string[] entries)
+    {
+        _prompts.ImportFiles = [WriteZipFile("shared.zip", entries)];
+        ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
+
+        await _ui.Run(vm.ImportCommand.ExecuteAsync(null));
+
+        string id = Assert.Single(vm.LocalRows).Id;
+        Assert.Equal(entries.Length == 2, File.Exists(SidecarPath(id)));
+        Assert.DoesNotContain(vm.Notices, IsZipNotice);
+    }
+
+    [Theory]
+    [InlineData("S1.json", "S2.json")]
+    [InlineData("S1.json", "S2.sidecar.json")]
+    [InlineData("S1.json", "readme.txt")]
+    [InlineData("dir/S1.json")]
+    [InlineData("S1.sidecar.json")]
+    [InlineData("S1.json", "S1.sidecar.json", "S1.sidecar.json")]
+    [InlineData("S1.JSON")]
+    [InlineData("S1.json", "S1.SIDECAR.json")]
+    public async Task Import_ZipOfAnotherShape_IsNotImported_WithTheNote(params string[] entries)
+    {
+        _prompts.ImportFiles = [WriteZipFile("other.zip", entries)];
+        ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
+
+        await _ui.Run(vm.ImportCommand.ExecuteAsync(null));
+
+        Assert.Empty(vm.LocalRows);
+        Assert.Equal(NotAScenarioZip("other.zip"), Assert.Single(vm.Notices));
+    }
+
+    [Fact]
+    public async Task Import_ScenarioZip_SidecarThatDoesNotParse_ImportsTheJsonWithoutIt_WithTheNote()
+    {
+        string path = Path.Combine(_root, "bad-sidecar.zip");
+        Directory.CreateDirectory(_root);
+        using (ZipArchive zip = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            WriteEntry(zip, "S1.json", Scenario("S1", "Sierra", Zoa));
+            WriteEntry(zip, "S1.sidecar.json", "{ not json");
+        }
+
+        _prompts.ImportFiles = [path];
+        ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
+
+        await _ui.Run(vm.ImportCommand.ExecuteAsync(null));
+
+        Assert.Equal("S1", Assert.Single(vm.LocalRows).Id);
+        Assert.False(File.Exists(SidecarPath("S1")));
+        Assert.Equal(
+            "The sidecar in bad-sidecar.zip could not be read; the scenario was imported without it.",
+            Assert.Single(vm.Notices, IsZipNotice)
+        );
+    }
+
+    [Fact]
+    public async Task Import_ScenarioZip_EntryOver16MiB_IsNotImported_WithTheNote()
+    {
+        string path = Path.Combine(_root, "big.zip");
+        Directory.CreateDirectory(_root);
+        using (ZipArchive zip = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            WriteEntry(zip, "S1.json", Scenario("S1", "Sierra", Zoa) + new string(' ', (16 * 1024 * 1024) + 1));
+        }
+
+        _prompts.ImportFiles = [path];
+        ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
+
+        await _ui.Run(vm.ImportCommand.ExecuteAsync(null));
+
+        Assert.Empty(vm.LocalRows);
+        Assert.Equal(NotAScenarioZip("big.zip"), Assert.Single(vm.Notices));
+    }
+
+    private static void WriteEntry(ZipArchive zip, string name, string text)
+    {
+        using var writer = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false));
+        writer.Write(text);
+    }
+
     [Fact]
     public async Task TestInRoom_CorruptCopy_IsDisabled()
     {
@@ -1905,6 +2060,8 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
             Task.FromResult(UnsavedChangesChoice.Cancel);
 
         public Task<string?> PickExportPathAsync(string suggestedFileName) => Task.FromResult<string?>(null);
+
+        public Task<string?> PickExportZipPathAsync(string suggestedFileName) => Task.FromResult<string?>(null);
 
         public Task<string?> PickExportFolderAsync() => Task.FromResult<string?>(null);
 
