@@ -1200,8 +1200,11 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await DirtyFirstWithOthers();
         using HeldStep write = HoldWrites(editor);
         write.Release();
-        _fx.Ui.RefuseNextPost();
-        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null)));
+        using (_fx.Ui.RefusePosts())
+        {
+            _ = await Assert.ThrowsAsync<InvalidOperationException>(() => _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null)));
+        }
+
         _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Cancel);
 
         var leave = Task.Run(
@@ -1220,6 +1223,27 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         Assert.Single(_fx.Prompts.UnsavedAsked);
         Assert.False(editor.IsSaving);
         Assert.Equal("L1", editor.Session?.ScenarioId);
+    }
+
+    // A refusal armed for the save meets its completion even when another post comes first: here a post made during the
+    // write, after the refusal is armed and before the completion, as a live check finishing then does.
+    [Fact]
+    public async Task Save_RefusedCompletion_IsTheSavesEvenWhenAnotherPostComesFirst()
+    {
+        (_, ScenarioEditorViewModel editor) = await DirtyFirstWithOthers();
+        Exception? otherPost = null;
+        editor.WriteSession = (session, ticket) =>
+        {
+            otherPost = Record.Exception(() => _fx.Ui.Post(() => { }));
+            session.WriteSave(ticket);
+        };
+        using (_fx.Ui.RefusePosts())
+        {
+            _ = await Assert.ThrowsAsync<InvalidOperationException>(() => _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null)));
+        }
+
+        Assert.IsType<InvalidOperationException>(otherPost);
+        Assert.False(editor.IsSaving);
     }
 
     [Fact]

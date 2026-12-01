@@ -542,7 +542,7 @@ internal sealed class QueuedPost : IDisposable
     private readonly SemaphoreSlim _posted = new(0);
     private QueueContext? _context;
     private int _contextPosts;
-    private int _refuseNext;
+    private int _refusing;
 
     public int Count
     {
@@ -558,12 +558,22 @@ internal sealed class QueuedPost : IDisposable
     /// <summary>Gets how many steps the flows started under <see cref="OnContext"/> have posted to the queue.</summary>
     public int ContextPosts => Volatile.Read(ref _contextPosts);
 
-    /// <summary>Makes the next post throw instead of queuing its action, as a dispatcher that is shutting down does.</summary>
-    public void RefuseNextPost() => Volatile.Write(ref _refuseNext, 1);
+    /// <summary>
+    /// Makes every post throw instead of queuing its action, as a dispatcher that is shutting down does, until the returned
+    /// scope is disposed. Every post is refused, not just the next one, so a post another flow makes meanwhile cannot take
+    /// the refusal meant for the one under test. Not for flows started under OnContext: a refused resumption is thrown on
+    /// the pool and ends the test process.
+    /// </summary>
+    /// <returns>The refusal; disposing it lets posts queue again.</returns>
+    public IDisposable RefusePosts()
+    {
+        Volatile.Write(ref _refusing, 1);
+        return new Refusal(this);
+    }
 
     public void Post(Action action)
     {
-        if (Interlocked.Exchange(ref _refuseNext, 0) == 1)
+        if (Volatile.Read(ref _refusing) == 1)
         {
             throw new InvalidOperationException("The UI post was refused.");
         }
@@ -656,6 +666,12 @@ internal sealed class QueuedPost : IDisposable
     }
 
     public void Dispose() => _posted.Dispose();
+
+    // Ends a refusal RefusePosts started: posts queue again.
+    private sealed class Refusal(QueuedPost queue) : IDisposable
+    {
+        public void Dispose() => Volatile.Write(ref queue._refusing, 0);
+    }
 
     // Posts to the queue and runs each callback with itself current, so the flow's next await comes back here too.
     private sealed class QueueContext(QueuedPost queue) : SynchronizationContext
