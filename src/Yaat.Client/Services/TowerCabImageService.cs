@@ -23,6 +23,22 @@ public sealed record TowerCabImage(SKImage Image, double BottomLeftLat, double B
 /// <param name="TotalBytes">The body's length when the response gives it, else null.</param>
 public sealed record TowerCabDownloadProgress(long BytesRead, long? TotalBytes);
 
+/// <summary>
+/// A tower-cab download as its callers' progress sink: the right to skip the decode once every caller has left, and the
+/// task each caller awaits. <see cref="TowerCabAirportImagerySource"/>'s in-flight request implements it.
+/// </summary>
+internal interface ITowerCabRequest
+{
+    /// <summary>
+    /// Claims the right to skip the decode, closing the request to new callers: true only when no caller waits, so nothing
+    /// would ever draw the image. A caller that finds a closed request starts a fresh one.
+    /// </summary>
+    bool TrySkipDecode();
+
+    /// <summary>The request's task, which completes with the image (or none) once the fetch has finished. Test seam.</summary>
+    Task<TowerCabImage?> Completion { get; }
+}
+
 // One image's download: where from, where to, what to log it as, and who hears its progress.
 internal readonly record struct TowerCabImageRequest(
     string Url,
@@ -48,6 +64,7 @@ public sealed class TowerCabImageService : IDisposable
     private readonly HttpClient _http;
     private readonly TimeProvider _time;
     private readonly string _cacheDir;
+    private readonly Func<string, string, TowerCabImage?>? _decoder;
 
     /// <summary>Creates the app's service: its own HTTP client, the system clock and the per-user tower-cab cache.</summary>
     public TowerCabImageService()
@@ -55,10 +72,19 @@ public sealed class TowerCabImageService : IDisposable
 
     /// <summary>Creates a service over an HTTP handler, a clock for the download timeout and a cache folder. Test seam.</summary>
     internal TowerCabImageService(HttpMessageHandler handler, TimeProvider time, string cacheDir)
+        : this(handler, time, cacheDir, decoder: null) { }
+
+    /// <summary>Creates a service whose decoder replaces the real one, so a test can see which images were decoded. Test seam.</summary>
+    /// <param name="handler">The HTTP handler the download goes through.</param>
+    /// <param name="time">The clock the download timeout runs on.</param>
+    /// <param name="cacheDir">The folder the images are cached in.</param>
+    /// <param name="decoder">A decoder (cache path, airport id) that replaces the real decode, or null for the real one.</param>
+    internal TowerCabImageService(HttpMessageHandler handler, TimeProvider time, string cacheDir, Func<string, string, TowerCabImage?>? decoder)
     {
         _http = new HttpClient(handler) { Timeout = RequestTimeout };
         _time = time;
         _cacheDir = cacheDir;
+        _decoder = decoder;
     }
 
     /// <summary>
@@ -93,7 +119,19 @@ public sealed class TowerCabImageService : IDisposable
             return null;
         }
 
-        return DecodeImage(cachePath, airportId);
+        // Every caller left while the image downloaded: the file stays cached for the next open, and the decode, which
+        // is synchronous and slow, is skipped because nothing would draw the result.
+        if ((progress is ITowerCabRequest request) && (request.TrySkipDecode()))
+        {
+            if (_log.IsEnabled(LogLevel.Debug))
+            {
+                _log.LogDebug("Tower cab image {AirportId} {Res}Res: every caller left, skipping the decode", airportId, resolution);
+            }
+
+            return null;
+        }
+
+        return (_decoder is null) ? DecodeImage(cachePath, airportId) : _decoder(cachePath, airportId);
     }
 
     private static async Task<byte[]> ReadBodyAsync(HttpContent content, IProgress<TowerCabDownloadProgress>? progress, CancellationToken ct)
