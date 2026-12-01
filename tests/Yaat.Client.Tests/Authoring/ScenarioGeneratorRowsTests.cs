@@ -520,7 +520,7 @@ public sealed class ScenarioGeneratorRowsTests : IDisposable
         string zoa = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "zoa.json"));
         string zla = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "artcc-zla-snapshot.json"));
         var configs = new ArtccConfigSource(new HttpClient(new StubArtccHandler(r => Answer(r, zoa, zla))), _cacheRoot, () => DateTime.UtcNow);
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         var general = new ScenarioGeneralViewModel(session, _fx.Services() with { Configs = configs });
         _generals.Add(general);
         session.DocumentReplaced += (_, _) => general.Reload();

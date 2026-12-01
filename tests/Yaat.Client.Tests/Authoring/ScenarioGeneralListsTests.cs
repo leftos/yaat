@@ -172,7 +172,7 @@ public sealed class ScenarioGeneralListsTests : IDisposable
     public async Task NullLists_OpenEmpty_AndOneAddToEachWritesAOneItemList()
     {
         _fx.Store.CreateLocalScenario(ScenarioEditorFixture.Zoa, RealScenarioWithNullLists(), "L1");
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         var general = new ScenarioGeneralViewModel(session, _fx.Services());
         _generals.Add(general);
         await _fx.Ui.Run(general.PickersLoaded);
@@ -479,7 +479,7 @@ public sealed class ScenarioGeneralListsTests : IDisposable
     private async Task<(ScenarioEditSession Session, ScenarioGeneralViewModel General)> OpenOn(string extra, ScenarioBrowserServices services)
     {
         _fx.AddCopy("L1", "Lima", extra);
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         var general = new ScenarioGeneralViewModel(session, services);
         _generals.Add(general);
         session.DocumentReplaced += (_, _) => general.Reload();

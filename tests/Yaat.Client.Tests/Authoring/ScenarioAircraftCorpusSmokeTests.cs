@@ -62,7 +62,7 @@ public sealed class ScenarioAircraftCorpusSmokeTests : IDisposable
         string text = File.ReadAllText(scenarioPath);
         string id = Path.GetFileNameWithoutExtension(scenarioPath);
         _fx.Store.CreateLocalScenario(ScenarioEditorFixture.Zoa, text, id);
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, id);
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, id);
         var vm = new ScenarioAircraftViewModel(session, _fx.Services());
         session.DocumentReplaced += (_, _) => vm.Reload();
 

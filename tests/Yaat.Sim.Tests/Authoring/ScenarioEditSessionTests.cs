@@ -45,7 +45,7 @@ public class ScenarioEditSessionTests
             TrainingFixtures.Read(IdA),
             (root, store) =>
             {
-                var session = new ScenarioEditSession(store, Zoa, IdA);
+                var session = ScenarioEditSession.Open(store, Zoa, IdA);
 
                 Assert.Equal(Zoa, session.ArtccId);
                 Assert.Equal(IdA, session.ScenarioId);
@@ -65,7 +65,7 @@ public class ScenarioEditSessionTests
             TrainingFixtures.Read(IdA),
             (root, store) =>
             {
-                var session = new ScenarioEditSession(store, Zoa, IdA);
+                var session = ScenarioEditSession.Open(store, Zoa, IdA);
 
                 _ = session.Edit("Rename", s => s.Name = "Renamed scenario");
                 Assert.True(session.IsDirty);
@@ -90,7 +90,7 @@ public class ScenarioEditSessionTests
             (root, store) =>
             {
                 byte[] before = File.ReadAllBytes(TrainingFixtures.LocalPath(root, IdA));
-                var session = new ScenarioEditSession(store, Zoa, IdA);
+                var session = ScenarioEditSession.Open(store, Zoa, IdA);
 
                 _ = session.Edit("Clear name", s => s.Name = name);
                 ScenarioSaveResult result = session.Save();
@@ -115,7 +115,7 @@ public class ScenarioEditSessionTests
                 byte[] before = File.ReadAllBytes(path);
                 DateTime stamp = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
                 File.SetLastWriteTimeUtc(path, stamp);
-                var session = new ScenarioEditSession(store, Zoa, IdA);
+                var session = ScenarioEditSession.Open(store, Zoa, IdA);
 
                 ScenarioSaveResult result = session.Save();
 
@@ -135,7 +135,7 @@ public class ScenarioEditSessionTests
             TrainingFixtures.WithAltitudeText(IdA, "250.0"),
             (root, store) =>
             {
-                var session = new ScenarioEditSession(store, Zoa, IdA);
+                var session = ScenarioEditSession.Open(store, Zoa, IdA);
 
                 _ = session.Edit("Altitude", s => s.Aircraft[0].StartingConditions.Altitude = 300);
                 session.Save();
@@ -158,7 +158,7 @@ public class ScenarioEditSessionTests
             TrainingFixtures.WithAltitudeText(IdA, "250.0"),
             (root, store) =>
             {
-                var session = new ScenarioEditSession(store, Zoa, IdA);
+                var session = ScenarioEditSession.Open(store, Zoa, IdA);
 
                 _ = session.Edit("Rename", s => s.Name = "Elsewhere");
                 session.Save();
@@ -184,7 +184,7 @@ public class ScenarioEditSessionTests
             source.ToJsonString(),
             (root, store) =>
             {
-                var session = new ScenarioEditSession(store, Zoa, IdB);
+                var session = ScenarioEditSession.Open(store, Zoa, IdB);
 
                 _ = session.Edit("Trigger command", s => s.InitializationTriggers[0].Command = "SQALL 1200");
                 session.Save();
@@ -208,7 +208,7 @@ public class ScenarioEditSessionTests
             {
                 JsonObject trigger0 = JsonNode.Parse(TrainingFixtures.Read(IdB))!["initializationTriggers"]![0]!.AsObject();
                 Assert.False(trigger0.ContainsKey("timeOffset"), "the fixture trigger is expected to leave timeOffset out");
-                var session = new ScenarioEditSession(store, Zoa, IdB);
+                var session = ScenarioEditSession.Open(store, Zoa, IdB);
 
                 _ = session.Edit("Trigger command", s => s.InitializationTriggers[0].Command = "SQALL 1200");
                 _ = session.Edit("Rename", s => s.Name = "Renamed");
@@ -231,7 +231,7 @@ public class ScenarioEditSessionTests
             TrainingFixtures.Read(IdA),
             (root, store) =>
             {
-                var session = new ScenarioEditSession(store, Zoa, IdA);
+                var session = ScenarioEditSession.Open(store, Zoa, IdA);
                 _ = session.Edit("Rename", s => s.Name = "Saved name");
                 session.Save();
 
@@ -255,7 +255,7 @@ public class ScenarioEditSessionTests
             TrainingFixtures.Read(IdA),
             (root, store) =>
             {
-                var session = new ScenarioEditSession(store, Zoa, IdA);
+                var session = ScenarioEditSession.Open(store, Zoa, IdA);
                 _ = session.Edit("Name one", s => s.Name = "One");
                 _ = session.Edit("Approach", s => s.PrimaryApproach = "ILS 28R");
                 _ = session.Edit("Name three", s => s.Name = "Three");
@@ -297,7 +297,7 @@ public class ScenarioEditSessionTests
             TrainingFixtures.Read(IdA),
             (root, store) =>
             {
-                var session = new ScenarioEditSession(store, Zoa, IdA);
+                var session = ScenarioEditSession.Open(store, Zoa, IdA);
                 _ = session.Edit("Rename", s => s.Name = "Renamed");
                 ScenarioDocument before = session.Document;
                 int raised = 0;
@@ -321,7 +321,7 @@ public class ScenarioEditSessionTests
             TrainingFixtures.Read(IdA),
             (root, store) =>
             {
-                var session = new ScenarioEditSession(store, Zoa, IdA);
+                var session = ScenarioEditSession.Open(store, Zoa, IdA);
                 _ = session.Edit("Clear name", s => s.Name = "");
                 Assert.Equal(ScenarioSaveOutcome.Refused, session.Save().Outcome);
 
@@ -344,7 +344,7 @@ public class ScenarioEditSessionTests
             TrainingFixtures.Read(IdA),
             (root, store) =>
             {
-                var session = new ScenarioEditSession(store, Zoa, IdA);
+                var session = ScenarioEditSession.Open(store, Zoa, IdA);
                 ScenarioDocument before = session.Document;
                 int raised = 0;
                 session.DocumentReplaced += (_, _) => raised++;
@@ -366,7 +366,7 @@ public class ScenarioEditSessionTests
             TrainingFixtures.Read(IdA),
             (root, store) =>
             {
-                var session = new ScenarioEditSession(store, Zoa, IdA);
+                var session = ScenarioEditSession.Open(store, Zoa, IdA);
                 _ = session.Edit("Rename", s => s.Name = "Renamed");
                 session.Save();
                 string written = session.Document.Write();
@@ -407,7 +407,7 @@ public class ScenarioEditSessionTests
             TrainingFixtures.Read(IdA),
             (root, store) =>
             {
-                var session = new ScenarioEditSession(store, Zoa, IdA);
+                var session = ScenarioEditSession.Open(store, Zoa, IdA);
                 string name = session.Document.Scenario.Name;
 
                 _ = session.Edit("Same name", s => s.Name = name);
@@ -426,7 +426,7 @@ public class ScenarioEditSessionTests
             TrainingFixtures.Read(IdA),
             (root, store) =>
             {
-                var session = new ScenarioEditSession(store, Zoa, IdA);
+                var session = ScenarioEditSession.Open(store, Zoa, IdA);
                 string name = session.Document.Scenario.Name;
 
                 Assert.False(session.Edit("Same name", s => s.Name = name));
@@ -476,7 +476,7 @@ public class ScenarioEditSessionTests
             TrainingFixtures.Read(IdA),
             (root, store) =>
             {
-                var session = new ScenarioEditSession(store, Zoa, IdA);
+                var session = ScenarioEditSession.Open(store, Zoa, IdA);
                 if (change is not null)
                 {
                     _ = session.Edit("Change", change);
@@ -531,7 +531,7 @@ public class ScenarioEditSessionTests
             TrainingFixtures.Read(IdA),
             (root, store) =>
             {
-                var session = new ScenarioEditSession(store, Zoa, IdA);
+                var session = ScenarioEditSession.Open(store, Zoa, IdA);
                 _ = session.Edit("Rename", s => s.Name = "First name");
                 ScenarioSaveTicket ticket = Assert.IsType<ScenarioSaveTicket>(session.PrepareSave().Ticket);
                 session.WriteSave(ticket);

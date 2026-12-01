@@ -177,9 +177,7 @@ public sealed partial class ScenarioBrowserViewModel
         }
 
         LocalScenarioStore store = _services.Store;
-        string? checkout = SidecarCheckoutFolder();
-        (bool read, RoomLoad? load) = await TryStoreAsync(row.Name, "reading", () => ReadForRoom(store, artcc, row.Id, checkout))
-            .ConfigureAwait(false);
+        (bool read, RoomLoad? load) = await TryStoreAsync(row.Name, "reading", () => ReadForRoom(store, artcc, row.Id)).ConfigureAwait(false);
         if (!read || (load is null) || !await PromptAsync(row.Name, () => MayReplaceRunningAsync(row), false).ConfigureAwait(false))
         {
             return;
@@ -188,12 +186,12 @@ public sealed partial class ScenarioBrowserViewModel
         await PromptAsync(row.Name, () => LoadInRoomAsync(load, row), false).ConfigureAwait(false);
     }
 
-    // What Test in Room sends: the working copy's own text, and its scenario sidecar file's text when the copy merges one
-    // (the server merges it as it merges a bundled one), else "{}": the editor shows the plain copy, so nothing is merged.
-    private static RoomLoad ReadForRoom(LocalScenarioStore store, string artcc, string id, string? checkout)
+    // What Test in Room sends: the working copy's own text, and the text of the scenario sidecar kept beside it (the server
+    // merges it as it merges a bundled one), else "{}": the editor shows the plain copy, so nothing is merged.
+    private static RoomLoad ReadForRoom(LocalScenarioStore store, string artcc, string id)
     {
         string json = store.ReadWorkingCopyText(artcc, id);
-        ScenarioMergedCopy merged = ScenarioSidecarFiles.Merge(json, artcc, id, checkout);
+        ScenarioMergedCopy merged = ScenarioSidecarFiles.Merge(json, store.GetScenarioSidecarPath(artcc, id));
         if ((merged.Off != ScenarioSidecarOff.None) || (merged.SidecarPath is not { } path) || !File.Exists(path))
         {
             return new RoomLoad(json, NoSidecar);
@@ -221,15 +219,14 @@ public sealed partial class ScenarioBrowserViewModel
     }
 
     /// <summary>
-    /// Copies the scenario sidecar of <paramref name="sourceId"/> to <paramref name="newId"/> in the sidecar checkout, once
-    /// a copy was written under the new id. No checkout or no source sidecar copies nothing and says nothing; a sidecar the
-    /// new id already has is kept, and a failure leaves the copy as written; either says so on the status line.
+    /// Copies the scenario sidecar kept beside the working copy of <paramref name="sourceId"/> to <paramref name="newId"/>,
+    /// once a copy was written under the new id. No source sidecar copies nothing and says nothing; a sidecar the new id
+    /// already has is kept, and a failure leaves the copy as written; either says so on the status line.
     /// </summary>
     private async Task CopySidecarToNewIdAsync(string artcc, string sourceId, string newId)
     {
-        string? checkout = SidecarCheckoutFolder();
-        ScenarioSidecarCopyResult result = await Task.Run(() => ScenarioSidecarFiles.CopyToNewId(checkout, artcc, sourceId, newId))
-            .ConfigureAwait(false);
+        LocalScenarioStore store = _services.Store;
+        ScenarioSidecarCopyResult result = await Task.Run(() => store.CopyLocalScenarioSidecar(artcc, sourceId, newId)).ConfigureAwait(false);
         string? line = result.Status switch
         {
             ScenarioSidecarCopyStatus.TargetExists => $"A scenario sidecar already exists for {newId}; it was kept.",
@@ -246,12 +243,6 @@ public sealed partial class ScenarioBrowserViewModel
     private const string NoSidecar = "{}";
 
     private sealed record RoomLoad(string Json, string SidecarJson);
-
-    /// <summary>
-    /// The YAAT source checkout Test in Room reads the sidecar from and new-id copies copy it in: the user's Settings choice
-    /// (<see cref="UserPreferences.SidecarCheckoutFolder"/>); tests replace it.
-    /// </summary>
-    internal Func<string?> SidecarCheckoutFolder { get; set; }
 
     private async Task<bool> CreateWorkingCopyAsync(string artcc, ScenarioBrowserRowViewModel row)
     {

@@ -27,9 +27,16 @@ public sealed partial class LocalScenarioStore
     private const string ServerFolder = "server";
     private const string LocalFolder = "local";
     private const string SidecarSuffix = ".meta.json";
+
+    /// <summary>
+    /// The name suffix of a working copy's scenario sidecar kept beside it, <c>{id}.sidecar.json</c>, which holds the
+    /// copy's YAAT-only parts. Not the copy's <c>.meta.json</c> store record.
+    /// </summary>
+    public const string ScenarioSidecarSuffix = ".sidecar.json";
     private const string BaseSuffix = ".base";
     private const string BackupsFolder = "_backups";
     private const string BackupStampFormat = "yyyyMMdd-HHmmss-fff";
+    private const string ScenarioSidecarBackupFolder = "sidecar";
 
     /// <summary>The backups kept per scenario when no count is set.</summary>
     public const int DefaultBackupsKept = 10;
@@ -47,6 +54,7 @@ public sealed partial class LocalScenarioStore
     private readonly Lock _gate;
     private readonly TimeProvider _time;
     private readonly Func<int>? _backupsKept;
+    private readonly string? _bundledArtccsFolder;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LocalScenarioStore"/> class over <c>scenarios/</c> under the YAAT
@@ -59,7 +67,7 @@ public sealed partial class LocalScenarioStore
     /// <param name="rootDir">The store's root folder, or null for <c>scenarios/</c> under the YAAT app-data folder.</param>
     /// <exception cref="InvalidOperationException">The root is under the app-data <c>cache/</c> folder.</exception>
     public LocalScenarioStore(string? rootDir)
-        : this(rootDir, TimeProvider.System, backupsKept: null) { }
+        : this(rootDir, TimeProvider.System, backupsKept: null, bundledArtccsFolder: null) { }
 
     /// <summary>Initializes a new instance of the <see cref="LocalScenarioStore"/> class.</summary>
     /// <remarks>
@@ -73,9 +81,13 @@ public sealed partial class LocalScenarioStore
     /// How many backups to keep per scenario, read at each backup and clamped to 0 to 100 (0 keeps none and writes none);
     /// null for 10.
     /// </param>
+    /// <param name="bundledArtccsFolder">
+    /// The ARTCCs folder of the scenario sidecars YAAT ships (<c>{ARTCC}/Scenarios/{id}.json</c>), which a working copy made
+    /// from the server version takes once as its local sidecar; null for none.
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="timeProvider"/> is null.</exception>
     /// <exception cref="InvalidOperationException">The root is under the app-data <c>cache/</c> folder.</exception>
-    public LocalScenarioStore(string? rootDir, TimeProvider timeProvider, Func<int>? backupsKept)
+    public LocalScenarioStore(string? rootDir, TimeProvider timeProvider, Func<int>? backupsKept, string? bundledArtccsFolder)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
         string root = Path.GetFullPath(rootDir ?? YaatPaths.Combine("scenarios"));
@@ -91,6 +103,7 @@ public sealed partial class LocalScenarioStore
         _gate = RootLocks.GetOrAdd(Path.TrimEndingDirectorySeparator(root), _ => new Lock());
         _time = timeProvider;
         _backupsKept = backupsKept;
+        _bundledArtccsFolder = bundledArtccsFolder;
     }
 
     /// <summary>Gets the store's root folder; each ARTCC has a folder under it.</summary>
@@ -205,7 +218,9 @@ public sealed partial class LocalScenarioStore
 
     /// <summary>
     /// Starts a working copy of a server scenario: the mirror's text as the copy's text and as its base text, the mirror's
-    /// version as the copy's base version.
+    /// version as the copy's base version. The scenario sidecar YAAT ships for the id (in the store's bundled ARTCCs folder),
+    /// when there is one, is copied once to the copy's local sidecar (<see cref="GetScenarioSidecarPath"/>) unless it already
+    /// has one.
     /// </summary>
     /// <param name="artccId">The ARTCC.</param>
     /// <param name="serverId">The mirrored scenario's id; the copy takes the same id.</param>
@@ -243,6 +258,37 @@ public sealed partial class LocalScenarioStore
             // that has silently lost its base and merges two-way.
             StoreFiles.WriteAtomically(BasePath(dir, serverId), text);
             StoreFiles.WriteAtomically(localPath, text);
+            SeedScenarioSidecar(dir, artccId, serverId, serverId);
+        }
+    }
+
+    // Copies the text of the scenario sidecar YAAT ships for a server scenario, unchanged, to a working copy's local sidecar,
+    // once: nothing with no bundled folder, no bundled file for the id, or a local sidecar already there. A seed that fails
+    // is logged and leaves the copy without one. The caller holds the store's lock.
+    private void SeedScenarioSidecar(string dir, string artccId, string serverId, string id)
+    {
+        string target = ScenarioSidecarFilePath(dir, id);
+        if ((_bundledArtccsFolder is null) || File.Exists(target))
+        {
+            return;
+        }
+
+        string? bundledSidecarPath = ScenarioSidecarFiles.FindBundled(_bundledArtccsFolder, artccId, serverId);
+        if (bundledSidecarPath is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _ = StoreFiles.TryCreateAtomically(target, File.ReadAllText(bundledSidecarPath));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (Log.IsEnabled(LogLevel.Warning))
+            {
+                Log.LogWarning(ex, "Copying the bundled scenario sidecar {Path} to working copy {Id} failed", bundledSidecarPath, id);
+            }
         }
     }
 
@@ -417,6 +463,7 @@ public sealed partial class LocalScenarioStore
             }
 
             BackUpWorkingCopy(dir, id, kept, force: false);
+            BackUpScenarioSidecar(dir, id, kept, force: false);
             StoreFiles.WriteAtomically(BasePath(dir, id), newBaseText);
             StoreFiles.WriteAtomically(path, mergedJson);
             WriteSidecar(dir, id, sidecar with { BaseVersion = newBaseVersion, BaseContentHash = baseContentHash });
@@ -700,7 +747,10 @@ public sealed partial class LocalScenarioStore
         var copies = new List<WorkingCopyEntry>();
         foreach (string path in Directory.EnumerateFiles(localDir, "*.json").Order(StringComparer.Ordinal))
         {
-            if (!path.EndsWith(SidecarSuffix, StringComparison.OrdinalIgnoreCase))
+            if (
+                !path.EndsWith(SidecarSuffix, StringComparison.OrdinalIgnoreCase)
+                && !path.EndsWith(ScenarioSidecarSuffix, StringComparison.OrdinalIgnoreCase)
+            )
             {
                 copies.Add(ReadWorkingCopy(dir, path, versions, problems));
             }
@@ -916,7 +966,27 @@ public sealed partial class LocalScenarioStore
             return;
         }
 
-        string folder = Path.Combine(RootDirectory, BackupsFolder, Path.GetFileName(dir), id);
+        BackUpFile(path, Path.Combine(RootDirectory, BackupsFolder, Path.GetFileName(dir), id), id, kept);
+    }
+
+    // Beside each backup of a working copy: its local scenario sidecar goes to the backup folder's sidecar/ subfolder by
+    // the same rules (skipped with backups off unless forced, with no local sidecar, or when the newest sidecar backup
+    // holds its bytes; pruned to the same count in its own folder). The copy backups' top-folder listing never sees it.
+    private void BackUpScenarioSidecar(string dir, string id, int kept, bool force)
+    {
+        string path = ScenarioSidecarFilePath(dir, id);
+        if (((kept == 0) && !force) || !File.Exists(path))
+        {
+            return;
+        }
+
+        BackUpFile(path, Path.Combine(RootDirectory, BackupsFolder, Path.GetFileName(dir), id, ScenarioSidecarBackupFolder), id, kept);
+    }
+
+    // Copies a file to a backup folder unless the newest backup there holds its bytes, then prunes past the count (none
+    // with a count of 0). A backup that cannot be written throws, so the caller writes nothing.
+    private void BackUpFile(string path, string folder, string id, int kept)
+    {
         try
         {
             byte[] bytes = File.ReadAllBytes(path);
@@ -1007,7 +1077,10 @@ public sealed partial class LocalScenarioStore
         Directory.Exists(dir)
         && Directory
             .EnumerateFiles(dir, "*.json", SearchOption.AllDirectories)
-            .Any(p => !Path.GetFileName(p).Equals(IndexFileName, StringComparison.Ordinal));
+            .Any(p =>
+                !Path.GetFileName(p).Equals(IndexFileName, StringComparison.Ordinal)
+                && !p.EndsWith(ScenarioSidecarSuffix, StringComparison.OrdinalIgnoreCase)
+            );
 
     private static void SaveIndex(string dir, StoreIndexFile index)
     {
@@ -1120,6 +1193,8 @@ public sealed partial class LocalScenarioStore
     private static string LocalPath(string dir, string id) => Path.Combine(dir, LocalFolder, id + ".json");
 
     private static string SidecarPath(string dir, string id) => Path.Combine(dir, LocalFolder, id + SidecarSuffix);
+
+    private static string ScenarioSidecarFilePath(string dir, string id) => Path.Combine(dir, LocalFolder, id + ScenarioSidecarSuffix);
 
     private static string BasePath(string dir, string id) => Path.Combine(dir, LocalFolder, id + BaseSuffix);
 

@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Sim.Authoring;
-using Yaat.Sim.Data;
 
 namespace Yaat.Client.Tests.Authoring;
 
@@ -187,23 +186,20 @@ public sealed class ScenarioBrowserMergeTests : IDisposable
     }
 
     [Fact]
-    public async Task FreshCopy_CopiesTheServerScenariosSidecar_ToTheNewId()
+    public async Task FreshCopy_DoesNotTakeTheWorkingCopysLocalSidecar()
     {
         ServerChangedCopy();
-        string checkout = Path.Combine(_fx.ArtccCacheDir, "checkout");
-        Directory.CreateDirectory(Path.Combine(checkout, "src", "Yaat.Sim", "Data", "ARTCCs", Zoa, "Scenarios"));
-        File.WriteAllText(Path.Combine(checkout, "yaat.slnx"), "<Solution />");
-        const string Sidecar = "{ \"studentLowestPosition\": \"GND\" }";
-        File.WriteAllText(SidecarPath(checkout, S1), Sidecar);
+        string local = _fx.Store.GetScenarioSidecarPath(Zoa, S1);
+        File.WriteAllText(local, "{ \"studentLowestPosition\": \"GND\" }");
         ScenarioBrowserViewModel browser = await BrowserOn(S1);
-        browser.SidecarCheckoutFolder = () => checkout;
         await Resolve(browser);
         ScenarioMergeRequest request = Assert.Single(_fx.Prompts.MergeRequests);
 
         await _fx.Ui.Run(request.FreshCopy!());
 
         ScenarioBrowserRowViewModel fresh = browser.LocalRows.Single(r => r.Id != S1);
-        Assert.Equal(Sidecar, File.ReadAllText(SidecarPath(checkout, fresh.Id)));
+        Assert.False(File.Exists(_fx.Store.GetScenarioSidecarPath(Zoa, fresh.Id)));
+        Assert.True(File.Exists(local));
     }
 
     [Fact]
@@ -274,9 +270,6 @@ public sealed class ScenarioBrowserMergeTests : IDisposable
     }
 
     private Task Resolve(ScenarioBrowserViewModel browser) => _fx.Ui.Run(browser.ResolveServerChangesCommand.ExecuteAsync(null));
-
-    private static string SidecarPath(string checkout, string id) =>
-        ScenarioSidecarWriter.Resolve(new ScenarioSidecarTarget(checkout, Zoa, id)).Path!;
 
     private WorkingCopyEntry Entry(string id) => _fx.Store.Load(Zoa).WorkingCopies.Single(c => c.Id == id);
 

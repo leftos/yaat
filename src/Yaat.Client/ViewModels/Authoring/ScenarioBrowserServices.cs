@@ -66,7 +66,12 @@ public sealed record ScenarioBrowserServices(
     public static ScenarioBrowserServices ForApp(UserPreferences preferences, IScenarioBrowserPrompts prompts, IArtccAccessSource access)
     {
         TimeProvider clock = TimeProvider.System;
-        var store = new LocalScenarioStore(rootDir: null, clock, backupsKept: () => preferences.ScenarioBackupsKept);
+        var store = new LocalScenarioStore(
+            rootDir: null,
+            clock,
+            backupsKept: () => preferences.ScenarioBackupsKept,
+            bundledArtccsFolder: Path.Combine(AppContext.BaseDirectory, "Data", "ARTCCs")
+        );
         return new ScenarioBrowserServices(
             preferences,
             store,

@@ -36,7 +36,7 @@ public sealed class ScenarioPickerGuardTests : IDisposable
             "Lima",
             "\"atc\": [{\"id\": \"A1\", \"artccId\": \"ZOA\", \"positionId\": \"" + ScenarioEditorFixture.ZoaSector14Id + "\"}]"
         );
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         var general = new ScenarioGeneralViewModel(session, _fx.Services());
         _generals.Add(general);
         await _fx.Ui.Run(general.PickersLoaded);
@@ -78,7 +78,7 @@ public sealed class ScenarioPickerGuardTests : IDisposable
                 + ScenarioEditorFixture.ZoaSector14Id
                 + "\"}]"
         );
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L2");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L2");
         var general = new ScenarioGeneralViewModel(session, _fx.Services());
         _generals.Add(general);
         ScenarioAtcRowViewModel row = general.AtcPositions[0];

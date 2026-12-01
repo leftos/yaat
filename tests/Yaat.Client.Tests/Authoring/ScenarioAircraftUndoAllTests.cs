@@ -101,7 +101,7 @@ internal static class ScenarioAircraftPanel
         JsonNode root = JsonNode.Parse(corpus) ?? throw new InvalidOperationException("sfo-gc-scenario.json is not a JSON object");
         editFirst(root["aircraft"]![0]!.AsObject());
         fx.Store.CreateLocalScenario(ScenarioEditorFixture.Zoa, root.ToJsonString(), CopyId);
-        var session = new ScenarioEditSession(fx.Store, ScenarioEditorFixture.Zoa, CopyId);
+        var session = ScenarioEditSession.Open(fx.Store, ScenarioEditorFixture.Zoa, CopyId);
         var vm = new ScenarioAircraftViewModel(session, fx.Services());
         session.DocumentReplaced += (_, _) => vm.Reload();
         vm.Selected = vm.Rows[0];

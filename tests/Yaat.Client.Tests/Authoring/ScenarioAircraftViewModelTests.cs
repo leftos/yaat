@@ -205,7 +205,7 @@ public sealed class ScenarioAircraftViewModelTests : IDisposable
     public void RemoveTheOnlyAircraft_SelectsNone()
     {
         _fx.AddCopy("L1", "Lima");
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         var vm = new ScenarioAircraftViewModel(session, _fx.Services());
         session.DocumentReplaced += (_, _) => vm.Reload();
         vm.AddAircraftCommand.Execute(null);
@@ -527,7 +527,7 @@ public sealed class ScenarioAircraftViewModelTests : IDisposable
     private (ScenarioEditSession Session, ScenarioAircraftViewModel Aircraft) OpenOn(string text)
     {
         _fx.Store.CreateLocalScenario(ScenarioEditorFixture.Zoa, text, CopyId);
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, CopyId);
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, CopyId);
         var vm = new ScenarioAircraftViewModel(session, _fx.Services());
         session.DocumentReplaced += (_, _) => vm.Reload();
         return (session, vm);

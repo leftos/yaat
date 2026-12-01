@@ -49,13 +49,10 @@ public sealed partial class ScenarioEditorViewModel
     public bool IsSaving => (_saving is { } saving) && ReferenceEquals(saving.Session, Session);
 
     /// <summary>
-    /// Gets or sets the open's pool step: reads a working copy merged with its scenario sidecar (from
-    /// <see cref="SidecarCheckoutFolder"/>) and parses it. Reload runs it too. Tests wrap it to hold it.
+    /// Gets or sets the open's pool step: reads a working copy merged with the scenario sidecar kept beside it and parses it.
+    /// Reload runs it too. Tests wrap it to hold it.
     /// </summary>
     internal Func<LocalScenarioStore, string, string, ScenarioEditSession> ReadSession { get; set; }
-
-    /// <summary>Gets or sets the YAAT source checkout an open reads the scenario sidecar from; the preference by default.</summary>
-    internal Func<string?> SidecarCheckoutFolder { get; set; }
 
     /// <summary>Gets or sets the save's pool step: writes a ticket. Tests wrap it to hold it or fail it.</summary>
     internal Action<ScenarioEditSession, ScenarioSaveTicket> WriteSession { get; set; } = static (session, ticket) => session.WriteSave(ticket);

@@ -545,7 +545,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         editor.ReadSession = (store, artcc, id) =>
         {
             read.Hold();
-            return new ScenarioEditSession(store, artcc, id);
+            return ScenarioEditSession.Open(store, artcc, id);
         };
 
         await _fx.StartOpen(browser, "L1");
@@ -580,7 +580,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
                 read.Hold();
             }
 
-            return new ScenarioEditSession(store, artcc, id);
+            return ScenarioEditSession.Open(store, artcc, id);
         };
 
         await _fx.StartOpen(browser, "L1");
@@ -1695,7 +1695,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
                 step.Hold();
             }
 
-            return new ScenarioEditSession(store, artcc, id);
+            return ScenarioEditSession.Open(store, artcc, id);
         };
         return step;
     }
@@ -1707,7 +1707,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         var step = new HeldStep();
         editor.ReadSession = (store, artcc, id) =>
         {
-            var session = new ScenarioEditSession(store, artcc, id);
+            var session = ScenarioEditSession.Open(store, artcc, id);
             if (id == heldId)
             {
                 step.Hold();

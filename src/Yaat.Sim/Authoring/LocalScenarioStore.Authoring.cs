@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using Yaat.Sim.Data;
 
 namespace Yaat.Sim.Authoring;
 
@@ -22,6 +23,84 @@ public sealed partial class LocalScenarioStore
         string dir = ArtccDirectory(artccId);
         RequireValidId(id);
         return LocalPath(dir, id);
+    }
+
+    /// <summary>
+    /// The full path of a working copy's scenario sidecar kept beside it (the home of its YAAT-only parts), whether or not it
+    /// exists.
+    /// </summary>
+    /// <param name="artccId">The ARTCC.</param>
+    /// <param name="scenarioId">The working copy's id.</param>
+    /// <returns>The path of <c>{root}/{artccId}/local/{scenarioId}.sidecar.json</c>.</returns>
+    /// <exception cref="ArgumentException"><paramref name="artccId"/> or <paramref name="scenarioId"/> is not a valid id.</exception>
+    public string GetScenarioSidecarPath(string artccId, string scenarioId)
+    {
+        string dir = ArtccDirectory(artccId);
+        RequireValidId(scenarioId);
+        return ScenarioSidecarFilePath(dir, scenarioId);
+    }
+
+    /// <summary>
+    /// Backs up a working copy's local scenario sidecar (<see cref="GetScenarioSidecarPath"/>) before a save writes it: to
+    /// <c>_backups/{artccId}/{id}/sidecar/</c>, by the copy backups' rules. Nothing when there is no local sidecar,
+    /// backups are off and the backup is not forced, or the newest sidecar backup already holds its bytes; past the count
+    /// the oldest are removed (none for a forced backup with backups off).
+    /// </summary>
+    /// <param name="artccId">The ARTCC.</param>
+    /// <param name="id">The working copy's id.</param>
+    /// <param name="force">Backs it up even when backups are set to 0: for a save that moves parts out of the copy.</param>
+    /// <exception cref="IOException">The backup could not be written; the caller writes nothing.</exception>
+    /// <exception cref="ArgumentException"><paramref name="artccId"/> or <paramref name="id"/> is not a valid id.</exception>
+    public void BackUpLocalScenarioSidecar(string artccId, string id, bool force)
+    {
+        string dir = ArtccDirectory(artccId);
+        RequireValidId(id);
+        int kept = BackupsKept();
+        lock (_gate)
+        {
+            BackUpScenarioSidecar(dir, id, kept, force);
+        }
+    }
+
+    /// <summary>
+    /// Copies a working copy's local scenario sidecar to a new id beside it, under the store's lock. The text is copied
+    /// unchanged as UTF-8 (every key, those the writer does not own included; a leading byte order mark is not kept). The
+    /// file holds no id, its name is the id. A sidecar the new id already has is never replaced.
+    /// </summary>
+    /// <param name="artccId">The ARTCC both copies are under.</param>
+    /// <param name="sourceId">The id whose sidecar is copied.</param>
+    /// <param name="newId">The id the copy is for.</param>
+    /// <returns>What the copy did; never throws for a missing, unreadable or unwritable file.</returns>
+    /// <exception cref="ArgumentException"><paramref name="artccId"/> or an id is not a valid id.</exception>
+    public ScenarioSidecarCopyResult CopyLocalScenarioSidecar(string artccId, string sourceId, string newId)
+    {
+        string dir = ArtccDirectory(artccId);
+        RequireValidId(sourceId);
+        RequireValidId(newId);
+        lock (_gate)
+        {
+            try
+            {
+                string source = ScenarioSidecarFilePath(dir, sourceId);
+                if (!File.Exists(source))
+                {
+                    return new ScenarioSidecarCopyResult(ScenarioSidecarCopyStatus.NoSource, null);
+                }
+
+                string target = ScenarioSidecarFilePath(dir, newId);
+                bool created = !File.Exists(target) && StoreFiles.TryCreateAtomically(target, File.ReadAllText(source));
+                return new ScenarioSidecarCopyResult(created ? ScenarioSidecarCopyStatus.Copied : ScenarioSidecarCopyStatus.TargetExists, null);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (Log.IsEnabled(LogLevel.Warning))
+                {
+                    Log.LogWarning(ex, "Copying the scenario sidecar of {SourceId} to {NewId} failed", sourceId, newId);
+                }
+
+                return new ScenarioSidecarCopyResult(ScenarioSidecarCopyStatus.Failed, ex.Message);
+            }
+        }
     }
 
     /// <summary>A working copy's stored text, exactly as it is on disk.</summary>
@@ -150,7 +229,8 @@ public sealed partial class LocalScenarioStore
 
     /// <summary>
     /// Makes a local-only working copy of a server scenario's mirror under a new id, with the JSON <c>id</c>
-    /// rewritten; the mirror and any working copy of it are left as they were.
+    /// rewritten; the mirror and any working copy of it are left as they were. The scenario sidecar YAAT ships for the
+    /// server scenario, when there is one, is copied once to the new copy's local sidecar unless it already has one.
     /// </summary>
     /// <param name="artccId">The ARTCC.</param>
     /// <param name="id">The server scenario whose mirror is copied.</param>
@@ -166,7 +246,13 @@ public sealed partial class LocalScenarioStore
             throw new FileNotFoundException($"There is no server scenario {id} at {path}.", path);
         }
 
-        CreateLocalScenario(artccId, File.ReadAllText(path), newId);
+        string dir = ArtccDirectory(artccId);
+        lock (_gate)
+        {
+            CreateLocalScenario(artccId, File.ReadAllText(path), newId);
+            SeedScenarioSidecar(dir, artccId, id, newId);
+        }
+
         if (Log.IsEnabled(LogLevel.Information))
         {
             Log.LogInformation("Made fresh copy {NewId} of server scenario {Id} of {ArtccId}", newId, id, artccId);
@@ -189,8 +275,10 @@ public sealed partial class LocalScenarioStore
         lock (_gate)
         {
             BackUpWorkingCopy(dir, id, kept, force: false);
+            BackUpScenarioSidecar(dir, id, kept, force: false);
             bool deleted = DeleteIfPresent(LocalPath(dir, id));
             deleted |= DeleteIfPresent(SidecarPath(dir, id));
+            deleted |= DeleteIfPresent(ScenarioSidecarFilePath(dir, id));
             deleted |= DeleteIfPresent(BasePath(dir, id));
             if (deleted && Log.IsEnabled(LogLevel.Information))
             {
@@ -216,6 +304,7 @@ public sealed partial class LocalScenarioStore
         {
             bool deleted = DeleteIfPresent(LocalPath(dir, id));
             deleted |= DeleteIfPresent(SidecarPath(dir, id));
+            deleted |= DeleteIfPresent(ScenarioSidecarFilePath(dir, id));
             deleted |= DeleteIfPresent(BasePath(dir, id));
             if (deleted && Log.IsEnabled(LogLevel.Information))
             {
@@ -320,6 +409,7 @@ public sealed partial class LocalScenarioStore
             if (StoredId(dir, LocalFolder, fileId) is { } copyId)
             {
                 BackUpWorkingCopy(dir, copyId, kept, force: false);
+                BackUpScenarioSidecar(dir, copyId, kept, force: false);
                 StoreFiles.WriteAtomically(LocalPath(dir, copyId), TextWithId(scenario, text.Text, fileId, copyId));
                 if (!File.Exists(SidecarPath(dir, copyId)))
                 {

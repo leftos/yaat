@@ -102,15 +102,6 @@ public sealed partial class ScenarioBrowserViewModel
         {
             run.LastId = result.Id ?? run.LastId;
             await OnUiAsync(() => NoteImport(artcc, file, result)).ConfigureAwait(false);
-            if (
-                (choice == ImportIdChoice.NewId)
-                && (result.Outcome == ImportOutcome.Imported)
-                && (file.Id is { } sourceId)
-                && (result.Id is { } newId)
-            )
-            {
-                await CopySidecarToNewIdAsync(artcc, sourceId, newId).ConfigureAwait(false);
-            }
         }
     }
 
@@ -259,7 +250,14 @@ public sealed partial class ScenarioBrowserViewModel
             "none",
             ImportCompareTwoWayNote
         );
-        return new ScenarioMergeRequest(artcc, id, texts, captions, merged => WriteImportMergeAsync(artcc, file, id, hasCopy, merged));
+        return new ScenarioMergeRequest(
+            artcc,
+            id,
+            _services.Store.GetScenarioSidecarPath(artcc, id),
+            texts,
+            captions,
+            merged => WriteImportMergeAsync(artcc, file, id, hasCopy, merged)
+        );
     }
 
     // Apply: onto the working copy, which an open editor then reloads; or, over a server-only id, as that server

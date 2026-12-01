@@ -11,8 +11,8 @@ using Yaat.Sim.Simulation;
 namespace Yaat.Sim.Tests.Data;
 
 /// <summary>
-/// <see cref="ScenarioSidecarWriter.Write"/>: a scenario sidecar written into a YAAT source checkout, editing only the keys
-/// it owns, read back by <see cref="ScenarioSidecarLoader"/>.
+/// <see cref="ScenarioSidecarWriter.Write"/>: a scenario sidecar file written in place, editing only the keys it owns, read
+/// back by <see cref="ScenarioSidecarLoader"/>.
 /// </summary>
 public sealed class ScenarioSidecarWriterTests : IDisposable
 {
@@ -42,13 +42,11 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
 
     public ScenarioSidecarWriterTests()
     {
-        File.WriteAllText(Path.Combine(Directory.CreateDirectory(_root).FullName, "yaat.slnx"), "<Solution />");
-        Directory.CreateDirectory(Path.Combine(Artccs, "ZOA"));
+        Directory.CreateDirectory(_root);
     }
 
-    private string Artccs => Path.Combine(_root, "src", "Yaat.Sim", "Data", "ARTCCs");
-
-    private string Scenarios => Path.Combine(Artccs, "ZOA", "Scenarios");
+    // A flat folder of local scenario sidecars, each named {id}.sidecar.json as the store keeps them.
+    private string FileOf(string scenarioId) => Path.Combine(_root, scenarioId + ".sidecar.json");
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
@@ -60,13 +58,13 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
             new ScenarioSidecar { ActiveRunwayTokens = Runways("28L", "28R"), StudentLowestPosition = AtcPositionLevel.Tower }
         );
 
-        string path = Path.Combine(Scenarios, "oak-golden.json");
+        string path = FileOf("oak-golden");
         Assert.True(result.Written, result.Message);
         Assert.Equal(path, result.FilePath);
         Assert.Equal(Golden, File.ReadAllText(path));
-        ScenarioSidecarLoadResult loaded = ScenarioSidecarLoader.LoadAll(Artccs);
+        ScenarioSidecarFileRead loaded = ScenarioSidecarLoader.ReadOne(path);
         Assert.Empty(loaded.Warnings);
-        ScenarioSidecar sidecar = loaded.Find("ZOA", "oak-golden")!;
+        ScenarioSidecar sidecar = loaded.Sidecar!;
         Assert.Equal(["28L", "28R"], sidecar.ActiveRunways!.For("OAK").Select(r => r.ToToken()));
         Assert.Equal(AtcPositionLevel.Tower, sidecar.StudentLowestPosition);
     }
@@ -98,9 +96,9 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
 
         Assert.True(Write("every-part", content).Written);
 
-        ScenarioSidecarLoadResult loaded = ScenarioSidecarLoader.LoadAll(Artccs);
+        ScenarioSidecarFileRead loaded = ScenarioSidecarLoader.ReadOne(FileOf("every-part"));
         Assert.Empty(loaded.Warnings);
-        ScenarioSidecar read = loaded.Find("ZOA", "every-part")!;
+        ScenarioSidecar read = loaded.Sidecar!;
         Assert.Equal(ActiveRunwayListParser.ToTokenLists(content.ActiveRunways!), ActiveRunwayListParser.ToTokenLists(read.ActiveRunways!));
         Assert.Equal(AtcPositionLevel.Tower, read.StudentLowestPosition);
         Assert.True(read.LiveSession);
@@ -211,7 +209,7 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
         ScenarioSidecarWriteResult result = Write("nothing", new ScenarioSidecar());
 
         Assert.Equal(ScenarioSidecarWriteStatus.Unchanged, result.Status);
-        Assert.False(File.Exists(Path.Combine(Scenarios, "nothing.json")));
+        Assert.False(File.Exists(FileOf("nothing")));
     }
 
     [Fact]
@@ -219,7 +217,7 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
     {
         var content = new ScenarioSidecar { ActiveRunwayTokens = Runways("28L", "28R"), StudentLowestPosition = AtcPositionLevel.Tower };
         Assert.True(Write("same", content).Written);
-        string path = Path.Combine(Scenarios, "same.json");
+        string path = FileOf("same");
         byte[] before = File.ReadAllBytes(path);
         DateTime writtenAt = File.GetLastWriteTimeUtc(path);
 
@@ -228,52 +226,6 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
         Assert.Equal(ScenarioSidecarWriteStatus.Unchanged, result.Status);
         Assert.Equal(before, File.ReadAllBytes(path));
         Assert.Equal(writtenAt, File.GetLastWriteTimeUtc(path));
-    }
-
-    [Fact]
-    public void NotACheckout_RefusesAndWritesNothing()
-    {
-        File.Delete(Path.Combine(_root, "yaat.slnx"));
-
-        ScenarioSidecarWriteResult result = Write("refused", new ScenarioSidecar { LiveSession = true });
-
-        Assert.Equal(ScenarioSidecarWriteStatus.NotACheckout, result.Status);
-        Assert.Null(result.FilePath);
-        Assert.Equal(ScenarioSidecarWriter.NotACheckoutMessage, result.Message);
-        Assert.False(Directory.Exists(Scenarios));
-    }
-
-    [Theory]
-    [InlineData(null, "oak")]
-    [InlineData("ZOA", " ")]
-    public void BlankIds_UnknownScenario(string? artccId, string? scenarioId)
-    {
-        ScenarioSidecarWriteResult result = ScenarioSidecarWriter.Write(
-            new ScenarioSidecarTarget(_root, artccId, scenarioId),
-            new ScenarioSidecar { LiveSession = true },
-            [],
-            ScenarioFileStamp.Absent
-        );
-
-        Assert.Equal(ScenarioSidecarWriteStatus.UnknownScenario, result.Status);
-        Assert.Null(result.FilePath);
-        Assert.Equal("Writing the scenario sidecar needs the scenario's ARTCC and id.", result.Message);
-        Assert.False(Directory.Exists(Scenarios));
-    }
-
-    [Theory]
-    [InlineData("../../x")]
-    [InlineData("a/b")]
-    [InlineData("a\\b")]
-    public void Write_IdWithPathSeparators_RefusedAndWritesNothing(string scenarioId)
-    {
-        ScenarioSidecarWriteResult result = Write(scenarioId, new ScenarioSidecar { LiveSession = true });
-
-        Assert.Equal(ScenarioSidecarWriteStatus.UnknownScenario, result.Status);
-        Assert.Null(result.FilePath);
-        Assert.Equal("Writing the scenario sidecar needs the scenario's ARTCC and id.", result.Message);
-        Assert.False(Directory.Exists(Scenarios));
-        Assert.Equal(["yaat.slnx"], Directory.GetFiles(_root).Select(Path.GetFileName));
     }
 
     [Fact]
@@ -311,37 +263,19 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
         AssertRefusedUntouched("{ \"ActiveRunways\": { \"OAK\": [\"30\"] } }", "spells ActiveRunways where the editor writes activeRunways");
 
     [Fact]
-    public void CaseVariantFileName_EditedInPlace()
-    {
-        string path = Existing("01abc", "{\n  \"custom\": 1\n}\n");
-
-        ScenarioSidecarWriteResult result = ScenarioSidecarWriter.Write(
-            new ScenarioSidecarTarget(_root, "ZOA", "01ABC"),
-            new ScenarioSidecar { StudentLowestPosition = AtcPositionLevel.Tower },
-            [],
-            ScenarioFileStamp.OfFile(path)
-        );
-
-        Assert.True(result.Written, result.Message);
-        Assert.Equal(path, Assert.Single(Directory.GetFiles(Scenarios)));
-        Assert.Equal(path, result.FilePath);
-        Assert.Equal("{\n  \"custom\": 1,\n  \"studentLowestPosition\": \"TWR\"\n}\n", File.ReadAllText(path));
-    }
-
-    [Fact]
     public void NoneAirport_RoundTripsAsEmptyList()
     {
         var tokens = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["OAK"] = [], ["SFO"] = ["28L", "28R"] };
 
         ScenarioSidecarWriteResult result = Write("none-beside", new ScenarioSidecar { ActiveRunwayTokens = tokens });
 
-        string path = Path.Combine(Scenarios, "none-beside.json");
+        string path = FileOf("none-beside");
         Assert.True(result.Written, result.Message);
         const string expected = "{\n  \"activeRunways\": {\n    \"OAK\": [],\n    \"SFO\": [\n      \"28L\",\n      \"28R\"\n    ]\n  }\n}\n";
         Assert.Equal(expected, File.ReadAllText(path));
-        ScenarioSidecarLoadResult loaded = ScenarioSidecarLoader.LoadAll(Artccs);
+        ScenarioSidecarFileRead loaded = ScenarioSidecarLoader.ReadOne(path);
         Assert.Empty(loaded.Warnings);
-        ScenarioSidecar read = loaded.Find("ZOA", "none-beside")!;
+        ScenarioSidecar read = loaded.Sidecar!;
         Assert.Empty(read.ActiveRunwayTokens!["OAK"]);
         Assert.Equal(["28L", "28R"], read.ActiveRunwayTokens["SFO"]);
         Assert.Empty(read.ActiveRunways!.For("OAK"));
@@ -357,7 +291,7 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
         ScenarioSidecarWriteResult result = Write("none-only", new ScenarioSidecar { ActiveRunwayTokens = tokens });
 
         Assert.True(result.Written, result.Message);
-        Assert.Equal("{\n  \"activeRunways\": {\n    \"OAK\": []\n  }\n}\n", File.ReadAllText(Path.Combine(Scenarios, "none-only.json")));
+        Assert.Equal("{\n  \"activeRunways\": {\n    \"OAK\": []\n  }\n}\n", File.ReadAllText(FileOf("none-only")));
     }
 
     private static string Crlf(string text) => text.Replace("\n", "\r\n", StringComparison.Ordinal);
@@ -399,7 +333,7 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
 
         Assert.Equal(ScenarioSidecarWriteStatus.ChangedOnDisk, result.Status);
         Assert.Equal(ScenarioFileStamp.Absent, result.Stamp);
-        Assert.False(File.Exists(Path.Combine(Scenarios, "gone.json")));
+        Assert.False(File.Exists(FileOf("gone")));
     }
 
     [Fact]
@@ -420,13 +354,13 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
         ScenarioSidecarWriteResult result = WriteExpecting("fresh", Tower, ScenarioFileStamp.Absent);
 
         Assert.True(result.Written, result.Message);
-        Assert.Equal(ScenarioFileStamp.Of(File.ReadAllText(Path.Combine(Scenarios, "fresh.json"))), result.Stamp);
+        Assert.Equal(ScenarioFileStamp.Of(File.ReadAllText(FileOf("fresh"))), result.Stamp);
     }
 
     [Fact]
     public void BomOnlyDifference_StillMatches()
     {
-        string path = Path.Combine(Directory.CreateDirectory(Scenarios).FullName, "bom.json");
+        string path = FileOf("bom");
         File.WriteAllText(path, ZetaFile, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
 
         ScenarioSidecarWriteResult result = WriteExpecting("bom", Tower, ScenarioFileStamp.Of(ZetaFile));
@@ -467,19 +401,17 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
     }
 
     [Fact]
-    public void FileCreatedAfterResolve_RefusedAsChangedOnDisk()
+    public void FileCreatedAfterTheRead_RefusedAsChangedOnDisk()
     {
-        var target = new ScenarioSidecarTarget(_root, "ZOA", "late");
-        ScenarioSidecarResolve resolved = ScenarioSidecarWriter.Resolve(target);
-        Assert.False(File.Exists(resolved.Path));
-        Directory.CreateDirectory(Scenarios);
-        File.WriteAllText(resolved.Path!, "{}\n");
+        string target = FileOf("late");
+        Assert.False(File.Exists(target));
+        File.WriteAllText(target, "{}\n");
 
         ScenarioSidecarWriteResult result = ScenarioSidecarWriter.Write(target, Tower, [], ScenarioFileStamp.Absent);
 
         Assert.Equal(ScenarioSidecarWriteStatus.ChangedOnDisk, result.Status);
         Assert.Equal(ScenarioFileStamp.Of("{}\n"), result.Stamp);
-        Assert.Equal("{}\n", File.ReadAllText(resolved.Path!));
+        Assert.Equal("{}\n", File.ReadAllText(target));
     }
 
     [Fact]
@@ -489,13 +421,13 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
         File.SetLastWriteTimeUtc(path, OldStamp);
         byte[] before = File.ReadAllBytes(path);
 
-        ScenarioSidecarWriteResult result = ScenarioSidecarWriter.CreateNew(path, "raced.json", Tower, ScenarioFileStamp.Absent);
+        ScenarioSidecarWriteResult result = ScenarioSidecarWriter.CreateNew(path, Tower, ScenarioFileStamp.Absent);
 
         Assert.Equal(ScenarioSidecarWriteStatus.ChangedOnDisk, result.Status);
         Assert.Equal(ScenarioFileStamp.Of(ZetaFile), result.Stamp);
         Assert.Equal(before, File.ReadAllBytes(path));
         Assert.Equal(OldStamp, File.GetLastWriteTimeUtc(path));
-        Assert.Equal(path, Assert.Single(Directory.GetFiles(Scenarios)));
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(_root)));
     }
 
     private static Dictionary<string, IReadOnlyList<string>> Runways(params string[] tokens) => new(StringComparer.Ordinal) { ["OAK"] = [.. tokens] };
@@ -503,17 +435,16 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
     // Writes with the stamp of the file as it is now, as a caller that just read it would.
     private ScenarioSidecarWriteResult Write(string scenarioId, ScenarioSidecar content, params string[] removeKeys)
     {
-        var target = new ScenarioSidecarTarget(_root, "ZOA", scenarioId);
-        string stamp = ScenarioSidecarWriter.Resolve(target).Path is { } path ? ScenarioFileStamp.OfFile(path) : ScenarioFileStamp.Absent;
-        return ScenarioSidecarWriter.Write(target, content, removeKeys, stamp);
+        string target = FileOf(scenarioId);
+        return ScenarioSidecarWriter.Write(target, content, removeKeys, ScenarioFileStamp.OfFile(target));
     }
 
     private ScenarioSidecarWriteResult WriteExpecting(string scenarioId, ScenarioSidecar content, string expectedStamp) =>
-        ScenarioSidecarWriter.Write(new ScenarioSidecarTarget(_root, "ZOA", scenarioId), content, [], expectedStamp);
+        ScenarioSidecarWriter.Write(FileOf(scenarioId), content, [], expectedStamp);
 
     private string Existing(string scenarioId, string text)
     {
-        string path = Path.Combine(Directory.CreateDirectory(Scenarios).FullName, scenarioId + ".json");
+        string path = FileOf(scenarioId);
         File.WriteAllText(path, text);
         return path;
     }
@@ -525,7 +456,7 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
         ScenarioSidecarWriteResult result = Write("refused", new ScenarioSidecar { ActiveRunwayTokens = Runways("28L"), LiveSession = true });
 
         Assert.Equal(ScenarioSidecarWriteStatus.UnreadableSidecar, result.Status);
-        Assert.StartsWith("src/Yaat.Sim/Data/ARTCCs/ZOA/Scenarios/refused.json ", result.Message, StringComparison.Ordinal);
+        Assert.StartsWith("refused.sidecar.json ", result.Message, StringComparison.Ordinal);
         Assert.Contains(reason, result.Message, StringComparison.Ordinal);
         Assert.EndsWith("; it was left untouched.", result.Message, StringComparison.Ordinal);
         Assert.Equal(text, File.ReadAllText(path));

@@ -22,7 +22,7 @@ public class LocalScenarioStoreStampTests
         string root = TrainingFixtures.NewRoot();
         try
         {
-            body(root, new LocalScenarioStore(root, TimeProvider.System, () => kept));
+            body(root, new LocalScenarioStore(root, TimeProvider.System, () => kept, null));
         }
         finally
         {

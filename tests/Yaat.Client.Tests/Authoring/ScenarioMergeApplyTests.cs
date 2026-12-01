@@ -473,7 +473,7 @@ public sealed class ScenarioMergeApplyTests : IDisposable
 
     private static ScenarioMergeViewModel Merge(string? baseText, JsonObject mine, JsonObject theirs, Func<string, Task> write) =>
         ScenarioMergeViewModel.Create(
-            new ScenarioMergeRequest("ZOA", "01H06NVK7VN8BS7MCDXHKJZ7MQ", new(baseText, Text(mine), Text(theirs)), Captions, write)
+            new ScenarioMergeRequest("ZOA", "01H06NVK7VN8BS7MCDXHKJZ7MQ", null, new(baseText, Text(mine), Text(theirs)), Captions, write)
         );
 
     private static JsonObject Sample() => JsonNode.Parse(File.ReadAllText(SamplePath))!.AsObject();

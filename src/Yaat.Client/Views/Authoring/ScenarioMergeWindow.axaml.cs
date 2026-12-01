@@ -107,7 +107,7 @@ public partial class ScenarioMergeWindow : Window
     public Task<ScenarioMergeResult?> ShowAsync(Window owner) => DialogPresenter.ShowModalAsync<ScenarioMergeResult>(this, owner);
 
     private static ScenarioMergeRequest DesignRequest() =>
-        new("ZOA", "design", new ScenarioMergeTexts("{}", "{}", "{}"), new("Merge", "mine", "theirs", "base", ""), _ => Task.CompletedTask);
+        new("ZOA", "design", null, new ScenarioMergeTexts("{}", "{}", "{}"), new("Merge", "mine", "theirs", "base", ""), _ => Task.CompletedTask);
 
     // The findings box: the summary line, then one line per finding, its callsign first when it has one. No blank line: a
     // message with one never finishes laying out in MessageBox.Avalonia under the headless platform.

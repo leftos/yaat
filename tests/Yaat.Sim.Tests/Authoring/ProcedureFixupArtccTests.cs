@@ -35,7 +35,7 @@ public sealed class ProcedureFixupArtccTests
         string root = TrainingFixtures.NewRoot();
         try
         {
-            var store = new LocalScenarioStore(root, TimeProvider.System, () => 10);
+            var store = new LocalScenarioStore(root, TimeProvider.System, () => 10, null);
             store.SaveWorkingCopy(Zoa, CopyA, ScenarioText());
             store.SaveWorkingCopy(Zoa, CopyB, ScenarioText());
             store.SaveWorkingCopy(Zoa, Broken, "{ broken");

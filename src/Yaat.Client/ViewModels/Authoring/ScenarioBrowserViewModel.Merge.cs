@@ -73,7 +73,14 @@ public sealed partial class ScenarioBrowserViewModel
             "the server version this copy started from",
             MergeTwoWayNote
         );
-        return new ScenarioMergeRequest(artcc, row.Id, texts, captions, merged => WriteServerMergeAsync(artcc, row.Id, texts.Theirs, merged))
+        return new ScenarioMergeRequest(
+            artcc,
+            row.Id,
+            _services.Store.GetScenarioSidecarPath(artcc, row.Id),
+            texts,
+            captions,
+            merged => WriteServerMergeAsync(artcc, row.Id, texts.Theirs, merged)
+        )
         {
             FreshCopy = () => FreshCopyBesideAsync(artcc, mirrorId),
         };
@@ -225,6 +232,7 @@ public sealed partial class ScenarioBrowserViewModel
         return new ScenarioMergeRequest(
             artcc,
             id,
+            _services.Store.GetScenarioSidecarPath(artcc, id),
             texts,
             captions,
             merged =>
@@ -257,15 +265,15 @@ public sealed partial class ScenarioBrowserViewModel
             .ConfigureAwait(false);
     }
 
-    // Fresh copy beside: a local-only copy of the server version under a fresh id, selected on the Local tab. A failure
-    // (the mirror gone) throws to the merge window, which shows it; nothing is written.
+    // Fresh copy beside: a local-only copy of the server version under a fresh id, with the scenario sidecar YAAT ships for
+    // the server scenario, selected on the Local tab. A failure (the mirror gone) throws to the merge window, which shows
+    // it; nothing is written.
     private async Task FreshCopyBesideAsync(string artcc, string mirrorId)
     {
         string newId = string.Empty;
         await OnUiAsync(() => newId = NextId()).ConfigureAwait(false);
         LocalScenarioStore store = _services.Store;
         await Task.Run(() => store.CreateFreshCopyFromMirror(artcc, mirrorId, newId)).ConfigureAwait(false);
-        await CopySidecarToNewIdAsync(artcc, mirrorId, newId).ConfigureAwait(false);
         await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, newId)).ConfigureAwait(false);
     }
 }

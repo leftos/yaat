@@ -57,20 +57,14 @@ public sealed partial class ScenarioMergeViewModel
     /// <param name="request">The request the window opened over: the ARTCC and the scenario id.</param>
     /// <param name="merged">The merged scenario text.</param>
     /// <param name="inputs">What the checks read: navdata, the position ids and the ground layouts.</param>
-    /// <param name="sidecarCheckoutFolder">The YAAT source checkout the scenario sidecar is read from; null for none.</param>
     /// <returns>The checks' findings, empty for none.</returns>
     /// <exception cref="JsonException">The text is not a readable scenario.</exception>
-    public static IReadOnlyList<ScenarioEditIssue> CheckMerged(
-        ScenarioMergeRequest request,
-        string merged,
-        ScenarioEditInputs inputs,
-        string? sidecarCheckoutFolder
-    )
+    public static IReadOnlyList<ScenarioEditIssue> CheckMerged(ScenarioMergeRequest request, string merged, ScenarioEditInputs inputs)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(merged);
         ArgumentNullException.ThrowIfNull(inputs);
-        string checkedText = ScenarioSidecarFiles.Merge(merged, request.ArtccId, request.ScenarioId, sidecarCheckoutFolder).Text;
+        string checkedText = ScenarioSidecarFiles.Merge(merged, request.LocalSidecarPath).Text;
         var session = ScenarioEditSession.OverText(request.ArtccId, request.ScenarioId, checkedText);
         return ScenarioEditChecks.Run(session.Document.Scenario, inputs);
     }

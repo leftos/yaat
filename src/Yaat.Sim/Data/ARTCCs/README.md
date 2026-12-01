@@ -761,7 +761,7 @@ Fragment SIDs and STARs are listed in the STT context when the current cycle lac
 
 ## Scenarios
 
-Per-scenario settings that ride beside the scenario JSON instead of inside it. The file name without `.json` is the scenario id — the scenario JSON's own `id` field, so `01H06NVK7VN8BS7MCDXHKJZ7MQ.json` belongs to the scenario whose `id` is `01H06NVK7VN8BS7MCDXHKJZ7MQ`. A scenario that names no `id` is identified by a hash of its JSON instead, which no author can predict, so it cannot have a sidecar. It is authored data committed by pull request: written by hand, or by the Scenario Editor into a source checkout (see Writing the sidecar).
+Per-scenario settings that ride beside the scenario JSON instead of inside it. The file name without `.json` is the scenario id — the scenario JSON's own `id` field, so `01H06NVK7VN8BS7MCDXHKJZ7MQ.json` belongs to the scenario whose `id` is `01H06NVK7VN8BS7MCDXHKJZ7MQ`. A scenario that names no `id` is identified by a hash of its JSON instead, which no author can predict, so it cannot have a sidecar. It is authored data committed by pull request, written by hand. The Scenario Editor never writes this folder: it keeps a working copy's sidecar in the same format beside the copy on that machine (`{store}/{ARTCC}/local/{id}.sidecar.json`), which the server does not read. A working copy made from a vNAS scenario starts with a copy of the file here for its id, taken once.
 
 `ScenarioSidecarLoader` reads every ARTCC's `Scenarios/*.json`. It checks only the file and its token grammar, not the runway ends against the navigation database.
 
@@ -823,13 +823,13 @@ Top-level properties YAAT does not recognize are ignored, so the file can carry 
 
 ### Writing the sidecar
 
-`ScenarioSidecarWriter` writes `{ARTCC}/Scenarios/{id}.json` under the sidecar checkout folder (Settings; `YaatCheckout.Validate`) and owns exactly these keys: `activeRunways`, `studentLowestPosition`, `liveSession`, `vfrArrivalGenerators`, `overflightGenerators`, `aircraftGeneratorsEnabled` and `aircraft`.
+`ScenarioSidecarWriter` writes the sidecar file beside a working copy (`{store}/{ARTCC}/local/{id}.sidecar.json`) and owns exactly these keys: `activeRunways`, `studentLowestPosition`, `liveSession`, `vfrArrivalGenerators`, `overflightGenerators`, `aircraftGeneratorsEnabled` and `aircraft`.
 
 - A part the caller carries writes its key; a null part leaves the key as the file has it, present or absent. A key leaves the file only when the caller names it for removal.
 - Every other key keeps its bytes and its place, as do the file's indentation and line ends (`SidecarJsonText`, the splicer `AirportSidecarWriter` shares). A new file is two-space-indented with LF.
 - An emptied sidecar stays as `{}`; it is never deleted. A write that changes nothing writes nothing.
-- It writes through `StoreFiles.WriteAtomically` and refuses, leaving the file untouched: a folder that is not a source checkout, a blank or path-like ARTCC or scenario id (a separator, `..`, a character a file name cannot hold), a file that does not parse as strict JSON with an object root, a repeated key, and a key that spells an owned key in another case (the loader would read it and a write would add the owned twin).
-- An existing file whose name matches the id (the way the loader matches it) is edited; else a new `{id}.json` is created in the ARTCC's existing folder (any case) or an upper-case one.
+- It writes through `StoreFiles.WriteAtomically` and refuses, leaving the file untouched: a file that does not parse as strict JSON with an object root, a repeated key, and a key that spells an owned key in another case (the loader would read it and a write would add the owned twin).
+- A file that exists is edited; a missing one is created beside the working copy. `ScenarioSidecarFiles.FindBundled` finds the file YAAT ships for an id in this folder (matched as the loader matches it), the one the store seeds a new working copy from.
 
 `ScenarioArwyTriggers.Read` gives the runways a scenario's `TimeOffset` 0 `ARWY` triggers set, in the `activeRunways` shape, for prefilling it.
 

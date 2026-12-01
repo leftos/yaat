@@ -368,67 +368,45 @@ public sealed class ScenarioExportViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Prepare_Full_CheckoutSidecar_ReportsTheSidecarsLiveSession_AndWritesTheCopyWithoutIt()
+    public void Prepare_Full_LocalSidecar_ReportsTheSidecarsLiveSession_AndWritesTheCopyWithoutIt()
     {
         _fx.AddCopy("L1", "Lima");
-        string checkout = SidecarCheckoutTestFolder.Create(Zoa, "L1", "{\"liveSession\": true}");
+        File.WriteAllText(_fx.Store.GetScenarioSidecarPath(Zoa, "L1"), "{\"liveSession\": true}");
         string target = Target("lima.json");
-        try
-        {
-            var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System, () => checkout);
+        var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System);
 
-            ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
-            export.Write(Zoa, "L1", result, target);
+        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
+        export.Write(Zoa, "L1", result, target);
 
-            Assert.Contains(result.Parts, part => part.Kind == WorkingCopyExporter.LiveSessionKind);
-            Assert.Single(result.SidecarParts);
-            Assert.False(JsonNode.Parse(File.ReadAllText(target))!.AsObject().ContainsKey("liveSession"));
-        }
-        finally
-        {
-            Directory.Delete(checkout, recursive: true);
-        }
+        Assert.Contains(result.Parts, part => part.Kind == WorkingCopyExporter.LiveSessionKind);
+        Assert.Single(result.SidecarParts);
+        Assert.False(JsonNode.Parse(File.ReadAllText(target))!.AsObject().ContainsKey("liveSession"));
     }
 
     [Fact]
-    public void Prepare_NoCheckout_ReadsTheCopyPlain()
+    public void Prepare_NoLocalSidecar_ReadsTheCopyPlain()
     {
         _fx.AddCopy("L1", "Lima");
-        string checkout = SidecarCheckoutTestFolder.Create(Zoa, "L1", "{\"liveSession\": true}");
-        try
-        {
-            var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System, () => null);
+        var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System);
 
-            ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
+        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
 
-            Assert.Equal(ExportOutcome.Written, result.Outcome);
-            Assert.Empty(result.Parts);
-            Assert.Empty(result.SidecarParts);
-        }
-        finally
-        {
-            Directory.Delete(checkout, recursive: true);
-        }
+        Assert.Equal(ExportOutcome.Written, result.Outcome);
+        Assert.Empty(result.Parts);
+        Assert.Empty(result.SidecarParts);
     }
 
     [Fact]
     public void Prepare_UnreadableSidecar_ReadsTheCopyPlain_WithoutThrowing()
     {
         _fx.AddCopy("L1", "Lima");
-        string checkout = SidecarCheckoutTestFolder.Create(Zoa, "L1", "{ not json");
-        try
-        {
-            var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System, () => checkout);
+        File.WriteAllText(_fx.Store.GetScenarioSidecarPath(Zoa, "L1"), "{ not json");
+        var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System);
 
-            ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
+        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
 
-            Assert.Equal(ExportOutcome.Written, result.Outcome);
-            Assert.Empty(result.Parts);
-        }
-        finally
-        {
-            Directory.Delete(checkout, recursive: true);
-        }
+        Assert.Equal(ExportOutcome.Written, result.Outcome);
+        Assert.Empty(result.Parts);
     }
 
     private static void Rename(ScenarioEditorViewModel editor, string name)

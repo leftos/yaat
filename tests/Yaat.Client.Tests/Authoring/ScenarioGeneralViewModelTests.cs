@@ -294,7 +294,8 @@ public sealed class ScenarioGeneralViewModelTests : IDisposable
     public async Task SidecarFields_SidecarWritingOff_AreDisabled_WithTheSessionsNote()
     {
         _fx.AddCopy("L1", "Lima");
-        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1", null);
+        File.WriteAllText(_fx.Store.GetScenarioSidecarPath(ScenarioEditorFixture.Zoa, "L1"), "{ not json");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         var general = new ScenarioGeneralViewModel(session, _fx.Services());
         _generals.Add(general);
         await _fx.Ui.Run(general.PickersLoaded);
@@ -334,7 +335,7 @@ public sealed class ScenarioGeneralViewModelTests : IDisposable
                 + "\"airportId\": \"SFO\", \"startingConditions\": {\"type\": \"Parking\"}, \"presetCommands\": []}], "
                 + "\"initializationTriggers\": [{\"command\": \"ARWY OAK 28R 30\", \"timeOffset\": 0}]"
         );
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         bool loaded = false;
         var ready = new TaskCompletionSource();
         var general = new ScenarioGeneralViewModel(session, _fx.Services(), ready.Task, () => loaded ? NavigationDatabase.Instance : null);
@@ -355,7 +356,7 @@ public sealed class ScenarioGeneralViewModelTests : IDisposable
     private async Task<(ScenarioEditSession Session, ScenarioGeneralViewModel General)> Open(string name, string extra = "")
     {
         _fx.AddCopy("L1", name, extra);
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         var general = new ScenarioGeneralViewModel(session, _fx.Services());
         _generals.Add(general);
         await _fx.Ui.Run(general.PickersLoaded);

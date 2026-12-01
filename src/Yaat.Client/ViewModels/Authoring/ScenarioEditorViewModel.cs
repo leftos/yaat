@@ -96,8 +96,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         _saveSettled = SaveSettledAsync;
         _replaceStarting = StartReplaceAsync;
         _replaceEnded = EndReplace;
-        SidecarCheckoutFolder = () => _services.Preferences.SidecarCheckoutFolder;
-        ReadSession = (store, artccId, id) => ScenarioEditSession.Open(store, artccId, id, SidecarCheckoutFolder());
+        ReadSession = (store, artccId, id) => ScenarioEditSession.Open(store, artccId, id);
         _browser.OpenRequested += OnOpenRequested;
         _browser.WorkingCopyDeleted += OnWorkingCopyDeleted;
         _browser.WorkingCopyReplaced += OnWorkingCopyReplaced;
@@ -770,12 +769,12 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         return true;
     }
 
-    // The status line an open shows: why sidecar writing is off in a checkout, else what in the sidecar did not merge;
-    // null when there is nothing to say (or no checkout is chosen at all).
+    // The status line an open shows: why sidecar writing is off, else what in the sidecar did not merge; null when there
+    // is nothing to say.
     private static string? OpenStatus(ScenarioEditSession session) =>
         session.SidecarOff switch
         {
-            ScenarioSidecarOff.UnknownScenario or ScenarioSidecarOff.IdMismatch or ScenarioSidecarOff.UnreadableSidecar => session.SidecarNote,
+            ScenarioSidecarOff.UnreadableSidecar => session.SidecarNote,
             ScenarioSidecarOff.None when session.SidecarWarnings.Count > 0 => "The scenario sidecar has problems: "
                 + string.Join("; ", session.SidecarWarnings),
             _ => null,

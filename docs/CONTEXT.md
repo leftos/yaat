@@ -109,7 +109,7 @@ The runway ends a loaded scenario implies per airport, read from its aircraft (l
 An airport with a tower facility (`Atct`, `AtctTracon`, `AtctRapcon`) in the room's own ARTCC config, a scenario roster ARTCC's config or a geographic neighbour ARTCC's config (`ToweredAirports`); every other airport is untowered. An id matches in either spelling (`OAK`/`KOAK`) and, outside the CONUS, through the navigation data's FAA/ICAO pairing (`ANC`/`PANC`). It decides whether an airport-level `CVA` needs a runway, and rides the recording as `towered-airports.json.br`.
 
 **Scenario sidecar**:
-An authored per-scenario JSON file, `Data/ARTCCs/{ARTCC}/Scenarios/{scenario id}.json`, carrying settings the vNAS scenario lacks (its active runways, the lowest position a solo student works, the YAAT-only kinds); unlike the per-airport ground sidecar, and not the working copy's `{id}.meta.json` (see Working copy), which the store keeps beside the copy.
+An authored per-scenario JSON file, `Data/ARTCCs/{ARTCC}/Scenarios/{scenario id}.json`, carrying settings the vNAS scenario lacks (its active runways, the lowest position a solo student works, the YAAT-only kinds); unlike the per-airport ground sidecar, and not the working copy's `{id}.meta.json` (see Working copy), which the store keeps beside the copy. The Scenario Editor never writes that folder: a working copy's own sidecar is `{id}.sidecar.json` in the store's `local` folder, beside the copy, seeded once from the bundled file for its id when the copy is made from the vNAS mirror.
 
 **Pre-fill** (of the load prompt):
 The implied active runways shown in the session-setup prompt's runway rows (`ActiveRunwaysSetupDto.Prefill`) for the mentor to edit or accept; a guess, not the room's list until OK sends it.
@@ -1460,7 +1460,7 @@ A vNAS position's own id inside its facility's config, the one a scenario stores
 A JSON file under `src/Yaat.Sim/Data/ARTCCs/{ARTCC}/` that adds facility rules beside what the vNAS data supplies; the airport sidecar (`Airports/{airport}.json`) carries per-airport ground-routing overrides ([`ARTCC_CUSTOMIZATION.md`](../ARTCC_CUSTOMIZATION.md)).
 
 **Sidecar checkout**:
-The clone (or worktree) of the yaat repository the Airport Editor's Write sidecar writes airport sidecars into and the Scenario Editor reads and writes scenario sidecars in, chosen per machine in Settings › Ground and never carried in a settings bundle; `YaatCheckout.Validate` accepts a folder holding `yaat.slnx` and `src/Yaat.Sim/Data/ARTCCs` with an ARTCC folder in it, with or without `.git`.
+The clone (or worktree) of the yaat repository the Airport Editor's Write sidecar writes airport sidecars into (the Scenario Editor does not use it), chosen per machine in Settings › Ground and never carried in a settings bundle; `YaatCheckout.Validate` accepts a folder holding `yaat.slnx` and `src/Yaat.Sim/Data/ARTCCs` with an ARTCC folder in it, with or without `.git`.
 
 **Standalone DME**:
 A DME station with no VOR (CIFP type `DME`): it loads as a named fix and gives distance but no radials, so it is never a radial navaid or an FRD anchor, and a typed radial off it is refused.
@@ -1487,7 +1487,7 @@ Opening the merge window over two scenarios: the import clash's Compare… (the 
 A Scenario Metrics hourly-rate tier that rolls the lower levels in: Easy counts the Easy aircraft, Medium the Easy and Medium ones, Hard all three (`ScenarioMetrics`); a custom level is reported alone and a blank one is in no tier.
 
 **Merged view**:
-A working copy and its scenario sidecar's YAAT-only parts as one scenario, which the Scenario Editor opens and edits when a sidecar checkout is set (`ScenarioSidecarFiles.Read`, `ScenarioEditSession.Open`); a save splits it back into the two files. With sidecar writing off (`ScenarioSidecarOff`) the view is the copy alone.
+A working copy and its scenario sidecar's YAAT-only parts as one scenario, which the Scenario Editor opens and edits, the sidecar being the local one beside the working copy (`ScenarioSidecarFiles.Read`, `ScenarioEditSession.Open`); a save splits it back into the two files. With sidecar writing off (`ScenarioSidecarOff`) the view is the copy alone.
 
 **Move** (of YAAT-only parts):
 A save's step of taking the YAAT-only kinds out of the merged view into the scenario sidecar, leaving the rest in the working copy (`ScenarioSidecarSplit.Split`); a save that moves parts out of the copy takes one backup even with backups at 0.

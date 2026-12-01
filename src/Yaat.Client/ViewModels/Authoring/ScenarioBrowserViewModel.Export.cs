@@ -103,7 +103,7 @@ public sealed partial class ScenarioBrowserViewModel
             return null;
         }
 
-        var export = new ScenarioExportViewModel(_services.Store, _services.Clock, () => _services.Preferences.SidecarCheckoutFolder);
+        var export = new ScenarioExportViewModel(_services.Store, _services.Clock);
         bool severalArtccs = jobs.Select(j => j.Artcc).Distinct(StringComparer.Ordinal).Skip(1).Any();
         List<ExportFailure> failures = [];
         foreach (ExportJob job in jobs)
@@ -159,7 +159,7 @@ public sealed partial class ScenarioBrowserViewModel
             return;
         }
 
-        var export = new ScenarioExportViewModel(_services.Store, _services.Clock, () => _services.Preferences.SidecarCheckoutFolder);
+        var export = new ScenarioExportViewModel(_services.Store, _services.Clock);
         ExportResult? result = (await PrepareExportAsync(export, job).ConfigureAwait(false)).Result;
         string suggested = ScenarioExportViewModel.FileName(row.Name, row.Id);
         string? path =

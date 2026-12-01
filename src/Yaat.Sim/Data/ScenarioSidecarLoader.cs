@@ -9,8 +9,9 @@ namespace Yaat.Sim.Data;
 
 /// <summary>
 /// The scenario-authored sidecar for one scenario: settings that ride beside the scenario JSON instead of inside it.
-/// Loaded from <c>ARTCCs/{ARTCC}/Scenarios/{scenarioId}.json</c>; authored by hand or by the Scenario Editor through
-/// <see cref="ScenarioSidecarWriter"/>, which edits only the keys it owns and keeps every other key.
+/// YAAT ships them as <c>ARTCCs/{ARTCC}/Scenarios/{scenarioId}.json</c>, authored by hand; the Scenario Editor writes only
+/// the one kept beside a working copy, <c>{id}.sidecar.json</c>, through <see cref="ScenarioSidecarWriter"/>, which edits only
+/// the keys it owns and keeps every other key.
 /// </summary>
 public sealed class ScenarioSidecar
 {
@@ -198,14 +199,12 @@ public sealed class ScenarioSidecarLoadResult
     internal static string NormalizeArtcc(string artccId) => artccId.Trim().ToUpperInvariant();
 }
 
-/// <summary>One scenario's sidecar read from its file in a YAAT source checkout, with the file's stamp.</summary>
+/// <summary>One scenario's sidecar read from its file, with the file's stamp.</summary>
 /// <param name="Status">
-/// Why there is no path (<see cref="ScenarioSidecarWriteStatus.NotACheckout"/>, <see cref="ScenarioSidecarWriteStatus.UnknownScenario"/>
-/// or <see cref="ScenarioSidecarWriteStatus.Failed"/>), a file that could not be read
-/// (<see cref="ScenarioSidecarWriteStatus.Failed"/>) or parsed (<see cref="ScenarioSidecarWriteStatus.UnreadableSidecar"/>),
-/// else <see cref="ScenarioSidecarWriteStatus.Unchanged"/>.
+/// A file that could not be read (<see cref="ScenarioSidecarWriteStatus.Failed"/>) or parsed
+/// (<see cref="ScenarioSidecarWriteStatus.UnreadableSidecar"/>), else <see cref="ScenarioSidecarWriteStatus.Unchanged"/>.
 /// </param>
-/// <param name="Path">The sidecar file <see cref="ScenarioSidecarWriter"/> writes, existing or not; null when it has no place.</param>
+/// <param name="Path">The sidecar file read, existing or not.</param>
 /// <param name="Sidecar">The sidecar read, or null when there is no file or it did not parse.</param>
 /// <param name="Stamp">
 /// The file's stamp (<see cref="ScenarioFileStamp"/>), <see cref="ScenarioFileStamp.Absent"/> when there is no file. Absent
@@ -214,7 +213,7 @@ public sealed class ScenarioSidecarLoadResult
 /// <param name="Warnings">What in the file could not be read, as <see cref="ScenarioSidecarLoader.LoadAll"/> reports it.</param>
 public sealed record ScenarioSidecarFileRead(
     ScenarioSidecarWriteStatus Status,
-    string? Path,
+    string Path,
     ScenarioSidecar? Sidecar,
     string Stamp,
     IReadOnlyList<string> Warnings
@@ -259,19 +258,14 @@ public static class ScenarioSidecarLoader
     }
 
     /// <summary>
-    /// Reads one scenario's sidecar from the file <see cref="ScenarioSidecarWriter"/> writes for it, as
-    /// <see cref="LoadAll"/> reads each file, with the stamp of the text it read.
+    /// Reads one scenario's sidecar from its file (the one kept beside the working copy, which
+    /// <see cref="ScenarioSidecarWriter"/> writes), as <see cref="LoadAll"/> reads each file, with the stamp of the text it read.
     /// </summary>
-    /// <param name="target">The checkout and the scenario.</param>
+    /// <param name="path">The sidecar file.</param>
     /// <returns>The read; never throws for a missing, unreadable or unparsable file.</returns>
-    public static ScenarioSidecarFileRead ReadOne(ScenarioSidecarTarget target)
+    public static ScenarioSidecarFileRead ReadOne(string path)
     {
-        ScenarioSidecarResolve resolved = ScenarioSidecarWriter.Resolve(target);
-        if (resolved.Path is not { } path)
-        {
-            return new ScenarioSidecarFileRead(resolved.Status, null, null, ScenarioFileStamp.Absent, []);
-        }
-
+        ArgumentNullException.ThrowIfNull(path);
         if (!File.Exists(path))
         {
             return new ScenarioSidecarFileRead(ScenarioSidecarWriteStatus.Unchanged, path, null, ScenarioFileStamp.Absent, []);

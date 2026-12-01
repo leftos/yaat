@@ -7,7 +7,6 @@ using Yaat.Client.ViewModels.Authoring;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Authoring.Routes;
 using Yaat.Sim.Authoring.Stamping;
-using Yaat.Sim.Data;
 
 namespace Yaat.Client.Tests.Authoring;
 
@@ -45,7 +44,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
 
     public ScenarioBrowserViewModelTests()
     {
-        _store = new LocalScenarioStore(Path.Combine(_root, "store"), new FixedClock(Now), backupsKept: null);
+        _store = new LocalScenarioStore(Path.Combine(_root, "store"), new FixedClock(Now), backupsKept: null, bundledArtccsFolder: null);
         _savedArtccId = _preferences.ArtccId;
         _savedLastArtcc = _preferences.ScenarioEditorLastArtcc;
     }
@@ -1499,46 +1498,40 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task TestInRoom_CarriesThePlainCopy_AndTheSidecarFilesExactText()
+    public async Task TestInRoom_CarriesThePlainCopy_AndTheLocalSidecarsExactText()
     {
         const string Sidecar = "{\n  \"studentLowestPosition\": \"TWR\",\n  \"liveSession\": true\n}\n";
 
-        string? carried = await TestInRoomCarries(Checkout(), Sidecar);
+        string? carried = await TestInRoomCarries(Sidecar);
 
         Assert.Equal(Sidecar, carried);
     }
 
     [Fact]
-    public async Task TestInRoom_NoCheckout_CarriesAnEmptySidecar() => Assert.Equal("{}", await TestInRoomCarries(null, null));
+    public async Task TestInRoom_NoSidecarFile_CarriesAnEmptySidecar() => Assert.Equal("{}", await TestInRoomCarries(null));
 
     [Fact]
-    public async Task TestInRoom_NoSidecarFile_CarriesAnEmptySidecar() => Assert.Equal("{}", await TestInRoomCarries(Checkout(), null));
+    public async Task TestInRoom_UnreadableSidecar_CarriesAnEmptySidecar() => Assert.Equal("{}", await TestInRoomCarries("{ not json"));
 
     [Fact]
-    public async Task TestInRoom_UnreadableSidecar_CarriesAnEmptySidecar() => Assert.Equal("{}", await TestInRoomCarries(Checkout(), "{ not json"));
-
-    [Fact]
-    public async Task Duplicate_CopiesTheSourcesSidecar_ToTheNewId()
+    public async Task Duplicate_CopiesTheLocalSidecar_ToTheNewId()
     {
-        string checkout = Checkout();
-        const string Sidecar = "{\n  \"zeta\": 1,\n  \"studentLowestPosition\": \"GND\"\n}\n";
-        File.WriteAllText(SidecarPath(checkout, "L1"), Sidecar);
+        const string Sidecar = "{\n  \"zeta\": 1,\n  \"liveSession\": true\n}\n";
+        string local = WriteSidecar("L1", Sidecar);
 
-        (ScenarioBrowserViewModel vm, string newId) = await DuplicateWithCheckout(checkout);
+        (ScenarioBrowserViewModel vm, string newId) = await Duplicate();
 
-        Assert.Equal(Sidecar, File.ReadAllText(SidecarPath(checkout, newId)));
-        Assert.DoesNotContain("sidecar", vm.StatusText, StringComparison.Ordinal);
+        Assert.Equal(Sidecar, File.ReadAllText(SidecarPath(newId)));
+        Assert.Equal(Sidecar, File.ReadAllText(local));
+        Assert.DoesNotContain("sidecar", vm.StatusText ?? "", StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Duplicate_NoCheckout_WritesNoSidecar_AndShowsNoStatus()
+    public async Task Duplicate_NoLocalSidecar_WritesNoSidecar_AndShowsNoStatus()
     {
-        string checkout = Checkout();
-        File.WriteAllText(SidecarPath(checkout, "L1"), "{ \"studentLowestPosition\": \"GND\" }");
+        (ScenarioBrowserViewModel vm, string newId) = await Duplicate();
 
-        (ScenarioBrowserViewModel vm, string newId) = await DuplicateWithCheckout(null);
-
-        Assert.False(File.Exists(SidecarPath(checkout, newId)));
+        Assert.False(File.Exists(SidecarPath(newId)));
         Assert.DoesNotContain("sidecar", vm.StatusText ?? "", StringComparison.Ordinal);
         Assert.Empty(vm.Notices);
     }
@@ -1546,34 +1539,32 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
     [Fact]
     public async Task Duplicate_NewIdAlreadyHasASidecar_KeepsIt_AndSaysSo()
     {
-        string checkout = Checkout();
-        File.WriteAllText(SidecarPath(checkout, "L1"), "{ \"studentLowestPosition\": \"GND\" }");
+        WriteSidecar("L1", "{ \"studentLowestPosition\": \"GND\" }");
         string newId = ScenarioIdGenerator.Create(Now, new Random(Seed));
         const string Existing = "{ \"studentLowestPosition\": \"TWR\" }";
-        File.WriteAllText(SidecarPath(checkout, newId), Existing);
+        WriteSidecar(newId, Existing);
 
-        (ScenarioBrowserViewModel vm, _) = await DuplicateWithCheckout(checkout);
+        (ScenarioBrowserViewModel vm, _) = await Duplicate();
 
-        Assert.Equal(Existing, File.ReadAllText(SidecarPath(checkout, newId)));
+        Assert.Equal(Existing, File.ReadAllText(SidecarPath(newId)));
         Assert.Equal($"A scenario sidecar already exists for {newId}; it was kept.", vm.StatusText);
     }
 
     [Fact]
-    public async Task Import_NewId_CopiesTheSidecarOfTheFilesId()
+    public async Task Import_NewId_BringsNoSidecar()
     {
-        string checkout = Checkout();
         const string Sidecar = "{ \"studentLowestPosition\": \"GND\" }";
-        File.WriteAllText(SidecarPath(checkout, "L1"), Sidecar);
         _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        string local = WriteSidecar("L1", Sidecar);
         _prompts.ImportFiles = [WriteFile("one.json", Scenario("L1", "One", Zoa))];
         _prompts.ConflictAnswers.Enqueue(new ImportConflictAnswer(ImportIdChoice.NewId, ApplyToRemaining: false, Compare: false));
         ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
-        vm.SidecarCheckoutFolder = () => checkout;
 
         await _ui.Run(vm.ImportCommand.ExecuteAsync(null));
 
         string newId = Assert.Single(vm.LocalRows, r => r.Id != "L1").Id;
-        Assert.Equal(Sidecar, File.ReadAllText(SidecarPath(checkout, newId)));
+        Assert.False(File.Exists(SidecarPath(newId)));
+        Assert.Equal(Sidecar, File.ReadAllText(local));
     }
 
     [Fact]
@@ -1655,29 +1646,27 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         Assert.Single(_roomLoads);
     }
 
-    // A YAAT source checkout under the test's folder with ZOA's Scenarios folder, for the scenario sidecars.
-    private string Checkout()
+    // A working copy's local scenario sidecar, beside it in the store.
+    private string SidecarPath(string id) => _store.GetScenarioSidecarPath(Zoa, id);
+
+    private string WriteSidecar(string id, string text)
     {
-        string root = Path.Combine(_root, "checkout");
-        Directory.CreateDirectory(Path.Combine(root, "src", "Yaat.Sim", "Data", "ARTCCs", Zoa, "Scenarios"));
-        File.WriteAllText(Path.Combine(root, "yaat.slnx"), "<Solution />");
-        return root;
+        string path = SidecarPath(id);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        return path;
     }
 
-    private static string SidecarPath(string checkout, string id) =>
-        ScenarioSidecarWriter.Resolve(new ScenarioSidecarTarget(checkout, Zoa, id)).Path!;
-
-    private async Task<string?> TestInRoomCarries(string? checkout, string? sidecarText)
+    private async Task<string?> TestInRoomCarries(string? sidecarText)
     {
         _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
-        if ((checkout is not null) && (sidecarText is not null))
+        if (sidecarText is not null)
         {
-            File.WriteAllText(SidecarPath(checkout, "L1"), sidecarText);
+            WriteSidecar("L1", sidecarText);
         }
 
         _canLoadInRoom = true;
         ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
-        vm.SidecarCheckoutFolder = () => checkout;
         Select(vm, Assert.Single(vm.LocalRows));
 
         await _ui.Run(vm.TestInRoomCommand.ExecuteAsync(null));
@@ -1686,11 +1675,10 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         return Assert.Single(_roomSidecars);
     }
 
-    private async Task<(ScenarioBrowserViewModel Vm, string NewId)> DuplicateWithCheckout(string? checkout)
+    private async Task<(ScenarioBrowserViewModel Vm, string NewId)> Duplicate()
     {
         _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
         ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
-        vm.SidecarCheckoutFolder = () => checkout;
         Select(vm, Assert.Single(vm.LocalRows));
         string newId = ScenarioIdGenerator.Create(Now, new Random(Seed));
 

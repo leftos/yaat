@@ -17,7 +17,7 @@ The tree is `X:/dev/yaat.wt/feat-yaatedit/yaat`, branch `feat/yaatedit`, tip 9b0
   - `ApplyMerge` (LocalScenarioStore.cs:297-352) needs a server origin (:335-342).
   - `ComputeVersion` is at :93.
   - `CheckScenario` is static and refuses a nameless scenario (used at ScenarioEditSession.cs:129).
-- **Session:** `ScenarioEditSession(store, artcc, id)` (ScenarioEditSession.cs:35) reads its text from the store (:41) and uses the store only in `Save` (:140).
+- **Session:** `ScenarioEditSession.Open(store, artcc, id)` reads its text from the store (:41) and uses the store only in `Save` (:140).
 - **Client reuse:**
   - `ScenarioAircraftRowViewModel(ScenarioAircraft, int)` builds a grid row (ScenarioAircraftRowViewModel.cs:32).
   - `ScenarioFieldText` holds the field kinds and their errors (:33-96), the engine and weight lists (:99-102) and `FormatTime` (:329).

@@ -749,7 +749,7 @@ public sealed class ApplyRouteViewModelTests : IDisposable
     private (ScenarioEditSession Session, ScenarioAircraftViewModel Aircraft) OpenOn(string text, string copyId = CopyId)
     {
         _fx.Store.CreateLocalScenario(ScenarioEditorFixture.Zoa, text, copyId);
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, copyId);
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, copyId);
         var vm = new ScenarioAircraftViewModel(session, _fx.Services());
         session.DocumentReplaced += (_, _) => vm.Reload();
         return (session, vm);

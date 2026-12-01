@@ -90,7 +90,6 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
     public ScenarioBrowserViewModel(ScenarioBrowserServices services)
     {
         _services = services ?? throw new ArgumentNullException(nameof(services));
-        SidecarCheckoutFolder = () => _services.Preferences.SidecarCheckoutFolder;
         Notices.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(NoticeCount));

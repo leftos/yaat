@@ -100,11 +100,10 @@ public sealed class ScenarioArwyTriggersTests
     {
         ScenarioArwyRead read = ReadAtStart("ARWY OAK NONE", "ARWY SFO 28L 28R");
         string root = Path.Combine(Path.GetTempPath(), "yaat-arwy-sidecar-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(root, "src", "Yaat.Sim", "Data", "ARTCCs", "ZOA"));
-        File.WriteAllText(Path.Combine(root, "yaat.slnx"), "<Solution />");
+        Directory.CreateDirectory(root);
         try
         {
-            var target = new ScenarioSidecarTarget(root, "ZOA", "arwy-none");
+            string target = Path.Combine(root, "arwy-none.sidecar.json");
             var content = new ScenarioSidecar
             {
                 ActiveRunwayTokens = read.ActiveRunways.ToDictionary(e => e.Key, e => (IReadOnlyList<string>)[.. e.Value!], StringComparer.Ordinal),

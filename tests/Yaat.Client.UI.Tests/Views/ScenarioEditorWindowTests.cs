@@ -199,7 +199,6 @@ public class ScenarioEditorWindowTests
             NoMaps(),
             Task.CompletedTask
         );
-        window.Editor.SidecarCheckoutFolder = () => null;
         try
         {
             await ShowAsync(window);
@@ -2335,7 +2334,6 @@ public class ScenarioEditorWindowTests
             NoMaps(),
             Task.CompletedTask
         );
-        window.Editor.SidecarCheckoutFolder = () => null;
         return window;
     }
 
@@ -2353,7 +2351,6 @@ public class ScenarioEditorWindowTests
             NoMaps(),
             Task.CompletedTask
         );
-        window.Editor.SidecarCheckoutFolder = () => null;
         return window;
     }
 
@@ -2461,7 +2458,6 @@ public class ScenarioEditorWindowTests
             NoMaps(),
             Task.CompletedTask
         );
-        window.Editor.SidecarCheckoutFolder = () => null;
         return window;
     }
 

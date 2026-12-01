@@ -12,8 +12,7 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// </summary>
 /// <param name="store">The store whose working copies it exports.</param>
 /// <param name="clock">The clock an export's record is stamped with.</param>
-/// <param name="sidecarCheckoutFolder">The YAAT source checkout the scenario sidecar is read from; null for none.</param>
-internal sealed class ScenarioExportViewModel(LocalScenarioStore store, TimeProvider clock, Func<string?> sidecarCheckoutFolder)
+internal sealed class ScenarioExportViewModel(LocalScenarioStore store, TimeProvider clock)
 {
     /// <summary>
     /// Reads a working copy's saved file, merges its scenario sidecar in, and prepares its export: the checks and the
@@ -26,7 +25,7 @@ internal sealed class ScenarioExportViewModel(LocalScenarioStore store, TimeProv
     public ExportResult Prepare(string artccId, string id, ExportKind kind)
     {
         string copyText = store.ReadWorkingCopyText(artccId, id);
-        ScenarioMergedCopy merged = ScenarioSidecarFiles.Merge(copyText, artccId, id, sidecarCheckoutFolder());
+        ScenarioMergedCopy merged = ScenarioSidecarFiles.Merge(copyText, store.GetScenarioSidecarPath(artccId, id));
         return WorkingCopyExporter.Prepare(copyText, merged.Text, kind, WorkingCopyExporter.DefaultChecks);
     }
 

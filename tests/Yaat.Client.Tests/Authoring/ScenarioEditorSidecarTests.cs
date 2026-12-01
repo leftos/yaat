@@ -9,7 +9,7 @@ using Yaat.Sim.Testing;
 namespace Yaat.Client.Tests.Authoring;
 
 /// <summary>
-/// The Scenario Editor over a YAAT source checkout: an open reads the working copy merged with its scenario sidecar, a
+/// The Scenario Editor over a working copy and its local scenario sidecar: an open reads the copy merged with the sidecar, a
 /// save writes the YAAT-only parts to the sidecar and the rest to the copy, a discard reloads off the UI thread, and an
 /// import kept under unsaved edits never reads as a change on disk at the next save.
 /// </summary>
@@ -19,26 +19,14 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
 
     private readonly ScenarioEditorFixture _fx = new();
 
-    private readonly string _checkout = Path.Combine(Path.GetTempPath(), "yaat-editor-sidecar-" + Guid.NewGuid().ToString("N"));
+    // The working copy's local scenario sidecar, beside it in the store.
+    private string SidecarPath(string id) => _fx.Store.GetScenarioSidecarPath(Zoa, id);
 
-    public ScenarioEditorSidecarTests()
-    {
-        Directory.CreateDirectory(Path.Combine(_checkout, "src", "Yaat.Sim", "Data", "ARTCCs", Zoa, "Scenarios"));
-        File.WriteAllText(Path.Combine(_checkout, "yaat.slnx"), "<Solution />");
-    }
+    public void Dispose() => _fx.Dispose();
 
-    private string SidecarPath(string id) => Path.Combine(_checkout, "src", "Yaat.Sim", "Data", "ARTCCs", Zoa, "Scenarios", id + ".json");
-
-    public void Dispose()
-    {
-        _fx.Dispose();
-        Directory.Delete(_checkout, recursive: true);
-    }
-
-    private async Task<(ScenarioBrowserViewModel Browser, ScenarioEditorViewModel Editor)> OpenOverCheckout(string id)
+    private async Task<(ScenarioBrowserViewModel Browser, ScenarioEditorViewModel Editor)> OpenCopy(string id)
     {
         (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditor();
-        editor.SidecarCheckoutFolder = () => _checkout;
         await _fx.OpenThrough(browser, editor, id);
         Assert.Equal(id, editor.Session?.ScenarioId);
         return (browser, editor);
@@ -58,7 +46,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     {
         _fx.AddCopy("L1", "Lima", "\"liveSession\": true");
         File.WriteAllText(SidecarPath("L1"), """{"vfrArrivalGenerators": [{"id": "vfr-side"}]}""");
-        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (_, ScenarioEditorViewModel editor) = await OpenCopy("L1");
 
         Assert.Equal("vfr-side", Assert.Single(editor.Session!.Document.Scenario.VfrArrivalGenerators).Id);
         Assert.True(editor.Session.Document.Scenario.LiveSession);
@@ -83,7 +71,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     public async Task Reload_ReadsOffTheUiThread()
     {
         _fx.AddCopy("L1", "Lima");
-        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         Rename(editor, "Lima Two");
         ScenarioEditSession edited = editor.Session!;
         using var read = new HeldStep();
@@ -112,7 +100,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     public async Task ApplyReplaced_RefreshesTheCopyStamp()
     {
         _fx.AddCopy("L1", "Lima", "\"liveSession\": true");
-        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         _fx.Prompts.ImportChoice = ImportIdChoice.KeepId;
         _fx.Prompts.ImportFiles = [_fx.WriteImportFile("L1.json", ScenarioEditorFixture.ScenarioJson("L1", "Lima Imported"))];
         Func<string, string, Task<bool>> replaceGuard = browser.ReplaceGuard;
@@ -138,7 +126,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     public async Task Save_DuringAPendingDiscardReload_WritesNothing()
     {
         _fx.AddCopy("L1", "Lima");
-        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         Rename(editor, "Lima Two");
         byte[] before = File.ReadAllBytes(_fx.Store.GetWorkingCopyPath(Zoa, "L1"));
         using var read = new HeldStep();
@@ -166,7 +154,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     public async Task Save_WaitingForItsTurnWhenADiscardStarts_WritesNothing()
     {
         _fx.AddCopy("L1", "Lima");
-        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         Rename(editor, "Lima Two");
         ScenarioEditSession edited = editor.Session!;
         byte[] before = File.ReadAllBytes(_fx.Store.GetWorkingCopyPath(Zoa, "L1"));
@@ -199,7 +187,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     public async Task FailSave_KeepsTheSidecarStamp_TheNextSaveFinishesTheMove()
     {
         _fx.AddCopy("L1", "Lima", "\"liveSession\": true");
-        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (_, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         Rename(editor, "Lima Two");
         string blocker = Path.Combine(_fx.Store.RootDirectory, "_backups", Zoa, "L1");
         Directory.CreateDirectory(Path.GetDirectoryName(blocker)!);
@@ -223,7 +211,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     public async Task RefuseSave_ShowsWhichFileChanged_StaysDirty()
     {
         _fx.AddCopy("L1", "Lima");
-        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (_, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         Rename(editor, "Lima Two");
         string path = _fx.Store.GetWorkingCopyPath(Zoa, "L1");
         File.WriteAllText(path, ScenarioEditorFixture.ScenarioJson("L1", "Changed elsewhere"));
@@ -241,7 +229,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
         _fx.AddCopy("L1", "Lima");
         File.WriteAllText(SidecarPath("L1"), "{ not json");
 
-        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (_, ScenarioEditorViewModel editor) = await OpenCopy("L1");
 
         Assert.StartsWith("Sidecar writing is off:", editor.SaveMessage, StringComparison.Ordinal);
         Assert.Contains(SidecarPath("L1"), editor.SaveMessage, StringComparison.Ordinal);
@@ -251,7 +239,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     public async Task Save_CopyChangedOutside_Overwrite_WritesTheSessionText()
     {
         _fx.AddCopy("L1", "Lima");
-        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (_, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         Rename(editor, "Lima Two");
         File.WriteAllText(_fx.Store.GetWorkingCopyPath(Zoa, "L1"), ScenarioEditorFixture.ScenarioJson("L1", "Changed elsewhere"));
         _fx.Prompts.ChangedAnswers.Enqueue(ChangedOnDiskChoice.Overwrite);
@@ -268,7 +256,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     public async Task Save_CopyChangedOutside_Reload_ReopensTheFileOnDisk()
     {
         _fx.AddCopy("L1", "Lima");
-        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (_, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         Rename(editor, "Lima Two");
         File.WriteAllText(_fx.Store.GetWorkingCopyPath(Zoa, "L1"), ScenarioEditorFixture.ScenarioJson("L1", "Changed elsewhere"));
         _fx.Prompts.ChangedAnswers.Enqueue(ChangedOnDiskChoice.Reload);
@@ -285,7 +273,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     public async Task Save_CopyChangedOutside_Cancel_KeepsTheRefusalMessage()
     {
         _fx.AddCopy("L1", "Lima");
-        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (_, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         Rename(editor, "Lima Two");
         string path = _fx.Store.GetWorkingCopyPath(Zoa, "L1");
         File.WriteAllText(path, ScenarioEditorFixture.ScenarioJson("L1", "Changed elsewhere"));
@@ -303,7 +291,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     {
         _fx.AddCopy("L1", "Lima");
         File.WriteAllText(SidecarPath("L1"), """{"liveSession": true}""");
-        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (_, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         Rename(editor, "Lima Two");
         File.WriteAllText(SidecarPath("L1"), """{"vfrArrivalGenerators": [{"id": "vfr-outside"}]}""");
         _fx.Prompts.ChangedAnswers.Enqueue(ChangedOnDiskChoice.Overwrite);
@@ -322,7 +310,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     {
         _fx.AddCopy("L1", "Lima");
         File.WriteAllText(SidecarPath("L1"), """{"liveSession": true}""");
-        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (_, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         Rename(editor, "Lima Two");
         File.WriteAllText(_fx.Store.GetWorkingCopyPath(Zoa, "L1"), ScenarioEditorFixture.ScenarioJson("L1", "Changed elsewhere"));
         File.WriteAllText(SidecarPath("L1"), """{"liveSession": false}""");
@@ -340,7 +328,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     public async Task Save_SidecarCreatedOutside_Cancel_WritesNothing()
     {
         _fx.AddCopy("L1", "Lima");
-        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (_, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         Rename(editor, "Lima Two");
         File.WriteAllText(SidecarPath("L1"), """{"liveSession": true}""");
 
@@ -356,7 +344,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     public async Task Save_CopyDeletedOutside_Overwrite_WritesItAgain()
     {
         _fx.AddCopy("L1", "Lima");
-        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (_, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         Rename(editor, "Lima Two");
         string path = _fx.Store.GetWorkingCopyPath(Zoa, "L1");
         File.Delete(path);
@@ -371,7 +359,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     }
 
     [Fact]
-    public async Task Save_NoCheckout_CopyChangedOutside_AsksForTheScenarioFile()
+    public async Task Save_NoSidecar_CopyChangedOutside_AsksForTheScenarioFile()
     {
         _fx.AddCopy("L1", "Lima");
         (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditor();
@@ -391,7 +379,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     public async Task Save_ImportedInProcess_AsksOnlyTheImportQuestion()
     {
         _fx.AddCopy("L1", "Lima", "\"liveSession\": true");
-        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         ImportOverL1ThenEdit(browser, editor);
         await _fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
         Assert.Equal(ScenarioEditorViewModel.ReplacedByImportText, editor.SaveMessage);
@@ -409,7 +397,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     public async Task Save_ImportedThenChangedOutside_AsksTheImportQuestionThenTheDiskOne()
     {
         _fx.AddCopy("L1", "Lima", "\"liveSession\": true");
-        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         ImportOverL1ThenEdit(browser, editor);
         await _fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
         File.WriteAllText(_fx.Store.GetWorkingCopyPath(Zoa, "L1"), ScenarioEditorFixture.ScenarioJson("L1", "Changed elsewhere"));
@@ -428,7 +416,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     public async Task Save_TwoHeldTogether_CopyChangedOutside_AsksOnce()
     {
         _fx.AddCopy("L1", "Lima");
-        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (_, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         Rename(editor, "Lima Two");
         string path = _fx.Store.GetWorkingCopyPath(Zoa, "L1");
         using var write = new HeldStep();
@@ -493,7 +481,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     public async Task Close_CopyChangedOutside_Cancel_StaysOpen()
     {
         _fx.AddCopy("L1", "Lima");
-        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (_, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         Rename(editor, "Lima Two");
         File.WriteAllText(_fx.Store.GetWorkingCopyPath(Zoa, "L1"), ScenarioEditorFixture.ScenarioJson("L1", "Changed elsewhere"));
         _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Save);
@@ -514,7 +502,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     public async Task Close_WriteFails_StaysOpen_AndSaveIsEnabledAgain()
     {
         _fx.AddCopy("L1", "Lima");
-        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (_, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         Rename(editor, "Lima Two");
         editor.WriteSession = (_, _) => throw new IOException("The disk is full.");
         _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Save);
@@ -564,7 +552,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
             File.WriteAllText(SidecarPath("L1"), sidecar);
         }
 
-        (_, ScenarioEditorViewModel editor) = await OpenOverCheckout("L1");
+        (_, ScenarioEditorViewModel editor) = await OpenCopy("L1");
         return editor;
     }
 

@@ -663,7 +663,7 @@ public sealed class ScenarioMergedAircraftTests : IDisposable
     }
 
     private ScenarioMergeViewModel Merge(string? baseText, JsonObject mine, JsonObject theirs) =>
-        ScenarioMergeViewModel.Create(new ScenarioMergeRequest("ZOA", OakId, new(baseText, Text(mine), Text(theirs)), Captions, Recorded));
+        ScenarioMergeViewModel.Create(new ScenarioMergeRequest("ZOA", OakId, null, new(baseText, Text(mine), Text(theirs)), Captions, Recorded));
 
     private Task Recorded(string json)
     {

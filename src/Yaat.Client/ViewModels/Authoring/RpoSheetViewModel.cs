@@ -27,7 +27,6 @@ public sealed partial class RpoSheetViewModel : ObservableObject
     private readonly LocalScenarioStore _store;
     private readonly Func<string, string, Task<bool>> _guard;
     private readonly Func<string, Task<string?>> _pickPath;
-    private readonly Func<string?> _sidecarCheckoutFolder;
 
     [ObservableProperty]
     private string? _statusText;
@@ -44,23 +43,12 @@ public sealed partial class RpoSheetViewModel : ObservableObject
     /// the export; the editor's export guard, which asks about the open copy's unsaved edits.
     /// </param>
     /// <param name="pickPath">Asks where to write the workbook, offered the suggested file name; null when cancelled.</param>
-    /// <param name="sidecarCheckoutFolder">
-    /// The YAAT source checkout each ticked copy's scenario sidecar is read from, so the sheet lists what the Scenario
-    /// Editor shows; null for none.
-    /// </param>
-    public RpoSheetViewModel(
-        LocalScenarioStore store,
-        string artccId,
-        Func<string, string, Task<bool>> guard,
-        Func<string, Task<string?>> pickPath,
-        Func<string?> sidecarCheckoutFolder
-    )
+    public RpoSheetViewModel(LocalScenarioStore store, string artccId, Func<string, string, Task<bool>> guard, Func<string, Task<string?>> pickPath)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         ArgumentException.ThrowIfNullOrWhiteSpace(artccId);
         _guard = guard ?? throw new ArgumentNullException(nameof(guard));
         _pickPath = pickPath ?? throw new ArgumentNullException(nameof(pickPath));
-        _sidecarCheckoutFolder = sidecarCheckoutFolder ?? throw new ArgumentNullException(nameof(sidecarCheckoutFolder));
         ArtccId = artccId;
         Copies = [.. store.Load(artccId).WorkingCopies.Select(RowOf)];
         foreach (RpoSheetCopyViewModel copy in Copies)
@@ -210,7 +198,7 @@ public sealed partial class RpoSheetViewModel : ObservableObject
     private string Merged(string id)
     {
         string copyText = _store.ReadWorkingCopyText(ArtccId, id);
-        return ScenarioSidecarFiles.Merge(copyText, ArtccId, id, _sidecarCheckoutFolder()).Text;
+        return ScenarioSidecarFiles.Merge(copyText, _store.GetScenarioSidecarPath(ArtccId, id)).Text;
     }
 
     private List<RpoSheetCopyViewModel> Chosen() => [.. Copies.Where(c => c.IsReadable && c.IsSelected)];

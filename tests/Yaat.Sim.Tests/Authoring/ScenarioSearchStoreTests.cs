@@ -34,7 +34,7 @@ public sealed class ScenarioSearchStoreTests
         string root = TrainingFixtures.NewRoot();
         try
         {
-            var store = new LocalScenarioStore(root, TimeProvider.System, () => 10);
+            var store = new LocalScenarioStore(root, TimeProvider.System, () => 10, null);
             store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
             store.CreateWorkingCopy(Zoa, IdA);
             store.ApplyServerBody(Zoa, IdB, TrainingFixtures.Read(IdB));
@@ -71,6 +71,33 @@ public sealed class ScenarioSearchStoreTests
         ScenarioDocument
             .Read(text)
             .Scenario.Aircraft.Sum(a => a.PresetCommands.Count(p => string.Equals(p.Command, Added, StringComparison.Ordinal)));
+
+    [Fact]
+    public void Write_MirrorHit_SeedsTheBundledSidecarBesideTheNewCopy()
+    {
+        string root = TrainingFixtures.NewRoot();
+        string artccs = Path.Combine(root + "-bundled", "ARTCCs");
+        string scenarios = Directory.CreateDirectory(Path.Combine(artccs, Zoa, "Scenarios")).FullName;
+        string bundled = Path.Combine(scenarios, IdB.ToLowerInvariant() + ".json");
+        File.WriteAllText(bundled, "{\n  \"studentLowestPosition\": \"TWR\"\n}\n");
+        try
+        {
+            var store = new LocalScenarioStore(root, TimeProvider.System, () => 10, artccs);
+            store.ApplyServerBody(Zoa, IdB, TrainingFixtures.Read(IdB));
+
+            _ = ScenarioSearch.Write(store, Zoa, PlanOver(store, MirrorB), NoneOpen);
+
+            Assert.Equal(1, AddedIn(store.ReadWorkingCopyText(Zoa, IdB)) / SwaInB);
+            string local = store.GetScenarioSidecarPath(Zoa, IdB);
+            Assert.True(File.Exists(local));
+            Assert.Equal(File.ReadAllBytes(bundled), File.ReadAllBytes(local));
+        }
+        finally
+        {
+            TrainingFixtures.DeleteDir(root);
+            TrainingFixtures.DeleteDir(root + "-bundled");
+        }
+    }
 
     private static string BackupDir(string root, string id) => Path.Combine(root, "_backups", Zoa, id);
 

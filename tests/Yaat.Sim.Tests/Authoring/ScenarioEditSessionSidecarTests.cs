@@ -7,9 +7,9 @@ using Yaat.Sim.Pilot;
 namespace Yaat.Sim.Tests.Authoring;
 
 /// <summary>
-/// <see cref="ScenarioEditSession.Open"/> with a YAAT source checkout: the session holds the working copy merged with its
-/// scenario sidecar, and a save writes the YAAT-only parts to the sidecar and the rest to the copy, refusing before any
-/// byte when either file changed on disk since it was read.
+/// <see cref="ScenarioEditSession.Open"/>: the session holds the working copy merged with the scenario sidecar kept beside
+/// it, and a save writes the YAAT-only parts to the sidecar and the rest to the copy, refusing before any byte when either
+/// file changed on disk since it was read.
 /// </summary>
 public sealed class ScenarioEditSessionSidecarTests : IDisposable
 {
@@ -58,16 +58,13 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
 
     public ScenarioEditSessionSidecarTests()
     {
-        Directory.CreateDirectory(Checkout);
-        File.WriteAllText(Path.Combine(Checkout, "yaat.slnx"), "<Solution />");
-        Directory.CreateDirectory(Path.Combine(Checkout, "src", "Yaat.Sim", "Data", "ARTCCs", Zoa));
+        Directory.CreateDirectory(_root);
     }
-
-    private string Checkout => Path.Combine(_root, "checkout");
 
     private string StoreRoot => Path.Combine(_root, "store");
 
-    private string SidecarPath => Path.Combine(Checkout, "src", "Yaat.Sim", "Data", "ARTCCs", Zoa, "Scenarios", Id + ".json");
+    // The working copy's local scenario sidecar, beside it in the store.
+    private string SidecarPath => Path.Combine(StoreRoot, Zoa, "local", Id + LocalScenarioStore.ScenarioSidecarSuffix);
 
     public void Dispose()
     {
@@ -79,7 +76,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
 
     private LocalScenarioStore NewStore(string copyText, int kept = 3)
     {
-        var store = new LocalScenarioStore(StoreRoot, TimeProvider.System, () => kept);
+        var store = new LocalScenarioStore(StoreRoot, TimeProvider.System, () => kept, null);
         store.CreateLocalScenario(Zoa, copyText, Id);
         return store;
     }
@@ -94,6 +91,19 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
 
     private static JsonObject CopyJson(LocalScenarioStore store) => Parse(store.ReadWorkingCopyText(Zoa, Id));
 
+    // The backups of the working copy's text alone, not of its local scenario sidecar (kept in the sidecar/ subfolder).
+    private int CopyBackupCount() =>
+        Directory.Exists(Path.Combine(StoreRoot, "_backups", Zoa, Id))
+            ? Directory.EnumerateFiles(Path.Combine(StoreRoot, "_backups", Zoa, Id), "*.json").Count()
+            : 0;
+
+    // The texts of the local scenario sidecar's backups (the sidecar/ subfolder of the copy's backups), oldest first.
+    private string[] LocalSidecarBackupTexts()
+    {
+        string folder = Path.Combine(StoreRoot, "_backups", Zoa, Id, "sidecar");
+        return Directory.Exists(folder) ? [.. Directory.GetFiles(folder).Order(StringComparer.Ordinal).Select(File.ReadAllText)] : [];
+    }
+
     private int BackupCount() =>
         Directory.Exists(Path.Combine(StoreRoot, "_backups"))
             ? Directory.EnumerateFiles(Path.Combine(StoreRoot, "_backups"), "*.json", SearchOption.AllDirectories).Count()
@@ -105,7 +115,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
         LocalScenarioStore store = NewStore(Plain);
         WriteSidecar(SidecarParts);
 
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
 
         Assert.Equal(ScenarioSidecarOff.None, session.SidecarOff);
         Assert.Null(session.SidecarNote);
@@ -123,7 +133,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
         LocalScenarioStore store = NewStore(WithParts);
         WriteSidecar(RoomOnly);
         JsonObject before = Parse(RoomOnly);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Rename", s => s.Name = "Renamed");
 
         ScenarioSaveResult result = session.Save();
@@ -147,7 +157,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
             StringComparison.Ordinal
         );
 
-        var reopened = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var reopened = ScenarioEditSession.Open(store, Zoa, Id);
         JsonObject merged = Parse(reopened.Document.Write());
         Assert.Equal("Renamed", reopened.Document.Scenario.Name);
         Assert.True(reopened.Document.Scenario.LiveSession);
@@ -164,14 +174,14 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     {
         LocalScenarioStore store = NewStore(Plain);
         WriteSidecar(SidecarParts);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Live session off", s => s.LiveSession = false);
 
         Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
 
         Assert.False(Parse(File.ReadAllText(SidecarPath))["liveSession"]!.GetValue<bool>());
         Assert.False(CopyJson(store).ContainsKey("liveSession"));
-        Assert.False(ScenarioEditSession.Open(store, Zoa, Id, Checkout).Document.Scenario.LiveSession);
+        Assert.False(ScenarioEditSession.Open(store, Zoa, Id).Document.Scenario.LiveSession);
         Assert.False(session.IsDirty);
     }
 
@@ -179,7 +189,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     public void Save_NoYaatOnlyParts_WritesNoSidecar()
     {
         LocalScenarioStore store = NewStore(Plain);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Rename", s => s.Name = "Renamed");
 
         Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
@@ -194,7 +204,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     {
         LocalScenarioStore store = NewStore(WithParts);
         WriteSidecar(RoomOnly);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Rename", s => s.Name = "Renamed");
         WriteSidecar(RoomOnly.Replace("TWR", "GND", StringComparison.Ordinal));
         byte[] copyBefore = File.ReadAllBytes(store.GetWorkingCopyPath(Zoa, Id));
@@ -216,7 +226,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     {
         LocalScenarioStore store = NewStore(WithParts);
         WriteSidecar(RoomOnly);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Rename", s => s.Name = "Renamed");
         string copyPath = store.GetWorkingCopyPath(Zoa, Id);
         File.WriteAllText(copyPath, WithParts.Replace("Sidecar session", "Changed elsewhere", StringComparison.Ordinal));
@@ -237,7 +247,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     public void Save_SidecarWrittenThenCopyFails_RefreshesSidecarStampAndStaysDirty()
     {
         LocalScenarioStore store = NewStore(WithParts);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Rename", s => s.Name = "Renamed");
         string blocker = Path.Combine(StoreRoot, "_backups", Zoa, Id);
         Directory.CreateDirectory(Path.GetDirectoryName(blocker)!);
@@ -262,7 +272,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     public void Save_MoveWithBackupsZero_TakesOneBackup()
     {
         LocalScenarioStore store = NewStore(WithParts, kept: 0);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Rename", s => s.Name = "Renamed");
 
         Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
@@ -274,18 +284,114 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     }
 
     [Fact]
-    public void SidecarWritingOff_NoCheckout()
+    public void Save_BacksUpTheLocalSidecarsOldBytes_BeforeWritingIt()
     {
-        LocalScenarioStore store = NewStore(WithParts);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, null);
+        LocalScenarioStore store = NewStore(Plain);
+        File.WriteAllText(store.GetScenarioSidecarPath(Zoa, Id), RoomOnly);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
+        _ = session.EditSidecarOnly("Edit active runways", session.SidecarOnly.WithRunways("OAK", ["28L"]));
         _ = session.Edit("Rename", s => s.Name = "Renamed");
 
         Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
 
-        Assert.Equal(ScenarioSidecarOff.NoCheckout, session.SidecarOff);
-        Assert.Contains("no YAAT source checkout", session.SidecarNote, StringComparison.Ordinal);
-        Assert.True(CopyJson(store)["liveSession"]!.GetValue<bool>());
-        Assert.False(File.Exists(SidecarPath));
+        Assert.Equal([RoomOnly], LocalSidecarBackupTexts());
+        Assert.Contains("28L", File.ReadAllText(store.GetScenarioSidecarPath(Zoa, Id)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SidecarOnlySave_BacksUpTheLocalSidecar()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        File.WriteAllText(store.GetScenarioSidecarPath(Zoa, Id), RoomOnly);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
+        _ = session.EditSidecarOnly("Edit student lowest position", session.SidecarOnly.WithLowestPosition(AtcPositionLevel.Ground));
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        Assert.Equal([RoomOnly], LocalSidecarBackupTexts());
+        Assert.Equal(0, CopyBackupCount());
+    }
+
+    [Fact]
+    public void Save_SidecarBackupFails_RefusesBeforeAnyByte()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar(RoomOnly);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
+        _ = session.EditSidecarOnly("Edit student lowest position", session.SidecarOnly.WithLowestPosition(AtcPositionLevel.Ground));
+        string blocker = Path.Combine(StoreRoot, "_backups", Zoa, Id, "sidecar");
+        Directory.CreateDirectory(Path.GetDirectoryName(blocker)!);
+        File.WriteAllText(blocker, "a file where the sidecar backup folder goes");
+        byte[] copyBefore = File.ReadAllBytes(store.GetWorkingCopyPath(Zoa, Id));
+        byte[] sidecarBefore = File.ReadAllBytes(SidecarPath);
+
+        ScenarioSaveResult result = session.Save();
+
+        Assert.Equal(ScenarioSaveOutcome.SidecarFailed, result.Outcome);
+        Assert.StartsWith("Couldn't back up the scenario sidecar: ", result.Reason, StringComparison.Ordinal);
+        Assert.Equal(sidecarBefore, File.ReadAllBytes(SidecarPath));
+        Assert.Equal(copyBefore, File.ReadAllBytes(store.GetWorkingCopyPath(Zoa, Id)));
+        Assert.True(session.IsDirty);
+    }
+
+    [Fact]
+    public void ForcedMove_BacksUpALocalSidecarThatExisted()
+    {
+        LocalScenarioStore store = NewStore(WithParts, kept: 0);
+        File.WriteAllText(store.GetScenarioSidecarPath(Zoa, Id), "{}");
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        Assert.Equal(["{}"], LocalSidecarBackupTexts());
+        Assert.Equal(1, CopyBackupCount());
+    }
+
+    [Fact]
+    public void ForcedMove_CreatingTheLocalSidecar_BacksUpNoSidecar()
+    {
+        LocalScenarioStore store = NewStore(WithParts, kept: 0);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        Assert.Empty(LocalSidecarBackupTexts());
+        Assert.True(File.Exists(store.GetScenarioSidecarPath(Zoa, Id)));
+    }
+
+    [Fact]
+    public void SidecarHomeIsBesideTheWorkingCopy()
+    {
+        LocalScenarioStore store = NewStore(WithParts);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        Assert.Equal(ScenarioSidecarOff.None, session.SidecarOff);
+        Assert.Null(session.SidecarNote);
+        Assert.True(session.HoldsSidecar);
+        Assert.Null(CopyJson(store)["liveSession"]);
+        Assert.True(File.Exists(store.GetScenarioSidecarPath(Zoa, Id)));
+    }
+
+    [Fact]
+    public void Save_MovesTheYaatOnlyParts_IntoTheLocalSidecar_WithOneForcedCopyBackup()
+    {
+        LocalScenarioStore store = NewStore(WithParts, kept: 0);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        JsonObject sidecar = Parse(File.ReadAllText(store.GetScenarioSidecarPath(Zoa, Id)));
+        Assert.True(sidecar["liveSession"]!.GetValue<bool>());
+        Assert.NotNull(sidecar["vfrArrivalGenerators"]);
+        Assert.Null(CopyJson(store)["liveSession"]);
+        Assert.Null(CopyJson(store)["vfrArrivalGenerators"]);
+        Assert.Equal(1, CopyBackupCount());
     }
 
     [Fact]
@@ -293,7 +399,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     {
         LocalScenarioStore store = NewStore(Plain);
         WriteSidecar("{ not json");
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Live session on", s => s.LiveSession = true);
 
         Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
@@ -305,30 +411,10 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     }
 
     [Fact]
-    public void SidecarWritingOff_IdMismatch()
-    {
-        LocalScenarioStore store = NewStore(Plain);
-        File.WriteAllText(store.GetWorkingCopyPath(Zoa, Id), WithParts.Replace("\"S1\"", "\"S9\"", StringComparison.Ordinal));
-        WriteSidecar(SidecarParts);
-        string otherSidecar = Path.Combine(Path.GetDirectoryName(SidecarPath)!, "S9.json");
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
-        _ = session.Edit("Rename", s => s.Name = "Renamed");
-
-        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
-
-        Assert.Equal(ScenarioSidecarOff.IdMismatch, session.SidecarOff);
-        Assert.Contains("S9", session.SidecarNote, StringComparison.Ordinal);
-        Assert.Equal("vfr-1", Assert.Single(session.Document.Scenario.VfrArrivalGenerators).Id);
-        Assert.True(CopyJson(store)["liveSession"]!.GetValue<bool>());
-        Assert.Equal(SidecarParts, File.ReadAllText(SidecarPath));
-        Assert.False(File.Exists(otherSidecar));
-    }
-
-    [Fact]
     public void Save_MoveWritesTheCopyIndented()
     {
         LocalScenarioStore store = NewStore(WithParts);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Rename", s => s.Name = "Renamed");
 
         Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
@@ -342,7 +428,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     public void Save_SecondSidecarOnlyEdit_LeavesTheCopyBytes()
     {
         LocalScenarioStore store = NewStore(WithParts);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Rename", s => s.Name = "Renamed");
         Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
         byte[] copyBefore = File.ReadAllBytes(store.GetWorkingCopyPath(Zoa, Id));
@@ -361,7 +447,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
         LocalScenarioStore store = NewStore(Plain);
         const string Variant = """{"LiveSession": true}""";
         WriteSidecar(Variant);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Rename", s => s.Name = "Renamed");
 
         Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
@@ -385,7 +471,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
             }
             """
         );
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Delete A1", s => s.Aircraft.RemoveAll(a => a.Id == "A1"));
 
         Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
@@ -403,7 +489,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     {
         LocalScenarioStore store = NewStore(Plain);
         WriteSidecar("""{"aircraft": {"A1": {"yaatTaxiSeconds": 90}, "GHOST": {"yaatTaxiSeconds": 5}}}""");
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Add GHOST", s => s.Aircraft.Add(new Yaat.Sim.Scenarios.ScenarioAircraft { Id = "GHOST", AircraftId = "N2" }));
 
         Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
@@ -414,22 +500,10 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     }
 
     [Fact]
-    public void SidecarWritingOff_ResolveFailure_ShowsItsOwnReason()
-    {
-        const string Json = """{"id": "S1", "name": "Odd ARTCC", "artccId": "Z/A"}""";
-
-        ScenarioMergedCopy read = ScenarioSidecarFiles.Merge(Json, "Z/A", Id, Checkout);
-
-        Assert.Equal(ScenarioSidecarOff.UnknownScenario, read.Off);
-        Assert.Contains("needs the scenario's ARTCC and id", read.OffNote, StringComparison.Ordinal);
-        Assert.Same(Json, read.Text);
-    }
-
-    [Fact]
     public void Save_CopyChangedAfterTheChecks_RefusesWithTheStampNow_AndAdoptingWrites()
     {
         LocalScenarioStore store = NewStore(Plain);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Rename", s => s.Name = "Renamed");
         string copyPath = store.GetWorkingCopyPath(Zoa, Id);
         string outside = Plain.Replace("Sidecar session", "Changed elsewhere", StringComparison.Ordinal);
@@ -457,7 +531,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     {
         LocalScenarioStore store = NewStore(WithParts);
         WriteSidecar(RoomOnly);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Rename", s => s.Name = "Renamed");
         string copyPath = store.GetWorkingCopyPath(Zoa, Id);
         string outside = WithParts.Replace("Sidecar session", "Changed elsewhere", StringComparison.Ordinal);
@@ -485,7 +559,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     public void AdoptChanges_WritesOverTheChangeOnDisk()
     {
         LocalScenarioStore store = NewStore(Plain);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Rename", s => s.Name = "Renamed");
         File.WriteAllText(store.GetWorkingCopyPath(Zoa, Id), Plain.Replace("Sidecar session", "Changed elsewhere", StringComparison.Ordinal));
 
@@ -502,7 +576,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     public void AdoptChanges_AFurtherChangeIsStillRefused()
     {
         LocalScenarioStore store = NewStore(Plain);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.Edit("Rename", s => s.Name = "Renamed");
         string copyPath = store.GetWorkingCopyPath(Zoa, Id);
         File.WriteAllText(copyPath, Plain.Replace("Sidecar session", "Changed elsewhere", StringComparison.Ordinal));
@@ -525,7 +599,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     {
         LocalScenarioStore store = NewStore(Plain);
         WriteSidecar(RoomOnly);
-        return ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        return ScenarioEditSession.Open(store, Zoa, Id);
     }
 
     [Fact]
@@ -632,7 +706,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     public void Save_SidecarOnlyEdit_NoSidecarFile_CreatesIt()
     {
         LocalScenarioStore store = NewStore(Plain);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         _ = session.EditSidecarOnly("Edit student lowest position", session.SidecarOnly.WithLowestPosition(AtcPositionLevel.Ground));
 
         Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
@@ -641,30 +715,12 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     }
 
     [Fact]
-    public void NoCheckout_SidecarOnlyIsEmpty_AndASaveWritesNoSidecar()
-    {
-        LocalScenarioStore store = NewStore(Plain);
-        WriteSidecar(RoomOnly);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, null);
-
-        Assert.False(session.HoldsSidecar);
-        Assert.True(session.SidecarOnly.IsEmpty);
-        Assert.Throws<InvalidOperationException>(() =>
-            session.EditSidecarOnly("Edit student lowest position", ScenarioSidecarOnly.Empty.WithLowestPosition(AtcPositionLevel.Tower))
-        );
-        _ = session.Edit("Rename", s => s.Name = "Renamed");
-
-        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
-        Assert.Equal(RoomOnly, File.ReadAllText(SidecarPath));
-    }
-
-    [Fact]
     public void Save_UnreadRunwayEntry_RefusesARunwaysChange_AndKeepsTheEntryOtherwise()
     {
         LocalScenarioStore store = NewStore(Plain);
         const string sidecar = """{"activeRunways": {"OAK": ["28R"], "SFO": ["28 L"]}}""";
         WriteSidecar(sidecar);
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
         Assert.Equal(["SFO"], session.SidecarOnly.UnreadRunwayAirports);
         _ = session.EditSidecarOnly("Edit active runways", session.SidecarOnly.WithRunways("OAK", ["28L"]));
 
@@ -685,7 +741,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
         Yaat.Sim.Testing.TestVnasData.EnsureInitialized();
         LocalScenarioStore store = NewStore(Plain);
         WriteSidecar("""{"activeRunways": {}}""");
-        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
 
         Assert.True(session.SidecarOnly.HasActiveRunways);
         var inputs = new ScenarioEditInputs(() => true, null, null, null, null, session.SidecarOnly);

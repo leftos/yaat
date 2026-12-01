@@ -149,7 +149,7 @@ public enum ChangedOnDiskFiles
     /// <summary>The scenario file: the working copy.</summary>
     ScenarioFile = 1,
 
-    /// <summary>The scenario sidecar in the YAAT source checkout.</summary>
+    /// <summary>The scenario sidecar kept beside the working copy.</summary>
     Sidecar = 2,
 }
 

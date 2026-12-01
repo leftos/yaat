@@ -295,7 +295,7 @@ public sealed class ScenarioMergedValueTests : IDisposable
 
     private static ScenarioMergeViewModel Merge(string? baseText, JsonObject mine, JsonObject theirs) =>
         ScenarioMergeViewModel.Create(
-            new ScenarioMergeRequest("ZOA", "01H06NVK7VN8BS7MCDXHKJZ7MQ", new(baseText, Text(mine), Text(theirs)), Captions, NoWrite)
+            new ScenarioMergeRequest("ZOA", "01H06NVK7VN8BS7MCDXHKJZ7MQ", null, new(baseText, Text(mine), Text(theirs)), Captions, NoWrite)
         );
 
     private static Task NoWrite(string json) => Task.CompletedTask;

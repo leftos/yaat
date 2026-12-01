@@ -20,7 +20,7 @@
             HorizontalAlignment="Left"
           />
           <TextBlock
-            Text="Before a save, an import, a merge or a delete replaces a working copy, its old text is kept in the scenarios folder under _backups, by ARTCC and scenario id. Only the newest this many are kept per scenario; 0 keeps none. A lower count removes the extra backups at that scenario's next backup."
+            Text="Before a save, an import, a merge or a delete replaces a working copy, its old text (and the scenario sidecar kept beside it, when there is one) is kept in the scenarios folder under _backups, by ARTCC and scenario id. Only the newest this many are kept per scenario; 0 keeps none. A lower count removes the extra backups at that scenario's next backup."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
             FontSize="11"

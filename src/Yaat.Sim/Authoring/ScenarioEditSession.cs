@@ -14,8 +14,8 @@ namespace Yaat.Sim.Authoring;
 /// is the only way to change the document, each call one undo step; undo and redo replace the document, so a view binds
 /// to the session and re-reads <see cref="Document"/> on <see cref="DocumentReplaced"/>, never holding a
 /// <see cref="Scenario"/>. A session opened over text (<see cref="OverText"/>) has no working copy behind it and refuses to
-/// save. A session opened with a YAAT source checkout (<see cref="Open"/>) holds the working copy merged with its scenario
-/// sidecar: <see cref="Document"/> is the merged scenario, and a save splits it, writing the YAAT-only parts to the sidecar
+/// save. A session opened from the store (<see cref="Open"/>) holds the working copy merged with the scenario sidecar kept
+/// beside it: <see cref="Document"/> is the merged scenario, and a save splits it, writing the YAAT-only parts to the sidecar
 /// and the rest to the copy, refusing when either file changed on disk since it was read. UI-free and single-threaded: the
 /// caller runs every member on one thread.
 /// </summary>
@@ -35,12 +35,11 @@ public sealed class ScenarioEditSession
     // The document's Write() text, kept current by every change the session makes (Edit, Undo, Redo).
     private string _currentText;
 
-    // The scenario sidecar's checkout and scenario, and its file; null when sidecar writing is off.
-    private readonly ScenarioSidecarTarget? _sidecar;
-
     // The sidecar-only settings as they are now, and as last saved (or opened).
     private ScenarioSidecarOnly _sidecarOnly;
     private ScenarioSidecarOnly _savedSidecarOnly;
+
+    // The scenario sidecar file a save writes; null when sidecar writing is off.
     private readonly string? _sidecarPath;
 
     // Each file's stamp as last read or written by this session: a save refuses when the file no longer has it.
@@ -51,17 +50,6 @@ public sealed class ScenarioEditSession
     private readonly IReadOnlyDictionary<string, ScenarioSidecarAircraft> _unmatchedAircraft;
     private readonly IReadOnlyDictionary<string, bool> _unmatchedGeneratorsEnabled;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ScenarioEditSession"/> class over a working copy's stored text.
-    /// </summary>
-    /// <param name="store">The store holding the working copy.</param>
-    /// <param name="artccId">The ARTCC.</param>
-    /// <param name="scenarioId">The working copy's id.</param>
-    /// <exception cref="FileNotFoundException">There is no working copy with that id.</exception>
-    /// <exception cref="System.Text.Json.JsonException">The working copy is not a readable scenario.</exception>
-    public ScenarioEditSession(LocalScenarioStore store, string artccId, string scenarioId)
-        : this(store, artccId, scenarioId, ReadMerged(store, artccId, scenarioId, null)) { }
-
     private ScenarioEditSession(LocalScenarioStore? store, string artccId, string scenarioId, ScenarioMergedCopy read)
     {
         _store = store;
@@ -70,7 +58,6 @@ public sealed class ScenarioEditSession
         Document = ScenarioDocument.Read(read.Text);
         _currentText = Document.Write();
         _lastSavedText = _currentText;
-        _sidecar = read.Target;
         _sidecarPath = read.SidecarPath;
         _copyStamp = read.CopyStamp;
         _sidecarStamp = read.SidecarStamp;
@@ -84,18 +71,17 @@ public sealed class ScenarioEditSession
     }
 
     /// <summary>
-    /// Opens a session over a working copy merged with its scenario sidecar in a YAAT source checkout; with no checkout, or
-    /// when the sidecar is off (<see cref="SidecarOff"/>), the session is the copy's alone, as the constructor opens it.
+    /// Opens a session over a working copy merged with the scenario sidecar kept beside it in the store; when the sidecar is
+    /// off (<see cref="SidecarOff"/>), the session is the copy's alone.
     /// </summary>
     /// <param name="store">The store holding the working copy.</param>
     /// <param name="artccId">The ARTCC.</param>
     /// <param name="scenarioId">The working copy's id.</param>
-    /// <param name="checkoutFolder">The YAAT source checkout, or null or blank for none.</param>
     /// <returns>The session, clean.</returns>
     /// <exception cref="FileNotFoundException">There is no working copy with that id.</exception>
     /// <exception cref="System.Text.Json.JsonException">The working copy is not a readable scenario.</exception>
-    public static ScenarioEditSession Open(LocalScenarioStore store, string artccId, string scenarioId, string? checkoutFolder) =>
-        new(store, artccId, scenarioId, ReadMerged(store, artccId, scenarioId, checkoutFolder));
+    public static ScenarioEditSession Open(LocalScenarioStore store, string artccId, string scenarioId) =>
+        new(store, artccId, scenarioId, ReadMerged(store, artccId, scenarioId));
 
     /// <summary>
     /// Opens a session over a scenario text that no working copy stands behind, so <see cref="Save"/> refuses: the editor
@@ -139,7 +125,7 @@ public sealed class ScenarioEditSession
     public ScenarioSidecarOnly SidecarOnly => _sidecarOnly;
 
     /// <summary>Gets a value indicating whether the session holds the scenario sidecar, so a save writes it.</summary>
-    public bool HoldsSidecar => _sidecar is not null;
+    public bool HoldsSidecar => _sidecarPath is not null;
 
     /// <summary>Gets what in the sidecar could not be read or merged when the session was opened.</summary>
     public IReadOnlyList<string> SidecarWarnings { get; }
@@ -205,7 +191,7 @@ public sealed class ScenarioEditSession
     {
         ArgumentNullException.ThrowIfNull(description);
         ArgumentNullException.ThrowIfNull(value);
-        if (_sidecar is null)
+        if (_sidecarPath is null)
         {
             throw new InvalidOperationException("Sidecar writing is off, so the session holds no sidecar-only settings to edit.");
         }
@@ -296,7 +282,6 @@ public sealed class ScenarioEditSession
             {
                 ExpectedCopyStamp = _copyStamp,
                 ExpectedSidecarStamp = _sidecarStamp,
-                Sidecar = _sidecar,
                 SidecarPath = _sidecarPath,
                 UnmatchedAircraft = _unmatchedAircraft,
                 UnmatchedGeneratorsEnabled = _unmatchedGeneratorsEnabled,
@@ -322,9 +307,7 @@ public sealed class ScenarioEditSession
     {
         RequireOwnTicket(ticket);
         LocalScenarioStore store = RequireStore();
-        ticket.Result = ticket is { Sidecar: { } target, SidecarPath: { } sidecarPath }
-            ? WriteBoth(store, ticket, target, sidecarPath)
-            : WriteCopy(store, ticket, ticket.Text, false);
+        ticket.Result = ticket.SidecarPath is { } sidecarPath ? WriteBoth(store, ticket, sidecarPath) : WriteCopy(store, ticket, ticket.Text, false);
     }
 
     /// <summary>
@@ -399,7 +382,7 @@ public sealed class ScenarioEditSession
     // The save with sidecar writing on: the split, both stamps checked before the first byte, the sidecar, then the copy.
     // A save that moves no YAAT-only setting and finds no sidecar writes the copy alone, as it reads.
     // The copy is written indented, as the document writes, so a save that changes only the sidecar leaves its bytes.
-    private ScenarioSaveResult WriteBoth(LocalScenarioStore store, ScenarioSaveTicket ticket, ScenarioSidecarTarget target, string sidecarPath)
+    private ScenarioSaveResult WriteBoth(LocalScenarioStore store, ScenarioSaveTicket ticket, string sidecarPath)
     {
         ScenarioSidecarSplitResult split = ScenarioSidecarSplit.Split(ticket.Text, ScenarioSidecarKinds.All, []);
         ScenarioSidecar parts = WithSidecarOnly(WithUnmatched(split.Parts, ticket), ticket.SidecarOnlyWrite);
@@ -417,13 +400,13 @@ public sealed class ScenarioEditSession
             return WriteCopy(store, ticket, ticket.Text, false);
         }
 
-        if (WriteSidecar(ticket, parts, target, sidecarPath) is { } failed)
+        bool moves = (onDisk is not null) && CarriesSettings(ScenarioSidecarSplit.Split(onDisk, ScenarioSidecarKinds.All, []).Parts);
+        if (BackUpThenWriteSidecar(store, ticket, parts, sidecarPath, moves) is { } failed)
         {
             return failed;
         }
 
         string copyJson = Indented(split.CopyJson, ticket.Text);
-        bool moves = (onDisk is not null) && CarriesSettings(ScenarioSidecarSplit.Split(onDisk, ScenarioSidecarKinds.All, []).Parts);
         if (string.Equals(onDisk, copyJson, StringComparison.Ordinal))
         {
             return CopyKept(ticket);
@@ -431,6 +414,28 @@ public sealed class ScenarioEditSession
 
         BeforeCopyWrite?.Invoke();
         return WriteCopy(store, ticket, copyJson, moves);
+    }
+
+    // Backs up the local sidecar, forced when the save moves YAAT-only settings out of the copy, then writes the parts to
+    // it; null once written, else the refusal. A backup that fails refuses before any byte is written.
+    private ScenarioSaveResult? BackUpThenWriteSidecar(
+        LocalScenarioStore store,
+        ScenarioSaveTicket ticket,
+        ScenarioSidecar parts,
+        string sidecarPath,
+        bool force
+    )
+    {
+        try
+        {
+            store.BackUpLocalScenarioSidecar(ArtccId, ScenarioId, force);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new ScenarioSaveResult(ScenarioSaveOutcome.SidecarFailed, $"Couldn't back up the scenario sidecar: {ex.Message}");
+        }
+
+        return WriteSidecar(ticket, parts, sidecarPath);
     }
 
     // A save that moves no YAAT-only setting, sets no sidecar-only one and finds no sidecar writes the copy alone.
@@ -543,15 +548,10 @@ public sealed class ScenarioEditSession
     // Writes the YAAT-only parts to the sidecar, each of the five scenario keys the merged document lacks removed from it;
     // the student's lowest position and the active runways keep the file's. Null once written (its stamp on the ticket),
     // else the refusal.
-    private static ScenarioSaveResult? WriteSidecar(
-        ScenarioSaveTicket ticket,
-        ScenarioSidecar parts,
-        ScenarioSidecarTarget target,
-        string sidecarPath
-    )
+    private static ScenarioSaveResult? WriteSidecar(ScenarioSaveTicket ticket, ScenarioSidecar parts, string sidecarPath)
     {
         string[] removeKeys = [.. AbsentKeys(parts), .. ticket.SidecarOnlyWrite.RemoveKeys];
-        ScenarioSidecarWriteResult written = ScenarioSidecarWriter.Write(target, parts, removeKeys, ticket.ExpectedSidecarStamp);
+        ScenarioSidecarWriteResult written = ScenarioSidecarWriter.Write(sidecarPath, parts, removeKeys, ticket.ExpectedSidecarStamp);
         switch (written.Status)
         {
             case ScenarioSidecarWriteStatus.Written:
@@ -635,10 +635,10 @@ public sealed class ScenarioEditSession
         }
     }
 
-    private static ScenarioMergedCopy ReadMerged(LocalScenarioStore store, string artccId, string scenarioId, string? checkoutFolder)
+    private static ScenarioMergedCopy ReadMerged(LocalScenarioStore store, string artccId, string scenarioId)
     {
         ArgumentNullException.ThrowIfNull(store);
-        return ScenarioSidecarFiles.Read(store, artccId, scenarioId, checkoutFolder);
+        return ScenarioSidecarFiles.Read(store, artccId, scenarioId);
     }
 
     private bool Replace(ScenarioEditUndoState? snapshot)
@@ -687,7 +687,7 @@ public enum ScenarioSaveFile
     /// <summary>The working copy.</summary>
     WorkingCopy,
 
-    /// <summary>The scenario sidecar in the YAAT source checkout.</summary>
+    /// <summary>The scenario sidecar kept beside the working copy in the local store.</summary>
     Sidecar,
 }
 
@@ -749,8 +749,6 @@ public sealed class ScenarioSaveTicket
     internal string ExpectedCopyStamp { get; init; } = ScenarioFileStamp.Absent;
 
     internal string ExpectedSidecarStamp { get; init; } = ScenarioFileStamp.Absent;
-
-    internal ScenarioSidecarTarget? Sidecar { get; init; }
 
     internal string? SidecarPath { get; init; }
 

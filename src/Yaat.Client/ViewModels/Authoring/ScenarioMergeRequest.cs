@@ -5,12 +5,16 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// <summary>What the merge window opens over and how it writes the merged copy.</summary>
 /// <param name="ArtccId">The ARTCC the scenario belongs to.</param>
 /// <param name="ScenarioId">The scenario's id.</param>
+/// <param name="LocalSidecarPath">
+/// The scenario sidecar kept beside the working copy in the store, which the checks at Apply merge in; null for none.
+/// </param>
 /// <param name="Texts">The base, mine and theirs texts.</param>
 /// <param name="Captions">The window's title and the captions over each side.</param>
 /// <param name="Write">Writes the merged text when the author applies.</param>
 public sealed record ScenarioMergeRequest(
     string ArtccId,
     string ScenarioId,
+    string? LocalSidecarPath,
     ScenarioMergeTexts Texts,
     ScenarioMergeCaptions Captions,
     Func<string, Task> Write

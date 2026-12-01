@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
 using Yaat.Sim.Scenarios;
 
 namespace Yaat.Sim.Tests.Authoring;
@@ -501,6 +502,228 @@ public class LocalScenarioStoreAuthoringTests
         Assert.Equal(0, stored["aircraft"]![0]!["presetCommands"]![0]!["timeOffset"]!.GetValue<int>());
         Assert.False(stored["aircraftGenerators"]![0]!.AsObject().ContainsKey("maxTime"));
     }
+
+    [Fact]
+    public void Load_DoesNotListALocalScenarioSidecar_AsAWorkingCopy() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.SaveWorkingCopy(Zoa, LocalId, TrainingFixtures.WithId(IdB, LocalId));
+                string sidecar = store.GetScenarioSidecarPath(Zoa, LocalId);
+                File.WriteAllText(sidecar, "{}");
+
+                ArtccStoreListing listing = store.Load(Zoa);
+
+                Assert.Equal(Path.Combine(LocalDir(root), LocalId + ".sidecar.json"), sidecar);
+                Assert.Equal(LocalId, Assert.Single(listing.WorkingCopies).Id);
+                Assert.DoesNotContain(listing.Problems, p => p.FileName.Contains(".sidecar", StringComparison.Ordinal));
+            }
+        );
+
+    [Fact]
+    public void LocalScenarioSidecar_Alone_DoesNotCountAsAScenarioFile_ForAMissingIndex() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.SaveWorkingCopy(Zoa, LocalId, TrainingFixtures.WithId(IdB, LocalId));
+                string sidecar = store.GetScenarioSidecarPath(Zoa, LocalId);
+                Assert.True(store.DeleteWorkingCopy(Zoa, LocalId));
+                File.WriteAllText(sidecar, "{}");
+                File.Delete(TrainingFixtures.IndexPath(root));
+
+                ArtccStoreListing listing = store.Load(Zoa);
+
+                Assert.False(listing.IndexRebuilt);
+                Assert.Empty(listing.WorkingCopies);
+            }
+        );
+
+    [Fact]
+    public void Delete_DeletesTheLocalScenarioSidecar() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.SaveWorkingCopy(Zoa, LocalId, TrainingFixtures.WithId(IdB, LocalId));
+                string sidecar = store.GetScenarioSidecarPath(Zoa, LocalId);
+                File.WriteAllText(sidecar, "{}");
+
+                Assert.True(store.DeleteWorkingCopy(Zoa, LocalId));
+
+                Assert.False(File.Exists(sidecar));
+            }
+        );
+
+    [Fact]
+    public void DiscardNew_DeletesTheLocalScenarioSidecar() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.SaveWorkingCopy(Zoa, LocalId, TrainingFixtures.WithId(IdB, LocalId));
+                string sidecar = store.GetScenarioSidecarPath(Zoa, LocalId);
+                File.WriteAllText(sidecar, "{}");
+
+                Assert.True(store.DiscardNewWorkingCopy(Zoa, LocalId));
+
+                Assert.False(File.Exists(sidecar));
+                Assert.False(File.Exists(TrainingFixtures.LocalPath(root, LocalId)));
+            }
+        );
+
+    private const string BundledText = "{\n  \"studentLowestPosition\": \"TWR\",\n  \"custom\": 1\n}\n";
+
+    // A store over a fresh root whose bundled ARTCCs folder (ARTCCs/{ARTCC}/Scenarios as YAAT ships it) holds one file,
+    // IdA's mirror applied; both folders deleted after.
+    private static void WithBundled(string fileName, Action<LocalScenarioStore, string> body)
+    {
+        string root = TrainingFixtures.NewRoot();
+        string artccs = Path.Combine(root + "-bundled", "ARTCCs");
+        string scenarios = Directory.CreateDirectory(Path.Combine(artccs, Zoa, "Scenarios")).FullName;
+        string bundled = Path.Combine(scenarios, fileName);
+        File.WriteAllText(bundled, BundledText);
+        try
+        {
+            var store = new LocalScenarioStore(root, TimeProvider.System, null, artccs);
+            store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+            body(store, bundled);
+        }
+        finally
+        {
+            TrainingFixtures.DeleteDir(root);
+            TrainingFixtures.DeleteDir(root + "-bundled");
+        }
+    }
+
+    [Fact]
+    public void CreateWorkingCopy_BundledSidecarForTheId_IsCopiedBesideIt() =>
+        WithBundled(
+            IdA.ToLowerInvariant() + ".json",
+            (store, bundled) =>
+            {
+                store.CreateWorkingCopy(Zoa, IdA);
+
+                Assert.Equal(File.ReadAllBytes(bundled), File.ReadAllBytes(store.GetScenarioSidecarPath(Zoa, IdA)));
+                Assert.Equal(BundledText, File.ReadAllText(bundled));
+            }
+        );
+
+    [Fact]
+    public void CreateWorkingCopy_NoBundledFileForTheId_WritesNoLocalSidecar() =>
+        WithBundled(
+            "other.json",
+            (store, _) =>
+            {
+                store.CreateWorkingCopy(Zoa, IdA);
+
+                Assert.False(File.Exists(store.GetScenarioSidecarPath(Zoa, IdA)));
+                Assert.Equal(IdA, CopyOf(store, IdA).Id);
+            }
+        );
+
+    [Fact]
+    public void CreateWorkingCopy_ALocalSidecarAlreadyThere_IsLeftUntouched() =>
+        WithBundled(
+            IdA + ".json",
+            (store, _) =>
+            {
+                string local = store.GetScenarioSidecarPath(Zoa, IdA);
+                Directory.CreateDirectory(Path.GetDirectoryName(local)!);
+                File.WriteAllText(local, "{ \"liveSession\": true }");
+
+                store.CreateWorkingCopy(Zoa, IdA);
+
+                Assert.Equal("{ \"liveSession\": true }", File.ReadAllText(local));
+            }
+        );
+
+    [Fact]
+    public void CreateFreshCopyFromMirror_BundledSidecarForTheServerScenario_IsCopiedBesideTheNewCopy() =>
+        WithBundled(
+            IdA.ToLowerInvariant() + ".json",
+            (store, bundled) =>
+            {
+                string newId = Ids(41)();
+
+                store.CreateFreshCopyFromMirror(Zoa, IdA, newId);
+
+                Assert.Equal(File.ReadAllBytes(bundled), File.ReadAllBytes(store.GetScenarioSidecarPath(Zoa, newId)));
+                Assert.False(File.Exists(store.GetScenarioSidecarPath(Zoa, IdA)));
+            }
+        );
+
+    [Fact]
+    public void NoBundledFolder_CreatesWriteNoLocalSidecar() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+                string newId = Ids(42)();
+
+                store.CreateWorkingCopy(Zoa, IdA);
+                store.CreateFreshCopyFromMirror(Zoa, IdA, newId);
+
+                Assert.False(File.Exists(store.GetScenarioSidecarPath(Zoa, IdA)));
+                Assert.False(File.Exists(store.GetScenarioSidecarPath(Zoa, newId)));
+            }
+        );
+
+    [Fact]
+    public void CopyLocalScenarioSidecar_CopiesEveryByteBesideTheWorkingCopy() =>
+        InRoot(
+            (root, store) =>
+            {
+                string source = WriteLocalSidecar(store, "src-1", BundledText);
+
+                ScenarioSidecarCopyResult result = store.CopyLocalScenarioSidecar(Zoa, "src-1", "new-1");
+
+                Assert.Equal(ScenarioSidecarCopyStatus.Copied, result.Status);
+                Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(store.GetScenarioSidecarPath(Zoa, "new-1")));
+                Assert.Equal(BundledText, File.ReadAllText(source));
+            }
+        );
+
+    [Fact]
+    public void CopyLocalScenarioSidecar_NoSourceFile_NoSource_WritesNothing() =>
+        InRoot(
+            (root, store) =>
+            {
+                ScenarioSidecarCopyResult result = store.CopyLocalScenarioSidecar(Zoa, "src-4", "new-4");
+
+                Assert.Equal(ScenarioSidecarCopyStatus.NoSource, result.Status);
+                Assert.False(File.Exists(store.GetScenarioSidecarPath(Zoa, "new-4")));
+            }
+        );
+
+    [Fact]
+    public void CopyLocalScenarioSidecar_TargetExists_LeavesItUntouched() =>
+        InRoot(
+            (root, store) =>
+            {
+                WriteLocalSidecar(store, "src-5", BundledText);
+                const string Existing = "{ \"studentLowestPosition\": \"GND\" }";
+                string target = WriteLocalSidecar(store, "new-5", Existing);
+
+                ScenarioSidecarCopyResult result = store.CopyLocalScenarioSidecar(Zoa, "src-5", "new-5");
+
+                Assert.Equal(ScenarioSidecarCopyStatus.TargetExists, result.Status);
+                Assert.Equal(Existing, File.ReadAllText(target));
+            }
+        );
+
+    private static string WriteLocalSidecar(LocalScenarioStore store, string id, string text)
+    {
+        string path = store.GetScenarioSidecarPath(Zoa, id);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    [Theory]
+    [InlineData("../../x")]
+    [InlineData("a/b")]
+    [InlineData("a\\b")]
+    [InlineData("")]
+    public void GetScenarioSidecarPath_IdThatIsNotAPlainName_Throws(string id) =>
+        InRoot((root, store) => Assert.ThrowsAny<ArgumentException>(() => store.GetScenarioSidecarPath(Zoa, id)));
 
     private static string LocalDir(string root) => Path.Combine(root, Zoa, "local");
 

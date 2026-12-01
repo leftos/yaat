@@ -113,7 +113,7 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
     {
         using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
         _fx.AddCopy("L1", "Lima", TwoAircraft("UAL2", "GA7"));
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         var inside = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
         int reads = 0;
@@ -147,7 +147,7 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
     {
         using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
         _fx.AddCopy("L1", "Lima", TaxiPair("aal1", "AAA"));
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         var gate = new TaskCompletionSource<AirportGroundLayout?>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var validation = new ScenarioValidationViewModel(
             session,
@@ -186,7 +186,7 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
     {
         using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
         _fx.AddCopy("L1", "Lima", TwoAircraft("UAL2", parking: null));
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         bool loaded = false;
         var ready = new TaskCompletionSource();
         using var validation = new ScenarioValidationViewModel(
@@ -215,7 +215,7 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
     {
         using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
         _fx.AddCopy("L1", "Lima", TwoAircraft("UAL2", parking: null));
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         var ready = new TaskCompletionSource();
         var validation = new ScenarioValidationViewModel(session, _fx.Ui.Post, () => false, ScenarioEditorFixture.NoMaps(), ready.Task);
         validation.Recompute();
@@ -295,7 +295,7 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
     {
         using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
         _fx.AddCopy("L1", "Lima", "\"primaryAirportId\": \"SFO\", " + TwoAircraft("UAL2", "GA7"));
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         var fetches = new ConcurrentQueue<string>();
         using var validation = new ScenarioValidationViewModel(
             session,
@@ -345,7 +345,7 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
     {
         using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
         _fx.AddCopy("L1", "Lima", "\"primaryAirportId\": \"SFO\", " + TwoAircraft("UAL2", "GA7"));
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         using var validation = new ScenarioValidationViewModel(
             session,
             _fx.Ui.Post,
@@ -371,7 +371,7 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
     {
         using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
         _fx.AddCopy("L1", "Lima", TwoAircraft("UAL2", "GA7"));
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         var requested = new ConcurrentQueue<string>();
         using var validation = new ScenarioValidationViewModel(
             session,
@@ -402,7 +402,7 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
     {
         using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
         _fx.AddCopy("L1", "Lima", TwoAircraft("UAL2", "GA7"));
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var secondFetch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
@@ -471,7 +471,7 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
     {
         using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
         _fx.AddCopy("L1", "Lima", "\"primaryAirportId\": \"OAK\", " + TwoAircraft("UAL2", "GA7"));
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
         var validation = new ScenarioValidationViewModel(
             session,
             _fx.Ui.Post,

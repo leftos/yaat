@@ -548,7 +548,7 @@ public sealed class ScenarioAircraftDetailTests : IDisposable
         JsonNode root = JsonNode.Parse(corpus) ?? throw new InvalidOperationException("sfo-gc-scenario.json is not a JSON object");
         root["aircraft"]![0]!["startingConditions"] = JsonNode.Parse(start);
         _fx.Store.CreateLocalScenario(ScenarioEditorFixture.Zoa, root.ToJsonString(), CopyId);
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, CopyId);
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, CopyId);
         var vm = new ScenarioAircraftViewModel(session, _fx.Services());
         session.DocumentReplaced += (_, _) => vm.Reload();
         return (session, vm);

@@ -1,10 +1,13 @@
+using System.Text.Json.Nodes;
 using Xunit;
+using Yaat.Sim.Authoring;
 using Yaat.Sim.Data;
 
 namespace Yaat.Sim.Tests.Data;
 
 /// <summary>
-/// <see cref="ScenarioSidecarFiles.CopyToNewId"/>: a scenario's sidecar copied to a new id in a YAAT source checkout; and
+/// <see cref="ScenarioSidecarFiles.Merge"/>: a working copy's scenario sidecar read from beside it in the local store;
+/// <see cref="ScenarioSidecarFiles.FindBundled"/>: the sidecar YAAT ships for an id; and
 /// <see cref="ScenarioSidecarLoader.ReadText"/>: a carried sidecar's text read as a file is.
 /// </summary>
 public sealed class ScenarioSidecarFilesTests : IDisposable
@@ -12,75 +15,109 @@ public sealed class ScenarioSidecarFilesTests : IDisposable
     private const string SourceText =
         "{\n  \"zeta\": 1,\n  \"activeRunways\": {\n    \"OAK\": [\n      \"30\"\n    ]\n  },\n  \"custom\": \"x\"\n}\n";
 
+    private const string CopyText = """{"id": "S1", "artccId": "ZOA", "aircraft": [{"id": "A1", "aircraftId": "N1"}]}""";
+
+    private const string LocalText = "{\n  \"liveSession\": true\n}\n";
+
+    private const string NoPlaceNote = "Sidecar writing is off: the working copy has no place for a sidecar.";
+
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-scenario-sidecar-files-" + Guid.NewGuid().ToString("N"));
+
+    private readonly LocalScenarioStore _store;
 
     public ScenarioSidecarFilesTests()
     {
-        File.WriteAllText(Path.Combine(Directory.CreateDirectory(_root).FullName, "yaat.slnx"), "<Solution />");
-        Directory.CreateDirectory(Scenarios);
+        Directory.CreateDirectory(_root);
+        _store = new LocalScenarioStore(StoreRoot);
     }
 
-    private string Scenarios => Path.Combine(_root, "src", "Yaat.Sim", "Data", "ARTCCs", "ZOA", "Scenarios");
+    private string Artccs => Path.Combine(_root, "ARTCCs");
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    private string StoreRoot => _root + "-store";
 
-    [Fact]
-    public void CopyToNewId_CopiesEveryByte_UnknownKeysKept()
+    public void Dispose()
     {
-        string source = WriteSource("src-1");
-
-        ScenarioSidecarCopyResult result = ScenarioSidecarFiles.CopyToNewId(_root, "ZOA", "src-1", "new-1");
-
-        Assert.Equal(ScenarioSidecarCopyStatus.Copied, result.Status);
-        Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(PathOf("new-1")));
-        Assert.Contains("\"custom\": \"x\"", File.ReadAllText(PathOf("new-1")), StringComparison.Ordinal);
-        Assert.Equal(SourceText, File.ReadAllText(source));
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("  ")]
-    public void CopyToNewId_NoCheckout_NoSource(string? checkout)
-    {
-        WriteSource("src-2");
-
-        ScenarioSidecarCopyResult result = ScenarioSidecarFiles.CopyToNewId(checkout, "ZOA", "src-2", "new-2");
-
-        Assert.Equal(ScenarioSidecarCopyStatus.NoSource, result.Status);
-        Assert.False(File.Exists(PathOf("new-2")));
+        Directory.Delete(_root, recursive: true);
+        if (Directory.Exists(StoreRoot))
+        {
+            Directory.Delete(StoreRoot, recursive: true);
+        }
     }
 
     [Fact]
-    public void CopyToNewId_NotACheckout_NoSource()
+    public void Merge_NoLocalFile_HomeIsTheLocalSidecar_TextIsTheCopy()
     {
-        string notACheckout = Path.Combine(_root, "src");
+        ScenarioMergedCopy merged = ScenarioSidecarFiles.Merge(CopyText, LocalPath("S1"));
 
-        ScenarioSidecarCopyResult result = ScenarioSidecarFiles.CopyToNewId(notACheckout, "ZOA", "src-3", "new-3");
-
-        Assert.Equal(ScenarioSidecarCopyStatus.NoSource, result.Status);
+        Assert.Equal(ScenarioSidecarOff.None, merged.Off);
+        Assert.Equal(LocalPath("S1"), merged.SidecarPath);
+        Assert.Equal(ScenarioFileStamp.Absent, merged.SidecarStamp);
+        Assert.Null(merged.OffNote);
+        Assert.Equal(CopyText, merged.Text);
     }
 
     [Fact]
-    public void CopyToNewId_NoSourceFile_NoSource_WritesNothing()
+    public void Merge_LocalFile_IsMergedIn()
     {
-        ScenarioSidecarCopyResult result = ScenarioSidecarFiles.CopyToNewId(_root, "ZOA", "src-4", "new-4");
+        string local = WriteLocal("S1", LocalText);
 
-        Assert.Equal(ScenarioSidecarCopyStatus.NoSource, result.Status);
-        Assert.False(File.Exists(PathOf("new-4")));
+        ScenarioMergedCopy merged = ScenarioSidecarFiles.Merge(CopyText, local);
+
+        Assert.Equal(ScenarioSidecarOff.None, merged.Off);
+        Assert.True(Live(merged));
+        Assert.Equal(local, merged.SidecarPath);
+        Assert.Equal(ScenarioFileStamp.Of(LocalText), merged.SidecarStamp);
     }
 
     [Fact]
-    public void CopyToNewId_TargetExists_LeavesItUntouched()
+    public void Merge_UnparsableLocalFile_IsUnreadable()
     {
-        WriteSource("src-5");
-        const string Existing = "{ \"studentLowestPosition\": \"GND\" }";
-        File.WriteAllText(PathOf("new-5"), Existing);
+        string local = WriteLocal("S1", "{ not json");
 
-        ScenarioSidecarCopyResult result = ScenarioSidecarFiles.CopyToNewId(_root, "ZOA", "src-5", "new-5");
+        ScenarioMergedCopy merged = ScenarioSidecarFiles.Merge(CopyText, local);
 
-        Assert.Equal(ScenarioSidecarCopyStatus.TargetExists, result.Status);
-        Assert.Equal(Existing, File.ReadAllText(PathOf("new-5")));
+        Assert.Equal(ScenarioSidecarOff.UnreadableSidecar, merged.Off);
+        Assert.Null(merged.SidecarPath);
+        Assert.StartsWith("Sidecar writing is off:", merged.OffNote, StringComparison.Ordinal);
+        Assert.Equal(CopyText, merged.Text);
+    }
+
+    [Fact]
+    public void Merge_NoLocalSidecarPath_IsNoPlace_WithItsNote()
+    {
+        ScenarioMergedCopy merged = ScenarioSidecarFiles.Merge(CopyText, null);
+
+        Assert.Equal(ScenarioSidecarOff.NoPlace, merged.Off);
+        Assert.Equal(NoPlaceNote, merged.OffNote);
+        Assert.Null(merged.SidecarPath);
+        Assert.Null(merged.SidecarPath);
+        Assert.Equal(CopyText, merged.Text);
+    }
+
+    [Fact]
+    public void Merge_JsonIdDiffersFromTheStoreId_StillMergesTheLocalFile()
+    {
+        string local = WriteLocal("S1", LocalText);
+        string otherId = CopyText.Replace("\"S1\"", "\"OTHER\"", StringComparison.Ordinal).Replace("\"ZOA\"", "\"ZLA\"", StringComparison.Ordinal);
+
+        ScenarioMergedCopy merged = ScenarioSidecarFiles.Merge(otherId, local);
+
+        Assert.Equal(ScenarioSidecarOff.None, merged.Off);
+        Assert.True(Live(merged));
+        Assert.Equal(local, merged.SidecarPath);
+    }
+
+    [Fact]
+    public void FindBundled_MatchesTheArtccFolderAndTheIdAsTheLoaderDoes()
+    {
+        string scenarios = Directory.CreateDirectory(Path.Combine(Artccs, "zoa", "Scenarios")).FullName;
+        string bundled = Path.Combine(scenarios, "OAK-Pattern.json");
+        File.WriteAllText(bundled, SourceText);
+
+        Assert.Equal(bundled, ScenarioSidecarFiles.FindBundled(Artccs, "ZOA", "oak-pattern"));
+        Assert.Null(ScenarioSidecarFiles.FindBundled(Artccs, "ZOA", "other"));
+        Assert.Null(ScenarioSidecarFiles.FindBundled(Artccs, "ZLA", "oak-pattern"));
+        Assert.Null(ScenarioSidecarFiles.FindBundled(Path.Combine(_root, "missing"), "ZOA", "oak-pattern"));
     }
 
     [Fact]
@@ -127,12 +164,15 @@ public sealed class ScenarioSidecarFilesTests : IDisposable
         Assert.Contains(warnings, warning => warning.StartsWith("Test in Room sidecar", StringComparison.Ordinal));
     }
 
-    private string WriteSource(string id)
+    private string LocalPath(string id) => _store.GetScenarioSidecarPath("ZOA", id);
+
+    private string WriteLocal(string id, string text)
     {
-        string path = Path.Combine(Scenarios, id + ".json");
-        File.WriteAllText(path, SourceText);
+        string path = LocalPath(id);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
         return path;
     }
 
-    private string PathOf(string id) => ScenarioSidecarWriter.Resolve(new ScenarioSidecarTarget(_root, "ZOA", id)).Path!;
+    private static bool Live(ScenarioMergedCopy merged) => JsonNode.Parse(merged.Text)!["liveSession"]?.GetValue<bool>() == true;
 }

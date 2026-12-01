@@ -1187,6 +1187,7 @@ public sealed class ScenarioMergeWindowTests
         new(
             "ZOA",
             Id,
+            null,
             new ScenarioMergeTexts(
                 threeWay ? Scenario("Base", "Never", "OAK") : null,
                 Scenario("Mine", "OnLanding", "OAK"),

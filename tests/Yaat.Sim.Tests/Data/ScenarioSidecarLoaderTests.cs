@@ -585,10 +585,11 @@ public sealed class ScenarioSidecarLoaderTests
     [Fact]
     public void ReadOne_MissingFile_IsAbsentAndNull()
     {
-        string root = NewCheckout();
+        string root = NewRoot();
+        Directory.CreateDirectory(root);
         try
         {
-            ScenarioSidecarFileRead read = ScenarioSidecarLoader.ReadOne(new ScenarioSidecarTarget(root, "ZOA", "oak"));
+            ScenarioSidecarFileRead read = ScenarioSidecarLoader.ReadOne(Path.Combine(root, "oak.sidecar.json"));
 
             Assert.Equal(ScenarioSidecarWriteStatus.Unchanged, read.Status);
             Assert.Equal(ScenarioFileStamp.Absent, read.Stamp);
@@ -606,10 +607,9 @@ public sealed class ScenarioSidecarLoaderTests
     [Fact]
     public void ReadOne_PresentFile_IsWhatLoadAllFinds_WithTheFilesStamp()
     {
-        string root = NewCheckout();
-        string artccs = CheckoutArtccs(root);
+        string root = NewRoot();
         string path = WriteSidecar(
-            artccs,
+            root,
             "ZOA",
             "oak.json",
             """
@@ -623,10 +623,10 @@ public sealed class ScenarioSidecarLoaderTests
         );
         try
         {
-            ScenarioSidecarLoadResult all = ScenarioSidecarLoader.LoadAll(artccs);
+            ScenarioSidecarLoadResult all = ScenarioSidecarLoader.LoadAll(root);
             ScenarioSidecar expected = all.Find("ZOA", "oak")!;
 
-            ScenarioSidecarFileRead read = ScenarioSidecarLoader.ReadOne(new ScenarioSidecarTarget(root, "zoa", "OAK"));
+            ScenarioSidecarFileRead read = ScenarioSidecarLoader.ReadOne(path);
 
             Assert.Equal(ScenarioSidecarWriteStatus.Unchanged, read.Status);
             Assert.Equal(ScenarioFileStamp.OfFile(path), read.Stamp);
@@ -652,11 +652,11 @@ public sealed class ScenarioSidecarLoaderTests
     [Fact]
     public void ReadOne_UnparsableFile_IsUnreadableSidecar_WithItsStamp()
     {
-        string root = NewCheckout();
-        string path = WriteSidecar(CheckoutArtccs(root), "ZOA", "oak.json", "{ not json");
+        string root = NewRoot();
+        string path = WriteSidecar(root, "ZOA", "oak.json", "{ not json");
         try
         {
-            ScenarioSidecarFileRead read = ScenarioSidecarLoader.ReadOne(new ScenarioSidecarTarget(root, "ZOA", "oak"));
+            ScenarioSidecarFileRead read = ScenarioSidecarLoader.ReadOne(path);
 
             Assert.Equal(ScenarioSidecarWriteStatus.UnreadableSidecar, read.Status);
             Assert.Equal(ScenarioFileStamp.OfFile(path), read.Stamp);
@@ -672,14 +672,14 @@ public sealed class ScenarioSidecarLoaderTests
     [Fact]
     public void ReadOne_UnreadableFile_IsFailed_WithAbsent()
     {
-        string root = NewCheckout();
-        string path = WriteSidecar(CheckoutArtccs(root), "ZOA", "oak.json", """{ "liveSession": true }""");
+        string root = NewRoot();
+        string path = WriteSidecar(root, "ZOA", "oak.json", """{ "liveSession": true }""");
         try
         {
             ScenarioSidecarFileRead read;
             using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
-                read = ScenarioSidecarLoader.ReadOne(new ScenarioSidecarTarget(root, "ZOA", "oak"));
+                read = ScenarioSidecarLoader.ReadOne(path);
             }
 
             Assert.Equal(ScenarioSidecarWriteStatus.Failed, read.Status);
@@ -692,17 +692,6 @@ public sealed class ScenarioSidecarLoaderTests
             Directory.Delete(root, recursive: true);
         }
     }
-
-    // A YAAT source checkout's root: its solution file and an empty ARTCCs folder.
-    private static string NewCheckout()
-    {
-        string root = NewRoot();
-        Directory.CreateDirectory(Path.Combine(CheckoutArtccs(root), "ZOA"));
-        File.WriteAllText(Path.Combine(root, "yaat.slnx"), "<Solution />");
-        return root;
-    }
-
-    private static string CheckoutArtccs(string root) => Path.Combine(root, "src", "Yaat.Sim", "Data", "ARTCCs");
 
     // Loads json as ZOA's oak sidecar, which must give exactly one warning naming the file; deletes the folder after.
     private static (ScenarioSidecar Sidecar, string Warning) LoadWithOneWarning(string json)

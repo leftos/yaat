@@ -300,7 +300,7 @@ public class ScenarioMergeBulkTests
 
     private static ScenarioMergeViewModel Merge(string? baseText, JsonObject mine, JsonObject theirs) =>
         ScenarioMergeViewModel.Create(
-            new ScenarioMergeRequest("ZOA", "01H08FSWF5NCDXTQMQ3BWB0BND", new(baseText, Text(mine), Text(theirs)), Captions, NoWrite)
+            new ScenarioMergeRequest("ZOA", "01H08FSWF5NCDXTQMQ3BWB0BND", null, new(baseText, Text(mine), Text(theirs)), Captions, NoWrite)
         );
 
     private static Task NoWrite(string json) => Task.CompletedTask;

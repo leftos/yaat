@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using Xunit;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim.Tests.Authoring;
 
@@ -28,7 +29,7 @@ public class LocalScenarioStoreBackupTests
         var count = new StrongBox<int>(kept ?? 0);
         try
         {
-            var store = new LocalScenarioStore(root, clock, (kept is null) ? null : () => count.Value);
+            var store = new LocalScenarioStore(root, clock, (kept is null) ? null : () => count.Value, null);
             body(root, store, clock, count);
         }
         finally
@@ -482,6 +483,76 @@ public class LocalScenarioStoreBackupTests
 
                 string backup = Assert.Single(Backups(root, LocalId));
                 Assert.Equal(withBom, File.ReadAllBytes(backup));
+            }
+        );
+
+    private static string SidecarBackupDir(string root, string id) => Path.Combine(BackupDir(root, id), "sidecar");
+
+    private static string[] SidecarBackups(string root, string id) =>
+        Directory.Exists(SidecarBackupDir(root, id)) ? [.. Directory.GetFiles(SidecarBackupDir(root, id)).Order(StringComparer.Ordinal)] : [];
+
+    [Fact]
+    public void Delete_BacksUpTheLocalScenarioSidecar_ThenDeletesIt() =>
+        InRoot(
+            10,
+            (root, store, _, _) =>
+            {
+                store.SaveWorkingCopy(Zoa, LocalId, Local(1));
+                string sidecar = store.GetScenarioSidecarPath(Zoa, LocalId);
+                File.WriteAllText(sidecar, "{ \"liveSession\": true }");
+
+                Assert.True(store.DeleteWorkingCopy(Zoa, LocalId));
+
+                Assert.False(File.Exists(sidecar));
+                string backup = Assert.Single(SidecarBackups(root, LocalId));
+                Assert.Equal("20261128-093015-250.json", Path.GetFileName(backup));
+                Assert.Equal("{ \"liveSession\": true }", File.ReadAllText(backup));
+                Assert.Equal([Local(1)], BackupTexts(root, LocalId));
+            }
+        );
+
+    [Fact]
+    public void SessionSave_OverALocalScenarioSidecar_BacksTheSidecarUp_AndPrunesToTheCount() =>
+        InRoot(
+            2,
+            (root, store, clock, _) =>
+            {
+                store.SaveWorkingCopy(Zoa, LocalId, Local(0));
+                string sidecar = store.GetScenarioSidecarPath(Zoa, LocalId);
+                for (int v = 1; v <= 3; v++)
+                {
+                    File.WriteAllText(sidecar, $"{{ \"v\": {v} }}");
+                    clock.Advance(TimeSpan.FromSeconds(1));
+                    var session = ScenarioEditSession.Open(store, Zoa, LocalId);
+                    Assert.True(
+                        session.EditSidecarOnly("Edit student lowest position", session.SidecarOnly.WithLowestPosition(AtcPositionLevel.Ground))
+                    );
+                    Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+                }
+
+                Assert.Equal(["{ \"v\": 2 }", "{ \"v\": 3 }"], [.. SidecarBackups(root, LocalId).Select(File.ReadAllText)]);
+                Assert.Contains("\"studentLowestPosition\": \"GND\"", File.ReadAllText(sidecar), StringComparison.Ordinal);
+            }
+        );
+
+    [Fact]
+    public void CopyBackups_DoNotListSidecarBackups() =>
+        InRoot(
+            2,
+            (root, store, clock, _) =>
+            {
+                store.SaveWorkingCopy(Zoa, LocalId, Local(0));
+                File.WriteAllText(store.GetScenarioSidecarPath(Zoa, LocalId), "{}");
+                for (int v = 1; v <= 3; v++)
+                {
+                    clock.Advance(TimeSpan.FromSeconds(1));
+                    store.BackUpLocalScenarioSidecar(Zoa, LocalId, force: false);
+                    store.SaveWorkingCopy(Zoa, LocalId, Local(v));
+                }
+
+                Assert.Equal([Local(1), Local(2)], [.. RealBackups(root, LocalId).Where(File.Exists).Select(File.ReadAllText)]);
+                Assert.Single(SidecarBackups(root, LocalId));
+                Assert.Equal(LocalId, Assert.Single(store.Load(Zoa).WorkingCopies).Id);
             }
         );
 

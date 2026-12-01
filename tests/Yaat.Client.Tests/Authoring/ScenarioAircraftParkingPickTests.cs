@@ -148,7 +148,7 @@ public sealed class ScenarioAircraftParkingPickTests : IDisposable
         root["aircraft"]![0]!["startingConditions"] = JsonNode.Parse("""{"type": "Parking", "parking": "A1"}""");
         change(root);
         _fx.Store.CreateLocalScenario(ScenarioEditorFixture.Zoa, root.ToJsonString(), CopyId);
-        var session = new ScenarioEditSession(_fx.Store, ScenarioEditorFixture.Zoa, CopyId);
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, CopyId);
         var vm = new ScenarioAircraftViewModel(session, _fx.Services());
         session.DocumentReplaced += (_, _) => vm.Reload();
         vm.Selected = vm.Rows[0];

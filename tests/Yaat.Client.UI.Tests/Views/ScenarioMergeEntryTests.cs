@@ -162,6 +162,7 @@ public class ScenarioMergeEntryTests
         var request = new ScenarioMergeRequest(
             Zoa,
             S1,
+            null,
             new ScenarioMergeTexts(
                 Scenario(S1, "Sierra", null, null),
                 Scenario(S1, "Sierra", null, null),
@@ -317,7 +318,7 @@ public class ScenarioMergeEntryTests
                 null,
                 null
             );
-            IReadOnlyList<ScenarioEditIssue> findings = ScenarioMergeViewModel.CheckMerged(merge.ViewModel.Request, merged, inputs, null);
+            IReadOnlyList<ScenarioEditIssue> findings = ScenarioMergeViewModel.CheckMerged(merge.ViewModel.Request, merged, inputs);
             Assert.Contains(findings, issue => issue.Severity == ScenarioEditIssueSeverity.NotChecked);
 
             // Its Info notes (no ARWY trigger) count in the totals but open no box: only errors and warnings do.
@@ -362,7 +363,7 @@ public class ScenarioMergeEntryTests
                 null
             );
             Assert.Contains(
-                ScenarioMergeViewModel.CheckMerged(merge.ViewModel.Request, merged, inputs, null),
+                ScenarioMergeViewModel.CheckMerged(merge.ViewModel.Request, merged, inputs),
                 issue =>
                     (issue.Severity == ScenarioEditIssueSeverity.Info)
                     && issue.Message.StartsWith("No ARWY initialization trigger", StringComparison.Ordinal)
@@ -473,46 +474,39 @@ public class ScenarioMergeEntryTests
     }
 
     [Fact]
-    public void CheckMerged_SidecarVfrGenerator_WithTheCheckout_ReportsItsOutOfRangeBand()
+    public void CheckMerged_SidecarVfrGenerator_WithTheLocalSidecar_ReportsItsOutOfRangeBand()
     {
         const string MergedId = "01HMERGEENTRY0000000000003";
         string merged = Scenario(MergedId, "Merge sidecar", null, null);
-        string checkout = NewCheckout(MergedId, """{"vfrArrivalGenerators": [{"id": "VFR-BAD", "initialDistance": 30, "maxDistance": 20}]}""");
+        string folder = Path.Combine(Path.GetTempPath(), "yaat-merge-entry-sidecar", Guid.NewGuid().ToString("N"));
+        string sidecar = Path.Combine(Directory.CreateDirectory(folder).FullName, MergedId + ".sidecar.json");
+        File.WriteAllText(sidecar, """{"vfrArrivalGenerators": [{"id": "VFR-BAD", "initialDistance": 30, "maxDistance": 20}]}""");
         try
         {
-            var request = new ScenarioMergeRequest(
-                Zoa,
-                MergedId,
-                new ScenarioMergeTexts(null, merged, merged),
-                new ScenarioMergeCaptions("Merge", "mine", "theirs", "base", "note"),
-                _ => Task.CompletedTask
-            );
+            ScenarioMergeRequest Request(string? localSidecarPath) =>
+                new(
+                    Zoa,
+                    MergedId,
+                    localSidecarPath,
+                    new ScenarioMergeTexts(null, merged, merged),
+                    new ScenarioMergeCaptions("Merge", "mine", "theirs", "base", "note"),
+                    _ => Task.CompletedTask
+                );
             _ = NavigationDatabase.Instance;
             var inputs = new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null, null, null);
 
-            Assert.DoesNotContain(ScenarioMergeViewModel.CheckMerged(request, merged, inputs, null), IsOutOfRangeBand);
-            Assert.Contains(ScenarioMergeViewModel.CheckMerged(request, merged, inputs, checkout), IsOutOfRangeBand);
+            Assert.DoesNotContain(ScenarioMergeViewModel.CheckMerged(Request(null), merged, inputs), IsOutOfRangeBand);
+            Assert.Contains(ScenarioMergeViewModel.CheckMerged(Request(sidecar), merged, inputs), IsOutOfRangeBand);
         }
         finally
         {
-            Directory.Delete(checkout, recursive: true);
+            Directory.Delete(folder, recursive: true);
         }
     }
 
     private static bool IsOutOfRangeBand(ScenarioEditIssue issue) =>
         (issue.Severity == ScenarioEditIssueSeverity.Warning)
         && issue.Message.Contains("Initial distance is beyond max distance", StringComparison.Ordinal);
-
-    // A YAAT source checkout whose ZOA Scenarios folder holds the id's sidecar file, as the sidecar writer resolves it.
-    private static string NewCheckout(string id, string sidecarJson)
-    {
-        string root = Path.Combine(Path.GetTempPath(), "yaat-merge-entry-checkout", Guid.NewGuid().ToString("N"));
-        string scenarios = Path.Combine(root, "src", "Yaat.Sim", "Data", "ARTCCs", Zoa, "Scenarios");
-        Directory.CreateDirectory(scenarios);
-        File.WriteAllText(Path.Combine(root, "yaat.slnx"), "");
-        File.WriteAllText(Path.Combine(scenarios, id + ".json"), sidecarJson);
-        return root;
-    }
 
     // The base and mine with no ATC; theirs adds one ATC row of the given position, so the merge takes it by itself.
     private static ScenarioMergeTexts WithAtc(string positionId)
@@ -542,6 +536,7 @@ public class ScenarioMergeEntryTests
         var request = new ScenarioMergeRequest(
             Zoa,
             S1,
+            null,
             texts,
             new ScenarioMergeCaptions("Merge server changes: Sierra", "working copy", "server version", "base", "note"),
             merged =>
