@@ -12,18 +12,15 @@
 - [ ] YAAT-3089 Search and replace: route-check the flight-plan route, not only the nav path
 - [ ] YAAT-3084 N-number finder: include US territory ZIP centroids (PR, VI, GU, MP, AS)
 
-### M4 Airport editor (16/19 done)
-- [ ] YAAT-2517 YAATEdit M4.5: Live graph validation (sub-issue of YAAT-1989) · release vNext
+### M4 Airport editor (17/19 done)
 - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor (sub-issue of YAAT-1989) · release vNext
 - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON (sub-issue of YAAT-1989) · release vNext
 
 ### No milestone
 - [ ] YAAT-1989 Bring YAATEdit (scenario and airport ground editor) into the YAAT codebase · release vNext
-  - [ ] YAAT-2517 YAATEdit M4.5: Live graph validation · release vNext
   - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor · release vNext
   - [ ] YAAT-2671 Merge feat/yaatedit to main (#1392) · release vNext
   - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON · release vNext
-  - [/] YAAT-2729 Scenario Editor: open and save working copies off the UI thread · release vNext
   - [ ] YAAT-2935 Use the Sim's minimum line vertex count in the Airport Editor's delete rule
   - [ ] YAAT-2938 Map TEC class codes M, P and Q by cruise speed, not engine type
   - [ ] YAAT-2949 Airport Editor: the drawing ghost line lags a wheel zoom until the pointer moves
@@ -34,7 +31,7 @@
   - [ ] YAAT-2965 Route composer: ask before New or another route drops unsaved edits
   - [ ] YAAT-2966 Route composer: let the author select and delete a saved point that no longer resolves
   - [ ] YAAT-2973 Scenario Editor: author the scenario sidecar (active runways, student lowest position) · release vNext
-    - [ ] YAAT-3220 Scenario sidecar part 3: the Scenario Editor sidecar window · release vNext
+    - [ ] YAAT-3220 Scenario sidecar part 3: the Scenario Editor loads and saves the sidecar with the working copy, unseen · release vNext
     - [ ] YAAT-3221 Scenario sidecar part 4: Duplicate and new-id notice, exporter interplay, sidecar-aware ARWY finding · release vNext
   - [ ] YAAT-2984 Scenario merge: let the picker load end when its UI post never runs
   - [ ] YAAT-2988 Spawn planner: a control point dragged to the graph's edge shows a long decimal in its time box
@@ -46,8 +43,6 @@
   - [ ] YAAT-2994 Route composer: a lat/lon token on the equator or prime meridian loses its hemisphere letter on re-read
   - [ ] YAAT-2995 Scenario Editor import: a file repeating a root key fails with an unhandled exception
   - [ ] YAAT-2996 Strip editor: an aircraft the loader drops can still read as an arrival
-  - [ ] YAAT-3001 Test that a merge choice made while Apply runs is refused · release vNext
-  - [ ] YAAT-3005 Scenario backups follow-ups: delete prompt wording, client failure tests, reserved _backups id · release vNext
   - [ ] YAAT-3006 Strip checks: warn when an aircraft's spawn bay will be ignored
   - [ ] YAAT-3007 Reprint after amendment: use StripSpawnDefault's own-bay facility rule
   - [ ] YAAT-3009 Merge window Apply: run the strip checks with the ARTCC config
@@ -63,8 +58,10 @@
   - [ ] YAAT-3244 Taxi probe panel: show a searching state and a search failure
   - [ ] YAAT-3245 Move HttpFileCache and PrecomputeStore onto StoreFiles' atomic write
   - [ ] YAAT-3247 Scenario Editor: re-judge the close question after a reload, reload a stale clean open, record the exported text
-  - [ ] YAAT-3248 Scenario Editor: word the overwrite-the-import question apart from the leave question
-- [ ] YAAT-2788 Scenario Editor: Save over an imported copy asks "before closing it?" · release vNext
+  - [ ] YAAT-3227 Keep VFR waypoints out of navdata IFR routes for every suffix
+  - [ ] YAAT-3235 Check terminal-only RNAV waypoints in the non-RNAV join filter
+  - [ ] YAAT-3233 Make a joined Scenario Editor save write newer edits made during the first save
+  - [ ] YAAT-3234 Show Saving… while a Scenario Editor save waits out another copy's save
 - [ ] YAAT-2961 Scenario Editor: a resync overwrites the Export all result after the close question
 
 ## YAAT Scope (feat/yaat-scope)
@@ -1398,7 +1395,7 @@
 
 ## Server: CRC, ERAM, vEDST and rooms
 
-### 1 Defects (6/32 done)
+### 1 Defects (6/33 done)
 - [ ] YAAT-135 Record in-facility cab positions with SelectionCodeFor when ambiguous
 - [ ] YAAT-1489 Forward the disconnect-coast clears from RoomEngine.DrainStateChangesToRoom like the engine's own drain
 - [ ] YAAT-630 Treat a transponder set to Off as not replying, like Standby
@@ -1424,6 +1421,7 @@
 - [ ] YAAT-2711 Gate yaat-server's dev-auth every-ARTCC answers on the Development environment, as /auth/dev is
 - [ ] YAAT-2857 Guard the per-room STARS line-number store against the tick loop's concurrent writes
 - [ ] YAAT-2930 Skip held STARS line numbers when the counter wraps past 99
+- [ ] YAAT-3258 Check whether parking a ghost datablock lets the airport auto-track re-acquire a departure
 
 ### 2 Refinements and rulings (2/11 done)
 - [ ] YAAT-197 Confirm which vNAS position entities go over UDP before moving any
@@ -1436,7 +1434,7 @@
 - [ ] YAAT-3200 Decide whether a handoff ends a pending pointout
 - [ ] YAAT-3238 Require vEDST's PKCE codeVerifier at /vnas/auth/login once vEDST ships PKCE
 
-### 3 Hygiene and tests (1/12 done)
+### 3 Hygiene and tests (1/13 done)
 - [ ] YAAT-132 Table-drive AircraftChangeTracker.DetectChanges comparisons (yaat-server)
 - [ ] YAAT-1002 Don't fail a prepare-restart on a held backup delete; log the swallowed rollback failure
 - [ ] YAAT-1011 Pin and document the Tower Cab room-attach contract: kick-then-offer, kick-only isForcible, position fallbacks
@@ -1448,6 +1446,7 @@
 - [ ] YAAT-2925 Remove the dead CrcClientState.Stars.InferAirportFromIdentity
 - [ ] YAAT-2927 Snapshot STARS line numbers and the counter atomically
 - [ ] YAAT-3237 End VnasCompatEndpoints.IdPattern in \z so a trailing newline fails the id check
+- [ ] YAAT-3259 Test that amending a dropped departure's airport re-arms the airport auto-track
 
 ### No milestone
 - [ ] YAAT-2048 Apply the STARS consolidation rulings: HD ILL POS with no attended owner, scenario positions attended, force handoff redirects
@@ -1496,10 +1495,11 @@
 
 ## Scenarios, spawning and fleets
 
-### 1 Defects (5/12 done)
+### 1 Defects (5/13 done)
 - [ ] YAAT-1591 Check the generator's fallback callsigns against the callsigns in use
 - [ ] YAAT-184 Pick an operating airline for a typed ADD from airline-fleets data
 - [ ] YAAT-2777 Hold a due runway-start spawn while the runway is occupied
+- [ ] YAAT-3229 Check whether ARWY initialization triggers fire when a scenario loads
 - [ ] YAAT-2940 Retry or re-issue a runway spawn's preset CTO refused because another spawn is on the runway
 - [ ] YAAT-2941 HFROFF with the FAA id fails after HFR with the ICAO id ("not armed")
 - [ ] YAAT-2942 REL with an interval records seconds where the parser reads minutes
@@ -1554,11 +1554,15 @@
 - [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
 - [ ] YAAT-3203 A short callsign after a STARS scratchpad entry is read as scratchpad text
 
-### 2 Refinements and rulings (9/21 done)
+### 2 Refinements and rulings (9/30 done)
 - [ ] YAAT-99 Add the ATPA in-trail line to EuroScope tags; required view-model ctor params
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
+- [ ] YAAT-3228 Read TRACON and center sector polygons from ARTCC sidecars and show the slices over a point in the MVA hover popup · release vNext+1
+  - [ ] YAAT-3230 Sector slices part 1: ZOA sector polygons as an ARTCC sidecar category with a slice lookup · release vNext+1
+  - [ ] YAAT-3231 Sector slices part 2: list the slices in the Ctrl+hover label and highlight the hovered aircraft's slice · release vNext+1
 - [ ] YAAT-105 Show the sim's Zulu clock on the Radar and Ground views, CRC-style
 - [ ] YAAT-340 Quick commands as an Import / Export hub item type
+- [ ] YAAT-3232 Sector slices: show each slice's live owner after consolidation in the hover label
 - [ ] YAAT-371 Datablock flash phase follows process uptime (Environment.TickCount64): add a shared flash clock GuideCapture can pin
 - [ ] YAAT-1253 Offer an optional guided first-use tutorial: views, aliases, macros, favorites, aircraft grid, setup settings
 - [ ] YAAT-563 Show pattern-entry commands on a jet's quick-command strip
@@ -1567,6 +1571,13 @@
 - [ ] YAAT-1368 Offer Resume published speed (RPS) in the speed context menus beside RNS
 - [ ] YAAT-1919 Let the nav-route speed-latency walk read queued AT-fix speed blocks (SPD until E, AT N SPD)
 - [ ] YAAT-2929 Draw the STARS CA-inhibit triangle aliased under realistic scope text
+- [ ] YAAT-3251 Radar hot keys: a per-profile key table with modifiers, and End seeds MIN on STARS · release vNext+1
+- [ ] YAAT-3252 Radar hot keys: ERAM F1-F9 function-key starters and their Shift variants · release vNext+1
+- [ ] YAAT-3253 Radar hot keys: STARS Δ on Shift+backtick (backtick when free), and the Ctrl+Shift+T double use · release vNext+1
+- [ ] YAAT-3254 Radar hot keys: hold keys (STARS F1 beacon readout, ERAM F10 type readout) · release vNext+1
+- [ ] YAAT-3255 Radar hot keys: STARS Ctrl+F1-F11 DCB shortcuts and Ins · release vNext+1
+- [ ] YAAT-3256 Radar hot keys: STARS F2, F6, F9 and F13 · release vNext+1
+- [ ] YAAT-3257 Radar hot keys: ERAM Ctrl+Del, Ctrl+Shift+B/O/D, PgUp/PgDn and preview cursor keys · release vNext+1
 
 ### 3 Hygiene and tests (0/18 done)
 - [ ] YAAT-98 Observe and log a throwing onSubmit in MenuPopups' text-entry popup
@@ -1603,7 +1614,6 @@
 - [ ] YAAT-2762 Verify the student leader-direction sync on the YAAT Scope's STARS and ERAM templates
 - [ ] YAAT-3012 Command suggestions throw before navdata loads: honour CommandInputController.NavDbReady
 - [ ] YAAT-3103 Split CommandInputController.ParseCommandInput and UpdateSuggestions under the function-size limit
-- [ ] YAAT-3161 Plan STARS and ERAM hot keys in the Radar view (End for MIN and the rest of the vNAS command reference) · release vNext
 - [ ] YAAT-3179 Add CRC's .find command (blinking find square) to the Radar View
 - [ ] YAAT-3180 Add CRC ERAM's .fc runway centrelines and clear markers on a facility change
 - [ ] YAAT-3185 Add a favourite control to the Radar View's MAPS list
@@ -1959,18 +1969,6 @@
 - [ ] YAAT-3171 Skip a null parkingAreas element in a sidecar instead of throwing in the loader
 - [ ] YAAT-3246 Ground View: reuse the cached tower-cab image and request it by FAA id
 
-## No project
-
-- [ ] YAAT-3227 Keep VFR waypoints out of navdata IFR routes for every suffix
-- [ ] YAAT-3228 Read TRACON and center sector polygons from ARTCC sidecars and show the slices over a point in the MVA hover popup · release vNext+1
-  - [ ] YAAT-3230 Sector slices part 1: ZOA sector polygons as an ARTCC sidecar category with a slice lookup · release vNext+1
-  - [ ] YAAT-3231 Sector slices part 2: list the slices in the Ctrl+hover label and highlight the hovered aircraft's slice · release vNext+1
-- [ ] YAAT-3229 Check whether ARWY initialization triggers fire when a scenario loads
-- [ ] YAAT-3232 Sector slices: show each slice's live owner after consolidation in the hover label
-- [ ] YAAT-3233 Make a joined Scenario Editor save write newer edits made during the first save
-- [ ] YAAT-3234 Show Saving… while a Scenario Editor save waits out another copy's save
-- [ ] YAAT-3235 Check terminal-only RNAV waypoints in the non-RNAV join filter
-
 ## Design files
 
 - [README.md](README.md) — YAAT-1013
@@ -1994,6 +1992,7 @@
 - [phraseology-implementation.md](phraseology-implementation.md) — YAAT-1759
 - [pilot-phraseology-variants/pilot-calls.md](pilot-phraseology-variants/pilot-calls.md) — YAAT-1094
 - [pilot-phraseology-variants/readbacks.md](pilot-phraseology-variants/readbacks.md) — YAAT-1091, YAAT-1092, YAAT-1093, YAAT-1149
+- [radar-hotkeys.md](radar-hotkeys.md) — YAAT-3251, YAAT-3252, YAAT-3253, YAAT-3254, YAAT-3255, YAAT-3256, YAAT-3257
 - [say-again.md](say-again.md) — Say again
 - [sfo-ground-technique-tests.md](sfo-ground-technique-tests.md) — YAAT-2228
 - [sfo-local-technique-tests.md](sfo-local-technique-tests.md) — YAAT-1306, YAAT-3022, YAAT-3023, YAAT-3024, YAAT-3025, YAAT-3026, YAAT-3027, YAAT-3028, YAAT-3029, YAAT-3030, YAAT-3031, YAAT-3032, YAAT-3033, YAAT-3034, YAAT-3035, YAAT-3036, YAAT-3037, YAAT-3038, YAAT-3039, YAAT-3040, YAAT-3041, YAAT-3042, YAAT-3043, YAAT-3044, YAAT-3045, YAAT-3046, YAAT-3047, YAAT-3048, YAAT-3049, YAAT-3050, YAAT-3051, YAAT-3052, YAAT-3053, YAAT-3054, YAAT-3055, YAAT-3056, YAAT-3057, YAAT-3058, YAAT-3059,
@@ -2004,4 +2003,6 @@
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-1651, YAAT-2038, YAAT-2039, YAAT-2040
 - [yaat-1201-videomap-snap/aviation-standoff.md](yaat-1201-videomap-snap/aviation-standoff.md) — YAAT-1208
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope (feat/yaat-scope)
-- [yaatedit/README.md](yaatedit/README.md) — YAAT-1989, YAAT-2517, YAAT-2520, YAAT-3086, YAATEdit in YAAT
+- [yaatedit/README.md](yaatedit/README.md) — YAAT-1989, YAAT-2520, YAAT-3086, YAATEdit in YAAT
+- [yaatedit/scenario-sidecar-window-invariants.md](yaatedit/scenario-sidecar-window-invariants.md) — YAAT-3220
+- [yaatedit/scenario-sidecar-window-map.md](yaatedit/scenario-sidecar-window-map.md) — YAAT-3220
