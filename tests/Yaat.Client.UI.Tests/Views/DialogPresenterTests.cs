@@ -139,6 +139,105 @@ public class DialogPresenterTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task NormalMode_TopmostOwner_DialogOpensTopmost()
+    {
+        AutomationMode.IsEnabled = false;
+        Window owner = ShowOwner();
+        owner.Topmost = true;
+        var dialog = new Window();
+        try
+        {
+            Task pending = DialogPresenter.ShowModalAsync(dialog, owner);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(dialog.IsVisible);
+            Assert.True(dialog.Topmost);
+
+            dialog.Close();
+            Dispatcher.UIThread.RunJobs();
+            await pending;
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task NormalMode_TopmostOwner_ResultDialogOpensTopmost()
+    {
+        AutomationMode.IsEnabled = false;
+        Window owner = ShowOwner();
+        owner.Topmost = true;
+        var dialog = new Window();
+        try
+        {
+            Task<string?> pending = DialogPresenter.ShowModalAsync<string?>(dialog, owner);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(dialog.IsVisible);
+            Assert.True(dialog.Topmost);
+
+            DialogPresenter.Close(dialog, "KSEA");
+            Dispatcher.UIThread.RunJobs();
+            await pending;
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task NormalMode_OwnerNotTopmost_DialogStaysNotTopmost()
+    {
+        AutomationMode.IsEnabled = false;
+        Window owner = ShowOwner();
+        var dialog = new Window();
+        try
+        {
+            Task pending = DialogPresenter.ShowModalAsync(dialog, owner);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(dialog.IsVisible);
+            Assert.False(dialog.Topmost);
+
+            dialog.Close();
+            Dispatcher.UIThread.RunJobs();
+            await pending;
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AutomationMode_TopmostOwner_DialogNotTopmost()
+    {
+        AutomationMode.IsEnabled = true;
+        Window owner = ShowOwner();
+        owner.Topmost = true;
+        var dialog = new Window();
+        try
+        {
+            Task pending = DialogPresenter.ShowModalAsync(dialog, owner);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(dialog.IsVisible);
+            Assert.False(dialog.Topmost);
+
+            dialog.Close();
+            Dispatcher.UIThread.RunJobs();
+            await pending;
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task AutomationMode_OverlappingDialogs_OwnerReenabledOnlyAfterLastCloses()
     {
         AutomationMode.IsEnabled = true;

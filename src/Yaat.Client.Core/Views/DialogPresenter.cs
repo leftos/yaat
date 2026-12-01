@@ -4,14 +4,14 @@ using Avalonia.Controls;
 namespace Yaat.Client.Views;
 
 /// <summary>
-/// Opens every client dialog. Outside automation mode it is plain <see cref="Window.ShowDialog(Window)"/>.
-/// In automation mode a modal dialog would activate itself and re-activate its owner on close, so the
-/// dialog shows never-activated and non-modal instead, and the owner is locked by hand while any of
-/// its dialogs is open: it is disabled, and the user's request to close it (its title bar) is
-/// cancelled, as with a modal dialog. Code calling <see cref="Window.Close()"/>, application
-/// shutdown and the owner's own owner closing still go through, closing the dialogs with it. A dialog that returns a value closes through
-/// <see cref="Close"/>, because Avalonia hands the value given to <see cref="Window.Close(object?)"/>
-/// only to a <c>ShowDialog</c> caller.
+/// Opens every client dialog. Outside automation mode it is <see cref="Window.ShowDialog(Window)"/>, with the dialog
+/// floated above an owner that is pinned on top. In automation mode a modal dialog would activate itself and
+/// re-activate its owner on close, so the dialog shows never-activated and non-modal instead, and the owner is
+/// locked by hand while any of its dialogs is open: it is disabled, and the user's request to close it (its title
+/// bar) is cancelled, as with a modal dialog. Code calling <see cref="Window.Close()"/>, application shutdown and
+/// the owner's own owner closing still go through, closing the dialogs with it. A dialog that returns a value closes
+/// through <see cref="Close"/>, because Avalonia hands the value given to <see cref="Window.Close(object?)"/> only
+/// to a <c>ShowDialog</c> caller.
 /// </summary>
 public static class DialogPresenter
 {
@@ -24,6 +24,7 @@ public static class DialogPresenter
     {
         if (!AutomationGate.SuppressActivation)
         {
+            FloatOverPinnedOwner(dialog, owner);
             return dialog.ShowDialog(owner);
         }
 
@@ -38,10 +39,25 @@ public static class DialogPresenter
     {
         if (!AutomationGate.SuppressActivation)
         {
+            FloatOverPinnedOwner(dialog, owner);
             return dialog.ShowDialog<T?>(owner);
         }
 
         return ShowModeless<T>(dialog, owner);
+    }
+
+    // A pinned owner sits in the topmost band, so its dialog must too or the owner hides it.
+    private static void FloatOverPinnedOwner(Window dialog, Window owner)
+    {
+        if (AutomationGate.SuppressActivation)
+        {
+            return;
+        }
+
+        if (owner.Topmost)
+        {
+            dialog.Topmost = true;
+        }
     }
 
     /// <summary>
