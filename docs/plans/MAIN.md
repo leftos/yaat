@@ -12,13 +12,15 @@
 - [ ] YAAT-3089 Search and replace: route-check the flight-plan route, not only the nav path
 - [ ] YAAT-3084 N-number finder: include US territory ZIP centroids (PR, VI, GU, MP, AS)
 
-### M4 Airport editor (17/19 done)
+### M4 Airport editor (19/23 done)
 - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor (sub-issue of YAAT-1989) · release vNext
 - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON (sub-issue of YAAT-1989) · release vNext
 
 ### No milestone
 - [ ] YAAT-1989 Bring YAATEdit (scenario and airport ground editor) into the YAAT codebase · release vNext
   - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor · release vNext
+    - [ ] YAAT-3272 Airport Editor fillets: remove, resize, force and pin a corner's fillet, with undo · release vNext
+    - [/] YAAT-3273 Airport Editor fillets: write corner overrides into the airport sidecar, and document the tools · release vNext
   - [ ] YAAT-2671 Merge feat/yaatedit to main (#1392) · release vNext
   - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON · release vNext
   - [ ] YAAT-2935 Use the Sim's minimum line vertex count in the Airport Editor's delete rule
@@ -32,7 +34,13 @@
   - [ ] YAAT-2966 Route composer: let the author select and delete a saved point that no longer resolves
   - [ ] YAAT-2973 Scenario Editor: author the scenario sidecar (active runways, student lowest position) · release vNext
     - [ ] YAAT-3220 Scenario sidecar part 3: the Scenario Editor loads and saves the sidecar with the working copy, unseen · release vNext
-    - [ ] YAAT-3221 Scenario sidecar part 4: Duplicate and new-id notice, exporter interplay, sidecar-aware ARWY finding · release vNext
+      - [ ] YAAT-3260 Scenario Editor: share a scenario with its sidecar as a two-file zip that loads back as a local scenario · release vNext
+      - [ ] YAAT-3265 Scenario Editor: ask Overwrite, Reload from disk or Cancel when a file changed on disk since it was opened · release vNext
+      - [ ] YAAT-3266 Scenario sidecar: Test in Room and Duplicate carry the editor's merged parts (client and yaat-server) · release vNext
+      - [ ] YAAT-3267 Scenario Editor: full export, the RPO sheet and the merge's Apply checks read the merged scenario · release vNext
+      - [ ] YAAT-3268 Scenario Editor: edit active runways and the student's lowest position as editor fields · release vNext
+      - [ ] YAAT-3269 Scenario Editor sidecar: checkout setting wording, unreadable-sidecar status line and docs · release vNext
+    - [ ] YAAT-3276 Test that a held-back aircraftGeneratorsEnabled entry is dropped once the scenario gains that generator
   - [ ] YAAT-2984 Scenario merge: let the picker load end when its UI post never runs
   - [ ] YAAT-2988 Spawn planner: a control point dragged to the graph's edge shows a long decimal in its time box
   - [ ] YAAT-2989 Scenario browser: the notices heading calls an import's informational notes problems
@@ -62,6 +70,7 @@
   - [ ] YAAT-3235 Check terminal-only RNAV waypoints in the non-RNAV join filter
   - [ ] YAAT-3233 Make a joined Scenario Editor save write newer edits made during the first save
   - [ ] YAAT-3234 Show Saving… while a Scenario Editor save waits out another copy's save
+  - [ ] YAAT-3275 Rewrite airport-editor-detail.md for the in-client Airport Editor (it still describes the standalone Yaat.AirportEditor app)
 - [ ] YAAT-2961 Scenario Editor: a resync overwrites the Export all result after the close question
 
 ## YAAT Scope (feat/yaat-scope)
@@ -2003,6 +2012,7 @@
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-1651, YAAT-2038, YAAT-2039, YAAT-2040
 - [yaat-1201-videomap-snap/aviation-standoff.md](yaat-1201-videomap-snap/aviation-standoff.md) — YAAT-1208
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope (feat/yaat-scope)
-- [yaatedit/README.md](yaatedit/README.md) — YAAT-1989, YAAT-2520, YAAT-3086, YAATEdit in YAAT
-- [yaatedit/scenario-sidecar-window-invariants.md](yaatedit/scenario-sidecar-window-invariants.md) — YAAT-3220
-- [yaatedit/scenario-sidecar-window-map.md](yaatedit/scenario-sidecar-window-map.md) — YAAT-3220
+- [yaatedit/README.md](yaatedit/README.md) — YAAT-1989, YAAT-2520, YAAT-3086, YAAT-3272, YAAT-3273, YAATEdit in YAAT
+- [yaatedit/airport-editor-detail.md](yaatedit/airport-editor-detail.md) — YAAT-3275
+- [yaatedit/scenario-sidecar-window-invariants.md](yaatedit/scenario-sidecar-window-invariants.md) — YAAT-3220, YAAT-3260, YAAT-3265, YAAT-3266, YAAT-3267, YAAT-3268, YAAT-3269
+- [yaatedit/scenario-sidecar-window-map.md](yaatedit/scenario-sidecar-window-map.md) — YAAT-3220, YAAT-3265, YAAT-3266, YAAT-3267, YAAT-3268, YAAT-3269
