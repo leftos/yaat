@@ -359,6 +359,11 @@ public sealed class ScenarioMergeApplyTests : IDisposable
         Assert.False(vm.NextClashCommand.CanExecute(null));
         Assert.False(vm.PreviousClashCommand.CanExecute(null));
         Assert.Null(vm.EditAircraft(itemKey, services));
+        var before = vm.Choices.ToDictionary(c => c.Key, c => c.Value.Kind);
+        MergeChoice other =
+            (vm.Choices.GetValueOrDefault(row.Path)?.Kind == MergeChoiceKind.KeepTheirs) ? MergeChoice.KeepMine : MergeChoice.KeepTheirs;
+        vm.Choose(row, other);
+        Assert.Equal(before, vm.Choices.ToDictionary(c => c.Key, c => c.Value.Kind));
 
         release.SetException(new InvalidOperationException("The checks broke."));
         Assert.Null(await apply);
