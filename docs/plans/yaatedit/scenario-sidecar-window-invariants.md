@@ -9,7 +9,7 @@ Design record for YAAT-3220, from the invariant pass over feat/yaatedit after th
 
 ## Actors
 
-The editor session in memory; its one save path (`TrySaveAsync`, writes off the UI thread); the sidecar window's Write; imports, merges and compares writing the copy in-process (`ReplacingAsync`); Test in Room (reads the saved copy, the server merges its own sidecar); Duplicate / fresh copy / import with a new id / delete (a new id gets no sidecar); writers outside the process (a second YAAT, a text editor, git); satellite windows editing the session; the merge editor's own session.
+The editor session in memory; its one save path (`TrySaveAsync`, writes off the UI thread), which writes both files; imports, merges and compares writing the copy in-process (`ReplacingAsync`); Test in Room (carries the editor's sidecar, which the server uses over its bundled one); Duplicate / fresh copy / import with a new id (each copies the source's sidecar to the new id) / delete; writers outside the process (a second YAAT, a text editor, git); satellite windows editing the session; the merge editor's own session.
 
 ## What "changed on disk from under YAAT" means
 
@@ -21,7 +21,7 @@ Per file the session keeps a stamp: the store's `ComputeVersion` hash of the dec
 - I2 The merged view is the same at every step of the move (the sidecar wins per kind and carries every kind).
 - I3 A YAAT-only kind belongs to the sidecar when the sidecar file holds its key; editing it writes the sidecar. The window's Write puts all five scenario keys in the sidecar, empty where empty.
 - I4 Parts the merge cannot address (no id, or a repeated id) stay in the copy.
-- I5 Stamps kept as above. I6 The check happens inside the write call (store under its lock before the backup; writer after it reads the file). I7 One question per cause (the on-disk question and the overwrite-an-import question never fire for the same change). I8 Every refusal is decided before the first byte is written. I9 One writer at a time (the save path). I10 The window opens over a clean copy and re-asks at Write if the edit count or session changed.
+- I5 Stamps kept as above. I6 The check happens inside the write call (store under its lock before the backup; writer after it reads the file). I7 One question per cause (the on-disk question and the overwrite-an-import question never fire for the same change). I8 Every refusal is decided before the first byte is written. I9 One writer at a time (the save path). I10 A save snapshots the merged text, both stamps and the target when it starts, and writes only that snapshot.
 - I11 The sidecar is resolved once at open from the checkout setting and the JSON's `artccId` and `id`; if the store's folder or id differs from the JSON's, sidecar writing is off.
 - I12 Readers that stand for what the editor shows read the copy merged: Test in Room, full export, Duplicate, the RPO sheet, the merge's Apply checks. Merges and compares keep working on plain copies.
 - I13 Test in Room runs what the editor shows (a yaat-server change: the load carries the editor's sidecar).
