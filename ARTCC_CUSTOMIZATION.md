@@ -256,6 +256,8 @@ These are edited in vNAS data admin and take effect without a YAAT release (with
 
 YAAT also supports two scenario generator types that vNAS scenarios do not have, `vfrArrivalGenerators` and `overflightGenerators`. They are YAAT extensions, set in YAAT's own generator editor, not in the vNAS scenario format.
 
+These, with an aircraft's taxi time and RPO note, the live-session settings and the IFR generators' on/off switches, live in a scenario sidecar, `src/Yaat.Sim/Data/ARTCCs/{ARTCC}/Scenarios/{scenario id}.json`, which the server merges into the scenario at load. You do not write it by hand: in a YAAT source checkout, the Scenario Editor opens each scenario merged with its sidecar and splits them again on Save, writing these settings to the sidecar. Set the checkout under Settings › Ground › Sidecar checkout folder, then open a pull request with the changed file.
+
 YAAT reads these fields but does nothing with them, so changing them has no effect: STARS `configurationPlans`, `terminalSectors`, `impliedCompoundCommands`, `rnavPatterns`, `rpcs`, `recatEnabled`, `ssaAirports`, `ldbBeaconCodesInhibited`, `pdbGroundSpeedInhibited`, `displayRequestedAltInFdb`, `useVfrPositionSymbol`; ASDE-X `defaultRotation`, `defaultZoomRange`, `runwayConfigurations[].holdShortRunwayPairs`; `defaultPositionId`; flight strips `displayBarcodes` and `lockSeparators`.
 
 This list comes from a search for readers of each field name, so a field read indirectly would not appear.

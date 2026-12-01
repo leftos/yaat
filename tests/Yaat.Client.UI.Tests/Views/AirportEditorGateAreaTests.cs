@@ -48,6 +48,9 @@ public sealed class AirportEditorGateAreaTests : IDisposable
 
     private readonly string _checkout = Path.Combine(Path.GetTempPath(), "yaat-gate-checkout-" + Guid.NewGuid().ToString("N"));
 
+    // The preferences file is shared by the test process: the checkout these tests set is put back.
+    private readonly string? _savedCheckout = new UserPreferences().SidecarCheckoutFolder;
+
     private readonly string _otherCheckout = Path.Combine(Path.GetTempPath(), "yaat-gate-checkout-" + Guid.NewGuid().ToString("N"));
 
     private string Airports => Path.Combine(_checkout, "src", "Yaat.Sim", "Data", "ARTCCs", "ZOA", "Airports");
@@ -56,6 +59,7 @@ public sealed class AirportEditorGateAreaTests : IDisposable
 
     public void Dispose()
     {
+        new UserPreferences().SetSidecarCheckoutFolder(_savedCheckout);
         foreach (string checkout in new[] { _checkout, _otherCheckout })
         {
             if (Directory.Exists(checkout))

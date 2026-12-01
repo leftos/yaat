@@ -188,7 +188,7 @@ public sealed partial class LocalScenarioStore
         int kept = BackupsKept();
         lock (_gate)
         {
-            BackUpWorkingCopy(dir, id, kept);
+            BackUpWorkingCopy(dir, id, kept, force: false);
             bool deleted = DeleteIfPresent(LocalPath(dir, id));
             deleted |= DeleteIfPresent(SidecarPath(dir, id));
             deleted |= DeleteIfPresent(BasePath(dir, id));
@@ -319,7 +319,7 @@ public sealed partial class LocalScenarioStore
         {
             if (StoredId(dir, LocalFolder, fileId) is { } copyId)
             {
-                BackUpWorkingCopy(dir, copyId, kept);
+                BackUpWorkingCopy(dir, copyId, kept, force: false);
                 StoreFiles.WriteAtomically(LocalPath(dir, copyId), TextWithId(scenario, text.Text, fileId, copyId));
                 if (!File.Exists(SidecarPath(dir, copyId)))
                 {

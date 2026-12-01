@@ -16,6 +16,7 @@ public static class ScenarioSidecarMerge
     internal const string OverflightGeneratorsKey = "overflightGenerators";
     internal const string LiveSessionKey = "liveSession";
     internal const string AircraftGeneratorsKey = "aircraftGenerators";
+    internal const string AircraftGeneratorsEnabledKey = "aircraftGeneratorsEnabled";
     internal const string AircraftKey = "aircraft";
     internal const string IdKey = "id";
     internal const string EnabledKey = "enabled";
@@ -101,7 +102,10 @@ public static class ScenarioSidecarMerge
             }
             else
             {
-                Warn(warnings, $"{source}aircraftGeneratorsEnabled names generator '{id}', which the scenario does not have; skipped");
+                Warn(
+                    warnings,
+                    $"{source}{AircraftGeneratorsEnabledKey} names generator '{id}', which the scenario does not have; kept in the sidecar"
+                );
             }
         }
     }
@@ -123,7 +127,7 @@ public static class ScenarioSidecarMerge
         {
             if (!aircraft.TryGetValue(id, out JsonObject? one))
             {
-                Warn(warnings, $"{source}aircraft '{id}' is not an aircraft of the scenario; skipped");
+                Warn(warnings, $"{source}aircraft '{id}' is not an aircraft of the scenario; kept in the sidecar");
                 continue;
             }
 

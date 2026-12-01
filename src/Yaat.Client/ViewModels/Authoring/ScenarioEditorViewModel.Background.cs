@@ -22,6 +22,10 @@ public sealed partial class ScenarioEditorViewModel
 
     private SaveInFlight? _saving;
 
+    // The session a Discard is reloading over, until the reload applies: no save of it starts meanwhile, so the edits
+    // discarded are never written.
+    private ScenarioEditSession? _discarding;
+
     // The overwrite-the-import question up for a session and the replace count it was asked at; null when none is. The
     // saves of that session held at that count wait for its answer instead of asking again.
     private (ScenarioEditSession Session, int Replaces, Task<UnsavedChangesChoice> Answer)? _overwriteQuestion;
@@ -42,9 +46,14 @@ public sealed partial class ScenarioEditorViewModel
     /// <summary>Gets a value indicating whether the open copy's save is being written; Save is disabled until it ends.</summary>
     public bool IsSaving => (_saving is { } saving) && ReferenceEquals(saving.Session, Session);
 
-    /// <summary>Gets or sets the open's pool step: reads and parses a working copy. Tests wrap it to hold it.</summary>
-    internal Func<LocalScenarioStore, string, string, ScenarioEditSession> ReadSession { get; set; } =
-        static (store, artccId, id) => new ScenarioEditSession(store, artccId, id);
+    /// <summary>
+    /// Gets or sets the open's pool step: reads a working copy merged with its scenario sidecar (from
+    /// <see cref="SidecarCheckoutFolder"/>) and parses it. Reload runs it too. Tests wrap it to hold it.
+    /// </summary>
+    internal Func<LocalScenarioStore, string, string, ScenarioEditSession> ReadSession { get; set; }
+
+    /// <summary>Gets or sets the YAAT source checkout an open reads the scenario sidecar from; the preference by default.</summary>
+    internal Func<string?> SidecarCheckoutFolder { get; set; }
 
     /// <summary>Gets or sets the save's pool step: writes a ticket. Tests wrap it to hold it or fail it.</summary>
     internal Action<ScenarioEditSession, ScenarioSaveTicket> WriteSession { get; set; } = static (session, ticket) => session.WriteSave(ticket);
@@ -123,12 +132,17 @@ public sealed partial class ScenarioEditorViewModel
         int confirmed = -1;
         while (true)
         {
+            if (ReferenceEquals(_discarding, session))
+            {
+                return false;
+            }
+
             if (await WaitTurnAsync(session) is { } joined)
             {
                 return joined;
             }
 
-            if (!ReferenceEquals(Session, session))
+            if (!ReferenceEquals(Session, session) || ReferenceEquals(_discarding, session))
             {
                 return false;
             }
@@ -181,7 +195,7 @@ public sealed partial class ScenarioEditorViewModel
 
         if (choice == UnsavedChangesChoice.Discard)
         {
-            Reload(session.ArtccId, session.ScenarioId);
+            await ReloadAsync(session.ArtccId, session.ScenarioId);
         }
 
         return choice == UnsavedChangesChoice.Save;
@@ -346,7 +360,12 @@ public sealed partial class ScenarioEditorViewModel
 
         if (failure is not null)
         {
-            return FailSave(session, failure);
+            return FailSave(session, ticket, failure);
+        }
+
+        if (ticket.Result is { Outcome: not ScenarioSaveOutcome.Saved } refused)
+        {
+            return RefuseSave(session, ticket, refused);
         }
 
         if (saving.Replaces == _replaces)
@@ -357,16 +376,37 @@ public sealed partial class ScenarioEditorViewModel
                 _replacedUnder = null;
             }
         }
+        else
+        {
+            session.RecordSidecarWrite(ticket);
+        }
 
         SaveMessage = ReferenceEquals(_replacedUnder, session) ? ReplacedByImportText : null;
         NotifyState();
         return true;
     }
 
-    // A write failure keeps the session dirty with "Couldn't save: …"; any other failure clears "Saving…" and is rethrown
-    // unlogged, as before the save left the UI thread, for whoever runs the save to report.
-    private bool FailSave(ScenarioEditSession session, Exception failure)
+    // A write refused for a file changed on disk, or a sidecar that could not be written: the session stays dirty with the
+    // reason, keeping the sidecar's stamp when the sidecar was written before the copy's check refused.
+    private bool RefuseSave(ScenarioEditSession session, ScenarioSaveTicket ticket, ScenarioSaveResult refused)
     {
+        session.RecordSidecarWrite(ticket);
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation("Scenario editor: the save of {Id} was refused: {Reason}", session.ScenarioId, refused.Reason);
+        }
+
+        SaveMessage = refused.Reason;
+        NotifyState();
+        return false;
+    }
+
+    // A write failure keeps the session dirty with "Couldn't save: …"; any other failure clears "Saving…" and is rethrown
+    // unlogged, as before the save left the UI thread, for whoever runs the save to report. A sidecar written before the
+    // copy's write failed keeps its new stamp, so the next Save finishes the move.
+    private bool FailSave(ScenarioEditSession session, ScenarioSaveTicket ticket, Exception failure)
+    {
+        session.RecordSidecarWrite(ticket);
         if (failure is not (IOException or UnauthorizedAccessException))
         {
             SaveMessage = ReferenceEquals(_replacedUnder, session) ? ReplacedByImportText : null;

@@ -1,0 +1,426 @@
+using System.Text.Json.Nodes;
+using Xunit;
+using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
+
+namespace Yaat.Sim.Tests.Authoring;
+
+/// <summary>
+/// <see cref="ScenarioEditSession.Open"/> with a YAAT source checkout: the session holds the working copy merged with its
+/// scenario sidecar, and a save writes the YAAT-only parts to the sidecar and the rest to the copy, refusing before any
+/// byte when either file changed on disk since it was read.
+/// </summary>
+public sealed class ScenarioEditSessionSidecarTests : IDisposable
+{
+    private const string Zoa = "ZOA";
+    private const string Id = "S1";
+
+    private const string Plain = """
+        {
+          "id": "S1", "name": "Sidecar session", "artccId": "ZOA",
+          "aircraft": [{"id": "A1", "aircraftId": "N1"}], "aircraftGenerators": [{"id": "ifr-1", "runway": "28R"}]
+        }
+        """;
+
+    private const string WithParts = """
+        {
+          "id": "S1", "name": "Sidecar session", "artccId": "ZOA", "liveSession": true,
+          "aircraft": [{"id": "A1", "aircraftId": "N1", "yaatTaxiSeconds": 30, "yaatRpoNote": "Late call"}],
+          "aircraftGenerators": [{"id": "ifr-1", "runway": "28R", "enabled": false}],
+          "vfrArrivalGenerators": [{"id": "vfr-1"}],
+          "overflightGenerators": [{"id": "ovf-1"}]
+        }
+        """;
+
+    private const string SidecarParts = """
+        {
+          "vfrArrivalGenerators": [{"id": "vfr-side"}],
+          "liveSession": true,
+          "aircraftGeneratorsEnabled": {"ifr-1": false},
+          "aircraft": {"A1": {"yaatTaxiSeconds": 90}}
+        }
+        """;
+
+    private const string RoomOnly =
+        "{\n  \"activeRunways\": {\n    \"OAK\": [\n      \"28R\"\n    ]\n  },\n  \"studentLowestPosition\": \"TWR\"\n}\n";
+
+    private static readonly string[] ScenarioKeys =
+    [
+        "liveSession",
+        "vfrArrivalGenerators",
+        "overflightGenerators",
+        "aircraftGeneratorsEnabled",
+        "aircraft",
+    ];
+
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-edit-session-sidecar-" + Guid.NewGuid().ToString("N"));
+
+    public ScenarioEditSessionSidecarTests()
+    {
+        Directory.CreateDirectory(Checkout);
+        File.WriteAllText(Path.Combine(Checkout, "yaat.slnx"), "<Solution />");
+        Directory.CreateDirectory(Path.Combine(Checkout, "src", "Yaat.Sim", "Data", "ARTCCs", Zoa));
+    }
+
+    private string Checkout => Path.Combine(_root, "checkout");
+
+    private string StoreRoot => Path.Combine(_root, "store");
+
+    private string SidecarPath => Path.Combine(Checkout, "src", "Yaat.Sim", "Data", "ARTCCs", Zoa, "Scenarios", Id + ".json");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+    }
+
+    private LocalScenarioStore NewStore(string copyText, int kept = 3)
+    {
+        var store = new LocalScenarioStore(StoreRoot, TimeProvider.System, () => kept);
+        store.CreateLocalScenario(Zoa, copyText, Id);
+        return store;
+    }
+
+    private void WriteSidecar(string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SidecarPath)!);
+        File.WriteAllText(SidecarPath, text);
+    }
+
+    private static JsonObject Parse(string text) => JsonNode.Parse(text)!.AsObject();
+
+    private static JsonObject CopyJson(LocalScenarioStore store) => Parse(store.ReadWorkingCopyText(Zoa, Id));
+
+    private int BackupCount() =>
+        Directory.Exists(Path.Combine(StoreRoot, "_backups"))
+            ? Directory.EnumerateFiles(Path.Combine(StoreRoot, "_backups"), "*.json", SearchOption.AllDirectories).Count()
+            : 0;
+
+    [Fact]
+    public void Open_MergesTheSidecarIntoTheDocument()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar(SidecarParts);
+
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+
+        Assert.Equal(ScenarioSidecarOff.None, session.SidecarOff);
+        Assert.Null(session.SidecarNote);
+        Assert.Equal("vfr-side", Assert.Single(session.Document.Scenario.VfrArrivalGenerators).Id);
+        Assert.True(session.Document.Scenario.LiveSession);
+        JsonObject doc = Parse(session.Document.Write());
+        Assert.False(doc["aircraftGenerators"]![0]!["enabled"]!.GetValue<bool>());
+        Assert.Equal(90, doc["aircraft"]![0]!["yaatTaxiSeconds"]!.GetValue<int>());
+        Assert.False(session.IsDirty);
+    }
+
+    [Fact]
+    public void Save_MovesEveryYaatOnlyPartToTheSidecar()
+    {
+        LocalScenarioStore store = NewStore(WithParts);
+        WriteSidecar(RoomOnly);
+        JsonObject before = Parse(RoomOnly);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+
+        ScenarioSaveResult result = session.Save();
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, result.Outcome);
+        Assert.False(session.IsDirty);
+        JsonObject copy = CopyJson(store);
+        Assert.Equal("Renamed", copy["name"]!.GetValue<string>());
+        Assert.All(ScenarioKeys.Where(k => k != "aircraft"), key => Assert.False(copy.ContainsKey(key), key));
+        Assert.False(copy["aircraftGenerators"]![0]!.AsObject().ContainsKey("enabled"));
+        Assert.False(copy["aircraft"]![0]!.AsObject().ContainsKey("yaatTaxiSeconds"));
+        Assert.False(copy["aircraft"]![0]!.AsObject().ContainsKey("yaatRpoNote"));
+        JsonObject sidecar = Parse(File.ReadAllText(SidecarPath));
+        Assert.All(ScenarioKeys, key => Assert.True(sidecar.ContainsKey(key), key));
+        Assert.Equal("Late call", sidecar["aircraft"]!["A1"]!["yaatRpoNote"]!.GetValue<string>());
+        Assert.Equal(before["activeRunways"]!.ToJsonString(), sidecar["activeRunways"]!.ToJsonString());
+        Assert.Equal(before["studentLowestPosition"]!.ToJsonString(), sidecar["studentLowestPosition"]!.ToJsonString());
+        Assert.StartsWith(
+            RoomOnly[..RoomOnly.IndexOf("  \"studentLowestPosition\"", StringComparison.Ordinal)],
+            File.ReadAllText(SidecarPath),
+            StringComparison.Ordinal
+        );
+
+        var reopened = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        JsonObject merged = Parse(reopened.Document.Write());
+        Assert.Equal("Renamed", reopened.Document.Scenario.Name);
+        Assert.True(reopened.Document.Scenario.LiveSession);
+        Assert.Equal("vfr-1", Assert.Single(reopened.Document.Scenario.VfrArrivalGenerators).Id);
+        Assert.Equal("ovf-1", Assert.Single(reopened.Document.Scenario.OverflightGenerators).Id);
+        Assert.False(merged["aircraftGenerators"]![0]!["enabled"]!.GetValue<bool>());
+        Assert.Equal(30, merged["aircraft"]![0]!["yaatTaxiSeconds"]!.GetValue<int>());
+        Assert.Equal("Late call", merged["aircraft"]![0]!["yaatRpoNote"]!.GetValue<string>());
+        Assert.False(reopened.IsDirty);
+    }
+
+    [Fact]
+    public void Save_EditOfAMovedPart_WritesTheSidecar()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar(SidecarParts);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Live session off", s => s.LiveSession = false);
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        Assert.False(Parse(File.ReadAllText(SidecarPath))["liveSession"]!.GetValue<bool>());
+        Assert.False(CopyJson(store).ContainsKey("liveSession"));
+        Assert.False(ScenarioEditSession.Open(store, Zoa, Id, Checkout).Document.Scenario.LiveSession);
+        Assert.False(session.IsDirty);
+    }
+
+    [Fact]
+    public void Save_NoYaatOnlyParts_WritesNoSidecar()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        Assert.False(File.Exists(SidecarPath));
+        Assert.Equal("Renamed", CopyJson(store)["name"]!.GetValue<string>());
+        Assert.False(session.IsDirty);
+    }
+
+    [Fact]
+    public void Save_SidecarChangedOnDisk_RefusesBeforeAnyByte()
+    {
+        LocalScenarioStore store = NewStore(WithParts);
+        WriteSidecar(RoomOnly);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+        WriteSidecar(RoomOnly.Replace("TWR", "GND", StringComparison.Ordinal));
+        byte[] copyBefore = File.ReadAllBytes(store.GetWorkingCopyPath(Zoa, Id));
+        byte[] sidecarBefore = File.ReadAllBytes(SidecarPath);
+
+        ScenarioSaveResult result = session.Save();
+
+        Assert.Equal(ScenarioSaveOutcome.ChangedOnDisk, result.Outcome);
+        Assert.Equal(ScenarioSaveFile.Sidecar, result.ChangedFile);
+        Assert.Equal(SidecarPath, result.ChangedPath);
+        Assert.Equal($"{SidecarPath} changed on disk since it was opened; nothing was saved", result.Reason);
+        Assert.Equal(copyBefore, File.ReadAllBytes(store.GetWorkingCopyPath(Zoa, Id)));
+        Assert.Equal(sidecarBefore, File.ReadAllBytes(SidecarPath));
+        Assert.True(session.IsDirty);
+    }
+
+    [Fact]
+    public void Save_CopyChangedOnDisk_RefusesBeforeAnyByte()
+    {
+        LocalScenarioStore store = NewStore(WithParts);
+        WriteSidecar(RoomOnly);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+        string copyPath = store.GetWorkingCopyPath(Zoa, Id);
+        File.WriteAllText(copyPath, WithParts.Replace("Sidecar session", "Changed elsewhere", StringComparison.Ordinal));
+        byte[] copyBefore = File.ReadAllBytes(copyPath);
+        byte[] sidecarBefore = File.ReadAllBytes(SidecarPath);
+
+        ScenarioSaveResult result = session.Save();
+
+        Assert.Equal(ScenarioSaveOutcome.ChangedOnDisk, result.Outcome);
+        Assert.Equal(ScenarioSaveFile.WorkingCopy, result.ChangedFile);
+        Assert.Equal(copyPath, result.ChangedPath);
+        Assert.Equal(copyBefore, File.ReadAllBytes(copyPath));
+        Assert.Equal(sidecarBefore, File.ReadAllBytes(SidecarPath));
+        Assert.True(session.IsDirty);
+    }
+
+    [Fact]
+    public void Save_SidecarWrittenThenCopyFails_RefreshesSidecarStampAndStaysDirty()
+    {
+        LocalScenarioStore store = NewStore(WithParts);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+        string blocker = Path.Combine(StoreRoot, "_backups", Zoa, Id);
+        Directory.CreateDirectory(Path.GetDirectoryName(blocker)!);
+        File.WriteAllText(blocker, "a file where the backup folder goes");
+
+        Exception? failure = Record.Exception(() => session.Save());
+        File.Delete(blocker);
+
+        Assert.True(failure is IOException or UnauthorizedAccessException, failure?.ToString());
+        Assert.True(File.Exists(SidecarPath));
+        Assert.True(session.IsDirty);
+        Assert.True(CopyJson(store)["liveSession"]!.GetValue<bool>());
+
+        ScenarioSaveResult again = session.Save();
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, again.Outcome);
+        Assert.False(session.IsDirty);
+        Assert.False(CopyJson(store).ContainsKey("liveSession"));
+    }
+
+    [Fact]
+    public void Save_MoveWithBackupsZero_TakesOneBackup()
+    {
+        LocalScenarioStore store = NewStore(WithParts, kept: 0);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+        Assert.Equal(1, BackupCount());
+
+        _ = session.Edit("Rename", s => s.Name = "Renamed again");
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+        Assert.Equal(1, BackupCount());
+    }
+
+    [Fact]
+    public void SidecarWritingOff_NoCheckout()
+    {
+        LocalScenarioStore store = NewStore(WithParts);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, null);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        Assert.Equal(ScenarioSidecarOff.NoCheckout, session.SidecarOff);
+        Assert.Contains("no YAAT source checkout", session.SidecarNote, StringComparison.Ordinal);
+        Assert.True(CopyJson(store)["liveSession"]!.GetValue<bool>());
+        Assert.False(File.Exists(SidecarPath));
+    }
+
+    [Fact]
+    public void SidecarWritingOff_UnreadableSidecar()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar("{ not json");
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Live session on", s => s.LiveSession = true);
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        Assert.Equal(ScenarioSidecarOff.UnreadableSidecar, session.SidecarOff);
+        Assert.Contains(SidecarPath, session.SidecarNote, StringComparison.Ordinal);
+        Assert.True(CopyJson(store)["liveSession"]!.GetValue<bool>());
+        Assert.Equal("{ not json", File.ReadAllText(SidecarPath));
+    }
+
+    [Fact]
+    public void SidecarWritingOff_IdMismatch()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        File.WriteAllText(store.GetWorkingCopyPath(Zoa, Id), WithParts.Replace("\"S1\"", "\"S9\"", StringComparison.Ordinal));
+        WriteSidecar(SidecarParts);
+        string otherSidecar = Path.Combine(Path.GetDirectoryName(SidecarPath)!, "S9.json");
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        Assert.Equal(ScenarioSidecarOff.IdMismatch, session.SidecarOff);
+        Assert.Contains("S9", session.SidecarNote, StringComparison.Ordinal);
+        Assert.Equal("vfr-1", Assert.Single(session.Document.Scenario.VfrArrivalGenerators).Id);
+        Assert.True(CopyJson(store)["liveSession"]!.GetValue<bool>());
+        Assert.Equal(SidecarParts, File.ReadAllText(SidecarPath));
+        Assert.False(File.Exists(otherSidecar));
+    }
+
+    [Fact]
+    public void Save_MoveWritesTheCopyIndented()
+    {
+        LocalScenarioStore store = NewStore(WithParts);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        string copy = store.ReadWorkingCopyText(Zoa, Id);
+        Assert.Equal(JsonNode.Parse(copy)!.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }), copy);
+        Assert.Contains("\n  \"name\"", copy.Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Save_SecondSidecarOnlyEdit_LeavesTheCopyBytes()
+    {
+        LocalScenarioStore store = NewStore(WithParts);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+        byte[] copyBefore = File.ReadAllBytes(store.GetWorkingCopyPath(Zoa, Id));
+
+        _ = session.Edit("Live session off", s => s.LiveSession = false);
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        Assert.Equal(copyBefore, File.ReadAllBytes(store.GetWorkingCopyPath(Zoa, Id)));
+        Assert.False(Parse(File.ReadAllText(SidecarPath))["liveSession"]!.GetValue<bool>());
+        Assert.False(session.IsDirty);
+    }
+
+    [Fact]
+    public void SidecarWritingOff_CaseVariantOwnedKey()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        const string Variant = """{"LiveSession": true}""";
+        WriteSidecar(Variant);
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        Assert.Equal(ScenarioSidecarOff.UnreadableSidecar, session.SidecarOff);
+        Assert.Contains("spells LiveSession", session.SidecarNote, StringComparison.Ordinal);
+        Assert.False(session.Document.Scenario.LiveSession);
+        Assert.Equal("Renamed", CopyJson(store)["name"]!.GetValue<string>());
+        Assert.Equal(Variant, File.ReadAllText(SidecarPath));
+    }
+
+    [Fact]
+    public void Save_KeepsUnmatchedSidecarEntries_DropsADeletedAircraft()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar(
+            """
+            {
+              "aircraftGeneratorsEnabled": {"ifr-1": false, "ghost-gen": true},
+              "aircraft": {"A1": {"yaatTaxiSeconds": 90}, "GHOST": {"yaatTaxiSeconds": 5}}
+            }
+            """
+        );
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Delete A1", s => s.Aircraft.RemoveAll(a => a.Id == "A1"));
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        JsonObject sidecar = Parse(File.ReadAllText(SidecarPath));
+        JsonObject aircraft = sidecar["aircraft"]!.AsObject();
+        Assert.False(aircraft.ContainsKey("A1"));
+        Assert.Equal(5, aircraft["GHOST"]!["yaatTaxiSeconds"]!.GetValue<int>());
+        Assert.True(sidecar["aircraftGeneratorsEnabled"]!["ghost-gen"]!.GetValue<bool>());
+        Assert.False(sidecar["aircraftGeneratorsEnabled"]!["ifr-1"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void Save_UnmatchedIdTheDocumentNowHas_IsNotWrittenBack()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar("""{"aircraft": {"A1": {"yaatTaxiSeconds": 90}, "GHOST": {"yaatTaxiSeconds": 5}}}""");
+        var session = ScenarioEditSession.Open(store, Zoa, Id, Checkout);
+        _ = session.Edit("Add GHOST", s => s.Aircraft.Add(new Yaat.Sim.Scenarios.ScenarioAircraft { Id = "GHOST", AircraftId = "N2" }));
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        JsonObject aircraft = Parse(File.ReadAllText(SidecarPath))["aircraft"]!.AsObject();
+        Assert.False(aircraft.ContainsKey("GHOST"));
+        Assert.Equal(90, aircraft["A1"]!["yaatTaxiSeconds"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void SidecarWritingOff_ResolveFailure_ShowsItsOwnReason()
+    {
+        const string Json = """{"id": "S1", "name": "Odd ARTCC", "artccId": "Z/A"}""";
+
+        ScenarioMergedCopy read = ScenarioSidecarFiles.Merge(Json, "Z/A", Id, Checkout);
+
+        Assert.Equal(ScenarioSidecarOff.UnknownScenario, read.Off);
+        Assert.Contains("needs the scenario's ARTCC and id", read.OffNote, StringComparison.Ordinal);
+        Assert.Same(Json, read.Text);
+    }
+}

@@ -199,6 +199,7 @@ public class ScenarioEditorWindowTests
             NoMaps(),
             Task.CompletedTask
         );
+        window.Editor.SidecarCheckoutFolder = () => null;
         try
         {
             await ShowAsync(window);
@@ -2327,13 +2328,15 @@ public class ScenarioEditorWindowTests
     private static ScenarioEditorWindow NewWindow(LocalScenarioStore store, IArtccAccessSource access, IScenarioBrowserPrompts prompts)
     {
         var preferences = new UserPreferences();
-        return new ScenarioEditorWindow(
+        var window = new ScenarioEditorWindow(
             preferences,
             _ => ScenarioBrowserServices.ForApp(preferences, prompts, access) with { Store = store, Download = NeverFinishes },
             _ => new FakeFilePickerService(),
             NoMaps(),
             Task.CompletedTask
         );
+        window.Editor.SidecarCheckoutFolder = () => null;
+        return window;
     }
 
     private static ScenarioEditorWindow NewWindow(
@@ -2343,13 +2346,15 @@ public class ScenarioEditorWindowTests
     )
     {
         var preferences = new UserPreferences();
-        return new ScenarioEditorWindow(
+        var window = new ScenarioEditorWindow(
             preferences,
             prompts => ScenarioBrowserServices.ForApp(preferences, prompts, new StubAccess(artccs)) with { Store = store, Download = download },
             _ => new FakeFilePickerService(),
             NoMaps(),
             Task.CompletedTask
         );
+        window.Editor.SidecarCheckoutFolder = () => null;
+        return window;
     }
 
     // The editor's layout source: no map for any airport, so no test reaches the network for one.
@@ -2442,7 +2447,7 @@ public class ScenarioEditorWindowTests
             YaatPaths.Combine("scenario-editor-tests", Guid.NewGuid().ToString("N"), "artcc"),
             () => DateTime.UtcNow
         );
-        return new ScenarioEditorWindow(
+        var window = new ScenarioEditorWindow(
             preferences,
             _ =>
                 ScenarioBrowserServices.ForApp(preferences, prompts, new StubAccess([Zoa])) with
@@ -2456,6 +2461,8 @@ public class ScenarioEditorWindowTests
             NoMaps(),
             Task.CompletedTask
         );
+        window.Editor.SidecarCheckoutFolder = () => null;
+        return window;
     }
 
     // Opens the OAK copy through the browser's Open, as a double-click does, and waits for its pickers.

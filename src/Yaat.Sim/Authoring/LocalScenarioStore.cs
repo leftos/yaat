@@ -254,7 +254,8 @@ public sealed partial class LocalScenarioStore
     /// <param name="id">The working copy's id.</param>
     /// <param name="json">The scenario JSON to keep.</param>
     /// <exception cref="IOException">The backup of the old text could not be written; nothing was written.</exception>
-    public void SaveWorkingCopy(string artccId, string id, string json) => _ = SaveWorkingCopyCore(artccId, id, json, expectedStamp: null);
+    public void SaveWorkingCopy(string artccId, string id, string json) =>
+        _ = SaveWorkingCopyCore(artccId, id, json, expectedStamp: null, forceBackup: false);
 
     /// <summary>
     /// Writes a working copy's text as <see cref="SaveWorkingCopy"/> does, but only when the copy on disk still has
@@ -271,15 +272,19 @@ public sealed partial class LocalScenarioStore
     /// <see cref="WorkingCopySaveStatus.Saved"/> with the stamp of <paramref name="json"/>, or
     /// <see cref="WorkingCopySaveStatus.ChangedOnDisk"/> with the copy's current stamp when nothing was written.
     /// </returns>
+    /// <param name="forceBackup">
+    /// Backs the old text up even when backups are set to 0, and that backup is not pruned by this save: for a save that
+    /// moves parts out of the copy.
+    /// </param>
     /// <exception cref="IOException">The backup of the old text could not be written; nothing was written.</exception>
-    public WorkingCopySaveResult TrySaveWorkingCopy(string artccId, string id, string json, string expectedStamp)
+    public WorkingCopySaveResult TrySaveWorkingCopy(string artccId, string id, string json, string expectedStamp, bool forceBackup)
     {
         ArgumentNullException.ThrowIfNull(expectedStamp);
-        return SaveWorkingCopyCore(artccId, id, json, expectedStamp);
+        return SaveWorkingCopyCore(artccId, id, json, expectedStamp, forceBackup);
     }
 
     // The one save of a working copy's text; a null expected stamp writes whatever is on disk.
-    private WorkingCopySaveResult SaveWorkingCopyCore(string artccId, string id, string json, string? expectedStamp)
+    private WorkingCopySaveResult SaveWorkingCopyCore(string artccId, string id, string json, string? expectedStamp, bool forceBackup)
     {
         string dir = ArtccDirectory(artccId);
         RequireValidId(id);
@@ -293,7 +298,7 @@ public sealed partial class LocalScenarioStore
                 return new WorkingCopySaveResult(WorkingCopySaveStatus.ChangedOnDisk, current);
             }
 
-            BackUpWorkingCopy(dir, id, kept);
+            BackUpWorkingCopy(dir, id, kept, forceBackup);
             StoreFiles.WriteAtomically(path, json);
             if (!File.Exists(SidecarPath(dir, id)))
             {
@@ -411,7 +416,7 @@ public sealed partial class LocalScenarioStore
                 );
             }
 
-            BackUpWorkingCopy(dir, id, kept);
+            BackUpWorkingCopy(dir, id, kept, force: false);
             StoreFiles.WriteAtomically(BasePath(dir, id), newBaseText);
             StoreFiles.WriteAtomically(path, mergedJson);
             WriteSidecar(dir, id, sidecar with { BaseVersion = newBaseVersion, BaseContentHash = baseContentHash });
@@ -901,12 +906,12 @@ public sealed partial class LocalScenarioStore
 
     // Under the root lock, before a write replaces or deletes a working copy: its text goes to the scenario's backup folder
     // unless there is no copy, backups are off, or the newest backup already holds that text; then the oldest past the
-    // count (read by the caller before it took the lock) are removed. A backup that cannot be written throws, so the
-    // caller writes nothing.
-    private void BackUpWorkingCopy(string dir, string id, int kept)
+    // count (read by the caller before it took the lock) are removed. A forced backup is taken even with backups off, and
+    // then nothing is pruned. A backup that cannot be written throws, so the caller writes nothing.
+    private void BackUpWorkingCopy(string dir, string id, int kept, bool force)
     {
         string path = LocalPath(dir, id);
-        if ((kept == 0) || !File.Exists(path))
+        if (((kept == 0) && !force) || !File.Exists(path))
         {
             return;
         }
@@ -924,7 +929,10 @@ public sealed partial class LocalScenarioStore
             string backup = FreeBackupPath(folder, backups);
             StoreFiles.CopyAtomically(path, backup);
             backups.Add(backup);
-            PruneBackups(backups, kept);
+            if (kept > 0)
+            {
+                PruneBackups(backups, kept);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

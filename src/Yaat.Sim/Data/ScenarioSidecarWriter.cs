@@ -290,20 +290,10 @@ public static class ScenarioSidecarWriter
             return ChangedOnDisk(path, relative, stamp);
         }
 
-        SidecarJsonText parsed;
-        try
+        string? refusal = ParseForEdit(text, relative, out SidecarJsonText? parsed);
+        if ((refusal is not null) || (parsed is null))
         {
-            parsed = SidecarJsonText.Parse(text, null);
-        }
-        catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException)
-        {
-            string unreadable = $"{relative} is not valid JSON ({ex.Message}); it was left untouched.";
-            return new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.UnreadableSidecar, path, unreadable, stamp);
-        }
-
-        if (MisspelledOwnedKey(parsed) is { } misspelled)
-        {
-            string refused = $"{relative} spells {misspelled.Key} where the editor writes {misspelled.Owned}; it was left untouched.";
+            string refused = $"{refusal ?? relative + " could not be read"}; it was left untouched.";
             return new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.UnreadableSidecar, path, refused, stamp);
         }
 
@@ -314,6 +304,36 @@ public static class ScenarioSidecarWriter
         ];
         string updated = parsed.WithValues(values);
         return updated == text ? new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.Unchanged, path, "", stamp) : Save(path, updated);
+    }
+
+    /// <summary>
+    /// Why <see cref="Write"/> would refuse to edit a sidecar file holding <paramref name="text"/> (it does not parse, holds a
+    /// duplicate key, or spells an owned key in another case); null when it would edit it.
+    /// </summary>
+    /// <param name="text">The sidecar file's text.</param>
+    /// <param name="name">The file as the reason names it.</param>
+    /// <returns>The reason, or null.</returns>
+    internal static string? RefusalOf(string text, string name) => ParseForEdit(text, name, out _);
+
+    /// <summary>The message <see cref="Write"/> gives when the target has no sidecar path; empty when it has one.</summary>
+    /// <param name="target">The checkout and the scenario.</param>
+    /// <returns>The resolve's own reason.</returns>
+    internal static string ResolveMessage(ScenarioSidecarTarget target) => ResolveIn(target).Message;
+
+    // The file's text parsed for an edit, or why it may not be edited.
+    private static string? ParseForEdit(string text, string name, out SidecarJsonText? parsed)
+    {
+        parsed = null;
+        try
+        {
+            parsed = SidecarJsonText.Parse(text, null);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException)
+        {
+            return $"{name} is not valid JSON ({ex.Message})";
+        }
+
+        return MisspelledOwnedKey(parsed) is { } misspelled ? $"{name} spells {misspelled.Key} where the editor writes {misspelled.Owned}" : null;
     }
 
     // A top-level key equal to an owned key but for its case: the loader would read it, and a write would add the owned twin.

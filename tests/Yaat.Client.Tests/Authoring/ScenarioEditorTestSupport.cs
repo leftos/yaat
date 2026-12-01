@@ -190,7 +190,10 @@ internal sealed class ScenarioEditorFixture : IDisposable
     /// <summary>Another editor over a browser; disposed with the fixture, before the browser.</summary>
     public ScenarioEditorViewModel NewEditor(ScenarioBrowserViewModel browser, ScenarioBrowserServices? services = null)
     {
-        var editor = new ScenarioEditorViewModel(browser, services ?? Services(), NoMaps(), Task.CompletedTask);
+        var editor = new ScenarioEditorViewModel(browser, services ?? Services(), NoMaps(), Task.CompletedTask)
+        {
+            SidecarCheckoutFolder = () => null,
+        };
         _owned.Insert(0, editor);
         return editor;
     }

@@ -29,6 +29,7 @@
 - The Scenario Editor's route composer writes a clicked point as an FRD off a VOR/DME, VORTAC or TACAN within its service volume, else as a lat/lon point.
 - The Scenario Editor's Aircraft tab duplicates or removes every selected aircraft as one undo step, asking before it removes more than one.
 - The Scenario Editor keeps timestamped backups of a working copy before a save, import, merge or delete replaces it; Settings sets how many.
+- With a YAAT source checkout set, the Scenario Editor saves a scenario's YAAT-only settings into its sidecar and refuses a save when either file changed on disk.
 - The Scenario Editor's live checks flag a flight-strip preset step that would fail in the room, such as moving a strip the aircraft never gets.
 - The Scenario Editor badges every YAAT-only setting, and its status bar says whether the scenario stays ATCTrainer-compatible, listing what does not.
 - Tools › Airport Editor opens an airport map from the vNAS cache, a file or a folder, over its vNAS satellite image or USGS aerial tiles, and shows each feature's properties when clicked.

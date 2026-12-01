@@ -45,7 +45,7 @@ public class LocalScenarioStoreStampTests
                 store.SaveWorkingCopy(Zoa, LocalId, Local(1));
                 string stamp = ScenarioFileStamp.OfFile(TrainingFixtures.LocalPath(root, LocalId));
 
-                WorkingCopySaveResult result = store.TrySaveWorkingCopy(Zoa, LocalId, Local(2), stamp);
+                WorkingCopySaveResult result = store.TrySaveWorkingCopy(Zoa, LocalId, Local(2), stamp, forceBackup: false);
 
                 Assert.Equal(WorkingCopySaveStatus.Saved, result.Status);
                 Assert.Equal(ScenarioFileStamp.Of(Local(2)), result.Stamp);
@@ -66,11 +66,44 @@ public class LocalScenarioStoreStampTests
                 File.WriteAllText(path, Local(9));
                 byte[] before = File.ReadAllBytes(path);
 
-                WorkingCopySaveResult result = store.TrySaveWorkingCopy(Zoa, LocalId, Local(2), ScenarioFileStamp.Of(Local(1)));
+                WorkingCopySaveResult result = store.TrySaveWorkingCopy(Zoa, LocalId, Local(2), ScenarioFileStamp.Of(Local(1)), forceBackup: false);
 
                 Assert.Equal(WorkingCopySaveStatus.ChangedOnDisk, result.Status);
                 Assert.Equal(ScenarioFileStamp.Of(Local(9)), result.Stamp);
                 Assert.Equal(before, File.ReadAllBytes(path));
+                Assert.False(HasBackups(root));
+            }
+        );
+
+    [Fact]
+    public void TrySave_ForcedBackupAtZero_TakesOne_NotPrunedBySameSave() =>
+        InRoot(
+            0,
+            (root, store) =>
+            {
+                store.SaveWorkingCopy(Zoa, LocalId, Local(1));
+                string stamp = ScenarioFileStamp.OfFile(TrainingFixtures.LocalPath(root, LocalId));
+
+                WorkingCopySaveResult result = store.TrySaveWorkingCopy(Zoa, LocalId, Local(2), stamp, forceBackup: true);
+
+                Assert.Equal(WorkingCopySaveStatus.Saved, result.Status);
+                string backup = Assert.Single(Directory.EnumerateFiles(Path.Combine(root, "_backups"), "*.json", SearchOption.AllDirectories));
+                Assert.Equal(Local(1), File.ReadAllText(backup));
+            }
+        );
+
+    [Fact]
+    public void TrySave_UnforcedAtZero_TakesNoBackup() =>
+        InRoot(
+            0,
+            (root, store) =>
+            {
+                store.SaveWorkingCopy(Zoa, LocalId, Local(1));
+                string stamp = ScenarioFileStamp.OfFile(TrainingFixtures.LocalPath(root, LocalId));
+
+                WorkingCopySaveResult result = store.TrySaveWorkingCopy(Zoa, LocalId, Local(2), stamp, forceBackup: false);
+
+                Assert.Equal(WorkingCopySaveStatus.Saved, result.Status);
                 Assert.False(HasBackups(root));
             }
         );
@@ -81,7 +114,7 @@ public class LocalScenarioStoreStampTests
             3,
             (root, store) =>
             {
-                WorkingCopySaveResult result = store.TrySaveWorkingCopy(Zoa, LocalId, Local(1), ScenarioFileStamp.Absent);
+                WorkingCopySaveResult result = store.TrySaveWorkingCopy(Zoa, LocalId, Local(1), ScenarioFileStamp.Absent, forceBackup: false);
 
                 Assert.Equal(WorkingCopySaveStatus.Saved, result.Status);
                 Assert.Equal(ScenarioFileStamp.Of(Local(1)), result.Stamp);
@@ -95,7 +128,7 @@ public class LocalScenarioStoreStampTests
             3,
             (root, store) =>
             {
-                WorkingCopySaveResult result = store.TrySaveWorkingCopy(Zoa, LocalId, Local(2), ScenarioFileStamp.Of(Local(1)));
+                WorkingCopySaveResult result = store.TrySaveWorkingCopy(Zoa, LocalId, Local(2), ScenarioFileStamp.Of(Local(1)), forceBackup: false);
 
                 Assert.Equal(WorkingCopySaveStatus.ChangedOnDisk, result.Status);
                 Assert.Equal(ScenarioFileStamp.Absent, result.Stamp);
@@ -113,7 +146,7 @@ public class LocalScenarioStoreStampTests
                 store.SaveWorkingCopy(Zoa, LocalId, Local(1));
                 byte[] before = File.ReadAllBytes(TrainingFixtures.LocalPath(root, LocalId));
 
-                WorkingCopySaveResult result = store.TrySaveWorkingCopy(Zoa, LocalId, Local(2), ScenarioFileStamp.Absent);
+                WorkingCopySaveResult result = store.TrySaveWorkingCopy(Zoa, LocalId, Local(2), ScenarioFileStamp.Absent, forceBackup: false);
 
                 Assert.Equal(WorkingCopySaveStatus.ChangedOnDisk, result.Status);
                 Assert.Equal(ScenarioFileStamp.Of(Local(1)), result.Stamp);
@@ -133,7 +166,7 @@ public class LocalScenarioStoreStampTests
                 string stamp = ScenarioFileStamp.OfFile(path);
                 File.WriteAllText(path, Local(1), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
 
-                WorkingCopySaveResult result = store.TrySaveWorkingCopy(Zoa, LocalId, Local(2), stamp);
+                WorkingCopySaveResult result = store.TrySaveWorkingCopy(Zoa, LocalId, Local(2), stamp, forceBackup: false);
 
                 Assert.Equal(WorkingCopySaveStatus.Saved, result.Status);
                 Assert.Equal(Local(2), store.ReadWorkingCopyText(Zoa, LocalId));
@@ -156,7 +189,7 @@ public class LocalScenarioStoreStampTests
                 Assert.NotEqual(text, swapped);
                 File.WriteAllText(path, swapped);
 
-                WorkingCopySaveResult result = store.TrySaveWorkingCopy(Zoa, LocalId, Local(2), stamp);
+                WorkingCopySaveResult result = store.TrySaveWorkingCopy(Zoa, LocalId, Local(2), stamp, forceBackup: false);
 
                 Assert.Equal(WorkingCopySaveStatus.ChangedOnDisk, result.Status);
                 Assert.Equal(ScenarioFileStamp.Of(swapped), result.Stamp);

@@ -1039,16 +1039,28 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
         using HeldStep write = HoldWrites(editor);
         write.Release();
-        Rename(editor, "Lima Two");
+        ImportOver("L1", "Lima Merged");
+        string? onDiskAtTheReplace = null;
+        browser.WorkingCopyReplaced += (_, _) => onDiskAtTheReplace = _fx.CopyJsonString("L1", "name");
+        Task save = Task.CompletedTask;
+        bool savedBeforeTheWrite = true;
+        int callsBeforeTheWrite = -1;
+        Func<string, string, Task<bool>> guard = browser.ReplaceGuard;
+        browser.ReplaceGuard = async (artcc, id) =>
+        {
+            bool replace = await guard(artcc, id);
+            Rename(editor, "Lima Two");
+            save = editor.SaveCommand.ExecuteAsync(null);
+            savedBeforeTheWrite = save.IsCompleted;
+            callsBeforeTheWrite = write.Calls;
+            return replace;
+        };
+        _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Save);
 
-        Task starting = browser.ReplaceStarting(Zoa, "L1");
-        Task save = editor.SaveCommand.ExecuteAsync(null);
-        await _fx.Ui.Run(starting);
-        Assert.False(save.IsCompleted);
-        Assert.Equal(0, write.Calls);
-        File.WriteAllText(_fx.Store.GetWorkingCopyPath(Zoa, "L1"), ScenarioEditorFixture.ScenarioJson("L1", "Lima Merged"));
-        Assert.Equal("Lima Merged", _fx.CopyJsonString("L1", "name"));
-        browser.ReplaceEnded(Zoa, "L1");
+        await _fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+        Assert.False(savedBeforeTheWrite);
+        Assert.Equal(0, callsBeforeTheWrite);
+        Assert.Equal("Lima Merged", onDiskAtTheReplace);
         await _fx.Ui.Run(save);
 
         Assert.Equal(1, write.Calls);

@@ -96,6 +96,8 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         _saveSettled = SaveSettledAsync;
         _replaceStarting = StartReplaceAsync;
         _replaceEnded = EndReplace;
+        SidecarCheckoutFolder = () => _services.Preferences.SidecarCheckoutFolder;
+        ReadSession = (store, artccId, id) => ScenarioEditSession.Open(store, artccId, id, SidecarCheckoutFolder());
         _browser.OpenRequested += OnOpenRequested;
         _browser.WorkingCopyDeleted += OnWorkingCopyDeleted;
         _browser.WorkingCopyReplaced += OnWorkingCopyReplaced;
@@ -389,7 +391,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
             case UnsavedChangesChoice.Save:
                 return await TrySaveAsync(session);
             case UnsavedChangesChoice.Discard:
-                Reload(artccId, id);
+                await ReloadAsync(artccId, id);
                 return true;
             default:
                 return false;
@@ -483,12 +485,13 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     private async Task<bool> ReadsAgainAsync(int seq, OpenStep step) =>
         (step == OpenStep.ReadAgain) || ((step == OpenStep.AskAgain) && await ConfirmLeaveAsync() && (seq == _openSeq));
 
-    // Closes what is open, unsaved, and opens the copy from its file on the UI thread; throws when it cannot be read.
+    // Closes what is open, unsaved, and opens the copy from its file (merged with its sidecar) on the UI thread; throws
+    // when it cannot be read.
     private void OpenSessionNow(string artccId, string id)
     {
         CloseSession();
         OpenError = null;
-        HookUp(new ScenarioEditSession(_services.Store, artccId, id));
+        HookUp(ReadSession(_services.Store, artccId, id));
     }
 
     // Builds the open copy's tabs and live validation over a session read from its file, on the UI thread.
@@ -520,6 +523,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         YaatOnly = new ScenarioYaatOnlyViewModel(session, GoToYaatOnlyPart);
         validation.SetArtccConfig(general.CheckedArtccConfig);
         validation.SetPositionIds(general.CheckedPositionIds);
+        SaveMessage = OpenStatus(session);
     }
 
     private bool CanSave() => IsDirty && !IsSaving;
@@ -693,7 +697,22 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         }
 
         _replacedUnder = Session;
+        RestampCopy(e.Id);
         SaveMessage = ReplacedByImportText;
+    }
+
+    // The kept session takes the stamp of the file the import wrote, so its next save reads that write as the import's
+    // (whose question guards it), not as a change on disk.
+    private void RestampCopy(string id)
+    {
+        try
+        {
+            Session?.RestampCopy();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogFailure(ex, "re-reading the stamp of " + id);
+        }
     }
 
     // Re-reads the copy from its file, dropping the session's edits; a failure leaves nothing open and sets OpenError. It
@@ -710,6 +729,57 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
             OpenError = $"Couldn't open {id}: {ex.Message}";
         }
     }
+
+    // Re-reads the copy from its file off the UI thread, as an open does, dropping the session's edits; a failure leaves
+    // nothing open and sets OpenError. A read overtaken by another open, or by a dispose, is dropped.
+    private async Task ReloadAsync(string artccId, string id)
+    {
+        ScenarioEditSession? before = Session;
+        _discarding = before;
+        (ScenarioEditSession? session, Exception? failure) = await ReadOffUiAsync(ReadSession, _services.Store, artccId, id);
+        await OnUiAsync(() => ApplyReload(before, id, session, failure));
+    }
+
+    private bool ApplyReload(ScenarioEditSession? before, string id, ScenarioEditSession? session, Exception? failure)
+    {
+        if (ReferenceEquals(_discarding, before))
+        {
+            _discarding = null;
+        }
+
+        if (_disposed || !ReferenceEquals(Session, before))
+        {
+            if (Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug(failure, "Scenario editor: the reload of {Id} was overtaken; its read is dropped", id);
+            }
+
+            return false;
+        }
+
+        CloseSession();
+        OpenError = null;
+        if (session is null)
+        {
+            LogFailure(failure ?? new InvalidOperationException("The reload's read gave no session."), "reloading " + id);
+            OpenError = $"Couldn't open {id}: {failure?.Message}";
+            return false;
+        }
+
+        HookUp(session);
+        return true;
+    }
+
+    // The status line an open shows: why sidecar writing is off in a checkout, else what in the sidecar did not merge;
+    // null when there is nothing to say (or no checkout is chosen at all).
+    private static string? OpenStatus(ScenarioEditSession session) =>
+        session.SidecarOff switch
+        {
+            ScenarioSidecarOff.UnknownScenario or ScenarioSidecarOff.IdMismatch or ScenarioSidecarOff.UnreadableSidecar => session.SidecarNote,
+            ScenarioSidecarOff.None when session.SidecarWarnings.Count > 0 => "The scenario sidecar has problems: "
+                + string.Join("; ", session.SidecarWarnings),
+            _ => null,
+        };
 
     private bool IsOpenCopy(string artccId, string id) => (Session is { } session) && (session.ArtccId == artccId) && (session.ScenarioId == id);
 

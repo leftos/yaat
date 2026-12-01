@@ -32,10 +32,14 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
 
     private readonly string _checkout = Path.Combine(Path.GetTempPath(), "yaat-editor-checkout-" + Guid.NewGuid().ToString("N"));
 
+    // The preferences file is shared by the test process: the checkout these tests set is put back.
+    private readonly string? _savedCheckout = new UserPreferences().SidecarCheckoutFolder;
+
     private string OakSidecar => Path.Combine(_checkout, "src", "Yaat.Sim", "Data", "ARTCCs", "ZOA", "Airports", "oak.json");
 
     public void Dispose()
     {
+        new UserPreferences().SetSidecarCheckoutFolder(_savedCheckout);
         if (Directory.Exists(_checkout))
         {
             Directory.Delete(_checkout, recursive: true);

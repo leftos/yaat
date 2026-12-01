@@ -109,7 +109,7 @@ The runway ends a loaded scenario implies per airport, read from its aircraft (l
 An airport with a tower facility (`Atct`, `AtctTracon`, `AtctRapcon`) in the room's own ARTCC config, a scenario roster ARTCC's config or a geographic neighbour ARTCC's config (`ToweredAirports`); every other airport is untowered. An id matches in either spelling (`OAK`/`KOAK`) and, outside the CONUS, through the navigation data's FAA/ICAO pairing (`ANC`/`PANC`). It decides whether an airport-level `CVA` needs a runway, and rides the recording as `towered-airports.json.br`.
 
 **Scenario sidecar**:
-An authored per-scenario JSON file, `Data/ARTCCs/{ARTCC}/Scenarios/{scenario id}.json`, carrying settings the vNAS scenario lacks (its active runways, the lowest position a solo student works); unlike the per-airport ground sidecar.
+An authored per-scenario JSON file, `Data/ARTCCs/{ARTCC}/Scenarios/{scenario id}.json`, carrying settings the vNAS scenario lacks (its active runways, the lowest position a solo student works, the YAAT-only kinds); unlike the per-airport ground sidecar, and not the working copy's `{id}.meta.json` (see Working copy), which the store keeps beside the copy.
 
 **Pre-fill** (of the load prompt):
 The implied active runways shown in the session-setup prompt's runway rows (`ActiveRunwaysSetupDto.Prefill`) for the mentor to edit or accept; a guess, not the room's list until OK sends it.
@@ -1460,7 +1460,7 @@ A vNAS position's own id inside its facility's config, the one a scenario stores
 A JSON file under `src/Yaat.Sim/Data/ARTCCs/{ARTCC}/` that adds facility rules beside what the vNAS data supplies; the airport sidecar (`Airports/{airport}.json`) carries per-airport ground-routing overrides ([`ARTCC_CUSTOMIZATION.md`](../ARTCC_CUSTOMIZATION.md)).
 
 **Sidecar checkout**:
-The clone (or worktree) of the yaat repository the Airport Editor's Write sidecar writes airport sidecars into, chosen per machine in Settings › Ground and never carried in a settings bundle; `YaatCheckout.Validate` accepts a folder holding `yaat.slnx` and `src/Yaat.Sim/Data/ARTCCs` with an ARTCC folder in it, with or without `.git`.
+The clone (or worktree) of the yaat repository the Airport Editor's Write sidecar writes airport sidecars into and the Scenario Editor reads and writes scenario sidecars in, chosen per machine in Settings › Ground and never carried in a settings bundle; `YaatCheckout.Validate` accepts a folder holding `yaat.slnx` and `src/Yaat.Sim/Data/ARTCCs` with an ARTCC folder in it, with or without `.git`.
 
 **Standalone DME**:
 A DME station with no VOR (CIFP type `DME`): it loads as a named fix and gives distance but no radials, so it is never a radial navaid or an FRD anchor, and a typed radial off it is refused.
@@ -1485,6 +1485,12 @@ Opening the merge window over two scenarios: the import clash's Compare… (the 
 
 **Cumulative difficulty tier**:
 A Scenario Metrics hourly-rate tier that rolls the lower levels in: Easy counts the Easy aircraft, Medium the Easy and Medium ones, Hard all three (`ScenarioMetrics`); a custom level is reported alone and a blank one is in no tier.
+
+**Merged view**:
+A working copy and its scenario sidecar's YAAT-only parts as one scenario, which the Scenario Editor opens and edits when a sidecar checkout is set (`ScenarioSidecarFiles.Read`, `ScenarioEditSession.Open`); a save splits it back into the two files. With sidecar writing off (`ScenarioSidecarOff`) the view is the copy alone.
+
+**Move** (of YAAT-only parts):
+A save's step of taking the YAAT-only kinds out of the merged view into the scenario sidecar, leaving the rest in the working copy (`ScenarioSidecarSplit.Split`); a save that moves parts out of the copy takes one backup even with backups at 0.
 
 **N-number store**:
 The SQLite file of the registered aircraft the N-number finder searches (`NNumberStore`, `registry/nnumber.sqlite` under the app data folder): built from the FAA registry files to a `.tmp` file and moved into place, so every open store is disposed before a rebuild; `Near` answers as `NNumberIndex.Near` does.
@@ -1541,10 +1547,10 @@ The Airport Editor's store of USGS imagery tiles (`UsgsImageryTileCache`): a dis
 A merge with no base version, where every difference is chosen.
 
 **Working copy**:
-A locally edited scenario (`scenarios/{ARTCC}/local/{id}.json` with an `{id}.meta.json` sidecar and, for a server-origin copy, an `{id}.base` file holding the server text it started from), kept apart from the server mirror and never deleted or overwritten by a download.
+A locally edited scenario (`scenarios/{ARTCC}/local/{id}.json` with an `{id}.meta.json` sidecar (the store's per-copy record, not the scenario sidecar) and, for a server-origin copy, an `{id}.base` file holding the server text it started from), kept apart from the server mirror and never deleted or overwritten by a download.
 
 **YAAT-only kind**:
-A kind of scenario part the vNAS format has no place for, which YAAT keeps in the scenario sidecar and folds into the scenario JSON at a fresh load (`ScenarioSidecarMerge.Merge`): `vfrArrivalGenerators`, `overflightGenerators`, `liveSession`, `aircraftGeneratorsEnabled` and an aircraft's `yaatTaxiSeconds` and `yaatRpoNote`. A clean export drops them.
+A kind of scenario part the vNAS format has no place for, which YAAT keeps in the scenario sidecar and folds into the scenario JSON at a fresh load and when the Scenario Editor opens a copy (`ScenarioSidecarMerge.Merge`): `vfrArrivalGenerators`, `overflightGenerators`, `liveSession`, `aircraftGeneratorsEnabled` and an aircraft's `yaatTaxiSeconds` and `yaatRpoNote`. A clean export drops them.
 
 ## Flight strips
 
