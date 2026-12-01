@@ -265,11 +265,15 @@ public partial class ScenarioEditorWindow : Window
         }
 
         _pendingClose = null;
-        if (allowed)
+        if (!allowed)
         {
-            _closeAllowed = true;
-            Close();
+            return;
         }
+
+        // The close's commit point: a copy edited (or a save started) after the guard answered closes only once OnClosing
+        // has asked again, so the window closes over a clean, not-saving copy or one the user discarded.
+        _closeAllowed = (!Editor.IsDirty) && (!Editor.IsSaving);
+        Close();
     }
 
     private void OnClosed(object? sender, EventArgs e)

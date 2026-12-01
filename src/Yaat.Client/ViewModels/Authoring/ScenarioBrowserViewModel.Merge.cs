@@ -86,9 +86,18 @@ public sealed partial class ScenarioBrowserViewModel
     {
         LocalScenarioStore store = _services.Store;
         string version = LocalScenarioStore.ComputeVersion(theirs);
-        await Task.Run(() => store.ApplyMerge(artcc, id, merged, theirs, version)).ConfigureAwait(false);
-        await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, id)).ConfigureAwait(false);
-        await OnUiAsync(() => WorkingCopyReplaced?.Invoke(this, new ScenarioWorkingCopyReplacedEventArgs(artcc, id))).ConfigureAwait(false);
+        await ReplacingAsync(
+                artcc,
+                id,
+                async () =>
+                {
+                    await Task.Run(() => store.ApplyMerge(artcc, id, merged, theirs, version)).ConfigureAwait(false);
+                    await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, id)).ConfigureAwait(false);
+                    await OnUiAsync(() => WorkingCopyReplaced?.Invoke(this, new ScenarioWorkingCopyReplacedEventArgs(artcc, id)))
+                        .ConfigureAwait(false);
+                }
+            )
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -234,9 +243,18 @@ public sealed partial class ScenarioBrowserViewModel
     {
         string text = ScenarioNullNormalizer.Repair(WithStoredId(merged, id), out _);
         LocalScenarioStore store = _services.Store;
-        await Task.Run(() => store.SaveWorkingCopy(artcc, id, text)).ConfigureAwait(false);
-        await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, id)).ConfigureAwait(false);
-        await OnUiAsync(() => WorkingCopyReplaced?.Invoke(this, new ScenarioWorkingCopyReplacedEventArgs(artcc, id))).ConfigureAwait(false);
+        await ReplacingAsync(
+                artcc,
+                id,
+                async () =>
+                {
+                    await Task.Run(() => store.SaveWorkingCopy(artcc, id, text)).ConfigureAwait(false);
+                    await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, id)).ConfigureAwait(false);
+                    await OnUiAsync(() => WorkingCopyReplaced?.Invoke(this, new ScenarioWorkingCopyReplacedEventArgs(artcc, id)))
+                        .ConfigureAwait(false);
+                }
+            )
+            .ConfigureAwait(false);
     }
 
     // Fresh copy beside: a local-only copy of the server version under a fresh id, selected on the Local tab. A failure

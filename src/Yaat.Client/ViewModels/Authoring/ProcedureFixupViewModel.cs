@@ -36,6 +36,12 @@ public sealed record ProcedureFixupContext
 
     /// <summary>Runs an action on the UI thread.</summary>
     public required Action<Action> Post { get; init; }
+
+    /// <summary>
+    /// Gets what runs once Fix selected wrote working copies to the store (ARTCC scope), so the editor reads again a copy
+    /// whose open read was in flight.
+    /// </summary>
+    public required Action CopiesWritten { get; init; }
 }
 
 /// <summary>
@@ -333,6 +339,7 @@ public sealed partial class ProcedureFixupViewModel : ObservableObject, IDisposa
     {
         HashSet<string> openIds = (openId is null) ? [] : new HashSet<string>([openId], StringComparer.Ordinal);
         ProcedureFixupArtccResult result = ProcedureFixup.ApplyArtcc(_context.Store, ArtccId, byCopy, openIds);
+        _context.CopiesWritten();
         foreach (ProcedureFixupCopyOutcome copy in result.Copies)
         {
             string text = openIds.Contains(copy.CopyId) ? ApplyInEditor(byCopy[copy.CopyId]) : WriteText(copy);

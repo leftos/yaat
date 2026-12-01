@@ -44,6 +44,9 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     private readonly Func<string, string, Task<bool>> _replaceGuard;
     private readonly Func<string, string, Task<bool>> _exportGuard;
     private readonly Func<string, string, Task<bool>> _mergeGuard;
+    private readonly Func<Task> _saveSettled;
+    private readonly Func<string, string, Task> _replaceStarting;
+    private readonly Action<string, string> _replaceEnded;
     private ScenarioEditSession? _session;
     private ScenarioGeneralViewModel? _general;
     private ScenarioAircraftViewModel? _aircraft;
@@ -52,13 +55,16 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     private int _openSeq;
     private bool _disposed;
 
+    // Counts the replaces and deletes of any working copy, so an open whose read began before one reads again.
+    private int _copyEpoch;
+
     // Counts every committed edit, undo and redo, so the replace reload can tell whether the session changed since.
     private int _edits;
 
     // The session the replace guard last answered for and its edit count then; null when it answered for none.
     private (ScenarioEditSession Session, int Edits)? _replaceAnswer;
 
-    // The session kept open over a file an import replaced; its next Save asks before writing.
+    // The session kept open over a file an import replaced; every save of it asks before writing.
     private ScenarioEditSession? _replacedUnder;
 
     [ObservableProperty]
@@ -86,6 +92,9 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         _replaceGuard = ConfirmReplaceAsync;
         _exportGuard = PrepareForExportAsync;
         _mergeGuard = PrepareForMergeAsync;
+        _saveSettled = SaveSettledAsync;
+        _replaceStarting = StartReplaceAsync;
+        _replaceEnded = EndReplace;
         _browser.OpenRequested += OnOpenRequested;
         _browser.WorkingCopyDeleted += OnWorkingCopyDeleted;
         _browser.WorkingCopyReplaced += OnWorkingCopyReplaced;
@@ -93,6 +102,9 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         _browser.ReplaceGuard = _replaceGuard;
         _browser.ExportGuard = _exportGuard;
         _browser.MergeGuard = _mergeGuard;
+        _browser.SaveSettled = _saveSettled;
+        _browser.ReplaceStarting = _replaceStarting;
+        _browser.ReplaceEnded = _replaceEnded;
     }
 
     /// <summary>Gets the open working copy's session; null when nothing is open.</summary>
@@ -219,44 +231,76 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     }
 
     /// <summary>
-    /// Whether the open copy may be left: true when nothing is open or nothing is unsaved; else the user is asked. Save
-    /// saves and goes on only once saved; Discard closes the copy without saving; Cancel (or a failed prompt) stays. False
-    /// when the open copy changed while the question or the save's reload was pending.
+    /// Whether the open copy may be left: true when nothing is open or nothing is unsaved once the save in flight ended
+    /// (a save of the open copy started meanwhile, by an earlier waiter on the same save, is waited for too); else the user
+    /// is asked. Save saves, then judges again, so an edit made while it was written asks again; Discard
+    /// closes the copy without saving; Cancel (or a failed prompt) stays, as does a save that wrote nothing while its copy
+    /// is still open. When the open copy changed under the question or the save (an import reloaded it, a delete closed
+    /// it), what is open then is judged again instead. False once the editor is disposed.
     /// </summary>
     /// <returns>True to go on.</returns>
     public async Task<bool> ConfirmLeaveAsync()
     {
-        if (Session is not { IsDirty: true } session)
+        while (!_disposed)
         {
-            return true;
+            await SaveSettledAsync();
+            if (IsSaving)
+            {
+                continue;
+            }
+
+            if (Session is not { IsDirty: true } session)
+            {
+                return true;
+            }
+
+            UnsavedChangesChoice choice = await AskLeaveAsync(session);
+            if (!ReferenceEquals(Session, session))
+            {
+                continue;
+            }
+
+            if (choice == UnsavedChangesChoice.Discard)
+            {
+                CloseSession();
+                return true;
+            }
+
+            if ((choice != UnsavedChangesChoice.Save) || !await SaveThenJudgeAgainAsync(session))
+            {
+                return false;
+            }
         }
 
-        UnsavedChangesChoice choice;
+        return false;
+    }
+
+    // The leave question, as before a close; a failed prompt is Cancel.
+    private async Task<UnsavedChangesChoice> AskLeaveAsync(ScenarioEditSession session)
+    {
         try
         {
-            choice = await _services.Prompts.AskUnsavedChangesAsync(DisplayName(session), UnsavedChangesContext.Close);
+            return await _services.Prompts.AskUnsavedChangesAsync(DisplayName(session), UnsavedChangesContext.Close);
         }
         catch (Exception ex)
         {
             LogFailure(ex, "asking about unsaved changes");
-            return false;
+            return UnsavedChangesChoice.Cancel;
+        }
+    }
+
+    // The leave question's Save: true to judge the leave again once written (the browser re-reads its rows first, keeping
+    // its selection on the copy being opened) or once the session asked about is no longer the one open (the overwrite
+    // question's Discard reloaded it); false when nothing was written and that session is still open.
+    private async Task<bool> SaveThenJudgeAgainAsync(ScenarioEditSession session)
+    {
+        if (await TrySaveAsync(session))
+        {
+            await _browser.NotifyWorkingCopySavedAsync(session.ArtccId, null);
+            return true;
         }
 
-        if (!ReferenceEquals(Session, session))
-        {
-            return false;
-        }
-
-        switch (choice)
-        {
-            case UnsavedChangesChoice.Save:
-                return await SaveBeforeLeaveAsync(session);
-            case UnsavedChangesChoice.Discard:
-                CloseSession();
-                return true;
-            default:
-                return false;
-        }
+        return !ReferenceEquals(Session, session);
     }
 
     /// <summary>
@@ -275,8 +319,9 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     /// The browser's <see cref="ScenarioBrowserViewModel.MergeGuard"/>: whether a merge (Merge server changes…, the import
     /// clash's Compare…, or Compare with…) may read a working copy now. When it is the open copy with unsaved edits, the
     /// unsaved-changes question is asked as before a close: Save saves first, so mine has the edits; Discard re-reads the
-    /// saved file; Cancel (or a failed prompt) stops. When it is open, the session is recorded, so a merge written to it
-    /// reloads it.
+    /// saved file; Cancel (or a failed prompt) stops. When it is open with nothing unsaved, the session is recorded, so a
+    /// merge written to it reloads it; an edit made while the guard's own Save was written is not in mine, so the session
+    /// is not recorded and the merge keeps it with the replaced warning.
     /// </summary>
     /// <param name="artccId">The ARTCC whose folder holds the copy.</param>
     /// <param name="id">The working copy's id.</param>
@@ -289,7 +334,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
             return false;
         }
 
-        if (IsOpenCopy(artccId, id) && (Session is { } session))
+        if (IsOpenCopy(artccId, id) && (Session is { IsDirty: false } session))
         {
             _replaceAnswer = (session, _edits);
         }
@@ -301,6 +346,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     // the saved file, Cancel (or a failed prompt) stops. False when the open copy changed while the question was pending.
     private async Task<bool> SettleUnsavedAsync(string artccId, string id, UnsavedChangesContext context, string what)
     {
+        await SaveSettledAsync();
         if (!IsOpenCopy(artccId, id) || (Session is not { IsDirty: true } session))
         {
             return true;
@@ -325,7 +371,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         switch (choice)
         {
             case UnsavedChangesChoice.Save:
-                return TrySave(session);
+                return await TrySaveAsync(session);
             case UnsavedChangesChoice.Discard:
                 Reload(artccId, id);
                 return true;
@@ -350,6 +396,14 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         _browser.OpenRequested -= OnOpenRequested;
         _browser.WorkingCopyDeleted -= OnWorkingCopyDeleted;
         _browser.WorkingCopyReplaced -= OnWorkingCopyReplaced;
+        GiveBackBrowserHooks();
+        CloseSession();
+        EndEveryReplace();
+    }
+
+    // Puts back the browser's default for each hook still this editor's; a hook another editor set stays.
+    private void GiveBackBrowserHooks()
+    {
         if (_browser.UnsavedCopy == _unsavedCopy)
         {
             _browser.UnsavedCopy = () => null;
@@ -370,31 +424,60 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
             _browser.MergeGuard = (_, _) => Task.FromResult(true);
         }
 
-        CloseSession();
+        if (_browser.SaveSettled == _saveSettled)
+        {
+            _browser.SaveSettled = () => Task.CompletedTask;
+        }
+
+        if (_browser.ReplaceStarting == _replaceStarting)
+        {
+            _browser.ReplaceStarting = (_, _) => Task.CompletedTask;
+        }
+
+        if (_browser.ReplaceEnded == _replaceEnded)
+        {
+            _browser.ReplaceEnded = (_, _) => { };
+        }
     }
 
     private async Task OpenCoreAsync(string artccId, string id)
     {
-        if (_disposed || ((Session is { } open) && (open.ArtccId == artccId) && (open.ScenarioId == id)))
+        if (_disposed)
         {
             return;
         }
 
         int seq = ++_openSeq;
-        if (!await ConfirmLeaveAsync() || (seq != _openSeq))
+        if (IsOpenCopy(artccId, id) || !await ConfirmLeaveAsync() || (seq != _openSeq))
         {
             return;
         }
 
-        OpenSessionNow(artccId, id);
+        OpenStep step;
+        do
+        {
+            int epoch = _copyEpoch;
+            (ScenarioEditSession? session, Exception? failure) = await ReadOffUiAsync(ReadSession, _services.Store, artccId, id);
+            step = await OnUiAsync(() => ApplyOpen(seq, epoch, id, session, failure));
+        } while (await ReadsAgainAsync(seq, step));
     }
 
-    // Closes what is open, unsaved, and opens the copy from its file; throws when it cannot be read.
+    // Whether the open reads its copy again: a replace or delete landed during the read, or the leave question asked
+    // again let the open go on and no newer open started meanwhile.
+    private async Task<bool> ReadsAgainAsync(int seq, OpenStep step) =>
+        (step == OpenStep.ReadAgain) || ((step == OpenStep.AskAgain) && await ConfirmLeaveAsync() && (seq == _openSeq));
+
+    // Closes what is open, unsaved, and opens the copy from its file on the UI thread; throws when it cannot be read.
     private void OpenSessionNow(string artccId, string id)
     {
         CloseSession();
         OpenError = null;
-        var session = new ScenarioEditSession(_services.Store, artccId, id);
+        HookUp(new ScenarioEditSession(_services.Store, artccId, id));
+    }
+
+    // Builds the open copy's tabs and live validation over a session read from its file, on the UI thread.
+    private void HookUp(ScenarioEditSession session)
+    {
         var general = new ScenarioGeneralViewModel(session, _services);
         var aircraft = new ScenarioAircraftViewModel(session, _services)
         {
@@ -422,7 +505,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         validation.SetPositionIds(general.CheckedPositionIds);
     }
 
-    private bool CanSave() => IsDirty;
+    private bool CanSave() => IsDirty && !IsSaving;
 
     private bool CanUndo() => Session?.CanUndo ?? false;
 
@@ -441,42 +524,10 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
             return;
         }
 
-        if (ReferenceEquals(_replacedUnder, session) && !await ConfirmOverwriteImportAsync(session))
-        {
-            return;
-        }
-
-        if (TrySave(session))
+        if (await TrySaveAsync(session) && ReferenceEquals(Session, session))
         {
             await _browser.NotifyWorkingCopySavedAsync(session.ArtccId, session.ScenarioId);
         }
-    }
-
-    // True to write over the imported file; Discard reloads the import instead, and a changed session writes nothing.
-    private async Task<bool> ConfirmOverwriteImportAsync(ScenarioEditSession session)
-    {
-        UnsavedChangesChoice choice;
-        try
-        {
-            choice = await _services.Prompts.AskUnsavedChangesAsync(DisplayName(session), UnsavedChangesContext.Close);
-        }
-        catch (Exception ex)
-        {
-            LogFailure(ex, "asking before a save over an imported file");
-            return false;
-        }
-
-        if (!ReferenceEquals(Session, session))
-        {
-            return false;
-        }
-
-        if (choice == UnsavedChangesChoice.Discard)
-        {
-            Reload(session.ArtccId, session.ScenarioId);
-        }
-
-        return choice == UnsavedChangesChoice.Save;
     }
 
     /// <summary>Reverts the last edit.</summary>
@@ -524,51 +575,28 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         return true;
     }
 
-    // Saves, then has the browser re-read its rows without moving its selection (it is on the copy being opened, or the
-    // ARTCC being switched to); true only when saved and the session is still the one open afterwards.
+    // The browser's close and ARTCC-switch Save: saves, then has the browser re-read its rows without moving its selection
+    // (it is on the ARTCC being switched to); true when saved and the session is still the one open afterwards. Nothing
+    // written answers as the open's leave does: true once the session asked about is no longer the one open (the overwrite
+    // question's Discard reloaded it), so the leave goes on over the clean copy; false when that session is still open or
+    // the editor was disposed.
     private async Task<bool> SaveBeforeLeaveAsync(ScenarioEditSession session)
     {
-        if (!TrySave(session))
+        if (!await TrySaveAsync(session))
         {
-            return false;
+            return !_disposed && !ReferenceEquals(Session, session);
         }
 
         await _browser.NotifyWorkingCopySavedAsync(session.ArtccId, null);
         return ReferenceEquals(Session, session);
     }
 
-    // True only when the document was written; any other outcome, or a write failure, sets the save message. A written
-    // document is the file now, so a session kept over an imported file no longer asks before its next save.
-    private bool TrySave(ScenarioEditSession session)
-    {
-        ScenarioSaveResult result;
-        try
-        {
-            result = session.Save();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            LogFailure(ex, "saving " + session.ScenarioId);
-            SaveMessage = $"Couldn't save: {ex.Message}";
-            NotifyState();
-            return false;
-        }
-
-        bool saved = result.Outcome == ScenarioSaveOutcome.Saved;
-        if (saved && ReferenceEquals(_replacedUnder, session))
-        {
-            _replacedUnder = null;
-        }
-
-        SaveMessage = saved ? null : result.Reason;
-        NotifyState();
-        return saved;
-    }
-
     private void OnOpenRequested(object? sender, ScenarioOpenRequestedEventArgs e) => OpenTask = OpenAsync(e.ArtccId, e.Id);
 
+    // A delete of any copy bumps the copy epoch, so an open whose read began before it reads again.
     private void OnWorkingCopyDeleted(object? sender, ScenarioWorkingCopyDeletedEventArgs e)
     {
+        _copyEpoch++;
         if ((Session is { } session) && (session.ArtccId == e.ArtccId) && (session.ScenarioId == e.Id))
         {
             CloseSession();
@@ -577,15 +605,24 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
 
     // The browser's ReplaceGuard: an import may replace any copy but the open one with unsaved edits without asking. The
     // answer is about the file, so it stands whatever is open once the question is answered. When the copy is open, the
-    // session the answer covers and its edit count are recorded, so the reload drops nothing edited after the answer.
+    // session the answer covers and its edit count are recorded, so the reload drops nothing edited after the answer. The
+    // browser marked the copy before asking (ReplaceStarting), so a save of it started from then on waits for the import.
     private async Task<bool> ConfirmReplaceAsync(string artccId, string id)
     {
         _replaceAnswer = null;
-        if (!IsOpenCopy(artccId, id) || (Session is not { } session))
+        if (!IsOpenCopy(artccId, id))
         {
             return true;
         }
 
+        await SaveSettledAsync();
+        return (Session is { } session) && await AnswerReplaceAsync(session, id);
+    }
+
+    // The replace question for the open copy, once its save in flight ended: true at once when it has no unsaved edits;
+    // records the session the answer covers and its edit count, so the reload drops nothing edited after the answer.
+    private async Task<bool> AnswerReplaceAsync(ScenarioEditSession session, string id)
+    {
         if (!session.IsDirty)
         {
             _replaceAnswer = (session, _edits);
@@ -611,9 +648,18 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         return replace;
     }
 
-    // An import replaced the open copy's file. The session the guard answered for, unedited since, re-reads it; any
-    // other (edited since, or opened after the answer) is kept with a warning, and its next Save asks first.
+    // An import or merge replaced a working copy's file; the saves of that copy held behind it go on at the browser's
+    // ReplaceEnded, which follows. Any copy's replace bumps the copy epoch, so an open whose read began before it reads
+    // again.
     private void OnWorkingCopyReplaced(object? sender, ScenarioWorkingCopyReplacedEventArgs e)
+    {
+        _copyEpoch++;
+        ApplyReplaced(e);
+    }
+
+    // The session the guard answered for, unedited since, re-reads the file; any other (edited since, or opened after the
+    // answer) is kept with a warning, and its next Save asks first.
+    private void ApplyReplaced(ScenarioWorkingCopyReplacedEventArgs e)
     {
         (ScenarioEditSession Session, int Edits)? answered = _replaceAnswer;
         _replaceAnswer = null;
@@ -622,6 +668,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
             return;
         }
 
+        _replaces++;
         if ((answered is { } a) && ReferenceEquals(a.Session, Session) && (a.Edits == _edits))
         {
             Reload(e.ArtccId, e.Id);
@@ -632,10 +679,10 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         SaveMessage = ReplacedByImportText;
     }
 
-    // Re-reads the copy from its file, dropping the session's edits; a failure leaves nothing open and sets OpenError.
+    // Re-reads the copy from its file, dropping the session's edits; a failure leaves nothing open and sets OpenError. It
+    // is not an open: an open whose read is in flight still applies afterwards, judging the reloaded session.
     private void Reload(string artccId, string id)
     {
-        _openSeq++;
         try
         {
             OpenSessionNow(artccId, id);
@@ -782,6 +829,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     private void NotifyState()
     {
         OnPropertyChanged(nameof(IsDirty));
+        OnPropertyChanged(nameof(IsSaving));
         OnPropertyChanged(nameof(UndoDescription));
         OnPropertyChanged(nameof(RedoDescription));
         SaveCommand.NotifyCanExecuteChanged();

@@ -2128,6 +2128,130 @@ public class ScenarioEditorWindowTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(UnsavedAndUnexportedChoice.Cancel)]
+    [InlineData(UnsavedAndUnexportedChoice.SaveAndLeave)]
+    public async Task Close_EditDuringSaveAndLeaveWrite_AsksAgainAndKeepsTheEdit(UnsavedAndUnexportedChoice again)
+    {
+        var prompts = new CountingPrompts();
+        prompts.CombinedAnswers.Enqueue(UnsavedAndUnexportedChoice.SaveAndLeave);
+        prompts.CombinedAnswers.Enqueue(again);
+        LocalScenarioStore store = OakStore();
+        ScenarioEditorWindow window = NewEditorWindow(store, prompts);
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        try
+        {
+            await ShowAsync(window);
+            await OpenOakAsync(window);
+            using var write = new HeldWrites(window.Editor);
+            EditName(window, "OAK saved");
+
+            window.Close();
+            MainWindowHost.Pump();
+            await write.Entered.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            EditName(window, "OAK edited");
+            write.Release();
+            await PumpUntilAsync(() => closed || ((again == UnsavedAndUnexportedChoice.Cancel) && (prompts.CombinedAsked == 2)));
+
+            Assert.Equal(2, prompts.CombinedAsked);
+            string saved = store.ReadWorkingCopyText(Zoa, OakId);
+            if (again == UnsavedAndUnexportedChoice.SaveAndLeave)
+            {
+                Assert.True(closed);
+                Assert.Equal(2, write.Calls);
+                Assert.Contains("OAK edited", saved, StringComparison.Ordinal);
+                return;
+            }
+
+            Assert.False(closed);
+            Assert.True(window.Editor.IsDirty);
+            Assert.Equal("OAK edited", window.Editor.General?.Name);
+            Assert.Contains("OAK saved", saved, StringComparison.Ordinal);
+            Assert.DoesNotContain("OAK edited", saved, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (!closed)
+            {
+                CloseNow(window);
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Close_CopyEditedAfterTheGuardAnswered_AsksAgainInsteadOfClosing()
+    {
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(), new CountingPrompts());
+        var answer = new TaskCompletionSource<bool>();
+        int asked = 0;
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        try
+        {
+            await ShowAsync(window);
+            await OpenOakAsync(window);
+            window.CanCloseNow = () => ((++asked) == 1) ? answer.Task : Task.FromResult(false);
+
+            window.Close();
+            MainWindowHost.Pump();
+            EditName(window, "OAK edited");
+            answer.SetResult(true);
+            MainWindowHost.Pump();
+
+            Assert.False(closed);
+            Assert.Equal(2, asked);
+            Assert.True(window.Editor.IsDirty);
+        }
+        finally
+        {
+            if (!closed)
+            {
+                CloseNow(window);
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Close_EditDuringSaveAndExportAll_AsksAgain()
+    {
+        string folder = YaatPaths.Combine("scenario-editor-tests", Guid.NewGuid().ToString("N"), "export");
+        Directory.CreateDirectory(folder);
+        var prompts = new CountingPrompts { ExportFolder = folder };
+        prompts.CombinedAnswers.Enqueue(UnsavedAndUnexportedChoice.SaveAndExportAll);
+        prompts.CombinedAnswers.Enqueue(UnsavedAndUnexportedChoice.Cancel);
+        LocalScenarioStore store = OakStore();
+        ScenarioEditorWindow window = NewEditorWindow(store, prompts);
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        try
+        {
+            await ShowAsync(window);
+            await OpenOakAsync(window);
+            EditName(window, "OAK saved");
+            EditAfterTheExportGuard(window, "OAK edited");
+
+            window.Close();
+            await PumpUntilAsync(() => closed || (prompts.CombinedAsked == 2));
+
+            Assert.False(closed);
+            Assert.Equal(2, prompts.CombinedAsked);
+            Assert.True(window.Editor.IsDirty);
+            Assert.Equal("OAK edited", window.Editor.General?.Name);
+            string exported = File.ReadAllText(Assert.Single(Directory.GetFiles(folder)));
+            Assert.Contains("OAK saved", exported, StringComparison.Ordinal);
+            Assert.DoesNotContain("OAK edited", exported, StringComparison.Ordinal);
+            Assert.Contains("OAK saved", store.ReadWorkingCopyText(Zoa, OakId), StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (!closed)
+            {
+                CloseNow(window);
+            }
+        }
+    }
+
     [AvaloniaFact]
     public async Task Close_WithNothingUnexported_ClosesAtOnce()
     {
@@ -2503,6 +2627,36 @@ public class ScenarioEditorWindowTests
     private static void CloseFor(Window window, WindowCloseReason reason) =>
         typeof(Window).GetMethod("CloseCore", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, [reason, true, false]);
 
+    // Pumps the UI thread until the condition holds; fails on a hang.
+    private static async Task PumpUntilAsync(Func<bool> done)
+    {
+        DateTime hangGuard = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (!done())
+        {
+            Assert.True(DateTime.UtcNow < hangGuard, "hung: the close never settled");
+            MainWindowHost.Pump();
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        MainWindowHost.Pump();
+    }
+
+    // Renames the open copy once, right after the browser's export guard lets it be exported: an edit made while Save and
+    // export all runs, after the copy was saved and judged.
+    private static void EditAfterTheExportGuard(ScenarioEditorWindow window, string name)
+    {
+        Func<string, string, Task<bool>> guard = window.Browser.ExportGuard;
+        window.Browser.ExportGuard = async (artcc, id) =>
+        {
+            bool allowed = await guard(artcc, id);
+            window.Browser.ExportGuard = guard;
+            ScenarioGeneralViewModel general = window.Editor.General ?? throw new InvalidOperationException("nothing is open");
+            general.Name = name;
+            general.CommitNameCommand.Execute(null);
+            return allowed;
+        };
+    }
+
     // A file of the Sim tests' committed test data, found from the test's output folder up.
     private static string SimTestData(string name)
     {
@@ -2531,9 +2685,40 @@ public class ScenarioEditorWindowTests
         public Task<IReadOnlyList<string>> GetEditableArtccsAsync(CancellationToken ct) => Task.FromResult(Artccs);
     }
 
+    // Holds every save's write of an editor until the test releases it, counting them; the write then goes through the
+    // session.
+    private sealed class HeldWrites : IDisposable
+    {
+        private readonly ManualResetEventSlim _release = new(false);
+        private readonly TaskCompletionSource _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _calls;
+
+        public HeldWrites(ScenarioEditorViewModel editor) =>
+            editor.WriteSession = (session, ticket) =>
+            {
+                Interlocked.Increment(ref _calls);
+                _entered.TrySetResult();
+                Assert.True(_release.Wait(TimeSpan.FromMinutes(5)), "Hung: the held write was never released.");
+                session.WriteSave(ticket);
+            };
+
+        public Task Entered => _entered.Task;
+
+        public int Calls => Volatile.Read(ref _calls);
+
+        public void Release() => _release.Set();
+
+        public void Dispose()
+        {
+            _release.Set();
+            _release.Dispose();
+        }
+    }
+
     // The window's dialogs, counting the unsaved-changes question and answering it Discard, the unexported-changes question
-    // answering it UnexportedAnswer (Leave unless set) and the combined question answering it CombinedAnswer
-    // (DiscardAndLeave unless set); nothing else is asked.
+    // answering it UnexportedAnswer (Leave unless set) and the combined question answering it from CombinedAnswers, then
+    // CombinedAnswer (DiscardAndLeave unless set); the export-all folder picker answers ExportFolder (null, cancelled,
+    // unless set); nothing else is asked.
     private sealed class CountingPrompts : IScenarioBrowserPrompts
     {
         public int UnsavedAsked { get; private set; }
@@ -2545,6 +2730,11 @@ public class ScenarioEditorWindowTests
         public int CombinedAsked { get; private set; }
 
         public UnsavedAndUnexportedChoice CombinedAnswer { get; set; } = UnsavedAndUnexportedChoice.DiscardAndLeave;
+
+        // The combined question's answers, in order, before CombinedAnswer.
+        public Queue<UnsavedAndUnexportedChoice> CombinedAnswers { get; } = new();
+
+        public string? ExportFolder { get; set; }
 
         // When set, the combined question answers with this task (one the test completes later) instead of CombinedAnswer.
         public Task<UnsavedAndUnexportedChoice>? PendingCombined { get; set; }
@@ -2564,7 +2754,7 @@ public class ScenarioEditorWindowTests
 
         public Task<string?> PickExportPathAsync(string suggestedFileName) => Task.FromResult<string?>(null);
 
-        public Task<string?> PickExportFolderAsync() => Task.FromResult<string?>(null);
+        public Task<string?> PickExportFolderAsync() => Task.FromResult(ExportFolder);
 
         public Task<UnsavedChangesChoice> AskUnsavedChangesAsync(string scenarioName, UnsavedChangesContext context)
         {
@@ -2592,7 +2782,7 @@ public class ScenarioEditorWindowTests
         )
         {
             CombinedAsked++;
-            return PendingCombined ?? Task.FromResult(CombinedAnswer);
+            return PendingCombined ?? Task.FromResult((CombinedAnswers.Count > 0) ? CombinedAnswers.Dequeue() : CombinedAnswer);
         }
 
         public Queue<ScenarioMergeResult?> MergeAnswers { get; } = new();

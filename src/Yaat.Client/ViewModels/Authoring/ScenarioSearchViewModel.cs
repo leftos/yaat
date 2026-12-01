@@ -38,6 +38,12 @@ public sealed record ScenarioSearchContext
 
     /// <summary>Gets the random source of new preset command ids.</summary>
     public required Random Random { get; init; }
+
+    /// <summary>
+    /// Gets what runs once Apply checked or Revert last apply wrote working copies to the store, so the editor reads again a
+    /// copy whose open read was in flight.
+    /// </summary>
+    public required Action CopiesWritten { get; init; }
 }
 
 /// <summary>

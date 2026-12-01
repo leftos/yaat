@@ -222,6 +222,13 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
     public Func<string, string, Task<bool>> MergeGuard { get; set; } = (_, _) => Task.FromResult(true);
 
     /// <summary>
+    /// Gets or sets what the leave questions (<see cref="CanCloseAsync"/>, <see cref="CanSwitchArtccAsync"/>) wait for
+    /// before they read <see cref="UnsavedCopy"/>: the open copy's save being written. The editor sets it; with no editor,
+    /// or no save in flight, it is complete at once.
+    /// </summary>
+    public Func<Task> SaveSettled { get; set; } = () => Task.CompletedTask;
+
+    /// <summary>
     /// Whether the window may close now. The rows are re-read, then one question is asked: the combined unsaved-and-
     /// unexported question when the open copy (<see cref="UnsavedCopy"/>) has unsaved edits, else the unexported-changes
     /// question when copies have unexported changes. Nothing is saved, discarded or exported before the answer. With
@@ -958,6 +965,19 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
     // question, the combined one when the open copy has unsaved edits, else the unexported one when copies are marked;
     // with neither it answers true at once. A failed re-read answers Cancel, with a notice.
     private Task<bool> AskBeforeLeaving(UnexportedChangesContext context)
+    {
+        Task settled = SaveSettled();
+        return settled.IsCompleted ? AskBeforeLeavingNow(context) : AskAfterSaveAsync(settled, context);
+    }
+
+    // Plain await: the question is asked back on the UI thread once the save in flight ended.
+    private async Task<bool> AskAfterSaveAsync(Task settled, UnexportedChangesContext context)
+    {
+        await settled;
+        return await AskBeforeLeavingNow(context);
+    }
+
+    private Task<bool> AskBeforeLeavingNow(UnexportedChangesContext context)
     {
         if (_disposed)
         {

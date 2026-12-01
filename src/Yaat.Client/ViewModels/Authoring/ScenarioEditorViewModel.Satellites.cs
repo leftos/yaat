@@ -331,6 +331,7 @@ public sealed partial class ScenarioEditorViewModel
             Post = _services.Post,
             Clock = _services.Clock,
             Random = _services.Random,
+            CopiesWritten = NoteCopiesWritten,
         };
     }
 
@@ -393,8 +394,13 @@ public sealed partial class ScenarioEditorViewModel
             ApplyToOpenCopy = rows => (OpenSessionIn(artccId) is null) ? 0 : ApplyProcedureFixupToOpenCopy(rows),
             Navigation = () => NavigationDatabase.InstanceOrNull,
             Post = _services.Post,
+            CopiesWritten = NoteCopiesWritten,
         };
     }
+
+    // A satellite wrote working copies to the store; they raise no replace, so the copy epoch moves here and an open whose
+    // read began before reads again.
+    private void NoteCopiesWritten() => _copyEpoch++;
 
     // The open session when its copy belongs to the ARTCC; null otherwise.
     private ScenarioEditSession? OpenSessionIn(string artccId) =>

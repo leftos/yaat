@@ -466,4 +466,96 @@ public class ScenarioEditSessionTests
         {
             _ = ScenarioEditSession.OverText(Zoa, IdA, "{ \"name\": ");
         });
+
+    // One save over a fresh copy of IdA after the edit: through Save() or through PrepareSave, WriteSave and CompleteSave.
+    private static (ScenarioSaveResult Result, bool Dirty, byte[] File) SaveOnce(Action<Yaat.Sim.Scenarios.Scenario>? change, bool split)
+    {
+        (ScenarioSaveResult, bool, byte[]) outcome = default;
+        WithCopy(
+            IdA,
+            TrainingFixtures.Read(IdA),
+            (root, store) =>
+            {
+                var session = new ScenarioEditSession(store, Zoa, IdA);
+                if (change is not null)
+                {
+                    _ = session.Edit("Change", change);
+                }
+
+                ScenarioSaveResult result = split ? SplitSave(session) : session.Save();
+                outcome = (result, session.IsDirty, File.ReadAllBytes(TrainingFixtures.LocalPath(root, IdA)));
+            }
+        );
+        return outcome;
+    }
+
+    private static ScenarioSaveResult SplitSave(ScenarioEditSession session)
+    {
+        ScenarioSavePreparation prepared = session.PrepareSave();
+        if (!prepared.HasTicket)
+        {
+            Assert.Null(prepared.Ticket);
+            return prepared.Skipped;
+        }
+
+        ScenarioSaveTicket ticket = prepared.Ticket;
+        Assert.Null(prepared.Skipped);
+        Assert.Same(session, ticket.Session);
+        session.WriteSave(ticket);
+        session.CompleteSave(ticket);
+        return new ScenarioSaveResult(ScenarioSaveOutcome.Saved, null);
+    }
+
+    [Fact]
+    public void PrepareWriteComplete_MatchesSave_ForSavedUnchangedRefused()
+    {
+        Action<Yaat.Sim.Scenarios.Scenario>?[] changes = [s => s.Name = "Renamed scenario", null, s => s.Name = " "];
+        ScenarioSaveOutcome[] expected = [ScenarioSaveOutcome.Saved, ScenarioSaveOutcome.Unchanged, ScenarioSaveOutcome.Refused];
+        for (int i = 0; i < changes.Length; i++)
+        {
+            (ScenarioSaveResult whole, bool wholeDirty, byte[] wholeFile) = SaveOnce(changes[i], split: false);
+            (ScenarioSaveResult split, bool splitDirty, byte[] splitFile) = SaveOnce(changes[i], split: true);
+
+            Assert.Equal(expected[i], whole.Outcome);
+            Assert.Equal(whole, split);
+            Assert.Equal(wholeDirty, splitDirty);
+            Assert.Equal(wholeFile, splitFile);
+        }
+    }
+
+    [Fact]
+    public void CompleteSave_SetsLastSavedToTheTicketText_NotTheCurrentText()
+    {
+        WithCopy(
+            IdA,
+            TrainingFixtures.Read(IdA),
+            (root, store) =>
+            {
+                var session = new ScenarioEditSession(store, Zoa, IdA);
+                _ = session.Edit("Rename", s => s.Name = "First name");
+                ScenarioSaveTicket ticket = Assert.IsType<ScenarioSaveTicket>(session.PrepareSave().Ticket);
+                session.WriteSave(ticket);
+                _ = session.Edit("Rename", s => s.Name = "Second name");
+
+                session.CompleteSave(ticket);
+
+                Assert.True(session.IsDirty);
+                Assert.Equal("First name", SavedJson(root, IdA)["name"]!.GetValue<string>());
+                Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+                Assert.Equal("Second name", SavedJson(root, IdA)["name"]!.GetValue<string>());
+                Assert.True(session.Undo());
+                Assert.True(session.IsDirty);
+            }
+        );
+    }
+
+    [Fact]
+    public void OverTextSession_PrepareSaveThrows_AsSaveDoes()
+    {
+        var session = ScenarioEditSession.OverText(Zoa, IdA, TrainingFixtures.Read(IdA));
+        _ = session.Edit("Rename", s => s.Name = "Merged aircraft");
+
+        Assert.Throws<InvalidOperationException>(() => session.PrepareSave());
+        Assert.Throws<InvalidOperationException>(() => session.Save());
+    }
 }

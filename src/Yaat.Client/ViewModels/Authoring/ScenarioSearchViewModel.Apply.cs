@@ -28,6 +28,7 @@ public sealed partial class ScenarioSearchViewModel
         OutcomeLines.Clear();
         int appliedInEditor = ApplyInEditor(inEditor, names);
         ScenarioSearchWriteResult written = ScenarioSearch.Write(_context.Store, ArtccId, toStore, OpenIds(_context.OpenCopyId()));
+        _context.CopiesWritten();
         int routeSkipped = Rows.Count(r => r.HasNewError && (!r.IsIncluded));
         ScenarioCopyRef? editorCopy = (appliedInEditor > 0) ? inEditor[0].Copy : null;
         ShowWritten(written, names);
@@ -49,6 +50,7 @@ public sealed partial class ScenarioSearchViewModel
         }
 
         ScenarioSearchRevertResult reverted = ScenarioSearch.Revert(_context.Store, ArtccId, last.Written, OpenIds(_context.OpenCopyId()));
+        _context.CopiesWritten();
         OutcomeLines.Clear();
         foreach (ScenarioCopyRevert copy in reverted.Copies)
         {

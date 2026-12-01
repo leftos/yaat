@@ -265,6 +265,7 @@ public sealed class ScenarioExportViewModelTests : IDisposable
         await _fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
         Assert.Equal(ScenarioEditorViewModel.ReplacedByImportText, editor.SaveMessage);
         _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Save);
+        _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Save);
         string target = Target("lima.json");
         _fx.Prompts.ExportPath = target;
 
@@ -273,7 +274,7 @@ public sealed class ScenarioExportViewModelTests : IDisposable
         Rename(editor, "Lima Three");
         await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
 
-        Assert.Equal([UnsavedChangesContext.Export], _fx.Prompts.UnsavedContexts);
+        Assert.Equal([UnsavedChangesContext.Export, UnsavedChangesContext.Close], _fx.Prompts.UnsavedContexts);
         Assert.Equal("Lima Three", _fx.CopyJsonString("L1", "name"));
         Assert.False(editor.IsDirty);
     }

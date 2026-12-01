@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Scenarios;
@@ -135,23 +136,38 @@ public sealed class ScenarioEditSession
 
     /// <summary>
     /// Writes the document to the working copy when it changed since the last save; a scenario the store would call
-    /// corrupt (no name) is refused and nothing is written. Undo and redo steps are kept.
+    /// corrupt (no name) is refused and nothing is written. Undo and redo steps are kept. The same as
+    /// <see cref="PrepareSave"/>, then <see cref="WriteSave"/> and <see cref="CompleteSave"/> on one thread.
     /// </summary>
     /// <returns>Whether the document was saved, had nothing to save, or was refused and why.</returns>
     /// <exception cref="InvalidOperationException">The session was opened over text, so it has no working copy to write.</exception>
     public ScenarioSaveResult Save()
     {
-        if (_store is null)
+        ScenarioSavePreparation prepared = PrepareSave();
+        if (!prepared.HasTicket)
         {
-            throw new InvalidOperationException(
-                "A session opened over text has no working copy to save to; open the session from the store to save."
-            );
+            return prepared.Skipped;
         }
 
+        WriteSave(prepared.Ticket);
+        CompleteSave(prepared.Ticket);
+        return new ScenarioSaveResult(ScenarioSaveOutcome.Saved, null);
+    }
+
+    /// <summary>
+    /// The first part of a save, on the session's thread: snapshots the document's text and checks it. A document unchanged
+    /// since the last save, or one the store would call corrupt (no name), gives no ticket and the save's result; any other
+    /// gives the ticket <see cref="WriteSave"/> writes.
+    /// </summary>
+    /// <returns>The ticket to write, or the result of a save with nothing to write.</returns>
+    /// <exception cref="InvalidOperationException">The session was opened over text, so it has no working copy to write.</exception>
+    public ScenarioSavePreparation PrepareSave()
+    {
+        _ = RequireStore();
         string text = _currentText;
         if (string.Equals(text, _lastSavedText, StringComparison.Ordinal))
         {
-            return new ScenarioSaveResult(ScenarioSaveOutcome.Unchanged, null);
+            return ScenarioSavePreparation.Skip(new ScenarioSaveResult(ScenarioSaveOutcome.Unchanged, null));
         }
 
         string? reason = LocalScenarioStore.CheckScenario(text, out _);
@@ -162,12 +178,50 @@ public sealed class ScenarioEditSession
                 Log.LogInformation("Save of scenario {Id} refused: {Reason}", ScenarioId, reason);
             }
 
-            return new ScenarioSaveResult(ScenarioSaveOutcome.Refused, reason);
+            return ScenarioSavePreparation.Skip(new ScenarioSaveResult(ScenarioSaveOutcome.Refused, reason));
         }
 
-        _store.SaveWorkingCopy(ArtccId, ScenarioId, text);
-        _lastSavedText = text;
-        return new ScenarioSaveResult(ScenarioSaveOutcome.Saved, null);
+        return ScenarioSavePreparation.Write(new ScenarioSaveTicket(this, text));
+    }
+
+    /// <summary>
+    /// The second part of a save: writes the ticket's text to the working copy. Safe on any thread, alongside edits on
+    /// the session's thread: it reads only the ticket and the store, which serialises its writes.
+    /// </summary>
+    /// <param name="ticket">The ticket <see cref="PrepareSave"/> gave this session.</param>
+    /// <exception cref="ArgumentException">The ticket belongs to another session.</exception>
+    /// <exception cref="InvalidOperationException">The session was opened over text, so it has no working copy to write.</exception>
+    /// <exception cref="IOException">The working copy or its backup could not be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The working copy may not be written.</exception>
+    public void WriteSave(ScenarioSaveTicket ticket)
+    {
+        RequireOwnTicket(ticket);
+        RequireStore().SaveWorkingCopy(ArtccId, ScenarioId, ticket.Text);
+    }
+
+    /// <summary>
+    /// The last part of a save, on the session's thread once <see cref="WriteSave"/> wrote the ticket: the ticket's text is
+    /// the saved text now, so an edit made while it was written leaves the session dirty.
+    /// </summary>
+    /// <param name="ticket">The ticket written.</param>
+    /// <exception cref="ArgumentException">The ticket belongs to another session.</exception>
+    public void CompleteSave(ScenarioSaveTicket ticket)
+    {
+        RequireOwnTicket(ticket);
+        _lastSavedText = ticket.Text;
+    }
+
+    private LocalScenarioStore RequireStore() =>
+        _store
+        ?? throw new InvalidOperationException("A session opened over text has no working copy to save to; open the session from the store to save.");
+
+    private void RequireOwnTicket(ScenarioSaveTicket ticket)
+    {
+        ArgumentNullException.ThrowIfNull(ticket);
+        if (!ReferenceEquals(ticket.Session, this))
+        {
+            throw new ArgumentException("The save ticket belongs to another session.", nameof(ticket));
+        }
     }
 
     private static string ReadWorkingCopyText(LocalScenarioStore store, string artccId, string scenarioId)
@@ -201,6 +255,51 @@ public enum ScenarioSaveOutcome
 
     /// <summary>The document is not a scenario the store keeps (no name); nothing was written and the result says why.</summary>
     Refused,
+}
+
+/// <summary>
+/// What <see cref="ScenarioEditSession.PrepareSave"/> found: a ticket to write, or the result of a save with nothing to
+/// write.
+/// </summary>
+/// <remarks>Exactly one of <see cref="Ticket"/> and <see cref="Skipped"/> is set.</remarks>
+public sealed class ScenarioSavePreparation
+{
+    private ScenarioSavePreparation(ScenarioSaveTicket? ticket, ScenarioSaveResult? skipped)
+    {
+        Ticket = ticket;
+        Skipped = skipped;
+    }
+
+    /// <summary>Gets the text to write and its session; null when there is nothing to write.</summary>
+    public ScenarioSaveTicket? Ticket { get; }
+
+    /// <summary>Gets the save's result when there is nothing to write (unchanged, or refused and why); null otherwise.</summary>
+    public ScenarioSaveResult? Skipped { get; }
+
+    /// <summary>Gets a value indicating whether there is a ticket to write; else <see cref="Skipped"/> says why not.</summary>
+    [MemberNotNullWhen(true, nameof(Ticket))]
+    [MemberNotNullWhen(false, nameof(Skipped))]
+    public bool HasTicket => Ticket is not null;
+
+    internal static ScenarioSavePreparation Write(ScenarioSaveTicket ticket) => new(ticket ?? throw new ArgumentNullException(nameof(ticket)), null);
+
+    internal static ScenarioSavePreparation Skip(ScenarioSaveResult result) => new(null, result ?? throw new ArgumentNullException(nameof(result)));
+}
+
+/// <summary>One save's text, snapshotted on the session's thread, and the session it belongs to.</summary>
+public sealed class ScenarioSaveTicket
+{
+    internal ScenarioSaveTicket(ScenarioEditSession session, string text)
+    {
+        Session = session;
+        Text = text;
+    }
+
+    /// <summary>Gets the session whose document the text is.</summary>
+    public ScenarioEditSession Session { get; }
+
+    /// <summary>Gets the document's text when the save was prepared.</summary>
+    public string Text { get; }
 }
 
 /// <summary>The outcome of <see cref="ScenarioEditSession.Save"/>.</summary>

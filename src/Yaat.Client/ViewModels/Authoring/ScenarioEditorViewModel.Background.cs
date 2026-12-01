@@ -1,0 +1,471 @@
+using System.Runtime.ExceptionServices;
+using Microsoft.Extensions.Logging;
+using Yaat.Sim.Authoring;
+
+namespace Yaat.Client.ViewModels.Authoring;
+
+/// <summary>
+/// The editor's file work off the UI thread: an open reads and parses the working copy on the pool and builds the tabs
+/// back on the UI thread, a newer open dropping an older one's read; a save snapshots and checks the text on the UI
+/// thread, writes it on the pool and marks it saved back on the UI thread. One save runs at a time: a second save of the
+/// same copy waits for the one in flight and answers its outcome, and every leave question waits for it first. Every save
+/// funnels through one check: none starts while an import or merge is marked over its copy, and a copy an import
+/// replaced under unsaved edits asks before it is written over, once per replace for every save waiting together.
+/// </summary>
+public sealed partial class ScenarioEditorViewModel
+{
+    /// <summary>The save message while a save is being written.</summary>
+    public const string SavingText = "Saving…";
+
+    // The imports and merges about to write over a working copy's file, one entry per start; empty when none is.
+    private readonly List<PendingReplace> _pendingReplaces = [];
+
+    private SaveInFlight? _saving;
+
+    // The overwrite-the-import question up for a session and the replace count it was asked at; null when none is. The
+    // saves of that session held at that count wait for its answer instead of asking again.
+    private (ScenarioEditSession Session, int Replaces, Task<UnsavedChangesChoice> Answer)? _overwriteQuestion;
+
+    // Counts the imports that replaced the open copy's file, so a save written meanwhile keeps the replaced warning.
+    private int _replaces;
+
+    // What an open does once its read ended: dropped (overtaken), opened, asks the leave question again, or reads again
+    // (a replace or delete landed during the read).
+    private enum OpenStep
+    {
+        Dropped,
+        Opened,
+        AskAgain,
+        ReadAgain,
+    }
+
+    /// <summary>Gets a value indicating whether the open copy's save is being written; Save is disabled until it ends.</summary>
+    public bool IsSaving => (_saving is { } saving) && ReferenceEquals(saving.Session, Session);
+
+    /// <summary>Gets or sets the open's pool step: reads and parses a working copy. Tests wrap it to hold it.</summary>
+    internal Func<LocalScenarioStore, string, string, ScenarioEditSession> ReadSession { get; set; } =
+        static (store, artccId, id) => new ScenarioEditSession(store, artccId, id);
+
+    /// <summary>Gets or sets the save's pool step: writes a ticket. Tests wrap it to hold it or fail it.</summary>
+    internal Action<ScenarioEditSession, ScenarioSaveTicket> WriteSession { get; set; } = static (session, ticket) => session.WriteSave(ticket);
+
+    // The pool read of an open; its failure is handed back, not thrown, so the UI thread decides whether it still counts.
+    private static async Task<(ScenarioEditSession? Session, Exception? Failure)> ReadOffUiAsync(
+        Func<LocalScenarioStore, string, string, ScenarioEditSession> read,
+        LocalScenarioStore store,
+        string artccId,
+        string id
+    )
+    {
+        try
+        {
+            return (await Task.Run(() => read(store, artccId, id)), null);
+        }
+        catch (Exception ex)
+        {
+            return (null, ex);
+        }
+    }
+
+    // On the UI thread once the read ended: unless the open is dropped, reads again or asks again first (StepBeforeApply),
+    // what is open closes and the copy opens, or the read's failure is thrown for OpenAsync's OpenError.
+    private OpenStep ApplyOpen(int seq, int epoch, string id, ScenarioEditSession? session, Exception? failure)
+    {
+        if (StepBeforeApply(seq, epoch, id, failure) is { } step)
+        {
+            return step;
+        }
+
+        CloseSession();
+        OpenError = null;
+        if (session is null)
+        {
+            ExceptionDispatchInfo.Throw(failure ?? new InvalidOperationException("The open's read gave no session."));
+        }
+
+        HookUp(session);
+        return OpenStep.Opened;
+    }
+
+    // What an open does instead of applying its read; null to apply it. An open overtaken by a newer one (or by a dispose)
+    // drops its read with no side effect. A read older than a replace or delete of a copy (the epoch moved) is read again.
+    // A copy still open with unsaved edits, or with its save still being written (a clean look mid-write can hide an undo
+    // the write overtakes), was edited after the leave answer, which only lets a clean, saved or discarded copy go, so the
+    // question is asked again first.
+    private OpenStep? StepBeforeApply(int seq, int epoch, string id, Exception? failure)
+    {
+        if (_disposed || (seq != _openSeq))
+        {
+            if (Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug(failure, "Scenario editor: the open of {Id} was overtaken by a newer one; its read is dropped", id);
+            }
+
+            return OpenStep.Dropped;
+        }
+
+        if (epoch != _copyEpoch)
+        {
+            return OpenStep.ReadAgain;
+        }
+
+        return ((Session is { IsDirty: true }) || IsSaving) ? OpenStep.AskAgain : null;
+    }
+
+    // Every save's funnel; true only when the document was written. A save of this session already in flight is awaited
+    // and its outcome answered; another session's save in flight, and every import or merge marked over this copy, are
+    // waited for first, so two writes never overlap. A session kept open over a file an import replaced asks before
+    // writing over it: Save covers the replace it was asked about, so a replace landing meanwhile asks again; Discard
+    // reloads the import and anything else keeps the replaced warning, both writing nothing. The last checks and the
+    // write's start sit in one UI turn.
+    private async Task<bool> TrySaveAsync(ScenarioEditSession session)
+    {
+        int confirmed = -1;
+        while (true)
+        {
+            if (await WaitTurnAsync(session) is { } joined)
+            {
+                return joined;
+            }
+
+            if (!ReferenceEquals(Session, session))
+            {
+                return false;
+            }
+
+            if (!ReferenceEquals(_replacedUnder, session) || (confirmed == _replaces))
+            {
+                return await StartSave(session);
+            }
+
+            int replaces = _replaces;
+            if (!await ConfirmOverwriteImportAsync(session, replaces))
+            {
+                return false;
+            }
+
+            confirmed = replaces;
+        }
+    }
+
+    // Starts the write of what the session holds now, in the UI turn of the checks before it, and finishes with its
+    // outcome. An unchanged or refused document writes nothing and sets the save message at once; a write shows
+    // "Saving…" until it ends on the UI thread.
+    private Task<bool> StartSave(ScenarioEditSession session)
+    {
+        ScenarioSavePreparation prepared = session.PrepareSave();
+        if (!prepared.HasTicket)
+        {
+            SaveMessage = prepared.Skipped.Reason;
+            NotifyState();
+            return Task.FromResult(false);
+        }
+
+        var saving = new SaveInFlight(session, _replaces);
+        _saving = saving;
+        SaveMessage = SavingText;
+        NotifyState();
+        _ = WriteThenCompleteAsync(saving, prepared.Ticket);
+        return saving.Completion;
+    }
+
+    // True to write over the imported file. Discard reloads the import instead, in the one save that still finds the
+    // session open; Cancel, a failed prompt or a session no longer open writes nothing.
+    private async Task<bool> ConfirmOverwriteImportAsync(ScenarioEditSession session, int replaces)
+    {
+        UnsavedChangesChoice choice = await OverwriteAnswerAsync(session, replaces);
+        if (!ReferenceEquals(Session, session))
+        {
+            return false;
+        }
+
+        if (choice == UnsavedChangesChoice.Discard)
+        {
+            Reload(session.ArtccId, session.ScenarioId);
+        }
+
+        return choice == UnsavedChangesChoice.Save;
+    }
+
+    // The overwrite question for the session at this replace count: the one already up when there is one, so the saves
+    // held together ask once; else it is asked now and forgotten once answered, so a later Save asks afresh.
+    private async Task<UnsavedChangesChoice> OverwriteAnswerAsync(ScenarioEditSession session, int replaces)
+    {
+        if ((_overwriteQuestion is { } asked) && ReferenceEquals(asked.Session, session) && (asked.Replaces == replaces))
+        {
+            return await asked.Answer;
+        }
+
+        Task<UnsavedChangesChoice> answer = AskOverwriteImportAsync(session);
+        _overwriteQuestion = (session, replaces, answer);
+        try
+        {
+            return await answer;
+        }
+        finally
+        {
+            if (ReferenceEquals(_overwriteQuestion?.Answer, answer))
+            {
+                _overwriteQuestion = null;
+            }
+        }
+    }
+
+    // The unsaved-changes question, as before a close, about writing over the imported file; a failed prompt is Cancel.
+    private async Task<UnsavedChangesChoice> AskOverwriteImportAsync(ScenarioEditSession session)
+    {
+        try
+        {
+            return await _services.Prompts.AskUnsavedChangesAsync(DisplayName(session), UnsavedChangesContext.Close);
+        }
+        catch (Exception ex)
+        {
+            LogFailure(ex, "asking before a save over an imported file");
+            return UnsavedChangesChoice.Cancel;
+        }
+    }
+
+    // Waits out what must end before this session writes: another session's save, and every import or merge marked over
+    // this copy's file; answers the outcome of this session's own save in flight when there is one, else null.
+    private async Task<bool?> WaitTurnAsync(ScenarioEditSession session)
+    {
+        while (true)
+        {
+            if (_disposed)
+            {
+                return false;
+            }
+
+            if (_saving is { } inFlight)
+            {
+                if (ReferenceEquals(inFlight.Session, session))
+                {
+                    return await inFlight.Completion;
+                }
+
+                await SettleAsync(inFlight.Completion);
+            }
+            else if (ReplaceSettledAsync(session) is { IsCompleted: false } replace)
+            {
+                await replace;
+            }
+            else
+            {
+                return null;
+            }
+        }
+    }
+
+    // The browser's ReplaceStarting: an import or merge is about to write a working copy. The copy is marked first, so a
+    // save of it started from now waits until the write is applied (or abandoned); then the save in flight lands.
+    private async Task StartReplaceAsync(string artccId, string id)
+    {
+        MarkReplacePending(artccId, id);
+        await SaveSettledAsync();
+    }
+
+    // One more import or merge will write over the copy's file: its saves wait until every replace of it has ended. A new
+    // mark completes nothing, so no save held behind an earlier one goes on.
+    private void MarkReplacePending(string artccId, string id) => _pendingReplaces.Add(new PendingReplace(artccId, id));
+
+    // The browser's ReplaceEnded: one write over the copy is applied, failed or never ran, so one mark of the copy goes. It
+    // is removed before it completes: the saves waiting on it go on inline and wait for the copy's other marks.
+    private void EndReplace(string artccId, string id)
+    {
+        int at = _pendingReplaces.FindIndex(p => p.Covers(artccId, id));
+        if (at < 0)
+        {
+            return;
+        }
+
+        PendingReplace ended = _pendingReplaces[at];
+        _pendingReplaces.RemoveAt(at);
+        ended.Done.TrySetResult();
+    }
+
+    // Dispose: every mark goes, so the saves held behind any of them go on and, the editor disposed, write nothing.
+    private void EndEveryReplace()
+    {
+        PendingReplace[] ended = [.. _pendingReplaces];
+        _pendingReplaces.Clear();
+        foreach (PendingReplace pending in ended)
+        {
+            pending.Done.TrySetResult();
+        }
+    }
+
+    // Finishes once the first import or merge marked over the session's copy ended (WaitTurnAsync then looks again);
+    // already complete when none is.
+    private Task ReplaceSettledAsync(ScenarioEditSession session) =>
+        _pendingReplaces.Find(p => p.Covers(session.ArtccId, session.ScenarioId))?.Done.Task ?? Task.CompletedTask;
+
+    // Never faults: the write's outcome, or the failure the UI step rethrows, ends the save's completion. A failure that
+    // kept the UI step from running (the post threw) also clears the save in flight, so no leave waits on it again.
+    private async Task WriteThenCompleteAsync(SaveInFlight saving, ScenarioSaveTicket ticket)
+    {
+        Action<ScenarioEditSession, ScenarioSaveTicket> write = WriteSession;
+        Exception? failure = null;
+        try
+        {
+            await Task.Run(() => write(saving.Session, ticket));
+        }
+        catch (Exception ex)
+        {
+            failure = ex;
+        }
+
+        try
+        {
+            saving.Finish(await OnUiAsync(() => CompleteSaveOnUi(saving, ticket, failure)));
+        }
+        catch (Exception ex)
+        {
+            if (ReferenceEquals(_saving, saving))
+            {
+                _saving = null;
+            }
+
+            saving.Fail(ex);
+        }
+    }
+
+    // On the UI thread once the write ended. A session no longer open gets nothing applied. An import that replaced the
+    // file while it was written keeps the session dirty with the replaced warning, so its next Save asks first.
+    private bool CompleteSaveOnUi(SaveInFlight saving, ScenarioSaveTicket ticket, Exception? failure)
+    {
+        if (ReferenceEquals(_saving, saving))
+        {
+            _saving = null;
+        }
+
+        ScenarioEditSession session = saving.Session;
+        if (_disposed || !ReferenceEquals(Session, session))
+        {
+            return CompleteStaleSave(session, failure);
+        }
+
+        if (failure is not null)
+        {
+            return FailSave(session, failure);
+        }
+
+        if (saving.Replaces == _replaces)
+        {
+            session.CompleteSave(ticket);
+            if (ReferenceEquals(_replacedUnder, session))
+            {
+                _replacedUnder = null;
+            }
+        }
+
+        SaveMessage = ReferenceEquals(_replacedUnder, session) ? ReplacedByImportText : null;
+        NotifyState();
+        return true;
+    }
+
+    // A write failure keeps the session dirty with "Couldn't save: …"; any other failure clears "Saving…" and is rethrown
+    // unlogged, as before the save left the UI thread, for whoever runs the save to report.
+    private bool FailSave(ScenarioEditSession session, Exception failure)
+    {
+        if (failure is not (IOException or UnauthorizedAccessException))
+        {
+            SaveMessage = ReferenceEquals(_replacedUnder, session) ? ReplacedByImportText : null;
+            NotifyState();
+            ExceptionDispatchInfo.Throw(failure);
+        }
+
+        LogFailure(failure, "saving " + session.ScenarioId);
+        SaveMessage = $"Couldn't save: {failure.Message}";
+        NotifyState();
+        return false;
+    }
+
+    // The write of a session closed (or of an editor disposed) while it ran: the file is written or not, and nothing is
+    // shown on what is open now.
+    private bool CompleteStaleSave(ScenarioEditSession session, Exception? failure)
+    {
+        if (failure is not null)
+        {
+            LogFailure(failure, "saving " + session.ScenarioId + " after it was closed");
+        }
+        else if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("Scenario editor: the save of {Id} ended after it was closed; nothing shown", session.ScenarioId);
+        }
+
+        if (!_disposed)
+        {
+            NotifyState();
+        }
+
+        return (failure is null) && !_disposed;
+    }
+
+    // The browser's SaveSettled, and the first step of every leave question here: finishes once the save in flight, if
+    // any, has ended; already complete when none is.
+    private Task SaveSettledAsync() => (_saving is { } saving) ? SettleAsync(saving.Completion) : Task.CompletedTask;
+
+    // A failure is the save's own to report (its message, or its rethrow to the command); a waiter only notes it.
+    private static async Task SettleAsync(Task<bool> save)
+    {
+        try
+        {
+            _ = await save;
+        }
+        catch (Exception ex)
+        {
+            if (Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug("Scenario editor: the save waited for failed ({Message}); going on", ex.Message);
+            }
+        }
+    }
+
+    // Runs the function through the post seam and finishes with its result once it has run. The continuations run inline
+    // where it completes, on the UI thread, so the caller goes on there (tests run the queue as the UI thread).
+    private Task<T> OnUiAsync<T>(Func<T> action)
+    {
+        var done = new TaskCompletionSource<T>();
+        _services.Post(() =>
+        {
+            try
+            {
+                done.SetResult(action());
+            }
+            catch (Exception ex)
+            {
+                done.SetException(ex);
+            }
+        });
+        return done.Task;
+    }
+
+    // An import or merge writing over one working copy; its continuations run inline, on the UI thread where it ends.
+    private sealed class PendingReplace(string artccId, string id)
+    {
+        public string ArtccId { get; } = artccId;
+
+        public string Id { get; } = id;
+
+        public TaskCompletionSource Done { get; } = new();
+
+        public bool Covers(string artccId, string scenarioId) => (ArtccId == artccId) && (Id == scenarioId);
+    }
+
+    // One save being written: its session, the replace count when it started, and its completion, which exists before
+    // anything about the save is shown. Its continuations run inline, on the UI thread where it ends.
+    private sealed class SaveInFlight(ScenarioEditSession session, int replaces)
+    {
+        private readonly TaskCompletionSource<bool> _done = new();
+
+        public ScenarioEditSession Session { get; } = session;
+
+        public int Replaces { get; } = replaces;
+
+        public Task<bool> Completion => _done.Task;
+
+        public void Finish(bool written) => _done.SetResult(written);
+
+        public void Fail(Exception failure) => _done.SetException(failure);
+    }
+}

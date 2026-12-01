@@ -171,9 +171,14 @@ internal sealed class ScenarioEditorFixture : IDisposable
         );
 
     /// <summary>A browser and an editor over it, the browser's first load and resync done.</summary>
-    public async Task<(ScenarioBrowserViewModel Browser, ScenarioEditorViewModel Editor)> OpenEditor()
+    public Task<(ScenarioBrowserViewModel Browser, ScenarioEditorViewModel Editor)> OpenEditor() => OpenEditorWith(s => s);
+
+    /// <summary>A browser and an editor over services the test adjusts, the browser's first load and resync done.</summary>
+    public async Task<(ScenarioBrowserViewModel Browser, ScenarioEditorViewModel Editor)> OpenEditorWith(
+        Func<ScenarioBrowserServices, ScenarioBrowserServices> adjust
+    )
     {
-        ScenarioBrowserServices services = Services();
+        ScenarioBrowserServices services = adjust(Services());
         var browser = new ScenarioBrowserViewModel(services);
         ScenarioEditorViewModel editor = NewEditor(browser, services);
         _owned.Add(browser);
@@ -484,15 +489,60 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
     }
 }
 
+/// <summary>
+/// A pool step of the editor (an open's read or a save's write) held until the test releases it: it records the thread it
+/// ran on and how often it ran, signals when it starts, and fails, once released, when told to.
+/// </summary>
+internal sealed class HeldStep : IDisposable
+{
+    private static readonly TimeSpan Limit = TimeSpan.FromMinutes(5);
+
+    private readonly ManualResetEventSlim _release = new(false);
+    private readonly TaskCompletionSource<int> _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _calls;
+
+    /// <summary>Gets the managed thread id the step first ran on, once it started.</summary>
+    public Task<int> Entered => _entered.Task;
+
+    /// <summary>Gets how many times the step ran.</summary>
+    public int Calls => Volatile.Read(ref _calls);
+
+    /// <summary>Gets or sets the failure the step throws once released, as a failed write or read; null to go on.</summary>
+    public Exception? Failure { get; set; }
+
+    /// <summary>Runs on the pool thread: signals, waits for the release, then throws the failure when there is one.</summary>
+    public void Hold()
+    {
+        Interlocked.Increment(ref _calls);
+        _entered.TrySetResult(Environment.CurrentManagedThreadId);
+        Assert.True(_release.Wait(Limit), "Hung: the held step was never released.");
+        if (Failure is { } failure)
+        {
+            throw failure;
+        }
+    }
+
+    public void Release() => _release.Set();
+
+    public void Dispose()
+    {
+        _release.Set();
+        _release.Dispose();
+    }
+}
+
 /// <summary>The UI thread as a queue: each test runs the posted actions when, and in the order, it chooses.</summary>
 internal sealed class QueuedPost : IDisposable
 {
     // Every wait's backstop: it fires only on a hang, so it is minutes, far past any load delay (load-proof-tests).
-    private static readonly TimeSpan Limit = TimeSpan.FromMinutes(5);
+    internal static readonly TimeSpan Limit = TimeSpan.FromMinutes(5);
 
     private readonly Lock _gate = new();
     private readonly List<Action> _pending = [];
     private readonly SemaphoreSlim _posted = new(0);
+    private QueueContext? _context;
+    private int _contextPosts;
+    private int _refuseNext;
 
     public int Count
     {
@@ -505,8 +555,19 @@ internal sealed class QueuedPost : IDisposable
         }
     }
 
+    /// <summary>Gets how many steps the flows started under <see cref="OnContext"/> have posted to the queue.</summary>
+    public int ContextPosts => Volatile.Read(ref _contextPosts);
+
+    /// <summary>Makes the next post throw instead of queuing its action, as a dispatcher that is shutting down does.</summary>
+    public void RefuseNextPost() => Volatile.Write(ref _refuseNext, 1);
+
     public void Post(Action action)
     {
+        if (Interlocked.Exchange(ref _refuseNext, 0) == 1)
+        {
+            throw new InvalidOperationException("The UI post was refused.");
+        }
+
         lock (_gate)
         {
             _pending.Add(action);
@@ -565,5 +626,56 @@ internal sealed class QueuedPost : IDisposable
         }
     }
 
+    // Waits, running nothing, until the flows started under OnContext have posted count steps in all.
+    public async Task WaitForContextPosts(int count)
+    {
+        DateTime deadline = DateTime.UtcNow + Limit;
+        while (ContextPosts < count)
+        {
+            Assert.True(DateTime.UtcNow < deadline, $"Hung: {count} context posts never arrived.");
+            await _posted.WaitAsync(50);
+        }
+    }
+
+    // Runs the start of a flow under a SynchronizationContext over this queue, as the UI thread's dispatcher is: every
+    // await the flow reaches resumes through the queue, in order, with the context current again. Two waiters on one
+    // completion then resume one after the other, as on the UI thread; without it the runtime runs only the first inline
+    // and sends the others to the pool, beside the queue.
+    public void OnContext(Action start)
+    {
+        SynchronizationContext? old = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(_context ??= new QueueContext(this));
+        try
+        {
+            start();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(old);
+        }
+    }
+
     public void Dispose() => _posted.Dispose();
+
+    // Posts to the queue and runs each callback with itself current, so the flow's next await comes back here too.
+    private sealed class QueueContext(QueuedPost queue) : SynchronizationContext
+    {
+        // A step posted once the test ended (a held step its dispose let go) has no queue left to run on: it is dropped,
+        // rather than thrown on the pool, where it would end the test process.
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            try
+            {
+                queue.Post(() => queue.OnContext(() => d(state)));
+            }
+            catch (ObjectDisposedException)
+            {
+                return;
+            }
+
+            Interlocked.Increment(ref queue._contextPosts);
+        }
+
+        public override SynchronizationContext CreateCopy() => this;
+    }
 }

@@ -13,6 +13,20 @@ namespace Yaat.Client.ViewModels.Authoring;
 // older YAATEdit version wrote is a notice.
 public sealed partial class ScenarioBrowserViewModel
 {
+    /// <summary>
+    /// Gets or sets what is run, on the UI thread, before an import or merge writes over a working copy (its ARTCC and
+    /// id; an import runs it before its ReplaceGuard is asked): the editor lets its save in flight land first and holds
+    /// later saves of that copy until <see cref="ReplaceEnded"/>. With no editor it is complete at once.
+    /// </summary>
+    public Func<string, string, Task> ReplaceStarting { get; set; } = (_, _) => Task.CompletedTask;
+
+    /// <summary>
+    /// Gets or sets what is told, on the UI thread, once for each <see cref="ReplaceStarting"/>, when that import or merge
+    /// has ended, written or not (its ARTCC and id); the editor lets the saves held for it go on. With no editor it does
+    /// nothing.
+    /// </summary>
+    public Action<string, string> ReplaceEnded { get; set; } = (_, _) => { };
+
     /// <summary>The merge window's note when an import is compared with the scenario holding its id.</summary>
     public const string ImportCompareTwoWayNote = "The file and this scenario share no saved base version, so every difference is yours to choose.";
 
@@ -54,11 +68,34 @@ public sealed partial class ScenarioBrowserViewModel
         }
 
         (ImportIdChoice choice, conflict) = await ChooseImportIdAsync(artcc, file, conflict, remaining, run).ConfigureAwait(false);
-        if (!await MayReplaceAsync(artcc, file, conflict, choice).ConfigureAwait(false))
+        if (ReplacedCopyId(file, conflict, choice) is { } id)
         {
+            await ReplacingAsync(artcc, id, () => ImportOverCopyAsync(artcc, file, id, choice, run)).ConfigureAwait(false);
             return;
         }
 
+        await ImportChosenAsync(artcc, file, choice, run).ConfigureAwait(false);
+    }
+
+    // The working copy the file replaces: its id when the file keeps an id a working copy holds; else null.
+    private static string? ReplacedCopyId(ImportFile file, ScenarioIdConflict? conflict, ImportIdChoice choice) =>
+        ((choice == ImportIdChoice.KeepId) && (conflict is ScenarioIdConflict.WorkingCopy or ScenarioIdConflict.Both)) ? file.Id : null;
+
+    // Keeping the id of a file whose working copy exists replaces that copy, inside ReplacingAsync's mark: the ReplaceGuard
+    // is asked first (the editor asks when it has the copy open with unsaved edits); no skips this file only.
+    private async Task ImportOverCopyAsync(string artcc, ImportFile file, string id, ImportIdChoice choice, ImportRun run)
+    {
+        if (await PromptAsync(file.Label, () => ReplaceGuard(artcc, id), false).ConfigureAwait(false))
+        {
+            await ImportChosenAsync(artcc, file, choice, run).ConfigureAwait(false);
+        }
+    }
+
+    // Imports the file as chosen on the pool; its notices, and WorkingCopyReplaced when it overwrote a working copy, are
+    // posted to the UI thread.
+    private async Task ImportChosenAsync(string artcc, ImportFile file, ImportIdChoice choice, ImportRun run)
+    {
+        LocalScenarioStore store = _services.Store;
         (_, ImportResult? result) = await TryStoreAsync(file.Label, "importing", () => store.ImportScenario(artcc, file.Text, choice, NextId))
             .ConfigureAwait(false);
         if (result is not null)
@@ -66,22 +103,6 @@ public sealed partial class ScenarioBrowserViewModel
             run.LastId = result.Id ?? run.LastId;
             await OnUiAsync(() => NoteImport(artcc, file, result)).ConfigureAwait(false);
         }
-    }
-
-    // Keeping the id of a file whose working copy exists replaces that copy: the ReplaceGuard is asked first (the editor
-    // asks when it has the copy open with unsaved edits); false skips this file only.
-    private async Task<bool> MayReplaceAsync(string artcc, ImportFile file, ScenarioIdConflict? conflict, ImportIdChoice choice)
-    {
-        if (
-            (choice != ImportIdChoice.KeepId)
-            || (conflict is not (ScenarioIdConflict.WorkingCopy or ScenarioIdConflict.Both))
-            || (file.Id is not { } id)
-        )
-        {
-            return true;
-        }
-
-        return await PromptAsync(file.Label, () => ReplaceGuard(artcc, id), false).ConfigureAwait(false);
     }
 
     private static ImportFile ReadImportFile(string path)
@@ -265,9 +286,41 @@ public sealed partial class ScenarioBrowserViewModel
         }
 
         string text = ScenarioNullNormalizer.Repair(WithStoredId(merged, id), out int nullsFixed);
-        await Task.Run(() => store.SaveWorkingCopy(artcc, id, text)).ConfigureAwait(false);
-        await OnUiAsync(() => NoteRepairedMerge(file, nullsFixed)).ConfigureAwait(false);
-        await OnUiAsync(() => WorkingCopyReplaced?.Invoke(this, new ScenarioWorkingCopyReplacedEventArgs(artcc, id))).ConfigureAwait(false);
+        await ReplacingAsync(
+                artcc,
+                id,
+                async () =>
+                {
+                    await Task.Run(() => store.SaveWorkingCopy(artcc, id, text)).ConfigureAwait(false);
+                    await OnUiAsync(() => NoteRepairedMerge(file, nullsFixed)).ConfigureAwait(false);
+                    await OnUiAsync(() => WorkingCopyReplaced?.Invoke(this, new ScenarioWorkingCopyReplacedEventArgs(artcc, id)))
+                        .ConfigureAwait(false);
+                }
+            )
+            .ConfigureAwait(false);
+    }
+
+    // An import's or merge's write over a working copy, between ReplaceStarting and ReplaceEnded (also when the write
+    // throws or never runs), so every start has its one end.
+    private async Task ReplacingAsync(string artcc, string id, Func<Task> write)
+    {
+        await OnUiThenAsync(() => ReplaceStarting(artcc, id)).ConfigureAwait(false);
+        try
+        {
+            await write().ConfigureAwait(false);
+        }
+        finally
+        {
+            await OnUiAsync(() => ReplaceEnded(artcc, id)).ConfigureAwait(false);
+        }
+    }
+
+    // Starts the asynchronous UI work on the UI thread and finishes once it has.
+    private async Task OnUiThenAsync(Func<Task> start)
+    {
+        Task started = Task.CompletedTask;
+        await OnUiAsync(() => started = start()).ConfigureAwait(false);
+        await started.ConfigureAwait(false);
     }
 
     // The notice an applied merge posts when it repaired empty numbers an older YAATEdit file left null; nothing otherwise.

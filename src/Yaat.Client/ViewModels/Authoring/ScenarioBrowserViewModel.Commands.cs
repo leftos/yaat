@@ -88,6 +88,8 @@ public sealed partial class ScenarioBrowserViewModel
             return;
         }
 
+        // An open copy's save in flight lands first, so it cannot bring the deleted file back.
+        await OnUiThenAsync(SaveSettled).ConfigureAwait(false);
         LocalScenarioStore store = _services.Store;
         if (await TryDoAsync(row.Name, "deleting", () => store.DeleteWorkingCopy(artcc, row.Id)).ConfigureAwait(false))
         {
