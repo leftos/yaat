@@ -44,7 +44,7 @@ public static class GeoJsonMapWriter
     }
 
     /// <summary>
-    /// Writes the document to <paramref name="path"/> through <see cref="AtomicTextFile.WriteAllText"/>, so a failed write
+    /// Writes the document to <paramref name="path"/> through <see cref="StoreFiles.WriteAtomically"/>, so a failed write
     /// leaves the old file whole.
     /// </summary>
     /// <param name="document">The map to write.</param>
@@ -65,7 +65,7 @@ public static class GeoJsonMapWriter
             );
         }
 
-        AtomicTextFile.WriteAllText(fullPath, Write(document));
+        StoreFiles.WriteAtomically(fullPath, Write(document));
         if (Log.IsEnabled(LogLevel.Information))
         {
             Log.LogInformation("Wrote airport map {Path} ({Count} features)", fullPath, document.Features.Count);

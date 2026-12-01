@@ -826,7 +826,7 @@ Top-level properties YAAT does not recognize are ignored, so the file can carry 
 - A part the caller carries writes its key; a null part leaves the key as the file has it, present or absent. A key leaves the file only when the caller names it for removal.
 - Every other key keeps its bytes and its place, as do the file's indentation and line ends (`SidecarJsonText`, the splicer `AirportSidecarWriter` shares). A new file is two-space-indented with LF.
 - An emptied sidecar stays as `{}`; it is never deleted. A write that changes nothing writes nothing.
-- It writes through `AtomicTextFile` and refuses, leaving the file untouched: a folder that is not a source checkout, a blank or path-like ARTCC or scenario id (a separator, `..`, a character a file name cannot hold), a file that does not parse as strict JSON with an object root, a repeated key, and a key that spells an owned key in another case (the loader would read it and a write would add the owned twin).
+- It writes through `StoreFiles.WriteAtomically` and refuses, leaving the file untouched: a folder that is not a source checkout, a blank or path-like ARTCC or scenario id (a separator, `..`, a character a file name cannot hold), a file that does not parse as strict JSON with an object root, a repeated key, and a key that spells an owned key in another case (the loader would read it and a write would add the owned twin).
 - An existing file whose name matches the id (the way the loader matches it) is edited; else a new `{id}.json` is created in the ARTCC's existing folder (any case) or an upper-case one.
 
 `ScenarioArwyTriggers.Read` gives the runways a scenario's `TimeOffset` 0 `ARWY` triggers set, in the `activeRunways` shape, for prefilling it.

@@ -1,19 +1,20 @@
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 
 namespace Yaat.Sim;
 
 /// <summary>
-/// File primitives shared by the scenario store, the ARTCC list and the downloader: an atomic whole-file write and the id
-/// rule every file and folder name of the store follows. They live in the root namespace so <c>Yaat.Sim.Data.Vnas</c>
-/// does not depend on <c>Yaat.Sim.Authoring</c> for them.
+/// File primitives shared by every writer of the library — the scenario store, the ARTCC list, the downloader, the airport
+/// map and the sidecars: an atomic whole-file write and the id rule every file and folder name of the store follows. They
+/// live in the root namespace so every layer of the library shares them without depending on one another.
 /// </summary>
 internal static partial class StoreFiles
 {
-    private const int MaxMoveAttempts = 5;
+    private const int MaxMoveAttempts = 8;
 
-    // Short steps (10, 20, 30, 40 ms): when a caller holds a lock, other workers wait on it.
-    private const int MoveRetryStepMs = 10;
+    // A just-written target is often held for a few milliseconds by a scan; the steps (25, 50, ... ms) add up to about 0.7 s.
+    private const int MoveRetryStepMs = 25;
 
     private static readonly ILogger Log = SimLog.CreateLogger("StoreFiles");
 
@@ -25,41 +26,59 @@ internal static partial class StoreFiles
     /// <returns>True when the id can name a file or folder of the store.</returns>
     internal static bool IsValidId(string? id) => (id is not null) && IdPattern().IsMatch(id) && !ReservedNamePattern().IsMatch(id);
 
-    /// <summary>Writes <paramref name="text"/> to <paramref name="path"/> in one step, so no reader sees a half-written file.</summary>
+    /// <summary>
+    /// Writes <paramref name="text"/> to <paramref name="path"/> as UTF-8 without a byte order mark: first to
+    /// <c>{path}.{guid}.tmp</c> beside it, then moved over the target, so no reader sees a half-written file.
+    /// </summary>
     /// <remarks>
-    /// It writes a uniquely named sibling, then replaces the target, so a reader sees the old file or the new one. The
-    /// replacing move is retried briefly because an antivirus scan can hold a just-written target.
+    /// A reader sees the old file or the new one. The replacing move is retried with a growing wait (about 0.7 s in all)
+    /// while a scan or another process holds the target open, and the temp file is deleted whatever happens. A bare file
+    /// name is taken relative to the current directory.
     /// </remarks>
     /// <param name="path">The file to create or replace; its folder is created when it is missing.</param>
-    /// <param name="text">The text to write.</param>
+    /// <param name="text">The whole new content.</param>
+    /// <exception cref="IOException">The target stayed locked through every attempt, or the temp file could not be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The target or its folder cannot be written.</exception>
     internal static void WriteAtomically(string path, string text)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string tmpPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(text);
+        string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (!string.IsNullOrEmpty(folder))
+        {
+            Directory.CreateDirectory(folder);
+        }
+
+        string tmpPath = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            File.WriteAllText(tmpPath, text);
-            for (int attempt = 1; ; attempt++)
-            {
-                try
-                {
-                    File.Move(tmpPath, path, overwrite: true);
-                    return;
-                }
-                catch (Exception ex) when ((ex is UnauthorizedAccessException or IOException) && (attempt < MaxMoveAttempts))
-                {
-                    if (Log.IsEnabled(LogLevel.Debug))
-                    {
-                        Log.LogDebug(ex, "Replacing {Path} failed on attempt {Attempt}; retrying", path, attempt);
-                    }
-
-                    Thread.Sleep(MoveRetryStepMs * attempt);
-                }
-            }
+            File.WriteAllText(tmpPath, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            ReplaceWithRetry(tmpPath, path);
         }
         finally
         {
             DeleteTemp(tmpPath);
+        }
+    }
+
+    private static void ReplaceWithRetry(string tmpPath, string path)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(tmpPath, path, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when ((ex is UnauthorizedAccessException or IOException) && (attempt < MaxMoveAttempts))
+            {
+                if (Log.IsEnabled(LogLevel.Debug))
+                {
+                    Log.LogDebug(ex, "Replacing {Path} failed on attempt {Attempt}; retrying", path, attempt);
+                }
+
+                Thread.Sleep(MoveRetryStepMs * attempt);
+            }
         }
     }
 

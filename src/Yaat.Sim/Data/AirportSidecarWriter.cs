@@ -4,7 +4,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Authoring;
-using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Authoring.Gates;
 using Yaat.Sim.Data.Airport;
 
@@ -167,10 +166,10 @@ public sealed record SidecarParkingAreas(
 /// sidecar that loads last (<see cref="AirportSidecarLoader.SidecarFilesInLoadOrder"/>; the last file wins), else a new
 /// <c>{ARTCC}/Airports/{faa id}.json</c> holding only <c>airportId</c> and the touched keys. A name is never left in both
 /// lists, and a name already in the list its mark names keeps its place. The file is checked to parse before it is
-/// touched and replaced only through <see cref="AtomicTextFile"/> (UTF-8 without a byte order mark); the edited value is
-/// written with the file's own line end, and the rest of its text is kept as it is. A <c>parkingAreas</c> edit splices
-/// per entry: a touched entry is re-serialized alone (its string lists on one line, its other keys kept), a new one is
-/// appended, an emptied one deleted, and every other entry keeps its bytes.
+/// touched and replaced only through <see cref="StoreFiles.WriteAtomically"/> (UTF-8 without a byte order mark); the
+/// edited value is written with the file's own line end, and the rest of its text is kept as it is. A <c>parkingAreas</c>
+/// edit splices per entry: a touched entry is re-serialized alone (its string lists on one line, its other keys kept), a
+/// new one is appended, an emptied one deleted, and every other entry keeps its bytes.
 /// </summary>
 public static class AirportSidecarWriter
 {
@@ -847,7 +846,7 @@ public static class AirportSidecarWriter
     {
         try
         {
-            AtomicTextFile.WriteAllText(path, text);
+            StoreFiles.WriteAtomically(path, text);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

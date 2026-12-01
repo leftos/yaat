@@ -4,7 +4,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Authoring;
-using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
@@ -264,7 +263,7 @@ public static class ScenarioSidecarWriter
     {
         try
         {
-            AtomicTextFile.WriteAllText(path, text);
+            StoreFiles.WriteAtomically(path, text);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Yaat.Sim.Authoring.AirportMap;
 
 namespace Yaat.Sim.Data.Vnas;
 
@@ -208,7 +207,7 @@ public sealed class ArtccConfigSource(HttpClient http, string cacheRoot, Func<Da
     {
         try
         {
-            AtomicTextFile.WriteAllText(path, good.Text);
+            StoreFiles.WriteAtomically(path, good.Text);
             File.SetLastWriteTimeUtc(path, good.WrittenUtc);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

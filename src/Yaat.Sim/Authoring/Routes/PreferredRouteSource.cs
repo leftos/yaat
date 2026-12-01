@@ -3,7 +3,6 @@ using System.IO.Compression;
 using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
-using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
 
@@ -342,7 +341,7 @@ public sealed partial class PreferredRouteSource(HttpClient? http, string? cache
 
         try
         {
-            AtomicTextFile.WriteAllText(path, csv);
+            StoreFiles.WriteAtomically(path, csv);
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
