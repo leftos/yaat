@@ -6,7 +6,6 @@ using Microsoft.Extensions.Logging;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Scenarios;
-using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Data;
 
@@ -262,7 +261,7 @@ public static class ScenarioSidecarWriter
     private static bool IsSet(ScenarioSidecar content, string key) =>
         key switch
         {
-            "activeRunways" => content.ActiveRunways is not null,
+            "activeRunways" => content.ActiveRunwayTokens is not null,
             "studentLowestPosition" => content.StudentLowestPosition is not null,
             "liveSession" => content.LiveSession is not null,
             "vfrArrivalGenerators" => content.VfrArrivalGenerators is not null,
@@ -335,7 +334,7 @@ public static class ScenarioSidecarWriter
     // the content does not carry that part.
     private static List<(string Key, string? Value)> Values(ScenarioSidecar content, string newLine) =>
         [
-            (OwnedKeys[0], Format(content.ActiveRunways is { } runways ? ActiveRunwayListParser.ToTokenLists(runways) : null, newLine)),
+            (OwnedKeys[0], Format(content.ActiveRunwayTokens, newLine)),
             (OwnedKeys[1], Format(content.StudentLowestPosition is { } level ? AtcPositionLevels.Code(level) : null, newLine)),
             (OwnedKeys[2], Format(content.LiveSession, newLine)),
             (OwnedKeys[3], Format(content.VfrArrivalGenerators, newLine)),

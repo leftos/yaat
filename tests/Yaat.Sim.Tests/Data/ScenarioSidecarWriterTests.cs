@@ -57,7 +57,7 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
     {
         ScenarioSidecarWriteResult result = Write(
             "oak-golden",
-            new ScenarioSidecar { ActiveRunways = Runways("28L", "28R"), StudentLowestPosition = AtcPositionLevel.Tower }
+            new ScenarioSidecar { ActiveRunwayTokens = Runways("28L", "28R"), StudentLowestPosition = AtcPositionLevel.Tower }
         );
 
         string path = Path.Combine(Scenarios, "oak-golden.json");
@@ -76,7 +76,7 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
     {
         var content = new ScenarioSidecar
         {
-            ActiveRunways = Runways("28L", "28R"),
+            ActiveRunwayTokens = Runways("28L", "28R"),
             StudentLowestPosition = AtcPositionLevel.Tower,
             LiveSession = true,
             VfrArrivalGenerators =
@@ -101,7 +101,7 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
         ScenarioSidecarLoadResult loaded = ScenarioSidecarLoader.LoadAll(Artccs);
         Assert.Empty(loaded.Warnings);
         ScenarioSidecar read = loaded.Find("ZOA", "every-part")!;
-        Assert.Equal(ActiveRunwayListParser.ToTokenLists(content.ActiveRunways), ActiveRunwayListParser.ToTokenLists(read.ActiveRunways!));
+        Assert.Equal(ActiveRunwayListParser.ToTokenLists(content.ActiveRunways!), ActiveRunwayListParser.ToTokenLists(read.ActiveRunways!));
         Assert.Equal(AtcPositionLevel.Tower, read.StudentLowestPosition);
         Assert.True(read.LiveSession);
         Assert.Equal(
@@ -126,7 +126,7 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
 
         ScenarioSidecarWriteResult result = Write(
             "zeta",
-            new ScenarioSidecar { ActiveRunways = Runways("28R"), StudentLowestPosition = AtcPositionLevel.Tower }
+            new ScenarioSidecar { ActiveRunwayTokens = Runways("28R"), StudentLowestPosition = AtcPositionLevel.Tower }
         );
 
         Assert.True(result.Written, result.Message);
@@ -140,7 +140,7 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
 
         ScenarioSidecarWriteResult result = Write(
             "zeta",
-            new ScenarioSidecar { ActiveRunways = Runways("28R"), StudentLowestPosition = AtcPositionLevel.Tower }
+            new ScenarioSidecar { ActiveRunwayTokens = Runways("28R"), StudentLowestPosition = AtcPositionLevel.Tower }
         );
 
         Assert.True(result.Written, result.Message);
@@ -154,7 +154,7 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
         string before = "{\n  \"vfrArrivalGenerators\": " + Generators + ",\n  \"custom\": \"x\"";
         string path = Existing("kept", before + "\n}\n");
 
-        ScenarioSidecarWriteResult result = Write("kept", new ScenarioSidecar { ActiveRunways = Runways("28L") });
+        ScenarioSidecarWriteResult result = Write("kept", new ScenarioSidecar { ActiveRunwayTokens = Runways("28L") });
 
         Assert.True(result.Written, result.Message);
         string appended = ",\n  \"activeRunways\": {\n    \"OAK\": [\n      \"28L\"\n    ]\n  }";
@@ -217,7 +217,7 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
     [Fact]
     public void SameContent_Unchanged()
     {
-        var content = new ScenarioSidecar { ActiveRunways = Runways("28L", "28R"), StudentLowestPosition = AtcPositionLevel.Tower };
+        var content = new ScenarioSidecar { ActiveRunwayTokens = Runways("28L", "28R"), StudentLowestPosition = AtcPositionLevel.Tower };
         Assert.True(Write("same", content).Written);
         string path = Path.Combine(Scenarios, "same.json");
         byte[] before = File.ReadAllBytes(path);
@@ -328,8 +328,37 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
         Assert.Equal("{\n  \"custom\": 1,\n  \"studentLowestPosition\": \"TWR\"\n}\n", File.ReadAllText(path));
     }
 
-    private static ActiveRunways Runways(params string[] tokens) =>
-        ActiveRunwayListParser.FromTokenLists(new Dictionary<string, List<string>?> { ["OAK"] = [.. tokens] }, "test", []);
+    [Fact]
+    public void NoneAirport_RoundTripsAsEmptyList()
+    {
+        var tokens = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["OAK"] = [], ["SFO"] = ["28L", "28R"] };
+
+        ScenarioSidecarWriteResult result = Write("none-beside", new ScenarioSidecar { ActiveRunwayTokens = tokens });
+
+        string path = Path.Combine(Scenarios, "none-beside.json");
+        Assert.True(result.Written, result.Message);
+        const string expected = "{\n  \"activeRunways\": {\n    \"OAK\": [],\n    \"SFO\": [\n      \"28L\",\n      \"28R\"\n    ]\n  }\n}\n";
+        Assert.Equal(expected, File.ReadAllText(path));
+        ScenarioSidecarLoadResult loaded = ScenarioSidecarLoader.LoadAll(Artccs);
+        Assert.Empty(loaded.Warnings);
+        ScenarioSidecar read = loaded.Find("ZOA", "none-beside")!;
+        Assert.Empty(read.ActiveRunwayTokens!["OAK"]);
+        Assert.Equal(["28L", "28R"], read.ActiveRunwayTokens["SFO"]);
+        Assert.Empty(read.ActiveRunways!.For("OAK"));
+        Assert.Equal(ScenarioSidecarWriteStatus.Unchanged, Write("none-beside", read).Status);
+        Assert.Equal(expected, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void NoneOnly_WritesEmptyList()
+    {
+        var tokens = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["OAK"] = [] };
+
+        ScenarioSidecarWriteResult result = Write("none-only", new ScenarioSidecar { ActiveRunwayTokens = tokens });
+
+        Assert.True(result.Written, result.Message);
+        Assert.Equal("{\n  \"activeRunways\": {\n    \"OAK\": []\n  }\n}\n", File.ReadAllText(Path.Combine(Scenarios, "none-only.json")));
+    }
 
     private static string Crlf(string text) => text.Replace("\n", "\r\n", StringComparison.Ordinal);
 
@@ -420,7 +449,7 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
     public void Unchanged_ReturnsTheCurrentStamp()
     {
         string path = Existing("golden", Golden);
-        var content = new ScenarioSidecar { ActiveRunways = Runways("28L", "28R"), StudentLowestPosition = AtcPositionLevel.Tower };
+        var content = new ScenarioSidecar { ActiveRunwayTokens = Runways("28L", "28R"), StudentLowestPosition = AtcPositionLevel.Tower };
 
         ScenarioSidecarWriteResult result = WriteExpecting("golden", content, ScenarioFileStamp.Of(Golden));
 
@@ -469,6 +498,8 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
         Assert.Equal(path, Assert.Single(Directory.GetFiles(Scenarios)));
     }
 
+    private static Dictionary<string, IReadOnlyList<string>> Runways(params string[] tokens) => new(StringComparer.Ordinal) { ["OAK"] = [.. tokens] };
+
     // Writes with the stamp of the file as it is now, as a caller that just read it would.
     private ScenarioSidecarWriteResult Write(string scenarioId, ScenarioSidecar content, params string[] removeKeys)
     {
@@ -491,7 +522,7 @@ public sealed class ScenarioSidecarWriterTests : IDisposable
     {
         string path = Existing("refused", text);
 
-        ScenarioSidecarWriteResult result = Write("refused", new ScenarioSidecar { ActiveRunways = Runways("28L"), LiveSession = true });
+        ScenarioSidecarWriteResult result = Write("refused", new ScenarioSidecar { ActiveRunwayTokens = Runways("28L"), LiveSession = true });
 
         Assert.Equal(ScenarioSidecarWriteStatus.UnreadableSidecar, result.Status);
         Assert.StartsWith("src/Yaat.Sim/Data/ARTCCs/ZOA/Scenarios/refused.json ", result.Message, StringComparison.Ordinal);

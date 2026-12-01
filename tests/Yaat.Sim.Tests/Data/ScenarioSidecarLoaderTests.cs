@@ -165,11 +165,97 @@ public sealed class ScenarioSidecarLoaderTests
             ScenarioSidecar? sidecar = result.Find("ZOA", "oak");
             Assert.NotNull(sidecar);
             Assert.Null(sidecar!.ActiveRunways);
+            Assert.Null(sidecar.ActiveRunwayTokens);
         }
         finally
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    [Fact]
+    public void EmptyList_KeptInTokens_RuntimeHasNoRunways()
+    {
+        string root = NewRoot();
+        WriteSidecar(root, "ZOA", "oak.json", """{ "activeRunways": { "OAK": [] } }""");
+
+        try
+        {
+            ScenarioSidecarLoadResult result = ScenarioSidecarLoader.LoadAll(root);
+
+            Assert.Empty(result.Warnings);
+            ScenarioSidecar sidecar = result.Find("ZOA", "oak")!;
+            KeyValuePair<string, IReadOnlyList<string>> oak = Assert.Single(sidecar.ActiveRunwayTokens!);
+            Assert.Equal("OAK", oak.Key);
+            Assert.Empty(oak.Value);
+            Assert.NotNull(sidecar.ActiveRunways);
+            Assert.Empty(sidecar.ActiveRunways.For("OAK"));
+            Assert.Equal(ActiveRunways.Empty, sidecar.ActiveRunways);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("OAK", "28l", "28l")]
+    [InlineData("KOAK", "28L", "KOAK")]
+    public void ActiveRunwayTokens_NotCanonical_Throws(string airport, string token, string named)
+    {
+        var tokens = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { [airport] = [token] };
+
+        ArgumentException ex = Assert.Throws<ArgumentException>(() => new ScenarioSidecar { ActiveRunwayTokens = tokens });
+
+        Assert.Contains("not canonical", ex.Message, StringComparison.Ordinal);
+        Assert.Contains(named, ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ActiveRunwayTokens_BadToken_Throws()
+    {
+        var tokens = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["OAK"] = ["XYZ"] };
+
+        ArgumentException ex = Assert.Throws<ArgumentException>(() => new ScenarioSidecar { ActiveRunwayTokens = tokens });
+
+        Assert.Contains("XYZ", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ActiveRunwayTokens_Duplicate_Throws()
+    {
+        var tokens = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["OAK"] = ["28L", "D28L"] };
+
+        ArgumentException ex = Assert.Throws<ArgumentException>(() => new ScenarioSidecar { ActiveRunwayTokens = tokens });
+
+        Assert.Contains("listed twice", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ActiveRunwayTokens_Canonical_Accepted()
+    {
+        var tokens = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["OAK"] = ["D28L", "A28R", "30"], ["SFO"] = [] };
+
+        var sidecar = new ScenarioSidecar { ActiveRunwayTokens = tokens };
+
+        Assert.Equal(["D28L", "A28R", "30"], sidecar.ActiveRunwayTokens!["OAK"]);
+        Assert.Empty(sidecar.ActiveRunwayTokens["SFO"]);
+        Assert.Equal(["D28L", "A28R", "30"], sidecar.ActiveRunways!.For("OAK").Select(runway => runway.ToToken()));
+    }
+
+    [Fact]
+    public void ActiveRunwayTokens_CallerMutationAfterConstruction_ChangesNothing()
+    {
+        List<string> oak = ["28L"];
+        var tokens = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["OAK"] = oak };
+        var sidecar = new ScenarioSidecar { ActiveRunwayTokens = tokens };
+
+        oak.Add("28R");
+        tokens["SFO"] = ["10L"];
+
+        Assert.Equal(["28L"], Assert.Single(sidecar.ActiveRunwayTokens!).Value);
+        Assert.Equal(["28L"], sidecar.ActiveRunways!.For("OAK").Select(runway => runway.ToToken()));
+        Assert.Empty(sidecar.ActiveRunways.For("SFO"));
     }
 
     [Fact]
@@ -256,6 +342,8 @@ public sealed class ScenarioSidecarLoaderTests
             Assert.NotNull(sidecar);
             Assert.Empty(sidecar!.ActiveRunways!.For("OAK"));
             Assert.Equal("10L", Assert.Single(sidecar.ActiveRunways!.For("SFO")).Designator);
+            Assert.False(sidecar.ActiveRunwayTokens!.ContainsKey("OAK"));
+            Assert.Equal(["10L"], sidecar.ActiveRunwayTokens["SFO"]);
             Assert.Contains(
                 result.Warnings,
                 w => w.Contains("oak.json", StringComparison.Ordinal) && w.Contains(expectedWarning, StringComparison.Ordinal)

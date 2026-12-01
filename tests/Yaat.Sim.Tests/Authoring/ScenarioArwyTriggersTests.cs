@@ -95,6 +95,35 @@ public sealed class ScenarioArwyTriggersTests
         }
     }
 
+    [Fact]
+    public void ArwyNone_RoundTripsThroughWriterAndLoader()
+    {
+        ScenarioArwyRead read = ReadAtStart("ARWY OAK NONE", "ARWY SFO 28L 28R");
+        string root = Path.Combine(Path.GetTempPath(), "yaat-arwy-sidecar-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "src", "Yaat.Sim", "Data", "ARTCCs", "ZOA"));
+        File.WriteAllText(Path.Combine(root, "yaat.slnx"), "<Solution />");
+        try
+        {
+            var target = new ScenarioSidecarTarget(root, "ZOA", "arwy-none");
+            var content = new ScenarioSidecar
+            {
+                ActiveRunwayTokens = read.ActiveRunways.ToDictionary(e => e.Key, e => (IReadOnlyList<string>)[.. e.Value!], StringComparer.Ordinal),
+            };
+
+            Assert.True(ScenarioSidecarWriter.Write(target, content, [], ScenarioFileStamp.Absent).Written);
+
+            ScenarioSidecarFileRead back = ScenarioSidecarLoader.ReadOne(target);
+            Assert.Empty(back.Warnings);
+            Assert.Empty(back.Sidecar!.ActiveRunwayTokens!["OAK"]);
+            Assert.Equal(["28L", "28R"], back.Sidecar.ActiveRunwayTokens["SFO"]);
+            Assert.Empty(back.Sidecar.ActiveRunways!.For("OAK"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static ScenarioArwyRead ReadAtStart(params string[] commands) => Read([.. commands.Select(command => (command, 0))]);
 
     private static ScenarioArwyRead Read(params (string Command, int TimeOffset)[] triggers)

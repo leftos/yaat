@@ -104,6 +104,46 @@ public static partial class ActiveRunwayListParser
             return runways;
         }
 
+        foreach ((string airport, List<ActiveRunway> parsed) in ReadAirports(byAirport, source, warnings))
+        {
+            runways = runways.With(airport, parsed);
+        }
+
+        return runways;
+    }
+
+    /// <summary>
+    /// Reads a token list per airport as <see cref="FromTokenLists"/> does, with the same warnings, but keeps every airport
+    /// whose list reads, an empty list (<c>NONE</c>) included: the airport keyed by its normalized id, each end as its token
+    /// (<see cref="ActiveRunway.ToToken"/>) in listed order, airports in the order they were listed.
+    /// </summary>
+    /// <param name="byAirport">The token lists by airport, as a scenario sidecar carries them.</param>
+    /// <param name="source">What the warnings name as the lists' origin.</param>
+    /// <param name="warnings">Receives a warning for each airport dropped.</param>
+    /// <returns>The airports that read, each with its tokens.</returns>
+    public static Dictionary<string, IReadOnlyList<string>> ReadTokenLists(
+        IReadOnlyDictionary<string, List<string>?> byAirport,
+        string source,
+        List<string> warnings
+    )
+    {
+        var tokens = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach ((string airport, List<ActiveRunway> parsed) in ReadAirports(byAirport, source, warnings))
+        {
+            tokens[airport] = [.. parsed.Select(runway => runway.ToToken())];
+        }
+
+        return tokens;
+    }
+
+    // Every airport whose list reads, in listed order, with its ends; a warning for each one dropped.
+    private static List<(string Airport, List<ActiveRunway> Runways)> ReadAirports(
+        IReadOnlyDictionary<string, List<string>?> byAirport,
+        string source,
+        List<string> warnings
+    )
+    {
+        var airports = new List<(string Airport, List<ActiveRunway> Runways)>();
         var firstSpelling = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach ((string airportId, List<string>? tokens) in byAirport)
         {
@@ -124,11 +164,11 @@ public static partial class ActiveRunwayListParser
 
             if (TryReadList(tokens, source, airport, warnings, out List<ActiveRunway> parsed))
             {
-                runways = runways.With(airport, parsed);
+                airports.Add((airport, parsed));
             }
         }
 
-        return runways;
+        return airports;
     }
 
     /// <summary>

@@ -779,7 +779,7 @@ Runway ends the room starts with, per airport. Each key is an airport id — FAA
 - a `D` prefix (`D28L`) — departures only;
 - an `A` prefix (`A28R`) — arrivals only.
 
-Each list element is exactly one token, so `["28L 28R"]` is one bad entry, not two good ones. Tokens are case-insensitive, and a single-digit designator is normalized to the two-digit form the navigation database uses (`1L` → `01L`). An empty list clears the airport.
+Each list element is exactly one token, so `["28L 28R"]` is one bad entry, not two good ones. Tokens are case-insensitive, and a single-digit designator is normalized to the two-digit form the navigation database uses (`1L` → `01L`). An empty list (`[]`, what `ARWY OAK NONE` gives) means the airport has no active runways: the scenario's room starts it with none, and the Scenario Editor's write keeps the entry as `"OAK": []`.
 
 Anything this loader cannot read is skipped with a warning naming the file, and the rest of the file — and every other file — still loads: a file that does not parse, a null list, a null entry, a token that does not parse, an airport named twice in one file, or two files whose names differ only in case.
 

@@ -19,12 +19,32 @@ public sealed class ScenarioSidecar
     /// </summary>
     public string? SourcePath { get; init; }
 
+    private readonly IReadOnlyDictionary<string, IReadOnlyList<string>>? _activeRunwayTokens;
+
     /// <summary>
-    /// The runways the scenario's room starts with, read from the sidecar's tokens without a navigation-database check.
-    /// Null when the file has no <c>activeRunways</c> key (or it is JSON <c>null</c>): the sidecar leaves the runways to the
-    /// room. A key whose every airport fails to read is not null but empty.
+    /// The sidecar's <c>activeRunways</c> as the file carries them: runway tokens by airport, an airport whose runways are
+    /// <c>NONE</c> kept as an empty list. The loader keeps only airports whose list reads. A value set in code must already
+    /// be canonical (normalized airport ids, each end as <see cref="ActiveRunway.ToToken"/> gives it, no duplicates), or the
+    /// setter throws <see cref="ArgumentException"/>; the sidecar keeps its own copy. Null when the file has no
+    /// <c>activeRunways</c> key (or it is JSON <c>null</c>): the sidecar leaves the runways to the room. This is the part
+    /// <see cref="ScenarioSidecarWriter"/> writes; setting it also sets <see cref="ActiveRunways"/>.
     /// </summary>
-    public ActiveRunways? ActiveRunways { get; init; }
+    public IReadOnlyDictionary<string, IReadOnlyList<string>>? ActiveRunwayTokens
+    {
+        get => _activeRunwayTokens;
+        init
+        {
+            _activeRunwayTokens = value is null ? null : CanonicalCopy(value);
+            ActiveRunways = _activeRunwayTokens is null ? null : RunwaysOf(_activeRunwayTokens);
+        }
+    }
+
+    /// <summary>
+    /// The runways the scenario's room starts with, built from <see cref="ActiveRunwayTokens"/> without a
+    /// navigation-database check: an airport with an empty list has none, as an airport the list omits has none. Null when
+    /// <see cref="ActiveRunwayTokens"/> is null; empty when every airport listed is empty or none read.
+    /// </summary>
+    public ActiveRunways? ActiveRunways { get; private init; }
 
     /// <summary>
     /// The lowest position type a solo student works (<c>studentLowestPosition</c>: <c>DEL</c>, <c>GND</c>, <c>TWR</c>,
@@ -58,6 +78,44 @@ public sealed class ScenarioSidecar
     /// over the one the scenario JSON's aircraft carries. Null when the file has no such key.
     /// </summary>
     public IReadOnlyDictionary<string, ScenarioSidecarAircraft>? Aircraft { get; init; }
+
+    // A fresh copy of token lists that must read with no warning and already be in the form they read as.
+    private static Dictionary<string, IReadOnlyList<string>> CanonicalCopy(IReadOnlyDictionary<string, IReadOnlyList<string>> tokens)
+    {
+        var warnings = new List<string>();
+        Dictionary<string, IReadOnlyList<string>> read = ActiveRunwayListParser.ReadTokenLists(
+            tokens.ToDictionary(entry => entry.Key, entry => entry.Value is null ? null : (List<string>?)[.. entry.Value], StringComparer.Ordinal),
+            nameof(ActiveRunwayTokens),
+            warnings
+        );
+        if (warnings.Count > 0)
+        {
+            throw new ArgumentException(string.Join("; ", warnings), nameof(tokens));
+        }
+
+        foreach ((string airport, IReadOnlyList<string> list) in tokens)
+        {
+            if (!read.TryGetValue(airport, out IReadOnlyList<string>? canonical) || !canonical.SequenceEqual(list, StringComparer.Ordinal))
+            {
+                string normalized = NavigationDatabase.NormalizeAirport(airport);
+                string expected = string.Join(", ", read.GetValueOrDefault(normalized) ?? []);
+                throw new ArgumentException(
+                    $"{nameof(ActiveRunwayTokens)}: {airport} [{string.Join(", ", list)}] is not canonical; expected {normalized} [{expected}]",
+                    nameof(tokens)
+                );
+            }
+        }
+
+        return read;
+    }
+
+    // The runtime runways of token lists already read and canonical.
+    private static ActiveRunways RunwaysOf(IReadOnlyDictionary<string, IReadOnlyList<string>> tokens) =>
+        ActiveRunwayListParser.FromTokenLists(
+            tokens.ToDictionary(entry => entry.Key, entry => (List<string>?)[.. entry.Value], StringComparer.Ordinal),
+            nameof(ActiveRunwayTokens),
+            []
+        );
 
     /// <summary>True when the sidecar carries any part <see cref="ScenarioSidecarMerge"/> applies to the scenario JSON.</summary>
     internal bool HasScenarioParts =>
@@ -284,15 +342,15 @@ public static class ScenarioSidecarLoader
             return null;
         }
 
-        ActiveRunways? runways = sidecarFile.ActiveRunways is null
+        Dictionary<string, IReadOnlyList<string>>? runwayTokens = sidecarFile.ActiveRunways is null
             ? null
-            : ActiveRunwayListParser.FromTokenLists(sidecarFile.ActiveRunways, filePath, warnings);
+            : ActiveRunwayListParser.ReadTokenLists(sidecarFile.ActiveRunways, filePath, warnings);
         AtcPositionLevel? lowest = ReadStudentLowestPosition(sidecarFile.StudentLowestPosition, filePath, warnings);
         ScenarioSidecarParts parts = ScenarioSidecarPartsReader.Read(sidecarFile, filePath, warnings);
         return new ScenarioSidecar
         {
             SourcePath = filePath,
-            ActiveRunways = runways,
+            ActiveRunwayTokens = runwayTokens,
             StudentLowestPosition = lowest,
             VfrArrivalGenerators = parts.VfrArrivalGenerators,
             OverflightGenerators = parts.OverflightGenerators,
