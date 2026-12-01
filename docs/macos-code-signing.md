@@ -152,7 +152,7 @@ certificates by the same job.
 - **The custom `Info.plist` mirrors Velopack's generated plist.** If a `vpk` upgrade changes the keys Velopack emits, re-check `build/macos/Info.plist.template` against `PlistWriter.cs` in the Velopack repository (`Velopack.Packaging.Unix`).
 - **Entitlements** live in `build/macos/Yaat.Client.entitlements`. The four
   `cs.*` keys are required for any notarized .NET app; `device.audio-input` is
-  for `AudioCaptureService`'s push-to-talk microphone capture.
+  for `AudioCaptureService`'s push-to-talk microphone capture. `build/macos/test-host.entitlements` is unrelated to shipping: it only holds `get-task-allow` for re-signing test apphosts (see `docs/test-harness.md`).
 - **`notarytool` 403 "required agreement missing or has expired"** at the "Import signing certificates and notary profile" step
   (`xcrun notarytool store-credentials`) is an **Apple account-side issue, not a YAAT bug or a secrets-rotation problem** — the
   cert/key secrets are still valid. Apple periodically publishes a new Developer Program License Agreement (or one expires); until the

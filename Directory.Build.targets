@@ -4,4 +4,35 @@
     Project="$(MSBuildThisFileDirectory)build/sherpa/SherpaNativeOverlay.targets"
     Condition="Exists('$(MSBuildThisFileDirectory)build/sherpa/SherpaNativeOverlay.targets')"
   />
+
+  <!--
+    YAAT-3280: on macOS, a test host is the SDK's ad-hoc-signed apphost, which lacks
+    com.apple.security.get-task-allow, so createdump and dotnet-dump are refused task_for_pid and
+    test-all.ps1's crash and stall dumps can never be taken. Re-sign each test apphost in the output
+    folder with that entitlement. IsTestProject comes from Microsoft.NET.Test.Sdk, which every test
+    project references. A cross build for another RID (the gate's win-x64 build on the Mac builder)
+    has no macOS apphost and is left alone. A codesign failure fails the build.
+  -->
+  <Target
+    Name="SignTestAppHostForDumps"
+    AfterTargets="CopyFilesToOutputDirectory"
+    Condition="'$(IsTestProject)' == 'true' And $([MSBuild]::IsOSPlatform('OSX')) And $(AppHostRuntimeIdentifier.StartsWith('osx'))"
+  >
+    <PropertyGroup>
+      <_TestAppHostPath>$(TargetDir)$(AssemblyName)</_TestAppHostPath>
+      <_TestHostEntitlements>$(MSBuildThisFileDirectory)build/macos/test-host.entitlements</_TestHostEntitlements>
+    </PropertyGroup>
+    <Exec
+      Command="codesign --force --sign - --entitlements &quot;$(_TestHostEntitlements)&quot; &quot;$(_TestAppHostPath)&quot;"
+      ConsoleToMSBuild="true"
+      IgnoreExitCode="true"
+    >
+      <Output TaskParameter="ExitCode" PropertyName="_TestAppHostCodesignExitCode" />
+      <Output TaskParameter="ConsoleOutput" ItemName="_TestAppHostCodesignOutput" />
+    </Exec>
+    <Error
+      Condition="'$(_TestAppHostCodesignExitCode)' != '0'"
+      Text="codesign could not add get-task-allow to $(_TestAppHostPath) (exit $(_TestAppHostCodesignExitCode)): @(_TestAppHostCodesignOutput, ' ')"
+    />
+  </Target>
 </Project>
