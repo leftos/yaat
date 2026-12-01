@@ -127,7 +127,7 @@ internal static class FilletPlanExecutor
             {
                 string chordOrigin = $"corner-chord@J{arcOp.JunctionNodeId}/{corner.EdgeA.TaxiwayName}";
                 AddEdge(layout, tangents.A, tangents.B, corner.EdgeA.TaxiwayName, chordOrigin);
-                report.ChordDegraded(arcOp.JunctionNodeId, arcOp.CornerId);
+                report.ChordDegraded(arcOp.JunctionNodeId, arcOp.CornerId, tangents.A, tangents.B);
                 continue;
             }
 
@@ -139,7 +139,7 @@ internal static class FilletPlanExecutor
             }
 
             arcsCreated++;
-            report.ArcBuilt(arcOp.JunctionNodeId, arcOp.CornerId, bez.MinRadiusFt);
+            report.ArcBuilt(arcOp.JunctionNodeId, arcOp.CornerId, bez.MinRadiusFt, arc);
         }
 
         return (arcsCreated, pinnedArcs);

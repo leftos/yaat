@@ -1001,6 +1001,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
             RefreshEditState();
             SourceLabel = opened.SourceLabel;
             SetImageryTarget(opened);
+            ResetFilletDraft();
             LoadBaseline();
             RefreshMarks();
         }
@@ -1031,7 +1032,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         IsValidating = true;
         string? airport = AirportId;
         string layoutId = string.IsNullOrWhiteSpace(airport) ? MapLayoutId : airport.ToLowerInvariant();
-        var target = new AirportEditorValidationTarget(document, layoutId, airport);
+        var target = new AirportEditorValidationTarget(document, layoutId, airport, FilletDraft);
         ValidationLoad = RunValidationAsync(target, cts, debounce);
     }
 
@@ -1239,6 +1240,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         _classifiedLayout = outcome.Validation.Layout;
         _classification = outcome.Classification;
         _validation = outcome.Validation;
+        SetFilletReport(outcome.Validation.Fillets);
         ClearProbeUnlessLayout(probedLayout);
         RefreshIssues();
         OnPropertyChanged(nameof(ValidatedDocument));
@@ -1272,6 +1274,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         _classifiedLayout = null;
         _classification = null;
         _validation = null;
+        SetFilletReport(FilletReport.Empty);
         ClearProbeUnlessLayout(probedLayout);
         RefreshIssues();
         OnPropertyChanged(nameof(ValidatedDocument));
@@ -1286,7 +1289,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     {
         string key = target.Airport ?? MapLayoutId;
         AirportSidecarCatalog sidecars = NavigationDatabase.InstanceOrNull?.AirportSidecars ?? AirportSidecarCatalog.Empty;
-        var inputs = new LayoutInputs(sidecars.GetStandLeadIns(key), null, sidecars.GetSpotEdges(key), sidecars.GetCornerFillets(key));
+        var inputs = new LayoutInputs(sidecars.GetStandLeadIns(key), null, sidecars.GetSpotEdges(key), target.CornerFillets);
         AirportMapValidationResult validation = AirportMapValidation.Run(target.Document, target.LayoutId, target.Airport, inputs);
         MovementAreaClassification? classification = validation.Layout is { } layout
             ? MovementAreaClassification.Build(layout, AirportSidecarCatalog.Empty)
@@ -1390,7 +1393,13 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
 /// <param name="Document">The document to parse.</param>
 /// <param name="LayoutId">The layout id the parser builds the map under: the airport's lower-case id, or <c>map</c>.</param>
 /// <param name="Airport">The airport the run was started for, as the classification cache keys it, or null for none.</param>
-internal sealed record AirportEditorValidationTarget(AirportMapDocument Document, string LayoutId, string? Airport);
+/// <param name="CornerFillets">The corner fillet overrides the layout is built with: the editor's draft when the run started.</param>
+internal sealed record AirportEditorValidationTarget(
+    AirportMapDocument Document,
+    string LayoutId,
+    string? Airport,
+    CornerFilletOverrides CornerFillets
+);
 
 /// <summary>One validation run's outcome: the map's validation, and the movement-area verdicts built from its layout.</summary>
 /// <param name="Validation">The validation result.</param>

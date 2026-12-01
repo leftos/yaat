@@ -48,7 +48,59 @@ public sealed record FilletCornerReport(
     double? RequestedRadiusFt,
     double? AchievedRadiusFt,
     IReadOnlyList<string> Warnings
-);
+)
+{
+    /// <summary>
+    /// Gets the built arc's tangent point on arm A (<see cref="TaxiwayA"/>) and its distance from the apex along that arm, or
+    /// the chord's endpoint there for a corner the executor degraded; null unless <see cref="Outcome"/> is
+    /// <see cref="FilletCornerOutcome.Built"/> or <see cref="FilletCornerOutcome.ChordDegraded"/>, and null for a corner the
+    /// planner straightened.
+    /// </summary>
+    public FilletTangent? TangentA { get; init; }
+
+    /// <summary>Gets the tangent point on arm B (<see cref="TaxiwayB"/>), as <see cref="TangentA"/> is on arm A.</summary>
+    public FilletTangent? TangentB { get; init; }
+
+    /// <summary>
+    /// Gets the distances from the apex a pinned tangent on arm A may take, judged as the pass judges a pin's bounds; null
+    /// on a junction-level row, and when the arm meets another taxiway or ends too near the apex to take any pin.
+    /// </summary>
+    public FilletPinRange? PinRangeA { get; init; }
+
+    /// <summary>Gets the distances from the apex a pinned tangent on arm B may take, as <see cref="PinRangeA"/> is on arm A.</summary>
+    public FilletPinRange? PinRangeB { get; init; }
+
+    /// <summary>
+    /// Gets the index into <see cref="FilletReport.Overrides"/> of the matched override that names this corner (on a
+    /// junction-level row, the first matched override that names a pair of its junction, which the pass never reaches),
+    /// whatever its effect, or null when none does.
+    /// </summary>
+    public int? AppliedOverrideIndex { get; init; }
+
+    /// <summary>Gets every arm of the junction on a junction-level row, in the junction's edge order; empty on a pair row.</summary>
+    public IReadOnlyList<FilletArm> Arms { get; init; } = [];
+}
+
+/// <summary>A fillet corner's tangent point on one of its arms.</summary>
+/// <param name="Lat">The tangent point's latitude, degrees.</param>
+/// <param name="Lon">The tangent point's longitude, degrees.</param>
+/// <param name="DistanceFt">The tangent point's distance from the apex along the arm, feet.</param>
+public sealed record FilletTangent(double Lat, double Lon, double DistanceFt);
+
+/// <summary>The distances from the apex, feet, a pinned tangent on one arm may take: a pin at either bound is honoured.</summary>
+/// <param name="MinFt">The nearest to the apex a pin is honoured; nearer is refused as <see cref="FilletSkipReason.PinTooClose"/>.</param>
+/// <param name="MaxFt">
+/// The farthest from the apex a pin is honoured; farther is refused as <see cref="FilletSkipReason.PinBeyondArm"/> or
+/// <see cref="FilletSkipReason.PinPastIntersection"/>. A pin inside the range can still be refused for what lies around it
+/// (<see cref="FilletSkipReason.PinOnNode"/>, <see cref="FilletSkipReason.PinConflict"/>,
+/// <see cref="FilletSkipReason.PinOverlapsNeighbour"/>, <see cref="FilletSkipReason.Unsteerable"/>).
+/// </param>
+public sealed record FilletPinRange(double MinFt, double MaxFt);
+
+/// <summary>One arm of a junction: its taxiway and its bearing from the apex.</summary>
+/// <param name="Taxiway">The arm's taxiway name.</param>
+/// <param name="Bearing">The arm's true bearing from the apex, degrees.</param>
+public sealed record FilletArm(string Taxiway, double Bearing);
 
 /// <summary>What a fillet pass did at one corner.</summary>
 public enum FilletCornerOutcome

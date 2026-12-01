@@ -29,6 +29,13 @@ internal static class CornerPlanner
     }
 
     /// <summary>
+    /// The distances from the apex, feet, a pinned tangent on <paramref name="arm"/> may take: from
+    /// <see cref="MinPinnedTangentFt"/> to <see cref="PinFarLimitFt"/>, both honoured. The one bound function the pin
+    /// validation and the report's pin range share.
+    /// </summary>
+    internal static (double MinFt, double MaxFt) PinBounds(TaxiwayArm arm) => (MinPinnedTangentFt, PinFarLimitFt(arm));
+
+    /// <summary>
     /// Plans every arm pair of the junction, applying <paramref name="edits"/>: a suppressed pair is returned with the
     /// suppressed pairs (so the junction node and every arm's stub stay), an override's radius replaces the edge types'
     /// maximum, and a forced pair skips the collinear, minimum-angle, near-hairpin and radius-floor checks unless it turns
@@ -150,17 +157,18 @@ internal static class CornerPlanner
     /// <summary>Why a pin of <paramref name="pin"/> on <paramref name="arm"/> is out of bounds, or null when it is within them.</summary>
     private static FilletSkipReason? PinBoundsProblem(double pin, TaxiwayArm arm)
     {
-        if (pin < MinPinnedTangentFt)
+        (double minFt, double maxFt) = PinBounds(arm);
+        if (pin < minFt)
         {
             return FilletSkipReason.PinTooClose;
         }
 
-        if (pin > (arm.LengthFt - PinnedTangentFarMarginFt))
+        if (pin > maxFt)
         {
-            return FilletSkipReason.PinBeyondArm;
+            return (pin > (arm.LengthFt - PinnedTangentFarMarginFt)) ? FilletSkipReason.PinBeyondArm : FilletSkipReason.PinPastIntersection;
         }
 
-        return (pin > PinFarLimitFt(arm)) ? FilletSkipReason.PinPastIntersection : null;
+        return null;
     }
 
     /// <summary>

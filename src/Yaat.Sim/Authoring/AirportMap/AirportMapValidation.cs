@@ -40,6 +40,12 @@ public sealed record AirportMapValidationResult(AirportGroundLayout? Layout, IRe
     /// a component smaller than the graph's largest, the adjacency the validator's disconnected-subgraph check walks.
     /// </summary>
     public IReadOnlyList<GroundNode> DisconnectedStands { get; init; } = [];
+
+    /// <summary>
+    /// Gets the fillet pass's per-corner report for the layout: what it did at each corner and with each corner fillet
+    /// override; <see cref="FilletReport.Empty"/> when no layout was built.
+    /// </summary>
+    public FilletReport Fillets { get; init; } = FilletReport.Empty;
 }
 
 /// <summary>
@@ -81,9 +87,10 @@ public static partial class AirportMapValidation
 
         AirportGroundLayout layout;
         IReadOnlyList<GroundMapIssue> mapIssues;
+        FilletReport fillets;
         try
         {
-            (layout, mapIssues, _) = GeoJsonParser.ParseWithDiagnostics(airportId, document.Write(), runwayAirportCode, inputs);
+            (layout, mapIssues, fillets) = GeoJsonParser.ParseWithDiagnostics(airportId, document.Write(), runwayAirportCode, inputs);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -130,7 +137,7 @@ public static partial class AirportMapValidation
             Log.LogDebug("Validated {Airport}: {FeatureCount} features, {IssueCount} issues", airportId, document.Features.Count, issues.Count);
         }
 
-        return new AirportMapValidationResult(layout, issues) { DisconnectedStands = FindDisconnectedStands(layout) };
+        return new AirportMapValidationResult(layout, issues) { DisconnectedStands = FindDisconnectedStands(layout), Fillets = fillets };
     }
 
     // Every layout node a warning message names ("#123") and the position of the first of them: most fillet warnings name nodes

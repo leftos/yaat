@@ -260,6 +260,86 @@ public class AirportMapValidationTests
         }
         """;
 
+    [Fact]
+    public void ResultCarriesFilletReport()
+    {
+        AirportMapValidationResult result = AirportMapValidation.Run(Oak(), "OAK", "OAK", TestLayoutInputs.For("OAK", null));
+
+        Assert.NotEmpty(result.Fillets.Corners);
+        Assert.Contains(result.Fillets.Corners, c => c.Outcome == FilletCornerOutcome.Built);
+    }
+
+    [Fact]
+    public void SuppressOverride_ShowsSuppressedCornerWithItsOverrideIndex()
+    {
+        LayoutInputs inputs = TestLayoutInputs.For("OAK", null);
+        FilletCornerReport built = FirstBuiltCorner(inputs);
+
+        AirportMapValidationResult result = AirportMapValidation.Run(
+            Oak(),
+            "OAK",
+            "OAK",
+            inputs with
+            {
+                CornerFillets = new CornerFilletOverrides([SuppressOf(built)]),
+            }
+        );
+
+        FilletCornerReport row = Assert.Single(result.Fillets.Corners, c => IsSameCorner(c, built));
+        Assert.Equal(
+            (FilletCornerOutcome.Skipped, FilletSkipReason.Suppressed, 0),
+            (row.Outcome, row.SkipReason!.Value, row.AppliedOverrideIndex!.Value)
+        );
+    }
+
+    [Fact]
+    public void MovedApexOverride_IsOrphaned()
+    {
+        LayoutInputs inputs = TestLayoutInputs.For("OAK", null);
+        FilletCornerReport built = FirstBuiltCorner(inputs);
+        CornerFilletOverride moved = SuppressOf(built) with { ApexLat = built.ApexLat + (50.0 / GeoMath.FeetPerNm / 60.0) };
+
+        AirportMapValidationResult result = AirportMapValidation.Run(
+            Oak(),
+            "OAK",
+            "OAK",
+            inputs with
+            {
+                CornerFillets = new CornerFilletOverrides([moved]),
+            }
+        );
+
+        Assert.Equal(FilletOverrideMatch.Orphaned, Assert.Single(result.Fillets.Overrides).Match);
+        Assert.DoesNotContain(result.Fillets.Corners, c => c.AppliedOverrideIndex is not null);
+    }
+
+    private static FilletCornerReport FirstBuiltCorner(LayoutInputs inputs) =>
+        AirportMapValidation.Run(Oak(), "OAK", "OAK", inputs).Fillets.Corners.First(c => c.Outcome == FilletCornerOutcome.Built);
+
+    // A suppress override keyed on the corner's apex, taxiway names and arm bearings.
+    private static CornerFilletOverride SuppressOf(FilletCornerReport corner) =>
+        new(
+            corner.ApexLat,
+            corner.ApexLon,
+            corner.TaxiwayA!.Trim().ToUpperInvariant(),
+            corner.TaxiwayB!.Trim().ToUpperInvariant(),
+            corner.BearingA!.Value,
+            corner.BearingB!.Value,
+            Suppress: true,
+            RadiusFt: null,
+            Force: false,
+            TangentAFt: null,
+            TangentBFt: null
+        );
+
+    private static bool IsSameCorner(FilletCornerReport row, FilletCornerReport corner) =>
+        (row.ApexLat == corner.ApexLat)
+        && (row.ApexLon == corner.ApexLon)
+        && (row.TaxiwayA == corner.TaxiwayA)
+        && (row.TaxiwayB == corner.TaxiwayB)
+        && (row.BearingA == corner.BearingA)
+        && (row.BearingB == corner.BearingB);
+
     private static AirportMapDocument Oak() => AirportMapDocument.Read(File.ReadAllText(OakPath));
 
     // Stand 25 moved north by 0.2 nm: past the parser's 0.15 nm parking connector range, so it keeps no edge.

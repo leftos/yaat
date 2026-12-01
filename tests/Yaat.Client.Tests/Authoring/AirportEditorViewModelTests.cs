@@ -1486,6 +1486,146 @@ public sealed class AirportEditorViewModelTests : IDisposable
         Assert.Equal(0, issues);
     }
 
+    [Fact]
+    public async Task OpenSetsDraftToCatalogBaseline()
+    {
+        var entry = new CornerFilletOverride(
+            37.72,
+            -122.22,
+            "A",
+            "B",
+            0.0,
+            90.0,
+            Suppress: true,
+            RadiusFt: null,
+            Force: false,
+            TangentAFt: null,
+            TangentBFt: null
+        );
+        var sidecars = new AirportSidecarCatalog([new AirportSidecar("OAK") { CornerFillets = [entry] }]);
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!.WithAirportSidecars(sidecars));
+        var seams = new ValidationSeams();
+        using AirportEditorViewModel vm = EditorWith(seams);
+        Assert.Same(FilletReport.Empty, vm.FilletReport);
+
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+
+        Assert.NotNull(vm.AirportId);
+        CornerFilletOverrides catalog = sidecars.GetCornerFillets(vm.AirportId);
+        Assert.NotSame(CornerFilletOverrides.None, catalog);
+        Assert.Same(entry, Assert.Single(catalog.Entries));
+        Assert.Same(catalog, CatalogFillets(vm));
+        Assert.Same(catalog, vm.FilletBaseline);
+        Assert.Same(catalog, vm.FilletDraft);
+        Assert.Same(catalog, Assert.Single(seams.Runs).CornerFillets);
+        Assert.Same(seams.Result.Fillets, vm.FilletReport);
+    }
+
+    [Fact]
+    public async Task ReplaceFilletDraft_ReachesValidation()
+    {
+        var seams = new ValidationSeams { Answer = (target, _) => Task.FromResult(DraftOutcome(target)) };
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        FilletCornerReport built = vm.FilletReport.Corners.First(c => c.Outcome == FilletCornerOutcome.Built);
+        var draft = new CornerFilletOverrides([SuppressOf(built)]);
+
+        vm.ReplaceFilletDraft(draft);
+
+        Assert.Same(draft, vm.FilletDraft);
+        Assert.Single(seams.Runs);
+        seams.Gates[0].Elapse();
+        await vm.ValidationLoad;
+
+        Assert.Same(draft, seams.Runs[^1].CornerFillets);
+        AssertSuppressed(vm.FilletReport, built);
+    }
+
+    [Fact]
+    public async Task DraftSurvivesDocumentEdit()
+    {
+        var seams = new ValidationSeams { Answer = (target, _) => Task.FromResult(DraftOutcome(target)) };
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        FilletCornerReport built = vm.FilletReport.Corners.First(c => c.Outcome == FilletCornerOutcome.Built);
+        var draft = new CornerFilletOverrides([SuppressOf(built)]);
+        vm.ReplaceFilletDraft(draft);
+        seams.Gates[0].Elapse();
+        await vm.ValidationLoad;
+
+        vm.AddFeature("taxiway", Line);
+        seams.Gates[1].Elapse();
+        await vm.ValidationLoad;
+
+        Assert.Equal(3, seams.Runs.Count);
+        Assert.Same(vm.Document, vm.ValidatedDocument);
+        Assert.Same(draft, seams.Runs[^1].CornerFillets);
+        AssertSuppressed(vm.FilletReport, built);
+    }
+
+    [Fact]
+    public async Task OpenResetsDraft()
+    {
+        var seams = new ValidationSeams();
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        var draft = new CornerFilletOverrides([]);
+        vm.ReplaceFilletDraft(draft);
+
+        await vm.OpenFilePathAsync(_folder.WriteFile(Path.Combine("other", "oak.geojson"), AirportEditorTestFolder.OakText));
+
+        CornerFilletOverrides catalog = CatalogFillets(vm);
+        Assert.NotSame(draft, vm.FilletDraft);
+        Assert.Same(catalog, vm.FilletDraft);
+        Assert.Same(catalog, vm.FilletBaseline);
+        Assert.Same(catalog, seams.Runs[^1].CornerFillets);
+    }
+
+    // The catalog's corner fillet overrides for the open map's airport, as the editor looks them up.
+    private static CornerFilletOverrides CatalogFillets(AirportEditorViewModel vm) =>
+        (NavigationDatabase.InstanceOrNull?.AirportSidecars ?? AirportSidecarCatalog.Empty).GetCornerFillets(vm.AirportId ?? "map");
+
+    // The shared parse with the run's own corner fillet overrides, as the real runner builds it.
+    private static AirportEditorValidationOutcome DraftOutcome(AirportEditorValidationTarget target)
+    {
+        var inputs = new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: target.CornerFillets);
+        return new AirportEditorValidationOutcome(AirportMapValidation.Run(target.Document, target.LayoutId, target.Airport, inputs), null);
+    }
+
+    // A suppress override keyed on the corner's apex, taxiway names and arm bearings.
+    private static CornerFilletOverride SuppressOf(FilletCornerReport corner) =>
+        new(
+            corner.ApexLat,
+            corner.ApexLon,
+            corner.TaxiwayA!.Trim().ToUpperInvariant(),
+            corner.TaxiwayB!.Trim().ToUpperInvariant(),
+            corner.BearingA!.Value,
+            corner.BearingB!.Value,
+            Suppress: true,
+            RadiusFt: null,
+            Force: false,
+            TangentAFt: null,
+            TangentBFt: null
+        );
+
+    private static void AssertSuppressed(FilletReport report, FilletCornerReport corner)
+    {
+        FilletCornerReport row = Assert.Single(
+            report.Corners,
+            c =>
+                (c.ApexLat == corner.ApexLat)
+                && (c.ApexLon == corner.ApexLon)
+                && (c.TaxiwayA == corner.TaxiwayA)
+                && (c.TaxiwayB == corner.TaxiwayB)
+                && (c.BearingA == corner.BearingA)
+                && (c.BearingB == corner.BearingB)
+        );
+        Assert.Equal(
+            (FilletCornerOutcome.Skipped, FilletSkipReason.Suppressed, 0),
+            (row.Outcome, row.SkipReason!.Value, row.AppliedOverrideIndex!.Value)
+        );
+    }
+
     private AirportEditorViewModel EditorWith(ValidationSeams seams) =>
         new(_folder.Loader(), new FakeAirportEditorPrompts(), NoAirportImagery.Instance, null)
         {

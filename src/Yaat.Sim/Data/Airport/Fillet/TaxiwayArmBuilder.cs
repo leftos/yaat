@@ -46,7 +46,11 @@ internal static class TaxiwayArmBuilder
         return arms;
     }
 
-    private static List<GroundEdge> CollectEdges(GroundNode intersection)
+    /// <summary>
+    /// The edges of <paramref name="intersection"/> that are its arms: each taxiway edge but a runway-crossing link, once per
+    /// far node and taxiway, in the node's edge order.
+    /// </summary>
+    internal static List<GroundEdge> CollectEdges(GroundNode intersection)
     {
         var edges = new List<GroundEdge>();
         var seen = new HashSet<(int OtherNodeId, string TaxiwayName)>();

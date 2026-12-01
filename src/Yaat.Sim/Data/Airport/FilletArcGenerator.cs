@@ -34,7 +34,7 @@ public sealed class FilletArcGenerator : IFilletArcGenerator
         FilletPlan plan = pass.Plan;
         FilletPlanExecutor.ExecuteResult exec = FilletPlanExecutor.Execute(layout, plan, pass.Junctions, idCounter, pass.Report);
         int structuralCleanups = FilletGraphNormalizer.Normalize(layout);
-        ReportDroppedPinnedArcs(layout, exec, pass.Report);
+        ReportDroppedArcs(layout, exec, pass.Report);
         IReadOnlyList<PlanWarning> warnings = [.. plan.Warnings, .. PinnedCornerCheck.BuiltWarnings(pass.Junctions, honoured.PinRadii, pass.Report)];
 
         var stats = new FilletStatistics(
@@ -50,7 +50,11 @@ public sealed class FilletArcGenerator : IFilletArcGenerator
         )
         {
             Warnings = warnings,
-            Report = pass.Report.Build(warnings, [.. resolved.Select(r => WithEffect(r, pass.Report, honoured))]),
+            Report = pass.Report.Build(
+                warnings,
+                [.. resolved.Select(r => WithEffect(r, pass.Report, honoured))],
+                [.. resolved.Select(r => r.Corner)]
+            ),
         };
 
         if (Log.IsEnabled(LogLevel.Information))
@@ -68,10 +72,14 @@ public sealed class FilletArcGenerator : IFilletArcGenerator
         return stats;
     }
 
-    /// <summary>Reports each pinned corner's arc the normalizer removed (its sampled radius under the floor), so none goes silently.</summary>
-    private static void ReportDroppedPinnedArcs(AirportGroundLayout layout, FilletPlanExecutor.ExecuteResult exec, FilletReportCollector report)
+    /// <summary>
+    /// Reports each pinned corner's arc the normalizer removed (its sampled radius under the floor), so none goes silently, and
+    /// drops the tangent points of every corner whose arc it removed.
+    /// </summary>
+    private static void ReportDroppedArcs(AirportGroundLayout layout, FilletPlanExecutor.ExecuteResult exec, FilletReportCollector report)
     {
         var kept = layout.Arcs.ToHashSet();
+        report.ArcsKept(kept);
         foreach ((int junctionNodeId, int cornerId, GroundArc arc) in exec.PinnedArcs.Where(p => !kept.Contains(p.Arc)))
         {
             report.PinnedArcDropped(junctionNodeId, cornerId);
