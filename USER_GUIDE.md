@@ -3835,7 +3835,7 @@ Links at the top: **Font sizes → Appearance**, **Speech bubbles → Radar**, *
 | **Snap distance (ft)** | How close, 0 to 100 feet, a checked target must be to catch the point; 0 turns snapping off. | 10 |
 | **Snap to taxiway vertices**, **runway vertices**, **parking positions**, **spots**, **helipads** | Which kinds of target the point snaps to. | All on |
 
-**Sidecar checkout folder** — the YAAT source checkout (a clone or worktree of the yaat repository) the [Airport Editor](#airport-editor)'s **Write sidecar** writes into (scenario authoring does not use it), with **Browse...** and **Clear**; searching Settings for "sidecar" finds it. A hint under the field says whether the folder is a YAAT source checkout or why it is not. It is a path on this machine, so it is never part of an exported settings bundle. Default: none.
+**Sidecar checkout folder** — the YAAT source checkout (a clone or worktree of the yaat repository) the [Airport Editor](#airport-editor)'s **Write sidecar** writes into (scenario authoring does not use it), with **Browse...** and **Clear**; searching Settings for "sidecar" finds it. An edit written there reaches a hosted server only once it is merged into YAAT and released. A hint under the field says whether the folder is a YAAT source checkout or why it is not. It is a path on this machine, so it is never part of an exported settings bundle. Default: none.
 
 #### Aircraft list
 

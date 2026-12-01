@@ -81,7 +81,7 @@ The port was planned from upstream 37b8392 and last reviewed at 2a352e5 (`upstre
 | Flight strip editor (strips, fields, layout) | native: YAAT-2974, in parts YAAT-2976 to YAAT-2979; the model (C1) and the full-strip editor window (C2: spawn bay, view at a time, owned-step timeline, box edits) have landed, the later parts are planned | `Scenario` strip configurations, `FlightStripState` | YAAT-2974 |
 | YAAT Check | native, planned: the same checks as live findings in the editor | `ScenarioEditChecks` | YAAT-2971 |
 | Preset-command autocomplete | native | `CommandSuggestBox`, `CommandInputController`, `ArgumentSuggester` | YAAT-2975 |
-| Scenario sidecar authoring | native, planned: the author writes the scenario sidecar that test in room applies by origin id | `LocalScenarioStore`, `MainViewModel.LoadScenarioFromJsonAsync` | YAAT-2973 |
+| Scenario sidecar authoring | native: the Scenario Editor keeps the sidecar beside the working copy, and Test in Room carries it | `ScenarioEditSession`, `ScenarioSidecarFiles`, `LocalScenarioStore` | YAAT-2973 |
 | Import of older YAATEdit files (numbers saved as null) | native | `ScenarioNullNormalizer`, `LocalScenarioStore`, `ScenarioDocument` | YAAT-2969 |
 | Backups of working copies | native | `LocalScenarioStore` | YAAT-2970 |
 | Browser facility filter | native | `ScenarioBrowserViewModel` | YAAT-2972 |
@@ -164,7 +164,7 @@ Editor logic lives under `src/Yaat.Sim/Authoring/`, so the boundary between auth
 - **Canvases.** `ParkingPickerCanvas`, `RouteComposerCanvas` and `AirportEditorCanvas` subclass `MapCanvasBase`. Each copies selection, hover, ghost and snap state into its render snapshot, never reading a styled property in `RenderFromSnapshot` (radar-rendering.md "The no-StyledProperty rule"), and keeps draw and hit-test geometry in one place.
 
   `ParkingPickerCanvas` draws from `AirportGroundLayout` directly, since `GroundCanvas` needs the server-built `GroundLayoutDto`. The airport editor pans with the middle button, so `MapCanvasBase` has a protected `PanButton` (the picker keeps the default right button; the airport editor sets the middle one); right-click opens context menus.
-- **Test in room.** The editor sends the working copy's JSON through `MainViewModel.LoadScenarioFromJsonAsync`, enabled only when `MainViewModel.CanLoadScenario` holds (connected, in a room, allowed to load, no load in flight). A copy derived from a server scenario passes that scenario's id, so its scenario sidecar applies (authoring that sidecar is YAAT-2973); a local-only scenario passes none.
+- **Test in room.** The editor sends the working copy's JSON through `MainViewModel.LoadScenarioFromJsonAsync`, enabled only when `MainViewModel.CanLoadScenario` holds (connected, in a room, allowed to load, no load in flight). A copy derived from a server scenario passes that scenario's id; the load carries the working copy's local sidecar, which the server applies in place of its bundled one.
 - **Excel.** The RPO sheet's `.xlsx` writer sits in `Yaat.Client` behind open question Q9, so no spreadsheet package reaches `Yaat.Sim`.
 - **Heavy work off the UI thread.** GeoJSON parses, the N-number store build and ARTCC downloads run off the UI thread and report progress; results are marshalled back with `Dispatcher.UIThread.Post`.
 

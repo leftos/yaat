@@ -253,7 +253,7 @@
             <Separator Margin="0,8" />
             <TextBlock Text="Sidecar checkout folder" FontWeight="SemiBold" Margin="0,0,0,4" />
             <TextBlock
-              Text="Where the Airport Editor's Write sidecar writes movement-area marks: a YAAT source checkout."
+              Text="Where the Airport Editor's Write sidecar writes airport sidecars: a YAAT source checkout. An edit there reaches a hosted server only once it is merged into YAAT and released."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="11"
