@@ -12,13 +12,13 @@ namespace Yaat.Sim.Data;
 /// </summary>
 public static class ScenarioSidecarMerge
 {
-    private const string VfrArrivalGeneratorsKey = "vfrArrivalGenerators";
-    private const string OverflightGeneratorsKey = "overflightGenerators";
-    private const string LiveSessionKey = "liveSession";
-    private const string AircraftGeneratorsKey = "aircraftGenerators";
-    private const string AircraftKey = "aircraft";
-    private const string IdKey = "id";
-    private const string EnabledKey = "enabled";
+    internal const string VfrArrivalGeneratorsKey = "vfrArrivalGenerators";
+    internal const string OverflightGeneratorsKey = "overflightGenerators";
+    internal const string LiveSessionKey = "liveSession";
+    internal const string AircraftGeneratorsKey = "aircraftGenerators";
+    internal const string AircraftKey = "aircraft";
+    internal const string IdKey = "id";
+    internal const string EnabledKey = "enabled";
 
     private static readonly ILogger Log = SimLog.CreateLogger("ScenarioSidecarMerge");
 
@@ -71,7 +71,7 @@ public static class ScenarioSidecarMerge
     }
 
     // The JSON's root object, read as the scenario loader reads it (comments skipped); null with the problem otherwise.
-    private static JsonObject? ParseObject(string json, out string problem)
+    internal static JsonObject? ParseObject(string json, out string problem)
     {
         problem = "is not an object";
         try
@@ -140,7 +140,7 @@ public static class ScenarioSidecarMerge
     }
 
     // The objects of root's array named key, by their string id; the first of a repeated id wins.
-    private static Dictionary<string, JsonObject> IndexById(JsonObject root, string key)
+    internal static Dictionary<string, JsonObject> IndexById(JsonObject root, string key)
     {
         var byId = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
         if ((FindPropertyName(root, key) is not { } name) || (root[name] is not JsonArray items))
@@ -170,7 +170,7 @@ public static class ScenarioSidecarMerge
         target[key] = value;
     }
 
-    private static string? FindPropertyName(JsonObject target, string key)
+    internal static string? FindPropertyName(JsonObject target, string key)
     {
         foreach (KeyValuePair<string, JsonNode?> property in target)
         {
