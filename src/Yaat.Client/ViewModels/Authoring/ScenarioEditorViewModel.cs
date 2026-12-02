@@ -41,8 +41,10 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     private readonly ScenarioMapSources _maps;
     private readonly Task _navDataReady;
     private readonly Func<UnsavedOpenCopy?> _unsavedCopy;
+    private readonly Func<string, string?> _openCopyId;
     private readonly Func<string, string, Task<bool>> _replaceGuard;
     private readonly Func<string, string, Task<bool>> _exportGuard;
+    private readonly Func<string, string, Task<bool>> _testInRoomGuard;
     private readonly Func<string, string, Task<bool>> _mergeGuard;
     private readonly Func<Task> _saveSettled;
     private readonly Func<string, string, Task> _replaceStarting;
@@ -90,8 +92,10 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         _maps = maps ?? throw new ArgumentNullException(nameof(maps));
         _navDataReady = navDataReady ?? throw new ArgumentNullException(nameof(navDataReady));
         _unsavedCopy = UnsavedCopy;
+        _openCopyId = artccId => OpenSessionIn(artccId)?.ScenarioId;
         _replaceGuard = ConfirmReplaceAsync;
         _exportGuard = PrepareForExportAsync;
+        _testInRoomGuard = PrepareForTestInRoomAsync;
         _mergeGuard = PrepareForMergeAsync;
         _saveSettled = SaveSettledAsync;
         _replaceStarting = StartReplaceAsync;
@@ -101,8 +105,10 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         _browser.WorkingCopyDeleted += OnWorkingCopyDeleted;
         _browser.WorkingCopyReplaced += OnWorkingCopyReplaced;
         _browser.UnsavedCopy = _unsavedCopy;
+        _browser.OpenCopyId = _openCopyId;
         _browser.ReplaceGuard = _replaceGuard;
         _browser.ExportGuard = _exportGuard;
+        _browser.TestInRoomGuard = _testInRoomGuard;
         _browser.MergeGuard = _mergeGuard;
         _browser.SaveSettled = _saveSettled;
         _browser.ReplaceStarting = _replaceStarting;
@@ -333,6 +339,16 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         SettleUnsavedAsync(artccId, id, UnsavedChangesContext.Export, "asking before an export of " + id);
 
     /// <summary>
+    /// The browser's <see cref="ScenarioBrowserViewModel.TestInRoomGuard"/>: as <see cref="PrepareForExportAsync"/>, with
+    /// the unsaved-changes question asked as before a test in the room.
+    /// </summary>
+    /// <param name="artccId">The ARTCC whose folder holds the copy.</param>
+    /// <param name="id">The working copy's id.</param>
+    /// <returns>True to load the copy's saved file into the room.</returns>
+    public Task<bool> PrepareForTestInRoomAsync(string artccId, string id) =>
+        SettleUnsavedAsync(artccId, id, UnsavedChangesContext.TestInRoom, "asking before a test in the room of " + id);
+
+    /// <summary>
     /// The browser's <see cref="ScenarioBrowserViewModel.MergeGuard"/>: whether a merge (Merge server changes…, the import
     /// clash's Compare…, or Compare with…) may read a working copy now. When it is the open copy with unsaved edits, the
     /// unsaved-changes question is asked as before a close: Save saves first, so mine has the edits; Discard re-reads the
@@ -426,6 +442,11 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
             _browser.UnsavedCopy = () => null;
         }
 
+        if (_browser.OpenCopyId == _openCopyId)
+        {
+            _browser.OpenCopyId = _ => null;
+        }
+
         if (_browser.ReplaceGuard == _replaceGuard)
         {
             _browser.ReplaceGuard = (_, _) => Task.FromResult(true);
@@ -434,6 +455,11 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         if (_browser.ExportGuard == _exportGuard)
         {
             _browser.ExportGuard = (_, _) => Task.FromResult(true);
+        }
+
+        if (_browser.TestInRoomGuard == _testInRoomGuard)
+        {
+            _browser.TestInRoomGuard = (_, _) => Task.FromResult(true);
         }
 
         if (_browser.MergeGuard == _mergeGuard)
@@ -465,7 +491,23 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         }
 
         int seq = ++_openSeq;
-        if (IsOpenCopy(artccId, id) || !await ConfirmLeaveAsync() || (seq != _openSeq))
+        if (IsOpenCopy(artccId, id))
+        {
+            return;
+        }
+
+        if (!await ConfirmLeaveAsync())
+        {
+            // The open did not happen: the list goes back to the copy the editor still shows.
+            if (seq == _openSeq)
+            {
+                await OnUiAsync(() => _browser.SelectOpenCopy());
+            }
+
+            return;
+        }
+
+        if (seq != _openSeq)
         {
             return;
         }
@@ -481,8 +523,26 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
 
     // Whether the open reads its copy again: a replace or delete landed during the read, or the leave question asked
     // again let the open go on and no newer open started meanwhile.
-    private async Task<bool> ReadsAgainAsync(int seq, OpenStep step) =>
-        (step == OpenStep.ReadAgain) || ((step == OpenStep.AskAgain) && await ConfirmLeaveAsync() && (seq == _openSeq));
+    // A no to the question asked again returns the list to the copy the editor still shows.
+    private async Task<bool> ReadsAgainAsync(int seq, OpenStep step)
+    {
+        if (step != OpenStep.AskAgain)
+        {
+            return step == OpenStep.ReadAgain;
+        }
+
+        if (await ConfirmLeaveAsync())
+        {
+            return seq == _openSeq;
+        }
+
+        if (seq == _openSeq)
+        {
+            await OnUiAsync(() => _browser.SelectOpenCopy());
+        }
+
+        return false;
+    }
 
     // Closes what is open, unsaved, and opens the copy from its file (merged with its sidecar) on the UI thread; throws
     // when it cannot be read.

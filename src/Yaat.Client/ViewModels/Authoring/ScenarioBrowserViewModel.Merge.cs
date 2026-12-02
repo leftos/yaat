@@ -99,7 +99,7 @@ public sealed partial class ScenarioBrowserViewModel
                 async () =>
                 {
                     await Task.Run(() => store.ApplyMerge(artcc, id, merged, theirs, version)).ConfigureAwait(false);
-                    await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, id)).ConfigureAwait(false);
+                    await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, id, FollowEditor: false), null).ConfigureAwait(false);
                     await OnUiAsync(() => WorkingCopyReplaced?.Invoke(this, new ScenarioWorkingCopyReplacedEventArgs(artcc, id)))
                         .ConfigureAwait(false);
                 }
@@ -257,7 +257,7 @@ public sealed partial class ScenarioBrowserViewModel
                 async () =>
                 {
                     await Task.Run(() => store.SaveWorkingCopy(artcc, id, text)).ConfigureAwait(false);
-                    await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, id)).ConfigureAwait(false);
+                    await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, id, FollowEditor: false), null).ConfigureAwait(false);
                     await OnUiAsync(() => WorkingCopyReplaced?.Invoke(this, new ScenarioWorkingCopyReplacedEventArgs(artcc, id)))
                         .ConfigureAwait(false);
                 }
@@ -274,6 +274,6 @@ public sealed partial class ScenarioBrowserViewModel
         await OnUiAsync(() => newId = NextId()).ConfigureAwait(false);
         LocalScenarioStore store = _services.Store;
         await Task.Run(() => store.CreateFreshCopyFromMirror(artcc, mirrorId, newId)).ConfigureAwait(false);
-        await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, newId)).ConfigureAwait(false);
+        await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, newId, FollowEditor: false), null).ConfigureAwait(false);
     }
 }

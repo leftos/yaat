@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data;
 
@@ -223,6 +225,7 @@ public sealed partial class LocalScenarioStore
             }
 
             RequireNoWorkingCopy(dir, newId);
+            NameAsCopy(dir, scenario!);
             WriteLocalOnly(dir, newId, RewriteId(scenario!, newId));
         }
     }
@@ -404,6 +407,7 @@ public sealed partial class LocalScenarioStore
         {
             RequireNoWorkingCopy(dir, id);
             sidecarKept = (text.SidecarText is { } sidecar) && !StoreFiles.TryCreateAtomically(ScenarioSidecarFilePath(dir, id), sidecar);
+            NameAsCopy(dir, scenario);
             WriteLocalOnly(dir, id, RewriteId(scenario, id));
         }
 
@@ -529,6 +533,98 @@ public sealed partial class LocalScenarioStore
         }
 
         return HasText(scenario, "name") ? RewriteId(scenario, id) : throw new ArgumentException("The scenario has no name.", nameof(json));
+    }
+
+    /// <summary>
+    /// The name a new copy of a scenario named <paramref name="name"/> takes: the name with " (copy)", or, when that is
+    /// taken or the name already ends in a copy suffix, with the next free number ("(copy 2)", "(copy 3)", ...).
+    /// </summary>
+    /// <param name="name">The source scenario's name.</param>
+    /// <param name="taken">The names the copy must not take.</param>
+    /// <returns>The copy's name.</returns>
+    internal static string CopyName(string name, IReadOnlySet<string> taken)
+    {
+        (string stem, int next) = CopyStem(name);
+        for (int number = next; ; number++)
+        {
+            string candidate = (number == 1) ? $"{stem} (copy)" : $"{stem} (copy {number})";
+            if (!taken.Contains(candidate))
+            {
+                return candidate;
+            }
+        }
+    }
+
+    // The name without its copy suffix and the first number to try; a name with no suffix of ours tries "(copy)" first.
+    private static (string Stem, int Next) CopyStem(string name)
+    {
+        Match match = CopySuffix().Match(name);
+        if (!match.Success)
+        {
+            return (name, 1);
+        }
+
+        Group number = match.Groups["n"];
+        if (!number.Success)
+        {
+            return (match.Groups["stem"].Value, 2);
+        }
+
+        bool ours = int.TryParse(number.ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out int n) && (n >= 2) && (n < int.MaxValue);
+        return ours ? (match.Groups["stem"].Value, n + 1) : (name, 1);
+    }
+
+    [GeneratedRegex(@"^(?<stem>.*) \(copy(?: (?<n>[1-9][0-9]*))?\)$", RegexOptions.CultureInvariant)]
+    private static partial Regex CopySuffix();
+
+    // Renames a new copy's scenario with the copy suffix, clear of every working copy's name in the folder; a scenario
+    // with no name keeps none.
+    private static void NameAsCopy(string dir, JsonObject scenario)
+    {
+        if ((scenario["name"] is JsonValue value) && value.TryGetValue(out string? name))
+        {
+            scenario["name"] = CopyName(name, WorkingCopyNames(dir));
+        }
+    }
+
+    private static HashSet<string> WorkingCopyNames(string dir)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        string folder = Path.Combine(dir, LocalFolder);
+        if (!Directory.Exists(folder))
+        {
+            return names;
+        }
+
+        foreach (string path in Directory.EnumerateFiles(folder, "*.json"))
+        {
+            if (NameInFile(path) is { } name)
+            {
+                names.Add(name);
+            }
+        }
+
+        return names;
+    }
+
+    // A stored file's scenario name; null for a file that has none or does not read.
+    private static string? NameInFile(string path)
+    {
+        try
+        {
+            return ((JsonNode.Parse(File.ReadAllText(path)) as JsonObject)?["name"] is JsonValue value) && value.TryGetValue(out string? name)
+                ? name
+                : null;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            if (Log.IsEnabled(LogLevel.Warning))
+            {
+                Log.LogWarning(ex, "Could not read the scenario name of {Path} while naming a copy", path);
+            }
+
+            return null;
+        }
     }
 
     // The store writes the text it rewrites the way the repair does: indented, number text kept as parsed and non-ASCII

@@ -53,21 +53,34 @@ public sealed partial class ScenarioBrowserViewModel
             return;
         }
 
-        var run = new ImportRun();
-        for (int i = 0; i < paths.Count; i++)
+        ImportTally tally = OnImportStarted();
+        var run = new ImportRun(tally);
+        try
         {
-            await ImportFileAsync(artcc, paths[i], paths.Count - i - 1, run).ConfigureAwait(false);
-        }
+            for (int i = 0; i < paths.Count; i++)
+            {
+                int raised = tally.Raised;
+                run.ImportedId = null;
+                await ImportFileAsync(artcc, paths[i], paths.Count - i - 1, run).ConfigureAwait(false);
+                OnImportedFile(tally, run.ImportedId, raised);
+            }
 
-        await ReloadAsync(artcc, run.LastId is { } id ? new RowSelection(ScenarioBrowserTab.Local, id) : null).ConfigureAwait(false);
+            RowSelection? select = (run.LastId is { } id) ? new RowSelection(ScenarioBrowserTab.Local, id, FollowEditor: true) : null;
+            await ReloadAsync(artcc, select, () => ImportStatus(tally, paths)).ConfigureAwait(false);
+        }
+        finally
+        {
+            await OnImportFinishedAsync(tally).ConfigureAwait(false);
+        }
     }
 
     private async Task ImportFileAsync(string artcc, string path, int remaining, ImportRun run)
     {
-        (bool read, ImportFile? file) = await TryStoreAsync(Path.GetFileName(path), "reading", () => ReadImportFile(path)).ConfigureAwait(false);
+        (bool read, ImportFile? file) = await TryStoreAsync(run.Notices, Path.GetFileName(path), "reading", () => ReadImportFile(path))
+            .ConfigureAwait(false);
         if (read && (file is null))
         {
-            await OnUiAsync(() => AddNotice(NotAScenarioZipNotice(Path.GetFileName(path)))).ConfigureAwait(false);
+            await OnUiAsync(() => AddNotice(run.Notices, NotAScenarioZipNotice(Path.GetFileName(path)))).ConfigureAwait(false);
         }
 
         if (!read || (file is null))
@@ -76,7 +89,12 @@ public sealed partial class ScenarioBrowserViewModel
         }
 
         LocalScenarioStore store = _services.Store;
-        (bool checkedId, ScenarioIdConflict? conflict) = await TryStoreAsync(file.Label, "checking the id of", () => ConflictOf(store, artcc, file))
+        (bool checkedId, ScenarioIdConflict? conflict) = await TryStoreAsync(
+                run.Notices,
+                file.Label,
+                "checking the id of",
+                () => ConflictOf(store, artcc, file)
+            )
             .ConfigureAwait(false);
         if (!checkedId)
         {
@@ -101,7 +119,7 @@ public sealed partial class ScenarioBrowserViewModel
     // is asked first (the editor asks when it has the copy open with unsaved edits); no skips this file only.
     private async Task ImportOverCopyAsync(string artcc, ImportFile file, string id, ImportIdChoice choice, ImportRun run)
     {
-        if (await PromptAsync(file.Label, () => ReplaceGuard(artcc, id), false).ConfigureAwait(false))
+        if (await PromptAsync(run.Notices, file.Label, () => ReplaceGuard(artcc, id), false).ConfigureAwait(false))
         {
             await ImportChosenAsync(artcc, file, choice, run).ConfigureAwait(false);
         }
@@ -113,6 +131,7 @@ public sealed partial class ScenarioBrowserViewModel
     {
         LocalScenarioStore store = _services.Store;
         (_, ImportResult? result) = await TryStoreAsync(
+                run.Notices,
                 file.Label,
                 "importing",
                 () => store.ImportScenario(artcc, file.Text, choice, NextId, file.SidecarText)
@@ -121,7 +140,8 @@ public sealed partial class ScenarioBrowserViewModel
         if (result is not null)
         {
             run.LastId = result.Id ?? run.LastId;
-            await OnUiAsync(() => NoteImport(artcc, file, result)).ConfigureAwait(false);
+            run.ImportedId = (result.Outcome == ImportOutcome.Imported) ? result.Id : null;
+            await OnUiAsync(() => NoteImport(run.Notices, artcc, file, result)).ConfigureAwait(false);
         }
     }
 
@@ -298,7 +318,7 @@ public sealed partial class ScenarioBrowserViewModel
         {
             var question = new ImportConflictQuestion(Path.GetFileName(file.Path), file.Id!, file.Name ?? file.Id!, kind, remaining);
             var skip = new ImportConflictAnswer(ImportIdChoice.Skip, ApplyToRemaining: false, Compare: false);
-            ImportConflictAnswer answer = await PromptAsync(file.Label, () => _services.Prompts.AskImportConflictAsync(question), skip)
+            ImportConflictAnswer answer = await PromptAsync(run.Notices, file.Label, () => _services.Prompts.AskImportConflictAsync(question), skip)
                 .ConfigureAwait(false);
             if (!answer.Compare)
             {
@@ -491,7 +511,7 @@ public sealed partial class ScenarioBrowserViewModel
         return scenario.ToJsonString(ScenarioNullNormalizer.TextOptions);
     }
 
-    private void NoteImport(string artcc, ImportFile file, ImportResult result)
+    private void NoteImport(NoticeRun notices, string artcc, ImportFile file, ImportResult result)
     {
         if ((result.Outcome == ImportOutcome.Imported) && result.Overwrote && (result.Id is { } id))
         {
@@ -500,7 +520,7 @@ public sealed partial class ScenarioBrowserViewModel
 
         if (result.Outcome == ImportOutcome.Rejected)
         {
-            AddNotice($"{file.Label}: not imported: {result.Reason}");
+            AddNotice(notices, $"{file.Label}: not imported: {result.Reason}");
             return;
         }
 
@@ -511,28 +531,28 @@ public sealed partial class ScenarioBrowserViewModel
 
         if (result.ArtccMismatch)
         {
-            AddNotice(WithFixedCount(OtherArtccNotice(file.Label, "imported into", artcc), result.NullsFixed));
+            AddNotice(notices, WithFixedCount(OtherArtccNotice(file.Label, "imported into", artcc), result.NullsFixed));
         }
         else if (result.NullsFixed > 0)
         {
-            AddNotice(WithFixedCount($"{file.Label}: imported", result.NullsFixed));
+            AddNotice(notices, WithFixedCount($"{file.Label}: imported", result.NullsFixed));
         }
 
-        NoteImportedSidecar(file, result);
+        NoteImportedSidecar(notices, file, result);
     }
 
     // The notices of an imported file's scenario sidecar: dropped because it did not parse, or not written because the
     // new id already had one.
-    private void NoteImportedSidecar(ImportFile file, ImportResult result)
+    private void NoteImportedSidecar(NoticeRun notices, ImportFile file, ImportResult result)
     {
         if (file.SidecarDropped)
         {
-            AddNotice($"The sidecar in {Path.GetFileName(file.Path)} could not be read; the scenario was imported without it.");
+            AddNotice(notices, $"The sidecar in {Path.GetFileName(file.Path)} could not be read; the scenario was imported without it.");
         }
 
         if (result.SidecarKept)
         {
-            AddNotice($"A scenario sidecar already exists for {result.Id}; it was kept.");
+            AddNotice(notices, $"A scenario sidecar already exists for {result.Id}; it was kept.");
         }
     }
 
@@ -557,10 +577,17 @@ public sealed partial class ScenarioBrowserViewModel
     }
 
     // The state one import carries from file to file.
-    private sealed class ImportRun
+    private sealed class ImportRun(NoticeRun notices)
     {
         public Dictionary<ScenarioIdConflict, ImportIdChoice> Applied { get; } = [];
 
+        // The import's command run, which the notices of its files count toward.
+        public NoticeRun Notices { get; } = notices;
+
+        // The last id imported or merged into, which the reload selects.
         public string? LastId { get; set; }
+
+        // The id the file being imported was imported under; null when it was not (a skip, a failure, or only a merge).
+        public string? ImportedId { get; set; }
     }
 }

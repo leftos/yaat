@@ -1837,4 +1837,261 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         Rename(editor, "Lima Two");
         return (browser, editor);
     }
+
+    [Fact]
+    public async Task Duplicate_KeepsTheSelectionOnTheOpenCopy_SoDeleteActsOnIt()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+
+        await _fx.Ui.Run(browser.DuplicateCommand.ExecuteAsync(null));
+
+        ScenarioBrowserRowViewModel copy = Assert.Single(browser.LocalRows, r => r.Id != "L1");
+        Assert.Equal("Lima (copy)", copy.Name);
+        Assert.Equal("L1", editor.Session?.ScenarioId);
+        Assert.Equal("L1", browser.SelectedRow?.Id);
+
+        _fx.Prompts.ConfirmDelete = true;
+        await _fx.Ui.Run(browser.DeleteCommand.ExecuteAsync(null));
+
+        Assert.False(File.Exists(_fx.Store.GetWorkingCopyPath(Zoa, "L1")));
+        Assert.True(File.Exists(_fx.Store.GetWorkingCopyPath(Zoa, copy.Id)));
+    }
+
+    [Fact]
+    public async Task ImportWithANewId_KeepsTheSelectionOnTheOpenCopy()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        ImportOver("L1", "Lima Imported");
+        _fx.Prompts.ImportChoice = ImportIdChoice.NewId;
+
+        await _fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+
+        Assert.Single(browser.LocalRows, r => r.Name == "Lima Imported (copy)");
+        Assert.Equal("L1", editor.Session?.ScenarioId);
+        Assert.Equal("L1", browser.SelectedRow?.Id);
+    }
+
+    [Fact]
+    public async Task DeleteAnotherCopy_ReturnsTheSelectionToTheOpenCopy()
+    {
+        _fx.AddCopy("L1", "Lima");
+        _fx.AddCopy("L2", "Lima Two");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == "L2");
+        _fx.Prompts.ConfirmDelete = true;
+
+        await _fx.Ui.Run(browser.DeleteCommand.ExecuteAsync(null));
+
+        Assert.Equal("L1", editor.Session?.ScenarioId);
+        Assert.Equal("L1", browser.SelectedRow?.Id);
+    }
+
+    [Fact]
+    public async Task TestInRoom_WithUnsavedEdits_AsksTheTestInRoomQuestion()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorWith(s =>
+            s with
+            {
+                CanLoadInRoom = () => true,
+                LoadInRoom = (_, _, _, _) => Task.CompletedTask,
+            }
+        );
+        await _fx.OpenThrough(browser, editor, "L1");
+        Rename(editor, "Lima Two");
+        _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Cancel);
+
+        await _fx.Ui.Run(browser.TestInRoomCommand.ExecuteAsync(null));
+
+        Assert.Equal([UnsavedChangesContext.TestInRoom], _fx.Prompts.UnsavedContexts);
+        Assert.Equal(
+            "Save your changes to \"Lima Two\" before testing it in the room?",
+            Yaat.Client.Views.Authoring.ScenarioBrowserPrompts.UnsavedQuestion("Lima Two", UnsavedChangesContext.TestInRoom)
+        );
+    }
+
+    [Fact]
+    public async Task OverlappingImportAndExport_EachNoticeStaysWithTheCommandThatRaisedIt()
+    {
+        _fx.AddCopy("L1", "Lima");
+        _fx.AddCopy("L2", "Mike");
+        (ScenarioBrowserViewModel browser, _) = await _fx.OpenEditor();
+        string first = _fx.WriteImportFile("lima.json", ScenarioEditorFixture.ScenarioJson("L1", "Lima Imported"));
+        string third = _fx.WriteImportFile("xray.json", ScenarioEditorFixture.ScenarioJson("X1", "Xray"));
+        _fx.Prompts.ImportFiles = [first, Path.Combine(Path.GetDirectoryName(first)!, "missing.json"), third];
+        _fx.Prompts.ImportChoice = ImportIdChoice.KeepId;
+        _fx.Prompts.ExportPath = Path.Combine(Path.GetDirectoryName(first)!, "mike.json");
+        var replaceAsked = new TaskCompletionSource();
+        var replace = new TaskCompletionSource<bool>();
+        browser.ReplaceGuard = (_, _) =>
+        {
+            replaceAsked.TrySetResult();
+            return replace.Task;
+        };
+        var exportAsked = new TaskCompletionSource();
+        var export = new TaskCompletionSource<bool>();
+        browser.ExportGuard = (_, _) =>
+        {
+            exportAsked.TrySetResult();
+            return export.Task;
+        };
+
+        Task import = browser.ImportCommand.ExecuteAsync(null);
+        await _fx.Ui.Run(Task.WhenAny(import, replaceAsked.Task));
+        browser.SelectedTab = ScenarioBrowserTab.Local;
+        browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == "L2");
+        Task exporting = browser.ExportJsonCommand.ExecuteAsync(null);
+        await _fx.Ui.Run(Task.WhenAny(exporting, exportAsked.Task));
+        replace.SetResult(true);
+        await _fx.Ui.Run(import);
+
+        Assert.Equal("Imported 2 of 3 files; 1 failed (see notices).", browser.StatusText);
+        string missing = Assert.Single(browser.Notices, n => n.StartsWith("missing.json: ", StringComparison.Ordinal));
+
+        export.SetResult(true);
+        await _fx.Ui.Run(exporting);
+
+        Assert.StartsWith("Exported Mike to ", browser.StatusText, StringComparison.Ordinal);
+        Assert.Contains(missing, browser.Notices);
+    }
+
+    [Fact]
+    public async Task AFailedExportsNotice_OutlivesACancelledExport()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, _) = await _fx.OpenEditor();
+        string blocker = _fx.WriteImportFile("blocker", "a file where the folder goes");
+        _fx.Prompts.ExportPath = Path.Combine(blocker, "lima.json");
+        browser.SelectedTab = ScenarioBrowserTab.Local;
+        browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == "L1");
+
+        await _fx.Ui.Run(browser.ExportJsonCommand.ExecuteAsync(null));
+        string notice = Assert.Single(browser.Notices, n => n.StartsWith("Lima: ", StringComparison.Ordinal));
+
+        _fx.Prompts.ExportPath = null;
+        await _fx.Ui.Run(browser.ExportJsonCommand.ExecuteAsync(null));
+
+        Assert.Contains(notice, browser.Notices);
+    }
+
+    [Fact]
+    public async Task Import_CompareAppliedThenSkip_IsNotCountedAsImported()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, _) = await _fx.OpenEditor();
+        string merged = ScenarioEditorFixture.ScenarioJson("L1", "Lima merged");
+        _fx.Prompts.ImportFiles = [_fx.WriteImportFile("lima.json", ScenarioEditorFixture.ScenarioJson("L1", "Lima Imported"))];
+        _fx.Prompts.ImportAnswers.Enqueue(new ImportConflictAnswer(ImportIdChoice.Skip, ApplyToRemaining: false, Compare: true));
+        _fx.Prompts.ImportAnswers.Enqueue(new ImportConflictAnswer(ImportIdChoice.Skip, ApplyToRemaining: false, Compare: false));
+        _fx.Prompts.Merge = async request =>
+        {
+            await request.Write(merged);
+            return new ScenarioMergeResult(merged, []);
+        };
+
+        await _fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+
+        Assert.Equal("Lima merged", _fx.CopyJsonString("L1", "name"));
+        Assert.DoesNotContain("Imported", browser.StatusText ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StartWorkingCopy_KeepsTheSelectionOnTheOpenCopy()
+    {
+        _fx.AddCopy("L1", "Lima");
+        _fx.Store.ApplyServerBody(Zoa, "S1", ScenarioEditorFixture.ScenarioJson("S1", "Sierra"));
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        await _fx.Ui.Run(browser.RefreshCommand.ExecuteAsync(null));
+        browser.SelectedTab = ScenarioBrowserTab.Server;
+        browser.SelectedServerRow = browser.ServerRows.Single(r => r.Id == "S1");
+
+        await _fx.Ui.Run(browser.StartWorkingCopyCommand.ExecuteAsync(null));
+
+        Assert.Contains(browser.LocalRows, r => r.Id == "S1");
+        Assert.Equal("L1", editor.Session?.ScenarioId);
+        Assert.Equal("L1", browser.SelectedRow?.Id);
+    }
+
+    [Fact]
+    public async Task Open_CancelledAtTheUnsavedQuestion_ReturnsTheSelectionToTheOpenCopy()
+    {
+        _fx.AddCopy("L1", "Lima");
+        _fx.AddCopy("L2", "Mike");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        Rename(editor, "Lima Two");
+        _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Cancel);
+
+        await _fx.StartOpen(browser, "L2");
+        await _fx.Ui.Run(editor.OpenTask);
+
+        Assert.Equal("L1", editor.Session?.ScenarioId);
+        Assert.Equal("L1", browser.SelectedRow?.Id);
+    }
+
+    [Fact]
+    public async Task OpenOfAServerRow_CancelledAtTheUnsavedQuestion_ReturnsTheSelectionToTheOpenCopy()
+    {
+        _fx.AddCopy("L1", "Lima");
+        _fx.Store.ApplyServerBody(Zoa, "S1", ScenarioEditorFixture.ScenarioJson("S1", "Sierra"));
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        await _fx.Ui.Run(browser.RefreshCommand.ExecuteAsync(null));
+        Rename(editor, "Lima Two");
+        _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Cancel);
+        browser.SelectedTab = ScenarioBrowserTab.Server;
+        browser.SelectedServerRow = browser.ServerRows.Single(r => r.Id == "S1");
+
+        await _fx.Ui.Run(browser.OpenCommand.ExecuteAsync(null));
+        await _fx.Ui.Run(editor.OpenTask);
+
+        Assert.Contains(browser.LocalRows, r => r.Id == "S1");
+        Assert.Equal("L1", editor.Session?.ScenarioId);
+        Assert.Equal("L1", browser.SelectedRow?.Id);
+    }
+
+    [Fact]
+    public async Task Open_EditDuringTheRead_CancelledWhenAskedAgain_ReturnsTheSelectionToTheOpenCopy()
+    {
+        _fx.AddCopy("L1", "Lima");
+        _fx.AddCopy("L2", "Mike");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        using HeldStep read = HoldReadOf(editor, "L2");
+
+        await _fx.StartOpen(browser, "L2");
+        _ = await read.Entered;
+        Rename(editor, "Lima Two");
+        _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Cancel);
+        read.Release();
+        await _fx.Ui.Run(editor.OpenTask);
+
+        Assert.Single(_fx.Prompts.UnsavedAsked);
+        Assert.Equal("L1", editor.Session?.ScenarioId);
+        Assert.Equal("L1", browser.SelectedRow?.Id);
+    }
+
+    [Fact]
+    public async Task AnOutOfDateLoad_ShowsItsStatusAtOnce_AndALaterExportsLineStays()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, _) = await _fx.OpenEditor();
+        browser.SelectedTab = ScenarioBrowserTab.Local;
+        browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == "L1");
+
+        // New's load reads the rows first; a Duplicate's load reads them after it and applies first.
+        Task create = browser.NewCommand.ExecuteAsync(null);
+        await _fx.Ui.WaitForPending(1);
+        Task duplicate = browser.DuplicateCommand.ExecuteAsync(null);
+        await _fx.Ui.WaitForPending(2);
+        _fx.Ui.RunAt(1);
+        _fx.Ui.RunAt(0);
+        await _fx.Ui.Run(Task.WhenAll(create, duplicate));
+
+        Assert.Equal("Created New scenario.", browser.StatusText);
+
+        _fx.Prompts.ExportPath = Path.Combine(Path.GetDirectoryName(_fx.WriteImportFile("x.json", "{}"))!, "exported.json");
+        await _fx.Ui.Run(browser.ExportJsonCommand.ExecuteAsync(null));
+
+        Assert.StartsWith("Exported ", browser.StatusText, StringComparison.Ordinal);
+    }
 }

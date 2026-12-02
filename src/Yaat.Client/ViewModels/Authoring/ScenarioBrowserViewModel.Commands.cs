@@ -37,9 +37,11 @@ public sealed partial class ScenarioBrowserViewModel
     private bool HasCorruptCopy(ScenarioBrowserRowViewModel row) =>
         (row.Kind == ScenarioRowKind.Server) && row.HasWorkingCopy && (LocalRows.FirstOrDefault(r => r.Id == row.Id) is not { IsCorrupt: false });
 
-    /// <summary>Creates a local-only scenario named <see cref="NewScenarioName"/> with a fresh id and selects it.</summary>
+    /// <summary>Creates a local-only scenario named <see cref="NewScenarioName"/> with a fresh id; the selection stays on the open copy.</summary>
     [RelayCommand(CanExecute = nameof(CanUseArtcc))]
-    private async Task NewAsync()
+    private Task NewAsync() => RunNoticedAsync("New", CreateNewAsync);
+
+    private async Task<bool> CreateNewAsync(NoticeRun run)
     {
         string artcc = _artcc!;
         string id = NextId();
@@ -50,54 +52,75 @@ public sealed partial class ScenarioBrowserViewModel
             ["artccId"] = artcc,
         }.ToJsonString(IndentedJson);
         LocalScenarioStore store = _services.Store;
-        if (await TryDoAsync(NewScenarioName, "creating", () => store.CreateLocalScenario(artcc, json, id)).ConfigureAwait(false))
+        if (!await TryDoAsync(run, NewScenarioName, "creating", () => store.CreateLocalScenario(artcc, json, id)).ConfigureAwait(false))
         {
-            await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, id)).ConfigureAwait(false);
+            return false;
         }
+
+        await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, id, FollowEditor: true), () => $"Created {LocalNameOf(id)}.")
+            .ConfigureAwait(false);
+        return true;
     }
 
-    /// <summary>Copies the selected working copy under a fresh id as a local-only copy and selects it.</summary>
+    /// <summary>Copies the selected working copy under a fresh id as a local-only copy; the selection stays on the open copy.</summary>
     [RelayCommand(CanExecute = nameof(CanDuplicate))]
-    private async Task DuplicateAsync()
+    private Task DuplicateAsync() => RunNoticedAsync("Duplicate", DuplicateSelectedAsync);
+
+    private async Task<bool> DuplicateSelectedAsync(NoticeRun run)
     {
         if (SelectedRow is not { } row)
         {
-            return;
+            return false;
         }
 
         string artcc = _artcc!;
         string id = NextId();
         LocalScenarioStore store = _services.Store;
-        if (await TryDoAsync(row.Name, "duplicating", () => store.DuplicateWorkingCopy(artcc, row.Id, id)).ConfigureAwait(false))
+        if (!await TryDoAsync(run, row.Name, "duplicating", () => store.DuplicateWorkingCopy(artcc, row.Id, id)).ConfigureAwait(false))
         {
-            await CopySidecarToNewIdAsync(artcc, row.Id, id).ConfigureAwait(false);
-            await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, id)).ConfigureAwait(false);
+            return false;
         }
+
+        // A sidecar line, when the copy has one to say, stays on the status line in place of the duplicate's.
+        bool sidecarSaid = await CopySidecarToNewIdAsync(artcc, row.Id, id).ConfigureAwait(false);
+        await ReloadAsync(
+                artcc,
+                new RowSelection(ScenarioBrowserTab.Local, id, FollowEditor: true),
+                () => sidecarSaid ? null : $"Duplicated {row.Name} as {LocalNameOf(id)}."
+            )
+            .ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>Deletes the selected working copy once the user confirms, then raises <see cref="WorkingCopyDeleted"/>.</summary>
     [RelayCommand(CanExecute = nameof(CanDelete))]
-    private async Task DeleteAsync()
+    private Task DeleteAsync() => RunNoticedAsync("Delete", DeleteSelectedAsync);
+
+    private async Task<bool> DeleteSelectedAsync(NoticeRun run)
     {
         if (SelectedRow is not { } row)
         {
-            return;
+            return false;
         }
 
         string artcc = _artcc!;
-        if (!await PromptAsync(row.Name, () => _services.Prompts.ConfirmDeleteAsync(row), false).ConfigureAwait(false))
+        if (!await PromptAsync(run, row.Name, () => _services.Prompts.ConfirmDeleteAsync(row), false).ConfigureAwait(false))
         {
-            return;
+            return false;
         }
 
         // An open copy's save in flight lands first, so it cannot bring the deleted file back.
         await OnUiThenAsync(SaveSettled).ConfigureAwait(false);
         LocalScenarioStore store = _services.Store;
-        if (await TryDoAsync(row.Name, "deleting", () => store.DeleteWorkingCopy(artcc, row.Id)).ConfigureAwait(false))
+        if (!await TryDoAsync(run, row.Name, "deleting", () => store.DeleteWorkingCopy(artcc, row.Id)).ConfigureAwait(false))
         {
-            await OnUiAsync(() => WorkingCopyDeleted?.Invoke(this, new ScenarioWorkingCopyDeletedEventArgs(artcc, row.Id))).ConfigureAwait(false);
-            await ReloadAsync(artcc, null).ConfigureAwait(false);
+            return false;
         }
+
+        await OnUiAsync(() => WorkingCopyDeleted?.Invoke(this, new ScenarioWorkingCopyDeletedEventArgs(artcc, row.Id))).ConfigureAwait(false);
+        await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, row.Id, FollowEditor: true), () => $"Deleted {row.Name}.")
+            .ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>Writes the selected scenario's stored file, byte for byte, where the user picks.</summary>
@@ -114,7 +137,7 @@ public sealed partial class ScenarioBrowserViewModel
         string? target = await PromptAsync<string?>(row.Name, () => _services.Prompts.PickSavePathAsync(suggested), null).ConfigureAwait(false);
         if (target is not null)
         {
-            await TryDoAsync(row.Name, "saving a copy", () => File.WriteAllBytes(target, File.ReadAllBytes(StoredPath(artcc, row))))
+            await TryDoAsync(null, row.Name, "saving a copy", () => File.WriteAllBytes(target, File.ReadAllBytes(StoredPath(artcc, row))))
                 .ConfigureAwait(false);
         }
     }
@@ -125,7 +148,7 @@ public sealed partial class ScenarioBrowserViewModel
     {
         if (SelectedRow is { } row)
         {
-            await CreateWorkingCopyAsync(_artcc!, row).ConfigureAwait(false);
+            await CreateWorkingCopyAsync(_artcc!, row, followEditor: true).ConfigureAwait(false);
         }
     }
 
@@ -145,8 +168,8 @@ public sealed partial class ScenarioBrowserViewModel
         if (row.Kind == ScenarioRowKind.Server)
         {
             bool ready = row.HasWorkingCopy
-                ? TrySelect(new RowSelection(ScenarioBrowserTab.Local, row.Id))
-                : await CreateWorkingCopyAsync(artcc, row).ConfigureAwait(false);
+                ? TrySelect(new RowSelection(ScenarioBrowserTab.Local, row.Id, FollowEditor: false))
+                : await CreateWorkingCopyAsync(artcc, row, followEditor: false).ConfigureAwait(false);
             if (!ready)
             {
                 return;
@@ -158,7 +181,7 @@ public sealed partial class ScenarioBrowserViewModel
     }
 
     /// <summary>
-    /// Loads the selected working copy into the room through the room seam. The <see cref="ExportGuard"/> is asked first,
+    /// Loads the selected working copy into the room through the room seam. The <see cref="TestInRoomGuard"/> is asked first,
     /// so an open copy's unsaved edits are saved (or dropped) and the room runs what the editor shows; then, while the room
     /// runs a scenario, the user is asked whether to replace it, and a no leaves the room alone.
     /// </summary>
@@ -171,13 +194,13 @@ public sealed partial class ScenarioBrowserViewModel
         }
 
         string artcc = _artcc!;
-        if (!await PromptAsync(row.Name, () => ExportGuard(artcc, row.Id), false).ConfigureAwait(false))
+        if (!await PromptAsync(row.Name, () => TestInRoomGuard(artcc, row.Id), false).ConfigureAwait(false))
         {
             return;
         }
 
         LocalScenarioStore store = _services.Store;
-        (bool read, RoomLoad? load) = await TryStoreAsync(row.Name, "reading", () => ReadForRoom(store, artcc, row.Id)).ConfigureAwait(false);
+        (bool read, RoomLoad? load) = await TryStoreAsync(null, row.Name, "reading", () => ReadForRoom(store, artcc, row.Id)).ConfigureAwait(false);
         if (!read || (load is null) || !await PromptAsync(row.Name, () => MayReplaceRunningAsync(row), false).ConfigureAwait(false))
         {
             return;
@@ -223,7 +246,8 @@ public sealed partial class ScenarioBrowserViewModel
     /// once a copy was written under the new id. No source sidecar copies nothing and says nothing; a sidecar the new id
     /// already has is kept, and a failure leaves the copy as written; either says so on the status line.
     /// </summary>
-    private async Task CopySidecarToNewIdAsync(string artcc, string sourceId, string newId)
+    /// <returns>True when it wrote a status line.</returns>
+    private async Task<bool> CopySidecarToNewIdAsync(string artcc, string sourceId, string newId)
     {
         LocalScenarioStore store = _services.Store;
         ScenarioSidecarCopyResult result = await Task.Run(() => store.CopyLocalScenarioSidecar(artcc, sourceId, newId)).ConfigureAwait(false);
@@ -233,10 +257,58 @@ public sealed partial class ScenarioBrowserViewModel
             ScenarioSidecarCopyStatus.Failed => $"Couldn't copy the scenario sidecar: {result.Message}",
             _ => null,
         };
-        if (line is not null)
+        if (line is null)
         {
-            await OnUiAsync(() => StatusText = line).ConfigureAwait(false);
+            return false;
         }
+
+        await OnUiAsync(() => StatusText = line).ConfigureAwait(false);
+        return true;
+    }
+
+    // Starts an import's run: its notices are the import's, and it counts the files imported and failed.
+    private static ImportTally OnImportStarted() => new();
+
+    // Counts one file of an import: imported when it gave an id, failed when it raised a notice and was not imported.
+    private static void OnImportedFile(ImportTally tally, string? importedId, int raisedBefore)
+    {
+        if (importedId is not null)
+        {
+            tally.Imported.Add(importedId);
+        }
+        else if (tally.Raised > raisedBefore)
+        {
+            tally.Failed++;
+        }
+    }
+
+    // The import's status line, once its rows are in: the one file's name, or that it failed; how many of several files
+    // were imported. Null (the line is left) for one file skipped.
+    private string? ImportStatus(ImportTally tally, IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 1)
+        {
+            if (tally.Imported.Count == 1)
+            {
+                return $"Imported {LocalNameOf(tally.Imported[0])}.";
+            }
+
+            return (tally.Failed > 0) ? $"Couldn't import {Path.GetFileName(paths[0])} (see notices)." : null;
+        }
+
+        string count = $"Imported {tally.Imported.Count} of {paths.Count} files";
+        return (tally.Failed > 0) ? $"{count}; {tally.Failed} failed (see notices)." : count + ".";
+    }
+
+    // Ends an import's run; one that imported a file and raised no notice clears the earlier imports' notices.
+    private Task OnImportFinishedAsync(ImportTally tally) => EndNoticesAsync(tally, tally.Imported.Count > 0);
+
+    // An import's run: the ids of the files it imported and how many failed.
+    private sealed class ImportTally() : NoticeRun("Import")
+    {
+        public List<string> Imported { get; } = [];
+
+        public int Failed { get; set; }
     }
 
     // The text Test in Room carries for a copy with no sidecar: the server merges nothing.
@@ -244,15 +316,17 @@ public sealed partial class ScenarioBrowserViewModel
 
     private sealed record RoomLoad(string Json, string SidecarJson);
 
-    private async Task<bool> CreateWorkingCopyAsync(string artcc, ScenarioBrowserRowViewModel row)
+    // Starts the working copy and selects it, or with followEditor the copy the editor has open (Open selects the new copy,
+    // since the editor is about to open it; Start working copy follows the editor).
+    private async Task<bool> CreateWorkingCopyAsync(string artcc, ScenarioBrowserRowViewModel row, bool followEditor)
     {
         LocalScenarioStore store = _services.Store;
-        if (!await TryDoAsync(row.Name, "starting a working copy", () => store.CreateWorkingCopy(artcc, row.Id)).ConfigureAwait(false))
+        if (!await TryDoAsync(null, row.Name, "starting a working copy", () => store.CreateWorkingCopy(artcc, row.Id)).ConfigureAwait(false))
         {
             return false;
         }
 
-        await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, row.Id)).ConfigureAwait(false);
+        await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, row.Id, followEditor), null).ConfigureAwait(false);
         return true;
     }
 
@@ -261,18 +335,23 @@ public sealed partial class ScenarioBrowserViewModel
     private string StoredPath(string artcc, ScenarioBrowserRowViewModel row) =>
         row.Kind == ScenarioRowKind.WorkingCopy ? _services.Store.GetWorkingCopyPath(artcc, row.Id) : _services.Store.GetMirrorPath(artcc, row.Id);
 
-    // Runs the store or file work on a pool thread; a failure is logged and posted as a notice naming the scenario.
-    private async Task<(bool Ok, T? Value)> TryStoreAsync<T>(string name, string what, Func<T> work)
+    // Runs the store or file work on a pool thread; a failure is logged and posted as a notice naming the scenario, the
+    // given command run's when there is one.
+    private async Task<(bool Ok, T? Value)> TryStoreAsync<T>(NoticeRun? run, string name, string what, Func<T> work)
     {
-        (T? value, string? failure) = await TryStepAsync(name, what, work).ConfigureAwait(false);
+        (T? value, string? failure) = await TryStepAsync(run, name, what, work).ConfigureAwait(false);
         return (failure is null, value);
     }
 
-    private async Task<bool> TryDoAsync(string name, string what, Action work) => await TryStepAsync(name, what, work).ConfigureAwait(false) is null;
+    // As above, for work outside a command run.
+    private Task<(bool Ok, T? Value)> TryStoreAsync<T>(string name, string what, Func<T> work) => TryStoreAsync(null, name, what, work);
+
+    private async Task<bool> TryDoAsync(NoticeRun? run, string name, string what, Action work) =>
+        await TryStepAsync(run, name, what, work).ConfigureAwait(false) is null;
 
     // Runs the store or file work on a pool thread: its value, or default and the failure's message, logged and posted as
     // a notice naming the scenario.
-    private async Task<(T? Value, string? Failure)> TryStepAsync<T>(string name, string what, Func<T> work)
+    private async Task<(T? Value, string? Failure)> TryStepAsync<T>(NoticeRun? run, string name, string what, Func<T> work)
     {
         try
         {
@@ -281,15 +360,16 @@ public sealed partial class ScenarioBrowserViewModel
         catch (Exception ex)
         {
             LogFailure(ex, what + " " + name);
-            await OnUiAsync(() => AddNotice($"{name}: {ex.Message}")).ConfigureAwait(false);
+            await OnUiAsync(() => AddNotice(run, $"{name}: {ex.Message}")).ConfigureAwait(false);
             return (default, ex.Message);
         }
     }
 
     // As the value form, for work with no value: null once done, else the failure's message.
-    private async Task<string?> TryStepAsync(string name, string what, Action work)
+    private async Task<string?> TryStepAsync(NoticeRun? run, string name, string what, Action work)
     {
         (_, string? failure) = await TryStepAsync(
+                run,
                 name,
                 what,
                 () =>
@@ -303,7 +383,7 @@ public sealed partial class ScenarioBrowserViewModel
     }
 
     // Runs a prompt (or other UI work) through the post; a failure is a notice naming the scenario and gives the fallback.
-    private async Task<T> PromptAsync<T>(string name, Func<Task<T>> prompt, T fallback)
+    private async Task<T> PromptAsync<T>(NoticeRun? run, string name, Func<Task<T>> prompt, T fallback)
     {
         try
         {
@@ -312,10 +392,13 @@ public sealed partial class ScenarioBrowserViewModel
         catch (Exception ex)
         {
             LogFailure(ex, "asking about " + name);
-            await OnUiAsync(() => AddNotice($"{name}: {ex.Message}")).ConfigureAwait(false);
+            await OnUiAsync(() => AddNotice(run, $"{name}: {ex.Message}")).ConfigureAwait(false);
             return fallback;
         }
     }
+
+    // As above, for a prompt outside a command run.
+    private Task<T> PromptAsync<T>(string name, Func<Task<T>> prompt, T fallback) => PromptAsync(null, name, prompt, fallback);
 
     private void NotifyCommands()
     {

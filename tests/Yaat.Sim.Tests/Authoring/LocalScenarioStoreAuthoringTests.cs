@@ -1107,4 +1107,69 @@ public class LocalScenarioStoreAuthoringTests
                 Assert.Equal(copyBefore, store.ReadWorkingCopyText(Zoa, IdA));
             }
         );
+
+    private static string NamedJson(string id, string name) =>
+        new JsonObject
+        {
+            ["id"] = id,
+            ["name"] = name,
+            ["artccId"] = Zoa,
+        }.ToJsonString();
+
+    private static string NameIn(string json) => JsonNode.Parse(json)!["name"]!.GetValue<string>();
+
+    [Theory]
+    [InlineData("A", "", "A (copy)")]
+    [InlineData("A (copy)", "", "A (copy 2)")]
+    [InlineData("A (copy 2)", "", "A (copy 3)")]
+    [InlineData("A (copy) B", "", "A (copy) B (copy)")]
+    [InlineData("A (Copy)", "", "A (Copy) (copy)")]
+    [InlineData("A", "A (copy)", "A (copy 2)")]
+    [InlineData("A (copy)", "A (copy 2)", "A (copy 3)")]
+    public void Duplicate_NamesTheCopy_WithTheNextFreeCopySuffix(string name, string other, string expected) =>
+        InRoot(
+            (root, store) =>
+            {
+                store.CreateLocalScenario(Zoa, NamedJson(LocalId, name), LocalId);
+                if (other.Length > 0)
+                {
+                    store.CreateLocalScenario(Zoa, NamedJson("LOCAL_ONLY-9", other), "LOCAL_ONLY-9");
+                }
+
+                store.DuplicateWorkingCopy(Zoa, LocalId, "LOCAL_ONLY-2");
+
+                Assert.Equal(expected, NameIn(store.ReadWorkingCopyText(Zoa, "LOCAL_ONLY-2")));
+                Assert.Equal(name, NameIn(store.ReadWorkingCopyText(Zoa, LocalId)));
+            }
+        );
+
+    [Fact]
+    public void Duplicate_Twice_TheSecondCopyTakesTheNextNumber() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.CreateLocalScenario(Zoa, NamedJson(LocalId, "A"), LocalId);
+
+                store.DuplicateWorkingCopy(Zoa, LocalId, "LOCAL_ONLY-2");
+                store.DuplicateWorkingCopy(Zoa, LocalId, "LOCAL_ONLY-3");
+
+                Assert.Equal("A (copy)", NameIn(store.ReadWorkingCopyText(Zoa, "LOCAL_ONLY-2")));
+                Assert.Equal("A (copy 2)", NameIn(store.ReadWorkingCopyText(Zoa, "LOCAL_ONLY-3")));
+            }
+        );
+
+    [Fact]
+    public void Import_NewId_NamesTheCopy_WithTheNextFreeCopySuffix() =>
+        InRoot(
+            (root, store) =>
+            {
+                string name = TrainingFixtures.NameOf(IdA);
+
+                ImportResult first = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.NewId, Ids(60), null);
+                ImportResult second = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.NewId, Ids(61), null);
+
+                Assert.Equal(name + " (copy)", NameIn(store.ReadWorkingCopyText(Zoa, first.Id!)));
+                Assert.Equal(name + " (copy 2)", NameIn(store.ReadWorkingCopyText(Zoa, second.Id!)));
+            }
+        );
 }

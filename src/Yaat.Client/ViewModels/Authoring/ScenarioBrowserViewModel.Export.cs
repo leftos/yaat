@@ -24,6 +24,13 @@ public sealed partial class ScenarioBrowserViewModel
     /// </summary>
     public Func<string, string, Task<bool>> ExportGuard { get; set; } = (_, _) => Task.FromResult(true);
 
+    /// <summary>
+    /// Gets or sets what is asked, on the UI thread, before Test in Room reads a working copy (its ARTCC and id): as the
+    /// <see cref="ExportGuard"/>, with the question worded for the room. The editor sets it; with no editor it always
+    /// answers true.
+    /// </summary>
+    public Func<string, string, Task<bool>> TestInRoomGuard { get; set; } = (_, _) => Task.FromResult(true);
+
     private bool CanExport() => ExportTarget() is not null;
 
     // Every export is off for a corrupt row and for a server row with no readable working copy.
@@ -44,11 +51,11 @@ public sealed partial class ScenarioBrowserViewModel
 
     /// <summary>Exports the selected working copy as vNAS JSON with every field kept, where the user picks.</summary>
     [RelayCommand(CanExecute = nameof(CanExport))]
-    private Task ExportJsonAsync() => ExportSelectedAsync(ExportKind.Full);
+    private Task ExportJsonAsync() => RunNoticedAsync("Export", run => ExportSelectedAsync(run, ExportKind.Full));
 
     /// <summary>Exports the selected working copy as vNAS JSON without the fields YAAT does not model and the YAAT-only parts.</summary>
     [RelayCommand(CanExecute = nameof(CanExport))]
-    private Task ExportCleanJsonAsync() => ExportSelectedAsync(ExportKind.Clean);
+    private Task ExportCleanJsonAsync() => RunNoticedAsync("Export", run => ExportSelectedAsync(run, ExportKind.Clean));
 
     /// <summary>
     /// Exports every working copy with unexported changes as full vNAS JSON into the folder the user picks, each named after
@@ -69,7 +76,7 @@ public sealed partial class ScenarioBrowserViewModel
     }
 
     private static ExportJob[] FullJobs(string artcc, IEnumerable<ScenarioBrowserRowViewModel> rows) =>
-        [.. rows.Select(r => new ExportJob(artcc, r, ExportKind.Full))];
+        [.. rows.Select(r => new ExportJob(artcc, r, ExportKind.Full, null))];
 
     // The shown ARTCC's working copies with unexported changes, corrupt ones left out.
     private ScenarioBrowserRowViewModel[] MarkedRows() => [.. LocalRows.Where(r => r.HasUnexportedChanges && !r.IsCorrupt)];
@@ -123,7 +130,7 @@ public sealed partial class ScenarioBrowserViewModel
             .ConfigureAwait(false);
         if (_artcc is { } shown)
         {
-            await ReloadAsync(shown, null).ConfigureAwait(false);
+            await ReloadAsync(shown, null, null).ConfigureAwait(false);
         }
 
         return failures;
@@ -149,33 +156,36 @@ public sealed partial class ScenarioBrowserViewModel
         return await WriteExportAsync(export, job, result, path, zip).ConfigureAwait(false);
     }
 
-    private async Task ExportSelectedAsync(ExportKind kind)
+    // The selected copy's export as a run: true once its file was written, so only a written export clears the earlier
+    // exports' notices.
+    private async Task<bool> ExportSelectedAsync(NoticeRun run, ExportKind kind)
     {
         if (ExportTarget() is not { } row)
         {
-            return;
+            return false;
         }
 
-        var job = new ExportJob(_artcc!, row, kind);
-        if (!await PromptAsync(row.Name, () => ExportGuard(job.Artcc, row.Id), false).ConfigureAwait(false))
+        var job = new ExportJob(_artcc!, row, kind, run);
+        if (!await PromptAsync(run, row.Name, () => ExportGuard(job.Artcc, row.Id), false).ConfigureAwait(false))
         {
-            return;
+            return false;
         }
 
         var export = new ScenarioExportViewModel(_services.Store, _services.Clock);
         ExportResult? result = (await PrepareExportAsync(export, job).ConfigureAwait(false)).Result;
         bool zip = (result is not null) && export.ZipsWith(job.Artcc, row.Id, kind);
         string? path = (result is null) ? null : await PickExportPathAsync(row, zip).ConfigureAwait(false);
-        if (
+        bool written =
             (path is not null)
             && (result is { } prepared)
-            && (await WriteExportAsync(export, job, prepared, path, zip).ConfigureAwait(false) is null)
-        )
+            && (await WriteExportAsync(export, job, prepared, path, zip).ConfigureAwait(false) is null);
+        if (written)
         {
             await OnUiAsync(() => StatusText = $"Exported {row.Name} to {path}.").ConfigureAwait(false);
         }
 
-        await ReloadAsync(job.Artcc, null).ConfigureAwait(false);
+        await ReloadAsync(job.Artcc, null, null).ConfigureAwait(false);
+        return written;
     }
 
     // Asks where a single export goes: the JSON picker, or the zip picker when the copy has a scenario sidecar.
@@ -211,6 +221,7 @@ public sealed partial class ScenarioBrowserViewModel
     private async Task<PreparedExport> PrepareExportAsync(ScenarioExportViewModel export, ExportJob job)
     {
         (ExportResult? result, string? failure) = await TryStepAsync(
+                job.Notices,
                 job.Row.Name,
                 "preparing the export of",
                 () => export.Prepare(job.Artcc, job.Row.Id, job.Kind)
@@ -223,7 +234,7 @@ public sealed partial class ScenarioBrowserViewModel
 
         if (result.Outcome != ExportOutcome.Written)
         {
-            await OnUiAsync(() => AddNotice(ScenarioExportViewModel.RefusalNotice(job.Row.Name, result))).ConfigureAwait(false);
+            await OnUiAsync(() => AddNotice(job.Notices, ScenarioExportViewModel.RefusalNotice(job.Row.Name, result))).ConfigureAwait(false);
             return new PreparedExport(null, ScenarioExportViewModel.RefusalReason(result));
         }
 
@@ -235,7 +246,7 @@ public sealed partial class ScenarioBrowserViewModel
     private async Task<string?> WriteExportAsync(ScenarioExportViewModel export, ExportJob job, ExportResult result, string path, bool zip)
     {
         Action write = zip ? () => export.WriteZip(job.Artcc, job.Row.Id, result, path) : () => export.Write(job.Artcc, job.Row.Id, result, path);
-        if (await TryStepAsync(job.Row.Name, "exporting", write).ConfigureAwait(false) is { } failure)
+        if (await TryStepAsync(job.Notices, job.Row.Name, "exporting", write).ConfigureAwait(false) is { } failure)
         {
             return failure;
         }
@@ -247,7 +258,7 @@ public sealed partial class ScenarioBrowserViewModel
                 {
                     foreach (string notice in notices)
                     {
-                        AddNotice(notice);
+                        AddNotice(job.Notices, notice);
                     }
                 })
                 .ConfigureAwait(false);
@@ -256,8 +267,8 @@ public sealed partial class ScenarioBrowserViewModel
         return null;
     }
 
-    // One copy's export: its ARTCC, its row and the kind.
-    private sealed record ExportJob(string Artcc, ScenarioBrowserRowViewModel Row, ExportKind Kind);
+    // One copy's export: its ARTCC, its row, the kind, and the command run its notices count toward (null for none).
+    private sealed record ExportJob(string Artcc, ScenarioBrowserRowViewModel Row, ExportKind Kind, NoticeRun? Notices);
 
     // A prepared export, or null and why it cannot be written.
     private sealed record PreparedExport(ExportResult? Result, string? Failure);

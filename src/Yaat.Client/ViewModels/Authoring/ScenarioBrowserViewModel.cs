@@ -32,6 +32,11 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
 
     private readonly ScenarioBrowserServices _services;
     private readonly List<string> _eventNotices = [];
+
+    // The command kind that raised each event notice; a notice not listed is the refresh's (or untagged), which the next
+    // refresh clears. Guarded by _noticeGate, as each run's count is.
+    private readonly Dictionary<string, string> _noticeKinds = new(StringComparer.Ordinal);
+    private readonly Lock _noticeGate = new();
     private IReadOnlyList<string> _storeProblems = [];
     private IReadOnlyList<string> _artccs = [];
     private CancellationTokenSource _runCts = new();
@@ -39,10 +44,16 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
     private string _listEmptyText = OfflineNoArtccText;
     private RowSelection? _pendingSelection;
 
+    // The status line of a command whose reload was out of date: written once a newer load's rows are in.
+    private Func<string?>? _pendingStatus;
+
     // The switch guard still waiting on the user's answer; null when none is pending.
     private Task<bool>? _switchGuard;
     private string? _artcc;
     private int _loadSeq;
+
+    // The sequence of the last load whose rows were applied, on the UI thread.
+    private int _appliedSeq;
     private int _artccsSeq;
     private int _resyncSeq;
     private int _resyncRequested;
@@ -155,7 +166,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
     public bool HasNotices => Notices.Count > 0;
 
     /// <summary>Gets the heading of the notices flyout: how many there are.</summary>
-    public string NoticesHeaderText => (Notices.Count == 1) ? "1 problem from the last refresh" : $"{Notices.Count} problems from the last refresh";
+    public string NoticesHeaderText => (Notices.Count == 1) ? "1 problem" : $"{Notices.Count} problems";
 
     /// <summary>
     /// Gets a value indicating whether the status line is the offline status (the download could not reach the server),
@@ -208,6 +219,13 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
     public Func<UnsavedOpenCopy?> UnsavedCopy { get; set; } = () => null;
 
     /// <summary>
+    /// Gets or sets the id of the working copy the editor has open in an ARTCC, read on the UI thread when a command's
+    /// reload picks the row to select: the selection stays on the open copy, so the list never selects a copy the editor
+    /// does not show. Null when nothing is open there; with no editor it answers null.
+    /// </summary>
+    public Func<string, string?> OpenCopyId { get; set; } = _ => null;
+
+    /// <summary>
     /// Gets or sets what is asked, on the UI thread, before an import that keeps its id replaces a working copy (its ARTCC
     /// and id): true to replace it, false to skip that file. The editor sets it to ask when that copy is open with unsaved
     /// edits; with no editor it always answers true.
@@ -258,7 +276,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
             return Task.CompletedTask;
         }
 
-        return ReloadAsync(artcc, (selectId is null) ? null : new RowSelection(ScenarioBrowserTab.Local, selectId));
+        return ReloadAsync(artcc, (selectId is null) ? null : new RowSelection(ScenarioBrowserTab.Local, selectId, FollowEditor: false), null);
     }
 
     /// <summary>
@@ -730,7 +748,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         Interlocked.Increment(ref _resyncSeq);
         _artcc = artcc;
         ClearArtccState();
-        await ReloadAsync(artcc, null).ConfigureAwait(false);
+        await ReloadAsync(artcc, null, null).ConfigureAwait(false);
         await OnUiAsync(() =>
             {
                 if (!_disposed && !ct.IsCancellationRequested)
@@ -744,8 +762,14 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
     private void ClearArtccState()
     {
         _pendingSelection = null;
+        _pendingStatus = null;
         IsResyncRunning = false;
         _eventNotices.Clear();
+        lock (_noticeGate)
+        {
+            _noticeKinds.Clear();
+        }
+
         _storeProblems = [];
         SelectAllFacilities();
         LocalRows.Clear();
@@ -782,22 +806,24 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
     }
 
     // Reads the ARTCC's rows off the UI thread and applies them through the post, unless a later load or a switch came first.
-    private async Task ReloadAsync(string artcc, RowSelection? select)
+    private async Task ReloadAsync(string artcc, RowSelection? select, Func<string?>? status)
     {
         int seq = Interlocked.Increment(ref _loadSeq);
         LocalScenarioStore store = _services.Store;
         ScenarioBrowserSnapshot snapshot = await Task.Run(() => ScenarioBrowserRows.Read(store, artcc)).ConfigureAwait(false);
-        await OnUiAsync(() => ApplySnapshot(seq, snapshot, select)).ConfigureAwait(false);
+        await OnUiAsync(() => ApplySnapshot(seq, snapshot, select, status)).ConfigureAwait(false);
     }
 
-    // A stale load's rows are dropped; its selection still lands on the newer rows, or on the next load's.
-    private void ApplySnapshot(int seq, ScenarioBrowserSnapshot snapshot, RowSelection? select)
+    // A stale load's rows are dropped; its selection still lands on the newer rows, or on the next load's. The command's
+    // status line, when it gives one, is written once the rows are in.
+    private void ApplySnapshot(int seq, ScenarioBrowserSnapshot snapshot, RowSelection? select, Func<string?>? status)
     {
         if (_disposed || (snapshot.ArtccId != _artcc))
         {
             return;
         }
 
+        select = FollowOpenCopy(select, snapshot.ArtccId);
         if (seq != Volatile.Read(ref _loadSeq))
         {
             if ((select is not null) && !TrySelect(select))
@@ -805,11 +831,37 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
                 _pendingSelection = select;
             }
 
+            // A newer load's rows are already in, so its status shows now; else it waits for them.
+            if (_appliedSeq > seq)
+            {
+                ShowStatus(status);
+            }
+            else
+            {
+                _pendingStatus = status ?? _pendingStatus;
+            }
+
             return;
         }
 
+        _appliedSeq = seq;
+        Func<string?>? pending = _pendingStatus;
+        _pendingStatus = null;
         ApplyRows(snapshot, select ?? _pendingSelection);
+        ShowStatus(pending);
+        ShowStatus(status);
     }
+
+    private void ShowStatus(Func<string?>? status)
+    {
+        if (status?.Invoke() is { } line)
+        {
+            StatusText = line;
+        }
+    }
+
+    // A local row's name, or the id when the rows do not list it.
+    private string LocalNameOf(string id) => LocalRows.FirstOrDefault(r => r.Id == id)?.Name ?? id;
 
     private void ApplyRows(ScenarioBrowserSnapshot snapshot, RowSelection? select)
     {
@@ -1008,7 +1060,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
 
         try
         {
-            ApplySnapshot(Interlocked.Increment(ref _loadSeq), ScenarioBrowserRows.Read(_services.Store, artcc), null);
+            ApplySnapshot(Interlocked.Increment(ref _loadSeq), ScenarioBrowserRows.Read(_services.Store, artcc), null, null);
             return true;
         }
         catch (Exception ex)
@@ -1088,7 +1140,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
             Name = open.Name,
             Kind = ScenarioRowKind.WorkingCopy,
         };
-        return [.. marked, new ExportJob(open.ArtccId, row, ExportKind.Full)];
+        return [.. marked, new ExportJob(open.ArtccId, row, ExportKind.Full, null)];
     }
 
     private async Task<bool> AskUnexportedAsync(string artcc, ScenarioBrowserRowViewModel[] marked, UnexportedChangesContext context)
@@ -1173,11 +1225,79 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         }
     }
 
-    private void AddNotice(string text)
+    // On the UI thread. A notice of a command run counts toward that run and is cleared with its kind; one with no run is
+    // the refresh's (or untagged), which the next refresh clears.
+    private void AddNotice(NoticeRun? run, string text)
     {
+        if (run is not null)
+        {
+            lock (_noticeGate)
+            {
+                run.Raised++;
+                _noticeKinds[text] = run.Kind;
+            }
+        }
+
         _eventNotices.Add(text);
         RebuildNotices();
     }
+
+    // On the UI thread: a notice raised outside a command run.
+    private void AddNotice(string text) => AddNotice(null, text);
+
+    // Ends a command run; a run that succeeded and raised no notice clears the earlier notices of its kind on the UI thread.
+    private async Task EndNoticesAsync(NoticeRun run, bool succeeded)
+    {
+        bool clear;
+        lock (_noticeGate)
+        {
+            clear = succeeded && (run.Raised == 0) && _noticeKinds.ContainsValue(run.Kind);
+        }
+
+        if (clear)
+        {
+            await OnUiAsync(() => ClearNotices(run.Kind)).ConfigureAwait(false);
+        }
+    }
+
+    // On the UI thread: removes the event notices of a command kind, or with null the refresh's and the untagged ones.
+    private void ClearNotices(string? kind)
+    {
+        lock (_noticeGate)
+        {
+            _eventNotices.RemoveAll(n => _noticeKinds.TryGetValue(n, out string? owner) ? (owner == kind) : (kind is null));
+            foreach (string text in _noticeKinds.Where(p => p.Value == kind).Select(p => p.Key).ToList())
+            {
+                _noticeKinds.Remove(text);
+            }
+        }
+
+        RebuildNotices();
+    }
+
+    // Runs a command as a run of its kind, handing the run to the command so its notices name it; the command says whether
+    // it succeeded.
+    private async Task RunNoticedAsync(string kind, Func<NoticeRun, Task<bool>> command)
+    {
+        var run = new NoticeRun(kind);
+        bool succeeded = false;
+        try
+        {
+            succeeded = await command(run).ConfigureAwait(false);
+        }
+        finally
+        {
+            await EndNoticesAsync(run, succeeded).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Selects the row of the working copy the editor has open again; the editor calls it on the UI thread when an open
+    /// it was asked for did not happen, so the list does not stay on a copy the editor does not show.
+    /// </summary>
+    /// <returns>True when the open copy's row was selected.</returns>
+    public bool SelectOpenCopy() =>
+        (_artcc is { } artcc) && (OpenCopyId(artcc) is { } id) && TrySelect(new RowSelection(ScenarioBrowserTab.Local, id, FollowEditor: false));
 
     private void RebuildNotices()
     {
@@ -1198,8 +1318,22 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         }
     }
 
-    // The row to select after a reload: its tab and id.
-    private sealed record RowSelection(ScenarioBrowserTab Tab, string Id);
+    // A command run: its kind and how many notices it raised (guarded by _noticeGate).
+    private class NoticeRun(string kind)
+    {
+        public string Kind { get; } = kind;
+
+        public int Raised { get; set; }
+    }
+
+    // A selection that follows the editor: the open copy's row when the editor has one open in the ARTCC, else the one asked.
+    private RowSelection? FollowOpenCopy(RowSelection? select, string artcc) =>
+        ((select is { FollowEditor: true }) && (OpenCopyId(artcc) is { } open))
+            ? new RowSelection(ScenarioBrowserTab.Local, open, FollowEditor: false)
+            : select;
+
+    // The row to select after a reload: its tab and id; with FollowEditor, the editor's open copy instead when it has one.
+    private sealed record RowSelection(ScenarioBrowserTab Tab, string Id, bool FollowEditor);
 }
 
 /// <summary>A working copy the browser deleted.</summary>

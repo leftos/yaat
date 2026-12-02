@@ -59,13 +59,7 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
     public async Task<bool> ConfirmDeleteAsync(ScenarioBrowserRowViewModel row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        ButtonResult result = await MessageBoxPresenter.ShowStandardAsync(
-            owner,
-            "Delete working copy",
-            $"Delete the working copy \"{row.Name}\"? Its text is kept as a backup unless backups are off in Settings; "
-                + "its server link and merge base are deleted.",
-            ButtonEnum.YesNo
-        );
+        ButtonResult result = await MessageBoxPresenter.ShowStandardAsync(owner, "Delete working copy", DeleteQuestion(row), ButtonEnum.YesNo);
         return result == ButtonResult.Yes;
     }
 
@@ -103,14 +97,7 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
     /// <inheritdoc/>
     public async Task<UnsavedChangesChoice> AskUnsavedChangesAsync(string scenarioName, UnsavedChangesContext context)
     {
-        string question = context switch
-        {
-            UnsavedChangesContext.Export => $"Save your changes to \"{scenarioName}\" before exporting it?",
-            UnsavedChangesContext.Merge => $"Save your changes to \"{scenarioName}\" before merging?",
-            UnsavedChangesContext.OverwriteImport => $"\"{scenarioName}\" was replaced by an import since you opened it. Save your changes over it? "
-                + "No discards them and opens the imported version.",
-            _ => $"Save your changes to \"{scenarioName}\" before closing it?",
-        };
+        string question = UnsavedQuestion(scenarioName, context);
         ButtonResult result = await MessageBoxPresenter.ShowStandardAsync(owner, "Unsaved changes", question, ButtonEnum.YesNoCancel);
         return result switch
         {
@@ -263,6 +250,25 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
     }
 
     private static string UnexportedBody(IReadOnlyList<string> names) => UnexportedMessage + "\n\n" + string.Join("\n", names);
+
+    // The unsaved-changes question for what is about to happen to the scenario.
+    internal static string UnsavedQuestion(string scenarioName, UnsavedChangesContext context) =>
+        context switch
+        {
+            UnsavedChangesContext.Export => $"Save your changes to \"{scenarioName}\" before exporting it?",
+            UnsavedChangesContext.TestInRoom => $"Save your changes to \"{scenarioName}\" before testing it in the room?",
+            UnsavedChangesContext.Merge => $"Save your changes to \"{scenarioName}\" before merging?",
+            UnsavedChangesContext.OverwriteImport => $"\"{scenarioName}\" was replaced by an import since you opened it. Save your changes over it? "
+                + "No discards them and opens the imported version.",
+            _ => $"Save your changes to \"{scenarioName}\" before closing it?",
+        };
+
+    // The delete question; the server link clause only for a copy that has one.
+    internal static string DeleteQuestion(ScenarioBrowserRowViewModel row)
+    {
+        string question = $"Delete the working copy \"{row.Name}\"? Its text is kept as a backup unless backups are off in Settings";
+        return (row.OriginId is null) ? question + "." : question + "; its server link and merge base are deleted.";
+    }
 
     // The first line names the files that changed; the second what each answer does.
     private static string ChangedOnDiskQuestion(string scenarioName, ChangedOnDiskFiles files)

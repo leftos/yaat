@@ -41,8 +41,7 @@ public sealed partial class ScenarioBrowserViewModel
         ProgressDone = 0;
         ProgressTotal = 0;
         StatusText = "Downloading…";
-        _eventNotices.Clear();
-        RebuildNotices();
+        ClearNotices(null);
         ResyncTask = ResyncAsync(artcc, seq, _runCts.Token);
         return ResyncTask;
     }
@@ -56,7 +55,7 @@ public sealed partial class ScenarioBrowserViewModel
             return;
         }
 
-        await ReloadAsync(artcc, null).ConfigureAwait(false);
+        await ReloadAsync(artcc, null, null).ConfigureAwait(false);
         await OnUiAsync(() => FinishResync(seq, report, failure)).ConfigureAwait(false);
     }
 

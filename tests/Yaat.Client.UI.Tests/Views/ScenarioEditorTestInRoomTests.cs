@@ -42,6 +42,62 @@ public class ScenarioEditorTestInRoomTests
         """;
 
     [AvaloniaFact]
+    public async Task Button_EnablesOnJoiningARoom_AfterAnotherCopyIsDeletedWhileOneIsOpen()
+    {
+        var room = new MainViewModel(new FakeFilePickerService());
+        (ScenarioEditorWindow window, YesPrompts prompts, _) = NewWindow(room, SeededStore(withServerCopy: true));
+        try
+        {
+            await ShowAsync(window);
+            using IDisposable link = ScenarioBrowserRoomLink.Follow(room, window.Browser);
+            SelectLocal(window.Browser, MirrorId);
+            await window.Browser.OpenCommand.ExecuteAsync(null);
+            await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+            // Offline, another copy is deleted; the open one stays open.
+            SelectLocal(window.Browser, CopyId);
+            prompts.AnswerDelete = true;
+            await window.Browser.DeleteCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            MainWindowHost.Pump();
+            Assert.Equal(MirrorId, window.Editor.Session?.ScenarioId);
+
+            room.IsConnected = true;
+            room.ApplyRoomState(
+                new RoomStateDto(
+                    RoomId: "room-1",
+                    CreatorInitials: "DU",
+                    CreatorArtccId: Zoa,
+                    Members: [],
+                    ScenarioName: null,
+                    ScenarioId: null,
+                    IsPaused: true,
+                    SimRate: 1.0,
+                    PrimaryAirportId: null,
+                    AllAircraft: [],
+                    AircraftGenerators: [],
+                    VfrArrivalGenerators: [],
+                    OverflightGenerators: [],
+                    Positions: [],
+                    ActiveRunways: [],
+                    ToweredAirports: [],
+                    ArtccId: Zoa,
+                    SessionStartUtc: null,
+                    EramCrrGroups: null
+                )
+            );
+            MainWindowHost.Pump();
+
+            Assert.True(room.CanLoadScenario);
+            Assert.Equal(MirrorId, window.Browser.SelectedRow?.Id);
+            Assert.True(window.FindControl<Button>("TestInRoomButton")!.IsEffectivelyEnabled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task Button_FollowsCanLoadScenario_AndStopsFollowingOnceUnlinked()
     {
         var room = new MainViewModel(new FakeFilePickerService());
@@ -405,7 +461,9 @@ public class ScenarioEditorTestInRoomTests
             return Task.FromResult(true);
         }
 
-        public Task<bool> ConfirmDeleteAsync(ScenarioBrowserRowViewModel row) => Task.FromResult(false);
+        public bool AnswerDelete { get; set; }
+
+        public Task<bool> ConfirmDeleteAsync(ScenarioBrowserRowViewModel row) => Task.FromResult(AnswerDelete);
 
         public Task<bool> ConfirmRemoveAircraftAsync(int count) => Task.FromResult(true);
 

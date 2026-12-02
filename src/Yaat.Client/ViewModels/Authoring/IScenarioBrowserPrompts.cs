@@ -132,6 +132,9 @@ public enum UnsavedChangesContext
 
     /// <summary>Merging server changes into the scenario: mine is read from its saved file.</summary>
     Merge,
+
+    /// <summary>Testing the scenario in the room: the room runs its saved file.</summary>
+    TestInRoom,
 }
 
 /// <summary>The answer to <see cref="IScenarioBrowserPrompts.AskChangedOnDiskAsync"/>.</summary>

@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels.Authoring;
+using Yaat.Client.Views.Authoring;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Authoring.Routes;
 using Yaat.Sim.Authoring.Stamping;
@@ -964,20 +965,20 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
 
         Assert.False(vm.HasNotices);
-        Assert.Equal("0 problems from the last refresh", vm.NoticesHeaderText);
+        Assert.Equal("0 problems", vm.NoticesHeaderText);
 
         _downloads.Next = artcc => Task.FromResult(Online(artcc) with { Failed = [Failure("C1", "Charlie")] });
         await _ui.Run(vm.RefreshCommand.ExecuteAsync(null));
 
         Assert.True(vm.HasNotices);
-        Assert.Equal("1 problem from the last refresh", vm.NoticesHeaderText);
+        Assert.Equal("1 problem", vm.NoticesHeaderText);
 
         _downloads.Next = artcc =>
             Task.FromResult(Online(artcc) with { Failed = [Failure("C1", "Charlie"), Failure("D1", "Delta"), Failure("E1", "Echo")] });
         await _ui.Run(vm.RefreshCommand.ExecuteAsync(null));
 
         Assert.True(vm.HasNotices);
-        Assert.Equal("3 problems from the last refresh", vm.NoticesHeaderText);
+        Assert.Equal("3 problems", vm.NoticesHeaderText);
     }
 
     [Fact]
@@ -1164,12 +1165,130 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         Assert.Equal(2, vm.LocalRows.Count);
         ScenarioBrowserRowViewModel copy = Assert.Single(vm.LocalRows, r => r.Id != "S1");
         Assert.Equal(expectedId, copy.Id);
-        Assert.Equal("Sierra", copy.Name);
+        Assert.Equal("Sierra (copy)", copy.Name);
         Assert.Null(copy.OriginId);
         Assert.Contains(ScenarioBadge.LocalOnly, copy.Badges);
         Assert.DoesNotContain(ScenarioBadge.ServerChanged, copy.Badges);
         Assert.Same(copy, vm.SelectedLocalRow);
         Assert.Contains($"\"id\": \"{expectedId}\"", _store.ReadWorkingCopyText(Zoa, expectedId), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DeleteQuestion_NamesTheServerLinkOnlyForACopyThatHasOne()
+    {
+        Mirror(Zoa, "S1", "Sierra");
+        _store.CreateWorkingCopy(Zoa, "S1");
+        ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
+        Select(vm, Assert.Single(vm.LocalRows));
+
+        await _ui.Run(vm.DuplicateCommand.ExecuteAsync(null));
+
+        const string Kept = "Its text is kept as a backup unless backups are off in Settings";
+        ScenarioBrowserRowViewModel copy = Assert.Single(vm.LocalRows, r => r.Id != "S1");
+        ScenarioBrowserRowViewModel linked = Assert.Single(vm.LocalRows, r => r.Id == "S1");
+        Assert.Equal($"Delete the working copy \"Sierra (copy)\"? {Kept}.", ScenarioBrowserPrompts.DeleteQuestion(copy));
+        Assert.Equal(
+            $"Delete the working copy \"Sierra\"? {Kept}; its server link and merge base are deleted.",
+            ScenarioBrowserPrompts.DeleteQuestion(linked)
+        );
+    }
+
+    [Fact]
+    public async Task Import_AFailedImportsNotice_OutlivesARefresh_AndClearsOnTheNextSuccessfulImport()
+    {
+        _prompts.ImportFiles = [Path.Combine(_root, "missing.json")];
+        ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
+
+        await _ui.Run(vm.ImportCommand.ExecuteAsync(null));
+        Assert.Single(vm.Notices, n => n.StartsWith("missing.json: ", StringComparison.Ordinal));
+
+        await _ui.Run(vm.RefreshCommand.ExecuteAsync(null));
+        Assert.Single(vm.Notices, n => n.StartsWith("missing.json: ", StringComparison.Ordinal));
+
+        _prompts.ImportFiles = [WriteFile("golf.json", Scenario("G1", "Golf", Zoa))];
+        await _ui.Run(vm.ImportCommand.ExecuteAsync(null));
+
+        Assert.DoesNotContain(vm.Notices, n => n.StartsWith("missing.json: ", StringComparison.Ordinal));
+        Assert.Equal("Imported Golf.", vm.StatusText);
+    }
+
+    [Fact]
+    public async Task Import_SeveralFiles_StatusCountsTheImportedAndTheFailed()
+    {
+        _prompts.ImportFiles =
+        [
+            WriteFile("golf.json", Scenario("G1", "Golf", Zoa)),
+            Path.Combine(_root, "missing.json"),
+            WriteFile("hotel.json", Scenario("H1", "Hotel", Zoa)),
+        ];
+        ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
+
+        await _ui.Run(vm.ImportCommand.ExecuteAsync(null));
+
+        Assert.Equal("Imported 2 of 3 files; 1 failed (see notices).", vm.StatusText);
+    }
+
+    [Fact]
+    public async Task NewDuplicateAndDelete_EachSayWhatTheyDid()
+    {
+        Mirror(Zoa, "S1", "Sierra");
+        _store.CreateWorkingCopy(Zoa, "S1");
+        ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
+
+        await _ui.Run(vm.NewCommand.ExecuteAsync(null));
+        Assert.Equal("Created New scenario.", vm.StatusText);
+
+        Select(vm, vm.LocalRows.Single(r => r.Id == "S1"));
+        await _ui.Run(vm.DuplicateCommand.ExecuteAsync(null));
+        Assert.Equal("Duplicated Sierra as Sierra (copy).", vm.StatusText);
+
+        Select(vm, vm.LocalRows.Single(r => r.Name == "Sierra (copy)"));
+        _prompts.ConfirmDelete = true;
+        await _ui.Run(vm.DeleteCommand.ExecuteAsync(null));
+        Assert.Equal("Deleted Sierra (copy).", vm.StatusText);
+    }
+
+    [Fact]
+    public async Task Import_OneFileThatFails_SaysSoOnTheStatusLine()
+    {
+        _prompts.ImportFiles = [Path.Combine(_root, "missing.json")];
+        ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
+
+        await _ui.Run(vm.ImportCommand.ExecuteAsync(null));
+
+        Assert.Equal("Couldn't import missing.json (see notices).", vm.StatusText);
+    }
+
+    [Fact]
+    public async Task DuplicateWhoseReloadIsOutOfDate_StatusStillNamesTheCopy()
+    {
+        Mirror(Zoa, "S1", "Sierra");
+        _store.CreateWorkingCopy(Zoa, "S1");
+        ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
+        Select(vm, Assert.Single(vm.LocalRows));
+        var statuses = new List<string?>();
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ScenarioBrowserViewModel.StatusText))
+            {
+                statuses.Add(vm.StatusText);
+            }
+        };
+
+        // The duplicate's load reads the rows first; a New command's load reads them after it, and the duplicate's applies first.
+        Task duplicate = vm.DuplicateCommand.ExecuteAsync(null);
+        await _ui.WaitForPending(1);
+        Task create = vm.NewCommand.ExecuteAsync(null);
+        await _ui.WaitForPending(2);
+        _ui.RunAt(0);
+        _ui.RunAt(0);
+        await _ui.Run(Task.WhenAll(duplicate, create));
+
+        Assert.Contains("Duplicated Sierra as Sierra (copy).", statuses);
+        Assert.DoesNotContain(
+            statuses,
+            s => (s ?? "").StartsWith("Duplicated", StringComparison.Ordinal) && !s!.EndsWith("(copy).", StringComparison.Ordinal)
+        );
     }
 
     [Fact]
@@ -1246,7 +1365,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         Assert.Equal("One", asked.ScenarioName);
         Assert.Equal(ScenarioIdConflict.WorkingCopy, asked.Conflict);
         Assert.Equal(2, asked.RemainingFiles);
-        Assert.Equal(["Lima", "One", "Three", "Two"], vm.LocalRows.Select(r => r.Name));
+        Assert.Equal(["Lima", "One (copy)", "Three", "Two (copy)"], vm.LocalRows.Select(r => r.Name));
         Assert.Contains(vm.LocalRows, r => r.Id == "F3");
         Assert.Equal(4, vm.LocalRows.Select(r => r.Id).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(original, _store.ReadWorkingCopyText(Zoa, "L1"));
@@ -1274,7 +1393,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
 
         Assert.Equal([ScenarioIdConflict.WorkingCopy, ScenarioIdConflict.Mirror], _prompts.ConflictsAsked.Select(q => q.Conflict));
         Assert.Equal(["Two"], _prompts.ConflictsAsked.Skip(1).Select(q => q.ScenarioName));
-        Assert.Equal(["Lima", "One", "Three"], vm.LocalRows.Select(r => r.Name));
+        Assert.Equal(["Lima", "One (copy)", "Three (copy)"], vm.LocalRows.Select(r => r.Name));
     }
 
     [Fact]
@@ -1773,7 +1892,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         Assert.Single(_roomLoads);
     }
 
-    // The guard is the one Export asks: the editor answers it, saving an open copy's unsaved edits before the load.
+    // The Test in Room guard: the editor answers it, saving an open copy's unsaved edits before the load.
     [Fact]
     public async Task TestInRoom_AsksTheSaveFirstGuardBeforeLoading_AndAStopLoadsNothing()
     {
@@ -1783,7 +1902,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         Select(vm, Assert.Single(vm.LocalRows));
         var guarded = new List<(string Artcc, string Id, int LoadsBefore)>();
         bool allow = false;
-        vm.ExportGuard = (artcc, id) =>
+        vm.TestInRoomGuard = (artcc, id) =>
         {
             guarded.Add((artcc, id, _roomLoads.Count));
             return Task.FromResult(allow);
