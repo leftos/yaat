@@ -284,7 +284,7 @@ public sealed class EramBar : UserControl
         {
             case EramButtonType.GeomapMenu:
                 _builtGeomap = GeomapList();
-                return EramMenus.Geomap([.. (_viewModel?.MapToggles ?? []).Select(t => (t.StarsId, t.ShortName))]);
+                return EramMenus.Geomap([.. CatalogueMaps().Select(t => (t.StarsId, t.ShortName))]);
             case EramButtonType.PrefsetMenu:
                 _builtPrefsets = PrefsetList();
                 return EramMenus.Prefset([.. PrefSetNames()]);
@@ -311,7 +311,10 @@ public sealed class EramBar : UserControl
     }
 
     /// <summary>The Scope's map list as the GeoMap menu is built from it: its STARS ids in order.</summary>
-    private string GeomapList() => string.Join(',', (_viewModel?.MapToggles ?? []).Select(t => t.StarsId.ToString(CultureInfo.InvariantCulture)));
+    private string GeomapList() => string.Join(',', CatalogueMaps().Select(t => t.StarsId.ToString(CultureInfo.InvariantCulture)));
+
+    /// <summary>The Scope's map toggles in STARS id order, the catalogue order ERAM lists, whatever STARS map group leads the toggles.</summary>
+    private IEnumerable<ScopeMapToggle> CatalogueMaps() => (_viewModel?.MapToggles ?? []).OrderBy(t => t.StarsId);
 
     /// <summary>The Scope's pref-set names as the PREFSET menu is built from them, in file order.</summary>
     private string PrefsetList() => string.Join('\n', PrefSetNames());

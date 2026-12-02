@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- The STARS DCB's six map tiles and MAPS submenu show the student position's map group, as CRC does, instead of the facility's lowest-numbered maps.
 - A STARS DCB tile lit by a setting, such as OTHERS or AUTO, no longer goes dark when you hover over it or click it.
 - A dialog opened from a window pinned on top, such as naming a new favorites set in the Favorites Editor, opens above it instead of hidden behind it.
 - STARS TERM CNTL (F4) or DROP on a departure the airport auto-track picked up now sticks, instead of the track being taken back within a second.

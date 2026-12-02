@@ -8,7 +8,11 @@ namespace Yaat.Client.Views.Scope.Toolbar.Dcb;
 /// <param name="Shape">The tile's shape, as CRC's DcbButtonKeyExtensions.Shape gives it.</param>
 /// <param name="Kind">The tile's interaction; <see cref="DcbTileKind.Disabled"/> where YAAT has no feature for it yet.</param>
 /// <param name="Button">The Scope toolbar button whose action the tile runs, or null.</param>
-/// <param name="MapSlot">The map slot of a map tile, from 0, the place in the Scope's map toggles it shows; -1 for any other tile.</param>
+/// <param name="MapSlot">
+/// The map slot of a map tile, from 0, its place among its page's map tiles: the Main page's slot i shows the Scope's
+/// map-group slot i, the MAPS submenu's slot j map-group slot 6 + j (<see cref="StarsSubmenus.MapGroupOffsetOf"/>); -1 for
+/// any other tile.
+/// </param>
 public sealed record StarsDcbEntry(string Label, DcbTileShape Shape, DcbTileKind Kind, ScopeButtonId? Button, int MapSlot)
 {
     /// <summary>

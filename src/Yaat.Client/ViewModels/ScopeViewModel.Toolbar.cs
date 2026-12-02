@@ -267,8 +267,8 @@ public sealed partial class ScopeViewModel
 
     /// <summary>
     /// The buttons the tray of <paramref name="menu"/> shows: for MAPS, CLR ALL then one toggle per <see cref="MapToggles"/>
-    /// item in its order; for PREF, one button per pref set in file order, then SAVE, SAVE AS, RENAME and DELETE; for any
-    /// other menu, its own children.
+    /// item in its order (the map group's maps first, in group order, then the rest by STARS id); for PREF, one button per
+    /// pref set in file order, then SAVE, SAVE AS, RENAME and DELETE; for any other menu, its own children.
     /// </summary>
     public IReadOnlyList<ScopeButton> TrayChildren(ScopeButton menu) =>
         menu.Id switch

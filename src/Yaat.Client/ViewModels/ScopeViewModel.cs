@@ -53,8 +53,8 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
     private AircraftModel? _selectedAircraft;
 
     /// <summary>
-    /// The video maps the scope draws: the maps of the scope's own on toggles (<see cref="MapToggles"/>), in toggle order,
-    /// each from the video-map cache.
+    /// The video maps the scope draws: the maps of the scope's own on toggles (<see cref="MapToggles"/>), in STARS id
+    /// order, each from the video-map cache.
     /// </summary>
     [ObservableProperty]
     private IReadOnlyList<VideoMapData> _videoMaps = [];

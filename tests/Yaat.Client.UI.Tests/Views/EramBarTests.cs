@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -62,6 +63,23 @@ public class EramBarTests : IDisposable
         Assert.Same(first, scope.Toolbar.Find(EramButtonType.Filter1));
         Assert.Equal(before, scope.Toolbar.MenuButtons);
         Assert.True(first.IsOn);
+    }
+
+    [AvaloniaFact]
+    public async Task Geomap_WithAStarsMapGroup_ListsTheCatalogueInStarsIdOrder()
+    {
+        int[] catalogue = [590, .. Enumerable.Range(1, 44)];
+        MainViewModel main = await ScopeTestFixture.MainAsync();
+        LoadMaps(main, [590, 3, null, 10], catalogue);
+        await using Opened scope = Show(main, prefStore: null);
+
+        scope.Click(EramButtonType.GeomapMenu);
+
+        string[] ascending = [.. catalogue.Order().Select(id => id.ToString(CultureInfo.InvariantCulture))];
+        Assert.Equal("1", scope.Toolbar.Find(EramButtonType.Filter1)!.Line1);
+        string?[] filters = [.. FilterTypes().Select(type => scope.Toolbar.Find(type)?.Line1).TakeWhile(line => line is not null)];
+        Assert.True(filters.Length > 1);
+        Assert.Equal(ascending.Take(filters.Length), filters);
     }
 
     [AvaloniaFact]
@@ -1005,15 +1023,27 @@ public class EramBarTests : IDisposable
         return scope;
     }
 
+    /// <summary>The GeoMap menu's filter buttons, Filter1 first, in their number order.</summary>
+    private static IEnumerable<EramButtonType> FilterTypes()
+    {
+        for (int n = 1; Enum.TryParse($"Filter{n}", out EramButtonType type); n++)
+        {
+            yield return type;
+        }
+    }
+
     /// <summary>Loads the Scope's map source with one map per STARS id, in the order given.</summary>
-    private static void LoadMaps(MainViewModel main, params int[] starsIds) =>
+    private static void LoadMaps(MainViewModel main, params int[] starsIds) => LoadMaps(main, null, starsIds);
+
+    /// <summary>Loads the Scope's map source with one map per STARS id, in the order given, and the map group <paramref name="group"/>.</summary>
+    private static void LoadMaps(MainViewModel main, List<int?>? group, params int[] starsIds) =>
         main.ScopeMaps.ApplyVideoMapsDtoForTesting(
             new FacilityVideoMapsDto(
                 "ZOA",
                 "NCT",
                 [new StarsAreaDto("A", "Area A", 37.62, -122.38, 60, [])],
                 [.. starsIds.Select(id => new VideoMapInfoDto($"m{id}", $"Map {id}", $"MAP{id}", [], "A", id, false, false))],
-                []
+                (group is null) ? [] : [new MapGroupDto(group, [])]
             ),
             null,
             null

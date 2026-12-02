@@ -318,8 +318,8 @@ public sealed partial class ScopeViewModel
     /// <summary><paramref name="facility"/> when it can name a facility's files, else null.</summary>
     private static string? SafeFacility(string? facility) => ScopePrefSetStore.IsSafeFacility(facility) ? facility : null;
 
-    /// <summary>The maps a set saves: the on toggles' STARS ids.</summary>
-    private IReadOnlyList<int> CaptureMaps() => [.. MapToggles.Where(toggle => toggle.IsOn).Select(toggle => toggle.StarsId)];
+    /// <summary>The maps a set saves: the on toggles' STARS ids, in ascending order whatever the toggle order.</summary>
+    private IReadOnlyList<int> CaptureMaps() => [.. MapToggles.Where(toggle => toggle.IsOn).Select(toggle => toggle.StarsId).Order()];
 
     private static ScopePrefView CaptureViewPlace(ScopeDockViewModel view) =>
         new(view.Name, view.Place is { } place ? ScopePlacement.NameOf(place.Corner) : null, view.Place?.Dx ?? 0, view.Place?.Dy ?? 0);

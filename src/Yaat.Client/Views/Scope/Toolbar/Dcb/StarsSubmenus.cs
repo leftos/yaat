@@ -72,8 +72,8 @@ public static class StarsSubmenus
     private const string Done = "DONE";
 
     /// <summary>
-    /// The MAPS submenu: RANGE to MAPS dimmed, DONE, CLR ALL, the 32 map slots (each the Scope map toggle in its place, a
-    /// slot with no map empty and disabled), GEO MAPS and CURRENT.
+    /// The MAPS submenu: RANGE to MAPS dimmed, DONE, CLR ALL, the 32 map slots (slot j the Scope's map-group slot 6 + j, as
+    /// on CRC, a slot with no map empty and disabled), GEO MAPS and CURRENT.
     /// </summary>
     public static IReadOnlyList<StarsDcbEntry> Maps { get; } =
     [
@@ -339,14 +339,11 @@ public static class StarsSubmenus
     /// <summary>Whether <paramref name="page"/> is a submenu, which takes Esc, rather than the Main or the Aux page.</summary>
     public static bool IsSubmenu(StarsDcbPage page) => page is not (StarsDcbPage.Main or StarsDcbPage.Aux);
 
-    /// <summary>How many map slots <paramref name="page"/> holds.</summary>
-    public static int MapSlotsOf(StarsDcbPage page) =>
-        page switch
-        {
-            StarsDcbPage.Main or StarsDcbPage.Brite or StarsDcbPage.CharSize => StarsMainPage.MapSlots,
-            StarsDcbPage.Maps => MapSlots,
-            _ => 0,
-        };
+    /// <summary>
+    /// The map-group slot the first map tile of <paramref name="page"/> shows: 6 on the MAPS submenu, whose tiles follow the
+    /// Main page's six, else 0.
+    /// </summary>
+    public static int MapGroupOffsetOf(StarsDcbPage page) => (page == StarsDcbPage.Maps) ? StarsMainPage.MapSlots : 0;
 
     /// <summary>How many pref-set slots <paramref name="page"/> holds.</summary>
     public static int PrefSlotsOf(StarsDcbPage page) => (page == StarsDcbPage.Pref) ? PrefSlots : 0;
