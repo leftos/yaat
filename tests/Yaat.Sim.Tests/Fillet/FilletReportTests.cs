@@ -326,6 +326,26 @@ public class FilletReportTests
     }
 
     [Fact]
+    public void ArmPaths_StartAtTheApex_RiseAlongTheArm_AndHoldTheTangentPoints()
+    {
+        FilletCornerReport row = BentArmCorner();
+
+        foreach (
+            (IReadOnlyList<FilletArmPoint>? path, FilletTangent? tangent) in (ReadOnlySpan<(IReadOnlyList<FilletArmPoint>?, FilletTangent?)>)
+                [(row.ArmPathA, row.TangentA), (row.ArmPathB, row.TangentB)]
+        )
+        {
+            Assert.NotNull(path);
+            Assert.Equal(new FilletArmPoint(row.ApexLat, row.ApexLon, 0.0), path[0]);
+            Assert.All(path.Skip(1).Zip(path), pair => Assert.True(pair.First.DistanceFt > pair.Second.DistanceFt));
+            FilletTangent onArm = Assert.IsType<FilletTangent>(tangent);
+            Assert.InRange(FeetBetween(FilletArmPath.PointAt(path, onArm.DistanceFt), At(onArm)), 0.0, 1.0);
+        }
+
+        Assert.True(row.ArmPathA!.Count >= 3, "arm A bends, so its path has a node past the bend");
+    }
+
+    [Fact]
     public void JunctionOverride_SetsTheJunctionRowsOverrideIndex()
     {
         AirportGroundLayout? pre = FilletReportLayouts.LoadPreFillet("oak");
@@ -350,6 +370,22 @@ public class FilletReportTests
         Assert.Equal(FilletOverrideMatch.Matched, Assert.Single(report.Overrides).Match);
         FilletCornerReport row = Assert.Single(report.Corners, c => (c.JunctionNodeId == 21) && (c.TaxiwayA is null));
         Assert.Equal(0, row.AppliedOverrideIndex);
+    }
+
+    /// <summary>
+    /// The first built corner of OAK's Standard report whose arm A bends at a shape point, as
+    /// <see cref="PinnedTangentPastABend_ReportsItsAlongArmDistance"/> picks its candidates.
+    /// </summary>
+    internal static FilletCornerReport BentArmCorner()
+    {
+        AirportGroundLayout? pre = FilletReportLayouts.LoadPreFillet("oak");
+        FilletReport? report = FilletReportLayouts.StandardReport("oak");
+        Assert.NotNull(pre);
+        Assert.NotNull(report);
+        return report.Corners.First(c =>
+            (c.Outcome == FilletCornerOutcome.Built)
+            && (PinPastBendFt(ArmOf(pre, c, c.TaxiwayA!, c.BearingA!.Value), pre.Nodes[c.JunctionNodeId]) is not null)
+        );
     }
 
     // The arm of the pre-fillet junction the row names, as the pass builds it.

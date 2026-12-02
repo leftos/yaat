@@ -221,6 +221,8 @@ internal sealed class FilletReportCollector
     {
         FilletCornerOutcome outcome = row.Outcome ?? FilletCornerOutcome.Skipped;
         (LatLon A, LatLon B)? tangents = TangentPoints(row, outcome);
+        IReadOnlyList<FilletArmPoint> pathA = PathOf(row.ArmA, node);
+        IReadOnlyList<FilletArmPoint> pathB = PathOf(row.ArmB, node);
         return new FilletCornerReport(
             node.Id,
             node.Position.Lat,
@@ -236,10 +238,12 @@ internal sealed class FilletReportCollector
             warnings
         )
         {
-            TangentA = (tangents is { } onA) ? TangentOn(row.ArmA, node, onA.A) : null,
-            TangentB = (tangents is { } onB) ? TangentOn(row.ArmB, node, onB.B) : null,
+            TangentA = (tangents is { } onA) ? TangentOn(pathA, onA.A) : null,
+            TangentB = (tangents is { } onB) ? TangentOn(pathB, onB.B) : null,
             PinRangeA = PinRangeOf(row.ArmA),
             PinRangeB = PinRangeOf(row.ArmB),
+            ArmPathA = pathA,
+            ArmPathB = pathB,
         };
     }
 
@@ -260,47 +264,17 @@ internal sealed class FilletReportCollector
     }
 
     /// <summary>
-    /// <paramref name="at"/> as a tangent point on <paramref name="arm"/>: its distance from the apex along the arm is where
-    /// it projects onto the nearest leg of the arm's walk.
+    /// <paramref name="at"/> as a tangent point on the arm <paramref name="path"/> walks: its distance from the apex along the
+    /// arm is where it projects onto the nearest leg of the walk.
     /// </summary>
-    private static FilletTangent TangentOn(TaxiwayArm arm, GroundNode apex, LatLon at)
-    {
-        LatLon from = apex.Position;
-        double legStartFt = 0.0;
-        double bestOffFt = double.MaxValue;
-        double alongFt = 0.0;
-        foreach (TaxiwayWalk.WalkStep step in arm.Walk.Steps)
-        {
-            (double fraction, double offFt) = ProjectOntoLeg(from, step.FarNode.Position, at);
-            if (offFt < bestOffFt)
-            {
-                bestOffFt = offFt;
-                alongFt = legStartFt + (fraction * (step.CumulativeDistFt - legStartFt));
-            }
+    private static FilletTangent TangentOn(IReadOnlyList<FilletArmPoint> path, LatLon at) => new(at.Lat, at.Lon, FilletArmPath.ProjectFeet(path, at));
 
-            from = step.FarNode.Position;
-            legStartFt = step.CumulativeDistFt;
-        }
-
-        return new FilletTangent(at.Lat, at.Lon, alongFt);
-    }
-
-    // Where at projects onto the leg from..to, as the fraction of the leg (clamped to it) and the feet off it, on a local
-    // flat-earth plane: a leg is a few hundred feet at most, where the plane's error is far under a foot.
-    private static (double Fraction, double OffFt) ProjectOntoLeg(LatLon from, LatLon to, LatLon at)
-    {
-        double ftPerDegLat = 60.0 * GeoMath.FeetPerNm;
-        double ftPerDegLon = ftPerDegLat * Math.Cos(from.Lat * Math.PI / 180.0);
-        double legX = (to.Lon - from.Lon) * ftPerDegLon;
-        double legY = (to.Lat - from.Lat) * ftPerDegLat;
-        double atX = (at.Lon - from.Lon) * ftPerDegLon;
-        double atY = (at.Lat - from.Lat) * ftPerDegLat;
-        double lengthSq = (legX * legX) + (legY * legY);
-        double fraction = (lengthSq > 0.0) ? Math.Clamp(((atX * legX) + (atY * legY)) / lengthSq, 0.0, 1.0) : 0.0;
-        double offX = atX - (fraction * legX);
-        double offY = atY - (fraction * legY);
-        return (fraction, Math.Sqrt((offX * offX) + (offY * offY)));
-    }
+    // The arm's walk as a path from the apex: the apex at 0 ft, then each step's far node at its distance along the walk.
+    private static IReadOnlyList<FilletArmPoint> PathOf(TaxiwayArm arm, GroundNode apex) =>
+        [
+            new FilletArmPoint(apex.Position.Lat, apex.Position.Lon, 0.0),
+            .. arm.Walk.Steps.Select(s => new FilletArmPoint(s.FarNode.Position.Lat, s.FarNode.Position.Lon, s.CumulativeDistFt)),
+        ];
 
     // Every arm of a junction the pass skips whole, as the arm builder and the override resolver find them, with its bearing
     // from the junction.

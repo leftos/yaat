@@ -381,6 +381,27 @@ public class AirportEditorFilletEditTests
     }
 
     [AvaloniaFact]
+    public async Task TangentDrag_PastABend_PinsWhereItWasReleased()
+    {
+        AirportEditorWindow window = NewWindow();
+        try
+        {
+            await ShowAndOpenOakAsync(window);
+            (FilletCornerReport bent, double target) = BentArmTarget(window.ViewModel.FilletReport);
+            TestContext.Current.TestOutputHelper?.WriteLine($"bent arm: OAK node {bent.JunctionNodeId} {bent.TaxiwayA}/{bent.TaxiwayB}, {target} ft");
+            FilletCornerReport corner = Select(window, c => c == bent);
+
+            Drag(window, corner, target);
+
+            Assert.InRange(window.ViewModel.CornerPinA!.Value, target - 1.0, target + 1.0);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task TangentDrag_PastTheRangeEnd_StopsAtTheEnd()
     {
         AirportEditorWindow window = NewWindow();
@@ -687,6 +708,8 @@ public class AirportEditorFilletEditTests
             TangentB = c.TangentA,
             PinRangeA = c.PinRangeB,
             PinRangeB = c.PinRangeA,
+            ArmPathA = c.ArmPathB,
+            ArmPathB = c.ArmPathA,
         };
 
     // The draft's entry keyed exactly on a report row's corner, or null.
@@ -764,6 +787,41 @@ public class AirportEditorFilletEditTests
         && (b.MaxFt - b.MinFt > 60)
         && (AirportEditorCornerKey.Of(c) is not null);
 
+    // The draggable corner whose arm A bends where a drag along the arm's first bearing falls farthest short of its path, and
+    // a whole-foot distance halfway along the leg past the bend, inside arm A's pin range.
+    private static (FilletCornerReport Corner, double TargetFt) BentArmTarget(FilletReport report)
+    {
+        (FilletCornerReport Corner, double TargetFt, double ShortFt) best = report
+            .Corners.Where(IsDraggable)
+            .Select(c => (Corner: c, TargetFt: PastBendFt(c)))
+            .Where(x => x.TargetFt is not null)
+            .Select(x => (x.Corner, TargetFt: x.TargetFt!.Value, ShortFt: StraightShortfallFt(x.Corner, x.TargetFt!.Value)))
+            .MaxBy(x => x.ShortFt);
+        Assert.True(best.ShortFt > 3.0, $"no bent arm A where a straight drag falls 3 ft short (best {best.ShortFt} ft)");
+        return (best.Corner, best.TargetFt);
+    }
+
+    // Halfway along the leg past arm A's first bend, whole feet, when that is 3 ft or more past the bend and inside the range.
+    private static double? PastBendFt(FilletCornerReport c)
+    {
+        if ((c.ArmPathA is not { Count: >= 3 } path) || (c.PinRangeA is not { } range))
+        {
+            return null;
+        }
+
+        double target = Math.Round((path[1].DistanceFt + Math.Min(path[2].DistanceFt, range.MaxFt)) / 2.0);
+        return ((target >= (path[1].DistanceFt + 3.0)) && (target >= range.MinFt) && (target <= range.MaxFt)) ? target : null;
+    }
+
+    // How far short of a distance along arm A's path the point there lies along arm A's first bearing, feet.
+    private static double StraightShortfallFt(FilletCornerReport c, double feet)
+    {
+        var apex = new LatLon(c.ApexLat, c.ApexLon);
+        LatLon at = FilletArmPath.PointAt(c.ArmPathA!, feet);
+        double offRad = (GeoMath.BearingTo(apex, at) - c.BearingA!.Value) * Math.PI / 180.0;
+        return feet - (GeoMath.DistanceNm(apex, at) * GeoMath.FeetPerNm * Math.Cos(offRad));
+    }
+
     // A whole-foot distance inside the range, a quarter or three quarters along it, whichever is farther from the handle.
     private static double TargetOn(FilletPinRange range, double fromFt)
     {
@@ -785,12 +843,12 @@ public class AirportEditorFilletEditTests
         return corner;
     }
 
-    // Where arm A's handle is, and where the given distance along arm A is, in window coordinates.
+    // Where arm A's handle is, and where the given distance along arm A's path is, in window coordinates.
     private static (Point From, Point To) DragPoints(AirportEditorWindow window, FilletCornerReport corner, double toFt)
     {
         AirportEditorCanvas canvas = MapCanvasOf(window);
         SKPoint from = AirportEditorCornerPick.Screen(canvas.Viewport, new LatLon(corner.TangentA!.Lat, corner.TangentA.Lon));
-        LatLon target = AirportEditorCornerPick.AlongArm(new LatLon(corner.ApexLat, corner.ApexLon), corner.BearingA!.Value, toFt);
+        LatLon target = FilletArmPath.PointAt(corner.ArmPathA!, toFt);
         SKPoint to = AirportEditorCornerPick.Screen(canvas.Viewport, target);
         return (canvas.TranslatePoint(new Point(from.X, from.Y), window)!.Value, canvas.TranslatePoint(new Point(to.X, to.Y), window)!.Value);
     }

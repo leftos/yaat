@@ -37,6 +37,12 @@ internal sealed record AirportEditorFilletCorner(AirportEditorCornerKey Key, Air
     /// <summary>Gets the distances from the apex a pin on arm B may take, drawn as a guide while selected; null for none.</summary>
     public FilletPinRange? PinRangeB { get; init; }
 
+    /// <summary>Gets arm A's centreline from the apex, as the report walks it, or null when the report has none.</summary>
+    public IReadOnlyList<FilletArmPoint>? ArmPathA { get; init; }
+
+    /// <summary>Gets arm B's centreline from the apex, as the report walks it, or null when the report has none.</summary>
+    public IReadOnlyList<FilletArmPoint>? ArmPathB { get; init; }
+
     /// <summary>Gets a value indicating whether an override applies to the corner (its arc is mint).</summary>
     public bool Overridden { get; init; }
 
@@ -48,6 +54,21 @@ internal sealed record AirportEditorFilletCorner(AirportEditorCornerKey Key, Air
 
     /// <summary>Gets a value indicating whether the override did not apply (its badge is an amber outline).</summary>
     public bool BadgeRejected { get; init; }
+
+    /// <summary>
+    /// The point a distance from the apex along one arm: on the arm's path where the corner has one, else on the straight
+    /// line along the arm's bearing.
+    /// </summary>
+    /// <param name="armA">Whether the arm is arm A; else arm B.</param>
+    /// <param name="feet">The distance from the apex, feet.</param>
+    /// <returns>The point.</returns>
+    public LatLon PointAlong(bool armA, double feet)
+    {
+        IReadOnlyList<FilletArmPoint>? path = armA ? ArmPathA : ArmPathB;
+        return (path is null)
+            ? AirportEditorCornerPick.AlongArm(Key.Apex, armA ? Key.BearingA : Key.BearingB, feet)
+            : FilletArmPath.PointAt(path, feet);
+    }
 }
 
 /// <summary>The selected corner's tangent handle being dragged along its arm, as the canvas draws it until the release.</summary>
@@ -146,6 +167,8 @@ internal sealed record AirportEditorFilletOverlay(IReadOnlyList<AirportEditorFil
             TangentB = LatLonOf(row.TangentB),
             PinRangeA = row.PinRangeA,
             PinRangeB = row.PinRangeB,
+            ArmPathA = row.ArmPathA,
+            ArmPathB = row.ArmPathB,
             Overridden = overridden,
             Forceable = AirportEditorCornerText.CanForce(row, probes?.GetValueOrDefault(key)),
             Badge = badge,

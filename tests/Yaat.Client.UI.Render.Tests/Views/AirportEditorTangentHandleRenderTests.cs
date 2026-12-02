@@ -1,5 +1,6 @@
 using SkiaSharp;
 using Xunit;
+using Yaat.Client.UI.Tests;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Client.Views.Authoring;
 using Yaat.Client.Views.Map;
@@ -17,6 +18,9 @@ public sealed class AirportEditorTangentHandleRenderTests
     private const int ColourTolerance = 40;
 
     private const double TangentFt = 400;
+
+    // About 1.4 px a foot: a few feet off the arm's path is a few pixels.
+    private const double BendZoom = 100;
 
     private static readonly LatLon Apex = new(37.7, -122.2);
 
@@ -51,6 +55,24 @@ public sealed class AirportEditorTangentHandleRenderTests
     }
 
     [Fact]
+    public void TangentDrag_PastABend_DrawsTheDraggedHandleOnTheArmsPath()
+    {
+        FilletReport report = OakReport();
+        (FilletCornerReport row, double pinFt) = BentArmPin(report);
+        TestContext.Current.TestOutputHelper?.WriteLine($"bent arm: OAK node {row.JunctionNodeId} {row.TaxiwayA}/{row.TaxiwayB}, {pinFt} ft");
+        AirportEditorCornerKey key = AirportEditorCornerKey.Of(row)!;
+        AirportEditorFilletCorner corner = AirportEditorFilletOverlay.Of(report, key, null)!.Corners.Single(c => c.Key == key);
+        var overlay = new AirportEditorFilletOverlay([corner], []) { Selected = key, Drag = new AirportEditorTangentDrag(ArmA: true, pinFt, null) };
+        MapViewport view = View(FilletArmPath.PointAt(row.ArmPathA!, pinFt), BendZoom);
+
+        using SKBitmap frame = Render(overlay, view);
+
+        var expected = new SKPoint(view.PixelWidth / 2, view.PixelHeight / 2);
+        SKPoint drawn = CentreOf(frame, expected, 9, AirportEditorRenderer.FilletDragColour);
+        Assert.InRange(SKPoint.Distance(drawn, expected), 0f, 1f);
+    }
+
+    [Fact]
     public void NoSelectedCorner_DrawsNoHandles()
     {
         AirportEditorFilletCorner corner = Corner();
@@ -72,15 +94,89 @@ public sealed class AirportEditorTangentHandleRenderTests
         Assert.Equal(0, CountAround(frame, Screen(OnArm(0, TangentFt)), 3, SKColors.White));
     }
 
-    private static MapViewport View() =>
+    private static MapViewport View() => View(Apex, 20);
+
+    private static MapViewport View(LatLon centre, double zoom) =>
         new()
         {
             PixelWidth = 1000,
             PixelHeight = 800,
-            Zoom = 20,
-            CenterLat = Apex.Lat,
-            CenterLon = Apex.Lon,
+            Zoom = zoom,
+            CenterLat = centre.Lat,
+            CenterLon = centre.Lon,
         };
+
+    // The Standard pass's fillet report on the committed OAK layout.
+    private static FilletReport OakReport()
+    {
+        string path = Path.Combine(ModuleInit.FindRepoRoot(), "tests", "Yaat.Sim.Tests", "TestData", "oak.geojson");
+        var inputs = new LayoutInputs([], null, [], CornerFilletOverrides.None);
+        AirportGroundLayout layout = GeoJsonParser.Parse("oak", File.ReadAllText(path), null, inputs, FilletMode.None);
+        return new FilletArcGenerator().Apply(layout, CornerFilletOverrides.None).Report;
+    }
+
+    // The built corner whose arm A bends where a distance along the arm's first bearing falls farthest short of its path, and
+    // a whole-foot distance halfway along the leg past the bend, inside arm A's pin range.
+    private static (FilletCornerReport Row, double PinFt) BentArmPin(FilletReport report)
+    {
+        (FilletCornerReport Row, double PinFt, double ShortFt) best = report
+            .Corners.Where(c => (c.Outcome == FilletCornerOutcome.Built) && (c.TangentA is not null) && (AirportEditorCornerKey.Of(c) is not null))
+            .Select(c => (Row: c, PinFt: PastBendFt(c)))
+            .Where(x => x.PinFt is not null)
+            .Select(x => (x.Row, PinFt: x.PinFt!.Value, ShortFt: StraightShortfallFt(x.Row, x.PinFt!.Value)))
+            .MaxBy(x => x.ShortFt);
+        Assert.True(best.ShortFt > 3.0, $"no bent arm A where a straight distance falls 3 ft short (best {best.ShortFt} ft)");
+        return (best.Row, best.PinFt);
+    }
+
+    // Halfway along the leg past arm A's first bend, whole feet, when that is 3 ft or more past the bend and inside the range.
+    private static double? PastBendFt(FilletCornerReport c)
+    {
+        if ((c.ArmPathA is not { Count: >= 3 } path) || (c.PinRangeA is not { } range))
+        {
+            return null;
+        }
+
+        double pin = Math.Round((path[1].DistanceFt + Math.Min(path[2].DistanceFt, range.MaxFt)) / 2.0);
+        return ((pin >= (path[1].DistanceFt + 3.0)) && (pin >= range.MinFt) && (pin <= range.MaxFt)) ? pin : null;
+    }
+
+    // How far short of a distance along arm A's path the point there lies along arm A's first bearing, feet.
+    private static double StraightShortfallFt(FilletCornerReport c, double feet)
+    {
+        var apex = new LatLon(c.ApexLat, c.ApexLon);
+        LatLon at = FilletArmPath.PointAt(c.ArmPathA!, feet);
+        double offRad = (GeoMath.BearingTo(apex, at) - c.BearingA!.Value) * Math.PI / 180.0;
+        return feet - (GeoMath.DistanceNm(apex, at) * GeoMath.FeetPerNm * Math.Cos(offRad));
+    }
+
+    // The centre of the pixels near a colour within the given half-size of a point, each pixel taken at its middle.
+    private static SKPoint CentreOf(SKBitmap frame, SKPoint at, int half, SKColor colour)
+    {
+        float sumX = 0;
+        float sumY = 0;
+        int count = 0;
+        for (int y = Math.Max(0, (int)at.Y - half); y <= Math.Min(frame.Height - 1, (int)at.Y + half); y++)
+        {
+            for (int x = Math.Max(0, (int)at.X - half); x <= Math.Min(frame.Width - 1, (int)at.X + half); x++)
+            {
+                if (IsNear(frame.GetPixel(x, y), colour))
+                {
+                    sumX += x + 0.5f;
+                    sumY += y + 0.5f;
+                    count++;
+                }
+            }
+        }
+
+        Assert.True(count > 0, "no pixel of the colour near the point");
+        return new SKPoint(sumX / count, sumY / count);
+    }
+
+    private static bool IsNear(SKColor pixel, SKColor colour) =>
+        (Math.Abs(pixel.Red - colour.Red) <= ColourTolerance)
+        && (Math.Abs(pixel.Green - colour.Green) <= ColourTolerance)
+        && (Math.Abs(pixel.Blue - colour.Blue) <= ColourTolerance);
 
     private static LatLon OnArm(double bearing, double feet) => AirportEditorCornerPick.AlongArm(Apex, bearing, feet);
 
@@ -106,7 +202,9 @@ public sealed class AirportEditorTangentHandleRenderTests
         return new SKPoint(x, y);
     }
 
-    private static SKBitmap Render(AirportEditorFilletOverlay overlay)
+    private static SKBitmap Render(AirportEditorFilletOverlay overlay) => Render(overlay, View());
+
+    private static SKBitmap Render(AirportEditorFilletOverlay overlay, MapViewport view)
     {
         using var renderer = new AirportEditorRenderer();
         var frame = new SKBitmap(1000, 800);
@@ -118,7 +216,7 @@ public sealed class AirportEditorTangentHandleRenderTests
             ImageryBrightness = 0,
             FilletOverlay = overlay,
         };
-        renderer.Render(canvas, View(), snapshot);
+        renderer.Render(canvas, view, snapshot);
         return frame;
     }
 

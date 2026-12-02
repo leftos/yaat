@@ -80,6 +80,16 @@ public sealed record FilletCornerReport(
     /// <summary>Gets every arm of the junction on a junction-level row, in the junction's edge order; empty on a pair row.</summary>
     public IReadOnlyList<FilletArm> Arms { get; init; } = [];
 
+    /// <summary>
+    /// Gets arm A's centreline as the pass walks it: the apex at 0 ft, then each node of the arm's walk with its distance
+    /// from the apex along the walk, so a bent arm's tangent and pin distances can be placed on it
+    /// (<see cref="FilletArmPath"/>); null on a junction-level row.
+    /// </summary>
+    public IReadOnlyList<FilletArmPoint>? ArmPathA { get; init; }
+
+    /// <summary>Gets arm B's centreline, as <see cref="ArmPathA"/> is arm A's; null on a junction-level row.</summary>
+    public IReadOnlyList<FilletArmPoint>? ArmPathB { get; init; }
+
     // The skips a force override bypasses: the planner would plan the pair if the author forced it.
     private static readonly HashSet<FilletSkipReason> Bypassed =
     [
@@ -126,6 +136,12 @@ public sealed record FilletPinRange(double MinFt, double MaxFt);
 /// <param name="Taxiway">The arm's taxiway name.</param>
 /// <param name="Bearing">The arm's true bearing from the apex, degrees.</param>
 public sealed record FilletArm(string Taxiway, double Bearing);
+
+/// <summary>One point of a fillet corner's arm path: the apex or a node of the arm's walk.</summary>
+/// <param name="Lat">The point's latitude, degrees.</param>
+/// <param name="Lon">The point's longitude, degrees.</param>
+/// <param name="DistanceFt">The point's distance from the apex along the arm's walk, feet (0 at the apex).</param>
+public sealed record FilletArmPoint(double Lat, double Lon, double DistanceFt);
 
 /// <summary>What a fillet pass did at one corner.</summary>
 public enum FilletCornerOutcome

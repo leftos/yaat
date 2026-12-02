@@ -225,10 +225,8 @@ public sealed partial class AirportEditorRenderer
         DrawPinGuide(canvas, viewport, corner, geometry, armA: true);
         DrawPinGuide(canvas, viewport, corner, geometry, armA: false);
         AirportEditorCornerKey key = corner.Key;
-        (string taxiway, double bearing, FilletPinRange? range) = drag.ArmA
-            ? (key.TaxiwayA, key.BearingA, corner.PinRangeA)
-            : (key.TaxiwayB, key.BearingB, corner.PinRangeB);
-        SKPoint dragged = AirportEditorCornerPick.Screen(viewport, AirportEditorCornerPick.AlongArm(key.Apex, bearing, drag.DistanceFt));
+        (string taxiway, FilletPinRange? range) = drag.ArmA ? (key.TaxiwayA, corner.PinRangeA) : (key.TaxiwayB, corner.PinRangeB);
+        SKPoint dragged = AirportEditorCornerPick.Screen(viewport, corner.PointAlong(drag.ArmA, drag.DistanceFt));
         canvas.DrawCircle(dragged, FilletDragHandleRadius, _filletDragHandlePaint);
         canvas.DrawCircle(dragged, FilletDragHandleRadius, _handleOutlinePaint);
         if (range is not null)
@@ -236,13 +234,10 @@ public sealed partial class AirportEditorRenderer
             DrawReadout(canvas, dragged, AirportEditorCornerText.DragReadout(taxiway, drag.DistanceFt, range));
         }
 
-        (string otherTaxiway, double otherBearing, LatLon? otherTangent) = drag.ArmA
-            ? (key.TaxiwayB, key.BearingB, corner.TangentB)
-            : (key.TaxiwayA, key.BearingA, corner.TangentA);
+        (string otherTaxiway, LatLon? otherTangent) = drag.ArmA ? (key.TaxiwayB, corner.TangentB) : (key.TaxiwayA, corner.TangentA);
         if (drag.MirrorFt is { } mirror)
         {
-            LatLon at = AirportEditorCornerPick.AlongArm(key.Apex, otherBearing, mirror);
-            SKPoint ring = AirportEditorCornerPick.Screen(viewport, at);
+            SKPoint ring = AirportEditorCornerPick.Screen(viewport, corner.PointAlong(!drag.ArmA, mirror));
             canvas.DrawCircle(ring, FilletMirrorRingRadius, _filletMirrorRingPaint);
             DrawReadout(canvas, ring, AirportEditorCornerText.MirrorReadout(otherTaxiway, mirror));
         }
@@ -279,8 +274,8 @@ public sealed partial class AirportEditorRenderer
         }
     }
 
-    // A dotted white line beside the arm, on the corner's side, from the nearest to the farthest pin the arm takes, with a
-    // tick across each end.
+    // A dotted white line beside the arm, on the corner's side, from the nearest to the farthest pin the arm takes, following
+    // the arm's path through each bend between them, with a tick across each end.
     private void DrawPinGuide(
         SKCanvas canvas,
         MapViewport viewport,
@@ -295,7 +290,6 @@ public sealed partial class AirportEditorRenderer
             return;
         }
 
-        double bearing = armA ? corner.Key.BearingA : corner.Key.BearingB;
         (SKPoint along, SKPoint other) = armA ? (geometry.ArmA, geometry.ArmB) : (geometry.ArmB, geometry.ArmA);
         var side = new SKPoint(-along.Y, along.X);
         if (((side.X * other.X) + (side.Y * other.Y)) < 0)
@@ -303,9 +297,12 @@ public sealed partial class AirportEditorRenderer
             side = new SKPoint(-side.X, -side.Y);
         }
 
-        SKPoint near = GuidePoint(viewport, corner.Key.Apex, bearing, range.MinFt, side);
-        SKPoint far = GuidePoint(viewport, corner.Key.Apex, bearing, range.MaxFt, side);
-        canvas.DrawLine(near, far, _filletGuidePaint);
+        SKPoint[] guide = [.. GuideFeet(armA ? corner.ArmPathA : corner.ArmPathB, range).Select(ft => GuidePoint(viewport, corner, armA, ft, side))];
+        using var line = new SKPath();
+        line.AddPoly(guide, close: false);
+        canvas.DrawPath(line, _filletGuidePaint);
+
+        (SKPoint near, SKPoint far) = (guide[0], guide[^1]);
         foreach (SKPoint end in (SKPoint[])[near, far])
         {
             canvas.DrawLine(
@@ -318,9 +315,13 @@ public sealed partial class AirportEditorRenderer
         }
     }
 
-    private static SKPoint GuidePoint(MapViewport viewport, LatLon apex, double bearing, double feet, SKPoint side)
+    // The pin range's ends and every node of the arm's path between them, feet from the apex; only the ends without a path.
+    private static IEnumerable<double> GuideFeet(IReadOnlyList<FilletArmPoint>? path, FilletPinRange range) =>
+        [range.MinFt, .. (path ?? []).Select(p => p.DistanceFt).Where(ft => (ft > range.MinFt) && (ft < range.MaxFt)), range.MaxFt];
+
+    private static SKPoint GuidePoint(MapViewport viewport, AirportEditorFilletCorner corner, bool armA, double feet, SKPoint side)
     {
-        SKPoint on = AirportEditorCornerPick.Screen(viewport, AirportEditorCornerPick.AlongArm(apex, bearing, feet));
+        SKPoint on = AirportEditorCornerPick.Screen(viewport, corner.PointAlong(armA, feet));
         return new SKPoint(on.X + (side.X * FilletGuideOffset), on.Y + (side.Y * FilletGuideOffset));
     }
 

@@ -108,7 +108,7 @@ public sealed partial class AirportEditorCanvas
         return null;
     }
 
-    // Past the tap size the handle follows the pointer along its arm's centreline, held to the arm's pin range.
+    // Past the tap size the handle follows the pointer along its arm's path, held to the arm's pin range.
     private void UpdateTangentDrag(TangentDrag drag, Point at)
     {
         Vector travel = at - drag.PressedAt;
@@ -119,8 +119,7 @@ public sealed partial class AirportEditorCanvas
         }
 
         drag.Moving = true;
-        double bearing = drag.ArmA ? drag.Corner.Key.BearingA : drag.Corner.Key.BearingB;
-        drag.DistanceFt = Math.Clamp(FeetAlongArm(Viewport, drag.Corner.Key.Apex, bearing, at), drag.Range.MinFt, drag.Range.MaxFt);
+        drag.DistanceFt = Math.Clamp(FeetAlongArm(Viewport, drag.Corner, drag.ArmA, at), drag.Range.MinFt, drag.Range.MaxFt);
         MarkDirty();
     }
 
@@ -146,13 +145,33 @@ public sealed partial class AirportEditorCanvas
         return true;
     }
 
+    /// <summary>
+    /// How far along one of a corner's arms from the apex a point lies, feet: the point projected onto the arm's path where
+    /// the corner has one, else onto the straight line along the arm's bearing.
+    /// </summary>
+    /// <param name="viewport">The view the point is in.</param>
+    /// <param name="corner">The corner.</param>
+    /// <param name="armA">Whether the arm is arm A; else arm B.</param>
+    /// <param name="at">The point, in canvas pixels.</param>
+    /// <returns>The distance, feet: held to the path where there is one, else negative behind the apex.</returns>
+    internal static double FeetAlongArm(MapViewport viewport, AirportEditorFilletCorner corner, bool armA, Point at)
+    {
+        if ((armA ? corner.ArmPathA : corner.ArmPathB) is not { } path)
+        {
+            return FeetAlongArm(viewport, corner.Key.Apex, armA ? corner.Key.BearingA : corner.Key.BearingB, at);
+        }
+
+        (double lat, double lon) = viewport.ScreenToLatLon((float)at.X, (float)at.Y);
+        return FilletArmPath.ProjectFeet(path, new LatLon(lat, lon));
+    }
+
     /// <summary>How far along an arm from the apex a point lies, feet: the point projected onto the arm's centreline.</summary>
     /// <param name="viewport">The view the point is in.</param>
     /// <param name="apex">The corner's apex.</param>
     /// <param name="bearing">The arm's true bearing from the apex, degrees.</param>
     /// <param name="at">The point, in canvas pixels.</param>
     /// <returns>The distance, feet; negative behind the apex.</returns>
-    internal static double FeetAlongArm(MapViewport viewport, LatLon apex, double bearing, Point at)
+    private static double FeetAlongArm(MapViewport viewport, LatLon apex, double bearing, Point at)
     {
         SKPoint origin = AirportEditorCornerPick.Screen(viewport, apex);
         SKPoint ahead = AirportEditorCornerPick.Screen(viewport, AirportEditorCornerPick.AlongArm(apex, bearing, ArmProbeFt));

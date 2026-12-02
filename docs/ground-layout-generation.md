@@ -698,6 +698,7 @@ FilletGeneratorFactory.cs    # FilletMode → IFilletArcGenerator (None / Standa
 FilletArcGeneratorRegistry.cs# Enumerates implemented generators (None, Standard)
 FilletStatistics.cs          # Per-pass fillet tallies returned by Apply, plus the FilletReport (Report)
 FilletReport.cs              # FilletReport: per-corner rows (Built / ChordDegraded / Skipped, FilletSkipReason) and per-override rows (Matched / Orphaned / Ambiguous, and a FilletOverrideEffect: Applied / NotReachable / Rejected); returned only, never stored on the layout
+FilletArmPath.cs             # ProjectFeet / PointAt over a corner's arm path (FilletArmPoint list): the report's tangent distances and the Airport Editor's tangent handle share it
 FilletArcGenerator.cs      # The fillet generator: classify junctions → resolve cuts → plan → execute → normalize
 Fillet/                        # Plan-then-execute fillet pipeline (edge-split connectivity)
   FilletGeometry.cs            # Turn angle, ideal tangent, cubic-bezier build (control points project toward the junction)
