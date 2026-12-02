@@ -74,7 +74,7 @@ Your **[ARTCC](#glossary)** is filled in automatically from your VATSIM/VATUSA p
 
    ![The Load Scenario dialog with the ARTCC Scenarios tab](docs/user-guide/img/load-scenario-dialog.png)
 
-4. In a room that is not solo training, the mentor is then asked for the scenario's **Active Runways**, pre-filled from its spawns, presets and expected approaches. Confirm or change them, then click **OK**.
+4. In a room that is not solo training, the mentor is then asked for the scenario's **Active Runways**, pre-filled from its spawns, presets and expected approaches, unless the scenario already sets them (its sidecar, or ARWY triggers at time 0). Confirm or change them, then click **OK**.
 
 Aircraft spawn at their configured starting positions. The window title updates to show the room and scenario name.
 

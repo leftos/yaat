@@ -2,6 +2,7 @@ using Xunit;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Data;
 using Yaat.Sim.Scenarios;
+using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Tests.Authoring;
 
@@ -122,6 +123,86 @@ public sealed class ScenarioArwyTriggersTests
             Directory.Delete(root, recursive: true);
         }
     }
+
+    [Fact]
+    public void AtStart_PrimaryForm_GivesThePrimaryRunways()
+    {
+        ActiveRunways runways = AtStart(("ARWY D28L A28R", 0));
+
+        Assert.Equal(["OAK"], runways.Airports);
+        Assert.Equal(["D28L", "A28R"], runways.For("OAK").Select(runway => runway.ToToken()));
+    }
+
+    [Fact]
+    public void AtStart_NamedAirport_GivesThatAirport()
+    {
+        ActiveRunways runways = AtStart(("ARWY SFO 28R", 0));
+
+        Assert.Equal(["SFO"], runways.Airports);
+        Assert.Equal(["28R"], runways.For("SFO").Select(runway => runway.ToToken()));
+    }
+
+    [Fact]
+    public void AtStart_LaterTimeOffset_GivesNothing() => Assert.Empty(AtStart(("ARWY D28L A28R", 60)).Airports);
+
+    [Fact]
+    public void CoversPrompt_PrimaryAndEveryOfferedAirportSet_Covered() =>
+        Assert.True(ScenarioArwyTriggers.CoversPrompt(AtStart(("ARWY OAK 28R", 0), ("ARWY SFO 28R", 0)), "KOAK", ["OAK", "SFO"]));
+
+    [Fact]
+    public void CoversPrompt_PrimaryNotSet_NotCovered() =>
+        Assert.False(ScenarioArwyTriggers.CoversPrompt(AtStart(("ARWY SFO 28R", 0)), "OAK", ["SFO"]));
+
+    [Fact]
+    public void CoversPrompt_OneOfferedAirportNotSet_NotCovered() =>
+        Assert.False(ScenarioArwyTriggers.CoversPrompt(AtStart(("ARWY OAK 28R", 0)), "OAK", ["OAK", "SFO"]));
+
+    [Fact]
+    public void CoversPrompt_NoPrimaryAndNothingOffered_NotCovered() =>
+        Assert.False(ScenarioArwyTriggers.CoversPrompt(AtStart(("ARWY OAK 28R", 0)), null, []));
+
+    [Fact]
+    public void StartingRunways_NoSidecar_TriggerThenRoomDefault()
+    {
+        ActiveRunways implied = ActiveRunways
+            .Empty.With("SQL", [new ActiveRunway("30", ActiveRunwayUse.Both)])
+            .With("OAK", [new ActiveRunway("28R", ActiveRunwayUse.Arrival)]);
+
+        ActiveRunways seeded = ScenarioArwyTriggers.StartingRunways(null, AtStart(("ARWY OAK D28L A28R", 0)), implied);
+
+        Assert.Equal(["OAK", "SQL"], seeded.Airports);
+        Assert.Equal(["D28L", "A28R"], seeded.For("OAK").Select(runway => runway.ToToken()));
+        Assert.Equal(["30"], seeded.For("SQL").Select(runway => runway.ToToken()));
+    }
+
+    [Fact]
+    public void StartingRunways_SidecarAirportAndTriggerAirport_BothKept()
+    {
+        var sidecar = new ScenarioSidecar { ActiveRunwayTokens = new Dictionary<string, IReadOnlyList<string>> { ["OAK"] = ["30"] } };
+
+        ActiveRunways seeded = ScenarioArwyTriggers.StartingRunways(sidecar, AtStart(("ARWY SFO 28R", 0)), ActiveRunways.Empty);
+
+        Assert.Equal(["OAK", "SFO"], seeded.Airports);
+        Assert.Equal(["30"], seeded.For("OAK").Select(runway => runway.ToToken()));
+        Assert.Equal(["28R"], seeded.For("SFO").Select(runway => runway.ToToken()));
+    }
+
+    [Fact]
+    public void StartingRunways_SidecarNone_BeatsTheTrigger()
+    {
+        var sidecar = new ScenarioSidecar { ActiveRunwayTokens = new Dictionary<string, IReadOnlyList<string>> { ["OAK"] = [] } };
+
+        ActiveRunways seeded = ScenarioArwyTriggers.StartingRunways(sidecar, AtStart(("ARWY OAK 28R", 0)), ActiveRunways.Empty);
+
+        Assert.Empty(seeded.Airports);
+    }
+
+    private static ActiveRunways AtStart(params (string Command, int TimeOffset)[] triggers) =>
+        ScenarioArwyTriggers.AtStart(
+            [.. triggers.Select(t => new InitializationTrigger { Command = t.Command, TimeOffset = t.TimeOffset })],
+            "OAK",
+            NavigationDatabase.Instance
+        );
 
     private static ScenarioArwyRead ReadAtStart(params string[] commands) => Read([.. commands.Select(command => (command, 0))]);
 

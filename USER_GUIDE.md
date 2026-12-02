@@ -2159,7 +2159,7 @@ Both API and local scenarios appear in the **Scenario > Load Recent Scenario** m
 
 #### Choosing the active runways
 
-When you load a scenario as a mentor in a training room and the scenario does not say which runways are in use, YAAT asks you once the load finishes. The **Session setup** popup then shows an **Active runways** section with one row per airport, filled in with YAAT's guess from the scenario's traffic and the weather. An airport where the traffic only gives arrival runways is offered both ways (`28R 30`), since nothing says where it departs.
+When you load a scenario as a mentor in a training room and the scenario does not say which runways are in use, YAAT asks you once the load finishes. A scenario says so when its sidecar lists runways, or when its `ARWY` initialization triggers at time 0 set runways at its primary airport and at every airport the popup would list (an `ARWY {airport} NONE` trigger does not count); the room then starts on them and asks nothing. The **Session setup** popup then shows an **Active runways** section with one row per airport, filled in with YAAT's guess from the scenario's traffic and the weather, or, for an airport a time-0 `ARWY` trigger sets, with the trigger's runways. An airport where the traffic only gives arrival runways is offered both ways (`28R 30`), since nothing says where it departs.
 
 The section opens by saying what the list is for: YAAT's aircraft menus use the active runways to name and suggest runways, and pilots, the terminal's hold-short and crossing messages and the Cross menu item name a runway by its active end, and aircraft the scenario already gives a runway keep it.
 

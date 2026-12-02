@@ -311,7 +311,7 @@ payload DTO → the `ServerConnection` C# event it re-raises:
 
   `LoadScenarioResult` carries the room's active runways as loaded (`ActiveRunways`) and the questions the loader's client is asked at load as `SessionSetup` (`SessionSetupPromptDto?`, a required member on the server and the client; null when nothing is asked, and on a failed load). The prompt has two sections, each null when it does not apply or is already settled.
 
-  `SessionSetupPromptDto.ActiveRunways` (`ActiveRunwaysSetupDto(Prefill, Assigned)`) is non-null only in an RPO room whose scenario has no sidecar naming runways and no carried answer: `Prefill` is the implied guess that pre-fills the mentor's prompt, by airport.
+  `SessionSetupPromptDto.ActiveRunways` (`ActiveRunwaysSetupDto(Prefill, Assigned)`) is non-null only in an RPO room whose scenario has no sidecar naming runways, no carried answer and time-0 `ARWY` triggers that do not cover the primary airport and every offered airport: `Prefill` is the implied guess that pre-fills the mentor's prompt, by airport, with each airport a time-0 `ARWY` trigger sets showing the trigger's runways instead.
 
   `Assigned` (airport → `RunwayUseCountsDto(Departures, Arrivals, GeneratorArrivalRunways)`, from `ScenarioRunwayUse.CountAssigned`) says what the scenario already decides about runways: how many of its loaded aircraft (immediate and delayed) already have a runway, once each at that runway's airport, as departures when they start on the ground and arrivals when airborne. An aircraft's runway is its spawn runway, else its expected approach, else its first runway-bearing preset command, read without dispatching. At the primary airport it also lists the runway designators the scenario's arrival generators feed.
 

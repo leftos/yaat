@@ -46,6 +46,7 @@
 
 ### Changed
 
+- A scenario whose ARWY triggers at time 0 set its runways now starts on them without asking the mentor.
 - The audible alert on pilot transmissions is now the SAY sound in Settings › Terminal › Sounds, on by default.
 - Under HFR, the first due runway departure spawns on time, held at its hold-short, and HFROFF keeps the scenario's spacing instead of bunching them.
 - A RUNDOWN entry's Modify… opens with the entry's current message filled in and selected, on the Radar and in the Rundowns window.

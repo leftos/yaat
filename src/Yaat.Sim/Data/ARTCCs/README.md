@@ -831,7 +831,7 @@ Top-level properties YAAT does not recognize are ignored, so the file can carry 
 - It writes through `StoreFiles.WriteAtomically` and refuses, leaving the file untouched: a file that does not parse as strict JSON with an object root, a repeated key, and a key that spells an owned key in another case (the loader would read it and a write would add the owned twin).
 - A file that exists is edited; a missing one is created beside the working copy. `ScenarioSidecarFiles.FindBundled` finds the file YAAT ships for an id in this folder (matched as the loader matches it), the one the store seeds a new working copy from.
 
-`ScenarioArwyTriggers.Read` gives the runways a scenario's `TimeOffset` 0 `ARWY` triggers set, in the `activeRunways` shape, for prefilling it.
+`ScenarioArwyTriggers.Read(triggers, primaryAirportId, navDb)` gives the runways a scenario's `TimeOffset` 0 `ARWY` triggers set, in the `activeRunways` shape, for prefilling it. A room seeds an airport the sidecar lacks from the same triggers (`AtStart`, merged by `StartingRunways`; a sidecar entry wins even when it is `NONE`); an `ARWY {airport} NONE` trigger seeds nothing there.
 
 ---
 
