@@ -91,6 +91,10 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
     private readonly RouteComposerContext _context;
     private readonly RouteLibrary _library;
     private readonly Func<NavigationDatabase?> _navDb;
+    private readonly IRouteComposerPrompts _prompts;
+    private string _baselineName = "";
+    private string _baselineColor = DefaultColor;
+    private ImmutableArray<RoutePoint> _baselinePoints = [];
     private readonly Stack<Edit> _undo = new();
     private readonly Stack<Edit> _redo = new();
     private ImmutableArray<RouteComposerPoint> _points = [];
@@ -130,14 +134,17 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
     /// <param name="navDb">
     /// Reads the navigation database (<see cref="NavigationDatabase.InstanceOrNull"/>), null while it loads; read at every use.
     /// </param>
-    public RouteComposerViewModel(RouteComposerContext context, RouteLibrary library, Func<NavigationDatabase?> navDb)
+    /// <param name="prompts">The question asked before New or picking another route drops unsaved edits.</param>
+    public RouteComposerViewModel(RouteComposerContext context, RouteLibrary library, Func<NavigationDatabase?> navDb, IRouteComposerPrompts prompts)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(navDb);
+        ArgumentNullException.ThrowIfNull(prompts);
         _context = context;
         _library = library;
         _navDb = navDb;
+        _prompts = prompts;
         _statusText = (navDb() is null) ? NavdataLoadingText : ReadyText;
         RefreshRoutes();
     }
@@ -160,6 +167,12 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
     /// <summary>Gets the id of the library route being edited, or null for a new route.</summary>
     public string? LoadedRouteId { get; private set; }
 
+    /// <summary>Gets a value indicating whether the name, colour or points differ from the route as loaded, saved or started new.</summary>
+    internal bool IsDirty =>
+        (Name.Trim() != _baselineName)
+        || (Color.Trim().ToUpperInvariant() != _baselineColor)
+        || !_points.Select(p => p.Point).SequenceEqual(_baselinePoints);
+
     /// <summary>Gets the library's routes: the composer's ARTCC only unless <see cref="ShowAllArtccs"/> is on.</summary>
     public ObservableCollection<SavedRoute> Routes { get; } = [];
 
@@ -168,6 +181,9 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
 
     /// <summary>Gets the load of the layer ticked last, for tests to await; completed when no layer is loading.</summary>
     internal Task MapLoadTask { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Gets the pick of another route being resolved, for tests to await; completed when no pick is.</summary>
+    internal Task SelectionTask { get; private set; } = Task.CompletedTask;
 
     /// <summary>Adds a point after the selected one (at the end when none is) and selects it.</summary>
     /// <param name="click">Where the author clicked.</param>
@@ -346,7 +362,18 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
     private bool CanRedo() => _redo.Count > 0;
 
     [RelayCommand]
-    private void New()
+    private async Task NewAsync()
+    {
+        if (!await ConfirmDropAsync())
+        {
+            return;
+        }
+
+        StartNewRoute();
+    }
+
+    // A fresh empty route, asked about nothing: Delete brings it up once the route it deleted is gone.
+    private void StartNewRoute()
     {
         LoadedRouteId = null;
         _loadedArtccId = null;
@@ -354,23 +381,27 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
         Color = DefaultColor;
         SetRoute([], null);
         SelectWithoutLoading(null);
+        TakeBaseline();
     }
 
     [RelayCommand]
-    private void Save()
+    private void Save() => SaveCore();
+
+    // Saves the route, or says why not; true only when the library holds it now.
+    private bool SaveCore()
     {
         string name = Name.Trim();
         string color = Color.Trim();
         if (name.Length == 0)
         {
             MessageText = NameRequiredText;
-            return;
+            return false;
         }
 
         if (!ColorPattern().IsMatch(color))
         {
             MessageText = ColorInvalidText;
-            return;
+            return false;
         }
 
         string id = LoadedRouteId ?? SavedRoute.NewId();
@@ -383,16 +414,18 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
             )
         )
         {
-            return;
+            return false;
         }
 
         LoadedRouteId = id;
         _loadedArtccId = artccId;
         Name = name;
+        TakeBaseline();
         RefreshRoutes();
         SelectWithoutLoading(Routes.FirstOrDefault(r => r.Id == id));
         RoutePointResult path = RoutePointResolver.NavPathText([.. _points.Select(p => p.Point)], _context.Fixes, NavDb);
         MessageText = (path.Failure is { } failure) ? $"Saved {name}; {failure}" : $"Saved {name}.";
+        return true;
     }
 
     [RelayCommand]
@@ -400,7 +433,7 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
     {
         if ((LoadedRouteId is { } id) && TryLibrary("delete", Name.Trim(), () => _library.Delete(id)))
         {
-            New();
+            StartNewRoute();
             RefreshRoutes();
         }
     }
@@ -414,11 +447,71 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
             return;
         }
 
-        LoadedRouteId = value.Id;
-        _loadedArtccId = value.ArtccId;
-        Name = value.Name;
-        Color = value.Color ?? DefaultColor;
-        SetRoute([.. value.Points.Select(FromSaved)], null);
+        if ((LoadedRouteId is not null) && (value.Id == LoadedRouteId))
+        {
+            return;
+        }
+
+        if (!IsDirty)
+        {
+            LoadRoute(value);
+            return;
+        }
+
+        SelectionTask = ResolvePickAsync(value);
+    }
+
+    // A pick of another route over unsaved edits: Save saves then loads it, Discard loads it, Cancel (or a Save that
+    // failed) keeps the loaded route and its undo history and puts the list back on it. A question or load that throws
+    // is reported, and the composer is left on the loaded route.
+    private async Task ResolvePickAsync(SavedRoute picked)
+    {
+        try
+        {
+            if (!await ConfirmDropAsync())
+            {
+                SelectWithoutLoading(LoadedRow());
+                return;
+            }
+
+            LoadRoute(picked);
+            SelectWithoutLoading(Routes.FirstOrDefault(r => r.Id == picked.Id));
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning(ex, "Route composer: switching to route {RouteId} failed", picked.Id);
+            SelectWithoutLoading(LoadedRow());
+            MessageText = $"Couldn't switch routes: {ex.Message}";
+        }
+    }
+
+    // True when nothing unsaved would be lost; a Save answer only goes on once the save wrote the route.
+    private async Task<bool> ConfirmDropAsync()
+    {
+        if (!IsDirty)
+        {
+            return true;
+        }
+
+        UnsavedChangesChoice choice = await _prompts.AskUnsavedRouteChangesAsync(Name.Trim());
+        return choice switch
+        {
+            UnsavedChangesChoice.Discard => true,
+            UnsavedChangesChoice.Save => SaveCore(),
+            _ => false,
+        };
+    }
+
+    private SavedRoute? LoadedRow() => (LoadedRouteId is null) ? null : Routes.FirstOrDefault(r => r.Id == LoadedRouteId);
+
+    private void LoadRoute(SavedRoute route)
+    {
+        LoadedRouteId = route.Id;
+        _loadedArtccId = route.ArtccId;
+        Name = route.Name;
+        Color = route.Color ?? DefaultColor;
+        SetRoute([.. route.Points.Select(FromSaved)], null);
+        TakeBaseline();
         RouteLoaded?.Invoke(this, EventArgs.Empty);
     }
 
@@ -484,6 +577,15 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
         {
             _loadingRoute = false;
         }
+    }
+
+    // The route as last loaded, saved or started new; another name, a colour that differs without regard to case, or another
+    // point makes it dirty.
+    private void TakeBaseline()
+    {
+        _baselineName = Name.Trim();
+        _baselineColor = Color.Trim().ToUpperInvariant();
+        _baselinePoints = [.. _points.Select(p => p.Point)];
     }
 
     // A snapped click picks the fix's instance nearest the click and is placed on it; any other click is anchored.

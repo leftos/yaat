@@ -175,7 +175,7 @@ public sealed class RouteComposerCanvasSnapshotTests : IDisposable
             _ => Task.FromResult<IReadOnlyList<RouteComposerMap>>(listed),
             (id, _) => Task.FromResult<VideoMapData?>(maps.FirstOrDefault(m => m.Id == id).Data)
         );
-        var vm = new RouteComposerViewModel(context, new RouteLibrary(_root), navDb);
+        var vm = new RouteComposerViewModel(context, new RouteLibrary(_root), navDb, new DiscardPrompts());
         await vm.LoadMapsAsync(CancellationToken.None);
         foreach (RouteComposerMapLayer layer in vm.Maps)
         {
@@ -214,5 +214,11 @@ public sealed class RouteComposerCanvasSnapshotTests : IDisposable
         window.Close();
         canvas.Dispose();
         Dispatcher.UIThread.RunJobs();
+    }
+
+    // These tests never drop an unsaved route through the question; Discard is the answer that would go on.
+    private sealed class DiscardPrompts : IRouteComposerPrompts
+    {
+        public Task<UnsavedChangesChoice> AskUnsavedRouteChangesAsync(string routeName) => Task.FromResult(UnsavedChangesChoice.Discard);
     }
 }

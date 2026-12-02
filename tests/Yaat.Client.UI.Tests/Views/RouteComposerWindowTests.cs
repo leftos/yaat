@@ -239,6 +239,37 @@ public sealed class RouteComposerWindowTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task PickingAnotherRouteWhileDirty_AnsweringCancel_KeepsTheListOnTheLoadedRoute()
+    {
+        SavedRoute first = SeedRoute("First", "SFO");
+        SeedRoute("Second", "OAK");
+        var prompts = new StubPrompts(UnsavedChangesChoice.Cancel);
+        RouteComposerWindow window = await Open(prompts);
+        try
+        {
+            RouteComposerViewModel vm = window.ViewModel;
+            ListBox list = window.FindControl<ListBox>("RouteList")!;
+            list.SelectedItem = list.Items.OfType<SavedRoute>().Single(r => r.Id == first.Id);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(first.Id, vm.LoadedRouteId);
+            Assert.True(vm.AddAt(FixPosition("SUNOL"), "SUNOL"));
+
+            list.SelectedItem = list.Items.OfType<SavedRoute>().Single(r => r.Name == "Second");
+            await Helpers.HangGuard.AwaitOrHangAsync(vm.SelectionTask, "the route pick's question");
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Single(prompts.Asked);
+            Assert.Equal(first.Id, Assert.IsType<SavedRoute>(list.SelectedItem).Id);
+            Assert.Equal(first.Id, vm.LoadedRouteId);
+            Assert.Equal(["SFO", "SUNOL"], vm.Points.Select(p => p.Point.Fix));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task ClosingTheComposer_CancelsAnInFlightMapLoad()
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -256,8 +287,11 @@ public sealed class RouteComposerWindowTests : IDisposable
                 return pending.Task;
             }
         );
-        var vm = new RouteComposerViewModel(context, new RouteLibrary(_root), () => NavDb);
-        var window = new RouteComposerWindow(vm, new UserPreferences());
+        var window = new RouteComposerWindow(
+            prompts => new RouteComposerViewModel(context, new RouteLibrary(_root), () => NavDb, prompts),
+            new UserPreferences()
+        );
+        RouteComposerViewModel vm = window.ViewModel;
         window.Show();
         Dispatcher.UIThread.RunJobs();
         await window.LoadTask.WaitAsync(HangGuard);
@@ -328,17 +362,15 @@ public sealed class RouteComposerWindowTests : IDisposable
 
     private Task<RouteComposerWindow> Open() => Open(NavDb, FixResolutionContext.None);
 
-    private async Task<RouteComposerWindow> Open(NavigationDatabase navDb, FixResolutionContext fixes)
+    private Task<RouteComposerWindow> Open(NavigationDatabase navDb, FixResolutionContext fixes) =>
+        Open(prompts => new RouteComposerViewModel(Context(fixes), new RouteLibrary(_root), () => navDb, prompts));
+
+    private Task<RouteComposerWindow> Open(IRouteComposerPrompts prompts) =>
+        Open(_ => new RouteComposerViewModel(Context(FixResolutionContext.None), new RouteLibrary(_root), () => NavDb, prompts));
+
+    private static async Task<RouteComposerWindow> Open(Func<IRouteComposerPrompts, RouteComposerViewModel> create)
     {
-        IReadOnlyList<RouteComposerMap> maps = [new("East", "EAST"), new("West", "WEST")];
-        var context = new RouteComposerContext(
-            "ZOA",
-            fixes,
-            _ => Task.FromResult(maps),
-            (id, _) => Task.FromResult<VideoMapData?>(Map(id, (id == "EAST") ? -122.2 : -122.6))
-        );
-        var vm = new RouteComposerViewModel(context, new RouteLibrary(_root), () => navDb);
-        var window = new RouteComposerWindow(vm, new UserPreferences());
+        var window = new RouteComposerWindow(create, new UserPreferences());
         window.Show();
         Dispatcher.UIThread.RunJobs();
         await window.LoadTask.WaitAsync(HangGuard);
@@ -352,5 +384,37 @@ public sealed class RouteComposerWindowTests : IDisposable
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Dispatcher.UIThread.RunJobs();
         return window;
+    }
+
+    private static RouteComposerContext Context(FixResolutionContext fixes)
+    {
+        IReadOnlyList<RouteComposerMap> maps = [new("East", "EAST"), new("West", "WEST")];
+        return new RouteComposerContext(
+            "ZOA",
+            fixes,
+            _ => Task.FromResult(maps),
+            (id, _) => Task.FromResult<VideoMapData?>(Map(id, (id == "EAST") ? -122.2 : -122.6))
+        );
+    }
+
+    // A route in the library, seeded before the window's view model lists it.
+    private SavedRoute SeedRoute(string name, params string[] fixes)
+    {
+        var library = new RouteLibrary(_root);
+        string id = SavedRoute.NewId();
+        library.Save(new SavedRoute(id, name, RouteComposerViewModel.DefaultColor, "ZOA", [.. fixes.Select(RoutePoint.AtFix)]));
+        return library.List("ZOA").Routes.Single(r => r.Id == id);
+    }
+
+    // A prompt answer set by the test, recording each route name it was asked about.
+    private sealed class StubPrompts(UnsavedChangesChoice answer) : IRouteComposerPrompts
+    {
+        public List<string> Asked { get; } = [];
+
+        public Task<UnsavedChangesChoice> AskUnsavedRouteChangesAsync(string routeName)
+        {
+            Asked.Add(routeName);
+            return Task.FromResult(answer);
+        }
     }
 }

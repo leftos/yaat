@@ -162,7 +162,7 @@ public sealed class RouteComposerViewModelTests : IDisposable
     [Fact]
     public void NavdataNotLoaded_SaysSo_AndAClickAddsNothing()
     {
-        var vm = new RouteComposerViewModel(Context("ZOA"), new RouteLibrary(_root), () => null);
+        var vm = new RouteComposerViewModel(Context("ZOA"), new RouteLibrary(_root), () => null, new FakePrompts(UnsavedChangesChoice.Discard));
 
         Assert.Equal("Navdata is loading…", vm.StatusText);
         Assert.False(vm.AddAt(new LatLon(37.6, -122.4), "SFO"));
@@ -214,7 +214,12 @@ public sealed class RouteComposerViewModelTests : IDisposable
     public void ASnapToADuplicatedIdent_ShowsThatTheSimReadsTheOtherInstance()
     {
         (NavigationDatabase db, LatLon terminal) = DuplicatedAddmm();
-        var vm = new RouteComposerViewModel(Context("ZOA", new FixResolutionContext("KSFO", null)), new RouteLibrary(_root), () => db);
+        var vm = new RouteComposerViewModel(
+            Context("ZOA", new FixResolutionContext("KSFO", null)),
+            new RouteLibrary(_root),
+            () => db,
+            new FakePrompts(UnsavedChangesChoice.Discard)
+        );
 
         Assert.True(vm.AddAt(terminal, "ADDMM"));
 
@@ -225,7 +230,7 @@ public sealed class RouteComposerViewModelTests : IDisposable
     public void ANavdataProviderThatLoadsLater_IsReadAtEachClick()
     {
         NavigationDatabase? current = null;
-        var vm = new RouteComposerViewModel(Context("ZOA"), new RouteLibrary(_root), () => current);
+        var vm = new RouteComposerViewModel(Context("ZOA"), new RouteLibrary(_root), () => current, new FakePrompts(UnsavedChangesChoice.Discard));
 
         Assert.False(vm.AddAt(FixPosition("SFO"), "SFO"));
         Assert.Equal("Navdata is loading…", vm.StatusText);
@@ -261,7 +266,7 @@ public sealed class RouteComposerViewModelTests : IDisposable
         Directory.CreateDirectory(_root);
         string notAFolder = Path.Combine(_root, "routes-file");
         File.WriteAllText(notAFolder, "");
-        var vm = new RouteComposerViewModel(Context("ZOA"), new RouteLibrary(notAFolder), () => NavDb);
+        var vm = new RouteComposerViewModel(Context("ZOA"), new RouteLibrary(notAFolder), () => NavDb, new FakePrompts(UnsavedChangesChoice.Discard));
         AddFixes(vm, "SFO");
         vm.Name = "Blocked";
 
@@ -301,7 +306,7 @@ public sealed class RouteComposerViewModelTests : IDisposable
             },
             (_, _) => Task.FromResult<VideoMapData?>(null)
         );
-        var vm = new RouteComposerViewModel(context, new RouteLibrary(_root), () => NavDb);
+        var vm = new RouteComposerViewModel(context, new RouteLibrary(_root), () => NavDb, new FakePrompts(UnsavedChangesChoice.Discard));
         using var cts = new CancellationTokenSource();
 
         Task load = vm.LoadMapsAsync(cts.Token);
@@ -328,7 +333,8 @@ public sealed class RouteComposerViewModelTests : IDisposable
                 }
             ),
             new RouteLibrary(_root),
-            () => NavDb
+            () => NavDb,
+            new FakePrompts(UnsavedChangesChoice.Discard)
         );
 
         await vm.LoadMapsAsync(CancellationToken.None);
@@ -354,7 +360,8 @@ public sealed class RouteComposerViewModelTests : IDisposable
                 }
             ),
             new RouteLibrary(_root),
-            () => NavDb
+            () => NavDb,
+            new FakePrompts(UnsavedChangesChoice.Discard)
         );
         await vm.LoadMapsAsync(CancellationToken.None);
         RouteComposerMapLayer layer = Assert.Single(vm.Maps);
@@ -380,7 +387,8 @@ public sealed class RouteComposerViewModelTests : IDisposable
         var vm = new RouteComposerViewModel(
             MapContext([new("East", "EAST")], (_, _) => Task.FromResult<VideoMapData?>(null)),
             new RouteLibrary(_root),
-            () => NavDb
+            () => NavDb,
+            new FakePrompts(UnsavedChangesChoice.Discard)
         );
         await vm.LoadMapsAsync(CancellationToken.None);
         RouteComposerMapLayer layer = Assert.Single(vm.Maps);
@@ -400,7 +408,8 @@ public sealed class RouteComposerViewModelTests : IDisposable
         var vm = new RouteComposerViewModel(
             MapContext([new("East", "EAST")], (_, _) => Task.FromException<VideoMapData?>(new IOException("the disk is gone"))),
             new RouteLibrary(_root),
-            () => NavDb
+            () => NavDb,
+            new FakePrompts(UnsavedChangesChoice.Discard)
         );
         await vm.LoadMapsAsync(CancellationToken.None);
         RouteComposerMapLayer layer = Assert.Single(vm.Maps);
@@ -430,7 +439,8 @@ public sealed class RouteComposerViewModelTests : IDisposable
                 }
             ),
             new RouteLibrary(_root),
-            () => NavDb
+            () => NavDb,
+            new FakePrompts(UnsavedChangesChoice.Discard)
         );
         await vm.LoadMapsAsync(CancellationToken.None);
         RouteComposerMapLayer layer = Assert.Single(vm.Maps);
@@ -464,7 +474,8 @@ public sealed class RouteComposerViewModelTests : IDisposable
                 }
             ),
             new RouteLibrary(_root),
-            () => NavDb
+            () => NavDb,
+            new FakePrompts(UnsavedChangesChoice.Discard)
         );
         await vm.LoadMapsAsync(CancellationToken.None);
         RouteComposerMapLayer layer = Assert.Single(vm.Maps);
@@ -478,6 +489,250 @@ public sealed class RouteComposerViewModelTests : IDisposable
 
         Assert.Single(asked);
         Assert.Same(east, layer.Data);
+    }
+
+    [Fact]
+    public async Task New_OnADirtyRoute_AsksOnce_AndCancelKeepsThePointsAndUndoHistory()
+    {
+        var prompts = new FakePrompts(UnsavedChangesChoice.Cancel);
+        RouteComposerViewModel vm = Open("ZOA", prompts);
+        AddFixes(vm, "SFO", "OAK");
+        Assert.True(vm.UndoCommand.CanExecute(null));
+
+        await vm.NewCommand.ExecuteAsync(null);
+
+        Assert.Equal([""], prompts.Asked);
+        Assert.Equal(["SFO", "OAK"], vm.Points.Select(p => p.Point.Fix));
+        Assert.True(vm.UndoCommand.CanExecute(null));
+        Assert.Null(vm.LoadedRouteId);
+    }
+
+    [Fact]
+    public async Task New_OnADirtyRoute_AskingDiscard_GivesAnEmptyCleanRoute()
+    {
+        var prompts = new FakePrompts(UnsavedChangesChoice.Discard);
+        RouteComposerViewModel vm = Open("ZOA", prompts);
+        AddFixes(vm, "SFO", "OAK");
+
+        await vm.NewCommand.ExecuteAsync(null);
+
+        Assert.Single(prompts.Asked);
+        Assert.Empty(vm.Points);
+        Assert.Equal(("", RouteComposerViewModel.DefaultColor), (vm.Name, vm.Color));
+        Assert.False(vm.UndoCommand.CanExecute(null));
+        Assert.False(vm.IsDirty);
+    }
+
+    [Fact]
+    public async Task New_OnADirtyRoute_AskingSave_SavesItThenStartsTheNewRoute()
+    {
+        var prompts = new FakePrompts(UnsavedChangesChoice.Save);
+        RouteComposerViewModel vm = Open("ZOA", prompts);
+        AddFixes(vm, "SFO");
+        vm.Name = "Bay tour";
+        vm.SaveCommand.Execute(null);
+        AddFixes(vm, "OAK");
+
+        await vm.NewCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Bay tour"], prompts.Asked);
+        SavedRoute saved = Assert.Single(new RouteLibrary(_root).List("ZOA").Routes);
+        Assert.Equal(["SFO", "OAK"], saved.Points.Select(p => p.Fix));
+        Assert.Empty(vm.Points);
+        Assert.Equal("", vm.Name);
+        Assert.Null(vm.LoadedRouteId);
+    }
+
+    [Fact]
+    public async Task New_AskingSave_WithABlankName_KeepsTheRouteAndShowsTheError()
+    {
+        var prompts = new FakePrompts(UnsavedChangesChoice.Save);
+        RouteComposerViewModel vm = Open("ZOA", prompts);
+        AddFixes(vm, "SFO", "OAK");
+
+        await vm.NewCommand.ExecuteAsync(null);
+
+        Assert.Equal(RouteComposerViewModel.NameRequiredText, vm.MessageText);
+        Assert.Equal(["SFO", "OAK"], vm.Points.Select(p => p.Point.Fix));
+        Assert.True(vm.UndoCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task New_OnAnUntouchedOrCleanRoute_AsksNothing()
+    {
+        var prompts = new FakePrompts(UnsavedChangesChoice.Cancel);
+        RouteComposerViewModel vm = Open("ZOA", prompts);
+
+        await vm.NewCommand.ExecuteAsync(null);
+        AddFixes(vm, "SFO");
+        vm.Name = "Bay tour";
+        vm.SaveCommand.Execute(null);
+        vm.Name = "  Bay tour  ";
+
+        await vm.NewCommand.ExecuteAsync(null);
+
+        Assert.Empty(prompts.Asked);
+        Assert.Empty(vm.Points);
+    }
+
+    [Fact]
+    public async Task AColourCaseOnlyChange_IsClean()
+    {
+        var prompts = new FakePrompts(UnsavedChangesChoice.Cancel);
+        RouteComposerViewModel vm = Open("ZOA", prompts);
+        AddFixes(vm, "SFO");
+        vm.Name = "Bay tour";
+        vm.SaveCommand.Execute(null);
+
+        vm.Color = "#4fc3f7";
+
+        await vm.NewCommand.ExecuteAsync(null);
+
+        Assert.Empty(prompts.Asked);
+        Assert.Empty(vm.Points);
+    }
+
+    [Fact]
+    public async Task PickingAnotherRouteWhileDirty_Asks_AndCancelKeepsTheLoadedRoute()
+    {
+        SavedRoute first = Seed("First", "SFO");
+        SavedRoute second = Seed("Second", "OAK");
+        var prompts = new FakePrompts(UnsavedChangesChoice.Cancel);
+        RouteComposerViewModel vm = Open("ZOA", prompts);
+        vm.SelectedRoute = Row(vm, first);
+        AddFixes(vm, "SUNOL");
+
+        vm.SelectedRoute = Row(vm, second);
+        await vm.SelectionTask.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+        Assert.Single(prompts.Asked);
+        Assert.Equal(first.Id, vm.SelectedRoute!.Id);
+        Assert.Equal(first.Id, vm.LoadedRouteId);
+        Assert.Equal(["SFO", "SUNOL"], vm.Points.Select(p => p.Point.Fix));
+        Assert.True(vm.UndoCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task PickingAnotherRouteWhileDirty_AskingDiscard_LoadsThePickedRoute()
+    {
+        SavedRoute first = Seed("First", "SFO");
+        SavedRoute second = Seed("Second", "OAK");
+        var prompts = new FakePrompts(UnsavedChangesChoice.Discard);
+        RouteComposerViewModel vm = Open("ZOA", prompts);
+        vm.SelectedRoute = Row(vm, first);
+        AddFixes(vm, "SUNOL");
+
+        vm.SelectedRoute = Row(vm, second);
+        await vm.SelectionTask.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+        Assert.Single(prompts.Asked);
+        Assert.Equal(second.Id, vm.SelectedRoute!.Id);
+        Assert.Equal(second.Id, vm.LoadedRouteId);
+        Assert.Equal(["OAK"], vm.Points.Select(p => p.Point.Fix));
+        Assert.Equal("Second", vm.Name);
+        Assert.False(vm.UndoCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task PickingAnotherRouteWhileDirty_AskingSave_SavesThenLoadsAndSelectsThePickedRoute()
+    {
+        SavedRoute first = Seed("First", "SFO");
+        SavedRoute second = Seed("Second", "OAK");
+        var prompts = new FakePrompts(UnsavedChangesChoice.Save);
+        RouteComposerViewModel vm = Open("ZOA", prompts);
+        vm.SelectedRoute = Row(vm, first);
+        AddFixes(vm, "SUNOL");
+
+        vm.SelectedRoute = Row(vm, second);
+        await vm.SelectionTask.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+        SavedRoute saved = new RouteLibrary(_root).List("ZOA").Routes.Single(r => r.Id == first.Id);
+        Assert.Equal(["SFO", "SUNOL"], saved.Points.Select(p => p.Fix));
+        Assert.Equal(second.Id, vm.LoadedRouteId);
+        Assert.Equal(second.Id, vm.SelectedRoute!.Id);
+        Assert.Same(vm.Routes.Single(r => r.Id == second.Id), vm.SelectedRoute);
+        Assert.Equal(["OAK"], vm.Points.Select(p => p.Point.Fix));
+    }
+
+    [Fact]
+    public async Task AQuestionThatThrows_KeepsTheLoadedRouteAndSaysWhy()
+    {
+        SavedRoute first = Seed("First", "SFO");
+        SavedRoute second = Seed("Second", "OAK");
+        RouteComposerViewModel vm = Open("ZOA", new ThrowingPrompts());
+        vm.SelectedRoute = Row(vm, first);
+        AddFixes(vm, "SUNOL");
+
+        vm.SelectedRoute = Row(vm, second);
+        await vm.SelectionTask.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+        Assert.Equal(first.Id, vm.SelectedRoute!.Id);
+        Assert.Equal(first.Id, vm.LoadedRouteId);
+        Assert.StartsWith("Couldn't switch routes: ", vm.MessageText);
+        Assert.Equal(["SFO", "SUNOL"], vm.Points.Select(p => p.Point.Fix));
+    }
+
+    [Fact]
+    public async Task PickingAnotherRouteWhileDirty_AskingSave_WithABlankName_KeepsTheLoadedRoute()
+    {
+        SavedRoute first = Seed("First", "SFO");
+        SavedRoute second = Seed("Second", "OAK");
+        var prompts = new FakePrompts(UnsavedChangesChoice.Save);
+        RouteComposerViewModel vm = Open("ZOA", prompts);
+        vm.SelectedRoute = Row(vm, first);
+        AddFixes(vm, "SUNOL");
+        vm.Name = "";
+
+        vm.SelectedRoute = Row(vm, second);
+        await vm.SelectionTask.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+        Assert.Equal(RouteComposerViewModel.NameRequiredText, vm.MessageText);
+        Assert.Equal(first.Id, vm.SelectedRoute!.Id);
+        Assert.Equal(first.Id, vm.LoadedRouteId);
+        Assert.Equal(["SFO", "SUNOL"], vm.Points.Select(p => p.Point.Fix));
+    }
+
+    [Fact]
+    public async Task RepickingTheLoadedRoute_AsksNothing()
+    {
+        SavedRoute first = Seed("First", "SFO");
+        var prompts = new FakePrompts(UnsavedChangesChoice.Cancel);
+        RouteComposerViewModel vm = Open("ZOA", prompts);
+        vm.SelectedRoute = Row(vm, first);
+        AddFixes(vm, "SUNOL");
+        SavedRoute renamed = new(first.Id, "First, renamed", first.Color, first.ArtccId, first.Points);
+
+        vm.SelectedRoute = renamed;
+        await vm.SelectionTask.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+        Assert.Empty(prompts.Asked);
+        Assert.Equal(["SFO", "SUNOL"], vm.Points.Select(p => p.Point.Fix));
+        Assert.Equal("First", vm.Name);
+    }
+
+    [Fact]
+    public void Delete_OnADirtyRoute_AsksNothing()
+    {
+        SavedRoute route = Seed("First", "SFO");
+        var prompts = new FakePrompts(UnsavedChangesChoice.Cancel);
+        RouteComposerViewModel vm = Open("ZOA", prompts);
+        vm.SelectedRoute = Row(vm, route);
+        AddFixes(vm, "SUNOL");
+        Assert.True(vm.IsDirty);
+
+        vm.DeleteCommand.Execute(null);
+
+        Assert.Empty(prompts.Asked);
+        Assert.Empty(vm.Points);
+        Assert.Null(vm.LoadedRouteId);
+        Assert.Empty(new RouteLibrary(_root).List(null).Routes);
+    }
+
+    [Fact]
+    public void TheQuestionNamesTheRoute_OrSaysThisRouteHasNone()
+    {
+        Assert.Equal("The route \"Bay tour\" has unsaved changes.", RouteComposerPromptText.UnsavedChanges("Bay tour"));
+        Assert.Equal("This route has unsaved changes.", RouteComposerPromptText.UnsavedChanges(""));
     }
 
     // ADDMM twice: the real KSFO terminal waypoint from the committed CIFP and a NavData fix 0.5 degrees north of it, the one
@@ -519,5 +774,38 @@ public sealed class RouteComposerViewModelTests : IDisposable
     private static RouteComposerContext Context(string artccId, FixResolutionContext fixes) =>
         new(artccId, fixes, _ => Task.FromResult<IReadOnlyList<RouteComposerMap>>([]), (_, _) => Task.FromResult<VideoMapData?>(null));
 
-    private RouteComposerViewModel Open(string artccId) => new(Context(artccId), new RouteLibrary(_root), () => NavDb);
+    // A route in the library, seeded before the view model lists it.
+    private SavedRoute Seed(string name, params string[] fixes)
+    {
+        var library = new RouteLibrary(_root);
+        string id = SavedRoute.NewId();
+        library.Save(new SavedRoute(id, name, RouteComposerViewModel.DefaultColor, "ZOA", [.. fixes.Select(RoutePoint.AtFix)]));
+        return library.List(null).Routes.Single(r => r.Id == id);
+    }
+
+    private static SavedRoute Row(RouteComposerViewModel vm, SavedRoute route) => vm.Routes.Single(r => r.Id == route.Id);
+
+    private RouteComposerViewModel Open(string artccId) => Open(artccId, new FakePrompts(UnsavedChangesChoice.Discard));
+
+    private RouteComposerViewModel Open(string artccId, IRouteComposerPrompts prompts) =>
+        new(Context(artccId), new RouteLibrary(_root), () => NavDb, prompts);
+
+    // A prompt answer set by the test, recording each route name it was asked about.
+    private sealed class FakePrompts(UnsavedChangesChoice answer) : IRouteComposerPrompts
+    {
+        public List<string> Asked { get; } = [];
+
+        public Task<UnsavedChangesChoice> AskUnsavedRouteChangesAsync(string routeName)
+        {
+            Asked.Add(routeName);
+            return Task.FromResult(answer);
+        }
+    }
+
+    // A prompt that fails, as a dialog that cannot open would.
+    private sealed class ThrowingPrompts : IRouteComposerPrompts
+    {
+        public Task<UnsavedChangesChoice> AskUnsavedRouteChangesAsync(string routeName) =>
+            Task.FromException<UnsavedChangesChoice>(new InvalidOperationException("the prompt broke"));
+    }
 }
