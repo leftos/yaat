@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## v0.21.0-beta [2026/12/02]
+
+### Highlights
+
+- Tools › Scenario Editor: write and check scenarios inside YAAT, with undo, live problem flags, YAAT-only settings and Test in Room.
+- Tools › Airport Editor: open an airport's ground map over imagery, see the taxi graph YAAT builds, probe taxi routes and tune corner fillets.
+- Find and turn on video maps by number or name from the STARS DCB's MAP LIST tile or the MAPS tray's SEARCH button.
+- Arrivals no longer go around for a runway occupant that will clear in time.
 
 ### Added
 
@@ -53,7 +60,7 @@
 - The Radar View keeps its saved view, favourite maps and METAR stars per student position (per scenario without one), so a position starts fresh.
 - A left click on a STARS track runs the entry in the preview on that track, as CRC does; `MIN` and `*T` still wait for their clicks.
 - Signing in to vEDST on a YAAT server now carries vEDST's PKCE and state checks through, so a leaked login code can no longer be reused.
-- A scenario whose ARWY triggers at time 0 set its runways now starts on them without asking the mentor.
+- A scenario whose time-0 ARWY triggers set runways at every airport the prompt would list now starts on them without asking the mentor.
 
 ### Fixed
 
