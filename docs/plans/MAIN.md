@@ -4,9 +4,7 @@
 
 ## Do first
 
-- [/] YAAT-3325 Flaky: ScenarioEditorYaatOnlyTests.ChipFlyout_ListsPartsAndGoesToEach finds no flyout list under load · release vNext — Urgent · YAATEdit in YAAT
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
-- [ ] YAAT-3326 Flaky: ScopeToolbarTests.ATrayBlockNarrowerThanTheFirst_LeavesTheTrayBackgroundBesideIt hit-tests before the tray settles · release vNext — Urgent · Test infrastructure and CI
 
 ## YAATEdit in YAAT
 
@@ -18,16 +16,13 @@
 - [ ] YAAT-3089 Search and replace: route-check the flight-plan route, not only the nav path
 - [ ] YAAT-3084 N-number finder: include US territory ZIP centroids (PR, VI, GU, MP, AS)
 
-### M4 Airport editor (21/24 done)
-- [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor (sub-issue of YAAT-1989) · release vNext
-- [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON (sub-issue of YAAT-1989) · release vNext
+### M4 Airport editor (24/25 done)
+- [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON (sub-issue of YAAT-1989) · release vNext+1
 
 ### No milestone
 - [ ] YAAT-1989 Bring YAATEdit (scenario and airport ground editor) into the YAAT codebase · release vNext
-  - [ ] YAAT-2520 YAATEdit M4.8: fillet override tools in the Airport Editor · release vNext
-    - [ ] YAAT-3284 Airport Editor fillets: drag tangent handles along the arm's real path, not its first bearing
   - [ ] YAAT-2671 Merge feat/yaatedit to main (#1392) · release vNext
-  - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON · release vNext
+  - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON · release vNext+1
   - [ ] YAAT-2935 Use the Sim's minimum line vertex count in the Airport Editor's delete rule
   - [ ] YAAT-2938 Map TEC class codes M, P and Q by cruise speed, not engine type
   - [ ] YAAT-2949 Airport Editor: the drawing ghost line lags a wheel zoom until the pointer moves
@@ -37,11 +32,6 @@
   - [ ] YAAT-2964 Pass the navdata database into RouteStamp.Apply instead of reading the singleton
   - [ ] YAAT-2965 Route composer: ask before New or another route drops unsaved edits
   - [ ] YAAT-2966 Route composer: let the author select and delete a saved point that no longer resolves
-  - [ ] YAAT-2973 Scenario Editor: author the scenario sidecar (active runways, student lowest position) · release vNext
-    - [ ] YAAT-3220 Scenario sidecar part 3: the Scenario Editor loads and saves the sidecar with the working copy, unseen · release vNext
-      - [ ] YAAT-3290 Changed on disk box says Reload drops your edits after a partial save kept them in the sidecar
-      - [ ] YAAT-3292 Scenario sidecar-only fields: Overwrite leaves stale values, a pre-navdata ICAO key can throw on save
-    - [ ] YAAT-3276 Test that a held-back aircraftGeneratorsEnabled entry is dropped once the scenario gains that generator
   - [ ] YAAT-2984 Scenario merge: let the picker load end when its UI post never runs
   - [ ] YAAT-2988 Spawn planner: a control point dragged to the graph's edge shows a long decimal in its time box
   - [ ] YAAT-2989 Scenario browser: the notices heading calls an import's informational notes problems
@@ -72,22 +62,11 @@
   - [ ] YAAT-3233 Make a joined Scenario Editor save write newer edits made during the first save
   - [ ] YAAT-3234 Show Saving… while a Scenario Editor save waits out another copy's save
   - [ ] YAAT-3275 Rewrite airport-editor-detail.md for the in-client Airport Editor (it still describes the standalone Yaat.AirportEditor app)
-  - [ ] YAAT-3299 YAATEdit drive-pass polish: the visual and usability findings of YAAT-3295 · release vNext
-    - [/] YAAT-3300 Scenario Editor: the status line does not report Import, merge Apply or Delete · release vNext
-    - [/] YAAT-3304 Scenario Editor: a generator Enabled box with no sidecar entry draws indeterminate, and one click turns the generator off · release vNext
-    - [/] YAAT-3303 Scenario Editor: the generator "YAAT-only" badge beside Enabled is clipped at the right edge · release vNext
-    - [/] YAAT-3302 Scenario Editor: a long status message pushes the YAAT-only chip and the Checks badge off the window and is cut off itself · release vNext
-    - [/] YAAT-3308 Scenario Editor: Active runways lists one unlabeled box per airport named anywhere in the scenario · release vNext
-    - [/] YAAT-3307 Merge window: shows raw ids and JSON where the editor shows names · release vNext
-    - [/] YAAT-3306 Scenario Editor: Compare of an imported zip ignores the zip's sidecar, and the id question returns after Apply · release vNext
-    - [ ] YAAT-3310 Airport Editor: the export question says "before closing?" when opening another map · release vNext
-    - [ ] YAAT-3314 Airport Editor: an empty window gives no hint and keeps the draw modes live · release vNext
-    - [ ] YAAT-3312 Airport Editor: Write sidecar's no-checkout message names the wrong Settings place · release vNext
-    - [ ] YAAT-3311 Airport Editor: an issue row names a graph node number, not the feature · release vNext
-    - [ ] YAAT-3324 Scenario Editor: corrupt-working-copy and other store messages put the path before the verdict · release vNext
-    - [ ] YAAT-3329 Scenario Editor: a click on the YAAT-only chip while its tooltip is open may not open the flyout · release vNext
-  - [/] YAAT-3318 Scenario Editor: say ATCTrainer-compatible instead of clean in every user-facing export string · release vNext
-  - [ ] YAAT-3321 Scenario Editor: Student lowest position offers levels above the student position, which Test in Room then skips · release vNext
+  - [ ] YAAT-3330 Scenario Editor merge window: notice and wording polish from the YAAT-3306 review
+    - [ ] YAAT-3331 Scenario Editor: a merge-only import leaves the earlier Import notices up
+    - [ ] YAAT-3332 Scenario Editor: a multi-file import that includes a merge says nothing about it in the status line
+    - [ ] YAAT-3333 Scenario merge window: the Initialization triggers order line names a trigger by its command only
+    - [ ] YAAT-3334 Scenario merge window: the Compare note says "the working copy keeps its own" when there was no working copy
 - [ ] YAAT-2961 Scenario Editor: a resync overwrites the Export all result after the close question
 - [ ] YAAT-3279 Keep a Test in Room session's carried scenario sidecar across a server restore and a recording load
 - [ ] YAAT-3294 Scenario Editor: take a finished working copy's sidecar into a YAAT source checkout to request a PR
@@ -233,7 +212,6 @@
 ## Bug reports and feature requests
 
 - [!] YAAT-539 vTBFM: follow each user's chosen YAAT room (contributed PR)
-- [ ] YAAT-3327 Radar View: keep a scenario's Radar settings under its id when its student position has no callsign · release vNext
 
 ## Context-menu quick commands (#471)
 
@@ -352,7 +330,7 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (14/69 done)
+### 1 Defects (14/70 done)
 - [ ] YAAT-410 Start-node hold aims the centre, not the nose; ILS/approach holds; firm taxi stop rate
 - [ ] YAAT-435 Let a re-route's stop lie behind the aircraft by under 3 ft on segment 0
 - [ ] YAAT-1669 Refuse a bare CTO at a runway-crossing hold short instead of departing the crossing runway
@@ -407,6 +385,7 @@
 - [ ] YAAT-2123 Release a HOLD with RES given while holding short at a runway crossing
 - [ ] YAAT-2201 Judge a rollout TAXI's taxiway hold short at arming when the exit completes
 - [ ] YAAT-2202 Judge a taxiway hold short re-armed when a ground FOLLOW resumes its route
+- [ ] YAAT-3336 Runway occupancy places a held aircraft half a length too near the runway; share the route-stop walk with the go-around
 
 ### 2 Refinements and rulings (4/21 done)
 - [ ] YAAT-697 Amend the readback when an unable hold short becomes makeable again
@@ -1719,7 +1698,7 @@
 
 ## Test infrastructure and CI
 
-### 1 Defects (34/49 done)
+### 1 Defects (35/49 done)
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
 - [ ] YAAT-1277 Find the test-host crash (signal 11) in Yaat.Sim.Tests on the Mac builder
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
@@ -1822,7 +1801,7 @@
 
 ## Docs, agent tooling and repo hygiene
 
-### 1 Defects (7/19 done)
+### 1 Defects (7/20 done)
 - [ ] YAAT-515 Stop the commit hook's style pass marking [ObservableProperty] fields readonly
 - [ ] YAAT-589 Make four GuideCapture scenes deterministic (terminal order, nav status, radar jitter)
 - [ ] YAAT-1550 Make GuideCapture's load-weather and connected-empty scenes wait for their shown state before capturing
@@ -1835,6 +1814,7 @@
 - [ ] YAAT-1211 Close the cron-versus-webhook races in the Discord thread rename
 - [ ] YAAT-2231 Halt prepare-release on a red or running CI run in either repo at the released commits
 - [ ] YAAT-2783 prepare-release: take a hotfix's PREV_TAG from the latest release, not the latest tag merged into main
+- [ ] YAAT-3337 Client driver: the MCP hover tool fails with an empty error where batch_drive's hover works
 
 ### 2 Refinements and rulings (0/4 done)
 - [ ] YAAT-1645 Brief rule: find and prove a red-first test's staging before dispatch
@@ -2009,6 +1989,10 @@
 - [ ] YAAT-3171 Skip a null parkingAreas element in a sidecar instead of throwing in the loader
 - [ ] YAAT-3246 Ground View: reuse the cached tower-cab image and request it by FAA id
 - [ ] YAAT-3281 Overlapping scenario loads can swap the pending scenario source and API id
+- [ ] YAAT-3341 Fillet arm walks double back at LAX (E at 205, L at 292), so along-arm distances overshoot
+- [ ] YAAT-3342 An ARWY trigger after time 0 is silently dropped: the room's active runways never change
+- [ ] YAAT-3343 Live traffic: a phase-less aircraft rolling out after landing is judged as a departing or rejecting aircraft
+- [ ] YAAT-3344 Auto go-around: a LAHSO lander braking to its hold-short point is watched to 15 s though it will stop
 
 ## Design files
 
@@ -2044,7 +2028,5 @@
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-1651, YAAT-2038, YAAT-2039, YAAT-2040, YAAT-3285, YAAT-3286
 - [yaat-1201-videomap-snap/aviation-standoff.md](yaat-1201-videomap-snap/aviation-standoff.md) — YAAT-1208
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope (feat/yaat-scope)
-- [yaatedit/README.md](yaatedit/README.md) — YAAT-1989, YAAT-2520, YAAT-3086, YAATEdit in YAAT
+- [yaatedit/README.md](yaatedit/README.md) — YAAT-1989, YAAT-3086, YAATEdit in YAAT
 - [yaatedit/airport-editor-detail.md](yaatedit/airport-editor-detail.md) — YAAT-3275
-- [yaatedit/scenario-sidecar-window-invariants.md](yaatedit/scenario-sidecar-window-invariants.md) — YAAT-3220, YAAT-3292
-- [yaatedit/scenario-sidecar-window-map.md](yaatedit/scenario-sidecar-window-map.md) — YAAT-3220
