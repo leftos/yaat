@@ -228,9 +228,26 @@ public sealed class StarsDcbBar : UserControl
         if (!emptySlot && (entry.Kind != DcbTileKind.Disabled))
         {
             WireEntry(tile, entry);
+            ToolTip.SetTip(tile, TipOf(entry));
         }
 
         return tile;
+    }
+
+    /// <summary>
+    /// The tooltip of <paramref name="entry"/>'s tile (<see cref="ScopeButtonTips"/>): the Main page's YAAT tile's, a YAAT
+    /// page tile's, HIDE's and SHOW's; null for a standard STARS tile, DONE included.
+    /// </summary>
+    private string? TipOf(StarsDcbEntry entry)
+    {
+        if ((entry.Opens == StarsDcbPage.Yaat) && (_page == StarsDcbPage.Main))
+        {
+            return ScopeButtonTips.YaatOpener;
+        }
+
+        bool yaatOwn = StarsSubmenus.IsYaatPage(_page) || (entry.Button is ScopeButtonId.BarHide or ScopeButtonId.BarShow);
+        ScopeButtonId? id = entry.Button ?? ((entry.Opens is { } page) ? StarsSubmenus.MenuOf(page) : null);
+        return (yaatOwn && (id is { } shown)) ? ScopeButtonTips.Of(shown) : null;
     }
 
     private void WireEntry(DcbTile tile, StarsDcbEntry entry)

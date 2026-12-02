@@ -219,13 +219,13 @@ public static class StarsSubmenus
     ];
 
     /// <summary>The PROFILE page: STARS, ERAM and MIXED, each switching the Scope's profile.</summary>
-    public static IReadOnlyList<StarsDcbEntry> YaatProfile { get; } = YaatMenu(StarsDcbPage.YaatProfile, ScopeButtonId.Profile, []);
+    public static IReadOnlyList<StarsDcbEntry> YaatProfile { get; } = YaatMenu(StarsDcbPage.YaatProfile, []);
 
     /// <summary>The DATABLOCK page: DEFAULT and EUROSCOPE, each switching the room's datablock setting.</summary>
-    public static IReadOnlyList<StarsDcbEntry> YaatDatablock { get; } = YaatMenu(StarsDcbPage.YaatDatablock, ScopeButtonId.Datablock, []);
+    public static IReadOnlyList<StarsDcbEntry> YaatDatablock { get; } = YaatMenu(StarsDcbPage.YaatDatablock, []);
 
     /// <summary>The TOOLS page: J-RING, CONE, DRI 5, DRI 3 and the SIZE spinner.</summary>
-    public static IReadOnlyList<StarsDcbEntry> YaatTools { get; } = YaatMenu(StarsDcbPage.YaatTools, ScopeButtonId.Tools, []);
+    public static IReadOnlyList<StarsDcbEntry> YaatTools { get; } = YaatMenu(StarsDcbPage.YaatTools, []);
 
     /// <summary>
     /// The DISPLAY page: FIX, WX, LOCK and DCNF, then the RR tray's SHOW as RR SHOW; OFF CNTR is on the Main page, as are the
@@ -234,7 +234,6 @@ public static class StarsSubmenus
     public static IReadOnlyList<StarsDcbEntry> YaatDisplay { get; } =
         YaatMenu(
             StarsDcbPage.YaatDisplay,
-            ScopeButtonId.Display,
             [new("RR\nSHOW", DcbTileShape.Half, DcbTileKind.Toggle, ScopeButtonId.RrShow, NoMap)],
             ScopeButtonId.DisplayOffCntr
         );
@@ -247,7 +246,6 @@ public static class StarsSubmenus
     public static IReadOnlyList<StarsDcbEntry> YaatDb { get; } =
         YaatMenu(
             StarsDcbPage.YaatDb,
-            ScopeButtonId.Db,
             [
                 BriteTile("ALERTS", ScopeButtonId.BriteAlerts),
                 BriteTile("LINE 4", ScopeButtonId.BriteLine4),
@@ -261,11 +259,11 @@ public static class StarsSubmenus
         );
 
     /// <summary>The VIEWS page: SSA, LA/CA/MCI, RPO QUEUE and CRR.</summary>
-    public static IReadOnlyList<StarsDcbEntry> YaatViews { get; } = YaatMenu(StarsDcbPage.YaatViews, ScopeButtonId.Views, []);
+    public static IReadOnlyList<StarsDcbEntry> YaatViews { get; } = YaatMenu(StarsDcbPage.YaatViews, []);
 
     /// <summary>The PILOT LENS page: ON, PATH, QUEUE and CHECKIN, then the lens brightness spinner LENS BRITE.</summary>
     public static IReadOnlyList<StarsDcbEntry> YaatLens { get; } =
-        YaatMenu(StarsDcbPage.YaatLens, ScopeButtonId.Lens, [BriteTile("LENS\nBRITE", ScopeButtonId.BriteLens)]);
+        YaatMenu(StarsDcbPage.YaatLens, [BriteTile("LENS\nBRITE", ScopeButtonId.BriteLens)]);
 
     /// <summary>The tiles of <paramref name="page"/>, left to right.</summary>
     public static IReadOnlyList<StarsDcbEntry> EntriesOf(StarsDcbPage page) =>
@@ -315,16 +313,25 @@ public static class StarsSubmenus
             _ => StarsDcbPage.Main,
         };
 
+    /// <summary>Whether <paramref name="page"/> is the YAAT page or a page it opens, whose tiles are YAAT's own.</summary>
+    public static bool IsYaatPage(StarsDcbPage page) => (page == StarsDcbPage.Yaat) || IsYaatMenu(page);
+
+    /// <summary>The classic toolbar menu a page the YAAT page opens shows the tray of, or null for any other page.</summary>
+    public static ScopeButtonId? MenuOf(StarsDcbPage page) =>
+        page switch
+        {
+            StarsDcbPage.YaatProfile => ScopeButtonId.Profile,
+            StarsDcbPage.YaatDatablock => ScopeButtonId.Datablock,
+            StarsDcbPage.YaatTools => ScopeButtonId.Tools,
+            StarsDcbPage.YaatDisplay => ScopeButtonId.Display,
+            StarsDcbPage.YaatDb => ScopeButtonId.Db,
+            StarsDcbPage.YaatViews => ScopeButtonId.Views,
+            StarsDcbPage.YaatLens => ScopeButtonId.Lens,
+            _ => null,
+        };
+
     /// <summary>Whether <paramref name="page"/> is one the YAAT page opens.</summary>
-    private static bool IsYaatMenu(StarsDcbPage page) =>
-        page
-            is StarsDcbPage.YaatProfile
-                or StarsDcbPage.YaatDatablock
-                or StarsDcbPage.YaatTools
-                or StarsDcbPage.YaatDisplay
-                or StarsDcbPage.YaatDb
-                or StarsDcbPage.YaatViews
-                or StarsDcbPage.YaatLens;
+    private static bool IsYaatMenu(StarsDcbPage page) => MenuOf(page) is not null;
 
     /// <summary>The place of the YAAT page tile that opens <paramref name="page"/>, from 0.</summary>
     private static int IndexOfOpener(StarsDcbPage page) => Yaat.ToList().FindIndex(e => e.Opens == page);
@@ -372,19 +379,17 @@ public static class StarsSubmenus
         new(label, DcbTileShape.Full, DcbTileKind.Normal, null, NoMap) { Opens = page };
 
     /// <summary>
-    /// A page the YAAT page opens: the YAAT page's tiles up to its opener dimmed, the classic tray's buttons of
-    /// <paramref name="menu"/> in tray order but <paramref name="dropped"/>, the tiles <paramref name="extras"/> the tray does not
+    /// A page the YAAT page opens: the YAAT page's tiles up to its opener dimmed, the classic tray's buttons of its menu
+    /// (<see cref="MenuOf"/>) in tray order but <paramref name="dropped"/>, the tiles <paramref name="extras"/> the tray does not
     /// hold, then DONE back to the YAAT page.
     /// </summary>
-    private static IReadOnlyList<StarsDcbEntry> YaatMenu(
-        StarsDcbPage page,
-        ScopeButtonId menu,
-        StarsDcbEntry[] extras,
-        params ScopeButtonId[] dropped
-    ) =>
+    private static IReadOnlyList<StarsDcbEntry> YaatMenu(StarsDcbPage page, StarsDcbEntry[] extras, params ScopeButtonId[] dropped) =>
         [
             .. Dimmed(page),
-            .. (ScopeToolbarButtons.Find(menu) ?? throw new InvalidOperationException($"The YAAT page's {menu} menu has no classic toolbar button."))
+            .. (
+                ((MenuOf(page) is { } menu) ? ScopeToolbarButtons.Find(menu) : null)
+                ?? throw new InvalidOperationException($"The YAAT page {page} has no classic toolbar menu.")
+            )
                 .Children.Where(c => !dropped.Contains(c.Id))
                 .Select(TrayTile),
             .. extras,

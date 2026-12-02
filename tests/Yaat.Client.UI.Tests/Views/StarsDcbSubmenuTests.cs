@@ -416,6 +416,94 @@ public class StarsDcbSubmenuTests : IDisposable
         }
     }
 
+    /// <summary>The buttons the STARS DCB, MIXED and ERAM bars share with a real STARS or ERAM, which carry no tooltip.</summary>
+    private static readonly ScopeButtonId[] StandardIds =
+    [
+        ScopeButtonId.Range,
+        ScopeButtonId.Vector,
+        ScopeButtonId.Hist,
+        ScopeButtonId.Maps,
+        ScopeButtonId.MapClear,
+        ScopeButtonId.MapToggle,
+        ScopeButtonId.Brite,
+        ScopeButtonId.BriteMapA,
+        ScopeButtonId.BriteMapB,
+        ScopeButtonId.BriteTargets,
+        ScopeButtonId.BriteFdb,
+        ScopeButtonId.BriteHist,
+        ScopeButtonId.BriteVector,
+        ScopeButtonId.BriteLst,
+        ScopeButtonId.BriteText,
+        ScopeButtonId.Pref,
+        ScopeButtonId.PrefSet,
+        ScopeButtonId.PrefSave,
+        ScopeButtonId.PrefSaveAs,
+        ScopeButtonId.PrefRename,
+        ScopeButtonId.PrefDelete,
+    ];
+
+    /// <summary>The standard buttons, one per theory row.</summary>
+    public static TheoryData<ScopeButtonId> StandardButtonIds => [.. StandardIds];
+
+    [Theory]
+    [MemberData(nameof(StandardButtonIds))]
+    public void StandardButton_HasNoTooltip(ScopeButtonId id) => Assert.Null(ScopeButtonTips.Of(id));
+
+    [Fact]
+    public void EveryYaatButton_HasAOneSentenceTooltip()
+    {
+        foreach (ScopeButtonId id in Enum.GetValues<ScopeButtonId>().Except(StandardIds))
+        {
+            string? text = ScopeButtonTips.Of(id);
+            Assert.False(string.IsNullOrWhiteSpace(text), $"{id} has no tooltip");
+            Assert.DoesNotContain('\n', text);
+            Assert.EndsWith(".", text, StringComparison.Ordinal);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task YaatTiles_CarryTheirTooltips_OthersAndAutoIncluded_AndStandardTilesNone()
+    {
+        (_, _, ScopeHost host, Window window) = await ShowStarsHostAsync(2);
+        try
+        {
+            DcbTile[] tipped = [.. Bar(host).Tiles.Where(t => ToolTip.GetTip(t) is not null)];
+            Assert.Equal(2, tipped.Length);
+            Assert.Equal(ScopeButtonTips.YaatOpener, ToolTip.GetTip(Tile(host, e => e.Opens == StarsDcbPage.Yaat)) as string);
+            Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.BarHide), ToolTip.GetTip(Tile(host, e => e.Button == ScopeButtonId.BarHide)) as string);
+
+            Open(window, host, StarsDcbPage.Yaat);
+
+            Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.Others), ToolTip.GetTip(Labelled(host, "OTHERS")) as string);
+            Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.Auto), ToolTip.GetTip(Labelled(host, "AUTO")) as string);
+            Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.Tools), ToolTip.GetTip(Labelled(host, "TOOLS")) as string);
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task YaatSubmenuDone_CarriesNoTooltip()
+    {
+        (_, _, ScopeHost host, Window window) = await ShowStarsHostAsync(2);
+        try
+        {
+            Open(window, host, StarsDcbPage.Yaat);
+            Press(window, Tile(host, e => e.Opens == StarsDcbPage.YaatTools));
+            Assert.Equal(StarsDcbPage.YaatTools, Bar(host).Page);
+
+            DcbTile done = Bar(host).Tiles[^1];
+            Assert.Equal(StarsDcbPage.Yaat, Bar(host).Entries[^1].Opens);
+            Assert.Null(ToolTip.GetTip(done));
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
     [AvaloniaFact]
     public async Task EveryDisabledTile_InEverySubmenu_PressChangesNothing()
     {

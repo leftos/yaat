@@ -102,6 +102,22 @@ public class ScopeToolbarTests
     internal static Button ButtonOf(Window window, ScopeButtonId id) =>
         window.GetVisualDescendants().OfType<Button>().Single(b => (b.Tag is ScopeButtonId tag) && (tag == id) && b.IsEffectivelyVisible);
 
+    [AvaloniaFact]
+    public async Task MixedBar_YaatButtonsCarryTheirTooltips_AndStandardButtonsNone()
+    {
+        (_, _, ScopeWindow window) = await OpenAsync();
+        try
+        {
+            Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.Auto), ToolTip.GetTip(ButtonOf(window, ScopeButtonId.Auto)) as string);
+            Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.Profile), ToolTip.GetTip(ButtonOf(window, ScopeButtonId.Profile)) as string);
+            Assert.Null(ToolTip.GetTip(ButtonOf(window, ScopeButtonId.Range)));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     /// <summary>The toolbar buttons shown in the tray.</summary>
     private static Button[] TrayButtons(Window window) =>
         [

@@ -798,7 +798,15 @@ public static class EramButtonTypeExtensions
             EramButtonType.HistoryFilter => true,
             >= EramButtonType.Filter1 and <= EramButtonType.Filter40 => true,
             >= EramButtonType.PrefsetSet and <= EramButtonType.PrefsetDelete => true,
-            >= EramButtonType.YaatMenu and <= EramButtonType.YaatDisplayRrCenter => true,
+            _ when type.IsYaat() => true,
             _ => false,
         };
+
+    /// <summary>
+    /// Whether the button is YAAT's own rather than ERAM's: HIDE TOOLBAR, SHOW TOOLBAR and the YAAT menu's buttons, from
+    /// <see cref="EramButtonType.YaatMenu"/> to <see cref="EramButtonType.YaatDisplayRrCenter"/>.
+    /// </summary>
+    /// <param name="type">The button asked about.</param>
+    public static bool IsYaat(this EramButtonType type) =>
+        type is EramButtonType.HideToolbar or EramButtonType.ShowToolbar or (>= EramButtonType.YaatMenu and <= EramButtonType.YaatDisplayRrCenter);
 }

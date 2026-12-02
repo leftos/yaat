@@ -458,6 +458,33 @@ public class EramBarTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task YaatButtons_CarryTheirTooltips_AndEramsOwnButtonsNone()
+    {
+        await using Opened scope = await OpenAsync();
+        EramMasterToolbar toolbar = scope.Toolbar;
+        Assert.Equal(ScopeButtonTips.YaatOpener, ToolTip.GetTip(toolbar.Find(EramButtonType.YaatMenu)!) as string);
+        Assert.Null(ToolTip.GetTip(toolbar.Find(EramButtonType.ViewsMenu)!));
+
+        scope.Click(EramButtonType.YaatMenu);
+
+        Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.Auto), ToolTip.GetTip(toolbar.Find(EramButtonType.YaatAuto)!) as string);
+        Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.Others), ToolTip.GetTip(toolbar.Find(EramButtonType.YaatOthers)!) as string);
+    }
+
+    [Fact]
+    public void EveryYaatEramButton_HasATooltip()
+    {
+        EramButtonType[] yaat = [.. Enum.GetValues<EramButtonType>().Where(t => t.IsYaat())];
+        foreach (EramButtonType type in yaat)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(ScopeButtonTips.Of(type)), $"{type} has no tooltip");
+        }
+
+        Assert.Null(ScopeButtonTips.Of(EramButtonType.ViewsMenu));
+        Assert.Null(ScopeButtonTips.Of(EramButtonType.CrrView));
+    }
+
+    [AvaloniaFact]
     public async Task Yaat_OpensItsMenu_HidingTheOtherButtonsInPlace_AndAgainCloses()
     {
         await using Opened scope = await OpenAsync();

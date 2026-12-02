@@ -4,6 +4,7 @@
 
 ### Added
 
+- YAAT-only buttons on the STARS, MIXED and ERAM toolbars show a tooltip saying what each one does.
 - An IFR aircraft whose route runs out warns you once in the terminal as it turns direct to its destination.
 
 ### Changed
@@ -17,6 +18,7 @@
 
 ### Fixed
 
+- A STARS DCB tile lit by a setting, such as OTHERS or AUTO, no longer goes dark when you hover over it or click it.
 - A dialog opened from a window pinned on top, such as naming a new favorites set in the Favorites Editor, opens above it instead of hidden behind it.
 - STARS TERM CNTL (F4) or DROP on a departure the airport auto-track picked up now sticks, instead of the track being taken back within a second.
 - CAPP and JAPP join the approach at the fix on the aircraft's route instead of flying back to the transition's start, listing each fix once.

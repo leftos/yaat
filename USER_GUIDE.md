@@ -1156,7 +1156,7 @@ RANGE and RR latch on a click: the wheel then steps the range or the ring spacin
 
 **YAAT** opens the YAAT page: **PROFILE** (showing the profile), **DATABLOCK** (showing the datablock setting), **OTHERS**, **AUTO**, **TOOLS**, **TDM** over **MVA**, **DISPLAY**, **DB**, **VIEWS**, **PILOT LENS** and **DONE**. OTHERS is lit while the others level is pinned and AUTO while any zoom-band pin is set. Each menu tile opens a page holding the classic bar's tray of the same name, less what CRC's own tiles already cover, plus a few controls CRC's tiles lack: **RR SHOW** on DISPLAY, the **ALERTS**, **LINE 4** and **DWELL** brightness spinners on DB, and the **LENS BRITE** spinner on PILOT LENS. The BRITE submenu's **LST** tile steps the pinned markers' brightness.
 
-DONE or Esc there returns to the YAAT page; Esc on the YAAT page returns to Main. The PROFILE page offers **STARS**, **ERAM** and **MIXED**, and the DATABLOCK page **DEFAULT** and **EUROSCOPE**. Every YAAT tile acts exactly as the classic button of the same name described below.
+DONE or Esc there returns to the YAAT page; Esc on the YAAT page returns to Main. The PROFILE page offers **STARS**, **ERAM** and **MIXED**, and the DATABLOCK page **DEFAULT** and **EUROSCOPE**. Every YAAT tile acts exactly as the classic button of the same name described below. Hovering any YAAT-only tile, here or on the MIXED bar and the ERAM YAAT menu, shows a tooltip saying what it does.
 
 ![The Radar under the STARS profile with the STARS DCB's YAAT page open](docs/user-guide/img/radar-bar-stars.png)
 

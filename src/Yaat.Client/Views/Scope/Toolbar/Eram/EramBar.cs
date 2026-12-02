@@ -207,6 +207,24 @@ public sealed class EramBar : UserControl
             _ => null,
         };
 
+    /// <summary>
+    /// The classic button an ERAM button stands for: the one it presses (HIDE and SHOW TOOLBAR included), the one whose value
+    /// it shows or steps, or the classic menu a YAAT submenu opens the tray of; null for any other button.
+    /// </summary>
+    internal static ScopeButtonId? ClassicIdOf(EramButtonType type) => PressIdOf(type) ?? ValueIdOf(type) ?? YaatMenuIdOf(type);
+
+    /// <summary>The classic menu whose tray a YAAT submenu opener holds, or null for any other button.</summary>
+    private static ScopeButtonId? YaatMenuIdOf(EramButtonType type) =>
+        type switch
+        {
+            EramButtonType.YaatToolsMenu => ScopeButtonId.Tools,
+            EramButtonType.YaatDisplayMenu => ScopeButtonId.Display,
+            EramButtonType.YaatDbMenu => ScopeButtonId.Db,
+            EramButtonType.YaatViewsMenu => ScopeButtonId.Views,
+            EramButtonType.YaatLensMenu => ScopeButtonId.Lens,
+            _ => null,
+        };
+
     /// <summary>The classic button whose value a button shows on its second line: a spinner's, PROFILE's, DATABLOCK's or OTHERS'.</summary>
     private static ScopeButtonId? ValueIdOf(EramButtonType type) =>
         type switch
