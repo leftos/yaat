@@ -39,6 +39,10 @@ public sealed class ScenarioEditSession
     private ScenarioSidecarOnly _sidecarOnly;
     private ScenarioSidecarOnly _savedSidecarOnly;
 
+    // Set when a save was refused for a sidecar that changed on disk and the user answered Overwrite: the next save writes
+    // both sidecar-only keys as the editor holds them, not only the ones it changed. Cleared by a full save.
+    private bool _overwriteSidecarOnly;
+
     // The scenario sidecar file a save writes; null when sidecar writing is off.
     private readonly string? _sidecarPath;
 
@@ -271,7 +275,7 @@ public sealed class ScenarioEditSession
             return ScenarioSavePreparation.Skip(new ScenarioSaveResult(ScenarioSaveOutcome.Refused, reason));
         }
 
-        ScenarioSidecarOnlyWrite sidecarWrite = _sidecarOnly.WriteFrom(_savedSidecarOnly);
+        ScenarioSidecarOnlyWrite sidecarWrite = _overwriteSidecarOnly ? _sidecarOnly.WriteAll() : _sidecarOnly.WriteFrom(_savedSidecarOnly);
         if (_sidecarOnly.RunwaysRefusal(sidecarWrite) is { } unread)
         {
             return ScenarioSavePreparation.Skip(new ScenarioSaveResult(ScenarioSaveOutcome.Refused, unread));
@@ -328,6 +332,7 @@ public sealed class ScenarioEditSession
         _copyStamp = copyStamp;
         _lastSavedText = ticket.Text;
         _savedSidecarOnly = ticket.SidecarOnly;
+        _overwriteSidecarOnly = false;
     }
 
     /// <summary>
@@ -370,6 +375,7 @@ public sealed class ScenarioEditSession
         if (changes.SidecarChanged)
         {
             _sidecarStamp = changes.SidecarStamp;
+            _overwriteSidecarOnly = true;
         }
     }
 
@@ -546,8 +552,9 @@ public sealed class ScenarioEditSession
     }
 
     // Writes the YAAT-only parts to the sidecar, each of the five scenario keys the merged document lacks removed from it;
-    // the student's lowest position and the active runways keep the file's. Null once written (its stamp on the ticket),
-    // else the refusal.
+    // the student's lowest position and the active runways keep the file's unless the editor changed them, or unless the
+    // save follows an Overwrite of a changed sidecar, which writes them as the editor shows them. Null once written (its
+    // stamp on the ticket), else the refusal.
     private static ScenarioSaveResult? WriteSidecar(ScenarioSaveTicket ticket, ScenarioSidecar parts, string sidecarPath)
     {
         string[] removeKeys = [.. AbsentKeys(parts), .. ticket.SidecarOnlyWrite.RemoveKeys];
@@ -779,6 +786,12 @@ public sealed record ScenarioSaveResult(ScenarioSaveOutcome Outcome, string? Rea
     /// </summary>
     public ScenarioChangedOnDisk? Changes { get; init; }
 
+    /// <summary>
+    /// Gets a value indicating whether this save already wrote the sidecar before the copy's write found the copy changed on
+    /// disk, so the part of the save that is on disk is the sidecar.
+    /// </summary>
+    public bool SidecarWritten { get; init; }
+
     // The refusal of a file changed on disk, saying whether the sidecar was written before the copy's check found it.
     internal static ScenarioSaveResult Changed(ScenarioSaveFile file, string path, ScenarioChangedOnDisk changes, bool sidecarWritten) =>
         new(
@@ -791,6 +804,7 @@ public sealed record ScenarioSaveResult(ScenarioSaveOutcome Outcome, string? Rea
             ChangedFile = file,
             ChangedPath = path,
             Changes = changes,
+            SidecarWritten = sidecarWritten,
         };
 }
 
@@ -809,10 +823,13 @@ public sealed record ScenarioChangedOnDisk(bool CopyChanged, string CopyStamp, b
 /// The scenario sidecar's two keys the merged document has no place for: the active runways the scenario's room starts
 /// with (runway tokens by airport, an empty list for <c>NONE</c>) and the student's lowest position. A session holds it
 /// beside its document (<see cref="ScenarioEditSession.SidecarOnly"/>), read from the sidecar at open and written back by
-/// a save that changed it. Immutable; the empty value holds neither key.
+/// a save that changed it, or by the save after an Overwrite of a changed sidecar. Immutable; the empty value holds neither
+/// key.
 /// </summary>
 public sealed class ScenarioSidecarOnly
 {
+    private static readonly ILogger Log = SimLog.CreateLogger<ScenarioSidecarOnly>();
+
     private const string ActiveRunwaysKey = "activeRunways";
     private const string StudentLowestPositionKey = "studentLowestPosition";
 
@@ -864,8 +881,9 @@ public sealed class ScenarioSidecarOnly
     public bool IsEmpty => (_runways.Count == 0) && (StudentLowestPosition is null);
 
     /// <summary>
-    /// The value with one airport's runways set (an empty list for <c>NONE</c>) or, for null, removed. An airport already
-    /// listed keeps its place; a new one goes last.
+    /// The value with one airport's runways set (an empty list for <c>NONE</c>) or, for null, removed. Every airport already
+    /// listed is keyed as it is normalized now, so a key opened before the navigation database loaded is written as it is
+    /// now. An airport already listed keeps its place; a new one goes last.
     /// </summary>
     /// <param name="airportId">The airport, normalized as the sidecar keys it.</param>
     /// <param name="tokens">The runway tokens, each as <see cref="Simulation.ActiveRunway.ToToken"/> gives it; null removes the airport.</param>
@@ -880,25 +898,35 @@ public sealed class ScenarioSidecarOnly
             ScenarioSidecar.RequireCanonical(new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { [airport] = tokens });
         }
 
-        var runways = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-        foreach ((string key, IReadOnlyList<string> list) in _runways)
+        Dictionary<string, IReadOnlyList<string>> runways = NormalizedRunways();
+        if (tokens is null)
         {
-            if (key != airport)
-            {
-                runways[key] = list;
-            }
-            else if (tokens is not null)
-            {
-                runways[key] = tokens;
-            }
+            _ = runways.Remove(airport);
         }
-
-        if (tokens is not null)
+        else
         {
-            runways.TryAdd(airport, tokens);
+            runways[airport] = tokens;
         }
 
         return new ScenarioSidecarOnly(runways, StudentLowestPosition, false, _unreadRunwayAirports);
+    }
+
+    // The active runways with every airport keyed as it is normalized now; the first spelling of an airport wins and a later
+    // one is dropped with a warning naming it.
+    private Dictionary<string, IReadOnlyList<string>> NormalizedRunways()
+    {
+        var runways = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach ((string airport, IReadOnlyList<string> tokens) in _runways)
+        {
+            if (runways.TryAdd(NavigationDatabase.NormalizeAirport(airport), tokens))
+            {
+                continue;
+            }
+
+            Log.LogWarning("Active runways: {Airport} names an airport another key already names; its runways are dropped", airport);
+        }
+
+        return runways;
     }
 
     /// <summary>The value with the student's lowest position set, or for null removed.</summary>
@@ -943,8 +971,29 @@ public sealed class ScenarioSidecarOnly
             remove.Add(StudentLowestPositionKey);
         }
 
-        IReadOnlyDictionary<string, IReadOnlyList<string>>? runways = (runwaysChanged && HasActiveRunways) ? _runways : null;
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? runways = (runwaysChanged && HasActiveRunways) ? NormalizedRunways() : null;
         return new ScenarioSidecarOnlyWrite(runways, lowestChanged ? StudentLowestPosition : null, remove);
+    }
+
+    // What a save writes after an Overwrite of a sidecar that changed on disk: both keys as this value holds them, a key
+    // this value lacks removed, so the file ends up holding what the editor shows. A sidecar naming an airport whose runways
+    // could not be read keeps its runways: writing them would drop that airport.
+    internal ScenarioSidecarOnlyWrite WriteAll()
+    {
+        bool keepsFileRunways = _unreadRunwayAirports.Count > 0;
+        var remove = new List<string>();
+        if (!HasActiveRunways && !keepsFileRunways)
+        {
+            remove.Add(ActiveRunwaysKey);
+        }
+
+        if (StudentLowestPosition is null)
+        {
+            remove.Add(StudentLowestPositionKey);
+        }
+
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? runways = (HasActiveRunways && !keepsFileRunways) ? NormalizedRunways() : null;
+        return new ScenarioSidecarOnlyWrite(runways, StudentLowestPosition, remove);
     }
 
     // Why a save that changes the active runways is refused: the sidecar names airports whose lists could not be read, and

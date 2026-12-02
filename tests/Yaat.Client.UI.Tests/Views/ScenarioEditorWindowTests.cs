@@ -2702,6 +2702,24 @@ public class ScenarioEditorWindowTests
         Assert.True(cancel.IsCancel);
     }
 
+    // A save that already wrote the sidecar says so in the first line, and that Reload keeps what the sidecar holds.
+    [Fact]
+    public void ChangedOnDiskBox_AfterAPartialSave_SaysTheSidecarWasSaved()
+    {
+        MsBox.Avalonia.Dto.MessageBoxCustomParams box = ScenarioBrowserPrompts.ChangedOnDiskParams(
+            "Lima",
+            ChangedOnDiskFiles.ScenarioFile | ChangedOnDiskFiles.SidecarSaved
+        );
+
+        Assert.Equal(
+            "The scenario file for \"Lima\" changed on disk since it was opened. "
+                + "Your YAAT-only settings were already saved to the sidecar."
+                + "\n\nOverwrite replaces the change on disk with your edits. Reload from disk drops your edits to the scenario file, "
+                + "keeps what was already saved to the sidecar, and opens the files as they are now.",
+            box.ContentMessage
+        );
+    }
+
     private sealed class StubAccess(string[] artccs) : IArtccAccessSource
     {
         public Task<IReadOnlyList<string>> GetEditableArtccsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(artccs);

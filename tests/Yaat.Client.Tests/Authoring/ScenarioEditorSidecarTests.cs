@@ -849,4 +849,25 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
         Assert.True(chip.IsCompatible);
         Assert.Equal("ATCTrainer-compatible", chip.ChipText);
     }
+
+    [Theory]
+    [InlineData(true, false, false, ChangedOnDiskFiles.ScenarioFile)]
+    [InlineData(false, true, false, ChangedOnDiskFiles.Sidecar)]
+    [InlineData(true, true, false, ChangedOnDiskFiles.ScenarioFile | ChangedOnDiskFiles.Sidecar)]
+    [InlineData(true, false, true, ChangedOnDiskFiles.ScenarioFile | ChangedOnDiskFiles.SidecarSaved)]
+    public void ChangedFiles_SaysWhichFilesChanged_AndWhetherTheSidecarWasSaved(
+        bool copyChanged,
+        bool sidecarChanged,
+        bool sidecarWritten,
+        ChangedOnDiskFiles expected
+    )
+    {
+        var refused = new ScenarioSaveResult(ScenarioSaveOutcome.ChangedOnDisk, "refused")
+        {
+            Changes = new ScenarioChangedOnDisk(copyChanged, "copy-stamp", sidecarChanged, "sidecar-stamp"),
+            SidecarWritten = sidecarWritten,
+        };
+
+        Assert.Equal(expected, ScenarioEditorViewModel.ChangedFiles(refused));
+    }
 }

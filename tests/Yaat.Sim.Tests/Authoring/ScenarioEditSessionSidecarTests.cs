@@ -500,6 +500,43 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
     }
 
     [Fact]
+    public void Save_UnmatchedGeneratorIdTheDocumentNowHas_IsNotWrittenBack()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar("""{"aircraftGeneratorsEnabled": {"ghost-gen": true}}""");
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
+        _ = session.Edit(
+            "Add ghost-gen",
+            s => s.AircraftGenerators.Add(new Yaat.Sim.Scenarios.ScenarioGeneratorConfig { Id = "ghost-gen", Runway = "28R" })
+        );
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        JsonObject? enabled = Parse(File.ReadAllText(SidecarPath))["aircraftGeneratorsEnabled"]?.AsObject();
+        Assert.False(enabled?.ContainsKey("ghost-gen") ?? false);
+    }
+
+    [Fact]
+    public void Overwrite_OfAChangedSidecar_WritesTheSidecarOnlyValuesTheEditorShows()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar(RoomOnly);
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+        File.WriteAllText(SidecarPath, RoomOnly.Replace("TWR", "GND", StringComparison.Ordinal).Replace("28R", "28L", StringComparison.Ordinal));
+
+        ScenarioSaveResult refused = session.Save();
+        Assert.Equal(ScenarioSaveOutcome.ChangedOnDisk, refused.Outcome);
+        session.AdoptChanges(refused.Changes!);
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        JsonObject sidecar = Parse(File.ReadAllText(SidecarPath));
+        Assert.Equal("TWR", sidecar["studentLowestPosition"]!.GetValue<string>());
+        Assert.Equal(["28R"], sidecar["activeRunways"]!["OAK"]!.AsArray().Select(token => token!.GetValue<string>()));
+    }
+
+    [Fact]
     public void Save_CopyChangedAfterTheChecks_RefusesWithTheStampNow_AndAdoptingWrites()
     {
         LocalScenarioStore store = NewStore(Plain);
@@ -514,6 +551,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
         Assert.Equal(ScenarioSaveOutcome.ChangedOnDisk, refused.Outcome);
         Assert.Equal(ScenarioSaveFile.WorkingCopy, refused.ChangedFile);
         Assert.Equal($"Nothing was saved: the file changed on disk since it was opened ({copyPath}).", refused.Reason);
+        Assert.False(refused.SidecarWritten);
         Assert.True(refused.Changes?.CopyChanged);
         Assert.Equal(ScenarioFileStamp.Of(outside), refused.Changes?.CopyStamp);
         Assert.False(refused.Changes?.SidecarChanged);
@@ -542,6 +580,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
         Assert.Equal(ScenarioSaveOutcome.ChangedOnDisk, refused.Outcome);
         Assert.Equal(ScenarioSaveFile.WorkingCopy, refused.ChangedFile);
         Assert.Equal($"The sidecar was saved, the scenario file was not: it changed on disk since it was opened ({copyPath}).", refused.Reason);
+        Assert.True(refused.SidecarWritten);
         Assert.True(refused.Changes?.CopyChanged);
         Assert.Equal(ScenarioFileStamp.Of(outside), refused.Changes?.CopyStamp);
         Assert.False(refused.Changes?.SidecarChanged);
@@ -752,5 +791,142 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
         _ = session.Edit("Rename", s => s.Name = "Renamed");
         Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
         Assert.Contains("\"activeRunways\": {}", File.ReadAllText(SidecarPath), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RunwaysEdit_AfterNavdataLoads_OfAKeyOpenedBeforeIt_SavesOneEntry()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar("""{"activeRunways": {"PHNL": ["8L"]}}""");
+        ScenarioEditSession session;
+        using (NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting()))
+        {
+            session = ScenarioEditSession.Open(store, Zoa, Id);
+            Assert.Equal(["PHNL"], session.SidecarOnly.ActiveRunwayTokens.Keys);
+        }
+
+        Yaat.Sim.Testing.TestVnasData.EnsureInitialized();
+        string airport = NavigationDatabase.NormalizeAirport("PHNL");
+        _ = session.EditSidecarOnly("Edit active runways", session.SidecarOnly.WithRunways(airport, ["04R"]));
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        JsonObject runways = Parse(File.ReadAllText(SidecarPath))["activeRunways"]!.AsObject();
+        Assert.Equal([airport], runways.Select(entry => entry.Key));
+        Assert.Equal(["04R"], runways[airport]!.AsArray().Select(token => token!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void Overwrite_OfAChangedSidecar_WritesARunwayKeyOpenedBeforeNavdataLoads()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar("""{"activeRunways": {"PHNL": ["08L"]}}""");
+        ScenarioEditSession session;
+        using (NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting()))
+        {
+            session = ScenarioEditSession.Open(store, Zoa, Id);
+        }
+
+        Yaat.Sim.Testing.TestVnasData.EnsureInitialized();
+        string airport = NavigationDatabase.NormalizeAirport("PHNL");
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+        File.WriteAllText(SidecarPath, """{"activeRunways": {"PHNL": ["08L"]}, "studentLowestPosition": "GND"}""");
+
+        ScenarioSaveResult refused = session.Save();
+        Assert.Equal(ScenarioSaveOutcome.ChangedOnDisk, refused.Outcome);
+        session.AdoptChanges(refused.Changes!);
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        JsonObject runways = Parse(File.ReadAllText(SidecarPath))["activeRunways"]!.AsObject();
+        Assert.Equal([airport], runways.Select(entry => entry.Key));
+        Assert.Equal(["08L"], runways[airport]!.AsArray().Select(token => token!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void UndoAfterASave_OfARunwayKeyOpenedBeforeNavdataLoads_WritesOneEntry()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar("""{"activeRunways": {"PHNL": ["08L"]}}""");
+        ScenarioEditSession session;
+        using (NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting()))
+        {
+            session = ScenarioEditSession.Open(store, Zoa, Id);
+        }
+
+        Yaat.Sim.Testing.TestVnasData.EnsureInitialized();
+        string airport = NavigationDatabase.NormalizeAirport("PHNL");
+        _ = session.EditSidecarOnly("Edit active runways", session.SidecarOnly.WithRunways(airport, ["04R"]));
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+        Assert.True(session.Undo());
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        JsonObject runways = Parse(File.ReadAllText(SidecarPath))["activeRunways"]!.AsObject();
+        Assert.Equal([airport], runways.Select(entry => entry.Key));
+        Assert.Equal(["08L"], runways[airport]!.AsArray().Select(token => token!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void Overwrite_OfAChangedSidecar_WithAnUnreadRunwayAirport_KeepsTheFilesRunways()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar("""{"activeRunways": {"OAK": ["28R"], "SFO": ["28 L"]}, "studentLowestPosition": "TWR"}""");
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
+        Assert.Equal(["SFO"], session.SidecarOnly.UnreadRunwayAirports);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+        File.WriteAllText(SidecarPath, """{"activeRunways": {"OAK": ["28L"], "SFO": ["28 L"]}, "studentLowestPosition": "GND"}""");
+
+        ScenarioSaveResult refused = session.Save();
+        Assert.Equal(ScenarioSaveOutcome.ChangedOnDisk, refused.Outcome);
+        session.AdoptChanges(refused.Changes!);
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        JsonObject sidecar = Parse(File.ReadAllText(SidecarPath));
+        JsonObject runways = sidecar["activeRunways"]!.AsObject();
+        Assert.Equal(["28L"], runways["OAK"]!.AsArray().Select(token => token!.GetValue<string>()));
+        Assert.Equal(["28 L"], runways["SFO"]!.AsArray().Select(token => token!.GetValue<string>()));
+        Assert.Equal("TWR", sidecar["studentLowestPosition"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Overwrite_OfAChangedSidecar_RemovesTheLowestPositionTheEditorLacks()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar("""{"activeRunways": {"OAK": ["28R"]}}""");
+        var session = ScenarioEditSession.Open(store, Zoa, Id);
+        _ = session.Edit("Rename", s => s.Name = "Renamed");
+        File.WriteAllText(SidecarPath, """{"activeRunways": {"OAK": ["28R"]}, "studentLowestPosition": "GND"}""");
+
+        ScenarioSaveResult refused = session.Save();
+        Assert.Equal(ScenarioSaveOutcome.ChangedOnDisk, refused.Outcome);
+        session.AdoptChanges(refused.Changes!);
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        Assert.Null(Parse(File.ReadAllText(SidecarPath))["studentLowestPosition"]);
+    }
+
+    [Fact]
+    public void RunwaysEdit_OfAKeyWithTwoSpellings_KeepsTheFirstsList()
+    {
+        LocalScenarioStore store = NewStore(Plain);
+        WriteSidecar("""{"activeRunways": {"PHNL": ["08L"], "HNL": ["04R"]}}""");
+        ScenarioEditSession session;
+        using (NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting()))
+        {
+            session = ScenarioEditSession.Open(store, Zoa, Id);
+        }
+
+        Yaat.Sim.Testing.TestVnasData.EnsureInitialized();
+        _ = session.EditSidecarOnly("Edit active runways", session.SidecarOnly.WithRunways("OAK", ["28R"]));
+
+        Assert.Equal(ScenarioSaveOutcome.Saved, session.Save().Outcome);
+
+        JsonObject runways = Parse(File.ReadAllText(SidecarPath))["activeRunways"]!.AsObject();
+        Assert.False(runways.ContainsKey("PHNL"));
+        Assert.Equal(["08L"], runways[NavigationDatabase.NormalizeAirport("PHNL")]!.AsArray().Select(t => t!.GetValue<string>()));
+        Assert.Equal(["28R"], runways["OAK"]!.AsArray().Select(token => token!.GetValue<string>()));
     }
 }

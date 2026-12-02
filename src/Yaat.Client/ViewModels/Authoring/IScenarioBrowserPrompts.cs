@@ -162,6 +162,9 @@ public enum ChangedOnDiskFiles
 
     /// <summary>The scenario sidecar kept beside the working copy.</summary>
     Sidecar = 2,
+
+    /// <summary>The save already wrote the sidecar, so only the scenario file's change on disk is still in question.</summary>
+    SidecarSaved = 4,
 }
 
 /// <summary>The answer to <see cref="IScenarioBrowserPrompts.AskUnexportedChangesAsync"/>.</summary>

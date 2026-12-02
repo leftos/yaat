@@ -37,6 +37,10 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
     private const string ChangedOnDiskTitle = "Changed on disk";
     private const string ChangedOnDiskAdvice =
         "Overwrite replaces the change on disk with your edits. Reload from disk drops your edits and opens the files as they are now.";
+    private const string ChangedOnDiskAdviceAfterAPartialSave =
+        "Overwrite replaces the change on disk with your edits. Reload from disk drops your edits to the scenario file, "
+        + "keeps what was already saved to the sidecar, and opens the files as they are now.";
+    private const string SidecarSavedSentence = " Your YAAT-only settings were already saved to the sidecar.";
     private const string ExportAllButton = "Export all";
     private const string SaveAndExportAllButton = "Save and export all";
     private const string UnexportedMessage = "These scenarios have changes you have not exported:";
@@ -270,16 +274,23 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
         return (row.OriginId is null) ? question + "." : question + "; its server link and merge base are deleted.";
     }
 
-    // The first line names the files that changed; the second what each answer does.
+    // The first line names the files that changed, a save that already wrote the sidecar saying so; the second what each
+    // answer does.
     private static string ChangedOnDiskQuestion(string scenarioName, ChangedOnDiskFiles files)
     {
-        string changed = files switch
+        bool sidecarSaved = (files & ChangedOnDiskFiles.SidecarSaved) != 0;
+        string changed = (files & ~ChangedOnDiskFiles.SidecarSaved) switch
         {
             ChangedOnDiskFiles.ScenarioFile => $"The scenario file for \"{scenarioName}\" changed on disk since it was opened.",
             ChangedOnDiskFiles.Sidecar => $"The scenario sidecar for \"{scenarioName}\" changed on disk since it was opened.",
             _ => $"The scenario file and its sidecar for \"{scenarioName}\" changed on disk since they were opened.",
         };
-        return changed + "\n\n" + ChangedOnDiskAdvice;
+        if (sidecarSaved)
+        {
+            changed += SidecarSavedSentence;
+        }
+
+        return changed + "\n\n" + (sidecarSaved ? ChangedOnDiskAdviceAfterAPartialSave : ChangedOnDiskAdvice);
     }
 
     // The changed-on-disk box's title, text and buttons: Overwrite, Reload from disk, then Cancel, the default and the Esc

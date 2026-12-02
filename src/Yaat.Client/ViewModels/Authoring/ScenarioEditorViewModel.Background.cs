@@ -439,7 +439,7 @@ public sealed partial class ScenarioEditorViewModel
     {
         try
         {
-            return await _services.Prompts.AskChangedOnDiskAsync(DisplayName(session), ChangedFiles(refused.Changes));
+            return await _services.Prompts.AskChangedOnDiskAsync(DisplayName(session), ChangedFiles(refused));
         }
         catch (Exception ex)
         {
@@ -448,10 +448,11 @@ public sealed partial class ScenarioEditorViewModel
         }
     }
 
-    // Which files the refusal found changed, for the question's text.
-    private static ChangedOnDiskFiles ChangedFiles(ScenarioChangedOnDisk? changes) =>
-        (changes is { CopyChanged: true } ? ChangedOnDiskFiles.ScenarioFile : ChangedOnDiskFiles.None)
-        | (changes is { SidecarChanged: true } ? ChangedOnDiskFiles.Sidecar : ChangedOnDiskFiles.None);
+    // Which files the refusal found changed, and whether its sidecar write already landed, for the question's text.
+    internal static ChangedOnDiskFiles ChangedFiles(ScenarioSaveResult refused) =>
+        (refused.Changes is { CopyChanged: true } ? ChangedOnDiskFiles.ScenarioFile : ChangedOnDiskFiles.None)
+        | (refused.Changes is { SidecarChanged: true } ? ChangedOnDiskFiles.Sidecar : ChangedOnDiskFiles.None)
+        | (refused.SidecarWritten ? ChangedOnDiskFiles.SidecarSaved : ChangedOnDiskFiles.None);
 
     // On the UI thread once the write ended. A session no longer open gets nothing applied. An import that replaced the
     // file while it was written keeps the session dirty with the replaced warning, so its next Save asks first.
