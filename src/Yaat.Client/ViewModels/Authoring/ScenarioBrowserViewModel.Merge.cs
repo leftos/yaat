@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.Input;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
 
 namespace Yaat.Client.ViewModels.Authoring;
 
@@ -73,13 +74,14 @@ public sealed partial class ScenarioBrowserViewModel
             "the server version this copy started from",
             MergeTwoWayNote
         );
+        string mineStamp = ScenarioFileStamp.Of(texts.Mine);
         return new ScenarioMergeRequest(
             artcc,
             row.Id,
             _services.Store.GetScenarioSidecarPath(artcc, row.Id),
             texts,
             captions,
-            merged => WriteServerMergeAsync(artcc, row.Id, texts.Theirs, merged)
+            merged => WriteServerMergeAsync(artcc, row.Id, texts.Theirs, merged, mineStamp)
         )
         {
             FreshCopy = () => FreshCopyBesideAsync(artcc, mirrorId),
@@ -88,17 +90,19 @@ public sealed partial class ScenarioBrowserViewModel
 
     // Writes the merge onto the server version; then the rows are re-read and an editor with the copy open reloads it. A
     // copy the store refuses (one with no server origin) throws to the merge window, which shows the failure and stays
-    // open; nothing is written.
-    private async Task WriteServerMergeAsync(string artcc, string id, string theirs, string merged)
+    // open; nothing is written. So does mine no longer having the stamp it had when the window read it, as the typed
+    // refusal the window shows.
+    private async Task WriteServerMergeAsync(string artcc, string id, string theirs, string merged, string mineStamp)
     {
         LocalScenarioStore store = _services.Store;
-        string version = LocalScenarioStore.ComputeVersion(theirs);
         await ReplacingAsync(
                 artcc,
                 id,
                 async () =>
                 {
-                    await Task.Run(() => store.ApplyMerge(artcc, id, merged, theirs, version)).ConfigureAwait(false);
+                    WorkingCopySaveResult saved = await Task.Run(() => store.TryApplyMerge(artcc, id, merged, theirs, mineStamp))
+                        .ConfigureAwait(false);
+                    RefuseChangedMine(saved);
                     await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, id, FollowEditor: false), null).ConfigureAwait(false);
                     await OnUiAsync(() => WorkingCopyReplaced?.Invoke(this, new ScenarioWorkingCopyReplacedEventArgs(artcc, id)))
                         .ConfigureAwait(false);
@@ -229,6 +233,7 @@ public sealed partial class ScenarioBrowserViewModel
             pick.SharesOrigin ? MergeTwoWayNote : CompareTwoWayNote
         );
         string id = pick.Mine.Id;
+        string mineStamp = ScenarioFileStamp.Of(texts.Mine);
         return new ScenarioMergeRequest(
             artcc,
             id,
@@ -237,8 +242,8 @@ public sealed partial class ScenarioBrowserViewModel
             captions,
             merged =>
                 pick.SharesOrigin
-                    ? WriteServerMergeAsync(artcc, id, texts.Theirs, WithStoredId(merged, id))
-                    : WriteCompareMergeAsync(artcc, id, merged)
+                    ? WriteServerMergeAsync(artcc, id, texts.Theirs, WithStoredId(merged, id), mineStamp)
+                    : WriteCompareMergeAsync(artcc, id, merged, mineStamp)
         )
         {
             FreshCopy = pick.SharesOrigin ? () => FreshCopyBesideAsync(artcc, pick.Theirs.Id) : null,
@@ -246,8 +251,9 @@ public sealed partial class ScenarioBrowserViewModel
     }
 
     // Apply: the merged text onto mine under its stored id (written into the JSON, as an import's Compare does); then the
-    // rows are re-read with mine selected and an editor with it open reloads it. A failed write throws to the merge window.
-    private async Task WriteCompareMergeAsync(string artcc, string id, string merged)
+    // rows are re-read with mine selected and an editor with it open reloads it. A failed write throws to the merge window,
+    // as does mine no longer having the stamp it had when the window read it (the typed refusal); nothing is written.
+    private async Task WriteCompareMergeAsync(string artcc, string id, string merged, string mineStamp)
     {
         string text = ScenarioNullNormalizer.Repair(WithStoredId(merged, id), out _);
         LocalScenarioStore store = _services.Store;
@@ -256,13 +262,25 @@ public sealed partial class ScenarioBrowserViewModel
                 id,
                 async () =>
                 {
-                    await Task.Run(() => store.SaveWorkingCopy(artcc, id, text)).ConfigureAwait(false);
+                    WorkingCopySaveResult saved = await Task.Run(() => store.TrySaveWorkingCopy(artcc, id, text, mineStamp, forceBackup: false))
+                        .ConfigureAwait(false);
+                    RefuseChangedMine(saved);
                     await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, id, FollowEditor: false), null).ConfigureAwait(false);
                     await OnUiAsync(() => WorkingCopyReplaced?.Invoke(this, new ScenarioWorkingCopyReplacedEventArgs(artcc, id)))
                         .ConfigureAwait(false);
                 }
             )
             .ConfigureAwait(false);
+    }
+
+    // A merge's write the store refused because mine changed on disk since the window read it: the typed refusal the merge
+    // window shows. Nothing for a write that was made.
+    private static void RefuseChangedMine(WorkingCopySaveResult saved)
+    {
+        if (saved.Status == WorkingCopySaveStatus.ChangedOnDisk)
+        {
+            throw new ScenarioMineChangedException(ScenarioMergeViewModel.MineChangedOnDiskError);
+        }
     }
 
     // Fresh copy beside: a local-only copy of the server version under a fresh id, with the scenario sidecar YAAT ships for

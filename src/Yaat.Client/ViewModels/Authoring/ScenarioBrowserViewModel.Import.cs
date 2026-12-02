@@ -41,6 +41,13 @@ public sealed partial class ScenarioBrowserViewModel
     /// </summary>
     public Action<string, string> ReplaceEnded { get; set; } = (_, _) => { };
 
+    /// <summary>
+    /// Raised on the UI thread, before <see cref="ReplaceEnded"/>, when a merge's write over a working copy was refused
+    /// because the copy changed on disk since the merge window read it: nothing was replaced, so the editor drops the
+    /// answer its MergeGuard recorded for the merge.
+    /// </summary>
+    public event EventHandler<ScenarioWorkingCopyReplacedEventArgs>? MergeRefused;
+
     /// <summary>The merge window's note when an import is compared with the scenario holding its id.</summary>
     public const string ImportCompareTwoWayNote = "The file and this scenario share no saved base version, so every difference is yours to choose.";
 
@@ -469,13 +476,16 @@ public sealed partial class ScenarioBrowserViewModel
             "none",
             ImportCompareTwoWayNote
         );
+
+        // Mine's stamp as the window reads it; null when mine is the server version (the no-copy path checks through ImportScenarioIfNoCopy).
+        string? mineStamp = target.HasCopy ? ScenarioFileStamp.Of(texts.Mine) : null;
         return new ScenarioMergeRequest(
             target.Artcc,
             target.Id,
             _services.Store.GetScenarioSidecarPath(target.Artcc, target.Id),
             texts,
             captions,
-            merged => WriteImportMergeAsync(target, merged)
+            merged => WriteImportMergeAsync(target, merged, mineStamp)
         )
         {
             YaatOnlyNote = (target.File.SidecarText is null) ? null : ImportYaatOnlyNote,
@@ -484,45 +494,33 @@ public sealed partial class ScenarioBrowserViewModel
 
     // Apply: onto the working copy, which an open editor then reloads; or, over a server-only id, as that server
     // scenario's working copy (as Keep id makes one, with its other-ARTCC notice). A merge whose id is not the stored one,
-    // or a refused write, throws to the merge window, which shows it; nothing is written. Its notices are the import's.
-    private async Task WriteImportMergeAsync(ImportMergeTarget target, string merged)
+    // or a refused write, throws to the merge window, which shows it; nothing is written. Mine changed on disk since the
+    // window read it (a working copy with another stamp, or one written where there was none) is the typed refusal the
+    // window shows. Its notices are the import's.
+    private async Task WriteImportMergeAsync(ImportMergeTarget target, string merged, string? mineStamp)
     {
-        (string artcc, ImportFile file, string id, bool hasCopy, NoticeRun notices) = target;
+        (string artcc, ImportFile file, string id, _, NoticeRun notices) = target;
         if (!string.Equals(PeekIdAndName(merged).Id, id, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException($"Not written: the merged scenario's id is not {id}");
         }
 
-        LocalScenarioStore store = _services.Store;
-        if (!hasCopy)
+        if (mineStamp is not { } expected)
         {
-            ImportResult result = await Task.Run(() => store.ImportScenario(artcc, merged, ImportIdChoice.KeepId, NextId, null))
-                .ConfigureAwait(false);
-            if (result.Outcome != ImportOutcome.Imported)
-            {
-                throw new InvalidOperationException($"Not written: {result.Reason}");
-            }
-
-            await OnUiAsync(() =>
-                {
-                    if (result.ArtccMismatch)
-                    {
-                        AddNotice(notices, OtherArtccNotice(file.Label, "imported into", artcc));
-                    }
-
-                    NoteRepairedMerge(notices, file, result.NullsFixed);
-                })
-                .ConfigureAwait(false);
+            await ImportMergeWithoutCopyAsync(target, merged).ConfigureAwait(false);
             return;
         }
 
+        LocalScenarioStore store = _services.Store;
         string text = ScenarioNullNormalizer.Repair(WithStoredId(merged, id), out int nullsFixed);
         await ReplacingAsync(
                 artcc,
                 id,
                 async () =>
                 {
-                    await Task.Run(() => store.SaveWorkingCopy(artcc, id, text)).ConfigureAwait(false);
+                    WorkingCopySaveResult saved = await Task.Run(() => store.TrySaveWorkingCopy(artcc, id, text, expected, forceBackup: false))
+                        .ConfigureAwait(false);
+                    RefuseChangedMine(saved);
                     await OnUiAsync(() => NoteRepairedMerge(notices, file, nullsFixed)).ConfigureAwait(false);
                     await OnUiAsync(() => WorkingCopyReplaced?.Invoke(this, new ScenarioWorkingCopyReplacedEventArgs(artcc, id)))
                         .ConfigureAwait(false);
@@ -531,14 +529,49 @@ public sealed partial class ScenarioBrowserViewModel
             .ConfigureAwait(false);
     }
 
+    // Apply over a server-only id: the merge as that server scenario's working copy (as Keep id makes one, with its
+    // other-ARTCC notice), refused as mine changed on disk when a working copy was written at the id meanwhile.
+    private async Task ImportMergeWithoutCopyAsync(ImportMergeTarget target, string merged)
+    {
+        (string artcc, ImportFile file, _, _, NoticeRun notices) = target;
+        LocalScenarioStore store = _services.Store;
+        ImportResult result = await Task.Run(() => store.ImportScenarioIfNoCopy(artcc, merged)).ConfigureAwait(false);
+        if (result.ChangedOnDisk)
+        {
+            throw new ScenarioMineChangedException(ScenarioMergeViewModel.MineChangedOnDiskError);
+        }
+
+        if (result.Outcome != ImportOutcome.Imported)
+        {
+            throw new InvalidOperationException($"Not written: {result.Reason}");
+        }
+
+        await OnUiAsync(() =>
+            {
+                if (result.ArtccMismatch)
+                {
+                    AddNotice(notices, OtherArtccNotice(file.Label, "imported into", artcc));
+                }
+
+                NoteRepairedMerge(notices, file, result.NullsFixed);
+            })
+            .ConfigureAwait(false);
+    }
+
     // An import's, merge's or delete's write over (or removal of) a working copy, between ReplaceStarting and
-    // ReplaceEnded (also when the write throws or never runs), so every start has its one end.
+    // ReplaceEnded (also when the write throws or never runs), so every start has its one end. A merge refused because
+    // mine changed on disk raises MergeRefused first.
     private async Task ReplacingAsync(string artcc, string id, Func<Task> write)
     {
         await OnUiThenAsync(() => ReplaceStarting(artcc, id)).ConfigureAwait(false);
         try
         {
             await write().ConfigureAwait(false);
+        }
+        catch (ScenarioMineChangedException)
+        {
+            await OnUiAsync(() => MergeRefused?.Invoke(this, new ScenarioWorkingCopyReplacedEventArgs(artcc, id))).ConfigureAwait(false);
+            throw;
         }
         finally
         {

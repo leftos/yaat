@@ -16,6 +16,10 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// </summary>
 public sealed partial class ScenarioMergeViewModel
 {
+    /// <summary>The footer's error when Apply was refused because mine changed on disk since the window read it.</summary>
+    public const string MineChangedOnDiskError =
+        "Mine changed on disk since this window opened; nothing was written. Close and reopen the comparison to merge against the new text.";
+
     private static readonly JsonSerializerOptions MergedWriteOptions = new() { WriteIndented = true };
 
     // Merged-aircraft replacements of aircraft both sides hold, by aircraft line key, placed by the aircraft's identity.
@@ -276,6 +280,16 @@ public sealed partial class ScenarioMergeViewModel
         {
             await Request.Write(merged).ConfigureAwait(true);
             return true;
+        }
+        catch (ScenarioMineChangedException)
+        {
+            if (Log.IsEnabled(LogLevel.Information))
+            {
+                Log.LogInformation("Merge window: Apply refused, scenario {Id} changed on disk since the window opened", Request.ScenarioId);
+            }
+
+            ApplyError = MineChangedOnDiskError;
+            return false;
         }
         catch (Exception ex)
         {
@@ -603,3 +617,10 @@ public sealed partial class ScenarioMergeViewModel
     [GeneratedRegex(@"\.(?<name>[^.\[]+)|\[(?<index>\d+)\]|\['(?<quoted>[^']*)'\]", RegexOptions.CultureInvariant)]
     private static partial Regex ReaderPathSegment();
 }
+
+/// <summary>
+/// A merge's write refused because mine, the working copy, changed on disk since the merge window read it; nothing was
+/// written. The merge window shows <see cref="ScenarioMergeViewModel.MineChangedOnDiskError"/> and stays open.
+/// </summary>
+/// <param name="message">Why the write was refused.</param>
+public sealed class ScenarioMineChangedException(string message) : Exception(message);

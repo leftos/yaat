@@ -395,72 +395,50 @@ public sealed partial class LocalScenarioStore
     }
 
     /// <summary>
-    /// Applies a merge to a working copy: it takes <paramref name="mergedJson"/> as its text, and
-    /// <paramref name="newBaseText"/> at <paramref name="newBaseVersion"/> as the server version it was merged onto, in its
-    /// base text file and its sidecar, so the copy stops reading server-changed. The export record is left as it was, so a
-    /// merged copy whose text is not what it exported reads as having unexported changes.
+    /// Applies a merge to a working copy, but only when the copy on disk still has <paramref name="expectedStamp"/>, the
+    /// stamp of mine as the merge read it: it takes <paramref name="mergedJson"/> as its text, and
+    /// <paramref name="newBaseText"/> at its own mirror version as the server version it was merged onto, in its base text
+    /// file and its sidecar, so the copy stops reading server-changed. The export record is left as it was, so a merged
+    /// copy whose text is not what it exported reads as having unexported changes. The stamp is checked under the store's
+    /// lock, after the refusals below and before the backups and the first byte.
     /// </summary>
     /// <param name="artccId">The ARTCC.</param>
     /// <param name="id">The working copy's id.</param>
     /// <param name="mergedJson">The merged scenario text, saved as the working copy.</param>
     /// <param name="newBaseText">The server text the merge started from, kept as the copy's base text.</param>
-    /// <param name="newBaseVersion">The base text's version: the mirror version of that server text.</param>
+    /// <param name="expectedStamp">The copy's stamp (<see cref="ScenarioFileStamp"/>) when the merge read it.</param>
+    /// <returns>
+    /// <see cref="WorkingCopySaveStatus.Saved"/> with the stamp of the text written, which is
+    /// <paramref name="mergedJson"/> repaired; or <see cref="WorkingCopySaveStatus.ChangedOnDisk"/> with the copy's current
+    /// stamp when nothing was written and no backup taken.
+    /// </returns>
     /// <exception cref="InvalidOperationException">
     /// The working copy is missing or not a readable scenario, either text is not a readable scenario, its sidecar is
-    /// corrupt, the copy has no server origin, or the version given is not the new base text's; nothing is written.
+    /// corrupt, or the copy has no server origin; nothing is written.
     /// </exception>
-    /// <returns>The copy's new stamp: the stamp of the text written, which is <paramref name="mergedJson"/> repaired.</returns>
     /// <exception cref="IOException">The backup of the copy's old text could not be written; nothing was written.</exception>
-    public string ApplyMerge(string artccId, string id, string mergedJson, string newBaseText, string newBaseVersion)
+    public WorkingCopySaveResult TryApplyMerge(string artccId, string id, string mergedJson, string newBaseText, string expectedStamp)
     {
         string dir = ArtccDirectory(artccId);
         RequireValidId(id);
         ArgumentNullException.ThrowIfNull(mergedJson);
         ArgumentNullException.ThrowIfNull(newBaseText);
-        ArgumentNullException.ThrowIfNull(newBaseVersion);
+        ArgumentNullException.ThrowIfNull(expectedStamp);
 
         // The merge copies values out of the working copy, which an older YAATEdit import stored with empty numbers as null;
         // the editor and Load read what is stored here, so the merged text is repaired first.
         mergedJson = ScenarioNullNormalizer.Repair(mergedJson, out _);
-        if (CheckScenario(mergedJson, out _) is { } mergedReason)
-        {
-            throw new InvalidOperationException($"The merged scenario is not readable ({mergedReason}); nothing was written.");
-        }
-
-        if (CheckScenario(newBaseText, out JsonObject? newBase) is { } baseReason)
-        {
-            throw new InvalidOperationException($"The new base text is not readable ({baseReason}); nothing was written.");
-        }
-
-        if (!string.Equals(newBaseVersion, ComputeVersion(newBaseText), StringComparison.Ordinal))
-        {
-            throw new InvalidOperationException("The new base text's version is not the version given; nothing was written.");
-        }
-
-        string baseContentHash = ComputeContentHash(newBase!);
+        string baseContentHash = CheckMergeTexts(mergedJson, newBaseText);
+        string newBaseVersion = ComputeVersion(newBaseText);
         int kept = BackupsKept();
         lock (_gate)
         {
             string path = LocalPath(dir, id);
-            if (!File.Exists(path))
+            WorkingCopySidecar sidecar = MergeTargetSidecar(dir, id, path);
+            string current = ScenarioFileStamp.OfFile(path);
+            if (current != expectedStamp)
             {
-                throw new InvalidOperationException($"There is no working copy {id} at {path}.");
-            }
-
-            string? reason = CheckScenario(File.ReadAllText(path), out _);
-            if (reason is not null)
-            {
-                throw new InvalidOperationException($"Nothing was written: the working copy is corrupt, {reason} ({path}).");
-            }
-
-            WorkingCopySidecar sidecar = ReadSidecarForUpdate(dir, id, "Nothing was written");
-            if (sidecar.OriginId is null)
-            {
-                // A merge records a server base, so it needs a copy with a server origin; a local-only copy (or one whose
-                // sidecar is missing) saves through SaveWorkingCopy instead.
-                throw new InvalidOperationException(
-                    $"Working copy {id} has no server origin, so there is no base to merge onto; nothing was written."
-                );
+                return new WorkingCopySaveResult(WorkingCopySaveStatus.ChangedOnDisk, current);
             }
 
             BackUpWorkingCopy(dir, id, kept, force: false);
@@ -474,7 +452,50 @@ public sealed partial class LocalScenarioStore
             }
         }
 
-        return ScenarioFileStamp.Of(mergedJson);
+        return new WorkingCopySaveResult(WorkingCopySaveStatus.Saved, ScenarioFileStamp.Of(mergedJson));
+    }
+
+    // A merge's texts, checked before the lock: the merged text and the new base read as scenarios; returns the base's
+    // content hash. Either that fails throws, nothing written.
+    private static string CheckMergeTexts(string mergedJson, string newBaseText)
+    {
+        if (CheckScenario(mergedJson, out _) is { } mergedReason)
+        {
+            throw new InvalidOperationException($"The merged scenario is not readable ({mergedReason}); nothing was written.");
+        }
+
+        if (CheckScenario(newBaseText, out JsonObject? newBase) is { } baseReason)
+        {
+            throw new InvalidOperationException($"The new base text is not readable ({baseReason}); nothing was written.");
+        }
+
+        return ComputeContentHash(newBase!);
+    }
+
+    // The working copy a merge applies to, under the lock: its sidecar. A copy that is missing or corrupt, a corrupt
+    // sidecar, or a copy with no server origin throws, nothing written.
+    private static WorkingCopySidecar MergeTargetSidecar(string dir, string id, string path)
+    {
+        if (!File.Exists(path))
+        {
+            throw new InvalidOperationException($"There is no working copy {id} at {path}.");
+        }
+
+        string? reason = CheckScenario(File.ReadAllText(path), out _);
+        if (reason is not null)
+        {
+            throw new InvalidOperationException($"Nothing was written: the working copy is corrupt, {reason} ({path}).");
+        }
+
+        WorkingCopySidecar sidecar = ReadSidecarForUpdate(dir, id, "Nothing was written");
+        if (sidecar.OriginId is null)
+        {
+            // A merge records a server base, so it needs a copy with a server origin; a local-only copy (or one whose
+            // sidecar is missing) saves through SaveWorkingCopy instead.
+            throw new InvalidOperationException($"Working copy {id} has no server origin, so there is no base to merge onto; nothing was written.");
+        }
+
+        return sidecar;
     }
 
     /// <summary>

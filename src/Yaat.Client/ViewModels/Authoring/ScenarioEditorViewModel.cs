@@ -104,6 +104,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         _browser.OpenRequested += OnOpenRequested;
         _browser.WorkingCopyDeleted += OnWorkingCopyDeleted;
         _browser.WorkingCopyReplaced += OnWorkingCopyReplaced;
+        _browser.MergeRefused += OnMergeRefused;
         _browser.UnsavedCopy = _unsavedCopy;
         _browser.OpenCopyId = _openCopyId;
         _browser.ReplaceGuard = _replaceGuard;
@@ -429,6 +430,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         _browser.OpenRequested -= OnOpenRequested;
         _browser.WorkingCopyDeleted -= OnWorkingCopyDeleted;
         _browser.WorkingCopyReplaced -= OnWorkingCopyReplaced;
+        _browser.MergeRefused -= OnMergeRefused;
         GiveBackBrowserHooks();
         CloseSession();
         EndEveryReplace();
@@ -736,6 +738,10 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         _copyEpoch++;
         ApplyReplaced(e);
     }
+
+    // A merge's write was refused because the copy changed on disk while the merge window was open: nothing was replaced,
+    // so the answer the MergeGuard recorded for it goes.
+    private void OnMergeRefused(object? sender, ScenarioWorkingCopyReplacedEventArgs e) => _replaceAnswer = null;
 
     // The session the guard answered for, unedited since, re-reads the file; any other (edited since, or opened after the
     // answer) is kept with a warning, and its next Save asks first.

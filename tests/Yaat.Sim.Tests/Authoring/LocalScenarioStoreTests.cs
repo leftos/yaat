@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
 
 namespace Yaat.Sim.Tests.Authoring;
 
@@ -1096,7 +1097,10 @@ public class LocalScenarioStoreTests
                 Assert.True(Assert.Single(store.Load(Zoa).WorkingCopies).ServerChanged);
                 string merged = TrainingFixtures.WithNameSuffix(IdA, " (merged)");
 
-                store.ApplyMerge(Zoa, IdA, merged, changed, LocalScenarioStore.ComputeVersion(changed));
+                Assert.Equal(
+                    WorkingCopySaveStatus.Saved,
+                    store.TryApplyMerge(Zoa, IdA, merged, changed, ScenarioFileStamp.OfFile(store.GetWorkingCopyPath(Zoa, IdA))).Status
+                );
 
                 Assert.Equal(merged, store.ReadWorkingCopyText(Zoa, IdA));
                 Assert.Equal(changed, store.ReadBaseText(Zoa, IdA));
@@ -1119,7 +1123,10 @@ public class LocalScenarioStoreTests
                 JsonObject merged = JsonNode.Parse(TrainingFixtures.WithNameSuffix(IdA, " (merged)"))!.AsObject();
                 merged["aircraft"]![0]!["presetCommands"] = JsonNode.Parse("""[{"id": "preset-1", "command": "FH 010", "timeOffset": null}]""");
 
-                store.ApplyMerge(Zoa, IdA, merged.ToJsonString(), changed, LocalScenarioStore.ComputeVersion(changed));
+                Assert.Equal(
+                    WorkingCopySaveStatus.Saved,
+                    store.TryApplyMerge(Zoa, IdA, merged.ToJsonString(), changed, ScenarioFileStamp.OfFile(store.GetWorkingCopyPath(Zoa, IdA))).Status
+                );
 
                 JsonNode stored = JsonNode.Parse(store.ReadWorkingCopyText(Zoa, IdA))!;
                 Assert.Equal(0, stored["aircraft"]![0]!["presetCommands"]![0]!["timeOffset"]!.GetValue<int>());
@@ -1140,7 +1147,10 @@ public class LocalScenarioStoreTests
                 JsonObject before = JsonNode.Parse(File.ReadAllText(TrainingFixtures.SidecarPath(root, IdA)))!.AsObject();
                 string merged = TrainingFixtures.WithNameSuffix(IdA, " (merged)");
 
-                store.ApplyMerge(Zoa, IdA, merged, changed, LocalScenarioStore.ComputeVersion(changed));
+                Assert.Equal(
+                    WorkingCopySaveStatus.Saved,
+                    store.TryApplyMerge(Zoa, IdA, merged, changed, ScenarioFileStamp.OfFile(store.GetWorkingCopyPath(Zoa, IdA))).Status
+                );
 
                 JsonObject after = JsonNode.Parse(File.ReadAllText(TrainingFixtures.SidecarPath(root, IdA)))!.AsObject();
                 Assert.True(JsonNode.DeepEquals(before["lastExport"], after["lastExport"]));
@@ -1153,6 +1163,71 @@ public class LocalScenarioStoreTests
         );
 
     [Fact]
+    public void TryApplyMerge_MineChangedOnDisk_WritesNothing_ReportsTheCurrentStamp() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+                store.CreateWorkingCopy(Zoa, IdA);
+                string copyPath = TrainingFixtures.LocalPath(root, IdA);
+                string seen = ScenarioFileStamp.OfFile(copyPath);
+                File.WriteAllText(copyPath, TrainingFixtures.WithNameSuffix(IdA, " (outside edit)"));
+                string changed = TrainingFixtures.Changed(IdA);
+                store.ApplyServerBody(Zoa, IdA, changed);
+                byte[] copyBefore = File.ReadAllBytes(copyPath);
+                byte[] metaBefore = File.ReadAllBytes(TrainingFixtures.SidecarPath(root, IdA));
+                byte[]? baseBefore = BaseBytes(root, IdA);
+                string[] backupsBefore = BackupFiles(root);
+
+                WorkingCopySaveResult result = store.TryApplyMerge(Zoa, IdA, TrainingFixtures.WithNameSuffix(IdA, " (merged)"), changed, seen);
+
+                Assert.Equal(WorkingCopySaveStatus.ChangedOnDisk, result.Status);
+                Assert.Equal(ScenarioFileStamp.OfFile(copyPath), result.Stamp);
+                Assert.Equal(copyBefore, File.ReadAllBytes(copyPath));
+                Assert.Equal(metaBefore, File.ReadAllBytes(TrainingFixtures.SidecarPath(root, IdA)));
+                Assert.Equal(baseBefore, BaseBytes(root, IdA));
+                Assert.Equal(backupsBefore, BackupFiles(root));
+                Assert.True(Assert.Single(store.Load(Zoa).WorkingCopies).ServerChanged);
+            }
+        );
+
+    [Fact]
+    public void TryApplyMerge_MineAsTheMergeReadIt_WritesAsApplyMergeDoes() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+                store.CreateWorkingCopy(Zoa, IdA);
+                store.SaveWorkingCopy(Zoa, IdA, TrainingFixtures.WithNameSuffix(IdA, " (my edit)"));
+                string seen = ScenarioFileStamp.OfFile(TrainingFixtures.LocalPath(root, IdA));
+                string changed = TrainingFixtures.Changed(IdA);
+                store.ApplyServerBody(Zoa, IdA, changed);
+                string merged = TrainingFixtures.WithNameSuffix(IdA, " (merged)");
+
+                WorkingCopySaveResult result = store.TryApplyMerge(Zoa, IdA, merged, changed, seen);
+
+                Assert.Equal(WorkingCopySaveStatus.Saved, result.Status);
+                Assert.Equal(ScenarioFileStamp.Of(merged), result.Stamp);
+                Assert.Equal(merged, store.ReadWorkingCopyText(Zoa, IdA));
+                Assert.Equal(changed, store.ReadBaseText(Zoa, IdA));
+                Assert.Equal(FreshBaseContentHash(changed), BaseContentHashOf(root, IdA));
+                Assert.False(Assert.Single(store.Load(Zoa).WorkingCopies).ServerChanged);
+            }
+        );
+
+    // The base text file's bytes; null when there is none.
+    private static byte[]? BaseBytes(string root, string id) => File.Exists(BasePath(root, id)) ? File.ReadAllBytes(BasePath(root, id)) : null;
+
+    // Every file under the store's backups folder, in order; empty when there is none.
+    private static string[] BackupFiles(string root)
+    {
+        string backups = Path.Combine(root, "_backups");
+        return Directory.Exists(backups)
+            ? [.. Directory.EnumerateFiles(backups, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)]
+            : [];
+    }
+
+    [Fact]
     public void ApplyMerge_NoWorkingCopy_ThrowsAndWritesNothing() =>
         InRoot(
             (root, store) =>
@@ -1161,7 +1236,7 @@ public class LocalScenarioStoreTests
                 string changed = TrainingFixtures.Changed(IdA);
 
                 Assert.Throws<InvalidOperationException>(() =>
-                    store.ApplyMerge(Zoa, IdA, changed, changed, LocalScenarioStore.ComputeVersion(changed))
+                    store.TryApplyMerge(Zoa, IdA, changed, changed, ScenarioFileStamp.OfFile(store.GetWorkingCopyPath(Zoa, IdA)))
                 );
 
                 Assert.False(File.Exists(TrainingFixtures.LocalPath(root, IdA)));
@@ -1181,7 +1256,7 @@ public class LocalScenarioStoreTests
                 string changed = TrainingFixtures.Changed(IdA);
 
                 Assert.Throws<InvalidOperationException>(() =>
-                    store.ApplyMerge(Zoa, IdA, "{ not json", changed, LocalScenarioStore.ComputeVersion(changed))
+                    store.TryApplyMerge(Zoa, IdA, "{ not json", changed, ScenarioFileStamp.OfFile(store.GetWorkingCopyPath(Zoa, IdA)))
                 );
 
                 Assert.Equal(TrainingFixtures.Read(IdA), store.ReadWorkingCopyText(Zoa, IdA));
@@ -1200,7 +1275,9 @@ public class LocalScenarioStoreTests
                 byte[] sidecarBefore = File.ReadAllBytes(TrainingFixtures.SidecarPath(root, IdA));
                 string merged = TrainingFixtures.WithNameSuffix(IdA, " (merged)");
 
-                Assert.Throws<InvalidOperationException>(() => store.ApplyMerge(Zoa, IdA, merged, "[1, 2]", "v2"));
+                Assert.Throws<InvalidOperationException>(() =>
+                    store.TryApplyMerge(Zoa, IdA, merged, "[1, 2]", ScenarioFileStamp.OfFile(store.GetWorkingCopyPath(Zoa, IdA)))
+                );
 
                 Assert.Equal(TrainingFixtures.Read(IdA), store.ReadWorkingCopyText(Zoa, IdA));
                 Assert.Equal(TrainingFixtures.Read(IdA), store.ReadBaseText(Zoa, IdA));
@@ -1220,7 +1297,13 @@ public class LocalScenarioStoreTests
                 string changed = TrainingFixtures.Changed(IdA);
 
                 Assert.Throws<InvalidOperationException>(() =>
-                    store.ApplyMerge(Zoa, IdA, TrainingFixtures.WithNameSuffix(IdA, " (merged)"), changed, LocalScenarioStore.ComputeVersion(changed))
+                    store.TryApplyMerge(
+                        Zoa,
+                        IdA,
+                        TrainingFixtures.WithNameSuffix(IdA, " (merged)"),
+                        changed,
+                        ScenarioFileStamp.OfFile(store.GetWorkingCopyPath(Zoa, IdA))
+                    )
                 );
 
                 Assert.Equal(copyBefore, File.ReadAllBytes(TrainingFixtures.LocalPath(root, IdA)));
@@ -1262,32 +1345,18 @@ public class LocalScenarioStoreTests
                 string baseText = TrainingFixtures.Read(IdB);
 
                 Assert.Throws<InvalidOperationException>(() =>
-                    store.ApplyMerge(Zoa, LocalId, TrainingFixtures.WithId(IdB, LocalId), baseText, LocalScenarioStore.ComputeVersion(baseText))
+                    store.TryApplyMerge(
+                        Zoa,
+                        LocalId,
+                        TrainingFixtures.WithId(IdB, LocalId),
+                        baseText,
+                        ScenarioFileStamp.OfFile(store.GetWorkingCopyPath(Zoa, LocalId))
+                    )
                 );
 
                 Assert.Equal(copyBefore, File.ReadAllBytes(TrainingFixtures.LocalPath(root, LocalId)));
                 Assert.Equal(sidecarBefore, File.ReadAllBytes(TrainingFixtures.SidecarPath(root, LocalId)));
                 Assert.False(File.Exists(BasePath(root, LocalId)));
-            }
-        );
-
-    [Fact]
-    public void ApplyMerge_VersionNotOfTheBaseText_ThrowsAndWritesNothing() =>
-        InRoot(
-            (root, store) =>
-            {
-                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
-                store.CreateWorkingCopy(Zoa, IdA);
-                byte[] sidecarBefore = File.ReadAllBytes(TrainingFixtures.SidecarPath(root, IdA));
-                string changed = TrainingFixtures.Changed(IdA);
-
-                Assert.Throws<InvalidOperationException>(() =>
-                    store.ApplyMerge(Zoa, IdA, changed, changed, LocalScenarioStore.ComputeVersion(TrainingFixtures.Read(IdA)))
-                );
-
-                Assert.Equal(TrainingFixtures.Read(IdA), store.ReadWorkingCopyText(Zoa, IdA));
-                Assert.Equal(TrainingFixtures.Read(IdA), store.ReadBaseText(Zoa, IdA));
-                Assert.Equal(sidecarBefore, File.ReadAllBytes(TrainingFixtures.SidecarPath(root, IdA)));
             }
         );
 
@@ -1303,7 +1372,7 @@ public class LocalScenarioStoreTests
                 string changed = TrainingFixtures.Changed(IdA);
 
                 Assert.Throws<InvalidOperationException>(() =>
-                    store.ApplyMerge(Zoa, IdA, changed, changed, LocalScenarioStore.ComputeVersion(changed))
+                    store.TryApplyMerge(Zoa, IdA, changed, changed, ScenarioFileStamp.OfFile(store.GetWorkingCopyPath(Zoa, IdA)))
                 );
 
                 Assert.Equal("[1, 2]", File.ReadAllText(TrainingFixtures.LocalPath(root, IdA)));
@@ -1326,7 +1395,7 @@ public class LocalScenarioStoreTests
                 string changed = TrainingFixtures.Changed(IdA);
 
                 InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
-                    store.ApplyMerge(Zoa, IdA, changed, changed, LocalScenarioStore.ComputeVersion(changed))
+                    store.TryApplyMerge(Zoa, IdA, changed, changed, ScenarioFileStamp.OfFile(store.GetWorkingCopyPath(Zoa, IdA)))
                 );
 
                 Assert.Equal($"Nothing was written: the working copy is corrupt, {reason} ({path}).", ex.Message);
@@ -1346,7 +1415,7 @@ public class LocalScenarioStoreTests
                 string changed = TrainingFixtures.Changed(IdA);
 
                 InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
-                    store.ApplyMerge(Zoa, IdA, changed, changed, LocalScenarioStore.ComputeVersion(changed))
+                    store.TryApplyMerge(Zoa, IdA, changed, changed, ScenarioFileStamp.OfFile(store.GetWorkingCopyPath(Zoa, IdA)))
                 );
 
                 Assert.StartsWith("Nothing was written: the sidecar is corrupt, ", ex.Message);

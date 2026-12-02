@@ -211,7 +211,15 @@ public class LocalScenarioStoreStampTests
                 merged["aircraft"]![0]!["presetCommands"] = JsonNode.Parse("""[{"id": "preset-1", "command": "FH 010", "timeOffset": null}]""");
                 string mergedText = merged.ToJsonString();
 
-                string stamp = store.ApplyMerge(Zoa, IdA, mergedText, changed, LocalScenarioStore.ComputeVersion(changed));
+                WorkingCopySaveResult result = store.TryApplyMerge(
+                    Zoa,
+                    IdA,
+                    mergedText,
+                    changed,
+                    ScenarioFileStamp.OfFile(store.GetWorkingCopyPath(Zoa, IdA))
+                );
+                Assert.Equal(WorkingCopySaveStatus.Saved, result.Status);
+                string stamp = result.Stamp;
 
                 Assert.Equal(ScenarioFileStamp.OfFile(TrainingFixtures.LocalPath(root, IdA)), stamp);
                 Assert.NotEqual(ScenarioFileStamp.Of(mergedText), stamp);

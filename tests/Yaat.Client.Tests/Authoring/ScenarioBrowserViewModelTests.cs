@@ -1484,6 +1484,274 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         Assert.Equal("Lima Imported", fx.CopyJsonString("L1", "name"));
     }
 
+    // Apply in the merge window refuses when mine changed on disk after the window read it: the outside text stays, the
+    // footer says why, the window stays open, nothing is replaced and every replace mark ends. Unchanged, Apply writes.
+    [Fact]
+    public async Task Compare_MineChangedOnDiskWhileTheWindowIsOpen_ApplyRefuses_WritesNothing()
+    {
+        using var fx = new ScenarioEditorFixture();
+        fx.AddCopy("L1", "Lima");
+        fx.AddCopy("L2", "Lima Two");
+        (ScenarioBrowserViewModel browser, _) = await fx.OpenEditor();
+        ReplaceCounts counts = CountReplaces(browser);
+        string path = fx.Store.GetWorkingCopyPath(Zoa, "L1");
+        var window = new MergeWindowRun();
+        fx.Prompts.Compare = picker => CopiesPick(picker, "L1", "L2");
+        fx.Prompts.Merge = ApplyTheirs(window, () => window.MineOnDisk = WriteOutside(path, ScenarioEditorFixture.ScenarioJson("L1", "Outside")));
+
+        await fx.Ui.Run(browser.CompareCommand.ExecuteAsync(null));
+
+        AssertRefused(path, window, counts);
+    }
+
+    [Fact]
+    public async Task Compare_MineUnchangedWhileTheWindowIsOpen_ApplyWrites()
+    {
+        using var fx = new ScenarioEditorFixture();
+        fx.AddCopy("L1", "Lima");
+        fx.AddCopy("L2", "Lima Two");
+        (ScenarioBrowserViewModel browser, _) = await fx.OpenEditor();
+        ReplaceCounts counts = CountReplaces(browser);
+        var window = new MergeWindowRun();
+        fx.Prompts.Compare = picker => CopiesPick(picker, "L1", "L2");
+        fx.Prompts.Merge = ApplyTheirs(window, () => { });
+
+        await fx.Ui.Run(browser.CompareCommand.ExecuteAsync(null));
+
+        AssertApplied(window, counts, replaced: 1);
+        Assert.Equal("Lima Two", fx.CopyJsonString("L1", "name"));
+        Assert.Equal("L1", fx.CopyJsonString("L1", "id"));
+    }
+
+    [Fact]
+    public async Task ResolveServerChanges_MineChangedOnDiskWhileTheWindowIsOpen_ApplyRefuses_WritesNothing()
+    {
+        using var fx = new ScenarioEditorFixture();
+        ServerChangedCopy(fx, "S1");
+        (ScenarioBrowserViewModel browser, _) = await fx.OpenEditor();
+        ReplaceCounts counts = CountReplaces(browser);
+        string path = fx.Store.GetWorkingCopyPath(Zoa, "S1");
+        string baseText = fx.Store.ReadBaseText(Zoa, "S1")!;
+        var window = new MergeWindowRun();
+        fx.Prompts.Merge = ApplyTheirs(window, () => window.MineOnDisk = WriteOutside(path, ScenarioEditorFixture.ScenarioJson("S1", "Outside")));
+
+        await ResolveOn(fx, browser, "S1");
+
+        AssertRefused(path, window, counts);
+        Assert.Equal(baseText, fx.Store.ReadBaseText(Zoa, "S1"));
+        Assert.True(fx.Store.Load(Zoa).WorkingCopies.Single(c => c.Id == "S1").ServerChanged);
+    }
+
+    [Fact]
+    public async Task ResolveServerChanges_MineUnchangedWhileTheWindowIsOpen_ApplyWrites()
+    {
+        using var fx = new ScenarioEditorFixture();
+        ServerChangedCopy(fx, "S1");
+        (ScenarioBrowserViewModel browser, _) = await fx.OpenEditor();
+        ReplaceCounts counts = CountReplaces(browser);
+        var window = new MergeWindowRun();
+        fx.Prompts.Merge = ApplyTheirs(window, () => { });
+
+        await ResolveOn(fx, browser, "S1");
+
+        AssertApplied(window, counts, replaced: 1);
+        Assert.Equal("changed on the server", fx.CopyJsonString("S1", "description"));
+        Assert.False(fx.Store.Load(Zoa).WorkingCopies.Single(c => c.Id == "S1").ServerChanged);
+    }
+
+    [Fact]
+    public async Task ImportCompare_OverACopy_MineChangedOnDiskWhileTheWindowIsOpen_ApplyRefuses_WritesNothing()
+    {
+        using var fx = new ScenarioEditorFixture();
+        fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, _) = await fx.OpenEditor();
+        ReplaceCounts counts = CountReplaces(browser);
+        string path = fx.Store.GetWorkingCopyPath(Zoa, "L1");
+        var window = new MergeWindowRun();
+        CompareOnImport(fx, ScenarioEditorFixture.ScenarioJson("L1", "Lima Imported"));
+        fx.Prompts.Merge = ApplyTheirs(window, () => window.MineOnDisk = WriteOutside(path, ScenarioEditorFixture.ScenarioJson("L1", "Outside")));
+
+        await fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+
+        AssertRefused(path, window, counts);
+    }
+
+    [Fact]
+    public async Task ImportCompare_OverACopy_MineUnchangedWhileTheWindowIsOpen_ApplyWrites()
+    {
+        using var fx = new ScenarioEditorFixture();
+        fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, _) = await fx.OpenEditor();
+        ReplaceCounts counts = CountReplaces(browser);
+        var window = new MergeWindowRun();
+        CompareOnImport(fx, ScenarioEditorFixture.ScenarioJson("L1", "Lima Imported"));
+        fx.Prompts.Merge = ApplyTheirs(window, () => { });
+
+        await fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+
+        AssertApplied(window, counts, replaced: 1);
+        Assert.Equal("Lima Imported", fx.CopyJsonString("L1", "name"));
+    }
+
+    [Fact]
+    public async Task ImportCompare_NoCopy_ACopyAppearsWhileTheWindowIsOpen_ApplyRefuses_WritesNothing()
+    {
+        using var fx = new ScenarioEditorFixture();
+        fx.Store.ApplyServerBody(Zoa, "S1", ScenarioEditorFixture.ScenarioJson("S1", "Sierra"));
+        (ScenarioBrowserViewModel browser, _) = await fx.OpenEditor();
+        ReplaceCounts counts = CountReplaces(browser);
+        string path = fx.Store.GetWorkingCopyPath(Zoa, "S1");
+        var window = new MergeWindowRun();
+        CompareOnImport(fx, ScenarioEditorFixture.ScenarioJson("S1", "Sierra Imported"));
+        fx.Prompts.Merge = ApplyTheirs(
+            window,
+            () =>
+            {
+                fx.Store.CreateWorkingCopy(Zoa, "S1");
+                window.MineOnDisk = File.ReadAllBytes(path);
+            }
+        );
+
+        await fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+
+        AssertRefused(path, window, counts);
+    }
+
+    [Fact]
+    public async Task ImportCompare_NoCopy_NoneAppearsWhileTheWindowIsOpen_ApplyWrites()
+    {
+        using var fx = new ScenarioEditorFixture();
+        fx.Store.ApplyServerBody(Zoa, "S1", ScenarioEditorFixture.ScenarioJson("S1", "Sierra"));
+        (ScenarioBrowserViewModel browser, _) = await fx.OpenEditor();
+        ReplaceCounts counts = CountReplaces(browser);
+        var window = new MergeWindowRun();
+        CompareOnImport(fx, ScenarioEditorFixture.ScenarioJson("S1", "Sierra Imported"));
+        fx.Prompts.Merge = ApplyTheirs(window, () => { });
+
+        await fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+
+        AssertApplied(window, counts, replaced: 0);
+        Assert.Equal("Sierra Imported", fx.CopyJsonString("S1", "name"));
+    }
+
+    private const string MineChangedOnDiskError =
+        "Mine changed on disk since this window opened; nothing was written. Close and reopen the comparison to merge against the new text.";
+
+    private static readonly ScenarioMergeChecks NoFindings = new(_ => Task.FromResult<IReadOnlyList<ScenarioEditIssue>>([]), _ => Task.CompletedTask);
+
+    // The merge window as the author runs it: every difference taken from theirs, then whatever happens on disk meanwhile,
+    // then Apply with no findings; what Apply left on the window is recorded, and the window answers what it wrote, or
+    // nothing when it is still open.
+    private static Func<ScenarioMergeRequest, Task<ScenarioMergeResult?>> ApplyTheirs(MergeWindowRun run, Action meanwhile) =>
+        async request =>
+        {
+            var window = ScenarioMergeViewModel.Create(request);
+            window.TakeTheirsForEverythingCommand.Execute(null);
+            meanwhile();
+            ScenarioMergeResult? result = await window.ApplyAsync(NoFindings);
+            run.Applied = true;
+            run.ApplyError = window.ApplyError;
+            run.Ended = window.Completion.IsCompleted;
+            return result;
+        };
+
+    // An outside writer's text over mine, and the bytes it left on disk.
+    private static byte[] WriteOutside(string path, string text)
+    {
+        File.WriteAllText(path, text);
+        return File.ReadAllBytes(path);
+    }
+
+    private static ScenarioComparePick CopiesPick(ScenarioComparePickerViewModel picker, string mine, string theirs) =>
+        new(
+            picker.MineOptions.Single(s => s.Id == mine),
+            picker.TheirsOptions.Single(s => (s.Kind == ScenarioCompareSideKind.WorkingCopy) && (s.Id == theirs))
+        );
+
+    // One file to import whose id clashes, answered Compare… first and Skip after.
+    private static void CompareOnImport(ScenarioEditorFixture fx, string text)
+    {
+        fx.Prompts.ImportFiles = [fx.WriteImportFile("import.json", text)];
+        fx.Prompts.ImportAnswers.Enqueue(new ImportConflictAnswer(ImportIdChoice.Skip, ApplyToRemaining: false, Compare: true));
+    }
+
+    // A copy that started from the server's "Sierra"; the server then changed its description, so it reads server-changed.
+    private static void ServerChangedCopy(ScenarioEditorFixture fx, string id)
+    {
+        fx.Store.ApplyServerBody(Zoa, id, ScenarioEditorFixture.ScenarioJson(id, "Sierra"));
+        fx.Store.CreateWorkingCopy(Zoa, id);
+        fx.Store.ApplyServerBody(Zoa, id, ScenarioEditorFixture.ScenarioJson(id, "Sierra", "\"description\": \"changed on the server\""));
+    }
+
+    private static Task ResolveOn(ScenarioEditorFixture fx, ScenarioBrowserViewModel browser, string id)
+    {
+        browser.SelectedTab = ScenarioBrowserTab.Local;
+        browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == id);
+        return fx.Ui.Run(browser.ResolveServerChangesCommand.ExecuteAsync(null));
+    }
+
+    // Counts the browser's replace marks and each WorkingCopyReplaced.
+    private static ReplaceCounts CountReplaces(ScenarioBrowserViewModel browser)
+    {
+        var counts = new ReplaceCounts();
+        Func<string, string, Task> starting = browser.ReplaceStarting;
+        browser.ReplaceStarting = (artcc, id) =>
+        {
+            counts.Starts++;
+            return starting(artcc, id);
+        };
+        Action<string, string> ended = browser.ReplaceEnded;
+        browser.ReplaceEnded = (artcc, id) =>
+        {
+            counts.Ends++;
+            ended(artcc, id);
+        };
+        browser.WorkingCopyReplaced += (_, _) => counts.Replaced++;
+        return counts;
+    }
+
+    private static void AssertRefused(string path, MergeWindowRun window, ReplaceCounts counts)
+    {
+        Assert.True(window.Applied);
+        Assert.NotNull(window.MineOnDisk);
+        Assert.Equal(window.MineOnDisk, File.ReadAllBytes(path));
+        Assert.Equal(MineChangedOnDiskError, window.ApplyError);
+        Assert.False(window.Ended);
+        Assert.Equal(0, counts.Replaced);
+        Assert.Equal(counts.Starts, counts.Ends);
+    }
+
+    private static void AssertApplied(MergeWindowRun window, ReplaceCounts counts, int replaced)
+    {
+        Assert.True(window.Applied);
+        Assert.Null(window.ApplyError);
+        Assert.True(window.Ended);
+        Assert.Equal(replaced, counts.Replaced);
+        Assert.Equal(counts.Starts, counts.Ends);
+    }
+
+    // What the merge window's Apply left: whether it ran, its footer error, whether the window ended, and mine's bytes
+    // as the outside writer left them.
+    private sealed class MergeWindowRun
+    {
+        public bool Applied { get; set; }
+
+        public string? ApplyError { get; set; }
+
+        public bool Ended { get; set; }
+
+        public byte[]? MineOnDisk { get; set; }
+    }
+
+    private sealed class ReplaceCounts
+    {
+        public int Starts { get; set; }
+
+        public int Ends { get; set; }
+
+        public int Replaced { get; set; }
+    }
+
     // The editor's writes held until the test releases them.
     private static HeldStep HoldWrites(ScenarioEditorViewModel editor)
     {

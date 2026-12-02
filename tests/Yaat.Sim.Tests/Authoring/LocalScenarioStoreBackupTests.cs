@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using Xunit;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data;
 using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim.Tests.Authoring;
@@ -155,7 +156,18 @@ public class LocalScenarioStoreBackupTests
                 clock.Advance(TimeSpan.FromSeconds(1));
                 string changed = TrainingFixtures.Changed(IdA);
 
-                store.ApplyMerge(Zoa, IdA, TrainingFixtures.WithNameSuffix(IdA, " (merged)"), changed, LocalScenarioStore.ComputeVersion(changed));
+                Assert.Equal(
+                    WorkingCopySaveStatus.Saved,
+                    store
+                        .TryApplyMerge(
+                            Zoa,
+                            IdA,
+                            TrainingFixtures.WithNameSuffix(IdA, " (merged)"),
+                            changed,
+                            ScenarioFileStamp.OfFile(store.GetWorkingCopyPath(Zoa, IdA))
+                        )
+                        .Status
+                );
 
                 Assert.Equal(mine, BackupTexts(root, IdA)[^1]);
                 Assert.Equal(2, Backups(root, IdA).Length);
@@ -171,7 +183,7 @@ public class LocalScenarioStoreBackupTests
                 string changed = TrainingFixtures.Changed(IdA);
 
                 Assert.Throws<InvalidOperationException>(() =>
-                    store.ApplyMerge(Zoa, IdA, changed, changed, LocalScenarioStore.ComputeVersion(changed))
+                    store.TryApplyMerge(Zoa, IdA, changed, changed, ScenarioFileStamp.OfFile(store.GetWorkingCopyPath(Zoa, IdA)))
                 );
 
                 Assert.Empty(Backups(root, IdA));
@@ -395,7 +407,7 @@ public class LocalScenarioStoreBackupTests
                             store.ImportScenario(Zoa, edited, ImportIdChoice.KeepId, () => "UNUSED-1", null);
                             break;
                         case "merge":
-                            store.ApplyMerge(Zoa, IdA, edited, changed, LocalScenarioStore.ComputeVersion(changed));
+                            _ = store.TryApplyMerge(Zoa, IdA, edited, changed, ScenarioFileStamp.OfFile(store.GetWorkingCopyPath(Zoa, IdA)));
                             break;
                         default:
                             store.DeleteWorkingCopy(Zoa, IdA);

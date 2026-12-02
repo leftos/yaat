@@ -382,6 +382,43 @@ public sealed partial class LocalScenarioStore
         };
     }
 
+    /// <summary>
+    /// Imports a scenario under its own id as <see cref="ImportScenario"/> with <see cref="ImportIdChoice.KeepId"/> does over
+    /// a server scenario or a free id, but only while no working copy holds the id: a copy written since the caller found
+    /// none (a merge that read the server version as mine) is refused under the store's lock, before the first byte.
+    /// </summary>
+    /// <param name="artccId">The ARTCC.</param>
+    /// <param name="json">The scenario text.</param>
+    /// <returns>
+    /// What was written, or why nothing was; rejected with <see cref="ImportResult.ChangedOnDisk"/> when a working copy now
+    /// holds the id.
+    /// </returns>
+    /// <exception cref="IOException">A stray sidecar's backup could not be written; nothing was written.</exception>
+    public ImportResult ImportScenarioIfNoCopy(string artccId, string json)
+    {
+        string dir = ArtccDirectory(artccId);
+        ArgumentNullException.ThrowIfNull(json);
+        if (CheckScenario(json, out JsonObject? scenario) is { } reason)
+        {
+            return ImportResult.Rejected(reason);
+        }
+
+        string fileId = TextOf(scenario!, "id");
+        bool mismatch = NamesOtherArtcc(artccId, scenario!);
+        if (mismatch)
+        {
+            LogImportArtccMismatch(artccId, fileId, scenario!);
+        }
+
+        if (!StoreFiles.IsValidId(fileId))
+        {
+            return ImportResult.Rejected($"its id {fileId} cannot name a file (letters, digits, '_' and '-' only)");
+        }
+
+        ImportText text = TextToStore(scenario!, json, null) with { CopyMustBeAbsent = true };
+        return ImportKeepingId(dir, fileId, scenario!, text, mismatch);
+    }
+
     // The text an import stores: the file's text, or the file with the empty numbers it holds as null repaired, and how
     // many values that fixed. Text JsonObject refuses (a repeated key) is stored as it is, as it always was.
     private static ImportText TextToStore(JsonObject scenario, string json, string? sidecarText)
@@ -423,6 +460,11 @@ public sealed partial class LocalScenarioStore
         {
             if (StoredId(dir, LocalFolder, fileId) is { } copyId)
             {
+                if (text.CopyMustBeAbsent)
+                {
+                    return ImportResult.Rejected($"working copy {copyId} was written meanwhile") with { ChangedOnDisk = true };
+                }
+
                 BackUpWorkingCopy(dir, copyId, kept, force: false);
                 BackUpScenarioSidecar(dir, copyId, kept, force: false);
                 StoreFiles.WriteAtomically(LocalPath(dir, copyId), TextWithId(scenario, text.Text, fileId, copyId));
@@ -673,7 +715,11 @@ public sealed partial class LocalScenarioStore
     }
 
     // The text an import stores and how many empty numbers it fixed to make that text readable.
-    private sealed record ImportText(string Text, int NullsFixed, string? SidecarText);
+    private sealed record ImportText(string Text, int NullsFixed, string? SidecarText)
+    {
+        // Whether a working copy at the id refuses the import rather than being overwritten.
+        public bool CopyMustBeAbsent { get; init; }
+    }
 }
 
 /// <summary>What an import does with the file's scenario id.</summary>
@@ -738,6 +784,12 @@ public sealed record ImportResult(ImportOutcome Outcome, string? Id, bool Overwr
     /// otherwise.
     /// </summary>
     public bool SidecarKept { get; init; }
+
+    /// <summary>
+    /// Gets whether the import was refused because a working copy holds the id that held none when the caller read it
+    /// (<see cref="LocalScenarioStore.ImportScenarioIfNoCopy"/>); false otherwise.
+    /// </summary>
+    public bool ChangedOnDisk { get; init; }
 
     internal static ImportResult Rejected(string reason) => new(ImportOutcome.Rejected, null, false, false, reason, 0);
 }
