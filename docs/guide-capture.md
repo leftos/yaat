@@ -24,7 +24,7 @@ How to build a screenshot scene in `tools/Yaat.GuideCapture` that renders the sa
 
 `Capture/Scene.cs`: `Name`, `CreateWindow`, then `BeforeWindowAsync` (process-wide state the window reads), `AfterShowAsync` (wait for connection, load, open things), `GetCaptureTarget` (capture a child window), `ExtraWindows` (closed for you), and `AfterCapture`, which puts back every preference or view setting the scene changed so no later scene inherits it. Register the scene in `Capture/SceneCatalog.cs`.
 
-`Scenes/ScenarioSceneBase.cs` connects, creates a room, loads an ATCTrainer example scenario from `docs/atctrainer-scenario-examples/` (default `S1-OAK-1 Clearances Intro`, 18 aircraft parked at OAK), closes the load report, switches the tab, then calls `OnSceneReadyAsync`. `StandaloneWindowSceneBase` is for dialogs that need no room; `TimelineSceneBase` for playback.
+`Scenes/ScenarioSceneBase.cs` connects, creates a room, loads an ATCTrainer example scenario from `docs/atctrainer-scenario-examples/` (default `S1-OAK-1 Clearances Intro`, 18 aircraft parked at OAK), closes the load report, switches the tab, then calls `OnSceneReadyAsync`. `StandaloneWindowSceneBase` is for dialogs that need no room (`Capture/EditorSceneHarness.cs` builds and opens a Scenario Editor window over a local store with offline stubs, for a scene that needs the editor or a window opened from it, as `whats-new-scenario-editor` and `whats-new-strip-editor` do); `TimelineSceneBase` for playback.
 
 A window that sets no `Background` captures as pure black, so a scene's window needs one (the Active Runways window sets `#1E1E1E`).
 
