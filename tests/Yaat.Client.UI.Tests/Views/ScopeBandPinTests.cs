@@ -60,8 +60,12 @@ public class ScopeBandPinTests : IDisposable
     {
         var scope = new ScopeViewModel(main, Store(), profileStore: null, ScopePrefSetStore.PrimarySlot);
         main.OpenScope = scope;
+        scope.SetSettingsKey(Key);
         return scope;
     }
+
+    /// <summary>The student position callsign the stored scopes keep their state under.</summary>
+    private static readonly RadarSettingsKey Key = new("OAK_TWR");
 
     private ScopePrefSetStore Store() => new(_root, AppLog.CreateLogger<ScopePrefSetStore>());
 
@@ -433,6 +437,6 @@ public class ScopeBandPinTests : IDisposable
             reopened.Dispose();
         }
 
-        Assert.Null(Store().LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot)!.PinOthersLevel);
+        Assert.Null(Store().LoadPositionCurrent(Key.Position, ScopePrefSetStore.PrimarySlot)!.PinOthersLevel);
     }
 }

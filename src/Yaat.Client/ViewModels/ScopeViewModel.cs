@@ -92,7 +92,7 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Seeds the scope from the map source now when its latest load is over, otherwise at its next load; it then reseeds at
     /// every load, empties its maps when the source is cleared and follows a late recentre while the user has not moved it.
-    /// The scope saves and restores its state in the slot <paramref name="ordinal"/> of its facility.
+    /// The scope saves and restores its state in the slot <paramref name="ordinal"/> of its student position callsign.
     /// </summary>
     /// <param name="main">The main view model.</param>
     /// <param name="prefStore">The pref-set store <c>.scope pref</c> reads and writes, or null when prefs are unavailable.</param>
@@ -120,7 +120,6 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
         }
 
         InitViews();
-        SyncStateFacility();
         InitProfile();
     }
 
@@ -134,8 +133,8 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
     public MainViewModel Main { get; }
 
     /// <summary>
-    /// The Scope window's number: 1 for the primary Scope, n for extra window #n. It names the slot of the facility the
-    /// Scope's current state saves in, so each window keeps its own.
+    /// The Scope window's number: 1 for the primary Scope, n for extra window #n. It names the slot of the student position
+    /// callsign the Scope's current state saves in, so each window keeps its own.
     /// </summary>
     public int Ordinal { get; }
 
@@ -194,7 +193,7 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
         }
 
         _disposed = true;
-        SaveStateFor(_stateFacility);
+        SaveState();
         Main.PropertyChanged -= OnMainPropertyChanged;
         Main.Measure.PropertyChanged -= OnMeasurePropertyChanged;
         ClearMinSep();

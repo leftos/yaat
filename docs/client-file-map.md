@@ -161,7 +161,7 @@ ViewModels/
   NotesViewModel.cs             # The Notes window's state: the text (loaded from NotesStore, saved after a typing pause and on close), the stamp ("[75:05 N123AB] ", or "[75:05] " with no aircraft selected; unavailable with no scenario), Copy all, Clear (empties and saves at once), WordCount and CharCount for the footer, SaveAs (UTF-8, no BOM, to a stream), CurrentStamp; tests NotesViewModelTests
   FavoriteSetEditorModel.cs     # Pure list surgery behind the Favorites Editor: generic multi-select MoveUp/MoveDown (contiguous-block aware) over a set's ordered id list
   MapViewInstance.cs            # GroundViewInstance (ordinal ≥ 2 + its own view-model) and ViewInstanceOrdinals (GroundView#n / ScopeView#n geometry keys, lowest free ordinal)
-  RadarSettingsKey.cs           # The key the Radar's saved view, favourite video maps and METAR stars are kept under: the student position's callsign uppercased, else the scenario id (`For`, `MapScope`, `MetarScope`, `LoadScopeState` / `SaveScopeState`); never the acting position
+  RadarSettingsKey.cs           # The key the Radar's saved view, favourite video maps and METAR stars are kept under: the student position's callsign uppercased (`For`, `NormalizePosition`, `LoadScopeState` / `SaveScopeState`), null with no student position (nothing is kept); never the acting position
   ScopeViewInstance.cs          # One extra Radar window (ordinal ≥ 2, its own ScopeViewModel, "YAAT Radar #n" title, ScopeView#n geometry key); the primary Scope is the implicit #1 with no record
   VStripsDockEntryViewModel.cs  # One strips tab/window entry: facility-scoped VStripsViewModel + pop-out flag + TabTitle (facility name + duplicate suffix) + split state (SplitMode / SplitRatio / SecondaryVm)
   StripsSplitMode.cs            # Split layout of a strips entry: None / SideBySide / Stacked — named by pane arrangement because "split horizontally" is ambiguous
@@ -194,7 +194,7 @@ Views/
   ExtraViewAirportDialog.axaml.cs # Base-airport prompt for View > New Scope/Ground Window: the ARTCC's airports (scenario primary preselected) or any nav-db airport by id; OK gated on the caller's isKnownAirport
   ControllersView.axaml.cs      # Controllers tab content: CRC-style facility-grouped list (handoff id / position name / freq) over MainViewModel.ControllerGroups
   ControllersWindow.axaml.cs    # Pop-out host for ControllersView (View > Pop Out Controllers)
-  MetarView.axaml.cs            # METAR tab content: per-airport METAR list over MainViewModel.Metars with a per-scenario favorite-station star toggle
+  MetarView.axaml.cs            # METAR tab content: per-airport METAR list over MainViewModel.Metars with a per-position favorite-station star toggle
   MetarWindow.axaml.cs          # Pop-out host for MetarView (View > Pop Out METAR)
   FavoritesContextMenu.cs       # Builds the Favorite Commands submenu attached to aircraft right-click menus (list/ground/radar)
   LiveTrafficDvrFlyout.cs       # Click-the-live-badge DVR control: feed log window (GetLiveTrafficWindow), slider + HH:mm → SeekLiveTraffic, Go Live

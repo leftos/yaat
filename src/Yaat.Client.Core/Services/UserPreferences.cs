@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -2692,13 +2691,12 @@ public sealed partial class UserPreferences
             FavoriteMapScope.Artcc => _data.FavoriteVideoMapsByArtcc,
             FavoriteMapScope.Airport => _data.FavoriteVideoMapsByAirport,
             FavoriteMapScope.Position => _data.FavoriteVideoMapsByPosition,
-            FavoriteMapScope.Scenario => _data.FavoriteVideoMapsByScenario,
             _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, "Unknown favorite-map scope"),
         };
 
     /// <summary>
-    /// Returns the favorited video-map ids saved under the given scope key (ARTCC id, airport id, student position key, or
-    /// the id of a scenario with no student position). Empty when nothing has been favorited for that key.
+    /// Returns the favorited video-map ids saved under the given scope key (ARTCC id, airport id or student position key).
+    /// Empty when nothing has been favorited for that key.
     /// </summary>
     public IReadOnlyList<string> GetFavoriteVideoMaps(FavoriteMapScope scope, string key) =>
         FavoriteVideoMapStore(scope).TryGetValue(key, out List<string>? maps) ? maps : [];
@@ -2741,28 +2739,21 @@ public sealed partial class UserPreferences
         Save();
     }
 
-    private Dictionary<string, List<string>> FavoriteMetarStore(FavoriteMetarScope scope) =>
-        scope switch
-        {
-            FavoriteMetarScope.Position => _data.FavoriteMetarStationsByPosition,
-            FavoriteMetarScope.Scenario => _data.FavoriteMetarStationsByScenario,
-            _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, "Unknown favorite-METAR scope"),
-        };
+    /// <summary>
+    /// True when the METAR station (display id, e.g. "OAK") is favorited under the student position key
+    /// <paramref name="position"/>.
+    /// </summary>
+    public bool IsFavoriteMetarStation(string position, string stationId) =>
+        _data.FavoriteMetarStationsByPosition.TryGetValue(position, out List<string>? stations) && stations.Contains(stationId);
 
     /// <summary>
-    /// True when the METAR station (display id, e.g. "OAK") is favorited under the given scope key: a student position key,
-    /// or the id of a scenario with no student position.
+    /// Adds or removes <paramref name="stationId"/> from the METAR stations favorited under the student position key
+    /// <paramref name="position"/>, dropping the key entirely when its last favorite is removed, then persists.
     /// </summary>
-    public bool IsFavoriteMetarStation(FavoriteMetarScope scope, string key, string stationId) =>
-        FavoriteMetarStore(scope).TryGetValue(key, out List<string>? stations) && stations.Contains(stationId);
-
-    /// <summary>
-    /// Adds or removes <paramref name="stationId"/> from the METAR stations favorited under the given
-    /// scope key, dropping the key entirely when its last favorite is removed, then persists.
-    /// </summary>
-    public void SetFavoriteMetarStation(FavoriteMetarScope scope, string key, string stationId, bool isFavorite)
+    public void SetFavoriteMetarStation(string position, string stationId, bool isFavorite)
     {
-        Dictionary<string, List<string>> store = FavoriteMetarStore(scope);
+        Dictionary<string, List<string>> store = _data.FavoriteMetarStationsByPosition;
+        string key = position;
         if (isFavorite)
         {
             if (!store.TryGetValue(key, out List<string>? stations))
@@ -2786,41 +2777,6 @@ public sealed partial class UserPreferences
         }
 
         Save();
-    }
-
-    /// <summary>
-    /// Moves the favourite video maps and METAR stations an earlier build kept for <paramref name="scenarioId"/> to the
-    /// student position <paramref name="positionKey"/>: each list becomes the position's when the position has none, and the
-    /// scenario's entry is dropped either way. Saves when it changed anything.
-    /// </summary>
-    public void AdoptScenarioFavorites(string scenarioId, string positionKey)
-    {
-        bool maps = AdoptScenarioEntry(_data.FavoriteVideoMapsByScenario, _data.FavoriteVideoMapsByPosition, scenarioId, positionKey);
-        bool metars = AdoptScenarioEntry(_data.FavoriteMetarStationsByScenario, _data.FavoriteMetarStationsByPosition, scenarioId, positionKey);
-        if (maps || metars)
-        {
-            Save();
-        }
-    }
-
-    private static bool AdoptScenarioEntry(
-        Dictionary<string, List<string>> byScenario,
-        Dictionary<string, List<string>> byPosition,
-        string scenarioId,
-        string positionKey
-    )
-    {
-        if (!byScenario.Remove(scenarioId, out List<string>? old))
-        {
-            return false;
-        }
-
-        if ((!byPosition.ContainsKey(positionKey)) && (old.Count > 0))
-        {
-            byPosition[positionKey] = old;
-        }
-
-        return true;
     }
 
     public SavedGroundSettings? GetGroundSettings(string scenarioId)
@@ -2917,34 +2873,6 @@ public sealed partial class UserPreferences
         _data.ScenarioNames[scenarioId] = name;
         Save();
     }
-
-    /// <summary>The old per-scenario Radar settings saved for <paramref name="scenarioId"/>, or false when it has none.</summary>
-    public bool TryGetRadarSettings(string scenarioId, [NotNullWhen(true)] out SavedRadarSettings? settings) =>
-        _data.RadarSettings.TryGetValue(scenarioId, out settings);
-
-    /// <summary>
-    /// Removes the old per-scenario Radar settings saved for <paramref name="scenarioId"/>, with its extra-window entries
-    /// (<c>{scenarioId}#n</c>), saving the file when it removed one.
-    /// </summary>
-    public void RemoveRadarSettings(string scenarioId)
-    {
-        bool removed = _data.RadarSettings.Remove(scenarioId);
-        foreach (string key in _data.RadarSettings.Keys.Where(key => IsRadarSettingsExtraKey(key, scenarioId)).ToList())
-        {
-            removed |= _data.RadarSettings.Remove(key);
-        }
-
-        if (removed)
-        {
-            Save();
-        }
-    }
-
-    /// <summary>Whether <paramref name="key"/> is an extra-window entry (<c>{scenarioId}#n</c>) of <paramref name="scenarioId"/>.</summary>
-    private static bool IsRadarSettingsExtraKey(string key, string scenarioId) =>
-        (key.Length > scenarioId.Length + 1)
-        && (key.StartsWith(scenarioId + "#", StringComparison.Ordinal))
-        && (key[(scenarioId.Length + 1)..].All(char.IsAsciiDigit));
 
     public string? GetScenarioAirport(string scenarioId) => _data.ScenarioAirports.TryGetValue(scenarioId, out string? airport) ? airport : null;
 
@@ -3067,12 +2995,9 @@ public sealed partial class UserPreferences
             IsVTdlsDarkMode = GetFieldOr(obj, "isVTdlsDarkMode", false),
             IsTerminalPoppedOut = GetFieldOr(obj, "isTerminalPoppedOut", false),
             TerminalSplitRatio = GetFieldOr(obj, "terminalSplitRatio", 0.25),
-            RadarSettings = GetFieldOr<Dictionary<string, SavedRadarSettings>>(obj, "radarSettings", []),
             GroundSettings = GetFieldOr<Dictionary<string, SavedGroundSettings>>(obj, "groundSettings", []),
             FavoriteVideoMapsByArtcc = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteVideoMapsByArtcc", []),
             FavoriteVideoMapsByAirport = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteVideoMapsByAirport", []),
-            FavoriteVideoMapsByScenario = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteVideoMapsByScenario", []),
-            FavoriteMetarStationsByScenario = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteMetarStationsByScenario", []),
             FavoriteVideoMapsByPosition = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteVideoMapsByPosition", []),
             FavoriteMetarStationsByPosition = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteMetarStationsByPosition", []),
             WindowGeometries = GetFieldOr<Dictionary<string, SavedWindowGeometry>>(obj, "windowGeometries", []),
@@ -3507,21 +3432,13 @@ public sealed partial class UserPreferences
         public bool IsVTdlsDarkMode { get; set; }
         public bool IsTerminalPoppedOut { get; set; }
 
-        /// <summary>
-        /// The old Radar view's per-scenario settings. A scenario load copies the entry it finds into the Scope's saved
-        /// state for the student position's facility when that facility has none, and removes it; a facility with state
-        /// loses the entry without a copy. The entry stays when there is no student position, the facility id is unusable,
-        /// or the write fails, so entries for scenarios never loaded again stay too.
-        /// </summary>
-        public Dictionary<string, SavedRadarSettings> RadarSettings { get; set; } = [];
         public Dictionary<string, SavedGroundSettings> GroundSettings { get; set; } = [];
         public Dictionary<string, List<string>> FavoriteVideoMapsByArtcc { get; set; } = [];
         public Dictionary<string, List<string>> FavoriteVideoMapsByAirport { get; set; } = [];
-        public Dictionary<string, List<string>> FavoriteVideoMapsByScenario { get; set; } = [];
-        public Dictionary<string, List<string>> FavoriteMetarStationsByScenario { get; set; } = [];
 
-        // The favourites kept per student position (callsign uppercased). The two by-scenario keys above hold a scenario
-        // with no student position's own; a scenario with one adopts its entry on load, then drops it.
+        // The favourites kept per student position (callsign uppercased). The old by-scenario favourites and the old Radar
+        // view's per-scenario settings (favoriteVideoMapsByScenario, favoriteMetarStationsByScenario, radarSettings) are
+        // dropped deliberately, not migrated: this type no longer names them, so the next save leaves them out.
         public Dictionary<string, List<string>> FavoriteVideoMapsByPosition { get; set; } = [];
         public Dictionary<string, List<string>> FavoriteMetarStationsByPosition { get; set; } = [];
         public Dictionary<string, double> GroundRotationByAirport { get; set; } = [];
@@ -4053,25 +3970,14 @@ public sealed class SavedMacro
 }
 
 /// <summary>
-/// Scope a favorited video map is saved under: the whole ARTCC, the scenario's primary
-/// airport, the scenario's student position, or, for a scenario with none, the scenario itself.
+/// Scope a favorited video map is saved under: the whole ARTCC, the scenario's primary airport, or the scenario's student
+/// position callsign.
 /// </summary>
 public enum FavoriteMapScope
 {
     Artcc,
     Airport,
     Position,
-    Scenario,
-}
-
-/// <summary>
-/// Scope a favorited METAR station is saved under: the scenario's student position, or, for a scenario with no student
-/// position, the scenario itself.
-/// </summary>
-public enum FavoriteMetarScope
-{
-    Position,
-    Scenario,
 }
 
 /// <summary>
@@ -4116,30 +4022,6 @@ public enum ScopeFieldMenuMode
 {
     Eram,
     Pilot,
-}
-
-public sealed class SavedRadarSettings
-{
-    public List<int> EnabledStarsIds { get; set; } = [];
-    public double CenterLat { get; set; }
-    public double CenterLon { get; set; }
-    public double RangeNm { get; set; } = 40;
-    public double RangeRingCenterLat { get; set; }
-    public double RangeRingCenterLon { get; set; }
-    public double RangeRingSizeNm { get; set; } = 5;
-    public bool ShowRangeRings { get; set; } = true;
-    public bool ShowFixes { get; set; }
-    public bool IsPanZoomLocked { get; set; }
-    public bool ShowTopDown { get; set; }
-    public double PtlLengthMinutes { get; set; }
-    public bool PtlOwn { get; set; }
-    public bool PtlAll { get; set; }
-    public Dictionary<string, int>? BrightnessValues { get; set; }
-    public int HistoryCount { get; set; }
-
-    /// <summary>Instructor scope-marker pins for this view: fix/NAVAID names or FRD strings
-    /// (e.g. "SFO270010"). Resolved to lat/lon for rendering via FrdResolver. CRC "Scope Markers".</summary>
-    public List<string> PinnedMarkers { get; set; } = [];
 }
 
 public sealed class SavedGroundSettings

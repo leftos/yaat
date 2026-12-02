@@ -11,8 +11,9 @@ using static Yaat.Client.UI.Tests.Helpers.ScopeTestFixture;
 namespace Yaat.Client.UI.Tests.Views;
 
 /// <summary>
-/// The Scope's own saved state: it saves its display state per facility when it is disposed and when the facility
-/// changes, and restores a facility's saved state when the Scope opens and whenever the facility changes.
+/// The Scope's own saved state: it saves its display state under its Radar settings key (the student position callsign)
+/// when it is disposed, and restores the key's saved state when the key is set; a viewer change saves and restores
+/// nothing.
 /// </summary>
 public class ScopeSavedStateTests : IDisposable
 {
@@ -124,16 +125,8 @@ public class ScopeSavedStateTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task FacilityChange_SavesTheOldFacilitysStateAndRestoresTheNewOnes()
+    public async Task ViewerChange_KeepsTheScreen_AndWritesNoFile()
     {
-        MainViewModel nctMain = await MainAsync();
-        nctMain.SetActivePositionFromServer(Config(NctSector1));
-        SeedSource(nctMain, 40.0, -100.0, "m2");
-        var nctScope = new ScopeViewModel(nctMain, Store(), profileStore: null, ScopePrefSetStore.PrimarySlot);
-        nctMain.OpenScope = nctScope;
-        nctMain.RunScopeCommand(".scope range 80");
-        nctScope.Dispose();
-
         (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
         try
         {
@@ -142,8 +135,9 @@ public class ScopeSavedStateTests : IDisposable
             main.SetActivePositionFromServer(Config(NctSector1));
 
             Assert.Equal("NCT", scope.Viewer.EramFacilityId);
-            Assert.Equal(25, Store().LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot)!.RangeNm);
-            Assert.Equal(80, scope.RangeNm);
+            Assert.Equal(25, scope.RangeNm);
+            Assert.Null(KeyState());
+            Assert.False(Directory.Exists(Path.Combine(_root, "current")));
         }
         finally
         {
@@ -152,97 +146,21 @@ public class ScopeSavedStateTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task FacilityChange_ToAFacilityWithNoState_KeepsTheScreenAndClearsTheActiveSet()
+    public async Task ViewerChange_KeepsAnActiveSetTheNewFacilityHas_AndClearsOneItLacks()
     {
         (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
         try
         {
-            main.RunScopeCommand(".scope range 25");
-            main.RunScopeCommand(".scope pref saveas SR-DAY");
+            main.RunScopeCommand(".scope pref saveas DAY");
+            Store().SaveSet("NCT", scope.CapturePrefSet("DAY"));
 
             main.SetActivePositionFromServer(Config(NctSector1));
+            Assert.Equal("DAY", scope.ActivePrefSet);
 
-            Assert.Equal("NCT", scope.Viewer.EramFacilityId);
-            Assert.Equal(25, scope.RangeNm);
+            main.SetActivePositionFromServer(Config(NctSector1 with { FacilityId = "N90" }));
+            Assert.Equal("N90", scope.Viewer.EramFacilityId);
             Assert.Null(scope.ActivePrefSet);
-            Assert.Equal(25, Store().LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot)!.RangeNm);
-        }
-        finally
-        {
-            scope.Dispose();
-        }
-    }
-
-    [AvaloniaFact]
-    public async Task FacilityChange_ToTheSameFacility_SavesAndRestoresNothing()
-    {
-        (MainViewModel main, ScopeViewModel first) = await SeededScopeAsync();
-        main.RunScopeCommand(".scope range 25");
-        first.Dispose();
-
-        ScopeViewModel scope = Reopen(main);
-        try
-        {
-            Assert.Equal(25, scope.RangeNm);
-            main.RunScopeCommand(".scope range 50");
-
-            main.SetActivePositionFromServer(Config(Sector44 with { Callsign = "OAK_14_CTR", HandoffCode = "C14" }));
-
-            Assert.Equal("ZOA", scope.Viewer.EramFacilityId);
-            Assert.Equal(50, scope.RangeNm);
-            Assert.Equal(25, Store().LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot)!.RangeNm);
-        }
-        finally
-        {
-            scope.Dispose();
-        }
-    }
-
-    [AvaloniaFact]
-    public async Task FacilityChange_ToNoFacility_SavesTheOldOneAndKeepsTheScreen()
-    {
-        (MainViewModel main, ScopeViewModel first) = await SeededScopeAsync();
-        main.RunScopeCommand(".scope range 25");
-        first.Dispose();
-
-        ScopeViewModel scope = Reopen(main);
-        try
-        {
-            main.RunScopeCommand(".scope range 50");
-
-            main.SetActivePositionFromServer(null);
-
-            Assert.Null(scope.Viewer.EramFacilityId);
-            Assert.Equal(50, scope.RangeNm);
-            Assert.Equal(50, Store().LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot)!.RangeNm);
-        }
-        finally
-        {
-            scope.Dispose();
-        }
-    }
-
-    [AvaloniaFact]
-    public async Task NoFacilityThenAFacility_RestoresTheNewFacilitysState()
-    {
-        (MainViewModel saver, ScopeViewModel saverScope) = await SeededScopeAsync();
-        saver.RunScopeCommand(".scope range 25");
-        saverScope.Dispose();
-
-        MainViewModel main = await MainAsync();
-        SeedSource(main, 30.0, -90.0, "m2");
-        var scope = new ScopeViewModel(main, Store(), profileStore: null, ScopePrefSetStore.PrimarySlot);
-        main.OpenScope = scope;
-        try
-        {
-            Assert.Null(scope.Viewer.EramFacilityId);
-            Assert.Equal(40, scope.RangeNm);
-
-            main.SetActivePositionFromServer(Config(Sector44));
-
-            Assert.Equal("ZOA", scope.Viewer.EramFacilityId);
-            Assert.Equal(25, scope.RangeNm);
-            Assert.Equal((40.0, -100.0), (scope.CenterLat, scope.CenterLon));
+            Assert.Null(KeyState());
         }
         finally
         {
@@ -271,9 +189,10 @@ public class ScopeSavedStateTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task NoFacility_SavesAndRestoresNothing()
+    public async Task NoKey_SavesAndRestoresNothing()
     {
         MainViewModel main = await MainAsync();
+        main.SetActivePositionFromServer(Config(Sector44));
         var scope = new ScopeViewModel(main, Store(), profileStore: null, ScopePrefSetStore.PrimarySlot);
         main.OpenScope = scope;
         try
@@ -292,7 +211,7 @@ public class ScopeSavedStateTests : IDisposable
     public async Task Dispose_WhenTheStateCannotBeSaved_LogsAWarningAndDoesNotThrow()
     {
         Directory.CreateDirectory(_root);
-        File.WriteAllText(Path.Combine(_root, "current"), "");
+        File.WriteAllText(Path.Combine(_root, "current-position"), "");
         MainViewModel main = await MainAsync();
         main.SetActivePositionFromServer(Config(Sector44));
         SeedSource(main, 40.0, -100.0, "m2");
@@ -303,7 +222,7 @@ public class ScopeSavedStateTests : IDisposable
 
         string logged = ReadLogSince(mark);
         Assert.Contains("[warn]", logged);
-        Assert.Contains("Could not save the scope's state for ZOA", logged);
+        Assert.Contains("Could not save the scope's state for position OAK_TWR", logged);
     }
 
     [AvaloniaFact]
@@ -321,6 +240,7 @@ public class ScopeSavedStateTests : IDisposable
         main.OpenScope = scope;
         try
         {
+            scope.SetSettingsKey(Key);
             Assert.True(scope.IsWaitingForMapSource);
 
             SeedSource(main, 30.0, -90.0, "m2");
@@ -349,7 +269,7 @@ public class ScopeSavedStateTests : IDisposable
         try
         {
             Assert.DoesNotContain("UAL238", reopened.DataBlockState.DwellLockedCallsigns);
-            Assert.DoesNotContain("UAL238", File.ReadAllText(Path.Combine(_root, "current", "ZOA.json")));
+            Assert.DoesNotContain("UAL238", File.ReadAllText(Path.Combine(_root, "current-position", "OAK_TWR.json")));
         }
         finally
         {
@@ -380,7 +300,7 @@ public class ScopeSavedStateTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Dispose_AfterAFacilityChange_SavesUnderTheNewFacility()
+    public async Task Dispose_AfterAViewerChange_SavesUnderTheKey()
     {
         (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
         main.RunScopeCommand(".scope range 25");
@@ -389,8 +309,8 @@ public class ScopeSavedStateTests : IDisposable
 
         scope.Dispose();
 
-        Assert.Equal(25, Store().LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot)!.RangeNm);
-        Assert.Equal(80, Store().LoadCurrent("NCT", ScopePrefSetStore.PrimarySlot)!.RangeNm);
+        Assert.Equal(80, KeyState()!.RangeNm);
+        Assert.False(Directory.Exists(Path.Combine(_root, "current")));
     }
 
     [AvaloniaFact]
@@ -427,14 +347,21 @@ public class ScopeSavedStateTests : IDisposable
 
         scope.Dispose();
 
-        Assert.Equal(25, Store().LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot)!.RangeNm);
+        Assert.Equal(25, KeyState()!.RangeNm);
     }
 
-    /// <summary>Opens a scope on <paramref name="main"/> for its facility and this test's store, as the window's constructor does.</summary>
+    /// <summary>The Radar settings key every scope of these tests shows: the student position OAK_TWR.</summary>
+    private static readonly RadarSettingsKey Key = new("OAK_TWR");
+
+    /// <summary>The state saved under <see cref="Key"/> for the primary slot, or null.</summary>
+    private ScopePrefSet? KeyState() => Store().LoadPositionCurrent(Key.Position, ScopePrefSetStore.PrimarySlot);
+
+    /// <summary>Opens a scope on <paramref name="main"/> for this test's store and <see cref="Key"/>, as a scenario load does.</summary>
     private ScopeViewModel Reopen(MainViewModel main)
     {
         var scope = new ScopeViewModel(main, Store(), profileStore: null, ScopePrefSetStore.PrimarySlot);
         main.OpenScope = scope;
+        scope.SetSettingsKey(Key);
         return scope;
     }
 
@@ -475,7 +402,7 @@ public class ScopeSavedStateTests : IDisposable
         new($"m{starsId}", $"Map {starsId}", $"MAP{starsId}", [], "A", starsId, AlwaysVisible: false, TdmOnly: false);
 
     [AvaloniaFact]
-    public async Task SavedState_RestoredByAViewerChangeMidLoad_SurvivesTheReseed()
+    public async Task SavedState_RestoredByASettingsKeyMidLoad_SurvivesTheReseed()
     {
         (MainViewModel saver, ScopeViewModel saverScope) = await SeededScopeAsync();
         saver.RunScopeCommand(".scope range 25");
@@ -494,6 +421,7 @@ public class ScopeSavedStateTests : IDisposable
         {
             int load = main.ScopeMaps.BeginLoadForTesting();
             main.SetActivePositionFromServer(Config(Sector44));
+            scope.SetSettingsKey(Key);
             Assert.True(scope.IsWaitingForMapSource);
 
             main.ScopeMaps.FinishLoadForTesting(load, Facility(35.0, -95.0), null);
@@ -509,7 +437,7 @@ public class ScopeSavedStateTests : IDisposable
         }
     }
 
-    /// <summary>Saves ZOA's state as 25 NM at 41/-101 with only map 31 on, from a scope that is then closed.</summary>
+    /// <summary>Saves OAK_TWR's state as 25 NM at 41/-101 with only map 31 on, from a scope that is then closed.</summary>
     private async Task SaveZoaStateAsync()
     {
         (MainViewModel saver, ScopeViewModel saverScope) = await SeededScopeAsync();
@@ -533,6 +461,7 @@ public class ScopeSavedStateTests : IDisposable
         {
             main.ScopeMaps.Clear();
             main.SetActivePositionFromServer(Config(Sector44));
+            scope.SetSettingsKey(Key);
             Assert.True(scope.IsWaitingForMapSource);
 
             SeedSource(main, 35.0, -95.0);
@@ -548,7 +477,7 @@ public class ScopeSavedStateTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task ViewerChange_MidLoad_DropsTheHeldPart()
+    public async Task KeyWithNoState_MidLoad_DropsTheHeldPart()
     {
         await SaveZoaStateAsync();
         MainViewModel main = await MainAsync();
@@ -559,9 +488,10 @@ public class ScopeSavedStateTests : IDisposable
         {
             int load = main.ScopeMaps.BeginLoadForTesting();
             main.SetActivePositionFromServer(Config(Sector44));
+            scope.SetSettingsKey(Key);
 
-            // NCT has no saved state, so ZOA's held maps, range and centre must not reach it.
-            main.SetActivePositionFromServer(Config(NctSector1));
+            // SFO_TWR has no saved state, so OAK_TWR's held maps, range and centre must not reach it.
+            scope.SetSettingsKey(new RadarSettingsKey("SFO_TWR"));
             main.ScopeMaps.FinishLoadForTesting(load, Facility(35.0, -95.0), null);
 
             Assert.Equal(40, scope.RangeNm);
@@ -574,7 +504,7 @@ public class ScopeSavedStateTests : IDisposable
         }
     }
 
-    /// <summary>A scope at ZOA with maps 31, 2 and 10, map 2 on, at 40/-100 and 40 NM.</summary>
+    /// <summary>A scope keyed by OAK_TWR at ZOA with maps 31, 2 and 10, map 2 on, at 40/-100 and 40 NM.</summary>
     private async Task<(MainViewModel Main, ScopeViewModel Scope)> SeededScopeAsync()
     {
         MainViewModel main = await MainAsync();
@@ -582,6 +512,7 @@ public class ScopeSavedStateTests : IDisposable
         SeedSource(main, 40.0, -100.0, "m2");
         var scope = new ScopeViewModel(main, Store(), profileStore: null, ScopePrefSetStore.PrimarySlot);
         main.OpenScope = scope;
+        scope.SetSettingsKey(Key);
         scope.SetMapOn(2, true);
         return (main, scope);
     }

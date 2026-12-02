@@ -300,7 +300,7 @@ public class ScopeTabHostingTests
             main.ScopeWindow!.Close();
             MainWindowHost.Pump();
 
-            Assert.Equal(33, ScopeStoreFixture.Store(root).LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot)!.RangeNm);
+            Assert.Equal(33, ScopeStoreFixture.Store(root).LoadPositionCurrent(ScopeStoreFixture.Position, ScopePrefSetStore.PrimarySlot)!.RangeNm);
         }
         finally
         {
@@ -322,7 +322,7 @@ public class ScopeTabHostingTests
 
             MainWindowHost.CloseAll(main);
 
-            Assert.Equal(44, ScopeStoreFixture.Store(root).LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot)!.RangeNm);
+            Assert.Equal(44, ScopeStoreFixture.Store(root).LoadPositionCurrent(ScopeStoreFixture.Position, ScopePrefSetStore.PrimarySlot)!.RangeNm);
         }
         finally
         {

@@ -517,8 +517,8 @@ public class ScopeProfilePickTests : IDisposable
     {
         MainViewModel main = await NewMain();
         Store()
-            .SaveCurrent(
-                "NCT",
+            .SavePositionCurrent(
+                "OAK_TWR",
                 ScopePrefSetStore.PrimarySlot,
                 new ScopePrefSet
                 {
@@ -533,6 +533,7 @@ public class ScopeProfilePickTests : IDisposable
         main.SetStudentPositionType("APP");
 
         main.SetActivePositionFromServer(Config(Tracon));
+        scope.SetSettingsKey(new RadarSettingsKey("OAK_TWR"));
 
         Assert.Equal(ScopeProfileKind.Stars, main.ScopeProfile);
         Assert.Equal(ScopeProfileKind.Stars, scope.ProfileKind);

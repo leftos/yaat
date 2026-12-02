@@ -118,11 +118,11 @@ public class ScopePrefSetStoreTests : IDisposable
     public void Current_RoundTrips_TheSavedStateAndTheActiveSet()
     {
         ScopePrefSetStore store = NewStore();
-        store.SaveCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set(null, 37.5));
-        store.SaveCurrent("NCT", ScopePrefSetStore.PrimarySlot, Set("SR-DAY", 22));
+        store.SavePositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set(null, 37.5));
+        store.SavePositionCurrent("NCT", ScopePrefSetStore.PrimarySlot, Set("SR-DAY", 22));
 
-        ScopePrefSet? unsaved = NewStore().LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot);
-        ScopePrefSet? active = NewStore().LoadCurrent("NCT", ScopePrefSetStore.PrimarySlot);
+        ScopePrefSet? unsaved = NewStore().LoadPositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot);
+        ScopePrefSet? active = NewStore().LoadPositionCurrent("NCT", ScopePrefSetStore.PrimarySlot);
 
         Assert.NotNull(unsaved);
         Assert.Null(unsaved.Name);
@@ -138,7 +138,7 @@ public class ScopePrefSetStoreTests : IDisposable
         ScopePrefSetStore store = NewStore();
 
         Assert.Empty(store.LoadSets("ZOA"));
-        Assert.Null(store.LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot));
+        Assert.Null(store.LoadPositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot));
         Assert.Null(store.FindSet("ZOA", "SR-DAY"));
         Assert.Empty(_log.Warnings);
     }
@@ -171,7 +171,7 @@ public class ScopePrefSetStoreTests : IDisposable
         byte[] corrupt = "{not json"u8.ToArray();
         WriteFile(path, corrupt);
 
-        Assert.Null(NewStore().LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot));
+        Assert.Null(NewStore().LoadPositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot));
 
         Assert.Contains(_log.Warnings, warning => warning.Contains("not valid JSON"));
         Assert.Contains(_log.Warnings, warning => warning.Contains("Kept the corrupt"));
@@ -179,69 +179,7 @@ public class ScopePrefSetStoreTests : IDisposable
     }
 
     [Fact]
-    public void ScenarioCurrent_RoundTrips_AnUlidScenarioId_ApartFromTheFacilityState()
-    {
-        const string ulid = "01H06NVK7VN8BS7MCDXHKJZ7MQ";
-        ScopePrefSetStore store = NewStore();
-        store.SaveScenarioCurrent(ulid, ScopePrefSetStore.PrimarySlot, Set("SR-DAY", 25));
-        store.SaveScenarioCurrent(ulid, 2, Set(null, 60));
-
-        ScopePrefSet? primary = NewStore().LoadScenarioCurrent(ulid, ScopePrefSetStore.PrimarySlot);
-        ScopePrefSet? second = NewStore().LoadScenarioCurrent(ulid, 2);
-
-        Assert.NotNull(primary);
-        Assert.Equal("SR-DAY", primary.Name);
-        Assert.Equal(25.0, primary.RangeNm);
-        Assert.Equal(60.0, second!.RangeNm);
-        Assert.True(File.Exists(Path.Combine(_root, "current-scenario", ulid + ".json")));
-        Assert.Null(NewStore().LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot));
-        Assert.Null(NewStore().LoadScenarioCurrent("OTHER", ScopePrefSetStore.PrimarySlot));
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("BAD/ID")]
-    [InlineData("..")]
-    [InlineData("NUL")]
-    [InlineData("A1234567890123456789012345678901234567890123456789012345678901234")]
-    public void ScenarioCurrent_RefusesAnUnsafeScenarioId(string unsafeId)
-    {
-        ScopePrefSetStore store = NewStore();
-
-        Assert.False(ScopePrefSetStore.IsSafeScenarioId(unsafeId));
-        Assert.Throws<ArgumentException>(() => store.LoadScenarioCurrent(unsafeId, ScopePrefSetStore.PrimarySlot));
-        Assert.Throws<ArgumentException>(() => store.SaveScenarioCurrent(unsafeId, ScopePrefSetStore.PrimarySlot, Set(null)));
-        Assert.False(Directory.Exists(Path.Combine(_root, "current-scenario")));
-    }
-
-    [Fact]
-    public void ScenarioId_UpTo64Characters_IsSafe_AndTheFacilityCapStays16()
-    {
-        Assert.True(ScopePrefSetStore.IsSafeScenarioId(new string('A', 64)));
-        Assert.False(ScopePrefSetStore.IsSafeScenarioId(new string('A', 65)));
-        Assert.False(ScopePrefSetStore.IsSafeFacility("01H06NVK7VN8BS7MCDXHKJZ7MQ"));
-    }
-
-    [Fact]
-    public void CorruptScenarioCurrentFile_LoadsNull_LogsAWarning_AndKeepsABackup_AndTheNextSaveWritesAgain()
-    {
-        string path = Path.Combine(_root, "current-scenario", "S1.json");
-        byte[] corrupt = "{not json"u8.ToArray();
-        WriteFile(path, corrupt);
-
-        ScopePrefSetStore store = NewStore();
-        Assert.Null(store.LoadScenarioCurrent("S1", ScopePrefSetStore.PrimarySlot));
-
-        Assert.Contains(_log.Warnings, warning => warning.Contains("not valid JSON"));
-        Assert.Contains(_log.Warnings, warning => warning.Contains("Kept the corrupt"));
-        Assert.Equal(corrupt, File.ReadAllBytes(path + ".bak"));
-
-        store.SaveScenarioCurrent("S1", ScopePrefSetStore.PrimarySlot, Set(null, 33));
-        Assert.Equal(33.0, store.LoadScenarioCurrent("S1", ScopePrefSetStore.PrimarySlot)!.RangeNm);
-    }
-
-    [Fact]
-    public void PositionCurrent_RoundTrips_ApartFromTheScenarioAndFacilityState()
+    public void PositionCurrent_RoundTrips_EachSlotInItsOwnFile()
     {
         ScopePrefSetStore store = NewStore();
         store.SavePositionCurrent("SJC_APP", ScopePrefSetStore.PrimarySlot, Set("SR-DAY", 25));
@@ -254,8 +192,6 @@ public class ScopePrefSetStoreTests : IDisposable
         Assert.Equal(60.0, NewStore().LoadPositionCurrent("SJC_APP", 2)!.RangeNm);
         Assert.True(File.Exists(Path.Combine(_root, "current-position", "SJC_APP.json")));
         Assert.True(File.Exists(Path.Combine(_root, "current-position", "SJC_APP#2.json")));
-        Assert.Null(NewStore().LoadCurrent("SJC_APP", ScopePrefSetStore.PrimarySlot));
-        Assert.Null(NewStore().LoadScenarioCurrent("SJC_APP", ScopePrefSetStore.PrimarySlot));
     }
 
     [Theory]
@@ -290,29 +226,6 @@ public class ScopePrefSetStoreTests : IDisposable
         Assert.Throws<ArgumentException>(() => store.LoadPositionCurrent(id!, ScopePrefSetStore.PrimarySlot));
         Assert.Throws<ArgumentException>(() => store.SavePositionCurrent(id!, ScopePrefSetStore.PrimarySlot, Set(null)));
         Assert.False(Directory.Exists(Path.Combine(_root, "current-position")));
-    }
-
-    [Fact]
-    public void DeleteScenarioCurrent_RemovesTheFile_ItsBackup_AndItsExtraSlots_ButNoOtherScenarios()
-    {
-        ScopePrefSetStore store = NewStore();
-        store.SaveScenarioCurrent("S1", ScopePrefSetStore.PrimarySlot, Set(null, 25));
-        store.SaveScenarioCurrent("S1", 2, Set(null, 60));
-        store.SaveScenarioCurrent("S10", ScopePrefSetStore.PrimarySlot, Set(null, 70));
-        string dir = Path.Combine(_root, "current-scenario");
-        WriteFile(Path.Combine(dir, "S1.json.bak"), "{not json");
-        WriteFile(Path.Combine(dir, "S1#a.json"), "{}");
-
-        Assert.Equal([ScopePrefSetStore.PrimarySlot, 2], store.ScenarioCurrentSlots("S1"));
-        Assert.True(store.DeleteScenarioCurrent("S1"));
-
-        Assert.False(File.Exists(Path.Combine(dir, "S1.json")));
-        Assert.False(File.Exists(Path.Combine(dir, "S1.json.bak")));
-        Assert.False(File.Exists(Path.Combine(dir, "S1#2.json")));
-        Assert.True(File.Exists(Path.Combine(dir, "S1#a.json")));
-        Assert.Equal(70.0, store.LoadScenarioCurrent("S10", ScopePrefSetStore.PrimarySlot)!.RangeNm);
-        Assert.Empty(store.ScenarioCurrentSlots("S1"));
-        Assert.False(store.DeleteScenarioCurrent("S1"));
     }
 
     [Fact]
@@ -774,9 +687,9 @@ public class ScopePrefSetStoreTests : IDisposable
 
         ScopePrefSetStore store = NewStore();
         Assert.Empty(store.LoadSets("ZOA"));
-        Assert.Null(store.LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot));
+        Assert.Null(store.LoadPositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot));
         Assert.Throws<IOException>(() => store.SaveSet("ZOA", Set("SR-DAY")));
-        Assert.Throws<IOException>(() => store.SaveCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set(null)));
+        Assert.Throws<IOException>(() => store.SavePositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set(null)));
         Assert.Contains(_log.Warnings, warning => warning.Contains("Could not back up"));
     }
 
@@ -804,7 +717,7 @@ public class ScopePrefSetStoreTests : IDisposable
         Exception? failure;
         using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            failure = Record.Exception(() => NewStore().SaveCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set("SR-NIGHT", 33)));
+            failure = Record.Exception(() => NewStore().SavePositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set("SR-NIGHT", 33)));
         }
 
         Assert.True((failure is null) || (failure is IOException) || (failure is UnauthorizedAccessException), failure?.ToString());
@@ -812,7 +725,7 @@ public class ScopePrefSetStoreTests : IDisposable
         Assert.DoesNotContain(_log.Warnings, warning => warning.Contains("Refusing to write"));
         if (failure is null)
         {
-            Assert.Equal("SR-NIGHT", NewStore().LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot)!.Name);
+            Assert.Equal("SR-NIGHT", NewStore().LoadPositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot)!.Name);
         }
     }
 
@@ -892,8 +805,6 @@ public class ScopePrefSetStoreTests : IDisposable
     [InlineData("SaveSet")]
     [InlineData("RenameSet")]
     [InlineData("DeleteSet")]
-    [InlineData("LoadCurrent")]
-    [InlineData("SaveCurrent")]
     public void UnsafeFacility_ThrowsArgumentExceptionNamingIt(string call)
     {
         ScopePrefSetStore store = NewStore();
@@ -906,8 +817,6 @@ public class ScopePrefSetStoreTests : IDisposable
             "SaveSet" => Assert.Throws<ArgumentException>(() => store.SaveSet(unsafeId, Set("SR-DAY"))),
             "RenameSet" => Assert.Throws<ArgumentException>(() => store.RenameSet(unsafeId, "SR-DAY", "SR-NIGHT")),
             "DeleteSet" => Assert.Throws<ArgumentException>(() => store.DeleteSet(unsafeId, "SR-DAY")),
-            "LoadCurrent" => Assert.Throws<ArgumentException>(() => store.LoadCurrent(unsafeId, ScopePrefSetStore.PrimarySlot)),
-            "SaveCurrent" => Assert.Throws<ArgumentException>(() => store.SaveCurrent(unsafeId, ScopePrefSetStore.PrimarySlot, Set(null))),
             _ => throw new ArgumentOutOfRangeException(nameof(call), call, "unknown call"),
         };
 
@@ -963,7 +872,7 @@ public class ScopePrefSetStoreTests : IDisposable
 
     private string SetsPath(string facility) => Path.Combine(_root, "prefsets", $"{facility}.json");
 
-    private string CurrentPath(string facility) => Path.Combine(_root, "current", $"{facility}.json");
+    private string CurrentPath(string facility) => Path.Combine(_root, "current-position", $"{facility}.json");
 
     private static void WriteFile(string path, string contents) => WriteFile(path, System.Text.Encoding.UTF8.GetBytes(contents));
 

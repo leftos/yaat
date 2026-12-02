@@ -519,7 +519,10 @@ public partial class MainViewModel
     /// <summary>The bundle entry naming the server the client dialled: <c>{"url": ...}</c>, its host scrubbed as the logs' are.</summary>
     private const string ServerEntry = "server.json";
 
-    /// <summary>The scheme, host and port of <paramref name="url"/>, dropping any credentials, path and query; the trimmed text when it does not parse.</summary>
+    /// <summary>
+    /// The scheme, host and port of <paramref name="url"/>, dropping any credentials, path and query; the trimmed text when
+    /// it does not parse.
+    /// </summary>
     private static string ServerAuthority(string url)
     {
         string trimmed = url.Trim();
@@ -1083,9 +1086,9 @@ public partial class MainViewModel
         // exactly as the docked views just did.
         _lastScenarioId = result.ScenarioId;
 
-        // Each Scope saved the outgoing view first thing; now each restores the recording's, by its student position or,
-        // with none, by its scenario.
-        RestoreScopesForSettingsKey(result.ScenarioId, ActiveRadarSettingsKey);
+        // Each Scope saved the outgoing view first thing; now each restores the recording's by its student position
+        // callsign, or shows its defaults with none.
+        RestoreScopesForSettingsKey(ActiveRadarSettingsKey);
 
         // Extra Ground windows follow their own airport, not the recording's: each re-evaluates whether it
         // mirrors the primary's layout.

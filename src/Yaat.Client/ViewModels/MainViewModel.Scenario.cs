@@ -905,9 +905,8 @@ public partial class MainViewModel
         SetActivePositionFromServer(bootstrap.PositionDisplayConfig);
 
         // Each Scope saved the outgoing view first thing; now each restores the incoming one by the scenario's student
-        // position (which first adopts the scenario's old per-scenario state) or, with none, by the scenario itself.
-        RestoreScopesForSettingsKey(bootstrap.ScenarioId, ActiveRadarSettingsKey);
-        MigrateRadarSettings(bootstrap.ScenarioId, ActiveRadarSettingsKey);
+        // position callsign, or shows its defaults with none.
+        RestoreScopesForSettingsKey(ActiveRadarSettingsKey);
 
         // Scenario auto-connect ATC positions appear in the controller list.
         _ = RefreshOnlineControllersAsync();
@@ -1087,8 +1086,8 @@ public partial class MainViewModel
             ground.ClearLayout();
         }
 
-        // Each Scope saves the scenario's view before the maps go, then detaches from the scenario and the facility, so
-        // the cleared view and the drop to no viewer below save under no key.
+        // Each Scope saves the scenario's view before the maps go, then detaches from its key, so the cleared view saves
+        // under no key.
         foreach (ScopeViewModel scope in AllScopeViews)
         {
             scope.EndScenario();

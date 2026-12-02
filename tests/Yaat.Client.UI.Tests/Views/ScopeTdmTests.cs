@@ -63,8 +63,12 @@ public class ScopeTdmTests : IDisposable
     {
         var scope = new ScopeViewModel(main, Store(), profileStore: null, ScopePrefSetStore.PrimarySlot);
         main.OpenScope = scope;
+        scope.SetSettingsKey(SettingsKey);
         return scope;
     }
+
+    /// <summary>The student position callsign the stored scopes keep their state under.</summary>
+    private static readonly RadarSettingsKey SettingsKey = new("OAK_TWR");
 
     private ScopePrefSetStore Store() => new(_root, AppLog.CreateLogger<ScopePrefSetStore>());
 
