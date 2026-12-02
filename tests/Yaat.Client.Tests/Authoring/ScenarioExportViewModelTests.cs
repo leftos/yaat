@@ -401,6 +401,48 @@ public sealed class ScenarioExportViewModelTests : IDisposable
         Assert.DoesNotContain(zip, n => n.Contains("not in the exported file", StringComparison.Ordinal));
     }
 
+    private const string SidecarOnlySettings = """{"activeRunways": {"OAK": ["28R"]}, "studentLowestPosition": "TWR"}""";
+
+    [Fact]
+    public async Task Export_Clean_SidecarOnlySettings_NoticeNamesThemDropped()
+    {
+        _fx.AddCopy("L1", "Lima");
+        File.WriteAllText(_fx.Store.GetScenarioSidecarPath(Zoa, "L1"), SidecarOnlySettings);
+        ScenarioBrowserViewModel browser = await BrowserOn("L1");
+        _fx.Prompts.ExportPath = Target("lima.json");
+
+        await _fx.Ui.Run(browser.ExportCleanJsonCommand.ExecuteAsync(null));
+
+        Assert.Equal(["Lima: Dropped YAAT-only parts: active runways for OAK, student lowest position TWR."], browser.Notices);
+    }
+
+    [Fact]
+    public void WarningNotices_FullSingleJson_SidecarOnlySettings_NamesThemDropped()
+    {
+        _fx.AddCopy("L1", "Lima");
+        File.WriteAllText(_fx.Store.GetScenarioSidecarPath(Zoa, "L1"), SidecarOnlySettings);
+        var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System);
+        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
+        export.Write(Zoa, "L1", result, Target("lima.json"));
+
+        IReadOnlyList<string> notices = ScenarioExportViewModel.WarningNotices("Lima", ExportKind.Full, result, sidecarIncluded: false);
+
+        Assert.Equal(["Lima: Dropped YAAT-only parts: active runways for OAK, student lowest position TWR."], notices);
+    }
+
+    [Fact]
+    public void WarningNotices_Zip_SidecarOnlySettings_AddsNothing()
+    {
+        _fx.AddCopy("L1", "Lima");
+        File.WriteAllText(_fx.Store.GetScenarioSidecarPath(Zoa, "L1"), SidecarOnlySettings);
+        var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System);
+        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
+
+        IReadOnlyList<string> notices = ScenarioExportViewModel.WarningNotices("Lima", ExportKind.Full, result, sidecarIncluded: true);
+
+        Assert.Empty(notices);
+    }
+
     [Fact]
     public void Prepare_NoLocalSidecar_ReadsTheCopyPlain()
     {

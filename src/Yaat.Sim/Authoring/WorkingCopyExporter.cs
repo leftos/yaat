@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
+using Yaat.Sim.Pilot;
 using Yaat.Sim.Scenarios;
 
 namespace Yaat.Sim.Authoring;
@@ -260,26 +261,66 @@ public static class WorkingCopyExporter
 
     /// <summary>
     /// The warning naming each YAAT-only part an export kept or dropped, and, for a full export, that the parts only the
-    /// sidecar holds are not in the exported file; null when it found none.
+    /// sidecar holds are not in the exported file; then the settings only the sidecar holds (active runways, the student's
+    /// lowest position), which every export that leaves the sidecar out drops. Null when there is none of either.
     /// </summary>
     /// <param name="kind">The export kind: a full export keeps the parts, a clean one drops them.</param>
     /// <param name="parts">The parts the export found.</param>
     /// <param name="sidecarParts">The reported parts the copy's own text does not carry.</param>
+    /// <param name="sidecarSettings">
+    /// The settings only the sidecar holds, as <see cref="DescribeSidecarOnly"/> names them; empty when the export carries
+    /// the sidecar or it holds none.
+    /// </param>
     /// <returns>The warning text, or null.</returns>
-    public static string? DescribeParts(ExportKind kind, IReadOnlyList<YaatOnlyPart> parts, IReadOnlyList<YaatOnlyPart> sidecarParts)
+    public static string? DescribeParts(
+        ExportKind kind,
+        IReadOnlyList<YaatOnlyPart> parts,
+        IReadOnlyList<YaatOnlyPart> sidecarParts,
+        IReadOnlyList<string> sidecarSettings
+    )
     {
         ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(sidecarParts);
-        if (parts.Count == 0)
+        ArgumentNullException.ThrowIfNull(sidecarSettings);
+        IReadOnlyList<string> settings = sidecarSettings;
+        if (kind == ExportKind.Clean)
         {
-            return null;
+            IReadOnlyList<string> dropped = [.. parts.Select(DescribePart), .. settings];
+            return (dropped.Count == 0) ? null : $"Dropped YAAT-only parts: {string.Join(", ", dropped)}.";
         }
 
-        string verb = (kind == ExportKind.Clean) ? "Dropped" : "Kept";
-        string text = $"{verb} YAAT-only parts: {string.Join(", ", parts.Select(DescribePart))}.";
-        return ((kind == ExportKind.Full) && (sidecarParts.Count > 0))
-            ? text + " Its YAAT-only settings in the sidecar are not in the exported file."
-            : text;
+        string? kept = (parts.Count == 0) ? null : $"Kept YAAT-only parts: {string.Join(", ", parts.Select(DescribePart))}.";
+        if ((kept is not null) && (sidecarParts.Count > 0))
+        {
+            kept += " Its YAAT-only settings in the sidecar are not in the exported file.";
+        }
+
+        string? droppedSettings = (settings.Count == 0) ? null : $"Dropped YAAT-only parts: {string.Join(", ", settings)}.";
+        return (kept, droppedSettings) switch
+        {
+            (null, null) => null,
+            (null, { } d) => d,
+            ({ } k, null) => k,
+            ({ } k, { } d) => $"{k} {d}",
+        };
+    }
+
+    /// <summary>
+    /// Names each setting only the scenario sidecar holds, as an export warning lists it: "active runways for {airport}"
+    /// for each airport with active runways (NONE included), then "student lowest position {code}".
+    /// </summary>
+    /// <param name="settings">The sidecar's sidecar-only settings.</param>
+    /// <returns>The names, in that order; empty when it holds neither.</returns>
+    public static IReadOnlyList<string> DescribeSidecarOnly(ScenarioSidecarOnly settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        List<string> names = [.. settings.ActiveRunwayTokens.Keys.Select(airport => $"active runways for {airport}")];
+        if (settings.StudentLowestPosition is { } level)
+        {
+            names.Add($"student lowest position {AtcPositionLevels.Code(level)}");
+        }
+
+        return names;
     }
 
     private static string DescribePart(YaatOnlyPart part) =>
@@ -618,4 +659,11 @@ public sealed record ExportResult(
     IReadOnlyList<YaatOnlyPart> Parts,
     IReadOnlyList<ExportIssue> Issues,
     IReadOnlyList<YaatOnlyPart> SidecarParts
-);
+)
+{
+    /// <summary>
+    /// Gets the settings only the copy's scenario sidecar holds (active runways, the student's lowest position), named by
+    /// <see cref="WorkingCopyExporter.DescribeSidecarOnly"/>: an export without the sidecar drops them. Empty when none.
+    /// </summary>
+    public IReadOnlyList<string> SidecarSettings { get; init; } = [];
+}

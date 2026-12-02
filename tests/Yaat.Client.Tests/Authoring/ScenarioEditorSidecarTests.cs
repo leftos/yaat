@@ -734,13 +734,37 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     }
 
     [Fact]
-    public async Task YaatOnlyChip_OnlyActiveRunways_StaysAtcTrainerCompatible()
+    public async Task YaatOnlyChip_OnlyActiveRunways_CountsAsYaatOnly()
     {
         ScenarioEditorViewModel editor = await OpenWithSidecar(OakPrimary, """{"activeRunways": {"OAK": ["28R"]}}""");
 
         ScenarioYaatOnlyViewModel chip = editor.YaatOnly!;
 
         Assert.Equal(("Active runways", "OAK"), (Assert.Single(chip.Rows).Setting, chip.Rows[0].Detail));
+        Assert.False(chip.IsCompatible);
+        Assert.Equal("YAAT-only: 1 setting", chip.ChipText);
+    }
+
+    [Fact]
+    public async Task YaatOnlyChip_SidecarOnlySettingsAtOpen_CountAsYaatOnly()
+    {
+        ScenarioEditorViewModel editor = await OpenWithSidecar(OakPrimary, """{"activeRunways": {"OAK": ["28R"]}, "studentLowestPosition": "TWR"}""");
+
+        ScenarioYaatOnlyViewModel chip = editor.YaatOnly!;
+
+        Assert.Equal([("Active runways", "OAK"), ("Student lowest position", "TWR")], chip.Rows.Select(r => (r.Setting, r.Detail)));
+        Assert.False(chip.IsCompatible);
+        Assert.Equal("YAAT-only: 2 settings", chip.ChipText);
+    }
+
+    [Fact]
+    public async Task YaatOnlyChip_NoSidecarOnlySettings_SaysCompatible()
+    {
+        ScenarioEditorViewModel editor = await OpenWithSidecar(OakPrimary, "{}");
+
+        ScenarioYaatOnlyViewModel chip = editor.YaatOnly!;
+
+        Assert.Empty(chip.Rows);
         Assert.True(chip.IsCompatible);
         Assert.Equal("ATCTrainer-compatible", chip.ChipText);
     }

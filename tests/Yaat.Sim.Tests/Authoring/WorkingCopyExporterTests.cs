@@ -103,7 +103,7 @@ public class WorkingCopyExporterTests
         Assert.Equal(7, exported["aircraft"]![0]!["unmodelledAircraftField"]!.GetValue<int>());
         Assert.Empty(result.Parts);
         Assert.Empty(result.Issues);
-        Assert.Null(WorkingCopyExporter.DescribeParts(ExportKind.Full, result.Parts, []));
+        Assert.Null(WorkingCopyExporter.DescribeParts(ExportKind.Full, result.Parts, [], []));
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public class WorkingCopyExporterTests
         Assert.Equal(expected.Select(p => (p.Kind, p.Name)), full.Parts.Select(p => (p.Kind, p.Name)));
         Assert.Equal(
             $"Dropped YAAT-only parts: {callsign} taxi time, {callsign} RPO note.",
-            WorkingCopyExporter.DescribeParts(ExportKind.Clean, clean.Parts, [])
+            WorkingCopyExporter.DescribeParts(ExportKind.Clean, clean.Parts, [], [])
         );
     }
 
@@ -144,7 +144,7 @@ public class WorkingCopyExporterTests
 
         YaatOnlyPart[] expected = [new("aircraftYaatField", "#1 taxi time"), new("aircraftYaatField", "#1 RPO note")];
         Assert.Equal(expected.Select(p => (p.Kind, p.Name)), clean.Parts.Select(p => (p.Kind, p.Name)));
-        Assert.Equal("Dropped YAAT-only parts: #1 taxi time, #1 RPO note.", WorkingCopyExporter.DescribeParts(ExportKind.Clean, clean.Parts, []));
+        Assert.Equal("Dropped YAAT-only parts: #1 taxi time, #1 RPO note.", WorkingCopyExporter.DescribeParts(ExportKind.Clean, clean.Parts, [], []));
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public class WorkingCopyExporterTests
             new("generatorEnabled", GeneratorId(source, 0)),
         ];
         Assert.Equal(expected.Select(p => (p.Kind, p.Name)), result.Parts.Select(p => (p.Kind, p.Name)));
-        string warning = WorkingCopyExporter.DescribeParts(ExportKind.Full, result.Parts, [])!;
+        string warning = WorkingCopyExporter.DescribeParts(ExportKind.Full, result.Parts, [], [])!;
         Assert.StartsWith("Kept", warning, StringComparison.Ordinal);
         Assert.Contains("VFR-NORTH", warning, StringComparison.Ordinal);
         Assert.Contains("OVER-1", warning, StringComparison.Ordinal);
@@ -225,7 +225,7 @@ public class WorkingCopyExporterTests
         Assert.Equal(source["name"]!.GetValue<string>(), exported["name"]!.GetValue<string>());
         YaatOnlyPart[] expected = [new("overflightGenerator", "OVER-1"), new("generatorEnabled", GeneratorId(source, 1))];
         Assert.Equal(expected.Select(p => (p.Kind, p.Name)), result.Parts.Select(p => (p.Kind, p.Name)));
-        string warning = WorkingCopyExporter.DescribeParts(ExportKind.Clean, result.Parts, [])!;
+        string warning = WorkingCopyExporter.DescribeParts(ExportKind.Clean, result.Parts, [], [])!;
         Assert.StartsWith("Dropped", warning, StringComparison.Ordinal);
         Assert.Contains("OVER-1", warning, StringComparison.Ordinal);
     }
@@ -479,7 +479,7 @@ public class WorkingCopyExporterTests
         Assert.Equal(
             "Kept YAAT-only parts: VFR arrival generator VFR-SIDECAR, live session flag. "
                 + "Its YAAT-only settings in the sidecar are not in the exported file.",
-            WorkingCopyExporter.DescribeParts(ExportKind.Full, result.Parts, result.SidecarParts)
+            WorkingCopyExporter.DescribeParts(ExportKind.Full, result.Parts, result.SidecarParts, [])
         );
     }
 
@@ -497,7 +497,7 @@ public class WorkingCopyExporterTests
         Assert.Equal(expected.Select(p => (p.Kind, p.Name)), result.Parts.Select(p => (p.Kind, p.Name)));
         Assert.Equal(
             "Dropped YAAT-only parts: VFR arrival generator VFR-SIDECAR, live session flag.",
-            WorkingCopyExporter.DescribeParts(ExportKind.Clean, result.Parts, result.SidecarParts)
+            WorkingCopyExporter.DescribeParts(ExportKind.Clean, result.Parts, result.SidecarParts, [])
         );
     }
 
@@ -517,7 +517,7 @@ public class WorkingCopyExporterTests
         Assert.Equal(result.Parts.Select(p => (p.Kind, p.Name)), result.SidecarParts.Select(p => (p.Kind, p.Name)));
         Assert.Equal(
             $"Kept YAAT-only parts: {callsign} RPO note. Its YAAT-only settings in the sidecar are not in the exported file.",
-            WorkingCopyExporter.DescribeParts(ExportKind.Full, result.Parts, result.SidecarParts)
+            WorkingCopyExporter.DescribeParts(ExportKind.Full, result.Parts, result.SidecarParts, [])
         );
     }
 

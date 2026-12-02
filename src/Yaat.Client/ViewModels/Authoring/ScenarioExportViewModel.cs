@@ -26,7 +26,8 @@ internal sealed class ScenarioExportViewModel(LocalScenarioStore store, TimeProv
     {
         string copyText = store.ReadWorkingCopyText(artccId, id);
         ScenarioMergedCopy merged = ScenarioSidecarFiles.Merge(copyText, store.GetScenarioSidecarPath(artccId, id));
-        return WorkingCopyExporter.Prepare(copyText, merged.Text, kind, WorkingCopyExporter.DefaultChecks);
+        ExportResult result = WorkingCopyExporter.Prepare(copyText, merged.Text, kind, WorkingCopyExporter.DefaultChecks);
+        return result with { SidecarSettings = WorkingCopyExporter.DescribeSidecarOnly(merged.SidecarOnly) };
     }
 
     /// <summary>Writes a prepared export to the path, then records the export; a failed write records nothing.</summary>
@@ -93,14 +94,16 @@ internal sealed class ScenarioExportViewModel(LocalScenarioStore store, TimeProv
     /// <param name="kind">Full or clean.</param>
     /// <param name="result">The written result.</param>
     /// <param name="sidecarIncluded">
-    /// Whether the export carries the scenario sidecar (a zip): then the parts only the sidecar holds are in it, and the
-    /// notice does not say they are missing.
+    /// Whether the export carries the scenario sidecar (a zip): then the parts and the settings only the sidecar holds are
+    /// in it, and the notice does not say they are missing or dropped.
     /// </param>
     /// <returns>The notice lines.</returns>
     public static IReadOnlyList<string> WarningNotices(string name, ExportKind kind, ExportResult result, bool sidecarIncluded)
     {
         var notices = new List<string>();
-        if (WorkingCopyExporter.DescribeParts(kind, result.Parts, sidecarIncluded ? [] : result.SidecarParts) is { } parts)
+        IReadOnlyList<YaatOnlyPart> sidecarParts = sidecarIncluded ? [] : result.SidecarParts;
+        IReadOnlyList<string> sidecarSettings = sidecarIncluded ? [] : result.SidecarSettings;
+        if (WorkingCopyExporter.DescribeParts(kind, result.Parts, sidecarParts, sidecarSettings) is { } parts)
         {
             notices.Add($"{name}: {parts}");
         }

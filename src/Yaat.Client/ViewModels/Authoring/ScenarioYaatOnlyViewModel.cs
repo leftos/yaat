@@ -10,8 +10,9 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// The Scenario Editor's YAAT-only chip in the status bar: whether an export of the open scenario is ATCTrainer-compatible,
 /// and each YAAT-only setting it uses, each with a link to where it is edited: one per part
 /// <see cref="WorkingCopyExporter.FindYaatOnlyParts"/> finds (the scan the export runs), then the settings that live only in
-/// the sidecar (each airport's active runways, the student's lowest position). Those are listed but leave the scenario
-/// compatible: an export neither carries nor loses them. Runs on the UI thread, reading the live document.
+/// the sidecar (each airport's active runways, the student's lowest position). Each counts as a YAAT-only setting, like
+/// the live session flag: a copy that sets one is not ATCTrainer-compatible, and an export that leaves the sidecar out
+/// names it as dropped. Runs on the UI thread, reading the live document.
 /// </summary>
 public sealed partial class ScenarioYaatOnlyViewModel : ObservableObject
 {
@@ -53,7 +54,7 @@ public sealed partial class ScenarioYaatOnlyViewModel : ObservableObject
     }
 
     /// <summary>Gets a value indicating whether the scenario uses no YAAT-only setting, so ATCTrainer can run it.</summary>
-    public bool IsCompatible => Rows.All(r => r.KeepsCompatibility);
+    public bool IsCompatible => Rows.Count == 0;
 
     /// <summary>Gets the chip's text: "ATCTrainer-compatible", "YAAT-only: 1 setting" or "YAAT-only: {n} settings".</summary>
     public string ChipText =>
@@ -117,12 +118,6 @@ public sealed record ScenarioYaatOnlyRow(string Setting, string Detail, string P
     /// <summary>Gets a value indicating whether the row links to its setting.</summary>
     public bool HasLink => Target is not null;
 
-    /// <summary>
-    /// Gets a value indicating whether the setting leaves the scenario ATCTrainer-compatible: one that lives only in the
-    /// sidecar (active runways, the student's lowest position), which an export neither carries nor loses.
-    /// </summary>
-    public bool KeepsCompatibility { get; init; }
-
     /// <summary>The row of a part the scan found.</summary>
     /// <param name="part">The part.</param>
     /// <param name="scenario">The scanned scenario, for an aircraft part's callsign.</param>
@@ -151,10 +146,7 @@ public sealed record ScenarioYaatOnlyRow(string Setting, string Detail, string P
         ArgumentNullException.ThrowIfNull(settings);
         foreach (string airport in settings.ActiveRunwayTokens.Keys)
         {
-            yield return new ScenarioYaatOnlyRow("Active runways", airport, General, new YaatOnlyTarget(ActiveRunwaysList, 0, null, airport))
-            {
-                KeepsCompatibility = true,
-            };
+            yield return new ScenarioYaatOnlyRow("Active runways", airport, General, new YaatOnlyTarget(ActiveRunwaysList, 0, null, airport));
         }
 
         if (settings.StudentLowestPosition is { } level)
@@ -164,10 +156,7 @@ public sealed record ScenarioYaatOnlyRow(string Setting, string Detail, string P
                 AtcPositionLevels.Code(level),
                 General,
                 new YaatOnlyTarget(SettingsList, 0, null, LowestPositionField)
-            )
-            {
-                KeepsCompatibility = true,
-            };
+            );
         }
     }
 
