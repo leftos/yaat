@@ -170,7 +170,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
         AirportSidecarWriteResult result = Write("SQL", "ZOA", ("TB", MovementAreaMark.NonMovement));
 
         Assert.Equal(SidecarWriteStatus.NotACheckout, result.Status);
-        Assert.Equal("Write sidecar needs a YAAT source checkout. Choose one under Settings > Sidecar checkout folder.", result.Message);
+        Assert.Equal("Write sidecar needs a YAAT source checkout. Choose one under Settings > Ground > Sidecar checkout folder.", result.Message);
         Assert.Empty(Directory.EnumerateFiles(ZoaAirports));
     }
 

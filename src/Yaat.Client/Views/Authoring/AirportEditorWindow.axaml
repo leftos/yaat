@@ -95,7 +95,7 @@
                 x:Name="WriteSidecarButton"
                 Header="Write sidecar"
                 Command="{Binding WriteSidecarCommand}"
-                ToolTip.Tip="Write the movement-area marks, gate areas and corner fillet overrides into the airport's sidecar in the checkout set in Settings &gt; Sidecar checkout folder"
+                ToolTip.Tip="Write the movement-area marks, gate areas and corner fillet overrides into the airport's sidecar in the checkout set in Settings &gt; Ground &gt; Sidecar checkout folder"
               />
             </MenuFlyout>
           </Button.Flyout>
@@ -144,25 +144,43 @@
           ToolTip.Tip="Delete the selected vertex, or the selected feature (Del)"
         />
         <Border Classes="vsep" />
-        <ToggleButton x:Name="SelectModeButton" Content="Select" ToolTip.Tip="Select features and drag vertices and points (Esc)" />
+        <ToggleButton
+          x:Name="SelectModeButton"
+          Content="Select"
+          ToolTip.Tip="Select features and drag vertices and points (Esc)"
+          IsEnabled="{Binding HasMap}"
+        />
         <ToggleButton
           x:Name="TaxiwayModeButton"
           Content="Taxiway"
           ToolTip.Tip="Draw a taxiway: click each vertex, then double-click the last one or press Enter (T)"
+          IsEnabled="{Binding HasMap}"
         />
-        <ToggleButton x:Name="RunwayModeButton" Content="Runway" ToolTip.Tip="Draw a runway: click one end, then the other (R)" />
-        <ToggleButton x:Name="ParkingModeButton" Content="Parking" ToolTip.Tip="Place a parking position with a click (P)" />
-        <ToggleButton x:Name="SpotModeButton" Content="Spot" ToolTip.Tip="Place a spot with a click (S)" />
-        <ToggleButton x:Name="HelipadModeButton" Content="Helipad" ToolTip.Tip="Place a helipad with a click (H)" />
+        <ToggleButton
+          x:Name="RunwayModeButton"
+          Content="Runway"
+          ToolTip.Tip="Draw a runway: click one end, then the other (R)"
+          IsEnabled="{Binding HasMap}"
+        />
+        <ToggleButton
+          x:Name="ParkingModeButton"
+          Content="Parking"
+          ToolTip.Tip="Place a parking position with a click (P)"
+          IsEnabled="{Binding HasMap}"
+        />
+        <ToggleButton x:Name="SpotModeButton" Content="Spot" ToolTip.Tip="Place a spot with a click (S)" IsEnabled="{Binding HasMap}" />
+        <ToggleButton x:Name="HelipadModeButton" Content="Helipad" ToolTip.Tip="Place a helipad with a click (H)" IsEnabled="{Binding HasMap}" />
         <ToggleButton
           x:Name="ProbeModeButton"
           Content="Probe"
           ToolTip.Tip="Probe the taxi route between two nodes: click one, then another (Esc clears)"
+          IsEnabled="{Binding HasMap}"
         />
         <ToggleButton
           x:Name="FilletModeButton"
           Content="Fillet"
           ToolTip.Tip="Inspect the fillet corners the map builds: click a corner (F; Esc clears)"
+          IsEnabled="{Binding HasMap}"
         />
       </StackPanel>
     </Border>
@@ -905,6 +923,17 @@
         </ScrollViewer>
       </DockPanel>
     </Border>
-    <local:AirportEditorCanvas x:Name="MapCanvas" />
+    <Grid>
+      <local:AirportEditorCanvas x:Name="MapCanvas" />
+      <TextBlock
+        x:Name="EmptyMapHint"
+        Classes="status"
+        Text="Open a map from the File menu to start editing."
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center"
+        IsHitTestVisible="False"
+        IsVisible="{Binding !HasMap}"
+      />
+    </Grid>
   </DockPanel>
 </Window>

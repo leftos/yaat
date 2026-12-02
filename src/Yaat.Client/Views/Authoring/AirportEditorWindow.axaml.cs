@@ -267,12 +267,12 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
     }
 
     /// <inheritdoc />
-    public async Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName)
+    public async Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName, string? openingName)
     {
         var parameters = new MessageBoxCustomParams
         {
             ContentTitle = "Unsaved changes",
-            ContentMessage = AirportEditorPromptText.UnsavedChanges(mapName),
+            ContentMessage = AirportEditorPromptText.UnsavedChanges(mapName, openingName),
             ButtonDefinitions =
             [
                 new ButtonDefinition { Name = ExportButtonName, IsDefault = true },

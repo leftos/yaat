@@ -190,7 +190,11 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     [NotifyPropertyChangedFor(nameof(SelectedFeature))]
     [NotifyPropertyChangedFor(nameof(TilesActive))]
     [NotifyPropertyChangedFor(nameof(IsDirty))]
+    [NotifyPropertyChangedFor(nameof(HasMap))]
     private AirportMapDocument? _document;
+
+    /// <summary>Gets a value indicating whether a map is open: the draw modes are off and the canvas shows a hint until one is.</summary>
+    public bool HasMap => Document is not null;
 
     /// <summary>Gets whether the open map differs from the one last opened or exported.</summary>
     public bool IsDirty => (Document is not null) && (!ReferenceEquals(Document, _cleanDocument));
@@ -435,10 +439,15 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         }
     }
 
-    /// <summary>Picks the mode a toolbar button or its key names, dropping a drawing in progress.</summary>
+    /// <summary>Picks the mode a toolbar button or its key names, dropping a drawing in progress; does nothing with no map open.</summary>
     /// <param name="mode">The mode.</param>
     public void PickMode(AirportEditorMode mode)
     {
+        if (!HasMap)
+        {
+            return;
+        }
+
         Mode = mode;
         DrawingCancelRequested?.Invoke(this, EventArgs.Empty);
     }
@@ -534,7 +543,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     /// "Export your changes to {name} before closing?" (Export... closes once the export wrote the map).
     /// </summary>
     /// <returns>True to close; false to stay open with the edits.</returns>
-    public Task<bool> CanCloseAsync() => ResolveUnsavedWorkAsync(closing: true);
+    public Task<bool> CanCloseAsync() => ResolveUnsavedWorkAsync(openingName: null);
 
     /// <summary>Cancels an open in flight; a later open does nothing.</summary>
     public void Dispose()
@@ -849,7 +858,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     private async Task OpenFromCacheAsync()
     {
         string? airportId = await _prompts.AskAirportIdAsync();
-        if ((!string.IsNullOrWhiteSpace(airportId)) && (await ResolveUnsavedWorkAsync(closing: false)))
+        if ((!string.IsNullOrWhiteSpace(airportId)) && (await ResolveUnsavedWorkAsync(airportId.Trim().ToUpperInvariant())))
         {
             await OpenAirportAsync(airportId);
         }
@@ -859,7 +868,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     private async Task OpenFileAsync()
     {
         string? path = await _prompts.PickMapFileAsync();
-        if ((!string.IsNullOrWhiteSpace(path)) && (await ResolveUnsavedWorkAsync(closing: false)))
+        if ((!string.IsNullOrWhiteSpace(path)) && (await ResolveUnsavedWorkAsync(Path.GetFileName(path))))
         {
             await OpenFilePathAsync(path);
         }
@@ -869,24 +878,24 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     private async Task OpenFolderAsync()
     {
         string? folder = await _prompts.PickMapFolderAsync();
-        if ((!string.IsNullOrWhiteSpace(folder)) && (await ResolveUnsavedWorkAsync(closing: false)))
+        if ((!string.IsNullOrWhiteSpace(folder)) && (await ResolveUnsavedWorkAsync(Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)))))
         {
             await OpenFolderPathAsync(folder);
         }
     }
 
-    private bool HasDocument() => Document is not null;
+    private bool HasDocument() => HasMap;
 
     [RelayCommand(CanExecute = nameof(HasDocument))]
     private async Task ExportMapAsync() => await ExportAsync();
 
     // True when nothing is lost by going on: no unsaved work, the user discarded it, or the export they chose wrote it;
     // then the same for the unwritten sidecar marks.
-    private async Task<bool> ResolveUnsavedWorkAsync(bool closing)
+    private async Task<bool> ResolveUnsavedWorkAsync(string? openingName)
     {
         if (IsDirty)
         {
-            UnsavedMapChoice choice = await _prompts.AskUnsavedMapChangesAsync(MapName());
+            UnsavedMapChoice choice = await _prompts.AskUnsavedMapChangesAsync(MapName(), openingName);
             bool goOn = choice switch
             {
                 UnsavedMapChoice.Export => await ExportAsync(),
@@ -899,7 +908,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
             }
         }
 
-        return await ResolveUnwrittenSidecarAsync(closing);
+        return await ResolveUnwrittenSidecarAsync(openingName is null);
     }
 
     // The map's file name, else its airport, else where it came from.
@@ -1502,7 +1511,7 @@ internal static class AirportEditorIssueRows
         foreach (AirportMapIssue issue in validation.Issues)
         {
             named.UnionWith(issue.NodeIds);
-            rows.Add(new AirportEditorIssueRow(SeverityOf(issue, validation.Layout), issue.Message, issue.Position));
+            rows.Add(new AirportEditorIssueRow(SeverityOf(issue, validation.Layout), TextOf(issue, validation.Layout), issue.Position));
         }
 
         foreach (GroundNode stand in validation.DisconnectedStands.Where(s => !named.Contains(s.Id)))
@@ -1523,6 +1532,20 @@ internal static class AirportEditorIssueRows
             1 => "1 issue",
             _ => string.Create(CultureInfo.InvariantCulture, $"{count} issues"),
         };
+
+    // An orphan node with a name reads as the feature it is ("Spot SPOT1 has no edges."); every other issue keeps the
+    // validator's own text, including an orphan node with no name.
+    private static string TextOf(AirportMapIssue issue, AirportGroundLayout? layout)
+    {
+        if ((issue.Code != "orphan-node") || (issue.NodeIds.Count != 1) || (layout is null))
+        {
+            return issue.Message;
+        }
+
+        return (layout.Nodes.TryGetValue(issue.NodeIds[0], out GroundNode? node)) && (!string.IsNullOrWhiteSpace(node.Name))
+            ? $"{node.Type} {node.Name} has no edges."
+            : issue.Message;
+    }
 
     private static AirportEditorIssueSeverity SeverityOf(AirportMapIssue issue, AirportGroundLayout? layout) =>
         (ErrorCodes.Contains(issue.Code)) || ((issue.Code == "orphan-node") && (NamesAStand(issue, layout)))

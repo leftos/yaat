@@ -872,7 +872,7 @@ public class AirportEditorFilletEditTests
         public Task<MapOverwriteChoice> AskOverwriteCommentsAsync(string fileName, MapCommentLines comments) =>
             Task.FromResult(MapOverwriteChoice.Cancel);
 
-        public Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName) => Task.FromResult(UnsavedMapChoice.Discard);
+        public Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName, string? openingName) => Task.FromResult(UnsavedMapChoice.Discard);
 
         public Task<string?> AskAirportIdAsync() => Task.FromResult<string?>(null);
 

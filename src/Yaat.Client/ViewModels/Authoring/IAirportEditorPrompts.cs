@@ -36,11 +36,12 @@ public interface IAirportEditorPrompts
 
     /// <summary>
     /// Asks what to do with unsaved edits before the window closes or another map opens over them:
-    /// "Export your changes to {name} before closing?"
+    /// "Export your changes to {name} before closing?" or "Export your changes to {name} before opening {target}?"
     /// </summary>
     /// <param name="mapName">The open map's name: its file's name, else its airport, else where it came from.</param>
+    /// <param name="openingName">The airport id, file name or folder name about to open, or null when the window is closing.</param>
     /// <returns>Export them first, drop them, or keep the map open with them and stop.</returns>
-    Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName);
+    Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName, string? openingName);
 
     /// <summary>
     /// Asks what to do with movement-area marks, gate areas and corner fillet override edits Write sidecar has not written,
@@ -122,10 +123,17 @@ public static class AirportEditorPromptText
         return $"{fileName} has {comments.Count} {lines}{example} that the export will not keep.";
     }
 
-    /// <summary>The unsaved-changes question: <c>Export your changes to {name} before closing?</c></summary>
+    /// <summary>
+    /// The unsaved-changes question: <c>Export your changes to {name} before closing?</c>, or, when another map is about to
+    /// open, <c>Export your changes to {name} before opening {target}?</c>
+    /// </summary>
     /// <param name="mapName">The open map's name.</param>
+    /// <param name="openingName">The airport id, file name or folder name about to open, or null when the window is closing.</param>
     /// <returns>The question.</returns>
-    public static string UnsavedChanges(string mapName) => $"Export your changes to {mapName} before closing?";
+    public static string UnsavedChanges(string mapName, string? openingName) =>
+        (openingName is null)
+            ? $"Export your changes to {mapName} before closing?"
+            : $"Export your changes to {mapName} before opening {openingName}?";
 
     /// <summary>
     /// The unwritten sidecar edits question: <c>Sidecar changes not written</c>, naming the airport and each kind of edit

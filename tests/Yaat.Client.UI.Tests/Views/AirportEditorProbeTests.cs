@@ -88,7 +88,7 @@ public class AirportEditorProbeTests
             Assert.Equal("Export the map as a GeoJSON file for vNAS data-admin (Ctrl+S)", (string?)ToolTip.GetTip(items[3]));
             Assert.Equal(
                 "Write the movement-area marks, gate areas and corner fillet overrides into the airport's sidecar in the checkout set in Settings > "
-                    + "Sidecar checkout folder",
+                    + "Ground > Sidecar checkout folder",
                 (string?)ToolTip.GetTip(items[4])
             );
         }
@@ -693,7 +693,7 @@ public class AirportEditorProbeTests
         public Task<MapOverwriteChoice> AskOverwriteCommentsAsync(string fileName, MapCommentLines comments) =>
             Task.FromResult(MapOverwriteChoice.Cancel);
 
-        public Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName) => Task.FromResult(UnsavedMapChoice.Discard);
+        public Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName, string? openingName) => Task.FromResult(UnsavedMapChoice.Discard);
 
         public Task<string?> AskAirportIdAsync() => Task.FromResult<string?>(null);
 

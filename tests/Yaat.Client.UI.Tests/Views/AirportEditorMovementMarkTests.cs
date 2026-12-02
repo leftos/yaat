@@ -292,7 +292,7 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
             window.ViewModel.WriteSidecarCommand.Execute(null);
 
             Assert.Equal(
-                "Write sidecar needs a YAAT source checkout. Choose one under Settings > Sidecar checkout folder.",
+                "Write sidecar needs a YAAT source checkout. Choose one under Settings > Ground > Sidecar checkout folder.",
                 window.ViewModel.StatusText
             );
             Assert.True(window.ViewModel.HasUnwrittenSidecarChanges);
@@ -738,7 +738,7 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
             return Task.FromResult(SidecarChoice);
         }
 
-        public Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName)
+        public Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName, string? openingName)
         {
             MapQuestions.Add(mapName);
             return Task.FromResult(UnsavedMapChoice.Discard);

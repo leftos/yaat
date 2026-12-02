@@ -289,7 +289,8 @@ public static class AirportSidecarWriter
     public const string CornerFilletsKey = "cornerFillets";
 
     /// <summary>The refusal for a folder that is not a YAAT source checkout.</summary>
-    public const string NotACheckoutMessage = "Write sidecar needs a YAAT source checkout. Choose one under Settings > Sidecar checkout folder.";
+    public const string NotACheckoutMessage =
+        "Write sidecar needs a YAAT source checkout. Choose one under Settings > Ground > Sidecar checkout folder.";
 
     private const string NameKey = "name";
 

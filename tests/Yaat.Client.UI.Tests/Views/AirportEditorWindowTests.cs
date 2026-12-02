@@ -96,6 +96,33 @@ public partial class AirportEditorWindowTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task WithNoMap_TheHintAsksForOne_AndTheDrawModesAreOff()
+    {
+        using var downloader = new AirportLayoutDownloader();
+        AirportEditorWindow window = NewWindow(downloader);
+        try
+        {
+            window.Show();
+            MainWindowHost.Pump();
+
+            TextBlock hint = window.FindControl<TextBlock>("EmptyMapHint")!;
+            Assert.True(hint.IsVisible);
+            Assert.Equal("Open a map from the File menu to start editing.", hint.Text);
+            Assert.False(window.FindControl<ToggleButton>("SpotModeButton")!.IsEnabled);
+
+            await window.ViewModel.OpenFileCommand.ExecuteAsync(null);
+            MainWindowHost.Pump();
+
+            Assert.False(hint.IsVisible);
+            Assert.True(window.FindControl<ToggleButton>("SpotModeButton")!.IsEnabled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     // A Settings change of the imagery toggle or its brightness reaches an open editor once it comes forward.
     [AvaloniaFact]
     public void ActivatingTheWindow_ReadsTheImageryToggleAndBrightnessFromThePreferences()
@@ -1840,7 +1867,7 @@ public partial class AirportEditorWindowTests
         public Task<MapOverwriteChoice> AskOverwriteCommentsAsync(string fileName, MapCommentLines comments) =>
             Task.FromResult(MapOverwriteChoice.Cancel);
 
-        public Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName)
+        public Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName, string? openingName)
         {
             UnsavedQuestions.Add(mapName);
             return HeldUnsaved?.Task ?? Task.FromResult(UnsavedChoice);

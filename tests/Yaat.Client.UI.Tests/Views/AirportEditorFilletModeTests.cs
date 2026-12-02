@@ -141,7 +141,7 @@ public class AirportEditorFilletModeTests
     }
 
     [AvaloniaFact]
-    public void NoAirportOpen_DrawsNoFilletLayer_AndNoInspector()
+    public void NoAirportOpen_DrawsNoFilletLayer_AndTheFilletModeStaysOff()
     {
         AirportEditorWindow window = NewWindow(work: null);
         try
@@ -149,8 +149,10 @@ public class AirportEditorFilletModeTests
             window.Show();
             MainWindowHost.Pump();
 
-            EnterFilletMode(window);
+            window.FindControl<ToggleButton>("FilletModeButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            MainWindowHost.Pump();
 
+            Assert.Equal(AirportEditorMode.Select, window.ViewModel.Mode);
             Assert.Null(MapCanvasOf(window).SnapshotForTesting()!.FilletOverlay);
             Assert.False(window.FindControl<Control>("FilletCornerSection")!.IsVisible);
         }
@@ -356,7 +358,7 @@ public class AirportEditorFilletModeTests
         public Task<MapOverwriteChoice> AskOverwriteCommentsAsync(string fileName, MapCommentLines comments) =>
             Task.FromResult(MapOverwriteChoice.Cancel);
 
-        public Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName) => Task.FromResult(UnsavedMapChoice.Discard);
+        public Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName, string? openingName) => Task.FromResult(UnsavedMapChoice.Discard);
 
         public Task<string?> AskAirportIdAsync() => Task.FromResult<string?>(null);
 

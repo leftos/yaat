@@ -123,22 +123,25 @@ public sealed class AirportEditorViewModelTests : IDisposable
         Assert.Equal(AirportEditorMode.Select, vm.Mode);
         Assert.False(vm.ReturnToSelect());
 
-        vm.PickMode(AirportEditorMode.DrawRunway);
+        await vm.OpenFilePathAsync(oak);
 
         Assert.Equal(1, cancels);
-        Assert.Equal(AirportEditorMode.DrawRunway, vm.Mode);
 
         vm.PickMode(AirportEditorMode.DrawRunway);
 
         Assert.Equal(2, cancels);
+        Assert.Equal(AirportEditorMode.DrawRunway, vm.Mode);
+
+        vm.PickMode(AirportEditorMode.DrawRunway);
+
+        Assert.Equal(3, cancels);
         Assert.True(vm.ReturnToSelect());
         Assert.Equal(AirportEditorMode.Select, vm.Mode);
 
         vm.PickMode(AirportEditorMode.PlaceSpot);
-        await vm.OpenFilePathAsync(oak);
 
         Assert.Equal(4, cancels);
-        Assert.Equal(AirportEditorMode.Select, vm.Mode);
+        Assert.Equal(AirportEditorMode.PlaceSpot, vm.Mode);
     }
 
     private static string? FeatureName(MapFeature feature) => feature.CloneProperties()?["name"]?.GetValue<string>();
@@ -1110,7 +1113,24 @@ public sealed class AirportEditorViewModelTests : IDisposable
             "a.geojson has 3 comment lines that the export will not keep.",
             AirportEditorPromptText.CommentLoss("a.geojson", new MapCommentLines(3, null))
         );
-        Assert.Equal("Export your changes to oak.geojson before closing?", AirportEditorPromptText.UnsavedChanges("oak.geojson"));
+        Assert.Equal("Export your changes to oak.geojson before closing?", AirportEditorPromptText.UnsavedChanges("oak.geojson", null));
+        Assert.Equal("Export your changes to oak.geojson before opening OAK?", AirportEditorPromptText.UnsavedChanges("oak.geojson", "OAK"));
+    }
+
+    [Fact]
+    public async Task OpeningAnotherAirportFromTheCache_Asks_NamingTheMapAndTheAirportAboutToOpen()
+    {
+        var prompts = new FakeAirportEditorPrompts();
+        using AirportEditorViewModel vm = await OpenOakAsync(prompts);
+        vm.DeleteFeature(0);
+        prompts.AirportId = " oak";
+        prompts.UnsavedChoice = UnsavedMapChoice.Cancel;
+
+        await vm.OpenFromCacheCommand.ExecuteAsync(null);
+
+        string mapName = Assert.Single(prompts.UnsavedQuestions);
+        string? openingName = Assert.Single(prompts.UnsavedOpeningNames);
+        Assert.Equal("Export your changes to oak.geojson before opening OAK?", AirportEditorPromptText.UnsavedChanges(mapName, openingName));
     }
 
     [Fact]
@@ -1425,6 +1445,55 @@ public sealed class AirportEditorViewModelTests : IDisposable
         vm.CenterOnIssueCommand.Execute(Assert.Single(vm.Issues));
 
         Assert.Equal([at], zooms);
+    }
+
+    [Fact]
+    public async Task AnOrphanSpot_NamesTheFeatureInItsIssueRow()
+    {
+        var seams = new ValidationSeams { Answer = (target, _) => Task.FromResult(RealOutcome(target)) };
+        using AirportEditorViewModel vm = EditorWith(seams);
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+
+        vm.AddFeature("spot", Point);
+        seams.Gates[0].Elapse();
+        await vm.ValidationLoad;
+
+        AirportEditorIssueRow row = Assert.Single(vm.Issues, issue => issue.Text.Contains("SPOT1", StringComparison.Ordinal));
+        Assert.Equal("Spot SPOT1 has no edges.", row.Text);
+    }
+
+    [Fact]
+    public void AnOrphanNodeWithNoName_KeepsTheValidatorsText()
+    {
+        var layout = new AirportGroundLayout
+        {
+            AirportId = "OAK",
+            Nodes = new Dictionary<int, GroundNode>
+            {
+                [7] = new()
+                {
+                    Id = 7,
+                    Position = new LatLon(37.7, -122.2),
+                    Type = GroundNodeType.Spot,
+                },
+            },
+        };
+        var issue = new AirportMapIssue("orphan-node", "Node #7 (Spot) at (37.700000,-122.200000) has no edges. Origin: map", null) { NodeIds = [7] };
+
+        AirportEditorIssueRow row = Assert.Single(AirportEditorIssueRows.Build(new AirportMapValidationResult(layout, [issue])));
+
+        Assert.Equal(issue.Message, row.Text);
+    }
+
+    [Fact]
+    public void PickMode_WithNoMapOpen_LeavesTheModeUnchanged()
+    {
+        using var vm = new AirportEditorViewModel(_folder.Loader(), new FakeAirportEditorPrompts(), NoAirportImagery.Instance, null);
+        Assert.False(vm.HasMap);
+
+        vm.PickMode(AirportEditorMode.PlaceSpot);
+
+        Assert.Equal(AirportEditorMode.Select, vm.Mode);
     }
 
     [Fact]
@@ -2507,6 +2576,9 @@ internal sealed class FakeAirportEditorPrompts : IAirportEditorPrompts
     /// <summary>Gets the map name each unsaved-changes question named.</summary>
     public List<string> UnsavedQuestions { get; } = [];
 
+    /// <summary>Gets the airport id, file name or folder name each unsaved-changes question named as about to open, or null when closing.</summary>
+    public List<string?> UnsavedOpeningNames { get; } = [];
+
     public Task<string?> PickExportFileAsync(string suggestedPath)
     {
         ExportSuggestions.Add(suggestedPath);
@@ -2519,9 +2591,10 @@ internal sealed class FakeAirportEditorPrompts : IAirportEditorPrompts
         return Task.FromResult(OverwriteChoices.Count > 0 ? OverwriteChoices.Dequeue() : MapOverwriteChoice.Cancel);
     }
 
-    public Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName)
+    public Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName, string? openingName)
     {
         UnsavedQuestions.Add(mapName);
+        UnsavedOpeningNames.Add(openingName);
         return Task.FromResult(UnsavedChoice);
     }
 

@@ -1735,7 +1735,7 @@ public sealed class AirportEditorGateAreaTests : IDisposable
             return Task.FromResult(SidecarChoice);
         }
 
-        public Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName) => Task.FromResult(UnsavedMapChoice.Discard);
+        public Task<UnsavedMapChoice> AskUnsavedMapChangesAsync(string mapName, string? openingName) => Task.FromResult(UnsavedMapChoice.Discard);
 
         public Task<string?> PickExportFileAsync(string suggestedPath) => Task.FromResult<string?>(null);
 
