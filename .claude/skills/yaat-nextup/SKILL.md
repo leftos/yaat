@@ -25,6 +25,8 @@ The generic loop is the user-level `nextup` skill; this file supplies only what 
 
   The Discord bot labels `/create-issue` reports `bug`; an unlabelled issue (agent-filed, Linear-synced) is judged from its body. **Triage** places each user submission in `Bug reports and feature requests` and adds it to the open release, and no release is cut while a user-reported bug is open unless the user explicitly agreed to defer it (`prepare-release` step 2.5).
 
+  **An owner's release placement stands.** A user submission the owner has already put in a release slot (`vNext+1` or later, or `vHotfix`) stays where it is: the owner places one past `vNext` on purpose, when it is too large or too low in priority to hold up the cut. Triage and every later step leave its slot alone; a session that thinks it belongs in `vNext` asks the owner with `AskUserQuestion` before moving it.
+
   **An item that blocks one in the open release joins it too**: whenever an **add**, a **split** or a ruling makes an open issue wait on another (a sub-issue of a release item, a tool or fix the release item needs first), add the blocker to the open release and record the relation (`linear edit <blocker ID> --blocks <the release item ID>`), so the release's issue list shows everything it waits on.
 
   Adding to the open release is `linear release add yaat <ID>...` (`--next` for `vNext+1`, the release after, which never fences work; `--hotfix` for `vHotfix`, the owner's call alone); never the MCP's `addReleases: ["vNext"]`, since every pipeline names its open release `vNext` and the name is ambiguous.
