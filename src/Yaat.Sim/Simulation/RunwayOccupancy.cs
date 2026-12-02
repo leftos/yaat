@@ -779,21 +779,21 @@ public static class RunwayOccupancy
     public static bool IsRestrictedShortOfTheMarking(AircraftState ac, RunwayInfo runway, AirportGroundLayout layout) =>
         IsRestricted(ac, runway, layout, AircraftBody.Of(ac.AircraftType));
 
-    private static bool IsRestricted(AircraftState ac, RunwayInfo runway, AirportGroundLayout layout, AircraftBody body)
-    {
-        AircraftGroundOps ground = ac.Ground;
-        if (IsHoldInEffect(ac) || (ac.Phases?.CurrentPhase is HoldingShortPhase))
-        {
-            return true;
-        }
+    private static bool IsRestricted(AircraftState ac, RunwayInfo runway, AirportGroundLayout layout, AircraftBody body) =>
+        IsHeldOrYielding(ac) || (ac.Phases?.CurrentPhase is HoldingShortPhase) || RouteStopsShortOfTheMarking(ac, runway, layout, body);
 
-        if ((ground.SpeedLimit is { } limitKts) && (limitKts <= 0.0) && (ground.AutoYieldTarget is not null))
-        {
-            return true;
-        }
+    /// <summary>
+    /// A HOLD or GIVEWAY acting on the aircraft now (<see cref="IsHoldInEffect"/>), or a ground-conflict yield
+    /// (<see cref="IsYielding"/>): the hold/yield half of <see cref="IsRestrictedShortOfTheMarking"/>, shared with
+    /// <see cref="OccupiedRunwayGoAround"/>'s go-around reading.
+    /// </summary>
+    internal static bool IsHeldOrYielding(AircraftState ac) => IsHoldInEffect(ac) || IsYielding(ac);
 
-        return RouteStopsShortOfTheMarking(ac, runway, layout, body);
-    }
+    /// <summary>
+    /// Yielding to traffic by the ground-conflict detector: a zero speed limit with a yield target (a path blocked by traffic).
+    /// </summary>
+    private static bool IsYielding(AircraftState ac) =>
+        (ac.Ground.SpeedLimit is { } limitKts) && (limitKts <= 0.0) && (ac.Ground.AutoYieldTarget is not null);
 
     /// <summary>
     /// A HOLD or GIVEWAY that is acting on the aircraft now. A GIVEWAY does not act on its landing runway
