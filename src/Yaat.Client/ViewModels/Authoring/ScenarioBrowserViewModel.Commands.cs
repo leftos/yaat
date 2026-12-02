@@ -209,11 +209,12 @@ public sealed partial class ScenarioBrowserViewModel
         await PromptAsync(row.Name, () => LoadInRoomAsync(load, row), false).ConfigureAwait(false);
     }
 
-    // What Test in Room sends: the working copy's own text, and the text of the scenario sidecar kept beside it (the server
-    // merges it as it merges a bundled one), else "{}": the editor shows the plain copy, so nothing is merged.
+    // What Test in Room sends: the working copy's own text, with the empty numbers an older file holds as null repaired (the
+    // stored file is left as it is), and the text of the scenario sidecar kept beside it (the server merges it as it merges a
+    // bundled one), else "{}": the editor shows the plain copy, so nothing is merged.
     private static RoomLoad ReadForRoom(LocalScenarioStore store, string artcc, string id)
     {
-        string json = store.ReadWorkingCopyText(artcc, id);
+        string json = ScenarioNullNormalizer.Repair(store.ReadWorkingCopyText(artcc, id), out _);
         ScenarioMergedCopy merged = ScenarioSidecarFiles.Merge(json, store.GetScenarioSidecarPath(artcc, id));
         if ((merged.Off != ScenarioSidecarOff.None) || (merged.SidecarPath is not { } path) || !File.Exists(path))
         {

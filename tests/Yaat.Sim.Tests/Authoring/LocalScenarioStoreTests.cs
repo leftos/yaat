@@ -297,6 +297,37 @@ public class LocalScenarioStoreTests
         );
 
     [Fact]
+    public void Load_WorkingCopyWithARepeatedRootKey_IsListedCorrupt_WithTheReason() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+                store.CreateWorkingCopy(Zoa, IdA);
+                File.WriteAllText(
+                    TrainingFixtures.LocalPath(root, IdA),
+                    """
+                    {
+                      "id": "A1",
+                      "name": "Alpha",
+                      "name": "Alpha again",
+                      "artccId": "ZOA"
+                    }
+                    """
+                );
+
+                ArtccStoreListing listing = store.Load(Zoa);
+
+                Assert.True(Assert.Single(listing.WorkingCopies).Corrupt);
+                Assert.Contains(
+                    listing.Problems,
+                    p =>
+                        (p.FileName == $"local/{IdA}.json")
+                        && p.Reason.Contains("not a scenario: the key \"name\" appears more than once at the top level", StringComparison.Ordinal)
+                );
+            }
+        );
+
+    [Fact]
     public void WorkingCopy_SemanticallyEqualServerReorder_DoesNotMarkChanged() =>
         InRoot(
             (root, store) =>
@@ -726,6 +757,62 @@ public class LocalScenarioStoreTests
                 WorkingCopyEntry again = Assert.Single(store.Load(Zoa).WorkingCopies);
                 Assert.True(again.UnexportedChanges);
                 Assert.Equal(ExportedAt, again.LastExport);
+            }
+        );
+
+    private const string ScenarioSidecarText = "{\n  \"liveSession\": true\n}\n";
+
+    [Fact]
+    public void RecordExport_WithAScenarioSidecar_ClearsUnexportedChanges() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+                store.CreateWorkingCopy(Zoa, IdA);
+                File.WriteAllText(store.GetScenarioSidecarPath(Zoa, IdA), ScenarioSidecarText);
+
+                store.RecordExport(Zoa, IdA, ExportedAt);
+
+                WorkingCopyEntry exported = Assert.Single(store.Load(Zoa).WorkingCopies);
+                Assert.False(exported.UnexportedChanges);
+                Assert.Equal(ExportedAt, exported.LastExport);
+            }
+        );
+
+    [Fact]
+    public void RecordExport_ThenTheScenarioSidecarAloneEdited_ReadsAsUnexported() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+                store.CreateWorkingCopy(Zoa, IdA);
+                string sidecarPath = store.GetScenarioSidecarPath(Zoa, IdA);
+                File.WriteAllText(sidecarPath, ScenarioSidecarText);
+                store.RecordExport(Zoa, IdA, ExportedAt);
+
+                File.WriteAllText(sidecarPath, "{\n  \"liveSession\": false\n}\n");
+
+                WorkingCopyEntry copy = Assert.Single(store.Load(Zoa).WorkingCopies);
+                Assert.True(copy.UnexportedChanges);
+                Assert.Equal(ExportedAt, copy.LastExport);
+            }
+        );
+
+    [Fact]
+    public void RecordExport_ThenAScenarioSidecarAdded_ReadsAsUnexported() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+                store.CreateWorkingCopy(Zoa, IdA);
+                store.RecordExport(Zoa, IdA, ExportedAt);
+                Assert.False(Assert.Single(store.Load(Zoa).WorkingCopies).UnexportedChanges);
+
+                File.WriteAllText(store.GetScenarioSidecarPath(Zoa, IdA), ScenarioSidecarText);
+
+                WorkingCopyEntry copy = Assert.Single(store.Load(Zoa).WorkingCopies);
+                Assert.True(copy.UnexportedChanges);
+                Assert.Equal(ExportedAt, copy.LastExport);
             }
         );
 

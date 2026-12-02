@@ -477,6 +477,51 @@ public class LocalScenarioStoreAuthoringTests
             }
         );
 
+    // A root object that names a key twice: no scenario object can be read from it, so the import refuses it by name.
+    private const string RepeatedRootKey = """
+        {
+          "id": "DUP4",
+          "name": "Dup",
+          "name": "Dup again",
+          "artccId": "ZOA"
+        }
+        """;
+
+    [Fact]
+    public void Import_RootKeyRepeated_IsRejectedNamingTheKey_WritesNothing() =>
+        InRoot(
+            (root, store) =>
+            {
+                ImportResult result = store.ImportScenario(Zoa, RepeatedRootKey, ImportIdChoice.NewId, Ids(41), null);
+
+                Assert.Equal(ImportOutcome.Rejected, result.Outcome);
+                Assert.Equal("not a scenario: the key \"name\" appears more than once at the top level", result.Reason);
+                Assert.Null(result.Id);
+                Assert.False(Directory.Exists(Path.Combine(root, Zoa)));
+            }
+        );
+
+    [Fact]
+    public void Import_RootKeysDifferingOnlyInCase_AreNotARepeat_Imports() =>
+        InRoot(
+            (root, store) =>
+            {
+                const string Json = """
+                    {
+                      "id": "CASE1",
+                      "name": "Case",
+                      "Name": "Case again",
+                      "artccId": "ZOA"
+                    }
+                    """;
+
+                ImportResult result = store.ImportScenario(Zoa, Json, ImportIdChoice.KeepId, Ids(42), null);
+
+                Assert.Equal(ImportOutcome.Imported, result.Outcome);
+                Assert.Equal(Json, store.ReadWorkingCopyText(Zoa, result.Id!));
+            }
+        );
+
     [Theory]
     [InlineData("{ not json", ImportIdChoice.NewId)]
     [InlineData("{ not json", ImportIdChoice.KeepId)]

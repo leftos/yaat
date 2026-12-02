@@ -1431,6 +1431,34 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Import_AFileWithARepeatedRootKey_IsRejected_AndStoresNothing()
+    {
+        _prompts.ImportFiles =
+        [
+            WriteFile(
+                "repeated.json",
+                """
+                {
+                  "id": "R1",
+                  "name": "Repeated",
+                  "name": "Repeated again",
+                  "artccId": "ZOA"
+                }
+                """
+            ),
+        ];
+        ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
+
+        await _ui.Run(vm.ImportCommand.ExecuteAsync(null));
+
+        Assert.Contains(
+            vm.Notices,
+            n => n == "repeated.json: not imported: not a scenario: the key \"name\" appears more than once at the top level"
+        );
+        Assert.Empty(vm.LocalRows);
+    }
+
+    [Fact]
     public async Task Import_OlderEditorNulls_NoticeSaysHowManyItFixed()
     {
         _prompts.ImportFiles =
@@ -1598,6 +1626,34 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
 
         Select(vm, Assert.Single(vm.ServerRows));
         Assert.False(vm.TestInRoomCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task TestInRoom_ACopyWithOlderEditorNulls_SendsTheRepairedText_AndLeavesTheFile()
+    {
+        const string Stored = """
+            {
+              "id": "L1",
+              "name": "Lima",
+              "artccId": "ZOA",
+              "aircraft": [
+                { "id": "ac1", "presetCommands": [{ "id": "p1", "command": "FH 010", "timeOffset": null }] }
+              ]
+            }
+            """;
+        _store.CreateLocalScenario(Zoa, Stored, "L1");
+        string onDisk = _store.ReadWorkingCopyText(Zoa, "L1");
+        _canLoadInRoom = true;
+        ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
+        Select(vm, Assert.Single(vm.LocalRows));
+
+        await _ui.Run(vm.TestInRoomCommand.ExecuteAsync(null));
+
+        string sent = Assert.Single(_roomLoads).Json;
+        Assert.Contains("\"timeOffset\": null", onDisk, StringComparison.Ordinal);
+        Assert.Equal(ScenarioNullNormalizer.Repair(onDisk, out _), sent);
+        Assert.DoesNotContain("\"timeOffset\": null", sent, StringComparison.Ordinal);
+        Assert.Equal(onDisk, _store.ReadWorkingCopyText(Zoa, "L1"));
     }
 
     [Fact]

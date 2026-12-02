@@ -356,9 +356,9 @@ public sealed partial class LocalScenarioStore
     }
 
     /// <summary>
-    /// Records that a working copy was exported as it is on disk now: its sidecar keeps the time and the copy's content
-    /// hash, so the copy has unexported changes again once its content differs. Its origin and base are left as they were;
-    /// a copy with no sidecar gets a local-only one.
+    /// Records that a working copy was exported as it is on disk now: its sidecar keeps the time and the content hash of
+    /// the copy and its scenario sidecar, so the copy has unexported changes again once either differs. Its origin and base
+    /// are left as they were; a copy with no sidecar gets a local-only one.
     /// </summary>
     /// <param name="artccId">The ARTCC.</param>
     /// <param name="id">The working copy's id.</param>
@@ -385,7 +385,8 @@ public sealed partial class LocalScenarioStore
             }
 
             WorkingCopySidecar sidecar = ReadSidecarForUpdate(dir, id, "No export was recorded");
-            WriteSidecar(dir, id, sidecar with { LastExport = at, LastExportHash = ComputeContentHash(scenario!) });
+            string hash = ComputeExportHash(ComputeContentHash(scenario!), ReadScenarioSidecarText(dir, id));
+            WriteSidecar(dir, id, sidecar with { LastExport = at, LastExportHash = hash });
             if (Log.IsEnabled(LogLevel.Information))
             {
                 Log.LogInformation("Recorded an export of working copy {Id} of {ArtccId}", id, artccId);
@@ -773,8 +774,10 @@ public sealed partial class LocalScenarioStore
         string? hash = (scenario is null) ? null : ComputeContentHash(scenario);
         bool modified = (hash is not null) && (sidecar.BaseContentHash is not null) && (hash != sidecar.BaseContentHash);
 
-        // Against the last export, else the content it started from; a copy with neither exists nowhere on vNAS.
-        bool unexported = (hash is not null) && (hash != (sidecar.LastExportHash ?? sidecar.BaseContentHash));
+        // Against the last export, which covers the copy and its scenario sidecar, else the content it started from, which
+        // is the copy alone; a copy with neither exists nowhere on vNAS.
+        string? exportHash = (hash is null) ? null : CurrentExportHash(hash, dir, id, sidecar);
+        bool unexported = (exportHash is not null) && (exportHash != (sidecar.LastExportHash ?? sidecar.BaseContentHash));
         return new WorkingCopyEntry(
             id,
             sidecar.OriginId,
@@ -1098,7 +1101,8 @@ public sealed partial class LocalScenarioStore
 
     /// <summary>
     /// The corrupt-file rule shared by bodies, mirrors and working copies: malformed JSON, a top-level value that is not
-    /// an object, or an object without a text <c>id</c> or <c>name</c>. Null when the text is a scenario.
+    /// an object, an object that names a key twice at the top level, or an object without a text <c>id</c> or <c>name</c>.
+    /// Null when the text is a scenario.
     /// </summary>
     /// <param name="text">The scenario text.</param>
     /// <param name="scenario">The parsed scenario when the text is one; null otherwise.</param>
@@ -1109,6 +1113,12 @@ public sealed partial class LocalScenarioStore
         JsonNode? node;
         try
         {
+            using var document = JsonDocument.Parse(text);
+            if (RootRepeatedKey(document.RootElement) is { } key)
+            {
+                return $"not a scenario: the key \"{key}\" appears more than once at the top level";
+            }
+
             node = JsonNode.Parse(text);
         }
         catch (JsonException ex)
@@ -1135,9 +1145,48 @@ public sealed partial class LocalScenarioStore
 
     private static string TextOf(JsonObject obj, string key) => obj[key]!.GetValue<string>();
 
+    // The first key the root object of the document names twice, in document order, or null when it names each once; a root
+    // that is not an object has no key. Keys compare by exact spelling, as JSON keys do.
+    private static string? RootRepeatedKey(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (JsonProperty property in root.EnumerateObject())
+        {
+            if (!seen.Add(property.Name))
+            {
+                return property.Name;
+            }
+        }
+
+        return null;
+    }
+
     // The SHA-256 of the content with every object's keys sorted and every number in one form, so key order, whitespace
     // and number spelling (250.0, 250, 2.5e2) do not count.
     private static string ComputeContentHash(JsonNode node) => ComputeVersion(Canonical(node)!.ToJsonString());
+
+    // The hash a copy's unexported changes are measured with: the one its last export recorded, which covers the copy and
+    // its scenario sidecar, or, before it ever was exported, the copy alone: a sidecar exists nowhere on vNAS.
+    private static string CurrentExportHash(string hash, string dir, string id, WorkingCopySidecar sidecar) =>
+        (sidecar.LastExportHash is null) ? hash : ComputeExportHash(hash, ReadScenarioSidecarText(dir, id));
+
+    // The hash the export record holds: the copy's own content hash, folded with the raw text of the scenario sidecar beside
+    // it, so a copy whose sidecar alone changed has unexported changes again. A copy with no sidecar hashes as it always
+    // did.
+    private static string ComputeExportHash(string contentHash, string? sidecarText) =>
+        (sidecarText is null) ? contentHash : ComputeVersion(contentHash + "\n" + sidecarText);
+
+    // The raw text of the scenario sidecar beside a working copy, or null when it has none.
+    private static string? ReadScenarioSidecarText(string dir, string id)
+    {
+        string path = ScenarioSidecarFilePath(dir, id);
+        return File.Exists(path) ? File.ReadAllText(path) : null;
+    }
 
     private static JsonNode? Canonical(JsonNode? node) =>
         node switch

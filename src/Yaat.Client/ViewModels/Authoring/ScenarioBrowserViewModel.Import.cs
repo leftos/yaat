@@ -297,14 +297,15 @@ public sealed partial class ScenarioBrowserViewModel
     private static ScenarioIdConflict? ConflictOf(LocalScenarioStore store, string artcc, ImportFile file) =>
         ((file.Id is not null) && LocalScenarioStore.IsValidId(file.Id)) ? store.FindIdConflict(artcc, file.Id) : null;
 
-    // The file's id and name when it is a JSON object holding them as text; the store judges the rest.
+    // The file's id and name when it is a JSON object holding them as text; the store judges the rest. Text JsonObject
+    // refuses to fill (a repeated root key) has neither, so the store refuses it with the reason it gives.
     private static (string? Id, string? Name) PeekIdAndName(string text)
     {
         try
         {
             return JsonNode.Parse(text) is JsonObject scenario ? (TextField(scenario, "id"), TextField(scenario, "name")) : (null, null);
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
             return (null, null);
         }
