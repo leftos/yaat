@@ -30,6 +30,9 @@ namespace Yaat.Client.UI.Tests.Views;
 /// </summary>
 public class ScopeToolbarTests
 {
+    /// <summary>How many layout pumps <see cref="SettledTray"/> allows before it fails as hung.</summary>
+    private const int TraySettlePumpLimit = 200;
+
     private static Task<(MainViewModel Main, ScopeViewModel Scope, ScopeWindow Window)> OpenAsync(Size? size = null) =>
         OpenScopeAsync(size, _ => { });
 
@@ -148,6 +151,37 @@ public class ScopeToolbarTests
         window.UpdateLayout();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>
+    /// The bar's tray, pumped until its layout has settled: the tray and every button in it are arranged, and the last
+    /// button's bounds read the same on two consecutive pumps. One <see cref="Settle"/> after a click is enough on an
+    /// idle machine, but under load the tray's wrap and the last button's bounds can still change on a later layout
+    /// pass, which leaves a hit test beside the tray reading geometry that has not landed yet. Bounded by a pump count
+    /// as a hang guard, so a passing run never waits it out.
+    /// </summary>
+    private static Border SettledTray(Window window)
+    {
+        (Button? Last, Rect Bounds) previous = (null, default);
+        int stablePumps = 0;
+        for (int pump = 0; pump < TraySettlePumpLimit; pump++)
+        {
+            Settle(window);
+            Border tray = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Tray");
+            Button[] buttons = TrayButtons(window);
+            bool arranged = (buttons.Length > 0) && tray.IsMeasureValid && tray.IsArrangeValid && buttons.All(b => b.IsArrangeValid);
+            bool unchanged = arranged && ReferenceEquals(previous.Last, buttons[^1]) && (previous.Bounds == buttons[^1].Bounds);
+            stablePumps = unchanged ? stablePumps + 1 : 0;
+            if (stablePumps >= 2)
+            {
+                return tray;
+            }
+
+            previous = (buttons.Length > 0) ? (buttons[^1], buttons[^1].Bounds) : (null, default);
+        }
+
+        Assert.Fail($"the Maps tray never settled after {TraySettlePumpLimit} pumps");
+        return null!; // unreachable — Assert.Fail throws
     }
 
     /// <summary>Presses <paramref name="chevron"/> until it disables itself, at most <paramref name="most"/> times.</summary>
@@ -772,9 +806,8 @@ public class ScopeToolbarTests
         try
         {
             Click(ButtonOf(window, ScopeButtonId.Maps));
-            Settle(window);
+            Border tray = SettledTray(window);
 
-            Border tray = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Tray");
             Button last = TrayButtons(window).Last();
             Point lastEnd = last.TranslatePoint(new Point(last.Bounds.Width, last.Bounds.Height / 2), tray)!.Value;
             Assert.True(lastEnd.Y > 45, "the tray wraps into a second block");
