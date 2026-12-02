@@ -4,6 +4,7 @@
 
 ### Added
 
+- The Radar View's STARS DCB has a MAP LIST tile, and the classic MAPS tray a SEARCH button, opening a list to find video maps by number or name and turn them on or off.
 - YAAT-only buttons on the STARS, MIXED and ERAM toolbars show a tooltip saying what each one does.
 - An IFR aircraft whose route runs out warns you once in the terminal as it turns direct to its destination.
 

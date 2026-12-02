@@ -567,7 +567,7 @@ public class ScopeToolbarTests
 
             Click(ButtonOf(window, ScopeButtonId.Maps));
 
-            Assert.Equal(["CLR ALL", "2 MAP2", "10 MAP10", "31 MAP31"], TrayButtons(window).Select(DrawnText));
+            Assert.Equal(["CLR ALL", "SEARCH", "2 MAP2", "10 MAP10", "31 MAP31"], TrayButtons(window).Select(DrawnText));
             Assert.DoesNotContain(TrayButtons(window), b => b.Classes.Contains("active"));
 
             Click(TrayButton(window, "10 MAP10"));
@@ -752,7 +752,7 @@ public class ScopeToolbarTests
 
             Border tray = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Tray");
             Button[] buttons = TrayButtons(window);
-            Assert.Equal(31, buttons.Length);
+            Assert.Equal(32, buttons.Length);
             Assert.All(buttons, b => Assert.Equal(22d, b.Bounds.Height));
             Assert.All(buttons, b => Assert.True(b.TranslatePoint(new Point(b.Bounds.Width, 0), tray)!.Value.X <= tray.Bounds.Width));
             Assert.True(tray.Bounds.Height > 45, "the tray grows a second two-row block");

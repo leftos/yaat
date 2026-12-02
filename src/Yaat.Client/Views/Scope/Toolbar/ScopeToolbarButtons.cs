@@ -55,6 +55,9 @@ public enum ScopeButtonId
     /// <summary>A MAPS menu map toggle: one id shared by every map toggle, each told apart by its STARS id (the button's value).</summary>
     MapToggle,
 
+    /// <summary>The MAPS menu's SEARCH (the STARS DCB's MAP LIST): opens the video-map search popup.</summary>
+    MapSearch,
+
     /// <summary>The DB menu.</summary>
     Db,
 
@@ -486,6 +489,9 @@ public static class ScopeToolbarButtons
         return new(ScopeButtonId.MapToggle, $"{id} {shortName}", ScopeButtonKind.Toggle, [], id, $".scope map {id}");
     }
 
+    /// <summary>The MAPS tray's SEARCH, after CLR ALL, which opens the video-map search popup; the STARS DCB's MAP LIST runs it too.</summary>
+    public static readonly ScopeButton MapSearch = new(ScopeButtonId.MapSearch, "SEARCH", ScopeButtonKind.Command, [], null, null);
+
     /// <summary>The command that turns the Scope map with <paramref name="starsId"/> on (<paramref name="on"/>) or off.</summary>
     public static string MapCommand(int starsId, bool on) => $".scope map {starsId.ToString(CultureInfo.InvariantCulture)} {(on ? "on" : "off")}";
 
@@ -526,7 +532,7 @@ public static class ScopeToolbarButtons
     /// The buttons that sit in a tray alone, in no bar slot and in no menu's children, so <see cref="Find"/> reaches them
     /// here, and the SHOW tile's SHOW BAR.
     /// </summary>
-    private static readonly IReadOnlyList<ScopeButton> TrayOnly = [MapClear, PrefSave, PrefSaveAs, PrefRename, PrefDelete, BarShow];
+    private static readonly IReadOnlyList<ScopeButton> TrayOnly = [MapClear, MapSearch, PrefSave, PrefSaveAs, PrefRename, PrefDelete, BarShow];
 
     /// <summary>The PREF tray's button for the pref set named <paramref name="name"/>, which loads it.</summary>
     public static ScopeButton PrefSetButton(string name) =>

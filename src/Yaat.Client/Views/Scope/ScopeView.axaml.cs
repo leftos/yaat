@@ -242,7 +242,7 @@ public partial class ScopeView : UserControl
             return;
         }
 
-        if (TakeEntryPopupKey(e))
+        if (TakeEntryPopupKey(e) || TakeMapSearchKey(e))
         {
             return;
         }
@@ -293,6 +293,24 @@ public partial class ScopeView : UserControl
         if (e.Key == Key.Escape)
         {
             popup.Close();
+            e.Handled = true;
+        }
+
+        return true;
+    }
+
+    // While the map search popup is open its keys are its own: an Esc that reaches the Scope (an in-window popup, or the
+    // pop-out window) closes it, and no Scope shortcut runs. False while it is closed.
+    private bool TakeMapSearchKey(KeyEventArgs e)
+    {
+        if (DataContext is not ScopeViewModel { IsMapSearchOpen: true } vm)
+        {
+            return false;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            vm.IsMapSearchOpen = false;
             e.Handled = true;
         }
 

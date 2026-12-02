@@ -131,7 +131,7 @@ public sealed partial class ScopeViewModel
             return;
         }
 
-        if (TryPressFlip(button.Id) || TryPressRingTool(button))
+        if (TryPressFlip(button.Id) || TryPressRingTool(button) || TryPressMapSearch(button))
         {
             return;
         }
@@ -266,14 +266,15 @@ public sealed partial class ScopeViewModel
         };
 
     /// <summary>
-    /// The buttons the tray of <paramref name="menu"/> shows: for MAPS, CLR ALL then one toggle per <see cref="MapToggles"/>
-    /// item in its order (the map group's maps first, in group order, then the rest by STARS id); for PREF, one button per
-    /// pref set in file order, then SAVE, SAVE AS, RENAME and DELETE; for any other menu, its own children.
+    /// The buttons the tray of <paramref name="menu"/> shows: for MAPS, CLR ALL, SEARCH while there are maps, then one
+    /// toggle per <see cref="MapToggles"/> item in its order (the map group's maps first, in group order, then the rest by
+    /// STARS id); for PREF, one button per pref set in file order, then SAVE, SAVE AS, RENAME and DELETE; for any other menu,
+    /// its own children.
     /// </summary>
     public IReadOnlyList<ScopeButton> TrayChildren(ScopeButton menu) =>
         menu.Id switch
         {
-            ScopeButtonId.Maps => [ScopeToolbarButtons.MapClear, .. MapToggles.Select(t => ScopeToolbarButtons.MapToggle(t.StarsId, t.ShortName))],
+            ScopeButtonId.Maps => MapsTray(),
             ScopeButtonId.Pref => PrefTray(),
             _ => menu.Children,
         };
@@ -427,6 +428,17 @@ public sealed partial class ScopeViewModel
             ScopeButtonKind.Toggle => IsToggleOn(button),
             _ => false,
         };
+
+    /// <summary>The MAPS tray: CLR ALL, SEARCH while the Scope has maps, then one toggle per map in <see cref="MapToggles"/> order.</summary>
+    private IReadOnlyList<ScopeButton> MapsTray() =>
+        HasMapCatalogue
+            ?
+            [
+                ScopeToolbarButtons.MapClear,
+                ScopeToolbarButtons.MapSearch,
+                .. MapToggles.Select(t => ScopeToolbarButtons.MapToggle(t.StarsId, t.ShortName)),
+            ]
+            : [ScopeToolbarButtons.MapClear];
 
     /// <summary>The PREF tray: one button per set in file order, then SAVE, SAVE AS, RENAME and DELETE.</summary>
     private IReadOnlyList<ScopeButton> PrefTray() =>

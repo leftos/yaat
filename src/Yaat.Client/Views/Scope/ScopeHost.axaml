@@ -35,5 +35,9 @@
         </ContentControl.Styles>
       </ContentControl>
     </LayoutTransformControl>
+    <!-- The video-map search popup, opened under the STARS DCB's MAP LIST tile or the classic bar's MAPS button. -->
+    <Popup x:Name="MapSearchPopup" IsLightDismissEnabled="True" Placement="BottomEdgeAlignedLeft">
+      <scope:ScopeMapFlyout x:Name="MapFlyout" />
+    </Popup>
   </Grid>
 </UserControl>

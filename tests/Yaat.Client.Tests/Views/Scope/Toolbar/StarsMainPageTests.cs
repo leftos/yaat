@@ -19,6 +19,7 @@ public class StarsMainPageTests
             "PLACE",
             "RR",
             "MAPS",
+            "MAP",
             "",
             "",
             "",
@@ -63,6 +64,7 @@ public class StarsMainPageTests
             H, // PLACE RR
             H, // RR CNTR
             F, // MAPS
+            F, // MAP LIST
             H,
             H,
             H,

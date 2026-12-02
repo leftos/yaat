@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Scope.Toolbar;
@@ -43,6 +44,8 @@ public partial class ScopeHost : UserControl
     {
         InitializeComponent();
         HostGrid.RowDefinitions[0].Height = new GridLength(ClassicBarHeight);
+        MapSearchPopup.Opened += (_, _) => MapFlyout.FocusSearch();
+        MapSearchPopup.Closed += (_, _) => _viewModel?.IsMapSearchOpen = false;
     }
 
     /// <summary>The Scope's view: its canvas and its key handling.</summary>
@@ -59,6 +62,8 @@ public partial class ScopeHost : UserControl
     {
         base.OnDataContextChanged(e);
         _viewModel?.PropertyChanged -= OnViewModelPropertyChanged;
+        // The map search popup belongs to the view model shown: the one left closes it, so it cannot reopen by itself later.
+        _viewModel?.IsMapSearchOpen = false;
         _viewModel = DataContext as ScopeViewModel;
         _viewModel?.PropertyChanged += OnViewModelPropertyChanged;
         // A DataContext set before the host is in a window subscribes on attach instead; one changed while it is in a window
@@ -68,6 +73,8 @@ public partial class ScopeHost : UserControl
         {
             ShowBar(viewModel.BarKind, viewModel.IsBarHidden);
         }
+
+        SyncMapSearch();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -104,7 +111,36 @@ public partial class ScopeHost : UserControl
         {
             ShowBar(viewModel.BarKind, viewModel.IsBarHidden);
         }
+        else if (e.PropertyName == nameof(ScopeViewModel.IsMapSearchOpen))
+        {
+            SyncMapSearch();
+        }
     }
+
+    /// <summary>
+    /// Opens or closes the map search popup as the view model has it, opening it under the STARS DCB's MAP LIST tile, the
+    /// classic bar's MAPS button, or else the bar's left edge.
+    /// </summary>
+    private void SyncMapSearch()
+    {
+        bool open = _viewModel?.IsMapSearchOpen ?? false;
+        if (open && !MapSearchPopup.IsOpen)
+        {
+            MapSearchPopup.PlacementTarget = MapSearchAnchor();
+        }
+
+        MapSearchPopup.IsOpen = open;
+    }
+
+    /// <summary>The control the map search popup opens under: MAP LIST on the STARS DCB, MAPS on the classic bar, else the bar.</summary>
+    private Control MapSearchAnchor() =>
+        BarSlot.Content switch
+        {
+            StarsDcbBar { MapListTile: { } tile } => tile,
+            ScopeToolbar toolbar => toolbar.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Tag is ScopeButtonId.Maps)
+                ?? (Control)BarScale,
+            _ => BarScale,
+        };
 
     /// <summary>
     /// Shows the bar for <paramref name="kind"/> in the slot, its row as tall as the bar so the bar never covers the scope's

@@ -33,6 +33,9 @@ public sealed class StarsDcbBar : UserControl
     private ulong _mapsShown;
     private int _prefsShown;
 
+    // Whether the Scope had maps to search when the tiles were last built: MAP LIST is disabled without them.
+    private bool _mapListShown;
+
     // The view model the open submenu's flag was set on and the top level whose Esc closes it; null on the Main and Aux pages.
     private ScopeViewModel? _submenuOn;
     private TopLevel? _escapeOn;
@@ -52,6 +55,16 @@ public sealed class StarsDcbBar : UserControl
     {
         Content = _bar;
         Rebuild();
+    }
+
+    /// <summary>The Main page's MAP LIST tile, which the map search popup opens under; null on any other page.</summary>
+    internal DcbTile? MapListTile
+    {
+        get
+        {
+            int index = (_page == StarsDcbPage.Main) ? _entries.ToList().FindIndex(e => e.Button == ScopeButtonId.MapSearch) : -1;
+            return ((index >= 0) && (index < _bar.Tiles.Count)) ? _bar.Tiles[index] : null;
+        }
     }
 
     /// <summary>The page the bar shows.</summary>
@@ -200,7 +213,7 @@ public sealed class StarsDcbBar : UserControl
     /// <summary>Rebuilds the tiles when a map or pref-set slot gains or loses what it shows, which changes its kind; else redraws them.</summary>
     private void RebuildOrRefresh()
     {
-        if ((MapsAvailable() != _mapsShown) || (PrefsAvailable != _prefsShown))
+        if ((MapsAvailable() != _mapsShown) || (PrefsAvailable != _prefsShown) || (HasMapCatalogue != _mapListShown))
         {
             Rebuild();
         }
@@ -217,6 +230,7 @@ public sealed class StarsDcbBar : UserControl
         _entries = StarsSubmenus.EntriesOf(_page);
         _mapsShown = MapsAvailable();
         _prefsShown = PrefsAvailable;
+        _mapListShown = HasMapCatalogue;
         DcbTile[] tiles = [.. _entries.Select(BuildTile)];
         _bar.SetTiles(tiles, RightGroupOf(tiles));
         Refresh();
@@ -246,10 +260,13 @@ public sealed class StarsDcbBar : UserControl
         return [tiles[hide], tiles[yaat]];
     }
 
-    /// <summary>The tile for <paramref name="entry"/>, wired to its action; a map or pref-set slot with nothing in it is disabled.</summary>
+    /// <summary>
+    /// The tile for <paramref name="entry"/>, wired to its action; a map or pref-set slot with nothing in it, and MAP LIST
+    /// while the Scope has no maps, is disabled.
+    /// </summary>
     private DcbTile BuildTile(StarsDcbEntry entry)
     {
-        bool emptySlot = ((entry.MapSlot >= 0) && !IsMapShown(entry.MapSlot)) || ((entry.PrefSlot >= 0) && (entry.PrefSlot >= _prefsShown));
+        bool emptySlot = IsEmptySlot(entry);
         var tile = new DcbTile(entry.Shape, emptySlot ? DcbTileKind.Disabled : entry.Kind, "");
         if (!emptySlot && (entry.Kind != DcbTileKind.Disabled))
         {
@@ -260,9 +277,17 @@ public sealed class StarsDcbBar : UserControl
         return tile;
     }
 
+    /// <summary>Whether <paramref name="entry"/>'s tile has nothing to act on: an empty map or pref-set slot, or MAP LIST with no maps.</summary>
+    private bool IsEmptySlot(StarsDcbEntry entry) =>
+        ((entry.MapSlot >= 0) && !IsMapShown(entry.MapSlot))
+        || ((entry.PrefSlot >= 0) && (entry.PrefSlot >= _prefsShown))
+        || ((entry.Button == ScopeButtonId.MapSearch) && !_mapListShown);
+
+    private bool HasMapCatalogue => _viewModel?.HasMapCatalogue ?? false;
+
     /// <summary>
     /// The tooltip of <paramref name="entry"/>'s tile (<see cref="ScopeButtonTips"/>): the Main page's YAAT tile's, a YAAT
-    /// page tile's, HIDE's and SHOW's; null for a standard STARS tile, DONE included.
+    /// page tile's, HIDE's, SHOW's and MAP LIST's; null for a standard STARS tile, DONE included.
     /// </summary>
     private string? TipOf(StarsDcbEntry entry)
     {
@@ -271,7 +296,7 @@ public sealed class StarsDcbBar : UserControl
             return ScopeButtonTips.YaatOpener;
         }
 
-        bool yaatOwn = StarsSubmenus.IsYaatPage(_page) || (entry.Button is ScopeButtonId.BarHide or ScopeButtonId.BarShow);
+        bool yaatOwn = StarsSubmenus.IsYaatPage(_page) || (entry.Button is ScopeButtonId.BarHide or ScopeButtonId.BarShow or ScopeButtonId.MapSearch);
         ScopeButtonId? id = entry.Button ?? ((entry.Opens is { } page) ? StarsSubmenus.MenuOf(page) : null);
         return (yaatOwn && (id is { } shown)) ? ScopeButtonTips.Of(shown) : null;
     }

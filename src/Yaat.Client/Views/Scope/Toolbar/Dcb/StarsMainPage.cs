@@ -30,11 +30,12 @@ public sealed record StarsDcbEntry(string Label, DcbTileShape Shape, DcbTileKind
 
 /// <summary>
 /// The STARS DCB Main page in CRC's order (DcbMenuExtensions' Main menu), with CRC's labels (DisplayElementDcb.CreateButtons):
-/// RANGE, PLACE CNTR, OFF CNTR, RR, PLACE RR, RR CNTR, MAPS, the six map slots, WX1 to WX6, BRITE, LDR DIR, LDR, CHAR SIZE,
-/// MODE, PREF, SITE, SSA FILTER, GI TEXT FILTER and SHIFT, then YAAT's own HIDE DCB and YAAT tiles. A button with no YAAT
-/// feature yet is disabled in place; MAPS, BRITE, CHAR SIZE and PREF open their submenus, SHIFT shows the Aux page, HIDE DCB
-/// hides the bar and YAAT shows the YAAT page (<see cref="StarsSubmenus"/>), the bar drawing HIDE DCB and YAAT together at
-/// its right edge when it is wide enough.
+/// RANGE, PLACE CNTR, OFF CNTR, RR, PLACE RR, RR CNTR, MAPS, YAAT's own MAP LIST, the six map slots, WX1 to WX6, BRITE,
+/// LDR DIR, LDR, CHAR SIZE, MODE, PREF, SITE, SSA FILTER, GI TEXT FILTER and SHIFT, then YAAT's own HIDE DCB and YAAT tiles.
+/// A button with no YAAT feature yet is disabled in place; MAPS, BRITE, CHAR SIZE and PREF open their submenus, SHIFT shows
+/// the Aux page, HIDE DCB hides the bar, MAP LIST opens the video-map search popup (disabled while the Scope has no maps)
+/// and YAAT shows the YAAT page (<see cref="StarsSubmenus"/>), the bar drawing HIDE DCB and YAAT together at its right edge
+/// when it is wide enough.
 /// </summary>
 public static class StarsMainPage
 {
@@ -56,6 +57,7 @@ public static class StarsMainPage
         new("PLACE\nRR", DcbTileShape.Half, DcbTileKind.Toggle, ScopeButtonId.RrPlace, NoMap),
         new("RR\nCNTR", DcbTileShape.Half, DcbTileKind.Normal, ScopeButtonId.RrCenter, NoMap),
         Opener("MAPS", StarsDcbPage.Maps),
+        new("MAP\nLIST", DcbTileShape.Full, DcbTileKind.Normal, ScopeButtonId.MapSearch, NoMap),
         .. Enumerable.Range(0, MapSlots).Select(slot => new StarsDcbEntry("", DcbTileShape.Half, DcbTileKind.Toggle, null, slot)),
         .. Enumerable.Range(1, WeatherLevels).Select(level => Disabled($"WX{level}\n", DcbTileShape.Weather)),
         Opener("BRITE", StarsDcbPage.Brite),

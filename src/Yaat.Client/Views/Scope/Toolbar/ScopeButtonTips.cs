@@ -34,6 +34,7 @@ public static class ScopeButtonTips
         [ScopeButtonId.ToolDri3] = "Arms the ring tool to place a 3 NM DRI halo on the track you click; lit while armed.",
         [ScopeButtonId.ToolSize] = "Sets the J-ring radius and cone length the next placement takes.",
         [ScopeButtonId.Tdm] = "Turns top-down mode, which shows ground targets, on or off.",
+        [ScopeButtonId.MapSearch] = "Opens the video-map list: search the maps by STARS id or name and turn them on or off.",
         [ScopeButtonId.Mva] = "Shows or hides the minimum vectoring altitude map.",
         [ScopeButtonId.Display] = "Opens YAAT's display controls, such as fixes, the view lock and datablock deconfliction.",
         [ScopeButtonId.DisplayFix] = "Shows or hides navaids and fixes.",

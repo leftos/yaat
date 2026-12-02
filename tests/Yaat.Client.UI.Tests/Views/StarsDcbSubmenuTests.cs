@@ -472,7 +472,8 @@ public class StarsDcbSubmenuTests : IDisposable
         try
         {
             DcbTile[] tipped = [.. Bar(host).Tiles.Where(t => ToolTip.GetTip(t) is not null)];
-            Assert.Equal(2, tipped.Length);
+            Assert.Equal(3, tipped.Length);
+            Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.MapSearch), ToolTip.GetTip(Tile(host, e => e.Button == ScopeButtonId.MapSearch)) as string);
             Assert.Equal(ScopeButtonTips.YaatOpener, ToolTip.GetTip(Tile(host, e => e.Opens == StarsDcbPage.Yaat)) as string);
             Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.BarHide), ToolTip.GetTip(Tile(host, e => e.Button == ScopeButtonId.BarHide)) as string);
 
