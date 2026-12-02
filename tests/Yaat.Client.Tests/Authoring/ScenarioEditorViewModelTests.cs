@@ -683,6 +683,88 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         Assert.Equal("Lima Two", _fx.CopyJsonString("L1", "name"));
     }
 
+    // An edit made while a save is written is not in that save, so a second save joining it writes again once it
+    // ended, and answers true only then, with the file holding the newer edit.
+    [Fact]
+    public async Task Save_EditDuringTheWrite_ASecondSaveJoiningIt_WritesAgain_AndTheFileHoldsTheEdit()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        using HeldStep write = HoldWrites(editor);
+        Rename(editor, "Lima Two");
+
+        Task save = editor.SaveCommand.ExecuteAsync(null);
+        _ = await write.Entered;
+        Rename(editor, "Lima Three");
+        Task<bool> second = Assert.IsType<UnsavedOpenCopy>(browser.UnsavedCopy()).SaveAsync();
+        Assert.False(second.IsCompleted);
+        write.Release();
+        await _fx.Ui.Run(save);
+        await _fx.Ui.Run(second);
+
+        Assert.True(await second);
+        Assert.Equal(2, write.Calls);
+        Assert.False(editor.IsDirty);
+        Assert.Equal("Lima Three", _fx.CopyJsonString("L1", "name"));
+    }
+
+    // A save that throws what is not a write failure is reported by the caller that started it; a caller that joined
+    // it gets false, with no exception.
+    [Fact]
+    public async Task Save_TheJoinedSaveThrows_TheJoinerGetsFalse_TheStarterGetsTheException()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        using HeldStep write = HoldWrites(editor);
+        write.Failure = new InvalidOperationException("not a write failure");
+        Rename(editor, "Lima Two");
+
+        Task save = editor.SaveCommand.ExecuteAsync(null);
+        _ = await write.Entered;
+        Task<bool> second = Assert.IsType<UnsavedOpenCopy>(browser.UnsavedCopy()).SaveAsync();
+        Assert.False(second.IsCompleted);
+        write.Release();
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => _fx.Ui.Run(save));
+        await _fx.Ui.Run(second);
+
+        Assert.False(await second);
+        Assert.Equal(1, write.Calls);
+        Assert.True(editor.IsDirty);
+    }
+
+    // A save joined by the export's Save that ends after its session closed, refused for the file changed on disk,
+    // answers false to the export.
+    [Fact]
+    public async Task Save_TheJoinedSaveIsRefusedAfterItsSessionClosed_TheJoinerGetsFalse()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        using HeldStep write = HoldWrites(editor);
+        Rename(editor, "Lima Two");
+        UnsavedOpenCopy open = Assert.IsType<UnsavedOpenCopy>(browser.UnsavedCopy());
+        var answer = new TaskCompletionSource<UnsavedChangesChoice>();
+        _fx.Prompts.Ask = () => answer.Task;
+        Task<bool> export = Task.FromResult(true);
+        _fx.Ui.OnContext(() => export = editor.PrepareForExportAsync(Zoa, "L1"));
+        Assert.Single(_fx.Prompts.UnsavedAsked);
+
+        Task save = editor.SaveCommand.ExecuteAsync(null);
+        _ = await write.Entered;
+        File.WriteAllText(_fx.Store.GetWorkingCopyPath(Zoa, "L1"), ScenarioEditorFixture.ScenarioJson("L1", "Lima Outside"));
+        answer.SetResult(UnsavedChangesChoice.Save);
+        _fx.Ui.Drain();
+        Assert.False(export.IsCompleted);
+        Assert.True(open.Discard());
+        write.Release();
+        await _fx.Ui.Run(save);
+        await _fx.Ui.Run(export);
+
+        Assert.False(await export);
+        Assert.False(editor.IsOpen);
+        Assert.Equal(1, write.Calls);
+        Assert.Equal("Lima Outside", _fx.CopyJsonString("L1", "name"));
+    }
+
     [Fact]
     public async Task Save_CloseWhileWriting_TheLeavePromptWaitsForTheSave_ThenSeesItClean()
     {
@@ -772,16 +854,18 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
     {
         _fx.AddCopy("L1", "Lima");
         var loaded = new List<string>();
-        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorWith(s =>
-            s with
-            {
-                CanLoadInRoom = () => true,
-                LoadInRoom = (json, _, _, _) =>
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorWith(
+            s =>
+                s with
                 {
-                    loaded.Add(json);
-                    return Task.CompletedTask;
+                    CanLoadInRoom = () => true,
+                    LoadInRoom = (json, _, _, _) =>
+                    {
+                        loaded.Add(json);
+                        return Task.CompletedTask;
+                    },
                 },
-            }
+            s => s
         );
         await _fx.OpenThrough(browser, editor, "L1");
         using HeldStep write = HoldWrites(editor);
@@ -1892,12 +1976,9 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
     public async Task TestInRoom_WithUnsavedEdits_AsksTheTestInRoomQuestion()
     {
         _fx.AddCopy("L1", "Lima");
-        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorWith(s =>
-            s with
-            {
-                CanLoadInRoom = () => true,
-                LoadInRoom = (_, _, _, _) => Task.CompletedTask,
-            }
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorWith(
+            s => s with { CanLoadInRoom = () => true, LoadInRoom = (_, _, _, _) => Task.CompletedTask },
+            s => s
         );
         await _fx.OpenThrough(browser, editor, "L1");
         Rename(editor, "Lima Two");

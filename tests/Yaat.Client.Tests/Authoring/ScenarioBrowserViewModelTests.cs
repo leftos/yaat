@@ -1344,6 +1344,165 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         Assert.True(File.Exists(_store.GetWorkingCopyPath(Zoa, "L1")));
     }
 
+    // A save of the open copy started from the delete's SaveSettled step lands before the delete: the delete waits for a
+    // UI turn after SaveSettled before it reaches the store, so the write ending while the delete is on its way changes
+    // nothing: no changed-on-disk question, the copy and its files stay deleted, and the editor closes it.
+    [Fact]
+    public async Task Delete_ASaveStartedAfterTheSettle_LandsBeforeTheDelete_TheCopyStaysDeleted()
+    {
+        using var fx = new ScenarioEditorFixture();
+        using var editorUi = new QueuedPost();
+        int holding = 0;
+        fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await fx.OpenEditorWith(
+            s => s,
+            s => s with { Post = a => ((Volatile.Read(ref holding) == 1) ? editorUi : fx.Ui).Post(a) }
+        );
+        await fx.OpenThrough(browser, editor, "L1");
+        string path = fx.Store.GetWorkingCopyPath(Zoa, "L1");
+        using HeldStep write = HoldWrites(editor);
+        Func<Task> settled = browser.SaveSettled;
+        Task save = Task.CompletedTask;
+        bool saveStarted = false;
+        browser.SaveSettled = async () =>
+        {
+            await settled();
+            RenameOpenCopy(editor, "Lima Two");
+            save = editor.SaveCommand.ExecuteAsync(null);
+            saveStarted = true;
+        };
+        fx.Prompts.ConfirmDelete = true;
+        fx.Prompts.ChangedAnswers.Enqueue(ChangedOnDiskChoice.Overwrite);
+        browser.SelectedTab = ScenarioBrowserTab.Local;
+        browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == "L1");
+
+        // The delete runs one posted step at a time up to its SaveSettled step, which starts the save. From then on the
+        // editor posts to its own queue, so the save's write and completion (and a changed-on-disk question's rewrite) run
+        // to the save's end before the delete's next step (the mark, or the event that closes the copy) runs.
+        Task delete = browser.DeleteCommand.ExecuteAsync(null);
+        while (!saveStarted)
+        {
+            await fx.Ui.WaitForPending(1);
+            fx.Ui.RunAt(0);
+        }
+
+        Volatile.Write(ref holding, 1);
+        write.Release();
+        while (editor.IsSaving)
+        {
+            await editorUi.WaitForPending(1);
+            editorUi.RunAt(0);
+        }
+
+        Volatile.Write(ref holding, 0);
+        editorUi.Drain();
+        await fx.Ui.Run(delete);
+        await fx.Ui.Run(save);
+
+        Assert.Empty(fx.Prompts.ChangedAsks);
+        Assert.Equal(1, write.Calls);
+        Assert.False(File.Exists(path));
+        Assert.Empty(Directory.EnumerateFiles(Path.GetDirectoryName(path)!, "L1*"));
+        Assert.False(editor.IsOpen);
+    }
+
+    // A save of the open copy started once the delete's mark is placed waits for the delete, which closes the copy before
+    // the mark ends: the save writes nothing, and the copy and its files stay deleted.
+    [Fact]
+    public async Task Delete_ASaveStartedAfterTheMark_WritesNothing_TheCopyStaysDeleted()
+    {
+        using var fx = new ScenarioEditorFixture();
+        fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await fx.OpenEditorOn("L1");
+        string path = fx.Store.GetWorkingCopyPath(Zoa, "L1");
+        using HeldStep write = HoldWrites(editor);
+        write.Release();
+        RenameOpenCopy(editor, "Lima Two");
+        Task save = Task.CompletedTask;
+        bool marked = false;
+        Func<string, string, Task> starting = browser.ReplaceStarting;
+        browser.ReplaceStarting = async (artcc, id) =>
+        {
+            marked = true;
+            await starting(artcc, id);
+            save = editor.SaveCommand.ExecuteAsync(null);
+        };
+        fx.Prompts.ConfirmDelete = true;
+        browser.SelectedTab = ScenarioBrowserTab.Local;
+        browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == "L1");
+
+        await fx.Ui.Run(browser.DeleteCommand.ExecuteAsync(null));
+        await fx.Ui.Run(save);
+
+        Assert.True(marked);
+        Assert.Equal(0, write.Calls);
+        Assert.Empty(fx.Prompts.ChangedAsks);
+        Assert.False(File.Exists(path));
+        Assert.Empty(Directory.EnumerateFiles(Path.GetDirectoryName(path)!, "L1*"));
+        Assert.False(editor.IsOpen);
+    }
+
+    // A Keep-id import of "l1" over the open copy "L1" with unsaved edits replaces that copy: the editor asks first, a save
+    // started after the answer waits for the import, and the Replaced event names the copy as the store holds it.
+    [Fact]
+    public async Task Import_KeepIdInAnotherLetterCase_OverTheOpenCopy_AsksHoldsTheSaveAndNamesTheStoredId()
+    {
+        using var fx = new ScenarioEditorFixture();
+        fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await fx.OpenEditorOn("L1");
+        using HeldStep write = HoldWrites(editor);
+        write.Release();
+        RenameOpenCopy(editor, "Lima Two");
+        fx.Prompts.ConfirmReplace = true;
+        fx.Prompts.ImportChoice = ImportIdChoice.KeepId;
+        fx.Prompts.ImportFiles = [fx.WriteImportFile("l1.json", ScenarioEditorFixture.ScenarioJson("l1", "Lima Imported"))];
+        var marked = new List<string>();
+        Func<string, string, Task> starting = browser.ReplaceStarting;
+        browser.ReplaceStarting = (artcc, id) =>
+        {
+            marked.Add(id);
+            return starting(artcc, id);
+        };
+        var replaced = new List<(string Id, int Writes)>();
+        browser.WorkingCopyReplaced += (_, e) => replaced.Add((e.Id, write.Calls));
+        Func<string, string, Task<bool>> guard = browser.ReplaceGuard;
+        Task save = Task.CompletedTask;
+        browser.ReplaceGuard = async (artcc, id) =>
+        {
+            bool replace = await guard(artcc, id);
+            save = editor.SaveCommand.ExecuteAsync(null);
+            return replace;
+        };
+
+        await fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+        await fx.Ui.Run(save);
+
+        Assert.Equal(["L1"], marked);
+        Assert.Single(fx.Prompts.ReplaceAsked);
+        Assert.Equal([("L1", 0)], replaced);
+        Assert.Equal(0, write.Calls);
+        Assert.Equal("Lima Imported", fx.CopyJsonString("L1", "name"));
+    }
+
+    // The editor's writes held until the test releases them.
+    private static HeldStep HoldWrites(ScenarioEditorViewModel editor)
+    {
+        var step = new HeldStep();
+        editor.WriteSession = (session, ticket) =>
+        {
+            step.Hold();
+            session.WriteSave(ticket);
+        };
+        return step;
+    }
+
+    private static void RenameOpenCopy(ScenarioEditorViewModel editor, string name)
+    {
+        ScenarioGeneralViewModel general = editor.General ?? throw new InvalidOperationException("nothing is open");
+        general.Name = name;
+        general.CommitNameCommand.Execute(null);
+    }
+
     [Fact]
     public async Task Import_ThreeFiles_IdClashOnOne_ApplyToAllOnTheRest_AndAnArtccMismatchNotice()
     {

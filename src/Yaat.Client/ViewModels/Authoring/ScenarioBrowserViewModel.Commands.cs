@@ -109,15 +109,30 @@ public sealed partial class ScenarioBrowserViewModel
             return false;
         }
 
-        // An open copy's save in flight lands first, so it cannot bring the deleted file back.
+        // An open copy's save in flight lands first, and the delete runs inside the copy's replace mark, which holds any save
+        // started later until WorkingCopyDeleted has closed the copy, so no save brings the deleted file back.
         await OnUiThenAsync(SaveSettled).ConfigureAwait(false);
         LocalScenarioStore store = _services.Store;
-        if (!await TryDoAsync(run, row.Name, "deleting", () => store.DeleteWorkingCopy(artcc, row.Id)).ConfigureAwait(false))
+        bool deleted = false;
+        await ReplacingAsync(
+                artcc,
+                row.Id,
+                async () =>
+                {
+                    if (await TryDoAsync(run, row.Name, "deleting", () => store.DeleteWorkingCopy(artcc, row.Id)).ConfigureAwait(false))
+                    {
+                        deleted = true;
+                        await OnUiAsync(() => WorkingCopyDeleted?.Invoke(this, new ScenarioWorkingCopyDeletedEventArgs(artcc, row.Id)))
+                            .ConfigureAwait(false);
+                    }
+                }
+            )
+            .ConfigureAwait(false);
+        if (!deleted)
         {
             return false;
         }
 
-        await OnUiAsync(() => WorkingCopyDeleted?.Invoke(this, new ScenarioWorkingCopyDeletedEventArgs(artcc, row.Id))).ConfigureAwait(false);
         await ReloadAsync(artcc, new RowSelection(ScenarioBrowserTab.Local, row.Id, FollowEditor: true), () => $"Deleted {row.Name}.")
             .ConfigureAwait(false);
         return true;

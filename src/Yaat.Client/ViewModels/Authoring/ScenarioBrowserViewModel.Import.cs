@@ -27,16 +27,17 @@ public sealed partial class ScenarioBrowserViewModel
     private const int MaxScenarioZipEntryBytes = 16 * 1024 * 1024;
 
     /// <summary>
-    /// Gets or sets what is run, on the UI thread, before an import or merge writes over a working copy (its ARTCC and
-    /// id; an import runs it before its ReplaceGuard is asked): the editor lets its save in flight land first and holds
-    /// later saves of that copy until <see cref="ReplaceEnded"/>. With no editor it is complete at once.
+    /// Gets or sets what is run, on the UI thread, before an import, a merge or a delete writes over or removes a
+    /// working copy (its ARTCC and id; an import runs it before its ReplaceGuard is asked): the editor lets its save in
+    /// flight land first and holds later saves of that copy until <see cref="ReplaceEnded"/>. With no editor it is
+    /// complete at once.
     /// </summary>
     public Func<string, string, Task> ReplaceStarting { get; set; } = (_, _) => Task.CompletedTask;
 
     /// <summary>
-    /// Gets or sets what is told, on the UI thread, once for each <see cref="ReplaceStarting"/>, when that import or merge
-    /// has ended, written or not (its ARTCC and id); the editor lets the saves held for it go on. With no editor it does
-    /// nothing.
+    /// Gets or sets what is told, on the UI thread, once for each <see cref="ReplaceStarting"/>, when that import,
+    /// merge or delete has ended, done or not (its ARTCC and id); the editor lets the saves held for it go on. With no
+    /// editor it does nothing.
     /// </summary>
     public Action<string, string> ReplaceEnded { get; set; } = (_, _) => { };
 
@@ -101,9 +102,13 @@ public sealed partial class ScenarioBrowserViewModel
             return;
         }
 
-        if (ReplacedCopyId(file, conflict, choice) is { } id)
+        if (ReplacedCopyId(file, conflict, choice) is { } fileId)
         {
-            await ReplacingAsync(artcc, id, () => ImportOverCopyAsync(artcc, file, id, choice, run)).ConfigureAwait(false);
+            if (await StoredCopyIdAsync(artcc, file, fileId, run).ConfigureAwait(false) is { } id)
+            {
+                await ReplacingAsync(artcc, id, () => ImportOverCopyAsync(artcc, file, id, choice, run)).ConfigureAwait(false);
+            }
+
             return;
         }
 
@@ -136,9 +141,20 @@ public sealed partial class ScenarioBrowserViewModel
         return checkedId ? (file, conflict) : null;
     }
 
-    // The working copy the file replaces: its id when the file keeps an id a working copy holds; else null.
+    // The working copy the file replaces: the file's id when it keeps an id a working copy holds; else null.
     private static string? ReplacedCopyId(ImportFile file, ScenarioIdConflict? conflict, ImportIdChoice choice) =>
         ((choice == ImportIdChoice.KeepId) && (conflict is ScenarioIdConflict.WorkingCopy or ScenarioIdConflict.Both)) ? file.Id : null;
+
+    // The id of the working copy a Keep-id import replaces as the store holds it, matched ignoring case as the store's
+    // import matches it, so the replace mark, the ReplaceGuard and WorkingCopyReplaced all name the stored casing; null (a
+    // notice says why) when the id cannot be read.
+    private async Task<string?> StoredCopyIdAsync(string artcc, ImportFile file, string fileId, ImportRun run)
+    {
+        LocalScenarioStore store = _services.Store;
+        (bool found, string? id) = await TryStoreAsync(run.Notices, file.Label, "reading the id of", () => StoredIdOf(store, artcc, fileId))
+            .ConfigureAwait(false);
+        return found ? id : null;
+    }
 
     // Keeping the id of a file whose working copy exists replaces that copy, inside ReplacingAsync's mark: the ReplaceGuard
     // is asked first (the editor asks when it has the copy open with unsaved edits); no skips this file only.
@@ -515,8 +531,8 @@ public sealed partial class ScenarioBrowserViewModel
             .ConfigureAwait(false);
     }
 
-    // An import's or merge's write over a working copy, between ReplaceStarting and ReplaceEnded (also when the write
-    // throws or never runs), so every start has its one end.
+    // An import's, merge's or delete's write over (or removal of) a working copy, between ReplaceStarting and
+    // ReplaceEnded (also when the write throws or never runs), so every start has its one end.
     private async Task ReplacingAsync(string artcc, string id, Func<Task> write)
     {
         await OnUiThenAsync(() => ReplaceStarting(artcc, id)).ConfigureAwait(false);

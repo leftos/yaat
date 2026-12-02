@@ -171,16 +171,20 @@ internal sealed class ScenarioEditorFixture : IDisposable
         );
 
     /// <summary>A browser and an editor over it, the browser's first load and resync done.</summary>
-    public Task<(ScenarioBrowserViewModel Browser, ScenarioEditorViewModel Editor)> OpenEditor() => OpenEditorWith(s => s);
+    public Task<(ScenarioBrowserViewModel Browser, ScenarioEditorViewModel Editor)> OpenEditor() => OpenEditorWith(s => s, s => s);
 
-    /// <summary>A browser and an editor over services the test adjusts, the browser's first load and resync done.</summary>
+    /// <summary>
+    /// A browser and an editor over services the test adjusts, the browser's first load and resync done; the editor's
+    /// services are adjusted further by adjustEditor (its own post, say; s => s for none).
+    /// </summary>
     public async Task<(ScenarioBrowserViewModel Browser, ScenarioEditorViewModel Editor)> OpenEditorWith(
-        Func<ScenarioBrowserServices, ScenarioBrowserServices> adjust
+        Func<ScenarioBrowserServices, ScenarioBrowserServices> adjust,
+        Func<ScenarioBrowserServices, ScenarioBrowserServices> adjustEditor
     )
     {
         ScenarioBrowserServices services = adjust(Services());
         var browser = new ScenarioBrowserViewModel(services);
-        ScenarioEditorViewModel editor = NewEditor(browser, services);
+        ScenarioEditorViewModel editor = NewEditor(browser, adjustEditor(services));
         _owned.Add(browser);
         await Ui.Run(browser.InitializeAsync());
         await Ui.Run(browser.ResyncTask);

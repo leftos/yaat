@@ -9,8 +9,8 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// back on the UI thread, a newer open dropping an older one's read; a save snapshots and checks the text on the UI
 /// thread, writes it on the pool and marks it saved back on the UI thread. One save runs at a time: a second save of the
 /// same copy waits for the one in flight and answers its outcome, and every leave question waits for it first. Every save
-/// funnels through one check: none starts while an import or merge is marked over its copy, and a copy an import
-/// replaced under unsaved edits asks before it is written over, once per replace for every save waiting together. A
+/// funnels through one check: none starts while an import, a merge or a delete is marked over its copy, and a copy an
+/// import replaced under unsaved edits asks before it is written over, once per replace for every save waiting together. A
 /// write refused for either file changed on disk asks once, for every save waiting together: Overwrite takes the stamps
 /// the files have now and writes again, Reload from disk reopens both files, and Cancel keeps the refusal's message.
 /// </summary>
@@ -120,9 +120,11 @@ public sealed partial class ScenarioEditorViewModel
         return ((Session is { IsDirty: true }) || IsSaving) ? OpenStep.AskAgain : null;
     }
 
-    // Every save's funnel; true only when the document was written. A save of this session already in flight is awaited
-    // and its outcome answered; another session's save in flight, and every import or merge marked over this copy, are
-    // waited for first, so two writes never overlap. A session kept open over a file an import replaced asks before
+    // Every save's funnel; true only when the document was written. A save of this session already in flight is
+    // awaited: a failed or refused one answers false, a written one true when the session has closed, is being
+    // discarded or holds nothing unsaved, and edits made after it started are saved again, as a new save of what the
+    // session holds then. Another session's save in flight, and every import, merge or delete marked over this copy,
+    // are waited for first, so two writes never overlap. A session kept open over a file an import replaced asks before
     // writing over it: Save covers the replace it was asked about, so a replace landing meanwhile asks again; Discard
     // reloads the import and anything else keeps the replaced warning, both writing nothing. The last checks and the
     // write's start sit in one UI turn.
@@ -238,8 +240,9 @@ public sealed partial class ScenarioEditorViewModel
         }
     }
 
-    // Waits out what must end before this session writes: another session's save, and every import or merge marked over
-    // this copy's file; answers the outcome of this session's own save in flight when there is one, else null.
+    // Waits out what must end before this session writes: another session's save, and every import, merge or delete
+    // marked over this copy's file; answers when this session's own save in flight settles the caller's save
+    // (JoinedOutcome), else null, so the caller writes what the session holds now.
     private async Task<bool?> WaitTurnAsync(ScenarioEditSession session)
     {
         while (true)
@@ -251,12 +254,14 @@ public sealed partial class ScenarioEditorViewModel
 
             if (_saving is { } inFlight)
             {
-                if (ReferenceEquals(inFlight.Session, session))
+                if (!ReferenceEquals(inFlight.Session, session))
                 {
-                    return await inFlight.Completion;
+                    await SettleAsync(inFlight.Completion);
                 }
-
-                await SettleAsync(inFlight.Completion);
+                else if (JoinedOutcome(session, await SettleAsync(inFlight.Completion)) is { } outcome)
+                {
+                    return outcome;
+                }
             }
             else if (ReplaceSettledAsync(session) is { IsCompleted: false } replace)
             {
@@ -269,20 +274,36 @@ public sealed partial class ScenarioEditorViewModel
         }
     }
 
-    // The browser's ReplaceStarting: an import or merge is about to write a working copy. The copy is marked first, so a
-    // save of it started from now waits until the write is applied (or abandoned); then the save in flight lands.
+    // What a caller that joined the session's save in flight answers once it ended: false when it wrote nothing
+    // (refused, failed or faulted); true when it wrote and the session has closed, is being discarded (its later edits
+    // are being dropped, as a close drops them) or holds nothing unsaved; null when edits made after it started are
+    // still unsaved, so the caller saves again.
+    private bool? JoinedOutcome(ScenarioEditSession session, bool written)
+    {
+        if (!written)
+        {
+            return false;
+        }
+
+        return ((!ReferenceEquals(Session, session)) || (ReferenceEquals(_discarding, session)) || (!session.IsDirty)) ? true : null;
+    }
+
+    // The browser's ReplaceStarting: an import, a merge or a delete is about to write over or remove a working copy.
+    // The copy is marked first, so a save of it started from now waits until the write is applied (or abandoned); then
+    // the save in flight lands.
     private async Task StartReplaceAsync(string artccId, string id)
     {
         MarkReplacePending(artccId, id);
         await SaveSettledAsync();
     }
 
-    // One more import or merge will write over the copy's file: its saves wait until every replace of it has ended. A new
-    // mark completes nothing, so no save held behind an earlier one goes on.
+    // One more import, merge or delete will write over or remove the copy's file: its saves wait until every replace of
+    // it has ended. A new mark completes nothing, so no save held behind an earlier one goes on.
     private void MarkReplacePending(string artccId, string id) => _pendingReplaces.Add(new PendingReplace(artccId, id));
 
-    // The browser's ReplaceEnded: one write over the copy is applied, failed or never ran, so one mark of the copy goes. It
-    // is removed before it completes: the saves waiting on it go on inline and wait for the copy's other marks.
+    // The browser's ReplaceEnded: one import, merge or delete of the copy is applied, failed or never ran, so one mark
+    // of the copy goes. It is removed before it completes: the saves waiting on it go on inline and wait for the copy's
+    // other marks.
     private void EndReplace(string artccId, string id)
     {
         int at = _pendingReplaces.FindIndex(p => p.Covers(artccId, id));
@@ -307,8 +328,8 @@ public sealed partial class ScenarioEditorViewModel
         }
     }
 
-    // Finishes once the first import or merge marked over the session's copy ended (WaitTurnAsync then looks again);
-    // already complete when none is.
+    // Finishes once the first import, merge or delete marked over the session's copy ended (WaitTurnAsync then looks
+    // again); already complete when none is.
     private Task ReplaceSettledAsync(ScenarioEditSession session) =>
         _pendingReplaces.Find(p => p.Covers(session.ArtccId, session.ScenarioId))?.Done.Task ?? Task.CompletedTask;
 
@@ -461,7 +482,7 @@ public sealed partial class ScenarioEditorViewModel
         ScenarioEditSession session = saving.Session;
         if (_disposed || !ReferenceEquals(Session, session))
         {
-            return CompleteStaleSave(session, failure);
+            return CompleteStaleSave(session, ticket, failure);
         }
 
         if (failure is not null)
@@ -528,8 +549,8 @@ public sealed partial class ScenarioEditorViewModel
     }
 
     // The write of a session closed (or of an editor disposed) while it ran: the file is written or not, and nothing is
-    // shown on what is open now.
-    private bool CompleteStaleSave(ScenarioEditSession session, Exception? failure)
+    // shown on what is open now; true only when it was written.
+    private bool CompleteStaleSave(ScenarioEditSession session, ScenarioSaveTicket ticket, Exception? failure)
     {
         if (failure is not null)
         {
@@ -545,19 +566,20 @@ public sealed partial class ScenarioEditorViewModel
             NotifyState();
         }
 
-        return (failure is null) && !_disposed;
+        return (failure is null) && !_disposed && (ticket.Result is { Outcome: ScenarioSaveOutcome.Saved });
     }
 
     // The browser's SaveSettled, and the first step of every leave question here: finishes once the save in flight, if
     // any, has ended; already complete when none is.
     private Task SaveSettledAsync() => (_saving is { } saving) ? SettleAsync(saving.Completion) : Task.CompletedTask;
 
-    // A failure is the save's own to report (its message, or its rethrow to the command); a waiter only notes it.
-    private static async Task SettleAsync(Task<bool> save)
+    // Finishes with the save's outcome. A failure is the save's own to report (its message, or its rethrow to the
+    // command); a waiter only notes it and answers false.
+    private static async Task<bool> SettleAsync(Task<bool> save)
     {
         try
         {
-            _ = await save;
+            return await save;
         }
         catch (Exception ex)
         {
@@ -565,6 +587,8 @@ public sealed partial class ScenarioEditorViewModel
             {
                 Log.LogDebug("Scenario editor: the save waited for failed ({Message}); going on", ex.Message);
             }
+
+            return false;
         }
     }
 
@@ -587,7 +611,8 @@ public sealed partial class ScenarioEditorViewModel
         return done.Task;
     }
 
-    // An import or merge writing over one working copy; its continuations run inline, on the UI thread where it ends.
+    // An import, merge or delete writing over or removing one working copy; its continuations run inline, on the UI
+    // thread where it ends.
     private sealed class PendingReplace(string artccId, string id)
     {
         public string ArtccId { get; } = artccId;
