@@ -456,6 +456,18 @@
       <TextBlock x:Name="TwoWayNoteText" Foreground="#E0A33A" TextWrapping="Wrap" Text="{Binding TwoWayNote}" />
     </Border>
 
+    <Border
+      x:Name="YaatOnlyNote"
+      DockPanel.Dock="Top"
+      Background="#3A2F1A"
+      BorderBrush="#7A5C26"
+      BorderThickness="0,0,0,1"
+      Padding="10,5"
+      IsVisible="{Binding YaatOnlyNote, Converter={x:Static ObjectConverters.IsNotNull}}"
+    >
+      <TextBlock x:Name="YaatOnlyNoteText" Foreground="#E0A33A" TextWrapping="Wrap" Text="{Binding YaatOnlyNote}" />
+    </Border>
+
     <Border DockPanel.Dock="Bottom" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,1,0,0" Padding="10,6">
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel VerticalAlignment="Center" Spacing="2">

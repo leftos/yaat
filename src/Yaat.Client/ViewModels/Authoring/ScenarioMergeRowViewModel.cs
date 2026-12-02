@@ -23,6 +23,8 @@ public sealed partial class ScenarioMergeRowViewModel : ObservableObject
 {
     private readonly Action<ScenarioMergeRowViewModel, MergeChoice> _choose;
 
+    private readonly ScenarioMergePositionNames _names;
+
     // Set while the MERGED AIRCRAFT editor is open: keep mine and keep theirs do nothing.
     private bool _locked;
 
@@ -44,22 +46,42 @@ public sealed partial class ScenarioMergeRowViewModel : ObservableObject
     [ObservableProperty]
     private bool _showsBase;
 
-    internal ScenarioMergeRowViewModel(MergeRow row, bool isTwoWay, int index, Action<ScenarioMergeRowViewModel, MergeChoice> choose)
+    /// <summary>The base's value as the base strip shows it.</summary>
+    [ObservableProperty]
+    private string _baseText = "";
+
+    /// <summary>Mine's value as its pane shows it.</summary>
+    [ObservableProperty]
+    private string _mineText = "";
+
+    /// <summary>Theirs' value as its pane shows it.</summary>
+    [ObservableProperty]
+    private string _theirsText = "";
+
+    /// <summary>The base strip's reason, naming what each side changed; null in a two-way merge.</summary>
+    [ObservableProperty]
+    private string? _baseReason;
+
+    internal ScenarioMergeRowViewModel(
+        MergeRow row,
+        bool isTwoWay,
+        int index,
+        ScenarioMergePositionNames names,
+        Action<ScenarioMergeRowViewModel, MergeChoice> choose
+    )
     {
         Row = row;
         IsTwoWay = isTwoWay;
         Index = index;
+        _names = names;
         _choose = choose;
         IsOrderRow = row.Path.EndsWith(ScenarioMerge.OrderPathSuffix, StringComparison.Ordinal);
         Label = IsOrderRow ? row.Label + " order" : row.Label;
-        BaseText = ScenarioMergeValueText.Format(row.Section, row.FieldKey, row.InBase, row.Base);
-        MineText = ScenarioMergeValueText.Format(row.Section, row.FieldKey, row.InMine, row.Mine);
-        TheirsText = ScenarioMergeValueText.Format(row.Section, row.FieldKey, row.InTheirs, row.Theirs);
         MinePresence = Presence(row.InMine, row.InTheirs);
         TheirsPresence = Presence(row.InTheirs, row.InMine);
         MineNote = Note(MinePresence, "mine");
         TheirsNote = Note(TheirsPresence, "theirs");
-        BaseReason = Reason();
+        Retext();
         Refresh(null, false, false);
     }
 
@@ -102,15 +124,6 @@ public sealed partial class ScenarioMergeRowViewModel : ObservableObject
     /// <summary>Gets a value indicating whether the row offers an edited value; an order row takes mine or theirs only.</summary>
     public bool CanEdit => !IsOrderRow;
 
-    /// <summary>Gets the base's value as the base strip shows it.</summary>
-    public string BaseText { get; }
-
-    /// <summary>Gets mine's value as its pane shows it.</summary>
-    public string MineText { get; }
-
-    /// <summary>Gets theirs' value as its pane shows it.</summary>
-    public string TheirsText { get; }
-
     /// <summary>Gets whether mine added or removed the value.</summary>
     public ScenarioMergePresence MinePresence { get; }
 
@@ -122,9 +135,6 @@ public sealed partial class ScenarioMergeRowViewModel : ObservableObject
 
     /// <summary>Gets the wording on theirs' pane for a list item added or removed there; null otherwise.</summary>
     public string? TheirsNote { get; }
-
-    /// <summary>Gets the base strip's reason, naming what each side changed; null in a two-way merge.</summary>
-    public string? BaseReason { get; }
 
     /// <summary>Gets a value indicating whether the row takes mine.</summary>
     public bool IsMinePressed => PressedSide == MergeChoiceKind.KeepMine;
@@ -143,6 +153,15 @@ public sealed partial class ScenarioMergeRowViewModel : ObservableObject
 
     /// <summary>Gets the row's label path.</summary>
     public string FieldKey => Row.FieldKey;
+
+    // Each side's text again, as the position names now read (once the ARTCC config is loaded).
+    internal void Retext()
+    {
+        BaseText = ScenarioMergeValueText.Format(Row.Section, Row.FieldKey, Row.InBase, Row.Base, _names);
+        MineText = ScenarioMergeValueText.Format(Row.Section, Row.FieldKey, Row.InMine, Row.Mine, _names);
+        TheirsText = ScenarioMergeValueText.Format(Row.Section, Row.FieldKey, Row.InTheirs, Row.Theirs, _names);
+        BaseReason = Reason();
+    }
 
     // A row of an aircraft the merged-aircraft editor replaced reads as resolved by that edit, whatever its own choice.
     internal void Refresh(MergeChoice? choice, bool showBase, bool replaced)

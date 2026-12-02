@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Text;
 using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Client.ViewModels.Authoring;
@@ -8,12 +10,20 @@ namespace Yaat.Client.Tests.Authoring;
 /// <summary>
 /// Compare… in the import id-clash question over a real store: the merge window opens two-way over the scenario that
 /// holds the id (its working copy, else the server version) and the file, Apply writes the merged text (onto the working
-/// copy, or as the server scenario's new working copy), and the clash is asked again afterwards. A Compare answer is
-/// never applied to the remaining files. The dialog and the merge window are the faked prompts.
+/// copy, or as the server scenario's new working copy), and the file is then done: the clash is asked again only after a
+/// Compare that wrote nothing. A Compare answer is never applied to the remaining files. The dialog and the merge window
+/// are the faked prompts.
 /// </summary>
 public sealed class ScenarioBrowserImportCompareTests : IDisposable
 {
     private const string Zoa = ScenarioEditorFixture.Zoa;
+
+    private const string YaatOnlyNote = "YAAT-only settings in this file are not merged; the working copy keeps its own.";
+
+    private const string MergedNotice = "Lima: merged; fixed 1 empty number YAAT could not read.";
+
+    private const string NullTimeOffset =
+        "\"aircraft\": [{\"id\": \"ac1\", \"presetCommands\": [{\"id\": \"p1\", \"command\": \"FH 010\", \"timeOffset\": null}]}]";
 
     private static readonly ImportConflictAnswer Compare = new(ImportIdChoice.Skip, ApplyToRemaining: false, Compare: true);
     private static readonly ImportConflictAnswer KeepId = new(ImportIdChoice.KeepId, ApplyToRemaining: false, Compare: false);
@@ -24,7 +34,7 @@ public sealed class ScenarioBrowserImportCompareTests : IDisposable
     public void Dispose() => _fx.Dispose();
 
     [Fact]
-    public async Task CompareThenKeepId_OverAWorkingCopy_MergesTwoWayThenAsksAgain()
+    public async Task CompareApplied_OverAWorkingCopy_MergesTwoWay_AndDoesNotAskAgain()
     {
         _fx.AddCopy("L1", "Lima");
         string mine = _fx.Store.ReadWorkingCopyText(Zoa, "L1");
@@ -52,9 +62,10 @@ public sealed class ScenarioBrowserImportCompareTests : IDisposable
         Assert.Equal("L1", request.ScenarioId);
         Assert.Equal("working copy", request.Captions.Mine);
         Assert.Equal(ScenarioBrowserViewModel.ImportCompareTwoWayNote, request.Captions.TwoWayNote);
-        Assert.Equal([ScenarioIdConflict.WorkingCopy, ScenarioIdConflict.WorkingCopy], _fx.Prompts.ConflictsAsked.Select(q => q.Conflict));
+        Assert.Equal([ScenarioIdConflict.WorkingCopy], _fx.Prompts.ConflictsAsked.Select(q => q.Conflict));
         Assert.Equal(merged, afterApply);
-        Assert.Equal(theirs, _fx.Store.ReadWorkingCopyText(Zoa, "L1"));
+        Assert.Equal(merged, _fx.Store.ReadWorkingCopyText(Zoa, "L1"));
+        Assert.Equal([KeepId], _fx.Prompts.ImportAnswers);
     }
 
     [Fact]
@@ -88,7 +99,7 @@ public sealed class ScenarioBrowserImportCompareTests : IDisposable
     }
 
     [Fact]
-    public async Task CompareApplyThenKeepId_OverAWorkingCopy_NoticesMergedAndImported()
+    public async Task CompareApplied_OverAWorkingCopy_NoticesMergedOnly_AndImportsNothingMore()
     {
         _fx.AddCopy("L1", "Lima");
         string theirs = ScenarioEditorFixture.ScenarioJson(
@@ -108,14 +119,15 @@ public sealed class ScenarioBrowserImportCompareTests : IDisposable
 
         await Import(browser);
 
-        Assert.Single(browser.Notices, n => n == "Lima: merged; fixed 1 empty number YAAT could not read.");
-        Assert.Single(browser.Notices, n => n == "Lima: imported; fixed 1 empty number YAAT could not read.");
+        Assert.Single(browser.Notices, n => n == MergedNotice);
+        Assert.DoesNotContain(browser.Notices, n => n.StartsWith("Lima: imported", StringComparison.Ordinal));
+        Assert.Single(_fx.Prompts.ConflictsAsked);
         JsonNode stored = JsonNode.Parse(_fx.Store.ReadWorkingCopyText(Zoa, "L1"))!;
         Assert.Equal(0, stored["aircraft"]![0]!["presetCommands"]![0]!["timeOffset"]!.GetValue<int>());
     }
 
     [Fact]
-    public async Task CompareApplyThenKeepId_OverAServerOnlyId_NoticesMergedAndImported()
+    public async Task CompareApplied_OverAServerOnlyId_NoticesMergedOnly_AndImportsNothingMore()
     {
         _fx.Store.ApplyServerBody(Zoa, "A1", ScenarioEditorFixture.ScenarioJson("A1", "Alpha"));
         string theirs = ScenarioEditorFixture.ScenarioJson(
@@ -136,7 +148,8 @@ public sealed class ScenarioBrowserImportCompareTests : IDisposable
         await Import(browser);
 
         Assert.Single(browser.Notices, n => n == "Alpha: merged; fixed 1 empty number YAAT could not read.");
-        Assert.Single(browser.Notices, n => n == "Alpha: imported; fixed 1 empty number YAAT could not read.");
+        Assert.DoesNotContain(browser.Notices, n => n.StartsWith("Alpha: imported", StringComparison.Ordinal));
+        Assert.Single(_fx.Prompts.ConflictsAsked);
     }
 
     [Fact]
@@ -162,7 +175,7 @@ public sealed class ScenarioBrowserImportCompareTests : IDisposable
         Assert.Null(request.Texts.Base);
         Assert.Equal(_fx.Store.ReadMirrorText(Zoa, "A1"), request.Texts.Mine);
         Assert.Equal(theirs, request.Texts.Theirs);
-        Assert.Equal([ScenarioIdConflict.Mirror, ScenarioIdConflict.Both], _fx.Prompts.ConflictsAsked.Select(q => q.Conflict));
+        Assert.Equal([ScenarioIdConflict.Mirror], _fx.Prompts.ConflictsAsked.Select(q => q.Conflict));
         Assert.Equal(merged, _fx.Store.ReadWorkingCopyText(Zoa, "A1"));
         WorkingCopyEntry copy = Assert.Single(_fx.Store.Load(Zoa).WorkingCopies);
         Assert.Equal("A1", copy.Id);
@@ -343,6 +356,102 @@ public sealed class ScenarioBrowserImportCompareTests : IDisposable
         Assert.Equal(["L1"], browser.LocalRows.Select(r => r.Id));
     }
 
+    [Fact]
+    public async Task CompareOfAZipWithASidecar_ShowsTheYaatOnlyNote_AndApplyKeepsTheCopysSidecar()
+    {
+        _fx.AddCopy("L1", "Lima");
+        const string CopySidecar = "{ \"studentLowestPosition\": \"TWR\" }";
+        string sidecarPath = _fx.Store.GetScenarioSidecarPath(Zoa, "L1");
+        Directory.CreateDirectory(Path.GetDirectoryName(sidecarPath)!);
+        File.WriteAllText(sidecarPath, CopySidecar);
+        string theirs = ScenarioEditorFixture.ScenarioJson("L1", "Lima", "\"description\": \"from the zip\"");
+        _fx.Prompts.ImportFiles = [WriteZip("lima.zip", theirs, "{ \"studentLowestPosition\": \"GND\" }")];
+        _fx.Prompts.ImportAnswers.Enqueue(Compare);
+        _fx.Prompts.Merge = WriteThenAnswer(theirs);
+        ScenarioBrowserViewModel browser = await Browser();
+
+        await Import(browser);
+
+        ScenarioMergeRequest request = Assert.Single(_fx.Prompts.MergeRequests);
+        Assert.Equal(YaatOnlyNote, request.YaatOnlyNote);
+        Assert.Equal(YaatOnlyNote, ScenarioMergeViewModel.Create(request).YaatOnlyNote);
+        Assert.Single(_fx.Prompts.ConflictsAsked);
+        Assert.Equal(theirs, _fx.Store.ReadWorkingCopyText(Zoa, "L1"));
+        Assert.Equal(CopySidecar, File.ReadAllText(sidecarPath));
+    }
+
+    [Fact]
+    public async Task CompareOfAPlainJsonFile_ShowsNoYaatOnlyNote()
+    {
+        _fx.AddCopy("L1", "Lima");
+        _fx.Prompts.ImportFiles = [_fx.WriteImportFile("lima.json", ScenarioEditorFixture.ScenarioJson("L1", "Lima from the file"))];
+        _fx.Prompts.ImportAnswers.Enqueue(Compare);
+        _fx.Prompts.ImportAnswers.Enqueue(Skip);
+        ScenarioBrowserViewModel browser = await Browser();
+
+        await Import(browser);
+
+        ScenarioMergeRequest request = Assert.Single(_fx.Prompts.MergeRequests);
+        Assert.Null(request.YaatOnlyNote);
+        Assert.Null(ScenarioMergeViewModel.Create(request).YaatOnlyNote);
+    }
+
+    [Fact]
+    public async Task CompareApplied_OneFile_TheStatusLineReadsMergedFileIntoName()
+    {
+        _fx.AddCopy("L1", "Lima");
+        _fx.Prompts.ImportFiles = [_fx.WriteImportFile("lima.json", ScenarioEditorFixture.ScenarioJson("L1", "Lima from the file"))];
+        _fx.Prompts.ImportAnswers.Enqueue(Compare);
+        _fx.Prompts.Merge = WriteThenAnswer(ScenarioEditorFixture.ScenarioJson("L1", "Lima merged"));
+        ScenarioBrowserViewModel browser = await Browser();
+
+        await Import(browser);
+
+        Assert.Equal("Merged lima.json into Lima merged.", browser.StatusText);
+    }
+
+    [Fact]
+    public async Task ACompareThatRepairedANull_DoesNotCountItsFileAsFailed_OfTwoImported()
+    {
+        _fx.AddCopy("L1", "Lima");
+        string theirs = ScenarioEditorFixture.ScenarioJson("L1", "Lima", NullTimeOffset);
+        _fx.Prompts.ImportFiles =
+        [
+            _fx.WriteImportFile("lima.json", theirs),
+            _fx.WriteImportFile("oscar.json", ScenarioEditorFixture.ScenarioJson("O1", "Oscar")),
+        ];
+        _fx.Prompts.ImportAnswers.Enqueue(Compare);
+        _fx.Prompts.Merge = WriteThenAnswer(theirs);
+        ScenarioBrowserViewModel browser = await Browser();
+
+        await Import(browser);
+
+        Assert.Contains(MergedNotice, browser.Notices);
+        Assert.Equal("Imported 1 of 2 files.", browser.StatusText);
+    }
+
+    [Fact]
+    public async Task ANoticeOfTheComparePath_CountsTowardTheImport_AndSurvivesARefresh_UntilTheNextImport()
+    {
+        _fx.AddCopy("L1", "Lima");
+        string theirs = ScenarioEditorFixture.ScenarioJson("L1", "Lima", NullTimeOffset);
+        _fx.Prompts.ImportFiles = [_fx.WriteImportFile("lima.json", theirs)];
+        _fx.Prompts.ImportAnswers.Enqueue(Compare);
+        _fx.Prompts.Merge = WriteThenAnswer(theirs);
+        ScenarioBrowserViewModel browser = await Browser();
+        await Import(browser);
+        Assert.Contains(MergedNotice, browser.Notices);
+
+        await _fx.Ui.Run(browser.RefreshCommand.ExecuteAsync(null));
+        await _fx.Ui.Run(browser.ResyncTask);
+        Assert.Contains(MergedNotice, browser.Notices);
+
+        _fx.Prompts.ImportFiles = [_fx.WriteImportFile("oscar.json", ScenarioEditorFixture.ScenarioJson("O1", "Oscar"))];
+        await Import(browser);
+
+        Assert.DoesNotContain(MergedNotice, browser.Notices);
+    }
+
     private async Task<ScenarioBrowserViewModel> Browser()
     {
         (ScenarioBrowserViewModel browser, _) = await _fx.OpenEditor();
@@ -358,6 +467,23 @@ public sealed class ScenarioBrowserImportCompareTests : IDisposable
             await request.Write(merged);
             return new ScenarioMergeResult(merged, []);
         };
+
+    // A scenario zip as Export JSON writes one: the scenario as L1.json and its sidecar as L1.sidecar.json.
+    private string WriteZip(string name, string scenario, string sidecar)
+    {
+        string path = _fx.WriteImportFile(name, "");
+        File.Delete(path);
+        using ZipArchive zip = ZipFile.Open(path, ZipArchiveMode.Create);
+        WriteEntry(zip, "L1.json", scenario);
+        WriteEntry(zip, "L1.sidecar.json", sidecar);
+        return path;
+    }
+
+    private static void WriteEntry(ZipArchive zip, string name, string text)
+    {
+        using var writer = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false));
+        writer.Write(text);
+    }
 
     private static void Rename(ScenarioEditorViewModel editor, string name)
     {

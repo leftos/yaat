@@ -15,10 +15,12 @@ namespace Yaat.Client.ViewModels.Authoring;
 // Import: several files at once, each read, checked and imported on a pool thread. A file whose id is free keeps it; a
 // clash asks Compare… / New id / Keep id / Skip, and an answer applied to the remaining files answers the later clashes
 // of the same kind (working copy, server scenario or both); a clash of another kind asks again. Compare… opens the merge
-// window two-way over the scenario holding the id (mine) and the file (theirs), then asks the clash again; it is never
-// applied to the remaining files. A file that cannot be read, is rejected, names another ARTCC, or held empty numbers an
-// older YAATEdit version wrote is a notice. A scenario zip (Export JSON of a copy with a scenario sidecar) brings its
-// sidecar, which the store writes beside the imported copy; a zip of any other shape is not imported.
+// window two-way over the scenario holding the id (mine) and the file (theirs): an applied merge is that file done, while a
+// Compare that wrote nothing asks the clash again; it is never applied to the remaining files. A file that cannot be read,
+// is rejected, names another ARTCC, or held empty numbers an older YAATEdit version wrote is a notice of the import. A
+// scenario zip (Export JSON of a copy with a scenario sidecar) brings its sidecar, which the store writes beside the
+// imported copy; Compare does not merge it (the window says so) and the working copy keeps its own. A zip of any other
+// shape is not imported.
 public sealed partial class ScenarioBrowserViewModel
 {
     // The most one entry of a scenario zip may unpack to.
@@ -41,6 +43,9 @@ public sealed partial class ScenarioBrowserViewModel
     /// <summary>The merge window's note when an import is compared with the scenario holding its id.</summary>
     public const string ImportCompareTwoWayNote = "The file and this scenario share no saved base version, so every difference is yours to choose.";
 
+    /// <summary>The merge window's note when an import compared with the scenario holding its id brings YAAT-only settings.</summary>
+    public const string ImportYaatOnlyNote = "YAAT-only settings in this file are not merged; the working copy keeps its own.";
+
     /// <summary>Imports the scenario files the user picks into the shown ARTCC and selects the last one imported.</summary>
     [RelayCommand(CanExecute = nameof(CanUseArtcc))]
     private async Task ImportAsync()
@@ -61,12 +66,15 @@ public sealed partial class ScenarioBrowserViewModel
             {
                 int raised = tally.Raised;
                 run.ImportedId = null;
+                run.MergedId = null;
                 await ImportFileAsync(artcc, paths[i], paths.Count - i - 1, run).ConfigureAwait(false);
-                OnImportedFile(tally, run.ImportedId, raised);
+
+                // A file merged by Compare… counts as neither imported nor failed, whatever notices its merge raised.
+                OnImportedFile(tally, run.ImportedId, (run.MergedId is null) ? raised : tally.Raised);
             }
 
             RowSelection? select = (run.LastId is { } id) ? new RowSelection(ScenarioBrowserTab.Local, id, FollowEditor: true) : null;
-            await ReloadAsync(artcc, select, () => ImportStatus(tally, paths)).ConfigureAwait(false);
+            await ReloadAsync(artcc, select, () => MergedStatus(run, paths) ?? ImportStatus(tally, paths)).ConfigureAwait(false);
         }
         finally
         {
@@ -74,7 +82,36 @@ public sealed partial class ScenarioBrowserViewModel
         }
     }
 
+    // The status line of one file that Compare… merged: "Merged {file} into {name}."; null for any other import.
+    private string? MergedStatus(ImportRun run, IReadOnlyList<string> paths) =>
+        ((paths.Count == 1) && (run.MergedId is { } id)) ? $"Merged {Path.GetFileName(paths[0])} into {LocalNameOf(id)}." : null;
+
     private async Task ImportFileAsync(string artcc, string path, int remaining, ImportRun run)
+    {
+        if (await ReadAndCheckAsync(artcc, path, run).ConfigureAwait(false) is not { } read)
+        {
+            return;
+        }
+
+        ImportFile file = read.File;
+        (ImportIdChoice choice, ScenarioIdConflict? conflict) = await ChooseImportIdAsync(artcc, file, read.Conflict, remaining, run)
+            .ConfigureAwait(false);
+        if (run.MergedId is not null)
+        {
+            return;
+        }
+
+        if (ReplacedCopyId(file, conflict, choice) is { } id)
+        {
+            await ReplacingAsync(artcc, id, () => ImportOverCopyAsync(artcc, file, id, choice, run)).ConfigureAwait(false);
+            return;
+        }
+
+        await ImportChosenAsync(artcc, file, choice, run).ConfigureAwait(false);
+    }
+
+    // The picked file read and what holds its id; null (a notice says why) when it cannot be read or checked.
+    private async Task<(ImportFile File, ScenarioIdConflict? Conflict)?> ReadAndCheckAsync(string artcc, string path, ImportRun run)
     {
         (bool read, ImportFile? file) = await TryStoreAsync(run.Notices, Path.GetFileName(path), "reading", () => ReadImportFile(path))
             .ConfigureAwait(false);
@@ -85,7 +122,7 @@ public sealed partial class ScenarioBrowserViewModel
 
         if (!read || (file is null))
         {
-            return;
+            return null;
         }
 
         LocalScenarioStore store = _services.Store;
@@ -96,19 +133,7 @@ public sealed partial class ScenarioBrowserViewModel
                 () => ConflictOf(store, artcc, file)
             )
             .ConfigureAwait(false);
-        if (!checkedId)
-        {
-            return;
-        }
-
-        (ImportIdChoice choice, conflict) = await ChooseImportIdAsync(artcc, file, conflict, remaining, run).ConfigureAwait(false);
-        if (ReplacedCopyId(file, conflict, choice) is { } id)
-        {
-            await ReplacingAsync(artcc, id, () => ImportOverCopyAsync(artcc, file, id, choice, run)).ConfigureAwait(false);
-            return;
-        }
-
-        await ImportChosenAsync(artcc, file, choice, run).ConfigureAwait(false);
+        return checkedId ? (file, conflict) : null;
     }
 
     // The working copy the file replaces: its id when the file keeps an id a working copy holds; else null.
@@ -289,8 +314,7 @@ public sealed partial class ScenarioBrowserViewModel
         ((scenario[key] is { } node) && (node.GetValueKind() == JsonValueKind.String)) ? node.GetValue<string>() : null;
 
     // A free id is kept; an id that cannot name a file gets a new one; a clash is asked, or answered by an applied answer
-    // of the same clash kind. A Compare answer opens the merge window, then asks again, with what holds the id as it is
-    // after the merge; the clash kind returned is that one.
+    // of the same clash kind.
     private async Task<(ImportIdChoice Choice, ScenarioIdConflict? Conflict)> ChooseImportIdAsync(
         string artcc,
         ImportFile file,
@@ -314,6 +338,19 @@ public sealed partial class ScenarioBrowserViewModel
             return (applied, kind);
         }
 
+        return await AskImportConflictAsync(artcc, file, kind, remaining, run).ConfigureAwait(false);
+    }
+
+    // Asks the clash. A Compare answer opens the merge window: an applied merge is the file done (run.MergedId, answered as
+    // Skip, so nothing more is imported); a Compare that wrote nothing (cancelled or failed) asks the clash again.
+    private async Task<(ImportIdChoice Choice, ScenarioIdConflict? Conflict)> AskImportConflictAsync(
+        string artcc,
+        ImportFile file,
+        ScenarioIdConflict kind,
+        int remaining,
+        ImportRun run
+    )
+    {
         while (true)
         {
             var question = new ImportConflictQuestion(Path.GetFileName(file.Path), file.Id!, file.Name ?? file.Id!, kind, remaining);
@@ -330,23 +367,30 @@ public sealed partial class ScenarioBrowserViewModel
                 return (answer.Choice, kind);
             }
 
-            kind = await CompareImportAsync(artcc, file, kind, run).ConfigureAwait(false);
+            if (await CompareImportAsync(artcc, file, kind, run).ConfigureAwait(false) is not { } after)
+            {
+                return (ImportIdChoice.Skip, kind);
+            }
+
+            kind = after;
         }
     }
 
     // Compare…: the merge window over the scenario holding the id (its working copy, after the MergeGuard settles an open
-    // copy's unsaved edits; else the server version) and the file, two-way, under the id as stored. Returns what holds the
-    // id afterwards: an applied merge over a server-only id makes its working copy.
-    private async Task<ScenarioIdConflict> CompareImportAsync(string artcc, ImportFile file, ScenarioIdConflict kind, ImportRun run)
+    // copy's unsaved edits; else the server version) and the file, two-way, under the id as stored; its notices are the
+    // import's. Returns null once a merge was applied (over a server-only id it made the working copy), noting the id as
+    // merged; else what holds the id, unchanged.
+    private async Task<ScenarioIdConflict?> CompareImportAsync(string artcc, ImportFile file, ScenarioIdConflict kind, ImportRun run)
     {
         bool hasCopy = kind is ScenarioIdConflict.WorkingCopy or ScenarioIdConflict.Both;
-        if (await CompareIdAsync(artcc, file, hasCopy).ConfigureAwait(false) is not { } id)
+        if (await CompareIdAsync(artcc, file, hasCopy, run.Notices).ConfigureAwait(false) is not { } id)
         {
             return kind;
         }
 
         LocalScenarioStore store = _services.Store;
         (bool read, string? mine) = await TryStoreAsync(
+                run.Notices,
                 file.Label,
                 "reading the scenario to compare with",
                 () => hasCopy ? store.ReadWorkingCopyText(artcc, id) : store.ReadMirrorText(artcc, id)
@@ -357,31 +401,31 @@ public sealed partial class ScenarioBrowserViewModel
             return kind;
         }
 
-        ScenarioMergeRequest request = ImportCompareRequest(artcc, file, id, new ScenarioMergeTexts(null, mine, file.Text), hasCopy);
-        if (await PromptAsync(file.Label, () => _services.Prompts.ShowMergeAsync(request), null).ConfigureAwait(false) is null)
+        var target = new ImportMergeTarget(artcc, file, id, hasCopy, run.Notices);
+        ScenarioMergeRequest request = ImportCompareRequest(target, new ScenarioMergeTexts(null, mine, file.Text));
+        if (await PromptAsync(run.Notices, file.Label, () => _services.Prompts.ShowMergeAsync(request), null).ConfigureAwait(false) is null)
         {
             return kind;
         }
 
         run.LastId = id;
-        (_, ScenarioIdConflict? now) = await TryStoreAsync(file.Label, "checking the id of", () => ConflictOf(store, artcc, file))
-            .ConfigureAwait(false);
-        return now ?? (hasCopy ? kind : ScenarioIdConflict.Both);
+        run.MergedId = id;
+        return null;
     }
 
     // The id as the store holds it, matched ignoring case as the clash was (a working copy's first, else a mirror's), once
     // the MergeGuard lets a working copy be read; null when the id cannot be read or the guard says no.
-    private async Task<string?> CompareIdAsync(string artcc, ImportFile file, bool hasCopy)
+    private async Task<string?> CompareIdAsync(string artcc, ImportFile file, bool hasCopy, NoticeRun notices)
     {
         LocalScenarioStore store = _services.Store;
-        (bool found, string? id) = await TryStoreAsync(file.Label, "reading the id of", () => StoredIdOf(store, artcc, file.Id!))
+        (bool found, string? id) = await TryStoreAsync(notices, file.Label, "reading the id of", () => StoredIdOf(store, artcc, file.Id!))
             .ConfigureAwait(false);
         if (!found || (id is null))
         {
             return null;
         }
 
-        return (!hasCopy || await PromptAsync(file.Label, () => MergeGuard(artcc, id), false).ConfigureAwait(false)) ? id : null;
+        return (!hasCopy || await PromptAsync(notices, file.Label, () => MergeGuard(artcc, id), false).ConfigureAwait(false)) ? id : null;
     }
 
     private static string StoredIdOf(LocalScenarioStore store, string artcc, string id)
@@ -397,30 +441,36 @@ public sealed partial class ScenarioBrowserViewModel
         return matches.Contains(id, StringComparer.Ordinal) ? id : matches.FirstOrDefault();
     }
 
-    private ScenarioMergeRequest ImportCompareRequest(string artcc, ImportFile file, string id, ScenarioMergeTexts texts, bool hasCopy)
+    // The merge window's request; a file that brings YAAT-only settings (a scenario zip's sidecar) gets the note that they
+    // are not merged.
+    private ScenarioMergeRequest ImportCompareRequest(ImportMergeTarget target, ScenarioMergeTexts texts)
     {
         var captions = new ScenarioMergeCaptions(
-            $"Compare import: {file.Label}",
-            hasCopy ? "working copy" : "server version",
+            $"Compare import: {target.File.Label}",
+            target.HasCopy ? "working copy" : "server version",
             "imported file",
             "none",
             ImportCompareTwoWayNote
         );
         return new ScenarioMergeRequest(
-            artcc,
-            id,
-            _services.Store.GetScenarioSidecarPath(artcc, id),
+            target.Artcc,
+            target.Id,
+            _services.Store.GetScenarioSidecarPath(target.Artcc, target.Id),
             texts,
             captions,
-            merged => WriteImportMergeAsync(artcc, file, id, hasCopy, merged)
-        );
+            merged => WriteImportMergeAsync(target, merged)
+        )
+        {
+            YaatOnlyNote = (target.File.SidecarText is null) ? null : ImportYaatOnlyNote,
+        };
     }
 
     // Apply: onto the working copy, which an open editor then reloads; or, over a server-only id, as that server
     // scenario's working copy (as Keep id makes one, with its other-ARTCC notice). A merge whose id is not the stored one,
-    // or a refused write, throws to the merge window, which shows it; nothing is written.
-    private async Task WriteImportMergeAsync(string artcc, ImportFile file, string id, bool hasCopy, string merged)
+    // or a refused write, throws to the merge window, which shows it; nothing is written. Its notices are the import's.
+    private async Task WriteImportMergeAsync(ImportMergeTarget target, string merged)
     {
+        (string artcc, ImportFile file, string id, bool hasCopy, NoticeRun notices) = target;
         if (!string.Equals(PeekIdAndName(merged).Id, id, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException($"Not written: the merged scenario's id is not {id}");
@@ -440,10 +490,10 @@ public sealed partial class ScenarioBrowserViewModel
                 {
                     if (result.ArtccMismatch)
                     {
-                        AddNotice(OtherArtccNotice(file.Label, "imported into", artcc));
+                        AddNotice(notices, OtherArtccNotice(file.Label, "imported into", artcc));
                     }
 
-                    NoteRepairedMerge(file, result.NullsFixed);
+                    NoteRepairedMerge(notices, file, result.NullsFixed);
                 })
                 .ConfigureAwait(false);
             return;
@@ -456,7 +506,7 @@ public sealed partial class ScenarioBrowserViewModel
                 async () =>
                 {
                     await Task.Run(() => store.SaveWorkingCopy(artcc, id, text)).ConfigureAwait(false);
-                    await OnUiAsync(() => NoteRepairedMerge(file, nullsFixed)).ConfigureAwait(false);
+                    await OnUiAsync(() => NoteRepairedMerge(notices, file, nullsFixed)).ConfigureAwait(false);
                     await OnUiAsync(() => WorkingCopyReplaced?.Invoke(this, new ScenarioWorkingCopyReplacedEventArgs(artcc, id)))
                         .ConfigureAwait(false);
                 }
@@ -488,11 +538,11 @@ public sealed partial class ScenarioBrowserViewModel
     }
 
     // The notice an applied merge posts when it repaired empty numbers an older YAATEdit file left null; nothing otherwise.
-    private void NoteRepairedMerge(ImportFile file, int nullsFixed)
+    private void NoteRepairedMerge(NoticeRun notices, ImportFile file, int nullsFixed)
     {
         if (nullsFixed > 0)
         {
-            AddNotice(WithFixedCount($"{file.Label}: merged", nullsFixed));
+            AddNotice(notices, WithFixedCount($"{file.Label}: merged", nullsFixed));
         }
     }
 
@@ -589,5 +639,12 @@ public sealed partial class ScenarioBrowserViewModel
 
         // The id the file being imported was imported under; null when it was not (a skip, a failure, or only a merge).
         public string? ImportedId { get; set; }
+
+        // The id the file being imported was merged into by Compare…; null when no merge was applied.
+        public string? MergedId { get; set; }
     }
+
+    // Where an import's Compare… writes its merge: the ARTCC, the file, the stored id, whether a working copy holds it, and
+    // the import's notices.
+    private sealed record ImportMergeTarget(string Artcc, ImportFile File, string Id, bool HasCopy, NoticeRun Notices);
 }

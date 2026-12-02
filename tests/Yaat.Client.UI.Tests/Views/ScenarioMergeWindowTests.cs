@@ -135,6 +135,36 @@ public sealed class ScenarioMergeWindowTests
     }
 
     [AvaloniaFact]
+    public void YaatOnlyNote_TheRequestCarriesOne_ShownAboveTheSections()
+    {
+        const string Note = "YAAT-only settings in this file are not merged; the working copy keeps its own.";
+        (Window owner, ScenarioMergeWindow window, _) = Open(Request(threeWay: false) with { YaatOnlyNote = Note });
+        try
+        {
+            Assert.True(window.FindControl<Control>("YaatOnlyNote")!.IsVisible);
+            Assert.Equal(Note, window.FindControl<TextBlock>("YaatOnlyNoteText")!.Text);
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void YaatOnlyNote_TheRequestCarriesNone_Hidden()
+    {
+        (Window owner, ScenarioMergeWindow window, _) = Open(Request(threeWay: true));
+        try
+        {
+            Assert.False(window.FindControl<Control>("YaatOnlyNote")!.IsVisible);
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void BaseStrip_ShowsOnAClash_AndOnAnAutoRowOnlyWithShowBase()
     {
         (Window owner, ScenarioMergeWindow window, _) = Open(Request(threeWay: true));

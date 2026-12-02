@@ -128,7 +128,9 @@ public sealed class ScenarioMergeSectionViewModel : ScenarioMergeScopeViewModel
 }
 
 /// <summary>The texts of one merge line.</summary>
-/// <param name="Label">The field's label, a list item's key, or an order row's "{list} order".</param>
+/// <param name="Label">
+/// The field's label; a list item's key, or an ATC position or a trigger as the editor lists it; an order row's "{list} order".
+/// </param>
 /// <param name="ItemKey">The list item's key (its id, or <c>#n</c> by position); null for a field or an order row.</param>
 /// <param name="MineText">Mine's cell.</param>
 /// <param name="TheirsText">Theirs' cell.</param>
@@ -140,18 +142,24 @@ public sealed record ScenarioMergeLineText(string Label, string? ItemKey, string
 /// </summary>
 public sealed class ScenarioMergeLineViewModel : ScenarioMergeScopeViewModel
 {
-    private readonly ScenarioMergeLineText _text;
+    private readonly Func<ScenarioMergeLineText> _source;
+
+    private readonly Func<ScenarioMergeOrderListing?>? _orderSource;
+
+    private ScenarioMergeLineText _text;
 
     internal ScenarioMergeLineViewModel(
-        ScenarioMergeLineText text,
+        Func<ScenarioMergeLineText> text,
         IReadOnlyList<ScenarioMergeRowViewModel> rows,
-        ScenarioMergeOrderListing? order,
+        Func<ScenarioMergeOrderListing?>? order,
         Action<IReadOnlyList<ScenarioMergeRowViewModel>, MergeChoice> choose
     )
         : base(rows, choose)
     {
-        _text = text;
-        Order = order;
+        _source = text;
+        _orderSource = order;
+        _text = text();
+        Order = order?.Invoke();
     }
 
     /// <summary>Gets the line's label.</summary>
@@ -167,12 +175,26 @@ public sealed class ScenarioMergeLineViewModel : ScenarioMergeScopeViewModel
     public string TheirsText => _text.TheirsText;
 
     /// <summary>Gets each side's items in that side's order for an order row; null on every other line.</summary>
-    public ScenarioMergeOrderListing? Order { get; }
+    public ScenarioMergeOrderListing? Order { get; private set; }
+
+    // The line's texts and order panes again, from its rows' and items' texts as they now read.
+    internal void Retext()
+    {
+        _text = _source();
+        OnPropertyChanged(nameof(Label));
+        OnPropertyChanged(nameof(MineText));
+        OnPropertyChanged(nameof(TheirsText));
+        if (_orderSource is not null)
+        {
+            Order = _orderSource();
+            OnPropertyChanged(nameof(Order));
+        }
+    }
 }
 
 /// <summary>One item in an order row's pane.</summary>
 /// <param name="Position">The item's 1-based place in this side's order.</param>
-/// <param name="Text">The item as the pane names it: an aircraft's callsign, a command, else its id.</param>
+/// <param name="Text">The item as the pane names it: an aircraft's callsign, an ATC position's name, a command, else its id.</param>
 /// <param name="MovedFrom">
 /// The 1-based place it moved from (in the base, or in the other side in a two-way merge); null when it did not move.
 /// </param>

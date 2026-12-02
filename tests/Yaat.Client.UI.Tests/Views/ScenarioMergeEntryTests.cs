@@ -76,7 +76,7 @@ public class ScenarioMergeEntryTests
     }
 
     [AvaloniaFact]
-    public async Task ImportClash_CompareDefaultButton_OpensTheRealWindowTwoWay_AndApplyWritesTheWorkingCopy()
+    public async Task ImportClash_CompareDefaultButton_OpensTheRealWindowTwoWay_AndApplyWritesTheWorkingCopy_AndEndsTheFile()
     {
         LocalScenarioStore store = NewStore();
         store.CreateLocalScenario(Zoa, Scenario(S1, "Sierra", null, null), S1);
@@ -99,10 +99,9 @@ public class ScenarioMergeEntryTests
             merge.ViewModel.TakeTheirsForEverythingCommand.Execute(null);
             await ApplyAsync(merge);
 
-            // After an applied Compare the clash is asked again; Skip ends the import.
-            ImportConflictDialog again = await OwnedAsync<ImportConflictDialog>(window);
-            again.FindControl<Button>("SkipButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            // An applied Compare is the file done: the import ends without asking the clash again.
             await run.WaitAsync(Wait, TestContext.Current.CancellationToken);
+            Assert.DoesNotContain(window.OwnedWindows, w => w is ImportConflictDialog);
 
             Assert.Contains("from the file", store.ReadWorkingCopyText(Zoa, S1), StringComparison.Ordinal);
         }

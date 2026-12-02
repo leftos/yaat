@@ -41,6 +41,8 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
 
     private readonly List<ScenarioMergeRowViewModel> _clashOrder;
 
+    private readonly ScenarioMergePositionNames _names = new();
+
     private readonly Dictionary<ScenarioMergeRowViewModel, ScenarioMergeScopeViewModel> _lineOfRow = [];
 
     private int _position = -1;
@@ -96,7 +98,7 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
     {
         Request = request;
         Plan = plan;
-        Rows = [.. plan.Rows.Select((row, index) => new ScenarioMergeRowViewModel(row, plan.IsTwoWay, index, Choose))];
+        Rows = [.. plan.Rows.Select((row, index) => new ScenarioMergeRowViewModel(row, plan.IsTwoWay, index, _names, Choose))];
         WatchEditors();
         _clashOrder = [.. Rows.Where(row => row.IsClash).OrderBy(row => ScenarioSections.Rank(row.Section)).ThenBy(row => row.Index)];
         var sides = MergeSides.Read(request.Texts);
@@ -169,6 +171,9 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
 
     /// <summary>Gets the note strip shown over a two-way merge; null in a three-way merge.</summary>
     public string? TwoWayNote => IsTwoWay ? Request.Captions.TwoWayNote : null;
+
+    /// <summary>Gets the note strip shown above the sections when theirs brings YAAT-only settings the merge leaves alone.</summary>
+    public string? YaatOnlyNote => Request.YaatOnlyNote;
 
     /// <summary>Creates the window's model, planning the merge of the request's texts.</summary>
     /// <param name="request">The texts, captions and writer.</param>
@@ -384,30 +389,55 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
         return [.. ids.Select(id => MergeItemSlot.ById(id, mine, theirs))];
     }
 
-    // An initialization trigger reads as its time and command, as the editor lists it; any other item as its JSON.
-    private static string ItemText(string section, JsonObject? item)
+    // An initialization trigger reads as its time and command and an ATC position by its name, as the editor lists them;
+    // any other item as its JSON.
+    private string ItemText(string section, JsonObject? item)
     {
         if (item is null)
         {
             return ScenarioMergeValueText.NotSet;
         }
 
-        if (section != "Initialization triggers")
+        return ScenarioMergeValueText.ItemText(section, item, _names) ?? item.ToJsonString();
+    }
+
+    // An item line's label: an ATC position or a trigger as the editor lists it (mine's, else theirs'); else its key.
+    private string ItemLabel(string section, MergeItemSlot slot) =>
+        ((slot.Mine ?? slot.Theirs) is { } item) ? ScenarioMergeValueText.ItemText(section, item, _names) ?? slot.Key : slot.Key;
+
+    // Every row's and line's texts again, once the pickers name the positions.
+    private void Rename(ScenarioMergePickers pickers)
+    {
+        _names.Set(pickers.Positions);
+        foreach (ScenarioMergeRowViewModel row in Rows)
         {
-            return item.ToJsonString();
+            row.Retext();
         }
 
-        int seconds = ((item["timeOffset"] is JsonValue time) && time.TryGetValue(out int offset)) ? offset : 0;
-        return $"{ScenarioFieldText.FormatTime(seconds)} {TextOf(item, "command")}".TrimEnd();
+        foreach (ScenarioMergeLineViewModel line in Sections.Append(AircraftSection).SelectMany(section => section.Lines))
+        {
+            line.Retext();
+        }
     }
 
-    private static string OrderText(JsonObject root, string key, string id)
+    // An order entry's text: an ATC position by its name, as the item lines name it; else a callsign, a command or the id.
+    private string OrderText(string section, JsonObject root, string key, string id)
     {
         JsonObject? item = Items(root, key).FirstOrDefault(candidate => IdOf(candidate) == id);
-        return TextOf(item, "aircraftId") ?? TextOf(item, "command") ?? id;
+        if (item is null)
+        {
+            return id;
+        }
+
+        string? named = (section == ScenarioMergeValueText.AtcSection) ? ScenarioMergeValueText.ItemText(section, item, _names) : null;
+        return named ?? TextOf(item, "aircraftId") ?? TextOf(item, "command") ?? id;
     }
 
-    private ScenarioMergeLineViewModel NewLine(ScenarioMergeLineText text, List<ScenarioMergeRowViewModel> rows, ScenarioMergeOrderListing? order)
+    private ScenarioMergeLineViewModel NewLine(
+        Func<ScenarioMergeLineText> text,
+        List<ScenarioMergeRowViewModel> rows,
+        Func<ScenarioMergeOrderListing?>? order
+    )
     {
         var line = new ScenarioMergeLineViewModel(text, rows, order, ChooseRows);
         foreach (ScenarioMergeRowViewModel row in rows)
@@ -424,7 +454,7 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
         List<ScenarioMergeRowViewModel> rows = [.. Rows.Where(row => row.Section == name)];
         foreach (ScenarioMergeRowViewModel row in rows.Where(row => !_lineOfRow.ContainsKey(row)).ToList())
         {
-            lines.Add(NewLine(new(row.Label, row.ItemKey, row.MineText, row.TheirsText), [row], null));
+            lines.Add(NewLine(() => new(row.Label, row.ItemKey, row.MineText, row.TheirsText), [row], null));
         }
 
         return new ScenarioMergeSectionViewModel(name, lines, rows, ChooseRows);
@@ -445,8 +475,8 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
                 (row.Section == GeneralSection) && ((row.Path == path) || row.Path.StartsWith(path + "/", StringComparison.Ordinal))
             ),
         ];
-        string Text(JsonObject side) => ScenarioMergeValueText.Format(GeneralSection, key, side.ContainsKey(key), side[key]);
-        return NewLine(new(label, null, Text(sides.Mine), Text(sides.Theirs)), rows, null);
+        string Text(JsonObject side) => ScenarioMergeValueText.Format(GeneralSection, key, side.ContainsKey(key), side[key], _names);
+        return NewLine(() => new(label, null, Text(sides.Mine), Text(sides.Theirs)), rows, null);
     }
 
     // A list with a row of its own (not a list of objects on both sides) has no item lines: that row is its line.
@@ -465,7 +495,7 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
     private ScenarioMergeLineViewModel ItemLine(string section, MergeItemSlot slot)
     {
         List<ScenarioMergeRowViewModel> rows = [.. Rows.Where(row => (row.Section == section) && (row.ItemKey == slot.Key))];
-        return NewLine(new(slot.Key, slot.Key, ItemText(section, slot.Mine), ItemText(section, slot.Theirs)), rows, null);
+        return NewLine(() => new(ItemLabel(section, slot), slot.Key, ItemText(section, slot.Mine), ItemText(section, slot.Theirs)), rows, null);
     }
 
     private List<ScenarioMergeLineViewModel> OrderLines(MergeSides sides, string section, string key) =>
@@ -473,9 +503,14 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
             .. Rows.Where(row => row.IsOrderRow && (row.Section == section) && (row.ItemKey is null))
                 .Select(row =>
                     NewLine(
-                        new(row.Label, null, row.MineText, row.TheirsText),
+                        () => new(row.Label, null, row.MineText, row.TheirsText),
                         [row],
-                        ScenarioMergeOrderListing.Of(row.Row, id => OrderText(sides.Mine, key, id), id => OrderText(sides.Theirs, key, id))
+                        () =>
+                            ScenarioMergeOrderListing.Of(
+                                row.Row,
+                                id => OrderText(section, sides.Mine, key, id),
+                                id => OrderText(section, sides.Theirs, key, id)
+                            )
                     )
                 ),
         ];

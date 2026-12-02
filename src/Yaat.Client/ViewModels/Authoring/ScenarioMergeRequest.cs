@@ -22,6 +22,11 @@ public sealed record ScenarioMergeRequest(
 {
     /// <summary>Makes a local-only copy of theirs beside the working copy; null when the entry has none.</summary>
     public Func<Task>? FreshCopy { get; init; }
+
+    /// <summary>
+    /// Gets the note shown above the sections when theirs brings YAAT-only settings the merge leaves alone; null for none.
+    /// </summary>
+    public string? YaatOnlyNote { get; init; }
 }
 
 /// <summary>The scenario texts a merge compares.</summary>

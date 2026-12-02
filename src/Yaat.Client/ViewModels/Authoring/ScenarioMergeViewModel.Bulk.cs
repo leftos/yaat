@@ -62,6 +62,7 @@ public sealed partial class ScenarioMergeViewModel
             if (!ct.IsCancellationRequested)
             {
                 _pickers = pickers;
+                Rename(pickers);
                 if (MergedAircraft is { } open)
                 {
                     ApplyPickers(open.Aircraft);
