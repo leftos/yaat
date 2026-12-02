@@ -807,6 +807,24 @@ public class LocalScenarioStoreTests
         );
 
     [Fact]
+    public void RecordExport_CorruptCopy_MessageNamesTheVerdictFirstAndThePathLast() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+                store.CreateWorkingCopy(Zoa, IdA);
+                string path = TrainingFixtures.LocalPath(root, IdA);
+                const string corrupt = "[1, 2]";
+                File.WriteAllText(path, corrupt);
+                string? reason = LocalScenarioStore.CheckScenario(corrupt, out _);
+
+                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => store.RecordExport(Zoa, IdA, ExportedAt));
+
+                Assert.Equal($"No export was recorded: the working copy is corrupt, {reason} ({path}).", ex.Message);
+            }
+        );
+
+    [Fact]
     public void RecordExport_CorruptSidecar_Throws_LeavesItByteForByte() =>
         InRoot(
             (root, store) =>
@@ -816,8 +834,10 @@ public class LocalScenarioStoreTests
                 File.WriteAllText(TrainingFixtures.SidecarPath(root, IdA), "{ not json");
                 byte[] sidecarBefore = File.ReadAllBytes(TrainingFixtures.SidecarPath(root, IdA));
 
-                Assert.Throws<InvalidOperationException>(() => store.RecordExport(Zoa, IdA, ExportedAt));
+                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => store.RecordExport(Zoa, IdA, ExportedAt));
 
+                Assert.StartsWith("No export was recorded: the sidecar is corrupt, ", ex.Message);
+                Assert.EndsWith($" (local/{IdA}.meta.json).", ex.Message);
                 Assert.Equal(sidecarBefore, File.ReadAllBytes(TrainingFixtures.SidecarPath(root, IdA)));
             }
         );
@@ -881,6 +901,23 @@ public class LocalScenarioStoreTests
 
                 Assert.Equal(TrainingFixtures.Read(IdA), File.ReadAllText(BasePath(root, IdA)));
                 Assert.Equal(TrainingFixtures.Read(IdA), store.ReadBaseText(Zoa, IdA));
+            }
+        );
+
+    [Fact]
+    public void CreateWorkingCopy_CorruptMirror_MessageNamesTheVerdictFirstAndThePathLast() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+                string mirrorPath = TrainingFixtures.MirrorPath(root, IdA);
+                const string corrupt = "[1, 2]";
+                File.WriteAllText(mirrorPath, corrupt);
+                string? reason = LocalScenarioStore.CheckScenario(corrupt, out _);
+
+                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => store.CreateWorkingCopy(Zoa, IdA));
+
+                Assert.Equal($"The server copy is corrupt, {reason} ({mirrorPath}).", ex.Message);
             }
         );
 
@@ -1189,6 +1226,27 @@ public class LocalScenarioStoreTests
         );
 
     [Fact]
+    public void ApplyMerge_CorruptWorkingCopy_MessageNamesTheVerdictFirstAndThePathLast() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+                store.CreateWorkingCopy(Zoa, IdA);
+                string path = TrainingFixtures.LocalPath(root, IdA);
+                const string corrupt = "[1, 2]";
+                File.WriteAllText(path, corrupt);
+                string? reason = LocalScenarioStore.CheckScenario(corrupt, out _);
+                string changed = TrainingFixtures.Changed(IdA);
+
+                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
+                    store.ApplyMerge(Zoa, IdA, changed, changed, LocalScenarioStore.ComputeVersion(changed))
+                );
+
+                Assert.Equal($"Nothing was written: the working copy is corrupt, {reason} ({path}).", ex.Message);
+            }
+        );
+
+    [Fact]
     public void ApplyMerge_CorruptSidecar_ThrowsAndWritesNothing() =>
         InRoot(
             (root, store) =>
@@ -1200,10 +1258,12 @@ public class LocalScenarioStoreTests
                 byte[] copyBefore = File.ReadAllBytes(TrainingFixtures.LocalPath(root, IdA));
                 string changed = TrainingFixtures.Changed(IdA);
 
-                Assert.Throws<InvalidOperationException>(() =>
+                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
                     store.ApplyMerge(Zoa, IdA, changed, changed, LocalScenarioStore.ComputeVersion(changed))
                 );
 
+                Assert.StartsWith("Nothing was written: the sidecar is corrupt, ", ex.Message);
+                Assert.EndsWith($" (local/{IdA}.meta.json).", ex.Message);
                 Assert.Equal(sidecarBefore, File.ReadAllBytes(TrainingFixtures.SidecarPath(root, IdA)));
                 Assert.Equal(copyBefore, File.ReadAllBytes(TrainingFixtures.LocalPath(root, IdA)));
                 Assert.Equal(TrainingFixtures.Read(IdA), File.ReadAllText(BasePath(root, IdA)));

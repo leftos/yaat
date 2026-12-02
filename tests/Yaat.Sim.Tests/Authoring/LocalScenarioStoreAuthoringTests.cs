@@ -106,6 +106,23 @@ public class LocalScenarioStoreAuthoringTests
         );
 
     [Fact]
+    public void Duplicate_OfCorruptCopy_MessageNamesTheVerdictFirstAndThePathLast() =>
+        InRoot(
+            (root, store) =>
+            {
+                string newId = Ids(3)();
+                const string corrupt = "[1, 2]";
+                store.SaveWorkingCopy(Zoa, LocalId, corrupt);
+                string sourcePath = TrainingFixtures.LocalPath(root, LocalId);
+                string? reason = LocalScenarioStore.CheckScenario(corrupt, out _);
+
+                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => store.DuplicateWorkingCopy(Zoa, LocalId, newId));
+
+                Assert.Equal($"Nothing was duplicated: the working copy is corrupt, {reason} ({sourcePath}).", ex.Message);
+            }
+        );
+
+    [Fact]
     public void Delete_RemovesJsonAndSidecar_LeavesTheMirror() =>
         InRoot(
             (root, store) =>

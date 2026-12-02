@@ -221,7 +221,7 @@ public sealed partial class LocalScenarioStore
             string? reason = CheckScenario(File.ReadAllText(sourcePath), out JsonObject? scenario);
             if (reason is not null)
             {
-                throw new InvalidOperationException($"The working copy at {sourcePath} is corrupt ({reason}); nothing was duplicated.");
+                throw new InvalidOperationException($"Nothing was duplicated: the working copy is corrupt, {reason} ({sourcePath}).");
             }
 
             RequireNoWorkingCopy(dir, newId);

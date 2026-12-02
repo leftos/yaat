@@ -241,7 +241,7 @@ public sealed partial class LocalScenarioStore
             string? reason = CheckScenario(text, out JsonObject? scenario);
             if (reason is not null)
             {
-                throw new InvalidOperationException($"The server copy at {mirrorPath} is corrupt: {reason}.");
+                throw new InvalidOperationException($"The server copy is corrupt, {reason} ({mirrorPath}).");
             }
 
             string localPath = LocalPath(dir, serverId);
@@ -381,10 +381,10 @@ public sealed partial class LocalScenarioStore
             string? reason = CheckScenario(File.ReadAllText(path), out JsonObject? scenario);
             if (reason is not null)
             {
-                throw new InvalidOperationException($"The working copy at {path} is corrupt ({reason}); no export was recorded.");
+                throw new InvalidOperationException($"No export was recorded: the working copy is corrupt, {reason} ({path}).");
             }
 
-            WorkingCopySidecar sidecar = ReadSidecarForUpdate(dir, id, "no export was recorded.");
+            WorkingCopySidecar sidecar = ReadSidecarForUpdate(dir, id, "No export was recorded");
             WriteSidecar(dir, id, sidecar with { LastExport = at, LastExportHash = ComputeContentHash(scenario!) });
             if (Log.IsEnabled(LogLevel.Information))
             {
@@ -449,10 +449,10 @@ public sealed partial class LocalScenarioStore
             string? reason = CheckScenario(File.ReadAllText(path), out _);
             if (reason is not null)
             {
-                throw new InvalidOperationException($"The working copy at {path} is corrupt ({reason}); nothing was written.");
+                throw new InvalidOperationException($"Nothing was written: the working copy is corrupt, {reason} ({path}).");
             }
 
-            WorkingCopySidecar sidecar = ReadSidecarForUpdate(dir, id, "nothing was written.");
+            WorkingCopySidecar sidecar = ReadSidecarForUpdate(dir, id, "Nothing was written");
             if (sidecar.OriginId is null)
             {
                 // A merge records a server base, so it needs a copy with a server origin; a local-only copy (or one whose
@@ -805,8 +805,7 @@ public sealed partial class LocalScenarioStore
 
         try
         {
-            return JsonSerializer.Deserialize<WorkingCopySidecar>(File.ReadAllText(path), JsonOptions)
-                ?? throw new JsonException("the sidecar is null");
+            return DeserializeSidecar(path);
         }
         catch (JsonException ex)
         {
@@ -815,18 +814,27 @@ public sealed partial class LocalScenarioStore
         }
     }
 
+    private static WorkingCopySidecar DeserializeSidecar(string path) =>
+        JsonSerializer.Deserialize<WorkingCopySidecar>(File.ReadAllText(path), JsonOptions) ?? throw new JsonException("the sidecar is null");
+
     // The sidecar a change is written over: a missing one reads as local-only, a corrupt one is refused rather than
-    // overwritten, so the file stays for the author to look at. Refusal ends the message with what was not done.
-    private static WorkingCopySidecar ReadSidecarForUpdate(string dir, string id, string refusal)
+    // overwritten, so the file stays for the author to look at. A refusal leads with what was not done.
+    private static WorkingCopySidecar ReadSidecarForUpdate(string dir, string id, string verdict)
     {
-        var problems = new List<StoreProblem>();
-        WorkingCopySidecar sidecar = ReadSidecar(dir, id, problems);
-        if ((problems.Count > 0) && File.Exists(SidecarPath(dir, id)))
+        string path = SidecarPath(dir, id);
+        if (!File.Exists(path))
         {
-            throw new InvalidOperationException($"The sidecar {problems[0].FileName} is {problems[0].Reason}; {refusal}");
+            return LocalOnlySidecar;
         }
 
-        return sidecar;
+        try
+        {
+            return DeserializeSidecar(path);
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidOperationException($"{verdict}: the sidecar is corrupt, {ex.Message} ({LocalFolder}/{id}{SidecarSuffix}).", ex);
+        }
     }
 
     private static void WriteSidecar(string dir, string id, WorkingCopySidecar sidecar) =>
