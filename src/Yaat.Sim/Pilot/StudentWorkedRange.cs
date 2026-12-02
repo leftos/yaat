@@ -36,6 +36,21 @@ public static class AtcPositionLevels
         return positionType is null ? null : LevelOfType(positionType);
     }
 
+    /// <summary>
+    /// Whether <paramref name="lowest"/> is above the level of the student position with this callsign, so a room ignores it
+    /// as the student's lowest worked position. The server's seeding, the editor's picker and its check all judge by it.
+    /// </summary>
+    /// <param name="lowest">A lowest worked level.</param>
+    /// <param name="studentCallsign">The student position's callsign; null or empty when there is none.</param>
+    /// <returns>True only when the callsign has a level and <paramref name="lowest"/> is above it.</returns>
+    public static bool ExceedsStudent(AtcPositionLevel lowest, string? studentCallsign) => (LevelOf(studentCallsign) is { } own) && (lowest > own);
+
+    /// <summary>The levels a student with this callsign may work down to, lowest first.</summary>
+    /// <param name="studentCallsign">The student position's callsign; null or empty when there is none.</param>
+    /// <returns>Delivery up to the student's own level; every level when the callsign has no level.</returns>
+    public static IReadOnlyList<AtcPositionLevel> AllowedLowest(string? studentCallsign) =>
+        [.. Enum.GetValues<AtcPositionLevel>().Where(level => !ExceedsStudent(level, studentCallsign))];
+
     /// <summary>The level of a pilot-call position type (<c>GND</c>, <c>TWR</c>, <c>APP</c>, <c>CTR</c>); null for any other.</summary>
     /// <param name="positionType">The position type a pilot calls.</param>
     /// <returns>The level, or null when the type is not one of the four.</returns>

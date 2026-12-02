@@ -14,6 +14,9 @@ namespace Yaat.Client.Tests.Authoring;
 /// </summary>
 public sealed class ScenarioGeneralViewModelTests : IDisposable
 {
+    // OAK_TWR (LC1) in the committed ZOA snapshot.
+    private const string OakTwrId = "01GEAMB98RKCPP9HCNPW5AVDA5";
+
     private readonly ScenarioEditorFixture _fx = new();
     private readonly List<ScenarioGeneralViewModel> _generals = [];
 
@@ -303,9 +306,75 @@ public sealed class ScenarioGeneralViewModelTests : IDisposable
         Assert.False(general.IsSidecarEditable);
         Assert.NotNull(session.SidecarNote);
         Assert.Equal(session.SidecarNote, general.SidecarOffNote);
-        general.LowestPositionSelection = general.LowestPositionOptions[3];
+        general.LowestPositionSelection = general.LowestPositionOptions.First(o => o.Value == "TWR");
         Assert.False(session.CanUndo);
         Assert.Equal("", general.LowestPositionSelection?.Value);
+    }
+
+    [Fact]
+    public async Task LowestPositionOptions_TwrStudent_OfferDelGndTwr()
+    {
+        _fx.ConfigBody = File.ReadAllText(SimTestData("artcc-zoa-snapshot.json"));
+        (_, ScenarioGeneralViewModel general) = await Open("Lima");
+        Assert.Equal(["", "DEL", "GND", "TWR", "APP", "CTR"], general.LowestPositionOptions.Select(o => o.Value));
+
+        general.StudentPositionId = OakTwrId;
+        general.CommitStudentPositionCommand.Execute(null);
+
+        Assert.Equal(["", "DEL", "GND", "TWR"], general.LowestPositionOptions.Select(o => o.Value));
+    }
+
+    [Fact]
+    public async Task LowestPositionOptions_StoredValueAboveTheStudent_StaysListed()
+    {
+        _fx.ConfigBody = File.ReadAllText(SimTestData("artcc-zoa-snapshot.json"));
+        _fx.AddCopy("L1", "Lima", $"\"studentPositionId\": \"{OakTwrId}\"");
+        File.WriteAllText(_fx.Store.GetScenarioSidecarPath(ScenarioEditorFixture.Zoa, "L1"), """{ "studentLowestPosition": "APP" }""");
+        var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, "L1");
+        var general = new ScenarioGeneralViewModel(session, _fx.Services());
+        _generals.Add(general);
+        await _fx.Ui.Run(general.PickersLoaded);
+
+        Assert.Equal(["", "DEL", "GND", "TWR", "APP"], general.LowestPositionOptions.Select(o => o.Value));
+        Assert.Equal("APP", general.LowestPositionSelection?.Value);
+
+        general.LowestPositionSelection = general.LowestPositionOptions.First(o => o.Value == "TWR");
+
+        Assert.Equal(["", "DEL", "GND", "TWR"], general.LowestPositionOptions.Select(o => o.Value));
+        Assert.Equal("TWR", general.LowestPositionSelection?.Value);
+    }
+
+    [Fact]
+    public async Task ApplyIssues_LowestPositionWarning_ShowsUnderThePicker()
+    {
+        (_, ScenarioGeneralViewModel general) = await Open("Lima");
+
+        general.ApplyIssues([
+            new ScenarioEditIssue(
+                ScenarioEditIssueSeverity.Warning,
+                null,
+                null,
+                ScenarioEditFields.StudentLowestPosition,
+                null,
+                "Student lowest position APP is above the student position OAK_TWR (TWR); the room ignores it."
+            ),
+        ]);
+
+        Assert.NotNull(general.LowestPositionIssue);
+        Assert.Equal(
+            "Student lowest position APP is above the student position OAK_TWR (TWR); the room ignores it.",
+            general.LowestPositionIssue.Text
+        );
+        Assert.True(general.LowestPositionIssue.IsWarning);
+    }
+
+    [Fact]
+    public async Task LowestPositionOptions_StudentLevelUnknown_OfferAllFive()
+    {
+        _fx.ConfigBody = File.ReadAllText(SimTestData("artcc-zoa-snapshot.json"));
+        (_, ScenarioGeneralViewModel general) = await Open("Lima", "\"studentPositionId\": \"GONE1\"");
+
+        Assert.Equal(["", "DEL", "GND", "TWR", "APP", "CTR"], general.LowestPositionOptions.Select(o => o.Value));
     }
 
     [Fact]
@@ -351,6 +420,8 @@ public sealed class ScenarioGeneralViewModelTests : IDisposable
         Assert.Equal(["OAK", "SFO"], general.ActiveRunwayRows.Select(r => r.Airport));
         Assert.Equal("From ARWY trigger: 28R 30", general.ActiveRunwayRows[0].Watermark);
     }
+
+    private static string SimTestData(string name) => Path.Combine(TestRepo.Root("the ZOA snapshot"), "tests", "Yaat.Sim.Tests", "TestData", name);
 
     // Working copy L1 with the name and extra members, its session, and a General tab whose pickers have loaded.
     private async Task<(ScenarioEditSession Session, ScenarioGeneralViewModel General)> Open(string name, string extra = "")

@@ -339,7 +339,7 @@ Existing ARTCC and local scenarios can work in Solo Training without changes. Th
 - handoff and frequency data for `CT`, `FCA`, and controller-target readbacks,
 - difficulty levels for progressive workload,
 - representative VFR traffic near Class B/C shelves when practicing airspace entry and communication.
-- a `studentLowestPosition` in the scenario's sidecar (`DEL`, `GND`, `TWR`, `APP` or `CTR`), which settles the lowest position the solo student works, so the student is not asked in the Session setup popup. A value outside those five is ignored and the popup asks.
+- a `studentLowestPosition` in the scenario's sidecar (`DEL`, `GND`, `TWR`, `APP` or `CTR`), which settles the lowest position the solo student works, so the student is not asked in the Session setup popup. A value outside those five is ignored and the popup asks. A value above the student position's own level (`TWR` for a Ground student) is ignored too, and the Scenario Editor's Checks warn about it.
 
 YAAT should document these expectations, but official scenario design belongs to each ARTCC's training staff. Avoid treating generic solo scenarios as facility curriculum unless the facility has reviewed and adopted them.
 

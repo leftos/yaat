@@ -29,6 +29,63 @@ public class StudentWorkedRangeTests
         Assert.Null(AtcPositionLevels.LevelOf(null));
     }
 
+    /// <summary>Each student position level and the lowest positions above it, which the student cannot work.</summary>
+    public static TheoryData<string, AtcPositionLevel, AtcPositionLevel[]> StudentLevels() =>
+        new()
+        {
+            {
+                "OAK_DEL",
+                AtcPositionLevel.Delivery,
+                [AtcPositionLevel.Ground, AtcPositionLevel.Tower, AtcPositionLevel.Approach, AtcPositionLevel.Center]
+            },
+            { "OAK_GND", AtcPositionLevel.Ground, [AtcPositionLevel.Tower, AtcPositionLevel.Approach, AtcPositionLevel.Center] },
+            { "OAK_TWR", AtcPositionLevel.Tower, [AtcPositionLevel.Approach, AtcPositionLevel.Center] },
+            { "NCT_APP", AtcPositionLevel.Approach, [AtcPositionLevel.Center] },
+            { "OAK_CTR", AtcPositionLevel.Center, [] },
+        };
+
+    [Theory]
+    [MemberData(nameof(StudentLevels))]
+    public void ExceedsStudent_IsTrueExactlyForTheLevelsAboveTheStudent(string callsign, AtcPositionLevel own, AtcPositionLevel[] above)
+    {
+        Assert.Equal(own, AtcPositionLevels.LevelOf(callsign));
+
+        AtcPositionLevel[] exceeding = [.. Enum.GetValues<AtcPositionLevel>().Where(level => AtcPositionLevels.ExceedsStudent(level, callsign))];
+
+        Assert.Equal(above, exceeding);
+    }
+
+    [Theory]
+    [MemberData(nameof(StudentLevels))]
+    public void AllowedLowest_IsDeliveryUpToTheStudentsOwnLevel(string callsign, AtcPositionLevel own, AtcPositionLevel[] above)
+    {
+        AtcPositionLevel[] expected = [.. Enum.GetValues<AtcPositionLevel>().Where(level => level <= own)];
+
+        Assert.Equal(expected, AtcPositionLevels.AllowedLowest(callsign));
+        Assert.Empty(AtcPositionLevels.AllowedLowest(callsign).Intersect(above));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("OAK_RMP")]
+    [InlineData("OAKLAND")]
+    public void UnknownStudentLevel_ExceedsNothing_AndAllowsEveryLevel(string? callsign)
+    {
+        Assert.Null(AtcPositionLevels.LevelOf(callsign));
+        AtcPositionLevel[] all =
+        [
+            AtcPositionLevel.Delivery,
+            AtcPositionLevel.Ground,
+            AtcPositionLevel.Tower,
+            AtcPositionLevel.Approach,
+            AtcPositionLevel.Center,
+        ];
+
+        Assert.DoesNotContain(all, level => AtcPositionLevels.ExceedsStudent(level, callsign));
+        Assert.Equal(all, AtcPositionLevels.AllowedLowest(callsign));
+    }
+
     [Fact]
     public void For_LowestAboveOwn_Throws()
     {

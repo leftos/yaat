@@ -315,17 +315,26 @@
             <TextBlock x:Name="LowestPositionLabel" Classes="lbl" Text="Student lowest position" TextWrapping="Wrap" />
             <ContentControl Classes="yaat-only" Margin="0,2,0,0" />
           </WrapPanel>
-          <ComboBox
-            x:Name="LowestPositionPicker"
-            Grid.Row="4"
-            Grid.Column="1"
-            ItemsSource="{Binding LowestPositionOptions}"
-            DisplayMemberBinding="{Binding Label}"
-            SelectedItem="{Binding LowestPositionSelection}"
-            IsEnabled="{Binding IsSidecarEditable}"
-            ToolTip.Tip="{Binding SidecarOffNote}"
-            ToolTip.ShowOnDisabled="True"
-          />
+          <StackPanel Grid.Row="4" Grid.Column="1">
+            <ComboBox
+              x:Name="LowestPositionPicker"
+              ItemsSource="{Binding LowestPositionOptions}"
+              DisplayMemberBinding="{Binding Label}"
+              SelectedItem="{Binding LowestPositionSelection}"
+              IsEnabled="{Binding IsSidecarEditable}"
+              ToolTip.Tip="{Binding SidecarOffNote}"
+              ToolTip.ShowOnDisabled="True"
+            />
+            <TextBlock
+              x:Name="LowestPositionIssueText"
+              Classes="err"
+              Classes.hint="{Binding LowestPositionIssue.IsAdvisory, FallbackValue=False}"
+              Classes.info="{Binding LowestPositionIssue.IsInfo, FallbackValue=False}"
+              Text="{Binding LowestPositionIssue.Text}"
+              TextWrapping="Wrap"
+              IsVisible="{Binding LowestPositionIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+            />
+          </StackPanel>
           <WrapPanel Grid.Row="4" Grid.Column="2" VerticalAlignment="Center">
             <TextBlock x:Name="LiveSessionLabel" Classes="lbl" Text="Live session" />
             <ContentControl Classes="yaat-only" Margin="6,0,0,0" />

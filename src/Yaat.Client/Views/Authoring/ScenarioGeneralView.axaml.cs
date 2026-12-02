@@ -151,6 +151,7 @@ public partial class ScenarioGeneralView : UserControl
                 SettingsSection,
                 () => StudentPositionPicker.IsVisible ? StudentPositionPicker : StudentPositionBox
             ),
+            ScenarioEditFields.StudentLowestPosition => (SettingsSection, () => LowestPositionPicker),
             ScenarioEditFields.Triggers => (TriggersSection, () => FirstInput(TriggerList, 0) ?? AddTriggerButton),
             _ => null,
         };

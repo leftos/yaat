@@ -110,7 +110,7 @@ public sealed record ScenarioYaatOnlyRow(string Setting, string Detail, string P
     public const string LiveSessionField = "liveSession";
 
     /// <summary>The field of the student lowest position's target.</summary>
-    public const string LowestPositionField = "studentLowestPosition";
+    public const string LowestPositionField = ScenarioEditFields.StudentLowestPosition;
 
     private const string General = "General";
     private const string AircraftTab = "Aircraft";

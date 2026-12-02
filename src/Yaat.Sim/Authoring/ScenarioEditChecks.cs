@@ -6,6 +6,7 @@ using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Pilot;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
 
@@ -131,6 +132,9 @@ public static partial class ScenarioEditFields
     /// <summary>The scenario's student position.</summary>
     public const string StudentPosition = "studentPositionId";
 
+    /// <summary>The student's lowest position, a sidecar-only setting.</summary>
+    public const string StudentLowestPosition = "studentLowestPosition";
+
     /// <summary>The position of the ATC row at <paramref name="index"/> of the scenario's ATC list.</summary>
     /// <param name="index">The row's index into the scenario's ATC list.</param>
     /// <returns>The field key.</returns>
@@ -250,6 +254,7 @@ public static partial class ScenarioEditChecks
         AddFleetRealism(scenario, issues);
         AddHoldForRelease(scenario, inputs.Layouts, issues);
         AddArwyTrigger(scenario, inputs.SidecarOnly, issues);
+        AddLowestPosition(stripInputs, inputs.SidecarOnly, issues);
         AddMinimumRating(scenario, issues);
         AddFacilityPrefix(scenario, issues);
         AddVfrArrivalGenerators(scenario, issues);
@@ -788,6 +793,27 @@ public static partial class ScenarioEditChecks
         {
             issues.Add(ScenarioFinding(ScenarioEditIssueSeverity.Info, ScenarioEditFields.Triggers, NoArwyTriggerText));
         }
+    }
+
+    // A sidecar lowest position above the student position's level, which the room ignores. Silent without the session's
+    // sidecar-only settings (the merge window's checks), without a lowest position, and when the student position has no
+    // level (no student, not in the config, or a callsign of no position type), where the room ignores it silently too.
+    private static void AddLowestPosition(StripCheckInputs stripInputs, ScenarioSidecarOnly? sidecarOnly, List<ScenarioEditIssue> issues)
+    {
+        string callsign = stripInputs.StudentCallsign;
+        if (
+            (sidecarOnly?.StudentLowestPosition is not { } lowest)
+            || (AtcPositionLevels.LevelOf(callsign) is not { } own)
+            || !AtcPositionLevels.ExceedsStudent(lowest, callsign)
+        )
+        {
+            return;
+        }
+
+        string message =
+            $"Student lowest position {AtcPositionLevels.Code(lowest)} is above the student position {callsign} ({AtcPositionLevels.Code(own)}); "
+            + "the room ignores it.";
+        issues.Add(ScenarioFinding(ScenarioEditIssueSeverity.Warning, ScenarioEditFields.StudentLowestPosition, message));
     }
 
     private static void AddMinimumRating(Scenario scenario, List<ScenarioEditIssue> issues)

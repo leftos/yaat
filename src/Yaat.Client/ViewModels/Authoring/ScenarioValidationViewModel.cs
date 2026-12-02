@@ -90,6 +90,7 @@ public sealed record ScenarioFindingRow(ScenarioEditIssueSeverity Severity, stri
             ScenarioEditFields.MinimumRating => "Settings › Minimum rating",
             ScenarioEditFields.PrimaryAirport => "Settings › Primary airport",
             ScenarioEditFields.StudentPosition => "Settings › Student position",
+            ScenarioEditFields.StudentLowestPosition => "Settings › Student lowest position",
             ScenarioEditFields.Triggers => "Initialization triggers",
             ScenarioEditFields.Aircraft => "Aircraft tab",
             _ => "Scenario",

@@ -190,6 +190,7 @@ public sealed class ScenarioFindingsTests : IDisposable
         Assert.Equal("Generators › Overflight 1", PathOf(ScenarioEditFields.OverflightGenerator(0)));
         Assert.Equal("Settings › Primary airport", PathOf(ScenarioEditFields.PrimaryAirport));
         Assert.Equal("Settings › Student position", PathOf(ScenarioEditFields.StudentPosition));
+        Assert.Equal("Settings › Student lowest position", PathOf(ScenarioEditFields.StudentLowestPosition));
         Assert.Equal("Aircraft tab", PathOf(ScenarioEditFields.Aircraft));
         Assert.Equal("Scenario", PathOf(ScenarioEditFields.Scenario));
     }

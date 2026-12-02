@@ -619,6 +619,49 @@ public sealed class ScenarioEditChecksTests
         Assert.DoesNotContain(RunAll(scenario), i => i.Field == ScenarioEditFields.Triggers);
     }
 
+    // Oak4's student position is OAK_TWR (LC1) in the committed ZOA snapshot.
+    [Fact]
+    public void LowestPosition_AboveTheStudent_Warns()
+    {
+        ScenarioEditIssue issue = Assert.Single(LowestPositionFindings(Read(Example(Oak4)), Yaat.Sim.Pilot.AtcPositionLevel.Approach));
+
+        Assert.Equal((ScenarioEditIssueSeverity.Warning, null), (issue.Severity, issue.AircraftId));
+        Assert.Equal("Student lowest position APP is above the student position OAK_TWR (TWR); the room ignores it.", issue.Message);
+    }
+
+    [Theory]
+    [InlineData(Yaat.Sim.Pilot.AtcPositionLevel.Tower)]
+    [InlineData(Yaat.Sim.Pilot.AtcPositionLevel.Delivery)]
+    public void LowestPosition_AtOrBelowTheStudent_IsSilent(Yaat.Sim.Pilot.AtcPositionLevel lowest) =>
+        Assert.Empty(LowestPositionFindings(Read(Example(Oak4)), lowest));
+
+    [Fact]
+    public void LowestPosition_NoStudentPosition_IsSilent()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        scenario.StudentPositionId = null;
+
+        Assert.Empty(LowestPositionFindings(scenario, Yaat.Sim.Pilot.AtcPositionLevel.Center));
+    }
+
+    [Fact]
+    public void LowestPosition_StudentLevelUnknown_IsSilent()
+    {
+        Scenario scenario = Read(Example(Oak4));
+        scenario.StudentPositionId = "01K8VZ0XW620A30RRB233RD3NR"; // OAK_RMP, a callsign of no position type
+
+        Assert.Empty(LowestPositionFindings(scenario, Yaat.Sim.Pilot.AtcPositionLevel.Center));
+    }
+
+    [Fact]
+    public void LowestPosition_NoSidecarOnlySettings_IsSilent()
+    {
+        ArtccConfigRoot zoa = TestArtccConfig.LoadZoa() ?? throw new InvalidOperationException("the ZOA snapshot is missing");
+        var inputs = new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, zoa, null, null);
+
+        Assert.DoesNotContain(ScenarioEditChecks.Run(Read(Example(Oak4)), inputs), i => i.Field == ScenarioEditFields.StudentLowestPosition);
+    }
+
     [Fact]
     public void MinimumRating_Unrecognised_Warns()
     {
@@ -917,6 +960,15 @@ public sealed class ScenarioEditChecksTests
             scenario,
             new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null, null, sidecarOnly)
         );
+
+    // The student lowest position findings of a run over the committed ZOA snapshot with the lowest position set.
+    private static ScenarioEditIssue[] LowestPositionFindings(Scenario scenario, Yaat.Sim.Pilot.AtcPositionLevel lowest)
+    {
+        ArtccConfigRoot zoa = TestArtccConfig.LoadZoa() ?? throw new InvalidOperationException("the ZOA snapshot is missing");
+        ScenarioSidecarOnly sidecarOnly = ScenarioSidecarOnly.Empty.WithLowestPosition(lowest);
+        var inputs = new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, zoa, null, sidecarOnly);
+        return [.. ScenarioEditChecks.Run(scenario, inputs).Where(i => i.Field == ScenarioEditFields.StudentLowestPosition)];
+    }
 
     private static IReadOnlyList<ScenarioEditIssue> RunAll(Scenario scenario) =>
         ScenarioEditChecks.Run(scenario, new ScenarioEditInputs(() => NavigationDatabase.InstanceOrNull is not null, null, null, null, null, null));

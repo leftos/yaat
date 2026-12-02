@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Data;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Scenarios;
@@ -20,23 +21,12 @@ public sealed partial class ScenarioGeneralViewModel
     /// <summary>The start of an active-runways box's watermark when a start-time ARWY trigger sets its airport's runways.</summary>
     public const string ArwyWatermarkPrefix = "From ARWY trigger: ";
 
-    private static readonly IReadOnlyList<ScenarioPickOption> LowestPositionPickOptions =
-    [
-        new ScenarioPickOption("", "(none)"),
-        .. new[]
-        {
-            AtcPositionLevel.Delivery,
-            AtcPositionLevel.Ground,
-            AtcPositionLevel.Tower,
-            AtcPositionLevel.Approach,
-            AtcPositionLevel.Center,
-        }.Select(level => new ScenarioPickOption(AtcPositionLevels.Code(level), AtcPositionLevels.Code(level))),
-    ];
+    private static readonly ScenarioPickOption NoLowestPosition = new("", "(none)");
 
     private readonly ObservableCollection<ScenarioActiveRunwaysRowViewModel> _activeRunwayRows = [];
     private readonly ObservableCollection<ScenarioActiveRunwaysRowViewModel> _mainActiveRunwayRows = [];
     private readonly ObservableCollection<ScenarioActiveRunwaysRowViewModel> _otherActiveRunwayRows = [];
-    private readonly IReadOnlyList<ScenarioPickOption> _lowestPositionOptions = LowestPositionPickOptions;
+    private readonly ObservableCollection<ScenarioPickOption> _lowestPositionOptions = [];
     private readonly Func<NavigationDatabase?> _navData;
     private bool _liveSession;
     private string _lowestPosition = "";
@@ -68,7 +58,10 @@ public sealed partial class ScenarioGeneralViewModel
     /// </summary>
     public void RefreshActiveRunways() => RebuildActiveRunwayRows(keepTyped: true);
 
-    /// <summary>Gets the student lowest position picker's options: "(none)", then DEL, GND, TWR, APP and CTR.</summary>
+    /// <summary>
+    /// Gets the student lowest position picker's options: "(none)", then DEL up to the student position's level (DEL to CTR
+    /// when its level is unknown), plus the value held when it is above the student, so it shows until it is changed.
+    /// </summary>
     public IReadOnlyList<ScenarioPickOption> LowestPositionOptions => _lowestPositionOptions;
 
     /// <summary>Gets a value indicating whether the active runways and the lowest position can be edited: the session holds the sidecar.</summary>
@@ -96,7 +89,7 @@ public sealed partial class ScenarioGeneralViewModel
     /// </summary>
     public ScenarioPickOption? LowestPositionSelection
     {
-        get => LowestPositionPickOptions.FirstOrDefault(o => o.Value == _lowestPosition);
+        get => _lowestPositionOptions.FirstOrDefault(o => o.Value == _lowestPosition);
         set
         {
             if ((value is null) || (value.Value == _lowestPosition) || !_session.HoldsSidecar)
@@ -108,6 +101,7 @@ public sealed partial class ScenarioGeneralViewModel
             OnPropertyChanged(nameof(LowestPositionSelection));
             AtcPositionLevel? level = AtcPositionLevels.TryParse(value.Value, out AtcPositionLevel parsed) ? parsed : null;
             ApplySidecarOnly("Edit student lowest position", _session.SidecarOnly.WithLowestPosition(level));
+            RebuildLowestPositionOptions();
         }
     }
 
@@ -141,6 +135,23 @@ public sealed partial class ScenarioGeneralViewModel
         _lowestPosition = _session.SidecarOnly.StudentLowestPosition is { } level ? AtcPositionLevels.Code(level) : "";
         OnPropertyChanged(nameof(LowestPositionSelection));
         RebuildActiveRunwayRows(keepTyped: false);
+    }
+
+    // The lowest position picker's options for the document's student position, resolved in the checked ARTCC config as the
+    // checks resolve it: the levels it may work down to, and the value held when it is above them. Rebuilt with the other
+    // pickers' options, so a student position edit, a config load and a reload each refresh it.
+    private void RebuildLowestPositionOptions()
+    {
+        string callsign = StripCheckInputs.From(_session.Document.Scenario, CheckedArtccConfig).StudentCallsign;
+        IReadOnlyList<AtcPositionLevel> allowed = AtcPositionLevels.AllowedLowest(callsign);
+        List<ScenarioPickOption> options =
+        [
+            NoLowestPosition,
+            .. Enum.GetValues<AtcPositionLevel>()
+                .Where(level => allowed.Contains(level) || (AtcPositionLevels.Code(level) == _lowestPosition))
+                .Select(level => new ScenarioPickOption(AtcPositionLevels.Code(level), AtcPositionLevels.Code(level))),
+        ];
+        ScenarioFieldText.SetOptions(_lowestPositionOptions, options, () => OnPropertyChanged(nameof(LowestPositionSelection)));
     }
 
     // Writes one box's runways: blank removes its airport, a list that does not read shows the parser's error and writes

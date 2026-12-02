@@ -106,6 +106,10 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
     [ObservableProperty]
     private ScenarioFieldIssue? _primaryAirportIssue;
 
+    /// <summary>The student lowest position's live-validation finding (a position above the student's); null for none.</summary>
+    [ObservableProperty]
+    private ScenarioFieldIssue? _lowestPositionIssue;
+
     /// <summary>The initialization triggers' live-validation finding, about the list as a whole (no ARWY trigger); null for none.</summary>
     [ObservableProperty]
     private ScenarioFieldIssue? _triggersIssue;
@@ -204,6 +208,7 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
         MinimumRatingIssue = IssueOf(ScenarioEditFields.MinimumRating);
         PrimaryAirportIssue = IssueOf(ScenarioEditFields.PrimaryAirport);
         StudentPositionIssue = IssueOf(ScenarioEditFields.StudentPosition);
+        LowestPositionIssue = IssueOf(ScenarioEditFields.StudentLowestPosition);
         TriggersIssue = IssueOf(ScenarioEditFields.Triggers);
         if (!rows)
         {
@@ -357,6 +362,7 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
             WithCurrentAirport(_configAirports, PrimaryAirportId),
             () => OnPropertyChanged(nameof(PrimaryAirportPick))
         );
+        RebuildLowestPositionOptions();
         RebuildRowOptions();
     }
 
