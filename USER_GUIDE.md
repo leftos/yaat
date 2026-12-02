@@ -3825,7 +3825,7 @@ Links at the top: **Font sizes → Appearance**, **Speech bubbles → Radar**, *
 |---------|--------------|---------|
 | **Start with all datablocks hidden** | Ground-view datablocks start hidden; reveal individually with Shift+click, right-click > Display > Show datablock or middle-click. | Off |
 | **Show taxi route when hovering an aircraft** | Hovering an aircraft temporarily draws its taxi route. | On |
-| **Show all taxiing aircraft's routes** | Draws every taxiing aircraft's route by default. Opt an aircraft out with right-click > Taxi route > Always hide. | Off |
+| **Show all taxiing aircraft's routes** | Draws every taxiing aircraft's route by default. Opt an aircraft out with right-click > Display > Taxi route > Always hide. | Off |
 
 **Ground View** colors — every color is a picker:
 
@@ -3849,6 +3849,13 @@ Links at the top: **Font sizes → Appearance**, **Speech bubbles → Radar**, *
 | **Satellite Image** | 50% |
 | **Video Map Overlay** | 70% |
 | **YAAT Layout** | 100% |
+
+**Airport Editor Imagery** — whether the [Airport Editor](#airport-editor) draws the airport's vNAS tower cab image under its map, and how bright:
+
+| Setting | What it does | Default |
+|---------|--------------|---------|
+| **Show imagery under the Airport Editor's map** | Draws the airport's vNAS tower cab image under the editor's map. The editor's **Imagery** button sets the same toggle. | On |
+| **Imagery Brightness** | How bright that image draws, 0 to 100%. | 50% |
 
 **Airport Editor Snapping** — where a vertex or point drawn or dragged in the [Airport Editor](#airport-editor) lands exactly on a nearby map point; searching Settings for "snap" or "airport editor" finds them:
 

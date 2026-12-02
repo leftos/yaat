@@ -22,7 +22,7 @@
           <StackPanel Spacing="4">
             <CheckBox Content="Start with all datablocks hidden" IsChecked="{Binding GroundHideDataBlocksByDefault}" />
             <TextBlock
-              Text="When enabled, aircraft datablocks on the ground view are hidden by default. Use right-click > Show datablock or middle-click to reveal individual datablocks."
+              Text="When enabled, aircraft datablocks on the ground view are hidden by default. Use right-click > Display > Show datablock or middle-click to reveal individual datablocks."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="11"
@@ -36,7 +36,7 @@
             />
             <CheckBox Content="Show all taxiing aircraft's routes" IsChecked="{Binding GroundShowAllTaxiRoutes}" />
             <TextBlock
-              Text="When enabled, every taxiing aircraft's route is drawn on the ground view by default. Use right-click > Taxi route > Always hide to opt an individual aircraft out."
+              Text="When enabled, every taxiing aircraft's route is drawn on the ground view by default. Use right-click > Display > Taxi route > Always hide to opt an individual aircraft out."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="11"

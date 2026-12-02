@@ -1,6 +1,6 @@
 # YAATEdit, rebuilt natively in YAAT
 
-Linear: YAAT-1989 (the design item), which also absorbs YAAT-200 (the airport GeoJSON editor). This plan replaces the standalone airport-editor plan, kept as [airport-editor-detail.md](airport-editor-detail.md): its feature model, menus, canvas modes and undo actions carry over into milestone M4 below, while its standalone project and its copied canvas classes do not.
+Linear: YAAT-1989 (the design item), which also absorbs YAAT-200 (the airport GeoJSON editor). This plan replaces the standalone airport-editor plan: its feature model, canvas modes and undo design carry over into milestone M4 below, while its standalone project and its copied canvas classes do not. The built Airport Editor is documented in [airport-editor.md](../../airport-editor.md).
 
 Read [`docs/architecture.md`](../../architecture.md) (Layers, Integration Footguns) before briefing any part.
 
@@ -34,7 +34,7 @@ These are the owner's rulings on YAAT-1989, stated as the design.
 - **YAAT-only parts.** A working copy may use parts vNAS does not define (YAAT's own generator kinds). Export warns, naming each one, and keeps them as they are.
 - **Route data.** The Route Finder draws on YAAT-owned sources (live-traffic and SWIM history, preferred routes, navdata) plus the csko flight-plans API. There is no FlightAware scraping and no FlightAware AeroAPI.
 - **SWIM route history.** yaat-server keeps every SFDPS flight plan it observes, in a rolling window whose length is set by the server's storage budget.
-- **Ground editing.** The Airport Editor edits the vNAS (ATCTrainer) airport GeoJSON YAAT already consumes: taxiways, runways, parking, spots and helipads. Raw GeoJSON features are the source of truth (the decision carried from [airport-editor-detail.md](airport-editor-detail.md)), validated live through `GeoJsonParser` and the `AirportGroundLayout` it builds. Gate tags (airline, size) live in the `Data/ARTCCs` sidecars. YAATEdit's own Bezier ground-layout format is not rebuilt.
+- **Ground editing.** The Airport Editor edits the vNAS (ATCTrainer) airport GeoJSON YAAT already consumes: taxiways, runways, parking, spots and helipads. Raw GeoJSON features are the source of truth (see [airport-editor.md](../../airport-editor.md)), validated live through `GeoJsonParser` and the `AirportGroundLayout` it builds. Gate tags (airline, size) live in the `Data/ARTCCs` sidecars. YAATEdit's own Bezier ground-layout format is not rebuilt.
 - **Where an edited airport map goes.** The editor exports the map as GeoJSON for the author to upload in vNAS data-admin. It writes sidecar changes (gate tags, movement-area keys) into a yaat repo checkout the author names in Settings, for a pull request. It never writes the vNAS cache or the running app's bundled data.
 - **Dropped.** The Taxi Route Builder's library of text templates: YAAT's ground graph and taxi pathing replace it.
 - **Kept.** The N-number finder, the Scenario Scripter's Excel RPO sheet, and JSON search and replace across an ARTCC's scenarios.
