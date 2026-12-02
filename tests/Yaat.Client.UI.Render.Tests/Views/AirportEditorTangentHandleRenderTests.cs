@@ -73,6 +73,43 @@ public sealed class AirportEditorTangentHandleRenderTests
     }
 
     [Fact]
+    public void PinGuide_OnABentArm_KeepsItsOffsetFromEachLeg()
+    {
+        FilletReport report = OakReport();
+        FilletCornerReport row = report.Corners.Single(c =>
+            (c.JunctionNodeId == 136)
+            && NamesPair(c, "U", "TE")
+            && (c.ArmPathA is not null)
+            && (c.ArmPathB is not null)
+            && (c.PinRangeA is not null)
+            && (c.PinRangeB is not null)
+        );
+        bool armA = (row.TaxiwayA == "TE");
+        IReadOnlyList<FilletArmPoint> path = (armA ? row.ArmPathA : row.ArmPathB)!;
+        FilletPinRange range = (armA ? row.PinRangeA : row.PinRangeB)!;
+        AirportEditorFilletCorner corner = CornerOf(report, row);
+        MapViewport view = View(new LatLon(row.ApexLat, row.ApexLon), BendZoom);
+        AirportEditorCornerGeometry geometry = AirportEditorCornerPick.GeometryOf(corner, view);
+        SKPoint side = AirportEditorRenderer.GuideSide(geometry, armA);
+
+        SKPoint[] onPath = [.. AirportEditorRenderer.GuideFeet(path, range).Select(ft => AirportEditorRenderer.GuidePoint(view, corner, armA, ft))];
+        (SKPoint[] guide, _, _) = AirportEditorPinGuide.Offset(
+            onPath,
+            side,
+            AirportEditorRenderer.GuideHandedness(geometry, armA),
+            AirportEditorRenderer.FilletGuideOffset
+        );
+
+        TestContext.Current.TestOutputHelper?.WriteLine(
+            $"OAK node {row.JunctionNodeId} {row.TaxiwayA}/{row.TaxiwayB}, arm {(armA ? "A" : "B")}, {onPath.Length} points, "
+                + $"bend {CumulativeBendDeg(onPath):0.0} deg"
+        );
+        Assert.Equal(onPath.Length, guide.Length);
+        Assert.True(CumulativeBendDeg(onPath) > 60.0, "the arm does not bend 60 degrees or more inside its pin range");
+        AssertGuideKeepsItsOffset(onPath, guide, side);
+    }
+
+    [Fact]
     public void NoSelectedCorner_DrawsNoHandles()
     {
         AirportEditorFilletCorner corner = Corner();
@@ -149,6 +186,85 @@ public sealed class AirportEditorTangentHandleRenderTests
         double offRad = (GeoMath.BearingTo(apex, at) - c.BearingA!.Value) * Math.PI / 180.0;
         return feet - (GeoMath.DistanceNm(apex, at) * GeoMath.FeetPerNm * Math.Cos(offRad));
     }
+
+    private static bool NamesPair(FilletCornerReport row, string one, string other) =>
+        ((row.TaxiwayA == one) && (row.TaxiwayB == other)) || ((row.TaxiwayA == other) && (row.TaxiwayB == one));
+
+    // The corner the overlay builds from a report row, as the renderer is handed it.
+    private static AirportEditorFilletCorner CornerOf(FilletReport report, FilletCornerReport row)
+    {
+        AirportEditorCornerKey key = AirportEditorCornerKey.Of(row)!;
+        return AirportEditorFilletOverlay.Of(report, key, null)!.Corners.Single(c => c.Key == key);
+    }
+
+    // The widest angle between a path's first leg and any leg after it, degrees: how far the guide must follow the arm.
+    private static double CumulativeBendDeg(SKPoint[] onPath)
+    {
+        SKPoint first = NearestLeg(onPath, 0, 1);
+        return Enumerable.Range(1, Math.Max(0, onPath.Length - 2)).Select(i => AngleDeg(first, NearestLeg(onPath, i, 1))).DefaultIfEmpty(0.0).Max();
+    }
+
+    // The turn between the nearest legs of any length on either side of an interior vertex, degrees.
+    private static double TurnDeg(SKPoint[] onPath, int vertex) => AngleDeg(NearestLeg(onPath, vertex - 1, -1), NearestLeg(onPath, vertex, 1));
+
+    // The nearest leg of any screen length from an index onward in a direction, skipping the legs of no length; a zero vector
+    // when there is none.
+    private static SKPoint NearestLeg(SKPoint[] onPath, int from, int step)
+    {
+        for (int i = from; (i >= 0) && (i < (onPath.Length - 1)); i += step)
+        {
+            SKPoint leg = Leg(onPath, i);
+            if (Length(leg) > 0.0)
+            {
+                return leg;
+            }
+        }
+
+        return new SKPoint(0f, 0f);
+    }
+
+    private static double AngleDeg(SKPoint a, SKPoint b)
+    {
+        double lengths = Length(a) * Length(b);
+        return (lengths == 0.0) ? 0.0 : (Math.Acos(Math.Clamp((((double)a.X * b.X) + ((double)a.Y * b.Y)) / lengths, -1.0, 1.0)) * 180.0 / Math.PI);
+    }
+
+    // Every guide point sits one FilletGuideOffset from each leg it touches - the ends always, a vertex while its turn is
+    // under 120 degrees - and on the same side of that leg as the first point sits of the first leg; the guide starts on the
+    // corner's side.
+    private static void AssertGuideKeepsItsOffset(SKPoint[] onPath, SKPoint[] guide, SKPoint side)
+    {
+        double start = ((guide[0].X - onPath[0].X) * side.X) + ((guide[0].Y - onPath[0].Y) * side.Y);
+        Assert.True(start > 0.0, "the guide starts on the far side of the corner");
+        double firstSide = Cross(NearestLeg(onPath, 0, 1), guide[0] - onPath[0]);
+        float gap = AirportEditorRenderer.FilletGuideOffset;
+        for (int i = 0; i < guide.Length; i++)
+        {
+            bool miterCapped = (i > 0) && (i < (guide.Length - 1)) && (TurnDeg(onPath, i) >= 120.0);
+            for (int leg = Math.Max(0, i - 1); leg <= Math.Min(i, onPath.Length - 2); leg++)
+            {
+                SKPoint direction = Leg(onPath, leg);
+                double length = Length(direction);
+                if (length == 0.0)
+                {
+                    continue;
+                }
+
+                double offSide = Cross(direction, guide[i] - onPath[leg]);
+                Assert.True(Math.Sign(offSide) == Math.Sign(firstSide), $"guide point {i} is on the other side of leg {leg}");
+                if (!miterCapped)
+                {
+                    Assert.InRange(Math.Abs(offSide) / length, gap - 0.01, gap + 0.01);
+                }
+            }
+        }
+    }
+
+    private static SKPoint Leg(SKPoint[] onPath, int leg) => new(onPath[leg + 1].X - onPath[leg].X, onPath[leg + 1].Y - onPath[leg].Y);
+
+    private static double Length(SKPoint v) => Math.Sqrt(((double)v.X * v.X) + ((double)v.Y * v.Y));
+
+    private static double Cross(SKPoint a, SKPoint b) => ((double)a.X * b.Y) - ((double)a.Y * b.X);
 
     // The centre of the pixels near a colour within the given half-size of a point, each pixel taken at its middle.
     private static SKPoint CentreOf(SKBitmap frame, SKPoint at, int half, SKColor colour)

@@ -19,7 +19,7 @@ public sealed partial class AirportEditorRenderer
     private const float FilletBadgeCorner = 2.5f;
     private const float FilletOrphanRadius = 7f;
     private const float FilletSelectedRingRadius = 9f;
-    private const float FilletGuideOffset = 6f;
+    internal const float FilletGuideOffset = 6f;
     private const float FilletTickHalf = 5f;
 
     // A tangent drag's marks: the dragged handle's radius, the mirrored handle's ring, and where a read-out sits from its handle.
@@ -290,40 +290,50 @@ public sealed partial class AirportEditorRenderer
             return;
         }
 
-        (SKPoint along, SKPoint other) = armA ? (geometry.ArmA, geometry.ArmB) : (geometry.ArmB, geometry.ArmA);
-        var side = new SKPoint(-along.Y, along.X);
-        if (((side.X * other.X) + (side.Y * other.Y)) < 0)
-        {
-            side = new SKPoint(-side.X, -side.Y);
-        }
-
-        SKPoint[] guide = [.. GuideFeet(armA ? corner.ArmPathA : corner.ArmPathB, range).Select(ft => GuidePoint(viewport, corner, armA, ft, side))];
+        SKPoint[] onPath = [.. GuideFeet(armA ? corner.ArmPathA : corner.ArmPathB, range).Select(ft => GuidePoint(viewport, corner, armA, ft))];
+        (SKPoint[] guide, SKPoint startNormal, SKPoint endNormal) = AirportEditorPinGuide.Offset(
+            onPath,
+            GuideSide(geometry, armA),
+            GuideHandedness(geometry, armA),
+            FilletGuideOffset
+        );
         using var line = new SKPath();
         line.AddPoly(guide, close: false);
         canvas.DrawPath(line, _filletGuidePaint);
 
-        (SKPoint near, SKPoint far) = (guide[0], guide[^1]);
-        foreach (SKPoint end in (SKPoint[])[near, far])
-        {
-            canvas.DrawLine(
-                end.X - (side.X * FilletTickHalf),
-                end.Y - (side.Y * FilletTickHalf),
-                end.X + (side.X * FilletTickHalf),
-                end.Y + (side.Y * FilletTickHalf),
-                _filletTickPaint
-            );
-        }
+        DrawGuideTick(canvas, guide[0], startNormal);
+        DrawGuideTick(canvas, guide[^1], endNormal);
     }
+
+    private void DrawGuideTick(SKCanvas canvas, SKPoint end, SKPoint normal) =>
+        canvas.DrawLine(
+            end.X - (normal.X * FilletTickHalf),
+            end.Y - (normal.Y * FilletTickHalf),
+            end.X + (normal.X * FilletTickHalf),
+            end.Y + (normal.Y * FilletTickHalf),
+            _filletTickPaint
+        );
 
     // The pin range's ends and every node of the arm's path between them, feet from the apex; only the ends without a path.
-    private static IEnumerable<double> GuideFeet(IReadOnlyList<FilletArmPoint>? path, FilletPinRange range) =>
+    internal static IEnumerable<double> GuideFeet(IReadOnlyList<FilletArmPoint>? path, FilletPinRange range) =>
         [range.MinFt, .. (path ?? []).Select(p => p.DistanceFt).Where(ft => (ft > range.MinFt) && (ft < range.MaxFt)), range.MaxFt];
 
-    private static SKPoint GuidePoint(MapViewport viewport, AirportEditorFilletCorner corner, bool armA, double feet, SKPoint side)
+    internal static SKPoint GuidePoint(MapViewport viewport, AirportEditorFilletCorner corner, bool armA, double feet) =>
+        AirportEditorCornerPick.Screen(viewport, corner.PointAlong(armA, feet));
+
+    // Which of a leg's two normals points to the corner's side, 1 or -1: the side the two arms' turn puts the corner on.
+    internal static int GuideHandedness(AirportEditorCornerGeometry geometry, bool armA) =>
+        Math.Sign(Cross(armA ? geometry.ArmA : geometry.ArmB, armA ? geometry.ArmB : geometry.ArmA));
+
+    // The side a pin guide is drawn on: the arm's left normal, turned to the corner's side.
+    internal static SKPoint GuideSide(AirportEditorCornerGeometry geometry, bool armA)
     {
-        SKPoint on = AirportEditorCornerPick.Screen(viewport, corner.PointAlong(armA, feet));
-        return new SKPoint(on.X + (side.X * FilletGuideOffset), on.Y + (side.Y * FilletGuideOffset));
+        SKPoint along = armA ? geometry.ArmA : geometry.ArmB;
+        float sign = GuideHandedness(geometry, armA);
+        return new SKPoint(-along.Y * sign, along.X * sign);
     }
+
+    private static float Cross(SKPoint a, SKPoint b) => (a.X * b.Y) - (a.Y * b.X);
 
     // The Fillet mode's legend: one row per look a corner or an override takes.
     private void DrawFilletLegend(SKCanvas canvas, float left, float top)
