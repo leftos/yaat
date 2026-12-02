@@ -62,7 +62,7 @@ public class AirportEditorFilletOverlayTests
     {
         FilletReport report = Report(Row(FilletCornerOutcome.Skipped, FilletSkipReason.Suppressed, 0), Applied(Override() with { Suppress = true }));
 
-        AirportEditorFilletCorner corner = Assert.Single(AirportEditorFilletOverlay.Of(report, null)!.Corners);
+        AirportEditorFilletCorner corner = Assert.Single(AirportEditorFilletOverlay.Of(report, null, null)!.Corners);
 
         Assert.Equal((AirportEditorCornerShape.None, 'S', true, false, false), Look(corner));
     }
@@ -70,10 +70,10 @@ public class AirportEditorFilletOverlayTests
     [Fact]
     public void UnnamedCollinear_IsDropped_AndNamedCollinearIsDrawn()
     {
-        Assert.Null(AirportEditorFilletOverlay.Of(Report(Row(FilletCornerOutcome.Skipped, FilletSkipReason.Collinear)), null));
+        Assert.Null(AirportEditorFilletOverlay.Of(Report(Row(FilletCornerOutcome.Skipped, FilletSkipReason.Collinear)), null, null));
 
         FilletReport named = Report(Row(FilletCornerOutcome.Skipped, FilletSkipReason.Collinear, 0), Applied(Override() with { Force = true }));
-        AirportEditorFilletCorner corner = Assert.Single(AirportEditorFilletOverlay.Of(named, null)!.Corners);
+        AirportEditorFilletCorner corner = Assert.Single(AirportEditorFilletOverlay.Of(named, null, null)!.Corners);
         Assert.Equal((AirportEditorCornerShape.SkipDot, 'F', true, false, true), Look(corner));
     }
 
@@ -95,7 +95,7 @@ public class AirportEditorFilletOverlayTests
             []
         );
 
-        Assert.Null(AirportEditorFilletOverlay.Of(Report(junction), null));
+        Assert.Null(AirportEditorFilletOverlay.Of(Report(junction), null, null));
     }
 
     [Theory]
@@ -108,7 +108,7 @@ public class AirportEditorFilletOverlayTests
         CornerFilletOverride entry = Override() with { Suppress = suppress, RadiusFt = radius, Force = force, TangentAFt = pin };
         FilletReport report = Report(Row(FilletCornerOutcome.Built, null, 0), Applied(entry));
 
-        AirportEditorFilletCorner corner = Assert.Single(AirportEditorFilletOverlay.Of(report, null)!.Corners);
+        AirportEditorFilletCorner corner = Assert.Single(AirportEditorFilletOverlay.Of(report, null, null)!.Corners);
 
         Assert.Equal((badge, true, false), (corner.Badge, corner.Overridden, corner.BadgeRejected));
     }
@@ -118,7 +118,7 @@ public class AirportEditorFilletOverlayTests
     {
         FilletReport report = Report(Row(FilletCornerOutcome.Built, null, 0), Applied(Override()));
 
-        AirportEditorFilletCorner corner = Assert.Single(AirportEditorFilletOverlay.Of(report, null)!.Corners);
+        AirportEditorFilletCorner corner = Assert.Single(AirportEditorFilletOverlay.Of(report, null, null)!.Corners);
 
         Assert.Equal((AirportEditorCornerShape.Arc, null, false, false, false), Look(corner));
     }
@@ -145,7 +145,7 @@ public class AirportEditorFilletOverlayTests
         );
         FilletReport report = Report(Row(FilletCornerOutcome.Skipped, FilletSkipReason.NearHairpin, 0), rejected);
 
-        AirportEditorFilletCorner corner = Assert.Single(AirportEditorFilletOverlay.Of(report, null)!.Corners);
+        AirportEditorFilletCorner corner = Assert.Single(AirportEditorFilletOverlay.Of(report, null, null)!.Corners);
 
         Assert.Equal((AirportEditorCornerShape.SkipDot, badge, false, true, true), Look(corner));
     }
@@ -167,7 +167,7 @@ public class AirportEditorFilletOverlayTests
         );
         FilletReport report = Report(Row(FilletCornerOutcome.Skipped, FilletSkipReason.SameFarNode, 0), notReachable);
 
-        AirportEditorFilletCorner corner = Assert.Single(AirportEditorFilletOverlay.Of(report, null)!.Corners);
+        AirportEditorFilletCorner corner = Assert.Single(AirportEditorFilletOverlay.Of(report, null, null)!.Corners);
 
         Assert.Equal((AirportEditorCornerShape.SkipDot, 'R', false, true, false), Look(corner));
     }
@@ -180,7 +180,7 @@ public class AirportEditorFilletOverlayTests
         CornerFilletOverride entry = Override() with { ApexLat = ApexLat + 0.001, RadiusFt = 90 };
         var report = new FilletReport([], [new FilletOverrideReport(entry, match, null, "", null, null, null)]);
 
-        AirportEditorFilletOrphan orphan = Assert.Single(AirportEditorFilletOverlay.Of(report, null)!.Orphans);
+        AirportEditorFilletOrphan orphan = Assert.Single(AirportEditorFilletOverlay.Of(report, null, null)!.Orphans);
 
         Assert.Equal(new AirportEditorFilletOrphan(new(entry.ApexLat, entry.ApexLon), ambiguous), orphan);
     }
@@ -239,7 +239,7 @@ public class AirportEditorFilletOverlayTests
         (corner.Shape, corner.Badge, corner.Overridden, corner.BadgeRejected, corner.Forceable);
 
     private static AirportEditorFilletCorner Single(FilletCornerReport row) =>
-        Assert.Single(AirportEditorFilletOverlay.Of(Report(row), null)!.Corners);
+        Assert.Single(AirportEditorFilletOverlay.Of(Report(row), null, null)!.Corners);
 
     private static FilletReport Report(FilletCornerReport row, params FilletOverrideReport[] overrides) => new([row], overrides);
 

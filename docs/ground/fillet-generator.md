@@ -279,6 +279,8 @@ A corner row also carries what an editor needs to draw and edit it. `TangentA` a
 
 A few checks a force never bypasses. The generator refuses such a forced corner and plans the pass again without its force (`PlanHonouringEdits`), so a refused force leaves the layout as the unforced pass builds it; the corner carries the skip reason and the override is `Rejected`. The reasons are `SameFarNode`, `NoTurn` (the pair turns under `MinForcedTurnDeg`, 1 degree), `Unsteerable` (the arc's tightest radius is under `GeometricAdmissibility.MinSteerableArcRadiusFt`, 10 ft), `SharedArmClearGap` (the tangent cut would leave less than the shared-arm clear gap to the neighbouring junction's cuts), `UnresolvedEndpoint` and `CoincidentCuts`. `ForcedCornerCheck` decides this from the plan before the executor changes the layout.
 
+**The editor asks before it forces.** `FilletArcGenerator.ForceRefusal` answers on demand, without building an arc, whether forcing one corner of a report would be refused (null when it would build): `PreJudgeForce` decides what needs no plan (a corner the pass did not skip has nothing to force; a skip `FilletCornerReport.ForceBypasses` does not name is that skip; a pair `FilletCornerReport.IsNoTurn` finds under `MinForcedTurnDeg` is `NoTurn`), and any other corner is planned again with it forced on top of the honoured overrides and judged by `ForcedCornerCheck`. The overload taking a map's GeoJSON runs that plan through an internal `ForceProbe` generator the parser calls in place of the fillet pass, so the layout stays unfilleted. `Apply` runs none of this: a forced override in the sidecar is judged only by the pass itself, and the Airport Editor is the one caller.
+
 `PlanHonouringEdits` plans the pass, then withdraws refused edits one kind at a time and plans again: first every pin the plan itself refused (the planner's bounds, node and conflict checks, and the plan's `PinOverlapsNeighbour` and `PinConflict`), then every refused force, then every pin whose built arc `PinnedCornerCheck` refuses. Each round withdraws at least one edit, so the loop ends; a withdrawn edit is not retried. A refused pin leaves the entry's force and radius in place, and a refused force leaves its pins.
 
 ### The pinned-tangent pass
@@ -316,10 +318,10 @@ The Legacy pair-based generator, its `LegacyFilletArcGenerator` adapter, and the
 
 | File | Role |
 |---|---|
-| `src/Yaat.Sim/Data/Airport/FilletArcGenerator.cs` | Generator entry — ID seeding, per-junction loop, plan→execute→normalize |
+| `src/Yaat.Sim/Data/Airport/FilletArcGenerator.cs` | Generator entry — ID seeding, per-junction loop, plan→execute→normalize; the on-demand `ForceRefusal` / `PreJudgeForce` force probe |
 | `src/Yaat.Sim/Data/Airport/Fillet/JunctionClassifier.cs` | Classify a junction into arms + corners + `JunctionKind` |
 | `src/Yaat.Sim/Data/Airport/Fillet/TaxiwayArmBuilder.cs` | Walk each incident edge into a `TaxiwayArm` |
-| `src/Yaat.Sim/Data/Airport/Fillet/CornerPlanner.cs` | Pair arms into `CornerSpec`s / collinear pairs; skips a pair as same far node, collinear, below `MinFilletAngleDeg`, near-hairpin or under the radius floor, each reported to the `FilletReportCollector` |
+| `src/Yaat.Sim/Data/Airport/Fillet/CornerPlanner.cs` | Pair arms into `CornerSpec`s / collinear pairs (`IsNoTurn`: the forced-pair turn test `PreJudgeForce` shares); skips a pair as same far node, collinear, below `MinFilletAngleDeg`, near-hairpin or under the radius floor, each reported to the `FilletReportCollector` |
 | `src/Yaat.Sim/Data/Airport/Fillet/ArmCutResolver.cs` | Resolve tangent-cut positions (single + ordered multi-cut) |
 | `src/Yaat.Sim/Data/Airport/Fillet/ForcedCornerCheck.cs` | Decide from a plan whether a forced corner may be built (recorded skip, unresolved or coincident endpoint, `Unsteerable` arc) |
 | `src/Yaat.Sim/Data/Airport/Fillet/PinnedCornerCheck.cs` | `PinRefusal`; decide from a plan whether a pinned corner's built arc keeps its pins (a chord or an `Unsteerable` arc refuses them) |
@@ -339,8 +341,8 @@ The Legacy pair-based generator, its `LegacyFilletArcGenerator` adapter, and the
 | `src/Yaat.Sim/Data/Airport/Fillet/FilletGraphNormalizer.cs` | Post-execute recompute + defensive merge (no repair) |
 | `src/Yaat.Sim/Data/Airport/IFilletArcGenerator.cs` | Generator interface (`Id`, `DisplayName`, `Apply`) |
 | `src/Yaat.Sim/Data/Airport/CornerFilletOverrides.cs` | `CornerFilletOverride` / `CornerFilletOverrides`: the airport's sidecar per-corner overrides, passed to `Apply` (applied: suppress, radius, force, pinned tangents) |
-| `src/Yaat.Sim/Data/Airport/FilletReport.cs` | `FilletReport`: per-corner rows (`Built` / `ChordDegraded` / `Skipped`, `FilletSkipReason`) and per-override rows (`Matched` / `Orphaned` / `Ambiguous`, and a matched one's `FilletOverrideEffect`), on `FilletStatistics.Report` |
-| `src/Yaat.Client/ViewModels/Authoring/AirportEditorViewModel.Fillets.cs` | The Airport Editor's `FilletBaseline` / `FilletDraft` / `FilletReport` and `ReplaceFilletDraft`; the draft replaces the baseline in each validation run, and its difference from the baseline (`CornerFilletEdit.Between`) is what Write sidecar writes into the sidecar's `cornerFillets` |
+| `src/Yaat.Sim/Data/Airport/FilletReport.cs` | `FilletReport`: per-corner rows (`Built` / `ChordDegraded` / `Skipped`, `FilletSkipReason`) and per-override rows (`Matched` / `Orphaned` / `Ambiguous`, and a matched one's `FilletOverrideEffect`), on `FilletStatistics.Report`; `ForceBypasses` and `IsNoTurn` say which skips a force can bypass |
+| `src/Yaat.Client/ViewModels/Authoring/AirportEditorViewModel.Fillets.cs` | The Airport Editor's `FilletBaseline` / `FilletDraft` / `FilletReport` and `ReplaceFilletDraft`; the draft replaces the baseline in each validation run, and its difference from the baseline (`CornerFilletEdit.Between`) is what Write sidecar writes into the sidecar's `cornerFillets` (less the overrides the latest report rejected); also the selected corner's force probe (`ForceProbes`) |
 | `src/Yaat.Sim/Authoring/AirportMap/AirportMapValidation.cs` | `AirportMapValidationResult.Fillets`: the fillet report of the editor's validation parse |
 | `src/Yaat.Sim/Data/Airport/Fillet/FilletReportCollector.cs` | Collects the report's corner rows as the planner, executor and generator run |
 | `src/Yaat.Sim/Data/Airport/Fillet/FilletOverrideResolver.cs` | Match each `CornerFilletOverride` to a pre-fillet corner (apex, taxiway pair, arm bearings) |

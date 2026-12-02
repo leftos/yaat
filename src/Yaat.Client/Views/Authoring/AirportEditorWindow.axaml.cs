@@ -439,7 +439,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
     // A Fillet-mode click on a corner selects it; one away from every corner clears the selection.
     private void OnCornerPicked(AirportEditorCornerKey? corner) => ViewModel.SelectCorner(corner);
 
-    // The report, the mode or the selected corner changed: the canvas draws the fillet layer anew.
+    // The report, the mode, the selected corner or a force probe changed: the canvas draws the fillet layer anew.
     private void OnFilletPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (
@@ -447,6 +447,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
             is nameof(AirportEditorViewModel.FilletReport)
                 or nameof(AirportEditorViewModel.IsFilletMode)
                 or nameof(AirportEditorViewModel.SelectedCorner)
+                or nameof(AirportEditorViewModel.ForceProbes)
                 or nameof(AirportEditorViewModel.CornerPinA)
                 or nameof(AirportEditorViewModel.CornerPinB)
         )
@@ -464,7 +465,10 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
     // with its draft pins.
     private static AirportEditorFilletOverlay? FilletOverlayOf(AirportEditorViewModel viewModel)
     {
-        if ((!viewModel.IsFilletMode) || (AirportEditorFilletOverlay.Of(viewModel.FilletReport, viewModel.SelectedCorner) is not { } overlay))
+        if (
+            (!viewModel.IsFilletMode)
+            || (AirportEditorFilletOverlay.Of(viewModel.FilletReport, viewModel.SelectedCorner, viewModel.ForceProbes) is not { } overlay)
+        )
         {
             return null;
         }

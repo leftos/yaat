@@ -79,6 +79,31 @@ public sealed record FilletCornerReport(
 
     /// <summary>Gets every arm of the junction on a junction-level row, in the junction's edge order; empty on a pair row.</summary>
     public IReadOnlyList<FilletArm> Arms { get; init; } = [];
+
+    // The skips a force override bypasses: the planner would plan the pair if the author forced it.
+    private static readonly HashSet<FilletSkipReason> Bypassed =
+    [
+        FilletSkipReason.Collinear,
+        FilletSkipReason.BelowMinAngle,
+        FilletSkipReason.NearHairpin,
+        FilletSkipReason.RadiusFloor,
+        FilletSkipReason.Ineligible,
+    ];
+
+    /// <summary>Whether a force override bypasses a skip reason, so forcing the corner may build it.</summary>
+    /// <param name="reason">The reason.</param>
+    /// <returns>True for a skip a force bypasses.</returns>
+    public static bool ForceBypasses(FilletSkipReason reason) => Bypassed.Contains(reason);
+
+    /// <summary>
+    /// Whether a forced pair with these arm bearings turns too little to fillet (<see cref="FilletSkipReason.NoTurn"/>), by
+    /// the planner's own forced-turn test.
+    /// </summary>
+    /// <param name="bearingA">The first arm's true bearing from the junction, degrees.</param>
+    /// <param name="bearingB">The second arm's true bearing from the junction, degrees.</param>
+    /// <returns>True when a force of the pair is refused as no turn.</returns>
+    internal static bool IsNoTurn(double bearingA, double bearingB) =>
+        Fillet.CornerPlanner.IsNoTurn(Fillet.FilletGeometry.ComputeTurnAngle(bearingA, bearingB));
 }
 
 /// <summary>A fillet corner's tangent point on one of its arms.</summary>

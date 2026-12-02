@@ -1744,7 +1744,8 @@ public sealed class AirportEditorViewModelTests : IDisposable
     {
         using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
         string checkout = FilletCheckout("");
-        using AirportEditorViewModel vm = EditorWith(new ValidationSeams());
+        var seams = new ValidationSeams();
+        using AirportEditorViewModel vm = EditorWith(seams);
         vm.SidecarCheckoutFolder = () => checkout;
         await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
         Assert.Empty(vm.FilletBaseline.Entries);
@@ -1756,7 +1757,7 @@ public sealed class AirportEditorViewModelTests : IDisposable
         Assert.True(vm.WriteSidecarCommand.CanExecute(null));
         Assert.False(vm.IsDirty);
 
-        Assert.True(vm.WriteSidecarNow());
+        Assert.True(await WriteSettledAsync(vm, seams));
 
         Assert.Equal(draft.Entries, vm.FilletBaseline.Entries);
         Assert.Same(draft, vm.FilletDraft);
@@ -1804,14 +1805,15 @@ public sealed class AirportEditorViewModelTests : IDisposable
         var sidecars = new AirportSidecarCatalog([new AirportSidecar("OAK") { CornerFillets = [catalogEntry] }]);
         using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!.WithAirportSidecars(sidecars));
         string checkout = FilletCheckout(",\n  \"cornerFillets\": [ " + CheckoutEntryJson + " ]");
-        using AirportEditorViewModel vm = EditorWith(new ValidationSeams());
+        var seams = new ValidationSeams();
+        using AirportEditorViewModel vm = EditorWith(seams);
         await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
         Assert.Equal([catalogEntry], vm.FilletBaseline.Entries);
         CornerFilletOverride added = CheckoutCorner with { ApexLat = 37.75, ApexLon = -122.25, Suppress = false, Force = true };
         vm.ReplaceFilletDraft(new CornerFilletOverrides([catalogEntry, added]));
 
         vm.SidecarCheckoutFolder = () => checkout;
-        Assert.True(vm.WriteSidecarNow());
+        Assert.True(await WriteSettledAsync(vm, seams));
 
         Assert.Equal([CheckoutCorner, added], AirportSidecarWriter.ReadCornerFillets(checkout, vm.AirportId, null)!.Entries);
         Assert.Equal([CheckoutCorner, added], vm.FilletBaseline.Entries);
@@ -1823,13 +1825,14 @@ public sealed class AirportEditorViewModelTests : IDisposable
     {
         using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
         string checkout = FilletCheckout(",\n  \"cornerFillets\": [ " + CheckoutEntryJson + " ]");
-        using AirportEditorViewModel vm = EditorWith(new ValidationSeams());
+        var seams = new ValidationSeams();
+        using AirportEditorViewModel vm = EditorWith(seams);
         vm.SidecarCheckoutFolder = () => checkout;
         await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
 
         vm.ReplaceFilletDraft(new CornerFilletOverrides([CheckoutCorner with { Suppress = false }]));
         Assert.True(vm.HasUnwrittenSidecarChanges);
-        Assert.True(vm.WriteSidecarNow());
+        Assert.True(await WriteSettledAsync(vm, seams));
 
         Assert.Empty(AirportSidecarWriter.ReadCornerFillets(checkout, vm.AirportId, null)!.Entries);
         Assert.Empty(vm.FilletBaseline.Entries);
@@ -2061,10 +2064,10 @@ public sealed class AirportEditorViewModelTests : IDisposable
     {
         using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
         string checkout = FilletCheckout("");
-        (AirportEditorViewModel vm, _, _) = await OpenOakOnCornerAsync(IsPinnableBuilt, checkout);
+        (AirportEditorViewModel vm, ValidationSeams seams, _) = await OpenOakOnCornerAsync(IsPinnableBuilt, checkout);
         using IDisposable owner = vm;
         vm.SetCornerSuppress(true);
-        Assert.True(vm.WriteSidecarNow());
+        Assert.True(await WriteSettledAsync(vm, seams));
         Assert.False(vm.HasUnwrittenSidecarChanges);
 
         vm.UndoCommand.Execute(null);
@@ -2200,6 +2203,23 @@ public sealed class AirportEditorViewModelTests : IDisposable
     }
 
     // Lets the newest debounced validation run go, and waits for it.
+    // Writes the sidecar while every validation gate opens, as the debounce would.
+    private static async Task<bool> WriteSettledAsync(AirportEditorViewModel vm, ValidationSeams seams)
+    {
+        Task<bool> write = vm.WriteSidecarNowAsync();
+        while (!write.IsCompleted)
+        {
+            foreach (ValidationGate gate in seams.Gates)
+            {
+                gate.Elapse();
+            }
+
+            await Task.Delay(10);
+        }
+
+        return await write;
+    }
+
     private static async Task SettleAsync(AirportEditorViewModel vm, ValidationSeams seams)
     {
         seams.Gates[^1].Elapse();

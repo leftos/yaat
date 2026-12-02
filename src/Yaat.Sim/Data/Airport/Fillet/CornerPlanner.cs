@@ -334,8 +334,11 @@ internal static class CornerPlanner
             return AngleSkip(turnAngle);
         }
 
-        return (turnAngle < MinForcedTurnDeg) ? FilletSkipReason.NoTurn : null;
+        return IsNoTurn(turnAngle) ? FilletSkipReason.NoTurn : null;
     }
+
+    /// <summary>Whether a forced pair turning <paramref name="turnAngle"/> degrees has no corner to fillet.</summary>
+    internal static bool IsNoTurn(double turnAngle) => turnAngle < MinForcedTurnDeg;
 
     /// <summary>How an override forces the corner: not at all, as a corner the planner plans anyway, or only by the force.</summary>
     private static CornerForce ForceOf(bool force, bool plannedOnlyByForce)

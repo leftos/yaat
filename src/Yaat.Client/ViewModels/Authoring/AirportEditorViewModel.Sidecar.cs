@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Views.Authoring;
+using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 
@@ -90,23 +91,41 @@ public sealed partial class AirportEditorViewModel
     /// <summary>
     /// Write sidecar: writes the unwritten marks, gate-area edits and corner fillet override edits into the airport's sidecar
     /// in the checkout. The status line says what was written and that the precompute check is due, or why nothing was (no
-    /// checkout, no airport, a sidecar that does not parse); a refused write keeps the edits. After a write the override
-    /// baseline is reread from the file.
+    /// checkout, no airport, a sidecar that does not parse); a refused write keeps the edits. An override edit the latest
+    /// fillet report rejected is left out, its corner kept in the file as it was, and the status line names it. After a write
+    /// the override baseline is reread from the file.
     /// </summary>
     /// <returns>True when the edits were written (or there was nothing to write).</returns>
-    public bool WriteSidecarNow()
+    public async Task<bool> WriteSidecarNowAsync() => (await WriteWhenCheckedAsync()).Written;
+
+    // Waits for the pending check, then writes: whether the edits were written, and whether fillet edits were left out
+    // (a failed check, or overrides the check rejected).
+    private async Task<(bool Written, bool LeftFilletsOut)> WriteWhenCheckedAsync()
     {
         EnsureBaseline();
-        var edits = new AirportSidecarEdits(_pendingMarks, PendingAreaEdits, FilletEdits());
+        while (!ValidationLoad.IsCompleted)
+        {
+            await ValidationLoad;
+        }
+
+        return WriteSidecarCore();
+    }
+
+    // The write itself, once the check of the current map and draft has landed.
+    private (bool Written, bool LeftFilletsOut) WriteSidecarCore()
+    {
+        EnsureBaseline();
+        (IReadOnlyList<CornerFilletEdit> fillets, string filletStatus) = WritableFilletEdits();
+        var edits = new AirportSidecarEdits(_pendingMarks, PendingAreaEdits, fillets);
         AirportSidecarWriteResult result = AirportSidecarWriter.WriteSidecar(SidecarCheckoutFolder(), AirportId, _imageryArtccId, edits);
         if (result.Status is not (SidecarWriteStatus.Written or SidecarWriteStatus.NothingToWrite or SidecarWriteStatus.Unchanged))
         {
             StatusText = result.Message;
-            return false;
+            return (false, false);
         }
 
         string written = result.Written ? AirportEditorPromptText.SidecarWritten(result.RelativePath ?? result.FilePath ?? "") : result.Message;
-        StatusText = string.Join(" ", [written, .. result.AlsoListed]);
+        StatusText = string.Join(" ", [written, .. result.AlsoListed]) + filletStatus;
         if (Log.IsEnabled(LogLevel.Information))
         {
             Log.LogInformation("Write sidecar for {Airport}: {Status} {Path}", AirportId, result.Status, result.FilePath);
@@ -119,11 +138,11 @@ public sealed partial class AirportEditorViewModel
         RefreshMarks();
         RebuildMarkPanel();
         RebuildGateAreaPanel();
-        return true;
+        return (true, filletStatus.Length > 0);
     }
 
     [RelayCommand(CanExecute = nameof(HasUnwrittenSidecarChanges))]
-    private void WriteSidecar() => WriteSidecarNow();
+    private async Task WriteSidecar() => await WriteSidecarNowAsync();
 
     // True when no unwritten sidecar edits are lost by going on: none, the user discarded them, or Write sidecar wrote them.
     private async Task<bool> ResolveUnwrittenSidecarAsync(bool closing)
@@ -137,7 +156,9 @@ public sealed partial class AirportEditorViewModel
         UnsavedSidecarChoice choice = await _prompts.AskUnsavedSidecarAsync(AirportId ?? MapName(), closing);
         if (choice == UnsavedSidecarChoice.Write)
         {
-            return WriteSidecarNow();
+            // A write that left fillet edits out keeps the window, and its status line says what was left out.
+            (bool written, bool leftFilletsOut) = await WriteWhenCheckedAsync();
+            return written && (!leftFilletsOut);
         }
 
         if (choice == UnsavedSidecarChoice.Discard)
@@ -159,6 +180,7 @@ public sealed partial class AirportEditorViewModel
     {
         _pendingMarks.Clear();
         _markNotes.Clear();
+        _sessionMarked.Clear();
         _baseline = null;
         _baselineRead = false;
         ClearValidation();
@@ -209,9 +231,28 @@ public sealed partial class AirportEditorViewModel
         AreasChanged();
     }
 
+    // The taxiway whose notes the latest undo step records while they are typed: later keystrokes join that step.
+    private string? _noteStepTaxiway;
+
+    // Every taxiway marked since the map opened: each undo snapshot holds the mark each of them has.
+    private readonly HashSet<string> _sessionMarked = new(StringComparer.OrdinalIgnoreCase);
+
+    // A mark is one undo step, "Mark {taxiway} {Movement|Non-movement|Inferred}"; picking the mark it has records nothing.
     private void RecordMark(string name, MovementAreaMark mark)
     {
         string key = name.Trim().ToUpperInvariant();
+        if (mark == MarkOf(key))
+        {
+            return;
+        }
+
+        if (Document is { } document)
+        {
+            _sessionMarked.Add(key);
+            _undo.Record($"Mark {key} {MarkStepName(mark)}", Snapshot(document, _filletDraft));
+            _noteStepTaxiway = null;
+        }
+
         if (mark == SidecarMarkOf(key))
         {
             _pendingMarks.Remove(key);
@@ -222,6 +263,75 @@ public sealed partial class AirportEditorViewModel
         }
 
         RefreshMarks();
+        RefreshEditState();
+    }
+
+    private static string MarkStepName(MovementAreaMark mark) =>
+        mark switch
+        {
+            MovementAreaMark.MovementArea => "Movement",
+            MovementAreaMark.NonMovement => "Non-movement",
+            MovementAreaMark.Inferred => "Inferred",
+            _ => throw new ArgumentOutOfRangeException(nameof(mark), mark, "not a movement-area mark"),
+        };
+
+    // A note edit is one undo step, "Mark note on {taxiway}": the keystrokes typed into one taxiway's notes with no other
+    // step between them join the step the first one recorded.
+    private void RecordNote(string name, string notes)
+    {
+        if (notes == _markNotes.GetValueOrDefault(name, ""))
+        {
+            return;
+        }
+
+        string description = $"Mark note on {name}";
+        bool typing = (_noteStepTaxiway == name) && (_undo.NextUndoDescription == description) && (!_undo.CanRedo);
+        if ((!typing) && (Document is { } document))
+        {
+            _undo.Record(description, Snapshot(document, _filletDraft));
+            _noteStepTaxiway = name;
+        }
+
+        _markNotes[name] = notes;
+        RefreshEditState();
+    }
+
+    // One undo step's snapshot: the mark each taxiway marked since the open has now (unwritten or the sidecar's), and the
+    // notes.
+    private AirportEditorState Snapshot(AirportMapDocument document, CornerFilletOverrides fillets)
+    {
+        var marks = new Dictionary<string, MovementAreaMark>(StringComparer.OrdinalIgnoreCase);
+        foreach (string name in _sessionMarked.Union(_pendingMarks.Keys, StringComparer.OrdinalIgnoreCase))
+        {
+            marks[name] = MarkOf(name);
+        }
+
+        return new AirportEditorState(document, fillets, marks, new Dictionary<string, string>(_markNotes, StringComparer.OrdinalIgnoreCase));
+    }
+
+    // An undo or a redo puts the snapshot's marks and notes back; a mark the sidecar already gives is not unwritten, and a
+    // taxiway first marked after the snapshot keeps the mark it has.
+    private void RestoreMarks(AirportEditorState state)
+    {
+        EnsureBaseline();
+        _noteStepTaxiway = null;
+        foreach ((string name, MovementAreaMark mark) in state.Marks)
+        {
+            if (mark == BaselineMark(name))
+            {
+                _pendingMarks.Remove(name);
+            }
+            else
+            {
+                _pendingMarks[name] = mark;
+            }
+        }
+
+        _markNotes.Clear();
+        foreach ((string name, string notes) in state.Notes)
+        {
+            _markNotes[name] = notes;
+        }
     }
 
     private void RefreshMarks()
@@ -297,7 +407,7 @@ public sealed partial class AirportEditorViewModel
             {
                 AlsoListed = [.. _otherListings.GetValueOrDefault(name, []).Select(file => AirportSidecarWriter.AlsoListedLine(name, file))],
             };
-            panel = new AirportEditorMarkPanel(state, mark => RecordMark(name, mark), notes => _markNotes[name] = notes);
+            panel = new AirportEditorMarkPanel(state, mark => RecordMark(name, mark), notes => RecordNote(name, notes));
         }
 
         MarkPanel = panel;

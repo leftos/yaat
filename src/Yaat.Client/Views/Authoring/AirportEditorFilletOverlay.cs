@@ -87,14 +87,22 @@ internal sealed record AirportEditorFilletOverlay(IReadOnlyList<AirportEditorFil
     /// <summary>The layer of a fillet report.</summary>
     /// <param name="report">The report.</param>
     /// <param name="selected">The selected corner, as the view model holds it (the key of its report row), or null.</param>
+    /// <param name="probes">
+    /// The force probes made on the report's corners (<see cref="AirportEditorViewModel.ForceProbes"/>), or null for none: a
+    /// probed corner's amber dot follows its probe.
+    /// </param>
     /// <returns>The layer, or null when the report has nothing to draw.</returns>
-    public static AirportEditorFilletOverlay? Of(FilletReport report, AirportEditorCornerKey? selected)
+    public static AirportEditorFilletOverlay? Of(
+        FilletReport report,
+        AirportEditorCornerKey? selected,
+        IReadOnlyDictionary<AirportEditorCornerKey, FilletSkipReason?>? probes
+    )
     {
         ArgumentNullException.ThrowIfNull(report);
         List<AirportEditorFilletCorner> corners = [];
         foreach (FilletCornerReport row in report.Corners)
         {
-            if (CornerOf(row, AirportEditorCornerPanel.AppliedOverride(row, report)) is { } corner)
+            if (CornerOf(row, AirportEditorCornerPanel.AppliedOverride(row, report), probes) is { } corner)
             {
                 corners.Add(corner);
             }
@@ -120,7 +128,11 @@ internal sealed record AirportEditorFilletOverlay(IReadOnlyList<AirportEditorFil
             ? AirportEditorCornerKey.Of(row) ?? selected
             : selected;
 
-    private static AirportEditorFilletCorner? CornerOf(FilletCornerReport row, FilletOverrideReport? applied)
+    private static AirportEditorFilletCorner? CornerOf(
+        FilletCornerReport row,
+        FilletOverrideReport? applied,
+        IReadOnlyDictionary<AirportEditorCornerKey, FilletSkipReason?>? probes
+    )
     {
         if ((!IsDrawn(row, applied)) || (AirportEditorCornerKey.Of(row) is not { } key))
         {
@@ -135,7 +147,7 @@ internal sealed record AirportEditorFilletOverlay(IReadOnlyList<AirportEditorFil
             PinRangeA = row.PinRangeA,
             PinRangeB = row.PinRangeB,
             Overridden = overridden,
-            Forceable = (row.SkipReason is { } reason) && AirportEditorCornerText.IsForceable(reason),
+            Forceable = AirportEditorCornerText.CanForce(row, probes?.GetValueOrDefault(key)),
             Badge = badge,
             BadgeRejected = rejected,
         };

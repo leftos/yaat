@@ -1,5 +1,8 @@
+using System.Diagnostics;
 using System.Globalization;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 
@@ -24,6 +27,13 @@ public sealed partial class AirportEditorViewModel
     private AirportEditorCornerKey? _selectedCorner;
     private AirportEditorCornerPanel? _cornerPanel;
     private IReadOnlyList<AirportEditorOrphanRow> _orphanRows = [];
+    private readonly Dictionary<AirportEditorCornerKey, FilletSkipReason?> _forceProbes = [];
+    private readonly HashSet<AirportEditorCornerKey> _pendingForceProbes = [];
+    private readonly HashSet<AirportEditorCornerKey> _failedForceProbes = [];
+
+    // The validation run the report came from (its document and draft), and whether that run failed; null before one.
+    private AirportEditorValidationTarget? _filletRun;
+    private bool _filletRunFailed;
 
     /// <summary>
     /// Gets the corner fillet overrides the open map started from, set on every open and reread after Write sidecar: the
@@ -156,6 +166,161 @@ public sealed partial class AirportEditorViewModel
     // The edits Write sidecar writes: the draft compared with the baseline, corner by corner.
     private IReadOnlyList<CornerFilletEdit> FilletEdits() => CornerFilletEdit.Between(_filletBaseline.Entries, _filletDraft.Entries);
 
+    /// <summary>What the status line adds after a write that left every fillet override out for a failed check.</summary>
+    public const string FilletsNotWrittenText = " Fillet overrides not written: the last check of the map failed.";
+
+    // The edits Write sidecar writes and what the status line adds about the ones it left out. Only a check of the current
+    // map and draft that did not fail can judge them: then every edit whose override that report rejected is left out (the
+    // file keeps what it had for that corner); else every fillet edit is.
+    private (IReadOnlyList<CornerFilletEdit> Written, string Status) WritableFilletEdits()
+    {
+        IReadOnlyList<CornerFilletEdit> edits = FilletEdits();
+        if (edits.Count == 0)
+        {
+            return ([], "");
+        }
+
+        if (!FilletReportIsCurrent())
+        {
+            return ([], FilletsNotWrittenText);
+        }
+
+        HashSet<CornerFilletOverride> rejected =
+        [
+            .. _filletReport.Overrides.Where(o => o.Effect == FilletOverrideEffect.Rejected).Select(o => o.Override),
+        ];
+        List<CornerFilletOverride> leftOut = [.. edits.Select(e => e.After).OfType<CornerFilletOverride>().Where(rejected.Contains)];
+        return ([.. edits.Where(e => (e.After is not { } after) || (!rejected.Contains(after)))], LeftOutText(leftOut));
+    }
+
+    // Whether the report is a check, that did not fail, of the open document with the current draft.
+    private bool FilletReportIsCurrent() =>
+        (!_filletRunFailed) && (_filletRun is { } run) && ReferenceEquals(run.Document, Document) && ReferenceEquals(run.CornerFillets, _filletDraft);
+
+    // What the status line adds after a write that left rejected overrides out, or "" when it left none.
+    private static string LeftOutText(List<CornerFilletOverride> leftOut) =>
+        leftOut.Count == 0
+            ? ""
+            : $" Left out {leftOut.Count} rejected fillet override(s): {string.Join(", ", leftOut.Select(o => $"{o.TaxiwayA}/{o.TaxiwayB}"))}.";
+
+    /// <summary>
+    /// Gets the force probes of the latest report, by corner: why forcing the corner would be refused, or null when it would
+    /// build. A corner is probed when it is selected; a new report (after a document or draft change) drops them all.
+    /// </summary>
+    internal IReadOnlyDictionary<AirportEditorCornerKey, FilletSkipReason?> ForceProbes => _forceProbes;
+
+    /// <summary>Gets the latest force probe's run, for a test to await.</summary>
+    internal Task ForceProbeLoad { get; private set; } = Task.CompletedTask;
+
+    // The probe's verdict on a corner, read from the cache only: (true, refusal) once probed, (false, null) before.
+    private (bool Probed, FilletSkipReason? Refusal) CachedForceProbe(FilletCornerReport row) =>
+        (AirportEditorCornerKey.Of(row) is { } key) && _forceProbes.TryGetValue(key, out FilletSkipReason? refusal) ? (true, refusal) : (false, null);
+
+    // Whether the corner's probe threw.
+    private bool IsForceProbeFailed(FilletCornerReport row) => (AirportEditorCornerKey.Of(row) is { } key) && _failedForceProbes.Contains(key);
+
+    // Whether the corner's probe is running.
+    private bool IsForceProbePending(FilletCornerReport row) => (AirportEditorCornerKey.Of(row) is { } key) && _pendingForceProbes.Contains(key);
+
+    // Starts the probe of a selected corner only a probe can judge, once per report, off the UI thread; the verdict comes
+    // back to it. Nothing is probed without a check of the map that did not fail.
+    private void StartForceProbe(FilletCornerReport row)
+    {
+        if (
+            (!AirportEditorCornerText.CanForce(row))
+            || (AirportEditorCornerKey.Of(row) is not { } key)
+            || _forceProbes.ContainsKey(key)
+            || (!_pendingForceProbes.Add(key))
+        )
+        {
+            return;
+        }
+
+        if ((_filletRun is not { } run) || _filletRunFailed)
+        {
+            _pendingForceProbes.Remove(key);
+            return;
+        }
+
+        ForceProbeLoad = ObserveForceProbeAsync(ProbeForceAsync(row, key, run, _filletReport));
+    }
+
+    // The probe runs on the report's own run (its document and draft); a newer report drops the verdict.
+    private async Task ProbeForceAsync(FilletCornerReport row, AirportEditorCornerKey key, AirportEditorValidationTarget run, FilletReport report)
+    {
+        FilletSkipReason? refusal = row.SkipReason;
+        bool failed = true;
+        try
+        {
+            refusal = await Task.Run(() => ProbeForce(row, run));
+            failed = false;
+        }
+        finally
+        {
+            // A probe that throws is a refusal too: its corner leaves the pending set either way.
+            if (ReferenceEquals(report, _filletReport))
+            {
+                RecordForceProbe(key, refusal, failed);
+            }
+        }
+    }
+
+    private void RecordForceProbe(AirportEditorCornerKey key, FilletSkipReason? refusal, bool failed)
+    {
+        _pendingForceProbes.Remove(key);
+        _forceProbes[key] = refusal;
+        if (failed)
+        {
+            _failedForceProbes.Add(key);
+        }
+
+        OnPropertyChanged(nameof(ForceProbes));
+        RaiseCornerEditState();
+    }
+
+    // A probe that throws past the parser is logged as an error; its corner keeps Force off.
+    private static async Task ObserveForceProbeAsync(Task probe)
+    {
+        try
+        {
+            await probe;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (Log.IsEnabled(LogLevel.Error))
+            {
+                Log.LogError(ex, "Force probe failed");
+            }
+        }
+    }
+
+    // The fillet pass's probe of the corner on the run's document and draft. A parser failure refuses the force with the
+    // corner's skip: the run that built the report parsed the same text, so it never should.
+    private static FilletSkipReason? ProbeForce(FilletCornerReport row, AirportEditorValidationTarget run)
+    {
+        var clock = Stopwatch.StartNew();
+        string geoJson = run.Document.Write();
+        try
+        {
+            FilletSkipReason? refusal = FilletArcGenerator.ForceRefusal(run.LayoutId, geoJson, run.Airport, ValidationInputsOf(run), row);
+            if (Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug("Force probe {A}/{B}: {Refusal} in {Ms} ms", row.TaxiwayA, row.TaxiwayB, refusal, clock.ElapsedMilliseconds);
+            }
+
+            return refusal;
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException)
+        {
+            if (Log.IsEnabled(LogLevel.Warning))
+            {
+                Log.LogWarning(ex, "Force probe {A}/{B}: parsing the validated map for the probe failed", row.TaxiwayA, row.TaxiwayB);
+            }
+
+            return row.SkipReason;
+        }
+    }
+
     // An open starts the draft from the baseline.
     private void ResetFilletDraft()
     {
@@ -237,9 +402,15 @@ public sealed partial class AirportEditorViewModel
     }
 
     // A new report: the orphan list is rebuilt, and the selection is found again in it or cleared.
-    private void SetFilletReport(FilletReport report)
+    private void SetFilletReport(FilletReport report, AirportEditorValidationTarget? run, bool failed)
     {
         _filletReport = report;
+        _filletRun = run;
+        _filletRunFailed = failed;
+        _forceProbes.Clear();
+        _pendingForceProbes.Clear();
+        _failedForceProbes.Clear();
+        OnPropertyChanged(nameof(ForceProbes));
         OnPropertyChanged(nameof(FilletReport));
         OrphanRows = [.. report.Overrides.Where(o => o.Match != FilletOverrideMatch.Matched).Select(AirportEditorOrphanRow.Of)];
         OnPropertyChanged(nameof(ShowOrphanRows));
@@ -251,6 +422,11 @@ public sealed partial class AirportEditorViewModel
     private void RefreshCornerPanel(bool keepKey = false)
     {
         FilletCornerReport? row = SelectedCornerReport;
+        if (row is not null)
+        {
+            StartForceProbe(row);
+        }
+
         SelectedCorner =
             row is null ? null
             : keepKey ? KeptKey(row)
@@ -290,17 +466,20 @@ public sealed partial class AirportEditorViewModel
     }
 
     /// <summary>
-    /// Gets a value indicating whether the Force toggle is enabled: the selected corner names both arms and was skipped for a
-    /// reason a force bypasses, or its draft entry already forces it.
+    /// Gets a value indicating whether the Force toggle is enabled: the selected corner names both arms, was skipped for a
+    /// reason a force bypasses and the fillet pass's probe would build it forced, or its draft entry already forces it.
     /// </summary>
     public bool CanForceCorner =>
-        (SelectedCornerReport is { } row) && ((SelectedCornerEntry?.Force ?? false) || AirportEditorCornerText.CanForce(row));
+        (SelectedCornerReport is { } row)
+        && ((SelectedCornerEntry?.Force ?? false) || (AirportEditorCornerText.CanForce(row) && CachedForceProbe(row) is (true, null)));
 
     /// <summary>Gets the Force toggle's tooltip: what it does, or why it cannot build the selected corner.</summary>
     public string? CornerForceTip =>
         SelectedCornerReport is not { } row ? null
         : CanForceCorner ? AirportEditorCornerText.ForceTip
-        : AirportEditorCornerText.ForceRefusal(row.SkipReason);
+        : IsForceProbePending(row) ? AirportEditorCornerText.ForceCheckingTip
+        : IsForceProbeFailed(row) ? AirportEditorCornerText.ForceCheckFailedTip
+        : AirportEditorCornerText.ForceRefusal(AirportEditorCornerText.ForceRefusalOf(row, CachedForceProbe(row).Refusal));
 
     /// <summary>Gets the Radius box's text: the selected corner's draft radius in feet, or empty when it asks none.</summary>
     public string CornerRadiusText => RadiusText(SelectedCornerEntry);
@@ -355,7 +534,7 @@ public sealed partial class AirportEditorViewModel
             return;
         }
 
-        _undo.Record(description, new AirportEditorState(document, before));
+        _undo.Record(description, Snapshot(document, before));
         ReplaceFilletDraft(after);
         RefreshEditState();
     }

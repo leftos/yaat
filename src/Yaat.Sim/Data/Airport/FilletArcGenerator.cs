@@ -146,6 +146,167 @@ public sealed class FilletArcGenerator : IFilletArcGenerator
     }
 
     /// <summary>
+    /// Why a force of one corner of a map would be refused, or null when forcing it would build it: the map is parsed with
+    /// no fillet pass and the corner judged as <see cref="ForceRefusal(AirportGroundLayout, CornerFilletOverrides, FilletCornerReport)"/>
+    /// judges it, with <paramref name="inputs"/>' corner fillet overrides.
+    /// </summary>
+    /// <param name="airportId">The layout's airport id.</param>
+    /// <param name="geoJson">The map's GeoJSON FeatureCollection.</param>
+    /// <param name="runwayAirportCode">The airport code runway widths are looked up by, or null for the default width.</param>
+    /// <param name="inputs">The airport's per-airport inputs, as the map's report was built with them.</param>
+    /// <param name="corner">The corner's row in the map's report.</param>
+    /// <returns>The refusal, or null.</returns>
+    public static FilletSkipReason? ForceRefusal(
+        string airportId,
+        string geoJson,
+        string? runwayAirportCode,
+        LayoutInputs inputs,
+        FilletCornerReport corner
+    )
+    {
+        ArgumentNullException.ThrowIfNull(corner);
+        if (PreJudgeForce(corner, out FilletSkipReason? early))
+        {
+            return early;
+        }
+
+        var probe = new ForceProbe(corner);
+        GeoJsonParser.Parse(airportId, geoJson, runwayAirportCode, inputs, probe);
+        return probe.Refusal;
+    }
+
+    /// <summary>
+    /// Why a force of one corner would be refused, or null when forcing it would build it, the one judge of a force before it
+    /// is made: a corner the pass did not skip is null; a skip a force never bypasses (<see cref="FilletCornerReport.ForceBypasses"/>)
+    /// is that skip; a pair that turns too little is <see cref="FilletSkipReason.NoTurn"/>; any other is planned again with
+    /// the corner forced on top of <paramref name="overrides"/> as the pass honours them, and
+    /// <see cref="ForcedCornerCheck.Refusal"/> judges it. No arc is built and the layout's geometry is left as it is.
+    /// </summary>
+    /// <param name="preFillet">The layout before any fillet pass.</param>
+    /// <param name="overrides">The corner fillet overrides the corner's report was built with.</param>
+    /// <param name="corner">The corner's report row.</param>
+    /// <returns>The refusal, or null.</returns>
+    public static FilletSkipReason? ForceRefusal(AirportGroundLayout preFillet, CornerFilletOverrides overrides, FilletCornerReport corner)
+    {
+        ArgumentNullException.ThrowIfNull(preFillet);
+        ArgumentNullException.ThrowIfNull(overrides);
+        ArgumentNullException.ThrowIfNull(corner);
+        return PreJudgeForce(corner, out FilletSkipReason? early) ? early : ProbedRefusal(preFillet, overrides, corner);
+    }
+
+    /// <summary>
+    /// The verdict on a force of a corner that needs no plan, or undecided: a corner the pass did not skip has none to make
+    /// (null); a junction-level row, or a skip no force bypasses (<see cref="FilletCornerReport.ForceBypasses"/>), is that
+    /// skip; a pair that turns too little to round is <see cref="FilletSkipReason.NoTurn"/>. Any other corner is for
+    /// <see cref="ForceRefusal(AirportGroundLayout, CornerFilletOverrides, FilletCornerReport)"/> to probe.
+    /// </summary>
+    /// <param name="corner">The corner's report row.</param>
+    /// <param name="refusal">The verdict when one is made: the refusal, or null when a force has nothing to refuse.</param>
+    /// <returns>True when the verdict is made; false when only a probe can decide.</returns>
+    public static bool PreJudgeForce(FilletCornerReport corner, out FilletSkipReason? refusal)
+    {
+        ArgumentNullException.ThrowIfNull(corner);
+        refusal = corner.SkipReason;
+        if ((corner.Outcome != FilletCornerOutcome.Skipped) || (corner.SkipReason is not { } reason))
+        {
+            refusal = null;
+            return true;
+        }
+
+        if (
+            (!FilletCornerReport.ForceBypasses(reason))
+            || (corner is not { TaxiwayA: not null, TaxiwayB: not null, BearingA: { } a, BearingB: { } b })
+        )
+        {
+            return true;
+        }
+
+        refusal = FilletSkipReason.NoTurn;
+        return FilletCornerReport.IsNoTurn(a, b);
+    }
+
+    // The probe proper: the pass honouring the overrides is planned, then planned again with the corner forced.
+    private static FilletSkipReason? ProbedRefusal(AirportGroundLayout layout, CornerFilletOverrides overrides, FilletCornerReport corner)
+    {
+        if (corner is not { TaxiwayA: { } taxiwayA, TaxiwayB: { } taxiwayB, BearingA: { } bearingA, BearingB: { } bearingB })
+        {
+            return corner.SkipReason;
+        }
+
+        HashSet<int> manualArcNodes = ManualArcDetector.Detect(layout);
+        int maxNodeId = layout.Nodes.Keys.DefaultIfEmpty(0).Max();
+        layout.RebuildAdjacencyLists();
+        CornerFilletOverride keyed = NoEdit with
+        {
+            ApexLat = corner.ApexLat,
+            ApexLon = corner.ApexLon,
+            TaxiwayA = taxiwayA,
+            TaxiwayB = taxiwayB,
+            BearingA = bearingA,
+            BearingB = bearingB,
+        };
+        if (FilletOverrideResolver.ResolveCorners(layout, manualArcNodes, new CornerFilletOverrides([keyed]))[0].Corner is not { } resolvedCorner)
+        {
+            return corner.SkipReason;
+        }
+
+        IReadOnlyList<ResolvedOverride> resolved = FilletOverrideResolver.ResolveCorners(layout, manualArcNodes, overrides);
+        HonouredPass honoured = PlanHonouringEdits(layout, manualArcNodes, FilletCornerEdits.From(resolved), maxNodeId);
+        PlannedPass probe = PlanPass(layout, manualArcNodes, ForcedEdits(resolved, honoured, resolvedCorner), maxNodeId);
+        return ForcedCornerCheck.Refusal(layout, probe.Plan, probe.Junctions, probe.Report, resolvedCorner)?.Reason;
+    }
+
+    /// <summary>
+    /// A fillet "pass" that fillets nothing: handed the pre-fillet layout by the parser, it probes one corner's force
+    /// (<see cref="ProbedRefusal"/>) and leaves the layout unfilleted.
+    /// </summary>
+    private sealed class ForceProbe(FilletCornerReport corner) : IFilletArcGenerator
+    {
+        public string Id => "force-probe";
+
+        public string DisplayName => "Force probe (no fillet)";
+
+        public FilletSkipReason? Refusal { get; private set; }
+
+        public FilletStatistics Apply(AirportGroundLayout layout, CornerFilletOverrides overrides)
+        {
+            Refusal = ProbedRefusal(layout, overrides, corner);
+            return FilletStatistics.Empty;
+        }
+    }
+
+    /// <summary>
+    /// The honoured pass's edits (every override, less the forces and pins it refused) with <paramref name="corner"/> forced,
+    /// keeping any other edit its override asks for.
+    /// </summary>
+    private static FilletCornerEdits ForcedEdits(IReadOnlyList<ResolvedOverride> resolved, HonouredPass honoured, ResolvedCorner corner)
+    {
+        List<ResolvedOverride> entries = [.. resolved.Where(r => r.Corner != corner)];
+        CornerFilletOverride named = resolved.FirstOrDefault(r => r.Corner == corner).Row?.Override ?? NoEdit;
+        var forced = new FilletOverrideReport(named with { Force = true }, FilletOverrideMatch.Matched, corner.JunctionNodeId, "", null, null, null);
+        entries.Add(new ResolvedOverride(forced, corner));
+        return FilletCornerEdits
+            .From(entries)
+            .WithoutPins([.. honoured.RejectedPins.Keys])
+            .WithoutForce([.. honoured.RejectedForces.Keys.Where(c => c != corner)]);
+    }
+
+    // An override with no edit; only its edits reach the plan, so its key fields are never read.
+    private static readonly CornerFilletOverride NoEdit = new(
+        ApexLat: 0,
+        ApexLon: 0,
+        TaxiwayA: "",
+        TaxiwayB: "",
+        BearingA: 0,
+        BearingB: 0,
+        Suppress: false,
+        RadiusFt: null,
+        Force: false,
+        TangentAFt: null,
+        TangentBFt: null
+    );
+
+    /// <summary>
     /// The pins of <paramref name="edits"/> the plan itself refused: the planner's (<see cref="FilletReportCollector.PinRefusalOf"/>)
     /// and a later stage's (<see cref="FilletReportCollector.PlanPinRefusalOf"/>), by corner.
     /// </summary>

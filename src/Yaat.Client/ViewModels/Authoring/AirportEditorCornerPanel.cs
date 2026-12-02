@@ -209,25 +209,24 @@ public static class AirportEditorCornerText
         FilletSkipReason.PinOnNode,
     ];
 
-    // The skips a Force override bypasses: the corner could be built if the author forced it.
-    private static readonly HashSet<FilletSkipReason> Forceable =
-    [
-        FilletSkipReason.Collinear,
-        FilletSkipReason.BelowMinAngle,
-        FilletSkipReason.NearHairpin,
-        FilletSkipReason.RadiusFloor,
-        FilletSkipReason.Ineligible,
-    ];
-
     /// <summary>A skip reason in one plain sentence.</summary>
     /// <param name="reason">The reason.</param>
     /// <returns>The sentence, or the reason's name for a value the editor does not know.</returns>
     public static string SkipReason(FilletSkipReason reason) => SkipReasons.TryGetValue(reason, out string? text) ? text : reason.ToString();
 
-    /// <summary>Whether a Force override bypasses a skip reason.</summary>
+    /// <summary>
+    /// Whether a Force override bypasses a skip reason (<see cref="FilletCornerReport.ForceBypasses"/>): the first filter,
+    /// before the fillet pass's own verdict on the forced corner (<see cref="FilletCornerReport.ForceRefusal"/>).
+    /// </summary>
     /// <param name="reason">The reason.</param>
     /// <returns>True when forcing the corner could build it.</returns>
-    public static bool IsForceable(FilletSkipReason reason) => Forceable.Contains(reason);
+    public static bool IsForceable(FilletSkipReason reason) => FilletCornerReport.ForceBypasses(reason);
+
+    /// <summary>The Force toggle's tooltip while the fillet pass checks whether a force would build the corner.</summary>
+    public const string ForceCheckingTip = "Checking whether Force can build this corner\u2026";
+
+    /// <summary>The Force toggle's tooltip when the fillet pass's check of a forced corner threw.</summary>
+    public const string ForceCheckFailedTip = "Force can't build this corner: the check failed (see the log).";
 
     /// <summary>The Force toggle's tooltip where it can act.</summary>
     public const string ForceTip = "Fillet this corner where the generator skips it.";
@@ -236,14 +235,31 @@ public static class AirportEditorCornerText
     public const string NotPinned = "Not pinned";
 
     /// <summary>
-    /// Whether Force could build a corner: its row names both arms and the pass skipped it for a reason a force bypasses.
+    /// Whether Force might build a corner, as far as the fillet pass can say without a plan
+    /// (<see cref="FilletArcGenerator.PreJudgeForce"/> leaves it undecided): only a probe can tell.
     /// </summary>
     /// <param name="corner">The corner's report row.</param>
-    /// <returns>True when forcing the corner could build it.</returns>
-    public static bool CanForce(FilletCornerReport corner)
+    /// <returns>True when forcing the corner might build it.</returns>
+    public static bool CanForce(FilletCornerReport corner) => !FilletArcGenerator.PreJudgeForce(corner, out _);
+
+    /// <summary>
+    /// Whether Force would build a corner: it passes <see cref="CanForce(FilletCornerReport)"/> and the fillet pass's probe of
+    /// the forced corner (<see cref="FilletArcGenerator.ForceRefusal(string, string, string, LayoutInputs, FilletCornerReport)"/>)
+    /// found no refusal.
+    /// </summary>
+    /// <param name="corner">The corner's report row.</param>
+    /// <param name="probed">The probe's refusal, or null when it found none or the corner was not probed.</param>
+    /// <returns>True when forcing the corner would build it.</returns>
+    public static bool CanForce(FilletCornerReport corner, FilletSkipReason? probed) => CanForce(corner) && (probed is null);
+
+    /// <summary>Why Force cannot build a corner: the probe's refusal, else the verdict made without a plan, else its skip.</summary>
+    /// <param name="corner">The corner's report row.</param>
+    /// <param name="probed">The probe's refusal, or null.</param>
+    /// <returns>The reason, or null for a corner the pass built.</returns>
+    public static FilletSkipReason? ForceRefusalOf(FilletCornerReport corner, FilletSkipReason? probed)
     {
         ArgumentNullException.ThrowIfNull(corner);
-        return (AirportEditorCornerKey.Of(corner) is not null) && (corner.SkipReason is { } reason) && IsForceable(reason);
+        return probed ?? (FilletArcGenerator.PreJudgeForce(corner, out FilletSkipReason? judged) ? judged : corner.SkipReason);
     }
 
     /// <summary>The Force toggle's tooltip where it cannot act: why the corner cannot be forced.</summary>

@@ -313,7 +313,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
             return;
         }
 
-        _undo.Record(description, new AirportEditorState(before, _filletDraft));
+        _undo.Record(description, Snapshot(before, _filletDraft));
         ReplaceDocument(after);
     }
 
@@ -616,7 +616,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private void Undo()
     {
-        if ((Document is { } current) && (_undo.Undo(new AirportEditorState(current, _filletDraft)) is { } before))
+        if ((Document is { } current) && (_undo.Undo(Snapshot(current, _filletDraft)) is { } before))
         {
             RestoreState(before);
         }
@@ -625,14 +625,14 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     [RelayCommand(CanExecute = nameof(CanRedo))]
     private void Redo()
     {
-        if ((Document is { } current) && (_undo.Redo(new AirportEditorState(current, _filletDraft)) is { } after))
+        if ((Document is { } current) && (_undo.Redo(Snapshot(current, _filletDraft)) is { } after))
         {
             RestoreState(after);
         }
     }
 
-    // An undo or a redo: the draft is restored first without a run of its own, then the document when it differs, so one
-    // validation run covers both halves.
+    // An undo or a redo: the draft is restored first without a run of its own, then the marks and notes, then the document
+    // when it differs, so one validation run covers both halves; the marks' tint and panel follow the restored state.
     private void RestoreState(AirportEditorState state)
     {
         bool draftChanged = !ReferenceEquals(state.Fillets, _filletDraft);
@@ -641,9 +641,17 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
             SetFilletDraft(state.Fillets);
         }
 
-        if (!ReferenceEquals(state.Document, Document))
+        RestoreMarks(state);
+        bool documentChanged = !ReferenceEquals(state.Document, Document);
+        if (documentChanged)
         {
             ReplaceDocument(state.Document);
+        }
+
+        RefreshMarks();
+        RebuildMarkPanel();
+        if (documentChanged)
+        {
             return;
         }
 
@@ -1053,10 +1061,15 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         _validationCts = cts;
         _latestValidation = cts;
         IsValidating = true;
+        ValidationLoad = RunValidationAsync(ValidationTargetOf(document), cts, debounce);
+    }
+
+    // What a validation run of the document is for: its layout id, its airport and the draft overrides now.
+    private AirportEditorValidationTarget ValidationTargetOf(AirportMapDocument document)
+    {
         string? airport = AirportId;
         string layoutId = string.IsNullOrWhiteSpace(airport) ? MapLayoutId : airport.ToLowerInvariant();
-        var target = new AirportEditorValidationTarget(document, layoutId, airport, FilletDraft);
-        ValidationLoad = RunValidationAsync(target, cts, debounce);
+        return new AirportEditorValidationTarget(document, layoutId, airport, FilletDraft);
     }
 
     private async Task RunValidationAsync(AirportEditorValidationTarget target, CancellationTokenSource cts, bool debounce)
@@ -1263,7 +1276,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         _classifiedLayout = outcome.Validation.Layout;
         _classification = outcome.Classification;
         _validation = outcome.Validation;
-        SetFilletReport(outcome.Validation.Fillets);
+        SetFilletReport(outcome.Validation.Fillets, target, IsFailedCheck(outcome.Validation));
         ClearProbeUnlessLayout(probedLayout);
         RefreshIssues();
         OnPropertyChanged(nameof(ValidatedDocument));
@@ -1297,7 +1310,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         _classifiedLayout = null;
         _classification = null;
         _validation = null;
-        SetFilletReport(FilletReport.Empty);
+        SetFilletReport(FilletReport.Empty, null, false);
         ClearProbeUnlessLayout(probedLayout);
         RefreshIssues();
         OnPropertyChanged(nameof(ValidatedDocument));
@@ -1310,15 +1323,25 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
 
     private static AirportEditorValidationOutcome Parse(AirportEditorValidationTarget target)
     {
-        string key = target.Airport ?? MapLayoutId;
-        AirportSidecarCatalog sidecars = NavigationDatabase.InstanceOrNull?.AirportSidecars ?? AirportSidecarCatalog.Empty;
-        var inputs = new LayoutInputs(sidecars.GetStandLeadIns(key), null, sidecars.GetSpotEdges(key), target.CornerFillets);
+        LayoutInputs inputs = ValidationInputsOf(target);
         AirportMapValidationResult validation = AirportMapValidation.Run(target.Document, target.LayoutId, target.Airport, inputs);
         MovementAreaClassification? classification = validation.Layout is { } layout
             ? MovementAreaClassification.Build(layout, AirportSidecarCatalog.Empty)
             : null;
         return new AirportEditorValidationOutcome(validation, classification);
     }
+
+    // The airport's per-airport inputs a validation run builds the layout with.
+    private static LayoutInputs ValidationInputsOf(AirportEditorValidationTarget target)
+    {
+        string key = target.Airport ?? MapLayoutId;
+        AirportSidecarCatalog sidecars = NavigationDatabase.InstanceOrNull?.AirportSidecars ?? AirportSidecarCatalog.Empty;
+        return new LayoutInputs(sidecars.GetStandLeadIns(key), null, sidecars.GetSpotEdges(key), target.CornerFillets);
+    }
+
+    // A check that failed, or a map that did not parse: its report judges no fillet override.
+    private static bool IsFailedCheck(AirportMapValidationResult validation) =>
+        validation.Issues.Any(issue => issue.Code is "parse-failure" or ValidationFailureCode);
 
     private static AirportMapValidationResult FailedValidation(Exception ex) =>
         new(null, [new AirportMapIssue(ValidationFailureCode, $"the map could not be validated: {ex.Message}", null)]);
@@ -1633,8 +1656,19 @@ internal static class AirportEditorPropertyRows
 }
 
 /// <summary>
-/// One undo step's snapshot of the Airport Editor: the open map and the draft corner fillet overrides, restored together.
+/// One undo step's snapshot of the Airport Editor: the open map, the draft corner fillet overrides, the unwritten
+/// movement-area marks and the mark notes, restored together.
 /// </summary>
 /// <param name="Document">The open map.</param>
 /// <param name="Fillets">The draft corner fillet overrides.</param>
-internal sealed record AirportEditorState(AirportMapDocument Document, CornerFilletOverrides Fillets);
+/// <param name="Marks">
+/// The mark of every taxiway marked since the map opened, unwritten or the sidecar's, by taxiway; a taxiway it lacks was
+/// first marked after the snapshot and keeps its mark on a restore.
+/// </param>
+/// <param name="Notes">The mark notes, by taxiway.</param>
+internal sealed record AirportEditorState(
+    AirportMapDocument Document,
+    CornerFilletOverrides Fillets,
+    IReadOnlyDictionary<string, MovementAreaMark> Marks,
+    IReadOnlyDictionary<string, string> Notes
+);

@@ -157,6 +157,95 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task AMark_IsOneUndoStep_UndoRestoresInferred_AndRedoReappliesIt()
+    {
+        (AirportEditorWindow window, _) = await OpenOakAsync(withCheckout: false, seededSidecar: null);
+        try
+        {
+            SelectP(window).IsNonMovement = true;
+
+            Assert.Equal("Undo Mark P Non-movement", window.ViewModel.UndoDescription);
+
+            window.ViewModel.UndoCommand.Execute(null);
+            MainWindowHost.Pump();
+
+            Assert.True(window.ViewModel.MarkPanel!.IsInferred);
+            Assert.False(window.ViewModel.HasUnwrittenSidecarChanges);
+            Assert.Equal("Redo Mark P Non-movement", window.ViewModel.RedoDescription);
+
+            window.ViewModel.RedoCommand.Execute(null);
+            MainWindowHost.Pump();
+
+            Assert.True(window.ViewModel.MarkPanel!.IsNonMovement);
+            Assert.True(window.ViewModel.HasUnwrittenSidecarChanges);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task UndoPastWriteSidecar_KeepsTheMarkTheMarkStepUndid()
+    {
+        (AirportEditorWindow window, _) = await OpenOakAsync(withCheckout: true, seededSidecar: null);
+        try
+        {
+            int p = FeatureIndex(window, "taxiway", "P");
+            MapPosition first = window.ViewModel.Document!.Features[p].Coordinates[0];
+            window.ViewModel.MoveVertex(p, 0, first with { Lat = first.Lat + 0.00001 });
+            SelectP(window).IsNonMovement = true;
+            Assert.True(await window.ViewModel.WriteSidecarNowAsync());
+
+            window.ViewModel.UndoCommand.Execute(null);
+            MainWindowHost.Pump();
+
+            Assert.True(SelectP(window).IsInferred);
+            Assert.True(window.ViewModel.HasUnwrittenSidecarChanges);
+
+            window.ViewModel.UndoCommand.Execute(null);
+            MainWindowHost.Pump();
+
+            Assert.True(SelectP(window).IsInferred);
+            Assert.True(window.ViewModel.HasUnwrittenSidecarChanges);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AMarkNote_TypedAsOneEdit_IsOneUndoStep_UndoAndRedoRestoreIt()
+    {
+        (AirportEditorWindow window, _) = await OpenOakAsync(withCheckout: false, seededSidecar: null);
+        try
+        {
+            AirportEditorMarkPanel panel = SelectP(window);
+            panel.Notes = "Ramp";
+            panel.Notes = "Ramp chart";
+
+            Assert.Equal("Undo Mark note on P", window.ViewModel.UndoDescription);
+
+            window.ViewModel.UndoCommand.Execute(null);
+            MainWindowHost.Pump();
+
+            Assert.Equal("", window.ViewModel.MarkPanel!.Notes);
+            Assert.False(window.ViewModel.HasUnwrittenSidecarChanges);
+            Assert.False(window.ViewModel.UndoCommand.CanExecute(null));
+
+            window.ViewModel.RedoCommand.Execute(null);
+            MainWindowHost.Pump();
+
+            Assert.Equal("Ramp chart", window.ViewModel.MarkPanel!.Notes);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task MarkedTaxiways_AreTintedRoseAndViolet_WithALegend()
     {
         (AirportEditorWindow window, _) = await OpenOakAsync(withCheckout: false, seededSidecar: null);
@@ -558,6 +647,13 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
     {
         window.ViewModel.SelectedFeatureIndex = null;
         window.ViewModel.SelectedFeatureIndex = FeatureIndex(window, "taxiway", "TE");
+        MainWindowHost.Pump();
+        return window.ViewModel.MarkPanel!;
+    }
+
+    private static AirportEditorMarkPanel SelectP(AirportEditorWindow window)
+    {
+        window.ViewModel.SelectedFeatureIndex = FeatureIndex(window, "taxiway", "P");
         MainWindowHost.Pump();
         return window.ViewModel.MarkPanel!;
     }

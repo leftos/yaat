@@ -86,6 +86,59 @@ public class FilletReportTests
         Assert.Null(row.AchievedRadiusFt);
     }
 
+    [Fact]
+    public void ForceProbe_OakRampRampHairpin_IsTheCoincidentCutsAForceHits()
+    {
+        AirportGroundLayout? pre = FilletReportLayouts.LoadPreFillet("oak");
+        Assert.NotNull(pre);
+        FilletReport? report = FilletReportLayouts.StandardReport("oak");
+        Assert.NotNull(report);
+
+        List<FilletCornerReport> hairpins =
+        [
+            .. report.Corners.Where(c =>
+                (c.TaxiwayA == "RAMP")
+                && (c.TaxiwayB == "RAMP")
+                && (c.SkipReason == FilletSkipReason.NearHairpin)
+                && (Forced(pre, c) is { Effect: FilletOverrideEffect.Rejected, RejectedReason: FilletSkipReason.CoincidentCuts })
+            ),
+        ];
+
+        Assert.NotEmpty(hairpins);
+        Assert.All(
+            hairpins,
+            c =>
+                Assert.Equal(
+                    FilletSkipReason.CoincidentCuts,
+                    FilletArcGenerator.ForceRefusal(LayoutCloner.DeepClone(pre), CornerFilletOverrides.None, c)
+                )
+        );
+    }
+
+    [Fact]
+    public void ForceProbe_OnASkippedCornerAForceBuilds_IsNull()
+    {
+        AirportGroundLayout? pre = FilletReportLayouts.LoadPreFillet("oak");
+        Assert.NotNull(pre);
+        FilletReport? report = FilletReportLayouts.StandardReport("oak");
+        Assert.NotNull(report);
+
+        FilletCornerReport clean = report
+            .Corners.Where(c =>
+                (c.TaxiwayA is not null)
+                && (c.Outcome == FilletCornerOutcome.Skipped)
+                && (c.SkipReason is { } reason)
+                && FilletCornerReport.ForceBypasses(reason)
+            )
+            .First(c => Forced(pre, c).Effect == FilletOverrideEffect.Applied);
+
+        Assert.Null(FilletArcGenerator.ForceRefusal(LayoutCloner.DeepClone(pre), CornerFilletOverrides.None, clean));
+    }
+
+    // The override row of a pass with the corner forced and nothing else.
+    private static FilletOverrideReport Forced(AirportGroundLayout pre, FilletCornerReport corner) =>
+        Assert.Single(FilletReportLayouts.Apply(pre, FilletReportLayouts.OverrideFor(corner) with { Force = true }).Overrides);
+
     /// <summary>
     /// Asserts that the Standard pass at <paramref name="shortId"/> reports a row at <paramref name="junctionNodeId"/> for the
     /// arm pair <paramref name="taxiwayA"/>/<paramref name="taxiwayB"/> (null for the junction's own row) with that outcome

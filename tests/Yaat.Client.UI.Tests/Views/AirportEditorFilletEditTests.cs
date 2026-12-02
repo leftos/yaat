@@ -53,6 +53,233 @@ public class AirportEditorFilletEditTests
     }
 
     [AvaloniaFact]
+    public async Task ForceToggle_OnAHairpinAForceCannotBuild_IsDisabledWithTheRefusal()
+    {
+        AirportEditorWindow window = NewWindow();
+        try
+        {
+            await ShowAndOpenOakAsync(window);
+            Select(window, RampHairpinNearB1(window));
+            await window.ViewModel.ForceProbeLoad;
+            MainWindowHost.Pump();
+
+            CheckBox force = window.FindControl<CheckBox>("CornerForceToggle")!;
+
+            Assert.True(force.IsVisible);
+            Assert.False(force.IsEnabled);
+            Assert.Equal(
+                "Force can't build this corner: " + AirportEditorCornerText.SkipReason(FilletSkipReason.CoincidentCuts),
+                ToolTip.GetTip(force)
+            );
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task WriteSidecar_LeavesOutARejectedForce_AndSaysSo()
+    {
+        string checkout = Path.Combine(Path.GetTempPath(), "yaat-fillet-checkout-" + Guid.NewGuid().ToString("N"));
+        string sidecar = Path.Combine(checkout, "src", "Yaat.Sim", "Data", "ARTCCs", "ZOA", "Airports", "oak.json");
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(checkout).FullName, "yaat.slnx"), "<Solution />");
+        Directory.CreateDirectory(Path.GetDirectoryName(sidecar)!);
+        AirportEditorWindow window = NewWindow();
+        window.ViewModel.SidecarCheckoutFolder = () => checkout;
+        try
+        {
+            await ShowAndOpenOakAsync(window);
+            Select(window, RampHairpinNearB1(window));
+            window.ViewModel.SetCornerForce(true);
+            await window.ViewModel.ValidationLoad;
+            MainWindowHost.Pump();
+
+            Assert.True(await window.ViewModel.WriteSidecarNowAsync());
+
+            Assert.False(File.Exists(sidecar) && File.ReadAllText(sidecar).Contains("\"RAMP\"", StringComparison.Ordinal));
+            Assert.EndsWith(" Left out 1 rejected fillet override(s): RAMP/RAMP.", window.ViewModel.StatusText, StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+            Directory.Delete(checkout, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task WriteSidecar_DuringTheDebounce_LeavesOutARejectedForce()
+    {
+        (string checkout, string sidecar) = NewCheckout();
+        AirportEditorWindow window = NewWindow();
+        window.ViewModel.SidecarCheckoutFolder = () => checkout;
+        try
+        {
+            await ShowAndOpenOakAsync(window);
+            Select(window, RampHairpinNearB1(window));
+            window.ViewModel.SetCornerForce(true);
+
+            Assert.True(await window.ViewModel.WriteSidecarNowAsync());
+
+            Assert.False(File.Exists(sidecar) && File.ReadAllText(sidecar).Contains("\"RAMP\"", StringComparison.Ordinal));
+            Assert.EndsWith(" Left out 1 rejected fillet override(s): RAMP/RAMP.", window.ViewModel.StatusText, StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+            Directory.Delete(checkout, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task WriteSidecar_AfterAFailedCheck_WritesNoFilletOverride_AndSaysSo()
+    {
+        bool fail = false;
+        (string checkout, string sidecar) = NewCheckout();
+        AirportEditorWindow window = NewWindow(
+            (target, _) =>
+            {
+                if (fail)
+                {
+                    throw new InvalidOperationException("the check broke");
+                }
+
+                var inputs = new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: target.CornerFillets);
+                AirportMapValidationResult result = AirportMapValidation.Run(target.Document, target.LayoutId, target.Airport, inputs);
+                return Task.FromResult(new AirportEditorValidationOutcome(result, null));
+            }
+        );
+        window.ViewModel.SidecarCheckoutFolder = () => checkout;
+        try
+        {
+            await ShowAndOpenOakAsync(window);
+            Select(window, IsDraggable);
+            window.ViewModel.SetCornerRadius(60);
+            await window.ViewModel.ValidationLoad;
+            fail = true;
+            window.ViewModel.SetCornerRadius(70);
+            await window.ViewModel.ValidationLoad;
+            MainWindowHost.Pump();
+
+            Assert.True(await window.ViewModel.WriteSidecarNowAsync());
+
+            Assert.False(File.Exists(sidecar) && File.ReadAllText(sidecar).Contains("cornerFillets", StringComparison.Ordinal));
+            Assert.EndsWith(
+                " Fillet overrides not written: the last check of the map failed.",
+                window.ViewModel.StatusText,
+                StringComparison.Ordinal
+            );
+        }
+        finally
+        {
+            window.Close();
+            Directory.Delete(checkout, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Closing_WriteAfterAFailedCheck_StaysOpen_AndSaysTheFilletOverridesWereNotWritten()
+    {
+        bool fail = false;
+        (string checkout, _) = NewCheckout();
+        var prompts = new OakPrompts { SidecarChoice = UnsavedSidecarChoice.Write };
+        AirportEditorWindow window = NewWindow(RealOrFailingWork(() => fail), prompts);
+        window.ViewModel.SidecarCheckoutFolder = () => checkout;
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        try
+        {
+            await ShowAndOpenOakAsync(window);
+            Select(window, IsDraggable);
+            window.ViewModel.SetCornerRadius(60);
+            await window.ViewModel.ValidationLoad;
+            fail = true;
+            int line = window.ViewModel.Document!.Features.FindIndex(f => f.Coordinates.Length > 1);
+            MapPosition first = window.ViewModel.Document.Features[line].Coordinates[0];
+            window.ViewModel.MoveVertex(line, 0, first with { Lat = first.Lat + 0.00001 });
+            await window.ViewModel.ValidationLoad;
+            MainWindowHost.Pump();
+
+            window.Close();
+            MainWindowHost.Pump();
+
+            Assert.False(closed);
+            Assert.EndsWith(AirportEditorViewModel.FilletsNotWrittenText, window.ViewModel.StatusText, StringComparison.Ordinal);
+        }
+        finally
+        {
+            prompts.SidecarChoice = UnsavedSidecarChoice.Discard;
+            window.Close();
+            Directory.Delete(checkout, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ForceToggle_WhileTheProbeRuns_SaysItIsChecking_ThenTheProbeDecides()
+    {
+        AirportEditorWindow window = NewWindow();
+        try
+        {
+            await ShowAndOpenOakAsync(window);
+            AirportEditorViewModel vm = window.ViewModel;
+            Select(window, RampHairpinNearB1(window));
+
+            Assert.False(vm.CanForceCorner);
+            Assert.Equal(AirportEditorCornerText.ForceCheckingTip, vm.CornerForceTip);
+            Assert.Empty(vm.ForceProbes);
+
+            await vm.ForceProbeLoad;
+            MainWindowHost.Pump();
+
+            Assert.False(vm.CanForceCorner);
+            Assert.Equal("Force can't build this corner: " + AirportEditorCornerText.SkipReason(FilletSkipReason.CoincidentCuts), vm.CornerForceTip);
+
+            bool enabled = false;
+            foreach (FilletCornerReport row in vm.FilletReport.Corners.Where(AirportEditorCornerText.CanForce).ToList())
+            {
+                vm.SelectCorner(AirportEditorCornerKey.Of(row));
+                await vm.ForceProbeLoad;
+                MainWindowHost.Pump();
+                if (vm.CanForceCorner)
+                {
+                    enabled = true;
+                    Assert.Equal(AirportEditorCornerText.ForceTip, vm.CornerForceTip);
+                    break;
+                }
+            }
+
+            Assert.True(enabled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ARefusedProbe_TurnsTheSelectedCornersAmberDotPlain()
+    {
+        AirportEditorWindow window = NewWindow();
+        try
+        {
+            await ShowAndOpenOakAsync(window);
+            AirportEditorViewModel vm = window.ViewModel;
+            Select(window, RampHairpinNearB1(window));
+
+            Assert.True(SelectedDrawn(vm).Forceable);
+
+            await vm.ForceProbeLoad;
+            MainWindowHost.Pump();
+
+            Assert.False(SelectedDrawn(vm).Forceable);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task RadiusBox_Enter_CommitsOneUndoStep()
     {
         AirportEditorWindow window = NewWindow();
@@ -481,6 +708,51 @@ public class AirportEditorFilletEditTests
         return window.ViewModel.FilletDraft.Entries.FirstOrDefault(e => e.HasSameKey(keyed));
     }
 
+    // A validation run on the real generator, or one that throws once the test says the check fails.
+    private static Func<AirportEditorValidationTarget, CancellationToken, Task<AirportEditorValidationOutcome>> RealOrFailingWork(Func<bool> fail) =>
+        (target, _) =>
+        {
+            if (fail())
+            {
+                throw new InvalidOperationException("the check broke");
+            }
+
+            var inputs = new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: target.CornerFillets);
+            AirportMapValidationResult result = AirportMapValidation.Run(target.Document, target.LayoutId, target.Airport, inputs);
+            return Task.FromResult(new AirportEditorValidationOutcome(result, null));
+        };
+
+    // A checkout folder for Write sidecar, and where it writes OAK's sidecar.
+    private static (string Checkout, string Sidecar) NewCheckout()
+    {
+        string checkout = Path.Combine(Path.GetTempPath(), "yaat-fillet-checkout-" + Guid.NewGuid().ToString("N"));
+        string sidecar = Path.Combine(checkout, "src", "Yaat.Sim", "Data", "ARTCCs", "ZOA", "Airports", "oak.json");
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(checkout).FullName, "yaat.slnx"), "<Solution />");
+        Directory.CreateDirectory(Path.GetDirectoryName(sidecar)!);
+        return (checkout, sidecar);
+    }
+
+    // The selected corner as the Fillet layer draws it, with the probes made so far.
+    private static AirportEditorFilletCorner SelectedDrawn(AirportEditorViewModel vm) =>
+        Assert.Single(AirportEditorFilletOverlay.Of(vm.FilletReport, vm.SelectedCorner, vm.ForceProbes)!.Corners, c => c.Key == vm.SelectedCorner);
+
+    // OAK's RAMP/RAMP hairpin nearest taxiway B1, which a force cannot build: forced, its two tangent cuts fall on one point.
+    private static Func<FilletCornerReport, bool> RampHairpinNearB1(AirportEditorWindow window)
+    {
+        MapPosition[] b1 =
+        [
+            .. window
+                .ViewModel.Document!.Features.Where(f => (f.FeatureType == "taxiway") && (AirportEditorScene.NameOf(f) == "B1"))
+                .SelectMany(f => f.Coordinates),
+        ];
+        FilletCornerReport nearest = window
+            .ViewModel.FilletReport.Corners.Where(c =>
+                (c.TaxiwayA == "RAMP") && (c.TaxiwayB == "RAMP") && (c.SkipReason == FilletSkipReason.NearHairpin)
+            )
+            .MinBy(c => b1.Min(p => Math.Pow(p.Lat - c.ApexLat, 2) + Math.Pow((p.Lon - c.ApexLon) * Math.Cos(c.ApexLat * Math.PI / 180), 2)))!;
+        return c => c == nearest;
+    }
+
     // A built corner with both tangent points and a pin range on both arms wide enough to drag in.
     private static bool IsDraggable(FilletCornerReport c) =>
         (c.Outcome == FilletCornerOutcome.Built)
@@ -541,12 +813,19 @@ public class AirportEditorFilletEditTests
 
     private static AirportEditorWindow NewWindow() => NewWindow(null);
 
-    private static AirportEditorWindow NewWindow(Func<AirportEditorValidationTarget, CancellationToken, Task<AirportEditorValidationOutcome>>? work)
+    private static AirportEditorWindow NewWindow(
+        Func<AirportEditorValidationTarget, CancellationToken, Task<AirportEditorValidationOutcome>>? work
+    ) => NewWindow(work, new OakPrompts());
+
+    private static AirportEditorWindow NewWindow(
+        Func<AirportEditorValidationTarget, CancellationToken, Task<AirportEditorValidationOutcome>>? work,
+        OakPrompts prompts
+    )
     {
         var downloader = new AirportLayoutDownloader();
         var window = new AirportEditorWindow(
             new UserPreferences(),
-            _ => new AirportEditorViewModel(new AirportMapSourceLoader(downloader), new OakPrompts(), NoAirportImagery.Instance, null)
+            _ => new AirportEditorViewModel(new AirportMapSourceLoader(downloader), prompts, NoAirportImagery.Instance, null)
             {
                 ValidationWork = work,
             },
@@ -583,9 +862,11 @@ public class AirportEditorFilletEditTests
             Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
     }
 
-    // Every prompt is cancelled: the tests open the map by path.
+    // Every prompt is cancelled but the unwritten-sidecar question, answered with SidecarChoice: the tests open the map by path.
     private sealed class OakPrompts : IAirportEditorPrompts
     {
+        public UnsavedSidecarChoice SidecarChoice { get; set; } = UnsavedSidecarChoice.Discard;
+
         public Task<string?> PickExportFileAsync(string suggestedPath) => Task.FromResult<string?>(null);
 
         public Task<MapOverwriteChoice> AskOverwriteCommentsAsync(string fileName, MapCommentLines comments) =>
@@ -599,6 +880,6 @@ public class AirportEditorFilletEditTests
 
         public Task<string?> PickMapFolderAsync() => Task.FromResult<string?>(null);
 
-        public Task<UnsavedSidecarChoice> AskUnsavedSidecarAsync(string airportName, bool closing) => Task.FromResult(UnsavedSidecarChoice.Discard);
+        public Task<UnsavedSidecarChoice> AskUnsavedSidecarAsync(string airportName, bool closing) => Task.FromResult(SidecarChoice);
     }
 }

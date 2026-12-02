@@ -363,7 +363,7 @@ public sealed class AirportEditorGateAreaTests : IDisposable
             Assert.DoesNotContain("Solo", panel.Choices);
             Assert.Empty(Assert.Single(window.ViewModel.PendingAreaEdits).State.Stands);
 
-            Assert.True(window.ViewModel.WriteSidecarNow());
+            Assert.True(await window.ViewModel.WriteSidecarNowAsync());
             AirportSidecar written = Assert.Single(AirportSidecarLoader.LoadFiles([OakSidecar]).Airports);
             Assert.DoesNotContain(written.ParkingAreas, a => a.Area == "SOLO");
         }
@@ -892,7 +892,7 @@ public sealed class AirportEditorGateAreaTests : IDisposable
             panel.AreaName = "Gates 20s";
             panel.RenameCommand.Execute(null);
 
-            Assert.True(window.ViewModel.WriteSidecarNow());
+            Assert.True(await window.ViewModel.WriteSidecarNowAsync());
 
             AirportSidecar written = Assert.Single(AirportSidecarLoader.LoadFiles([OakSidecar]).Airports);
             Assert.Equal(["20", "21", "22"], Assert.Single(written.ParkingAreas, a => a.Area == "GATES20S").Stands);
@@ -947,7 +947,7 @@ public sealed class AirportEditorGateAreaTests : IDisposable
             Assert.False(closed);
             Assert.Single(prompts.SidecarQuestions);
 
-            Assert.True(window.ViewModel.WriteSidecarNow());
+            Assert.True(await window.ViewModel.WriteSidecarNowAsync());
             window.Close();
             MainWindowHost.Pump();
 
