@@ -215,7 +215,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
         Assert.Equal(ScenarioSaveOutcome.ChangedOnDisk, result.Outcome);
         Assert.Equal(ScenarioSaveFile.Sidecar, result.ChangedFile);
         Assert.Equal(SidecarPath, result.ChangedPath);
-        Assert.Equal($"{SidecarPath} changed on disk since it was opened; nothing was saved", result.Reason);
+        Assert.Equal($"Nothing was saved: the file changed on disk since it was opened ({SidecarPath}).", result.Reason);
         Assert.Equal(copyBefore, File.ReadAllBytes(store.GetWorkingCopyPath(Zoa, Id)));
         Assert.Equal(sidecarBefore, File.ReadAllBytes(SidecarPath));
         Assert.True(session.IsDirty);
@@ -513,7 +513,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
 
         Assert.Equal(ScenarioSaveOutcome.ChangedOnDisk, refused.Outcome);
         Assert.Equal(ScenarioSaveFile.WorkingCopy, refused.ChangedFile);
-        Assert.Equal($"{copyPath} changed on disk since it was opened; nothing was saved", refused.Reason);
+        Assert.Equal($"Nothing was saved: the file changed on disk since it was opened ({copyPath}).", refused.Reason);
         Assert.True(refused.Changes?.CopyChanged);
         Assert.Equal(ScenarioFileStamp.Of(outside), refused.Changes?.CopyStamp);
         Assert.False(refused.Changes?.SidecarChanged);
@@ -541,7 +541,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
 
         Assert.Equal(ScenarioSaveOutcome.ChangedOnDisk, refused.Outcome);
         Assert.Equal(ScenarioSaveFile.WorkingCopy, refused.ChangedFile);
-        Assert.Equal($"{copyPath} changed on disk since it was opened; the sidecar was saved, the scenario file was not", refused.Reason);
+        Assert.Equal($"The sidecar was saved, the scenario file was not: it changed on disk since it was opened ({copyPath}).", refused.Reason);
         Assert.True(refused.Changes?.CopyChanged);
         Assert.Equal(ScenarioFileStamp.Of(outside), refused.Changes?.CopyStamp);
         Assert.False(refused.Changes?.SidecarChanged);

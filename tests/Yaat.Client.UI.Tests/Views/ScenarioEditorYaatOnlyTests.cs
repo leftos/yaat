@@ -70,8 +70,9 @@ public class ScenarioEditorYaatOnlyTests
             }
 
             Control row = general.FindControl<ItemsControl>("ArrivalGeneratorList")!.ContainerFromIndex(0)!;
-            CheckBox enabled = row.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "GeneratorEnabledBox");
-            AssertBadge(enabled.GetVisualDescendants().OfType<ContentControl>().Single(c => c.Classes.Contains("yaat-only")));
+            WrapPanel kindLine = row.GetVisualDescendants().OfType<WrapPanel>().Single(w => w.Name == "KindLine");
+            Assert.Single(kindLine.GetVisualDescendants().OfType<CheckBox>(), c => c.Name == "GeneratorEnabledBox");
+            AssertBadge(kindLine.GetVisualDescendants().OfType<ContentControl>().Single(c => c.Classes.Contains("yaat-only")));
 
             window.Editor.Aircraft!.Selected = window.Editor.Aircraft.Rows[0];
             window.FindControl<TabItem>("AircraftTab")!.IsSelected = true;
@@ -134,7 +135,7 @@ public class ScenarioEditorYaatOnlyTests
             chip.Flyout!.Hide();
             general.FindControl<Expander>("GeneratorsSection")!.IsExpanded = false;
             MainWindowHost.Pump();
-            ClickLink(window, r => r.Setting == "VFR arrival generator");
+            await ClickLinkAsync(window, r => r.Setting == "VFR arrival generator");
 
             Assert.False(chip.Flyout!.IsOpen);
             Assert.True(window.FindControl<TabItem>("GeneralTab")!.IsSelected);
@@ -143,7 +144,7 @@ public class ScenarioEditorYaatOnlyTests
             Visual focused = Assert.IsAssignableFrom<Visual>(window.FocusManager!.GetFocusedElement());
             Assert.True(vfrRow.IsVisualAncestorOf(focused));
 
-            ClickLink(window, r => r.Setting == "Arrival generator Enabled");
+            await ClickLinkAsync(window, r => r.Setting == "Arrival generator Enabled");
 
             Control ifrRow = general.FindControl<ItemsControl>("ArrivalGeneratorList")!.ContainerFromIndex(0)!;
             CheckBox enabled = ifrRow.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "GeneratorEnabledBox");
@@ -151,14 +152,14 @@ public class ScenarioEditorYaatOnlyTests
 
             window.Editor.Aircraft!.Selected = window.Editor.Aircraft.Rows[1];
             MainWindowHost.Pump();
-            ClickLink(window, r => r.Setting == "Taxi time");
+            await ClickLinkAsync(window, r => r.Setting == "Taxi time");
 
             Assert.True(window.FindControl<TabItem>("AircraftTab")!.IsSelected);
             Assert.Equal("01KAAL1", window.Editor.Aircraft.Selected?.Id);
             ScenarioAircraftView aircraft = window.FindControl<ScenarioAircraftView>("AircraftView")!;
             Assert.Same(aircraft.FindControl<TextBox>("TaxiTimeBox"), window.FocusManager!.GetFocusedElement());
 
-            ClickLink(window, r => r.Setting == "RPO note");
+            await ClickLinkAsync(window, r => r.Setting == "RPO note");
 
             Assert.Same(aircraft.FindControl<TextBox>("RpoNoteBox"), window.FocusManager!.GetFocusedElement());
         }
@@ -182,22 +183,59 @@ public class ScenarioEditorYaatOnlyTests
         Assert.Equal(BadgeTip, ToolTip.GetTip(badge));
     }
 
-    // Opens the list and clicks the link of the first row that matches.
-    private static void ClickLink(ScenarioEditorWindow window, Func<ScenarioYaatOnlyRow, bool> match)
+    // Opens the list and clicks the link of the first row that matches, once the list has realized that row's link.
+    private static async Task ClickLinkAsync(ScenarioEditorWindow window, Func<ScenarioYaatOnlyRow, bool> match)
     {
         ItemsControl list = OpenChip(window);
+        Button chip = window.FindControl<Button>("YaatOnlyChip")!;
         int index = window.Editor.YaatOnly!.Rows.ToList().FindIndex(r => match(r));
         Assert.True(index >= 0, "No row matches.");
-        Button link = list.ContainerFromIndex(index)!.GetVisualDescendants().OfType<Button>().First(b => b.Name == "YaatOnlyLink");
+        Button link = await PumpUntilAsync(
+            () => list.ContainerFromIndex(index)?.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Name == "YaatOnlyLink"),
+            () =>
+            {
+                string flyout = $"flyout open {chip.Flyout!.IsOpen}";
+                string attached = $"list attached {list.IsAttachedToVisualTree()}";
+                string container = $"container {list.ContainerFromIndex(index) is not null}";
+                return $"the YAAT-only list to realize row {index}'s link ({flyout}, {attached}, " + $"items {list.ItemCount}, {container})";
+            }
+        );
         link.Command!.Execute(link.CommandParameter);
         MainWindowHost.Pump();
         MainWindowHost.Pump();
+    }
+
+    // Pumps the UI until the observation yields a value, sleeping between looks so other work runs. The deadline is a hang
+    // guard, minutes long, that a passing run never reaches: it fails as hung, never as slow.
+    private static async Task<T> PumpUntilAsync<T>(Func<T?> observe, Func<string> what)
+        where T : class
+    {
+        DateTime guard = DateTime.UtcNow + TimeSpan.FromMinutes(5);
+        while (true)
+        {
+            MainWindowHost.Pump();
+            if (observe() is { } seen)
+            {
+                return seen;
+            }
+
+            if (DateTime.UtcNow > guard)
+            {
+                throw new TimeoutException($"Hung waiting for {what()}.");
+            }
+
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
     }
 
     // A click on the chip, as the mouse makes it; the list in its flyout.
     private static ItemsControl OpenChip(ScenarioEditorWindow window)
     {
         Button chip = window.FindControl<Button>("YaatOnlyChip")!;
+
+        // The pointer rests on the chip between clicks, so its hover tooltip opens once its wall-time delay passes (on a slow
+        // run, between any two steps), and a click made while it is open does not open the flyout. Close it first.
+        ToolTip.SetIsOpen(chip, false);
         Point at = chip.TranslatePoint(new Point(chip.Bounds.Width / 2, chip.Bounds.Height / 2), window)!.Value;
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
@@ -235,19 +273,19 @@ public class ScenarioEditorYaatOnlyTests
         );
         window.Show();
         MainWindowHost.Pump();
-        await window.BrowserReady.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.BrowserReady, "the Scenario Editor's browser load");
         ScenarioBrowserViewModel browser = window.Browser;
         browser.SelectedTab = ScenarioBrowserTab.Local;
         browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == CopyId);
         await browser.OpenCommand.ExecuteAsync(null);
-        await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
-        await window.Editor.General!.PickersLoaded.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
+        await HangGuard.AwaitOrHangAsync(window.Editor.General!.PickersLoaded, "the pickers load");
         MainWindowHost.Pump();
         Task run;
         do
         {
             run = window.Editor.Validation!.Recomputed;
-            await run.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(run, "the scenario's validation pass");
             MainWindowHost.Pump();
         } while (!ReferenceEquals(run, window.Editor.Validation!.Recomputed));
 

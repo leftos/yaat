@@ -365,18 +365,18 @@
             <TextBlock x:Name="ActiveRunwaysLabel" Classes="lbl" Text="Active runways" />
             <ContentControl Classes="yaat-only" Margin="6,0,0,0" />
           </WrapPanel>
-          <ItemsControl
-            x:Name="ActiveRunwaysList"
+          <!-- A box for the primary airport and each airport with runways set or an ARWY trigger; the rest under "Other airports". -->
+          <StackPanel
+            x:Name="ActiveRunwaysPanel"
             Grid.Row="6"
             Grid.Column="1"
             Grid.ColumnSpan="3"
-            ItemsSource="{Binding ActiveRunwayRows}"
             IsEnabled="{Binding IsSidecarEditable}"
             ToolTip.Tip="{Binding SidecarOffNote}"
             ToolTip.ShowOnDisabled="True"
           >
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:ScenarioActiveRunwaysRowViewModel">
+            <StackPanel.Resources>
+              <DataTemplate x:Key="ActiveRunwaysRowTemplate" x:DataType="vm:ScenarioActiveRunwaysRowViewModel">
                 <Grid ColumnDefinitions="56,*" Margin="0,0,0,4">
                   <TextBlock Classes="lbl" Text="{Binding Airport}" />
                   <StackPanel Grid.Column="1">
@@ -385,6 +385,7 @@
                       Text="{Binding Text}"
                       PlaceholderText="{Binding Watermark}"
                       Tag="{Binding CommitCommand}"
+                      AutomationProperties.Name="{Binding AccessibleName}"
                       Classes.error="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"
                     />
                     <TextBlock
@@ -396,8 +397,20 @@
                   </StackPanel>
                 </Grid>
               </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+            </StackPanel.Resources>
+            <ItemsControl
+              x:Name="ActiveRunwaysList"
+              ItemsSource="{Binding MainActiveRunwayRows}"
+              ItemTemplate="{StaticResource ActiveRunwaysRowTemplate}"
+            />
+            <Expander x:Name="OtherAirportsSection" Header="{Binding OtherAirportsHeader}" IsVisible="{Binding HasOtherAirports}" Margin="0,0,0,4">
+              <ItemsControl
+                x:Name="OtherActiveRunwaysList"
+                ItemsSource="{Binding OtherActiveRunwayRows}"
+                ItemTemplate="{StaticResource ActiveRunwaysRowTemplate}"
+              />
+            </Expander>
+          </StackPanel>
           <TextBlock
             Grid.Row="7"
             Grid.ColumnSpan="4"
@@ -629,17 +642,16 @@
                         DisplayMemberBinding="{Binding Label}"
                         SelectedItem="{Binding AutoTrackPositionSelection}"
                       />
-                      <CheckBox
-                        x:Name="GeneratorEnabledBox"
-                        IsThreeState="True"
-                        IsChecked="{Binding Enabled}"
-                        ToolTip.Tip="Unset follows the start and stop times; checked is always on, unchecked always off."
-                      >
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                          <TextBlock Text="Enabled" FontSize="12" VerticalAlignment="Center" />
-                          <ContentControl Classes="yaat-only" />
-                        </StackPanel>
-                      </CheckBox>
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <CheckBox
+                          x:Name="GeneratorEnabledBox"
+                          Content="Enabled"
+                          FontSize="12"
+                          IsChecked="{Binding IsOn}"
+                          ToolTip.Tip="{Binding EnabledToolTip}"
+                        />
+                        <ContentControl Classes="yaat-only" />
+                      </StackPanel>
                     </WrapPanel>
                     <StackPanel Classes="errors">
                       <TextBlock
@@ -802,13 +814,7 @@
                         DisplayMemberBinding="{Binding Label}"
                         SelectedItem="{Binding AutoTrackPositionSelection}"
                       />
-                      <CheckBox
-                        IsThreeState="True"
-                        Content="Enabled"
-                        FontSize="12"
-                        IsChecked="{Binding Enabled}"
-                        ToolTip.Tip="Unset follows the start and stop times; checked is always on, unchecked always off."
-                      />
+                      <CheckBox Content="Enabled" FontSize="12" IsChecked="{Binding IsOn}" ToolTip.Tip="{Binding EnabledToolTip}" />
                     </WrapPanel>
                     <StackPanel Classes="errors">
                       <TextBlock
@@ -1004,13 +1010,7 @@
                         Tag="{Binding CommitExitDistanceCommand}"
                         Classes.error="{Binding ExitDistanceError, Converter={x:Static ObjectConverters.IsNotNull}}"
                       />
-                      <CheckBox
-                        IsThreeState="True"
-                        Content="Enabled"
-                        FontSize="12"
-                        IsChecked="{Binding Enabled}"
-                        ToolTip.Tip="Unset follows the start and stop times; checked is always on, unchecked always off."
-                      />
+                      <CheckBox Content="Enabled" FontSize="12" IsChecked="{Binding IsOn}" ToolTip.Tip="{Binding EnabledToolTip}" />
                     </WrapPanel>
                     <StackPanel Classes="errors">
                       <TextBlock

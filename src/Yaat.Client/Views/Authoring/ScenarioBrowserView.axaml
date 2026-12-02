@@ -87,7 +87,7 @@
         <MenuItem x:Name="ImportMenuItem" Header="Import…" Command="{Binding ImportCommand}" />
         <MenuItem x:Name="SaveCopyMenuItem" Header="Save a copy…" Command="{Binding SaveCopyCommand}" />
         <MenuItem x:Name="ExportJsonMenuItem" Header="Export JSON…" Command="{Binding ExportJsonCommand}" />
-        <MenuItem x:Name="ExportCleanJsonMenuItem" Header="Export clean JSON…" Command="{Binding ExportCleanJsonCommand}" />
+        <MenuItem x:Name="ExportCleanJsonMenuItem" Header="Export ATCTrainer-compatible JSON…" Command="{Binding ExportCleanJsonCommand}" />
         <MenuItem x:Name="ExportAllUnexportedMenuItem" Header="Export all unexported…" Command="{Binding ExportAllUnexportedCommand}" />
         <MenuItem x:Name="TestInRoomMenuItem" Header="Test in Room" Command="{Binding TestInRoomCommand}" />
         <Separator />

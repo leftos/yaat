@@ -1550,7 +1550,7 @@ A merge with no base version, where every difference is chosen.
 A locally edited scenario (`scenarios/{ARTCC}/local/{id}.json` with an `{id}.meta.json` sidecar (the store's per-copy record, not the scenario sidecar) and, for a server-origin copy, an `{id}.base` file holding the server text it started from), kept apart from the server mirror and never deleted or overwritten by a download.
 
 **YAAT-only kind**:
-A kind of scenario part the vNAS format has no place for, which YAAT keeps in the scenario sidecar and folds into the scenario JSON at a fresh load and when the Scenario Editor opens a copy (`ScenarioSidecarMerge.Merge`): `vfrArrivalGenerators`, `overflightGenerators`, `liveSession`, `aircraftGeneratorsEnabled` and an aircraft's `yaatTaxiSeconds` and `yaatRpoNote`. A clean export drops them.
+A kind of scenario part the vNAS format has no place for, which YAAT keeps in the scenario sidecar and folds into the scenario JSON at a fresh load and when the Scenario Editor opens a copy (`ScenarioSidecarMerge.Merge`): `vfrArrivalGenerators`, `overflightGenerators`, `liveSession`, `aircraftGeneratorsEnabled` and an aircraft's `yaatTaxiSeconds` and `yaatRpoNote`. An ATCTrainer-compatible export drops them.
 
 ## Flight strips
 

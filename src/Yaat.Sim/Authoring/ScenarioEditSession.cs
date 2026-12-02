@@ -784,8 +784,8 @@ public sealed record ScenarioSaveResult(ScenarioSaveOutcome Outcome, string? Rea
         new(
             ScenarioSaveOutcome.ChangedOnDisk,
             sidecarWritten
-                ? $"{path} changed on disk since it was opened; the sidecar was saved, the scenario file was not"
-                : $"{path} changed on disk since it was opened; nothing was saved"
+                ? $"The sidecar was saved, the scenario file was not: it changed on disk since it was opened ({path})."
+                : $"Nothing was saved: the file changed on disk since it was opened ({path})."
         )
         {
             ChangedFile = file,

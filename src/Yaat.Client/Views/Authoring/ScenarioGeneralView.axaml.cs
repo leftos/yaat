@@ -99,12 +99,33 @@ public partial class ScenarioGeneralView : UserControl
         Dispatcher.UIThread.Post(() => FocusNow(find), DispatcherPriority.Loaded);
     }
 
-    // An airport's active-runways box; null when it has none.
+    // An airport's active-runways box, opening "Other airports" when the box sits there; null when it has none.
     private TextBox? ActiveRunwaysBoxOf(string? airport)
     {
-        int index = (DataContext is ScenarioGeneralViewModel general) ? general.ActiveRunwayRows.ToList().FindIndex(r => r.Airport == airport) : -1;
-        return (index < 0) ? null : ActiveRunwaysList.ContainerFromIndex(index)?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
+        if (DataContext is not ScenarioGeneralViewModel general)
+        {
+            return null;
+        }
+
+        int index = general.MainActiveRunwayRows.ToList().FindIndex(r => r.Airport == airport);
+        if (index >= 0)
+        {
+            return BoxIn(ActiveRunwaysList, index);
+        }
+
+        index = general.OtherActiveRunwayRows.ToList().FindIndex(r => r.Airport == airport);
+        if (index < 0)
+        {
+            return null;
+        }
+
+        OtherAirportsSection.IsExpanded = true;
+        OtherActiveRunwaysList.UpdateLayout();
+        return BoxIn(OtherActiveRunwaysList, index);
     }
+
+    private static TextBox? BoxIn(ItemsControl list, int index) =>
+        list.ContainerFromIndex(index)?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
 
     // An arrival generator row's Enabled box; null when the row is not there.
     private CheckBox? EnabledBoxOf(int index) =>

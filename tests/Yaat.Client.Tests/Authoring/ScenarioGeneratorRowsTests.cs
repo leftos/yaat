@@ -258,6 +258,46 @@ public sealed class ScenarioGeneratorRowsTests : IDisposable
     }
 
     [Fact]
+    public async Task IsOn_UnsetReadsOn_UntickWritesFalse_TickRemovesTheEntry_OneUndoStepEach()
+    {
+        (ScenarioEditSession session, ScenarioGeneralViewModel general) = await Open();
+        general.AddArrivalGeneratorCommand.Execute(null);
+        ScenarioArrivalGeneratorRowViewModel row = general.ArrivalGenerators[0];
+        Assert.Null(row.Enabled);
+        Assert.True(row.IsOn);
+
+        row.IsOn = false;
+        Assert.False(session.Document.Scenario.AircraftGenerators[0].Enabled);
+        Assert.False(row.IsOn);
+        row.IsOn = true;
+        Assert.Null(session.Document.Scenario.AircraftGenerators[0].Enabled);
+        Assert.True(row.IsOn);
+
+        Assert.True(session.Undo());
+        Assert.False(session.Document.Scenario.AircraftGenerators[0].Enabled);
+        Assert.False(general.ArrivalGenerators[0].IsOn);
+        Assert.True(session.Undo());
+        Assert.Null(session.Document.Scenario.AircraftGenerators[0].Enabled);
+        Assert.True(general.ArrivalGenerators[0].IsOn);
+    }
+
+    [Fact]
+    public async Task IsOn_AnExplicitTrueReadsOn_AndUntickThenTickRemovesIt()
+    {
+        string generator = "{\"id\": \"G1\", \"enabled\": true}";
+        (ScenarioEditSession session, ScenarioGeneralViewModel general) = await Open(root =>
+            root["aircraftGenerators"] = new JsonArray(JsonNode.Parse(generator))
+        );
+        ScenarioArrivalGeneratorRowViewModel row = general.ArrivalGenerators[0];
+        Assert.True(row.IsOn);
+
+        row.IsOn = false;
+        Assert.False(session.Document.Scenario.AircraftGenerators[0].Enabled);
+        row.IsOn = true;
+        Assert.Null(session.Document.Scenario.AircraftGenerators[0].Enabled);
+    }
+
+    [Fact]
     public async Task Enabled_ADocumentsFalse_IsShownAsFalse_AndSetToNullIsWrittenAsNull()
     {
         string generator = "{\"id\": \"G1\", \"enabled\": false}";

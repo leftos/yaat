@@ -75,7 +75,7 @@ Each `ScenarioAircraft` carries `AircraftId` (the callsign), `AircraftType` (the
 
 Every model class in `ScenarioModels.cs` carries a `[JsonExtensionData]` `ExtensionData` dictionary, so any deserializer, the loader included, keeps the fields YAAT does not model. `ScenarioLoader`'s logic ignores them, but a loaded generator config's extras also ride in snapshot `ConfigJson` and the hub's generator configs. `Authoring/ScenarioDocument.cs` is the reader/writer that round-trips a scenario JSON-equal, writing a member the source left out only once code gives it a non-default value (see § File map, `Authoring/`).
 
-Two aircraft fields are **YAAT-only** and live in the aircraft's `ExtensionData`, so the file stays valid for vNAS: `yaatTaxiSeconds` (taxi time, whole seconds) and `yaatRpoNote` (the RPO note, a string), written by the Scenario Editor's Aircraft detail panel (`WorkingCopyExporter.AircraftTaxiSecondsKey`, `AircraftRpoNoteKey`). `ScenarioLoader` does not read them. The full export keeps them; the clean export drops them and names each in its YAAT-only-parts warning.
+Two aircraft fields are **YAAT-only** and live in the aircraft's `ExtensionData`, so the file stays valid for vNAS: `yaatTaxiSeconds` (taxi time, whole seconds) and `yaatRpoNote` (the RPO note, a string), written by the Scenario Editor's Aircraft detail panel (`WorkingCopyExporter.AircraftTaxiSecondsKey`, `AircraftRpoNoteKey`). `ScenarioLoader` does not read them. The full export keeps them; the ATCTrainer-compatible export drops them and names each in its YAAT-only-parts warning.
 
 Real example JSONs live in `docs/atctrainer-scenario-examples/`. Parse coverage is asserted by `VnasScenarioParseTests`
 (see [scenario-validation.md](scenario-validation.md)).

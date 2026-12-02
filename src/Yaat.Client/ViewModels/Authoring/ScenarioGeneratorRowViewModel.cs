@@ -20,6 +20,12 @@ namespace Yaat.Client.ViewModels.Authoring;
 public abstract partial class ScenarioGeneratorRowViewModel<T> : ObservableObject
     where T : class, IGeneratorConfig
 {
+    /// <summary>The Enabled box's tooltip for a generator unset or set off.</summary>
+    public const string EnabledTip = "Checked runs the generator between its start and stop times; unchecked turns it off.";
+
+    /// <summary>The Enabled box's tooltip for a generator set on, which ignores its start and stop times.</summary>
+    public const string EnabledAlwaysOnTip = "On from the start, ignoring its start and stop times (an older setting). Untick to turn it off.";
+
     private static readonly ILogger Log = AppLog.CreateLogger<ScenarioGeneratorRowViewModel<T>>();
 
     private readonly ScenarioEditSession _session;
@@ -48,6 +54,8 @@ public abstract partial class ScenarioGeneratorRowViewModel<T> : ObservableObjec
     private bool _randomizeInterval;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOn))]
+    [NotifyPropertyChangedFor(nameof(EnabledToolTip))]
     private bool? _enabled;
 
     /// <summary>The generator's live-validation findings (its ranges, its direct-to), shown under the row; null for none.</summary>
@@ -79,6 +87,25 @@ public abstract partial class ScenarioGeneratorRowViewModel<T> : ObservableObjec
 
     /// <summary>Gets whether the document still holds this row's item at its index; a stale row writes nothing.</summary>
     public bool IsCurrent => ScenarioListRow.IsCurrent(_list(_session.Document.Scenario), Index, Item);
+
+    /// <summary>
+    /// Gets or sets the two-state Enabled box: on unless the generator is set off. Unticking writes false; ticking removes
+    /// the setting, so the generator follows its start and max times again. Ticking a box already on writes nothing.
+    /// </summary>
+    public bool IsOn
+    {
+        get => Enabled != false;
+        set
+        {
+            if (value != IsOn)
+            {
+                Enabled = value ? null : false;
+            }
+        }
+    }
+
+    /// <summary>Gets the Enabled box's tooltip: what checked and unchecked do, or for an explicit true what it does instead.</summary>
+    public string EnabledToolTip => (Enabled == true) ? EnabledAlwaysOnTip : EnabledTip;
 
     /// <summary>Gets whether this kind is a YAAT extension the vNAS scenario format does not have.</summary>
     public abstract bool IsYaatOnly { get; }

@@ -218,7 +218,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
 
         await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
 
-        Assert.Equal($"{path} changed on disk since it was opened; nothing was saved", editor.SaveMessage);
+        Assert.Equal($"Nothing was saved: the file changed on disk since it was opened ({path}).", editor.SaveMessage);
         Assert.True(editor.IsDirty);
         Assert.Equal("Changed elsewhere", CopyJson("L1")["name"]!.GetValue<string>());
     }
@@ -283,7 +283,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
         Assert.Equal([ChangedOnDiskFiles.ScenarioFile], _fx.Prompts.ChangedAsks);
         Assert.Equal("Changed elsewhere", CopyJson("L1")["name"]!.GetValue<string>());
         Assert.True(editor.IsDirty);
-        Assert.Equal($"{path} changed on disk since it was opened; nothing was saved", editor.SaveMessage);
+        Assert.Equal($"Nothing was saved: the file changed on disk since it was opened ({path}).", editor.SaveMessage);
     }
 
     [Fact]
@@ -697,6 +697,87 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
     private static string Parked(string id, string airport) =>
         $"{{\"id\": \"{id}\", \"aircraftId\": \"N{id}\", \"aircraftType\": \"C172\", \"airportId\": \"{airport}\", "
         + "\"startingConditions\": {\"type\": \"Parking\"}, \"presetCommands\": []}";
+
+    [Fact]
+    public async Task ActiveRunways_PrimaryStoredAndArwyAirportsGetABox_TheRestGoUnderOtherAirports()
+    {
+        string aircraft = string.Join(", ", Parked("A1", "SFO"), Parked("A2", "SJC"), Parked("A3", "HWD"), Parked("A4", "LVK"));
+        ScenarioEditorViewModel editor = await OpenWithSidecar(
+            OakPrimary + ", \"aircraft\": [" + aircraft + "], \"initializationTriggers\": [{\"command\": \"ARWY HWD 28L\", \"timeOffset\": 0}]",
+            """{"activeRunways": {"SJC": ["30L"]}}"""
+        );
+        ScenarioGeneralViewModel general = editor.General!;
+
+        Assert.Equal(["OAK", "SJC", "HWD"], general.MainActiveRunwayRows.Select(r => r.Airport));
+        Assert.Equal(["SFO", "LVK"], general.OtherActiveRunwayRows.Select(r => r.Airport));
+        Assert.True(general.HasOtherAirports);
+        Assert.Equal("Other airports (2)", general.OtherAirportsHeader);
+        Assert.Equal("SFO active runways", general.OtherActiveRunwayRows[0].AccessibleName);
+
+        ScenarioActiveRunwaysRowViewModel sfo = general.OtherActiveRunwayRows[0];
+        sfo.Text = "28R";
+        sfo.CommitCommand.Execute(null);
+
+        Assert.Equal(["OAK", "SJC", "HWD"], general.MainActiveRunwayRows.Select(r => r.Airport));
+        Assert.Same(sfo, general.OtherActiveRunwayRows[0]);
+        Assert.Equal("Other airports (2)", general.OtherAirportsHeader);
+
+        general.Reload();
+
+        Assert.Equal(["OAK", "SFO", "SJC", "HWD"], general.MainActiveRunwayRows.Select(r => r.Airport));
+        Assert.Equal("28R", general.MainActiveRunwayRows[1].Text);
+        Assert.Equal("Other airports (1)", general.OtherAirportsHeader);
+    }
+
+    [Fact]
+    public async Task ActiveRunways_ANewPrimaryOrArwyAirport_MovesOutOfOtherAirports()
+    {
+        string aircraft = string.Join(", ", Parked("A1", "SFO"), Parked("A2", "SJC"), Parked("A3", "HWD"));
+        ScenarioEditorViewModel editor = await OpenWithSidecar(OakPrimary + ", \"aircraft\": [" + aircraft + "]", null);
+        ScenarioGeneralViewModel general = editor.General!;
+        Assert.Equal(["SFO", "SJC", "HWD"], general.OtherActiveRunwayRows.Select(r => r.Airport));
+
+        editor.Session!.Edit(
+            "Add trigger",
+            s => s.InitializationTriggers.Add(new Yaat.Sim.Scenarios.InitializationTrigger { Command = "ARWY SFO 28R", TimeOffset = 0 })
+        );
+        general.RefreshActiveRunways();
+
+        Assert.Equal(["OAK", "SFO"], general.MainActiveRunwayRows.Select(r => r.Airport));
+        Assert.Equal(["SJC", "HWD"], general.OtherActiveRunwayRows.Select(r => r.Airport));
+
+        general.PrimaryAirportId = "HWD";
+        general.CommitPrimaryAirportCommand.Execute(null);
+
+        Assert.Contains(general.MainActiveRunwayRows, r => r.Airport == "HWD");
+        Assert.Equal(["SJC"], general.OtherActiveRunwayRows.Select(r => r.Airport));
+    }
+
+    [Fact]
+    public async Task ActiveRunways_AnAirportNamedOnlyByAnArwyTrigger_GetsItsOwnBox()
+    {
+        ScenarioEditorViewModel editor = await OpenWithSidecar(
+            OakPrimary + ", \"initializationTriggers\": [{\"command\": \"ARWY SJC 30L\", \"timeOffset\": 0}]",
+            null
+        );
+        ScenarioGeneralViewModel general = editor.General!;
+
+        Assert.Equal(["OAK", "SJC"], general.MainActiveRunwayRows.Select(r => r.Airport));
+        Assert.Equal("From ARWY trigger: 30L", general.MainActiveRunwayRows[1].Watermark);
+        Assert.False(general.HasOtherAirports);
+    }
+
+    [Fact]
+    public async Task ActiveRunways_PrimaryOnly_OneBoxAndNoOtherAirports()
+    {
+        ScenarioEditorViewModel editor = await OpenWithSidecar(OakPrimary, null);
+        ScenarioGeneralViewModel general = editor.General!;
+
+        Assert.Equal("OAK", Assert.Single(general.MainActiveRunwayRows).Airport);
+        Assert.Empty(general.OtherActiveRunwayRows);
+        Assert.False(general.HasOtherAirports);
+        Assert.Equal("OAK active runways", general.MainActiveRunwayRows[0].AccessibleName);
+    }
 
     [Fact]
     public async Task ActiveRunways_AnAircraftTabEdit_RebuildsTheAirports_KeepingTypedText()

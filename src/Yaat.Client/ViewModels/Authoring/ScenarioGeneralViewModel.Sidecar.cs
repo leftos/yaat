@@ -34,6 +34,8 @@ public sealed partial class ScenarioGeneralViewModel
     ];
 
     private readonly ObservableCollection<ScenarioActiveRunwaysRowViewModel> _activeRunwayRows = [];
+    private readonly ObservableCollection<ScenarioActiveRunwaysRowViewModel> _mainActiveRunwayRows = [];
+    private readonly ObservableCollection<ScenarioActiveRunwaysRowViewModel> _otherActiveRunwayRows = [];
     private readonly IReadOnlyList<ScenarioPickOption> _lowestPositionOptions = LowestPositionPickOptions;
     private readonly Func<NavigationDatabase?> _navData;
     private bool _liveSession;
@@ -41,6 +43,21 @@ public sealed partial class ScenarioGeneralViewModel
 
     /// <summary>Gets one active-runways box per scenario airport: the manifest's airports (primary first), then the sidecar's others.</summary>
     public IReadOnlyList<ScenarioActiveRunwaysRowViewModel> ActiveRunwayRows => _activeRunwayRows;
+
+    /// <summary>
+    /// Gets the boxes shown open, in <see cref="ActiveRunwayRows"/> order: the primary airport and each airport with runways
+    /// set or a start-time ARWY trigger.
+    /// </summary>
+    public IReadOnlyList<ScenarioActiveRunwaysRowViewModel> MainActiveRunwayRows => _mainActiveRunwayRows;
+
+    /// <summary>Gets the other airports' boxes, under the collapsed "Other airports" group, in <see cref="ActiveRunwayRows"/> order.</summary>
+    public IReadOnlyList<ScenarioActiveRunwaysRowViewModel> OtherActiveRunwayRows => _otherActiveRunwayRows;
+
+    /// <summary>Gets a value indicating whether any airport's box sits under "Other airports".</summary>
+    public bool HasOtherAirports => _otherActiveRunwayRows.Count > 0;
+
+    /// <summary>Gets the "Other airports" group's header, with the number of boxes in it.</summary>
+    public string OtherAirportsHeader => $"Other airports ({_otherActiveRunwayRows.Count})";
 
     /// <summary>Gets the refresh of the active-runways boxes once the startup navdata load ends. Tests await it.</summary>
     public Task NavDataRefreshed { get; }
@@ -185,7 +202,7 @@ public sealed partial class ScenarioGeneralViewModel
             (navDb is null) ? new Dictionary<string, List<string>?>() : ScenarioArwyTriggers.Read(scenario, navDb).ActiveRunways;
         List<ScenarioActiveRunwaysRowViewModel> rows =
         [
-            .. ScenarioAirports(scenario, navDb, runways)
+            .. ScenarioAirports(scenario, navDb, runways, arwy)
                 .Select(airport =>
                     _activeRunwayRows.FirstOrDefault(r => r.Airport == airport) ?? new ScenarioActiveRunwaysRowViewModel(airport, CommitActiveRunways)
                 ),
@@ -195,13 +212,47 @@ public sealed partial class ScenarioGeneralViewModel
             ShowRow(row, runways, arwy, resetText: !keepTyped || !_activeRunwayRows.Contains(row));
         }
 
-        if (!rows.SequenceEqual(_activeRunwayRows))
+        ReplaceRows(_activeRunwayRows, rows);
+        RegroupActiveRunwayRows(rows, scenario, runways, arwy, keepTyped);
+    }
+
+    // Splits the boxes between the open list (the primary, runways set, an ARWY trigger) and "Other airports". The primary
+    // and an ARWY trigger's airports are always open. When keepTyped (a commit), an open box stays open and a box under
+    // "Other airports" stays there though runways were set for it, so focus and place survive the commit, until the next
+    // reload or undo.
+    private void RegroupActiveRunwayRows(
+        List<ScenarioActiveRunwaysRowViewModel> rows,
+        Scenario scenario,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> runways,
+        IReadOnlyDictionary<string, List<string>?> arwy,
+        bool keepTyped
+    )
+    {
+        string primary = string.IsNullOrWhiteSpace(scenario.PrimaryAirportId) ? "" : NavigationDatabase.NormalizeAirport(scenario.PrimaryAirportId);
+        bool Always(string airport) => (airport == primary) || arwy.ContainsKey(airport);
+        bool Stored(ScenarioActiveRunwaysRowViewModel row) =>
+            keepTyped
+                ? _mainActiveRunwayRows.Contains(row) || (!_otherActiveRunwayRows.Contains(row) && runways.ContainsKey(row.Airport))
+                : runways.ContainsKey(row.Airport);
+        bool Open(ScenarioActiveRunwaysRowViewModel row) => Always(row.Airport) || Stored(row);
+        List<ScenarioActiveRunwaysRowViewModel> open = [.. rows.Where(Open)];
+        ReplaceRows(_mainActiveRunwayRows, open);
+        ReplaceRows(_otherActiveRunwayRows, [.. rows.Except(open)]);
+        OnPropertyChanged(nameof(HasOtherAirports));
+        OnPropertyChanged(nameof(OtherAirportsHeader));
+    }
+
+    private static void ReplaceRows(ObservableCollection<ScenarioActiveRunwaysRowViewModel> target, List<ScenarioActiveRunwaysRowViewModel> rows)
+    {
+        if (rows.SequenceEqual(target))
         {
-            _activeRunwayRows.Clear();
-            foreach (ScenarioActiveRunwaysRowViewModel row in rows)
-            {
-                _activeRunwayRows.Add(row);
-            }
+            return;
+        }
+
+        target.Clear();
+        foreach (ScenarioActiveRunwaysRowViewModel row in rows)
+        {
+            target.Add(row);
         }
     }
 
@@ -224,14 +275,19 @@ public sealed partial class ScenarioGeneralViewModel
     }
 
     // The scenario's airports as its resource manifest lists them (the primary first; the primary alone without navdata),
-    // then each airport only the settings list, once each by its normalized id.
-    private List<string> ScenarioAirports(Scenario scenario, NavigationDatabase? navDb, IReadOnlyDictionary<string, IReadOnlyList<string>> runways)
+    // then each airport only the settings or a start-time ARWY trigger list, once each by its normalized id.
+    private List<string> ScenarioAirports(
+        Scenario scenario,
+        NavigationDatabase? navDb,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> runways,
+        IReadOnlyDictionary<string, List<string>?> arwy
+    )
     {
         IEnumerable<string> listed =
             (navDb is not null) ? ScenarioResourceManifest.FromJson(_session.Document.Write()).AirportIds
             : string.IsNullOrWhiteSpace(scenario.PrimaryAirportId) ? []
             : [scenario.PrimaryAirportId];
-        return [.. listed.Select(NavigationDatabase.NormalizeAirport).Concat(runways.Keys).Distinct(StringComparer.Ordinal)];
+        return [.. listed.Select(NavigationDatabase.NormalizeAirport).Concat(runways.Keys).Concat(arwy.Keys).Distinct(StringComparer.Ordinal)];
     }
 }
 
@@ -255,6 +311,9 @@ public sealed partial class ScenarioActiveRunwaysRowViewModel(string airport, Ac
 
     /// <summary>Gets the airport, the box's label.</summary>
     public string Airport { get; } = airport;
+
+    /// <summary>Gets the box's accessible name: "{airport} active runways".</summary>
+    public string AccessibleName => $"{Airport} active runways";
 
     [RelayCommand]
     private void Commit() => commit(this);

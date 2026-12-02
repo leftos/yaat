@@ -346,7 +346,7 @@ public class ScenarioEditorWindowTests
                 ("ImportMenuBarItem", "Import…", vm.ImportCommand),
                 ("SaveCopyMenuBarItem", "Save a copy…", vm.SaveCopyCommand),
                 ("ExportJsonMenuBarItem", "Export JSON…", vm.ExportJsonCommand),
-                ("ExportCleanJsonMenuBarItem", "Export clean JSON…", vm.ExportCleanJsonCommand),
+                ("ExportCleanJsonMenuBarItem", "Export ATCTrainer-compatible JSON…", vm.ExportCleanJsonCommand),
                 ("ExportAllUnexportedMenuBarItem", "Export all unexported…", vm.ExportAllUnexportedCommand),
             ];
 
