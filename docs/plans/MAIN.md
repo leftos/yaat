@@ -4,7 +4,9 @@
 
 ## Do first
 
+- [/] YAAT-3325 Flaky: ScenarioEditorYaatOnlyTests.ChipFlyout_ListsPartsAndGoesToEach finds no flyout list under load · release vNext — Urgent · YAATEdit in YAAT
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
+- [ ] YAAT-3326 Flaky: ScopeToolbarTests.ATrayBlockNarrowerThanTheFirst_LeavesTheTrayBackgroundBesideIt hit-tests before the tray settles · release vNext — Urgent · Test infrastructure and CI
 
 ## YAATEdit in YAAT
 
@@ -70,26 +72,22 @@
   - [ ] YAAT-3233 Make a joined Scenario Editor save write newer edits made during the first save
   - [ ] YAAT-3234 Show Saving… while a Scenario Editor save waits out another copy's save
   - [ ] YAAT-3275 Rewrite airport-editor-detail.md for the in-client Airport Editor (it still describes the standalone Yaat.AirportEditor app)
-  - [ ] YAAT-3296 Airport Editor: Fillet mode offers Force on a corner it cannot build, and Write sidecar then writes the rejected override · release vNext
-  - [ ] YAAT-3297 Scenario Editor: Test in Room stays disabled after joining a room until the list selection changes · release vNext
   - [ ] YAAT-3299 YAATEdit drive-pass polish: the visual and usability findings of YAAT-3295 · release vNext
-    - [ ] YAAT-3300 Scenario Editor: the status line does not report Import, merge Apply or Delete · release vNext
-    - [ ] YAAT-3304 Scenario Editor: a generator Enabled box with no sidecar entry draws indeterminate, and one click turns the generator off · release vNext
-    - [ ] YAAT-3303 Scenario Editor: the generator "YAAT-only" badge beside Enabled is clipped at the right edge · release vNext
-    - [ ] YAAT-3302 Scenario Editor: a long status message pushes the YAAT-only chip and the Checks badge off the window and is cut off itself · release vNext
-    - [ ] YAAT-3301 Scenario Editor: Duplicate and Import New id select the new row while the editor keeps the old copy, and the copies share one name · release vNext
-    - [ ] YAAT-3305 Scenario Editor: Test in Room's save question says "before exporting it?" · release vNext
-    - [ ] YAAT-3309 Airport Editor: movement-area marks are not on the undo stack · release vNext
-    - [ ] YAAT-3308 Scenario Editor: Active runways lists one unlabeled box per airport named anywhere in the scenario · release vNext
-    - [ ] YAAT-3307 Merge window: shows raw ids and JSON where the editor shows names · release vNext
-    - [ ] YAAT-3306 Scenario Editor: Compare of an imported zip ignores the zip's sidecar, and the id question returns after Apply · release vNext
+    - [/] YAAT-3300 Scenario Editor: the status line does not report Import, merge Apply or Delete · release vNext
+    - [/] YAAT-3304 Scenario Editor: a generator Enabled box with no sidecar entry draws indeterminate, and one click turns the generator off · release vNext
+    - [/] YAAT-3303 Scenario Editor: the generator "YAAT-only" badge beside Enabled is clipped at the right edge · release vNext
+    - [/] YAAT-3302 Scenario Editor: a long status message pushes the YAAT-only chip and the Checks badge off the window and is cut off itself · release vNext
+    - [/] YAAT-3308 Scenario Editor: Active runways lists one unlabeled box per airport named anywhere in the scenario · release vNext
+    - [/] YAAT-3307 Merge window: shows raw ids and JSON where the editor shows names · release vNext
+    - [/] YAAT-3306 Scenario Editor: Compare of an imported zip ignores the zip's sidecar, and the id question returns after Apply · release vNext
     - [ ] YAAT-3310 Airport Editor: the export question says "before closing?" when opening another map · release vNext
     - [ ] YAAT-3314 Airport Editor: an empty window gives no hint and keeps the draw modes live · release vNext
-    - [ ] YAAT-3313 Scenario Editor: the notices popup heads an import failure "from the last refresh" and keeps it after later imports · release vNext
     - [ ] YAAT-3312 Airport Editor: Write sidecar's no-checkout message names the wrong Settings place · release vNext
     - [ ] YAAT-3311 Airport Editor: an issue row names a graph node number, not the feature · release vNext
-  - [ ] YAAT-3317 Confirm end to end that Test in Room applies the working copy's sidecar (active runways, student lowest position) · release vNext
-  - [ ] YAAT-3318 Scenario Editor: say ATCTrainer-compatible instead of clean in every user-facing export string · release vNext
+    - [ ] YAAT-3324 Scenario Editor: corrupt-working-copy and other store messages put the path before the verdict · release vNext
+    - [ ] YAAT-3329 Scenario Editor: a click on the YAAT-only chip while its tooltip is open may not open the flyout · release vNext
+  - [/] YAAT-3318 Scenario Editor: say ATCTrainer-compatible instead of clean in every user-facing export string · release vNext
+  - [ ] YAAT-3321 Scenario Editor: Student lowest position offers levels above the student position, which Test in Room then skips · release vNext
 - [ ] YAAT-2961 Scenario Editor: a resync overwrites the Export all result after the close question
 - [ ] YAAT-3279 Keep a Test in Room session's carried scenario sidecar across a server restore and a recording load
 - [ ] YAAT-3294 Scenario Editor: take a finished working copy's sidecar into a YAAT source checkout to request a PR
@@ -235,6 +233,7 @@
 ## Bug reports and feature requests
 
 - [!] YAAT-539 vTBFM: follow each user's chosen YAAT room (contributed PR)
+- [ ] YAAT-3327 Radar View: keep a scenario's Radar settings under its id when its student position has no callsign · release vNext
 
 ## Context-menu quick commands (#471)
 
@@ -1648,6 +1647,9 @@
 - [ ] YAAT-3180 Add CRC ERAM's .fc runway centrelines and clear markers on a facility change
 - [ ] YAAT-3185 Add a favourite control to the Radar View's MAPS list
 - [ ] YAAT-3192 Show the BRITE tray's LST and TEXT spinners only on the profiles they govern
+- [ ] YAAT-3322 Radar View: always-visible STARS maps draw always and show as pushed, disabled DCB tiles
+- [ ] YAAT-3323 Radar View: decide whether STARS DCB map tiles follow an AS position change, and make the reseed agree
+- [ ] YAAT-3328 Radar View: STARS and ERAM entry feedback matches CRC (silent acceptance, CRC's short error codes) · release vNext+1
 
 ## Client-driver MCP and automation pipe
 
@@ -1717,7 +1719,7 @@
 
 ## Test infrastructure and CI
 
-### 1 Defects (34/48 done)
+### 1 Defects (34/49 done)
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
 - [ ] YAAT-1277 Find the test-host crash (signal 11) in Yaat.Sim.Tests on the Mac builder
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
