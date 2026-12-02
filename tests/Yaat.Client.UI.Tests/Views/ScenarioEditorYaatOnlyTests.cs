@@ -169,6 +169,56 @@ public class ScenarioEditorYaatOnlyTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task Chip_AClickWhileItsHoverTooltipIsOpen_OpensTheFlyout()
+    {
+        ScenarioEditorWindow window = await OpenAsync();
+        try
+        {
+            Button chip = window.FindControl<Button>("YaatOnlyChip")!;
+            Assert.True(chip.IsEffectivelyVisible);
+            Point at = Centre(window, chip);
+            await ShowHoverTooltipAsync(window, chip, at);
+            Assert.True(ToolTip.GetIsOpen(chip));
+            ToolTip tooltip = window.GetVisualDescendants().OfType<ToolTip>().Single();
+            HitTest.RenderUntilHit(window, Centre(window, tooltip), tooltip);
+            HitTest.RenderUntilHit(window, at, chip);
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+            MainWindowHost.Pump();
+            Assert.True(chip.Flyout!.IsOpen, "the YAAT-only list flyout did not open after the press");
+        }
+        finally
+        {
+            CloseNow(window);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ChecksBadge_AClickWhileItsHoverTooltipIsOpen_OpensTheFlyout()
+    {
+        ScenarioEditorWindow window = await OpenAsync();
+        try
+        {
+            Button badge = window.FindControl<Button>("ChecksBadge")!;
+            Assert.True(badge.IsEffectivelyVisible);
+            Point at = Centre(window, badge);
+            await ShowHoverTooltipAsync(window, badge, at);
+            Assert.True(ToolTip.GetIsOpen(badge));
+            ToolTip tooltip = window.GetVisualDescendants().OfType<ToolTip>().Single();
+            HitTest.RenderUntilHit(window, Centre(window, tooltip), tooltip);
+            HitTest.RenderUntilHit(window, at, badge);
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+            MainWindowHost.Pump();
+            Assert.True(badge.Flyout!.IsOpen, "the checks list flyout did not open after the press");
+        }
+        finally
+        {
+            CloseNow(window);
+        }
+    }
+
     // The label's own row holds a YAAT-only badge.
     private static void AssertBadgeBeside(TextBlock label)
     {
@@ -228,15 +278,27 @@ public class ScenarioEditorYaatOnlyTests
         }
     }
 
+    // Moves the pointer onto the control and waits (under the class's hang guard) for its hover tooltip to open, as a
+    // pointer resting there makes it.
+    private static async Task ShowHoverTooltipAsync(ScenarioEditorWindow window, Control control, Point at)
+    {
+        window.MouseMove(at);
+        await PumpUntilAsync(
+            () => ToolTip.GetIsOpen(control) ? control : null,
+            () => $"the hover tooltip of {control.Name} to open (a pointer rests at {at})"
+        );
+    }
+
+    // The control's centre in the window's coordinates, where a pointer on it lands.
+    private static Point Centre(Window window, Control control) =>
+        control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+
     // A click on the chip, as the mouse makes it; the list in its flyout.
     private static ItemsControl OpenChip(ScenarioEditorWindow window)
     {
         Button chip = window.FindControl<Button>("YaatOnlyChip")!;
-
-        // The pointer rests on the chip between clicks, so its hover tooltip opens once its wall-time delay passes (on a slow
-        // run, between any two steps), and a click made while it is open does not open the flyout. Close it first.
-        ToolTip.SetIsOpen(chip, false);
-        Point at = chip.TranslatePoint(new Point(chip.Bounds.Width / 2, chip.Bounds.Height / 2), window)!.Value;
+        Point at = Centre(window, chip);
+        HitTest.RenderUntilHit(window, at, chip);
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
         MainWindowHost.Pump();

@@ -327,10 +327,7 @@ public class ScenarioEditorLayoutTests
         control.BringIntoView();
         MainWindowHost.Pump();
         Point at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
-
-        // A hover tooltip opened by the pointer resting here (its delay runs on wall time, so a slow run opens it between any
-        // two steps) takes the click; close it first, with no pump between that and the press.
-        ToolTip.SetIsOpen(control, false);
+        HitTest.RenderUntilHit(window, at, control);
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
         MainWindowHost.Pump();

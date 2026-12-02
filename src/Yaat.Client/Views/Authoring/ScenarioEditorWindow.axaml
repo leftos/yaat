@@ -378,6 +378,8 @@
                 Classes="yaatchip"
                 IsVisible="{Binding !IsCompatible}"
                 ToolTip.Tip="YAAT-only settings: click for the list"
+                ToolTip.Placement="Top"
+                ToolTip.VerticalOffset="-4"
               >
                 <TextBlock Text="{Binding ChipText}" />
                 <Button.Flyout>
@@ -440,7 +442,14 @@
             </Panel>
           </Panel>
           <Panel x:Name="ChecksStatus" x:DataType="vm:ScenarioEditorViewModel" Margin="10,0,0,0" IsVisible="{Binding ChecksBadgeVisible}">
-            <Button x:Name="ChecksBadge" Classes="checks" IsVisible="{Binding ChecksHasFindings}" ToolTip.Tip="Live checks: click for the list">
+            <Button
+              x:Name="ChecksBadge"
+              Classes="checks"
+              IsVisible="{Binding ChecksHasFindings}"
+              ToolTip.Tip="Live checks: click for the list"
+              ToolTip.Placement="Top"
+              ToolTip.VerticalOffset="-4"
+            >
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Border Classes="sev e">
                   <TextBlock x:Name="ChecksErrorCount" Text="{Binding ChecksErrorCount}" />

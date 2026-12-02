@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -52,7 +51,7 @@ public sealed class AutomationPointerTests : AutomationHostFixture
         Border pad = Pad();
         ShowWindow("HoverWindow", pad, null);
         menu.Open(pad);
-        Render();
+        HitTest.Render();
         TopLevel menuRoot = TopLevel.GetTopLevel(item)!;
         Point centre = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), menuRoot)!.Value;
 
@@ -121,7 +120,7 @@ public sealed class AutomationPointerTests : AutomationHostFixture
         // The lower half of the second row: the drop lands after it.
         Control second = entries.ContainerFromItem(rows[1])!;
         Point to = second.TranslatePoint(new Point(second.Bounds.Width / 2, second.Bounds.Height * 0.75), window)!.Value;
-        RenderUntilHit(window, from, handle);
+        HitTest.RenderUntilHit(window, from, handle);
         var viewModel = new MainViewModel(new FakeFilePickerService());
         Func<IReadOnlyList<Window>> previousWindows = AutomationTools.OpenWindows;
         AutomationTools.OpenWindows = () => [window];
@@ -201,13 +200,13 @@ public sealed class AutomationPointerTests : AutomationHostFixture
         GroundNodeDto nearest = main.Ground.GetNode(main.Ground.DomainLayout!.FindNearestNode(click)!.Id)!;
         ContextMenu menu = view.BuildRunwaySurfaceMenu(main.Ground, [runway.Name], click, nearest, default)!;
         menu.Open(view);
-        Render();
+        HitTest.Render();
         MenuItem taxiTo = menu.Items.OfType<MenuItem>().Single(item => (item.Header as string) == "Taxi to runway");
         taxiTo.Open();
-        Render();
+        HitTest.Render();
         TaxiToRunwayPanel panel = Assert.IsType<TaxiToRunwayPanel>(Assert.Single(taxiTo.Items.OfType<MenuItem>()).Header);
         panel.Strip.Select(panel.Strip.Tabs.ToList().FindIndex(tab => tab.Label == "28R"));
-        Render();
+        HitTest.Render();
         // The first row takes keyboard focus and previews its route, so the hover goes to the second row, which previews another
         // and, unlike the rows further down, lies inside the 400 x 300 window and the rows' scroll viewport.
         Assert.True(panel.Rows.Count > 1, "The 28R tab offers more than one row.");
@@ -226,7 +225,7 @@ public sealed class AutomationPointerTests : AutomationHostFixture
         finally
         {
             menu.Close();
-            Render();
+            HitTest.Render();
         }
 
         Assert.Null(main.Ground.PreviewRoute);
@@ -461,28 +460,6 @@ public sealed class AutomationPointerTests : AutomationHostFixture
     {
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
-        Render();
-    }
-
-    // Hit testing reads the compositor's last processed frame, and a batch committed while an earlier one is unprocessed waits a
-    // frame, so the rows a settle laid out can reach the hit test a tick later.
-    private static void RenderUntilHit(Window window, Point point, Visual target)
-    {
-        const int HangGuardFrames = 100;
-        for (int frames = 0; (window.InputHitTest(point) as Visual)?.GetSelfAndVisualAncestors().Contains(target) != true; frames++)
-        {
-            Assert.True(
-                frames < HangGuardFrames,
-                $"After {HangGuardFrames} frames, {point} still hits {window.InputHitTest(point)?.GetType().Name ?? "nothing"}, not the {target.GetType().Name}."
-            );
-            Render();
-        }
-    }
-
-    private static void Render()
-    {
-        Dispatcher.UIThread.RunJobs();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        Dispatcher.UIThread.RunJobs();
+        HitTest.Render();
     }
 }
