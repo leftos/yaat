@@ -37,9 +37,6 @@
   - [ ] YAAT-2966 Route composer: let the author select and delete a saved point that no longer resolves
   - [ ] YAAT-2973 Scenario Editor: author the scenario sidecar (active runways, student lowest position) · release vNext
     - [ ] YAAT-3220 Scenario sidecar part 3: the Scenario Editor loads and saves the sidecar with the working copy, unseen · release vNext
-      - [ ] YAAT-3260 Scenario Editor: share a scenario with its sidecar as a two-file zip that loads back as a local scenario · release vNext
-      - [ ] YAAT-3269 Scenario Editor sidecar: checkout setting wording, unreadable-sidecar status line and docs · release vNext
-      - [/] YAAT-3278 Scenario sidecar: keep a sidecar beside each local working copy when no YAAT source checkout is set · release vNext
       - [ ] YAAT-3290 Changed on disk box says Reload drops your edits after a partial save kept them in the sidecar
       - [ ] YAAT-3292 Scenario sidecar-only fields: Overwrite leaves stale values, a pre-navdata ICAO key can throw on save
     - [ ] YAAT-3276 Test that a held-back aircraftGeneratorsEnabled entry is dropped once the scenario gains that generator
@@ -73,8 +70,29 @@
   - [ ] YAAT-3233 Make a joined Scenario Editor save write newer edits made during the first save
   - [ ] YAAT-3234 Show Saving… while a Scenario Editor save waits out another copy's save
   - [ ] YAAT-3275 Rewrite airport-editor-detail.md for the in-client Airport Editor (it still describes the standalone Yaat.AirportEditor app)
+  - [ ] YAAT-3296 Airport Editor: Fillet mode offers Force on a corner it cannot build, and Write sidecar then writes the rejected override · release vNext
+  - [ ] YAAT-3297 Scenario Editor: Test in Room stays disabled after joining a room until the list selection changes · release vNext
+  - [ ] YAAT-3299 YAATEdit drive-pass polish: the visual and usability findings of YAAT-3295 · release vNext
+    - [ ] YAAT-3300 Scenario Editor: the status line does not report Import, merge Apply or Delete · release vNext
+    - [ ] YAAT-3304 Scenario Editor: a generator Enabled box with no sidecar entry draws indeterminate, and one click turns the generator off · release vNext
+    - [ ] YAAT-3303 Scenario Editor: the generator "YAAT-only" badge beside Enabled is clipped at the right edge · release vNext
+    - [ ] YAAT-3302 Scenario Editor: a long status message pushes the YAAT-only chip and the Checks badge off the window and is cut off itself · release vNext
+    - [ ] YAAT-3301 Scenario Editor: Duplicate and Import New id select the new row while the editor keeps the old copy, and the copies share one name · release vNext
+    - [ ] YAAT-3305 Scenario Editor: Test in Room's save question says "before exporting it?" · release vNext
+    - [ ] YAAT-3309 Airport Editor: movement-area marks are not on the undo stack · release vNext
+    - [ ] YAAT-3308 Scenario Editor: Active runways lists one unlabeled box per airport named anywhere in the scenario · release vNext
+    - [ ] YAAT-3307 Merge window: shows raw ids and JSON where the editor shows names · release vNext
+    - [ ] YAAT-3306 Scenario Editor: Compare of an imported zip ignores the zip's sidecar, and the id question returns after Apply · release vNext
+    - [ ] YAAT-3310 Airport Editor: the export question says "before closing?" when opening another map · release vNext
+    - [ ] YAAT-3314 Airport Editor: an empty window gives no hint and keeps the draw modes live · release vNext
+    - [ ] YAAT-3313 Scenario Editor: the notices popup heads an import failure "from the last refresh" and keeps it after later imports · release vNext
+    - [ ] YAAT-3312 Airport Editor: Write sidecar's no-checkout message names the wrong Settings place · release vNext
+    - [ ] YAAT-3311 Airport Editor: an issue row names a graph node number, not the feature · release vNext
+  - [ ] YAAT-3317 Confirm end to end that Test in Room applies the working copy's sidecar (active runways, student lowest position) · release vNext
+  - [ ] YAAT-3318 Scenario Editor: say ATCTrainer-compatible instead of clean in every user-facing export string · release vNext
 - [ ] YAAT-2961 Scenario Editor: a resync overwrites the Export all result after the close question
 - [ ] YAAT-3279 Keep a Test in Room session's carried scenario sidecar across a server restore and a recording load
+- [ ] YAAT-3294 Scenario Editor: take a finished working copy's sidecar into a YAAT source checkout to request a PR
 
 ## YAAT Scope (feat/yaat-scope)
 
@@ -1529,7 +1547,7 @@
 
 ## Client UI: views, menus and windows
 
-### 1 Defects (5/40 done)
+### 1 Defects (6/41 done)
 - [ ] YAAT-100 Fix scenario-activation leftovers: Save-As JSON paths, dead assignment
 - [ ] YAAT-159 Keep the last flight-rules situation as the classifier hysteresis input
 - [ ] YAAT-165 Async load client leftovers: early Unload refusal, stale LoadId
@@ -1566,7 +1584,7 @@
 - [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
 - [ ] YAAT-3203 A short callsign after a STARS scratchpad entry is read as scratchpad text
 
-### 2 Refinements and rulings (9/30 done)
+### 2 Refinements and rulings (10/31 done)
 - [ ] YAAT-99 Add the ATPA in-trail line to EuroScope tags; required view-model ctor params
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
 - [ ] YAAT-3228 Read TRACON and center sector polygons from ARTCC sidecars and show the slices over a point in the MVA hover popup · release vNext+1
@@ -2029,5 +2047,5 @@
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope (feat/yaat-scope)
 - [yaatedit/README.md](yaatedit/README.md) — YAAT-1989, YAAT-2520, YAAT-3086, YAATEdit in YAAT
 - [yaatedit/airport-editor-detail.md](yaatedit/airport-editor-detail.md) — YAAT-3275
-- [yaatedit/scenario-sidecar-window-invariants.md](yaatedit/scenario-sidecar-window-invariants.md) — YAAT-3220, YAAT-3260, YAAT-3269, YAAT-3278, YAAT-3292
-- [yaatedit/scenario-sidecar-window-map.md](yaatedit/scenario-sidecar-window-map.md) — YAAT-3220, YAAT-3269
+- [yaatedit/scenario-sidecar-window-invariants.md](yaatedit/scenario-sidecar-window-invariants.md) — YAAT-3220, YAAT-3292
+- [yaatedit/scenario-sidecar-window-map.md](yaatedit/scenario-sidecar-window-map.md) — YAAT-3220
