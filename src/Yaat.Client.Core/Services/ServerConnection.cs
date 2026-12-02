@@ -1765,7 +1765,10 @@ public record LoadScenarioResultDto(
     // The lowest position type the solo student works, as a level code (DEL, GND, TWR, APP, CTR); null when unset.
     string? StudentLowestWorkedLevel = null,
     // The level of the student's own position, as a level code; null when the scenario has no typed student position.
-    string? StudentOwnLevel = null
+    string? StudentOwnLevel = null,
+    // The scenario's student position's callsign as CRC knows it (e.g. SJC_APP), which keys the client's saved Radar view and
+    // favourites; never the acting position. Null when the scenario has no student position.
+    string? StudentPositionCallsign = null
 )
 {
     /// <summary>
@@ -1958,7 +1961,10 @@ public record RoomStateDto(
     // The lowest position type the solo student works, as a level code (DEL, GND, TWR, APP, CTR); null when unset or with no scenario.
     string? StudentLowestWorkedLevel = null,
     // The level of the student's own position, as a level code; null when the scenario has no typed student position.
-    string? StudentOwnLevel = null
+    string? StudentOwnLevel = null,
+    // The scenario's student position's callsign as CRC knows it (e.g. SJC_APP), which keys the client's saved Radar view and
+    // favourites; never the acting position. Null when the scenario has no student position.
+    string? StudentPositionCallsign = null
 )
 {
     /// <summary>The initials of the member whose scenario load is running in the room; null when none is.</summary>
@@ -2099,7 +2105,10 @@ public record ScenarioLoadedDto(
     // The lowest position type the solo student works, as a level code; null when unset.
     string? StudentLowestWorkedLevel = null,
     // The level of the student's own position, as a level code; null when the scenario has no typed student position.
-    string? StudentOwnLevel = null
+    string? StudentOwnLevel = null,
+    // The scenario's student position's callsign as CRC knows it (e.g. SJC_APP), which keys the client's saved Radar view and
+    // favourites; never the acting position. Null when the scenario has no student position.
+    string? StudentPositionCallsign = null
 );
 
 /// <summary>The <c>ScenarioUnloaded</c> event.</summary>
@@ -2515,7 +2524,9 @@ public record ApproachScoreDto(
     string Grade,
     double EstablishedAtSeconds,
     double? LandedAtSeconds,
-    double? SeparationNm
+    double? SeparationNm,
+    double? GlideSlopeDeviationAtFafFt,
+    double? GlideSlopeDeviationAtInterceptFt
 );
 
 public record RunwayStatsDto(
@@ -2625,7 +2636,10 @@ public record RewindResultDto(
     double ElapsedSeconds = 0,
     bool IsPlayback = false,
     double TapeEnd = 0,
-    SessionSettingsDto? SessionSettings = null
+    SessionSettingsDto? SessionSettings = null,
+    // The scenario's student position's callsign as CRC knows it (e.g. SJC_APP), which keys the client's saved Radar view and
+    // favourites; never the acting position. Null when the recording's scenario has no student position, and on a rewind or a failure.
+    string? StudentPositionCallsign = null
 );
 
 /// <summary>

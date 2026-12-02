@@ -21,6 +21,7 @@
       ShowMvaAltitudeTint="{Binding ShowMvaHints}"
       MvaFacilityId="{Binding Main.ScopeMaps.MvaFacilityId}"
       TemplateId="{Binding TemplateId}"
+      SymbolTemplateId="{Binding SymbolTemplateId}"
       Viewer="{Binding Viewer}"
       Brightness="{Binding Brightness}"
       DbSettings="{Binding DbSettings}"

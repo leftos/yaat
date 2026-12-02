@@ -111,6 +111,29 @@ public partial class CommandInputController : ObservableObject
         return trimmed.Length > 0 && trimmed[0] is '\'' or '/' or '>';
     }
 
+    /// <summary>
+    /// Length of a leading assignment-override prefix — optional whitespace, two stars, a space and any
+    /// whitespace after it ("** UAL1 FH 270" → 3) — or 0 when the line carries no such prefix. Send
+    /// strips the same prefix through this helper, so the input side and the send side cannot drift: an
+    /// override is never a command token, and everything after it parses as an ordinary line.
+    /// </summary>
+    public static int OverridePrefixLength(string text)
+    {
+        ReadOnlySpan<char> trimmed = text.AsSpan().TrimStart();
+        if ((trimmed.Length < 3) || (trimmed[0] != '*') || (trimmed[1] != '*') || (trimmed[2] != ' '))
+        {
+            return 0;
+        }
+
+        int spaces = 0;
+        while (((2 + spaces) < trimmed.Length) && (char.IsWhiteSpace(trimmed[2 + spaces])))
+        {
+            spaces++;
+        }
+
+        return text.Length - trimmed.Length + 2 + spaces;
+    }
+
     public void UpdateSuggestions(
         string text,
         int caretIndex,
@@ -137,9 +160,11 @@ public partial class CommandInputController : ObservableObject
         SelectedSuggestionIndex = -1;
 
         // Chat (' / >) and client-only scope-marker dot commands (.ff/.marker/.nomarkers) have no
-        // command suggestions.
-        ReadOnlySpan<char> trimmedStart = text.AsSpan().TrimStart();
-        if (StartsWithChatPrefix(text) || (trimmedStart.Length > 0 && trimmedStart[0] == '.'))
+        // command suggestions. Both are read after a leading "** " override prefix, which is not
+        // command syntax: "** 'hi" is still a chat line and "** .ff" still a dot command.
+        int overridePrefixLength = OverridePrefixLength(text);
+        ReadOnlySpan<char> trimmedStart = text.AsSpan(overridePrefixLength).TrimStart();
+        if (StartsWithChatPrefix(text[overridePrefixLength..]) || ((trimmedStart.Length > 0) && (trimmedStart[0] == '.')))
         {
             IsSuggestionsVisible = false;
             return;
@@ -334,7 +359,7 @@ public partial class CommandInputController : ObservableObject
 
     public void UpdateSignatureHelp(string text, int caretIndex, CommandScheme scheme)
     {
-        if (StartsWithChatPrefix(text))
+        if (StartsWithChatPrefix(text[OverridePrefixLength(text)..]))
         {
             SignatureHelp.Dismiss();
             return;
@@ -416,6 +441,16 @@ public partial class CommandInputController : ObservableObject
         while (contentStart < fragmentEnd && text[contentStart] == ' ')
         {
             contentStart++;
+        }
+
+        // A leading "** " assignment-override prefix is not command syntax: the first fragment parses
+        // from after it, while every token bound stays a full-text offset so the suggesters splice into
+        // the original line and keep the prefix.
+        contentStart = SkipOverridePrefix(text, caretIndex, fragmentStart, contentStart);
+        if (contentStart < 0)
+        {
+            // The caret is still inside the prefix — nothing to suggest there.
+            return null;
         }
 
         // The fragment span (without leading whitespace) preserved for analysis.
@@ -622,6 +657,31 @@ public partial class CommandInputController : ObservableObject
             activeTokenIndex,
             leadingCallsign
         );
+    }
+
+    /// <summary>
+    /// Moves a first-fragment <paramref name="contentStart"/> past a leading <c>"** "</c> assignment-override
+    /// prefix, which is not command syntax. Returns the content start unchanged for a later fragment and for
+    /// a line without the prefix, and -1 when the caret is still inside the prefix — nothing to suggest there.
+    /// </summary>
+    private static int SkipOverridePrefix(string text, int caretIndex, int fragmentStart, int contentStart)
+    {
+        if (fragmentStart != 0)
+        {
+            return contentStart;
+        }
+
+        int overridePrefixLength = OverridePrefixLength(text);
+        if (overridePrefixLength == 0)
+        {
+            return contentStart;
+        }
+        if (caretIndex < overridePrefixLength)
+        {
+            return -1;
+        }
+
+        return Math.Max(contentStart, overridePrefixLength);
     }
 
     private static (string[] Tokens, (int Start, int End)[] Bounds) TokenizeWithBounds(string strippedFragment, int strippedStartInText)

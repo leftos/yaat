@@ -11,11 +11,12 @@ public class ScopeToolbarButtonsTests
     private static IEnumerable<ScopeButton> Flatten(IEnumerable<ScopeButton> buttons) => buttons.SelectMany(b => Flatten(b.Children).Prepend(b));
 
     [Fact]
-    public void TheBar_IsProfileRangeOthersVectorHistToolsAutoMapsTdmDbViewsLensBritePrefThenHide()
+    public void TheBar_IsProfileDatablockRangeOthersVectorHistToolsAutoMapsTdmDbViewsLensBritePrefThenHide()
     {
         Assert.Equal(
             [
                 ScopeButtonId.Profile,
+                ScopeButtonId.Datablock,
                 ScopeButtonId.Range,
                 ScopeButtonId.Others,
                 ScopeButtonId.Vector,
@@ -39,6 +40,7 @@ public class ScopeToolbarButtonsTests
         Assert.Equal(
             [
                 "PROFILE",
+                "DATABLOCK",
                 "RANGE",
                 "OTHERS",
                 "VECTOR",
@@ -89,24 +91,35 @@ public class ScopeToolbarButtonsTests
         Assert.Equal(expected, ScopeToolbarButtons.RingsCommand(tool, sizeNm, "N123AB"));
 
     [Fact]
-    public void Profile_IsAMenuOfTheFourProfiles_EachRunningItsScopeProfileCommand()
+    public void Profile_IsAMenuOfTheThreeProfiles_EachRunningItsScopeProfileCommand()
     {
         ScopeButton profile = ScopeToolbarButtons.All.Single(b => b.Id == ScopeButtonId.Profile);
 
         Assert.Equal(ScopeButtonKind.Menu, profile.Kind);
         Assert.Null(profile.Command);
-        Assert.Equal(
-            [ScopeButtonId.ProfileStars, ScopeButtonId.ProfileEram, ScopeButtonId.ProfileMixed, ScopeButtonId.ProfileEuroScope],
-            profile.Children.Select(c => c.Id)
-        );
-        Assert.Equal(["STARS", "ERAM", "MIXED", "EUROSCOPE"], profile.Children.Select(c => c.Label));
-        Assert.Equal(["stars", "eram", "mixed", "euroscope"], profile.Children.Select(c => c.Value));
-        Assert.Equal(
-            [".scope profile stars", ".scope profile eram", ".scope profile mixed", ".scope profile euroscope"],
-            profile.Children.Select(c => c.Command)
-        );
+        Assert.Equal([ScopeButtonId.ProfileStars, ScopeButtonId.ProfileEram, ScopeButtonId.ProfileMixed], profile.Children.Select(c => c.Id));
+        Assert.Equal(["STARS", "ERAM", "MIXED"], profile.Children.Select(c => c.Label));
+        Assert.Equal(["stars", "eram", "mixed"], profile.Children.Select(c => c.Value));
+        Assert.Equal([".scope profile stars", ".scope profile eram", ".scope profile mixed"], profile.Children.Select(c => c.Command));
         Assert.All(profile.Children, c => Assert.Equal(ScopeButtonKind.Command, c.Kind));
         Assert.All(profile.Children, c => Assert.True(ScopeToolbarButtons.IsProfilePick(c.Id)));
+    }
+
+    [Fact]
+    public void Datablock_IsAMenuRightAfterProfile_OfDefaultAndEuroScope_EachRunningItsScopeDatablockCommand()
+    {
+        int profileAt = ScopeToolbarButtons.All.ToList().FindIndex(b => b.Id == ScopeButtonId.Profile);
+        ScopeButton datablock = ScopeToolbarButtons.All[profileAt + 1];
+
+        Assert.Equal((ScopeButtonId.Datablock, "DATABLOCK", ScopeButtonKind.Menu), (datablock.Id, datablock.Label, datablock.Kind));
+        Assert.Null(datablock.Command);
+        Assert.Equal([ScopeButtonId.DatablockDefault, ScopeButtonId.DatablockEuroScope], datablock.Children.Select(c => c.Id));
+        Assert.Equal(["DEFAULT", "EUROSCOPE"], datablock.Children.Select(c => c.Label));
+        Assert.Equal(["default", "euroscope"], datablock.Children.Select(c => c.Value));
+        Assert.Equal([".scope datablock default", ".scope datablock euroscope"], datablock.Children.Select(c => c.Command));
+        Assert.All(datablock.Children, c => Assert.Equal(ScopeButtonKind.Command, c.Kind));
+        Assert.All(datablock.Children, c => Assert.True(ScopeToolbarButtons.IsDatablockPick(c.Id)));
+        Assert.All(datablock.Children, c => Assert.False(ScopeToolbarButtons.IsProfilePick(c.Id)));
     }
 
     [Fact]
@@ -126,6 +139,7 @@ public class ScopeToolbarButtonsTests
                 ScopeButtonId.Maps,
                 ScopeButtonId.Range,
                 ScopeButtonId.Profile,
+                ScopeButtonId.Datablock,
                 ScopeButtonId.Others,
                 ScopeButtonId.Vector,
                 ScopeButtonId.Hist,
@@ -167,15 +181,17 @@ public class ScopeToolbarButtonsTests
                 ScopeButtonId.BriteVector,
                 ScopeButtonId.BriteRings,
                 ScopeButtonId.BriteLens,
+                ScopeButtonId.BriteLst,
+                ScopeButtonId.BriteText,
             ],
             brite.Children.Select(c => c.Id)
         );
         Assert.Equal(
-            ["MAP A", "MAP B", "TARGETS", "FDB", "LINE 4", "ALERTS", "DWELL", "HIST", "VECTOR", "RINGS", "LENS"],
+            ["MAP A", "MAP B", "TARGETS", "FDB", "LINE 4", "ALERTS", "DWELL", "HIST", "VECTOR", "RINGS", "LENS", "LST", "TEXT"],
             brite.Children.Select(c => c.Label)
         );
         Assert.Equal(
-            ["mapa", "mapb", "targets", "fdb", "line4", "alerts", "dwell", "hist", "vector", "rings", "lens"],
+            ["mapa", "mapb", "targets", "fdb", "line4", "alerts", "dwell", "hist", "vector", "rings", "lens", "lst", "text"],
             brite.Children.Select(c => c.Value)
         );
         Assert.All(brite.Children, c => Assert.Equal(ScopeButtonKind.Spinner, c.Kind));

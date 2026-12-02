@@ -54,7 +54,8 @@ public class ScopeFrameBlockPlacementTests
             LocalDwellLockedCallsigns: setup.DwellLocked,
             CrrGroups: setup.CrrGroups,
             HiddenCallsigns: setup.Hidden,
-            SyncLeaderDirection: setup.SyncLeader
+            SyncLeaderDirection: setup.SyncLeader,
+            SymbolTemplateId: setup.TemplateId ?? ScopeTemplates.StarsId
         );
         return ScopeFrame.Build(input);
     }

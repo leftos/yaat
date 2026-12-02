@@ -12,8 +12,7 @@ namespace Yaat.Sim.Tests.Weather;
 /// A session that loads GFS-grid weather mid-run replays exactly from its archive: the grid travels as an archive entry
 /// named by its hash, and the replay resolves the hash in the recorded weather change to the same grid.
 /// </summary>
-[Collection(WindGridRegistryCollection.Name)]
-public sealed class GridWeatherReplayTests
+public sealed class GridWeatherReplayTests : IDisposable
 {
     private const int ChangeAtSecond = 5;
     private const int EndSecond = 20;
@@ -25,11 +24,15 @@ public sealed class GridWeatherReplayTests
         }
         """;
 
+    private readonly IDisposable _isolation;
+
     public GridWeatherReplayTests()
     {
         TestVnasData.EnsureInitialized();
-        WindGridRegistry.ResetForTests();
+        _isolation = WindGridRegistry.IsolateForTests();
     }
+
+    public void Dispose() => _isolation.Dispose();
 
     [Fact]
     public void GridWeatherReplay_MatchesTheLiveRun()

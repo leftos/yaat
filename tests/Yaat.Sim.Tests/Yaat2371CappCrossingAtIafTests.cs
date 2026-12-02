@@ -1,8 +1,10 @@
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases.Approach;
+using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Tests;
 
@@ -54,6 +56,33 @@ public class Yaat2371CappCrossingAtIafTests
         Assert.Equal("KLIDE", aircraft.Phases.ActiveApproach?.TransitionName);
     }
 
+    /// <summary>
+    /// A CAPP out of a hold at the IAF onto the transition that begins there leaves the IAF on the approach's route, so the
+    /// on-route check finds it before the passed list: a CFIX at the IAF is accepted.
+    /// </summary>
+    [Fact]
+    public void HoldAtTheIaf_CappStartingThere_CfixAtTheIaf_IsAccepted()
+    {
+        AircraftState aircraft = N71mb();
+        aircraft.FlightPlan.Route = "DEZRT2 MVA GYLET STUBL KLIDE";
+        aircraft.HasMadeInitialContact = true;
+        aircraft.HasControllerAcknowledgedInitialContact = true;
+        SimulationEngine engine = NewEngine();
+        engine.World.AddAircraft(aircraft);
+        CommandResult hold = engine.SendCommand(aircraft.Callsign, "HOLDP KLIDE 290 1M R");
+        Assert.True(hold.Success, hold.Message);
+        TickUntil(engine, () => (aircraft.Phases?.CurrentPhase is HoldingPatternPhase) && (aircraft.Targets.NavigationRoute.Count == 0), 1800);
+
+        CommandResult capp = engine.SendCommand(aircraft.Callsign, "CAPP I30L");
+        Assert.True(capp.Success, capp.Message);
+        ApproachNavigationPhase nav = Assert.Single(aircraft.Phases!.Phases.OfType<ApproachNavigationPhase>());
+        Assert.Equal("KLIDE", nav.Fixes[0].Name);
+
+        CommandResult cfix = engine.SendCommand(aircraft.Callsign, "CFIX KLIDE 040");
+
+        Assert.True(cfix.Success, cfix.Message);
+    }
+
     private static CifpApproachProcedure KsjcI30l()
     {
         TestVnasData.EnsureInitialized();
@@ -86,6 +115,31 @@ public class Yaat2371CappCrossingAtIafTests
         aircraft.Targets.TargetAltitude = 6000;
         aircraft.Approach.Expected = "I30L";
         return aircraft;
+    }
+
+    private static SimulationEngine NewEngine() =>
+        new(new TestAirportGroundData(), PushPlanStore.CreateShipped())
+        {
+            Scenario = new SimScenarioState
+            {
+                ScenarioId = "capp-iaf-hold",
+                ScenarioName = "capp iaf hold",
+                RngSeed = 42,
+                OriginalScenarioJson = "{}",
+                PrimaryAirportId = "SJC",
+                CommandRunDelayMinSeconds = 0,
+                CommandRunDelayMaxSeconds = 0,
+            },
+        };
+
+    private static void TickUntil(SimulationEngine engine, Func<bool> done, int maxSeconds)
+    {
+        for (int t = 0; t < maxSeconds && !done(); t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        Assert.True(done(), $"the condition did not hold within {maxSeconds} s");
     }
 
     private static void Dispatch(AircraftState aircraft, string text, DispatchContext ctx)

@@ -165,7 +165,12 @@ public sealed partial class SimulationEngine
                     EmitTerminal("System", aircraft.Callsign, $"[Deferred] {conditionDesc} → {payloadDesc}");
                 }
 
-                FireDeferredDispatch(d, aircraft);
+                if (FireDeferredDispatch(d, aircraft))
+                {
+                    // The deferrals set aside for the fire are out of the dispatcher's sight: an approach clearance or
+                    // pattern entry that fired cancels the expected-approach WAITs among them by the issue-time rule.
+                    CommandDispatcher.CancelExpectedApproachDeferralsAndWarn(aircraft, d.Payload, survivingDeferrals);
+                }
             }
 
             if (survivingDeferrals.Count > 0)
@@ -180,16 +185,16 @@ public sealed partial class SimulationEngine
     /// to the track engine, a flight-plan or global one to the scripted route (<see cref="TryApplyScriptedArms"/>) and a
     /// pure-coordination one to the coordination handler, mirroring the preset path, and everything else through
     /// <see cref="CommandDispatcher.DispatchCompound"/>. A refusal surfaces as a "could not apply"
-    /// warning.
+    /// warning. Returns false for a refusal.
     /// </summary>
-    private void FireDeferredDispatch(DeferredDispatch d, AircraftState aircraft)
+    private bool FireDeferredDispatch(DeferredDispatch d, AircraftState aircraft)
     {
         // A pure-track deferred payload (e.g. WAIT 5 SP1 …) has no ApplyCommand arm; route it to
         // the track engine directly, mirroring DispatchSinglePreset. Strip payloads stay on
         // DispatchCompound below — the ApplyCommand strip arm queues them for the host to apply.
         if (TryDispatchImmediateTrackPreset(d.Payload, aircraft, d.ActingAs))
         {
-            return;
+            return true;
         }
 
         CommandResult deferredResult =
@@ -203,6 +208,8 @@ public sealed partial class SimulationEngine
             _logger.LogWarning("[Deferred] {Callsign}: dispatch failed — {Message}", aircraft.Callsign, deferredResult.Message);
             EmitTerminal("Warning", aircraft.Callsign, $"[Deferred] could not apply: {deferredResult.Message}");
         }
+
+        return deferredResult.Success;
     }
 
     /// <summary>The dispatch context a deferral's payload fires under, acting as <see cref="DeferredDispatch.ActingAs"/>.</summary>

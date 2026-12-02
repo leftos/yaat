@@ -19,7 +19,7 @@ public class ScopeBubbleRenderTests
     private const int Width = 1000;
     private const int Height = 800;
 
-    private static readonly ScopePalette NoTints = new(null, null, SKColors.White);
+    private static readonly ScopePalette NoTints = new(null, null, SKColors.White, null);
 
     private static readonly ScopeBubbleOptions Shown = new(Show: true, AlwaysShowGround: false);
 
@@ -79,7 +79,8 @@ public class ScopeBubbleRenderTests
             VectorOwnership: ScopeVectorOwnership.Own,
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
-            IntentPaths: new ScopeIntentPathCache()
+            IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: ScopeTemplates.StarsId
         );
         return ScopeFrame.Build(input);
     }

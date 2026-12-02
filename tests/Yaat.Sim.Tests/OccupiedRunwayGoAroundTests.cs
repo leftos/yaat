@@ -145,28 +145,75 @@ public class OccupiedRunwayGoAroundTests
         AircraftState occupant,
         string arrivalType,
         out AircraftState arrival
+    ) => GoesAroundAt((runway, layout), occupant, arrivalType, arrivalType == "C172" ? 0.3 : 0.6, out arrival);
+
+    /// <summary>A B738 at 130 kt 1.0 nm out: about 28 s from the threshold, inside the decision window, before the commit point.</summary>
+    private const double ThirtySecondsOutNm = 1.0;
+
+    /// <summary>A B738 at 130 kt 0.4 nm out: about 12 s from the threshold, past the commit point.</summary>
+    private const double PastTheCommitPointNm = 0.4;
+
+    /// <summary>
+    /// An arrival <paramref name="distanceNm"/> out on a KOAK runway's final (a B738 at 130 kt, a C172 at 70 kt), 200 ft above the
+    /// field, with the ground layout in its context.
+    /// </summary>
+    private static bool GoesAroundAt(
+        (RunwayInfo Runway, AirportGroundLayout Layout) oak,
+        AircraftState occupant,
+        string arrivalType,
+        double distanceNm,
+        out AircraftState arrival
     )
     {
+        arrival = ArrivalOnFinal(oak.Runway, arrivalType, distanceNm, aglFt: 200, verticalSpeedFpm: -600);
+        return GoesAroundWith(oak, occupant, arrival);
+    }
+
+    /// <summary>
+    /// An arrival about 28 s out on a KOAK runway's final at <paramref name="aglFt"/> with <paramref name="verticalSpeedFpm"/>:
+    /// the commit floor's arm, before <see cref="OccupiedRunwayGoAround.MovingOccupantCommitSeconds"/>.
+    /// </summary>
+    private static bool GoesAroundAtVerticalSpeed(
+        (RunwayInfo Runway, AirportGroundLayout Layout) oak,
+        AircraftState occupant,
+        double aglFt,
+        double verticalSpeedFpm
+    ) => GoesAroundWith(oak, occupant, ArrivalOnFinal(oak.Runway, "B738", ThirtySecondsOutNm, aglFt, verticalSpeedFpm));
+
+    /// <summary>
+    /// An arrival on <paramref name="runway"/>'s final <paramref name="distanceNm"/> out at <paramref name="aglFt"/> with
+    /// <paramref name="verticalSpeedFpm"/>, its own final-approach phase to tick.
+    /// </summary>
+    private static AircraftState ArrivalOnFinal(RunwayInfo runway, string arrivalType, double distanceNm, double aglFt, double verticalSpeedFpm)
+    {
         bool piston = arrivalType == "C172";
-        arrival = new AircraftState
+        var arrival = new AircraftState
         {
             Callsign = "ARR1",
             AircraftType = arrivalType,
             Position = GeoMath.ProjectPoint(
                 new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude),
                 runway.TrueHeading.ToReciprocal(),
-                piston ? 0.3 : 0.6
+                distanceNm
             ),
             TrueHeading = runway.TrueHeading,
             TrueTrack = runway.TrueHeading,
-            Altitude = runway.ElevationFt + 200,
+            Altitude = runway.ElevationFt + aglFt,
             IndicatedAirspeed = piston ? 70 : 130,
-            VerticalSpeed = -600,
+            VerticalSpeed = verticalSpeedFpm,
             IsOnGround = false,
             FlightPlan = new AircraftFlightPlan { Departure = "KOAK", Destination = "KOAK" },
             Phases = new PhaseList { AssignedRunway = runway },
         };
         arrival.Phases.Add(new FinalApproachPhase { SkipInterceptCheck = true });
+        return arrival;
+    }
+
+    /// <summary>
+    /// <paramref name="arrival"/>'s first final-approach tick against <paramref name="occupant"/>, the layout in its context.
+    /// </summary>
+    private static bool GoesAroundWith((RunwayInfo Runway, AirportGroundLayout Layout) oak, AircraftState occupant, AircraftState arrival)
+    {
         AircraftState self = arrival;
         var ctx = new PhaseContext
         {
@@ -175,15 +222,15 @@ public class OccupiedRunwayGoAroundTests
             Targets = arrival.Targets,
             Category = AircraftCategorization.Categorize(arrival.AircraftType),
             DeltaSeconds = 1.0,
-            Runway = runway,
-            FieldElevation = runway.ElevationFt,
-            GroundLayout = layout,
+            Runway = oak.Runway,
+            FieldElevation = oak.Runway.ElevationFt,
+            GroundLayout = oak.Layout,
             Logger = NullLogger.Instance,
             AutoClearedToLand = true,
             AutoGoAroundOnOccupiedRunway = true,
             ListAircraft = () => [self, occupant],
         };
-        arrival.Phases.Start(ctx);
+        arrival.Phases!.Start(ctx);
         arrival.Phases.CurrentPhase!.OnTick(ctx);
         return arrival.Phases.CurrentPhase is GoAroundPhase;
     }
@@ -357,13 +404,22 @@ public class OccupiedRunwayGoAroundTests
             return;
         }
 
-        // Moving and unrestricted, but at 2 kt toward a 3 kt ceiling its tail needs well over the 16 s left to the threshold.
+        // Moving and unrestricted, but at 2 kt toward a 3 kt ceiling its tail needs well over the time left to the threshold. It is
+        // moving, so the pilot keeps watching it until the commit point (YAAT-3335): no go-around 16 s out, and a go-around 14 s out
+        // with the prediction still failing.
         AircraftState crossing = MidCrossing(oak.Layout, oak.Runway, oak.Bar);
         crossing.IndicatedAirspeed = 2;
         crossing.Targets.TargetSpeed = 3;
 
         Assert.Equal(RunwayUseKind.Crossing, RunwayOccupancy.Classify(crossing, oak.Runway, oak.Layout)?.Kind);
-        Assert.True(GoesAroundAtOak(oak.Runway, oak.Layout, crossing, "B738", out AircraftState arrival));
+        Assert.False(GoesAroundAtOak(oak.Runway, oak.Layout, crossing, "B738", out _));
+        bool goesAround = GoesAroundAt((oak.Runway, oak.Layout), crossing, "B738", PastTheCommitPointNm, out AircraftState arrival);
+        Assert.InRange(
+            RunwayOccupancy.SecondsToLandingThreshold(arrival, oak.Runway, oak.Layout),
+            0.0,
+            OccupiedRunwayGoAround.MovingOccupantCommitSeconds
+        );
+        Assert.True(goesAround);
         Assert.Contains(arrival.PendingWarnings, w => w.Contains("(crossing the runway, not clear in ", StringComparison.Ordinal));
     }
 
@@ -383,6 +439,355 @@ public class OccupiedRunwayGoAroundTests
         Assert.Equal(RunwayUseKind.Crossing, RunwayOccupancy.Classify(crossing, oak.Runway, oak.Layout)?.Kind);
         Assert.True(GoesAroundAtOak(oak.Runway, oak.Layout, crossing, "B738", out AircraftState arrival));
         Assert.Contains(arrival.PendingWarnings, w => w.Contains("(crossing the runway, not clear in ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The mid-crossing B738 above rolled onto the runway and taxiing along it: nose 20 ft past the centreline, heading the
+    /// runway's own, so its present heading does not close on the far side.
+    /// </summary>
+    private static AircraftState ParallelToTheRunway(AirportGroundLayout layout, RunwayInfo runway, GroundNode bar)
+    {
+        AircraftState crossing = MidCrossing(layout, runway, bar);
+        crossing.TrueHeading = runway.TrueHeading;
+        crossing.TrueTrack = runway.TrueHeading;
+        return crossing;
+    }
+
+    /// <summary>
+    /// The mid-crossing B738 above turned back toward the near side: still on the pavement, but its heading closes on the far side
+    /// by less than nothing, so <c>SecondsToClearAcross</c>'s heading projection is infinite.
+    /// </summary>
+    private static AircraftState HeadingAwayFromTheFarSide(AirportGroundLayout layout, RunwayInfo runway, GroundNode bar)
+    {
+        AircraftState crossing = MidCrossing(layout, runway, bar);
+        crossing.TrueHeading = crossing.TrueHeading.ToReciprocal();
+        crossing.TrueTrack = crossing.TrueHeading;
+        return crossing;
+    }
+
+    [Fact]
+    public void MovingCrosserHeadingAwayFromTheFarSide_IsProjectedNotOutright()
+    {
+        if (RunwayBarFixture.RunwayBar("OAK", "33", "F") is not { } oak)
+        {
+            return;
+        }
+
+        // Turned back toward the near side instead of across: its heading closes on the far side by less than nothing, so the
+        // projection is infinite. It is moving, with no hold, no yield and no route stop inside the band, so the pilot keeps
+        // watching it to the commit point rather than going around from the decision window.
+        AircraftState crossing = HeadingAwayFromTheFarSide(oak.Layout, oak.Runway, oak.Bar);
+
+        Assert.Equal(RunwayUseKind.Crossing, RunwayOccupancy.Classify(crossing, oak.Runway, oak.Layout)?.Kind);
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = OccupiedRunwayGoAround.FindBlockingOccupant(
+            [crossing],
+            Arrival("B738", 0.6, 150),
+            oak.Runway,
+            oak.Layout,
+            secondsToThreshold: 16.0
+        );
+
+        Assert.NotNull(blocker);
+        Assert.True(blocker.IsProjected);
+    }
+
+    [Fact]
+    public void MovingCrosserHeadingParallelToTheRunway_IsProjectedNotOutright()
+    {
+        if (RunwayBarFixture.RunwayBar("OAK", "33", "F") is not { } oak)
+        {
+            return;
+        }
+
+        // Rolling along the runway instead of across it: its present heading does not close on the far side, so the projection is
+        // infinite. It is moving, with no hold, no yield and no route stop inside the band, so the pilot keeps watching it to the
+        // commit point rather than going around from the decision window.
+        AircraftState crossing = ParallelToTheRunway(oak.Layout, oak.Runway, oak.Bar);
+
+        Assert.Equal(RunwayUseKind.Crossing, RunwayOccupancy.Classify(crossing, oak.Runway, oak.Layout)?.Kind);
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = OccupiedRunwayGoAround.FindBlockingOccupant(
+            [crossing],
+            Arrival("B738", 0.6, 150),
+            oak.Runway,
+            oak.Layout,
+            secondsToThreshold: 16.0
+        );
+
+        Assert.NotNull(blocker);
+        Assert.True(blocker.IsProjected);
+    }
+
+    [Fact]
+    public void MovingCrosserHeadingParallel_CommandedToStop_IsOutright()
+    {
+        if (RunwayBarFixture.RunwayBar("OAK", "33", "F") is not { } oak)
+        {
+            return;
+        }
+
+        // The same crosser braking to a standstill on the runway: a commanded stop is not a projection to watch, so it blocks from
+        // the decision window.
+        AircraftState crossing = ParallelToTheRunway(oak.Layout, oak.Runway, oak.Bar);
+        crossing.Targets.TargetSpeed = 0;
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = OccupiedRunwayGoAround.FindBlockingOccupant(
+            [crossing],
+            Arrival("B738", 0.6, 150),
+            oak.Runway,
+            oak.Layout,
+            secondsToThreshold: 16.0
+        );
+
+        Assert.NotNull(blocker);
+        Assert.False(blocker.IsProjected);
+    }
+
+    /// <summary>How a crossing is stopped on the runway: a HOLD, zero speed, or a ground-conflict yield.</summary>
+    public enum CrosserStop
+    {
+        Hold,
+        ZeroSpeed,
+        Yield,
+    }
+
+    [Theory]
+    [InlineData(CrosserStop.Hold)]
+    [InlineData(CrosserStop.ZeroSpeed)]
+    [InlineData(CrosserStop.Yield)]
+    public void StoppedCrossing_GoesAroundFromThirtySeconds(CrosserStop stoppedBy)
+    {
+        if (RunwayBarFixture.RunwayBar("OAK", "33", "F") is not { } oak)
+        {
+            return;
+        }
+
+        // A crossing stopped on the runway, by a HOLD, at zero speed or yielding to ground traffic, is not watched to a commit point:
+        // the pilot goes around as soon as it is inside the decision window.
+        AircraftState crossing = MidCrossing(oak.Layout, oak.Runway, oak.Bar);
+        switch (stoppedBy)
+        {
+            case CrosserStop.Hold:
+                crossing.Ground.Hold = HoldDirective.HoldPosition;
+                break;
+            case CrosserStop.ZeroSpeed:
+                crossing.IndicatedAirspeed = 0;
+                break;
+            case CrosserStop.Yield:
+                crossing.Ground.SpeedLimit = 0;
+                crossing.Ground.AutoYieldTarget = "ANOTHER1";
+                break;
+        }
+
+        Assert.True(GoesAroundAt((oak.Runway, oak.Layout), crossing, "B738", ThirtySecondsOutNm, out AircraftState arrival));
+        Assert.Contains(arrival.PendingWarnings, w => w.Contains("(crossing the runway, not clear in ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void LinedUpOccupant_GoesAroundFromThirtySeconds()
+    {
+        AircraftState arrival = Arrival("B738", ThirtySecondsOutNm, 300);
+        AircraftState occupant = Occupant("B738", OnRunway(300), 0, new LinedUpAndWaitingPhase(), onGround: true);
+
+        Assert.True(GoesAround(arrival, occupant, setting: true));
+    }
+
+    /// <summary>
+    /// A B738 crossing OAK 28L from <paramref name="oak"/>'s bar, past the far pavement edge at 15 kt facing away from the runway with
+    /// its tail <paramref name="tailFt"/> from the centreline, its taxi route stopping it at an uncleared hold-short beyond the far bar
+    /// that leaves its tail <paramref name="stopTailFt"/> from the centreline: the shape of GitHub #1423's crossers, whose route stop at
+    /// B left part of them inside 28L's far marking.
+    /// </summary>
+    private static AircraftState FarSideCrosser((AirportGroundLayout Layout, RunwayInfo Runway, GroundNode Bar) oak, double tailFt, double stopTailFt)
+    {
+        GroundNode far = RunwayOccupancyTests.FarSideBar(oak.Layout, oak.Runway, oak.Bar);
+        double farFt = RunwayHoldBars.CentrelineFt(oak.Runway, far.Position);
+        AircraftState crosser = RunwayOccupancyTests.SquareToTheRunway(oak.Runway, far, "B738", facingRunway: false, farFt - tailFt, alongFt: 0);
+        crosser.IndicatedAirspeed = 15;
+        crosser.Targets.TargetSpeed = 15;
+        crosser.Phases = new PhaseList();
+        crosser.Phases.Add(new CrossingRunwayPhase(oak.Bar.Id, far.Id, oak.Runway.Designator));
+        crosser.Phases.CurrentPhase!.Status = PhaseStatus.Active;
+
+        GroundNode OtherEnd(IGroundEdge edge) => (edge.Nodes[0].Id == far.Id) ? edge.Nodes[1] : edge.Nodes[0];
+        IGroundEdge away = far.Edges.OrderByDescending(e => RunwayHoldBars.CentrelineFt(oak.Runway, OtherEnd(e).Position)).First();
+        LatLon stop = GeoMath.ProjectPoint(crosser.Position, crosser.TrueHeading, (stopTailFt - tailFt) / GeoMath.FeetPerNm);
+        crosser.Ground.AssignedTaxiRoute = new TaxiRoute
+        {
+            Segments =
+            [
+                new TaxiRouteSegment
+                {
+                    Edge = new DirectionalEdge
+                    {
+                        Edge = away,
+                        FromNode = far,
+                        ToNode = OtherEnd(away),
+                    },
+                    TaxiwayName = "B",
+                },
+            ],
+            HoldShortPoints =
+            [
+                new HoldShortPoint
+                {
+                    NodeId = OtherEnd(away).Id,
+                    Reason = HoldShortReason.ExplicitHoldShort,
+                    TargetName = "B",
+                    Latitude = stop.Lat,
+                    Longitude = stop.Lon,
+                },
+            ],
+        };
+        return crosser;
+    }
+
+    [Fact]
+    public void MovingCrosserPastTheFarEdge_RouteStopOutsideTheBand_NoGoAround()
+    {
+        if (RunwayBarFixture.RunwayBar("OAK", "28L") is not { } oak)
+        {
+            return;
+        }
+
+        // GitHub #1423: a crosser whose route stops it with its tail inside the far marking is a fouler, but it is moving, and it
+        // stops 60 ft outside the 150 ft band. Its tail leaves the band in under a second, long before the arrival's threshold, so
+        // the pilot, who judges what is on the pavement and in the band, lands.
+        AircraftState crosser = FarSideCrosser(oak, tailFt: 140.0, stopTailFt: 210.0);
+
+        Assert.Equal(RunwayUseKind.Fouling, RunwayOccupancy.Classify(crosser, oak.Runway, oak.Layout)?.Kind);
+        Assert.False(GoesAroundAt((oak.Runway, oak.Layout), crosser, "B738", ThirtySecondsOutNm, out _));
+        Assert.False(GoesAroundAt((oak.Runway, oak.Layout), crosser, "B738", PastTheCommitPointNm, out _));
+    }
+
+    [Fact]
+    public void MovingCrosser_RouteStopInsideTheBand_GoesAroundFromThirtySeconds()
+    {
+        if (RunwayBarFixture.RunwayBar("OAK", "28L") is not { } oak)
+        {
+            return;
+        }
+
+        // The same crosser with a route stop that leaves its tail 120 ft from the centreline: it will come to rest inside the band, so
+        // no projection clears it and the pilot goes around as soon as it is inside the decision window.
+        AircraftState crosser = FarSideCrosser(oak, tailFt: 100.0, stopTailFt: 120.0);
+
+        Assert.Equal(RunwayUseKind.Fouling, RunwayOccupancy.Classify(crosser, oak.Runway, oak.Layout)?.Kind);
+        Assert.True(GoesAroundAt((oak.Runway, oak.Layout), crosser, "B738", ThirtySecondsOutNm, out AircraftState arrival));
+        Assert.Contains(arrival.PendingWarnings, w => w.Contains("(crossing the runway, not clear in ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void FindBlockingOccupant_OutrightOccupantWinsOverAProjectedOne()
+    {
+        if (RunwayBarFixture.RunwayBar("OAK", "33", "F") is not { } oak)
+        {
+            return;
+        }
+
+        // A crosser projected clear only after the threshold is watched, not refused. An aircraft lined up and waiting on the same
+        // runway blocks outright, so the arrival goes around for it from the decision window whatever the crosser's projection says.
+        AircraftState projected = MidCrossing(oak.Layout, oak.Runway, oak.Bar);
+        projected.IndicatedAirspeed = 2;
+        projected.Targets.TargetSpeed = 3;
+        AircraftState linedUp = OnRunwayIn(oak.Runway, "B738", 300, 0, new LinedUpAndWaitingPhase());
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = OccupiedRunwayGoAround.FindBlockingOccupant(
+            [projected, linedUp],
+            Arrival("B738", 0.6, 150),
+            oak.Runway,
+            oak.Layout,
+            secondsToThreshold: 16.0
+        );
+
+        Assert.NotNull(blocker);
+        Assert.False(blocker.IsProjected);
+        Assert.Same(linedUp, blocker.Aircraft);
+    }
+
+    /// <summary>The blocker <see cref="OccupiedRunwayGoAround.FindBlockingOccupant"/> finds for <paramref name="occupant"/> alone.</summary>
+    private static OccupiedRunwayGoAround.BlockingOccupant? BlockerAt25Seconds(AircraftState occupant) =>
+        OccupiedRunwayGoAround.FindBlockingOccupant([occupant], Arrival("B738", 0.9, 250), Runway, layout: null, secondsToThreshold: 25.0);
+
+    [Fact]
+    public void FindBlockingOccupant_LandedLeaderRollingOut_IsProjected()
+    {
+        // A Category III leader rolling out at 30 kt 1,000 ft down blocks only by its projection: watched to the commit point.
+        AircraftState leader = Occupant("B738", OnRunway(1000), 30, new LandingPhase(), onGround: true);
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = BlockerAt25Seconds(leader);
+
+        Assert.NotNull(blocker);
+        Assert.True(blocker.IsProjected);
+    }
+
+    [Fact]
+    public void FindBlockingOccupant_LandedLeaderCommandedToStop_IsOutright()
+    {
+        // The same leader braking to a standstill on the runway is not a projection to watch.
+        AircraftState leader = Occupant("B738", OnRunway(1000), 30, new LandingPhase(), onGround: true);
+        leader.Targets.TargetSpeed = 0;
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = BlockerAt25Seconds(leader);
+
+        Assert.NotNull(blocker);
+        Assert.False(blocker.IsProjected);
+    }
+
+    [Fact]
+    public void FindBlockingOccupant_LandingLeaderAirborneInTheFlare_IsProjected()
+    {
+        // A Category III leader still in its flare 20 ft over the runway at 60 kt has not landed, so it earns no landed credit, but it is
+        // moving: watched to the commit point like one rolling out on the ground.
+        AircraftState leader = Occupant("B738", OnRunway(1000), 60, new LandingPhase(), onGround: false);
+        leader.Altitude = ElevationFt + 20;
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = BlockerAt25Seconds(leader);
+
+        Assert.NotNull(blocker);
+        Assert.True(blocker.IsProjected);
+    }
+
+    [Fact]
+    public void FindBlockingOccupant_DepartureRolling_IsProjected()
+    {
+        // A Category III departure rolling at 60 kt 500 ft down is projected short of 6,000 ft at the crossing: watched, not refused.
+        AircraftState departure = Occupant("B738", OnRunway(500), 60, new TakeoffPhase(), onGround: true);
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = BlockerAt25Seconds(departure);
+
+        Assert.NotNull(blocker);
+        Assert.True(blocker.IsProjected);
+    }
+
+    [Fact]
+    public void FindBlockingOccupant_DepartureLinedUpAndStopped_IsOutright()
+    {
+        // Lined up and waiting at a standstill: no motion to project, so it blocks from the decision window.
+        AircraftState departure = Occupant("B738", OnRunway(300), 0, new LinedUpAndWaitingPhase(), onGround: true);
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = BlockerAt25Seconds(departure);
+
+        Assert.NotNull(blocker);
+        Assert.False(blocker.IsProjected);
+    }
+
+    [Fact]
+    public void ProjectedCrosser_ArrivalDroppingThroughTheFloor_CommitsBeforeTheCommitPoint()
+    {
+        if (RunwayBarFixture.RunwayBar("OAK", "33", "F") is not { } oak)
+        {
+            return;
+        }
+
+        // A crosser projected clear only after the threshold is watched to the commit point. 28 s out with 60 ft under the arrival,
+        // 480 fpm still leaves 52 ft on the next tick, above the 50 ft floor, so it keeps watching; the arrival commits when its next
+        // tick would put it below that floor.
+        AircraftState crossing = MidCrossing(oak.Layout, oak.Runway, oak.Bar);
+        crossing.IndicatedAirspeed = 2;
+        crossing.Targets.TargetSpeed = 3;
+
+        Assert.False(GoesAroundAtVerticalSpeed((oak.Runway, oak.Layout), crossing, aglFt: 60, verticalSpeedFpm: -480));
+        Assert.True(GoesAroundAtVerticalSpeed((oak.Runway, oak.Layout), crossing, aglFt: 60, verticalSpeedFpm: -1200));
     }
 
     private const double FtPerSecondPerKt = GeoMath.FeetPerNm / 3600.0;
@@ -888,6 +1293,7 @@ public class OccupiedRunwayGoAroundTests
         AircraftState beyondOccupant = Occupant("C172", OnRunway(3500), 30, new StopAndGoPhase(), onGround: true);
         AircraftState inside = Arrival("C172", 0.4, 120);
         AircraftState insideOccupant = Occupant("C172", OnRunway(1000), 20, new StopAndGoPhase(), onGround: true);
+        insideOccupant.Targets.TargetSpeed = 0;
 
         Assert.False(GoesAround(beyond, beyondOccupant, setting: true));
         Assert.True(GoesAround(inside, insideOccupant, setting: true));
@@ -918,8 +1324,9 @@ public class OccupiedRunwayGoAroundTests
     [Fact]
     public void AirborneTouchAndGoShortOfTheDepartureDistance_GoesAroundAsADeparture()
     {
-        // Airborne but projected short of 6,000 ft and of the runway end at the threshold crossing: §3-10-3.a.2 is not met.
-        AircraftState arrival = Arrival("B738", 0.6, 150);
+        // 12.5 s out, inside the 15 s commit for a moving departure. Airborne but projected short of 6,000 ft and of the runway
+        // end at the threshold crossing: §3-10-3.a.2 is not met.
+        AircraftState arrival = Arrival("B738", 0.45, 150);
         AircraftState occupant = AirborneTouchAndGo("B738", 1500, 130);
 
         Assert.True(GoesAround(arrival, occupant, setting: true));
@@ -927,11 +1334,32 @@ public class OccupiedRunwayGoAroundTests
     }
 
     [Fact]
+    public void AirborneTouchAndGoShortOfTheDepartureDistance_WatchedUntilTheCommitPoint()
+    {
+        // The same climbing touch-and-go with the arrival about 25 s out: a moving departure blocks only by its projection, so the
+        // pilot keeps watching it until 15 s to the threshold instead of going around from the 30 s decision window.
+        AircraftState arrival = Arrival("B738", 0.9, 250);
+        // At 100 kt it is projected 5,700 ft down at the crossing, short of the 6,000 ft a.2 asks of a Category III pair.
+        AircraftState occupant = AirborneTouchAndGo("B738", 1500, 100);
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = OccupiedRunwayGoAround.FindBlockingOccupant(
+            [occupant],
+            arrival,
+            Runway,
+            layout: null,
+            secondsToThreshold: 25.0
+        );
+        Assert.NotNull(blocker);
+        Assert.True(blocker.IsProjected);
+        Assert.False(GoesAround(arrival, occupant, setting: true));
+    }
+
+    [Fact]
     public void LowApproachPastTheThresholdShortOfTheDepartureDistance_GoesAroundAsADeparture()
     {
         // A low approach is a departure once it crosses the landing threshold, so §3-10-3.a.2 protects the arrival behind
         // it; projected short of 6,000 ft and of the runway end at the arrival's threshold crossing, it is not met.
-        AircraftState arrival = Arrival("B738", 0.6, 150);
+        AircraftState arrival = Arrival("B738", 0.45, 150);
         AircraftState occupant = Occupant("B738", OnRunway(1500), 130, new LowApproachPhase(), onGround: false);
         occupant.Altitude = ElevationFt + 150;
         occupant.VerticalSpeed = 1500;
@@ -946,8 +1374,9 @@ public class OccupiedRunwayGoAroundTests
         // 7110.65 3-8-2 makes a touch-and-go a departure from touchdown; YAAT classifies it at liftoff as a simplification
         // and judges its ground interval by §3-10-3.a.2, so it earns no §3-10-3.a.1 landed credit however far down it is.
         // It will not be flying by the threshold crossing, so a.2 is not met and it blocks as a departure. It re-accelerates
-        // from the speed it carries, so it is barely rolling: at 5 kt it is still short of Vr 60 when the arrival crosses.
-        AircraftState arrival = Arrival("C172", 0.4, 120);
+        // from the speed it carries, so it is barely rolling: at 5 kt it is still short of Vr 60 when the arrival, 14.4 s out
+        // (inside the 15 s commit), crosses.
+        AircraftState arrival = Arrival("C172", 0.28, 120);
         AircraftState occupant = Occupant("C172", OnRunway(3500), 5, new TouchAndGoPhase(), onGround: true);
 
         Assert.False(SameRunwaySeparation.WillBeFlying(occupant, 20.0));
@@ -1177,7 +1606,7 @@ public class OccupiedRunwayGoAroundTests
     {
         // §3-10-3.a.1 credits an aircraft that has landed: one still floating in its landing phase 3,500 ft down has not, so
         // the Category I landmark does not apply to it.
-        AircraftState arrival = Arrival("C172", 0.4, 120);
+        AircraftState arrival = Arrival("C172", 0.28, 120);
         AircraftState occupant = Occupant("C172", OnRunway(3500), 60, new LandingPhase(), onGround: false);
         occupant.Altitude = ElevationFt + 20;
 
@@ -1199,11 +1628,32 @@ public class OccupiedRunwayGoAroundTests
     [Fact]
     public void CategoryIIIArrivalBehindLandedAircraft_GoesAround()
     {
-        // No landmark exception when either aircraft is Category III: the runway must be clear.
-        AircraftState arrival = Arrival("B738", 0.6, 150);
+        // 12.5 s out, inside the 15 s commit for a moving leader. No landmark exception when either aircraft is Category III:
+        // the runway must be clear.
+        AircraftState arrival = Arrival("B738", 0.45, 150);
         AircraftState occupant = Occupant("B738", OnRunway(5000), 60, new LandingPhase(), onGround: true);
 
         Assert.True(GoesAround(arrival, occupant, setting: true));
+    }
+
+    [Fact]
+    public void CategoryIIIArrivalBehindLandedAircraft_StillRollingOut_WatchedUntilTheCommitPoint()
+    {
+        // The same rolling leader with the arrival about 25 s out: it blocks only by its projection, so the pilot keeps watching it
+        // until 15 s to the threshold instead of going around from the 30 s decision window.
+        AircraftState arrival = Arrival("B738", 0.9, 250);
+        AircraftState occupant = Occupant("B738", OnRunway(5000), 60, new LandingPhase(), onGround: true);
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = OccupiedRunwayGoAround.FindBlockingOccupant(
+            [occupant],
+            arrival,
+            Runway,
+            layout: null,
+            secondsToThreshold: 25.0
+        );
+        Assert.NotNull(blocker);
+        Assert.True(blocker.IsProjected);
+        Assert.False(GoesAround(arrival, occupant, setting: true));
     }
 
     [Fact]
@@ -1213,7 +1663,7 @@ public class OccupiedRunwayGoAroundTests
         // runway by then — but a rollout with no exit resolved (no ground layout, or the planner has not committed)
         // is an unknown, and an unknown must read as "not clear". Category III either side means no landmark
         // exception, so the arrival still goes around.
-        AircraftState arrival = Arrival("B738", 0.6, 150);
+        AircraftState arrival = Arrival("B738", 0.45, 150);
         AircraftState occupant = Occupant("B738", OnRunway(5000), 90, new LandingPhase(), onGround: true);
 
         Assert.True(GoesAround(arrival, occupant, setting: true));
@@ -1292,10 +1742,10 @@ public class OccupiedRunwayGoAroundTests
     public void LandedCategoryIIIStillOnTheRunwayAtTheCrossing_GoesAround()
     {
         // Same occupant with its exit 1,000 ft ahead instead of 300: 12.6 s of rollout at the 47 kt braking mean plus
-        // 7.8 s of exit and tail clearance is ~20 s, past the arrival's 16.5 s crossing. Flying that rollout at the
+        // 7.8 s of exit and tail clearance is ~20 s, past the arrival's 12.5 s crossing. Flying that rollout at the
         // leader's present 74 kt (8.0 s) or stopping "clear" at the hold-short bar instead of a fuselage past it
         // (5.9 s) both report it clear in time — this arm is what catches either regressing.
-        AircraftState arrival = Arrival("B738", 0.6, 150);
+        AircraftState arrival = Arrival("B738", 0.45, 150);
         AircraftState occupant = Occupant(
             "B738",
             OnRunway(5000),
@@ -1312,7 +1762,7 @@ public class OccupiedRunwayGoAroundTests
     {
         // The pilot's transmission stays generic (a pilot does not read out the blocker's callsign); the instructor
         // gets a separate terminal line saying which aircraft it was and what it was doing.
-        AircraftState arrival = Arrival("B738", 0.6, 150);
+        AircraftState arrival = Arrival("B738", 0.45, 150);
         AircraftState occupant = Occupant("B738", OnRunway(5000), 60, new LandingPhase(), onGround: true);
 
         Assert.True(GoesAround(arrival, occupant, setting: true));
@@ -1352,7 +1802,7 @@ public class OccupiedRunwayGoAroundTests
     {
         // §3-10-3.a.2: an airborne departure need not have crossed the runway end when it is 6,000 ft
         // (either aircraft Category III) from the landing threshold — projected to the arrival's crossing.
-        AircraftState near = Arrival("B738", 0.6, 150);
+        AircraftState near = Arrival("B738", 0.45, 150);
         AircraftState nearOccupant = Occupant("B738", OnRunway(1000), 150, new TakeoffPhase(), onGround: false);
         nearOccupant.Altitude = ElevationFt + 100;
         AircraftState far = Arrival("B738", 0.6, 150);

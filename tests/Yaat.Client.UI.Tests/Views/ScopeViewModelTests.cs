@@ -50,6 +50,101 @@ public class ScopeViewModelTests
     private static void LoadSource(MainViewModel main) =>
         main.ScopeMaps.ApplyVideoMapsDtoForTesting(Facility(AreaLat, AreaLon, MapInfo(31), MapInfo(2), MapInfo(10)), null, null);
 
+    // OAK_TWR's STARS map group as the server sends it, with an empty slot and 9999, a map the catalogue lacks.
+    private static readonly List<int?> OakGroup = [590, 3, null, 592, 593, 595, 596, 9999];
+
+    // The catalogue's STARS ids in the server's list order: the group's maps plus 2 and 10.
+    private static readonly int[] OakCatalogue = [596, 10, 2, 590, 3, 592, 593, 595];
+
+    /// <summary>Loads maps 596, 10, 2, 590, 3, 592, 593 and 595 (in that list order) with the facility map group <paramref name="group"/>.</summary>
+    private static void LoadGrouped(MainViewModel main, List<int?> group) =>
+        main.ScopeMaps.ApplyVideoMapsDtoForTesting(
+            new FacilityVideoMapsDto(
+                "ZOA",
+                "NCT",
+                [new StarsAreaDto("A", "Area A", AreaLat, AreaLon, 60, [])],
+                [.. OakCatalogue.Select(id => MapInfo(id))],
+                [new MapGroupDto(group, [])]
+            ),
+            null,
+            null
+        );
+
+    [AvaloniaFact]
+    public void Scope_SeedsTheMapGroupSlots_ListsTheGroupFirst_AndDrawsByStarsId()
+    {
+        var main = new MainViewModel(new FakeFilePickerService());
+        foreach (int id in new[] { 2, 3, 590 })
+        {
+            main.CacheVideoMapForTesting(Map($"m{id}"));
+        }
+
+        LoadGrouped(main, OakGroup);
+        using var scope = new ScopeViewModel(main, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot);
+
+        Assert.Equal<int?>([590, 3, null, 592, 593, 595, 596, null], scope.MapGroupSlots.Select(t => t?.StarsId));
+        Assert.Equal([590, 3, 592, 593, 595, 596, 2, 10], scope.MapToggles.Select(t => t.StarsId));
+        Assert.Same(scope.MapToggles.Single(t => t.StarsId == 592), scope.MapGroupSlots[3]);
+
+        scope.SetMapOn(590, true);
+        scope.SetMapOn(3, true);
+        scope.SetMapOn(2, true);
+
+        Assert.Equal(["m2", "m3", "m590"], scope.VideoMaps.Select(m => m.MapId));
+    }
+
+    [AvaloniaFact]
+    public void Scope_AGroupNamingAMapTwice_FillsBothSlots_AndListsItOnce()
+    {
+        var main = new MainViewModel(new FakeFilePickerService());
+        LoadGrouped(main, [590, 590, 3]);
+
+        using var scope = new ScopeViewModel(main, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot);
+
+        Assert.Equal<int?>([590, 590, 3], scope.MapGroupSlots.Select(t => t?.StarsId));
+        Assert.Same(scope.MapGroupSlots[0], scope.MapGroupSlots[1]);
+        Assert.Single(scope.MapToggles, t => t.StarsId == 590);
+        Assert.Equal([590, 3, 2, 10, 592, 593, 595, 596], scope.MapToggles.Select(t => t.StarsId));
+    }
+
+    [AvaloniaFact]
+    public void Scope_CapturedPrefSet_SavesItsMapsInStarsIdOrder_WhateverTheToggleOrder()
+    {
+        var main = new MainViewModel(new FakeFilePickerService());
+        LoadGrouped(main, OakGroup);
+        using var scope = new ScopeViewModel(main, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot);
+        scope.SetMapOn(590, true);
+        scope.SetMapOn(3, true);
+        scope.SetMapOn(2, true);
+
+        Assert.Equal([2, 3, 590], scope.CapturePrefSet(null).Maps);
+    }
+
+    [AvaloniaFact]
+    public void Scope_ThePositionsMapGroup_WinsOverTheFacilitysGroup()
+    {
+        var main = new MainViewModel(new FakeFilePickerService());
+        main.ScopeMaps.ApplyPositionDisplayConfig(new PositionDisplayConfigDto([3, 2], [], ["OAK"], "3O", null, 7));
+        LoadGrouped(main, OakGroup);
+
+        using var scope = new ScopeViewModel(main, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot);
+
+        Assert.Equal<int?>([3, 2], scope.MapGroupSlots.Select(t => t?.StarsId));
+        Assert.Equal([3, 2, 10, 590, 592, 593, 595, 596], scope.MapToggles.Select(t => t.StarsId));
+    }
+
+    [AvaloniaFact]
+    public void Scope_WithNoMapGroup_HasNoSlots_AndListsByStarsId()
+    {
+        var main = new MainViewModel(new FakeFilePickerService());
+        LoadSource(main);
+
+        using var scope = new ScopeViewModel(main, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot);
+
+        Assert.Empty(scope.MapGroupSlots);
+        Assert.Equal([2, 10, 31], scope.MapToggles.Select(t => t.StarsId));
+    }
+
     [AvaloniaFact]
     public void Scope_OpenedBeforeTheSourceLoads_SeedsOnItsFirstLoad()
     {

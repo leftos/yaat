@@ -1,9 +1,10 @@
 #!/usr/bin/env pwsh
 # Builds and runs the full test suites for both yaat and yaat-server repos.
-# The two builds run in sequence; the two test suites then run in parallel, and each
-# suite's output is printed whole, in a fixed order, once both have finished. While they
-# run, each assembly's verdict and each failed test print as they happen, with a heartbeat
-# every minute naming the assemblies still running.
+# The two builds stay in sequence, but the yaat suite starts as soon as the yaat build passes and
+# runs while yaat-server builds, since it needs none of what that build produces. The two suites then
+# run in parallel, and each suite's output is printed whole, in a fixed order, once both have
+# finished. While they run, each assembly's verdict and each failed test print as they happen, with
+# a heartbeat every minute naming the assemblies still running.
 # Usage:
 #   pwsh tools/test-all.ps1                                        # Release (default — ~30% faster on Sim)
 #   pwsh tools/test-all.ps1 -Full                                  # Also run the heavy Nightly + PathfinderGrid sweeps
@@ -187,8 +188,12 @@ function Run-Step {
 # would run whatever binaries the last successful build left behind and print
 # "Passed!" lines that say nothing about the tree under test.
 function Stop-OnBuildFailure {
-    param([string]$Label)
-    Write-Host "`n$Label failed — tests skipped (they would run against stale binaries)." -ForegroundColor Red
+    param([string]$Label, [switch]$SuiteStarted)
+    if ($SuiteStarted) {
+        Write-Host "`n$Label failed — the run stopped the yaat suite it had already started." -ForegroundColor Red
+    } else {
+        Write-Host "`n$Label failed — tests skipped (they would run against stale binaries)." -ForegroundColor Red
+    }
     exit 1
 }
 
@@ -381,6 +386,15 @@ function New-Suite {
     }
 }
 
+# Ends suites that are still running: their test hosts first, then the rest of the run's own process
+# tree (a `dotnet test` whose hosts never started), then their jobs. A run that fails after a suite
+# has started (a failed yaat-server build) calls this so nothing it started outlives it.
+function Stop-RunningSuites {
+    param([hashtable[]]$Suites)
+    $null = Stop-TestAllSuites -RootPid $watchdogRootPid -HostNamePattern $watchdogHostNamePattern `
+        -ProcessNamePattern $watchdogProcessNamePattern -Suites $Suites -KillSuiteProcesses
+}
+
 # Prints one finished job's captured output and folds its result into $script:failed.
 function Complete-TestJob {
     param([string]$Label, $Job)
@@ -473,11 +487,11 @@ if ($NoBuild) {
     if (-not (Run-Step 'Build yaat' $yaatDir "dotnet build yaat.slnx -c $Config -p:TreatWarningsAsErrors=true")) {
         Stop-OnBuildFailure 'Build yaat'
     }
+}
+if ($BuildOnly) {
     if (-not (Run-Step 'Build yaat-server' $serverDir "dotnet build yaat-server.slnx -c $Config -p:TreatWarningsAsErrors=true $serverSimArg")) {
         Stop-OnBuildFailure 'Build yaat-server'
     }
-}
-if ($BuildOnly) {
     Write-Host "`nBoth builds passed; no tests run (-BuildOnly)." -ForegroundColor Green
     exit 0
 }
@@ -514,11 +528,39 @@ try {
     Pop-Location
 }
 
-Write-Host "`nRunning both test suites in parallel..." -ForegroundColor Cyan
+# The yaat suite needs nothing the yaat-server build produces: the Sim test host runs from the
+# binaries the yaat build just wrote, and the server build only re-checks yaat's Yaat.Sim and
+# Yaat.Client. Starting the suite now takes the server build off the critical path. The two builds
+# still never overlap each other, over shared obj/ trees.
+if ($NoBuild) {
+    Write-Host "`nRunning both test suites in parallel..." -ForegroundColor Cyan
+} else {
+    Write-Host "`nStarting the yaat test suite while yaat-server builds..." -ForegroundColor Cyan
+}
 $yaatLogPath = Join-Path $yaatDir '.tmp\test-all-yaat.log'
 $serverLogPath = Join-Path $yaatDir '.tmp\test-all-server.log'
 $null = New-Item -ItemType Directory -Path (Join-Path $yaatDir '.tmp') -Force
 $yaatTests = Start-TestJob $yaatDir "dotnet test yaat.slnx -c $Config --no-build $testFilter" -LogPath $yaatLogPath
+
+if (-not $NoBuild) {
+    if (-not (Run-Step 'Build yaat-server' $serverDir "dotnet build yaat-server.slnx -c $Config -p:TreatWarningsAsErrors=true $serverSimArg")) {
+        # The yaat suite is already running: stop its hosts, its `dotnet test` and its job before the
+        # run ends, say where its partial log is, and take the crash evidence the normal path takes.
+        Stop-RunningSuites @((New-Suite 'yaat' $yaatTests $yaatLogPath))
+        Write-Host "Stopped: yaat suite (yaat-server build failed); partial log at $yaatLogPath" -ForegroundColor Red
+        # The kill closed the job's runspace pipe, and Remove-Job waits a full minute on a pipe that is
+        # closed; the job ended with its process, so it is removed only when it ended on its own.
+        if ($yaatTests.State -in 'Completed', 'Failed') {
+            Remove-Job -Job $yaatTests -Force
+        }
+        if ($IsMacOS) {
+            Write-CrashEvidence -Folder $crashDumpDir -Since $crashScanStart -CopyTo (Join-Path $yaatDir '.tmp/dumps')
+        }
+        Stop-OnBuildFailure 'Build yaat-server' -SuiteStarted
+    }
+}
+
+Write-Host "`nRunning the yaat-server test suite alongside the yaat suite..." -ForegroundColor Cyan
 $serverTests = Start-TestJob $serverDir "dotnet test yaat-server.slnx -c $Config --no-build $serverSimArg $testFilter" -LogPath $serverLogPath
 
 $testOutcome = Wait-TestJobs @((New-Suite 'yaat' $yaatTests $yaatLogPath), (New-Suite 'server' $serverTests $serverLogPath))

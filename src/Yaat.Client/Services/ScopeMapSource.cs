@@ -9,7 +9,7 @@ namespace Yaat.Client.Services;
 
 /// <summary>
 /// One video map of the loaded facility as the Scope lists it: the server's map info plus whether the user favourited it
-/// for the ARTCC, airport or scenario the maps were loaded for.
+/// for the ARTCC, airport or Radar settings key (the student position, else the scenario) the maps were loaded for.
 /// </summary>
 public sealed record ScopeMapInfo(
     string MapId,
@@ -20,7 +20,7 @@ public sealed record ScopeMapInfo(
     bool TdmOnly,
     bool IsFavoriteArtcc,
     bool IsFavoriteAirport,
-    bool IsFavoriteScenario
+    bool IsFavoritePosition
 );
 
 /// <summary>
@@ -44,6 +44,9 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
     private LatLon _primaryAirportPosition;
     private LatLon? _areaFallbackCenter;
     private Func<string, double?>? _getAirportElevation;
+
+    // The favourite keys the last LoadAsync was given, which FinishLoadForTesting finishes a load under.
+    private LoadKeys? _requestedKeys;
 
     private string? _mvaFacilityId;
     private string? _primaryAirportId;
@@ -141,8 +144,11 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
     /// <summary>The airport key the loaded maps' favourites are read under; null when the load named none.</summary>
     public string? ActiveAirportId { get; private set; }
 
-    /// <summary>The scenario key the loaded maps' favourites are read under; null when the load named none.</summary>
-    public string? ActiveScenarioId { get; private set; }
+    /// <summary>
+    /// The Radar settings key (the student position, else the scenario) the loaded maps' third favourites are read under;
+    /// null when the load named none.
+    /// </summary>
+    public RadarSettingsKey? ActiveSettingsKey { get; private set; }
 
     /// <summary>Counts load starts and clears; only the latest load applies its maps and marks the source ready.</summary>
     internal int Generation { get; private set; }
@@ -157,13 +163,17 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
     public event EventHandler? Cleared;
 
     /// <summary>Loads the facility's video maps for <paramref name="artccId"/> and downloads them; a failure is logged, never thrown.</summary>
-    public Task LoadAsync(string artccId, string? airportId, string? scenarioId) =>
-        RunLoadAsync(
+    public Task LoadAsync(string artccId, string? airportId, RadarSettingsKey? settingsKey)
+    {
+        var keys = new LoadKeys(artccId, airportId, settingsKey);
+        _requestedKeys = keys;
+        return RunLoadAsync(
             BeginLoad(),
-            new LoadKeys(artccId, airportId, scenarioId),
+            keys,
             () => _connection.GetFacilityVideoMapsForArtccAsync(artccId, airportId),
             maps => _videoMapService.LoadMapsAsync(artccId, maps)
         );
+    }
 
     /// <summary>
     /// Applies a scenario activation: its primary airport, the facility's maps when an ARTCC is set, and a STARS position's
@@ -175,7 +185,7 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
 
         if (!string.IsNullOrEmpty(artccId))
         {
-            _ = LoadAsync(artccId, bootstrap.PrimaryAirportId, bootstrap.ScenarioId);
+            _ = LoadAsync(artccId, bootstrap.PrimaryAirportId, RadarSettingsKey.For(bootstrap.StudentPositionCallsign, bootstrap.ScenarioId));
         }
 
         if (bootstrap.PositionDisplayConfig is { NoStarsDisplay: false })
@@ -336,11 +346,11 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
     /// </summary>
     /// <param name="dto">The facility's maps; its ARTCC id is the favourites' ARTCC key.</param>
     /// <param name="airportId">The airport key a load would have been given.</param>
-    /// <param name="scenarioId">The scenario key a load would have been given.</param>
-    internal void ApplyVideoMapsDtoForTesting(FacilityVideoMapsDto dto, string? airportId, string? scenarioId) =>
+    /// <param name="settingsKey">The Radar settings key a load would have been given.</param>
+    internal void ApplyVideoMapsDtoForTesting(FacilityVideoMapsDto dto, string? airportId, RadarSettingsKey? settingsKey) =>
         RunLoadAsync(
                 BeginLoad(),
-                new LoadKeys(dto.ArtccId, airportId, scenarioId),
+                new LoadKeys(dto.ArtccId, airportId, settingsKey),
                 () => Task.FromResult<FacilityVideoMapsDto?>(dto),
                 _ => Task.FromResult(new List<VideoMapData>())
             )
@@ -353,12 +363,15 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
     /// <summary>
     /// Ends the load <paramref name="token"/> started as <see cref="LoadAsync"/> would once the server answered with
     /// <paramref name="dto"/> (null for no maps), its download then failing with <paramref name="downloadFailure"/> when one
-    /// is given. Test seam.
+    /// is given, under the favourite keys the last <see cref="LoadAsync"/> was given (none without one). Test seam.
     /// </summary>
     internal void FinishLoadForTesting(int token, FacilityVideoMapsDto? dto, Exception? downloadFailure) =>
         RunLoadAsync(
                 token,
-                new LoadKeys(dto?.ArtccId ?? "", null, null),
+                (_requestedKeys ?? new LoadKeys("", null, null)) with
+                {
+                    ArtccId = dto?.ArtccId ?? "",
+                },
                 () => Task.FromResult(dto),
                 _ => (downloadFailure is null) ? Task.FromResult(new List<VideoMapData>()) : Task.FromException<List<VideoMapData>>(downloadFailure)
             )
@@ -444,7 +457,7 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
     {
         ActiveArtccId = string.IsNullOrWhiteSpace(keys.ArtccId) ? null : keys.ArtccId.ToUpperInvariant();
         ActiveAirportId = MainViewModel.NormalizeFavoriteAirportId(keys.AirportId);
-        ActiveScenarioId = keys.ScenarioId;
+        ActiveSettingsKey = keys.SettingsKey;
     }
 
     private void ApplyVideoMapsDto(FacilityVideoMapsDto dto)
@@ -465,7 +478,7 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
                     map.TdmOnly,
                     IsFavorite(FavoriteMapScope.Artcc, ActiveArtccId, map.Id),
                     IsFavorite(FavoriteMapScope.Airport, ActiveAirportId, map.Id),
-                    IsFavorite(FavoriteMapScope.Scenario, ActiveScenarioId, map.Id)
+                    (ActiveSettingsKey is { } settingsKey) && IsFavorite(settingsKey.MapScope, settingsKey.Value, map.Id)
                 )
             );
         }
@@ -497,5 +510,5 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
     }
 
     /// <summary>The keys a load reads the maps' favourites under.</summary>
-    private sealed record LoadKeys(string ArtccId, string? AirportId, string? ScenarioId);
+    private sealed record LoadKeys(string ArtccId, string? AirportId, RadarSettingsKey? SettingsKey);
 }

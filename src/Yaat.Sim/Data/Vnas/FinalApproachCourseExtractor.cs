@@ -225,4 +225,11 @@ public static class FinalApproachCourseExtractor
 /// Non-null for parallel-offset approaches whose published MAP fix is laterally offset from the threshold.
 /// </param>
 /// <param name="AnchorLon">Longitude of the lateral anchor; see <see cref="AnchorLat"/>.</param>
-public sealed record FinalApproachCourseResult(TrueHeading Course, double? AnchorLat, double? AnchorLon);
+public sealed record FinalApproachCourseResult(TrueHeading Course, double? AnchorLat, double? AnchorLon)
+{
+    /// <summary>The lateral anchor, or null when it is the runway threshold.</summary>
+    public LatLon? Anchor => ((AnchorLat is { } lat) && (AnchorLon is { } lon)) ? new LatLon(lat, lon) : null;
+
+    /// <summary>The lateral anchor, else <paramref name="threshold"/>: the point the final approach course runs through.</summary>
+    public LatLon AnchorOr(LatLon threshold) => Anchor ?? threshold;
+}

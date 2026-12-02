@@ -246,6 +246,7 @@ public class MainViewModelClearTerminalOnScenarioLoadTests
                 ScenarioName = "OAK Ground",
                 PrimaryAirportId = "OAK",
                 PositionDisplayConfig = null,
+                StudentPositionCallsign = null,
                 FlightStripsConfig = null,
                 Aircraft = [],
                 ElapsedSeconds = 0,

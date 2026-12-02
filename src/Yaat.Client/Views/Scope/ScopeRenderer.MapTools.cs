@@ -15,7 +15,7 @@ public sealed partial class ScopeRenderer
     {
         if (snapshot.Overlays is { } overlays)
         {
-            _mapTools.DrawUnder(canvas, overlays, vp, snapshot.Brightness);
+            _mapTools.DrawUnder(canvas, overlays, vp, snapshot.Brightness, snapshot.Frame.SymbolTemplateId == ScopeTemplates.EramId);
         }
     }
 

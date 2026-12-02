@@ -183,23 +183,16 @@ internal static class PatternCommandHandler
         // below (the wrong-side crossing's waypoints, the entry's, the circuit's) agrees with what the phases fly.
         double? circuitAltitudeOverrideFt = CircuitPatternAltitudeOverride(aircraft, runway, satisfiedTransitionAltitude);
 
-        // The terminal phase of the rebuilt circuit follows the controller's
-        // standing landing clearance, not the transient pattern turn-direction.
-        // A full-stop CLAND must survive a later pattern-entry command
-        // (EF/ERB/ELB/...) — every entry stamps TrafficDirection (below) for
-        // go-around geometry, so reading that field as touch-and-go intent turns
-        // a cleared-to-land aircraft into a touch-and-go on the second entry.
-        // Only an explicit TG/COPT/SG/LA authorizes a non-full-stop terminal.
-        // With no landing clearance, fall back to pattern-work state (closed
-        // traffic via MRT/MLT/CTO defaults to touch-and-go and re-enters; a plain
-        // entry full-stops and auto-goes-around at minimums if never cleared).
-        bool touchAndGo = standingClearance switch
+        // Standing clearance first, then closed-traffic intent (see PatternTerminalIsTouchAndGo).
+        bool touchAndGo = PatternTerminalIsTouchAndGo(standingClearance, aircraft);
+
+        // A full-stop final entry with no standing clearance ends closed traffic: the aircraft has
+        // left the pattern (or never entered it), so its persistent direction must not make the next
+        // entry a touch-and-go. Go-around geometry still reads the transient Phases.TrafficDirection.
+        if ((request.EntryLeg == PatternEntryLeg.Final) && !touchAndGo && (standingClearance is null))
         {
-            ClearanceType.ClearedToLand => false,
-            ClearanceType.ClearedForOption or ClearanceType.ClearedTouchAndGo or ClearanceType.ClearedStopAndGo or ClearanceType.ClearedLowApproach =>
-                true,
-            _ => aircraft.Phases.TrafficDirection is not null,
-        };
+            aircraft.Pattern.TrafficDirection = null;
+        }
 
         // EF (Enter Final) doesn't carry an L/R in its verb, so the dispatcher passes
         // null. Defer to the runway's natural pattern direction: 28R with 28L present
@@ -2403,6 +2396,26 @@ internal static class PatternCommandHandler
             _ => -1,
         };
 
+    /// <summary>
+    /// The terminal phase a rebuilt circuit ends in. The controller's standing landing clearance decides
+    /// when there is one — <c>CLAND</c> full-stops, an option clearance cycles — and without one only an
+    /// aircraft staying in the pattern touch-and-goes. Staying in the pattern needs both the persistent
+    /// <see cref="AircraftPattern.TrafficDirection"/> (MRT/MLT/CTO MLT, which survives an FH vector) and
+    /// this circuit's <see cref="PhaseList.TrafficDirection"/>: every pattern entry stamps the transient
+    /// one for go-around geometry, so it alone is not pattern-work intent. Shared by the entry rebuild
+    /// and <see cref="RebuildPatternFromLeg"/> so both pick the terminal the same way.
+    /// </summary>
+    private static bool PatternTerminalIsTouchAndGo(ClearanceType? standingClearance, AircraftState aircraft)
+    {
+        return standingClearance switch
+        {
+            ClearanceType.ClearedToLand => false,
+            ClearanceType.ClearedForOption or ClearanceType.ClearedTouchAndGo or ClearanceType.ClearedStopAndGo or ClearanceType.ClearedLowApproach =>
+                true,
+            _ => (aircraft.Pattern.TrafficDirection is not null) && (aircraft.Phases?.TrafficDirection is not null),
+        };
+    }
+
     private static PatternDirection? CurrentPatternDirection(AircraftState aircraft)
     {
         return aircraft.Phases?.CurrentPhase switch
@@ -2480,7 +2493,9 @@ internal static class PatternCommandHandler
             aircraft.Pattern.AltitudeOverrideFt
         );
 
-        bool touchAndGo = aircraft.Phases.TrafficDirection is not null;
+        // Same terminal rule as the entry rebuild: a standing landing clearance decides, then the
+        // persistent-plus-transient pattern-work intent (see PatternTerminalIsTouchAndGo).
+        bool touchAndGo = PatternTerminalIsTouchAndGo(aircraft.Phases.LandingClearance, aircraft);
         List<Phase> circuitPhases = PatternBuilder.BuildCircuit(
             new PatternCircuitRequest
             {

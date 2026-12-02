@@ -171,14 +171,10 @@ public sealed partial class ScopeViewModel
 
     /// <summary>
     /// The owner kind an entry reads <paramref name="ac"/>'s dialect from (<see cref="ScopeOwnerKind.TemplateIdFor"/>): an
-    /// unowned track takes the zoom band's <see cref="ScopeZoomBand.Unowned"/> on the Mixed and EuroScope profiles, which read
-    /// entries alike, and ERAM on any other.
+    /// unowned track takes the zoom band's <see cref="ScopeZoomBand.Unowned"/> on the Mixed profile, and ERAM on any other.
     /// </summary>
     private string EntryOwnerTemplateId(AircraftModel ac) =>
-        ScopeOwnerKind.TemplateIdFor(
-            ac,
-            (ProfileKind is ScopeProfileKind.Mixed or ScopeProfileKind.EuroScope) ? EffectiveBand.Unowned : ScopeTemplates.EramId
-        );
+        ScopeOwnerKind.TemplateIdFor(ac, (ProfileKind == ScopeProfileKind.Mixed) ? EffectiveBand.Unowned : ScopeTemplates.EramId);
 
     /// <summary>
     /// The entry and its caret, wrapped, the last <see cref="PreviewLineCap"/> lines; empty while nothing is typed. An entry
@@ -325,6 +321,52 @@ public sealed partial class ScopeViewModel
         FillTrack(callsign);
         RunEntry(OwnerTemplateIdOf(callsign));
     }
+
+    /// <summary>
+    /// A left click on a track, as CRC's runs one: on a STARS-dialect track an entry that takes one clicked track runs on it at
+    /// once (<see cref="FillTrackAndRun"/>), a dot command included; anything else fills and waits as it did
+    /// (<see cref="FillTrackFromClick"/>): the two-click entries (the implied <c>*</c>, <c>MIN</c>), a <c>*T</c> line's slew, an
+    /// ERAM entry, an entry that reads as nothing and an empty preview.
+    /// </summary>
+    internal void LeftClickTrack(string callsign)
+    {
+        if (!RunsOnLeftClick(callsign))
+        {
+            FillTrackFromClick(callsign);
+            return;
+        }
+
+        // The clicked track is the run's target whatever was selected before: an entry with no slew of its own is resolved
+        // against the selection (ResolveEntry).
+        SelectAircraft(callsign);
+        FillTrackAndRun(callsign);
+    }
+
+    // Whether a left click on callsign runs the entry at once, as CRC's HandleItemClicked does, rather than filling it: it is
+    // no entry that waits for a second click, and it takes one clicked track.
+    private bool RunsOnLeftClick(string callsign) => (EntryText.Length > 0) && !AwaitsSecondClick && TakesOneClickedTrack(callsign);
+
+    // Whether the entry takes the click and waits for another one (CRC's CurrentCommandRequiresTwoClickedItems): a *T line,
+    // whose press is its slew, and MIN, whose second clicked track runs it.
+    private bool AwaitsSecondClick =>
+        RangeBearingEntryTakesPress
+        || (StarsEntryParser.ReadRangeBearing(EntryText) is not null)
+        || (StarsEntryParser.TryRead(EntryText.Trim()) is { Need: StarsEntryNeed.MinimumSeparation });
+
+    // Whether the entry takes one clicked track and runs: a supported STARS entry read in the clicked track's dialect, or a
+    // dot command with text after the dot on a display that reads STARS for that track (a lone dot names no command).
+    private bool TakesOneClickedTrack(string callsign) =>
+        ScopeEntryClassifier.Classify(EntryText, ProfileKind, OwnerTemplateIdOf(callsign), Main.Preferences.CommandScheme) switch
+        {
+            { Kind: ScopeEntryKind.Stars, Supported: true } => true,
+            { Kind: ScopeEntryKind.Dot } when EntryText.Trim().Length > 1 => ReadsStarsAt(callsign),
+            _ => false,
+        };
+
+    // Whether a dot command typed here reads on a STARS display, by the classifier's own dialect rule (DialectOf): a dot
+    // command names no verb, so none of the rule's verb cases apply.
+    private bool ReadsStarsAt(string callsign) =>
+        ScopeEntryClassifier.DialectOf(ProfileKind, OwnerTemplateIdOf(callsign), "") == ScopeProfileKind.Stars;
 
     /// <summary>
     /// The owner kind of the track <paramref name="callsign"/> names (<see cref="ScopeOwnerKind.TemplateIdFor"/>), which a click on
@@ -476,7 +518,7 @@ public sealed partial class ScopeViewModel
     /// </returns>
     public bool ExecuteEntry() => RunEntry(SelectedOwnerTemplateId);
 
-    // Runs the entry, read in the dialect the owner kind ownerTemplateId picks on Mixed or EuroScope.
+    // Runs the entry, read in the dialect the owner kind ownerTemplateId picks on Mixed.
     private bool RunEntry(string? ownerTemplateId)
     {
         string entry = EntryText.Trim();

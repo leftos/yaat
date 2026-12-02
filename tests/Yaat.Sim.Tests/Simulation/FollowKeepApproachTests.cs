@@ -172,7 +172,7 @@ public class FollowKeepApproachTests(ITestOutputHelper output)
         (double Lat, double Lon) fix =
             NavigationDatabase.Instance.GetFixPosition(setup.DctFix) ?? throw new InvalidOperationException($"{setup.DctFix} missing");
         ac.Declination = setup.Declination;
-        ac.Procedure = new AircraftProcedure { DestinationRunway = null };
+        ac.Procedure = new AircraftProcedure();
         ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = setup.DctFix, Position = new LatLon(fix.Lat, fix.Lon) });
         var cmd = new ClearedApproachCommand(
             setup.ApproachId,
@@ -187,7 +187,7 @@ public class FollowKeepApproachTests(ITestOutputHelper output)
             CrossFixAltitude: null,
             CrossFixAltType: null
         );
-        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac);
+        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac, 0);
         Assert.True(capp.Success, capp.Message);
     }
 

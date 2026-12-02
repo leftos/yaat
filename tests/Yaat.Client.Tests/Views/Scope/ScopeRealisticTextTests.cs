@@ -36,7 +36,7 @@ public sealed class ScopeRealisticTextTests : IDisposable
     // CRC's ERAM full-block yellow at the default brightness groups, duplicated rather than exposed.
     private static readonly SKColor FdbYellow = new(196, 196, 0);
 
-    private static readonly ScopePalette NoTints = new(null, null, SKColors.White);
+    private static readonly ScopePalette NoTints = new(null, null, SKColors.White, null);
 
     // A viewer whose ERAM sector is 44, for a track's VCI mark to light on.
     private static readonly ScopeViewer Viewer44 = new(null, "ZOA", "44");
@@ -77,6 +77,7 @@ public sealed class ScopeRealisticTextTests : IDisposable
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: templateId,
             EramMetrics: eram
         );
 

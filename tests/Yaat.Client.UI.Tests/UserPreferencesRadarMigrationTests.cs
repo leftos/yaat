@@ -590,7 +590,7 @@ public class UserPreferencesRadarMigrationTests
     [Theory]
     [InlineData(3)]
     [InlineData(4)]
-    public void OldFileWithRemovedRadarKeys_Loads_KeepsRadarSettings_AndDropsTheRemovedKeys(int version)
+    public void OldFileWithRemovedRadarKeys_Loads_AndDropsTheRemovedKeysAndTheRadarSettings(int version)
     {
         WriteFile(
             version,
@@ -610,15 +610,24 @@ public class UserPreferencesRadarMigrationTests
                 file["radarViewWindowGeometry"] = Geometry(9, 9, 999, 999);
                 file["isRadarViewPoppedOut"] = true;
                 file["extraRadarViews"] = Extras((2, "KOAK"));
+                file["favoriteVideoMapsByScenario"] = new JsonObject { ["S1"] = new JsonArray { "map-1" } };
+                file["favoriteMetarStationsByScenario"] = new JsonObject { ["S1"] = new JsonArray { "OAK" } };
             }
         );
 
         JsonObject saved = SaveAndReadBack(new UserPreferences());
 
-        JsonNode s1 = saved["radarSettings"]!["S1"]!;
-        Assert.Equal(25, s1["rangeNm"]!.GetValue<double>());
-        Assert.Equal("SFO270010", s1["pinnedMarkers"]![0]!.GetValue<string>());
-        string[] removed = ["radarDcbVisible", "collapseStudentDatablocks", "radarViewWindowGeometry", "isRadarViewPoppedOut", "extraRadarViews"];
+        Assert.Equal("map-1", saved["favoriteVideoMapsByScenario"]!["S1"]![0]!.GetValue<string>());
+        Assert.Equal("OAK", saved["favoriteMetarStationsByScenario"]!["S1"]![0]!.GetValue<string>());
+        string[] removed =
+        [
+            "radarSettings",
+            "radarDcbVisible",
+            "collapseStudentDatablocks",
+            "radarViewWindowGeometry",
+            "isRadarViewPoppedOut",
+            "extraRadarViews",
+        ];
         Assert.All(removed, key => Assert.False(saved.ContainsKey(key), key));
         Assert.Equal(16, saved["radarFlyoutFontSize"]!.GetValue<int>());
     }
@@ -645,7 +654,9 @@ public class UserPreferencesRadarMigrationTests
 
         var prefs = new UserPreferences();
 
-        Assert.Equal(["euroscope", "euroscope", "euroscope", "euroscope", "euroscope"], EuroScopeRoomTypes.Select(prefs.GetScopeProfileOverride));
+        // The v7 step then makes each the STARS profile with the EuroScope datablock.
+        Assert.Equal(["stars", "stars", "stars", "stars", "stars"], EuroScopeRoomTypes.Select(prefs.GetScopeProfileOverride));
+        Assert.Equal(["euroscope", "euroscope", "euroscope", "euroscope", "euroscope"], EuroScopeRoomTypes.Select(prefs.GetScopeDatablockOverride));
         Assert.False(WrittenFile().ContainsKey("euroScopeMode"));
     }
 
@@ -658,5 +669,33 @@ public class UserPreferencesRadarMigrationTests
 
         Assert.All(EuroScopeRoomTypes, type => Assert.Null(prefs.GetScopeProfileOverride(type)));
         Assert.Empty(WrittenFile()["scopeProfileByPositionType"]!.AsObject());
+    }
+
+    [Fact]
+    public void V6EuroScopePicks_BecomeStarsWithTheEuroScopeDatablock_AndOtherPicksAreUntouched()
+    {
+        File.WriteAllText(
+            PreferencesPath,
+            new JsonObject
+            {
+                ["preferencesVersion"] = 6,
+                ["scopeProfileByPositionType"] = new JsonObject
+                {
+                    ["APP"] = "euroscope",
+                    ["*"] = "EuroScope",
+                    ["TWR"] = "eram",
+                },
+            }.ToJsonString()
+        );
+
+        var prefs = new UserPreferences();
+
+        Assert.Equal(("stars", "euroscope"), (prefs.GetScopeProfileOverride("APP"), prefs.GetScopeDatablockOverride("APP")));
+        Assert.Equal(("stars", "euroscope"), (prefs.GetScopeProfileOverride(null), prefs.GetScopeDatablockOverride(null)));
+        Assert.Equal(("eram", null), (prefs.GetScopeProfileOverride("TWR"), prefs.GetScopeDatablockOverride("TWR")));
+        Assert.Equal((null, null), (prefs.GetScopeProfileOverride("GND"), prefs.GetScopeDatablockOverride("GND")));
+        JsonObject written = WrittenFile();
+        Assert.Equal("euroscope", written["scopeDatablockByPositionType"]!["APP"]!.GetValue<string>());
+        Assert.Equal(7, written["preferencesVersion"]!.GetValue<int>());
     }
 }

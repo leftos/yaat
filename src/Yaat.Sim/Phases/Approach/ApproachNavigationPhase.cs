@@ -84,6 +84,12 @@ public sealed class ApproachNavigationPhase : Phase
 
     public override void OnStart(PhaseContext ctx)
     {
+        // The missed approach is a new route: no fix the first arrival sequenced is behind the aircraft on it.
+        if (IsMissedApproach)
+        {
+            ctx.Targets.ClearSequencedFixes();
+        }
+
         _currentFixIndex = PostTurnJoin is { } join ? FirstFixAheadOnInbound(ctx.Aircraft.Position, join) : 0;
         if (_currentFixIndex < Fixes.Count)
         {
@@ -196,6 +202,13 @@ public sealed class ApproachNavigationPhase : Phase
             // Fire any AT fix triggers in the command queue for this fix
             FlightPhysics.NotifyFixSequenced(ctx.Aircraft, fix.Name);
 
+            // A block that trigger fired may have ended this phase (a direct re-pointing the approach past it, a clear): it
+            // flies nothing more.
+            if (Status is PhaseStatus.Skipped or PhaseStatus.Completed)
+            {
+                return false;
+            }
+
             if (_currentFixIndex >= Fixes.Count)
             {
                 return true;
@@ -240,27 +253,50 @@ public sealed class ApproachNavigationPhase : Phase
             ? GeoMath.DistanceNm(ctx.Aircraft.Position, LandingThreshold.Resolve(runway, ctx.GroundLayout))
             : double.PositiveInfinity;
 
+    /// <summary>
+    /// Points the running phase at the fix at <paramref name="fixIndex"/>: the aircraft proceeds direct to it and flies the
+    /// approach on from it, the fixes before it skipped (a direct to a fix on the cleared approach, AIM 5-4-6.h).
+    /// </summary>
+    /// <param name="fixIndex">Index into <see cref="Fixes"/> of the fix to proceed direct to.</param>
+    /// <param name="ctx">The context of the aircraft flying this phase.</param>
+    internal void RejoinAt(int fixIndex, PhaseContext ctx)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(fixIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(fixIndex, Fixes.Count);
+        _currentFixIndex = fixIndex;
+        NavigateToCurrentFix(ctx);
+    }
+
     private void NavigateToCurrentFix(PhaseContext ctx)
     {
         ApproachFix fix = Fixes[_currentFixIndex];
 
+        // Past a hold-in-lieu at this phase's last fix the approach goes on through the fixes flown after the hold: on the
+        // route too, for the speed look-ahead and the route overlay, with the hold's fix flown over so the route never turns
+        // short of the hold.
+        IReadOnlyList<ApproachFix> pastHold = FixesPastHold(ctx.Aircraft.Phases);
+        bool overflyLast = pastHold.Count > 0;
+
         ctx.Targets.NavigationRoute.Clear();
-        ctx.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Latitude, fix.Longitude) });
+        ctx.Targets.NavigationRoute.Add(
+            new NavigationTarget
+            {
+                Name = fix.Name,
+                Position = new LatLon(fix.Latitude, fix.Longitude),
+                IsFlyOver = overflyLast && (_currentFixIndex == Fixes.Count - 1),
+            }
+        );
 
         // Add remaining fixes so UpdateSpeedPlanning can scan ahead for speed constraints.
         // Only SpeedRestriction is set — the phase handles altitude constraints itself.
         for (int i = _currentFixIndex + 1; i < Fixes.Count; i++)
         {
-            ApproachFix future = Fixes[i];
-            ctx.Targets.NavigationRoute.Add(
-                new NavigationTarget
-                {
-                    Name = future.Name,
-                    Position = new LatLon(future.Latitude, future.Longitude),
-                    SpeedRestriction = future.SpeedRestriction,
-                    IsFlyOver = future.IsFlyOver,
-                }
-            );
+            ctx.Targets.NavigationRoute.Add(LookAheadTarget(Fixes[i], overflyLast && (i == Fixes.Count - 1)));
+        }
+
+        foreach (ApproachFix future in pastHold)
+        {
+            ctx.Targets.NavigationRoute.Add(LookAheadTarget(future, false));
         }
 
         // Speed restriction is applied per fix; altitude is owned by the per-tick
@@ -272,6 +308,37 @@ public sealed class ApproachNavigationPhase : Phase
             ctx.Targets.TargetSpeed = speed;
             _spacingCeilingKts = speed;
         }
+    }
+
+    /// <summary>A route target ahead of the fix flown to: its position, fly-over and speed restriction, not its altitude.</summary>
+    private static NavigationTarget LookAheadTarget(ApproachFix fix, bool flyOver) =>
+        new()
+        {
+            Name = fix.Name,
+            Position = new LatLon(fix.Latitude, fix.Longitude),
+            SpeedRestriction = fix.SpeedRestriction,
+            IsFlyOver = fix.IsFlyOver || flyOver,
+        };
+
+    /// <summary>
+    /// The fixes of the approach navigation that <paramref name="phases"/> flies after a hold-in-lieu of a procedure turn
+    /// straight after this phase (the hold at this phase's last fix); empty when no hold-in-lieu follows it, as for every
+    /// approach without one.
+    /// </summary>
+    internal IReadOnlyList<ApproachFix> FixesPastHold(PhaseList? phases)
+    {
+        if ((phases is null) || IsMissedApproach)
+        {
+            return [];
+        }
+
+        int index = phases.Phases.IndexOf(this);
+        if ((index < 0) || (index + 2 >= phases.Phases.Count) || (phases.Phases[index + 1] is not HoldingPatternPhase { IsHoldInLieu: true }))
+        {
+            return [];
+        }
+
+        return (phases.Phases[index + 2] is ApproachNavigationPhase { IsMissedApproach: false } next) ? next.Fixes : [];
     }
 
     /// <summary>
@@ -393,7 +460,8 @@ public sealed class ApproachNavigationPhase : Phase
             // the phase list itself for a re-sequence; clearing the phase first would drop the approach.
             CanonicalCommandType.Follow => CommandAcceptance.Allowed,
             CanonicalCommandType.OnCourse => OnCourseOnApproach,
-            // Everything else (heading, direct-to, etc.) takes the aircraft off the approach
+            // Everything else (heading, direct-to, etc.) takes the aircraft off the approach, except a direct to a fix on
+            // the cleared approach, which the dispatcher keeps before it clears anything (ApproachDirectTo).
             _ => CommandAcceptance.ClearsPhase,
         };
     }

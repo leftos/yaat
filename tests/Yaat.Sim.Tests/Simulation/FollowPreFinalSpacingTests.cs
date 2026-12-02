@@ -158,7 +158,7 @@ public class FollowPreFinalSpacingTests(ITestOutputHelper output)
         LatLon position = GeoMath.ProjectPoint(vpcol, Oak28R().TrueHeading.ToReciprocal(), 4.0);
         AircraftState ac = MakeAircraft(Follower, type, position, new TrueHeading(GeoMath.BearingTo(position, vpcol)), 3000, ias);
         ac.Declination = 13.0;
-        ac.Procedure = new AircraftProcedure { DestinationRunway = null };
+        ac.Procedure = new AircraftProcedure();
         ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = "VPCOL", Position = vpcol });
         var cmd = new ClearedApproachCommand(
             "I28R",
@@ -173,7 +173,7 @@ public class FollowPreFinalSpacingTests(ITestOutputHelper output)
             CrossFixAltitude: null,
             CrossFixAltType: null
         );
-        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac);
+        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac, 0);
         Assert.True(capp.Success, capp.Message);
         return ac;
     }

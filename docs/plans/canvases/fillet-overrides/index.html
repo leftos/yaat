@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YAAT-3271 / YAAT-3272: Airport Editor fillet override tools — four questions</title>
+<style>
+  :root {
+    --page: #141416; --text: #d6d8dc; --muted: #8e939c; --accent: #3d8bfd;
+    --win: #1F1F1F; --bar: #242424; --line: #3D3D3D; --map: #0E0E1A;
+    --twy: #ffc83c; --edge: #39c5e0; --arc: #c792ea; --warn: #ffb020; --err: #ff5b5b; --sel: #FFC107;
+    --ovr: #4ee6a0; --skipgrey: #8a8f98; --ok: #5fcf80;
+    --label: #B0B0B0; --head: #E0E0E0; --fluent: #0e6fc7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  .page { width: 2290px; padding: 28px 24px 48px; }
+  h1 { font-size: 24px; margin: 0 0 6px; font-weight: 600; }
+  .intro { color: var(--muted); margin: 0 0 16px; max-width: 1500px; }
+  .glossary { display: flex; flex-wrap: wrap; gap: 6px 26px; background: #1a1c20; border: 1px solid #33363c; border-radius: 8px;
+    padding: 10px 14px; margin-bottom: 30px; font-size: 13px; max-width: 2240px; }
+  .glossary b { font-weight: 600; color: #fff; }
+  section { margin-bottom: 46px; }
+  h2 { font-size: 19px; margin: 0 0 2px; font-weight: 600; }
+  h2 .q { color: var(--accent); margin-right: 6px; }
+  .question { color: var(--muted); margin: 0 0 14px; max-width: 1600px; }
+  .lanes { display: flex; gap: 22px; align-items: flex-start; }
+  .lane { width: 740px; flex: 0 0 740px; }
+  .lane-head { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; min-height: 30px; }
+  .letter { width: 28px; height: 28px; border-radius: 6px; background: #2b3a55; color: #cfe0ff; font-weight: 700; font-size: 16px;
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 28px; }
+  .lane-title { font-weight: 600; font-size: 15px; }
+  .rec { font-size: 11px; font-weight: 600; color: #0d2a12; background: var(--ok); border-radius: 10px; padding: 1px 8px; white-space: nowrap; }
+  .how { font-size: 13px; color: #b9bdc4; margin: 0 0 8px 38px; min-height: 38px; }
+  .caption { font-size: 13px; color: #b9bdc4; margin: 8px 2px 0; }
+  .caption em { color: var(--warn); font-style: normal; }
+  .state { font-size: 12px; color: var(--muted); margin: 12px 0 5px; text-transform: uppercase; letter-spacing: .04em; }
+
+  /* ---- YAAT window chrome (AirportEditorWindow.axaml) ---- */
+  .win { width: 740px; background: var(--win); border: 1px solid #3a3a3a; border-radius: 6px; overflow: hidden;
+    box-shadow: 0 6px 20px rgba(0,0,0,.4); font: 12px/1.35 Inter, "Segoe UI", system-ui, sans-serif; color: #fff; }
+  .titlebar { height: 24px; background: #1a1a1a; color: #c8c8c8; font-size: 11.5px; display: flex; align-items: center; padding: 0 10px; gap: 6px; }
+  .titlebar .dots { margin-left: auto; letter-spacing: 10px; color: #777; }
+  .toolbar { min-height: 34px; background: var(--bar); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 3px; padding: 4px 6px; overflow: hidden; }
+  .tb { height: 22px; padding: 0 5px; border-radius: 4px; color: #f0f0f0; background: #333; display: inline-flex; align-items: center; gap: 3px; font-size: 11px; white-space: nowrap; }
+  .tb.on { background: var(--fluent); color: #fff; }
+  .tb.dim { color: #8c8c8c; }
+  .vsep { width: 1px; height: 20px; background: var(--line); margin: 0 3px; }
+  .body { display: flex; position: relative; }
+  .canvas { position: relative; flex: 1 1 auto; min-width: 0; background: var(--map); overflow: hidden; }
+  .canvas svg { display: block; }
+  .statusbar { min-height: 24px; background: var(--bar); border-top: 1px solid var(--line); display: flex; align-items: center; gap: 8px; padding: 3px 10px; color: var(--label); font-size: 11px; }
+  .statusbar .right { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .statusbar .amber { color: #FFB020; }
+  .chip { height: 15px; border-radius: 7.5px; padding: 0 8px; border: 1px solid; display: inline-flex; align-items: center; font-size: 10px; font-weight: 600; }
+
+  /* ---- Properties panel (300 px, #242424) ---- */
+  .props { flex: 0 0 300px; width: 300px; background: var(--bar); border-left: 1px solid var(--line); overflow: hidden; }
+  .props-h { font-weight: 600; color: var(--head); margin: 8px 10px 6px; font-size: 12.5px; }
+  .sec { margin: 0 10px 8px; }
+  .sec-h { font-weight: 600; color: var(--head); font-size: 12px; margin: 4px 0 4px; display: flex; align-items: center; gap: 6px; }
+  .r { display: grid; grid-template-columns: 96px 1fr; margin: 1px 0; font-size: 11px; align-items: start; }
+  .r .k { color: var(--label); padding: 3px 6px 0 0; }
+  .r .v { color: #f0f0f0; padding: 2px; }
+  .hint { color: var(--label); font-size: 10px; margin-top: 6px; }
+  .warn { color: #FFB74D; font-size: 10px; margin: 2px 0; }
+  .refuse { color: #FF6B6B; font-size: 10px; margin: 2px 0; }
+  .tbx { height: 20px; background: #1a1a1a; border: 1px solid #555; border-radius: 3px; color: #fff; font-size: 11px; padding: 1px 4px; display: flex; align-items: center; }
+  .tbx.ph { color: #7a7a7a; }
+  .tbx.dis { color: #666; border-color: #3a3a3a; background: #202020; }
+  .ctl { display: grid; grid-template-columns: 96px 1fr auto; gap: 0 4px; align-items: center; margin: 3px 0; font-size: 11px; }
+  .ctl .k { color: var(--label); }
+  .cb { display: flex; align-items: flex-start; gap: 7px; font-size: 11px; margin: 4px 0; color: #f0f0f0; }
+  .cb .box { width: 15px; height: 15px; border-radius: 3px; border: 1px solid #9a9a9a; flex: 0 0 15px; margin-top: 0; position: relative; }
+  .cb .box.on { background: var(--fluent); border-color: var(--fluent); }
+  .cb .box.on::after { content: ""; position: absolute; left: 4.5px; top: 1.5px; width: 4px; height: 8px; border: solid #fff; border-width: 0 1.7px 1.7px 0; transform: rotate(45deg); }
+  .cb.dis { color: #777; } .cb.dis .box { border-color: #555; }
+  .cb small { display: block; color: var(--label); font-size: 10px; }
+  .btn { display: inline-flex; align-items: center; height: 21px; padding: 0 8px; background: #333; border-radius: 3px; color: #f0f0f0; font-size: 11px; white-space: nowrap; }
+  .btn.x { padding: 0 6px; }
+  .btn.dis { color: #707070; background: #2a2a2a; }
+  .btns { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+  .hr { height: 1px; background: #343434; margin: 6px 0; }
+  .orow { display: grid; grid-template-columns: 16px 1fr; gap: 6px; font-size: 11px; padding: 5px 0; border-top: 1px solid #333; }
+  .orow .t { color: #e6e6e6; }
+  .orow .d { color: var(--label); font-size: 10px; }
+
+  /* ---- Issues panel (240 px, Graph on) ---- */
+  .issues { flex: 0 0 240px; width: 240px; background: #1F2226; border-left: 1px solid var(--line); }
+  .issues-h { background: #2C3037; padding: 5px 10px; font-weight: 600; color: #C9CCD2; font-size: 12px; }
+  .irow { display: grid; grid-template-columns: 18px 1fr; padding: 5px 8px; font-size: 11px; color: #CFD2D7; line-height: 1.35; }
+  .irow.hl { background: #2a2f37; }
+  .sev-w { color: #FFB020; font-weight: 600; } .sev-e { color: #FF5B5B; font-weight: 600; }
+
+  /* ---- floating card and bottom strip ---- */
+  .float { position: absolute; width: 262px; background: rgba(36,36,36,.97); border: 1px solid #4a4a4a; border-radius: 6px;
+    box-shadow: 0 8px 22px rgba(0,0,0,.55); padding: 6px 9px 8px; }
+  .float .close { position: absolute; right: 7px; top: 4px; color: #aaa; font-size: 13px; }
+  .strip { background: var(--bar); border-top: 1px solid var(--line); display: grid; grid-template-columns: 1.05fr 1fr; gap: 0 14px; padding: 6px 10px 8px; }
+  .strip .sec { margin: 0; }
+  .crop { border: 1px solid #3a3a3a; border-radius: 6px; overflow: hidden; display: inline-block; background: var(--bar); font: 12px/1.35 Inter, "Segoe UI", system-ui, sans-serif; color: #fff; }
+  .crop.mapbg { background: var(--map); position: relative; }
+  .tag { display: inline-block; font-size: 10px; color: var(--muted); margin: 0 0 4px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>YAAT-3271 / YAAT-3272: Airport Editor fillet override tools — four questions</h1>
+  <p class="intro">A new <b>Fillet</b> mode draws every taxiway corner the fillet generator visited, from its per-corner report, and lets the author select a corner and edit it: remove its fillet, set a radius, force a skipped corner, or pin its tangent points. Each canvas below draws the same intersection, taxiway A crossed by B at 62&deg; with C joining A at a shallow 25&deg; just east, at the editor's real colours (map #0E0E1A, taxiway centerlines #ffc83c, graph #39c5e0, fillet arcs #c792ea, selection #FFC107). Answer each question by letter. Lane A is the recommendation in every row.</p>
+  <div class="glossary">
+    <span><b>Corners on every canvas.</b></span>
+    <span><b>A/B north-east</b>: Built, the default 75 ft arc</span>
+    <span><b>A/B north-west</b>: Overridden, radius 150 ft asked, 133 ft achieved</span>
+    <span><b>A/B south-east</b>: Overridden, fillet removed (suppressed: a sharp corner)</span>
+    <span><b>A/B south-west</b>: ChordDegraded, too tight to round, so a straight chord</span>
+    <span><b>A/C east</b>: Skipped (near hairpin); a Force was asked and Rejected (Unsteerable)</span>
+    <span><b>A/C west</b>: Built</span>
+    <span><b>Orphaned</b>: an A/C override left at C's old join, 125 ft west of where C joins now</span>
+  </div>
+
+  <section id="q1">
+    <h2><span class="q">Q1</span>How corner states look on the canvas</h2>
+    <p class="question">In Fillet mode, how does each corner show its outcome over the taxiway graph? Collinear pairs, shape points and other junction-level skips are not drawn in any lane: they would mark every straight-through junction on the airport.</p>
+    <div class="lanes" id="q1-lanes"></div>
+  </section>
+
+  <section id="q2">
+    <h2><span class="q">Q2</span>Where the corner inspector sits</h2>
+    <p class="question">The inspector shows the selected corner's facts and its controls. State 1 selects the overridden north-west corner; state 2 selects the skipped A/C east corner, whose Force was refused.</p>
+    <div class="lanes" id="q2-lanes"></div>
+  </section>
+
+  <section id="q3">
+    <h2><span class="q">Q3</span>Tangent-point handles on the selected corner</h2>
+    <p class="question">Each tangent point is dragged along its own taxiway arm, a distance from the apex in feet. The legal pin range runs from 5 ft out to 5 ft short of the arm's far node or first other-taxiway join; a pin on one arm is mirrored to the other until both are pinned. The canvas is zoomed in on the north-west corner. The arc is rebuilt on release, not live.</p>
+    <div class="lanes" id="q3-lanes"></div>
+  </section>
+
+  <section id="q4">
+    <h2><span class="q">Q4</span>How orphaned overrides are surfaced</h2>
+    <p class="question">An override in the sidecar that no longer matches a corner, here because C's join moved east, is never applied anywhere. How does the author find it, and remove it or carry it over?</p>
+    <div class="lanes" id="q4-lanes"></div>
+  </section>
+</div>
+
+<script>
+"use strict";
+// ================= scene (world px; 2.5 ft per px; frame 700 x 360) =================
+const FT = 2.5;
+const P1 = { x: 230, y: 200 };            // A x B crossing
+const P2 = { x: 450, y: 200 };            // C joins A
+const ORPH = { x: 400, y: 200 };          // stored apex of the orphaned A/C override
+const deg = Math.PI / 180;
+const U = {
+  AW: { x: -1, y: 0 }, AE: { x: 1, y: 0 },
+  BN: { x: Math.cos(62 * deg), y: -Math.sin(62 * deg) }, BS: { x: -Math.cos(62 * deg), y: Math.sin(62 * deg) },
+  CS: { x: Math.cos(25 * deg), y: Math.sin(25 * deg) },
+};
+function add(p, u, d) { return { x: p.x + u.x * d, y: p.y + u.y * d }; }
+function norm(v) { const l = Math.hypot(v.x, v.y); return { x: v.x / l, y: v.y / l }; }
+function bis(c) { return norm({ x: c.u.x + c.v.x, y: c.u.y + c.v.y }); }
+
+// d = tangent distance (world px); dDefault = where the default 75 ft arc would sit (ghosts)
+const C = {
+  ne: { id: 'ne', apex: P1, u: U.AE, v: U.BN, d: 50, dDefault: 50, state: 'built', twy: 'A / B' },
+  nw: { id: 'nw', apex: P1, u: U.AW, v: U.BN, d: 32, dDefault: 18, state: 'ovr', badge: 'R', twy: 'A / B' },
+  se: { id: 'se', apex: P1, u: U.AE, v: U.BS, d: 18, dDefault: 18, state: 'supp', badge: 'S', twy: 'A / B' },
+  sw: { id: 'sw', apex: P1, u: U.AW, v: U.BS, d: 13, dDefault: 13, state: 'chord', twy: 'A / B' },
+  ce: { id: 'ce', apex: P2, u: U.AE, v: U.CS, d: 30, dDefault: 30, state: 'rejected', badge: 'F', twy: 'A / C' },
+  cw: { id: 'cw', apex: P2, u: U.AW, v: U.CS, d: 16, dDefault: 16, state: 'built', twy: 'A / C' },
+};
+
+// ================= view transform =================
+function View(ox, oy, s, w, h) { return { ox: ox, oy: oy, s: s, w: w, h: h }; }
+function X(v, p) { return (p.x - v.ox) * v.s; }
+function Y(v, p) { return (p.y - v.oy) * v.s; }
+function pt(v, p) { return X(v, p).toFixed(1) + ',' + Y(v, p).toFixed(1); }
+function sp(v, p) { return { x: X(v, p), y: Y(v, p) }; }
+
+function arcPath(v, c, d) {
+  const a = add(c.apex, c.u, d), b = add(c.apex, c.v, d);
+  return 'M' + pt(v, a) + ' Q' + pt(v, c.apex) + ' ' + pt(v, b);
+}
+function chordPath(v, c, d) {
+  return 'M' + pt(v, add(c.apex, c.u, d)) + ' L' + pt(v, add(c.apex, c.v, d));
+}
+// marker position: along the bisector, k screen px from the apex
+function mpos(v, c, k) { const b = bis(c); const a = sp(v, c.apex); return { x: a.x + b.x * k, y: a.y + b.y * k }; }
+
+function halo(x, y, t, o) {
+  o = o || {};
+  const fs = o.size || 11, fill = o.fill || '#ffffff', w = o.weight || 700, anchor = o.anchor || 'middle';
+  return '<text x="' + x + '" y="' + y + '" font-size="' + fs + '" font-weight="' + w + '" text-anchor="' + anchor +
+    '" stroke="#000" stroke-width="3" stroke-linejoin="round" paint-order="stroke" fill="' + fill + '" font-family="Inter,Segoe UI,sans-serif">' + t + '</text>';
+}
+
+// ================= base map + dimmed graph =================
+function baseMap(v, o) {
+  o = o || {};
+  const s = [];
+  const far = 2000;
+  const lineW = 1.4 * Math.max(1, v.s * 0.8);
+  const seg = function (p, u) { return 'M' + pt(v, p) + ' L' + pt(v, add(p, u, far)); };
+  const cOrigin = o.cAt || P2;
+  // taxiway centerlines (map layer, #ffc83c)
+  s.push('<path fill="none" stroke="#ffc83c" stroke-width="' + lineW + '" stroke-linecap="round" d="' +
+    'M' + pt(v, { x: -far, y: 200 }) + ' L' + pt(v, { x: far, y: 200 }) + ' ' + seg(P1, U.BN) + ' ' + seg(P1, U.BS) + ' ' + seg(cOrigin, U.CS) + '"/>');
+  // graph overlay, dimmed in Fillet mode: edges and nodes
+  if (!o.noGraph) {
+    s.push('<path fill="none" stroke="#39c5e0" stroke-opacity="0.45" stroke-width="1" d="' +
+      'M' + pt(v, { x: -far, y: 200 }) + ' L' + pt(v, { x: far, y: 200 }) + ' ' + seg(P1, U.BN) + ' ' + seg(P1, U.BS) + ' ' + seg(cOrigin, U.CS) + '"/>');
+    const nodes = [P1, P2];
+    Object.values(C).forEach(function (c) {
+      if (c.state === 'supp' || c.state === 'rejected') return;
+      nodes.push(add(c.apex, c.u, c.d), add(c.apex, c.v, c.d));
+    });
+    nodes.forEach(function (n) { s.push('<circle cx="' + X(v, n).toFixed(1) + '" cy="' + Y(v, n).toFixed(1) + '" r="1.8" fill="#39c5e0" fill-opacity="0.7"/>'); });
+  }
+  // labels (white with black halo, like the editor's taxiway labels)
+  s.push(halo(26, Y(v, { x: 0, y: 200 }) - 9, 'A'));
+  s.push(halo(X(v, add(P1, U.BN, 100)) + 12, Y(v, add(P1, U.BN, 100)), 'B'));
+  s.push(halo(X(v, add(P1, U.BS, 100)) - 12, Y(v, add(P1, U.BS, 100)), 'B'));
+  s.push(halo(X(v, add(P2, U.CS, 100)) - 2, Y(v, add(P2, U.CS, 100)) + 17, 'C'));
+  return s.join('');
+}
+
+// ================= glyphs =================
+const COL = { arc: '#c792ea', ovr: '#4ee6a0', warn: '#ffb020', err: '#ff5b5b', grey: '#8a8f98', sel: '#FFC107', ink: '#0E0E1A' };
+function ring(p, r, col, w, extra) { return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + r + '" fill="' + (extra && extra.fill || 'none') + '" stroke="' + col + '" stroke-width="' + (w || 1.4) + '"' + (extra && extra.dash ? ' stroke-dasharray="' + extra.dash + '"' : '') + '/>'; }
+function badge(p, letter, fill, ink, outline) {
+  const w = 12, h = 12;
+  return '<g transform="translate(' + p.x.toFixed(1) + ',' + p.y.toFixed(1) + ')">' +
+    '<rect x="' + (-w / 2) + '" y="' + (-h / 2) + '" width="' + w + '" height="' + h + '" rx="2.5" fill="' + (outline ? '#0E0E1A' : fill) + '" stroke="' + (outline ? fill : '#0E0E1A') + '" stroke-width="' + (outline ? 1.4 : 1) + '"/>' +
+    '<text x="0" y="3.6" text-anchor="middle" font-size="9.5" font-weight="800" fill="' + (outline ? fill : ink) + '" font-family="Inter,Segoe UI,sans-serif">' + letter + '</text></g>';
+}
+function xGlyph(p, r, col, w) {
+  return '<path d="M' + (p.x - r) + ',' + (p.y - r) + ' L' + (p.x + r) + ',' + (p.y + r) + ' M' + (p.x - r) + ',' + (p.y + r) + ' L' + (p.x + r) + ',' + (p.y - r) + '" stroke="' + col + '" stroke-width="' + (w || 1.8) + '" stroke-linecap="round"/>';
+}
+function tri(p, col, s) {
+  s = s || 12; const h = s * 0.88;
+  return '<g transform="translate(' + p.x.toFixed(1) + ',' + p.y.toFixed(1) + ')"><path d="M0,' + (-h / 2) + ' L' + (s / 2) + ',' + (h / 2) + ' L' + (-s / 2) + ',' + (h / 2) + ' Z" fill="' + col + '" stroke="#1b1d21" stroke-width="1"/>' +
+    '<rect x="-0.7" y="' + (-h / 2 + 3.2) + '" width="1.4" height="' + (h * 0.42) + '" fill="#1b1d21"/><rect x="-0.7" y="' + (h / 2 - 2.6) + '" width="1.4" height="1.4" fill="#1b1d21"/></g>';
+}
+function orphanRing(p, r) {
+  return ring(p, r, COL.err, 1.5, { dash: '3 2' }) +
+    '<path d="M' + (p.x - r * 0.7) + ',' + (p.y + r * 0.7) + ' L' + (p.x + r * 0.7) + ',' + (p.y - r * 0.7) + '" stroke="' + COL.err + '" stroke-width="1.5"/>';
+}
+
+// ================= Q1 corner styles =================
+// Each style draws one corner by state and returns SVG.
+const STYLE = {
+  // A: quiet arcs; apex glyphs only where something differs from the default
+  A: function (v, c) {
+    const s = [];
+    const hair = c.state === 'rejected';
+    if (c.state === 'built') s.push('<path d="' + arcPath(v, c, c.d) + '" fill="none" stroke="' + COL.arc + '" stroke-width="1.2"/>');
+    if (c.state === 'ovr') {
+      s.push('<path d="' + arcPath(v, c, c.d) + '" fill="none" stroke="' + COL.ovr + '" stroke-width="1.6"/>');
+      s.push(badge(mpos(v, c, 15), c.badge, COL.ovr, COL.ink));
+    }
+    if (c.state === 'supp') s.push(badge(mpos(v, c, 15), 'S', COL.ovr, COL.ink));
+    if (c.state === 'chord') s.push('<path d="' + chordPath(v, c, c.d) + '" fill="none" stroke="' + COL.warn + '" stroke-width="1.4"/>');
+    if (c.state === 'rejected') {
+      s.push(ring(mpos(v, c, 26), 3.2, COL.warn, 1.4));
+      s.push(badge(mpos(v, c, 46), 'F', COL.warn, COL.ink, true));
+    }
+    return s.join('');
+  },
+  // B: ghost arcs where an arc would sit; halo under overridden arcs
+  B: function (v, c) {
+    const s = [];
+    if (c.state === 'built') s.push('<path d="' + arcPath(v, c, c.d) + '" fill="none" stroke="' + COL.arc + '" stroke-width="1.2"/>');
+    if (c.state === 'ovr') {
+      s.push('<path d="' + arcPath(v, c, c.d) + '" fill="none" stroke="' + COL.ovr + '" stroke-opacity="0.35" stroke-width="7" stroke-linecap="round"/>');
+      s.push('<path d="' + arcPath(v, c, c.d) + '" fill="none" stroke="' + COL.arc + '" stroke-width="1.2"/>');
+    }
+    if (c.state === 'supp') s.push('<path d="' + arcPath(v, c, c.dDefault) + '" fill="none" stroke="' + COL.ovr + '" stroke-width="1.3" stroke-dasharray="3 2.5"/>');
+    if (c.state === 'chord') {
+      s.push('<path d="' + chordPath(v, c, c.d) + '" fill="none" stroke="' + COL.warn + '" stroke-opacity="0.35" stroke-width="7" stroke-linecap="round"/>');
+      s.push('<path d="' + chordPath(v, c, c.d) + '" fill="none" stroke="' + COL.arc + '" stroke-width="1.2"/>');
+    }
+    if (c.state === 'rejected') {
+      s.push('<path d="' + arcPath(v, c, c.dDefault) + '" fill="none" stroke="' + COL.warn + '" stroke-width="1.3" stroke-dasharray="3 2.5"/>');
+      s.push(tri(mpos(v, c, 48), COL.warn, 11));
+    }
+    return s.join('');
+  },
+  // C: the issue-marker family (x for a skip, triangles for problems), dashed accent over overridden arcs
+  C: function (v, c) {
+    const s = [];
+    if (c.state === 'built') s.push('<path d="' + arcPath(v, c, c.d) + '" fill="none" stroke="' + COL.arc + '" stroke-width="1.2"/>');
+    if (c.state === 'ovr') {
+      s.push('<path d="' + arcPath(v, c, c.d) + '" fill="none" stroke="' + COL.arc + '" stroke-width="1.2"/>');
+      s.push('<path d="' + arcPath(v, c, c.d) + '" fill="none" stroke="' + COL.ovr + '" stroke-width="2.2" stroke-dasharray="4 3"/>');
+    }
+    if (c.state === 'supp') s.push(xGlyph(mpos(v, c, 12), 3.5, COL.ovr));
+    if (c.state === 'chord') {
+      s.push('<path d="' + chordPath(v, c, c.d) + '" fill="none" stroke="' + COL.arc + '" stroke-width="1.2"/>');
+      s.push(tri(mpos(v, c, 20), COL.warn, 10));
+    }
+    if (c.state === 'rejected') {
+      s.push(xGlyph(mpos(v, c, 26), 3, COL.warn));
+      s.push(tri(mpos(v, c, 48), COL.warn, 11));
+    }
+    return s.join('');
+  },
+};
+const ORPHAN_STYLE = {
+  A: function (p) { return orphanRing(p, 7); },
+  B: function (p) { return xGlyph(p, 4.5, COL.err, 2) + ring(p, 8, COL.err, 1.2); },
+  C: function (p) { return ring(p, 8, COL.err, 1.2, { dash: '3 2' }) + tri({ x: p.x, y: p.y - 16 }, COL.err, 12); },
+};
+
+// legend box in the editor's style (DrawGraphLegend: #0E0E1A at 82%, #3D3D3D edge, 16 px rows)
+function legend(rows, x, y, w) {
+  const h = 10 + rows.length * 16;
+  const s = ['<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="3" fill="rgba(14,14,26,0.86)" stroke="#3D3D3D"/>'];
+  rows.forEach(function (r, i) {
+    const cy = y + 13 + i * 16;
+    s.push('<g transform="translate(' + (x + 20) + ',' + cy + ')">' + r[0] + '</g>');
+    s.push('<text x="' + (x + 40) + '" y="' + (cy + 3.5) + '" font-size="10" fill="#dcdcdc" font-family="Inter,Segoe UI,sans-serif">' + r[1] + '</text>');
+  });
+  return s.join('');
+}
+function legendRowsFor(L) {
+  const arc = function (col, w, dash, op) { return '<path d="M-9,5 Q-9,-5 1,-5" fill="none" stroke="' + col + '" stroke-width="' + w + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + (op ? ' stroke-opacity="' + op + '"' : '') + '/>'; };
+  const P = { x: 0, y: 0 };
+  if (L === 'A') return [
+    [arc(COL.arc, 1.2), 'Built (no mark)'],
+    ['<path d="M-9,5 L1,-5" stroke="' + COL.warn + '" stroke-width="1.4"/>', 'Chord: too tight to round'],
+    [arc(COL.ovr, 1.6) + badge({ x: 9, y: 0 }, 'R', COL.ovr, COL.ink), 'Overridden (R radius, F force, P pins)'],
+    [badge(P, 'S', COL.ovr, COL.ink), 'Fillet removed (sharp corner)'],
+    [ring(P, 3.2, COL.warn, 1.4), 'Skipped, can be forced'],
+    [ring(P, 3.2, COL.grey, 1.4), 'Skipped, cannot be forced'],
+    [badge(P, 'F', COL.warn, COL.ink, true), 'Override rejected'],
+    [orphanRing(P, 6), 'Orphaned override'],
+  ];
+  if (L === 'B') return [
+    [arc(COL.arc, 1.2), 'Built'],
+    [arc(COL.ovr, 7, null, 0.35) + arc(COL.arc, 1.2), 'Overridden (halo)'],
+    ['<path d="M-9,5 L1,-5" stroke="' + COL.warn + '" stroke-opacity="0.35" stroke-width="7" stroke-linecap="round"/><path d="M-9,5 L1,-5" stroke="' + COL.arc + '" stroke-width="1.2"/>', 'Chord (amber halo)'],
+    [arc(COL.ovr, 1.3, '3 2.5'), 'Fillet removed (ghost arc)'],
+    [arc(COL.warn, 1.3, '3 2.5'), 'Skipped, can be forced'],
+    [arc(COL.grey, 1.3, '3 2.5'), 'Skipped, cannot be forced'],
+    [tri(P, COL.warn, 10), 'Override rejected'],
+    [xGlyph(P, 4, COL.err, 2) + ring(P, 7, COL.err, 1.2), 'Orphaned override'],
+  ];
+  return [
+    [arc(COL.arc, 1.2), 'Built'],
+    [arc(COL.arc, 1.2) + arc(COL.ovr, 2.2, '4 3'), 'Overridden (dashed)'],
+    ['<path d="M-9,5 L1,-5" stroke="' + COL.arc + '" stroke-width="1.2"/>' + tri({ x: 8, y: 0 }, COL.warn, 9), 'Chord (warning)'],
+    [xGlyph(P, 3.5, COL.ovr), 'Fillet removed'],
+    [xGlyph(P, 3, COL.warn), 'Skipped, can be forced'],
+    [xGlyph(P, 3, COL.grey), 'Skipped, cannot be forced'],
+    [tri(P, COL.warn, 10), 'Override rejected'],
+    [tri(P, COL.err, 10), 'Orphaned override'],
+  ];
+}
+
+function hud(v, lines) {
+  const s = [];
+  lines.forEach(function (t, i) { s.push(halo(8, v.h - 9 - (lines.length - 1 - i) * 16, t, { size: 12, weight: 400, anchor: 'start', fill: '#dcdcdc' })); });
+  return s.join('');
+}
+
+// ================= canvases =================
+function scene(v, L, o) {
+  o = o || {};
+  const s = ['<svg xmlns="http://www.w3.org/2000/svg" width="' + v.w + '" height="' + v.h + '" viewBox="0 0 ' + v.w + ' ' + v.h + '">'];
+  s.push(baseMap(v, o));
+  Object.values(C).forEach(function (c) {
+    if (o.selected === c.id && o.selDraw) { s.push(o.selDraw(v, c)); return; }
+    s.push(STYLE[L](v, c));
+  });
+  if (o.orphan !== false) s.push(ORPHAN_STYLE[o.orphanStyle || L](sp(v, ORPH)));
+  if (o.selected && !o.selDraw) s.push(selectionDefault(v, C[o.selected]));
+  if (o.extra) s.push(o.extra(v));
+  if (o.legend) s.push(legend(legendRowsFor(L), v.w - 8 - 214, 8, 214));
+  s.push(hud(v, o.hud || ['Fillet']));
+  s.push('</svg>');
+  return s.join('');
+}
+
+// selection: amber arc/chord (selected-line style) plus white tangent handles (Q3 lane A style)
+function handle(p, r, fill) { return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + r + '" fill="' + (fill || '#ffffff') + '" stroke="#1F1F1F" stroke-width="1"/>'; }
+function selectionDefault(v, c) {
+  const s = [];
+  if (c.state === 'rejected' || c.state === 'supp') {
+    s.push(ring(sp(v, c.apex), 9, COL.sel, 2));
+    s.push(STYLE.A(v, c));
+    return s.join('');
+  }
+  s.push('<path d="' + (c.state === 'chord' ? chordPath(v, c, c.d) : arcPath(v, c, c.d)) + '" fill="none" stroke="' + COL.sel + '" stroke-width="3"/>');
+  s.push(STYLE.A(v, c).replace(/<path[^>]*stroke="#4ee6a0" stroke-width="1.6"\/>/, ''));
+  s.push(handle(sp(v, add(c.apex, c.u, c.d)), 4));
+  s.push(handle(sp(v, add(c.apex, c.v, c.d)), 4));
+  return s.join('');
+}
+
+// ================= window chrome =================
+function toolbar(mode) {
+  const modes = ['Select', 'Taxiway', 'Runway', 'Parking', 'Spot', 'Helipad', 'Probe', 'Fillet'];
+  const undo = '<svg width="12" height="12" viewBox="0 0 16 16"><path d="M5.5,3.5 L2.5,6.5 L5.5,9.5 M2.5,6.5 H10 A3.5,3.5 0 0 1 10,13.5 H7" fill="none" stroke="#f0f0f0" stroke-width="1.4"/></svg>';
+  const redo = '<svg width="12" height="12" viewBox="0 0 16 16"><path d="M10.5,3.5 L13.5,6.5 L10.5,9.5 M13.5,6.5 H6 A3.5,3.5 0 0 0 6,13.5 H9" fill="none" stroke="#f0f0f0" stroke-width="1.4"/></svg>';
+  return '<div class="toolbar"><span class="tb">File</span><span class="tb">Imagery</span><span class="tb' + (mode.graph ? ' on' : '') + '">Graph</span><span class="vsep"></span>' +
+    '<span class="tb">' + undo + 'Undo</span><span class="tb">' + redo + 'Redo</span><span class="tb dim">Delete</span><span class="vsep"></span>' +
+    modes.map(function (m) { return '<span class="tb' + (m === 'Fillet' ? ' on' : '') + '">' + m + '</span>'; }).join('') + '</div>';
+}
+function win(o) {
+  const status = o.status || 'Fillet: click a corner to inspect it.';
+  const right = o.right || '<span class="amber">2 issues</span>';
+  return '<div class="win"><div class="titlebar">Airport Editor — KXYZ ground map<span class="dots">– ▢ ✕</span></div>' + toolbar(o) +
+    '<div class="body" style="height:' + o.h + 'px">' +
+    '<div class="canvas">' + o.canvas + (o.overlay || '') + '</div>' +
+    (o.issues || '') + (o.panel || '') + '</div>' + (o.below || '') +
+    '<div class="statusbar"><span>' + status + '</span><span class="right">' + right + '</span></div></div>';
+}
+function laneHead(letter, title, how, rec) {
+  return '<div class="lane-head"><span class="letter">' + letter + '</span><span class="lane-title">' + title + '</span>' + (rec ? '<span class="rec">Recommended</span>' : '') + '</div>' +
+    '<div class="how">' + how + '</div>';
+}
+function lane(id, html) { const d = document.createElement('div'); d.className = 'lane'; d.innerHTML = html; document.getElementById(id).appendChild(d); }
+
+// ================= Q1 =================
+const V1 = View(109, 88, 1.6, 740, 360);
+(function () {
+  const L = [
+    ['A', 'Quiet arcs, apex badges for exceptions', 'A built corner is just its arc, as the graph draws it today. Anything else gets one small mark inside the corner: a lettered badge for an override, a hollow dot for a skip (amber if Force can build it), an amber chord, a slashed red ring for an orphan.', true,
+      'The sheet stays as quiet as the Graph view; only the corners that differ from the generator default carry a mark, and the badge letter says which edit applies. <em>Worst case:</em> the letters are small at a zoomed-out view, so the badges need the legend or a hover to read.'],
+    ['B', 'Ghost arcs and halos', 'Every corner shows an arc shape: a halo under an overridden arc, and a dashed ghost arc where the default fillet would sit for a skipped or removed one. Problems get the issue triangle.', false,
+      'Shows where a forced or restored fillet would land before the author acts. <em>Worst case:</em> the ghost arc of a removed fillet looks like a real one at a glance, and the halos thicken the busiest junctions.'],
+    ['C', 'Issue-marker family', 'Reuses the graph issue vocabulary: an x for a skipped or removed corner, amber triangles for a chord or a refused override, a red triangle for an orphan, and a dashed accent stroke over an overridden arc.', false,
+      'Nothing new to learn for an author who knows the Graph view. <em>Worst case:</em> the amber triangles read as validation issues even though a chord or a skip is a normal generator outcome, and the x for a removal looks like a skip.'],
+  ];
+  L.forEach(function (l) {
+    lane('q1-lanes', laneHead(l[0], l[1], l[2], l[3]) +
+      win({ h: 360, canvas: scene(V1, l[0], { legend: true, hud: ['Fillet'] }),
+        status: 'Fillet: 6 corners here · 2 built, 1 chord, 2 overridden, 1 skipped · 1 orphaned override' }) +
+      '<p class="caption">' + l[4] + '</p>');
+  });
+})();
+
+// ================= Q2: inspector =================
+const FACTS = {
+  nw: {
+    title: 'Fillet corner A / B', rows: [['Taxiways', 'A / B (north-west corner)'], ['Outcome', 'Built: override applied'], ['Override', 'Radius'],
+      ['Radius', 'asked 150 ft, achieved 133 ft'], ['Tangents', 'A 80 ft, B 80 ft (not pinned)']],
+    warn: ['Radius is a ceiling: B reaches its next junction too soon for 150 ft, so the arc is the largest that fits.'],
+    refuse: [], remove: false, radius: '150', force: false, forceDis: true, forceNote: 'Only a skipped corner can be forced.', pins: ['', ''], pinsDis: false,
+  },
+  ce: {
+    title: 'Fillet corner A / C', rows: [['Taxiways', 'A / C (east corner)'], ['Outcome', 'Skipped: near hairpin'], ['Why', 'The arms are nearly parallel (25°): a hairpin no aircraft turns through.'], ['Override', 'Force']],
+    warn: [], refuse: ['Force rejected: the arc would turn at a 6 ft radius, tighter than an aircraft can steer. The corner stays skipped.'],
+    remove: false, radius: '', force: true, forceDis: false, forceNote: 'Builds a fillet the generator skipped.', pins: ['', ''], pinsDis: true,
+  },
+};
+function factsHtml(f, compact) {
+  let s = '<div class="sec-h">' + f.title + '</div>';
+  f.rows.forEach(function (r) { s += '<div class="r"><span class="k">' + r[0] + '</span><span class="v">' + r[1] + '</span></div>'; });
+  f.warn.forEach(function (w) { s += '<div class="warn">' + w + '</div>'; });
+  f.refuse.forEach(function (w) { s += '<div class="refuse">' + w + '</div>'; });
+  return s;
+}
+function controlsHtml(f, compact) {
+  let s = '';
+  s += '<div class="cb"><span class="box' + (f.remove ? ' on' : '') + '"></span><span>Remove fillet<small>Keep the sharp corner.</small></span></div>';
+  s += '<div class="ctl"><span class="k">Radius (ft)</span><span class="tbx' + (f.radius ? '' : ' ph') + '">' + (f.radius || '75 (default)') + '</span><span class="btn x">×</span></div>';
+  s += '<div class="cb' + (f.forceDis ? ' dis' : '') + '"><span class="box' + (f.force ? ' on' : '') + '"></span><span>Force<small>' + f.forceNote + '</small></span></div>';
+  s += '<div class="ctl"><span class="k">Pin on A (ft)</span><span class="tbx ' + (f.pinsDis ? 'dis' : 'ph') + '">' + (f.pinsDis ? '—' : '80 (not pinned)') + '</span><span></span></div>';
+  s += '<div class="ctl"><span class="k">Pin on ' + (f.title.slice(-1)) + ' (ft)</span><span class="tbx ' + (f.pinsDis ? 'dis' : 'ph') + '">' + (f.pinsDis ? '—' : '80 (not pinned)') + '</span><span></span></div>';
+  s += '<div class="btns"><span class="btn' + (f.pinsDis ? ' dis' : '') + '">Reset pins</span><span class="btn">Clear override</span></div>';
+  if (!compact) s += '<div class="hint">Drag a white handle along its taxiway to pin a tangent point. Enter or leaving a box applies the value; Ctrl+Z undoes.</div>';
+  return s;
+}
+function propsPanel(inner) { return '<div class="props"><div class="props-h">Properties</div><div class="sec">' + inner + '</div></div>'; }
+
+const V2 = View(83, 64, 1.5, 440, 410);       // canvas beside a 300 px panel
+const V2wide = View(97, 64, 1.5, 740, 410);   // canvas with no side panel
+(function () {
+  // A: right Properties panel
+  const fA = FACTS.nw, fC = FACTS.ce;
+  lane('q2-lanes', laneHead('A', 'Right Properties panel section', 'A "Fillet corner" section in the existing 300 px Properties panel, laid out like the Probe and Movement area sections (96 px label column, 11 px rows). Every edit is a box or toggle that applies on Enter or focus loss, one undo step each.', true) +
+    '<div class="state">1 · overridden corner selected</div>' +
+    win({ h: 410, canvas: scene(V2, 'A', { selected: 'nw' }), panel: propsPanel(factsHtml(fA) + '<div class="hr"></div>' + controlsHtml(fA)),
+      status: 'Fillet: A / B north-west selected' }) +
+    '<div class="state">2 · skipped corner with a rejected Force (panel only)</div>' +
+    '<div class="crop" style="width:300px">' + '<div class="props-h">Properties</div><div class="sec">' + factsHtml(fC) + '<div class="hr"></div>' + controlsHtml(fC, true) + '</div></div>' +
+    '<p class="caption">Where every other selection already shows its facts, so the author looks in one place; the map keeps its full height. <em>Worst case:</em> the panel sits 300 px or more from the corner, so the author looks back and forth while dragging a pin.</p>');
+
+  // B: floating card near the corner
+  const card = function (f, left, top) {
+    return '<div class="float" style="left:' + left + 'px;top:' + top + 'px"><span class="close">×</span>' + factsHtml(f) + '<div class="hr"></div>' + controlsHtml(f, true) + '</div>';
+  };
+  const pointer = function (v) {
+    const a = mpos(v, C.nw, 20);
+    return '<path d="M' + a.x.toFixed(1) + ',' + a.y.toFixed(1) + ' L' + (V2wide.w - 286) + ',' + (a.y - 10).toFixed(1) + '" stroke="#4a4a4a" stroke-width="1"/>';
+  };
+  lane('q2-lanes', laneHead('B', 'Floating card at the corner', 'A card opens beside the selected corner on the canvas, with a leader line to it, and follows the map while it pans. Esc or × closes it; the Properties panel keeps showing the feature selection.', false) +
+    '<div class="state">1 · overridden corner selected</div>' +
+    win({ h: 410, canvas: scene(V2wide, 'A', { selected: 'nw', extra: pointer }), overlay: card(fA, 454, 26),
+      status: 'Fillet: A / B north-west selected' }) +
+    '<div class="state">2 · skipped corner with a rejected Force (card only)</div>' +
+    '<div class="crop mapbg" style="width:300px;padding:12px 18px 14px">' + '<div class="float" style="position:relative;left:0;top:0">' + '<span class="close">×</span>' + factsHtml(fC) + '<div class="hr"></div>' + controlsHtml(fC, true) + '</div></div>' +
+    '<p class="caption">The facts sit next to the corner and its handles, so a pin drag and its numbers are in one glance. <em>Worst case:</em> the card covers the neighbouring corners and taxiways it must not hide; it has to jump aside at the canvas edges, and it is a new kind of surface in the editor.</p>');
+
+  // C: bottom strip
+  const strip = function (f) {
+    return '<div class="strip"><div class="sec">' + factsHtml(f) + '</div><div class="sec">' + controlsHtml(f, true) + '</div></div>';
+  };
+  lane('q2-lanes', laneHead('C', 'Bottom strip under the canvas', 'A strip opens above the status bar across the full window width while a corner is selected: facts on the left, controls on the right. The canvas loses height instead of width.', false) +
+    '<div class="state">1 · overridden corner selected</div>' +
+    win({ h: 216, canvas: scene(View(93, 128, 1.5, 740, 216), 'A', { selected: 'nw' }), below: strip(fA),
+      status: 'Fillet: A / B north-west selected' }) +
+    '<div class="state">2 · skipped corner with a rejected Force (strip only)</div>' +
+    '<div class="crop" style="width:740px">' + strip(fC) + '</div>' +
+    '<p class="caption">Two columns fit facts and controls side by side and the map keeps its full width. <em>Worst case:</em> the map loses about 160 px of height on a 700 px window, the strip duplicates what the Properties panel beside it is for, and a long warning wraps into a tall strip.</p>');
+})();
+
+// ================= Q3: tangent handles =================
+const Z = 1.9;
+const V3 = View(230 - 370 / Z, 200 - 175 / Z, Z, 740, 300);
+const NW = C.nw;
+const RANGE = { A: [2, 152], B: [2, 88] };   // world px: 5 ft .. 380 ft on A, 5 ft .. 220 ft on B
+function along(c, which, d) { return add(c.apex, which === 'A' ? c.u : c.v, d); }
+function ftOf(d) { return Math.round(d * FT); }
+function readout(p, text, dx, dy) {
+  const x = p.x + (dx || 10), y = p.y + (dy || -12);
+  const w = text.length * 6 + 10;
+  return '<rect x="' + x + '" y="' + (y - 11) + '" width="' + w + '" height="16" rx="3" fill="rgba(14,14,26,0.9)" stroke="#3D3D3D"/>' +
+    '<text x="' + (x + 5) + '" y="' + (y + 1) + '" font-size="10.5" fill="#f0f0f0" font-family="Inter,Segoe UI,sans-serif">' + text + '</text>';
+}
+function cursor(p) {
+  return '<path transform="translate(' + (p.x + 2) + ',' + (p.y + 2) + ')" d="M0,0 L0,14 L3.6,10.6 L6.2,16 L8.2,15 L5.6,9.8 L10.4,9.8 Z" fill="#fff" stroke="#000" stroke-width="0.9"/>';
+}
+function rangeGuide(v, c, which, style) {
+  const r = RANGE[which];
+  const a = sp(v, along(c, which, r[0])), b = sp(v, along(c, which, r[1]));
+  const u = which === 'A' ? c.u : c.v;
+  const nx = -u.y * 5, ny = u.x * 5;
+  if (style === 'dots') {
+    // offset 6 px towards the corner's inside so the guide clears the centerline
+    const w = which === 'A' ? c.v : c.u;
+    const side = (-u.y * w.x + u.x * w.y) > 0 ? 1 : -1;
+    const ox = -u.y * 6 * side, oy = u.x * 6 * side;
+    a.x += ox; a.y += oy; b.x += ox; b.y += oy;
+    return '<path d="M' + a.x.toFixed(1) + ',' + a.y.toFixed(1) + ' L' + b.x.toFixed(1) + ',' + b.y.toFixed(1) + '" stroke="#ffffff" stroke-opacity="0.85" stroke-width="1.6" stroke-dasharray="1.5 3.5" stroke-linecap="round"/>' +
+      '<path d="M' + (a.x - nx) + ',' + (a.y - ny) + ' L' + (a.x + nx) + ',' + (a.y + ny) + ' M' + (b.x - nx) + ',' + (b.y - ny) + ' L' + (b.x + nx) + ',' + (b.y + ny) + '" stroke="#ffffff" stroke-width="1.4"/>';
+  }
+  // band
+  return '<path d="M' + a.x.toFixed(1) + ',' + a.y.toFixed(1) + ' L' + b.x.toFixed(1) + ',' + b.y.toFixed(1) + '" stroke="' + COL.sel + '" stroke-opacity="0.22" stroke-width="9" stroke-linecap="butt"/>';
+}
+function diamond(p, r, fill) {
+  return '<path d="M' + p.x + ',' + (p.y - r) + ' L' + (p.x + r) + ',' + p.y + ' L' + p.x + ',' + (p.y + r) + ' L' + (p.x - r) + ',' + p.y + ' Z" fill="' + (fill || '#fff') + '" stroke="#1F1F1F" stroke-width="1"/>';
+}
+// state: 'idle' or 'drag'; style lane
+function q3Canvas(L, state) {
+  const dragD = 46;  // pin on A dragged to 115 ft
+  const sel = function (v, c) {
+    const s = [];
+    // old arc, kept until release
+    s.push('<path d="' + arcPath(v, c, c.d) + '" fill="none" stroke="' + COL.sel + '" stroke-width="3"' + (state === 'drag' ? ' stroke-opacity="0.45"' : '') + '/>');
+    s.push(badge(mpos(v, c, 22), 'R', COL.ovr, COL.ink));
+    const pa = sp(v, along(c, 'A', state === 'drag' ? dragD : c.d));
+    const pb = sp(v, along(c, 'B', state === 'drag' && L !== 'C' ? dragD : c.d));
+    const pbStart = sp(v, along(c, 'B', c.d));
+    if (L === 'A') {
+      if (state === 'drag' || true) { s.push(rangeGuide(v, c, 'A', 'dots')); s.push(rangeGuide(v, c, 'B', 'dots')); }
+      if (state === 'idle') { s.push(handle(pa, 4)); s.push(handle(pb, 4)); }
+      else {
+        s.push(handle(pa, 6, COL.sel));
+        s.push(ring(pb, 4.5, '#ffffff', 1.6));
+        s.push(readout(pa, 'Pin on A 115 ft  (5–380 ft)', -60, 26));
+        s.push(readout(pb, 'B mirrors: 115 ft', 12, 4));
+        s.push(cursor(pa));
+      }
+    }
+    if (L === 'B') {
+      if (state === 'drag') { s.push(rangeGuide(v, c, 'A', 'band')); }
+      if (state === 'idle') { s.push(diamond(pa, 5.5)); s.push(diamond(pb, 5.5)); }
+      else {
+        s.push(diamond(pa, 7.5, COL.sel));
+        s.push(diamond(pb, 5.5, 'rgba(255,255,255,0.55)'));
+        s.push(readout(pa, '115 ft', -22, 26));
+        s.push(cursor(pa));
+      }
+    }
+    if (L === 'C') {
+      if (state === 'idle') { s.push(handle(pa, 4)); s.push(handle(pb, 4)); }
+      else {
+        // dragged past the end of the range: the handle stops there and turns red
+        const stop = sp(v, along(c, 'A', RANGE.A[1]));
+        const want = { x: stop.x - 40, y: stop.y };
+        s.push(handle(pbStart, 4));
+        s.push(handle(stop, 6, COL.err));
+        s.push(readout(stop, 'Stopped at 380 ft', -40, 26));
+        s.push(cursor(want));
+      }
+    }
+    return s.join('');
+  };
+  return scene(V3, 'A', { selected: 'nw', selDraw: sel, orphan: false, hud: [state === 'drag' ? 'Fillet · dragging the pin on A' : 'Fillet'] });
+}
+(function () {
+  const L = [
+    ['A', 'White vertex handles, dotted range guides', 'The editor\'s white circle vertex handle sits on each tangent point; a dotted guide with end ticks along each arm shows the legal pin range whenever the corner is selected. The dragged handle turns amber and grows (the active-handle style), a readout gives the distance and range, and the mirrored handle on the other arm follows as a hollow ring.', true,
+      'Same handle the author already drags for vertices, and the range is visible before the drag starts, so no drag hits an invisible wall. The old arc stays dimmed until release, when the corner rebuilds. <em>Worst case:</em> the guides add two more dotted lines over a busy junction while a corner is selected.'],
+    ['B', 'Diamond handles, range band while dragging', 'Diamonds tell tangent handles apart from the round taxiway-vertex handles. The legal range appears only during a drag, as a faint amber band under the dragged arm; the readout gives the distance alone.', false,
+      'Quieter at rest, and the shape alone says "this is not a vertex". <em>Worst case:</em> the author learns the range only after grabbing a handle, and a new handle shape joins the editor\'s vocabulary.'],
+    ['C', 'White handles, range in the inspector only', 'Plain white handles on both tangent points and no range on the map. The inspector lists the range in its Pin boxes\' tooltips; a drag past the end stops the handle there and turns it red.', false,
+      'Least to draw. <em>Worst case:</em> the limit is discovered by hitting it, and a red stop reads like an error when it is only the end of the arm.'],
+  ];
+  L.forEach(function (l) {
+    lane('q3-lanes', laneHead(l[0], l[1], l[2], l[3]) +
+      '<div class="state">1 · corner selected</div>' +
+      '<div class="crop mapbg" style="width:740px;height:300px">' + q3Canvas(l[0], 'idle') + '</div>' +
+      '<div class="state">2 · dragging the tangent point on A outwards</div>' +
+      '<div class="crop mapbg" style="width:740px;height:300px">' + q3Canvas(l[0], 'drag') + '</div>' +
+      '<p class="caption">' + l[4] + '</p>');
+  });
+})();
+
+// ================= Q4: orphaned overrides =================
+const ORPH_TEXT = { title: 'A / C, radius 120 ft', detail: 'Matches no corner within 10 ft: no A / C corner at the saved apex. C now joins A 125 ft east.' };
+const orphIcon = '<svg width="16" height="16" viewBox="-8 -8 16 16">' + orphanRing({ x: 0, y: 0 }, 6) + '</svg>';
+function orphanList(withIcon, header) {
+  return '<div class="sec-h">' + header + '</div>' +
+    '<div class="orow">' + (withIcon ? orphIcon : '<span></span>') + '<div><div class="t">' + ORPH_TEXT.title + '</div><div class="d">' + ORPH_TEXT.detail + '</div>' +
+    '<div class="btns"><span class="btn">Centre on</span><span class="btn">Remove</span></div></div></div>';
+}
+function filletSummary() {
+  return '<div class="sec-h">Fillet corners</div>' +
+    '<div class="r"><span class="k">This map</span><span class="v">214 corners: 171 built, 6 chords, 31 skipped</span></div>' +
+    '<div class="r"><span class="k">Overrides</span><span class="v">4 in the sidecar: 2 applied, 1 rejected, 1 orphaned</span></div>' +
+    '<div class="hint">Click a corner on the map to inspect it.</div>';
+}
+const V4 = View(183, 73, 1.5, 440, 380);
+(function () {
+  const focusRing = function (v) { return ''; };
+  lane('q4-lanes', laneHead('A', 'Canvas marker plus a list in the Fillet section', 'The orphan draws at its saved apex as a slashed, dashed red ring, and the Fillet section lists every orphaned override with Centre on and Remove. An Ambiguous override uses the same ring in amber.', true) +
+    win({ h: 380, canvas: scene(V4, 'A', {}), panel: propsPanel(filletSummary() + '<div class="hr"></div>' + orphanList(true, 'Orphaned overrides (1)')),
+      status: 'Fillet: click a corner to inspect it.', right: '<span class="amber">2 issues · 1 orphaned override</span>' }) +
+    '<p class="caption">The author sees where the override used to apply, next to the corner it probably meant, and can act from the list without hunting. <em>Worst case:</em> an orphan saved at a junction far off-screen shows only in the list until the author centres on it.</p>');
+
+  lane('q4-lanes', laneHead('B', 'List only, in the Fillet section', 'Nothing on the canvas; the Fillet section of the Properties panel lists orphaned overrides with Centre on, which pans to the saved apex and flashes it once.', false) +
+    win({ h: 380, canvas: scene(V4, 'A', { orphan: false }), panel: propsPanel(filletSummary() + '<div class="hr"></div>' + orphanList(false, 'Orphaned overrides (1)')),
+      status: 'Fillet: click a corner to inspect it.', right: '<span class="amber">2 issues · 1 orphaned override</span>' }) +
+    '<p class="caption">The map shows only real corners, so nothing on it points at a place where no corner exists. <em>Worst case:</em> an author editing near the old join never sees that an override there just stopped applying.</p>');
+
+  const issues = '<div class="issues"><div class="issues-h">Issues (3)</div>' +
+    '<div class="irow hl"><svg width="12" height="11" viewBox="0 0 12 11"><path d="M6,0 L12,10.5 L0,10.5 Z" fill="#FFB020"/></svg><span><span class="sev-w">Warning:</span> fillet override A / C (radius 120 ft) matches no corner; it is not applied.</span></div>' +
+    '<div class="irow"><svg width="12" height="11" viewBox="0 0 12 11"><path d="M6,0 L12,10.5 L0,10.5 Z" fill="#FFB020"/></svg><span><span class="sev-w">Warning:</span> Force at A / C east rejected: the arc would be tighter than an aircraft can steer.</span></div>' +
+    '<div class="irow"><svg width="12" height="11" viewBox="0 0 12 11"><path d="M6,0 L12,10.5 L0,10.5 Z" fill="#FFB020"/></svg><span><span class="sev-w">Warning:</span> node 214 is not on any edge (orphan)</span></div></div>';
+  lane('q4-lanes', laneHead('C', 'List only, as rows in the Issues panel', 'Each orphaned override becomes a warning row in the existing Issues panel; clicking it centres the map, as issue rows do today. The panel shows only with Graph on, so the canvas narrows.', false) +
+    win({ h: 380, graph: true, canvas: scene(View(333, 73, 1.5, 200, 380), 'A', { orphan: false }), issues: issues, panel: propsPanel(filletSummary()),
+      status: 'Fillet: click a corner to inspect it.', right: '<span class="amber">3 issues</span>' }) +
+    '<p class="caption">One place for everything wrong with the map, with the click-to-centre authors know. <em>Worst case:</em> the list needs Graph on, the issues panel plus Properties leave about 200 px of map, and Remove has to live somewhere else since issue rows carry no actions.</p>');
+})();
+</script>
+</body>
+</html>

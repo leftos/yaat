@@ -599,19 +599,20 @@ public class ScopePrefCommandTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Load_OfAnOldSetWithTemplateEuroScope_SwitchesToTheEuroScopeProfile()
+    public async Task Load_OfAnOldSetWithTemplateEuroScope_SwitchesToStarsWithTheEuroScopeDatablock()
     {
         (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
         try
         {
-            SaveBroken(main, set => set with { Kind = "stars", Extra = RetiredTemplateId("euroscope") });
+            SaveBroken(main, set => set with { Kind = "eram", Extra = RetiredTemplateId("euroscope") });
 
             main.RunScopeCommand(".scope pref load BAD");
 
-            Assert.Equal(ScopeProfileKind.EuroScope, main.ScopeProfile);
-            Assert.Equal(ScopeProfileKind.EuroScope, scope.ProfileKind);
+            Assert.Equal(ScopeProfileKind.Stars, main.ScopeProfile);
+            Assert.Equal(ScopeDatablockKind.EuroScope, main.ScopeDatablock);
+            Assert.Equal(ScopeProfileKind.Stars, scope.ProfileKind);
             Assert.Equal(ScopeTemplates.EuroScopeId, scope.TemplateId);
-            Assert.EndsWith("; Radar profile EUROSCOPE", main.StatusText);
+            Assert.EndsWith("; Radar datablock EUROSCOPE", main.StatusText);
         }
         finally
         {
@@ -727,6 +728,26 @@ public class ScopePrefCommandTests : IDisposable
             main.RunScopeCommand(".scope pref load BAD");
 
             Assert.Equal(80, scope.Brightness.Fdb);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Load_AnOlderSetWithoutLst_OpensLstAt75()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
+        try
+        {
+            // A set saved before LST existed carries no "lst" key.
+            SaveBroken(main, set => set with { Brightness = new Dictionary<string, int> { ["fdb"] = 70 } });
+
+            main.RunScopeCommand(".scope pref load BAD");
+
+            Assert.Equal(70, scope.Brightness.Fdb);
+            Assert.Equal(75, scope.Brightness.Lst);
         }
         finally
         {

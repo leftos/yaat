@@ -34,7 +34,7 @@ public class ScopeEramLookRenderTests
     private static readonly SKColor HistoryYellow = new(34, 34, 0);
     private static readonly SKColor SymbolBlue = new(0, 176, 255);
 
-    private static readonly ScopePalette NoTints = new(null, null, SKColors.White);
+    private static readonly ScopePalette NoTints = new(null, null, SKColors.White, null);
 
     // How far west of the target each history sample sits, in pixels, oldest first.
     private static readonly float[] HistoryOffsets = [180f, 120f, 60f];
@@ -89,7 +89,8 @@ public class ScopeEramLookRenderTests
             VectorOwnership: ScopeVectorOwnership.Own,
             HistoryCount: setup.HistoryCount,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
-            IntentPaths: new ScopeIntentPathCache()
+            IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: setup.TemplateId
         );
         return ScopeFrame.Build(input);
     }

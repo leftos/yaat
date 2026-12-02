@@ -287,6 +287,106 @@ function Find-TestHost {
     return $hosts
 }
 
+# The kill a failed run or a stall ends with: the watched test hosts under $RootPid first, then, when
+# asked, the rest of the run's process tree (the `dotnet test` driver and its suite job, left when no
+# host ever started), then the suite jobs themselves. The walk is fresh, since a host identified
+# earlier may have exited and its pid may have been reused. $InitialHosts, when given, are reported
+# as ended on their own when they are gone from the fresh walk. Returns the pids killed and the
+# suites that had already ended.
+function Stop-TestAllSuites {
+    param(
+        [Parameter(Mandatory)][int]$RootPid,
+        [Parameter(Mandatory)][string]$HostNamePattern,
+        [Parameter(Mandatory)][string]$ProcessNamePattern,
+        [Parameter(Mandatory)][AllowEmptyCollection()][hashtable[]]$Suites,
+        [switch]$KillSuiteProcesses,
+        [AllowEmptyCollection()][object[]]$InitialHosts = @()
+    )
+
+    $result = [pscustomobject]@{
+        KilledPids               = @()
+        SuitesFinishedOnTheirOwn = @()
+    }
+
+    $currentHosts = @()
+    try {
+        $currentHosts = @(Find-TestHost -RootPid $RootPid -HostNamePattern $HostNamePattern -ProcessNamePattern $ProcessNamePattern)
+    } catch {
+        Write-Host "test-all: could not re-walk the process tree for the kill: $($_.Exception.Message)" -ForegroundColor Red
+        $currentHosts = @($InitialHosts)
+    }
+    $currentKeys = @{}
+    foreach ($hostProcess in $currentHosts) {
+        $currentKeys[(Get-TestHostKey -HostProcess $hostProcess)] = $true
+    }
+    foreach ($initial in $InitialHosts) {
+        if (-not $currentKeys.ContainsKey((Get-TestHostKey -HostProcess $initial))) {
+            Write-Host "test-all: $($initial.Name) pid $($initial.Id) ended on its own before the kill" -ForegroundColor Yellow
+        }
+    }
+    foreach ($hostProcess in $currentHosts) {
+        try {
+            Stop-Process -Id $hostProcess.Id -Force -ErrorAction Stop
+            Write-Host "test-all: killed $($hostProcess.Name) pid $($hostProcess.Id)" -ForegroundColor Red
+        } catch {
+            # A host that ended on its own between the walk and the kill is not a failure.
+            if ($_.CategoryInfo.Category -ne [System.Management.Automation.ErrorCategory]::ObjectNotFound) {
+                Write-Host "test-all: could not kill $($hostProcess.Name) pid $($hostProcess.Id): $($_.Exception.Message)" -ForegroundColor Red
+            }
+        }
+    }
+    $result.KilledPids = @($currentHosts | ForEach-Object { $_.Id })
+
+    if ($KillSuiteProcesses) {
+        # No host may ever have started: the suite's driver and job still are the tree's named
+        # processes, and stopping the job alone can leave the `dotnet test` it started running.
+        $hostKeys = @{}
+        foreach ($hostProcess in $currentHosts) {
+            $hostKeys[(Get-TestHostKey -HostProcess $hostProcess)] = $true
+        }
+        $tree = @()
+        try {
+            $tree = @(Get-TestAllProcessTree -RootPid $RootPid -ProcessNamePattern $ProcessNamePattern)
+        } catch {
+            Write-Host "test-all: could not walk the process tree for the suite kill: $($_.Exception.Message)" -ForegroundColor Red
+        }
+        foreach ($process in $tree) {
+            if ($hostKeys.ContainsKey((Get-TestHostKey -HostProcess $process))) {
+                continue
+            }
+            # The suite jobs' own pwsh runspaces are what Stop-Job below ends; killing one first makes
+            # Stop-Job wait a full minute on its closed pipe, so they are left to it.
+            if ($process.Name -eq 'pwsh') {
+                continue
+            }
+            try {
+                Stop-Process -Id $process.Id -Force -ErrorAction Stop
+                Write-Host "test-all: killed $($process.Name) pid $($process.Id)" -ForegroundColor Red
+            } catch {
+                if ($_.CategoryInfo.Category -ne [System.Management.Automation.ErrorCategory]::ObjectNotFound) {
+                    Write-Host "test-all: could not kill $($process.Name) pid $($process.Id): $($_.Exception.Message)" -ForegroundColor Red
+                }
+            }
+        }
+    }
+
+    foreach ($suite in $Suites) {
+        if ($suite.Job.State -in 'Completed', 'Failed', 'Stopped') {
+            $result.SuitesFinishedOnTheirOwn = @($result.SuitesFinishedOnTheirOwn) + $suite.Name
+            continue
+        }
+        try {
+            Stop-Job -Job $suite.Job -ErrorAction Stop
+        } catch {
+            if ($_.CategoryInfo.Category -ne [System.Management.Automation.ErrorCategory]::ObjectNotFound) {
+                Write-Host "test-all: could not stop the $($suite.Name) suite job: $($_.Exception.Message)" -ForegroundColor Red
+            }
+        }
+    }
+
+    return $result
+}
+
 # Get-TestAllHeldThreadCount read at most once per pid|startTicks per $HeldCache.
 function Get-TestAllCachedHeldThreadCount {
     param(
@@ -687,50 +787,11 @@ function Invoke-StallResponse {
     } catch {
         Write-Host "test-all: the stall report failed: $($_.Exception.Message)" -ForegroundColor Red
     } finally {
-        # Kill from a fresh walk: the hosts identified at the start may have exited, and a pid may have
-        # been reused, so only processes that are watched hosts in the tree right now are killed.
-        $currentHosts = @()
-        try {
-            $currentHosts = @(Find-TestHost -RootPid $RootPid -HostNamePattern $HostNamePattern -ProcessNamePattern $ProcessNamePattern)
-        } catch {
-            Write-Host "test-all: could not re-walk the process tree for the kill: $($_.Exception.Message)" -ForegroundColor Red
-            $currentHosts = $initialHosts
-        }
-        $currentKeys = @{}
-        foreach ($hostProcess in $currentHosts) {
-            $currentKeys[(Get-TestHostKey -HostProcess $hostProcess)] = $true
-        }
-        foreach ($initial in $initialHosts) {
-            if (-not $currentKeys.ContainsKey((Get-TestHostKey -HostProcess $initial))) {
-                Write-Host "test-all: $($initial.Name) pid $($initial.Id) ended on its own before the kill" -ForegroundColor Yellow
-            }
-        }
-        foreach ($hostProcess in $currentHosts) {
-            try {
-                Stop-Process -Id $hostProcess.Id -Force -ErrorAction Stop
-                Write-Host "test-all: killed $($hostProcess.Name) pid $($hostProcess.Id)" -ForegroundColor Red
-            } catch {
-                # A host that ended on its own between the walk and the kill is not a failure.
-                if ($_.CategoryInfo.Category -ne [System.Management.Automation.ErrorCategory]::ObjectNotFound) {
-                    Write-Host "test-all: could not kill $($hostProcess.Name) pid $($hostProcess.Id): $($_.Exception.Message)" -ForegroundColor Red
-                }
-            }
-        }
-        $result.KilledPids = @($currentHosts | ForEach-Object { $_.Id })
-
-        foreach ($suite in $Suites) {
-            if ($suite.Job.State -in 'Completed', 'Failed', 'Stopped') {
-                $result.SuitesFinishedOnTheirOwn = @($result.SuitesFinishedOnTheirOwn) + $suite.Name
-                continue
-            }
-            try {
-                Stop-Job -Job $suite.Job -ErrorAction Stop
-            } catch {
-                if ($_.CategoryInfo.Category -ne [System.Management.Automation.ErrorCategory]::ObjectNotFound) {
-                    Write-Host "test-all: could not stop the $($suite.Name) suite job: $($_.Exception.Message)" -ForegroundColor Red
-                }
-            }
-        }
+        # The hosts, then the jobs: hosts a stalled run left behind must not outlive the kill.
+        $kill = Stop-TestAllSuites -RootPid $RootPid -HostNamePattern $HostNamePattern `
+            -ProcessNamePattern $ProcessNamePattern -Suites $Suites -InitialHosts $initialHosts
+        $result.KilledPids = @($kill.KilledPids)
+        $result.SuitesFinishedOnTheirOwn = @($kill.SuitesFinishedOnTheirOwn)
     }
 
     return [pscustomobject]$result

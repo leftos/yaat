@@ -144,6 +144,7 @@ public sealed class Issue1356CrossDestinationRunwayEndsClearTests(ITestOutputHel
         SessionRecording recording = archive.ToBaseSessionRecording();
         engine.Replay(recording, 0);
         engine.RestoreFromSnapshot(snapshot.State);
+        Assert.True(engine.World.Weather?.WindGrid is not null, "the restored GFS wind grid is not attached");
         return (engine, layout, archive, recording);
     }
 }

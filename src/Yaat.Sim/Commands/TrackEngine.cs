@@ -179,11 +179,12 @@ public static partial class TrackEngine
         }
         // A QT coast ends with the track it coasts (QX Drop Track).
         ac.Eram.EndCoast();
-        // Consume the FP-creator auto-track entitlement so the next tick's
-        // TickFlightPlanCreatorAutoTrack doesn't immediately re-acquire when
-        // the pilot is still squawking the assigned code. Without this, manual
-        // TERM CTLs are silently undone every tick (bug N427MX six-drop loop).
+        // Consume both auto-track entitlements so the next tick doesn't immediately re-acquire:
+        // TickFlightPlanCreatorAutoTrack while the pilot still squawks the assigned code (bug N427MX
+        // six-drop loop), and TickDeferredAutoTrack for a departure above the display floor.
+        // Without this, manual TERM CTLs are silently undone every tick.
         ac.FlightPlan.CreatedByOwner = null;
+        ac.Track.AirportAutoTrackConsumed = true;
         return new CommandResult(true, $"Dropped {ac.Callsign}");
     }
 
@@ -1300,12 +1301,19 @@ public static partial class TrackEngine
     /// Used by <see cref="Dispatch"/> to skip the no-active-position guard.
     /// </summary>
     private static bool RequiresIdentity(ParsedCommand parsed, AircraftState ac) =>
+        (parsed is PointOutCommand) ? (MayRequireIdentity(parsed) && (ac.Track.Pointout is { IsAccepted: false })) : MayRequireIdentity(parsed);
+
+    /// <summary>
+    /// <see cref="RequiresIdentity"/> without the track's state: whether <paramref name="parsed"/> can need the issuer's
+    /// identity. A bare pointout counts, since it needs one while a non-accepted point-out exists. Every non-track command
+    /// counts too (the table's default), so a caller asks it of track commands.
+    /// </summary>
+    internal static bool MayRequireIdentity(ParsedCommand parsed) =>
         parsed switch
         {
-            // Pointout initiation, and a bare pointout with none to acknowledge or retract, infers the sender
-            // from the track owner; a bare pointout with a non-accepted point-out still needs identity to tell
-            // an acknowledge from a retract.
-            PointOutCommand po => (po.TcpCode is null) && (ac.Track.Pointout is { IsAccepted: false }),
+            // Pointout initiation infers the sender from the track owner; a bare pointout may have a non-accepted point-out
+            // to acknowledge or retract, which needs identity.
+            PointOutCommand po => po.TcpCode is null,
             // Ownership commands infer the acting position from the track's owner / handoff peer.
             DropTrackCommand or InitiateHandoffCommand or AcceptHandoffCommand or CancelHandoffCommand => false,
             // TRACK with a position argument names the owner explicitly, so it needs no active position.

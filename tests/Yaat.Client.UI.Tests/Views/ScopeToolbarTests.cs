@@ -30,6 +30,9 @@ namespace Yaat.Client.UI.Tests.Views;
 /// </summary>
 public class ScopeToolbarTests
 {
+    /// <summary>How many layout pumps <see cref="SettledTray"/> allows before it fails as hung.</summary>
+    private const int TraySettlePumpLimit = 200;
+
     private static Task<(MainViewModel Main, ScopeViewModel Scope, ScopeWindow Window)> OpenAsync(Size? size = null) =>
         OpenScopeAsync(size, _ => { });
 
@@ -102,6 +105,22 @@ public class ScopeToolbarTests
     internal static Button ButtonOf(Window window, ScopeButtonId id) =>
         window.GetVisualDescendants().OfType<Button>().Single(b => (b.Tag is ScopeButtonId tag) && (tag == id) && b.IsEffectivelyVisible);
 
+    [AvaloniaFact]
+    public async Task MixedBar_YaatButtonsCarryTheirTooltips_AndStandardButtonsNone()
+    {
+        (_, _, ScopeWindow window) = await OpenAsync();
+        try
+        {
+            Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.Auto), ToolTip.GetTip(ButtonOf(window, ScopeButtonId.Auto)) as string);
+            Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.Profile), ToolTip.GetTip(ButtonOf(window, ScopeButtonId.Profile)) as string);
+            Assert.Null(ToolTip.GetTip(ButtonOf(window, ScopeButtonId.Range)));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     /// <summary>The toolbar buttons shown in the tray.</summary>
     private static Button[] TrayButtons(Window window) =>
         [
@@ -132,6 +151,37 @@ public class ScopeToolbarTests
         window.UpdateLayout();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>
+    /// The bar's tray, pumped until its layout has settled: the tray and every button in it are arranged, and the last
+    /// button's bounds read the same on two consecutive pumps. One <see cref="Settle"/> after a click is enough on an
+    /// idle machine, but under load the tray's wrap and the last button's bounds can still change on a later layout
+    /// pass, which leaves a hit test beside the tray reading geometry that has not landed yet. Bounded by a pump count
+    /// as a hang guard, so a passing run never waits it out.
+    /// </summary>
+    private static Border SettledTray(Window window)
+    {
+        (Button? Last, Rect Bounds) previous = (null, default);
+        int stablePumps = 0;
+        for (int pump = 0; pump < TraySettlePumpLimit; pump++)
+        {
+            Settle(window);
+            Border tray = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Tray");
+            Button[] buttons = TrayButtons(window);
+            bool arranged = (buttons.Length > 0) && tray.IsMeasureValid && tray.IsArrangeValid && buttons.All(b => b.IsArrangeValid);
+            bool unchanged = arranged && ReferenceEquals(previous.Last, buttons[^1]) && (previous.Bounds == buttons[^1].Bounds);
+            stablePumps = unchanged ? stablePumps + 1 : 0;
+            if (stablePumps >= 2)
+            {
+                return tray;
+            }
+
+            previous = (buttons.Length > 0) ? (buttons[^1], buttons[^1].Bounds) : (null, default);
+        }
+
+        Assert.Fail($"the Maps tray never settled after {TraySettlePumpLimit} pumps");
+        return null!; // unreachable — Assert.Fail throws
     }
 
     /// <summary>Presses <paramref name="chevron"/> until it disables itself, at most <paramref name="most"/> times.</summary>
@@ -192,7 +242,7 @@ public class ScopeToolbarTests
             Assert.Equal("MIXED", scope.SpinnerValue(ScopeToolbarButtons.Find(ScopeButtonId.Profile)!));
 
             Click(profile);
-            Assert.Equal(["STARS", "ERAM", "MIXED", "EUROSCOPE"], TrayButtons(window).Select(DrawnText));
+            Assert.Equal(["STARS", "ERAM", "MIXED"], TrayButtons(window).Select(DrawnText));
             Assert.Contains("active", ButtonOf(window, ScopeButtonId.ProfileMixed).Classes);
 
             Click(ButtonOf(window, ScopeButtonId.ProfileEram));
@@ -208,19 +258,22 @@ public class ScopeToolbarTests
     }
 
     [AvaloniaFact]
-    public async Task ProfileMenu_OffersEuroScope_AndPickingItShowsTheEuroScopeLook()
+    public async Task DatablockMenu_OffersEuroScope_AndPickingItShowsTheEuroScopeBlock_KeepingTheProfile()
     {
         (MainViewModel main, ScopeViewModel scope, ScopeWindow window) = await OpenAsync();
         try
         {
-            Click(ButtonOf(window, ScopeButtonId.Profile));
-            Click(ButtonOf(window, ScopeButtonId.ProfileEuroScope));
+            ScopeProfileKind profile = scope.ProfileKind;
+            Click(ButtonOf(window, ScopeButtonId.Datablock));
+            Click(ButtonOf(window, ScopeButtonId.DatablockEuroScope));
 
-            Assert.Equal(ScopeProfileKind.EuroScope, main.ScopeProfile);
-            Assert.Equal(ScopeProfileKind.EuroScope, scope.ProfileKind);
+            Assert.Equal(ScopeDatablockKind.EuroScope, main.ScopeDatablock);
+            Assert.Equal(profile, scope.ProfileKind);
             Assert.Equal(ScopeTemplates.EuroScopeId, scope.TemplateId);
             Assert.Equal(ScopeBarKind.Classic, scope.BarKind);
-            Assert.Equal("Radar profile EUROSCOPE", main.StatusText);
+            Assert.Equal("Radar datablock EUROSCOPE", main.StatusText);
+            Assert.True(scope.IsActive(ScopeToolbarButtons.Find(ScopeButtonId.DatablockEuroScope)!));
+            Assert.Equal("EUROSCOPE", scope.SpinnerValue(ScopeToolbarButtons.Find(ScopeButtonId.Datablock)!));
             Assert.Single(window.GetVisualDescendants().OfType<ScopeToolbar>());
         }
         finally
@@ -262,6 +315,7 @@ public class ScopeToolbarTests
                     ScopeButtonId.Maps,
                     ScopeButtonId.Range,
                     ScopeButtonId.Profile,
+                    ScopeButtonId.Datablock,
                     ScopeButtonId.Others,
                     ScopeButtonId.Vector,
                     ScopeButtonId.Hist,
@@ -361,7 +415,7 @@ public class ScopeToolbarTests
     private static void WheelOnce(Window window, Button button, bool up) => WheelOver(window, button, new Vector(0, up ? 1 : -1));
 
     [AvaloniaFact]
-    public async Task BriteMenu_OpensATrayOfTheElevenSpinners_WithTheirValues()
+    public async Task BriteMenu_OpensATrayOfTheThirteenSpinners_WithTheirValues()
     {
         (_, _, ScopeWindow window) = await OpenAsync();
         try
@@ -383,6 +437,8 @@ public class ScopeToolbarTests
                 "VECTOR 100",
                 "RINGS 100",
                 "LENS 100",
+                "LST 75",
+                "TEXT 90",
             ];
             Assert.Equal(expected, TrayButtons(window).Select(DrawnText));
             Assert.Equal(expected, TrayButtons(window).Select(Label));
@@ -545,7 +601,7 @@ public class ScopeToolbarTests
 
             Click(ButtonOf(window, ScopeButtonId.Maps));
 
-            Assert.Equal(["CLR ALL", "2 MAP2", "10 MAP10", "31 MAP31"], TrayButtons(window).Select(DrawnText));
+            Assert.Equal(["CLR ALL", "SEARCH", "2 MAP2", "10 MAP10", "31 MAP31"], TrayButtons(window).Select(DrawnText));
             Assert.DoesNotContain(TrayButtons(window), b => b.Classes.Contains("active"));
 
             Click(TrayButton(window, "10 MAP10"));
@@ -730,7 +786,7 @@ public class ScopeToolbarTests
 
             Border tray = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Tray");
             Button[] buttons = TrayButtons(window);
-            Assert.Equal(31, buttons.Length);
+            Assert.Equal(32, buttons.Length);
             Assert.All(buttons, b => Assert.Equal(22d, b.Bounds.Height));
             Assert.All(buttons, b => Assert.True(b.TranslatePoint(new Point(b.Bounds.Width, 0), tray)!.Value.X <= tray.Bounds.Width));
             Assert.True(tray.Bounds.Height > 45, "the tray grows a second two-row block");
@@ -750,9 +806,8 @@ public class ScopeToolbarTests
         try
         {
             Click(ButtonOf(window, ScopeButtonId.Maps));
-            Settle(window);
+            Border tray = SettledTray(window);
 
-            Border tray = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Tray");
             Button last = TrayButtons(window).Last();
             Point lastEnd = last.TranslatePoint(new Point(last.Bounds.Width, last.Bounds.Height / 2), tray)!.Value;
             Assert.True(lastEnd.Y > 45, "the tray wraps into a second block");
@@ -935,7 +990,7 @@ public class ScopeToolbarTests
             Assert.False(Chevron(window, "ScrollRight").IsEffectivelyVisible, "the bar fits the default window, so there is no right chevron");
             Grid row = window.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "BarRow");
             Button[] bar = [.. MainRowOf(window).GetVisualDescendants().OfType<Button>().Where(b => b.Tag is ScopeButtonId)];
-            Assert.Equal(18, bar.Length);
+            Assert.Equal(19, bar.Length);
             Assert.All(
                 bar,
                 b => Assert.True(b.TranslatePoint(new Point(b.Bounds.Width, 0), row)!.Value.X <= row.Bounds.Width, $"{Label(b)} ends inside the bar")

@@ -76,6 +76,7 @@ public class AircraftListSortRefreshTests
                 ScenarioName = "Sort Test",
                 PrimaryAirportId = "OAK",
                 PositionDisplayConfig = null,
+                StudentPositionCallsign = null,
                 FlightStripsConfig = null,
                 Aircraft =
                 [
@@ -116,6 +117,7 @@ public class AircraftListSortRefreshTests
                 ScenarioName = "Sort Test",
                 PrimaryAirportId = "OAK",
                 PositionDisplayConfig = null,
+                StudentPositionCallsign = null,
                 FlightStripsConfig = null,
                 Aircraft =
                 [
@@ -157,6 +159,7 @@ public class AircraftListSortRefreshTests
                 ScenarioName = "Sort Test",
                 PrimaryAirportId = "OAK",
                 PositionDisplayConfig = null,
+                StudentPositionCallsign = null,
                 FlightStripsConfig = null,
                 Aircraft = [MakeAircraft("BBB1"), MakeAircraft("DDD1"), MakeAircraft("FFF1"), MakeAircraft("CCC1", "Delayed (60s)")],
                 ElapsedSeconds = 0,

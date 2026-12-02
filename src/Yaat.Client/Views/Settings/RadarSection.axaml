@@ -88,6 +88,32 @@
         </StackPanel>
       </Border>
       <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Toolbar Scale" FontWeight="SemiBold" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="STARS DCB scale" Width="180" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding StarsDcbScalePercent}" Minimum="50" Maximum="300" Increment="10" FormatString="0" Width="120" />
+            <TextBlock Text="%" VerticalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="ERAM toolbar scale" Width="180" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding EramToolbarScalePercent}" Minimum="50" Maximum="300" Increment="10" FormatString="0" Width="120" />
+            <TextBlock Text="%" VerticalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="YAAT Scope bar scale" Width="180" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding ScopeBarScalePercent}" Minimum="50" Maximum="300" Increment="10" FormatString="0" Width="120" />
+            <TextBlock Text="%" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock
+            Text="The size of each Scope bar, 50-300% in 10% steps: the STARS DCB under the STARS profile, the ERAM Master Toolbar under ERAM and the YAAT Scope bar under Mixed. Its menus, submenus and tray, and the SHOW tile of a hidden bar, scale with it; a bar wider than the window scrolls sideways. Changes show at once and are undone by Cancel. Default 100%."
+            TextWrapping="Wrap"
+            Foreground="{DynamicResource SubtleTextBrush}"
+            FontSize="11"
+          />
+        </StackPanel>
+      </Border>
+      <Border Classes="card">
         <StackPanel Spacing="12">
           <TextBlock Text="Student Scope Sync" FontWeight="SemiBold" />
           <StackPanel Spacing="4">
@@ -266,7 +292,27 @@
                 />
               </StackPanel>
               <TextBlock
-                Text="Color for aircraft not assigned to you (or unassigned). Default: gray."
+                Text="Color for aircraft no RPO is assigned to. Default: gray."
+                TextWrapping="Wrap"
+                Foreground="{DynamicResource SubtleTextBrush}"
+                FontSize="11"
+              />
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <CheckBox Content="Assigned to other RPOs" IsChecked="{Binding OtherRpoTintEnabled}" />
+            <StackPanel Spacing="4" IsVisible="{Binding OtherRpoTintEnabled}" Margin="28,0,0,0">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="Tint Color:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+                <ColorPicker
+                  Color="{Binding OtherRpoTintColor, Converter={StaticResource HexColorConverter}}"
+                  IsAlphaEnabled="False"
+                  Width="200"
+                  HorizontalAlignment="Left"
+                />
+              </StackPanel>
+              <TextBlock
+                Text="Color for aircraft assigned to an RPO who is not you. Default: orange."
                 TextWrapping="Wrap"
                 Foreground="{DynamicResource SubtleTextBrush}"
                 FontSize="11"

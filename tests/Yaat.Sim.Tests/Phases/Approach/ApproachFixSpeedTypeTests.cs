@@ -71,7 +71,7 @@ public class ApproachFixSpeedTypeTests(ITestOutputHelper output)
         LatLon position = GeoMath.ProjectPoint(vpcol, Oak28R().TrueHeading.ToReciprocal(), 4.0);
         AircraftState ac = MakeAircraft(Subject, type, position, new TrueHeading(GeoMath.BearingTo(position, vpcol)), 3000, ias);
         ac.Declination = 13.0;
-        ac.Procedure = new AircraftProcedure { DestinationRunway = null };
+        ac.Procedure = new AircraftProcedure();
         ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = "VPCOL", Position = vpcol });
         var cmd = new ClearedApproachCommand(
             "I28R",
@@ -86,7 +86,7 @@ public class ApproachFixSpeedTypeTests(ITestOutputHelper output)
             CrossFixAltitude: null,
             CrossFixAltType: null
         );
-        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac);
+        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac, 0);
         Assert.True(capp.Success, capp.Message);
         return ac;
     }
@@ -178,10 +178,10 @@ public class ApproachFixSpeedTypeTests(ITestOutputHelper output)
     {
         (LatLon fix, TrueHeading inbound) = TransitionEntry(airport, approach, transition);
         AircraftState ac = MakeAircraft(Subject, type, GeoMath.ProjectPoint(fix, inbound.ToReciprocal(), 4.0), inbound, 5000, ias);
-        ac.Procedure = new AircraftProcedure { DestinationRunway = null };
+        ac.Procedure = new AircraftProcedure();
         ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = transition, Position = fix });
         var cmd = new ClearedApproachCommand(approach, airport, false, null, null, null, transition, fix.Lat, fix.Lon, null, null);
-        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac);
+        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac, 0);
         Assert.True(capp.Success, capp.Message);
         return ac;
     }
@@ -195,12 +195,12 @@ public class ApproachFixSpeedTypeTests(ITestOutputHelper output)
         (LatLon fix, TrueHeading inbound) = TransitionEntry(airport, approach, transition);
         AircraftState ac = MakeAircraft(Subject, type, GeoMath.ProjectPoint(fix, inbound.ToReciprocal(), 12.0), inbound, 5000, ias);
         ac.FlightPlan.Destination = airport;
-        ac.Procedure = new AircraftProcedure { DestinationRunway = null };
+        ac.Procedure = new AircraftProcedure();
         ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = "WPT01", Position = GeoMath.ProjectPoint(fix, inbound.ToReciprocal(), 6.0) });
         ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = transition, Position = fix });
         ac.Approach.Expected = approach;
         var cmd = new ClearedApproachCommand(approach, airport, false, null, null, null, null, null, null, null, null);
-        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac);
+        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac, 0);
         Assert.True(capp.Success, capp.Message);
         Assert.Equal(transition, ac.Approach.PendingClearance?.ConnectingFix);
         return ac;

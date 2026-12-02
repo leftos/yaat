@@ -35,6 +35,7 @@ public partial class AutomationModeSourceTests
     // "relative/path.cs::Member" for each member allowed to assign Window.Topmost behind the gate.
     private static readonly HashSet<string> GatedTopmostMembers =
     [
+        "src/Yaat.Client.Core/Views/DialogPresenter.cs::FloatOverPinnedOwner",
         "src/Yaat.Client.Core/Views/WindowGeometryHelper.cs::SetTopmost",
         "src/Yaat.Client.Core/Views/WindowGroupRaiser.cs::RaiseAll",
         "src/Yaat.Client/Views/PopupTopmost.cs::Register",

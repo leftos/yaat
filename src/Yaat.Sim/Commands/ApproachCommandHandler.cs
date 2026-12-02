@@ -43,6 +43,12 @@ public static class ApproachCommandHandler
     /// </summary>
     private const double PatternEntryCeilingMarginFt = 500.0;
 
+    /// <summary>The margin a visual join's timeout adds to its predicted time to the centerline.</summary>
+    private const double VisualJoinTimeoutMarginSeconds = 60.0;
+
+    /// <summary>How far out the extended centerline reaches when judging whether an assigned heading meets it.</summary>
+    private const double ExtendedCenterlineNm = 30.0;
+
     /// <summary>
     /// How closely the heading target must match the assigned heading for a vector to still count as
     /// in force at a <c>PTAC PH</c>; beyond it a hold, procedure or pattern owns the heading.
@@ -61,11 +67,16 @@ public static class ApproachCommandHandler
     /// </summary>
     private const double PtacLevelToleranceFt = 10.0;
 
-    public static CommandResult TryClearedApproach(ClearedApproachCommand cmd, AircraftState aircraft)
+    /// <summary>
+    /// <c>CAPP</c>, given in transmission <paramref name="transmissionId"/> (the dispatch's
+    /// <see cref="DispatchContext.TransmissionId"/>; 0 outside a dispatch): a crossing speed stamped by that transmission is
+    /// restated with the clearance and carried onto the approach.
+    /// </summary>
+    public static CommandResult TryClearedApproach(ClearedApproachCommand cmd, AircraftState aircraft, int transmissionId)
     {
         ResolvedApproach resolved = ResolveApproach(cmd.ApproachId, cmd.AirportCode, aircraft);
         CommandResult cleared = WithApproachReadback(
-            TryClearedApproachCore(cmd, aircraft, resolved),
+            TryClearedApproachCore(cmd, aircraft, resolved, transmissionId),
             CommandDescriber.ToCanonicalType(cmd),
             resolved,
             approach => ClearedApproachReadback(cmd, approach)
@@ -378,7 +389,12 @@ public static class ApproachCommandHandler
             : result;
     }
 
-    private static CommandResult TryClearedApproachCore(ClearedApproachCommand cmd, AircraftState aircraft, ResolvedApproach resolved)
+    private static CommandResult TryClearedApproachCore(
+        ClearedApproachCommand cmd,
+        AircraftState aircraft,
+        ResolvedApproach resolved,
+        int transmissionId
+    )
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
@@ -418,6 +434,13 @@ public static class ApproachCommandHandler
         // Check conditions for deferred vs immediate approach activation
         bool hasDctFix = cmd.DctFix is not null;
 
+        // The aircraft joins the transition at the first of its fixes on the aircraft's own route, never back at the
+        // transition's first fix (AIM 5-4-6.a/b); an AT or DCT fix in the clearance names the entry itself.
+        if ((transition is not null) && (cmd.AtFix is null) && !hasDctFix)
+        {
+            approachFixes = TrimToNavRouteConnection(approachFixes, aircraft);
+        }
+
         // The vector the aircraft is on is the angle an implied-PTAC intercept is judged against, so
         // it is captured here — with the flag derived from the same read — and not after
         // ClearExistingPhases, which can drop the assigned heading before the clearance does.
@@ -455,7 +478,13 @@ public static class ApproachCommandHandler
             cmd.DctFix is not null
             && procedure.ProcedureTurnLeg is not null
             && procedure.ProcedureTurnLeg.FixIdentifier.Equals(cmd.DctFix, StringComparison.OrdinalIgnoreCase);
-        double interceptAngleDeg = aircraft.TrueHeading.AbsAngleTo(finalCourse);
+        // A usable assigned heading is the one the intercept is judged from, as a visual join judges it.
+        double interceptAngleDeg = JudgedJoinHeading(
+            aircraft,
+            finalCourse,
+            facResult.AnchorOr(new LatLon(approachRunway.ThresholdLatitude, approachRunway.ThresholdLongitude))
+        )
+            .Heading.AbsAngleTo(finalCourse);
         bool interceptTooSteep = interceptAngleDeg > 90.0 && transition is not null;
         bool needsProcedureTurn =
             procedure.ProcedureTurnLeg is not null && !transitionIsNoPt && (transitionContainsPi || dctMatchesPtAnchor || interceptTooSteep);
@@ -492,7 +521,7 @@ public static class ApproachCommandHandler
                     AssignedRunway = approachRunway,
                     ConnectingFix = reclearedEstablished ? aircraft.Approach.PendingClearance!.ConnectingFix : connectingFix,
                 };
-                aircraft.Procedure.DestinationRunway = approachRunway.Designator;
+                aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
 
                 // Append approach fixes after the connecting fix in the NavigationRoute
                 AppendApproachFixesToNavRoute(aircraft, trimmedFixes);
@@ -513,7 +542,7 @@ public static class ApproachCommandHandler
         ApproachClearance immClearance = BuildClearance(procedure, transition, airport, facResult, approachRunway, cmd.Force);
 
         aircraft.Phases = new PhaseList { AssignedRunway = approachRunway, ActiveApproach = immClearance };
-        aircraft.Procedure.DestinationRunway = approachRunway.Designator;
+        aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
 
         // Clear assigned heading — approach takes over steering
         aircraft.Targets.AssignedMagneticHeading = null;
@@ -563,15 +592,8 @@ public static class ApproachCommandHandler
             );
         }
 
-        // Handle rich CAPP forms: AT fix, DCT fix — prepend to approach fixes
-        if (cmd.AtFix is not null && cmd.AtFixLat is not null && cmd.AtFixLon is not null)
-        {
-            approachFixes.Insert(0, new ApproachFix(cmd.AtFix, cmd.AtFixLat.Value, cmd.AtFixLon.Value));
-        }
-        else if (cmd.DctFix is not null && cmd.DctFixLat is not null && cmd.DctFixLon is not null)
-        {
-            approachFixes.Insert(0, new ApproachFix(cmd.DctFix, cmd.DctFixLat.Value, cmd.DctFixLon.Value));
-        }
+        // Rich CAPP forms: the AT or DCT fix is the entry
+        approachFixes = WithClearanceEntryFix(approachFixes, cmd);
 
         // Apply crossing fix altitude if specified
         if (cmd.CrossFixAltitude is { } cxAlt && cxAlt > 0)
@@ -595,28 +617,22 @@ public static class ApproachCommandHandler
             }
         }
 
-        // Build phase sequence
-        if (approachFixes.Count > 0)
-        {
-            aircraft.Phases.Add(new ApproachNavigationPhase { Fixes = approachFixes, PostTurnJoin = cappProcedureTurn?.InboundJoin });
-        }
+        approachFixes = CarryControllerCrossings(approachFixes, aircraft.Targets.NavigationRoute, transmissionId);
 
         // Hold-in-lieu of procedure turn: when the chosen transition includes a hold leg
-        // (HF/HM/HA), insert a one-circuit HoldingPatternPhase at the IAF after the
-        // navigation phase. The aircraft flies the entry fixes (e.g. MOD → ZELAT), then
-        // the hold phase takes over (one circuit course-reversal), then FinalApproachPhase
-        // captures the FAC inbound. Mirrors the JAPP HILPT block at TryJoinApproach above.
+        // (HF/HM/HA), a one-circuit HoldingPatternPhase at the IAF. The aircraft flies the
+        // entry fixes to the hold fix (e.g. MOD → ZELAT), the hold phase takes over there
+        // (one circuit course-reversal), then the fixes past it and FinalApproachPhase.
         // Skipped when a PI procedure turn is already engaged (PT and HILPT are mutually
         // exclusive on real procedures).
+        HoldingPatternPhase? cappHold = null;
         if (cappProcedureTurn is null && transitionHasHilpt && procedure.HoldInLieuLeg is { } cappHoldLeg)
         {
             string? holdNavaid = HoldInLieuNavaid(procedure, cappHoldLeg);
-            HoldingPatternPhase? holdPhase = BuildHoldInLieuPhase(cappHoldLeg, holdNavaid, approachFixes, approachRunway.AirportId, finalCourse);
-            if (holdPhase is not null)
-            {
-                aircraft.Phases.Add(holdPhase);
-            }
+            cappHold = BuildHoldInLieuPhase(cappHoldLeg, holdNavaid, approachFixes, approachRunway.AirportId, finalCourse);
         }
+
+        AddNavigationAndHold(aircraft.Phases, approachFixes, cappHold, cappProcedureTurn?.InboundJoin);
 
         aircraft.Phases.Add(new FinalApproachPhase());
         bool isHeliApch = AircraftCategorization.Categorize(aircraft.AircraftType) == AircraftCategory.Helicopter;
@@ -633,9 +649,10 @@ public static class ApproachCommandHandler
 
     /// <summary>
     /// <c>JAPP</c>/<c>JAPPF</c>, <c>CAPPSI</c> or <c>JAPPSI</c>, read back as that command's canonical type
-    /// (<see cref="CommandDescriber.ToCanonicalType"/>).
+    /// (<see cref="CommandDescriber.ToCanonicalType"/>), given in transmission <paramref name="transmissionId"/> as for
+    /// <see cref="TryClearedApproach"/>.
     /// </summary>
-    public static CommandResult TryJoinApproach(ParsedCommand cmd, AircraftState aircraft)
+    public static CommandResult TryJoinApproach(ParsedCommand cmd, AircraftState aircraft, int transmissionId)
     {
         (string approachId, string? airportCode, bool force, bool straightIn) = cmd switch
         {
@@ -647,7 +664,7 @@ public static class ApproachCommandHandler
         CanonicalCommandType readbackType = CommandDescriber.ToCanonicalType(cmd);
         ResolvedApproach resolved = ResolveApproach(approachId, airportCode, aircraft);
         CommandResult joined = WithApproachReadback(
-            TryJoinApproachCore(force, straightIn, aircraft, resolved),
+            TryJoinApproachCore(force, straightIn, aircraft, resolved, transmissionId),
             readbackType,
             resolved,
             approach => JoinApproachReadback(readbackType, approach)
@@ -655,7 +672,13 @@ public static class ApproachCommandHandler
         return AttachProcedureSourceAdvisory(joined, resolved);
     }
 
-    private static CommandResult TryJoinApproachCore(bool force, bool straightIn, AircraftState aircraft, ResolvedApproach resolved)
+    private static CommandResult TryJoinApproachCore(
+        bool force,
+        bool straightIn,
+        AircraftState aircraft,
+        ResolvedApproach resolved,
+        int transmissionId
+    )
     {
         if (!resolved.Success)
         {
@@ -677,8 +700,8 @@ public static class ApproachCommandHandler
             ? BuildApproachFixesWithTransition(transition, procedure)
             : BuildApproachFixes(procedure);
 
-        // For JAPP: find nearest IAF/IF ahead of aircraft
-        List<ApproachFix> trimmedFixes = TrimToNearestEntry(approachFixes, aircraft);
+        // For JAPP: the approach fix the aircraft proceeds to on its route (or holds a crossing at), else the nearest IAF/IF
+        List<ApproachFix> trimmedFixes = JoinEntryFixes(approachFixes, aircraft);
 
         // Hold-in-lieu: if procedure has one and NOT straight-in, insert hold
         bool needsHold = procedure.HasHoldInLieu && !straightIn;
@@ -690,7 +713,12 @@ public static class ApproachCommandHandler
         // published — controller asked to skip a maneuver the geometry actually requires.
         bool jappTransitionContainsPi = transition is not null && transition.Legs.Any(l => l.PathTerminator == CifpPathTerminator.PI);
         bool jappTransitionIsNoPt = transition is not null && transition.IsNoPt;
-        double japInterceptAngle = aircraft.TrueHeading.AbsAngleTo(finalCourse);
+        double japInterceptAngle = JudgedJoinHeading(
+            aircraft,
+            finalCourse,
+            facResult.AnchorOr(new LatLon(approachRunway.ThresholdLatitude, approachRunway.ThresholdLongitude))
+        )
+            .Heading.AbsAngleTo(finalCourse);
         bool japInterceptTooSteep = japInterceptAngle > 90.0;
         if (straightIn && japInterceptTooSteep && (procedure.ProcedureTurnLeg is not null || procedure.HasHoldInLieu))
         {
@@ -728,7 +756,7 @@ public static class ApproachCommandHandler
         };
 
         aircraft.Phases = new PhaseList { AssignedRunway = approachRunway, ActiveApproach = clearance };
-        aircraft.Procedure.DestinationRunway = approachRunway.Designator;
+        aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
 
         // Insert procedure turn (PI) if needed — approach navigation then flies the common route from the first
         // fix still ahead on the inbound course (as for CAPP above).
@@ -743,21 +771,17 @@ public static class ApproachCommandHandler
             }
         }
 
-        // Insert hold-in-lieu if needed (skipped when a PT is already engaged)
+        trimmedFixes = CarryControllerCrossings(trimmedFixes, aircraft.Targets.NavigationRoute, transmissionId);
+
+        // Hold-in-lieu if needed (skipped when a PT is already engaged), flown on reaching its fix as for CAPP
+        HoldingPatternPhase? jappHold = null;
         if (jappProcedureTurn is null && needsHold && procedure.HoldInLieuLeg is { } holdLeg)
         {
             string? holdNavaid = HoldInLieuNavaid(procedure, holdLeg);
-            HoldingPatternPhase? holdPhase = BuildHoldInLieuPhase(holdLeg, holdNavaid, trimmedFixes, approachRunway.AirportId, finalCourse);
-            if (holdPhase is not null)
-            {
-                aircraft.Phases.Add(holdPhase);
-            }
+            jappHold = BuildHoldInLieuPhase(holdLeg, holdNavaid, trimmedFixes, approachRunway.AirportId, finalCourse);
         }
 
-        if (trimmedFixes.Count > 0)
-        {
-            aircraft.Phases.Add(new ApproachNavigationPhase { Fixes = trimmedFixes, PostTurnJoin = jappProcedureTurn?.InboundJoin });
-        }
+        AddNavigationAndHold(aircraft.Phases, trimmedFixes, jappHold, jappProcedureTurn?.InboundJoin);
 
         aircraft.Phases.Add(new FinalApproachPhase());
         bool isHeliApch = AircraftCategorization.Categorize(aircraft.AircraftType) == AircraftCategory.Helicopter;
@@ -853,7 +877,7 @@ public static class ApproachCommandHandler
         };
 
         aircraft.Phases = new PhaseList { AssignedRunway = approachRunway, ActiveApproach = clearance };
-        aircraft.Procedure.DestinationRunway = approachRunway.Designator;
+        aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
 
         // The intercept's threshold is the landing threshold: its distance is scored against the
         // approach gate, which the P/CG measures from there.
@@ -1050,9 +1074,9 @@ public static class ApproachCommandHandler
             return new CommandResult(false, "CVA requires an IFR flight plan");
         }
 
-        if ((cmd.RunwayId is null) && (ExpectedVisualAtToweredField(cmd, aircraft, ctx) is { } expectedRunway))
+        if ((cmd.RunwayId is null) && (NamedRunwayAtToweredField(cmd, aircraft, ctx) is { } namedRunway))
         {
-            cmd = cmd with { RunwayId = expectedRunway };
+            cmd = cmd with { RunwayId = namedRunway };
         }
 
         if ((cmd.RunwayId is null) && (RefuseAirportLevelVisual(cmd, aircraft, ctx) is { } airportLevelRefusal))
@@ -1090,7 +1114,10 @@ public static class ApproachCommandHandler
         {
             if (!aircraft.Approach.HasReportedTrafficInSight)
             {
-                return new CommandResult(false, "Traffic not in sight — issue RTIS first");
+                return new CommandResult(false, "Traffic not in sight — issue RTIS first")
+                {
+                    PilotUnable = PilotResponder.BuildUnableTheVisual(aircraft, "negative contact on the traffic"),
+                };
             }
 
             // §7-4-3.c.2: the report must be about THE PRECEDING AIRCRAFT. A still-standing
@@ -1103,7 +1130,10 @@ public static class ApproachCommandHandler
                 && !reportedCs.Equals(cmd.FollowCallsign, StringComparison.OrdinalIgnoreCase)
             )
             {
-                return new CommandResult(false, $"Traffic in sight was reported for {reportedCs} — issue RTIS {cmd.FollowCallsign} first");
+                return new CommandResult(false, $"Traffic in sight was reported for {reportedCs} — issue RTIS {cmd.FollowCallsign} first")
+                {
+                    PilotUnable = PilotResponder.BuildUnableTheVisual(aircraft, "negative contact on the traffic"),
+                };
             }
 
             // Visual separation — and therefore CVA FOLLOW — is not authorized behind a super
@@ -1120,7 +1150,10 @@ public static class ApproachCommandHandler
         }
         else if (!aircraft.Approach.HasReportedFieldInSight)
         {
-            return new CommandResult(false, "Field not in sight — issue RFIS first");
+            return new CommandResult(false, "Field not in sight — issue RFIS first")
+            {
+                PilotUnable = PilotResponder.BuildUnableTheVisual(aircraft, "negative field in sight"),
+            };
         }
 
         NavigationDatabase navDb = NavigationDatabase.Instance;
@@ -1147,6 +1180,14 @@ public static class ApproachCommandHandler
 
         RunwayInfo approachRunway = runway.IsActiveEnd(runwayId) ? runway : runway.ForApproach(runwayId);
 
+        // The heading the join is judged from, read once before the clearance nulls the assigned heading: the pattern-entry
+        // ceiling gate, the join bands and the downwind test all judge it.
+        JoinBasis join = JudgedJoinHeading(
+            aircraft,
+            approachRunway.TrueHeading,
+            new LatLon(approachRunway.ThresholdLatitude, approachRunway.ThresholdLongitude)
+        );
+
         // Weather gates. 7110.65 §7-4-3.b / AIM §5-5-11.b.1: no visual approach clearance
         // unless the reported weather is at/above basic-VFR minimums (1000 ft ceiling /
         // 3 SM). GetWeatherForAirport falls back to area weather interpolated from nearby
@@ -1169,7 +1210,7 @@ public static class ApproachCommandHandler
                 return new CommandResult(false, $"Unable, {airport} weather below visual approach minimums ({ceilingText}, {visText})");
             }
 
-            double joinAngleOff = aircraft.TrueHeading.AbsAngleTo(approachRunway.TrueHeading);
+            double joinAngleOff = join.Heading.AbsAngleTo(approachRunway.TrueHeading);
             if (
                 (joinAngleOff > 90.0)
                 && ceilingFt is { } patternCeiling
@@ -1187,18 +1228,14 @@ public static class ApproachCommandHandler
         // Clear assigned heading — approach takes over steering
         aircraft.Targets.AssignedMagneticHeading = null;
 
-        // The clearance is predicated on these reports (the acquisition gate above) —
-        // ClearExistingPhases wipes them as generic approach state, so restore the basis the
-        // gate consumed. Without this every CVA opens with both flags false: the pilot
-        // re-reports a field they already reported, and the AIM §5-5-11.a.3 lost-reference
-        // consequence would read a freshly-cleared visual as "nothing in sight". The traffic
-        // report only carries when this clearance actually follows someone.
-        bool hadFieldReport = aircraft.Approach.HasReportedFieldInSight;
+        // The clearance is predicated on the traffic report (the acquisition gate above) and ClearExistingPhases wipes it
+        // as generic approach state, so restore the basis the gate consumed. The report only carries when this clearance
+        // actually follows someone. The field-in-sight report survives ClearExistingPhases itself: an approach clearance
+        // does not put the field out of sight.
         bool hadTrafficReport = aircraft.Approach.HasReportedTrafficInSight;
 
         // Clear existing phases
         ClearExistingPhases(aircraft);
-        aircraft.Approach.HasReportedFieldInSight = hadFieldReport;
         aircraft.Approach.HasReportedTrafficInSight = (cmd.FollowCallsign is not null) && hadTrafficReport;
 
         var clearance = new ApproachClearance
@@ -1212,12 +1249,12 @@ public static class ApproachCommandHandler
         };
 
         aircraft.Phases = new PhaseList { AssignedRunway = approachRunway, ActiveApproach = clearance };
-        aircraft.Procedure.DestinationRunway = approachRunway.Designator;
+        aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
         aircraft.Approach.Expected = ApproachIds.Visual(approachRunway.Designator);
 
         // Determine execution path based on aircraft position
         TrueHeading finalCourse = approachRunway.TrueHeading;
-        double angleOff = aircraft.TrueHeading.AbsAngleTo(finalCourse);
+        double angleOff = join.Heading.AbsAngleTo(finalCourse);
 
         if (cmd.FollowCallsign is not null)
         {
@@ -1235,11 +1272,8 @@ public static class ApproachCommandHandler
         }
         else if (angleOff <= 90.0)
         {
-            // Angled join: navigate to intercept point, then final
-            double interceptDistNm = category is AircraftCategory.Jet ? 5.0 : 3.0;
-            (double Lat, double Lon) interceptPoint = ComputeInterceptPoint(approachRunway, interceptDistNm);
-
-            aircraft.Phases.Add(new ApproachNavigationPhase { Fixes = [new ApproachFix("INTCP", interceptPoint.Lat, interceptPoint.Lon)] });
+            // Angled join: hold a usable assigned heading to the centerline, or navigate to an intercept point; then final
+            AddAngledVisualJoin(aircraft, aircraft.Phases, approachRunway, join, category);
             aircraft.Phases.Add(new FinalApproachPhase());
             aircraft.Phases.Add(isHeli ? new HelicopterLandingPhase() : new LandingPhase());
         }
@@ -1301,7 +1335,7 @@ public static class ApproachCommandHandler
                 new LatLon(waypoints.DownwindAbeamLat, waypoints.DownwindAbeamLon),
                 waypoints.DownwindHeading
             );
-            double headingDiff = aircraft.TrueHeading.AbsAngleTo(waypoints.DownwindHeading);
+            double headingDiff = join.Heading.AbsAngleTo(waypoints.DownwindHeading);
             bool isOnDownwind = (Math.Abs(crossTrack) < 0.5) && (headingDiff < 45);
 
             if (!aircraft.IsOnGround && !isOnDownwind)
@@ -1351,11 +1385,13 @@ public static class ApproachCommandHandler
     }
 
     /// <summary>
-    /// The runway of the visual a runway-less <c>CVA</c> to a towered field clears: the expected <c>VIS{rwy}</c>'s, which
-    /// already named the runway 7110.65 7-4-3.c.4 wants in a towered clearance, so it clears that visual as bare <c>CAPP</c>
-    /// does. Null at an untowered field, with no visual expected, or when the airport is not the destination.
+    /// The runway a runway-less <c>CVA</c> to a towered field clears the visual to: the runway the controller already named
+    /// (<see cref="ControllerNamedRunway"/>), which is what 7110.65 7-4-3.c.4 wants named in a towered clearance, so the
+    /// clearance clears the visual to it as bare <c>CAPP</c> does. The pilot does not choose it, so it is not held to the
+    /// landability a pilot's own pick is (<see cref="ControllerNamedVisualRunway"/>). Null at an untowered field, with no
+    /// runway named, or when the airport is not the destination.
     /// </summary>
-    private static string? ExpectedVisualAtToweredField(ClearedVisualApproachCommand cmd, AircraftState aircraft, DispatchContext ctx)
+    private static string? NamedRunwayAtToweredField(ClearedVisualApproachCommand cmd, AircraftState aircraft, DispatchContext ctx)
     {
         string destination = CommandDispatcher.ResolveAirport(aircraft);
         if (
@@ -1367,10 +1403,24 @@ public static class ApproachCommandHandler
             return null;
         }
 
-        return
-            NavigationDatabase.AirportIdsMatch(airport, destination) && ApproachIds.TryParseVisual(aircraft.Approach.Expected, out string? runwayId)
-            ? runwayId
-            : null;
+        return ControllerNamedRunway(airport, destination, aircraft.Approach.Expected, aircraft.Procedure.DestinationRunway)?.Designator
+            ?? ExpectedInstrumentRunway(airport, destination, aircraft);
+    }
+
+    /// <summary>
+    /// The runway the aircraft's expected instrument approach serves, when <paramref name="airport"/> is its destination and the
+    /// airport publishes that runway: the expected approach names its runway even before an EAPP wrote it to the destination
+    /// runway.
+    /// </summary>
+    private static string? ExpectedInstrumentRunway(string airport, string destination, AircraftState aircraft)
+    {
+        if (!NavigationDatabase.AirportIdsMatch(airport, destination))
+        {
+            return null;
+        }
+
+        string? runway = GroundCommandHandler.ExpectedApproachRunway(aircraft);
+        return (runway is not null) && (NavigationDatabase.Instance.GetRunway(airport, runway) is not null) ? runway : null;
     }
 
     /// <summary>
@@ -1378,7 +1428,7 @@ public static class ApproachCommandHandler
     /// 4-4-7.b) in 7110.65 7-4-3.c.4's words, "cleared visual approach runway two eight right", then the pattern side and the
     /// traffic to follow. The student's text says "follow the traffic"; the RPO's names its callsign.
     /// </summary>
-    private static CommandResult RunwayVisualCleared(ClearedVisualApproachCommand cmd, string runwayId)
+    internal static CommandResult RunwayVisualCleared(ClearedVisualApproachCommand cmd, string runwayId)
     {
         string message = $"Cleared visual approach runway {RunwayIdentifier.ToDisplayDesignator(runwayId)}";
         if (cmd.FollowCallsign is { } follow)
@@ -1441,10 +1491,10 @@ public static class ApproachCommandHandler
         };
 
     /// <summary>
-    /// The airport-level <c>CVA</c> refusals, checked before any report is forced: a towered field must be given the runway
-    /// (7110.65 7-4-3.c.4 allows "cleared visual approach to (airport)" only where no control tower operates), and following
-    /// traffic (7-4-3.c.2, c.3, both towered-only) needs a runway. Null when the clearance may proceed, or when the airport
-    /// does not resolve (the clearance's own airport checks report that).
+    /// The airport-level <c>CVA</c> refusals, checked before any report is forced: a towered field with no runway already
+    /// named is refused (7110.65 7-4-3.c.4 allows "cleared visual approach to (airport)" only where no control tower
+    /// operates), and following traffic (7-4-3.c.2, c.3, both towered-only) needs a runway. Null when the clearance may
+    /// proceed, or when the airport does not resolve (the clearance's own airport checks report that).
     /// </summary>
     private static CommandResult? RefuseAirportLevelVisual(ClearedVisualApproachCommand cmd, AircraftState aircraft, DispatchContext ctx)
     {
@@ -1529,16 +1579,9 @@ public static class ApproachCommandHandler
 
     /// <summary>
     /// The runway the controller already named for a visual to <paramref name="airport"/>: the expected visual's
-    /// (<c>VIS{rwy}</c>), else the destination runway, when <paramref name="airport"/> is the destination and the type can
-    /// land on it; else null.
+    /// (<c>VIS{rwy}</c>), else the destination runway, when <paramref name="airport"/> is the destination; else null.
     /// </summary>
-    internal static RunwayInfo? ControllerNamedVisualRunway(
-        string airport,
-        string destinationAirport,
-        string? expectedApproach,
-        string? destinationRunway,
-        string aircraftType
-    )
+    internal static RunwayInfo? ControllerNamedRunway(string airport, string destinationAirport, string? expectedApproach, string? destinationRunway)
     {
         if (!NavigationDatabase.AirportIdsMatch(airport, destinationAirport))
         {
@@ -1546,10 +1589,22 @@ public static class ApproachCommandHandler
         }
 
         string? named = ApproachIds.TryParseVisual(expectedApproach, out string? visualRunway) ? visualRunway : destinationRunway;
-        return (named is not null) && (NavigationDatabase.Instance.GetRunway(airport, named) is { } runway) && IsLandable(runway, aircraftType)
+        return (named is not null) ? NavigationDatabase.Instance.GetRunway(airport, named) : null;
+    }
+
+    /// <summary>
+    /// <see cref="ControllerNamedRunway"/>, held to the end the type can land on: the pilot's own pick at an untowered field.
+    /// </summary>
+    internal static RunwayInfo? ControllerNamedVisualRunway(
+        string airport,
+        string destinationAirport,
+        string? expectedApproach,
+        string? destinationRunway,
+        string aircraftType
+    ) =>
+        (ControllerNamedRunway(airport, destinationAirport, expectedApproach, destinationRunway) is { } runway) && IsLandable(runway, aircraftType)
             ? runway
             : null;
-    }
 
     private static bool IsLandable(RunwayInfo end, string aircraftType) =>
         RunwayLandability.IsLandable(RunwayLandability.LandingDistanceAvailableFt(NavigationDatabase.Instance, end), aircraftType);
@@ -1617,7 +1672,7 @@ public static class ApproachCommandHandler
 
         string designator = runway.Designator;
         aircraft.Approach.Expected = ApproachIds.Visual(designator);
-        aircraft.Procedure.DestinationRunway = designator;
+        aircraft.Procedure.SetDestinationRunway(designator, fromStar: false);
         NavigationCommandHandler.ExtendActiveStarWithRunwayTransition(aircraft, designator);
         return new CommandResult(true, ApproachIds.ExpectingText(aircraft.Approach.Expected));
     }
@@ -2493,8 +2548,25 @@ public static class ApproachCommandHandler
             Direction = holdLeg.TurnDirection == 'L' ? TurnDirection.Left : TurnDirection.Right,
             MaxCircuits = 1,
             IsHoldInLieu = true,
+            HoldAltitudeFt = HoldInLieuAltitudeFt(holdLeg),
         };
     }
+
+    /// <summary>
+    /// The altitude a hold-in-lieu is flown at past its fix: the hold leg's published minimum (AIM 5-4-9.a: "a minimum altitude
+    /// until the aircraft is established on the inbound course"), read as a floor: an at, at-or-above or glideslope-intercept
+    /// altitude, or the lower bound of a window; null for an at-or-below leg or one with none. A controller's crossing at the
+    /// fix binds only at the fix: past it the published altitudes apply (AIM 5-4-7.f).
+    /// </summary>
+    private static double? HoldInLieuAltitudeFt(CifpLeg holdLeg) =>
+        holdLeg.Altitude switch
+        {
+            { Type: CifpAltitudeRestrictionType.Between, Altitude2Ft: { } lower } => lower,
+            {
+                Type: CifpAltitudeRestrictionType.At or CifpAltitudeRestrictionType.AtOrAbove or CifpAltitudeRestrictionType.GlideSlopeIntercept,
+            } floor => floor.Altitude1Ft,
+            _ => null,
+        };
 
     /// <summary>
     /// Build a <see cref="ProcedureTurnPhase"/> from the procedure's PI leg. The PT anchor
@@ -2759,7 +2831,8 @@ public static class ApproachCommandHandler
                 }
             }
 
-            result.Add(
+            AddOrMergeFix(
+                result,
                 new ApproachFix(
                     leg.FixIdentifier,
                     pos.Value.Lat,
@@ -2804,22 +2877,162 @@ public static class ApproachCommandHandler
 
     private static List<ApproachFix> TrimToNavRouteConnection(List<ApproachFix> fixes, AircraftState aircraft)
     {
-        if (fixes.Count == 0)
+        int first = FirstNavRouteFixIndex(fixes, aircraft);
+        return first >= 0 ? fixes.GetRange(first, fixes.Count - first) : fixes;
+    }
+
+    /// <summary>The index of the first of <paramref name="fixes"/> on the aircraft's navigation route, or -1 when none is.</summary>
+    private static int FirstNavRouteFixIndex(List<ApproachFix> fixes, AircraftState aircraft)
+    {
+        var navNames = new HashSet<string>(aircraft.Targets.NavigationRoute.Select(t => t.Name), StringComparer.OrdinalIgnoreCase);
+        return fixes.FindIndex(f => navNames.Contains(f.Name));
+    }
+
+    /// <summary>
+    /// JAPP's entry: from the first of <paramref name="fixes"/> on the aircraft's navigation route (the fix it proceeds to or
+    /// holds a crossing at), else from the nearest IAF or IF ahead of it.
+    /// </summary>
+    private static List<ApproachFix> JoinEntryFixes(List<ApproachFix> fixes, AircraftState aircraft)
+    {
+        int first = FirstNavRouteFixIndex(fixes, aircraft);
+        return first >= 0 ? fixes.GetRange(first, fixes.Count - first) : TrimToNearestEntry(fixes, aircraft);
+    }
+
+    /// <summary>
+    /// A CAPP naming its own AT or DCT fix enters there: at that fix of <paramref name="fixes"/> when it is one, the fixes
+    /// before it dropped, else with the fix put in front of them; the CAPP's own crossing altitude is stamped on that entry
+    /// (<see cref="WithClearanceCrossing"/>). Without either fix, <paramref name="fixes"/> unchanged.
+    /// </summary>
+    private static List<ApproachFix> WithClearanceEntryFix(List<ApproachFix> fixes, ClearedApproachCommand cmd)
+    {
+        (string? name, double? lat, double? lon) =
+            ((cmd.AtFix is not null) && (cmd.AtFixLat is not null) && (cmd.AtFixLon is not null))
+                ? (cmd.AtFix, cmd.AtFixLat, cmd.AtFixLon)
+                : (cmd.DctFix, cmd.DctFixLat, cmd.DctFixLon);
+        if ((name is null) || (lat is not { } entryLat) || (lon is not { } entryLon))
         {
             return fixes;
         }
 
-        var navNames = new HashSet<string>(aircraft.Targets.NavigationRoute.Select(t => t.Name), StringComparer.OrdinalIgnoreCase);
-
-        for (int i = 0; i < fixes.Count; i++)
+        int index = fixes.FindIndex(f => f.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (index >= 0)
         {
-            if (navNames.Contains(fixes[i].Name))
-            {
-                return fixes.GetRange(i, fixes.Count - i);
-            }
+            List<ApproachFix> trimmed = fixes.GetRange(index, fixes.Count - index);
+            trimmed[0] = WithClearanceCrossing(trimmed[0], cmd);
+            return trimmed;
         }
 
+        fixes.Insert(0, WithClearanceCrossing(new ApproachFix(name, entryLat, entryLon), cmd));
         return fixes;
+    }
+
+    /// <summary>
+    /// <paramref name="fix"/> carrying the crossing altitude given in the CAPP itself as its ATC-issued restriction, crossed
+    /// there as a carried CFIX is (<see cref="CarryControllerCrossings"/>); unchanged when the CAPP gives none.
+    /// </summary>
+    private static ApproachFix WithClearanceCrossing(ApproachFix fix, ClearedApproachCommand cmd) =>
+        ((cmd.CrossFixAltitude is { } crossingFt) && (crossingFt > 0))
+            ? fix with
+            {
+                Altitude = FlightCommandHandler.ToAltitudeRestriction(crossingFt, cmd.CrossFixAltType ?? CrossFixAltitudeType.At),
+            }
+            : fix;
+
+    /// <summary>
+    /// A leg ending at the fix the leg before it ended at (a TF to an IAF, then the IAF's HF hold) adds no point to fly: one
+    /// entry keeps the earlier leg's crossing altitude and speed, the first role either leg codes, and fly-over when either
+    /// leg flies over. The hold itself is the hold leg's own phase.
+    /// </summary>
+    private static void AddOrMergeFix(List<ApproachFix> fixes, ApproachFix fix)
+    {
+        if ((fixes.Count == 0) || !fixes[^1].Name.Equals(fix.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            fixes.Add(fix);
+            return;
+        }
+
+        ApproachFix earlier = fixes[^1];
+        bool earlierHasSpeed = earlier.SpeedKts is not null;
+        fixes[^1] = earlier with
+        {
+            Altitude = earlier.Altitude ?? fix.Altitude,
+            SpeedKts = earlierHasSpeed ? earlier.SpeedKts : fix.SpeedKts,
+            SpeedType = earlierHasSpeed ? earlier.SpeedType : fix.SpeedType,
+            Role = (earlier.Role != CifpFixRole.None) ? earlier.Role : fix.Role,
+            IsFlyOver = earlier.IsFlyOver || fix.IsFlyOver,
+        };
+    }
+
+    /// <summary>
+    /// A crossing the controller gave at a fix of the approach before clearing it stays binding at that fix (7110.65
+    /// 4-8-1.b.2, AIM 5-4-7.f): its altitude, of its own kind, replaces the published one there. Its speed replaces the
+    /// published speed only when given in the clearance's own transmission, <paramref name="transmissionId"/>: an approach
+    /// clearance cancels the speeds assigned before it unless they are restated (7110.65 5-7-1). Past the fix the published
+    /// altitudes govern; nothing reverts to an earlier assigned altitude.
+    /// </summary>
+    private static List<ApproachFix> CarryControllerCrossings(List<ApproachFix> fixes, IReadOnlyList<NavigationTarget> route, int transmissionId)
+    {
+        var carried = new List<ApproachFix>(fixes.Count);
+        foreach (ApproachFix fix in fixes)
+        {
+            NavigationTarget? crossing = route.FirstOrDefault(t => t.Name.Equals(fix.Name, StringComparison.OrdinalIgnoreCase));
+            ApproachFix kept = crossing is null ? fix : WithControllerCrossing(fix, crossing, transmissionId);
+            if (!ReferenceEquals(kept, fix) && Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug("Controller crossing carried onto approach fix {Fix}: alt={Alt} speed={Speed}", fix.Name, kept.Altitude, kept.SpeedKts);
+            }
+
+            carried.Add(kept);
+        }
+
+        return carried;
+    }
+
+    private static ApproachFix WithControllerCrossing(ApproachFix fix, NavigationTarget crossing, int transmissionId)
+    {
+        ApproachFix carried = crossing.AltitudeRestriction is { Source: CifpAltitudeRestrictionSource.Atc } altitude
+            ? fix with
+            {
+                Altitude = altitude,
+            }
+            : fix;
+        if ((transmissionId != 0) && (crossing.SpeedTransmissionId == transmissionId) && (crossing.SpeedRestriction is { } speed))
+        {
+            carried = carried with { SpeedKts = speed.SpeedKts, SpeedType = speed.Type };
+        }
+
+        return carried;
+    }
+
+    /// <summary>
+    /// The approach navigation, with a hold-in-lieu flown on reaching its fix: the fixes up to the hold fix, the hold, then
+    /// the fixes past it. Without a hold, one navigation phase. <see cref="BuildHoldInLieuPhase"/> builds a hold only at one
+    /// of the fixes it is given, these <paramref name="fixes"/>, so the hold's fix is always among them.
+    /// </summary>
+    private static void AddNavigationAndHold(PhaseList phases, List<ApproachFix> fixes, HoldingPatternPhase? hold, ProcedureTurnInbound? postTurnJoin)
+    {
+        if (hold is null)
+        {
+            if (fixes.Count > 0)
+            {
+                phases.Add(new ApproachNavigationPhase { Fixes = fixes, PostTurnJoin = postTurnJoin });
+            }
+
+            return;
+        }
+
+        int holdIndex = fixes.FindIndex(f => f.Name.Equals(hold.FixName, StringComparison.OrdinalIgnoreCase));
+        if (holdIndex < 0)
+        {
+            throw new InvalidOperationException($"The hold-in-lieu fix {hold.FixName} is not among the approach fixes.");
+        }
+
+        phases.Add(new ApproachNavigationPhase { Fixes = fixes.GetRange(0, holdIndex + 1), PostTurnJoin = postTurnJoin });
+        phases.Add(hold);
+        if (holdIndex + 1 < fixes.Count)
+        {
+            phases.Add(new ApproachNavigationPhase { Fixes = fixes.GetRange(holdIndex + 1, fixes.Count - holdIndex - 1) });
+        }
     }
 
     private static ApproachClearance BuildClearance(
@@ -3020,20 +3233,15 @@ public static class ApproachCommandHandler
     /// through <see cref="CommandDispatcher.ClearPhaseChain"/> (runway assignment and landing clearance with
     /// it, the RPO warned that <paramref name="cancelledBy"/> cancelled it), so a following pattern entry
     /// resolves its runway at the new airport, and the route, STAR, expected approach and destination runway
-    /// are dropped. Departure-only fields such as <see cref="AircraftProcedure.DepartureRunway"/> are never
-    /// touched.
+    /// are dropped. Without such an arrival the destination change is a flight-plan edit that moves only the
+    /// clearance limit (AIM 4-4-3.a, 7110.65 §4-3-2.b): the controller's direct, route and assigned heading stand
+    /// (AIM 4-4-10.a/b). A STAR to the old airport is the exception (<see cref="CancelStarForNewDestination"/>),
+    /// unless it also serves the new one. Departure-only fields such as <see cref="AircraftProcedure.DepartureRunway"/>
+    /// are never touched.
     /// </summary>
     internal static void ClearArrivalProcedureState(AircraftState aircraft, string newDestination, string cancelledBy)
     {
-        Phase? current = aircraft.Phases?.CurrentPhase;
-        bool hasArrivalIntent =
-            aircraft.Approach.PendingClearance is not null
-            || aircraft.Phases?.ActiveApproach is not null
-            || IsArrivalApproachPhase(current)
-            || (current is not null && PhaseClearSummary.IsPatternFamily(current))
-            || current is GoAroundPhase
-            || aircraft.Phases?.LandingClearance is not null;
-
+        bool hasArrivalIntent = HasArrivalIntent(aircraft);
         string? arrivalAirport =
             aircraft.Phases?.AssignedRunway?.AirportId
             ?? aircraft.Phases?.ActiveApproach?.AirportCode
@@ -3043,6 +3251,8 @@ public static class ApproachCommandHandler
         {
             return;
         }
+
+        string? cancelledStar = hasArrivalIntent ? null : StarCancelledByDestinationChange(aircraft, newDestination);
 
         if (hasArrivalIntent && aircraft.Phases is not null)
         {
@@ -3058,16 +3268,119 @@ public static class ApproachCommandHandler
         ClearPendingApproach(aircraft);
         aircraft.Approach.Expected = null;
         aircraft.ExpectedApproachAdvisedAtSeconds = null;
-        aircraft.Targets.NavigationRoute.Clear();
-        aircraft.Procedure.DestinationRunway = null;
-        aircraft.Targets.AssignedMagneticHeading = null;
+        aircraft.Procedure.SetDestinationRunway(null, fromStar: false);
+        aircraft.Approach.HasReportedFieldInSight = false;
+        aircraft.Approach.HasReportedTrafficInSight = false;
+        aircraft.PendingObservations.RemoveAll(o => o is TrafficAcquisitionObservation);
+
+        if (hasArrivalIntent)
+        {
+            // The approach or circuit to the old airport is cancelled with the route and heading it was flown on.
+            aircraft.Targets.NavigationRoute.Clear();
+            aircraft.Targets.AssignedMagneticHeading = null;
+            ClearStarState(aircraft);
+        }
+        else if (cancelledStar is not null)
+        {
+            CancelStarForNewDestination(aircraft, cancelledStar, cancelledBy);
+        }
+    }
+
+    private static bool HasArrivalIntent(AircraftState aircraft)
+    {
+        Phase? current = aircraft.Phases?.CurrentPhase;
+        return aircraft.Approach.PendingClearance is not null
+            || aircraft.Phases?.ActiveApproach is not null
+            || IsArrivalApproachPhase(current)
+            || (current is not null && PhaseClearSummary.IsPatternFamily(current))
+            || current is GoAroundPhase
+            || aircraft.Phases?.LandingClearance is not null;
+    }
+
+    /// <summary>
+    /// The STAR the aircraft is on when it does not also serve <paramref name="newDestination"/>, else null: a STAR serves
+    /// every airport whose procedures publish it (CIFP files a multi-airport STAR such as PIRAT3 under each airport it serves).
+    /// </summary>
+    private static string? StarCancelledByDestinationChange(AircraftState aircraft, string newDestination) =>
+        ((aircraft.Procedure.ActiveStarId is { } starId) && (NavigationDatabase.Instance.GetStar(newDestination, starId) is null)) ? starId : null;
+
+    /// <summary>
+    /// Ends the STAR: its id, descend-via mode and floor, and, when a STAR was active, its published speeds the way a vector
+    /// off it ends them (7110.65 §5-7-1.e; <see cref="FlightCommandHandler.EndPublishedSpeedFloor"/>).
+    /// </summary>
+    private static void ClearStarState(AircraftState aircraft)
+    {
+        if (aircraft.Procedure.ActiveStarId is not null)
+        {
+            aircraft.Procedure.LastCrossedPublishedSpeedKts = null;
+            FlightCommandHandler.EndPublishedSpeedFloor(aircraft);
+        }
+
         aircraft.Procedure.ActiveStarId = null;
         aircraft.Procedure.StarViaMode = false;
         aircraft.Procedure.StarViaTransmissionId = null;
         aircraft.Procedure.StarViaFloor = null;
-        aircraft.Approach.HasReportedFieldInSight = false;
-        aircraft.Approach.HasReportedTrafficInSight = false;
-        aircraft.PendingObservations.RemoveAll(o => o is TrafficAcquisitionObservation);
+    }
+
+    /// <summary>
+    /// A STAR to the airport being left, cancelled the way leaving a STAR cancels it (AIM 5-4-1.a.2): the STAR's legs go
+    /// wherever they sit in the route, with their published restrictions, and the controller's other legs are kept; the
+    /// descend-via mode, its floor and the published speeds go; an aircraft left with no route flies present heading,
+    /// assigned; the last assigned altitude is held, or the current one when it was descending via (7110.65 §5-6-2.d NOTE:
+    /// without one the FMS may level at the procedure's bottom); and the RPO is told.
+    /// </summary>
+    private static void CancelStarForNewDestination(AircraftState aircraft, string starId, string cancelledBy)
+    {
+        string oldDestination = aircraft.FlightPlan.Destination;
+        bool wasDescendingVia = aircraft.Procedure.StarViaMode;
+        DropStarLegs(aircraft.Targets.NavigationRoute, StarLegNames(oldDestination, starId));
+        ClearStarState(aircraft);
+
+        if (aircraft.Targets.NavigationRoute.Count == 0)
+        {
+            aircraft.Targets.AssignedMagneticHeading = aircraft.MagneticHeading;
+        }
+
+        if (wasDescendingVia || (aircraft.Targets.AssignedAltitude is null))
+        {
+            double held = Math.Round(aircraft.Altitude / 100.0) * 100.0;
+            aircraft.Targets.AssignedAltitude = held;
+            aircraft.Targets.TargetAltitude = held;
+            aircraft.Targets.AltitudeFloor = null;
+            aircraft.Targets.AltitudeCeiling = null;
+        }
+
+        aircraft.PendingWarnings.Add($"{aircraft.Callsign} STAR {starId} cancelled by {cancelledBy}");
+    }
+
+    /// <summary>Every fix of <paramref name="starId"/> at <paramref name="airport"/>, transitions included, and the airport itself.</summary>
+    private static HashSet<string> StarLegNames(string airport, string starId)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { airport };
+        if (NavigationDatabase.Instance.GetStar(airport, starId) is { } star)
+        {
+            IEnumerable<CifpLeg> legs = star
+                .CommonLegs.Concat(star.EnrouteTransitions.Values.SelectMany(t => t.Legs))
+                .Concat(star.RunwayTransitions.Values.SelectMany(t => t.Legs));
+            names.UnionWith(legs.Select(l => l.FixIdentifier).Where(f => !string.IsNullOrEmpty(f)));
+        }
+
+        names.UnionWith(NavigationDatabase.Instance.GetStarBody(starId) ?? []);
+        return names;
+    }
+
+    /// <summary>
+    /// Drops every leg named in <paramref name="names"/>, every arc vertex and the clearance-limit direct, wherever it sits
+    /// in the route, so a fix the controller appended after the STAR is kept and the STAR's legs before it, with their
+    /// published restrictions, are not. A leg carries no provenance, so a controller's direct to a fix that is also on the
+    /// STAR is dropped with the STAR's legs.
+    /// </summary>
+    private static void DropStarLegs(List<NavigationTarget> route, HashSet<string> names)
+    {
+        route.RemoveAll(IsDroppable);
+
+        bool IsDroppable(NavigationTarget leg) =>
+            leg.IsClearanceLimitDirect || names.Contains(leg.Name) || NavigationTarget.IsSyntheticArcName(leg.Name);
     }
 
     /// <summary>
@@ -3194,6 +3507,111 @@ public static class ApproachCommandHandler
         );
     }
 
+    /// <summary>
+    /// The heading a join is judged from; on a usable assigned heading, that heading and how far the aircraft flies along it to
+    /// the centerline.
+    /// </summary>
+    private readonly record struct JoinBasis(TrueHeading Heading, MagneticHeading? UsableAssigned, double DistanceToCenterlineNm);
+
+    /// <summary>
+    /// The heading a join onto a final course is judged from: the assigned heading, in true terms, when it is usable, else the
+    /// current heading. The assigned heading is usable when the pilot, holding it, meets the course's extended centerline
+    /// (drawn <see cref="ExtendedCenterlineNm"/> out from the anchor) ahead, on the approach side of the anchor. An aircraft
+    /// still turning onto its vector is judged by the vector. Read before an approach clearance nulls the assigned heading.
+    /// </summary>
+    private static JoinBasis JudgedJoinHeading(AircraftState aircraft, TrueHeading finalCourse, LatLon anchor)
+    {
+        if (aircraft.Targets.AssignedMagneticHeading is not { } assigned)
+        {
+            return new JoinBasis(aircraft.TrueHeading, null, 0.0);
+        }
+
+        TrueHeading assignedTrue = assigned.ToTrue(aircraft.Declination);
+        // Long enough to reach every point of the extended centerline, so usability is the geometry alone.
+        double rayNm = GeoMath.DistanceNm(aircraft.Position, anchor) + ExtendedCenterlineNm;
+        LatLon rayEnd = GeoMath.ProjectPoint(aircraft.Position, assignedTrue, rayNm);
+        LatLon centerlineOuter = GeoMath.ProjectPoint(anchor, finalCourse.ToReciprocal(), ExtendedCenterlineNm);
+        double? distanceNm = GeoMath.SegmentsIntersect(aircraft.Position, rayEnd, centerlineOuter, anchor) is { } hit
+            ? GeoMath.DistanceNm(aircraft.Position, hit.Point)
+            : null;
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[Join] {Callsign}: assigned {Assigned:000} ({True:F0} true) {Verdict}",
+                aircraft.Callsign,
+                assigned.Degrees,
+                assignedTrue.Degrees,
+                distanceNm is { } d
+                    ? $"meets the centerline {d:F1}nm ahead: judged from it"
+                    : "misses the centerline: judged from the current heading"
+            );
+        }
+
+        return distanceNm is { } dist ? new JoinBasis(assignedTrue, assigned, dist) : new JoinBasis(aircraft.TrueHeading, null, 0.0);
+    }
+
+    /// <summary>
+    /// A visual angled join's lateral phase. On a usable assigned heading the pilot holds the vector and turns on where it
+    /// meets the centerline, at whatever cut it gives: a visual join is the pilot's, not a vector judged against the 7110.65
+    /// §5-9-2 intercept limits, so it never busts through. Without one it navigates to an intercept point on the final.
+    /// </summary>
+    private static void AddAngledVisualJoin(
+        AircraftState aircraft,
+        PhaseList phases,
+        RunwayInfo approachRunway,
+        JoinBasis join,
+        AircraftCategory category
+    )
+    {
+        if (join.UsableAssigned is { } assigned)
+        {
+            aircraft.Targets.TargetTrueHeading = join.Heading;
+            LatLon threshold = LandingThreshold.Resolve(approachRunway, aircraft.Ground.Layout);
+            phases.Add(
+                new InterceptCoursePhase
+                {
+                    FinalApproachCourse = approachRunway.TrueHeading,
+                    ThresholdLat = threshold.Lat,
+                    ThresholdLon = threshold.Lon,
+                    ApproachId = phases.ActiveApproach?.ApproachId,
+                    AssignedInterceptHeading = assigned,
+                    RelaxedJoin = true,
+                    VisualJoin = true,
+                    TimeoutSeconds = VisualJoinTimeoutSeconds(aircraft, join, category),
+                }
+            );
+            return;
+        }
+
+        double interceptDistNm = category is AircraftCategory.Jet ? 5.0 : 3.0;
+        (double Lat, double Lon) interceptPoint = ComputeInterceptPoint(approachRunway, interceptDistNm);
+        phases.Add(new ApproachNavigationPhase { Fixes = [new ApproachFix("INTCP", interceptPoint.Lat, interceptPoint.Lon)] });
+    }
+
+    /// <summary>
+    /// How long a visual join on a vector may take before the pilot asks for vectors: the turn onto the vector at the type's
+    /// turn rate (the long way round when a turn direction was given that way), plus the leg along it to the centerline at
+    /// the current ground speed, plus <see cref="VisualJoinTimeoutMarginSeconds"/>; never less than the intercept's default.
+    /// </summary>
+    private static double VisualJoinTimeoutSeconds(AircraftState aircraft, JoinBasis join, AircraftCategory category)
+    {
+        double turnSeconds = TurnToVectorDeg(aircraft, join.Heading) / AircraftPerformance.TurnRate(aircraft.AircraftType, category);
+        double legSeconds = join.DistanceToCenterlineNm / Math.Max(aircraft.GroundSpeed, 1.0) * 3600.0;
+        return Math.Max(InterceptCoursePhase.DefaultTimeoutSeconds, turnSeconds + legSeconds + VisualJoinTimeoutMarginSeconds);
+    }
+
+    /// <summary>The degrees the aircraft turns onto <paramref name="vector"/>: the given turn direction's way, else the short way.</summary>
+    private static double TurnToVectorDeg(AircraftState aircraft, TrueHeading vector)
+    {
+        double rightDeg = aircraft.TrueHeading.SignedAngleTo(vector);
+        return aircraft.Targets.PreferredTurnDirection switch
+        {
+            TurnDirection.Right => rightDeg >= 0.0 ? rightDeg : rightDeg + 360.0,
+            TurnDirection.Left => rightDeg <= 0.0 ? -rightDeg : 360.0 - rightDeg,
+            _ => Math.Abs(rightDeg),
+        };
+    }
+
     private static void ClearExistingPhases(AircraftState aircraft)
     {
         if (aircraft.Phases is not null)
@@ -3211,8 +3629,8 @@ public static class ApproachCommandHandler
 
         ClearPendingApproach(aircraft);
 
-        // Clear visual approach state
-        aircraft.Approach.HasReportedFieldInSight = false;
+        // Clear the traffic-in-sight and follow state, not the field-in-sight report: an approach clearance does not put
+        // the field out of sight (a destination change does, in ClearArrivalProcedureState).
         aircraft.Approach.HasReportedTrafficInSight = false;
         Phases.AirborneFollowHelper.ClearFollowState(aircraft);
         aircraft.PendingObservations.RemoveAll(o => o is TrafficAcquisitionObservation);

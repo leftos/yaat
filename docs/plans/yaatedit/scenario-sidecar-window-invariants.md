@@ -1,6 +1,6 @@
 # Scenario Editor sidecar: invariant pass and split (YAAT-3220)
 
-Design record for YAAT-3220, from the invariant pass over feat/yaatedit after the owner's rulings (the editor holds both files; merged everywhere; warn only when a file changed on disk from under YAAT; writing the sidecar saves the copy).
+Design record for YAAT-3220, from the invariant pass over feat/yaatedit after the owner's rulings (the editor holds both files; merged everywhere; warn only when a file changed on disk from under YAAT; writing the sidecar saves the copy). The exploration map beside it is [scenario-sidecar-window-map.md](scenario-sidecar-window-map.md); where they disagree, this file wins.
 ## Corrections to the map
 
 - The server already merges every fresh load (yaat-server `ScenarioLifecycleService`), but from its bundled `Data/ARTCCs`, never the author's checkout.

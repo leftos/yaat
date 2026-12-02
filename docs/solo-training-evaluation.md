@@ -335,13 +335,13 @@ Tests: `tests/Yaat.Sim.Tests/Training/SoloRunwayUserScoringTests.cs` (the runway
 
 The Approaches bucket is the **only** bucket whose data is sourced outside `SoloTrainingEvaluator`.
 `ApproachEvaluator` (`src/Yaat.Sim/Phases/ApproachEvaluator.cs`) is a separate per-room object. The server drains
-`ApproachScore` objects (intercept angle/distance legality, glide-slope deviation, forced flag) from the world's
+`ApproachScore` objects (intercept angle legality, judged by the pilot's capture rule rather than the course angle alone; the minimum-distance legality of a vectored intercept; neither for a JFAC/JLOC join captured with no approach clearance in force; glide-slope deviation at the final approach fix, the intercept's altitude against the glideslope and the chart's minimum glideslope intercept altitude on a vectored ILS or GLS, forced flag) from the world's
 per-tick outbox (`DrainAllApproachScores` in `ProcessApproachScores`) and calls `RecordLanding`
 or `RecordEstablishment`. It grades each approach A–F by demerits (`ComputeGrade`)
 and produces an `ApproachReportData`.
 
 `SoloTrainingEvaluator.BuildReport` takes that `ApproachReportData` as a parameter and turns per-approach grades into a
-loss via `ComputeApproachLoss`: `F → 8`, `D → 5`, `C → 2`, else `0`. The evaluator never grades approaches
+loss via `ComputeApproachLoss`: `F → 8`, `D → 5`, `C → 2`, else `0` (an approach that never reached the final approach fix is graded "n/a" and costs nothing, unless its intercept was above the glideslope or below the minimum, which grades it D). The evaluator never grades approaches
 itself. Where `ApproachScore` originates (intercept geometry, glide-slope) is owned by
 [approach-and-pattern-geometry.md](approach-and-pattern-geometry.md).
 

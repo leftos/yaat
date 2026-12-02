@@ -16,11 +16,13 @@ public static class SettingsSearchCatalog
     private static readonly string[] Keybind = ["hotkey", "keybind", "shortcut"];
     private static readonly string[] Colour = ["colour", "color"];
     private static readonly string[] Tint = ["tint", "colour", "color"];
+    private static readonly string[] OtherRpo = ["other rpo", "tint", "colour", "color"];
     private static readonly string[] Delay = ["delay"];
     private static readonly string[] Verb = ["verb", "alias"];
     private static readonly string[] Macro = ["macro"];
     private static readonly string[] QuickCommand = ["quick commands", "context menu", "right-click", "icon strip", "menu commands"];
     private static readonly string[] ScopeTextWords = ["font", "size", "datablock", "scope", "terminus", "realistic", "compact"];
+    private static readonly string[] BarScale = ["scale", "zoom", "size", "toolbar", "bar", "dcb", "percent"];
     private static readonly string[] None = [];
     private static readonly string[] Imagery = ["imagery", "satellite", "tower cab", "airport editor"];
     private static readonly string[] Snap = ["snap", "airport editor"];
@@ -31,6 +33,7 @@ public static class SettingsSearchCatalog
     private const string AlwaysOnTop = "Always on Top";
     private const string FontSizes = "Font Sizes";
     private const string ScopeText = "Scope text";
+    private const string ToolbarScale = "Toolbar Scale";
     private const string CommandRunDelay = "Command run delay (seconds):";
     private const string AutoClearToLand = "Auto-clear aircraft to land";
     private const string ArrivalSpacing = "Auto arrival spacing behind traffic on the runway";
@@ -185,6 +188,9 @@ public static class SettingsSearchCatalog
             Setting(s, "ShowConflictAlerts", "Show conflict alerts (CA) on the radar", None),
             Setting(s, "ShowTypeMismatchHints", "Highlight filed-vs-actual aircraft type mismatches", None),
             Setting(s, "ShowAtpa", "Show ATPA cones and in-trail distance on the radar", None),
+            SettingWithin(s, "StarsDcbScalePercent", "STARS DCB scale", ToolbarScale, BarScale),
+            SettingWithin(s, "EramToolbarScalePercent", "ERAM toolbar scale", ToolbarScale, BarScale),
+            SettingWithin(s, "ScopeBarScalePercent", "YAAT Scope bar scale", ToolbarScale, BarScale),
             Setting(s, "SyncStudentDatablockColors", "Sync datablock colors to the student's STARS scope", Colour),
             Setting(s, "MarkStudentLimitedDatablocks", "Mark limited datablocks with (LDB) / (PDB)", None),
             Setting(s, "SyncStudentLeaderDirection", "Sync leader-line direction to the student's scope", None),
@@ -203,6 +209,8 @@ public static class SettingsSearchCatalog
             SettingWithin(s, "AssignmentTintColor", "Tint Color:", "Tint my assigned aircraft", Tint),
             Setting(s, "UnassignedTintEnabled", "Tint unassigned aircraft", Tint),
             SettingWithin(s, "UnassignedTintColor", "Tint Color:", "Tint unassigned aircraft", Tint),
+            Setting(s, "OtherRpoTintEnabled", "Assigned to other RPOs", OtherRpo),
+            SettingWithin(s, "OtherRpoTintColor", "Tint Color:", "Assigned to other RPOs", OtherRpo),
             Setting(s, "SelectedColor", "Selected Aircraft Color:", Colour),
         ];
     }

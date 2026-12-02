@@ -35,10 +35,24 @@ public sealed partial class ScopeViewModel
     private bool _isTdm;
 
     /// <summary>
-    /// The scope's own video-map toggles, in STARS id order, rebuilt from the map source's maps at every seed. A change
-    /// to the list or to a toggle's state raises <see cref="ObservableObject.PropertyChanged"/> for this property.
+    /// The scope's own video-map toggles, one per catalogue map, rebuilt from the map source's maps at every seed: the map
+    /// group's maps first, in group order, then the rest in STARS id order. A change to the list or to a toggle's state
+    /// raises <see cref="ObservableObject.PropertyChanged"/> for this property.
     /// </summary>
     public ObservableCollection<ScopeMapToggle> MapToggles { get; } = [];
+
+    private IReadOnlyList<ScopeMapToggle?> _mapGroupSlots = [];
+
+    /// <summary>
+    /// The map source's map group (the student position's STARS map group, else the facility's) slot by slot: the toggle of
+    /// each slot's map, null for an empty slot or an id the catalogue lacks; empty with no group. Rebuilt with
+    /// <see cref="MapToggles"/> at every seed. The STARS DCB's Main page shows slots 0 to 5, its MAPS submenu slots 6 to 37.
+    /// </summary>
+    public IReadOnlyList<ScopeMapToggle?> MapGroupSlots
+    {
+        get => _mapGroupSlots;
+        private set => SetProperty(ref _mapGroupSlots, value);
+    }
 
     /// <summary>
     /// The map ids of <see cref="MapToggles"/> that are TDM-only, derived when the toggles are seeded; the canvas leaves those
@@ -135,37 +149,73 @@ public sealed partial class ScopeViewModel
             : throw new ArgumentOutOfRangeException(nameof(size), size, "Outside the CHAR size range");
 
     /// <summary>
-    /// Rebuilds <see cref="MapToggles"/> from <paramref name="maps"/> in STARS id order, each on only when a toggle with its
-    /// map id was on before, and redraws.
+    /// Rebuilds <see cref="MapToggles"/> from <paramref name="maps"/>, the map source's map group first, each on only when a
+    /// toggle with its map id was on before, lays the group into <see cref="MapGroupSlots"/>, and redraws.
     /// </summary>
     private void SeedMaps(IReadOnlyList<ScopeMapInfo> maps)
     {
         var wasOn = MapToggles.Where(t => t.IsOn).Select(t => t.MapId).ToHashSet(StringComparer.Ordinal);
         RemoveMapToggles();
-        foreach (ScopeMapInfo map in maps.OrderBy(m => m.StarsId))
+        IReadOnlyList<int?> group = Main.ScopeMaps.MapGroupMapIds;
+        List<ScopeMapToggle> byStarsId = [.. maps.OrderBy(m => m.StarsId).Select(m => NewMapToggle(m, wasOn.Contains(m.MapId)))];
+        foreach (ScopeMapToggle toggle in GroupFirst(byStarsId, group))
         {
-            var toggle = new ScopeMapToggle
-            {
-                MapId = map.MapId,
-                StarsId = map.StarsId,
-                ShortName = map.ShortName,
-                Name = map.Name,
-                BrightnessCategory = map.BrightnessCategory,
-                TdmOnly = map.TdmOnly,
-                IsOn = wasOn.Contains(map.MapId),
-            };
             toggle.PropertyChanged += OnMapTogglePropertyChanged;
             MapToggles.Add(toggle);
         }
 
+        MapGroupSlots = GroupSlots(byStarsId, group);
         TdmOnlyMapIds = MapToggles.Where(t => t.TdmOnly).Select(t => t.MapId).ToHashSet(StringComparer.Ordinal);
         OnMapsChanged();
+    }
+
+    private static ScopeMapToggle NewMapToggle(ScopeMapInfo map, bool isOn) =>
+        new()
+        {
+            MapId = map.MapId,
+            StarsId = map.StarsId,
+            ShortName = map.ShortName,
+            Name = map.Name,
+            BrightnessCategory = map.BrightnessCategory,
+            TdmOnly = map.TdmOnly,
+            IsOn = isOn,
+        };
+
+    /// <summary>
+    /// <paramref name="byStarsId"/> with the toggles whose STARS id <paramref name="group"/> names first, in the order of each
+    /// id's first slot, then the rest in their STARS id order.
+    /// </summary>
+    private static IEnumerable<ScopeMapToggle> GroupFirst(IReadOnlyList<ScopeMapToggle> byStarsId, IReadOnlyList<int?> group)
+    {
+        var rank = new Dictionary<int, int>();
+        for (int slot = 0; slot < group.Count; slot++)
+        {
+            if (group[slot] is { } starsId)
+            {
+                rank.TryAdd(starsId, slot);
+            }
+        }
+
+        return byStarsId.OrderBy(t => rank.GetValueOrDefault(t.StarsId, int.MaxValue));
+    }
+
+    /// <summary>The toggle of each of <paramref name="group"/>'s slots, null for an empty slot or a STARS id no toggle has.</summary>
+    private static ScopeMapToggle?[] GroupSlots(IReadOnlyList<ScopeMapToggle> byStarsId, IReadOnlyList<int?> group)
+    {
+        var byId = new Dictionary<int, ScopeMapToggle>();
+        foreach (ScopeMapToggle toggle in byStarsId)
+        {
+            byId.TryAdd(toggle.StarsId, toggle);
+        }
+
+        return [.. group.Select(id => ((id is { } starsId) && byId.TryGetValue(starsId, out ScopeMapToggle? toggle)) ? toggle : null)];
     }
 
     /// <summary>Drops every map toggle and the maps they draw, as a cleared map source leaves the scope.</summary>
     private void ClearSeededMaps()
     {
         RemoveMapToggles();
+        MapGroupSlots = [];
         TdmOnlyMapIds = new HashSet<string>(StringComparer.Ordinal);
         VideoMaps = [];
         OnPropertyChanged(nameof(MapToggles));
@@ -190,13 +240,13 @@ public sealed partial class ScopeViewModel
     }
 
     /// <summary>
-    /// Redraws the on toggles' maps in toggle order, each from the video-map cache; a map the cache lacks is skipped. Then
-    /// tells the toolbar.
+    /// Redraws the on toggles' maps in STARS id order (a higher id paints over a lower one, whatever the toggle order), each
+    /// from the video-map cache; a map the cache lacks is skipped. Then tells the toolbar.
     /// </summary>
     private void OnMapsChanged()
     {
         var maps = new List<VideoMapData>();
-        foreach (ScopeMapToggle toggle in MapToggles.Where(t => t.IsOn))
+        foreach (ScopeMapToggle toggle in MapToggles.Where(t => t.IsOn).OrderBy(t => t.StarsId))
         {
             if (Main.GetCachedVideoMap(toggle.MapId) is { } map)
             {

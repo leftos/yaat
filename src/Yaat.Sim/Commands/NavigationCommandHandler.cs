@@ -478,7 +478,7 @@ internal static class NavigationCommandHandler
         NavigationTarget fix = existing ?? new NavigationTarget { Name = cmd.FixName, Position = new LatLon(cmd.FixLat, cmd.FixLon) };
         if (existing is null)
         {
-            route.Insert(handoverPending ? 0 : route.Count, fix);
+            InsertCrossingFix(aircraft, route, fix, handoverPending, ctx);
         }
 
         fix.AltitudeRestriction = altRestriction;
@@ -520,6 +520,43 @@ internal static class NavigationCommandHandler
 
         KeepExceptSpeedEnd(aircraft, route, keptEnd, transmissionId);
         return CommandDispatcher.Ok(CrossFixReadback(cmd));
+    }
+
+    /// <summary>
+    /// Puts a crossing fix that is not on <paramref name="route"/> onto it: first on a pending departure route, where the
+    /// handover drops it as flown, else last. A controller's crossing on the live route warns the instructor that the fix
+    /// was off the route (<see cref="OffRouteCrossingWarning"/>).
+    /// </summary>
+    private static void InsertCrossingFix(
+        AircraftState aircraft,
+        List<NavigationTarget> route,
+        NavigationTarget fix,
+        bool handoverPending,
+        DispatchContext ctx
+    )
+    {
+        if ((!handoverPending) && (!ctx.IsScenarioScripted))
+        {
+            string? lastFix = (route.Count > 0) ? route[^1].Name : null;
+            aircraft.PendingWarnings.Add(OffRouteCrossingWarning(aircraft, fix.Name, lastFix));
+        }
+
+        route.Insert(handoverPending ? 0 : route.Count, fix);
+    }
+
+    /// <summary>
+    /// The instructor warning a controller's CFIX at a fix not on the live route raises: the crossing appended the fix, so
+    /// the aircraft now flies direct to it (<paramref name="lastFix"/> null: the route was empty) or after the route's last
+    /// fix. Labelled a simplification: a crossing restriction alone does not authorize a pilot to leave the route
+    /// (AIM 4-4-10.a).
+    /// </summary>
+    private static string OffRouteCrossingWarning(AircraftState aircraft, string fixName, string? lastFix)
+    {
+        const string simplification = "(a simplification: a real pilot would not leave the route without a route clearance)";
+        string fix = FixDisplay(fixName);
+        return lastFix is null
+            ? $"{aircraft.Callsign}: {fix} was not on the route; CFIX added it, so the aircraft now flies direct to {fix} {simplification}"
+            : $"{aircraft.Callsign}: {fix} was not on the route; CFIX added it after {FixDisplay(lastFix)} {simplification}";
     }
 
     /// <summary>
@@ -698,7 +735,34 @@ internal static class NavigationCommandHandler
             return unflyable;
         }
 
+        if ((pendingRoute is null) && (RefusePassedRouteFix(aircraft, cmd.FixName) is { } passed))
+        {
+            return passed;
+        }
+
         return RefuseOffPendingRoute(aircraft, pendingRoute, cmd.FixName);
+    }
+
+    /// <summary>
+    /// On the live route, refuses as unable a crossing at a fix that is not on it: one the aircraft has sequenced
+    /// (<see cref="ControlTargets.SequencedFixes"/>) is behind the aircraft, so a crossing there cannot be complied with, as
+    /// <see cref="RefusePassedCodedFix"/> says of a SID's coded fix; one a direct dropped unflown
+    /// (<see cref="ControlTargets.DroppedFixes"/>) is no longer on the route. A fix still on the route is stamped in place.
+    /// Null when the crossing may go ahead.
+    /// </summary>
+    private static CommandResult? RefusePassedRouteFix(AircraftState aircraft, string fixName)
+    {
+        if (aircraft.Targets.NavigationRoute.Exists(f => f.Name.Equals(fixName, StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        if (aircraft.Targets.HasSequenced(fixName))
+        {
+            return new CommandResult(false, $"unable, we're already past {FixDisplay(fixName)}");
+        }
+
+        return aircraft.Targets.HasDropped(fixName) ? new CommandResult(false, $"unable, {FixDisplay(fixName)} is no longer on our route") : null;
     }
 
     /// <summary>
@@ -968,39 +1032,69 @@ internal static class NavigationCommandHandler
     }
 
     /// <summary>
-    /// A "maintain" (CM or DM) accepted while a SID handover is pending (<see cref="PendingDepartureRoute"/>: the initial
-    /// climb or the departure phase's coded legs) cancels the altitude of every controller crossing an earlier transmission
-    /// stamped on the pending route (<see cref="CrossingStampedBefore"/>): the fix gets the SID's published restriction
-    /// back, as a via clearance gives it (<see cref="SupersedeEarlierCrossingRestrictions"/>), and loses its altitude
+    /// A "maintain" (CM or DM) cancels the altitude of every controller crossing an earlier transmission
+    /// (<see cref="CrossingStampedBefore"/>) stamped on the route it acts on, <see cref="EffectiveRoute"/>: the pending route
+    /// while a SID handover is pending (the initial climb or the departure phase's coded legs), else the live route. A new
+    /// altitude clearance that omits earlier altitude restrictions cancels them (AIM 4-4-10.g; Example 3 for an arrival),
+    /// so each such fix gets its procedure's published restriction back, as a via clearance gives it
+    /// (<see cref="SupersedeEarlierCrossingRestrictions"/>, <see cref="PublishedRestrictionLookup"/>), and loses its altitude
     /// reverts. A crossing stamped in the maintain's own transmission stays (7110.65 4-2-5.b Example 1), and every crossing
     /// keeps its speed and speed reverts, since speed restrictions remain in effect until the controller cancels them
-    /// (7110.65 4-5-7.h.11 NOTE 1). The live route is left alone. Returns <paramref name="result"/> unchanged.
+    /// (7110.65 4-5-7.h.11 NOTE 1). Returns <paramref name="result"/> unchanged.
     /// </summary>
-    internal static CommandResult CancelEarlierWindowCrossingAltitudes(CommandResult result, AircraftState aircraft, int transmissionId)
+    internal static CommandResult CancelEarlierCrossingAltitudes(CommandResult result, AircraftState aircraft, int transmissionId)
     {
-        if ((!result.Success) || (PendingDepartureRoute(aircraft) is not { } pending))
+        if (!result.Success)
         {
             return result;
         }
 
-        var published = new Lazy<Dictionary<string, NavigationTarget>>(() => ActiveSidRestrictions(aircraft));
+        List<NavigationTarget> route = EffectiveRoute(aircraft);
+        Func<string, CifpAltitudeRestriction?> published = PublishedRestrictionLookup(aircraft, PendingDepartureRoute(aircraft) is not null);
         foreach (
-            NavigationTarget fix in pending.Where(f =>
+            NavigationTarget fix in route.Where(f =>
                 (f.AltitudeRestriction?.Source == CifpAltitudeRestrictionSource.Atc) && CrossingStampedBefore(f, transmissionId)
             )
         )
         {
-            fix.AltitudeRestriction = published.Value.GetValueOrDefault(fix.Name)?.AltitudeRestriction;
+            fix.AltitudeRestriction = published(fix.Name);
             fix.CrossingTransmissionId = null;
             fix.RevertAltitude = null;
             fix.RevertAssignedAltitude = null;
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("{Callsign}: the maintain cancels the crossing altitude at {Fix} on the pending route", aircraft.Callsign, fix.Name);
+                Log.LogDebug("{Callsign}: the maintain cancels the crossing altitude at {Fix}", aircraft.Callsign, fix.Name);
             }
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The published restriction a cancelled crossing gets back, by fix name, from the fix's own procedure: the SID's while
+    /// a handover is pending (<paramref name="pendingHandover"/>); on the live route the STAR's, and where the STAR publishes
+    /// none for the fix, the SID's while <see cref="AircraftProcedure.ActiveSidId"/> still names one, since the live route
+    /// keeps the SID's fixes past the handover. Neither lookup runs until a fix needs it.
+    /// </summary>
+    private static Func<string, CifpAltitudeRestriction?> PublishedRestrictionLookup(AircraftState aircraft, bool pendingHandover)
+    {
+        var sid = new Lazy<Dictionary<string, NavigationTarget>>(() => ActiveSidRestrictions(aircraft));
+        if (pendingHandover)
+        {
+            return name => sid.Value.GetValueOrDefault(name)?.AltitudeRestriction;
+        }
+
+        var star = new Lazy<Dictionary<string, NavigationTarget>>(() => ActiveStarRestrictions(aircraft));
+        return name =>
+        {
+            CifpAltitudeRestriction? fromStar = star.Value.GetValueOrDefault(name)?.AltitudeRestriction;
+            if (fromStar is not null)
+            {
+                return fromStar;
+            }
+
+            return (aircraft.Procedure.ActiveSidId is null) ? null : sid.Value.GetValueOrDefault(name)?.AltitudeRestriction;
+        };
     }
 
     /// <summary>
@@ -1085,9 +1179,19 @@ internal static class NavigationCommandHandler
         // CIFP runway-transition lookup and downstream approach selection use it. Zero-pad it to the
         // same form as RunwayInfo.Designator so a single-digit designator ("1R") matches the CIFP
         // "RW01R" key rather than silently dropping the transition (issue #273).
+        string? priorRunway = aircraft.Procedure.DestinationRunway;
+        bool priorRunwayFromStar = aircraft.Procedure.DestinationRunwayFromStar;
         if (cmd.RunwayTransition is { } runwayArg)
         {
-            aircraft.Procedure.DestinationRunway = RunwayIdentifier.NormalizeDesignator(runwayArg);
+            aircraft.Procedure.SetDestinationRunway(RunwayIdentifier.NormalizeDesignator(runwayArg), fromStar: true);
+        }
+
+        // A refused JARR must not leave the runway its own argument named behind as the landing runway a later vector
+        // would then be entitled to clear.
+        CommandResult Fail(string message)
+        {
+            aircraft.Procedure.SetDestinationRunway(priorRunway, priorRunwayFromStar);
+            return new CommandResult(false, message);
         }
 
         // Try CIFP STAR first for constrained navigation targets
@@ -1120,7 +1224,7 @@ internal static class NavigationCommandHandler
         IReadOnlyList<string>? starBody = navDb.GetStarBody(cmd.StarId);
         if (starBody is null || starBody.Count == 0)
         {
-            return new CommandResult(false, $"Unknown STAR: {cmd.StarId}");
+            return Fail($"Unknown STAR: {cmd.StarId}");
         }
 
         List<string> routeFixes;
@@ -1145,7 +1249,7 @@ internal static class NavigationCommandHandler
                 }
                 else
                 {
-                    return new CommandResult(false, $"Unknown transition or fix '{cmd.Transition}' for STAR {cmd.StarId}");
+                    return Fail($"Unknown transition or fix '{cmd.Transition}' for STAR {cmd.StarId}");
                 }
             }
         }
@@ -1156,7 +1260,7 @@ internal static class NavigationCommandHandler
 
         if (routeFixes.Count == 0)
         {
-            return new CommandResult(false, $"No navigable fixes found for STAR {cmd.StarId}");
+            return Fail($"No navigable fixes found for STAR {cmd.StarId}");
         }
 
         // Deduplicate adjacent identical fix names
@@ -1183,7 +1287,7 @@ internal static class NavigationCommandHandler
 
         if (aircraft.Targets.NavigationRoute.Count == 0)
         {
-            return new CommandResult(false, $"Could not resolve fixes for STAR {cmd.StarId}");
+            return Fail($"Could not resolve fixes for STAR {cmd.StarId}");
         }
 
         // Set STAR state even for NavData fallback (allows DVIA later)
@@ -1356,7 +1460,7 @@ internal static class NavigationCommandHandler
     /// </summary>
     internal static void SyncDestinationRunwayWithActiveStar(AircraftState aircraft, string runwayDesignator)
     {
-        aircraft.Procedure.DestinationRunway = runwayDesignator;
+        aircraft.Procedure.SetDestinationRunway(runwayDesignator, fromStar: false);
         ExtendActiveStarWithRunwayTransition(aircraft, runwayDesignator);
     }
 
@@ -2011,7 +2115,7 @@ internal static class NavigationCommandHandler
         };
 
         aircraft.Phases = new PhaseList { AssignedRunway = approachRunway, ActiveApproach = clearance };
-        aircraft.Procedure.DestinationRunway = approachRunway.Designator;
+        aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
 
         aircraft.Phases.Add(interceptPhase);
         aircraft.Phases.Add(finalPhase);
@@ -3220,7 +3324,7 @@ internal static class NavigationCommandHandler
     {
         if (ResolveActiveStar(aircraft) is not { } star)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
+            if ((aircraft.Procedure.ActiveStarId is not null) && Log.IsEnabled(LogLevel.Debug))
             {
                 Log.LogDebug(
                     "{Callsign}: STAR {Star} at {Dest} unresolved; superseded crossing restrictions are cleared, not restored",

@@ -50,7 +50,10 @@ public class StarsDcbSubmenuTests : IDisposable
         }
     }
 
-    /// <summary>A STARS-profile Scope host in a window, with a pref store and maps of <paramref name="starsIds"/>.</summary>
+    /// <summary>
+    /// A STARS-profile Scope host in a window, with a pref store and maps of <paramref name="starsIds"/>, its map group those maps
+    /// in that order.
+    /// </summary>
     private async Task<(MainViewModel Main, ScopeViewModel Scope, ScopeHost Host, Window Window)> ShowStarsHostAsync(params int[] starsIds)
     {
         MainViewModel main = await ScopeTestFixture.MainAsync();
@@ -61,7 +64,7 @@ public class StarsDcbSubmenuTests : IDisposable
                 "NCT",
                 [new StarsAreaDto("A", "Area A", 37.62, -122.38, 60, [])],
                 [.. starsIds.Select(id => new VideoMapInfoDto($"m{id}", $"Map {id}", $"MAP{id}", [], "A", id, false, false))],
-                []
+                [new MapGroupDto([.. starsIds.Select(id => (int?)id)], [])]
             ),
             null,
             null
@@ -158,7 +161,8 @@ public class StarsDcbSubmenuTests : IDisposable
     [AvaloniaFact]
     public async Task Maps_OpensTheSubmenu_WithTheDimmedMainButtonsAndThirtyTwoSlots()
     {
-        (_, ScopeViewModel scope, ScopeHost host, Window window) = await ShowStarsHostAsync(2, 10);
+        // The MAPS submenu shows the map group from slot 6: maps 7 and 8 of a group of eight.
+        (_, ScopeViewModel scope, ScopeHost host, Window window) = await ShowStarsHostAsync(1, 2, 3, 4, 5, 6, 7, 8);
         try
         {
             Open(window, host, StarsDcbPage.Maps);
@@ -169,7 +173,7 @@ public class StarsDcbSubmenuTests : IDisposable
             Assert.All(bar.Tiles.Take(StarsSubmenus.DimmedCountOf(StarsDcbPage.Maps)), t => Assert.Equal(DcbTileKind.Disabled, t.Kind));
             Assert.Equal(StarsSubmenus.MapSlots, bar.Entries.Count(e => e.MapSlot >= 0));
             DcbTile[] slots = [.. bar.Entries.Select((e, i) => (e, i)).Where(p => p.e.MapSlot >= 0).Select(p => bar.Tiles[p.i])];
-            Assert.Equal(["2\nMAP2", "10\nMAP10"], slots.Take(2).Select(t => t.Label));
+            Assert.Equal(["7\nMAP7", "8\nMAP8"], slots.Take(2).Select(t => t.Label));
             Assert.All(slots.Take(2), t => Assert.Equal(DcbTileKind.Toggle, t.Kind));
             Assert.All(slots.Skip(2), t => Assert.Equal((DcbTileKind.Disabled, ""), (t.Kind, t.Label)));
         }
@@ -182,17 +186,17 @@ public class StarsDcbSubmenuTests : IDisposable
     [AvaloniaFact]
     public async Task Maps_ASlotTogglesItsMap_AndClrAllClearsThem()
     {
-        (_, ScopeViewModel scope, ScopeHost host, Window window) = await ShowStarsHostAsync(2, 10);
+        // The MAPS submenu's slots 0 and 1 are group slots 6 and 7: maps 7 and 8.
+        (_, ScopeViewModel scope, ScopeHost host, Window window) = await ShowStarsHostAsync(1, 2, 3, 4, 5, 6, 7, 8);
         try
         {
             Open(window, host, StarsDcbPage.Maps);
 
             Press(window, Tile(host, e => e.MapSlot == 1));
-            Assert.True(scope.MapToggles[1].IsOn);
-            Assert.False(scope.MapToggles[0].IsOn);
+            Assert.Equal([8], scope.MapToggles.Where(t => t.IsOn).Select(t => t.StarsId));
             Assert.True(Tile(host, e => e.MapSlot == 1).IsPushed);
             Press(window, Tile(host, e => e.MapSlot == 0));
-            Assert.True(scope.MapToggles[0].IsOn);
+            Assert.Equal([7, 8], scope.MapToggles.Where(t => t.IsOn).Select(t => t.StarsId));
 
             Press(window, Labelled(host, "CLR ALL"));
 
@@ -409,6 +413,95 @@ public class StarsDcbSubmenuTests : IDisposable
             Press(window, Labelled(host, "SAVE AS"));
 
             Assert.Equal(ScopeToolbarButtons.PrefSaveAsPrefix, main.CommandText);
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    /// <summary>The buttons the STARS DCB, MIXED and ERAM bars share with a real STARS or ERAM, which carry no tooltip.</summary>
+    private static readonly ScopeButtonId[] StandardIds =
+    [
+        ScopeButtonId.Range,
+        ScopeButtonId.Vector,
+        ScopeButtonId.Hist,
+        ScopeButtonId.Maps,
+        ScopeButtonId.MapClear,
+        ScopeButtonId.MapToggle,
+        ScopeButtonId.Brite,
+        ScopeButtonId.BriteMapA,
+        ScopeButtonId.BriteMapB,
+        ScopeButtonId.BriteTargets,
+        ScopeButtonId.BriteFdb,
+        ScopeButtonId.BriteHist,
+        ScopeButtonId.BriteVector,
+        ScopeButtonId.BriteLst,
+        ScopeButtonId.BriteText,
+        ScopeButtonId.Pref,
+        ScopeButtonId.PrefSet,
+        ScopeButtonId.PrefSave,
+        ScopeButtonId.PrefSaveAs,
+        ScopeButtonId.PrefRename,
+        ScopeButtonId.PrefDelete,
+    ];
+
+    /// <summary>The standard buttons, one per theory row.</summary>
+    public static TheoryData<ScopeButtonId> StandardButtonIds => [.. StandardIds];
+
+    [Theory]
+    [MemberData(nameof(StandardButtonIds))]
+    public void StandardButton_HasNoTooltip(ScopeButtonId id) => Assert.Null(ScopeButtonTips.Of(id));
+
+    [Fact]
+    public void EveryYaatButton_HasAOneSentenceTooltip()
+    {
+        foreach (ScopeButtonId id in Enum.GetValues<ScopeButtonId>().Except(StandardIds))
+        {
+            string? text = ScopeButtonTips.Of(id);
+            Assert.False(string.IsNullOrWhiteSpace(text), $"{id} has no tooltip");
+            Assert.DoesNotContain('\n', text);
+            Assert.EndsWith(".", text, StringComparison.Ordinal);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task YaatTiles_CarryTheirTooltips_OthersAndAutoIncluded_AndStandardTilesNone()
+    {
+        (_, _, ScopeHost host, Window window) = await ShowStarsHostAsync(2);
+        try
+        {
+            DcbTile[] tipped = [.. Bar(host).Tiles.Where(t => ToolTip.GetTip(t) is not null)];
+            Assert.Equal(3, tipped.Length);
+            Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.MapSearch), ToolTip.GetTip(Tile(host, e => e.Button == ScopeButtonId.MapSearch)) as string);
+            Assert.Equal(ScopeButtonTips.YaatOpener, ToolTip.GetTip(Tile(host, e => e.Opens == StarsDcbPage.Yaat)) as string);
+            Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.BarHide), ToolTip.GetTip(Tile(host, e => e.Button == ScopeButtonId.BarHide)) as string);
+
+            Open(window, host, StarsDcbPage.Yaat);
+
+            Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.Others), ToolTip.GetTip(Labelled(host, "OTHERS")) as string);
+            Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.Auto), ToolTip.GetTip(Labelled(host, "AUTO")) as string);
+            Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.Tools), ToolTip.GetTip(Labelled(host, "TOOLS")) as string);
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task YaatSubmenuDone_CarriesNoTooltip()
+    {
+        (_, _, ScopeHost host, Window window) = await ShowStarsHostAsync(2);
+        try
+        {
+            Open(window, host, StarsDcbPage.Yaat);
+            Press(window, Tile(host, e => e.Opens == StarsDcbPage.YaatTools));
+            Assert.Equal(StarsDcbPage.YaatTools, Bar(host).Page);
+
+            DcbTile done = Bar(host).Tiles[^1];
+            Assert.Equal(StarsDcbPage.Yaat, Bar(host).Entries[^1].Opens);
+            Assert.Null(ToolTip.GetTip(done));
         }
         finally
         {

@@ -25,7 +25,7 @@ public partial class MainViewModel
     private static readonly string ScopeUsage =
         "Usage: .scope range <0.125-256> | .scope brite <group> <value>"
         + " | .scope map <id> <on|off> | .scope db <item> <value>"
-        + " | .scope pref <save|saveas|load|rename|delete> | .scope profile <stars|eram|mixed|euroscope>"
+        + " | .scope pref <save|saveas|load|rename|delete> | .scope profile <stars|eram|mixed> | .scope datablock <default|euroscope>"
         + $" | .scope others <full|partial> | .scope auto | .scope vector <0|0.5|1|1.5|2|2.5|3|4|8|own|all|auto> | .scope hist {ScopeHistRange}"
         + " | .scope rings <jring|cone> <size> <callsign> | .scope rings <dri5|dri3> <callsign> | .scope rings clear [callsign]"
         + " | .scope tdm <on|off> | .scope ptl <callsign> | .scope ptl clear [callsign]"
@@ -63,15 +63,19 @@ public partial class MainViewModel
     private const string ScopeRangeUsage = "Usage: .scope range <0.125-256>";
 
     private const string ScopeBriteUsage =
-        "Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens 0-100; line4 -20-0; dwell 0-20";
+        "Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens, lst, text 0-100; line4 -20-0; dwell 0-20";
 
     private const string ScopeMapUsage = "Usage: .scope map <id> <on|off> | .scope map clear";
 
     private const string ScopeDbUsage = "Usage: .scope db <4thline|dwell|atpa|alertcones|monitorcones|caring> <on|off> | .scope db char <8-24>";
 
-    private const string ScopeProfileUsage = "Usage: .scope profile <stars|eram|mixed|euroscope>";
+    private const string ScopeProfileUsage = "Usage: .scope profile <stars|eram|mixed>";
+
+    private const string ScopeDatablockUsage = "Usage: .scope datablock <default|euroscope>";
 
     private ScopeProfileKind? _scopeProfile;
+
+    private ScopeDatablockKind _scopeDatablock;
 
     /// <summary>
     /// Whether <see cref="ScopeProfile"/> was picked before the student position type was known, so it is picked once more
@@ -98,6 +102,31 @@ public partial class MainViewModel
     }
 
     /// <summary>
+    /// The room's datablock setting, which every Scope window follows beside <see cref="ScopeProfile"/>: picked at the same
+    /// moments and by the same rule (the pick by hand saved for the room's student position type, else
+    /// <see cref="ScopeDatablockKind.Default"/>); <c>.scope datablock</c> and a pref-set load change it. Default until picked,
+    /// and again wherever the profile is cleared.
+    /// </summary>
+    public ScopeDatablockKind ScopeDatablock
+    {
+        get => _scopeDatablock;
+        private set => SetProperty(ref _scopeDatablock, value);
+    }
+
+    /// <summary>
+    /// Picks the datablock setting <paramref name="kind"/> by hand, as <c>.scope datablock</c> does, saving it for the room's
+    /// student position type as <see cref="PickScopeProfileByHand"/> saves a profile.
+    /// </summary>
+    internal void PickScopeDatablockByHand(ScopeDatablockKind kind)
+    {
+        Preferences.SetScopeDatablockOverride(StudentPositionType, ScopeProfilePicker.NameOf(kind));
+        ScopeDatablock = kind;
+    }
+
+    /// <summary>Switches to the datablock setting <paramref name="kind"/> for a pref-set load: saved for no position type.</summary>
+    internal void SetScopeDatablockFromPrefSet(ScopeDatablockKind kind) => ScopeDatablock = kind;
+
+    /// <summary>
     /// Picks <paramref name="kind"/> by hand, as <c>.scope profile</c> does, saving it for the room's student position type; a
     /// room with no student position type saves it as the no-type pick, which the next such room gets.
     /// </summary>
@@ -115,10 +144,11 @@ public partial class MainViewModel
         ScopeProfile = kind;
     }
 
-    /// <summary>Clears the room's profile, so the next student position picks it again.</summary>
+    /// <summary>Clears the room's profile and datablock setting, so the next student position picks them again.</summary>
     private void ResetScopeProfile()
     {
         _isScopeProfileProvisional = false;
+        ScopeDatablock = ScopeDatablockKind.Default;
         ScopeProfile = null;
     }
 
@@ -140,6 +170,7 @@ public partial class MainViewModel
         }
 
         _isScopeProfileProvisional = StudentPositionType is null;
+        ScopeDatablock = AutomaticScopeDatablock();
         ScopeProfile = AutomaticScopeProfile();
     }
 
@@ -153,6 +184,7 @@ public partial class MainViewModel
         if ((StudentPositionType is not null) && _isScopeProfileProvisional)
         {
             _isScopeProfileProvisional = false;
+            ScopeDatablock = AutomaticScopeDatablock();
             ScopeProfile = AutomaticScopeProfile();
         }
     }
@@ -165,6 +197,15 @@ public partial class MainViewModel
         ScopeProfilePicker.TryParseKind(Preferences.GetScopeProfileOverride(StudentPositionType), out ScopeProfileKind kind)
             ? kind
             : ScopeProfilePicker.KindFor(ActivePosition);
+
+    /// <summary>
+    /// The datablock setting picked by hand for the student position type (or the no-type pick while there is none), else
+    /// <see cref="ScopeDatablockKind.Default"/>.
+    /// </summary>
+    private ScopeDatablockKind AutomaticScopeDatablock() =>
+        ScopeProfilePicker.TryParseDatablock(Preferences.GetScopeDatablockOverride(StudentPositionType), out ScopeDatablockKind kind)
+            ? kind
+            : ScopeDatablockKind.Default;
 
     /// <summary>
     /// Runs a <c>.scope</c> command against <see cref="OpenScope"/>, as typed; nothing is added to the command history. Test
@@ -219,6 +260,7 @@ public partial class MainViewModel
             "DB" => SetScopeDb,
             "PREF" => RunScopePref,
             "PROFILE" => PickScopeProfile,
+            "DATABLOCK" => PickScopeDatablock,
             "OTHERS" => PinScopeOthers,
             "AUTO" => ClearScopePins,
             "VECTOR" => SetScopeVector,
@@ -396,18 +438,29 @@ public partial class MainViewModel
         return ScopeToolbarButtons.RangeCommand(rangeNm);
     }
 
-    /// <summary>What <c>.scope template</c>, with any arguments, answers: the profile alone picks the look now.</summary>
+    /// <summary>What <c>.scope template</c>, with any arguments, answers: the profile and the datablock setting pick the look now.</summary>
     internal const string ScopeTemplateRetired = "retired: use .scope profile";
 
+    /// <summary>What <c>.scope profile euroscope</c> answers: the EuroScope look is the datablock setting now.</summary>
+    internal const string ScopeProfileEuroScopeRetired = "retired: use .scope datablock euroscope";
+
+    // The profile name the EuroScope datablock setting replaced, which .scope profile answers as retired.
+    private const string RetiredEuroScopeProfileName = "euroscope";
+
     /// <summary>
-    /// <c>.scope profile stars|eram|mixed|euroscope</c>: the room's profile, picked by hand and saved for its student position
-    /// type.
+    /// <c>.scope profile stars|eram|mixed</c>: the room's profile, picked by hand and saved for its student position type.
+    /// <c>.scope profile euroscope</c> changes nothing and answers <see cref="ScopeProfileEuroScopeRetired"/>.
     /// </summary>
     private static string PickScopeProfile(ScopeViewModel scope, string[] parts)
     {
         if (parts.Length != 3)
         {
             return ScopeProfileUsage;
+        }
+
+        if (string.Equals(parts[2], RetiredEuroScopeProfileName, StringComparison.OrdinalIgnoreCase))
+        {
+            return ScopeProfileEuroScopeRetired;
         }
 
         if (!ScopeProfilePicker.TryParseKind(parts[2], out ScopeProfileKind kind))
@@ -417,6 +470,26 @@ public partial class MainViewModel
 
         scope.Main.PickScopeProfileByHand(kind);
         return ScopeProfileEcho(kind);
+    }
+
+    /// <summary>
+    /// <c>.scope datablock default|euroscope</c>: the room's datablock setting, picked by hand and saved for its student
+    /// position type.
+    /// </summary>
+    private static string PickScopeDatablock(ScopeViewModel scope, string[] parts)
+    {
+        if (parts.Length != 3)
+        {
+            return ScopeDatablockUsage;
+        }
+
+        if (!ScopeProfilePicker.TryParseDatablock(parts[2], out ScopeDatablockKind kind))
+        {
+            return $"Unknown Radar datablock '{parts[2]}'";
+        }
+
+        scope.Main.PickScopeDatablockByHand(kind);
+        return ScopeDatablockEcho(kind);
     }
 
     /// <summary><c>.scope others full|partial</c>: pins others' block level until <c>.scope auto</c>.</summary>
@@ -707,6 +780,9 @@ public partial class MainViewModel
     /// <summary>The status line's echo of a profile change: <c>Scope profile ERAM</c>.</summary>
     internal static string ScopeProfileEcho(ScopeProfileKind kind) => $"Radar profile {ScopeProfilePicker.NameOf(kind).ToUpperInvariant()}";
 
+    /// <summary>The status line's echo of a datablock change: <c>Radar datablock EUROSCOPE</c>.</summary>
+    internal static string ScopeDatablockEcho(ScopeDatablockKind kind) => $"Radar datablock {ScopeProfilePicker.NameOf(kind).ToUpperInvariant()}";
+
     /// <summary>
     /// <c>.scope pref save</c>, <c>saveas &lt;name&gt;</c>, <c>load &lt;name&gt;</c>, <c>rename &lt;old&gt; &lt;new&gt;</c>
     /// or <c>delete &lt;name&gt;</c>: the scope's state as a named set, kept per the viewer's facility.
@@ -811,9 +887,10 @@ public partial class MainViewModel
 
         // The set's profile goes first, so the set's own values win over the profile's.
         string profileNote = scope.ApplyPrefSetProfile(set.ProfileKindToApply());
+        string datablockNote = scope.ApplyPrefSetDatablock(set.DatablockToApply());
         int missing = scope.ApplyPrefSet(set);
         scope.ActivePrefSet = name;
-        return $".scope pref load {name}{PrefLoadNote(scope, missing)}{profileNote}";
+        return $".scope pref load {name}{PrefLoadNote(scope, missing)}{profileNote}{datablockNote}";
     }
 
     /// <summary>The note a load adds when some of the set's maps did not reach this scope.</summary>

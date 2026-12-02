@@ -154,6 +154,13 @@ public static class AircraftStatusDescriber
         public string? HandoffPeerSectorCode { get; init; }
         public string? ActiveSidId { get; init; }
         public string? ActiveStarId { get; init; }
+
+        /// <summary>A climb via is in force on the active SID, so a climbing aircraft's status leads with "CVIA {SID}".</summary>
+        public bool SidViaMode { get; init; }
+
+        /// <summary>A descend via is in force on the active STAR, so a descending aircraft's status leads with "DVIA {STAR}".</summary>
+        public bool StarViaMode { get; init; }
+
         public string? ActiveApproachId { get; init; }
         public string? NavigatingTo { get; init; }
         public string? FollowingCallsign { get; init; }
@@ -225,6 +232,8 @@ public static class AircraftStatusDescriber
                 HandoffPeerSectorCode = ctx.HandoffPeerLabel,
                 ActiveSidId = ac.Procedure.ActiveSidId,
                 ActiveStarId = ac.Procedure.ActiveStarId,
+                SidViaMode = ac.Procedure.SidViaMode,
+                StarViaMode = ac.Procedure.StarViaMode,
                 ActiveApproachId = ac.Phases?.ActiveApproach?.ApproachId,
                 NavigatingTo = navNames.Count > 0 ? navNames[0] : "",
                 FollowingCallsign = ac.Approach.FollowingCallsign,
@@ -568,12 +577,12 @@ public static class AircraftStatusDescriber
 
         if (!i.IsOnGround && i.VerticalSpeed > 300)
         {
-            return (FormatClimbDescentStatus(i, "climbing", "↑"), AircraftStatusSeverity.Normal);
+            return (FormatClimbDescentStatus(i, descending: false), AircraftStatusSeverity.Normal);
         }
 
         if (!i.IsOnGround && i.VerticalSpeed < -300)
         {
-            return (FormatClimbDescentStatus(i, "descending", "↓"), AircraftStatusSeverity.Normal);
+            return (FormatClimbDescentStatus(i, descending: true), AircraftStatusSeverity.Normal);
         }
 
         if (!i.IsOnGround)
@@ -601,14 +610,35 @@ public static class AircraftStatusDescriber
         return text;
     }
 
-    private static string FormatClimbDescentStatus(AircraftStatusView i, string verb, string arrow)
+    private static string FormatClimbDescentStatus(AircraftStatusView i, bool descending)
     {
-        string text = i.AssignedAltitude.HasValue ? $"{arrow} {FormatAltitudeCompact(i.AssignedAltitude.Value)}" : verb;
+        string text = FormatClimbDescentPrefix(i, descending);
         if (i.NavigationRouteCount > 0)
         {
             text = $"{text} → {i.NavigationRouteDisplay}";
         }
         return text;
+    }
+
+    /// <summary>
+    /// Leading part of the climb/descent status. A via clearance names the procedure ("DVIA RAZRR5" /
+    /// "CVIA CNDEL6") in place of the verb or assigned altitude; otherwise the plain "↓ 11,000" or "climbing".
+    /// </summary>
+    private static string FormatClimbDescentPrefix(AircraftStatusView i, bool descending)
+    {
+        if (descending && i.StarViaMode && !string.IsNullOrEmpty(i.ActiveStarId))
+        {
+            return $"DVIA {i.ActiveStarId}";
+        }
+        if ((!descending) && i.SidViaMode && !string.IsNullOrEmpty(i.ActiveSidId))
+        {
+            return $"CVIA {i.ActiveSidId}";
+        }
+        if (i.AssignedAltitude.HasValue)
+        {
+            return $"{(descending ? "↓" : "↑")} {FormatAltitudeCompact(i.AssignedAltitude.Value)}";
+        }
+        return descending ? "descending" : "climbing";
     }
 
     /// <summary>Compact altitude rendering: flight levels above FL180, otherwise feet with thousands separators.</summary>

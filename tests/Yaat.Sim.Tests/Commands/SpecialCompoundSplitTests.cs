@@ -39,17 +39,28 @@ public class SpecialCompoundSplitTests
     }
 
     /// <summary>
-    /// A genuine <c>;</c> chain around the same condition-prefixed block still splits, and its first unit is the whole
-    /// block — routing that unit has to land on the single-command path via the same guard, or the recursion is only
-    /// pushed down one level.
+    /// A line led by an unconditioned WAIT is held whole behind the wait (YAAT-3096): the handoff after the <c>;</c> rides
+    /// the WAIT 1 like the annotation, so the line is not a split.
+    /// </summary>
+    [Fact]
+    public void LeadingWait_ChainedWithASecondBlock_IsNotASplit()
+    {
+        Assert.False(CompoundPolicy.TrySplitSpecialCompound("WAIT 1 AN 1 ✓; HO 3G", out List<CompoundUnit>? units));
+        Assert.Empty(units);
+    }
+
+    /// <summary>
+    /// A genuine <c>;</c> chain around a condition-prefixed block still splits, and its first unit is the whole block —
+    /// routing that unit has to land on the single-command path via the same guard, or the recursion is only pushed down
+    /// one level.
     /// </summary>
     [Fact]
     public void ConditionPrefixedScopedSpecial_ChainedWithASecondBlock_SplitsPerBlock()
     {
-        Assert.True(CompoundPolicy.TrySplitSpecialCompound("WAIT 1 AN 1 ✓; HO 3G", out List<CompoundUnit>? units));
+        Assert.True(CompoundPolicy.TrySplitSpecialCompound("AT TTE AN 1 X; HO 3G", out List<CompoundUnit>? units));
 
         Assert.Equal(2, units.Count);
-        Assert.Equal("WAIT 1 AN 1 ✓", units[0].Text);
+        Assert.Equal("AT TTE AN 1 X", units[0].Text);
         Assert.Equal("HO 3G", units[1].Text);
 
         // The first unit re-entering the splitter is exactly the no-split case, so the router routes it as one command.

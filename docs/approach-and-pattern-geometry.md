@@ -554,11 +554,11 @@ construction call-sites below.
 
 **Turn anticipation.** Rather than waiting to cross the centerline, the phase computes a lead distance equal to
 the turn radius (`turnRadiusNm = groundSpeed / (turnRate · 62.832)`) and begins the capture turn when
-`crossTrack ≤ leadDistNm` (`InterceptCoursePhase.cs:139`), provided the intercept is legal. This prevents lateral
+`crossTrack ≤ leadDistNm`, provided the intercept is legal (`InterceptCoursePhase.OnTick`). This prevents lateral
 overshoot and hands the (possibly still-turning) aircraft to `FinalApproachPhase` early so the turn-on completes
 under lateral tracking. There is also an already-on-course fast path
 (`crossTrack < AlreadyOnCourseThresholdNm = 0.15`) and a sign-flip centerline-crossing detector
-(`InterceptCoursePhase.cs:169`) as the fallback when anticipation didn't fire.
+(`InterceptCoursePhase.OnTick`) as the fallback when anticipation didn't fire.
 
 > **Glideslope descent waits for lateral establishment, not capture.** The early/anticipated capture hands off
 > while the aircraft may still be a full category gate off the FAC (30°, 45° for a helicopter);
@@ -576,7 +576,7 @@ under lateral tracking. There is also an already-on-course fast path
 **The three heading-diff checks (mag-var tolerance).** The capture/bust-through decision must tolerate the gap
 between the published FAC, the runway-number heading, and the controller's assigned magnetic heading. A two-way
 comparison reintroduces a false bust-through bug, so the effective diff
-(`ComputeEffectiveHeadingDiff`, `InterceptCoursePhase.cs:231`) takes the **minimum** of:
+(`InterceptCoursePhase.ComputeEffectiveHeadingDiff`) takes the **minimum** of:
 
 1. **Aircraft true heading vs FAC** — `aircraftHeading.AbsAngleTo(FinalApproachCourse)`.
 2. **Aircraft *magnetic* heading vs runway-number heading** — both magnetic. The runway is parsed from `ApproachId` by
@@ -598,7 +598,7 @@ check #1 alone, otherwise `Math.Min` would authorise a cut far outside TBL 5-9-1
 
 In the anticipation branch, check #3 is gated on the aircraft having actually *reached* the assigned heading
 (within 5° via `onAssignedHeading`) so a mid-turn aircraft isn't waved through prematurely
-(`InterceptCoursePhase.cs:146`).
+(`InterceptCoursePhase.OnTick`).
 
 **The bust-through gate is per-category.** `InterceptAngleLimits.BeyondGateAngleForCategory` returns 30°, or
 45° for `AircraftCategory.Helicopter` — TBL 5-9-1's "2 miles or more" row reads "30 degrees (45 degrees for
@@ -606,9 +606,10 @@ helicopters)". If the aircraft crosses the centerline with the effective diff be
 `HandleBustThrough` clears the approach phases and `ActiveApproach` and the pilot reports it like any other
 refusal (`PilotResponder.BuildUnable` → `RouteByTunedPosition`: TTS "unable, passing through the localizer"
 in solo mode, an amber warning "unable, passing through the localizer — I29RY." for an RPO, green when pilot
-speech is shown) — never the grey Response channel. The `MaxElapsedSeconds = 180` safety timeout (flying parallel and
+speech is shown) — never the grey Response channel. The safety timeout (`InterceptCoursePhase.DefaultTimeoutSeconds`, 180 s; flying parallel and
 never crossing) drops the clearance the same way but says **"unable to intercept the localizer, request vectors"** — an
-aircraft that never reached the course must not report passing through it.
+aircraft that never reached the course must not report passing through it. A visual join on an assigned heading times out at its
+predicted time to the centerline plus 60 s (never under 180 s) and says **"unable to join the final for runway {runway}, request vectors"**.
 Helicopters do reach this phase — PTAC/CAPP/JAPP (`ApproachCommandHandler`) and JFAC (`NavigationCommandHandler`)
 all build `InterceptCoursePhase → HelicopterLandingPhase` for rotorcraft — so a hard-coded 30° here refuses a
 legal 30–45° helicopter cut.
@@ -669,22 +670,24 @@ AIM 4-4-12 (210 / 170 kt jet floors), 14 CFR §91.117 (250 below 10,000).
 
 **Capture & intercept legality.** `Capture` records the capture distance/angle on the clearance
 (`InterceptCaptureDistanceNm`/`InterceptCaptureAngleDeg`) and runs `CheckInterceptLegality` against the approach
-gate (see scoring below). VFR, visual (`VIS…`), and pattern traffic skip the §5-9-1 check.
+gate (see scoring below). VFR, visual (`VIS…`), and pattern traffic skip the §5-9-1 check. `Capture` also records `InterceptCaptureJudgedAngleDeg`, the angle by the capture rule (the same minimum as the three heading-diff checks above, measured on the capturing heading), which the grade judges. A JFAC/JLOC join captured while `LateralInterceptOnly` is still set (no approach clearance in force) sets `InterceptCapturedOnJoin`, runs no `CheckInterceptLegality` and so draws no "Illegal intercept" warning; a CAPP after the join clears `LateralInterceptOnly`, and the next capture is checked and graded.
 
 ## Approach-fix navigation — `ApproachNavigationPhase`
 
 `ApproachNavigationPhase` (`src/Yaat.Sim/Phases/Approach/ApproachNavigationPhase.cs`) flies a CIFP fix sequence
 (IAF → IF → FAF) and completes at the last fix, handing off to `FinalApproachPhase`. Key behaviors:
 
-- **Fly-by anticipation vs fly-over** (`ApproachNavigationPhase.cs:57`): a fly-by fix with a following fix uses
+- **Fly-by anticipation vs fly-over** (`ApproachNavigationPhase`): a fly-by fix with a following fix uses
   `FlightPhysics.ComputeAnticipationDistanceNm` to start the turn early; inside the anticipation zone it sequences
   once the aircraft is along-track *past* the waypoint toward the next fix. A fly-over fix
   (`IsFlyOver`) sequences only on physical arrival within `FixArrivalThresholdNm = 0.5`. This phase keeps its own CIFP fly-by logic and does not apply the 120° `FlightPhysics.MaxFlyByCourseChangeDeg` limit that route navigation does.
-- **Continuous descent** (`ApplyContinuousDescentTarget`, `ApproachNavigationPhase.cs:151`): each tick it sets
+- **Continuous descent** (`ApplyContinuousDescentTarget`): each tick it sets
   `TargetAltitude` to the published 3°/6° glideslope altitude at the current distance from threshold, **bounded
   below** by the highest remaining `AtOrAbove`/`At`/`GlideSlopeIntercept` constraint (and the lower bound of a
   `Between`), and **bounded above** by the current altitude — the aircraft never climbs to capture the profile from
   below, except to climb back to the highest published floor (`HighestPublishedFloorFt`) once a held altitude is released. The controller's `AssignedAltitude` caps it, unless it is held until established (below), when it is flown as given.
+- **Entry and crossings** (`ApproachCommandHandler`): `SelectBestTransition` picks the transition, then `TrimToNavRouteConnection` (the immediate path as well as the deferred one) starts its fixes at the first fix on the aircraft's `NavigationRoute`, and a JAPP with none on the route falls to `TrimToNearestEntry`. `BuildApproachFixesWithTransition` merges adjacent legs at one fix into one `ApproachFix` (the arriving leg's altitude, fly-over if any leg flies over). `CarryControllerCrossings` puts a controller's `CFIX` on the approach fix of that name, replacing its published restriction there only, with its speed only when given in the clearance's own transmission; no revert is stored. `AddNavigationAndHold` assembles the phases.
+- **A direct to a fix of the cleared approach re-points the phase** (`ApproachDirectTo`, `RejoinAt`): the fixes before it are skipped and the approach clearance stays (AIM 5-4-6.h). A hold-in-lieu or procedure turn before the fix leaves the chain with them, one at or past it is flown; with no assigned altitude the present altitude, rounded down to 100 ft, is held until the fix. Details and the cases that still cancel: [phases.md](phases.md) (Commands on an aircraft cleared for an approach).
 - Remaining fixes are appended to `NavigationRoute` with their speed restrictions so
   `FlightPhysics.UpdateSpeedPlanning` can look ahead; altitude is owned by the continuous-descent path, not the
   route.
@@ -733,6 +736,8 @@ entry (Direct / Teardrop / Parallel) from `theta = (aircraftHeading − inboundC
 (`HoldState`): `NavigatingToFix → EntryOutbound → EntryReturn → TurnToOutbound → Outbound → TurnToInbound →
 Inbound`, then loops. It **never self-completes** unless `MaxCircuits` is set (1 for hold-in-lieu of procedure
 turn); most RPO commands exit via `ClearsPhase`, while CM/DM/Speed/Mach are allowed without leaving the hold.
+
+A hold-in-lieu built by CAPP/JAPP anchors at the IAF the aircraft enters at and starts when it reaches that fix (`ApproachNavigationPhase` does not run first; the nav route lists the fixes past the hold meanwhile). Past the fix `HoldAltitudeFt` is the altitude it flies: the hold leg's published minimum whatever crossing the controller gave at the fix, climbing to it when below, set each tick by `FlyHoldInLieuAltitude` unless `ApproachAltitudeHold` holds a controller's altitude. It is null for every other hold. CAPPSI/JAPPSI, a heading intercepting final and a NoPT segment build no hold-in-lieu.
 
 A CIFP hold leg's (HA/HF/HM) course field is the **inbound** holding course.
 
@@ -797,6 +802,58 @@ approach navigation, downwind/base descent, and final approach. Constants and he
 - `RequiredDescentRate(groundSpeedKts, angle)` = `groundSpeedKts · tan(angle) · 101.269` (≈ GS × 5.3 fpm for 3°).
 
 **A captured final does not target the path at its present distance.** Once `FinalApproachPhase` has captured the glideslope, its `TargetAltitude` is the path altitude a fixed lead (`LookaheadSec`) ahead along the closure toward the threshold, capped at least `MinLeadFt` below the aircraft (`CappedPathAheadFt`), and the rate it flies is `RequiredDescentRate` of the *closure* (groundspeed × cos of the track off the bearing to the threshold; from the threshold once past it; runway heading within `ThresholdBearingMinNm`), so the descent shows as a vertical speed instead of a per-tick snap. The path height falls at the closure, not the groundspeed: a final joined from a turn closes slower than it flies. The rate ceiling stays groundspeed-based, so an aircraft high in a turn onto final can still descend. Below the path it shallows its descent (0.5–1.0× the path rate) and never climbs back. An uncaptured aircraft holds its altitude as before.
+
+## Visual approach flown by a CVA — what is binding and what is judgement
+
+A CVA lets the pilot establish and get down to the runway at their discretion, by whatever lateral and vertical path it takes to get there safely. That is the owner framing: no fixed path, so `CvaVarietySuiteTests` judges the flown trace against measured limits, never a prescribed route.
+
+The limits are named constants in `CvaVarietySuiteTests` (the per-category `JetLimits`, `TurbopropLimits` and `SingleLimits` plus the shared `const` values, read by the judge in `CvaVarietyHarness`); this section says where each comes from. Most are sim judgement calls, because the FAA publications say very little about how a visual approach is flown.
+
+### What the publications say, and whom it binds
+
+- **Pilot, IFR in VMC** (AIM 5-4-23): the clearance authorizes proceeding visually and clear of clouds with the airport or the preceding identified aircraft in sight; pilots are encouraged to use other aids for lateral and vertical alignment. A visual approach is not an IAP and has no missed approach segment, so a go-around gets a tower instruction.
+
+  The pilot must advise ATC as soon as possible if a visual approach is not desired (the basis for an "unable" at issue). Accepting a visual approach behind a preceding aircraft accepts responsibility for the approach interval and wake separation.
+- **Controller** (7110.65 7-4-1, 7-4-4.c.2(d) NOTE 1): an aircraft unable to complete a landing from a visual approach is handled as any go-around. The 30 degree intercept intent binds the controller's assigned heading, never the pilot's own join, so no 30 degree limit applies to a pilot on own navigation; a join on an assigned heading is judged from that heading.
+- **Pilot, any rules** (AIM 2-1-2 VASI and PAPI): descent by the visual glidepath indicator is not begun until visually aligned with the runway; the PAPI gives obstruction clearance within 10 degrees of the extended centerline to 3.4 NM (VASI 4 NM); normal glide path angles are 3 degrees and as high as 4.5 at some sites. Applies only with a VGSI.
+- **Pilot, pattern** (AIM 4-3-3 and its figures): complete the turn to final at least a quarter mile from the runway; pattern altitude held until abeam the approach end; the pattern may be varied with aircraft performance; on parallel runways, do not overshoot final or penetrate the parallel's final.
+- **Pilot, wake** (AIM 7-4-8): heavier and large jets stay on or below the glidepath and close to the centerline; a lighter aircraft behind a strong-wake aircraft, on a visual approach only, stays on or above the glidepath.
+- **Pilot, regulatory** (AIM 3-2-4, 14 CFR 91.117(c)): no more than 200 knots at or below 2,500 ft above the surface within 4 NM of a Class C primary airport (`ClassCRadiusNm`, `ClassCCeilingAglFt`, `ClassCSpeedKts`).
+- **Definition** (P/CG): the touchdown zone is the first 3,000 ft of the runway from the threshold (`TouchdownZoneFt`).
+- **Design criterion, not a pilot rule** (AIM 5-4-16, SOIA): aircraft can be stabilized by 500 ft AGL on the extended centerline. It is the only stabilized-by-500-ft sentence in the local AIM.
+
+**Silent:** no local publication defines a stabilized-approach gate for a visual approach, a bank limit, a descent-rate limit on final, an overshoot allowance for a pilot's own join, a total-turn limit, or a "too high, go around" rule. The stabilized-approach criteria industry uses (FSF ALAR Briefing Note 7.1, FAA AC 120-71B, endorsed by FAA InFO 11009; `LandingPhase` already cites them) are not in the local references.
+
+They bind Part 121 and 135 operators through their SOPs, not Part 91 pilots or ATC: stabilized by 1,000 ft above airport elevation in IMC and 500 ft in VMC, small heading and pitch changes, Vref to Vref+20, sink rate no greater than 1,000 fpm, landing configuration. Treat them as anchors labelled industry SOP, not local. 14 CFR 91.129(e) (maintain at or above the glide slope on a VGSI runway) is likewise recalled, not in the local references.
+
+### Which limits the suite asserts
+
+- **Stable gate**, judged the first time the aircraft passes the gate height inbound: `GateHeightAglFt*`, `GateMinDistanceNm*`, `GateTrackErrorDeg*`, `GateCrossTrackNm`, `GateBankDeg`, `GateDescentFpmMax*`, `GatePathAngle*Deg*` and the `GateSpeed*VappKts` band, per category (jet, turboprop, light single). The jet and turboprop height is the industry VMC gate; the single's is lower.
+
+  The single's distance floor is AIM 4-3-3's quarter mile; the jet and turboprop floors are judgement. The path-angle band is anchored on AIM 2-1-2's 3 degrees normal and 4.5 ceiling, with the lower edge the PAPI all-red region (judgement); the single may fly steeper power-off approaches.
+
+  The bank, cross-track and speed margin follow the sim's own `LandingPhase` stabilized limits; the sim allows a steeper sink than the industry 1,000 fpm (`SimStabilizedVsiFpm`), judged at the threshold crossing.
+- **Whole-trace limits** from CVA issue to touchdown or go-around, all judgement unless noted: `MaxBankDeg` (plus `BankRampAllowanceDeg` for the turn model's ramp overshoot), `MaxBankBelowGateDeg*`, `MaxDescentFpmAboveGate*`, `MaxDescentFpmBelow1000Agl*` (AIM 4-4-10's rates govern an assigned altitude, not a visual).
+
+  Also `NoClimbAfterGateFt` (below path the pilot reduces descent and does not climb back), `ExcessTurnDeg` (cumulative turn beyond the geometric minimum; past it without a pilot advisory is a loop), `ReversalDeg`, `CenterlineOvershootNm*` (far and near of `OvershootJoinSplitNm`; also never more than half the parallel runway spacing, AIM 4-3-3), `TimeToTouchdownFactor` and `TimeToTouchdownExtraNm` (catches an aircraft that wanders).
+- **Anchored on a publication**: `NotBelowPathInsideNm` with `NotBelowPathToleranceFt` (AIM 7-4-8 lighter behind strong wake, 91.129(e) recalled, PAPI coverage; the tolerance is judgement); the Class C speed limit above (binding, so the suite spawns a jet at 200 knots or less in those cases); the touchdown inside the cleared runway's polygon and its touchdown zone.
+
+  Also no 360 without a spoken advisory; the join inside the PAPI cone (`PapiConeDeg`, only meaningful with a VGSI); no descent below pattern altitude before the track is roughly aligned (`PatternCeilingAglFt*`, `PatternDescentMarginFt`, AIM 2-1-2 descent after alignment and AIM 4-3-3 pattern altitude).
+- **Join basis**: a join on an assigned heading is judged from that heading (`HeldHeadingToleranceDeg`); capture angle is recorded from the intercept leg, never the mid-turn heading.
+
+### What a real pilot refuses or goes around from
+
+The test expects these outcomes, not a landing.
+
+- **High and close** (a required path angle far beyond the 4.5 degree ceiling, e.g. a jet 3 NM out at 3,000 ft AGL): an "unable" at issue (AIM 5-4-23), or an advisory and a self-maneuver (360 or pattern) before the gate. Pass is a refusal, a maneuver that meets the gate, or a go-around before 500 ft AGL; a touchdown that breaks a gate limit fails.
+
+  No local publication states a too-high or too-close refusal criterion: the 4.5 degree and gate values are judgement anchored on AIM 2-1-2 and industry SOP.
+- **High and fast straight-in** (a jet about 8 NM out at 6,000 ft and 250 knots, borderline because the 200 knot Class C limit uses some of the room): on path by the gate, or an advisory plus a 360 or S-turn, or a go-around at the gate. All pass; a landing past a busted gate fails.
+- **FOLLOW**: go around if the lead has not cleared the runway when the follower is about half a mile out or at 200 ft AGL (`FinalApproachPhase.AutoGoAroundAgl`). The controller rule is 7110.65 3-10-3; for the pilot it is the AIM 5-4-23 responsibility. A follower lighter than a heavy lead stays at or above the lead's path.
+- **Any case that reaches the gate height outside the gate limits**: under industry SOP an unstable approach below the gate requires a go-around, so the test treats a go-around there as correct and a landing as a defect.
+- **Low and slow** is never a refusal: the pilot holds altitude until intercepting the path, and a go-around there is a defect.
+
+Unmodelled: whether YAAT issues any geometric "unable" at CVA issue for a high-and-close case (the bare-CAPP refusal covers the field or traffic not in sight only), and terrain (the Oakland hills east of KOAK, the Sierra foothills east of KFAT). Without terrain, minimum AGL over the route is recorded as data, never checked. `FinalApproachPhase`'s too-high check is MAP-based and is not a visual-approach criterion.
 
 ## Visual following — `AirborneFollowHelper` + `VfrFollowPhase`
 
@@ -1320,10 +1377,20 @@ stabilized approach / go-around logic. AIM §4-3-5; 7110.65 §5-7-1.b.4 (no mane
 ## Approach scoring — `ApproachEvaluator` + `ApproachScore`
 
 `ApproachScore` (`src/Yaat.Sim/Phases/ApproachScore.cs`) captures intercept metrics at establishment (angle,
-distance, glideslope deviation, speed, forced flag, §5-9-1 legality flags) and the landing timestamp.
+distance, glideslope deviation, speed, forced flag, §5-9-1 legality flags), the glideslope deviation at the final approach fix, the glideslope offset and altitude where the localizer was captured, and the landing timestamp.
 `FinalApproachPhase` creates it when the aircraft is **established on the localizer** (cross-track <
 `InterceptCrossTrackThresholdNm = 0.1` and heading diff < `InterceptHeadingThresholdDeg = 15°`), preferring the
 capture distance/angle that `InterceptCoursePhase` recorded over the stricter establishment values.
+
+**The minimum intercept distance is scored only on a vector.** §5-9-1's minimum binds an aircraft vectored onto the final approach course, so `IsInterceptDistanceLegal` is judged only when the clearance carries `InterceptCaptureDistanceNm`, which only `InterceptCoursePhase.Capture` records (PTAC, the implied PTAC of a CAPP on a heading, JFAC/JLOC with a CAPP in force). A final reached through the published legs, a held clearance flown as the route, or a direct-to has no capture: the establishment distance is recorded on the score and in the report, and is not judged. A CAPP that rebuilds the clearance after a JFAC capture drops that capture with the old clearance. A JFAC/JLOC join captured with no approach clearance in force (`ApproachClearance.InterceptCapturedOnJoin`, which survives a CAPP that upgrades the clearance in place) has no legal limits: `FinalApproachPhase.IsInterceptExempt` exempts it, like a visual, pattern traffic or a final with no clearance, from the distance and the angle verdicts, and `CheckInterceptLegality` does not run for it; a JFAC/JLOC capture made after a CAPP is graded.
+
+**The angle is judged by the capture rule; the score reports the course angle.** `ApproachScore.InterceptAngleDeg` is the heading against the final approach course (`InterceptCaptureAngleDeg`), and the establishment broadcast prints it. `IsInterceptAngleLegal` is graded on `ApproachScore.InterceptJudgedAngleDeg` (the clearance's `InterceptCaptureJudgedAngleDeg`): the smallest of the heading against the course and, on an aligned straight-in, the magnetic heading and the assigned heading against the runway number, so a PTAC the pilot accepts as 30° off the runway number is not graded 32.9° off the course. A clearance with no judged angle falls back to the course angle. When the judged angle is at least 1° below the course angle the broadcast adds it: `Established: angle=37° (30° by the runway number), dist=13.6nm, …`.
+
+**The graded glideslope term is measured at the FAF.** `GlideSlopeDeviationFt` keeps the establishment value (the establishment broadcast prints it); `GlideSlopeDeviationAtFafFt` is sampled by `FinalApproachPhase.SampleGlideslopeAtFaf` on the first tick the established aircraft is inside `FinalApproachFix.IsInsidePublishedFaf`: the runway's table FAF (the same distance on a visual, and on another procedure to the runway), or five miles on a runway with no published FAF. An aircraft established inside the FAF is sampled on its establishment tick. Only an established phase samples (its establishment check done, or a resume copy of one), so a score left by an approach broken off outside the FAF is not sampled by a later final that has not established. The latch is the score's own field, so it survives a resume, a phase rebuild and a snapshot. An approach that never reaches the FAF has no sample (null) and no letter grade unless its intercept altitude was breached (below).
+
+**The intercept's altitude is graded against the glideslope (7110.65 5-9-1: not above the glideslope, not below the minimum glideslope intercept altitude).** `InterceptCoursePhase.RecordInterceptAltitude` runs on every capture and records on the clearance the altitude, its offset from the category's glidepath at the capture distance (`InterceptCaptureGsDeviationFt`, + above) and the chart's minimum glideslope intercept altitude (`InterceptCaptureMinGsInterceptFt`: the second altitude of the first common CIFP leg coded as a glideslope intercept, null with none, read at the capture so a snapshot keeps it).
+
+`FinalApproachPhase.RecordInterceptAltitude` copies the three onto the score (`GlideSlopeDeviationAtInterceptFt`, `InterceptAltitudeFt`, `MinGlideSlopeInterceptAltitudeFt`) only on an approach id starting I or J that is not `IsInterceptExempt`: a visual, pattern traffic and a JFAC/JLOC join with no approach clearance are not graded. A side with no value is not graded.
 
 **§5-9-1 legality** is anchored by `ApproachGateDatabase` (`src/Yaat.Sim/Data/ApproachGateDatabase.cs`), which
 **precomputes per-(airport, runway) FAF→threshold distances** from CIFP FAF positions at init and finishes the
@@ -1341,8 +1408,8 @@ aircraft's distance to the landing threshold too, so they pass
 `LandingThreshold.DisplacementFt(runway, ctx.GroundLayout) / GeoMath.FeetPerNm`. Pass 0 and the runway reads
 as undisplaced, which is the no-layout fallback.
 
-The **max intercept angle** is *not* precomputed here — `FinalApproachPhase` derives it at establishment from the
-capture distance, reconstructing the gate as `minIntercept − 2nm` (`FinalApproachPhase.cs:953`–955):
+The **max intercept angle** is *not* precomputed here — `FinalApproachPhase.JudgeIntercept` derives it at establishment from the
+capture distance, reconstructing the gate as `minIntercept − 2nm` (`FinalApproachPhase.JudgeIntercept`):
 
 ```
 distToGate = captureDistNm − approachGate
@@ -1353,8 +1420,8 @@ maxAngle   = (distToGate < 2nm) ? 20° : farGate     // the 20° row applies to 
 `ApproachEvaluator` (`src/Yaat.Sim/Phases/ApproachEvaluator.cs`) is the per-room tracker. `RecordEstablishment`
 computes separation to the closest preceding established same-runway aircraft (using live snapshot positions when
 still airborne); `RecordLanding` stamps the landing time and grades. The **demerit rubric** (`ComputeGrade`,
-`ApproachEvaluator.cs:100`): forced +3, illegal angle +2, illegal distance +2, GS > 500 ft +2 / > 300 ft +1; then
-`0 demerits & |GS| ≤ 100 ⇒ A`, `0 ⇒ B`, `1 ⇒ C`, `2 ⇒ D`, else `F`. `BuildReport` aggregates per-runway stats
+`ApproachEvaluator.ComputeGrade`): forced +3, illegal angle +2, illegal distance +2, GS at the FAF > 500 ft +2 / > 300 ft +1; then
+`ApproachEvaluator.InterceptAltitudeDemerits` adds +2 when the intercept offset is more than one dot above the glideslope (0.35° at the capture distance, never less than 100 ft) and +2 when the intercept altitude is more than 100 ft under the chart's minimum glideslope intercept altitude; these stack with the FAF term. Then `0 demerits & |GS| ≤ 100 ⇒ A`, `0 ⇒ B`, `1 ⇒ C`, `2 ⇒ D`, else `F`. An approach with no FAF sample is graded on the intercept terms alone when `InterceptAltitudeDemerits` is positive (one breach is a D); with no breach it gets no letter grade: `ComputeGrade` returns `ApproachEvaluator.NoGrade` ("n/a"), the report's Grade column shows it with the approach's other columns, and the overall grade averages only the graded approaches ("N/A" when none is). The landing broadcast reads "Landed Rwy 29R — Grade: A (GS -20ft below at the FAF)", or "Grade: n/a (GS n/a)" without a sample; whenever the intercept was graded it adds ", GS +500ft above at the intercept" (or "below"); `RecordLanding` copies the landing score's FAF sample and intercept fields onto the stored score, since after a snapshot restore the landing score is a fresh instance, so the report grades what the landing line printed. `BuildReport` aggregates per-runway stats
 (arrival rate, avg time between landings, min separation) and an overall grade.
 
 ## Construction call-sites
@@ -1373,7 +1440,7 @@ Which command handler builds which phase (parsing/dispatch live in
 | **Pattern** (TPAT / pattern legs, SA/MNA/TB/EXT/OFL/OFR) | `PatternCommandHandler` (`TryEnterPattern`) | `PatternEntryPhase` / `MidfieldCrossingPhase` / `TeardropReentryPhase` + circuit legs |
 | **EF** (enter final) — parallel sidestep | `PatternCommandHandler.TryEnterPattern` → `ApplySidestep` | none — retargets the **active** `FinalApproachPhase` in place (`RetargetRunway`); only when the target is a parallel of the runway the aircraft is on final for, ≥ `MinSidestepAglFt` |
 | **EF** — same-runway short-final continue | `PatternCommandHandler.TryEnterPattern` | none — redundant re-clearance while established on final inside the entry point returns "continuing final" and leaves the live phases untouched (#228) |
-| **CVA** / **CVAF** (cleared visual approach; IFR-only; `Force` bypasses the RFIS field-in-sight gate) | `ApproachCommandHandler.TryClearedVisualApproach` (`:459`) | by angle off final: straight-in `FinalApproachPhase` (≤30°); angled-join `ApproachNavigationPhase` (one `INTCP` fix) → `FinalApproachPhase` (30–90°); IFR-visual pattern `PatternEntryPhase` → Downwind → Base → `FinalApproachPhase` (>90°) → landing. `ApproachId = "VIS<rwy>"` (`ApproachIds.Visual`), which the clearance also writes to `Approach.Expected`. With no runway (`CVA <airport>`) a towered field is refused, and at an untowered one the pilot picks the runway (the controller-named one, else among the active arrival ends, else among every end of the airport: ends past the tailwind limit, 10 kt dry / 5 kt wet, dropped, then most headwind, track breaking ties; in calm, variable or no wind the end aligned with the track; landability judged per end, `RankLandingEnds`). At a towered field a bare `CVA` clears the expected visual, else is refused before the construction below. Acquisition gate (§7-4-3.a): following → requires `HasReportedTrafficInSight` (and lead not a super); otherwise → requires `HasReportedFieldInSight`. `Force` (CVAF) sets the required flag |
+| **CVA** / **CVAF** (cleared visual approach; IFR-only; `Force` bypasses the RFIS field-in-sight gate) | `ApproachCommandHandler.TryClearedVisualApproach` (`:459`) | by angle off final, judged from the assigned heading when the aircraft holding it meets the extended centerline (30 nm) ahead before the threshold, else from the current heading (the ceiling margin judges the same angle): straight-in `FinalApproachPhase` (≤30°); angled-join `ApproachNavigationPhase` (one `INTCP` fix) → `FinalApproachPhase` (30–90°), or on a usable assigned heading `InterceptCoursePhase` (`RelaxedJoin`, `VisualJoin`) that holds it and turns at the centerline, its `TimeoutSeconds` the predicted turn plus leg plus 60 s (never under 180 s; timeout → "unable to join the final for runway {rwy}, request vectors" and the approach cancels); IFR-visual pattern `PatternEntryPhase` → Downwind → Base → `FinalApproachPhase` (>90°) → landing. `ApproachId = "VIS<rwy>"` (`ApproachIds.Visual`), which the clearance also writes to `Approach.Expected`. With no runway (`CVA <airport>`) a towered field clears the visual to the runway the controller named (expected visual, else the assigned arrival runway) or the expected instrument approach's runway (`ExpectedApproachRunway`, no landability check) and is refused when there is none, and at an untowered one the pilot picks the runway (the controller-named one, else among the active arrival ends, else among every end of the airport: ends past the tailwind limit, 10 kt dry / 5 kt wet, dropped, then most headwind, track breaking ties; in calm, variable or no wind the end aligned with the track; landability judged per end, `RankLandingEnds`). Acquisition gate (§7-4-3.a): following → requires `HasReportedTrafficInSight` (and lead not a super); otherwise → requires `HasReportedFieldInSight`. `Force` (CVAF) sets the required flag |
 | **FOLLOW** / **FOLLOWF** (VFR-only; `Force` bypasses the RTIS traffic-in-sight gate) | `CommandDispatcher.TryAirborneFollow` | `VfrFollowPhase` |
 | Holding (HOLD) | `NavigationCommandHandler` (`:876`) | `HoldingPatternPhase` |
 
@@ -1479,14 +1546,7 @@ writes nothing to the aircraft. It is silent when nothing stands, and when the l
   (re-asserts it every tick), so it is cleared in the single phase-exit hook `FinalApproachPhase.OnEnd` — never in the
   individual go-around paths (a manual `GA` rebuild once left the flash stuck on forever). Both latches are
   snapshot-serialized. Test: `GoAroundClearsNoLandingClearanceFlashTests`.
-- **Pattern re-entry picks its terminal phase from `LandingClearance`, not `TrafficDirection`.** `PhaseList.TrafficDirection`
-  is overloaded (turn-side geometry *and*, historically, touch-and-go intent), and `PatternCommandHandler.TryEnterPattern`
-  stamps it on every EF/ERB/ELB/… rebuild to preserve the turn side — so choosing the rebuilt circuit's terminal from that
-  field silently converted a landing into a touch-and-go on the *second* entry (turn side now non-null). Branch on
-  `aircraft.Phases.LandingClearance`: `ClearedToLand` → full-stop `LandingPhase`; `ClearedForOption`/`TouchAndGo`/`StopAndGo`/`LowApproach`
-  → touch-and-go family; no clearance → fall back to `TrafficDirection is not null` (closed-traffic work). A touch-and-go
-  is authorized only by `TG`/`COPT`/`SG`/`LA`, never as a side effect of re-entering the pattern. Tests:
-  `PatternEntryPreservesLandingClearanceTests`, `N713UpErbLandingClearanceTests`.
+- **Pattern re-entry picks its terminal phase from `LandingClearance` first, then from two `TrafficDirection` fields.** `AircraftPattern.TrafficDirection` is the persistent closed-traffic side the controller assigned (MRT/MLT, CTO MLT/MRT; it survives an FH vector). `PhaseList.TrafficDirection` is the circuit's own turn side, and `PatternCommandHandler.TryEnterPattern` stamps it on every EF/ERB/ELB/… rebuild, so it alone says nothing about intent — reading it alone once turned a landing into a touch-and-go on the *second* entry (YAAT-3109). `PatternCommandHandler.PatternTerminalIsTouchAndGo` (shared by the entry rebuild and `RebuildPatternFromLeg`, so an EXT/extend-pattern rollback agrees) branches on the standing `LandingClearance`: `ClearedToLand` → full-stop `LandingPhase`; `ClearedForOption`/`TouchAndGo`/`StopAndGo`/`LowApproach` → touch-and-go family; no clearance → touch-and-go only when **both** fields are set (closed traffic re-entering). An arrival given EF again on final keeps its landing; closed traffic vectored off (FH) keeps only the persistent field, so a following EF full-stops. A touch-and-go is authorized only by `TG`/`COPT`/`SG`/`LA` or closed-traffic work, never as a side effect of re-entering the pattern. Tests: `PatternEntryPreservesLandingClearanceTests`, `N713UpErbLandingClearanceTests`.
 - **Re-inserting a phase re-runs its `OnStart`.** `PhaseList.AdvanceToNext`/`Start`/`SkipTo` always call `OnStart` when a
   phase becomes current (only snapshot restore sets `CurrentIndex` without it), so an in-final maneuver that does
   `InsertAfterCurrent([maneuver, resumeFinal])` re-fires the resume phase's `OnStart` side effects. All three in-final
@@ -1532,9 +1592,9 @@ One entry per file; paths are relative to `src/Yaat.Sim/`.
 ```
 # Phases/Approach/
 ApproachNavigationPhase.cs     # Navigate through CIFP fix sequence (IAF→IF→FAF) with alt/speed restrictions + next-fix speed look-ahead
-InterceptCoursePhase.cs        # Fly current heading until intercepting final approach course; detects bust-through (sign flip → "unable, passing through the localizer"; 180s timeout → "unable to intercept the localizer, request vectors") and routes the pilot transmission (solo TTS or RPO amber line) via PilotResponder. ForcedIntercept (PTACF, CAPPF implied-PTAC) bypasses the 30° capture gate — forces capture on steep cuts, overshoots expected
+InterceptCoursePhase.cs        # Fly current heading until intercepting final approach course; detects bust-through (sign flip → "unable, passing through the localizer"; 180s timeout, `TimeoutSeconds` for a `VisualJoin` → "unable to intercept the localizer, request vectors", or "unable to join the final for runway {rwy}, request vectors" for a visual join) and routes the pilot transmission (solo TTS or RPO amber line) via PilotResponder. ForcedIntercept (PTACF, CAPPF implied-PTAC) bypasses the 30° capture gate — forces capture on steep cuts, overshoots expected
                                # AssignedInterceptHeading: the controller's vector captured by the installer (ApproachCommandHandler/NavigationCommandHandler) before the clearance/join nulls ctx.Targets.AssignedMagneticHeading — legality is judged against this, not the live (already-cleared) target
-HoldingPatternPhase.cs         # AIM 5-3-8 holding with entry determination; MaxCircuits for hold-in-lieu
+HoldingPatternPhase.cs         # AIM 5-3-8 holding with entry determination; MaxCircuits and HoldAltitudeFt for hold-in-lieu
 ProcedureTurnPhase.cs          # AIM 5-4-9 procedure turn (PI leg): outbound on FAC reciprocal → 45° offset → 180° turn back → intercept inbound. Engaged by CAPP when DCT matches PT anchor or intercept angle > 90°
 ApproachClearance.cs           # Record on PhaseList storing active approach state + pre-built MAP fixes; AltitudeHeldUntilEstablished flags a controller's altitude held outside the FAF
 ApproachAltitudeHold.cs        # A controller's CM/DM/forced altitude on an approach leg outside the published FAF: keeps the approach, held until established (glideslope capture or next fix); IsApproachPhase, IsOutsideFaf, HoldIfOutsideFaf, Release

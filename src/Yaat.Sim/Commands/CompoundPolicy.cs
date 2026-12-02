@@ -398,6 +398,11 @@ public static class CompoundPolicy
     {
         units = [];
 
+        if (IsHeldByLeadingWait(command, ctx))
+        {
+            return false;
+        }
+
         if (!TryWalkUnits(command, ctx, out List<CompoundUnit>? walked, out FreeTextTail freeText))
         {
             return false;
@@ -419,6 +424,46 @@ public static class CompoundPolicy
 
         units = walked;
         return true;
+    }
+
+    /// <summary>
+    /// Whether the dispatcher would defer the whole line behind its leading <c>WAIT</c>/<c>WAITD</c>
+    /// (<see cref="CommandDispatcher.DefersBehindLeadingWait"/>): such a line is one unit, so a scoped special after the
+    /// <c>;</c> fires when the wait ends instead of at once. A held payload the deferral cannot fire as typed keeps the
+    /// split: any TDLS verb (no fire route exists for one), a coordination verb mixed with any other command (the
+    /// dispatcher has no arm for it), a free-text message (the dispatcher would parse its words as commands), or a track
+    /// verb that needs the issuer's identity outside one unconditional all-track block (<see cref="LosesTheIssuer"/>).
+    /// </summary>
+    private static bool IsHeldByLeadingWait(string command, FixResolutionContext ctx)
+    {
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(CommandSchemeParser.NormalizeSeparatorAliases(command), ctx: ctx);
+        if ((!parsed.IsSuccess) || (parsed.Value is not { } compound) || (!CommandDispatcher.DefersBehindLeadingWait(compound)))
+        {
+            return false;
+        }
+
+        if (CommandDispatcher.StripDeferralGateBlocks(compound) is not { } payload)
+        {
+            return false;
+        }
+
+        List<ParsedCommand> held = [.. payload.SelectMany(b => b.Commands)];
+        if (held.Any(IsFreeTextSpecial) || held.Any(TrackEngine.IsTdlsCommand) || LosesTheIssuer(payload, held))
+        {
+            return false;
+        }
+
+        return (held.Count == 1) || (!held.Any(TrackEngine.IsCoordinationCommand));
+    }
+
+    /// <summary>
+    /// Whether a held payload would fire a track verb that needs the issuer's identity (a bare <c>TRACK</c>) without it:
+    /// only the all-track fire route, taken by one unconditional block of track verbs, reads the deferral's identity.
+    /// </summary>
+    private static bool LosesTheIssuer(List<ParsedBlock> payload, List<ParsedCommand> held)
+    {
+        bool allTrackBlock = (payload.Count == 1) && (payload[0].Condition is null) && payload[0].Commands.All(TrackEngine.IsTrackCommand);
+        return !allTrackBlock && held.Any(cmd => TrackEngine.IsTrackCommand(cmd) && TrackEngine.MayRequireIdentity(cmd));
     }
 
     /// <summary>

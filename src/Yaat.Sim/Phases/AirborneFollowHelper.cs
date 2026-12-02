@@ -908,7 +908,7 @@ public static class AirborneFollowHelper
     private static double InboundApproachPathNm(AircraftState ac, RunwayInfo runway) =>
         ac.Phases?.EffectivePhase switch
         {
-            ApproachNavigationPhase navigation => ApproachPathNm(ac.Position, navigation.Fixes, navigation.CurrentFixIndex, runway),
+            ApproachNavigationPhase navigation => ApproachPathNm(ac.Position, FixesAheadThroughHold(ac, navigation), 0, runway),
             ProcedureTurnPhase turn => CourseReversalPathNm(ac, turn.InboundJoin, runway),
             HoldingPatternPhase { IsHoldInLieu: true } hold => CourseReversalPathNm(ac, HoldInLieuInbound(hold), runway),
             _ => GeoMath.DistanceNm(ac.Position, new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude)),
@@ -933,6 +933,13 @@ public static class AirborneFollowHelper
         int fromIndex = navigation.FirstFixAheadOnInbound(inbound.Anchor, inbound);
         return toFixNm + ApproachPathNm(inbound.Anchor, navigation.Fixes, fromIndex, runway);
     }
+
+    /// <summary>
+    /// The fixes <paramref name="navigation"/> still has to fly, then those flown after a hold-in-lieu at its last fix
+    /// (<see cref="ApproachNavigationPhase.FixesPastHold"/>): the approach's path does not end at the hold.
+    /// </summary>
+    private static List<ApproachFix> FixesAheadThroughHold(AircraftState ac, ApproachNavigationPhase navigation) =>
+        [.. navigation.Fixes.Skip(navigation.CurrentFixIndex), .. navigation.FixesPastHold(ac.Phases)];
 
     /// <summary>The fix and inbound course of an approach's hold-in-lieu of a procedure turn.</summary>
     private static ProcedureTurnInbound HoldInLieuInbound(HoldingPatternPhase hold) =>

@@ -28,6 +28,7 @@ public class ScopeMapSourceTests
             ScenarioName = "OAK scenario",
             PrimaryAirportId = "OAK",
             PositionDisplayConfig = config,
+            StudentPositionCallsign = null,
             FlightStripsConfig = null,
             Aircraft = [],
             ElapsedSeconds = 0,
@@ -42,6 +43,7 @@ public class ScopeMapSourceTests
             ScenarioName = "ZZZZ scenario",
             PrimaryAirportId = "ZZZZ",
             PositionDisplayConfig = null,
+            StudentPositionCallsign = null,
             FlightStripsConfig = null,
             Aircraft = [],
             ElapsedSeconds = 0,
@@ -377,6 +379,77 @@ public class ScopeMapSourceTests
 
         Assert.Equal(artcc, vm.ScopeMaps.ActiveArtccId);
         Assert.Equal(["map-b"], vm.ScopeMaps.Maps.Where(m => m.IsFavoriteArtcc).Select(m => m.MapId));
-        Assert.DoesNotContain(vm.ScopeMaps.Maps, m => m.IsFavoriteAirport || m.IsFavoriteScenario);
+        Assert.DoesNotContain(vm.ScopeMaps.Maps, m => m.IsFavoriteAirport || m.IsFavoritePosition);
+    }
+
+    [AvaloniaFact]
+    public void ScenarioAndRecordingLoads_ReadTheMapFavouritesUnderTheStudentPosition()
+    {
+        (MainViewModel vm, _) = GatedStartupLoads.Create();
+        vm.Preferences.SetArtccId("ZOA");
+        vm.Preferences.SetFavoriteVideoMap(FavoriteMapScope.Position, "TEST_MAPFAV_POS", "map-b", true);
+        vm.Preferences.SetFavoriteVideoMap(FavoriteMapScope.Position, "TEST_MAPFAV_REC", "map-a", true);
+
+        // The load asks the server for the maps; the test answers for it under the keys the load was started with.
+        vm.ApplyScenarioBootstrap(OakBootstrap() with { StudentPositionCallsign = "test_mapfav_pos" });
+        vm.ScopeMaps.FinishLoadForTesting(vm.ScopeMaps.Generation, NctDto(), null);
+
+        Assert.Equal(["map-b"], vm.ScopeMaps.Maps.Where(m => m.IsFavoritePosition).Select(m => m.MapId));
+
+        vm.ApplyRecordingResult(
+            new RewindResultDto(
+                true,
+                null,
+                [],
+                [],
+                null,
+                [],
+                "scenario-rec",
+                "Recorded",
+                "OAK",
+                ArtccId: "ZOA",
+                StudentPositionCallsign: "TEST_MAPFAV_REC"
+            )
+        );
+        vm.ScopeMaps.FinishLoadForTesting(vm.ScopeMaps.Generation, NctDto(), null);
+
+        Assert.Equal(["map-a"], vm.ScopeMaps.Maps.Where(m => m.IsFavoritePosition).Select(m => m.MapId));
+    }
+
+    [AvaloniaFact]
+    public void ScenarioAndRecordingLoadsWithNoStudentPosition_ReadTheMapFavouritesUnderTheScenarioId()
+    {
+        (MainViewModel vm, _) = GatedStartupLoads.Create();
+        vm.Preferences.SetArtccId("ZOA");
+        vm.Preferences.SetFavoriteVideoMap(FavoriteMapScope.Position, "scenario-oak", "map-a", true);
+        vm.Preferences.SetFavoriteVideoMap(FavoriteMapScope.Scenario, "scenario-oak", "map-b", true);
+        vm.Preferences.SetFavoriteVideoMap(FavoriteMapScope.Scenario, "scenario-rec-nopos", "map-a", true);
+
+        vm.ApplyScenarioBootstrap(OakBootstrap());
+        vm.ScopeMaps.FinishLoadForTesting(vm.ScopeMaps.Generation, NctDto(), null);
+
+        Assert.Equal(new RadarSettingsKey(false, "scenario-oak"), vm.ScopeMaps.ActiveSettingsKey);
+        Assert.Equal(["map-b"], vm.ScopeMaps.Maps.Where(m => m.IsFavoritePosition).Select(m => m.MapId));
+
+        vm.ApplyRecordingResult(new RewindResultDto(true, null, [], [], null, [], "scenario-rec-nopos", "Recorded", "OAK", ArtccId: "ZOA"));
+        vm.ScopeMaps.FinishLoadForTesting(vm.ScopeMaps.Generation, NctDto(), null);
+
+        Assert.Equal(new RadarSettingsKey(false, "scenario-rec-nopos"), vm.ScopeMaps.ActiveSettingsKey);
+        Assert.Equal(["map-a"], vm.ScopeMaps.Maps.Where(m => m.IsFavoritePosition).Select(m => m.MapId));
+    }
+
+    [AvaloniaFact]
+    public void ScenarioWithNoStudentPosition_AndAnUnsafeScenarioId_KeepsNoMapFavourites()
+    {
+        const string liveId = "live:ZOA:OAK_TWR:KOAK";
+        (MainViewModel vm, _) = GatedStartupLoads.Create();
+        vm.Preferences.SetArtccId("ZOA");
+        vm.Preferences.SetFavoriteVideoMap(FavoriteMapScope.Scenario, liveId, "map-b", true);
+
+        vm.ApplyScenarioBootstrap(OakBootstrap() with { ScenarioId = liveId });
+        vm.ScopeMaps.FinishLoadForTesting(vm.ScopeMaps.Generation, NctDto(), null);
+
+        Assert.Null(vm.ScopeMaps.ActiveSettingsKey);
+        Assert.DoesNotContain(vm.ScopeMaps.Maps, m => m.IsFavoritePosition);
     }
 }

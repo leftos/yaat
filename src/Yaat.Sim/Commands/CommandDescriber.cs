@@ -471,12 +471,12 @@ public static class CommandDescriber
             return CommandDimension.Ground;
         }
 
-        // Two lateral re-plans that belong to no family predicate either. APT replaces the lateral plan — its
-        // handler's ClearArrivalProcedureState wipes NavigationRoute (§4-2-5.a.3) — and nothing else. FOLLOW
-        // installs VfrFollowPhase, a lateral plan of its own; the phase manages speed but explicitly accepts
-        // altitude and speed adjustments without cancelling the follow (VfrFollowPhase.CanAcceptCommand), so a
-        // fresh FOLLOW must not cancel queued vertical or speed work.
-        if (command is ChangeDestinationCommand or FollowCommand)
+        // A lateral re-plan that belongs to no family predicate. FOLLOW installs VfrFollowPhase, a lateral plan of its
+        // own; the phase manages speed but explicitly accepts altitude and speed adjustments without cancelling the
+        // follow (VfrFollowPhase.CanAcceptCommand), so a fresh FOLLOW must not cancel queued vertical or speed work.
+        // APT/DEST is not here: a destination change moves the clearance limit (AIM 4-4-3.a, 7110.65 §4-3-2.b), a
+        // flight-plan edit rather than a lateral instruction, so it falls to the Immediate default and takes no axis.
+        if (command is FollowCommand)
         {
             return CommandDimension.Lateral;
         }
@@ -495,10 +495,9 @@ public static class CommandDescriber
 
         // Force* are per-axis overrides — they teleport one axis (FHN heading, CMN/DMN altitude, SPDN speed)
         // and set the same Assigned* targets their non-forced counterparts do (FH, CM/DM, SPD), clearing nothing
-        // else on the aircraft. Their TrackedCommandType is Immediate → None, which would otherwise send them
-        // through the None-dimension ClearConflictingBlocks fast path and wipe the ENTIRE queue (the N435C
-        // regression class). They are NOT sim-control bypasses (only WARP wipes phase/queue/route in the
-        // handler), so they must declare the real axis they seize so unrelated queued work survives.
+        // else on the aircraft. Their TrackedCommandType is Immediate → None, which claims no axis and so would
+        // supersede nothing queued. They are NOT sim-control bypasses (WARP and WARPG are), so they declare the
+        // real axis they seize: queued work on that axis is superseded and unrelated queued work survives.
         if (command is ForceHeadingCommand)
         {
             return CommandDimension.Lateral;
@@ -509,9 +508,17 @@ public static class CommandDescriber
             return CommandDimension.Vertical;
         }
 
-        if (command is ForceSpeedCommand)
+        if (command is ForceSpeedCommand or ForceFinalApproachSpeedCommand)
         {
             return CommandDimension.Speed;
+        }
+
+        // WARP and WARPG are teleports. All is their fired claim, declared rather than left to the Immediate → None default;
+        // it partitions the queue command by command like any All. What wipes every queued block and pending WAIT is their
+        // registry IsReset flag (CommandDescriber.IsResetCompound), not this dimension.
+        if (command is WarpCommand or WarpGroundCommand)
+        {
+            return CommandDimension.All;
         }
 
         // Default: derive from TrackedCommandType
@@ -533,7 +540,7 @@ public static class CommandDescriber
     /// LUAW positions an aircraft on the runway and assigns nothing else (§3-9-4.a); CTOC cancels the
     /// takeoff clearance and nothing else (§3-9-11); GO releases a stopped departure into its takeoff roll
     /// and carries no departure instruction of its own. All three are the surface plan alone. None is never
-    /// returned: that value trips the clear-everything fast path in <c>ClearConflictingBlocks</c>.
+    /// returned: that value claims no axis, so <c>ClearConflictingBlocks</c> would supersede nothing for them.
     /// </summary>
     private static CommandDimension TakeoffFamilyDimension(ParsedCommand command) =>
         command switch
@@ -568,6 +575,48 @@ public static class CommandDescriber
                 : CommandDimension.None;
 
         return CommandDimension.Ground | lateral | vertical;
+    }
+
+    /// <summary>
+    /// The axes an unconditional transmission claims when it is issued: those of every unconditional block. A conditional
+    /// block later in the same transmission is additive, as a conditional transmission is (#181), and takes no axis until it
+    /// fires; an unconditional block after it still claims its axes at issue, although it runs only once that trigger has.
+    /// </summary>
+    internal static CommandDimension GetUnconditionalDimensions(CompoundCommand compound)
+    {
+        CommandDimension dims = CommandDimension.None;
+        foreach (ParsedBlock block in compound.Blocks.Where(b => b.Condition is null))
+        {
+            foreach (ParsedCommand cmd in block.Commands)
+            {
+                dims |= GetCommandDimension(cmd);
+            }
+        }
+
+        return dims;
+    }
+
+    /// <summary>True when an unconditional block of <paramref name="compound"/> carries a reset (WARP, WARPG, DEL).</summary>
+    internal static bool IsResetCompound(CompoundCommand compound) =>
+        compound
+            .Blocks.Where(b => b.Condition is null)
+            .SelectMany(b => b.Commands)
+            .Any(c => c is not UnsupportedCommand && (CommandRegistry.Get(ToCanonicalType(c))?.IsReset == true));
+
+    /// <summary>
+    /// The axes a pending WAIT / BEHIND payload holds while it waits: those its commands would occupy queued
+    /// (<see cref="GetQueuedCommandDimension"/>), not those they seize when they fire. So "WAIT 120 CAPP I28R" survives a
+    /// "SPD 180" exactly as "AT 2000 CAPP I28R" does. The one judgement of a deferral's axes, on every path that cancels one.
+    /// </summary>
+    internal static CommandDimension GetQueuedCompoundDimensions(CompoundCommand compound)
+    {
+        CommandDimension dims = CommandDimension.None;
+        foreach (ParsedCommand cmd in compound.Blocks.SelectMany(b => b.Commands))
+        {
+            dims |= GetQueuedCommandDimension(cmd);
+        }
+
+        return dims;
     }
 
     internal static CommandDimension GetCompoundDimensions(CompoundCommand compound)

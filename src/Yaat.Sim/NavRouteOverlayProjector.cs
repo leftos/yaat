@@ -290,18 +290,14 @@ public static class NavRouteOverlayProjector
     {
         FinalApproachCourseResult fac = FinalApproachCourseExtractor.Extract(procedure, runway, navDb);
         LatLon near = OriginOf(fac, runway);
-        LatLon farOrigin = AnchorOf(fac) ?? FirstCommonLegFix(procedure, navDb) ?? near;
+        LatLon farOrigin = fac.Anchor ?? FirstCommonLegFix(procedure, navDb) ?? near;
         LatLon far = GeoMath.ProjectPoint(farOrigin, fac.Course.ToReciprocal(), FinalApproachMinimumNm);
         return new FinalCourse(NavRouteShapeKind.ExpectedFinalApproachCourse, far, near);
     }
 
-    /// <summary>The final approach course's lateral anchor, or null when the extractor found none.</summary>
-    private static LatLon? AnchorOf(FinalApproachCourseResult fac) =>
-        ((fac.AnchorLat is { } lat) && (fac.AnchorLon is { } lon)) ? new LatLon(lat, lon) : null;
-
     /// <summary>The near end of an expected final: the lateral anchor, else the runway's threshold.</summary>
     private static LatLon OriginOf(FinalApproachCourseResult fac, RunwayInfo runway) =>
-        AnchorOf(fac) ?? new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude);
+        fac.AnchorOr(new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude));
 
     /// <summary>
     /// The first drawable common-leg fix: the first named leg's fix that resolves, skipping course reversals and holds, and

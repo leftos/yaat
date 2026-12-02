@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Yaat.Client.Models;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.MilitaryRoutes;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
@@ -286,7 +287,8 @@ internal static class ArgumentSuggester
 
         if (hasApproach)
         {
-            AddApproachSuggestions(fullText, parsed.ActiveTokenStart, parsed.ActiveTokenEnd, partial, targetAircraft, suggestions, maxSuggestions);
+            bool includeVisual = def.Type == CanonicalCommandType.ExpectApproach;
+            AddApproachSuggestions(slot, targetAircraft, includeVisual, suggestions, maxSuggestions);
         }
 
         if (hasAirway)
@@ -770,7 +772,7 @@ internal static class ArgumentSuggester
         IReadOnlyList<RunwayInfo> runways = NavigationDatabase.Instance.GetRunways(primaryAirportId);
         foreach (RunwayInfo rwy in runways)
         {
-            string[] designators = rwy.Id.End1.Equals(rwy.Id.End2, StringComparison.OrdinalIgnoreCase) ? [rwy.Id.End1] : [rwy.Id.End1, rwy.Id.End2];
+            string[] designators = RunwayDesignators(rwy);
 
             foreach (string designator in designators)
             {
@@ -849,11 +851,9 @@ internal static class ArgumentSuggester
     }
 
     private static void AddApproachSuggestions(
-        string fullText,
-        int activeTokenStart,
-        int activeTokenEnd,
-        string partial,
+        TokenSlot slot,
         AircraftModel? targetAircraft,
+        bool includeVisual,
         ObservableCollection<SuggestionItem> suggestions,
         int maxSuggestions
     )
@@ -864,29 +864,24 @@ internal static class ArgumentSuggester
         }
 
         IReadOnlyList<CifpApproachProcedure> approaches = NavigationDatabase.Instance.GetApproaches(targetAircraft.Destination);
-        string normalizedPartial = NavigationDatabase.NormalizeApproachShorthand(partial);
+        string normalizedPartial = NavigationDatabase.NormalizeApproachShorthand(slot.Partial);
         foreach (CifpApproachProcedure approach in approaches)
         {
             if (suggestions.Count >= maxSuggestions)
             {
-                return;
+                break;
             }
 
             if (
-                partial.Length > 0
-                && !approach.ApproachId.StartsWith(partial, StringComparison.OrdinalIgnoreCase)
+                slot.Partial.Length > 0
+                && !approach.ApproachId.StartsWith(slot.Partial, StringComparison.OrdinalIgnoreCase)
                 && !approach.ApproachId.StartsWith(normalizedPartial, StringComparison.OrdinalIgnoreCase)
             )
             {
                 continue;
             }
 
-            (string? insertText, int caret) = CommandInputController.BuildTokenReplacement(
-                fullText,
-                activeTokenStart,
-                activeTokenEnd,
-                approach.ApproachId
-            );
+            (string? insertText, int caret) = CommandInputController.BuildTokenReplacement(slot.FullText, slot.Start, slot.End, approach.ApproachId);
             suggestions.Add(
                 new SuggestionItem
                 {
@@ -898,7 +893,61 @@ internal static class ArgumentSuggester
                 }
             );
         }
+
+        if (includeVisual)
+        {
+            AddVisualApproachSuggestions(slot, targetAircraft.Destination, suggestions, maxSuggestions);
+        }
     }
+
+    /// <summary>
+    /// The <c>VIS{rwy}</c> ids of every runway end at the airport, offered after the published approaches: <c>EAPP VIS28R</c>
+    /// expects a visual approach, an id no CIFP approach carries. A single-ended runway is offered once.
+    /// </summary>
+    private static void AddVisualApproachSuggestions(
+        TokenSlot slot,
+        string destination,
+        ObservableCollection<SuggestionItem> suggestions,
+        int maxSuggestions
+    )
+    {
+        string normalizedPartial = NavigationDatabase.NormalizeApproachShorthand(slot.Partial);
+        foreach (RunwayInfo runway in NavigationDatabase.Instance.GetRunways(destination))
+        {
+            foreach (string designator in RunwayDesignators(runway))
+            {
+                if (suggestions.Count >= maxSuggestions)
+                {
+                    return;
+                }
+
+                string approachId = ApproachIds.Visual(designator);
+                if (
+                    slot.Partial.Length > 0
+                    && !approachId.StartsWith(slot.Partial, StringComparison.OrdinalIgnoreCase)
+                    && !approachId.StartsWith(normalizedPartial, StringComparison.OrdinalIgnoreCase)
+                )
+                {
+                    continue;
+                }
+
+                (string? insertText, int caret) = CommandInputController.BuildTokenReplacement(slot.FullText, slot.Start, slot.End, approachId);
+                suggestions.Add(
+                    new SuggestionItem
+                    {
+                        Kind = SuggestionKind.Command,
+                        Text = approachId,
+                        Description = "Visual approach",
+                        InsertText = insertText,
+                        CaretAfterInsert = caret,
+                    }
+                );
+            }
+        }
+    }
+
+    private static string[] RunwayDesignators(RunwayInfo runway) =>
+        runway.Id.End1.Equals(runway.Id.End2, StringComparison.OrdinalIgnoreCase) ? [runway.Id.End1] : [runway.Id.End1, runway.Id.End2];
 
     private static void AddOption(
         string fullText,

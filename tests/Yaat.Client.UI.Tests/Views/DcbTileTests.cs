@@ -148,13 +148,85 @@ public class DcbTileTests
             var outside = new Point(300, 150);
             window.MouseMove(inside);
             window.MouseDown(inside, MouseButton.Left);
-            Assert.True(tile.IsPushed);
+            Assert.True(tile.IsHeld);
             window.MouseMove(outside, RawInputModifiers.LeftMouseButton);
-            Assert.False(tile.IsPushed, "leaving the tile drops the press");
+            Assert.False(tile.IsHeld, "leaving the tile drops the press");
+            Assert.False(tile.IsPushed);
             window.MouseUp(outside, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
 
             Assert.Equal(1, clicks);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void NormalTile_Unlit_LitWhileHeld_UnlitAfterLeavingWhileHeld()
+    {
+        var tile = new DcbTile(DcbTileShape.Full, DcbTileKind.Normal, "AUTO");
+        Window window = Show(tile);
+        try
+        {
+            Point inside = Centre(window, tile);
+            var outside = new Point(300, 150);
+            window.MouseMove(inside);
+            window.MouseDown(inside, MouseButton.Left);
+
+            Assert.True(tile.IsHeld);
+            Assert.False(tile.IsPushed);
+            Assert.Equal(DcbColors.Pushed, tile.FillColor);
+
+            window.MouseMove(outside, RawInputModifiers.LeftMouseButton);
+
+            Assert.False(tile.IsHeld);
+            Assert.Equal(DcbColors.Back, tile.FillColor);
+            window.MouseUp(outside, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void NormalTile_LitByState_StaysLitAfterHoverExit()
+    {
+        var tile = new DcbTile(DcbTileShape.Full, DcbTileKind.Normal, "AUTO") { IsPushed = true };
+        var other = new DcbTile(DcbTileShape.Full, DcbTileKind.Normal, "MAPS");
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Children = { tile, other } };
+        Window window = Show(panel);
+        try
+        {
+            window.MouseMove(Centre(window, tile));
+            window.MouseMove(Centre(window, other));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(tile.IsPushed, "hovering and leaving leaves the state flag alone");
+            Assert.Equal(DcbColors.Pushed, tile.FillColor);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void NormalTile_LitByState_StaysLitAfterAClick()
+    {
+        int clicks = 0;
+        var tile = new DcbTile(DcbTileShape.Full, DcbTileKind.Normal, "OTHERS") { IsPushed = true, OnClick = () => clicks++ };
+        Window window = Show(tile);
+        try
+        {
+            Press(window, Centre(window, tile));
+
+            Assert.Equal(1, clicks);
+            Assert.True(tile.IsPushed, "a click leaves the state flag to the owner's refresh");
+            Assert.Equal(DcbColors.Pushed, tile.FillColor);
         }
         finally
         {

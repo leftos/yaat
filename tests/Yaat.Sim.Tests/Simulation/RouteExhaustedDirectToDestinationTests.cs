@@ -5,6 +5,7 @@ using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Tower;
+using Yaat.Sim.Pilot;
 using Yaat.Sim.Scenarios;
 
 namespace Yaat.Sim.Tests.Simulation;
@@ -20,6 +21,7 @@ public class RouteExhaustedDirectToDestinationTests
 {
     private const double StartAltitudeFt = 11000;
     private const double AssignedAltitudeFt = 9000;
+    private const string TestCallsign = "SWA22";
 
     public RouteExhaustedDirectToDestinationTests() => TestVnasData.EnsureInitialized();
 
@@ -62,7 +64,7 @@ public class RouteExhaustedDirectToDestinationTests
     {
         var ac = new AircraftState
         {
-            Callsign = "SWA22",
+            Callsign = TestCallsign,
             AircraftType = "B738",
             Position = sole.Position,
             TrueHeading = new TrueHeading(90),
@@ -572,5 +574,60 @@ public class RouteExhaustedDirectToDestinationTests
         ac.Procedure.StarViaMode = true;
         ac.Procedure.StarViaFloor = 5000;
         return ac;
+    }
+
+    [Fact]
+    public void IfrRouteEnd_TurningDirect_WarnsOnce()
+    {
+        AircraftState ac = Build(Plain(Hirmo()), "IFR");
+        string expected =
+            $"{TestCallsign}: reached the end of its route at {PhraseologyVerbalizer.FixDisplayTextUpper(Hirmo().Name)}; now flying direct KOAK";
+
+        FlightPhysics.Update(ac, 1.0);
+
+        Assert.Single(ac.PendingWarnings, w => (w == expected));
+
+        FlightPhysics.Update(ac, 1.0);
+
+        Assert.Single(ac.PendingWarnings, w => (w == expected));
+    }
+
+    [Fact]
+    public void VfrRouteEnd_NoWarning()
+    {
+        AircraftState ac = Build(Plain(Hirmo()), "VFR");
+
+        FlightPhysics.Update(ac, 1.0);
+
+        Assert.DoesNotContain(ac.PendingWarnings, w => w.Contains("reached the end of its route", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TerminalCourseRouteEnd_NoWarning()
+    {
+        NavigationTarget hirmo = Hirmo();
+        AircraftState ac = Build(
+            new NavigationTarget
+            {
+                Name = "HIRMO",
+                Position = hirmo.Position,
+                TerminalCourseMagnetic = 260.8,
+            },
+            "IFR"
+        );
+
+        FlightPhysics.Update(ac, 1.0);
+
+        Assert.DoesNotContain(ac.PendingWarnings, w => w.Contains("reached the end of its route", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void RouteEndAtTheDestination_NoWarning()
+    {
+        AircraftState ac = Build(new NavigationTarget { Name = "KOAK", Position = KoakPosition() }, "IFR");
+
+        FlightPhysics.Update(ac, 1.0);
+
+        Assert.DoesNotContain(ac.PendingWarnings, w => w.Contains("reached the end of its route", StringComparison.Ordinal));
     }
 }

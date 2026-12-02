@@ -535,7 +535,8 @@ public static class AircraftGenerator
         // The runway-transition designator drives both the lateral route build and the descend-via profile.
         // Zero-pad it (SpawnParser leaves single-digit designators unpadded) so it matches the CIFP
         // "RW01R" key and the RunwayInfo.Designator invariant (issue #273).
-        state.Procedure.DestinationRunway = request.StarRunway is { } starRunway ? RunwayIdentifier.NormalizeDesignator(starRunway) : null;
+        string? starRunway = request.StarRunway is { } runwayTransition ? RunwayIdentifier.NormalizeDesignator(runwayTransition) : null;
+        state.Procedure.SetDestinationRunway(starRunway, fromStar: starRunway is not null);
 
         var warnings = new List<string>();
         ArrivalRouteResolver.PopulateNavigationRoute(state, navPath, warnings);

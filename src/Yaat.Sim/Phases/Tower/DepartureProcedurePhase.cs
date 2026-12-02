@@ -172,6 +172,13 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
     {
         ApplyCrossingRevertAtFix(ctx, Legs[_legIndex]);
         ApplyCrossingSpeedRevertAtFix(ctx, Legs[_legIndex]);
+        // The leg's fix is behind the aircraft now, so a CFIX naming it once a vector or the handover has ended the phase is
+        // refused as already past, as RefusePassedCodedFix refuses it while the phase flies on.
+        if (Legs[_legIndex].FixName is { } legFix)
+        {
+            ctx.Targets.RecordSequencedFix(legFix);
+        }
+
         _legIndex++;
         _legElapsedSeconds = 0;
         _legEntryPosition = ctx.Aircraft.Position;

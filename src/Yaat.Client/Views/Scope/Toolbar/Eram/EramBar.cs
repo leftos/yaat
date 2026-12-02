@@ -122,6 +122,7 @@ public sealed class EramBar : UserControl
             EramButtonType.PairedTargetBrightness or EramButtonType.UnpairedTargetBrightness => ScopeButtonId.BriteTargets,
             EramButtonType.PairedTargetHistoryBrightness or EramButtonType.UnpairedTargetHistoryBrightness => ScopeButtonId.BriteHist,
             EramButtonType.FdbBrightness => ScopeButtonId.BriteFdb,
+            EramButtonType.TextBrightness => ScopeButtonId.BriteText,
             EramButtonType.FdbLine4Brightness => ScopeButtonId.BriteLine4,
             EramButtonType.DwellBrightness => ScopeButtonId.BriteDwell,
             EramButtonType.MapBcg1 => ScopeButtonId.BriteMapA,
@@ -166,7 +167,8 @@ public sealed class EramBar : UserControl
             EramButtonType.YaatProfileStars => ScopeButtonId.ProfileStars,
             EramButtonType.YaatProfileEram => ScopeButtonId.ProfileEram,
             EramButtonType.YaatProfileMixed => ScopeButtonId.ProfileMixed,
-            EramButtonType.YaatProfileEuroScope => ScopeButtonId.ProfileEuroScope,
+            EramButtonType.YaatDatablockDefault => ScopeButtonId.DatablockDefault,
+            EramButtonType.YaatDatablockEuroScope => ScopeButtonId.DatablockEuroScope,
             EramButtonType.YaatToolJRing => ScopeButtonId.ToolJRing,
             EramButtonType.YaatToolCone => ScopeButtonId.ToolCone,
             EramButtonType.YaatToolDri5 => ScopeButtonId.ToolDri5,
@@ -205,11 +207,30 @@ public sealed class EramBar : UserControl
             _ => null,
         };
 
-    /// <summary>The classic button whose value a button shows on its second line: a spinner's, PROFILE's or OTHERS'.</summary>
+    /// <summary>
+    /// The classic button an ERAM button stands for: the one it presses (HIDE and SHOW TOOLBAR included), the one whose value
+    /// it shows or steps, or the classic menu a YAAT submenu opens the tray of; null for any other button.
+    /// </summary>
+    internal static ScopeButtonId? ClassicIdOf(EramButtonType type) => PressIdOf(type) ?? ValueIdOf(type) ?? YaatMenuIdOf(type);
+
+    /// <summary>The classic menu whose tray a YAAT submenu opener holds, or null for any other button.</summary>
+    private static ScopeButtonId? YaatMenuIdOf(EramButtonType type) =>
+        type switch
+        {
+            EramButtonType.YaatToolsMenu => ScopeButtonId.Tools,
+            EramButtonType.YaatDisplayMenu => ScopeButtonId.Display,
+            EramButtonType.YaatDbMenu => ScopeButtonId.Db,
+            EramButtonType.YaatViewsMenu => ScopeButtonId.Views,
+            EramButtonType.YaatLensMenu => ScopeButtonId.Lens,
+            _ => null,
+        };
+
+    /// <summary>The classic button whose value a button shows on its second line: a spinner's, PROFILE's, DATABLOCK's or OTHERS'.</summary>
     private static ScopeButtonId? ValueIdOf(EramButtonType type) =>
         type switch
         {
             EramButtonType.YaatProfileMenu => ScopeButtonId.Profile,
+            EramButtonType.YaatDatablockMenu => ScopeButtonId.Datablock,
             EramButtonType.YaatOthers => ScopeButtonId.Others,
             _ => SpinnerOf(type),
         };
@@ -263,7 +284,7 @@ public sealed class EramBar : UserControl
         {
             case EramButtonType.GeomapMenu:
                 _builtGeomap = GeomapList();
-                return EramMenus.Geomap([.. (_viewModel?.MapToggles ?? []).Select(t => (t.StarsId, t.ShortName))]);
+                return EramMenus.Geomap([.. CatalogueMaps().Select(t => (t.StarsId, t.ShortName))]);
             case EramButtonType.PrefsetMenu:
                 _builtPrefsets = PrefsetList();
                 return EramMenus.Prefset([.. PrefSetNames()]);
@@ -290,7 +311,10 @@ public sealed class EramBar : UserControl
     }
 
     /// <summary>The Scope's map list as the GeoMap menu is built from it: its STARS ids in order.</summary>
-    private string GeomapList() => string.Join(',', (_viewModel?.MapToggles ?? []).Select(t => t.StarsId.ToString(CultureInfo.InvariantCulture)));
+    private string GeomapList() => string.Join(',', CatalogueMaps().Select(t => t.StarsId.ToString(CultureInfo.InvariantCulture)));
+
+    /// <summary>The Scope's map toggles in STARS id order, the catalogue order ERAM lists, whatever STARS map group leads the toggles.</summary>
+    private IEnumerable<ScopeMapToggle> CatalogueMaps() => (_viewModel?.MapToggles ?? []).OrderBy(t => t.StarsId);
 
     /// <summary>The Scope's pref-set names as the PREFSET menu is built from them, in file order.</summary>
     private string PrefsetList() => string.Join('\n', PrefSetNames());

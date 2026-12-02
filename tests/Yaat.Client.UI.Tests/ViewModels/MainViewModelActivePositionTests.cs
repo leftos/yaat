@@ -113,6 +113,7 @@ public class MainViewModelActivePositionTests
             ScenarioName = "SFO Departures",
             PrimaryAirportId = "SFO",
             PositionDisplayConfig = config,
+            StudentPositionCallsign = null,
             FlightStripsConfig = null,
             Aircraft = [],
             ElapsedSeconds = 0,

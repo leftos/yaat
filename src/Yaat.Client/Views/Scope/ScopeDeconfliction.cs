@@ -134,7 +134,7 @@ public sealed class ScopeDeconfliction
             IsPriority = track.IsSelected,
 
             // An ERAM glyph keeps blocks clear of its whole 12 x 15 cell; a circle keeps its own small pad.
-            SymbolPad = track.EramLook ? EramGlyphs.HalfHeight : DatablockDeconfliction.DefaultSymbolPad,
+            SymbolPad = track.EramSymbolLook ? EramGlyphs.HalfHeight : DatablockDeconfliction.DefaultSymbolPad,
         };
     }
 }

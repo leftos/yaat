@@ -204,7 +204,8 @@ public class MapCueRenderTests
             VectorOwnership: ScopeVectorOwnership.Own,
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
-            IntentPaths: new ScopeIntentPathCache()
+            IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: ScopeTemplates.StarsId
         );
         return ScopeFrame.Build(input);
     }
@@ -220,7 +221,7 @@ public class MapCueRenderTests
             new Dictionary<string, string>(),
             ScopeBrightness.Default,
             FontSize,
-            new ScopePalette(null, null, SKColors.White),
+            new ScopePalette(null, null, SKColors.White, null),
             [],
             null,
             new Dictionary<int, SKRect>(),

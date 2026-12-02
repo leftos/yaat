@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!--
+    Entitlements for the test apphosts on macOS (YAAT-3280), applied by the
+    root Directory.Build.targets. get-task-allow lets createdump and
+    dotnet-dump call task_for_pid on a test host, so test-all.ps1's
+    crash dumps and its stall watchdog's dumps can be taken; the SDK's
+    ad-hoc-signed apphost lacks it and macOS refuses the attach.
+  -->
+  <key>com.apple.security.get-task-allow</key>
+  <true/>
+</dict>
+</plist>

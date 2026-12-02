@@ -288,6 +288,10 @@ sets it true locally): `TrackEngine.AcceptIncomingPointout` (from `HandleAcknowl
 `SharedState[recipient.Id].IsRecentlyAcceptedIncomingPointout = true` on accept, and `TrackEngine.ClearDismissedIncomingPointout` drops the
 stale accepted pointout on the true→false slew flip.
 
+**The sender never sees yellow.** In CRC a pending pointout the track's sender issued draws in the sender's own colour with the `PO` mark; only the recipient's block is yellow. The Radar view matches it with datablock colour sync on (`TrackPresenter`: a pending pointout with `PointoutToTcpCode` set, which only a student-sent one has, keeps the student's colour; an enabled RPO tint still wins; with sync off every pending pointout is yellow). A sender's plain click on a pending pointout retracts it. After acceptance the sender sees `PO` for 5 s and its click is local only; the recipient's click clears the recently-accepted flag (`UpdateStarsSharedTrackState`).
+
+**The terminal echoes only what happened.** `CrcClientState.Stars` writes "[CRC] {owner} acknowledged pointout" only when the entry really accepted the pointout (`Track.Pointout` is accepted and no error); a sender's other entry on the track echoes what it did (a handoff, say) and a failed one echoes nothing; a recipient's `UN` echoes "STARS: UN".
+
 **An unanswered pointout stays pending, never timed out.** Outside solo mode a pointout to a position nobody works waits for the RPO's `OK` / `UN`, as on real STARS; `SimulationEngine.AfterTrackDispatch` (run on every `TrackEngine.Dispatch` path) announces it once on the terminal when it is filed, because 7110.65 §5-4-7.a.1 says that when the receiver takes no action the controllers revert to verbal procedures: non-response is never approval, so nothing answers it for the absent controller.
 
 Solo mode is the one exception: `TickSoloPointoutApproval` (a sim spine step) acknowledges a pointout to a simulated, unattended, non-student recipient after the effective auto-accept delay, because nobody else is in the room to answer; the student's own position and an attended CRC recipient are left pending.

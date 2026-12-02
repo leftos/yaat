@@ -48,4 +48,10 @@ public sealed class AircraftProcedureDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int? SentPdcAltitudeFt { get; init; }
+
+    // Whether a STAR's runway transition set the destination runway, so ending the STAR clears it. Additive, no schema
+    // bump: written only when true, so older snapshots (and their hashes) are unchanged and restore false, the runway
+    // kept as an approach or pattern assignment's.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DestinationRunwayFromStar { get; init; }
 }

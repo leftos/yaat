@@ -161,16 +161,16 @@ public static class EramMenus
         new(0, 4, EramButtonType.YaatViewsMenu),
         new(1, 4, EramButtonType.YaatLensMenu),
         new(0, 5, EramButtonType.YaatBriteMenu),
+        new(1, 5, EramButtonType.YaatDatablockMenu),
     ];
 
     /// <summary>The YAAT menu's PROFILE: the classic PROFILE tray's picks, two rows column by column.</summary>
     public static IReadOnlyList<EramMenuButton> YaatProfile { get; } =
-        TwoRows(
-            EramButtonType.YaatProfileStars,
-            EramButtonType.YaatProfileEram,
-            EramButtonType.YaatProfileMixed,
-            EramButtonType.YaatProfileEuroScope
-        );
+        TwoRows(EramButtonType.YaatProfileStars, EramButtonType.YaatProfileEram, EramButtonType.YaatProfileMixed);
+
+    /// <summary>The YAAT menu's DATABLOCK: the classic DATABLOCK tray's picks, two rows column by column.</summary>
+    public static IReadOnlyList<EramMenuButton> YaatDatablock { get; } =
+        TwoRows(EramButtonType.YaatDatablockDefault, EramButtonType.YaatDatablockEuroScope);
 
     /// <summary>The YAAT menu's TOOLS: the classic TOOLS tray, two rows column by column.</summary>
     public static IReadOnlyList<EramMenuButton> YaatTools { get; } =
@@ -242,6 +242,7 @@ public static class EramMenus
             EramButtonType.RadarFilterMenu => RadarFilter,
             EramButtonType.YaatMenu => Yaat,
             EramButtonType.YaatProfileMenu => YaatProfile,
+            EramButtonType.YaatDatablockMenu => YaatDatablock,
             EramButtonType.YaatToolsMenu => YaatTools,
             EramButtonType.YaatDisplayMenu => YaatDisplay,
             EramButtonType.YaatDbMenu => YaatDb,

@@ -454,17 +454,21 @@ public class WindowHotkeysTests
     // Raises the chord's KeyDown on the window, where the WindowHotkeys class handler listens.
     private static void PressChord(Window window, string keybind)
     {
-        Assert.True(KeybindHelper.ParseKeybind(keybind, out Key key, out KeyModifiers modifiers), keybind);
-        window.RaiseEvent(
-            new KeyEventArgs
-            {
-                RoutedEvent = InputElement.KeyDownEvent,
-                Source = window,
-                Key = key,
-                KeyModifiers = modifiers,
-            }
-        );
+        window.RaiseEvent(ChordArgs(window, keybind));
         Dispatcher.UIThread.RunJobs();
+    }
+
+    // The chord's KeyDown for the window, for a test that reads back whether the window handled it.
+    private static KeyEventArgs ChordArgs(Window window, string keybind)
+    {
+        Assert.True(KeybindHelper.ParseKeybind(keybind, out Key key, out KeyModifiers modifiers), keybind);
+        return new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Source = window,
+            Key = key,
+            KeyModifiers = modifiers,
+        };
     }
 
     [AvaloniaFact]
@@ -519,6 +523,90 @@ public class WindowHotkeysTests
             vm.IsTerminalPoppedOut = false;
             Dispatcher.UIThread.RunJobs();
             MainWindowHost.CloseAll(main);
+        }
+    }
+
+    // The take-control key is the window hotkeys' now: the owner's terminals are often popped out, and a press typed into a
+    // popped-out terminal's command box must take control exactly as one in the docked box does.
+    [AvaloniaFact]
+    public async Task TakeControlKey_FromThePoppedOutTerminal_TakesControlOfTheSelectedAircraft()
+    {
+        WindowHotkeys.EnsureRegistered();
+        (MainWindow main, MainViewModel vm) = await MainWindowHost.BootDockedScopeAsync();
+
+        try
+        {
+            vm.IsTerminalPoppedOut = true;
+            MainWindowHost.Pump();
+            TerminalWindow terminal = Assert.IsType<TerminalWindow>(main.TerminalWindow);
+            terminal.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            TextBox box = FindCommandInput(terminal)!;
+            Assert.True(box.Focus());
+            Dispatcher.UIThread.RunJobs();
+            vm.SelectedAircraft = ScopeTestFixture.AddAircraft(vm, "UAL1", 11000);
+            vm.StatusText = "";
+
+            terminal.DispatchKey(Key.T, RawInputModifiers.Control);
+
+            Assert.Equal("Cannot take control — not in a multi-user room", vm.StatusText);
+        }
+        finally
+        {
+            vm.IsTerminalPoppedOut = false;
+            Dispatcher.UIThread.RunJobs();
+            MainWindowHost.CloseAll(main);
+        }
+    }
+
+    // The quick-bookmark key belongs to the same window hotkeys: with the timeline up a pop-out window takes it (handled),
+    // where only the main window used to.
+    [AvaloniaFact]
+    public void QuickBookmarkKey_FromAPopOutWindow_IsHandled()
+    {
+        WindowHotkeys.EnsureRegistered();
+        var vm = new MainViewModel(new FakeFilePickerService()) { ShowTimelineBar = true, ActiveScenarioName = "Quick bookmark hotkey" };
+        Assert.True(vm.IsTimelineAvailable);
+        var window = new GroundViewWindow(vm.Preferences, "GroundView", "Ground View") { DataContext = vm };
+        window.ShowAndRunLayout();
+
+        try
+        {
+            KeyEventArgs args = ChordArgs(window, vm.Preferences.QuickBookmarkKey);
+
+            window.RaiseEvent(args);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(args.Handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // Without a timeline there is nothing to bookmark, so the press passes on unhandled rather than being swallowed.
+    [AvaloniaFact]
+    public void QuickBookmarkKey_WithoutATimeline_StaysUnhandled()
+    {
+        WindowHotkeys.EnsureRegistered();
+        var vm = new MainViewModel(new FakeFilePickerService()) { ShowTimelineBar = false };
+        Assert.False(vm.IsTimelineAvailable);
+        var window = new GroundViewWindow(vm.Preferences, "GroundView", "Ground View") { DataContext = vm };
+        window.ShowAndRunLayout();
+
+        try
+        {
+            KeyEventArgs args = ChordArgs(window, vm.Preferences.QuickBookmarkKey);
+
+            window.RaiseEvent(args);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(args.Handled);
+        }
+        finally
+        {
+            window.Close();
         }
     }
 

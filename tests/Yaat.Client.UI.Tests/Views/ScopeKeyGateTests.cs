@@ -86,6 +86,78 @@ public class ScopeKeyGateTests
         }
     }
 
+    // A click on a track in the popped-out Radar focuses its canvas, so Ctrl+T is the pop-out window's to route: the same
+    // take-control the command box's press starts must reach it from there too.
+    [AvaloniaFact]
+    public async Task PoppedOut_CanvasFocus_CtrlTIsTakeControl()
+    {
+        (MainWindow main, MainViewModel vm) = await MainWindowHost.BootDockedScopeAsync();
+        try
+        {
+            vm.IsScopePoppedOut = true;
+            MainWindowHost.Pump();
+            ScopeWindow window = Assert.IsType<ScopeWindow>(main.ScopeWindow);
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            ScopeView view = Assert.Single(window.GetVisualDescendants().OfType<ScopeView>());
+            Assert.True(view.Canvas.Focus());
+            Dispatcher.UIThread.RunJobs();
+            vm.SelectedAircraft = ScopeTestFixture.AddAircraft(vm, "UAL1", 11000);
+            vm.StatusText = "";
+
+            window.DispatchKey(Key.T, RawInputModifiers.Control);
+
+            Assert.Equal("Cannot take control — not in a multi-user room", vm.StatusText);
+        }
+        finally
+        {
+            MainWindowHost.CloseAll(main);
+        }
+    }
+
+    // With no aircraft selected the press has nothing to take control of, so it passes on unhandled and changes nothing.
+    [AvaloniaFact]
+    public async Task PoppedOut_CanvasFocus_CtrlTWithNothingSelected_PassesOn()
+    {
+        (MainWindow main, MainViewModel vm) = await MainWindowHost.BootDockedScopeAsync();
+        try
+        {
+            vm.IsScopePoppedOut = true;
+            MainWindowHost.Pump();
+            ScopeWindow window = Assert.IsType<ScopeWindow>(main.ScopeWindow);
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            ScopeView view = Assert.Single(window.GetVisualDescendants().OfType<ScopeView>());
+            Assert.True(view.Canvas.Focus());
+            Dispatcher.UIThread.RunJobs();
+            vm.StatusText = "";
+
+            KeyEventArgs args = PressOn(view.Canvas, Key.T, KeyModifiers.Control);
+
+            Assert.False(args.Handled);
+            Assert.Equal("", vm.StatusText);
+        }
+        finally
+        {
+            MainWindowHost.CloseAll(main);
+        }
+    }
+
+    // Raises the chord on the element the keyboard would hit, so it travels the window route a real press takes.
+    private static KeyEventArgs PressOn(InputElement target, Key key, KeyModifiers modifiers)
+    {
+        var args = new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Source = target,
+            Key = key,
+            KeyModifiers = modifiers,
+        };
+        target.RaiseEvent(args);
+        Dispatcher.UIThread.RunJobs();
+        return args;
+    }
+
     [AvaloniaFact]
     public async Task Docked_CommandBoxFocus_CtrlMDoesNotArmTheScopeMeasure()
     {

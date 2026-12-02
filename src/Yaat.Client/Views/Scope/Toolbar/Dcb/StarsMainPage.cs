@@ -8,7 +8,11 @@ namespace Yaat.Client.Views.Scope.Toolbar.Dcb;
 /// <param name="Shape">The tile's shape, as CRC's DcbButtonKeyExtensions.Shape gives it.</param>
 /// <param name="Kind">The tile's interaction; <see cref="DcbTileKind.Disabled"/> where YAAT has no feature for it yet.</param>
 /// <param name="Button">The Scope toolbar button whose action the tile runs, or null.</param>
-/// <param name="MapSlot">The map slot of a map tile, from 0, the place in the Scope's map toggles it shows; -1 for any other tile.</param>
+/// <param name="MapSlot">
+/// The map slot of a map tile, from 0, its place among its page's map tiles: the Main page's slot i shows the Scope's
+/// map-group slot i, the MAPS submenu's slot j map-group slot 6 + j (<see cref="StarsSubmenus.MapGroupOffsetOf"/>); -1 for
+/// any other tile.
+/// </param>
 public sealed record StarsDcbEntry(string Label, DcbTileShape Shape, DcbTileKind Kind, ScopeButtonId? Button, int MapSlot)
 {
     /// <summary>
@@ -26,11 +30,12 @@ public sealed record StarsDcbEntry(string Label, DcbTileShape Shape, DcbTileKind
 
 /// <summary>
 /// The STARS DCB Main page in CRC's order (DcbMenuExtensions' Main menu), with CRC's labels (DisplayElementDcb.CreateButtons):
-/// RANGE, PLACE CNTR, OFF CNTR, RR, PLACE RR, RR CNTR, MAPS, the six map slots, WX1 to WX6, BRITE, LDR DIR, LDR, CHAR SIZE,
-/// MODE, PREF, SITE, SSA FILTER, GI TEXT FILTER and SHIFT, then YAAT's own HIDE DCB and YAAT tiles. A button with no YAAT
-/// feature yet is disabled in place; MAPS, BRITE, CHAR SIZE and PREF open their submenus, SHIFT shows the Aux page, HIDE DCB
-/// hides the bar and YAAT shows the YAAT page (<see cref="StarsSubmenus"/>), the bar drawing HIDE DCB and YAAT together at
-/// its right edge when it is wide enough.
+/// RANGE, PLACE CNTR, OFF CNTR, RR, PLACE RR, RR CNTR, MAPS, YAAT's own MAP LIST, the six map slots, WX1 to WX6, BRITE,
+/// LDR DIR, LDR, CHAR SIZE, MODE, PREF, SITE, SSA FILTER, GI TEXT FILTER and SHIFT, then YAAT's own HIDE DCB and YAAT tiles.
+/// A button with no YAAT feature yet is disabled in place; MAPS, BRITE, CHAR SIZE and PREF open their submenus, SHIFT shows
+/// the Aux page, HIDE DCB hides the bar, MAP LIST opens the video-map search popup (disabled while the Scope has no maps)
+/// and YAAT shows the YAAT page (<see cref="StarsSubmenus"/>), the bar drawing HIDE DCB and YAAT together at its right edge
+/// when it is wide enough.
 /// </summary>
 public static class StarsMainPage
 {
@@ -52,6 +57,7 @@ public static class StarsMainPage
         new("PLACE\nRR", DcbTileShape.Half, DcbTileKind.Toggle, ScopeButtonId.RrPlace, NoMap),
         new("RR\nCNTR", DcbTileShape.Half, DcbTileKind.Normal, ScopeButtonId.RrCenter, NoMap),
         Opener("MAPS", StarsDcbPage.Maps),
+        new("MAP\nLIST", DcbTileShape.Full, DcbTileKind.Normal, ScopeButtonId.MapSearch, NoMap),
         .. Enumerable.Range(0, MapSlots).Select(slot => new StarsDcbEntry("", DcbTileShape.Half, DcbTileKind.Toggle, null, slot)),
         .. Enumerable.Range(1, WeatherLevels).Select(level => Disabled($"WX{level}\n", DcbTileShape.Weather)),
         Opener("BRITE", StarsDcbPage.Brite),

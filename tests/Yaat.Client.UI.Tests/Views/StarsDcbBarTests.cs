@@ -30,10 +30,17 @@ public class StarsDcbBarTests
     private const double DegPerNm = 1.0 / 60.0;
 
     /// <summary>A STARS-profile Scope host in a window, over a map source centred on the Bay Area with maps of <paramref name="starsIds"/>.</summary>
-    private static async Task<(MainViewModel Main, ScopeViewModel Scope, ScopeHost Host, Window Window)> ShowStarsHostAsync(params int[] starsIds)
+    private static Task<(MainViewModel Main, ScopeViewModel Scope, ScopeHost Host, Window Window)> ShowStarsHostAsync(params int[] starsIds) =>
+        ShowStarsHostAsync([.. starsIds.Select(id => (int?)id)], starsIds);
+
+    /// <summary>A STARS-profile Scope host as above, with the facility map group <paramref name="group"/> (none when null).</summary>
+    private static async Task<(MainViewModel Main, ScopeViewModel Scope, ScopeHost Host, Window Window)> ShowStarsHostAsync(
+        List<int?>? group,
+        params int[] starsIds
+    )
     {
         MainViewModel main = await ScopeTestFixture.MainAsync();
-        LoadMaps(main, starsIds);
+        LoadMaps(main, group, starsIds);
         var scope = new ScopeViewModel(main, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot);
         main.OpenScope = scope;
         var host = new ScopeHost { DataContext = scope };
@@ -50,15 +57,22 @@ public class StarsDcbBarTests
         return (main, scope, host, window);
     }
 
-    /// <summary>Loads a map source centred on the Bay Area with maps of <paramref name="starsIds"/>.</summary>
-    private static void LoadMaps(MainViewModel main, params int[] starsIds) =>
+    /// <summary>
+    /// Loads a map source centred on the Bay Area with maps of <paramref name="starsIds"/>, its map group those maps in that order.
+    /// </summary>
+    private static void LoadMaps(MainViewModel main, params int[] starsIds) => LoadMaps(main, [.. starsIds.Select(id => (int?)id)], starsIds);
+
+    /// <summary>
+    /// Loads a map source centred on the Bay Area with maps of <paramref name="starsIds"/> and the map group <paramref name="group"/>.
+    /// </summary>
+    private static void LoadMaps(MainViewModel main, List<int?>? group, params int[] starsIds) =>
         main.ScopeMaps.ApplyVideoMapsDtoForTesting(
             new FacilityVideoMapsDto(
                 "ZOA",
                 "NCT",
                 [new StarsAreaDto("A", "Area A", HomeLat, HomeLon, 60, [])],
                 [.. starsIds.Select(id => new VideoMapInfoDto($"m{id}", $"Map {id}", $"MAP{id}", [], "A", id, false, false))],
-                []
+                (group is null) ? [] : [new MapGroupDto(group, [])]
             ),
             null,
             null
@@ -378,6 +392,118 @@ public class StarsDcbBarTests
 
             Assert.False(scope.MapToggles[0].IsOn);
             Assert.False(MapTile(host, 0).IsPushed);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    // OAK_TWR's STARS map group, with an empty slot and 9999, a map the catalogue lacks; and the catalogue, which holds 2 and 10 too.
+    private static readonly List<int?> OakGroup = [590, 3, null, 592, 593, 595, 596, 9999];
+    private static readonly int[] OakMaps = [2, 3, 10, 590, 592, 593, 595, 596];
+
+    // The Main page's map slots that hold a map of OakGroup: all but slot 2.
+    private static readonly int[] OakFilledSlots = [0, 1, 3, 4, 5];
+
+    /// <summary>Opens the MAPS submenu from the Main page and returns its map tiles, slot 0 first.</summary>
+    private static DcbTile[] OpenMapsPage(Window window, ScopeHost host)
+    {
+        Press(window, Bar(host).Tiles[IndexOf(e => e.Opens == StarsDcbPage.Maps)]);
+        StarsDcbBar bar = Bar(host);
+        Assert.Equal(StarsDcbPage.Maps, bar.Page);
+        return [.. bar.Entries.Select((e, i) => (e, i)).Where(p => p.e.MapSlot >= 0).OrderBy(p => p.e.MapSlot).Select(p => bar.Tiles[p.i])];
+    }
+
+    [AvaloniaFact]
+    public async Task MainPage_MapTiles_ShowGroupSlotsZeroToFive_InCrcsColumns()
+    {
+        (_, ScopeViewModel scope, ScopeHost host, Window window) = await ShowStarsHostAsync(OakGroup, OakMaps);
+        try
+        {
+            Assert.Equal(
+                ["590\nMAP590", "3\nMAP3", "", "592\nMAP592", "593\nMAP593", "595\nMAP595"],
+                Enumerable.Range(0, StarsMainPage.MapSlots).Select(slot => MapTile(host, slot).Label)
+            );
+            Assert.Equal(DcbTileKind.Disabled, MapTile(host, 2).Kind);
+            Assert.All(OakFilledSlots, slot => Assert.Equal(DcbTileKind.Toggle, MapTile(host, slot).Kind));
+
+            // CRC's flow stacks group slots 0 and 1 in one column, 2 and 3 in the next, 4 and 5 in the third.
+            for (int column = 0; column < 3; column++)
+            {
+                (Point top, Point bottom) = (Centre(window, MapTile(host, 2 * column)), Centre(window, MapTile(host, (2 * column) + 1)));
+                Assert.Equal(top.X, bottom.X);
+                Assert.True(top.Y < bottom.Y);
+            }
+
+            Assert.True(Centre(window, MapTile(host, 0)).X < Centre(window, MapTile(host, 2)).X);
+            Assert.True(Centre(window, MapTile(host, 2)).X < Centre(window, MapTile(host, 4)).X);
+
+            Press(window, MapTile(host, 3));
+
+            Assert.Equal([592], scope.MapToggles.Where(t => t.IsOn).Select(t => t.StarsId));
+            Assert.True(MapTile(host, 3).IsPushed);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task WithNoMapGroup_TheMainPagesMapTiles_AreBlankAndDisabled()
+    {
+        (_, _, ScopeHost host, Window window) = await ShowStarsHostAsync(null, 2, 10);
+        try
+        {
+            for (int slot = 0; slot < StarsMainPage.MapSlots; slot++)
+            {
+                DcbTile tile = MapTile(host, slot);
+                Assert.Equal((DcbTileKind.Disabled, ""), (tile.Kind, tile.Label));
+            }
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task MapsPage_TileZero_IsGroupSlotSix_AndTogglesItsMap()
+    {
+        (_, ScopeViewModel scope, ScopeHost host, Window window) = await ShowStarsHostAsync(OakGroup, OakMaps);
+        try
+        {
+            DcbTile[] slots = OpenMapsPage(window, host);
+
+            Assert.Equal(StarsSubmenus.MapSlots, slots.Length);
+            Assert.Equal(("596\nMAP596", DcbTileKind.Toggle), (slots[0].Label, slots[0].Kind));
+            Assert.All(slots.Skip(1), t => Assert.Equal((DcbTileKind.Disabled, ""), (t.Kind, t.Label)));
+
+            Press(window, slots[0]);
+
+            Assert.Equal([596], scope.MapToggles.Where(t => t.IsOn).Select(t => t.StarsId));
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task MapsPage_WithAGroupOfFour_IsAllBlank()
+    {
+        (_, _, ScopeHost host, Window window) = await ShowStarsHostAsync([590, 3, 592, 593], OakMaps);
+        try
+        {
+            DcbTile[] slots = OpenMapsPage(window, host);
+
+            Assert.Equal(StarsSubmenus.MapSlots, slots.Length);
+            Assert.All(slots, t => Assert.Equal((DcbTileKind.Disabled, ""), (t.Kind, t.Label)));
         }
         finally
         {

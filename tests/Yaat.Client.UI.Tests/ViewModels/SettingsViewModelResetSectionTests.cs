@@ -121,9 +121,10 @@ public class SettingsViewModelResetSectionTests
                 vm.TpaConeHalfAngleDegrees = 6.0;
                 vm.SelectedColor = "#123456";
                 vm.AssignmentTintEnabled = true;
+                vm.OtherRpoTintEnabled = true;
             },
-            vm => (vm.TpaConeHalfAngleDegrees, vm.SelectedColor, vm.AssignmentTintEnabled),
-            p => (p.TpaConeHalfAngleDegrees, p.SelectedColor, p.AssignmentTintEnabled)
+            vm => (vm.TpaConeHalfAngleDegrees, vm.SelectedColor, vm.AssignmentTintEnabled, vm.OtherRpoTintEnabled),
+            p => (p.TpaConeHalfAngleDegrees, p.SelectedColor, p.AssignmentTintEnabled, p.OtherRpoTintEnabled)
         );
 
     [AvaloniaFact(Timeout = 60_000)]

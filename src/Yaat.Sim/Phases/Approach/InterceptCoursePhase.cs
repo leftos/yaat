@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation.Snapshots;
 
@@ -48,7 +49,8 @@ namespace Yaat.Sim.Phases.Approach;
 /// not this join, so a steeper cut is flown rather than refused. It is kept distinct from
 /// <see cref="ForcedIntercept"/> so the glideslope-established gate stays scoped to PTACF.
 ///
-/// Times out after <see cref="MaxElapsedSeconds"/> if the aircraft never reaches the centerline
+/// Times out after <see cref="TimeoutSeconds"/> (<see cref="DefaultTimeoutSeconds"/> unless the install site predicts longer)
+/// if the aircraft never reaches the centerline
 /// (e.g., flying parallel). The approach is cleared the same way, but the pilot reports being
 /// unable to intercept and asks for vectors — it never reached the course, so it cannot report
 /// having passed through it.
@@ -60,7 +62,9 @@ public sealed class InterceptCoursePhase : Phase
     private const double AlreadyOnCourseThresholdNm = 0.15;
     private const double SpeedAnticipationThresholdNm = 2.0;
     internal const double InterceptSpeedFasMultiplier = 1.3;
-    private const double MaxElapsedSeconds = 180.0;
+
+    /// <summary>How long an intercept is flown before the pilot gives up, unless the install site sets a longer one.</summary>
+    public const double DefaultTimeoutSeconds = 180.0;
 
     /// <summary>
     /// How far the published final approach course may sit from the runway number before the runway
@@ -111,6 +115,17 @@ public sealed class InterceptCoursePhase : Phase
     /// </summary>
     public bool RelaxedJoin { get; init; }
 
+    /// <summary>
+    /// Seconds after which the pilot, never having reached the centerline, asks for vectors. A visual join sets its predicted
+    /// time to the centerline plus a margin; every other intercept keeps <see cref="DefaultTimeoutSeconds"/>.
+    /// </summary>
+    public double TimeoutSeconds { get; init; } = DefaultTimeoutSeconds;
+
+    /// <summary>
+    /// A visual approach's join onto the runway's final: on a timeout the pilot asks to join the final, not the localizer.
+    /// </summary>
+    public bool VisualJoin { get; init; }
+
     public override string Name => "InterceptCourse";
 
     /// <inheritdoc/>
@@ -131,6 +146,8 @@ public sealed class InterceptCoursePhase : Phase
                 AssignedInterceptHeading = AssignedInterceptHeading,
                 ForcedIntercept = ForcedIntercept,
                 RelaxedJoin = RelaxedJoin,
+                TimeoutSeconds = TimeoutSeconds,
+                VisualJoin = VisualJoin,
             }
         );
 
@@ -227,7 +244,7 @@ public sealed class InterceptCoursePhase : Phase
         ApplyPreFinalSpacing(ctx, crossTrack);
 
         // Already on the centerline with heading roughly aligned — complete immediately.
-        if ((crossTrack < AlreadyOnCourseThresholdNm) && (ComputeEffectiveHeadingDiff(ctx) <= maxAlignmentDeg))
+        if ((crossTrack < AlreadyOnCourseThresholdNm) && (ComputeEffectiveHeadingDiff(ctx, ctx.Aircraft.TrueHeading) <= maxAlignmentDeg))
         {
             return Capture(ctx, aircraftHeading, crossTrack, "already on course");
         }
@@ -276,7 +293,7 @@ public sealed class InterceptCoursePhase : Phase
             bool signFlipped = ((prev > 0) && (signedCrossTrack <= 0)) || ((prev < 0) && (signedCrossTrack >= 0));
             if (signFlipped)
             {
-                double effectiveDiff = ComputeEffectiveHeadingDiff(ctx);
+                double effectiveDiff = ComputeEffectiveHeadingDiff(ctx, ctx.Aircraft.TrueHeading);
                 if (effectiveDiff <= maxAlignmentDeg)
                 {
                     return Capture(ctx, aircraftHeading, crossTrack, "centerline crossing");
@@ -308,7 +325,7 @@ public sealed class InterceptCoursePhase : Phase
         _previousSignedCrossTrack = signedCrossTrack;
 
         // Safety timeout
-        if (ElapsedSeconds >= MaxElapsedSeconds)
+        if (ElapsedSeconds >= TimeoutSeconds)
         {
             if (Log.IsEnabled(LogLevel.Information))
             {
@@ -362,21 +379,22 @@ public sealed class InterceptCoursePhase : Phase
     }
 
     /// <summary>
-    /// Computes the effective heading diff for capture/bust-through decisions at crossing.
-    /// Takes the minimum of: true heading vs the final approach course, magnetic heading vs the
-    /// runway number, and the controller's assigned magnetic heading vs the runway number. The two
-    /// runway-number terms apply only on an aligned straight-in (see
+    /// Computes the effective heading diff for capture/bust-through decisions at crossing, for
+    /// <paramref name="trueHeading"/>. Takes the minimum of: that heading vs the final approach course,
+    /// that heading in magnetic vs the runway number, and the controller's assigned magnetic heading vs
+    /// the runway number. The two runway-number terms apply only on an aligned straight-in (see
     /// <see cref="AlignedRunwayNumberHeading"/>); on an offset final the course is the only measure.
+    /// The approach grade judges the capture's angle by the same rule (see <see cref="Capture"/>).
     /// </summary>
-    private double ComputeEffectiveHeadingDiff(PhaseContext ctx)
+    private double ComputeEffectiveHeadingDiff(PhaseContext ctx, TrueHeading trueHeading)
     {
-        double effectiveDiff = ctx.Aircraft.TrueHeading.AbsAngleTo(FinalApproachCourse);
+        double effectiveDiff = trueHeading.AbsAngleTo(FinalApproachCourse);
         if (AlignedRunwayNumberHeading(ctx) is not { } rwyMag)
         {
             return effectiveDiff;
         }
 
-        effectiveDiff = Math.Min(effectiveDiff, ctx.Aircraft.MagneticHeading.AbsAngleTo(rwyMag));
+        effectiveDiff = Math.Min(effectiveDiff, trueHeading.ToMagnetic(ctx.Aircraft.Declination).AbsAngleTo(rwyMag));
 
         // Also check controller's intended intercept angle: assigned magnetic heading
         // vs runway-number heading (both magnetic). Accounts for magnetic variation.
@@ -402,11 +420,21 @@ public sealed class InterceptCoursePhase : Phase
             double captureDistNm = GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(ThresholdLat, ThresholdLon));
             clearance.InterceptCaptureDistanceNm = captureDistNm;
             clearance.InterceptCaptureAngleDeg = aircraftHeading.AbsAngleTo(FinalApproachCourse);
+            // The grade judges the angle by the capture's own rule, and a JFAC/JLOC join captured with no approach clearance in
+            // force (a CAPP clears LateralInterceptOnly) not at all.
+            bool joinWithoutClearance = RelaxedJoin && clearance.LateralInterceptOnly;
+            clearance.InterceptCaptureJudgedAngleDeg = ComputeEffectiveHeadingDiff(ctx, aircraftHeading);
+            clearance.InterceptCapturedOnJoin = joinWithoutClearance;
             // Only a PTACF forced intercept bypasses the glideslope-established gate. A relaxed
             // JFAC/JLOC join captures at any angle too, but must hold altitude until established.
             clearance.ForcedInterceptCapture = ForcedIntercept;
+            RecordInterceptAltitude(ctx, clearance, captureDistNm);
 
-            CheckInterceptLegality(ctx, clearance, captureDistNm);
+            // A JFAC/JLOC join with no approach clearance in force has no legal limits to warn about.
+            if (!joinWithoutClearance)
+            {
+                CheckInterceptLegality(ctx, clearance, captureDistNm);
+            }
         }
 
         double headingDiff = aircraftHeading.AbsAngleTo(FinalApproachCourse);
@@ -440,6 +468,51 @@ public sealed class InterceptCoursePhase : Phase
         }
         return true;
     }
+
+    /// <summary>
+    /// Records the altitude at the capture against the category's glideslope <paramref name="captureDistNm"/> from the threshold,
+    /// and the chart's minimum glideslope intercept altitude, for the approach grade (7110.65 5-9-1: not above the glideslope,
+    /// not below the minimum glideslope intercept altitude). Recorded on every capture; the grade decides what it judges.
+    /// </summary>
+    private static void RecordInterceptAltitude(PhaseContext ctx, ApproachClearance clearance, double captureDistNm)
+    {
+        if (ctx.Runway is not { } runway)
+        {
+            clearance.InterceptCaptureAltitudeFt = null;
+            clearance.InterceptCaptureGsDeviationFt = null;
+            clearance.InterceptCaptureMinGsInterceptFt = null;
+            return;
+        }
+
+        double gsAltitude = GlideSlopeGeometry.AltitudeAtDistance(captureDistNm, runway.ElevationFt, ctx.Category);
+        clearance.InterceptCaptureAltitudeFt = ctx.Aircraft.Altitude;
+        clearance.InterceptCaptureGsDeviationFt = ctx.Aircraft.Altitude - gsAltitude;
+        // A snapshot restored between the clearance and the capture leaves the clearance without its procedure: read it again.
+        CifpApproachProcedure? procedure =
+            clearance.Procedure ?? NavigationDatabase.Instance.GetApproach(clearance.AirportCode, clearance.ApproachId);
+        clearance.InterceptCaptureMinGsInterceptFt = MinGlideSlopeInterceptAltitudeFt(procedure);
+        if (
+            Tower.FinalApproachPhase.HasGlideslope(clearance.ApproachId)
+            && (clearance.InterceptCaptureMinGsInterceptFt is null)
+            && Log.IsEnabled(LogLevel.Debug)
+        )
+        {
+            Log.LogDebug(
+                "[InterceptCourse] {Callsign}: no glideslope intercept altitude for {Approach}; the intercept's below side is not graded",
+                ctx.Aircraft.Callsign,
+                clearance.ApproachId
+            );
+        }
+    }
+
+    /// <summary>
+    /// The chart's minimum glideslope intercept altitude: the second altitude (ARINC 424 codes I and J carry the glideslope
+    /// intercept altitude there) of the first common leg whose restriction is a glideslope intercept; null with none.
+    /// </summary>
+    private static double? MinGlideSlopeInterceptAltitudeFt(CifpApproachProcedure? procedure) =>
+        procedure
+            ?.CommonLegs.FirstOrDefault(l => l.Altitude is { Type: CifpAltitudeRestrictionType.GlideSlopeIntercept, Altitude2Ft: not null })
+            ?.Altitude?.Altitude2Ft;
 
     private static void CheckInterceptLegality(PhaseContext ctx, ApproachClearance clearance, double captureDistNm)
     {
@@ -538,10 +611,20 @@ public sealed class InterceptCoursePhase : Phase
     private void HandleInterceptTimeout(PhaseContext ctx)
     {
         string label = ApproachId ?? "approach";
-        PilotSpeechText text = Pilot.PilotResponder.BuildUnableToInterceptRequestVectors(ctx.Aircraft) with
+        PilotSpeechText text;
+        if (VisualJoin && (ctx.Aircraft.Phases?.AssignedRunway?.Designator is { } runway))
         {
-            RpoTerminal = $"unable to intercept the localizer, request vectors — {label}.",
-        };
+            PilotSpeechText join = Pilot.PilotResponder.BuildUnableToJoinFinalRequestVectors(ctx.Aircraft, runway);
+            text = join with { RpoTerminal = $"{join.Terminal.TrimEnd('.')} — {label}." };
+        }
+        else
+        {
+            text = Pilot.PilotResponder.BuildUnableToInterceptRequestVectors(ctx.Aircraft) with
+            {
+                RpoTerminal = $"unable to intercept the localizer, request vectors — {label}.",
+            };
+        }
+
         RefuseIntercept(ctx, text);
     }
 
@@ -600,6 +683,8 @@ public sealed class InterceptCoursePhase : Phase
             ApproachSpeedSet = _approachSpeedSet,
             ForcedIntercept = ForcedIntercept,
             RelaxedJoin = RelaxedJoin,
+            TimeoutSeconds = TimeoutSeconds == DefaultTimeoutSeconds ? null : TimeoutSeconds,
+            VisualJoin = VisualJoin ? true : null,
         };
 
     public static InterceptCoursePhase FromSnapshot(InterceptCoursePhaseDto dto)
@@ -613,6 +698,8 @@ public sealed class InterceptCoursePhase : Phase
             AssignedInterceptHeading = dto.AssignedInterceptHeadingDeg is { } hdg ? new MagneticHeading(hdg) : null,
             ForcedIntercept = dto.ForcedIntercept,
             RelaxedJoin = dto.RelaxedJoin,
+            TimeoutSeconds = dto.TimeoutSeconds ?? DefaultTimeoutSeconds,
+            VisualJoin = dto.VisualJoin ?? false,
             Status = (PhaseStatus)dto.Status,
             ElapsedSeconds = dto.ElapsedSeconds,
             _previousSignedCrossTrack = dto.PreviousSignedCrossTrack,

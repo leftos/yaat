@@ -128,7 +128,8 @@ public class ScopeMixedTemplateTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            UnownedTemplateId: unownedTemplateId
+            UnownedTemplateId: unownedTemplateId,
+            SymbolTemplateId: templateId
         );
         return ScopeFrame.Build(input);
     }

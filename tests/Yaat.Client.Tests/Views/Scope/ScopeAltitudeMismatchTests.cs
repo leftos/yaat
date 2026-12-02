@@ -289,7 +289,8 @@ public class ScopeAltitudeMismatchTests
             VectorOwnership: ScopeVectorOwnership.Own,
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
-            IntentPaths: new ScopeIntentPathCache()
+            IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: ScopeTemplates.EramId
         );
         return ScopeFrame.Build(input);
     }
@@ -305,7 +306,7 @@ public class ScopeAltitudeMismatchTests
             new Dictionary<string, string>(),
             ScopeBrightness.Default,
             FontSize,
-            new ScopePalette(null, null, SKColors.White),
+            new ScopePalette(null, null, SKColors.White, null),
             [],
             null,
             new Dictionary<int, SKRect>(),

@@ -1,5 +1,9 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Scope.Toolbar;
 using Yaat.Client.Views.Scope.Toolbar.Dcb;
@@ -15,7 +19,9 @@ namespace Yaat.Client.Views.Scope;
 /// Toolbar under the ERAM profile and the classic <see cref="Toolbar.ScopeToolbar"/> under Mixed; the bar's row is as tall
 /// as the bar shown. While <see cref="ScopeViewModel.IsBarHidden"/> the bar row collapses, the bar stays in its slot unseen,
 /// and the show slot holds the bar kind's SHOW tile at the scope's top-left, which runs
-/// <see cref="ScopeToolbarButtons.BarShowCommand"/>.
+/// <see cref="ScopeToolbarButtons.BarShowCommand"/>. The bar, its menus and its SHOW tile are drawn at the bar kind's
+/// scale preference (<see cref="UserPreferences.BarScales"/>), the row as tall as the scaled bar, and a scale change
+/// applies to the shown bar at once.
 /// </summary>
 public partial class ScopeHost : UserControl
 {
@@ -32,11 +38,14 @@ public partial class ScopeHost : UserControl
 
     private ScopeViewModel? _viewModel;
     private (ScopeBarKind Kind, bool Hidden)? _builtFor;
+    private UserPreferences? _watchedPrefs;
 
     public ScopeHost()
     {
         InitializeComponent();
         HostGrid.RowDefinitions[0].Height = new GridLength(ClassicBarHeight);
+        MapSearchPopup.Opened += (_, _) => MapFlyout.FocusSearch();
+        MapSearchPopup.Closed += (_, _) => _viewModel?.IsMapSearchOpen = false;
     }
 
     /// <summary>The Scope's view: its canvas and its key handling.</summary>
@@ -53,12 +62,46 @@ public partial class ScopeHost : UserControl
     {
         base.OnDataContextChanged(e);
         _viewModel?.PropertyChanged -= OnViewModelPropertyChanged;
+        // The map search popup belongs to the view model shown: the one left closes it, so it cannot reopen by itself later.
+        _viewModel?.IsMapSearchOpen = false;
         _viewModel = DataContext as ScopeViewModel;
         _viewModel?.PropertyChanged += OnViewModelPropertyChanged;
+        // A DataContext set before the host is in a window subscribes on attach instead; one changed while it is in a window
+        // resubscribes there at once.
+        WatchPreferences((VisualRoot is not null) ? _viewModel?.Preferences : null);
         if (_viewModel is { } viewModel)
         {
             ShowBar(viewModel.BarKind, viewModel.IsBarHidden);
         }
+
+        SyncMapSearch();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        WatchPreferences(_viewModel?.Preferences);
+        ApplyBarScale();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        WatchPreferences(null);
+    }
+
+    // Follows the bar scale preferences of the Scope shown, only while the host is in a window: attach subscribes, detach
+    // unsubscribes, and a DataContext change while attached moves the subscription to the new Scope.
+    private void WatchPreferences(UserPreferences? prefs)
+    {
+        if (ReferenceEquals(prefs, _watchedPrefs))
+        {
+            return;
+        }
+
+        _watchedPrefs?.BarScalesChanged -= ApplyBarScale;
+        _watchedPrefs = prefs;
+        prefs?.BarScalesChanged += ApplyBarScale;
     }
 
     /// <summary>Shows the bar, or its SHOW tile, for the view model's bar kind when the kind or the hidden flag changed.</summary>
@@ -68,7 +111,36 @@ public partial class ScopeHost : UserControl
         {
             ShowBar(viewModel.BarKind, viewModel.IsBarHidden);
         }
+        else if (e.PropertyName == nameof(ScopeViewModel.IsMapSearchOpen))
+        {
+            SyncMapSearch();
+        }
     }
+
+    /// <summary>
+    /// Opens or closes the map search popup as the view model has it, opening it under the STARS DCB's MAP LIST tile, the
+    /// classic bar's MAPS button, or else the bar's left edge.
+    /// </summary>
+    private void SyncMapSearch()
+    {
+        bool open = _viewModel?.IsMapSearchOpen ?? false;
+        if (open && !MapSearchPopup.IsOpen)
+        {
+            MapSearchPopup.PlacementTarget = MapSearchAnchor();
+        }
+
+        MapSearchPopup.IsOpen = open;
+    }
+
+    /// <summary>The control the map search popup opens under: MAP LIST on the STARS DCB, MAPS on the classic bar, else the bar.</summary>
+    private Control MapSearchAnchor() =>
+        BarSlot.Content switch
+        {
+            StarsDcbBar { MapListTile: { } tile } => tile,
+            ScopeToolbar toolbar => toolbar.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Tag is ScopeButtonId.Maps)
+                ?? (Control)BarScale,
+            _ => BarScale,
+        };
 
     /// <summary>
     /// Shows the bar for <paramref name="kind"/> in the slot, its row as tall as the bar so the bar never covers the scope's
@@ -90,8 +162,43 @@ public partial class ScopeHost : UserControl
         BarSlot.IsVisible = !hidden;
         ShowSlot.Content = hidden ? BuildShowTile(kind) : null;
         ShowSlot.IsVisible = hidden;
-        HostGrid.RowDefinitions[0].Height = new GridLength(hidden ? 0 : BarHeightOf(kind));
         _builtFor = (kind, hidden);
+        ApplyBarScale();
+    }
+
+    /// <summary>
+    /// Draws the shown bar and its SHOW tile at the bar kind's scale and sizes the bar's row to the scaled bar (0 while the
+    /// bar is hidden).
+    /// </summary>
+    private void ApplyBarScale()
+    {
+        if (_builtFor is not { } built)
+        {
+            return;
+        }
+
+        double scale = ScaleOf(built.Kind);
+        BarScale.LayoutTransform = new ScaleTransform(scale, scale);
+        ShowScale.LayoutTransform = new ScaleTransform(scale, scale);
+        HostGrid.RowDefinitions[0].Height = new GridLength(built.Hidden ? 0 : BarHeightOf(built.Kind) * scale);
+    }
+
+    /// <summary>The scale preference of the bar of <paramref name="kind"/>, as a factor; 1 without a Scope.</summary>
+    private double ScaleOf(ScopeBarKind kind)
+    {
+        if (_viewModel is not { } viewModel)
+        {
+            return 1;
+        }
+
+        UserPreferences prefs = viewModel.Preferences;
+        int percent = kind switch
+        {
+            ScopeBarKind.Stars => prefs.StarsDcbScalePercent,
+            ScopeBarKind.Eram => prefs.EramToolbarScalePercent,
+            _ => prefs.ScopeBarScalePercent,
+        };
+        return percent / 100.0;
     }
 
     /// <summary>The height of the row the bar of <paramref name="kind"/> takes.</summary>

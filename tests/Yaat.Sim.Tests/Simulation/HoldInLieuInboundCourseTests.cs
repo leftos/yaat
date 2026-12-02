@@ -41,7 +41,7 @@ public class HoldInLieuInboundCourseTests(ITestOutputHelper output)
             IndicatedAirspeed = 110,
             Declination = 15.0,
             FlightPlan = new AircraftFlightPlan { Destination = "KACV", Route = "" },
-            Procedure = new AircraftProcedure { DestinationRunway = null },
+            Procedure = new AircraftProcedure(),
         };
         aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = "SEGVE", Position = new LatLon(segve.Value.Lat, segve.Value.Lon) });
 
@@ -58,7 +58,7 @@ public class HoldInLieuInboundCourseTests(ITestOutputHelper output)
             CrossFixAltitude: null,
             CrossFixAltType: null
         );
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
         Assert.True(result.Success, result.Message);
         Assert.NotNull(aircraft.Phases);
 

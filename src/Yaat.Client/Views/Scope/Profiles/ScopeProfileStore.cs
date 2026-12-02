@@ -23,6 +23,9 @@ public sealed class ScopeProfileStore(string rootDir, ILogger log)
 
     private static readonly ConcurrentDictionary<ScopeProfileKind, string> ShippedJson = new();
 
+    // The file of the retired EuroScope profile, which is now the EuroScope datablock setting; a copy left in the root is ignored.
+    private const string RetiredEuroScopeFileName = "euroscope.json";
+
     private bool _shippedWritten;
 
     /// <summary>The production root: <c>%LOCALAPPDATA%/yaat/scope/profiles</c>.</summary>
@@ -62,7 +65,10 @@ public sealed class ScopeProfileStore(string rootDir, ILogger log)
 
     private string PathOf(ScopeProfileKind kind) => Path.Combine(rootDir, $"{ScopeProfilePicker.NameOf(kind)}.json");
 
-    /// <summary>Writes each shipped profile whose file is absent, once per store; a folder that refuses the write is reported.</summary>
+    /// <summary>
+    /// Writes each shipped profile whose file is absent, once per store; a folder that refuses the write is reported, and so
+    /// is a retired EuroScope profile file left in the root, which is never read.
+    /// </summary>
     private void WriteAbsentShippedFiles()
     {
         if (_shippedWritten)
@@ -77,6 +83,12 @@ public sealed class ScopeProfileStore(string rootDir, ILogger log)
             {
                 WriteShipped(kind);
             }
+        }
+
+        string retired = Path.Combine(rootDir, RetiredEuroScopeFileName);
+        if (File.Exists(retired))
+        {
+            log.LogWarning("Ignoring scope profile {Path}: the EuroScope profile is now the Radar's EUROSCOPE datablock setting", retired);
         }
     }
 

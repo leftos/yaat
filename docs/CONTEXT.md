@@ -72,7 +72,9 @@ Measured in sim-seconds.
 A second connection to the CRC hub (such as vEDST) that attaches to a session another client (CRC) started, via `JoinSession`. It sees that session's position, room and active state but holds no position of its own, so it never counts toward attendance.
 
 **Resource pin**:
-The airport layouts and ARTCC configs a room's scenario load used, held on the room so a restart, rewind, export or session restore rebuilds the simulation from the same data rather than the live vNAS caches. It is replaced only by the next scenario or recording load, and cleared by an unload. A recording archive load or a session restore seeds it from the archive's bundled layouts and missing-map airports, and reads only the airports the archive lacks from the live caches. Once seeded it is sealed: an airport first named mid-session has no layout in it (runways only), is never fetched and never joins the pin.
+The airport layouts and ARTCC configs a room's scenario load used, held on the room so a restart, rewind, export or session restore rebuilds the simulation from the same data rather than the live vNAS caches. It is replaced only by the next scenario or recording load, and cleared by an unload.
+
+A recording archive load or a session restore seeds it from the archive's bundled layouts and missing-map airports, and reads only the airports the archive lacks from the live caches. Once seeded it is sealed: an airport first named mid-session has no layout in it (runways only), is never fetched and never joins the pin.
 _Avoid_: snapshot (that is the simulation state, not its reference data)
 
 **Bundled layout**:
@@ -207,11 +209,15 @@ The STAR or route fix a `CAPP` given while the aircraft is still on the STAR joi
 _Avoid_: join fix
 
 **Filed cruise altitude (pilot's copy)**:
-The altitude the pilot filed when the aircraft was created (`AircraftState.FiledCruiseAltitudeFt`): what a departure with no assigned altitude and no SID altitude climbs to. Taken at spawn (a live-traffic assume keeps the shadow's and never takes one, so a shadow whose feed filed none stays unset), and, while unset, by the first filing that carries an altitude (any amendment with a route, departure, destination or type, which every editor save is). Pilot-side: once taken, a later STARS `++ddd`, `CRUISE`/`QZ`, ERAM `QZ`/`AM`/`DM` or Flight Plan Editor altitude change updates the plan, never the climb.
+The altitude the pilot filed when the aircraft was created (`AircraftState.FiledCruiseAltitudeFt`): what a departure with no assigned altitude and no SID altitude climbs to.
+
+Taken at spawn (a live-traffic assume keeps the shadow's and never takes one, so a shadow whose feed filed none stays unset), and, while unset, by the first filing that carries an altitude (any amendment with a route, departure, destination or type, which every editor save is). Pilot-side: once taken, a later STARS `++ddd`, `CRUISE`/`QZ`, ERAM `QZ`/`AM`/`DM` or Flight Plan Editor altitude change updates the plan, never the climb.
 _Avoid_: filed altitude (that is the scope-editable `FlightPlan.Altitude`)
 
 **Latent restriction**:
-A published route altitude or speed restriction the radar Show-nav-route overlay draws dimmed because it is on the route but does not bind now. An altitude (`AltitudeRestrictionInForce.IsShownLatent`) is latent when it is not in force by its restriction source, or is a published restriction above a climb via's "except maintain" top or below a descend via's bottom. A published SID or STAR speed (`NavRouteSpeedLatency.LatentAlongRoute`, judged by `FlightPhysics.PublishedSpeedApplies`) is latent when an ATC speed or a delete-speed-restrictions is in force at that fix, judged fix by fix past crossings that revert or resume. A controller's crossing speed is never latent.
+A published route altitude or speed restriction the radar Show-nav-route overlay draws dimmed because it is on the route but does not bind now. An altitude (`AltitudeRestrictionInForce.IsShownLatent`) is latent when it is not in force by its restriction source, or is a published restriction above a climb via's "except maintain" top or below a descend via's bottom.
+
+A published SID or STAR speed (`NavRouteSpeedLatency.LatentAlongRoute`, judged by `FlightPhysics.PublishedSpeedApplies`) is latent when an ATC speed or a delete-speed-restrictions is in force at that fix, judged fix by fix past crossings that revert or resume. A controller's crossing speed is never latent.
 _Avoid_: inactive restriction, cancelled restriction (a maintain does not delete it, and a later via clearance makes it bind again)
 
 **Navigation follow-on**:
@@ -227,7 +233,9 @@ The TDLS `DefaultInitialAlt` of a SID transition: the "maintain" altitude a bare
 _Avoid_: initial-altitude cap, SID hold altitude
 
 **Speed restated in transmission**:
-The fact that the speed in force was accepted in the DVIA, CVIA or approach clearance's own transmission or a later one (`ControlTargets.AssignedSpeedTransmissionId` at or after the clearance's transmission id, tested by `NavigationCommandHandler.SpeedStandsUnderClearance`), which then leaves that speed standing instead of cancelling it (7110.65 5-7-1.c, d). Judged when the clearance fires: a speed of the same transmission that has not fired yet, never fires or is refused restates nothing. A crossing speed does not count.
+The fact that the speed in force was accepted in the DVIA, CVIA or approach clearance's own transmission or a later one (`ControlTargets.AssignedSpeedTransmissionId` at or after the clearance's transmission id, tested by `NavigationCommandHandler.SpeedStandsUnderClearance`), which then leaves that speed standing instead of cancelling it (7110.65 5-7-1.c, d).
+
+Judged when the clearance fires: a speed of the same transmission that has not fired yet, never fires or is refused restates nothing. A crossing speed does not count.
 _Avoid_: speed in block
 
 **Speed revert**:
@@ -235,15 +243,21 @@ The speed a `CFIX` or constrained `DCTF` with a speed restores once the aircraft
 _Avoid_: speed restore
 
 **Speed stamp**:
-The transmission id (`NavigationTarget.SpeedTransmissionId`) of the transmission that set a fix's crossing speed: a CFIX carrying a speed, a constrained DCTF's speed constraint, or a `DVIA SPD n FIX`. Null when the speed is the procedure's or there is none, so an altitude-only CFIX leaves it alone. A DVIA, CVIA or approach clearance in the same transmission keeps the speed; a later one gives the fix its published speed back, and crossing a stamped fix is never remembered as a published speed. The fix's crossing altitude has its own stamp, `CrossingTransmissionId`.
+The transmission id (`NavigationTarget.SpeedTransmissionId`) of the transmission that set a fix's crossing speed: a CFIX carrying a speed, a constrained DCTF's speed constraint, or a `DVIA SPD n FIX`. Null when the speed is the procedure's or there is none, so an altitude-only CFIX leaves it alone.
+
+A DVIA, CVIA or approach clearance in the same transmission keeps the speed; a later one gives the fix its published speed back, and crossing a stamped fix is never remembered as a published speed. The fix's crossing altitude has its own stamp, `CrossingTransmissionId`.
 _Avoid_: crossing stamp (that one answers for the altitude only)
 
 **Top altitude** (of a SID):
-The altitude a climb via climbs to, held in `AircraftProcedure.ClimbViaTargetFt`: the SID's ARTCC TDLS "EXC MAINT" altitude, else its TDLS initial altitude, else the highest altitude the SID publishes on the legs flown (the common leg and runway transition when no enroute transition is identifiable; CIFP does not code the charted top). `CVIA nnn` names it directly. A bare `CTO`, `CTOPP` or `LUAW` whose SID transition's TDLS default is a climb via puts it in force from takeoff with the same top ("EXC MAINT X" as `CVIA X`). An ATC-assigned one (`CVIA nnn`, a TDLS EXC MAINT) is what the check-in reports ("for nnn").
+The altitude a climb via climbs to, held in `AircraftProcedure.ClimbViaTargetFt`: the SID's ARTCC TDLS "EXC MAINT" altitude, else its TDLS initial altitude, else the highest altitude the SID publishes on the legs flown (the common leg and runway transition when no enroute transition is identifiable; CIFP does not code the charted top).
+
+`CVIA nnn` names it directly. A bare `CTO`, `CTOPP` or `LUAW` whose SID transition's TDLS default is a climb via puts it in force from takeoff with the same top ("EXC MAINT X" as `CVIA X`). An ATC-assigned one (`CVIA nnn`, a TDLS EXC MAINT) is what the check-in reports ("for nnn").
 _Avoid_: ceiling (`SidViaCeiling` is only the assigned "except maintain" altitude, and a restriction ahead can lower the target below the top)
 
 **Transmission id**:
-The per-aircraft number (`CommandQueue.LastTransmissionId`) every accepted transmission takes (a refused one hands it back), shared by every block that transmission queues and stamped on the fixes a CFIX, a constrained DCTF or a `DVIA SPD n FIX` constrains and, when a speed command applies, on the assignment in force (`ControlTargets.AssignedSpeedTransmissionId`). A descend via compares it to tell a crossing restated in its own transmission, which it keeps, from an earlier one, which it supersedes. A DVIA or CVIA stamps it on the aircraft (`AircraftProcedure.StarViaTransmissionId` / `ClimbViaTransmissionId`) so a CFIX of the same transmission knows the via clearance has applied.
+The per-aircraft number (`CommandQueue.LastTransmissionId`) every accepted transmission takes (a refused one hands it back), shared by every block that transmission queues and stamped on the fixes a CFIX, a constrained DCTF or a `DVIA SPD n FIX` constrains and, when a speed command applies, on the assignment in force (`ControlTargets.AssignedSpeedTransmissionId`).
+
+A descend via compares it to tell a crossing restated in its own transmission, which it keeps, from an earlier one, which it supersedes. A DVIA or CVIA stamps it on the aircraft (`AircraftProcedure.StarViaTransmissionId` / `ClimbViaTransmissionId`) so a CFIX of the same transmission knows the via clearance has applied.
 _Avoid_: command id, sequence number (a transmission is the whole `;`/`,` text sent to one aircraft at once)
 
 **Baked draw**:
@@ -327,7 +341,9 @@ The least distance from a taxiway hold-short holder's nose to the centreline of 
 _Avoid_: setback (the setback is where the aircraft's centre stops; the floor is a minimum the nose must keep)
 
 **Route-incomplete hold**:
-Where a TAXI whose taxiways do not reach its destination ends: the aircraft taxis the route as issued and holds short of the one taxiway the route still needs, and the controller is told which (`HoldShortReason.RouteIncomplete`, docs/ground/pathfinder.md). Only a new TAXI that includes that taxiway moves it on. A TAXI with no destination that meets its last taxiway ends the same way, held short of that taxiway rather than in the intersection (`HoldShortPoint.EndsNoDestinationRoute`, docs/ground/hold-short-placement.md); `RES` and `CROSS` do not release it.
+Where a TAXI whose taxiways do not reach its destination ends: the aircraft taxis the route as issued and holds short of the one taxiway the route still needs, and the controller is told which (`HoldShortReason.RouteIncomplete`, docs/ground/pathfinder.md).
+
+Only a new TAXI that includes that taxiway moves it on. A TAXI with no destination that meets its last taxiway ends the same way, held short of that taxiway rather than in the intersection (`HoldShortPoint.EndsNoDestinationRoute`, docs/ground/hold-short-placement.md); `RES` and `CROSS` do not release it.
 _Avoid_: explicit hold-short (that is the controller's `HS`; this one is the resolver's), partial route
 
 **Implied lead-in**:
@@ -469,7 +485,9 @@ A type that does not fit refuses a controller's TAXI that would need a turn abou
 _Avoid_: lined-up jet (neither the heading nor the category decides it)
 
 **Fouler / fouling**:
-An aircraft on the ground off a runway's pavement with a body part past that runway's hold line, so the runway is not clear for a departure's roll or an arrival's threshold crossing (`RunwayUseKind.Fouling`, docs/conflict-and-visual-detection.md). An approaching aircraft fouls with its nose more than 5 ft past the line; a leaving one fouls only when stopped or restricted with its tail still inside. A fouler is not on the runway: it draws an advisory, and makes an arrival go around only close to the centreline. The solo scorer counts it as a runway user at a takeoff's roll start or a landing's threshold crossing.
+An aircraft on the ground off a runway's pavement with a body part past that runway's hold line, so the runway is not clear for a departure's roll or an arrival's threshold crossing (`RunwayUseKind.Fouling`, docs/conflict-and-visual-detection.md).
+
+An approaching aircraft fouls with its nose more than 5 ft past the line; a leaving one fouls only when stopped or restricted with its tail still inside. A fouler is not on the runway: it draws an advisory, and makes an arrival go around only close to the centreline. The solo scorer counts it as a runway user at a takeoff's roll start or a landing's threshold crossing.
 
 **Hold bar** (ASDE-X):
 A safety-logic line CRC draws at a runway's edge across a taxiway entrance or a crossing runway, lit (Active) while the runway is in use and hidden (Suppressed) otherwise (`AsdexHoldBar`, docs/crc-display-state.md). Not the painted hold-short node of the ground layout: see *Hold-short node*.
@@ -762,7 +780,11 @@ The tower the sim plays without a word at a towered airport where the solo stude
 In solo training, every hub connection signed in with the VATSIM CID of a CRC session at the student position, as primary or secondary and matched by callsign (`StudentIssuer`, decided by yaat-server in `RoomEngine.SendCommandAsync` and carried on `ActionInput.IssuedByStudent`). With no CRC session at the student position there is no student; the standalone engine has none. Not the same as `SimScenarioState.StudentPosition`, the position itself (docs/solo-training-pilot-speech.md).
 
 **Tuned position**:
-The position a pilot is tuned to (`AircraftState.TunedPosition`, a `TrackOwner`, snapshotted; null reads as the student's side). In solo training an aircraft spawned airborne starts tuned to its track owner and one spawned on the ground on the student's position. The student's `CT` sets it to the target (the track owner for a bare `CT`), the student's `FCA` and a `CT` to no resolvable position set `TrackOwner.Elsewhere`. It returns to the student when the student accepts a handoff from another position (STARS accept and `**` convert, the ERAM `QT` convert), when the pilot makes its initial call or check-in to the student, and when a scripted or AI contact names the student's callsign; a student instruction never retunes it. An instruction to a pilot tuned elsewhere is not heard (docs/solo-training-pilot-speech.md). `IsTunedAwayFrom(student)` is the "left the student's frequency" test, by callsign (a null student counts any tuning as away). Track ownership and tuning are distinct, and judging the student reads each for its own question (whose traffic, whose frequency).
+The position a pilot is tuned to (`AircraftState.TunedPosition`, a `TrackOwner`, snapshotted; null reads as the student's side). In solo training an aircraft spawned airborne starts tuned to its track owner and one spawned on the ground on the student's position.
+
+The student's `CT` sets it to the target (the track owner for a bare `CT`), the student's `FCA` and a `CT` to no resolvable position set `TrackOwner.Elsewhere`. It returns to the student when the student accepts a handoff from another position (STARS accept and `**` convert, the ERAM `QT` convert), when the pilot makes its initial call or check-in to the student, and when a scripted or AI contact names the student's callsign; a student instruction never retunes it.
+
+An instruction to a pilot tuned elsewhere is not heard (docs/solo-training-pilot-speech.md). `IsTunedAwayFrom(student)` is the "left the student's frequency" test, by callsign (a null student counts any tuning as away). Track ownership and tuning are distinct, and judging the student reads each for its own question (whose traffic, whose frequency).
 
 **Unaddressed say again**:
 The controller's say again sent with no callsign (`AGAINU` / `AGAINU CS`, a Global verb the client sends for a typed `AGAIN CS` and for a bare `AGAIN` with nothing selected): the pilot still on the frequency whose call awaits a controller response repeats, else the one that transmitted last (`PilotRepeat.PickUnaddressedTarget`, docs/solo-training-pilot-speech.md).
@@ -876,17 +898,24 @@ The typed-entry grammar of the Scope's profile as CRC's own scope reads it (STAR
 **CRR group (ERAM)**:
 A named ERAM continuous range readout group (`LF`): a point and its member aircraft, each shown its distance to the point in a range data block; listed on the Radar's CRR view.
 
+**Datablock setting (Radar)**:
+The room's choice of datablock, beside the Scope profile: Default draws the profile's own block (STARS, ERAM, or each owner's under Mixed), EuroScope draws the EuroScope block, with its field clicks, flyouts, draw route and heading vector, on every track under any profile; the bar, target symbol, pinned markers, conflict ring and typed-entry dialect keep following the profile; picked and saved per student position type like the profile, changed with the DATABLOCK menu or `.scope datablock`, and carried by a pref set (`ScopeDatablockKind`).
+
 **Feedback area (Radar)**:
 The part of the Scope's entry area that shows the outcome of a sent entry (ACCEPT or the echo, a red error, or the handler's text); on STARS it replaces the Preview area, on ERAM/Mixed it is the lower half of the MCA, under the Preview area, and it clears on the next key (STARS), the next entry sent (ERAM/Mixed) or Esc.
 
 **Field menu (Radar)**:
-The pick menu a left click on a datablock field opens (`ScopeFieldMenus`): the one entry for that field from the shared menu catalog, with its submenu or flyout already open; a row sends for the clicked aircraft, or stages it when picked with Shift held. A middle click on an ERAM block with an empty preview opens it too. An ERAM altitude, ground speed (Field E) and each line-4 token open a popup (Scope data column beside PILOT column) instead; an ERAM altitude, heading and speed follow the Field-menu style. A STARS block's fields open one only with the "STARS field menus" setting on (`scopeStarsFieldMenus`, default off, as in CRC's STARS); off, a click on them only selects the track, and the note field still opens its box. With it on, a STARS altitude and ground speed follow the Field-menu style too.
+The pick menu a left click on a datablock field opens (`ScopeFieldMenus`): the one entry for that field from the shared menu catalog, with its submenu or flyout already open; a row sends for the clicked aircraft, or stages it when picked with Shift held. A middle click on an ERAM block with an empty preview opens it too.
+
+An ERAM altitude, ground speed (Field E) and each line-4 token open a popup (Scope data column beside PILOT column) instead; an ERAM altitude, heading and speed follow the Field-menu style. A STARS block's fields open one only with the "STARS field menus" setting on (`scopeStarsFieldMenus`, default off, as in CRC's STARS); off, a click on them only selects the track, and the note field still opens its box. With it on, a STARS altitude and ground speed follow the Field-menu style too.
 
 **Field style**:
 A per-field draw flag in Radar (`ScopeFieldStyle`: dim tail, strikethrough) that the presenter sets and the renderer reads; it never changes a field's rect.
 
 **Field-menu style (Radar)**:
-The "ERAM field menus" setting (`ScopeFieldMenuStyle`): what a click on an ERAM block's altitude, heading or speed opens. Simple (CRC) is CRC's compact FDB menu (`CrcMenuPopup`), Tabbed (the default) is the SCOPE DATA and PILOT columns one at a time behind an ERAM | PILOT tab strip, Side by side shows both columns. Tabbed and Simple open on the remembered mode: the column (ERAM or PILOT) the last command sent or staged from either came from (`scopeFieldMenuLastMode`, kept locally, never in the settings bundle); switching tabs alone does not change it. On a STARS block (with "STARS field menus" on) Tabbed is a popup with one PILOT tab, Simple is CRC's compact menu in STARS colours with no chip, and neither touches the remembered mode.
+The "ERAM field menus" setting (`ScopeFieldMenuStyle`): what a click on an ERAM block's altitude, heading or speed opens. Simple (CRC) is CRC's compact FDB menu (`CrcMenuPopup`), Tabbed (the default) is the SCOPE DATA and PILOT columns one at a time behind an ERAM | PILOT tab strip, Side by side shows both columns.
+
+Tabbed and Simple open on the remembered mode: the column (ERAM or PILOT) the last command sent or staged from either came from (`scopeFieldMenuLastMode`, kept locally, never in the settings bundle); switching tabs alone does not change it. On a STARS block (with "STARS field menus" on) Tabbed is a popup with one PILOT tab, Simple is CRC's compact menu in STARS colours with no chip, and neither touches the remembered mode.
 
 **Block level**:
 How much of a Radar datablock shows: Limited, Partial, Full, or Dwell (Full with the hover emphasis); YAAT's scale, composed from CRC's ERAM paired LDB, enhanced LDB and FDB and the STARS levels (`ScopeBlockLevel`).
@@ -966,7 +995,7 @@ A video map vNAS flags `TdmOnly` (an airport diagram): the Radar draws it only w
 A view pulled out of the dock onto the scope as its floating card (left press on its title to move it, `▸` to dock it again), anchored to the nearest scope corner by a dx/dy distance (`ScopePlacement`) and set by `.view … tear` (`ScopeTearoffLayer`).
 
 **Template (Radar)**:
-A C# description of a datablock's lines: which fixed named slots each line places, their separators and gaps; selected by id ("stars", "eram", "euroscope", or "mixed", which routes each track to its owner's template) and picked by the Scope profile alone (`ScopeViewModel.TemplateId` follows the profile kind); the Scope has no Template button.
+A C# description of a datablock's lines: which fixed named slots each line places, their separators and gaps; selected by id ("stars", "eram", "euroscope", or "mixed", which routes each track to its owner's template) and picked by the Scope profile and the datablock setting (`ScopeViewModel.TemplateId` is the EuroScope template on every track while the setting is EuroScope, else follows the profile kind); the Scope has no Template button.
 
 **Tile (Radar)**:
 One button of the Scope's toolbar or of a tray: a full-height tile on the bar, or a half tile stacked in a pair with another; a tray's tiles are half height with one line.
@@ -1104,9 +1133,9 @@ The first alias of a command in the controller's command scheme (`CommandPattern
 What a pointed or focused Give way to… / Follow… row draws on the ground views (`ScopePreview`, sent through `IMenuHost.SetScopePreview`): a ring on the row's aircraft, the commanded aircraft's route solid and the row aircraft's dashed, and, for Give way to…, the **meet point** ringed in amber. A pointed or focused Hold short of… stop draws the bar boxed and the aircraft's route solid to it, with no ring. It clears when the menu closes and is not drawn on the radar or the Scope.
 
 **Scope profile**:
-A Radar display file (STARS, ERAM, Mixed or EuroScope; `scope/profiles/{stars,eram,mixed,euroscope}.json`) that picks the bar, the datablock look (the renderer's template: stars, eram, mixed per owner, euroscope), the zoom bands, the toolbar order and the views order;
+A Radar display file (STARS, ERAM or Mixed; `scope/profiles/{stars,eram,mixed}.json`) that picks the bar, the target symbol, the default datablock look (the renderer's template: stars, eram, mixed per owner), the zoom bands, the typed-entry dialect, the toolbar order and the views order;
 
-picked once per room when the student position first arrives (an ERAM sector is ERAM, a TRACON or ATCT position STARS, else Mixed, or the profile last picked by hand for that position type) and changed with the PROFILE menu or `.scope profile`, and the STARS profile until the room has one;
+picked once per room when the student position first arrives (an ERAM sector is ERAM, a TRACON or ATCT position STARS, else Mixed, or the profile last picked by hand for that position type) and changed with the PROFILE menu or `.scope profile` (the datablock setting beside it has its own DATABLOCK menu and `.scope datablock`), and the STARS profile until the room has one;
 
 a pref set is the same shape with one user's values.
 
@@ -1255,6 +1284,9 @@ Every window the client builds shows never-activated and stays in its Normal sta
 **Backstop**:
 The gate's last-resort kill at five times the ceiling in wall time (`gate: BACKSTOP`); with a low "machine free" figure the machine was busy, and the run is re-run once alone.
 
+**Bailout taxiway** (SFO):
+A short taxiway stub beside a departure runway's threshold (F2 off 28L, C2 off 28R) that a departure already lined up is taxied off by when it will not make the gap ahead of an arrival, in place of a go-around (`docs/plans/controller-ai/coaching/sfo-local-video-lessons.md` T12, K9).
+
 **Bench clip**:
 One of the short committed synthetic clips (16 kHz mono PCM16, with the words it says) every benchmark row transcribes, so rows compare on the same audio (`src/Yaat.Client/Speech/BenchClips/`, docs/speech-recognition-pipeline.md).
 
@@ -1275,6 +1307,13 @@ A Sim test collection's measured seconds in `tests/Yaat.Sim.Tests/collection-wei
 
 **Corpus WER**:
 The word error rate of the STT stage alone over a set of real recordings, pooled over every reference word (total substitutions, deletions and insertions divided by total reference words), not averaged per clip (`--corpus-wer`, docs/speech-recognition-pipeline.md).
+
+**Crossover** (SFO):
+A taxiway between the closely spaced parallels 28R and 28L (Q, T, D, K, E, L) whose length between the two runways' hold bars decides how many exiting arrivals can hold short of the far runway clear of the near one (`docs/plans/sfo-local-technique-tests.md`; sidecar `exitCapacity`).
+_Avoid_: crossover alone where the IAS/Mach crossover could be meant
+
+**Departure corridor** (SFO):
+The airspace from the approach ends of runways 1 clockwise to abeam Fullers Point (Point San Bruno), overhead SFO included, that Local keeps clear of VFR transitions while launching runway 28 departures (SFO ATCT SOP 4-7.b; `sfo-local-video-lessons.md` K20).
 
 **Design-group entry**:
 One push-target set per stand per airplane design group (ADG I-VI), planned with the group's envelope; an aircraft reads the entry for its own group.
@@ -1300,8 +1339,13 @@ The draft pull request from a marker's `feat/<name>` into `main`, one per repo, 
 **File map**:
 The `## File map` section that ends a subsystem doc: one entry per file the doc owns, as a fenced tree or a file table; the place a new, moved or removed file is recorded (`docs/README.md` lists the docs, and `architecture.md`'s Deep docs the file-map docs for files no subsystem doc owns).
 
+**Flush**:
+Crossing every arrival held short of a runway at once, in a burst of crossing clearances, when each will be past the far hold marking before the next arrival crosses that runway's threshold (`sfo-local-video-lessons.md` T11).
+
 **Gate**:
-`tools/gate.ps1` (the gate wrapper, which hands every call to the installed `gate.exe` and on a machine without one runs the command directly; called as `pwsh tools/gate.ps1 -Log <log> -TimeoutSeconds <seconds> -Slot heavy|light -- <command...>` from PowerShell or Bash): runs one build or test command with its whole output in a log under `.tmp/`, the tail on screen and the command's own exit status, and kills it (exit 124) when it stalls, passes its ceiling on the load-adjusted clock, or reaches the backstop.
+`tools/gate.ps1`, the gate wrapper: runs one build or test command with its whole output in a log under `.tmp/`, the tail on screen and the command's own exit status, and kills it (exit 124) when it stalls, passes its ceiling on the load-adjusted clock, or reaches the backstop.
+
+It hands every call to the installed `gate.exe`, and on a machine without one runs the command directly; it is called as `pwsh tools/gate.ps1 -Log <log> -TimeoutSeconds <seconds> -Slot heavy|light -- <command...>` from PowerShell or Bash.
 
 **Gate area**:
 The Airport Editor's name for one sidecar `parkingAreas` entry, edited in the Properties panel's Gate area section (airlines, `maxAdg` size and stands) and written by Write sidecar (`AirportEditorGateAreaPanel`, `GateAreaRules`).
@@ -1315,6 +1359,9 @@ One of the `(logical processors - 1) / 4` slots (`heavy` in `%LOCALAPPDATA%\gate
 **Injected file picker**:
 The file picker an automation-mode client uses in place of the native dialog (`InjectedFilePickerService`, built by `FilePickerFactory`): each open or save call takes the oldest answer an agent queued with `queue_file_pick` (a path or a cancel), and fails at once on an empty queue, so no dialog ever opens (yaat-server `docs/client-driver-mcp.md`).
 _Avoid_: file dialog (none opens)
+
+**Launch, load, cross, clear**:
+The tower transmission priority the SFO Local video teaches: takeoff clearances first, then line up and wait, then runway crossings, then landing clearances (`sfo-local-video-lessons.md` T6).
 
 **Layout set**:
 The source files whose hash is a precompute key's layout algorithm hash: `Data/Airport` minus `Precompute/`, the `Tug*.cs` planner files and a few pathfinder/navigator helpers, plus a few files outside it (`PrecomputeLayoutSource` in `Yaat.Sim.csproj`).
@@ -1369,6 +1416,9 @@ The source files whose hash is a precompute key's push-target algorithm hash: al
 
 **Push-target seed**:
 The shipped precompute entry for an aircraft's stand and design group (`PushTargetSeed`), which first fills the Push back to… submenu, live-checked, before the client's own live plan lands and replaces it in place; a stand with no current entry, and any held aircraft, show `Computing targets…` instead.
+
+**Quick look**:
+A STARS function that shows another position's tracks with full data blocks without a handoff; SFO Local quick-looks the NCT final sectors because arrivals are never handed off to the tower (SFO ATCT SOP 4-4.b.ii; `sfo-local-video-lessons.md` K18).
 
 **RTF** (real-time factor):
 A TTS model's synthesis time divided by the duration of the audio it produced; below 1.0 it synthesises faster than the audio plays (`--tts-bench`, docs/speech-recognition-pipeline.md).

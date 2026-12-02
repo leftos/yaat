@@ -7,10 +7,12 @@ namespace Yaat.Sim.Tests.Commands;
 
 /// <summary>
 /// <c>CVA {airport}</c>, the airport-level visual approach (7110.65 7-4-3.c.4 "cleared visual approach to (airport name)"):
-/// refused at a towered field, which must name the runway; refused with <c>FOLLOW</c>; at an untowered field the pilot picks
-/// the runway, first the visual runway already expected, then the room's active arrival ends, then every end of the field;
-/// each set drops ends past the tailwind limit and takes the most headwind (the track breaks ties), or the straight-in end in
-/// calm or variable wind, and every candidate is an end the type can land on.
+/// at a towered field it clears the visual to the runway the controller already named — the expected approach's, visual or
+/// instrument, or the runway an approach or pattern entry assigned — and with none the clearance is refused for want of a
+/// runway; refused with <c>FOLLOW</c> at an untowered field; at an untowered field the pilot picks the runway, first the
+/// visual runway already expected, then the room's active arrival ends, then every end of the field; each set drops ends past
+/// the tailwind limit and takes the most headwind (the track breaks ties), or the straight-in end in calm or variable wind,
+/// and every candidate is an end the type can land on.
 /// </summary>
 public class CvaAirportLevelTests
 {
@@ -73,6 +75,71 @@ public class CvaAirportLevelTests
         Assert.False(result.Success);
         Assert.Equal("Unable, say the runway for a visual approach to KOAK", result.Message);
         Assert.Null(aircraft.Phases?.ActiveApproach);
+    }
+
+    /// <summary>
+    /// KFAT is towered too, and the instrument approach the pilot expects already names its runway (7110.65 7-4-3.c.4), so
+    /// a bare <c>CVA</c> clears the visual to 29R as it does for an expected visual.
+    /// </summary>
+    [Fact]
+    public void ToweredField_WithAnInstrumentApproachExpected_ClearsTheVisualToItsRunway()
+    {
+        AircraftState aircraft = MakeArrival("B738", "FAT", new LatLon(36.90, -119.72), 290);
+        Assert.True(Dispatch("EAPP I29RY", aircraft).Success);
+
+        CommandResult result = Dispatch("CVA FAT", aircraft);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("Cleared visual approach runway 29R", result.Message);
+        Assert.Equal("VIS29R", aircraft.Approach.Expected);
+        Assert.Equal("VIS29R", aircraft.Phases?.ActiveApproach?.ApproachId);
+    }
+
+    /// <summary>
+    /// The expected approach can name its runway before any assignment writes it down: with the instrument approach expected
+    /// and no destination runway yet, a bare <c>CVA</c> still clears the visual to the runway that approach serves.
+    /// </summary>
+    [Fact]
+    public void ToweredField_WithOnlyAnInstrumentApproachExpected_ClearsTheVisualToItsRunway()
+    {
+        AircraftState aircraft = MakeArrival("B738", "FAT", new LatLon(36.90, -119.72), 290);
+        aircraft.Approach.Expected = "I29RY";
+
+        CommandResult result = Dispatch("CVA FAT", aircraft);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("Cleared visual approach runway 29R", result.Message);
+        Assert.Equal("VIS29R", aircraft.Phases?.ActiveApproach?.ApproachId);
+    }
+
+    /// <summary>An approach or pattern entry that assigned the runway already named it, so a bare <c>CVA</c> clears it too.</summary>
+    [Fact]
+    public void ToweredField_WithAnAssignedRunway_ClearsTheVisualToIt()
+    {
+        AircraftState aircraft = MakeArrival("B738", "FAT", new LatLon(36.90, -119.72), 290);
+        aircraft.Procedure.SetDestinationRunway("29R", fromStar: false);
+
+        CommandResult result = Dispatch("CVA FAT", aircraft);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("Cleared visual approach runway 29R", result.Message);
+    }
+
+    /// <summary>
+    /// At an untowered field the pilot still chooses: an expected instrument approach names no visual runway there, so the
+    /// wind's end wins (AC 90-66B 11.6) — 12 kt of tailwind puts runway 29 past the limit, and the pilot lands on 11 even
+    /// though O69's own runway-29 RNAV approach is expected.
+    /// </summary>
+    [Fact]
+    public void UntoweredField_WithAnInstrumentApproachExpected_StillPicksByTheWind()
+    {
+        AircraftState aircraft = PetalumaArrival(290);
+        aircraft.Approach.Expected = "R29";
+
+        CommandResult result = Dispatch("CVA O69", aircraft, weather: Wind(110, 12));
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("Cleared visual approach to O69, landing runway 11", result.Message);
     }
 
     [Fact]

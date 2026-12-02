@@ -20,7 +20,7 @@ public class ScopeDwellTests
     private const int Width = 1000;
     private const int Height = 800;
 
-    private static readonly ScopePalette NoTints = new(null, null, SKColors.White);
+    private static readonly ScopePalette NoTints = new(null, null, SKColors.White, null);
 
     private static MapViewport Viewport() =>
         new()
@@ -58,7 +58,8 @@ public class ScopeDwellTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            hovered
+            HoveredCallsign: hovered,
+            SymbolTemplateId: ScopeTemplates.StarsId
         );
         return ScopeFrame.Build(input);
     }

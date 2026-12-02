@@ -310,7 +310,8 @@ public class ScopeEramColumn0Tests
             VectorOwnership: ScopeVectorOwnership.Own,
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
-            IntentPaths: new ScopeIntentPathCache()
+            IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: ScopeTemplates.EramId
         );
         return ScopeFrame.Build(input);
     }

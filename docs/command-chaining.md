@@ -46,6 +46,8 @@ It waits until the `JRADO` intercept has applied and the outbound heading is rea
 
 Unapplied blocks of that chain before the superseded block split as before (`CM 050; SPD 100; DCT OAK` then `FH` keeps the speed). A heading that fires from a condition or preset (`AT 5000 FH 090`) does the same to other transmissions' pending follow-ons when it fires (`CommandQueue.DiscardFollowUpsSupersededBy`). Only an incoming lateral instruction drops the chain; vertical and speed supersede keep the per-block split.
 
+A later `CM`/`DM` does not touch the queue for crossings: it cancels the altitude of every ATC crossing an earlier transmission stamped on the route (`CFIX`; on the pending SID route or the live one), leaving the crossing speeds and their reverts to a later speed instruction. A crossing stamped in the maintain's own transmission stays, so `CFIX X 110, CM 150` keeps the crossing.
+
 Blocks with no transmission id are skipped by both. `JAWY` with no fix behind the aircraft sets its trigger radial to the bearing from the first fix to the aircraft, so the intercept fires on the next tick and the aircraft goes direct to the first fix.
 
 ## Completion per command category
@@ -215,9 +217,7 @@ the words cannot drift. `LV`, `ATFN`, `ONHS` and `OTG` never reach this case: ea
 
    A single-block fresh taxi or pushback clearance (`TAXI`, `TAXIAUTO`, `RTAXI`, `PUSH`, `PUSHM`, forced forms) given during a phase supersedes like a multi-block compound for ground work: it drops queued `Ground` blocks and cancels pending or expired `WAIT` / `GIVEWAY` deferrals carrying surface work, and the `lost:` warning names the cancelled deferrals. Deferrals with no ground axis stay. `HOLD`, `RES`, a lone `HS` / `CROSS`, `AIRTAXI`, `FOLLOWG` and a mid-push `PUSH FACE` / `PUSH TAIL` keep the chain.
 
-   Note the word `None` means opposite things on the two sides: an *incoming* `None` trips the
-   clear-everything fast path in `ClearConflictingBlocks`, while a *queued* `None` means nothing
-   supersedes it.
+   Note the word `None` means the same thing on both sides, no axis: an *incoming* `None` (a bare `WAIT`) supersedes nothing in `ClearConflictingBlocks`, and a *queued* `None` is superseded by nothing.
 4. **Split-block metadata loss** (#281): `SplitBlockNonConflicting` rebuilds a partially-superseded
    block; every `CommandBlock` field must be re-derived or copied. `SplitBlockPreservationTests`
    pins the full property set by reflection. `TransmissionId` belongs to the transmission that queued the kept commands, so the rebuilt block copies it rather than taking the superseding transmission's; so do `CrossingsClearedInTransmission` and `CrossFeedsFollowingClearance`, which are serialized and never recomputed from `SourceCommandText`, since a repeated or split block cannot be placed in its transmission from the text.

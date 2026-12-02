@@ -1,7 +1,6 @@
 // Derived from Zafiro.Avalonia.Mcp (https://github.com/SuperJMN/Zafiro.Avalonia.Mcp), MIT License,
 // Copyright (c) 2026 José Manuel Nieto. Modified for YAAT.
 
-using System.Diagnostics;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Input;
@@ -14,13 +13,13 @@ namespace Yaat.Client.Automation.Handlers;
 
 /// <summary>
 /// <c>wait_for</c>: polls a <c>selector</c> on the UI thread every 100 ms until a <c>condition</c> holds or <c>timeoutMs</c>
-/// (default 5000, clamped to 100–30000) runs out. Conditions: <c>exists</c>, <c>not_exists</c>, <c>visible</c>,
+/// (default 5000, clamped to 100–30000) on the host's clock runs out. Conditions: <c>exists</c>, <c>not_exists</c>, <c>visible</c>,
 /// <c>enabled</c>, <c>text_equals</c> and <c>text_contains</c> (with <c>text</c>; equals is case-sensitive, contains is not)
 /// and <c>count_equals</c> (with <c>count</c>). The result is the elapsed time and the number of matches that met the
 /// condition; expiry is <c>TIMEOUT</c> with the selector's last match count, on time even when the UI thread is busy.
 /// The poll stops when the client disconnects or the host stops.
 /// </summary>
-public sealed class WaitForHandler(SelectorEngine engine) : IRequestHandler
+public sealed class WaitForHandler(SelectorEngine engine, TimeProvider time) : IRequestHandler
 {
     public const int DefaultTimeoutMs = 5000;
     public const int MinTimeoutMs = 100;
@@ -73,25 +72,26 @@ public sealed class WaitForHandler(SelectorEngine engine) : IRequestHandler
 
     private async Task<object> Poll(WaitForParams parameters, CancellationToken cancellationToken)
     {
-        var stopwatch = Stopwatch.StartNew();
+        long start = time.GetTimestamp();
         var timeout = TimeSpan.FromMilliseconds(parameters.TimeoutMs);
         int lastSelectorMatches = 0;
         while (true)
         {
-            Evaluation? evaluation = await EvaluateWithin(parameters, timeout - stopwatch.Elapsed, cancellationToken).ConfigureAwait(false);
+            TimeSpan remaining = timeout - time.GetElapsedTime(start);
+            Evaluation? evaluation = await EvaluateWithin(parameters, remaining, cancellationToken).ConfigureAwait(false);
             if (evaluation is { Met: true } met)
             {
-                return new WaitForResult((int)stopwatch.ElapsedMilliseconds, met.ConditionMatches);
+                return new WaitForResult((int)time.GetElapsedTime(start).TotalMilliseconds, met.ConditionMatches);
             }
 
             lastSelectorMatches = evaluation?.SelectorMatches ?? lastSelectorMatches;
-            TimeSpan remaining = timeout - stopwatch.Elapsed;
-            if (remaining <= TimeSpan.Zero)
+            TimeSpan left = timeout - time.GetElapsedTime(start);
+            if (left <= TimeSpan.Zero)
             {
                 return TimedOut(parameters, lastSelectorMatches);
             }
 
-            await Task.Delay((remaining < PollInterval) ? remaining : PollInterval, cancellationToken).ConfigureAwait(false);
+            await Task.Delay((left < PollInterval) ? left : PollInterval, time, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -108,7 +108,7 @@ public sealed class WaitForHandler(SelectorEngine engine) : IRequestHandler
             return await Dispatcher
                 .UIThread.InvokeAsync(() => Evaluate(parameters), DispatcherPriority.Default, cancellationToken)
                 .GetTask()
-                .WaitAsync(remaining, cancellationToken)
+                .WaitAsync(remaining, time, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (TimeoutException)

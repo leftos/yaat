@@ -32,6 +32,9 @@ public enum StarsDcbPage
     /// <summary>The YAAT page's PROFILE page.</summary>
     YaatProfile,
 
+    /// <summary>The YAAT page's DATABLOCK page.</summary>
+    YaatDatablock,
+
     /// <summary>The YAAT page's TOOLS page; while it shows, the Scope's open menu is TOOLS, so the Rings tool is armed.</summary>
     YaatTools,
 
@@ -69,8 +72,8 @@ public static class StarsSubmenus
     private const string Done = "DONE";
 
     /// <summary>
-    /// The MAPS submenu: RANGE to MAPS dimmed, DONE, CLR ALL, the 32 map slots (each the Scope map toggle in its place, a
-    /// slot with no map empty and disabled), GEO MAPS and CURRENT.
+    /// The MAPS submenu: RANGE to MAPS dimmed, DONE, CLR ALL, the 32 map slots (slot j the Scope's map-group slot 6 + j, as
+    /// on CRC, a slot with no map empty and disabled), GEO MAPS and CURRENT.
     /// </summary>
     public static IReadOnlyList<StarsDcbEntry> Maps { get; } =
     [
@@ -95,7 +98,7 @@ public static class StarsSubmenus
         Lit("MPA", ScopeButtonId.BriteMapA),
         Lit("MPB", ScopeButtonId.BriteMapB),
         Lit("FDB", ScopeButtonId.BriteFdb),
-        Unlit("LST"),
+        Lit("LST", ScopeButtonId.BriteLst),
         Lit("POS", ScopeButtonId.BriteTargets),
         Unlit("LDB"),
         Lit("OTH", ScopeButtonId.BriteTargets),
@@ -194,13 +197,14 @@ public static class StarsSubmenus
 
     /// <summary>
     /// The YAAT page the Main page's YAAT tile shows: the classic bar's YAAT-only controls, PROFILE (its value the profile
-    /// name), OTHERS (its value the others level), AUTO, TOOLS, TDM and MVA, DISPLAY, DB, VIEWS and PILOT LENS, then DONE
-    /// back to the Main page. PROFILE, TOOLS, DISPLAY, DB, VIEWS and PILOT LENS open a page of their own; the rest act in
-    /// place.
+    /// name), DATABLOCK (its value the datablock setting), OTHERS (its value the others level), AUTO, TOOLS, TDM and MVA,
+    /// DISPLAY, DB, VIEWS and PILOT LENS, then DONE back to the Main page. PROFILE, DATABLOCK, TOOLS, DISPLAY, DB, VIEWS and
+    /// PILOT LENS open a page of their own; the rest act in place.
     /// </summary>
     public static IReadOnlyList<StarsDcbEntry> Yaat { get; } =
     [
         new("PROFILE\n%value%", DcbTileShape.Full, DcbTileKind.Normal, ScopeButtonId.Profile, NoMap) { Opens = StarsDcbPage.YaatProfile },
+        new("DATABLOCK\n%value%", DcbTileShape.Full, DcbTileKind.Normal, ScopeButtonId.Datablock, NoMap) { Opens = StarsDcbPage.YaatDatablock },
         new("OTHERS\n%value%", DcbTileShape.Full, DcbTileKind.Normal, ScopeButtonId.Others, NoMap),
         new("AUTO", DcbTileShape.Full, DcbTileKind.Normal, ScopeButtonId.Auto, NoMap),
         YaatOpener("TOOLS", StarsDcbPage.YaatTools),
@@ -214,11 +218,14 @@ public static class StarsSubmenus
         DoneTile(DcbTileShape.Full, StarsDcbPage.Main),
     ];
 
-    /// <summary>The PROFILE page: STARS, ERAM, MIXED and EUROSCOPE, each switching the Scope's profile.</summary>
-    public static IReadOnlyList<StarsDcbEntry> YaatProfile { get; } = YaatMenu(StarsDcbPage.YaatProfile, ScopeButtonId.Profile, []);
+    /// <summary>The PROFILE page: STARS, ERAM and MIXED, each switching the Scope's profile.</summary>
+    public static IReadOnlyList<StarsDcbEntry> YaatProfile { get; } = YaatMenu(StarsDcbPage.YaatProfile, []);
+
+    /// <summary>The DATABLOCK page: DEFAULT and EUROSCOPE, each switching the room's datablock setting.</summary>
+    public static IReadOnlyList<StarsDcbEntry> YaatDatablock { get; } = YaatMenu(StarsDcbPage.YaatDatablock, []);
 
     /// <summary>The TOOLS page: J-RING, CONE, DRI 5, DRI 3 and the SIZE spinner.</summary>
-    public static IReadOnlyList<StarsDcbEntry> YaatTools { get; } = YaatMenu(StarsDcbPage.YaatTools, ScopeButtonId.Tools, []);
+    public static IReadOnlyList<StarsDcbEntry> YaatTools { get; } = YaatMenu(StarsDcbPage.YaatTools, []);
 
     /// <summary>
     /// The DISPLAY page: FIX, WX, LOCK and DCNF, then the RR tray's SHOW as RR SHOW; OFF CNTR is on the Main page, as are the
@@ -227,7 +234,6 @@ public static class StarsSubmenus
     public static IReadOnlyList<StarsDcbEntry> YaatDisplay { get; } =
         YaatMenu(
             StarsDcbPage.YaatDisplay,
-            ScopeButtonId.Display,
             [new("RR\nSHOW", DcbTileShape.Half, DcbTileKind.Toggle, ScopeButtonId.RrShow, NoMap)],
             ScopeButtonId.DisplayOffCntr
         );
@@ -240,7 +246,6 @@ public static class StarsSubmenus
     public static IReadOnlyList<StarsDcbEntry> YaatDb { get; } =
         YaatMenu(
             StarsDcbPage.YaatDb,
-            ScopeButtonId.Db,
             [
                 BriteTile("ALERTS", ScopeButtonId.BriteAlerts),
                 BriteTile("LINE 4", ScopeButtonId.BriteLine4),
@@ -254,11 +259,11 @@ public static class StarsSubmenus
         );
 
     /// <summary>The VIEWS page: SSA, LA/CA/MCI, RPO QUEUE and CRR.</summary>
-    public static IReadOnlyList<StarsDcbEntry> YaatViews { get; } = YaatMenu(StarsDcbPage.YaatViews, ScopeButtonId.Views, []);
+    public static IReadOnlyList<StarsDcbEntry> YaatViews { get; } = YaatMenu(StarsDcbPage.YaatViews, []);
 
     /// <summary>The PILOT LENS page: ON, PATH, QUEUE and CHECKIN, then the lens brightness spinner LENS BRITE.</summary>
     public static IReadOnlyList<StarsDcbEntry> YaatLens { get; } =
-        YaatMenu(StarsDcbPage.YaatLens, ScopeButtonId.Lens, [BriteTile("LENS\nBRITE", ScopeButtonId.BriteLens)]);
+        YaatMenu(StarsDcbPage.YaatLens, [BriteTile("LENS\nBRITE", ScopeButtonId.BriteLens)]);
 
     /// <summary>The tiles of <paramref name="page"/>, left to right.</summary>
     public static IReadOnlyList<StarsDcbEntry> EntriesOf(StarsDcbPage page) =>
@@ -272,6 +277,7 @@ public static class StarsSubmenus
             StarsDcbPage.TpaAtpa => TpaAtpa,
             StarsDcbPage.Yaat => Yaat,
             StarsDcbPage.YaatProfile => YaatProfile,
+            StarsDcbPage.YaatDatablock => YaatDatablock,
             StarsDcbPage.YaatTools => YaatTools,
             StarsDcbPage.YaatDisplay => YaatDisplay,
             StarsDcbPage.YaatDb => YaatDb,
@@ -307,15 +313,25 @@ public static class StarsSubmenus
             _ => StarsDcbPage.Main,
         };
 
+    /// <summary>Whether <paramref name="page"/> is the YAAT page or a page it opens, whose tiles are YAAT's own.</summary>
+    public static bool IsYaatPage(StarsDcbPage page) => (page == StarsDcbPage.Yaat) || IsYaatMenu(page);
+
+    /// <summary>The classic toolbar menu a page the YAAT page opens shows the tray of, or null for any other page.</summary>
+    public static ScopeButtonId? MenuOf(StarsDcbPage page) =>
+        page switch
+        {
+            StarsDcbPage.YaatProfile => ScopeButtonId.Profile,
+            StarsDcbPage.YaatDatablock => ScopeButtonId.Datablock,
+            StarsDcbPage.YaatTools => ScopeButtonId.Tools,
+            StarsDcbPage.YaatDisplay => ScopeButtonId.Display,
+            StarsDcbPage.YaatDb => ScopeButtonId.Db,
+            StarsDcbPage.YaatViews => ScopeButtonId.Views,
+            StarsDcbPage.YaatLens => ScopeButtonId.Lens,
+            _ => null,
+        };
+
     /// <summary>Whether <paramref name="page"/> is one the YAAT page opens.</summary>
-    private static bool IsYaatMenu(StarsDcbPage page) =>
-        page
-            is StarsDcbPage.YaatProfile
-                or StarsDcbPage.YaatTools
-                or StarsDcbPage.YaatDisplay
-                or StarsDcbPage.YaatDb
-                or StarsDcbPage.YaatViews
-                or StarsDcbPage.YaatLens;
+    private static bool IsYaatMenu(StarsDcbPage page) => MenuOf(page) is not null;
 
     /// <summary>The place of the YAAT page tile that opens <paramref name="page"/>, from 0.</summary>
     private static int IndexOfOpener(StarsDcbPage page) => Yaat.ToList().FindIndex(e => e.Opens == page);
@@ -323,14 +339,11 @@ public static class StarsSubmenus
     /// <summary>Whether <paramref name="page"/> is a submenu, which takes Esc, rather than the Main or the Aux page.</summary>
     public static bool IsSubmenu(StarsDcbPage page) => page is not (StarsDcbPage.Main or StarsDcbPage.Aux);
 
-    /// <summary>How many map slots <paramref name="page"/> holds.</summary>
-    public static int MapSlotsOf(StarsDcbPage page) =>
-        page switch
-        {
-            StarsDcbPage.Main or StarsDcbPage.Brite or StarsDcbPage.CharSize => StarsMainPage.MapSlots,
-            StarsDcbPage.Maps => MapSlots,
-            _ => 0,
-        };
+    /// <summary>
+    /// The map-group slot the first map tile of <paramref name="page"/> shows: 6 on the MAPS submenu, whose tiles follow the
+    /// Main page's six, else 0.
+    /// </summary>
+    public static int MapGroupOffsetOf(StarsDcbPage page) => (page == StarsDcbPage.Maps) ? StarsMainPage.MapSlots : 0;
 
     /// <summary>How many pref-set slots <paramref name="page"/> holds.</summary>
     public static int PrefSlotsOf(StarsDcbPage page) => (page == StarsDcbPage.Pref) ? PrefSlots : 0;
@@ -363,19 +376,17 @@ public static class StarsSubmenus
         new(label, DcbTileShape.Full, DcbTileKind.Normal, null, NoMap) { Opens = page };
 
     /// <summary>
-    /// A page the YAAT page opens: the YAAT page's tiles up to its opener dimmed, the classic tray's buttons of
-    /// <paramref name="menu"/> in tray order but <paramref name="dropped"/>, the tiles <paramref name="extras"/> the tray does not
+    /// A page the YAAT page opens: the YAAT page's tiles up to its opener dimmed, the classic tray's buttons of its menu
+    /// (<see cref="MenuOf"/>) in tray order but <paramref name="dropped"/>, the tiles <paramref name="extras"/> the tray does not
     /// hold, then DONE back to the YAAT page.
     /// </summary>
-    private static IReadOnlyList<StarsDcbEntry> YaatMenu(
-        StarsDcbPage page,
-        ScopeButtonId menu,
-        StarsDcbEntry[] extras,
-        params ScopeButtonId[] dropped
-    ) =>
+    private static IReadOnlyList<StarsDcbEntry> YaatMenu(StarsDcbPage page, StarsDcbEntry[] extras, params ScopeButtonId[] dropped) =>
         [
             .. Dimmed(page),
-            .. (ScopeToolbarButtons.Find(menu) ?? throw new InvalidOperationException($"The YAAT page's {menu} menu has no classic toolbar button."))
+            .. (
+                ((MenuOf(page) is { } menu) ? ScopeToolbarButtons.Find(menu) : null)
+                ?? throw new InvalidOperationException($"The YAAT page {page} has no classic toolbar menu.")
+            )
                 .Children.Where(c => !dropped.Contains(c.Id))
                 .Select(TrayTile),
             .. extras,

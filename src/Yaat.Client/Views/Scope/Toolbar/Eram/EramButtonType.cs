@@ -464,6 +464,9 @@ public enum EramButtonType
     /// <summary>The YAAT menu's PROFILE, which opens the profile picks; YAAT's own.</summary>
     YaatProfileMenu,
 
+    /// <summary>The YAAT menu's DATABLOCK, which opens the datablock setting's picks; YAAT's own.</summary>
+    YaatDatablockMenu,
+
     /// <summary>The YAAT menu's TOOLS, which opens the ring tools and arms the band's kind as the classic TOOLS tray does; YAAT's own.</summary>
     YaatToolsMenu,
 
@@ -497,8 +500,11 @@ public enum EramButtonType
     /// <summary>The PROFILE item MIXED, which switches the Scope to the Mixed profile and its classic bar; YAAT's own.</summary>
     YaatProfileMixed,
 
-    /// <summary>The PROFILE item EUROSCOPE, which switches the Scope to the EuroScope profile and its classic bar; YAAT's own.</summary>
-    YaatProfileEuroScope,
+    /// <summary>The DATABLOCK item DEFAULT, which gives the room the profile's own datablock; YAAT's own.</summary>
+    YaatDatablockDefault,
+
+    /// <summary>The DATABLOCK item EUROSCOPE, which gives the room the EuroScope datablock on every track; YAAT's own.</summary>
+    YaatDatablockEuroScope,
 
     /// <summary>The DISPLAY item DCNF, which steps deconfliction to its next mode; YAAT's own.</summary>
     YaatDisplayDcnf,
@@ -710,6 +716,7 @@ public static class EramButtonTypeExtensions
             EramButtonType.PrefsetDelete => ("DELETE", ""),
             EramButtonType.YaatMenu => ("YAAT", ""),
             EramButtonType.YaatProfileMenu => ("PROFILE", ""),
+            EramButtonType.YaatDatablockMenu => ("DATABLOCK", ""),
             EramButtonType.YaatToolsMenu => ("TOOLS", ""),
             EramButtonType.YaatDisplayMenu => ("DISPLAY", ""),
             EramButtonType.YaatDbMenu => ("DB", ""),
@@ -721,7 +728,8 @@ public static class EramButtonTypeExtensions
             EramButtonType.YaatProfileStars => ("STARS", ""),
             EramButtonType.YaatProfileEram => ("ERAM", ""),
             EramButtonType.YaatProfileMixed => ("MIXED", ""),
-            EramButtonType.YaatProfileEuroScope => ("EUROSCOPE", ""),
+            EramButtonType.YaatDatablockDefault => ("DEFAULT", ""),
+            EramButtonType.YaatDatablockEuroScope => ("EUROSCOPE", ""),
             EramButtonType.YaatDisplayDcnf => ("DCNF", ""),
             EramButtonType.YaatDisplayOffCntr => ("OFF", "CNTR"),
             EramButtonType.YaatToolSize => ("SIZE", ""),
@@ -783,13 +791,22 @@ public static class EramButtonTypeExtensions
             or EramButtonType.UnpairedTargetHistoryBrightness
             or EramButtonType.FdbBrightness
             or EramButtonType.FdbLine4Brightness
-            or EramButtonType.DwellBrightness => true,
+            or EramButtonType.DwellBrightness
+            or EramButtonType.TextBrightness => true,
             EramButtonType.MapBrightnessMenu or EramButtonType.MapBcg1 or EramButtonType.MapBcg2 => true,
             EramButtonType.FdbFontSize or EramButtonType.DestinationDisplay or EramButtonType.AircraftDataDisplay => true,
             EramButtonType.HistoryFilter => true,
             >= EramButtonType.Filter1 and <= EramButtonType.Filter40 => true,
             >= EramButtonType.PrefsetSet and <= EramButtonType.PrefsetDelete => true,
-            >= EramButtonType.YaatMenu and <= EramButtonType.YaatDisplayRrCenter => true,
+            _ when type.IsYaat() => true,
             _ => false,
         };
+
+    /// <summary>
+    /// Whether the button is YAAT's own rather than ERAM's: HIDE TOOLBAR, SHOW TOOLBAR and the YAAT menu's buttons, from
+    /// <see cref="EramButtonType.YaatMenu"/> to <see cref="EramButtonType.YaatDisplayRrCenter"/>.
+    /// </summary>
+    /// <param name="type">The button asked about.</param>
+    public static bool IsYaat(this EramButtonType type) =>
+        type is EramButtonType.HideToolbar or EramButtonType.ShowToolbar or (>= EramButtonType.YaatMenu and <= EramButtonType.YaatDisplayRrCenter);
 }

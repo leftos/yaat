@@ -9,14 +9,17 @@ namespace Yaat.Sim.Tests.Weather;
 
 /// <summary>
 /// The content-addressed GFS grid registry and the attach of a profile's <see cref="WeatherProfile.WindGridHash"/> to its
-/// grid. The registry is process-wide, so every class that touches it runs in the one collection.
+/// grid. Each test works on its own isolated registry (<see cref="WindGridRegistry.IsolateForTests"/>).
 /// </summary>
-[Collection(WindGridRegistryCollection.Name)]
-public sealed class WindGridRegistryTests
+public sealed class WindGridRegistryTests : IDisposable
 {
     private const string LiveMetar = "KOAK 141153Z 29012KT 10SM FEW015 18/11 A2992";
 
-    public WindGridRegistryTests() => WindGridRegistry.ResetForTests();
+    private readonly IDisposable _isolation;
+
+    public WindGridRegistryTests() => _isolation = WindGridRegistry.IsolateForTests();
+
+    public void Dispose() => _isolation.Dispose();
 
     [Fact]
     public void Register_SameBytesTwice_ReturnsOneHashAndStoresOnce()
@@ -263,11 +266,8 @@ public sealed class WindGridRegistryTests
         return output.ToArray();
     }
 
-    /// <summary>
-    /// <paramref name="count"/> different, decodable GRIB2 files cut from the real sample: file k is the sample without the
-    /// messages of its k-th isobaric level.
-    /// </summary>
-    internal static List<byte[]> DistinctGrids(int count)
+    /// <summary>The real GFS sample's GRIB2 messages in file order, each with the isobaric level it holds.</summary>
+    internal static List<(double Level, byte[] Bytes)> SampleMessagesByLevel()
     {
         byte[] sample = Grib2ReaderTests.LoadSample();
         List<(double Level, byte[] Bytes)> messages = [];
@@ -280,14 +280,18 @@ public sealed class WindGridRegistryTests
             offset += length;
         }
 
+        return messages;
+    }
+
+    /// <summary>
+    /// <paramref name="count"/> different, decodable GRIB2 files cut from the real sample: file k is the sample without the
+    /// messages of its k-th isobaric level.
+    /// </summary>
+    internal static List<byte[]> DistinctGrids(int count)
+    {
+        List<(double Level, byte[] Bytes)> messages = SampleMessagesByLevel();
         List<double> levels = [.. messages.Select(m => m.Level).Distinct()];
         Assert.True(levels.Count >= count, $"the sample has {levels.Count} levels, fewer than {count}");
         return [.. levels.Take(count).Select(dropped => messages.Where(m => m.Level != dropped).SelectMany(m => m.Bytes).ToArray())];
     }
-}
-
-/// <summary>The xUnit collection of every test class that registers, resets or reads the process-wide <see cref="WindGridRegistry"/>.</summary>
-public static class WindGridRegistryCollection
-{
-    public const string Name = "WindGridRegistry";
 }

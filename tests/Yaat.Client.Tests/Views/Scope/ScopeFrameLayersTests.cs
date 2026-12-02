@@ -49,7 +49,8 @@ public class ScopeFrameLayersTests
             VectorOwnership: ownership,
             HistoryCount: history,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
-            IntentPaths: new ScopeIntentPathCache()
+            IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: ScopeTemplates.EramId
         );
         return ScopeFrame.Build(input);
     }
@@ -143,7 +144,8 @@ public class ScopeFrameLayersTests
             LensPathCallsigns: new HashSet<string> { "UNO1" },
             NavDb: NavigationDatabase.ForTesting(),
             LensQueue: lensQueue,
-            QueueHoveredCallsign: queueHovered
+            QueueHoveredCallsign: queueHovered,
+            SymbolTemplateId: ScopeTemplates.EramId
         );
         return ScopeFrame.Build(input);
     }
@@ -194,7 +196,8 @@ public class ScopeFrameLayersTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            LensCheckIn: lensCheckIn
+            LensCheckIn: lensCheckIn,
+            SymbolTemplateId: ScopeTemplates.EramId
         );
         return ScopeFrame.Build(input);
     }
@@ -311,7 +314,8 @@ public class ScopeFrameLayersTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            CrrGroups: groups
+            CrrGroups: groups,
+            SymbolTemplateId: templateId
         );
         return ScopeFrame.Build(input);
     }

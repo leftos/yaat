@@ -160,10 +160,32 @@ public sealed class ApproachClearanceDto
     public double? InterceptCaptureDistanceNm { get; init; }
     public double? InterceptCaptureAngleDeg { get; init; }
 
+    /// <summary>The intercept angle the capture's own rule judged; older snapshots omit it and the grade falls back to the
+    /// angle against the final approach course.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? InterceptCaptureJudgedAngleDeg { get; init; }
+
+    /// <summary>True for a capture made by a JFAC/JLOC join with no approach clearance in force; written only when true,
+    /// so older snapshots omit it and restore as a graded capture.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? InterceptCapturedOnJoin { get; init; }
+
     /// <summary>True when a PTACF forced intercept captured the localizer (the glideslope-
     /// established gate is bypassed for it). Optional (defaults false) so older snapshots and
     /// relaxed JFAC/JLOC joins round-trip to the gated behavior.</summary>
     public bool ForcedInterceptCapture { get; init; }
+
+    /// <summary>The altitude at the localizer capture; older snapshots and clearances with no capture omit it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? InterceptCaptureAltitudeFt { get; init; }
+
+    /// <summary>The altitude against the glideslope at the localizer capture (+ above); omitted with no capture.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? InterceptCaptureGsDeviationFt { get; init; }
+
+    /// <summary>The chart's minimum glideslope intercept altitude read at the capture; omitted when none was read.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? InterceptCaptureMinGsInterceptFt { get; init; }
 
     /// <summary>True while a controller's altitude given outside the final approach fix is held until established; written
     /// only when true, so older snapshots omit it and restore unheld.</summary>
@@ -2267,6 +2289,11 @@ public sealed class HoldingPatternPhaseDto : PhaseDto
     /// before the field deserialize cleanly.</summary>
     public bool IsHoldInLieu { get; init; }
 
+    /// <summary>The altitude a hold-in-lieu is flown at past its fix. Optional (null for every other hold) and written only
+    /// when set, so recordings made before the field deserialize cleanly.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? HoldAltitudeFt { get; init; }
+
     /// <summary>The hold is the published missed-approach hold its approach's missed-approach fixes end in. Optional
     /// (defaults false) and written only when true, so recordings made before the field deserialize cleanly.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -2345,6 +2372,14 @@ public sealed class InterceptCoursePhaseDto : PhaseDto
     /// <summary>JFAC/JLOC relaxed armed join (captures at any cut). Optional (defaults
     /// false) so recordings made before the field deserialize cleanly.</summary>
     public bool RelaxedJoin { get; init; }
+
+    /// <summary>A visual join's predicted timeout in seconds; null (left out) is the 180 s default.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? TimeoutSeconds { get; init; }
+
+    /// <summary>True for a visual approach's join onto the final; null (left out) is any other intercept.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? VisualJoin { get; init; }
 }
 
 public sealed class DepartureProcedurePhaseDto : PhaseDto

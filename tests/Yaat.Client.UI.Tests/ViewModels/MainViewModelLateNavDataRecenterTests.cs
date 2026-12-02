@@ -28,6 +28,7 @@ public class MainViewModelLateNavDataRecenterTests
                 ScenarioName = "OAK scenario",
                 PrimaryAirportId = "OAK",
                 PositionDisplayConfig = null,
+                StudentPositionCallsign = null,
                 FlightStripsConfig = null,
                 Aircraft = [],
                 ElapsedSeconds = 0,

@@ -15,6 +15,7 @@ public class ScopeProfileTests
     private static readonly string[] ShippedToolbar =
     [
         "profile",
+        "datablock",
         "range",
         "others",
         "vector",

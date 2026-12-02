@@ -77,7 +77,10 @@ public enum ScopeBlockColor
     /// <summary>Assigned to the user: the user's assignment tint.</summary>
     AssignedToMe,
 
-    /// <summary>Assigned to someone else or no one: the user's unassigned tint.</summary>
+    /// <summary>Assigned to no RPO: the user's unassigned tint.</summary>
+    Unassigned,
+
+    /// <summary>Assigned to an RPO who is not the user: the user's other-RPO tint.</summary>
     AssignedToOther,
 
     /// <summary>Middle-click highlight (cyan).</summary>
@@ -93,7 +96,10 @@ public enum ScopeTintRole
     /// <summary>Assigned to the user: the user's assignment tint.</summary>
     AssignedToMe,
 
-    /// <summary>Assigned to someone else or no one: the user's unassigned tint.</summary>
+    /// <summary>Assigned to no RPO: the user's unassigned tint.</summary>
+    Unassigned,
+
+    /// <summary>Assigned to an RPO who is not the user: the user's other-RPO tint.</summary>
     AssignedToOther,
 }
 

@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YAAT-3228: sector slices in the Ctrl+hover label</title>
+<style>
+  :root { --page: #15171b; --ink: #e6e8eb; --muted: #9aa1ab; --accent: #6fd3c4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 28px 32px; width: max-content; background: var(--page); color: var(--ink);
+         font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 22px; font-weight: 600; }
+  .sub { margin: 0 0 20px; color: var(--muted); max-width: 1300px; }
+  .sub code, .foot code { font-family: Consolas, Menlo, monospace; color: var(--ink); white-space: nowrap; }
+  svg text { white-space: pre; }
+  .lanes { display: grid; grid-template-columns: repeat(4, 462px); gap: 22px; }
+  .lane { background: #1e2127; border: 1px solid #2c3038; border-radius: 8px; padding: 14px 10px 12px; }
+  .lane.rec { border-color: #3f7d74; }
+  .head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 4px 4px; }
+  .letter { font-size: 26px; font-weight: 700; line-height: 1; }
+  .tag { font-size: 12px; color: var(--accent); border: 1px solid #3f7d74; border-radius: 10px; padding: 0 8px; }
+  .title { font-weight: 600; }
+  .cap { margin: 0 4px 10px; color: #c7ccd3; font-size: 13px; min-height: 95px; }
+  .cap b { color: #f0b46a; font-weight: 600; }
+  .state { margin: 10px 4px 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  svg.scope { display: block; width: 440px; height: 300px; background: #000; border: 1px solid #2c3038; }
+  .foot { margin-top: 18px; color: var(--muted); font-size: 12.5px; max-width: 1180px; }
+</style>
+</head>
+<body>
+<h1>YAAT-3228: sector slices in the Ctrl+hover label</h1>
+<p class="sub">Today, Ctrl+hover draws one line, <code>MVA 3000 (9)</code>, in today's label style: Consolas 13&nbsp;px, white text, black box at 78&nbsp;% opacity, 3&nbsp;px corners, offset 14&nbsp;px right and down from the pointer. Each lane adds every sector slice over the point. Top scope: pointer over an empty map. Bottom scope: pointer on UAL123's target at FL240. Lanes A and D write altitudes the way the vZOA visualizer (airspace.oakartcc.org) does: hundreds of feet in three digits (<code>SFC 080 190 340 UNL</code>), floor and ceiling in aligned columns; lanes B and C keep the brief's form (<code>SFC–10000</code>, <code>FL200–FL330</code>).</p>
+<div class="lanes" id="lanes"></div>
+<p class="foot">What vZOA shows on hover (TRACON and Center tabs): one row per slice, <code>Sutro [D]  120  190</code>, name and [area] in the sector's map colour, floor and ceiling as three-digit hundreds or SFC/UNL, sorted highest first, no MVA and no highlight. Only the label changes between lanes; the targets and map are the same in every lane. Sector names, owners and altitudes are made-up examples.</p>
+
+<script>
+"use strict";
+const FONT = 13, PAD_X = 5, PAD_Y = 3, GAP = 14, RADIUS = 3, PITCH = 16, RULE_GAP = 6;
+const FONT_CSS = FONT + "px Consolas, Menlo, 'DejaVu Sans Mono', monospace";
+const WHITE = "#ffffff", DIM = "#8a8a8a", LABEL_BG = "rgba(0,0,0,0.784)";
+const TARGET = "rgb(0,243,0)", MAP = "rgb(100,100,100)";
+const NS = "http://www.w3.org/2000/svg";
+
+const measureCtx = document.createElement("canvas").getContext("2d");
+measureCtx.font = FONT_CSS;
+const textWidth = s => measureCtx.measureText(s).width;
+
+// Each slice: name, owner, floor and ceiling in hundreds of feet ("SFC"/"UNL" as strings), vZOA-style colour; listed lowest first.
+const EMPTY = {
+  mva: "MVA 4000 (12)",
+  slices: [
+    { name: "Woodside", owner: "NCT B", floor: "SFC", ceil: 100, color: "#d1b35a" },
+    { name: "Cedar", owner: "ZOA 40", floor: 100, ceil: 230, color: "#e8c020" },
+    { name: "Pac South", owner: "ZOA 14", floor: 240, ceil: "UNL", color: "#38cbbd" },
+  ],
+  hi: -1,
+};
+const OVER = {
+  mva: "MVA 3000 (9)",
+  slices: [
+    { name: "Woodside", owner: "NCT B", floor: "SFC", ceil: 100, color: "#d1b35a" },
+    { name: "Cedar", owner: "ZOA 40", floor: 100, ceil: 190, color: "#e8c020" },
+    { name: "Pac South", owner: "ZOA 14", floor: 200, ceil: 330, color: "#38cbbd" },
+    { name: "Oakland High", owner: "ZOA 35", floor: 340, ceil: "UNL", color: "#b9a3e3" },
+  ],
+  hi: 2,
+};
+
+const briefAlt = a => typeof a === "string" ? a : (a >= 180 ? "FL" + String(a).padStart(3, "0") : String(a * 100));
+const vzoaAlt = a => typeof a === "string" ? a : String(a).padStart(3, "0");
+const briefText = s => `${s.name} (${s.owner}) ${briefAlt(s.floor)}–${briefAlt(s.ceil)}`;
+// vZOA columns: name padded to the longest in this label, then floor and ceiling, three characters each.
+function vzoaRows(slices, nameOf) {
+  const w = Math.max(...slices.map(s => nameOf(s).length));
+  return slices.map(s => ({ name: nameOf(s).padEnd(w), alts: `  ${vzoaAlt(s.floor).padStart(3)}  ${vzoaAlt(s.ceil).padStart(3)}` }));
+}
+const highFirst = state => state.slices.map((s, i) => ({ s, i })).reverse();
+
+const LANES = [
+  { letter: "A", rec: true, title: "MVA, rule, slices high to low, inverse video",
+    cap: "Reads top-down like a stack chart: the MVA first, then the sky from the top down in vZOA's columns, so floors and ceilings line up; the aircraft's slice is a solid white bar. <b>Worst case:</b> the bar is the brightest thing on the scope and can pull the eye off the target.",
+    build: buildA },
+  { letter: "B", title: "Same order, ▶ marker, others dimmed",
+    cap: "Same stack in the brief's text form; the aircraft's slice gets a leading ▶ and full white while the rest drop to grey. <b>Worst case:</b> grey lines read as inactive, the two-character gutter appears only over a target, and ragged FL/feet text is harder to scan.",
+    build: buildB },
+  { letter: "C", title: "Slices low to high, MVA last, outline box",
+    cap: "Reads bottom-up like an altimeter: SFC first, UNL just above the MVA at the bottom; the aircraft's slice is outlined. <b>Worst case:</b> the MVA, read most often today, moves from line 1 to the last line, and a 1 px outline is easy to miss.",
+    build: buildC },
+  { letter: "D", title: "As the vZOA site lists them",
+    cap: "vZOA's hover table copied: name [owner] in the sector's map colour, floor and ceiling columns, highest first; MVA kept on top; the aircraft's row is bold. <b>Worst case:</b> YAAT's scope draws no sector colours, so the colours key nothing, dark ones (vZOA's navy) vanish on black, and bold is a weak highlight.",
+    build: buildD },
+];
+
+// Lines are {text, color, kind, spans}; kind "rule" draws a separator, "inverse" a filled bar, "box" an outline.
+function buildA(state) {
+  const rows = vzoaRows(state.slices, s => `${s.name} (${s.owner})`);
+  const lines = [{ text: state.mva, color: WHITE }, { kind: "rule" }];
+  for (const { i } of highFirst(state)) lines.push({ text: rows[i].name + rows[i].alts, color: WHITE, kind: i === state.hi ? "inverse" : "" });
+  return lines;
+}
+function buildB(state) {
+  const lead = state.hi >= 0;
+  const lines = [{ text: (lead ? "  " : "") + state.mva, color: lead ? DIM : WHITE }, { kind: "rule" }];
+  for (const { s, i } of highFirst(state)) {
+    const on = i === state.hi;
+    lines.push({ text: (lead ? (on ? "▶ " : "  ") : "") + briefText(s), color: (!lead || on) ? WHITE : DIM, bold: on });
+  }
+  return lines;
+}
+function buildC(state) {
+  const lines = state.slices.map((s, i) => ({ text: briefText(s), color: WHITE, kind: i === state.hi ? "box" : "" }));
+  lines.push({ kind: "rule" });
+  lines.push({ text: state.mva, color: WHITE });
+  return lines;
+}
+function buildD(state) {
+  const rows = vzoaRows(state.slices, s => `${s.name} [${s.owner}]`);
+  const lines = [{ text: state.mva, color: WHITE }, { kind: "rule" }];
+  for (const { s, i } of highFirst(state)) {
+    const r = rows[i];
+    lines.push({ text: r.name + r.alts, bold: i === state.hi, spans: [{ text: r.name, color: s.color }, { text: r.alts, color: WHITE }] });
+  }
+  return lines;
+}
+
+function el(name, attrs, parent, text) {
+  const node = document.createElementNS(NS, name);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  if (parent) parent.appendChild(node);
+  return node;
+}
+
+function drawLabel(svg, at, lines) {
+  const g = el("g", { "font-family": "Consolas, Menlo, 'DejaVu Sans Mono', monospace", "font-size": FONT }, svg);
+  const x = at.x + GAP;
+  let baseline = at.y + GAP + FONT;
+  const width = Math.max(...lines.filter(l => l.kind !== "rule").map(l => textWidth(l.text)));
+  const placed = [];
+  for (const line of lines) {
+    if (line.kind === "rule") { placed.push({ line, y: baseline - FONT + RULE_GAP / 2 - 1 }); baseline += RULE_GAP; continue; }
+    placed.push({ line, y: baseline });
+    baseline += PITCH;
+  }
+  const lastBaseline = baseline - PITCH;
+  const top = at.y + GAP - PAD_Y;
+  el("rect", { x: x - PAD_X, y: top, width: width + 2 * PAD_X, height: lastBaseline + PAD_Y - top + 1,
+               rx: RADIUS, fill: LABEL_BG }, g);
+  for (const { line, y } of placed) {
+    if (line.kind === "rule") {
+      el("line", { x1: x - 1, x2: x + width + 1, y1: y, y2: y, stroke: "rgba(255,255,255,0.55)", "stroke-width": 1 }, g);
+      continue;
+    }
+    if (line.kind === "inverse") {
+      el("rect", { x: x - 3, y: y - FONT + 1, width: width + 6, height: PITCH - 1, fill: WHITE }, g);
+    }
+    if (line.kind === "box") {
+      el("rect", { x: x - 2.5, y: y - FONT + 0.5, width: width + 5, height: PITCH - 1, fill: "none", stroke: WHITE, "stroke-width": 1 }, g);
+    }
+    const fill = line.kind === "inverse" ? "#000000" : line.color;
+    if (line.spans) {
+      const t = el("text", { x, y, "font-weight": line.bold ? 700 : 400, "xml:space": "preserve" }, g);
+      for (const sp of line.spans) el("tspan", { fill: sp.color }, t, sp.text);
+      continue;
+    }
+    el("text", { x, y, fill, "font-weight": line.bold ? 700 : 400, "xml:space": "preserve" }, g, line.text);
+  }
+  return { left: x - PAD_X, top, right: x + width + PAD_X, bottom: lastBaseline + PAD_Y };
+}
+
+function drawPointer(svg, at) {
+  const d = `M${at.x},${at.y} l0,15 l3.6,-3.4 l2.6,5.8 l2.4,-1.1 l-2.6,-5.6 l5,0 z`;
+  el("path", { d, fill: "#ffffff", stroke: "#000000", "stroke-width": 1, "stroke-linejoin": "round" }, svg);
+}
+
+function drawTarget(svg, t) {
+  const g = el("g", {}, svg);
+  for (let k = 1; k <= 4; k++) {
+    el("circle", { cx: t.x - t.dx * k, cy: t.y - t.dy * k, r: 1.6, fill: "rgb(0,120,0)" }, g);
+  }
+  el("path", { d: `M${t.x - 4},${t.y + 4} L${t.x + 4},${t.y - 4} M${t.x - 4},${t.y - 4} L${t.x + 4},${t.y + 4}`,
+               stroke: TARGET, "stroke-width": 1.6 }, g);
+  const lx = t.x + t.lead.x, ly = t.y + t.lead.y;
+  el("line", { x1: t.x + Math.sign(t.lead.x) * 5, y1: t.y + Math.sign(t.lead.y) * 5, x2: lx, y2: ly, stroke: TARGET, "stroke-width": 1 }, g);
+  const tx = t.lead.x >= 0 ? lx + 3 : lx - 3, anchor = t.lead.x >= 0 ? "start" : "end";
+  const top = ly - 6 - 14 * (t.block.length - 1) / 2;
+  t.block.forEach((s, i) => el("text", { x: tx, y: top + i * 14 + 4, fill: TARGET, "font-family": "Consolas, monospace",
+                                         "font-size": 12, "text-anchor": anchor, "xml:space": "preserve" }, g, s));
+}
+
+function drawMap(svg) {
+  const g = el("g", { stroke: MAP, fill: "none", "stroke-width": 1 }, svg);
+  el("circle", { cx: 40, cy: 340, r: 200 }, g);
+  el("circle", { cx: 40, cy: 340, r: 290 }, g);
+  el("path", { d: "M0,170 L90,185 L210,60 L270,0" }, g);
+  el("path", { d: "M210,60 L440,130" }, g);
+  el("path", { d: "M290,300 L330,240 L440,255", "stroke-dasharray": "6 5" }, g);
+  const fixes = [[40, 45, "PORTE"], [300, 40, "ARCHI"], [405, 195, "SUNOL"]];
+  for (const [x, y, n] of fixes) {
+    el("path", { d: `M${x - 4},${y} h8 M${x},${y - 4} v8`, stroke: MAP, "stroke-width": 1 }, svg);
+    el("text", { x: x + 6, y: y - 5, fill: "rgb(150,150,150)", "font-family": "Consolas, monospace", "font-size": 11 }, svg, n);
+  }
+}
+
+const POINTER = { x: 100, y: 105 };
+const OTHER_TARGETS = [
+  { x: 405, y: 280, dx: -6, dy: 2, lead: { x: -18, y: -18 }, block: ["SWA2214", "110 B737"] },
+  { x: 45, y: 272, dx: 5, dy: -5, lead: { x: 18, y: -18 }, block: ["N712QS", "150 C56X"] },
+  { x: 415, y: 95, dx: 6, dy: 5, lead: { x: -18, y: -18 }, block: ["DAL1897", "350 A321"] },
+];
+const HOVERED = { x: POINTER.x, y: POINTER.y, dx: 6, dy: -4, lead: { x: 20, y: -22 }, block: ["UAL123", "240 B738"] };
+
+function scope(over, build) {
+  const svg = el("svg", { class: "scope", viewBox: "0 0 440 300", width: 440, height: 300 });
+  drawMap(svg);
+  for (const t of OTHER_TARGETS) drawTarget(svg, t);
+  if (over) drawTarget(svg, HOVERED);
+  const box = drawLabel(svg, POINTER, build(over ? OVER : EMPTY));
+  drawPointer(svg, POINTER);
+  svg.dataset.labelBox = JSON.stringify(box);
+  return svg;
+}
+
+const root = document.getElementById("lanes");
+for (const lane of LANES) {
+  const div = document.createElement("section");
+  div.className = "lane" + (lane.rec ? " rec" : "");
+  div.innerHTML = `<div class="head"><span class="letter">${lane.letter}</span><span class="title">${lane.title}</span>${lane.rec ? '<span class="tag">recommended</span>' : ""}</div><p class="cap">${lane.cap}</p>`;
+  const s1 = document.createElement("div"); s1.className = "state"; s1.textContent = "Over empty map: no highlight";
+  const s2 = document.createElement("div"); s2.className = "state"; s2.textContent = "Over UAL123 at FL240: its slice highlighted";
+  div.append(s1, scope(false, lane.build), s2, scope(true, lane.build));
+  root.appendChild(div);
+}
+</script>
+</body>
+</html>

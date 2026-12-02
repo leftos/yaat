@@ -23,7 +23,7 @@ public class ScopeShadowSymbolTests
     private const float RingInnerPx = 4.2f;
     private const float RingOuterPx = 5.8f;
 
-    private static readonly ScopePalette NoTints = new(null, null, SKColors.White);
+    private static readonly ScopePalette NoTints = new(null, null, SKColors.White, null);
 
     private static MapViewport Viewport =>
         new()
@@ -107,7 +107,8 @@ public class ScopeShadowSymbolTests
             VectorOwnership: ScopeVectorOwnership.Own,
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
-            IntentPaths: new ScopeIntentPathCache()
+            IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: ScopeTemplates.StarsId
         );
         return ScopeFrame.Build(input);
     }

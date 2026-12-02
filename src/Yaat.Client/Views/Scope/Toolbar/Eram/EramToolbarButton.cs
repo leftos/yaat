@@ -35,6 +35,7 @@ public sealed class EramToolbarButton : Grid
     {
         Type = type;
         Key = key;
+        ToolTip.SetTip(this, ScopeButtonTips.Of(type));
         Height = EramMasterLayout.ButtonHeight;
         Background = Brushes.Transparent;
         ColumnDefinitions = [new(EramMasterLayout.StripWidth, GridUnitType.Pixel), new(1, GridUnitType.Star)];

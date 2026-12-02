@@ -31,17 +31,17 @@ internal enum ScopeMiddleClickAction
 public readonly record struct ScopeMiddleHit(bool OnEramFieldA, ScopeFieldAction Action);
 
 /// <summary>
-/// The row a middle click on the Scope takes. On a track the row is picked by the template the block draws with, which the
-/// caller resolves (<see cref="ScopeOwnerKind.Resolve"/>): an ERAM block fills the track into a non-empty preview and runs it; with an empty
-/// preview its Field A runs <c>QF</c>, and its HSF indicator, VCI cell or a field with an action does what a plain left click
-/// does there; a STARS or EuroScope block toggles its highlight whatever the preview holds (strict CRC). On the map the row is
-/// picked by the entry layout: ERAM (and Mixed) fills the point into a non-empty preview and runs it. The armed Rings tool
-/// takes every middle click for nothing.
+/// The row a middle click on the Scope takes. On a track the row is picked by the template the caller resolves for it
+/// (<see cref="ScopeOwnerKind.Resolve"/>): the profile's with text in the preview, the block's with none. ERAM fills the track
+/// into a non-empty preview and runs it; with an empty preview an ERAM block's Field A runs <c>QF</c>, and its HSF indicator,
+/// VCI cell or a field with an action does what a plain left click does there; STARS or EuroScope toggles the block's
+/// highlight whatever the preview holds (strict CRC). On the map the row is picked by the entry layout: ERAM (and Mixed) fills
+/// the point into a non-empty preview and runs it. The armed Rings tool takes every middle click for nothing.
 /// </summary>
 internal static class ScopeMiddleClick
 {
     /// <summary>
-    /// The row for a middle click, landing on <paramref name="hit"/>, on a track's target or block that draws with
+    /// The row for a middle click, landing on <paramref name="hit"/>, on a track's target or block that follows
     /// <paramref name="trackTemplateId"/>, the template already resolved for that track.
     /// </summary>
     public static ScopeMiddleClickAction OnTrack(string trackTemplateId, ScopeMiddleHit hit, bool hasText, bool ringsArmed)

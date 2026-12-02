@@ -184,7 +184,8 @@ public class ScopeRundownListTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             RundownRows: Rows(Item("Unsent", null)),
-            RundownOrigin: origin
+            RundownOrigin: origin,
+            SymbolTemplateId: ScopeTemplates.StarsId
         );
 
         return ScopeFrame.Build(input);

@@ -112,6 +112,10 @@ namespace Yaat.Client.Views.Scope;
 /// The top-left of the RUNDOWN title line's text box in canvas points, where the user dragged the list; null is
 /// <see cref="ScopeRundownList.DefaultOrigin"/>.
 /// </param>
+/// <param name="SymbolTemplateId">
+/// The template the target symbols, the pinned markers and the conflict ring follow, resolved per track as
+/// <paramref name="TemplateId"/> is: the profile's own, which the datablock setting leaves alone.
+/// </param>
 public sealed record ScopeFrameInput(
     IReadOnlyList<AircraftModel> Aircraft,
     AircraftModel? Selected,
@@ -129,6 +133,7 @@ public sealed record ScopeFrameInput(
     int HistoryCount,
     IReadOnlyDictionary<string, ScopeTrackRings> LocalRings,
     ScopeIntentPathCache IntentPaths,
+    string SymbolTemplateId,
     string? HoveredCallsign = null,
     string? VciHoveredCallsign = null,
     IReadOnlySet<string>? LocalDwellLockedCallsigns = null,
@@ -248,12 +253,19 @@ public sealed record ScopeTrack(
     public SKPoint BlockOffset { get; init; }
 
     /// <summary>
-    /// Whether the track draws in the ERAM look (it resolved to the ERAM template): its target glyph and track-position symbol
-    /// (<see cref="EramSymbols"/>) in place of the circle, its history as glyphs, its leader from 6 px out and its block in yellow.
+    /// Whether the track's block draws in the ERAM look (it resolved to the ERAM template): its block in yellow, its text at the
+    /// ERAM text's row pitch and its leader ending off the block's text box.
     /// </summary>
     public bool EramLook { get; init; }
 
-    /// <summary>The target glyph and track-position symbol an ERAM-look track draws; empty for any other.</summary>
+    /// <summary>
+    /// Whether the track's symbol draws in the ERAM look (its symbol template, the profile's, resolved to ERAM's
+    /// whatever the datablock): its target glyph and track-position symbol (<see cref="EramSymbols"/>) in place of the circle, its
+    /// history as glyphs and its leader from 6 px out.
+    /// </summary>
+    public bool EramSymbolLook { get; init; }
+
+    /// <summary>The target glyph and track-position symbol an ERAM-symbol track draws; empty for any other.</summary>
     public EramSymbolState EramSymbols { get; init; }
 
     /// <summary>
@@ -324,6 +336,12 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
     public string UnownedTemplateId { get; init; } = ScopeTemplates.EramId;
 
     /// <summary>
+    /// The template the target symbols, the pinned markers and the conflict ring follow (<see cref="ScopeFrameInput.SymbolTemplateId"/>):
+    /// the profile's own, which the datablock setting leaves alone.
+    /// </summary>
+    public required string SymbolTemplateId { get; init; }
+
+    /// <summary>
     /// The RUNDOWN overlay this frame draws at its origin (<see cref="ScopeFrameInput.RundownRows"/>,
     /// <see cref="ScopeFrameInput.RundownOrigin"/>).
     /// </summary>
@@ -372,6 +390,7 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
         return new ScopeFrame(input.TemplateId, tracks)
         {
             UnownedTemplateId = input.UnownedTemplateId,
+            SymbolTemplateId = input.SymbolTemplateId,
             Rundown = ScopeRundownList.Layout(input.RundownRows ?? [], input.Metrics, flashOn, input.RundownOrigin ?? ScopeRundownList.DefaultOrigin),
         };
     }
@@ -498,6 +517,7 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
     {
         bool isSelected = ReferenceEquals(ac, input.Selected);
         string templateId = ScopeOwnerKind.Resolve(input.TemplateId, ac, input.UnownedTemplateId);
+        string symbolTemplateId = ScopeOwnerKind.Resolve(input.SymbolTemplateId, ac, input.UnownedTemplateId);
         AircraftModel? atpaLead = Peer(byCallsign, ac.AtpaLeadCallsign);
         bool hidden = IsBlockHidden(input, ac, isSelected);
         bool locked = IsDwellLockedTrack(ac, templateId, input);
@@ -543,7 +563,7 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
             ScopeTrackLayers.HistoryDots(ac, input.HistoryCount, input.Viewport),
             RingsFor(ac, input, AtpaConeLead(ac, input.Alerts, atpaLead), offset) with
             {
-                ConflictRing = ConflictRingFor(ac, templateId, input, conflicts),
+                ConflictRing = ConflictRingFor(ac, symbolTemplateId, input, conflicts),
             },
             presentation.Level,
             presentation.ShowsLeader && !hidden,
@@ -561,29 +581,32 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
                     ? ScopeCrrReadout.Place(crr, new SKPoint(sx, sy), offset, input.MetricsFor(templateId))
                     : null,
         };
-        return WithEramLook(track, templateId, input);
+        return WithEramLook(track, templateId, symbolTemplateId, input);
     }
 
     /// <summary>
-    /// <paramref name="track"/> in the ERAM look when it resolved to the ERAM template (<paramref name="templateId"/>): its glyph
-    /// and track symbol at its level, the glyph of each of its newest HIST history samples (<see cref="EramHistoryGlyphs"/>) and
-    /// its block's row pitch; else unchanged, its history record forgotten so a return to the ERAM template seeds afresh.
+    /// <paramref name="track"/> with its block in the ERAM look when it resolved to the ERAM template
+    /// (<paramref name="templateId"/>), with its block's row pitch, and its symbol in the ERAM look when its symbol template
+    /// (<paramref name="symbolTemplateId"/>) resolved to it: its glyph and track symbol at its level and the glyph of each of its
+    /// newest HIST history samples (<see cref="EramHistoryGlyphs"/>); a track drawing no ERAM symbol has its history record
+    /// forgotten, so a return to it seeds afresh.
     /// </summary>
-    private static ScopeTrack WithEramLook(ScopeTrack track, string templateId, ScopeFrameInput input)
+    private static ScopeTrack WithEramLook(ScopeTrack track, string templateId, string symbolTemplateId, ScopeFrameInput input)
     {
-        if (templateId != ScopeTemplates.EramId)
+        ScopeTrack looked =
+            (templateId == ScopeTemplates.EramId) ? track with { EramLook = true, EramRowPitch = input.MetricsFor(templateId).LineHeight } : track;
+        if (symbolTemplateId != ScopeTemplates.EramId)
         {
             EramHistoryGlyphs.Forget(track.Aircraft);
-            return track;
+            return looked;
         }
 
         var symbols = EramSymbolState.Of(track.Aircraft, track.Level);
-        return track with
+        return looked with
         {
-            EramLook = true,
+            EramSymbolLook = true,
             EramSymbols = symbols,
             HistoryGlyphs = EramHistoryGlyphs.For(track.Aircraft, input.HistoryCount, symbols.Target),
-            EramRowPitch = input.MetricsFor(templateId).LineHeight,
         };
     }
 
@@ -659,19 +682,24 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
     }
 
     /// <summary>
-    /// The conflict ring of <paramref name="ac"/> while conflict alerts are on: on a block drawn with the ERAM template in a pair
-    /// <see cref="ScopeEramConflictGate"/> shows the viewer, the pair's ring (<see cref="EramRingRadii"/>) while CA RING is on;
+    /// The conflict ring of <paramref name="ac"/> while conflict alerts are on: on a target whose symbol template
+    /// (<paramref name="symbolTemplateId"/>) resolved to ERAM's, in a pair <see cref="ScopeEramConflictGate"/> shows the viewer,
+    /// the pair's ring (<see cref="EramRingRadii"/>) while CA RING is on;
     /// else, in a STARS pair, the 3 NM ring, dimmed while the pair is suppressed, whatever CA RING says (it governs ERAM rings
     /// only); else null.
     /// </summary>
-    private static ScopeConflictRing? ConflictRingFor(AircraftModel ac, string templateId, ScopeFrameInput input, ScopeConflictSets conflicts)
+    private static ScopeConflictRing? ConflictRingFor(AircraftModel ac, string symbolTemplateId, ScopeFrameInput input, ScopeConflictSets conflicts)
     {
         if (!input.Alerts.ShowConflictAlerts)
         {
             return null;
         }
 
-        if ((templateId == ScopeTemplates.EramId) && input.Alerts.ShowEramCaRing && conflicts.EramRingNm.TryGetValue(ac.Callsign, out double eramNm))
+        if (
+            (symbolTemplateId == ScopeTemplates.EramId)
+            && input.Alerts.ShowEramCaRing
+            && conflicts.EramRingNm.TryGetValue(ac.Callsign, out double eramNm)
+        )
         {
             return ScopeRingGeometry.ConflictRing(ac, eramNm, false, input.Viewport);
         }
@@ -944,9 +972,10 @@ public sealed record ScopeRenderSnapshot(
 
 /// <summary>The user-chosen colours a frame draws with; the render thread reads no preferences.</summary>
 /// <param name="AssignedToMe">The assignment tint, or null when it is off or its colour does not parse.</param>
-/// <param name="AssignedToOther">The unassigned tint, or null when it is off or its colour does not parse.</param>
+/// <param name="Unassigned">The unassigned tint, or null when it is off or its colour does not parse.</param>
 /// <param name="SelectedSymbol">The selected track's symbol colour.</param>
-public sealed record ScopePalette(SKColor? AssignedToMe, SKColor? AssignedToOther, SKColor SelectedSymbol);
+/// <param name="AssignedToOther">The other-RPO tint, or null when it is off or its colour does not parse.</param>
+public sealed record ScopePalette(SKColor? AssignedToMe, SKColor? Unassigned, SKColor SelectedSymbol, SKColor? AssignedToOther);
 
 /// <summary>
 /// Draws a <see cref="ScopeRenderSnapshot"/> back to front: background, video maps, every track's rings (J-ring, DRI halo,
@@ -1277,7 +1306,7 @@ public sealed partial class ScopeRenderer : IDisposable
             return;
         }
 
-        if (track.EramLook)
+        if (track.EramSymbolLook)
         {
             DrawEramHistory(canvas, dots, track.HistoryGlyphs, percent);
             return;
@@ -1716,7 +1745,7 @@ public sealed partial class ScopeRenderer : IDisposable
     /// </summary>
     private void DrawTrack(SKCanvas canvas, ScopeTrack track, SKFont font, ScopePalette palette, ScopeBrightness brightness)
     {
-        if (track.EramLook)
+        if (track.EramSymbolLook)
         {
             DrawEramSymbols(canvas, track, palette, brightness);
         }
@@ -1753,11 +1782,11 @@ public sealed partial class ScopeRenderer : IDisposable
 
     /// <summary>
     /// Draws <paramref name="track"/>'s leader in <paramref name="color"/> when its block shows one: from the symbol, or for an
-    /// ERAM-look track from <see cref="EramLeaderStart"/> (none when the block is too close), to <see cref="LeaderEnd"/>.
+    /// ERAM-symbol track from <see cref="EramLeaderStart"/> (none when the block is too close), to <see cref="LeaderEnd"/>.
     /// </summary>
     private void DrawLeader(SKCanvas canvas, ScopeTrack track, SKColor color)
     {
-        SKPoint? leaderStart = track.EramLook ? EramLeaderStart(track) : track.Symbol;
+        SKPoint? leaderStart = track.EramSymbolLook ? EramLeaderStart(track) : track.Symbol;
         bool drawsLeader = track.ShowsLeader && (leaderStart is not null);
         if (drawsLeader)
         {
@@ -2141,7 +2170,7 @@ public sealed partial class ScopeRenderer : IDisposable
 
     /// <summary>
     /// The colour of <paramref name="track"/>'s symbol: the selected colour when selected, else its tint, else the symbol blue
-    /// (an ERAM-look track's target glyph: the target yellow), at the stale alpha when it coasts. The highlight and student colours
+    /// (an ERAM-symbol track's target glyph: the target yellow), at the stale alpha when it coasts. The highlight and student colours
     /// leave the symbol alone.
     /// </summary>
     internal static SKColor SymbolColorOf(ScopeTrack track, ScopePalette palette)
@@ -2149,15 +2178,16 @@ public sealed partial class ScopeRenderer : IDisposable
         SKColor? tint = track.Tint switch
         {
             ScopeTintRole.AssignedToMe => palette.AssignedToMe,
+            ScopeTintRole.Unassigned => palette.Unassigned,
             ScopeTintRole.AssignedToOther => palette.AssignedToOther,
             _ => null,
         };
-        SKColor plain = track.EramLook ? EramGlyphs.TargetColor : SymbolColor;
+        SKColor plain = track.EramSymbolLook ? EramGlyphs.TargetColor : SymbolColor;
         return Stale(track, track.IsSelected ? palette.SelectedSymbol : (tint ?? plain));
     }
 
     /// <summary>
-    /// An ERAM-look block's colour: the middle-click highlight, else the user's assignment tint when set, else ERAM yellow
+    /// An ERAM-look block's colour: the middle-click highlight, else the user's RPO tint when set, else ERAM yellow
     /// (<see cref="EramDefaultBlockColor"/>); the student's ownership colours do not apply, as ERAM shows no ownership colour.
     /// </summary>
     private static SKColor ResolveEramBlockColor(ScopeTrack track, ScopePalette palette)
@@ -2167,6 +2197,7 @@ public sealed partial class ScopeRenderer : IDisposable
         {
             ScopeBlockColor.Highlighted => HighlightColor,
             ScopeBlockColor.AssignedToMe => palette.AssignedToMe ?? yellow,
+            ScopeBlockColor.Unassigned => palette.Unassigned ?? yellow,
             ScopeBlockColor.AssignedToOther => palette.AssignedToOther ?? yellow,
             _ => yellow,
         };
@@ -2219,6 +2250,7 @@ public sealed partial class ScopeRenderer : IDisposable
             ScopeBlockColor.StudentHighlighted => StarsHighlightColor,
             ScopeBlockColor.Highlighted => HighlightColor,
             ScopeBlockColor.AssignedToMe => palette.AssignedToMe ?? BlockColor,
+            ScopeBlockColor.Unassigned => palette.Unassigned ?? BlockColor,
             ScopeBlockColor.AssignedToOther => palette.AssignedToOther ?? BlockColor,
             _ => BlockColor,
         };

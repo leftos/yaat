@@ -5,10 +5,10 @@ using Yaat.Client.Views.Map;
 namespace Yaat.Client.Views.Scope;
 
 /// <summary>
-/// Draws the map tools on the Scope: under the tracks the range ring, gray at the RINGS brightness group, and at the MAP B
-/// brightness the FIX overlay's crosses (teal for the selected aircraft's programmed fixes, labelled with the hovered one) and
-/// the pinned markers' yellow diamonds with their names; and over every other layer the weather lines, STARS green mono 14
-/// at the bottom left growing upward, and the Ctrl-hover MVA label, white on a dark rounded box beside the pointer.
+/// Draws the map tools on the Scope: under the tracks the range ring, gray at the RINGS brightness group, the FIX overlay's
+/// crosses at the MAP B brightness (teal for the selected aircraft's programmed fixes, labelled with the hovered one), and the
+/// pinned markers as CRC draws its .FF markers (<see cref="DrawMarkers"/>); and over every other layer the weather lines, STARS
+/// green mono 14 at the bottom left growing upward, and the Ctrl-hover MVA label, white on a dark rounded box beside the pointer.
 /// </summary>
 internal sealed class ScopeMapToolsRenderer : IDisposable
 {
@@ -41,7 +41,16 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
     private const float FixLabelOffset = 6f;
     private const float LabelRise = 2f;
     private const float FixFontSize = 14f;
-    private const float MarkerSize = 6f;
+
+    // A marker's label: its line box's top-left sits 7 device pixels right of the point and 4 above it (CRC's EramText size 0,
+    // line height 8), so the 8-pixel caps' baseline is 4 below it; the glyphs sit CRC's 8 pixels apart.
+    private const int MarkerLabelDx = 7;
+    private const int MarkerLabelBaselineDy = 4;
+    private const float MarkerLabelPitch = 8f;
+
+    // CRC's EramGeomapSymbols cell is 13 x 15 device pixels with the point at column 6, row 7.
+    private const int GlyphCenterColumn = 6;
+    private const int GlyphCenterRow = 7;
 
     private static readonly SKColor RangeRingColor = new(100, 100, 100);
 
@@ -49,8 +58,70 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
 
     private static readonly SKColor ProgrammedFixColor = new(0, 220, 200);
 
-    // Yellow, apart from the gray fixes and the teal programmed ones.
-    private static readonly SKColor MarkerColor = new(255, 220, 0);
+    // CRC STARS's list colour (StarsDisplay.ColorListText, System.Drawing LimeGreen) and CRC ERAM's green (EramColor.Green).
+    private static readonly SKColor StarsMarkerColor = new(50, 205, 50);
+    private static readonly SKColor EramMarkerColor = new(0, 243, 0);
+
+    // CRC's EramGeomapSymbols size-1 glyphs as measured from its font, one string per row, '#' a lit device pixel.
+    private static readonly MarkerRun[] AirportGlyph = Runs([
+        ".............",
+        ".............",
+        ".............",
+        ".............",
+        ".............",
+        "....#####....",
+        "....#...#....",
+        "....#...#....",
+        "....#...#....",
+        "....#####....",
+    ]);
+
+    private static readonly MarkerRun[] VorGlyph = Runs([
+        ".............",
+        ".............",
+        "......#......",
+        "....##.##....",
+        "....#...#....",
+        "...#....#....",
+        "...#.....#...",
+        "...#.....#...",
+        "...#.....#...",
+        "...#.....#...",
+        "....#...#....",
+        "....##.##....",
+        "......#......",
+    ]);
+
+    private static readonly MarkerRun[] AirwayIntersectionGlyph = Runs([
+        ".............",
+        ".............",
+        ".............",
+        ".............",
+        "......#......",
+        ".....#.#.....",
+        ".....#.#.....",
+        "....#...#....",
+        "....#...#....",
+        "...#######...",
+    ]);
+
+    private static readonly MarkerRun[] NdbGlyph = Runs([
+        "..........#..",
+        "..........#..",
+        "......#..#...",
+        "....##.###...",
+        "....#...#....",
+        "...#...##....",
+        "...#...#.#...",
+        "...#..#..#...",
+        "...#..#..#...",
+        "...#.#...#...",
+        "....#...#....",
+        "....##.##....",
+        "...#..#......",
+        "...#.........",
+        "..#..........",
+    ]);
 
     private readonly SKPaint _fixPaint = new()
     {
@@ -66,17 +137,16 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
         IsAntialias = true,
     };
 
-    private readonly SKPaint _markerPaint = new()
-    {
-        Style = SKPaintStyle.Stroke,
-        StrokeWidth = 2,
-        IsAntialias = true,
-    };
+    // The markers' glyph pixels: hard device-pixel squares, no smoothing.
+    private readonly SKPaint _markerPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = false };
 
     private readonly SKPaint _fixLabelPaint = new() { IsAntialias = true };
     private readonly SKPaint _programmedFixLabelPaint = new() { IsAntialias = true };
-    private readonly SKPaint _markerLabelPaint = new() { IsAntialias = true };
+    private readonly SKPaint _markerLabelPaint = new() { IsAntialias = false };
     private readonly SKFont _fixFont = PlatformHelper.MonospaceFont(FixFontSize);
+
+    // The Terminus 12 px strike, YAAT's nearest to CRC's EramText size 0 (caps 8).
+    private readonly SKFont _markerFont = ScopeTextFonts.MakeFont(ScopeTextFonts.EramStrikePx[0]);
 
     private readonly SKPaint _textPaint = new() { Color = SKColors.White, IsAntialias = true };
     private readonly SKPaint _backgroundPaint = new() { Color = new SKColor(0, 0, 0, 200), IsAntialias = true };
@@ -95,7 +165,7 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
     // The stroke paints put in the Scope's line style each frame; each carries its base width in DIPs.
     private readonly (SKPaint Paint, float BaseWidth)[] _strokePaints;
 
-    public ScopeMapToolsRenderer() => _strokePaints = [(_ringPaint, 1f), (_fixPaint, 1f), (_programmedFixPaint, 2f), (_markerPaint, 2f)];
+    public ScopeMapToolsRenderer() => _strokePaints = [(_ringPaint, 1f), (_fixPaint, 1f), (_programmedFixPaint, 2f)];
 
     /// <summary>
     /// The radii of the range ring's circles <paramref name="stepPx"/> apart around <paramref name="center"/> that cross a
@@ -140,10 +210,12 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
 
     /// <summary>
     /// Draws the map tools under the tracks, in the Scope's line style like every other map stroke: the range ring of
-    /// <paramref name="overlays"/> at the RINGS brightness of <paramref name="brightness"/>, then its fixes and its pinned
-    /// markers at the MAP B brightness.
+    /// <paramref name="overlays"/> at the RINGS brightness of <paramref name="brightness"/>, then its fixes at the MAP B
+    /// brightness, then its pinned markers in CRC's look for the profile: the pinned markers' symbols and labels on any Scope
+    /// but an ERAM one in LimeGreen at LST, an ERAM Scope's (<paramref name="eramLook"/>) in ERAM green, the symbol at TARGETS
+    /// (CRC's PR TGT) and the label at TEXT.
     /// </summary>
-    public void DrawUnder(SKCanvas canvas, ScopeOverlays overlays, MapViewport vp, ScopeBrightness brightness)
+    public void DrawUnder(SKCanvas canvas, ScopeOverlays overlays, MapViewport vp, ScopeBrightness brightness, bool eramLook)
     {
         MapLineStyle.Apply(_strokePaints, MapLineStyle.GetScale(canvas));
         if (overlays.RangeRing is { } ring)
@@ -158,7 +230,7 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
 
         if (overlays.Markers is { } markers)
         {
-            DrawMarkers(canvas, markers, vp, brightness.MapB);
+            DrawMarkers(canvas, markers, vp, MarkerColorsOf(brightness, eramLook));
         }
     }
 
@@ -198,6 +270,7 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
         _programmedFixLabelPaint.Dispose();
         _markerLabelPaint.Dispose();
         _fixFont.Dispose();
+        _markerFont.Dispose();
     }
 
     private void DrawRangeRing(SKCanvas canvas, ScopeRangeRing ring, MapViewport vp, int percent)
@@ -242,10 +315,23 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
         }
     }
 
-    private void DrawMarkers(SKCanvas canvas, IReadOnlyList<ScopeMarker> markers, MapViewport vp, int percent)
+    /// <summary>The symbol and label colours of the pinned markers on a STARS Scope, or an ERAM one by <paramref name="eramLook"/>.</summary>
+    private static (SKColor Symbol, SKColor Label) MarkerColorsOf(ScopeBrightness brightness, bool eramLook) =>
+        eramLook
+            ? (ScopeBrightness.Apply(EramMarkerColor, brightness.Targets), ScopeBrightness.Apply(EramMarkerColor, brightness.Text))
+            : (ScopeBrightness.Apply(StarsMarkerColor, brightness.Lst), ScopeBrightness.Apply(StarsMarkerColor, brightness.Lst));
+
+    /// <summary>
+    /// Draws each pinned marker as CRC's <c>ScopeMarkerWaypoint.Render</c> does, in device pixels whatever the display scaling:
+    /// its symbol's glyph centred on the point, then its name with the line box's top-left at (x + 7, y - 4), no halo.
+    /// </summary>
+    private void DrawMarkers(SKCanvas canvas, IReadOnlyList<ScopeMarker> markers, MapViewport vp, (SKColor Symbol, SKColor Label) colors)
     {
-        _markerPaint.Color = ScopeBrightness.Apply(MarkerColor, percent);
-        _markerLabelPaint.Color = _markerPaint.Color;
+        _markerPaint.Color = colors.Symbol;
+        _markerLabelPaint.Color = colors.Label;
+        float scale = MapLineStyle.GetScale(canvas);
+        canvas.Save();
+        canvas.Scale(1f / scale);
         foreach (ScopeMarker marker in markers)
         {
             (float x, float y) = vp.LatLonToScreen(marker.Position.Lat, marker.Position.Lon);
@@ -254,17 +340,83 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
                 continue;
             }
 
-            // A diamond, to read apart from the fixes' crosses.
-            using var path = new SKPath();
-            path.MoveTo(x, y - MarkerSize);
-            path.LineTo(x + MarkerSize, y);
-            path.LineTo(x, y + MarkerSize);
-            path.LineTo(x - MarkerSize, y);
-            path.Close();
-            canvas.DrawPath(path, _markerPaint);
-            canvas.DrawText(marker.Name, x + MarkerSize + 2, y - LabelRise, SKTextAlign.Left, _fixFont, _markerLabelPaint);
+            int px = (int)MathF.Round(x * scale);
+            int py = (int)MathF.Round(y * scale);
+            foreach (MarkerRun run in GlyphOf(marker.Symbol))
+            {
+                canvas.DrawRect(SKRect.Create(px + run.Dx, py + run.Dy, run.Length, 1), _markerPaint);
+            }
+
+            DrawMarkerLabel(canvas, marker.Name, new SKPoint(px + MarkerLabelDx, py + MarkerLabelBaselineDy));
+        }
+
+        canvas.Restore();
+    }
+
+    private static MarkerRun[] GlyphOf(ScopeMarkerSymbol symbol) =>
+        symbol switch
+        {
+            ScopeMarkerSymbol.Airport => AirportGlyph,
+            ScopeMarkerSymbol.AirwayIntersection => AirwayIntersectionGlyph,
+            ScopeMarkerSymbol.Ndb => NdbGlyph,
+            _ => VorGlyph,
+        };
+
+    // The label glyph by glyph at CRC's pitch, its baseline at the point given, as ScopeRenderer.DrawTextAt places realistic text.
+    private void DrawMarkerLabel(SKCanvas canvas, string text, SKPoint baseline)
+    {
+        ushort[] glyphs = _markerFont.GetGlyphs(text);
+        if (glyphs.Length == 0)
+        {
+            return;
+        }
+
+        var positions = new SKPoint[glyphs.Length];
+        for (int i = 0; i < glyphs.Length; i++)
+        {
+            positions[i] = new SKPoint(baseline.X + (i * MarkerLabelPitch), baseline.Y);
+        }
+
+        using var builder = new SKTextBlobBuilder();
+        SKPositionedRunBuffer run = builder.AllocatePositionedRun(_markerFont, glyphs.Length);
+        run.SetGlyphs(glyphs);
+        run.SetPositions(positions);
+        using SKTextBlob? blob = builder.Build();
+        if (blob is not null)
+        {
+            canvas.DrawText(blob, 0f, 0f, _markerLabelPaint);
         }
     }
+
+    /// <summary>The horizontal runs of lit pixels in a glyph's rows, as offsets from the point at the cell's centre.</summary>
+    private static MarkerRun[] Runs(string[] rows)
+    {
+        var runs = new List<MarkerRun>();
+        for (int row = 0; row < rows.Length; row++)
+        {
+            string line = rows[row];
+            for (int col = 0; col < line.Length; col++)
+            {
+                if (line[col] != '#')
+                {
+                    continue;
+                }
+
+                int start = col;
+                while ((col + 1 < line.Length) && (line[col + 1] == '#'))
+                {
+                    col++;
+                }
+
+                runs.Add(new MarkerRun(start - GlyphCenterColumn, row - GlyphCenterRow, col - start + 1));
+            }
+        }
+
+        return [.. runs];
+    }
+
+    /// <summary>One horizontal run of a marker glyph's lit pixels: its left end's offset from the point and its length.</summary>
+    private readonly record struct MarkerRun(int Dx, int Dy, int Length);
 
     private void DrawWeather(SKCanvas canvas, ScopeWeatherText weather, float height)
     {

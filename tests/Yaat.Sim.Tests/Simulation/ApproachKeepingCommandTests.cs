@@ -124,7 +124,7 @@ public class ApproachKeepingCommandTests(ITestOutputHelper output)
                 Altitude = PlannedAltitude.Vfr(2000),
                 CruiseSpeed = 110,
             },
-            Procedure = new AircraftProcedure { DestinationRunway = null },
+            Procedure = new AircraftProcedure(),
         };
         ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = setup.DctFix, Position = new LatLon(fix.Lat, fix.Lon) });
         var cmd = new ClearedApproachCommand(
@@ -140,7 +140,7 @@ public class ApproachKeepingCommandTests(ITestOutputHelper output)
             CrossFixAltitude: null,
             CrossFixAltType: null
         );
-        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac);
+        CommandResult capp = ApproachCommandHandler.TryClearedApproach(cmd, ac, 0);
         Assert.True(capp.Success, capp.Message);
         engine.World.AddAircraft(ac);
 

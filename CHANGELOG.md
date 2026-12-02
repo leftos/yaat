@@ -4,6 +4,9 @@
 
 ### Added
 
+- The Radar View's STARS DCB has a MAP LIST tile, and the classic MAPS tray a SEARCH button, opening a list to find video maps by number or name and turn them on or off.
+- YAAT-only buttons on the STARS, MIXED and ERAM toolbars show a tooltip saying what each one does.
+- An IFR aircraft whose route runs out warns you once in the terminal as it turns direct to its destination.
 - The Airport Editor exports its map as GeoJSON (Ctrl+S), warns before overwriting a file's comments, and asks before closing with unsaved edits.
 - The Airport Editor marks taxiways as movement or non-movement area and writes the marks into the airport's sidecar in a YAAT source checkout.
 - The Airport Editor tags gate areas with airlines and a largest design group, tints their stands on the map, and Ctrl+click adds or removes a stand.
@@ -41,19 +44,81 @@
 - Tools › Airport Editor opens an airport map from the vNAS cache, a file or a folder, over its vNAS satellite image or USGS aerial tiles, and shows each feature's properties when clicked.
 - Load Scenario's ARTCC tab can download an ARTCC's scenarios for offline use, and lists the downloaded ones when the server's list is unavailable.
 - `TAXI … @B*` and `TAXIAUTO @B*` taxi an arrival to a free stand whose name starts with B and fits its type; the readback names the stand.
-- SAY and pilot-speech lines that aren't spoken aloud, and WRN warnings, play a soft sound you can change or turn off in Settings › Terminal › Sounds.
-- `HFROFF <airport> <minutes>` releases the held departures one every N minutes until they are back on schedule.
 
 ### Changed
 
+- EUROSCOPE is now a Radar datablock setting beside PROFILE, so any profile can draw Euroscope datablocks; saved EuroScope picks become STARS with Euroscope datablocks.
+- The Radar View's `.ff` markers draw as CRC STARS find-fix symbols with labels, dimmed by the new LST brightness (on ERAM, TARGETS and TEXT).
+- The Aircraft List Info column leads with `DVIA {STAR}` or `CVIA {SID}` for an aircraft descending or climbing via its procedure.
+- The Radar View keeps its saved view, favourite maps and METAR stars per student position (per scenario without one), so a position starts fresh.
+- A left click on a STARS track runs the entry in the preview on that track, as CRC does; `MIN` and `*T` still wait for their clicks.
+- Signing in to vEDST on a YAAT server now carries vEDST's PKCE and state checks through, so a leaked login code can no longer be reused.
 - A scenario whose ARWY triggers at time 0 set its runways now starts on them without asking the mentor.
-- The audible alert on pilot transmissions is now the SAY sound in Settings › Terminal › Sounds, on by default.
+
+### Fixed
+
+- Arrivals no longer go around for a moving runway occupant that will clear in time, deciding about 15 s from the threshold instead of 30.
+- The STARS DCB's six map tiles and MAPS submenu show the student position's map group, as CRC does, instead of the facility's lowest-numbered maps.
+- A STARS DCB tile lit by a setting, such as OTHERS or AUTO, no longer goes dark when you hover over it or click it.
+- A dialog opened from a window pinned on top, such as naming a new favorites set in the Favorites Editor, opens above it instead of hidden behind it.
+- STARS TERM CNTL (F4) or DROP on a departure the airport auto-track picked up now sticks, instead of the track being taken back within a second.
+- CAPP and JAPP join the approach at the fix on the aircraft's route instead of flying back to the transition's start, listing each fix once.
+- A crossing given with CFIX before CAPP or JAPP stays in force at that fix through the approach clearance.
+- A hold-in-lieu at the approach's first fix starts on reaching the fix and is flown at its published altitude.
+- A `DCT` to a fix ahead on a cleared approach keeps the approach clearance; a fix before a hold-in-lieu still flies it, one past it skips it.
+- Restating `CFIX` for a fix already on the route replaces its crossing, so the aircraft no longer loops back to cross the fix again.
+- A `CFIX` at a fix the aircraft already passed or a direct skipped is refused, and one off the route is added with a warning.
+- A new instruction cancels only queued AT and WAIT blocks on its own axes, naming each lost one, so `DCT` no longer drops an unrelated `AT 2000 APT MRY`.
+- With datablock colour sync on, a pointout the student sent shows in the student's colour, and the terminal no longer reports it acknowledged when the student hands the track off.
+- A horizontal scroll or wheel tilt on the Radar View or Ground View no longer zooms out.
+- Leaving a room clears its weather from the client, and rejoining narrows the Radar View's weather stations to the student position again.
+
+## v0.20.2-beta [2026/11/29]
+
+### Highlights
+
+- The Radar can tint aircraft assigned to other RPOs in their own colour (Settings › Radar).
+- Settings › Radar › Toolbar Scale sizes the STARS DCB, ERAM toolbar and YAAT Scope bar separately.
+- Unspoken SAY and pilot lines and WRN warnings play a soft sound, on by default (Settings › Terminal › Sounds).
+- The approach grade checks the glideslope at the final approach fix and marks down an ILS joined above it.
+
+### Added
+
+- The Radar can tint aircraft assigned to other RPOs in their own colour (Settings › Radar, off by default); the Unassigned tint now covers only aircraft no RPO holds.
+- Settings › Radar › Toolbar Scale sizes the STARS DCB, ERAM toolbar and YAAT Scope bar separately, from 50 to 300 percent.
+- SAY and pilot-speech lines that aren't spoken aloud, and WRN warnings, now play a soft sound in every session, on by default; change or turn it off in Settings › Terminal › Sounds.
+- `HFROFF <airport> <minutes>` releases the held departures one every N minutes until they are back on schedule.
+- EAPP's autocomplete offers a visual approach to each runway, such as `VIS28R`, after the published approaches.
+
+### Changed
+
+- A visual approach cleared after a heading (`FH 260, CVA 29R`) holds that heading and turns onto final where it meets the centerline, instead of entering the pattern.
+- CAPP and JAPP judge the procedure turn and the straight-in limit from the assigned heading when it meets the final approach course.
+- The approach grade measures the glideslope as the aircraft crosses the final approach fix; an approach that never reaches it shows "n/a" unless its intercept was marked down.
+- The approach grade marks down an ILS joined above the glideslope or below its intercept altitude, shown in the Session Report's new GS @ intercept column.
+- An approach flown on the published procedure, a held clearance or a direct-to is no longer marked down for the minimum intercept distance.
+- The approach grade judges intercept angles by the pilot's rule (runway number or course), and a JFAC or JLOC join without an approach clearance is neither graded nor warned as an illegal intercept.
+- With a pilot reaction delay set, a command the pilot would refuse, such as a visual approach without the field or traffic in sight, is refused when you issue it, not answered "Pilot complying" and warned later.
+- The old audible alert on pilot transmissions (off by default) is replaced by the SAY sound, which is on for everyone whatever the old setting was.
 - Under HFR, the first due runway departure spawns on time, held at its hold-short, and HFROFF keeps the scenario's spacing instead of bunching them.
 - A RUNDOWN entry's Modify… opens with the entry's current message filled in and selected, on the Radar and in the Rundowns window.
 - Typed commands refuse a radial, distance or FRD off a navaid that cannot give it, such as a DME distance off a plain VOR.
 
 ### Fixed
 
+- Clearing an aircraft again for the visual approach it is already flying keeps its path, speeds and queued commands, with no "cancelled" warning.
+- `WAIT 180; HO 4U` holds the handoff until the wait ends and keeps the aircraft's queued preset blocks, such as an AT-fix descent.
+- A bare WAIT or WAITD no longer clears the aircraft's queued commands or cancels its visual approach on final.
+- SPDN RFAS replaces only queued speed instructions instead of clearing the aircraft's whole queue.
+- An instrument approach clearance keeps the pilot's field-in-sight report, so a later CVA needs no new RFIS.
+- At a towered field a bare CVA clears the visual to the expected approach's runway instead of asking for the runway.
+- Aircraft held by an RPO who leaves, disconnects or is kicked show as unassigned on the other RPOs' screens at once.
+- A later CM or DM cancels an earlier crossing altitude on the aircraft's route, so it no longer levels at the old crossing (speeds still stand).
+- The terminal's "[Executing]" line for a block held behind a WAIT now reads "Wait 30 seconds done; executing …", not as if the wait were starting.
+- A heading or direct after EAPP VIS{runway} (or another approach or pattern assignment) keeps that runway instead of clearing it with the STAR.
+- A second EF on final no longer turns an arrival's landing into a touch-and-go; closed traffic still does touch-and-goes.
+- The take control (Ctrl+T) and quick bookmark keys work from every window, including a popped-out Radar, terminal or aircraft list.
+- Command autocomplete, argument suggestions and signature help work after the `** ` force-override prefix.
 - Standalone TACANs and DMEs, such as Moffett (NUQ) and Watsonville (WVI), are known fixes for routes, holds and readbacks, spoken "Moffett TACAN" and "Watsonville DME".
 - DA takes only the fields CRC lists and refuses a token it cannot read, such as KOAK*KAPC, instead of filing it as the aircraft type.
 - Scenario presets run DA, FP, VP, REMARKS, SQALL, SNALL and SSALL, also after WAIT, instead of refusing them as server-applied.

@@ -231,6 +231,35 @@ public class SnapshotRoundTripTests
     }
 
     /// <summary>
+    /// Whether a STAR's runway transition set the destination runway round-trips, so a resumed or replayed aircraft keeps
+    /// the record of where its runway came from; a non-STAR runway writes no flag, and a snapshot without it restores false.
+    /// </summary>
+    [Fact]
+    public void AircraftProcedure_DestinationRunwayFromStar_RoundTrips()
+    {
+        var fromStar = new AircraftProcedure();
+        fromStar.SetDestinationRunway("28R", fromStar: true);
+
+        string json = JsonSerializer.Serialize(fromStar.ToSnapshot(), RecordingJsonOptions.Default);
+        var restored = AircraftProcedure.FromSnapshot(JsonSerializer.Deserialize<AircraftProcedureDto>(json, RecordingJsonOptions.Default)!);
+
+        Assert.Equal("28R", restored.DestinationRunway);
+        Assert.True(restored.DestinationRunwayFromStar);
+
+        var nonStar = new AircraftProcedure();
+        nonStar.SetDestinationRunway("28R", fromStar: false);
+        string nonStarJson = JsonSerializer.Serialize(nonStar.ToSnapshot(), RecordingJsonOptions.Default);
+        Assert.DoesNotContain(nameof(AircraftProcedureDto.DestinationRunwayFromStar), nonStarJson, StringComparison.Ordinal);
+
+        JsonObject older = JsonNode.Parse(json)!.AsObject();
+        Assert.True(older.Remove(nameof(AircraftProcedureDto.DestinationRunwayFromStar)));
+        var withoutFlag = AircraftProcedure.FromSnapshot(older.Deserialize<AircraftProcedureDto>(RecordingJsonOptions.Default)!);
+
+        Assert.Equal("28R", withoutFlag.DestinationRunway);
+        Assert.False(withoutFlag.DestinationRunwayFromStar);
+    }
+
+    /// <summary>
     /// A fix's speed stamp round-trips through the recording serializer apart from its crossing stamp, and a published speed
     /// with no stamp comes back unstamped.
     /// </summary>
@@ -304,6 +333,50 @@ public class SnapshotRoundTripTests
             JsonSerializer.Serialize(Cleared(null).ToSnapshot(), RecordingJsonOptions.Default),
             StringComparison.Ordinal
         );
+    }
+
+    /// <summary>
+    /// YAAT-3111: the capture's judged intercept angle and its JFAC/JLOC join flag round-trip through the recording serializer,
+    /// and a clearance with no capture writes neither.
+    /// </summary>
+    [Fact]
+    public void ApproachClearance_InterceptCaptureJudgement_RoundTrips()
+    {
+        static ApproachClearance Cleared() =>
+            new()
+            {
+                TransitionName = null,
+                ApproachId = "I29RY",
+                AirportCode = "KFAT",
+                RunwayId = "29R",
+                FinalApproachCourse = new TrueHeading(305),
+            };
+
+        ApproachClearance captured = Cleared();
+        captured.InterceptCaptureJudgedAngleDeg = 28.5;
+        captured.InterceptCapturedOnJoin = true;
+        captured.InterceptCaptureAltitudeFt = 4000.0;
+        captured.InterceptCaptureGsDeviationFt = 480.0;
+        captured.InterceptCaptureMinGsInterceptFt = 1800.0;
+        ApproachClearance restored = RoundTripThroughJson(captured);
+        Assert.Equal(28.5, restored.InterceptCaptureJudgedAngleDeg);
+        Assert.True(restored.InterceptCapturedOnJoin);
+        Assert.Equal(4000.0, restored.InterceptCaptureAltitudeFt);
+        Assert.Equal(480.0, restored.InterceptCaptureGsDeviationFt);
+        Assert.Equal(1800.0, restored.InterceptCaptureMinGsInterceptFt);
+
+        ApproachClearance none = RoundTripThroughJson(Cleared());
+        Assert.Null(none.InterceptCaptureJudgedAngleDeg);
+        Assert.False(none.InterceptCapturedOnJoin);
+        string json = JsonSerializer.Serialize(Cleared().ToSnapshot(), RecordingJsonOptions.Default);
+        Assert.DoesNotContain("InterceptCaptureJudgedAngleDeg", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("InterceptCapturedOnJoin", json, StringComparison.Ordinal);
+        Assert.Null(none.InterceptCaptureGsDeviationFt);
+        Assert.Null(none.InterceptCaptureAltitudeFt);
+        Assert.Null(none.InterceptCaptureMinGsInterceptFt);
+        Assert.DoesNotContain("InterceptCaptureAltitudeFt", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("InterceptCaptureGsDeviationFt", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("InterceptCaptureMinGsInterceptFt", json, StringComparison.Ordinal);
     }
 
     /// <summary>

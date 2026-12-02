@@ -46,6 +46,7 @@ public sealed class ScopeButtonControl : Grid
         // The button is tagged with its id, so a lookup by id finds it.
         Button = new Button { Tag = model.Id, Classes = { "scopeButton" } };
         Button.Click += (_, _) => ViewModel?.Press(Model);
+        ToolTip.SetTip(Button, ScopeButtonTips.Of(model.Id));
         if (model.Kind == ScopeButtonKind.Spinner)
         {
             Button.PointerWheelChanged += OnSpinnerWheel;

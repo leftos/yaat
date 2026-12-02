@@ -231,14 +231,14 @@ public class ScopeExtraWindowTests
 
             vm.CloseExtraScopeView(extra);
 
-            Assert.Equal(77, ScopeStoreFixture.Store(root).LoadCurrent("ZOA", 2)!.RangeNm);
-            Assert.Null(ScopeStoreFixture.Store(root).LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot));
+            Assert.Equal(77, ScopeStoreFixture.Store(root).LoadPositionCurrent(ScopeStoreFixture.Position, 2)!.RangeNm);
+            Assert.Null(ScopeStoreFixture.Store(root).LoadPositionCurrent(ScopeStoreFixture.Position, ScopePrefSetStore.PrimarySlot));
 
             vm.PrimaryScope.SaveState();
 
-            Assert.Equal(33, ScopeStoreFixture.Store(root).LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot)!.RangeNm);
-            Assert.Equal(77, ScopeStoreFixture.Store(root).LoadCurrent("ZOA", 2)!.RangeNm);
-            Assert.Null(ScopeStoreFixture.Store(root).LoadCurrent("ZOA", 3));
+            Assert.Equal(33, ScopeStoreFixture.Store(root).LoadPositionCurrent(ScopeStoreFixture.Position, ScopePrefSetStore.PrimarySlot)!.RangeNm);
+            Assert.Equal(77, ScopeStoreFixture.Store(root).LoadPositionCurrent(ScopeStoreFixture.Position, 2)!.RangeNm);
+            Assert.Null(ScopeStoreFixture.Store(root).LoadPositionCurrent(ScopeStoreFixture.Position, 3));
             vm.PrimaryScope.Dispose();
         }
         finally

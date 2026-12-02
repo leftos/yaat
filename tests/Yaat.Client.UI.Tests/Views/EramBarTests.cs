@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -62,6 +63,23 @@ public class EramBarTests : IDisposable
         Assert.Same(first, scope.Toolbar.Find(EramButtonType.Filter1));
         Assert.Equal(before, scope.Toolbar.MenuButtons);
         Assert.True(first.IsOn);
+    }
+
+    [AvaloniaFact]
+    public async Task Geomap_WithAStarsMapGroup_ListsTheCatalogueInStarsIdOrder()
+    {
+        int[] catalogue = [590, .. Enumerable.Range(1, 44)];
+        MainViewModel main = await ScopeTestFixture.MainAsync();
+        LoadMaps(main, [590, 3, null, 10], catalogue);
+        await using Opened scope = Show(main, prefStore: null);
+
+        scope.Click(EramButtonType.GeomapMenu);
+
+        string[] ascending = [.. catalogue.Order().Select(id => id.ToString(CultureInfo.InvariantCulture))];
+        Assert.Equal("1", scope.Toolbar.Find(EramButtonType.Filter1)!.Line1);
+        string?[] filters = [.. FilterTypes().Select(type => scope.Toolbar.Find(type)?.Line1).TakeWhile(line => line is not null)];
+        Assert.True(filters.Length > 1);
+        Assert.Equal(ascending.Take(filters.Length), filters);
     }
 
     [AvaloniaFact]
@@ -179,6 +197,25 @@ public class EramBarTests : IDisposable
         scope.Click(EramButtonType.FdbBrightness, MouseButton.Left);
 
         Assert.Equal(start, fdb.Get(scope.Scope.Brightness));
+    }
+
+    [AvaloniaFact]
+    public async Task BrightText_MiddleRaisesTheTextBrightnessOneStep_LeftLowersIt()
+    {
+        await using Opened scope = await OpenAsync();
+        ScopeBrightnessGroup text = ScopeBrightness.FindGroup("text")!;
+        int start = text.Min + text.Step;
+        scope.Scope.RunCommand(ScopeToolbarButtons.BriteCommand("text", start));
+        scope.Click(EramButtonType.BrightnessMenu);
+
+        scope.Click(EramButtonType.TextBrightness, MouseButton.Middle);
+
+        Assert.Equal(start + text.Step, text.Get(scope.Scope.Brightness));
+        Assert.StartsWith(".scope brite text", scope.Main.StatusText);
+
+        scope.Click(EramButtonType.TextBrightness, MouseButton.Left);
+
+        Assert.Equal(start, text.Get(scope.Scope.Brightness));
     }
 
     [AvaloniaFact]
@@ -439,6 +476,33 @@ public class EramBarTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task YaatButtons_CarryTheirTooltips_AndEramsOwnButtonsNone()
+    {
+        await using Opened scope = await OpenAsync();
+        EramMasterToolbar toolbar = scope.Toolbar;
+        Assert.Equal(ScopeButtonTips.YaatOpener, ToolTip.GetTip(toolbar.Find(EramButtonType.YaatMenu)!) as string);
+        Assert.Null(ToolTip.GetTip(toolbar.Find(EramButtonType.ViewsMenu)!));
+
+        scope.Click(EramButtonType.YaatMenu);
+
+        Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.Auto), ToolTip.GetTip(toolbar.Find(EramButtonType.YaatAuto)!) as string);
+        Assert.Equal(ScopeButtonTips.Of(ScopeButtonId.Others), ToolTip.GetTip(toolbar.Find(EramButtonType.YaatOthers)!) as string);
+    }
+
+    [Fact]
+    public void EveryYaatEramButton_HasATooltip()
+    {
+        EramButtonType[] yaat = [.. Enum.GetValues<EramButtonType>().Where(t => t.IsYaat())];
+        foreach (EramButtonType type in yaat)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(ScopeButtonTips.Of(type)), $"{type} has no tooltip");
+        }
+
+        Assert.Null(ScopeButtonTips.Of(EramButtonType.ViewsMenu));
+        Assert.Null(ScopeButtonTips.Of(EramButtonType.CrrView));
+    }
+
+    [AvaloniaFact]
     public async Task Yaat_OpensItsMenu_HidingTheOtherButtonsInPlace_AndAgainCloses()
     {
         await using Opened scope = await OpenAsync();
@@ -648,19 +712,27 @@ public class EramBarTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task YaatProfileEuroScope_ShowsTheEuroScopeLookOnTheClassicToolbar()
+    public async Task YaatDatablockEuroScope_ShowsTheEuroScopeBlock_AndKeepsTheEramBar()
     {
         await using Opened scope = await OpenAsync();
+        ScopeProfileKind profile = scope.Scope.ProfileKind;
         scope.Click(EramButtonType.YaatMenu);
-        scope.Click(EramButtonType.YaatProfileMenu);
+        scope.Click(EramButtonType.YaatDatablockMenu);
 
-        scope.Click(EramButtonType.YaatProfileEuroScope);
+        scope.Click(EramButtonType.YaatDatablockEuroScope);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(ScopeProfileKind.EuroScope, scope.Scope.ProfileKind);
+        Assert.Equal(profile, scope.Scope.ProfileKind);
+        Assert.Equal(ScopeDatablockKind.EuroScope, scope.Scope.DatablockKind);
         Assert.Equal(ScopeTemplates.EuroScopeId, scope.Scope.TemplateId);
-        Assert.Single(scope.Host.GetVisualDescendants().OfType<ScopeToolbar>());
-        Assert.Empty(scope.Host.GetVisualDescendants().OfType<EramBar>());
+        Assert.Equal("EUROSCOPE", scope.Toolbar.Find(EramButtonType.YaatDatablockMenu)!.Line2);
+        Assert.Single(scope.Host.GetVisualDescendants().OfType<EramBar>());
+        Assert.Empty(scope.Host.GetVisualDescendants().OfType<ScopeToolbar>());
+
+        scope.Click(EramButtonType.YaatDatablockDefault);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(ScopeTemplates.EramId, scope.Scope.TemplateId);
     }
 
     [AvaloniaFact]
@@ -951,15 +1023,27 @@ public class EramBarTests : IDisposable
         return scope;
     }
 
+    /// <summary>The GeoMap menu's filter buttons, Filter1 first, in their number order.</summary>
+    private static IEnumerable<EramButtonType> FilterTypes()
+    {
+        for (int n = 1; Enum.TryParse($"Filter{n}", out EramButtonType type); n++)
+        {
+            yield return type;
+        }
+    }
+
     /// <summary>Loads the Scope's map source with one map per STARS id, in the order given.</summary>
-    private static void LoadMaps(MainViewModel main, params int[] starsIds) =>
+    private static void LoadMaps(MainViewModel main, params int[] starsIds) => LoadMaps(main, null, starsIds);
+
+    /// <summary>Loads the Scope's map source with one map per STARS id, in the order given, and the map group <paramref name="group"/>.</summary>
+    private static void LoadMaps(MainViewModel main, List<int?>? group, params int[] starsIds) =>
         main.ScopeMaps.ApplyVideoMapsDtoForTesting(
             new FacilityVideoMapsDto(
                 "ZOA",
                 "NCT",
                 [new StarsAreaDto("A", "Area A", 37.62, -122.38, 60, [])],
                 [.. starsIds.Select(id => new VideoMapInfoDto($"m{id}", $"Map {id}", $"MAP{id}", [], "A", id, false, false))],
-                []
+                (group is null) ? [] : [new MapGroupDto(group, [])]
             ),
             null,
             null

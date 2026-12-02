@@ -33,6 +33,13 @@ public record CommandDefinition(
 
     public bool ProducesPilotUnable { get; init; }
 
+    /// <summary>
+    /// True for the sim-control resets (WARP, WARPG, DEL) that start the aircraft over: issued unconditionally, they cancel
+    /// every queued block and pending WAIT whatever axis it occupies. Every other command, one on every airborne axis
+    /// included, cancels only the queued work on the axes it takes.
+    /// </summary>
+    public bool IsReset { get; init; }
+
     public ArgMode ArgMode => DeriveArgMode();
 
     public string SampleArg => Overloads.SelectMany(o => o.Parameters).FirstOrDefault(p => !p.IsLiteral)?.TypeHint ?? "";

@@ -109,13 +109,13 @@ internal static class ScopeEntryClassifier
     }
 
     /// <summary>
-    /// The dialect an entry reads in: on Mixed and EuroScope, the owner kind of the track the entry is for decides it, so a
+    /// The dialect an entry reads in: on Mixed, the owner kind of the track the entry is for decides it, so a
     /// STARS-owned track (<paramref name="ownerTemplateId"/> is <see cref="ScopeTemplates.StarsId"/>) reads as STARS; a
     /// <c>MIN</c> entry with no track yet reads as STARS too, as ERAM has no MIN; else the profile's own.
     /// </summary>
-    private static ScopeProfileKind DialectOf(ScopeProfileKind profile, string? ownerTemplateId, string verb) =>
+    internal static ScopeProfileKind DialectOf(ScopeProfileKind profile, string? ownerTemplateId, string verb) =>
         (
-            (profile is ScopeProfileKind.Mixed or ScopeProfileKind.EuroScope)
+            (profile == ScopeProfileKind.Mixed)
             && (
                 (ownerTemplateId == ScopeTemplates.StarsId)
                 || ((ownerTemplateId is null) && string.Equals(verb, MinSepWord, StringComparison.OrdinalIgnoreCase))

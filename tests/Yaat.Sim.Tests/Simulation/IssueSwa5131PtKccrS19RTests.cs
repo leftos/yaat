@@ -63,7 +63,7 @@ public class IssueSwa5131PtKccrS19RTests(ITestOutputHelper output)
             IndicatedAirspeed = 200,
             Declination = 13.0, // Approx for KCCR area; matches snapshot at t=1605.
             FlightPlan = new AircraftFlightPlan { Destination = "KCCR", Route = "" },
-            Procedure = new AircraftProcedure { DestinationRunway = null },
+            Procedure = new AircraftProcedure(),
         };
     }
 
@@ -104,7 +104,7 @@ public class IssueSwa5131PtKccrS19RTests(ITestOutputHelper output)
             CrossFixAltitude: null,
             CrossFixAltType: null
         );
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
 
         output.WriteLine($"CAPP result: {result.Success} — {result.Message}");
         Assert.True(result.Success, result.Message);
@@ -140,7 +140,7 @@ public class IssueSwa5131PtKccrS19RTests(ITestOutputHelper output)
         AircraftState aircraft = MakeB738(lat: 37.88, lon: -122.28, trueHeading: 41.0);
         aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = "CCR", Position = new LatLon(ccrLat, ccrLon) });
 
-        CommandResult result = ApproachCommandHandler.TryJoinApproach(new JoinApproachCommand("S19R", "KCCR", false), aircraft);
+        CommandResult result = ApproachCommandHandler.TryJoinApproach(new JoinApproachCommand("S19R", "KCCR", false), aircraft, 0);
 
         Assert.True(result.Success, result.Message);
         Assert.NotNull(aircraft.Phases);
@@ -186,7 +186,7 @@ public class IssueSwa5131PtKccrS19RTests(ITestOutputHelper output)
         // Heading 041° vs FAC ~178° true → ~137° intercept, well above 90°.
         AircraftState aircraft = MakeB738(lat: 37.88, lon: -122.28, trueHeading: 41.0);
 
-        CommandResult result = ApproachCommandHandler.TryJoinApproach(new ClearedApproachStraightInCommand("S19R", "KCCR"), aircraft);
+        CommandResult result = ApproachCommandHandler.TryJoinApproach(new ClearedApproachStraightInCommand("S19R", "KCCR"), aircraft, 0);
 
         output.WriteLine($"CAPPSI result: {result.Success} — {result.Message}");
         Assert.False(result.Success);
@@ -221,7 +221,7 @@ public class IssueSwa5131PtKccrS19RTests(ITestOutputHelper output)
             CrossFixAltitude: null,
             CrossFixAltType: null
         );
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
 
         Assert.True(result.Success, result.Message);
         Assert.NotNull(aircraft.Phases);
@@ -265,7 +265,7 @@ public class IssueSwa5131PtKccrS19RTests(ITestOutputHelper output)
             CrossFixAltitude: null,
             CrossFixAltType: null
         );
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
 
         Assert.True(result.Success, result.Message);
         Assert.NotNull(aircraft.Phases);
@@ -313,7 +313,7 @@ public class IssueSwa5131PtKccrS19RTests(ITestOutputHelper output)
             CrossFixAltitude: null,
             CrossFixAltType: null
         );
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
 
         // Result might be deferred or immediate depending on transition rules; either way,
         // no ProcedureTurnPhase should be inserted because REJOY is a NoPT transition.
@@ -356,7 +356,7 @@ public class IssueSwa5131PtKccrS19RTests(ITestOutputHelper output)
             CrossFixAltitude: null,
             CrossFixAltType: null
         );
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
 
         Assert.True(result.Success, result.Message);
         Assert.NotNull(aircraft.Phases);

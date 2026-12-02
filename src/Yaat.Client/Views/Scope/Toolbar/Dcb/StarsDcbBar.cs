@@ -16,8 +16,9 @@ namespace Yaat.Client.Views.Scope.Toolbar.Dcb;
 /// edge when the bar is wider than the Main page's tiles. While the YAAT TOOLS or PILOT LENS page shows, the Scope's open menu is that tray, as on
 /// the classic bar, so TOOLS arms the Rings tool.
 /// Each live tile runs the classic bar's action for its Scope button (<see cref="ScopeViewModel.Press"/>), a map tile toggles
-/// the map in its slot, a pref-set tile loads the set in its slot, PTL OWN and PTL ALL set the vector ownership, and a
-/// spinner steps the view model's own value live while latched, Esc putting back the value it had when the latch began.
+/// the map in its map-group slot (<see cref="ScopeViewModel.MapGroupSlots"/>), a pref-set tile loads the set in its slot,
+/// PTL OWN and PTL ALL set the vector ownership, and a spinner steps the view model's own value live while latched, Esc
+/// putting back the value it had when the latch began.
 /// DONE, or Esc with no spinner latched, returns from a submenu to the page it opens from; the Aux page leaves Esc to the
 /// Scope.
 /// </summary>
@@ -27,8 +28,13 @@ public sealed class StarsDcbBar : UserControl
     private ScopeViewModel? _viewModel;
     private StarsDcbPage _page = StarsDcbPage.Main;
     private IReadOnlyList<StarsDcbEntry> _entries = StarsMainPage.Entries;
-    private int _mapsShown;
+
+    // The shown page's map slots that hold a map, one bit per slot (StarsDcbEntry.MapSlot), as the tiles were last built.
+    private ulong _mapsShown;
     private int _prefsShown;
+
+    // Whether the Scope had maps to search when the tiles were last built: MAP LIST is disabled without them.
+    private bool _mapListShown;
 
     // The view model the open submenu's flag was set on and the top level whose Esc closes it; null on the Main and Aux pages.
     private ScopeViewModel? _submenuOn;
@@ -49,6 +55,16 @@ public sealed class StarsDcbBar : UserControl
     {
         Content = _bar;
         Rebuild();
+    }
+
+    /// <summary>The Main page's MAP LIST tile, which the map search popup opens under; null on any other page.</summary>
+    internal DcbTile? MapListTile
+    {
+        get
+        {
+            int index = (_page == StarsDcbPage.Main) ? _entries.ToList().FindIndex(e => e.Button == ScopeButtonId.MapSearch) : -1;
+            return ((index >= 0) && (index < _bar.Tiles.Count)) ? _bar.Tiles[index] : null;
+        }
     }
 
     /// <summary>The page the bar shows.</summary>
@@ -107,7 +123,30 @@ public sealed class StarsDcbBar : UserControl
         return page;
     }
 
-    private int MapsAvailable => Math.Min(_viewModel?.MapToggles.Count ?? 0, StarsSubmenus.MapSlotsOf(_page));
+    /// <summary>The shown page's map slots whose map-group slot holds a map, one bit per slot.</summary>
+    private ulong MapsAvailable()
+    {
+        ulong mask = 0;
+        foreach (StarsDcbEntry entry in _entries)
+        {
+            if ((entry.MapSlot >= 0) && (GroupSlotOf(entry.MapSlot) is not null))
+            {
+                mask |= 1UL << entry.MapSlot;
+            }
+        }
+
+        return mask;
+    }
+
+    /// <summary>The toggle in the map-group slot the shown page's map slot <paramref name="slot"/> shows, or null for an empty one.</summary>
+    private ScopeMapToggle? GroupSlotOf(int slot)
+    {
+        int index = slot + StarsSubmenus.MapGroupOffsetOf(_page);
+        IReadOnlyList<ScopeMapToggle?> slots = _viewModel?.MapGroupSlots ?? [];
+        return (index < slots.Count) ? slots[index] : null;
+    }
+
+    private bool IsMapShown(int slot) => (_mapsShown & (1UL << slot)) != 0;
 
     private int PrefsAvailable => (StarsSubmenus.PrefSlotsOf(_page) == 0) ? 0 : Math.Min(PrefSets().Count, StarsSubmenus.PrefSlotsOf(_page));
 
@@ -174,7 +213,7 @@ public sealed class StarsDcbBar : UserControl
     /// <summary>Rebuilds the tiles when a map or pref-set slot gains or loses what it shows, which changes its kind; else redraws them.</summary>
     private void RebuildOrRefresh()
     {
-        if ((MapsAvailable != _mapsShown) || (PrefsAvailable != _prefsShown))
+        if ((MapsAvailable() != _mapsShown) || (PrefsAvailable != _prefsShown) || (HasMapCatalogue != _mapListShown))
         {
             Rebuild();
         }
@@ -189,8 +228,9 @@ public sealed class StarsDcbBar : UserControl
     {
         CancelLatch();
         _entries = StarsSubmenus.EntriesOf(_page);
-        _mapsShown = MapsAvailable;
+        _mapsShown = MapsAvailable();
         _prefsShown = PrefsAvailable;
+        _mapListShown = HasMapCatalogue;
         DcbTile[] tiles = [.. _entries.Select(BuildTile)];
         _bar.SetTiles(tiles, RightGroupOf(tiles));
         Refresh();
@@ -220,17 +260,45 @@ public sealed class StarsDcbBar : UserControl
         return [tiles[hide], tiles[yaat]];
     }
 
-    /// <summary>The tile for <paramref name="entry"/>, wired to its action; a map or pref-set slot with nothing in it is disabled.</summary>
+    /// <summary>
+    /// The tile for <paramref name="entry"/>, wired to its action; a map or pref-set slot with nothing in it, and MAP LIST
+    /// while the Scope has no maps, is disabled.
+    /// </summary>
     private DcbTile BuildTile(StarsDcbEntry entry)
     {
-        bool emptySlot = ((entry.MapSlot >= 0) && (entry.MapSlot >= _mapsShown)) || ((entry.PrefSlot >= 0) && (entry.PrefSlot >= _prefsShown));
+        bool emptySlot = IsEmptySlot(entry);
         var tile = new DcbTile(entry.Shape, emptySlot ? DcbTileKind.Disabled : entry.Kind, "");
         if (!emptySlot && (entry.Kind != DcbTileKind.Disabled))
         {
             WireEntry(tile, entry);
+            ToolTip.SetTip(tile, TipOf(entry));
         }
 
         return tile;
+    }
+
+    /// <summary>Whether <paramref name="entry"/>'s tile has nothing to act on: an empty map or pref-set slot, or MAP LIST with no maps.</summary>
+    private bool IsEmptySlot(StarsDcbEntry entry) =>
+        ((entry.MapSlot >= 0) && !IsMapShown(entry.MapSlot))
+        || ((entry.PrefSlot >= 0) && (entry.PrefSlot >= _prefsShown))
+        || ((entry.Button == ScopeButtonId.MapSearch) && !_mapListShown);
+
+    private bool HasMapCatalogue => _viewModel?.HasMapCatalogue ?? false;
+
+    /// <summary>
+    /// The tooltip of <paramref name="entry"/>'s tile (<see cref="ScopeButtonTips"/>): the Main page's YAAT tile's, a YAAT
+    /// page tile's, HIDE's, SHOW's and MAP LIST's; null for a standard STARS tile, DONE included.
+    /// </summary>
+    private string? TipOf(StarsDcbEntry entry)
+    {
+        if ((entry.Opens == StarsDcbPage.Yaat) && (_page == StarsDcbPage.Main))
+        {
+            return ScopeButtonTips.YaatOpener;
+        }
+
+        bool yaatOwn = StarsSubmenus.IsYaatPage(_page) || (entry.Button is ScopeButtonId.BarHide or ScopeButtonId.BarShow or ScopeButtonId.MapSearch);
+        ScopeButtonId? id = entry.Button ?? ((entry.Opens is { } page) ? StarsSubmenus.MenuOf(page) : null);
+        return (yaatOwn && (id is { } shown)) ? ScopeButtonTips.Of(shown) : null;
     }
 
     private void WireEntry(DcbTile tile, StarsDcbEntry entry)
@@ -470,9 +538,8 @@ public sealed class StarsDcbBar : UserControl
 
     private void PressMap(int slot)
     {
-        if ((_viewModel is { } vm) && (slot < vm.MapToggles.Count))
+        if ((_viewModel is { } vm) && (GroupSlotOf(slot) is { } toggle))
         {
-            ScopeMapToggle toggle = vm.MapToggles[slot];
             vm.Press(ScopeToolbarButtons.MapToggle(toggle.StarsId, toggle.ShortName));
         }
 
@@ -534,7 +601,7 @@ public sealed class StarsDcbBar : UserControl
 
     private void RefreshMapTile(DcbTile tile, int slot)
     {
-        ScopeMapToggle? toggle = (slot < _mapsShown) ? _viewModel?.MapToggles[slot] : null;
+        ScopeMapToggle? toggle = IsMapShown(slot) ? GroupSlotOf(slot) : null;
         tile.Label = (toggle is null) ? "" : $"{toggle.StarsId}\n{toggle.ShortName}";
         tile.IsPushed = toggle?.IsOn ?? false;
     }
@@ -558,13 +625,13 @@ public sealed class StarsDcbBar : UserControl
 
     /// <summary>
     /// Whether the tile of <paramref name="entry"/> is lit by its Scope button's active state, as on the classic bar: a toggle,
-    /// a page opener over a button (PILOT LENS), a PROFILE pick, and OTHERS and AUTO, lit while their pins hold
+    /// a page opener over a button (PILOT LENS), a PROFILE or DATABLOCK pick, and OTHERS and AUTO, lit while their pins hold
     /// (<see cref="ScopeViewModel.IsActive"/>).
     /// </summary>
     private static bool ShowsActive(DcbTile tile, StarsDcbEntry entry) =>
         (tile.Kind == DcbTileKind.Toggle)
         || ((tile.Kind == DcbTileKind.Normal) && (entry.Opens is not null))
-        || ((entry.Button is { } id) && ScopeToolbarButtons.IsProfilePick(id))
+        || ((entry.Button is { } id) && (ScopeToolbarButtons.IsProfilePick(id) || ScopeToolbarButtons.IsDatablockPick(id)))
         || (entry.Button is ScopeButtonId.Others or ScopeButtonId.Auto);
 
     /// <summary>

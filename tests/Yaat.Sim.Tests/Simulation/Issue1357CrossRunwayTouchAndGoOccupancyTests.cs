@@ -6,6 +6,7 @@ using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Weather;
 
 namespace Yaat.Sim.Tests.Simulation;
 
@@ -65,8 +66,39 @@ public class Issue1357CrossRunwayTouchAndGoOccupancyTests(ITestOutputHelper outp
         );
     }
 
+    private static void AssertWindGridAttached(SimulationEngine engine) =>
+        Assert.True(engine.World.Weather?.WindGrid is not null, "the replay's GFS wind grid is not attached");
+
     private static RunwayInfo Oak(string designator) =>
         NavigationDatabase.Instance.GetRunway("OAK", designator) ?? throw new InvalidOperationException($"OAK {designator} missing from navdata");
+
+    /// <summary>
+    /// YAAT-3291: another test class resetting the wind-grid registry while this class replays must not take the recording's
+    /// pinned GFS grid away from the replay.
+    /// </summary>
+    [Fact]
+    public async Task AnotherClassResettingItsIsolatedRegistry_LeavesTheReplayGridAttached()
+    {
+        SessionRecording? recording = LoadRecording();
+        SimulationEngine? engine = BuildEngine();
+        if ((recording is null) || (engine is null))
+        {
+            return;
+        }
+
+        // Another class's flow: its own isolated registry, registered into and reset.
+        await Task.Run(
+            () =>
+            {
+                using IDisposable isolation = WindGridRegistry.IsolateForTests();
+                WindGridRegistry.Register(Grib2ReaderTests.LoadSample());
+                WindGridRegistry.ResetForTests();
+            },
+            TestContext.Current.CancellationToken
+        );
+        engine.Replay(recording, 0);
+        AssertWindGridAttached(engine);
+    }
 
     [Fact]
     public void N342T_TouchAndGoOn28L_IsARunwayUserOf28LNot28R()
@@ -79,6 +111,7 @@ public class Issue1357CrossRunwayTouchAndGoOccupancyTests(ITestOutputHelper outp
         }
 
         engine.Replay(recording, LastTouchAndGoSearchStart);
+        AssertWindGridAttached(engine);
         AircraftState? n342t = engine.FindAircraft("N342T");
         int t = LastTouchAndGoSearchStart;
         for (; (t < GoAroundWindowEnd) && (n342t?.Phases?.CurrentPhase is not TouchAndGoPhase { HasLiftedOff: true }); t++)
@@ -124,6 +157,7 @@ public class Issue1357CrossRunwayTouchAndGoOccupancyTests(ITestOutputHelper outp
         };
 
         engine.Replay(recording, GoAroundTime - 10);
+        AssertWindGridAttached(engine);
         bool landedOn28R = false;
         for (int t = GoAroundTime - 10; t < GoAroundWindowEnd; t++)
         {
@@ -159,6 +193,7 @@ public class Issue1357CrossRunwayTouchAndGoOccupancyTests(ITestOutputHelper outp
         // The recording's exit at E: the rollout now judges E a standard exit out of default braking reach and rolls to G,
         // from which the recorded TAXI C B 28R does not resolve.
         engine.Replay(recording, N172SpOnFinalTime);
+        AssertWindGridAttached(engine);
         CommandResult exitE = engine.SendCommand("N172SP", "EXIT E");
         Assert.True(exitE.Success, $"EXIT E refused: {exitE.Message}");
         bool reTaxied = false;
@@ -207,6 +242,7 @@ public class Issue1357CrossRunwayTouchAndGoOccupancyTests(ITestOutputHelper outp
         }
 
         engine.Replay(recording, N342TTakeoffRollTime);
+        AssertWindGridAttached(engine);
         AircraftState? n342t = engine.FindAircraft("N342T");
         Assert.NotNull(n342t);
         output.WriteLine(

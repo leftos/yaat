@@ -87,7 +87,8 @@ public sealed partial class SimulationEngine
     /// <para>
     /// Deferring replaces the dispatch, so this performs the issue-time supersede
     /// <see cref="CommandDispatcher.DispatchCompound"/> would have done: a fresh immediate compound cancels the
-    /// controller-authored WAIT / BEHIND deferrals pending on the aircraft, exactly as the dispatcher clears them.
+    /// controller-authored WAIT / BEHIND deferrals pending on the axes it takes, exactly as the dispatcher cancels them
+    /// (<see cref="CommandDispatcher.CancelDeferralsOnAxes"/>), and names the ones it cancels in the same queue-clear warning.
     /// Sibling reaction deferrals are kept, so several commands issued in a row still fire in issue order. A
     /// conditional incoming (<see cref="CommandDispatcher.IsConditionalIncoming"/>) is purely additive and cancels
     /// nothing — the same rule the dispatcher applies.
@@ -97,7 +98,7 @@ public sealed partial class SimulationEngine
     {
         if (!CommandDispatcher.IsConditionalIncoming(compound))
         {
-            aircraft.DeferredDispatches.RemoveAll(d => !d.IsReactionDelay);
+            CommandDispatcher.CancelDeferralsOnAxesAndWarn(aircraft, compound);
         }
 
         aircraft.DeferredDispatches.Add(
@@ -782,14 +783,30 @@ public sealed partial class SimulationEngine
         {
             ac.FlightPlan.NumberOfAircraft = amendment.NumberOfAircraft.Value == 0 ? null : amendment.NumberOfAircraft.Value;
         }
-        if (amendment.Departure is not null)
-        {
-            ac.FlightPlan.Departure = amendment.Departure;
-        }
+        ApplyAmendedDeparture(ac, amendment.Departure);
         if (amendment.Destination is not null)
         {
             ac.FlightPlan.Destination = amendment.Destination;
         }
+    }
+
+    /// <summary>
+    /// A departure amended to another airport is a new departure, whose airport auto-track a drop of the old one did not
+    /// use up; a filing that repeats the same departure leaves a dropped track dropped.
+    /// </summary>
+    private static void ApplyAmendedDeparture(AircraftState ac, string? departure)
+    {
+        if (departure is null)
+        {
+            return;
+        }
+
+        if (!Data.NavigationDatabase.AirportIdsMatch(ac.FlightPlan.Departure, departure))
+        {
+            ac.Track.AirportAutoTrackConsumed = false;
+        }
+
+        ac.FlightPlan.Departure = departure;
     }
 
     /// <summary>

@@ -768,9 +768,9 @@ public sealed class DeferredDispatch
     public IReadOnlyList<ReportPledge> ReportPledges { get; init; } = [];
 
     /// <summary>
-    /// The position a scenario preset's payload acts as when it fires, resolved once from the preset's leading
-    /// <c>AS {tcp}</c> when the deferral was created (<see cref="Commands.DispatchContext.ActingAs"/>); null when there is
-    /// no acting identity. Snapshot-serialized and restored as it was, never re-resolved.
+    /// The position the payload acts as when it fires (<see cref="Commands.DispatchContext.ActingAs"/> when the deferral was
+    /// created): resolved once from a scenario preset's leading <c>AS {tcp}</c>, or the issuer of a controller's typed line;
+    /// null when there is no acting identity. Snapshot-serialized and restored as it was, never re-resolved.
     /// </summary>
     public TrackOwner? ActingAs { get; init; }
 

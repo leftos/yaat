@@ -7,7 +7,7 @@ using Yaat.Sim.Training;
 namespace Yaat.Sim.Phases.Tower;
 
 /// <summary>
-/// Pilot-initiated go-around for an arrival on short final whose runway is occupied. AIM 5-2-5.9: "never land on a
+/// Pilot-initiated go-around for an arrival on short final whose runway is occupied. AIM 5-2-5.i: "never land on a
 /// runway that is occupied by another aircraft, even if a landing clearance was issued"; AIM 5-5-5.a.1(b)/a.2: the
 /// pilot goes around when a safe landing is not possible and says why. The trigger is the tower's own unit —
 /// seconds to the landing threshold (§3-9-6, §3-9-7 are written in time) — so a 70-kt trainer and a 140-kt jet get
@@ -16,17 +16,27 @@ namespace Yaat.Sim.Phases.Tower;
 /// §3-10-3 is a "does not cross the landing threshold until" rule, so the occupant is judged where it will be when the
 /// arrival reaches the threshold (present ground speed held), and the exception that applies depends on what the
 /// occupant did on this runway: landed here → a.1 (landmark distance, none when either aircraft is Category III);
-/// departed here → a.2 (airborne, or still rolling and projected past the landmark); a crossing under way → clear once
-/// its tail is past the far pavement edge before the threshold (§3-7-2.g.2(a)); anything else on the pavement (lined up,
+/// departed here → a.2 (airborne, or still rolling and projected past the landmark); a crossing under way → judged by the
+/// go-around band, below; anything else on the pavement (lined up,
 /// holding in position, parked) has no exception at any distance. An aircraft past a hold line off the pavement
 /// (<see cref="RunwayUseKind.Fouling"/>) counts only with a part inside <see cref="GoAroundEdgeBandFt"/> of the centreline,
 /// where a pilot on short final sees it in the landing corridor; a smaller overrun is the controller's advisory to give.
+/// A crossing of this runway under way (<see cref="CrossingRunwayPhase"/>, on the pavement or a fouler past the far marking) is
+/// judged the same way, by what the pilot sees: it blocks until its tail is projected out of that band before the threshold
+/// (<see cref="SecondsToClearAcross"/>), whatever its taxi route's stop beyond the band; the controller-side runway safety advisor
+/// still flags such a stop as not clear of the runway. A crossing that is held, yielding, stopped, routed to stop inside the
+/// band, or commanded to a stop, blocks from <see cref="DecisionWindowSeconds"/>; one that is moving but projected clear only after
+/// the threshold is watched until <see cref="MovingOccupantCommitSeconds"/> before the go-around is committed. The same late commit
+/// covers every moving occupant that blocks only by its projection (<see cref="BlocksOnlyByProjection"/>): a landing leader rolling
+/// out or still in its flare over the runway, and a departure rolling or airborne. Lined-up, holding, stopped, held, yielding or
+/// commanded-to-stop occupants, a landed aircraft past its hold line (<see cref="RunwayUseKind.Fouling"/>), a rejected takeoff and a
+/// rotorcraft still block from <see cref="DecisionWindowSeconds"/>.
 /// Simplifications, stated: a.1's exception is a daytime rule and the sim has no clock; intersecting runways (§3-10-4)
 /// are not classified; a rollout is projected at constant speed; an altitude-restricted low approach (§3-10-10) is not
 /// exempted because the sim's low approach is flown well below the 500 ft that paragraph requires; there is no balked
 /// landing from the flare (the window closes at threshold-crossing height).
-/// The solo evaluator's runway-user finding shares the crossing projection (<see cref="CrossingFarBar"/>,
-/// <see cref="SecondsToCrossingClear"/>) and the occupant wording (<see cref="DescribeUse"/>).
+/// The solo evaluator's runway-user finding uses the pavement-edge crossing projection (<see cref="CrossingFarBar"/>,
+/// <see cref="SecondsToCrossingClear"/>) and shares the occupant wording (<see cref="DescribeUse"/>).
 /// </summary>
 public static class OccupiedRunwayGoAround
 {
@@ -34,6 +44,18 @@ public static class OccupiedRunwayGoAround
 
     /// <summary>Decision window: the pilot commits to going around inside this many seconds from the threshold.</summary>
     public const double DecisionWindowSeconds = 30.0;
+
+    /// <summary>
+    /// Commit point (s to the threshold) for every moving occupant that blocks only by its projection — a crosser projected out of
+    /// the runway's go-around band only after the threshold, a landed leader rolling out, a departure rolling or airborne
+    /// (<see cref="BlocksOnlyByProjection"/>): the pilot keeps watching it from <see cref="DecisionWindowSeconds"/> and goes around only when the
+    /// prediction still fails this close in (or the arrival is about to pass <see cref="MinimumAglFt"/>). A judgement call by the
+    /// owner (YAAT-3335): the FAA publications give no decision point, and the FAA's runway separation tests are judged at the
+    /// landing threshold (7110.65 3-10-3.a, the landing-threshold test for a.1 and a.2; 3-7-2.g.2(a), crossings). A departure ahead
+    /// is the traffic 3-10-6.a's "Traffic will depart prior to your arrival" anticipates, and 3-10-5.e.1 has it start its takeoff
+    /// roll toward that separation, so a moving one is watched the same way.
+    /// </summary>
+    public const double MovingOccupantCommitSeconds = 15.0;
 
     /// <summary>Below threshold-crossing height the aircraft is landing; it no longer goes around for traffic.</summary>
     public const double MinimumAglFt = RunwayOccupancy.LandingAglCeilingFt;
@@ -64,6 +86,12 @@ public static class OccupiedRunwayGoAround
     /// </summary>
     public const double EdgeBandHoldLineMarginFt = 25.0;
 
+    /// <summary>
+    /// Measured ground acceleration (kt/s) at or below which a departure on the ground is rejecting its takeoff: braking, not a
+    /// roll to project. Margin enough that sample noise or a coasting shadow is not read as a rejection.
+    /// </summary>
+    private const double RejectingTakeoffDecelKtPerSec = -1.0;
+
     /// <summary>How far ahead (ft) a crosser's heading is probed for the rate it closes on the far pavement edge.</summary>
     private const double CrossingHeadingProbeFt = 10.0;
 
@@ -73,28 +101,46 @@ public static class OccupiedRunwayGoAround
     /// the generic "going around, traffic on the runway" (a pilot does not read out the blocker's callsign), so this
     /// is the only place the instructor is told which aircraft it was.
     /// </summary>
-    public sealed record BlockingOccupant(AircraftState Aircraft, string Reason);
+    public sealed record BlockingOccupant(AircraftState Aircraft, string Reason)
+    {
+        /// <summary>
+        /// The occupant is moving and only its projection fails: the go-around is committed at
+        /// <see cref="MovingOccupantCommitSeconds"/>, not from <see cref="DecisionWindowSeconds"/>.
+        /// </summary>
+        public bool IsProjected { get; init; }
+    }
 
     /// <summary>
     /// Goes around when the session setting is on, the arrival is fixed-wing (§3-10-3.a.3 lets visual separation
-    /// replace the distance minima for a helicopter), not under a forced landing, inside the decision window, above
+    /// replace the distance minima for a helicopter or powered-lift aircraft; the sim has no powered-lift category, so only a
+    /// helicopter is exempted, a stated simplification), not under a forced landing, inside the decision window, above
     /// <see cref="MinimumAglFt"/>, and a blocking occupant is on its runway. Returns true when a go-around was installed.
     /// </summary>
     public static bool TryTrigger(PhaseContext ctx)
     {
-        AircraftState arrival = ctx.Aircraft;
-        RunwayInfo? runway = ctx.Runway;
-        if (
-            (!ctx.AutoGoAroundOnOccupiedRunway)
-            || (ctx.ListAircraft is null)
-            || (runway is null)
-            || (arrival.Phases?.ForceLanding == true)
-            || (ctx.Category == AircraftCategory.Helicopter)
-        )
+        if ((ctx.Runway is not { } runway) || (ctx.ListAircraft is not { } listAircraft) || (!IsApplicable(ctx)))
         {
             return false;
         }
 
+        return TryTriggerOn(ctx, runway, listAircraft);
+    }
+
+    /// <summary>
+    /// The session setting, the arrival's type (§3-10-3.a.3 lets visual separation replace the distance minima for a
+    /// helicopter or powered-lift aircraft; only a helicopter is exempted, the sim having no powered-lift category) and a forced
+    /// landing: false when the go-around does not apply at all.
+    /// </summary>
+    private static bool IsApplicable(PhaseContext ctx) =>
+        ctx.AutoGoAroundOnOccupiedRunway && (ctx.Aircraft.Phases?.ForceLanding != true) && (ctx.Category != AircraftCategory.Helicopter);
+
+    /// <summary>
+    /// Inside the decision window and above <see cref="MinimumAglFt"/>, goes around when the runway has a blocking occupant the
+    /// arrival is committed to: the installation, with the log line and the instructor's warning. Returns true when it fired.
+    /// </summary>
+    private static bool TryTriggerOn(PhaseContext ctx, RunwayInfo runway, Func<IReadOnlyList<AircraftState>> listAircraft)
+    {
+        AircraftState arrival = ctx.Aircraft;
         double agl = arrival.Altitude - runway.ElevationFt;
         double seconds = RunwayOccupancy.SecondsToLandingThreshold(arrival, runway, ctx.GroundLayout);
         if ((agl < MinimumAglFt) || (seconds <= 0) || (seconds > DecisionWindowSeconds))
@@ -102,12 +148,22 @@ public static class OccupiedRunwayGoAround
             return false;
         }
 
-        BlockingOccupant? blocker = FindBlockingOccupant(ctx.ListAircraft(), arrival, runway, ctx.GroundLayout, seconds);
-        if (blocker is null)
+        BlockingOccupant? blocker = FindBlockingOccupant(listAircraft(), arrival, runway, ctx.GroundLayout, seconds);
+        if ((blocker is null) || !IsCommitted(blocker, arrival, (seconds, agl), ctx.DeltaSeconds))
         {
             return false;
         }
 
+        InstallGoAround(ctx, runway, blocker, seconds, agl);
+        return true;
+    }
+
+    /// <summary>
+    /// The debug line naming <paramref name="blocker"/>, the pilot's call and the instructor's warning.
+    /// </summary>
+    private static void InstallGoAround(PhaseContext ctx, RunwayInfo runway, BlockingOccupant blocker, double seconds, double agl)
+    {
+        AircraftState arrival = ctx.Aircraft;
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug(
@@ -121,14 +177,45 @@ public static class OccupiedRunwayGoAround
                 agl
             );
         }
+
         GoAroundHelper.Trigger(ctx, Pilot.PilotResponder.BuildGoingAroundTrafficOnRunway(arrival));
         arrival.PendingWarnings.Add($"{arrival.Callsign} go-around: {blocker.Aircraft.Callsign} on {runway.Designator} ({blocker.Reason})");
-        return true;
+    }
+
+    /// <summary>
+    /// Whether the arrival goes around for <paramref name="blocker"/> now: at once for an occupant that is not
+    /// <see cref="BlockingOccupant.IsProjected"/>; for one that is, only at <see cref="MovingOccupantCommitSeconds"/> or less
+    /// to the threshold, or when the arrival will be below <see cref="MinimumAglFt"/> by the next tick at its present vertical speed.
+    /// </summary>
+    private static bool IsCommitted(BlockingOccupant blocker, AircraftState arrival, (double Seconds, double Agl) now, double deltaSeconds)
+    {
+        if (!blocker.IsProjected)
+        {
+            return true;
+        }
+
+        double nextAgl = now.Agl + (arrival.VerticalSpeed / 60.0 * deltaSeconds);
+        bool committed = (now.Seconds <= MovingOccupantCommitSeconds) || (nextAgl < MinimumAglFt);
+        if ((!committed) && Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[OccupiedRunwayGoAround] {Callsign}: watching {Occupant} ({Reason}), {Seconds:F1}s from threshold, commit at {Commit:F0}s",
+                arrival.Callsign,
+                blocker.Aircraft.Callsign,
+                blocker.Reason,
+                now.Seconds,
+                MovingOccupantCommitSeconds
+            );
+        }
+
+        return committed;
     }
 
     /// <summary>
     /// The first aircraft on <paramref name="runway"/> the arrival may not cross the landing threshold behind,
-    /// judged <paramref name="secondsToThreshold"/> from now with the occupant's present ground speed held.
+    /// judged <paramref name="secondsToThreshold"/> from now with the occupant's present ground speed held. An occupant that
+    /// blocks only by its projection (<see cref="BlockingOccupant.IsProjected"/>) is returned only when no other occupant
+    /// blocks outright.
     /// </summary>
     public static BlockingOccupant? FindBlockingOccupant(
         IReadOnlyList<AircraftState> aircraft,
@@ -141,36 +228,89 @@ public static class OccupiedRunwayGoAround
         LatLon landingThreshold = LandingThreshold.Resolve(runway, layout);
         double runwayEndFt = runway.PavementLengthFt - LandingThreshold.DisplacementFt(runway, layout);
         SrsCategory arrivalCategory = SameRunwaySeparation.ResolveSrsCategory(arrival);
+        BlockingOccupant? projected = null;
 
         foreach (AircraftState other in aircraft)
         {
-            if (ReferenceEquals(other, arrival))
+            if (JudgedUse(other, arrival, runway, layout) is not { } use)
             {
                 continue;
             }
 
-            RunwayUse? use = RunwayOccupancy.Classify(other, runway, layout);
-            if (
-                (use is null)
-                || (use.Kind == RunwayUseKind.ShortFinal)
-                || ((use.Kind == RunwayUseKind.Fouling) && !IsInsideEdgeBand(other, runway, layout))
-            )
+            BlockingOccupant? blocker =
+                ((layout is not null) && (CrosserFarBar(other, use.Kind, runway, layout) is { } farBar))
+                    ? CrossingBlocker(other, runway, layout, farBar, secondsToThreshold)
+                    : Blocker(
+                        other,
+                        BlockingReason(other, use.Kind, runway, landingThreshold, runwayEndFt, arrivalCategory, secondsToThreshold),
+                        BlocksOnlyByProjection(other, use.Kind, runway)
+                    );
+            if (blocker is { IsProjected: false })
             {
-                continue;
+                return blocker;
             }
 
-            string? reason =
-                ((layout is not null) && (CrossingFarBar(other, use.Kind, runway, layout) is { } farBar))
-                    ? CrossingReason(other, runway, layout, farBar, secondsToThreshold)
-                    : BlockingReason(other, use.Kind, runway, landingThreshold, runwayEndFt, arrivalCategory, secondsToThreshold);
-            if (reason is not null)
-            {
-                return new BlockingOccupant(other, reason);
-            }
+            projected ??= blocker;
         }
 
-        return null;
+        return projected;
     }
+
+    /// <summary>
+    /// The runway use the arrival judges <paramref name="other"/> by, or null when it is not an occupant it must judge: the arrival
+    /// itself, one <see cref="RunwayOccupancy.Classify"/> gives no use, another arrival on short final, or a fouler with no part
+    /// inside the go-around band (<see cref="IsInsideEdgeBand"/>).
+    /// </summary>
+    private static RunwayUse? JudgedUse(AircraftState other, AircraftState arrival, RunwayInfo runway, AirportGroundLayout? layout)
+    {
+        if (ReferenceEquals(other, arrival) || (RunwayOccupancy.Classify(other, runway, layout) is not { } use))
+        {
+            return null;
+        }
+
+        bool skips = (use.Kind == RunwayUseKind.ShortFinal) || ((use.Kind == RunwayUseKind.Fouling) && !IsInsideEdgeBand(other, runway, layout));
+        return skips ? null : use;
+    }
+
+    /// <summary>
+    /// The occupant blocking for <paramref name="reason"/>, or null when there is none; <paramref name="projected"/> marks it
+    /// <see cref="BlockingOccupant.IsProjected"/>, watched to <see cref="MovingOccupantCommitSeconds"/>.
+    /// </summary>
+    private static BlockingOccupant? Blocker(AircraftState occupant, string? reason, bool projected) =>
+        reason is null ? null : new BlockingOccupant(occupant, reason) { IsProjected = projected };
+
+    /// <summary>
+    /// A landed leader or a departure whose go-around reason can come only from its projection to the threshold crossing: it is
+    /// moving (<see cref="IsMovingOnTheSurfaceOrAirborne"/>), not a rotorcraft (refused at any distance), and either landing here —
+    /// rolling out, or still in its flare over the runway — short of its hold line (not <see cref="RunwayUseKind.Fouling"/>, never
+    /// projected clear) or departed here and not rejecting its takeoff (<see cref="IsRejectingTakeoff"/>).
+    /// </summary>
+    private static bool BlocksOnlyByProjection(AircraftState occupant, RunwayUseKind kind, RunwayInfo runway) =>
+        IsMovingOnTheSurfaceOrAirborne(occupant)
+        && !RunwayOccupancy.IsRotorcraft(occupant)
+        && (
+            (LandedHere(occupant, kind, runway) && (kind != RunwayUseKind.Fouling))
+            || (DepartedHere(occupant, kind, runway) && !IsRejectingTakeoff(occupant))
+        );
+
+    /// <summary>
+    /// Moving faster than <see cref="RunwayOccupancy.StoppedGroundSpeedKts"/>, not held or yielding
+    /// (<see cref="RunwayOccupancy.IsHeldOrYielding"/>) and not commanded to a stop (<see cref="IsCommandedToStop"/>): an occupant the
+    /// pilot keeps watching rather than one standing, or braking to a standstill, on the runway.
+    /// </summary>
+    private static bool IsMovingOnTheSurfaceOrAirborne(AircraftState occupant) =>
+        (occupant.GroundSpeed > RunwayOccupancy.StoppedGroundSpeedKts) && !RunwayOccupancy.IsHeldOrYielding(occupant) && !IsCommandedToStop(occupant);
+
+    /// <summary>
+    /// A departure decelerating on the ground by its measured ground acceleration (<see cref="RunwayOccupancy.GroundAccelerationKtPerSec"/>,
+    /// a live shadow's sample history): a rejected takeoff stopping on the runway, not a roll to project. A simulated rejected takeoff
+    /// flies <see cref="RejectedTakeoffPhase"/>, which is not a departure here and blocks outright anyway. A live shadow coasting
+    /// (decelerating more gently than <see cref="RejectingTakeoffDecelKtPerSec"/>) or with no sample history yet (acceleration null)
+    /// is not detected as rejecting. A phase-less live landing rollout also reads as a departure here, so a braking one is caught
+    /// by this test rather than the landed rule (YAAT-3343).
+    /// </summary>
+    private static bool IsRejectingTakeoff(AircraftState occupant) =>
+        occupant.IsOnGround && (RunwayOccupancy.GroundAccelerationKtPerSec(occupant) is <= RejectingTakeoffDecelKtPerSec);
 
     /// <summary>
     /// Half-width (ft from the centreline) of the band beside <paramref name="runway"/> inside which a fouler makes the arrival go
@@ -252,11 +392,27 @@ public static class OccupiedRunwayGoAround
     }
 
     /// <summary>
-    /// §3-7-2.g.2(a): a crossing satisfies the arrival when it "has completed crossing prior to an arriving aircraft crossing the
-    /// landing threshold" (REFERENCE P/CG Clear of the Runway). Null when it is projected clear in time
-    /// (<see cref="SecondsToCrossingClear"/>), else why it refuses the threshold crossing.
+    /// The far-side bar of a fixed-wing crossing of <paramref name="runway"/> under way (<see cref="CrossingRunwayPhase"/>),
+    /// classified <see cref="RunwayUseKind.Crossing"/> on the pavement or <see cref="RunwayUseKind.Fouling"/> past a marking,
+    /// or null for any other occupant. The go-around's reading only: <see cref="CrossingFarBar"/> keeps the pavement-only one.
     /// </summary>
-    private static string? CrossingReason(
+    private static GroundNode? CrosserFarBar(AircraftState occupant, RunwayUseKind kind, RunwayInfo runway, AirportGroundLayout layout) =>
+        (kind == RunwayUseKind.Fouling)
+            ? CrossingFarBar(occupant, RunwayUseKind.Crossing, runway, layout)
+            : CrossingFarBar(occupant, kind, runway, layout);
+
+    /// <summary>
+    /// §3-7-2.g.2(a): a crossing satisfies the arrival when it "has completed crossing prior to an arriving aircraft crossing the
+    /// landing threshold" (REFERENCE P/CG Clear of the Runway), judged by what the arriving pilot sees: the crosser's tail out of
+    /// the go-around band (<see cref="GoAroundEdgeBandFt"/>, against the far bar) before the threshold
+    /// (<see cref="SecondsToClearAcross"/>). Its taxi route's stop counts only where it would leave a part inside the band
+    /// (<see cref="WillStopInsideTheBand"/>), which, like a hold, a yield or a standstill, means it never clears. Null when it is
+    /// projected clear in time. A crosser still moving with nothing stopping it — even one whose heading does not close on the far
+    /// side, so its projection is infinite — blocks only as <see cref="BlockingOccupant.IsProjected"/>, watched to
+    /// <see cref="MovingOccupantCommitSeconds"/>; one that is stopped, held, yielding, routed to stop inside the band, or commanded
+    /// to a stop (<see cref="IsCommandedToStop"/>) blocks outright.
+    /// </summary>
+    private static BlockingOccupant? CrossingBlocker(
         AircraftState crosser,
         RunwayInfo runway,
         AirportGroundLayout layout,
@@ -264,15 +420,21 @@ public static class OccupiedRunwayGoAround
         double secondsToThreshold
     )
     {
-        double clearSeconds = SecondsToCrossingClear(crosser, runway, layout, farBar);
+        double bandFt = GoAroundEdgeBandFt(runway, layout, farBar);
+        bool stopping = WillStopInsideTheBand(crosser, runway, layout, bandFt);
+        double clearSeconds = stopping ? double.PositiveInfinity : SecondsToClearAcross(crosser, runway, farBar, bandFt);
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug(
-                "[OccupiedRunwayGoAround] {Callsign} crossing {Runway}: tail clear of the far edge in {Clear:F1} s, threshold in {Threshold:F1} s (gs {Gs:F1} kt, target {Target} kt, {Lateral:F0} ft from the centreline, heading {Heading:F0})",
+                "[OccupiedRunwayGoAround] {Callsign} crossing {Runway}: tail out of the {Band:F0} ft band in {Clear:F1} s, "
+                    + "threshold in {Threshold:F1} s (stopping inside {Stopping}, gs {Gs:F1} kt, target {Target} kt, "
+                    + "{Lateral:F0} ft from the centreline, heading {Heading:F0})",
                 crosser.Callsign,
                 runway.Designator,
+                bandFt,
                 clearSeconds,
                 secondsToThreshold,
+                stopping,
                 crosser.GroundSpeed,
                 crosser.Targets.TargetSpeed,
                 RunwayHoldBars.CentrelineFt(runway, crosser.Position),
@@ -280,25 +442,137 @@ public static class OccupiedRunwayGoAround
             );
         }
 
-        return (clearSeconds <= secondsToThreshold) ? null : $"{DescribeUse(RunwayUseKind.Crossing)}, not clear in {secondsToThreshold:F0} s";
+        if (clearSeconds <= secondsToThreshold)
+        {
+            return null;
+        }
+
+        string reason = $"{DescribeUse(RunwayUseKind.Crossing)}, not clear in {secondsToThreshold:F0} s";
+        return new BlockingOccupant(crosser, reason) { IsProjected = !stopping && !IsCommandedToStop(crosser) };
     }
 
     /// <summary>
-    /// Seconds until the crosser's tail is past <paramref name="runway"/>'s far-side pavement edge — the
-    /// <see cref="RunwayOccupancy.IsWithinPavement"/> boundary (P/CG "Clear of the Runway" b; AIM 4-3-21.b) — on its present
-    /// heading, from its present ground speed to its commanded taxi speed (<see cref="TaxiSecondsToCover"/>: accelerating at the
-    /// taxi rate, <see cref="CategoryPerformance.TaxiAccelRate"/>, or braking at <see cref="CategoryPerformance.TaxiDecelRate"/>).
-    /// Infinite — never clear — when it is restricted short of the far marking
-    /// (<see cref="RunwayOccupancy.IsRestrictedShortOfTheMarking"/>: a hold, a give-way in effect, a ground-conflict yield, or a
-    /// route stop that leaves part of it inside), commanded to a stop, or not heading toward the far side.
+    /// The occupant is commanded to a stop — a target speed at or below <see cref="RunwayOccupancy.StoppedGroundSpeedKts"/>, for a
+    /// crosser <see cref="SecondsToClearAcross"/>'s infinite case — whether or not it is moving now: it is braking to a standstill on
+    /// the runway, not a projection the pilot keeps watching.
     /// </summary>
-    public static double SecondsToCrossingClear(AircraftState crosser, RunwayInfo runway, AirportGroundLayout layout, GroundNode farBar)
+    private static bool IsCommandedToStop(AircraftState occupant) =>
+        (occupant.Targets.TargetSpeed is { } targetKts) && (targetKts <= RunwayOccupancy.StoppedGroundSpeedKts);
+
+    /// <summary>
+    /// The crosser will stand with a part inside the go-around band: standing still now (<see cref="RunwayOccupancy.StoppedGroundSpeedKts"/>),
+    /// held or yielding to traffic (<see cref="RunwayOccupancy.IsHeldOrYielding"/>: a HOLD in effect, not the GIVEWAY a crossing runs
+    /// through, or a ground-conflict yield), or with its taxi route's next stop leaving a part inside <paramref name="bandFt"/>
+    /// (<see cref="RouteStopsInsideTheBand"/>).
+    /// </summary>
+    private static bool WillStopInsideTheBand(AircraftState crosser, RunwayInfo runway, AirportGroundLayout layout, double bandFt)
     {
-        if (RunwayOccupancy.IsRestrictedShortOfTheMarking(crosser, runway, layout))
+        bool stopped = crosser.GroundSpeed <= RunwayOccupancy.StoppedGroundSpeedKts;
+        bool heldOrYielding = RunwayOccupancy.IsHeldOrYielding(crosser);
+        bool routeStop = RouteStopsInsideTheBand(crosser, runway, layout, bandFt);
+        if (Log.IsEnabled(LogLevel.Debug))
         {
-            return double.PositiveInfinity;
+            Log.LogDebug(
+                "[OccupiedRunwayGoAround] {Callsign} crossing {Runway}: stopped {Stopped}, held or yielding {Held}, "
+                    + "route stop inside the band {RouteStop}",
+                crosser.Callsign,
+                runway.Designator,
+                stopped,
+                heldOrYielding,
+                routeStop
+            );
         }
 
+        return stopped || heldOrYielding || routeStop;
+    }
+
+    /// <summary>
+    /// Whether the crosser's taxi route stops it with a part (<see cref="AircraftBody.AllParts"/>) within <paramref name="bandFt"/>
+    /// of the centreline, at the first stop ahead (<see cref="RouteStopPose"/>), measured against the band instead of the marking
+    /// <see cref="RunwayOccupancy.IsRestrictedShortOfTheMarking"/> reads. A route that ends on one of this runway's own bars does not
+    /// count: the navigator stops it there tail-clear of the marking, which is outside the band.
+    /// </summary>
+    private static bool RouteStopsInsideTheBand(AircraftState crosser, RunwayInfo runway, AirportGroundLayout layout, double bandFt)
+    {
+        if ((crosser.Ground.AssignedTaxiRoute is not { } route) || (RouteStopPose(route, runway, layout) is not { } stop))
+        {
+            return false;
+        }
+
+        var body = AircraftBody.Of(crosser.AircraftType);
+        LatLon gear = stop.NoseAtStop
+            ? GeoMath.ProjectPoint(stop.Position, new TrueHeading(stop.HeadingDeg).ToReciprocal(), body.LengthFt / 2.0 / GeoMath.FeetPerNm)
+            : stop.Position;
+        double nearestFt = AircraftBody.AllParts.Min(part => RunwayHoldBars.CentrelineFt(runway, body.PointOf(part, gear, stop.HeadingDeg)));
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[OccupiedRunwayGoAround] {Callsign}: route stop {Lat:F6},{Lon:F6} heading {Heading:F0} (nose at it {Nose}), "
+                    + "nearest part {Nearest:F0} ft from the centreline",
+                crosser.Callsign,
+                stop.Position.Lat,
+                stop.Position.Lon,
+                stop.HeadingDeg,
+                stop.NoseAtStop,
+                nearestFt
+            );
+        }
+
+        return nearestFt <= bandFt;
+    }
+
+    /// <summary>
+    /// The first stop ahead on <paramref name="route"/>, where the navigator brings the main gear to rest: an uncleared hold-short's
+    /// computed position (<see cref="HoldShortPoint.Latitude"/>, already set back from the node so the nose stops at it), else, for a
+    /// hold-short with none (a legacy snapshot), half a length short of its node (<c>NoseAtStop</c>); or the route's end, on its node.
+    /// The heading is along the segment ending there. Null when the route has no stop ahead, or ends on one of
+    /// <paramref name="runway"/>'s own bars. Unlike <see cref="RunwayOccupancy.IsRestrictedShortOfTheMarking"/>, which puts the nose
+    /// at the computed position, this is the pose the aircraft comes to rest in (TaxiingPhase: "the painted stop already sits half a
+    /// length before the bar node").
+    /// </summary>
+    private static (LatLon Position, double HeadingDeg, bool NoseAtStop)? RouteStopPose(
+        TaxiRoute route,
+        RunwayInfo runway,
+        AirportGroundLayout layout
+    )
+    {
+        for (int i = Math.Max(0, route.CurrentSegmentIndex); i < route.Segments.Count; i++)
+        {
+            TaxiRouteSegment segment = route.Segments[i];
+            bool uncleared = route.GetHoldShortAt(segment.ToNodeId) is { IsCleared: false };
+            if ((!uncleared) && (i < (route.Segments.Count - 1)))
+            {
+                continue;
+            }
+
+            if ((!uncleared) && RunwayOccupancy.IsBarOf(layout, segment.ToNodeId, runway))
+            {
+                return null;
+            }
+
+            double headingDeg = GeoMath.BearingTo(segment.Edge.FromNode.Position, segment.Edge.ToNode.Position);
+            if (uncleared && (route.GetHoldShortAt(segment.ToNodeId) is { Latitude: { } lat, Longitude: { } lon }))
+            {
+                return (new LatLon(lat, lon), headingDeg, false);
+            }
+
+            return (segment.Edge.ToNode.Position, headingDeg, uncleared);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Seconds until the crosser's tail is <paramref name="edgeFt"/> from the centreline on the far side — the distance from the
+    /// centreline at which the caller calls it clear — on its present heading, from its present ground speed to its commanded taxi
+    /// speed (<see cref="TaxiSecondsToCover"/>: accelerating at the taxi rate, <see cref="CategoryPerformance.TaxiAccelRate"/>, or
+    /// braking at <see cref="CategoryPerformance.TaxiDecelRate"/>). Infinite when it is not heading toward the far side, or when
+    /// <see cref="TaxiSecondsToCover"/> refuses a commanded stop; <see cref="CrossingBlocker"/> reads an infinite value from the
+    /// heading alone as a projection the arrival keeps watching (<see cref="BlockingOccupant.IsProjected"/>), and one from a
+    /// commanded stop as blocking outright.
+    /// </summary>
+    private static double SecondsToClearAcross(AircraftState crosser, RunwayInfo runway, GroundNode farBar, double edgeFt)
+    {
         bool farRight = RunwayHoldBars.IsRightOfCentreline(runway, farBar.Position);
         double TowardFarSideFt(LatLon point) =>
             ((RunwayHoldBars.IsRightOfCentreline(runway, point) == farRight) ? 1.0 : -1.0) * RunwayHoldBars.CentrelineFt(runway, point);
@@ -312,7 +586,6 @@ public static class OccupiedRunwayGoAround
         }
 
         double tailOffsetFt = AircraftBody.Of(crosser.AircraftType).LengthFt / 2.0 * acrossPerFt;
-        double edgeFt = (runway.WidthFt / 2.0) + RunwayOccupancy.LateralSlackFt;
         double pathFt = Math.Max(0.0, edgeFt + tailOffsetFt - nowFt) / acrossPerFt;
         AircraftCategory category = AircraftCategorization.Categorize(crosser.AircraftType);
         double commandedKts = crosser.Targets.TargetSpeed ?? CategoryPerformance.TaxiSpeed(category);
@@ -323,6 +596,24 @@ public static class OccupiedRunwayGoAround
             CategoryPerformance.TaxiAccelRate(category),
             CategoryPerformance.TaxiDecelRate(category)
         );
+    }
+
+    /// <summary>
+    /// Seconds until the crosser's tail is past <paramref name="runway"/>'s far-side pavement edge — the
+    /// <see cref="RunwayOccupancy.IsWithinPavement"/> boundary (P/CG "Clear of the Runway" b; AIM 4-3-21.b) — on its present
+    /// heading, from its present ground speed to its commanded taxi speed (<see cref="SecondsToClearAcross"/>). Infinite — never
+    /// clear — when it is restricted short of the far marking (<see cref="RunwayOccupancy.IsRestrictedShortOfTheMarking"/>: a hold,
+    /// a give-way in effect, a ground-conflict yield, or a route stop that leaves part of it inside), commanded to a stop, or not
+    /// heading toward the far side.
+    /// </summary>
+    public static double SecondsToCrossingClear(AircraftState crosser, RunwayInfo runway, AirportGroundLayout layout, GroundNode farBar)
+    {
+        if (RunwayOccupancy.IsRestrictedShortOfTheMarking(crosser, runway, layout))
+        {
+            return double.PositiveInfinity;
+        }
+
+        return SecondsToClearAcross(crosser, runway, farBar, (runway.WidthFt / 2.0) + RunwayOccupancy.LateralSlackFt);
     }
 
     /// <summary>
@@ -436,7 +727,8 @@ public static class OccupiedRunwayGoAround
     /// threshold-crossing rule — "the arriving aircraft does not cross the landing threshold until … the other
     /// aircraft has landed and is clear of the runway" — so the question is asked about the moment of the crossing,
     /// not about now, <see cref="DecisionWindowSeconds"/> earlier. §3-10-6.a is what authorises <em>anticipating</em>
-    /// that separation rather than waiting to observe it: "landing clearance to succeeding aircraft in a landing
+    /// that separation rather than waiting to observe it — a paragraph that binds the controller, used here by analogy for the
+    /// pilot's decision: "landing clearance to succeeding aircraft in a landing
     /// sequence need not be withheld if you observe the positions of the aircraft and determine that prescribed
     /// runway separation will exist when the aircraft crosses the landing threshold". Requiring the leader to be
     /// physically clear at the decision point is stricter than both and than tower practice, where the arrival is

@@ -15,8 +15,26 @@ public class AircraftProcedure
     /// <summary>Runway designator snapshot from when the SID was activated.</summary>
     public string? DepartureRunway { get; set; }
 
-    /// <summary>Runway designator snapshot for arrival (set by approach or pattern assignment).</summary>
-    public string? DestinationRunway { get; set; }
+    /// <summary>
+    /// Runway designator snapshot for arrival (set by a STAR runway transition, an approach or a pattern assignment;
+    /// see <see cref="DestinationRunwayFromStar"/>).
+    /// </summary>
+    public string? DestinationRunway { get; private set; }
+
+    /// <summary>
+    /// Whether <see cref="DestinationRunway"/> came from a STAR's runway transition (<c>JARR star 29R</c>, a scenario's
+    /// OnStar spawn), so ending the STAR clears it. A runway an approach or pattern assignment named outlives the STAR.
+    /// Written only through <see cref="SetDestinationRunway"/>, and carried by the snapshot so a replay ends the STAR the
+    /// same way the run did.
+    /// </summary>
+    public bool DestinationRunwayFromStar { get; private set; }
+
+    /// <summary>Sets the arrival runway and records whether a STAR's runway transition named it.</summary>
+    public void SetDestinationRunway(string? runway, bool fromStar)
+    {
+        DestinationRunway = runway;
+        DestinationRunwayFromStar = fromStar;
+    }
 
     public bool SidViaMode { get; set; }
     public bool StarViaMode { get; set; }
@@ -132,6 +150,7 @@ public class AircraftProcedure
             ActiveStarId = ActiveStarId,
             DepartureRunway = DepartureRunway,
             DestinationRunway = DestinationRunway,
+            DestinationRunwayFromStar = DestinationRunwayFromStar,
             SidViaMode = SidViaMode,
             StarViaMode = StarViaMode,
             SidViaCeiling = SidViaCeiling,
@@ -156,6 +175,7 @@ public class AircraftProcedure
             ActiveStarId = dto.ActiveStarId,
             DepartureRunway = dto.DepartureRunway,
             DestinationRunway = dto.DestinationRunway,
+            DestinationRunwayFromStar = dto.DestinationRunwayFromStar,
             SidViaMode = dto.SidViaMode,
             StarViaMode = dto.StarViaMode,
             SidViaCeiling = dto.SidViaCeiling,

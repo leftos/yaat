@@ -468,6 +468,12 @@ public partial class SettingsViewModel : ObservableObject
     private string _unassignedTintColor = "#888888";
 
     [ObservableProperty]
+    private bool _otherRpoTintEnabled;
+
+    [ObservableProperty]
+    private string _otherRpoTintColor = "#FFA500";
+
+    [ObservableProperty]
     private string _selectedColor = "#FFFFFF";
 
     // Ground view colors
@@ -629,6 +635,21 @@ public partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private int _stripsZoomPercent;
+
+    /// <summary>The STARS DCB's scale, percent (Settings › Radar › Toolbar Scale).</summary>
+    [ObservableProperty]
+    private int _starsDcbScalePercent;
+
+    /// <summary>The ERAM Master Toolbar's scale, percent (Settings › Radar › Toolbar Scale).</summary>
+    [ObservableProperty]
+    private int _eramToolbarScalePercent;
+
+    /// <summary>The classic YAAT Scope bar's scale, percent (Settings › Radar › Toolbar Scale).</summary>
+    [ObservableProperty]
+    private int _scopeBarScalePercent;
+
+    /// <summary>The three Scope bar scales as the window shows them, for Apply and the live preview.</summary>
+    public ScopeBarScales BarScales => new(StarsDcbScalePercent, EramToolbarScalePercent, ScopeBarScalePercent);
 
     [ObservableProperty]
     private int _tdlsZoomPercent;
@@ -1067,6 +1088,8 @@ public partial class SettingsViewModel : ObservableObject
         _assignmentTintColor = _preferences.AssignmentTintColor;
         _unassignedTintEnabled = _preferences.UnassignedTintEnabled;
         _unassignedTintColor = _preferences.UnassignedTintColor;
+        _otherRpoTintEnabled = _preferences.OtherRpoTintEnabled;
+        _otherRpoTintColor = _preferences.OtherRpoTintColor;
         _selectedColor = _preferences.SelectedColor;
         GroundColorScheme groundColors = _preferences.GroundColors;
         _groundBackgroundColor = groundColors.Background;
@@ -1119,6 +1142,9 @@ public partial class SettingsViewModel : ObservableObject
         _interfaceFontSize = _preferences.InterfaceFontSize;
         _stripsZoomPercent = _preferences.StripsZoomPercent;
         _tdlsZoomPercent = _preferences.TdlsZoomPercent;
+        _starsDcbScalePercent = _preferences.StarsDcbScalePercent;
+        _eramToolbarScalePercent = _preferences.EramToolbarScalePercent;
+        _scopeBarScalePercent = _preferences.ScopeBarScalePercent;
         _groundHideDataBlocksByDefault = _preferences.GroundHideDataBlocksByDefault;
         _groundShowTaxiRouteOnHover = _preferences.GroundShowTaxiRouteOnHover;
         _groundShowAllTaxiRoutes = _preferences.GroundShowAllTaxiRoutes;
@@ -1391,6 +1417,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         _preferences.SetAssignmentTint(AssignmentTintEnabled, AssignmentTintColor);
         _preferences.SetUnassignedTint(UnassignedTintEnabled, UnassignedTintColor);
+        _preferences.SetOtherRpoTint(OtherRpoTintEnabled, OtherRpoTintColor);
         _preferences.SetSelectedColor(SelectedColor);
         _preferences.SetGroundColors(GetCurrentGroundColors());
         _preferences.SetTerminalColors(
@@ -1437,6 +1464,7 @@ public partial class SettingsViewModel : ObservableObject
         );
         _preferences.SetStripsZoomPercent(StripsZoomPercent);
         _preferences.SetTdlsZoomPercent(TdlsZoomPercent);
+        _preferences.SetScopeBarScales(BarScales);
         _preferences.SetGroundHideDataBlocksByDefault(GroundHideDataBlocksByDefault);
         _preferences.SetAirportEditorShowImagery(AirportEditorShowImagery);
         _preferences.SetAirportEditorImageryBrightness(AirportEditorImageryBrightness);
@@ -2282,6 +2310,9 @@ public partial class SettingsViewModel : ObservableObject
         MvaHintDefaultTwr = defaults.MvaHintDefaultTwr;
         SpeechBubbleDurationMultiplier = defaults.SpeechBubbleDurationMultiplier;
         ShowWarningSpeechBubbles = defaults.ShowWarningSpeechBubbles;
+        StarsDcbScalePercent = defaults.StarsDcbScalePercent;
+        EramToolbarScalePercent = defaults.EramToolbarScalePercent;
+        ScopeBarScalePercent = defaults.ScopeBarScalePercent;
         SpeechBubblesStayUntilClicked = defaults.SpeechBubblesStayUntilClicked;
         AlwaysShowGroundBubblesOnRadar = defaults.AlwaysShowGroundBubblesOnRadar;
         SyncStudentDatablockColors = defaults.SyncStudentDatablockColors;
@@ -2293,6 +2324,8 @@ public partial class SettingsViewModel : ObservableObject
         AssignmentTintColor = defaults.AssignmentTintColor;
         UnassignedTintEnabled = defaults.UnassignedTintEnabled;
         UnassignedTintColor = defaults.UnassignedTintColor;
+        OtherRpoTintEnabled = defaults.OtherRpoTintEnabled;
+        OtherRpoTintColor = defaults.OtherRpoTintColor;
         SelectedColor = defaults.SelectedColor;
     }
 
@@ -2464,6 +2497,10 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnUnassignedTintColorChanged(string value) => VisualSettingsChanged?.Invoke();
 
+    partial void OnOtherRpoTintEnabledChanged(bool value) => VisualSettingsChanged?.Invoke();
+
+    partial void OnOtherRpoTintColorChanged(string value) => VisualSettingsChanged?.Invoke();
+
     partial void OnSelectedColorChanged(string value) => VisualSettingsChanged?.Invoke();
 
     partial void OnTerminalCommandColorChanged(string value) => VisualSettingsChanged?.Invoke();
@@ -2505,6 +2542,44 @@ public partial class SettingsViewModel : ObservableObject
     partial void OnStripsZoomPercentChanged(int value) => VisualSettingsChanged?.Invoke();
 
     partial void OnTdlsZoomPercentChanged(int value) => VisualSettingsChanged?.Invoke();
+
+    // A scale typed off its 10 % step snaps to the nearest one in a second change, which raises the preview, so this window's
+    // own export never carries a value the importer rejects.
+    partial void OnStarsDcbScalePercentChanged(int value)
+    {
+        int snapped = UserPreferences.SnapBarScalePercent(value);
+        if (snapped != value)
+        {
+            StarsDcbScalePercent = snapped;
+            return;
+        }
+
+        VisualSettingsChanged?.Invoke();
+    }
+
+    partial void OnEramToolbarScalePercentChanged(int value)
+    {
+        int snapped = UserPreferences.SnapBarScalePercent(value);
+        if (snapped != value)
+        {
+            EramToolbarScalePercent = snapped;
+            return;
+        }
+
+        VisualSettingsChanged?.Invoke();
+    }
+
+    partial void OnScopeBarScalePercentChanged(int value)
+    {
+        int snapped = UserPreferences.SnapBarScalePercent(value);
+        if (snapped != value)
+        {
+            ScopeBarScalePercent = snapped;
+            return;
+        }
+
+        VisualSettingsChanged?.Invoke();
+    }
 
     partial void OnGroundHideDataBlocksByDefaultChanged(bool value) => VisualSettingsChanged?.Invoke();
 

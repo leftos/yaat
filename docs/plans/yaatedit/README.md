@@ -242,7 +242,7 @@ Two Task Index rows land in `docs/architecture.md`, the first with M1.1 and the 
 | M4.3 Airport Editor window and canvas | Tools > Airport Editor opens an airport from the vNAS cache, a file or a folder and shows it with selection and a property panel. | `src/Yaat.Client/Views/Authoring/AirportEditorWindow.axaml`, `AirportEditorCanvas.cs`, `AirportEditorRenderer.cs`, `src/Yaat.Client/Views/Map/MapCanvasBase.cs` |
 | M4.4 Drawing and editing with undo | The author draws taxiways and runways, places parking, spots and helipads, drags, inserts, deletes and splits, and undoes any of it. | `src/Yaat.Client/Views/Authoring/AirportEditorCanvas.cs`, `src/Yaat.Client/ViewModels/Authoring/AirportEditorViewModel.cs` |
 | M4.5 Live graph validation | As the author edits, the canvas shows the graph YAAT builds, its issues, and a taxi route between two picked points. The overlay's look and states follow the approved mock, [canvases/yaat-3216-overlay](../canvases/yaat-3216-overlay/index.html). | `src/Yaat.Sim/Authoring/AirportMap/AirportMapValidation.cs`, `src/Yaat.Client/Views/Authoring/AirportEditorRenderer.cs` |
-| M4.6 Gate tags, movement areas and save | The author tags stands with airlines and size and marks movement-area taxiways, exports the map as GeoJSON for vNAS data-admin, writes the sidecar into the sidecar checkout for a pull request, and is asked before closing unsaved work; USER_GUIDE gains its Airport Editor section. | `src/Yaat.Sim/Authoring/AirportMap/AirportSidecarWriter.cs`, `src/Yaat.Sim/Data/AirportSidecarDefinition.cs`, the Settings window and `SettingsSearchCatalog`, `src/Yaat.Sim/Data/ARTCCs/README.md`, `ARTCC_CUSTOMIZATION.md`, `USER_GUIDE.md` |
+| M4.6 Gate tags, movement areas and save | The author tags stands with airlines and size and marks movement-area taxiways, exports the map as GeoJSON for vNAS data-admin, writes the sidecar into the sidecar checkout for a pull request, and is asked before closing unsaved work; USER_GUIDE gains its Airport Editor section. | `src/Yaat.Sim/Data/AirportSidecarWriter.cs`, `src/Yaat.Sim/Data/AirportSidecarDefinition.cs`, the Settings window and `SettingsSearchCatalog`, `src/Yaat.Sim/Data/ARTCCs/README.md`, `ARTCC_CUSTOMIZATION.md`, `USER_GUIDE.md` |
 
 ## Fillet overrides
 
@@ -252,7 +252,11 @@ Overrides are stored in the airport's `Data/ARTCCs` sidecar, in their own sectio
 
 `Yaat.Sim` passes the overrides through `LayoutInputs` into the fillet generator: suppress and radius apply where corners are planned (`CornerSpec.RequestedRadiusFt` is the radius ceiling), a forced corner bypasses the generator's skips, and pinned tangent cuts are fixed points the shared-arm pass and the stable-anchor redirect never move. A public per-corner report gives each corner's outcome (built, skipped with its reason, overridden, orphaned), its achieved radius and its warnings, including the skips that raise no warning today. The sidecar section joins `AirportSidecarHash`, so the precompute layout cache invalidates when overrides change.
 
-Built as YAAT-2519 (the `Yaat.Sim` half) and YAAT-2520 (the editor tools), after M4.3, M4.5 and M4.6.
+Built as YAAT-2519 (the `Yaat.Sim` half) and YAAT-2520 (the editor tools, split as YAAT-3270 to YAAT-3273), after M4.3, M4.5 and M4.6.
+
+The editor's look is settled by the owner on the mock [`canvases/fillet-overrides`](../canvases/fillet-overrides/index.html), lane A of each row: a built corner is just its arc; an overridden corner gets a mint arc and a letter badge (R radius, F force, P pins, S removed); a skipped corner a hollow dot, amber when Force could build it and grey when not; a chord-degraded arc is amber, a rejected override an amber outlined F, an orphan a slashed dashed red ring.
+
+The inspector is a "Fillet corner" section in the right Properties panel, laid out like Probe's. Tangent handles are the editor's vertex handles with dotted range guides while a corner is selected; the dragged handle turns amber with a distance-and-range readout and the mirrored one follows as a ring. Orphaned overrides show a canvas marker at the saved apex and an "Orphaned overrides" list with Centre on and Remove.
 
 ## 7. Tests that matter
 

@@ -131,7 +131,7 @@ public sealed partial class ScopeViewModel
             return;
         }
 
-        if (TryPressFlip(button.Id) || TryPressRingTool(button))
+        if (TryPressFlip(button.Id) || TryPressRingTool(button) || TryPressMapSearch(button))
         {
             return;
         }
@@ -242,11 +242,10 @@ public sealed partial class ScopeViewModel
 
     /// <summary>
     /// Whether <paramref name="button"/> draws in the active state: a menu while its tray is open, a toggle while what it
-    /// turns on is on (<see cref="IsToggleOn"/>), a profile pick while its profile is the shown one, a command button while
-    /// the template it picks is in use, a pref-set
-    /// button while its set is the active one, OTHERS, VECTOR and HIST while their own
-    /// value is pinned (VECTOR's minutes; OWN or ALL never pins), AUTO while any band value is, TDM while top-down mode
-    /// is on and PILOT LENS while the lens is on or its tray is open.
+    /// turns on is on (<see cref="IsToggleOn"/>), a profile pick while its profile is the shown one, a datablock pick while its
+    /// setting is the room's, a command button while the template it picks is in use, a pref-set button while its set is the
+    /// active one, OTHERS, VECTOR and HIST while their own value is pinned (VECTOR's minutes; OWN or ALL never pins), AUTO while
+    /// any band value is, TDM while top-down mode is on and PILOT LENS while the lens is on or its tray is open.
     /// </summary>
     public bool IsActive(ScopeButton button) =>
         button.Id switch
@@ -262,18 +261,20 @@ public sealed partial class ScopeViewModel
             ScopeButtonId.PrefSet => (button.Value is { } name) && (name == ActivePrefSet),
             ScopeButtonId.DisplayOffCntr or ScopeButtonId.RrPlace or ScopeButtonId.DisplayDcnf => IsMapToolActive(button.Id),
             _ when ScopeToolbarButtons.IsProfilePick(button.Id) => button.Value == ScopeProfilePicker.NameOf(ProfileKind),
+            _ when ScopeToolbarButtons.IsDatablockPick(button.Id) => button.Value == ScopeProfilePicker.NameOf(DatablockKind),
             _ => IsActiveByKind(button),
         };
 
     /// <summary>
-    /// The buttons the tray of <paramref name="menu"/> shows: for MAPS, CLR ALL then one toggle per <see cref="MapToggles"/>
-    /// item in its order; for PREF, one button per pref set in file order, then SAVE, SAVE AS, RENAME and DELETE; for any
-    /// other menu, its own children.
+    /// The buttons the tray of <paramref name="menu"/> shows: for MAPS, CLR ALL, SEARCH while there are maps, then one
+    /// toggle per <see cref="MapToggles"/> item in its order (the map group's maps first, in group order, then the rest by
+    /// STARS id); for PREF, one button per pref set in file order, then SAVE, SAVE AS, RENAME and DELETE; for any other menu,
+    /// its own children.
     /// </summary>
     public IReadOnlyList<ScopeButton> TrayChildren(ScopeButton menu) =>
         menu.Id switch
         {
-            ScopeButtonId.Maps => [ScopeToolbarButtons.MapClear, .. MapToggles.Select(t => ScopeToolbarButtons.MapToggle(t.StarsId, t.ShortName))],
+            ScopeButtonId.Maps => MapsTray(),
             ScopeButtonId.Pref => PrefTray(),
             _ => menu.Children,
         };
@@ -281,13 +282,15 @@ public sealed partial class ScopeViewModel
     /// <summary>
     /// The value a spinner shows after its label (the range, the CHAR size, a BRITE group's value, the vector minutes in
     /// effect with OWN or ALL, as <c>1m OWN</c>, or the history count in effect), the active pref set's name after PREF's
-    /// label, the shown profile's name after PROFILE's, others' level in effect after OTHERS', or null for any other button.
+    /// label, the shown profile's name after PROFILE's, the datablock setting's after DATABLOCK's, others' level in effect after
+    /// OTHERS', or null for any other button.
     /// </summary>
     public string? SpinnerValue(ScopeButton button) =>
         button.Id switch
         {
             ScopeButtonId.Pref => ActivePrefSet,
             ScopeButtonId.Profile => ScopeProfilePicker.NameOf(ProfileKind).ToUpperInvariant(),
+            ScopeButtonId.Datablock => ScopeProfilePicker.NameOf(DatablockKind).ToUpperInvariant(),
             ScopeButtonId.Range => ScopeToolbarButtons.RangeLabel(RangeNm),
             ScopeButtonId.DbChar => DbSettings.CharSize.ToString(CultureInfo.InvariantCulture),
             ScopeButtonId.ToolSize => ScopeRingGeometry.FormatSize(RingSizeNm),
@@ -425,6 +428,17 @@ public sealed partial class ScopeViewModel
             ScopeButtonKind.Toggle => IsToggleOn(button),
             _ => false,
         };
+
+    /// <summary>The MAPS tray: CLR ALL, SEARCH while the Scope has maps, then one toggle per map in <see cref="MapToggles"/> order.</summary>
+    private IReadOnlyList<ScopeButton> MapsTray() =>
+        HasMapCatalogue
+            ?
+            [
+                ScopeToolbarButtons.MapClear,
+                ScopeToolbarButtons.MapSearch,
+                .. MapToggles.Select(t => ScopeToolbarButtons.MapToggle(t.StarsId, t.ShortName)),
+            ]
+            : [ScopeToolbarButtons.MapClear];
 
     /// <summary>The PREF tray: one button per set in file order, then SAVE, SAVE AS, RENAME and DELETE.</summary>
     private IReadOnlyList<ScopeButton> PrefTray() =>

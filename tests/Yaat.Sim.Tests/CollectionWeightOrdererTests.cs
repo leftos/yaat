@@ -1,7 +1,6 @@
 using System.Text;
 using Xunit;
 using Yaat.Sim.Tests.Simulation;
-using Yaat.Sim.Tests.Weather;
 
 namespace Yaat.Sim.Tests;
 
@@ -36,9 +35,22 @@ public class CollectionWeightOrdererTests
 
         IReadOnlyList<string> ordered = CollectionWeightOrderer.Order(["Gamma", "alpha", "Beta", "Delta"], key => key, weights);
 
-        // Ordinal, not culture: uppercase sorts ahead of lowercase. The two 10 s collections tie on
-        // weight and the two unknowns tie on zero, so each pair falls back to its key.
-        Assert.Equal(["Beta", "alpha", "Delta", "Gamma"], ordered);
+        // Ordinal, not culture: uppercase sorts ahead of lowercase. Delta is not in the table, so it
+        // starts first; the two 10 s collections tie on weight and fall back to their keys.
+        Assert.Equal(["Delta", "Beta", "alpha", "Gamma"], ordered);
+    }
+
+    [Fact]
+    public void UnknownCollectionStartsBeforeTheHeaviestKnownOne()
+    {
+        Dictionary<string, int> weights = new(StringComparer.Ordinal) { ["Heavy"] = 100, ["Light"] = 5 };
+
+        IReadOnlyList<string> ordered = CollectionWeightOrderer.Order(["Light", "Heavy", "New"], key => key, weights);
+
+        // The table was rebuilt before "New" existed: it starts first, never at the tail.
+        Assert.Equal(["New", "Heavy", "Light"], ordered);
+        Assert.Equal(101, CollectionWeightOrderer.UnknownCollectionWeight(weights));
+        Assert.Equal(1, CollectionWeightOrderer.UnknownCollectionWeight(new Dictionary<string, int>()));
     }
 
     [Fact]
@@ -52,7 +64,6 @@ public class CollectionWeightOrdererTests
 
         IReadOnlyDictionary<string, int> weights = CollectionWeightOrderer.Weights;
         Assert.Contains("NavDbMutator", weights.Keys);
-        Assert.Contains(WindGridRegistryCollection.Name, weights.Keys);
         Assert.Contains(typeof(Issue153S2Oak5GeneratorsE2ETests).FullName!, weights.Keys);
 
         const string unknownCollection = "test collection for X";
@@ -62,8 +73,8 @@ public class CollectionWeightOrdererTests
             weights
         );
 
-        // Both real keys come out of the committed table and beat the collection no key matches.
-        Assert.Equal(unknownCollection, ordered[^1]);
+        // The collection no key matches starts before both keys the committed table holds.
+        Assert.Equal(unknownCollection, ordered[0]);
     }
 
     [Fact]

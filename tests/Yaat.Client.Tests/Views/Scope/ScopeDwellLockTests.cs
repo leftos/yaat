@@ -69,7 +69,8 @@ public class ScopeDwellLockTests
             IntentPaths: new ScopeIntentPathCache(),
             HoveredCallsign: hovered,
             VciHoveredCallsign: vciHovered,
-            LocalDwellLockedCallsigns: localLocks
+            LocalDwellLockedCallsigns: localLocks,
+            SymbolTemplateId: templateId
         );
         return ScopeFrame.Build(input);
     }

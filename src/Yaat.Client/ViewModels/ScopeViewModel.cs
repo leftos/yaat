@@ -53,8 +53,8 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
     private AircraftModel? _selectedAircraft;
 
     /// <summary>
-    /// The video maps the scope draws: the maps of the scope's own on toggles (<see cref="MapToggles"/>), in toggle order,
-    /// each from the video-map cache.
+    /// The video maps the scope draws: the maps of the scope's own on toggles (<see cref="MapToggles"/>), in STARS id
+    /// order, each from the video-map cache.
     /// </summary>
     [ObservableProperty]
     private IReadOnlyList<VideoMapData> _videoMaps = [];
@@ -68,11 +68,19 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
     private bool _showMvaHints;
 
     /// <summary>
-    /// Id of the datablock template the scope draws (<see cref="ScopeTemplates"/>), derived from the profile alone
+    /// Id of the datablock template the scope draws (<see cref="ScopeTemplates"/>): the EuroScope template on every track while
+    /// the datablock setting is <see cref="ScopeDatablockKind.EuroScope"/>, else the profile's own
     /// (<see cref="ScopeProfilePicker.TemplateIdFor"/>), so the STARS template until the room has a profile, since the scope
-    /// runs the STARS profile then. It raises PropertyChanged whenever the profile changes.
+    /// runs the STARS profile then. It raises PropertyChanged whenever the profile or the datablock setting changes.
     /// </summary>
-    public string TemplateId => ScopeProfilePicker.TemplateIdFor(ProfileKind);
+    public string TemplateId =>
+        (DatablockKind == ScopeDatablockKind.EuroScope) ? ScopeTemplates.EuroScopeId : ScopeProfilePicker.TemplateIdFor(ProfileKind);
+
+    /// <summary>
+    /// Id of the template the scope's target symbols follow: the profile's own (<see cref="ScopeProfilePicker.TemplateIdFor"/>,
+    /// resolved per track under Mixed), whatever the datablock setting. It raises PropertyChanged whenever the profile changes.
+    /// </summary>
+    public string SymbolTemplateId => ScopeProfilePicker.TemplateIdFor(ProfileKind);
 
     /// <summary>
     /// The position the scope is viewed from: the main view model's active position, rebuilt whenever its TCP, position or
@@ -84,7 +92,8 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Seeds the scope from the map source now when its latest load is over, otherwise at its next load; it then reseeds at
     /// every load, empties its maps when the source is cleared and follows a late recentre while the user has not moved it.
-    /// The scope saves and restores its state in the slot <paramref name="ordinal"/> of its facility.
+    /// The scope saves and restores its state in the slot <paramref name="ordinal"/> of its Radar settings key: the student
+    /// position's callsign, else the scenario id when it is file-safe.
     /// </summary>
     /// <param name="main">The main view model.</param>
     /// <param name="prefStore">The pref-set store <c>.scope pref</c> reads and writes, or null when prefs are unavailable.</param>
@@ -112,7 +121,6 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
         }
 
         InitViews();
-        SyncStateFacility();
         InitProfile();
     }
 
@@ -126,8 +134,8 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
     public MainViewModel Main { get; }
 
     /// <summary>
-    /// The Scope window's number: 1 for the primary Scope, n for extra window #n. It names the slot of the facility the
-    /// Scope's current state saves in, so each window keeps its own.
+    /// The Scope window's number: 1 for the primary Scope, n for extra window #n. It names the slot of the student position
+    /// callsign the Scope's current state saves in, so each window keeps its own.
     /// </summary>
     public int Ordinal { get; }
 
@@ -186,7 +194,7 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
         }
 
         _disposed = true;
-        SaveStateFor(_stateFacility);
+        SaveState();
         Main.PropertyChanged -= OnMainPropertyChanged;
         Main.Measure.PropertyChanged -= OnMeasurePropertyChanged;
         ClearMinSep();
@@ -309,6 +317,9 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
                 break;
             case nameof(MainViewModel.ScopeProfile):
                 OnMainScopeProfileChanged();
+                break;
+            case nameof(MainViewModel.ScopeDatablock):
+                DatablockKind = Main.ScopeDatablock;
                 break;
         }
     }

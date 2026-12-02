@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -50,6 +49,15 @@ public readonly record struct FontSizePrefs(
     int Interface
 );
 
+/// <summary>
+/// The three Scope bar scales in percent, one per bar kind: the STARS DCB, the ERAM Master Toolbar and the classic YAAT
+/// Scope bar. Bundled into one record so <see cref="UserPreferences.SetScopeBarScales"/> takes a single parameter.
+/// </summary>
+/// <param name="StarsDcb">The STARS DCB's scale, percent.</param>
+/// <param name="EramToolbar">The ERAM Master Toolbar's scale, percent.</param>
+/// <param name="ScopeBar">The classic YAAT Scope bar's scale, percent.</param>
+public readonly record struct ScopeBarScales(int StarsDcb, int EramToolbar, int ScopeBar);
+
 public sealed partial class UserPreferences
 {
     /// <summary>The largest Airport Editor snap distance in feet that Settings offers.</summary>
@@ -97,6 +105,7 @@ public sealed partial class UserPreferences
     {
         _filePath = FilePath;
         _data = Load(_filePath);
+        NormalizeBarScales(_data);
         MigrateLegacyWindowProfiles(_data);
         _commandScheme = _data.CommandScheme is not null ? FromSaved(_data.CommandScheme) ?? CommandScheme.Default() : CommandScheme.Default();
         _macros = [.. _data.Macros.Select(m => new MacroDefinition { Name = m.Name, Expansion = m.Expansion })];
@@ -134,7 +143,7 @@ public sealed partial class UserPreferences
     /// migrated once when loaded and saved back at this version, so a migrated value the user changes afterwards is
     /// kept. A file written before the field existed (≤ 0.13.1) reads as 0.
     /// </summary>
-    internal const int CurrentPreferencesVersion = 6;
+    internal const int CurrentPreferencesVersion = 7;
 
     /// <summary>
     /// The <see cref="SavedPrefs.ScopeProfileByPositionType"/> key of rooms with no student position type: a scenario without one, or a
@@ -148,8 +157,14 @@ public sealed partial class UserPreferences
     /// </summary>
     private static readonly string[] EuroScopeModePositionTypes = ["GND", "TWR", "APP", "CTR", NoPositionTypeKey];
 
-    /// <summary>The EuroScope profile's name, as the Scope's profile picker writes it.</summary>
+    /// <summary>The retired EuroScope profile's name, as the Scope's profile picker wrote it; the v6 step writes it, the v7 step reads it.</summary>
     private const string EuroScopeProfileName = "euroscope";
+
+    /// <summary>The STARS profile's name, which the v7 step gives each retired EuroScope profile pick.</summary>
+    private const string StarsProfileName = "stars";
+
+    /// <summary>The EuroScope datablock setting's name, which the v7 step gives each retired EuroScope profile pick.</summary>
+    private const string EuroScopeDatablockName = "euroscope";
 
     /// <summary>The old Radar view's primary window key and extra-window key prefix, read only by the v4 migration.</summary>
     private const string RadarViewKey = "RadarView";
@@ -252,7 +267,9 @@ public sealed partial class UserPreferences
     /// (<see cref="MigrateRadarWindows"/>), and so do the window-geometry store's (<see cref="MigrateTopLevelRadarWindows"/>).
     /// v4 → v5: every stored quick-command list of an airborne situation gains Ident after its squawk rows
     /// (<see cref="InsertIdentRow"/>). v5 → v6: the retired EuroScope-mode preference, when it was on, becomes the EuroScope
-    /// profile of every position type and of rooms with none, over any hand pick (<see cref="MigrateEuroScopeMode"/>).
+    /// profile of every position type and of rooms with none, over any hand pick (<see cref="MigrateEuroScopeMode"/>). v6 → v7:
+    /// every EuroScope profile pick becomes the STARS profile with the EuroScope datablock setting
+    /// (<see cref="MigrateEuroScopeProfile"/>).
     /// </summary>
     private void MigratePreferences()
     {
@@ -262,41 +279,12 @@ public sealed partial class UserPreferences
             return;
         }
 
-        if (fromVersion < 1)
+        foreach ((int version, Action<int> step) in MigrationSteps())
         {
-            _data.AutoArrivalSpacingOnOccupiedRunwayTwr = false;
-            LogMigratedToV1(fromVersion);
-        }
-
-        if (fromVersion < 2)
-        {
-            int changed = InsertTrackCoordinationRows();
-            LogMigratedToV2(fromVersion, changed);
-        }
-
-        if (fromVersion < 3)
-        {
-            int changed = InsertVfrAltitudeRows();
-            LogMigratedToV3(fromVersion, changed);
-        }
-
-        if (fromVersion < 4)
-        {
-            int changed = _data.Layouts.Count(MigrateRadarWindows);
-            bool storeChanged = MigrateTopLevelRadarWindows();
-            LogMigratedToV4(fromVersion, changed, storeChanged);
-        }
-
-        if (fromVersion < 5)
-        {
-            int changed = InsertIdentRow();
-            LogMigratedToV5(fromVersion, changed);
-        }
-
-        if (fromVersion < 6)
-        {
-            int set = MigrateEuroScopeMode();
-            LogMigratedToV6(fromVersion, set);
+            if (fromVersion < version)
+            {
+                step(fromVersion);
+            }
         }
 
         _data.PreferencesVersion = CurrentPreferencesVersion;
@@ -311,6 +299,36 @@ public sealed partial class UserPreferences
         {
             Log.LogWarning(ex, "Could not save migrated preferences to {Path}; the migration is retried on the next launch", _filePath);
         }
+    }
+
+    /// <summary>
+    /// The migration steps in version order, each the version it brings the file to and its step, which takes the version the
+    /// file was at for its log line. <see cref="MigratePreferences"/> runs every step above the file's version.
+    /// </summary>
+    private (int Version, Action<int> Step)[] MigrationSteps() =>
+        [
+            (1, MigrateToV1),
+            (2, from => LogMigratedToV2(from, InsertTrackCoordinationRows())),
+            (3, from => LogMigratedToV3(from, InsertVfrAltitudeRows())),
+            (4, MigrateToV4),
+            (5, from => LogMigratedToV5(from, InsertIdentRow())),
+            (6, from => LogMigratedToV6(from, MigrateEuroScopeMode())),
+            (7, from => LogMigratedToV7(from, MigrateEuroScopeProfile())),
+        ];
+
+    /// <summary>The v1 step: auto arrival spacing on an occupied runway (TWR) reset to off.</summary>
+    private void MigrateToV1(int fromVersion)
+    {
+        _data.AutoArrivalSpacingOnOccupiedRunwayTwr = false;
+        LogMigratedToV1(fromVersion);
+    }
+
+    /// <summary>The v4 step: the layouts' Radar window rows and the window-geometry store's become Scope window rows.</summary>
+    private void MigrateToV4(int fromVersion)
+    {
+        int changed = _data.Layouts.Count(MigrateRadarWindows);
+        bool storeChanged = MigrateTopLevelRadarWindows();
+        LogMigratedToV4(fromVersion, changed, storeChanged);
     }
 
     /// <summary>Logs at Information the v1 migration: auto arrival spacing on an occupied runway (TWR) reset to off.</summary>
@@ -397,6 +415,41 @@ public sealed partial class UserPreferences
         }
 
         return EuroScopeModePositionTypes.Length;
+    }
+
+    /// <summary>Logs at Information the v7 migration and how many EuroScope profile picks it made STARS with the EuroScope datablock.</summary>
+    private static void LogMigratedToV7(int fromVersion, int moved)
+    {
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation(
+                "Preferences v{From} → v7: EuroScope profile made the STARS profile with the EuroScope datablock for {Count} position type(s)",
+                fromVersion,
+                moved
+            );
+        }
+    }
+
+    /// <summary>
+    /// The v7 step: each position type (and the no-type key) whose profile pick is the retired EuroScope profile (any case)
+    /// gets the STARS profile and, under the same key, the EuroScope datablock setting. Other picks are left alone.
+    /// </summary>
+    /// <returns>The number of keys moved.</returns>
+    private int MigrateEuroScopeProfile()
+    {
+        string[] keys =
+        [
+            .. _data
+                .ScopeProfileByPositionType.Where(pick => string.Equals(pick.Value, EuroScopeProfileName, StringComparison.OrdinalIgnoreCase))
+                .Select(pick => pick.Key),
+        ];
+        foreach (string key in keys)
+        {
+            _data.ScopeProfileByPositionType[key] = StarsProfileName;
+            _data.ScopeDatablockByPositionType[key] = EuroScopeDatablockName;
+        }
+
+        return keys.Length;
     }
 
     /// <summary>
@@ -1292,6 +1345,8 @@ public sealed partial class UserPreferences
     public string AssignmentTintColor => _data.AssignmentTintColor;
     public bool UnassignedTintEnabled => _data.UnassignedTintEnabled;
     public string UnassignedTintColor => _data.UnassignedTintColor;
+    public bool OtherRpoTintEnabled => _data.OtherRpoTintEnabled;
+    public string OtherRpoTintColor => _data.OtherRpoTintColor;
     public string SelectedColor => _data.SelectedColor;
 
     public GroundColorScheme GroundColors =>
@@ -1372,6 +1427,18 @@ public sealed partial class UserPreferences
     public int StripsZoomPercent => _data.StripsZoomPercent;
     public int TdlsZoomPercent => _data.TdlsZoomPercent;
 
+    /// <summary>The STARS DCB's scale in percent, 50-300 in 10 % steps; 100 draws it at its own size.</summary>
+    public int StarsDcbScalePercent => _data.StarsDcbScalePercent;
+
+    /// <summary>The ERAM Master Toolbar's scale in percent, 50-300 in 10 % steps; 100 draws it at its own size.</summary>
+    public int EramToolbarScalePercent => _data.EramToolbarScalePercent;
+
+    /// <summary>The classic YAAT Scope bar's scale in percent, 50-300 in 10 % steps; 100 draws it at its own size.</summary>
+    public int ScopeBarScalePercent => _data.ScopeBarScalePercent;
+
+    /// <summary>The three Scope bar scales together.</summary>
+    public ScopeBarScales BarScales => new(_data.StarsDcbScalePercent, _data.EramToolbarScalePercent, _data.ScopeBarScalePercent);
+
     /// <summary>
     /// Split layout of the student strips tab ("None" / "SideBySide" / "Stacked"); the enum lives in Yaat.Client so this
     /// stays a string.
@@ -1389,6 +1456,9 @@ public sealed partial class UserPreferences
 
     /// <summary>Raised when the Scope's STARS or ERAM datablock text style or realistic size changes.</summary>
     public event Action? ScopeTextChanged;
+
+    /// <summary>Raised when any of the three Scope bar scales changes, by a setter or a bundle import.</summary>
+    public event Action? BarScalesChanged;
 
     public void SetSavedServers(IEnumerable<SavedServer> servers, string lastUsedUrl)
     {
@@ -1704,7 +1774,7 @@ public sealed partial class UserPreferences
     }
 
     /// <summary>
-    /// The YAAT Scope profile name (<c>stars</c>, <c>eram</c>, <c>mixed</c> or <c>euroscope</c>) picked by hand for rooms whose student
+    /// The YAAT Scope profile name (<c>stars</c>, <c>eram</c> or <c>mixed</c>) picked by hand for rooms whose student
     /// position type is <paramref name="positionType"/>, or null when none was picked. A null or empty type reads the pick of
     /// rooms with no student position type.
     /// </summary>
@@ -1736,7 +1806,43 @@ public sealed partial class UserPreferences
         Save();
     }
 
-    /// <summary>The <see cref="SavedPrefs.ScopeProfileByPositionType"/> key of <paramref name="positionType"/>: the type, or <see cref="NoPositionTypeKey"/>.</summary>
+    /// <summary>
+    /// The YAAT Scope datablock setting name (<c>default</c> or <c>euroscope</c>) picked by hand for rooms whose student position
+    /// type is <paramref name="positionType"/>, or null when none was picked. A null or empty type reads the pick of rooms with
+    /// no student position type.
+    /// </summary>
+    public string? GetScopeDatablockOverride(string? positionType) =>
+        _data.ScopeDatablockByPositionType.TryGetValue(ScopeProfileKey(positionType), out string? datablock) ? datablock : null;
+
+    /// <summary>
+    /// Saves <paramref name="datablock"/> as the hand-picked Scope datablock setting for <paramref name="positionType"/>; a null
+    /// or empty type saves it as the pick of rooms with no student position type.
+    /// </summary>
+    public void SetScopeDatablockOverride(string? positionType, string datablock)
+    {
+        _data.ScopeDatablockByPositionType[ScopeProfileKey(positionType)] = datablock;
+        Save();
+    }
+
+    /// <summary>
+    /// Drops the hand-picked Scope datablock setting for <paramref name="positionType"/> (a null or empty type: the no-type
+    /// pick); a type without a pick changes nothing.
+    /// </summary>
+    public void ClearScopeDatablockOverride(string? positionType)
+    {
+        bool removed = _data.ScopeDatablockByPositionType.Remove(ScopeProfileKey(positionType));
+        if (!removed)
+        {
+            return;
+        }
+
+        Save();
+    }
+
+    /// <summary>
+    /// The <see cref="SavedPrefs.ScopeProfileByPositionType"/> and <see cref="SavedPrefs.ScopeDatablockByPositionType"/> key of
+    /// <paramref name="positionType"/>: the type, or <see cref="NoPositionTypeKey"/>.
+    /// </summary>
     private static string ScopeProfileKey(string? positionType) => string.IsNullOrEmpty(positionType) ? NoPositionTypeKey : positionType;
 
     public void SetSoundCueSay(bool enabled, string sound, string? file)
@@ -2295,6 +2401,13 @@ public sealed partial class UserPreferences
         Save();
     }
 
+    public void SetOtherRpoTint(bool enabled, string color)
+    {
+        _data.OtherRpoTintEnabled = enabled;
+        _data.OtherRpoTintColor = color;
+        Save();
+    }
+
     public void SetSelectedColor(string color)
     {
         _data.SelectedColor = color;
@@ -2404,6 +2517,56 @@ public sealed partial class UserPreferences
     {
         _data.TdlsZoomPercent = Math.Clamp(percent, 50, 200);
         Save();
+    }
+
+    /// <summary>The smallest Scope bar scale, percent.</summary>
+    public const int MinBarScalePercent = 50;
+
+    /// <summary>The largest Scope bar scale, percent.</summary>
+    public const int MaxBarScalePercent = 300;
+
+    /// <summary>The step a Scope bar scale moves in, percent.</summary>
+    public const int BarScaleStepPercent = 10;
+
+    /// <summary>
+    /// Persists the three Scope bar scales, each brought into range by <see cref="SnapBarScalePercent"/>, and raises
+    /// <see cref="BarScalesChanged"/> when any of them changed. A set that changes none of them writes nothing.
+    /// </summary>
+    /// <param name="scales">The scales to store, percent.</param>
+    public void SetScopeBarScales(ScopeBarScales scales)
+    {
+        ScopeBarScales before = BarScales;
+        _data.StarsDcbScalePercent = scales.StarsDcb;
+        _data.EramToolbarScalePercent = scales.EramToolbar;
+        _data.ScopeBarScalePercent = scales.ScopeBar;
+        NormalizeBarScales(_data);
+        if (BarScales == before)
+        {
+            return;
+        }
+
+        Save();
+        BarScalesChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// A Scope bar scale clamped to <see cref="MinBarScalePercent"/>-<see cref="MaxBarScalePercent"/> and rounded to the
+    /// nearest <see cref="BarScaleStepPercent"/> step, a half step rounding up (155 is 160).
+    /// </summary>
+    /// <param name="percent">The scale asked for, percent.</param>
+    /// <returns>The scale stored, percent.</returns>
+    public static int SnapBarScalePercent(int percent) =>
+        (int)(
+            Math.Round(Math.Clamp(percent, MinBarScalePercent, MaxBarScalePercent) / (double)BarScaleStepPercent, MidpointRounding.AwayFromZero)
+            * BarScaleStepPercent
+        );
+
+    // Brings each stored Scope bar scale into range and onto a step: after a load, a set and a bundle import.
+    private static void NormalizeBarScales(SavedPrefs data)
+    {
+        data.StarsDcbScalePercent = SnapBarScalePercent(data.StarsDcbScalePercent);
+        data.EramToolbarScalePercent = SnapBarScalePercent(data.EramToolbarScalePercent);
+        data.ScopeBarScalePercent = SnapBarScalePercent(data.ScopeBarScalePercent);
     }
 
     /// <summary>Persists the student strips tab's split layout ("None" / "SideBySide" / "Stacked").</summary>
@@ -2739,13 +2902,14 @@ public sealed partial class UserPreferences
         {
             FavoriteMapScope.Artcc => _data.FavoriteVideoMapsByArtcc,
             FavoriteMapScope.Airport => _data.FavoriteVideoMapsByAirport,
+            FavoriteMapScope.Position => _data.FavoriteVideoMapsByPosition,
             FavoriteMapScope.Scenario => _data.FavoriteVideoMapsByScenario,
             _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, "Unknown favorite-map scope"),
         };
 
     /// <summary>
-    /// Returns the favorited video-map ids saved under the given scope key (ARTCC id, airport id, or
-    /// scenario id). Empty when nothing has been favorited for that key.
+    /// Returns the favorited video-map ids saved under the given scope key (ARTCC id, airport id, student position key, or
+    /// the id of a scenario with no student position). Empty when nothing has been favorited for that key.
     /// </summary>
     public IReadOnlyList<string> GetFavoriteVideoMaps(FavoriteMapScope scope, string key) =>
         FavoriteVideoMapStore(scope).TryGetValue(key, out List<string>? maps) ? maps : [];
@@ -2788,25 +2952,34 @@ public sealed partial class UserPreferences
         Save();
     }
 
-    /// <summary>
-    /// True when the METAR station (display id, e.g. "OAK") is favorited for the given scenario.
-    /// </summary>
-    public bool IsFavoriteMetarStation(string scenarioId, string stationId) =>
-        _data.FavoriteMetarStationsByScenario.TryGetValue(scenarioId, out List<string>? stations) && stations.Contains(stationId);
+    private Dictionary<string, List<string>> FavoriteMetarStore(FavoriteMetarScope scope) =>
+        scope switch
+        {
+            FavoriteMetarScope.Position => _data.FavoriteMetarStationsByPosition,
+            FavoriteMetarScope.Scenario => _data.FavoriteMetarStationsByScenario,
+            _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, "Unknown favorite-METAR scope"),
+        };
 
     /// <summary>
-    /// Adds or removes <paramref name="stationId"/> from the METAR stations favorited for the given
-    /// scenario, dropping the scenario key entirely when its last favorite is removed, then persists.
+    /// True when the METAR station (display id, e.g. "OAK") is favorited under the given scope key: a student position key,
+    /// or the id of a scenario with no student position.
     /// </summary>
-    public void SetFavoriteMetarStation(string scenarioId, string stationId, bool isFavorite)
+    public bool IsFavoriteMetarStation(FavoriteMetarScope scope, string key, string stationId) =>
+        FavoriteMetarStore(scope).TryGetValue(key, out List<string>? stations) && stations.Contains(stationId);
+
+    /// <summary>
+    /// Adds or removes <paramref name="stationId"/> from the METAR stations favorited under the given scope key, dropping the
+    /// key entirely when its last favorite is removed, then persists.
+    /// </summary>
+    public void SetFavoriteMetarStation(FavoriteMetarScope scope, string key, string stationId, bool isFavorite)
     {
-        Dictionary<string, List<string>> store = _data.FavoriteMetarStationsByScenario;
+        Dictionary<string, List<string>> store = FavoriteMetarStore(scope);
         if (isFavorite)
         {
-            if (!store.TryGetValue(scenarioId, out List<string>? stations))
+            if (!store.TryGetValue(key, out List<string>? stations))
             {
                 stations = [];
-                store[scenarioId] = stations;
+                store[key] = stations;
             }
 
             if (!stations.Contains(stationId))
@@ -2814,12 +2987,12 @@ public sealed partial class UserPreferences
                 stations.Add(stationId);
             }
         }
-        else if (store.TryGetValue(scenarioId, out List<string>? stations))
+        else if (store.TryGetValue(key, out List<string>? stations))
         {
             stations.Remove(stationId);
             if (stations.Count == 0)
             {
-                store.Remove(scenarioId);
+                store.Remove(key);
             }
         }
 
@@ -2920,34 +3093,6 @@ public sealed partial class UserPreferences
         _data.ScenarioNames[scenarioId] = name;
         Save();
     }
-
-    /// <summary>The old per-scenario Radar settings saved for <paramref name="scenarioId"/>, or false when it has none.</summary>
-    public bool TryGetRadarSettings(string scenarioId, [NotNullWhen(true)] out SavedRadarSettings? settings) =>
-        _data.RadarSettings.TryGetValue(scenarioId, out settings);
-
-    /// <summary>
-    /// Removes the old per-scenario Radar settings saved for <paramref name="scenarioId"/>, with its extra-window entries
-    /// (<c>{scenarioId}#n</c>), saving the file when it removed one.
-    /// </summary>
-    public void RemoveRadarSettings(string scenarioId)
-    {
-        bool removed = _data.RadarSettings.Remove(scenarioId);
-        foreach (string key in _data.RadarSettings.Keys.Where(key => IsRadarSettingsExtraKey(key, scenarioId)).ToList())
-        {
-            removed |= _data.RadarSettings.Remove(key);
-        }
-
-        if (removed)
-        {
-            Save();
-        }
-    }
-
-    /// <summary>Whether <paramref name="key"/> is an extra-window entry (<c>{scenarioId}#n</c>) of <paramref name="scenarioId"/>.</summary>
-    private static bool IsRadarSettingsExtraKey(string key, string scenarioId) =>
-        (key.Length > scenarioId.Length + 1)
-        && (key.StartsWith(scenarioId + "#", StringComparison.Ordinal))
-        && (key[(scenarioId.Length + 1)..].All(char.IsAsciiDigit));
 
     public string? GetScenarioAirport(string scenarioId) => _data.ScenarioAirports.TryGetValue(scenarioId, out string? airport) ? airport : null;
 
@@ -3071,12 +3216,13 @@ public sealed partial class UserPreferences
             IsVTdlsDarkMode = GetFieldOr(obj, "isVTdlsDarkMode", false),
             IsTerminalPoppedOut = GetFieldOr(obj, "isTerminalPoppedOut", false),
             TerminalSplitRatio = GetFieldOr(obj, "terminalSplitRatio", 0.25),
-            RadarSettings = GetFieldOr<Dictionary<string, SavedRadarSettings>>(obj, "radarSettings", []),
             GroundSettings = GetFieldOr<Dictionary<string, SavedGroundSettings>>(obj, "groundSettings", []),
             FavoriteVideoMapsByArtcc = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteVideoMapsByArtcc", []),
             FavoriteVideoMapsByAirport = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteVideoMapsByAirport", []),
             FavoriteVideoMapsByScenario = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteVideoMapsByScenario", []),
             FavoriteMetarStationsByScenario = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteMetarStationsByScenario", []),
+            FavoriteVideoMapsByPosition = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteVideoMapsByPosition", []),
+            FavoriteMetarStationsByPosition = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteMetarStationsByPosition", []),
             WindowGeometries = GetFieldOr<Dictionary<string, SavedWindowGeometry>>(obj, "windowGeometries", []),
             Layouts = GetFieldOr<List<SavedLayout>>(obj, "layouts", []),
             LegacyWindowProfiles = GetFieldOr<List<SavedLayout>?>(obj, "windowProfiles", null),
@@ -3230,6 +3376,8 @@ public sealed partial class UserPreferences
             AssignmentTintColor = GetFieldOr(obj, "assignmentTintColor", "#00FF00"),
             UnassignedTintEnabled = GetFieldOr(obj, "unassignedTintEnabled", false),
             UnassignedTintColor = GetFieldOr(obj, "unassignedTintColor", "#888888"),
+            OtherRpoTintEnabled = GetFieldOr(obj, "otherRpoTintEnabled", false),
+            OtherRpoTintColor = GetFieldOr(obj, "otherRpoTintColor", "#FFA500"),
             SelectedColor = GetFieldOr(obj, "selectedColor", "#FFFFFF"),
             GroundBackgroundColor = GetFieldOr(obj, "groundBackgroundColor", GroundColorScheme.DefaultBackground),
             GroundTaxiwayColor = GetFieldOr(obj, "groundTaxiwayColor", GroundColorScheme.DefaultTaxiway),
@@ -3256,6 +3404,9 @@ public sealed partial class UserPreferences
             DataGridFontSize = GetFieldOr(obj, "dataGridFontSize", 12),
             RadarDatablockFontSize = GetFieldOr(obj, "radarDatablockFontSize", 12),
             RadarFlyoutFontSize = GetFieldOr(obj, "radarFlyoutFontSize", 12),
+            StarsDcbScalePercent = GetFieldOr(obj, "starsDcbScalePercent", 100),
+            EramToolbarScalePercent = GetFieldOr(obj, "eramToolbarScalePercent", 100),
+            ScopeBarScalePercent = GetFieldOr(obj, "scopeBarScalePercent", 100),
             GroundDatablockFontSize = GetFieldOr(obj, "groundDatablockFontSize", 12),
             GroundLabelFontSize = GetFieldOr(obj, "groundLabelFontSize", 13),
             ScenarioNames = GetFieldOr<Dictionary<string, string>>(obj, "scenarioNames", []),
@@ -3263,6 +3414,7 @@ public sealed partial class UserPreferences
             SoloGoAroundProbabilityPercent = GetFieldOr(obj, "soloGoAroundProbabilityPercent", 0),
             SoloGoAroundProbabilityByScenario = GetFieldOr<Dictionary<string, int>>(obj, "soloGoAroundProbabilityByScenario", []),
             ScopeProfileByPositionType = GetFieldOr<Dictionary<string, string>>(obj, "scopeProfileByPositionType", []),
+            ScopeDatablockByPositionType = GetFieldOr<Dictionary<string, string>>(obj, "scopeDatablockByPositionType", []),
             SpeechTelemetryEnabled = GetFieldOr(obj, "speechTelemetryEnabled", false),
             SpeechTelemetryPromptShown = GetFieldOr(obj, "speechTelemetryPromptShown", false),
             QuickCommandLists = (obj["quickCommandLists"] as JsonObject)?.DeepClone().AsObject(),
@@ -3537,18 +3689,19 @@ public sealed partial class UserPreferences
         public bool IsVTdlsDarkMode { get; set; }
         public bool IsTerminalPoppedOut { get; set; }
 
-        /// <summary>
-        /// The old Radar view's per-scenario settings. A scenario load copies the entry it finds into the Scope's saved
-        /// state for the student position's facility when that facility has none, and removes it; a facility with state
-        /// loses the entry without a copy. The entry stays when there is no student position, the facility id is unusable,
-        /// or the write fails, so entries for scenarios never loaded again stay too.
-        /// </summary>
-        public Dictionary<string, SavedRadarSettings> RadarSettings { get; set; } = [];
         public Dictionary<string, SavedGroundSettings> GroundSettings { get; set; } = [];
         public Dictionary<string, List<string>> FavoriteVideoMapsByArtcc { get; set; } = [];
         public Dictionary<string, List<string>> FavoriteVideoMapsByAirport { get; set; } = [];
+
+        // The favourites of a scenario with no student position, keyed by its file-safe scenario id.
         public Dictionary<string, List<string>> FavoriteVideoMapsByScenario { get; set; } = [];
         public Dictionary<string, List<string>> FavoriteMetarStationsByScenario { get; set; } = [];
+
+        // The favourites kept per student position (callsign uppercased). The old Radar view's per-scenario settings
+        // (radarSettings) are dropped deliberately, not migrated: this type no longer names them, so the next save leaves
+        // them out.
+        public Dictionary<string, List<string>> FavoriteVideoMapsByPosition { get; set; } = [];
+        public Dictionary<string, List<string>> FavoriteMetarStationsByPosition { get; set; } = [];
         public Dictionary<string, double> GroundRotationByAirport { get; set; } = [];
         public Dictionary<string, SavedWindowGeometry> WindowGeometries { get; set; } = [];
         public List<SavedLayout> Layouts { get; set; } = [];
@@ -3658,6 +3811,9 @@ public sealed partial class UserPreferences
         // The YAAT Scope profile picked by hand, keyed by the room's student position type (GND, TWR, APP, CTR), or "*" for rooms
         // with none (UserPreferences.NoPositionTypeKey).
         public Dictionary<string, string> ScopeProfileByPositionType { get; set; } = [];
+
+        // The YAAT Scope datablock setting picked by hand, keyed as ScopeProfileByPositionType is.
+        public Dictionary<string, string> ScopeDatablockByPositionType { get; set; } = [];
         public bool RpoShowPilotSpeech { get; set; }
         public bool SoundCueSayEnabled { get; set; } = true;
         public string SoundCueSaySound { get; set; } = SoundCueSayDefault;
@@ -3741,6 +3897,8 @@ public sealed partial class UserPreferences
         public string AssignmentTintColor { get; set; } = "#00FF00";
         public bool UnassignedTintEnabled { get; set; }
         public string UnassignedTintColor { get; set; } = "#888888";
+        public bool OtherRpoTintEnabled { get; set; }
+        public string OtherRpoTintColor { get; set; } = "#FFA500";
         public string SelectedColor { get; set; } = "#FFFFFF";
         public string GroundBackgroundColor { get; set; } = GroundColorScheme.DefaultBackground;
         public string GroundTaxiwayColor { get; set; } = GroundColorScheme.DefaultTaxiway;
@@ -3793,6 +3951,11 @@ public sealed partial class UserPreferences
         public int InterfaceFontSize { get; set; } = 12;
         public int StripsZoomPercent { get; set; } = 80;
         public int TdlsZoomPercent { get; set; } = 100;
+
+        // The Scope bar scales (percent), one per bar kind; read back through NormalizeBarScales.
+        public int StarsDcbScalePercent { get; set; } = 100;
+        public int EramToolbarScalePercent { get; set; } = 100;
+        public int ScopeBarScalePercent { get; set; } = 100;
 
         // Student strips tab split layout — StripsSplitMode enum name string
         // (the enum lives in Yaat.Client) plus the first-pane fraction.
@@ -4085,13 +4248,24 @@ public sealed class SavedMacro
 }
 
 /// <summary>
-/// Scope a favorited video map is saved under: the whole ARTCC, the scenario's primary
-/// airport, or one specific scenario.
+/// Scope a favorited video map is saved under: the whole ARTCC, the scenario's primary airport, the scenario's student
+/// position callsign, or, for a scenario with none, the scenario itself.
 /// </summary>
 public enum FavoriteMapScope
 {
     Artcc,
     Airport,
+    Position,
+    Scenario,
+}
+
+/// <summary>
+/// Scope a favorited METAR station is saved under: the scenario's student position, or, for a scenario with no student
+/// position, the scenario itself.
+/// </summary>
+public enum FavoriteMetarScope
+{
+    Position,
     Scenario,
 }
 
@@ -4137,30 +4311,6 @@ public enum ScopeFieldMenuMode
 {
     Eram,
     Pilot,
-}
-
-public sealed class SavedRadarSettings
-{
-    public List<int> EnabledStarsIds { get; set; } = [];
-    public double CenterLat { get; set; }
-    public double CenterLon { get; set; }
-    public double RangeNm { get; set; } = 40;
-    public double RangeRingCenterLat { get; set; }
-    public double RangeRingCenterLon { get; set; }
-    public double RangeRingSizeNm { get; set; } = 5;
-    public bool ShowRangeRings { get; set; } = true;
-    public bool ShowFixes { get; set; }
-    public bool IsPanZoomLocked { get; set; }
-    public bool ShowTopDown { get; set; }
-    public double PtlLengthMinutes { get; set; }
-    public bool PtlOwn { get; set; }
-    public bool PtlAll { get; set; }
-    public Dictionary<string, int>? BrightnessValues { get; set; }
-    public int HistoryCount { get; set; }
-
-    /// <summary>Instructor scope-marker pins for this view: fix/NAVAID names or FRD strings
-    /// (e.g. "SFO270010"). Resolved to lat/lon for rendering via FrdResolver. CRC "Scope Markers".</summary>
-    public List<string> PinnedMarkers { get; set; } = [];
 }
 
 public sealed class SavedGroundSettings

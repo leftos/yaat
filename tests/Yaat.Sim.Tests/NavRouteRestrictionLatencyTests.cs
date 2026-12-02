@@ -612,14 +612,15 @@ public class NavRouteRestrictionLatencyTests
         aircraft.Approach.Expected = "H12-Z";
 
         var cmd = new ClearedApproachCommand("H12-Z", "KOAK", false, null, null, null, null, null, null, null, null);
-        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
         Assert.True(result.Success, result.Message);
         Assert.NotNull(aircraft.Approach.PendingClearance);
         return aircraft;
     }
 
-    private static AircraftState ApproachAircraft() =>
-        new()
+    private static AircraftState ApproachAircraft()
+    {
+        var aircraft = new AircraftState
         {
             Callsign = "N123",
             AircraftType = "B738",
@@ -627,8 +628,11 @@ public class NavRouteRestrictionLatencyTests
             Altitude = 5000,
             Position = new LatLon(37.5, -121.8),
             FlightPlan = new AircraftFlightPlan { Destination = "KOAK", Route = "KBUR.OROSZ2.COREZ..RGOOD.EMZOH4.KOAK" },
-            Procedure = new AircraftProcedure { DestinationRunway = "12" },
+            Procedure = new AircraftProcedure(),
         };
+        aircraft.Procedure.SetDestinationRunway("12", fromStar: false);
+        return aircraft;
+    }
 
     private static void SendOk(DescendViaSupersedesEarlierAltitudeTests.Harness harness, string command)
     {

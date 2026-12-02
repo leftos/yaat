@@ -12,7 +12,7 @@ namespace Yaat.Client.Views.Scope.Toolbar.Dcb;
 /// <summary>A tile's interaction, CRC's DcbButtonType: a press, a flip, a latch or nothing at all.</summary>
 public enum DcbTileKind
 {
-    /// <summary>Draws pushed while held and runs <see cref="DcbTile.OnClick"/> on a release inside it.</summary>
+    /// <summary>Draws pushed while held (<see cref="DcbTile.IsHeld"/>) and runs <see cref="DcbTile.OnClick"/> on a release inside it.</summary>
     Normal,
 
     /// <summary>Flips <see cref="DcbTile.IsPushed"/> on a press and runs <see cref="DcbTile.OnToggle"/> with the new state.</summary>
@@ -56,6 +56,7 @@ public sealed class DcbTile : Control
     private FontFamily? _fontFamily;
     private bool _isHovering;
     private bool _isPushed;
+    private bool _isHeld;
     private bool _isAvailable;
     private double _value;
     private double _minValue;
@@ -144,7 +145,10 @@ public sealed class DcbTile : Control
         }
     }
 
-    /// <summary>Whether a toggle or weather tile is on, and whether a normal tile is held down.</summary>
+    /// <summary>
+    /// Whether the tile's state is on: a toggle or weather tile that is on, or a normal tile its owner lights for an active
+    /// state. Only the owner and a toggle's flip set it; a pointer held on a normal tile is <see cref="IsHeld"/>.
+    /// </summary>
     public bool IsPushed
     {
         get => _isPushed;
@@ -156,6 +160,25 @@ public sealed class DcbTile : Control
             }
 
             _isPushed = value;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// Whether the pointer is held down on a normal tile: set by a left press, cleared by the release, by leaving the tile and
+    /// by losing the pointer's capture. The tile draws pushed while it or <see cref="IsPushed"/> is true.
+    /// </summary>
+    public bool IsHeld
+    {
+        get => _isHeld;
+        private set
+        {
+            if (value == _isHeld)
+            {
+                return;
+            }
+
+            _isHeld = value;
             InvalidateVisual();
         }
     }
@@ -218,7 +241,7 @@ public sealed class DcbTile : Control
 
     private bool Dimmed => Kind == DcbTileKind.Disabled;
 
-    private bool Pressed => IsLatched || IsPushed;
+    private bool Pressed => IsLatched || IsPushed || IsHeld;
 
     private bool Hovered => _isHovering && !Dimmed;
 
@@ -278,7 +301,7 @@ public sealed class DcbTile : Control
         switch (Kind)
         {
             case DcbTileKind.Normal:
-                IsPushed = true;
+                IsHeld = true;
                 break;
             case DcbTileKind.Toggle:
                 Flip();
@@ -293,12 +316,12 @@ public sealed class DcbTile : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if ((Kind != DcbTileKind.Normal) || !IsPushed)
+        if ((Kind != DcbTileKind.Normal) || !IsHeld)
         {
             return;
         }
 
-        IsPushed = false;
+        IsHeld = false;
         e.Handled = true;
         if (new Rect(Bounds.Size).Contains(e.GetPosition(this)))
         {
@@ -339,12 +362,20 @@ public sealed class DcbTile : Control
         _isHovering = false;
         if (Kind == DcbTileKind.Normal)
         {
-            // CRC's DcbButton.HandleMouseLeave: a normal tile held down and left stops drawing pushed, so its release
-            // elsewhere never clicks.
-            IsPushed = false;
+            // CRC's DcbButton.HandleMouseLeave: a normal tile held down and left stops drawing held, so its release
+            // elsewhere never clicks; a state its owner lit (IsPushed) stays lit.
+            IsHeld = false;
         }
 
         InvalidateVisual();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        // A held press the pointer no longer belongs to ends without a click.
+        IsHeld = false;
     }
 
     private void Flip()

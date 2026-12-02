@@ -335,6 +335,7 @@ public class DataGridContextMenuStateTests
                 ScenarioName = "List right-click",
                 PrimaryAirportId = "OAK",
                 PositionDisplayConfig = null,
+                StudentPositionCallsign = null,
                 FlightStripsConfig = null,
                 Aircraft = [Dto("AAL601"), Dto("AAL602")],
                 ElapsedSeconds = 0,

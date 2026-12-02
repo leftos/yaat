@@ -152,11 +152,43 @@ public sealed partial class ScopeViewModel
     {
         foreach (string token in _markerTokens)
         {
-            if (FrdResolver.Resolve(token, NavigationDatabase.Instance) is { } position)
+            if (PlaceMarker(token, NavigationDatabase.Instance) is { } marker)
             {
-                yield return new ScopeMarker(token, position);
+                yield return marker;
             }
         }
+    }
+
+    /// <summary>
+    /// The marker <paramref name="token"/> pins, or null when it names nothing: placed where <see cref="FrdResolver"/> puts it,
+    /// with CRC's symbol for it (<see cref="SymbolOf"/>).
+    /// </summary>
+    internal static ScopeMarker? PlaceMarker(string token, NavigationDatabase navDb) =>
+        (FrdResolver.Resolve(token, navDb) is { } position) ? new ScopeMarker(token, position, SymbolOf(token, navDb)) : null;
+
+    /// <summary>
+    /// CRC's symbol for a resolved token (<c>DisplayElementScopeMarkers.RegenerateMarkers</c>): a navdata fix first, by its id's
+    /// length, then an airport. The navigation data holds airports among its fixes, so a token is the airport when it names one,
+    /// no navaid has its name and its fix point is the airport's own. An FRD, which CRC lacks, takes the VOR ring.
+    /// </summary>
+    private static ScopeMarkerSymbol SymbolOf(string token, NavigationDatabase navDb)
+    {
+        if (navDb.GetFixPosition(token) is not { } fix)
+        {
+            return ScopeMarkerSymbol.Vor;
+        }
+
+        if ((navDb.GetNavaidType(token) is null) && (navDb.GetAirportPosition(token) is { } airport) && (airport == fix))
+        {
+            return ScopeMarkerSymbol.Airport;
+        }
+
+        return token.Length switch
+        {
+            2 => ScopeMarkerSymbol.Ndb,
+            5 => ScopeMarkerSymbol.AirwayIntersection,
+            _ => ScopeMarkerSymbol.Vor,
+        };
     }
 
     /// <summary>The map source's fixes arrived or changed: the markers are placed again and the FIX overlay redraws.</summary>

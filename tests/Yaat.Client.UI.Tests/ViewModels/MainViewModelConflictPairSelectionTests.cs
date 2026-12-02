@@ -49,6 +49,7 @@ public class MainViewModelConflictPairSelectionTests
                 ScenarioName = "CA Test",
                 PrimaryAirportId = "OAK",
                 PositionDisplayConfig = null,
+                StudentPositionCallsign = null,
                 FlightStripsConfig = null,
                 Aircraft = [.. callsigns.Select(MakeAircraft)],
                 ElapsedSeconds = 0,

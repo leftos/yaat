@@ -33,9 +33,10 @@ public sealed record ScopeAlertOptions(
 /// <param name="ShowTypeMismatchHints">Tint the STARS cwt/type token of an aircraft whose actual type differs from its filed type.</param>
 /// <param name="ShowMvaAltitudeTint">Tint the altitude by its relation to the MVA floor at the aircraft's position.</param>
 /// <param name="SyncStudentColors">Colour each block as the student's STARS scope colours it.</param>
-/// <param name="UserInitials">The user's initials, compared with each track's assignee; null applies neither tint.</param>
+/// <param name="UserInitials">The user's initials, compared with each track's assignee; null applies no tint.</param>
 /// <param name="AssignmentTint">The assignment tint is enabled and its colour parsed.</param>
-/// <param name="UnassignedTint">The unassigned tint is enabled and its colour parsed.</param>
+/// <param name="UnassignedTint">The unassigned tint (aircraft assigned to no RPO) is enabled and its colour parsed.</param>
+/// <param name="OtherRpoTint">The other-RPO tint (aircraft assigned to an RPO who is not the user) is enabled and its colour parsed.</param>
 /// <param name="Viewer">The position the scope is viewed from (<see cref="ScopeViewer"/>).</param>
 /// <param name="EramLine4Type">The ERAM line 4 falls back to the aircraft type and equipment suffix when no HSF is set.</param>
 /// <param name="EramLine4Destination">The ERAM line 4 falls back to a destination of four characters or fewer after the type.</param>
@@ -51,6 +52,7 @@ public sealed record ScopeDisplayOptions(
     string? UserInitials,
     bool AssignmentTint,
     bool UnassignedTint,
+    bool OtherRpoTint,
     ScopeViewer Viewer,
     bool EramLine4Type,
     bool EramLine4Destination,
@@ -671,8 +673,9 @@ public static class TrackPresenter
 
     /// <summary>
     /// The block's colour role, in order: the middle-click highlight, then a pending point-out on a STARS-template block
-    /// (a Mixed track drawn as STARS included), then the RPO assignment tint, then the student's STARS colour when sync is on,
-    /// then the default. Selection does not change it.
+    /// (a Mixed track drawn as STARS included; with sync on, not one the student sent, which keeps the student's colour),
+    /// then the RPO tint (mine, unassigned or other RPO), then the student's STARS colour when sync is on, then the default.
+    /// Selection does not change it.
     /// </summary>
     private static ScopeBlockColor BlockColorFor(TrackPresenterInput input, ScopeTintRole tint)
     {
@@ -681,7 +684,7 @@ public static class TrackPresenter
             return ScopeBlockColor.Highlighted;
         }
 
-        if (ShowsPendingPointout(input))
+        if (ShowsPendingPointout(input) && !IsSyncedStudentSentPointout(input))
         {
             return ScopeBlockColor.StudentPointout;
         }
@@ -689,6 +692,7 @@ public static class TrackPresenter
         return tint switch
         {
             ScopeTintRole.AssignedToMe => ScopeBlockColor.AssignedToMe,
+            ScopeTintRole.Unassigned => ScopeBlockColor.Unassigned,
             ScopeTintRole.AssignedToOther => ScopeBlockColor.AssignedToOther,
             _ => input.Display.SyncStudentColors ? StudentBlockColor(input.Aircraft.StudentDatablockColor) : ScopeBlockColor.Default,
         };
@@ -701,12 +705,20 @@ public static class TrackPresenter
     private static bool ShowsPendingPointout(TrackPresenterInput input) =>
         (input.TemplateId == ScopeTemplates.StarsId) && AircraftCommandApplicability.HasPendingPointout(input.Aircraft);
 
+    /// <summary>
+    /// Whether sync is on and the pending point-out is one the student's own position sent (<see cref="AircraftModel.PointoutToTcpCode"/>,
+    /// set only then), so the block takes the student's STARS colour rather than the pending point-out yellow.
+    /// </summary>
+    private static bool IsSyncedStudentSentPointout(TrackPresenterInput input) =>
+        input.Display.SyncStudentColors && !string.IsNullOrEmpty(input.Aircraft.PointoutToTcpCode);
+
     /// <summary>The <c>PO</c> a STARS block shows after its callsign while a point-out of the track is pending, else empty.</summary>
     private static string PendingPointoutMark(AircraftModel ac) => AircraftCommandApplicability.HasPendingPointout(ac) ? "PO" : "";
 
     /// <summary>
-    /// The RPO tint that applies to the track whatever its highlight: with the user's initials
-    /// set, an aircraft assigned to them takes the assignment tint and any other the unassigned tint, each when enabled.
+    /// The RPO tint that applies to the track whatever its highlight: with the user's initials set, an aircraft assigned to no
+    /// RPO takes the unassigned tint, one assigned to the user the assignment tint and one assigned to another RPO the other-RPO
+    /// tint, each when enabled.
     /// </summary>
     private static ScopeTintRole TintFor(TrackPresenterInput input)
     {
@@ -716,12 +728,18 @@ public static class TrackPresenter
             return ScopeTintRole.None;
         }
 
-        bool isMe = string.Equals(input.Aircraft.AssignedTo, display.UserInitials, StringComparison.OrdinalIgnoreCase);
-        if (isMe && display.AssignmentTint)
+        string? assignee = input.Aircraft.AssignedTo;
+        if (string.IsNullOrEmpty(assignee))
         {
-            return ScopeTintRole.AssignedToMe;
+            return display.UnassignedTint ? ScopeTintRole.Unassigned : ScopeTintRole.None;
         }
-        return (!isMe && display.UnassignedTint) ? ScopeTintRole.AssignedToOther : ScopeTintRole.None;
+
+        if (string.Equals(assignee, display.UserInitials, StringComparison.OrdinalIgnoreCase))
+        {
+            return display.AssignmentTint ? ScopeTintRole.AssignedToMe : ScopeTintRole.None;
+        }
+
+        return display.OtherRpoTint ? ScopeTintRole.AssignedToOther : ScopeTintRole.None;
     }
 
     private static ScopeBlockColor StudentBlockColor(StarsDatablockColor? student) =>

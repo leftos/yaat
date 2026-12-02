@@ -585,10 +585,11 @@ public static class LiveTrafficAssumer
             string display = RunwayIdentifier.ToDisplayDesignator(runway.Designator);
             if (distNm <= gateNm && offDeg <= EstablishedHeadingDeg && xtkNm <= EstablishedCrossTrackNm)
             {
-                ac.Procedure.DestinationRunway = runway.Designator;
+                ac.Procedure.SetDestinationRunway(runway.Designator, fromStar: false);
                 CommandResult result = ApproachCommandHandler.TryClearedApproach(
                     new ClearedApproachCommand(null, runway.AirportId, true, null, null, null, null, null, null, null, null),
-                    ac
+                    ac,
+                    0
                 );
                 if (result.Success)
                 {
@@ -726,6 +727,9 @@ public static class LiveTrafficAssumer
             return ("assumed on vectors — no route fix ahead within the rejoin cone", false);
         }
 
+        // The assume takes over a track the sim never flew: no fix is behind the aircraft yet. OC's rejoin, which installs
+        // the route the same way, keeps the list.
+        ac.Targets.ClearSequencedFixes();
         InstallRouteFrom(ac, resolved, candidate);
 
         var warnings = new List<string>();

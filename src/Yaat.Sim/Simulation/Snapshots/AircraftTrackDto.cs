@@ -19,4 +19,9 @@ public sealed class AircraftTrackDto
     // restore with no deferred removal pending.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool RemoveCoordinationAtFloor { get; init; }
+
+    // Additive, no schema bump: written only when true, so older snapshots (and their hashes) are unchanged and
+    // restore with the airport auto-track unused.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AirportAutoTrackConsumed { get; init; }
 }

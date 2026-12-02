@@ -206,8 +206,9 @@ public class FlightPlanCommandHandlerTests
             Callsign = "N123",
             AircraftType = "B738",
             FlightPlan = new AircraftFlightPlan { Destination = "KSFO" },
-            Procedure = new AircraftProcedure { ActiveStarId = "EMZOH4", DestinationRunway = "12" },
+            Procedure = new AircraftProcedure { ActiveStarId = "EMZOH4" },
         };
+        aircraft.Procedure.SetDestinationRunway("12", fromStar: true);
         aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = "HIRMO", Position = new LatLon(hirmoPos.Value.Lat, hirmoPos.Value.Lon) });
         aircraft.Approach.Expected = "H28R";
         // The pending clearance belongs to the airport being LEFT (KSFO): an approach at the NEW
@@ -253,9 +254,10 @@ public class FlightPlanCommandHandlerTests
             TrueHeading = new TrueHeading(280),
             IsOnGround = true,
             FlightPlan = new AircraftFlightPlan { Departure = "KOAK", Destination = "KSFO" },
-            Procedure = new AircraftProcedure { ActiveStarId = "EMZOH4", DestinationRunway = "28R" },
+            Procedure = new AircraftProcedure { ActiveStarId = "EMZOH4" },
             Phases = new PhaseList(),
         };
+        aircraft.Procedure.SetDestinationRunway("28R", fromStar: true);
         aircraft.Phases.Add(new TaxiingPhase());
         aircraft.Phases.Start(
             new PhaseContext
@@ -273,7 +275,8 @@ public class FlightPlanCommandHandlerTests
 
         Assert.True(result.Success);
         Assert.Equal("KOAK", aircraft.FlightPlan.Destination);
-        Assert.Null(aircraft.Procedure.ActiveStarId);
+        // EMZOH4 is published for KOAK, so the STAR also serves the new airport and is kept (YAAT-3178).
+        Assert.Equal("EMZOH4", aircraft.Procedure.ActiveStarId);
         Assert.Null(aircraft.Procedure.DestinationRunway);
         Assert.IsType<TaxiingPhase>(aircraft.Phases!.CurrentPhase);
     }
@@ -496,7 +499,7 @@ public class FlightPlanCommandHandlerTests
             CrossFixAltitude: null,
             CrossFixAltType: null
         );
-        CommandResult cleared = ApproachCommandHandler.TryClearedApproach(cmd, aircraft);
+        CommandResult cleared = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
         Assert.True(cleared.Success, cleared.Message);
         Assert.NotNull(aircraft.Phases?.CurrentPhase);
         Assert.NotNull(aircraft.Phases!.ActiveApproach);

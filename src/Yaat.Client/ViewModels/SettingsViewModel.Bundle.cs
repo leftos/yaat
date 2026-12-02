@@ -307,6 +307,8 @@ public partial class SettingsViewModel
             Field("assignmentTintColor", vm => vm.AssignmentTintColor, (vm, v) => vm.AssignmentTintColor = v),
             Field("unassignedTintEnabled", vm => vm.UnassignedTintEnabled, (vm, v) => vm.UnassignedTintEnabled = v),
             Field("unassignedTintColor", vm => vm.UnassignedTintColor, (vm, v) => vm.UnassignedTintColor = v),
+            Field("otherRpoTintEnabled", vm => vm.OtherRpoTintEnabled, (vm, v) => vm.OtherRpoTintEnabled = v),
+            Field("otherRpoTintColor", vm => vm.OtherRpoTintColor, (vm, v) => vm.OtherRpoTintColor = v),
             Field("selectedColor", vm => vm.SelectedColor, (vm, v) => vm.SelectedColor = v),
         ];
 
@@ -353,6 +355,9 @@ public partial class SettingsViewModel
             Field("autoExpandSuggestionOnEnter", vm => vm.AutoExpandSuggestionOnEnter, (vm, v) => vm.AutoExpandSuggestionOnEnter = v),
             Field("stripsZoomPercent", vm => vm.StripsZoomPercent, (vm, v) => vm.StripsZoomPercent = v),
             Field("tdlsZoomPercent", vm => vm.TdlsZoomPercent, (vm, v) => vm.TdlsZoomPercent = v),
+            Field("starsDcbScalePercent", vm => vm.StarsDcbScalePercent, (vm, v) => vm.StarsDcbScalePercent = v),
+            Field("eramToolbarScalePercent", vm => vm.EramToolbarScalePercent, (vm, v) => vm.EramToolbarScalePercent = v),
+            Field("scopeBarScalePercent", vm => vm.ScopeBarScalePercent, (vm, v) => vm.ScopeBarScalePercent = v),
             Field("speechEnabled", vm => vm.SpeechEnabled, (vm, v) => vm.SpeechEnabled = v),
             Field(
                 "whisperModelSize",

@@ -5,8 +5,9 @@ using Yaat.Client.Views.Scope.Prefs;
 namespace Yaat.Client.Tests.Views.Scope;
 
 /// <summary>
-/// Each Scope window keeps its current state in its own slot of the facility: the primary Scope (slot 1) in
-/// <c>current/{facility}.json</c>, an extra window #n in <c>current/{facility}#n.json</c>.
+/// Each Scope window keeps its current state in its own slot of the student position: the primary Scope (slot 1) in
+/// <c>current-position/{CALLSIGN}.json</c>, an extra window #n in <c>current-position/{CALLSIGN}#n.json</c>; a scenario with
+/// no student position keeps the same slots in <c>current-scenario/{id}.json</c> and <c>current-scenario/{id}#n.json</c>.
 /// </summary>
 public class ScopeStateSlotTests : IDisposable
 {
@@ -21,31 +22,44 @@ public class ScopeStateSlotTests : IDisposable
     }
 
     [Fact]
-    public void TwoSlotsOfOneFacility_SaveAndLoadApart()
+    public void TwoSlotsOfOneCallsign_SaveAndLoadApart()
     {
         ScopePrefSetStore store = NewStore();
-        store.SaveCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set(30));
-        store.SaveCurrent("ZOA", 2, Set(70));
+        store.SavePositionCurrent("OAK_TWR", ScopePrefSetStore.PrimarySlot, Set(30));
+        store.SavePositionCurrent("OAK_TWR", 2, Set(70));
 
-        Assert.Equal(30, NewStore().LoadCurrent("ZOA", ScopePrefSetStore.PrimarySlot)!.RangeNm);
-        Assert.Equal(70, NewStore().LoadCurrent("ZOA", 2)!.RangeNm);
+        Assert.Equal(30, NewStore().LoadPositionCurrent("OAK_TWR", ScopePrefSetStore.PrimarySlot)!.RangeNm);
+        Assert.Equal(70, NewStore().LoadPositionCurrent("OAK_TWR", 2)!.RangeNm);
     }
 
     [Fact]
     public void AnExtraSlot_IsItsOwnFileBesideThePrimarys()
     {
-        NewStore().SaveCurrent("ZOA", 2, Set(70));
+        NewStore().SavePositionCurrent("OAK_TWR", 2, Set(70));
 
-        Assert.True(File.Exists(Path.Combine(_root, "current", "ZOA#2.json")));
-        Assert.False(File.Exists(Path.Combine(_root, "current", "ZOA.json")));
+        Assert.True(File.Exists(Path.Combine(_root, "current-position", "OAK_TWR#2.json")));
+        Assert.False(File.Exists(Path.Combine(_root, "current-position", "OAK_TWR.json")));
+    }
+
+    [Fact]
+    public void TwoSlotsOfOneScenario_SaveAndLoadApart_EachInItsOwnFile()
+    {
+        ScopePrefSetStore store = NewStore();
+        store.SaveScenarioCurrent("S2-SFO-SE", ScopePrefSetStore.PrimarySlot, Set(30));
+        store.SaveScenarioCurrent("S2-SFO-SE", 2, Set(70));
+
+        Assert.Equal(30, NewStore().LoadScenarioCurrent("S2-SFO-SE", ScopePrefSetStore.PrimarySlot)!.RangeNm);
+        Assert.Equal(70, NewStore().LoadScenarioCurrent("S2-SFO-SE", 2)!.RangeNm);
+        Assert.True(File.Exists(Path.Combine(_root, "current-scenario", "S2-SFO-SE.json")));
+        Assert.True(File.Exists(Path.Combine(_root, "current-scenario", "S2-SFO-SE#2.json")));
     }
 
     [Fact]
     public void AnUnsavedSlot_LoadsNothing()
     {
-        NewStore().SaveCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set(30));
+        NewStore().SavePositionCurrent("OAK_TWR", ScopePrefSetStore.PrimarySlot, Set(30));
 
-        Assert.Null(NewStore().LoadCurrent("ZOA", 3));
+        Assert.Null(NewStore().LoadPositionCurrent("OAK_TWR", 3));
     }
 
     [Fact]
@@ -53,8 +67,8 @@ public class ScopeStateSlotTests : IDisposable
     {
         ScopePrefSetStore store = NewStore();
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => store.LoadCurrent("ZOA", 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => store.SaveCurrent("ZOA", 0, Set(30)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => store.LoadPositionCurrent("OAK_TWR", 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => store.SavePositionCurrent("OAK_TWR", 0, Set(30)));
     }
 
     private ScopePrefSetStore NewStore() => new(_root, NullLogger.Instance);

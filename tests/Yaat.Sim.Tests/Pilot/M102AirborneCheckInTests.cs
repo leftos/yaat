@@ -47,7 +47,7 @@ public class M102AirborneCheckInTests
     )
     {
         LatLon pos = GeoMath.ProjectPoint(AirportPos, new TrueHeading(bearingFromAirport), distanceNm);
-        return new AircraftState
+        var aircraft = new AircraftState
         {
             Callsign = callsign,
             AircraftType = "B738",
@@ -56,8 +56,10 @@ public class M102AirborneCheckInTests
             Altitude = altitude,
             IsOnGround = false,
             FlightPlan = new AircraftFlightPlan { FlightRules = isVfr ? "VFR" : "IFR", Destination = destination },
-            Procedure = new AircraftProcedure { DestinationRunway = destinationRunway },
+            Procedure = new AircraftProcedure(),
         };
+        aircraft.Procedure.SetDestinationRunway(destinationRunway, fromStar: false);
+        return aircraft;
     }
 
     private static SimScenarioState MakeScenario(string? positionType, bool soloMode = true, string? primaryAirport = "KOAK") =>

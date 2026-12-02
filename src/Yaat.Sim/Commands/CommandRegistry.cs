@@ -286,7 +286,7 @@ public static class CommandRegistry
                 ForceHeading,
                 "Force Heading",
                 "Sim Control",
-                CommandDimension.None,
+                CommandDimension.Lateral,
                 false,
                 ["FHN"],
                 [O(null, [R("heading", "0-360")], "Instantly set heading")]
@@ -295,7 +295,7 @@ public static class CommandRegistry
                 ForceAltitude,
                 "Force Altitude",
                 "Sim Control",
-                CommandDimension.None,
+                CommandDimension.Vertical,
                 false,
                 ["CMN", "DMN"],
                 [O(null, [R("altitude", "altitude in hundreds")], "Instantly set altitude")]
@@ -304,7 +304,7 @@ public static class CommandRegistry
                 ForceSpeed,
                 "Force Speed",
                 "Sim Control",
-                CommandDimension.None,
+                CommandDimension.Speed,
                 false,
                 ["SPDN", "SLN", "SPEEDN"],
                 [O(null, [R("speed", "knots IAS, or RFAS for final approach speed")], "Instantly set speed")]
@@ -328,7 +328,10 @@ public static class CommandRegistry
                         "Teleport aircraft to position"
                     ),
                 ]
-            ),
+            ) with
+            {
+                IsReset = true,
+            },
             Cmd(
                 WarpGround,
                 "Warp Ground",
@@ -337,7 +340,10 @@ public static class CommandRegistry
                 false,
                 ["WARPG"],
                 [O(null, [R("location", "C B / #42 / @B12 / $9")], "Teleport aircraft on ground")]
-            ),
+            ) with
+            {
+                IsReset = true,
+            },
         ];
 
     private static CommandDefinition[] TransponderCommands() =>
@@ -633,7 +639,7 @@ public static class CommandRegistry
                 PatternSize,
                 "Pattern Size",
                 "Pattern",
-                CommandDimension.None,
+                CommandDimension.Lateral,
                 false,
                 ["PS", "PATTSIZE"],
                 [O(null, [R("multiplier", "e.g. 0.5 / 1.0 / 2.0")], "Set traffic pattern size multiplier")]
@@ -1036,7 +1042,10 @@ public static class CommandRegistry
 
     private static CommandDefinition[] SimControlCommands() =>
         [
-            Bare(Delete, "Delete", "Sim Control", CommandDimension.None, false, ["DEL", "X"]),
+            Bare(Delete, "Delete", "Sim Control", CommandDimension.None, false, ["DEL", "X"]) with
+            {
+                IsReset = true,
+            },
             Bare(Assume, "Assume live traffic", "Sim Control", CommandDimension.None, false, ["ASSUME"]),
             Bare(Unassume, "Return an assumed aircraft to the live feed", "Sim Control", CommandDimension.None, false, ["UNASSUME"]),
             Bare(CancelAutoDelete, "Cancel Auto-Delete", "Sim Control", CommandDimension.None, false, ["NODEL"]),
@@ -2556,7 +2565,7 @@ public static class CommandRegistry
                 ChangeDestination,
                 "Change Destination",
                 "Flight Plan",
-                CommandDimension.Lateral,
+                CommandDimension.None,
                 false,
                 ["APT", "DEST"],
                 [O(null, [R("airport", "airport ID")], "Change destination airport")]

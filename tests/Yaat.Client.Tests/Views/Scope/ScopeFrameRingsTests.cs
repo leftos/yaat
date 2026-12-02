@@ -72,7 +72,8 @@ public class ScopeFrameRingsTests
             VectorOwnership: ScopeVectorOwnership.All,
             HistoryCount: 0,
             LocalRings: rings,
-            IntentPaths: new ScopeIntentPathCache()
+            IntentPaths: new ScopeIntentPathCache(),
+            SymbolTemplateId: templateId
         );
         return ScopeFrame.Build(input);
     }
@@ -105,7 +106,7 @@ public class ScopeFrameRingsTests
                 new Dictionary<string, string>(),
                 brightness,
                 FontSize,
-                new ScopePalette(null, null, SKColors.White),
+                new ScopePalette(null, null, SKColors.White, null),
                 [],
                 null,
                 new Dictionary<int, SKRect>(),

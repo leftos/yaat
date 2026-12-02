@@ -276,6 +276,79 @@ public class ScopeMiddleClickTests
         }
     }
 
+    // Under a profile with the EuroScope datablock a middle click with text typed runs the profile's entry for the track, and
+    // one with nothing typed toggles the EuroScope block's highlight.
+
+    private static void UseEuroScopeDatablock(ScopeViewModel scope)
+    {
+        scope.Main.SetScopeDatablockFromPrefSet(ScopeDatablockKind.EuroScope);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(ScopeTemplates.EuroScopeId, scope.TemplateId);
+    }
+
+    [AvaloniaFact]
+    public async Task OnEramWithTheEuroScopeDatablock_AMiddleClickWithText_FillsTheTrackAndRunsTheEramEntry()
+    {
+        (ScopeViewModel scope, ScopeView view, Window window, _) = await ShowAsync(ScopeTemplates.EramId, "QQ 250");
+        try
+        {
+            List<ScopeEramEntryDto> sent = CaptureEramSends(scope);
+            UseEuroScopeDatablock(scope);
+
+            ClickField(window, view.Canvas, ScopeFieldSlot.Callsign, MouseButton.Middle, "UAL238");
+            await scope.LastEntryRun;
+
+            ScopeEramEntryDto dto = Assert.Single(sent);
+            Assert.Equal(["QQ", "250", "UAL238"], dto.Tokens);
+            Assert.Equal([new ScopeEramPickDto(2, "UAL238")], dto.Picks);
+            Assert.Equal("", scope.EntryText);
+            Assert.DoesNotContain("UAL238", scope.DataBlockState.HighlightedCallsigns);
+        }
+        finally
+        {
+            CloseWindow(window, view);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task OnEramWithTheEuroScopeDatablock_AMiddleClickWithNothingTyped_TogglesTheHighlight_AndSendsNothing()
+    {
+        (ScopeViewModel scope, ScopeView view, Window window, _) = await ShowAsync(ScopeTemplates.EramId, "");
+        try
+        {
+            List<ScopeEramEntryDto> sent = CaptureEramSends(scope);
+            UseEuroScopeDatablock(scope);
+
+            ClickField(window, view.Canvas, ScopeFieldSlot.Callsign, MouseButton.Middle, "UAL238");
+            await scope.LastEntryRun;
+
+            Assert.Contains("UAL238", scope.DataBlockState.HighlightedCallsigns);
+            Assert.Empty(sent);
+            Assert.Null(scope.LastSentEntryText);
+        }
+        finally
+        {
+            CloseWindow(window, view);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task OnStarsWithTheEuroScopeDatablock_AMiddleClickWithNothingTyped_TogglesTheHighlight()
+    {
+        (ScopeViewModel scope, ScopeView view, Window window, _) = await ShowAsync(ScopeTemplates.EuroScopeId, "");
+        try
+        {
+            ClickField(window, view.Canvas, ScopeFieldSlot.Callsign, MouseButton.Middle, "UAL238");
+
+            Assert.Contains("UAL238", scope.DataBlockState.HighlightedCallsigns);
+            Assert.Null(scope.EntryResponse);
+        }
+        finally
+        {
+            CloseWindow(window, view);
+        }
+    }
+
     [AvaloniaFact]
     public async Task StarsBlockMiddleClick_TogglesTheHighlight_WithAndWithoutText()
     {

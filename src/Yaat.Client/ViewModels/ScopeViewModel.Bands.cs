@@ -32,6 +32,14 @@ public sealed partial class ScopeViewModel
     /// </summary>
     internal string TrackTemplateId(AircraftModel ac) => ScopeOwnerKind.Resolve(TemplateId, ac, EffectiveBand.Unowned);
 
+    /// <summary>
+    /// The template a middle click on <paramref name="ac"/> follows (<see cref="ScopeMiddleClick.OnTrack"/>): with text typed
+    /// (<paramref name="hasText"/>), the profile's own resolved for it, so the entry runs as the profile runs it; with nothing
+    /// typed, the template its block draws with (<see cref="TrackTemplateId"/>).
+    /// </summary>
+    internal string MiddleClickTemplateId(AircraftModel ac, bool hasText) =>
+        ScopeOwnerKind.Resolve(hasText ? SymbolTemplateId : TemplateId, ac, EffectiveBand.Unowned);
+
     /// <summary>Whether <paramref name="word"/> is an others' level word: <c>full</c> or <c>partial</c>.</summary>
     internal static bool IsOthersLevel(string word) => word is ScopeProfile.OthersFull or ScopeProfile.OthersPartial;
 

@@ -25,11 +25,11 @@ public sealed partial class ScopeViewModel
     /// </summary>
     private ScopePrefSet? _pendingPrefSet;
 
-    /// <summary>The facility the scope's state was last saved or restored for, or null when it has none.</summary>
-    private string? _stateFacility;
-
-    /// <summary>The scenario the scope shows, whose own state it saves beside the facility's, or null when it has none.</summary>
-    private string? _stateScenario;
+    /// <summary>
+    /// The Radar settings key the scope shows (the student position's callsign, else the scenario id when it is file-safe),
+    /// whose state it saves and restores, or null when it has none: then nothing is saved or restored.
+    /// </summary>
+    private RadarSettingsKey? _stateKey;
 
     /// <summary>The active set's uppercase name, or null when no set is active.</summary>
     [ObservableProperty]
@@ -119,6 +119,7 @@ public sealed partial class ScopeViewModel
             Toolbar = (BarKind == ScopeBarKind.Classic) ? [.. ToolbarButtons.Select(ScopeToolbarButtons.NameOf)] : [],
             Views = [.. _allViews.Select(view => view.Name)],
             Kind = ScopeProfilePicker.NameOf(ProfileKind),
+            Datablock = ScopeProfilePicker.NameOf(DatablockKind),
             PinOthersLevel = Pins.OthersLevel,
             PinVectorMin = Pins.VectorMin,
             PinHistory = Pins.History,
@@ -171,110 +172,90 @@ public sealed partial class ScopeViewModel
     }
 
     /// <summary>
-    /// The scope's pref sets belong to the viewer's facility, so a new viewer brings a new list, and a new facility brings
-    /// back the state it was left in, after the state of the facility the scope leaves is saved.
+    /// The scope's pref sets belong to the viewer's facility, so a new viewer brings a new list, and the active set stays
+    /// active only when the new facility holds a set of that name. The scope's saved state does not follow the viewer: it
+    /// belongs to the student position's callsign, else the scenario id when it is file-safe (<see cref="SetSettingsKey"/>).
     /// </summary>
     partial void OnViewerChanged(ScopeViewer value)
     {
-        SyncStateFacility();
+        if ((ActivePrefSet is { } name) && !FacilityHasSet(value.EramFacilityId, name))
+        {
+            ActivePrefSet = null;
+        }
+
         OnPropertyChanged(nameof(PrefSetNames));
     }
 
+    /// <summary>Whether <paramref name="facility"/> holds a pref set named <paramref name="name"/> in this scope's store.</summary>
+    private bool FacilityHasSet(string? facility, string name) =>
+        (PrefStore is { } store) && ScopePrefSetStore.IsSafeFacility(facility) && (store.FindSet(facility, name) is not null);
+
     /// <summary>
-    /// Saves the state of the facility the scope was on and restores the viewer's, when the viewer's facility differs
-    /// from that one. The constructor runs it as its last step, so the saved state overrides the defaults it built.
+    /// Saves the scope's state under its Radar settings key, as a scenario switch, an unload and <see cref="Dispose"/> do;
+    /// nothing without a key.
     /// </summary>
-    private void SyncStateFacility()
+    public void SaveState()
     {
-        string? facility = SafeFacility(Viewer.EramFacilityId);
-        if (facility == _stateFacility)
-        {
-            return;
-        }
-
-        SaveStateFor(_stateFacility);
-
-        // A held set belongs to the facility the scope leaves; it was saved with that facility's state just now.
-        _pendingPrefSet = null;
-        RestoreStateFor(facility);
-        _stateFacility = facility;
-    }
-
-    /// <summary>
-    /// Saves the scope's state as its facility's and its scenario's current state, as a facility change and
-    /// <see cref="Dispose"/> do.
-    /// </summary>
-    public void SaveState() => SaveStateFor(_stateFacility);
-
-    /// <summary>
-    /// Makes <paramref name="scenarioId"/> the scenario the scope shows, and restores that scenario's saved state over
-    /// the facility's; a scenario with no saved state restores the facility's last state again, so a map load in flight
-    /// holds it for the seed, and with neither the seed stands. An unsafe or empty id gives the scope no scenario state.
-    /// The caller saves the outgoing scenario's state (<see cref="SaveState"/>) before the load changes the viewer, since
-    /// by now the screen may hold the new facility's state.
-    /// </summary>
-    /// <param name="scenarioId">The scenario just loaded, or null.</param>
-    internal void SetScenario(string? scenarioId)
-    {
-        _stateScenario = ScopePrefSetStore.IsSafeScenarioId(scenarioId) ? scenarioId : null;
-        if (PrefStore is not { } store)
-        {
-            return;
-        }
-
-        ScopePrefSet? state = (_stateScenario is { } scenario) ? store.LoadScenarioCurrent(scenario, Ordinal) : null;
-        state ??= (ScopePrefSetStore.IsSafeFacility(_stateFacility)) ? store.LoadCurrent(_stateFacility, Ordinal) : null;
-        if (state is not null)
-        {
-            ApplySavedState(store, _stateFacility, state);
-        }
-    }
-
-    /// <summary>
-    /// Saves the scope's state under its facility and scenario, then detaches from both, as an unload does: the view
-    /// left on screen, and the drop to no viewer that follows, save under no key.
-    /// </summary>
-    internal void EndScenario()
-    {
-        SaveState();
-        _stateScenario = null;
-        _stateFacility = null;
-    }
-
-    /// <summary>
-    /// Saves the scope's state as <paramref name="facility"/>'s current state and as the scenario's, warning when a file
-    /// cannot be written.
-    /// </summary>
-    private void SaveStateFor(string? facility)
-    {
-        string? safe = SafeFacility(facility);
-        if ((PrefStore is not { } store) || ((safe is null) && (_stateScenario is null)))
+        if ((PrefStore is not { } store) || (_stateKey is not { } key))
         {
             return;
         }
 
         ScopePrefSet state = CapturePrefSet(ActivePrefSet);
-        if (safe is not null)
-        {
-            TrySave(() => store.SaveCurrent(safe, Ordinal, state), "facility", safe);
-        }
-
-        if (_stateScenario is { } scenario)
-        {
-            TrySave(() => store.SaveScenarioCurrent(scenario, Ordinal, state), "scenario", scenario);
-        }
-    }
-
-    /// <summary>Runs <paramref name="save"/>, warning with the kind and id of the key when the file cannot be written.</summary>
-    private static void TrySave(Action save, string kind, string key)
-    {
         try
         {
-            save();
+            key.SaveScopeState(store, Ordinal, state);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Could not save the scope's state for {Key} ({Kind})", key, kind);
+            Log.LogWarning(ex, "Could not save the scope's state for {Kind} {Key}", key.IsPosition ? "position" : "scenario", key.Value);
+        }
+    }
+
+    /// <summary>
+    /// Makes <paramref name="key"/> the Radar settings key the scope shows (the student position's callsign, else the
+    /// scenario id when it is file-safe) and restores that key's saved state. A null key, or a key with no saved state, resets
+    /// the scope's maps, range and centre to their defaults, so nothing of the scenario shown before carries over; a map load
+    /// in flight holds the restored state for its seed. The caller saves the outgoing state (<see cref="SaveState"/>) before
+    /// the load changes the key.
+    /// </summary>
+    /// <param name="key">The loaded scenario's Radar settings key, or null.</param>
+    internal void SetSettingsKey(RadarSettingsKey? key)
+    {
+        _stateKey = key;
+        if ((PrefStore is { } store) && (key?.LoadScopeState(store, Ordinal) is { } state))
+        {
+            ApplySavedState(store, Viewer.EramFacilityId, state);
+            return;
+        }
+
+        ResetToDefaults();
+    }
+
+    /// <summary>
+    /// Saves the scope's state under its Radar settings key, then detaches from it, as an unload does: the view left on
+    /// screen saves under no key.
+    /// </summary>
+    internal void EndScenario()
+    {
+        SaveState();
+        _stateKey = null;
+    }
+
+    /// <summary>
+    /// The first view of a key with no saved state: no map on, <see cref="DefaultRangeNm"/> and the map source's centre, and
+    /// no active set. A held set is dropped; while the map source has a load in flight its seed sets the range and centre.
+    /// </summary>
+    private void ResetToDefaults()
+    {
+        _pendingPrefSet = null;
+        ActivePrefSet = null;
+        ClearMaps();
+        RangeNm = DefaultRangeNm;
+        if (IsCentre(Main.ScopeMaps.CenterLat, Main.ScopeMaps.CenterLon))
+        {
+            CenterLat = Main.ScopeMaps.CenterLat;
+            CenterLon = Main.ScopeMaps.CenterLon;
         }
     }
 
@@ -289,32 +270,8 @@ public sealed partial class ScopeViewModel
         ActivePrefSet = known ? state.Name : null;
     }
 
-    /// <summary>
-    /// Restores <paramref name="facility"/>'s saved current state, applying it and making its named set the active one.
-    /// A facility with no saved state keeps the screen as it is and clears the active set, which named a set of the
-    /// facility the scope left.
-    /// </summary>
-    private void RestoreStateFor(string? facility)
-    {
-        if ((PrefStore is not { } store) || (!ScopePrefSetStore.IsSafeFacility(facility)))
-        {
-            return;
-        }
-
-        if (store.LoadCurrent(facility, Ordinal) is not { } state)
-        {
-            ActivePrefSet = null;
-            return;
-        }
-
-        ApplySavedState(store, facility, state);
-    }
-
-    /// <summary><paramref name="facility"/> when it can name a facility's files, else null.</summary>
-    private static string? SafeFacility(string? facility) => ScopePrefSetStore.IsSafeFacility(facility) ? facility : null;
-
-    /// <summary>The maps a set saves: the on toggles' STARS ids.</summary>
-    private IReadOnlyList<int> CaptureMaps() => [.. MapToggles.Where(toggle => toggle.IsOn).Select(toggle => toggle.StarsId)];
+    /// <summary>The maps a set saves: the on toggles' STARS ids, in ascending order whatever the toggle order.</summary>
+    private IReadOnlyList<int> CaptureMaps() => [.. MapToggles.Where(toggle => toggle.IsOn).Select(toggle => toggle.StarsId).Order()];
 
     private static ScopePrefView CaptureViewPlace(ScopeDockViewModel view) =>
         new(view.Name, view.Place is { } place ? ScopePlacement.NameOf(place.Corner) : null, view.Place?.Dx ?? 0, view.Place?.Dy ?? 0);

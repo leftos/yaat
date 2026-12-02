@@ -811,6 +811,7 @@ public class PatternCommandHandlerTests
             }
         );
         ac.Phases = new PhaseList { AssignedRunway = rwy, TrafficDirection = PatternDirection.Left };
+        ac.Pattern.TrafficDirection = PatternDirection.Left;
         ac.Phases.Add(new CrosswindPhase { Waypoints = wp });
         ac.Phases.Start(CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty));
 
@@ -844,6 +845,7 @@ public class PatternCommandHandlerTests
             }
         );
         ac.Phases = new PhaseList { AssignedRunway = rwy, TrafficDirection = PatternDirection.Left };
+        ac.Pattern.TrafficDirection = PatternDirection.Left;
         ac.Phases.Add(new CrosswindPhase { Waypoints = wp });
         ac.Phases.Start(CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty));
 
@@ -896,6 +898,7 @@ public class PatternCommandHandlerTests
         );
         var crosswind = new CrosswindPhase { Waypoints = wp };
         ac.Phases = new PhaseList { AssignedRunway = rwy, TrafficDirection = PatternDirection.Right };
+        ac.Pattern.TrafficDirection = PatternDirection.Right;
         ac.Phases.Add(crosswind);
         ac.Phases.Start(CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty));
 

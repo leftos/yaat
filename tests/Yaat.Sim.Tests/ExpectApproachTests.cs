@@ -191,7 +191,7 @@ public class ExpectApproachTests
 
         AircraftState aircraft = MakeAircraft();
         aircraft.Procedure.ActiveStarId = "WNDSR2";
-        aircraft.Procedure.DestinationRunway = "28B";
+        aircraft.Procedure.SetDestinationRunway("28B", fromStar: false);
 
         foreach (string? name in new[] { "WEBRR", "BOYYS", "HOPTA", "AAAME" })
         {
@@ -240,7 +240,7 @@ public class ExpectApproachTests
 
         AircraftState aircraft = MakeAircraft();
         aircraft.Procedure.ActiveStarId = "WNDSR2";
-        aircraft.Procedure.DestinationRunway = "30";
+        aircraft.Procedure.SetDestinationRunway("30", fromStar: false);
 
         foreach (string? name in new[] { "WEBRR", "BOYYS", "HOPTA", "AAAME" })
         {
