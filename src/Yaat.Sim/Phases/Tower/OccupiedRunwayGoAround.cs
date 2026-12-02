@@ -7,7 +7,7 @@ using Yaat.Sim.Training;
 namespace Yaat.Sim.Phases.Tower;
 
 /// <summary>
-/// Pilot-initiated go-around for an arrival on short final whose runway is occupied. AIM 5-2-5.9: "never land on a
+/// Pilot-initiated go-around for an arrival on short final whose runway is occupied. AIM 5-2-5.i: "never land on a
 /// runway that is occupied by another aircraft, even if a landing clearance was issued"; AIM 5-5-5.a.1(b)/a.2: the
 /// pilot goes around when a safe landing is not possible and says why. The trigger is the tower's own unit —
 /// seconds to the landing threshold (§3-9-6, §3-9-7 are written in time) — so a 70-kt trainer and a 140-kt jet get
@@ -26,7 +26,11 @@ namespace Yaat.Sim.Phases.Tower;
 /// (<see cref="SecondsToClearAcross"/>), whatever its taxi route's stop beyond the band; the controller-side runway safety advisor
 /// still flags such a stop as not clear of the runway. A crossing that is held, yielding, stopped, routed to stop inside the
 /// band, or commanded to a stop, blocks from <see cref="DecisionWindowSeconds"/>; one that is moving but projected clear only after
-/// the threshold is watched until <see cref="MovingOccupantCommitSeconds"/> before the go-around is committed.
+/// the threshold is watched until <see cref="MovingOccupantCommitSeconds"/> before the go-around is committed. The same late commit
+/// covers every moving occupant that blocks only by its projection (<see cref="BlocksOnlyByProjection"/>): a landing leader rolling
+/// out or still in its flare over the runway, and a departure rolling or airborne. Lined-up, holding, stopped, held, yielding or
+/// commanded-to-stop occupants, a landed aircraft past its hold line (<see cref="RunwayUseKind.Fouling"/>), a rejected takeoff and a
+/// rotorcraft still block from <see cref="DecisionWindowSeconds"/>.
 /// Simplifications, stated: a.1's exception is a daytime rule and the sim has no clock; intersecting runways (§3-10-4)
 /// are not classified; a rollout is projected at constant speed; an altitude-restricted low approach (§3-10-10) is not
 /// exempted because the sim's low approach is flown well below the 500 ft that paragraph requires; there is no balked
@@ -42,11 +46,14 @@ public static class OccupiedRunwayGoAround
     public const double DecisionWindowSeconds = 30.0;
 
     /// <summary>
-    /// Commit point (s to the threshold) for an occupant that is moving and projected out of the runway's go-around band only
-    /// after the threshold: the pilot keeps watching it from <see cref="DecisionWindowSeconds"/> and goes around only when the
+    /// Commit point (s to the threshold) for every moving occupant that blocks only by its projection — a crosser projected out of
+    /// the runway's go-around band only after the threshold, a landed leader rolling out, a departure rolling or airborne
+    /// (<see cref="BlocksOnlyByProjection"/>): the pilot keeps watching it from <see cref="DecisionWindowSeconds"/> and goes around only when the
     /// prediction still fails this close in (or the arrival is about to pass <see cref="MinimumAglFt"/>). A judgement call by the
     /// owner (YAAT-3335): the FAA publications give no decision point, and the FAA's runway separation tests are judged at the
-    /// landing threshold (7110.65 3-10-3.a.1, 3-7-2.g.2(a)).
+    /// landing threshold (7110.65 3-10-3.a, the landing-threshold test for a.1 and a.2; 3-7-2.g.2(a), crossings). A departure ahead
+    /// is the traffic 3-10-6.a's "Traffic will depart prior to your arrival" anticipates, and 3-10-5.e.1 has it start its takeoff
+    /// roll toward that separation, so a moving one is watched the same way.
     /// </summary>
     public const double MovingOccupantCommitSeconds = 15.0;
 
@@ -79,6 +86,12 @@ public static class OccupiedRunwayGoAround
     /// </summary>
     public const double EdgeBandHoldLineMarginFt = 25.0;
 
+    /// <summary>
+    /// Measured ground acceleration (kt/s) at or below which a departure on the ground is rejecting its takeoff: braking, not a
+    /// roll to project. Margin enough that sample noise or a coasting shadow is not read as a rejection.
+    /// </summary>
+    private const double RejectingTakeoffDecelKtPerSec = -1.0;
+
     /// <summary>How far ahead (ft) a crosser's heading is probed for the rate it closes on the far pavement edge.</summary>
     private const double CrossingHeadingProbeFt = 10.0;
 
@@ -99,7 +112,8 @@ public static class OccupiedRunwayGoAround
 
     /// <summary>
     /// Goes around when the session setting is on, the arrival is fixed-wing (§3-10-3.a.3 lets visual separation
-    /// replace the distance minima for a helicopter), not under a forced landing, inside the decision window, above
+    /// replace the distance minima for a helicopter or powered-lift aircraft; the sim has no powered-lift category, so only a
+    /// helicopter is exempted, a stated simplification), not under a forced landing, inside the decision window, above
     /// <see cref="MinimumAglFt"/>, and a blocking occupant is on its runway. Returns true when a go-around was installed.
     /// </summary>
     public static bool TryTrigger(PhaseContext ctx)
@@ -114,7 +128,8 @@ public static class OccupiedRunwayGoAround
 
     /// <summary>
     /// The session setting, the arrival's type (§3-10-3.a.3 lets visual separation replace the distance minima for a
-    /// helicopter) and a forced landing: false when the go-around does not apply at all.
+    /// helicopter or powered-lift aircraft; only a helicopter is exempted, the sim having no powered-lift category) and a forced
+    /// landing: false when the go-around does not apply at all.
     /// </summary>
     private static bool IsApplicable(PhaseContext ctx) =>
         ctx.AutoGoAroundOnOccupiedRunway && (ctx.Aircraft.Phases?.ForceLanding != true) && (ctx.Category != AircraftCategory.Helicopter);
@@ -225,7 +240,11 @@ public static class OccupiedRunwayGoAround
             BlockingOccupant? blocker =
                 ((layout is not null) && (CrosserFarBar(other, use.Kind, runway, layout) is { } farBar))
                     ? CrossingBlocker(other, runway, layout, farBar, secondsToThreshold)
-                    : Blocker(other, BlockingReason(other, use.Kind, runway, landingThreshold, runwayEndFt, arrivalCategory, secondsToThreshold));
+                    : Blocker(
+                        other,
+                        BlockingReason(other, use.Kind, runway, landingThreshold, runwayEndFt, arrivalCategory, secondsToThreshold),
+                        BlocksOnlyByProjection(other, use.Kind, runway)
+                    );
             if (blocker is { IsProjected: false })
             {
                 return blocker;
@@ -253,9 +272,45 @@ public static class OccupiedRunwayGoAround
         return skips ? null : use;
     }
 
-    /// <summary>The occupant blocking outright for <paramref name="reason"/>, or null when there is none.</summary>
-    private static BlockingOccupant? Blocker(AircraftState occupant, string? reason) =>
-        reason is null ? null : new BlockingOccupant(occupant, reason);
+    /// <summary>
+    /// The occupant blocking for <paramref name="reason"/>, or null when there is none; <paramref name="projected"/> marks it
+    /// <see cref="BlockingOccupant.IsProjected"/>, watched to <see cref="MovingOccupantCommitSeconds"/>.
+    /// </summary>
+    private static BlockingOccupant? Blocker(AircraftState occupant, string? reason, bool projected) =>
+        reason is null ? null : new BlockingOccupant(occupant, reason) { IsProjected = projected };
+
+    /// <summary>
+    /// A landed leader or a departure whose go-around reason can come only from its projection to the threshold crossing: it is
+    /// moving (<see cref="IsMovingOnTheSurfaceOrAirborne"/>), not a rotorcraft (refused at any distance), and either landing here —
+    /// rolling out, or still in its flare over the runway — short of its hold line (not <see cref="RunwayUseKind.Fouling"/>, never
+    /// projected clear) or departed here and not rejecting its takeoff (<see cref="IsRejectingTakeoff"/>).
+    /// </summary>
+    private static bool BlocksOnlyByProjection(AircraftState occupant, RunwayUseKind kind, RunwayInfo runway) =>
+        IsMovingOnTheSurfaceOrAirborne(occupant)
+        && !RunwayOccupancy.IsRotorcraft(occupant)
+        && (
+            (LandedHere(occupant, kind, runway) && (kind != RunwayUseKind.Fouling))
+            || (DepartedHere(occupant, kind, runway) && !IsRejectingTakeoff(occupant))
+        );
+
+    /// <summary>
+    /// Moving faster than <see cref="RunwayOccupancy.StoppedGroundSpeedKts"/>, not held or yielding
+    /// (<see cref="RunwayOccupancy.IsHeldOrYielding"/>) and not commanded to a stop (<see cref="IsCommandedToStop"/>): an occupant the
+    /// pilot keeps watching rather than one standing, or braking to a standstill, on the runway.
+    /// </summary>
+    private static bool IsMovingOnTheSurfaceOrAirborne(AircraftState occupant) =>
+        (occupant.GroundSpeed > RunwayOccupancy.StoppedGroundSpeedKts) && !RunwayOccupancy.IsHeldOrYielding(occupant) && !IsCommandedToStop(occupant);
+
+    /// <summary>
+    /// A departure decelerating on the ground by its measured ground acceleration (<see cref="RunwayOccupancy.GroundAccelerationKtPerSec"/>,
+    /// a live shadow's sample history): a rejected takeoff stopping on the runway, not a roll to project. A simulated rejected takeoff
+    /// flies <see cref="RejectedTakeoffPhase"/>, which is not a departure here and blocks outright anyway. A live shadow coasting
+    /// (decelerating more gently than <see cref="RejectingTakeoffDecelKtPerSec"/>) or with no sample history yet (acceleration null)
+    /// is not detected as rejecting. A phase-less live landing rollout also reads as a departure here, so a braking one is caught
+    /// by this test rather than the landed rule (YAAT-3343).
+    /// </summary>
+    private static bool IsRejectingTakeoff(AircraftState occupant) =>
+        occupant.IsOnGround && (RunwayOccupancy.GroundAccelerationKtPerSec(occupant) is <= RejectingTakeoffDecelKtPerSec);
 
     /// <summary>
     /// Half-width (ft from the centreline) of the band beside <paramref name="runway"/> inside which a fouler makes the arrival go
@@ -397,12 +452,12 @@ public static class OccupiedRunwayGoAround
     }
 
     /// <summary>
-    /// The crosser is commanded to a stop — <see cref="SecondsToClearAcross"/>'s infinite case for a taxi speed at or below
-    /// <see cref="RunwayOccupancy.StoppedGroundSpeedKts"/> — whether or not it is moving now: it is braking to a standstill on the
-    /// runway, not a projection the pilot keeps watching.
+    /// The occupant is commanded to a stop — a target speed at or below <see cref="RunwayOccupancy.StoppedGroundSpeedKts"/>, for a
+    /// crosser <see cref="SecondsToClearAcross"/>'s infinite case — whether or not it is moving now: it is braking to a standstill on
+    /// the runway, not a projection the pilot keeps watching.
     /// </summary>
-    private static bool IsCommandedToStop(AircraftState crosser) =>
-        (crosser.Targets.TargetSpeed is { } targetKts) && (targetKts <= RunwayOccupancy.StoppedGroundSpeedKts);
+    private static bool IsCommandedToStop(AircraftState occupant) =>
+        (occupant.Targets.TargetSpeed is { } targetKts) && (targetKts <= RunwayOccupancy.StoppedGroundSpeedKts);
 
     /// <summary>
     /// The crosser will stand with a part inside the go-around band: standing still now (<see cref="RunwayOccupancy.StoppedGroundSpeedKts"/>),
@@ -672,7 +727,8 @@ public static class OccupiedRunwayGoAround
     /// threshold-crossing rule — "the arriving aircraft does not cross the landing threshold until … the other
     /// aircraft has landed and is clear of the runway" — so the question is asked about the moment of the crossing,
     /// not about now, <see cref="DecisionWindowSeconds"/> earlier. §3-10-6.a is what authorises <em>anticipating</em>
-    /// that separation rather than waiting to observe it: "landing clearance to succeeding aircraft in a landing
+    /// that separation rather than waiting to observe it — a paragraph that binds the controller, used here by analogy for the
+    /// pilot's decision: "landing clearance to succeeding aircraft in a landing
     /// sequence need not be withheld if you observe the positions of the aircraft and determine that prescribed
     /// runway separation will exist when the aircraft crosses the landing threshold". Requiring the leader to be
     /// physically clear at the decision point is stricter than both and than tower practice, where the arrival is

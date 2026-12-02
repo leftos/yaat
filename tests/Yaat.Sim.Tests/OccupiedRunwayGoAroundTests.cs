@@ -704,6 +704,73 @@ public class OccupiedRunwayGoAroundTests
         Assert.Same(linedUp, blocker.Aircraft);
     }
 
+    /// <summary>The blocker <see cref="OccupiedRunwayGoAround.FindBlockingOccupant"/> finds for <paramref name="occupant"/> alone.</summary>
+    private static OccupiedRunwayGoAround.BlockingOccupant? BlockerAt25Seconds(AircraftState occupant) =>
+        OccupiedRunwayGoAround.FindBlockingOccupant([occupant], Arrival("B738", 0.9, 250), Runway, layout: null, secondsToThreshold: 25.0);
+
+    [Fact]
+    public void FindBlockingOccupant_LandedLeaderRollingOut_IsProjected()
+    {
+        // A Category III leader rolling out at 30 kt 1,000 ft down blocks only by its projection: watched to the commit point.
+        AircraftState leader = Occupant("B738", OnRunway(1000), 30, new LandingPhase(), onGround: true);
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = BlockerAt25Seconds(leader);
+
+        Assert.NotNull(blocker);
+        Assert.True(blocker.IsProjected);
+    }
+
+    [Fact]
+    public void FindBlockingOccupant_LandedLeaderCommandedToStop_IsOutright()
+    {
+        // The same leader braking to a standstill on the runway is not a projection to watch.
+        AircraftState leader = Occupant("B738", OnRunway(1000), 30, new LandingPhase(), onGround: true);
+        leader.Targets.TargetSpeed = 0;
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = BlockerAt25Seconds(leader);
+
+        Assert.NotNull(blocker);
+        Assert.False(blocker.IsProjected);
+    }
+
+    [Fact]
+    public void FindBlockingOccupant_LandingLeaderAirborneInTheFlare_IsProjected()
+    {
+        // A Category III leader still in its flare 20 ft over the runway at 60 kt has not landed, so it earns no landed credit, but it is
+        // moving: watched to the commit point like one rolling out on the ground.
+        AircraftState leader = Occupant("B738", OnRunway(1000), 60, new LandingPhase(), onGround: false);
+        leader.Altitude = ElevationFt + 20;
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = BlockerAt25Seconds(leader);
+
+        Assert.NotNull(blocker);
+        Assert.True(blocker.IsProjected);
+    }
+
+    [Fact]
+    public void FindBlockingOccupant_DepartureRolling_IsProjected()
+    {
+        // A Category III departure rolling at 60 kt 500 ft down is projected short of 6,000 ft at the crossing: watched, not refused.
+        AircraftState departure = Occupant("B738", OnRunway(500), 60, new TakeoffPhase(), onGround: true);
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = BlockerAt25Seconds(departure);
+
+        Assert.NotNull(blocker);
+        Assert.True(blocker.IsProjected);
+    }
+
+    [Fact]
+    public void FindBlockingOccupant_DepartureLinedUpAndStopped_IsOutright()
+    {
+        // Lined up and waiting at a standstill: no motion to project, so it blocks from the decision window.
+        AircraftState departure = Occupant("B738", OnRunway(300), 0, new LinedUpAndWaitingPhase(), onGround: true);
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = BlockerAt25Seconds(departure);
+
+        Assert.NotNull(blocker);
+        Assert.False(blocker.IsProjected);
+    }
+
     [Fact]
     public void ProjectedCrosser_ArrivalDroppingThroughTheFloor_CommitsBeforeTheCommitPoint()
     {
@@ -1226,6 +1293,7 @@ public class OccupiedRunwayGoAroundTests
         AircraftState beyondOccupant = Occupant("C172", OnRunway(3500), 30, new StopAndGoPhase(), onGround: true);
         AircraftState inside = Arrival("C172", 0.4, 120);
         AircraftState insideOccupant = Occupant("C172", OnRunway(1000), 20, new StopAndGoPhase(), onGround: true);
+        insideOccupant.Targets.TargetSpeed = 0;
 
         Assert.False(GoesAround(beyond, beyondOccupant, setting: true));
         Assert.True(GoesAround(inside, insideOccupant, setting: true));
@@ -1256,8 +1324,9 @@ public class OccupiedRunwayGoAroundTests
     [Fact]
     public void AirborneTouchAndGoShortOfTheDepartureDistance_GoesAroundAsADeparture()
     {
-        // Airborne but projected short of 6,000 ft and of the runway end at the threshold crossing: §3-10-3.a.2 is not met.
-        AircraftState arrival = Arrival("B738", 0.6, 150);
+        // 12.5 s out, inside the 15 s commit for a moving departure. Airborne but projected short of 6,000 ft and of the runway
+        // end at the threshold crossing: §3-10-3.a.2 is not met.
+        AircraftState arrival = Arrival("B738", 0.45, 150);
         AircraftState occupant = AirborneTouchAndGo("B738", 1500, 130);
 
         Assert.True(GoesAround(arrival, occupant, setting: true));
@@ -1265,11 +1334,32 @@ public class OccupiedRunwayGoAroundTests
     }
 
     [Fact]
+    public void AirborneTouchAndGoShortOfTheDepartureDistance_WatchedUntilTheCommitPoint()
+    {
+        // The same climbing touch-and-go with the arrival about 25 s out: a moving departure blocks only by its projection, so the
+        // pilot keeps watching it until 15 s to the threshold instead of going around from the 30 s decision window.
+        AircraftState arrival = Arrival("B738", 0.9, 250);
+        // At 100 kt it is projected 5,700 ft down at the crossing, short of the 6,000 ft a.2 asks of a Category III pair.
+        AircraftState occupant = AirborneTouchAndGo("B738", 1500, 100);
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = OccupiedRunwayGoAround.FindBlockingOccupant(
+            [occupant],
+            arrival,
+            Runway,
+            layout: null,
+            secondsToThreshold: 25.0
+        );
+        Assert.NotNull(blocker);
+        Assert.True(blocker.IsProjected);
+        Assert.False(GoesAround(arrival, occupant, setting: true));
+    }
+
+    [Fact]
     public void LowApproachPastTheThresholdShortOfTheDepartureDistance_GoesAroundAsADeparture()
     {
         // A low approach is a departure once it crosses the landing threshold, so §3-10-3.a.2 protects the arrival behind
         // it; projected short of 6,000 ft and of the runway end at the arrival's threshold crossing, it is not met.
-        AircraftState arrival = Arrival("B738", 0.6, 150);
+        AircraftState arrival = Arrival("B738", 0.45, 150);
         AircraftState occupant = Occupant("B738", OnRunway(1500), 130, new LowApproachPhase(), onGround: false);
         occupant.Altitude = ElevationFt + 150;
         occupant.VerticalSpeed = 1500;
@@ -1284,8 +1374,9 @@ public class OccupiedRunwayGoAroundTests
         // 7110.65 3-8-2 makes a touch-and-go a departure from touchdown; YAAT classifies it at liftoff as a simplification
         // and judges its ground interval by §3-10-3.a.2, so it earns no §3-10-3.a.1 landed credit however far down it is.
         // It will not be flying by the threshold crossing, so a.2 is not met and it blocks as a departure. It re-accelerates
-        // from the speed it carries, so it is barely rolling: at 5 kt it is still short of Vr 60 when the arrival crosses.
-        AircraftState arrival = Arrival("C172", 0.4, 120);
+        // from the speed it carries, so it is barely rolling: at 5 kt it is still short of Vr 60 when the arrival, 14.4 s out
+        // (inside the 15 s commit), crosses.
+        AircraftState arrival = Arrival("C172", 0.28, 120);
         AircraftState occupant = Occupant("C172", OnRunway(3500), 5, new TouchAndGoPhase(), onGround: true);
 
         Assert.False(SameRunwaySeparation.WillBeFlying(occupant, 20.0));
@@ -1515,7 +1606,7 @@ public class OccupiedRunwayGoAroundTests
     {
         // §3-10-3.a.1 credits an aircraft that has landed: one still floating in its landing phase 3,500 ft down has not, so
         // the Category I landmark does not apply to it.
-        AircraftState arrival = Arrival("C172", 0.4, 120);
+        AircraftState arrival = Arrival("C172", 0.28, 120);
         AircraftState occupant = Occupant("C172", OnRunway(3500), 60, new LandingPhase(), onGround: false);
         occupant.Altitude = ElevationFt + 20;
 
@@ -1537,11 +1628,32 @@ public class OccupiedRunwayGoAroundTests
     [Fact]
     public void CategoryIIIArrivalBehindLandedAircraft_GoesAround()
     {
-        // No landmark exception when either aircraft is Category III: the runway must be clear.
-        AircraftState arrival = Arrival("B738", 0.6, 150);
+        // 12.5 s out, inside the 15 s commit for a moving leader. No landmark exception when either aircraft is Category III:
+        // the runway must be clear.
+        AircraftState arrival = Arrival("B738", 0.45, 150);
         AircraftState occupant = Occupant("B738", OnRunway(5000), 60, new LandingPhase(), onGround: true);
 
         Assert.True(GoesAround(arrival, occupant, setting: true));
+    }
+
+    [Fact]
+    public void CategoryIIIArrivalBehindLandedAircraft_StillRollingOut_WatchedUntilTheCommitPoint()
+    {
+        // The same rolling leader with the arrival about 25 s out: it blocks only by its projection, so the pilot keeps watching it
+        // until 15 s to the threshold instead of going around from the 30 s decision window.
+        AircraftState arrival = Arrival("B738", 0.9, 250);
+        AircraftState occupant = Occupant("B738", OnRunway(5000), 60, new LandingPhase(), onGround: true);
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = OccupiedRunwayGoAround.FindBlockingOccupant(
+            [occupant],
+            arrival,
+            Runway,
+            layout: null,
+            secondsToThreshold: 25.0
+        );
+        Assert.NotNull(blocker);
+        Assert.True(blocker.IsProjected);
+        Assert.False(GoesAround(arrival, occupant, setting: true));
     }
 
     [Fact]
@@ -1551,7 +1663,7 @@ public class OccupiedRunwayGoAroundTests
         // runway by then — but a rollout with no exit resolved (no ground layout, or the planner has not committed)
         // is an unknown, and an unknown must read as "not clear". Category III either side means no landmark
         // exception, so the arrival still goes around.
-        AircraftState arrival = Arrival("B738", 0.6, 150);
+        AircraftState arrival = Arrival("B738", 0.45, 150);
         AircraftState occupant = Occupant("B738", OnRunway(5000), 90, new LandingPhase(), onGround: true);
 
         Assert.True(GoesAround(arrival, occupant, setting: true));
@@ -1630,10 +1742,10 @@ public class OccupiedRunwayGoAroundTests
     public void LandedCategoryIIIStillOnTheRunwayAtTheCrossing_GoesAround()
     {
         // Same occupant with its exit 1,000 ft ahead instead of 300: 12.6 s of rollout at the 47 kt braking mean plus
-        // 7.8 s of exit and tail clearance is ~20 s, past the arrival's 16.5 s crossing. Flying that rollout at the
+        // 7.8 s of exit and tail clearance is ~20 s, past the arrival's 12.5 s crossing. Flying that rollout at the
         // leader's present 74 kt (8.0 s) or stopping "clear" at the hold-short bar instead of a fuselage past it
         // (5.9 s) both report it clear in time — this arm is what catches either regressing.
-        AircraftState arrival = Arrival("B738", 0.6, 150);
+        AircraftState arrival = Arrival("B738", 0.45, 150);
         AircraftState occupant = Occupant(
             "B738",
             OnRunway(5000),
@@ -1650,7 +1762,7 @@ public class OccupiedRunwayGoAroundTests
     {
         // The pilot's transmission stays generic (a pilot does not read out the blocker's callsign); the instructor
         // gets a separate terminal line saying which aircraft it was and what it was doing.
-        AircraftState arrival = Arrival("B738", 0.6, 150);
+        AircraftState arrival = Arrival("B738", 0.45, 150);
         AircraftState occupant = Occupant("B738", OnRunway(5000), 60, new LandingPhase(), onGround: true);
 
         Assert.True(GoesAround(arrival, occupant, setting: true));
@@ -1690,7 +1802,7 @@ public class OccupiedRunwayGoAroundTests
     {
         // §3-10-3.a.2: an airborne departure need not have crossed the runway end when it is 6,000 ft
         // (either aircraft Category III) from the landing threshold — projected to the arrival's crossing.
-        AircraftState near = Arrival("B738", 0.6, 150);
+        AircraftState near = Arrival("B738", 0.45, 150);
         AircraftState nearOccupant = Occupant("B738", OnRunway(1000), 150, new TakeoffPhase(), onGround: false);
         nearOccupant.Altitude = ElevationFt + 100;
         AircraftState far = Arrival("B738", 0.6, 150);

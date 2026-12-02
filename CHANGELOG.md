@@ -19,7 +19,7 @@
 
 ### Fixed
 
-- Arrivals no longer go around for a moving runway crosser that will clear in time, deciding about 15 s from the threshold instead of 30.
+- Arrivals no longer go around for a moving runway occupant that will clear in time, deciding about 15 s from the threshold instead of 30.
 - The STARS DCB's six map tiles and MAPS submenu show the student position's map group, as CRC does, instead of the facility's lowest-numbered maps.
 - A STARS DCB tile lit by a setting, such as OTHERS or AUTO, no longer goes dark when you hover over it or click it.
 - A dialog opened from a window pinned on top, such as naming a new favorites set in the Favorites Editor, opens above it instead of hidden behind it.

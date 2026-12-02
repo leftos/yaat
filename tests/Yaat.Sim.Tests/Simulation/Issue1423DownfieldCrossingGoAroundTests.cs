@@ -161,4 +161,27 @@ public class Issue1423DownfieldCrossingGoAroundTests(ITestOutputHelper output)
         Assert.True(outcome.GoAroundAt is null, $"SKW859 went around at t={outcome.GoAroundAt}");
         Assert.NotNull(outcome.LandedAt);
     }
+
+    [Fact]
+    public void QXE539LandsBehindTheLeaderRollingOutOnTheExit()
+    {
+        // YAAT-3340: QXE539 went around at about t=156 for UAL880, landed on 28R and still rolling out to its exit 30 s before
+        // QXE539's threshold. A moving landed leader blocks only by its projection, so QXE539 watches it until 15 s out.
+        Outcome? outcome = Observe("QXE539", restoreAt: 130, replayUntil: 155, endAt: 195, hold: null);
+
+        Assert.NotNull(outcome);
+        Assert.True(outcome.GoAroundAt is null, $"QXE539 went around at t={outcome.GoAroundAt}");
+        Assert.NotNull(outcome.LandedAt);
+    }
+
+    [Fact]
+    public void QXE539StillGoesAroundWhenTheLeaderIsHeldOnTheRunway()
+    {
+        // HOLD at t=158 stops UAL880 on 28R's pavement: a held leader blocks outright, so the go-around fires on the next tick.
+        Outcome? outcome = Observe("QXE539", restoreAt: 130, replayUntil: 155, endAt: 195, hold: ("UAL880", 158));
+
+        Assert.NotNull(outcome);
+        Assert.NotNull(outcome.GoAroundAt);
+        Assert.InRange(outcome.GoAroundAt.Value, 158, 160);
+    }
 }
