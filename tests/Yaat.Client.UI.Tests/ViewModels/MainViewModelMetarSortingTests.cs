@@ -40,8 +40,8 @@ public class MainViewModelMetarSortingTests
             ActiveStudentPositionKey = position,
             ActiveScenarioId = "TEST-metar-fav-sort-scenario",
         };
-        vm.Preferences.SetFavoriteMetarStation(position, "SFO", true);
-        vm.Preferences.SetFavoriteMetarStation(position, "NUQ", true);
+        vm.Preferences.SetFavoriteMetarStation(FavoriteMetarScope.Position, position, "SFO", true);
+        vm.Preferences.SetFavoriteMetarStation(FavoriteMetarScope.Position, position, "NUQ", true);
 
         vm.PopulateMetars([SfoMetar, OakMetar, NuqMetar, HafMetar]);
 
@@ -65,12 +65,12 @@ public class MainViewModelMetarSortingTests
         vm.ToggleMetarFavoriteCommand.Execute(sfo);
 
         Assert.Equal(["SFO", "HAF", "OAK"], vm.Metars.Select(m => m.StationId));
-        Assert.True(vm.Preferences.IsFavoriteMetarStation(position, "SFO"));
+        Assert.True(vm.Preferences.IsFavoriteMetarStation(FavoriteMetarScope.Position, position, "SFO"));
 
         // Toggling again unfavorites and restores plain alphabetical order.
         vm.ToggleMetarFavoriteCommand.Execute(vm.Metars.Single(m => m.StationId == "SFO"));
         Assert.Equal(["HAF", "OAK", "SFO"], vm.Metars.Select(m => m.StationId));
-        Assert.False(vm.Preferences.IsFavoriteMetarStation(position, "SFO"));
+        Assert.False(vm.Preferences.IsFavoriteMetarStation(FavoriteMetarScope.Position, position, "SFO"));
     }
 
     [AvaloniaFact]
@@ -104,7 +104,7 @@ public class MainViewModelMetarSortingTests
     {
         const string positionB = "TEST-METAR-FAV-SWITCH-B";
         var vm = new MainViewModel(new FakeFilePickerService());
-        vm.Preferences.SetFavoriteMetarStation(positionB, "SFO", true);
+        vm.Preferences.SetFavoriteMetarStation(FavoriteMetarScope.Position, positionB, "SFO", true);
 
         vm.ActiveStudentPositionKey = "TEST-METAR-FAV-SWITCH-A";
         vm.ActiveScenarioId = "TEST-metar-fav-switch-A";
@@ -134,7 +134,7 @@ public class MainViewModelMetarSortingTests
 
             Assert.Equal("SJC_APP", vm.ActiveStudentPositionKey);
             Assert.Equal(["SFO", "HAF", "OAK"], vm.Metars.Select(m => m.StationId));
-            Assert.True(vm.Preferences.IsFavoriteMetarStation("SJC_APP", "SFO"));
+            Assert.True(vm.Preferences.IsFavoriteMetarStation(FavoriteMetarScope.Position, "SJC_APP", "SFO"));
 
             Load(vm, "SC", Config("NCT"), "OAK_GND");
             vm.PopulateMetars([SfoMetar, OakMetar, HafMetar]);
@@ -147,7 +147,7 @@ public class MainViewModelMetarSortingTests
     }
 
     [AvaloniaFact]
-    public async Task WithNoStudentPosition_NoStationIsFavourited()
+    public async Task WithNoStudentPosition_FavouritesAreKeptUnderTheScenarioId()
     {
         const string scenarioA = "TEST-METAR-NOPOS-A";
         string root = ScopeStoreFixture.NewStoreRoot();
@@ -161,9 +161,18 @@ public class MainViewModelMetarSortingTests
             vm.ToggleMetarFavoriteCommand.Execute(vm.Metars.Single(m => m.StationId == "SFO"));
 
             Assert.Null(vm.ActiveStudentPositionKey);
+            Assert.Equal(["SFO", "HAF", "OAK"], vm.Metars.Select(m => m.StationId));
+            Assert.True(vm.Metars[0].IsFavorite);
+            Assert.Equal(["SFO"], OldFavoritesFile.Saved("favoriteMetarStationsByScenario", scenarioA));
+
+            Load(vm, "TEST-METAR-NOPOS-B", config: null, studentPosition: null);
+            vm.PopulateMetars([SfoMetar, OakMetar, HafMetar]);
             Assert.Equal(["HAF", "OAK", "SFO"], vm.Metars.Select(m => m.StationId));
             Assert.DoesNotContain(vm.Metars, m => m.IsFavorite);
-            Assert.Empty(OldFavoritesFile.Saved("favoriteMetarStationsByScenario", scenarioA));
+
+            Load(vm, scenarioA, config: null, studentPosition: null);
+            vm.PopulateMetars([SfoMetar, OakMetar, HafMetar]);
+            Assert.Equal(["SFO", "HAF", "OAK"], vm.Metars.Select(m => m.StationId));
         }
         finally
         {
@@ -172,7 +181,31 @@ public class MainViewModelMetarSortingTests
     }
 
     [AvaloniaFact]
-    public async Task OldPerScenarioFavorites_AreDropped_NotAdopted()
+    public async Task WithNoStudentPosition_AndAnUnsafeScenarioId_KeepsNoMetarFavourites()
+    {
+        const string liveId = "live:ZOA:OAK_TWR:KOAK";
+        OldFavoritesFile.Write(metars: [], maps: []);
+        string root = ScopeStoreFixture.NewStoreRoot();
+        using IDisposable store = ScopeStoreFixture.UseStore(root);
+        try
+        {
+            MainViewModel vm = await ScopeTestFixture.MainAsync();
+            Load(vm, liveId, config: null, studentPosition: null);
+            vm.PopulateMetars([SfoMetar, OakMetar, HafMetar]);
+            vm.ToggleMetarFavoriteCommand.Execute(vm.Metars.Single(m => m.StationId == "SFO"));
+
+            Assert.Null(vm.ActiveRadarSettingsKey);
+            Assert.DoesNotContain(vm.Metars, m => m.IsFavorite);
+            Assert.Empty(OldFavoritesFile.Saved("favoriteMetarStationsByScenario", liveId));
+        }
+        finally
+        {
+            ScopeStoreFixture.DeleteStoreRoot(root);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task PerScenarioFavorites_AreReadWithNoStudentPosition_AndNotAdoptedByAPosition()
     {
         OldFavoritesFile.Write(metars: new JsonObject { ["SC"] = new JsonArray("HAF") }, maps: new JsonObject { ["SC"] = new JsonArray("map-1") });
         string root = ScopeStoreFixture.NewStoreRoot();
@@ -183,7 +216,8 @@ public class MainViewModelMetarSortingTests
 
             Load(vm, "SC", config: null, studentPosition: null);
             vm.PopulateMetars([SfoMetar, OakMetar, HafMetar]);
-            Assert.DoesNotContain(vm.Metars, m => m.IsFavorite);
+            Assert.Equal(["HAF", "OAK", "SFO"], vm.Metars.Select(m => m.StationId));
+            Assert.True(vm.Metars[0].IsFavorite);
 
             Load(vm, "SC", Config("NCT"), "SJC_APP");
             vm.PopulateMetars([SfoMetar, OakMetar, HafMetar]);
@@ -191,8 +225,8 @@ public class MainViewModelMetarSortingTests
             vm.ToggleMetarFavoriteCommand.Execute(vm.Metars.Single(m => m.StationId == "SFO"));
 
             Assert.Equal(["SFO"], OldFavoritesFile.Saved("favoriteMetarStationsByPosition", "SJC_APP"));
-            Assert.Empty(OldFavoritesFile.Saved("favoriteMetarStationsByScenario", "SC"));
-            Assert.Empty(OldFavoritesFile.Saved("favoriteVideoMapsByScenario", "SC"));
+            Assert.Equal(["HAF"], OldFavoritesFile.Saved("favoriteMetarStationsByScenario", "SC"));
+            Assert.Equal(["map-1"], OldFavoritesFile.Saved("favoriteVideoMapsByScenario", "SC"));
         }
         finally
         {

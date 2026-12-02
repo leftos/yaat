@@ -30,8 +30,8 @@ public sealed record ScenarioBootstrap
     public required PositionDisplayConfigDto? PositionDisplayConfig { get; init; }
 
     /// <summary>
-    /// The scenario's student position's callsign as the server sent it, the key of the saved Radar view and the
-    /// favourites; null when the scenario has none. Never the acting position.
+    /// The scenario's student position's callsign as the server sent it, which keys the saved Radar view and the favourites
+    /// (else the scenario id, when file-safe); null when the scenario has none. Never the acting position.
     /// </summary>
     public required string? StudentPositionCallsign { get; init; }
 

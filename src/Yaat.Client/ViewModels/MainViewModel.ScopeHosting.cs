@@ -165,7 +165,8 @@ public partial class MainViewModel
 
     /// <summary>
     /// Saves every Scope's view under the Radar settings key it shows, before a scenario or recording load replaces it; a
-    /// no-op with no key (no scenario, whose view an unload already saved, or a scenario with no student position).
+    /// no-op with no key (no scenario, whose view an unload already saved, or a scenario with neither a student position nor a
+    /// file-safe id).
     /// </summary>
     private void SaveOutgoingScopeStates()
     {
@@ -189,9 +190,9 @@ public partial class MainViewModel
 
     /// <summary>
     /// The key the active scenario's Radar settings are kept under (<see cref="RadarSettingsKey.For"/>): its student position
-    /// callsign; null with no scenario or a scenario with no student position.
+    /// callsign, else its scenario id when the id is file-safe; null with no scenario, or a scenario with neither.
     /// </summary>
-    public RadarSettingsKey? ActiveRadarSettingsKey => RadarSettingsKey.For(ActiveStudentPositionKey);
+    public RadarSettingsKey? ActiveRadarSettingsKey => RadarSettingsKey.For(ActiveStudentPositionKey, ActiveScenarioId);
 
     /// <summary>
     /// Restores every Scope's view for the scenario or recording just made active, keyed by <paramref name="key"/>: each

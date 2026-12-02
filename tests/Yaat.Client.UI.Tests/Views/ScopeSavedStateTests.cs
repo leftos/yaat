@@ -351,10 +351,10 @@ public class ScopeSavedStateTests : IDisposable
     }
 
     /// <summary>The Radar settings key every scope of these tests shows: the student position OAK_TWR.</summary>
-    private static readonly RadarSettingsKey Key = new("OAK_TWR");
+    private static readonly RadarSettingsKey Key = new(true, "OAK_TWR");
 
     /// <summary>The state saved under <see cref="Key"/> for the primary slot, or null.</summary>
-    private ScopePrefSet? KeyState() => Store().LoadPositionCurrent(Key.Position, ScopePrefSetStore.PrimarySlot);
+    private ScopePrefSet? KeyState() => Store().LoadPositionCurrent(Key.Value, ScopePrefSetStore.PrimarySlot);
 
     /// <summary>Opens a scope on <paramref name="main"/> for this test's store and <see cref="Key"/>, as a scenario load does.</summary>
     private ScopeViewModel Reopen(MainViewModel main)
@@ -491,7 +491,7 @@ public class ScopeSavedStateTests : IDisposable
             scope.SetSettingsKey(Key);
 
             // SFO_TWR has no saved state, so OAK_TWR's held maps, range and centre must not reach it.
-            scope.SetSettingsKey(new RadarSettingsKey("SFO_TWR"));
+            scope.SetSettingsKey(new RadarSettingsKey(true, "SFO_TWR"));
             main.ScopeMaps.FinishLoadForTesting(load, Facility(35.0, -95.0), null);
 
             Assert.Equal(40, scope.RangeNm);

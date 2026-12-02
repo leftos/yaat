@@ -10,9 +10,10 @@ using Yaat.Sim;
 namespace Yaat.Client.Views.Scope.Prefs;
 
 /// <summary>
-/// Per-facility and per-position store for the YAAT Scope pref sets and the Scope's saved current state: the named sets in
-/// <c>&lt;root&gt;/prefsets/&lt;facility&gt;.json</c>, and each student position's current state in
-/// <c>&lt;root&gt;/current-position/&lt;CALLSIGN&gt;.json</c>. Each file is an envelope carrying a <c>version</c> beside its
+/// Per-facility, per-position and per-scenario store for the YAAT Scope pref sets and the Scope's saved current state: the
+/// named sets in <c>&lt;root&gt;/prefsets/&lt;facility&gt;.json</c>, each student position's current state in
+/// <c>&lt;root&gt;/current-position/&lt;CALLSIGN&gt;.json</c>, and each scenario with no student position's own in
+/// <c>&lt;root&gt;/current-scenario/&lt;scenario&gt;.json</c>. Each file is an envelope carrying a <c>version</c> beside its
 /// <c>sets</c> or <c>state</c>; a file with no version, or version 0, is read as the current version, and a newer or
 /// unrecognised version is read for the fields this build knows, with one warning and no rewrite. Every entry is read on
 /// its own, so one malformed set is dropped with a warning while the rest load, and a file that is not valid JSON is copied
@@ -20,7 +21,7 @@ namespace Yaat.Client.Views.Scope.Prefs;
 /// other sets.
 /// </summary>
 /// <param name="rootDir">
-/// The folder holding the <c>prefsets</c> and <c>current-position</c> directories, created on write.
+/// The folder holding the <c>prefsets</c>, <c>current-position</c> and <c>current-scenario</c> directories, created on write.
 /// </param>
 /// <param name="log">The logger unreadable and unwritable files are reported to.</param>
 public sealed class ScopePrefSetStore(string rootDir, ILogger log)
@@ -31,10 +32,14 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
     /// <summary>The current-state slot of the primary Scope; an extra Scope window #n keeps its state in slot n.</summary>
     public const int PrimarySlot = 1;
 
-    // The longest facility id or set name; a position id may run to MaxPositionIdLength.
+    // The longest facility id or set name; a position id may run to MaxPositionIdLength, a scenario id to MaxScenarioIdLength.
     private const int MaxTokenLength = 16;
 
+    private const int MaxScenarioIdLength = 64;
+
     private const int MaxPositionIdLength = 64;
+
+    private const string ScenarioCurrentDir = "current-scenario";
 
     private const string PositionCurrentDir = "current-position";
 
@@ -79,6 +84,14 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
     /// </summary>
     /// <param name="facility">The facility id to check.</param>
     public static bool IsSafeFacility([NotNullWhen(true)] string? facility) => IsSafeToken(facility, MaxTokenLength);
+
+    /// <summary>
+    /// True when <paramref name="scenarioId"/> can name a scenario's current-state files: 1 to 64 letters, digits,
+    /// <c>_</c> or <c>-</c>, and not a device name. A scenario id is a 26-character ULID, past the 16 a facility may use; a
+    /// live session's id (<c>live:{artcc}:{position}:{airport}</c>) is not safe.
+    /// </summary>
+    /// <param name="scenarioId">The scenario id to check.</param>
+    public static bool IsSafeScenarioId([NotNullWhen(true)] string? scenarioId) => IsSafeToken(scenarioId, MaxScenarioIdLength);
 
     /// <summary>
     /// True with <paramref name="normalized"/> set to the uppercase form when <paramref name="positionId"/> can name a student
@@ -284,6 +297,31 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
         }
     }
 
+    /// <summary>The current state saved in the scenario's <paramref name="slot"/>, or null when it has none or it cannot be read.</summary>
+    /// <param name="scenarioId">The scenario whose current state to load.</param>
+    /// <param name="slot">The Scope window's slot: <see cref="PrimarySlot"/> for the primary Scope, n for extra window #n.</param>
+    /// <exception cref="ArgumentException"><paramref name="scenarioId"/> is not a safe scenario id.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="slot"/> is below <see cref="PrimarySlot"/>.</exception>
+    public ScopePrefSet? LoadScenarioCurrent(string scenarioId, int slot)
+    {
+        EnsureSafeScenarioId(scenarioId);
+        return LoadCurrentAt(CurrentPath(ScenarioCurrentDir, scenarioId, slot));
+    }
+
+    /// <summary>Saves <paramref name="state"/> as the current state in the scenario's <paramref name="slot"/>, text and name as given.</summary>
+    /// <param name="scenarioId">The scenario to save the state for.</param>
+    /// <param name="slot">The Scope window's slot: <see cref="PrimarySlot"/> for the primary Scope, n for extra window #n.</param>
+    /// <param name="state">The Scope's state; its name is the active set's, or null.</param>
+    /// <exception cref="ArgumentException"><paramref name="scenarioId"/> is not a safe scenario id.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="slot"/> is below <see cref="PrimarySlot"/>.</exception>
+    /// <exception cref="IOException">The file is corrupt with no backup, or its version is unknown, so writing would lose its contents.</exception>
+    public void SaveScenarioCurrent(string scenarioId, int slot, ScopePrefSet state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        EnsureSafeScenarioId(scenarioId);
+        SaveCurrentAt(CurrentPath(ScenarioCurrentDir, scenarioId, slot), state);
+    }
+
     /// <summary>
     /// The current state saved in the student position's <paramref name="slot"/>, or null when it has none or it cannot be
     /// read. The id is compared in its uppercase form.
@@ -357,6 +395,17 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
         if (!IsSafeFacility(facility))
         {
             throw new ArgumentException($"'{facility}' is not a safe facility id: 1 to 16 letters, digits, '_' or '-'.", nameof(facility));
+        }
+    }
+
+    private static void EnsureSafeScenarioId(string scenarioId)
+    {
+        if (!IsSafeScenarioId(scenarioId))
+        {
+            throw new ArgumentException(
+                $"'{scenarioId}' is not a safe scenario id: 1 to {MaxScenarioIdLength} letters, digits, '_' or '-'.",
+                nameof(scenarioId)
+            );
         }
     }
 

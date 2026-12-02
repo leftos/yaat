@@ -68,7 +68,7 @@ public class ScopeTdmTests : IDisposable
     }
 
     /// <summary>The student position callsign the stored scopes keep their state under.</summary>
-    private static readonly RadarSettingsKey SettingsKey = new("OAK_TWR");
+    private static readonly RadarSettingsKey SettingsKey = new(true, "OAK_TWR");
 
     private ScopePrefSetStore Store() => new(_root, AppLog.CreateLogger<ScopePrefSetStore>());
 

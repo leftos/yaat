@@ -92,7 +92,8 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Seeds the scope from the map source now when its latest load is over, otherwise at its next load; it then reseeds at
     /// every load, empties its maps when the source is cleared and follows a late recentre while the user has not moved it.
-    /// The scope saves and restores its state in the slot <paramref name="ordinal"/> of its student position callsign.
+    /// The scope saves and restores its state in the slot <paramref name="ordinal"/> of its Radar settings key: the student
+    /// position's callsign, else the scenario id when it is file-safe.
     /// </summary>
     /// <param name="main">The main view model.</param>
     /// <param name="prefStore">The pref-set store <c>.scope pref</c> reads and writes, or null when prefs are unavailable.</param>

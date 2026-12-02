@@ -2691,12 +2691,13 @@ public sealed partial class UserPreferences
             FavoriteMapScope.Artcc => _data.FavoriteVideoMapsByArtcc,
             FavoriteMapScope.Airport => _data.FavoriteVideoMapsByAirport,
             FavoriteMapScope.Position => _data.FavoriteVideoMapsByPosition,
+            FavoriteMapScope.Scenario => _data.FavoriteVideoMapsByScenario,
             _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, "Unknown favorite-map scope"),
         };
 
     /// <summary>
-    /// Returns the favorited video-map ids saved under the given scope key (ARTCC id, airport id or student position key).
-    /// Empty when nothing has been favorited for that key.
+    /// Returns the favorited video-map ids saved under the given scope key (ARTCC id, airport id, student position key, or
+    /// the id of a scenario with no student position). Empty when nothing has been favorited for that key.
     /// </summary>
     public IReadOnlyList<string> GetFavoriteVideoMaps(FavoriteMapScope scope, string key) =>
         FavoriteVideoMapStore(scope).TryGetValue(key, out List<string>? maps) ? maps : [];
@@ -2739,21 +2740,28 @@ public sealed partial class UserPreferences
         Save();
     }
 
-    /// <summary>
-    /// True when the METAR station (display id, e.g. "OAK") is favorited under the student position key
-    /// <paramref name="position"/>.
-    /// </summary>
-    public bool IsFavoriteMetarStation(string position, string stationId) =>
-        _data.FavoriteMetarStationsByPosition.TryGetValue(position, out List<string>? stations) && stations.Contains(stationId);
+    private Dictionary<string, List<string>> FavoriteMetarStore(FavoriteMetarScope scope) =>
+        scope switch
+        {
+            FavoriteMetarScope.Position => _data.FavoriteMetarStationsByPosition,
+            FavoriteMetarScope.Scenario => _data.FavoriteMetarStationsByScenario,
+            _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, "Unknown favorite-METAR scope"),
+        };
 
     /// <summary>
-    /// Adds or removes <paramref name="stationId"/> from the METAR stations favorited under the student position key
-    /// <paramref name="position"/>, dropping the key entirely when its last favorite is removed, then persists.
+    /// True when the METAR station (display id, e.g. "OAK") is favorited under the given scope key: a student position key,
+    /// or the id of a scenario with no student position.
     /// </summary>
-    public void SetFavoriteMetarStation(string position, string stationId, bool isFavorite)
+    public bool IsFavoriteMetarStation(FavoriteMetarScope scope, string key, string stationId) =>
+        FavoriteMetarStore(scope).TryGetValue(key, out List<string>? stations) && stations.Contains(stationId);
+
+    /// <summary>
+    /// Adds or removes <paramref name="stationId"/> from the METAR stations favorited under the given scope key, dropping the
+    /// key entirely when its last favorite is removed, then persists.
+    /// </summary>
+    public void SetFavoriteMetarStation(FavoriteMetarScope scope, string key, string stationId, bool isFavorite)
     {
-        Dictionary<string, List<string>> store = _data.FavoriteMetarStationsByPosition;
-        string key = position;
+        Dictionary<string, List<string>> store = FavoriteMetarStore(scope);
         if (isFavorite)
         {
             if (!store.TryGetValue(key, out List<string>? stations))
@@ -2998,6 +3006,8 @@ public sealed partial class UserPreferences
             GroundSettings = GetFieldOr<Dictionary<string, SavedGroundSettings>>(obj, "groundSettings", []),
             FavoriteVideoMapsByArtcc = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteVideoMapsByArtcc", []),
             FavoriteVideoMapsByAirport = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteVideoMapsByAirport", []),
+            FavoriteVideoMapsByScenario = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteVideoMapsByScenario", []),
+            FavoriteMetarStationsByScenario = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteMetarStationsByScenario", []),
             FavoriteVideoMapsByPosition = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteVideoMapsByPosition", []),
             FavoriteMetarStationsByPosition = GetFieldOr<Dictionary<string, List<string>>>(obj, "favoriteMetarStationsByPosition", []),
             WindowGeometries = GetFieldOr<Dictionary<string, SavedWindowGeometry>>(obj, "windowGeometries", []),
@@ -3436,9 +3446,13 @@ public sealed partial class UserPreferences
         public Dictionary<string, List<string>> FavoriteVideoMapsByArtcc { get; set; } = [];
         public Dictionary<string, List<string>> FavoriteVideoMapsByAirport { get; set; } = [];
 
-        // The favourites kept per student position (callsign uppercased). The old by-scenario favourites and the old Radar
-        // view's per-scenario settings (favoriteVideoMapsByScenario, favoriteMetarStationsByScenario, radarSettings) are
-        // dropped deliberately, not migrated: this type no longer names them, so the next save leaves them out.
+        // The favourites of a scenario with no student position, keyed by its file-safe scenario id.
+        public Dictionary<string, List<string>> FavoriteVideoMapsByScenario { get; set; } = [];
+        public Dictionary<string, List<string>> FavoriteMetarStationsByScenario { get; set; } = [];
+
+        // The favourites kept per student position (callsign uppercased). The old Radar view's per-scenario settings
+        // (radarSettings) are dropped deliberately, not migrated: this type no longer names them, so the next save leaves
+        // them out.
         public Dictionary<string, List<string>> FavoriteVideoMapsByPosition { get; set; } = [];
         public Dictionary<string, List<string>> FavoriteMetarStationsByPosition { get; set; } = [];
         public Dictionary<string, double> GroundRotationByAirport { get; set; } = [];
@@ -3970,14 +3984,25 @@ public sealed class SavedMacro
 }
 
 /// <summary>
-/// Scope a favorited video map is saved under: the whole ARTCC, the scenario's primary airport, or the scenario's student
-/// position callsign.
+/// Scope a favorited video map is saved under: the whole ARTCC, the scenario's primary airport, the scenario's student
+/// position callsign, or, for a scenario with none, the scenario itself.
 /// </summary>
 public enum FavoriteMapScope
 {
     Artcc,
     Airport,
     Position,
+    Scenario,
+}
+
+/// <summary>
+/// Scope a favorited METAR station is saved under: the scenario's student position, or, for a scenario with no student
+/// position, the scenario itself.
+/// </summary>
+public enum FavoriteMetarScope
+{
+    Position,
+    Scenario,
 }
 
 /// <summary>

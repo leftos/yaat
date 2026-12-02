@@ -417,19 +417,36 @@ public class ScopeMapSourceTests
     }
 
     [AvaloniaFact]
-    public void ScenarioAndRecordingLoadsWithNoStudentPosition_HaveNoSettingsKey_AndNoPositionFavourites()
+    public void ScenarioAndRecordingLoadsWithNoStudentPosition_ReadTheMapFavouritesUnderTheScenarioId()
     {
         (MainViewModel vm, _) = GatedStartupLoads.Create();
         vm.Preferences.SetArtccId("ZOA");
-        vm.Preferences.SetFavoriteVideoMap(FavoriteMapScope.Position, "scenario-oak", "map-b", true);
+        vm.Preferences.SetFavoriteVideoMap(FavoriteMapScope.Position, "scenario-oak", "map-a", true);
+        vm.Preferences.SetFavoriteVideoMap(FavoriteMapScope.Scenario, "scenario-oak", "map-b", true);
+        vm.Preferences.SetFavoriteVideoMap(FavoriteMapScope.Scenario, "scenario-rec-nopos", "map-a", true);
 
         vm.ApplyScenarioBootstrap(OakBootstrap());
         vm.ScopeMaps.FinishLoadForTesting(vm.ScopeMaps.Generation, NctDto(), null);
 
-        Assert.Null(vm.ScopeMaps.ActiveSettingsKey);
-        Assert.DoesNotContain(vm.ScopeMaps.Maps, m => m.IsFavoritePosition);
+        Assert.Equal(new RadarSettingsKey(false, "scenario-oak"), vm.ScopeMaps.ActiveSettingsKey);
+        Assert.Equal(["map-b"], vm.ScopeMaps.Maps.Where(m => m.IsFavoritePosition).Select(m => m.MapId));
 
         vm.ApplyRecordingResult(new RewindResultDto(true, null, [], [], null, [], "scenario-rec-nopos", "Recorded", "OAK", ArtccId: "ZOA"));
+        vm.ScopeMaps.FinishLoadForTesting(vm.ScopeMaps.Generation, NctDto(), null);
+
+        Assert.Equal(new RadarSettingsKey(false, "scenario-rec-nopos"), vm.ScopeMaps.ActiveSettingsKey);
+        Assert.Equal(["map-a"], vm.ScopeMaps.Maps.Where(m => m.IsFavoritePosition).Select(m => m.MapId));
+    }
+
+    [AvaloniaFact]
+    public void ScenarioWithNoStudentPosition_AndAnUnsafeScenarioId_KeepsNoMapFavourites()
+    {
+        const string liveId = "live:ZOA:OAK_TWR:KOAK";
+        (MainViewModel vm, _) = GatedStartupLoads.Create();
+        vm.Preferences.SetArtccId("ZOA");
+        vm.Preferences.SetFavoriteVideoMap(FavoriteMapScope.Scenario, liveId, "map-b", true);
+
+        vm.ApplyScenarioBootstrap(OakBootstrap() with { ScenarioId = liveId });
         vm.ScopeMaps.FinishLoadForTesting(vm.ScopeMaps.Generation, NctDto(), null);
 
         Assert.Null(vm.ScopeMaps.ActiveSettingsKey);

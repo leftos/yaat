@@ -13,7 +13,7 @@ public class UserPreferencesFavoriteMetarStationsTests
     {
         var prefs = new UserPreferences();
 
-        Assert.False(prefs.IsFavoriteMetarStation("TEST-metar-unknown-ZZZ", "OAK"));
+        Assert.False(prefs.IsFavoriteMetarStation(FavoriteMetarScope.Position, "TEST-metar-unknown-ZZZ", "OAK"));
     }
 
     [Fact]
@@ -21,13 +21,13 @@ public class UserPreferencesFavoriteMetarStationsTests
     {
         const string scenario = "TEST-metar-roundtrip-scenario";
         var prefs = new UserPreferences();
-        prefs.SetFavoriteMetarStation(scenario, "SFO", true);
+        prefs.SetFavoriteMetarStation(FavoriteMetarScope.Position, scenario, "SFO", true);
 
-        Assert.True(prefs.IsFavoriteMetarStation(scenario, "SFO"));
+        Assert.True(prefs.IsFavoriteMetarStation(FavoriteMetarScope.Position, scenario, "SFO"));
 
         var reader = new UserPreferences();
-        Assert.True(reader.IsFavoriteMetarStation(scenario, "SFO"));
-        Assert.False(reader.IsFavoriteMetarStation(scenario, "OAK"));
+        Assert.True(reader.IsFavoriteMetarStation(FavoriteMetarScope.Position, scenario, "SFO"));
+        Assert.False(reader.IsFavoriteMetarStation(FavoriteMetarScope.Position, scenario, "OAK"));
     }
 
     [Fact]
@@ -36,10 +36,10 @@ public class UserPreferencesFavoriteMetarStationsTests
         const string scenarioA = "TEST-metar-indep-A";
         const string scenarioB = "TEST-metar-indep-B";
         var prefs = new UserPreferences();
-        prefs.SetFavoriteMetarStation(scenarioA, "OAK", true);
+        prefs.SetFavoriteMetarStation(FavoriteMetarScope.Position, scenarioA, "OAK", true);
 
-        Assert.True(prefs.IsFavoriteMetarStation(scenarioA, "OAK"));
-        Assert.False(prefs.IsFavoriteMetarStation(scenarioB, "OAK"));
+        Assert.True(prefs.IsFavoriteMetarStation(FavoriteMetarScope.Position, scenarioA, "OAK"));
+        Assert.False(prefs.IsFavoriteMetarStation(FavoriteMetarScope.Position, scenarioB, "OAK"));
     }
 
     [Fact]
@@ -47,13 +47,13 @@ public class UserPreferencesFavoriteMetarStationsTests
     {
         const string scenario = "TEST-metar-cleanup-scenario";
         var prefs = new UserPreferences();
-        prefs.SetFavoriteMetarStation(scenario, "HAF", true);
-        prefs.SetFavoriteMetarStation(scenario, "HAF", false);
+        prefs.SetFavoriteMetarStation(FavoriteMetarScope.Position, scenario, "HAF", true);
+        prefs.SetFavoriteMetarStation(FavoriteMetarScope.Position, scenario, "HAF", false);
 
-        Assert.False(prefs.IsFavoriteMetarStation(scenario, "HAF"));
+        Assert.False(prefs.IsFavoriteMetarStation(FavoriteMetarScope.Position, scenario, "HAF"));
 
         var reader = new UserPreferences();
-        Assert.False(reader.IsFavoriteMetarStation(scenario, "HAF"));
+        Assert.False(reader.IsFavoriteMetarStation(FavoriteMetarScope.Position, scenario, "HAF"));
     }
 
     [Fact]
@@ -61,21 +61,35 @@ public class UserPreferencesFavoriteMetarStationsTests
     {
         const string scenario = "TEST-metar-dupe-scenario";
         var prefs = new UserPreferences();
-        prefs.SetFavoriteMetarStation(scenario, "NUQ", true);
-        prefs.SetFavoriteMetarStation(scenario, "NUQ", true);
-        prefs.SetFavoriteMetarStation(scenario, "NUQ", false);
+        prefs.SetFavoriteMetarStation(FavoriteMetarScope.Position, scenario, "NUQ", true);
+        prefs.SetFavoriteMetarStation(FavoriteMetarScope.Position, scenario, "NUQ", true);
+        prefs.SetFavoriteMetarStation(FavoriteMetarScope.Position, scenario, "NUQ", false);
 
-        Assert.False(prefs.IsFavoriteMetarStation(scenario, "NUQ"));
+        Assert.False(prefs.IsFavoriteMetarStation(FavoriteMetarScope.Position, scenario, "NUQ"));
     }
 
     [Fact]
     public void SetFavoriteMetarStation_UnderACallsign_SavesAndLoads()
     {
         var prefs = new UserPreferences();
-        prefs.SetFavoriteMetarStation("OAK_TWR", "OAK", true);
+        prefs.SetFavoriteMetarStation(FavoriteMetarScope.Position, "OAK_TWR", "OAK", true);
 
-        Assert.True(new UserPreferences().IsFavoriteMetarStation("OAK_TWR", "OAK"));
-        Assert.False(new UserPreferences().IsFavoriteMetarStation("SFO_TWR", "OAK"));
+        Assert.True(new UserPreferences().IsFavoriteMetarStation(FavoriteMetarScope.Position, "OAK_TWR", "OAK"));
+        Assert.False(new UserPreferences().IsFavoriteMetarStation(FavoriteMetarScope.Position, "SFO_TWR", "OAK"));
         Assert.Equal(["OAK"], OldFavoritesFile.Saved("favoriteMetarStationsByPosition", "OAK_TWR"));
+    }
+
+    [Fact]
+    public void SetFavoriteMetarStation_UnderAScenario_SavesAndLoads_ApartFromThePositionScope()
+    {
+        const string key = "TEST-METAR-SCOPE-KEY";
+        var prefs = new UserPreferences();
+        prefs.SetFavoriteMetarStation(FavoriteMetarScope.Scenario, key, "OAK", true);
+
+        Assert.True(prefs.IsFavoriteMetarStation(FavoriteMetarScope.Scenario, key, "OAK"));
+        Assert.False(prefs.IsFavoriteMetarStation(FavoriteMetarScope.Position, key, "OAK"));
+        Assert.True(new UserPreferences().IsFavoriteMetarStation(FavoriteMetarScope.Scenario, key, "OAK"));
+        Assert.Equal(["OAK"], OldFavoritesFile.Saved("favoriteMetarStationsByScenario", key));
+        Assert.Empty(OldFavoritesFile.Saved("favoriteMetarStationsByPosition", key));
     }
 }

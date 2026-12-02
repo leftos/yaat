@@ -533,7 +533,7 @@ public class ScopeProfilePickTests : IDisposable
         main.SetStudentPositionType("APP");
 
         main.SetActivePositionFromServer(Config(Tracon));
-        scope.SetSettingsKey(new RadarSettingsKey("OAK_TWR"));
+        scope.SetSettingsKey(new RadarSettingsKey(true, "OAK_TWR"));
 
         Assert.Equal(ScopeProfileKind.Stars, main.ScopeProfile);
         Assert.Equal(ScopeProfileKind.Stars, scope.ProfileKind);

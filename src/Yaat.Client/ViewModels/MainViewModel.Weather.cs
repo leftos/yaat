@@ -839,7 +839,8 @@ public partial class MainViewModel
             }
 
             bool canFavorite = (stationId is not null) && (favorites is not null);
-            bool isFavorite = (stationId is not null) && (favorites is { } key) && _preferences.IsFavoriteMetarStation(key.Position, stationId);
+            bool isFavorite =
+                (stationId is not null) && (favorites is { } key) && _preferences.IsFavoriteMetarStation(key.MetarScope, key.Value, stationId);
             entries.Add(new MetarEntry(stationId, raw.Trim(), isFavorite, canFavorite));
         }
 
@@ -858,7 +859,7 @@ public partial class MainViewModel
 
     /// <summary>
     /// Re-sorts the METAR list from the last broadcast, picking up the active student position's
-    /// favorites. Called after a favorite toggle and on every scenario transition.
+    /// (else the scenario's) favorites. Called after a favorite toggle and on every scenario transition.
     /// </summary>
     private void RefreshMetarOrdering()
     {
@@ -876,7 +877,7 @@ public partial class MainViewModel
             return;
         }
 
-        _preferences.SetFavoriteMetarStation(favorites.Position, entry.StationId, !entry.IsFavorite);
+        _preferences.SetFavoriteMetarStation(favorites.MetarScope, favorites.Value, entry.StationId, !entry.IsFavorite);
         RefreshMetarOrdering();
     }
 

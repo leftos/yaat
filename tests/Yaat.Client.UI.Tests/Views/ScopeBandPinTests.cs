@@ -65,7 +65,7 @@ public class ScopeBandPinTests : IDisposable
     }
 
     /// <summary>The student position callsign the stored scopes keep their state under.</summary>
-    private static readonly RadarSettingsKey Key = new("OAK_TWR");
+    private static readonly RadarSettingsKey Key = new(true, "OAK_TWR");
 
     private ScopePrefSetStore Store() => new(_root, AppLog.CreateLogger<ScopePrefSetStore>());
 
@@ -437,6 +437,6 @@ public class ScopeBandPinTests : IDisposable
             reopened.Dispose();
         }
 
-        Assert.Null(Store().LoadPositionCurrent(Key.Position, ScopePrefSetStore.PrimarySlot)!.PinOthersLevel);
+        Assert.Null(Store().LoadPositionCurrent(Key.Value, ScopePrefSetStore.PrimarySlot)!.PinOthersLevel);
     }
 }

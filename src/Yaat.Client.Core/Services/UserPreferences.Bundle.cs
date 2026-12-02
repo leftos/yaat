@@ -249,6 +249,8 @@ public sealed partial class UserPreferences
         ["groundSettings"] = "per-scenario view state",
         ["favoriteVideoMapsByArtcc"] = "per-ARTCC view state",
         ["favoriteVideoMapsByAirport"] = "per-airport view state",
+        ["favoriteVideoMapsByScenario"] = "per-scenario view state (scenarios with no student position)",
+        ["favoriteMetarStationsByScenario"] = "per-scenario view state (scenarios with no student position)",
         ["favoriteVideoMapsByPosition"] = "per-position view state",
         ["favoriteMetarStationsByPosition"] = "per-position view state",
         ["groundRotationByAirport"] = "per-airport view state",

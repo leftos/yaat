@@ -145,8 +145,8 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
     public string? ActiveAirportId { get; private set; }
 
     /// <summary>
-    /// The Radar settings key (the student position's callsign) the loaded maps' third favourites are read under; null when
-    /// the load named none.
+    /// The Radar settings key (the student position, else the scenario) the loaded maps' third favourites are read under;
+    /// null when the load named none.
     /// </summary>
     public RadarSettingsKey? ActiveSettingsKey { get; private set; }
 
@@ -185,7 +185,7 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
 
         if (!string.IsNullOrEmpty(artccId))
         {
-            _ = LoadAsync(artccId, bootstrap.PrimaryAirportId, RadarSettingsKey.For(bootstrap.StudentPositionCallsign));
+            _ = LoadAsync(artccId, bootstrap.PrimaryAirportId, RadarSettingsKey.For(bootstrap.StudentPositionCallsign, bootstrap.ScenarioId));
         }
 
         if (bootstrap.PositionDisplayConfig is { NoStarsDisplay: false })
@@ -478,7 +478,7 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
                     map.TdmOnly,
                     IsFavorite(FavoriteMapScope.Artcc, ActiveArtccId, map.Id),
                     IsFavorite(FavoriteMapScope.Airport, ActiveAirportId, map.Id),
-                    (ActiveSettingsKey is { } settingsKey) && IsFavorite(FavoriteMapScope.Position, settingsKey.Position, map.Id)
+                    (ActiveSettingsKey is { } settingsKey) && IsFavorite(settingsKey.MapScope, settingsKey.Value, map.Id)
                 )
             );
         }

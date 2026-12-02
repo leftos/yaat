@@ -904,8 +904,8 @@ public partial class MainViewModel
         // Seed the active-position indicator with the student position (server default) before any AS.
         SetActivePositionFromServer(bootstrap.PositionDisplayConfig);
 
-        // Each Scope saved the outgoing view first thing; now each restores the incoming one by the scenario's student
-        // position callsign, or shows its defaults with none.
+        // Each Scope saved the outgoing view first thing; now each restores the incoming one by the student position's
+        // callsign, else the scenario id when it is file-safe, or shows its defaults with neither.
         RestoreScopesForSettingsKey(ActiveRadarSettingsKey);
 
         // Scenario auto-connect ATC positions appear in the controller list.

@@ -194,6 +194,47 @@ public class ScopePrefSetStoreTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_root, "current-position", "SJC_APP#2.json")));
     }
 
+    [Fact]
+    public void ScenarioCurrent_RoundTrips_EachSlotInItsOwnFile_ApartFromThePositionState()
+    {
+        const string ulid = "01H06NVK7VN8BS7MCDXHKJZ7MQ";
+        ScopePrefSetStore store = NewStore();
+        store.SaveScenarioCurrent(ulid, ScopePrefSetStore.PrimarySlot, Set("SR-DAY", 25));
+        store.SaveScenarioCurrent(ulid, 2, Set(null, 60));
+
+        ScopePrefSet? primary = NewStore().LoadScenarioCurrent(ulid, ScopePrefSetStore.PrimarySlot);
+
+        Assert.Equal("SR-DAY", primary!.Name);
+        Assert.Equal(25.0, primary.RangeNm);
+        Assert.Equal(60.0, NewStore().LoadScenarioCurrent(ulid, 2)!.RangeNm);
+        Assert.True(File.Exists(Path.Combine(_root, "current-scenario", ulid + ".json")));
+        Assert.True(File.Exists(Path.Combine(_root, "current-scenario", ulid + "#2.json")));
+        Assert.Null(NewStore().LoadPositionCurrent(ulid, ScopePrefSetStore.PrimarySlot));
+        Assert.Null(NewStore().LoadScenarioCurrent("OTHER", ScopePrefSetStore.PrimarySlot));
+    }
+
+    [Theory]
+    [InlineData("01H06NVK7VN8BS7MCDXHKJZ7MQ", true)]
+    [InlineData("A123456789012345678901234567890123456789012345678901234567890123", true)]
+    [InlineData("A1234567890123456789012345678901234567890123456789012345678901234", false)]
+    [InlineData("live:ZOA:OAK_TWR:KOAK", false)]
+    [InlineData("CON", false)]
+    [InlineData("", false)]
+    public void IsSafeScenarioId_AcceptsOnlyAFileSafeId(string id, bool safe) => Assert.Equal(safe, ScopePrefSetStore.IsSafeScenarioId(id));
+
+    [Theory]
+    [InlineData("live:ZOA:OAK_TWR:KOAK")]
+    [InlineData("CON")]
+    [InlineData("")]
+    public void ScenarioCurrent_RefusesAnUnsafeScenarioId(string id)
+    {
+        ScopePrefSetStore store = NewStore();
+
+        Assert.Throws<ArgumentException>(() => store.LoadScenarioCurrent(id, ScopePrefSetStore.PrimarySlot));
+        Assert.Throws<ArgumentException>(() => store.SaveScenarioCurrent(id, ScopePrefSetStore.PrimarySlot, Set(null)));
+        Assert.False(Directory.Exists(Path.Combine(_root, "current-scenario")));
+    }
+
     [Theory]
     [InlineData("SJC_APP", "SJC_APP")]
     [InlineData("sjc_app", "SJC_APP")]

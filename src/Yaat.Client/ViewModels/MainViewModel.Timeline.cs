@@ -1087,7 +1087,7 @@ public partial class MainViewModel
         _lastScenarioId = result.ScenarioId;
 
         // Each Scope saved the outgoing view first thing; now each restores the recording's by its student position
-        // callsign, or shows its defaults with none.
+        // callsign, else its scenario id when it is file-safe, or shows its defaults with neither.
         RestoreScopesForSettingsKey(ActiveRadarSettingsKey);
 
         // Extra Ground windows follow their own airport, not the recording's: each re-evaluates whether it

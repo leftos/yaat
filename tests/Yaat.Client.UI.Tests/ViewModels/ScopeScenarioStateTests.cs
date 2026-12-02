@@ -8,10 +8,10 @@ using Yaat.Client.Views.Scope.Prefs;
 namespace Yaat.Client.UI.Tests.ViewModels;
 
 /// <summary>
-/// The Scope keeps its view per student position callsign, and by nothing else: a scenario load restores the callsign's
-/// saved state, else resets to the defaults (no maps on, the default range, the map source's centre) whatever the last
-/// scenario showed; the outgoing view is saved under the callsign it showed. A scenario or recording with no student
-/// position keeps no view at all, and no file is read or written under the old facility or scenario folders.
+/// The Scope keeps its view per student position callsign: a scenario load restores the callsign's saved state, else resets
+/// to the defaults (no maps on, the default range, the map source's centre) whatever the last scenario showed; the outgoing
+/// view is saved under the callsign it showed. A scenario or recording with no student position keeps its own view under
+/// its scenario id when the id is file-safe, and none otherwise; no file is read or written under the old facility folder.
 /// </summary>
 public class ScopeScenarioStateTests
 {
@@ -195,7 +195,7 @@ public class ScopeScenarioStateTests
     }
 
     [AvaloniaFact]
-    public async Task OldFacilityAndScenarioFiles_AreNeverReadOrWritten()
+    public async Task OldFacilityAndScenarioFiles_AreNeverReadOrWritten_ForAScenarioWithAStudentPosition()
     {
         string root = ScopeStoreFixture.NewStoreRoot();
         using IDisposable store = ScopeStoreFixture.UseStore(root);
@@ -230,7 +230,7 @@ public class ScopeScenarioStateTests
     }
 
     [AvaloniaFact]
-    public async Task NoStudentPosition_WritesNothing_AndLoadsTheDefaults()
+    public async Task NoStudentPosition_KeepsItsViewUnderTheScenarioId()
     {
         string root = ScopeStoreFixture.NewStoreRoot();
         using IDisposable store = ScopeStoreFixture.UseStore(root);
@@ -250,10 +250,10 @@ public class ScopeScenarioStateTests
             vm.ClearScenarioState();
             LoadWithNoStudentPosition(vm, "SB");
 
-            Assert.Equal(ScopeViewModel.DefaultRangeNm, vm.PrimaryScope.CapturePrefSet(null).RangeNm);
+            Assert.Equal(45, vm.PrimaryScope.CapturePrefSet(null).RangeNm);
             Assert.Equal([SjcApp + ".json"], Directory.GetFiles(Path.Combine(root, "current-position")).Select(Path.GetFileName));
+            Assert.Equal(["SB.json"], Directory.GetFiles(Path.Combine(root, "current-scenario")).Select(Path.GetFileName));
             Assert.False(Directory.Exists(Path.Combine(root, "current")));
-            Assert.False(Directory.Exists(Path.Combine(root, "current-scenario")));
         }
         finally
         {
@@ -381,7 +381,7 @@ public class ScopeScenarioStateTests
     }
 
     [AvaloniaFact]
-    public async Task RecordingWithNoStudentPosition_LoadsTheDefaults_AndWritesNothing()
+    public async Task RecordingWithNoStudentPosition_KeepsItsViewUnderItsScenarioId()
     {
         string root = ScopeStoreFixture.NewStoreRoot();
         using IDisposable store = ScopeStoreFixture.UseStore(root);
@@ -401,7 +401,12 @@ public class ScopeScenarioStateTests
 
             Assert.Equal(25, PositionState(root, SjcApp)!.RangeNm);
             Assert.Equal([SjcApp + ".json"], Directory.GetFiles(Path.Combine(root, "current-position")).Select(Path.GetFileName));
-            Assert.False(Directory.Exists(Path.Combine(root, "current-scenario")));
+            Assert.Equal(["SR.json"], Directory.GetFiles(Path.Combine(root, "current-scenario")).Select(Path.GetFileName));
+
+            Load(vm, "SA", Nct, SjcApp, "OAK");
+            Assert.Equal(25, vm.PrimaryScope.CapturePrefSet(null).RangeNm);
+            vm.ApplyRecordingResult(new RewindResultDto(true, null, [], [], null, [], "SR", "Recorded", "OAK"));
+            Assert.Equal(80, vm.PrimaryScope.CapturePrefSet(null).RangeNm);
         }
         finally
         {
@@ -518,6 +523,151 @@ public class ScopeScenarioStateTests
             Assert.Equal(SjcApp, vm.ActiveStudentPositionKey);
             Assert.Equal(25, PositionState(root, SjcApp)!.RangeNm);
             Assert.False(Directory.Exists(Path.Combine(root, "current-scenario")));
+        }
+        finally
+        {
+            ScopeStoreFixture.DeleteStoreRoot(root);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task NoStudentPosition_ExtraScope_KeepsItsSlotUnderTheScenarioId()
+    {
+        string root = ScopeStoreFixture.NewStoreRoot();
+        using IDisposable store = ScopeStoreFixture.UseStore(root);
+        try
+        {
+            MainViewModel vm = await ScopeTestFixture.MainAsync();
+            LoadWithNoStudentPosition(vm, "SB");
+            vm.ScopeMaps.ApplyVideoMapsDtoForTesting(MapsDto(), null, null);
+            ScopeViewInstance extra = vm.OpenExtraScopeView();
+            Assert.Equal(2, extra.Ordinal);
+            extra.Vm.RangeNm = 44;
+            vm.CloseExtraScopeView(extra);
+
+            Assert.True(File.Exists(Path.Combine(root, "current-scenario", "SB#2.json")));
+
+            Load(vm, "SA", Nct, SjcApp, "OAK");
+            LoadWithNoStudentPosition(vm, "SB");
+            ScopeViewInstance reopened = vm.OpenExtraScopeView();
+
+            Assert.Equal(44, reopened.Vm.CapturePrefSet(null).RangeNm);
+            vm.CloseExtraScopeView(reopened);
+        }
+        finally
+        {
+            ScopeStoreFixture.DeleteStoreRoot(root);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TwoScenariosWithNoStudentPosition_DoNotShareTheView()
+    {
+        string root = ScopeStoreFixture.NewStoreRoot();
+        using IDisposable store = ScopeStoreFixture.UseStore(root);
+        try
+        {
+            MainViewModel vm = await ScopeTestFixture.MainAsync();
+            LoadWithNoStudentPosition(vm, "SX");
+            vm.ScopeMaps.ApplyVideoMapsDtoForTesting(MapsDto(), null, null);
+            vm.PrimaryScope.RangeNm = 25;
+
+            LoadWithNoStudentPosition(vm, "SY");
+            Assert.Equal(ScopeViewModel.DefaultRangeNm, vm.PrimaryScope.CapturePrefSet(null).RangeNm);
+            vm.ScopeMaps.ApplyVideoMapsDtoForTesting(MapsDto(), null, null);
+            vm.PrimaryScope.RangeNm = 60;
+
+            LoadWithNoStudentPosition(vm, "SX");
+            Assert.Equal(25, vm.PrimaryScope.CapturePrefSet(null).RangeNm);
+
+            LoadWithNoStudentPosition(vm, "SY");
+            Assert.Equal(60, vm.PrimaryScope.CapturePrefSet(null).RangeNm);
+        }
+        finally
+        {
+            ScopeStoreFixture.DeleteStoreRoot(root);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task NoStudentPosition_WithAnUnsafeScenarioId_KeepsNothing()
+    {
+        const string liveId = "live:ZOA:OAK_TWR:KOAK";
+        string root = ScopeStoreFixture.NewStoreRoot();
+        using IDisposable store = ScopeStoreFixture.UseStore(root);
+        try
+        {
+            MainViewModel vm = await ScopeTestFixture.MainAsync();
+            LoadWithNoStudentPosition(vm, liveId);
+            vm.ScopeMaps.ApplyVideoMapsDtoForTesting(MapsDto(), null, null);
+
+            Assert.Null(vm.ActiveRadarSettingsKey);
+            vm.PrimaryScope.RangeNm = 45;
+            vm.PrimaryScope.SaveState();
+            vm.ClearScenarioState();
+            LoadWithNoStudentPosition(vm, liveId);
+
+            Assert.Equal(ScopeViewModel.DefaultRangeNm, vm.PrimaryScope.CapturePrefSet(null).RangeNm);
+            Assert.False(Directory.Exists(Path.Combine(root, "current-scenario")));
+            Assert.False(Directory.Exists(Path.Combine(root, "current-position")));
+        }
+        finally
+        {
+            ScopeStoreFixture.DeleteStoreRoot(root);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ACallsignTheStoreRefuses_WithASafeScenarioId_KeepsTheViewUnderTheScenarioId()
+    {
+        string root = ScopeStoreFixture.NewStoreRoot();
+        using IDisposable store = ScopeStoreFixture.UseStore(root);
+        try
+        {
+            MainViewModel vm = await ScopeTestFixture.MainAsync();
+            Load(vm, "SD", Nct, "BAD/CALL", "OAK");
+            vm.ScopeMaps.ApplyVideoMapsDtoForTesting(MapsDto(), null, null);
+            vm.PrimaryScope.RangeNm = 45;
+            vm.PrimaryScope.SaveState();
+
+            Assert.Null(vm.ActiveStudentPositionKey);
+            Assert.Equal(["SD.json"], Directory.GetFiles(Path.Combine(root, "current-scenario")).Select(Path.GetFileName));
+            Assert.False(Directory.Exists(Path.Combine(root, "current-position")));
+
+            Load(vm, "SA", Nct, SjcApp, "OAK");
+            Load(vm, "SD", Nct, "BAD/CALL", "OAK");
+
+            Assert.Equal(45, vm.PrimaryScope.CapturePrefSet(null).RangeNm);
+        }
+        finally
+        {
+            ScopeStoreFixture.DeleteStoreRoot(root);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AScenarioWithAStudentPosition_NeverReadsOrWritesItsScenarioFile()
+    {
+        string root = ScopeStoreFixture.NewStoreRoot();
+        using IDisposable store = ScopeStoreFixture.UseStore(root);
+        try
+        {
+            MainViewModel vm = await ScopeTestFixture.MainAsync();
+            SavePositionState(vm, root, "PLANT", ScopePrefSetStore.PrimarySlot, 30);
+            string scenarioFile = Path.Combine(root, "current-scenario", "SA.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(scenarioFile)!);
+            File.Move(Path.Combine(root, "current-position", "PLANT.json"), scenarioFile);
+            string before = File.ReadAllText(scenarioFile);
+
+            Load(vm, "SA", Nct, SjcApp, "OAK");
+            Assert.NotEqual(30, vm.PrimaryScope.CapturePrefSet(null).RangeNm);
+            vm.ScopeMaps.ApplyVideoMapsDtoForTesting(MapsDto(), null, null);
+            vm.PrimaryScope.RangeNm = 45;
+            vm.PrimaryScope.SaveState();
+
+            Assert.Equal(before, File.ReadAllText(scenarioFile));
+            Assert.Equal(["SA.json"], Directory.GetFiles(Path.Combine(root, "current-scenario")).Select(Path.GetFileName));
+            Assert.Equal(45, PositionState(root, SjcApp)!.RangeNm);
         }
         finally
         {

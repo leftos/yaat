@@ -610,11 +610,15 @@ public class UserPreferencesRadarMigrationTests
                 file["radarViewWindowGeometry"] = Geometry(9, 9, 999, 999);
                 file["isRadarViewPoppedOut"] = true;
                 file["extraRadarViews"] = Extras((2, "KOAK"));
+                file["favoriteVideoMapsByScenario"] = new JsonObject { ["S1"] = new JsonArray { "map-1" } };
+                file["favoriteMetarStationsByScenario"] = new JsonObject { ["S1"] = new JsonArray { "OAK" } };
             }
         );
 
         JsonObject saved = SaveAndReadBack(new UserPreferences());
 
+        Assert.Equal("map-1", saved["favoriteVideoMapsByScenario"]!["S1"]![0]!.GetValue<string>());
+        Assert.Equal("OAK", saved["favoriteMetarStationsByScenario"]!["S1"]![0]!.GetValue<string>());
         string[] removed =
         [
             "radarSettings",

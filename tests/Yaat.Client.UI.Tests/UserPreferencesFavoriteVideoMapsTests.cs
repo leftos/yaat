@@ -41,6 +41,19 @@ public class UserPreferencesFavoriteVideoMapsTests
         Assert.True(prefs.IsFavoriteVideoMap(FavoriteMapScope.Artcc, key, "map-shared"));
         Assert.False(prefs.IsFavoriteVideoMap(FavoriteMapScope.Airport, key, "map-shared"));
         Assert.False(prefs.IsFavoriteVideoMap(FavoriteMapScope.Position, key, "map-shared"));
+        Assert.False(prefs.IsFavoriteVideoMap(FavoriteMapScope.Scenario, key, "map-shared"));
+    }
+
+    [Fact]
+    public void SetFavoriteVideoMap_UnderAScenario_PersistsAcrossInstances()
+    {
+        const string scenario = "TEST-fav-scenario-S1";
+        var prefs = new UserPreferences();
+        prefs.SetFavoriteVideoMap(FavoriteMapScope.Scenario, scenario, "map-alpha", true);
+
+        var reader = new UserPreferences();
+        Assert.Equal(["map-alpha"], reader.GetFavoriteVideoMaps(FavoriteMapScope.Scenario, scenario));
+        Assert.False(reader.IsFavoriteVideoMap(FavoriteMapScope.Position, scenario, "map-alpha"));
     }
 
     [Fact]

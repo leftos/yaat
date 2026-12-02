@@ -26,8 +26,8 @@ public sealed partial class ScopeViewModel
     private ScopePrefSet? _pendingPrefSet;
 
     /// <summary>
-    /// The Radar settings key the scope shows (its student position callsign), whose state it saves and restores, or null
-    /// when it has none: then nothing is saved or restored.
+    /// The Radar settings key the scope shows (the student position's callsign, else the scenario id when it is file-safe),
+    /// whose state it saves and restores, or null when it has none: then nothing is saved or restored.
     /// </summary>
     private RadarSettingsKey? _stateKey;
 
@@ -174,7 +174,7 @@ public sealed partial class ScopeViewModel
     /// <summary>
     /// The scope's pref sets belong to the viewer's facility, so a new viewer brings a new list, and the active set stays
     /// active only when the new facility holds a set of that name. The scope's saved state does not follow the viewer: it
-    /// belongs to the student position's callsign (<see cref="SetSettingsKey"/>).
+    /// belongs to the student position's callsign, else the scenario id when it is file-safe (<see cref="SetSettingsKey"/>).
     /// </summary>
     partial void OnViewerChanged(ScopeViewer value)
     {
@@ -208,15 +208,16 @@ public sealed partial class ScopeViewModel
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Could not save the scope's state for position {Position}", key.Position);
+            Log.LogWarning(ex, "Could not save the scope's state for {Kind} {Key}", key.IsPosition ? "position" : "scenario", key.Value);
         }
     }
 
     /// <summary>
-    /// Makes <paramref name="key"/> the Radar settings key the scope shows (the student position's callsign) and restores
-    /// that key's saved state. A null key, or a key with no saved state, resets the scope's maps, range and centre to their
-    /// defaults, so nothing of the scenario shown before carries over; a map load in flight holds the restored state for its
-    /// seed. The caller saves the outgoing state (<see cref="SaveState"/>) before the load changes the key.
+    /// Makes <paramref name="key"/> the Radar settings key the scope shows (the student position's callsign, else the
+    /// scenario id when it is file-safe) and restores that key's saved state. A null key, or a key with no saved state, resets
+    /// the scope's maps, range and centre to their defaults, so nothing of the scenario shown before carries over; a map load
+    /// in flight holds the restored state for its seed. The caller saves the outgoing state (<see cref="SaveState"/>) before
+    /// the load changes the key.
     /// </summary>
     /// <param name="key">The loaded scenario's Radar settings key, or null.</param>
     internal void SetSettingsKey(RadarSettingsKey? key)
