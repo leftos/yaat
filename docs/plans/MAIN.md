@@ -5,14 +5,13 @@
 ## Do first
 
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
-- [ ] YAAT-3399 Make ScenarioEditorViewModelTests.Open_LeaveSaveHeldBehindAnImport_AsksBeforeOverwriting(Save) load-proof (teardown races a pool write) · release vNext — Urgent · Test infrastructure and CI
 
 ## PUSHP command (feat/pushp-command)
 
 - [ ] YAAT-3350 PUSHP Command - Push onto taxiway past taxiway/intersection/spot facing direction · release vNext
-  - [/] YAAT-3365 PUSHP part 2: resolve X and place the stop past it (SFO C11, PUSHP A G N) · release vNext
-  - [ ] YAAT-3366 PUSHP part 3: phase acceptance, classifiers, recordings and docs · release vNext
   - [ ] YAAT-3374 Merge feat/pushp-command to main (#1425) · release vNext
+- [ ] YAAT-3404 PUSHP: take the last leg's line from more than a stub stop edge
+- [ ] YAAT-3410 PUSHP: hold a scripted PUSHP behind a running tow, and test a second PUSHP that plans and PUSHP while taxiing
 
 ## YAATEdit in YAAT
 
@@ -46,12 +45,10 @@
   - [ ] YAAT-3082 Aircraft tab: undoing a multi-aircraft Remove does not reselect the restored aircraft
   - [ ] YAAT-3083 Route composer: decide whether an FRD may anchor on a TACAN-only station
   - [ ] YAAT-3224 Scenario Editor: a click away from an open airport drop-down leaves focus on the airport box
-  - [/] YAAT-3240 Scenario Editor ARTCC re-read follow-ups: double resync, stacked guard prompts, repeat asks · release vNext
   - [ ] YAAT-3242 Airport Editor: show the fillet report's warnings to the author
   - [ ] YAAT-3243 Pin that forced-only fillet cuts stay out of cross-junction scaling
   - [ ] YAAT-3244 Taxi probe panel: show a searching state and a search failure
   - [ ] YAAT-3245 Move HttpFileCache and PrecomputeStore onto StoreFiles' atomic write
-  - [/] YAAT-3247 Scenario Editor: re-judge the close question after a reload, reload a stale clean open, record the exported text · release vNext
   - [ ] YAAT-3235 Check terminal-only RNAV waypoints in the non-RNAV join filter
   - [ ] YAAT-3234 Show Saving… while a Scenario Editor save waits out another copy's save
   - [ ] YAAT-3330 Scenario Editor merge window: notice and wording polish from the YAAT-3306 review
@@ -76,6 +73,7 @@
 - [ ] YAAT-3360 Split ScenarioEditorViewModel.GiveBackBrowserHooks under the complexity limit
 - [ ] YAAT-3387 Scenario Editor question-flow scopes: per-site red evidence and the scope check for every test browser
 - [ ] YAAT-3400 Scenario Editor: keep the unexported answer when a switch consent is re-guarded, and keep Cancel in ConfirmLeaveAsync
+- [ ] YAAT-3402 Scenario Editor: Save and export all after a changed copy skips the asked copy in another ARTCC
 
 ## YAAT Scope (feat/yaat-scope)
 
@@ -1114,10 +1112,9 @@
 
 ## Approaches and holds
 
-### 1 Defects (12/50 done)
+### 1 Defects (13/50 done)
 - [ ] YAAT-3214 DCT to a missed-approach fix keeps the rest of the missed approach and its hold · release vNext
 - [ ] YAAT-3213 Fly altitude and crossing restrictions the aviation way after a DCT on a cleared approach · release vNext
-- [/] YAAT-3212 DCT to a fix on another transition, a trimmed JAPP fix, from a vectored intercept, or a multi-fix DCT keeps the approach clearance · release vNext
 - [ ] YAAT-48 Check the SFO I28L MAP/DA (65 ft) against CIFP
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
 - [ ] YAAT-134 Procedure-turn leftovers: HOLDP magnetic course, LOC declination, navaid key
@@ -1192,6 +1189,10 @@
 - [ ] YAAT-3147 Keep VerticalSpeed current while ApproachNavigationPhase and LandingPhase move the altitude
 - [ ] YAAT-3163 Clear an approach clearance's capture fields when the clearance is flown again by its published legs
 - [ ] YAAT-3164 Split InterceptCoursePhase.Capture under the complexity limit
+- [ ] YAAT-3405 Decide whether a constrained DCTF on a cleared approach keeps the approach clearance
+- [ ] YAAT-3406 Fly no hold-in-lieu on a DCT to an RNAV IF/IAF from inside its TAA NoPT sector
+- [ ] YAAT-3407 Decide the speed after a DCT rebuilds the approach from a vectored intercept that had slowed to 1.3 x FAS
+- [ ] YAAT-3411 Release the held altitude on a DCT that skips step-downs on one course, and after a multi-fix DCT from the current fix
 
 ## Traffic pattern and airborne FOLLOW
 
@@ -1585,11 +1586,9 @@
 - [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
 - [ ] YAAT-3203 A short callsign after a STARS scratchpad entry is read as scratchpad text
 
-### 2 Refinements and rulings (10/31 done)
+### 2 Refinements and rulings (13/31 done)
 - [ ] YAAT-99 Add the ATPA in-trail line to EuroScope tags; required view-model ctor params
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
-- [ ] YAAT-3228 Read TRACON and center sector polygons from ARTCC sidecars and show the slices over a point in the MVA hover popup · release vNext
-  - [/] YAAT-3231 Sector slices part 2: list the slices in the Ctrl+hover label and highlight the hovered aircraft's slice · release vNext
 - [ ] YAAT-105 Show the sim's Zulu clock on the Radar and Ground views, CRC-style
 - [ ] YAAT-340 Quick commands as an Import / Export hub item type
 - [ ] YAAT-3232 Sector slices: show each slice's live owner after consolidation in the hover label
@@ -1601,15 +1600,13 @@
 - [ ] YAAT-1368 Offer Resume published speed (RPS) in the speed context menus beside RNS
 - [ ] YAAT-1919 Let the nav-route speed-latency walk read queued AT-fix speed blocks (SPD until E, AT N SPD)
 - [ ] YAAT-2929 Draw the STARS CA-inhibit triangle aliased under realistic scope text
-- [ ] YAAT-3251 Radar hot keys: a per-profile key table with modifiers, and End seeds MIN on STARS · release vNext
-- [ ] YAAT-3252 Radar hot keys: ERAM F1-F9 function-key starters and their Shift variants · release vNext
 - [ ] YAAT-3253 Radar hot keys: STARS Δ on Shift+backtick (backtick when free), and the Ctrl+Shift+T double use · release vNext
 - [ ] YAAT-3254 Radar hot keys: hold keys (STARS F1 beacon readout, ERAM F10 type readout) · release vNext
 - [ ] YAAT-3255 Radar hot keys: STARS Ctrl+F1-F11 DCB shortcuts and Ins · release vNext
 - [ ] YAAT-3256 Radar hot keys: STARS F2, F6, F9 and F13 · release vNext
 - [ ] YAAT-3257 Radar hot keys: ERAM Ctrl+Del, Ctrl+Shift+B/O/D, PgUp/PgDn and preview cursor keys · release vNext
 
-### 3 Hygiene and tests (0/18 done)
+### 3 Hygiene and tests (0/19 done)
 - [ ] YAAT-98 Observe and log a throwing onSubmit in MenuPopups' text-entry popup
 - [ ] YAAT-104 Share one runway-ends helper between RunwayFlyout and Core
 - [ ] YAAT-211 Split RadarCanvas.OnPointerPressed into one helper per ladder rung
@@ -1628,6 +1625,7 @@
 - [ ] YAAT-2258 Split FavoritesBarView.ShowEditFlyout and ShowEditBlankFlyout under the 100-line limit
 - [ ] YAAT-2261 Split three UserPreferences methods over the complexity limit (RecoverFields, SetPoppedOut, FromSaved)
 - [ ] YAAT-2707 Export the clamped Scope text sizes in a settings bundle, not the raw stored values
+- [ ] YAAT-3401 Test the Radar View's RoomActiveRunways binding that feeds the Ctrl+hover sector slices
 
 ### No milestone
 - [ ] YAAT-1907 Nav-route overlay: draw a pending hold-in-lieu of a procedure turn dashed
@@ -1657,6 +1655,7 @@
 - [ ] YAAT-3371 Scenario browser: Refresh stays disabled after a resync faults past its download
 - [ ] YAAT-3372 Airport Editor: an explicit null key cannot be cleared by typing null
 - [ ] YAAT-3386 Sector slice loader: warn per entry on a wrongly-typed index value and on a shape file with no features
+- [ ] YAAT-3409 ERAM QD and WR readouts, then bind Shift+F2 and Shift+F7
 
 ## Client-driver MCP and automation pipe
 
@@ -1726,7 +1725,7 @@
 
 ## Test infrastructure and CI
 
-### 1 Defects (37/52 done)
+### 1 Defects (38/52 done)
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
 - [ ] YAAT-1277 Find the test-host crash (signal 11) in Yaat.Sim.Tests on the Mac builder
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
@@ -1827,6 +1826,7 @@
 - [ ] YAAT-3293 Regenerate collection-weights.json so the Issue1356/Issue1357 replay classes carry weights after YAAT-3291
 - [ ] YAAT-3393 Size the 30 s hang guards in ScenarioEditorWindowTests in minutes through HangGuard
 - [ ] YAAT-3394 Make Refresh_ThatAddsAFacility_KeepsTheChosenFacility add a facility the seed lacks, on the Refresh only
+- [ ] YAAT-3403 Route the mutation class proofs, hang hunt, TRX run and GuideCapture scenes through the gate, or declare them local
 
 ## Docs, agent tooling and repo hygiene
 
@@ -1949,6 +1949,7 @@
 - [ ] YAAT-3125 Split TryClearedVisualApproach and TryDeferLeadingWait under the size and complexity limits
 - [ ] YAAT-3225 Suspend-rig recipe: route the test build to the Windows builder, keep --local only on the rig run
 - [ ] YAAT-3226 Replace line-number citations in docs/approach-and-pattern-geometry.md with symbols
+- [ ] YAAT-3408 Replace the line-number references in docs/approach-and-pattern-geometry.md with symbol anchors
 
 ## Backlog
 
@@ -2048,7 +2049,7 @@
 - [phraseology-implementation.md](phraseology-implementation.md) — YAAT-1759
 - [pilot-phraseology-variants/pilot-calls.md](pilot-phraseology-variants/pilot-calls.md) — YAAT-1094
 - [pilot-phraseology-variants/readbacks.md](pilot-phraseology-variants/readbacks.md) — YAAT-1091, YAAT-1092, YAAT-1093, YAAT-1149
-- [radar-hotkeys.md](radar-hotkeys.md) — YAAT-3251, YAAT-3252, YAAT-3253, YAAT-3254, YAAT-3255, YAAT-3256, YAAT-3257
+- [radar-hotkeys.md](radar-hotkeys.md) — YAAT-3253, YAAT-3254, YAAT-3255, YAAT-3256, YAAT-3257
 - [say-again.md](say-again.md) — Say again
 - [sfo-ground-technique-tests.md](sfo-ground-technique-tests.md) — YAAT-2228
 - [sfo-local-technique-tests.md](sfo-local-technique-tests.md) — YAAT-1306, YAAT-3022, YAAT-3023, YAAT-3024, YAAT-3025, YAAT-3026, YAAT-3027, YAAT-3028, YAAT-3029, YAAT-3030, YAAT-3031, YAAT-3032, YAAT-3033, YAAT-3034, YAAT-3035, YAAT-3036, YAAT-3037, YAAT-3038, YAAT-3039, YAAT-3040, YAAT-3041, YAAT-3042, YAAT-3043, YAAT-3044, YAAT-3045, YAAT-3046, YAAT-3047, YAAT-3048, YAAT-3049, YAAT-3050, YAAT-3051, YAAT-3052, YAAT-3053, YAAT-3054, YAAT-3055, YAAT-3056, YAAT-3057, YAAT-3058, YAAT-3059,
