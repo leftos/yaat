@@ -477,7 +477,7 @@ if ($Full) {
     Write-Host 'Scope: default (Nightly + PathfinderGrid + Desktop excluded; pass -Full to include)' -ForegroundColor Yellow
 }
 
-# A test project added to yaat.slnx but not to yaat.tests.slnf would silently never run: the
+# A test project added to yaat.slnx but not to tools/yaat.tests.slnf would silently never run: the
 # filtered build and test never see it. Read both files and refuse to run instead.
 function Assert-TestSolutionComplete {
     param([string]$YaatRoot, [string]$FilterName)
@@ -494,8 +494,8 @@ function Assert-TestSolutionComplete {
     if ($missing.Count -eq 0) {
         return
     }
-    $message = "yaat.tests.slnf is missing test project(s) listed in yaat.slnx: $($missing -join ', '). " +
-        'Add them to yaat.tests.slnf (and any tools/ project they reference).'
+    $message = "tools/yaat.tests.slnf is missing test project(s) listed in yaat.slnx: $($missing -join ', '). " +
+        'Add them to tools/yaat.tests.slnf (and any tools/ project they reference).'
     Write-Host $message -ForegroundColor Red
     exit 1
 }
@@ -505,12 +505,13 @@ function Assert-TestSolutionComplete {
 # next invocation ("more than one project or solution file") — see /yaat.sln and
 # /yaat-server.sln in .gitignore.
 #
-# A test run builds and tests only yaat.tests.slnf: every project a test needs, without the WASM
+# A test run builds and tests only tools/yaat.tests.slnf (kept out of the repo root so a bare dotnet
+# format, as the commit hook runs it, finds one solution): every project a test needs, without the WASM
 # front-ends (the slowest part of the solution by far) or the tools that have no tests. CI still
 # builds the whole yaat.slnx, so a break confined to those projects is still caught there.
 # -BuildOnly keeps the whole solution, because its purpose is the Release binaries the other
 # commands run, the WASM front-ends included.
-$yaatTestSolution = 'yaat.tests.slnf'
+$yaatTestSolution = 'tools/yaat.tests.slnf'
 $yaatBuildSolution = if ($BuildOnly) { 'yaat.slnx' } else { $yaatTestSolution }
 Write-Host "Yaat build: $yaatBuildSolution; yaat tests: $yaatTestSolution" -ForegroundColor Yellow
 # -BuildOnly builds the whole solution, so its run has nothing to compare; every other run builds

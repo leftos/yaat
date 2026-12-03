@@ -1,6 +1,6 @@
 {
   "solution": {
-    "path": "yaat.slnx",
+    "path": "..\\yaat.slnx",
     "projects": [
       "src\\Yaat.Client\\Yaat.Client.csproj",
       "src\\Yaat.Client.Core\\Yaat.Client.Core.csproj",
