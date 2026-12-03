@@ -54,6 +54,10 @@ public class RoutePointResolverTests
 
     private static bool HasNoDmeNavaidWithinAnchorRange(LatLon point) => AnchoringNavaid(point) is null;
 
+    // A coordinate is written as a lat/lon token only where no DME navaid anchors it and no fix snaps to it.
+    private static bool HasNoDmeNavaidAndNoFixInSnapRange(LatLon point) =>
+        HasNoDmeNavaidWithinAnchorRange(point) && (!NavDb.FixesWithin(point, RoutePointResolver.FixSnapNm).Any());
+
     private static void AssertNoDmeNavaidWithinAnchorRange(LatLon point) => Assert.Null(AnchoringNavaid(point));
 
     private static void AssertTokenReadsBack(LatLon click, RoutePointResult result)
@@ -140,7 +144,7 @@ public class RoutePointResolverTests
             for (double lon = -124.0; (lon <= -112.0) && (click is null); lon += 0.25)
             {
                 var candidate = new LatLon(lat, lon);
-                if (HasNoDmeNavaidWithinAnchorRange(candidate))
+                if (HasNoDmeNavaidAndNoFixInSnapRange(candidate))
                 {
                     click = candidate;
                 }
@@ -178,6 +182,41 @@ public class RoutePointResolverTests
 
         Assert.Null(result.Failure);
         Assert.Equal("OAK090010", result.Text);
+    }
+
+    // A click within a tenth of a mile of a fix is written as that fix, and only this snap names it: SUNOL is a waypoint,
+    // not a navaid, so a click 0.3 NM from it anchors on the nearest navaid instead (SJC, SJC010015).
+    [Fact]
+    public void LatLonOnAFix_WritesTheFix()
+    {
+        RoutePointResult result = RoutePointResolver.Anchor(FixPosition("SUNOL"), NavDb);
+
+        Assert.Null(result.Failure);
+        Assert.Equal("SUNOL", result.Text);
+        Assert.Equal(FixPosition("SUNOL"), result.Position);
+    }
+
+    [Fact]
+    public void LatLonAFewHundredthsOfANmFromAFix_WritesTheFix()
+    {
+        LatLon click = GeoMath.ProjectPoint(FixPosition("SUNOL"), new TrueHeading(90), 0.05);
+
+        RoutePointResult result = RoutePointResolver.Anchor(click, NavDb);
+
+        Assert.Null(result.Failure);
+        Assert.Equal("SUNOL", result.Text);
+    }
+
+    // Past the snap the anchor is the one a coordinate always got: the nearest NAVAID that gives both a radial and a DME.
+    [Fact]
+    public void LatLonThreeTenthsOfANmFromAFix_AnchorsAsACoordinate()
+    {
+        LatLon click = GeoMath.ProjectPoint(FixPosition("SUNOL"), new TrueHeading(90), 0.3);
+
+        RoutePointResult result = RoutePointResolver.Anchor(click, NavDb);
+
+        Assert.Null(result.Failure);
+        Assert.Equal("SJC010015", result.Text);
     }
 
     [Fact]

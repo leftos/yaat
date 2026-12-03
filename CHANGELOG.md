@@ -5,6 +5,9 @@
 ### Fixed
 
 - The Airport Editor's property panel shows every runway property, so a missing one can be added, and an empty box clears an optional one.
+- Preferred routes and filed cruise altitudes pick TEC class letters by the aircraft's cruise speed, so a slow turboprop like a C208 files the Q altitude.
+- Navdata routes never begin or end a procedure at a VFR waypoint, whatever the equipment suffix.
+- A route composer click within 0.1 NM of a fix writes that fix, even where the map does not draw it.
 
 ## v0.21.0-beta [2026/12/02]
 

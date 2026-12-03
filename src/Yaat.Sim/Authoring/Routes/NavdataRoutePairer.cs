@@ -388,8 +388,8 @@ internal static class NavdataRoutePairer
     private static Candidate? BestPair(PairingContext ctx, ProcedureOption sid, ProcedureOption star)
     {
         bool nonRnav = !IsRnavCapable(ctx.Query.EquipmentSuffix);
-        IReadOnlyList<string?> exits = nonRnav ? KnownJoinFixes(ctx.NavDb, sid.JoinFixes) : sid.JoinFixes;
-        IReadOnlyList<string?> entries = nonRnav ? KnownJoinFixes(ctx.NavDb, star.JoinFixes) : star.JoinFixes;
+        IReadOnlyList<string?> exits = AdmittedJoinFixes(ctx.NavDb, sid.JoinFixes, ctx.Query.EquipmentSuffix);
+        IReadOnlyList<string?> entries = AdmittedJoinFixes(ctx.NavDb, star.JoinFixes, ctx.Query.EquipmentSuffix);
         Candidate? best = null;
         foreach (string? exit in exits)
         {
@@ -555,30 +555,38 @@ internal static class NavdataRoutePairer
         };
 
     /// <summary>
-    /// The join fixes a non-RNAV aircraft can name: null (the radar-vector no-exit form) and every fix that is not an
-    /// RNAV-only waypoint (CIFP ARINC 424 type W), which is defined by latitude and longitude alone and so cannot be
-    /// located by a VOR/DME aircraft (7110.65 P/CG "WAYPOINT"; AIM 5-1-6c.1: "Fixes selected to define the route must be
-    /// those over which the position of the aircraft can be accurately determined."). A named intersection (type C or R)
-    /// stays.
+    /// Whether a SID's exit or a STAR's entry may be named to <paramref name="equipmentSuffix"/>: never a VFR waypoint (CIFP
+    /// ARINC 424 type V; AIM 1-1-17, VFR Waypoints, item 3: "VFR waypoints may not be used on IFR flight plans"), and an
+    /// RNAV-only waypoint (type
+    /// W) only to an aircraft that can locate it — one defined by latitude and longitude alone cannot be found by a VOR/DME
+    /// aircraft (7110.65 P/CG "WAYPOINT"; AIM 5-1-6c.1: "Fixes selected to define the route must be those over which the
+    /// position of the aircraft can be accurately determined."). A named intersection (type C or R) stays for every suffix.
     /// </summary>
-    private static List<string?> KnownJoinFixes(NavigationDatabase navDb, IReadOnlyList<string?> fixes)
+    internal static bool IsJoinFixAdmitted(NavigationDatabase navDb, string fix, string? equipmentSuffix) =>
+        (!navDb.IsVfrWaypoint(fix)) && (IsRnavCapable(equipmentSuffix) || (!navDb.IsRnavOnlyWaypoint(fix)));
+
+    /// <summary>
+    /// The fixes of <paramref name="fixes"/> an aircraft with <paramref name="equipmentSuffix"/> can join through, null (the
+    /// radar-vector no-exit form) kept, each dropped fix logged.
+    /// </summary>
+    private static List<string?> AdmittedJoinFixes(NavigationDatabase navDb, IReadOnlyList<string?> fixes, string? equipmentSuffix)
     {
-        List<string?> known = [];
+        List<string?> admitted = [];
         foreach (string? fix in fixes)
         {
-            if ((fix is null) || !navDb.IsRnavOnlyWaypoint(fix))
+            if ((fix is null) || IsJoinFixAdmitted(navDb, fix, equipmentSuffix))
             {
-                known.Add(fix);
+                admitted.Add(fix);
                 continue;
             }
 
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("Navdata join fix {Fix} dropped: an RNAV-only waypoint", fix);
+                Log.LogDebug("Navdata join fix {Fix} dropped: {Reason}", fix, navDb.IsVfrWaypoint(fix) ? "a VFR waypoint" : "an RNAV-only waypoint");
             }
         }
 
-        return known;
+        return admitted;
     }
 
     private static bool IsBetter(double length, string text, Candidate? best) =>

@@ -25,8 +25,9 @@ public sealed record RoutePointResult(LatLon? Position, string? Text, string? Fa
 /// <summary>
 /// Turns route points into positions and the nav-path text the scenario loader and <see cref="RouteExpander"/> read. A fix
 /// is written as its ident and an FRD as ident, 3-digit magnetic radial and 3-digit NM distance (<c>SFO090010</c>). A raw
-/// coordinate is written as an FRD from the nearest NAVAID that gives both a radial and a DME within that NAVAID's standard
-/// service volume (25 NM for a terminal class, 40 NM for a low or high one), else as a lat/lon token (<c>3904N/10916W</c>).
+/// coordinate within <see cref="FixSnapNm"/> of a fix is written as that fix; any other is written as an FRD from the
+/// nearest NAVAID that gives both a radial and a DME within that NAVAID's standard service volume (25 NM for a terminal
+/// class, 40 NM for a low or high one), else as a lat/lon token (<c>3904N/10916W</c>).
 /// The ranges are the lowest rows of the service-volume table (AIM 1-1-8 TBL 1-1-1; 7110.65 4-1-1 TBL 4-1-1), since the
 /// composer does not know the route's altitude.
 /// Nothing here throws for an unknown fix or missing navdata; callers pass <see cref="NavigationDatabase.InstanceOrNull"/>.
@@ -54,6 +55,9 @@ public static class RoutePointResolver
 
     /// <summary>How far apart two positions of one ident may be and still count as the same instance, in NM.</summary>
     public const double SameInstanceNm = 0.1;
+
+    /// <summary>How far a click may sit from a fix and still be written as that fix, in NM.</summary>
+    public const double FixSnapNm = 0.1;
 
     private const double WholeMinuteTolerance = 1e-9;
 
@@ -116,11 +120,11 @@ public static class RoutePointResolver
     }
 
     /// <summary>
-    /// Writes a raw coordinate as an FRD (or a bare fix when it sits on one) from the nearest navaid that gives both a
-    /// magnetic radial and a DME (<see cref="NavigationDatabase.IsDmeRadialNavaid"/>: a VOR/DME, VORTAC or TACAN) within
-    /// that navaid's standard service volume (<see cref="AnchorRangeNm"/>: 25 NM for a terminal class, 40 NM for a low or
-    /// high one), else as a lat/lon token the scenario loader reads (<c>3904N/10916W</c>), with the position that text
-    /// resolves to so a preview can show where the point moved.
+    /// Writes a raw coordinate as the fix within <see cref="FixSnapNm"/> of it, else as an FRD from the nearest navaid that
+    /// gives both a magnetic radial and a DME (<see cref="NavigationDatabase.IsDmeRadialNavaid"/>: a VOR/DME, VORTAC or
+    /// TACAN) within that navaid's standard service volume (<see cref="AnchorRangeNm"/>: 25 NM for a terminal class, 40 NM
+    /// for a low or high one), else as a lat/lon token the scenario loader reads (<c>3904N/10916W</c>), with the position
+    /// that text resolves to so a preview can show where the point moved.
     /// </summary>
     /// <param name="click">Where the author placed the point.</param>
     /// <param name="navDb">The navigation database; null when it is not loaded.</param>
@@ -130,6 +134,11 @@ public static class RoutePointResolver
         if (navDb is null)
         {
             return RoutePointResult.Fail(NavdataNotLoaded);
+        }
+
+        if (SnappedFix(click, navDb) is { } fix)
+        {
+            return new RoutePointResult(fix.Position, fix.Name, null, null);
         }
 
         NearbyFix? anchor = navDb
@@ -310,6 +319,17 @@ public static class RoutePointResolver
     }
 
     private static bool IsAnchorable(string name) => !FrdResolver.IsFrdIdentifier(name);
+
+    /// <summary>
+    /// The fix a click sits on: the nearest anchorable fix within <see cref="FixSnapNm"/> whose ident reads back to the same
+    /// instance, or null when no fix is that close or the sim reads its ident as another instance of the name.
+    /// </summary>
+    private static NearbyFix? SnappedFix(LatLon click, NavigationDatabase navDb) =>
+        navDb.FixesWithin(click, FixSnapNm).FirstOrDefault(f => IsAnchorable(f.Name) && IsSameInstance(navDb, f));
+
+    /// <summary>Whether the ident of <paramref name="fix"/> resolves back to a position within <see cref="SameInstanceNm"/> of it.</summary>
+    private static bool IsSameInstance(NavigationDatabase navDb, NearbyFix fix) =>
+        (navDb.GetFixPosition(fix.Name) is { } read) && (GeoMath.DistanceNm(new LatLon(read.Lat, read.Lon), fix.Position) <= SameInstanceNm);
 
     private static RoutePointResult ResolveFix(string? ident, FixResolutionContext ctx, NavigationDatabase navDb)
     {

@@ -484,6 +484,38 @@ public class NavdataRouteSourceTests
 
     // Row 16
     [Fact]
+    public void NavigationDatabase_IsVfrWaypoint_ReadsTheCifpType()
+    {
+        // VPAAQ's enroute waypoint type field is V (a VFR waypoint); ALTAM's is C (a named intersection) and KA03W's is blank.
+        Assert.True(Db.IsVfrWaypoint("VPAAQ"));
+        Assert.False(Db.IsVfrWaypoint("ALTAM"));
+        Assert.False(Db.IsVfrWaypoint("KA03W"));
+    }
+
+    // Row 16
+    [Fact]
+    public void JoinFix_AdmitsAnRnavOnlyWaypointOnlyToAnRnavCapableAircraft()
+    {
+        // SYRAH is ARINC 424 type W: an aircraft whose suffix 7110.65 TBL 2-3-10 marks as without RNAV cannot locate it.
+        Assert.True(NavdataRoutePairer.IsJoinFixAdmitted(Db, "SYRAH", null));
+        Assert.True(NavdataRoutePairer.IsJoinFixAdmitted(Db, "SYRAH", "/L"));
+        Assert.False(NavdataRoutePairer.IsJoinFixAdmitted(Db, "SYRAH", "/A"));
+    }
+
+    // Row 16
+    [Theory]
+    [InlineData(null)]
+    [InlineData("/A")]
+    [InlineData("/L")]
+    public void JoinFix_NeverAdmitsAVfrWaypoint(string? equipmentSuffix)
+    {
+        // AIM 1-1-17: VFR waypoints may not be used on IFR flight plans, whatever the aircraft can locate.
+        Assert.False(NavdataRoutePairer.IsJoinFixAdmitted(Db, "VPAAQ", equipmentSuffix));
+        Assert.True(NavdataRoutePairer.IsJoinFixAdmitted(Db, "ALTAM", equipmentSuffix));
+    }
+
+    // Row 16
+    [Fact]
     public async Task Sfo_Lax_NonRnavSuffix_DropsTheGapp7OsiRows()
     {
         // OSI is a low-class VOR/DME, so each of these direct legs is limited to the 80 NM low-structure band of AIM

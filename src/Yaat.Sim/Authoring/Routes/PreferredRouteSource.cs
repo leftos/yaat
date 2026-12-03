@@ -34,6 +34,8 @@ public sealed partial class PreferredRouteSource(HttpClient? http, string? cache
 
     private const string TecType = "TEC";
 
+    private const double FastCruiseKts = 190.0;
+
     private const int MaxStaleCycles = 2;
 
     private static readonly ILogger Log = SimLog.CreateLogger<PreferredRouteSource>();
@@ -112,37 +114,54 @@ public sealed partial class PreferredRouteSource(HttpClient? http, string? cache
             : null;
 
     /// <summary>
-    /// Whether a row may be offered to an aircraft of <paramref name="category"/> (null: unknown, every row). Non-TEC rows
-    /// always are. A TEC row is decided by the first of: its ALT_DESCRIP aircraft-class letters (a jet needs J, a turboprop
-    /// M or P, a piston or helicopter P or Q; the numbers are not read); its AIRCRAFT text when that clearly names a class;
-    /// else the AIM 4-1-19 default that TEC is for non-turbojets. A turboprop is admitted by M or P only, so a slow
-    /// turboprop misses Q-only rows: there is no cruise-speed data to place it under 190 KT.
+    /// Whether a row may be offered to <paramref name="aircraftType"/> (null or unknown: every row). Non-TEC rows always
+    /// are. A TEC row is decided by the first of: its ALT_DESCRIP aircraft-class letters (a jet needs J; a non-jet needs the
+    /// letters its cruise speed gives, see <see cref="TecClassLetters(AircraftCategory, double)"/>; the numbers are not
+    /// read); its AIRCRAFT text when that clearly names a class; else the AIM 4-1-19 default that TEC is for non-turbojets.
     /// </summary>
-    internal static bool TecAdmits(PreferredRouteInfo info, AircraftCategory? category)
+    internal static bool TecAdmits(PreferredRouteInfo info, string? aircraftType)
     {
-        if ((category is not { } aircraft) || (info.Type != TecType))
+        if ((KnownCategory(aircraftType) is not { } aircraft) || (info.Type != TecType))
         {
             return true;
         }
 
         string code = info.Altitude?.Trim().ToUpperInvariant() ?? "";
-        return IsTecClassCode(code) ? ClassCodeAdmits(code, aircraft) : PhraseAdmits(info.Aircraft, aircraft);
+        return IsTecClassCode(code) ? ClassCodeAdmits(code, aircraft, aircraftType) : PhraseAdmits(info.Aircraft, aircraft);
     }
 
-    private static bool ClassCodeAdmits(string code, AircraftCategory aircraft) =>
-        TecClassLetters(aircraft).Any(letter => code.Contains(letter, StringComparison.Ordinal));
+    private static bool ClassCodeAdmits(string code, AircraftCategory aircraft, string? aircraftType) =>
+        TecClassLetters(aircraft, CruiseTasKts(aircraftType, aircraft)).Any(letter => code.Contains(letter, StringComparison.Ordinal));
 
     /// <summary>
-    /// The class letters an aircraft category's TEC altitude is filed under: J for jets, M or P for turboprops, P or Q
-    /// for pistons and helicopters.
+    /// The class letters an aircraft files its TEC altitude under, from its category and its cruise speed in knots: J for a
+    /// jet; M then P for a turboprop at 190 KT or more; P alone for a fast piston or helicopter; Q alone for any other
+    /// non-jet, at 189 KT or less. A cruise speed below 1.0 is a Mach number, which counts as fast.
     /// </summary>
-    internal static char[] TecClassLetters(AircraftCategory category) =>
+    internal static char[] TecClassLetters(AircraftCategory category, double cruiseTasKts) =>
         category switch
         {
             AircraftCategory.Jet => ['J'],
-            AircraftCategory.Turboprop => ['M', 'P'],
-            _ => ['P', 'Q'],
+            AircraftCategory.Turboprop => IsFastCruise(cruiseTasKts) ? ['M', 'P'] : ['Q'],
+            _ => IsFastCruise(cruiseTasKts) ? ['P'] : ['Q'],
         };
+
+    /// <summary>The class letters <paramref name="aircraftType"/> files its TEC altitude under, from its own cruise speed.</summary>
+    internal static char[] TecClassLetters(string? aircraftType, AircraftCategory category) =>
+        TecClassLetters(category, CruiseTasKts(aircraftType, category));
+
+    /// <summary>
+    /// The cruise speed of <paramref name="aircraftType"/> in knots: its profile's, or the category baseline's when the type
+    /// has no profile or a profile that states none.
+    /// </summary>
+    private static double CruiseTasKts(string? aircraftType, AircraftCategory category)
+    {
+        double cruise = AircraftProfileDatabase.Get(aircraftType)?.CruiseSpeed ?? 0.0;
+        return (cruise > 0) ? cruise : CategoryPerformance.BaselineProfile(category).CruiseSpeed;
+    }
+
+    /// <summary>Whether a cruise speed counts as fast for the class letters: 190 KT or more, or a Mach number (below 1.0).</summary>
+    private static bool IsFastCruise(double cruiseTasKts) => ((cruiseTasKts > 0.0) && (cruiseTasKts < 1.0)) || (cruiseTasKts >= FastCruiseKts);
 
     /// <summary>Whether <paramref name="code"/> is an ALT_DESCRIP written as aircraft-class letter groups: "J30", "JM120PQ100", "PQ".</summary>
     internal static bool IsTecClassCode(string code) => TecClassCode().IsMatch(code);
@@ -155,12 +174,11 @@ public sealed partial class PreferredRouteSource(HttpClient? http, string? cache
 
     private List<FoundRoute> SelectRoutes(PreferredRouteTable table, string origin, string destination, string? aircraftType)
     {
-        AircraftCategory? category = KnownCategory(aircraftType);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var routes = new List<FoundRoute>();
         foreach (PreferredRouteRow row in table.For(origin, destination))
         {
-            if ((!TecAdmits(row.Info, category)) || (!seen.Add(row.RouteText)))
+            if ((!TecAdmits(row.Info, aircraftType)) || (!seen.Add(row.RouteText)))
             {
                 continue;
             }

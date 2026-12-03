@@ -296,6 +296,52 @@ public class PreferredRouteSourceTests
         }
     }
 
+    /// <summary>
+    /// The Chart Supplement splits the non-jet class letters by cruise speed: P is a non-jet at 190 KT or more and Q a
+    /// non-jet at 189 KT or less. PC12 files 270 KTAS (a fast turboprop: M, then P), C208 160 (a slow turboprop: Q only),
+    /// PA46 200 (a fast piston: P only) and C172 115 (a slow piston: Q only).
+    /// </summary>
+    [Theory]
+    [InlineData("PC12", "M50", true)]
+    [InlineData("PC12", "Q50", false)]
+    [InlineData("C208", "M50", false)]
+    [InlineData("C208", "Q50", true)]
+    [InlineData("PA46", "P50", true)]
+    [InlineData("PA46", "Q50", false)]
+    [InlineData("C172", "P50", false)]
+    [InlineData("B738", "J50", true)]
+    [InlineData("ZZZZ", "Q50", true)]
+    public void TecAdmits_SplitsTheNonJetLettersByCruiseSpeed(string aircraftType, string altitude, bool admitted) =>
+        Assert.Equal(admitted, PreferredRouteSource.TecAdmits(TecRow(altitude), aircraftType));
+
+    [Fact]
+    public void TecClassLetters_JetTakesJOnly() => Assert.Equal("J", string.Concat(PreferredRouteSource.TecClassLetters(AircraftCategory.Jet, 440)));
+
+    [Theory]
+    [InlineData(190.0, "P")]
+    [InlineData(189.0, "Q")]
+    public void TecClassLetters_PistonTakesPAt190KtsAndQAt189Kts(double cruiseTasKts, string letters) =>
+        Assert.Equal(letters, string.Concat(PreferredRouteSource.TecClassLetters(AircraftCategory.Piston, cruiseTasKts)));
+
+    // A profile cruise stored as a Mach number is below 1.0 and counts as fast.
+    [Fact]
+    public void TecClassLetters_MachCruiseCountsAsFast() =>
+        Assert.Equal("MP", string.Concat(PreferredRouteSource.TecClassLetters(AircraftCategory.Turboprop, 0.52)));
+
+    // At each category's baseline cruise speed (280 KTAS for a turboprop, fast; 140 KTAS for a piston, slow). No committed
+    // profile has a zero cruise speed, so CruiseTasKts's fallback to these is not reachable with committed data.
+    [Fact]
+    public void TecClassLetters_AtEachCategoryBaselineSpeed_TakesThatSpeedLetter()
+    {
+        double turbopropKts = CategoryPerformance.BaselineProfile(AircraftCategory.Turboprop).CruiseSpeed;
+        double pistonKts = CategoryPerformance.BaselineProfile(AircraftCategory.Piston).CruiseSpeed;
+
+        Assert.Equal("MP", string.Concat(PreferredRouteSource.TecClassLetters(AircraftCategory.Turboprop, turbopropKts)));
+        Assert.Equal("Q", string.Concat(PreferredRouteSource.TecClassLetters(AircraftCategory.Piston, pistonKts)));
+    }
+
+    private static PreferredRouteInfo TecRow(string altitude) => new("TEC", null, altitude, null, null, null, null);
+
     [Fact]
     public async Task FailedDownload_IsRememberedForTheLifeOfTheSource()
     {

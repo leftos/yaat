@@ -84,8 +84,8 @@ public static class FiledCruiseAltitude
             return null;
         }
 
-        AircraftCategory category = AircraftCategorization.Categorize(aircraftType);
-        PreferredAltitude? preferred = ParsePreferredAltitude(preferredAltitude, category, ceilingFt);
+        char[] classLetters = PreferredRouteSource.TecClassLetters(aircraftType, AircraftCategorization.Categorize(aircraftType));
+        PreferredAltitude? preferred = ParsePreferredAltitude(preferredAltitude, classLetters, ceilingFt);
         if (preferred is PreferredAltitude.Level level)
         {
             return level.Ft;
@@ -263,7 +263,7 @@ public static class FiledCruiseAltitude
     /// fly (a level, floor or band wholly above its ceiling). 2-3 digit numbers are hundreds of feet, 4-5 digit numbers
     /// are feet.
     /// </summary>
-    private static PreferredAltitude? ParsePreferredAltitude(string? text, AircraftCategory category, double? ceilingFt)
+    private static PreferredAltitude? ParsePreferredAltitude(string? text, char[] classLetters, double? ceilingFt)
     {
         string altitude = text?.Trim().ToUpperInvariant() ?? "";
         if ((altitude.Length == 0) || (!altitude.Any(char.IsAsciiDigit)))
@@ -271,20 +271,20 @@ public static class FiledCruiseAltitude
             return null;
         }
 
-        PreferredAltitude? parsed = StatedAltitudeParsers(category, ceilingFt)
+        PreferredAltitude? parsed = StatedAltitudeParsers(classLetters, ceilingFt)
             .Select(parser => parser(altitude))
             .FirstOrDefault(result => result is not null);
         return IsFlyable(parsed, ceilingFt) ? parsed : null;
     }
 
     /// <summary>The parsers an ALT_DESCRIP may match, in the order their forms are tried; the first that answers wins.</summary>
-    private static Func<string, PreferredAltitude?>[] StatedAltitudeParsers(AircraftCategory category, double? ceilingFt) =>
+    private static Func<string, PreferredAltitude?>[] StatedAltitudeParsers(char[] classLetters, double? ceilingFt) =>
         [
             altitude => TryParseFloor(altitude, ceilingFt, out PreferredAltitude? floor) ? floor : null,
             altitude => TryParseUpper(altitude, out PreferredAltitude? upper) ? upper : null,
             altitude => HasListMarker(altitude) ? ParseList(altitude) : null,
             altitude => altitude.Contains('-') ? ParseRange(altitude) : null,
-            altitude => TryParseClassCode(altitude, category, out PreferredAltitude? classCode) ? classCode : null,
+            altitude => TryParseClassCode(altitude, classLetters, out PreferredAltitude? classCode) ? classCode : null,
             altitude => ParseSingle(altitude),
         ];
 
@@ -373,10 +373,10 @@ public static class FiledCruiseAltitude
     }
 
     /// <summary>
-    /// A TEC class code such as "J30" or "JM110PQ70", as the altitude after the aircraft's class letter (the letters
-    /// <see cref="PreferredRouteSource.TecClassLetters"/> gives).
+    /// A TEC class code such as "J30" or "JM110PQ70", as the altitude after the aircraft's class letter (one of
+    /// <paramref name="classLetters"/>).
     /// </summary>
-    private static bool TryParseClassCode(string text, AircraftCategory category, out PreferredAltitude? parsed)
+    private static bool TryParseClassCode(string text, char[] classLetters, out PreferredAltitude? parsed)
     {
         parsed = null;
         if (!PreferredRouteSource.IsTecClassCode(text))
@@ -384,7 +384,7 @@ public static class FiledCruiseAltitude
             return false;
         }
 
-        foreach (char letter in PreferredRouteSource.TecClassLetters(category))
+        foreach (char letter in classLetters)
         {
             int index = text.IndexOf(letter, StringComparison.Ordinal);
             string? digits = (index < 0) ? null : DigitsAfter(text, index);

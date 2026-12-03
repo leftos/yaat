@@ -628,7 +628,7 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
         return null;
     }
 
-    // Anchor writes an FRD, else a lat/lon token for a coordinate no navaid can anchor.
+    // Anchor writes a fix within 0.1 NM of the click, else an FRD, else a lat/lon token for a coordinate no navaid can anchor.
     private static RoutePoint PointOf(string text)
     {
         if (FrdResolver.ParseFrd(text) is { Radial: int radial, Distance: int distance } frd)

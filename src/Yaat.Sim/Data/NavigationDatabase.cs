@@ -3435,8 +3435,8 @@ public sealed class NavigationDatabase
     }
 
     /// <summary>
-    /// Reads the enroute waypoint types from CIFP into the <see cref="IsRnavOnlyWaypoint"/> store. A missing file is
-    /// already reported by <see cref="LoadCifpNavaids"/>, which runs first.
+    /// Reads the enroute waypoint types from CIFP into the store behind <see cref="IsRnavOnlyWaypoint"/> and
+    /// <see cref="IsVfrWaypoint"/>. A missing file is already reported by <see cref="LoadCifpNavaids"/>, which runs first.
     /// </summary>
     private void LoadCifpEnrouteWaypointTypes(string cifpFilePath)
     {
@@ -3537,6 +3537,13 @@ public sealed class NavigationDatabase
     /// a navaid has no enroute waypoint record.
     /// </summary>
     public bool IsRnavOnlyWaypoint(string ident) => _enrouteWaypointTypes.TryGetValue(ident, out char type) && (type == 'W');
+
+    /// <summary>
+    /// Whether <paramref name="ident"/> is a VFR waypoint: its CIFP enroute waypoint record carries ARINC 424 waypoint type V.
+    /// AIM 1-1-17, VFR Waypoints, item 3 excludes them from IFR flight plans ("VFR waypoints may not be used on IFR flight
+    /// plans").
+    /// </summary>
+    public bool IsVfrWaypoint(string ident) => _enrouteWaypointTypes.TryGetValue(ident, out char type) && (type == 'V');
 
     /// <summary>
     /// Returns the navaid's station declination (east-positive degrees, the same sign as

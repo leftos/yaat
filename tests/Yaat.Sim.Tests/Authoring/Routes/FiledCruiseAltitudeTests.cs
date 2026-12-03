@@ -107,6 +107,25 @@ public class FiledCruiseAltitudeTests
     [Fact]
     public void KOAKtoKLAX_B738_ClassCodeWithNoJetLetter_FilesTheDirectionAltitude() => Assert.Equal(35000, Pick("B738", "KOAK", "KLAX", "PQ50"));
 
+    // TEC class codes split aircraft by cruise speed, not by category: M is a turboprop at 190 KT or more, P a non-jet at
+    // 190 KT or more and Q a non-jet at 189 KT or less. PC12 files 270 KTAS and PA46 200, both fast; C208 160 and C172
+    // 115, both slow. P and Q share 70 on "JM110PQ70", so "JM110P90Q70" is the row that tells a fast piston from a slow one.
+    [Theory]
+    [InlineData("PC12", 11000)]
+    [InlineData("PA46", 7000)]
+    [InlineData("C208", 7000)]
+    [InlineData("C172", 7000)]
+    public void KSFOtoKJFK_ClassCodeJM110PQ70_FilesByCruiseSpeedClass(string aircraftType, int expectedFt) =>
+        Assert.Equal(expectedFt, Pick(aircraftType, "KSFO", "KJFK", "JM110PQ70"));
+
+    [Theory]
+    [InlineData("PC12", 11000)]
+    [InlineData("PA46", 9000)]
+    [InlineData("C208", 7000)]
+    [InlineData("C172", 7000)]
+    public void KSFOtoKJFK_ClassCodeJM110P90Q70_SplitsThePistonsByCruiseSpeed(string aircraftType, int expectedFt) =>
+        Assert.Equal(expectedFt, Pick(aircraftType, "KSFO", "KJFK", "JM110P90Q70"));
+
     [Theory]
     [InlineData(0.0, true)]
     [InlineData(179.4, true)]
