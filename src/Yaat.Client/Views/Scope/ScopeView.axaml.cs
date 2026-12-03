@@ -11,6 +11,7 @@ using Yaat.Client.Logging;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
+using Yaat.Client.Views.Scope.Entries;
 using Yaat.Client.Views.Scope.EuroScopeFlyouts;
 using Yaat.Client.Views.Scope.FieldMenus;
 using Yaat.Client.Views.Scope.FieldMenus.Crc;
@@ -360,9 +361,25 @@ public partial class ScopeView : UserControl
     // Shift+F8 on ERAM); a key the table binds nowhere, or with another modifier, passes on.
     private static bool RunScopeKey(ScopeViewModel vm, KeyEventArgs e) => vm.StartKeyEntry(e.Key, e.KeyModifiers);
 
-    // The entry's keys: the key table, then the editing keys, where a chord with Ctrl, Alt or Meta other than the recall passes
-    // on.
-    private static bool RunEntryKey(ScopeViewModel vm, KeyEventArgs e) => RunScopeKey(vm, e) || RunEditingKey(vm, e);
+    // The entry's keys: the key table, then the hold keys, then the editing keys, where a chord with Ctrl, Alt or Meta other than
+    // the recall passes on.
+    private bool RunEntryKey(ScopeViewModel vm, KeyEventArgs e) => RunScopeKey(vm, e) || RunHoldKey(vm, e) || RunEditingKey(vm, e);
+
+    // A hold key of the key's dialect (F1 on STARS, F10 on ERAM) shows its readout until it is let go. Its press is taken, so it
+    // neither types nor reaches the window's hot keys, and the entry stays as it was.
+    private bool RunHoldKey(ScopeViewModel vm, KeyEventArgs e)
+    {
+        if (
+            (vm.HoldKeyDialect(e.Key, e.KeyModifiers) is not { } dialect)
+            || (ScopeKeyTable.FindHold(e.Key, e.KeyModifiers, dialect) is not { } readout)
+        )
+        {
+            return false;
+        }
+
+        Canvas.HoldReadout(e.Key, readout);
+        return true;
+    }
 
     private static bool RunEditingKey(ScopeViewModel vm, KeyEventArgs e)
     {

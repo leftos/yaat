@@ -44,6 +44,10 @@ public sealed record ScopeAlertOptions(
 /// The "STARS field menus" setting: a STARS block's altitude, speed, beacon and line-3 fields open pick menus; off, they are
 /// inert and a click on them only selects.
 /// </param>
+/// <param name="BeaconReadout">
+/// The STARS beacon code readout is held (F1): a STARS block shows the beacon code in place of the callsign, and an associated
+/// track's block draws Full.
+/// </param>
 public sealed record ScopeDisplayOptions(
     bool MarkStudentLevel,
     bool ShowTypeMismatchHints,
@@ -56,7 +60,8 @@ public sealed record ScopeDisplayOptions(
     ScopeViewer Viewer,
     bool EramLine4Type,
     bool EramLine4Destination,
-    bool StarsFieldMenus
+    bool StarsFieldMenus,
+    bool BeaconReadout = false
 );
 
 /// <summary>Every per-frame input <see cref="TrackPresenter.Present"/> reads.</summary>
@@ -524,6 +529,13 @@ public static class TrackPresenter
         ];
     }
 
+    // The callsign slot of a STARS-template block: the beacon code in place of the callsign while the beacon code readout is
+    // held and the track squawks one, else the callsign.
+    private static string StarsCallsignText(TrackPresenterInput input) =>
+        (input.Display.BeaconReadout && (input.TemplateId == ScopeTemplates.StarsId) && (input.Aircraft.BeaconCode > 0))
+            ? BeaconText(input.Aircraft)
+            : input.Aircraft.Callsign;
+
     // The beacon code the aircraft squawks, four digits; empty when none.
     private static string BeaconText(AircraftModel ac) => (ac.BeaconCode > 0) ? ac.BeaconCode.ToString("0000", CultureInfo.InvariantCulture) : "";
 
@@ -537,7 +549,7 @@ public static class TrackPresenter
         if (ac.IsCaInhibited)
         {
             int callsign = fields.FindIndex(f => f.Slot == ScopeFieldSlot.Callsign);
-            fields[callsign] = Styled(ScopeFieldSlot.Callsign, ac.Callsign + EramArrowCell, ScopeFieldStyle.CaInhibitMark);
+            fields[callsign] = Styled(ScopeFieldSlot.Callsign, fields[callsign].Text + EramArrowCell, ScopeFieldStyle.CaInhibitMark);
         }
 
         return fields;
@@ -762,7 +774,7 @@ public static class TrackPresenter
         ScopeColorToken typeToken = typeMismatch ? ScopeColorToken.TypeMismatch : ScopeColorToken.Default;
         return
         [
-            Steady(ScopeFieldSlot.Callsign, ac.Callsign, ScopeColorToken.Default),
+            Steady(ScopeFieldSlot.Callsign, StarsCallsignText(input), ScopeColorToken.Default),
             Steady(ScopeFieldSlot.VfrMark, isVfr ? "*" : "", ScopeColorToken.Default),
             Steady(ScopeFieldSlot.StudentLevelMark, levelMark, ScopeColorToken.Default),
             Steady(ScopeFieldSlot.PointoutMark, PendingPointoutMark(ac), ScopeColorToken.Default),

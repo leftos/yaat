@@ -2369,7 +2369,6 @@ public class ScopeEntryTests
     }
 
     [AvaloniaTheory]
-    [InlineData(Key.F1, RawInputModifiers.None)]
     [InlineData(Key.F2, RawInputModifiers.None)]
     [InlineData(Key.F6, RawInputModifiers.None)]
     [InlineData(Key.F8, RawInputModifiers.None)]

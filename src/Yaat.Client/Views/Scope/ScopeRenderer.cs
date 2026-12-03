@@ -401,7 +401,8 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
     /// <paramref name="dwelled"/> (hovered, or <see cref="IsDwellLockedTrack"/>); else Full for the viewer's own track and for every
     /// track when there is no viewer, and for a track a conflict pair forces Full (<see cref="IsForcedFullForConflict"/>) or, on a
     /// STARS-template block, a pending point-out does (<see cref="IsForcedFullForPointout"/>), so its <c>PO</c> always shows; else
-    /// the others' level for the track's template (<see cref="OthersLevelFor"/>).
+    /// the others' level for the track's template (<see cref="OthersLevelFor"/>), drawn Full for an associated STARS track while
+    /// the beacon code readout is held (<see cref="BeaconReadoutLevel"/>).
     /// </summary>
     private static ScopeBlockLevel LevelFor(AircraftModel ac, string templateId, ScopeFrameInput input, bool dwelled, bool inEramConflict)
     {
@@ -425,8 +426,16 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
             return ScopeBlockLevel.Full;
         }
 
-        return OthersLevelFor(templateId, input.OthersLevel);
+        return BeaconReadoutLevel(ac, templateId, input.Display, OthersLevelFor(templateId, input.OthersLevel));
     }
+
+    /// <summary>
+    /// The others' level while the STARS beacon code readout is held (CRC: partial blocks forced Full): an associated track's
+    /// (<see cref="AircraftModel.HasFlightPlan"/>) block drawn with the STARS template draws Full; an unassociated track keeps
+    /// <paramref name="others"/>, as does every block while the readout is let go.
+    /// </summary>
+    private static ScopeBlockLevel BeaconReadoutLevel(AircraftModel ac, string templateId, ScopeDisplayOptions display, ScopeBlockLevel others) =>
+        (display.BeaconReadout && (templateId == ScopeTemplates.StarsId) && ac.HasFlightPlan) ? ScopeBlockLevel.Full : others;
 
     /// <summary>
     /// Whether a pending point-out (<see cref="AircraftCommandApplicability.HasPendingPointout"/>) draws <paramref name="ac"/>'s

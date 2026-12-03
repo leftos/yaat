@@ -141,7 +141,13 @@ Slice 2 (built; ERAM F-key starters): ERAM rows in `ScopeKeyTable` for F1-F9, Sh
 
 Slice 3 (clash fixes, can go first): decide the backtick policy (Radar swallows OemTilde when the Scope has focus, or the focus-input key defaults to something else), and add a note that Ctrl+Shift+T is shared. Needs a failing test first (CLAUDE.md TDD rule).
 
-Slice 4 (hold keys): add a KeyUp event on ScopeCanvas next to `EntryKeyDown` (ScopeCanvas.cs:566); F1 beacon readout and ERAM F10 type readout as render-time overrides in the datablock text path (src/Yaat.Client/Views/Map/DatablockText.cs).
+Slice 4 (built; hold keys): `ScopeKeyTable` keeps a separate hold list (`Holds`, `FindHold`) outside the word lookup; `ScopeViewModel.HoldKeyDialect` picks the dialect (`ScopeKeyTable.OnlyHoldDialectOf` on Mixed with no owned track).
+
+The canvas holds each readout by its own key (ScopeCanvas.HoldKeys.cs, `IsReadoutHeld`), so the two are independent: each ends on its own key's release, and `ReleaseReadouts` ends both on focus loss, window deactivation, detach, DataContext change and a profile change.
+
+On Mixed, F1 holds with a STARS-owned track selected, F10 with an ERAM-owned track or none.
+
+STARS F1 swaps the callsign slot for the beacon code in `TrackPresenter` and forces an associated track's block Full in `ScopeRenderer.LevelFor`; ERAM F10 sets `EramLine4Type` in `ScopeCanvas.BuildDisplayOptions`.
 
 Slice 5 (STARS Ctrl+F-key DCB shortcuts, Ins PREF): route each to the DCB bar's existing handler (StarsDcbBar.cs); Ctrl+F1 CNTR to the centre/range recentre in ScopeViewModel.
 

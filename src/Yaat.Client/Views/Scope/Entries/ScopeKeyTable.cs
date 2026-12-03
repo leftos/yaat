@@ -10,9 +10,28 @@ namespace Yaat.Client.Views.Scope.Entries;
 /// <param name="Word">The entry word the key starts in the entry.</param>
 internal sealed record ScopeKeyBinding(Key Key, KeyModifiers Modifiers, ScopeProfileKind Dialect, string Word);
 
+/// <summary>What a Radar hold key shows while it is held.</summary>
+internal enum ScopeHoldKind
+{
+    /// <summary>STARS beacon code readout: each STARS block shows the beacon code in place of the callsign.</summary>
+    BeaconReadout,
+
+    /// <summary>ERAM type readout: the FDB's line 4 shows the aircraft type, as the TYPE DB-field button does.</summary>
+    TypeReadout,
+}
+
+/// <summary>One Radar hold key: the key and modifiers that hold it, the dialect it acts in, and the readout it shows while held.</summary>
+/// <param name="Key">The key held.</param>
+/// <param name="Modifiers">The modifiers held when it is pressed, matched exactly.</param>
+/// <param name="Dialect">The profile dialect the row binds the key for.</param>
+/// <param name="Hold">The readout the key shows until it is let go.</param>
+internal sealed record ScopeHoldBinding(Key Key, KeyModifiers Modifiers, ScopeProfileKind Dialect, ScopeHoldKind Hold);
+
 /// <summary>
 /// The Radar's key table: which key, with which modifiers, starts which entry word in which dialect. A row matches only the
-/// exact modifiers it names, so Shift+F3 never matches F3. The table holds the STARS and ERAM rows.
+/// exact modifiers it names, so Shift+F3 never matches F3. The table holds the STARS and ERAM rows, and apart from them the
+/// hold rows, which start no entry word: <see cref="Find"/>, <see cref="DialectsOf"/> and <see cref="OnlyDialectOf(Key, KeyModifiers)"/>
+/// read only the word rows.
 /// </summary>
 internal static class ScopeKeyTable
 {
@@ -36,6 +55,26 @@ internal static class ScopeKeyTable
         new(Key.F1, KeyModifiers.Shift, ScopeProfileKind.Eram, "DM "),
         new(Key.F8, KeyModifiers.Shift, ScopeProfileKind.Eram, "QR "),
     ];
+
+    private static readonly ScopeHoldBinding[] HoldBindings =
+    [
+        new(Key.F1, KeyModifiers.None, ScopeProfileKind.Stars, ScopeHoldKind.BeaconReadout),
+        new(Key.F10, KeyModifiers.None, ScopeProfileKind.Eram, ScopeHoldKind.TypeReadout),
+    ];
+
+    /// <summary>The hold rows: keys that show a readout while held and start no entry word.</summary>
+    public static IReadOnlyList<ScopeHoldBinding> Holds => HoldBindings;
+
+    /// <summary>
+    /// The readout <paramref name="dialect"/>'s hold row gives <paramref name="key"/> with exactly <paramref name="modifiers"/>;
+    /// null when no hold row binds it there.
+    /// </summary>
+    public static ScopeHoldKind? FindHold(Key key, KeyModifiers modifiers, ScopeProfileKind dialect) =>
+        Array.Find(HoldBindings, row => (row.Key == key) && (row.Modifiers == modifiers) && (row.Dialect == dialect))?.Hold;
+
+    /// <summary>The one dialect whose hold rows bind <paramref name="key"/> with <paramref name="modifiers"/>, or null.</summary>
+    public static ScopeProfileKind? OnlyHoldDialectOf(Key key, KeyModifiers modifiers) =>
+        OnlyDialectOf([.. HoldBindings.Where(row => (row.Key == key) && (row.Modifiers == modifiers)).Select(row => row.Dialect)]);
 
     /// <summary>
     /// The row <paramref name="dialect"/> gives <paramref name="key"/> with exactly <paramref name="modifiers"/>; null when no

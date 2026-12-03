@@ -1368,7 +1368,10 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         );
     }
 
-    /// <summary>The display hints from the preferences; line 4's type and destination fallback from the DB settings' 4TH LINE.</summary>
+    /// <summary>
+    /// The display hints from the preferences; line 4's type and destination fallback from the DB settings' 4TH LINE, the type also
+    /// while the ERAM type readout is held; the STARS beacon code readout while it is held.
+    /// </summary>
     private ScopeDisplayOptions BuildDisplayOptions(ScopePalette palette)
     {
         UserPreferences? prefs = Preferences;
@@ -1383,9 +1386,10 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
             palette.Unassigned is not null,
             palette.AssignedToOther is not null,
             Viewer,
-            EramLine4Type: line4,
+            EramLine4Type: line4 || IsTypeReadoutHeld,
             EramLine4Destination: line4,
-            StarsFieldMenus: prefs?.ScopeStarsFieldMenus ?? false
+            StarsFieldMenus: prefs?.ScopeStarsFieldMenus ?? false,
+            BeaconReadout: IsBeaconReadoutHeld
         );
     }
 

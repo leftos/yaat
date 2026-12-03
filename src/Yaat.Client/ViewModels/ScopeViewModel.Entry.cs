@@ -256,24 +256,33 @@ public sealed partial class ScopeViewModel
     }
 
     // The dialect a Radar key acts in on the profile; null when the profile has no row for it.
-    private ScopeProfileKind? ScopeKeyDialect(Key key, KeyModifiers modifiers) =>
+    private ScopeProfileKind? ScopeKeyDialect(Key key, KeyModifiers modifiers) => KeyDialect(ScopeKeyTable.OnlyDialectOf(key, modifiers));
+
+    /// <summary>
+    /// The dialect a Radar hold key acts in, by the same rule as an entry key's over the hold rows: the profile's own; on Mixed
+    /// the selected track's owner's, else the one dialect whose hold rows bind the key.
+    /// </summary>
+    internal ScopeProfileKind? HoldKeyDialect(Key key, KeyModifiers modifiers) => KeyDialect(ScopeKeyTable.OnlyHoldDialectOf(key, modifiers));
+
+    // The profile's dialect, or on Mixed the selected track's owner's, else onlyBinder: the one dialect that binds the key.
+    private ScopeProfileKind? KeyDialect(ScopeProfileKind? onlyBinder) =>
         ProfileKind switch
         {
             ScopeProfileKind.Stars => ScopeProfileKind.Stars,
             ScopeProfileKind.Eram => ScopeProfileKind.Eram,
-            _ => MixedKeyDialect(key, modifiers),
+            _ => MixedKeyDialect(onlyBinder),
         };
 
     // The Mixed profile's dialect: the selected track's owner's kind; with no track selected or an unowned one the dialect that
-    // binds the key when only one does.
-    private ScopeProfileKind? MixedKeyDialect(Key key, KeyModifiers modifiers)
+    // binds the key when only one does (onlyBinder).
+    private ScopeProfileKind? MixedKeyDialect(ScopeProfileKind? onlyBinder)
     {
         string? owner = (SelectedAircraft is { } ac) ? ScopeOwnerKind.OwnerTemplateIdOrNull(ac) : null;
         return owner switch
         {
             ScopeTemplates.StarsId => ScopeProfileKind.Stars,
             ScopeTemplates.EramId => ScopeProfileKind.Eram,
-            _ => ScopeKeyTable.OnlyDialectOf(key, modifiers),
+            _ => onlyBinder,
         };
     }
 

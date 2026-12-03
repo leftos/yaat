@@ -9,7 +9,8 @@ using Yaat.Sim;
 namespace Yaat.Client.Views.Scope;
 
 /// <summary>
-/// The view's map-tools wiring: Control for the MVA readout, the view model's LOCK on the canvas's pan and zoom, its range
+/// The view's map-tools wiring: Control for the MVA readout, the hold keys' readouts (let go with the key, the focus, the window,
+/// a detach, a DataContext change or the profile), the view model's LOCK on the canvas's pan and zoom, its range
 /// ring and PLACE RR's click, its FIX overlay and pinned markers, its datablock deconfliction mode, and its weather lines, set
 /// above the ERAM entry boxes while they show.
 /// </summary>
@@ -23,14 +24,16 @@ public partial class ScopeView
         // Seen even when the entry takes the key, so a Control press or release always reaches the readout.
         Canvas.AddHandler(KeyDownEvent, (_, e) => Canvas.TrackMvaKey(e, isDown: true), RoutingStrategies.Bubble, handledEventsToo: true);
         Canvas.AddHandler(KeyUpEvent, (_, e) => Canvas.TrackMvaKey(e, isDown: false), RoutingStrategies.Bubble, handledEventsToo: true);
-        Canvas.LostFocus += (_, _) => Canvas.ReleaseMvaKey();
+        Canvas.AddHandler(KeyUpEvent, (_, e) => Canvas.ReleaseReadoutKey(e.Key), RoutingStrategies.Bubble, handledEventsToo: true);
+        Canvas.LostFocus += (_, _) => ReleaseHeldKeys();
         Canvas.AttachedToVisualTree += OnMapToolsCanvasAttached;
         Canvas.DetachedFromVisualTree += OnMapToolsCanvasDetached;
         Canvas.RangeRingPlaced += OnRangeRingPlaced;
         EntryLayer.EramBoxes.PropertyChanged += OnEramBoxesPropertyChanged;
     }
 
-    // A Control release while another window has the keyboard never reaches the canvas, so a deactivation lets go of it.
+    // A Control or hold-key release while another window has the keyboard never reaches the canvas, so a deactivation lets go of
+    // Control and of every held readout.
     private void OnMapToolsCanvasAttached(object? sender, VisualTreeAttachmentEventArgs e)
     {
         _mapToolsWindow = TopLevel.GetTopLevel(Canvas) as WindowBase;
@@ -41,9 +44,26 @@ public partial class ScopeView
     {
         _mapToolsWindow?.Deactivated -= OnMapToolsWindowDeactivated;
         _mapToolsWindow = null;
+        Canvas.ReleaseReadouts();
     }
 
-    private void OnMapToolsWindowDeactivated(object? sender, EventArgs e) => Canvas.ReleaseMvaKey();
+    private void OnMapToolsWindowDeactivated(object? sender, EventArgs e) => ReleaseHeldKeys();
+
+    // A key release while the canvas lacks the keyboard never reaches it, so losing the keyboard lets go of every held key.
+    private void ReleaseHeldKeys()
+    {
+        Canvas.ReleaseMvaKey();
+        Canvas.ReleaseReadouts();
+    }
+
+    // A held readout belongs to the dialect of the profile it was pressed on, so a profile change lets go of it.
+    private void OnHoldKeysPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ScopeViewModel.ProfileKind))
+        {
+            Canvas.ReleaseReadouts();
+        }
+    }
 
     private void OnRangeRingPlaced(object? sender, LatLon at) => (DataContext as ScopeViewModel)?.PlaceRangeRing(at);
 
@@ -61,6 +81,7 @@ public partial class ScopeView
         vm.PropertyChanged += OnMapToolsPropertyChanged;
         vm.PropertyChanged += OnFixesAndMarkersPropertyChanged;
         vm.PropertyChanged += OnDeconflictPropertyChanged;
+        vm.PropertyChanged += OnHoldKeysPropertyChanged;
         Canvas.DeconflictMode = vm.DeconflictMode;
         SyncPanZoomLock(vm);
         SyncRangeRing(vm);
@@ -75,6 +96,8 @@ public partial class ScopeView
         vm.PropertyChanged -= OnMapToolsPropertyChanged;
         vm.PropertyChanged -= OnFixesAndMarkersPropertyChanged;
         vm.PropertyChanged -= OnDeconflictPropertyChanged;
+        vm.PropertyChanged -= OnHoldKeysPropertyChanged;
+        Canvas.ReleaseReadouts();
         Canvas.DeconflictMode = DatablockDeconflictMode.Off;
         Canvas.IsPanZoomEnabled = true;
         Canvas.RangeRing = null;

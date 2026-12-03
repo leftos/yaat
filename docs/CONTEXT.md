@@ -1111,6 +1111,9 @@ A clickable context-menu row led by a quick-command glyph, with a label, an opti
 **Handoff code**:
 The shortest code that names exactly one position to `HO` in the room's scenario (the TCP or ERAM code, else the callsign, else `callsign@code`), sent by the server on each `OnlineControllerDto` (`RoomEngine.SelectionCodeFor`) and by the Initiate handoff… flyout as the row's command; null with no scenario loaded.
 
+**Hold key (Radar)**:
+A Radar key whose readout shows only while the key is held (`ScopeKeyTable.Holds`, `ScopeCanvas.IsReadoutHeld`): STARS F1 shows beacon codes in place of callsigns and forces Full blocks, ERAM F10 shows the aircraft type on line 4. It starts no entry word. The two readouts are independent: each ends when its own key is released, and losing focus, window deactivation or a profile change ends both.
+
 **Hold short ladder**:
 The Hold short of… designed flyout (`HoldShortLadder`): the aircraft's route from where it is to where it ends as a list of **stops**, each a bar along the route (runway bars two amber lines, taxiway bars teal dashed) with its name, where, distance and `HS` command, nearest first, under a line for the aircraft itself (`now, taxiing on D`) and over a dimmed, unclickable last row for where the route ends (`Spot 5 · route ends here`). Holding short, it starts after the held bar.
 
