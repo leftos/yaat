@@ -2311,6 +2311,65 @@ public class ScenarioEditorWindowTests
         }
     }
 
+    // An import reloads the open copy while the close question is open: the answer's Discard finds a clean copy, so the
+    // close is judged again and goes on.
+    [AvaloniaFact]
+    public async Task Close_CopyReloadedUnderTheQuestion_ClosesAfterTheAnswer()
+    {
+        var answer = new TaskCompletionSource<UnsavedAndUnexportedChoice>();
+        var prompts = new CountingPrompts
+        {
+            PendingCombined = answer.Task,
+            ConfirmReplace = true,
+            ImportAnswer = new ImportConflictAnswer(ImportIdChoice.KeepId, ApplyToRemaining: false, Compare: false),
+        };
+        LocalScenarioStore store = OakStore();
+        JsonNode imported = JsonNode.Parse(store.ReadWorkingCopyText(Zoa, OakId))!;
+        imported["name"] = "OAK imported";
+        string folder = YaatPaths.Combine("scenario-editor-tests", Guid.NewGuid().ToString("N"), "import");
+        Directory.CreateDirectory(folder);
+        string file = Path.Combine(folder, "oak.json");
+        File.WriteAllText(file, imported.ToJsonString());
+        prompts.ImportFiles = [file];
+        ScenarioEditorWindow window = NewEditorWindow(store, prompts);
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        try
+        {
+            await ShowAsync(window);
+            await OpenOakAsync(window);
+            EditName(window, "OAK renamed");
+            Func<Task<bool>> canClose = window.CanCloseNow;
+            Task<bool> guard = Task.FromResult(false);
+            window.CanCloseNow = () => guard = canClose();
+
+            window.Close();
+            MainWindowHost.Pump();
+            Assert.Equal(1, prompts.CombinedAsked);
+            await HangGuard.AwaitOrHangAsync(window.Browser.ImportCommand.ExecuteAsync(null), "the import");
+            MainWindowHost.Pump();
+            Assert.Equal("OAK imported", window.Editor.General?.Name);
+            Assert.False(window.Editor.IsDirty);
+            Assert.False(closed);
+
+            answer.SetResult(UnsavedAndUnexportedChoice.DiscardAndLeave);
+            await HangGuard.AwaitOrHangAsync(guard, "the close question");
+            MainWindowHost.Pump();
+
+            Assert.True(await guard);
+            Assert.True(closed);
+            Assert.Equal(1, prompts.CombinedAsked);
+            Assert.Contains("OAK imported", store.ReadWorkingCopyText(Zoa, OakId), StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (!closed)
+            {
+                CloseNow(window);
+            }
+        }
+    }
+
     [AvaloniaFact]
     public async Task Close_WithNothingUnexported_ClosesAtOnce()
     {
@@ -2846,18 +2905,27 @@ public class ScenarioEditorWindowTests
         // When set, the combined question answers with this task (one the test completes later) instead of CombinedAnswer.
         public Task<UnsavedAndUnexportedChoice>? PendingCombined { get; set; }
 
+        // The files the import picker answers, and the answer to each id clash they raise; with none, no test imports.
+        public IReadOnlyList<string> ImportFiles { get; set; } = [];
+
+        public ImportConflictAnswer? ImportAnswer { get; set; }
+
+        public bool ConfirmReplace { get; set; }
+
         public Task<bool> ConfirmDeleteAsync(ScenarioBrowserRowViewModel row) => Task.FromResult(false);
 
         public Task<bool> ConfirmRemoveAircraftAsync(int count) => Task.FromResult(true);
 
-        public Task<IReadOnlyList<string>> PickImportFilesAsync() => Task.FromResult<IReadOnlyList<string>>([]);
+        public Task<IReadOnlyList<string>> PickImportFilesAsync() => Task.FromResult(ImportFiles);
 
         public Task<string?> PickCompareFileAsync() => Task.FromResult<string?>(null);
 
         public Task<string?> PickSavePathAsync(string suggestedFileName) => Task.FromResult<string?>(null);
 
         public Task<ImportConflictAnswer> AskImportConflictAsync(ImportConflictQuestion question) =>
-            Task.FromException<ImportConflictAnswer>(new NotSupportedException("no import in these tests"));
+            (ImportAnswer is { } answer)
+                ? Task.FromResult(answer)
+                : Task.FromException<ImportConflictAnswer>(new NotSupportedException("no import in these tests"));
 
         public Task<string?> PickExportPathAsync(string suggestedFileName) => Task.FromResult<string?>(null);
 
@@ -2871,7 +2939,7 @@ public class ScenarioEditorWindowTests
             return Task.FromResult(UnsavedChangesChoice.Discard);
         }
 
-        public Task<bool> ConfirmReplaceOpenCopyAsync(string scenarioName) => Task.FromResult(false);
+        public Task<bool> ConfirmReplaceOpenCopyAsync(string scenarioName) => Task.FromResult(ConfirmReplace);
 
         public Task<bool> ConfirmReplaceRunningScenarioAsync(string scenarioName) => Task.FromResult(false);
 

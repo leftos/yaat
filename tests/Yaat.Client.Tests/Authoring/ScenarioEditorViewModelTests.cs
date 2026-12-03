@@ -18,6 +18,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
 {
     private const string Zoa = ScenarioEditorFixture.Zoa;
     private const string Zny = ScenarioEditorFixture.Zny;
+    private const string Zla = "ZLA";
 
     private readonly ScenarioEditorFixture _fx = new();
 
@@ -248,15 +249,12 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
     [InlineData(UnsavedAndUnexportedChoice.Cancel, false, false)]
     public async Task CanCloseAndCanSwitch_WhileDirty_FollowThePrompt(UnsavedAndUnexportedChoice choice, bool expected, bool closing)
     {
-        _fx.AddCopy("L1", "Lima");
-        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
-        Rename(editor, "Lima Two");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await TwoArtccsWithL1Dirty();
         _fx.Prompts.CombinedAnswers.Enqueue(choice);
 
-        Task<bool> answer = closing ? browser.CanCloseAsync() : browser.CanSwitchArtccAsync();
-        await _fx.Ui.Run(answer);
+        bool left = await LeaveThroughTheGuardAsync(browser, closing);
 
-        Assert.Equal(expected, await answer);
+        Assert.Equal(expected, left);
         Assert.Equal("Lima Two", Assert.Single(_fx.Prompts.CombinedAsked).OpenName);
         Assert.Equal(closing ? UnexportedChangesContext.Close : UnexportedChangesContext.SwitchArtcc, Assert.Single(_fx.Prompts.CombinedContexts));
         Assert.Empty(_fx.Prompts.UnsavedAsked);
@@ -670,13 +668,13 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         Task save = editor.SaveCommand.ExecuteAsync(null);
         _ = await write.Entered;
         UnsavedOpenCopy open = Assert.IsType<UnsavedOpenCopy>(browser.UnsavedCopy());
-        Task<bool> second = open.SaveAsync();
+        Task<LeaveStep> second = open.SaveAsync();
         Assert.False(second.IsCompleted);
         write.Release();
         await _fx.Ui.Run(save);
         await _fx.Ui.Run(second);
 
-        Assert.True(await second);
+        Assert.Equal(LeaveStep.Left, await second);
         Assert.Equal(1, write.Calls);
         Assert.False(editor.IsDirty);
         Assert.Null(editor.SaveMessage);
@@ -696,13 +694,13 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         Task save = editor.SaveCommand.ExecuteAsync(null);
         _ = await write.Entered;
         Rename(editor, "Lima Three");
-        Task<bool> second = Assert.IsType<UnsavedOpenCopy>(browser.UnsavedCopy()).SaveAsync();
+        Task<LeaveStep> second = Assert.IsType<UnsavedOpenCopy>(browser.UnsavedCopy()).SaveAsync();
         Assert.False(second.IsCompleted);
         write.Release();
         await _fx.Ui.Run(save);
         await _fx.Ui.Run(second);
 
-        Assert.True(await second);
+        Assert.Equal(LeaveStep.Left, await second);
         Assert.Equal(2, write.Calls);
         Assert.False(editor.IsDirty);
         Assert.Equal("Lima Three", _fx.CopyJsonString("L1", "name"));
@@ -721,13 +719,13 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
 
         Task save = editor.SaveCommand.ExecuteAsync(null);
         _ = await write.Entered;
-        Task<bool> second = Assert.IsType<UnsavedOpenCopy>(browser.UnsavedCopy()).SaveAsync();
+        Task<LeaveStep> second = Assert.IsType<UnsavedOpenCopy>(browser.UnsavedCopy()).SaveAsync();
         Assert.False(second.IsCompleted);
         write.Release();
         _ = await Assert.ThrowsAsync<InvalidOperationException>(() => _fx.Ui.Run(save));
         await _fx.Ui.Run(second);
 
-        Assert.False(await second);
+        Assert.Equal(LeaveStep.Stayed, await second);
         Assert.Equal(1, write.Calls);
         Assert.True(editor.IsDirty);
     }
@@ -754,7 +752,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         answer.SetResult(UnsavedChangesChoice.Save);
         _fx.Ui.Drain();
         Assert.False(export.IsCompleted);
-        Assert.True(open.Discard());
+        Assert.Equal(LeaveStep.Left, open.Discard());
         write.Release();
         await _fx.Ui.Run(save);
         await _fx.Ui.Run(export);
@@ -802,7 +800,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
             Rename(editor, "Lima Two");
             Task save = editor.SaveCommand.ExecuteAsync(null);
             _ = await write.Entered;
-            Assert.True(Assert.IsType<UnsavedOpenCopy>(browser.UnsavedCopy()).Discard());
+            Assert.Equal(LeaveStep.Left, Assert.IsType<UnsavedOpenCopy>(browser.UnsavedCopy()).Discard());
             write.Release();
             await _fx.Ui.Run(save);
 
@@ -958,7 +956,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
 
         Task save = editor.SaveCommand.ExecuteAsync(null);
         _ = await write.Entered;
-        Assert.True(Assert.IsType<UnsavedOpenCopy>(browser.UnsavedCopy()).Discard());
+        Assert.Equal(LeaveStep.Left, Assert.IsType<UnsavedOpenCopy>(browser.UnsavedCopy()).Discard());
         await _fx.StartOpen(browser, "L2");
         write.Release();
         await _fx.Ui.Run(save);
@@ -1521,14 +1519,14 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
             await _fx.Ui.Run(browser.ReplaceStarting(Zoa, "L1"));
             Task save = editor.SaveCommand.ExecuteAsync(null);
             await _fx.Ui.Run(browser.ReplaceStarting(Zoa, "L1"));
-            Task<bool> leave = Assert.IsType<UnsavedOpenCopy>(browser.UnsavedCopy()).SaveAsync();
+            Task<LeaveStep> leave = Assert.IsType<UnsavedOpenCopy>(browser.UnsavedCopy()).SaveAsync();
             AssertSaveHeld(editor, save, write);
 
             editor.Dispose();
             await _fx.Ui.Run(save);
             await _fx.Ui.Run(leave);
 
-            Assert.False(await leave);
+            Assert.Equal(LeaveStep.Stayed, await leave);
             Assert.Equal(0, write.Calls);
             Assert.Equal("Lima", _fx.CopyJsonString("L1", "name"));
         }
@@ -2355,6 +2353,451 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         await _fx.Ui.Run(browser.ArtccSwitch);
 
         Assert.Equal(Zny, browser.SelectedArtcc);
+    }
+
+    [Fact]
+    public async Task LostArtcc_DiscardAnsweredAfterItIsListedAgain_StaysWithTheEditsKept()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await TwoArtccsWithL1Dirty();
+        var answer = new TaskCompletionSource<UnsavedAndUnexportedChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.AskCombined = () => answer.Task;
+
+        Task lost = LoseZoaWhileItsQuestionIsOpen(browser);
+        await _fx.DrainUntil(() => _fx.Prompts.CombinedAsked.Count == 1);
+        _fx.Artccs = [Zny, Zoa];
+        await _fx.Ui.Run(browser.ReloadArtccsAsync());
+        answer.SetResult(UnsavedAndUnexportedChoice.DiscardAndLeave);
+        await _fx.Ui.Run(lost);
+
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+        Assert.True(editor.IsOpen);
+        Assert.True(editor.IsDirty);
+        Assert.Equal("Lima Two", editor.General?.Name);
+        Assert.Equal("Lima", _fx.CopyJsonString("L1", "name"));
+    }
+
+    [Fact]
+    public async Task LostArtcc_DiscardAnswered_SwitchesAndDiscards()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await TwoArtccsWithL1Dirty();
+        _fx.Prompts.CombinedAnswers.Enqueue(UnsavedAndUnexportedChoice.DiscardAndLeave);
+
+        _fx.Artccs = [Zny];
+        await _fx.Ui.Run(browser.ReloadArtccsAsync());
+        await _fx.Ui.Run(browser.ResyncTask);
+
+        Assert.Single(_fx.Prompts.CombinedAsked);
+        Assert.Equal(Zny, browser.SelectedArtcc);
+        Assert.False(editor.IsOpen);
+        Assert.Equal("Lima", _fx.CopyJsonString("L1", "name"));
+    }
+
+    [Fact]
+    public async Task Pick_DiscardAnsweredAfterAReadDropsThePick_StaysWithTheEditsKept()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await TwoArtccsWithL1Dirty();
+        var answer = new TaskCompletionSource<UnsavedAndUnexportedChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.AskCombined = () => answer.Task;
+
+        browser.SelectedArtcc = Zny;
+        Task switching = browser.ArtccSwitch;
+        Assert.Single(_fx.Prompts.CombinedAsked);
+        _fx.Artccs = [Zoa];
+        await _fx.Ui.Run(browser.ReloadArtccsAsync());
+        answer.SetResult(UnsavedAndUnexportedChoice.DiscardAndLeave);
+        await _fx.Ui.Run(switching);
+
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+        Assert.Equal([Zoa], browser.Artccs);
+        Assert.True(editor.IsOpen);
+        Assert.True(editor.IsDirty);
+        Assert.Equal("Lima Two", editor.General?.Name);
+        Assert.Equal("Lima", _fx.CopyJsonString("L1", "name"));
+    }
+
+    [Fact]
+    public async Task Pick_DiscardAnsweredAfterAReadDropsBoth_SwitchesToTheDefaultAndDiscards()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await TwoArtccsWithL1Dirty();
+        var answer = new TaskCompletionSource<UnsavedAndUnexportedChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.AskCombined = () => answer.Task;
+
+        browser.SelectedArtcc = Zny;
+        Task switching = browser.ArtccSwitch;
+        _fx.Artccs = [Zla];
+        await _fx.Ui.Run(browser.ReloadArtccsAsync());
+        answer.SetResult(UnsavedAndUnexportedChoice.DiscardAndLeave);
+        await _fx.Ui.Run(switching);
+        await _fx.Ui.Run(browser.ResyncTask);
+
+        Assert.Single(_fx.Prompts.CombinedAsked);
+        Assert.Equal(Zla, browser.SelectedArtcc);
+        Assert.False(editor.IsOpen);
+        Assert.Equal("Lima", _fx.CopyJsonString("L1", "name"));
+    }
+
+    // The answer applies through the post: an edit made before it runs is not what Discard was given for.
+    [Fact]
+    public async Task ArtccSwitch_EditBetweenTheDiscardAnswerAndTheSwitch_AsksAgain()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await TwoArtccsWithL1Dirty();
+        var answer = new TaskCompletionSource<UnsavedAndUnexportedChoice>();
+        int asked = 0;
+        _fx.Prompts.AskCombined = () => (Interlocked.Increment(ref asked) == 1) ? answer.Task : Task.FromResult(UnsavedAndUnexportedChoice.Cancel);
+
+        browser.SelectedArtcc = Zny;
+        Task switching = browser.ArtccSwitch;
+        answer.SetResult(UnsavedAndUnexportedChoice.DiscardAndLeave);
+        Assert.False(switching.IsCompleted);
+        Rename(editor, "Lima Three");
+        await _fx.Ui.Run(switching);
+
+        Assert.Equal(2, _fx.Prompts.CombinedAsked.Count);
+        Assert.Equal("Lima Three", _fx.Prompts.CombinedAsked[1].OpenName);
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+        Assert.True(editor.IsOpen);
+        Assert.Equal("Lima Three", editor.General?.Name);
+        Assert.Equal("Lima", _fx.CopyJsonString("L1", "name"));
+    }
+
+    [Fact]
+    public async Task LostArtcc_SaveAnsweredAfterItIsListedAgain_StaysSaved()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await TwoArtccsWithL1Dirty();
+        var answer = new TaskCompletionSource<UnsavedAndUnexportedChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.AskCombined = () => answer.Task;
+
+        Task lost = LoseZoaWhileItsQuestionIsOpen(browser);
+        await _fx.DrainUntil(() => _fx.Prompts.CombinedAsked.Count == 1);
+        _fx.Artccs = [Zny, Zoa];
+        await _fx.Ui.Run(browser.ReloadArtccsAsync());
+        answer.SetResult(UnsavedAndUnexportedChoice.SaveAndLeave);
+        await _fx.Ui.Run(lost);
+
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+        Assert.True(editor.IsOpen);
+        Assert.False(editor.IsDirty);
+        Assert.Equal("Lima Two", _fx.CopyJsonString("L1", "name"));
+    }
+
+    [Fact]
+    public async Task CanClose_ImportReloadsTheCopyUnderTheQuestion_SaveAndClose_ClosesOverTheImport()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await DirtyFirstWithOthers();
+        var answer = new TaskCompletionSource<UnsavedAndUnexportedChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.AskCombined = () => answer.Task;
+
+        Task<bool> closing = browser.CanCloseAsync();
+        await ImportOverL1UnderTheQuestion(browser, editor);
+        answer.SetResult(UnsavedAndUnexportedChoice.SaveAndLeave);
+        await _fx.Ui.Run(closing);
+
+        Assert.True(await closing);
+        Assert.Single(_fx.Prompts.CombinedAsked);
+        Assert.Equal("Lima Imported", _fx.CopyJsonString("L1", "name"));
+        Assert.Equal("Lima Imported", editor.General?.Name);
+    }
+
+    [Fact]
+    public async Task CanClose_ImportReloadsTheCopyUnderTheQuestion_DiscardAndClose_Closes()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await DirtyFirstWithOthers();
+        var answer = new TaskCompletionSource<UnsavedAndUnexportedChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.AskCombined = () => answer.Task;
+
+        Task<bool> closing = browser.CanCloseAsync();
+        await ImportOverL1UnderTheQuestion(browser, editor);
+        answer.SetResult(UnsavedAndUnexportedChoice.DiscardAndLeave);
+        await _fx.Ui.Run(closing);
+
+        Assert.True(await closing);
+        Assert.Single(_fx.Prompts.CombinedAsked);
+        Assert.Equal("Lima Imported", _fx.CopyJsonString("L1", "name"));
+    }
+
+    [Fact]
+    public async Task CanClose_DeleteClosesTheCopyUnderTheQuestion_Closes_FileStaysDeleted()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await DirtyFirstWithOthers();
+        var answer = new TaskCompletionSource<UnsavedAndUnexportedChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.AskCombined = () => answer.Task;
+        _fx.Prompts.ConfirmDelete = true;
+        string path = _fx.Store.GetWorkingCopyPath(Zoa, "L1");
+
+        Task<bool> closing = browser.CanCloseAsync();
+        browser.SelectedTab = ScenarioBrowserTab.Local;
+        browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == "L1");
+        await _fx.Ui.Run(browser.DeleteCommand.ExecuteAsync(null));
+        Assert.False(editor.IsOpen);
+        answer.SetResult(UnsavedAndUnexportedChoice.SaveAndLeave);
+        await _fx.Ui.Run(closing);
+
+        Assert.True(await closing);
+        Assert.Single(_fx.Prompts.CombinedAsked);
+        Assert.False(File.Exists(path));
+        Assert.False(editor.IsOpen);
+    }
+
+    [Fact]
+    public async Task CanClose_CopyChangedUnderTheQuestion_Cancel_Stays()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await DirtyFirstWithOthers();
+        var answer = new TaskCompletionSource<UnsavedAndUnexportedChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.AskCombined = () => answer.Task;
+
+        Task<bool> closing = browser.CanCloseAsync();
+        await ImportOverL1UnderTheQuestion(browser, editor);
+        answer.SetResult(UnsavedAndUnexportedChoice.Cancel);
+        await _fx.Ui.Run(closing);
+
+        Assert.False(await closing);
+        Assert.Single(_fx.Prompts.CombinedAsked);
+        Assert.True(editor.IsOpen);
+        Assert.Equal("Lima Imported", editor.General?.Name);
+    }
+
+    [Fact]
+    public async Task CanClose_CopyChangedUnderTheQuestion_NewCopyUnsaved_AsksAgain()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await DirtyFirstWithOthers();
+        var answer = new TaskCompletionSource<UnsavedAndUnexportedChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int asked = 0;
+        _fx.Prompts.AskCombined = () => (Interlocked.Increment(ref asked) == 1) ? answer.Task : Task.FromResult(UnsavedAndUnexportedChoice.Cancel);
+
+        Task<bool> closing = browser.CanCloseAsync();
+        await ImportOverL1UnderTheQuestion(browser, editor);
+        Rename(editor, "Lima Three");
+        answer.SetResult(UnsavedAndUnexportedChoice.SaveAndLeave);
+        await _fx.Ui.Run(closing);
+
+        Assert.False(await closing);
+        Assert.Equal(2, _fx.Prompts.CombinedAsked.Count);
+        Assert.Equal("Lima Three", _fx.Prompts.CombinedAsked[1].OpenName);
+        Assert.Equal("Lima Imported", _fx.CopyJsonString("L1", "name"));
+        Assert.True(editor.IsDirty);
+        Assert.Equal("Lima Three", editor.General?.Name);
+    }
+
+    [Fact]
+    public async Task CanClose_CopyChangedUnderTheQuestion_SaveAndExportAll_ExportsTheMarked()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await DirtyFirstWithOthers();
+        var answer = new TaskCompletionSource<UnsavedAndUnexportedChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.AskCombined = () => answer.Task;
+        string folder = Path.Combine(_fx.Root, "out");
+        Directory.CreateDirectory(folder);
+        _fx.Prompts.ExportFolder = folder;
+
+        Task<bool> closing = browser.CanCloseAsync();
+        await ImportOverL1UnderTheQuestion(browser, editor);
+        Assert.True(browser.LocalRows.Single(r => r.Id == "L2").HasUnexportedChanges);
+        answer.SetResult(UnsavedAndUnexportedChoice.SaveAndExportAll);
+        await _fx.Ui.Run(closing);
+
+        Assert.True(await closing);
+        Assert.Single(_fx.Prompts.CombinedAsked);
+        Assert.Equal(1, _fx.Prompts.ExportFolderAsked);
+        Assert.NotEmpty(Directory.GetFiles(folder));
+        Assert.False(browser.LocalRows.Single(r => r.Id == "L2").HasUnexportedChanges);
+        Assert.Equal("Lima Imported", _fx.CopyJsonString("L1", "name"));
+    }
+
+    // The import lands after the leave's save was written and before the leave judged it: the browser's first post once
+    // the write is let go (the save's row reload, which the leave awaits) is held back until the import has run.
+    [Fact]
+    public async Task CanClose_ImportLandsAfterTheLeaveSave_JudgesAgainAndCloses()
+    {
+        _fx.AddCopy("L1", "Lima");
+        _fx.AddCopy("L2", "Mike");
+        var browserPost = new HoldNextPost(_fx.Ui);
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorWith(
+            s => s with { Post = browserPost.Post },
+            s => s with { Post = _fx.Ui.Post }
+        );
+        await _fx.OpenThrough(browser, editor, "L1");
+        Rename(editor, "Lima Two");
+        using HeldStep write = HoldWrites(editor);
+        _fx.Prompts.CombinedAnswers.Enqueue(UnsavedAndUnexportedChoice.SaveAndLeave);
+
+        Task<bool> closing = browser.CanCloseAsync();
+        _ = await write.Entered;
+        browserPost.Arm();
+        write.Release();
+        await _fx.DrainUntil(() => browserPost.Held is not null);
+        Assert.False(closing.IsCompleted);
+        Assert.Equal("Lima Two", _fx.CopyJsonString("L1", "name"));
+        Assert.Equal("Lima", browser.LocalRows.Single(r => r.Id == "L1").Name);
+        ImportOver("L1", "Lima Imported");
+        await _fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+        Assert.Equal("Lima Imported", editor.General?.Name);
+        Action? held = browserPost.Held;
+        Assert.NotNull(held);
+        held();
+        await _fx.Ui.Run(closing);
+
+        Assert.True(await closing);
+        Assert.Single(_fx.Prompts.CombinedAsked);
+        Assert.Equal("Lima Imported", _fx.CopyJsonString("L1", "name"));
+    }
+
+    [Fact]
+    public async Task ArtccSwitch_CopyChangedUnderTheQuestion_JudgesAgainAndSwitches()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await TwoArtccsWithL1Dirty();
+        var answer = new TaskCompletionSource<UnsavedAndUnexportedChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.AskCombined = () => answer.Task;
+
+        browser.SelectedArtcc = Zny;
+        Task switching = browser.ArtccSwitch;
+        await ImportOverL1UnderTheQuestion(browser, editor);
+        answer.SetResult(UnsavedAndUnexportedChoice.SaveAndLeave);
+        await _fx.Ui.Run(switching);
+        await _fx.Ui.Run(browser.ResyncTask);
+
+        Assert.Equal(Zny, browser.SelectedArtcc);
+        Assert.Single(_fx.Prompts.CombinedAsked);
+        Assert.Empty(_fx.Prompts.UnexportedAsked);
+        Assert.Equal("Lima Imported", _fx.CopyJsonString("L1", "name"));
+    }
+
+    [Fact]
+    public async Task Export_CopyChangedUnderTheQuestion_JudgesAgainAndExports() =>
+        Assert.True(
+            await SettleWithTheCopyChangedUnderTheQuestion(
+                e => e.PrepareForExportAsync(Zoa, "L1"),
+                UnsavedChangesContext.Export,
+                UnsavedChangesChoice.Save
+            )
+        );
+
+    [Fact]
+    public async Task Export_CopyChangedUnderTheQuestion_Cancel_DoesNotExport() =>
+        Assert.False(
+            await SettleWithTheCopyChangedUnderTheQuestion(
+                e => e.PrepareForExportAsync(Zoa, "L1"),
+                UnsavedChangesContext.Export,
+                UnsavedChangesChoice.Cancel
+            )
+        );
+
+    [Fact]
+    public async Task Merge_CopyChangedUnderTheQuestion_JudgesAgainAndReadsIt() =>
+        Assert.True(
+            await SettleWithTheCopyChangedUnderTheQuestion(
+                e => e.PrepareForMergeAsync(Zoa, "L1"),
+                UnsavedChangesContext.Merge,
+                UnsavedChangesChoice.Save
+            )
+        );
+
+    [Fact]
+    public async Task Merge_CopyChangedUnderTheQuestion_Cancel_DoesNotReadIt() =>
+        Assert.False(
+            await SettleWithTheCopyChangedUnderTheQuestion(
+                e => e.PrepareForMergeAsync(Zoa, "L1"),
+                UnsavedChangesContext.Merge,
+                UnsavedChangesChoice.Cancel
+            )
+        );
+
+    [Fact]
+    public async Task TestInRoom_CopyChangedUnderTheQuestion_JudgesAgainAndLoadsIt() =>
+        Assert.True(
+            await SettleWithTheCopyChangedUnderTheQuestion(
+                e => e.PrepareForTestInRoomAsync(Zoa, "L1"),
+                UnsavedChangesContext.TestInRoom,
+                UnsavedChangesChoice.Save
+            )
+        );
+
+    [Fact]
+    public async Task TestInRoom_CopyChangedUnderTheQuestion_Cancel_DoesNotLoadIt() =>
+        Assert.False(
+            await SettleWithTheCopyChangedUnderTheQuestion(
+                e => e.PrepareForTestInRoomAsync(Zoa, "L1"),
+                UnsavedChangesContext.TestInRoom,
+                UnsavedChangesChoice.Cancel
+            )
+        );
+
+    // L1 dirty, its unsaved-changes question (as the guard asks it) answered with the given choice only after an import
+    // reloaded the copy; the guard's answer once it ran.
+    private async Task<bool> SettleWithTheCopyChangedUnderTheQuestion(
+        Func<ScenarioEditorViewModel, Task<bool>> guard,
+        UnsavedChangesContext context,
+        UnsavedChangesChoice choice
+    )
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await DirtyFirstWithOthers();
+        var answer = new TaskCompletionSource<UnsavedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.Ask = () => answer.Task;
+
+        Task<bool> settled = guard(editor);
+        await ImportOverL1UnderTheQuestion(browser, editor);
+        answer.SetResult(choice);
+        await _fx.Ui.Run(settled);
+
+        Assert.Equal([context], _fx.Prompts.UnsavedContexts);
+        Assert.Equal("Lima Imported", _fx.CopyJsonString("L1", "name"));
+        Assert.False(editor.IsDirty);
+        return await settled;
+    }
+
+    // An import of L1 keeping its id, its replace question answered yes, run to its end while a leave question is open:
+    // the editor reloads the copy from the import.
+    private async Task ImportOverL1UnderTheQuestion(ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor)
+    {
+        _fx.Prompts.ConfirmReplace = true;
+        ImportOver("L1", "Lima Imported");
+        await _fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+        Assert.Equal("Lima Imported", editor.General?.Name);
+        Assert.False(editor.IsDirty);
+    }
+
+    // ZOA lost by a read while its question is pending; the read's task, which finishes once the answer applied.
+    private Task LoseZoaWhileItsQuestionIsOpen(ScenarioBrowserViewModel browser)
+    {
+        _fx.Artccs = [Zny];
+        return browser.ReloadArtccsAsync();
+    }
+
+    // The window closing (the browser's close guard) or the ARTCC switching to ZNY (a pick): true when it went on.
+    private async Task<bool> LeaveThroughTheGuardAsync(ScenarioBrowserViewModel browser, bool closing)
+    {
+        if (closing)
+        {
+            Task<bool> answer = browser.CanCloseAsync();
+            await _fx.Ui.Run(answer);
+            return await answer;
+        }
+
+        browser.SelectedArtcc = Zny;
+        await _fx.Ui.Run(browser.ArtccSwitch);
+        await _fx.Ui.Run(browser.ResyncTask);
+        return browser.SelectedArtcc == Zny;
+    }
+
+    // The browser's post seam: once armed, the next action it is given is kept back for the test to run, and every other
+    // is queued as usual.
+    private sealed class HoldNextPost(QueuedPost queue)
+    {
+        private int _armed;
+        private Action? _held;
+
+        public Action? Held => Volatile.Read(ref _held);
+
+        public void Arm() => Volatile.Write(ref _armed, 1);
+
+        public void Post(Action action)
+        {
+            if (Interlocked.Exchange(ref _armed, 0) == 1)
+            {
+                Volatile.Write(ref _held, action);
+                return;
+            }
+
+            queue.Post(action);
+        }
     }
 
     private static void Rename(ScenarioEditorViewModel editor, string name)

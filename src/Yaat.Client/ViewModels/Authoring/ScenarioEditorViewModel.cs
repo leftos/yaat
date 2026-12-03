@@ -336,7 +336,8 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     /// The browser's <see cref="ScenarioBrowserViewModel.ExportGuard"/>: whether a working copy may be exported now. True
     /// at once unless it is the open copy with unsaved edits; then the unsaved-changes question is asked as before an
     /// export. Save saves and goes on only once saved; Discard drops the edits by re-reading the saved file and goes on;
-    /// Cancel (or a failed prompt) stops. False when the open copy changed while the question was pending.
+    /// Cancel (or a failed prompt) stops. When the open copy changed while the question was pending, what is open then is
+    /// judged again.
     /// </summary>
     /// <param name="artccId">The ARTCC whose folder holds the copy.</param>
     /// <param name="id">The working copy's id.</param>
@@ -382,34 +383,53 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     }
 
     // True at once unless the copy is open with unsaved edits; then the question is asked: Save saves, Discard re-reads
-    // the saved file, Cancel (or a failed prompt) stops. False when the open copy changed while the question was pending.
-    // The question flow is held from here to the answer, the save it starts included.
+    // the saved file, Cancel (or a failed prompt) stops, whatever happened to the copy meanwhile. When the open copy
+    // changed while the question was pending, what is open then is judged again for Save and Discard. False once the
+    // editor is disposed. The question flow is held from here to the answer, the save it starts included.
     private async Task<bool> SettleUnsavedAsync(string artccId, string id, UnsavedChangesContext context, string what)
     {
         using IDisposable flow = _browser.BeginQuestionFlow();
-        await SaveSettledAsync();
-        if (!IsOpenCopy(artccId, id) || (Session is not { IsDirty: true } session))
+        while (!_disposed)
         {
-            return true;
+            await SaveSettledAsync();
+            if (!IsOpenCopy(artccId, id) || (Session is not { IsDirty: true } session))
+            {
+                return true;
+            }
+
+            UnsavedChangesChoice? choice = await AskSettleAsync(session, context, what);
+            if ((choice is not { } answer) || (answer == UnsavedChangesChoice.Cancel))
+            {
+                return false;
+            }
+
+            if (ReferenceEquals(Session, session))
+            {
+                return await ActOnSettleAsync(session, answer, artccId, id);
+            }
         }
 
-        UnsavedChangesChoice choice;
+        return false;
+    }
+
+    // The question SettleUnsavedAsync asks; null when the prompt failed.
+    private async Task<UnsavedChangesChoice?> AskSettleAsync(ScenarioEditSession session, UnsavedChangesContext context, string what)
+    {
         try
         {
-            choice = await _services.Prompts.AskUnsavedChangesAsync(DisplayName(session), context);
+            return await _services.Prompts.AskUnsavedChangesAsync(DisplayName(session), context);
         }
         catch (Exception ex)
         {
             LogFailure(ex, what);
-            return false;
+            return null;
         }
+    }
 
-        if (!ReferenceEquals(Session, session))
-        {
-            return false;
-        }
-
-        switch (choice)
+    // The answer over the session it was asked about: Save saves, Discard re-reads the saved file, Cancel stops.
+    private async Task<bool> ActOnSettleAsync(ScenarioEditSession session, UnsavedChangesChoice answer, string artccId, string id)
+    {
+        switch (answer)
         {
             case UnsavedChangesChoice.Save:
                 return await TrySaveAsync(session);
@@ -637,47 +657,62 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         NotifyState();
     }
 
-    // The browser's UnsavedCopy: the open copy when it has unsaved edits; its save and discard act only while that session
-    // is still the one open.
-    private UnsavedOpenCopy? UnsavedCopy() =>
-        (Session is { IsDirty: true } session)
-            ? new UnsavedOpenCopy(
-                session.ArtccId,
-                session.ScenarioId,
-                DisplayName(session),
-                () => SaveIfStillOpenAsync(session),
-                () => DiscardIfStillOpen(session)
-            )
-            : null;
-
-    private async Task<bool> SaveIfStillOpenAsync(ScenarioEditSession session) =>
-        ReferenceEquals(Session, session) && await SaveBeforeLeaveAsync(session);
-
-    private bool DiscardIfStillOpen(ScenarioEditSession session)
+    // The browser's UnsavedCopy: the open copy when it has unsaved edits, with its edit count as read; its save and a
+    // close's discard act only while that session is still the one open, a switch's discard only while no edit was made
+    // since either.
+    private UnsavedOpenCopy? UnsavedCopy()
     {
-        if (!ReferenceEquals(Session, session))
+        if (Session is not { IsDirty: true } session)
         {
-            return false;
+            return null;
+        }
+
+        int edits = _edits;
+        return new UnsavedOpenCopy(
+            session.ArtccId,
+            session.ScenarioId,
+            DisplayName(session),
+            () => SaveIfStillOpenAsync(session),
+            () => DiscardIfStillCovered(session, null),
+            () => DiscardIfStillCovered(session, edits)
+        );
+    }
+
+    private async Task<LeaveStep> SaveIfStillOpenAsync(ScenarioEditSession session) =>
+        ReferenceEquals(Session, session) ? await SaveBeforeLeaveAsync(session) : LeaveStep.Changed;
+
+    // Closes the session unsaved while it is the one the answer was given for and, when an edit count is given, unedited
+    // since; else the leave judges again what is open now.
+    private LeaveStep DiscardIfStillCovered(ScenarioEditSession session, int? edits)
+    {
+        if (!ReferenceEquals(Session, session) || ((edits is { } count) && (count != _edits)))
+        {
+            return LeaveStep.Changed;
         }
 
         CloseSession();
-        return true;
+        return LeaveStep.Left;
     }
 
     // The browser's close and ARTCC-switch Save: saves, then has the browser re-read its rows without moving its selection
-    // (it is on the ARTCC being switched to); true when saved and the session is still the one open afterwards. Nothing
-    // written answers as the open's leave does: true once the session asked about is no longer the one open (the overwrite
-    // question's Discard reloaded it), so the leave goes on over the clean copy; false when that session is still open or
-    // the editor was disposed.
-    private async Task<bool> SaveBeforeLeaveAsync(ScenarioEditSession session)
+    // (it is on the ARTCC being switched to); Left when saved and the session is still the one open afterwards. Changed
+    // once the session asked about is no longer the one open, written or not (an import reloaded it, the overwrite
+    // question's Discard reloaded it), so the browser judges what is open now; Stayed when nothing was written and that
+    // session is still open, or the editor was disposed.
+    private async Task<LeaveStep> SaveBeforeLeaveAsync(ScenarioEditSession session)
     {
-        if (!await TrySaveAsync(session))
+        bool saved = await TrySaveAsync(session);
+        if (saved)
         {
-            return !_disposed && !ReferenceEquals(Session, session);
+            await _browser.NotifyWorkingCopySavedAsync(session.ArtccId, null);
         }
 
-        await _browser.NotifyWorkingCopySavedAsync(session.ArtccId, null);
-        return ReferenceEquals(Session, session);
+        if (ReferenceEquals(Session, session))
+        {
+            return saved ? LeaveStep.Left : LeaveStep.Stayed;
+        }
+
+        return _disposed ? LeaveStep.Stayed : LeaveStep.Changed;
     }
 
     private void OnOpenRequested(object? sender, ScenarioOpenRequestedEventArgs e) => OpenTask = OpenAsync(e.ArtccId, e.Id);

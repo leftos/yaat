@@ -245,17 +245,11 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         await _ui.Run(vm.ResyncTask);
         bool asked = false;
         vm.UnsavedCopy = () =>
-            new UnsavedOpenCopy(
-                Zoa,
-                "L1",
-                "Lima",
-                () => Task.FromResult(false),
-                () =>
-                {
-                    asked = true;
-                    return false;
-                }
-            );
+            StayingCopy(() =>
+            {
+                asked = true;
+                return LeaveStep.Stayed;
+            });
 
         await _ui.Run(vm.ReloadArtccsAsync());
 
@@ -432,17 +426,11 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         vm.SaveSettled = () => Task.CompletedTask;
         int asked = 0;
         vm.UnsavedCopy = () =>
-            new UnsavedOpenCopy(
-                Zoa,
-                "L1",
-                "Lima",
-                () => Task.FromResult(false),
-                () =>
-                {
-                    asked++;
-                    return false;
-                }
-            );
+            StayingCopy(() =>
+            {
+                asked++;
+                return LeaveStep.Stayed;
+            });
         reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
         await _ui.Run(vm.ReloadArtccsAsync());
 
@@ -502,17 +490,11 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         reads.Enqueue(Done([Zny], ArtccListOrigin.Server, null));
         bool declined = false;
         vm.UnsavedCopy = () =>
-            new UnsavedOpenCopy(
-                Zoa,
-                "L1",
-                "Lima",
-                () => Task.FromResult(false),
-                () =>
-                {
-                    declined = true;
-                    return false;
-                }
-            );
+            StayingCopy(() =>
+            {
+                declined = true;
+                return LeaveStep.Stayed;
+            });
 
         await _ui.Run(vm.ReloadArtccsAsync());
 
@@ -946,17 +928,11 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         await _ui.Run(vm.ResyncTask);
         int asked = 0;
         vm.UnsavedCopy = () =>
-            new UnsavedOpenCopy(
-                Zoa,
-                "L1",
-                "Lima",
-                () => Task.FromResult(false),
-                () =>
-                {
-                    asked++;
-                    return false;
-                }
-            );
+            StayingCopy(() =>
+            {
+                asked++;
+                return LeaveStep.Stayed;
+            });
 
         reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
         await _ui.Run(vm.ReloadArtccsAsync());
@@ -979,17 +955,11 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         await _ui.Run(vm.ResyncTask);
         int asked = 0;
         vm.UnsavedCopy = () =>
-            new UnsavedOpenCopy(
-                Zoa,
-                "L1",
-                "Lima",
-                () => Task.FromResult(false),
-                () =>
-                {
-                    asked++;
-                    return false;
-                }
-            );
+            StayingCopy(() =>
+            {
+                asked++;
+                return LeaveStep.Stayed;
+            });
 
         reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
         await _ui.Run(vm.ReloadArtccsAsync());
@@ -1014,17 +984,11 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         await _ui.Run(vm.ResyncTask);
         int asked = 0;
         vm.UnsavedCopy = () =>
-            new UnsavedOpenCopy(
-                Zoa,
-                "L1",
-                "Lima",
-                () => Task.FromResult(false),
-                () =>
-                {
-                    asked++;
-                    return false;
-                }
-            );
+            StayingCopy(() =>
+            {
+                asked++;
+                return LeaveStep.Stayed;
+            });
 
         reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
         await _ui.Run(vm.ReloadArtccsAsync());
@@ -1055,17 +1019,11 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         await _ui.Run(vm.ResyncTask);
         int asked = 0;
         vm.UnsavedCopy = () =>
-            new UnsavedOpenCopy(
-                Zoa,
-                "L1",
-                "Lima",
-                () => Task.FromResult(false),
-                () =>
-                {
-                    asked++;
-                    return false;
-                }
-            );
+            StayingCopy(() =>
+            {
+                asked++;
+                return LeaveStep.Stayed;
+            });
 
         reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
         await _ui.Run(vm.ReloadArtccsAsync());
@@ -1096,17 +1054,11 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         await _ui.Run(vm.ResyncTask);
         int asked = 0;
         vm.UnsavedCopy = () =>
-            new UnsavedOpenCopy(
-                Zoa,
-                "L1",
-                "Lima",
-                () => Task.FromResult(false),
-                () =>
-                {
-                    asked++;
-                    return false;
-                }
-            );
+            StayingCopy(() =>
+            {
+                asked++;
+                return LeaveStep.Stayed;
+            });
 
         reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
         await _ui.Run(vm.ReloadArtccsAsync());
@@ -1123,17 +1075,11 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         Assert.Equal(Zoa, vm.SelectedArtcc);
 
         vm.UnsavedCopy = () =>
-            new UnsavedOpenCopy(
-                Zoa,
-                "L1",
-                "Lima",
-                () => Task.FromResult(false),
-                () =>
-                {
-                    asked++;
-                    return false;
-                }
-            );
+            StayingCopy(() =>
+            {
+                asked++;
+                return LeaveStep.Stayed;
+            });
         reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
         await _ui.Run(vm.ReloadArtccsAsync());
 
@@ -1183,17 +1129,11 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         await _ui.Run(vm.ResyncTask);
         int asked = 0;
         vm.UnsavedCopy = () =>
-            new UnsavedOpenCopy(
-                Zoa,
-                "L1",
-                "Lima",
-                () => Task.FromResult(false),
-                () =>
-                {
-                    asked++;
-                    return false;
-                }
-            );
+            StayingCopy(() =>
+            {
+                asked++;
+                return LeaveStep.Stayed;
+            });
 
         reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
         await _ui.Run(vm.ReloadArtccsAsync());
@@ -3323,6 +3263,10 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         private TaskCompletionSource StartedSource(string artcc) =>
             _started.GetOrAdd(artcc, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
     }
+
+    // L1 "Lima" of ZOA as an open copy with unsaved edits: its save writes nothing, and both of its discards run the given one.
+    private static UnsavedOpenCopy StayingCopy(Func<LeaveStep> discard) =>
+        new(Zoa, "L1", "Lima", () => Task.FromResult(LeaveStep.Stayed), discard, discard);
 
     private sealed class FakePrompts : IScenarioBrowserPrompts
     {

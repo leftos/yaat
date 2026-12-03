@@ -22,6 +22,8 @@
 - The Scenario Editor asks about an ARTCC the server stopped listing only after any open question, never again once kept, and never downloads it twice.
 - A save that lands during a Scenario Editor export keeps the copy marked Unexported, and a zip carries the YAAT-only settings it exported.
 - A Scenario Editor copy with no unsaved edits shows an import that replaced it while it was opening, instead of the older text.
+- Discard at a Scenario Editor ARTCC switch drops the edits only when the switch happens, and asks again if the copy changed meanwhile.
+- A Scenario Editor unsaved-changes question answered after an import reloaded the copy is judged again over what is open, and Cancel always stops.
 
 ## v0.21.0-beta [2026/12/02]
 

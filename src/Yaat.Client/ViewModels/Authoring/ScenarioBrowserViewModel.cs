@@ -50,6 +50,10 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
     // The switch guard still waiting on the user's answer; null when none is pending.
     private Task<bool>? _switchGuard;
 
+    // The open copy a switch's "Discard and switch" was answered for: discarded at the switch's commit only while it still
+    // covers the open session, dropped by every branch that stays.
+    private UnsavedOpenCopy? _discardConsent;
+
     // The shown ARTCC whose loss the user declined: it stays listed until a read lists it again or the user switches away.
     private string? _declinedLoss;
 
@@ -266,10 +270,10 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
 
     /// <summary>
     /// Whether the browser may switch to another ARTCC now, asked as <see cref="CanCloseAsync"/> asks it about the ARTCC
-    /// being left.
+    /// being left. Its Discard discards nothing: it is recorded, and acted on when the switch commits.
     /// </summary>
     /// <returns>True to switch.</returns>
-    public Task<bool> CanSwitchArtccAsync() => AskBeforeLeaving(UnexportedChangesContext.SwitchArtcc);
+    internal Task<bool> CanSwitchArtccAsync() => AskBeforeLeaving(UnexportedChangesContext.SwitchArtcc);
 
     /// <summary>
     /// Gets how many question flows are in progress: the leave questions, every prompt and picker of a command, and the
@@ -650,11 +654,13 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
     {
         if (_disposed || (_artcc is not { } shown))
         {
+            _discardConsent = null;
             return Task.CompletedTask;
         }
 
         if (outcome != GuardOutcome.Allowed)
         {
+            _discardConsent = null;
             RememberDecline(outcome, shown);
             KeepArtccListed(shown);
             StartReloadResync(startResync);
@@ -663,8 +669,14 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
 
         if (Artccs.Contains(shown))
         {
+            _discardConsent = null;
             StartReloadResync(startResync);
             return Task.CompletedTask;
+        }
+
+        if (CommitDiscardConsent(answer => ApplyReloadAnswerAsync(answer, startResync)) is { } instead)
+        {
+            return instead;
         }
 
         string? target = DefaultArtcc(Artccs);
@@ -745,6 +757,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         _artcc = null;
         _declinedLoss = null;
         _lossPending = false;
+        _discardConsent = null;
         ClearArtccState();
         ShowNoArtcc(_listEmptyText);
     }
@@ -816,12 +829,18 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
 
         if (outcome != GuardOutcome.Allowed)
         {
+            _discardConsent = null;
             OnPropertyChanged(nameof(SelectedArtcc));
             return KeepShownArtccAsync(outcome == GuardOutcome.Declined);
         }
 
         if ((value != _artcc) && Artccs.Contains(value))
         {
+            if (CommitDiscardConsent(answer => SwitchIfAllowed(value, answer)) is { } instead)
+            {
+                return instead;
+            }
+
             _services.Preferences.SetScenarioEditorLastArtcc(value);
             return SwitchToAsync(value);
         }
@@ -845,6 +864,22 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         }
 
         return Task.CompletedTask;
+    }
+
+    // On the UI thread, at a switch's commit, in the turn that switches: the Discard the leave question recorded discards
+    // the copy only while it still covers the open session (the same session, no edit since). Null to go on with the
+    // switch; else what replaces it: the guard asked again when the consent no longer covers, or the answer applied as
+    // declined when nothing was discarded and the copy is still open.
+    private Task? CommitDiscardConsent(Func<GuardOutcome, Task> apply)
+    {
+        UnsavedOpenCopy? consent = _discardConsent;
+        _discardConsent = null;
+        return consent?.DiscardIfCovered() switch
+        {
+            null or LeaveStep.Left => null,
+            LeaveStep.Changed => SwitchAfterGuardAsync(apply),
+            _ => apply(GuardOutcome.Declined),
+        };
     }
 
     // The switch guard's answer: the user allowed the switch, declined it, or the question failed to answer.
@@ -925,6 +960,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         _artcc = artcc;
         _declinedLoss = null;
         _lossPending = false;
+        _discardConsent = null;
         ClearArtccState();
         await ReloadAsync(artcc, null, null).ConfigureAwait(false);
         await OnUiAsync(() =>
@@ -1259,29 +1295,117 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         return FirstNames(LocalRows.Any(IsOpenRow) ? names : [.. names, open.Name]);
     }
 
-    // Plain awaits: the answer is acted on in the caller's context, the UI thread, where the editor saves or discards.
+    // Plain awaits: the answer is acted on in the caller's context, the UI thread, where the editor saves or discards. An
+    // answer whose copy changed under it (an import reloaded it, a delete closed it) is judged again over what is open
+    // now, keeping the answer's export choice: nothing unsaved leaves (exporting the marked copies first for Save and
+    // export all), a copy unsaved now asks the question again. Cancel and a prompt that fails stay.
     private async Task<bool> AskUnsavedAndUnexportedAsync(UnsavedOpenCopy open, string[] names, UnexportedChangesContext context)
     {
-        UnsavedAndUnexportedChoice choice;
+        UnsavedOpenCopy asked = open;
+        string[] listed = names;
+        while (true)
+        {
+            UnsavedAndUnexportedChoice choice = await AskCombinedChoiceAsync(asked, listed, context);
+            LeaveStep step = await ActOnCombinedChoiceAsync(asked, choice, context);
+            if (step != LeaveStep.Changed)
+            {
+                return step == LeaveStep.Left;
+            }
+
+            OpenNow now = await JudgeOpenNowAsync();
+            if (!now.Read)
+            {
+                return false;
+            }
+
+            if (now.Open is not { } next)
+            {
+                return (choice != UnsavedAndUnexportedChoice.SaveAndExportAll) || await ExportBeforeLeavingAsync(now.Jobs);
+            }
+
+            asked = next;
+            listed = now.Names;
+        }
+    }
+
+    // A prompt that fails answers Cancel, with a notice.
+    private async Task<UnsavedAndUnexportedChoice> AskCombinedChoiceAsync(UnsavedOpenCopy open, string[] names, UnexportedChangesContext context)
+    {
         try
         {
-            choice = await _services.Prompts.AskUnsavedAndUnexportedAsync(open.Name, names, context);
+            return await _services.Prompts.AskUnsavedAndUnexportedAsync(open.Name, names, context);
         }
         catch (Exception ex)
         {
             LogFailure(ex, "asking about unsaved and unexported changes");
             AddNotice($"Unexported changes: {ex.Message}");
-            return false;
+            return UnsavedAndUnexportedChoice.Cancel;
         }
+    }
 
+    // The answer acted on: Left to go on, Stayed to stay, Changed when the copy asked about is no longer the open one.
+    private async Task<LeaveStep> ActOnCombinedChoiceAsync(UnsavedOpenCopy open, UnsavedAndUnexportedChoice choice, UnexportedChangesContext context)
+    {
         return choice switch
         {
-            UnsavedAndUnexportedChoice.DiscardAndLeave => open.Discard(),
+            UnsavedAndUnexportedChoice.DiscardAndLeave => DiscardOrConsent(open, context),
             UnsavedAndUnexportedChoice.SaveAndLeave => await open.SaveAsync(),
-            UnsavedAndUnexportedChoice.SaveAndExportAll => await open.SaveAsync() && await ExportAllAfterSaveAsync(open),
-            _ => false,
+            UnsavedAndUnexportedChoice.SaveAndExportAll => await SaveThenExportAllAsync(open),
+            _ => LeaveStep.Stayed,
         };
     }
+
+    // Save and export all: the export runs once the open copy is saved and still the one open.
+    private async Task<LeaveStep> SaveThenExportAllAsync(UnsavedOpenCopy open)
+    {
+        LeaveStep saved = await open.SaveAsync();
+        if (saved != LeaveStep.Left)
+        {
+            return saved;
+        }
+
+        return (await ExportAllAfterSaveAsync(open)) ? LeaveStep.Left : LeaveStep.Stayed;
+    }
+
+    // A close discards at the answer. A switch only records the consent, which its commit acts on (CommitDiscardConsent);
+    // a copy with nothing unsaved any more needs none, and the switch goes on.
+    private LeaveStep DiscardOrConsent(UnsavedOpenCopy open, UnexportedChangesContext context)
+    {
+        if (context != UnexportedChangesContext.SwitchArtcc)
+        {
+            return open.Discard();
+        }
+
+        _discardConsent = (UnsavedCopy() is null) ? null : open;
+        return LeaveStep.Left;
+    }
+
+    // On the UI thread: the rows re-read and what is open now, with the marked copies as full exports.
+    private async Task<OpenNow> JudgeOpenNowAsync()
+    {
+        var now = new OpenNow(false, null, [], []);
+        await OnUiAsync(() =>
+            {
+                if (!TryRereadRows())
+                {
+                    return;
+                }
+
+                ScenarioBrowserRowViewModel[] marked = MarkedRows();
+                UnsavedOpenCopy? open = UnsavedCopy();
+                ExportJob[] jobs = (_artcc is { } artcc) ? FullJobs(artcc, marked) : [];
+                now = new OpenNow(true, open, (open is null) ? [] : ListedWith(open, marked), jobs);
+            })
+            .ConfigureAwait(false);
+        return now;
+    }
+
+    private async Task<bool> ExportBeforeLeavingAsync(ExportJob[] jobs) =>
+        (jobs.Length == 0) || await ExportAllBeforeLeavingAsync(jobs).ConfigureAwait(false);
+
+    // What a leave question's answer finds open once its copy changed: whether the rows were re-read, the open copy with
+    // unsaved edits (null for none), the names the question would list with it, and the marked copies' exports.
+    private sealed record OpenNow(bool Read, UnsavedOpenCopy? Open, string[] Names, ExportJob[] Jobs);
 
     // Save and export all, once the open copy is saved: the rows are re-read on the UI thread, then every marked copy of
     // the shown ARTCC and the open copy, wherever its ARTCC is, are exported.
@@ -1542,6 +1666,36 @@ public sealed class ScenarioWorkingCopyReplacedEventArgs(string artccId, string 
 /// <param name="ArtccId">The ARTCC whose folder holds it.</param>
 /// <param name="Id">Its id.</param>
 /// <param name="Name">Its name as edited, which the question names.</param>
-/// <param name="SaveAsync">Saves it: true once saved and still the copy open.</param>
-/// <param name="Discard">Closes it without saving: false when another copy was opened meanwhile.</param>
-public sealed record UnsavedOpenCopy(string ArtccId, string Id, string Name, Func<Task<bool>> SaveAsync, Func<bool> Discard);
+/// <param name="SaveAsync">
+/// Saves it: Left once saved and still the copy open, Stayed when nothing was written and it is still open, Changed when
+/// another session is open now, written or not.
+/// </param>
+/// <param name="Discard">Closes it without saving, at a close's answer: Changed when another session is open now.</param>
+/// <param name="DiscardIfCovered">
+/// What a switch's commit runs for the Discard answer: closes it without saving only while it is the same session with no
+/// edit made since it was read, else Changed.
+/// </param>
+public sealed record UnsavedOpenCopy(
+    string ArtccId,
+    string Id,
+    string Name,
+    Func<Task<LeaveStep>> SaveAsync,
+    Func<LeaveStep> Discard,
+    Func<LeaveStep> DiscardIfCovered
+);
+
+/// <summary>Where an open copy's action, taken for a leave question's answer, left the leave.</summary>
+public enum LeaveStep
+{
+    /// <summary>Done: the leave goes on.</summary>
+    Left,
+
+    /// <summary>Nothing done and the copy asked about is still open: the leave stays.</summary>
+    Stayed,
+
+    /// <summary>
+    /// The copy asked about is no longer the one open, or was edited since the question (an import reloaded it, a delete
+    /// closed it): what is open now is judged again.
+    /// </summary>
+    Changed,
+}

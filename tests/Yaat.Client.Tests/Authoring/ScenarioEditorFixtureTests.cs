@@ -99,11 +99,7 @@ public sealed class ScenarioEditorFixtureTests
     // Moves both shared preferences off their saved values and makes the temp root, so a teardown that skips either shows.
     private static SavedState Change(ScenarioEditorFixture fixture)
     {
-        var saved = new SavedState(
-            fixture.Preferences.ArtccId,
-            fixture.Preferences.ScenarioEditorLastArtcc,
-            Path.GetDirectoryName(fixture.ArtccCacheDir)!
-        );
+        var saved = new SavedState(fixture.Preferences.ArtccId, fixture.Preferences.ScenarioEditorLastArtcc, fixture.Root);
         Directory.CreateDirectory(fixture.ArtccCacheDir);
         fixture.Preferences.SetArtccId(saved.ArtccId == "ZLA" ? "ZOA" : "ZLA");
         fixture.Preferences.SetScenarioEditorLastArtcc(saved.LastArtcc == "ZSE" ? "ZOA" : "ZSE");

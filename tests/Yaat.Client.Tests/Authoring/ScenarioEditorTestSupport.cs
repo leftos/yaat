@@ -50,6 +50,9 @@ internal sealed class ScenarioEditorFixture : IDisposable
     /// <summary>Gets or sets the ARTCCs the user may edit.</summary>
     public IReadOnlyList<string> Artccs { get; set; } = [Zoa];
 
+    /// <summary>Gets the temp folder every file of this fixture lives under.</summary>
+    internal string Root => _root;
+
     /// <summary>Gets the folder the editor's ARTCC config source keeps its saved copies in.</summary>
     public string ArtccCacheDir => Path.Combine(_root, "artcc");
 
@@ -254,7 +257,8 @@ internal sealed class ScenarioEditorFixture : IDisposable
         Assert.Empty(Prompts.UnscopedPrompts);
     }
 
-    // Runs one teardown step and returns the first exception seen so far, the step's own when none came before it.
+    // Runs one teardown step and returns the first exception seen so far, the step's own when none came before it; a
+    // later step's exception goes to the test's output.
     private static Exception? Attempt(Action step, Exception? first)
     {
         try
@@ -264,7 +268,13 @@ internal sealed class ScenarioEditorFixture : IDisposable
         }
         catch (Exception e)
         {
-            return first ?? e;
+            if (first is null)
+            {
+                return e;
+            }
+
+            TestContext.Current.TestOutputHelper?.WriteLine($"A later teardown step also failed: {e}");
+            return first;
         }
     }
 
