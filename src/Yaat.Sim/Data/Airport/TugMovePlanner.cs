@@ -1466,7 +1466,7 @@ internal sealed class TugPlanBuilder
     private const string RampName = "RAMP";
 
     /// <summary>How far a move onto a stop point, push or pull, may run past it.</summary>
-    private const double StopOvershootToleranceFt = 3.0;
+    internal const double StopOvershootToleranceFt = 3.0;
 
     /// <summary>
     /// How far past the lane's heading a lane goal's final pull onto its line may swing the nose before it turns back,
@@ -4732,8 +4732,7 @@ internal sealed class TugPlanBuilder
             return new TugVerdict("a move ran past its travel budget", null, null, null);
         }
 
-        (string? shapeReason, double? finalPullOvershootFt) =
-            goal.Shape == TugGoalShape.Faced ? FacedDropReason(goal, candidate, offStand) : (null, null);
+        (string? shapeReason, double? finalPullOvershootFt) = ShapeDropReason(goal, candidate, offStand);
         if (HintMissReason(candidate.Traces) is { } hintMiss)
         {
             return new TugVerdict(shapeReason, null, finalPullOvershootFt, hintMiss);
@@ -4745,6 +4744,19 @@ internal sealed class TugPlanBuilder
             ?? (_request.Forced ? null : NeighbourRefusal(goal, candidate));
         return new TugVerdict(shapeReason, path, finalPullOvershootFt, null);
     }
+
+    /// <summary>
+    /// The shape rule a candidate breaks, by its goal's shape: a faced goal's (<see cref="FacedDropReason"/>), with its final
+    /// line pull's overshoot; a <c>PUSHP</c>'s taxiway line's stop overshoot (<see cref="LineStopDropReason"/>); none for any
+    /// other shape.
+    /// </summary>
+    private (string? Reason, double? FinalPullOvershootFt) ShapeDropReason(ResolvedTugGoal goal, TugCandidate candidate, bool offStand) =>
+        goal.Shape switch
+        {
+            TugGoalShape.Faced => FacedDropReason(goal, candidate, offStand),
+            TugGoalShape.TaxiwayLine => (LineStopDropReason(goal, candidate), null),
+            _ => (null, null),
+        };
 
     /// <summary>
     /// The hint step: why a candidate misses the pass-through hints, or null when it passes them all. A hint is passed at
@@ -4967,10 +4979,33 @@ internal sealed class TugPlanBuilder
             return (reason, null);
         }
 
-        return (StopOvershootFt(last, goal) is { } stopFt) && (stopFt > StopOvershootToleranceFt)
-            ? (StopOvershootReason(last.Move.Kind, stopFt), linePull ? stopFt : null)
-            : (OvershootDropReason(goal, [last]), null);
+        double? stopFt = StopOvershootFt(last, goal);
+        return PastStopReason(last, stopFt) is { } pastStop ? (pastStop, linePull ? stopFt : null) : (OvershootDropReason(goal, [last]), null);
     }
+
+    /// <summary>
+    /// The shape rule a <c>PUSHP</c> candidate (a taxiway-line goal with a <see cref="TugGoal.StopAt"/>) breaks, or null:
+    /// its last line move, onto the stop past the point, ran past that stop by more than a faced goal's move onto its stop
+    /// may (<see cref="PastStopReason"/>). Null for every other taxiway-line goal, which stops once lined up.
+    /// </summary>
+    private static string? LineStopDropReason(ResolvedTugGoal goal, TugCandidate candidate)
+    {
+        if ((goal.Goal.StopAt is null) || (candidate.Traces.Count == 0))
+        {
+            return null;
+        }
+
+        TugMoveTrace last = candidate.Traces[^1];
+        return PastStopReason(last, last.EndOvershootFt);
+    }
+
+    /// <summary>
+    /// The stop-overshoot rule every goal that stops on a point shares, faced or a <c>PUSHP</c>'s taxiway line: the
+    /// move onto the stop ran more than <see cref="StopOvershootToleranceFt"/> past it. Null when it did not, or
+    /// <paramref name="overshootFt"/> is null (the move does not stop on the goal's stop).
+    /// </summary>
+    private static string? PastStopReason(TugMoveTrace trace, double? overshootFt) =>
+        ((overshootFt is { } ft) && (ft > StopOvershootToleranceFt)) ? StopOvershootReason(trace.Move.Kind, ft) : null;
 
     /// <summary>
     /// The rule a forced leg kind adds: every move is of that kind, but for the push-off run a plan off a stand opens with
@@ -5027,9 +5062,9 @@ internal sealed class TugPlanBuilder
     {
         foreach (TugMoveTrace trace in traces)
         {
-            if ((StopOvershootFt(trace, goal) is { } stopFt) && (stopFt > StopOvershootToleranceFt))
+            if (PastStopReason(trace, StopOvershootFt(trace, goal)) is { } pastStop)
             {
-                return StopOvershootReason(trace.Move.Kind, stopFt);
+                return pastStop;
             }
 
             if ((StagingOvershootFt(trace, goal) is { } pushFt) && (pushFt > StagingOvershootToleranceFt))

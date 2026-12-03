@@ -1076,7 +1076,7 @@ The preview is planned by the same code the simulator runs, so what you see is w
 
 Right-clicking the last point's marker opens the same menu with **Send route** at the top. Right-click a new point (or Shift+right-click) to add it and send: one point sends a plain `PUSH` to it (`PUSH $7A`, `PUSH @B12`, `PUSH #1926`, `PUSH $7A/PULL`), two or more send `PUSHM`; Escape cancels. On an aircraft already under tow (Pushing back) one point sends `PUSHM` too, since `PUSH` is refused mid-tow: the tug re-plans from where it is to that point.
 
-**Push past a point.** `PUSHP A G N` (typed, from a parked aircraft or one holding after a pushback or in position) pushes the aircraft onto taxiway A and on along it until the whole aircraft is past G, then stops facing north: the taxiway, the point (a crossing taxiway, `$spot`, `@gate` or `#node`) and the facing, in that order. The facing takes `N`, `FACE N`, `TAIL S`, `>N` or `<S` with a cardinal, and lines up along whichever way A runs.
+**Push past a point.** `PUSHP A G N` (typed, from a parked aircraft or one holding after a pushback) pushes the aircraft onto taxiway A and on along it until the whole aircraft is past G, then stops facing north: the taxiway, the point (a crossing taxiway, `$spot`, `@gate` or `#node`) and the facing, in that order. The facing takes `N`, `FACE N`, `TAIL S`, `>N` or `<S` with a cardinal, and lines up along whichever way A runs.
 
 The tow follows A's bends in straight legs and ends lined up with its centreline.
 
