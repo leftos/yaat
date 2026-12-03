@@ -1,6 +1,6 @@
 # Theme standardization: light/dark mode and context-menu cleanup
 
-Date: 2026-12-03 · Branch: `theme-standardization` (fork `braukStauter/yaat`) · Status: draft for approval
+Date: 2026-12-03 · Branch: `theme-standardization` (fork `braukStauter/yaat`) · Status: approved by the owner 2026-12-03
 
 ## Intent
 
@@ -60,9 +60,9 @@ setting.
    is driven by the app theme. The Facility Menu "Dark Mode" toggle stays as a temporary override: it is not saved,
    and it resets to the app theme on launch and whenever the app theme changes. `IsVTdlsDarkMode` is retired from the
    desktop app (still read by nothing; kept in the JSON for back-compat, or removed with its bundle key, builder's
-   choice). Its hardcoded palette is not otherwise changed. **Pending owner confirmation:** today vTDLS defaults to
-   Light inside the Dark app, so following the app flips existing users' vTDLS to dark on update. Planned as
-   "accept the flip" unless the owner picks "keep each user's vTDLS choice until they first change the app theme".
+   choice). Its hardcoded palette is not otherwise changed. Today vTDLS defaults to Light inside the Dark app, so
+   following the app flips existing users' vTDLS to dark on update. The owner accepted the flip; no migration of the
+   old per-user vTDLS choice.
 7. **vStrips follows the app theme for its chrome only:** bays, rack background, request/print controls and the find
    bar switch. The strips themselves (cream paper palette `Strip*Brush`) keep their look in both modes.
 
