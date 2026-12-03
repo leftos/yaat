@@ -27,6 +27,9 @@ public static class StripChecks
     /// <summary>The note on an arrival whose student facility does not enable arrival strips.</summary>
     public const string ArrivalStripsOffText = "no arrival strip will print automatically";
 
+    /// <summary>The note on a spawn placement for an aircraft that gets no strip at spawn.</summary>
+    public const string NoSpawnStripText = "spawn bay is not used: this aircraft gets no strip at spawn";
+
     /// <summary>
     /// The finding on a step of airborne pattern traffic that names its <c>ARRIVAL_</c> strip: the engine prints that
     /// strip too, which the checks do not model.
@@ -63,6 +66,13 @@ public static class StripChecks
     /// <param name="source">The step's preset text (<see cref="StripStep.SourceText"/>).</param>
     /// <returns>The text.</returns>
     public static string CannotPreviewText(string source) => $"Not checked: the editor cannot preview {source}";
+
+    /// <summary>The note on a spawn placement whose bay the student position cannot target.</summary>
+    /// <param name="bay">The stored bay id.</param>
+    /// <param name="position">The student position's callsign.</param>
+    /// <returns>The text.</returns>
+    public static string SpawnBayUnavailableText(string bay, string position) =>
+        $"spawn bay {bay} is not available to {position}; YAAT default applies";
 
     /// <summary>
     /// The warning that replaces a step's location- or state-dependent error when an unreplayed conditional step that
@@ -127,7 +137,7 @@ public static class StripChecks
         }
 
         StripSpawnTarget target = StripSpawnDefault.Resolve(inputs, aircraft, assignment);
-        AddTargetFindings(aircraft, assignment, target, issues);
+        AddTargetFindings(aircraft, assignment, inputs, target, issues);
         var replay = new Replay(aircraft, inputs, target, StripPrintSource.FindFilingPreset(aircraft)?.FiringTimeSeconds);
         AddStepFindings(replay, StripViewAtTime.Applied(owned, external), new Conditionals(owned, external), issues);
         AddUnreplayedFindings(aircraft, external, issues);
@@ -165,23 +175,60 @@ public static class StripChecks
         : string.IsNullOrEmpty(inputs.StudentCallsign) ? NoStudentText
         : null;
 
+    // A spawn placement on an aircraft that gets no strip at spawn, or whose bay the student position cannot target: one
+    // note per aircraft. The arrival branch follows StripSpawnDefault.Resolve's order, so pattern traffic filed from and
+    // to the primary airport is judged as a departure; then the no-strip note, then the unavailable bay.
     private static void AddTargetFindings(
         ScenarioAircraft aircraft,
         ScenarioStripBayAssignment? assignment,
+        StripCheckInputs inputs,
         StripSpawnTarget target,
         List<ScenarioEditIssue> issues
     )
     {
-        bool isArrival = target.Kind is StripSpawnTargetKind.ArrivalPrinter or StripSpawnTargetKind.ArrivalStripsOff;
-        if (isArrival && (assignment is not null))
-        {
-            issues.Add(AircraftIssue(ScenarioEditIssueSeverity.Warning, aircraft, ScenarioEditFields.StripSpawnBay, ArrivalPlacementText));
-        }
-
         if (target.Kind == StripSpawnTargetKind.ArrivalStripsOff)
         {
             issues.Add(AircraftIssue(ScenarioEditIssueSeverity.Warning, aircraft, ScenarioEditFields.FlightStrip, ArrivalStripsOffText));
         }
+
+        if (assignment is null)
+        {
+            return;
+        }
+
+        bool isArrival =
+            (!StripSpawnDefault.IsDepartureScenarioAircraft(aircraft, inputs.PrimaryAirportId))
+            && (StripCommandText.IsArrival(aircraft, inputs.PrimaryAirportId));
+        if (isArrival)
+        {
+            issues.Add(AircraftIssue(ScenarioEditIssueSeverity.Warning, aircraft, ScenarioEditFields.StripSpawnBay, ArrivalPlacementText));
+            return;
+        }
+
+        if (IgnoredSpawnBayText(aircraft, assignment, inputs, target) is { } text)
+        {
+            issues.Add(AircraftIssue(ScenarioEditIssueSeverity.Warning, aircraft, ScenarioEditFields.StripSpawnBay, text));
+        }
+    }
+
+    // Why a stored spawn placement does nothing, or null when it does: an aircraft the loader drops gets no note, one that
+    // gets no strip at spawn gets NoSpawnStripText, and one whose bay the student position cannot target gets the
+    // unavailable-bay note.
+    private static string? IgnoredSpawnBayText(
+        ScenarioAircraft aircraft,
+        ScenarioStripBayAssignment assignment,
+        StripCheckInputs inputs,
+        StripSpawnTarget target
+    )
+    {
+        if (!ScenarioLoader.WillLoad(aircraft))
+        {
+            return null;
+        }
+
+        return (target.Kind == StripSpawnTargetKind.None) ? NoSpawnStripText
+            : (StripSpawnDefault.ResolveConfigured(inputs, assignment) is null) ? SpawnBayUnavailableText(assignment.BayId, inputs.StudentCallsign)
+            : null;
     }
 
     /// <summary>True for the four full-strip step kinds.</summary>

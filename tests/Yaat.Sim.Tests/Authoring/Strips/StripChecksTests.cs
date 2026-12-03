@@ -20,6 +20,9 @@ public class StripChecksTests
     private const string Departure = "SWA1234";
     private const string Arrival = "ASA451";
 
+    /// <summary>A bay id the ZOA snapshot does not hold, as a bay deleted from the ARTCC leaves a scenario placement.</summary>
+    private const string StaleBayId = "01KSTRIPCHECKSTALEBAY00";
+
     private readonly ArtccConfigRoot? _zoa = TestArtccConfig.LoadZoa();
     private int _ids;
 
@@ -258,6 +261,174 @@ public class StripChecksTests
         Assert.Equal(ScenarioEditIssueSeverity.Warning, issue.Severity);
         Assert.Equal(ScenarioEditFields.StripSpawnBay, issue.Field);
         Assert.Equal("spawn bay is not used for arrival strips; they print to the arrival printer", issue.Message);
+    }
+
+    [Fact]
+    public void Departure_StaleSpawnBay_WarnsThatItIsUnavailable()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"));
+        StoreStaleBay(scenario, aircraft);
+
+        ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"));
+
+        Assert.Equal((ScenarioEditIssueSeverity.Warning, ScenarioEditFields.StripSpawnBay), (issue.Severity, issue.Field));
+        Assert.Equal($"spawn bay {StaleBayId} is not available to OAK_TWR; YAAT default applies", issue.Message);
+    }
+
+    [Fact]
+    public void Overflight_WithASpawnBay_WarnsThatNoStripPrints()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        string json = OnGroundAt("OAK").Replace("\"departure\": \"KOAK\"", "\"departure\": \"KSJC\"", StringComparison.Ordinal);
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(json);
+        AccessibleBay local = _zoa.GetAllAccessibleStripBays("OAK_TWR").First(b => b.Bay.Name == "Local 1");
+        Assert.Null(StripSpawnPlacement.Set(scenario, aircraft.Id, local.Owner.Id, local.Bay.Id, 0, NextId));
+
+        ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"));
+
+        Assert.Equal(
+            (ScenarioEditIssueSeverity.Warning, ScenarioEditFields.StripSpawnBay, StripChecks.NoSpawnStripText),
+            (issue.Severity, issue.Field, issue.Message)
+        );
+    }
+
+    [Fact]
+    public void ApproachStudent_AirborneDeparture_WithAStaleSpawnBay_WarnsThatNoStripPrints()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(Airborne(OnGroundAt("FAT")));
+        StoreStaleBay(scenario, aircraft);
+
+        ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "FAT_F_APP", "APP"));
+
+        Assert.Equal(
+            (ScenarioEditIssueSeverity.Warning, ScenarioEditFields.StripSpawnBay, StripChecks.NoSpawnStripText),
+            (issue.Severity, issue.Field, issue.Message)
+        );
+    }
+
+    [Fact]
+    public void Departure_WithAValidSpawnBay_HasNoSpawnBayFinding()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"));
+        AccessibleBay local = _zoa.GetAllAccessibleStripBays("OAK_TWR").First(b => b.Bay.Name == "Local 1");
+        Assert.Null(StripSpawnPlacement.Set(scenario, aircraft.Id, local.Owner.Id, local.Bay.Id, 0, NextId));
+
+        Assert.Empty(Check(scenario, aircraft, "OAK_TWR", "TWR"));
+    }
+
+    [Fact]
+    public void DroppedAircraft_WithASpawnBay_HasNoSpawnBayFinding()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        // The arrival fixture with no coordinates: the loader drops it, and the ground gate calls it airborne.
+        string json = InboundToOak().Replace("\"coordinates\"", "\"unusedCoordinates\"", StringComparison.Ordinal);
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(json);
+        StoreStaleBay(scenario, aircraft);
+
+        Assert.True(ScenarioLoader.IsAirborneSpawn(aircraft, "OAK"));
+        Assert.False(ScenarioLoader.WillLoad(aircraft));
+        Assert.Empty(Check(scenario, aircraft, "OAK_APP", "APP"));
+    }
+
+    [Fact]
+    public void StaleSpawnBay_WithNoConfig_IsNoSpawnBayFinding()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"));
+        StoreStaleBay(scenario, aircraft);
+
+        Assert.Empty(StripChecks.Check(scenario, aircraft, new StripCheckInputs(null, "", null, "OAK")));
+    }
+
+    // Pattern traffic filed from and to the primary airport takes the departure branch in StripSpawnDefault.Resolve, so
+    // its stored bay is judged as a departure's: valid gives no finding, stale gives the unavailable-bay note.
+    [Fact]
+    public void AirbornePatternTraffic_WithAValidSpawnBay_HasNoSpawnBayFinding()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(AirbornePatternAtOak());
+        AccessibleBay local = _zoa.GetAllAccessibleStripBays("OAK_TWR").First(b => b.Bay.Name == "Local 1");
+        StoreBay(scenario, aircraft, local);
+
+        Assert.DoesNotContain(Check(scenario, aircraft, "OAK_TWR", "TWR"), i => i.Field == ScenarioEditFields.StripSpawnBay);
+    }
+
+    [Fact]
+    public void AirbornePatternTraffic_WithAStaleSpawnBay_WarnsThatItIsUnavailable()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(AirbornePatternAtOak());
+        StoreStaleBay(scenario, aircraft);
+
+        ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"));
+
+        Assert.Equal((ScenarioEditIssueSeverity.Warning, ScenarioEditFields.StripSpawnBay), (issue.Severity, issue.Field));
+        Assert.Equal($"spawn bay {StaleBayId} is not available to OAK_TWR; YAAT default applies", issue.Message);
+    }
+
+    // An arrival whose own bay the student position does not hold has no target, and still gets the arrangement note.
+    [Fact]
+    public void Arrival_WithNoResolvableTarget_AndASpawnBay_WarnsThatItIsUnused()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(InboundToOak());
+        AccessibleBay nct = _zoa.GetAllAccessibleStripBays("OAK_APP").First(b => !b.IsExternal);
+        scenario.FlightStripConfigurations.Add(
+            new FlightStripConfiguration
+            {
+                Id = NextId(),
+                FacilityId = nct.Owner.Id,
+                BayId = nct.Bay.Id,
+                Rack = 0,
+                AircraftIds = [aircraft.Id],
+            }
+        );
+
+        ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "ZZZ_APP", "APP"));
+
+        Assert.Equal(
+            (ScenarioEditIssueSeverity.Warning, ScenarioEditFields.StripSpawnBay, StripChecks.ArrivalPlacementText),
+            (issue.Severity, issue.Field, issue.Message)
+        );
     }
 
     [Fact]
@@ -937,6 +1108,34 @@ public class StripChecksTests
         StripChecks.Check(scenario, aircraft, new StripCheckInputs(_zoa, callsign, type, scenario.PrimaryAirportId));
 
     private string NextId() => $"01KSTRIPCHECK{++_ids:D13}";
+
+    // A stored spawn placement in a bay the configuration holds. Pattern traffic is written directly: the placement setter
+    // refuses an aircraft StripCommandText.IsArrival calls an arrival, which airborne pattern traffic filed primary to
+    // primary is.
+    private void StoreBay(Scenario scenario, ScenarioAircraft aircraft, AccessibleBay bay) =>
+        scenario.FlightStripConfigurations.Add(
+            new FlightStripConfiguration
+            {
+                Id = NextId(),
+                FacilityId = bay.Owner.Id,
+                BayId = bay.Bay.Id,
+                Rack = 0,
+                AircraftIds = [aircraft.Id],
+            }
+        );
+
+    // A stored spawn placement naming a bay the ZOA snapshot does not hold; the facility id is not read against it.
+    private void StoreStaleBay(Scenario scenario, ScenarioAircraft aircraft) =>
+        scenario.FlightStripConfigurations.Add(
+            new FlightStripConfiguration
+            {
+                Id = NextId(),
+                FacilityId = "OAK",
+                BayId = StaleBayId,
+                Rack = 0,
+                AircraftIds = [aircraft.Id],
+            }
+        );
 
     private (Scenario, ScenarioAircraft) WithSteps(string json, params StripStep[] steps)
     {

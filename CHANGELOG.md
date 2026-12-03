@@ -2,12 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- The Scenario Editor's strip checks warn when an aircraft's spawn bay is unavailable to the student position or unused because no strip prints at spawn.
+
 ### Fixed
 
 - The Airport Editor's property panel shows every runway property, so a missing one can be added, and an empty box clears an optional one.
 - Preferred routes and filed cruise altitudes pick TEC class letters by the aircraft's cruise speed, so a slow turboprop like a C208 files the Q altitude.
 - Navdata routes never begin or end a procedure at a VFR waypoint, whatever the equipment suffix.
 - A route composer click within 0.1 NM of a fix writes that fix, even where the map does not draw it.
+- The flight strip editor no longer treats an aircraft the scenario cannot load as an arrival.
+- The Scenario Editor no longer warns about an aircraft type that YAAT flies as a similar type.
 
 ## v0.21.0-beta [2026/12/02]
 

@@ -390,6 +390,28 @@ public sealed class ScenarioEditChecksTests
         );
     }
 
+    // The engine flies a type it has no category for as its sibling, so the warning follows the engine: a type known only
+    // through the sibling map is silent, and one in neither table still warns.
+    [Fact]
+    public void SiblingOnlyType_DoesNotWarn_ATypeInNeitherTableStillDoes()
+    {
+        TestVnasData.EnsureInitialized();
+        string siblingPath = Path.Combine(AppContext.BaseDirectory, "Data", "AircraftProfileSiblings.json");
+        Dictionary<string, string> siblings = AircraftSiblingMap.LoadFromFile(siblingPath);
+        string? siblingOnly = siblings.Keys.FirstOrDefault(type => AircraftCategorization.IsKnownType(type) && (!AircraftTypeCatalog.IsKnown(type)));
+        Assert.False(string.IsNullOrEmpty(siblingOnly), "the sibling map holds a type the catalog does not");
+
+        Scenario scenario = Read(Example(Oak4));
+        Callsign(scenario, "N80ZU").AircraftType = siblingOnly!;
+
+        Assert.DoesNotContain(RunAll(scenario), i => (i.Callsign == "N80ZU") && i.Message.StartsWith(UnknownTypePrefix, StringComparison.Ordinal));
+
+        Callsign(scenario, "N80ZU").AircraftType = "ZZZ9";
+        ScenarioEditIssue issue = Assert.Single(RunAll(scenario), i => i.Message.StartsWith(UnknownTypePrefix, StringComparison.Ordinal));
+
+        Assert.Equal("YAAT doesn't recognise type ZZZ9; it will fly with generic jet performance.", issue.Message);
+    }
+
     [Fact]
     public void KnownType_DoesNotWarn()
     {

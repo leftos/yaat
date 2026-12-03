@@ -700,8 +700,9 @@ public static partial class ScenarioEditChecks
         (string.Equals(taxi.DestinationParking, GroundCommandHandler.RemarkGateAlias, StringComparison.OrdinalIgnoreCase))
         || (GroundCommandHandler.IsStandPrefix(taxi.DestinationParking));
 
-    // A type whose flown type (the loader's split: no element a, no equipment suffix) the catalog does not know, quoted as
-    // written; an empty catalog (not fed yet) knows none and never warns.
+    // A type whose flown type (the loader's split: no element a, no equipment suffix) the engine does not know, directly
+    // or through a sibling, which is the category it then flies as; quoted as written. An empty catalog (not fed yet)
+    // knows none and never warns.
     private static void AddUnknownTypes(Scenario scenario, List<ScenarioEditIssue> issues)
     {
         if (AircraftTypeCatalog.IsEmpty)
@@ -712,7 +713,7 @@ public static partial class ScenarioEditChecks
         foreach (ScenarioAircraft aircraft in scenario.Aircraft)
         {
             string type = aircraft.AircraftType?.Trim() ?? "";
-            if ((type.Length > 0) && (!AircraftTypeCatalog.IsKnown(FlightPlanNormalization.SplitTypeAndSuffix(type).Type)))
+            if ((type.Length > 0) && (!AircraftCategorization.IsKnownType(FlightPlanNormalization.SplitTypeAndSuffix(type).Type)))
             {
                 string message = $"YAAT doesn't recognise type {type}; it will fly with generic jet performance.";
                 issues.Add(Issue(ScenarioEditIssueSeverity.Warning, aircraft, ScenarioEditFields.AircraftType, null, message));

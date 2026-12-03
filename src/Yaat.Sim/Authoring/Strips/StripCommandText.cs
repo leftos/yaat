@@ -24,11 +24,17 @@ public static class StripCommandText
 
     /// <summary>
     /// True when the engine would give the aircraft an arrival strip, by the engine's own rule
-    /// (<see cref="StripRequests.IsArrivalCandidate(AircraftState, string?)"/>): it spawns airborne, is no live-traffic
-    /// shadow, and its filed destination is the primary airport. Every other aircraft uses the bare departure forms.
+    /// (<see cref="StripRequests.IsArrivalCandidate(AircraftState, string?)"/>): the loader places it, it spawns airborne,
+    /// is no live-traffic shadow, and its filed destination is the primary airport. Every other aircraft, an aircraft the
+    /// loader drops included, uses the bare departure forms.
     /// </summary>
     public static bool IsArrival(ScenarioAircraft aircraft, string? primaryAirportId)
     {
+        if (!ScenarioLoader.WillLoad(aircraft))
+        {
+            return false;
+        }
+
         AircraftState state = ScenarioLoader.CreateBaseState(aircraft, primaryAirportId, primaryApproach: null);
         state.IsOnGround = !ScenarioLoader.IsAirborneSpawn(aircraft, primaryAirportId);
         return StripRequests.IsArrivalCandidate(state, primaryAirportId);

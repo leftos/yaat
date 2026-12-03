@@ -416,6 +416,26 @@ public static class ScenarioLoader
         };
     }
 
+    /// <summary>
+    /// True when <c>LoadAircraft</c> would place <paramref name="ac"/>: a <c>Coordinates</c> start carrying coordinates, a
+    /// <c>FixOrFrd</c> start whose fix resolves, and a <c>Parking</c>, <c>OnRunway</c> or <c>OnFinal</c> start. Their
+    /// placement failures (a missing stand, runway or field) are not mirrored, so a start that passes here can still be
+    /// dropped; a start type the loader does not know never loads. The editor's strip labels read it so an aircraft the
+    /// loader drops is never called an arrival and never given a spawn target.
+    /// </summary>
+    internal static bool WillLoad(ScenarioAircraft ac)
+    {
+        ArgumentNullException.ThrowIfNull(ac);
+        StartingConditions cond = ac.StartingConditions;
+        return cond.Type switch
+        {
+            "Coordinates" => cond.Coordinates is not null,
+            "FixOrFrd" => (cond.Fix is not null) && (FrdResolver.Resolve(cond.Fix, NavigationDatabase.Instance) is not null),
+            "Parking" or "OnRunway" or "OnFinal" => true,
+            _ => false,
+        };
+    }
+
     private static double FieldElevation(string? airportId) =>
         !string.IsNullOrEmpty(airportId) ? NavigationDatabase.Instance.GetAirportElevation(airportId) ?? 0 : 0;
 

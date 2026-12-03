@@ -25,7 +25,8 @@ public static class StripSpawnDefault
 
     /// <summary>
     /// Where a scenario aircraft's strip goes: a departure from the primary airport takes its spawn placement, else the
-    /// default; an arrival to it the arrival printer (a spawn placement never applies to it); any other aircraft none.
+    /// default; an arrival to it the arrival printer (a spawn placement never applies to it); any other aircraft, an
+    /// aircraft the loader drops included, none.
     /// </summary>
     /// <param name="inputs">The session's strip inputs.</param>
     /// <param name="aircraft">The scenario aircraft.</param>
@@ -36,7 +37,8 @@ public static class StripSpawnDefault
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(aircraft);
         StripSpawnTarget target =
-            IsDepartureScenarioAircraft(aircraft, inputs.PrimaryAirportId)
+            !ScenarioLoader.WillLoad(aircraft) ? StripSpawnTarget.None
+            : IsDepartureScenarioAircraft(aircraft, inputs.PrimaryAirportId)
                 ? (ResolveConfigured(inputs, assignment) ?? ResolveDepartureDefault(inputs, aircraft))
             : StripCommandText.IsArrival(aircraft, inputs.PrimaryAirportId) ? ResolveArrival(inputs)
             : StripSpawnTarget.None;
