@@ -182,6 +182,65 @@ public class ScenarioEditorWindowTests
         }
     }
 
+    // A loss found while the close question is open is held; the answer lets the window close and its disposal judges
+    // the loss as nothing to do, so no lost-ARTCC question is ever asked.
+    [AvaloniaFact]
+    public async Task Close_AllowedWithALossDeferred_ClosesWithoutAskingIt()
+    {
+        var access = new MutableAccess(Zoa, Zny);
+        var prompts = new CountingPrompts();
+        var answer = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        prompts.PendingUnexported = answer.Task;
+        ScenarioEditorWindow window = NewWindow(UnexportedStore(), access, prompts);
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        try
+        {
+            await ShowAsync(window);
+
+            window.Close();
+            DateTime hangGuard = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+            while (prompts.UnexportedAsked == 0)
+            {
+                Assert.True(DateTime.UtcNow < hangGuard, "hung: the close question was never asked");
+                MainWindowHost.Pump();
+                await Task.Delay(10, TestContext.Current.CancellationToken);
+            }
+
+            access.Artccs = [Zny];
+            Task reload = window.Browser.ReloadArtccsAsync();
+            DateTime reloadGuard = DateTime.UtcNow + HangGuard.Bound;
+            while (!reload.IsCompleted && (prompts.UnexportedAsked <= 1))
+            {
+                Assert.True(DateTime.UtcNow < reloadGuard, "hung: the reload never finished");
+                MainWindowHost.Pump();
+                await Task.Delay(10, TestContext.Current.CancellationToken);
+            }
+
+            Assert.Equal(1, prompts.UnexportedAsked);
+            await reload;
+            MainWindowHost.Pump();
+
+            Assert.Equal(Zoa, window.Browser.SelectedArtcc);
+            Assert.False(closed);
+
+            answer.SetResult(UnexportedChangesChoice.Leave);
+            DateTime closeGuard = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+            while (!closed)
+            {
+                Assert.True(DateTime.UtcNow < closeGuard, "hung: the window never closed");
+                MainWindowHost.Pump();
+                await Task.Delay(10, TestContext.Current.CancellationToken);
+            }
+
+            Assert.Equal(1, prompts.UnexportedAsked);
+        }
+        finally
+        {
+            CloseNow(window);
+        }
+    }
+
     [AvaloniaFact]
     public async Task AFailedOpen_IsShownInTheStatus()
     {

@@ -203,6 +203,7 @@ public sealed partial class ScenarioBrowserViewModel
     [RelayCommand(CanExecute = nameof(CanTestInRoom))]
     private async Task TestInRoomAsync()
     {
+        using IDisposable flow = BeginQuestionFlow();
         if (SelectedRow is not { Kind: ScenarioRowKind.WorkingCopy, IsCorrupt: false } row)
         {
             return;
@@ -398,9 +399,11 @@ public sealed partial class ScenarioBrowserViewModel
         return failure;
     }
 
-    // Runs a prompt (or other UI work) through the post; a failure is a notice naming the scenario and gives the fallback.
+    // Runs a prompt (or other UI work) through the post, holding a question flow until it ends; a failure is a notice
+    // naming the scenario and gives the fallback.
     private async Task<T> PromptAsync<T>(NoticeRun? run, string name, Func<Task<T>> prompt, T fallback)
     {
+        using IDisposable flow = BeginQuestionFlow();
         try
         {
             return await OnUiAsync(prompt).ConfigureAwait(false);

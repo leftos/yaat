@@ -300,6 +300,39 @@ public sealed class ScenarioExportViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task LostArtcc_WhileAnExportAllGuardIsHeld_AsksAfterTheExport()
+    {
+        _fx.AddCopy("A1", "Alpha");
+        ScenarioBrowserViewModel browser = await BrowserOn("A1");
+        _fx.Prompts.ExportFolder = _out;
+        var guard = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int guardsAsked = 0;
+        browser.ExportGuard = (_, _) =>
+        {
+            Interlocked.Increment(ref guardsAsked);
+            return guard.Task;
+        };
+
+        Task exporting = browser.ExportAllUnexportedCommand.ExecuteAsync(null);
+        await _fx.DrainUntil(() => Volatile.Read(ref guardsAsked) == 1);
+        _fx.Artccs = [ScenarioEditorFixture.Zny];
+        Task reload = _fx.Ui.Run(browser.ReloadArtccsAsync());
+        await _fx.DrainUntil(() => reload.IsCompleted || (_fx.Prompts.UnexportedAsked.Count > 0));
+        Assert.Empty(_fx.Prompts.UnexportedAsked);
+        await reload;
+
+        guard.SetResult(false);
+        await _fx.Ui.Run(exporting);
+        _fx.Ui.Drain();
+        Assert.Single(_fx.Prompts.UnexportedAsked);
+        await _fx.Ui.Run(browser.ArtccSwitch);
+        await _fx.Ui.Run(browser.ResyncTask);
+
+        Assert.Single(_fx.Prompts.UnexportedAsked);
+        Assert.Equal(ScenarioEditorFixture.Zny, browser.SelectedArtcc);
+    }
+
+    [Fact]
     public async Task ExportAll_OpenDirtyMarkedCopy_Save_ExportsTheEdit()
     {
         _fx.AddCopy("A1", "Alpha");

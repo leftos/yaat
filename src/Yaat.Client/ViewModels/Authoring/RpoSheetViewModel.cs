@@ -27,6 +27,7 @@ public sealed partial class RpoSheetViewModel : ObservableObject
     private readonly LocalScenarioStore _store;
     private readonly Func<string, string, Task<bool>> _guard;
     private readonly Func<string, Task<string?>> _pickPath;
+    private readonly Func<IDisposable> _questionFlow;
 
     [ObservableProperty]
     private string? _statusText;
@@ -43,12 +44,20 @@ public sealed partial class RpoSheetViewModel : ObservableObject
     /// the export; the editor's export guard, which asks about the open copy's unsaved edits.
     /// </param>
     /// <param name="pickPath">Asks where to write the workbook, offered the suggested file name; null when cancelled.</param>
-    public RpoSheetViewModel(LocalScenarioStore store, string artccId, Func<string, string, Task<bool>> guard, Func<string, Task<string?>> pickPath)
+    /// <param name="questionFlow">Starts the question flow the guard's question and the save prompt hold while they are open.</param>
+    public RpoSheetViewModel(
+        LocalScenarioStore store,
+        string artccId,
+        Func<string, string, Task<bool>> guard,
+        Func<string, Task<string?>> pickPath,
+        Func<IDisposable> questionFlow
+    )
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         ArgumentException.ThrowIfNullOrWhiteSpace(artccId);
         _guard = guard ?? throw new ArgumentNullException(nameof(guard));
         _pickPath = pickPath ?? throw new ArgumentNullException(nameof(pickPath));
+        _questionFlow = questionFlow ?? throw new ArgumentNullException(nameof(questionFlow));
         ArtccId = artccId;
         Copies = [.. store.Load(artccId).WorkingCopies.Select(RowOf)];
         foreach (RpoSheetCopyViewModel copy in Copies)
@@ -101,6 +110,7 @@ public sealed partial class RpoSheetViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanExport))]
     private async Task ExportAsync()
     {
+        using IDisposable flow = _questionFlow();
         List<RpoSheetCopyViewModel> chosen = Chosen();
         IsExporting = true;
         try

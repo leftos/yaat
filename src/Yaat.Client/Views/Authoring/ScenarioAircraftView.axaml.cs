@@ -253,6 +253,7 @@ public partial class ScenarioAircraftView : UserControl
             return;
         }
 
+        using IDisposable flow = vm.BeginQuestionFlow();
         string? stand = await new ParkingPickerWindow(airport, vm.Parking, vm.Preferences, ranking).ShowAsync(owner);
         if (stand is not null)
         {

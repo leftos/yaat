@@ -25,6 +25,7 @@ public sealed partial class ScenarioAircraftViewModel : ObservableObject
 
     private readonly ScenarioEditSession _session;
     private readonly ScenarioBrowserServices _services;
+    private readonly Func<IDisposable> _questionFlow;
 
     // Each aircraft Add or Duplicate made, by its id, with the id selected before it (null for none).
     private readonly Dictionary<string, string?> _priorSelection = new(StringComparer.Ordinal);
@@ -37,15 +38,21 @@ public sealed partial class ScenarioAircraftViewModel : ObservableObject
     /// <summary>Initializes a new instance of the <see cref="ScenarioAircraftViewModel"/> class with nothing selected.</summary>
     /// <param name="session">The open working copy's session.</param>
     /// <param name="services">The clock and random source new aircraft ids are made from, and the grid layout preference.</param>
-    public ScenarioAircraftViewModel(ScenarioEditSession session, ScenarioBrowserServices services)
+    /// <param name="questionFlow">Starts the question flow the remove-several question and the parking picker hold while open.</param>
+    public ScenarioAircraftViewModel(ScenarioEditSession session, ScenarioBrowserServices services, Func<IDisposable> questionFlow)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _services = services ?? throw new ArgumentNullException(nameof(services));
+        _questionFlow = questionFlow ?? throw new ArgumentNullException(nameof(questionFlow));
         Rebuild(null, -1);
     }
 
     /// <summary>Raised after a command wrote to the document.</summary>
     public event EventHandler? Edited;
+
+    /// <summary>Starts a question flow the browser counts: one of this tab's dialogs is about to open.</summary>
+    /// <returns>The scope that ends the flow.</returns>
+    public IDisposable BeginQuestionFlow() => _questionFlow();
 
     /// <summary>Gets the scenario's aircraft, one row each, in the document's order.</summary>
     public ObservableCollection<ScenarioAircraftRowViewModel> Rows { get; } = [];
@@ -142,9 +149,13 @@ public sealed partial class ScenarioAircraftViewModel : ObservableObject
             return;
         }
 
-        if ((count > 1) && (!await _services.Prompts.ConfirmRemoveAircraftAsync(count)))
+        if (count > 1)
         {
-            return;
+            using IDisposable flow = BeginQuestionFlow();
+            if (!await _services.Prompts.ConfirmRemoveAircraftAsync(count))
+            {
+                return;
+            }
         }
 
         int[] indices = SelectedDocumentIndices("Remove aircraft");

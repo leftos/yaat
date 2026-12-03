@@ -64,6 +64,7 @@ public sealed partial class ScenarioBrowserViewModel
     [RelayCommand(CanExecute = nameof(CanExportAll))]
     private async Task ExportAllUnexportedAsync()
     {
+        using IDisposable flow = BeginQuestionFlow();
         string artcc = _artcc!;
         ScenarioBrowserRowViewModel[] marked = MarkedRows();
         if (marked.Length == 0)
@@ -155,6 +156,7 @@ public sealed partial class ScenarioBrowserViewModel
     // exports' notices.
     private async Task<bool> ExportSelectedAsync(NoticeRun run, ExportKind kind)
     {
+        using IDisposable flow = BeginQuestionFlow();
         if (ExportTarget() is not { } row)
         {
             return false;

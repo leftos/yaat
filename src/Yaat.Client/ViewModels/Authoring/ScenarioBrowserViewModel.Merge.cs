@@ -32,6 +32,7 @@ public sealed partial class ScenarioBrowserViewModel
     [RelayCommand(CanExecute = nameof(CanResolveServerChanges))]
     private async Task ResolveServerChangesAsync()
     {
+        using IDisposable flow = BeginQuestionFlow();
         if (!CanResolveServerChanges() || (SelectedRow is not { } row))
         {
             return;
@@ -122,6 +123,7 @@ public sealed partial class ScenarioBrowserViewModel
     [RelayCommand]
     private async Task CompareAsync()
     {
+        using IDisposable flow = BeginQuestionFlow();
         if (_artcc is not { } artcc)
         {
             return;

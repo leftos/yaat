@@ -7,7 +7,7 @@ namespace Yaat.Client.UI.Tests.Helpers;
 // it fails as hung, never as slow.
 internal static class HangGuard
 {
-    private static readonly TimeSpan Bound = TimeSpan.FromMinutes(5);
+    internal static readonly TimeSpan Bound = TimeSpan.FromMinutes(5);
 
     internal static async Task AwaitOrHangAsync(Task task, string what)
     {

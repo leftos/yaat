@@ -102,7 +102,7 @@ internal static class ScenarioAircraftPanel
         editFirst(root["aircraft"]![0]!.AsObject());
         fx.Store.CreateLocalScenario(ScenarioEditorFixture.Zoa, root.ToJsonString(), CopyId);
         var session = ScenarioEditSession.Open(fx.Store, ScenarioEditorFixture.Zoa, CopyId);
-        var vm = new ScenarioAircraftViewModel(session, fx.Services());
+        var vm = new ScenarioAircraftViewModel(session, fx.Services(), ScenarioBrowserViewModel.NoQuestionFlow);
         session.DocumentReplaced += (_, _) => vm.Reload();
         vm.Selected = vm.Rows[0];
         return (session, vm);

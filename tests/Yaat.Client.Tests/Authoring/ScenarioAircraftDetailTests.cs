@@ -549,7 +549,7 @@ public sealed class ScenarioAircraftDetailTests : IDisposable
         root["aircraft"]![0]!["startingConditions"] = JsonNode.Parse(start);
         _fx.Store.CreateLocalScenario(ScenarioEditorFixture.Zoa, root.ToJsonString(), CopyId);
         var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, CopyId);
-        var vm = new ScenarioAircraftViewModel(session, _fx.Services());
+        var vm = new ScenarioAircraftViewModel(session, _fx.Services(), ScenarioBrowserViewModel.NoQuestionFlow);
         session.DocumentReplaced += (_, _) => vm.Reload();
         return (session, vm);
     }

@@ -58,6 +58,7 @@ public sealed partial class ScenarioBrowserViewModel
     [RelayCommand(CanExecute = nameof(CanUseArtcc))]
     private async Task ImportAsync()
     {
+        using IDisposable flow = BeginQuestionFlow();
         string artcc = _artcc!;
         IReadOnlyList<string> paths = await PromptAsync<IReadOnlyList<string>>("Import", () => _services.Prompts.PickImportFilesAsync(), [])
             .ConfigureAwait(false);

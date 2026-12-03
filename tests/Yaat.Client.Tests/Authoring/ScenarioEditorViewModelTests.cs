@@ -2016,6 +2016,347 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         return step;
     }
 
+    [Fact]
+    public async Task LostArtcc_WhileTheCloseQuestionIsOpen_AsksOnlyOnceItIsCancelled()
+    {
+        (ScenarioBrowserViewModel browser, _) = await TwoArtccsWithL1Dirty();
+        var close = new TaskCompletionSource<UnsavedAndUnexportedChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var loss = new TaskCompletionSource<UnsavedAndUnexportedChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int asked = 0;
+        _fx.Prompts.AskCombined = () => (Interlocked.Increment(ref asked) == 1) ? close.Task : loss.Task;
+
+        Task<bool> closing = browser.CanCloseAsync();
+        _fx.Artccs = [Zny];
+        Task reload = _fx.Ui.Run(browser.ReloadArtccsAsync());
+        await _fx.DrainUntil(() => reload.IsCompleted || (Volatile.Read(ref asked) > 1));
+        Assert.Equal(1, Volatile.Read(ref asked));
+        await reload;
+
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+
+        close.SetResult(UnsavedAndUnexportedChoice.Cancel);
+        await _fx.Ui.Run(closing);
+        _fx.Ui.Drain();
+        Assert.Equal(2, Volatile.Read(ref asked));
+
+        Assert.Equal([UnexportedChangesContext.Close, UnexportedChangesContext.SwitchArtcc], _fx.Prompts.CombinedContexts);
+
+        loss.SetResult(UnsavedAndUnexportedChoice.Cancel);
+        await _fx.Ui.Run(browser.ArtccSwitch);
+
+        Assert.Equal(2, Volatile.Read(ref asked));
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+        Assert.Contains(Zoa, browser.Artccs);
+    }
+
+    [Fact]
+    public async Task LostArtcc_ListedAgainWhileTheCloseQuestionIsOpen_AsksNothing()
+    {
+        (ScenarioBrowserViewModel browser, _) = await TwoArtccsWithL1Dirty();
+        var close = new TaskCompletionSource<UnsavedAndUnexportedChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int asked = 0;
+        _fx.Prompts.AskCombined = () =>
+        {
+            Interlocked.Increment(ref asked);
+            return close.Task;
+        };
+
+        Task<bool> closing = browser.CanCloseAsync();
+        _fx.Artccs = [Zny];
+        Task reload = _fx.Ui.Run(browser.ReloadArtccsAsync());
+        await _fx.DrainUntil(() => reload.IsCompleted || (Volatile.Read(ref asked) > 1));
+        Assert.Equal(1, Volatile.Read(ref asked));
+        await reload;
+        _fx.Artccs = [Zny, Zoa];
+        await _fx.Ui.Run(browser.ReloadArtccsAsync());
+
+        close.SetResult(UnsavedAndUnexportedChoice.Cancel);
+        await _fx.Ui.Run(closing);
+        _fx.Ui.Drain();
+
+        Assert.Equal(1, Volatile.Read(ref asked));
+        Assert.Equal([Zny, Zoa], browser.Artccs);
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+    }
+
+    [Fact]
+    public async Task LostArtcc_DuringTheCloseSaveWrite_AsksNothingWhileTheFlowRuns()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await TwoArtccsWithL1Dirty();
+        _fx.Prompts.CombinedAnswers.Enqueue(UnsavedAndUnexportedChoice.SaveAndLeave);
+        using HeldStep write = HoldWrites(editor);
+
+        Task<bool> closing = browser.CanCloseAsync();
+        _ = await write.Entered;
+        int before = browser.QuestionFlowsInProgress;
+        _fx.Artccs = [Zny];
+        Task reload = _fx.Ui.Run(browser.ReloadArtccsAsync());
+        await _fx.DrainUntil(() => reload.IsCompleted || (browser.QuestionFlowsInProgress > before));
+        Assert.Equal(before, browser.QuestionFlowsInProgress);
+        Assert.Single(_fx.Prompts.CombinedAsked);
+        await reload;
+
+        Assert.Empty(_fx.Prompts.UnexportedAsked);
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+
+        write.Release();
+        await _fx.Ui.Run(closing);
+        await _fx.DrainUntil(() => _fx.Prompts.UnexportedAsked.Count == 1);
+        await _fx.Ui.Run(browser.ArtccSwitch);
+        await _fx.Ui.Run(browser.ResyncTask);
+
+        Assert.True(await closing);
+        Assert.False(editor.IsDirty);
+        Assert.Equal(Zny, browser.SelectedArtcc);
+    }
+
+    [Fact]
+    public async Task LostArtcc_WhileTheMergeQuestionIsOpen_AsksAfterIt()
+    {
+        _fx.Artccs = [Zny, Zoa];
+        _fx.Preferences.SetArtccId(Zoa);
+        _fx.Store.ApplyServerBody(Zoa, "L1", ScenarioEditorFixture.ScenarioJson("L1", "Lima"));
+        _fx.Store.CreateWorkingCopy(Zoa, "L1");
+        _fx.Store.ApplyServerBody(Zoa, "L1", ScenarioEditorFixture.ScenarioJson("L1", "Lima", "\"description\": \"changed on the server\""));
+        _fx.AddCopy("L2", "Mike");
+        (ScenarioBrowserViewModel browser, _) = await _fx.OpenEditor();
+        var merge = new TaskCompletionSource<ScenarioMergeResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.Merge = _ => merge.Task;
+        browser.SelectedTab = ScenarioBrowserTab.Local;
+        browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == "L1");
+
+        Task resolving = browser.ResolveServerChangesCommand.ExecuteAsync(null);
+        await _fx.DrainUntil(() => _fx.Prompts.MergeRequests.Count == 1);
+        _fx.Artccs = [Zny];
+        Task reload = _fx.Ui.Run(browser.ReloadArtccsAsync());
+        await _fx.DrainUntil(() => reload.IsCompleted || (_fx.Prompts.UnexportedAsked.Count > 0));
+        Assert.Empty(_fx.Prompts.UnexportedAsked);
+        await reload;
+
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+
+        merge.SetResult(null);
+        await _fx.Ui.Run(resolving);
+        _fx.Ui.Drain();
+        Assert.Single(_fx.Prompts.UnexportedAsked);
+        await _fx.Ui.Run(browser.ArtccSwitch);
+        await _fx.Ui.Run(browser.ResyncTask);
+
+        Assert.Equal(Zny, browser.SelectedArtcc);
+    }
+
+    [Fact]
+    public async Task LostArtcc_WhileTheReplaceQuestionIsOpen_AsksAfterIt()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await TwoArtccsWithL1Dirty();
+        var replace = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.ReplaceGate = replace.Task;
+        _fx.Prompts.CombinedAnswers.Enqueue(UnsavedAndUnexportedChoice.Cancel);
+        ImportOver("L1", "Lima Imported");
+
+        Task importing = browser.ImportCommand.ExecuteAsync(null);
+        await _fx.DrainUntil(() => _fx.Prompts.ReplaceAsked.Count == 1);
+        _fx.Artccs = [Zny];
+        Task reload = _fx.Ui.Run(browser.ReloadArtccsAsync());
+        await _fx.DrainUntil(() => reload.IsCompleted || (_fx.Prompts.CombinedAsked.Count > 0));
+        Assert.Empty(_fx.Prompts.CombinedAsked);
+        await reload;
+
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+
+        replace.SetResult(false);
+        await _fx.Ui.Run(importing);
+        _fx.Ui.Drain();
+        Assert.Single(_fx.Prompts.CombinedAsked);
+        await _fx.Ui.Run(browser.ArtccSwitch);
+
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+        Assert.Equal("Lima Two", editor.General?.Name);
+    }
+
+    [Fact]
+    public async Task LostArtcc_WhileTheOpenLeaveQuestionIsOpen_AsksAfterIt()
+    {
+        _fx.Artccs = [Zny, Zoa];
+        _fx.Preferences.SetArtccId(Zoa);
+        _fx.AddCopy("L1", "Lima");
+        _fx.AddCopy("L2", "Mike");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        Rename(editor, "Lima Two");
+        var leave = new TaskCompletionSource<UnsavedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.Ask = () => leave.Task;
+        _fx.Prompts.CombinedAnswers.Enqueue(UnsavedAndUnexportedChoice.Cancel);
+
+        await _fx.StartOpen(browser, "L2");
+        await _fx.DrainUntil(() => _fx.Prompts.UnsavedAsked.Count == 1);
+        _fx.Artccs = [Zny];
+        Task reload = _fx.Ui.Run(browser.ReloadArtccsAsync());
+        await _fx.DrainUntil(() => reload.IsCompleted || (_fx.Prompts.CombinedAsked.Count > 0));
+        Assert.Empty(_fx.Prompts.CombinedAsked);
+        await reload;
+
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+
+        leave.SetResult(UnsavedChangesChoice.Cancel);
+        await _fx.Ui.Run(editor.OpenTask);
+        _fx.Ui.Drain();
+        Assert.Single(_fx.Prompts.CombinedAsked);
+        await _fx.Ui.Run(browser.ArtccSwitch);
+
+        Assert.Equal("L1", editor.Session?.ScenarioId);
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+    }
+
+    [Fact]
+    public async Task EveryPrompt_IsAskedInsideAQuestionScope()
+    {
+        _fx.Artccs = [Zny, Zoa];
+        _fx.Preferences.SetArtccId(Zoa);
+        _fx.AddCopy("L1", "Lima");
+        _fx.AddCopy("L2", "Mike");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        Rename(editor, "Lima Two");
+        _fx.Prompts.CombinedAnswers.Enqueue(UnsavedAndUnexportedChoice.Cancel);
+        _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Cancel);
+        _fx.Prompts.ConfirmDelete = true;
+        _fx.Prompts.ExportPath = Path.Combine(_fx.ArtccCacheDir, "lima.json");
+
+        Assert.False(await browser.CanCloseAsync());
+        await _fx.StartOpen(browser, "L2");
+        await _fx.Ui.Run(editor.OpenTask);
+        browser.SelectedTab = ScenarioBrowserTab.Local;
+        browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == "L2");
+        await _fx.Ui.Run(browser.ExportJsonCommand.ExecuteAsync(null));
+        browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == "L1");
+        await _fx.Ui.Run(browser.DeleteCommand.ExecuteAsync(null));
+
+        Assert.NotEmpty(_fx.Prompts.QuestionFlowsSeen);
+        Assert.All(_fx.Prompts.QuestionFlowsSeen, flows => Assert.True(flows >= 1, $"A prompt was asked with {flows} question flows in progress."));
+        Assert.Empty(_fx.Prompts.UnscopedPrompts);
+    }
+
+    [Fact]
+    public async Task LostArtcc_WhileTheCompareWithPickerIsOpen_WaitsForTheMergeWindow()
+    {
+        _fx.Artccs = [Zny, Zoa];
+        _fx.Preferences.SetArtccId(Zoa);
+        _fx.AddCopy("L1", "Lima");
+        _fx.AddCopy("L2", "Mike");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        Assert.False(editor.IsDirty);
+        var pick = new TaskCompletionSource<ScenarioComparePick?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var merge = new TaskCompletionSource<ScenarioMergeResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.CompareGate = pick.Task;
+        _fx.Prompts.Merge = _ => merge.Task;
+        browser.SelectedTab = ScenarioBrowserTab.Local;
+        browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == "L1");
+
+        Task comparing = browser.CompareCommand.ExecuteAsync(null);
+        await _fx.DrainUntil(() => _fx.Prompts.ComparePickers.Count == 1);
+
+        _fx.Artccs = [Zny];
+        Task reload = _fx.Ui.Run(browser.ReloadArtccsAsync());
+        await _fx.DrainUntil(() => reload.IsCompleted || (_fx.Prompts.UnexportedAsked.Count > 0));
+        Assert.Empty(_fx.Prompts.UnexportedAsked);
+        await reload;
+
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+
+        ScenarioComparePickerViewModel picker = Assert.Single(_fx.Prompts.ComparePickers);
+        pick.SetResult(new ScenarioComparePick(picker.MineOptions.Single(s => s.Id == "L1"), picker.TheirsOptions.Single(s => s.Id == "L2")));
+        await _fx.DrainUntil(() => _fx.Prompts.MergeRequests.Count == 1);
+
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+        Assert.Empty(_fx.Prompts.UnexportedAsked);
+
+        merge.SetResult(null);
+        await _fx.Ui.Run(comparing);
+        await _fx.DrainUntil(() => _fx.Prompts.UnexportedAsked.Count == 1);
+        await _fx.Ui.Run(browser.ArtccSwitch);
+        await _fx.Ui.Run(browser.ResyncTask);
+
+        Assert.Equal(Zny, browser.SelectedArtcc);
+    }
+
+    [Fact]
+    public async Task LostArtcc_WhileTheImportConflictQuestionIsOpen_WaitsForTheImport()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await DirtyFirstWithOthers();
+        var answer = new TaskCompletionSource<ImportConflictAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.ConflictGate = answer.Task;
+        _fx.Prompts.ImportChoice = ImportIdChoice.Skip;
+        _fx.Prompts.ImportFiles =
+        [
+            _fx.WriteImportFile("l1.json", ScenarioEditorFixture.ScenarioJson("L1", "Lima Imported")),
+            _fx.WriteImportFile("l2.json", ScenarioEditorFixture.ScenarioJson("L2", "Mike Imported")),
+        ];
+        _fx.Prompts.CombinedAnswers.Enqueue(UnsavedAndUnexportedChoice.Cancel);
+
+        Task importing = browser.ImportCommand.ExecuteAsync(null);
+        await _fx.DrainUntil(() => _fx.Prompts.ConflictsAsked.Count == 1);
+        _fx.Artccs = [Zny];
+        Task reload = _fx.Ui.Run(browser.ReloadArtccsAsync());
+        await _fx.DrainUntil(() => reload.IsCompleted || (_fx.Prompts.CombinedAsked.Count > 0));
+        Assert.Empty(_fx.Prompts.CombinedAsked);
+        await reload;
+
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+
+        answer.SetResult(new ImportConflictAnswer(ImportIdChoice.Skip, ApplyToRemaining: false, Compare: false));
+        await _fx.DrainUntil(() => _fx.Prompts.ConflictsAsked.Count == 2);
+
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+        Assert.Empty(_fx.Prompts.CombinedAsked);
+
+        await _fx.Ui.Run(importing);
+        await _fx.DrainUntil(() => _fx.Prompts.CombinedAsked.Count == 1);
+        await _fx.Ui.Run(browser.ArtccSwitch);
+
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+        Assert.Equal("Lima Two", editor.General?.Name);
+    }
+
+    [Fact]
+    public async Task LostArtcc_WhileTheRpoSheetsUnsavedQuestionIsOpen_HoldsIt()
+    {
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await TwoArtccsWithL1Dirty();
+        var answer = new TaskCompletionSource<UnsavedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.Ask = () => answer.Task;
+        var path = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<string> suggested = [];
+        RpoSheetViewModel sheet = Assert.IsType<RpoSheetViewModel>(
+            editor.CreateRpoSheet(name =>
+            {
+                suggested.Add(name);
+                return path.Task;
+            })
+        );
+
+        Task exporting = sheet.ExportCommand.ExecuteAsync(null);
+        await _fx.DrainUntil(() => _fx.Prompts.UnsavedAsked.Count == 1);
+        _fx.Artccs = [Zny];
+        Task reload = _fx.Ui.Run(browser.ReloadArtccsAsync());
+        await _fx.DrainUntil(() => reload.IsCompleted || (_fx.Prompts.CombinedAsked.Count > 0));
+        Assert.Empty(_fx.Prompts.CombinedAsked);
+        await reload;
+
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+        Assert.Empty(_fx.Prompts.UnexportedAsked);
+
+        answer.SetResult(UnsavedChangesChoice.Discard);
+        await _fx.DrainUntil(() => suggested.Count == 1);
+
+        Assert.Equal(Zoa, browser.SelectedArtcc);
+        Assert.Empty(_fx.Prompts.UnexportedAsked);
+
+        path.SetResult(_fx.WriteImportFile("rpo-sheet.xlsx", ""));
+        await _fx.Ui.Run(exporting);
+        await _fx.DrainUntil(() => _fx.Prompts.UnexportedAsked.Count == 1);
+        await _fx.Ui.Run(browser.ArtccSwitch);
+
+        Assert.Equal(Zny, browser.SelectedArtcc);
+    }
+
     private static void Rename(ScenarioEditorViewModel editor, string name)
     {
         ScenarioGeneralViewModel general = editor.General ?? throw new InvalidOperationException("nothing is open");

@@ -265,6 +265,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     /// <returns>True to go on.</returns>
     public async Task<bool> ConfirmLeaveAsync()
     {
+        using IDisposable flow = _browser.BeginQuestionFlow();
         while (!_disposed)
         {
             await SaveSettledAsync();
@@ -327,6 +328,10 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         return !ReferenceEquals(Session, session);
     }
 
+    /// <summary>Starts a question flow the browser counts: one of the editor's own dialogs is about to open.</summary>
+    /// <returns>The scope that ends the flow.</returns>
+    public IDisposable BeginQuestionFlow() => _browser.BeginQuestionFlow();
+
     /// <summary>
     /// The browser's <see cref="ScenarioBrowserViewModel.ExportGuard"/>: whether a working copy may be exported now. True
     /// at once unless it is the open copy with unsaved edits; then the unsaved-changes question is asked as before an
@@ -378,8 +383,10 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
 
     // True at once unless the copy is open with unsaved edits; then the question is asked: Save saves, Discard re-reads
     // the saved file, Cancel (or a failed prompt) stops. False when the open copy changed while the question was pending.
+    // The question flow is held from here to the answer, the save it starts included.
     private async Task<bool> SettleUnsavedAsync(string artccId, string id, UnsavedChangesContext context, string what)
     {
+        using IDisposable flow = _browser.BeginQuestionFlow();
         await SaveSettledAsync();
         if (!IsOpenCopy(artccId, id) || (Session is not { IsDirty: true } session))
         {
@@ -559,7 +566,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     private void HookUp(ScenarioEditSession session)
     {
         var general = new ScenarioGeneralViewModel(session, _services, _navDataReady);
-        var aircraft = new ScenarioAircraftViewModel(session, _services)
+        var aircraft = new ScenarioAircraftViewModel(session, _services, _browser.BeginQuestionFlow)
         {
             AirportOptions = general.AirportOptions,
             PositionCatalog = general.PositionCatalog,

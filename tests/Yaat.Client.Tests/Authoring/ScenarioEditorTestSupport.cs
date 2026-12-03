@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.Json;
 using Xunit;
@@ -184,6 +185,7 @@ internal sealed class ScenarioEditorFixture : IDisposable
     {
         ScenarioBrowserServices services = adjust(Services());
         var browser = new ScenarioBrowserViewModel(services);
+        Prompts.QuestionFlows = () => browser.QuestionFlowsInProgress;
         ScenarioEditorViewModel editor = NewEditor(browser, adjustEditor(services));
         _owned.Add(browser);
         await Ui.Run(browser.InitializeAsync());
@@ -227,16 +229,48 @@ internal sealed class ScenarioEditorFixture : IDisposable
         await Ui.Run(browser.OpenCommand.ExecuteAsync(null));
     }
 
+    /// <summary>Takes a disposable to dispose with the fixture, as the browsers and editors it opens are.</summary>
+    /// <param name="owned">What the fixture disposes first.</param>
+    internal void Own(IDisposable owned) => _owned.Add(owned);
+
     public void Dispose()
     {
+        // Every step runs whatever throws before it; the first exception is the one the test keeps.
+        Exception? first = null;
         foreach (IDisposable owned in _owned)
         {
-            owned.Dispose();
+            first = Attempt(owned.Dispose, first);
         }
 
-        Ui.Dispose();
+        first = Attempt(Ui.Dispose, first);
+        first = Attempt(RestorePreferences, first);
+        first = Attempt(DeleteRoot, first);
+        if (first is not null)
+        {
+            ExceptionDispatchInfo.Capture(first).Throw();
+        }
 
-        // The preferences file is shared by the test process: put back what these tests changed.
+        // Every prompt a test reached was asked inside a question flow, or RecordFlow recorded it.
+        Assert.Empty(Prompts.UnscopedPrompts);
+    }
+
+    // Runs one teardown step and returns the first exception seen so far, the step's own when none came before it.
+    private static Exception? Attempt(Action step, Exception? first)
+    {
+        try
+        {
+            step();
+            return first;
+        }
+        catch (Exception e)
+        {
+            return first ?? e;
+        }
+    }
+
+    // The preferences file is shared by the test process: put back what these tests changed.
+    private void RestorePreferences()
+    {
         if (Preferences.ArtccId != _savedArtccId)
         {
             Preferences.SetArtccId(_savedArtccId);
@@ -246,10 +280,26 @@ internal sealed class ScenarioEditorFixture : IDisposable
         {
             Preferences.SetScenarioEditorLastArtcc(_savedLastArtcc);
         }
+    }
 
+    private void DeleteRoot()
+    {
         if (Directory.Exists(_root))
         {
             Directory.Delete(_root, recursive: true);
+        }
+    }
+
+    /// <summary>Runs the queued UI steps until the condition holds: a judgement posted when a question flow ends needs one more pump.</summary>
+    /// <param name="condition">What the wait ends on.</param>
+    public async Task DrainUntil(Func<bool> condition)
+    {
+        DateTime deadline = DateTime.UtcNow + QueuedPost.Limit;
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "Hung: the queued step never arrived.");
+            Ui.Drain();
+            await Task.Delay(10);
         }
     }
 
@@ -334,7 +384,37 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
     /// <summary>Gets or sets the answer to the replace-open-copy question.</summary>
     public bool ConfirmReplace { get; set; }
 
+    /// <summary>Gets or sets the task the replace-open-copy question answers with, for a pending question; null answers at once.</summary>
+    public Task<bool>? ReplaceGate { get; set; }
+
     public List<string> ReplaceAsked { get; } = [];
+
+    /// <summary>Gets or sets the browser's question flows in progress, read at every prompt when set.</summary>
+    public Func<int>? QuestionFlows { get; set; }
+
+    /// <summary>Gets how many question flows were in progress at each prompt asked.</summary>
+    public List<int> QuestionFlowsSeen { get; } = [];
+
+    /// <summary>Gets the prompts asked with no question flow in progress: the fixture's dispose fails the test over them.</summary>
+    public List<int> UnscopedPrompts { get; } = [];
+
+    // A prompt asked while no question flow runs is a defect of the view model, not of the test: it is recorded so the
+    // fixture's dispose fails the test, and thrown so a caller that does not swallow it stops there.
+    private void RecordFlow()
+    {
+        if (QuestionFlows is not { } flows)
+        {
+            return;
+        }
+
+        int inProgress = flows();
+        QuestionFlowsSeen.Add(inProgress);
+        if (inProgress < 1)
+        {
+            UnscopedPrompts.Add(inProgress);
+            throw new InvalidOperationException("A prompt was asked outside a question flow.");
+        }
+    }
 
     public IReadOnlyList<string> ImportFiles { get; set; } = [];
 
@@ -343,12 +423,14 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
 
     public Task<bool> ConfirmReplaceOpenCopyAsync(string scenarioName)
     {
+        RecordFlow();
         ReplaceAsked.Add(scenarioName);
-        return Task.FromResult(ConfirmReplace);
+        return ReplaceGate ?? Task.FromResult(ConfirmReplace);
     }
 
     public Task<UnsavedChangesChoice> AskUnsavedChangesAsync(string scenarioName, UnsavedChangesContext context)
     {
+        RecordFlow();
         UnsavedAsked.Add(scenarioName);
         UnsavedContexts.Add(context);
         if (Ask is { } ask)
@@ -367,11 +449,16 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
 
     public Task<ChangedOnDiskChoice> AskChangedOnDiskAsync(string scenarioName, ChangedOnDiskFiles files)
     {
+        RecordFlow();
         ChangedAsks.Add(files);
         return Task.FromResult(ChangedAnswers.Count > 0 ? ChangedAnswers.Dequeue() : ChangedOnDiskChoice.Cancel);
     }
 
-    public Task<bool> ConfirmDeleteAsync(ScenarioBrowserRowViewModel row) => Task.FromResult(ConfirmDelete);
+    public Task<bool> ConfirmDeleteAsync(ScenarioBrowserRowViewModel row)
+    {
+        RecordFlow();
+        return Task.FromResult(ConfirmDelete);
+    }
 
     /// <summary>Gets or sets the answer to the remove-several-aircraft question.</summary>
     public bool ConfirmRemoveAircraft { get; set; } = true;
@@ -381,6 +468,7 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
 
     public Task<bool> ConfirmRemoveAircraftAsync(int count)
     {
+        RecordFlow();
         RemoveAircraftAsked.Add(count);
         return Task.FromResult(ConfirmRemoveAircraft);
     }
@@ -388,16 +476,32 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
     /// <summary>Gets or sets the answer to the replace-the-running-scenario question Test in Room asks.</summary>
     public bool ConfirmReplaceRunning { get; set; }
 
-    public Task<bool> ConfirmReplaceRunningScenarioAsync(string scenarioName) => Task.FromResult(ConfirmReplaceRunning);
+    public Task<bool> ConfirmReplaceRunningScenarioAsync(string scenarioName)
+    {
+        RecordFlow();
+        return Task.FromResult(ConfirmReplaceRunning);
+    }
 
-    public Task<IReadOnlyList<string>> PickImportFilesAsync() => Task.FromResult(ImportFiles);
+    public Task<IReadOnlyList<string>> PickImportFilesAsync()
+    {
+        RecordFlow();
+        return Task.FromResult(ImportFiles);
+    }
 
     /// <summary>Gets or sets the answer to the Compare file picker; null as the author cancelling it.</summary>
     public Func<string?>? CompareFile { get; set; }
 
-    public Task<string?> PickCompareFileAsync() => Task.FromResult(CompareFile?.Invoke());
+    public Task<string?> PickCompareFileAsync()
+    {
+        RecordFlow();
+        return Task.FromResult(CompareFile?.Invoke());
+    }
 
-    public Task<string?> PickSavePathAsync(string suggestedFileName) => Task.FromResult<string?>(null);
+    public Task<string?> PickSavePathAsync(string suggestedFileName)
+    {
+        RecordFlow();
+        return Task.FromResult<string?>(null);
+    }
 
     /// <summary>
     /// Gets or sets the export picker's gate, for a test that acts while the picker is open; null answers
@@ -407,18 +511,21 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
 
     public Task<string?> PickExportPathAsync(string suggestedFileName)
     {
+        RecordFlow();
         ExportSuggested.Add(suggestedFileName);
         return (AskExportPath is { } ask) ? ask() : Task.FromResult(ExportPath);
     }
 
     public Task<string?> PickExportZipPathAsync(string suggestedFileName)
     {
+        RecordFlow();
         ExportZipSuggested.Add(suggestedFileName);
         return Task.FromResult(ExportPath);
     }
 
     public Task<string?> PickExportFolderAsync()
     {
+        RecordFlow();
         ExportFolderAsked++;
         return Task.FromResult(ExportFolder);
     }
@@ -429,10 +536,15 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
     /// <summary>Gets each import id clash asked.</summary>
     public List<ImportConflictQuestion> ConflictsAsked { get; } = [];
 
+    /// <summary>Gets or sets the task the import clash answers with, for a pending question; null answers at once.</summary>
+    public Task<ImportConflictAnswer>? ConflictGate { get; set; }
+
     public Task<ImportConflictAnswer> AskImportConflictAsync(ImportConflictQuestion question)
     {
+        RecordFlow();
         ConflictsAsked.Add(question);
-        return Task.FromResult(ImportAnswers.Count > 0 ? ImportAnswers.Dequeue() : new ImportConflictAnswer(ImportChoice, false, false));
+        return ConflictGate
+            ?? Task.FromResult(ImportAnswers.Count > 0 ? ImportAnswers.Dequeue() : new ImportConflictAnswer(ImportChoice, false, false));
     }
 
     /// <summary>Gets the answers to the unexported-changes question, in order; Leave once it is empty.</summary>
@@ -449,6 +561,7 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
 
     public Task<UnexportedChangesChoice> AskUnexportedChangesAsync(IReadOnlyList<string> names, UnexportedChangesContext context)
     {
+        RecordFlow();
         UnexportedAsked.Add(names);
         UnexportedContexts.Add(context);
         if (AskUnexported is { } ask)
@@ -477,6 +590,7 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
         UnexportedChangesContext context
     )
     {
+        RecordFlow();
         CombinedAsked.Add((openName, names));
         CombinedContexts.Add(context);
         if (AskCombined is { } ask)
@@ -498,6 +612,7 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
 
     public Task<ScenarioMergeResult?> ShowMergeAsync(ScenarioMergeRequest request)
     {
+        RecordFlow();
         MergeRequests.Add(request);
         if (Merge is { } merge)
         {
@@ -513,10 +628,14 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
     /// <summary>Gets or sets the Compare picker's answer; null (or unset) as the author cancelling it.</summary>
     public Func<ScenarioComparePickerViewModel, ScenarioComparePick?>? Compare { get; set; }
 
+    /// <summary>Gets or sets the task the Compare picker answers with, for a pending picker; null answers at once.</summary>
+    public Task<ScenarioComparePick?>? CompareGate { get; set; }
+
     public Task<ScenarioComparePick?> PickCompareAsync(ScenarioComparePickerViewModel picker)
     {
+        RecordFlow();
         ComparePickers.Add(picker);
-        return Task.FromResult(Compare?.Invoke(picker));
+        return CompareGate ?? Task.FromResult(Compare?.Invoke(picker));
     }
 }
 
@@ -696,7 +815,14 @@ internal sealed class QueuedPost : IDisposable
         }
     }
 
-    public void Dispose() => _posted.Dispose();
+    /// <summary>Gets whether the queue was disposed.</summary>
+    internal bool IsDisposed { get; private set; }
+
+    public void Dispose()
+    {
+        IsDisposed = true;
+        _posted.Dispose();
+    }
 
     // Ends a refusal RefusePosts started: posts queue again.
     private sealed class Refusal(QueuedPost queue) : IDisposable

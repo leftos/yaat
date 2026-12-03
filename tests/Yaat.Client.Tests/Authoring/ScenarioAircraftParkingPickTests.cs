@@ -149,7 +149,7 @@ public sealed class ScenarioAircraftParkingPickTests : IDisposable
         change(root);
         _fx.Store.CreateLocalScenario(ScenarioEditorFixture.Zoa, root.ToJsonString(), CopyId);
         var session = ScenarioEditSession.Open(_fx.Store, ScenarioEditorFixture.Zoa, CopyId);
-        var vm = new ScenarioAircraftViewModel(session, _fx.Services());
+        var vm = new ScenarioAircraftViewModel(session, _fx.Services(), ScenarioBrowserViewModel.NoQuestionFlow);
         session.DocumentReplaced += (_, _) => vm.Reload();
         vm.Selected = vm.Rows[0];
         return (session, vm);

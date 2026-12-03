@@ -229,6 +229,7 @@ public sealed partial class ScenarioEditorViewModel
     // The unsaved-changes question, as before a close, about writing over the imported file; a failed prompt is Cancel.
     private async Task<UnsavedChangesChoice> AskOverwriteImportAsync(ScenarioEditSession session)
     {
+        using IDisposable flow = _browser.BeginQuestionFlow();
         try
         {
             return await _services.Prompts.AskUnsavedChangesAsync(DisplayName(session), UnsavedChangesContext.OverwriteImport);
@@ -458,6 +459,7 @@ public sealed partial class ScenarioEditorViewModel
     // The changed-on-disk question; a failed prompt is Cancel, which keeps the refusal's message.
     private async Task<ChangedOnDiskChoice> AskChangedOnDiskAsync(ScenarioEditSession session, ScenarioSaveResult refused)
     {
+        using IDisposable flow = _browser.BeginQuestionFlow();
         try
         {
             return await _services.Prompts.AskChangedOnDiskAsync(DisplayName(session), ChangedFiles(refused));

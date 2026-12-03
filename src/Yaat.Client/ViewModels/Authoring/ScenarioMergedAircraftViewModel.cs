@@ -57,7 +57,7 @@ public sealed partial class ScenarioMergedAircraftViewModel : ObservableObject, 
         _prefilled = aircraft[Index]!.DeepClone().AsObject();
         _id = ScenarioMergeItemKeys.IdOf(_prefilled);
         Callsign = ((_prefilled["aircraftId"] is JsonValue value) && value.TryGetValue(out string? callsign)) ? callsign : ItemKey;
-        Aircraft = new ScenarioAircraftViewModel(Session, services.Browser);
+        Aircraft = new ScenarioAircraftViewModel(Session, services.Browser, ScenarioBrowserViewModel.NoQuestionFlow);
         Aircraft.Selected = Aircraft.Rows[Index];
         Validation = new ScenarioValidationViewModel(
             Session,

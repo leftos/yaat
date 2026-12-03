@@ -262,7 +262,8 @@ public sealed class RpoSheetViewModelTests : IDisposable
 
                 Directory.CreateDirectory(Path.GetDirectoryName(OutputPath)!);
                 return Task.FromResult<string?>(OutputPath);
-            }
+            },
+            ScenarioBrowserViewModel.NoQuestionFlow
         );
 
     private Scenario Scenario(string id) => ScenarioDocument.Read(_store.ReadWorkingCopyText(Zoa, id)).Scenario;

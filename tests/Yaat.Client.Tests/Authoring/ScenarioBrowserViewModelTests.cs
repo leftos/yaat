@@ -44,6 +44,9 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
     private bool _canLoadInRoom;
     private bool _roomHasScenario;
 
+    // When set, the room load a Test in Room runs waits for this task, so the test holds its flow open.
+    private Func<Task>? _roomLoadHold;
+
     public ScenarioBrowserViewModelTests()
     {
         _store = new LocalScenarioStore(Path.Combine(_root, "store"), new FixedClock(Now), backupsKept: null, bundledArtccsFolder: null);
@@ -2921,6 +2924,238 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         return (vm, newId);
     }
 
+    [Fact]
+    public async Task TwoReadsLoseTheArtccWhileAQuestionIsOpen_AskOnce()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var gate = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.UnexportedGate = gate.Task;
+        Task<bool> closing = vm.CanCloseAsync();
+        Assert.Equal(1, _prompts.UnexportedAsked);
+
+        reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
+        Task reload = _ui.Run(vm.ReloadArtccsAsync());
+        await DrainUntil(() => reload.IsCompleted || (_prompts.UnexportedAsked > 1));
+        Assert.Equal(1, _prompts.UnexportedAsked);
+        await reload;
+        reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
+        await _ui.Run(vm.ReloadArtccsAsync());
+
+        Assert.Equal(1, _prompts.UnexportedAsked);
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+
+        gate.SetResult(UnexportedChangesChoice.Leave);
+        await _ui.Run(closing);
+        _ui.Drain();
+        Assert.Equal(2, _prompts.UnexportedAsked);
+        await _ui.Run(vm.ArtccSwitch);
+        await _ui.Run(vm.ResyncTask);
+
+        Assert.Equal(2, _prompts.UnexportedAsked);
+        Assert.Equal(Zny, vm.SelectedArtcc);
+    }
+
+    [Fact]
+    public async Task DeferredLoss_AfterDispose_DoesNothing()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var gate = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.UnexportedGate = gate.Task;
+        Task<bool> closing = vm.CanCloseAsync();
+        reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
+        Task reload = _ui.Run(vm.ReloadArtccsAsync());
+        await DrainUntil(() => reload.IsCompleted || (_prompts.UnexportedAsked > 1));
+        Assert.Equal(1, _prompts.UnexportedAsked);
+        await reload;
+
+        vm.Dispose();
+        gate.SetResult(UnexportedChangesChoice.Leave);
+        await _ui.Run(closing);
+        _ui.Drain();
+
+        Assert.Equal(1, _prompts.UnexportedAsked);
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+    }
+
+    [Fact]
+    public async Task Refresh_LosesTheArtccWhileAQuestionIsOpen_FinishesAndResyncs()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var gate = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.UnexportedGate = gate.Task;
+        Task<bool> closing = vm.CanCloseAsync();
+        var download = new TaskCompletionSource<DownloadReport>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _downloads.Next = _ => download.Task;
+        reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
+
+        Task refresh = vm.RefreshCommand.ExecuteAsync(null);
+        await DrainUntil(() => (_downloads.Calls.Length == 2) || (_prompts.UnexportedAsked > 1));
+        Assert.Equal(1, _prompts.UnexportedAsked);
+
+        Assert.False(refresh.IsCompleted);
+        Assert.True(vm.IsResyncRunning);
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+
+        download.SetResult(Online(Zoa));
+        await DrainUntil(() => refresh.IsCompleted || (_prompts.UnexportedAsked > 1));
+        Assert.Equal(1, _prompts.UnexportedAsked);
+        await _ui.Run(refresh);
+
+        Assert.Equal([Zny], vm.Artccs);
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+
+        gate.SetResult(UnexportedChangesChoice.Leave);
+        await _ui.Run(closing);
+        await DrainUntil(() => _prompts.UnexportedAsked == 2);
+        await _ui.Run(vm.ArtccSwitch);
+        await _ui.Run(vm.ResyncTask);
+
+        Assert.Equal(Zny, vm.SelectedArtcc);
+    }
+
+    [Fact]
+    public async Task DeferredLoss_OfADeclinedArtcc_AsksNothing()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        _prompts.UnexportedGate = Task.FromResult(UnexportedChangesChoice.Cancel);
+        reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
+        await _ui.Run(vm.ReloadArtccsAsync());
+
+        Assert.Equal(1, _prompts.UnexportedAsked);
+        Assert.Contains(Zoa, vm.Artccs);
+
+        var gate = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.UnexportedGate = gate.Task;
+        Task<bool> closing = vm.CanCloseAsync();
+        Assert.Equal(2, _prompts.UnexportedAsked);
+        reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
+        await _ui.Run(vm.ReloadArtccsAsync());
+
+        gate.SetResult(UnexportedChangesChoice.Leave);
+        await _ui.Run(closing);
+        _ui.Drain();
+
+        Assert.Equal(2, _prompts.UnexportedAsked);
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+        Assert.Contains(Zoa, vm.Artccs);
+    }
+
+    [Fact]
+    public async Task Pick_FlowEndsBeforeItsApply_TheDeferredLossDoesNotAsk()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa, Zny], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        var confirm = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.ConfirmGate = confirm.Task;
+        Select(vm, Assert.Single(vm.LocalRows));
+
+        Task deleting = vm.DeleteCommand.ExecuteAsync(null);
+        await DrainUntil(() => _prompts.DeleteAsked.Count == 1);
+        reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
+        await _ui.Run(vm.ReloadArtccsAsync());
+
+        Assert.Equal(0, _prompts.UnexportedAsked);
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+
+        var pick = new TaskCompletionSource<UnexportedChangesChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.UnexportedGate = pick.Task;
+        vm.SelectedArtcc = Zny;
+        Assert.Equal(1, _prompts.UnexportedAsked);
+
+        confirm.SetResult(false);
+        await _ui.Run(deleting);
+        _ui.Drain();
+
+        Assert.Equal(1, _prompts.UnexportedAsked);
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+
+        pick.SetResult(UnexportedChangesChoice.Leave);
+        await _ui.Run(vm.ArtccSwitch);
+        await _ui.Run(vm.ResyncTask);
+        _ui.Drain();
+
+        Assert.Equal(1, _prompts.UnexportedAsked);
+        Assert.Equal(Zny, vm.SelectedArtcc);
+    }
+
+    [Fact]
+    public async Task LostArtcc_WhileTheTestInRoomQuestionIsOpen_WaitsForItsPrompts()
+    {
+        _store.CreateLocalScenario(Zoa, Scenario("L1", "Lima", Zoa), "L1");
+        var reads = new Queue<Task<EditableArtccs>>();
+        reads.Enqueue(Task.FromResult(Done([Zoa], ArtccListOrigin.Server, null)));
+        ScenarioBrowserViewModel vm = NewViewModel(new OriginArtccs(_ => reads.Dequeue()));
+        await _ui.Run(vm.InitializeAsync());
+        await _ui.Run(vm.ResyncTask);
+        _canLoadInRoom = true;
+        _roomHasScenario = true;
+        var replace = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _prompts.ReplaceRunningGate = replace.Task;
+        var load = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _roomLoadHold = () => load.Task;
+        Select(vm, Assert.Single(vm.LocalRows));
+
+        Task testing = vm.TestInRoomCommand.ExecuteAsync(null);
+        await DrainUntil(() => _prompts.ReplaceRunningAsked.Count == 1);
+        reads.Enqueue(Task.FromResult(Done([Zny], ArtccListOrigin.Server, null)));
+        Task reload = _ui.Run(vm.ReloadArtccsAsync());
+        await DrainUntil(() => reload.IsCompleted || (_prompts.UnexportedAsked > 0));
+        Assert.Equal(0, _prompts.UnexportedAsked);
+        await reload;
+
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+
+        replace.SetResult(true);
+        await DrainUntil(() => _roomLoads.Count == 1);
+
+        Assert.Equal(Zoa, vm.SelectedArtcc);
+        Assert.Equal(0, _prompts.UnexportedAsked);
+
+        _prompts.UnexportedGate = Task.FromResult(UnexportedChangesChoice.Leave);
+        load.SetResult();
+        await _ui.Run(testing);
+        await DrainUntil(() => _prompts.UnexportedAsked == 1);
+        await _ui.Run(vm.ArtccSwitch);
+        await _ui.Run(vm.ResyncTask);
+
+        Assert.Equal(Zny, vm.SelectedArtcc);
+    }
+
+    private async Task DrainUntil(Func<bool> condition)
+    {
+        DateTime deadline = DateTime.UtcNow + HangGuard;
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "Hung: the queued step never arrived.");
+            _ui.Drain();
+            await Task.Delay(10);
+        }
+    }
+
     private static string Scenario(string id, string name, string artcc) => $"{{\"id\": \"{id}\", \"name\": \"{name}\", \"artccId\": \"{artcc}\"}}";
 
     private static string ScenarioWith(string id, string name, string artcc, string extra) =>
@@ -3009,7 +3244,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
             {
                 _roomLoads.Add((json, name, originId));
                 _roomSidecars.Add(sidecar);
-                return Task.CompletedTask;
+                return _roomLoadHold?.Invoke() ?? Task.CompletedTask;
             },
             () => _roomHasScenario,
             ScenarioEditorFixture.OfflineConfigs(Path.Combine(_root, "artcc")),
@@ -3150,10 +3385,12 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
 
         public List<string> ReplaceRunningAsked { get; } = [];
 
+        public Task<bool>? ReplaceRunningGate { get; set; }
+
         public Task<bool> ConfirmReplaceRunningScenarioAsync(string scenarioName)
         {
             ReplaceRunningAsked.Add(scenarioName);
-            return Task.FromResult(ConfirmReplaceRunning);
+            return ReplaceRunningGate ?? Task.FromResult(ConfirmReplaceRunning);
         }
 
         public Task<UnexportedChangesChoice>? UnexportedGate { get; set; }

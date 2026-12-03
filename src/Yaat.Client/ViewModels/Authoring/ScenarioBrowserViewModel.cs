@@ -52,6 +52,12 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
 
     // The shown ARTCC whose loss the user declined: it stays listed until a read lists it again or the user switches away.
     private string? _declinedLoss;
+
+    // The question flows in progress, counted with Interlocked: a flow's continuations can run on the pool.
+    private int _questionFlows;
+
+    // A loss found while a question flow ran, judged once the last flow ends.
+    private volatile bool _lossPending;
     private string? _artcc;
     private int _loadSeq;
 
@@ -266,6 +272,34 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
     public Task<bool> CanSwitchArtccAsync() => AskBeforeLeaving(UnexportedChangesContext.SwitchArtcc);
 
     /// <summary>
+    /// Gets how many question flows are in progress: the leave questions, every prompt and picker of a command, and the
+    /// editor's own questions. A lost ARTCC found while one runs is asked once the last one ends.
+    /// </summary>
+    public int QuestionFlowsInProgress => Volatile.Read(ref _questionFlows);
+
+    /// <summary>
+    /// Starts a question flow, which ends when the returned scope is disposed: from its first await to its result, no
+    /// question the user did not ask for opens.
+    /// </summary>
+    /// <returns>The scope that ends the flow.</returns>
+    public IDisposable BeginQuestionFlow()
+    {
+        Interlocked.Increment(ref _questionFlows);
+        return new QuestionFlow(this);
+    }
+
+    /// <summary>A question-flow hook for a creator with no browser: the questions it starts hold no flow.</summary>
+    public static Func<IDisposable> NoQuestionFlow { get; } = static () => NoFlowScope.Instance;
+
+    // The hook's scope: a question held by a creator with no browser of its own changes nothing.
+    private sealed class NoFlowScope : IDisposable
+    {
+        public static readonly NoFlowScope Instance = new();
+
+        public void Dispose() { }
+    }
+
+    /// <summary>
     /// Re-reads the rows after the editor saved a working copy, so its name and badges show; does nothing when the copy's
     /// ARTCC is not the one shown.
     /// </summary>
@@ -309,8 +343,9 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
 
     /// <summary>
     /// Re-reads the ARTCCs the user may edit and replaces the list: a shown ARTCC the list still has is kept as it is,
-    /// while one it has lost, or none shown at all, goes to the default through the same guard as a pick. Only the
-    /// newest read applies, and a disposed browser changes nothing.
+    /// while one it has lost, or none shown at all, goes to the default through the same guard as a pick. A loss found
+    /// while a question is open is judged once that question closes. Only the newest read applies, and a disposed browser
+    /// changes nothing.
     /// </summary>
     /// <returns>A task that finishes once the list and any switch are applied.</returns>
     public Task ReloadArtccsAsync() => ReloadArtccsCoreAsync(startResync: false);
@@ -501,6 +536,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         _listEmptyText = EmptyStateTextFor(access, failure);
         EmptyStateText = null;
         ClearDeclinedLossWhenListed(ids);
+        ClearLossPendingWhenListed(ids);
         return ids;
     }
 
@@ -542,7 +578,70 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
             return Task.CompletedTask;
         }
 
+        // The loss is recorded before the count is read, and the count is read again once it falls below a flow: whichever
+        // side runs second sees the other, so a loss held by the last flow is never lost; the barrier keeps the write ahead
+        // of the read.
+        _lossPending = true;
+        Interlocked.MemoryBarrier();
+        if (Volatile.Read(ref _questionFlows) > 0)
+        {
+            StartReloadResync(startResync);
+            return Task.CompletedTask;
+        }
+
+        _lossPending = false;
         return SwitchAfterGuardAsync(outcome => ApplyReloadAnswerAsync(outcome, startResync));
+    }
+
+    // Ends a question flow: the count falling below a flow posts the judgement, which re-checks everything on the UI thread.
+    private void EndQuestionFlow()
+    {
+        if (Interlocked.Decrement(ref _questionFlows) > 0)
+        {
+            return;
+        }
+
+        if (_lossPending)
+        {
+            _services.Post(JudgeLoss);
+        }
+    }
+
+    // On the UI thread: a loss held while question flows ran is judged against the newest list, unless the list has the
+    // ARTCC again, the user declined its loss, another guard is pending, or the browser was disposed.
+    private void JudgeLoss()
+    {
+        if (_disposed || !_lossPending || (Volatile.Read(ref _questionFlows) > 0))
+        {
+            return;
+        }
+
+        if ((_switchGuard is not null) || (_artcc is not { } shown))
+        {
+            return;
+        }
+
+        _lossPending = false;
+        if (Artccs.Contains(shown) || (DeclinedLossInEffect() is not null))
+        {
+            return;
+        }
+
+        ArtccSwitch = SwitchAfterGuardAsync(outcome => ApplyReloadAnswerAsync(outcome, startResync: false));
+    }
+
+    // One question flow: disposing it ends the flow, and the first dispose wins.
+    private sealed class QuestionFlow(ScenarioBrowserViewModel browser) : IDisposable
+    {
+        private int _ended;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _ended, 1) == 0)
+            {
+                browser.EndQuestionFlow();
+            }
+        }
     }
 
     // On the UI thread: the lost-ARTCC guard's answer against the newest list. A refusal keeps the shown ARTCC listed and
@@ -614,6 +713,15 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         }
     }
 
+    // On the UI thread: a read that lists the shown ARTCC again has nothing left to judge.
+    private void ClearLossPendingWhenListed(IReadOnlyList<string> ids)
+    {
+        if ((_artcc is { } shown) && ids.Contains(shown))
+        {
+            _lossPending = false;
+        }
+    }
+
     // The ARTCC whose loss the user declined, while it is shown and the newest list still lacks it.
     private string? DeclinedLossInEffect() =>
         ((_declinedLoss is { } declined) && (_artcc is { } shown) && string.Equals(declined, shown, StringComparison.Ordinal)) ? declined : null;
@@ -636,6 +744,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         Interlocked.Increment(ref _resyncSeq);
         _artcc = null;
         _declinedLoss = null;
+        _lossPending = false;
         ClearArtccState();
         ShowNoArtcc(_listEmptyText);
     }
@@ -815,6 +924,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         Interlocked.Increment(ref _resyncSeq);
         _artcc = artcc;
         _declinedLoss = null;
+        _lossPending = false;
         ClearArtccState();
         await ReloadAsync(artcc, null, null).ConfigureAwait(false);
         await OnUiAsync(() =>
@@ -1083,17 +1193,17 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
 
     // On the UI thread: re-reads the rows (another tool may have written copies since the last load), then asks one
     // question, the combined one when the open copy has unsaved edits, else the unexported one when copies are marked;
-    // with neither it answers true at once. A failed re-read answers Cancel, with a notice.
-    private Task<bool> AskBeforeLeaving(UnexportedChangesContext context)
+    // with neither it answers true at once. A failed re-read answers Cancel, with a notice. The question flow is held
+    // from here to the answer, its saves and its export included.
+    private async Task<bool> AskBeforeLeaving(UnexportedChangesContext context)
     {
+        using IDisposable flow = BeginQuestionFlow();
         Task settled = SaveSettled();
-        return settled.IsCompleted ? AskBeforeLeavingNow(context) : AskAfterSaveAsync(settled, context);
-    }
+        if (!settled.IsCompleted)
+        {
+            await settled;
+        }
 
-    // Plain await: the question is asked back on the UI thread once the save in flight ended.
-    private async Task<bool> AskAfterSaveAsync(Task settled, UnexportedChangesContext context)
-    {
-        await settled;
         return await AskBeforeLeavingNow(context);
     }
 

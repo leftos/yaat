@@ -286,6 +286,7 @@ public partial class ScenarioEditorWindow
         }
 
         _applyRouteOpen = true;
+        using IDisposable flow = Editor.BeginQuestionFlow();
         try
         {
             var window = ApplyRouteWindow.Create(applyRoute, aircraft, _preferences, () => Editor.CreateApplyRouteFinder(applyRoute));
