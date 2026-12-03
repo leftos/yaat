@@ -14,6 +14,7 @@
 - A route composer click within 0.1 NM of a fix writes that fix, even where the map does not draw it.
 - The flight strip editor no longer treats an aircraft the scenario cannot load as an arrival.
 - The Scenario Editor no longer warns about an aircraft type that YAAT flies as a similar type.
+- The Scenario Editor no longer asks again about an ARTCC you chose to keep after the server stopped listing it, and never downloads it twice.
 
 ## v0.21.0-beta [2026/12/02]
 

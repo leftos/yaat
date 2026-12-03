@@ -32,9 +32,14 @@ public sealed partial class ScenarioBrowserViewModel
         await ResyncTask.ConfigureAwait(false);
     }
 
-    // On the UI thread.
+    // On the UI thread. A request while a resync of the shown ARTCC runs joins it.
     private Task StartResync()
     {
+        if (IsResyncRunning)
+        {
+            return ResyncTask;
+        }
+
         string artcc = _artcc!;
         int seq = Interlocked.Increment(ref _resyncSeq);
         IsResyncRunning = true;

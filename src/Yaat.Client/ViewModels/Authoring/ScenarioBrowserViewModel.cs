@@ -49,6 +49,9 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
 
     // The switch guard still waiting on the user's answer; null when none is pending.
     private Task<bool>? _switchGuard;
+
+    // The shown ARTCC whose loss the user declined: it stays listed until a read lists it again or the user switches away.
+    private string? _declinedLoss;
     private string? _artcc;
     private int _loadSeq;
 
@@ -467,12 +470,8 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
             return Task.CompletedTask;
         }
 
-        bool carried = Interlocked.Exchange(ref _resyncRequested, 0) == 1;
-        bool resync = startResync || carried;
-        IReadOnlyList<string> ids = access?.Ids ?? [];
-        Artccs = ids;
-        _listEmptyText = EmptyStateTextFor(access, failure);
-        EmptyStateText = null;
+        bool resync = ResyncRequested(startResync);
+        IReadOnlyList<string> ids = ApplyList(access, failure);
         if (_artcc is null)
         {
             return ShowDefaultArtccAsync(ids);
@@ -484,7 +483,32 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
             return Task.CompletedTask;
         }
 
+        if (DeclinedLossInEffect() is { } declined)
+        {
+            KeepArtccListed(declined);
+            StartReloadResync(resync);
+            return Task.CompletedTask;
+        }
+
         return LoseShownArtccAsync(resync);
+    }
+
+    // On the UI thread: the newest read's list replaces the browser's, with its empty-state line.
+    private IReadOnlyList<string> ApplyList(EditableArtccs? access, string? failure)
+    {
+        IReadOnlyList<string> ids = access?.Ids ?? [];
+        Artccs = ids;
+        _listEmptyText = EmptyStateTextFor(access, failure);
+        EmptyStateText = null;
+        ClearDeclinedLossWhenListed(ids);
+        return ids;
+    }
+
+    // Whether this read's resync, or one an overtaken Refresh asked for, runs once the read applies.
+    private bool ResyncRequested(bool startResync)
+    {
+        bool carried = Interlocked.Exchange(ref _resyncRequested, 0) == 1;
+        return startResync || carried;
     }
 
     // On the UI thread, with nothing shown: the default ARTCC, or the empty-state line when the list has none.
@@ -518,20 +542,21 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
             return Task.CompletedTask;
         }
 
-        return SwitchAfterGuardAsync(allowed => ApplyReloadAnswerAsync(allowed, startResync));
+        return SwitchAfterGuardAsync(outcome => ApplyReloadAnswerAsync(outcome, startResync));
     }
 
     // On the UI thread: the lost-ARTCC guard's answer against the newest list. A refusal keeps the shown ARTCC listed and
     // its resync running; an acceptance switches away only while the newest list still lacks it.
-    private Task ApplyReloadAnswerAsync(bool allowed, bool startResync)
+    private Task ApplyReloadAnswerAsync(GuardOutcome outcome, bool startResync)
     {
         if (_disposed || (_artcc is not { } shown))
         {
             return Task.CompletedTask;
         }
 
-        if (!allowed)
+        if (outcome != GuardOutcome.Allowed)
         {
+            RememberDecline(outcome, shown);
             KeepArtccListed(shown);
             StartReloadResync(startResync);
             return Task.CompletedTask;
@@ -555,6 +580,16 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         return ArtccSwitch;
     }
 
+    // A loss the user declined while the newest list still lacks the ARTCC is remembered; a guard that failed to answer
+    // refuses without being a decline, and a list that lists the ARTCC again makes the decline moot.
+    private void RememberDecline(GuardOutcome outcome, string shown)
+    {
+        if ((outcome == GuardOutcome.Declined) && !Artccs.Contains(shown))
+        {
+            _declinedLoss = shown;
+        }
+    }
+
     // On the UI thread: the shown ARTCC was declined a switch away, so it stays listed, at its sorted place, until the
     // user leaves it.
     private void KeepArtccListed(string artcc)
@@ -569,6 +604,19 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         ids.Insert(index, artcc);
         Artccs = ids;
     }
+
+    // On the UI thread: a read that lists the declined ARTCC forgets the decline, so a later loss asks again.
+    private void ClearDeclinedLossWhenListed(IReadOnlyList<string> ids)
+    {
+        if ((_declinedLoss is { } declined) && ids.Contains(declined))
+        {
+            _declinedLoss = null;
+        }
+    }
+
+    // The ARTCC whose loss the user declined, while it is shown and the newest list still lacks it.
+    private string? DeclinedLossInEffect() =>
+        ((_declinedLoss is { } declined) && (_artcc is { } shown) && string.Equals(declined, shown, StringComparison.Ordinal)) ? declined : null;
 
     private void StartReloadResync(bool startResync)
     {
@@ -587,6 +635,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         old.Dispose();
         Interlocked.Increment(ref _resyncSeq);
         _artcc = null;
+        _declinedLoss = null;
         ClearArtccState();
         ShowNoArtcc(_listEmptyText);
     }
@@ -644,22 +693,22 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
             return;
         }
 
-        ArtccSwitch = SwitchAfterGuardAsync(allowed => SwitchIfAllowed(value, allowed));
+        ArtccSwitch = SwitchAfterGuardAsync(outcome => SwitchIfAllowed(value, outcome));
     }
 
     // On the UI thread: an accepted pick switches only while the newest list still has it, else it resolves against the
-    // newest list without asking again; a declined pick keeps the shown ARTCC listed, as a declined guard does.
-    private Task SwitchIfAllowed(string value, bool allowed)
+    // newest list without asking again; a declined or failed pick keeps the shown ARTCC shown, as a declined guard does.
+    private Task SwitchIfAllowed(string value, GuardOutcome outcome)
     {
         if (_disposed)
         {
             return Task.CompletedTask;
         }
 
-        if (!allowed)
+        if (outcome != GuardOutcome.Allowed)
         {
             OnPropertyChanged(nameof(SelectedArtcc));
-            return KeepShownArtccAsync();
+            return KeepShownArtccAsync(outcome == GuardOutcome.Declined);
         }
 
         if ((value != _artcc) && Artccs.Contains(value))
@@ -669,23 +718,37 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         }
 
         OnPropertyChanged(nameof(SelectedArtcc));
-        return ApplyReloadAnswerAsync(allowed: true, startResync: false);
+        return ApplyReloadAnswerAsync(GuardOutcome.Allowed, startResync: false);
     }
 
-    // On the UI thread: a declined pick leaves the shown ARTCC shown, listed at its sorted place when a re-read dropped it.
-    private Task KeepShownArtccAsync()
+    // On the UI thread: a declined or failed pick leaves the shown ARTCC shown, its loss remembered only when the user
+    // declined, listed at its sorted place when a re-read dropped it.
+    private Task KeepShownArtccAsync(bool remember)
     {
         if ((_artcc is { } shown) && !Artccs.Contains(shown))
         {
+            if (remember)
+            {
+                _declinedLoss = shown;
+            }
+
             KeepArtccListed(shown);
         }
 
         return Task.CompletedTask;
     }
 
-    // On the UI thread: asks the switch guard and runs the apply action with its answer; a failed guard refuses, and a
-    // disposed browser runs nothing. While a guard is pending, callers ask nothing more.
-    private Task SwitchAfterGuardAsync(Func<bool, Task> apply)
+    // The switch guard's answer: the user allowed the switch, declined it, or the question failed to answer.
+    private enum GuardOutcome
+    {
+        Allowed,
+        Declined,
+        Failed,
+    }
+
+    // On the UI thread: asks the switch guard and runs the apply action with its answer; a failed guard refuses as a
+    // declined one does, and a disposed browser runs nothing. While a guard is pending, callers ask nothing more.
+    private Task SwitchAfterGuardAsync(Func<GuardOutcome, Task> apply)
     {
         if (_disposed)
         {
@@ -700,32 +763,36 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
                 LogFailure(failure.GetBaseException(), "asking before the ARTCC switch");
             }
 
-            return apply(guard.IsCompletedSuccessfully && guard.Result);
+            return apply(OutcomeOf(guard));
         }
 
         _switchGuard = guard;
         return AwaitGuardAsync(apply, guard);
     }
 
+    // A completed guard's answer: allowed, declined, or failed when it faulted or was cancelled.
+    private static GuardOutcome OutcomeOf(Task<bool> guard) =>
+        guard.IsCompletedSuccessfully ? ((guard.Result) ? GuardOutcome.Allowed : GuardOutcome.Declined) : GuardOutcome.Failed;
+
     // A guard that asks the user: its answer is applied through the post, and a failed guard refuses the switch.
-    private async Task AwaitGuardAsync(Func<bool, Task> apply, Task<bool> guard)
+    private async Task AwaitGuardAsync(Func<GuardOutcome, Task> apply, Task<bool> guard)
     {
-        bool allowed;
+        GuardOutcome outcome;
         try
         {
-            allowed = await guard.ConfigureAwait(false);
+            outcome = (await guard.ConfigureAwait(false)) ? GuardOutcome.Allowed : GuardOutcome.Declined;
         }
         catch (Exception ex)
         {
             LogFailure(ex, "asking before the ARTCC switch");
-            allowed = false;
+            outcome = GuardOutcome.Failed;
         }
 
         Task applied = Task.CompletedTask;
         await OnUiAsync(() =>
             {
                 _switchGuard = null;
-                applied = apply(allowed);
+                applied = apply(outcome);
             })
             .ConfigureAwait(false);
         await applied.ConfigureAwait(false);
@@ -747,6 +814,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         CancellationToken ct = _runCts.Token;
         Interlocked.Increment(ref _resyncSeq);
         _artcc = artcc;
+        _declinedLoss = null;
         ClearArtccState();
         await ReloadAsync(artcc, null, null).ConfigureAwait(false);
         await OnUiAsync(() =>
