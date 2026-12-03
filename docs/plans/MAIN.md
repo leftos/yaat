@@ -6,6 +6,13 @@
 
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
 
+## PUSHP command (feat/pushp-command)
+
+- [ ] YAAT-3350 PUSHP Command - Push onto taxiway past taxiway/intersection/spot facing direction · release vNext
+  - [/] YAAT-3365 PUSHP part 2: resolve X and place the stop past it (SFO C11, PUSHP A G N) · release vNext
+  - [ ] YAAT-3366 PUSHP part 3: phase acceptance, classifiers, recordings and docs · release vNext
+  - [ ] YAAT-3374 Merge feat/pushp-command to main (#1425) · release vNext
+
 ## YAATEdit in YAAT
 
 ### M1 Scenario editor (9/9 done)
@@ -17,41 +24,33 @@
 - [ ] YAAT-3084 N-number finder: include US territory ZIP centroids (PR, VI, GU, MP, AS)
 
 ### M4 Airport editor (24/25 done)
-- [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON (sub-issue of YAAT-1989) · release vNext
+- [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON (sub-issue of YAAT-1989)
 
 ### No milestone
 - [ ] YAAT-1989 Bring YAATEdit (scenario and airport ground editor) into the YAAT codebase · release vNext
-  - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON · release vNext
+  - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON
   - [ ] YAAT-2935 Use the Sim's minimum line vertex count in the Airport Editor's delete rule
-  - [ ] YAAT-2938 Map TEC class codes M, P and Q by cruise speed, not engine type · release vNext
   - [ ] YAAT-2949 Airport Editor: the drawing ghost line lags a wheel zoom until the pointer moves
-  - [ ] YAAT-2953 Airport Editor: a feature cannot gain a supported key it lacks (new runway has no pattern altitude) · release vNext
-  - [ ] YAAT-2955 Airport Editor: an optional runway key cannot be cleared once set · release vNext
   - [ ] YAAT-2964 Pass the navdata database into RouteStamp.Apply instead of reading the singleton
   - [ ] YAAT-2966 Route composer: let the author select and delete a saved point that no longer resolves
   - [ ] YAAT-2984 Scenario merge: let the picker load end when its UI post never runs
   - [ ] YAAT-2988 Spawn planner: a control point dragged to the graph's edge shows a long decimal in its time box
   - [ ] YAAT-2989 Scenario browser: the notices heading calls an import's informational notes problems
-  - [ ] YAAT-2990 Route composer: a click on an undrawn fix writes an FRD or a lat/lon instead of the fix · release vNext
   - [ ] YAAT-2992 Apply Route: test the live number-box message and Load over a rejected box
   - [ ] YAAT-2993 Merge window: test the background Apply checks through the real prompt, and decide an owner close mid-check
   - [ ] YAAT-2994 Route composer: a lat/lon token on the equator or prime meridian loses its hemisphere letter on re-read
-  - [ ] YAAT-2996 Strip editor: an aircraft the loader drops can still read as an arrival · release vNext
-  - [ ] YAAT-3006 Strip checks: warn when an aircraft's spawn bay will be ignored · release vNext
   - [ ] YAAT-3007 Reprint after amendment: use StripSpawnDefault's own-bay facility rule
   - [ ] YAAT-3009 Merge window Apply: run the strip checks with the ARTCC config
   - [ ] YAAT-3018 Scenario Editor generator checks: flag an initial distance of 0 or less, and weigh exit distance below the initial distance
-  - [ ] YAAT-3021 Scenario Editor unknown-type warning ignores the engine's sibling-type fallback · release vNext
   - [ ] YAAT-3082 Aircraft tab: undoing a multi-aircraft Remove does not reselect the restored aircraft
   - [ ] YAAT-3083 Route composer: decide whether an FRD may anchor on a TACAN-only station
   - [ ] YAAT-3224 Scenario Editor: a click away from an open airport drop-down leaves focus on the airport box
-  - [ ] YAAT-3240 Scenario Editor ARTCC re-read follow-ups: double resync, stacked guard prompts, repeat asks · release vNext
+  - [/] YAAT-3240 Scenario Editor ARTCC re-read follow-ups: double resync, stacked guard prompts, repeat asks · release vNext
   - [ ] YAAT-3242 Airport Editor: show the fillet report's warnings to the author
   - [ ] YAAT-3243 Pin that forced-only fillet cuts stay out of cross-junction scaling
   - [ ] YAAT-3244 Taxi probe panel: show a searching state and a search failure
   - [ ] YAAT-3245 Move HttpFileCache and PrecomputeStore onto StoreFiles' atomic write
-  - [ ] YAAT-3247 Scenario Editor: re-judge the close question after a reload, reload a stale clean open, record the exported text · release vNext
-  - [ ] YAAT-3227 Keep VFR waypoints out of navdata IFR routes for every suffix · release vNext
+  - [/] YAAT-3247 Scenario Editor: re-judge the close question after a reload, reload a stale clean open, record the exported text · release vNext
   - [ ] YAAT-3235 Check terminal-only RNAV waypoints in the non-RNAV join filter
   - [ ] YAAT-3234 Show Saving… while a Scenario Editor save waits out another copy's save
   - [ ] YAAT-3330 Scenario Editor merge window: notice and wording polish from the YAAT-3306 review
@@ -60,6 +59,7 @@
     - [ ] YAAT-3333 Scenario merge window: the Initialization triggers order line names a trigger by its command only
     - [ ] YAAT-3334 Scenario merge window: the Compare note says "the working copy keeps its own" when there was no working copy
   - [ ] YAAT-3347 Scenario merge: decide where a theirs-only list item goes (after mine's, or beside its neighbour in theirs)
+  - [ ] YAAT-3373 Route composer: warn when a VFR waypoint lands in a route
 - [ ] YAAT-2961 Scenario Editor: a resync overwrites the Export all result after the close question
 - [ ] YAAT-3279 Keep a Test in Room session's carried scenario sidecar across a server restore and a recording load
 - [ ] YAAT-3294 Scenario Editor: take a finished working copy's sidecar into a YAAT source checkout to request a PR
@@ -214,7 +214,6 @@
 
 ## Bug reports and feature requests
 
-- [ ] YAAT-3350 PUSHP Command - Push onto taxiway past taxiway/intersection/spot facing direction · release vNext
 - [!] YAAT-539 vTBFM: follow each user's chosen YAAT room (contributed PR)
 
 ## Context-menu quick commands (#471)
@@ -1108,7 +1107,7 @@
 ### 1 Defects (12/49 done)
 - [ ] YAAT-3214 DCT to a missed-approach fix keeps the rest of the missed approach and its hold · release vNext
 - [ ] YAAT-3213 Fly altitude and crossing restrictions the aviation way after a DCT on a cleared approach · release vNext
-- [ ] YAAT-3212 DCT to a fix on another transition, a trimmed JAPP fix, from a vectored intercept, or a multi-fix DCT keeps the approach clearance · release vNext
+- [/] YAAT-3212 DCT to a fix on another transition, a trimmed JAPP fix, from a vectored intercept, or a multi-fix DCT keeps the approach clearance · release vNext
 - [ ] YAAT-48 Check the SFO I28L MAP/DA (65 ft) against CIFP
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
 - [ ] YAAT-134 Procedure-turn leftovers: HOLDP magnetic course, LOC declination, navaid key
@@ -1467,7 +1466,7 @@
 - [ ] YAAT-2243 Build the join-time strip state under the room gate
 - [ ] YAAT-2825 Bring HandleChangeActivePosition under the complexity limit (yaat-server CRC position switch)
 - [ ] YAAT-2826 Give the StarsTracks initial data the tick's coast state and display hysteresis
-- [ ] YAAT-3363 Auto-accept handoffs between two non-student sectors after 5 s, whatever AutoAcceptDelay says · release vNext
+- [/] YAAT-3363 Auto-accept handoffs between two non-student sectors after 5 s, whatever AutoAcceptDelay says · release vNext
 
 ## Live traffic
 
@@ -1634,6 +1633,11 @@
 - [ ] YAAT-3322 Radar View: always-visible STARS maps draw always and show as pushed, disabled DCB tiles
 - [ ] YAAT-3323 Radar View: decide whether STARS DCB map tiles follow an AS position change, and make the reseed agree
 - [ ] YAAT-3328 Radar View: STARS and ERAM entry feedback matches CRC (silent acceptance, CRC's short error codes) · release vNext
+- [ ] YAAT-3367 Ground View: draw the push-route preview for PUSHP
+- [ ] YAAT-3369 Scenario Editor: hold the other questions that can stack over an open one
+- [ ] YAAT-3370 Scenario Editor: reload a replaced copy off the UI thread
+- [ ] YAAT-3371 Scenario browser: Refresh stays disabled after a resync faults past its download
+- [ ] YAAT-3372 Airport Editor: an explicit null key cannot be cleared by typing null
 
 ## Client-driver MCP and automation pipe
 
@@ -1999,6 +2003,7 @@
 - [ ] YAAT-3343 Live traffic: a phase-less aircraft rolling out after landing is judged as a departing or rejecting aircraft
 - [ ] YAAT-3344 Auto go-around: a LAHSO lander braking to its hold-short point is watched to 15 s though it will stop
 - [ ] YAAT-3362 STARS MAP LIST popup clips its footer hint and draws the caret over the search text
+- [ ] YAAT-3368 PUSHP: note a stop beside an occupied lead-in
 
 ## Design files
 
