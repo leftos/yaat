@@ -90,6 +90,7 @@ public static class LayoutCloner
             DistanceNm = arc.DistanceNm,
             TaxiwayNames = [.. arc.TaxiwayNames],
             Origin = arc.Origin,
+            CornerNodeId = arc.CornerNodeId,
         };
     }
 }

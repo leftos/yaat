@@ -75,6 +75,20 @@ public sealed record TugGoal
     /// </summary>
     public string? FacingWord { get; init; }
 
+    /// <summary>
+    /// Where along a <see cref="TugGoalKind.TaxiwayLine"/> goal's line the reference point (the main gear) stops: a point on
+    /// the line, passed to the line move as <see cref="TugMove.StopAt"/>, so the push carries on along the line past capture
+    /// to it. Set with <c>with</c> by <c>PUSHP</c> alone; null for every other goal, which stops once lined up.
+    /// </summary>
+    public LatLon? StopAt { get; init; }
+
+    /// <summary>
+    /// The lines a <see cref="TugGoalKind.TaxiwayLine"/> goal's push follows after its own, in order, round each bend of the
+    /// taxiway between the goal's line and the stop: each one more line move, from where the one before it stops, with
+    /// <see cref="StopAt"/> the first bend. Set with <c>with</c> by <c>PUSHP</c> alone; empty for every other goal.
+    /// </summary>
+    public IReadOnlyList<TugLineLeg> ThenAlong { get; init; } = [];
+
     /// <summary>End on a painted ramp spot, nose-out.</summary>
     /// <param name="spot">The spot node.</param>
     /// <returns>The goal.</returns>
@@ -398,6 +412,12 @@ internal readonly record struct TugNeighbourClearance(bool KeepsFloor, double Cl
     }
 }
 
+/// <summary>A line a taxiway-line push follows after its own (<see cref="TugGoal.ThenAlong"/>).</summary>
+/// <param name="LinePoint">A point on the line: the bend node it starts at.</param>
+/// <param name="TravelTrueDeg">The tail's direction of travel along the line, degrees true.</param>
+/// <param name="StopAt">Where along the line the reference point stops.</param>
+public sealed record TugLineLeg(LatLon LinePoint, double TravelTrueDeg, LatLon StopAt);
+
 /// <summary>What kind of thing a <see cref="TugPlanWarning"/> tells the RPO.</summary>
 public enum TugPlanWarningKind
 {
@@ -407,8 +427,14 @@ public enum TugPlanWarningKind
     /// <summary>A push onto a taxiway tows a long way across the ramp before it lines up on it.</summary>
     LongPushToTaxiway,
 
+    /// <summary>A <c>PUSHP</c> tows a long way in all, along the taxiway to its stop past the point included.</summary>
+    LongTow,
+
     /// <summary>A plain push's path passes a parked neighbour inside the clearance floor the sweep holds it to.</summary>
     PassesParkedNeighbour,
+
+    /// <summary>A <c>PUSHP</c> stop leaves the aircraft inside another taxiway's object-free area.</summary>
+    StopsInTaxiwayClearance,
 }
 
 /// <summary>Something the plan could not avoid, or that the RPO may not have meant, as data; the terminal text is formatted from it.</summary>
@@ -434,6 +460,15 @@ public sealed record TugFoulsTaxiwayWarning(string Taxiway, TugFootprintPart Par
 public sealed record TugLongPushWarning(string Taxiway, double DistanceFt) : TugPlanWarning(TugPlanWarningKind.LongPushToTaxiway);
 
 /// <summary>
+/// A <c>PUSHP</c> whose whole planned tow, along the taxiway past capture to its stop included, is longer than
+/// <see cref="TugMovePlanner.LongPushToTaxiwayFt"/> — accepted, but worth a note in case the point was mis-typed:
+/// <c>(tows 700 ft; long push)</c>.
+/// </summary>
+/// <param name="Taxiway">The taxiway pushed along.</param>
+/// <param name="TowFt">The whole planned tow, feet, rounded to the nearest 50.</param>
+public sealed record TugLongTowWarning(string Taxiway, double TowFt) : TugPlanWarning(TugPlanWarningKind.LongTow);
+
+/// <summary>
 /// A plain push whose path passes a parked neighbour inside the sweep floor the planner holds a tow to: the push is
 /// still made — the tug creeps up and stops short of the neighbour (<see cref="GroundConflictDetector"/>) — but the RPO
 /// is told how close it will pass.
@@ -441,6 +476,13 @@ public sealed record TugLongPushWarning(string Taxiway, double DistanceFt) : Tug
 /// <param name="Callsign">The neighbour's callsign.</param>
 /// <param name="ClosestFt">The closest the two outlines come over the planned path, feet; 0 when they overlap.</param>
 public sealed record TugPassesNeighbourWarning(string Callsign, double ClosestFt) : TugPlanWarning(TugPlanWarningKind.PassesParkedNeighbour);
+
+/// <summary>
+/// A <c>PUSHP</c> whose stop past its point leaves the aircraft inside another taxiway's object-free half-width (the next
+/// junction down): accepted, but the RPO is told that junction is now blocked.
+/// </summary>
+/// <param name="Taxiway">The taxiway whose clearance the stopped aircraft is in.</param>
+public sealed record TugStopsInTaxiwayClearanceWarning(string Taxiway) : TugPlanWarning(TugPlanWarningKind.StopsInTaxiwayClearance);
 
 /// <summary>A planned tug move: every move with its simulated path, where the aircraft ends up, and what to tell the RPO.</summary>
 /// <param name="Moves">The moves in order; each trace carries its <see cref="TugMove"/>.</param>
@@ -2848,12 +2890,15 @@ internal sealed class TugPlanBuilder
 
     /// <summary>
     /// A <c>PUSH &lt;taxiway&gt; &lt;facing taxiway&gt;</c> that tows more than <see cref="TugMovePlanner.LongPushToTaxiwayFt"/>
-    /// before the aircraft is lined up on the taxiway: a <see cref="TugLongPushWarning"/>, the distance rounded for the note
-    /// (<see cref="TugMovePlanner.NoteDistanceFt"/>).
+    /// before the aircraft is lined up on the taxiway — or, for a <c>PUSHP</c> (a goal with a <see cref="TugGoal.StopAt"/>), whose
+    /// whole planned tow is longer than that — a <see cref="TugLongPushWarning"/>, or for the <c>PUSHP</c> a
+    /// <see cref="TugLongTowWarning"/>, the distance rounded for the note (<see cref="TugMovePlanner.NoteDistanceFt"/>).
     /// </summary>
     private void NoteLongPush(ResolvedTugGoal goal, TugCandidate chosen)
     {
-        double towFt = PathToLineUpFt(chosen);
+        // A PUSHP's stop lies along the line past capture, so its whole tow is what the note measures.
+        bool wholeTow = goal.Goal.StopAt is not null;
+        double towFt = wholeTow ? chosen.PathLengthFt : PathToLineUpFt(chosen);
         if (towFt <= TugMovePlanner.LongPushToTaxiwayFt)
         {
             return;
@@ -2863,7 +2908,10 @@ internal sealed class TugPlanBuilder
         {
             Log.LogDebug("Tug {Subject}: tows {TowFt:F0} ft before it is lined up on {Taxiway}", goal.Subject, towFt, goal.Goal.TaxiwayName);
         }
-        _warnings.Add(new TugLongPushWarning(goal.Goal.TaxiwayName!, TugMovePlanner.NoteDistanceFt(towFt)));
+        string taxiway = goal.Goal.TaxiwayName!;
+        double noteFt = TugMovePlanner.NoteDistanceFt(towFt);
+        TugPlanWarning warning = wholeTow ? new TugLongTowWarning(taxiway, noteFt) : new TugLongPushWarning(taxiway, noteFt);
+        _warnings.Add(warning);
     }
 
     /// <summary>
@@ -3985,7 +4033,7 @@ internal sealed class TugPlanBuilder
     /// through a fillet (the taxiway's filleted end) never reaches such a node, since the fillet is not a ramp edge.
     /// Null when the walk reaches none.
     /// </summary>
-    private static (GroundNode Node, double NoseTrueDeg)? LeadInJunction(string subject, GroundNode stand, string taxiway)
+    internal static (GroundNode Node, double NoseTrueDeg)? LeadInJunction(string subject, GroundNode stand, string taxiway)
     {
         var settled = new HashSet<int>();
         var queue = new PriorityQueue<(GroundNode Node, GroundNode? From), double>();
@@ -4427,7 +4475,12 @@ internal sealed class TugPlanBuilder
                 candidate.Add(TugMove.Straight(PushbackLegKind.Push, TugMovePlanner.SimplePushbackFt(_request.Footprint)));
                 break;
             case TugGoalShape.TaxiwayLine:
-                candidate.Add(LineMove(goal, PushbackLegKind.Push, stopAt: null));
+                candidate.Add(LineMove(goal, PushbackLegKind.Push, goal.Goal.StopAt));
+                foreach (TugLineLeg leg in goal.Goal.ThenAlong)
+                {
+                    candidate.Add(TugMove.ViaLine(PushbackLegKind.Push, leg.LinePoint, leg.TravelTrueDeg, leg.StopAt));
+                }
+
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(goal), goal.Shape, "Not a single-candidate goal shape");

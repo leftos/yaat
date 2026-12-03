@@ -245,6 +245,7 @@ internal static class FilletPlanExecutor
             EdgeBearingAtNode1Deg = bez.BearingBFromTangentDeg,
             TurnAngleDeg = bez.EffectiveTurnDeg,
             Origin = $"corner@J{junctionNodeId}/{corner.EdgeA.TaxiwayName}/{corner.EdgeB.TaxiwayName}",
+            CornerNodeId = junctionNodeId,
         };
     }
 

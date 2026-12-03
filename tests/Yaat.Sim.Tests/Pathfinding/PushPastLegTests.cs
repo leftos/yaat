@@ -1,0 +1,354 @@
+using Xunit;
+using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Airport;
+
+namespace Yaat.Sim.Tests.Pathfinding;
+
+/// <summary>
+/// The line moves of a <c>PUSHP</c> tow (<see cref="GroundCommandHandler.LegsAlong"/>) over push taxiway edges drawn here
+/// from a point on SFO's airfield, pure geometry: a straight run is judged by its chord, so a stretch flies the same legs
+/// however it is drawn (one edge or ten, a node jittered 1 ft off the line, a near-duplicate node), a gentle curve splits
+/// where its sagitta passes 5 ft, and a leg whose turn leads into and out of it overlap is warned about. The stop lies at
+/// the end of the last drawn edge.
+/// </summary>
+public class PushPastLegTests(ITestOutputHelper output)
+{
+    /// <summary>The taxiway the drawn edges carry.</summary>
+    private const string Taxiway = "A";
+
+    /// <summary>The turn radius of the drawing tests, feet: the jet fallback radius (any radius would do).</summary>
+    private const double DrawingRadiusFt = 50.0;
+
+    /// <summary>How far a node may lie off the leg line that flies it, feet: the chord tolerance.</summary>
+    private const double ChordToleranceFt = 5.0;
+
+    /// <summary>The straight stretch the drawing tests draw several ways, feet, heading north.</summary>
+    private const double StretchFt = 300.0;
+
+    /// <summary>The bend after the stretch, degrees, and the stretch after it, feet.</summary>
+    private const double AfterBendDeg = 45.0;
+
+    private const double AfterBendFt = 250.0;
+
+    /// <summary>The B744's wheelbase in the FAA database, its routine tow radius, feet.</summary>
+    private const double B744WheelbaseFt = 87.9;
+
+    /// <summary>How near two legs' points, lengths and bearings must agree to count as the same leg, feet and degrees.</summary>
+    private const double SameLegTolerance = 0.01;
+
+    /// <summary>
+    /// The short-run drawing: how far each short run's ends zigzag off the line through them and how far its inner nodes bow
+    /// off its own chord, feet, and the bends into and out of the three runs, radians.
+    /// </summary>
+    private const double ShortRunZigzagFt = 3.0;
+
+    private const double ShortRunBowFt = 4.5;
+
+    private const double JoinBendRad = 0.8;
+
+    /// <summary>
+    /// The S-shaped last stretch: its length and how far it bows either side of the line through its ends, feet, and how far
+    /// its stop edge turns off that line, degrees.
+    /// </summary>
+    private const double SCurveFt = 400.0;
+
+    private const double SCurveBowFt = 3.5;
+
+    private const double SCurveStopEdgeDeg = 3.0;
+
+    /// <summary>A point on SFO's airfield the drawings start at.</summary>
+    private static readonly LatLon Start = new(37.6150, -122.3850);
+
+    /// <summary>a: the stretch drawn as ten collinear 30 ft edges flies the same legs as drawn as one edge.</summary>
+    [Fact]
+    public void Stretch_DrawnAsTenCollinearEdges_FliesTheSameLegsAsOneEdge()
+    {
+        List<LatLon> ten = [Start, .. Enumerable.Range(1, 10).Select(i => North(i * StretchFt / 10.0))];
+        AssertSameLegs(Legs(OneEdgeStretch(), DrawingRadiusFt), Legs(AfterTheBend(ten), DrawingRadiusFt));
+    }
+
+    /// <summary>b: the ten-edge stretch with its middle node 1 ft off the line, under the 5 ft chord tolerance.</summary>
+    [Fact]
+    public void Stretch_WithANodeJittered1FtOffTheLine_FliesTheSameLegsAsOneEdge()
+    {
+        List<LatLon> ten = [Start, .. Enumerable.Range(1, 10).Select(i => North(i * StretchFt / 10.0))];
+        ten[5] = GeoMath.ProjectPoint(ten[5], new TrueHeading(90.0), 1.0 / GeoMath.FeetPerNm);
+        AssertSameLegs(Legs(OneEdgeStretch(), DrawingRadiusFt), Legs(AfterTheBend(ten), DrawingRadiusFt));
+    }
+
+    /// <summary>c: a near-duplicate node mid-stretch, a 0.5 ft edge on any bearing, leaves the legs as they are.</summary>
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(90.0)]
+    [InlineData(180.0)]
+    [InlineData(270.0)]
+    public void Stretch_WithANearDuplicateNode_FliesTheSameLegsAsOneEdge(double duplicateBearingDeg)
+    {
+        LatLon middle = North(StretchFt / 2.0);
+        LatLon duplicate = GeoMath.ProjectPoint(middle, new TrueHeading(duplicateBearingDeg), 0.5 / GeoMath.FeetPerNm);
+        AssertSameLegs(Legs(OneEdgeStretch(), DrawingRadiusFt), Legs(AfterTheBend([Start, middle, duplicate, North(StretchFt)]), DrawingRadiusFt));
+    }
+
+    /// <summary>
+    /// d, e and two long last runs: a curve drawn as a polyline, after an optional straight lead-in and bend, splits into
+    /// legs, and every node lies within 5 ft of each leg whose run holds it: a chord leg's segment from its first node to
+    /// its bend node, or the last leg's segment on the line through the edge that holds the stop, from abeam its start node
+    /// to the stop. Rows: 8° over 600 ft as ten 60 ft edges (0.8° each) or thirty 20 ft edges; 9.6° over 720 ft as twelve
+    /// 60 ft edges, whose last chord run starts 12.6 ft off the stop edge's line; F21's shape, 300 ft straight, a 20° bend,
+    /// then 5° over 400 ft as ten 40 ft edges, one chord run starting 15.7 ft off the stop edge's line.
+    /// </summary>
+    [Theory]
+    [InlineData(0.0, 0.0, 10, 600.0, 8.0)]
+    [InlineData(0.0, 0.0, 30, 600.0, 8.0)]
+    [InlineData(0.0, 0.0, 12, 720.0, 9.6)]
+    [InlineData(300.0, 20.0, 10, 400.0, 5.0)]
+    public void GentleCurve_SplitsWhereItsSagittaPasses5Ft(double leadInFt, double bendDeg, int edgeCount, double curveFt, double curveTurnDeg)
+    {
+        List<LatLon> drawn = (leadInFt > 0.0) ? [Start, North(leadInFt)] : [Start];
+        double turnDeg = curveTurnDeg / edgeCount;
+        for (int i = 0; i < edgeCount; i++)
+        {
+            drawn.Add(GeoMath.ProjectPoint(drawn[^1], new TrueHeading(bendDeg + (i * turnDeg)), curveFt / edgeCount / GeoMath.FeetPerNm));
+        }
+
+        List<PushPastLeg> legs = Legs(drawn, DrawingRadiusFt);
+        Assert.True(legs.Count > 1, "the curve flies as one leg");
+        Assert.Equal(1, legs[0].StartNode.Id);
+        AssertEveryNodeNearItsLeg(drawn, legs);
+    }
+
+    /// <summary>
+    /// Three short runs between the join's run and the last, each drawn as ten 9 ft edges bowing 4.5 ft off its own chord,
+    /// their ends zigzagging 3 ft either side of the line through them: their end nodes all lie within 5 ft of the chord
+    /// across the three, but their inner nodes up to 6 ft off it, so they fly as their own legs and every node lies within
+    /// 5 ft of the leg that covers it.
+    /// </summary>
+    [Fact]
+    public void ShortBowedRuns_WhoseInnerNodesLeaveTheMergedChord_FlyAsTheirOwnLegs()
+    {
+        (double NorthFt, double EastFt)[] ends = [(0.0, 0.0), (90.0, ShortRunZigzagFt), (180.0, -ShortRunZigzagFt), (270.0, 0.0)];
+        List<LatLon> drawn = [Offset(-300.0 * Math.Cos(JoinBendRad), 300.0 * Math.Sin(JoinBendRad)), Start];
+        for (int run = 0; run < 3; run++)
+        {
+            double bowFt = (run % 2 == 0) ? ShortRunBowFt : -ShortRunBowFt;
+            drawn.AddRange(Bowed(ends[run], ends[run + 1], bowFt, 10));
+        }
+
+        drawn.Add(Offset(270.0 + (250.0 * Math.Cos(JoinBendRad)), -250.0 * Math.Sin(JoinBendRad)));
+        AssertEveryNodeNearItsLeg(drawn, Legs(drawn, DrawingRadiusFt));
+    }
+
+    /// <summary>
+    /// An S-shaped last stretch, 400 ft drawn as twenty 20 ft edges bowing 3.5 ft either side of the line through its ends,
+    /// then a straight 30 ft edge holding the stop, 3° off that line: the run is cut where its nodes leave the stop edge's
+    /// line, so the leg before the last starts at the S's first node, and every node lies within 5 ft of the leg that
+    /// covers it.
+    /// </summary>
+    [Fact]
+    public void SShapedLastStretch_EveryNodeLiesWithin5FtOfItsLeg()
+    {
+        List<LatLon> drawn = [Offset(-300.0 * Math.Cos(JoinBendRad), 300.0 * Math.Sin(JoinBendRad)), Start];
+        for (int i = 1; i <= 20; i++)
+        {
+            double northFt = i * SCurveFt / 20.0;
+            drawn.Add(Offset(northFt, SCurveBowFt * Math.Sin(2.0 * Math.PI * northFt / SCurveFt)));
+        }
+
+        double stopEdgeRad = SCurveStopEdgeDeg * Math.PI / 180.0;
+        drawn.Add(Offset(SCurveFt + (30.0 * Math.Cos(stopEdgeRad)), 30.0 * Math.Sin(stopEdgeRad)));
+        List<PushPastLeg> legs = Legs(drawn, DrawingRadiusFt);
+        Assert.True(legs.Count > 1, "the stretch flies as one leg");
+        Assert.Equal(2, legs[^2].StartNode.Id);
+        AssertEveryNodeNearItsLeg(drawn, legs);
+    }
+
+    /// <summary>
+    /// h: two 60° bends 90 ft apart, towed on a B744's routine radius (its 87.9 ft wheelbase): each turn leads
+    /// R·tan 30° = 50.75 ft, together 101.5 ft, longer than the 90 ft leg between, which is warned about.
+    /// </summary>
+    [Fact]
+    public void TwoSixtyDegreeBends90FtApart_WarnsTheLeadsIntoAndOutOfTheLegBetweenOverlap()
+    {
+        var capture = WarningLogCapture.Install();
+        List<PushPastLeg> legs = Legs(Path((0.0, 300.0), (60.0, 90.0), (0.0, 300.0)), B744RadiusFt());
+        Assert.Equal(3, legs.Count);
+        Assert.Equal(B744WheelbaseFt * Math.Tan(30.0 * Math.PI / 180.0), legs[0].LeadFt, SameLegTolerance);
+        Assert.Equal(
+            ["[Pushback] PUSHP on A: the turn leads into and out of the leg from node 2 (51 + 51 ft) are longer than the leg (90 ft)"],
+            capture.Warnings
+        );
+    }
+
+    /// <summary>h: the same two 60° bends 400 ft apart leave room for both leads: no warning.</summary>
+    [Fact]
+    public void TwoSixtyDegreeBends400FtApart_DoesNotWarn()
+    {
+        var capture = WarningLogCapture.Install();
+        List<PushPastLeg> legs = Legs(Path((0.0, 300.0), (60.0, 400.0), (0.0, 300.0)), B744RadiusFt());
+        Assert.Equal(3, legs.Count);
+        Assert.Empty(capture.Warnings);
+    }
+
+    /// <summary>h: the stop 40 ft past a 60° bend, shorter than the turn's 50.75 ft lead into the last leg: warned about.</summary>
+    [Fact]
+    public void StopCloserPastABendThanItsLead_WarnsTheLeadIntoTheLastLegIsLonger()
+    {
+        var capture = WarningLogCapture.Install();
+        List<PushPastLeg> legs = Legs(Path((0.0, 300.0), (60.0, 40.0)), B744RadiusFt());
+        Assert.Equal(2, legs.Count);
+        Assert.Equal(
+            ["[Pushback] PUSHP on A: the turn leads into and out of the leg from node 2 (51 + 0 ft) are longer than the leg (40 ft)"],
+            capture.Warnings
+        );
+    }
+
+    /// <summary>The B744's routine tow radius from the FAA database, feet, checked to be its 87.9 ft wheelbase.</summary>
+    private static double B744RadiusFt()
+    {
+        Yaat.Sim.Testing.TestVnasData.EnsureAircraftDataInitialized();
+        double radiusFt = TugKinematics.TurnRadiusFt(AircraftFootprint.FromType("B744"), tight: false);
+        Assert.Equal(B744WheelbaseFt, radiusFt, SameLegTolerance);
+        return radiusFt;
+    }
+
+    /// <summary>The stretch as one edge, then the bend and the stretch after it.</summary>
+    private static List<LatLon> OneEdgeStretch() => AfterTheBend([Start, North(StretchFt)]);
+
+    /// <summary><paramref name="stretch"/>, then a 45° bend at its end and 250 ft on.</summary>
+    private static List<LatLon> AfterTheBend(List<LatLon> stretch) =>
+        [.. stretch, GeoMath.ProjectPoint(North(StretchFt), new TrueHeading(AfterBendDeg), AfterBendFt / GeoMath.FeetPerNm)];
+
+    /// <summary>The point <paramref name="feet"/> due north of <see cref="Start"/>.</summary>
+    private static LatLon North(double feet) => GeoMath.ProjectPoint(Start, new TrueHeading(0.0), feet / GeoMath.FeetPerNm);
+
+    /// <summary>The point <paramref name="northFt"/> north and <paramref name="eastFt"/> east of <see cref="Start"/>.</summary>
+    private static LatLon Offset(double northFt, double eastFt) =>
+        GeoMath.ProjectPoint(North(northFt), new TrueHeading(90.0), eastFt / GeoMath.FeetPerNm);
+
+    /// <summary>
+    /// The nodes after <paramref name="from"/> through <paramref name="to"/> (north and east of <see cref="Start"/>, feet) of a
+    /// run drawn as <paramref name="edgeCount"/> edges bowing <paramref name="bowFt"/> to the right of its chord (facing along
+    /// it) at its middle (a parabola; negative bows left).
+    /// </summary>
+    private static IEnumerable<LatLon> Bowed((double NorthFt, double EastFt) from, (double NorthFt, double EastFt) to, double bowFt, int edgeCount)
+    {
+        double northFt = to.NorthFt - from.NorthFt;
+        double eastFt = to.EastFt - from.EastFt;
+        double chordFt = Math.Sqrt((northFt * northFt) + (eastFt * eastFt));
+        for (int i = 1; i <= edgeCount; i++)
+        {
+            double t = (double)i / edgeCount;
+            double offFt = 4.0 * bowFt * t * (1.0 - t);
+            yield return Offset(from.NorthFt + (t * northFt) - (offFt * eastFt / chordFt), from.EastFt + (t * eastFt) + (offFt * northFt / chordFt));
+        }
+    }
+
+    /// <summary>
+    /// Asserts every node of <paramref name="drawn"/> from the first leg's start node on lies within 5 ft of the segment of
+    /// the leg that covers it (<see cref="LegSegment"/>): a leg covers the nodes from its start node to the next leg's.
+    /// </summary>
+    private static void AssertEveryNodeNearItsLeg(List<LatLon> drawn, List<PushPastLeg> legs)
+    {
+        for (int i = 0; i < legs.Count; i++)
+        {
+            bool last = (i == (legs.Count - 1));
+            int endId = last ? drawn.Count : legs[i + 1].StartNode.Id;
+            (LatLon from, LatLon to) = LegSegment(legs[i], last);
+            for (int id = legs[i].StartNode.Id; id <= endId; id++)
+            {
+                double offFt = GeoMath.DistanceToSegmentFt(drawn[id - 1], from, to);
+                Assert.True(offFt <= ChordToleranceFt, $"node {id} lies {offFt:F2} ft off the leg from node {legs[i].StartNode.Id}");
+            }
+        }
+    }
+
+    /// <summary>The polyline from <see cref="Start"/> through each step in turn: a bearing, degrees true, and a length, feet.</summary>
+    private static List<LatLon> Path(params (double BearingDeg, double LengthFt)[] steps)
+    {
+        List<LatLon> points = [Start];
+        foreach ((double bearingDeg, double lengthFt) in steps)
+        {
+            points.Add(GeoMath.ProjectPoint(points[^1], new TrueHeading(bearingDeg), lengthFt / GeoMath.FeetPerNm));
+        }
+
+        return points;
+    }
+
+    /// <summary>The legs along <paramref name="points"/>, the stop at the last.</summary>
+    private List<PushPastLeg> Legs(List<LatLon> points, double radiusFt)
+    {
+        List<PushPastLeg> legs = GroundCommandHandler.LegsAlong(Walk(points), points[^1], radiusFt, Taxiway);
+        foreach (PushPastLeg leg in legs)
+        {
+            output.WriteLine($"leg from node {leg.LineNode.Id} along {leg.TravelTrueDeg:F2}°: {leg.LengthFt:F1} ft, lead {leg.LeadFt:F1} ft");
+        }
+
+        return legs;
+    }
+
+    /// <summary>The walked edges along <paramref name="points"/>, their nodes numbered from 1 in order.</summary>
+    private static List<PushWalkEdge> Walk(List<LatLon> points)
+    {
+        List<GroundNode> nodes =
+        [
+            .. points.Select(
+                (point, i) =>
+                    new GroundNode
+                    {
+                        Id = i + 1,
+                        Position = point,
+                        Type = GroundNodeType.TaxiwayIntersection,
+                    }
+            ),
+        ];
+        List<PushWalkEdge> edges = [];
+        double startFt = 0.0;
+        for (int i = 1; i < nodes.Count; i++)
+        {
+            double lengthFt = FeetBetween(points[i - 1], points[i]);
+            var edge = new GroundEdge
+            {
+                Nodes = [nodes[i - 1], nodes[i]],
+                TaxiwayName = Taxiway,
+                DistanceNm = lengthFt / GeoMath.FeetPerNm,
+            };
+            edges.Add(new PushWalkEdge(edge, nodes[i - 1], GeoMath.BearingTo(points[i - 1], points[i]), startFt, lengthFt));
+            startFt += lengthFt;
+        }
+
+        return edges;
+    }
+
+    /// <summary>
+    /// The segment <paramref name="leg"/> flies: from its line node to its bend node, or on the last leg along its line from
+    /// abeam its start node to the stop.
+    /// </summary>
+    private static (LatLon From, LatLon To) LegSegment(PushPastLeg leg, bool last)
+    {
+        var travel = new TrueHeading(leg.TravelTrueDeg);
+        if (last)
+        {
+            return (GeoMath.ProjectPoint(leg.StopAt, travel.ToReciprocal(), leg.LengthFt / GeoMath.FeetPerNm), leg.StopAt);
+        }
+
+        return (leg.LineNode.Position, GeoMath.ProjectPoint(leg.LineNode.Position, travel, leg.LengthFt / GeoMath.FeetPerNm));
+    }
+
+    private static void AssertSameLegs(List<PushPastLeg> expected, List<PushPastLeg> actual)
+    {
+        Assert.Equal(expected.Count, actual.Count);
+        foreach ((PushPastLeg want, PushPastLeg got) in expected.Zip(actual))
+        {
+            Assert.True(
+                FeetBetween(want.LineNode.Position, got.LineNode.Position) <= SameLegTolerance,
+                $"leg from node {got.LineNode.Id} starts elsewhere"
+            );
+            Assert.Equal(want.TravelTrueDeg, got.TravelTrueDeg, SameLegTolerance);
+            Assert.Equal(want.LengthFt, got.LengthFt, SameLegTolerance);
+            Assert.Equal(want.LeadFt, got.LeadFt, SameLegTolerance);
+            Assert.True(FeetBetween(want.StopAt, got.StopAt) <= SameLegTolerance, $"leg from node {got.LineNode.Id} stops elsewhere");
+        }
+    }
+
+    private static double FeetBetween(LatLon from, LatLon to) => GeoMath.DistanceNm(from, to) * GeoMath.FeetPerNm;
+}

@@ -6689,8 +6689,10 @@ public static partial class GroundCommandHandler
         warning switch
         {
             TugFoulsTaxiwayWarning foul => $"({FootprintPartName(foul.Part)} will foul taxiway {foul.Taxiway}, coordinate with ground)",
+            TugLongTowWarning tow => $"(tows {tow.TowFt:F0} ft; long push)",
             TugLongPushWarning longPush => $"(taxiway {longPush.Taxiway} is {longPush.DistanceFt:F0} ft away; long push)",
             TugPassesNeighbourWarning passes => $"(holds short of {passes.Callsign})",
+            TugStopsInTaxiwayClearanceWarning stops => $"(stops in taxiway {stops.Taxiway}'s clearance)",
             _ => throw new InvalidOperationException($"No push readback note for a {warning.Kind} warning"),
         };
 

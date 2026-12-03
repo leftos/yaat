@@ -374,6 +374,22 @@ public sealed class GroundArc : IGroundEdge
     }
 
     /// <summary>
+    /// The id of the junction node whose corner the fillet generator built this arc to round, or null for an arc built for
+    /// none. Serialized, so a layout read back from a recording archive or a checkpoint still names it; a layout written
+    /// before it was recorded reads null.
+    /// </summary>
+    public int? CornerNodeId { get; set; }
+
+    /// <summary>
+    /// The arc rounds the corner at <paramref name="junction"/>: its shape's <see cref="Corner"/> is that node, or the fillet
+    /// generator built it for that node's corner (<see cref="CornerNodeId"/>) where another fillet's node splits an edge
+    /// between the arc's ends and the junction.
+    /// </summary>
+    /// <param name="junction">The junction node.</param>
+    /// <returns>Whether the arc rounds that corner.</returns>
+    public bool CornersAt(GroundNode junction) => ((Corner() is { } corner) && (corner.Node.Id == junction.Id)) || (CornerNodeId == junction.Id);
+
+    /// <summary>
     /// The corner this arc cuts: the node both of its ends reach by a straight edge (the junction the fillet rounds), with the
     /// two straight edges from it to the arc's ends; null for an arc built without one.
     /// </summary>
@@ -1210,6 +1226,23 @@ public sealed class AirportGroundLayout
 
         return best;
     }
+
+    /// <summary>
+    /// Every node where two named taxiways meet on straight edges: a node on <paramref name="taxiA"/> carrying a straight
+    /// edge of each. Unlike <see cref="FindIntersectionNode"/>, a fillet arc's tangent node (an arc named for both) is not
+    /// a meeting point, so the answer is the junction the fillet rounds. Ordered by node id; empty when they never meet.
+    /// </summary>
+    /// <param name="taxiA">The first taxiway.</param>
+    /// <param name="taxiB">The second taxiway.</param>
+    /// <returns>The junction nodes.</returns>
+    public List<GroundNode> FindStraightIntersectionNodes(string taxiA, string taxiB) =>
+        [
+            .. GetNodesOnTaxiway(taxiA)
+                .Where(n =>
+                    n.Edges.OfType<GroundEdge>().Any(e => e.MatchesTaxiway(taxiA)) && n.Edges.OfType<GroundEdge>().Any(e => e.MatchesTaxiway(taxiB))
+                )
+                .OrderBy(n => n.Id),
+        ];
 
     /// <summary>
     /// Nearest node within <paramref name="maxDistFt"/> that has at least one edge on

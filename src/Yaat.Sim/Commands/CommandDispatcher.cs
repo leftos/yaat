@@ -1127,7 +1127,8 @@ public static class CommandDispatcher
             or CanonicalCommandType.ReRouteTaxi
             or CanonicalCommandType.PushbackMulti
             or CanonicalCommandType.ForcedPushbackMulti => true,
-            CanonicalCommandType.Pushback or CanonicalCommandType.ForcedPushback => phaseBeforeDispatch is not (PushbackPhase or TugReleasePhase),
+            CanonicalCommandType.Pushback or CanonicalCommandType.ForcedPushback or CanonicalCommandType.PushbackPast => phaseBeforeDispatch
+                is not (PushbackPhase or TugReleasePhase),
             _ => false,
         };
 
@@ -4674,6 +4675,8 @@ public static class CommandDispatcher
             // Ground commands
             case PushbackCommand push:
                 return GroundCommandHandler.TryPushback(aircraft, push, groundLayout, ctx.ListAircraft, ctx.ActiveRunways);
+            case PushbackPastCommand pushPast:
+                return GroundCommandHandler.TryPushbackPast(aircraft, pushPast, groundLayout, ctx.ListAircraft, ctx.ActiveRunways);
             case PushbackMultiCommand pushMulti:
                 return GroundCommandHandler.TryPushbackMulti(aircraft, pushMulti, groundLayout, ctx.ListAircraft, ctx.ActiveRunways);
             case TaxiCommand taxi:

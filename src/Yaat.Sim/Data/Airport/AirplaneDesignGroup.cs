@@ -189,6 +189,42 @@ public static class AirplaneDesignGroups
         };
 
     /// <summary>
+    /// The taxilane centreline-to-object separation for the group, feet: half the taxilane object-free area
+    /// (AC 150/5300-13B Table 4-1).
+    /// </summary>
+    /// <param name="group">The design group.</param>
+    /// <returns>The half-width, feet.</returns>
+    public static double TaxilaneObjectFreeHalfWidthFt(AirplaneDesignGroup group) =>
+        group switch
+        {
+            AirplaneDesignGroup.I => 39.5,
+            AirplaneDesignGroup.II => 55.0,
+            AirplaneDesignGroup.III => 79.0,
+            AirplaneDesignGroup.IV => 112.0,
+            AirplaneDesignGroup.V => 135.0,
+            AirplaneDesignGroup.VI => 161.0,
+            _ => throw new ArgumentOutOfRangeException(nameof(group), group, "Unknown Airplane Design Group"),
+        };
+
+    /// <summary>
+    /// The taxiway wingtip clearance for the group, feet (AC 150/5300-13B Table 4-1): the room between the wingtip of an
+    /// aircraft on the taxiway centreline and an object.
+    /// </summary>
+    /// <param name="group">The design group.</param>
+    /// <returns>The clearance, feet.</returns>
+    public static double TaxiwayWingtipClearanceFt(AirplaneDesignGroup group) =>
+        group switch
+        {
+            AirplaneDesignGroup.I => 20.0,
+            AirplaneDesignGroup.II => 22.5,
+            AirplaneDesignGroup.III => 26.5,
+            AirplaneDesignGroup.IV => 36.0,
+            AirplaneDesignGroup.V => 35.5,
+            AirplaneDesignGroup.VI => 36.5,
+            _ => throw new ArgumentOutOfRangeException(nameof(group), group, "Unknown Airplane Design Group"),
+        };
+
+    /// <summary>
     /// The taxiway centreline-to-taxiway centreline separation for the group, feet (AC 150/5300-13B Table 4-1).
     /// </summary>
     /// <param name="group">The design group.</param>
