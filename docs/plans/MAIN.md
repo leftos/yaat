@@ -5,7 +5,7 @@
 ## Do first
 
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
-- [ ] YAAT-3383 Make ScenarioBrowserFacilityFilterViewTests.Refresh_ThatRemovesTheChosenFacility_ShowsAll load-proof (flaky under full test-all) · release vNext — Urgent · Test infrastructure and CI
+- [ ] YAAT-3399 Make ScenarioEditorViewModelTests.Open_LeaveSaveHeldBehindAnImport_AsksBeforeOverwriting(Save) load-proof (teardown races a pool write) · release vNext — Urgent · Test infrastructure and CI
 
 ## PUSHP command (feat/pushp-command)
 
@@ -75,6 +75,7 @@
 - [ ] YAAT-3359 Scenario Editor: a never-exported copy with only a sidecar edit shows no Unexported badge
 - [ ] YAAT-3360 Split ScenarioEditorViewModel.GiveBackBrowserHooks under the complexity limit
 - [ ] YAAT-3387 Scenario Editor question-flow scopes: per-site red evidence and the scope check for every test browser
+- [ ] YAAT-3400 Scenario Editor: keep the unexported answer when a switch consent is re-guarded, and keep Cancel in ConfirmLeaveAsync
 
 ## YAAT Scope (feat/yaat-scope)
 
@@ -642,7 +643,7 @@
 - [ ] YAAT-2065 Read back the turn-about note when a post-push taxi reverses after a short first leg
 - [ ] YAAT-2110 Measure a C208 taxi-out from OAK PCM1 past an occupied PCM2's tail
 
-### 2 Refinements and rulings (5/23 done)
+### 2 Refinements and rulings (5/25 done)
 - [ ] YAAT-691 Hold an AI push for traffic taxiing into the same alley
 - [ ] YAAT-692 Crew on a push-back stand answers a TAXI with 'unable, need a push first'
 - [ ] YAAT-693 Short pushback re-ask and a reasoned STAND BY from AI Ground
@@ -661,6 +662,8 @@
 - [ ] YAAT-3380 PUSHP clearance geometry at sharp junctions and past a bend
 - [ ] YAAT-3382 PUSHP past a T-junction taxiway measures clearance against X's real extent, not an infinite line
 - [ ] YAAT-3388 PUSHP: test the tail against the taxiway end, the airframe across a bend, and a clearance line along the push
+- [ ] YAAT-3391 PUSHP: refuse a too-sharp turn and a search-limit miss with their own reasons, not "A ends before we clear X"
+- [ ] YAAT-3392 PUSHP: check the incoming turn lead and the last leg against each leg length, so a stop past a bend is not overshot silently
 
 ### 3 Hygiene and tests (4/9 done)
 - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
@@ -1149,7 +1152,7 @@
 - [ ] YAAT-3223 A CAPP from a vectored intercept skips InterceptCourse, FinalApproach and Landing with no warning (KMRY I10R)
 - [ ] YAAT-3379 DCT from the procedure turn to a stepdown fix inside the FAF keeps the approach
 
-### 2 Refinements and rulings (3/24 done)
+### 2 Refinements and rulings (3/25 done)
 - [ ] YAAT-193 Add the HOLDP EFC argument and release path
 - [ ] YAAT-913 Read charted enroute holds from CIFP
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
@@ -1168,8 +1171,9 @@
 - [ ] YAAT-3378 A rebuilt approach chain takes JAPP's hold-in-lieu and tries the common legs
 - [ ] YAAT-3385 Rule on "flown" fixes after a forward DCT vs a rejoin, and carry only controller speeds and earlier-abandoned crossings on an approach rebuild
 - [ ] YAAT-3389 Procedure turns: JAPP uses the flown transition's hold, the turn minimum takes a window's floor, and a carried turn-fix crossing survives a rebuild
+- [ ] YAAT-3395 JAPP/CAPP: keep the flown transition's published leg as the procedure turn's lead when the aircraft is already on it
 
-### 3 Hygiene and tests (1/8 done)
+### 3 Hygiene and tests (1/9 done)
 - [ ] YAAT-147 Give ApproachGateDatabase a scoped override; fix the XRWY refusal wording
 - [ ] YAAT-149 Test a published FAF inside 5 NM in FinalApproachFix.IsInside
 - [ ] YAAT-841 Tidy the visual-approach and towered-airport code paths after YAAT-828
@@ -1177,6 +1181,7 @@
 - [ ] YAAT-2307 Split InterceptCoursePhase.OnTick under the 100-line limit
 - [ ] YAAT-2389 Split ApproachCommandHandler.SelectBestTransition under the 100-line limit
 - [ ] YAAT-3127 Check KOAK 28R's runway length in the test navdata and align ScenarioRunwaySignals with towered CVA
+- [ ] YAAT-3398 Pin the approach altitude hold across a rewind past the turn fix and across a DCT that skips the turn
 
 ### No milestone
 - [ ] YAAT-2362 HOLDP to a fix on the route: keep the route and compute the entry at the fix
@@ -1584,7 +1589,7 @@
 - [ ] YAAT-99 Add the ATPA in-trail line to EuroScope tags; required view-model ctor params
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
 - [ ] YAAT-3228 Read TRACON and center sector polygons from ARTCC sidecars and show the slices over a point in the MVA hover popup · release vNext
-  - [ ] YAAT-3231 Sector slices part 2: list the slices in the Ctrl+hover label and highlight the hovered aircraft's slice · release vNext
+  - [/] YAAT-3231 Sector slices part 2: list the slices in the Ctrl+hover label and highlight the hovered aircraft's slice · release vNext
 - [ ] YAAT-105 Show the sim's Zulu clock on the Radar and Ground views, CRC-style
 - [ ] YAAT-340 Quick commands as an Import / Export hub item type
 - [ ] YAAT-3232 Sector slices: show each slice's live owner after consolidation in the hover label
@@ -1721,7 +1726,7 @@
 
 ## Test infrastructure and CI
 
-### 1 Defects (35/50 done)
+### 1 Defects (37/52 done)
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
 - [ ] YAAT-1277 Find the test-host crash (signal 11) in Yaat.Sim.Tests on the Mac builder
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
@@ -1820,6 +1825,8 @@
 - [ ] YAAT-3191 Keep test-all in a pair worktree on the pair's yaat-server so it routes
 - [ ] YAAT-3289 MessageBox.Avalonia boxes with a newline in the message hang the headless UI test host
 - [ ] YAAT-3293 Regenerate collection-weights.json so the Issue1356/Issue1357 replay classes carry weights after YAAT-3291
+- [ ] YAAT-3393 Size the 30 s hang guards in ScenarioEditorWindowTests in minutes through HangGuard
+- [ ] YAAT-3394 Make Refresh_ThatAddsAFacility_KeepsTheChosenFacility add a facility the seed lacks, on the Refresh only
 
 ## Docs, agent tooling and repo hygiene
 
