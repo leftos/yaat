@@ -70,6 +70,16 @@ public class Issue279TaxiGiveWayTests
     }
 
     [Fact]
+    public void ConditionForm_WithAPushPast_PromotedToSequentialBlock()
+    {
+        CompoundParseResult? result = CommandSchemeParser.ParseCompound("taxi S, GIVEWAY UAL1 PUSHP A G N", Scheme, out ParseFailure? failure);
+
+        Assert.NotNull(result);
+        Assert.Null(failure);
+        Assert.Equal("TAXI S; GIVEWAY UAL1 PUSHP A G N", result.CanonicalString);
+    }
+
+    [Fact]
     public void StandaloneGiveWay_ParsesUnchanged()
     {
         CompoundParseResult? result = CommandSchemeParser.ParseCompound("GIVEWAY KLM605", Scheme, out ParseFailure? failure);

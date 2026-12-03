@@ -241,7 +241,7 @@ public static class InitialCallupClassifier
                 case FollowGroundCommand:
                     FollowGround = true;
                     break;
-                case PushbackCommand or PushbackMultiCommand:
+                case PushbackCommand or PushbackMultiCommand or PushbackPastCommand:
                     Push = true;
                     break;
             }

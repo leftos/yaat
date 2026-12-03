@@ -1215,6 +1215,7 @@ public static partial class CommandSchemeParser
             CanonicalCommandType.AssignRunway,
             CanonicalCommandType.Pushback,
             CanonicalCommandType.ForcedPushback,
+            CanonicalCommandType.PushbackPast,
             CanonicalCommandType.FollowGround,
         }
             .SelectMany(CommandRegistry.AliasesFor)

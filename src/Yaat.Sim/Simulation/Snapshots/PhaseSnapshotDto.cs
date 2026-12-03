@@ -1151,10 +1151,19 @@ public sealed class PushbackPhaseDto : PhaseDto
     public string? EndTaxiway { get; init; }
 
     /// <summary>
-    /// The tow has a forced leg kind or a marked-point goal, so a mid-push facing change is refused. Absent on a snapshot
-    /// written before the field existed, which restores false — no such tow existed then.
+    /// The kind of tow that keeps its plan against a mid-push facing change (<c>PushbackPhase.KeptPlan</c>), None when
+    /// its plan may be amended. Settable for <see cref="SnapshotSchemaMigrator"/>, which fills it from a pre-V57
+    /// <see cref="LegacyKeepsItsPlan"/>.
     /// </summary>
-    public bool KeepsItsPlan { get; init; }
+    public PushPlanKind KeptPlan { get; set; }
+
+    /// <summary>
+    /// Pre-V57 <c>KeepsItsPlan</c>: the tow had a forced leg kind, a marked-point goal or a push past a point. Read only by
+    /// <see cref="SnapshotSchemaMigrator"/>, which nulls it, so a rewritten snapshot drops it.
+    /// </summary>
+    [JsonPropertyName("KeepsItsPlan")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? LegacyKeepsItsPlan { get; set; }
     public double PlannedEndLatitude { get; init; }
     public double PlannedEndLongitude { get; init; }
 

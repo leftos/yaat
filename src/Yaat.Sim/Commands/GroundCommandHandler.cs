@@ -6374,7 +6374,7 @@ public static partial class GroundCommandHandler
 
         TugAmendment? amendment = atStand ? TugAmendment.For(target.Goal, start) : null;
         string? standNote = push.Forced ? null : TaxiOutStandNote(aircraft, groundLayout);
-        InstallTugMove(aircraft, groundLayout, plan, new TugTow(target.Terminus, amendment, KeepsItsPlan(target.Goal), push.Forced), activeRunways);
+        InstallTugMove(aircraft, groundLayout, plan, new TugTow(target.Terminus, amendment, KeptPlanOf([target.Goal]), push.Forced), activeRunways);
         return PushAccepted(CanonicalCommandType.Pushback, WithRpoNote(target.Readback(plan), standNote), plan);
     }
 
@@ -7267,7 +7267,7 @@ public static partial class GroundCommandHandler
     /// same goal is re-planned on the new facing from the stand the push started on. Its first move is the same
     /// push-off, which keeps running; every move queued behind it is replaced. A tug move that ends on a stand is
     /// never amended: the aircraft parks on the stand's own heading. Nor is a tow that keeps its plan
-    /// (<see cref="PushbackPhase.KeepsItsPlan"/>): the controller issues a new <c>PUSH</c> instead.
+    /// (<see cref="PushbackPhase.KeptPlan"/>): the refusal names the kind of tow and how to change it.
     /// </summary>
     private static CommandResult TryAmendPushback(
         AircraftState aircraft,
@@ -7293,8 +7293,8 @@ public static partial class GroundCommandHandler
 
     /// <summary>
     /// Finds the running stand push-off a facing amendment can re-plan. The reasons it cannot, in the order they are
-    /// checked: a tug move ending on a stand keeps the stand's heading, a tow that keeps its plan is changed only by a
-    /// new <c>PUSH</c>, and anything but a stand push-off that can still be amended has its turn in progress.
+    /// checked: a tug move ending on a stand keeps the stand's heading, a tow that keeps its plan is refused in words
+    /// naming its kind, and anything but a stand push-off that can still be amended has its turn in progress.
     /// </summary>
     /// <returns>True with <paramref name="pushOff"/> set; false with <paramref name="rejection"/> set.</returns>
     private static bool TryGetAmendablePushOff(
@@ -7313,9 +7313,9 @@ public static partial class GroundCommandHandler
             return false;
         }
 
-        if (current is PushbackPhase { KeepsItsPlan: true })
+        if (current is PushbackPhase { KeptPlan: not PushPlanKind.None } keeping)
         {
-            rejection = new CommandResult(false, "Unable, a forced push or a push to a marked point keeps its plan — issue a new PUSH to change it");
+            rejection = new CommandResult(false, KeptPlanRefusal(keeping.KeptPlan));
             return false;
         }
 
@@ -7374,7 +7374,7 @@ public static partial class GroundCommandHandler
         }
 
         var terminus = TugTerminus.Holding(amended.Goal.TaxiwayName);
-        phases.ReplaceUpcoming(TugMovePhases(plan, true, new TugTow(terminus, null, false, push.Forced), 1));
+        phases.ReplaceUpcoming(TugMovePhases(plan, true, new TugTow(terminus, null, PushPlanKind.None, push.Forced), 1));
         MarkRunningPushOff(pushOff, plan, terminus.EndTaxiway);
         aircraft.Ground.ForcedTowIgnoresParked = push.Forced;
         LogForcedOverrides(aircraft, plan);
@@ -7532,7 +7532,7 @@ public static partial class GroundCommandHandler
         }
 
         string? standNote = move.Forced ? null : TaxiOutStandNote(aircraft, groundLayout);
-        InstallTugMove(aircraft, groundLayout, plan, new TugTow(terminus, null, goals.Any(KeepsItsPlan), move.Forced), activeRunways);
+        InstallTugMove(aircraft, groundLayout, plan, new TugTow(terminus, null, KeptPlanOf(goals), move.Forced), activeRunways);
         return PushAccepted(CanonicalCommandType.PushbackMulti, WithRpoNote(PushMultiReadback(goals, move), standNote), plan);
     }
 
@@ -7651,7 +7651,7 @@ public static partial class GroundCommandHandler
     /// Clears whatever the aircraft was doing and installs the planned moves, each as its own
     /// <see cref="PushbackPhase"/>, with the terminus's resting phase behind them. The first move is the stand
     /// push-off when the aircraft was parked, and only that move carries the tow's amendment; every move carries
-    /// <see cref="TugTow.KeepsItsPlan"/>. A move ending on a stand parks the aircraft there; one ending on a ramp spot
+    /// <see cref="TugTow.KeptPlan"/>. A move ending on a stand parks the aircraft there; one ending on a ramp spot
     /// holds with no parking spot — the stand it left is behind it; one ending anywhere else holds and leaves the
     /// parking spot as it was.
     /// </summary>
@@ -7730,21 +7730,39 @@ public static partial class GroundCommandHandler
     /// </summary>
     /// <summary>
     /// How an installed tow ends and how a mid-push facing change is taken: the terminus, the stand push-off's
-    /// amendment (null when the push is never amended), whether the tow keeps its plan (<see cref="KeepsItsPlan"/>), and
+    /// amendment (null when the push is never amended), the kind of tow that keeps its plan (<see cref="KeptPlanOf"/>), and
     /// whether it is a forced tow (<c>PUSHF</c> / <c>PUSHMF</c>), which the conflict detector does not stop for parked
     /// aircraft (<see cref="AircraftGroundOps.ForcedTowIgnoresParked"/>).
     /// </summary>
-    private readonly record struct TugTow(TugTerminus Terminus, TugAmendment? Amendment, bool KeepsItsPlan, bool Forced);
+    private readonly record struct TugTow(TugTerminus Terminus, TugAmendment? Amendment, PushPlanKind KeptPlan, bool Forced);
 
     /// <summary>
-    /// Whether a tow to <paramref name="goal"/> keeps its plan against a mid-push facing change: a leg forced to
-    /// <c>/PUSH</c> or <c>/PULL</c>, or a marked point, is what the controller asked for, and a re-plan would drop it.
+    /// Whether a tow to <paramref name="goals"/> keeps its plan against a mid-push facing change, and why: a marked point,
+    /// or a leg forced to <c>/PUSH</c> or <c>/PULL</c>, is what the controller asked for, and a re-plan would drop it. A
+    /// marked point names the tow when it has both.
     /// </summary>
-    private static bool KeepsItsPlan(TugGoal goal) => (goal.ForcedKind is not null) || (goal.Kind == TugGoalKind.FreePose);
+    private static PushPlanKind KeptPlanOf(IReadOnlyList<TugGoal> goals)
+    {
+        if (goals.Any(goal => goal.Kind == TugGoalKind.FreePose))
+        {
+            return PushPlanKind.FreePose;
+        }
+
+        return goals.Any(goal => goal.ForcedKind is not null) ? PushPlanKind.Forced : PushPlanKind.None;
+    }
+
+    /// <summary>The refusal of a mid-push facing change during a tow that keeps its plan, in words naming the tow.</summary>
+    private static string KeptPlanRefusal(PushPlanKind kind) =>
+        kind switch
+        {
+            PushPlanKind.FreePose => "Unable, a push to a marked point keeps its plan — issue a new PUSH to change it",
+            PushPlanKind.PushPast => "Unable, a push past a point keeps its plan — PUSHM re-plans it, or TAXI out",
+            _ => "Unable, a push with a forced /PUSH or /PULL leg keeps its plan — issue a new PUSH to change it",
+        };
 
     private static IEnumerable<Phase> TugMovePhases(TugPlan plan, bool fromStand, TugTow tow, int firstMove)
     {
-        (TugTerminus terminus, TugAmendment? amendment, bool keepsItsPlan, _) = tow;
+        (TugTerminus terminus, TugAmendment? amendment, PushPlanKind keptPlan, _) = tow;
         bool inFirstLeg = fromStand;
         for (int i = firstMove; i < plan.Moves.Count; i++)
         {
@@ -7765,7 +7783,7 @@ public static partial class GroundCommandHandler
                 ContinuesIntoNextMove = continues,
                 ContinuesStandPushOff = inFirstLeg && (i > 0),
                 Amendment = pushOff ? amendment : null,
-                KeepsItsPlan = keepsItsPlan,
+                KeptPlan = keptPlan,
                 IsLastMove = isLast,
                 EndTaxiway = isLast ? terminus.EndTaxiway : null,
             };

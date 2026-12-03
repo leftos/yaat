@@ -770,9 +770,9 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
 
     The submenu fills in as it is computed ("Computing targets…" until a first list shows, then a "Refining targets…" row above the sections until the live plan lands). Below it come "Push route…" (a multi-point tug move — see below) and a "Follow…" submenu — the aircraft starts up and falls in behind the chosen leader without needing a taxi route first.
 
-    At a taxi-out stand (one its aircraft park facing their way out of, such as a GA tie-down, every helipad, and Oakland's whole North Field) none of the push items appear, in any view, in the quick list or on a node's "Push to": taxi the aircraft out instead. A typed `PUSH` or `PUSHM` there is still flown, with a note on the terminal (below). Where an airport marks a stand as either way (Oakland's MTN stands), the push items appear and a push carries no note.
+    At a taxi-out stand (one its aircraft park facing their way out of, such as a GA tie-down, every helipad, and Oakland's whole North Field) none of the push items appear, in any view, in the quick list or on a node's "Push to": taxi the aircraft out instead. A typed `PUSH`, `PUSHM` or `PUSHP` there is still flown, with a note on the terminal (below). Where an airport marks a stand as either way (Oakland's MTN stands), the push items appear and a push carries no note.
 
-    Clearing a tow that is still moving (`TAXI`, `TAXIAUTO`, `RTAXI`, `AIRTAXI`, `LAND` or `PUSHM`) does not stop the aircraft dead: it keeps showing "Pushback" for about 5 s while the tug brakes it to rest, then the new command starts from rest with no pause. During the brake `HOLD` and `RES` work, a `PUSH` is refused ("Unable, tug stopping"), and a `PUSHM` is planned from where the tow will stop.
+    Clearing a tow that is still moving (`TAXI`, `TAXIAUTO`, `RTAXI`, `AIRTAXI`, `LAND` or `PUSHM`) does not stop the aircraft dead: it keeps showing "Pushback" for about 5 s while the tug brakes it to rest, then the new command starts from rest with no pause. During the brake `HOLD` and `RES` work, a `PUSH` or `PUSHP` is refused ("Unable, tug stopping"), and a `PUSHM` is planned from where the tow will stop.
 
     Every push is a tug move: the aircraft turns only while rolling, pauses about 5 s at each reversal, and a push that would put it on a runway, a runway holding position or a taxiway it was not sent to is refused with the reason
   - *Pushback / Taxiing / Following*: "Hold position"
@@ -1076,6 +1076,12 @@ The preview is planned by the same code the simulator runs, so what you see is w
 
 Right-clicking the last point's marker opens the same menu with **Send route** at the top. Right-click a new point (or Shift+right-click) to add it and send: one point sends a plain `PUSH` to it (`PUSH $7A`, `PUSH @B12`, `PUSH #1926`, `PUSH $7A/PULL`), two or more send `PUSHM`; Escape cancels. On an aircraft already under tow (Pushing back) one point sends `PUSHM` too, since `PUSH` is refused mid-tow: the tug re-plans from where it is to that point.
 
+**Push past a point.** `PUSHP A G N` (typed, from a parked aircraft or one holding after a pushback or in position) pushes the aircraft onto taxiway A and on along it until the whole aircraft is past G, then stops facing north: the taxiway, the point (a crossing taxiway, `$spot`, `@gate` or `#node`) and the facing, in that order. The facing takes `N`, `FACE N`, `TAIL S`, `>N` or `<S` with a cardinal, and lines up along whichever way A runs.
+
+The tow follows A's bends in straight legs and ends lined up with its centreline.
+
+It takes no `/PUSH`, `/PULL` or forced form. Once under way it is not changed by another `PUSH` (`Unable, a push past a point cannot change a tow under way — PUSHM re-plans it, or TAXI out`) or a `PUSH FACE`/`TAIL` (`Unable, a push past a point keeps its plan — PUSHM re-plans it, or TAXI out`).
+
 **Push notes on the terminal.** A push to a spot, gate or node keeps the whole aircraft — nose, tail and wingtips — clear of the taxiways behind the alley (outside each taxiway's object-free area, the zone taxiing traffic on it needs clear), and a push off a gate onto a spot usually goes straight back along the lead-in line, pivots onto the spot's lane and pulls forward onto the mark.
 
 When a push accepts something you may want to know about, its readback on the terminal ends with a note in parentheses. The notes are for you only; the pilot never says them.
@@ -1084,6 +1090,8 @@ When a push accepts something you may want to know about, its readback on the te
 |------|---------------|------------|
 | `(right wing will foul taxiway A, coordinate with ground)` | No path to that spot, gate or node keeps the aircraft clear of A's object-free area; the push flies the one that reaches in least, and names the part of the aircraft that reaches in deepest (nose, tail, left or right wing). | Coordinate with ground control for A, or pick a different spot. |
 | `(taxiway A is 1300 ft away; long push)` | `PUSH A …` has to tow more than 500 ft across the ramp before the aircraft is lined up on A. | Check you meant A; the push is flown as given. |
+| `(nose 173 ft past G)` / `(nose 173 ft clear of G)` | A `PUSHP`: how far the nose ends past the point's clearance line, or `clear of` it when the aircraft was already past the point and never passes it. `(past point projected onto A)` follows when the point was not on A and was projected onto it. | Check that is the stop you meant. |
+| `(tows 700 ft; long push)` / `(stops in taxiway B's clearance)` | A `PUSHP` tows more than 500 ft in all, or its stop leaves the aircraft inside another taxiway's clearance. | Check the point and the taxiway; the push is flown as given. |
 | `(holds short of SKW3398)` | A plain push (not `PUSHF` / `PUSHMF`) is planned to pass inside a parked aircraft's clearance, or to overlap it; the tug stops short of that aircraft. One note per aircraft. | Check the push is what you meant; `PUSHF` / `PUSHMF` force the path past the aircraft. |
 | `(GA20 is a taxi-out stand)` | You pushed (`PUSH` or `PUSHM`) an aircraft off a stand it normally taxis out of under its own power (never a stand where either way is normal). | Nothing, if you meant the tow; otherwise taxi it out instead. `PUSHF` / `PUSHMF` give no such note. |
 | `(26 normally needs a push first)` | You taxied (`TAXI` or `TAXIAUTO`) a jet or turboprop off a stand that is normally left by a push back. The taxi is made as given; scenario-scripted taxis give no note, and the pilot never says it. | Nothing, if you meant it; otherwise push the aircraft back first. |
@@ -3037,7 +3045,7 @@ A bare `WAIT n` / `WAITD n` (or `SQ 1200; WAIT 30`) claims no dimension, so it d
 
 If a queued block is dropped, YAAT adds a terminal warning naming the lost block. Note that the supersede-on-conflict behavior applies only to **immediate** commands; commands gated by a precondition (`AT`/`ONHO`/`WAIT`/`BEHIND`/…) are additive and never cancel each other (see below).
 
-A fresh `TAXI`, `TAXIAUTO`, `PUSH` or `PUSHM` replaces the taxi plan queued behind the current movement, including a pending `WAIT`/`GIVEWAY` that would taxi the aircraft later, and the warning names what was dropped (`lost: WAIT 30 TAXI M4 M1`). `HOLD`, `RES`, a lone `HS` or `CROSS`, and a mid-push `PUSH FACE`/`PUSH TAIL` leave the queued route alone.
+A fresh `TAXI`, `TAXIAUTO`, `PUSH`, `PUSHM` or `PUSHP` replaces the taxi plan queued behind the current movement, including a pending `WAIT`/`GIVEWAY` that would taxi the aircraft later, and the warning names what was dropped (`lost: WAIT 30 TAXI M4 M1`). `HOLD`, `RES`, a lone `HS` or `CROSS`, and a mid-push `PUSH FACE`/`PUSH TAIL` leave the queued route alone.
 
 A queued **pattern entry** or **approach clearance** counts as lateral work. After `DCT VPCOL; ERD 28R`, vectoring the aircraft with `RELR 20` (or `FH`, or a fresh `DCT`) cancels the downwind entry and warns `queue cleared by RELR 20 (lost: ERD 28R)` — the vector is the new plan, so re-issue the entry when you want it.
 

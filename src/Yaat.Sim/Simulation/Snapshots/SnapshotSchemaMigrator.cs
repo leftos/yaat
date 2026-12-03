@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Phases.Ground;
 
 namespace Yaat.Sim.Simulation.Snapshots;
 
@@ -35,7 +36,7 @@ public static class SnapshotSchemaMigrator
     /// </summary>
     private static readonly HashSet<string> PatternPhaseFixNames = new(StringComparer.Ordinal) { "PTN-ENTRY", "TDROP-OUT", "TDROP-LI", "TDROP-ABM" };
 
-    public const int CurrentSchemaVersion = 56;
+    public const int CurrentSchemaVersion = 57;
 
     /// <summary>The airtime a pre-V39 transmission time migrates as: those meters stored only the second a call started.</summary>
     public const double LegacyTransmissionSeconds = 3.0;
@@ -492,7 +493,34 @@ public static class SnapshotSchemaMigrator
         //   data transformation — the old flag named no Class B, so a pre-56 snapshot restores no Class B clearance and the
         //   pilot asks again; a pre-56 open request restores 'into' wording. The removed field is ignored on read.
 
+        // V56→V57: PushbackPhaseDto.KeepsItsPlan became KeptPlan, the kind of tow that keeps its plan (forced, free pose,
+        //   push past), so a mid-push facing change is refused in words naming it. A legacy true migrates to FreePose when the
+        //   move's own AmendmentGoalKind names a free pose, else to Forced: a pre-57 push past a point, or a marked-point move
+        //   with no stand amendment, cannot be told from a forced one. False or absent migrates to None. The legacy field is
+        //   nulled so a rewritten snapshot drops it.
+        if (snapshot.SchemaVersion < 57)
+        {
+            foreach (AircraftSnapshotDto ac in snapshot.Aircraft)
+            {
+                MigrateLegacyKeepsItsPlan(ac.Phases);
+            }
+        }
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
+    }
+
+    /// <summary>Turns each pre-V57 tug move's KeepsItsPlan flag into its kind; a legacy snapshot may carry no phase list.</summary>
+    private static void MigrateLegacyKeepsItsPlan(PhaseListDto? phases)
+    {
+        foreach (PushbackPhaseDto move in phases?.Phases?.OfType<PushbackPhaseDto>() ?? [])
+        {
+            if (move.LegacyKeepsItsPlan == true)
+            {
+                move.KeptPlan = (move.AmendmentGoalKind == TugGoalKind.FreePose) ? PushPlanKind.FreePose : PushPlanKind.Forced;
+            }
+
+            move.LegacyKeepsItsPlan = null;
+        }
     }
 
     /// <summary>Moves a pre-V46 runway exit's "unable to exit" latch onto its phase list; a legacy snapshot may carry no phase list.</summary>

@@ -610,6 +610,40 @@ public class PhaseAcceptanceAuditTests
         Assert.False(acceptance.ClearsThePhase, $"{phase.Name} must not be cleared before the tug move is planned");
     }
 
+    /// <summary>
+    /// A push past a point (<c>PUSHP</c>) is judged where <c>PUSH</c> is: it clears a stopped ground phase it can start
+    /// from (or, holding in position, clears it for the handler's "not at parking" refusal), and is let through a
+    /// running tow or its release so the handler refuses it in its own words.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PushbackPastClearingPhases))]
+    public void PushbackPast_ClearsTheStoppedGroundPhase(Phase phase) =>
+        Assert.Equal(CommandAcceptance.ClearsPhase, phase.CanAcceptCommand(CanonicalCommandType.PushbackPast));
+
+    public static TheoryData<Phase> PushbackPastClearingPhases =>
+        [new AtParkingPhase(), new HoldingAfterPushbackPhase(), new HoldingInPositionPhase()];
+
+    [Theory]
+    [MemberData(nameof(TowPhases))]
+    public void PushbackPast_DuringATow_AllowedForTheHandlerToRefuse(Phase phase) =>
+        Assert.Equal(CommandAcceptance.Allowed, phase.CanAcceptCommand(CanonicalCommandType.PushbackPast));
+
+    public static TheoryData<Phase> TowPhases =>
+        [
+            new PushbackPhase
+            {
+                Move = TugMove.Straight(PushbackLegKind.Push, 100.0),
+                PlannedEnd = new LatLon(37.6, -122.4),
+                ContinuesIntoNextMove = false,
+                ContinuesStandPushOff = false,
+            },
+            new TugReleasePhase { Kind = PushbackLegKind.Push },
+        ];
+
+    [Fact]
+    public void PushbackPast_HoldingShort_Rejected() =>
+        Assert.True(HoldingShortAt("A", HoldShortReason.ExplicitHoldShort).CanAcceptCommand(CanonicalCommandType.PushbackPast).IsRejected);
+
     public static TheoryData<Phase> TugMoveStartPhases => [new AtParkingPhase(), new HoldingAfterPushbackPhase()];
 
     private static HoldingShortPhase HoldingShortAt(string targetName, HoldShortReason reason) =>

@@ -28,6 +28,10 @@ public class InitialCallupClassifierTests
     [Fact]
     public void PushOnly_AfterPush() => Assert.Equal(InitialCallupPlan.AfterPush, AtStandWith("PUSH Z"));
 
+    /// <summary>A preset push past a point is a push like any other: the pilot calls once it is done.</summary>
+    [Fact]
+    public void PushpOnly_AfterPush() => Assert.Equal(InitialCallupPlan.AfterPush, AtStandWith("PUSHP A G N"));
+
     [Fact]
     public void PushThenWaitTaxiToSpot_AfterTaxiArrival() =>
         Assert.Equal(InitialCallupPlan.AfterTaxiArrival, AtStandWith("PUSH T9", "WAIT 51 TAXI T9 $9"));

@@ -136,11 +136,12 @@ public sealed class PushbackPhase : Phase
     public TugAmendment? Amendment { get; init; }
 
     /// <summary>
-    /// A move of a tow with a forced leg kind (<c>/PUSH</c>, <c>/PULL</c>) or a marked-point goal: a mid-push facing
-    /// change is refused, since re-planning it would drop what the controller forced. False on every other tow, and on
-    /// a move restored from a snapshot written before the field existed.
+    /// Which kind of tow this move belongs to when the tow keeps its plan: a forced leg kind (<c>/PUSH</c>, <c>/PULL</c>),
+    /// a marked-point goal, or a push past a point (<c>PUSHP</c>). A mid-push facing change is refused in words naming
+    /// the kind, since re-planning it would drop what the controller asked for. <see cref="PushPlanKind.None"/> on every
+    /// other tow, whose plan a facing change may amend.
     /// </summary>
-    public bool KeepsItsPlan { get; init; }
+    public PushPlanKind KeptPlan { get; init; }
 
     /// <summary>
     /// This move is the plan's last: its completion ends the tow, and <see cref="OnEnd"/> then records
@@ -643,7 +644,8 @@ public sealed class PushbackPhase : Phase
             CanonicalCommandType.Land => CommandAcceptance.ClearsPhase,
             CanonicalCommandType.HoldPosition => CommandAcceptance.Allowed,
             CanonicalCommandType.Resume => CommandAcceptance.Allowed,
-            CanonicalCommandType.Pushback or CanonicalCommandType.ForcedPushback => CommandAcceptance.Allowed,
+            // A new PUSHP is let through for its handler to refuse in its own words: a push past a point is no amendment.
+            CanonicalCommandType.Pushback or CanonicalCommandType.ForcedPushback or CanonicalCommandType.PushbackPast => CommandAcceptance.Allowed,
             // Redirecting an attached tug is ordinary: the new move replaces this leg and every leg still queued
             // behind it, the same way a taxi clearance mid-move takes the whole move with it.
             CanonicalCommandType.PushbackMulti or CanonicalCommandType.ForcedPushbackMulti => CommandAcceptance.ClearsPhase,
@@ -1103,7 +1105,7 @@ public sealed class PushbackPhase : Phase
             ContinuesStandPushOff = ContinuesStandPushOff,
             IsLastMove = IsLastMove,
             EndTaxiway = EndTaxiway,
-            KeepsItsPlan = KeepsItsPlan,
+            KeptPlan = KeptPlan,
             PlannedEndLatitude = PlannedEnd.Lat,
             PlannedEndLongitude = PlannedEnd.Lon,
             AmendmentGoalKind = Amendment?.GoalKind,
@@ -1159,7 +1161,7 @@ public sealed class PushbackPhase : Phase
             ContinuesStandPushOff = dto.ContinuesStandPushOff,
             IsLastMove = dto.IsLastMove,
             EndTaxiway = dto.EndTaxiway,
-            KeepsItsPlan = dto.KeepsItsPlan,
+            KeptPlan = dto.KeptPlan,
             Amendment = AmendmentFromSnapshot(dto),
             _progress = new TugMoveProgress(
                 new LatLon(dto.ProgressStartLatitude, dto.ProgressStartLongitude),
@@ -1267,4 +1269,23 @@ public sealed class PushbackPhase : Phase
         facingTrueDeg is { } facing ? TugMove.TurnTo(PushbackLegKind.Push, facing) : TugMove.Straight(PushbackLegKind.Push, 0.0);
 
     private static LatLon? LegacyPoint(double? lat, double? lon) => (lat, lon) is ({ } a, { } b) ? new LatLon(a, b) : null;
+}
+
+/// <summary>
+/// Why a tow keeps its plan against a mid-push facing change (<see cref="PushbackPhase.KeptPlan"/>), so the refusal
+/// can name it; <see cref="None"/> when the plan may be amended.
+/// </summary>
+public enum PushPlanKind
+{
+    /// <summary>The plan may be amended.</summary>
+    None,
+
+    /// <summary>A leg forced to <c>/PUSH</c> or <c>/PULL</c>.</summary>
+    Forced,
+
+    /// <summary>A push to a marked point (a free pose).</summary>
+    FreePose,
+
+    /// <summary>A push past a point (<c>PUSHP</c>).</summary>
+    PushPast,
 }

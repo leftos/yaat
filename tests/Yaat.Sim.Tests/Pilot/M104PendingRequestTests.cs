@@ -78,6 +78,20 @@ public sealed class M104PendingRequestTests
         Assert.Equal(PilotPendingRequestResponseState.Satisfied, ac.PendingPilotRequest!.ResponseState);
     }
 
+    /// <summary>A push past a point answers a pending pushback request as a PUSH does.</summary>
+    [Fact]
+    public void PushpSatisfiesPushbackRequest()
+    {
+        AircraftState ac = NewAircraft();
+        PilotRequestTracker.RecordRequest(ac, PilotPendingRequestKind.Pushback, nowSeconds: 10, ReadyToTaxiLine, PilotRequestContext.None);
+        PushbackPastCommand pushp = Assert.IsType<PushbackPastCommand>(CommandParser.Parse("PUSHP A G N").Value);
+        var compound = new CompoundCommand([new ParsedBlock(null, [pushp])]);
+
+        PilotRequestTracker.ApplyControllerResponse(ac, compound, nowSeconds: 20);
+
+        Assert.Equal(PilotPendingRequestResponseState.Satisfied, ac.PendingPilotRequest!.ResponseState);
+    }
+
     // YAAT-308: FOLLOWG takes the aircraft off its stand (AtParkingPhase.CanAcceptCommand clears the phase),
     // so the ready-to-taxi request it answers is satisfied — otherwise a taxiing aircraft re-announced
     // "at parking … ready to taxi" every 120 s.

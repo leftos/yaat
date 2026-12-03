@@ -13,6 +13,7 @@
 - On STARS, holding F1 shows beacon codes in place of callsigns with full data blocks; on ERAM, holding F10 shows aircraft types on line 4.
 - In the Radar View, a settable dialect key (default Ctrl+backtick) types the STARS Δ or the ERAM clear-weather marker; Ctrl+Shift+T no longer toggles always-on-top.
 - On STARS, Ctrl+F1-F11 and Ins work the DCB as in CRC (Ctrl+F2, a map number, Enter toggles a video map), and typed MAPS entries toggle maps.
+- PUSHP {taxiway} {point} {facing} pushes an aircraft back along a taxiway and past a point, stopping with the whole airframe clear of it.
 
 ### Fixed
 

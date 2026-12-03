@@ -96,7 +96,7 @@ public class MarkedPointPushTests(ITestOutputHelper output)
         restoredGround.Engine.RestoreFromSnapshot(snapshot);
         AircraftState restored = restoredGround.Engine.FindAircraft(Callsign) ?? throw new InvalidOperationException("the restore lost the aircraft");
         PushbackPhase restoredMove = Assert.IsType<PushbackPhase>(restored.Phases!.CurrentPhase);
-        Assert.True(restoredMove.KeepsItsPlan, "the restored move forgot that a tow to a marked point keeps its plan");
+        Assert.Equal(PushPlanKind.FreePose, restoredMove.KeptPlan);
         Assert.True(FlyToRest(restoredGround.Engine) > 0, "the restored tow never came to rest");
 
         double offFt = GeoMath.DistanceNm(restored.Position, uninterrupted.Position) * GeoMath.FeetPerNm;
@@ -128,10 +128,10 @@ public class MarkedPointPushTests(ITestOutputHelper output)
         CommandResult amended = ground.Engine.SendCommand(Callsign, "PUSH FACE N");
 
         Assert.False(amended.Success, amended.Message);
-        Assert.Equal(KeepsItsPlanRefusal, amended.Message);
+        Assert.Equal(FreePoseRefusal, amended.Message);
     }
 
-    /// <summary>The same refusal for a forced push: F8 to spot 7A forced <c>/PULL</c>, amended with a facing mid-push.</summary>
+    /// <summary>The same kind of refusal for a forced push: F8 to spot 7A forced <c>/PULL</c>, amended with a facing mid-push.</summary>
     [Fact]
     public void FaceAmendment_DuringAForcedPush_RefusedAsKeepingItsPlan()
     {
@@ -147,10 +147,12 @@ public class MarkedPointPushTests(ITestOutputHelper output)
         CommandResult amended = ground.Engine.SendCommand(Callsign, "PUSH FACE E");
 
         Assert.False(amended.Success, amended.Message);
-        Assert.Equal(KeepsItsPlanRefusal, amended.Message);
+        Assert.Equal(ForcedRefusal, amended.Message);
     }
 
-    private const string KeepsItsPlanRefusal = "Unable, a forced push or a push to a marked point keeps its plan — issue a new PUSH to change it";
+    private const string FreePoseRefusal = "Unable, a push to a marked point keeps its plan — issue a new PUSH to change it";
+
+    private const string ForcedRefusal = "Unable, a push with a forced /PUSH or /PULL leg keeps its plan — issue a new PUSH to change it";
 
     /// <summary>The typed command, <c>PUSHM $6A ~lat/lon/facing</c>, and the pose it names: 6B's stop, nose-out, degrees true.</summary>
     private static (string Command, PushbackPose Point) Command(AirportGroundLayout layout)

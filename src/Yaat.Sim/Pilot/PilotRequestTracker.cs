@@ -593,6 +593,7 @@ public static class PilotRequestTracker
             {
                 PushbackCommand
                 or PushbackMultiCommand
+                or PushbackPastCommand
                 or TaxiCommand
                 or TaxiAutoCommand
                 or AirTaxiCommand

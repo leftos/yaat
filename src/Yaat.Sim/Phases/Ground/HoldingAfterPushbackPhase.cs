@@ -90,7 +90,8 @@ public sealed class HoldingAfterPushbackPhase : Phase
     {
         return cmd switch
         {
-            CanonicalCommandType.Pushback or CanonicalCommandType.ForcedPushback => CommandAcceptance.ClearsPhase,
+            CanonicalCommandType.Pushback or CanonicalCommandType.ForcedPushback or CanonicalCommandType.PushbackPast =>
+                CommandAcceptance.ClearsPhase,
             // A tug move is offered from the alley as well as from the stand: an aircraft that has already been
             // pushed out is the one a ramp controller repositions. It clears this phase itself once its plan
             // holds, and its first leg turns on the aircraft not being on a stand, which clearing here would cost.
@@ -101,7 +102,7 @@ public sealed class HoldingAfterPushbackPhase : Phase
             CanonicalCommandType.HoldPosition => CommandAcceptance.Allowed,
             CanonicalCommandType.FollowGround => CommandAcceptance.ClearsPhase,
             CanonicalCommandType.Delete => CommandAcceptance.ClearsPhase,
-            _ => CommandAcceptance.Rejected("aircraft is holding after pushback; only HOLD, FOLLOWG, or a new PUSH/PUSHM/TAXI/ATXI/LAND apply"),
+            _ => CommandAcceptance.Rejected("aircraft is holding after pushback; only HOLD, FOLLOWG, or a new PUSH/PUSHM/PUSHP/TAXI/ATXI/LAND apply"),
         };
     }
 

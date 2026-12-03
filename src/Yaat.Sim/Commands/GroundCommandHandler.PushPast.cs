@@ -47,6 +47,20 @@ public static partial class GroundCommandHandler
     /// <summary>How far along the push taxiway the stop is searched for, feet.</summary>
     private static double PushPastSearchLimitFt => 2.0 * TugMovePlanner.MaxGoalDistanceFt;
 
+    /// <summary>
+    /// Why a PUSHP cannot start from <paramref name="current"/>, or null from a stand or the hold after a push: a cleared
+    /// tow still braking takes no new push, a running tow is re-planned only by PUSHM or left by a taxi, and any other
+    /// state is not at parking.
+    /// </summary>
+    private static string? PushPastPhaseRefusal(Phase? current) =>
+        current switch
+        {
+            AtParkingPhase or HoldingAfterPushbackPhase => null,
+            TugReleasePhase => "Unable, tug stopping",
+            PushbackPhase => "Unable, a push past a point cannot change a tow under way — PUSHM re-plans it, or TAXI out",
+            _ => "Pushback requires aircraft to be at parking",
+        };
+
     /// <summary>A PUSHP: resolves X and the stop past it, plans the tow and installs it, or refuses.</summary>
     /// <param name="aircraft">The aircraft to push.</param>
     /// <param name="push">The parsed command.</param>
@@ -63,14 +77,9 @@ public static partial class GroundCommandHandler
     )
     {
         Phase? current = aircraft.Phases?.CurrentPhase;
-        if (current is TugReleasePhase)
+        if (PushPastPhaseRefusal(current) is { } phaseRefusal)
         {
-            return new CommandResult(false, "Unable, tug stopping");
-        }
-
-        if (current is not (AtParkingPhase or HoldingAfterPushbackPhase))
-        {
-            return new CommandResult(false, "Pushback requires aircraft to be at parking");
+            return new CommandResult(false, phaseRefusal);
         }
 
         if (groundLayout is null)
@@ -479,7 +488,7 @@ public static partial class GroundCommandHandler
         TugPlan noted = plan with { Warnings = [.. plan.Warnings, .. StopsInClearanceWarnings(stop, plan.End)] };
 
         // The stop lives on the goal, which a mid-push facing change would re-plan without: the tow keeps its plan.
-        var tow = new TugTow(Terminus: TugTerminus.Holding(stop.Line.Taxiway), Amendment: null, KeepsItsPlan: true, Forced: false);
+        var tow = new TugTow(Terminus: TugTerminus.Holding(stop.Line.Taxiway), Amendment: null, KeptPlan: PushPlanKind.PushPast, Forced: false);
         InstallTugMove(aircraft, ctx.Layout, plan, tow, ctx.ActiveRunways);
         var readback = new PushReadback(PushReadbackPhrases.FromCommand(ctx.Push), PushPastNote(stop, plan.End));
         return PushAccepted(CanonicalCommandType.PushbackPast, WithRpoNote(readback, standNote), noted);

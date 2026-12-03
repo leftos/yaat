@@ -1,5 +1,7 @@
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Actions;
 
 namespace Yaat.Sim.Tests.Commands;
 
@@ -166,6 +168,25 @@ public class PushbackCanonicalRoundTripTests(ITestOutputHelper output)
         PushbackPastCommand second = Assert.IsType<PushbackPastCommand>(CommandParser.Parse(canonical).Value);
         Assert.Equal(first, second);
         Assert.Equal(canonical, CommandDescriber.DescribeCommand(second));
+    }
+
+    /// <summary>
+    /// A recorded <c>PUSHP</c> replays against its aircraft: the recording classifier routes it as an aircraft-scoped
+    /// compound, and the canonical text it replays from parses back to the same command.
+    /// </summary>
+    [Fact]
+    public void RecordedPushp_ClassifiesAircraftScoped_AndReplaysFromItsCanonicalText()
+    {
+        const string recorded = "PUSHP A G N";
+
+        RecordedCommandClassifier.Classification classified = RecordedCommandClassifier.Classify(recorded);
+        PushbackPastCommand parsed = Assert.IsType<PushbackPastCommand>(CommandParser.Parse(recorded).Value);
+        string canonical = CommandDescriber.DescribeCommand(parsed);
+
+        Assert.Equal(RecordedCommandKind.Compound, classified.Kind);
+        Assert.Equal(ActionScope.Aircraft, classified.Scope);
+        Assert.Equal(RecordedCommandKind.Compound, RecordedCommandClassifier.Classify(canonical).Kind);
+        Assert.Equal(parsed, Assert.IsType<PushbackPastCommand>(CommandParser.Parse(canonical).Value));
     }
 
     /// <summary>The natural description of a <c>PUSHP</c> is the pilot's terminal readback, FACE or TAIL as given.</summary>

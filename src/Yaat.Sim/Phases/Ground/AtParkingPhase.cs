@@ -7,7 +7,8 @@ namespace Yaat.Sim.Phases.Ground;
 
 /// <summary>
 /// Aircraft is at a parking spot, engines off. Speed=0, IsOnGround=true.
-/// Accepts Pushback, Taxi, AirTaxi, Land, ClearedTakeoffPresent, FollowGround, and Delete.
+/// Accepts Pushback (PUSH, PUSHF and PUSHP, a push past a point), PushbackMulti, Taxi, AirTaxi, Land, ClearedTakeoffPresent,
+/// FollowGround, and Delete.
 /// Never completes on its own — waits for an RPO command.
 /// </summary>
 public sealed class AtParkingPhase : Phase
@@ -121,7 +122,7 @@ public sealed class AtParkingPhase : Phase
             CanonicalCommandType.ClearedTakeoffPresent => CommandAcceptance.ClearsPhase,
             CanonicalCommandType.FollowGround => CommandAcceptance.ClearsPhase,
             CanonicalCommandType.Delete => CommandAcceptance.ClearsPhase,
-            _ => CommandAcceptance.Rejected("aircraft is parked with engines off; only PUSH/PUSHM/TAXI/ATXI/LAND/CTOPP/FOLLOWG/DEL apply"),
+            _ => CommandAcceptance.Rejected("aircraft is parked with engines off; only PUSH/PUSHM/PUSHP/TAXI/ATXI/LAND/CTOPP/FOLLOWG/DEL apply"),
         };
     }
 
