@@ -1,14 +1,13 @@
 using System.Text.Json;
 using Xunit;
-using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
-using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
+using static Yaat.Sim.Tests.DctKeepsApproachTestKit;
 
 namespace Yaat.Sim.Tests;
 
@@ -121,7 +120,7 @@ public class Yaat3198DctKeepsApproachTests
     {
         string pastHold = FirstFixPastHold(KmryI10r());
         AircraftState aircraft = N739tw(fromSouthEastOfZebed: true);
-        SimulationEngine engine = NewEngine();
+        SimulationEngine engine = NewEngine("MRY");
         engine.World.AddAircraft(aircraft);
         Send(engine, aircraft, "CAPP");
         TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is HoldingPatternPhase, 1800);
@@ -233,7 +232,7 @@ public class Yaat3198DctKeepsApproachTests
     {
         string faf = FafFix(KmryI10r());
         AircraftState aircraft = N739tw(fromSouthEastOfZebed: true);
-        SimulationEngine engine = NewEngine();
+        SimulationEngine engine = NewEngine("MRY");
         engine.World.AddAircraft(aircraft);
         Send(engine, aircraft, "CAPP");
         ApproachClearance cleared = Assert.IsType<ApproachClearance>(aircraft.Phases?.ActiveApproach);
@@ -279,7 +278,7 @@ public class Yaat3198DctKeepsApproachTests
         string holdFix = HoldFix(procedure);
         string pastHold = FirstFixPastHold(procedure);
         AircraftState aircraft = N739tw(fromSouthEastOfZebed: true);
-        SimulationEngine engine = NewEngine();
+        SimulationEngine engine = NewEngine("MRY");
         engine.World.AddAircraft(aircraft);
         Send(engine, aircraft, "CAPP");
         ApproachClearance cleared = Assert.IsType<ApproachClearance>(aircraft.Phases?.ActiveApproach);
@@ -399,21 +398,6 @@ public class Yaat3198DctKeepsApproachTests
         AssertCancelled(aircraft);
     }
 
-    private static void AssertKept(AircraftState aircraft, ApproachClearance cleared)
-    {
-        Assert.Same(cleared, aircraft.Phases?.ActiveApproach);
-        Assert.DoesNotContain(aircraft.PendingWarnings, w => w.Contains("cancelled by", StringComparison.Ordinal));
-    }
-
-    private static void AssertCancelled(AircraftState aircraft)
-    {
-        Assert.Null(aircraft.Phases?.ActiveApproach);
-        Assert.Contains(
-            aircraft.PendingWarnings,
-            w => w.StartsWith(aircraft.Callsign, StringComparison.Ordinal) && w.Contains("cancelled by", StringComparison.Ordinal)
-        );
-    }
-
     private static bool IsFlyingTo(AircraftState aircraft, string fixName) =>
         (aircraft.Phases?.CurrentPhase is ApproachNavigationPhase nav)
         && (nav.CurrentFixIndex < nav.Fixes.Count)
@@ -472,12 +456,6 @@ public class Yaat3198DctKeepsApproachTests
             .Concat(procedure.MissedApproachLegs)
             .Select(l => l.FixIdentifier);
 
-    private static LatLon FixPosition(string fixName)
-    {
-        (double Lat, double Lon) position = Assert.NotNull(NavigationDatabase.Instance.GetFixPosition(fixName));
-        return new LatLon(position.Lat, position.Lon);
-    }
-
     /// <summary>The C172 of <see cref="N739tw"/>, five miles short of SNS on its route SNS ZEBED MINCK, cleared CAPP.</summary>
     private static (SimulationEngine Engine, AircraftState Aircraft) ClearedBeforeSns() => ClearedBeforeSns("CAPP");
 
@@ -492,7 +470,7 @@ public class Yaat3198DctKeepsApproachTests
         aircraft.Position = GeoMath.ProjectPoint(sns, new TrueHeading(GeoMath.BearingTo(zebed, sns)), 5.0);
         aircraft.TrueHeading = new TrueHeading(GeoMath.BearingTo(aircraft.Position, sns));
         aircraft.Targets.NavigationRoute.Insert(0, new NavigationTarget { Name = "SNS", Position = sns });
-        SimulationEngine engine = NewEngine();
+        SimulationEngine engine = NewEngine("MRY");
         engine.World.AddAircraft(aircraft);
         Send(engine, aircraft, clearance);
         Assert.NotNull(aircraft.Phases?.ActiveApproach);
@@ -507,7 +485,7 @@ public class Yaat3198DctKeepsApproachTests
     private static (SimulationEngine Engine, AircraftState Aircraft) EstablishedOnFinal()
     {
         AircraftState aircraft = N739tw(fromSouthEastOfZebed: true);
-        SimulationEngine engine = NewEngine();
+        SimulationEngine engine = NewEngine("MRY");
         engine.World.AddAircraft(aircraft);
         Send(engine, aircraft, "CAPP");
         TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is FinalApproachPhase, 2400);
@@ -644,40 +622,5 @@ public class Yaat3198DctKeepsApproachTests
         aircraft.HasMadeInitialContact = true;
         aircraft.HasControllerAcknowledgedInitialContact = true;
         return aircraft;
-    }
-
-    private static SimulationEngine NewEngine() => NewEngine("MRY");
-
-    private static SimulationEngine NewEngine(string airportId) =>
-        new(new TestAirportGroundData(), PushPlanStore.CreateShipped())
-        {
-            Scenario = new SimScenarioState
-            {
-                ScenarioId = "yaat-3198",
-                ScenarioName = "dct keeps approach",
-                RngSeed = 42,
-                OriginalScenarioJson = "{}",
-                PrimaryAirportId = airportId,
-                CommandRunDelayMinSeconds = 0,
-                CommandRunDelayMaxSeconds = 0,
-            },
-        };
-
-    private static void Send(SimulationEngine engine, AircraftState aircraft, string text)
-    {
-        CommandResult result = engine.SendCommand(aircraft.Callsign, text);
-        Assert.True(result.Success, $"'{text}' was refused: {result.Message}");
-    }
-
-    private static void TickUntil(SimulationEngine engine, AircraftState aircraft, Func<bool> done, int maxSeconds)
-    {
-        for (int t = 0; t < maxSeconds && !done(); t++)
-        {
-            engine.TickOneSecond();
-        }
-
-        string phases = (aircraft.Phases is { } list) ? string.Join(" ", list.Phases.Select(p => $"{p.Name}:{p.Status}")) : "none";
-        string warnings = string.Join(" / ", aircraft.PendingWarnings);
-        Assert.True(done(), $"the condition did not hold within {maxSeconds} s; phases {phases}; warnings {warnings}");
     }
 }

@@ -18,8 +18,11 @@ namespace Yaat.Sim.Commands;
 /// fix of the cleared procedure is on the approach too (AIM 5-4-6.a: feeder routes are part of the approach clearance): a
 /// fix on another transition switches the approach to that transition, and a fix the join trimmed off is flown to, the
 /// chain rebuilt from the procedure from that fix on, with the transition's hold-in-lieu or procedure turn. Established on
-/// the final, a fix ahead on the final course keeps the approach as it is flown (7110.65 4-8-1.a.6). Every other direct
-/// falls through to the dispatcher's phase clear, as before.
+/// the final, a fix ahead on the final course keeps the approach as it is flown (7110.65 4-8-1.a.6). On a vector to
+/// intercept the final approach course with the approach cleared, a fix of the procedure outside the final approach fix
+/// is flown to and the chain rebuilt from it in place of the intercept; with no transition flown, the procedure's
+/// hold-in-lieu or procedure turn is flown when the fix is its fix. Every other direct falls through to the dispatcher's
+/// phase clear, as before.
 /// </summary>
 internal static class ApproachDirectTo
 {
@@ -41,13 +44,15 @@ internal static class ApproachDirectTo
 
     /// <summary>
     /// A chain rebuilt from the procedure for a fix not on it: the clearance it flies on, the transition flown from the fix
-    /// (null for the common legs) and the approach fixes from the fix on.
+    /// (null for the common legs), the approach fixes from the fix on, and whether it replaces an intercept (no transition
+    /// flown).
     /// </summary>
     private sealed record ChainRebuild(
         ApproachClearance Clearance,
         CifpApproachProcedure Procedure,
         CifpTransition? Transition,
-        List<ApproachFix> Fixes
+        List<ApproachFix> Fixes,
+        bool FromIntercept
     );
 
     /// <summary>The one fix a direct-to command names, its turn direction and its readback's lead words.</summary>
@@ -112,9 +117,10 @@ internal static class ApproachDirectTo
         if (plan.Rebuild is { } rebuild)
         {
             Log.LogDebug(
-                "[ApproachDirectTo] {Callsign}: direct {Fix} keeps the approach, rebuilding from transition {Transition}",
+                "[ApproachDirectTo] {Callsign}: direct {Fix} keeps the approach from {Phase}, rebuilding from transition {Transition}",
                 aircraft.Callsign,
                 plan.FixName,
+                aircraft.Phases?.CurrentPhase?.Name,
                 rebuild.Transition?.Name ?? "(common)"
             );
             return;
@@ -306,34 +312,62 @@ internal static class ApproachDirectTo
 
     /// <summary>
     /// A fix of the cleared procedure that is neither ahead on the chain nor flown: one on another transition, or one the
-    /// join trimmed off. Looked for in the transitions <see cref="CandidateTransitions"/> orders. Null while the chain is not
-    /// being flown (the final, an intercept) or when the fix is not on the procedure. A clearance restored from a snapshot
-    /// carries no procedure, so it is looked up again.
+    /// join trimmed off; or, on a vector to intercept the final approach course, any fix of the procedure outside the final
+    /// approach fix. Looked for in the transitions <see cref="CandidateTransitions"/> orders. Null on the final, on an
+    /// intercept that is not an approach clearance (a lateral intercept, a visual join) or when the fix is not on the
+    /// procedure. A clearance restored from a snapshot carries no procedure, so it is looked up again.
     /// </summary>
     private static ChainRebuild? FindRebuild(PhaseList phases, Phase current, ApproachClearance approach, string fixName)
     {
-        if (!IsApproachChainPhase(current) || WasFlownOnChain(phases, fixName))
+        if (!IsRebuiltFrom(current, approach) || WasFlownOnChain(phases, fixName))
         {
             return null;
         }
 
         CifpApproachProcedure? procedure = approach.Procedure ?? NavigationDatabase.Instance.GetApproach(approach.AirportCode, approach.ApproachId);
-        if (procedure is null)
-        {
-            return null;
-        }
+        return (procedure is null) ? null : RebuildAt(procedure, approach, fixName, current is InterceptCoursePhase);
+    }
 
-        foreach (CifpTransition? transition in CandidateTransitions(procedure, approach.TransitionName, fixName))
+    /// <summary>
+    /// Whether a chain can be rebuilt from the running phase: one of the approach chain, or the intercept of a cleared
+    /// approach (PTAC or a CAPP on a vector), never a lateral intercept (JFAC, JLOC) or a visual join.
+    /// </summary>
+    private static bool IsRebuiltFrom(Phase current, ApproachClearance approach) =>
+        IsApproachChainPhase(current) || ((current is InterceptCoursePhase { VisualJoin: false }) && !approach.LateralInterceptOnly);
+
+    /// <summary>
+    /// The rebuild from the first candidate transition that holds the fix. From an intercept no transition has been flown,
+    /// whichever the clearance named, and a fix inside the final approach fix is not flown to, nor any fix of a procedure
+    /// that codes no final approach fix: the direct cancels the approach.
+    /// </summary>
+    private static ChainRebuild? RebuildAt(CifpApproachProcedure procedure, ApproachClearance approach, string fixName, bool fromIntercept)
+    {
+        string? flown = fromIntercept ? null : approach.TransitionName;
+        foreach (CifpTransition? transition in CandidateTransitions(procedure, flown, fixName))
         {
             List<ApproachFix> fixes = FixesOf(procedure, transition);
             int index = IndexOfFix(fixes, fixName, 0);
-            if (index >= 0)
+            if (index < 0)
             {
-                return new ChainRebuild(approach, procedure, transition, fixes.GetRange(index, fixes.Count - index));
+                continue;
             }
+
+            return (fromIntercept && IsInsideFaf(fixes, index))
+                ? null
+                : new ChainRebuild(approach, procedure, transition, fixes.GetRange(index, fixes.Count - index), fromIntercept);
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Whether the fix at <paramref name="index"/> lies past the final approach fix. A list with no fix coded as the final
+    /// approach fix cannot tell, which counts as inside.
+    /// </summary>
+    internal static bool IsInsideFaf(List<ApproachFix> fixes, int index)
+    {
+        int faf = fixes.FindIndex(f => f.Role == CifpFixRole.FAF);
+        return (faf < 0) || (index > faf);
     }
 
     /// <summary>
@@ -475,10 +509,13 @@ internal static class ApproachDirectTo
         return fixes;
     }
 
-    /// <summary>The index of the first phase past the chain still ahead (the final approach, as a rule).</summary>
+    /// <summary>
+    /// The index of the first phase past the chain still ahead (the final approach, as a rule). A running intercept is part of
+    /// it: the rebuilt chain goes in after it and replaces it.
+    /// </summary>
     private static int ChainEnd(PhaseList phases)
     {
-        int end = phases.CurrentIndex;
+        int end = (phases.CurrentPhase is InterceptCoursePhase) ? phases.CurrentIndex + 1 : phases.CurrentIndex;
         while ((end < phases.Phases.Count) && IsApproachChainPhase(phases.Phases[end]))
         {
             end++;
@@ -490,7 +527,8 @@ internal static class ApproachDirectTo
     /// <summary>
     /// The rebuilt chain's phases, as a clearance via the transition builds them: with the transition's procedure turn, the
     /// fixes before the turn's fix, the turn, then the common legs from the inbound course; otherwise the fixes with the
-    /// transition's hold-in-lieu at its fix unless the approach is straight-in.
+    /// transition's hold-in-lieu at its fix unless the approach is straight-in. Replacing an intercept with no transition,
+    /// the procedure's hold-in-lieu or procedure turn is flown when the direct's fix is its fix.
     /// </summary>
     private static void AddRebuiltChain(PhaseList chain, ChainRebuild rebuild, ApproachClearance approach, string airportId)
     {
@@ -504,11 +542,7 @@ internal static class ApproachDirectTo
             return;
         }
 
-        CifpLeg? holdLeg = approach.StraightIn
-            ? null
-            : rebuild.Transition?.Legs.FirstOrDefault(l =>
-                l.PathTerminator is CifpPathTerminator.HF or CifpPathTerminator.HM or CifpPathTerminator.HA
-            );
+        CifpLeg? holdLeg = approach.StraightIn ? null : HoldLegFor(rebuild);
         HoldingPatternPhase? hold =
             (holdLeg is null)
                 ? null
@@ -523,30 +557,51 @@ internal static class ApproachDirectTo
     }
 
     /// <summary>
-    /// The procedure turn the rebuilt chain flies: the procedure's, when the transition carries its PI leg, is not a NoPT
-    /// transition, the approach is not straight-in and the turn's fix is still ahead of the direct's fix.
+    /// The hold-in-lieu leg the rebuilt chain flies: the transition's, or replacing an intercept with no transition the
+    /// procedure's when the direct's fix is the hold's fix.
+    /// </summary>
+    private static CifpLeg? HoldLegFor(ChainRebuild rebuild) =>
+        rebuild.Transition switch
+        {
+            null => (rebuild.FromIntercept && (rebuild.Procedure.HoldInLieuLeg is { } leg) && StartsAtFix(rebuild, leg.FixIdentifier)) ? leg : null,
+            { } transition => transition.Legs.FirstOrDefault(l =>
+                l.PathTerminator is CifpPathTerminator.HF or CifpPathTerminator.HM or CifpPathTerminator.HA
+            ),
+        };
+
+    /// <summary>
+    /// The procedure turn the rebuilt chain flies: the procedure's, when the approach is not straight-in and either the
+    /// transition carries its PI leg, is not a NoPT transition and the turn's fix is still ahead of the direct's fix, or the
+    /// chain replaces an intercept with no transition and the direct's fix is the turn's fix.
     /// </summary>
     private static ProcedureTurnPhase? TurnFor(ChainRebuild rebuild, ApproachClearance approach, string airportId)
     {
         CifpApproachProcedure procedure = rebuild.Procedure;
-        if (approach.StraightIn || (procedure.ProcedureTurnLeg is not { } piLeg) || (rebuild.Transition is not { IsNoPt: false } transition))
+        if (approach.StraightIn || (procedure.ProcedureTurnLeg is not { } piLeg) || !FliesTurn(rebuild, piLeg))
         {
             return null;
         }
 
-        bool turnAhead =
-            transition.Legs.Any(l => l.PathTerminator == CifpPathTerminator.PI)
-            && rebuild.Fixes.Any(f => f.Name.Equals(piLeg.FixIdentifier, StringComparison.OrdinalIgnoreCase));
-        return turnAhead
-            ? ApproachCommandHandler.BuildProcedureTurnPhase(
-                piLeg,
-                procedure,
-                LeadTransitionOf(rebuild, piLeg, transition),
-                airportId,
-                approach.FinalApproachCourse
-            )
-            : null;
+        return ApproachCommandHandler.BuildProcedureTurnPhase(
+            piLeg,
+            procedure,
+            LeadTransitionOf(rebuild, piLeg),
+            airportId,
+            approach.FinalApproachCourse
+        );
     }
+
+    private static bool FliesTurn(ChainRebuild rebuild, CifpLeg piLeg) =>
+        rebuild.Transition switch
+        {
+            null => rebuild.FromIntercept && StartsAtFix(rebuild, piLeg.FixIdentifier),
+            { IsNoPt: true } => false,
+            { } transition => transition.Legs.Any(l => l.PathTerminator == CifpPathTerminator.PI)
+                && rebuild.Fixes.Any(f => f.Name.Equals(piLeg.FixIdentifier, StringComparison.OrdinalIgnoreCase)),
+        };
+
+    private static bool StartsAtFix(ChainRebuild rebuild, string fixName) =>
+        (rebuild.Fixes.Count > 0) && rebuild.Fixes[0].Name.Equals(fixName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The transition whose published leg leads into the rebuilt chain's turn: only one whose chain has a fix before the turn's
@@ -554,8 +609,8 @@ internal static class ApproachDirectTo
     /// (<see cref="ProcedureTurnPhase.EntryAltitudeFt"/> 0) the altitude is held to the fix instead, and no transition's leg is
     /// flown to it.
     /// </summary>
-    private static CifpTransition? LeadTransitionOf(ChainRebuild rebuild, CifpLeg piLeg, CifpTransition transition) =>
-        ((rebuild.Fixes.Count > 0) && !rebuild.Fixes[0].Name.Equals(piLeg.FixIdentifier, StringComparison.OrdinalIgnoreCase)) ? transition : null;
+    private static CifpTransition? LeadTransitionOf(ChainRebuild rebuild, CifpLeg piLeg) =>
+        ((rebuild.Fixes.Count > 0) && !StartsAtFix(rebuild, piLeg.FixIdentifier)) ? rebuild.Transition : null;
 
     /// <summary>The fixes not yet flown that the plan's direct passes over: those before its fix on the chain.</summary>
     private static int SkippedFixCount(PhaseList phases, KeepPlan plan)
