@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using Xunit;
 using Yaat.Client.Services;
@@ -87,6 +88,7 @@ public class ScenarioBrowserFacilityFilterViewTests
         try
         {
             await ShowAsync(window);
+            await SettleStartupResyncAsync(window);
             ListBox local = LocalList(window);
             local.SelectedItem = window.Browser.LocalRows.Single(r => r.Id == "A1");
             MainWindowHost.Pump();
@@ -135,6 +137,7 @@ public class ScenarioBrowserFacilityFilterViewTests
         try
         {
             await ShowAsync(window);
+            await SettleStartupResyncAsync(window);
             ComboBox localFilter = LocalFilter(window);
             localFilter.SelectedItem = "OAK";
             MainWindowHost.Pump();
@@ -159,10 +162,50 @@ public class ScenarioBrowserFacilityFilterViewTests
         try
         {
             await ShowAsync(window);
+            await SettleStartupResyncAsync(window);
             ComboBox localFilter = LocalFilter(window);
             localFilter.SelectedItem = "SFO";
             MainWindowHost.Pump();
             Assert.Equal("SFO", localFilter.SelectedItem as string);
+
+            Assert.True(store.DeleteWorkingCopy(Zoa, "C1"));
+            await RunAsync(window.Browser.RefreshCommand);
+
+            Assert.Equal(ScenarioBrowserViewModel.AllFacilities, localFilter.SelectedItem as string);
+            Assert.Equal([ScenarioBrowserViewModel.AllFacilities, "OAK"], localFilter.Items.Cast<string>());
+            Assert.Equal(["C1-OAK A", "C1-OAK B"], LocalList(window).Items.Cast<ScenarioBrowserRowViewModel>().Select(r => r.Name));
+        }
+        finally
+        {
+            CloseNow(window);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Refresh_ThatRemovesTheChosenFacility_ShowsAll_AfterTheStartupResyncReadTheStore()
+    {
+        LocalScenarioStore store = SeededStore();
+        var startup = new TaskCompletionSource<DownloadReport>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int downloads = 0;
+        Task<DownloadReport> Download(string artccId, IProgress<DownloadProgress> progress, CancellationToken ct) =>
+            (Interlocked.Increment(ref downloads) == 1) ? startup.Task : NothingDownloaded(artccId, progress, ct);
+        var held = new HeldPost();
+        ScenarioEditorWindow window = NewWindow(store, Download, held.Post, Zoa);
+        try
+        {
+            await ShowAsync(window);
+            ComboBox localFilter = LocalFilter(window);
+            localFilter.SelectedItem = "SFO";
+            MainWindowHost.Pump();
+            Assert.Equal("SFO", localFilter.SelectedItem as string);
+
+            // The startup resync reads the store off the UI thread and posts the rows it read. Held, that post lands
+            // after the delete below, so the rows it applies are the ones read before it, as a slow startup resync does.
+            held.Holding = true;
+            startup.SetResult(new DownloadReport(Zoa, null, [], [], [], [], [], [], []));
+            await held.WaitForAsync(1, "the startup resync's rows");
+            held.Release();
+            await SettleStartupResyncAsync(window);
 
             Assert.True(store.DeleteWorkingCopy(Zoa, "C1"));
             await RunAsync(window.Browser.RefreshCommand);
@@ -196,10 +239,10 @@ public class ScenarioBrowserFacilityFilterViewTests
             window.Browser.SelectedServerRow = window.Browser.ServerRows.Single(r => r.Id == "M1");
             MainWindowHost.Pump();
             await RunAsync(window.Browser.OpenCommand);
-            await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the opened working copy");
             if (window.Editor.General is { } general)
             {
-                await general.PickersLoaded.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+                await HangGuard.AwaitOrHangAsync(general.PickersLoaded, "the General tab's pickers");
             }
 
             MainWindowHost.Pump();
@@ -230,12 +273,25 @@ public class ScenarioBrowserFacilityFilterViewTests
         LocalScenarioStore store,
         Func<string, IProgress<DownloadProgress>, CancellationToken, Task<DownloadReport>> download,
         params string[] artccs
+    ) => NewWindow(store, download, action => Dispatcher.UIThread.Post(action), artccs);
+
+    private static ScenarioEditorWindow NewWindow(
+        LocalScenarioStore store,
+        Func<string, IProgress<DownloadProgress>, CancellationToken, Task<DownloadReport>> download,
+        Action<Action> post,
+        params string[] artccs
     )
     {
         var preferences = new UserPreferences();
         return new ScenarioEditorWindow(
             preferences,
-            prompts => ScenarioBrowserServices.ForApp(preferences, prompts, new StubAccess(artccs)) with { Store = store, Download = download },
+            prompts =>
+                ScenarioBrowserServices.ForApp(preferences, prompts, new StubAccess(artccs)) with
+                {
+                    Store = store,
+                    Download = download,
+                    Post = post,
+                },
             _ => new FakeFilePickerService(),
             NoMaps(),
             Task.CompletedTask
@@ -276,12 +332,13 @@ public class ScenarioBrowserFacilityFilterViewTests
         throw new OperationCanceledException(ct);
     }
 
-    // Runs a browser command and waits for it, pumping the view's updates around it.
+    // Runs a browser command the UI would run and waits for it, pumping the view's updates around it.
     private static async Task RunAsync(IAsyncRelayCommand command)
     {
+        Assert.True(command.CanExecute(null), "the command is disabled now; the UI would not run it");
         command.Execute(null);
         MainWindowHost.Pump();
-        await (command.ExecutionTask ?? Task.CompletedTask).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(command.ExecutionTask ?? Task.CompletedTask, "the browser command");
         MainWindowHost.Pump();
     }
 
@@ -289,7 +346,15 @@ public class ScenarioBrowserFacilityFilterViewTests
     {
         window.Show();
         MainWindowHost.Pump();
-        await window.BrowserReady.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.BrowserReady, "the Scenario Editor's first load");
+        MainWindowHost.Pump();
+    }
+
+    // Waits for the startup resync to finish applying its rows, so a command the test runs next starts its own resync
+    // instead of joining one whose store read predates the test's act.
+    private static async Task SettleStartupResyncAsync(ScenarioEditorWindow window)
+    {
+        await HangGuard.AwaitOrHangAsync(window.Browser.ResyncTask, "the Scenario Editor's startup resync");
         MainWindowHost.Pump();
     }
 
@@ -298,6 +363,73 @@ public class ScenarioBrowserFacilityFilterViewTests
     {
         window.CanCloseNow = () => Task.FromResult(true);
         window.Close();
+    }
+
+    // The UI-thread post seam the test holds: while Holding is set, actions queue here, and Release re-posts them in
+    // order, so the test chooses when a background step's UI update lands.
+    private sealed class HeldPost
+    {
+        private readonly Lock _gate = new();
+        private readonly Queue<Action> _queued = new();
+        private volatile bool _holding;
+
+        public bool Holding
+        {
+            get => _holding;
+            set => _holding = value;
+        }
+
+        public int QueuedCount
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _queued.Count;
+                }
+            }
+        }
+
+        public void Post(Action action)
+        {
+            lock (_gate)
+            {
+                if (_holding)
+                {
+                    _queued.Enqueue(action);
+                    return;
+                }
+            }
+
+            Dispatcher.UIThread.Post(action);
+        }
+
+        public void Release()
+        {
+            Action[] queued;
+            lock (_gate)
+            {
+                _holding = false;
+                queued = [.. _queued];
+                _queued.Clear();
+            }
+
+            foreach (Action action in queued)
+            {
+                Dispatcher.UIThread.Post(action);
+            }
+        }
+
+        public Task WaitForAsync(int count, string what) => HangGuard.AwaitOrHangAsync(WaitForQueuedAsync(count), what);
+
+        private async Task WaitForQueuedAsync(int count)
+        {
+            while (QueuedCount < count)
+            {
+                await Task.Delay(10);
+                MainWindowHost.Pump();
+            }
+        }
     }
 
     private sealed class StubAccess(string[] artccs) : IArtccAccessSource

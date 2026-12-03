@@ -304,6 +304,8 @@ order- and load-dependent flakes:
 
   Script the change inside the polled read instead: the state provider for `wait_until`, a wrapped roots provider for `wait_for`, so the first poll always sees the pre-change state and the test asserts the change ran before the answer (`WaitUntilAcross` in `Automation/AutomationWaitUntilTests.cs` is the pattern). The default isolation is `PerTest`: the dispatcher is recreated for each test.
 - **A UI test awaits a task a passing run always finishes through `HangGuard.AwaitOrHangAsync(task, what)` (`tests/Yaat.Client.UI.Tests/Helpers/HangGuard.cs`), never a short fixed wait.** The guard is minutes long, so only a broken product reaches it, and it then fails as "hung: {what}" rather than as a slow test; a wait that can legitimately take long under load must not be a deadline a starved test process can miss.
+- **A test that changes the store and then runs Refresh on the Scenario Editor awaits `window.Browser.ResyncTask` first, through `HangGuard`.** `ScenarioEditorWindow.BrowserReady` completes when the startup resync starts, not when it finishes, so a Refresh run before the resync ends joins it and shows rows read before the change (`SettleStartupResyncAsync` in `Views/ScenarioBrowserFacilityFilterViewTests.cs`).
+- **A test helper that runs an `IAsyncRelayCommand` asserts `CanExecute(null)` first.** CommunityToolkit.Mvvm's `Execute` ignores `CanExecute`, so without the assert a test can run a command the UI disables and reach a path no user reaches (`RunAsync` in the same file).
 - **The automation test client's timeouts are hang guards, never deadlines.** `AutomationPipeTestClient.ReplyHangGuard` and `AutomationHostFixture.ConnectHangGuard` are 120 s, well past `wait_until`'s 30 s default `timeoutMs`, so a starved test process (BelowNormal under load, a listen loop the thread pool has not run yet) does not turn a slow answer into a pipe `TimeoutException`; no test relies on them firing.
 
   A test that expects a timeout (an unmet wait, no pipe) passes its own short one (300 ms in the existing cases), and a wait that never holds then surfaces as a `not met` result.
@@ -318,6 +320,8 @@ order- and load-dependent flakes:
 - **A race between two threads of one test process is reproduced by holding one of them, not by suspending or burning.** Freezing the whole process keeps both threads in step, and a CPU burn or a UI-thread stall leaves work that advances only on dispatcher pumps where it was.
 
   Hold the background step across the act (a gate the probe releases before the read) to turn it red every time: the old `FavoriteButtonClick_InPaletteMode_ReachesCommandDispatch` race went 5/5 red that way and 0/110 under idle runs and burns.
+
+  Where the background step ends in a view model's `Post` seam (`ScenarioBrowserServices.Post`), hold that: a test `Post` that queues actions while a flag is set and re-posts them on release forces the ordering (`HeldPost` in `Views/ScenarioBrowserFacilityFilterViewTests.cs`).
 - **A test that blocks the UI thread on work that marshals back to it waits for that work to queue, then pumps.** One `RunJobs()` after a fixed wait misses a background thread that starts late, and nothing pumps it after that.
 
   Wait without pumping until the job is queued (`Dispatcher.UIThread.HasJobsWithPriority(DispatcherPriority.Send)` for an `Invoke`) or the call has returned, under a hang guard, then `RunJobs()`: `MainViewModelSpeechContextThreadingTests` is the pattern. The headless dispatcher thread is a thread-pool worker.
