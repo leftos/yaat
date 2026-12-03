@@ -1571,12 +1571,13 @@ public static class CommandParser
             return PR.Fail(fail!);
         }
 
+        int typedFixCount = resolved.Count;
         if (aircraftRoute is not null)
         {
             RouteChainer.AppendRouteRemainder(resolved, aircraftRoute);
         }
 
-        return PR.Ok(new DirectToCommand(resolved, []));
+        return PR.Ok(new DirectToCommand(resolved, [], typedFixCount));
     }
 
     private static PR ParseAppendDirectTo(string? arg, string? aircraftRoute, FixResolutionContext ctx)
@@ -1723,12 +1724,13 @@ public static class CommandParser
             return PR.Ok(new ConstrainedForceDirectToCommand(resolved, altConstraints, null, []));
         }
 
+        int typedFixCount = resolved.Count;
         if (aircraftRoute is not null)
         {
             RouteChainer.AppendRouteRemainder(resolved, aircraftRoute);
         }
 
-        return PR.Ok(new ForceDirectToCommand(resolved, []));
+        return PR.Ok(new ForceDirectToCommand(resolved, [], typedFixCount));
     }
 
     private static PR ParseTurnDirectTo(string? arg, string? aircraftRoute, TurnDirection direction, FixResolutionContext ctx)
@@ -1751,12 +1753,15 @@ public static class CommandParser
             return PR.Fail(fail!);
         }
 
+        int typedFixCount = resolved.Count;
         if (aircraftRoute is not null)
         {
             RouteChainer.AppendRouteRemainder(resolved, aircraftRoute);
         }
 
-        return direction == TurnDirection.Left ? PR.Ok(new TurnLeftDirectToCommand(resolved, [])) : PR.Ok(new TurnRightDirectToCommand(resolved, []));
+        return direction == TurnDirection.Left
+            ? PR.Ok(new TurnLeftDirectToCommand(resolved, [], typedFixCount))
+            : PR.Ok(new TurnRightDirectToCommand(resolved, [], typedFixCount));
     }
 
     private static PR ParseExpectApproach(string? arg)

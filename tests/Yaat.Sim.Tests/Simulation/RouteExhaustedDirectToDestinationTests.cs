@@ -471,7 +471,7 @@ public class RouteExhaustedDirectToDestinationTests
         LatLon koak = KoakPosition();
 
         CommandResult result = FlightCommandHandler.ApplyDirectTo(
-            new DirectToCommand([new ResolvedFix("KOAK", koak.Lat, koak.Lon)], []),
+            new DirectToCommand([new ResolvedFix("KOAK", koak.Lat, koak.Lon)], [], 1),
             ac,
             validateDctFixes: false
         );

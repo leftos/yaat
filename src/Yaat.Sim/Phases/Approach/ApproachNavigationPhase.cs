@@ -49,6 +49,14 @@ public sealed class ApproachNavigationPhase : Phase
     /// </summary>
     public bool IsMissedApproach { get; init; }
 
+    /// <summary>
+    /// True for a lead-in a direct to several fixes flies before it rejoins the approach where no published segment is flown
+    /// from its fixes: a fix off the cleared procedure, a fix of it from which the direct skips ahead, or any lead-in to a
+    /// procedure turn flown first. Its fixes do not release a held altitude, which stands until the aircraft is established
+    /// on a published segment (AIM 5-4-6.h.1).
+    /// </summary>
+    public bool KeepsAltitudeHold { get; init; }
+
     public override string Name => "ApproachNav";
 
     /// <summary>
@@ -196,8 +204,12 @@ public sealed class ApproachNavigationPhase : Phase
             _currentFixIndex++;
 
             // The next published segment: a held controller's altitude is released before any AT-fix trigger fires, so an
-            // altitude that trigger assigns is held anew rather than released.
-            ApproachAltitudeHold.Release(ctx.Aircraft, $"sequenced {fix.Name}");
+            // altitude that trigger assigns is held anew rather than released. A lead-in that flies no published segment keeps
+            // the hold.
+            if (!KeepsAltitudeHold)
+            {
+                ApproachAltitudeHold.Release(ctx.Aircraft, $"sequenced {fix.Name}");
+            }
 
             // Fire any AT fix triggers in the command queue for this fix
             FlightPhysics.NotifyFixSequenced(ctx.Aircraft, fix.Name);
@@ -478,6 +490,7 @@ public sealed class ApproachNavigationPhase : Phase
             PostTurnAnchorLon = PostTurnJoin?.Anchor.Lon,
             PostTurnInboundCourseDeg = PostTurnJoin?.InboundCourse.Degrees,
             IsMissedApproach = IsMissedApproach,
+            KeepsAltitudeHold = KeepsAltitudeHold,
             SpacingCeilingKts = _spacingCeilingKts,
         };
 
@@ -492,6 +505,7 @@ public sealed class ApproachNavigationPhase : Phase
             Fixes = [.. dto.Fixes.Select(ApproachFix.FromSnapshot)],
             PostTurnJoin = postTurnJoin,
             IsMissedApproach = dto.IsMissedApproach,
+            KeepsAltitudeHold = dto.KeepsAltitudeHold,
             Status = (PhaseStatus)dto.Status,
             ElapsedSeconds = dto.ElapsedSeconds,
             _currentFixIndex = dto.CurrentFixIndex,

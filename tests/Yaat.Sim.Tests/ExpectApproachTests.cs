@@ -249,7 +249,7 @@ public class ExpectApproachTests
         }
 
         (double Lat, double Lon) hopta = navDb.GetFixPosition("HOPTA")!.Value;
-        var cmd = new DirectToCommand([new ResolvedFix("HOPTA", hopta.Lat, hopta.Lon)], []);
+        var cmd = new DirectToCommand([new ResolvedFix("HOPTA", hopta.Lat, hopta.Lon)], [], 1);
         CommandResult result = FlightCommandHandler.ApplyDirectTo(cmd, aircraft, validateDctFixes: false);
 
         Assert.True(result.Success);

@@ -1390,7 +1390,7 @@ public class NavigationCommandTests : IDisposable
     public void DirectTo_EmptyFixList_SetsEmptyRoute()
     {
         AircraftState aircraft = MakeAircraft(heading: 090);
-        var cmd = new DirectToCommand([], []);
+        var cmd = new DirectToCommand([], [], 0);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
@@ -1410,7 +1410,7 @@ public class NavigationCommandTests : IDisposable
         AircraftState aircraft = MakeAircraft(heading: 090, altitude: 5000, lat: 37.7, lon: -122.2);
         aircraft.IndicatedAirspeed = 250;
 
-        var cmd = new DirectToCommand([fixA, fixB, fixC], []);
+        var cmd = new DirectToCommand([fixA, fixB, fixC], [], 3);
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success);

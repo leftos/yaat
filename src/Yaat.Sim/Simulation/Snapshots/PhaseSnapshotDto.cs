@@ -2355,6 +2355,11 @@ public sealed class ApproachNavigationPhaseDto : PhaseDto
     /// field deserialize cleanly.</summary>
     public bool IsMissedApproach { get; init; }
 
+    /// <summary>The fixes are a direct's lead-in that keeps a held altitude. Optional and written only when true, so
+    /// recordings made before the field deserialize cleanly and read false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool KeepsAltitudeHold { get; init; }
+
     /// <summary>The latched ceiling of a follower's pre-final spacing (kt); null when not latched. Optional so recordings
     /// made before the field deserialize cleanly.</summary>
     public double? SpacingCeilingKts { get; init; }

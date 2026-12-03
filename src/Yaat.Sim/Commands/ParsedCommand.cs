@@ -133,17 +133,25 @@ public record SquawkNormalAllCommand : ParsedCommand;
 
 public record SquawkStandbyAllCommand : ParsedCommand;
 
-public record DirectToCommand(List<ResolvedFix> Fixes, List<string> SkippedFixes) : ParsedCommand;
+/// <summary>A direct to the typed fixes. <see cref="TypedFixCount"/> is how many of <see cref="Fixes"/> the controller typed; the filed
+/// route's remainder the parser appends follows them.</summary>
+public record DirectToCommand(List<ResolvedFix> Fixes, List<string> SkippedFixes, int TypedFixCount) : ParsedCommand;
 
-public record ForceDirectToCommand(List<ResolvedFix> Fixes, List<string> SkippedFixes) : ParsedCommand;
+/// <summary>A forced direct to the typed fixes. <see cref="TypedFixCount"/> is how many of <see cref="Fixes"/> the controller typed; the filed
+/// route's remainder the parser appends follows them.</summary>
+public record ForceDirectToCommand(List<ResolvedFix> Fixes, List<string> SkippedFixes, int TypedFixCount) : ParsedCommand;
 
 public record AppendDirectToCommand(List<ResolvedFix> Fixes, List<string> SkippedFixes) : ParsedCommand;
 
 public record AppendForceDirectToCommand(List<ResolvedFix> Fixes, List<string> SkippedFixes) : ParsedCommand;
 
-public record TurnLeftDirectToCommand(List<ResolvedFix> Fixes, List<string> SkippedFixes) : ParsedCommand;
+/// <summary>A left turn direct to the typed fixes. <see cref="TypedFixCount"/> is how many of <see cref="Fixes"/> the controller typed; the filed
+/// route's remainder the parser appends follows them.</summary>
+public record TurnLeftDirectToCommand(List<ResolvedFix> Fixes, List<string> SkippedFixes, int TypedFixCount) : ParsedCommand;
 
-public record TurnRightDirectToCommand(List<ResolvedFix> Fixes, List<string> SkippedFixes) : ParsedCommand;
+/// <summary>A right turn direct to the typed fixes. <see cref="TypedFixCount"/> is how many of <see cref="Fixes"/> the controller typed; the filed
+/// route's remainder the parser appends follows them.</summary>
+public record TurnRightDirectToCommand(List<ResolvedFix> Fixes, List<string> SkippedFixes, int TypedFixCount) : ParsedCommand;
 
 public record ExpectApproachCommand(string ApproachId, string? AirportCode) : ParsedCommand;
 

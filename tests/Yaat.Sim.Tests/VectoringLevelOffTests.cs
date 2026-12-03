@@ -101,7 +101,7 @@ public class VectoringLevelOffTests
         AircraftState ac = CreateStarAircraft();
         var fixes = new List<ResolvedFix> { new("ZZZZZ", 38.0, -123.0) };
 
-        CommandDispatcher.Dispatch(new DirectToCommand(fixes, []), ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
+        CommandDispatcher.Dispatch(new DirectToCommand(fixes, [], fixes.Count), ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
 
         Assert.Null(ac.Procedure.ActiveStarId);
         Assert.Null(ac.Targets.TargetAltitude);
@@ -114,7 +114,7 @@ public class VectoringLevelOffTests
         AircraftState ac = CreateStarAircraft();
         var fixes = new List<ResolvedFix> { new("ZZZZZ", 38.0, -123.0) };
 
-        var compound = new CompoundCommand([new ParsedBlock(null, [new DirectToCommand(fixes, []), new DescendMaintainCommand(5000)])]);
+        var compound = new CompoundCommand([new ParsedBlock(null, [new DirectToCommand(fixes, [], fixes.Count), new DescendMaintainCommand(5000)])]);
         CommandDispatcher.DispatchCompound(compound, ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
 
         Assert.Equal(5000.0, ac.Targets.TargetAltitude);
@@ -156,7 +156,7 @@ public class VectoringLevelOffTests
         AircraftState ac = CreateStarAircraft();
         var fixes = new List<ResolvedFix> { new("FIXBB", 37.6, -122.6) };
 
-        CommandDispatcher.Dispatch(new DirectToCommand(fixes, []), ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
+        CommandDispatcher.Dispatch(new DirectToCommand(fixes, [], fixes.Count), ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
 
         Assert.Equal("BDEGA3", ac.Procedure.ActiveStarId);
     }
@@ -167,7 +167,7 @@ public class VectoringLevelOffTests
         AircraftState ac = CreateStarAircraft();
         var fixes = new List<ResolvedFix> { new("FIXBB", 37.6, -122.6) };
 
-        CommandDispatcher.Dispatch(new DirectToCommand(fixes, []), ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
+        CommandDispatcher.Dispatch(new DirectToCommand(fixes, [], fixes.Count), ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
 
         Assert.False(ac.Procedure.StarViaMode);
     }
@@ -178,7 +178,7 @@ public class VectoringLevelOffTests
         AircraftState ac = CreateStarAircraft();
         var fixes = new List<ResolvedFix> { new("FIXBB", 37.6, -122.6) };
 
-        CommandDispatcher.Dispatch(new DirectToCommand(fixes, []), ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
+        CommandDispatcher.Dispatch(new DirectToCommand(fixes, [], fixes.Count), ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
 
         // Route should be [FIXBB, FIXCC] — FIXAA removed
         Assert.Equal(2, ac.Targets.NavigationRoute.Count);
@@ -195,7 +195,7 @@ public class VectoringLevelOffTests
         AircraftState ac = CreateStarAircraft();
         var fixes = new List<ResolvedFix> { new("FIXBB", 37.6, -122.6) };
 
-        CommandDispatcher.Dispatch(new DirectToCommand(fixes, []), ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
+        CommandDispatcher.Dispatch(new DirectToCommand(fixes, [], fixes.Count), ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
 
         // Via-mode disabled without altitude/DVIA → level off
         Assert.Null(ac.Targets.TargetAltitude);
@@ -242,7 +242,7 @@ public class VectoringLevelOffTests
         var fixes = new List<ResolvedFix> { new("FIXBB", 37.6, -122.6) };
 
         // DCT FIXBB, DVIA — parallel block
-        var compound = new CompoundCommand([new ParsedBlock(null, [new DirectToCommand(fixes, []), new DescendViaCommand(null)])]);
+        var compound = new CompoundCommand([new ParsedBlock(null, [new DirectToCommand(fixes, [], fixes.Count), new DescendViaCommand(null)])]);
         CommandDispatcher.DispatchCompound(compound, ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
 
         Assert.True(ac.Procedure.StarViaMode);
@@ -256,7 +256,7 @@ public class VectoringLevelOffTests
         AircraftState ac = CreateStarAircraft();
         var fixes = new List<ResolvedFix> { new("FIXBB", 37.6, -122.6) };
 
-        var compound = new CompoundCommand([new ParsedBlock(null, [new DirectToCommand(fixes, []), new DescendMaintainCommand(8000)])]);
+        var compound = new CompoundCommand([new ParsedBlock(null, [new DirectToCommand(fixes, [], fixes.Count), new DescendMaintainCommand(8000)])]);
         CommandDispatcher.DispatchCompound(compound, ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
 
         Assert.Equal(8000.0, ac.Targets.TargetAltitude);
@@ -269,7 +269,7 @@ public class VectoringLevelOffTests
         AircraftState ac = CreateStarAircraft();
         var fixes = new List<ResolvedFix> { new("ZZZZZ", 38.0, -123.0) };
 
-        CommandDispatcher.Dispatch(new DirectToCommand(fixes, []), ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
+        CommandDispatcher.Dispatch(new DirectToCommand(fixes, [], fixes.Count), ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
 
         Assert.Null(ac.Procedure.ActiveStarId);
         Assert.False(ac.Procedure.StarViaMode);
@@ -281,7 +281,11 @@ public class VectoringLevelOffTests
         AircraftState ac = CreateStarAircraft();
         var fixes = new List<ResolvedFix> { new("FIXBB", 37.6, -122.6) };
 
-        CommandDispatcher.Dispatch(new ForceDirectToCommand(fixes, []), ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
+        CommandDispatcher.Dispatch(
+            new ForceDirectToCommand(fixes, [], fixes.Count),
+            ac,
+            TestDispatch.Context(Random.Shared, validateDctFixes: false)
+        );
 
         Assert.Equal("BDEGA3", ac.Procedure.ActiveStarId);
         Assert.False(ac.Procedure.StarViaMode);
@@ -295,7 +299,7 @@ public class VectoringLevelOffTests
         AircraftState ac = CreateSidAircraft();
         var fixes = new List<ResolvedFix> { new("SIDBB", 37.6, -122.6) };
 
-        CommandDispatcher.Dispatch(new DirectToCommand(fixes, []), ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
+        CommandDispatcher.Dispatch(new DirectToCommand(fixes, [], fixes.Count), ac, TestDispatch.Context(Random.Shared, validateDctFixes: false));
 
         Assert.Equal("PORTE3", ac.Procedure.ActiveSidId);
         Assert.False(ac.Procedure.SidViaMode);

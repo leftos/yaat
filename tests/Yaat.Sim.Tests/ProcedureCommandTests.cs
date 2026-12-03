@@ -325,7 +325,7 @@ public class ProcedureCommandTests
         aircraft.Procedure.SidViaMode = true;
 
         var fixes = new List<ResolvedFix> { new("SUNOL", 37.5, -121.8) };
-        CommandResult result = CommandDispatcher.Dispatch(new DirectToCommand(fixes, []), aircraft, TestDispatch.Context(Random.Shared));
+        CommandResult result = CommandDispatcher.Dispatch(new DirectToCommand(fixes, [], fixes.Count), aircraft, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success);
         Assert.Null(aircraft.Procedure.ActiveSidId);

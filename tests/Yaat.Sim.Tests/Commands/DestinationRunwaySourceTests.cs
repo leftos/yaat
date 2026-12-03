@@ -89,7 +89,7 @@ public class DestinationRunwaySourceTests
         AircraftState aircraft = MakeArrival("FAT");
         Assert.True(Dispatch(new ExpectApproachCommand("VIS29R", null), aircraft).Success);
 
-        var direct = new DirectToCommand([new ResolvedFix("SUNOL", 37.5, -121.8)], []);
+        var direct = new DirectToCommand([new ResolvedFix("SUNOL", 37.5, -121.8)], [], 1);
         CommandResult result = Dispatch(direct, aircraft);
 
         Assert.True(result.Success);

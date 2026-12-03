@@ -454,6 +454,8 @@ public static class SnapshotSchemaMigrator
         //   block not passed, and an older snapshot's blocks ahead of it restore as passed.
         //   CommandBlockDto.IsNavigationFollowUp added, written only when true; an older snapshot reads false, so its JRADO, JRADI,
         //   JAWY and DEPART follow-ons restore as conditionals.
+        //   ApproachNavigationPhaseDto.KeepsAltitudeHold added, marking a direct's lead-in that keeps a held altitude;
+        //   written only when true, and an older snapshot reads false.
         if (snapshot.SchemaVersion < 53)
         {
             foreach (AircraftSnapshotDto ac in snapshot.Aircraft)

@@ -559,7 +559,7 @@ public class PilotResponderTests
         {
             "FH" => new FlyHeadingCommand(new MagneticHeading(270)),
             "DM" => new DescendMaintainCommand(5000),
-            "DCT" => new DirectToCommand([new ResolvedFix("SUNOL", 37.6, -121.9)], []),
+            "DCT" => new DirectToCommand([new ResolvedFix("SUNOL", 37.6, -121.9)], [], 1),
             _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, "No representative command for this rule."),
         };
         const string spokenCallsign = "november one two three alpha bravo";
@@ -1338,7 +1338,7 @@ public class PilotResponderTests
         using IDisposable _ = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb);
 
         AircraftState ac = MakeAircraft("N436MS");
-        CompoundCommand compound = Compound(new DirectToCommand([new ResolvedFix("MOD", 37.625, -120.957)], []));
+        CompoundCommand compound = Compound(new DirectToCommand([new ResolvedFix("MOD", 37.625, -120.957)], [], 1));
 
         string? result = PilotResponder.BuildReadback(compound, ac, ActiveRunways.Empty)?.Tts;
 
@@ -1358,7 +1358,7 @@ public class PilotResponderTests
         // Runway 30 Numbers"; VPMID has a published pronunciation "Midspan San Mateo Bridge".
         // Exercises both lookups within a single multi-fix DCT readback.
         AircraftState ac = MakeAircraft("N172SP");
-        CompoundCommand compound = Compound(new DirectToCommand([new ResolvedFix("OAK30NUM", 0, 0), new ResolvedFix("VPMID", 0, 0)], []));
+        CompoundCommand compound = Compound(new DirectToCommand([new ResolvedFix("OAK30NUM", 0, 0), new ResolvedFix("VPMID", 0, 0)], [], 2));
 
         string? result = PilotResponder.BuildReadback(compound, ac, ActiveRunways.Empty)?.Tts;
 
@@ -1380,7 +1380,7 @@ public class PilotResponderTests
 
         // VPCOL is registered in ARTCCs/ZOA/FixPronunciations/visual.json with pronunciation "Oakland Colliseum".
         AircraftState ac = MakeAircraft("N172SP");
-        CompoundCommand compound = Compound(new DirectToCommand([new ResolvedFix("VPCOL", 0, 0)], []));
+        CompoundCommand compound = Compound(new DirectToCommand([new ResolvedFix("VPCOL", 0, 0)], [], 1));
 
         string? result = PilotResponder.BuildReadback(compound, ac, ActiveRunways.Empty)?.Tts;
 
@@ -1401,7 +1401,7 @@ public class PilotResponderTests
         // explicit pronunciation entry, SpellFix should fall through to the custom-fix name
         // rather than the literal alias spelled letter-by-letter.
         AircraftState ac = MakeAircraft("N172SP");
-        CompoundCommand compound = Compound(new DirectToCommand([new ResolvedFix("OAK30NUM", 0, 0)], []));
+        CompoundCommand compound = Compound(new DirectToCommand([new ResolvedFix("OAK30NUM", 0, 0)], [], 1));
 
         string? result = PilotResponder.BuildReadback(compound, ac, ActiveRunways.Empty)?.Tts;
 

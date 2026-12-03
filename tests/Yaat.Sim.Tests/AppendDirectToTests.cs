@@ -127,7 +127,7 @@ public class AppendDirectToTests
 
         NavigationDatabase navDb = TestNavDbFactory.WithFixes(("SUNOL", 37.5, -121.8));
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-        var cmd = new DirectToCommand([new ResolvedFix("SUNOL", 37.5, -121.8)], []);
+        var cmd = new DirectToCommand([new ResolvedFix("SUNOL", 37.5, -121.8)], [], 1);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 

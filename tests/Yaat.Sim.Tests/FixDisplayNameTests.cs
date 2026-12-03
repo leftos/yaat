@@ -103,7 +103,7 @@ public class FixDisplayNameTests
     public void DirectToResponse_NamedFix_ShowsFriendlyName()
     {
         AircraftState aircraft = MakeAircraft();
-        var cmd = new DirectToCommand([new ResolvedFix("VPCBT", 37.7197, -122.1064)], []);
+        var cmd = new DirectToCommand([new ResolvedFix("VPCBT", 37.7197, -122.1064)], [], 1);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
@@ -116,7 +116,7 @@ public class FixDisplayNameTests
     [Fact]
     public void DirectToReadback_NamedFix_ShowsFriendlyNameNaturalCase()
     {
-        var cmd = new DirectToCommand([new ResolvedFix("VPCBT", 37.7197, -122.1064)], []);
+        var cmd = new DirectToCommand([new ResolvedFix("VPCBT", 37.7197, -122.1064)], [], 1);
 
         string? terminal = PhraseologyVerbalizer.VerbalizeTerminal(cmd);
 

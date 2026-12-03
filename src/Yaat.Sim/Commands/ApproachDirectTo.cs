@@ -21,8 +21,12 @@ namespace Yaat.Sim.Commands;
 /// the final, a fix ahead on the final course keeps the approach as it is flown (7110.65 4-8-1.a.6). On a vector to
 /// intercept the final approach course with the approach cleared, a fix of the procedure outside the final approach fix
 /// is flown to and the chain rebuilt from it in place of the intercept; with no transition flown, the procedure's
-/// hold-in-lieu or procedure turn is flown when the fix is its fix. Every other direct falls through to the dispatcher's
-/// phase clear, as before.
+/// hold-in-lieu or procedure turn is flown when the fix is its fix. A direct to several fixes is judged on the fixes the
+/// controller typed: it keeps the approach when a direct to its last fix alone would and the typed fixes of the procedure
+/// come in procedure order, none of them flown; the fixes before the last are flown first as a lead-in, with no hold at any
+/// of them, then the approach from the last. A held altitude stands through a lead-in fix from which no published segment
+/// is flown (AIM 5-4-6.h.1), and through every lead-in to a procedure turn flown first. Every other direct falls through to
+/// the dispatcher's phase clear, as before.
 /// </summary>
 internal static class ApproachDirectTo
 {
@@ -38,9 +42,21 @@ internal static class ApproachDirectTo
     /// <summary>
     /// Where a kept direct points the chain: the phase list index of the approach navigation phase and the fix index in it,
     /// or a negative <see cref="FixIndex"/> when the chain already flies to the fix (a hold or a procedure turn at that fix,
-    /// the final); with a <see cref="Rebuild"/>, the chain is rebuilt from the procedure instead.
+    /// the final); with a <see cref="Rebuild"/>, the chain is rebuilt from the procedure instead. The fix is the last one
+    /// typed; the <see cref="LeadIns"/> typed before it are flown first.
     /// </summary>
-    private sealed record KeepPlan(int PhaseIndex, int FixIndex, string FixName, TurnDirection? Turn, string Message, ChainRebuild? Rebuild);
+    private sealed record KeepPlan(
+        int PhaseIndex,
+        int FixIndex,
+        string FixName,
+        TurnDirection? Turn,
+        string Message,
+        ChainRebuild? Rebuild,
+        List<LeadInFix> LeadIns
+    );
+
+    /// <summary>A typed fix a direct flies before its last one, and whether a held altitude stands through it.</summary>
+    private sealed record LeadInFix(ResolvedFix Fix, bool KeepsHold);
 
     /// <summary>
     /// A chain rebuilt from the procedure for a fix not on it: the clearance it flies on, the transition flown from the fix
@@ -55,8 +71,11 @@ internal static class ApproachDirectTo
         bool FromIntercept
     );
 
-    /// <summary>The one fix a direct-to command names, its turn direction and its readback's lead words.</summary>
-    private sealed record DirectFix(ResolvedFix Fix, TurnDirection? Turn);
+    /// <summary>The fixes a direct-to command's controller typed, in order, and its turn direction.</summary>
+    private sealed record DirectFixes(List<ResolvedFix> Typed, TurnDirection? Turn)
+    {
+        public ResolvedFix Last => Typed[^1];
+    }
 
     /// <summary>
     /// Whether the phase chain must not be cleared for a block: it holds a direct the cleared approach keeps, and every other
@@ -99,6 +118,10 @@ internal static class ApproachDirectTo
         {
             RebuildChain(aircraft, phases, plan, rebuild);
         }
+        else if (plan.LeadIns.Count > 0)
+        {
+            RePointAfterLeadIns(aircraft, phases, plan);
+        }
         else if (plan.FixIndex >= 0)
         {
             RePoint(aircraft, phases, plan);
@@ -117,9 +140,10 @@ internal static class ApproachDirectTo
         if (plan.Rebuild is { } rebuild)
         {
             Log.LogDebug(
-                "[ApproachDirectTo] {Callsign}: direct {Fix} keeps the approach from {Phase}, rebuilding from transition {Transition}",
+                "[ApproachDirectTo] {Callsign}: direct {Fix} (+{LeadIns} lead-in) keeps the approach from {Phase}, rebuilt from {Transition}",
                 aircraft.Callsign,
                 plan.FixName,
+                plan.LeadIns.Count,
                 aircraft.Phases?.CurrentPhase?.Name,
                 rebuild.Transition?.Name ?? "(common)"
             );
@@ -127,9 +151,10 @@ internal static class ApproachDirectTo
         }
 
         Log.LogDebug(
-            "[ApproachDirectTo] {Callsign}: direct {Fix} keeps the approach, phase {Phase} fix {FixIndex}",
+            "[ApproachDirectTo] {Callsign}: direct {Fix} (+{LeadIns} lead-in) keeps the approach, phase {Phase} fix {FixIndex}",
             aircraft.Callsign,
             plan.FixName,
+            plan.LeadIns.Count,
             plan.PhaseIndex,
             plan.FixIndex
         );
@@ -137,61 +162,157 @@ internal static class ApproachDirectTo
 
     private static KeepPlan? FindKeep(ParsedCommand command, AircraftState aircraft)
     {
-        if ((ReadDirect(command, aircraft) is not { } direct) || (aircraft.Phases is not { ActiveApproach: { } approach } phases))
+        if ((ReadDirect(command) is not { } direct) || (aircraft.Phases is not { ActiveApproach: { } approach } phases))
         {
             return null;
         }
 
-        if ((phases.HeldPhase is not null) || (phases.CurrentPhase is not { } current))
+        if (
+            (phases.HeldPhase is not null)
+            || (phases.CurrentPhase is not { } current)
+            || (LeadInsOf(aircraft, phases, direct.Typed, approach) is not { } leadIns)
+        )
         {
             return null;
         }
 
-        string name = direct.Fix.Name;
+        return WithLeadIns(PlanTo(aircraft, phases, current, approach, direct), leadIns);
+    }
+
+    /// <summary>The plan for a direct to the last typed fix, as a direct to that fix alone is kept; null when it cancels.</summary>
+    private static KeepPlan? PlanTo(AircraftState aircraft, PhaseList phases, Phase current, ApproachClearance approach, DirectFixes direct)
+    {
+        string name = direct.Last.Name;
         (int PhaseIndex, int FixIndex)? at = (current is FinalApproachPhase) ? AheadOnFinal(aircraft, approach, name) : FindOnChain(phases, name);
-        string message = FlightCommandHandler.DirectToReadback(PhraseologyVerbalizer.FixDisplayTextUpper(name), direct.Turn, routeRejoined: false);
+        string fixNames = string.Join(" ", direct.Typed.Select(f => PhraseologyVerbalizer.FixDisplayTextUpper(f.Name)));
+        string message = FlightCommandHandler.DirectToReadback(fixNames, direct.Turn, routeRejoined: false);
         if (at is { } found)
         {
-            return new KeepPlan(found.PhaseIndex, found.FixIndex, name, direct.Turn, message, null);
+            return new KeepPlan(found.PhaseIndex, found.FixIndex, name, direct.Turn, message, null, []);
         }
 
         return (FindRebuild(phases, current, approach, name) is { } rebuild)
-            ? new KeepPlan(phases.CurrentIndex, 0, name, direct.Turn, message, rebuild)
+            ? new KeepPlan(phases.CurrentIndex, 0, name, direct.Turn, message, rebuild, [])
             : null;
     }
 
     /// <summary>
-    /// The direct's one fix. The parser appends the filed route's remainder after the controller's fix, so a command is a
-    /// one-fix direct when its fixes are that fix and exactly the remainder the filed route adds to it.
+    /// The plan with the direct's lead-in fixes. A lead-in cannot come before a hold or a procedure turn being flown at the
+    /// last fix, nor before a fix ahead on the final: such a direct cancels the approach.
     /// </summary>
-    private static DirectFix? ReadDirect(ParsedCommand command, AircraftState aircraft) =>
+    private static KeepPlan? WithLeadIns(KeepPlan? plan, List<LeadInFix> leadIns)
+    {
+        if ((plan is null) || (leadIns.Count == 0))
+        {
+            return plan;
+        }
+
+        return ((plan.Rebuild is null) && (plan.FixIndex < 0)) ? null : plan with { LeadIns = leadIns };
+    }
+
+    /// <summary>The fixes the controller typed, as the parser counted them before the filed route's remainder.</summary>
+    private static DirectFixes? ReadDirect(ParsedCommand command) =>
         command switch
         {
-            DirectToCommand d => OneFix(d.Fixes, aircraft, null),
-            ForceDirectToCommand f => OneFix(f.Fixes, aircraft, null),
-            TurnLeftDirectToCommand l => OneFix(l.Fixes, aircraft, TurnDirection.Left),
-            TurnRightDirectToCommand r => OneFix(r.Fixes, aircraft, TurnDirection.Right),
+            DirectToCommand d => Typed(d.Fixes, d.TypedFixCount, null),
+            ForceDirectToCommand f => Typed(f.Fixes, f.TypedFixCount, null),
+            TurnLeftDirectToCommand l => Typed(l.Fixes, l.TypedFixCount, TurnDirection.Left),
+            TurnRightDirectToCommand r => Typed(r.Fixes, r.TypedFixCount, TurnDirection.Right),
             _ => null,
         };
 
-    private static DirectFix? OneFix(List<ResolvedFix> fixes, AircraftState aircraft, TurnDirection? turn) =>
-        ((fixes.Count > 0) && IsOneFixWithFiledRemainder(fixes, aircraft.FlightPlan.Route)) ? new DirectFix(fixes[0], turn) : null;
+    private static DirectFixes? Typed(List<ResolvedFix> fixes, int count, TurnDirection? turn) =>
+        ((count > 0) && (count <= fixes.Count)) ? new DirectFixes(fixes.GetRange(0, count), turn) : null;
 
-    private static bool IsOneFixWithFiledRemainder(List<ResolvedFix> fixes, string? route)
+    /// <summary>
+    /// The typed fixes before the last, each marked to keep a held altitude or not (<see cref="KeepsHoldFrom"/>); empty for a
+    /// direct to one fix. Null when the direct cancels the approach (<see cref="LeadInRefusal"/>).
+    /// </summary>
+    private static List<LeadInFix>? LeadInsOf(AircraftState aircraft, PhaseList phases, List<ResolvedFix> typed, ApproachClearance approach)
     {
-        if (fixes.Count == 1)
+        if (typed.Count == 1)
         {
-            return true;
+            return [];
         }
 
-        if (string.IsNullOrWhiteSpace(route))
+        List<List<ApproachFix>>? routes = RoutesOf(approach);
+        string? refusal = (routes is null) ? "the procedure was not found" : LeadInRefusal(phases, typed, routes);
+        if (refusal is not null)
         {
-            return false;
+            if (Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug(
+                    "[ApproachDirectTo] {Callsign}: direct {Fixes} cancels the approach: {Reason}",
+                    aircraft.Callsign,
+                    string.Join(" ", typed.Select(f => f.Name)),
+                    refusal
+                );
+            }
+
+            return null;
         }
 
-        List<ResolvedFix> expected = [fixes[0]];
-        RouteChainer.AppendRouteRemainder(expected, route);
-        return expected.Select(f => f.Name).SequenceEqual(fixes.Select(f => f.Name), StringComparer.OrdinalIgnoreCase);
+        return [.. typed.Take(typed.Count - 1).Select((f, i) => new LeadInFix(f, KeepsHoldFrom(routes!, f.Name, typed[i + 1].Name)))];
+    }
+
+    /// <summary>
+    /// The procedure's routes: the common legs, and each transition with the common legs it flies on to. Null when the
+    /// procedure is not found; a clearance restored from a snapshot carries none, so it is looked up again.
+    /// </summary>
+    private static List<List<ApproachFix>>? RoutesOf(ApproachClearance approach)
+    {
+        CifpApproachProcedure? procedure = approach.Procedure ?? NavigationDatabase.Instance.GetApproach(approach.AirportCode, approach.ApproachId);
+        return (procedure is null) ? null : [FixesOf(procedure, null), .. procedure.Transitions.Values.Select(t => FixesOf(procedure, t))];
+    }
+
+    /// <summary>
+    /// Why a direct to several fixes cancels the approach, or null when it does not on its typed fixes: its last fix is not a
+    /// fix of the procedure, the typed fixes of the procedure are not in procedure order (on one route, each after the one
+    /// before), or a lead-in fix of the procedure was flown, as a direct to a flown fix alone cancels.
+    /// </summary>
+    private static string? LeadInRefusal(PhaseList phases, List<ResolvedFix> typed, List<List<ApproachFix>> routes)
+    {
+        var onProcedure = new HashSet<string>(routes.SelectMany(r => r.Select(f => f.Name)), StringComparer.OrdinalIgnoreCase);
+        if (!onProcedure.Contains(typed[^1].Name))
+        {
+            return "its last fix is not on the procedure";
+        }
+
+        List<string> procedureFixes = [.. typed.Select(f => f.Name).Where(onProcedure.Contains)];
+        if (!routes.Any(r => InOrder(r, procedureFixes)))
+        {
+            return "the fixes of the procedure are out of order";
+        }
+
+        return procedureFixes.Take(procedureFixes.Count - 1).Any(n => WasFlownOnChain(phases, n)) ? "a lead-in fix of the procedure was flown" : null;
+    }
+
+    /// <summary>
+    /// Whether a lead-in fix keeps a held altitude: unless it is a fix of the procedure and the next typed fix follows it on
+    /// one of its routes, the leg from it is no published segment (AIM 5-4-6.h.1).
+    /// </summary>
+    private static bool KeepsHoldFrom(List<List<ApproachFix>> routes, string fixName, string nextName) =>
+        !routes.Any(r => IsNextOnRoute(r, fixName, nextName));
+
+    private static bool IsNextOnRoute(List<ApproachFix> route, string fixName, string nextName)
+    {
+        int at = IndexOfFix(route, fixName, 0);
+        return (at >= 0) && (at + 1 < route.Count) && route[at + 1].Name.Equals(nextName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool InOrder(List<ApproachFix> route, List<string> fixNames)
+    {
+        int at = -1;
+        foreach (string name in fixNames)
+        {
+            at = IndexOfFix(route, name, at + 1);
+            if (at < 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -278,6 +399,54 @@ internal static class ApproachDirectTo
         var bearing = new TrueHeading(GeoMath.BearingTo(aircraft.Position, fix));
         bool ahead = bearing.AbsAngleTo(approach.FinalApproachCourse) <= AheadOnFinalMaxDeg;
         return ahead ? (phases.CurrentIndex, -1) : null;
+    }
+
+    /// <summary>
+    /// Flies the plan's lead-in fixes, then the chain from its fix: the lead-in and the rest of the navigation phase from the
+    /// fix go in after that phase, which is left behind with the phases before it, and the lead-in becomes the running phase.
+    /// The direct leaves the published route, so with no altitude assigned the present one is held
+    /// (<see cref="ApproachAltitudeHold.HoldPresentAltitude"/>); a lead-in fix that flies no published segment does not
+    /// release it.
+    /// </summary>
+    private static void RePointAfterLeadIns(AircraftState aircraft, PhaseList phases, KeepPlan plan)
+    {
+        PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
+        var target = (ApproachNavigationPhase)phases.Phases[plan.PhaseIndex];
+        var rest = new ApproachNavigationPhase { Fixes = [.. target.Fixes.Skip(plan.FixIndex)], KeepsAltitudeHold = target.KeepsAltitudeHold };
+        phases.Phases.InsertRange(plan.PhaseIndex + 1, [.. LeadInPhases(plan.LeadIns, false), rest]);
+        aircraft.Targets.AssignedMagneticHeading = null;
+        aircraft.Targets.PreferredTurnDirection = plan.Turn;
+        if (phases.CurrentPhase is HoldingPatternPhase hold)
+        {
+            hold.RecordFixPassed(aircraft.Targets);
+        }
+
+        phases.SkipAheadTo(plan.PhaseIndex + 1, ctx);
+        ApproachAltitudeHold.HoldPresentAltitude(aircraft);
+    }
+
+    /// <summary>
+    /// The lead-in's navigation phases, one per run of fixes that keep a held altitude or not
+    /// (<see cref="ApproachNavigationPhase.KeepsAltitudeHold"/>); every one keeps it when <paramref name="allKeep"/>, a lead-in
+    /// to a procedure turn flown first, whose fix releases it. The fixes carry no published altitude or speed.
+    /// </summary>
+    private static List<Phase> LeadInPhases(List<LeadInFix> leadIns, bool allKeep)
+    {
+        var phases = new List<Phase>();
+        int i = 0;
+        while (i < leadIns.Count)
+        {
+            bool keeps = allKeep || leadIns[i].KeepsHold;
+            var fixes = new List<ApproachFix>();
+            for (; (i < leadIns.Count) && ((allKeep || leadIns[i].KeepsHold) == keeps); i++)
+            {
+                fixes.Add(new ApproachFix(leadIns[i].Fix.Name, leadIns[i].Fix.Lat, leadIns[i].Fix.Lon));
+            }
+
+            phases.Add(new ApproachNavigationPhase { Fixes = fixes, KeepsAltitudeHold = keeps });
+        }
+
+        return phases;
     }
 
     /// <summary>
@@ -472,6 +641,8 @@ internal static class ApproachDirectTo
         var chain = new PhaseList();
         ChainRebuild carried = rebuild with { Fixes = ApproachCommandHandler.CarryChainCrossings(rebuild.Fixes, ChainFixes(phases)) };
         AddRebuiltChain(chain, carried, approach, phases.AssignedRunway?.AirportId ?? approach.AirportCode);
+        bool turnFirst = chain.Phases is [ProcedureTurnPhase, ..];
+        chain.Phases.InsertRange(0, LeadInPhases(plan.LeadIns, turnFirst));
         int end = ChainEnd(phases);
         phases.Phases.InsertRange(end, chain.Phases);
         approach.TransitionName = rebuild.Transition?.Name;
@@ -483,7 +654,7 @@ internal static class ApproachDirectTo
         }
 
         phases.SkipAheadTo(end, ctx);
-        if (chain.Phases is [ProcedureTurnPhase, ..])
+        if (turnFirst)
         {
             ApproachAltitudeHold.HoldUntilTurnFix(aircraft);
         }

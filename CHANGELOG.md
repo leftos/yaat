@@ -15,6 +15,7 @@
 
 - A DCT on a cleared approach to a fix on another transition, or to one a JAPP trimmed off, keeps the approach clearance.
 - A DCT from a vectored approach intercept to a fix of the cleared procedure keeps the clearance, flying its hold-in-lieu or procedure turn there.
+- A multi-fix DCT on a cleared approach keeps the clearance when its last fix is on the procedure, flying the earlier fixes first.
 - A procedure turn flown first holds the assigned or present altitude to its fix, then flies the turn's minimum until established inbound.
 - The Airport Editor's property panel shows every runway property, so a missing one can be added, and an empty box clears an optional one.
 - Preferred routes and filed cruise altitudes pick TEC class letters by the aircraft's cruise speed, so a slow turboprop like a C208 files the Q altitude.

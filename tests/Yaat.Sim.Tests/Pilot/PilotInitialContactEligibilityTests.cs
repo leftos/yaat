@@ -188,7 +188,7 @@ public sealed class PilotInitialContactEligibilityTests
         PilotInitialContactEligibility.RegisterControllerContact(
             aircraft,
             TowerStudentScenario(),
-            Compound(new DirectToCommand([new ResolvedFix("VPCBT", 37.7197, -122.1064)], []))
+            Compound(new DirectToCommand([new ResolvedFix("VPCBT", 37.7197, -122.1064)], [], 1))
         );
 
         Assert.True(aircraft.HasControllerAcknowledgedInitialContact);
@@ -246,7 +246,7 @@ public sealed class PilotInitialContactEligibilityTests
         PilotInitialContactEligibility.RegisterControllerContact(
             aircraft,
             TowerStudentScenario(),
-            Compound(new DirectToCommand([new ResolvedFix("VPCBT", 37.7197, -122.1064)], []))
+            Compound(new DirectToCommand([new ResolvedFix("VPCBT", 37.7197, -122.1064)], [], 1))
         );
 
         Assert.True(aircraft.HasControllerAcknowledgedInitialContact);

@@ -188,7 +188,7 @@ public class ProgrammedFixesTests
         AircraftState aircraft = MakeAircraft(route: "SUNOL MODESTO OXNARD");
         NavigationDatabase navDb = TestNavDbFactory.WithFixes(("SUNOL", 37.5, -121.8));
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-        var cmd = new DirectToCommand([new ResolvedFix("SUNOL", 37.5, -121.8)], []);
+        var cmd = new DirectToCommand([new ResolvedFix("SUNOL", 37.5, -121.8)], [], 1);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
@@ -201,7 +201,7 @@ public class ProgrammedFixesTests
         AircraftState aircraft = MakeAircraft(route: "SUNOL MODESTO OXNARD");
         NavigationDatabase navDb = TestNavDbFactory.WithFixes(("RANDOM", 37.0, -121.0));
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-        var cmd = new DirectToCommand([new ResolvedFix("RANDOM", 37.0, -121.0)], []);
+        var cmd = new DirectToCommand([new ResolvedFix("RANDOM", 37.0, -121.0)], [], 1);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
@@ -217,7 +217,7 @@ public class ProgrammedFixesTests
         // MakeApproachDb() has the approach for OAK I28R with GROVE as IAF; pass it as both approach lookup and fix navDb
         NavigationDatabase navDb = MakeApproachDb();
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-        var cmd = new DirectToCommand([new ResolvedFix("GROVE", 37.78, -122.35)], []);
+        var cmd = new DirectToCommand([new ResolvedFix("GROVE", 37.78, -122.35)], [], 1);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
@@ -230,7 +230,7 @@ public class ProgrammedFixesTests
         AircraftState aircraft = MakeAircraft(route: "SUNOL MODESTO OXNARD");
         NavigationDatabase navDb = TestNavDbFactory.WithFixes(("RANDOM", 37.0, -121.0));
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-        var cmd = new ForceDirectToCommand([new ResolvedFix("RANDOM", 37.0, -121.0)], []);
+        var cmd = new ForceDirectToCommand([new ResolvedFix("RANDOM", 37.0, -121.0)], [], 1);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
@@ -258,7 +258,7 @@ public class ProgrammedFixesTests
         AircraftState aircraft = MakeAircraft(route: "");
         NavigationDatabase navDb = TestNavDbFactory.WithFixes(("RANDOM", 37.0, -121.0));
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-        var cmd = new DirectToCommand([new ResolvedFix("RANDOM", 37.0, -121.0)], []);
+        var cmd = new DirectToCommand([new ResolvedFix("RANDOM", 37.0, -121.0)], [], 1);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
@@ -271,7 +271,7 @@ public class ProgrammedFixesTests
         AircraftState aircraft = MakeAircraft(route: "SUNOL MODESTO OXNARD");
         NavigationDatabase navDb = TestNavDbFactory.WithFixes(("RANDOM", 37.0, -121.0));
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-        var cmd = new DirectToCommand([new ResolvedFix("RANDOM", 37.0, -121.0)], []);
+        var cmd = new DirectToCommand([new ResolvedFix("RANDOM", 37.0, -121.0)], [], 1);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared, validateDctFixes: false));
 
@@ -284,7 +284,7 @@ public class ProgrammedFixesTests
         AircraftState aircraft = MakeAircraft(route: "SUNOL MODESTO");
         NavigationDatabase navDb = TestNavDbFactory.WithFixes(("SUNOL", 37.5, -121.8), ("RANDOM", 37.0, -121.0));
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-        var cmd = new DirectToCommand([new ResolvedFix("SUNOL", 37.5, -121.8), new ResolvedFix("RANDOM", 37.0, -121.0)], []);
+        var cmd = new DirectToCommand([new ResolvedFix("SUNOL", 37.5, -121.8), new ResolvedFix("RANDOM", 37.0, -121.0)], [], 2);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
