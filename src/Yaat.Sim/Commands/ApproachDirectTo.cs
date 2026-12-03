@@ -289,16 +289,23 @@ internal static class ApproachDirectTo
 
     /// <summary>
     /// Whether a lead-in fix keeps a held altitude: unless it is a fix of the procedure and the next typed fix follows it on
-    /// one of its routes, the leg from it is no published segment (AIM 5-4-6.h.1).
+    /// one of its routes with every fix between on the published path (<see cref="ApproachOnPath.OnPublishedPath"/>), the leg
+    /// from it is no published segment (AIM 5-4-6.h.1).
     /// </summary>
     private static bool KeepsHoldFrom(List<List<ApproachFix>> routes, string fixName, string nextName) =>
-        !routes.Any(r => IsNextOnRoute(r, fixName, nextName));
+        !routes.Any(r => FollowsOnPath(r, fixName, nextName));
 
-    private static bool IsNextOnRoute(List<ApproachFix> route, string fixName, string nextName)
+    private static bool FollowsOnPath(List<ApproachFix> route, string fixName, string nextName)
     {
         int at = IndexOfFix(route, fixName, 0);
-        return (at >= 0) && (at + 1 < route.Count) && route[at + 1].Name.Equals(nextName, StringComparison.OrdinalIgnoreCase);
+        int next = (at >= 0) ? IndexOfFix(route, nextName, at + 1) : -1;
+        return (next > at) && ApproachOnPath.OnPublishedPath(PositionOf(route[at]), Between(route, at, next), PositionOf(route[next]));
     }
+
+    private static List<LatLon> Between(List<ApproachFix> route, int from, int to) =>
+        [.. route.Skip(from + 1).Take(to - from - 1).Select(PositionOf)];
+
+    private static LatLon PositionOf(ApproachFix fix) => new(fix.Latitude, fix.Longitude);
 
     private static bool InOrder(List<ApproachFix> route, List<string> fixNames)
     {
@@ -404,16 +411,17 @@ internal static class ApproachDirectTo
     /// <summary>
     /// Flies the plan's lead-in fixes, then the chain from its fix: the lead-in and the rest of the navigation phase from the
     /// fix go in after that phase, which is left behind with the phases before it, and the lead-in becomes the running phase.
-    /// The direct leaves the published route, so with no altitude assigned the present one is held
-    /// (<see cref="ApproachAltitudeHold.HoldPresentAltitude"/>); a lead-in fix that flies no published segment does not
-    /// release it.
+    /// Unless the first lead-in is the running chain phase's current fix, the direct leaves the published route, so with no
+    /// altitude assigned the present one is held (<see cref="ApproachAltitudeHold.HoldPresentAltitude"/>); a lead-in fix that
+    /// flies no published segment does not release it. From the current fix nothing is skipped before the first lead-in.
     /// </summary>
     private static void RePointAfterLeadIns(AircraftState aircraft, PhaseList phases, KeepPlan plan)
     {
         PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
+        bool fromCurrentFix = IsCurrentFix(phases, plan.LeadIns[0].Fix.Name);
         var target = (ApproachNavigationPhase)phases.Phases[plan.PhaseIndex];
         var rest = new ApproachNavigationPhase { Fixes = [.. target.Fixes.Skip(plan.FixIndex)], KeepsAltitudeHold = target.KeepsAltitudeHold };
-        phases.Phases.InsertRange(plan.PhaseIndex + 1, [.. LeadInPhases(plan.LeadIns, false), rest]);
+        phases.Phases.InsertRange(plan.PhaseIndex + 1, [.. LeadInPhases(plan.LeadIns, false, FixesAhead(phases)), rest]);
         aircraft.Targets.AssignedMagneticHeading = null;
         aircraft.Targets.PreferredTurnDirection = plan.Turn;
         if (phases.CurrentPhase is HoldingPatternPhase hold)
@@ -422,15 +430,24 @@ internal static class ApproachDirectTo
         }
 
         phases.SkipAheadTo(plan.PhaseIndex + 1, ctx);
-        ApproachAltitudeHold.HoldPresentAltitude(aircraft);
+        if (!fromCurrentFix)
+        {
+            ApproachAltitudeHold.HoldPresentAltitude(aircraft);
+        }
     }
+
+    private static bool IsCurrentFix(PhaseList phases, string fixName) =>
+        (phases.CurrentPhase is ApproachNavigationPhase nav)
+        && (nav.CurrentFixIndex < nav.Fixes.Count)
+        && nav.Fixes[nav.CurrentFixIndex].Name.Equals(fixName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The lead-in's navigation phases, one per run of fixes that keep a held altitude or not
     /// (<see cref="ApproachNavigationPhase.KeepsAltitudeHold"/>); every one keeps it when <paramref name="allKeep"/>, a lead-in
-    /// to a procedure turn flown first, whose fix releases it. The fixes carry no published altitude or speed.
+    /// to a procedure turn flown first, whose fix releases it. A fix that is on the chain ahead (<paramref name="ahead"/>)
+    /// carries the chain's altitude and speed restriction there, published or the controller's; any other carries none.
     /// </summary>
-    private static List<Phase> LeadInPhases(List<LeadInFix> leadIns, bool allKeep)
+    private static List<Phase> LeadInPhases(List<LeadInFix> leadIns, bool allKeep, List<ApproachFix> ahead)
     {
         var phases = new List<Phase>();
         int i = 0;
@@ -440,7 +457,9 @@ internal static class ApproachDirectTo
             var fixes = new List<ApproachFix>();
             for (; (i < leadIns.Count) && ((allKeep || leadIns[i].KeepsHold) == keeps); i++)
             {
-                fixes.Add(new ApproachFix(leadIns[i].Fix.Name, leadIns[i].Fix.Lat, leadIns[i].Fix.Lon));
+                ResolvedFix fix = leadIns[i].Fix;
+                ApproachFix? onChain = ahead.Find(f => f.Name.Equals(fix.Name, StringComparison.OrdinalIgnoreCase));
+                fixes.Add(new ApproachFix(fix.Name, fix.Lat, fix.Lon, onChain?.Altitude, onChain?.SpeedKts));
             }
 
             phases.Add(new ApproachNavigationPhase { Fixes = fixes, KeepsAltitudeHold = keeps });
@@ -452,13 +471,14 @@ internal static class ApproachDirectTo
     /// <summary>
     /// Points the chain at the plan's fix. A navigation phase after the running one becomes the running phase
     /// (<see cref="PhaseList.SkipAheadTo"/>; a hold being flown first records its fix as passed, as any block that ends it
-    /// does). A direct that skips a fix not yet flown holds the present altitude until its fix when no altitude is assigned
-    /// (<see cref="ApproachAltitudeHold.HoldPresentAltitude"/>).
+    /// does). A direct that skips a fix not yet flown off the published path (<see cref="ApproachOnPath.OnPublishedPath"/>)
+    /// holds the present altitude until its fix when no altitude is assigned
+    /// (<see cref="ApproachAltitudeHold.HoldPresentAltitude"/>); one on it descends by the published altitudes.
     /// </summary>
     private static void RePoint(AircraftState aircraft, PhaseList phases, KeepPlan plan)
     {
         PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
-        int skipped = SkippedFixCount(phases, plan);
+        bool holdsAltitude = SkipsOffPath(aircraft, phases, plan);
         aircraft.Targets.AssignedMagneticHeading = null;
         aircraft.Targets.PreferredTurnDirection = plan.Turn;
 
@@ -473,7 +493,7 @@ internal static class ApproachDirectTo
         }
 
         ((ApproachNavigationPhase)phases.CurrentPhase!).RejoinAt(plan.FixIndex, ctx);
-        if (skipped > 0)
+        if (holdsAltitude)
         {
             ApproachAltitudeHold.HoldPresentAltitude(aircraft);
         }
@@ -642,7 +662,7 @@ internal static class ApproachDirectTo
         ChainRebuild carried = rebuild with { Fixes = ApproachCommandHandler.CarryChainCrossings(rebuild.Fixes, ChainFixes(phases)) };
         AddRebuiltChain(chain, carried, approach, phases.AssignedRunway?.AirportId ?? approach.AirportCode);
         bool turnFirst = chain.Phases is [ProcedureTurnPhase, ..];
-        chain.Phases.InsertRange(0, LeadInPhases(plan.LeadIns, turnFirst));
+        chain.Phases.InsertRange(0, LeadInPhases(plan.LeadIns, turnFirst, FixesAhead(phases)));
         int end = ChainEnd(phases);
         phases.Phases.InsertRange(end, chain.Phases);
         approach.TransitionName = rebuild.Transition?.Name;
@@ -679,6 +699,10 @@ internal static class ApproachDirectTo
 
         return fixes;
     }
+
+    /// <summary>The fixes of the chain still ahead, from the running phase's current fix on.</summary>
+    private static List<ApproachFix> FixesAhead(PhaseList phases) =>
+        [.. ChainFixes(phases).Skip((phases.CurrentPhase is ApproachNavigationPhase nav) ? nav.CurrentFixIndex : 0)];
 
     /// <summary>
     /// The index of the first phase past the chain still ahead (the final approach, as a rule). A running intercept is part of
@@ -783,21 +807,34 @@ internal static class ApproachDirectTo
     private static CifpTransition? LeadTransitionOf(ChainRebuild rebuild, CifpLeg piLeg) =>
         ((rebuild.Fixes.Count > 0) && !StartsAtFix(rebuild, piLeg.FixIdentifier)) ? rebuild.Transition : null;
 
-    /// <summary>The fixes not yet flown that the plan's direct passes over: those before its fix on the chain.</summary>
-    private static int SkippedFixCount(PhaseList phases, KeepPlan plan)
+    /// <summary>
+    /// Whether the direct from the aircraft to the plan's fix skips a fix not yet flown off the published path
+    /// (<see cref="ApproachOnPath.OnPublishedPath"/>).
+    /// </summary>
+    private static bool SkipsOffPath(AircraftState aircraft, PhaseList phases, KeepPlan plan)
     {
-        int skipped = plan.FixIndex;
-        for (int i = phases.CurrentIndex; i < plan.PhaseIndex; i++)
+        List<ApproachFix> skipped = SkippedFixes(phases, plan);
+        if (skipped.Count == 0)
+        {
+            return false;
+        }
+
+        var target = (ApproachNavigationPhase)phases.Phases[plan.PhaseIndex];
+        return !ApproachOnPath.OnPublishedPath(aircraft.Position, [.. skipped.Select(PositionOf)], PositionOf(target.Fixes[plan.FixIndex]));
+    }
+
+    /// <summary>The chain's fixes not yet flown before the plan's fix, in order: the fixes the direct skips.</summary>
+    private static List<ApproachFix> SkippedFixes(PhaseList phases, KeepPlan plan)
+    {
+        var skipped = new List<ApproachFix>();
+        for (int i = phases.CurrentIndex; i <= plan.PhaseIndex; i++)
         {
             if (phases.Phases[i] is ApproachNavigationPhase nav)
             {
-                skipped += nav.Fixes.Count;
+                int start = (i == phases.CurrentIndex) ? nav.CurrentFixIndex : 0;
+                int end = (i == plan.PhaseIndex) ? plan.FixIndex : nav.Fixes.Count;
+                skipped.AddRange(nav.Fixes.Skip(start).Take(end - start));
             }
-        }
-
-        if (phases.CurrentPhase is ApproachNavigationPhase running)
-        {
-            skipped -= running.CurrentFixIndex;
         }
 
         return skipped;

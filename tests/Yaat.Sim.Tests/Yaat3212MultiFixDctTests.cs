@@ -15,9 +15,10 @@ namespace Yaat.Sim.Tests;
 /// typed fix is a fix of the cleared procedure that a direct to that fix alone would keep and the typed fixes of the procedure
 /// come in procedure order: the aircraft flies the typed fixes before it as a lead-in, then the procedure from the last one,
 /// with the hold-in-lieu only when that last fix is its fix. A lead-in fix off the procedure does not release a held
-/// altitude (AIM 5-4-6.h.1); one of the procedure releases it only when the next typed fix follows it on the procedure route. A plain DCT goes only to programmed fixes, so a lead-in off the
-/// procedure and the route is sent with DCTF. Fixes out of order, a last fix off the procedure and a constrained
-/// DCTF cancel the clearance with the warning.
+/// altitude (AIM 5-4-6.h.1); one of the procedure releases it only when the next typed fix follows it on the procedure route
+/// with every fix between on the published path (each leg within 5 degrees of the direct track, each fix within 1 nm). A
+/// plain DCT goes only to programmed fixes, so a lead-in off the procedure and the route is sent with DCTF. Fixes out of
+/// order, a last fix off the procedure and a constrained DCTF cancel the clearance with the warning.
 /// </summary>
 public class Yaat3212MultiFixDctTests
 {
@@ -127,11 +128,12 @@ public class Yaat3212MultiFixDctTests
     }
 
     /// <summary>
-    /// KSJC L30L from a vector: ZULUP then HIVAK skips JENES, so no published segment is flown from ZULUP and the present
-    /// altitude is held through it to HIVAK.
+    /// KSJC L30L from a vector: the direct to ZULUP holds the present altitude, since ZULUP is not the current fix; ZULUP then
+    /// HIVAK skips JENES, a step-down on the same course, so the leg from ZULUP stays on the published path and ZULUP
+    /// releases the hold (AIM 5-4-6.h.1).
     /// </summary>
     [Fact]
-    public void Dct_TwoProcedureFixesInOrder_SkippingSome_HoldsTheAltitudeThroughTheFirst()
+    public void Dct_TwoProcedureFixesOnOneCourse_SkippingAStepDown_ReleasesTheHoldAtTheFirst()
     {
         (SimulationEngine engine, AircraftState aircraft) = Vectored("KSJC", "L30L");
         aircraft.Targets.AssignedAltitude = null;
@@ -142,11 +144,13 @@ public class Yaat3212MultiFixDctTests
 
         AssertKept(aircraft, cleared);
         AssertAhead(aircraft, "ZULUP", "HIVAK");
-        AssertLeadIn(aircraft, keepsHold: true, "ZULUP");
+        AssertLeadIn(aircraft, keepsHold: false, "ZULUP");
         Assert.Empty(aircraft.Phases.Phases.Skip(aircraft.Phases.CurrentIndex).OfType<HoldingPatternPhase>());
-        TickUntil(engine, aircraft, () => IsFlyingTo(aircraft, "HIVAK"), 1500);
-        Assert.True(ApproachAltitudeHold.IsHeld(aircraft), "the held altitude was released at ZULUP, though the direct skips JENES");
+        Assert.True(ApproachAltitudeHold.IsHeld(aircraft), "the direct from the vector did not hold the present altitude");
         Assert.Equal(held, aircraft.Targets.AssignedAltitude);
+        TickUntil(engine, aircraft, () => IsFlyingTo(aircraft, "HIVAK"), 1500);
+        Assert.False(ApproachAltitudeHold.IsHeld(aircraft), "the held altitude was not released at ZULUP, though JENES is on the course");
+        Assert.Null(aircraft.Targets.AssignedAltitude);
     }
 
     /// <summary>
@@ -330,18 +334,21 @@ public class Yaat3212MultiFixDctTests
         AssertHeldThroughTheLeadIn(engine, aircraft, 4000);
     }
 
-    /// <summary>SNS is a fix of the procedure: from it the aircraft flies a published segment, so it releases the hold.</summary>
+    /// <summary>
+    /// SNS is the current fix of the chain: a direct from it skips nothing before it, so no altitude is held, there or after.
+    /// </summary>
     [Fact]
-    public void Dct_ThroughAProcedureFix_ReleasesTheHeldAltitudeThere()
+    public void Dct_FromTheCurrentProcedureFix_HoldsNothing()
     {
         (SimulationEngine engine, AircraftState aircraft) = ClearedBeforeSns();
         aircraft.Targets.AssignedAltitude = null;
 
         Send(engine, aircraft, "DCT SNS ZEBED");
 
-        Assert.True(ApproachAltitudeHold.IsHeld(aircraft), "the direct did not hold the present altitude");
+        Assert.False(ApproachAltitudeHold.IsHeld(aircraft), "the direct from the current fix held the present altitude");
+        Assert.Null(aircraft.Targets.AssignedAltitude);
         TickUntil(engine, aircraft, () => IsFlyingTo(aircraft, "ZEBED"), 1200);
-        Assert.False(ApproachAltitudeHold.IsHeld(aircraft), "the held altitude was not released at SNS");
+        Assert.False(ApproachAltitudeHold.IsHeld(aircraft), "an altitude was held on the way to ZEBED");
     }
 
     /// <summary>A direct to ZEBED alone, with SNS ZEBED MINCK filed, is one typed fix: flown to ZEBED with no lead-in.</summary>
@@ -482,11 +489,11 @@ public class Yaat3212MultiFixDctTests
         return names;
     }
 
-    private static void AssertAhead(AircraftState aircraft, params string[] expected) =>
+    internal static void AssertAhead(AircraftState aircraft, params string[] expected) =>
         Assert.Equal(expected, Ahead(aircraft).Take(expected.Length));
 
     /// <summary>The running phase is the lead-in: exactly <paramref name="fixes"/>, keeping a held altitude or not.</summary>
-    private static void AssertLeadIn(AircraftState aircraft, bool keepsHold, params string[] fixes)
+    internal static void AssertLeadIn(AircraftState aircraft, bool keepsHold, params string[] fixes)
     {
         ApproachNavigationPhase nav = Assert.IsType<ApproachNavigationPhase>(aircraft.Phases?.CurrentPhase);
         Assert.Equal(fixes, nav.Fixes.Select(f => f.Name));
@@ -494,7 +501,7 @@ public class Yaat3212MultiFixDctTests
         Assert.Equal(fixes[0], aircraft.Targets.NavigationRoute[0].Name);
     }
 
-    private static bool IsFlyingTo(AircraftState aircraft, string fixName) =>
+    internal static bool IsFlyingTo(AircraftState aircraft, string fixName) =>
         (aircraft.Phases?.CurrentPhase is ApproachNavigationPhase nav)
         && (nav.CurrentFixIndex < nav.Fixes.Count)
         && (nav.Fixes[nav.CurrentFixIndex].Name == fixName);

@@ -224,6 +224,10 @@ _Avoid_: inactive restriction, cancelled restriction (a maintain does not delete
 The block a `JRADO`, `JRADI`, `JAWY` or `DEPART` dispatch inserts directly behind itself (`CommandQueue.InsertFollowUp`, flagged `CommandBlock.IsNavigationFollowUp`) to fire at the intercept or the fix, so the next `;` block waits behind it. A later lateral instruction discards it with its chain; a block the controller typed in the same shape is an ordinary conditional.
 _Avoid_: conditional (a typed `AT OAK120 JRADO OAK120` is one; a follow-on is part of its immediate instruction)
 
+**On the published path**:
+A kept DCT's skip of fixes on a cleared approach's published path: every skipped leg is within 5 degrees of the direct track and every skipped fix within 1 NM of it (a YAAT convention, `ApproachOnPath.OnPublishedPath`). A direct on the path keeps descending by the published altitudes; one off it holds the present altitude to the DCT fix (AIM 5-4-7.f).
+_Avoid_: on course, on the final course (that is the final approach course, not the published path)
+
 **Restriction source**:
 Who wrote a route altitude restriction (`CifpAltitudeRestriction.Source`, a `CifpAltitudeRestrictionSource`): Procedure (a SID's or STAR's published restriction, the default), Approach (a published approach-segment altitude inserted with an approach clearance), Atc (a controller's crossing, from a CFIX or constrained DCTF), or System (a point a phase inserts as the pilot's own plan: pattern entry, teardrop re-entry). It decides whether the altitude is in force.
 _Avoid_: crossing stamp (that one is the transmission id `CrossingTransmissionId`, which names the transmission, not the writer)

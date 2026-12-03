@@ -53,7 +53,7 @@ public sealed class ApproachNavigationPhase : Phase
     /// True for a lead-in a direct to several fixes flies before it rejoins the approach where no published segment is flown
     /// from its fixes: a fix off the cleared procedure, a fix of it from which the direct skips ahead, or any lead-in to a
     /// procedure turn flown first. Its fixes do not release a held altitude, which stands until the aircraft is established
-    /// on a published segment (AIM 5-4-6.h.1).
+    /// on a published segment (AIM 5-4-6.h.1); with none held, the present altitude is held from the fix sequenced.
     /// </summary>
     public bool KeepsAltitudeHold { get; init; }
 
@@ -203,13 +203,8 @@ public sealed class ApproachNavigationPhase : Phase
 
             _currentFixIndex++;
 
-            // The next published segment: a held controller's altitude is released before any AT-fix trigger fires, so an
-            // altitude that trigger assigns is held anew rather than released. A lead-in that flies no published segment keeps
-            // the hold.
-            if (!KeepsAltitudeHold)
-            {
-                ApproachAltitudeHold.Release(ctx.Aircraft, $"sequenced {fix.Name}");
-            }
+            // Before any AT-fix trigger fires, so an altitude that trigger assigns is held anew rather than released.
+            SequenceAltitudeHold(ctx, fix.Name);
 
             // Fire any AT fix triggers in the command queue for this fix
             FlightPhysics.NotifyFixSequenced(ctx.Aircraft, fix.Name);
@@ -277,6 +272,22 @@ public sealed class ApproachNavigationPhase : Phase
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(fixIndex, Fixes.Count);
         _currentFixIndex = fixIndex;
         NavigateToCurrentFix(ctx);
+    }
+
+    /// <summary>
+    /// A fix sequenced: the next published segment releases a held controller's altitude. A lead-in that flies no published
+    /// segment from the fix keeps the hold, or holds the present altitude from it when none is held (AIM 5-4-7.f).
+    /// </summary>
+    private void SequenceAltitudeHold(PhaseContext ctx, string fixName)
+    {
+        if (!KeepsAltitudeHold)
+        {
+            ApproachAltitudeHold.Release(ctx.Aircraft, $"sequenced {fixName}");
+        }
+        else if (!ApproachAltitudeHold.IsHeld(ctx.Aircraft))
+        {
+            ApproachAltitudeHold.HoldPresentAltitude(ctx.Aircraft);
+        }
     }
 
     private void NavigateToCurrentFix(PhaseContext ctx)

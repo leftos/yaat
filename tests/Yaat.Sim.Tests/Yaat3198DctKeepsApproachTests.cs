@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Xunit;
+using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
@@ -63,7 +64,7 @@ public class Yaat3198DctKeepsApproachTests
         CifpApproachProcedure procedure = KmryI10r();
         string holdFix = HoldFix(procedure);
         string pastHold = FirstFixPastHold(procedure);
-        (SimulationEngine engine, AircraftState aircraft) = ClearedBeforeSns("JAPP I10R");
+        (SimulationEngine engine, AircraftState aircraft) = ClearedBeforeSns("JAPP I10R", 0);
         AssertOneCircuitAhead(aircraft, holdFix);
         ApproachClearance cleared = aircraft.Phases!.ActiveApproach!;
 
@@ -89,7 +90,8 @@ public class Yaat3198DctKeepsApproachTests
     public void Dct_SkippingAFixWithNoAssignedAltitude_HoldsThePresentAltitudeUntilTheFix()
     {
         string holdFix = HoldFix(KmryI10r());
-        (SimulationEngine engine, AircraftState aircraft) = ClearedBeforeSns();
+        (SimulationEngine engine, AircraftState aircraft) = ClearedBeforeSns("CAPP", AbeamOffThePathNm);
+        AssertSnsOffThePath(aircraft, holdFix);
         aircraft.Targets.AssignedAltitude = null;
         double held = Math.Floor(aircraft.Altitude / 100) * 100;
 
@@ -178,7 +180,8 @@ public class Yaat3198DctKeepsApproachTests
     public void Dct_SkippingAFix_SnapshotRoundTripKeepsTheHeldAltitude()
     {
         string holdFix = HoldFix(KmryI10r());
-        (SimulationEngine engine, AircraftState aircraft) = ClearedBeforeSns();
+        (SimulationEngine engine, AircraftState aircraft) = ClearedBeforeSns("CAPP", AbeamOffThePathNm);
+        AssertSnsOffThePath(aircraft, holdFix);
         aircraft.Targets.AssignedAltitude = null;
         double held = Math.Floor(aircraft.Altitude / 100) * 100;
         Send(engine, aircraft, $"DCT {holdFix}");
@@ -457,10 +460,19 @@ public class Yaat3198DctKeepsApproachTests
             .Select(l => l.FixIdentifier);
 
     /// <summary>The C172 of <see cref="N739tw"/>, five miles short of SNS on its route SNS ZEBED MINCK, cleared CAPP.</summary>
-    private static (SimulationEngine Engine, AircraftState Aircraft) ClearedBeforeSns() => ClearedBeforeSns("CAPP");
+    private static (SimulationEngine Engine, AircraftState Aircraft) ClearedBeforeSns() => ClearedBeforeSns("CAPP", 0);
 
-    /// <summary>As <see cref="ClearedBeforeSns()"/>, cleared with <paramref name="clearance"/>.</summary>
-    private static (SimulationEngine Engine, AircraftState Aircraft) ClearedBeforeSns(string clearance)
+    /// <summary>
+    /// How far abeam of <see cref="ClearedBeforeSns()"/>'s position a direct past SNS starts off the published path: SNS then
+    /// lies more than the on-path limit off the direct track (<see cref="ApproachOnPath.OnPublishedPath"/>).
+    /// </summary>
+    private const double AbeamOffThePathNm = 3.0;
+
+    /// <summary>
+    /// As <see cref="ClearedBeforeSns()"/>, cleared with <paramref name="clearance"/>, and <paramref name="abeamNm"/> abeam of
+    /// that position to the right of the course into SNS, on the same heading.
+    /// </summary>
+    private static (SimulationEngine Engine, AircraftState Aircraft) ClearedBeforeSns(string clearance, double abeamNm)
     {
         AircraftState aircraft = N739tw(fromSouthEastOfZebed: true);
         NavigationDatabase navDb = NavigationDatabase.Instance;
@@ -469,6 +481,7 @@ public class Yaat3198DctKeepsApproachTests
         var sns = new LatLon(snsPos.Lat, snsPos.Lon);
         aircraft.Position = GeoMath.ProjectPoint(sns, new TrueHeading(GeoMath.BearingTo(zebed, sns)), 5.0);
         aircraft.TrueHeading = new TrueHeading(GeoMath.BearingTo(aircraft.Position, sns));
+        aircraft.Position = GeoMath.ProjectPoint(aircraft.Position, new TrueHeading(aircraft.TrueHeading.Degrees + 90), abeamNm);
         aircraft.Targets.NavigationRoute.Insert(0, new NavigationTarget { Name = "SNS", Position = sns });
         SimulationEngine engine = NewEngine("MRY");
         engine.World.AddAircraft(aircraft);
@@ -476,6 +489,16 @@ public class Yaat3198DctKeepsApproachTests
         Assert.NotNull(aircraft.Phases?.ActiveApproach);
         AssertFlyingTo(aircraft, "SNS");
         return (engine, aircraft);
+    }
+
+    /// <summary>The premise of a staging off the path: SNS lies more than a mile off the direct track to the fix.</summary>
+    private static void AssertSnsOffThePath(AircraftState aircraft, string fix)
+    {
+        LatLon sns = FixPosition("SNS");
+        LatLon to = FixPosition(fix);
+        double crossNm = ApproachOnPath.CrossTrackNm(aircraft.Position, to, sns);
+        Assert.True(crossNm > 1.0, $"fixture: SNS is only {crossNm:F2} nm off the direct track to {fix}");
+        Assert.False(ApproachOnPath.OnPublishedPath(aircraft.Position, [sns], to), $"fixture: the direct to {fix} stays on the published path");
     }
 
     /// <summary>
