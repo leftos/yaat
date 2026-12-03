@@ -4,6 +4,7 @@ using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim.Commands;
 
@@ -111,6 +112,7 @@ public static class CommandDescriber
             PushbackCommand => CanonicalCommandType.Pushback,
             PushbackMultiCommand { Forced: true } => CanonicalCommandType.ForcedPushbackMulti,
             PushbackMultiCommand => CanonicalCommandType.PushbackMulti,
+            PushbackPastCommand => CanonicalCommandType.PushbackPast,
             TaxiCommand => CanonicalCommandType.Taxi,
             TaxiAutoCommand => CanonicalCommandType.TaxiAuto,
             ReRouteTaxiCommand => CanonicalCommandType.ReRouteTaxi,
@@ -872,6 +874,7 @@ public static class CommandDescriber
             ClearedTakeoffPresentCommand ctopp => FormatCtoppCanonical(ctopp),
             PushbackCommand push => FormatPushCanonical(push),
             PushbackMultiCommand push => FormatPushMultiCanonical(push),
+            PushbackPastCommand push => $"PUSHP {push.Taxiway} {push.PastToken} {FormatPushOrientation(push.Facing, push.IsTail)}",
             TaxiCommand taxi => FormatTaxiCanonical(taxi, "TAXI"),
             HoldPositionCommand => "HOLD",
             ResumeCommand resume => FormatResumeCanonical(resume),
@@ -1388,6 +1391,7 @@ public static class CommandDescriber
             ClearedTakeoffPresentCommand ctopp => DescribeCtoppNatural(ctopp),
             PushbackCommand push => ForcedNatural(FormatPushNatural(push), push.Forced),
             PushbackMultiCommand push => ForcedNatural(FormatPushMultiNatural(push), push.Forced),
+            PushbackPastCommand push => PushReadbackPhrases.FromCommand(push).Terminal,
             TaxiCommand taxi => FormatTaxiNatural(taxi),
             HoldPositionCommand => "Hold position",
             ResumeCommand resume => FormatResumeNatural(resume),
@@ -1781,6 +1785,7 @@ public static class CommandDescriber
         return command
             is PushbackCommand
                 or PushbackMultiCommand
+                or PushbackPastCommand
                 or TaxiCommand
                 or TaxiAutoCommand
                 or ReRouteTaxiCommand

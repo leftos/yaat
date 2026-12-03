@@ -411,6 +411,7 @@ public static class RecordedCommandClassifier
                 or PositionTurnAltitudeClearanceCommand
                 or PushbackCommand
                 or PushbackMultiCommand
+                or PushbackPastCommand
                 or RandomSquawkCommand
                 or ReduceToFinalApproachSpeedCommand
                 or ReportCommand

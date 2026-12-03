@@ -358,6 +358,140 @@ internal static class GroundCommandParser
     }
 
     /// <summary>
+    /// Parses PUSHP &lt;taxiway&gt; &lt;past&gt; &lt;orientation&gt;, strictly positional: push onto the taxiway, past a
+    /// taxiway or a <c>$spot</c>, <c>@gate</c> or <c>#node</c> (read as <see cref="ParseTarget"/> reads them, without a
+    /// marked point or a leg kind), ending on a facing: a bare cardinal (FACE), <c>FACE C</c>, <c>TAIL C</c>,
+    /// <c>&lt;C</c> or <c>&gt;C</c>. Examples: PUSHP A G N, PUSHP A $24 FACE S, PUSHP Y @B14 TAIL S, PUSHP Y #1926 &gt;N.
+    /// </summary>
+    /// <param name="arg">The arguments after the verb.</param>
+    /// <returns>The command, or why the arguments do not parse.</returns>
+    internal static PR ParsePushbackPast(string? arg)
+    {
+        string[] tokens = arg?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
+        string? slotError = tokens.Take(2).Select((token, slot) => PushPastSlotError(token, past: slot == 1)).FirstOrDefault(e => e is not null);
+        if (slotError is not null)
+        {
+            return PR.Fail(slotError);
+        }
+
+        if (tokens.Length < 3)
+        {
+            return PR.Fail(PushPastMissing(tokens.Length));
+        }
+
+        (MagneticHeading facing, bool isTail, string? orientationError) = ParsePushPastOrientation(tokens);
+        if (orientationError is not null)
+        {
+            return PR.Fail(orientationError);
+        }
+
+        string taxiway = tokens[0].ToUpperInvariant();
+        return IsTargetSigil(tokens[1])
+            ? PR.Ok(new PushbackPastCommand(taxiway, null, NamedTarget(tokens[1], null), facing, isTail))
+            : PR.Ok(new PushbackPastCommand(taxiway, tokens[1].ToUpperInvariant(), null, facing, isTail));
+    }
+
+    private const string PushPastExample = "PUSHP A G FACE N";
+
+    private static string PushPastMissing(int given) =>
+        given switch
+        {
+            0 => $"PUSHP needs a taxiway, a point to push past and a facing — {PushPastExample}",
+            1 => $"PUSHP needs a point to push past after the taxiway — a taxiway, $spot, @gate or #node: {PushPastExample}",
+            _ => $"PUSHP needs a facing after the point to push past — a cardinal, FACE C, TAIL C, <C or >C: {PushPastExample}",
+        };
+
+    /// <summary>
+    /// Why a token cannot fill a <c>PUSHP</c> taxiway slot — the push taxiway (<paramref name="past"/> false) or the point
+    /// pushed past — or null when it can. A facing there means the point was left out.
+    /// </summary>
+    private static string? PushPastSlotError(string token, bool past)
+    {
+        if (IsTargetSigil(token))
+        {
+            return past ? PushPastPointError(token) : PushPastNotATaxiway(token);
+        }
+
+        if (IsOrientationShaped(token))
+        {
+            return $"PUSHP needs a point to push past before the facing — {PushPastExample}";
+        }
+
+        if (token.Contains('/'))
+        {
+            return PushPastNoLegKind(token);
+        }
+
+        return token.All(char.IsAsciiDigit) ? $"'{token}' is not a taxiway — a spot is ${token}" : null;
+    }
+
+    private static bool IsOrientationShaped(string token) =>
+        (token[0] is '<' or '>')
+        || token.Equals("FACE", StringComparison.OrdinalIgnoreCase)
+        || token.Equals("TAIL", StringComparison.OrdinalIgnoreCase);
+
+    private static string PushPastNotATaxiway(string token) =>
+        $"'{token.ToUpperInvariant()}' is not a taxiway — PUSHP names the taxiway first, then the $spot, @gate or #node to push past: "
+        + "PUSHP A $24 FACE S";
+
+    private static string PushPastNoLegKind(string token) =>
+        $"'{token.ToUpperInvariant()}': PUSHP takes no /PUSH or /PULL — the tug pushes onto the taxiway";
+
+    /// <summary>Why a sigil token is no <c>$spot</c>, <c>@gate</c> or <c>#node</c> a <c>PUSHP</c> can push past, or null.</summary>
+    private static string? PushPastPointError(string token)
+    {
+        string upper = token.ToUpperInvariant();
+        if (token[0] == '~')
+        {
+            return $"'{upper}': PUSHP pushes past a taxiway, $spot, @gate or #node, not a ~point";
+        }
+
+        if (token.Contains('/'))
+        {
+            return PushPastNoLegKind(token);
+        }
+
+        if ((token.Length > 1) && (token[0] == '#') && !NodeRefToken.IsNodeReference(token))
+        {
+            return $"'{upper}' is not a node id — PUSHP Y #1926 FACE N";
+        }
+
+        return NamedTarget(token, null) is null
+            ? $"'{upper}' names no spot, gate or node — PUSHP A $24 FACE S, PUSHP Y @B14 TAIL S, PUSHP Y #1926 FACE N"
+            : null;
+    }
+
+    /// <summary>
+    /// The facing in a <c>PUSHP</c>'s third slot onward: any <see cref="TryOrientation"/> form, or a bare cardinal read as
+    /// FACE; nothing may follow it. The facing is meaningful only when the error is null.
+    /// </summary>
+    private static (MagneticHeading Facing, bool IsTail, string? Error) ParsePushPastOrientation(string[] tokens)
+    {
+        (MagneticHeading? heading, bool isTail, int consumed, string? error) = TryOrientation(tokens, 2);
+        if (error is not null)
+        {
+            return (default, false, error);
+        }
+
+        if ((heading is null) && (ParseCardinal(tokens[2]) is { } bare))
+        {
+            (heading, consumed) = (new MagneticHeading(bare), 1);
+        }
+
+        if (heading is not { } facing)
+        {
+            return (default, false, UnknownPushPastFacing(tokens[2]));
+        }
+
+        return (2 + consumed == tokens.Length) ? (facing, isTail, null) : (default, false, "unexpected tokens after PUSHP orientation");
+    }
+
+    private static string UnknownPushPastFacing(string token) =>
+        int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out _)
+            ? "PUSHP takes no numeric heading — use a cardinal, FACE/TAIL or </> with a cardinal (N, NE, E, SE, S, SW, W, NW)"
+            : $"'{token.ToUpperInvariant()}' is not a facing — a cardinal, FACE C, TAIL C, <C or >C with C one of N, NE, E, SE, S, SW, W, NW";
+
+    /// <summary>
     /// Parses PUSHM &lt;target&gt; [&lt;target&gt; …] [orientation] — a tug move through one or more ramp points;
     /// a single target is accepted by the handler only while the aircraft is already under tow. A target is a spot
     /// (<c>$6A</c>), a parking stand or helipad (<c>@D15</c>) or a graph node

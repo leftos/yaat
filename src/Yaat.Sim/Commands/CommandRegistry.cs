@@ -848,6 +848,26 @@ public static class CommandRegistry
             PushDefinition(ForcedPushback, "Forced Pushback", "PUSHF", "Forced: "),
             PushMultiDefinition(ForcedPushbackMulti, "Forced Tug Move", "PUSHMF", "Forced: "),
             Cmd(
+                PushbackPast,
+                "Push Past",
+                "Ground",
+                CommandDimension.Ground,
+                false,
+                ["PUSHP"],
+                [
+                    O(
+                        null,
+                        [
+                            R("taxiway", "taxiway"),
+                            R("past", "taxiway, $spot, @gate or #node"),
+                            R("orientation", "C, FACE C or TAIL C, C∈N/NE/E/SE/S/SW/W/NW"),
+                        ],
+                        "Push onto taxiway past X with facing"
+                    ),
+                ],
+                [Mod("@", "parking", false), Mod("$", "spot", false), Mod("#", "node", false)]
+            ),
+            Cmd(
                 Taxi,
                 "Taxi",
                 "Ground",

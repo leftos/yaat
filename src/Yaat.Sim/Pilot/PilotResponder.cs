@@ -807,6 +807,7 @@ public static partial class PilotResponder
             ClearedToConductRefuelingCommand car => BuildClearedToConductRefuelingClause(car),
             PushbackCommand push => PushReadbackPhrases.FromCommand(push).ToSpeech(),
             PushbackMultiCommand move => PushReadbackPhrases.FromCommand(move).ToSpeech(),
+            PushbackPastCommand pushPast => PushReadbackPhrases.FromCommand(pushPast).ToSpeech(),
             FollowGroundCommand follow when GroundCommandHandler.RunwayHoldWithArmedFollow(aircraft) is { } armedHold => BuildArmedFollowClause(
                 follow,
                 armedHold.RunwayEndFacing(aircraft, activeRunways)

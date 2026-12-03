@@ -735,6 +735,7 @@ public static class CommandParser
             || (CommandRegistry.IsAliasFor(AssignRunway, token))
             || (CommandRegistry.IsAliasFor(Pushback, token))
             || (CommandRegistry.IsAliasFor(ForcedPushback, token))
+            || (CommandRegistry.IsAliasFor(PushbackPast, token))
             || (CommandRegistry.IsAliasFor(FollowGround, token));
     }
 
@@ -953,6 +954,7 @@ public static class CommandParser
             PushbackMulti => GroundCommandParser.ParsePushbackMulti(arg, forced: false),
             ForcedPushback => GroundCommandParser.ParsePushback(arg, forced: true),
             ForcedPushbackMulti => GroundCommandParser.ParsePushbackMulti(arg, forced: true),
+            PushbackPast => GroundCommandParser.ParsePushbackPast(arg),
             Taxi => GroundCommandParser.ParseTaxi(arg),
             AssignRunway => GroundCommandParser.ParseRwyTaxi(arg),
             HoldPosition when arg is null => PR.Ok(new HoldPositionCommand()),

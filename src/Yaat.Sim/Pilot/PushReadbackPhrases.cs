@@ -219,6 +219,23 @@ internal static class PushReadbackPhrases
     /// </summary>
     internal static PushWords FromCommand(PushbackMultiCommand move) => Multi(move, [.. move.Legs.Select((leg, i) => TargetWords(move.Legs, i))]);
 
+    /// <summary>
+    /// A <c>PUSHP</c> read back from its parsed form: <c>push onto A, past G, face north</c>, <c>push onto Y, past gate B14,
+    /// tail south</c>. A node is no name a pilot says, so its past clause is on the terminal only: the spoken text is
+    /// "push onto yankee, face north".
+    /// </summary>
+    internal static PushWords FromCommand(PushbackPastCommand push) =>
+        PushWords.Plain("push onto ") + PushWords.Taxiway(push.Taxiway) + PastWords(push) + Orientation(push.Facing, push.IsTail);
+
+    private static PushWords PastWords(PushbackPastCommand push) =>
+        push switch
+        {
+            { PastTaxiway: { } taxiway } => PushWords.Plain(", past ") + PushWords.Taxiway(taxiway),
+            { PastPoint.NodeId: { } nodeId } => new PushWords($", past node {nodeId.ToString(CultureInfo.InvariantCulture)}", string.Empty),
+            { PastPoint: { } point } => PushWords.Plain(", past ") + TargetWords([point], 0),
+            _ => throw new InvalidOperationException("A PUSHP names a taxiway or a point to push past"),
+        };
+
     private static PushWords TargetWords(IReadOnlyList<PushDestination> legs, int index) =>
         legs[index] switch
         {

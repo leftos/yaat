@@ -738,6 +738,23 @@ public sealed record PushFreePose(double Latitude, double Longitude, MagneticHea
 }
 
 /// <summary>
+/// PUSHP: a push onto a taxiway, past a crossing taxiway or a named point on it, ending on a cardinal facing. Exactly one
+/// of <see cref="PastTaxiway"/> and <see cref="PastPoint"/> is set.
+/// </summary>
+/// <param name="Taxiway">The taxiway to push onto, upper-cased.</param>
+/// <param name="PastTaxiway">The taxiway to push past, upper-cased, or null when the point is a spot, gate or node.</param>
+/// <param name="PastPoint">The spot, gate or node to push past, never a marked point and never with a leg kind; or null.</param>
+/// <param name="Facing">The facing to end on, magnetic: the reciprocal of the cardinal typed when <see cref="IsTail"/>.</param>
+/// <param name="IsTail">The controller named the facing by the tail (<c>TAIL S</c>, <c>&lt;S</c>).</param>
+public record PushbackPastCommand(string Taxiway, string? PastTaxiway, PushDestination? PastPoint, MagneticHeading Facing, bool IsTail)
+    : ParsedCommand
+{
+    /// <summary>The point pushed past as the grammar writes it: <c>G</c>, <c>$24</c>, <c>@B14</c>, <c>#1926</c>.</summary>
+    public string PastToken =>
+        PastTaxiway ?? PastPoint?.Token ?? throw new InvalidOperationException("A PUSHP names a taxiway or a point to push past");
+}
+
+/// <summary>
 /// PUSHM: a tug move through two or more ramp points, with an optional final rest facing.
 /// <para><see cref="Legs"/> keeps each target with the kind of place it names — a spot, a stand, a node or a marked
 /// point — so spot <c>$7</c> is never resolved as gate <c>@7</c>, and with the tug motion its leg is forced to.</para>

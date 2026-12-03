@@ -142,6 +142,41 @@ public class PushbackCanonicalRoundTripTests(ITestOutputHelper output)
         Assert.Contains("PUSH @4A does not take a facing — the aircraft parks on the stand's own heading", result.Reason, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Every accepted <c>PUSHP</c> form re-parses from its canonical text, which always spells FACE or TAIL: a bare
+    /// cardinal and <c>&gt;C</c> come back as FACE, <c>&lt;C</c> as TAIL.
+    /// </summary>
+    [Theory]
+    [InlineData("PUSHP A G FACE N", "PUSHP A G FACE N")]
+    [InlineData("PUSHP A $24 FACE S", "PUSHP A $24 FACE S")]
+    [InlineData("PUSHP Y @B14 TAIL S", "PUSHP Y @B14 TAIL S")]
+    [InlineData("PUSHP Y #1926 FACE N", "PUSHP Y #1926 FACE N")]
+    [InlineData("PUSHP A G N", "PUSHP A G FACE N")]
+    [InlineData("pushp a g sw", "PUSHP A G FACE SW")]
+    [InlineData("PUSHP A G >S", "PUSHP A G FACE S")]
+    [InlineData("PUSHP A G <N", "PUSHP A G TAIL N")]
+    public void EveryPushpForm_CanonicalReParsesToTheSameCommand(string input, string expectedCanonical)
+    {
+        PushbackPastCommand first = Assert.IsType<PushbackPastCommand>(CommandParser.Parse(input).Value);
+        string canonical = CommandDescriber.DescribeCommand(first);
+        output.WriteLine($"{input} → {canonical}   ({CommandDescriber.DescribeNatural(first)})");
+
+        Assert.Equal(expectedCanonical, canonical);
+
+        PushbackPastCommand second = Assert.IsType<PushbackPastCommand>(CommandParser.Parse(canonical).Value);
+        Assert.Equal(first, second);
+        Assert.Equal(canonical, CommandDescriber.DescribeCommand(second));
+    }
+
+    /// <summary>The natural description of a <c>PUSHP</c> is the pilot's terminal readback, FACE or TAIL as given.</summary>
+    [Theory]
+    [InlineData("PUSHP A G N", "push onto A, past G, face north")]
+    [InlineData("PUSHP A $24 FACE S", "push onto A, past spot 24, face south")]
+    [InlineData("PUSHP Y @B14 TAIL S", "push onto Y, past gate B14, tail south")]
+    [InlineData("PUSHP Y #1926 FACE N", "push onto Y, past node 1926, face north")]
+    public void Natural_PushpReadsLikeTheReadback(string input, string expectedNatural) =>
+        Assert.Equal(expectedNatural, CommandDescriber.DescribeNatural(Assert.IsType<PushbackPastCommand>(CommandParser.Parse(input).Value)));
+
     private static PushbackCommand Parse(string input)
     {
         ParseResult<ParsedCommand> result = CommandParser.Parse(input);

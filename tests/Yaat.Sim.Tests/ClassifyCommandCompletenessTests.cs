@@ -160,6 +160,8 @@ public class ClassifyCommandCompletenessTests(ITestOutputHelper output)
         "PushbackCommand",
         // A phase-installing tug move, like PushbackCommand: the phase owns the aircraft once it is installed.
         "PushbackMultiCommand",
+        // A phase-installing push onto a taxiway past a point, like PushbackCommand.
+        "PushbackPastCommand",
         "RackSortCommand",
         "RandomSquawkCommand",
         "RejectPointoutCommand",

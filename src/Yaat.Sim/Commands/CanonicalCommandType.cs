@@ -88,6 +88,7 @@ public enum CanonicalCommandType
     PushbackMulti,
     ForcedPushback,
     ForcedPushbackMulti,
+    PushbackPast,
     Taxi,
     TaxiAuto,
     HoldPosition,
