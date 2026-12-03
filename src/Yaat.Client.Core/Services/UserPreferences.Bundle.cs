@@ -155,7 +155,7 @@ public sealed partial class UserPreferences
         ("aircraftSelectKey", KeyName),
         ("focusInputKey", KeyName),
         ("takeControlKey", KeyName),
-        ("alwaysOnTopKey", KeyName),
+        ("radarDialectKey", KeyName),
         ("popOutAircraftListKey", KeyName),
         ("popOutGroundViewKey", KeyName),
         ("popOutRadarViewKey", KeyName),

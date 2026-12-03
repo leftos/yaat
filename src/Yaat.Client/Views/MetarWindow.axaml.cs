@@ -3,7 +3,7 @@ using Yaat.Client.Services;
 
 namespace Yaat.Client.Views;
 
-public partial class MetarWindow : Window, IAlwaysOnTopToggle
+public partial class MetarWindow : Window
 {
     private readonly WindowGeometryHelper _geometryHelper;
 
@@ -16,6 +16,4 @@ public partial class MetarWindow : Window, IAlwaysOnTopToggle
         _geometryHelper = new WindowGeometryHelper(this, preferences, "Metar", 520, 480);
         _geometryHelper.Restore();
     }
-
-    public void ToggleAlwaysOnTop() => _geometryHelper.ToggleTopmost();
 }

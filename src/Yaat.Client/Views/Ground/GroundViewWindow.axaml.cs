@@ -4,7 +4,7 @@ using Yaat.Client.ViewModels;
 
 namespace Yaat.Client.Views.Ground;
 
-public partial class GroundViewWindow : Window, IAlwaysOnTopToggle
+public partial class GroundViewWindow : Window
 {
     private readonly WindowGeometryHelper _geometryHelper;
 
@@ -41,6 +41,4 @@ public partial class GroundViewWindow : Window, IAlwaysOnTopToggle
         GroundVm = vm;
         Host.DataContext = vm;
     }
-
-    public void ToggleAlwaysOnTop() => _geometryHelper.ToggleTopmost();
 }

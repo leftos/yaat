@@ -361,9 +361,16 @@ public partial class ScopeView : UserControl
     // Shift+F8 on ERAM); a key the table binds nowhere, or with another modifier, passes on.
     private static bool RunScopeKey(ScopeViewModel vm, KeyEventArgs e) => vm.StartKeyEntry(e.Key, e.KeyModifiers);
 
-    // The entry's keys: the key table, then the hold keys, then the editing keys, where a chord with Ctrl, Alt or Meta other than
-    // the recall passes on.
-    private bool RunEntryKey(ScopeViewModel vm, KeyEventArgs e) => RunScopeKey(vm, e) || RunHoldKey(vm, e) || RunEditingKey(vm, e);
+    // The entry's keys: the key table, then the hold keys, then the dialect key, then the editing keys, where a chord with Ctrl,
+    // Alt or Meta other than the recall passes on.
+    private bool RunEntryKey(ScopeViewModel vm, KeyEventArgs e) =>
+        RunScopeKey(vm, e) || RunHoldKey(vm, e) || RunDialectKey(vm, e) || RunEditingKey(vm, e);
+
+    // The dialect key (Ctrl+backtick by default, the bare backtick while no other key holds it) types what a backtick typed on
+    // the canvas types: the STARS delta, which is the backtick itself, or the ERAM clear-weather marker. Its press is taken, so
+    // it never reaches the window's hot keys.
+    private static bool RunDialectKey(ScopeViewModel vm, KeyEventArgs e) =>
+        WindowHotkeys.Matches(vm.Preferences.DialectKey, e) && vm.TypeEntryText("`");
 
     // A hold key of the key's dialect (F1 on STARS, F10 on ERAM) shows its readout until it is let go. Its press is taken, so it
     // neither types nor reaches the window's hot keys, and the entry stays as it was.

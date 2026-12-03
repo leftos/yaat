@@ -322,11 +322,7 @@ public static class SettingsSearchCatalog
         ];
 
     private static IEnumerable<SettingsSearchEntry> Keys() =>
-        [
-            Link(SettingsSectionId.Keys, "Push-to-talk key → Speech", SettingsSectionId.Speech, KeyAliases(PushToTalkKey)),
-            Link(SettingsSectionId.Keys, "Always on top → General", SettingsSectionId.General, OnTop),
-            .. KeybindRowEntries,
-        ];
+        [Link(SettingsSectionId.Keys, "Push-to-talk key → Speech", SettingsSectionId.Speech, KeyAliases(PushToTalkKey)), .. KeybindRowEntries];
 
     private static KeybindDescriptor PushToTalkKey => SettingsViewModel.KeybindDescriptors.Single(d => d.Kind == KeybindKind.PushToTalk);
 

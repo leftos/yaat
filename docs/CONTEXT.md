@@ -962,6 +962,9 @@ The ordered list of rungs a pointer press on the Scope runs through (`ScopeCanva
 **Preview area (Radar)**:
 The part of the Scope's entry area that shows the entry being typed, with its Kind label and a trailing `_`; on STARS one unboxed area at the top left below the SSA's default place, on ERAM/Mixed the upper half of the MCA.
 
+**Radar dialect key**:
+The rebindable Radar key (Settings > Keys, `UserPreferences.DialectKey`, `radarDialectKey`) that types a backtick at the entry with the Scope focused: CRC's STARS delta, or the ERAM clear-weather marker. Defaults to Ctrl+backtick while another key (Focus command input, by default) is the bare backtick, else the bare backtick; Shift+backtick on ERAM still types the overcast marker.
+
 **Range data block (RDB)**:
 The small text beside an ERAM full data block's target giving the track's distance to its CRR group's point, in the group's colour, placed by CRC's RdbOrientation table.
 

@@ -5,7 +5,7 @@ using Yaat.Client.ViewModels;
 
 namespace Yaat.Client.Views;
 
-public partial class FavoritesPanelWindow : Window, IAlwaysOnTopToggle
+public partial class FavoritesPanelWindow : Window
 {
     private static readonly ConditionalWeakTable<MainViewModel, FavoritesPanelWindow> OpenWindows = [];
 
@@ -63,6 +63,4 @@ public partial class FavoritesPanelWindow : Window, IAlwaysOnTopToggle
         window.Show();
         return window;
     }
-
-    public void ToggleAlwaysOnTop() => _geometryHelper.ToggleTopmost();
 }

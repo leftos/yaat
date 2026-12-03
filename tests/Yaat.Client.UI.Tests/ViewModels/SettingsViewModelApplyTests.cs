@@ -6,6 +6,7 @@ using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.ViewModels;
+using Yaat.Client.Views;
 using Yaat.Sim.Situation;
 
 namespace Yaat.Client.UI.Tests.ViewModels;
@@ -360,7 +361,6 @@ public class SettingsViewModelApplyTests
             stored.AircraftSelectKey,
             stored.FocusInputKey,
             stored.TakeControlKey,
-            stored.AlwaysOnTopKey,
             stored.QuickBookmarkKey,
             stored.PopOutAircraftListKey,
             stored.PopOutGroundViewKey,
@@ -370,6 +370,7 @@ public class SettingsViewModelApplyTests
             stored.PopOutMetarKey,
             stored.FavoritesBarKey,
             stored.OpenSettingsKey,
+            stored.DialectKey,
             stored.PttKey,
         ];
         Assert.Equal(expected, actual);
@@ -416,6 +417,161 @@ public class SettingsViewModelApplyTests
     }
 
     [AvaloniaFact(Timeout = 60_000)]
+    public void TheDialectRow_FollowsThePendingFocusKey_UntilTheUserSetsIt_AndTakesABareKey()
+    {
+        var vm = new SettingsViewModel();
+        ResetKeys(vm);
+        Assert.Equal("Ctrl+OemTilde", Row(vm, "RadarDialect").Combo);
+
+        Capture(vm, "FocusInput", Key.K, KeyModifiers.Control);
+        Assert.Equal("OemTilde", Row(vm, "RadarDialect").Combo);
+        Assert.False(vm.HasKeybindClash);
+
+        Capture(vm, "RadarDialect", Key.D, KeyModifiers.Alt);
+        Assert.Equal("Alt+D", Row(vm, "RadarDialect").Combo);
+        Assert.False(vm.IsCapturingKey);
+
+        Capture(vm, "FocusInput", Key.OemTilde, KeyModifiers.None);
+        Assert.Equal("Alt+D", Row(vm, "RadarDialect").Combo);
+
+        ResetKeys(vm);
+        Assert.Equal("Ctrl+OemTilde", Row(vm, "RadarDialect").Combo);
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void Apply_LeavesAnUntouchedDialectKeyUnset_SoItKeepsFollowingTheFocusKey()
+    {
+        var vm = new SettingsViewModel();
+        ResetKeys(vm);
+        Capture(vm, "FocusInput", Key.K, KeyModifiers.Control);
+
+        vm.ApplyCommand.Execute(null);
+
+        var stored = new UserPreferences();
+        Assert.Equal("", stored.DialectKeySetting);
+        Assert.Equal("OemTilde", stored.DialectKey);
+
+        ResetKeys(vm);
+        vm.ApplyCommand.Execute(null);
+        Assert.Equal("Ctrl+OemTilde", new UserPreferences().DialectKey);
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void BindingAnotherActionToTheDialectKey_IsAClash()
+    {
+        var vm = new SettingsViewModel();
+        ResetKeys(vm);
+
+        Capture(vm, "TakeControl", Key.OemTilde, KeyModifiers.Control);
+
+        Assert.True(vm.HasKeybindClash);
+        Assert.Equal("Also used by Take control", Row(vm, "RadarDialect").ClashMessage);
+        Assert.Equal("Also used by Radar dialect (STARS Δ / ERAM clear weather)", Row(vm, "TakeControl").ClashMessage);
+    }
+
+    [AvaloniaTheory(Timeout = 60_000)]
+    [InlineData(Key.D, KeyModifiers.None)]
+    [InlineData(Key.D, KeyModifiers.Shift)]
+    [InlineData(Key.D5, KeyModifiers.None)]
+    [InlineData(Key.NumPad5, KeyModifiers.None)]
+    [InlineData(Key.Space, KeyModifiers.None)]
+    [InlineData(Key.Enter, KeyModifiers.None)]
+    [InlineData(Key.Back, KeyModifiers.Shift)]
+    [InlineData(Key.Tab, KeyModifiers.None)]
+    [InlineData(Key.OemComma, KeyModifiers.None)]
+    [InlineData(Key.OemQuestion, KeyModifiers.Shift)]
+    [InlineData(Key.OemTilde, KeyModifiers.Shift)]
+    public void TheDialectCapture_RefusesAKeyThatTypesText(Key key, KeyModifiers modifiers)
+    {
+        var vm = new SettingsViewModel();
+        ResetKeys(vm);
+
+        Capture(vm, "RadarDialect", key, modifiers);
+
+        Assert.True(vm.IsCapturingKey);
+        Assert.Equal(SettingsViewModel.NeedsModifierHint, Row(vm, "RadarDialect").CaptureHint);
+        vm.CancelKeyCapture();
+        Assert.Equal("Ctrl+OemTilde", Row(vm, "RadarDialect").Combo);
+    }
+
+    [AvaloniaTheory(Timeout = 60_000)]
+    [InlineData(Key.OemTilde, KeyModifiers.None)]
+    [InlineData(Key.D, KeyModifiers.Alt)]
+    [InlineData(Key.D, KeyModifiers.Control | KeyModifiers.Shift)]
+    [InlineData(Key.F6, KeyModifiers.None)]
+    public void TheDialectCapture_TakesTheBacktickAChordOrAnFKey(Key key, KeyModifiers modifiers)
+    {
+        var vm = new SettingsViewModel();
+        ResetKeys(vm);
+
+        Capture(vm, "RadarDialect", key, modifiers);
+
+        // Compared as parsed chords: the backtick's key name can read OemTilde or Oem3, the same key.
+        Assert.False(vm.IsCapturingKey);
+        Assert.True(KeybindHelper.ParseKeybind(Row(vm, "RadarDialect").Combo, out Key captured, out KeyModifiers capturedModifiers));
+        Assert.Equal((key, modifiers), (captured, capturedModifiers));
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void ABareEscape_CancelsTheDialectCapture()
+    {
+        var vm = new SettingsViewModel();
+        ResetKeys(vm);
+
+        Capture(vm, "RadarDialect", Key.Escape, KeyModifiers.None);
+
+        Assert.False(vm.IsCapturingKey);
+        Assert.Equal("Ctrl+OemTilde", Row(vm, "RadarDialect").Combo);
+    }
+
+    [AvaloniaTheory(Timeout = 60_000)]
+    [InlineData(Key.T, KeyModifiers.Control | KeyModifiers.Shift, "Radar top-down mode")]
+    [InlineData(Key.R, KeyModifiers.Control, "Radar recall")]
+    public void TheDialectKeyOnARadarChord_IsAClash(Key key, KeyModifiers modifiers, string radarKey)
+    {
+        var vm = new SettingsViewModel();
+        ResetKeys(vm);
+
+        Capture(vm, "RadarDialect", key, modifiers);
+
+        // On macOS the Radar's chords are Cmd chords, which Settings cannot capture, so they are not listed there.
+        bool listed = !OperatingSystem.IsMacOS();
+        Assert.Equal(listed, vm.HasKeybindClash);
+        Assert.Equal(listed ? $"Also used by {radarKey}" : null, Row(vm, "RadarDialect").ClashMessage);
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void TheDialectDefault_StepsAsideForExactlyTheOtherKeybindRows()
+    {
+        var preferences = new UserPreferences();
+        KeybindDescriptor[] others = [.. SettingsViewModel.KeybindDescriptors.Where(d => d.Id != "RadarDialect")];
+        string[] written = [.. others.Select((_, i) => $"Ctrl+Alt+F{i + 1}")];
+        try
+        {
+            foreach ((KeybindDescriptor descriptor, string combo) in others.Zip(written))
+            {
+                descriptor.Write(preferences, combo);
+            }
+
+            Assert.Equal(written.Order(StringComparer.Ordinal), preferences.DialectKeyOthers.Order(StringComparer.Ordinal));
+        }
+        finally
+        {
+            var defaults = UserPreferences.CreateDefaults();
+            foreach (KeybindDescriptor descriptor in others)
+            {
+                descriptor.Write(preferences, descriptor.Read(defaults));
+            }
+        }
+    }
+
+    private static void ResetKeys(SettingsViewModel vm)
+    {
+        vm.SelectedSection = SettingsSectionId.Keys;
+        vm.ResetSectionCommand.Execute(null);
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
     public void ResettingTheKeysSection_RestoresEveryRowToItsDefault()
     {
         var vm = new SettingsViewModel();
@@ -424,7 +580,6 @@ public class SettingsViewModelApplyTests
             ["AircraftSelect"] = "Add",
             ["FocusInput"] = "OemTilde",
             ["TakeControl"] = "Ctrl+T",
-            ["AlwaysOnTop"] = "Ctrl+Shift+T",
             ["QuickBookmark"] = "Ctrl+B",
             ["PopOutAircraftList"] = "Ctrl+Shift+L",
             ["PopOutGroundView"] = "Ctrl+Shift+G",
@@ -434,6 +589,7 @@ public class SettingsViewModelApplyTests
             ["PopOutMetar"] = "Ctrl+Shift+M",
             ["FavoritesBar"] = "Ctrl+Shift+F",
             ["OpenSettings"] = "Ctrl+OemComma",
+            ["RadarDialect"] = "Ctrl+OemTilde",
         };
         Assert.Equal(expected.Keys, vm.KeysSectionKeybindRows.Select(r => r.Id));
 

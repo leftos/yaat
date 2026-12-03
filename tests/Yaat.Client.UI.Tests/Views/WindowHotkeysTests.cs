@@ -20,7 +20,7 @@ namespace Yaat.Client.UI.Tests.Views;
 
 // Coverage for the centralized window hotkeys (WindowHotkeys): the focus-command-input hotkey must
 // fire from any working window — not just MainWindow — and route to whichever CommandInputView is
-// visible; the always-on-top hotkey must toggle the focused window's topmost via IAlwaysOnTopToggle; each
+// visible; Ctrl+Shift+T is no window key (the Radar's top-down mode toggle only); each
 // pop-out and favorites-bar hotkey toggles its flag on the main view model from the main window or a pop-out.
 public class WindowHotkeysTests
 {
@@ -41,6 +41,8 @@ public class WindowHotkeysTests
             ("Strips and vTDLS find", "Ctrl+F"),
             ("Notes find", "Ctrl+F"),
             ("Notes replace", "Ctrl+H"),
+            ("Radar top-down mode", "Ctrl+Shift+T"),
+            ("Radar recall", "Ctrl+R"),
             ("Ground view debug overlay", "Ctrl+D"),
             ("Notes stamp", "Ctrl+Shift+N"),
         ];
@@ -88,19 +90,17 @@ public class WindowHotkeysTests
     }
 
     [AvaloniaFact]
-    public void AlwaysOnTopKey_TogglesFocusedPopOutWindowTopmost()
+    public void CtrlShiftT_OnAPopOutWithoutTheRadar_LeavesTopmostAlone()
     {
         WindowHotkeys.EnsureRegistered();
         var vm = new MainViewModel(new FakeFilePickerService());
-        // Default always-on-top keybind is Ctrl+Shift+T.
         var window = new GroundViewWindow(vm.Preferences, "GroundView", "Ground View") { DataContext = vm };
         window.ShowAndRunLayout();
-
-        Assert.False(window.Topmost);
+        bool before = window.Topmost;
 
         window.DispatchKey(Key.T, RawInputModifiers.Control | RawInputModifiers.Shift);
 
-        Assert.True(window.Topmost);
+        Assert.Equal(before, window.Topmost);
     }
 
     // One panel hotkey: the keybind it reads and writes, and the main-view-model flag it toggles.

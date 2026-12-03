@@ -82,7 +82,7 @@
             />
             <TextBlock Text="Always on Top" FontWeight="SemiBold" Margin="0,0,0,2" />
             <TextBlock
-              Text="Pin pop-out windows above all other windows. You can also toggle this with the Always on Top keybind while a window is focused."
+              Text="Pin pop-out windows above all other windows."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="11"

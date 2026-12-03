@@ -187,8 +187,8 @@ public partial class SettingsViewModel
         IEnumerable<(string Key, BundledField Field)> keybinds = KeybindDescriptors.Select(descriptor =>
             Field(
                 char.ToLowerInvariant(descriptor.Id[0]) + descriptor.Id[1..] + "Key",
-                vm => vm.KeybindRows.Single(r => r.Descriptor.Id == descriptor.Id).Combo,
-                (vm, combo) => vm.KeybindRows.Single(r => r.Descriptor.Id == descriptor.Id).SetCombo(combo)
+                vm => vm.StoredCombo(vm.KeybindRows.Single(r => r.Descriptor.Id == descriptor.Id)),
+                (vm, combo) => vm.StageCombo(vm.KeybindRows.Single(r => r.Descriptor.Id == descriptor.Id), combo)
             )
         );
 

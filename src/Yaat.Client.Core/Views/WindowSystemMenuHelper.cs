@@ -9,7 +9,7 @@ namespace Yaat.Client.Views;
 /// Adds an "Always on Top" item to the Windows system menu (the menu shown when
 /// right-clicking the title bar, clicking the window icon, or pressing Alt+Space).
 /// Toggling the item flips the same per-window topmost state used by the Settings
-/// checkbox and the global Always-on-Top hotkey, via <see cref="WindowGeometryHelper.ToggleTopmost"/>.
+/// checkbox, via <see cref="WindowGeometryHelper.ToggleTopmost"/>.
 ///
 /// Cross-platform behavior:
 /// <list type="bullet">

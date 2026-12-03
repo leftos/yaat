@@ -523,8 +523,6 @@ The VM cannot reach a control (MVVM), so two parameterless events let it poke th
 
   Scope: `DataContext is MainViewModel` or `VStripsViewWindow`/`VTdlsViewWindow`; modal dialogs are excluded. The actual forwarding handler, `MainWindow.FocusActiveCommandInput` (`MainWindow.axaml.cs`), branches on `IsTerminalDocked` — docked routes to the embedded `CommandInputView`, popped-out routes to `_terminalWindow.FocusCommandInput()`.
 
-  `WindowHotkeys.cs` also owns a sibling always-on-top hotkey (default `Ctrl+Shift+T`) that toggles the *focused* window's topmost via `IAlwaysOnTopToggle` (`Yaat.Client.Core/Views`), implemented per-window as `ToggleAlwaysOnTop() => _geometryHelper.ToggleTopmost()`.
-
 (`TerminalFilterChanged` is a third such event, consumed by the terminal view's filter predicate.)
 
 On the property side, `MainWindow.OnViewModelPropertyChanged` (`MainWindow.axaml.cs`) switches on changed property names to drive side effects the bindings can't express: pop-out window create/close (`IsTerminalDocked`, `IsDataGridPoppedOut`, `IsGroundViewPoppedOut`, `IsScopePoppedOut`), content-grid row resizing (`IsAnyTabVisible`), and recent-menu enablement (`ActiveScenarioId` / `ActiveRoomId`).

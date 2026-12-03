@@ -9,7 +9,7 @@ namespace Yaat.Client.Views.Scope;
 /// A window hosting the YAAT Scope. A window that owns its <see cref="ScopeViewModel"/> releases it on close; the main
 /// window's popped-out primary Scope does not, since that view model outlives the window and docks back into the tab.
 /// </summary>
-public partial class ScopeWindow : Window, IAlwaysOnTopToggle
+public partial class ScopeWindow : Window
 {
     /// <summary>Window-geometry key of the primary Scope's window.</summary>
     public const string GeometryKey = MainViewModel.ScopeViewKey;
@@ -70,6 +70,4 @@ public partial class ScopeWindow : Window, IAlwaysOnTopToggle
 
     /// <summary>The Scope control the window shows.</summary>
     internal ScopeHost ScopeHost => Host;
-
-    public void ToggleAlwaysOnTop() => _geometryHelper.ToggleTopmost();
 }

@@ -108,6 +108,12 @@ public enum KeybindKind
 
     /// <summary>The global hold-to-talk key; a bare key or a lone modifier is fine.</summary>
     PushToTalk,
+
+    /// <summary>
+    /// Read by the Radar only while it has the keyboard focus, where typing goes into the entry: a bare key that types no text,
+    /// or the backtick, is fine; a key that types text bare or with Shift alone needs Ctrl or Alt, or an F-key.
+    /// </summary>
+    RadarKey,
 }
 
 /// <summary>
@@ -1028,6 +1034,8 @@ public partial class SettingsViewModel : ObservableObject
         KeybindRows = [.. KeybindDescriptors.Select(d => new KeybindRow(d, d.Read(_preferences), d.Read(keyDefaults), StartKeyCaptureFor))];
         KeysSectionKeybindRows = [.. KeybindRows.Where(r => r.Descriptor.InKeysSection)];
         PttRow = KeybindRows.Single(r => r.Kind == KeybindKind.PushToTalk);
+        DialectRow = KeybindRows.Single(r => r.Id == DialectRowId);
+        _dialectKeyIsDefault = _preferences.DialectKeySetting.Length == 0;
         PttRow.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(KeybindRow.Display))
@@ -1310,7 +1318,7 @@ public partial class SettingsViewModel : ObservableObject
         _preferences.SetVfrCommandsForIfr((VfrCommandsForIfr)SelectedVfrCommandsForIfrIndex);
         foreach (KeybindRow row in KeybindRows)
         {
-            row.Descriptor.Write(_preferences, row.Combo);
+            row.Descriptor.Write(_preferences, StoredCombo(row));
         }
     }
 
@@ -1736,15 +1744,6 @@ public partial class SettingsViewModel : ObservableObject
             (p, k) => p.SetTakeControlKey(k)
         ),
         new(
-            "AlwaysOnTop",
-            "Always on top",
-            "Pressing this key combo toggles always-on-top for the focused pop-out window.",
-            ["topmost", "pin"],
-            KeybindKind.WindowHotkey,
-            p => p.AlwaysOnTopKey,
-            (p, k) => p.SetAlwaysOnTopKey(k)
-        ),
-        new(
             "QuickBookmark",
             "Quick bookmark",
             "Pressing this key combo drops an unnamed bookmark on the timeline at the current position.",
@@ -1825,6 +1824,16 @@ public partial class SettingsViewModel : ObservableObject
             p => p.OpenSettingsKey,
             (p, k) => p.SetOpenSettingsKey(k)
         ),
+        new(
+            DialectRowId,
+            "Radar dialect (STARS Δ / ERAM clear weather)",
+            "With the Radar focused, pressing this key types the STARS delta on a STARS Radar and the clear-weather marker on an ERAM one. "
+                + "Left unset, it is the backtick, or Ctrl+backtick while another key here is the backtick.",
+            ["delta", "clear weather", "backtick", "dialect"],
+            KeybindKind.RadarKey,
+            p => p.DialectKey,
+            (p, k) => p.SetDialectKey(k)
+        ),
         new("Ptt", "Push-to-talk", "Hold this key to talk.", ["PTT"], KeybindKind.PushToTalk, p => p.PttKey, (p, k) => p.SetPttKey(k)),
     ];
 
@@ -1835,6 +1844,48 @@ public partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<KeybindRow> KeysSectionKeybindRows { get; }
 
     private KeybindRow PttRow { get; }
+
+    private const string DialectRowId = "RadarDialect";
+
+    /// <summary>The Radar dialect key's row, whose default follows the other rows' pending combos.</summary>
+    private KeybindRow DialectRow { get; }
+
+    // True while the user has not set the dialect key: its row then shows the default the other rows' pending combos make, and
+    // Apply stores it unset so it keeps following them.
+    private bool _dialectKeyIsDefault;
+
+    // What Apply stores for a row: its combo, or empty for an untouched dialect row.
+    private string StoredCombo(KeybindRow row) => (ReferenceEquals(row, DialectRow) && _dialectKeyIsDefault) ? "" : row.Combo;
+
+    // A staged import's combo for a row: an empty dialect key leaves its row following its default, as Reset does.
+    private void StageCombo(KeybindRow row, string combo)
+    {
+        if (ReferenceEquals(row, DialectRow))
+        {
+            _dialectKeyIsDefault = combo.Length == 0;
+            if (_dialectKeyIsDefault)
+            {
+                return;
+            }
+        }
+
+        row.SetCombo(combo);
+    }
+
+    // While the dialect key is unset, its row shows the key the other rows' pending combos make its default.
+    private void FollowDialectDefault()
+    {
+        if (!_dialectKeyIsDefault)
+        {
+            return;
+        }
+
+        string combo = UserPreferences.EffectiveDialectKey("", KeybindRows.Where(r => !ReferenceEquals(r, DialectRow)).Select(r => r.Combo));
+        if (!string.Equals(combo, DialectRow.Combo, StringComparison.Ordinal))
+        {
+            DialectRow.SetCombo(combo);
+        }
+    }
 
     /// <summary>True while two rows, or a row and a fixed chord, share a combo; OK and Apply stay disabled until it clears.</summary>
     [ObservableProperty]
@@ -1852,7 +1903,10 @@ public partial class SettingsViewModel : ObservableObject
         row.ShowCapturePrompt();
     }
 
-    /// <summary>Shown under a window-hotkey row when a key without Ctrl or Alt is pressed during its capture.</summary>
+    /// <summary>
+    /// Shown under a window-hotkey row when a key without Ctrl or Alt is pressed during its capture, and under the Radar dialect
+    /// row when a key that types text is pressed bare or with Shift alone.
+    /// </summary>
     public const string NeedsModifierHint = "Add Ctrl or Alt, or use an F-key";
 
     public void CaptureKey(Key key, KeyModifiers modifiers)
@@ -1880,6 +1934,7 @@ public partial class SettingsViewModel : ObservableObject
         // A modifier-only PTT key is stored as the raw key name with no modifier prefix so
         // the combo round-trips cleanly through Enum.TryParse<Key> in KeyNameToDisplay.
         row.SetCombo(KeybindHelper.IsModifierOnlyKey(key) ? key.ToString() : BuildKeyCombo(key, modifiers));
+        _dialectKeyIsDefault &= !ReferenceEquals(row, DialectRow);
         IsCapturingKey = false;
         _captureRow = null;
         RecomputeKeybindClashes();
@@ -1914,6 +1969,11 @@ public partial class SettingsViewModel : ObservableObject
             return (kind == KeybindKind.PushToTalk) ? CaptureOutcome.Accept : CaptureOutcome.Ignore;
         }
 
+        if (kind == KeybindKind.RadarKey)
+        {
+            return ClassifyRadarCapture(key, modifiers);
+        }
+
         if (kind != KeybindKind.WindowHotkey)
         {
             return CaptureOutcome.Accept;
@@ -1932,9 +1992,32 @@ public partial class SettingsViewModel : ObservableObject
 
     private static bool IsFunctionKey(Key key) => (key >= Key.F1) && (key <= Key.F24);
 
+    // A Radar key fires while the Radar has the focus, where typing goes into the entry: a key that types text bare or with Shift
+    // alone would take that text, so it is refused, save the bare backtick, the dialect key's own (Shift+backtick types ERAM's
+    // overcast marker, which stays). A bare Escape backs out of the
+    // capture, as for a window hotkey.
+    private static CaptureOutcome ClassifyRadarCapture(Key key, KeyModifiers modifiers)
+    {
+        if ((key == Key.Escape) && (modifiers == KeyModifiers.None))
+        {
+            return CaptureOutcome.Cancel;
+        }
+
+        bool typesText =
+            (modifiers is KeyModifiers.None or KeyModifiers.Shift) && TypesText(key) && ((key != Key.OemTilde) || (modifiers != KeyModifiers.None));
+        return typesText ? CaptureOutcome.NeedsModifier : CaptureOutcome.Accept;
+    }
+
+    // Letters, digits (top row and keypad), the keypad operators, Space, Enter, Backspace, Tab and the punctuation keys.
+    private static bool TypesText(Key key) =>
+        (key is (>= Key.A and <= Key.Z) or (>= Key.D0 and <= Key.D9) or (>= Key.NumPad0 and <= Key.Divide))
+        || (key is Key.Space or Key.Enter or Key.Back or Key.Tab)
+        || (key is >= Key.OemSemicolon and <= Key.OemBackslash);
+
     // Each row names every other row and fixed chord that shares its combo, so both sides of a clash show it.
     private void RecomputeKeybindClashes()
     {
+        FollowDialectDefault();
         foreach (KeybindRow row in KeybindRows)
         {
             List<string> others =
@@ -2405,6 +2488,7 @@ public partial class SettingsViewModel : ObservableObject
             row.SetCombo(row.Descriptor.Read(defaults));
         }
 
+        _dialectKeyIsDefault = true;
         RecomputeKeybindClashes();
     }
 

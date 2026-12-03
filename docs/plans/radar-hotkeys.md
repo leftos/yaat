@@ -139,7 +139,7 @@ Slice 1 (built; STARS End = MIN, the item's example): add End to the table, seed
 
 Slice 2 (built; ERAM F-key starters): ERAM rows in `ScopeKeyTable` for F1-F9, Shift+F1 DM and Shift+F8 QR, seeding `QF ` etc.; Mixed uses `ScopeViewModel.MixedKeyDialect` (the selected track's dialect, else the only dialect that binds the key). Every seeded word is in `EramEntryVerbs.All`, the gate the ERAM entry passes. Shift+F2 (QD) and Shift+F7 (WR) are CRC-local commands YAAT does not implement, so they stay unbound (YAAT-3409).
 
-Slice 3 (clash fixes, can go first): decide the backtick policy (Radar swallows OemTilde when the Scope has focus, or the focus-input key defaults to something else), and add a note that Ctrl+Shift+T is shared. Needs a failing test first (CLAUDE.md TDD rule).
+Slice 3 (built; clash fixes): the Radar dialect key (`UserPreferences.DialectKey`, default Ctrl+backtick while another key is the bare backtick, else the bare backtick, rebindable, in the clash check) types the backtick on the Scope, and the always-on-top hotkey is removed so Ctrl+Shift+T is the Radar TDM key alone. The backtick policy chosen: a separate rebindable key, not a swallowed OemTilde and not a changed focus-input default.
 
 Slice 4 (built; hold keys): `ScopeKeyTable` keeps a separate hold list (`Holds`, `FindHold`) outside the word lookup; `ScopeViewModel.HoldKeyDialect` picks the dialect (`ScopeKeyTable.OnlyHoldDialectOf` on Mixed with no owned track).
 

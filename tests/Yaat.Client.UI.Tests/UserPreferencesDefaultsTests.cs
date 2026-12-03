@@ -49,7 +49,16 @@ public class UserPreferencesDefaultsTests
         Assert.Equal("Ctrl+Shift+C", defaults.PopOutControllersKey);
         Assert.Equal("Ctrl+Shift+M", defaults.PopOutMetarKey);
         Assert.Equal("Ctrl+Shift+F", defaults.FavoritesBarKey);
-        Assert.Equal("Ctrl+Shift+T", defaults.AlwaysOnTopKey);
+    }
+
+    [Fact]
+    public void CreateDefaults_LeavesTheDialectKeyUnset_SoTheFocusKeysBacktickMakesItCtrlBacktick()
+    {
+        var defaults = UserPreferences.CreateDefaults();
+
+        Assert.Equal("OemTilde", defaults.FocusInputKey);
+        Assert.Equal("", defaults.DialectKeySetting);
+        Assert.Equal("Ctrl+OemTilde", defaults.DialectKey);
     }
 
     [Fact]

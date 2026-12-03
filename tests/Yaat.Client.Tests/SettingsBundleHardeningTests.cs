@@ -91,6 +91,17 @@ public class SettingsBundleHardeningTests : IDisposable
     }
 
     [Fact]
+    public void PreferencesImport_IgnoresTheRemovedAlwaysOnTopKey()
+    {
+        var preferences = new UserPreferences();
+
+        PreferencesImportResult result = preferences.ImportBundlePreferences(new JsonObject { ["alwaysOnTopKey"] = "Ctrl+Shift+T" });
+
+        Assert.Empty(result.AppliedKeys);
+        Assert.Equal(["alwaysOnTopKey"], result.IgnoredKeys);
+    }
+
+    [Fact]
     public void PreferencesImport_IgnoresARunDelayMinimumAboveItsMaximum()
     {
         var preferences = new UserPreferences();

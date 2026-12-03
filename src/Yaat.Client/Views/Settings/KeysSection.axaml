@@ -9,7 +9,6 @@
     <StackPanel Margin="16,8,16,16" Spacing="12">
       <WrapPanel Orientation="Horizontal">
         <Button Classes="section-link" Content="Push-to-talk key → Speech" Tag="{x:Static vm:SettingsSectionId.Speech}" />
-        <Button Classes="section-link" Content="Always on top → General" Tag="{x:Static vm:SettingsSectionId.General}" />
       </WrapPanel>
       <Border Classes="card">
         <StackPanel Spacing="12">

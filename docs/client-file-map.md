@@ -58,9 +58,8 @@ Views/
   WindowSystemMenuHelper.cs     # Windows-only: injects "Always on Top" into the title-bar system menu via WM_SYSCOMMAND + SetWindowSubclass
   WindowNativeMenuHelper.cs     # macOS-only: adds "Window → Always on Top" to the menu bar via Avalonia NativeMenu
   KeybindHelper.cs              # Keyboard shortcut resolution
-  IAlwaysOnTopToggle.cs         # Window contract for the central always-on-top hotkey (WindowHotkeys); each window delegates to its WindowGeometryHelper.ToggleTopmost
   VStrips/VStripsViewWindow.axaml.cs # Pop-out window shell for the strips view — sizes/positions/titles itself; content (a VStripsSplitHost) is supplied by the creating host. Stays in Core because it depends on UserPreferences + WindowGeometryHelper + KeybindHelper; only the desktop hosts open this Window.
-  VTdls/VTdlsViewWindow.axaml.cs # Pop-out window wrapper for VTdlsView. Same shape as VStripsViewWindow: per-facility geometry key (`VTdlsView:{facilityId}`), first-time topmost inherited from the global `VTdlsView` default, AlwaysOnTop hotkey from UserPreferences.
+  VTdls/VTdlsViewWindow.axaml.cs # Pop-out window wrapper for VTdlsView. Same shape as VStripsViewWindow: per-facility geometry key (`VTdlsView:{facilityId}`), first-time topmost inherited from the global `VTdlsView` default, no always-on-top hotkey.
 ```
 
 ### Yaat.Client.InputSynthesis — raw mouse input (`src/Yaat.Client.InputSynthesis/`)
@@ -424,5 +423,5 @@ Authoring/ScenarioAircraftViewModel.AutoTrack.cs # The detail panel's "Auto-trac
   FlightPlanEditorWindow.axaml.cs # Built-in flight plan editor window: view/amend fields + route, recycle beacon, live squawk refresh; raises an amend callback per edit; ClearAircraft leaves it open but bound to no aircraft (fields cleared, Amend and Recycle disabled) after its aircraft is deleted; the SPD box holds knots only and shows a Mach/classified speed as its placeholder
   FlightPlanEditorManager.cs    # Static single-instance opener/lifecycle for the flight plan editor window (reuses one open editor; HandleAircraftDeleted clears it when its aircraft is removed)
   FlightPlanEditorAmendmentBuilder.cs # Builds a FlightPlanAmendment from the built-in flight plan editor's field/route edits for dispatch to the server
-  WindowHotkeys.cs              # App-wide class handler for window-level hotkeys (focus command input, take control, quick bookmark, always-on-top, the pop-out and favorites-bar toggles, Open Settings, Ctrl+F8 radar DCB toggle; FixedChords lists the non-rebindable chords the Keys clash check covers, among them the Notes window's Ctrl+Shift+N stamp and Ctrl+F find / Ctrl+H replace); routes focus to the visible CommandInputView and toggles topmost via IAlwaysOnTopToggle
+  WindowHotkeys.cs              # App-wide class handler for window-level hotkeys (focus command input, take control, quick bookmark, the pop-out and favorites-bar toggles, Open Settings, Ctrl+F8 radar DCB toggle; FixedChords lists the non-rebindable chords the Keys clash check covers, among them the Notes window's Ctrl+Shift+N stamp and Ctrl+F find / Ctrl+H replace); routes focus to the visible CommandInputView; `Matches` is shared with the Radar's dialect key
 ```

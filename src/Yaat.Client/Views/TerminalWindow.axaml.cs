@@ -6,7 +6,7 @@ using Yaat.Client.ViewModels;
 
 namespace Yaat.Client.Views;
 
-public partial class TerminalWindow : Window, IAlwaysOnTopToggle
+public partial class TerminalWindow : Window
 {
     private readonly WindowGeometryHelper _geometryHelper;
 
@@ -47,6 +47,4 @@ public partial class TerminalWindow : Window, IAlwaysOnTopToggle
         }
         this.FindControl<CommandInputView>("CommandInputView")?.FocusCommandInput();
     }
-
-    public void ToggleAlwaysOnTop() => _geometryHelper.ToggleTopmost();
 }

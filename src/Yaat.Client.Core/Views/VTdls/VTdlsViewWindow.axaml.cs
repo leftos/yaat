@@ -9,7 +9,7 @@ namespace Yaat.Client.Views.VTdls;
 /// wrapper). Geometry key carries the facility id so each pop-out remembers
 /// its own size/position across restarts.
 /// </summary>
-public partial class VTdlsViewWindow : Window, IAlwaysOnTopToggle
+public partial class VTdlsViewWindow : Window
 {
     private readonly WindowGeometryHelper _geometryHelper;
 
@@ -57,6 +57,4 @@ public partial class VTdlsViewWindow : Window, IAlwaysOnTopToggle
 
     /// <summary>Updates the popped-out window title when the facility name changes (e.g. the entry switched facilities in place).</summary>
     public void SetWindowTitle(string baseTitle) => _geometryHelper.SetBaseTitle(baseTitle);
-
-    public void ToggleAlwaysOnTop() => _geometryHelper.ToggleTopmost();
 }

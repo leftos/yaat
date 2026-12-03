@@ -461,7 +461,6 @@
       "rows": [
         { "verb": "~", "aliases": [], "description": "Focus the command input from anywhere" },
         { "verb": "Ctrl+T", "aliases": [], "description": "Take control of the selected aircraft" },
-        { "verb": "Ctrl+Shift+T", "aliases": [], "description": "Toggle window always-on-top" },
         { "verb": "Ctrl+B", "aliases": [], "description": "Drop a quick timeline bookmark" },
         { "verb": "Right Ctrl", "aliases": [], "description": "Push-to-talk (speech recognition)" }
       ],
@@ -474,6 +473,7 @@
         { "verb": "Esc", "aliases": [], "description": "Cancel, in order: a latched bar spinner (its value put back), an open bar submenu or menu, a view move, the measuring tool, a heading vector, a route being drawn, the typed entry, a measurement anchor, the armed Rings tool" },
         { "verb": "Ctrl+M", "aliases": [], "description": "Arm the measuring tool" },
         { "verb": "Ctrl+Shift+T", "aliases": [], "description": "Toggle TDM" },
+        { "verb": "Ctrl+` (dialect key)", "aliases": [], "description": "Type the STARS delta (a backtick) or the ERAM clear-weather marker; the bare backtick while no other key is the bare backtick; rebindable" },
         { "verb": "Enter", "aliases": [], "description": "Run the typed entry; while a route is being drawn, send the route" },
         { "verb": "Backspace", "aliases": [], "description": "Edit the typed entry; while a route is being drawn, undo the last waypoint" },
         { "verb": "Up / Down", "aliases": [], "description": "Walk the Radar's own entry history" },

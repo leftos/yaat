@@ -3,7 +3,7 @@ using Yaat.Client.Services;
 
 namespace Yaat.Client.Views;
 
-public partial class DataGridWindow : Window, IAlwaysOnTopToggle
+public partial class DataGridWindow : Window
 {
     private readonly WindowGeometryHelper _geometryHelper;
 
@@ -16,6 +16,4 @@ public partial class DataGridWindow : Window, IAlwaysOnTopToggle
         _geometryHelper = new WindowGeometryHelper(this, preferences, "DataGrid", 1000, 600);
         _geometryHelper.Restore();
     }
-
-    public void ToggleAlwaysOnTop() => _geometryHelper.ToggleTopmost();
 }

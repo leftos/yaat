@@ -134,7 +134,7 @@ Applying a layout by name, saving with **Save current as layout…** and **Updat
 
 Window profiles saved by an earlier version appear as layouts with the same names. Useful for keeping separate GC and LC layouts (each with its own favorite sets) and switching between them in one click.
 
-**Always on Top:** Press **Ctrl+Shift+T** (configurable in Settings › Keys) while a pop-out window is focused to pin it above all other windows. You can also toggle this per window in Settings › General › Windows (Main Window, Ground View, Radar, Aircraft List, Terminal, Flight Strips, Favorites).
+**Always on Top:** Pin a window above all others per window in Settings › General › Windows (Main Window, Ground View, Radar, Aircraft List, Terminal, Flight Strips, Favorites).
 
 On Windows, the toggle is also available in the title-bar system menu (right-click the title bar or click the window icon). On macOS, the toggle is in the menu bar under Window → Always on Top while the pop-out is focused. On Linux, your window manager's title-bar context menu typically provides a native "Always on Top" item that reflects the same state.
 
@@ -266,7 +266,6 @@ To the left of the command box, the **active-position selector** shows the [TCP]
 | ~ (tilde) | Focus the command input from anywhere in the app *(default)* |
 | Ctrl+T | Take control of the selected aircraft, from any YAAT window including pop-outs *(default)* |
 | Ctrl+Shift+T | In the Radar, docked with focus in it or popped out (Cmd+Shift+T on macOS): toggle TDM |
-| Ctrl+Shift+T | Toggle window always-on-top *(default)* |
 | Ctrl+B | Drop a quick timeline bookmark, from any YAAT window *(default)* |
 | Ctrl+Shift+L / G / R / E / C / M | Pop out or dock the aircraft list / ground view / Radar / terminal / controllers / METAR *(default)* |
 | Ctrl+Shift+F | Show or hide the favorites bar *(default)* |
@@ -283,6 +282,7 @@ These keys reach the Radar only while keyboard focus is in it when it is docked 
 | Esc | Cancel, in order: a latched bar spinner (its value put back), an open bar submenu or menu, a view move, the measuring tool, a heading vector being drawn, a route being drawn, the typed entry and its response, a measurement anchor, the armed Rings tool |
 | Ctrl+M | Arm the [measuring tool](#measuring-distance-and-bearing) |
 | Ctrl+Shift+T | Toggle TDM |
+| Dialect key (Ctrl+backtick by default; the bare backtick while no other key is the bare backtick) | Type the STARS delta, which is a backtick, or on ERAM the clear-weather marker, at the entry. The bare backtick still focuses the command input at the defaults; Shift+backtick on ERAM still types the overcast marker. Rebind it in Settings › Keys |
 | Enter | Run the typed entry; while a route is being drawn, send the route |
 | Backspace | Edit the typed entry; while a route is being drawn, undo the last waypoint |
 | Up / Down | Walk the Radar's own entry history |
@@ -3689,7 +3689,7 @@ Where an import lands depends on where you opened the window. Opened from inside
 | **Discord → Show the scenario I'm running as my Discord status** | While a scenario is loaded, your Discord profile shows its name, the ARTCC and the airport, with a timer counting from when the scenario started (someone who joins a running room gets the room's elapsed time, not a fresh zero). Nothing is shown when no scenario is loaded, and the room and the other people in it are never shown. Needs the Discord desktop app running on the same computer — without it the setting does nothing. Uncheck it and press **Apply** or **OK** to remove the status straight away. | On |
 | **Settings Files → Import / Export...** | Opens the [Import / Export](#importing-and-exporting-settings) window with nothing ticked. An import from it waits for **Apply** or **OK**, and **Cancel** drops it. | — |
 | **Windows → Bring all windows to front together** | Clicking any YAAT window raises all YAAT windows above other apps, like CRC — no more clicking each window individually after Discord or a browser covered them. Minimized windows stay minimized, and the window you clicked keeps focus. | On |
-| **Windows → Always on Top** (Main Window, Ground View, Radar, Aircraft List, Terminal, Flight Strips, Favorites) | Pins that window above all others; the Radar and Ground View settings also apply to their extra windows. Also toggled with the [Always on Top key](#keys) while a window is focused. | Off |
+| **Windows → Always on Top** (Main Window, Ground View, Radar, Aircraft List, Terminal, Flight Strips, Favorites) | Pins that window above all others; the Radar and Ground View settings also apply to their extra windows. Also toggled from the title-bar menu or the Window menu described above. | Off |
 
 Your VATSIM CID, name, and controller rating also come from **VATSIM sign-in** when you connect — they are not entered by hand. See [Signing in with VATSIM](#signing-in-with-vatsim).
 
@@ -3937,8 +3937,8 @@ Click a button, then press the key or combo to rebind it. While a button is wait
 | **Aircraft Select Key** | In the command input, selects the aircraft matching the typed callsign without sending a command. | Numpad + |
 | **Focus Command Input Key** | From anywhere in the app, moves focus to the command input. | ~ (tilde) |
 | **Take Control Key** | Assigns the selected aircraft to yourself (RPO take control), from any YAAT window; does nothing with no aircraft selected. | Ctrl+T |
-| **Always on Top Key** | Toggles always-on-top for the focused pop-out window. | Ctrl+Shift+T |
 | **Quick Bookmark Key** | Drops an unnamed bookmark on the timeline at the current position, from any YAAT window. | Ctrl+B |
+| **Radar dialect (STARS Δ / ERAM clear weather) key** | In the Radar with keyboard focus, types a backtick: the STARS delta, or on ERAM the clear-weather marker. Takes part in the clash check; Reset restores the computed default. | Ctrl+` while another key is the bare backtick (Focus Command Input is by default), else the bare backtick |
 
 #### Speech
 

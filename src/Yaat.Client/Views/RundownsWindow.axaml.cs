@@ -20,7 +20,7 @@ namespace Yaat.Client.Views;
 /// hold-for-release rundown and its release buttons. A right click on an RD row opens the entry's coordination menu, the
 /// one the Radar view's RUNDOWN list opens. One window per main view model; layouts keep its open state.
 /// </summary>
-public partial class RundownsWindow : Window, IAlwaysOnTopToggle
+public partial class RundownsWindow : Window
 {
     private static readonly ILogger Log = AppLog.CreateLogger("RundownsWindow");
 
@@ -103,9 +103,6 @@ public partial class RundownsWindow : Window, IAlwaysOnTopToggle
         window.Show();
         return window;
     }
-
-    /// <inheritdoc />
-    public void ToggleAlwaysOnTop() => _geometryHelper.ToggleTopmost();
 
     /// <inheritdoc />
     protected override void OnDataContextChanged(EventArgs e)

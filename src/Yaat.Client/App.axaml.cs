@@ -70,7 +70,7 @@ public class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        // Register app-wide window hotkeys (focus command input, always on top) so they work from any
+        // Register app-wide window hotkeys (focus command input, the pop-out and panel keys) so they work from any
         // YAAT window, not just MainWindow. Idempotent; sits outside the desktop-lifetime block so it
         // also runs under the headless test host.
         Yaat.Client.Views.WindowHotkeys.EnsureRegistered();

@@ -53,7 +53,6 @@ public class SettingsWindowNavigationTests
 
     [AvaloniaTheory(Timeout = 60_000)]
     [InlineData(SettingsSectionId.Keys, "Push-to-talk key → Speech", SettingsSectionId.Speech)]
-    [InlineData(SettingsSectionId.Keys, "Always on top → General", SettingsSectionId.General)]
     [InlineData(SettingsSectionId.Speech, "Microphone → Audio devices", SettingsSectionId.AudioDevices)]
     public void SectionLink_OpensItsTargetSection(SettingsSectionId from, string link, SettingsSectionId target)
     {

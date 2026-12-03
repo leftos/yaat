@@ -3,7 +3,7 @@ using Yaat.Client.Services;
 
 namespace Yaat.Client.Views.VStrips;
 
-public partial class VStripsViewWindow : Window, IAlwaysOnTopToggle
+public partial class VStripsViewWindow : Window
 {
     private readonly WindowGeometryHelper _geometryHelper;
 
@@ -55,6 +55,4 @@ public partial class VStripsViewWindow : Window, IAlwaysOnTopToggle
     /// whenever the entry reports a title change.
     /// </summary>
     public void SetWindowTitle(string baseTitle) => _geometryHelper.SetBaseTitle(baseTitle);
-
-    public void ToggleAlwaysOnTop() => _geometryHelper.ToggleTopmost();
 }

@@ -31,7 +31,7 @@ using Yaat.Sim.Data.Vnas;
 
 namespace Yaat.Client.Views;
 
-public partial class MainWindow : Window, IAlwaysOnTopToggle
+public partial class MainWindow : Window
 {
     private static readonly ILogger Log = AppLog.CreateLogger("MainWindow");
 
@@ -4251,8 +4251,6 @@ public partial class MainWindow : Window, IAlwaysOnTopToggle
             _terminalWindow?.FocusCommandInput();
         }
     }
-
-    public void ToggleAlwaysOnTop() => _geometryHelper.ToggleTopmost();
 
     protected override void OnKeyDown(KeyEventArgs e)
     {

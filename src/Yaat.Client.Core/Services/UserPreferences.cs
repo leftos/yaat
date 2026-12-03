@@ -3,11 +3,13 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Avalonia.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Logging;
 using Yaat.Client.Models;
+using Yaat.Client.Views;
 using Yaat.Sim;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Authoring.AirportMap;
@@ -1249,8 +1251,50 @@ public sealed partial class UserPreferences
     public string AircraftSelectKey => _data.AircraftSelectKey;
     public string FocusInputKey => _data.FocusInputKey;
     public string TakeControlKey => _data.TakeControlKey;
-    public string AlwaysOnTopKey => _data.AlwaysOnTopKey;
     public string QuickBookmarkKey => _data.QuickBookmarkKey;
+
+    /// <summary>The Radar dialect key as stored: empty while the user has not set it, when <see cref="DialectKey"/> computes it.</summary>
+    public string DialectKeySetting => _data.RadarDialectKey;
+
+    /// <summary>
+    /// The Radar dialect key in effect, which types the STARS delta or the ERAM clear-weather marker: the key the user set, else
+    /// the bare backtick unless another YAAT key holds the bare backtick, when it is Ctrl+backtick.
+    /// </summary>
+    public string DialectKey => EffectiveDialectKey(_data.RadarDialectKey, DialectKeyOthers);
+
+    /// <summary>Every other configurable key, which the dialect key's default steps aside for.</summary>
+    internal IReadOnlyList<string> DialectKeyOthers =>
+        [
+            AircraftSelectKey,
+            FocusInputKey,
+            TakeControlKey,
+            QuickBookmarkKey,
+            PopOutAircraftListKey,
+            PopOutGroundViewKey,
+            PopOutRadarViewKey,
+            PopOutTerminalKey,
+            PopOutControllersKey,
+            PopOutMetarKey,
+            FavoritesBarKey,
+            OpenSettingsKey,
+            PttKey,
+        ];
+
+    /// <summary>
+    /// The dialect key a stored <paramref name="setting"/> gives beside <paramref name="otherKeys"/>, the other YAAT keys:
+    /// the setting when set, else the bare backtick, or Ctrl+backtick while one of the other keys is the bare backtick.
+    /// </summary>
+    /// <param name="setting">The stored dialect key, empty while unset.</param>
+    /// <param name="otherKeys">Every other configurable key.</param>
+    /// <returns>The key in <see cref="UserPreferences"/> form, e.g. <c>"Ctrl+OemTilde"</c>.</returns>
+    public static string EffectiveDialectKey(string setting, IEnumerable<string> otherKeys) =>
+        (setting.Length > 0) ? setting
+        : otherKeys.Any(HoldsBareBacktick) ? "Ctrl+OemTilde"
+        : "OemTilde";
+
+    private static bool HoldsBareBacktick(string keybind) =>
+        KeybindHelper.ParseKeybind(keybind, out Key key, out KeyModifiers modifiers) && (key == Key.OemTilde) && (modifiers == KeyModifiers.None);
+
     public string PopOutAircraftListKey => _data.PopOutAircraftListKey;
     public string PopOutGroundViewKey => _data.PopOutGroundViewKey;
     public string PopOutRadarViewKey => _data.PopOutRadarViewKey;
@@ -2094,9 +2138,10 @@ public sealed partial class UserPreferences
         Save();
     }
 
-    public void SetAlwaysOnTopKey(string key)
+    /// <summary>Stores the Radar dialect key; an empty key leaves it unset, so <see cref="DialectKey"/> computes it.</summary>
+    public void SetDialectKey(string key)
     {
-        _data.AlwaysOnTopKey = key;
+        _data.RadarDialectKey = key;
         Save();
     }
 
@@ -3324,7 +3369,7 @@ public sealed partial class UserPreferences
             AircraftSelectKey = GetFieldOr(obj, "aircraftSelectKey", "Add"),
             FocusInputKey = GetFieldOr(obj, "focusInputKey", "OemTilde"),
             TakeControlKey = GetFieldOr(obj, "takeControlKey", "Ctrl+T"),
-            AlwaysOnTopKey = GetFieldOr(obj, "alwaysOnTopKey", "Ctrl+Shift+T"),
+            RadarDialectKey = GetFieldOr(obj, "radarDialectKey", ""),
             QuickBookmarkKey = GetFieldOr(obj, "quickBookmarkKey", "Ctrl+B"),
             PopOutAircraftListKey = GetFieldOr(obj, "popOutAircraftListKey", "Ctrl+Shift+L"),
             PopOutGroundViewKey = GetFieldOr(obj, "popOutGroundViewKey", "Ctrl+Shift+G"),
@@ -3849,7 +3894,7 @@ public sealed partial class UserPreferences
         public string AircraftSelectKey { get; set; } = "Add";
         public string FocusInputKey { get; set; } = "OemTilde";
         public string TakeControlKey { get; set; } = "Ctrl+T";
-        public string AlwaysOnTopKey { get; set; } = "Ctrl+Shift+T";
+        public string RadarDialectKey { get; set; } = "";
         public string QuickBookmarkKey { get; set; } = "Ctrl+B";
         public string PopOutAircraftListKey { get; set; } = "Ctrl+Shift+L";
         public string PopOutGroundViewKey { get; set; } = "Ctrl+Shift+G";

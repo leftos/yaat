@@ -22,8 +22,6 @@ namespace Yaat.Client.Views;
 /// <list type="bullet">
 /// <item><b>Focus command input</b> — focuses whichever command input is visible (docked or popped-out
 /// terminal). Scoped to <see cref="MainViewModel"/>-backed windows plus Strips/TDLS and the Scope window.</item>
-/// <item><b>Always on top</b> — toggles the focused window's topmost state via
-/// <see cref="IAlwaysOnTopToggle"/>.</item>
 /// <item><b>Panel toggles</b> — the pop-out keys (aircraft list, ground, Scope, terminal, controllers, METAR)
 /// and the favorites-bar key flip their flag on the <see cref="MainViewModel"/>, the same flag the View menu's
 /// checkable item binds. Scoped to YAAT working windows.</item>
@@ -49,9 +47,10 @@ internal static class WindowHotkeys
 
     /// <summary>
     /// The chords bound in code rather than in Settings (here, and Find in the Strips and vTDLS views, the ground view's
-    /// debug overlay and the Notes window's stamp), by the action name Settings shows when a configured key would take one
-    /// of them. The Notes find and replace rows are left out on macOS, where the Notes window takes Cmd chords Settings
-    /// cannot capture, so they could only report false clashes.
+    /// debug overlay, the Notes window's stamp, and the Radar's top-down mode (Ctrl+Shift+T) and recall (Ctrl+R) keys), by the
+    /// action name Settings shows when a configured key would take one of them. The Notes find and replace rows and the Radar's
+    /// top-down mode and recall rows are left out on macOS, where those keys are Cmd chords Settings cannot capture, so they
+    /// could only report false clashes.
     /// </summary>
     internal static readonly IReadOnlyList<(string Name, string Chord)> FixedChords = FixedChordsFor(OperatingSystem.IsMacOS());
 
@@ -70,13 +69,20 @@ internal static class WindowHotkeys
     ];
 
     /// <summary>Builds the fixed-chord rows for a platform, in the order Settings shows them.</summary>
-    /// <param name="mac">Whether to leave out the Notes window's find and replace chords, which are Cmd chords there.</param>
+    /// <param name="mac">
+    /// Whether to leave out the Notes window's find and replace chords and the Radar's top-down mode and recall chords, which
+    /// are Cmd chords there.
+    /// </param>
     /// <returns>The rows bound in code rather than in Settings.</returns>
     internal static IReadOnlyList<(string Name, string Chord)> FixedChordsFor(bool mac) =>
         [
             ("Measure tool", MeasureChord),
             ("Strips and vTDLS find", "Ctrl+F"),
-            .. (mac ? Array.Empty<(string Name, string Chord)>() : [("Notes find", "Ctrl+F"), ("Notes replace", "Ctrl+H")]),
+            .. (
+                mac
+                    ? Array.Empty<(string Name, string Chord)>()
+                    : [("Notes find", "Ctrl+F"), ("Notes replace", "Ctrl+H"), ("Radar top-down mode", "Ctrl+Shift+T"), ("Radar recall", "Ctrl+R")]
+            ),
             ("Ground view debug overlay", "Ctrl+D"),
             ("Notes stamp", NotesStampChord),
         ];
@@ -117,13 +123,6 @@ internal static class WindowHotkeys
         if (IsFocusInputScope(window) && Matches(vm.Preferences.FocusInputKey, e))
         {
             vm.FocusCommandInput();
-            e.Handled = true;
-            return;
-        }
-
-        if (window is IAlwaysOnTopToggle toggle && Matches(vm.Preferences.AlwaysOnTopKey, e))
-        {
-            toggle.ToggleAlwaysOnTop();
             e.Handled = true;
             return;
         }
@@ -191,8 +190,9 @@ internal static class WindowHotkeys
         }
     }
 
-    private static bool Matches(string keybind, KeyEventArgs e) =>
-        KeybindHelper.ParseKeybind(keybind, out Key key, out KeyModifiers mods) && e.Key == key && e.KeyModifiers == mods;
+    /// <summary>Whether a press is exactly a stored keybind: the same key and the same modifiers, no more and no fewer.</summary>
+    internal static bool Matches(string keybind, KeyEventArgs e) =>
+        KeybindHelper.ParseKeybind(keybind, out Key key, out KeyModifiers mods) && (e.Key == key) && (e.KeyModifiers == mods);
 
     /// <summary>
     /// True for the windows the focus-input hotkey should reach. MainWindow and the main pop-outs

@@ -3,7 +3,7 @@ using Yaat.Client.Services;
 
 namespace Yaat.Client.Views;
 
-public partial class ControllersWindow : Window, IAlwaysOnTopToggle
+public partial class ControllersWindow : Window
 {
     private readonly WindowGeometryHelper _geometryHelper;
 
@@ -16,6 +16,4 @@ public partial class ControllersWindow : Window, IAlwaysOnTopToggle
         _geometryHelper = new WindowGeometryHelper(this, preferences, "Controllers", 360, 480);
         _geometryHelper.Restore();
     }
-
-    public void ToggleAlwaysOnTop() => _geometryHelper.ToggleTopmost();
 }

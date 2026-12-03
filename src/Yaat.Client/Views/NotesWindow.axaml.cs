@@ -20,7 +20,7 @@ namespace Yaat.Client.Views;
 /// The Notes window: free text for a training note, kept by its <see cref="NotesViewModel"/> until cleared, with a stamp of
 /// the sim time and the selected callsign at the caret (the Stamp button or Ctrl+Shift+N). One window per view model.
 /// </summary>
-public partial class NotesWindow : Window, IAlwaysOnTopToggle
+public partial class NotesWindow : Window
 {
     private static readonly ILogger Log = AppLog.CreateLogger<NotesWindow>();
     private static readonly ConditionalWeakTable<NotesViewModel, NotesWindow> OpenWindows = [];
@@ -94,9 +94,6 @@ public partial class NotesWindow : Window, IAlwaysOnTopToggle
         window.Show();
         return window;
     }
-
-    /// <inheritdoc />
-    public void ToggleAlwaysOnTop() => _geometryHelper.ToggleTopmost();
 
     // The find and replace gestures live in the text area's own key bindings, so they only fire once its caret has the
     // focus: a newly opened or re-fronted window puts it there rather than making the user click the text first.
