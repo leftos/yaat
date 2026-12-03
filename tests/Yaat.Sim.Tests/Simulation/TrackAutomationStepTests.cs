@@ -362,8 +362,49 @@ public class TrackAutomationStepTests
         Assert.True(aircraft.Track.Owner!.MatchesPosition(Student));
     }
 
+    /// <summary>
+    /// With auto-accept turned off the delay no longer decides a handoff between two positions the student does not
+    /// work: that pair auto-accepts on the five-second floor. A handoff the student sends stays pending, because it
+    /// follows the operator's delay, which is off.
+    /// </summary>
     [Fact]
-    public void AutoAcceptDisabledOutsideSoloDoesNothing()
+    public void AutoAcceptDisabledOutsideSolo_AcceptsOnlyANonStudentHandoff()
+    {
+        if (Engine() is not { } fromStudent)
+        {
+            return;
+        }
+
+        SimScenarioState studentScenario = fromStudent.Scenario!;
+        studentScenario.AutoAcceptDelay = TimeSpan.Zero;
+        AircraftState sentByStudent = AirborneOwned(fromStudent, Student, 5000);
+        sentByStudent.Track.HandoffPeer = Nct4U;
+        sentByStudent.Track.HandoffInitiatedAt = studentScenario.ElapsedSeconds;
+
+        AiTestFixture.Tick(fromStudent, 10);
+
+        Assert.NotNull(sentByStudent.Track.HandoffPeer);
+        Assert.True(sentByStudent.Track.Owner!.MatchesPosition(Student));
+
+        SimulationEngine betweenOthers = Engine()!;
+        SimScenarioState otherScenario = betweenOthers.Scenario!;
+        otherScenario.AutoAcceptDelay = TimeSpan.Zero;
+        AircraftState betweenNonStudentPositions = AirborneOwned(betweenOthers, Nct4U, 5000);
+        betweenNonStudentPositions.Track.HandoffPeer = Nct4Q;
+        betweenNonStudentPositions.Track.HandoffInitiatedAt = otherScenario.ElapsedSeconds;
+
+        AiTestFixture.Tick(betweenOthers, 4);
+
+        Assert.NotNull(betweenNonStudentPositions.Track.HandoffPeer);
+
+        AiTestFixture.Tick(betweenOthers, 1);
+
+        Assert.Null(betweenNonStudentPositions.Track.HandoffPeer);
+        Assert.True(betweenNonStudentPositions.Track.Owner!.MatchesPosition(Nct4Q));
+    }
+
+    [Fact]
+    public void NonStudentHandoff_WithAutoAcceptOff_AcceptsAfterFiveSeconds()
     {
         if (Engine() is not { } engine)
         {
@@ -371,15 +412,109 @@ public class TrackAutomationStepTests
         }
 
         SimScenarioState scenario = engine.Scenario!;
-        scenario.AutoAcceptDelay = TimeSpan.Zero;
+        scenario.AutoAcceptDelay = TimeSpan.FromSeconds(-1);
+        AircraftState aircraft = AirborneOwned(engine, Nct4U, 5000);
+        aircraft.Track.HandoffPeer = Nct4Q;
+        aircraft.Track.HandoffInitiatedAt = scenario.ElapsedSeconds;
+
+        AiTestFixture.Tick(engine, 4);
+
+        Assert.NotNull(aircraft.Track.HandoffPeer);
+        Assert.True(aircraft.Track.Owner!.MatchesPosition(Nct4U));
+
+        AiTestFixture.Tick(engine, 1);
+
+        Assert.Null(aircraft.Track.HandoffPeer);
+        Assert.True(aircraft.Track.Owner!.MatchesPosition(Nct4Q));
+    }
+
+    [Fact]
+    public void NonStudentHandoff_WithALongDelay_AcceptsAfterFiveSeconds()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        SimScenarioState scenario = engine.Scenario!;
+        scenario.AutoAcceptDelay = TimeSpan.FromSeconds(30);
+        AircraftState aircraft = AirborneOwned(engine, Nct4U, 5000);
+        aircraft.Track.HandoffPeer = Nct4Q;
+        aircraft.Track.HandoffInitiatedAt = scenario.ElapsedSeconds;
+
+        AiTestFixture.Tick(engine, 4);
+
+        Assert.NotNull(aircraft.Track.HandoffPeer);
+
+        AiTestFixture.Tick(engine, 1);
+
+        Assert.Null(aircraft.Track.HandoffPeer);
+        Assert.True(aircraft.Track.Owner!.MatchesPosition(Nct4Q));
+    }
+
+    [Fact]
+    public void HandoffToTheStudent_OutsideSolo_IsNeverAutoAccepted()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        SimScenarioState scenario = engine.Scenario!;
+        scenario.AutoAcceptDelay = TimeSpan.FromSeconds(5);
+        AircraftState aircraft = AirborneOwned(engine, Nct4U, 5000);
+        aircraft.Track.HandoffPeer = Student;
+        aircraft.Track.HandoffInitiatedAt = scenario.ElapsedSeconds;
+
+        AiTestFixture.Tick(engine, 30);
+
+        Assert.NotNull(aircraft.Track.HandoffPeer);
+        Assert.True(aircraft.Track.Owner!.MatchesPosition(Nct4U));
+    }
+
+    [Fact]
+    public void HandoffFromTheStudent_WithAutoAcceptOff_StaysPending()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        SimScenarioState scenario = engine.Scenario!;
+        scenario.AutoAcceptDelay = TimeSpan.FromSeconds(-1);
         AircraftState aircraft = AirborneOwned(engine, Student, 5000);
         aircraft.Track.HandoffPeer = Nct4U;
         aircraft.Track.HandoffInitiatedAt = scenario.ElapsedSeconds;
 
-        AiTestFixture.Tick(engine, 10);
+        AiTestFixture.Tick(engine, 30);
 
         Assert.NotNull(aircraft.Track.HandoffPeer);
         Assert.True(aircraft.Track.Owner!.MatchesPosition(Student));
+    }
+
+    [Fact]
+    public void HandoffFromTheStudent_FollowsTheDelay()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        SimScenarioState scenario = engine.Scenario!;
+        scenario.AutoAcceptDelay = TimeSpan.FromSeconds(10);
+        AircraftState aircraft = AirborneOwned(engine, Student, 5000);
+        aircraft.Track.HandoffPeer = Nct4U;
+        aircraft.Track.HandoffInitiatedAt = scenario.ElapsedSeconds;
+
+        AiTestFixture.Tick(engine, 9);
+
+        Assert.NotNull(aircraft.Track.HandoffPeer);
+        Assert.True(aircraft.Track.Owner!.MatchesPosition(Student));
+
+        AiTestFixture.Tick(engine, 1);
+
+        Assert.Null(aircraft.Track.HandoffPeer);
+        Assert.True(aircraft.Track.Owner!.MatchesPosition(Nct4U));
     }
 
     [Fact]
