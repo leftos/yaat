@@ -12,7 +12,7 @@ internal sealed record ScopeKeyBinding(Key Key, KeyModifiers Modifiers, ScopePro
 
 /// <summary>
 /// The Radar's key table: which key, with which modifiers, starts which entry word in which dialect. A row matches only the
-/// exact modifiers it names, so Shift+F3 never matches F3. The table holds STARS rows only.
+/// exact modifiers it names, so Shift+F3 never matches F3. The table holds the STARS and ERAM rows.
 /// </summary>
 internal static class ScopeKeyTable
 {
@@ -24,6 +24,17 @@ internal static class ScopeKeyTable
         new(Key.F7, KeyModifiers.None, ScopeProfileKind.Stars, "MF "),
         new(Key.F11, KeyModifiers.None, ScopeProfileKind.Stars, "CA "),
         new(Key.End, KeyModifiers.None, ScopeProfileKind.Stars, "MIN "),
+        new(Key.F1, KeyModifiers.None, ScopeProfileKind.Eram, "QF "),
+        new(Key.F2, KeyModifiers.None, ScopeProfileKind.Eram, "QP "),
+        new(Key.F3, KeyModifiers.None, ScopeProfileKind.Eram, "QT "),
+        new(Key.F4, KeyModifiers.None, ScopeProfileKind.Eram, "QX "),
+        new(Key.F5, KeyModifiers.None, ScopeProfileKind.Eram, "QZ "),
+        new(Key.F6, KeyModifiers.None, ScopeProfileKind.Eram, "QU "),
+        new(Key.F7, KeyModifiers.None, ScopeProfileKind.Eram, "QL "),
+        new(Key.F8, KeyModifiers.None, ScopeProfileKind.Eram, "QQ "),
+        new(Key.F9, KeyModifiers.None, ScopeProfileKind.Eram, "QB "),
+        new(Key.F1, KeyModifiers.Shift, ScopeProfileKind.Eram, "DM "),
+        new(Key.F8, KeyModifiers.Shift, ScopeProfileKind.Eram, "QR "),
     ];
 
     /// <summary>

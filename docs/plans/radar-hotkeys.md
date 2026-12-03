@@ -15,7 +15,7 @@
 | Radar tunnel handler | src/Yaat.Client/Views/Scope/ScopeView.axaml.cs:212 (AddHandler Tunnel on the top level), body :238-280 | Esc chain, Ctrl+M, Ctrl+Shift+T (TDM). Only while the Scope has focus (`IsKeyFocusInside`, :299-310): always in a pop-out, only on Scope focus when docked |
 | Canvas key path | src/Yaat.Client/Views/Scope/ScopeCanvas.cs:566-570 raises `EntryKeyDown`; ScopeView.axaml.cs:91 subscribes `OnCanvasKeyDown` (:327) | `RunKeyHooks` (route drawing, ScopeView.Features.cs:98), then `RunEntryKey` (:337-370) |
 | Text typing | ScopeView `OnCanvasTextInput` -> `ScopeViewModel.TypeEntryText` (ScopeViewModel.Entry.cs:215-228) | STARS uppercases printable ASCII; ERAM and Mixed drop control characters only; ERAM maps `[` `]` backtick `~` (src/Yaat.Client/Views/Scope/Entries/ScopeEramKeys.cs:15-45) |
-| Key table | `ScopeView.RunScopeKey` (canvas `EntryKeyDown` -> `ScopeView.OnCanvasKeyDown` -> `RunEntryKey`) -> `ScopeViewModel.StartKeyEntry` (ScopeViewModel.Entry.cs) over `ScopeKeyTable` (Views/Scope/Entries/ScopeKeyTable.cs) | Built (slices 0 and 1): F3 INIT, F4 TERM, F5 HND, F7 MF, F11 CA and End MIN, each with exactly no modifier (Shift, Ctrl or Alt pass on); STARS rows only; on Mixed the dialect is the selected track's owner's (`MixedKeyDialect`), or with no or an unowned track the one dialect that binds the key; ERAM and EuroScope get false; the seed replaces the preview, drops a pending *T anchor and resets entry history |
+| Key table | `ScopeView.RunScopeKey` (canvas `EntryKeyDown` -> `ScopeView.OnCanvasKeyDown` -> `RunEntryKey`) -> `ScopeViewModel.StartKeyEntry` (ScopeViewModel.Entry.cs) over `ScopeKeyTable` (Views/Scope/Entries/ScopeKeyTable.cs) | Built (slices 0 and 1): F3 INIT, F4 TERM, F5 HND, F7 MF, F11 CA and End MIN, each with exactly no modifier (Shift, Ctrl or Alt pass on); slice 2 added the ERAM rows, F1 QF, F2 QP, F3 QT, F4 QX, F5 QZ, F6 QU, F7 QL, F8 QQ, F9 QB, Shift+F1 DM and Shift+F8 QR; on Mixed the dialect is the selected track's owner's (`MixedKeyDialect`), or with no or an unowned track the one dialect that binds the key; EuroScope gets false; the seed replaces the preview, drops a pending *T anchor and resets entry history |
 | Editing keys | ScopeView.axaml.cs:344-370 | Ctrl+R recall (`ActionModifier`; the user guide says ERAM and Mixed), Enter runs, Back, Up/Down history; other Ctrl/Alt/Meta chords pass on; no Left/Right, Home, End, Ins, Del, PgUp, PgDn handling |
 | Bar Esc | src/Yaat.Client/Views/Scope/Toolbar/Dcb/StarsDcbBar.cs:354, Toolbar/Eram/EramBar.cs:371 | Esc closes DCB submenu or ERAM menu; the Scope's Esc chain leaves it alone while a submenu is open (ScopeView.axaml.cs:262-267) |
 | Esc chain | ScopeView.Features.cs:105-116 (`HandleEscape`) | anchor, measure prompt, canvas modes, VM modes, entry, drag, measure, tools, rings |
@@ -71,16 +71,16 @@ Status codes: BOUND = works in YAAT Radar today; PARTIAL; NONE = nothing happens
 
 | Key | CRC action | YAAT Radar today | Clash |
 | --- | --- | --- | --- |
-| F1 | Start QF (flight-plan readout) | NONE (StartStarsFunctionEntry returns false off STARS, ScopeViewModel.Entry.cs:241-244) | none |
+| F1 | Start QF (flight-plan readout) | BOUND (slice 2) | none |
 | Shift+F1 | Start DM | NONE | none |
 | F2 | Start QP | NONE | none |
-| Shift+F2 | Start QD | NONE | none |
+| Shift+F2 | Start QD | NONE: CRC-local, YAAT does not implement it; unbound (YAAT-3409) | none |
 | F3 | Start QT | NONE | F3 is STARS INIT only on STARS |
 | F4 | Start QX | NONE | none |
 | F5 | Start QZ | NONE | none |
 | F6 | Start QU | NONE | none |
 | F7 | Start QL | NONE | none |
-| Shift+F7 | Start WR | NONE | none |
+| Shift+F7 | Start WR | NONE: CRC-local, YAAT does not implement it; unbound (YAAT-3409) | none |
 | F8 | Start QQ | NONE | none |
 | Shift+F8 | Start QR | NONE | none |
 | F9 | Start QB | NONE | none |
@@ -122,7 +122,7 @@ Cost: S = one table line, M = new handler/state, L = new feature.
 | Rank | Key | Value | Cost | Why |
 | --- | --- | --- | --- | --- |
 | 1 | STARS End (MIN) | High: the item's headline key; two-click separation check | S: add a word seed; `MIN` parses, MinSep state exists | Needs a decision whether End seeds `MIN ` and waits for the two track clicks |
-| 2 | ERAM F1-F9 and Shift+F1/F2/F7/F8 command starters | High for ERAM: QF/QP/QT/QX are the daily commands; F-keys are how ERAM controllers start them | S-M: the seeding mechanism exists; new table for ERAM; which words are accepted by the ERAM entry builder is unmeasured (ScopeEramEntryBuilder.cs) | Entry on ERAM is free text, so the key only seeds text |
+| 2 | ERAM F1-F9 and Shift+F1/F8 command starters (Shift+F2/F7 unbound, YAAT-3409) | High for ERAM: QF/QP/QT/QX are the daily commands; F-keys are how ERAM controllers start them | S-M: the seeding mechanism exists; new rows for ERAM; built as slice 2, every seeded word is in `EramEntryVerbs.All` | Entry on ERAM is free text, so the key only seeds text |
 | 3 | STARS F9 / F6 / F2 / F13 | Medium: VFR plan (VP), flight data (DA), reposition (RP), coordination | M-L: each needs a parser word and a server-side action (StarsEntryParser.cs:384-393 has none) | Not just keys |
 | 4 | STARS F1 beaconator (hold), ERAM F10 type (hold) | Medium-high for a trainer reading beacons and types | M: needs a KeyUp path and a render override (DatablockText.cs) | Hold semantics are new |
 | 5 | STARS Ctrl+F1..F11 DCB shortcuts and Ins PREF | Medium: mouse clicks do the same today | M: each routes to an existing bar command; Ctrl+Fn are free in YAAT | Cheap per key once a bar-command dispatcher exists |
@@ -137,7 +137,7 @@ Slice 0 (built; prereq, one small change): a key-table seam. Replace the hard-co
 
 Slice 1 (built; STARS End = MIN, the item's example): add End to the table, seeding `MIN ` (or `MIN` then waits); decide Enter vs click behaviour with ScopeViewModel.MinSep.cs `TryRunMinSep`/`CompletesMinSep`. Update USER_GUIDE.md:275.
 
-Slice 2 (ERAM F-key starters): ERAM table F1-F9 plus the Shift variants, seeding `QF ` etc. Mixed is decided and built (`ScopeViewModel.MixedKeyDialect`: the selected track's dialect, else the only dialect that binds the key); it needs ERAM rows in `ScopeKeyTable` and a check that ScopeEramEntryBuilder accepts every seeded word.
+Slice 2 (built; ERAM F-key starters): ERAM rows in `ScopeKeyTable` for F1-F9, Shift+F1 DM and Shift+F8 QR, seeding `QF ` etc.; Mixed uses `ScopeViewModel.MixedKeyDialect` (the selected track's dialect, else the only dialect that binds the key). Every seeded word is in `EramEntryVerbs.All`, the gate the ERAM entry passes. Shift+F2 (QD) and Shift+F7 (WR) are CRC-local commands YAAT does not implement, so they stay unbound (YAAT-3409).
 
 Slice 3 (clash fixes, can go first): decide the backtick policy (Radar swallows OemTilde when the Scope has focus, or the focus-input key defaults to something else), and add a note that Ctrl+Shift+T is shared. Needs a failing test first (CLAUDE.md TDD rule).
 

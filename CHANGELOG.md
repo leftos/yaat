@@ -9,6 +9,7 @@
 - The Scenario Editor's strip checks warn when an aircraft's spawn bay is unavailable to the student position or unused because no strip prints at spawn.
 - The Radar View's Ctrl+hover label lists the sector slices over the point with their facility, highlighting the hovered aircraft's slice.
 - On STARS, End starts a MIN entry; on Mixed, the STARS function keys and End work unless an ERAM-owned track is selected.
+- On ERAM, F1-F9, Shift+F1 and Shift+F8 start their CRC entries (QF, QP, QT, QX, QZ, QU, QL, QQ, QB, DM, QR).
 
 ### Fixed
 

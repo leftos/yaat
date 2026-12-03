@@ -1917,7 +1917,7 @@ public class ScopeEntryTests
     }
 
     [AvaloniaFact]
-    public async Task F3_OnEram_IsNotHandled()
+    public async Task F3_OnEram_StartsTheQtEntry()
     {
         (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
         try
@@ -1928,8 +1928,8 @@ public class ScopeEntryTests
 
             window.DispatchKey(Key.F3);
 
-            Assert.Equal("", scope.EntryText);
-            Assert.Equal([false], handled);
+            Assert.Equal("QT ", scope.EntryText);
+            Assert.Equal([true], handled);
         }
         finally
         {
@@ -2088,13 +2088,8 @@ public class ScopeEntryTests
         }
     }
 
-    [AvaloniaTheory]
-    [InlineData(Key.F3, "INIT ")]
-    [InlineData(Key.F4, "TERM ")]
-    [InlineData(Key.F5, "HND ")]
-    [InlineData(Key.F7, "MF ")]
-    [InlineData(Key.F11, "CA ")]
-    public async Task AFunctionKey_OnMixed_WithAnUnownedTrackSelectedAt200Nm_StartsItsEntry(Key key, string word)
+    [AvaloniaFact]
+    public async Task F11_OnMixed_WithAnUnownedTrackSelectedAt200Nm_StartsTheCaEntry()
     {
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
         try
@@ -2108,9 +2103,75 @@ public class ScopeEntryTests
             AircraftModel unowned = AddAircraft(main, "SKW5410", 5000);
             main.SelectedAircraft = unowned;
 
+            window.DispatchKey(Key.F11);
+
+            Assert.Equal("CA ", scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.F3)]
+    [InlineData(Key.F4)]
+    [InlineData(Key.F5)]
+    [InlineData(Key.F7)]
+    public async Task AFunctionKey_OnMixed_WithAnUnownedTrackSelectedAt200Nm_ThatBothDialectsBind_PassesOn(Key key)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            main.PickScopeProfileByHand(ScopeProfileKind.Mixed);
+            Assert.Equal(ScopeTemplates.MixedId, scope.TemplateId);
+            scope.RangeNm = 200;
+            Assert.Equal(ScopeTemplates.EramId, scope.EffectiveBand.Unowned);
+            AircraftModel unowned = AddAircraft(main, "SKW5410", 5000);
+            main.SelectedAircraft = unowned;
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
             window.DispatchKey(key);
 
+            Assert.Equal("FH", scope.EntryText);
+            Assert.Equal([false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.F1, RawInputModifiers.None, "QF ")]
+    [InlineData(Key.F2, RawInputModifiers.None, "QP ")]
+    [InlineData(Key.F6, RawInputModifiers.None, "QU ")]
+    [InlineData(Key.F8, RawInputModifiers.None, "QQ ")]
+    [InlineData(Key.F9, RawInputModifiers.None, "QB ")]
+    [InlineData(Key.F1, RawInputModifiers.Shift, "DM ")]
+    [InlineData(Key.F8, RawInputModifiers.Shift, "QR ")]
+    public async Task AnEramOnlyKey_OnMixed_WithAnUnownedTrackSelectedAt200Nm_StartsItsEntry(Key key, RawInputModifiers modifiers, string word)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            main.PickScopeProfileByHand(ScopeProfileKind.Mixed);
+            Assert.Equal(ScopeTemplates.MixedId, scope.TemplateId);
+            // Past 120 NM the Mixed profile draws an unowned track as ERAM, so only the key's single binding dialect can act.
+            scope.RangeNm = 200;
+            Assert.Equal(ScopeTemplates.EramId, scope.EffectiveBand.Unowned);
+            AircraftModel unowned = AddAircraft(main, "SKW5410", 5000);
+            main.SelectedAircraft = unowned;
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(key, modifiers);
+
             Assert.Equal(word, scope.EntryText);
+            Assert.Equal([true], handled);
         }
         finally
         {
@@ -2159,15 +2220,85 @@ public class ScopeEntryTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task F11_OnEram_IsNotHandled()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        try
+        {
+            FocusCanvas(window, view);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.F11);
+
+            Assert.Equal("FH", scope.EntryText);
+            Assert.Equal([false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.F1, RawInputModifiers.None, "QF ")]
+    [InlineData(Key.F2, RawInputModifiers.None, "QP ")]
+    [InlineData(Key.F3, RawInputModifiers.None, "QT ")]
+    [InlineData(Key.F4, RawInputModifiers.None, "QX ")]
+    [InlineData(Key.F5, RawInputModifiers.None, "QZ ")]
+    [InlineData(Key.F6, RawInputModifiers.None, "QU ")]
+    [InlineData(Key.F7, RawInputModifiers.None, "QL ")]
+    [InlineData(Key.F8, RawInputModifiers.None, "QQ ")]
+    [InlineData(Key.F9, RawInputModifiers.None, "QB ")]
+    [InlineData(Key.F1, RawInputModifiers.Shift, "DM ")]
+    [InlineData(Key.F8, RawInputModifiers.Shift, "QR ")]
+    public async Task AFunctionKey_OnEram_StartsItsEntry(Key key, RawInputModifiers modifiers, string word)
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        try
+        {
+            FocusCanvas(window, view);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(key, modifiers);
+
+            Assert.Equal(word, scope.EntryText);
+            Assert.Equal([true], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task F11_OnMixed_WithNoTrackSelected_StartsTheCaEntry()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+
+            window.DispatchKey(Key.F11);
+
+            Assert.Equal("CA ", scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(Key.F3)]
     [InlineData(Key.F4)]
     [InlineData(Key.F5)]
     [InlineData(Key.F7)]
-    [InlineData(Key.F11)]
-    public async Task AFunctionKey_OnEram_IsNotHandled(Key key)
+    public async Task AFunctionKey_OnMixed_WithNoTrackSelected_ThatBothDialectsBind_PassesOn(Key key)
     {
-        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
         try
         {
             FocusCanvas(window, view);
@@ -2186,21 +2317,26 @@ public class ScopeEntryTests
     }
 
     [AvaloniaTheory]
-    [InlineData(Key.F3, "INIT ")]
-    [InlineData(Key.F4, "TERM ")]
-    [InlineData(Key.F5, "HND ")]
-    [InlineData(Key.F7, "MF ")]
-    [InlineData(Key.F11, "CA ")]
-    public async Task AFunctionKey_OnMixed_WithNoTrackSelected_StartsItsEntry(Key key, string word)
+    [InlineData(Key.F1, RawInputModifiers.None, "QF ")]
+    [InlineData(Key.F2, RawInputModifiers.None, "QP ")]
+    [InlineData(Key.F6, RawInputModifiers.None, "QU ")]
+    [InlineData(Key.F8, RawInputModifiers.None, "QQ ")]
+    [InlineData(Key.F9, RawInputModifiers.None, "QB ")]
+    [InlineData(Key.F1, RawInputModifiers.Shift, "DM ")]
+    [InlineData(Key.F8, RawInputModifiers.Shift, "QR ")]
+    public async Task AnEramOnlyKey_OnMixed_WithNoTrackSelected_StartsItsEntry(Key key, RawInputModifiers modifiers, string word)
     {
         (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
         try
         {
             FocusCanvas(window, view);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
 
-            window.DispatchKey(key);
+            window.DispatchKey(key, modifiers);
 
             Assert.Equal(word, scope.EntryText);
+            Assert.Equal([true], handled);
         }
         finally
         {
@@ -2233,12 +2369,36 @@ public class ScopeEntryTests
     }
 
     [AvaloniaTheory]
-    [InlineData(Key.F3)]
-    [InlineData(Key.F4)]
-    [InlineData(Key.F5)]
-    [InlineData(Key.F7)]
-    [InlineData(Key.F11)]
-    public async Task AFunctionKey_OnMixed_WithAnEramOwnedTrackSelected_PassesOn(Key key)
+    [InlineData(Key.F1, RawInputModifiers.None)]
+    [InlineData(Key.F2, RawInputModifiers.None)]
+    [InlineData(Key.F6, RawInputModifiers.None)]
+    [InlineData(Key.F8, RawInputModifiers.None)]
+    [InlineData(Key.F9, RawInputModifiers.None)]
+    [InlineData(Key.F1, RawInputModifiers.Shift)]
+    [InlineData(Key.F8, RawInputModifiers.Shift)]
+    public async Task AnEramOnlyKey_OnMixed_WithAStarsOwnedTrackSelected_PassesOn(Key key, RawInputModifiers modifiers)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectStarsOwnedTrack(main);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(key, modifiers);
+
+            Assert.Equal("FH", scope.EntryText);
+            Assert.Equal([false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task F11_OnMixed_WithAnEramOwnedTrackSelected_PassesOn()
     {
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
         try
@@ -2248,7 +2408,66 @@ public class ScopeEntryTests
             Type(window, "FH");
             List<bool> handled = WatchHandled(view);
 
-            window.DispatchKey(key);
+            window.DispatchKey(Key.F11);
+
+            Assert.Equal("FH", scope.EntryText);
+            Assert.Equal([false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.F1, RawInputModifiers.None, "QF ")]
+    [InlineData(Key.F2, RawInputModifiers.None, "QP ")]
+    [InlineData(Key.F3, RawInputModifiers.None, "QT ")]
+    [InlineData(Key.F4, RawInputModifiers.None, "QX ")]
+    [InlineData(Key.F5, RawInputModifiers.None, "QZ ")]
+    [InlineData(Key.F6, RawInputModifiers.None, "QU ")]
+    [InlineData(Key.F7, RawInputModifiers.None, "QL ")]
+    [InlineData(Key.F8, RawInputModifiers.None, "QQ ")]
+    [InlineData(Key.F9, RawInputModifiers.None, "QB ")]
+    [InlineData(Key.F1, RawInputModifiers.Shift, "DM ")]
+    [InlineData(Key.F8, RawInputModifiers.Shift, "QR ")]
+    public async Task AFunctionKey_OnMixed_WithAnEramOwnedTrackSelected_StartsTheEramEntry(Key key, RawInputModifiers modifiers, string word)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectEramOwnedTrack(main);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(key, modifiers);
+
+            Assert.Equal(word, scope.EntryText);
+            Assert.Equal([true], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.F2, RawInputModifiers.Shift)]
+    [InlineData(Key.F7, RawInputModifiers.Shift)]
+    [InlineData(Key.F1, RawInputModifiers.Control)]
+    [InlineData(Key.F1, RawInputModifiers.Alt)]
+    public async Task AModifiedKey_OnMixed_WithAnEramOwnedTrackSelected_PassesOn(Key key, RawInputModifiers modifiers)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectEramOwnedTrack(main);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(key, modifiers);
 
             Assert.Equal("FH", scope.EntryText);
             Assert.Equal([false], handled);
@@ -2263,6 +2482,8 @@ public class ScopeEntryTests
     [InlineData(Key.F3, RawInputModifiers.Shift)]
     [InlineData(Key.F3, RawInputModifiers.Control)]
     [InlineData(Key.F3, RawInputModifiers.Alt)]
+    [InlineData(Key.F2, RawInputModifiers.Shift)]
+    [InlineData(Key.F7, RawInputModifiers.Shift)]
     [InlineData(Key.End, RawInputModifiers.Shift)]
     [InlineData(Key.End, RawInputModifiers.Control)]
     [InlineData(Key.End, RawInputModifiers.Alt)]
@@ -2289,6 +2510,8 @@ public class ScopeEntryTests
     [AvaloniaTheory]
     [InlineData(Key.F3, RawInputModifiers.Shift)]
     [InlineData(Key.F3, RawInputModifiers.Control)]
+    [InlineData(Key.F2, RawInputModifiers.Shift)]
+    [InlineData(Key.F7, RawInputModifiers.Shift)]
     [InlineData(Key.End, RawInputModifiers.Shift)]
     [InlineData(Key.End, RawInputModifiers.Control)]
     public async Task AModifiedKey_OnMixed_WithNoTrackSelected_PassesOn(Key key, RawInputModifiers modifiers)
@@ -2323,6 +2546,33 @@ public class ScopeEntryTests
             List<bool> handled = WatchHandled(view);
 
             window.DispatchKey(Key.End, RawInputModifiers.Control);
+
+            Assert.Equal("FH", scope.EntryText);
+            Assert.Equal([false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.F1, RawInputModifiers.Control)]
+    [InlineData(Key.F1, RawInputModifiers.Alt)]
+    [InlineData(Key.F3, RawInputModifiers.Control)]
+    [InlineData(Key.F3, RawInputModifiers.Alt)]
+    [InlineData(Key.F2, RawInputModifiers.Shift)]
+    [InlineData(Key.F7, RawInputModifiers.Shift)]
+    public async Task AModifiedEramKey_OnEram_LeavesTheEntryAlone(Key key, RawInputModifiers modifiers)
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        try
+        {
+            FocusCanvas(window, view);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(key, modifiers);
 
             Assert.Equal("FH", scope.EntryText);
             Assert.Equal([false], handled);
@@ -2414,20 +2664,32 @@ public class ScopeEntryTests
     }
 
     // Docked in the main window with the command box focused, the Scope's keys are the command box's: no entry starts.
-    [AvaloniaFact]
-    public async Task Docked_CommandBoxFocus_FunctionKeysAndEndLeaveTheEntryAlone()
+    [AvaloniaTheory]
+    [InlineData(ScopeProfileKind.Stars)]
+    [InlineData(ScopeProfileKind.Eram)]
+    public async Task Docked_CommandBoxFocus_FunctionKeysAndEndLeaveTheEntryAlone(ScopeProfileKind profile)
     {
         (MainWindow main, MainViewModel vm) = await MainWindowHost.BootDockedScopeAsync();
         try
         {
             ScopeViewModel scope = vm.PrimaryScope;
+            scope.ProfileKind = profile;
             scope.TypeEntryText("XYZ");
             TextBox box = main.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "CommandInput");
             Assert.True(box.Focus());
             Dispatcher.UIThread.RunJobs();
 
-            main.DispatchKey(Key.F3);
-            main.DispatchKey(Key.End);
+            if (profile == ScopeProfileKind.Stars)
+            {
+                main.DispatchKey(Key.F3);
+                main.DispatchKey(Key.End);
+            }
+            else
+            {
+                main.DispatchKey(Key.F1);
+                main.DispatchKey(Key.F3);
+                main.DispatchKey(Key.F1, RawInputModifiers.Shift);
+            }
 
             Assert.Equal("XYZ", scope.EntryText);
         }

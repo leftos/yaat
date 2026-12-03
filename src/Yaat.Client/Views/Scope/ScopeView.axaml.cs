@@ -356,8 +356,8 @@ public partial class ScopeView : UserControl
         }
     }
 
-    // A key the profile's key table binds starts its entry (F3, F4, F5, F7 and F11 on STARS, End for MIN); a key the table binds
-    // nowhere, or with another modifier, passes on.
+    // A key the profile's key table binds starts its entry (F3, F4, F5, F7, F11 and End on STARS; F1-F9, Shift+F1 and
+    // Shift+F8 on ERAM); a key the table binds nowhere, or with another modifier, passes on.
     private static bool RunScopeKey(ScopeViewModel vm, KeyEventArgs e) => vm.StartKeyEntry(e.Key, e.KeyModifiers);
 
     // The entry's keys: the key table, then the editing keys, where a chord with Ctrl, Alt or Meta other than the recall passes
