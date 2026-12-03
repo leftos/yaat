@@ -348,7 +348,7 @@
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" Spacing="4">
-              <CheckBox Content="Auto-accept handoffs after" IsChecked="{Binding SessionAutoAcceptEnabled}" VerticalAlignment="Center" />
+              <CheckBox Content="Auto-accept outgoing handoffs after" IsChecked="{Binding SessionAutoAcceptEnabled}" VerticalAlignment="Center" />
               <NumericUpDown
                 x:Name="SessionAutoAcceptDelayBox"
                 Value="{Binding SessionAutoAcceptDelaySeconds}"

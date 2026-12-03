@@ -806,8 +806,9 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Whether <paramref name="recipient"/> addresses the student's own position — either the room's student TCP, or,
-    /// when that never resolved, a TCP code that resolves back to <see cref="SimScenarioState.StudentPosition"/> the
-    /// way <see cref="TickAutoAccept"/> matches a handoff peer against it.
+    /// when that never resolved, a TCP code that resolves back to <see cref="SimScenarioState.StudentPosition"/>. The
+    /// point-out gates read it; handoff auto-accept decides a student-worked position with
+    /// <see cref="IsStudentWorkedPosition"/>.
     /// </summary>
     private static bool IsStudentRecipient(Tcp recipient, SimScenarioState scenario)
     {
@@ -832,17 +833,6 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        bool soloMode = scenario.SoloTrainingMode;
-        if (!soloMode && scenario.AutoAcceptDelay <= TimeSpan.Zero)
-        {
-            LogAutoAcceptDisabled(scenario.AutoAcceptDelay);
-            return;
-        }
-
-        // Solo mode forces a floored auto-accept for non-student positions even when the operator
-        // globally disabled auto-accept; non-solo play uses the operator's configured delay verbatim.
-        double effectiveDelaySeconds = scenario.EffectiveAutoAcceptDelaySeconds;
-
         List<AircraftState> snapshot = World.GetSnapshot();
         var pendingHandoffs = snapshot.Where(a => a.Track.HandoffPeer is not null && a.Track.HandoffInitiatedAt is not null).ToList();
         if (pendingHandoffs.Count > 0 && _logger.IsEnabled(LogLevel.Trace))
@@ -852,79 +842,177 @@ public sealed partial class SimulationEngine
 
         foreach (AircraftState aircraft in snapshot)
         {
-            if (aircraft.Track.HandoffPeer is null || aircraft.Track.HandoffInitiatedAt is null)
-            {
-                continue;
-            }
-
-            if (aircraft.Track.OwnerFromLiveFeed)
-            {
-                // A real-world handoff mirrored from the feed: it completes when the feed says so, never by
-                // the room's auto-accept (which would move the owner ahead of reality and churn every sample).
-                continue;
-            }
-
-            if (TrackEngine.IsHandoffPeerControlledByCrc(aircraft.Track.HandoffPeer, scenario, Attendance, ConsolidationState))
-            {
-                LogAutoAcceptSkippedCrcPeer(aircraft.Callsign);
-                continue;
-            }
-
-            // Auto-accept never takes a track ERAM may show as CST (7110.65 §5-4-5.e, §5-4-6.f.3 require verbal
-            // coordination then). The check reads the ERAM coverage state the step before this one left (coverage-coasting,
-            // below coverage on the display's hysteresis side, on the ground, or a QT coast track) and applies to every
-            // handoff, STARS included, by design: a low STARS handoff waits until ERAM shows the track again. It also holds
-            // after the coverage coast has expired, which only keeps the handoff pending longer.
-            if (TrackEngine.IsAutoAcceptWithheld(aircraft, NavigationDatabase.Instance))
-            {
-                LogAutoAcceptWithheld(aircraft.Callsign);
-                continue;
-            }
-
-            // Solo mode: never auto-accept a handoff to the student's own position — the student
-            // accepts it by hand (in non-solo an RPO does). Every other position auto-accepts below.
-            if (soloMode && scenario.StudentPosition is { } student && aircraft.Track.HandoffPeer.MatchesPosition(student))
-            {
-                LogAutoAcceptLeftForStudent(aircraft.Callsign);
-                continue;
-            }
-
-            double elapsed = scenario.ElapsedSeconds - aircraft.Track.HandoffInitiatedAt.Value;
-            if (elapsed >= effectiveDelaySeconds)
-            {
-                TrackOwner? previousOwner = aircraft.Track.Owner;
-                TrackOwner newOwner = aircraft.Track.HandoffPeer;
-
-                // Keep the previous owner's datablock as a white FDB (CRC WasPreviouslyOwned) after the
-                // handoff is accepted, until that controller slews to acknowledge — instead of dropping
-                // straight to an unowned green PDB. Shared with the manual ACCEPT / accept-all paths.
-                TrackEngine.MarkPreviousOwnerRetained(aircraft, previousOwner, scenario);
-                TrackEngine.MarkRecentHandoffAccepted(aircraft, previousOwner, wasForced: false, scenario);
-
-                aircraft.Track.Owner = newOwner;
-                aircraft.Track.HandoffPeer = null;
-                aircraft.Track.HandoffInitiatedAt = null;
-                aircraft.Track.HandoffRedirectedBy = null;
-                // Mirror the manual ACCEPT: flag the on-handoff trigger so a queued ONHO condition fires.
-                aircraft.Track.HandoffAccepted = true;
-
-                ScratchpadRuleEngine.Apply(aircraft, scenario.ArtccConfig?.GetStarsConfigForFacility(scenario.StudentPosition?.FacilityId ?? ""));
-
-                string fromLabel = previousOwner is not null ? TrackEngine.FormatOwner(previousOwner) : "?";
-                string toLabel = TrackEngine.FormatOwner(newOwner);
-                EmitTerminal("System", aircraft.Callsign, $"[AutoAccept] Handoff accepted " + $"({fromLabel} \u2192 {toLabel})");
-
-                LogHandoffAutoAccepted(aircraft.Callsign, fromLabel, toLabel, elapsed, scenario.ElapsedSeconds);
-            }
+            TickAutoAcceptFor(aircraft, scenario);
         }
     }
 
-    /// <summary>Logs at Trace that auto-accept is disabled by a non-positive <paramref name="delay"/>.</summary>
-    private void LogAutoAcceptDisabled(TimeSpan delay)
+    private void TickAutoAcceptFor(AircraftState aircraft, SimScenarioState scenario)
+    {
+        if (aircraft.Track.HandoffPeer is null || aircraft.Track.HandoffInitiatedAt is null)
+        {
+            return;
+        }
+
+        if (aircraft.Track.OwnerFromLiveFeed)
+        {
+            // A real-world handoff mirrored from the feed: it completes when the feed says so, never by
+            // the room's auto-accept (which would move the owner ahead of reality and churn every sample).
+            return;
+        }
+
+        if (TrackEngine.IsHandoffPeerControlledByCrc(aircraft.Track.HandoffPeer, scenario, Attendance, ConsolidationState))
+        {
+            LogAutoAcceptSkippedCrcPeer(aircraft.Callsign);
+            return;
+        }
+
+        // Auto-accept never takes a track ERAM may show as CST (7110.65 §5-4-5.e, §5-4-6.f.3 require verbal
+        // coordination then). The check reads the ERAM coverage state the step before this one left (coverage-coasting,
+        // below coverage on the display's hysteresis side, on the ground, or a QT coast track) and applies to every
+        // handoff, STARS included, by design: a low STARS handoff waits until ERAM shows the track again. It also holds
+        // after the coverage coast has expired, which only keeps the handoff pending longer.
+        if (TrackEngine.IsAutoAcceptWithheld(aircraft, NavigationDatabase.Instance))
+        {
+            LogAutoAcceptWithheld(aircraft.Callsign);
+            return;
+        }
+
+        if (AutoAcceptDelayFor(aircraft, scenario) is not { } delaySeconds)
+        {
+            return;
+        }
+
+        double elapsed = scenario.ElapsedSeconds - aircraft.Track.HandoffInitiatedAt.Value;
+        if (elapsed >= delaySeconds)
+        {
+            AcceptHandoff(aircraft, aircraft.Track.HandoffPeer, scenario, elapsed);
+        }
+    }
+
+    private void AcceptHandoff(AircraftState aircraft, TrackOwner newOwner, SimScenarioState scenario, double elapsed)
+    {
+        TrackOwner? previousOwner = aircraft.Track.Owner;
+
+        // Keep the previous owner's datablock as a white FDB (CRC WasPreviouslyOwned) after the
+        // handoff is accepted, until that controller slews to acknowledge — instead of dropping
+        // straight to an unowned green PDB. Shared with the manual ACCEPT / accept-all paths.
+        TrackEngine.MarkPreviousOwnerRetained(aircraft, previousOwner, scenario);
+        TrackEngine.MarkRecentHandoffAccepted(aircraft, previousOwner, wasForced: false, scenario);
+
+        aircraft.Track.Owner = newOwner;
+        aircraft.Track.HandoffPeer = null;
+        aircraft.Track.HandoffInitiatedAt = null;
+        aircraft.Track.HandoffRedirectedBy = null;
+        // Mirror the manual ACCEPT: flag the on-handoff trigger so a queued ONHO condition fires.
+        aircraft.Track.HandoffAccepted = true;
+
+        ScratchpadRuleEngine.Apply(aircraft, scenario.ArtccConfig?.GetStarsConfigForFacility(scenario.StudentPosition?.FacilityId ?? ""));
+
+        string fromLabel = previousOwner is not null ? TrackEngine.FormatOwner(previousOwner) : "?";
+        string toLabel = TrackEngine.FormatOwner(newOwner);
+        EmitTerminal("System", aircraft.Callsign, $"[AutoAccept] Handoff accepted " + $"({fromLabel} \u2192 {toLabel})");
+
+        LogHandoffAutoAccepted(aircraft.Callsign, fromLabel, toLabel, elapsed, scenario.ElapsedSeconds);
+    }
+
+    /// <summary>
+    /// The delay <paramref name="aircraft"/>'s pending handoff waits: none (null) when the student receives it, the
+    /// room's effective delay when the student sends it (null when the operator turned auto-accept off), and
+    /// <see cref="SimScenarioState.MinimumAutoAcceptSeconds"/> when neither end is a position the student works.
+    /// </summary>
+    private double? AutoAcceptDelayFor(AircraftState aircraft, SimScenarioState scenario)
+    {
+        if (IsStudentWorkedPosition(aircraft.Track.HandoffPeer, scenario))
+        {
+            LogAutoAcceptLeftForStudent(aircraft.Callsign);
+            return null;
+        }
+
+        if (!IsStudentWorkedPosition(aircraft.Track.Owner, scenario))
+        {
+            return SimScenarioState.MinimumAutoAcceptSeconds;
+        }
+
+        double delaySeconds = scenario.EffectiveAutoAcceptDelaySeconds;
+        if (delaySeconds <= 0)
+        {
+            LogAutoAcceptDisabled(aircraft.Callsign, scenario.AutoAcceptDelay);
+            return null;
+        }
+
+        return delaySeconds;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="position"/> is one the student works: the room's student position when that resolved,
+    /// its student TCP when only the TCP did, or a sector whose airspace consolidates onto the student's TCP whether
+    /// or not the student is connected.
+    /// </summary>
+    private bool IsStudentWorkedPosition(TrackOwner? position, SimScenarioState scenario)
+    {
+        if (position is not { } owner)
+        {
+            return false;
+        }
+
+        if (scenario.StudentPosition is { } student)
+        {
+            if (owner.MatchesPosition(student))
+            {
+                return true;
+            }
+        }
+        else if (
+            (scenario.StudentTcp is { } studentTcp)
+            && (owner.Subset == studentTcp.Subset)
+            && string.Equals(owner.SectorId, studentTcp.SectorId, StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return true;
+        }
+
+        return ConsolidatesOntoTheStudent(owner, scenario);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="owner"/>'s airspace consolidates onto the student's TCP: the student's own TCP counts as
+    /// attended here whether or not a CRC client is connected to it, so a sector folded under an unconnected student is
+    /// still one the student works.
+    /// </summary>
+    private bool ConsolidatesOntoTheStudent(TrackOwner owner, SimScenarioState scenario)
+    {
+        if (
+            (scenario.StudentPosition is not { FacilityId: { } facilityId })
+            || (scenario.StudentTcp is not { } studentTcp)
+            || (scenario.ArtccConfig is not { } config)
+        )
+        {
+            return false;
+        }
+
+        if (TrackResolver.FindTcpForOwner(owner, scenario) is not { } tcp)
+        {
+            return false;
+        }
+
+        Tcp? resolved = config.GetConsolidationOwner(
+            facilityId,
+            tcp,
+            t => Attendance.IsTcpAttended(t) || (t.Id == studentTcp.Id),
+            ConsolidationState
+        );
+        return (resolved is { } consolidationOwner) && (consolidationOwner.Id == studentTcp.Id);
+    }
+
+    /// <summary>
+    /// Logs at Trace that <paramref name="callsign"/>'s handoff stays pending because the operator turned auto-accept
+    /// off with a non-positive <paramref name="delay"/>.
+    /// </summary>
+    private void LogAutoAcceptDisabled(string callsign, TimeSpan delay)
     {
         if (_logger.IsEnabled(LogLevel.Trace))
         {
-            _logger.LogTrace("TickAutoAccept: auto-accept disabled (delay={Delay})", delay);
+            _logger.LogTrace("TickAutoAccept: {Callsign} handoff pending, auto-accept disabled (delay={Delay})", callsign, delay);
         }
     }
 

@@ -2221,5 +2221,19 @@
     "ReactionDelayed": 0,
     "AsPrefixed": 7,
     "Solo": false
+  },
+  {
+    "File": "zoa-ncta-non-student-auto-accept-recording.zip",
+    "Commands": 106,
+    "ByKind": {
+      "ActiveRunways": 6,
+      "Compound": 46,
+      "Delete": 1,
+      "TrackOwnership": 53
+    },
+    "Unparsed": [],
+    "ReactionDelayed": 44,
+    "AsPrefixed": 46,
+    "Solo": false
   }
 ]

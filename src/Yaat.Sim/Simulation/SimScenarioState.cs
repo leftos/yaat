@@ -528,11 +528,12 @@ public sealed class SimScenarioState
 
     // Timing and settings
 
-    // Solo student mode has no RPO to work handoffs: traffic handed to AI/scenario positions must
-    // auto-accept on a fixed floor so it keeps flowing, while handoffs to the student's own position
-    // are left pending for the student to accept by hand. The floor is 5 s for training value: the
-    // student sees each handoff they initiate sit pending before the receiving position takes it.
-    public const double SoloAutoAcceptFloorSeconds = 5;
+    // The shortest wait before a handoff nobody has to answer auto-accepts: a handoff between two
+    // positions neither of which the student works accepts on this floor whatever the room's delay
+    // says, and in solo student mode it floors the room's own delay for the positions the student
+    // sends to. 5 s is the training value: the student sees each handoff they initiate sit pending
+    // before the receiving position takes it.
+    public const double MinimumAutoAcceptSeconds = 5;
 
     /// <summary>How long an acknowledged release stands before it voids itself.</summary>
     public const double CoordinationAckExpirySeconds = 180;
@@ -552,11 +553,11 @@ public sealed class SimScenarioState
 
     /// <summary>
     /// The auto-accept delay the room actually applies: in solo mode the configured <see cref="AutoAcceptDelay"/> raised to
-    /// <see cref="SoloAutoAcceptFloorSeconds"/> (also when the operator disabled auto-accept), otherwise the configured
+    /// <see cref="MinimumAutoAcceptSeconds"/> (also when the operator disabled auto-accept), otherwise the configured
     /// delay verbatim. Snapshots and recorded setting changes store the configured delay, never this one.
     /// </summary>
     public double EffectiveAutoAcceptDelaySeconds =>
-        SoloTrainingMode ? Math.Max(AutoAcceptDelay.TotalSeconds, SoloAutoAcceptFloorSeconds) : AutoAcceptDelay.TotalSeconds;
+        SoloTrainingMode ? Math.Max(AutoAcceptDelay.TotalSeconds, MinimumAutoAcceptSeconds) : AutoAcceptDelay.TotalSeconds;
 
     public bool IsStudentTowerPosition { get; set; }
 

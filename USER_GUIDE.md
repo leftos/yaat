@@ -3729,8 +3729,8 @@ A number you type into one of the flyout's boxes is sent to the room about a sec
 | **Solo training → Arrival generator rate** | The share of generated arrivals that spawn in solo training, 0–100% in 5% steps. The Scenario Setup dialog starts from this value. | 100% |
 | **Solo training → Pre-fill traffic advisories** | Whether the traffic-advisory values are shown (**True values**) or left for you to fill in (**Left for the student**). The session-settings (⚙) flyout shows your own copy under **Solo Training Mode**, which returns to this default when you join another room or load a scenario or recording; a reconnect keeps it. The solo Report traffic in sight… flyout reads it: with **Left for the student** its rows drop the clock, miles and direction and the radar bearing label is hidden. | True values |
 | **Solo training → Live advisory check** | Grades the advisory you type in the solo Report traffic in sight… flyout as you type it, naming the aircraft it resolves to. Same session copy and reset rule as the pre-fill. | Off |
-| **Auto-accept handoffs to unattended positions** | Handoffs to unattended positions are accepted automatically. See [Auto-Accept](#auto-accept). | On |
-| **Delay (seconds)** *(when auto-accept on)* | Handoffs are auto-accepted after this delay. 0 = immediate. | 5 |
+| **Auto-accept the student's outgoing handoffs** | Handoffs you send to unattended positions are accepted automatically. See [Auto-Accept](#auto-accept). | On |
+| **Delay (seconds)** *(when auto-accept on)* | Handoffs you send are auto-accepted after this delay. 0 = immediate. | 5 |
 | **Command run delay — Min / Max (seconds)** | Commands take effect after a random delay in this range, simulating pilot reaction / FMC setup time. Set both equal for a fixed delay; set Max to 0 to disable. See [Command Run Delay](#command-run-delay). | 0 / 0 |
 | **Default Auto-Delete** | Your default rule for removing aircraft after landing/parking: Use Scenario Setting, Never, On Landing, or On Parking. See [Auto-Delete](#auto-delete). | Use Scenario Setting |
 | **Auto-delete departures beyond (nm)** | Removes an airborne departure from the primary airport once it is farther than this many nm (1–500) from the airport, whatever the auto-delete rule above says. Leave blank to keep departures. See [Auto-Delete](#auto-delete). | Blank (off) |
@@ -4060,11 +4060,13 @@ The room has one auto cleared-to-land switch and one auto arrival spacing switch
 
 #### Auto-Accept
 
-Handoffs to unattended positions can be automatically accepted after a configurable delay. Enable it by default for new rooms in **Settings › Scenario defaults › Auto-accept handoffs to unattended positions**. In a running room, the session-settings (⚙) flyout's **Auto-accept handoffs after** checkbox turns it on or off for everyone in the room, with the delay (0–60 seconds) in the box beside it; the box is greyed out while the checkbox is off and keeps its value for when you turn it back on.
+Handoffs to unattended positions can be automatically accepted. Three cases apply, by who sends and who receives. A handoff **the student sends** is accepted after a configurable delay. A handoff **the student receives** is never auto-accepted, even while the student's CRC client is disconnected: you accept it by hand, just as you would on the network. A handoff **between two positions neither of which the student works** is accepted 5 seconds after it starts, whatever the delay says, so traffic keeps flowing even when you have auto-accept switched off. A sector whose airspace consolidates onto the student's position counts as the student's; a sector with the same code in another facility does not.
 
-In **solo training mode** this is overridden so the session behaves as if you are the only controller working a live position: handoffs to **your own (student) position** are never auto-accepted — you accept them by hand, just as you would on the network.
+Enable the delay for the student's outgoing handoffs by default for new rooms in **Settings › Scenario defaults › Auto-accept the student's outgoing handoffs**. In a running room, the session-settings (⚙) flyout's **Auto-accept outgoing handoffs after** checkbox turns it on or off for everyone in the room, with the delay (0–60 seconds) in the box beside it; the box is greyed out while the checkbox is off and keeps its value for when you turn it back on.
 
-By contrast, handoffs between the automated background positions always auto-accept (never faster than 5 seconds, so you see each handoff you start sit pending before the receiving position takes it) so traffic keeps flowing even when you have auto-accept switched off.
+In **solo training mode** the delay for handoffs you send is never shorter than 5 seconds (and auto-accept stays on even if you switched it off), so you see each handoff you start sit pending before the receiving position takes it; outside solo mode the configured delay applies as set.
+
+A handoff to a position a CRC client is working, or one the live feed owns, is left to that controller or the feed.
 
 Auto-accept never takes a handoff of an aircraft that is on the ground, below 1,500 ft above its field, or on a coast track: ERAM may show such a track as CST, and a controller must coordinate verbally before accepting it (7110.65 §5-4-6.f.3). The handoff stays pending until the aircraft climbs into coverage, at any facility, so a departure handed off right after takeoff is accepted once it passes 1,500 ft above the field.
 

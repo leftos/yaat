@@ -212,7 +212,7 @@ point-out sticks pending forever. Unlike the handoff path, the originally-target
 
 ### Auto-accept suppression
 
-The engine normally auto-accepts handoffs after `AutoAcceptDelay`. But if the handoff peer is **CRC-controlled** — either directly
+The engine auto-accepts a handoff the student sends after `AutoAcceptDelay`, and one between two positions neither of which the student works after `MinimumAutoAcceptSeconds` (5 s); a handoff to the student is never auto-accepted, and a sector consolidated onto the student's TCP counts as the student's whether or not a CRC client is connected (`IsStudentWorkedPosition`). But if the handoff peer is **CRC-controlled** — either directly
 attended or attended via consolidation — it must NOT auto-accept; the real CRC controller owns that action.
 `SimulationEngine.TickAutoAccept` (`SimulationEngine.TrackAutomation.cs`) calls
 `TrackEngine.IsHandoffPeerControlledByCrc(peer, scenario, Attendance, ConsolidationState)` (`Commands/TrackEngine.cs`), which resolves the peer's TCP and asks

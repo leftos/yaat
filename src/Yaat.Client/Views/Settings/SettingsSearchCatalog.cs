@@ -154,7 +154,7 @@ public static class SettingsSearchCatalog
             SettingWithin(s, "SoloArrivalGeneratorRatePercent", "Arrival generator rate:", "Solo training", None),
             SettingWithin(s, "SelectedSoloAdvisoryPrefillIndex", "Pre-fill traffic advisories", "Solo training", None),
             SettingWithin(s, "SoloAdvisoryLiveCheck", "Live advisory check", "Solo training", None),
-            Setting(s, "AutoAcceptEnabled", "Auto-accept handoffs to unattended positions", None),
+            Setting(s, "AutoAcceptEnabled", "Auto-accept the student's outgoing handoffs", None),
             Setting(s, "AutoAcceptDelaySeconds", "Delay (seconds):", Delay),
             SettingWithin(s, "CommandRunDelayMinSeconds", "Min", CommandRunDelay, Delay),
             SettingWithin(s, "CommandRunDelayMaxSeconds", "Max", CommandRunDelay, Delay),
