@@ -1095,7 +1095,7 @@ public class LocalScenarioStoreAuthoringTests
             {
                 store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
                 store.CreateWorkingCopy(Zoa, IdA);
-                store.RecordExport(Zoa, IdA, ExportedAt);
+                store.RecordExport(Zoa, IdA, ExportedAt, store.ReadExportSource(Zoa, IdA));
                 Assert.Equal(ExportedAt, CopyOf(store, IdA).LastExport);
 
                 store.DuplicateWorkingCopy(Zoa, IdA, LocalId);
@@ -1115,7 +1115,7 @@ public class LocalScenarioStoreAuthoringTests
                 string mirror = TrainingFixtures.Read(IdA);
                 store.ApplyServerBody(Zoa, IdA, mirror);
                 store.CreateWorkingCopy(Zoa, IdA);
-                store.RecordExport(Zoa, IdA, ExportedAt);
+                store.RecordExport(Zoa, IdA, ExportedAt, store.ReadExportSource(Zoa, IdA));
                 // The copy's file goes and its exported sidecar stays behind, an orphan the import must not inherit.
                 File.Delete(TrainingFixtures.LocalPath(root, IdA));
 

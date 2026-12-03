@@ -15,6 +15,8 @@
 - The flight strip editor no longer treats an aircraft the scenario cannot load as an arrival.
 - The Scenario Editor no longer warns about an aircraft type that YAAT flies as a similar type.
 - The Scenario Editor no longer asks again about an ARTCC you chose to keep after the server stopped listing it, and never downloads it twice.
+- A save that lands during a Scenario Editor export keeps the copy marked Unexported, and a zip carries the YAAT-only settings it exported.
+- A Scenario Editor copy with no unsaved edits shows an import that replaced it while it was opening, instead of the older text.
 
 ## v0.21.0-beta [2026/12/02]
 

@@ -123,6 +123,23 @@ public static class ScenarioSidecarFiles
             : MergeRead(copyText, copyStamp, localSidecarPath, ShapeOf(copyText));
     }
 
+    /// <summary>Merges a working copy's text, already read, with its scenario sidecar's text, already read.</summary>
+    /// <param name="copyText">The working copy's text.</param>
+    /// <param name="localSidecarPath">
+    /// The sidecar kept beside the working copy (<see cref="LocalScenarioStore.GetScenarioSidecarPath"/>), whatever id the
+    /// JSON names; null when the text has no working copy behind it, which turns sidecar writing off.
+    /// </param>
+    /// <param name="sidecarText">The sidecar file's text as read with the copy; null when the copy has no sidecar file.</param>
+    /// <returns>The merged read; never throws for an unparsable sidecar.</returns>
+    public static ScenarioMergedCopy Merge(string copyText, string? localSidecarPath, string? sidecarText)
+    {
+        ArgumentNullException.ThrowIfNull(copyText);
+        string copyStamp = ScenarioFileStamp.Of(copyText);
+        return localSidecarPath is null
+            ? Plain(copyText, copyStamp, ScenarioSidecarOff.NoPlace, NoPlaceNote, [])
+            : MergeReadText(copyText, copyStamp, localSidecarPath, ShapeOf(copyText), sidecarText);
+    }
+
     /// <summary>
     /// Finds the scenario sidecar YAAT ships for a scenario id: the file in <c>{artccsFolder}/{ARTCC}/Scenarios/</c> whose
     /// name is the id, matched as the sidecar loader matches it (the ARTCC folder by case-insensitive name, the file name
@@ -171,47 +188,67 @@ public static class ScenarioSidecarFiles
         }
     }
 
-    // The read of the local sidecar: merged in, or writing off when it does not read or holds what the writer would
-    // refuse to edit. The stamp is always the file's own.
+    // The read of the local sidecar: its file read once, then merged by the same rules a text already read goes through.
     private static ScenarioMergedCopy MergeRead(string copyText, string copyStamp, string path, CopyShape shape)
     {
-        ScenarioSidecarFileRead read = ScenarioSidecarLoader.ReadOne(path);
-        string? refusal = read.Status == ScenarioSidecarWriteStatus.Unchanged ? WriterRefusal(path) : $"{path} could not be read";
-        if (refusal is not null)
+        string? text;
+        try
+        {
+            text = File.Exists(path) ? File.ReadAllText(path) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return Plain(
                 copyText,
                 copyStamp,
                 ScenarioSidecarOff.UnreadableSidecar,
-                $"Sidecar writing is off: {refusal}. {KeptInCopy}",
-                read.Warnings
+                $"Sidecar writing is off: {path} could not be read. {KeptInCopy}",
+                [$"{path}: could not be read or parsed: {ex.Message}"]
             );
         }
 
-        var warnings = new List<string>(read.Warnings);
-        return new ScenarioMergedCopy
+        return MergeReadText(copyText, copyStamp, path, shape, text);
+    }
+
+    // The read of a sidecar whose text was read with the copy: merged in, or writing off when it does not read. Nothing
+    // here reads the sidecar file again, so what is merged is exactly the text the export carries and records.
+    private static ScenarioMergedCopy MergeReadText(string copyText, string copyStamp, string path, CopyShape shape, string? sidecarText)
+    {
+        var warnings = new List<string>();
+        ScenarioSidecar? sidecar = (sidecarText is null) ? null : ScenarioSidecarLoader.ReadText(path, sidecarText, warnings);
+        string? refusal =
+            (sidecarText is null) ? null
+            : (sidecar is null) ? $"{path} could not be read"
+            : ScenarioSidecarWriter.RefusalOf(sidecarText, path);
+        if (refusal is not null)
         {
-            Text = ScenarioSidecarMerge.Merge(copyText, read.Sidecar, warnings),
+            return Plain(copyText, copyStamp, ScenarioSidecarOff.UnreadableSidecar, $"Sidecar writing is off: {refusal}. {KeptInCopy}", warnings);
+        }
+
+        string stamp = (sidecarText is null) ? ScenarioFileStamp.Absent : ScenarioFileStamp.Of(sidecarText);
+        return Merged(copyText, copyStamp, path, shape, new SidecarRead(sidecar, stamp, warnings, UnreadRunwaysIn(sidecarText, sidecar)));
+    }
+
+    // The merged read over a sidecar that read or is absent: the copy's text with the sidecar's parts folded in.
+    private static ScenarioMergedCopy Merged(string copyText, string copyStamp, string path, CopyShape shape, SidecarRead read) =>
+        new()
+        {
+            Text = ScenarioSidecarMerge.Merge(copyText, read.Sidecar, read.Warnings),
             CopyStamp = copyStamp,
             SidecarPath = path,
             SidecarStamp = read.Stamp,
-            Warnings = warnings,
+            Warnings = read.Warnings,
             UnmatchedAircraft = Unmatched(read.Sidecar?.Aircraft, shape.AircraftIds),
             UnmatchedGeneratorsEnabled = Unmatched(read.Sidecar?.AircraftGeneratorsEnabled, shape.GeneratorIds),
-            SidecarOnly = ScenarioSidecarOnly.Of(read.Sidecar, UnreadRunwayAirports(path, read.Sidecar)),
+            SidecarOnly = ScenarioSidecarOnly.Of(read.Sidecar, read.UnreadRunways),
         };
-    }
 
     // The airports the sidecar file's activeRunways names whose list the loader could not read, so it dropped them.
-    private static List<string> UnreadRunwayAirports(string path, ScenarioSidecar? sidecar)
+    private static List<string> UnreadRunwaysIn(string? sidecarText, ScenarioSidecar? sidecar)
     {
         try
         {
-            if (
-                !File.Exists(path)
-                || (JsonNode.Parse(File.ReadAllText(path)) is not JsonObject root)
-                || (root["activeRunways"] is not JsonObject listed)
-            )
+            if ((sidecarText is null) || (JsonNode.Parse(sidecarText) is not JsonObject root) || (root["activeRunways"] is not JsonObject listed))
             {
                 return [];
             }
@@ -219,24 +256,15 @@ public static class ScenarioSidecarFiles
             IReadOnlyDictionary<string, IReadOnlyList<string>> read = sidecar?.ActiveRunwayTokens ?? new Dictionary<string, IReadOnlyList<string>>();
             return [.. listed.Select(entry => entry.Key).Where(airport => !read.ContainsKey(NavigationDatabase.NormalizeAirport(airport)))];
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (JsonException)
         {
             return [];
         }
     }
 
-    // Why the writer would refuse to edit the existing sidecar file; null when there is none or it would edit it.
-    private static string? WriterRefusal(string path)
-    {
-        try
-        {
-            return File.Exists(path) ? ScenarioSidecarWriter.RefusalOf(File.ReadAllText(path), path) : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return $"{path} could not be read ({ex.Message})";
-        }
-    }
+    // What a sidecar read contributed to a merge: its parsed sidecar, the stamp of the text read, the warnings, and the
+    // airports whose runway lists could not be read.
+    private sealed record SidecarRead(ScenarioSidecar? Sidecar, string Stamp, List<string> Warnings, IReadOnlyList<string> UnreadRunways);
 
     // The sidecar's entries whose id the copy lacks, which the merge skipped.
     private static Dictionary<string, T> Unmatched<T>(IReadOnlyDictionary<string, T>? entries, HashSet<string> ids) =>

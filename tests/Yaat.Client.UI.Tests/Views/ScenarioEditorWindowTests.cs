@@ -2309,7 +2309,7 @@ public class ScenarioEditorWindowTests
         var store = new LocalScenarioStore(YaatPaths.Combine("scenario-editor-tests", Guid.NewGuid().ToString("N")));
         store.ApplyServerBody(Zoa, MirrorId, $$"""{"id":"{{MirrorId}}","name":"SFO_TWR - SFO Tower Rush","artccId":"ZOA"}""");
         store.CreateLocalScenario(Zoa, $$"""{"id":"{{CopyId}}","name":"SMF_APP - Sacramento Arrivals","artccId":"ZOA"}""", CopyId);
-        store.RecordExport(Zoa, CopyId, DateTimeOffset.UtcNow);
+        store.RecordExport(Zoa, CopyId, DateTimeOffset.UtcNow, store.ReadExportSource(Zoa, CopyId));
         return store;
     }
 

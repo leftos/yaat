@@ -399,10 +399,16 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
 
     public Task<string?> PickSavePathAsync(string suggestedFileName) => Task.FromResult<string?>(null);
 
+    /// <summary>
+    /// Gets or sets the export picker's gate, for a test that acts while the picker is open; null answers
+    /// <see cref="ExportPath"/> at once.
+    /// </summary>
+    public Func<Task<string?>>? AskExportPath { get; set; }
+
     public Task<string?> PickExportPathAsync(string suggestedFileName)
     {
         ExportSuggested.Add(suggestedFileName);
-        return Task.FromResult(ExportPath);
+        return (AskExportPath is { } ask) ? ask() : Task.FromResult(ExportPath);
     }
 
     public Task<string?> PickExportZipPathAsync(string suggestedFileName)

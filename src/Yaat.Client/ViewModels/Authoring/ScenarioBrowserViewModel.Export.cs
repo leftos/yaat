@@ -116,10 +116,17 @@ public sealed partial class ScenarioBrowserViewModel
         List<ExportFailure> failures = [];
         foreach (ExportJob job in jobs)
         {
-            bool zip = export.ZipsWith(job.Artcc, job.Row.Id, job.Kind);
+            (PreparedExport? prepared, string? failure) = await PrepareExportAsync(export, job).ConfigureAwait(false);
+            if (prepared is not { } ready)
+            {
+                failures.Add(new ExportFailure(job.Row.Name, failure ?? "it could not be read"));
+                continue;
+            }
+
+            bool zip = ScenarioExportViewModel.ZipsWith(job.Kind, ready.Source);
             string name = BulkFileName(job, severalArtccs);
             string path = Path.Combine(folder, zip ? ScenarioExportViewModel.ZipFileName(name) : name);
-            if (await ExportOneAsync(export, job, path, zip).ConfigureAwait(false) is { } reason)
+            if (await WriteExportAsync(export, job, ready, path, zip).ConfigureAwait(false) is { } reason)
             {
                 failures.Add(new ExportFailure(job.Row.Name, reason));
             }
@@ -144,18 +151,6 @@ public sealed partial class ScenarioBrowserViewModel
         return withArtcc ? $"{job.Artcc}-{name}" : name;
     }
 
-    // One copy's bulk export, as a zip when the copy has a scenario sidecar: null once written, else why it was not.
-    private async Task<string?> ExportOneAsync(ScenarioExportViewModel export, ExportJob job, string path, bool zip)
-    {
-        PreparedExport prepared = await PrepareExportAsync(export, job).ConfigureAwait(false);
-        if (prepared.Result is not { } result)
-        {
-            return prepared.Failure;
-        }
-
-        return await WriteExportAsync(export, job, result, path, zip).ConfigureAwait(false);
-    }
-
     // The selected copy's export as a run: true once its file was written, so only a written export clears the earlier
     // exports' notices.
     private async Task<bool> ExportSelectedAsync(NoticeRun run, ExportKind kind)
@@ -172,16 +167,17 @@ public sealed partial class ScenarioBrowserViewModel
         }
 
         var export = new ScenarioExportViewModel(_services.Store, _services.Clock);
-        ExportResult? result = (await PrepareExportAsync(export, job).ConfigureAwait(false)).Result;
-        bool zip = (result is not null) && export.ZipsWith(job.Artcc, row.Id, kind);
-        string? path = (result is null) ? null : await PickExportPathAsync(row, zip).ConfigureAwait(false);
-        bool written =
-            (path is not null)
-            && (result is { } prepared)
-            && (await WriteExportAsync(export, job, prepared, path, zip).ConfigureAwait(false) is null);
-        if (written)
+        (PreparedExport? prepared, _) = await PrepareExportAsync(export, job).ConfigureAwait(false);
+        bool written = false;
+        if (prepared is { } ready)
         {
-            await OnUiAsync(() => StatusText = $"Exported {row.Name} to {path}.").ConfigureAwait(false);
+            bool zip = ScenarioExportViewModel.ZipsWith(kind, ready.Source);
+            string? path = await PickExportPathAsync(row, zip).ConfigureAwait(false);
+            written = (path is not null) && (await WriteExportAsync(export, job, ready, path, zip).ConfigureAwait(false) is null);
+            if (written)
+            {
+                await OnUiAsync(() => StatusText = $"Exported {row.Name} to {path}.").ConfigureAwait(false);
+            }
         }
 
         await ReloadAsync(job.Artcc, null, null).ConfigureAwait(false);
@@ -216,42 +212,56 @@ public sealed partial class ScenarioBrowserViewModel
         return true;
     }
 
-    // The prepared export when it can be written, else why not; a refused or corrupt copy is a notice, a failure to read
-    // it too.
-    private async Task<PreparedExport> PrepareExportAsync(ScenarioExportViewModel export, ExportJob job)
+    // The prepared export and the copy and sidecar text it was built from when it can be written, else null and why not;
+    // a refused or corrupt copy is a notice, a failure to read it too.
+    private async Task<(PreparedExport? Prepared, string? Failure)> PrepareExportAsync(ScenarioExportViewModel export, ExportJob job)
     {
+        (ScenarioExportSource? source, string? readFailure) = await TryStepAsync(
+                job.Notices,
+                job.Row.Name,
+                "reading the copy of",
+                () => _services.Store.ReadExportSource(job.Artcc, job.Row.Id)
+            )
+            .ConfigureAwait(false);
+        if (source is null)
+        {
+            return (null, readFailure ?? "it could not be read");
+        }
+
         (ExportResult? result, string? failure) = await TryStepAsync(
                 job.Notices,
                 job.Row.Name,
                 "preparing the export of",
-                () => export.Prepare(job.Artcc, job.Row.Id, job.Kind)
+                () => export.Prepare(job.Artcc, job.Row.Id, job.Kind, source)
             )
             .ConfigureAwait(false);
         if (result is null)
         {
-            return new PreparedExport(null, failure ?? "it could not be read");
+            return (null, failure ?? "it could not be read");
         }
 
         if (result.Outcome != ExportOutcome.Written)
         {
             await OnUiAsync(() => AddNotice(job.Notices, ScenarioExportViewModel.RefusalNotice(job.Row.Name, result))).ConfigureAwait(false);
-            return new PreparedExport(null, ScenarioExportViewModel.RefusalReason(result));
+            return (null, ScenarioExportViewModel.RefusalReason(result));
         }
 
-        return new PreparedExport(result, null);
+        return (new PreparedExport(result, source), null);
     }
 
     // Writes and records the export, as a zip with the copy's scenario sidecar when zip is set, then posts its warnings:
     // null once written. A failed write is a notice, records nothing and gives its reason.
-    private async Task<string?> WriteExportAsync(ScenarioExportViewModel export, ExportJob job, ExportResult result, string path, bool zip)
+    private async Task<string?> WriteExportAsync(ScenarioExportViewModel export, ExportJob job, PreparedExport prepared, string path, bool zip)
     {
-        Action write = zip ? () => export.WriteZip(job.Artcc, job.Row.Id, result, path) : () => export.Write(job.Artcc, job.Row.Id, result, path);
+        Action write = zip
+            ? () => export.WriteZip(job.Artcc, job.Row.Id, prepared.Result, path, prepared.Source)
+            : () => export.Write(job.Artcc, job.Row.Id, prepared.Result, path, prepared.Source);
         if (await TryStepAsync(job.Notices, job.Row.Name, "exporting", write).ConfigureAwait(false) is { } failure)
         {
             return failure;
         }
 
-        IReadOnlyList<string> notices = ScenarioExportViewModel.WarningNotices(job.Row.Name, job.Kind, result, sidecarIncluded: zip);
+        IReadOnlyList<string> notices = ScenarioExportViewModel.WarningNotices(job.Row.Name, job.Kind, prepared.Result, sidecarIncluded: zip);
         if (notices.Count > 0)
         {
             await OnUiAsync(() =>
@@ -270,8 +280,8 @@ public sealed partial class ScenarioBrowserViewModel
     // One copy's export: its ARTCC, its row, the kind, and the command run its notices count toward (null for none).
     private sealed record ExportJob(string Artcc, ScenarioBrowserRowViewModel Row, ExportKind Kind, NoticeRun? Notices);
 
-    // A prepared export, or null and why it cannot be written.
-    private sealed record PreparedExport(ExportResult? Result, string? Failure);
+    // A written export ready to be written to its file, with the copy and sidecar text it was built from.
+    private sealed record PreparedExport(ExportResult Result, ScenarioExportSource Source);
 
     // A marked copy Export all did not write: its name and why.
     private sealed record ExportFailure(string Name, string Reason);

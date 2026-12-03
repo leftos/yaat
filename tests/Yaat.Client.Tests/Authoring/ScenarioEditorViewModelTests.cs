@@ -1654,6 +1654,171 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Open_AppliedBeforeTheImportOfItsCopyLands_ReloadsTheImport()
+    {
+        _fx.AddCopy("L1", "Lima");
+        _fx.AddCopy("L2", "Mike");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        using HeldStep read = HoldAfterReadOf(editor, "L2");
+        ImportOver("L2", "Mike Imported");
+        Task applied = AppliedOn(editor, "L2");
+        Func<string, string, Task<bool>> guard = browser.ReplaceGuard;
+        browser.ReplaceGuard = async (artcc, id) =>
+        {
+            bool replace = await guard(artcc, id);
+            read.Release();
+            await applied;
+            return replace;
+        };
+
+        await _fx.StartOpen(browser, "L2");
+        _ = await read.Entered;
+        await _fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+        await _fx.Ui.Run(editor.OpenTask);
+
+        Assert.Equal(2, read.Calls);
+        Assert.Equal("L2", editor.Session?.ScenarioId);
+        Assert.Equal("Mike Imported", editor.General?.Name);
+        Assert.False(editor.IsDirty);
+        Assert.Null(editor.SaveMessage);
+        Assert.Null(editor.OpenError);
+    }
+
+    [Fact]
+    public async Task Open_AppliedBeforeTheImport_EditedBeforeItLands_KeepsTheEditWithTheWarning()
+    {
+        _fx.AddCopy("L1", "Lima");
+        _fx.AddCopy("L2", "Mike");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        using HeldStep read = HoldAfterReadOf(editor, "L2");
+        ImportOver("L2", "Mike Imported");
+        Task applied = AppliedOn(editor, "L2");
+        Func<string, string, Task<bool>> guard = browser.ReplaceGuard;
+        browser.ReplaceGuard = async (artcc, id) =>
+        {
+            bool replace = await guard(artcc, id);
+            read.Release();
+            await applied;
+            Rename(editor, "Mike Two");
+            return replace;
+        };
+
+        await _fx.StartOpen(browser, "L2");
+        _ = await read.Entered;
+        await _fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+        await _fx.Ui.Run(editor.OpenTask);
+
+        Assert.Equal("Mike Two", editor.General?.Name);
+        Assert.True(editor.IsDirty);
+        Assert.Equal(ScenarioEditorViewModel.ReplacedByImportText, editor.SaveMessage);
+
+        _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Cancel);
+        await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
+        Assert.Equal("Mike Imported", _fx.CopyJsonString("L2", "name"));
+        Assert.Equal([UnsavedChangesContext.OverwriteImport], _fx.Prompts.UnsavedContexts);
+    }
+
+    [Fact]
+    public async Task Replace_SecondImportOverAKeptCopyUndoneToClean_ReloadsIt()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        _fx.Prompts.ConfirmReplace = true;
+        ImportOver("L1", "Lima Imported");
+        Func<string, string, Task<bool>> guard = browser.ReplaceGuard;
+        browser.ReplaceGuard = async (artcc, id) =>
+        {
+            bool replace = await guard(artcc, id);
+            Rename(editor, "Lima Two");
+            return replace;
+        };
+        await _fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+        Assert.Equal(ScenarioEditorViewModel.ReplacedByImportText, editor.SaveMessage);
+
+        ImportOver("L1", "Lima Second");
+        browser.ReplaceGuard = async (artcc, id) =>
+        {
+            bool replace = await guard(artcc, id);
+            editor.UndoCommand.Execute(null);
+            return replace;
+        };
+        await _fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+
+        Assert.Equal("Lima Second", editor.General?.Name);
+        Assert.False(editor.IsDirty);
+        Assert.Null(editor.SaveMessage);
+        Assert.Null(editor.OpenError);
+    }
+
+    [Fact]
+    public async Task Replace_CleanOpenCopyWhoseImportCannotBeRead_SetsOpenError()
+    {
+        _fx.AddCopy("L1", "Lima");
+        _fx.AddCopy("L2", "Mike");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        using HeldStep read = HoldAfterReadThenFail(editor, "L2", new IOException("the import cannot be read"));
+        ImportOver("L2", "Mike Imported");
+        Task applied = AppliedOn(editor, "L2");
+        Func<string, string, Task<bool>> guard = browser.ReplaceGuard;
+        browser.ReplaceGuard = async (artcc, id) =>
+        {
+            bool replace = await guard(artcc, id);
+            read.Release();
+            await applied;
+            return replace;
+        };
+
+        await _fx.StartOpen(browser, "L2");
+        _ = await read.Entered;
+        await _fx.Ui.Run(browser.ImportCommand.ExecuteAsync(null));
+        await _fx.Ui.Run(editor.OpenTask);
+
+        Assert.Equal(1, read.Calls);
+        Assert.StartsWith("Couldn't open L2: ", editor.OpenError);
+        Assert.False(editor.IsOpen);
+        Assert.Null(editor.General);
+    }
+
+    [Fact]
+    public async Task Export_SaveDuringThePathPick_TheRowStaysUnexported()
+    {
+        _fx.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
+        Rename(editor, "Lima Two");
+        string target = Path.Combine(Path.GetTempPath(), "yaat-export-" + Guid.NewGuid().ToString("N") + ".json");
+        _fx.Prompts.Answers.Enqueue(UnsavedChangesChoice.Save);
+        var picked = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fx.Prompts.AskExportPath = () =>
+        {
+            asked.TrySetResult();
+            return picked.Task;
+        };
+        try
+        {
+            Task export = browser.ExportJsonCommand.ExecuteAsync(null);
+            await _fx.Ui.Run(asked.Task);
+
+            Rename(editor, "Lima Three");
+            await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
+            picked.SetResult(target);
+            await _fx.Ui.Run(export);
+
+            Assert.True(File.Exists(target));
+            Assert.True(browser.LocalRows.Single(r => r.Id == "L1").HasUnexportedChanges);
+            WorkingCopyEntry copy = Assert.Single(_fx.Store.Load(Zoa).WorkingCopies);
+            Assert.NotNull(copy.LastExport);
+            Assert.Empty(browser.Notices);
+            using var exported = JsonDocument.Parse(File.ReadAllText(target));
+            Assert.Equal("Lima Two", exported.RootElement.GetProperty("name").GetString());
+        }
+        finally
+        {
+            File.Delete(target);
+        }
+    }
+
+    [Fact]
     public async Task Open_CopyDeletedDuringItsRead_OpensNothing()
     {
         _fx.AddCopy("L1", "Lima");
@@ -1800,6 +1965,43 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
             return session;
         };
         return step;
+    }
+
+    // Reads one copy, then holds the open's read until the test releases it; every read of it after the first throws failure.
+    private static HeldStep HoldAfterReadThenFail(ScenarioEditorViewModel editor, string heldId, Exception failure)
+    {
+        var step = new HeldStep();
+        int calls = 0;
+        editor.ReadSession = (store, artcc, id) =>
+        {
+            if ((id == heldId) && (Interlocked.Increment(ref calls) > 1))
+            {
+                throw failure;
+            }
+
+            var session = ScenarioEditSession.Open(store, artcc, id);
+            if (id == heldId)
+            {
+                step.Hold();
+            }
+
+            return session;
+        };
+        return step;
+    }
+
+    // A task that completes once the copy is the one open, as the open applies its read on the UI queue.
+    private static Task AppliedOn(ScenarioEditorViewModel editor, string id)
+    {
+        var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        editor.PropertyChanged += (_, e) =>
+        {
+            if ((e.PropertyName == nameof(ScenarioEditorViewModel.Session)) && (editor.Session?.ScenarioId == id))
+            {
+                applied.TrySetResult();
+            }
+        };
+        return applied.Task;
     }
 
     // Holds every save's write of this editor until the test releases it, then writes through the session.

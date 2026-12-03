@@ -54,8 +54,8 @@ public sealed class ScenarioUnexportedGuardTests : IDisposable
     {
         _fx.AddCopy("L1", "Lima");
         _fx.AddCopy("L2", "Mike");
-        _fx.Store.RecordExport(Zoa, "L1", DateTimeOffset.UtcNow);
-        _fx.Store.RecordExport(Zoa, "L2", DateTimeOffset.UtcNow);
+        _fx.Store.RecordExport(Zoa, "L1", DateTimeOffset.UtcNow, _fx.Store.ReadExportSource(Zoa, "L1"));
+        _fx.Store.RecordExport(Zoa, "L2", DateTimeOffset.UtcNow, _fx.Store.ReadExportSource(Zoa, "L2"));
         (ScenarioBrowserViewModel browser, _) = await _fx.OpenEditor();
 
         Task<bool> answer = browser.CanCloseAsync();
@@ -234,7 +234,7 @@ public sealed class ScenarioUnexportedGuardTests : IDisposable
     public async Task CanClose_DirtyWithEveryCopyExported_StillAsksTheCombinedQuestion_ListingTheOpenCopy()
     {
         _fx.AddCopy("L1", "Lima");
-        _fx.Store.RecordExport(Zoa, "L1", DateTimeOffset.UtcNow);
+        _fx.Store.RecordExport(Zoa, "L1", DateTimeOffset.UtcNow, _fx.Store.ReadExportSource(Zoa, "L1"));
         (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await _fx.OpenEditorOn("L1");
         Rename(editor, "LimaTwo");
         _fx.Prompts.CombinedAnswers.Enqueue(UnsavedAndUnexportedChoice.Cancel);
@@ -474,7 +474,7 @@ public sealed class ScenarioUnexportedGuardTests : IDisposable
     public async Task CanClose_RowsReloadedBeforeAsking()
     {
         _fx.AddCopy("L1", "Lima");
-        _fx.Store.RecordExport(Zoa, "L1", DateTimeOffset.UtcNow);
+        _fx.Store.RecordExport(Zoa, "L1", DateTimeOffset.UtcNow, _fx.Store.ReadExportSource(Zoa, "L1"));
         (ScenarioBrowserViewModel browser, _) = await _fx.OpenEditor();
         _fx.AddCopy("L2", "Mike");
         Assert.DoesNotContain(browser.LocalRows, r => r.Id == "L2");

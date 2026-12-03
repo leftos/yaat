@@ -2685,9 +2685,10 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         string sourceSidecar = source.GetScenarioSidecarPath(Zoa, "L1");
         File.WriteAllText(sourceSidecar, ZipSidecarText);
         var export = new ScenarioExportViewModel(source, TimeProvider.System);
-        ExportResult exported = export.Prepare(Zoa, "L1", ExportKind.Full);
+        ScenarioExportSource exportSource = source.ReadExportSource(Zoa, "L1");
+        ExportResult exported = export.Prepare(Zoa, "L1", ExportKind.Full, exportSource);
         string zipPath = Path.Combine(_root, "lima.zip");
-        export.WriteZip(Zoa, "L1", exported, zipPath);
+        export.WriteZip(Zoa, "L1", exported, zipPath, exportSource);
         _prompts.ImportFiles = [zipPath];
         ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
 

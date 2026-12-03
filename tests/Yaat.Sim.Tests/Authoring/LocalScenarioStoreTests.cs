@@ -744,7 +744,7 @@ public class LocalScenarioStoreTests
                 Assert.True(edited.UnexportedChanges);
                 Assert.Null(edited.LastExport);
 
-                store.RecordExport(Zoa, IdA, ExportedAt);
+                store.RecordExport(Zoa, IdA, ExportedAt, store.ReadExportSource(Zoa, IdA));
 
                 WorkingCopyEntry exported = Assert.Single(store.Load(Zoa).WorkingCopies);
                 Assert.False(exported.UnexportedChanges);
@@ -772,7 +772,7 @@ public class LocalScenarioStoreTests
                 store.CreateWorkingCopy(Zoa, IdA);
                 File.WriteAllText(store.GetScenarioSidecarPath(Zoa, IdA), ScenarioSidecarText);
 
-                store.RecordExport(Zoa, IdA, ExportedAt);
+                store.RecordExport(Zoa, IdA, ExportedAt, store.ReadExportSource(Zoa, IdA));
 
                 WorkingCopyEntry exported = Assert.Single(store.Load(Zoa).WorkingCopies);
                 Assert.False(exported.UnexportedChanges);
@@ -789,7 +789,7 @@ public class LocalScenarioStoreTests
                 store.CreateWorkingCopy(Zoa, IdA);
                 string sidecarPath = store.GetScenarioSidecarPath(Zoa, IdA);
                 File.WriteAllText(sidecarPath, ScenarioSidecarText);
-                store.RecordExport(Zoa, IdA, ExportedAt);
+                store.RecordExport(Zoa, IdA, ExportedAt, store.ReadExportSource(Zoa, IdA));
 
                 File.WriteAllText(sidecarPath, "{\n  \"liveSession\": false\n}\n");
 
@@ -806,7 +806,7 @@ public class LocalScenarioStoreTests
             {
                 store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
                 store.CreateWorkingCopy(Zoa, IdA);
-                store.RecordExport(Zoa, IdA, ExportedAt);
+                store.RecordExport(Zoa, IdA, ExportedAt, store.ReadExportSource(Zoa, IdA));
                 Assert.False(Assert.Single(store.Load(Zoa).WorkingCopies).UnexportedChanges);
 
                 File.WriteAllText(store.GetScenarioSidecarPath(Zoa, IdA), ScenarioSidecarText);
@@ -855,7 +855,7 @@ public class LocalScenarioStoreTests
             {
                 store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
                 store.CreateWorkingCopy(Zoa, IdA);
-                store.RecordExport(Zoa, IdA, ExportedAt);
+                store.RecordExport(Zoa, IdA, ExportedAt, store.ReadExportSource(Zoa, IdA));
                 File.WriteAllText(TrainingFixtures.SidecarPath(root, IdA), "{ not json");
 
                 ArtccStoreListing listing = store.Load(Zoa);
@@ -868,11 +868,117 @@ public class LocalScenarioStoreTests
         );
 
     [Fact]
+    public void RecordExport_OfASourceASaveHasSinceChanged_StaysUnexported() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+                store.CreateWorkingCopy(Zoa, IdA);
+                ScenarioExportSource source = store.ReadExportSource(Zoa, IdA);
+
+                store.SaveWorkingCopy(Zoa, IdA, TrainingFixtures.WithNameSuffix(IdA, " (saved after the read)"));
+                store.RecordExport(Zoa, IdA, ExportedAt, source);
+
+                WorkingCopyEntry copy = Assert.Single(store.Load(Zoa).WorkingCopies);
+                Assert.True(copy.UnexportedChanges);
+                Assert.Equal(ExportedAt, copy.LastExport);
+            }
+        );
+
+    [Fact]
+    public void RecordExport_OfTheSourceOnDisk_ClearsUnexported() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+                store.CreateWorkingCopy(Zoa, IdA);
+                File.WriteAllText(store.GetScenarioSidecarPath(Zoa, IdA), ScenarioSidecarText);
+                ScenarioExportSource source = store.ReadExportSource(Zoa, IdA);
+
+                store.RecordExport(Zoa, IdA, ExportedAt, source);
+
+                WorkingCopyEntry copy = Assert.Single(store.Load(Zoa).WorkingCopies);
+                Assert.False(copy.UnexportedChanges);
+                Assert.Equal(ExportedAt, copy.LastExport);
+            }
+        );
+
+    [Fact]
+    public void RecordExport_SidecarChangedSinceTheSourceRead_StaysUnexported() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+                store.CreateWorkingCopy(Zoa, IdA);
+                string sidecarPath = store.GetScenarioSidecarPath(Zoa, IdA);
+                File.WriteAllText(sidecarPath, ScenarioSidecarText);
+                ScenarioExportSource source = store.ReadExportSource(Zoa, IdA);
+
+                File.WriteAllText(sidecarPath, "{\n  \"liveSession\": false\n}\n");
+                store.RecordExport(Zoa, IdA, ExportedAt, source);
+
+                WorkingCopyEntry copy = Assert.Single(store.Load(Zoa).WorkingCopies);
+                Assert.True(copy.UnexportedChanges);
+                Assert.Equal(ExportedAt, copy.LastExport);
+            }
+        );
+
+    [Fact]
+    public void RecordExport_SidecarCreatedSinceTheSourceRead_StaysUnexported() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+                store.CreateWorkingCopy(Zoa, IdA);
+                ScenarioExportSource source = store.ReadExportSource(Zoa, IdA);
+
+                File.WriteAllText(store.GetScenarioSidecarPath(Zoa, IdA), ScenarioSidecarText);
+                store.RecordExport(Zoa, IdA, ExportedAt, source);
+
+                WorkingCopyEntry copy = Assert.Single(store.Load(Zoa).WorkingCopies);
+                Assert.True(copy.UnexportedChanges);
+                Assert.Equal(ExportedAt, copy.LastExport);
+            }
+        );
+
+    [Fact]
+    public void RecordExport_SidecarDeletedSinceTheSourceRead_StaysUnexported() =>
+        InRoot(
+            (root, store) =>
+            {
+                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
+                store.CreateWorkingCopy(Zoa, IdA);
+                string sidecarPath = store.GetScenarioSidecarPath(Zoa, IdA);
+                File.WriteAllText(sidecarPath, ScenarioSidecarText);
+                ScenarioExportSource source = store.ReadExportSource(Zoa, IdA);
+
+                File.Delete(sidecarPath);
+                store.RecordExport(Zoa, IdA, ExportedAt, source);
+
+                WorkingCopyEntry copy = Assert.Single(store.Load(Zoa).WorkingCopies);
+                Assert.True(copy.UnexportedChanges);
+                Assert.Equal(ExportedAt, copy.LastExport);
+            }
+        );
+
+    [Fact]
+    public void ReadExportSource_MissingCopy_Throws() =>
+        InRoot(
+            (root, store) =>
+            {
+                Assert.Throws<InvalidOperationException>(() => store.ReadExportSource(Zoa, IdA));
+
+                Assert.False(File.Exists(TrainingFixtures.LocalPath(root, IdA)));
+                Assert.False(File.Exists(TrainingFixtures.SidecarPath(root, IdA)));
+            }
+        );
+
+    [Fact]
     public void RecordExport_MissingCopy_Throws() =>
         InRoot(
             (root, store) =>
             {
-                Assert.Throws<InvalidOperationException>(() => store.RecordExport(Zoa, IdA, ExportedAt));
+                Assert.Throws<InvalidOperationException>(() => store.RecordExport(Zoa, IdA, ExportedAt, new ScenarioExportSource("{}", null)));
 
                 Assert.False(File.Exists(TrainingFixtures.SidecarPath(root, IdA)));
             }
@@ -888,7 +994,7 @@ public class LocalScenarioStoreTests
                 File.WriteAllText(TrainingFixtures.LocalPath(root, IdA), "{ not json");
                 byte[] sidecarBefore = File.ReadAllBytes(TrainingFixtures.SidecarPath(root, IdA));
 
-                Assert.Throws<InvalidOperationException>(() => store.RecordExport(Zoa, IdA, ExportedAt));
+                Assert.Throws<InvalidOperationException>(() => store.RecordExport(Zoa, IdA, ExportedAt, store.ReadExportSource(Zoa, IdA)));
 
                 Assert.Equal(sidecarBefore, File.ReadAllBytes(TrainingFixtures.SidecarPath(root, IdA)));
             }
@@ -906,7 +1012,9 @@ public class LocalScenarioStoreTests
                 File.WriteAllText(path, corrupt);
                 string? reason = LocalScenarioStore.CheckScenario(corrupt, out _);
 
-                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => store.RecordExport(Zoa, IdA, ExportedAt));
+                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
+                    store.RecordExport(Zoa, IdA, ExportedAt, store.ReadExportSource(Zoa, IdA))
+                );
 
                 Assert.Equal($"No export was recorded: the working copy is corrupt, {reason} ({path}).", ex.Message);
             }
@@ -922,7 +1030,9 @@ public class LocalScenarioStoreTests
                 File.WriteAllText(TrainingFixtures.SidecarPath(root, IdA), "{ not json");
                 byte[] sidecarBefore = File.ReadAllBytes(TrainingFixtures.SidecarPath(root, IdA));
 
-                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => store.RecordExport(Zoa, IdA, ExportedAt));
+                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
+                    store.RecordExport(Zoa, IdA, ExportedAt, store.ReadExportSource(Zoa, IdA))
+                );
 
                 Assert.StartsWith("No export was recorded: the sidecar is corrupt, ", ex.Message);
                 Assert.EndsWith($" (local/{IdA}.meta.json).", ex.Message);
@@ -939,7 +1049,7 @@ public class LocalScenarioStoreTests
                 store.CreateWorkingCopy(Zoa, IdA);
                 File.Delete(TrainingFixtures.SidecarPath(root, IdA));
 
-                store.RecordExport(Zoa, IdA, ExportedAt);
+                store.RecordExport(Zoa, IdA, ExportedAt, store.ReadExportSource(Zoa, IdA));
 
                 Assert.True(File.Exists(TrainingFixtures.SidecarPath(root, IdA)));
                 WorkingCopyEntry copy = Assert.Single(store.Load(Zoa).WorkingCopies);
@@ -960,7 +1070,7 @@ public class LocalScenarioStoreTests
                 store.SaveWorkingCopy(Zoa, IdA, TrainingFixtures.WithNameSuffix(IdA, " (my edit)"));
                 JsonObject before = JsonNode.Parse(File.ReadAllText(TrainingFixtures.SidecarPath(root, IdA)))!.AsObject();
 
-                store.RecordExport(Zoa, IdA, ExportedAt);
+                store.RecordExport(Zoa, IdA, ExportedAt, store.ReadExportSource(Zoa, IdA));
 
                 JsonObject after = JsonNode.Parse(File.ReadAllText(TrainingFixtures.SidecarPath(root, IdA)))!.AsObject();
                 Assert.True(JsonNode.DeepEquals(before["originId"], after["originId"]));
@@ -1141,7 +1251,7 @@ public class LocalScenarioStoreTests
                 store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
                 store.CreateWorkingCopy(Zoa, IdA);
                 store.SaveWorkingCopy(Zoa, IdA, TrainingFixtures.WithNameSuffix(IdA, " (my edit)"));
-                store.RecordExport(Zoa, IdA, ExportedAt);
+                store.RecordExport(Zoa, IdA, ExportedAt, store.ReadExportSource(Zoa, IdA));
                 string changed = TrainingFixtures.Changed(IdA);
                 store.ApplyServerBody(Zoa, IdA, changed);
                 JsonObject before = JsonNode.Parse(File.ReadAllText(TrainingFixtures.SidecarPath(root, IdA)))!.AsObject();

@@ -377,8 +377,9 @@ public sealed class ScenarioExportViewModelTests : IDisposable
         string target = Target("lima.json");
         var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System);
 
-        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
-        export.Write(Zoa, "L1", result, target);
+        ScenarioExportSource source = _fx.Store.ReadExportSource(Zoa, "L1");
+        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full, source);
+        export.Write(Zoa, "L1", result, target, source);
 
         Assert.Contains(result.Parts, part => part.Kind == WorkingCopyExporter.LiveSessionKind);
         Assert.Single(result.SidecarParts);
@@ -391,7 +392,8 @@ public sealed class ScenarioExportViewModelTests : IDisposable
         _fx.AddCopy("L1", "Lima");
         File.WriteAllText(_fx.Store.GetScenarioSidecarPath(Zoa, "L1"), "{\"liveSession\": true}");
         var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System);
-        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
+        ScenarioExportSource source = _fx.Store.ReadExportSource(Zoa, "L1");
+        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full, source);
 
         IReadOnlyList<string> json = ScenarioExportViewModel.WarningNotices("Lima", ExportKind.Full, result, sidecarIncluded: false);
         IReadOnlyList<string> zip = ScenarioExportViewModel.WarningNotices("Lima", ExportKind.Full, result, sidecarIncluded: true);
@@ -422,8 +424,9 @@ public sealed class ScenarioExportViewModelTests : IDisposable
         _fx.AddCopy("L1", "Lima");
         File.WriteAllText(_fx.Store.GetScenarioSidecarPath(Zoa, "L1"), SidecarOnlySettings);
         var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System);
-        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
-        export.Write(Zoa, "L1", result, Target("lima.json"));
+        ScenarioExportSource source = _fx.Store.ReadExportSource(Zoa, "L1");
+        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full, source);
+        export.Write(Zoa, "L1", result, Target("lima.json"), source);
 
         IReadOnlyList<string> notices = ScenarioExportViewModel.WarningNotices("Lima", ExportKind.Full, result, sidecarIncluded: false);
 
@@ -436,7 +439,8 @@ public sealed class ScenarioExportViewModelTests : IDisposable
         _fx.AddCopy("L1", "Lima");
         File.WriteAllText(_fx.Store.GetScenarioSidecarPath(Zoa, "L1"), SidecarOnlySettings);
         var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System);
-        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
+        ScenarioExportSource source = _fx.Store.ReadExportSource(Zoa, "L1");
+        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full, source);
 
         IReadOnlyList<string> notices = ScenarioExportViewModel.WarningNotices("Lima", ExportKind.Full, result, sidecarIncluded: true);
 
@@ -448,8 +452,9 @@ public sealed class ScenarioExportViewModelTests : IDisposable
     {
         _fx.AddCopy("L1", "Lima");
         var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System);
+        ScenarioExportSource source = _fx.Store.ReadExportSource(Zoa, "L1");
 
-        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
+        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full, source);
 
         Assert.Equal(ExportOutcome.Written, result.Outcome);
         Assert.Empty(result.Parts);
@@ -462,8 +467,9 @@ public sealed class ScenarioExportViewModelTests : IDisposable
         _fx.AddCopy("L1", "Lima");
         File.WriteAllText(_fx.Store.GetScenarioSidecarPath(Zoa, "L1"), "{ not json");
         var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System);
+        ScenarioExportSource source = _fx.Store.ReadExportSource(Zoa, "L1");
 
-        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full);
+        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full, source);
 
         Assert.Equal(ExportOutcome.Written, result.Outcome);
         Assert.Empty(result.Parts);
@@ -531,6 +537,91 @@ public sealed class ScenarioExportViewModelTests : IDisposable
 
         Assert.Equal("A2", JsonNode.Parse(File.ReadAllText(Target("Same-A2.json")))!["id"]!.GetValue<string>());
         Assert.DoesNotContain(browser.LocalRows, r => r.Badges.Contains(ScenarioBadge.Unexported));
+    }
+
+    [Fact]
+    public async Task ExportAll_MarkedCopyDeletedAfterTheListing_NamesItAndWritesTheRest()
+    {
+        _fx.AddCopy("A1", "Alpha");
+        _fx.AddCopy("A2", "Bravo");
+        ScenarioBrowserViewModel browser = await BrowserOn("A1");
+        _fx.Prompts.ExportFolder = _out;
+        Func<string, string, Task<bool>> guard = browser.ExportGuard;
+        browser.ExportGuard = async (artcc, id) =>
+        {
+            bool allow = await guard(artcc, id);
+            if (id == "A1")
+            {
+                File.Delete(_fx.Store.GetWorkingCopyPath(Zoa, "A2"));
+            }
+
+            return allow;
+        };
+
+        await _fx.Ui.Run(browser.ExportAllUnexportedCommand.ExecuteAsync(null));
+
+        Assert.Equal(["Alpha-A1.json"], Directory.GetFiles(_out).Select(Path.GetFileName));
+        Assert.Contains(browser.Notices, n => n.StartsWith("Bravo: There is no working copy A2 at", StringComparison.Ordinal));
+        Assert.Equal("Exported 1 of 2 scenarios to " + _out + ".", browser.StatusText);
+    }
+
+    [Fact]
+    public void Write_SaveBetweenPrepareAndWrite_TheCopyStaysUnexported()
+    {
+        _fx.AddCopy("L1", "Lima");
+        var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System);
+        ScenarioExportSource source = _fx.Store.ReadExportSource(Zoa, "L1");
+        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full, source);
+        _fx.Store.SaveWorkingCopy(Zoa, "L1", ScenarioEditorFixture.ScenarioJson("L1", "Lima Edited"));
+        string target = Target("lima.json");
+
+        export.Write(Zoa, "L1", result, target, source);
+
+        Assert.True(File.Exists(target));
+        WorkingCopyEntry copy = Assert.Single(_fx.Store.Load(Zoa).WorkingCopies);
+        Assert.True(copy.UnexportedChanges);
+        Assert.NotNull(copy.LastExport);
+    }
+
+    [Fact]
+    public void WriteZip_SidecarChangedAfterPrepare_ZipsThePreparedSidecar_AndStaysUnexported()
+    {
+        _fx.AddCopy("L1", "Lima");
+        string sidecar = _fx.Store.GetScenarioSidecarPath(Zoa, "L1");
+        File.WriteAllText(sidecar, "{ \"liveSession\": true }\n");
+        var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System);
+        ScenarioExportSource source = _fx.Store.ReadExportSource(Zoa, "L1");
+        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Full, source);
+        File.WriteAllText(sidecar, "{ \"liveSession\": false }\n");
+        string target = Target("lima.zip");
+
+        export.WriteZip(Zoa, "L1", result, target, source);
+
+        using (ZipArchive zip = ZipFile.OpenRead(target))
+        {
+            Assert.Equal(["L1.json", "L1.sidecar.json"], zip.Entries.Select(e => e.FullName));
+            Assert.Equal(Encoding.UTF8.GetBytes(source.SidecarText!), EntryBytes(zip.Entries[1]));
+        }
+
+        WorkingCopyEntry copy = Assert.Single(_fx.Store.Load(Zoa).WorkingCopies);
+        Assert.True(copy.UnexportedChanges);
+        Assert.NotNull(copy.LastExport);
+    }
+
+    [Fact]
+    public void WriteClean_RecordsTheSourceCopy_ClearsUnexported()
+    {
+        _fx.AddCopy("L1", "Lima");
+        File.WriteAllText(_fx.Store.GetScenarioSidecarPath(Zoa, "L1"), "{ \"liveSession\": true }\n");
+        var export = new ScenarioExportViewModel(_fx.Store, TimeProvider.System);
+        ScenarioExportSource source = _fx.Store.ReadExportSource(Zoa, "L1");
+        ExportResult result = export.Prepare(Zoa, "L1", ExportKind.Clean, source);
+
+        export.Write(Zoa, "L1", result, Target("lima.json"), source);
+
+        WorkingCopyEntry copy = Assert.Single(_fx.Store.Load(Zoa).WorkingCopies);
+        Assert.False(copy.UnexportedChanges);
+        Assert.NotNull(copy.LastExport);
     }
 
     private static byte[] EntryBytes(ZipArchiveEntry entry)

@@ -9,6 +9,14 @@ using Yaat.Sim.Data;
 namespace Yaat.Sim.Authoring;
 
 /// <summary>
+/// The text a working copy's export is built from: the copy and its scenario sidecar, read together so that the file the
+/// export writes, the sidecar a zip carries and the hash its record keeps are all one read.
+/// </summary>
+/// <param name="CopyText">The working copy's text.</param>
+/// <param name="SidecarText">The scenario sidecar's raw text; null when the copy has none.</param>
+public sealed record ScenarioExportSource(string CopyText, string? SidecarText);
+
+/// <summary>
 /// Keeps an ARTCC's training scenarios on disk under <c>{root}/{artccId}/</c>: the server mirror in
 /// <c>server/{id}.json</c> (the exact text data-api sent), working copies in <c>local/{id}.json</c> each with its
 /// <c>local/{id}.meta.json</c> sidecar (origin id, base version, last export) and, when it has one, its base text in
@@ -356,17 +364,14 @@ public sealed partial class LocalScenarioStore
     }
 
     /// <summary>
-    /// Records that a working copy was exported as it is on disk now: its sidecar keeps the time and the content hash of
-    /// the copy and its scenario sidecar, so the copy has unexported changes again once either differs. Its origin and base
-    /// are left as they were; a copy with no sidecar gets a local-only one.
+    /// Reads the text a working copy's export is built from: the copy and, beside it, its scenario sidecar, read together
+    /// under the store's lock.
     /// </summary>
     /// <param name="artccId">The ARTCC.</param>
     /// <param name="id">The working copy's id.</param>
-    /// <param name="at">When the export was written.</param>
-    /// <exception cref="InvalidOperationException">
-    /// The working copy is missing or not a readable scenario, or its sidecar is corrupt; nothing is written.
-    /// </exception>
-    public void RecordExport(string artccId, string id, DateTimeOffset at)
+    /// <returns>The copy's text and its scenario sidecar's text, null when it has none.</returns>
+    /// <exception cref="InvalidOperationException">There is no working copy with that id.</exception>
+    public ScenarioExportSource ReadExportSource(string artccId, string id)
     {
         string dir = ArtccDirectory(artccId);
         RequireValidId(id);
@@ -378,14 +383,43 @@ public sealed partial class LocalScenarioStore
                 throw new InvalidOperationException($"There is no working copy {id} at {path}.");
             }
 
-            string? reason = CheckScenario(File.ReadAllText(path), out JsonObject? scenario);
+            return new ScenarioExportSource(File.ReadAllText(path), ReadScenarioSidecarText(dir, id));
+        }
+    }
+
+    /// <summary>
+    /// Records that a working copy was exported as it was built: its sidecar keeps the time and the content hash of the
+    /// copy text and scenario-sidecar text the export was built from, so the copy has unexported changes again once either
+    /// differs. Its origin and base are left as they were; a copy with no sidecar gets a local-only one.
+    /// </summary>
+    /// <param name="artccId">The ARTCC.</param>
+    /// <param name="id">The working copy's id.</param>
+    /// <param name="at">When the export was written.</param>
+    /// <param name="source">The copy and scenario-sidecar text the export was built from.</param>
+    /// <exception cref="InvalidOperationException">
+    /// The working copy is missing or not a readable scenario, or its sidecar is corrupt; nothing is written.
+    /// </exception>
+    public void RecordExport(string artccId, string id, DateTimeOffset at, ScenarioExportSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        string dir = ArtccDirectory(artccId);
+        RequireValidId(id);
+        lock (_gate)
+        {
+            string path = LocalPath(dir, id);
+            if (!File.Exists(path))
+            {
+                throw new InvalidOperationException($"There is no working copy {id} at {path}.");
+            }
+
+            string? reason = CheckScenario(source.CopyText, out JsonObject? scenario);
             if (reason is not null)
             {
                 throw new InvalidOperationException($"No export was recorded: the working copy is corrupt, {reason} ({path}).");
             }
 
             WorkingCopySidecar sidecar = ReadSidecarForUpdate(dir, id, "No export was recorded");
-            string hash = ComputeExportHash(ComputeContentHash(scenario!), ReadScenarioSidecarText(dir, id));
+            string hash = ComputeExportHash(ComputeContentHash(scenario!), source.SidecarText);
             WriteSidecar(dir, id, sidecar with { LastExport = at, LastExportHash = hash });
             if (Log.IsEnabled(LogLevel.Information))
             {

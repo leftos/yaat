@@ -5,73 +5,82 @@ namespace Yaat.Client.ViewModels.Authoring;
 
 /// <summary>
 /// One ARTCC store's exports as vNAS JSON, for the browser's Export JSON, Export clean JSON and Export all unexported:
-/// prepares a working copy's export from its saved file, writes it and records it in the copy's sidecar, and words the
-/// notices and file names. The export writes the saved copy; its checks and its YAAT-only parts report read the copy
-/// merged with its scenario sidecar. Holds no UI state and runs off the UI thread; YAAT sends nothing to vNAS, so an
-/// export only ever writes the picked file and the copy's sidecar.
+/// prepares a working copy's export from a read of the copy and its scenario sidecar, writes it and records it in the
+/// copy's sidecar, and words the notices and file names. The export writes the saved copy; its checks and its YAAT-only
+/// parts report read the copy merged with its scenario sidecar, from the same read the record hashes. Holds no UI state
+/// and runs off the UI thread; YAAT sends nothing to vNAS, so an export only ever writes the picked file and the copy's
+/// sidecar.
 /// </summary>
 /// <param name="store">The store whose working copies it exports.</param>
 /// <param name="clock">The clock an export's record is stamped with.</param>
 internal sealed class ScenarioExportViewModel(LocalScenarioStore store, TimeProvider clock)
 {
     /// <summary>
-    /// Reads a working copy's saved file, merges its scenario sidecar in, and prepares its export: the checks and the
-    /// YAAT-only parts report run over the merged scenario, and the export writes the copy.
+    /// Prepares a working copy's export from the source it was read into: the checks and the YAAT-only parts report run
+    /// over the copy merged with its scenario sidecar, and the export writes the copy.
     /// </summary>
     /// <param name="artccId">The ARTCC.</param>
     /// <param name="id">The working copy's id.</param>
     /// <param name="kind">Full or clean.</param>
+    /// <param name="source">The copy and scenario-sidecar text the export is built from.</param>
     /// <returns>The prepared export: written, refused or corrupt.</returns>
-    public ExportResult Prepare(string artccId, string id, ExportKind kind)
+    public ExportResult Prepare(string artccId, string id, ExportKind kind, ScenarioExportSource source)
     {
-        string copyText = store.ReadWorkingCopyText(artccId, id);
-        ScenarioMergedCopy merged = ScenarioSidecarFiles.Merge(copyText, store.GetScenarioSidecarPath(artccId, id));
-        ExportResult result = WorkingCopyExporter.Prepare(copyText, merged.Text, kind, WorkingCopyExporter.DefaultChecks);
+        ArgumentNullException.ThrowIfNull(source);
+        ScenarioMergedCopy merged = ScenarioSidecarFiles.Merge(source.CopyText, store.GetScenarioSidecarPath(artccId, id), source.SidecarText);
+        ExportResult result = WorkingCopyExporter.Prepare(source.CopyText, merged.Text, kind, WorkingCopyExporter.DefaultChecks);
         return result with { SidecarSettings = WorkingCopyExporter.DescribeSidecarOnly(merged.SidecarOnly) };
     }
 
     /// <summary>Writes a prepared export to the path, then records the export; a failed write records nothing.</summary>
     /// <param name="artccId">The ARTCC.</param>
     /// <param name="id">The working copy's id.</param>
-    /// <param name="result">A written result of <see cref="Prepare"/>.</param>
+    /// <param name="result">A written result of <see cref="Prepare(string, string, ExportKind, ScenarioExportSource)"/>.</param>
     /// <param name="path">The file to write.</param>
-    public void Write(string artccId, string id, ExportResult result, string path)
+    /// <param name="source">The copy and scenario-sidecar text the export was built from.</param>
+    public void Write(string artccId, string id, ExportResult result, string path, ScenarioExportSource source)
     {
+        ArgumentNullException.ThrowIfNull(source);
         WorkingCopyExporter.WriteTo(result, path);
-        store.RecordExport(artccId, id, clock.GetUtcNow());
+        store.RecordExport(artccId, id, clock.GetUtcNow(), source);
     }
 
     /// <summary>
-    /// Whether Export JSON of the working copy writes a zip: a full export of a copy whose scenario sidecar file exists
-    /// beside it. A clean export never does.
+    /// Whether Export JSON of the working copy writes a zip: a full export of a copy whose read carried a scenario
+    /// sidecar. A clean export never does.
     /// </summary>
-    /// <param name="artccId">The ARTCC.</param>
-    /// <param name="id">The working copy's id.</param>
     /// <param name="kind">Full or clean.</param>
+    /// <param name="source">The copy and scenario-sidecar text the export is built from.</param>
     /// <returns>True when the export is a zip of the copy and its sidecar.</returns>
-    public bool ZipsWith(string artccId, string id, ExportKind kind) =>
-        (kind == ExportKind.Full) && File.Exists(store.GetScenarioSidecarPath(artccId, id));
+    public static bool ZipsWith(ExportKind kind, ScenarioExportSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return (kind == ExportKind.Full) && (source.SidecarText is not null);
+    }
 
     /// <summary>
-    /// Writes a prepared full export as a zip with the copy's scenario sidecar read from its file as it is, then records
+    /// Writes a prepared full export as a zip with the copy's scenario sidecar as it was read with the copy, then records
     /// the export; a failed write records nothing.
     /// </summary>
     /// <param name="artccId">The ARTCC.</param>
     /// <param name="id">The working copy's id, which names both entries.</param>
-    /// <param name="result">A written result of <see cref="Prepare"/>.</param>
+    /// <param name="result">A written result of <see cref="Prepare(string, string, ExportKind, ScenarioExportSource)"/>.</param>
     /// <param name="path">The zip to write.</param>
-    /// <exception cref="InvalidOperationException">The result has nothing to write; nothing is written.</exception>
-    public void WriteZip(string artccId, string id, ExportResult result, string path)
+    /// <param name="source">The copy and scenario-sidecar text the export was built from.</param>
+    /// <exception cref="InvalidOperationException">The result has nothing to write, or the source no sidecar; nothing is written.</exception>
+    public void WriteZip(string artccId, string id, ExportResult result, string path, ScenarioExportSource source)
     {
         ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(source);
         if ((result.Outcome != ExportOutcome.Written) || (result.Json is null))
         {
             throw new InvalidOperationException($"An export that is {result.Outcome} has nothing to write; {path} was not written.");
         }
 
-        string sidecarText = File.ReadAllText(store.GetScenarioSidecarPath(artccId, id));
+        string sidecarText =
+            source.SidecarText ?? throw new InvalidOperationException($"The copy has no scenario sidecar to zip with; {path} was not written.");
         WorkingCopyExporter.WriteZipTo(path, result.Json, sidecarText, id);
-        store.RecordExport(artccId, id, clock.GetUtcNow());
+        store.RecordExport(artccId, id, clock.GetUtcNow(), source);
     }
 
     /// <summary>The notice of a refused or corrupt export: the scenario's name and each error.</summary>

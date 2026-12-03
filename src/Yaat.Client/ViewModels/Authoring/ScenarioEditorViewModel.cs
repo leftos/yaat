@@ -743,8 +743,10 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     // so the answer the MergeGuard recorded for it goes.
     private void OnMergeRefused(object? sender, ScenarioWorkingCopyReplacedEventArgs e) => _replaceAnswer = null;
 
-    // The session the guard answered for, unedited since, re-reads the file; any other (edited since, or opened after the
-    // answer) is kept with a warning, and its next Save asks first.
+    // The session the guard answered for, unedited since, re-reads the file, and so does a session with no unsaved edits
+    // and no save in flight: a copy nothing would be lost from never stays open over a file an import wrote after its
+    // read. Any other (edited since, or opened after the answer) is kept with a warning, and its next Save asks first. The
+    // check and the reload sit in one UI turn, so no edit lands between them.
     private void ApplyReplaced(ScenarioWorkingCopyReplacedEventArgs e)
     {
         (ScenarioEditSession Session, int Edits)? answered = _replaceAnswer;
@@ -755,7 +757,8 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         }
 
         _replaces++;
-        if ((answered is { } a) && ReferenceEquals(a.Session, Session) && (a.Edits == _edits))
+        bool answeredIt = (answered is { } a) && ReferenceEquals(a.Session, Session) && (a.Edits == _edits);
+        if ((answeredIt) || ((!IsDirty) && (!IsSaving)))
         {
             Reload(e.ArtccId, e.Id);
             return;
