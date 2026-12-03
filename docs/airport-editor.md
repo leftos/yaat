@@ -55,7 +55,7 @@ Right-click opens a context menu (on a feature: zoom, copy coordinates, fit, the
 
 `AirportEditorHitTest` resolves a click in tiers: the selected line's vertices (8 px), then point features (12 px), then line segments (6 px, perpendicular distance). Hovered features show translucent white and the selection a bright outline with vertex handles on a selected line.
 
-The Properties panel lists the selection's type, geometry, positions and properties; keys `AirportEditorPropertyValues.IsEditable` accepts carry an `AirportEditorPropertyEditor` and commit through `ApplyEdit` as one "Edit {key}" step (`MapEdits.SetProperty`).
+The Properties panel lists the selection's type, geometry, positions and properties; keys `AirportEditorPropertyValues.IsEditable` accepts carry an `AirportEditorPropertyEditor` and commit through `ApplyEdit` as one "Edit {key}" step (`MapEdits.SetProperty`). For a runway the rows are the feature's keys plus the supported keys it lacks (`AirportEditorPropertyValues.SupportedKeys`), in one ordinal order, the absent ones reading `null` (`AirportEditorPropertyRows`). `AirportEditorPropertyValues.ParseEdit` reads the typed text as a value, a clear (empty or `null` on an optional runway key, which removes the key) or a refusal.
 
 ## Snapping
 

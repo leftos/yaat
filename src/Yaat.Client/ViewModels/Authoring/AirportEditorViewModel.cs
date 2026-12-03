@@ -275,9 +275,10 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
 
     /// <summary>
     /// Gets the property panel's rows for the selection: empty when nothing is selected, else the feature's number, type,
-    /// geometry and position count, the selected vertex's number and position, then each of its properties in ordinal key
-    /// order. The name, and the keys of its type (<see cref="AirportEditorPropertyValues.IsEditable"/>), carry an editor
-    /// that commits a value as one <c>Edit {key}</c> step. Rebuilt whenever the selection or the map changes.
+    /// geometry and position count, the selected vertex's number and position, then its properties together with the
+    /// supported keys of its type it lacks, in one ordinal key order. A key it lacks shows <c>null</c>. The name, and the
+    /// keys of its type (<see cref="AirportEditorPropertyValues.IsEditable"/>), carry an editor that commits a value as one
+    /// <c>Edit {key}</c> step. Rebuilt whenever the selection or the map changes.
     /// </summary>
     public IReadOnlyList<AirportEditorPropertyRow> SelectionRows { get; private set; } = [];
 
@@ -844,12 +845,13 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
             return null;
         }
 
-        if (AirportEditorPropertyValues.Parse(key, text, out JsonNode? value) is { } error)
+        AirportEditorPropertyEdit edit = AirportEditorPropertyValues.ParseEdit(key, text);
+        if (edit.Outcome == AirportEditorPropertyOutcome.Refused)
         {
-            return error;
+            return edit.Error;
         }
 
-        ApplyEdit($"Edit {key}", d => MapEdits.SetProperty(d, featureIndex, key, value));
+        ApplyEdit($"Edit {key}", d => MapEdits.SetProperty(d, featureIndex, key, edit.Value));
         return null;
     }
 
@@ -1619,6 +1621,8 @@ public sealed record AirportEditorPropertyRow(string Name, string Value)
 /// <summary>Builds the Airport Editor's property panel rows for a selected feature.</summary>
 internal static class AirportEditorPropertyRows
 {
+    private const string NullText = "null";
+
     /// <summary>Builds the rows of a selected feature.</summary>
     /// <param name="feature">The selected feature.</param>
     /// <param name="index">Its index in the map's features.</param>
@@ -1656,23 +1660,41 @@ internal static class AirportEditorPropertyRows
             rows.Add(new("Position", string.Create(inv, $"{at.Lat:F7}, {at.Lon:F7}")));
         }
 
-        if (feature.CloneProperties() is { } properties)
+        foreach ((string key, JsonNode? value) in PropertyValues(feature.CloneProperties(), feature.FeatureType))
         {
-            foreach (KeyValuePair<string, JsonNode?> property in properties.OrderBy(p => p.Key, StringComparer.Ordinal))
-            {
-                string text = TextOf(property.Value);
-                rows.Add(new(property.Key, text) { Editor = editorFor(property.Key, text) });
-            }
+            string text = TextOf(value);
+            rows.Add(new(key, text) { Editor = editorFor(key, text) });
         }
 
         return rows;
+    }
+
+    // The feature's own property keys and the supported keys of its type it lacks, in one ordinal key order; a key it
+    // lacks reads as null, so its row shows the value it would have.
+    private static IEnumerable<(string Key, JsonNode? Value)> PropertyValues(JsonObject? properties, string? featureType)
+    {
+        var values = new Dictionary<string, (string Key, JsonNode? Value)>(StringComparer.OrdinalIgnoreCase);
+        if (properties is not null)
+        {
+            foreach (KeyValuePair<string, JsonNode?> property in properties)
+            {
+                values[property.Key] = (property.Key, property.Value);
+            }
+        }
+
+        foreach (string key in AirportEditorPropertyValues.SupportedKeys(featureType))
+        {
+            values.TryAdd(key, (key, null));
+        }
+
+        return values.Values.OrderBy(value => value.Key, StringComparer.Ordinal);
     }
 
     // A JSON string as itself, a null as "null", anything else as its JSON text.
     private static string TextOf(JsonNode? node) =>
         node switch
         {
-            null => "null",
+            null => NullText,
             JsonValue value when value.GetValueKind() == JsonValueKind.String => value.GetValue<string>(),
             _ => node.ToJsonString(),
         };

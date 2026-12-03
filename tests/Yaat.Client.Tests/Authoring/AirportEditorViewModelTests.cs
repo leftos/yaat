@@ -837,10 +837,11 @@ public sealed class AirportEditorViewModelTests : IDisposable
         Assert.Equal("left", properties["turnoff"]!.GetValue<string>());
         Assert.Equal(
             "noTurnoff is two lists of taxiway names ([[\"A\"], [\"B\"]])",
-            AirportEditorPropertyValues.Parse("noTurnoff", "[\"A\"]", out _)
+            AirportEditorPropertyValues.ParseEdit("noTurnoff", "[\"A\"]").Error
         );
-        Assert.Null(AirportEditorPropertyValues.Parse("noTurnoff", """[["A"], []]""", out JsonNode? noTurnoff));
-        Assert.Equal("""[["A"],[]]""", noTurnoff!.ToJsonString());
+        AirportEditorPropertyEdit noTurnoff = AirportEditorPropertyValues.ParseEdit("noTurnoff", """[["A"], []]""");
+        Assert.Null(noTurnoff.Error);
+        Assert.Equal("""[["A"],[]]""", noTurnoff.Value!.ToJsonString());
     }
 
     [Fact]
@@ -894,6 +895,175 @@ public sealed class AirportEditorViewModelTests : IDisposable
         Assert.Equal("TWY1", FeatureName(vm.Document!.Features[added]));
         Assert.Null(name.Error);
     }
+
+    [Theory]
+    [InlineData("threshold", "")]
+    [InlineData("threshold", "   ")]
+    [InlineData("threshold", "null")]
+    [InlineData("threshold", "NULL")]
+    [InlineData("turnoff", "")]
+    [InlineData("turnoff", "   ")]
+    [InlineData("turnoff", "null")]
+    [InlineData("turnoff", "NULL")]
+    [InlineData("noTurnoff", "")]
+    [InlineData("noTurnoff", "   ")]
+    [InlineData("noTurnoff", "null")]
+    [InlineData("noTurnoff", "NULL")]
+    [InlineData("holdShortDistance", "")]
+    [InlineData("holdShortDistance", "   ")]
+    [InlineData("holdShortDistance", "null")]
+    [InlineData("holdShortDistance", "NULL")]
+    [InlineData("patternSize", "")]
+    [InlineData("patternSize", "   ")]
+    [InlineData("patternSize", "null")]
+    [InlineData("patternSize", "NULL")]
+    [InlineData("patternAltitude", "")]
+    [InlineData("patternAltitude", "   ")]
+    [InlineData("patternAltitude", "null")]
+    [InlineData("patternAltitude", "NULL")]
+    public async Task ClearingARunwaysOptionalKey_RemovesIt_AndOneUndoRestoresItsValue(string key, string clearing)
+    {
+        using AirportEditorViewModel vm = await OpenOakAsync();
+        int runway = RunwayNamed(vm.Document!, "28L - 10R");
+        vm.SelectedFeatureIndex = runway;
+        if (!HasKey(vm.Document!.Features[runway], key))
+        {
+            Commit(vm, key, (key == "noTurnoff") ? """[["A"], []]""" : "1000");
+        }
+
+        AirportMapDocument before = vm.Document!;
+        string stored = StoredText(before.Features[runway], key);
+        AirportEditorPropertyEditor editor = EditorOf(vm, key);
+
+        editor.Text = clearing;
+        editor.Commit();
+
+        Assert.Null(editor.Error);
+        Assert.False(HasKey(vm.Document!.Features[runway], key));
+        Assert.Equal($"Undo Edit {key}", vm.UndoDescription);
+
+        vm.UndoCommand.Execute(null);
+
+        Assert.Equal(stored, StoredText(vm.Document!.Features[runway], key));
+    }
+
+    [Fact]
+    public async Task ARunwaysName_StillRefusesClearing()
+    {
+        using AirportEditorViewModel vm = await OpenOakAsync();
+        int runway = RunwayNamed(vm.Document!, "30 - 12");
+        vm.SelectedFeatureIndex = runway;
+        AirportMapDocument before = vm.Document!;
+        string? undo = vm.UndoDescription;
+        AirportEditorPropertyEditor name = EditorOf(vm, "name");
+
+        name.Text = "";
+        name.Commit();
+
+        Assert.Equal("A name cannot be empty", name.Error);
+        Assert.Same(before, vm.Document);
+        Assert.Equal(undo, vm.UndoDescription);
+    }
+
+    [Fact]
+    public async Task ANewRunway_ShowsARowForEverySupportedKey_AndAValueOnAMissingOneIsOneUndoStep()
+    {
+        using AirportEditorViewModel vm = await OpenOakAsync();
+        vm.AddFeature("runway", Line);
+        int added = vm.SelectedFeatureIndex!.Value;
+        Assert.False(HasKey(vm.Document!.Features[added], "patternAltitude"));
+
+        AirportEditorPropertyRow row = vm.SelectionRows.Single(r => r.Name == "patternAltitude");
+        Assert.Equal("null", row.Value);
+        Assert.NotNull(row.Editor);
+
+        Commit(vm, "patternAltitude", "1000");
+
+        Assert.Equal(1000, vm.Document!.Features[added].CloneProperties()!["patternAltitude"]!.GetValue<long>());
+        Assert.Equal("Undo Edit patternAltitude", vm.UndoDescription);
+
+        vm.UndoCommand.Execute(null);
+
+        Assert.False(HasKey(vm.Document!.Features[added], "patternAltitude"));
+    }
+
+    [Fact]
+    public async Task AMissingKeysRow_RefusesAnInvalidValue_AndClearingItCommitsNothing()
+    {
+        using AirportEditorViewModel vm = await OpenOakAsync();
+        vm.AddFeature("runway", Line);
+        AirportMapDocument before = vm.Document!;
+        string? undo = vm.UndoDescription;
+
+        Assert.Equal("patternSize must be a number", Refusal(vm, "patternSize", "tall"));
+        Assert.Same(before, vm.Document);
+
+        AirportEditorPropertyEditor missing = EditorOf(vm, "noTurnoff");
+        missing.Text = "";
+        missing.Commit();
+
+        Assert.Null(missing.Error);
+        Assert.Same(before, vm.Document);
+        Assert.Equal(undo, vm.UndoDescription);
+    }
+
+    [Fact]
+    public async Task ARunwayLackingAKey_ShowsItsRowAsNull()
+    {
+        using AirportEditorViewModel vm = await OpenOakAsync();
+        int runway = RunwayNamed(vm.Document!, "30 - 12");
+        vm.SelectedFeatureIndex = runway;
+
+        Assert.False(HasKey(vm.Document!.Features[runway], "holdShortDistance"));
+        Assert.Equal("null", vm.SelectionRows.Single(r => r.Name == "holdShortDistance").Value);
+        Assert.Contains(vm.SelectionRows, row => row.Name == "noTurnoff");
+    }
+
+    [Fact]
+    public async Task ClearingAKey_LeavesItsRowWhereItWas()
+    {
+        using AirportEditorViewModel vm = await OpenOakAsync();
+        int runway = RunwayNamed(vm.Document!, "28L - 10R");
+        vm.SelectedFeatureIndex = runway;
+        string[] opened = [.. vm.SelectionRows.Select(row => row.Name)];
+
+        AirportEditorPropertyEditor editor = EditorOf(vm, "patternAltitude");
+        editor.Text = "";
+        editor.Commit();
+
+        Assert.Null(editor.Error);
+        Assert.Equal(opened, vm.SelectionRows.Select(row => row.Name).ToArray());
+    }
+
+    [Fact]
+    public async Task BlankText_IsStillRefused_OnAParkingHeadingAndATaxiwayCircular()
+    {
+        using AirportEditorViewModel vm = await OpenOakAsync();
+        AirportMapDocument before = vm.Document!;
+
+        vm.SelectedFeatureIndex = FirstOfType(vm.Document!, "parking");
+        foreach (string refused in new[] { "", "   " })
+        {
+            Assert.Equal("heading is a whole number from 0 to 360", Refusal(vm, "heading", refused));
+            Assert.Same(before, vm.Document);
+        }
+
+        vm.SelectedFeatureIndex = FirstTaxiway(vm.Document!);
+        foreach (string refused in new[] { "", "   " })
+        {
+            Assert.Equal("circular is true or false", Refusal(vm, "circular", refused));
+            Assert.Same(before, vm.Document);
+        }
+    }
+
+    private static int RunwayNamed(AirportMapDocument document, string name) =>
+        document.Features.Select((f, i) => (f, i)).First(x => (x.f.FeatureType == "runway") && (FeatureName(x.f) == name)).i;
+
+    private static bool HasKey(MapFeature feature, string key) =>
+        (feature.CloneProperties()?.Any(property => string.Equals(property.Key, key, StringComparison.OrdinalIgnoreCase))) == true;
+
+    private static string StoredText(MapFeature feature, string key) =>
+        feature.CloneProperties()!.Single(property => string.Equals(property.Key, key, StringComparison.OrdinalIgnoreCase)).Value!.ToJsonString();
 
     private static AirportEditorPropertyEditor EditorOf(AirportEditorViewModel vm, string key) =>
         vm.SelectionRows.Single(r => r.Name == key).Editor ?? throw new InvalidOperationException($"{key} is not editable");

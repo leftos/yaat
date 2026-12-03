@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The Airport Editor's property panel shows every runway property, so a missing one can be added, and an empty box clears an optional one.
+
 ## v0.21.0-beta [2026/12/02]
 
 ### Highlights

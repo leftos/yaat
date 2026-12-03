@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -69,6 +70,9 @@ public static class AirportEditorPropertyValues
         StringComparer.OrdinalIgnoreCase
     );
 
+    // The runway keys in the order the panel lists the ones a feature lacks.
+    private static readonly ImmutableArray<string> SortedRunwayKeys = [.. RunwayKeys.OrderBy(key => key, StringComparer.Ordinal)];
+
     // Each key's parser, from the key as the feature holds it (for the message) and the trimmed text.
     private static readonly Dictionary<string, Func<string, string, Parsed>> Parsers = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -100,27 +104,45 @@ public static class AirportEditorPropertyValues
             }
         );
 
-    /// <summary>Turns the text typed for a key into the value the feature stores.</summary>
+    /// <summary>
+    /// Reads the text typed for a key as the value to store, a clear of an optional runway key, or a refusal. The empty
+    /// text and the text <c>null</c> clear a runway key; every other text is read as the key's parser reads it.
+    /// </summary>
     /// <param name="key">The property's key, matched ignoring case.</param>
     /// <param name="text">The typed text.</param>
-    /// <param name="value">The value to store, or null when the text is refused.</param>
-    /// <returns>Why the text is refused, or null when <paramref name="value"/> holds the value.</returns>
-    public static string? Parse(string key, string text, out JsonNode? value)
+    /// <returns>The outcome, holding the value to store or the refusal's message.</returns>
+    public static AirportEditorPropertyEdit ParseEdit(string key, string text)
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(text);
-        Parsed parsed = Parsers.TryGetValue(key, out Func<string, string, Parsed>? parser)
-            ? parser(key, text.Trim())
-            : Refused($"{key} is not a property the panel edits");
-        value = parsed.Value;
-        return parsed.Error;
+        string trimmed = text.Trim();
+        if ((IsRunwayKey(key)) && ((trimmed.Length == 0) || (string.Equals(trimmed, "null", StringComparison.OrdinalIgnoreCase))))
+        {
+            return new AirportEditorPropertyEdit(AirportEditorPropertyOutcome.Clear, null, null);
+        }
+
+        Parsed parsed = ParseValue(key, trimmed);
+        return (parsed.Error is { } error)
+            ? new AirportEditorPropertyEdit(AirportEditorPropertyOutcome.Refused, null, error)
+            : new AirportEditorPropertyEdit(AirportEditorPropertyOutcome.Value, parsed.Value, null);
     }
+
+    /// <summary>Lists the keys the panel edits for a feature of a type, whether or not the feature carries them.</summary>
+    /// <param name="featureType">The feature's type, or null.</param>
+    /// <returns>The runway's keys in name order; a type with no list of its own has none.</returns>
+    public static IReadOnlyCollection<string> SupportedKeys(string? featureType) =>
+        (string.Equals(featureType, "runway", StringComparison.Ordinal)) ? SortedRunwayKeys : [];
 
     private static bool IsRunwayKey(string key) => RunwayKeys.Contains(key);
 
     private static bool Is(string key, string wanted) => string.Equals(key, wanted, StringComparison.OrdinalIgnoreCase);
 
     private static Parsed Refused(string error) => new(null, error);
+
+    private static Parsed ParseValue(string key, string text) =>
+        Parsers.TryGetValue(key, out Func<string, string, Parsed>? parser)
+            ? parser(key, text.Trim())
+            : Refused($"{key} is not a property the panel edits");
 
     private static Parsed ParseNumber(string key, string text) =>
         Number(text) is double number ? new(NumberNode(number), null) : Refused($"{key} must be a number");
@@ -183,3 +205,22 @@ public static class AirportEditorPropertyValues
     // A parse's outcome: the value to store, or why the text is refused.
     private readonly record struct Parsed(JsonNode? Value, string? Error);
 }
+
+/// <summary>What the text typed for a property means: a value to store, a clear of the key, or a refusal.</summary>
+public enum AirportEditorPropertyOutcome
+{
+    /// <summary>The text becomes a value the feature stores.</summary>
+    Value,
+
+    /// <summary>The text clears the key by removing it from the feature's properties.</summary>
+    Clear,
+
+    /// <summary>The text is refused, with the message the panel shows under the box.</summary>
+    Refused,
+}
+
+/// <summary>The outcome of reading a property's typed text, with the value to store or the refusal's message.</summary>
+/// <param name="Outcome">What the text means.</param>
+/// <param name="Value">The value to store for <see cref="AirportEditorPropertyOutcome.Value"/>; otherwise null.</param>
+/// <param name="Error">The refusal's message for <see cref="AirportEditorPropertyOutcome.Refused"/>; otherwise null.</param>
+public readonly record struct AirportEditorPropertyEdit(AirportEditorPropertyOutcome Outcome, JsonNode? Value, string? Error);
