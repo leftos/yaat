@@ -477,14 +477,51 @@ if ($Full) {
     Write-Host 'Scope: default (Nightly + PathfinderGrid + Desktop excluded; pass -Full to include)' -ForegroundColor Yellow
 }
 
-# Point dotnet at the .slnx explicitly. .NET 10 SDK 10.0.300 will otherwise
-# drop a transient .sln in the repo root, which then conflicts with the .slnx
-# on the next invocation ("more than one project or solution file") — see
-# /yaat.sln and /yaat-server.sln in .gitignore.
+# A test project added to yaat.slnx but not to yaat.tests.slnf would silently never run: the
+# filtered build and test never see it. Read both files and refuse to run instead.
+function Assert-TestSolutionComplete {
+    param([string]$YaatRoot, [string]$FilterName)
+    $solution = [xml](Get-Content -Raw (Join-Path $YaatRoot 'yaat.slnx'))
+    $filter = Get-Content -Raw (Join-Path $YaatRoot $FilterName) | ConvertFrom-Json
+    $toForward = { param([string]$Path) $Path -replace '\\', '/' }
+    $filtered = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($path in $filter.solution.projects) {
+        $null = $filtered.Add((& $toForward $path))
+    }
+    $missing = @($solution.SelectNodes('//Project') |
+        ForEach-Object { & $toForward $_.GetAttribute('Path') } |
+        Where-Object { ($_ -like 'tests/*') -and (-not $filtered.Contains($_)) })
+    if ($missing.Count -eq 0) {
+        return
+    }
+    $message = "yaat.tests.slnf is missing test project(s) listed in yaat.slnx: $($missing -join ', '). " +
+        'Add them to yaat.tests.slnf (and any tools/ project they reference).'
+    Write-Host $message -ForegroundColor Red
+    exit 1
+}
+
+# Point dotnet at a solution file explicitly, never at the directory. .NET 10 SDK 10.0.300 will
+# otherwise drop a transient .sln in the repo root, which then conflicts with the .slnx on the
+# next invocation ("more than one project or solution file") — see /yaat.sln and
+# /yaat-server.sln in .gitignore.
+#
+# A test run builds and tests only yaat.tests.slnf: every project a test needs, without the WASM
+# front-ends (the slowest part of the solution by far) or the tools that have no tests. CI still
+# builds the whole yaat.slnx, so a break confined to those projects is still caught there.
+# -BuildOnly keeps the whole solution, because its purpose is the Release binaries the other
+# commands run, the WASM front-ends included.
+$yaatTestSolution = 'yaat.tests.slnf'
+$yaatBuildSolution = if ($BuildOnly) { 'yaat.slnx' } else { $yaatTestSolution }
+Write-Host "Yaat build: $yaatBuildSolution; yaat tests: $yaatTestSolution" -ForegroundColor Yellow
+# -BuildOnly builds the whole solution, so its run has nothing to compare; every other run builds
+# or tests the filter, where a test project missing from it would silently never run.
+if (-not $BuildOnly) {
+    Assert-TestSolutionComplete $yaatDir $yaatTestSolution
+}
 if ($NoBuild) {
     Write-Host "`nSkipping the builds (-NoBuild): testing the binaries the last $Config build left." -ForegroundColor Yellow
 } else {
-    if (-not (Run-Step 'Build yaat' $yaatDir "dotnet build yaat.slnx -c $Config -p:TreatWarningsAsErrors=true")) {
+    if (-not (Run-Step 'Build yaat' $yaatDir "dotnet build $yaatBuildSolution -c $Config -p:TreatWarningsAsErrors=true")) {
         Stop-OnBuildFailure 'Build yaat'
     }
 }
@@ -540,7 +577,7 @@ if ($NoBuild) {
 $yaatLogPath = Join-Path $yaatDir '.tmp\test-all-yaat.log'
 $serverLogPath = Join-Path $yaatDir '.tmp\test-all-server.log'
 $null = New-Item -ItemType Directory -Path (Join-Path $yaatDir '.tmp') -Force
-$yaatTests = Start-TestJob $yaatDir "dotnet test yaat.slnx -c $Config --no-build $testFilter" -LogPath $yaatLogPath
+$yaatTests = Start-TestJob $yaatDir "dotnet test $yaatTestSolution -c $Config --no-build $testFilter" -LogPath $yaatLogPath
 
 if (-not $NoBuild) {
     if (-not (Run-Step 'Build yaat-server' $serverDir "dotnet build yaat-server.slnx -c $Config -p:TreatWarningsAsErrors=true $serverSimArg")) {

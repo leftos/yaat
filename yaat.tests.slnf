@@ -1,0 +1,21 @@
+{
+  "solution": {
+    "path": "yaat.slnx",
+    "projects": [
+      "src\\Yaat.Client\\Yaat.Client.csproj",
+      "src\\Yaat.Client.Core\\Yaat.Client.Core.csproj",
+      "src\\Yaat.Client.InputSynthesis\\Yaat.Client.InputSynthesis.csproj",
+      "src\\Yaat.Client.Strips\\Yaat.Client.Strips.csproj",
+      "src\\Yaat.Client.Tdls\\Yaat.Client.Tdls.csproj",
+      "src\\Yaat.Sim\\Yaat.Sim.csproj",
+      "tests\\Yaat.Client.Tests\\Yaat.Client.Tests.csproj",
+      "tests\\Yaat.Client.UI.Render.Tests\\Yaat.Client.UI.Render.Tests.csproj",
+      "tests\\Yaat.Client.UI.Tests\\Yaat.Client.UI.Tests.csproj",
+      "tests\\Yaat.LayoutInspector.Tests\\Yaat.LayoutInspector.Tests.csproj",
+      "tests\\Yaat.PrecomputeCache.Tests\\Yaat.PrecomputeCache.Tests.csproj",
+      "tests\\Yaat.Sim.Tests\\Yaat.Sim.Tests.csproj",
+      "tools\\Yaat.LayoutInspector\\Yaat.LayoutInspector.csproj",
+      "tools\\Yaat.PrecomputeCache\\Yaat.PrecomputeCache.csproj"
+    ]
+  }
+}
