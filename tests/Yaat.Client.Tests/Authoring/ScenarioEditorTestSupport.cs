@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Net;
 using System.Runtime.ExceptionServices;
 using System.Text;
@@ -29,6 +30,10 @@ internal sealed class ScenarioEditorFixture : IDisposable
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-scenario-editor-tests", Guid.NewGuid().ToString("N"));
     private readonly List<IDisposable> _owned = [];
+
+    // Every open's pickers load, whose reads and writes run on the pool: the teardown ends them before deleting the root.
+    private readonly List<Task> _pickerLoads = [];
+    private readonly Lock _pickerGate = new();
     private readonly string _savedArtccId;
     private readonly string? _savedLastArtcc;
 
@@ -200,8 +205,26 @@ internal sealed class ScenarioEditorFixture : IDisposable
     public ScenarioEditorViewModel NewEditor(ScenarioBrowserViewModel browser, ScenarioBrowserServices? services = null)
     {
         var editor = new ScenarioEditorViewModel(browser, services ?? Services(), NoMaps(), Task.CompletedTask) { };
+        editor.PropertyChanged += OnEditorPropertyChanged;
         _owned.Insert(0, editor);
         return editor;
+    }
+
+    // Records each open's pickers load, a superseded copy's too: the teardown must end them before it deletes the root.
+    private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if ((e.PropertyName != nameof(ScenarioEditorViewModel.General)) || (sender is not ScenarioEditorViewModel editor))
+        {
+            return;
+        }
+
+        if (editor.General is { } general)
+        {
+            lock (_pickerGate)
+            {
+                _pickerLoads.Add(general.PickersLoaded);
+            }
+        }
     }
 
     /// <summary>An editor with the working copy opened through the browser's Open.</summary>
@@ -240,6 +263,7 @@ internal sealed class ScenarioEditorFixture : IDisposable
     {
         // Every step runs whatever throws before it; the first exception is the one the test keeps.
         Exception? first = null;
+        first = Attempt(SettlePickerLoads, first);
         foreach (IDisposable owned in _owned)
         {
             first = Attempt(owned.Dispose, first);
@@ -255,6 +279,23 @@ internal sealed class ScenarioEditorFixture : IDisposable
 
         // Every prompt a test reached was asked inside a question flow, or RecordFlow recorded it.
         Assert.Empty(Prompts.UnscopedPrompts);
+    }
+
+    // Ends every open's pickers load while the queued post still runs: a load finishing after DeleteRoot writes the
+    // ARTCC config cache folder back under the root.
+    private void SettlePickerLoads()
+    {
+        Task[] loads;
+        lock (_pickerGate)
+        {
+            loads = [.. _pickerLoads];
+        }
+
+        var settled = Task.WhenAll(loads);
+        if (!settled.IsCompleted)
+        {
+            Ui.RunUntil(settled, "Hung: an open's pickers load never settled at teardown.");
+        }
     }
 
     // Runs one teardown step and returns the first exception seen so far, the step's own when none came before it; a
@@ -783,6 +824,25 @@ internal sealed class QueuedPost : IDisposable
         }
 
         await task;
+    }
+
+    // Runs posted actions until the task completes, as Run does without awaiting: for a teardown, which cannot await.
+    public void RunUntil(Task task, string hungMessage)
+    {
+        DateTime deadline = DateTime.UtcNow + Limit;
+        while (true)
+        {
+            Drain();
+            if (task.IsCompleted)
+            {
+                break;
+            }
+
+            Assert.True(DateTime.UtcNow < deadline, hungMessage);
+            _posted.Wait(50);
+        }
+
+        task.GetAwaiter().GetResult();
     }
 
     // Waits, running nothing, until at least count actions are queued.

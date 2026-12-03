@@ -1,6 +1,8 @@
 using System.Runtime.Versioning;
 using Xunit;
 using Xunit.Sdk;
+using Yaat.Client.ViewModels.Authoring;
+using Yaat.Sim.Data.Vnas;
 
 namespace Yaat.Client.Tests.Authoring;
 
@@ -93,6 +95,62 @@ public sealed class ScenarioEditorFixtureTests
         finally
         {
             Restore(fixture, saved);
+        }
+    }
+
+    // An open's pickers load runs on the pool and creates the ARTCC config cache folder under the fixture's root
+    // (HttpFileCache's CreateDirectory) before its first request; one still running at teardown writes there during or
+    // after DeleteRoot ("Directory not empty", or a root left behind). Here the load is held on the pool, at its read
+    // of the clock and before its first write, until the UI queue runs: the fixture must end it before deleting the root.
+    [Fact]
+    public async Task Dispose_AnOpensPickersLoadStillRunning_EndsItBeforeDeletingTheRoot()
+    {
+        var fixture = new ScenarioEditorFixture();
+        string root = fixture.Root;
+        using var held = new HeldStep();
+        int armed = 0;
+        Directory.CreateDirectory(fixture.ArtccCacheDir);
+        File.WriteAllText(Path.Combine(fixture.ArtccCacheDir, "ZOA.json"), ScenarioEditorFixture.ZoaConfig());
+
+        // A saved ZOA config makes the load read the clock first; once armed it holds there, then reads the copy as old,
+        // so the load goes on to refresh the cache under the root.
+        var configs = new ArtccConfigSource(
+            new HttpClient(new StubArtccHandler(_ => ScenarioEditorFixture.ZoaConfig())),
+            fixture.ArtccCacheDir,
+            () =>
+            {
+                if (Interlocked.Exchange(ref armed, 0) == 1)
+                {
+                    held.Hold();
+                    return DateTime.UtcNow.AddDays(1);
+                }
+
+                return DateTime.UtcNow;
+            }
+        );
+        fixture.AddCopy("L1", "Lima");
+        (ScenarioBrowserViewModel browser, ScenarioEditorViewModel editor) = await fixture.OpenEditorWith(s => s, s => s with { Configs = configs });
+        Volatile.Write(ref armed, 1);
+        await fixture.StartOpen(browser, "L1");
+        await fixture.Ui.Run(editor.OpenTask);
+        Task pickers = editor.General!.PickersLoaded;
+        await held.Entered.WaitAsync(QueuedPost.Limit, TestContext.Current.CancellationToken);
+        fixture.Ui.Post(held.Release);
+        try
+        {
+            fixture.Dispose();
+
+            Assert.True(pickers.IsCompleted, "The fixture deleted its root with an open's pickers load still running.");
+            Assert.False(Directory.Exists(root));
+        }
+        finally
+        {
+            held.Release();
+            await Task.WhenAny(pickers, Task.Delay(QueuedPost.Limit, TestContext.Current.CancellationToken));
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
         }
     }
 

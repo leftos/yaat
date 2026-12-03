@@ -209,6 +209,8 @@ parallelism settings; `showLiveOutput` there is the config-file equivalent of `-
 
 A probe compiles into a test project without touching tracked files via `-p:CustomAfterMicrosoftCommonTargets=<file>`: the MSBuild file adds the probe source to `Compile`, so nothing in the project or its sources is edited. Delete the file when done.
 
+The tests' analyzer config does not reach a probe `.cs` under `.tmp/`, so it carries `#pragma warning disable` with a reason for each rule it trips.
+
 The same targets file can swap a source file for a variant with `<Compile Remove>` / `<Compile Include>`, building the variant without touching tracked files.
 
 The property applies to every project in the build, so the probe's item group carries `Condition="'$(MSBuildProjectName)' == 'Your.Test.Project'"`; without it a referenced library compiles the probe too.
@@ -318,6 +320,8 @@ order- and load-dependent flakes:
 
   `AutomationWaitUntilClientLogTests.ClientLogMatches_Timeout_ReportsLinesRead` is the pattern; the test project references `Microsoft.Extensions.TimeProvider.Testing`.
 - **A race between two threads of one test process is reproduced by holding one of them, not by suspending or burning.** Freezing the whole process keeps both threads in step, and a CPU burn or a UI-thread stall leaves work that advances only on dispatcher pumps where it was.
+
+  Measured: the `ScenarioEditorFixture` root-delete race (a pool pickers load writing the ARTCC cache folder during or after the delete) stayed green under the suspend rig, which moves the pool work earlier; holding the load on the pool reproduced it.
 
   Hold the background step across the act (a gate the probe releases before the read) to turn it red every time: the old `FavoriteButtonClick_InPaletteMode_ReachesCommandDispatch` race went 5/5 red that way and 0/110 under idle runs and burns.
 
@@ -625,7 +629,9 @@ Run it: `pwsh tools/gate.ps1 -Log .tmp/test.log -TimeoutSeconds 30 -Slot heavy -
 ## Footguns and pitfalls
 
 - **`QueuedPost` (tests/Yaat.Client.Tests/Authoring/ScenarioEditorTestSupport.cs), the hand-run UI queue of the authoring view-model tests: never `WaitForPending` for a post a background task can make while a preceding `QueuedPost.Run` is still draining.** `Run` consumes every post until its task completes, so a background report landing during the drain is already gone when the test waits for it, and the wait hangs.
-- **`ScenarioEditorFixture` (same file) owns what a test opens and tears it down in one order: its browsers and editors and anything handed to `Own(IDisposable)`, then the UI queue, then the preferences restore, then the temp-folder delete, each step run even when an earlier one throws, the first exception kept.** The unscoped-prompt assert runs last and only when nothing threw: every fake prompt records the browser's `QuestionFlowsInProgress` and throws when none is open, so a prompt a view model asks outside `BeginQuestionFlow` fails the test. `DrainUntil(condition)` is the shared hang-guarded wait for a post a question flow's end makes, bounded by `QueuedPost.Limit`; `QueuedPost.IsDisposed` reports whether the queue was disposed, which a teardown test asserts. `HangGuard.Bound` is `internal` so a test loop can guard on the same bound.
+- **`ScenarioEditorFixture` (same file) owns what a test opens and tears it down in one order: the editors' pickers loads settled first, then its browsers and editors and anything handed to `Own(IDisposable)`, then the UI queue, then the preferences restore, then the temp-folder delete, each step run even when an earlier one throws, the first exception kept.** The unscoped-prompt assert runs last and only when nothing threw: every fake prompt records the browser's `QuestionFlowsInProgress` and throws when none is open, so a prompt a view model asks outside `BeginQuestionFlow` fails the test. `DrainUntil(condition)` is the shared hang-guarded wait for a post a question flow's end makes, bounded by `QueuedPost.Limit`; `QueuedPost.IsDisposed` reports whether the queue was disposed, which a teardown test asserts. `HangGuard.Bound` is `internal` so a test loop can guard on the same bound.
+
+  Every editor open or reload starts a pool pickers load (`ScenarioGeneralViewModel.LoadPickersAsync`, down to `HttpFileCache.GetOrRefreshAsync`) whose first statement creates the ARTCC cache folder under the fixture's root and which ignores cancellation, so an unawaited load writes under the root during or after the delete ("Directory not empty"). The fixture records each editor's `PickersLoaded` (from `NewEditor`, and on every General set, superseded copies included) and settles them on the UI queue (`QueuedPost.RunUntil`) before anything else is disposed; a new pool writer an editor starts needs the same settle. A probe must not await `PickersLoaded` once the fixture's queue is disposed: it never completes.
 
   Have the test make the post itself (capture the `IProgress` the stub is handed, report after `Run` returns, assert the pending count and the pre-drain state, then `Drain`), or gate it on a `TaskCompletionSource` the test releases after `Run`.
 - **A pinned value must not carry the process's day.** `MagneticDeclination.EvaluationDateUtc` and `SimScenarioState.ProcessDayUtc` are the UTC day the test process started, and a session start goes into the snapshot (`SimScenarioState.SessionStartUtc`).
