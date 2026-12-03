@@ -1,0 +1,717 @@
+{
+  "source": "vZOA zoa-center-tracon-visualizer 6d8ded0f7c0e0796f3f6664b7be1b93d00e0fb48, src/polys (MIT, see LICENSE-vzoa.txt)",
+  "areas": [
+    {
+      "name": "Area North",
+      "kind": "center",
+      "sectors": [
+        {
+          "name": "29",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEAT46SGETXD384MSA3G9VTJ"
+          },
+          "shape": "center/north/29.geojson"
+        },
+        {
+          "name": "32",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01H5XJRVF2WJ5XSCD0SMNWDSHX"
+          },
+          "shape": "center/north/32.geojson"
+        },
+        {
+          "name": "40",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEDY7E2R8WF8Y9PRA1PK1S0E"
+          },
+          "shape": "center/north/40.geojson"
+        },
+        {
+          "name": "41",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEDY822Q35CVWFRN0NWGG1AJ"
+          },
+          "shape": "center/north/41.geojson"
+        },
+        {
+          "name": "42",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEDY8H9157G5XCB4WSCKHC8Q"
+          },
+          "shape": "center/north/42.geojson"
+        },
+        {
+          "name": "43",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEDY8WM9J271YT1S53XK6Q01"
+          },
+          "shape": "center/north/43.geojson"
+        }
+      ]
+    },
+    {
+      "name": "Area East",
+      "kind": "center",
+      "sectors": [
+        {
+          "name": "30",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEAT9X4KGPY4WVJ94N2NFSPA"
+          },
+          "shape": "center/east/30.geojson"
+        },
+        {
+          "name": "33",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEATCAEEAW94TNR0JAC3CDWB"
+          },
+          "shape": "center/east/33.geojson"
+        },
+        {
+          "name": "34",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEATCZXVNG9RESGWYGY13AT8"
+          },
+          "shape": "center/east/34.geojson"
+        },
+        {
+          "name": "44",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEDY9GFPYGVME1Y21ZGZYFG5"
+          },
+          "shape": "center/east/44.geojson"
+        },
+        {
+          "name": "45",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEDY9XH64QS68EJXRGT9KTTH"
+          },
+          "shape": "center/east/45.geojson"
+        },
+        {
+          "name": "46",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEDYA90649NX6S557RG4ZXVF"
+          },
+          "shape": "center/east/46.geojson"
+        }
+      ]
+    },
+    {
+      "name": "Area South",
+      "kind": "center",
+      "sectors": [
+        {
+          "name": "10",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEAT01TFHK0FFFRKQXCYCJHH"
+          },
+          "shape": "center/south/10.geojson"
+        },
+        {
+          "name": "11",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEAT0P3PJEM324NKQWMBKEA2"
+          },
+          "shape": "center/south/11.geojson"
+        },
+        {
+          "name": "13",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEAT17VXZD0W2P9782JDRKK1"
+          },
+          "shape": "center/south/13.geojson"
+        },
+        {
+          "name": "15",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEAT2FXEZ8YS1K47CA9QK8FB"
+          },
+          "shape": "center/south/15.geojson"
+        },
+        {
+          "name": "16",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEAT2ZS66VM0B90A5CBTJNVT"
+          },
+          "shape": "center/south/16.geojson"
+        },
+        {
+          "name": "22",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEAT3M8GT3A69Y6C000406A0"
+          },
+          "shape": "center/south/22.geojson"
+        }
+      ]
+    },
+    {
+      "name": "Pac North",
+      "kind": "center",
+      "sectors": [
+        {
+          "name": "31",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEATAK81RSYVAEHPATMR1GYP"
+          },
+          "shape": "center/pacnorth/31.geojson"
+        },
+        {
+          "name": "36",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEDY6RG7TJ6334GYCR9C0W5K"
+          },
+          "shape": "center/pacnorth/36.geojson"
+        }
+      ]
+    },
+    {
+      "name": "Pac South",
+      "kind": "center",
+      "sectors": [
+        {
+          "name": "14",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEAT1S60WNVZ3VQXP7TSQF84"
+          },
+          "shape": "center/pacsouth/14.geojson"
+        },
+        {
+          "name": "35",
+          "owner": {
+            "facility": "ZOA",
+            "positionId": "01GEDY65KTQQW992NJ4EPK7EYQ"
+          },
+          "shape": "center/pacsouth/35.geojson"
+        }
+      ]
+    },
+    {
+      "name": "FAT",
+      "kind": "tracon",
+      "defaultFlow": "FATN",
+      "flowRules": [
+        {
+          "flow": "FATS",
+          "airport": "KFAT",
+          "on": "any",
+          "runways": [
+            "11L",
+            "11R"
+          ]
+        }
+      ],
+      "sectors": [
+        {
+          "name": "Friant",
+          "owner": {
+            "facility": "FAT",
+            "positionId": "01GEAM5K0M20YD6EZCDD7X7Q8R"
+          },
+          "shapes": {
+            "FATN": "tracon/fat/fatn-friant.geojson",
+            "FATS": "tracon/fat/fats-friant.geojson"
+          }
+        },
+        {
+          "name": "Chandler",
+          "owner": {
+            "facility": "FAT",
+            "positionId": "01GEAM6ABWPGTF26HQQJX74RCE"
+          },
+          "shapes": {
+            "FATN": "tracon/fat/fatn-chandler.geojson",
+            "FATS": "tracon/fat/fats-chandler.geojson"
+          }
+        },
+        {
+          "name": "South",
+          "owner": {
+            "facility": "FAT",
+            "positionId": "01GEBM3EE5TPXWYF16DN6WRRBV"
+          },
+          "shapes": {
+            "FATN": "tracon/fat/fatn-south.geojson",
+            "FATS": "tracon/fat/fatn-south.geojson"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Area E NV",
+      "kind": "tracon",
+      "defaultFlow": "RNOS",
+      "flowRules": [
+        {
+          "flow": "RNON",
+          "airport": "KRNO",
+          "on": "any",
+          "runways": [
+            "35L",
+            "35R"
+          ]
+        }
+      ],
+      "sectors": [
+        {
+          "name": "Nugget",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEASCE878H90NP01YQXJPEVM"
+          },
+          "shapes": {
+            "RNOS": "tracon/e-nv/nugget.geojson",
+            "RNON": "tracon/e-nv/nugget.geojson"
+          }
+        },
+        {
+          "name": "Silver",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEASD9FCVXWCXFWYC253Y0X4"
+          },
+          "shapes": {
+            "RNOS": "tracon/e-nv/silver.geojson",
+            "RNON": "tracon/e-nv/silver.geojson"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Area E CA",
+      "kind": "tracon",
+      "defaultFlow": "SMFS",
+      "flowRules": [
+        {
+          "flow": "SMFN",
+          "airport": "KSMF",
+          "on": "any",
+          "runways": [
+            "35L",
+            "35R"
+          ]
+        }
+      ],
+      "sectors": [
+        {
+          "name": "Paradise",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEBR0FVXM9XPDXSF3QA0AX9R"
+          },
+          "shapes": {
+            "SMFS": "tracon/e-ca/smfs-paradise.geojson",
+            "SMFN": "tracon/e-ca/smfn-paradise.geojson"
+          }
+        },
+        {
+          "name": "Elkhorn",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEAS9TBSJZVR8X5T5JKQ2XH6"
+          },
+          "shapes": {
+            "SMFS": "tracon/e-ca/smfs-elkhorn.geojson",
+            "SMFN": "tracon/e-ca/smfn-elkhorn.geojson"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Area A",
+      "kind": "tracon",
+      "defaultFlow": "SFOW",
+      "flowRules": [
+        {
+          "flow": "SFOE",
+          "airport": "KSFO",
+          "on": "arrival",
+          "runways": [
+            "19L",
+            "19R",
+            "10L",
+            "10R"
+          ]
+        },
+        {
+          "flow": "SJCE",
+          "airport": "KSJC",
+          "on": "any",
+          "runways": [
+            "12L",
+            "12R"
+          ]
+        }
+      ],
+      "sectors": [
+        {
+          "name": "Morgan",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEARKA5AXWYEZJQVVG4548RM"
+          },
+          "shapes": {
+            "SFOW": "tracon/a/morgan.geojson",
+            "SFOE": "tracon/a/morgan.geojson",
+            "SJCE": "tracon/a/morgan.geojson"
+          }
+        },
+        {
+          "name": "Seca",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEARGK0HK0HFSGZJPXNBXKQ5"
+          },
+          "shapes": {
+            "SFOW": "tracon/a/seca.geojson",
+            "SFOE": "tracon/a/seca.geojson",
+            "SJCE": "tracon/a/seca.geojson"
+          }
+        },
+        {
+          "name": "Toga",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEAS1H4DQQHZ0GTRBWT7G9K1"
+          },
+          "shapes": {
+            "SFOW": "tracon/a/sfow-toga.geojson",
+            "SFOE": "tracon/a/sfoe-toga.geojson",
+            "SJCE": "tracon/a/sjce-toga.geojson"
+          }
+        },
+        {
+          "name": "Licke",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEARP19JX9TQHADSYXWQYCGQ"
+          },
+          "shapes": {
+            "SFOW": "tracon/a/sfow-licke.geojson",
+            "SFOE": "tracon/a/sfoe-licke.geojson",
+            "SJCE": "tracon/a/sjce-licke.geojson"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Area B",
+      "kind": "tracon",
+      "defaultFlow": "SFOW",
+      "flowRules": [
+        {
+          "flow": "SFOE",
+          "airport": "KSFO",
+          "on": "arrival",
+          "runways": [
+            "19L",
+            "19R"
+          ]
+        },
+        {
+          "flow": "SFO10",
+          "airport": "KSFO",
+          "on": "arrival",
+          "runways": [
+            "10L",
+            "10R"
+          ]
+        },
+        {
+          "flow": "OAKE",
+          "airport": "KOAK",
+          "on": "any",
+          "runways": [
+            "12",
+            "10L",
+            "10R"
+          ]
+        }
+      ],
+      "sectors": [
+        {
+          "name": "Boulder",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEARTJJV7VMK2XPDMDQ4PXW3"
+          },
+          "shapes": {
+            "SFOW": "tracon/b/sfow-boulder.geojson",
+            "SFOE": "tracon/b/sfoe-boulder.geojson",
+            "SFO10": "tracon/b/sfo10-boulder.geojson",
+            "OAKE": "tracon/b/oake-boulder.geojson"
+          }
+        },
+        {
+          "name": "Cedar",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEARVGVP66ZW77R6T59JDSQV"
+          },
+          "shapes": {
+            "SFOW": "tracon/b/sfow-cedar.geojson",
+            "OAKE": "tracon/b/sfow-cedar.geojson",
+            "SFOE": "tracon/b/sfoe-cedar.geojson",
+            "SFO10": "tracon/b/sfoe-cedar.geojson"
+          }
+        },
+        {
+          "name": "Foster",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEARW5ZKP0WPFF9A0XJB5QTV"
+          },
+          "shapes": {
+            "SFOW": "tracon/b/sfow-foster.geojson",
+            "SFOE": "tracon/b/sfoe-foster.geojson",
+            "SFO10": "tracon/b/sfo10-foster.geojson",
+            "OAKE": "tracon/b/oake-foster.geojson"
+          }
+        },
+        {
+          "name": "Laguna",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEARWX1NP14QE4KDS29WT46Z"
+          },
+          "shapes": {
+            "SFOW": "tracon/b/sfow-laguna.geojson",
+            "OAKE": "tracon/b/sfow-laguna.geojson",
+            "SFOE": "tracon/b/sfoe-laguna.geojson",
+            "SFO10": "tracon/b/sfoe-laguna.geojson"
+          }
+        },
+        {
+          "name": "Niles",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEARXYVDTPRDHB317V3771F6"
+          },
+          "shapes": {
+            "SFOW": "tracon/b/sfow-niles.geojson",
+            "OAKE": "tracon/b/sfow-niles.geojson",
+            "SFOE": "tracon/b/sfoe-niles.geojson",
+            "SFO10": "tracon/b/sfo10-niles.geojson"
+          }
+        },
+        {
+          "name": "Woodside",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEARYX3C80MW4VQFB5TG1YMK"
+          },
+          "shapes": {
+            "SFOW": "tracon/b/sfow-woodside.geojson",
+            "OAKE": "tracon/b/sfow-woodside.geojson",
+            "SFOE": "tracon/b/sfoe-woodside.geojson",
+            "SFO10": "tracon/b/sfo10-woodside.geojson"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Area C",
+      "kind": "tracon",
+      "defaultFlow": "SFOW",
+      "flowRules": [
+        {
+          "flow": "SFOE",
+          "airport": "KSFO",
+          "on": "arrival",
+          "runways": [
+            "19L",
+            "19R"
+          ]
+        },
+        {
+          "flow": "SFO10",
+          "airport": "KSFO",
+          "on": "arrival",
+          "runways": [
+            "10L",
+            "10R"
+          ]
+        },
+        {
+          "flow": "OAKE",
+          "airport": "KOAK",
+          "on": "any",
+          "runways": [
+            "12",
+            "10L",
+            "10R"
+          ]
+        }
+      ],
+      "sectors": [
+        {
+          "name": "Valley",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEAS33C4SY92XV082D8NFARD"
+          },
+          "shapes": {
+            "SFOW": "tracon/c/sfow-valley.geojson",
+            "OAKE": "tracon/c/sfow-valley.geojson",
+            "SFOE": "tracon/c/sfoe-valley.geojson",
+            "SFO10": "tracon/c/sfoe-valley.geojson"
+          }
+        },
+        {
+          "name": "Grove",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEAS4JD0Y5SWDPH9QB005DMV"
+          },
+          "shapes": {
+            "SFOW": "tracon/c/sfow-grove.geojson",
+            "SFOE": "tracon/c/sfoe-grove.geojson",
+            "SFO10": "tracon/c/sfo10-grove.geojson",
+            "OAKE": "tracon/c/oake-grove.geojson"
+          }
+        },
+        {
+          "name": "Sunol",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEAS3RWVGHD4DRC4BZFVZ0HJ"
+          },
+          "shapes": {
+            "SFOW": "tracon/c/sfow-sunol.geojson",
+            "OAKE": "tracon/c/sfow-sunol.geojson",
+            "SFOE": "tracon/c/sfoe-sunol.geojson",
+            "SFO10": "tracon/c/sfoe-sunol.geojson"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Area D",
+      "kind": "tracon",
+      "defaultFlow": "SFOW",
+      "flowRules": [
+        {
+          "flow": "SFOE",
+          "airport": "KSFO",
+          "on": "arrival",
+          "runways": [
+            "19L",
+            "19R",
+            "10L",
+            "10R"
+          ]
+        },
+        {
+          "flow": "OAKE",
+          "airport": "KOAK",
+          "on": "any",
+          "runways": [
+            "12",
+            "10L",
+            "10R"
+          ]
+        }
+      ],
+      "sectors": [
+        {
+          "name": "Richmond",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEAS78D6ZW10PQJ90P44Q364"
+          },
+          "shapes": {
+            "SFOW": "tracon/d/sfow-richmond.geojson",
+            "SFOE": "tracon/d/sfoe-richmond.geojson",
+            "OAKE": "tracon/d/oake-richmond.geojson"
+          }
+        },
+        {
+          "name": "Sutro",
+          "owner": {
+            "facility": "NCT",
+            "positionId": "01GEAS6JN7VA6A676WY55NY2DT"
+          },
+          "shapes": {
+            "SFOW": "tracon/d/sfow-sutro.geojson",
+            "SFOE": "tracon/d/sfoe-sutro.geojson",
+            "OAKE": "tracon/d/oake-sutro.geojson"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RAPCON",
+      "kind": "tracon",
+      "defaultFlow": "SFOW",
+      "flowRules": [
+        {
+          "flow": "SFOE",
+          "airport": "KSFO",
+          "on": "arrival",
+          "runways": [
+            "19L",
+            "19R",
+            "10L",
+            "10R"
+          ]
+        }
+      ],
+      "sectors": [
+        {
+          "name": "Lemoore",
+          "owner": {
+            "facility": "NLC",
+            "positionId": "01GFG91KJBJW1EEBH0YQTY93Z9"
+          },
+          "shapes": {
+            "SFOW": "tracon/mil/lemoore.geojson",
+            "SFOE": "tracon/mil/lemoore.geojson"
+          }
+        },
+        {
+          "name": "Fallon",
+          "owner": {
+            "facility": "NFL",
+            "positionId": "01GFG8Y383R720VTM3VGWNBSHZ"
+          },
+          "shapes": {
+            "SFOW": "tracon/mil/fallon.geojson",
+            "SFOE": "tracon/mil/fallon.geojson"
+          }
+        },
+        {
+          "name": "Travis",
+          "owner": {
+            "facility": "SUU",
+            "positionId": "01GFG95GP2JKMKA30F1QGKB9N3"
+          },
+          "shapes": {
+            "SFOW": "tracon/mil/sfow-travis.geojson",
+            "SFOE": "tracon/mil/sfoe-travis.geojson"
+          }
+        }
+      ]
+    }
+  ]
+}

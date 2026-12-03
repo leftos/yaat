@@ -18,6 +18,11 @@ ARTCCs/
     Scenarios/
     InitialContactTransfers/
       zoa-initial-contact-transfers.json
+    SectorSlices/
+      index.json
+      LICENSE-vzoa.txt
+      center/south/10.geojson
+      tracon/fat/fatn-friant.geojson
     WakeDirectives/
       oak-wake-directives.json
     Procedures/
@@ -29,7 +34,7 @@ ARTCCs/
       fll.json
 ```
 
-Each loader scans `ARTCCs/*/{Category}/*.json` (`Procedures/` uses `*.cifp`; `SurfaceTempData/` is looked up by facility id rather than scanned). Files whose category folder doesn't match the loader are ignored — `Data/ARTCCs/ZOA/CustomFixes/foo.json` is read by `CustomFixLoader`, not by `AirportSidecarLoader`.
+Each loader scans `ARTCCs/*/{Category}/*.json` (`Procedures/` uses `*.cifp`; `SurfaceTempData/` is looked up by facility id rather than scanned; `SectorSlices/` reads its one `index.json` and the `.geojson` files it names). Files whose category folder doesn't match the loader are ignored — `Data/ARTCCs/ZOA/CustomFixes/foo.json` is read by `CustomFixLoader`, not by `AirportSidecarLoader`.
 
 The categories below describe the JSON schema for each. None are required; an ARTCC folder may contain any subset.
 
@@ -884,6 +889,69 @@ Each file is a JSON array of transfer rules:
 | `notes` | string | No | Human-readable SOP note/source. |
 
 Restart YAAT to pick up edits to initial-contact transfer JSONs.
+
+---
+
+## SectorSlices
+
+Sector polygons with their default owners, for the planned Ctrl+hover sector label on the radar: which sector, at which altitude, owns a point, given the room's active runways. An ARTCC with no `SectorSlices/index.json` has none. The shapes are vZOA's (zoa-center-tracon-visualizer, `src/polys`) used as-is, under the MIT notice in `ZOA/SectorSlices/LICENSE-vzoa.txt`; keep a `LICENSE*.txt` beside shapes taken from another project, since the build ships `Data/ARTCCs/**/LICENSE*.txt` and `**/*.geojson` to the output.
+
+```
+SectorSlices/
+  index.json
+  LICENSE-vzoa.txt
+  center/{area}/{sector}.geojson
+  tracon/{area}/{flow}-{sector}.geojson
+```
+
+`index.json` names the areas; every `shape` path is relative to the folder holding `index.json`:
+
+```json
+{
+  "source": "where the shapes came from (informational)",
+  "areas": [
+    {
+      "name": "Area South",
+      "kind": "center",
+      "sectors": [
+        { "name": "10", "owner": { "facility": "ZOA", "positionId": "01GEDY..." }, "shape": "center/south/10.geojson" }
+      ]
+    },
+    {
+      "name": "FAT",
+      "kind": "tracon",
+      "defaultFlow": "FATN",
+      "flowRules": [{ "flow": "FATS", "airport": "KFAT", "on": "any", "runways": ["11L", "11R"] }],
+      "sectors": [
+        {
+          "name": "Friant",
+          "owner": { "facility": "FAT", "positionId": "01GEAM..." },
+          "shapes": { "FATN": "tracon/fat/fatn-friant.geojson", "FATS": "tracon/fat/fats-friant.geojson" }
+        }
+      ]
+    }
+  ]
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `areas[].name` | string | Yes | The area name. |
+| `areas[].kind` | string | Yes | `center` (an ERAM area; its shapes never change) or `tracon` (a STARS area; its shapes depend on the flow). |
+| `areas[].defaultFlow` | string | tracon only | The flow used when no rule matches. |
+| `areas[].flowRules` | array | No | Ordered rules choosing a tracon area's flow from the room's active runways; the first match wins. |
+| `flowRules[].flow` | string | Yes | The flow the rule selects. |
+| `flowRules[].airport` | string | Yes | ICAO id of the airport whose active runways decide; matched by FAA id, so `KFAT` and `FAT` agree. |
+| `flowRules[].on` | string | Yes | `arrival` counts the airport's arrival runway ends and those used for both; `any` counts every active runway end, departures included. |
+| `flowRules[].runways` | string[] | Yes | Runway idents; any one active (and counted by `on`) selects the flow. Idents are normalised, so `9L` and `09L` agree. |
+| `sectors[].name` | string | Yes | The sector name. |
+| `sectors[].owner` | object | Yes | The vNAS position that owns the sector by default: `facility` (vNAS facility id) and `positionId` (vNAS position id). |
+| `sectors[].shape` | string | center sector | Path of the sector's GeoJSON file. |
+| `sectors[].shapes` | object | tracon sector | Path of the GeoJSON file per flow; each key must be `defaultFlow` or a rule's `flow`. A flow with no entry has no shape for that sector. |
+
+A shape file is a GeoJSON `FeatureCollection` of `Polygon` features, one per vertical shelf, with `minAlt` and `maxAlt` properties in hundreds of feet MSL: `0` is the surface and `999` is unlimited. A point is in a shelf when it is inside the first ring and its altitude is between the two, both ends inclusive. Rings after the first (holes) are ignored with a warning.
+
+`SectorSliceLoader.LoadAll` never throws: a malformed area, sector, rule, shape file or feature logs one warning and the rest loads. A center area uses no flow. Restart YAAT to pick up edits.
 
 ---
 

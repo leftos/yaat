@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.MilitaryRoutes;
+using Yaat.Sim.Data.SectorSlices;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Proto;
@@ -314,6 +315,7 @@ public sealed class NavigationDatabase
         LoadGatePronunciations(artccsBaseDir);
         LoadProcedurePronunciations(artccsBaseDir);
         InitialContactTransfers = LoadInitialContactTransfers(artccsBaseDir);
+        SectorSlices = LoadSectorSlices(artccsBaseDir);
         WakeDirectives = LoadWakeDirectives(artccsBaseDir);
         AirportSidecars = LoadAirportSidecars(artccsBaseDir, AirportKey);
         AllFixNames = BuildSortedNames();
@@ -327,6 +329,7 @@ public sealed class NavigationDatabase
         _cifpFilePath = cifpFilePath;
         _supplementaryCifpFilePaths = [];
         InitialContactTransfers = InitialContactTransferCatalog.Empty;
+        SectorSlices = SectorSliceCatalog.Empty;
         WakeDirectives = WakeDirectiveCatalog.Empty;
         AirportSidecars = AirportSidecarCatalog.Empty;
         AllFixNames = [];
@@ -357,6 +360,12 @@ public sealed class NavigationDatabase
     /// and source/destination position type. Loaded from <c>Data/ARTCCs/{ARTCC}/InitialContactTransfers/*.json</c>.
     /// </summary>
     public InitialContactTransferCatalog InitialContactTransfers { get; }
+
+    /// <summary>
+    /// ARTCC sector slices (vertical shelves of center and TRACON sectors with their default owners and TRACON flow rules),
+    /// loaded from <c>Data/ARTCCs/{ARTCC}/SectorSlices/index.json</c> and the GeoJSON shapes beside it.
+    /// </summary>
+    public SectorSliceCatalog SectorSlices { get; }
 
     /// <summary>
     /// ARTCC-specific wake scoring directives and static waivers, loaded from
@@ -3005,6 +3014,23 @@ public sealed class NavigationDatabase
         }
 
         return new InitialContactTransferCatalog(loadResult.Rules);
+    }
+
+    private static SectorSliceCatalog LoadSectorSlices(string baseDir)
+    {
+        SectorSliceCatalog catalog = SectorSliceLoader.LoadAll(baseDir);
+
+        foreach (string warning in catalog.Warnings)
+        {
+            Log.LogWarning("Sector slices: {Warning}", warning);
+        }
+
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation("Sector slices: {Count} area(s) loaded from {BaseDir}", catalog.Areas.Count, baseDir);
+        }
+
+        return catalog;
     }
 
     private static WakeDirectiveCatalog LoadWakeDirectives(string baseDir)
