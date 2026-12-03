@@ -5,6 +5,7 @@
 ## Do first
 
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
+- [ ] YAAT-3383 Make ScenarioBrowserFacilityFilterViewTests.Refresh_ThatRemovesTheChosenFacility_ShowsAll load-proof (flaky under full test-all) — Urgent · Test infrastructure and CI
 
 ## PUSHP command (feat/pushp-command)
 
@@ -73,6 +74,7 @@
 - [ ] YAAT-3358 Scenario store: other parses of imported or stored text throw on a repeated root key
 - [ ] YAAT-3359 Scenario Editor: a never-exported copy with only a sidecar edit shows no Unexported badge
 - [ ] YAAT-3360 Split ScenarioEditorViewModel.GiveBackBrowserHooks under the complexity limit
+- [ ] YAAT-3387 Scenario Editor question-flow scopes: per-site red evidence and the scope check for every test browser
 
 ## YAAT Scope (feat/yaat-scope)
 
@@ -211,6 +213,7 @@
   - [ ] YAAT-3079 Add the Task Index rows the SFO Local study found missing
   - [ ] YAAT-3080 Record the SFO Local probe lessons in the test-harness and landing docs
   - [ ] YAAT-3081 Fly a CIFP missed approach's fix-less first climb leg as the turn trigger (SFO ILS 19L turns 60 s late)
+- [ ] YAAT-3376 Time HandoffUnacceptedRule's deadline for a non-student pair from the 5 s auto-accept, not the room delay
 
 ## Bug reports and feature requests
 
@@ -639,7 +642,7 @@
 - [ ] YAAT-2065 Read back the turn-about note when a post-push taxi reverses after a short first leg
 - [ ] YAAT-2110 Measure a C208 taxi-out from OAK PCM1 past an occupied PCM2's tail
 
-### 2 Refinements and rulings (5/20 done)
+### 2 Refinements and rulings (5/23 done)
 - [ ] YAAT-691 Hold an AI push for traffic taxiing into the same alley
 - [ ] YAAT-692 Crew on a push-back stand answers a TAXI with 'unable, need a push first'
 - [ ] YAAT-693 Short pushback re-ask and a reasoned STAND BY from AI Ground
@@ -655,6 +658,9 @@
 - [ ] YAAT-2115 Rule on refusing a push across another movement-area taxiway's centreline
 - [ ] YAAT-2165 Make a ViaLine tug move's end pose independent of the tow's speed
 - [ ] YAAT-2181 Rule whether a tow cleared on a turn keeps turning while it brakes to rest
+- [ ] YAAT-3380 PUSHP clearance geometry at sharp junctions and past a bend
+- [ ] YAAT-3382 PUSHP past a T-junction taxiway measures clearance against X's real extent, not an infinite line
+- [ ] YAAT-3388 PUSHP: test the tail against the taxiway end, the airframe across a bend, and a clearance line along the push
 
 ### 3 Hygiene and tests (4/9 done)
 - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
@@ -1104,7 +1110,7 @@
 
 ## Approaches and holds
 
-### 1 Defects (12/49 done)
+### 1 Defects (12/50 done)
 - [ ] YAAT-3214 DCT to a missed-approach fix keeps the rest of the missed approach and its hold · release vNext
 - [ ] YAAT-3213 Fly altitude and crossing restrictions the aviation way after a DCT on a cleared approach · release vNext
 - [/] YAAT-3212 DCT to a fix on another transition, a trimmed JAPP fix, from a vectored intercept, or a multi-fix DCT keeps the approach clearance · release vNext
@@ -1140,8 +1146,9 @@
 - [ ] YAAT-3210 Fly a published or controller "at" approach altitude as an at, not as a floor
 - [ ] YAAT-3211 Keep an approach fix's published minimum when a carried CFIX is an at-or-below
 - [ ] YAAT-3223 A CAPP from a vectored intercept skips InterceptCourse, FinalApproach and Landing with no warning (KMRY I10R)
+- [ ] YAAT-3379 DCT from the procedure turn to a stepdown fix inside the FAF keeps the approach
 
-### 2 Refinements and rulings (3/20 done)
+### 2 Refinements and rulings (3/23 done)
 - [ ] YAAT-193 Add the HOLDP EFC argument and release path
 - [ ] YAAT-913 Read charted enroute holds from CIFP
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
@@ -1156,6 +1163,9 @@
 - [ ] YAAT-3139 Model the 5-9-1 intercept-distance exceptions in approach scoring
 - [ ] YAAT-3202 Keep the hold or approach when a CFIX is issued during it
 - [ ] YAAT-3207 Decide whether a feeder's minimum altitude binds an aircraft that joins the transition directly at its fix
+- [ ] YAAT-3377 DCT to a fix inside several transitions prefers the one carrying the course reversal
+- [ ] YAAT-3378 A rebuilt approach chain takes JAPP's hold-in-lieu and tries the common legs
+- [ ] YAAT-3385 Rule on "flown" fixes after a forward DCT vs a rejoin, and carry only controller speeds and earlier-abandoned crossings on an approach rebuild
 
 ### 3 Hygiene and tests (1/8 done)
 - [ ] YAAT-147 Give ApproachGateDatabase a scoped override; fix the XRWY refusal wording
@@ -1434,7 +1444,7 @@
 - [ ] YAAT-2930 Skip held STARS line numbers when the counter wraps past 99
 - [ ] YAAT-3258 Check whether parking a ghost datablock lets the airport auto-track re-acquire a departure
 
-### 2 Refinements and rulings (2/11 done)
+### 2 Refinements and rulings (2/14 done)
 - [ ] YAAT-197 Confirm which vNAS position entities go over UDP before moving any
 - [ ] YAAT-198 Accept a Mode C Intruder ID in ERAM QN
 - [ ] YAAT-647 Count the ERAM coverage coast's 24 s from the anchor sweep, as the disconnect coast does
@@ -1444,6 +1454,9 @@
 - [ ] YAAT-2931 Decide whether CRC / ## on an existing Unsent item sends it
 - [ ] YAAT-3200 Decide whether a handoff ends a pending pointout
 - [ ] YAAT-3238 Require vEDST's PKCE codeVerifier at /vnas/auth/login once vEDST ships PKCE
+- [ ] YAAT-3375 Restart the 5 s auto-accept wait after a withheld track reappears or a handoff is redirected
+- [ ] YAAT-3381 Answer point-outs between two simulated sectors outside solo, as handoffs between them now auto-accept
+- [ ] YAAT-3384 Count sectors consolidated under the student when the student's TCP is itself consolidated or its position never resolved
 
 ### 3 Hygiene and tests (1/13 done)
 - [ ] YAAT-132 Table-drive AircraftChangeTracker.DetectChanges comparisons (yaat-server)
@@ -1466,7 +1479,6 @@
 - [ ] YAAT-2243 Build the join-time strip state under the room gate
 - [ ] YAAT-2825 Bring HandleChangeActivePosition under the complexity limit (yaat-server CRC position switch)
 - [ ] YAAT-2826 Give the StarsTracks initial data the tick's coast state and display hysteresis
-- [/] YAAT-3363 Auto-accept handoffs between two non-student sectors after 5 s, whatever AutoAcceptDelay says · release vNext
 
 ## Live traffic
 
@@ -1570,7 +1582,7 @@
 - [ ] YAAT-99 Add the ATPA in-trail line to EuroScope tags; required view-model ctor params
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
 - [ ] YAAT-3228 Read TRACON and center sector polygons from ARTCC sidecars and show the slices over a point in the MVA hover popup · release vNext
-  - [ ] YAAT-3230 Sector slices part 1: ZOA sector polygons as an ARTCC sidecar category with a slice lookup · release vNext
+  - [/] YAAT-3230 Sector slices part 1: ZOA sector polygons as an ARTCC sidecar category with a slice lookup · release vNext
   - [ ] YAAT-3231 Sector slices part 2: list the slices in the Ctrl+hover label and highlight the hovered aircraft's slice · release vNext
 - [ ] YAAT-105 Show the sim's Zulu clock on the Radar and Ground views, CRC-style
 - [ ] YAAT-340 Quick commands as an Import / Export hub item type
@@ -1638,6 +1650,7 @@
 - [ ] YAAT-3370 Scenario Editor: reload a replaced copy off the UI thread
 - [ ] YAAT-3371 Scenario browser: Refresh stays disabled after a resync faults past its download
 - [ ] YAAT-3372 Airport Editor: an explicit null key cannot be cleared by typing null
+- [ ] YAAT-3386 Sector slice loader: warn per entry on a wrongly-typed index value and on a shape file with no features
 
 ## Client-driver MCP and automation pipe
 
@@ -1707,7 +1720,7 @@
 
 ## Test infrastructure and CI
 
-### 1 Defects (35/49 done)
+### 1 Defects (35/50 done)
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
 - [ ] YAAT-1277 Find the test-host crash (signal 11) in Yaat.Sim.Tests on the Mac builder
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
@@ -1730,7 +1743,7 @@
 
 ### 3 Hygiene and tests (11/77 done)
 - [ ] YAAT-3288 Fix the test-suite profiling skill: alloc_ticks build, PollGCWorker attribution, stale numbers, lane count
-- [ ] YAAT-3287 Build fewer projects in test-all (skip the WASM front-ends and unused tools) · release vNext
+- [/] YAAT-3287 Build fewer projects in test-all (skip the WASM front-ends and unused tools) · release vNext
 - [ ] YAAT-3286 Cut per-tick allocations in Yaat.Sim found by the test-suite profile · release vNext
 - [ ] YAAT-3285 Replay a shared recording prefix once per class in the Sfo give-way and Oak hold-short tests · release vNext
 - [ ] YAAT-1305 Restage the jet-follower runway 33 bar test off OAK 33/C
