@@ -39,11 +39,41 @@ public class ProcedureTurnInboundCourseTests
         Assert.Equal(-4.0, navDb.GetStationDeclination("SSM"));
 
         ProcedureTurnPhase pt = Assert.IsType<ProcedureTurnPhase>(
-            ApproachCommandHandler.BuildProcedureTurnPhase(piLeg, procedure, "KANJ", FinalCourse(navDb, procedure, "KANJ", "32"))
+            ApproachCommandHandler.BuildProcedureTurnPhase(piLeg, procedure, null, "KANJ", FinalCourse(navDb, procedure, "KANJ", "32"))
         );
 
         Assert.Equal("SSM", pt.FixName);
         Assert.InRange(pt.InboundCourseDeg, 332.5, 332.7);
+    }
+
+    /// <summary>
+    /// The entry altitude comes only from the flown transition's own leg: the SNS transition's TF SAMES +04500 leg before its
+    /// PI leg gives 4,500; a transition that does not carry the PI leg gives the turn's minimum (3,300); and with no lead
+    /// transition (the turn phase is first) the altitude is held to the fix instead of flown to a published one.
+    /// </summary>
+    [Fact]
+    public void KsnsS13_EntryAltitude_ComesOnlyFromTheFlownTransition()
+    {
+        NavigationDatabase navDb = NavDb();
+        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(navDb.GetApproach("KSNS", "S13"));
+        CifpLeg piLeg = Assert.IsType<CifpLeg>(procedure.ProcedureTurnLeg);
+        TrueHeading course = FinalCourse(navDb, procedure, "KSNS", "13");
+
+        ProcedureTurnPhase noLead = Assert.IsType<ProcedureTurnPhase>(
+            ApproachCommandHandler.BuildProcedureTurnPhase(piLeg, procedure, null, "KSNS", course)
+        );
+        Assert.Equal(0, noLead.EntryAltitudeFt);
+        Assert.Equal(3300, noLead.MinAltitudeFt);
+
+        ProcedureTurnPhase viaSns = Assert.IsType<ProcedureTurnPhase>(
+            ApproachCommandHandler.BuildProcedureTurnPhase(piLeg, procedure, procedure.Transitions["SNS"], "KSNS", course)
+        );
+        Assert.Equal(4500, viaSns.EntryAltitudeFt);
+
+        ProcedureTurnPhase viaSanty = Assert.IsType<ProcedureTurnPhase>(
+            ApproachCommandHandler.BuildProcedureTurnPhase(piLeg, procedure, procedure.Transitions["SANTY"], "KSNS", course)
+        );
+        Assert.Equal(3300, viaSanty.EntryAltitudeFt);
     }
 
     /// <summary>
@@ -65,6 +95,7 @@ public class ProcedureTurnInboundCourseTests
                     OutboundCourse = null,
                 },
                 procedure,
+                null,
                 "KCCR",
                 FinalCourse(navDb, procedure, "KCCR", "19R")
             )

@@ -59,6 +59,14 @@ public sealed class ProcedureTurnPhase : Phase
     /// <summary>Minimum altitude during the PT (typically the AtOrAbove constraint on the PI leg).</summary>
     public required int MinAltitudeFt { get; init; }
 
+    /// <summary>
+    /// The altitude flown on the leg to the turn fix when a published leg leads into it: the floor of the altitude restriction
+    /// on that leg, or the turn's minimum when it publishes none. Zero when no published leg leads into the turn (the phase
+    /// comes first in its list): the target then stands as it is, held to the fix. A controller's altitude still held wins in
+    /// either case (<see cref="ApproachAltitudeHold"/>).
+    /// </summary>
+    public required int EntryAltitudeFt { get; init; }
+
     /// <summary>The inbound course line this procedure turn leaves the aircraft established on.</summary>
     public ProcedureTurnInbound InboundJoin => new(new LatLon(FixLat, FixLon), new TrueHeading(InboundCourseDeg));
 
@@ -89,6 +97,7 @@ public sealed class ProcedureTurnPhase : Phase
                 MaxOutboundDistanceNm = MaxOutboundDistanceNm,
                 OneEightyTurnDirection = OneEightyTurnDirection,
                 MinAltitudeFt = MinAltitudeFt,
+                EntryAltitudeFt = EntryAltitudeFt,
             }
         );
 
@@ -149,12 +158,22 @@ public sealed class ProcedureTurnPhase : Phase
 
     private void TickNavigateToFix(PhaseContext ctx)
     {
+        // The leg to the fix flies at the published turn-fix altitude, climbing or descending to it, unless a controller's
+        // altitude is still held (AIM 5-4-7.f). With no published leg into the fix the target stands as it is, held to the fix.
+        if (!ApproachAltitudeHold.IsHeld(ctx.Aircraft) && (EntryAltitudeFt > 0))
+        {
+            ctx.Targets.TargetAltitude = EntryAltitudeFt;
+        }
+
         if (GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(FixLat, FixLon)) > ArrivalNm)
         {
             return;
         }
 
-        EnsureMinimumAltitudeTarget(ctx);
+        // Reached the fix: a controller's altitude held until established ends here (7110.65 4-8-1.b.5, AIM 5-4-7.f); the
+        // maneuver itself then flies at the turn's minimum.
+        ApproachAltitudeHold.Release(ctx.Aircraft, "reached PT fix");
+        ApplyMinimumAltitudeTarget(ctx);
         ctx.Targets.NavigationRoute.Clear();
 
         var outboundHeading = new TrueHeading(InboundCourseDeg + 180.0);
@@ -175,7 +194,7 @@ public sealed class ProcedureTurnPhase : Phase
 
     private void TickOutbound(PhaseContext ctx)
     {
-        EnsureMinimumAltitudeTarget(ctx);
+        ApplyMinimumAltitudeTarget(ctx);
         ClampPtSpeed(ctx);
 
         double distFromFix = GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(FixLat, FixLon));
@@ -213,7 +232,7 @@ public sealed class ProcedureTurnPhase : Phase
 
     private void TickTurnToPtOutbound(PhaseContext ctx)
     {
-        EnsureMinimumAltitudeTarget(ctx);
+        ApplyMinimumAltitudeTarget(ctx);
         ClampPtSpeed(ctx);
 
         if (!ctx.Aircraft.TrueHeading.IsCloseTo(new TrueHeading(PtOutboundCourseDeg), HeadingToleranceDeg))
@@ -233,7 +252,7 @@ public sealed class ProcedureTurnPhase : Phase
 
     private void TickPtOutbound(PhaseContext ctx)
     {
-        EnsureMinimumAltitudeTarget(ctx);
+        ApplyMinimumAltitudeTarget(ctx);
         ClampPtSpeed(ctx);
 
         _ptOutboundTimerSeconds -= ctx.DeltaSeconds;
@@ -290,7 +309,7 @@ public sealed class ProcedureTurnPhase : Phase
 
     private void TickTurnToInbound(PhaseContext ctx)
     {
-        EnsureMinimumAltitudeTarget(ctx);
+        ApplyMinimumAltitudeTarget(ctx);
         ClampPtSpeed(ctx);
 
         if (!ctx.Aircraft.TrueHeading.IsCloseTo(TurnBackHeading, HeadingToleranceDeg))
@@ -309,7 +328,7 @@ public sealed class ProcedureTurnPhase : Phase
 
     private bool TickInterceptInbound(PhaseContext ctx)
     {
-        EnsureMinimumAltitudeTarget(ctx);
+        ApplyMinimumAltitudeTarget(ctx);
         ClampPtSpeed(ctx);
 
         // Steer onto the inbound course line through the fix, not merely onto its heading: an aircraft that
@@ -348,15 +367,14 @@ public sealed class ProcedureTurnPhase : Phase
         return true;
     }
 
-    private void EnsureMinimumAltitudeTarget(PhaseContext ctx)
+    /// <summary>
+    /// The maneuver itself flies at the turn's minimum in both directions: down to it from the turn-fix altitude, and back
+    /// up to it from below (AIM 5-4-9.a). A controller's altitude held until established wins, even below the minimum
+    /// (AIM 5-4-7.f).
+    /// </summary>
+    private void ApplyMinimumAltitudeTarget(PhaseContext ctx)
     {
-        // A controller's altitude held until established wins over the minimum, even below it (AIM 5-4-7.f).
-        if (ApproachAltitudeHold.IsHeld(ctx.Aircraft) && (ctx.Targets.AssignedAltitude is { }))
-        {
-            return;
-        }
-
-        if (ctx.Targets.TargetAltitude is null || ctx.Targets.TargetAltitude < MinAltitudeFt)
+        if (!ApproachAltitudeHold.IsHeld(ctx.Aircraft) && (MinAltitudeFt > 0))
         {
             ctx.Targets.TargetAltitude = MinAltitudeFt;
         }
@@ -428,6 +446,7 @@ public sealed class ProcedureTurnPhase : Phase
             MaxOutboundDistanceNm = MaxOutboundDistanceNm,
             OneEightyTurnDirection = (int)OneEightyTurnDirection,
             MinAltitudeFt = MinAltitudeFt,
+            EntryAltitudeFt = EntryAltitudeFt,
             State = (int)_state,
             PtOutboundTimerSeconds = _ptOutboundTimerSeconds,
             CeilingImposed = _ceilingImposed,
@@ -445,6 +464,7 @@ public sealed class ProcedureTurnPhase : Phase
             MaxOutboundDistanceNm = dto.MaxOutboundDistanceNm,
             OneEightyTurnDirection = (TurnDirection)dto.OneEightyTurnDirection,
             MinAltitudeFt = dto.MinAltitudeFt,
+            EntryAltitudeFt = dto.EntryAltitudeFt ?? dto.MinAltitudeFt,
             Status = (PhaseStatus)dto.Status,
             ElapsedSeconds = dto.ElapsedSeconds,
             _state = (PtState)dto.State,

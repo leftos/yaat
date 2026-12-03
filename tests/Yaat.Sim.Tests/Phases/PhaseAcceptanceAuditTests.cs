@@ -377,6 +377,7 @@ public class PhaseAcceptanceAuditTests
             MaxOutboundDistanceNm = 10,
             OneEightyTurnDirection = TurnDirection.Right,
             MinAltitudeFt = 2000,
+            EntryAltitudeFt = 2000,
         };
 
     private static InterceptCoursePhase NewInterceptCourse() =>

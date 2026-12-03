@@ -2327,6 +2327,11 @@ public sealed class ProcedureTurnPhaseDto : PhaseDto
     public required double MaxOutboundDistanceNm { get; init; }
     public required int OneEightyTurnDirection { get; init; }
     public required int MinAltitudeFt { get; init; }
+
+    /// <summary>The altitude flown on the leg to the turn fix. Optional (defaults null) so recordings made before the
+    /// field deserialize cleanly; null reads as the turn's minimum.</summary>
+    public int? EntryAltitudeFt { get; init; }
+
     public required int State { get; init; }
     public required double PtOutboundTimerSeconds { get; init; }
 

@@ -535,6 +535,7 @@ public class PhaseResumeDeclarationTests
             MaxOutboundDistanceNm = 10,
             OneEightyTurnDirection = TurnDirection.Right,
             MinAltitudeFt = 2000,
+            EntryAltitudeFt = 2000,
         };
         int atTheFix = Assert.IsType<ProcedureTurnPhaseDto>(pt.ToSnapshot()).State;
         Start(ac, ctx, pt);

@@ -93,4 +93,55 @@ internal static class ApproachAltitudeHold
             Log.LogDebug("{Callsign}: held altitude released ({Reason}); published altitudes resume", aircraft.Callsign, reason);
         }
     }
+
+    /// <summary>
+    /// A leg with no published altitude into its fix holds the present altitude, rounded down to the hundred (AIM 5-4-7.f): a
+    /// direct past the approach's fixes, or a procedure turn whose phase comes first in its list. The hold runs through the
+    /// approach clearance, and the next fix sequenced or the turn's own fix releases it. Nothing is held when an altitude is
+    /// assigned: that one stands as it is. The held altitude is the target too, so no target left from before flies the
+    /// aircraft.
+    /// </summary>
+    internal static void HoldPresentAltitude(AircraftState aircraft)
+    {
+        if ((aircraft.Targets.AssignedAltitude is not null) || (aircraft.Phases?.ActiveApproach is not { } clearance))
+        {
+            return;
+        }
+
+        double held = Math.Floor(aircraft.Altitude / 100) * 100;
+        aircraft.Targets.AssignedAltitude = held;
+        aircraft.Targets.TargetAltitude = held;
+        clearance.AltitudeHeldUntilEstablished = true;
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("[ApproachAltitudeHold] {Callsign}: {Altitude} held until the fix", aircraft.Callsign, held);
+        }
+    }
+
+    /// <summary>
+    /// A procedure turn whose phase comes first has no published leg into its fix, so the altitude is held until the turn's
+    /// fix (AIM 5-4-7.f), which releases it: an altitude already assigned (a crossing altitude given with the clearance, or
+    /// the controller's earlier one) is kept and held, as the target; with none, the present altitude
+    /// (<see cref="HoldPresentAltitude"/>).
+    /// </summary>
+    internal static void HoldUntilTurnFix(AircraftState aircraft)
+    {
+        if (aircraft.Targets.AssignedAltitude is not { } assigned)
+        {
+            HoldPresentAltitude(aircraft);
+            return;
+        }
+
+        if (aircraft.Phases?.ActiveApproach is not { } clearance)
+        {
+            return;
+        }
+
+        aircraft.Targets.TargetAltitude = assigned;
+        clearance.AltitudeHeldUntilEstablished = true;
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("[ApproachAltitudeHold] {Callsign}: {Altitude} held until the turn fix", aircraft.Callsign, assigned);
+        }
+    }
 }

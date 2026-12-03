@@ -578,9 +578,12 @@ public class ApproachAltitudeHoldTests(ITestOutputHelper output)
         Assert.Null(ac.Targets.AssignedAltitude);
     }
 
-    /// <summary>A DM below the procedure turn's minimum (KCCR VOR RWY 19R at CCR) is held: no climb back to the minimum.</summary>
+    /// <summary>
+    /// A DM below the procedure turn's minimum (KCCR VOR RWY 19R at CCR) is held on the leg to the fix, then released at
+    /// the fix (AIM 5-4-7.f): past it the published minimum resumes rather than staying under the controller's altitude.
+    /// </summary>
     [Fact]
-    public void DescendBelowProcedureTurnMinimum_IsHeldThroughTheTurn()
+    public void DescendBelowProcedureTurnMinimum_BeforeTheFix_IsReleasedAtTheFix()
     {
         SimulationEngine engine = BuildEngine();
         AircraftState ac = OnLeg(engine, ApproachLeg.ProcedureTurn);
@@ -590,9 +593,8 @@ public class ApproachAltitudeHoldTests(ITestOutputHelper output)
 
         Assert.True(Dispatch(ac, new DescendMaintainCommand(dm)).Success);
 
-        bool reachedFix = false;
-        double? turnBeganNm = null;
-        for (int t = 1; t <= 1200; t++)
+        bool released = false;
+        for (int t = 1; (t <= 600) && !released; t++)
         {
             ac = Tick(engine, ac);
             if (ac.Phases?.CurrentPhase is not ProcedureTurnPhase)
@@ -601,24 +603,21 @@ public class ApproachAltitudeHoldTests(ITestOutputHelper output)
                 break;
             }
 
-            double fromFixNm = GeoMath.DistanceNm(ac.Position, new LatLon(pt.FixLat, pt.FixLon));
-            reachedFix |= fromFixNm < 1.0;
-            if ((turnBeganNm is null) && (((ProcedureTurnPhaseDto)pt.ToSnapshot()).State == (int)ProcedureTurnPhase.PtState.TurnToInbound))
+            if (IsHeld(ac))
             {
-                turnBeganNm = fromFixNm;
-                output.WriteLine($"turn inbound began at t={t}, {fromFixNm:F2} nm from {pt.FixName}");
+                AssertHolding(ac, dm, t);
+                continue;
             }
 
-            Assert.True(IsHeld(ac));
-            AssertHolding(ac, dm, t);
+            released = true;
+            double fromFixNm = GeoMath.DistanceNm(ac.Position, new LatLon(pt.FixLat, pt.FixLon));
+            output.WriteLine($"released at t={t}: alt={ac.Altitude:F0}, {fromFixNm:F2} nm from {pt.FixName}");
+            Assert.True(fromFixNm <= 1.0, $"released {fromFixNm:F2} nm from {pt.FixName}, not at its fix");
+            Assert.Null(ac.Targets.AssignedAltitude);
+            Assert.Equal<double?>(pt.MinAltitudeFt, ac.Targets.TargetAltitude);
         }
 
-        Assert.True(reachedFix, $"never reached {pt.FixName} inside the procedure turn");
-
-        // Step 3 (AIM 5-4-9.a.1): the held altitude does not keep the aircraft outbound to the distance cap; the timer turns it.
-        double distanceCapNm = pt.MaxOutboundDistanceNm - ProcedureTurnPhase.TurnRadiusReserveNm;
-        Assert.NotNull(turnBeganNm);
-        Assert.True(turnBeganNm < distanceCapNm - 1.0, $"turned inbound {turnBeganNm:F2} nm out, at the {distanceCapNm:F2} nm distance cap");
+        Assert.True(released, $"the held DM was never released at {pt.FixName}");
     }
 
     /// <summary>

@@ -18,9 +18,10 @@ public sealed class ApproachClearance
     /// <summary>
     /// The name of the procedure transition the clearance selected (<see cref="Procedure"/>'s
     /// <see cref="CifpApproachProcedure.Transitions"/> key), recorded when the clearance is issued; null when it selected
-    /// none, as for a clearance flown from the common legs, a lateral intercept or a visual approach.
+    /// none, as for a clearance flown from the common legs, a lateral intercept or a visual approach. Settable so a direct
+    /// to a fix on another transition, which keeps the approach, switches it to that transition.
     /// </summary>
-    public required string? TransitionName { get; init; }
+    public required string? TransitionName { get; set; }
 
     /// <summary>
     /// Optional lateral anchor (latitude) for parallel-offset approaches whose published

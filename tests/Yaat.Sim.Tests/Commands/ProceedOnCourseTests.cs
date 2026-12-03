@@ -1071,6 +1071,7 @@ public sealed class ProceedOnCourseTests
             MaxOutboundDistanceNm = 10,
             OneEightyTurnDirection = TurnDirection.Right,
             MinAltitudeFt = 3_000,
+            EntryAltitudeFt = 3_000,
         };
         StartIn(ac, procedureTurn);
 

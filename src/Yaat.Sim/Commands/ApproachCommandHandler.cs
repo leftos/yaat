@@ -609,11 +609,12 @@ public static class ApproachCommandHandler
         ProcedureTurnPhase? cappProcedureTurn = null;
         if (needsProcedureTurn && procedure.ProcedureTurnLeg is { } cappPiLeg)
         {
-            cappProcedureTurn = BuildProcedureTurnPhase(cappPiLeg, procedure, approachRunway.AirportId, finalCourse);
+            cappProcedureTurn = BuildProcedureTurnPhase(cappPiLeg, procedure, leadTransition: null, approachRunway.AirportId, finalCourse);
             if (cappProcedureTurn is not null)
             {
                 approachFixes = BuildApproachFixes(procedure);
                 aircraft.Phases.Add(cappProcedureTurn);
+                ApproachAltitudeHold.HoldUntilTurnFix(aircraft);
             }
         }
 
@@ -763,11 +764,12 @@ public static class ApproachCommandHandler
         ProcedureTurnPhase? jappProcedureTurn = null;
         if (jappNeedsProcedureTurn && procedure.ProcedureTurnLeg is { } japPiLeg)
         {
-            jappProcedureTurn = BuildProcedureTurnPhase(japPiLeg, procedure, approachRunway.AirportId, finalCourse);
+            jappProcedureTurn = BuildProcedureTurnPhase(japPiLeg, procedure, leadTransition: null, approachRunway.AirportId, finalCourse);
             if (jappProcedureTurn is not null)
             {
                 trimmedFixes = BuildApproachFixes(procedure);
                 aircraft.Phases.Add(jappProcedureTurn);
+                ApproachAltitudeHold.HoldUntilTurnFix(aircraft);
             }
         }
 
@@ -2513,7 +2515,7 @@ public static class ApproachCommandHandler
     /// trimmed past it). Used by both CAPP (when transition contains HF/HM/HA) and JAPP
     /// (when procedure.HasHoldInLieu and not straight-in).
     /// </summary>
-    private static HoldingPatternPhase? BuildHoldInLieuPhase(
+    internal static HoldingPatternPhase? BuildHoldInLieuPhase(
         CifpLeg holdLeg,
         string? holdNavaidId,
         IReadOnlyList<ApproachFix> approachFixes,
@@ -2548,18 +2550,18 @@ public static class ApproachCommandHandler
             Direction = holdLeg.TurnDirection == 'L' ? TurnDirection.Left : TurnDirection.Right,
             MaxCircuits = 1,
             IsHoldInLieu = true,
-            HoldAltitudeFt = HoldInLieuAltitudeFt(holdLeg),
+            HoldAltitudeFt = AltitudeFloorFt(holdLeg),
         };
     }
 
     /// <summary>
-    /// The altitude a hold-in-lieu is flown at past its fix: the hold leg's published minimum (AIM 5-4-9.a: "a minimum altitude
-    /// until the aircraft is established on the inbound course"), read as a floor: an at, at-or-above or glideslope-intercept
-    /// altitude, or the lower bound of a window; null for an at-or-below leg or one with none. A controller's crossing at the
-    /// fix binds only at the fix: past it the published altitudes apply (AIM 5-4-7.f).
+    /// The altitude a hold-in-lieu is flown at past its fix, or a turn's published altitude: the leg's restriction read as a
+    /// floor — an at, at-or-above or glideslope-intercept altitude, or the lower bound of a window; null for an at-or-below
+    /// leg or one with none (AIM 5-4-9.a: "a minimum altitude until the aircraft is established on the inbound course").
+    /// A controller's crossing at the fix binds only at the fix: past it the published altitudes apply (AIM 5-4-7.f).
     /// </summary>
-    private static double? HoldInLieuAltitudeFt(CifpLeg holdLeg) =>
-        holdLeg.Altitude switch
+    private static int? AltitudeFloorFt(CifpLeg leg) =>
+        leg.Altitude switch
         {
             { Type: CifpAltitudeRestrictionType.Between, Altitude2Ft: { } lower } => lower,
             {
@@ -2577,9 +2579,12 @@ public static class ApproachCommandHandler
     /// A PI leg without a course flies the standard 45° heading off the outbound course, on the side
     /// the 180° turn back is made away from.
     /// </summary>
+    /// <param name="leadTransition">The flown transition whose published leg leads into the turn in the phase list being built;
+    /// null when the turn phase comes first, so no published leg is flown to its fix and the altitude is held there.</param>
     internal static ProcedureTurnPhase? BuildProcedureTurnPhase(
         CifpLeg piLeg,
         CifpApproachProcedure procedure,
+        CifpTransition? leadTransition,
         string airportId,
         TrueHeading finalCourse
     )
@@ -2626,7 +2631,44 @@ public static class ApproachCommandHandler
             MaxOutboundDistanceNm = piLeg.LegDistanceNm ?? 10.0,
             OneEightyTurnDirection = turnBack,
             MinAltitudeFt = minAlt,
+            EntryAltitudeFt = ProcedureTurnEntryAltitudeFt(piLeg, leadTransition, minAlt),
         };
+    }
+
+    /// <summary>
+    /// The altitude flown on the leg into the procedure turn's fix: the floor of the altitude restriction on the flown
+    /// transition's own leg that ends at the fix immediately before the PI leg; the turn's own minimum when that transition
+    /// does not carry the PI leg or its leg publishes no floor; and zero with no lead transition at all — the turn phase comes
+    /// first, so the altitude stands held to the fix.
+    /// </summary>
+    private static int ProcedureTurnEntryAltitudeFt(CifpLeg piLeg, CifpTransition? leadTransition, int minAlt)
+    {
+        if (leadTransition is null)
+        {
+            return 0;
+        }
+
+        int piIndex = IndexOfProcedureTurnLeg(leadTransition.Legs, piLeg);
+        if (piIndex <= 0)
+        {
+            return minAlt;
+        }
+
+        CifpLeg intoFix = leadTransition.Legs[piIndex - 1];
+        return intoFix.FixIdentifier.Equals(piLeg.FixIdentifier, StringComparison.OrdinalIgnoreCase) ? (AltitudeFloorFt(intoFix) ?? minAlt) : minAlt;
+    }
+
+    private static int IndexOfProcedureTurnLeg(IReadOnlyList<CifpLeg> legs, CifpLeg piLeg)
+    {
+        for (int i = 0; i < legs.Count; i++)
+        {
+            if ((legs[i].PathTerminator == CifpPathTerminator.PI) && EndsAtFixName(legs[i], piLeg))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>
@@ -2712,7 +2754,7 @@ public static class ApproachCommandHandler
     }
 
     /// <summary>The hold-in-lieu leg's navaid (<see cref="HoldLegNavaid"/>), from whichever leg list carries the leg.</summary>
-    private static string? HoldInLieuNavaid(CifpApproachProcedure procedure, CifpLeg holdLeg)
+    internal static string? HoldInLieuNavaid(CifpApproachProcedure procedure, CifpLeg holdLeg)
     {
         foreach (IReadOnlyList<CifpLeg> legs in procedure.Transitions.Values.Select(t => t.Legs).Append(procedure.CommonLegs))
         {
@@ -2754,7 +2796,7 @@ public static class ApproachCommandHandler
         return transitionFixes;
     }
 
-    private static List<ApproachFix> BuildApproachFixes(CifpApproachProcedure procedure) =>
+    internal static List<ApproachFix> BuildApproachFixes(CifpApproachProcedure procedure) =>
         BuildFixesFromLegs(procedure.CommonLegs, stopAtMahp: true);
 
     private static List<ApproachFix> BuildFixesFromLegs(IReadOnlyList<CifpLeg> legs, bool stopAtMahp)
@@ -3005,11 +3047,39 @@ public static class ApproachCommandHandler
     }
 
     /// <summary>
+    /// A rebuilt chain's fixes carrying the crossing the chain it replaces holds at the same fix, as
+    /// <see cref="CarryControllerCrossings"/> put it there: the altitude of its own kind, and the speed (7110.65 4-8-1.b.2,
+    /// AIM 5-4-7.f). A fix the old chain does not hold is left as the procedure publishes it.
+    /// </summary>
+    internal static List<ApproachFix> CarryChainCrossings(List<ApproachFix> fixes, IReadOnlyList<ApproachFix> chain)
+    {
+        var carried = new List<ApproachFix>(fixes.Count);
+        foreach (ApproachFix fix in fixes)
+        {
+            ApproachFix? crossing = chain.FirstOrDefault(f => f.Name.Equals(fix.Name, StringComparison.OrdinalIgnoreCase));
+            carried.Add(crossing is null ? fix : WithChainCrossing(fix, crossing));
+        }
+
+        return carried;
+    }
+
+    private static ApproachFix WithChainCrossing(ApproachFix fix, ApproachFix crossing)
+    {
+        ApproachFix carried = (crossing.Altitude is { Source: CifpAltitudeRestrictionSource.Atc } altitude) ? fix with { Altitude = altitude } : fix;
+        return (crossing.SpeedKts is { } speed) ? carried with { SpeedKts = speed, SpeedType = crossing.SpeedType } : carried;
+    }
+
+    /// <summary>
     /// The approach navigation, with a hold-in-lieu flown on reaching its fix: the fixes up to the hold fix, the hold, then
     /// the fixes past it. Without a hold, one navigation phase. <see cref="BuildHoldInLieuPhase"/> builds a hold only at one
     /// of the fixes it is given, these <paramref name="fixes"/>, so the hold's fix is always among them.
     /// </summary>
-    private static void AddNavigationAndHold(PhaseList phases, List<ApproachFix> fixes, HoldingPatternPhase? hold, ProcedureTurnInbound? postTurnJoin)
+    internal static void AddNavigationAndHold(
+        PhaseList phases,
+        List<ApproachFix> fixes,
+        HoldingPatternPhase? hold,
+        ProcedureTurnInbound? postTurnJoin
+    )
     {
         if (hold is null)
         {

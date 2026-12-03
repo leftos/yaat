@@ -10,6 +10,8 @@
 
 ### Fixed
 
+- A DCT on a cleared approach to a fix on another transition, or to one a JAPP trimmed off, keeps the approach clearance.
+- A procedure turn flown first holds the assigned or present altitude to its fix, then flies the turn's minimum until established inbound.
 - The Airport Editor's property panel shows every runway property, so a missing one can be added, and an empty box clears an optional one.
 - Preferred routes and filed cruise altitudes pick TEC class letters by the aircraft's cruise speed, so a slow turboprop like a C208 files the Q altitude.
 - Navdata routes never begin or end a procedure at a VFR waypoint, whatever the equipment suffix.

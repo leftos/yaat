@@ -67,6 +67,7 @@ public sealed class SpeedCeilingReleaseTests
             MaxOutboundDistanceNm = 10,
             OneEightyTurnDirection = TurnDirection.Right,
             MinAltitudeFt = 3000,
+            EntryAltitudeFt = 3000,
         };
         aircraft.Phases!.Add(pt);
 
@@ -100,6 +101,7 @@ public sealed class SpeedCeilingReleaseTests
             MaxOutboundDistanceNm = 10,
             OneEightyTurnDirection = TurnDirection.Right,
             MinAltitudeFt = 3000,
+            EntryAltitudeFt = 3000,
         };
         aircraft.Phases!.Add(pt);
 
@@ -125,6 +127,7 @@ public sealed class SpeedCeilingReleaseTests
             MaxOutboundDistanceNm = 10,
             OneEightyTurnDirection = TurnDirection.Right,
             MinAltitudeFt = 3000,
+            EntryAltitudeFt = 4000,
         };
 
     private static CommandResult Dispatch(AircraftState aircraft, string text)
@@ -199,6 +202,7 @@ public sealed class SpeedCeilingReleaseTests
 
         string json = JsonSerializer.Serialize(pt.ToSnapshot(), RecordingJsonOptions.Default);
         var restored = ProcedureTurnPhase.FromSnapshot(JsonSerializer.Deserialize<ProcedureTurnPhaseDto>(json, RecordingJsonOptions.Default)!);
+        Assert.Equal(4000, restored.EntryAltitudeFt);
         restored.OnEnd(ctx, PhaseStatus.Completed);
 
         if (assignmentKept)

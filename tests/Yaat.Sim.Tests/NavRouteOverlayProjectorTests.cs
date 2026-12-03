@@ -168,6 +168,7 @@ public class NavRouteOverlayProjectorTests
             MaxOutboundDistanceNm = 10,
             OneEightyTurnDirection = TurnDirection.Right,
             MinAltitudeFt = 3000,
+            EntryAltitudeFt = 3000,
         };
         ac.Phases = new PhaseList();
         ac.Phases.Add(pt);
