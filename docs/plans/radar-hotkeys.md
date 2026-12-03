@@ -1,7 +1,5 @@
 # Plan: STARS and ERAM hot keys in the Radar view
 
-PROTOCOL: 1 overlay: none (no docs/agents/explore.md), read CLAUDE.md; 2 README: skipped (docs/README.md not opened, grepped docs/radar-rendering.md and docs/client-settings-and-menus.md directly); 3 Task Index: skipped (docs/architecture.md not opened, so no row was checked); 4 design docs: none read (docs/plans/yaat-scope/README.md not opened); 5 source: done, from the files radar-rendering.md and rg named; 6 tree search: done for key handling (rg over src/Yaat.Client for Key., KeyDown, KeyModifiers). Everything below is read from source or docs this run unless marked unmeasured. Nothing was run, so the clash behaviours are read from code, not observed.
-
 ## Answer in brief
 
 - The Radar already has a STARS/ERAM keyboard layer: `ScopeView` (src/Yaat.Client/Views/Scope/ScopeView.axaml.cs) takes typed text, Enter, Backspace, Up/Down history, Esc, Ctrl+M, Ctrl+Shift+T, Ctrl+R, and on STARS only the unmodified F3, F4, F5, F7 and F11. That is the only key-to-function mapping. Nothing else in CRC's two key tables is bound.
@@ -17,7 +15,7 @@ PROTOCOL: 1 overlay: none (no docs/agents/explore.md), read CLAUDE.md; 2 README:
 | Radar tunnel handler | src/Yaat.Client/Views/Scope/ScopeView.axaml.cs:212 (AddHandler Tunnel on the top level), body :238-280 | Esc chain, Ctrl+M, Ctrl+Shift+T (TDM). Only while the Scope has focus (`IsKeyFocusInside`, :299-310): always in a pop-out, only on Scope focus when docked |
 | Canvas key path | src/Yaat.Client/Views/Scope/ScopeCanvas.cs:566-570 raises `EntryKeyDown`; ScopeView.axaml.cs:91 subscribes `OnCanvasKeyDown` (:327) | `RunKeyHooks` (route drawing, ScopeView.Features.cs:98), then `RunEntryKey` (:337-370) |
 | Text typing | ScopeView `OnCanvasTextInput` -> `ScopeViewModel.TypeEntryText` (ScopeViewModel.Entry.cs:215-228) | STARS uppercases printable ASCII; ERAM and Mixed drop control characters only; ERAM maps `[` `]` backtick `~` (src/Yaat.Client/Views/Scope/Entries/ScopeEramKeys.cs:15-45) |
-| STARS function keys | ScopeView.axaml.cs:337-342 -> `ScopeViewModel.StartStarsFunctionEntry` (ScopeViewModel.Entry.cs:238-254) and `StarsFunctionWord` (:258-267) | F3 INIT, F4 TERM, F5 HND, F7 MF, F11 CA; unmodified only; STARS profile only (ERAM, Mixed, EuroScope get false); clears the entry and any pending *T anchor |
+| Key table | `ScopeView.RunScopeKey` (canvas `EntryKeyDown` -> `ScopeView.OnCanvasKeyDown` -> `RunEntryKey`) -> `ScopeViewModel.StartKeyEntry` (ScopeViewModel.Entry.cs) over `ScopeKeyTable` (Views/Scope/Entries/ScopeKeyTable.cs) | Built (slices 0 and 1): F3 INIT, F4 TERM, F5 HND, F7 MF, F11 CA and End MIN, each with exactly no modifier (Shift, Ctrl or Alt pass on); STARS rows only; on Mixed the dialect is the selected track's owner's (`MixedKeyDialect`), or with no or an unowned track the one dialect that binds the key; ERAM and EuroScope get false; the seed replaces the preview, drops a pending *T anchor and resets entry history |
 | Editing keys | ScopeView.axaml.cs:344-370 | Ctrl+R recall (`ActionModifier`; the user guide says ERAM and Mixed), Enter runs, Back, Up/Down history; other Ctrl/Alt/Meta chords pass on; no Left/Right, Home, End, Ins, Del, PgUp, PgDn handling |
 | Bar Esc | src/Yaat.Client/Views/Scope/Toolbar/Dcb/StarsDcbBar.cs:354, Toolbar/Eram/EramBar.cs:371 | Esc closes DCB submenu or ERAM menu; the Scope's Esc chain leaves it alone while a submenu is open (ScopeView.axaml.cs:262-267) |
 | Esc chain | ScopeView.Features.cs:105-116 (`HandleEscape`) | anchor, measure prompt, canvas modes, VM modes, entry, drag, measure, tools, rings |
@@ -135,11 +133,11 @@ Cost: S = one table line, M = new handler/state, L = new feature.
 
 ## Proposed build order
 
-Slice 0 (prereq, one small change): a key-table seam. Replace the hard-coded switch (ScopeViewModel.Entry.cs:258-267) with a per-profile table (STARS, ERAM) with modifiers in the key, and make `RunStarsFunctionKey` (ScopeView.axaml.cs:337-342) look up by key+modifier instead of only unmodified. Pin it with a test next to the existing F-key tests (test locations: docs/test-map.md, unmeasured). This enables Slices 1, 2, 5.
+Slice 0 (built; prereq, one small change): a key-table seam. Replace the hard-coded switch (ScopeViewModel.Entry.cs:258-267) with a per-profile table (STARS, ERAM) with modifiers in the key, and make `RunStarsFunctionKey` (ScopeView.axaml.cs:337-342) look up by key+modifier instead of only unmodified. Pin it with a test next to the existing F-key tests (test locations: docs/test-map.md, unmeasured). This enables Slices 1, 2, 5.
 
-Slice 1 (STARS End = MIN, the item's example): add End to the table, seeding `MIN ` (or `MIN` then waits); decide Enter vs click behaviour with ScopeViewModel.MinSep.cs `TryRunMinSep`/`CompletesMinSep`. Update USER_GUIDE.md:275.
+Slice 1 (built; STARS End = MIN, the item's example): add End to the table, seeding `MIN ` (or `MIN` then waits); decide Enter vs click behaviour with ScopeViewModel.MinSep.cs `TryRunMinSep`/`CompletesMinSep`. Update USER_GUIDE.md:275.
 
-Slice 2 (ERAM F-key starters): ERAM table F1-F9 plus the Shift variants, seeding `QF ` etc. Needs a decision on Mixed (a Mixed profile can hold either dialect, and `StartStarsFunctionEntry` returns false there: ScopeViewModel.Entry.cs:241) and a check that ScopeEramEntryBuilder accepts every seeded word.
+Slice 2 (ERAM F-key starters): ERAM table F1-F9 plus the Shift variants, seeding `QF ` etc. Mixed is decided and built (`ScopeViewModel.MixedKeyDialect`: the selected track's dialect, else the only dialect that binds the key); it needs ERAM rows in `ScopeKeyTable` and a check that ScopeEramEntryBuilder accepts every seeded word.
 
 Slice 3 (clash fixes, can go first): decide the backtick policy (Radar swallows OemTilde when the Scope has focus, or the focus-input key defaults to something else), and add a note that Ctrl+Shift+T is shared. Needs a failing test first (CLAUDE.md TDD rule).
 
@@ -160,19 +158,8 @@ Slice 7 (ERAM editing and display keys): Ctrl+Del, Ctrl+Shift+B/O/D, PgUp/PgDn, 
 
 ## Tests that pin today's behaviour
 
-Not located this run (docs/test-map.md not opened); `rg` the test project for `StartStarsFunctionEntry` and `OnTopLevelKeyDown` before Slice 0.
+ScopeEntryTests (tests/Yaat.Client.UI.Tests/Views/ScopeEntryTests.cs) drives the keys through the canvas, `ScopeKeyTableTests` (tests/Yaat.Client.Tests/Views/Scope/ScopeKeyTableTests.cs) pins the table's rows and exact-modifier match.
 
 ## Doc updates a build touches
 
 USER_GUIDE.md:262-290 (Radar keys table), docs/radar-rendering.md (ScopeView, ScopeViewModel.Entry rows), docs/client-settings-and-menus.md:83 (Ctrl+Shift+T), CHANGELOG.md.
-
-DOC DRIFT
-- docs/client-settings-and-menus.md:83 says Ctrl+Shift+T "stays always-on-top"; USER_GUIDE.md:271 and ScopeView.axaml.cs:274 use the same chord for Radar TDM. Code is right (both exist, Radar wins with focus); the owner is client-settings-and-menus.md plus the user guide, which should name the overlap.
-- docs/crc/stars.md:954 and docs/crc/eram.md:1452 give Ctrl+T for TDM; YAAT binds Ctrl+T to take control and TDM to Ctrl+Shift+T. Not drift in the CRC copies (they are CRC's reference); the user guide should say the key differs.
-- ScopeView.axaml.cs:54 and ScopeViewModel.Entry.cs:241 say function keys pass on for ERAM; consistent with code, but the user guide row at :275 does not say STARS only for all F-keys; it does ("On the STARS profile"). No drift found there.
-
-TASK INDEX GAP
-- The Task Index (docs/architecture.md) was not read, so no row was judged. The answer took many reads beyond one doc (WindowHotkeys.cs, ScopeView.axaml.cs, ScopeViewModel.Entry.cs, ScopeCanvas.cs, UserPreferences.cs, StarsEntryParser.cs, the two crc docs). A row "Add or change a Radar key (STARS/ERAM function or hot key)" should list: src/Yaat.Client/Views/Scope/ScopeView.axaml.cs (OnTopLevelKeyDown, RunEntryKey), src/Yaat.Client/ViewModels/ScopeViewModel.Entry.cs (StartStarsFunctionEntry), src/Yaat.Client/Views/Scope/Entries/StarsEntryParser.cs, src/Yaat.Client/Views/WindowHotkeys.cs, USER_GUIDE.md Radar keys table.
-
-MISSING ENTRY POINT
-- none found, but docs/README.md and docs/architecture.md were not opened, so unchecked. "Radar" versus "Scope" is explained at docs/radar-rendering.md:9.

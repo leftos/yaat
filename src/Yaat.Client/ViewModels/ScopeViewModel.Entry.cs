@@ -235,35 +235,47 @@ public sealed partial class ScopeViewModel
     }
 
     /// <summary>
-    /// F3, F4, F5, F7 and F11 on STARS: the key starts its function's entry in place of what the preview held, and drops a
-    /// pending <c>*T</c> anchor, as CRC's ResetInput does.
+    /// Starts the entry a Radar key binds: F3, F4, F5, F7 and F11 on STARS, and End for MIN, start their entry in place of what
+    /// the preview held and drop a pending <c>*T</c> anchor, as CRC's ResetInput does. The dialect is the profile's own; on Mixed
+    /// it is the selected track's owner's, and with no track selected or an unowned one a key only one dialect binds acts in
+    /// that dialect.
     /// </summary>
-    /// <returns>False on ERAM, Mixed or EuroScope, and for any other key.</returns>
-    internal bool StartStarsFunctionEntry(Key key)
+    /// <returns>False when the key's dialect binds it no word, as for another key, a modifier or ERAM.</returns>
+    internal bool StartKeyEntry(Key key, KeyModifiers modifiers)
     {
-        if ((ProfileKind != ScopeProfileKind.Stars) || (StarsFunctionWord(key) is not { } word))
+        if ((ScopeKeyDialect(key, modifiers) is not { } dialect) || (ScopeKeyTable.Find(key, modifiers, dialect) is not { } binding))
         {
             return false;
         }
 
         ResetRangeBearingEntry();
         ClearEntry();
-        SetEntry(word);
+        SetEntry(binding.Word);
         _entryHistoryIndex = -1;
         return true;
     }
 
-    // The key table's entry word for a STARS function key.
-    private static string? StarsFunctionWord(Key key) =>
-        key switch
+    // The dialect a Radar key acts in on the profile; null when the profile has no row for it.
+    private ScopeProfileKind? ScopeKeyDialect(Key key, KeyModifiers modifiers) =>
+        ProfileKind switch
         {
-            Key.F3 => "INIT ",
-            Key.F4 => "TERM ",
-            Key.F5 => "HND ",
-            Key.F7 => "MF ",
-            Key.F11 => "CA ",
-            _ => null,
+            ScopeProfileKind.Stars => ScopeProfileKind.Stars,
+            ScopeProfileKind.Eram => ScopeProfileKind.Eram,
+            _ => MixedKeyDialect(key, modifiers),
         };
+
+    // The Mixed profile's dialect: the selected track's owner's kind; with no track selected or an unowned one the dialect that
+    // binds the key when only one does.
+    private ScopeProfileKind? MixedKeyDialect(Key key, KeyModifiers modifiers)
+    {
+        string? owner = (SelectedAircraft is { } ac) ? ScopeOwnerKind.OwnerTemplateIdOrNull(ac) : null;
+        return owner switch
+        {
+            ScopeTemplates.StarsId => ScopeProfileKind.Stars,
+            ScopeTemplates.EramId => ScopeProfileKind.Eram,
+            _ => ScopeKeyTable.OnlyDialectOf(key, modifiers),
+        };
+    }
 
     /// <summary>
     /// Stages <paramref name="command"/> for <paramref name="callsign"/> in the entry (<see cref="ScopeEntryStaging.Text"/>): appended

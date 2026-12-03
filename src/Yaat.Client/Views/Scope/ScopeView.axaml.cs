@@ -51,7 +51,8 @@ namespace Yaat.Client.Views.Scope;
 /// Ctrl+Shift+T (Cmd+Shift+T on macOS) turns top-down mode on or off through
 /// <c>.scope tdm</c>, as the TDM button does. Typing goes to the Scope's entry (<see cref="ScopeEntryLayer"/>) while the canvas has the focus,
 /// which any press on it gives: printable text adds to the entry, Backspace edits it, Up and Down walk its history, Ctrl+R
-/// (Cmd+R on macOS) recalls the last entry on ERAM and Mixed, and Enter runs it; other chords, Tab and function keys pass on.
+/// (Cmd+R on macOS) recalls the last entry on ERAM and Mixed, and Enter runs it; F3, F4, F5, F7 and F11 start their STARS
+/// function entries and End starts MIN (on Mixed, per the selected track's dialect); other chords, Tab and function keys pass on.
 /// Esc, in order: leaves a view-card move to the floating-view layer, else takes the measuring tool's own prompt with the
 /// measurement, else clears the entry and its response, else drops an Alt-drag in flight, else cancels the Scope's measurement,
 /// else disarms the Rings tool.
@@ -355,13 +356,13 @@ public partial class ScopeView : UserControl
         }
     }
 
-    // An unmodified F3, F4, F5, F7 or F11 on STARS starts its function's entry; the same keys with a modifier pass on.
-    private static bool RunStarsFunctionKey(ScopeViewModel vm, KeyEventArgs e) =>
-        (e.KeyModifiers == KeyModifiers.None) && vm.StartStarsFunctionEntry(e.Key);
+    // A key the profile's key table binds starts its entry (F3, F4, F5, F7 and F11 on STARS, End for MIN); a key the table binds
+    // nowhere, or with another modifier, passes on.
+    private static bool RunScopeKey(ScopeViewModel vm, KeyEventArgs e) => vm.StartKeyEntry(e.Key, e.KeyModifiers);
 
-    // The entry's keys: a STARS function key, then the editing keys, where a chord with Ctrl, Alt or Meta other than the recall
-    // passes on.
-    private static bool RunEntryKey(ScopeViewModel vm, KeyEventArgs e) => RunStarsFunctionKey(vm, e) || RunEditingKey(vm, e);
+    // The entry's keys: the key table, then the editing keys, where a chord with Ctrl, Alt or Meta other than the recall passes
+    // on.
+    private static bool RunEntryKey(ScopeViewModel vm, KeyEventArgs e) => RunScopeKey(vm, e) || RunEditingKey(vm, e);
 
     private static bool RunEditingKey(ScopeViewModel vm, KeyEventArgs e)
     {

@@ -674,7 +674,7 @@ public class ScopeMeasureToolTests
         {
             await AnchorAtOakAsync(main, scope);
 
-            Assert.True(scope.StartStarsFunctionEntry(Key.F3));
+            Assert.True(scope.StartKeyEntry(Key.F3, KeyModifiers.None));
 
             Assert.Null(main.Measure.Anchor);
             Assert.Equal("INIT ", scope.EntryText);

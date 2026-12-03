@@ -12,17 +12,18 @@ public static class ScopeOwnerKind
 {
     /// <summary>
     /// The template of <paramref name="ac"/>'s owner's kind: <see cref="ScopeTemplates.StarsId"/> for a STARS position,
-    /// <paramref name="unownedTemplateId"/> when nobody owns the track, else <see cref="ScopeTemplates.EramId"/>.
+    /// <see cref="ScopeTemplates.EramId"/> for any other owner, or <paramref name="unownedTemplateId"/> when nobody owns the track.
     /// </summary>
-    public static string TemplateIdFor(AircraftModel ac, string unownedTemplateId)
-    {
-        if ((ac.OwnerSectorCode is { Length: > 0 } code) && char.IsAsciiDigit(code[0]))
-        {
-            return ScopeTemplates.StarsId;
-        }
+    public static string TemplateIdFor(AircraftModel ac, string unownedTemplateId) => OwnerTemplateIdOrNull(ac) ?? unownedTemplateId;
 
-        return string.IsNullOrEmpty(ac.Owner) ? unownedTemplateId : ScopeTemplates.EramId;
-    }
+    /// <summary>
+    /// The template of <paramref name="ac"/>'s owner's kind (<see cref="ScopeTemplates.StarsId"/> or
+    /// <see cref="ScopeTemplates.EramId"/>), or null when nobody owns the track.
+    /// </summary>
+    public static string? OwnerTemplateIdOrNull(AircraftModel ac) =>
+        ((ac.OwnerSectorCode is { Length: > 0 } code) && char.IsAsciiDigit(code[0]))
+            ? ScopeTemplates.StarsId
+            : (string.IsNullOrEmpty(ac.Owner) ? null : ScopeTemplates.EramId);
 
     /// <summary>
     /// The template <paramref name="ac"/> draws when the scope picked <paramref name="templateId"/>: its owner's kind under

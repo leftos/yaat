@@ -8,6 +8,7 @@
 - The auto-accept settings say they govern the student's outgoing handoffs.
 - The Scenario Editor's strip checks warn when an aircraft's spawn bay is unavailable to the student position or unused because no strip prints at spawn.
 - The Radar View's Ctrl+hover label lists the sector slices over the point with their facility, highlighting the hovered aircraft's slice.
+- On STARS, End starts a MIN entry; on Mixed, the STARS function keys and End work unless an ERAM-owned track is selected.
 
 ### Fixed
 

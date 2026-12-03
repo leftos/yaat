@@ -13,6 +13,7 @@ using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
+using Yaat.Client.Views;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Dock;
 using Yaat.Client.Views.Scope.Entries;
@@ -28,7 +29,8 @@ namespace Yaat.Client.UI.Tests.Views;
 /// Typing on the Scope: with the canvas focused, the entry shows in the Scope's own area under its kind label, Enter runs it
 /// through the send path and shows the response there, Esc clears it before it disarms the Rings tool, and the main command
 /// line's text and status stay as they were. STARS draws one area under the SSA; ERAM and Mixed draw the MCA and the Response
-/// Area at the bottom left. F3, F4, F5, F7 and F11 on STARS each start their function's entry.
+/// Area at the bottom left. F3, F4, F5, F7, F11 and End start their STARS entries (on Mixed, per the selected track's
+/// dialect).
 /// </summary>
 public class ScopeEntryTests
 {
@@ -627,7 +629,7 @@ public class ScopeEntryTests
             Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
-            Assert.True(scope.StartStarsFunctionEntry(Key.F3));
+            Assert.True(scope.StartKeyEntry(Key.F3, KeyModifiers.None));
             Assert.Equal("INIT ", scope.EntryText);
 
             slow.SetResult();
@@ -1954,6 +1956,484 @@ public class ScopeEntryTests
         finally
         {
             window.Close();
+        }
+    }
+
+    // A selected track's owner picks the Mixed profile's dialect; with no track or an unowned one a key only one dialect
+    // binds acts in that dialect.
+
+    private static void SelectStarsOwnedTrack(MainViewModel main)
+    {
+        AircraftModel stars = AddAircraft(main, "AAL1", 5000);
+        stars.OwnerSectorCode = "1A";
+        main.SelectedAircraft = stars;
+    }
+
+    private static void SelectEramOwnedTrack(MainViewModel main)
+    {
+        AircraftModel eram = AddAircraft(main, "UAL2", 25000);
+        eram.Owner = "OAK_36_CTR";
+        eram.OwnerSectorCode = "C36";
+        main.SelectedAircraft = eram;
+    }
+
+    private static List<bool> WatchHandled(ScopeView view)
+    {
+        var handled = new List<bool>();
+        view.AddHandler(InputElement.KeyDownEvent, (_, e) => handled.Add(e.Handled), RoutingStrategies.Bubble, handledEventsToo: true);
+        return handled;
+    }
+
+    [AvaloniaFact]
+    public async Task End_OnStars_StartsTheMinEntry()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Stars);
+        try
+        {
+            FocusCanvas(window, view);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.End);
+
+            Assert.Equal("MIN ", scope.EntryText);
+            Assert.Equal([true], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task End_ReplacesTheEntryItFinds()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Stars);
+        try
+        {
+            FocusCanvas(window, view);
+            Type(window, "+1");
+
+            window.DispatchKey(Key.End);
+
+            Assert.Equal("MIN ", scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task End_OnEram_IsNotHandled()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        try
+        {
+            FocusCanvas(window, view);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.End);
+
+            Assert.Equal("FH", scope.EntryText);
+            Assert.Equal([false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task End_OnMixed_WithNoTrackSelected_StartsTheMinEntry()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+
+            window.DispatchKey(Key.End);
+
+            Assert.Equal("MIN ", scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task End_OnMixed_WithAnUnownedTrackSelected_StartsTheMinEntry()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            main.PickScopeProfileByHand(ScopeProfileKind.Mixed);
+            Assert.Equal(ScopeTemplates.MixedId, scope.TemplateId);
+            // Past 120 NM the Mixed profile draws an unowned track as ERAM; a key only one dialect binds still acts in STARS.
+            scope.RangeNm = 200;
+            Assert.Equal(ScopeTemplates.EramId, scope.EffectiveBand.Unowned);
+            AircraftModel unowned = AddAircraft(main, "SKW5410", 5000);
+            main.SelectedAircraft = unowned;
+
+            window.DispatchKey(Key.End);
+
+            Assert.Equal("MIN ", scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.F3, "INIT ")]
+    [InlineData(Key.F4, "TERM ")]
+    [InlineData(Key.F5, "HND ")]
+    [InlineData(Key.F7, "MF ")]
+    [InlineData(Key.F11, "CA ")]
+    public async Task AFunctionKey_OnMixed_WithAnUnownedTrackSelectedAt200Nm_StartsItsEntry(Key key, string word)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            main.PickScopeProfileByHand(ScopeProfileKind.Mixed);
+            Assert.Equal(ScopeTemplates.MixedId, scope.TemplateId);
+            // Past 120 NM the Mixed profile draws an unowned track as ERAM, so only the key's single binding dialect can act.
+            scope.RangeNm = 200;
+            Assert.Equal(ScopeTemplates.EramId, scope.EffectiveBand.Unowned);
+            AircraftModel unowned = AddAircraft(main, "SKW5410", 5000);
+            main.SelectedAircraft = unowned;
+
+            window.DispatchKey(key);
+
+            Assert.Equal(word, scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task End_OnMixed_WithAStarsOwnedTrackSelected_StartsTheMinEntry()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectStarsOwnedTrack(main);
+
+            window.DispatchKey(Key.End);
+
+            Assert.Equal("MIN ", scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task End_OnMixed_WithAnEramOwnedTrackSelected_PassesOn()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectEramOwnedTrack(main);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.End);
+
+            Assert.Equal("FH", scope.EntryText);
+            Assert.Equal([false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.F3)]
+    [InlineData(Key.F4)]
+    [InlineData(Key.F5)]
+    [InlineData(Key.F7)]
+    [InlineData(Key.F11)]
+    public async Task AFunctionKey_OnEram_IsNotHandled(Key key)
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        try
+        {
+            FocusCanvas(window, view);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(key);
+
+            Assert.Equal("FH", scope.EntryText);
+            Assert.Equal([false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.F3, "INIT ")]
+    [InlineData(Key.F4, "TERM ")]
+    [InlineData(Key.F5, "HND ")]
+    [InlineData(Key.F7, "MF ")]
+    [InlineData(Key.F11, "CA ")]
+    public async Task AFunctionKey_OnMixed_WithNoTrackSelected_StartsItsEntry(Key key, string word)
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+
+            window.DispatchKey(key);
+
+            Assert.Equal(word, scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.F3, "INIT ")]
+    [InlineData(Key.F4, "TERM ")]
+    [InlineData(Key.F5, "HND ")]
+    [InlineData(Key.F7, "MF ")]
+    [InlineData(Key.F11, "CA ")]
+    public async Task AFunctionKey_OnMixed_WithAStarsOwnedTrackSelected_StartsItsEntry(Key key, string word)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectStarsOwnedTrack(main);
+
+            window.DispatchKey(key);
+
+            Assert.Equal(word, scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.F3)]
+    [InlineData(Key.F4)]
+    [InlineData(Key.F5)]
+    [InlineData(Key.F7)]
+    [InlineData(Key.F11)]
+    public async Task AFunctionKey_OnMixed_WithAnEramOwnedTrackSelected_PassesOn(Key key)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectEramOwnedTrack(main);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(key);
+
+            Assert.Equal("FH", scope.EntryText);
+            Assert.Equal([false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.F3, RawInputModifiers.Shift)]
+    [InlineData(Key.F3, RawInputModifiers.Control)]
+    [InlineData(Key.F3, RawInputModifiers.Alt)]
+    [InlineData(Key.End, RawInputModifiers.Shift)]
+    [InlineData(Key.End, RawInputModifiers.Control)]
+    [InlineData(Key.End, RawInputModifiers.Alt)]
+    public async Task AModifiedKey_OnStars_LeavesTheEntryAlone(Key key, RawInputModifiers modifiers)
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Stars);
+        try
+        {
+            FocusCanvas(window, view);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(key, modifiers);
+
+            Assert.Equal("FH", scope.EntryText);
+            Assert.Equal([false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.F3, RawInputModifiers.Shift)]
+    [InlineData(Key.F3, RawInputModifiers.Control)]
+    [InlineData(Key.End, RawInputModifiers.Shift)]
+    [InlineData(Key.End, RawInputModifiers.Control)]
+    public async Task AModifiedKey_OnMixed_WithNoTrackSelected_PassesOn(Key key, RawInputModifiers modifiers)
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(key, modifiers);
+
+            Assert.Equal("FH", scope.EntryText);
+            Assert.Equal([false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AModifiedEnd_OnMixed_WithAStarsOwnedTrackSelected_PassesOn()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectStarsOwnedTrack(main);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.End, RawInputModifiers.Control);
+
+            Assert.Equal("FH", scope.EntryText);
+            Assert.Equal([false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task EndThenTwoTrackClicks_RunsMin()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Stars);
+        try
+        {
+            AircraftModel west = AddAircraft(main, "UAL1", 5000);
+            west.Position = new LatLon(37.7, -122.3);
+            west.TrueTrack = 90;
+            AircraftModel east = AddAircraft(main, "DAL2", 6000);
+            east.Position = new LatLon(37.7, -122.3 + (10.0 / (60.0 * Math.Cos(37.7 * Math.PI / 180.0))));
+            east.TrueTrack = 270;
+            FocusCanvas(window, view);
+
+            window.DispatchKey(Key.End);
+            scope.FillTrack("UAL1");
+            scope.FillTrackFromClick("DAL2");
+            await scope.LastEntryRun;
+
+            Assert.Equal(("UAL1", "DAL2"), (scope.MinSep?.CallsignA, scope.MinSep?.CallsignB));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task EndThenEnter_Alone_ClearsThePair()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Stars);
+        try
+        {
+            AircraftModel west = AddAircraft(main, "UAL1", 5000);
+            west.Position = new LatLon(37.7, -122.3);
+            west.TrueTrack = 90;
+            AircraftModel east = AddAircraft(main, "DAL2", 6000);
+            east.Position = new LatLon(37.7, -122.3 + (10.0 / (60.0 * Math.Cos(37.7 * Math.PI / 180.0))));
+            east.TrueTrack = 270;
+            FocusCanvas(window, view);
+            scope.StartKeyEntry(Key.End, KeyModifiers.None);
+            scope.FillTrack("UAL1");
+            scope.FillTrackFromClick("DAL2");
+            await scope.LastEntryRun;
+            Assert.NotNull(scope.MinSep);
+
+            window.DispatchKey(Key.End);
+            await EnterAsync(window, scope);
+
+            Assert.Null(scope.MinSep);
+            Assert.NotEqual(ScopeResponseKind.Error, scope.EntryResponse?.Kind);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task End_WhileAStarTAnchorIsPending_ResetsTheAnchor()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Stars);
+        try
+        {
+            FocusCanvas(window, view);
+            Type(window, "*TOAK");
+            await EnterAsync(window, scope);
+            Assert.NotNull(main.Measure.Anchor);
+
+            window.DispatchKey(Key.End);
+
+            Assert.Null(main.Measure.Anchor);
+            Assert.Equal("MIN ", scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // Docked in the main window with the command box focused, the Scope's keys are the command box's: no entry starts.
+    [AvaloniaFact]
+    public async Task Docked_CommandBoxFocus_FunctionKeysAndEndLeaveTheEntryAlone()
+    {
+        (MainWindow main, MainViewModel vm) = await MainWindowHost.BootDockedScopeAsync();
+        try
+        {
+            ScopeViewModel scope = vm.PrimaryScope;
+            scope.TypeEntryText("XYZ");
+            TextBox box = main.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "CommandInput");
+            Assert.True(box.Focus());
+            Dispatcher.UIThread.RunJobs();
+
+            main.DispatchKey(Key.F3);
+            main.DispatchKey(Key.End);
+
+            Assert.Equal("XYZ", scope.EntryText);
+        }
+        finally
+        {
+            MainWindowHost.CloseAll(main);
         }
     }
 
