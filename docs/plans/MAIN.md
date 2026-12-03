@@ -1148,7 +1148,7 @@
 - [ ] YAAT-3223 A CAPP from a vectored intercept skips InterceptCourse, FinalApproach and Landing with no warning (KMRY I10R)
 - [ ] YAAT-3379 DCT from the procedure turn to a stepdown fix inside the FAF keeps the approach
 
-### 2 Refinements and rulings (3/23 done)
+### 2 Refinements and rulings (3/24 done)
 - [ ] YAAT-193 Add the HOLDP EFC argument and release path
 - [ ] YAAT-913 Read charted enroute holds from CIFP
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
@@ -1166,6 +1166,7 @@
 - [ ] YAAT-3377 DCT to a fix inside several transitions prefers the one carrying the course reversal
 - [ ] YAAT-3378 A rebuilt approach chain takes JAPP's hold-in-lieu and tries the common legs
 - [ ] YAAT-3385 Rule on "flown" fixes after a forward DCT vs a rejoin, and carry only controller speeds and earlier-abandoned crossings on an approach rebuild
+- [ ] YAAT-3389 Procedure turns: JAPP uses the flown transition's hold, the turn minimum takes a window's floor, and a carried turn-fix crossing survives a rebuild
 
 ### 3 Hygiene and tests (1/8 done)
 - [ ] YAAT-147 Give ApproachGateDatabase a scoped override; fix the XRWY refusal wording
@@ -1582,7 +1583,6 @@
 - [ ] YAAT-99 Add the ATPA in-trail line to EuroScope tags; required view-model ctor params
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
 - [ ] YAAT-3228 Read TRACON and center sector polygons from ARTCC sidecars and show the slices over a point in the MVA hover popup · release vNext
-  - [/] YAAT-3230 Sector slices part 1: ZOA sector polygons as an ARTCC sidecar category with a slice lookup · release vNext
   - [ ] YAAT-3231 Sector slices part 2: list the slices in the Ctrl+hover label and highlight the hovered aircraft's slice · release vNext
 - [ ] YAAT-105 Show the sim's Zulu clock on the Radar and Ground views, CRC-style
 - [ ] YAAT-340 Quick commands as an Import / Export hub item type
@@ -1741,9 +1741,8 @@
 - [ ] YAAT-1967 Keep LM-Kit from raising the client and its UI test host to High priority
 - [ ] YAAT-2038 Tag the four all-layout sweeps Nightly (trim T1, owner's call)
 
-### 3 Hygiene and tests (11/77 done)
+### 3 Hygiene and tests (12/77 done)
 - [ ] YAAT-3288 Fix the test-suite profiling skill: alloc_ticks build, PollGCWorker attribution, stale numbers, lane count
-- [/] YAAT-3287 Build fewer projects in test-all (skip the WASM front-ends and unused tools) · release vNext
 - [ ] YAAT-3286 Cut per-tick allocations in Yaat.Sim found by the test-suite profile · release vNext
 - [ ] YAAT-3285 Replay a shared recording prefix once per class in the Sfo give-way and Oak hold-short tests · release vNext
 - [ ] YAAT-1305 Restage the jet-follower runway 33 bar test off OAK 33/C
