@@ -71,4 +71,11 @@ public sealed record SectorSlice(
     int MaxAlt,
     string? Flow,
     IReadOnlyList<LatLon> Ring
-);
+)
+{
+    /// <summary>
+    /// True when the altitude (feet MSL) lies in this slice's band, both ends inclusive; an unlimited ceiling holds every
+    /// altitude above the floor.
+    /// </summary>
+    public bool Holds(double altitudeFt) => (altitudeFt >= MinAlt * 100.0) && ((MaxAlt == SectorShelf.Unlimited) || (altitudeFt <= MaxAlt * 100.0));
+}

@@ -52,6 +52,12 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     /// <summary>The facility whose MVA chart wins where charts overlap (the Scope map source's <c>MvaFacilityId</c>); null for none.</summary>
     public static readonly StyledProperty<string?> MvaFacilityIdProperty = AvaloniaProperty.Register<ScopeCanvas, string?>(nameof(MvaFacilityId));
 
+    /// <summary>The room's active runways, whose flows pick each TRACON area's sector shapes for the Ctrl+hover label; null for none.</summary>
+    public static readonly StyledProperty<IReadOnlyDictionary<string, IReadOnlyList<string>>?> RoomActiveRunwaysProperty = AvaloniaProperty.Register<
+        ScopeCanvas,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>?
+    >(nameof(RoomActiveRunways));
+
     /// <summary>Id of the datablock template the scope draws (see <see cref="ScopeTemplates"/>).</summary>
     public static readonly StyledProperty<string> TemplateIdProperty = AvaloniaProperty.Register<ScopeCanvas, string>(
         nameof(TemplateId),
@@ -293,6 +299,12 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     {
         get => GetValue(MvaFacilityIdProperty);
         set => SetValue(MvaFacilityIdProperty, value);
+    }
+
+    public IReadOnlyDictionary<string, IReadOnlyList<string>>? RoomActiveRunways
+    {
+        get => GetValue(RoomActiveRunwaysProperty);
+        set => SetValue(RoomActiveRunwaysProperty, value);
     }
 
     public string TemplateId
@@ -797,6 +809,12 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         )
         {
             _lastFrame = null;
+            MarkDirty();
+        }
+        else if (change.Property == RoomActiveRunwaysProperty)
+        {
+            // Only the Ctrl-hover label reads the flows, so the kept frame's layout still holds.
+            ApplyRoomActiveRunways();
             MarkDirty();
         }
         else if (change.Property == DbSettingsProperty)

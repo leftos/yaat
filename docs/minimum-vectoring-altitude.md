@@ -2,7 +2,7 @@
 
 > Read this before touching `src/Yaat.Sim/Data/Mva/`, `tools/build-mva-data.py`, or the Radar MVA
 > display surfaces (`TrackPresenter`'s altitude tint, the `ScopeView.OnMapRightClicked` MVA item, the Ctrl+hover
-> tooltip in `ScopeCanvas`/`ScopeMapToolsRenderer`).
+> label in `ScopeCanvas`/`ScopeMapToolsRenderer`).
 
 YAAT knows the **Minimum Vectoring Altitude** — the lowest MSL altitude at which ATC may radar-vector
 an IFR aircraft (7110.65 §5-6-1.a.3) — for any airborne aircraft's position, and surfaces it on the
@@ -68,11 +68,15 @@ All client-side, reading `MvaDatabase.Default` + the aircraft snapshot — no se
   client).
 - **Right-click MVA-at-point** (`ScopeView.OnMapRightClicked`, `ScopeView.PointMenu.cs`): an informational line in
   the empty-map menu showing the floor + sector at the clicked geo point.
-- **Ctrl+hover tooltip** (`ScopeCanvas.MapTools.cs` → `ScopeMapToolsRenderer.DrawMvaHover`): holding Ctrl while moving
-  the cursor draws a label with the MVA floor + sector under the cursor. Threaded through the render
-  snapshot (`MvaHover`) like `HoveredFixName`. `OnKeyDown`/`OnKeyUp` also track Ctrl, so pressing or
+- **Ctrl+hover label** (`ScopeCanvas.MapTools.cs` → `ScopeMvaReadout.Build` → `ScopeMapToolsRenderer.DrawMvaHover`): holding Ctrl while moving
+  the cursor draws a label with the MVA line (`ScopeMvaReadout.TextAt`) under the cursor, a rule, then one row per vertical sector slice over it
+  (`NavigationDatabase.SectorSlices.SlicesAt`, highest first), `{sector} ({facility})` with floor and ceiling as `SFC`, three digits (hundreds of ft) or `UNL`. The label shows
+  when either the MVA sector or a slice exists. TRACON slices follow the room's active runways (`RoomActiveRunways` → `_activeRunways`; the default flow when none).
+  With the pointer on an airborne aircraft's target (`AircraftUnder`), the row whose ring and band (`SectorSlice.Holds`) hold the aircraft is drawn in inverse video; on a shared boundary the
+  higher slice wins, and an aircraft on the ground highlights nothing. The box flips left/above the pointer near the right/bottom edge (`MvaLabelOrigin`). Threaded through the render
+  snapshot (`MvaHover`, a list of `ScopeMvaLine` plus the highlight index) like `HoveredFixName`. `OnKeyDown`/`OnKeyUp` also track Ctrl, so pressing or
   releasing it shows or clears the label without moving the pointer. The Ground View's Ctrl node label
-  (`docs/ground-rendering.md`) works the same way.
+  (`docs/ground-rendering.md`) shows only the MVA line, as before.
 
 ## Not yet wired: automated evaluation
 

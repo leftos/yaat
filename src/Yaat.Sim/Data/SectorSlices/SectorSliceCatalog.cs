@@ -47,12 +47,18 @@ public sealed class SectorSliceCatalog(IReadOnlyList<SectorArea> areas, IReadOnl
     {
         foreach (SectorShelf shelf in sector.ShelvesFor(flow))
         {
-            if ((!shelf.Contains(query.Point)) || ((query.AltitudeFt is double altitude) && (!shelf.Holds(altitude))))
+            if (!shelf.Contains(query.Point))
             {
                 continue;
             }
 
-            slices.Add(new SectorSlice(area.Name, area.Kind, sector.Name, sector.Owner, shelf.MinAlt, shelf.MaxAlt, flow, shelf.Ring));
+            var slice = new SectorSlice(area.Name, area.Kind, sector.Name, sector.Owner, shelf.MinAlt, shelf.MaxAlt, flow, shelf.Ring);
+            if ((query.AltitudeFt is double altitude) && (!slice.Holds(altitude)))
+            {
+                continue;
+            }
+
+            slices.Add(slice);
         }
     }
 

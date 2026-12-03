@@ -25,10 +25,16 @@ public sealed partial record ScopeOverlays
     public ScopeWeatherText? Weather { get; init; }
 }
 
-/// <summary>The Ctrl-hover MVA label.</summary>
-/// <param name="Text">The readout (<see cref="ScopeMvaReadout.TextAt"/>).</param>
+/// <summary>The Ctrl-hover label: the MVA readout, a rule, then one row per sector slice over the pointer.</summary>
+/// <param name="Lines">Its lines, top to bottom.</param>
+/// <param name="HighlightIndex">The index in <paramref name="Lines"/> of the row drawn in inverse video, or null for none.</param>
 /// <param name="At">The pointer, in canvas pixels; the label sits below and right of it.</param>
-public readonly record struct ScopeMvaHover(string Text, SKPoint At);
+public readonly record struct ScopeMvaHover(IReadOnlyList<ScopeMvaLine> Lines, int? HighlightIndex, SKPoint At);
+
+/// <summary>One line of the Ctrl-hover label.</summary>
+/// <param name="Text">The line's text; empty for the rule.</param>
+/// <param name="IsRule">True when the line draws as the rule between the MVA readout and the slice rows.</param>
+public readonly record struct ScopeMvaLine(string Text, bool IsRule);
 
 /// <summary>The range ring: concentric circles <paramref name="SizeNm"/> apart around <paramref name="Center"/>.</summary>
 /// <param name="Center">The ring's centre.</param>

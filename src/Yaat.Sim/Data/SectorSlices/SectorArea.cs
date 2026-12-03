@@ -24,9 +24,6 @@ public sealed class SectorShelf(int minAlt, int maxAlt, IReadOnlyList<LatLon> ri
 
     /// <summary>True when the point lies inside the exterior ring.</summary>
     public bool Contains(LatLon point) => (!_bounds.ExcludesPoint(point)) && (GeoMath.PointInRing(point, Ring));
-
-    /// <summary>True when the altitude lies in the band, both ends inclusive; an unlimited ceiling holds every altitude above the floor.</summary>
-    public bool Holds(double altitudeFt) => (altitudeFt >= MinAlt * 100.0) && ((MaxAlt == Unlimited) || (altitudeFt <= MaxAlt * 100.0));
 }
 
 /// <summary>One sector of an area: its default owner and its shelves, one list for a center sector or one per flow for a TRACON one.</summary>

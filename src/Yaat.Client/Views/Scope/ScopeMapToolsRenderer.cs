@@ -8,7 +8,8 @@ namespace Yaat.Client.Views.Scope;
 /// Draws the map tools on the Scope: under the tracks the range ring, gray at the RINGS brightness group, the FIX overlay's
 /// crosses at the MAP B brightness (teal for the selected aircraft's programmed fixes, labelled with the hovered one), and the
 /// pinned markers as CRC draws its .FF markers (<see cref="DrawMarkers"/>); and over every other layer the weather lines, STARS
-/// green mono 14 at the bottom left growing upward, and the Ctrl-hover MVA label, white on a dark rounded box beside the pointer.
+/// green mono 14 at the bottom left growing upward, and the Ctrl-hover label on a dark rounded box beside the pointer: the MVA
+/// readout, a rule and one row per sector slice, the row holding the hovered aircraft's altitude filled white with black text.
 /// </summary>
 internal sealed class ScopeMapToolsRenderer : IDisposable
 {
@@ -28,6 +29,8 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
     private const float WeatherFontSize = 14f;
 
     private const float LabelFontSize = 13f;
+    private const float LabelLineHeight = 16f;
+    private const float LabelRuleGap = 6f;
     private const float PadX = 5f;
     private const float PadY = 3f;
     private const float Gap = 14f;
@@ -149,7 +152,15 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
     private readonly SKFont _markerFont = ScopeTextFonts.MakeFont(ScopeTextFonts.EramStrikePx[0]);
 
     private readonly SKPaint _textPaint = new() { Color = SKColors.White, IsAntialias = true };
+    private readonly SKPaint _highlightTextPaint = new() { Color = SKColors.Black, IsAntialias = true };
     private readonly SKPaint _backgroundPaint = new() { Color = new SKColor(0, 0, 0, 200), IsAntialias = true };
+    private readonly SKPaint _rulePaint = new()
+    {
+        Color = new SKColor(255, 255, 255, 140),
+        StrokeWidth = 1,
+        Style = SKPaintStyle.Stroke,
+        IsAntialias = true,
+    };
     private readonly SKFont _font = PlatformHelper.MonospaceFont(LabelFontSize);
 
     private readonly SKPaint _ringPaint = new()
@@ -251,14 +262,16 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
 
         if (overlays.MvaHover is { } hover)
         {
-            DrawMvaHover(canvas, hover);
+            DrawMvaHover(canvas, hover, vp.PixelWidth, vp.PixelHeight);
         }
     }
 
     public void Dispose()
     {
         _textPaint.Dispose();
+        _highlightTextPaint.Dispose();
         _backgroundPaint.Dispose();
+        _rulePaint.Dispose();
         _font.Dispose();
         _ringPaint.Dispose();
         _weatherPaint.Dispose();
@@ -427,13 +440,80 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
         }
     }
 
-    private void DrawMvaHover(SKCanvas canvas, ScopeMvaHover hover)
+    /// <summary>
+    /// The label box's top-left corner: below and right of <paramref name="at"/>, flipped to the left of it when the box
+    /// would run past the view's right edge (<paramref name="viewWidth"/>) and above it past the bottom, as the ground
+    /// view's node label flips. <paramref name="width"/> and <paramref name="height"/> are the box's size, padding included.
+    /// </summary>
+    internal static SKPoint MvaLabelOrigin(float width, float height, SKPoint at, float viewWidth, float viewHeight)
     {
-        float width = _font.MeasureText(hover.Text);
-        float x = hover.At.X + Gap;
-        float baseline = hover.At.Y + Gap + _font.Size;
-        var background = new SKRect(x - PadX, baseline - _font.Size - PadY, x + width + PadX, baseline + PadY);
-        canvas.DrawRoundRect(background, CornerRadius, CornerRadius, _backgroundPaint);
-        canvas.DrawText(hover.Text, x, baseline, SKTextAlign.Left, _font, _textPaint);
+        float left = at.X + Gap - PadX;
+        if (left + width > viewWidth)
+        {
+            left = at.X - Gap + PadX - width;
+        }
+
+        float top = at.Y + Gap - PadY;
+        if (top + height > viewHeight)
+        {
+            top = at.Y - Gap + PadY - height;
+        }
+
+        return new SKPoint(left, top);
+    }
+
+    // The Ctrl-hover label: the MVA readout, a rule, then one row per sector slice on a dark box, the row holding the
+    // hovered aircraft's altitude filled white with black text.
+    private void DrawMvaHover(SKCanvas canvas, ScopeMvaHover hover, float viewWidth, float viewHeight)
+    {
+        float textWidth = 0f;
+        float lastBaseline = 0f;
+        float offset = 0f;
+        Span<float> lineYs = stackalloc float[hover.Lines.Count];
+        for (int i = 0; i < hover.Lines.Count; i++)
+        {
+            ScopeMvaLine line = hover.Lines[i];
+            if (line.IsRule)
+            {
+                lineYs[i] = offset - _font.Size + (LabelRuleGap / 2f) - 1f;
+                offset += LabelRuleGap;
+                continue;
+            }
+
+            lineYs[i] = offset;
+            lastBaseline = offset;
+            textWidth = MathF.Max(textWidth, _font.MeasureText(line.Text));
+            offset += LabelLineHeight;
+        }
+
+        float width = textWidth + (2 * PadX);
+        float height = lastBaseline + _font.Size + (2 * PadY);
+        SKPoint box = MvaLabelOrigin(width, height, hover.At, viewWidth, viewHeight);
+        float textLeft = box.X + PadX;
+        float firstBaseline = box.Y + PadY + _font.Size;
+        canvas.DrawRoundRect(new SKRect(box.X, box.Y, box.X + width, box.Y + height), CornerRadius, CornerRadius, _backgroundPaint);
+        for (int i = 0; i < hover.Lines.Count; i++)
+        {
+            ScopeMvaLine line = hover.Lines[i];
+            float baseline = firstBaseline + lineYs[i];
+            if (line.IsRule)
+            {
+                canvas.DrawLine(textLeft - 1, baseline, textLeft + textWidth + 1, baseline, _rulePaint);
+                continue;
+            }
+
+            DrawMvaRow(canvas, line, (textLeft, baseline), textWidth, i == hover.HighlightIndex);
+        }
+    }
+
+    private void DrawMvaRow(SKCanvas canvas, ScopeMvaLine line, (float X, float Baseline) at, float width, bool highlighted)
+    {
+        if (highlighted)
+        {
+            var bar = new SKRect(at.X - 3, at.Baseline - _font.Size + 1, at.X + width + 3, at.Baseline - _font.Size + LabelLineHeight);
+            canvas.DrawRect(bar, _textPaint);
+        }
+
+        canvas.DrawText(line.Text, at.X, at.Baseline, SKTextAlign.Left, _font, highlighted ? _highlightTextPaint : _textPaint);
     }
 }

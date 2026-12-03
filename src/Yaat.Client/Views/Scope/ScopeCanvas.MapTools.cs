@@ -1,10 +1,15 @@
 using Avalonia;
 using Avalonia.Input;
+using Microsoft.Extensions.Logging;
 using SkiaSharp;
+using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
 using Yaat.Client.Views.Map;
 using Yaat.Sim;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Mva;
+using Yaat.Sim.Data.SectorSlices;
+using Yaat.Sim.Simulation;
 
 namespace Yaat.Client.Views.Scope;
 
@@ -20,6 +25,9 @@ public sealed partial class ScopeCanvas
 
     // Whether Control is held, as the last pointer move or Control key event on the canvas told it.
     private bool _mvaKeyHeld;
+
+    // The room's active runways, as the Ctrl-hover label's TRACON flows read them.
+    private ActiveRunways _activeRunways = ActiveRunways.Empty;
 
     private ScopeRangeRing? _rangeRing;
 
@@ -186,7 +194,7 @@ public sealed partial class ScopeCanvas
     partial void CollectMapTools(ScopeFrame frame, ref ScopeOverlays overlays) =>
         overlays = overlays with
         {
-            MvaHover = MvaHoverAtPointer(),
+            MvaHover = MvaHoverAtPointer(frame),
             RangeRing = _rangeRing,
             Weather = _weather,
             Fixes = FixLayer(),
@@ -249,18 +257,38 @@ public sealed partial class ScopeCanvas
         MarkDirty();
     }
 
-    /// <summary>The MVA label at the pointer while Control is held over the canvas and an MVA sector lies under it; else null.</summary>
-    private ScopeMvaHover? MvaHoverAtPointer()
+    /// <summary>
+    /// The Ctrl-hover label at the pointer while Control is held over the canvas: the MVA sector under it, then the sector
+    /// slices over it, the one holding the aircraft whose target is under the pointer drawn in inverse video.
+    /// </summary>
+    private ScopeMvaHover? MvaHoverAtPointer(ScopeFrame frame)
     {
         if (!_mvaKeyHeld || (_mapToolsPointer is not { } pointer) || !IsPointerOver || (Viewport.PixelWidth < 1))
         {
             return null;
         }
 
-        (double lat, double lon) = Viewport.ScreenToLatLon((float)pointer.X, (float)pointer.Y);
-        string? text = ScopeMvaReadout.TextAt(MvaDatabase.Default, new LatLon(lat, lon), MvaFacilityId);
-        return text is null ? null : new ScopeMvaHover(text, new SKPoint((float)pointer.X, (float)pointer.Y));
+        var at = new SKPoint((float)pointer.X, (float)pointer.Y);
+        (double lat, double lon) = Viewport.ScreenToLatLon(at.X, at.Y);
+        var point = new LatLon(lat, lon);
+        string? mvaText = ScopeMvaReadout.TextAt(MvaDatabase.Default, point, MvaFacilityId);
+        IReadOnlyList<SectorSlice> slices = NavigationDatabase.InstanceOrNull?.SectorSlices.SlicesAt(point, _activeRunways) ?? [];
+        return ScopeMvaReadout.Build(mvaText, slices, AircraftUnder(frame, at), at);
     }
+
+    /// <summary>The aircraft whose target is under (<paramref name="at"/>) and which is airborne, or null; the label highlights its slice.</summary>
+    internal static ScopeMvaAircraft? AircraftUnder(ScopeFrame frame, SKPoint at) =>
+        frame.TargetAt(at.X, at.Y) is { IsOnGround: false } aircraft ? new ScopeMvaAircraft(aircraft.Position, aircraft.Altitude) : null;
+
+    // The room's active runways, converted once per change since reading the tokens allocates and may warn.
+    private void ApplyRoomActiveRunways() =>
+        _activeRunways = RoomActiveRunways is { } tokens
+            ? PatternRunwayChoices.ReadRoomActiveRunways(
+                tokens,
+                "the Scope's Ctrl+hover sector slices",
+                warning => Log.LogWarning("{Warning}", warning)
+            )
+            : ActiveRunways.Empty;
 
     /// <summary>The selected aircraft's fields its programmed fixes are computed from; a change to any recomputes them.</summary>
     private readonly record struct ProgrammedFixesKey(

@@ -36,7 +36,7 @@ public class ScopeMvaHoverTests
 
             ScopeMvaHover? hover = view.Canvas.RenderSnapshotForTesting().Overlays?.MvaHover;
             Assert.NotNull(hover);
-            Assert.Equal($"MVA {sector.FloorFtMsl} ({sector.Sector})", hover.Value.Text);
+            Assert.Equal($"MVA {sector.FloorFtMsl} ({sector.Sector})", hover.Value.Lines[0].Text);
             Assert.Equal(((float)Pointer.X, (float)Pointer.Y), (hover.Value.At.X, hover.Value.At.Y));
         }
         finally

@@ -20,6 +20,7 @@
       RangeNm="{Binding RangeNm, Mode=TwoWay}"
       ShowMvaAltitudeTint="{Binding ShowMvaHints}"
       MvaFacilityId="{Binding Main.ScopeMaps.MvaFacilityId}"
+      RoomActiveRunways="{Binding Main.RoomActiveRunways}"
       TemplateId="{Binding TemplateId}"
       SymbolTemplateId="{Binding SymbolTemplateId}"
       Viewer="{Binding Viewer}"
