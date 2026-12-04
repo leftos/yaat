@@ -56,6 +56,12 @@
     <StyleInclude Source="avares://Yaat.Client.Strips/Theming/Menus.axaml" />
     <StyleInclude Source="avares://Yaat.Client/Views/Authoring/YaatOnlyBadgeStyles.axaml" />
 
+    <!-- Every window, pop-outs and dialogs included, gets the palette's window background instead of Fluent's
+         pure black/white. A window that sets its own Background keeps it. -->
+    <Style Selector=":is(Window)">
+      <Setter Property="Background" Value="{DynamicResource YaatWindowBackgroundBrush}" />
+    </Style>
+
     <!-- Smaller default font for data-dense ATC display. FontSize is driven by
              the UiFontSize dynamic resource so the Interface font-size preference
              rescales tabs, buttons, lists, and panels live. -->
