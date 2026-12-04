@@ -6,7 +6,7 @@
   x:Class="Yaat.Client.Views.CommandInputView"
   x:DataType="vm:MainViewModel"
 >
-  <Grid Margin="0,8,0,0" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
+  <Grid Margin="0,8,0,8" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
     <!-- Selected aircraft label + active-position (TCP) selector -->
     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8" Margin="0,0,8,0">
       <TextBlock
@@ -56,8 +56,8 @@
         <StackPanel>
           <!-- Signature help section -->
           <Border
-            Background="#1E1E1E"
-            BorderBrush="#3F3F46"
+            Background="{DynamicResource YaatSurfaceBrush}"
+            BorderBrush="{DynamicResource YaatBorderBrush}"
             BorderThickness="1"
             CornerRadius="4"
             Padding="8,6"
@@ -68,8 +68,15 @@
               <!-- Overload selector (visible when count > 1) -->
               <Grid IsVisible="{Binding CommandInput.SignatureHelp.OverloadCount, Converter={x:Static vm:GreaterThanOneConverter.Instance}}">
                 <StackPanel Orientation="Horizontal" Spacing="4">
-                  <Button Content="▲" Padding="2,0" FontSize="10" x:Name="SigHelpPrev" Focusable="False" Background="Transparent" />
-                  <TextBlock Foreground="#CCCCCC" FontSize="12">
+                  <Button
+                    Content="▲"
+                    Padding="2,0"
+                    FontSize="{DynamicResource UiFontSizeSmall}"
+                    x:Name="SigHelpPrev"
+                    Focusable="False"
+                    Background="Transparent"
+                  />
+                  <TextBlock Foreground="{DynamicResource YaatTextBrush}" FontSize="{DynamicResource UiFontSize}">
                     <TextBlock.Text>
                       <MultiBinding StringFormat="{}{0} of {1}">
                         <Binding Path="CommandInput.SignatureHelp.SelectedOverloadIndex" Converter="{x:Static vm:PlusOneConverter.Instance}" />
@@ -77,9 +84,22 @@
                       </MultiBinding>
                     </TextBlock.Text>
                   </TextBlock>
-                  <Button Content="▼" Padding="2,0" FontSize="10" x:Name="SigHelpNext" Focusable="False" Background="Transparent" />
+                  <Button
+                    Content="▼"
+                    Padding="2,0"
+                    FontSize="{DynamicResource UiFontSizeSmall}"
+                    x:Name="SigHelpNext"
+                    Focusable="False"
+                    Background="Transparent"
+                  />
                 </StackPanel>
-                <TextBlock Text="Alt+Up/Down" Foreground="#888888" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock
+                  Text="Alt+Up/Down"
+                  Foreground="{DynamicResource SubtleTextBrush}"
+                  FontSize="{DynamicResource UiFontSizeSmall}"
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Center"
+                />
               </Grid>
               <!-- Signature line -->
               <ItemsControl ItemsSource="{Binding CommandInput.SignatureHelp.SignatureParts}">
@@ -93,19 +113,19 @@
                     <TextBlock
                       Text="{Binding Text}"
                       FontFamily="{StaticResource MonoFont}"
-                      FontSize="13"
+                      FontSize="{DynamicResource UiFontSize}"
                       Classes.sigActive="{Binding IsActive}"
                       Classes.sigParam="{Binding IsParameter}"
                     >
                       <TextBlock.Styles>
                         <Style Selector="TextBlock">
-                          <Setter Property="Foreground" Value="#D4D4D4" />
+                          <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
                         </Style>
                         <Style Selector="TextBlock.sigParam">
-                          <Setter Property="Foreground" Value="#569CD6" />
+                          <Setter Property="Foreground" Value="{DynamicResource YaatAccentBrush}" />
                         </Style>
                         <Style Selector="TextBlock.sigActive">
-                          <Setter Property="Foreground" Value="#9CDCFE" />
+                          <Setter Property="Foreground" Value="{DynamicResource YaatAccentBrush}" />
                           <Setter Property="FontWeight" Value="Bold" />
                         </Style>
                       </TextBlock.Styles>
@@ -116,24 +136,24 @@
               <!-- Parameter description (hidden when same as usage hint) -->
               <TextBlock
                 Text="{Binding CommandInput.SignatureHelp.ActiveParameterDescription}"
-                Foreground="#B0B0B0"
+                Foreground="{DynamicResource SubtleTextBrush}"
                 FontStyle="Italic"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 IsVisible="{Binding CommandInput.SignatureHelp.ShowParameterDescription}"
               />
               <!-- Usage hint from signature -->
               <TextBlock
                 Text="{Binding CommandInput.SignatureHelp.CurrentSignature.UsageHint}"
-                Foreground="#8FBF7F"
-                FontSize="11"
+                Foreground="{DynamicResource YaatSuccessBrush}"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 IsVisible="{Binding CommandInput.SignatureHelp.CurrentSignature.UsageHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
               />
             </StackPanel>
           </Border>
           <!-- Autocomplete section -->
           <Border
-            Background="#2D2D30"
-            BorderBrush="#3F3F46"
+            Background="{DynamicResource YaatSurfaceRaisedBrush}"
+            BorderBrush="{DynamicResource YaatBorderBrush}"
             BorderThickness="1"
             CornerRadius="4"
             MaxHeight="240"
@@ -170,8 +190,8 @@
                     <TextBlock
                       Grid.Column="2"
                       Text="Tab to accept"
-                      Foreground="#888888"
-                      FontSize="10"
+                      Foreground="{DynamicResource SubtleTextBrush}"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
                       VerticalAlignment="Center"
                       Margin="4,0,4,0"
                       Classes="tabHint"
@@ -219,7 +239,7 @@
       Grid.Column="4"
       Margin="8,0,0,0"
       Content="&#x2699;"
-      FontSize="14"
+      FontSize="{DynamicResource UiFontSizeMenuHeader}"
       Padding="6,2"
       ToolTip.Tip="Session settings"
       IsVisible="{Binding ActiveScenarioName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -227,12 +247,12 @@
       <Button.Flyout>
         <Flyout Placement="TopEdgeAlignedRight" ShowMode="TransientWithDismissOnPointerMoveAway">
           <StackPanel Spacing="8" MinWidth="240">
-            <TextBlock Text="Session Settings" FontWeight="Bold" FontSize="13" Margin="0,0,0,4" />
+            <TextBlock Text="Session Settings" FontWeight="Bold" FontSize="{DynamicResource UiFontSizeHeader}" Margin="0,0,0,4" />
 
             <CheckBox Content="Solo Training Mode" IsChecked="{Binding SessionSoloTrainingMode}" />
 
             <StackPanel Spacing="2" IsVisible="{Binding ShowSessionWorkedPositions}">
-              <TextBlock Text="Positions you work" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+              <TextBlock Text="Positions you work" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
               <ComboBox
                 ItemsSource="{Binding SessionWorkedPositionsChoices}"
                 SelectedValueBinding="{Binding Code}"
@@ -248,7 +268,11 @@
             </StackPanel>
 
             <StackPanel Spacing="2" IsVisible="{Binding ShowSessionSoloAdvisorySettings}">
-              <TextBlock Text="Pre-fill traffic advisories" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+              <TextBlock
+                Text="Pre-fill traffic advisories"
+                Foreground="{DynamicResource SubtleTextBrush}"
+                FontSize="{DynamicResource UiFontSizeSmall}"
+              />
               <ComboBox
                 ItemsSource="{Binding SessionSoloAdvisoryPrefillOptions}"
                 SelectedIndex="{Binding SessionSoloAdvisoryPrefillIndex}"
@@ -258,7 +282,11 @@
             </StackPanel>
 
             <StackPanel Spacing="2" IsVisible="{Binding ShowSessionSoloParkingInitialCallupRate}">
-              <TextBlock Text="Parking call-up interval:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+              <TextBlock
+                Text="Parking call-up interval:"
+                Foreground="{DynamicResource SubtleTextBrush}"
+                FontSize="{DynamicResource UiFontSizeSmall}"
+              />
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Slider
                   Grid.Column="0"
@@ -272,7 +300,7 @@
                   Grid.Column="1"
                   Text="{Binding SessionSoloParkingInitialCallupIntervalLabel}"
                   Foreground="{DynamicResource SubtleTextBrush}"
-                  FontSize="11"
+                  FontSize="{DynamicResource UiFontSizeSmall}"
                   VerticalAlignment="Center"
                   MinWidth="80"
                 />
@@ -280,7 +308,7 @@
             </StackPanel>
 
             <StackPanel Spacing="2" IsVisible="{Binding ShowSessionSoloArrivalGeneratorRate}">
-              <TextBlock Text="Arrival generator rate:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+              <TextBlock Text="Arrival generator rate:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Slider
                   Grid.Column="0"
@@ -294,7 +322,7 @@
                   Grid.Column="1"
                   Text="{Binding SessionSoloArrivalGeneratorRatePercent, StringFormat='{}{0}%'}"
                   Foreground="{DynamicResource SubtleTextBrush}"
-                  FontSize="11"
+                  FontSize="{DynamicResource UiFontSizeSmall}"
                   VerticalAlignment="Center"
                   MinWidth="36"
                 />
@@ -302,7 +330,11 @@
             </StackPanel>
 
             <StackPanel Spacing="2" IsVisible="{Binding ShowSessionSoloGoAroundProbability}">
-              <TextBlock Text="Pilot go-around probability:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+              <TextBlock
+                Text="Pilot go-around probability:"
+                Foreground="{DynamicResource SubtleTextBrush}"
+                FontSize="{DynamicResource UiFontSizeSmall}"
+              />
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Slider
                   Grid.Column="0"
@@ -316,7 +348,7 @@
                   Grid.Column="1"
                   Text="{Binding SessionSoloGoAroundProbabilityPercent, StringFormat='{}{0}%'}"
                   Foreground="{DynamicResource SubtleTextBrush}"
-                  FontSize="11"
+                  FontSize="{DynamicResource UiFontSizeSmall}"
                   VerticalAlignment="Center"
                   MinWidth="36"
                 />
@@ -324,7 +356,7 @@
             </StackPanel>
 
             <StackPanel Spacing="2">
-              <TextBlock Text="Auto-Delete:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+              <TextBlock Text="Auto-Delete:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
               <ComboBox
                 ItemsSource="{Binding SessionAutoDeleteOptions}"
                 SelectedIndex="{Binding SessionAutoDeleteIndex}"
@@ -333,7 +365,11 @@
             </StackPanel>
 
             <StackPanel Spacing="2">
-              <TextBlock Text="Delete departures beyond (nm)" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+              <TextBlock
+                Text="Delete departures beyond (nm)"
+                Foreground="{DynamicResource SubtleTextBrush}"
+                FontSize="{DynamicResource UiFontSizeSmall}"
+              />
               <NumericUpDown
                 x:Name="SessionDepartureAutoDeleteDistanceBox"
                 Value="{Binding SessionDepartureAutoDeleteDistanceNm}"
@@ -360,11 +396,16 @@
                 FormatString="0"
                 Foreground="{DynamicResource TextControlForeground}"
               />
-              <TextBlock Text="s" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" VerticalAlignment="Center" />
+              <TextBlock
+                Text="s"
+                Foreground="{DynamicResource SubtleTextBrush}"
+                FontSize="{DynamicResource UiFontSizeSmall}"
+                VerticalAlignment="Center"
+              />
             </StackPanel>
 
             <StackPanel Spacing="2">
-              <TextBlock Text="Command Run Delay:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+              <TextBlock Text="Command Run Delay:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <NumericUpDown
                   x:Name="SessionCommandRunDelayMinBox"
@@ -376,7 +417,12 @@
                   FormatString="0"
                   Foreground="{DynamicResource TextControlForeground}"
                 />
-                <TextBlock Text="to" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" VerticalAlignment="Center" />
+                <TextBlock
+                  Text="to"
+                  Foreground="{DynamicResource SubtleTextBrush}"
+                  FontSize="{DynamicResource UiFontSizeSmall}"
+                  VerticalAlignment="Center"
+                />
                 <NumericUpDown
                   x:Name="SessionCommandRunDelayMaxBox"
                   Value="{Binding SessionCommandRunDelayMaxSeconds}"
@@ -387,14 +433,19 @@
                   FormatString="0"
                   Foreground="{DynamicResource TextControlForeground}"
                 />
-                <TextBlock Text="sec (max 0 = off)" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" VerticalAlignment="Center" />
+                <TextBlock
+                  Text="sec (max 0 = off)"
+                  Foreground="{DynamicResource SubtleTextBrush}"
+                  FontSize="{DynamicResource UiFontSizeSmall}"
+                  VerticalAlignment="Center"
+                />
               </StackPanel>
             </StackPanel>
 
             <CheckBox Content="{Binding SessionAutoClearedToLandLabel}" IsChecked="{Binding SessionAutoClearedToLand}" />
 
             <StackPanel Spacing="2">
-              <TextBlock Text="Auto Cross-Runway:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+              <TextBlock Text="Auto Cross-Runway:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
               <ComboBox
                 ItemsSource="{x:Static vm:SettingsViewModel.AutoCrossRunwayModeOptions}"
                 SelectedIndex="{Binding SessionAutoCrossRunwayModeIndex}"
@@ -423,7 +474,7 @@
             />
 
             <StackPanel Spacing="2" IsVisible="{Binding LiveTrafficAvailable}">
-              <TextBlock Text="Live Traffic Ceiling:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+              <TextBlock Text="Live Traffic Ceiling:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <NumericUpDown
                   x:Name="SessionLiveTrafficCeilingBox"
@@ -435,7 +486,12 @@
                   FormatString="0"
                   Foreground="{DynamicResource TextControlForeground}"
                 />
-                <TextBlock Text="ft (0 = automatic)" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" VerticalAlignment="Center" />
+                <TextBlock
+                  Text="ft (0 = automatic)"
+                  Foreground="{DynamicResource SubtleTextBrush}"
+                  FontSize="{DynamicResource UiFontSizeSmall}"
+                  VerticalAlignment="Center"
+                />
               </StackPanel>
             </StackPanel>
 
@@ -448,7 +504,7 @@
               <TextBlock
                 Text="{Binding SessionLiveTrafficFilterSummary, StringFormat='Filter: {0}'}"
                 Foreground="{DynamicResource SubtleTextBrush}"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 TextWrapping="Wrap"
               />
             </StackPanel>
@@ -473,7 +529,7 @@
             <TextBlock
               Text="Changes apply to all RPOs in this session."
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="10"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               TextWrapping="Wrap"
               Margin="0,4,0,0"
             />
@@ -487,7 +543,7 @@
       Grid.Column="5"
       Margin="8,0,0,0"
       Content="{Binding TimersSummary}"
-      FontSize="12"
+      FontSize="{DynamicResource UiFontSize}"
       Padding="6,2"
       ToolTip.Tip="Active timers"
       IsVisible="{Binding TimersActive}"
@@ -495,7 +551,7 @@
       <Button.Flyout>
         <Flyout Placement="TopEdgeAlignedRight" ShowMode="TransientWithDismissOnPointerMoveAway">
           <StackPanel Name="timersRoot" Spacing="8" MinWidth="280" MaxHeight="420">
-            <TextBlock Text="Timers" FontWeight="Bold" FontSize="13" Margin="0,0,0,4" />
+            <TextBlock Text="Timers" FontWeight="Bold" FontSize="{DynamicResource UiFontSizeHeader}" Margin="0,0,0,4" />
             <ScrollViewer MaxHeight="340" HorizontalScrollBarVisibility="Disabled">
               <ItemsControl ItemsSource="{Binding ActiveTimers}">
                 <ItemsControl.ItemTemplate>
@@ -512,7 +568,7 @@
                       <Button
                         Grid.Column="2"
                         Content="✕"
-                        FontSize="11"
+                        FontSize="{DynamicResource UiFontSizeSmall}"
                         Padding="6,1"
                         VerticalAlignment="Center"
                         ToolTip.Tip="Cancel timer"
@@ -527,7 +583,7 @@
             <TextBlock
               Text="Set with TIMER &lt;mm:ss&gt; [text]; prefix a callsign to attribute it."
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="10"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               TextWrapping="Wrap"
               Margin="0,4,0,0"
             />

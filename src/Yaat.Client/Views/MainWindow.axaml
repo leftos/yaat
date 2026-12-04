@@ -581,115 +581,128 @@
       <!-- Update notification bar -->
       <views:UpdateNotificationView DockPanel.Dock="Bottom" />
 
-      <!-- Status bar -->
-      <Border DockPanel.Dock="Bottom" BorderBrush="#3F3F46" BorderThickness="0,1,0,0" Padding="8,2">
-        <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-          <TextBlock Grid.Column="0" Text="{Binding StatusText}" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
-          <!-- Mic status indicator. When speech recognition is disabled the label shows
-                     "mic: off" so users can still right-click to re-enable without having to
-                     open Settings. A colored dot could be added later if users want more
-                     visual distinction between Idle / Warming / Recording / Transcribing / Mapping / Error. -->
-          <TextBlock
-            Grid.Column="1"
-            x:Name="MicStatusText"
-            Text="{Binding SpeechStatus, StringFormat='mic: {0}'}"
-            FontSize="11"
-            Margin="8,0,0,0"
-            Foreground="{DynamicResource SubtleTextBrush}"
-            IsVisible="{Binding IsSpeechEnabled}"
-          >
-            <TextBlock.ContextFlyout>
-              <MenuFlyout>
-                <MenuItem x:Name="MicMenuEnableItem" Header="Enable speech recognition" ToggleType="CheckBox" IsChecked="{Binding IsSpeechEnabled}" />
-                <Separator />
-                <MenuItem x:Name="MicMenuDebugItem" Header="Show speech recognition debugging..." />
-                <MenuItem x:Name="MicMenuSpeechSettingsItem" Header="Speech settings…" />
-              </MenuFlyout>
-            </TextBlock.ContextFlyout>
-          </TextBlock>
+      <!-- Bottom area: command input, favorites bar and status bar, inset 8 px from the window edge -->
+      <StackPanel x:Name="BottomArea" DockPanel.Dock="Bottom" Margin="8,0,8,8">
+        <!-- Command input (visible when docked) -->
+        <views:CommandInputView x:Name="CommandInputView" IsVisible="{Binding !IsTerminalPoppedOut}" />
 
-          <!-- When speech is disabled, show a stub "mic: off" affordance whose only purpose
-                     is to carry the same context menu so the user can re-enable. Mutually
-                     exclusive with the active mic indicator above. -->
-          <TextBlock
-            Grid.Column="1"
-            x:Name="MicOffText"
-            Text="mic: off"
-            FontSize="11"
-            Margin="8,0,0,0"
-            Foreground="{DynamicResource SubtleTextBrush}"
-            IsVisible="{Binding !IsSpeechEnabled}"
-          >
-            <TextBlock.ContextFlyout>
-              <MenuFlyout>
-                <MenuItem Header="Enable speech recognition" ToggleType="CheckBox" IsChecked="{Binding IsSpeechEnabled}" />
-                <Separator />
-                <MenuItem x:Name="MicOffMenuDebugItem" Header="Show speech recognition debugging..." />
-                <MenuItem x:Name="MicOffMenuSpeechSettingsItem" Header="Speech settings…" />
-              </MenuFlyout>
-            </TextBlock.ContextFlyout>
-          </TextBlock>
+        <!-- Bottom: Favorites bar (visible when docked) -->
+        <views:FavoritesBarView x:Name="FavoritesBar" IsVisible="{Binding IsFavoritesBarDocked}" />
 
-          <!-- Shown while a push-to-talk was refused because the saved speech model is not downloaded; it opens
-                     Settings at Speech, whose model card downloads the model. -->
-          <Button
-            Grid.Column="2"
-            x:Name="SpeechModelMissingLink"
-            Classes="section-link"
-            Content="Download the speech model in Settings > Speech"
-            FontSize="11"
-            Margin="8,0,0,0"
-            VerticalAlignment="Center"
-            IsVisible="{Binding IsSpeechModelMissing}"
-          />
+        <!-- Status bar -->
+        <Border x:Name="StatusBar" BorderBrush="{DynamicResource YaatDividerBrush}" BorderThickness="0,1,0,0" Padding="4,6,4,0">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+            <TextBlock
+              Grid.Column="0"
+              Text="{Binding StatusText}"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+            />
+            <!-- Mic status indicator. When speech recognition is disabled the label shows
+                       "mic: off" so users can still right-click to re-enable without having to
+                       open Settings. A colored dot could be added later if users want more
+                       visual distinction between Idle / Warming / Recording / Transcribing / Mapping / Error. -->
+            <TextBlock
+              Grid.Column="1"
+              x:Name="MicStatusText"
+              Text="{Binding SpeechStatus, StringFormat='mic: {0}'}"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Margin="8,0,0,0"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              IsVisible="{Binding IsSpeechEnabled}"
+            >
+              <TextBlock.ContextFlyout>
+                <MenuFlyout>
+                  <MenuItem
+                    x:Name="MicMenuEnableItem"
+                    Header="Enable speech recognition"
+                    ToggleType="CheckBox"
+                    IsChecked="{Binding IsSpeechEnabled}"
+                  />
+                  <Separator />
+                  <MenuItem x:Name="MicMenuDebugItem" Header="Show speech recognition debugging..." />
+                  <MenuItem x:Name="MicMenuSpeechSettingsItem" Header="Speech settings…" />
+                </MenuFlyout>
+              </TextBlock.ContextFlyout>
+            </TextBlock>
 
-          <!-- Live-traffic feed health for the room, shown only while the session toggle is on. Right-click
-                     carries the toggle, the aircraft-list filter (all / hide live / only live) and a link to the
-                     session flyout's live-traffic settings. -->
-          <TextBlock
-            Grid.Column="3"
-            x:Name="LiveTrafficStatusText"
-            Text="{Binding LiveTrafficStatusText}"
-            FontSize="11"
-            Margin="8,0,0,0"
-            Foreground="{DynamicResource SubtleTextBrush}"
-            IsVisible="{Binding IsLiveTrafficStatusVisible}"
-          >
-            <TextBlock.ContextFlyout>
-              <MenuFlyout>
-                <MenuItem Header="Live Traffic (SWIM)" ToggleType="CheckBox" IsChecked="{Binding SessionLiveTrafficEnabled}" />
-                <Separator />
-                <MenuItem
-                  Header="Aircraft list: show all"
-                  ToggleType="Radio"
-                  GroupName="LiveTrafficListFilter"
-                  IsChecked="{Binding LiveTrafficListShowAll}"
-                />
-                <MenuItem
-                  Header="Aircraft list: hide live traffic"
-                  ToggleType="Radio"
-                  GroupName="LiveTrafficListFilter"
-                  IsChecked="{Binding LiveTrafficListHideLive}"
-                />
-                <MenuItem
-                  Header="Aircraft list: only live traffic"
-                  ToggleType="Radio"
-                  GroupName="LiveTrafficListFilter"
-                  IsChecked="{Binding LiveTrafficListOnlyLive}"
-                />
-                <Separator IsVisible="{Binding LiveTrafficAvailable}" />
-                <MenuItem x:Name="LiveTrafficSessionMenuItem" Header="Live traffic…" IsVisible="{Binding LiveTrafficAvailable}" />
-              </MenuFlyout>
-            </TextBlock.ContextFlyout>
-          </TextBlock>
-        </Grid>
-      </Border>
+            <!-- When speech is disabled, show a stub "mic: off" affordance whose only purpose
+                       is to carry the same context menu so the user can re-enable. Mutually
+                       exclusive with the active mic indicator above. -->
+            <TextBlock
+              Grid.Column="1"
+              x:Name="MicOffText"
+              Text="mic: off"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Margin="8,0,0,0"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              IsVisible="{Binding !IsSpeechEnabled}"
+            >
+              <TextBlock.ContextFlyout>
+                <MenuFlyout>
+                  <MenuItem Header="Enable speech recognition" ToggleType="CheckBox" IsChecked="{Binding IsSpeechEnabled}" />
+                  <Separator />
+                  <MenuItem x:Name="MicOffMenuDebugItem" Header="Show speech recognition debugging..." />
+                  <MenuItem x:Name="MicOffMenuSpeechSettingsItem" Header="Speech settings…" />
+                </MenuFlyout>
+              </TextBlock.ContextFlyout>
+            </TextBlock>
 
-      <!-- Bottom: Favorites bar (visible when docked) -->
-      <views:FavoritesBarView x:Name="FavoritesBar" DockPanel.Dock="Bottom" IsVisible="{Binding IsFavoritesBarDocked}" />
+            <!-- Shown while a push-to-talk was refused because the saved speech model is not downloaded; it opens
+                       Settings at Speech, whose model card downloads the model. -->
+            <Button
+              Grid.Column="2"
+              x:Name="SpeechModelMissingLink"
+              Classes="section-link"
+              Content="Download the speech model in Settings > Speech"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Margin="8,0,0,0"
+              VerticalAlignment="Center"
+              IsVisible="{Binding IsSpeechModelMissing}"
+            />
 
-      <!-- Bottom: Command input (visible when docked) -->
-      <views:CommandInputView x:Name="CommandInputView" DockPanel.Dock="Bottom" IsVisible="{Binding !IsTerminalPoppedOut}" />
+            <!-- Live-traffic feed health for the room, shown only while the session toggle is on. Right-click
+                       carries the toggle, the aircraft-list filter (all / hide live / only live) and a link to the
+                       session flyout's live-traffic settings. -->
+            <TextBlock
+              Grid.Column="3"
+              x:Name="LiveTrafficStatusText"
+              Text="{Binding LiveTrafficStatusText}"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Margin="8,0,0,0"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              IsVisible="{Binding IsLiveTrafficStatusVisible}"
+            >
+              <TextBlock.ContextFlyout>
+                <MenuFlyout>
+                  <MenuItem Header="Live Traffic (SWIM)" ToggleType="CheckBox" IsChecked="{Binding SessionLiveTrafficEnabled}" />
+                  <Separator />
+                  <MenuItem
+                    Header="Aircraft list: show all"
+                    ToggleType="Radio"
+                    GroupName="LiveTrafficListFilter"
+                    IsChecked="{Binding LiveTrafficListShowAll}"
+                  />
+                  <MenuItem
+                    Header="Aircraft list: hide live traffic"
+                    ToggleType="Radio"
+                    GroupName="LiveTrafficListFilter"
+                    IsChecked="{Binding LiveTrafficListHideLive}"
+                  />
+                  <MenuItem
+                    Header="Aircraft list: only live traffic"
+                    ToggleType="Radio"
+                    GroupName="LiveTrafficListFilter"
+                    IsChecked="{Binding LiveTrafficListOnlyLive}"
+                  />
+                  <Separator IsVisible="{Binding LiveTrafficAvailable}" />
+                  <MenuItem x:Name="LiveTrafficSessionMenuItem" Header="Live traffic…" IsVisible="{Binding LiveTrafficAvailable}" />
+                </MenuFlyout>
+              </TextBlock.ContextFlyout>
+            </TextBlock>
+          </Grid>
+        </Border>
+      </StackPanel>
 
       <!-- Center: TabControl + Terminal with splitter -->
       <Grid x:Name="ContentGrid" Margin="8,4,8,0" RowDefinitions="3*,Auto,*" IsVisible="{Binding IsContentGridVisible}">
@@ -721,7 +734,7 @@
           Grid.Row="1"
           x:Name="TerminalSplitter"
           Height="6"
-          Background="#3F3F46"
+          Background="{DynamicResource YaatDividerBrush}"
           IsVisible="{Binding IsTabSplitterVisible}"
           DragCompleted="OnTerminalSplitterDragCompleted"
         />
