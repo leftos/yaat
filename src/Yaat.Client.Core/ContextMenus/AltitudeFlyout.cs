@@ -376,7 +376,7 @@ internal static class AltitudePanelParts
         };
         Grid.SetColumn(name, 1);
         grid.Children.Add(name);
-        command.FontSize = 12;
+        command.UseBody();
         command.Margin = new Thickness(16, 0, 0, 0);
         command.HorizontalAlignment = HorizontalAlignment.Right;
         command.VerticalAlignment = VerticalAlignment.Center;
@@ -428,14 +428,9 @@ public sealed class MaintainAltitudePanel : StackPanel, IFlyoutPanel
     private AltitudeReading _reading;
     private readonly List<RowParts> _parts = [];
     private readonly StackPanel _list = new();
-    private readonly TextBlock _title = new()
-    {
-        Text = "Maintain altitude",
-        FontSize = 11,
-        Foreground = FlyoutPanelParts.TitleBrush,
-    };
-    private readonly TextBlock _titleNow = new() { FontSize = 11, Foreground = FlyoutPanelParts.TitleBrush };
-    private readonly TextBlock _mvaText = new() { FontSize = 11, Foreground = MvaBrush };
+    private readonly TextBlock _title = new TextBlock() { Text = "Maintain altitude", Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _titleNow = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _mvaText = new TextBlock() { Foreground = MvaBrush }.UseSmall();
     private int _mvaAt = -1;
 
     internal MaintainAltitudePanel(List<int> altitudes, Func<AltitudeReading> read, Func<string, Task> choose)
@@ -651,21 +646,21 @@ public sealed class MaintainAltitudePanel : StackPanel, IFlyoutPanel
     {
         var parts = new RowParts();
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("20,*,Auto,Auto") };
-        parts.Glyph.FontSize = 12;
+        parts.Glyph.UseBody();
         parts.Glyph.HorizontalAlignment = HorizontalAlignment.Center;
         parts.Glyph.VerticalAlignment = VerticalAlignment.Center;
         grid.Children.Add(parts.Glyph);
-        parts.Value.FontSize = 13;
+        parts.Value.UseBody();
         parts.Value.VerticalAlignment = VerticalAlignment.Center;
         FlyoutPanelParts.Mono(parts.Value);
         Grid.SetColumn(parts.Value, 1);
         grid.Children.Add(parts.Value);
-        parts.Note.FontSize = 11.5;
+        parts.Note.UseSmall();
         parts.Note.Margin = new Thickness(12, 0, 0, 0);
         parts.Note.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(parts.Note, 2);
         grid.Children.Add(parts.Note);
-        parts.Command.FontSize = 12;
+        parts.Command.UseBody();
         parts.Command.Opacity = 0.7;
         parts.Command.Margin = new Thickness(14, 0, 0, 0);
         parts.Command.VerticalAlignment = VerticalAlignment.Center;
@@ -855,7 +850,7 @@ public sealed class AltitudeBoxPanel : StackPanel, IFlyoutPanel
     private readonly IMenuAircraft? _aircraft;
     private readonly Func<string, Task> _choose;
     private readonly Action _close;
-    private readonly TextBlock _titleNow = new() { FontSize = 11, Foreground = FlyoutPanelParts.TitleBrush };
+    private readonly TextBlock _titleNow = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
 
     internal AltitudeBoxPanel(AltitudeBoxKind kind, IMenuAircraft? aircraft, Func<string, Task> choose, Action close)
     {
@@ -864,12 +859,7 @@ public sealed class AltitudeBoxPanel : StackPanel, IFlyoutPanel
         _choose = choose;
         _close = close;
         MaxWidth = MenuCommandRow.RowMaxWidth;
-        var title = new TextBlock
-        {
-            Text = AltitudeFlyout.Title(kind),
-            FontSize = 11,
-            Foreground = FlyoutPanelParts.TitleBrush,
-        };
+        TextBlock title = new TextBlock { Text = AltitudeFlyout.Title(kind), Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
         Children.Add(FlyoutPanelParts.TitleLine(title, _titleNow));
         Box = AltitudePanelParts.Box((kind == AltitudeBoxKind.Cruise) ? "e.g. 240" : "e.g. 120", 130);
         Box.PropertyChanged += (_, e) =>

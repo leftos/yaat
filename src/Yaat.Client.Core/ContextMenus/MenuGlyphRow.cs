@@ -79,25 +79,23 @@ public sealed class MenuGlyphRowTemplate : FuncDataTemplate<MenuGlyphRow>
                 new TextBlock
                 {
                     Text = $" · {note}",
-                    FontSize = 12,
                     Opacity = 0.8,
                     VerticalAlignment = VerticalAlignment.Center,
-                }
+                }.UseBody()
             );
         }
 
         Grid.SetColumn(label, 1);
         grid.Children.Add(label);
 
-        var command = new TextBlock
+        TextBlock command = new TextBlock
         {
             Text = row.Command,
-            FontSize = 12,
             Opacity = 0.7,
             Margin = new Thickness(16, 0, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseBody();
         command.Bind(TextBlock.FontFamilyProperty, command.GetResourceObservable(QuickCommandStrip.MonoFontKey));
         Grid.SetColumn(command, 2);
         grid.Children.Add(command);

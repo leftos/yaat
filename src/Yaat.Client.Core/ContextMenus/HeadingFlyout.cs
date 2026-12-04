@@ -238,14 +238,9 @@ public sealed class HeadingFlyoutPanel : StackPanel, IFlyoutPanel
     private readonly HeadingFlyoutPreset _preset;
     private readonly IMenuAircraft? _aircraft;
     private readonly Func<string, Task> _choose;
-    private readonly TextBlock _title = new() { FontSize = 11, Foreground = FlyoutPanelParts.TitleBrush };
-    private readonly TextBlock _titleNow = new() { FontSize = 11, Foreground = FlyoutPanelParts.TitleBrush };
-    private readonly TextBlock _presentNote = new()
-    {
-        FontSize = 12,
-        Opacity = 0.8,
-        VerticalAlignment = VerticalAlignment.Center,
-    };
+    private readonly TextBlock _title = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _titleNow = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _presentNote = new TextBlock() { Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center }.UseBody();
     private readonly List<ToggleButton> _toggles = [];
     private readonly List<Button> _leftChips;
     private readonly List<Button> _rightChips;
@@ -317,15 +312,14 @@ public sealed class HeadingFlyoutPanel : StackPanel, IFlyoutPanel
 
     /// <summary>The readout under the rose.</summary>
     public TextBlock Readout { get; } =
-        new()
+        new TextBlock()
         {
-            FontSize = 12,
             Foreground = ReadoutBrush,
             TextAlignment = TextAlignment.Center,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(11, 4, 11, 7),
             MinHeight = 18,
-        };
+        }.UseBody();
 
     /// <summary>The command the box sends now; null while it cannot send.</summary>
     public string? BoxCommand => HeadingFlyout.BoxCommand(Box.Text ?? "", Verb);
@@ -553,11 +547,10 @@ public sealed class HeadingFlyoutPanel : StackPanel, IFlyoutPanel
             new TextBlock
             {
                 Text = label,
-                FontSize = 11,
                 Foreground = FlyoutPanelParts.TitleBrush,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 0, 0, 1),
-            }
+            }.UseSmall()
         );
         column.Children.AddRange(chips);
         return column;

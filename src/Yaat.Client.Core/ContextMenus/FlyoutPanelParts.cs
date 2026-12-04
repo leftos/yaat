@@ -115,14 +115,13 @@ internal static class FlyoutPanelParts
     /// </summary>
     public static ToggleButton VerbToggle(string label, string code, bool first, Action onClick)
     {
-        var codeText = new TextBlock
+        TextBlock codeText = new TextBlock
         {
             Text = code,
-            FontSize = 11,
             Foreground = CodeBrush,
             Margin = new Thickness(5, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseSmall();
         Mono(codeText);
         var content = new StackPanel { Orientation = Orientation.Horizontal };
         content.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
@@ -131,17 +130,16 @@ internal static class FlyoutPanelParts
             content.Children.Add(codeText);
         }
 
-        var toggle = new ToggleButton
+        ToggleButton toggle = new ToggleButton
         {
             Content = content,
-            FontSize = 12,
             Padding = new Thickness(10, 4),
             CornerRadius = new CornerRadius(0),
             BorderThickness = new Thickness(first ? 0 : 1, 0, 0, 0),
             BorderBrush = ToggleLine,
             Background = ToggleFill,
             Focusable = false,
-        };
+        }.UseBody();
         toggle.Resources["ToggleButtonBackgroundChecked"] = ToggleOnFill;
         toggle.Resources["ToggleButtonBackgroundCheckedPointerOver"] = ToggleOnFill;
         toggle.Resources["ToggleButtonBackgroundCheckedPressed"] = ToggleOnFill;
@@ -165,17 +163,16 @@ internal static class FlyoutPanelParts
     {
         IBrush fill = on ? ToggleOnFill : ToggleFill;
         IBrush text = on ? Brushes.White : ChoiceText;
-        var button = new Button
+        Button button = new Button
         {
             Content = label,
-            FontSize = 12,
             Padding = new Thickness(9, 4),
             CornerRadius = new CornerRadius(0),
             BorderThickness = new Thickness(first ? 0 : 1, 0, 0, 0),
             BorderBrush = ToggleLine,
             Background = fill,
             Foreground = text,
-        };
+        }.UseBody();
         button.Resources["ButtonBackgroundPointerOver"] = on ? ToggleOnFill : ChipLine;
         button.Resources["ButtonBorderBrushPointerOver"] = ToggleLine;
         button.Resources["ButtonForegroundPointerOver"] = Brushes.White;
@@ -250,7 +247,7 @@ internal static class FlyoutPanelParts
         };
         Grid.SetColumn(name, 1);
         grid.Children.Add(name);
-        commandText.FontSize = 12;
+        commandText.UseBody();
         commandText.Margin = new Thickness(16, 0, 0, 0);
         commandText.HorizontalAlignment = HorizontalAlignment.Right;
         commandText.VerticalAlignment = VerticalAlignment.Center;
@@ -274,10 +271,9 @@ internal static class FlyoutPanelParts
     /// </summary>
     public static Button Chip(string content, string command, string automationName, Func<string, Task> choose)
     {
-        var chip = new Button
+        Button chip = new Button
         {
             Content = content,
-            FontSize = 12,
             Height = 24,
             Padding = new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -287,7 +283,7 @@ internal static class FlyoutPanelParts
             BorderBrush = ChipLine,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(3),
-        };
+        }.UseBody();
         chip.Bind(TemplatedControl.FontFamilyProperty, chip.GetResourceObservable(QuickCommandStrip.MonoFontKey));
         MenuCommandText.SetCommand(chip, command);
         AutomationProperties.SetName(chip, automationName);
@@ -302,29 +298,27 @@ internal static class FlyoutPanelParts
     /// <summary>A row's command column: <paramref name="text"/>, faded, right-aligned in the monospace font.</summary>
     public static TextBlock CommandText(string text)
     {
-        var command = new TextBlock
+        TextBlock command = new TextBlock
         {
             Text = text,
-            FontSize = 12,
             Opacity = 0.7,
             Margin = new Thickness(16, 0, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseBody();
         Mono(command);
         return command;
     }
 
     /// <summary>A red refusal line under a box reading <paramref name="text"/>, hidden.</summary>
     public static TextBlock Refusal(string text) =>
-        new()
+        new TextBlock()
         {
             Text = text,
-            FontSize = 11,
             Foreground = RefusalBrush,
             Margin = new Thickness(33, 0, 11, 2),
             IsVisible = false,
-        };
+        }.UseSmall();
 }
 
 /// <summary>

@@ -33,13 +33,12 @@ public class AdvisoryRingPicker : Canvas
         StrokeThickness = 1,
         StrokeDashArray = [3, 3],
     };
-    private readonly TextBlock _caption = new()
+    private readonly TextBlock _caption = new TextBlock()
     {
-        FontSize = 9.5,
         Foreground = NoseBrush,
         Width = Side,
         TextAlignment = TextAlignment.Center,
-    };
+    }.UseSmall();
 
     /// <summary>
     /// Builds the ring of <paramref name="labels"/>, round buttons <paramref name="diameter"/> px across set
@@ -100,12 +99,16 @@ public class AdvisoryRingPicker : Canvas
         }
     }
 
+    /// <summary>Ring label glyph sizes relative to the body size: 8 pt for a label of three or more characters, 11 pt otherwise (at 12 pt).</summary>
+    private const double LongLabelFontScale = 8.0 / 12;
+
+    private const double ShortLabelFontScale = 11.0 / 12;
+
     private Button RingButton(string label, double diameter)
     {
-        var button = new Button
+        Button button = new Button
         {
             Content = label,
-            FontSize = (label.Length > 2) ? 8 : 11,
             Width = diameter,
             Height = diameter,
             MinWidth = 0,
@@ -114,7 +117,7 @@ public class AdvisoryRingPicker : Canvas
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
             CornerRadius = new CornerRadius(diameter / 2),
-        };
+        }.UseBodyScaled((label.Length > 2) ? LongLabelFontScale : ShortLabelFontScale);
         FlyoutPanelParts.Mono(button);
         FlyoutPanelParts.PaintChoice(button, false);
         AutomationProperties.SetName(button, label);
@@ -155,16 +158,15 @@ public sealed class AdvisoryStepper : Border
 {
     private static readonly IImmutableSolidColorBrush StepText = new ImmutableSolidColorBrush(Color.Parse("#CFD5DC"));
     private static readonly IImmutableSolidColorBrush StepHover = new ImmutableSolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
-    private readonly TextBlock _value = new()
+    private readonly TextBlock _value = new TextBlock()
     {
         MinWidth = 40,
         Margin = new Thickness(0, 2, 0, 0),
-        FontSize = 12.5,
         FontWeight = FontWeight.Medium,
         Foreground = Brushes.White,
         TextAlignment = TextAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center,
-    };
+    }.UseBody();
     private readonly Func<int, string> _format;
 
     /// <summary>
@@ -221,10 +223,9 @@ public sealed class AdvisoryStepper : Border
 
     private Button StepButton(string text, string name, int by)
     {
-        var button = new Button
+        Button button = new Button
         {
             Content = text,
-            FontSize = 14,
             Width = 22,
             Height = 24,
             MinWidth = 0,
@@ -236,7 +237,7 @@ public sealed class AdvisoryStepper : Border
             BorderThickness = new Thickness(0),
             Background = Brushes.Transparent,
             Foreground = StepText,
-        };
+        }.UseHeader();
         button.Resources["ButtonBackgroundPointerOver"] = StepHover;
         button.Resources["ButtonForegroundPointerOver"] = Brushes.White;
         button.Resources["ButtonBackgroundPressed"] = StepHover;
@@ -271,13 +272,12 @@ public sealed class AdvisoryDirectionPad : Grid
     private static readonly IImmutableSolidColorBrush DotBrush = new ImmutableSolidColorBrush(Color.Parse("#5B6570"));
     private static readonly IImmutableSolidColorBrush WordBrush = new ImmutableSolidColorBrush(Color.Parse("#8F969E"));
     private readonly Dictionary<string, Button> _buttons = new(StringComparer.Ordinal);
-    private readonly TextBlock _word = new()
+    private readonly TextBlock _word = new TextBlock()
     {
-        FontSize = 11,
         Foreground = WordBrush,
         Margin = new Thickness(6, 0, 0, 0),
         VerticalAlignment = VerticalAlignment.Center,
-    };
+    }.UseSmall();
 
     /// <summary>A pad named <c>Direction pad</c>.</summary>
     public AdvisoryDirectionPad()
@@ -329,10 +329,9 @@ public sealed class AdvisoryDirectionPad : Grid
 
     private Button DirectionButton(string direction)
     {
-        var button = new Button
+        Button button = new Button
         {
             Content = direction,
-            FontSize = 10.5,
             Width = 28,
             Height = 22,
             MinWidth = 0,
@@ -341,7 +340,7 @@ public sealed class AdvisoryDirectionPad : Grid
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
             CornerRadius = new CornerRadius(3),
-        };
+        }.UseSmall();
         FlyoutPanelParts.Mono(button);
         FlyoutPanelParts.PaintChoice(button, false);
         AutomationProperties.SetName(button, direction);
@@ -363,8 +362,8 @@ public sealed class AdvisoryDirectionPad : Grid
 public sealed class AdvisoryPatternSketch : Canvas
 {
     private readonly Dictionary<PatternEntryLeg, Button> _buttons = [];
-    private readonly TextBlock _runway = new() { FontSize = 10, Foreground = FlyoutPanelParts.TitleBrush };
-    private readonly TextBlock _caption = new() { FontSize = 10, Foreground = FlyoutPanelParts.TitleBrush };
+    private readonly TextBlock _runway = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _caption = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
 
     /// <summary>A sketch named <c>Pattern legs</c>.</summary>
     public AdvisoryPatternSketch()
@@ -387,12 +386,7 @@ public sealed class AdvisoryPatternSketch : Canvas
         foreach (PatternEntryLeg leg in Enum.GetValues<PatternEntryLeg>())
         {
             string word = SoloAdvisoryText.LegWord(leg);
-            var button = new Button
-            {
-                Content = word,
-                FontSize = 9,
-                Padding = new Thickness(3, 0),
-            };
+            Button button = new Button { Content = word, Padding = new Thickness(3, 0) }.UseSmall();
             AutomationProperties.SetName(button, word);
             button.Click += (_, e) =>
             {

@@ -84,13 +84,12 @@ public static class PushbackToMenu
     private static MenuItem Placeholder(string text) => new() { Header = text, IsEnabled = false };
 
     private static MenuItem SectionHeader(string text) =>
-        new()
+        new MenuItem()
         {
             Header = text,
             IsEnabled = false,
-            FontSize = 11,
             FontWeight = FontWeight.SemiBold,
-        };
+        }.UseSmall();
 
     /// <summary>
     /// The rows over a list that may still be filling, on whichever surface shows them: filled from the list when built,
@@ -442,14 +441,13 @@ public static class PushbackToMenu
         /// <summary>A chip: a small monospace button that sends its command, its click kept from the row underneath.</summary>
         private static Button ChipButton(PushTargetRow row, PushTargetChip chip)
         {
-            var button = new Button
+            Button button = new Button
             {
                 Content = chip.Label,
-                FontSize = 12,
                 Padding = new Thickness(6, 0),
                 MinHeight = 0,
                 VerticalAlignment = VerticalAlignment.Center,
-            };
+            }.UseBody();
             button.Bind(TemplatedControl.FontFamilyProperty, button.GetResourceObservable(QuickCommandStrip.MonoFontKey));
             AutomationProperties.SetName(button, chip.Command);
             button.Click += async (_, e) =>
@@ -462,12 +460,7 @@ public static class PushbackToMenu
 
         private static TextBlock Subtle(string text)
         {
-            var block = new TextBlock
-            {
-                Text = text,
-                FontSize = 12,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
+            TextBlock block = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center }.UseBody();
             block.Bind(TextBlock.ForegroundProperty, block.GetResourceObservable(SubtleTextBrushKey));
             return block;
         }
@@ -491,12 +484,11 @@ public static class PushbackToMenu
                 Child = new TextBlock
                 {
                     Text = BadgeText(kind),
-                    FontSize = 11,
                     FontWeight = FontWeight.SemiBold,
                     Foreground = new SolidColorBrush(Color.Parse(foreground)),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
-                },
+                }.UseSmall(),
             };
         }
     }

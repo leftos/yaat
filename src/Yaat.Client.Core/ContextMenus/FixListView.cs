@@ -25,13 +25,12 @@ public sealed class FixRow : Button
         Padding = new Thickness(10, 3),
     };
     private readonly TextBlock _mark = new() { Width = 14, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _note = new()
+    private readonly TextBlock _note = new TextBlock()
     {
-        FontSize = 12,
         Opacity = 0.8,
         Margin = new Thickness(10, 0, 0, 0),
         VerticalAlignment = VerticalAlignment.Center,
-    };
+    }.UseBody();
     private readonly TextBlock _command = FlyoutPanelParts.CommandText("");
 
     internal FixRow(string fix, Func<FixRow, Task> chosen)
@@ -264,13 +263,12 @@ public sealed class FixListView
     }
 
     private static TextBlock GroupHeader(string text) =>
-        new()
+        new TextBlock()
         {
             Text = text,
-            FontSize = 11,
             Foreground = FlyoutPanelParts.TitleBrush,
             Margin = new Thickness(11, 4, 11, 2),
-        };
+        }.UseSmall();
 
     private string? Note(string fix) => (_aircraft is null) ? null : FixList.DistanceAndBearing(_aircraft.Position, fix);
 

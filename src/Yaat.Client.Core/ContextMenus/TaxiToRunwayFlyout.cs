@@ -131,17 +131,11 @@ public static class TaxiToRunwayFlyout
                 Padding = new Thickness(3, 0),
                 Margin = new Thickness(0, 0, 6, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock
-                {
-                    Text = badge,
-                    FontSize = 10.5,
-                    Foreground = RunwayBadgeBrush,
-                },
+                Child = new TextBlock { Text = badge, Foreground = RunwayBadgeBrush }.UseSmall(),
             }
         );
-        var text = new TextBlock
+        TextBlock text = new TextBlock
         {
-            FontSize = 11.5,
             Foreground = TitleBrush,
             FontWeight = weight,
             TextTrimming = TextTrimming.CharacterEllipsis,
@@ -150,30 +144,28 @@ public static class TaxiToRunwayFlyout
             [
                 new Run(name)
                 {
-                    FontSize = 12.5,
                     FontWeight = highlighted ? FontWeight.Bold : FontWeight.SemiBold,
                     Foreground = highlighted ? Brushes.White : NameBrush,
-                },
+                }.UseBody(),
             ],
-        };
+        }.UseSmall();
         if (detail is not null)
         {
-            text.Inlines.Add(new Run($" · {detail}"));
+            text.Inlines?.Add(new Run($" · {detail}"));
         }
 
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
         if (distance is not null)
         {
-            var right = new TextBlock
+            TextBlock right = new TextBlock
             {
                 Text = distance,
-                FontSize = 11.5,
                 FontWeight = weight,
                 Foreground = highlighted ? Brushes.White : TitleBrush,
                 Margin = new Thickness(12, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-            };
+            }.UseSmall();
             Grid.SetColumn(right, 2);
             grid.Children.Add(right);
         }
@@ -182,13 +174,12 @@ public static class TaxiToRunwayFlyout
     }
 
     private static TextBlock StatusLine(string text) =>
-        new()
+        new TextBlock()
         {
             Text = text,
-            FontSize = 12.5,
             Foreground = TitleBrush,
             Padding = new Thickness(11, 8),
-        };
+        }.UseBody();
 
     /// <summary>
     /// The flyout's content on whichever surface shows it: the host's runway ends, asked for once, the selected tab's rows,

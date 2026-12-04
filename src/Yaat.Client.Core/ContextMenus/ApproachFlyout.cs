@@ -393,10 +393,9 @@ public sealed class ApproachFlyoutPanel : StackPanel
                 new TextBlock
                 {
                     Text = _model.Title,
-                    FontSize = 11,
                     Foreground = FlyoutPanelParts.TitleBrush,
                     VerticalAlignment = VerticalAlignment.Center,
-                },
+                }.UseSmall(),
             },
         };
         if (_model.Spec.IsForced)
@@ -418,12 +417,11 @@ public sealed class ApproachFlyoutPanel : StackPanel
         ForceToggle = new CheckBox
         {
             Content = ApproachFlyout.ForceText,
-            FontSize = 11,
             Focusable = false,
             MinHeight = 0,
             Padding = new Thickness(4, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseSmall();
         AutomationProperties.SetName(ForceToggle, "Force approach");
         ForceToggle.IsCheckedChanged += (_, _) => Rerender();
         Grid.SetColumn(ForceToggle, 1);
@@ -686,7 +684,7 @@ public sealed class ApproachFlyoutPanel : StackPanel
         };
         Grid.SetColumn(name, 1);
         grid.Children.Add(name);
-        command.FontSize = 12;
+        command.UseBody();
         command.Margin = new Thickness(16, 0, 0, 0);
         command.HorizontalAlignment = HorizontalAlignment.Right;
         command.VerticalAlignment = VerticalAlignment.Center;
@@ -730,12 +728,7 @@ public sealed class ApproachFlyoutPanel : StackPanel
             {
                 Children =
                 {
-                    new TextBlock
-                    {
-                        Text = cancelIfr.Question,
-                        FontSize = 12.5,
-                        TextWrapping = TextWrapping.Wrap,
-                    },
+                    new TextBlock { Text = cancelIfr.Question, TextWrapping = TextWrapping.Wrap }.UseBody(),
                     new StackPanel
                     {
                         Orientation = Orientation.Horizontal,
@@ -784,15 +777,14 @@ public sealed class ApproachFlyoutPanel : StackPanel
         var label = new TextBlock { Text = ApproachCancelIfr.Label, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(label, 1);
         grid.Children.Add(label);
-        var command = new TextBlock
+        TextBlock command = new TextBlock
         {
             Text = ApproachCancelIfr.Command,
-            FontSize = 12,
             Opacity = 0.7,
             Margin = new Thickness(16, 0, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseBody();
         command.Bind(TextBlock.FontFamilyProperty, command.GetResourceObservable(QuickCommandStrip.MonoFontKey));
         Grid.SetColumn(command, 2);
         grid.Children.Add(command);
@@ -944,26 +936,24 @@ internal static class ApproachRowView
         Grid.SetColumn(name, 1);
         grid.Children.Add(name);
 
-        var kind = new TextBlock
+        TextBlock kind = new TextBlock
         {
             Text = row.KindText,
-            FontSize = 11,
             Foreground = FlyoutPanelParts.TitleBrush,
             Margin = new Thickness(14, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseSmall();
         Grid.SetColumn(kind, 2);
         grid.Children.Add(kind);
 
-        var command = new TextBlock
+        TextBlock command = new TextBlock
         {
             Text = row.Command,
-            FontSize = 12,
             Opacity = row.IsForced ? 0.95 : 0.7,
             Margin = new Thickness(14, 0, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseBody();
         if (row.IsForced)
         {
             command.Foreground = ForcedCommand;
@@ -995,11 +985,10 @@ internal static class ApproachRowView
                 new TextBlock
                 {
                     Text = $"· {string.Join(" · ", row.Notes)}",
-                    FontSize = 12,
                     Opacity = 0.8,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     VerticalAlignment = VerticalAlignment.Center,
-                }
+                }.UseBody()
             );
         }
 
@@ -1033,9 +1022,8 @@ internal static class ApproachRowView
             Child = new TextBlock
             {
                 Text = text,
-                FontSize = 11,
                 FontWeight = weight,
                 Foreground = foreground,
-            },
+            }.UseSmall(),
         };
 }

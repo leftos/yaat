@@ -134,13 +134,12 @@ public sealed class JoinAirwayFlyoutHost() : FlyoutPanelHost("join airway flyout
 /// </summary>
 public sealed class JoinAirwayRow : Button
 {
-    private readonly TextBlock _note = new()
+    private readonly TextBlock _note = new TextBlock()
     {
-        FontSize = 12,
         Opacity = 0.8,
         Margin = new Thickness(10, 0, 0, 0),
         VerticalAlignment = VerticalAlignment.Center,
-    };
+    }.UseBody();
 
     internal JoinAirwayRow(string airway, bool isFiled, Func<JoinAirwayRow, Task> chosen)
     {
@@ -242,15 +241,7 @@ public sealed class JoinAirwayFlyoutPanel : StackPanel, IFlyoutPanel
         _choose = choose;
         MaxWidth = MenuCommandRow.RowMaxWidth;
         Children.Add(
-            FlyoutPanelParts.TitleLine(
-                new TextBlock
-                {
-                    Text = "Join airway",
-                    FontSize = 11,
-                    Foreground = FlyoutPanelParts.TitleBrush,
-                },
-                new TextBlock()
-            )
+            FlyoutPanelParts.TitleLine(new TextBlock { Text = "Join airway", Foreground = FlyoutPanelParts.TitleBrush }.UseSmall(), new TextBlock())
         );
         Box = new TextBox
         {
@@ -292,23 +283,16 @@ public sealed class JoinAirwayFlyoutPanel : StackPanel, IFlyoutPanel
     /// shown while its text names no airway the flyout sends.
     /// </summary>
     public TextBlock BoxError { get; } =
-        new()
+        new TextBlock()
         {
             Text = JoinAirwayFlyout.UnknownAirway,
-            FontSize = 11,
             Foreground = FlyoutPanelParts.RefusalBrush,
             Margin = new Thickness(33, 0, 11, 2),
             IsVisible = false,
-        };
+        }.UseSmall();
 
     /// <summary>The caption under the box: what Enter sends, as a controller says it; hidden while it cannot send.</summary>
-    public TextBlock Caption { get; } =
-        new()
-        {
-            FontSize = 12,
-            Margin = new Thickness(11, 2, 11, 2),
-            IsVisible = false,
-        };
+    public TextBlock Caption { get; } = new TextBlock() { Margin = new Thickness(11, 2, 11, 2), IsVisible = false }.UseBody();
 
     /// <summary>The command Enter in the box sends now: <c>JAWY</c> with the airway it names; null while it names none.</summary>
     public string? BoxCommand => (JoinAirwayFlyout.TypedAirway(Box.Text ?? "") is { } airway) ? JoinAirwayFlyout.Command(airway) : null;
@@ -379,13 +363,12 @@ public sealed class JoinAirwayFlyoutPanel : StackPanel, IFlyoutPanel
     }
 
     private static TextBlock GroupHeader(string text) =>
-        new()
+        new TextBlock()
         {
             Text = text,
-            FontSize = 11,
             Foreground = FlyoutPanelParts.TitleBrush,
             Margin = new Thickness(11, 4, 11, 2),
-        };
+        }.UseSmall();
 
     private static string PartLine(Control part) => (part is JoinAirwayRow row) ? row.Line : ((part as TextBlock)?.Text ?? "");
 

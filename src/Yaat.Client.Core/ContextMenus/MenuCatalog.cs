@@ -685,12 +685,7 @@ public static class MenuCatalog
     /// </summary>
     private static TextBox BuildCustomDelayInput(ContextMenu parentMenu, MenuContext context, IMenuHost host)
     {
-        var textBox = new TextBox
-        {
-            PlaceholderText = "Custom (e.g. 90, 2m15s, 1h)",
-            FontSize = 12,
-            MinWidth = 180,
-        };
+        TextBox textBox = new TextBox { PlaceholderText = "Custom (e.g. 90, 2m15s, 1h)", MinWidth = 180 }.UseBody();
         textBox.KeyDown += async (_, e) =>
         {
             if (e.Key != Key.Enter)

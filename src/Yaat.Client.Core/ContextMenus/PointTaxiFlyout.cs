@@ -278,25 +278,16 @@ public static class PointTaxiFlyout
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(11, 7, 11, 1) };
         AutomationProperties.SetName(grid, WithDetail(WithDetail(label, crosses), distance));
-        var text = new TextBlock
+        TextBlock text = new TextBlock
         {
-            FontSize = 11.5,
             Foreground = FlyoutPanelParts.TitleBrush,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
-            Inlines =
-            [
-                new Run(label)
-                {
-                    FontSize = 12.5,
-                    FontWeight = FontWeight.Bold,
-                    Foreground = Brushes.White,
-                },
-            ],
-        };
+            Inlines = [new Run(label) { FontWeight = FontWeight.Bold, Foreground = Brushes.White }.UseBody()],
+        }.UseSmall();
         if (crosses is not null)
         {
-            text.Inlines.Add(new Run($" · {crosses}"));
+            text.Inlines?.Add(new Run($" · {crosses}"));
         }
 
         grid.Children.Add(text);
@@ -313,23 +304,21 @@ public static class PointTaxiFlyout
     }
 
     private static TextBlock DisabledRow(string text) =>
-        new()
+        new TextBlock()
         {
             Text = text,
-            FontSize = 12.5,
             Opacity = MenuGlyphRowTemplate.DimmedOpacity,
             Padding = new Thickness(11, 5),
-        };
+        }.UseBody();
 
     private static TextBlock DistanceView(string distance) =>
-        new()
+        new TextBlock()
         {
             Text = distance,
-            FontSize = 11.5,
             Foreground = FlyoutPanelParts.TitleBrush,
             Margin = new Thickness(12, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseSmall();
 
     /// <summary>A lone route with one command: an item that sends it at once and previews its route while pointed at.</summary>
     private static MenuItem SendAtOnce(MenuCommandChoice choice, string command, MenuContext context, IMenuHost host)

@@ -149,13 +149,12 @@ internal sealed class InlineBoxRow : Grid
         Refusal = new RefusableBox(Input);
         NoteLine = new TextBlock
         {
-            FontSize = 11,
             Margin = new Thickness(0, 2, 0, 0),
             MaxWidth = 290,
             HorizontalAlignment = HorizontalAlignment.Left,
             TextWrapping = TextWrapping.Wrap,
             IsVisible = false,
-        };
+        }.UseSmall();
         var name = new StackPanel
         {
             VerticalAlignment = VerticalAlignment.Center,

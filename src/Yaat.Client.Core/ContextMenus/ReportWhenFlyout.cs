@@ -507,10 +507,9 @@ internal sealed class ReportWhenRowTemplate : FuncDataTemplate<ReportWhenRow>
                 new TextBlock
                 {
                     Text = $" · {note}",
-                    FontSize = 12,
                     Opacity = 0.8,
                     VerticalAlignment = VerticalAlignment.Center,
-                }
+                }.UseBody()
             );
         }
 
@@ -531,12 +530,7 @@ internal sealed class ReportWhenRowTemplate : FuncDataTemplate<ReportWhenRow>
             Padding = new Thickness(4, 0),
             Margin = new Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
-            {
-                Text = ReportWhenRow.ArmedBadge,
-                FontSize = 10,
-                Foreground = ReportWhenFlyout.ArmedBrush,
-            },
+            Child = new TextBlock { Text = ReportWhenRow.ArmedBadge, Foreground = ReportWhenFlyout.ArmedBrush }.UseSmall(),
         };
 }
 
@@ -548,18 +542,8 @@ internal sealed class ReportWhenTitleLine : Decorator
     {
         Right = right;
         Grid line = FlyoutPanelParts.TitleLine(
-            new TextBlock
-            {
-                Text = ReportWhenFlyout.Title,
-                FontSize = 12,
-                FontWeight = FontWeight.SemiBold,
-            },
-            new TextBlock
-            {
-                Text = right,
-                FontSize = 11,
-                Foreground = FlyoutPanelParts.TitleBrush,
-            }
+            new TextBlock { Text = ReportWhenFlyout.Title, FontWeight = FontWeight.SemiBold }.UseBody(),
+            new TextBlock { Text = right, Foreground = FlyoutPanelParts.TitleBrush }.UseSmall()
         );
         line.Margin = new Thickness(0);
         Child = line;

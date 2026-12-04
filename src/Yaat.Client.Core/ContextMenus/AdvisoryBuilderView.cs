@@ -19,15 +19,13 @@ public sealed class AdvisoryBuilderView : Grid
     /// <summary>How small the <c>unknown</c> box draws against the theme's check box, which has no smaller size.</summary>
     private const double UnknownScale = 0.7;
 
+    /// <summary>The <c>unknown</c> box text relative to the body size: 11 of 12 pt, undone by <see cref="UnknownScale"/> so it draws at that size.</summary>
+    private const double UnknownFontScale = (11.0 / 12) / UnknownScale;
+
     private readonly IMenuAircraft? _aircraft;
     private readonly Action<AdvisoryPart, string?> _set;
     private readonly StackPanel _fields = new() { Spacing = 3, Margin = new Thickness(10, 0, 0, 0) };
-    private readonly TextBox _type = new()
-    {
-        Width = 70,
-        FontSize = 11,
-        HorizontalAlignment = HorizontalAlignment.Left,
-    };
+    private readonly TextBox _type = new TextBox() { Width = 70, HorizontalAlignment = HorizontalAlignment.Left }.UseSmall();
     private readonly List<Button> _fixButtons = [];
     private bool _showing;
 
@@ -105,14 +103,13 @@ public sealed class AdvisoryBuilderView : Grid
     /// altitude to give.
     /// </summary>
     public CheckBox AltitudeUnknown { get; } =
-        new()
+        new CheckBox
         {
             Content = "unknown",
-            FontSize = 11 / UnknownScale,
             Foreground = FlyoutPanelParts.TitleBrush,
             MinHeight = 0,
             Padding = new Thickness(6, 0, 0, 0),
-        };
+        }.UseBodyScaled(UnknownFontScale);
 
     /// <summary>The side buttons, left then right (pattern form).</summary>
     public IReadOnlyList<Button> Sides { get; private set; } = [];
@@ -255,9 +252,8 @@ public sealed class AdvisoryBuilderView : Grid
                     {
                         Text = label,
                         Width = 64,
-                        FontSize = 11,
                         VerticalAlignment = VerticalAlignment.Center,
-                    },
+                    }.UseSmall(),
                     control,
                 },
             }
@@ -265,13 +261,12 @@ public sealed class AdvisoryBuilderView : Grid
 
     private Button SideButton(string label, string token)
     {
-        var button = new Button
+        Button button = new Button
         {
             Content = label,
             Tag = token,
-            FontSize = 10,
             Padding = new Thickness(5, 0),
-        };
+        }.UseSmall();
         AutomationProperties.SetName(button, label);
         button.Click += (_, e) =>
         {
@@ -286,14 +281,13 @@ public sealed class AdvisoryBuilderView : Grid
         var list = new StackPanel { Spacing = 2, Width = AdvisoryRingPicker.Side };
         foreach (string point in points)
         {
-            var button = new Button
+            Button button = new Button
             {
                 Content = point,
                 Tag = point,
-                FontSize = 10,
                 Padding = new Thickness(5, 0),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-            };
+            }.UseSmall();
             AutomationProperties.SetName(button, point);
             button.Click += (_, e) =>
             {
@@ -308,10 +302,9 @@ public sealed class AdvisoryBuilderView : Grid
             new TextBlock
             {
                 Text = $"points within {SoloAdvisoryModel.LandmarkRadiusText} NM of {pointed}",
-                FontSize = 10,
                 Foreground = FlyoutPanelParts.TitleBrush,
                 TextWrapping = TextWrapping.Wrap,
-            }
+            }.UseSmall()
         );
         return list;
     }

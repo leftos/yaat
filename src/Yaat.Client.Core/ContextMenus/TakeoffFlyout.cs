@@ -534,13 +534,12 @@ internal sealed class TakeoffFlyoutRowTemplate : FuncDataTemplate<TakeoffFlyoutR
         Grid.SetColumn(name, 1);
         grid.Children.Add(name);
 
-        var command = new TextBlock
+        TextBlock command = new TextBlock
         {
-            FontSize = 12,
             Margin = new Thickness(16, 0, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseBody();
         command.Bind(TextBlock.FontFamilyProperty, command.GetResourceObservable(QuickCommandStrip.MonoFontKey));
         Grid.SetColumn(command, 2);
         grid.Children.Add(command);

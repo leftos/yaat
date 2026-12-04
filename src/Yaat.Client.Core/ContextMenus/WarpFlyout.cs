@@ -326,18 +326,8 @@ internal sealed class WarpTitleLine : Decorator
     {
         Now = now;
         Grid line = FlyoutPanelParts.TitleLine(
-            new TextBlock
-            {
-                Text = WarpFlyout.Title,
-                FontSize = 12,
-                FontWeight = FontWeight.SemiBold,
-            },
-            new TextBlock
-            {
-                Text = now,
-                FontSize = 11,
-                Foreground = FlyoutPanelParts.TitleBrush,
-            }
+            new TextBlock { Text = WarpFlyout.Title, FontWeight = FontWeight.SemiBold }.UseBody(),
+            new TextBlock { Text = now, Foreground = FlyoutPanelParts.TitleBrush }.UseSmall()
         );
         line.Margin = new Thickness(0);
         Child = line;

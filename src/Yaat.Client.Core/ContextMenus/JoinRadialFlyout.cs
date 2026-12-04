@@ -172,16 +172,15 @@ public sealed class JoinRadialFlyoutPanel : StackPanel, IFlyoutPanel
     private readonly RadialSide _preset;
     private readonly IMenuAircraft? _aircraft;
     private readonly Func<string, Task> _choose;
-    private readonly TextBlock _title = new() { FontSize = 11, Foreground = FlyoutPanelParts.TitleBrush };
+    private readonly TextBlock _title = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
     private readonly Dictionary<RadialSide, ToggleButton> _toggles = [];
     private readonly StackPanel _list = new();
-    private readonly TextBlock _listHeader = new()
+    private readonly TextBlock _listHeader = new TextBlock()
     {
         Text = "Navaids · nearest first",
-        FontSize = 11,
         Foreground = FlyoutPanelParts.TitleBrush,
         Margin = new Thickness(11, 4, 11, 2),
-    };
+    }.UseSmall();
     private readonly List<FixRow> _rows = [];
     private string? _opening;
     private string? _picked;
@@ -267,13 +266,7 @@ public sealed class JoinRadialFlyoutPanel : StackPanel, IFlyoutPanel
     public TextBlock RadialError { get; } = Refusal(JoinRadialFlyout.InvalidRadial);
 
     /// <summary>The caption: what Enter sends, as a controller says it; hidden while it cannot send.</summary>
-    public TextBlock Caption { get; } =
-        new()
-        {
-            FontSize = 12,
-            Margin = new Thickness(11, 2, 11, 2),
-            IsVisible = false,
-        };
+    public TextBlock Caption { get; } = new TextBlock() { Margin = new Thickness(11, 2, 11, 2), IsVisible = false }.UseBody();
 
     /// <summary>
     /// The navaid the boxes and the rose send for: the opening navaid while the Fix box is empty, the navaid it names once typed,
@@ -361,14 +354,13 @@ public sealed class JoinRadialFlyoutPanel : StackPanel, IFlyoutPanel
     }
 
     private static TextBlock Refusal(string text) =>
-        new()
+        new TextBlock()
         {
             Text = text,
-            FontSize = 11,
             Foreground = FlyoutPanelParts.RefusalBrush,
             Margin = new Thickness(33, 0, 11, 2),
             IsVisible = false,
-        };
+        }.UseSmall();
 
     private static void AddShown(List<string> lines, TextBlock text)
     {

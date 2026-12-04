@@ -372,13 +372,12 @@ public static class SharedMenuGroups
 
     /// <summary>A disabled, dimmed label row under a header or an item.</summary>
     public static MenuItem DetailRow(string header) =>
-        new()
+        new MenuItem()
         {
             Header = header,
             IsEnabled = false,
-            FontSize = 11,
             Opacity = 0.8,
-        };
+        }.UseSmall();
 
     /// <summary>
     /// What the point menu's title says the click lands on: at a taxi node, <see cref="NodePlace"/>; on a runway surface,

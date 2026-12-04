@@ -246,12 +246,7 @@ public sealed class MenuCommandRowTemplate : FuncDataTemplate<MenuCommandRow>
     private static TextBlock DetailView(string detail, MenuDetailPlacement placement) =>
         placement switch
         {
-            MenuDetailPlacement.Stacked => new TextBlock
-            {
-                Text = detail,
-                FontSize = 11,
-                Opacity = 0.8,
-            },
+            MenuDetailPlacement.Stacked => new TextBlock { Text = detail, Opacity = 0.8 }.UseSmall(),
             MenuDetailPlacement.Route => RouteView(detail),
             _ => throw new ArgumentOutOfRangeException(nameof(placement), placement, "Unknown detail placement."),
         };
@@ -259,14 +254,13 @@ public sealed class MenuCommandRowTemplate : FuncDataTemplate<MenuCommandRow>
     /// <summary>A route's taxiways under its name: monospace at 11.5 pt, dimmed, ellipsis-trimmed past the row's width.</summary>
     private static TextBlock RouteView(string route)
     {
-        var view = new TextBlock
+        TextBlock view = new TextBlock
         {
             Text = route,
-            FontSize = 11.5,
             Opacity = 0.8,
             Margin = new Thickness(0, 3, 0, 0),
             TextTrimming = TextTrimming.CharacterEllipsis,
-        };
+        }.UseSmall();
         view.Bind(TextBlock.FontFamilyProperty, view.GetResourceObservable(QuickCommandStrip.MonoFontKey));
         return view;
     }
@@ -330,10 +324,9 @@ public sealed class MenuDisabledReasonRowTemplate : FuncDataTemplate<MenuDisable
             new TextBlock
             {
                 Text = $" · {row.Reason}",
-                FontSize = 12,
                 Opacity = 0.85,
                 VerticalAlignment = VerticalAlignment.Center,
-            }
+            }.UseBody()
         );
         return panel;
     }

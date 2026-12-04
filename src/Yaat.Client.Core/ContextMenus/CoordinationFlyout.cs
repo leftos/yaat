@@ -287,14 +287,13 @@ public sealed class CoordinationRow : Button
         grid.Children.Add(code);
         var label = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0) };
         label.Children.Add(new TextBlock { Text = position.Name, VerticalAlignment = VerticalAlignment.Center });
-        var frequency = new TextBlock
+        TextBlock frequency = new TextBlock
         {
             Text = position.Frequency,
-            FontSize = 11,
             Opacity = 0.7,
             Margin = new Thickness(8, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseSmall();
         FlyoutPanelParts.Mono(frequency);
         label.Children.Add(frequency);
         Grid.SetColumn(label, 1);
@@ -385,12 +384,7 @@ public sealed class CoordinationFlyoutPanel : StackPanel, IFlyoutPanel
         MaxWidth = MenuCommandRow.RowMaxWidth;
         Children.Add(
             FlyoutPanelParts.TitleLine(
-                new TextBlock
-                {
-                    Text = CoordinationFlyout.Title(verb),
-                    FontSize = 11,
-                    Foreground = FlyoutPanelParts.TitleBrush,
-                },
+                new TextBlock { Text = CoordinationFlyout.Title(verb), Foreground = FlyoutPanelParts.TitleBrush }.UseSmall(),
                 _owner
             )
         );
@@ -429,25 +423,23 @@ public sealed class CoordinationFlyoutPanel : StackPanel, IFlyoutPanel
 
     /// <summary>The note under the box, <see cref="CoordinationFlyout.NotStaffed"/>, shown while its text matches no listed position.</summary>
     public TextBlock BoxNote { get; } =
-        new()
+        new TextBlock()
         {
             Text = CoordinationFlyout.NotStaffed,
-            FontSize = 11,
             Foreground = FlyoutPanelParts.TitleBrush,
             Margin = new Thickness(33, 0, 11, 2),
             IsVisible = false,
-        };
+        }.UseSmall();
 
     /// <summary>The line closing the list while the box's text matches no listed position (<see cref="CoordinationFlyout.NoMatch"/>).</summary>
     public TextBlock NoMatchText { get; } =
-        new()
+        new TextBlock()
         {
-            FontSize = 11,
             Foreground = FlyoutPanelParts.TitleBrush,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(11, 4, 11, 2),
             IsVisible = false,
-        };
+        }.UseSmall();
 
     /// <summary>The command Enter in the box sends now: the outlined row's, else the typed text upper-cased; null while it is blank.</summary>
     public string? BoxCommand
@@ -541,13 +533,12 @@ public sealed class CoordinationFlyoutPanel : StackPanel, IFlyoutPanel
     }
 
     private static TextBlock GroupHeader(string text) =>
-        new()
+        new TextBlock()
         {
             Text = text,
-            FontSize = 11,
             Foreground = FlyoutPanelParts.TitleBrush,
             Margin = new Thickness(11, 4, 11, 2),
-        };
+        }.UseSmall();
 
     private static string PartLine(Control part) => (part is CoordinationRow row) ? row.Line : ((part as TextBlock)?.Text ?? "");
 

@@ -375,7 +375,7 @@ public static class AirTaxiFlyout
                         AddRows(shown, parking.Take(ParkingShown), withChips: false);
                         if (parking.Count > ParkingShown)
                         {
-                            AddText(shown, "more", MoreParkingText(parking), 11.5);
+                            AddText(shown, "more", MoreParkingText(parking), MenuText.SmallKey);
                         }
                     }
 
@@ -389,7 +389,7 @@ public static class AirTaxiFlyout
                     AddRows(shown, Held(_menu.Runways), withChips: true);
                     break;
                 default:
-                    AddText(shown, "status", NoDestinationText, 12.5);
+                    AddText(shown, "status", NoDestinationText, MenuText.BodyKey);
                     break;
             }
         }
@@ -405,7 +405,7 @@ public static class AirTaxiFlyout
             AddSection(shown, "Runway holding positions", "", runways);
             if (shown.Keys.Count == 0)
             {
-                AddText(shown, "status", NoMatchText, 12.5);
+                AddText(shown, "status", NoMatchText, MenuText.BodyKey);
             }
         }
 
@@ -478,29 +478,25 @@ public static class AirTaxiFlyout
         private void AddTitle(AirTaxiPanelContent shown, string title, string right)
         {
             string text = (right.Length > 0) ? $"{title} · {right}" : title;
-            TextBlock line = TextFor($"title:{title}", text, 11.5);
+            TextBlock line = TextFor($"title:{title}", text, MenuText.SmallKey);
             line.Margin = new Thickness(11, 7, 11, 2);
             shown.Add(line, "t:" + title, text);
         }
 
-        private void AddText(AirTaxiPanelContent shown, string key, string text, double fontSize)
+        private void AddText(AirTaxiPanelContent shown, string key, string text, string fontSizeKey)
         {
-            TextBlock line = TextFor(key, text, fontSize);
+            TextBlock line = TextFor(key, text, fontSizeKey);
             line.Margin = new Thickness(11, 6, 11, 6);
             shown.Add(line, "t:" + key, text);
         }
 
         /// <summary>The text line kept under <paramref name="key"/>, reused across refills so the panel keeps its children.</summary>
-        private TextBlock TextFor(string key, string text, double fontSize)
+        private TextBlock TextFor(string key, string text, string fontSizeKey)
         {
             if (!_texts.TryGetValue(key, out TextBlock? line))
             {
-                line = new TextBlock
-                {
-                    FontSize = fontSize,
-                    Foreground = FlyoutPanelParts.TitleBrush,
-                    TextWrapping = TextWrapping.Wrap,
-                };
+                line = new TextBlock { Foreground = FlyoutPanelParts.TitleBrush, TextWrapping = TextWrapping.Wrap };
+                MenuText.Use(line, fontSizeKey);
                 _texts[key] = line;
             }
 
@@ -516,7 +512,7 @@ public static class AirTaxiFlyout
                 if (destination.IsHeldAt)
                 {
                     string text = $"{destination.Name} · {Note(destination)} · {HeldAtText}";
-                    TextBlock line = TextFor($"held:{key}", text, 12.5);
+                    TextBlock line = TextFor($"held:{key}", text, MenuText.BodyKey);
                     line.Margin = new Thickness(11, 6, 11, 6);
                     shown.Add(line, HeldRowKeyPrefix + key, text);
                     AddChips(shown, key, destination.Chips);
@@ -593,11 +589,10 @@ public static class AirTaxiFlyout
                 new TextBlock
                 {
                     Text = "at",
-                    FontSize = 11.5,
                     Foreground = FlyoutPanelParts.TitleBrush,
                     VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(0, 0, 2, 0),
-                }
+                }.UseSmall()
             );
             for (int index = 0; index < chips.Count; index++)
             {
@@ -851,11 +846,10 @@ public sealed class AirTaxiPanel : StackPanel
 
         Hint = new TextBlock
         {
-            FontSize = 11.5,
             Opacity = 0.75,
             Margin = new Thickness(11, 0, 11, 6),
             TextWrapping = TextWrapping.Wrap,
-        };
+        }.UseSmall();
         Scroll = new ScrollViewer
         {
             Content = _rows,

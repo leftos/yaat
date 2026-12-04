@@ -263,6 +263,42 @@ public class AircraftMenuThemeTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(8)]
+    [InlineData(24)]
+    public void TypeRamp_AtExtremes_KeepsOrderAndFloor(int size)
+    {
+        using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
+        Window? window = null;
+        ContextMenu? menu = null;
+        try
+        {
+            App.ApplyInterfaceFontSize(size);
+            menu = Build(Fixture("ifr-enroute"));
+            window = OpenOnWindow(menu);
+
+            List<TextBlock> blocks = [.. menu.GetVisualDescendants().OfType<TextBlock>()];
+            Assert.NotEmpty(blocks);
+            Assert.All(blocks, block => Assert.True(block.FontSize >= 8, $"'{block.Text}' draws at {block.FontSize}"));
+
+            double header = TitleFontSize(menu, "menu-header-title");
+            double section = TitleFontSize(menu, "menu-section");
+            double body = Assert.IsAssignableFrom<MenuItem>(menu.Items[^1]).FontSize;
+            Assert.True((header >= body) && (body >= section), $"header {header}, body {body}, section {section}");
+            Assert.Equal(Math.Max(8, size - 1), section);
+            Assert.Equal(size + 2, header);
+        }
+        finally
+        {
+            App.ApplyInterfaceFontSize(12);
+            menu?.Close();
+            window?.Close();
+        }
+    }
+
+    private static double TitleFontSize(ContextMenu menu, string cssClass) =>
+        menu.GetVisualDescendants().OfType<TextBlock>().First(block => block.Classes.Contains(cssClass)).FontSize;
+
     /// <summary>The Scope golden fixture of that name.</summary>
     private static AircraftModel Fixture(string name) => MenuGoldenFixtures.For(MenuView.Scope).Single(f => f.Name == name).Aircraft;
 

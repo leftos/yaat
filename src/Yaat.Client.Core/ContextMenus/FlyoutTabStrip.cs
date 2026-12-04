@@ -238,13 +238,12 @@ public sealed class FlyoutTabStrip : Border
         public TabView(FlyoutTab tab, Action select)
         {
             Tab = tab;
-            var label = new TextBlock
+            TextBlock label = new TextBlock
             {
                 Text = tab.Label,
-                FontSize = 12,
                 Foreground = TabText,
                 VerticalAlignment = VerticalAlignment.Center,
-            };
+            }.UseBody();
             label.Bind(TextBlock.FontFamilyProperty, label.GetResourceObservable(QuickCommandStrip.MonoFontKey));
             _spinner = SpinnerView();
             _spinner.AttachedToVisualTree += (_, _) => SetOnScreen(true);
@@ -252,12 +251,11 @@ public sealed class FlyoutTabStrip : Border
             _none = new TextBlock
             {
                 Text = "none",
-                FontSize = 10.5,
                 FontStyle = FontStyle.Italic,
                 Foreground = NoneText,
                 Margin = new Thickness(4, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-            };
+            }.UseSmall();
 
             Root = new TabBox(select)
             {

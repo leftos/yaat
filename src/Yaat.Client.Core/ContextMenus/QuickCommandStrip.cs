@@ -73,8 +73,7 @@ public static class QuickCommandStrip
     private const double GlyphViewBox = 24;
     private const double GlyphStrokeThickness = 1.9;
     private const double Gap = 6;
-    private const double CategoryLabelFontSize = 9.5;
-    private const double CategoryLabelLetterSpacing = 0.08 * CategoryLabelFontSize;
+    private const double CategoryLabelLetterSpacing = 0.76;
     private const double CategoryLabelHeight = 12;
     private const string NotchPath = "M6 0V6H0z";
     private const string ButtonPresenterPart = "PART_ContentPresenter";
@@ -317,17 +316,16 @@ public static class QuickCommandStrip
                 Margin = new Thickness(0, 0, 6, 0),
                 Background = CategoryLabelBrush,
             };
-            var text = new TextBlock
+            TextBlock text = new TextBlock
             {
                 Text = MenuCategories.Label(named).ToUpperInvariant(),
-                FontSize = CategoryLabelFontSize,
                 FontWeight = FontWeight.SemiBold,
                 LetterSpacing = CategoryLabelLetterSpacing,
                 Foreground = CategoryLabelBrush,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 6, 0),
-            };
+            }.UseSmall();
             DockPanel.SetDock(tick, Dock.Left);
             DockPanel.SetDock(text, Dock.Left);
             line.Children.Add(tick);
@@ -1115,8 +1113,6 @@ public sealed class QuickCommandLabelLine : MenuItem
     /// </summary>
     private sealed class Marquee : Control
     {
-        private const double NameFontSize = 12;
-        private const double CommandFontSize = 11;
         private static readonly IImmutableSolidColorBrush DashBrush = new ImmutableSolidColorBrush(Color.Parse("#9A9A9A"));
         private static readonly IImmutableSolidColorBrush CommandBrush = new ImmutableSolidColorBrush(Color.Parse("#B8B8B8"));
 
@@ -1124,9 +1120,9 @@ public sealed class QuickCommandLabelLine : MenuItem
         private readonly TextBlock _text = new() { TextWrapping = TextWrapping.NoWrap };
 
         // The name takes the line's foreground: the full-contrast text color while a label shows (ActiveClass).
-        private readonly Run _name = new() { FontSize = NameFontSize };
-        private readonly Run _dash = new() { FontSize = NameFontSize, Foreground = DashBrush };
-        private readonly Run _command = new() { FontSize = CommandFontSize, Foreground = CommandBrush };
+        private readonly Run _name = new Run().UseBody();
+        private readonly Run _dash = new Run { Foreground = DashBrush }.UseBody();
+        private readonly Run _command = new Run { Foreground = CommandBrush }.UseSmall();
         private static readonly TimeSpan FramePeriod = TimeSpan.FromSeconds(1.0 / 60);
 
         private readonly TranslateTransform _shift = new();

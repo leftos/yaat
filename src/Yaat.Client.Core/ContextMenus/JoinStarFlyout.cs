@@ -139,15 +139,7 @@ public sealed class JoinStarFlyoutPanel : StackPanel, IFlyoutPanel
         _choose = choose;
         MaxWidth = MenuCommandRow.RowMaxWidth;
         Children.Add(
-            FlyoutPanelParts.TitleLine(
-                new TextBlock
-                {
-                    Text = Title,
-                    FontSize = 11,
-                    Foreground = FlyoutPanelParts.TitleBrush,
-                },
-                new TextBlock()
-            )
+            FlyoutPanelParts.TitleLine(new TextBlock { Text = Title, Foreground = FlyoutPanelParts.TitleBrush }.UseSmall(), new TextBlock())
         );
         Strip.SetTabs([.. tabs.Select(tab => new FlyoutTab(tab.Label, FlyoutTabState.Ready))]);
         Strip.SelectionChanged += (_, _) =>

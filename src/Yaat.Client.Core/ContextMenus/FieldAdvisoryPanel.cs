@@ -62,20 +62,10 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     private readonly AdvisorySend _sender;
     private readonly Action _close;
     private readonly TextBlock _titleNow = new();
-    private readonly TextBlock _ghostView = new()
-    {
-        FontSize = 11,
-        Foreground = HintBrush,
-        Margin = new Thickness(0, 3, 0, 0),
-    };
-    private readonly TextBlock _sendCommand = new()
-    {
-        FontSize = 12,
-        Foreground = CommandBrush,
-        VerticalAlignment = VerticalAlignment.Center,
-    };
-    private readonly TextBlock _rowName = new() { FontSize = 13, FontWeight = FontWeight.SemiBold };
-    private readonly TextBlock _rowWhere = GroundTrafficLook.Subtle("", 11);
+    private readonly TextBlock _ghostView = new TextBlock() { Foreground = HintBrush, Margin = new Thickness(0, 3, 0, 0) }.UseSmall();
+    private readonly TextBlock _sendCommand = new TextBlock() { Foreground = CommandBrush, VerticalAlignment = VerticalAlignment.Center }.UseBody();
+    private readonly TextBlock _rowName = new TextBlock() { FontWeight = FontWeight.SemiBold }.UseBody();
+    private readonly TextBlock _rowWhere = GroundTrafficLook.Subtle("", MenuText.SmallKey);
     private readonly IBrush? _whereBrush;
     private IDisposable? _updates;
     private int? _clock;
@@ -168,33 +158,25 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
 
     /// <summary>The line the pilot hears for a complete advisory, in quotes; hidden for any other.</summary>
     public TextBlock SpokenText { get; } =
-        new()
+        new TextBlock()
         {
-            FontSize = 12.5,
             FontStyle = FontStyle.Italic,
             Foreground = SoloAdvisoryPanel.KeyCapText,
             TextWrapping = TextWrapping.Wrap,
             IsVisible = false,
-        };
+        }.UseBody();
 
     /// <summary>The check line, always <see cref="NotCheckedText"/>.</summary>
     public TextBlock CheckText { get; } =
-        new()
+        new TextBlock()
         {
             Text = NotCheckedText,
-            FontSize = 11.5,
             Foreground = HintBrush,
             TextWrapping = TextWrapping.Wrap,
-        };
+        }.UseSmall();
 
     /// <summary>The note under the advisory: the sim's refusal, a send that never reached it, or the parts Enter still needs.</summary>
-    public TextBlock NoteText { get; } =
-        new()
-        {
-            FontSize = 11.5,
-            TextWrapping = TextWrapping.Wrap,
-            IsVisible = false,
-        };
+    public TextBlock NoteText { get; } = new TextBlock() { TextWrapping = TextWrapping.Wrap, IsVisible = false }.UseSmall();
 
     /// <summary>The send button, enabled once the advisory is complete.</summary>
     public Button SendButton { get; }
@@ -294,12 +276,7 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     {
         QuickCommandGlyph glyph =
             QuickCommandGlyphs.For(MenuIds.ApproachReportFieldInSight) ?? throw new InvalidOperationException("No Report field in sight glyph.");
-        var sub = new TextBlock
-        {
-            Text = BoxSub,
-            FontSize = 11.5,
-            Foreground = SubBrush,
-        };
+        TextBlock sub = new TextBlock { Text = BoxSub, Foreground = SubBrush }.UseSmall();
         FlyoutPanelParts.Mono(sub);
         FlyoutPanelParts.Mono(_ghostView);
         var boxColumn = new StackPanel { Children = { sub, Box, _ghostView } };
@@ -311,19 +288,9 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     /// <summary>The lead, the dial and the stepper, the spoken line, the check line, the send line and the note.</summary>
     private StackPanel AdvisoryView()
     {
-        var field = new Run(_field.Id)
-        {
-            FontSize = 12,
-            FontWeight = FontWeight.SemiBold,
-            Foreground = SoloAdvisoryPanel.StrongBrush,
-        };
+        Run field = new Run(_field.Id) { FontWeight = FontWeight.SemiBold, Foreground = SoloAdvisoryPanel.StrongBrush }.UseBody();
         field.Bind(TextElement.FontFamilyProperty, field.GetResourceObservable(QuickCommandStrip.MonoFontKey));
-        var lead = new TextBlock
-        {
-            FontSize = 11,
-            Foreground = FlyoutPanelParts.TitleBrush,
-            Inlines = [new Run("Field advisory for "), field],
-        };
+        TextBlock lead = new TextBlock { Foreground = FlyoutPanelParts.TitleBrush, Inlines = [new Run("Field advisory for "), field] }.UseSmall();
         AutomationProperties.SetName(lead, Lead);
         var milesRow = new StackPanel
         {
@@ -335,10 +302,9 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
                 new TextBlock
                 {
                     Text = "Miles",
-                    FontSize = 11.5,
                     Foreground = FlyoutPanelParts.TitleBrush,
                     VerticalAlignment = VerticalAlignment.Center,
-                },
+                }.UseSmall(),
                 Miles,
             },
         };
@@ -362,10 +328,9 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
 
     private Button NewSendButton()
     {
-        var button = new Button
+        Button button = new Button
         {
             Content = SendText,
-            FontSize = 11,
             Padding = new Thickness(7, 1),
             MinHeight = 0,
             Foreground = SoloAdvisoryPanel.KeyCapText,
@@ -374,7 +339,7 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
             BorderThickness = new Thickness(1, 1, 1, 2),
             CornerRadius = new CornerRadius(3),
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseSmall();
         AutomationProperties.SetName(button, SendText);
         button.Click += async (_, e) =>
         {
@@ -389,26 +354,24 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     /// </summary>
     private Border FieldRowView()
     {
-        var mark = new TextBlock
+        TextBlock mark = new TextBlock
         {
             Text = SoloAdvisoryPanel.PointedMark,
-            FontSize = 10,
             Foreground = FlyoutPanelParts.NowEdge,
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseSmall();
         _rowName.Text = _field.Id;
         FlyoutPanelParts.Mono(_rowName);
         var nameLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
         nameLine.Children.Add(_rowName);
         if (_field.Name.Length > 0)
         {
-            var name = new TextBlock
+            TextBlock name = new TextBlock
             {
                 Text = $"· {_field.Name}",
-                FontSize = 12,
                 Foreground = SubBrush,
                 VerticalAlignment = VerticalAlignment.Bottom,
-            };
+            }.UseBody();
             FlyoutPanelParts.Mono(name);
             nameLine.Children.Add(name);
         }
@@ -417,10 +380,9 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
             new TextBlock
             {
                 Text = "· destination",
-                FontSize = 11.5,
                 Foreground = SoloAdvisoryPanel.StrongBrush,
                 VerticalAlignment = VerticalAlignment.Bottom,
-            }
+            }.UseSmall()
         );
         var column = new StackPanel
         {

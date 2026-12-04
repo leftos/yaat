@@ -471,22 +471,21 @@ internal sealed class AirborneTrafficRowTemplate : FuncDataTemplate<AirborneTraf
             new TextBlock
             {
                 Text = entry.InSight ? AirborneTrafficFlyout.InSightMark : "",
-                FontSize = 10,
                 Foreground = FlyoutPanelParts.NowEdge,
                 VerticalAlignment = VerticalAlignment.Center,
-            }
+            }.UseSmall()
         );
 
         var nameLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
         nameLine.Children.Add(new TextBlock { Text = entry.Callsign, FontWeight = FontWeight.SemiBold });
         foreach (string dim in NameNotes(entry))
         {
-            nameLine.Children.Add(GroundTrafficLook.Subtle($"· {dim}", 12));
+            nameLine.Children.Add(GroundTrafficLook.Subtle($"· {dim}", MenuText.BodyKey));
         }
 
         var nameColumn = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
         nameColumn.Children.Add(nameLine);
-        nameColumn.Children.Add(GroundTrafficLook.Subtle(entry.Where, 11));
+        nameColumn.Children.Add(GroundTrafficLook.Subtle(entry.Where, MenuText.SmallKey));
         Grid.SetColumn(nameColumn, 1);
         grid.Children.Add(nameColumn);
 
@@ -540,7 +539,7 @@ public sealed class AirborneTrafficPanel : StackPanel
     private readonly Func<string, Task> _choose;
     private readonly MapCueTracker _cue;
     private readonly TextBlock _titleNow = new();
-    private readonly TextBlock _groupCount = new() { FontSize = 11, Foreground = FlyoutPanelParts.TitleBrush };
+    private readonly TextBlock _groupCount = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
     private readonly Grid _groupLine;
     private readonly StackPanel _list = new();
     private readonly TextBlock _emptyText = MutedLine();
@@ -627,14 +626,13 @@ public sealed class AirborneTrafficPanel : StackPanel
 
     /// <summary>The note under the box, <see cref="AirborneTrafficFlyout.NotListed"/>, shown while no listed row can be sent.</summary>
     public TextBlock BoxNote { get; } =
-        new()
+        new TextBlock()
         {
             Text = AirborneTrafficFlyout.NotListed,
-            FontSize = 11,
             Foreground = FlyoutPanelParts.TitleBrush,
             Margin = new Thickness(33, 0, 11, 2),
             IsVisible = false,
-        };
+        }.UseSmall();
 
     /// <summary>The line closing the list while the box's text matches no aircraft (<see cref="AirborneTrafficFlyout.NoMatch"/>).</summary>
     public TextBlock NoMatchText { get; } = MutedLine();
@@ -676,14 +674,13 @@ public sealed class AirborneTrafficPanel : StackPanel
     internal void FocusBoxLater(Func<bool> isOpen) => FlyoutPanelParts.FocusLater(Box, isOpen, () => { });
 
     private static TextBlock MutedLine() =>
-        new()
+        new TextBlock()
         {
-            FontSize = 11,
             Foreground = FlyoutPanelParts.TitleBrush,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(11, 4, 11, 2),
             IsVisible = false,
-        };
+        }.UseSmall();
 
     private Grid TitleLine()
     {
@@ -692,12 +689,11 @@ public sealed class AirborneTrafficPanel : StackPanel
             new TextBlock
             {
                 Text = Title,
-                FontSize = 11,
                 Foreground = FlyoutPanelParts.TitleBrush,
                 VerticalAlignment = VerticalAlignment.Center,
-            }
+            }.UseSmall()
         );
-        _titleNow.FontSize = 11;
+        _titleNow.UseSmall();
         _titleNow.Margin = new Thickness(12, 0, 0, 0);
         _titleNow.VerticalAlignment = VerticalAlignment.Center;
         FlyoutPanelParts.Mono(_titleNow);
@@ -714,13 +710,12 @@ public sealed class AirborneTrafficPanel : StackPanel
 
     private CheckBox NewForceToggle()
     {
-        var toggle = new CheckBox
+        CheckBox toggle = new CheckBox
         {
             Content = AirborneTrafficFlyout.ForceText,
-            FontSize = 11,
             Margin = new Thickness(10, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseSmall();
         ToolTip.SetTip(toggle, AirborneTrafficFlyout.ForceTip);
         AutomationProperties.SetName(toggle, AirborneTrafficFlyout.ForceText);
         toggle.PropertyChanged += (_, e) =>
@@ -736,14 +731,7 @@ public sealed class AirborneTrafficPanel : StackPanel
     private Grid GroupLineView()
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(11, 4, 11, 2) };
-        grid.Children.Add(
-            new TextBlock
-            {
-                Text = AirborneTrafficFlyout.GroupTitle,
-                FontSize = 11,
-                Foreground = FlyoutPanelParts.TitleBrush,
-            }
-        );
+        grid.Children.Add(new TextBlock { Text = AirborneTrafficFlyout.GroupTitle, Foreground = FlyoutPanelParts.TitleBrush }.UseSmall());
         FlyoutPanelParts.Mono(_groupCount);
         Grid.SetColumn(_groupCount, 1);
         grid.Children.Add(_groupCount);

@@ -168,14 +168,13 @@ public sealed class PtacRow : Button
         var nameText = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(nameText, 1);
         grid.Children.Add(nameText);
-        var noteText = new TextBlock
+        TextBlock noteText = new TextBlock
         {
             Text = note,
-            FontSize = 12,
             Opacity = 0.8,
             Margin = new Thickness(10, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseBody();
         Grid.SetColumn(noteText, 2);
         grid.Children.Add(noteText);
         Grid.SetColumn(_command, 3);
@@ -254,22 +253,16 @@ public sealed class PtacFlyoutPanel : StackPanel, IFlyoutPanel
 
     private readonly IMenuAircraft? _aircraft;
     private readonly Func<string, Task> _choose;
-    private readonly TextBlock _title = new()
-    {
-        Text = "PTAC",
-        FontSize = 11,
-        Foreground = FlyoutPanelParts.TitleBrush,
-    };
-    private readonly TextBlock _now = new() { FontSize = 11, Foreground = FlyoutPanelParts.TitleBrush };
+    private readonly TextBlock _title = new TextBlock() { Text = "PTAC", Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _now = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
     private readonly TextBlock _headingToken = new();
     private readonly TextBlock _altitudeToken = new();
-    private readonly TextBlock _group = new()
+    private readonly TextBlock _group = new TextBlock()
     {
         Text = "Approach",
-        FontSize = 11,
         Foreground = FlyoutPanelParts.TitleBrush,
         Margin = new Thickness(11, 4, 11, 2),
-    };
+    }.UseSmall();
     private readonly StackPanel _list = new();
     private readonly List<PtacRow> _rows = [];
     private bool _hasApproaches;
@@ -322,14 +315,13 @@ public sealed class PtacFlyoutPanel : StackPanel, IFlyoutPanel
 
     /// <summary>The caption under the toggle while Forced is on (<see cref="PtacFlyout.ForcedCaption"/>).</summary>
     public TextBlock ForcedCaption { get; } =
-        new()
+        new TextBlock()
         {
             Text = PtacFlyout.ForcedCaption,
-            FontSize = 11,
             Foreground = FlyoutPanelParts.TitleBrush,
             Margin = new Thickness(11, 0, 11, 2),
             IsVisible = false,
-        };
+        }.UseSmall();
 
     /// <summary>The refusal under the Heading box (<see cref="FixValueFlyout.InvalidHeading"/>).</summary>
     public TextBlock HeadingError { get; } = Refusal(FixValueFlyout.InvalidHeading);
@@ -339,13 +331,12 @@ public sealed class PtacFlyoutPanel : StackPanel, IFlyoutPanel
 
     /// <summary>The faint note in the rows' place when there is no approach to list.</summary>
     public TextBlock EmptyNote { get; } =
-        new()
+        new TextBlock()
         {
-            FontSize = 12,
             Foreground = NoteBrush,
             Margin = new Thickness(11, 2, 11, 4),
             IsVisible = false,
-        };
+        }.UseBody();
 
     /// <summary>The title line's right side: the present heading and altitude.</summary>
     public string Now => _now.Text ?? "";
@@ -431,14 +422,13 @@ public sealed class PtacFlyoutPanel : StackPanel, IFlyoutPanel
     }
 
     private static TextBlock Refusal(string text) =>
-        new()
+        new TextBlock()
         {
             Text = text,
-            FontSize = 11,
             Foreground = FlyoutPanelParts.RefusalBrush,
             Margin = new Thickness(33, 0, 11, 2),
             IsVisible = false,
-        };
+        }.UseSmall();
 
     private static void AddShown(List<string> lines, TextBlock text)
     {

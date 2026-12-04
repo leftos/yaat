@@ -15,20 +15,19 @@ namespace Yaat.Client.ContextMenus;
 /// </summary>
 public sealed class SoloTrafficRowButton : Button
 {
-    private readonly TextBlock _mark = new()
+    private readonly TextBlock _mark = new TextBlock()
     {
-        FontSize = 10,
         Foreground = FlyoutPanelParts.NowEdge,
         VerticalAlignment = VerticalAlignment.Center,
-    };
+    }.UseSmall();
     internal static readonly IImmutableSolidColorBrush PointedFill = new ImmutableSolidColorBrush(Color.FromArgb(0x21, 0x8F, 0xC1, 0xFF));
     private static readonly IImmutableSolidColorBrush TypeBrush = new ImmutableSolidColorBrush(Color.Parse("#9AA3AD"));
     private static readonly IImmutableSolidColorBrush LegBrush = new ImmutableSolidColorBrush(Color.Parse("#E4E7EB"));
     private static readonly IImmutableSolidColorBrush YourCallBrush = new ImmutableSolidColorBrush(Color.Parse("#7FD1B9"));
-    private readonly TextBlock _name = new() { FontSize = 13, FontWeight = FontWeight.SemiBold };
-    private readonly TextBlock _type = new() { FontSize = 12, Foreground = TypeBrush };
-    private readonly TextBlock _leg = new() { FontSize = 11.5, Foreground = LegBrush };
-    private readonly TextBlock _where = GroundTrafficLook.Subtle("", 11);
+    private readonly TextBlock _name = new TextBlock() { FontWeight = FontWeight.SemiBold }.UseBody();
+    private readonly TextBlock _type = new TextBlock() { Foreground = TypeBrush }.UseBody();
+    private readonly TextBlock _leg = new TextBlock() { Foreground = LegBrush }.UseSmall();
+    private readonly TextBlock _where = GroundTrafficLook.Subtle("", MenuText.SmallKey);
     private readonly TextBlock _command = FlyoutPanelParts.CommandText("");
     private string _notes = "";
 

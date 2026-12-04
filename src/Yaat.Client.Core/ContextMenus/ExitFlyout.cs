@@ -672,15 +672,14 @@ public sealed class ExitRowTemplate : FuncDataTemplate<ExitRow>
         Grid.SetColumn(distance, 2);
         grid.Children.Add(distance);
 
-        var command = new TextBlock
+        TextBlock command = new TextBlock
         {
             Text = row.Command,
-            FontSize = 12,
             Opacity = 0.7,
             Margin = new Thickness(16, 0, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseBody();
         command.Bind(TextBlock.FontFamilyProperty, command.GetResourceObservable(QuickCommandStrip.MonoFontKey));
         Grid.SetColumn(command, 3);
         grid.Children.Add(command);
@@ -694,14 +693,13 @@ public sealed class ExitRowTemplate : FuncDataTemplate<ExitRow>
         view.Children.Add(new TextBlock { Text = row.Name, VerticalAlignment = VerticalAlignment.Center });
         if (row.Note is { } note)
         {
-            var noteView = new TextBlock
+            TextBlock noteView = new TextBlock
             {
                 Text = $" · {note}",
-                FontSize = 12,
                 Opacity = 0.8,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
-            };
+            }.UseBody();
             Grid.SetColumn(noteView, 1);
             view.Children.Add(noteView);
         }
@@ -731,14 +729,13 @@ public sealed class ExitFlyoutTitleTemplate : FuncDataTemplate<ExitFlyoutTitle>
     private static Grid Build(ExitFlyoutTitle title)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        grid.Children.Add(new TextBlock { Text = title.Text, FontSize = 11 });
-        var note = new TextBlock
+        grid.Children.Add(new TextBlock { Text = title.Text }.UseSmall());
+        TextBlock note = new TextBlock
         {
             Text = title.Note,
-            FontSize = 11,
             Margin = new Thickness(16, 0, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
-        };
+        }.UseSmall();
         note.Bind(TextBlock.FontFamilyProperty, note.GetResourceObservable(QuickCommandStrip.MonoFontKey));
         Grid.SetColumn(note, 1);
         grid.Children.Add(note);
@@ -896,13 +893,12 @@ public sealed class ExitAtBoxTemplate : FuncDataTemplate<ExitAtBox>
         Grid.SetColumn(name, 1);
         grid.Children.Add(name);
 
-        var command = new TextBlock
+        TextBlock command = new TextBlock
         {
-            FontSize = 12,
             Margin = new Thickness(16, 0, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseBody();
         command.Bind(TextBlock.FontFamilyProperty, command.GetResourceObservable(QuickCommandStrip.MonoFontKey));
         Grid.SetColumn(command, 2);
         grid.Children.Add(command);

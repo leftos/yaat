@@ -713,7 +713,7 @@ public static class GroundTrafficFlyout
                 }
             };
             _box.AddHandler(InputElement.KeyDownEvent, OnBoxKeyDown, RoutingStrategies.Tunnel);
-            _hint = GroundTrafficLook.Subtle(FollowTopMatchHint, 11);
+            _hint = GroundTrafficLook.Subtle(FollowTopMatchHint, MenuText.SmallKey);
             _scroll = new ScrollViewer
             {
                 Name = FollowListName,
@@ -800,7 +800,7 @@ public static class GroundTrafficFlyout
 
         private static TextBlock EmptyLine()
         {
-            TextBlock line = GroundTrafficLook.Subtle(NoTrafficText, 12);
+            TextBlock line = GroundTrafficLook.Subtle(NoTrafficText, MenuText.BodyKey);
             line.Padding = new Thickness(8, 4);
             return line;
         }
@@ -831,14 +831,13 @@ public static class GroundTrafficFlyout
         }
 
         private static TextBlock SectionTitle(string text) =>
-            new()
+            new TextBlock()
             {
                 Text = text,
-                FontSize = 12,
                 FontWeight = FontWeight.SemiBold,
                 Foreground = SectionTitleBrush,
                 Padding = new Thickness(8, 4),
-            };
+            }.UseBody();
 
         private void Refill()
         {
@@ -1216,15 +1215,11 @@ internal static class GroundTrafficLook
     /// <summary>The parked mark's colour.</summary>
     public static readonly IImmutableSolidColorBrush ParkedBrush = new ImmutableSolidColorBrush(Color.Parse("#8C95A0"));
 
-    /// <summary>A text in the dim face at <paramref name="fontSize"/>.</summary>
-    public static TextBlock Subtle(string text, double fontSize)
+    /// <summary>A text in the dim face at the ramp size <paramref name="fontSizeKey"/> (a <c>MenuText</c> key).</summary>
+    public static TextBlock Subtle(string text, string fontSizeKey)
     {
-        var block = new TextBlock
-        {
-            Text = text,
-            FontSize = fontSize,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        var block = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center };
+        MenuText.Use(block, fontSizeKey);
         block.Bind(TextBlock.ForegroundProperty, block.GetResourceObservable(SubtleTextBrushKey));
         return block;
     }
@@ -1232,7 +1227,7 @@ internal static class GroundTrafficLook
     /// <summary>A command in the dim monospace face, right-aligned.</summary>
     public static TextBlock Command(string command)
     {
-        TextBlock block = Subtle(command, 12);
+        TextBlock block = Subtle(command, MenuText.BodyKey);
         block.HorizontalAlignment = HorizontalAlignment.Right;
         block.Bind(TextBlock.FontFamilyProperty, block.GetResourceObservable(QuickCommandStrip.MonoFontKey));
         return block;
@@ -1262,10 +1257,9 @@ internal sealed class GroundTrafficRowTemplate : FuncDataTemplate<GroundTrafficF
                 {
                     Text = row.Traffic.IsMoving ? "▶" : "■",
                     Width = 14,
-                    FontSize = 10,
                     Foreground = row.Traffic.IsMoving ? GroundTrafficLook.MovingBrush : GroundTrafficLook.ParkedBrush,
                     VerticalAlignment = VerticalAlignment.Center,
-                }
+                }.UseSmall()
             );
         }
         else
@@ -1277,14 +1271,14 @@ internal sealed class GroundTrafficRowTemplate : FuncDataTemplate<GroundTrafficF
         nameLine.Children.Add(new TextBlock { Text = row.Traffic.Callsign, FontWeight = FontWeight.SemiBold });
         if (row.Traffic.AircraftType.Length > 0)
         {
-            TextBlock type = GroundTrafficLook.Subtle(row.Traffic.AircraftType, 12);
+            TextBlock type = GroundTrafficLook.Subtle(row.Traffic.AircraftType, MenuText.BodyKey);
             type.Opacity = 0.75;
             nameLine.Children.Add(type);
         }
 
         var nameColumn = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
         nameColumn.Children.Add(nameLine);
-        nameColumn.Children.Add(GroundTrafficLook.Subtle(row.State, 11));
+        nameColumn.Children.Add(GroundTrafficLook.Subtle(row.State, MenuText.SmallKey));
         if (row.NoConflictPredicted)
         {
             nameColumn.Children.Add(NoConflictLine());
@@ -1307,7 +1301,7 @@ internal sealed class GroundTrafficRowTemplate : FuncDataTemplate<GroundTrafficF
     /// <summary><see cref="GroundTrafficFlyout.NoConflictPredictedText"/> in the dim face, fainter, on its own line under the state.</summary>
     private static TextBlock NoConflictLine()
     {
-        TextBlock note = GroundTrafficLook.Subtle(GroundTrafficFlyout.NoConflictPredictedText, 11);
+        TextBlock note = GroundTrafficLook.Subtle(GroundTrafficFlyout.NoConflictPredictedText, MenuText.SmallKey);
         note.Opacity = 0.6;
         return note;
     }
@@ -1325,15 +1319,8 @@ internal sealed class GroundTrafficTitleTemplate : FuncDataTemplate<GroundTraffi
     private static Grid Build(GroundTrafficFlyoutTitle title)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
-        grid.Children.Add(
-            new TextBlock
-            {
-                Text = title.Title,
-                FontSize = 12,
-                FontWeight = FontWeight.SemiBold,
-            }
-        );
-        TextBlock note = GroundTrafficLook.Subtle(title.Note, 11);
+        grid.Children.Add(new TextBlock { Text = title.Title, FontWeight = FontWeight.SemiBold }.UseBody());
+        TextBlock note = GroundTrafficLook.Subtle(title.Note, MenuText.SmallKey);
         Grid.SetColumn(note, 1);
         grid.Children.Add(note);
         return grid;
@@ -1356,12 +1343,12 @@ internal sealed class GroundTrafficMoreRowTemplate : FuncDataTemplate<GroundTraf
         label.Children.Add(new TextBlock { Text = row.Label, VerticalAlignment = VerticalAlignment.Center });
         if (row.Note is { } note)
         {
-            label.Children.Add(GroundTrafficLook.Subtle(note, 12));
+            label.Children.Add(GroundTrafficLook.Subtle(note, MenuText.BodyKey));
         }
 
         Grid.SetColumn(label, 1);
         grid.Children.Add(label);
-        TextBlock chevron = GroundTrafficLook.Subtle(row.Expanded ? "▴" : "▾", 12);
+        TextBlock chevron = GroundTrafficLook.Subtle(row.Expanded ? "▴" : "▾", MenuText.BodyKey);
         Grid.SetColumn(chevron, 2);
         grid.Children.Add(chevron);
         return grid;

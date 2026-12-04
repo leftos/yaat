@@ -110,13 +110,8 @@ public sealed class SpeedFlyoutPanel : StackPanel, IFlyoutPanel
     private readonly List<Button> _knotChips;
     private readonly List<Button> _machChips;
     private readonly Dictionary<Button, string> _commands = [];
-    private readonly TextBlock _titleNow = new() { FontSize = 11, Foreground = FlyoutPanelParts.TitleBrush };
-    private readonly TextBlock _title = new()
-    {
-        Text = "Assign speed",
-        FontSize = 11,
-        Foreground = FlyoutPanelParts.TitleBrush,
-    };
+    private readonly TextBlock _titleNow = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _title = new TextBlock() { Text = "Assign speed", Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
     private Button? _pointed;
     private int? _nowKnots;
     private int? _nowMach;
@@ -169,13 +164,7 @@ public sealed class SpeedFlyoutPanel : StackPanel, IFlyoutPanel
     public Button FinalApproachRow { get; }
 
     /// <summary>The Final approach speed row's note: the filed type's approach speed (<c>144 kt</c>), empty without a filed type.</summary>
-    public TextBlock FinalApproachNote { get; } =
-        new()
-        {
-            FontSize = 12,
-            Opacity = 0.8,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+    public TextBlock FinalApproachNote { get; } = new TextBlock() { Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center }.UseBody();
 
     /// <summary>The knots chips, lowest first; fixed for the panel's life.</summary>
     public IReadOnlyList<Button> KnotChips => _knotChips;
@@ -356,7 +345,7 @@ public sealed class SpeedFlyoutPanel : StackPanel, IFlyoutPanel
         };
         Grid.SetColumn(name, 1);
         grid.Children.Add(name);
-        Readout.FontSize = 12;
+        Readout.UseBody();
         Readout.Margin = new Thickness(16, 0, 0, 0);
         Readout.HorizontalAlignment = HorizontalAlignment.Right;
         Readout.VerticalAlignment = VerticalAlignment.Center;
@@ -387,15 +376,14 @@ public sealed class SpeedFlyoutPanel : StackPanel, IFlyoutPanel
         };
         Grid.SetColumn(name, 1);
         grid.Children.Add(name);
-        var commandText = new TextBlock
+        TextBlock commandText = new TextBlock
         {
             Text = command,
-            FontSize = 12,
             Opacity = 0.7,
             Margin = new Thickness(16, 0, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.UseBody();
         FlyoutPanelParts.Mono(commandText);
         Grid.SetColumn(commandText, 2);
         grid.Children.Add(commandText);
@@ -415,10 +403,9 @@ public sealed class SpeedFlyoutPanel : StackPanel, IFlyoutPanel
     /// <summary>A chip showing <paramref name="label"/> and sending <paramref name="command"/>, which its tooltip names.</summary>
     private Button Chip(string label, string command)
     {
-        var chip = new Button
+        Button chip = new Button
         {
             Content = label,
-            FontSize = 12,
             Width = 46,
             Height = 26,
             Margin = new Thickness(1.5),
@@ -426,7 +413,7 @@ public sealed class SpeedFlyoutPanel : StackPanel, IFlyoutPanel
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
             CornerRadius = new CornerRadius(3),
-        };
+        }.UseBody();
         chip.Bind(TemplatedControl.FontFamilyProperty, chip.GetResourceObservable(QuickCommandStrip.MonoFontKey));
         ToolTip.SetTip(chip, command);
         AutomationProperties.SetName(chip, $"{label} — {command}");
@@ -461,13 +448,12 @@ public sealed class SpeedFlyoutPanel : StackPanel, IFlyoutPanel
     }
 
     private static TextBlock GroupLabel(string text) =>
-        new()
+        new TextBlock()
         {
             Text = text,
-            FontSize = 11,
             Foreground = FlyoutPanelParts.TitleBrush,
             Margin = new Thickness(11, 5, 11, 2),
-        };
+        }.UseSmall();
 
     private static UniformGrid ChipGrid(List<Button> chips)
     {

@@ -501,7 +501,7 @@ internal sealed class HoldShortStopRowTemplate : FuncDataTemplate<HoldShortLadde
                 VerticalAlignment = VerticalAlignment.Center,
             }
         );
-        name.Children.Add(GroundTrafficLook.Subtle($"· {row.Detail}", 12));
+        name.Children.Add(GroundTrafficLook.Subtle($"· {row.Detail}", MenuText.BodyKey));
         Grid.SetColumn(name, 1);
         grid.Children.Add(name);
 
@@ -526,10 +526,9 @@ internal sealed class HoldShortStopRowTemplate : FuncDataTemplate<HoldShortLadde
             Child = new TextBlock
             {
                 Text = badge,
-                FontSize = 10,
                 FontWeight = FontWeight.SemiBold,
                 Foreground = Brushes.Black,
-            },
+            }.UseSmall(),
         };
 }
 
@@ -554,7 +553,7 @@ internal sealed class HoldShortMeRowTemplate : FuncDataTemplate<HoldShortMeRow>
                 VerticalAlignment = VerticalAlignment.Center,
             }
         );
-        line.Children.Add(GroundTrafficLook.Subtle($"· {row.Line}", 12));
+        line.Children.Add(GroundTrafficLook.Subtle($"· {row.Line}", MenuText.BodyKey));
         return line;
     }
 }
@@ -583,7 +582,7 @@ internal sealed class HoldShortEndRowTemplate : FuncDataTemplate<HoldShortDestin
 
         var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
         name.Children.Add(new TextBlock { Text = row.Name, VerticalAlignment = VerticalAlignment.Center });
-        name.Children.Add(GroundTrafficLook.Subtle($"· {HoldShortDestination.RouteEndsHere}", 12));
+        name.Children.Add(GroundTrafficLook.Subtle($"· {HoldShortDestination.RouteEndsHere}", MenuText.BodyKey));
         Grid.SetColumn(name, 1);
         grid.Children.Add(name);
 

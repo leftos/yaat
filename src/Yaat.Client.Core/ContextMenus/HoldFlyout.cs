@@ -471,8 +471,8 @@ public sealed class HoldTurnsFlyoutPanel : StackPanel, IFlyoutPanel
     private readonly HoldTurns _preset;
     private readonly IMenuAircraft? _aircraft;
     private readonly Func<string, Task> _choose;
-    private readonly TextBlock _title = new() { FontSize = 11, Foreground = FlyoutPanelParts.TitleBrush };
-    private readonly TextBlock _titleNow = new() { FontSize = 11, Foreground = FlyoutPanelParts.TitleBrush };
+    private readonly TextBlock _title = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _titleNow = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
     private readonly Dictionary<HoldTurns, ToggleButton> _toggles = [];
     private readonly FixListView _fixes;
     private readonly Grid _boxRow;
@@ -551,14 +551,13 @@ public sealed class HoldTurnsFlyoutPanel : StackPanel, IFlyoutPanel
 
     /// <summary>The refusal under the box (<see cref="DirectToFlyout.UnknownFix"/>), shown while the box names no fix.</summary>
     public TextBlock BoxError { get; } =
-        new()
+        new TextBlock()
         {
             Text = DirectToFlyout.UnknownFix,
-            FontSize = 11,
             Foreground = FlyoutPanelParts.RefusalBrush,
             Margin = new Thickness(33, 0, 11, 2),
             IsVisible = false,
-        };
+        }.UseSmall();
 
     /// <summary>
     /// The command Enter in the box sends now: the outlined row's, else the typed fix or fix-radial-distance's when the navigation

@@ -193,8 +193,8 @@ public sealed class VfrAltitudePanel : StackPanel, IFlyoutPanel
     private readonly List<(Button Button, Cell Parts)> _thousandCells = [];
     private readonly List<(Button Button, Cell Parts)> _hundredCells = [];
     private readonly List<ToggleButton> _toggles = [];
-    private readonly TextBlock _titleNow = new() { FontSize = 11, Foreground = FlyoutPanelParts.TitleBrush };
-    private readonly TextBlock _hint = new() { FontSize = 11, Foreground = FlyoutPanelParts.TitleBrush };
+    private readonly TextBlock _titleNow = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _hint = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
     private VfrAltitudeReading _reading;
     private int? _hovered;
 
@@ -205,12 +205,7 @@ public sealed class VfrAltitudePanel : StackPanel, IFlyoutPanel
         _choose = choose;
         MaxWidth = MenuCommandRow.RowMaxWidth;
         MinWidth = 344;
-        var title = new TextBlock
-        {
-            Text = "Altitude",
-            FontSize = 11,
-            Foreground = FlyoutPanelParts.TitleBrush,
-        };
+        TextBlock title = new TextBlock { Text = "Altitude", Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
         Children.Add(FlyoutPanelParts.TitleLine(title, _titleNow));
         Box = AltitudePanelParts.Box(AltitudeFlyout.BoxPlaceholder, 150);
         Box.PropertyChanged += (_, e) =>
@@ -252,14 +247,17 @@ public sealed class VfrAltitudePanel : StackPanel, IFlyoutPanel
     /// <summary>The command the box sends now; null while it holds no altitude the flyout offers.</summary>
     public string? BoxCommand { get; private set; }
 
+    /// <summary>The header value's size relative to the body size: 20 pt at 12.</summary>
+    private const double HeaderValueScale = 20.0 / 12;
+
     /// <summary>The value header's value: the picked thousand plus the hundred under the pointer, or <c>—</c> before a pick.</summary>
-    public TextBlock HeaderValue { get; } = new() { FontSize = 20, FontWeight = FontWeight.SemiBold };
+    public TextBlock HeaderValue { get; } = new TextBlock { FontWeight = FontWeight.SemiBold }.UseBodyScaled(HeaderValueScale);
 
     /// <summary>The value header's mode note: <c>maintain</c>, <c>at or above</c> or <c>at or below</c>.</summary>
-    public TextBlock HeaderNote { get; } = new() { FontSize = 11.5, Foreground = FlyoutPanelParts.TitleBrush };
+    public TextBlock HeaderNote { get; } = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
 
     /// <summary>The value header's command: what the header's value sends, or the verb with <c>···</c> before a pick.</summary>
-    public TextBlock HeaderCommand { get; } = new() { FontSize = 12, Opacity = 0.85 };
+    public TextBlock HeaderCommand { get; } = new TextBlock() { Opacity = 0.85 }.UseBody();
 
     /// <summary>The value header as one line: <c>5,000 at or above · CM A5000</c>.</summary>
     public string Header => $"{HeaderValue.Text} {HeaderNote.Text} · {HeaderCommand.Text}";
@@ -397,10 +395,9 @@ public sealed class VfrAltitudePanel : StackPanel, IFlyoutPanel
                 new TextBlock
                 {
                     Text = heading,
-                    FontSize = 11,
                     Foreground = FlyoutPanelParts.TitleBrush,
                     Margin = new Thickness(4, 0, 4, 2),
-                },
+                }.UseSmall(),
                 content,
             },
         };
@@ -410,16 +407,16 @@ public sealed class VfrAltitudePanel : StackPanel, IFlyoutPanel
     {
         var parts = new Cell();
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("16,*,Auto") };
-        parts.Glyph.FontSize = 12;
+        parts.Glyph.UseBody();
         parts.Glyph.HorizontalAlignment = HorizontalAlignment.Center;
         parts.Glyph.VerticalAlignment = VerticalAlignment.Center;
         grid.Children.Add(parts.Glyph);
-        parts.Value.FontSize = 13;
+        parts.Value.UseBody();
         parts.Value.VerticalAlignment = VerticalAlignment.Center;
         FlyoutPanelParts.Mono(parts.Value);
         Grid.SetColumn(parts.Value, 1);
         grid.Children.Add(parts.Value);
-        parts.Note.FontSize = 11;
+        parts.Note.UseSmall();
         parts.Note.Margin = new Thickness(6, 0, 0, 0);
         parts.Note.VerticalAlignment = VerticalAlignment.Center;
         FlyoutPanelParts.Mono(parts.Note);

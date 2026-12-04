@@ -170,7 +170,7 @@ public abstract class FixValueFlyoutPanel : StackPanel, IFlyoutPanel
 {
     private readonly IMenuAircraft? _aircraft;
     private readonly Func<string, Task> _choose;
-    private readonly TextBlock _titleNow = new() { FontSize = 11, Foreground = FlyoutPanelParts.TitleBrush };
+    private readonly TextBlock _titleNow = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
     private readonly FixListView _fixes;
 
     /// <summary>
@@ -184,12 +184,7 @@ public abstract class FixValueFlyoutPanel : StackPanel, IFlyoutPanel
         _choose = choose;
         MaxWidth = MenuCommandRow.RowMaxWidth;
         Glyph = QuickCommandGlyphs.For(glyphId) ?? throw new InvalidOperationException($"No glyph for {glyphId}.");
-        Title = new TextBlock
-        {
-            Text = title,
-            FontSize = 11,
-            Foreground = FlyoutPanelParts.TitleBrush,
-        };
+        Title = new TextBlock { Text = title, Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
         Box = ValueBox(FixValueFlyout.FixBoxName, FixValueFlyout.FixPlaceholder, "Fix", 190);
         _fixes = new FixListView(
             aircraft,
@@ -213,13 +208,7 @@ public abstract class FixValueFlyoutPanel : StackPanel, IFlyoutPanel
     public TextBlock BoxError { get; } = FlyoutPanelParts.Refusal(DirectToFlyout.UnknownFix);
 
     /// <summary>The caption under the boxes: what Enter sends, as a controller says it; hidden while it cannot send.</summary>
-    public TextBlock Caption { get; } =
-        new()
-        {
-            FontSize = 12,
-            Margin = new Thickness(11, 2, 11, 2),
-            IsVisible = false,
-        };
+    public TextBlock Caption { get; } = new TextBlock() { Margin = new Thickness(11, 2, 11, 2), IsVisible = false }.UseBody();
 
     /// <summary>The fix Enter in a box sends for: the outlined row's, else the typed fix; null while the box names none.</summary>
     public string? BoxFix => OutlinedRow?.Fix ?? FixValueFlyout.TypedFix(Box.Text ?? "");

@@ -103,16 +103,15 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     private readonly AdvisorySend _sender;
     private readonly Action _close;
     private readonly TextBlock _titleNow = new();
-    private readonly TextBlock _ghostView = new()
+    private readonly TextBlock _ghostView = new TextBlock()
     {
-        FontSize = 11,
         Foreground = FlyoutPanelParts.TitleBrush,
         Margin = new Thickness(0, 1, 0, 0),
-    };
+    }.UseSmall();
     private readonly WrapPanel _checkLine = new() { Orientation = Orientation.Horizontal };
     private readonly Border _checkBorder;
     private readonly StackPanel _list = new();
-    private readonly TextBlock _groupCount = new() { FontSize = 11, Foreground = FlyoutPanelParts.TitleBrush };
+    private readonly TextBlock _groupCount = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
     private readonly Grid _groupLine;
     private readonly TextBlock _emptyText = MutedLine();
     private readonly StackPanel _builderBody = new() { Margin = new Thickness(11, 2, 11, 4), IsVisible = false };
@@ -220,37 +219,34 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
 
     /// <summary>The line the pilot hears for a complete call, in quotes; hidden for any other.</summary>
     public TextBlock SpokenText { get; } =
-        new()
+        new TextBlock()
         {
-            FontSize = 11,
             FontStyle = FontStyle.Italic,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(33, 2, 11, 0),
             IsVisible = false,
-        };
+        }.UseSmall();
 
     /// <summary>The note under the advisory: the sim's refusal, a send that never reached it, or the parts Enter still needs.</summary>
     public TextBlock NoteText { get; } =
-        new()
+        new TextBlock()
         {
-            FontSize = 11,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(33, 0, 11, 2),
             IsVisible = false,
-        };
+        }.UseSmall();
 
     /// <summary>The line closing the list while a typed filter matches no aircraft.</summary>
     public TextBlock NoMatchText { get; } = MutedLine();
 
     /// <summary>The builder's fold, <c>▸ Builder</c> or <c>▾ Builder</c>.</summary>
     public Button BuilderToggle { get; } =
-        new()
+        new Button()
         {
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             Margin = new Thickness(29, 0, 11, 0),
-            FontSize = 11,
-        };
+        }.UseSmall();
 
     /// <summary>Whether the builder is unfolded.</summary>
     public bool IsBuilderOpen { get; private set; }
@@ -365,13 +361,12 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
             new TextBlock
             {
                 Text = title,
-                FontSize = 12.5,
                 FontWeight = FontWeight.SemiBold,
                 Foreground = StrongBrush,
                 VerticalAlignment = VerticalAlignment.Center,
-            }
+            }.UseBody()
         );
-        now.FontSize = 11;
+        now.UseSmall();
         now.Margin = new Thickness(12, 0, 0, 0);
         now.VerticalAlignment = VerticalAlignment.Center;
         FlyoutPanelParts.Mono(now);
@@ -393,11 +388,10 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
             Child = new TextBlock
             {
                 Text = SoloBadge.ToUpperInvariant(),
-                FontSize = 10,
                 FontWeight = FontWeight.SemiBold,
                 LetterSpacing = 0.4,
                 Foreground = GoodBrush,
-            },
+            }.UseSmall(),
         };
         Grid.SetColumn(badge, 2);
         grid.Children.Add(badge);
@@ -405,26 +399,18 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     }
 
     private static TextBlock MutedLine() =>
-        new()
+        new TextBlock()
         {
-            FontSize = 11,
             Foreground = FlyoutPanelParts.TitleBrush,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(11, 4, 11, 2),
             IsVisible = false,
-        };
+        }.UseSmall();
 
     private Grid GroupLineView()
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(11, 4, 11, 2) };
-        grid.Children.Add(
-            new TextBlock
-            {
-                Text = AirborneTrafficFlyout.GroupTitle,
-                FontSize = 11,
-                Foreground = FlyoutPanelParts.TitleBrush,
-            }
-        );
+        grid.Children.Add(new TextBlock { Text = AirborneTrafficFlyout.GroupTitle, Foreground = FlyoutPanelParts.TitleBrush }.UseSmall());
         FlyoutPanelParts.Mono(_groupCount);
         Grid.SetColumn(_groupCount, 1);
         grid.Children.Add(_groupCount);
@@ -574,13 +560,12 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     /// </summary>
     private static TextBlock SegmentText(AdvisorySegment segment)
     {
-        var text = new TextBlock
+        TextBlock text = new TextBlock
         {
             Text = segment.Text,
-            FontSize = 11,
             Margin = new Thickness(0, 0, 5, 0),
             FontWeight = (segment.Tone == AdvisoryTone.Callsign) ? FontWeight.SemiBold : FontWeight.Normal,
-        };
+        }.UseSmall();
         if (ToneBrush(segment.Tone) is { } brush)
         {
             text.Foreground = brush;
@@ -698,12 +683,7 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
             BorderThickness = new Thickness(1, 1, 1, 2),
             CornerRadius = new CornerRadius(3),
             Padding = new Thickness(4, 0),
-            Child = new TextBlock
-            {
-                Text = key,
-                FontSize = 10.5,
-                Foreground = KeyCapText,
-            },
+            Child = new TextBlock { Text = key, Foreground = KeyCapText }.UseSmall(),
         };
 
     /// <summary>The ghost for the box: the row a filter picks among the rows it lists, or the call's next part in its form.</summary>
@@ -1032,14 +1012,7 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
         _builder = null;
         if (pointed is null)
         {
-            _builderBody.Children.Add(
-                new TextBlock
-                {
-                    Text = BuilderHint,
-                    FontSize = 11,
-                    Foreground = FlyoutPanelParts.TitleBrush,
-                }
-            );
+            _builderBody.Children.Add(new TextBlock { Text = BuilderHint, Foreground = FlyoutPanelParts.TitleBrush }.UseSmall());
             return;
         }
 
@@ -1048,21 +1021,15 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
         ]);
         tabs.Margin = new Thickness(0);
         tabs.HorizontalAlignment = HorizontalAlignment.Right;
-        var callsign = new Run(pointed)
-        {
-            FontSize = 12,
-            FontWeight = FontWeight.SemiBold,
-            Foreground = StrongBrush,
-        };
+        Run callsign = new Run(pointed) { FontWeight = FontWeight.SemiBold, Foreground = StrongBrush }.UseBody();
         callsign.Bind(TextElement.FontFamilyProperty, callsign.GetResourceObservable(QuickCommandStrip.MonoFontKey));
-        var lead = new TextBlock
+        TextBlock lead = new TextBlock
         {
-            FontSize = 11,
             Foreground = FlyoutPanelParts.TitleBrush,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 8, 0),
             Inlines = [new Run("Advisory for "), callsign],
-        };
+        }.UseSmall();
         AutomationProperties.SetName(lead, $"Advisory for {pointed}");
         _builderBody.Children.Add(new DockPanel { Children = { lead, tabs } });
         IReadOnlyList<string> points = (form == AdvisoryForm.Over) ? PointsFor(pointed) : [];
@@ -1078,7 +1045,7 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     {
         string? reason = SoloAdvisoryModel.UnavailableReason(form, pointed, TruthOf(form, pointed));
         Button tab = FlyoutPanelParts.SegmentButton(label, first, current);
-        tab.FontSize = 11;
+        tab.UseSmall();
         tab.Padding = new Thickness(7, 3);
         tab.IsEnabled = reason is null;
         tab.Opacity = (reason is null) ? 1 : DisabledTabOpacity;
