@@ -70,9 +70,9 @@ public class PaletteTests
     }
 
     [AvaloniaFact]
-    public void DarkLegacyBrushes_KeepTheirPreviousValues()
+    public void DarkBrushes_MatchSpecAndPreviousGridValues()
     {
-        Assert.Equal(Color.Parse("#B0B0B0"), Brush(ThemeKeys.TextSubtle, ThemeVariant.Dark));
+        Assert.Equal(Color.Parse("#9DA3AD"), Brush(ThemeKeys.TextSubtle, ThemeVariant.Dark));
         Assert.Equal(Color.Parse("#1AFFFFFF"), Brush(ThemeKeys.DataGridAlternateRow, ThemeVariant.Dark));
         Assert.Equal(Color.Parse("#2D5B86"), Brush(ThemeKeys.DataGridSelectedRow, ThemeVariant.Dark));
         Assert.Equal(Color.Parse("#356CA5"), Brush(ThemeKeys.DataGridSelectedRowHover, ThemeVariant.Dark));
@@ -100,6 +100,34 @@ public class PaletteTests
 
             app.RequestedThemeVariant = ThemeVariant.Light;
             Assert.Equal(Brush(ThemeKeys.Surface, ThemeVariant.Light), ((ISolidColorBrush)free.Background!).Color);
+            window.Close();
+        }
+        finally
+        {
+            app.RequestedThemeVariant = original;
+        }
+    }
+
+    [AvaloniaFact]
+    public void ThemeBind_BeforeAttach_ResolvesOnAttachAndFollowsVariant()
+    {
+        Application app = Application.Current!;
+        ThemeVariant? original = app.RequestedThemeVariant;
+        try
+        {
+            app.RequestedThemeVariant = ThemeVariant.Dark;
+            var item = new Border();
+            ThemeBind.Brush(item, Border.BackgroundProperty, ThemeKeys.Surface);
+            ThemeBind.Double(item, Border.OpacityProperty, "UiFontSize");
+
+            var window = new Window { Content = item };
+            window.Show();
+
+            Assert.Equal(Brush(ThemeKeys.Surface, ThemeVariant.Dark), ((ISolidColorBrush)item.Background!).Color);
+            Assert.Equal(12, item.Opacity);
+
+            app.RequestedThemeVariant = ThemeVariant.Light;
+            Assert.Equal(Brush(ThemeKeys.Surface, ThemeVariant.Light), ((ISolidColorBrush)item.Background!).Color);
             window.Close();
         }
         finally

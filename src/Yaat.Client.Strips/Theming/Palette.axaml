@@ -8,7 +8,7 @@
       <SolidColorBrush x:Key="YaatBorderBrush" Color="#3A3C41" />
       <SolidColorBrush x:Key="YaatDividerBrush" Color="#34363B" />
       <SolidColorBrush x:Key="YaatTextBrush" Color="#ECEDEF" />
-      <SolidColorBrush x:Key="SubtleTextBrush" Color="#B0B0B0" />
+      <SolidColorBrush x:Key="SubtleTextBrush" Color="#9DA3AD" />
       <SolidColorBrush x:Key="YaatAccentBrush" Color="#8EB8FF" />
       <SolidColorBrush x:Key="YaatHoverBrush" Color="#2F4A6E" />
       <SolidColorBrush x:Key="YaatSelectionBrush" Color="#2D5B86" />
