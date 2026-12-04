@@ -25,8 +25,11 @@ namespace Yaat.Sim.Commands;
 /// controller typed: it keeps the approach when a direct to its last fix alone would and the typed fixes of the procedure
 /// come in procedure order, none of them flown; the fixes before the last are flown first as a lead-in, with no hold at any
 /// of them, then the approach from the last. A held altitude stands through a lead-in fix from which no published segment
-/// is flown (AIM 5-4-6.h.1), and through every lead-in to a procedure turn flown first. Every other direct falls through to
-/// the dispatcher's phase clear, as before.
+/// is flown (AIM 5-4-6.h.1), and through every lead-in to a procedure turn flown first. A constrained DCTF is judged on its
+/// fixes the same way, and its crossings and those of each CFIX in its block are written on the chain after the direct
+/// (<see cref="ApproachDirectCrossings"/>); an enroute lead-in with a crossing, or one on another transition, then holds
+/// the crossed altitude to the first approach fix (7110.65 4-8-1.b.2; AIM 5-4-7.f). Every other direct falls through to the
+/// dispatcher's phase clear, as before.
 /// </summary>
 internal static class ApproachDirectTo
 {
@@ -79,7 +82,8 @@ internal static class ApproachDirectTo
 
     /// <summary>
     /// Whether the phase chain must not be cleared for a block: it holds a direct the cleared approach keeps, and every other
-    /// command in it that the current phase would clear for is one too. Changes nothing: the keep itself is applied when the
+    /// command in it that the current phase would clear for is one too, or a CFIX, which the direct carries as one of its
+    /// crossings (<see cref="ApproachDirectCrossings"/>). Changes nothing: the keep itself is applied when the
     /// block's command applies (<see cref="TryKeep"/>).
     /// </summary>
     /// <param name="aircraft">The aircraft the block is for.</param>
@@ -87,32 +91,55 @@ internal static class ApproachDirectTo
     /// <returns>True when the block keeps the approach.</returns>
     public static bool KeepsApproach(AircraftState aircraft, IReadOnlyList<ParsedCommand> commands)
     {
-        if ((aircraft.Phases?.CurrentPhase is not { } phase) || !commands.Any(c => FindKeep(c, aircraft) is not null))
+        if ((aircraft.Phases?.CurrentPhase is not { } phase) || !commands.Any(c => KeepsWithItsCrossings(c, commands, aircraft)))
         {
             return false;
         }
 
-        return commands.All(c => (FindKeep(c, aircraft) is not null) || !ClearsThePhase(c, phase));
+        return commands.All(c => KeepsWithItsCrossings(c, commands, aircraft) || !ClearsThePhase(c, phase));
     }
 
+    /// <summary>
+    /// Whether <paramref name="command"/> is a direct the approach keeps with the crossings of its block: not one whose keep
+    /// changes nothing (a fix ahead on the final) while it carries a crossing, which is left to the dispatcher's clear as
+    /// before (a crossing on the final is YAAT-3432). The gate also matches a direct to a hold-in-lieu or procedure-turn fix
+    /// while that hold or turn is flown, so such a direct with a crossing is cleared too.
+    /// </summary>
+    private static bool KeepsWithItsCrossings(ParsedCommand command, IReadOnlyList<ParsedCommand> block, AircraftState aircraft) =>
+        (FindKeep(command, aircraft) is { } plan) && !(ChangesNothing(plan) && (ApproachDirectCrossings.CrossingsOf(command, block).Count > 0));
+
+    private static bool ChangesNothing(KeepPlan plan) => (plan.Rebuild is null) && (plan.FixIndex < 0) && (plan.LeadIns.Count == 0);
+
     private static bool ClearsThePhase(ParsedCommand command, Phase phase) =>
-        CommandDispatcher.ReachesPhaseGate(command) && phase.CanAcceptCommand(CommandDescriber.ToCanonicalType(command)).ClearsThePhase;
+        !ApproachDirectCrossings.IsCarriedCrossing(command)
+        && CommandDispatcher.ReachesPhaseGate(command)
+        && phase.CanAcceptCommand(CommandDescriber.ToCanonicalType(command)).ClearsThePhase;
 
     /// <summary>
     /// Applies <paramref name="command"/> as a direct that keeps the cleared approach, when it is one: the chain is re-pointed
     /// at the fix and the readback is the plain command's. The approach clearance, the runway, the landing clearance, the
-    /// straight-in flag and the hold's circuits are left as they are.
+    /// straight-in flag and the hold's circuits are left as they are. The block's crossings are then written on the chain
+    /// (<see cref="ApproachDirectCrossings.Stamp"/>): the message echoes each CFIX written or refused, and the result carries
+    /// the unable of each crossing refused for the readback.
     /// </summary>
     /// <param name="command">The command being applied.</param>
+    /// <param name="block">The commands of its block, the CFIX among them.</param>
     /// <param name="aircraft">The aircraft it applies to.</param>
+    /// <param name="ctx">The dispatch's context.</param>
     /// <returns>The command's result when the approach was kept; null when the command is not such a direct.</returns>
-    public static CommandResult? TryKeep(ParsedCommand command, AircraftState aircraft)
+    public static CommandResult? TryKeep(ParsedCommand command, IReadOnlyList<ParsedCommand> block, AircraftState aircraft, DispatchContext ctx)
     {
-        if ((FindKeep(command, aircraft) is not { } plan) || (aircraft.Phases is not { } phases))
+        if ((FindKeep(command, aircraft) is not { } found) || (aircraft.Phases is not { } phases))
         {
             return null;
         }
 
+        // Only this block's crossings carry a mark: an earlier block's crossing keeps its altitude but is no longer flown at a
+        // lead-in in place of a held altitude.
+        ApproachDirectCrossings.ClearMarksAhead(phases, null);
+        List<ApproachDirectCrossings.Crossing> crossings = ApproachDirectCrossings.CrossingsOf(command, block);
+        KeepPlan plan = WithCrossingHolds(found, phases, crossings.FindAll(c => ApproachDirectCrossings.IsAcceptedOffTheChain(aircraft, c, ctx)));
+        ApproachDirectCrossings.ChainBefore before = ChainBeforeOf(phases, crossings);
         LogKeep(aircraft, plan);
         if (plan.Rebuild is { } rebuild)
         {
@@ -127,8 +154,38 @@ internal static class ApproachDirectTo
             RePoint(aircraft, phases, plan);
         }
 
-        return CommandDispatcher.Ok(plan.Message);
+        int? maintained = ApproachDirectCrossings.MaintainedBefore(command, block);
+        ApproachDirectCrossings.Stamped stamped = ApproachDirectCrossings.Stamp(aircraft, crossings, before, ctx, maintained);
+        return CommandDispatcher.Ok(string.Join(", ", [plan.Message, .. stamped.Echoes])) with { CrossingUnables = stamped.Unables };
     }
+
+    /// <summary>The chain before the direct, for the crossings' unables: their fixes flown on it, and the fixes ahead on it.</summary>
+    private static ApproachDirectCrossings.ChainBefore ChainBeforeOf(PhaseList phases, List<ApproachDirectCrossings.Crossing> crossings) =>
+        new(
+            new HashSet<string>(crossings.Select(c => c.FixName).Where(n => WasFlownOnChain(phases, n)), StringComparer.OrdinalIgnoreCase),
+            new HashSet<string>(FixesAhead(phases).Select(f => f.Name), StringComparer.OrdinalIgnoreCase)
+        );
+
+    /// <summary>
+    /// The plan with each lead-in that carries a crossing and is not on the chain ahead (an enroute fix, or one of another
+    /// transition) keeping a held altitude: the crossing is flown, then the altitude crossed at is held to the first approach
+    /// fix (7110.65 4-8-1.b.2; AIM 5-4-7.f). <paramref name="crossings"/> are the accepted ones only
+    /// (<see cref="ApproachDirectCrossings.IsAcceptedOffTheChain"/>): a refused crossing leaves the lead-in as it was.
+    /// </summary>
+    private static KeepPlan WithCrossingHolds(KeepPlan plan, PhaseList phases, List<ApproachDirectCrossings.Crossing> crossings)
+    {
+        if ((plan.LeadIns.Count == 0) || (crossings.Count == 0))
+        {
+            return plan;
+        }
+
+        List<ApproachFix> ahead = FixesAhead(phases);
+        return plan with { LeadIns = [.. plan.LeadIns.Select(l => HoldsForCrossing(l, ahead, crossings) ? l with { KeepsHold = true } : l)] };
+    }
+
+    private static bool HoldsForCrossing(LeadInFix leadIn, List<ApproachFix> ahead, List<ApproachDirectCrossings.Crossing> crossings) =>
+        crossings.Exists(c => c.FixName.Equals(leadIn.Fix.Name, StringComparison.OrdinalIgnoreCase))
+        && !ahead.Exists(f => f.Name.Equals(leadIn.Fix.Name, StringComparison.OrdinalIgnoreCase));
 
     private static void LogKeep(AircraftState aircraft, KeepPlan plan)
     {
@@ -210,7 +267,10 @@ internal static class ApproachDirectTo
         return ((plan.Rebuild is null) && (plan.FixIndex < 0)) ? null : plan with { LeadIns = leadIns };
     }
 
-    /// <summary>The fixes the controller typed, as the parser counted them before the filed route's remainder.</summary>
+    /// <summary>
+    /// The fixes the controller typed, as the parser counted them before the filed route's remainder; a constrained DCTF's
+    /// fixes are all typed.
+    /// </summary>
     private static DirectFixes? ReadDirect(ParsedCommand command) =>
         command switch
         {
@@ -218,6 +278,7 @@ internal static class ApproachDirectTo
             ForceDirectToCommand f => Typed(f.Fixes, f.TypedFixCount, null),
             TurnLeftDirectToCommand l => Typed(l.Fixes, l.TypedFixCount, TurnDirection.Left),
             TurnRightDirectToCommand r => Typed(r.Fixes, r.TypedFixCount, TurnDirection.Right),
+            ConstrainedForceDirectToCommand c => Typed(c.Fixes, c.Fixes.Count, null),
             _ => null,
         };
 
@@ -413,12 +474,15 @@ internal static class ApproachDirectTo
     /// fix go in after that phase, which is left behind with the phases before it, and the lead-in becomes the running phase.
     /// Unless the first lead-in is the running chain phase's current fix, the direct leaves the published route, so with no
     /// altitude assigned the present one is held (<see cref="ApproachAltitudeHold.HoldPresentAltitude"/>); a lead-in fix that
-    /// flies no published segment does not release it. From the current fix nothing is skipped before the first lead-in.
+    /// flies no published segment does not release it. A current fix on a lead-in that keeps a held altitude is off the
+    /// published route too, so it holds the present altitude as well (AIM 5-4-7.f). From the current fix nothing is skipped
+    /// before the first lead-in.
     /// </summary>
     private static void RePointAfterLeadIns(AircraftState aircraft, PhaseList phases, KeepPlan plan)
     {
         PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
-        bool fromCurrentFix = IsCurrentFix(phases, plan.LeadIns[0].Fix.Name);
+        bool offTheRoute =
+            !IsCurrentFix(phases, plan.LeadIns[0].Fix.Name) || (phases.CurrentPhase is ApproachNavigationPhase { KeepsAltitudeHold: true });
         var target = (ApproachNavigationPhase)phases.Phases[plan.PhaseIndex];
         var rest = new ApproachNavigationPhase { Fixes = [.. target.Fixes.Skip(plan.FixIndex)], KeepsAltitudeHold = target.KeepsAltitudeHold };
         phases.Phases.InsertRange(plan.PhaseIndex + 1, [.. LeadInPhases(plan.LeadIns, false, FixesAhead(phases)), rest]);
@@ -430,7 +494,7 @@ internal static class ApproachDirectTo
         }
 
         phases.SkipAheadTo(plan.PhaseIndex + 1, ctx);
-        if (!fromCurrentFix)
+        if (offTheRoute)
         {
             ApproachAltitudeHold.HoldPresentAltitude(aircraft);
         }
@@ -459,7 +523,13 @@ internal static class ApproachDirectTo
             {
                 ResolvedFix fix = leadIns[i].Fix;
                 ApproachFix? onChain = ahead.Find(f => f.Name.Equals(fix.Name, StringComparison.OrdinalIgnoreCase));
-                fixes.Add(new ApproachFix(fix.Name, fix.Lat, fix.Lon, onChain?.Altitude, onChain?.SpeedKts));
+                fixes.Add(
+                    new ApproachFix(fix.Name, fix.Lat, fix.Lon, onChain?.Altitude, onChain?.SpeedKts)
+                    {
+                        CrossingTransmissionId = onChain?.CrossingTransmissionId,
+                        HoldAfterAltitudeFt = onChain?.HoldAfterAltitudeFt,
+                    }
+                );
             }
 
             phases.Add(new ApproachNavigationPhase { Fixes = fixes, KeepsAltitudeHold = keeps });

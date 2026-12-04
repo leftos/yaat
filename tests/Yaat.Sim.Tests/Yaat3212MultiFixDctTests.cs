@@ -418,13 +418,25 @@ public class Yaat3212MultiFixDctTests
     }
 
     [Fact]
-    public void ConstrainedDctf_ThroughAnEnrouteFix_StillCancelsTheApproach()
+    public void ConstrainedDctf_ThroughAnEnrouteFix_KeepsTheApproach()
     {
         (SimulationEngine engine, AircraftState aircraft) = ClearedBeforeSns();
+        ApproachClearance cleared = aircraft.Phases!.ActiveApproach!;
 
         Send(engine, aircraft, "DCTF GONNA/A050 ZEBED");
 
-        AssertCancelled(aircraft);
+        AssertKept(aircraft, cleared);
+        AssertLeadIn(aircraft, keepsHold: true, "GONNA");
+        ApproachNavigationPhase leadIn = Assert.IsType<ApproachNavigationPhase>(aircraft.Phases.CurrentPhase);
+        Assert.Equal(Atc(CifpAltitudeRestrictionType.AtOrAbove, 5000), leadIn.Fixes[0].Altitude);
+        engine.TickOneSecond();
+        Assert.Equal(5000, aircraft.Targets.TargetAltitude);
+        TickUntil(engine, aircraft, () => IsFlyingTo(aircraft, "ZEBED"), 1500);
+        Assert.True(ApproachAltitudeHold.IsHeld(aircraft), "the crossed 5,000 was not held from GONNA");
+        Assert.Equal(5000, aircraft.Targets.AssignedAltitude);
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is HoldingPatternPhase, 1800);
+        Assert.False(ApproachAltitudeHold.IsHeld(aircraft), "the held 5,000 was not released at ZEBED");
+        Assert.Null(aircraft.Targets.AssignedAltitude);
     }
 
     [Fact]

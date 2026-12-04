@@ -36,7 +36,7 @@ public static class SnapshotSchemaMigrator
     /// </summary>
     private static readonly HashSet<string> PatternPhaseFixNames = new(StringComparer.Ordinal) { "PTN-ENTRY", "TDROP-OUT", "TDROP-LI", "TDROP-ABM" };
 
-    public const int CurrentSchemaVersion = 57;
+    public const int CurrentSchemaVersion = 58;
 
     /// <summary>The airtime a pre-V39 transmission time migrates as: those meters stored only the second a call started.</summary>
     public const double LegacyTransmissionSeconds = 3.0;
@@ -505,6 +505,12 @@ public static class SnapshotSchemaMigrator
                 MigrateLegacyKeepsItsPlan(ac.Phases);
             }
         }
+
+        // V57→V58: ApproachFixDto.CrossingTransmissionId and HoldAfterAltitudeFt added (both nullable): the transmission of the
+        //   kept direct's block whose crossing was written on the fix, and the maintain given in that transmission, held from
+        //   the fix once the crossing is flown at a lead-in. No data transformation: a pre-58 fix restores both null, so a
+        //   crossing on a lead-in restored from it is not flown there and the held altitude is kept, as for a crossing not
+        //   given in the direct's block.
 
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }

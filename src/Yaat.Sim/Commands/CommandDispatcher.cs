@@ -79,7 +79,19 @@ public record CommandResult(
     /// training): operator guidance shown in the terminal only, which no pilot says on frequency, so no "unable" is queued.
     /// </summary>
     public bool IsOperatorGuidance { get; init; }
+
+    /// <summary>
+    /// The crossings issued with a direct kept on a cleared approach that the pilot is unable to accept
+    /// (<see cref="ApproachDirectCrossings"/>): each with the command that issued it, so the readback speaks the unable in that
+    /// command's place in the sequence (<see cref="Pilot.PilotResponder.BuildReadbackAsApplied"/>); null or empty for none.
+    /// </summary>
+    public IReadOnlyList<CrossingUnable>? CrossingUnables { get; init; }
 }
+
+/// <summary>A crossing the pilot is unable to accept: the CFIX or constrained DCTF that issued it, and the unable said.</summary>
+/// <param name="Command">The issued command, matched by reference in the readback.</param>
+/// <param name="Speech">The pilot's unable as a clause of the readback, "unable, ...", in its terminal and spoken words.</param>
+public sealed record CrossingUnable(ParsedCommand Command, PilotSpeechText Speech);
 
 /// <summary>
 /// A takeoff or line-up-and-wait clearance given while holding short of a taxiway (<see cref="CommandResult.TaxiwayHoldTakeoff"/>).
@@ -948,6 +960,7 @@ public static class CommandDispatcher
         // ahead of it (applied frontiers, preserved blocks), so it is targeted by index.
         HandlerReadback? firstBlockReadback = null;
         TaxiCommand? firstBlockReRouteAs = null;
+        IReadOnlyList<CrossingUnable>? firstBlockCrossingUnables = null;
         if (firstNewBlockIdx < aircraft.Queue.Blocks.Count)
         {
             CommandBlock firstNewBlock = aircraft.Queue.Blocks[firstNewBlockIdx];
@@ -965,6 +978,7 @@ public static class CommandDispatcher
                 // A handler-built readback (the pilot's runway for an airport-level CVA) rides out with the transmission's result.
                 firstBlockReadback = applyResult.PilotReadback;
                 firstBlockReRouteAs = applyResult.ReRouteAppliedAs;
+                firstBlockCrossingUnables = applyResult.CrossingUnables;
 
                 // ApplyBlock may update NaturalDescription (e.g. implied CAPP resolving approach ID). EnqueueBlocks queued one block per
                 // message, so the blocks beyond those are the follow-ons (JRADO, JRADI, JAWY, DEPART) this apply inserted behind it.
@@ -1041,7 +1055,12 @@ public static class CommandDispatcher
         WarnIndefiniteHoldChain(compound, aircraft);
 
         string fullMessage = string.Join(" ; then ", messages);
-        return new CommandResult(true, fullMessage) { PilotReadback = firstBlockReadback, ReRouteAppliedAs = firstBlockReRouteAs };
+        return new CommandResult(true, fullMessage)
+        {
+            PilotReadback = firstBlockReadback,
+            ReRouteAppliedAs = firstBlockReRouteAs,
+            CrossingUnables = firstBlockCrossingUnables,
+        };
     }
 
     /// <summary>Writes <paramref name="text"/> into the transmission's message slot <paramref name="slot"/>, when it has one.</summary>
@@ -2635,10 +2654,17 @@ public static class CommandDispatcher
         List<CommandBlock> clonePreserved = ClearForIncoming(compound, clone, ctx, out _);
         clone.Queue.Blocks.AddRange(clonePreserved);
 
+        // A CFIX in a block that keeps the approach is applied with the direct, on the chain (ApproachDirectCrossings).
         ParsedBlock firstBlock = compound.Blocks[0];
+        bool keepsApproach = ApproachDirectTo.KeepsApproach(clone, firstBlock.Commands);
         for (int index = 0; index < firstBlock.Commands.Count; index++)
         {
             ParsedCommand cmd = firstBlock.Commands[index];
+            if (keepsApproach && ApproachDirectCrossings.IsCarriedCrossing(cmd))
+            {
+                continue;
+            }
+
             CommandResult result = DryRunApplyCommand(cmd, clone, ForBlockCommand(dryCtx, firstBlock.Commands, index));
             if (!result.Success)
             {
@@ -3724,11 +3750,25 @@ public static class CommandDispatcher
     /// </summary>
     private static bool IsApproachAltitudeAssignment(ParsedCommand cmd) => AssignedAltitudeOf(cmd) is not null;
 
-    /// <summary>Applies an altitude assignment the approach keeps, then holds it until established.</summary>
+    /// <summary>
+    /// Applies an altitude assignment the approach keeps, then holds it until established. A maintain that omits an earlier
+    /// crossing cancels it (AIM 4-4-10.g), so the marks of crossings given in earlier transmissions are cleared from the
+    /// chain (<see cref="ApproachDirectCrossings.ClearMarksAhead"/>); one given in the same transmission stands, and the
+    /// maintain is held after it once it is flown (AIM 4-4-10.g Example 2; <see cref="ApproachDirectCrossings.HoldAfterOwnCrossings"/>).
+    /// A maintain given with a crossing at the fix flown to, on a leg that keeps no hold, is not held: the crossing governs the
+    /// leg and the published approach past it (<see cref="ApproachDirectCrossings.ReleaseForOwnCrossingFlownTo"/>).
+    /// </summary>
     private static CommandResult ApplyAndHoldApproachAltitude(ParsedCommand cmd, AircraftState aircraft, DispatchContext ctx)
     {
         CommandResult result = ApplyCommand(cmd, aircraft, ctx);
-        if (result.Success)
+        if ((!result.Success) || (aircraft.Phases is not { } phases))
+        {
+            return result;
+        }
+
+        ApproachDirectCrossings.ClearMarksAhead(phases, (ctx.TransmissionId == 0) ? null : ctx.TransmissionId);
+        ApproachDirectCrossings.HoldAfterOwnCrossings(phases, ctx.TransmissionId, AssignedAltitudeOf(cmd));
+        if (!ApproachDirectCrossings.ReleaseForOwnCrossingFlownTo(aircraft, phases, ctx.TransmissionId))
         {
             ApproachAltitudeHold.HoldIfOutsideFaf(aircraft, ctx.GroundLayout);
         }
@@ -5960,7 +6000,13 @@ public static class CommandDispatcher
     /// a tower verb goes through <see cref="TryApplyTowerCommand"/>, clearing the phase chain first when it asks to. Anything
     /// else, or with no phase, is <see cref="ApplyCommand"/>.
     /// </summary>
-    private static CommandResult ApplyBlockCommand(ParsedCommand cmd, AircraftState ac, DispatchContext ctx, bool firedFromQueue, bool keepsApproach)
+    private static CommandResult ApplyBlockCommand(
+        ParsedCommand cmd,
+        AircraftState ac,
+        DispatchContext ctx,
+        bool firedFromQueue,
+        IReadOnlyList<ParsedCommand>? keptBlock
+    )
     {
         if (ac.Phases?.CurrentPhase is not { } currentPhase)
         {
@@ -5977,7 +6023,7 @@ public static class CommandDispatcher
 
         // A direct to a fix on the cleared approach, live or fired from the queue, re-points the chain instead of clearing it
         // when its whole block keeps the approach (ApproachDirectTo.KeepsApproach, judged once for the block).
-        if (keepsApproach && (ApproachDirectTo.TryKeep(cmd, ac) is { } kept))
+        if ((keptBlock is not null) && (ApplyInKeptBlock(cmd, ac, keptBlock, ctx) is { } kept))
         {
             return kept;
         }
@@ -5998,6 +6044,18 @@ public static class CommandDispatcher
         ClearPhaseChainForBlock(ac, [cmd], CommandDescriber.DescribeNatural(cmd));
         return ApplyCommand(cmd, ac, ctx);
     }
+
+    /// <summary>
+    /// A command of a block that keeps the approach: the direct re-points the chain and writes the block's crossings on it
+    /// (<see cref="ApproachDirectTo.TryKeep"/>); a CFIX is one of those crossings, applied with the direct, and changes nothing
+    /// itself. Null for any other command.
+    /// </summary>
+    private static CommandResult? ApplyInKeptBlock(
+        ParsedCommand cmd,
+        AircraftState ac,
+        IReadOnlyList<ParsedCommand> keptBlock,
+        DispatchContext ctx
+    ) => ApproachDirectCrossings.IsCarriedCrossing(cmd) ? new CommandResult(true) : ApproachDirectTo.TryKeep(cmd, keptBlock, ac, ctx);
 
     /// <summary>
     /// Builds a deferred action that applies all commands in a block to the aircraft.
@@ -6051,12 +6109,13 @@ public static class CommandDispatcher
         HandlerReadback? readback = null;
         TaxiCommand? reRouteAs = null;
         var taxiReadback = new BlockTaxiReadback();
-        bool keepsApproach = ApproachDirectTo.KeepsApproach(ac, captured);
+        var crossingUnables = new List<CrossingUnable>();
+        IReadOnlyList<ParsedCommand>? keptBlock = ApproachDirectTo.KeepsApproach(ac, captured) ? captured : null;
 
         for (int index = 0; index < captured.Count; index++)
         {
             ParsedCommand cmd = captured[index];
-            CommandResult result = ApplyBlockCommand(cmd, ac, ForBlockCommand(current, captured, index), firedFromQueue, keepsApproach);
+            CommandResult result = ApplyBlockCommand(cmd, ac, ForBlockCommand(current, captured, index), firedFromQueue, keptBlock);
 
             if (!result.Success)
             {
@@ -6077,6 +6136,7 @@ public static class CommandDispatcher
 
             readback ??= result.PilotReadback;
             reRouteAs ??= result.ReRouteAppliedAs;
+            crossingUnables.AddRange(result.CrossingUnables ?? []);
             taxiReadback.Observe(result);
 
             // An APT that switched an airborne aircraft's layout: the rest of the block resolves names there.
@@ -6088,7 +6148,12 @@ public static class CommandDispatcher
 
         CheckVectoringWarning(ac, captured, hadProcedure, hadProcedureAltitudes);
         string? msg = messages.Count > 0 ? string.Join(", ", messages) : null;
-        return new CommandResult(true, msg) { PilotReadback = taxiReadback.Readback(readback, captured, ac), ReRouteAppliedAs = reRouteAs };
+        return new CommandResult(true, msg)
+        {
+            PilotReadback = taxiReadback.Readback(readback, captured, ac),
+            ReRouteAppliedAs = reRouteAs,
+            CrossingUnables = crossingUnables,
+        };
     }
 
     /// <summary>

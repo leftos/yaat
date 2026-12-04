@@ -76,14 +76,18 @@ public class Yaat3198DctKeepsApproachTests
     }
 
     [Fact]
-    public void Dct_WithACfixInTheSameBlock_CancelsTheApproachAsBefore()
+    public void Dct_WithACfixInTheSameBlock_KeepsTheApproachAndStampsTheCrossing()
     {
         string holdFix = HoldFix(KmryI10r());
         (SimulationEngine engine, AircraftState aircraft) = ClearedBeforeSns();
+        ApproachClearance cleared = aircraft.Phases!.ActiveApproach!;
 
         Send(engine, aircraft, $"DCT {holdFix}, CFIX {holdFix} A040");
 
-        AssertCancelled(aircraft);
+        AssertKept(aircraft, cleared);
+        AssertFlyingTo(aircraft, holdFix);
+        ApproachNavigationPhase nav = Assert.IsType<ApproachNavigationPhase>(aircraft.Phases.CurrentPhase);
+        Assert.Equal(Atc(CifpAltitudeRestrictionType.AtOrAbove, 4000), nav.Fixes[nav.CurrentFixIndex].Altitude);
     }
 
     [Fact]
@@ -198,7 +202,7 @@ public class Yaat3198DctKeepsApproachTests
     }
 
     [Fact]
-    public void Dct_QueuedWithACfixInItsBlock_DoesNotRePointWhenItFires()
+    public void Dct_QueuedWithACfixInItsBlock_RePointsAndStampsWhenItFires()
     {
         CifpApproachProcedure procedure = KmryI10r();
         string holdFix = HoldFix(procedure);
@@ -210,8 +214,10 @@ public class Yaat3198DctKeepsApproachTests
         Send(engine, aircraft, $"AT {first} DCT {pastHold}, CFIX {pastHold} A040");
         TickUntil(engine, aircraft, () => (aircraft.Phases?.ActiveApproach is null) || !IsFlyingTo(aircraft, first), 900);
 
-        Assert.Contains(aircraft.Phases?.Phases ?? [], p => p is HoldingPatternPhase { FixName: var fix } && (fix == holdFix));
-        Assert.False(IsFlyingTo(aircraft, pastHold), "the block's direct re-pointed the approach past the hold");
+        AssertHoldGone(aircraft, holdFix);
+        AssertFlyingTo(aircraft, pastHold);
+        ApproachNavigationPhase nav = Assert.IsType<ApproachNavigationPhase>(aircraft.Phases?.CurrentPhase);
+        Assert.Equal(Atc(CifpAltitudeRestrictionType.AtOrAbove, 4000), nav.Fixes[nav.CurrentFixIndex].Altitude);
     }
 
     [Fact]
@@ -391,14 +397,19 @@ public class Yaat3198DctKeepsApproachTests
     }
 
     [Fact]
-    public void ConstrainedDctf_ToTheHoldFix_StillCancelsTheApproach()
+    public void ConstrainedDctf_ToTheHoldFix_KeepsTheApproach()
     {
         string holdFix = HoldFix(KmryI10r());
         (SimulationEngine engine, AircraftState aircraft) = ClearedBeforeSns();
+        ApproachClearance cleared = aircraft.Phases!.ActiveApproach!;
 
-        Send(engine, aircraft, $"DCTF {holdFix}/A030");
+        Send(engine, aircraft, $"DCTF {holdFix}/A040");
 
-        AssertCancelled(aircraft);
+        AssertKept(aircraft, cleared);
+        AssertOneCircuitAhead(aircraft, holdFix);
+        AssertFlyingTo(aircraft, holdFix);
+        ApproachNavigationPhase nav = Assert.IsType<ApproachNavigationPhase>(aircraft.Phases.CurrentPhase);
+        Assert.Equal(Atc(CifpAltitudeRestrictionType.AtOrAbove, 4000), nav.Fixes[nav.CurrentFixIndex].Altitude);
     }
 
     private static bool IsFlyingTo(AircraftState aircraft, string fixName) =>

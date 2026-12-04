@@ -722,17 +722,9 @@ internal static class NavigationCommandHandler
         List<NavigationTarget>? pendingRoute
     )
     {
-        if ((cmd.Speed is not null) && (FlightCommandHandler.RefuseInsideFinalGate(aircraft) is { } insideFinal))
+        if (RefuseCrossingSpeed(aircraft, ctx, cmd.Speed, cmd.Altitude) is { } speedRefused)
         {
-            return insideFinal;
-        }
-
-        if (
-            (cmd.Speed is { } crossingSpeed)
-            && (FlightCommandHandler.RefuseUnflyableSpeed(aircraft, ctx, crossingSpeed, SpeedModifier.None, cmd.Altitude) is { } unflyable)
-        )
-        {
-            return unflyable;
+            return speedRefused;
         }
 
         if ((pendingRoute is null) && (RefusePassedRouteFix(aircraft, cmd.FixName) is { } passed))
@@ -759,11 +751,46 @@ internal static class NavigationCommandHandler
 
         if (aircraft.Targets.HasSequenced(fixName))
         {
-            return new CommandResult(false, $"unable, we're already past {FixDisplay(fixName)}");
+            return new CommandResult(false, FixNotAheadUnable(fixName, FixNotAhead.Passed));
         }
 
-        return aircraft.Targets.HasDropped(fixName) ? new CommandResult(false, $"unable, {FixDisplay(fixName)} is no longer on our route") : null;
+        return aircraft.Targets.HasDropped(fixName) ? new CommandResult(false, FixNotAheadUnable(fixName, FixNotAhead.Dropped)) : null;
     }
+
+    /// <summary>Why a crossing's fix is not ahead (<see cref="FixNotAheadUnable"/>).</summary>
+    internal enum FixNotAhead
+    {
+        /// <summary>The aircraft has flown it.</summary>
+        Passed,
+
+        /// <summary>It was on the route, and a direct dropped it unflown.</summary>
+        Dropped,
+
+        /// <summary>It was never on the route.</summary>
+        NotOnRoute,
+    }
+
+    /// <summary>
+    /// The unable for a crossing at a fix not ahead (YAAT-3172): "already past" a fix the aircraft has flown, "no longer on
+    /// our route" for one a direct dropped, "not on our route" for one never on it.
+    /// </summary>
+    internal static string FixNotAheadUnable(string fixName, FixNotAhead reason) =>
+        reason switch
+        {
+            FixNotAhead.Passed => $"unable, we're already past {FixDisplay(fixName)}",
+            FixNotAhead.Dropped => $"unable, {FixDisplay(fixName)} is no longer on our route",
+            _ => $"unable, {FixDisplay(fixName)} is not on our route",
+        };
+
+    /// <summary>
+    /// The refusal of a crossing speed before anything changes: on final inside 5 nm, as a plain SPD is (7110.65 §5-7-1.b.4),
+    /// or one the type cannot fly here or at the crossing altitude. Null with no speed, or when it may be flown.
+    /// </summary>
+    internal static CommandResult? RefuseCrossingSpeed(AircraftState aircraft, DispatchContext ctx, int? speedKts, int altitudeFt) =>
+        (speedKts is { } speed)
+            ? FlightCommandHandler.RefuseInsideFinalGate(aircraft)
+                ?? FlightCommandHandler.RefuseUnflyableSpeed(aircraft, ctx, speed, SpeedModifier.None, altitudeFt)
+            : null;
 
     /// <summary>
     /// While a SID handover is pending (<paramref name="pendingRoute"/> not null), refuses as unable a crossing at a fix
@@ -924,7 +951,7 @@ internal static class NavigationCommandHandler
             : null;
 
     /// <summary>The readback of a CFIX: the fix, the altitude with its at / at or above / at or below, and any speed.</summary>
-    private static string CrossFixReadback(CrossFixCommand cmd)
+    internal static string CrossFixReadback(CrossFixCommand cmd)
     {
         string altTypeStr = cmd.AltType switch
         {

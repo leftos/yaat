@@ -186,7 +186,7 @@ public static partial class PilotResponder
     {
         CommandResult result = applied.Result;
         ActiveRunways activeRunways = applied.ActiveRunways;
-        var sources = new ClauseSources(result.PilotReadback, applied.NotClearedIntoBravo);
+        var sources = new ClauseSources(result.PilotReadback, applied.NotClearedIntoBravo, result.CrossingUnables);
         CompoundCommand compound = WithReRouteAsTaxi(applied.Compound, result.ReRouteAppliedAs);
         if (
             (result.EffectiveCommand is TaxiAutoCommand effectiveAuto)
@@ -258,11 +258,12 @@ public static partial class PilotResponder
 
     /// <summary>
     /// Where clauses come from other than the verbalizer: the handler's readback (<see cref="CommandResult.PilotReadback"/>),
-    /// and the vector or direct whose clause is the not-cleared-into-the-bravo advisory.
+    /// the vector or direct whose clause is the not-cleared-into-the-bravo advisory, and the crossings a kept direct's block
+    /// was unable to accept (<see cref="CommandResult.CrossingUnables"/>).
     /// </summary>
-    private sealed record ClauseSources(HandlerReadback? Handler, ParsedCommand? NotClearedIntoBravo)
+    private sealed record ClauseSources(HandlerReadback? Handler, ParsedCommand? NotClearedIntoBravo, IReadOnlyList<CrossingUnable>? CrossingUnables)
     {
-        public static ClauseSources None { get; } = new(null, null);
+        public static ClauseSources None { get; } = new(null, null, null);
     }
 
     /// <summary>Whether <paramref name="cmd"/> is a command of canonical type <paramref name="type"/>; an unsupported command is none.</summary>
@@ -296,6 +297,7 @@ public static partial class PilotResponder
             Chained = IsChained(compound, covered),
             IssueBlock = PilotProactive.BlockAnsweredAtIssue(compound),
             NotClearedIntoBravo = sources.NotClearedIntoBravo,
+            CrossingUnables = sources.CrossingUnables ?? [],
         };
         PilotSpeechContext clauseContext = assembly.Chained ? ChainedClauseContext(speechContext) : speechContext;
         var blocks = new List<BlockClauses>();
@@ -413,6 +415,9 @@ public static partial class PilotResponder
 
         /// <summary>The issued command (matched by reference) whose clause is the not-cleared-into-the-bravo advisory; null for none.</summary>
         public ParsedCommand? NotClearedIntoBravo { get; init; }
+
+        /// <summary>The crossings a kept direct's block was unable to accept, each with its issuing command (matched by reference).</summary>
+        public IReadOnlyList<CrossingUnable> CrossingUnables { get; init; } = [];
     }
 
     /// <summary>One block's clauses, joined with ", ", in the terminal, spoken and RPO forms.</summary>
@@ -432,7 +437,7 @@ public static partial class PilotResponder
         string? rpoLead = FormatConditionForRpo(block.Condition);
         foreach (ParsedCommand cmd in block.Commands)
         {
-            PilotSpeechText? clause = BuildClause(cmd, blockContext, assembly);
+            PilotSpeechText? clause = WithCrossingUnables(cmd, BuildClause(cmd, blockContext, assembly), assembly);
             if (clause is null || string.IsNullOrEmpty(clause.Tts))
             {
                 continue;
@@ -453,6 +458,33 @@ public static partial class PilotResponder
         return (ttsClauses.Count == 0)
             ? null
             : new BlockClauses(string.Join(", ", termClauses), string.Join(", ", ttsClauses), string.Join(", ", rpoClauses));
+    }
+
+    /// <summary>
+    /// <paramref name="clause"/> with the unables of the crossings <paramref name="issued"/> gave that a kept direct's block
+    /// could not accept (AIM 4-4-7.b): a CFIX's unable in place of its clause, a constrained DCTF's after its clause.
+    /// </summary>
+    private static PilotSpeechText? WithCrossingUnables(ParsedCommand issued, PilotSpeechText? clause, ReadbackAssembly assembly)
+    {
+        List<PilotSpeechText> unables = [.. assembly.CrossingUnables.Where(u => ReferenceEquals(u.Command, issued)).Select(u => u.Speech)];
+        if (unables.Count == 0)
+        {
+            return clause;
+        }
+
+        string said = string.Join(", ", unables.Select(u => u.Terminal));
+        string spoken = string.Join(", ", unables.Select(u => u.Tts));
+        if ((issued is CrossFixCommand) || (clause is null))
+        {
+            return new PilotSpeechText(said, spoken);
+        }
+
+        return clause with
+        {
+            Terminal = $"{clause.Terminal}, {said}",
+            Tts = $"{clause.Tts}, {spoken}",
+            RpoTerminal = (clause.RpoTerminal is null) ? null : $"{clause.RpoTerminal}, {said}",
+        };
     }
 
     /// <summary>
@@ -3033,6 +3065,17 @@ public static partial class PilotResponder
         }
 
         return new PilotSpeechText($"unable, {cleanedReason}.", $"{spoken}, unable, {cleanedReason}.");
+    }
+
+    /// <summary>
+    /// A pilot's unable built to be said on its own (<see cref="BuildUnable"/>, <see cref="BuildUnableSpeedLimit"/>) as a
+    /// clause of a readback: without the spoken callsign that opens it and the full stop that ends it.
+    /// </summary>
+    internal static PilotSpeechText AsReadbackClause(AircraftState aircraft, PilotSpeechText unable)
+    {
+        string opening = $"{SpokenOwnCallsign(aircraft)}, ";
+        string tts = unable.Tts.StartsWith(opening, StringComparison.Ordinal) ? unable.Tts[opening.Length..] : unable.Tts;
+        return new PilotSpeechText(unable.Terminal.TrimEnd('.'), tts.TrimEnd('.'));
     }
 
     /// <summary>Which end of the type's speed envelope a refused speed fell past, and the frame its figure is named in.</summary>

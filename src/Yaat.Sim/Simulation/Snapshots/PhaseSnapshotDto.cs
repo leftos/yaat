@@ -215,6 +215,14 @@ public sealed class ApproachFixDto
     public AltitudeRestrictionDto? AltitudeRestriction { get; init; }
     public SpeedRestrictionDto? SpeedRestriction { get; init; }
     public required bool IsFlyOver { get; init; }
+
+    // Schema 58: the transmission of the kept direct's block whose crossing was written on the fix; null in an older
+    // snapshot, and for a published restriction or a crossing carried from the route.
+    public int? CrossingTransmissionId { get; init; }
+
+    // Schema 58: the maintain given in that same transmission, held from the fix once its crossing is flown at a lead-in;
+    // null in an older snapshot, and when the transmission gave none.
+    public int? HoldAfterAltitudeFt { get; init; }
     public required bool IsFaf { get; init; }
     public required int LegType { get; init; }
     public double? ArcCenterLat { get; init; }

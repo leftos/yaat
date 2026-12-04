@@ -3,6 +3,7 @@ using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Simulation;
@@ -16,6 +17,10 @@ namespace Yaat.Sim.Tests;
 /// </summary>
 internal static class DctKeepsApproachTestKit
 {
+    /// <summary>A controller's crossing restriction as the chain stores it: its kind and altitude, stamped ATC.</summary>
+    internal static CifpAltitudeRestriction Atc(CifpAltitudeRestrictionType kind, int feet) =>
+        new(kind, feet) { Source = CifpAltitudeRestrictionSource.Atc };
+
     internal static void AssertKept(AircraftState aircraft, ApproachClearance cleared)
     {
         Assert.Same(cleared, aircraft.Phases?.ActiveApproach);

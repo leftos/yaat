@@ -32,8 +32,14 @@ public sealed class ApproachNavigationPhase : Phase
     /// <summary>Index into <see cref="Fixes"/> of the fix being flown to; <c>Fixes.Count</c> once every fix is reached.</summary>
     public int CurrentFixIndex => _currentFixIndex;
 
+    private List<ApproachFix> _fixes = [];
+
     /// <summary>Ordered fix sequence to fly (name, lat, lon, altitude, speed).</summary>
-    public required IReadOnlyList<ApproachFix> Fixes { get; init; }
+    public required IReadOnlyList<ApproachFix> Fixes
+    {
+        get => _fixes;
+        init => _fixes = [.. value];
+    }
 
     /// <summary>
     /// Set when a procedure turn precedes this phase: the inbound course line it leaves the aircraft on. The
@@ -276,7 +282,11 @@ public sealed class ApproachNavigationPhase : Phase
 
     /// <summary>
     /// A fix sequenced: the next published segment releases a held controller's altitude. A lead-in that flies no published
-    /// segment from the fix keeps the hold, or holds the present altitude from it when none is held (AIM 5-4-7.f).
+    /// segment from the fix keeps the hold, or holds the present altitude from it when none is held (AIM 5-4-7.f); one whose
+    /// fix carried a crossing of the direct's own block holds, once it is flown, the maintain given in the crossing's own
+    /// transmission when there is one (AIM 4-4-10.g Example 2; <see cref="ApproachFix.HoldAfterAltitudeFt"/>), else the
+    /// altitude crossed at (7110.65 4-8-1.b.2). A lead-in whose last fix leads to a fix carrying a crossing of the direct's
+    /// own block releases the hold to it: the crossing is flown from the held altitude (AIM 4-4-10.e).
     /// </summary>
     private void SequenceAltitudeHold(PhaseContext ctx, string fixName)
     {
@@ -284,9 +294,120 @@ public sealed class ApproachNavigationPhase : Phase
         {
             ApproachAltitudeHold.Release(ctx.Aircraft, $"sequenced {fixName}");
         }
+        else if (LeadsIntoACrossing(ctx.Aircraft.Phases))
+        {
+            ApproachAltitudeHold.Release(ctx.Aircraft, $"crossing after {fixName}");
+            ctx.Targets.AssignedAltitude = null;
+        }
+        else if (LeadInCrossingAt(_currentFixIndex - 1) is { } crossing)
+        {
+            double from = ctx.Targets.AssignedAltitude ?? (Math.Floor(ctx.Aircraft.Altitude / 100) * 100);
+            HoldCrossedAltitude(ctx, Fixes[_currentFixIndex - 1].HoldAfterAltitudeFt ?? CrossingTargetFt(crossing, from), fixName);
+        }
         else if (!ApproachAltitudeHold.IsHeld(ctx.Aircraft))
         {
             ApproachAltitudeHold.HoldPresentAltitude(ctx.Aircraft);
+        }
+    }
+
+    /// <summary>
+    /// The altitude held from a lead-in fix whose crossing was flown, the maintain given with the crossing or else the altitude
+    /// crossed at, held as assigned to the first fix of the approach (AIM 5-4-7.f).
+    /// </summary>
+    private static void HoldCrossedAltitude(PhaseContext ctx, double crossed, string fixName)
+    {
+        if (ctx.Aircraft.Phases?.ActiveApproach is not { } clearance)
+        {
+            return;
+        }
+
+        ctx.Targets.AssignedAltitude = crossed;
+        ctx.Targets.TargetAltitude = crossed;
+        clearance.AltitudeHeldUntilEstablished = true;
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("[ApproachNav] {Callsign}: crossed {Fix}, {Altitude} held to the approach", ctx.Aircraft.Callsign, fixName, crossed);
+        }
+    }
+
+    /// <summary>
+    /// Writes a controller's crossing on the fix at <paramref name="index"/> in place of its altitude, published or an earlier
+    /// controller's (the latest instruction wins), and a crossing speed as a maximum.
+    /// </summary>
+    internal void StampCrossing(int index, CifpAltitudeRestriction altitude, int? speedKts, int transmissionId)
+    {
+        ApproachFix stamped = _fixes[index] with { Altitude = altitude, CrossingTransmissionId = transmissionId, HoldAfterAltitudeFt = null };
+        _fixes[index] = (speedKts is { } speed) ? stamped with { SpeedKts = speed, SpeedType = CifpSpeedRestrictionType.AtOrBelow } : stamped;
+    }
+
+    /// <summary>
+    /// Clears the mark of a crossing given in a kept direct's block (<see cref="ApproachFix.CrossingTransmissionId"/>) on each
+    /// fix from <paramref name="from"/> marked before <paramref name="transmissionId"/>, or every mark when it is null, with
+    /// the maintain held after it (<see cref="ApproachFix.HoldAfterAltitudeFt"/>). The crossing altitude stays on the fix, so
+    /// the profile still honours it; a lead-in no longer flies it in place of a held altitude.
+    /// </summary>
+    internal void ClearCrossingMarks(int from, int? transmissionId)
+    {
+        for (int i = Math.Max(from, 0); i < _fixes.Count; i++)
+        {
+            if ((_fixes[i].CrossingTransmissionId is { } mark) && ((transmissionId is null) || (mark < transmissionId)))
+            {
+                _fixes[i] = _fixes[i] with { CrossingTransmissionId = null, HoldAfterAltitudeFt = null };
+            }
+        }
+    }
+
+    /// <summary>
+    /// Writes <paramref name="altitudeFt"/>, a maintain given in transmission <paramref name="transmissionId"/>, as the altitude
+    /// held after each fix from <paramref name="from"/> whose crossing that transmission gave
+    /// (<see cref="ApproachFix.HoldAfterAltitudeFt"/>).
+    /// </summary>
+    internal void HoldAfterCrossings(int from, int transmissionId, int altitudeFt)
+    {
+        for (int i = Math.Max(from, 0); i < _fixes.Count; i++)
+        {
+            if (_fixes[i].CrossingTransmissionId == transmissionId)
+            {
+                _fixes[i] = _fixes[i] with { HoldAfterAltitudeFt = altitudeFt };
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether this phase has flown its last fix and the navigation phase after it flies to a fix carrying a crossing given
+    /// in a kept direct's own block (<see cref="BlockCrossing"/>).
+    /// </summary>
+    private bool LeadsIntoACrossing(PhaseList? phases)
+    {
+        if ((phases is null) || (_currentFixIndex < Fixes.Count))
+        {
+            return false;
+        }
+
+        int index = phases.Phases.IndexOf(this);
+        return (index >= 0)
+            && (index + 1 < phases.Phases.Count)
+            && (phases.Phases[index + 1] is ApproachNavigationPhase { Fixes.Count: > 0 } next)
+            && (BlockCrossing(next.Fixes[Math.Min(next.CurrentFixIndex, next.Fixes.Count - 1)]) is not null);
+    }
+
+    /// <summary>
+    /// The controller's crossing at <paramref name="fix"/> when it was given in a kept direct's own block
+    /// (<see cref="ApproachFix.CrossingTransmissionId"/>), else null: a later maintain that omits an earlier crossing
+    /// cancels it (AIM 4-4-10.g; 7110.65 4-2-5.b NOTE 1), so only the direct's own crossings act at a lead-in.
+    /// </summary>
+    private static CifpAltitudeRestriction? BlockCrossing(ApproachFix fix) =>
+        (fix is { Altitude: { Source: CifpAltitudeRestrictionSource.Atc } crossing, CrossingTransmissionId: not null }) ? crossing : null;
+
+    /// <summary>
+    /// Navigates again to the fix flown to after a controller's crossing was written on the chain
+    /// (<see cref="StampCrossing"/>): its speed is flown and the look-ahead reads the speeds written ahead.
+    /// </summary>
+    internal void RefreshCurrentFix(PhaseContext ctx)
+    {
+        if (_currentFixIndex < Fixes.Count)
+        {
+            NavigateToCurrentFix(ctx);
         }
     }
 
@@ -406,10 +527,16 @@ public sealed class ApproachNavigationPhase : Phase
     /// aircraft descends continuously from CAPP onward. On the approach the profile is held between the segment's floor
     /// (<see cref="SegmentFloorFt"/>) and the ceilings ahead (<see cref="CeilingFt"/>): each at-or-below, window and mandatory
     /// altitude is met by its fix (AIM 5-4-5.b.2, 5-4-5.b NOTE 1, 4-4-10.e), and a floor beats a ceiling (AIM 5-4-5.b.1). The
-    /// missed approach keeps the highest remaining floor. The aircraft never climbs to capture the profile from below.
+    /// missed approach keeps the highest remaining floor. The aircraft never climbs to capture the profile from below. A
+    /// lead-in that keeps a held altitude flies a controller's crossing at its fix instead (<see cref="FlyLeadInCrossing"/>).
     /// </summary>
     private void ApplyContinuousDescentTarget(PhaseContext ctx)
     {
+        if (FlyLeadInCrossing(ctx))
+        {
+            return;
+        }
+
         // A controller's altitude given outside the final approach fix is held until the next fix, climb or descent, even
         // below a published floor (AIM 5-4-7.f).
         if (ApproachAltitudeHold.IsHeld(ctx.Aircraft) && (ctx.Targets.AssignedAltitude is { } held))
@@ -465,6 +592,42 @@ public sealed class ApproachNavigationPhase : Phase
 
         return target;
     }
+
+    /// <summary>
+    /// On a lead-in that keeps a held altitude, a crossing of the direct's own block at the fix flown to is flown in place of
+    /// the held or assigned altitude (AIM 4-4-10.e; 7110.65 4-8-1.b.2), from that altitude (<see cref="CrossingTargetFt"/>).
+    /// False when the fix carries none.
+    /// </summary>
+    private bool FlyLeadInCrossing(PhaseContext ctx)
+    {
+        if (LeadInCrossingAt(_currentFixIndex) is not { } crossing)
+        {
+            return false;
+        }
+
+        ctx.Targets.TargetAltitude = CrossingTargetFt(crossing, ctx.Targets.AssignedAltitude ?? ctx.Aircraft.Altitude);
+        return true;
+    }
+
+    /// <summary>
+    /// The crossing given in a kept direct's own block (<see cref="BlockCrossing"/>) at the fix at <paramref name="index"/>
+    /// when this is a lead-in that keeps a held altitude.
+    /// </summary>
+    private CifpAltitudeRestriction? LeadInCrossingAt(int index) =>
+        (KeepsAltitudeHold && (index >= 0) && (index < Fixes.Count)) ? BlockCrossing(Fixes[index]) : null;
+
+    /// <summary>
+    /// The altitude a crossing is flown at from <paramref name="fromFt"/>: an "at" altitude itself; an "at or above" or "at or
+    /// below" one only when <paramref name="fromFt"/> does not meet it; a window's nearer bound when outside it.
+    /// </summary>
+    private static double CrossingTargetFt(CifpAltitudeRestriction crossing, double fromFt) =>
+        crossing switch
+        {
+            { Type: CifpAltitudeRestrictionType.AtOrAbove } => Math.Max(fromFt, crossing.Altitude1Ft),
+            { Type: CifpAltitudeRestrictionType.AtOrBelow } => Math.Min(fromFt, crossing.Altitude1Ft),
+            { Type: CifpAltitudeRestrictionType.Between, Altitude2Ft: { } lower } => Math.Clamp(fromFt, lower, crossing.Altitude1Ft),
+            _ => crossing.Altitude1Ft,
+        };
 
     /// <summary>A profile above the aircraft holds the lower of the assigned and present altitudes: no climb to capture it.</summary>
     private static double NoClimbToProfile(PhaseContext ctx, double profile) =>
@@ -673,6 +836,22 @@ public sealed record ApproachFix(
     /// </summary>
     public CifpSpeedRestrictionType SpeedType { get; init; } = CifpSpeedRestrictionType.AtOrBelow;
 
+    /// <summary>
+    /// The transmission (<see cref="Commands.DispatchContext.TransmissionId"/>) of the kept direct's block whose crossing
+    /// was written on this fix (<see cref="Commands.ApproachDirectCrossings.Stamp"/>); null for a published restriction or a
+    /// crossing carried from the route. Only a crossing given in a direct's own block is flown at a lead-in that keeps a
+    /// held altitude: a later maintain that omits an earlier crossing cancels it (AIM 4-4-10.g; 7110.65 4-2-5.b NOTE 1).
+    /// </summary>
+    public int? CrossingTransmissionId { get; init; }
+
+    /// <summary>
+    /// The maintain given in the transmission of this fix's crossing (<see cref="CrossingTransmissionId"/>), whatever its order
+    /// there: the altitude held from the fix once the crossing is flown at a lead-in (AIM 4-4-10.g Example 2). Null when that
+    /// transmission gave none, and the altitude crossed at is held (7110.65 4-8-1.b.2). Written by whichever of
+    /// <see cref="Commands.ApproachDirectCrossings.Stamp"/> and the maintain applies second, carried and cleared with the mark.
+    /// </summary>
+    public int? HoldAfterAltitudeFt { get; init; }
+
     /// <summary>The fix's speed restriction with its type, or null when it publishes no speed.</summary>
     public CifpSpeedRestriction? SpeedRestriction => SpeedKts is { } kts ? new CifpSpeedRestriction(kts, SpeedType) : null;
 
@@ -693,6 +872,8 @@ public sealed record ApproachFix(
                 : null,
             SpeedRestriction = SpeedKts is { } kts ? new SpeedRestrictionDto { Type = SpeedRestrictionDto.ToTypeCode(SpeedType), Speed = kts } : null,
             IsFlyOver = IsFlyOver,
+            CrossingTransmissionId = CrossingTransmissionId,
+            HoldAfterAltitudeFt = HoldAfterAltitudeFt,
             IsFaf = Role == CifpFixRole.FAF,
             LegType = 0,
             IsArc = false,
@@ -720,5 +901,7 @@ public sealed record ApproachFix(
         {
             // A snapshot from before the type was kept wrote code 1 on every fix, which reads back "at or below".
             SpeedType = dto.SpeedRestriction is { } speed ? SpeedRestrictionDto.FromTypeCode(speed.Type) : CifpSpeedRestrictionType.AtOrBelow,
+            CrossingTransmissionId = dto.CrossingTransmissionId,
+            HoldAfterAltitudeFt = dto.HoldAfterAltitudeFt,
         };
 }

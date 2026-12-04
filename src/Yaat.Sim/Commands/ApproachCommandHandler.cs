@@ -3065,7 +3065,15 @@ public static class ApproachCommandHandler
 
     private static ApproachFix WithChainCrossing(ApproachFix fix, ApproachFix crossing)
     {
-        ApproachFix carried = (crossing.Altitude is { Source: CifpAltitudeRestrictionSource.Atc } altitude) ? fix with { Altitude = altitude } : fix;
+        ApproachFix carried =
+            (crossing.Altitude is { Source: CifpAltitudeRestrictionSource.Atc } altitude)
+                ? fix with
+                {
+                    Altitude = altitude,
+                    CrossingTransmissionId = crossing.CrossingTransmissionId,
+                    HoldAfterAltitudeFt = crossing.HoldAfterAltitudeFt,
+                }
+                : fix;
         return (crossing.SpeedKts is { } speed) ? carried with { SpeedKts = speed, SpeedType = crossing.SpeedType } : carried;
     }
 
