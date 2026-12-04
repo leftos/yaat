@@ -13,6 +13,9 @@ internal static class MenuText
     /// <summary>Nothing in a menu draws below this many points, whatever the scale.</summary>
     public const double FloorPoints = 8;
 
+    /// <summary>The small size at the default Interface size of 12, for a resource not yet set.</summary>
+    private const double DefaultSmall = 11;
+
     public const string BodyKey = "UiFontSize";
     public const string SmallKey = "UiFontSizeSmall";
     public const string HeaderKey = "UiFontSizeMenuHeader";
@@ -52,7 +55,7 @@ internal static class MenuText
         Application? host = Application.Current;
         if (host is not null)
         {
-            target.Bind(TextBlock.LetterSpacingProperty, host.GetResourceObservable(SmallKey, o => ((o is double d) ? d : 11.0) * em));
+            target.Bind(TextBlock.LetterSpacingProperty, host.GetResourceObservable(SmallKey, o => ((o is double d) ? d : DefaultSmall) * em));
         }
         return target;
     }

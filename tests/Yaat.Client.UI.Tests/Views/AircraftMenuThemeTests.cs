@@ -340,9 +340,18 @@ public class AircraftMenuThemeTests
             foreach (DockPanel line in lines)
             {
                 TextBlock text = line.Children.OfType<TextBlock>().First();
+                // The label is centred, so its own bounds are clamped to the line; measure its natural height instead.
+                var natural = new TextBlock
+                {
+                    Text = text.Text,
+                    FontSize = text.FontSize,
+                    FontWeight = text.FontWeight,
+                    LetterSpacing = text.LetterSpacing,
+                };
+                natural.Measure(Size.Infinity);
                 Assert.True(
-                    text.Bounds.Height <= line.Bounds.Height + 0.5,
-                    $"'{text.Text}' {text.Bounds.Height} is clipped by its {line.Bounds.Height} line"
+                    line.Bounds.Height >= natural.DesiredSize.Height - 0.5,
+                    $"'{text.Text}' needs {natural.DesiredSize.Height} but its line is {line.Bounds.Height}"
                 );
                 Assert.True(text.FontSize >= 8);
             }
