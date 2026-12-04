@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.Views;
 
@@ -123,14 +124,15 @@ internal static class TextEntryPopup
             stack.Children.Add(actionWrap);
         }
 
-        popup.Child = new Border
+        var box = new Border
         {
             BorderThickness = new Thickness(1),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(255, 80, 80, 80)),
-            Background = new SolidColorBrush(Color.FromArgb(240, 24, 24, 24)),
             Padding = new Thickness(8),
             Child = stack,
         };
+        ThemeBrush.SetBorderBrushKey(box, ThemeKeys.Border);
+        ThemeBrush.SetBackgroundKey(box, ThemeKeys.Surface);
+        popup.Child = box;
 
         popup.Opened += (_, _) =>
         {

@@ -131,6 +131,75 @@ public partial class WindowSourceGuardTests
     )]
     private static partial Regex ColorLiteral();
 
+    /// <summary>Code color literals that are allowed, by file and the trimmed line text. Every entry names why.</summary>
+    private static readonly (string File, string Line, string Reason)[] CodeAllowlist =
+    [
+        (
+            "FavoritesBarView.axaml.cs",
+            "BorderBrush = Brushes.Black, // a favorite is the user's own color pair; its black rim stays",
+            "A favorite button is painted with the user's chosen background and text colors (data, not chrome); its black rim frames that pair on either theme."
+        ),
+    ];
+
+    [Fact]
+    public void ThemedCode_HaveNoColorLiterals()
+    {
+        string client = Path.Combine(RepoRoot(), "src", "Yaat.Client");
+        List<string> offenders = [];
+        foreach (string file in ThemedCodeFiles(client))
+        {
+            string name = Path.GetFileName(file);
+            string[] lines = File.ReadAllLines(file);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string text = lines[i].Trim();
+                if (!CodeColorLiteral().IsMatch(text))
+                {
+                    continue;
+                }
+                if (!CodeAllowlist.Any(a => (a.File == name) && (a.Line == text)))
+                {
+                    offenders.Add($"{Path.GetRelativePath(client, file)}:{i + 1}: {text}");
+                }
+            }
+        }
+
+        Assert.True(
+            offenders.Count == 0,
+            $"{offenders.Count} color literals in themed code (use ThemeBind or a palette key):\n" + string.Join('\n', offenders)
+        );
+    }
+
+    /// <summary>The Views and ViewModels code outside the single-theme surfaces (scope, ground, map, canvases, renderers) and the terminal color scheme.</summary>
+    private static IEnumerable<string> ThemedCodeFiles(string client)
+    {
+        string[] single = ["Scope", "Ground", "Map"];
+        foreach (string dirName in new[] { "Views", "ViewModels" })
+        {
+            string dir = Path.Combine(client, dirName);
+            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            {
+                string rel = Path.GetRelativePath(dir, file);
+                string name = Path.GetFileName(file);
+                if (
+                    single.Any(s => rel.StartsWith(s + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                    || name.Contains("Canvas")
+                    || name.Contains("Renderer")
+                    || name.StartsWith("TerminalColorizer", StringComparison.Ordinal)
+                    || name.StartsWith("TerminalPanelView", StringComparison.Ordinal)
+                )
+                {
+                    continue;
+                }
+                yield return file;
+            }
+        }
+    }
+
+    /// <summary>A hex-parsed color, a built color, or a named brush (Transparent excepted).</summary>
+    [GeneratedRegex(@"\bColor\.Parse\(""#|\bColor\.From(?:Rgb|Argb)\(|\bBrushes\.(?!Transparent\b)[A-Z]\w*")]
+    private static partial Regex CodeColorLiteral();
+
     private static string RepoRoot()
     {
         string? dir = AppContext.BaseDirectory;

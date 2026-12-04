@@ -5,7 +5,6 @@ using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media;
 using Avalonia.VisualTree;
 using Yaat.Client.ViewModels.Authoring;
 
@@ -27,15 +26,13 @@ public partial class ScenarioBrowserView : UserControl
         row is null ? [] : [.. row.Badges.Select(b => ScenarioBadgeLook.For(b, row.Problem))]
     );
 
-    /// <summary>A row's name colour: dimmed when its scenario is gone from the server.</summary>
-    public static readonly FuncValueConverter<ScenarioBrowserRowViewModel?, IBrush> NameBrush = new(row =>
+    /// <summary>A row's name colour as a palette key: dimmed when its scenario is gone from the server.</summary>
+    public static readonly FuncValueConverter<ScenarioBrowserRowViewModel?, string> NameBrushKey = new(row =>
         ((row is not null) && row.Badges.Contains(ScenarioBadge.GoneFromServer)) ? ScenarioEditorIcons.Dim : ScenarioEditorIcons.Text
     );
 
-    /// <summary>A row's background: tinted red when its file is corrupt.</summary>
-    public static readonly FuncValueConverter<bool, IBrush> RowBackground = new(corrupt =>
-        corrupt ? ScenarioEditorIcons.CorruptTint : ScenarioEditorIcons.None
-    );
+    /// <summary>A row's background as a palette key: tinted red when its file is corrupt.</summary>
+    public static readonly FuncValueConverter<bool, string?> RowBackgroundKey = new(corrupt => corrupt ? ScenarioEditorIcons.CorruptTint : null);
 
     /// <summary>Whether a list's empty state shows: there is an ARTCC and the list (its count second) is empty.</summary>
     public static readonly FuncMultiValueConverter<object?, bool> EmptyListVisible = new(values =>

@@ -3,6 +3,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:vm="using:Yaat.Client.ViewModels.Authoring"
   xmlns:local="using:Yaat.Client.Views.Authoring"
+  xmlns:theme="using:Yaat.Client.Theming"
   x:Class="Yaat.Client.Views.Authoring.ScenarioBrowserView"
   x:DataType="vm:ScenarioBrowserViewModel"
   Background="{DynamicResource YaatSurfaceBrush}"
@@ -43,13 +44,13 @@
       <Grid
         ColumnDefinitions="*,Auto"
         ColumnSpacing="6"
-        Background="{Binding IsCorrupt, Converter={x:Static local:ScenarioBrowserView.RowBackground}}"
+        theme:ThemeBrush.BackgroundKey="{Binding IsCorrupt, Converter={x:Static local:ScenarioBrowserView.RowBackgroundKey}}"
       >
         <StackPanel Grid.Column="0" Margin="8,4">
           <TextBlock
             Text="{Binding Name}"
             TextTrimming="CharacterEllipsis"
-            Foreground="{Binding Converter={x:Static local:ScenarioBrowserView.NameBrush}}"
+            theme:ThemeBrush.ForegroundKey="{Binding Converter={x:Static local:ScenarioBrowserView.NameBrushKey}}"
           />
           <TextBlock
             Text="{Binding Id}"
@@ -74,7 +75,14 @@
             <DataTemplate x:DataType="local:ScenarioBadgeLook">
               <Border Background="Transparent" ToolTip.Tip="{Binding Tip}">
                 <Viewbox Width="14" Height="14">
-                  <Path Width="16" Height="16" Data="{Binding Icon}" Stroke="{Binding Stroke}" Fill="{Binding Fill}" StrokeThickness="1.4" />
+                  <Path
+                    Width="16"
+                    Height="16"
+                    Data="{Binding Icon}"
+                    theme:ThemeBrush.StrokeKey="{Binding StrokeKey}"
+                    theme:ThemeBrush.FillKey="{Binding FillKey}"
+                    StrokeThickness="1.4"
+                  />
                 </Viewbox>
               </Border>
             </DataTemplate>

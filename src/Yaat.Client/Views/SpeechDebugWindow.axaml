@@ -1,6 +1,7 @@
 <Window
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:theme="using:Yaat.Client.Theming"
   xmlns:vm="using:Yaat.Client.ViewModels"
   x:Class="Yaat.Client.Views.SpeechDebugWindow"
   x:DataType="vm:SpeechDebugViewModel"
@@ -174,7 +175,7 @@
                       Grid.Column="1"
                       Grid.Row="0"
                       Text="{Binding OutcomeGlyph}"
-                      Foreground="{Binding OutcomeBrush}"
+                      theme:ThemeBrush.ForegroundKey="{Binding OutcomeBrushKey}"
                       FontWeight="Bold"
                       FontSize="14"
                       VerticalAlignment="Center"
@@ -238,7 +239,7 @@
                       <StackPanel Orientation="Horizontal" Spacing="10">
                         <TextBlock
                           Text="{Binding OutcomeGlyph}"
-                          Foreground="{Binding OutcomeBrush}"
+                          theme:ThemeBrush.ForegroundKey="{Binding OutcomeBrushKey}"
                           FontWeight="Bold"
                           FontSize="22"
                           VerticalAlignment="Center"

@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
 using Yaat.Client.Services;
+using Yaat.Client.Theming;
 using Yaat.Client.ViewModels;
 
 namespace Yaat.Client.Views;
@@ -176,8 +177,8 @@ public partial class FavoritesBarView : UserControl
             FontSize = 14,
             FontWeight = FontWeight.Bold,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Brushes.White,
         };
+        ThemeBrush.SetForegroundKey(title, ThemeKeys.Text);
         DockPanel.SetDock(title, Dock.Left);
         header.Children.Add(title);
 
@@ -186,9 +187,9 @@ public partial class FavoritesBarView : UserControl
             Text = "Cols",
             FontSize = 11,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Brushes.Gray,
             Margin = new Thickness(12, 0, 4, 0),
         };
+        ThemeBrush.SetForegroundKey(columnsLabel, ThemeKeys.TextSubtle);
         DockPanel.SetDock(columnsLabel, Dock.Right);
         header.Children.Add(columnsLabel);
 
@@ -371,7 +372,7 @@ public partial class FavoritesBarView : UserControl
             MinHeight = IsPaletteMode ? height : 0,
             Background = ParseBrush(fav.BackgroundColor, FavoriteCommandDefaults.BackgroundColor),
             Foreground = ParseBrush(fav.TextColor, FavoriteCommandDefaults.TextColor),
-            BorderBrush = Brushes.Black,
+            BorderBrush = Brushes.Black, // a favorite is the user's own color pair; its black rim stays
             BorderThickness = new Thickness(1),
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
@@ -411,11 +412,11 @@ public partial class FavoritesBarView : UserControl
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             Background = Brushes.Transparent,
-            BorderBrush = new SolidColorBrush(Color.FromArgb(110, 255, 255, 255)),
             BorderThickness = new Thickness(1),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Stretch,
         };
+        ThemeBrush.SetBorderBrushKey(btn, ThemeKeys.Border);
 
         ToolTip.SetTip(btn, "Blank slot\nRight-click: edit or delete");
         btn.AddHandler(PointerPressedEvent, OnFavoritePointerPressed, RoutingStrategies.Tunnel);
@@ -1431,12 +1432,8 @@ public partial class FavoritesBarView : UserControl
 
     private static Button CreateDeleteButton()
     {
-        var btn = new Button
-        {
-            Content = "Delete",
-            Foreground = Brushes.Red,
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
+        var btn = new Button { Content = "Delete", HorizontalAlignment = HorizontalAlignment.Left };
+        ThemeBrush.SetForegroundKey(btn, ThemeKeys.Danger);
         ToolTip.SetTip(btn, "Delete this favorite from every set");
         return btn;
     }
@@ -1669,15 +1666,14 @@ public partial class FavoritesBarView : UserControl
     private static StackPanel CreateLabeledControl(string label, Control control)
     {
         var panel = new StackPanel();
-        panel.Children.Add(
-            new TextBlock
-            {
-                Text = label,
-                FontSize = 11,
-                Foreground = Brushes.Gray,
-                Margin = new Thickness(0, 4, 0, 2),
-            }
-        );
+        var caption = new TextBlock
+        {
+            Text = label,
+            FontSize = 11,
+            Margin = new Thickness(0, 4, 0, 2),
+        };
+        ThemeBrush.SetForegroundKey(caption, ThemeKeys.TextSubtle);
+        panel.Children.Add(caption);
         panel.Children.Add(control);
         return panel;
     }
@@ -1693,16 +1689,15 @@ public partial class FavoritesBarView : UserControl
     private static StackPanel CreateInlineDimension(string label, NumericUpDown box)
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 0) };
-        panel.Children.Add(
-            new TextBlock
-            {
-                Text = label,
-                VerticalAlignment = VerticalAlignment.Center,
-                FontSize = 11,
-                Foreground = Brushes.Gray,
-                Margin = new Thickness(0, 0, 4, 4),
-            }
-        );
+        var caption = new TextBlock
+        {
+            Text = label,
+            VerticalAlignment = VerticalAlignment.Center,
+            FontSize = 11,
+            Margin = new Thickness(0, 0, 4, 4),
+        };
+        ThemeBrush.SetForegroundKey(caption, ThemeKeys.TextSubtle);
+        panel.Children.Add(caption);
         panel.Children.Add(box);
         return panel;
     }

@@ -212,11 +212,7 @@
                         <DataTemplate x:DataType="x:String">
                           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5" Margin="0,2,0,0">
                             <Viewbox Width="14" Height="14" VerticalAlignment="Top" Margin="0,1,0,0">
-                              <Path
-                                Classes="icon"
-                                Data="{x:Static local:ScenarioEditorIcons.Warning}"
-                                Stroke="{x:Static local:ScenarioEditorIcons.Amber}"
-                              />
+                              <Path Classes="icon" Data="{x:Static local:ScenarioEditorIcons.Warning}" Stroke="{DynamicResource YaatWarningBrush}" />
                             </Viewbox>
                             <TextBlock Grid.Column="1" Classes="warning" FontSize="{DynamicResource UiFontSizeSmall}" Text="{Binding}" />
                           </Grid>

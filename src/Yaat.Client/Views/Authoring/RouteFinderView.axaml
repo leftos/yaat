@@ -3,6 +3,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:vm="using:Yaat.Client.ViewModels.Authoring"
   xmlns:local="using:Yaat.Client.Views.Authoring"
+  xmlns:theme="using:Yaat.Client.Theming"
   x:Class="Yaat.Client.Views.Authoring.RouteFinderView"
   x:DataType="vm:RouteFinderViewModel"
   Width="560"
@@ -128,10 +129,10 @@
             <Border
               Margin="0,0,4,0"
               Classes="pill"
-              Background="{Binding Converter={x:Static local:RouteSourceBrushes.Background}}"
-              BorderBrush="{Binding Converter={x:Static local:RouteSourceBrushes.Border}}"
+              theme:ThemeBrush.BackgroundKey="{Binding Converter={x:Static local:RouteSourceKeys.Background}}"
+              theme:ThemeBrush.BorderBrushKey="{Binding Converter={x:Static local:RouteSourceKeys.Border}}"
             >
-              <TextBlock Foreground="{Binding Converter={x:Static local:RouteSourceBrushes.Foreground}}" Text="{Binding Text}" />
+              <TextBlock theme:ThemeBrush.ForegroundKey="{Binding Converter={x:Static local:RouteSourceKeys.Foreground}}" Text="{Binding Text}" />
             </Border>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
@@ -205,10 +206,13 @@
                       <Border
                         Margin="0,0,3,2"
                         Classes="pill"
-                        Background="{Binding Converter={x:Static local:RouteSourceBrushes.Background}}"
-                        BorderBrush="{Binding Converter={x:Static local:RouteSourceBrushes.Border}}"
+                        theme:ThemeBrush.BackgroundKey="{Binding Converter={x:Static local:RouteSourceKeys.Background}}"
+                        theme:ThemeBrush.BorderBrushKey="{Binding Converter={x:Static local:RouteSourceKeys.Border}}"
                       >
-                        <TextBlock Foreground="{Binding Converter={x:Static local:RouteSourceBrushes.Foreground}}" Text="{Binding}" />
+                        <TextBlock
+                          theme:ThemeBrush.ForegroundKey="{Binding Converter={x:Static local:RouteSourceKeys.Foreground}}"
+                          Text="{Binding}"
+                        />
                       </Border>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>

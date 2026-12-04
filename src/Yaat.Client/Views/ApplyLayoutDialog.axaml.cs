@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Yaat.Client.Services;
+using Yaat.Client.Theming;
 using Yaat.Client.ViewModels;
 
 namespace Yaat.Client.Views;
@@ -40,10 +41,10 @@ public partial class ApplyLayoutDialog : Window
 {
     private const double MismatchNmThreshold = 10.0;
 
-    private static readonly IBrush DiffBrush = new SolidColorBrush(Color.Parse("#FF6FB7FF"));
-    private static readonly IBrush WarnBrush = new SolidColorBrush(Color.Parse("#FFE0A030"));
-    private static readonly IBrush HeaderBrush = new SolidColorBrush(Color.Parse("#FF9AA0A6"));
-    private static readonly IBrush InfoBrush = new SolidColorBrush(Color.Parse("#FF888888"));
+    private const string DiffKey = ThemeKeys.Accent;
+    private const string WarnKey = ThemeKeys.Warning;
+    private const string HeaderKey = ThemeKeys.TextSubtle;
+    private const string InfoKey = ThemeKeys.TextSubtle;
 
     private readonly ApplyLayoutContext? _context;
     private readonly List<(string Key, CheckBox Check)> _rows = [];
@@ -331,27 +332,21 @@ public partial class ApplyLayoutDialog : Window
 
     private void AddGroupHeader(string title)
     {
-        RowsPanel.Children.Add(
-            new TextBlock
-            {
-                Text = title,
-                FontWeight = FontWeight.SemiBold,
-                Foreground = HeaderBrush,
-                Margin = new Avalonia.Thickness(0, 8, 0, 2),
-            }
-        );
+        var header = new TextBlock
+        {
+            Text = title,
+            FontWeight = FontWeight.SemiBold,
+            Margin = new Avalonia.Thickness(0, 8, 0, 2),
+        };
+        ThemeBrush.SetForegroundKey(header, HeaderKey);
+        RowsPanel.Children.Add(header);
     }
 
     private void AddInfo(string text)
     {
-        RowsPanel.Children.Add(
-            new TextBlock
-            {
-                Text = text,
-                Foreground = InfoBrush,
-                FontStyle = FontStyle.Italic,
-            }
-        );
+        var info = new TextBlock { Text = text, FontStyle = FontStyle.Italic };
+        ThemeBrush.SetForegroundKey(info, InfoKey);
+        RowsPanel.Children.Add(info);
     }
 
     private void AddRow(RowSpec spec)
@@ -382,17 +377,13 @@ public partial class ApplyLayoutDialog : Window
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
             FontWeight = spec.Differs ? FontWeight.SemiBold : FontWeight.Normal,
-            Foreground = spec.Differs ? DiffBrush : Brushes.Gray,
         };
+        ThemeBrush.SetForegroundKey(source, spec.Differs ? DiffKey : ThemeKeys.TextSubtle);
         ToolTip.SetTip(source, spec.SourceText);
         Grid.SetColumn(source, 2);
 
-        var marker = new TextBlock
-        {
-            Text = spec.Warn ? "⚠" : (spec.Differs ? "◀" : ""),
-            Foreground = spec.Warn ? WarnBrush : DiffBrush,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        var marker = new TextBlock { Text = spec.Warn ? "⚠" : (spec.Differs ? "◀" : ""), VerticalAlignment = VerticalAlignment.Center };
+        ThemeBrush.SetForegroundKey(marker, spec.Warn ? WarnKey : DiffKey);
         Grid.SetColumn(marker, 3);
 
         grid.Children.Add(check);

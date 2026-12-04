@@ -1,9 +1,8 @@
 using System.Collections.ObjectModel;
-using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Yaat.Client.Services;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.ViewModels;
 
@@ -179,12 +178,6 @@ public sealed class LoadStepViewModel(LoadStepDto step)
     public const string Failed = "failed";
     public const string NotNeeded = "notNeeded";
 
-    private static readonly IBrush DoneBrush = new ImmutableSolidColorBrush(Color.FromRgb(0x5C, 0xD6, 0x5C));
-    private static readonly IBrush WarningBrush = new ImmutableSolidColorBrush(Color.FromRgb(0xFF, 0xC1, 0x07));
-    private static readonly IBrush FailedBrush = new ImmutableSolidColorBrush(Color.FromRgb(0xFF, 0x5C, 0x5C));
-    private static readonly IBrush RunningBrush = new ImmutableSolidColorBrush(Colors.White);
-    private static readonly IBrush MutedBrush = new ImmutableSolidColorBrush(Color.FromRgb(0x9E, 0x9E, 0x9E));
-
     public string Label { get; } = step.Label;
 
     public string State { get; } = step.State;
@@ -212,16 +205,17 @@ public sealed class LoadStepViewModel(LoadStepDto step)
             _ => "?",
         };
 
-    public IBrush GlyphBrush =>
+    /// <summary>The palette key of the glyph's color, painted through <c>ThemeBrush</c> so it follows the theme.</summary>
+    public string GlyphBrushKey =>
         State switch
         {
-            Done => DoneBrush,
-            Warning => WarningBrush,
-            Failed => FailedBrush,
-            Running => RunningBrush,
-            _ => MutedBrush,
+            Done => ThemeKeys.Success,
+            Warning => ThemeKeys.Warning,
+            Failed => ThemeKeys.Danger,
+            Running => ThemeKeys.Text,
+            _ => ThemeKeys.TextSubtle,
         };
 
-    /// <summary>The label and detail colour: grey for a step that had nothing to do.</summary>
-    public IBrush TextBrush => IsNotNeeded ? MutedBrush : RunningBrush;
+    /// <summary>The palette key of the label and detail color: subtle for a step that had nothing to do.</summary>
+    public string TextBrushKey => IsNotNeeded ? ThemeKeys.TextSubtle : ThemeKeys.Text;
 }

@@ -6,10 +6,10 @@ namespace Yaat.Client.Views.Authoring;
 
 /// <summary>One badge as the row shows it: an icon drawn in its colour, with a tooltip.</summary>
 /// <param name="Icon">The 16 x 16 icon.</param>
-/// <param name="Stroke">The icon's line colour, or null for a filled icon.</param>
-/// <param name="Fill">The icon's fill, or null for a line icon.</param>
+/// <param name="StrokeKey">The palette key of the icon's line colour, or null for a filled icon.</param>
+/// <param name="FillKey">The palette key of the icon's fill, or null for a line icon.</param>
 /// <param name="Tip">The tooltip.</param>
-public sealed record ScenarioBadgeLook(Geometry Icon, IBrush? Stroke, IBrush? Fill, string Tip)
+public sealed record ScenarioBadgeLook(Geometry Icon, string? StrokeKey, string? FillKey, string Tip)
 {
     // An arrow up out of a tray: changes not yet exported.
     private static readonly Geometry ExportArrow = Geometry.Parse("M8,10.5 V2.5 M4.5,6 L8,2.5 L11.5,6 M2.5,10 V13.5 H13.5 V10");

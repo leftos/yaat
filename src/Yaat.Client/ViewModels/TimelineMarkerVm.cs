@@ -1,4 +1,4 @@
-using Avalonia.Media;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.ViewModels;
 
@@ -33,15 +33,15 @@ public sealed class TimelineMarkerVm
     public string TimeText => TimeSpan.FromSeconds(TimeSeconds).ToString(@"h\:mm\:ss");
     public string CallsignsText => string.Join("/", Callsigns);
 
-    public IBrush FillBrush =>
+    /// <summary>The palette key of the marker's fill, painted through <c>ThemeBrush</c> so it follows the theme.</summary>
+    public string FillBrushKey =>
         Kind == TimelineMarkerKind.Command
-            ? CommandBrush
+            ? ThemeKeys.TextSubtle
             : Severity switch
             {
-                "Safety" => SafetyBrush,
-                "Warning" => WarningBrush,
-                "Coach" => CoachBrush,
-                _ => CoachBrush,
+                "Safety" => ThemeKeys.Danger,
+                "Warning" => ThemeKeys.Warning,
+                _ => ThemeKeys.Accent,
             };
 
     public double MarkerHeight => Kind == TimelineMarkerKind.Command ? 4 : 6;
@@ -49,10 +49,4 @@ public sealed class TimelineMarkerVm
 
     public string ToolTipText =>
         Kind == TimelineMarkerKind.Command ? $"{TimeText} — {CallsignsText}: {CommandText}" : $"{TimeText} — {Severity}: {Title} ({CallsignsText})";
-
-    // Cached brushes — STARS-ish palette.
-    private static readonly IBrush SafetyBrush = new SolidColorBrush(Color.FromRgb(220, 60, 60));
-    private static readonly IBrush WarningBrush = new SolidColorBrush(Color.FromRgb(230, 180, 50));
-    private static readonly IBrush CoachBrush = new SolidColorBrush(Color.FromRgb(80, 160, 220));
-    private static readonly IBrush CommandBrush = new SolidColorBrush(Color.FromRgb(160, 160, 160));
 }

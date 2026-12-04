@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
+using Yaat.Client.Theming;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Scope;
 
@@ -182,9 +183,9 @@ public partial class RundownsWindow : Window
             {
                 Text = row.Text,
                 FontSize = 12,
-                Foreground = (row.Color == RundownRowColor.Caution) ? Brushes.Yellow : Brushes.LimeGreen,
                 Background = Brushes.Transparent,
             };
+            ThemeBrush.SetForegroundKey(block, (row.Color == RundownRowColor.Caution) ? ThemeKeys.Warning : ThemeKeys.Success);
             if (mono is not null)
             {
                 block.FontFamily = mono;

@@ -1,43 +1,34 @@
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.Views.Authoring;
 
 /// <summary>The Scenario Editor's icons (16 x 16, drawn as lines unless noted) and colours.</summary>
 public static class ScenarioEditorIcons
 {
-    /// <summary>The amber of a modified badge and of warnings.</summary>
-    public static readonly IBrush Amber = Brush("#E0A33A");
+    /// <summary>The palette key of a modified badge and of warnings.</summary>
+    public const string Amber = ThemeKeys.Warning;
 
-    /// <summary>The blue of a server-changed badge.</summary>
-    public static readonly IBrush Blue = Brush("#5AA9E6");
+    /// <summary>The palette key of a server-changed badge.</summary>
+    public const string Blue = ThemeKeys.Accent;
 
-    /// <summary>The red of a corrupt badge.</summary>
-    public static readonly IBrush Red = Brush("#E06464");
+    /// <summary>The palette key of a corrupt badge.</summary>
+    public const string Red = ThemeKeys.Danger;
 
-    /// <summary>The green of a local-only badge.</summary>
-    public static readonly IBrush Green = Brush("#63B97D");
+    /// <summary>The palette key of a local-only badge.</summary>
+    public const string Green = ThemeKeys.Success;
 
-    /// <summary>The grey of a gone-from-server badge.</summary>
-    public static readonly IBrush Grey = Brush("#9A9A9A");
+    /// <summary>The palette key of a gone-from-server badge.</summary>
+    public const string Grey = ThemeKeys.TextSubtle;
 
-    /// <summary>The grey-blue disc of an Info glyph.</summary>
-    public static readonly IBrush InfoFill = Brush("#3E4B58");
+    /// <summary>The palette key of a corrupt row's tint (a flat raised fill).</summary>
+    public const string CorruptTint = ThemeKeys.SurfaceRaised;
 
-    /// <summary>The "i" of an Info glyph.</summary>
-    public static readonly IBrush InfoText = Brush("#CFE0F0");
+    /// <summary>The palette key of a row name.</summary>
+    public const string Text = ThemeKeys.Text;
 
-    /// <summary>The tint of a corrupt row.</summary>
-    public static readonly IBrush CorruptTint = Brush("#3A2222");
-
-    /// <summary>No background.</summary>
-    public static readonly IBrush None = Brushes.Transparent;
-
-    /// <summary>A row name's colour.</summary>
-    public static readonly IBrush Text = Brush("#E6E6E6");
-
-    /// <summary>A dimmed row name's colour.</summary>
-    public static readonly IBrush Dim = Brush("#8A8A8A");
+    /// <summary>The palette key of a dimmed row name.</summary>
+    public const string Dim = ThemeKeys.TextSubtle;
 
     /// <summary>A filled dot: modified.</summary>
     public static readonly Geometry Dot = Geometry.Parse("M4,8 A4,4 0 1 1 12,8 A4,4 0 1 1 4,8 Z");
@@ -72,6 +63,4 @@ public static class ScenarioEditorIcons
     public static readonly Geometry Refresh = Geometry.Parse("M13,8 A5,5 0 1 1 11.5,4.4 M12,1.8 V5 H8.8");
 
     private const string Cloud = "M4.5,11.5 H11.5 A2.8,2.8 0 0 0 11.8,5.9 A4,4 0 0 0 4.2,6.6 A2.5,2.5 0 0 0 4.5,11.5 Z";
-
-    private static ImmutableSolidColorBrush Brush(string hex) => new(Color.Parse(hex));
 }

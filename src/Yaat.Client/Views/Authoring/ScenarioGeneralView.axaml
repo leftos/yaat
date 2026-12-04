@@ -87,6 +87,14 @@
         </ControlTemplate>
       </Setter>
     </Style>
+    <Style Selector="Expander.section /template/ ToggleButton#ExpanderHeader:pointerover /template/ Border#ToggleButtonBackground">
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceRaisedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatAccentBrush}" />
+    </Style>
+    <Style Selector="Expander.section /template/ ToggleButton#ExpanderHeader:pressed /template/ Border#ToggleButtonBackground">
+      <Setter Property="Background" Value="{DynamicResource YaatHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatAccentBrush}" />
+    </Style>
     <Style Selector="Expander.section:expanded /template/ ToggleButton#ExpanderHeader /template/ Path#SectionChevron">
       <Setter Property="RenderTransform" Value="rotate(0deg)" />
     </Style>

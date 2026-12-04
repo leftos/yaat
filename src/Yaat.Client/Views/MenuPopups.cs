@@ -3,10 +3,10 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.Views;
 
@@ -20,9 +20,6 @@ namespace Yaat.Client.Views;
 internal static class MenuPopups
 {
     private static readonly ILogger Log = AppLog.CreateLogger("MenuPopups");
-
-    private static readonly IBrush InputBackground = new SolidColorBrush(Color.FromArgb(240, 24, 24, 24));
-    private static readonly IBrush InputBorderBrush = new SolidColorBrush(Color.FromArgb(255, 80, 80, 80));
 
     /// <summary>
     /// Opens a focused free-text box showing <paramref name="placeholder"/> as its prompt, holding
@@ -87,11 +84,9 @@ internal static class MenuPopups
         var clearButton = new Button { Content = "Clear" };
         clearButton.Click += (_, _) => popup.Close();
 
-        popup.Child = new Border
+        var box = new Border
         {
             BorderThickness = new Thickness(1),
-            BorderBrush = InputBorderBrush,
-            Background = InputBackground,
             Padding = new Thickness(8),
             Child = new StackPanel
             {
@@ -100,6 +95,9 @@ internal static class MenuPopups
                 Children = { textBox, okButton, clearButton },
             },
         };
+        ThemeBrush.SetBorderBrushKey(box, ThemeKeys.Border);
+        ThemeBrush.SetBackgroundKey(box, ThemeKeys.Surface);
+        popup.Child = box;
 
         int caret = Math.Clamp(caretIndex, 0, initialText.Length);
         popup.Opened += (_, _) =>

@@ -2,6 +2,7 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:vm="using:Yaat.Client.ViewModels"
+  xmlns:theme="using:Yaat.Client.Theming"
   xmlns:svc="using:Yaat.Client.Services"
   xmlns:views="using:Yaat.Client.Views"
   xmlns:ground="using:Yaat.Client.Views.Ground"
@@ -369,7 +370,7 @@
                   <Border
                     Width="{Binding MarkerWidth}"
                     Height="{Binding MarkerHeight}"
-                    Background="{Binding FillBrush}"
+                    theme:ThemeBrush.BackgroundKey="{Binding FillBrushKey}"
                     ToolTip.Tip="{Binding ToolTipText}"
                     Cursor="Hand"
                     VerticalAlignment="Bottom"
@@ -402,7 +403,7 @@
                   <Border
                     Width="{Binding MarkerWidth}"
                     Height="{Binding MarkerHeight}"
-                    Background="{Binding FillBrush}"
+                    theme:ThemeBrush.BackgroundKey="{Binding FillBrushKey}"
                     ToolTip.Tip="{Binding ToolTipText}"
                     Cursor="Hand"
                     VerticalAlignment="Bottom"
@@ -1518,17 +1519,17 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:LoadStepViewModel">
               <Grid ColumnDefinitions="24,*" Margin="0,2">
-                <TextBlock Grid.Column="0" Text="{Binding Glyph}" Foreground="{Binding GlyphBrush}" FontWeight="Bold" />
+                <TextBlock Grid.Column="0" Text="{Binding Glyph}" theme:ThemeBrush.ForegroundKey="{Binding GlyphBrushKey}" FontWeight="Bold" />
                 <StackPanel Grid.Column="1" Spacing="2">
-                  <TextBlock Text="{Binding Label}" Foreground="{Binding TextBrush}" />
+                  <TextBlock Text="{Binding Label}" theme:ThemeBrush.ForegroundKey="{Binding TextBrushKey}" />
                   <TextBlock
                     Text="{Binding Detail}"
                     IsVisible="{Binding HasDetail}"
-                    Foreground="{Binding TextBrush}"
+                    theme:ThemeBrush.ForegroundKey="{Binding TextBrushKey}"
                     Opacity="0.8"
                     TextWrapping="Wrap"
                   />
-                  <ItemsControl ItemsSource="{Binding Problems}" TextElement.Foreground="{Binding GlyphBrush}">
+                  <ItemsControl ItemsSource="{Binding Problems}" theme:ThemeBrush.ForegroundKey="{Binding GlyphBrushKey}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="x:String">
                         <TextBlock Text="{Binding}" TextWrapping="Wrap" />

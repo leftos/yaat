@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
-using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,6 +10,7 @@ using Yaat.Client.Logging;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.Services.Speech;
+using Yaat.Client.Theming;
 using Yaat.Sim.Speech;
 using Yaat.Sim.Speech.Context;
 
@@ -348,16 +348,14 @@ public sealed class SpeechDebugSessionRow(SpeechSession session) : INotifyProper
             _ => "?",
         };
 
-    public IBrush OutcomeBrush =>
+    /// <summary>The palette key of the outcome's color, painted through <c>ThemeBrush</c> so it follows the theme.</summary>
+    public string OutcomeBrushKey =>
         Session.Outcome switch
         {
-            SpeechSessionOutcome.CommandAccepted => Session.UsedLlmFallback
-                ? new SolidColorBrush(Color.Parse("#6FA8DC"))
-                : new SolidColorBrush(Color.Parse("#7CC07C")),
-            SpeechSessionOutcome.NoMappingFound => new SolidColorBrush(Color.Parse("#E0B070")),
-            SpeechSessionOutcome.Error => new SolidColorBrush(Color.Parse("#E07070")),
-            SpeechSessionOutcome.Cancelled => new SolidColorBrush(Color.Parse("#A0A0A0")),
-            _ => new SolidColorBrush(Color.Parse("#808080")),
+            SpeechSessionOutcome.CommandAccepted => Session.UsedLlmFallback ? ThemeKeys.Accent : ThemeKeys.Success,
+            SpeechSessionOutcome.NoMappingFound => ThemeKeys.Warning,
+            SpeechSessionOutcome.Error => ThemeKeys.Danger,
+            _ => ThemeKeys.TextSubtle,
         };
 
     public string OutcomeLabel =>

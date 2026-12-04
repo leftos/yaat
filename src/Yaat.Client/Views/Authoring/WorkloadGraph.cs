@@ -6,7 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
+using Yaat.Client.Theming;
 using Yaat.Client.ViewModels.Authoring;
 
 namespace Yaat.Client.Views.Authoring;
@@ -88,12 +88,14 @@ public sealed class WorkloadGraph : Control
     private const double ClickSlop = 4;
 
     private static readonly Cursor HandCursor = new(StandardCursorType.Hand);
-    private static readonly IImmutableSolidColorBrush BackgroundBrush = new ImmutableSolidColorBrush(Color.FromRgb(0x1A, 0x1A, 0x1A));
-    private static readonly IImmutableSolidColorBrush BarBrush = new ImmutableSolidColorBrush(Color.FromRgb(0x6C, 0xB4, 0xEE));
-    private static readonly IImmutableSolidColorBrush CurveBrush = new ImmutableSolidColorBrush(Color.FromRgb(0xE0, 0xA3, 0x3A));
-    private static readonly IImmutableSolidColorBrush LabelBrush = new ImmutableSolidColorBrush(Color.FromRgb(0xB0, 0xB0, 0xB0));
-    private static readonly ImmutablePen AxisPen = new(new ImmutableSolidColorBrush(Color.FromRgb(0x5A, 0x5A, 0x5A)), 1);
-    private static readonly ImmutablePen CurvePen = new(CurveBrush, 2);
+
+    // The palette's brushes under the current theme, looked up at the start of each render so a theme switch repaints the chart.
+    private IBrush _backgroundBrush = Brushes.Transparent;
+    private IBrush _barBrush = Brushes.Transparent;
+    private IBrush _curveBrush = Brushes.Transparent;
+    private IBrush _labelBrush = Brushes.Transparent;
+    private IPen _axisPen = new Pen(Brushes.Transparent, 1);
+    private IPen _curvePen = new Pen(Brushes.Transparent, 2);
 
     private readonly List<WorkloadPointRowViewModel> _watched = [];
     private SpawnPlannerViewModel? _planner;
@@ -109,6 +111,17 @@ public sealed class WorkloadGraph : Control
     {
         Focusable = true;
         IsTabStop = false;
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+    }
+
+    private void RefreshLook()
+    {
+        _backgroundBrush = ThemeBrush.Resolve(ThemeKeys.WindowBackground);
+        _barBrush = ThemeBrush.Resolve(ThemeKeys.Accent);
+        _curveBrush = ThemeBrush.Resolve(ThemeKeys.Warning);
+        _labelBrush = ThemeBrush.Resolve(ThemeKeys.TextSubtle);
+        _axisPen = new Pen(ThemeBrush.Resolve(ThemeKeys.Border), 1);
+        _curvePen = new Pen(_curveBrush, 2);
     }
 
     /// <summary>Gets the frame the next render draws.</summary>
@@ -158,7 +171,8 @@ public sealed class WorkloadGraph : Control
     {
         ArgumentNullException.ThrowIfNull(context);
         WorkloadGraphSnapshot frame = _snapshot;
-        context.FillRectangle(BackgroundBrush, new Rect(0, 0, frame.Width, frame.Height));
+        RefreshLook();
+        context.FillRectangle(_backgroundBrush, new Rect(0, 0, frame.Width, frame.Height));
         if (frame.LengthSec <= 0)
         {
             return;
@@ -330,10 +344,10 @@ public sealed class WorkloadGraph : Control
     // The platform's tap size for the pointer, 4 px square without platform settings.
     private static Size TapSize(PointerType type) => Application.Current?.PlatformSettings?.GetTapSize(type) ?? new Size(ClickSlop, ClickSlop);
 
-    private static FormattedText Label(string text) =>
-        new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, LabelSize, LabelBrush);
+    private FormattedText Label(string text) =>
+        new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, LabelSize, _labelBrush);
 
-    private static void DrawBars(DrawingContext context, WorkloadGraphSnapshot frame, GraphPlot plot, int maxCount)
+    private void DrawBars(DrawingContext context, WorkloadGraphSnapshot frame, GraphPlot plot, int maxCount)
     {
         var scale = new BarScale(frame.BucketSec, frame.LengthSec, maxCount);
         for (int i = 0; i < frame.Bars.Length; i++)
@@ -341,19 +355,19 @@ public sealed class WorkloadGraph : Control
             GraphPlot box = WorkloadGraphGeometry.BarBox(plot, scale, i, frame.Bars[i]);
             if (box.Height > 0)
             {
-                context.FillRectangle(BarBrush, new Rect(box.Left, box.Top, box.Width, box.Height));
+                context.FillRectangle(_barBrush, new Rect(box.Left, box.Top, box.Width, box.Height));
             }
         }
     }
 
-    private static void DrawAxes(DrawingContext context, WorkloadGraphSnapshot frame, GraphPlot plot, int maxCount)
+    private void DrawAxes(DrawingContext context, WorkloadGraphSnapshot frame, GraphPlot plot, int maxCount)
     {
-        context.DrawLine(AxisPen, new Point(plot.Left, plot.Top), new Point(plot.Left, plot.Bottom));
-        context.DrawLine(AxisPen, new Point(plot.Left, plot.Bottom), new Point(plot.Right, plot.Bottom));
+        context.DrawLine(_axisPen, new Point(plot.Left, plot.Top), new Point(plot.Left, plot.Bottom));
+        context.DrawLine(_axisPen, new Point(plot.Left, plot.Bottom), new Point(plot.Right, plot.Bottom));
         foreach (int minute in WorkloadGraphGeometry.TickMinutes(frame.LengthSec))
         {
             double x = WorkloadGraphGeometry.TimeToX(plot, frame.LengthSec, minute * 60.0);
-            context.DrawLine(AxisPen, new Point(x, plot.Bottom), new Point(x, plot.Bottom + 4));
+            context.DrawLine(_axisPen, new Point(x, plot.Bottom), new Point(x, plot.Bottom + 4));
             FormattedText label = Label(minute.ToString(CultureInfo.InvariantCulture));
             context.DrawText(label, new Point(x - (label.Width / 2), plot.Bottom + 5));
         }
@@ -364,7 +378,7 @@ public sealed class WorkloadGraph : Control
         context.DrawText(zero, new Point(plot.Left - zero.Width - 4, plot.Bottom - (zero.Height / 2)));
         if (!frame.Curve.IsEmpty)
         {
-            context.DrawLine(AxisPen, new Point(plot.Right, plot.Top), new Point(plot.Right, plot.Bottom));
+            context.DrawLine(_axisPen, new Point(plot.Right, plot.Top), new Point(plot.Right, plot.Bottom));
             FormattedText full = Label("100 %");
             context.DrawText(full, new Point(plot.Right + 4, plot.Top - (full.Height / 2)));
             FormattedText none = Label("0 %");
@@ -372,7 +386,7 @@ public sealed class WorkloadGraph : Control
         }
     }
 
-    private static void DrawCurve(DrawingContext context, WorkloadGraphSnapshot frame, GraphPlot plot)
+    private void DrawCurve(DrawingContext context, WorkloadGraphSnapshot frame, GraphPlot plot)
     {
         if (frame.Curve.Length < 2)
         {
@@ -393,17 +407,17 @@ public sealed class WorkloadGraph : Control
             path.EndFigure(false);
         }
 
-        context.DrawGeometry(null, CurvePen, line);
+        context.DrawGeometry(null, _curvePen, line);
     }
 
     // The control points are the author's rows, drawn even when the curve cannot be built from them.
-    private static void DrawPoints(DrawingContext context, WorkloadGraphSnapshot frame, GraphPlot plot)
+    private void DrawPoints(DrawingContext context, WorkloadGraphSnapshot frame, GraphPlot plot)
     {
         foreach (SpawnPlanPoint point in frame.Points)
         {
             if (WorkloadGraphGeometry.PointPixel(plot, frame.LengthSec, point) is { } at)
             {
-                context.DrawEllipse(CurveBrush, null, new Point(at.X, at.Y), DotRadius, DotRadius);
+                context.DrawEllipse(_curveBrush, null, new Point(at.X, at.Y), DotRadius, DotRadius);
             }
         }
     }

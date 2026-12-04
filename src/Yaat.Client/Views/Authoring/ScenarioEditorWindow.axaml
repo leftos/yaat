@@ -293,7 +293,7 @@
         <Button x:Name="NoticesButton" IsVisible="{Binding HasNotices}" Foreground="{DynamicResource YaatWarningBrush}" FontWeight="SemiBold">
           <StackPanel Orientation="Horizontal" Spacing="4">
             <Viewbox Width="13" Height="13">
-              <Path Classes="icon" Data="{x:Static local:ScenarioEditorIcons.Warning}" Stroke="{x:Static local:ScenarioEditorIcons.Amber}" />
+              <Path Classes="icon" Data="{x:Static local:ScenarioEditorIcons.Warning}" Stroke="{DynamicResource YaatWarningBrush}" />
             </Viewbox>
             <TextBlock Text="{Binding NoticeCount}" />
           </StackPanel>
@@ -308,11 +308,7 @@
                       <DataTemplate x:DataType="x:String">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" Margin="10,6">
                           <Viewbox Width="14" Height="14" VerticalAlignment="Top" Margin="0,1,0,0">
-                            <Path
-                              Classes="icon"
-                              Data="{x:Static local:ScenarioEditorIcons.Warning}"
-                              Stroke="{x:Static local:ScenarioEditorIcons.Amber}"
-                            />
+                            <Path Classes="icon" Data="{x:Static local:ScenarioEditorIcons.Warning}" Stroke="{DynamicResource YaatWarningBrush}" />
                           </Viewbox>
                           <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" Foreground="{DynamicResource YaatTextBrush}" />
                         </Grid>
@@ -358,7 +354,7 @@
             IsVisible="{Binding ValidationStatusText, Converter={x:Static ObjectConverters.IsNotNull}}"
           >
             <Viewbox DockPanel.Dock="Left" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center">
-              <Path Classes="icon" Data="{x:Static local:ScenarioEditorIcons.Warning}" Stroke="{x:Static local:ScenarioEditorIcons.Amber}" />
+              <Path Classes="icon" Data="{x:Static local:ScenarioEditorIcons.Warning}" Stroke="{DynamicResource YaatWarningBrush}" />
             </Viewbox>
             <TextBlock
               x:Name="ValidationStatusText"
@@ -369,7 +365,7 @@
             />
           </DockPanel>
           <Viewbox DockPanel.Dock="Left" Width="14" Height="14" Margin="0,0,5,0" IsVisible="{Binding IsStatusOffline}" VerticalAlignment="Center">
-            <Path Classes="icon" Data="{x:Static local:ScenarioEditorIcons.Warning}" Stroke="{x:Static local:ScenarioEditorIcons.Amber}" />
+            <Path Classes="icon" Data="{x:Static local:ScenarioEditorIcons.Warning}" Stroke="{DynamicResource YaatWarningBrush}" />
           </Viewbox>
           <TextBlock
             x:Name="StatusText"
@@ -532,7 +528,7 @@
                   <Path
                     Classes="icon"
                     Data="{x:Static local:ScenarioEditorIcons.Check}"
-                    Stroke="{x:Static local:ScenarioEditorIcons.Green}"
+                    Stroke="{DynamicResource YaatSuccessBrush}"
                     StrokeThickness="1.8"
                   />
                 </Viewbox>
@@ -581,24 +577,20 @@
                   >
                     <Viewbox Width="14" Height="14" IsVisible="{Binding IsInfo}">
                       <Panel>
-                        <Path
-                          Classes="disc"
-                          Data="{x:Static local:ScenarioEditorIcons.InfoDisc}"
-                          Fill="{x:Static local:ScenarioEditorIcons.InfoFill}"
-                        />
+                        <Path Classes="disc" Data="{x:Static local:ScenarioEditorIcons.InfoDisc}" Fill="{DynamicResource YaatBorderBrush}" />
                         <Path
                           Classes="icon"
                           Data="{x:Static local:ScenarioEditorIcons.Info}"
-                          Stroke="{x:Static local:ScenarioEditorIcons.InfoText}"
+                          Stroke="{DynamicResource YaatTextBrush}"
                           StrokeThickness="1.8"
                         />
                       </Panel>
                     </Viewbox>
                     <Viewbox Width="14" Height="14" IsVisible="{Binding IsWarning}">
-                      <Path Classes="icon" Data="{x:Static local:ScenarioEditorIcons.Warning}" Stroke="{x:Static local:ScenarioEditorIcons.Amber}" />
+                      <Path Classes="icon" Data="{x:Static local:ScenarioEditorIcons.Warning}" Stroke="{DynamicResource YaatWarningBrush}" />
                     </Viewbox>
                     <Viewbox Width="14" Height="14" IsVisible="{Binding !IsAdvisory}">
-                      <Path Classes="icon" Data="{x:Static local:ScenarioEditorIcons.Error}" Stroke="{x:Static local:ScenarioEditorIcons.Red}" />
+                      <Path Classes="icon" Data="{x:Static local:ScenarioEditorIcons.Error}" Stroke="{DynamicResource YaatDangerBrush}" />
                     </Viewbox>
                     <TextBlock
                       x:Name="AircraftTabIssueText"

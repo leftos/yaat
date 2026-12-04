@@ -4,8 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media;
-using Avalonia.Media.Immutable;
+using Yaat.Client.Theming;
 using Yaat.Client.ViewModels.Authoring;
 
 namespace Yaat.Client.Views.Authoring;
@@ -58,30 +57,30 @@ public partial class RouteFinderView : UserControl
 }
 
 /// <summary>
-/// A source's pill colours (csko blue, navdata grey, preferred green, history purple, any other grey), and red for a failed
+/// A source's pill colours, as palette keys for <c>ThemeBrush</c> (csko blue, navdata grey, preferred green, history purple, any other grey), and red for a failed
 /// source's pill; the value is a source name or a <see cref="RouteSourcePill"/>.
 /// </summary>
-public sealed class RouteSourceBrushes : IValueConverter
+public sealed class RouteSourceKeys : IValueConverter
 {
     /// <summary>The pill's background.</summary>
-    public static readonly RouteSourceBrushes Background = new(0);
+    public static readonly RouteSourceKeys Background = new(0);
 
     /// <summary>The pill's border.</summary>
-    public static readonly RouteSourceBrushes Border = new(1);
+    public static readonly RouteSourceKeys Border = new(1);
 
     /// <summary>The pill's text.</summary>
-    public static readonly RouteSourceBrushes Foreground = new(2);
+    public static readonly RouteSourceKeys Foreground = new(2);
 
     // Background, border and text, per look.
-    private static readonly IBrush[] Blue = Look("#1C2D3C", "#2F5C80", "#7FB4E6");
-    private static readonly IBrush[] Grey = Look("#333333", "#555555", "#BDBDBD");
-    private static readonly IBrush[] Green = Look("#1D3324", "#356A45", "#8FD19E");
-    private static readonly IBrush[] Purple = Look("#2A2440", "#5A4A8A", "#C9B3FF");
-    private static readonly IBrush[] Red = Look("#3D1F1F", "#7A3434", "#FF8A8A");
+    private static readonly string[] Blue = [ThemeKeys.ToggleOnFill, ThemeKeys.Accent, ThemeKeys.Accent];
+    private static readonly string[] Grey = [ThemeKeys.SurfaceRaised, ThemeKeys.Border, ThemeKeys.TextSubtle];
+    private static readonly string[] Green = [ThemeKeys.SurfaceRaised, ThemeKeys.Success, ThemeKeys.Success];
+    private static readonly string[] Purple = [ThemeKeys.SurfaceRaised, ThemeKeys.GlyphPattern, ThemeKeys.GlyphPattern];
+    private static readonly string[] Red = [ThemeKeys.SurfaceRaised, ThemeKeys.Danger, ThemeKeys.Danger];
 
     private readonly int _part;
 
-    private RouteSourceBrushes(int part) => _part = part;
+    private RouteSourceKeys(int part) => _part = part;
 
     /// <inheritdoc />
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -92,7 +91,7 @@ public sealed class RouteSourceBrushes : IValueConverter
         }
 
         string? source = (value as RouteSourcePill)?.Source ?? (value as string);
-        IBrush[] look = source switch
+        string[] look = source switch
         {
             "csko" => Blue,
             "preferred" => Green,
@@ -104,11 +103,4 @@ public sealed class RouteSourceBrushes : IValueConverter
 
     /// <inheritdoc />
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
-
-    private static IBrush[] Look(string background, string border, string text) =>
-        [
-            new ImmutableSolidColorBrush(Color.Parse(background)),
-            new ImmutableSolidColorBrush(Color.Parse(border)),
-            new ImmutableSolidColorBrush(Color.Parse(text)),
-        ];
 }
