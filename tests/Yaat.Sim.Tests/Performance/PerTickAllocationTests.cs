@@ -1,3 +1,4 @@
+using System.Runtime;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -177,9 +178,22 @@ public sealed class PerTickAllocationTests(ITestOutputHelper output)
         _output.WriteLine($"{airport}: {queries} query points match the full scan");
     }
 
+    [Fact]
+    public void AssertNoAllocation_MeasuresWithBackgroundGcOff()
+    {
+        GCLatencyMode outside = GCSettings.LatencyMode;
+        GCLatencyMode during = outside;
+        AssertNoAllocation("LatencyMode", warmup: 1, calls: 1, () => during = GCSettings.LatencyMode);
+        Assert.Equal(GCLatencyMode.Batch, during);
+        Assert.Equal(outside, GCSettings.LatencyMode);
+    }
+
     /// <summary>
     /// Runs <paramref name="body"/> <paramref name="warmup"/> times to settle the JIT and then asserts that
     /// <paramref name="calls"/> more allocate nothing on the calling thread, reporting the measured bytes per call either way.
+    /// The measured window runs in batch latency mode, which overrides <c>gcConcurrent</c> so no background GC runs while
+    /// the thread is measured (a concurrent GC charges the thread up to one allocation quantum it never allocated), and the
+    /// blocking collect finishes any background GC already under way before the window opens.
     /// </summary>
     private void AssertNoAllocation(string site, int warmup, int calls, Action body)
     {
@@ -188,13 +202,25 @@ public sealed class PerTickAllocationTests(ITestOutputHelper output)
             body();
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < calls; i++)
+        GCLatencyMode saved = GCSettings.LatencyMode;
+        long bytes = 0;
+        try
         {
-            body();
+            GCSettings.LatencyMode = GCLatencyMode.Batch;
+            GC.Collect();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < calls; i++)
+            {
+                body();
+            }
+
+            bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+        finally
+        {
+            GCSettings.LatencyMode = saved;
         }
 
-        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         double perCall = (double)bytes / calls;
         _output.WriteLine($"{site}: {bytes} bytes over {calls} calls = {perCall:F2} bytes per call");
         Assert.True(bytes == 0, $"{site} allocated {perCall:F2} bytes per call over {calls} calls ({bytes} bytes)");
