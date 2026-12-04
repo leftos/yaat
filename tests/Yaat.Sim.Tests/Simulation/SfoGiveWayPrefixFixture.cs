@@ -1,0 +1,92 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
+using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Snapshots;
+
+namespace Yaat.Sim.Tests.Simulation;
+
+/// <summary>
+/// The S1-SFO-3 recording replayed once to the 60-120 degree crossing band every <see cref="SfoGiveWayCrossingTests"/> test
+/// starts from, so a test restores that state instead of replaying the shared prefix itself. The one test that needs
+/// t=2098 keeps its own replay. <see cref="SfoPrefixRestoreFidelityTests"/> pins that a restored engine behaves as a fresh
+/// replay to the same second does.
+/// </summary>
+public sealed class SfoGiveWayPrefixFixture
+{
+    public const string BundlePath = "TestData/sfo-gc-28rt-recording.yaat-bug-report-bundle.zip";
+
+    public const int BeforeTaxiClearance = 2080;
+
+    /// <summary>The first second after <see cref="BeforeTaxiClearance"/> the pair is 60-120 degrees apart.</summary>
+    public const int FirstBandSecond = 2082;
+
+    /// <summary>What the class pins on the airport as recorded.</summary>
+    public const string LayoutWhy = "UAL2237's GIVEWAY to UAL926 crossing toward F";
+
+    private readonly RecordingGroundData _groundData;
+
+    public SfoGiveWayPrefixFixture()
+    {
+        TestVnasData.EnsureInitialized();
+        _groundData = RecordingGroundData.VersionPinned(BundlePath, LayoutWhy);
+        Layout = _groundData.GetLayout("SFO");
+        if (Layout is null)
+        {
+            return;
+        }
+
+        RecordingArchive? archive =
+            RecordingLoader.OpenArchive(BundlePath) ?? throw new InvalidOperationException($"{BundlePath} is not a readable recording archive.");
+
+        // ToBaseSessionRecording reads the actions, scenario, weather and metadata up front, so the archive need not stay open.
+        using (archive)
+        {
+            Recording = archive.ToBaseSessionRecording();
+            var engine = new SimulationEngine(_groundData, PushPlanStore.CreateShipped());
+            engine.Replay(Recording, BeforeTaxiClearance);
+            for (int t = BeforeTaxiClearance; t < FirstBandSecond; t++)
+            {
+                engine.TickOneSecond();
+            }
+
+            SnapshotJson = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
+        }
+    }
+
+    /// <summary>SFO as recorded, or null when neither the archive nor the committed layouts have it (the tests skip).</summary>
+    public AirportGroundLayout? Layout { get; }
+
+    /// <summary>The recording, which <see cref="RecordingArchive.ToBaseSessionRecording"/> materializes whole.</summary>
+    public SessionRecording? Recording { get; }
+
+    /// <summary>The band state as JSON; null when the airport layout is missing.</summary>
+    public string? SnapshotJson { get; }
+
+    /// <summary>Whether the fixture has a band state to restore.</summary>
+    [MemberNotNullWhen(true, nameof(Recording), nameof(SnapshotJson))]
+    public bool Available => (Recording is not null) && (SnapshotJson is not null);
+
+    /// <summary>
+    /// An engine at <see cref="FirstBandSecond"/>: the scenario loaded by a replay to t=0, then the band snapshot restored
+    /// over it. The scenario exists only once a replay has loaded it, and a restore restores the scenario's own state only
+    /// when one is loaded. <see cref="SimulationEngine.RestoreFromSnapshot"/> migrates the DTO it is given in place, so
+    /// each test deserializes its own copy.
+    /// </summary>
+    public SimulationEngine? NewEngine()
+    {
+        if (!Available)
+        {
+            return null;
+        }
+
+        var engine = new SimulationEngine(_groundData, PushPlanStore.CreateShipped());
+        engine.Replay(Recording, 0);
+        engine.RestoreFromSnapshot(
+            JsonSerializer.Deserialize<StateSnapshotDto>(SnapshotJson, RecordingJsonOptions.Default)
+                ?? throw new InvalidOperationException("prefix snapshot JSON deserialized to null")
+        );
+        return engine;
+    }
+}

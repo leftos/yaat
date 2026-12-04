@@ -16,18 +16,15 @@ namespace Yaat.Sim.Tests.Simulation;
 /// <summary>
 /// The harness the OAK hold-short takeoff and line-up tests share: the S1-OAK-P recording, the engine
 /// builders, the traffic placement and the tick and read-back assertions. Each test class derives from it
-/// and owns one scenario group, so the groups run as parallel collections.
+/// and owns one scenario group, so the groups run as parallel collections. Each class also gets its own
+/// <see cref="OakPrefixFixture"/>, which replays the recording's shared prefix once; each test restores it.
 /// </summary>
-public abstract class OakCtoAtTaxiwayHoldShortTestsBase(ITestOutputHelper output)
+public abstract class OakCtoAtTaxiwayHoldShortTestsBase(ITestOutputHelper output, OakPrefixFixture prefix) : IClassFixture<OakPrefixFixture>
 {
     /// <summary>The test's output, where the route and traffic traces are written.</summary>
     protected ITestOutputHelper Output { get; } = output;
 
-    protected const string RecordingPath = "TestData/oak-hs-directional-hint-recording.zip";
-
     protected const string Callsign = "N45912";
-
-    protected const int JustBeforeTaxi = 1363;
 
     /// <summary>The arrival that exits 28R onto E while N45912 taxis out, and stops on E.</summary>
     protected const string ExitingTrafficOnE = "N314WN";
@@ -67,8 +64,6 @@ public abstract class OakCtoAtTaxiwayHoldShortTestsBase(ITestOutputHelper output
     /// <summary>The oldest roll clock (s) a takeoff roll first sampled can show and still have started from a standstill.</summary>
     protected const double StandingStartRollClockSeconds = 1.0;
 
-    protected static SessionRecording? LoadRecording() => RecordingLoader.Load(RecordingPath);
-
     protected SimulationEngine? BuildEngine()
     {
         TestVnasData.EnsureInitialized();
@@ -77,9 +72,16 @@ public abstract class OakCtoAtTaxiwayHoldShortTestsBase(ITestOutputHelper output
             return null;
         }
 
-        var groundData = RecordingGroundData.Evergreen("a CTO at a taxiway hold short becoming an intersection departure");
+        var groundData = RecordingGroundData.Evergreen(OakPrefixFixture.LayoutWhy);
         SimLogBuilder.CreateForTest(Output).InitializeSimLog();
         return new SimulationEngine(groundData, PushPlanStore.CreateShipped());
+    }
+
+    /// <summary>The recording's shared prefix restored on a fresh engine, with this test's SimLog in place.</summary>
+    protected SimulationEngine? NewPrefixEngine()
+    {
+        SimLogBuilder.CreateForTest(Output).InitializeSimLog();
+        return prefix.NewEngine();
     }
 
     protected void LogRoute(string label, TaxiRoute? route)
@@ -327,14 +329,12 @@ public abstract class OakCtoAtTaxiwayHoldShortTestsBase(ITestOutputHelper output
     /// <summary>Replays to the taxi, clears N45912 and ticks it to the hold short of E; N314WN still stands on E at 28R's bar.</summary>
     protected SimulationEngine? EngineHeldShortOfEWithTrafficOnE(string clearance)
     {
-        SessionRecording? recording = LoadRecording();
-        SimulationEngine? engine = BuildEngine();
-        if (recording is null || engine is null)
+        SimulationEngine? engine = NewPrefixEngine();
+        if (engine is null)
         {
             return null;
         }
 
-        engine.Replay(recording, JustBeforeTaxi);
         CommandResult taxi = engine.SendCommand(Callsign, clearance);
         Assert.True(taxi.Success, $"{clearance} refused: {taxi.Message}");
 
@@ -525,11 +525,7 @@ public abstract class OakCtoAtTaxiwayHoldShortTestsBase(ITestOutputHelper output
     /// <summary>Replays to the taxi, clears N45912 <c>TAXI D C HS {taxiway} RWY 28R</c>, ticks it to that hold short and deletes N314WN.</summary>
     protected SimulationEngine EngineHoldingShortOf(string taxiway)
     {
-        SessionRecording? recording = LoadRecording();
-        SimulationEngine? engine = BuildEngine();
-        Assert.NotNull(recording);
-        Assert.NotNull(engine);
-        engine.Replay(recording, JustBeforeTaxi);
+        SimulationEngine engine = Assert.IsType<SimulationEngine>(NewPrefixEngine());
         string clearance = $"TAXI D C HS {taxiway} RWY 28R";
         CommandResult taxi = engine.SendCommand(Callsign, clearance);
         Assert.True(taxi.Success, $"{clearance} refused: {taxi.Message}");
@@ -561,11 +557,7 @@ public abstract class OakCtoAtTaxiwayHoldShortTestsBase(ITestOutputHelper output
     /// <summary>Replays to the taxi, deletes N314WN and clears N45912 with <paramref name="clearance"/>.</summary>
     protected SimulationEngine EngineTaxiing(string clearance)
     {
-        SessionRecording? recording = LoadRecording();
-        SimulationEngine? engine = BuildEngine();
-        Assert.NotNull(recording);
-        Assert.NotNull(engine);
-        engine.Replay(recording, JustBeforeTaxi);
+        SimulationEngine engine = Assert.IsType<SimulationEngine>(NewPrefixEngine());
         Assert.True(engine.SendCommand(ExitingTrafficOnE, "DEL").Success);
         CommandResult taxi = engine.SendCommand(Callsign, clearance);
         Assert.True(taxi.Success, $"{clearance} refused: {taxi.Message}");

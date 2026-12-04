@@ -14,7 +14,7 @@ namespace Yaat.Sim.Tests.Simulation;
 /// stored, when the implicit taxi cannot resolve and when the route never reaches the named end. Shares the
 /// S1-OAK-P harness with <see cref="OakCtoAtTaxiwayHoldShortTests"/>.
 /// </summary>
-public class OakHoldShortRunwayClearanceTests(ITestOutputHelper output) : OakCtoAtTaxiwayHoldShortTestsBase(output)
+public class OakHoldShortRunwayClearanceTests(ITestOutputHelper output, OakPrefixFixture prefix) : OakCtoAtTaxiwayHoldShortTestsBase(output, prefix)
 {
     /// <summary>
     /// A CTO at a taxiway hold short whose implicit taxi to the assigned runway cannot be resolved (here: no ground layout,

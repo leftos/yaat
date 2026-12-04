@@ -15,7 +15,7 @@ namespace Yaat.Sim.Tests.Simulation;
 /// intersection, and a CROSS in the same transmission is carried into the clearance's implicit taxi or refused
 /// whole. Shares the S1-OAK-P harness with <see cref="OakCtoAtTaxiwayHoldShortTests"/>.
 /// </summary>
-public class OakCrossingHoldClearanceTests(ITestOutputHelper output) : OakCtoAtTaxiwayHoldShortTestsBase(output)
+public class OakCrossingHoldClearanceTests(ITestOutputHelper output, OakPrefixFixture prefix) : OakCtoAtTaxiwayHoldShortTestsBase(output, prefix)
 {
     // ---- At the hold short of 28R on J, crossed on the way to 28L (TAXI D J RWY 28L) ----
     /// <summary>

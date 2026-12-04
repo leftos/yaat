@@ -22,9 +22,9 @@ namespace Yaat.Sim.Tests.Simulation;
 /// must approach before the leader's tail has cleared the node.
 /// </para>
 /// </summary>
-public class SfoGiveWayCrossingTests(ITestOutputHelper output)
+public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixFixture prefix) : IClassFixture<SfoGiveWayPrefixFixture>
 {
-    private const string BundlePath = "TestData/sfo-gc-28rt-recording.yaat-bug-report-bundle.zip";
+    private const string BundlePath = SfoGiveWayPrefixFixture.BundlePath;
     private const string HeldCallsign = "UAL2237";
     private const string TrafficCallsign = "UAL926";
 
@@ -68,7 +68,8 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output)
             double noseRequiredFt = HalfSpanFt(traffic.AircraftType) + GroundOutlineSweep.WingtipBufferFt;
             List<LatLon> trafficPath = InboundPathToNode(RouteOf(traffic), nodeId);
             output.WriteLine(
-                $"shared node {nodeId}, UAL926's tail must be {requiredTailPastFt:F0} ft past it, UAL2237's nose {noseRequiredFt:F0} ft off its inbound path"
+                $"shared node {nodeId}, UAL926's tail must be {requiredTailPastFt:F0} ft past it, "
+                    + $"UAL2237's nose {noseRequiredFt:F0} ft off its inbound path"
             );
 
             double heldPastFt = double.NaN;
@@ -1220,12 +1221,10 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output)
         Assert.True(releasedAt is not null, "UAL2237 was never released, though UAL926 cleared node 278");
     }
 
-    private const int BeforeTaxiClearance = 2080;
-
     /// <summary>
-    /// The first second after <see cref="BeforeTaxiClearance"/> the pair is 60-120 degrees apart: UAL926 turning, UAL2237 held short at 118.
+    /// The first second after the fixture's replay cutoff the pair is 60-120 degrees apart: UAL926 turning, UAL2237 held short at 118.
     /// </summary>
-    private const int FirstBandSecond = 2082;
+    private const int FirstBandSecond = SfoGiveWayPrefixFixture.FirstBandSecond;
     private const string DeferredTaxi = "GIVEWAY UAL926 TAXI GL L LF F 28L";
 
     /// <summary>A TAXI onto F that runs back along UAL926's route past where it stands at <see cref="FirstBandSecond"/>.</summary>
@@ -1241,32 +1240,18 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output)
     private const int StartNodeId = 278;
 
     /// <summary>
-    /// Replays the recording to <see cref="BeforeTaxiClearance"/>, ticks to <see cref="FirstBandSecond"/> without the recording's later
-    /// commands, so UAL2237 stays held short, and runs <paramref name="test"/> there with the archive open.
+    /// Restores the band state <see cref="SfoGiveWayPrefixFixture"/> replayed once for the class, so UAL2237 is held short at
+    /// <see cref="FirstBandSecond"/>, and runs <paramref name="test"/> there.
     /// </summary>
-    private static void WithEngineInBand(Action<SimulationEngine, AirportGroundLayout> test)
+    private void WithEngineInBand(Action<SimulationEngine, AirportGroundLayout> test)
     {
-        var groundData = RecordingGroundData.VersionPinned(BundlePath, "UAL2237's GIVEWAY to UAL926 crossing toward F");
-        if (groundData.GetLayout("SFO") is not { } layout)
+        if (prefix.Layout is not { } layout)
         {
             return;
         }
 
         TestVnasData.EnsureInitialized();
-        RecordingArchive? archive = RecordingLoader.OpenArchive(BundlePath);
-        Assert.NotNull(archive);
-
-        using (archive)
-        {
-            var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
-            engine.Replay(archive.ToBaseSessionRecording(), BeforeTaxiClearance);
-            for (int t = BeforeTaxiClearance; t < FirstBandSecond; t++)
-            {
-                engine.TickOneSecond();
-            }
-
-            test(engine, layout);
-        }
+        test(Assert.IsType<SimulationEngine>(prefix.NewEngine()), layout);
     }
 
     private static bool InCrossingBand(AircraftState held, AircraftState traffic)

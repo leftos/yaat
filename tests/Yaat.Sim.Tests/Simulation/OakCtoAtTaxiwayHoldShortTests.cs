@@ -14,7 +14,7 @@ namespace Yaat.Sim.Tests.Simulation;
 ///
 /// Recording: S1-OAK-P (A) | S1 Rating Practical Exam (shared with <see cref="OakHsDirectionalHintTests"/>).
 /// </summary>
-public class OakCtoAtTaxiwayHoldShortTests(ITestOutputHelper output) : OakCtoAtTaxiwayHoldShortTestsBase(output)
+public class OakCtoAtTaxiwayHoldShortTests(ITestOutputHelper output, OakPrefixFixture prefix) : OakCtoAtTaxiwayHoldShortTestsBase(output, prefix)
 {
     /// <summary><c>TAXI D C HS E RWY 28R</c>: the route ends at the hold short of E; a CTO there departs 28R at E.</summary>
     [Fact]
