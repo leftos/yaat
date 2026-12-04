@@ -171,6 +171,47 @@ public class ThemePinTests
     }
 
     [AvaloniaFact]
+    public void GroundNodeMenu_WithAircraftSelected_IsNotPinned()
+    {
+        var main = new MainViewModel(new FakeFilePickerService());
+        var view = new GroundView { DataContext = main.Ground };
+        var window = new Window { DataContext = main, Content = view };
+        try
+        {
+            main.Ground.SetLayoutForTesting(
+                new GroundLayoutDto(
+                    "SFO",
+                    [new GroundNodeDto(1, 37.62, -122.39, "Taxiway", null, null, null)],
+                    [],
+                    null,
+                    null,
+                    null,
+                    IsRunwaysOnly: false
+                )
+            );
+            var ac = new AircraftModel { Callsign = "UAL238", IsOnGround = true };
+            main.Aircraft.Add(ac);
+            main.Ground.SelectedAircraft = ac;
+            App.ApplyTheme(AppThemeMode.Light);
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            ContextMenu menu = Assert.IsType<ContextMenu>(view.BuildNodeContextMenu(1, new Point(10, 10)));
+            menu.Open(view);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Contains(menu.Items.OfType<MenuItem>(), i => (i.Header as string)?.Contains("UAL238") == true);
+            Assert.DoesNotContain(ThemeKeys.RadarMenuClass, menu.Classes);
+            Assert.False(menu.IsSet(ThemeVariantScope.RequestedThemeVariantProperty));
+            menu.Close();
+        }
+        finally
+        {
+            App.ApplyTheme(AppThemeMode.Dark);
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void RundownTextPrompt_OpenedInLightApp_ContentStaysDark()
     {
         var anchor = new Border();

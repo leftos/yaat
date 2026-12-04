@@ -426,8 +426,13 @@ public partial class GroundView : UserControl
     /// </summary>
     private ContextMenu? WithViewSettings(ContextMenu? menu)
     {
-        menu ??= new ContextMenu();
-        ThemePin.RadarMenu(menu);
+        // Only a menu made here is a ground menu; one passed in may be an aircraft menu, which follows the app theme.
+        if (menu is null)
+        {
+            menu = new ContextMenu();
+            ThemePin.RadarMenu(menu);
+        }
+
         AppendViewItems(menu);
         return (menu.Items.Count > 0) ? menu : null;
     }
