@@ -38,6 +38,7 @@
 - A route composer click within 0.1 NM of a fix writes that fix, even where the map does not draw it.
 - The flight strip editor no longer treats an aircraft the scenario cannot load as an arrival.
 - The Scenario Editor no longer warns about an aircraft type that YAAT flies as a similar type.
+- The Radar View's SSA shows the real-world UTC time and keeps running while the scenario is paused.
 - The Scenario Editor asks about an ARTCC the server stopped listing only after any open question, never again once kept, and never downloads it twice.
 - A save that lands during a Scenario Editor export keeps the copy marked Unexported, and a zip carries the YAAT-only settings it exported.
 - A Scenario Editor copy with no unsaved edits shows an import that replaced it while it was opening, instead of the older text.

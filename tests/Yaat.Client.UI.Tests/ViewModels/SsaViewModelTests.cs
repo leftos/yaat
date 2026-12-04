@@ -9,8 +9,7 @@ using Yaat.Client.Views.Scope.Prefs;
 namespace Yaat.Client.UI.Tests.ViewModels;
 
 /// <summary>
-/// The SSA's time is the session clock with a scenario, so the time read off it is the time ERAM LC measures from, and
-/// the wall clock with none.
+/// The SSA's time is the real-world clock (MainViewModel.WallClock), with a scenario or without, paused or running.
 /// </summary>
 public class SsaViewModelTests
 {
@@ -19,7 +18,7 @@ public class SsaViewModelTests
     private static readonly DateTimeOffset Wall = new(2026, 11, 16, 18, 47, 32, TimeSpan.Zero);
 
     [AvaloniaFact]
-    public void Refresh_WithAScenario_ShowsTheSessionTime()
+    public void Refresh_WithAPausedScenario_ShowsTheWallClock()
     {
         RunWithWallClock(main =>
         {
@@ -29,7 +28,7 @@ public class SsaViewModelTests
 
             ssa.Refresh();
 
-            Assert.Equal("1201/30", ssa.Line1);
+            Assert.Equal("1847/32", ssa.Line1);
         });
     }
 
