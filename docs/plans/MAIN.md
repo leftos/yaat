@@ -6,6 +6,7 @@
 
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
 - [ ] YAAT-3463 Track isolated gentle taxiway bends on the centreline at taxi speed instead of cutting them · release vNext — High · Taxi navigator: speed, braking and turns
+- [ ] YAAT-3468 Track the KSFO B1 S-bend within 5 ft: chord-chain lead across a chain exit at low speed — High · Taxi navigator: speed, braking and turns
 
 ## PUSHP command (feat/pushp-command)
 
@@ -217,7 +218,7 @@
 
 - [/] YAAT-3424 Taxi crawls through gentle curves at KSFO: the L-F connector (AAL436) and B1 (EJA837) · release vNext
 - [/] YAAT-3423 Landing aircraft turn off KSFO 28R onto T too slowly (SKW862) · release vNext
-- [ ] YAAT-3457 Standardize fonts, padding and context-menu styling, add Light and Match Windows themes (contributed fork branch)
+- [/] YAAT-3457 Standardize fonts, padding and context-menu styling, add Light and Match Windows themes (contributed fork branch) · release vNext
 - [!] YAAT-539 vTBFM: follow each user's chosen YAAT room (contributed PR)
 
 ## Context-menu quick commands (#471)
@@ -475,7 +476,7 @@
 - [ ] YAAT-1979 After a LAHSO hold, the runway exit drops a TAXI stored on a forced rollout instead of joining it
 - [ ] YAAT-3158 No flare: touchdowns at 640-670 fpm
 
-### 2 Refinements and rulings (3/23 done)
+### 2 Refinements and rulings (3/24 done)
 - [ ] YAAT-1302 Bring a runway exit's tail-clear arrival to one sub-tick of braking before CompleteExit
 - [ ] YAAT-1303 Stop an expedited runway exit at the taxi rate once its tail is clear
 - [ ] YAAT-1345 Let an auto exit take a short crossover when the stored taxi route already crosses the other runway there
@@ -494,6 +495,7 @@
 - [ ] YAAT-1980 Count a leaver on the runway until its tail, not its position point, is past the runway edge
 - [ ] YAAT-2301 Decide the landing stability gate's speed limit: 1.3 × Vref or FSF's Vref + 20
 - [ ] YAAT-2302 Take the landing plan's Vref from the aircraft type, not its category
+- [ ] YAAT-3465 Step up the brake on a held runway exit when the taxi rate would carry it past the next runway hold bar
 
 ### 3 Hygiene and tests (2/10 done)
 - [ ] YAAT-1348 Pin YAAT-1328's landing-planner exit skip, FindExitBehind skip and no-exit-fits fallback with tests
@@ -516,7 +518,7 @@
 
 ## Taxi navigator: speed, braking and turns
 
-### 1 Defects (5/29 done)
+### 1 Defects (5/31 done)
 - [ ] YAAT-1746 Publish the line-up's straight-segment speed, not the arc speed, on non-arc segments
 - [ ] YAAT-1304 Break an exact 180-degree reversal's turn direction deterministically across platforms
 - [ ] YAAT-912 Make the rolling turn-about verdict independent of where the aircraft stands within a second
@@ -540,8 +542,9 @@
 - [ ] YAAT-1993 Arm the nose-at-spot stop early enough when the last two legs are shorter than half the aircraft
 - [ ] YAAT-2276 UnableStopCapKts reads a bar scan an AT-node arrival made stale the same sub-tick
 - [ ] YAAT-2800 Jets cut an unfilleted 28-degree taxiway kink by about 20 ft inside the turn (OAK 367-368-369)
+- [ ] YAAT-3471 Taxi target speed collapses to 1-2 kt when a node is passed abeam without arriving (B1 196, T 1576)
 
-### 2 Refinements and rulings (2/20 done)
+### 2 Refinements and rulings (2/21 done)
 - [ ] YAAT-736 Turn-about footprint leads: end-of-runway circle, GA body model, follower re-saying unable
 - [ ] YAAT-744 Turn heavies through sub-135° corners on their own turn radius
 - [ ] YAAT-745 Turn a just-pushed heavy about on its own radius, toward the stand side
@@ -560,6 +563,7 @@
 - [ ] YAAT-2130 Cap taxi speed on ramps and taxilanes (AC 150/5300-13B 13 kt)
 - [ ] YAAT-2131 Brake to a rounded ramp reversal's arc speed before it
 - [ ] YAAT-2737 Settle the ramped taxi steer's final window and its speed input
+- [ ] YAAT-3472 Measure the taxi curve cap radius across collinear splits, as CornerLegsNm does
 
 ### 3 Hygiene and tests (1/8 done)
 - [ ] YAAT-404 Split TaxiingPhase.OnTick under the 100-line limit
@@ -1128,10 +1132,9 @@
 
 ## Approaches and holds
 
-### 1 Defects (16/56 done)
+### 1 Defects (18/57 done)
 - [ ] YAAT-3214 DCT to a missed-approach fix keeps the rest of the missed approach and its hold · release vNext
 - [ ] YAAT-3213 Fly altitude and crossing restrictions the aviation way after a DCT on a cleared approach · release vNext
-  - [ ] YAAT-3432 DCT on a cleared approach: fly a crossing at the FAF, and answer unable inside it (part C2 of YAAT-3213) · release vNext
 - [ ] YAAT-48 Check the SFO I28L MAP/DA (65 ft) against CIFP
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
 - [ ] YAAT-134 Procedure-turn leftovers: HOLDP magnetic course, LOC declination, navaid key
@@ -1165,10 +1168,10 @@
 - [ ] YAAT-3211 Keep an approach fix's published minimum when a carried CFIX is an at-or-below
 - [ ] YAAT-3223 A CAPP from a vectored intercept skips InterceptCourse, FinalApproach and Landing with no warning (KMRY I10R)
 - [ ] YAAT-3379 DCT from the procedure turn to a stepdown fix inside the FAF keeps the approach
-- [ ] YAAT-3418 Hold the assigned altitude, not only an unassigned present one, on an off-path leg after a kept DCT · release vNext
 - [ ] YAAT-3420 Approach descent target sees floors and ceilings across phase boundaries
+- [ ] YAAT-3473 A vectored approach intercept is cancelled silently before the aircraft reaches the final (KMRY I10R, KSJC L30L)
 
-### 2 Refinements and rulings (3/25 done)
+### 2 Refinements and rulings (3/28 done)
 - [ ] YAAT-193 Add the HOLDP EFC argument and release path
 - [ ] YAAT-913 Read charted enroute holds from CIFP
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
@@ -1188,6 +1191,9 @@
 - [ ] YAAT-3385 Rule on "flown" fixes after a forward DCT vs a rejoin, and carry only controller speeds and earlier-abandoned crossings on an approach rebuild
 - [ ] YAAT-3389 Procedure turns: JAPP uses the flown transition's hold, the turn minimum takes a window's floor, and a carried turn-fix crossing survives a rebuild
 - [ ] YAAT-3395 JAPP/CAPP: keep the flown transition's published leg as the procedure turn's lead when the aircraft is already on it
+- [ ] YAAT-3466 Fly the stepdowns, then the FAF crossing, when a crossing below an intermediate minimum is issued on final
+- [ ] YAAT-3467 Honour a crossing below the path but above the stepdown minimum on an approach without vertical guidance
+- [ ] YAAT-3470 End speed control at the FAF or 5 NM, whichever is closer to the runway, not a flat 5 NM
 
 ### 3 Hygiene and tests (1/9 done)
 - [ ] YAAT-147 Give ApproachGateDatabase a scoped override; fix the XRWY refusal wording
@@ -1614,7 +1620,7 @@
 - [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
 - [ ] YAAT-3203 A short callsign after a STARS scratchpad entry is read as scratchpad text
 
-### 2 Refinements and rulings (17/36 done)
+### 2 Refinements and rulings (19/36 done)
 - [ ] YAAT-99 Add the ATPA in-trail line to EuroScope tags; required view-model ctor params
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
 - [ ] YAAT-105 Show the sim's Zulu clock on the Radar and Ground views, CRC-style
@@ -1629,8 +1635,6 @@
 - [ ] YAAT-1919 Let the nav-route speed-latency walk read queued AT-fix speed blocks (SPD until E, AT N SPD)
 - [ ] YAAT-2929 Draw the STARS CA-inhibit triangle aliased under realistic scope text
 - [/] YAAT-3256 Radar hot keys: STARS F2, F6, F9 and F13 · release vNext
-  - [ ] YAAT-3460 Radar hot key STARS F6: DA (flight data) from the Scope · release vNext
-  - [ ] YAAT-3461 Radar hot keys STARS F13 and Shift+F3: CO (coordination) from the Scope · release vNext
   - [ ] YAAT-3462 Radar hot key STARS F2: RP (track reposition) from the Scope · release vNext
 - [ ] YAAT-3257 Radar hot keys: ERAM Ctrl+Del, Ctrl+Shift+B/O/D, PgUp/PgDn and preview cursor keys · release vNext
 - [ ] YAAT-3419 STARS entries accept and show the Δ the Radar dialect key types
@@ -1756,7 +1760,7 @@
 
 ## Test infrastructure and CI
 
-### 1 Defects (38/52 done)
+### 1 Defects (39/53 done)
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
 - [ ] YAAT-1277 Find the test-host crash (signal 11) in Yaat.Sim.Tests on the Mac builder
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
