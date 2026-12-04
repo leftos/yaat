@@ -10,6 +10,9 @@ namespace Yaat.Client.ContextMenus;
 /// </summary>
 internal static class MenuText
 {
+    /// <summary>Nothing in a menu draws below this many points, whatever the scale.</summary>
+    public const double FloorPoints = 8;
+
     public const string BodyKey = "UiFontSize";
     public const string SmallKey = "UiFontSizeSmall";
     public const string HeaderKey = "UiFontSizeMenuHeader";
@@ -35,7 +38,22 @@ internal static class MenuText
         {
             return target;
         }
-        target.Bind(TextElement.FontSizeProperty, host.GetResourceObservable(BodyKey, o => ((o is double d) ? d : 12.0) * scale));
+        target.Bind(
+            TextElement.FontSizeProperty,
+            host.GetResourceObservable(BodyKey, o => Math.Max(FloorPoints, ((o is double d) ? d : 12.0) * scale))
+        );
+        return target;
+    }
+
+    /// <summary>Sets <paramref name="target"/>'s letter spacing to <paramref name="em"/> times the small size, so tracking follows the text.</summary>
+    public static T UseSmallTracking<T>(this T target, double em)
+        where T : TextBlock
+    {
+        Application? host = Application.Current;
+        if (host is not null)
+        {
+            target.Bind(TextBlock.LetterSpacingProperty, host.GetResourceObservable(SmallKey, o => ((o is double d) ? d : 11.0) * em));
+        }
         return target;
     }
 

@@ -73,8 +73,8 @@ public static class QuickCommandStrip
     private const double GlyphViewBox = 24;
     private const double GlyphStrokeThickness = 1.9;
     private const double Gap = 6;
-    private const double CategoryLabelLetterSpacing = 0.76;
-    private const double CategoryLabelHeight = 12;
+    private const double CategoryLabelTracking = 0.08;
+    private const double CategoryLabelMinHeight = 12;
     private const string NotchPath = "M6 0V6H0z";
     private const string ButtonPresenterPart = "PART_ContentPresenter";
     private static readonly Color NotchColor = Color.Parse("#9AA3AD");
@@ -302,7 +302,7 @@ public static class QuickCommandStrip
     {
         var line = new DockPanel
         {
-            Height = CategoryLabelHeight,
+            MinHeight = CategoryLabelMinHeight,
             Margin = new Thickness(2, 0, 2, 4),
             LastChildFill = true,
         };
@@ -311,21 +311,21 @@ public static class QuickCommandStrip
             var tick = new Border
             {
                 Width = 3,
-                Height = 10,
                 CornerRadius = new CornerRadius(1),
-                Margin = new Thickness(0, 0, 6, 0),
+                Margin = new Thickness(0, 1, 6, 1),
                 Background = CategoryLabelBrush,
             };
             TextBlock text = new TextBlock
             {
                 Text = MenuCategories.Label(named).ToUpperInvariant(),
                 FontWeight = FontWeight.SemiBold,
-                LetterSpacing = CategoryLabelLetterSpacing,
                 Foreground = CategoryLabelBrush,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 6, 0),
-            }.UseSmall();
+            }
+                .UseSmall()
+                .UseSmallTracking(CategoryLabelTracking);
             DockPanel.SetDock(tick, Dock.Left);
             DockPanel.SetDock(text, Dock.Left);
             line.Children.Add(tick);

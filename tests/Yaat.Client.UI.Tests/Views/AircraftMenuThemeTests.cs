@@ -296,6 +296,65 @@ public class AircraftMenuThemeTests
         }
     }
 
+    [AvaloniaFact]
+    public void RingLabels_StayAtTheFloor_AtSize8()
+    {
+        Window? window = null;
+        try
+        {
+            App.ApplyInterfaceFontSize(8);
+            var panel = new StackPanel { Children = { new AdvisoryClockDial(), new AdvisoryOctantDial() } };
+            window = new Window { Content = panel };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            List<Button> buttons = [.. panel.GetVisualDescendants().OfType<Button>()];
+            Assert.NotEmpty(buttons);
+            Assert.All(buttons, b => Assert.True(b.FontSize >= 8, $"ring button '{b.Content}' is {b.FontSize}"));
+            List<TextBlock> labels = [.. buttons.SelectMany(b => b.GetVisualDescendants().OfType<TextBlock>())];
+            Assert.NotEmpty(labels);
+            Assert.All(labels, t => Assert.True(t.FontSize >= 8, $"ring label '{t.Text}' draws at {t.FontSize}"));
+        }
+        finally
+        {
+            App.ApplyInterfaceFontSize(12);
+            window?.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void CategoryLabels_DoNotClip_AtSize24()
+    {
+        using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
+        Window? window = null;
+        ContextMenu? menu = null;
+        try
+        {
+            App.ApplyInterfaceFontSize(24);
+            AircraftModel ac = Fixture("ifr-enroute");
+            menu = Build(ac);
+            window = OpenOnWindow(menu);
+
+            List<DockPanel> lines = [.. menu.GetVisualDescendants().OfType<DockPanel>().Where(d => d.Children.OfType<TextBlock>().Any())];
+            Assert.NotEmpty(lines);
+            foreach (DockPanel line in lines)
+            {
+                TextBlock text = line.Children.OfType<TextBlock>().First();
+                Assert.True(
+                    text.Bounds.Height <= line.Bounds.Height + 0.5,
+                    $"'{text.Text}' {text.Bounds.Height} is clipped by its {line.Bounds.Height} line"
+                );
+                Assert.True(text.FontSize >= 8);
+            }
+        }
+        finally
+        {
+            App.ApplyInterfaceFontSize(12);
+            menu?.Close();
+            window?.Close();
+        }
+    }
+
     private static double TitleFontSize(ContextMenu menu, string cssClass) =>
         menu.GetVisualDescendants().OfType<TextBlock>().First(block => block.Classes.Contains(cssClass)).FontSize;
 
