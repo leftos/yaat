@@ -10,8 +10,9 @@ namespace Yaat.Sim.Tests;
 /// KSFO 01R at A1 stops a couple of feet past the taxiway node it just rolled over; that node is behind the
 /// nose, and routing from it prepends a virtual approach segment pointing backward, which the navigator
 /// answers with a near-180° entry-alignment turn at the tight-turn speed floor — the aircraft pivots a full
-/// circle before lining up. The route must always start ahead of the nose: either on the node the aircraft is
-/// standing on (no approach segment) or on a node it has yet to reach.
+/// circle before lining up. The route must always start within the navigator's entry-alignment cone of the nose:
+/// either on the node the aircraft is standing on, whatever its bearing (no approach segment), or on a node it has
+/// yet to reach.
 /// </summary>
 [Collection("NavDbMutator")]
 public class LineUpGraphRouteTests(ITestOutputHelper output)

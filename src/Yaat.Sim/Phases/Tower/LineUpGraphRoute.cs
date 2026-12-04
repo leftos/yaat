@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases.Ground;
 
 namespace Yaat.Sim.Phases.Tower;
 
@@ -79,7 +80,7 @@ public static class LineUpGraphRoute
     /// directly, with no virtual approach segment leading to it: a segment a few feet long has no usable
     /// bearing, so the navigator would align to noise rather than to the taxiway.
     /// </summary>
-    private const double StartNodeCoincidentFt = 5.0;
+    internal const double StartNodeCoincidentFt = 5.0;
 
     /// <summary>
     /// Cross-track margin (ft) by which the start node may sit farther from the runway than the aircraft, so
@@ -186,13 +187,22 @@ public static class LineUpGraphRoute
     }
 
     /// <summary>
-    /// The node nearest the aircraft that is neither behind its nose nor behind it relative to the runway
-    /// (its cross-track is at most <see cref="StartNodeBackMarginFt"/> greater than the aircraft's).
+    /// The node nearest the aircraft that lies within the navigator's entry-alignment cone around its nose and
+    /// is not behind it relative to the runway (its cross-track is at most <see cref="StartNodeBackMarginFt"/>
+    /// greater than the aircraft's).
     /// Starting the route at a node farther from the runway than the aircraft would drive the virtual
     /// approach segment backward; so would a node the aircraft has already rolled past, even one still
     /// closer to the runway than the aircraft is — the taxiway meets the runway obliquely, so a node a
-    /// couple of feet behind the nose sits well inside the cross-track margin (issue #438). A node the
-    /// aircraft is standing on stays eligible: it starts the route with no approach segment at all.
+    /// couple of feet behind the nose sits well inside the cross-track margin (issue #438).
+    /// <para>
+    /// A node farther than <see cref="StartNodeCoincidentFt"/> whose bearing is more than
+    /// <see cref="GroundNavigator.EntryAlignmentThresholdDeg"/> off the heading is skipped, because the
+    /// navigator answers a first segment starting that far off the nose with an entry-alignment turn at the
+    /// tight-turn speed floor: an abeam node a few feet away spins the aircraft away from the taxiway before it
+    /// ever rolls forward (issue YAAT-3425), and a node behind the nose does the same as a near-180° turn
+    /// (issue #438). A node the aircraft is standing on stays eligible whatever its bearing: it starts the route
+    /// with no approach segment at all.
+    /// </para>
     /// </summary>
     private static GroundNode? NearestForwardNode(AirportGroundLayout layout, LatLon pos, TrueHeading heading, RunwayInfo runway)
     {
@@ -208,10 +218,10 @@ public static class LineUpGraphRoute
 
             double distFt = GeoMath.DistanceNm(pos, n.Position) * GeoMath.FeetPerNm;
 
-            // Behind the nose: the virtual approach segment to such a node points backward, and the
-            // navigator answers that with a near-180° entry-alignment turn at the tight-turn speed floor,
-            // spinning the aircraft through a full circle before it ever rolls forward (issue #438).
-            if ((distFt > StartNodeCoincidentFt) && (AlongNoseFt(pos, heading, n, distFt) < 0))
+            // Outside the entry-alignment cone: the virtual approach segment to such a node starts that far off
+            // the nose, and the navigator answers it with an entry-alignment turn at the tight-turn speed floor —
+            // spinning the aircraft before it ever rolls forward (issues YAAT-3425, #438).
+            if ((distFt > StartNodeCoincidentFt) && IsOffTheNose(pos, heading, n.Position))
             {
                 continue;
             }
@@ -225,6 +235,13 @@ public static class LineUpGraphRoute
 
         return best;
     }
+
+    /// <summary>
+    /// True when <paramref name="nodePos"/> lies outside the entry-alignment cone around <paramref name="heading"/>,
+    /// i.e. more than <see cref="GroundNavigator.EntryAlignmentThresholdDeg"/> off the nose to either side.
+    /// </summary>
+    private static bool IsOffTheNose(LatLon pos, TrueHeading heading, LatLon nodePos) =>
+        GeoMath.AbsBearingDifference(heading.Degrees, GeoMath.BearingTo(pos, nodePos)) > GroundNavigator.EntryAlignmentThresholdDeg;
 
     /// <summary>
     /// Signed projection (ft) of <paramref name="node"/>, <paramref name="distFt"/> from the aircraft, onto the aircraft's nose:
