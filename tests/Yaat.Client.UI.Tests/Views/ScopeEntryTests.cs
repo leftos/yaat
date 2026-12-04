@@ -358,6 +358,8 @@ public class ScopeEntryTests
 
     private static readonly ScopeStarsEntryDto VfrPlanFunction = new("VfrPlan", "N123AB OAK C172 045", null, null, null, null);
 
+    private static readonly ScopeStarsEntryDto FlightDataFunction = new("FlightData", "N123AB C172 OAK", null, null, null, null);
+
     /// <summary>A STARS function the server accepts is sent as given, joins the history and shows nothing, as CRC clears its preview.</summary>
     [AvaloniaFact]
     public async Task AStarsServerFunction_Accepted_IsSent_AndShowsNothing()
@@ -564,6 +566,120 @@ public class ScopeEntryTests
             Assert.True(scope.TypeEntryText("A"));
 
             Assert.Null(scope.EntryResponse);
+        }
+    }
+
+    /// <summary>A free-text DA followed by a click on a track sends the click as the slew, never as the parameter text.</summary>
+    [AvaloniaFact]
+    public async Task FreeTextDa_ThenAClickOnATrack_SendsFlightDataWithTheClickAsTheSlew()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            AddAircraft(main, "AAL1", 5000);
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+            };
+
+            Assert.True(scope.TypeEntryText("DA N123AB C172 OAK"));
+            scope.LeftClickTrack("AAL1");
+            await scope.LastEntryRun;
+
+            Assert.Equal(new ScopeStarsEntryDto("FlightData", "N123AB C172 OAK", "AAL1", null, null, null), sent);
+        }
+    }
+
+    /// <summary>A DA with a track selected and no click sends no slew: only a clicked track is DA's slew.</summary>
+    [AvaloniaFact]
+    public async Task FreeTextDa_WithATrackSelectedAndNoClick_SendsNoSlew()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            main.SelectedAircraft = AddAircraft(main, "AAL1", 5000);
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+            };
+
+            await RunEntryAsync(scope, "DA N123AB C172 OAK");
+
+            Assert.Equal(FlightDataFunction, sent);
+        }
+    }
+
+    /// <summary>An accepted DA whose server answers a readout shows its two lines, as CRC's readout area does, and no echo.</summary>
+    [AvaloniaFact]
+    public async Task AnAcceptedFlightData_ShowsTheServersTwoReadoutLines()
+    {
+        (_, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, PlanReadout));
+            };
+
+            await RunEntryAsync(scope, "DA N123AB C172 OAK");
+
+            Assert.Equal(FlightDataFunction, sent);
+            Assert.Equal(ScopeResponseKind.Readout, scope.EntryResponse?.Kind);
+            Assert.Equal(PlanReadout, scope.EntryResponseLines.Select(line => line.Text));
+        }
+    }
+
+    /// <summary>A refused DA shows the refusal in place of any readout, as CRC shows the error.</summary>
+    [AvaloniaFact]
+    public async Task ARefusedFlightData_ShowsTheRefusal()
+    {
+        (_, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            scope.StarsEntrySender = _ => Task.FromResult(new ScopeStarsEntryResultDto(false, "Dup new id.", PlanReadout));
+
+            await RunEntryAsync(scope, "DA N123AB C172 OAK");
+
+            Assert.Equal(ScopeResponseKind.Error, scope.EntryResponse?.Kind);
+            Assert.Equal("DUP NEW ID", scope.EntryResponse?.Message);
+        }
+    }
+
+    /// <summary>
+    /// A DA started by F6 with no text typed sends a clicked track's callsign as the parameter and no slew: CRC's DA reads a
+    /// leading callsign field, and the server's DA ignores a slew.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Da_ThenAClickOnATrackWithNoText_SendsTheCallsignAsTheParameterAndNoSlew()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            AddAircraft(main, "AAL1", 5000);
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+            };
+
+            Assert.True(scope.StartKeyEntry(Key.F6, KeyModifiers.None));
+            scope.LeftClickTrack("AAL1");
+            Assert.True(scope.ExecuteEntry());
+            await scope.LastEntryRun;
+
+            Assert.Equal(new ScopeStarsEntryDto("FlightData", "AAL1", null, null, null, null), sent);
         }
     }
 
@@ -2825,9 +2941,63 @@ public class ScopeEntryTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task F6_OnMixed_WithAStarsOwnedTrackSelected_StartsTheDaEntry()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectStarsOwnedTrack(main);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.F6);
+
+            Assert.Equal("DA ", scope.EntryText);
+            Assert.Equal([true], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("nothing")]
+    [InlineData("unowned")]
+    [InlineData("eram")]
+    public async Task F6_OnMixed_WithoutAStarsOwnedTrack_StartsQu(string selection)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            if (selection == "unowned")
+            {
+                main.SelectedAircraft = AddAircraft(main, "SKW5410", 5000);
+            }
+            else if (selection == "eram")
+            {
+                SelectEramOwnedTrack(main);
+            }
+
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.F6);
+
+            Assert.Equal("QU ", scope.EntryText);
+            Assert.Equal([true], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(Key.F2, RawInputModifiers.None)]
-    [InlineData(Key.F6, RawInputModifiers.None)]
     [InlineData(Key.F8, RawInputModifiers.None)]
     [InlineData(Key.F1, RawInputModifiers.Shift)]
     [InlineData(Key.F8, RawInputModifiers.Shift)]

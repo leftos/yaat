@@ -416,6 +416,24 @@ public class ScopeEntryClassifierTests
         );
     }
 
+    [Theory]
+    [InlineData("DA")]
+    [InlineData("DA N123AB C172 OAK")]
+    public void Da_OnMixed_WithNoOwner_ReadsAsStars(string entry) => Assert.Equal(ScopeEntryKind.Stars, Read(entry, ScopeProfileKind.Mixed).Kind);
+
+    [Fact]
+    public void Da_OnMixed_ForAStarsOwnedTrack_ReadsAsStars_AndForAnEramOwnedOne_IsNoStarsEntry()
+    {
+        Assert.Equal(
+            ScopeEntryKind.Stars,
+            ScopeEntryClassifier.Classify("DA N123AB C172 OAK", ScopeProfileKind.Mixed, ScopeTemplates.StarsId, CommandScheme.Default()).Kind
+        );
+        Assert.Equal(
+            ScopeEntryKind.None,
+            ScopeEntryClassifier.Classify("DA N123AB C172 OAK", ScopeProfileKind.Mixed, ScopeTemplates.EramId, CommandScheme.Default()).Kind
+        );
+    }
+
     [Fact]
     public void BareMin_OnMixed_ReadsAsStars() => Assert.Equal(ScopeEntryKind.Stars, Read("MIN", ScopeProfileKind.Mixed).Kind);
 

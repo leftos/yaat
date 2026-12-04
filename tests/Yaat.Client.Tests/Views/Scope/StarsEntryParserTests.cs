@@ -454,7 +454,54 @@ public class StarsEntryParserTests
         Assert.False(read?.Supported);
     }
 
-    /// <summary>The parser's key words, less CA and UN, whose collisions with pilot aliases are pinned on their own.</summary>
+    [Theory]
+    [InlineData("DA N123AB C172 OAK", "N123AB C172 OAK")]
+    [InlineData("da n123ab  c172 oak", "N123AB C172 OAK")]
+    [InlineData("DA N123AB", "N123AB")]
+    [InlineData("DA V", "V")]
+    public void DaAndAnyText_SendsTheTextAsTheFlightDataParameter(string entry, string translation)
+    {
+        StarsEntryRead? read = StarsEntryParser.TryRead(entry);
+
+        Assert.Equal(StarsEntryNeed.ServerCommand, read?.Need);
+        Assert.Equal("FlightData", read?.ServerType);
+        Assert.Equal(translation, read?.Translation);
+        Assert.Equal("flight data", read?.Gloss);
+        Assert.Null(read?.WithoutSlew);
+        Assert.Null(read?.Error);
+    }
+
+    [Fact]
+    public void BareDa_IsFormat()
+    {
+        StarsEntryRead? read = StarsEntryParser.TryRead("DA");
+
+        Assert.Equal(StarsErrorText.Format, read?.Error);
+        Assert.False(read?.Supported);
+    }
+
+    /// <summary>
+    /// The same text is the STARS flight data function on a STARS Scope and the pilot abbreviated flight plan as a command: the
+    /// Scope reads STARS, and the pilot one needs its <c>$</c>.
+    /// </summary>
+    [Fact]
+    public void Da_WithFields_IsTheStarsFlightDataFunction_AndThePilotDaNeedsItsDollar()
+    {
+        StarsEntryRead? read = StarsEntryParser.TryRead("DA 1234 AB C172 050 V");
+
+        Assert.Equal(StarsEntryNeed.ServerCommand, read?.Need);
+        Assert.Equal("FlightData", read?.ServerType);
+        Assert.Equal("1234 AB C172 050 V", read?.Translation);
+        Assert.Equal(
+            CanonicalCommandType.CreateAbbreviatedFlightPlan,
+            CommandSchemeParser.Parse("DA 1234 AB C172 050 V", CommandScheme.Default())?.Type
+        );
+    }
+
+    /// <summary>
+    /// The key words, less CA and UN, whose pilot aliases take arguments: bare, each is no pilot command (VP and DA are pilot
+    /// aliases only with their fields).
+    /// </summary>
     public static TheoryData<string> KeyWordsWithNoPilotAlias() => [.. StarsEntryParser.KeyWords.Where(w => w is not ("CA" or "UN"))];
 
     [Theory]

@@ -19,7 +19,7 @@ internal sealed record ScopeKeyBinding(Key Key, KeyModifiers Modifiers, ScopePro
 
     /// <summary>
     /// Whether, on Mixed with no owned track selected, this row's dialect takes the key even though the other dialect binds it
-    /// too (ERAM's F9 stays QB there; STARS's VP needs a STARS-owned track).
+    /// too (ERAM's F9 stays QB and its F6 QU there; STARS's VP and DA need a STARS-owned track).
     /// </summary>
     public bool WinsUnownedMixed { get; init; }
 
@@ -92,6 +92,7 @@ internal static class ScopeKeyTable
         new(Key.F3, KeyModifiers.None, ScopeProfileKind.Stars, "INIT "),
         new(Key.F4, KeyModifiers.None, ScopeProfileKind.Stars, "TERM "),
         new(Key.F5, KeyModifiers.None, ScopeProfileKind.Stars, "HND "),
+        new(Key.F6, KeyModifiers.None, ScopeProfileKind.Stars, "DA "),
         new(Key.F7, KeyModifiers.None, ScopeProfileKind.Stars, "MF "),
         new(Key.F9, KeyModifiers.None, ScopeProfileKind.Stars, "VP "),
         new(Key.F11, KeyModifiers.None, ScopeProfileKind.Stars, "CA "),
@@ -112,7 +113,7 @@ internal static class ScopeKeyTable
         new(Key.F3, KeyModifiers.None, ScopeProfileKind.Eram, "QT "),
         new(Key.F4, KeyModifiers.None, ScopeProfileKind.Eram, "QX "),
         new(Key.F5, KeyModifiers.None, ScopeProfileKind.Eram, "QZ "),
-        new(Key.F6, KeyModifiers.None, ScopeProfileKind.Eram, "QU "),
+        new(Key.F6, KeyModifiers.None, ScopeProfileKind.Eram, "QU ") { WinsUnownedMixed = true },
         new(Key.F7, KeyModifiers.None, ScopeProfileKind.Eram, "QL "),
         new(Key.F8, KeyModifiers.None, ScopeProfileKind.Eram, "QQ "),
         new(Key.F9, KeyModifiers.None, ScopeProfileKind.Eram, "QB ") { WinsUnownedMixed = true },
@@ -215,8 +216,9 @@ internal static class ScopeKeyTable
 
     /// <summary>
     /// The dialect <paramref name="key"/> with <paramref name="modifiers"/> acts in on Mixed when no owned track decides it: the
-    /// dialect of the row marked to win there (<see cref="ScopeKeyBinding.WinsUnownedMixed"/>: ERAM's F9, which stays QB unless
-    /// a STARS-owned track is selected), else the one dialect that binds the key (<see cref="OnlyDialectOf(Key, KeyModifiers)"/>).
+    /// dialect of the row marked to win there (<see cref="ScopeKeyBinding.WinsUnownedMixed"/>: ERAM's F9 and F6, which stay QB
+    /// and QU unless a STARS-owned track is selected), else the one dialect that binds the key
+    /// (<see cref="OnlyDialectOf(Key, KeyModifiers)"/>).
     /// </summary>
     public static ScopeProfileKind? UnownedMixedDialectOf(Key key, KeyModifiers modifiers) =>
         Array.Find(Bindings, row => row.WinsUnownedMixed && (row.Key == key) && (row.Modifiers == modifiers))?.Dialect

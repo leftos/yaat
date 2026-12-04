@@ -250,10 +250,10 @@ public sealed partial class ScopeViewModel
     }
 
     /// <summary>
-    /// Starts the entry a Radar key binds: STARS binds F3, F4, F5, F7, F9 (VP) and F11, and End for MIN; ERAM binds F1-F9 and
-    /// Shift+F1 and Shift+F8. The seed starts in place of what the preview held and drops a pending <c>*T</c> anchor, as CRC's
-    /// ResetInput does. The dialect is the profile's own; on Mixed it is the selected track's owner's, and with no track selected
-    /// or an unowned one a key only one dialect binds acts in that dialect, and F9 in ERAM's (QB).
+    /// Starts the entry a Radar key binds: STARS binds F3, F4, F5, F6 (DA), F7, F9 (VP) and F11, and End for MIN; ERAM binds
+    /// F1-F9 and Shift+F1 and Shift+F8. The seed starts in place of what the preview held and drops a pending <c>*T</c> anchor, as
+    /// CRC's ResetInput does. The dialect is the profile's own; on Mixed it is the selected track's owner's, and with no track
+    /// selected or an unowned one a key only one dialect binds acts in that dialect, and F9 (QB) and F6 (QU) act in ERAM's.
     /// </summary>
     /// <returns>False when the key's dialect binds it no word, as for another key or a modifier.</returns>
     internal bool StartKeyEntry(Key key, KeyModifiers modifiers)

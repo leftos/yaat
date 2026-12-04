@@ -47,10 +47,10 @@ Status codes: BOUND = works in YAAT Radar today; PARTIAL; NONE = nothing happens
 | F3 INIT CNTL | Initiate track: F3, callsign, slew (stars.md:412) | BOUND (ScopeViewModel.Entry.cs:260) | none |
 | F4 TERM CNTL | Drop track (stars.md:414) | BOUND (:261) | none inside Radar; F4 is "Dump the selected item" in another window (USER_GUIDE.md:307, view unmeasured) |
 | F5 HND OFF | Handoff, accept, recall | BOUND (:262) | none |
-| F6 FLT DATA | Abbreviated flight plan, "DA" (stars.md:761, :996) | NONE; no `DA` word, but the implied `<AID>(fields)` form is not parsed either (unmeasured) | none |
+| F6 FLT DATA | Abbreviated flight plan, "DA" (stars.md:761, :996) | Built: F6 starts `DA `; the text goes to the server's FlightData STARS function, with its readout (YAAT-3460); the implied `<AID>(fields)` form is not parsed (unmeasured) | none |
 | F7 MULTI FUNC | Multifunction entry | BOUND (:263) | none |
 | backtick Δ | Delta (scratchpad prefix) | Typed text only if the key reaches the canvas | CLASH: FocusInputKey `OemTilde` (UserPreferences.cs:3663) is handled at Bubble by WindowHotkeys.cs:117 in the Scope window and the docked main window, so the backtick moves focus to the command box instead of typing Δ (code reading, not run) |
-| F9 VFR PLAN | VFR flight plan, "VP" (stars.md:741) | NONE | none |
+| F9 VFR PLAN | VFR flight plan, "VP" (stars.md:741) | Built: F9 starts `VP `, sent to the server's VfrPlan STARS function, with its readout (YAAT-3459) | none |
 | F11 CA | Conflict alert entry | BOUND (:264) | none |
 | F13 or Shift+F3 | Coordination list functions (stars.md:1330-1363) | NONE; Shift+F3 is explicitly refused: the table is unmodified-only (ScopeView.axaml.cs:337-342); the RUNDOWN list renders (src/Yaat.Client/Views/Scope/RundownRows.cs) | Shift+F3 is Strips/vTDLS "previous match" (USER_GUIDE.md:316; different window, no clash in Radar) |
 | End MIN | Min separation (stars.md:1065) | NONE as a key; the `MIN` word is typed and parsed (StarsEntryParser.cs:390, ScopeViewModel.MinSep.cs) | none |

@@ -51,10 +51,10 @@ internal static class ScopeEntryClassifier
     private const string OverridePrefix = "** ";
 
     /// <summary>
-    /// The STARS entry words that read as STARS on Mixed while no track decides the dialect: min sep (ERAM has no MIN) and the
-    /// VFR plan (F9's VP, which ERAM's VP verb would otherwise take).
+    /// The STARS entry words that read as STARS on Mixed while no track decides the dialect: min sep (ERAM has no MIN), the VFR
+    /// plan (F9's VP, which ERAM's VP verb would otherwise take) and the flight data entry (F6's DA, which ERAM has no verb for).
     /// </summary>
-    private static readonly HashSet<string> StarsOnlyWords = new(StringComparer.OrdinalIgnoreCase) { "MIN", "VP" };
+    private static readonly HashSet<string> StarsOnlyWords = new(StringComparer.OrdinalIgnoreCase) { "MIN", "VP", "DA" };
 
     /// <summary>The leading characters of an implied ERAM VCI toggle: <c>//{FLID}</c>.</summary>
     private const string VciPrefix = "//";
@@ -114,7 +114,8 @@ internal static class ScopeEntryClassifier
     /// <summary>
     /// The dialect an entry reads in: on Mixed, the owner kind of the track the entry is for decides it, so a
     /// STARS-owned track (<paramref name="ownerTemplateId"/> is <see cref="ScopeTemplates.StarsId"/>) reads as STARS; a
-    /// <c>MIN</c> or <c>VP</c> entry with no track yet reads as STARS too (<see cref="StarsOnlyWords"/>); else the profile's own.
+    /// <c>MIN</c>, <c>VP</c> or <c>DA</c> entry with no track yet reads as STARS too (<see cref="StarsOnlyWords"/>); else the
+    /// profile's own.
     /// </summary>
     internal static ScopeProfileKind DialectOf(ScopeProfileKind profile, string? ownerTemplateId, string verb) =>
         (

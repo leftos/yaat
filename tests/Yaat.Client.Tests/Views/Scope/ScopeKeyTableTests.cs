@@ -6,9 +6,9 @@ using Yaat.Client.Views.Scope.Profiles;
 namespace Yaat.Client.Tests.Views.Scope;
 
 /// <summary>
-/// The Radar's key table: STARS binds F3, F4, F5, F7, F9, F11 and End, ERAM binds F1-F9 and Shift+F1 and Shift+F8, a key matches only
-/// the exact modifiers it names so Shift or Ctrl never finds a bare row, and the bound-dialects lookup answers which dialects bind
-/// a key for the Mixed profile's rule.
+/// The Radar's key table: STARS binds F3, F4, F5, F6, F7, F9, F11 and End, ERAM binds F1-F9 and Shift+F1 and Shift+F8, a key
+/// matches only the exact modifiers it names so Shift or Ctrl never finds a bare row, and the bound-dialects lookup answers which
+/// dialects bind a key for the Mixed profile's rule.
 /// </summary>
 public class ScopeKeyTableTests
 {
@@ -88,7 +88,6 @@ public class ScopeKeyTableTests
     [Theory]
     [InlineData(Key.F1)]
     [InlineData(Key.F2)]
-    [InlineData(Key.F6)]
     [InlineData(Key.F8)]
     [InlineData(Key.Home)]
     [InlineData(Key.PageUp)]
@@ -158,14 +157,27 @@ public class ScopeKeyTableTests
         Assert.Contains(("Radar STARS VP", "F9"), ScopeKeyTable.ChordsFor(mac: false));
     }
 
+    [Fact]
+    public void OnStars_F6_FindsTheFlightDataWord() =>
+        Assert.Equal("DA ", ScopeKeyTable.Find(Key.F6, KeyModifiers.None, ScopeProfileKind.Stars)?.Word);
+
+    [Fact]
+    public void F6_IsBoundInBothDialects_AndListedAsTheStarsDaChord()
+    {
+        Assert.Equal([ScopeProfileKind.Stars, ScopeProfileKind.Eram], ScopeKeyTable.DialectsOf(Key.F6, KeyModifiers.None));
+        Assert.Equal("QU ", ScopeKeyTable.Find(Key.F6, KeyModifiers.None, ScopeProfileKind.Eram)?.Word);
+        Assert.Contains(("Radar STARS DA", "F6"), ScopeKeyTable.ChordsFor(mac: false));
+    }
+
     /// <summary>
-    /// On Mixed with no owned track selected F9 stays ERAM's QB (VP only for a STARS-owned track); every other key keeps the
-    /// one-binding-dialect rule, a key both dialects bind passing on.
+    /// On Mixed with no owned track selected F9 stays ERAM's QB and F6 ERAM's QU (VP and DA need a STARS-owned track); every
+    /// other key keeps the one-binding-dialect rule, a key both dialects bind passing on.
     /// </summary>
     [Fact]
-    public void UnownedMixedDialectOf_F9IsEram_AndOtherKeysKeepTheOnlyDialectRule()
+    public void UnownedMixedDialectOf_F9AndF6AreEram_AndOtherKeysKeepTheOnlyDialectRule()
     {
         Assert.Equal(ScopeProfileKind.Eram, ScopeKeyTable.UnownedMixedDialectOf(Key.F9, KeyModifiers.None));
+        Assert.Equal(ScopeProfileKind.Eram, ScopeKeyTable.UnownedMixedDialectOf(Key.F6, KeyModifiers.None));
         Assert.Null(ScopeKeyTable.UnownedMixedDialectOf(Key.F3, KeyModifiers.None));
         Assert.Equal(ScopeProfileKind.Stars, ScopeKeyTable.UnownedMixedDialectOf(Key.F11, KeyModifiers.None));
         Assert.Equal(ScopeProfileKind.Eram, ScopeKeyTable.UnownedMixedDialectOf(Key.F1, KeyModifiers.None));
