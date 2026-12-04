@@ -40,6 +40,7 @@
   </Style>
 
   <!-- Text inside a menu. -->
+  <!-- Callers supply literal uppercase text; the style does not change case. -->
   <Style Selector="TextBlock.menu-section">
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="LetterSpacing" Value="0.6" />

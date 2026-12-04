@@ -117,4 +117,44 @@ public class MenuStyleTests
             App.ApplyInterfaceFontSize(12);
         }
     }
+
+    private static Color? HoverColorOf(bool radar, string pseudoClass)
+    {
+        var item = new MenuItem { Header = "Item" };
+        var menu = new ContextMenu { ItemsSource = new[] { item } };
+        if (radar)
+        {
+            menu.Classes.Add(ThemeKeys.RadarMenuClass);
+        }
+        var host = new Button { Content = "x", ContextMenu = menu };
+        var window = new Window { Content = host };
+        try
+        {
+            window.Show();
+            menu.Open(host);
+            Dispatcher.UIThread.RunJobs();
+            ((IPseudoClasses)item.Classes).Set(pseudoClass, true);
+            Dispatcher.UIThread.RunJobs();
+            Border part = item.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_LayoutRoot");
+            return ColorOf(part.Background);
+        }
+        finally
+        {
+            menu.Close();
+            Dispatcher.UIThread.RunJobs();
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(":pointerover")]
+    [InlineData(":selected")]
+    public void ThemedMenuItem_HoverAndSelectedUseHoverBrush(string pseudoClass) =>
+        Assert.Equal(Color.Parse("#2F4A6E"), HoverColorOf(radar: false, pseudoClass));
+
+    [AvaloniaTheory]
+    [InlineData(":pointerover")]
+    [InlineData(":selected")]
+    public void RadarMenuItem_HoverDoesNotUseHoverBrush(string pseudoClass) =>
+        Assert.NotEqual(Color.Parse("#2F4A6E"), HoverColorOf(radar: true, pseudoClass));
 }
