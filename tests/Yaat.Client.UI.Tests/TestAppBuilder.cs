@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Headless;
+using Avalonia.Styling;
 using Velopack;
 using Yaat.Client.UI.Tests;
 
@@ -28,6 +29,11 @@ public static class TestAppBuilder
             VelopackApp.Build().Run();
         }
 
-        return AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = true }).WithInterFont();
+        return AppBuilder
+            .Configure<App>()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = true })
+            .WithInterFont()
+            // App.axaml no longer pins a variant, so the baseline would follow the host OS; tests start Dark.
+            .AfterSetup(_ => Application.Current!.RequestedThemeVariant = ThemeVariant.Dark);
     }
 }
