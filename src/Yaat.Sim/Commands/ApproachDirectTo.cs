@@ -100,13 +100,19 @@ internal static class ApproachDirectTo
     }
 
     /// <summary>
-    /// Whether <paramref name="command"/> is a direct the approach keeps with the crossings of its block: not one whose keep
-    /// changes nothing (a fix ahead on the final) while it carries a crossing, which is left to the dispatcher's clear as
-    /// before (a crossing on the final is YAAT-3432). The gate also matches a direct to a hold-in-lieu or procedure-turn fix
-    /// while that hold or turn is flown, so such a direct with a crossing is cleared too.
+    /// Whether <paramref name="command"/> is a direct the approach keeps with the crossings of its block. On the final a
+    /// direct to a fix ahead changes nothing and keeps its crossings, which are judged there
+    /// (<see cref="ApproachFinalCrossings"/>). Off the final, a direct whose keep changes nothing (to a hold-in-lieu or
+    /// procedure-turn fix while that hold or turn is flown) is not kept while it carries a crossing: it is left to the
+    /// dispatcher's clear.
     /// </summary>
     private static bool KeepsWithItsCrossings(ParsedCommand command, IReadOnlyList<ParsedCommand> block, AircraftState aircraft) =>
-        (FindKeep(command, aircraft) is { } plan) && !(ChangesNothing(plan) && (ApproachDirectCrossings.CrossingsOf(command, block).Count > 0));
+        (FindKeep(command, aircraft) is { } plan)
+        && !(
+            ChangesNothing(plan)
+            && (aircraft.Phases?.CurrentPhase is not FinalApproachPhase)
+            && (ApproachDirectCrossings.CrossingsOf(command, block).Count > 0)
+        );
 
     private static bool ChangesNothing(KeepPlan plan) => (plan.Rebuild is null) && (plan.FixIndex < 0) && (plan.LeadIns.Count == 0);
 
@@ -119,8 +125,9 @@ internal static class ApproachDirectTo
     /// Applies <paramref name="command"/> as a direct that keeps the cleared approach, when it is one: the chain is re-pointed
     /// at the fix and the readback is the plain command's. The approach clearance, the runway, the landing clearance, the
     /// straight-in flag and the hold's circuits are left as they are. The block's crossings are then written on the chain
-    /// (<see cref="ApproachDirectCrossings.Stamp"/>): the message echoes each CFIX written or refused, and the result carries
-    /// the unable of each crossing refused for the readback.
+    /// (<see cref="ApproachDirectCrossings.Stamp"/>), or judged on the final approach course when the aircraft is on the final
+    /// or inside the final approach fix (<see cref="ApproachFinalCrossings"/>): the message echoes each CFIX written or
+    /// refused, and the result carries the unable of each crossing refused for the readback.
     /// </summary>
     /// <param name="command">The command being applied.</param>
     /// <param name="block">The commands of its block, the CFIX among them.</param>
@@ -139,7 +146,10 @@ internal static class ApproachDirectTo
         ApproachDirectCrossings.ClearMarksAhead(phases, null);
         List<ApproachDirectCrossings.Crossing> crossings = ApproachDirectCrossings.CrossingsOf(command, block);
         KeepPlan plan = WithCrossingHolds(found, phases, crossings.FindAll(c => ApproachDirectCrossings.IsAcceptedOffTheChain(aircraft, c, ctx)));
-        ApproachDirectCrossings.ChainBefore before = ChainBeforeOf(phases, crossings);
+        var issue = new ApproachFinalCrossings.Issue(
+            ChainBeforeOf(phases, crossings),
+            ApproachFinalCrossings.IsInsideFaf(aircraft, ctx.GroundLayout)
+        );
         LogKeep(aircraft, plan);
         if (plan.Rebuild is { } rebuild)
         {
@@ -155,7 +165,7 @@ internal static class ApproachDirectTo
         }
 
         int? maintained = ApproachDirectCrossings.MaintainedBefore(command, block);
-        ApproachDirectCrossings.Stamped stamped = ApproachDirectCrossings.Stamp(aircraft, crossings, before, ctx, maintained);
+        ApproachDirectCrossings.Stamped stamped = ApproachFinalCrossings.Write(aircraft, crossings, issue, ctx, maintained);
         return CommandDispatcher.Ok(string.Join(", ", [plan.Message, .. stamped.Echoes])) with { CrossingUnables = stamped.Unables };
     }
 

@@ -6,6 +6,7 @@ using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
 
@@ -127,5 +128,123 @@ internal static class DctKeepsApproachTestKit
             done(),
             $"the condition did not hold within {maxSeconds} s; phases {phases}; warnings {string.Join(" / ", aircraft.PendingWarnings)}"
         );
+    }
+
+    internal static CifpApproachProcedure KmryI10r()
+    {
+        TestVnasData.EnsureInitialized();
+        CifpApproachProcedure? procedure = NavigationDatabase.Instance.GetApproach("KMRY", "I10R");
+        Assert.NotNull(procedure);
+        Assert.True(procedure.Transitions.ContainsKey("SNS"), "fixture: I10R has the SNS transition");
+        Assert.True(procedure.HasHoldInLieu, "fixture: I10R has a hold-in-lieu");
+        return procedure;
+    }
+
+    internal static string FafFix(CifpApproachProcedure procedure) => procedure.CommonLegs.First(l => l.FixRole == CifpFixRole.FAF).FixIdentifier;
+
+    /// <summary>
+    /// The C172 of <see cref="N739tw"/> south-east of ZEBED, cleared CAPP and flown through the hold-in-lieu until it is
+    /// established on the final at the FAF.
+    /// </summary>
+    internal static (SimulationEngine Engine, AircraftState Aircraft) EstablishedOnFinal()
+    {
+        AircraftState aircraft = N739tw(fromSouthEastOfZebed: true);
+        SimulationEngine engine = NewEngine("MRY");
+        engine.World.AddAircraft(aircraft);
+        Send(engine, aircraft, "CAPP");
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is FinalApproachPhase, 2400);
+        Assert.NotNull(aircraft.Phases?.ActiveApproach);
+        return (engine, aircraft);
+    }
+
+    /// <summary>
+    /// <see cref="EstablishedOnSjcLocalizer"/> on KSJC LOC 30L, which has a named stepdown fix past its FAF (KMRY I10R has none
+    /// between its FAF and its runway MAP); returns that fix.
+    /// </summary>
+    internal static (SimulationEngine Engine, AircraftState Aircraft, string Stepdown) OnSjcLocalizerWithAStepdownAhead()
+    {
+        TestVnasData.EnsureInitialized();
+        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(NavigationDatabase.Instance.GetApproach("KSJC", "L30L"));
+        List<CifpLeg> common = [.. procedure.CommonLegs];
+        int fafIndex = common.FindIndex(l => l.FixRole == CifpFixRole.FAF);
+        Assert.True(fafIndex >= 0, "fixture: L30L has a FAF");
+        CifpLeg stepdown = common[fafIndex + 1];
+        Assert.NotEqual(CifpFixRole.MAP, stepdown.FixRole);
+        (SimulationEngine engine, AircraftState aircraft) = EstablishedOnSjcLocalizer(common[0].FixIdentifier, common[1].FixIdentifier);
+        return (engine, aircraft, stepdown.FixIdentifier);
+    }
+
+    /// <summary>
+    /// A C172 eight miles outside the first fix of KSJC LOC 30L's common legs on their inbound course, heading for it with it
+    /// as its route, cleared CAPP and flown until established on the final at the FAF.
+    /// </summary>
+    internal static (SimulationEngine Engine, AircraftState Aircraft) EstablishedOnSjcLocalizer(string firstFix, string secondFix)
+    {
+        LatLon first = FixPosition(firstFix);
+        LatLon position = GeoMath.ProjectPoint(first, new TrueHeading(GeoMath.BearingTo(FixPosition(secondFix), first)), 8.0);
+        var aircraft = new AircraftState
+        {
+            Callsign = "N739TW",
+            AircraftType = "C172",
+            TrueHeading = new TrueHeading(GeoMath.BearingTo(position, first)),
+            Altitude = 4000,
+            IndicatedAirspeed = 100,
+            Position = position,
+            FlightPlan = new AircraftFlightPlan
+            {
+                Departure = "KPAO",
+                Destination = "KSJC",
+                Route = firstFix,
+            },
+        };
+        aircraft.Targets.AssignedAltitude = 4000;
+        aircraft.Targets.TargetAltitude = 4000;
+        aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = firstFix, Position = first });
+        aircraft.Approach.Expected = "L30L";
+        aircraft.HasMadeInitialContact = true;
+        aircraft.HasControllerAcknowledgedInitialContact = true;
+        SimulationEngine engine = NewEngine("SJC");
+        engine.World.AddAircraft(aircraft);
+        Send(engine, aircraft, "CAPP L30L");
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is FinalApproachPhase, 2400);
+        Assert.NotNull(aircraft.Phases?.ActiveApproach);
+        return (engine, aircraft);
+    }
+
+    /// <summary>
+    /// A C172 inbound to KMRY on SNS ZEBED MINCK: eight miles south-east of ZEBED on the SNS-ZEBED leg with SNS behind it,
+    /// or ten miles north of ZEBED on the course from KPAO, heading for ZEBED either way.
+    /// </summary>
+    internal static AircraftState N739tw(bool fromSouthEastOfZebed)
+    {
+        KmryI10r();
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        LatLon zebed = FixPosition("ZEBED");
+        (double Lat, double Lon) snsPos = Assert.NotNull(navDb.GetFixPosition("SNS"));
+        LatLon from = fromSouthEastOfZebed ? new LatLon(snsPos.Lat, snsPos.Lon) : new LatLon(37.4611, -122.1150);
+        LatLon position = GeoMath.ProjectPoint(zebed, new TrueHeading(GeoMath.BearingTo(zebed, from)), fromSouthEastOfZebed ? 8.0 : 10.0);
+        var aircraft = new AircraftState
+        {
+            Callsign = "N739TW",
+            AircraftType = "C172",
+            TrueHeading = new TrueHeading(GeoMath.BearingTo(position, zebed)),
+            Altitude = 4000,
+            IndicatedAirspeed = 100,
+            Position = position,
+            FlightPlan = new AircraftFlightPlan
+            {
+                Departure = "KPAO",
+                Destination = "KMRY",
+                Route = "SNS ZEBED MINCK",
+            },
+        };
+        aircraft.Targets.AssignedAltitude = 4000;
+        aircraft.Targets.TargetAltitude = 4000;
+        aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = "ZEBED", Position = zebed });
+        aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = "MINCK", Position = FixPosition("MINCK") });
+        aircraft.Approach.Expected = "I10R";
+        aircraft.HasMadeInitialContact = true;
+        aircraft.HasControllerAcknowledgedInitialContact = true;
+        return aircraft;
     }
 }

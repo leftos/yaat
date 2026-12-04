@@ -258,7 +258,7 @@ internal static class ApproachDirectCrossings
         }
     }
 
-    private static NavigationCommandHandler.FixNotAhead NotAheadReason(AircraftState aircraft, string fixName, ChainBefore before)
+    internal static NavigationCommandHandler.FixNotAhead NotAheadReason(AircraftState aircraft, string fixName, ChainBefore before)
     {
         if (before.Flown.Contains(fixName) || aircraft.Targets.HasSequenced(fixName))
         {
@@ -302,7 +302,7 @@ internal static class ApproachDirectCrossings
     }
 
     /// <summary>The floor of a published restriction; null for none, or for a controller's.</summary>
-    private static int? PublishedFloorFt(CifpAltitudeRestriction? restriction) =>
+    internal static int? PublishedFloorFt(CifpAltitudeRestriction? restriction) =>
         (restriction is { Source: not CifpAltitudeRestrictionSource.Atc }) ? FloorFt(restriction) : null;
 
     /// <summary>The lowest altitude a restriction allows at its fix; null when it sets none.</summary>

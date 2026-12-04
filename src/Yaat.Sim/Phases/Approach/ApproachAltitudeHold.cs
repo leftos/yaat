@@ -9,7 +9,9 @@ namespace Yaat.Sim.Phases.Approach;
 /// final approach fix the approach is kept and the altitude is "maintain until established" (AIM 5-4-7.f): it is held in place
 /// of the published altitudes until glideslope capture on the final, or until approach navigation sequences its next fix, and
 /// then released so the published altitudes resume (<see cref="ApproachClearance.AltitudeHeldUntilEstablished"/>). Inside the
-/// final approach fix the instruction cancels the approach.
+/// final approach fix the instruction cancels the approach. A controller's crossing at or before the final approach fix,
+/// given with a direct kept on the final outside it, is held the same way until the final approach fix
+/// (<see cref="HoldAssignedAltitude"/>).
 /// </summary>
 internal static class ApproachAltitudeHold
 {
@@ -115,6 +117,27 @@ internal static class ApproachAltitudeHold
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug("[ApproachAltitudeHold] {Callsign}: {Altitude} held until the fix", aircraft.Callsign, held);
+        }
+    }
+
+    /// <summary>
+    /// Holds <paramref name="altitudeFt"/> until established, as the assigned altitude and the target (AIM 5-4-7.f): a
+    /// controller's crossing on the final outside the final approach fix, flown and held there until glideslope capture or
+    /// the final approach fix releases it (<see cref="Release"/>). Nothing without an approach clearance.
+    /// </summary>
+    internal static void HoldAssignedAltitude(AircraftState aircraft, double altitudeFt)
+    {
+        if (aircraft.Phases?.ActiveApproach is not { } clearance)
+        {
+            return;
+        }
+
+        aircraft.Targets.AssignedAltitude = altitudeFt;
+        aircraft.Targets.TargetAltitude = altitudeFt;
+        clearance.AltitudeHeldUntilEstablished = true;
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("[ApproachAltitudeHold] {Callsign}: {Altitude} held until established", aircraft.Callsign, altitudeFt);
         }
     }
 

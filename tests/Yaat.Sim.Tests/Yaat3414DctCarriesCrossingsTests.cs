@@ -419,13 +419,13 @@ public class Yaat3414DctCarriesCrossingsTests
     }
 
     /// <summary>
-    /// D7: on the final, a direct to a fix ahead carrying a crossing keeps nothing to re-point; it is not kept with the
-    /// crossing and cancels as before (the crossing on the final is YAAT-3432).
+    /// D7: on the final outside the FAF, a direct to the FAF ahead carrying an "at" crossing keeps the approach and the crossing
+    /// is held until the FAF (AIM 4-4-10.a; AIM 5-4-7.f).
     /// </summary>
     [Theory]
     [InlineData("DCT MINCK, CFIX MINCK 030")]
     [InlineData("DCTF MINCK/030")]
-    public void Dct_OnFinal_WithACfixAtTheFaf_CancelsAsBefore(string text)
+    public void Dct_OnFinal_WithACfixAtTheFaf_KeepsTheApproachAndHoldsTheCrossingToTheFaf(string text)
     {
         (SimulationEngine engine, AircraftState aircraft) = ClearedBeforeSns();
         TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is FinalApproachPhase, 2400);
@@ -434,10 +434,17 @@ public class Yaat3414DctCarriesCrossingsTests
             new TrueHeading(GeoMath.BearingTo(aircraft.Position, minck)).AbsAngleTo(aircraft.Phases!.ActiveApproach!.FinalApproachCourse) <= 30,
             "fixture: MINCK is not ahead on the final"
         );
+        Assert.False(
+            FinalApproachFix.IsInsidePublishedFaf(aircraft, aircraft.Phases.AssignedRunway!, aircraft.Ground.Layout),
+            "fixture: already inside the published FAF"
+        );
+        ApproachClearance cleared = aircraft.Phases.ActiveApproach!;
 
         Send(engine, aircraft, text);
 
-        AssertCancelled(aircraft);
+        AssertKept(aircraft, cleared);
+        Assert.True(ApproachAltitudeHold.IsHeld(aircraft), "the crossing is not held until the FAF");
+        Assert.Equal(3000, aircraft.Targets.AssignedAltitude);
     }
 
     /// <summary>A crossing speed the type cannot fly is unable for that crossing alone; nothing is written on the fix.</summary>

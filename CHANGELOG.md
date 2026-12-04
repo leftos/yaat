@@ -29,7 +29,7 @@
 - A DCT on a cleared approach to a fix on another transition, or to one a JAPP trimmed off, keeps the approach clearance.
 - A DCT from a vectored approach intercept to a fix of the cleared procedure keeps the clearance, flying its hold-in-lieu or procedure turn there.
 - A multi-fix DCT on a cleared approach keeps the clearance when its last fix is on the procedure, flying the earlier fixes first.
-- A DCT or DCTF on a cleared approach that also gives a crossing (CFIX or a constrained DCTF) keeps the clearance and flies the crossing.
+- A DCT or DCTF with a crossing keeps the approach clearance, on the final too; inside the FAF a crossing off the path reads back unable.
 - A crossing the pilot cannot fly, below the published minimum or at an unflyable speed, is read back as unable and changes nothing.
 - A procedure turn flown first holds the assigned or present altitude to its fix, then flies the turn's minimum until established inbound.
 - The Airport Editor's property panel shows every runway property, so a missing one can be added, and an empty box clears an optional one.
