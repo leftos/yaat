@@ -62,6 +62,13 @@ public static class BravoPathPredictor
     private static readonly ConditionalWeakTable<AirspaceVolume, VolumeBox> Boxes = [];
 
     /// <summary>
+    /// The candidate volumes of the <see cref="FirstEntry"/> call in progress on this thread, kept so a prediction collects no
+    /// list of its own. <see cref="FirstEntry"/> is synchronous and calls nothing that predicts again, so one per thread is enough.
+    /// </summary>
+    [ThreadStatic]
+    private static List<AirspaceVolume>? _candidateVolumes;
+
+    /// <summary>
     /// The path from the aircraft's present position through <paramref name="from"/> and the phases behind it in
     /// <paramref name="phases"/>, <paramref name="horizonSeconds"/> of travel long or shorter where it stops at a full-stop
     /// threshold; null when <paramref name="from"/> has no path source (VFR follow, helicopter approach, departures, a
@@ -191,7 +198,9 @@ public static class BravoPathPredictor
             return null;
         }
 
-        List<AirspaceVolume> volumes = CandidateVolumes(airspace, path.Points[0], marginNm, onlyArea);
+        List<AirspaceVolume> volumes = _candidateVolumes ??= [];
+        volumes.Clear();
+        CandidateVolumes(airspace, path.Points[0], marginNm, onlyArea, volumes);
         for (int i = 1; (i < path.Points.Count) && (volumes.Count > 0); i++)
         {
             foreach (AirspaceVolume volume in volumes)
@@ -665,23 +674,36 @@ public static class BravoPathPredictor
     /// </summary>
     private readonly record struct VerticalPlan(double? PlannedAltitude, AircraftCategory? ClimbCategory);
 
-    /// <summary>The Class B volumes the walk tests: in <paramref name="onlyArea"/> when given, and not already around the start.</summary>
-    private static List<AirspaceVolume> CandidateVolumes(AirspaceDatabase airspace, PathPoint start, double marginNm, string? onlyArea)
+    /// <summary>
+    /// Adds the Class B volumes the walk tests to <paramref name="into"/>: in <paramref name="onlyArea"/> when given, and not
+    /// already around the start.
+    /// </summary>
+    private static void CandidateVolumes(AirspaceDatabase airspace, PathPoint start, double marginNm, string? onlyArea, List<AirspaceVolume> into)
     {
-        var volumes = new List<AirspaceVolume>();
-        IEnumerable<IReadOnlyList<AirspaceVolume>> areas = onlyArea is null ? airspace.ClassBAreas.Values : [airspace.ClassBArea(onlyArea)];
-        foreach (IReadOnlyList<AirspaceVolume> area in areas)
+        if (onlyArea is null)
         {
-            foreach (AirspaceVolume volume in area)
+            IReadOnlyList<IReadOnlyList<AirspaceVolume>> areas = airspace.ClassBAreaList;
+            for (int i = 0; i < areas.Count; i++)
             {
-                if (!Holds(volume, start, marginNm))
-                {
-                    volumes.Add(volume);
-                }
+                AddVolumesNotHolding(areas[i], start, marginNm, into);
             }
+
+            return;
         }
 
-        return volumes;
+        AddVolumesNotHolding(airspace.ClassBArea(onlyArea), start, marginNm, into);
+    }
+
+    private static void AddVolumesNotHolding(IReadOnlyList<AirspaceVolume> area, PathPoint start, double marginNm, List<AirspaceVolume> into)
+    {
+        for (int i = 0; i < area.Count; i++)
+        {
+            AirspaceVolume volume = area[i];
+            if (!Holds(volume, start, marginNm))
+            {
+                into.Add(volume);
+            }
+        }
     }
 
     private static BravoPathEntry? EntryAt(AirspaceVolume volume, PathPoint before, PathPoint at, double marginNm)
@@ -706,7 +728,21 @@ public static class BravoPathPredictor
             return true;
         }
 
-        return (marginNm > 0) && volume.Rings.Any(ring => DistanceToRingNm(position, ring) <= marginNm);
+        if (marginNm <= 0)
+        {
+            return false;
+        }
+
+        IReadOnlyList<IReadOnlyList<LatLon>> rings = volume.Rings;
+        for (int i = 0; i < rings.Count; i++)
+        {
+            if (DistanceToRingNm(position, rings[i]) <= marginNm)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static double DistanceToRingNm(LatLon position, IReadOnlyList<LatLon> ring)

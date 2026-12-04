@@ -17,7 +17,7 @@ public sealed class AirspaceDatabase(IReadOnlyList<AirspaceVolume> volumes)
 
     private readonly List<AirspaceVolume> _bravoVolumes = [.. volumes.Where(v => v.Class == AirspaceClass.Bravo)];
 
-    private readonly Dictionary<string, IReadOnlyList<AirspaceVolume>> _classBAreas = BuildClassBAreas(volumes);
+    private readonly ClassBIndex _classB = BuildClassB(volumes);
 
     /// <summary>
     /// The name a Class B is known by across all of its shelf volumes: the volume's <see cref="AirspaceVolume.Ident"/>, else
@@ -29,13 +29,22 @@ public sealed class AirspaceDatabase(IReadOnlyList<AirspaceVolume> volumes)
     /// The Class B volumes grouped by <see cref="ClassBAreaName"/> (case-insensitive), in fixture order; built once when the
     /// database is constructed, so a per-tick lookup allocates nothing.
     /// </summary>
-    public IReadOnlyDictionary<string, IReadOnlyList<AirspaceVolume>> ClassBAreas => _classBAreas;
+    public IReadOnlyDictionary<string, IReadOnlyList<AirspaceVolume>> ClassBAreas => _classB.ByName;
+
+    /// <summary>
+    /// The Class B areas in <see cref="ClassBAreas"/> enumeration order, built once beside it so a sweep of every area walks a
+    /// list by index and allocates nothing.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<AirspaceVolume>> ClassBAreaList => _classB.Ordered;
 
     /// <summary>Every volume of the Class B named <paramref name="areaName"/> (case-insensitive); empty for an unknown name.</summary>
     public IReadOnlyList<AirspaceVolume> ClassBArea(string areaName) =>
         ClassBAreas.TryGetValue(areaName, out IReadOnlyList<AirspaceVolume>? area) ? area : [];
 
-    private static Dictionary<string, IReadOnlyList<AirspaceVolume>> BuildClassBAreas(IReadOnlyList<AirspaceVolume> volumes)
+    /// <summary>The Class B areas by name and in that enumeration order, both built by one pass over the volumes.</summary>
+    private sealed record ClassBIndex(Dictionary<string, IReadOnlyList<AirspaceVolume>> ByName, IReadOnlyList<IReadOnlyList<AirspaceVolume>> Ordered);
+
+    private static ClassBIndex BuildClassB(IReadOnlyList<AirspaceVolume> volumes)
     {
         var areas = new Dictionary<string, List<AirspaceVolume>>(StringComparer.OrdinalIgnoreCase);
         foreach (AirspaceVolume volume in volumes)
@@ -55,7 +64,8 @@ public sealed class AirspaceDatabase(IReadOnlyList<AirspaceVolume> volumes)
             list.Add(volume);
         }
 
-        return areas.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<AirspaceVolume>)pair.Value, StringComparer.OrdinalIgnoreCase);
+        var byName = areas.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<AirspaceVolume>)pair.Value, StringComparer.OrdinalIgnoreCase);
+        return new ClassBIndex(byName, [.. byName.Values]);
     }
 
     public IEnumerable<AirspaceVolume> FindContaining(LatLon position, double altitudeFtMsl) =>

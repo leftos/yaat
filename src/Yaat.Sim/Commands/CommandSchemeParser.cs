@@ -722,15 +722,15 @@ public static partial class CommandSchemeParser
 
     public static string ToCanonical(CanonicalCommandType type, string? argument)
     {
-        var canonical = CommandScheme.Default();
-        if (!canonical.Patterns.TryGetValue(type, out CommandPattern? pattern))
+        if (!CommandRegistry.All.TryGetValue(type, out CommandDefinition? definition))
         {
             return "";
         }
 
+        string primaryVerb = definition.DefaultAliases[0];
         if (argument is null)
         {
-            return pattern.PrimaryVerb;
+            return primaryVerb;
         }
 
         if ((type == CanonicalCommandType.TaxiToParking) && (TaxiToParkingCanonical(argument) is { } expanded))
@@ -738,7 +738,7 @@ public static partial class CommandSchemeParser
             return expanded;
         }
 
-        return $"{pattern.PrimaryVerb} {argument}";
+        return $"{primaryVerb} {argument}";
     }
 
     /// <summary>

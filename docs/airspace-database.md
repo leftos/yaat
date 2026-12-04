@@ -399,7 +399,7 @@ One entry per file; paths are relative to `src/Yaat.Sim/`.
 
 ```
 # Data/
-Data/Airspace/AirspaceDatabase.cs # FAA AIS GeoJSON loader/query service: loads all Data/Airspace/*.geojson and *.geojson.br, volume containment, projected Class B/C boundary entry (FindFirstProjectedEntry, also public over a given volume list), the Class B area grouping (ClassBAreaName / ClassBAreas / ClassBArea), under-a-Bravo-shelf test for the 91.117(c) speed cap.
+Data/Airspace/AirspaceDatabase.cs # FAA AIS GeoJSON loader/query service: loads all Data/Airspace/*.geojson and *.geojson.br, volume containment, projected Class B/C boundary entry (FindFirstProjectedEntry, also public over a given volume list), the Class B area grouping (ClassBAreaName / ClassBAreas / ClassBAreaList, the same areas in enumeration order for an allocation-free sweep / ClassBArea), under-a-Bravo-shelf test for the 91.117(c) speed cap.
 Data/Airspace/AirspaceVolume.cs / AirspaceBoundaryCrossing.cs / AirspaceClass.cs # Airspace model primitives plus crossing result (point-in-polygon via shared GeoMath.PointInRing + LatLonBounds).
 Data/Airspace/AirspaceAvoidance.cs # VFR self-restriction geometry: level-off altitude beneath a shelf floor (round hundred, 91.159-conforming above 3000 AGL) and the turn-away direction.Data/Airspace/faa-training-primary-class-bc.geojson.br # Checked-in Brotli FAA AIS fixture for B/C airspace at all vNAS training primary airports.
 Data/Artcc/ArtccBoundaryDatabase.cs # Lateral ARTCC boundaries (one polygon per center) from Data/Artcc/*.geojson[.br]; FindById / FindContaining; same bundled-fixture + bbox + PointInRing shape as AirspaceDatabase. Center-room live-traffic scoping.

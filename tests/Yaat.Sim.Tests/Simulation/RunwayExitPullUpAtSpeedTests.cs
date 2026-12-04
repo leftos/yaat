@@ -577,8 +577,9 @@ public sealed class RunwayExitPullUpAtSpeedTests(ITestOutputHelper output)
 
             GroundNode next = crossing.PullUpPath[1];
             IGroundEdge pullUpEdge = bar.Edges.First(e => e.OtherNodeId(bar.Id) == next.Id);
-            bar.Edges.Remove(pullUpEdge);
-            next.Edges.Remove(pullUpEdge);
+            layout.Edges.RemoveAll(edge => ReferenceEquals(edge, pullUpEdge));
+            layout.Arcs.RemoveAll(arc => ReferenceEquals(arc, pullUpEdge));
+            layout.RebuildAdjacencyLists();
             return;
         }
 

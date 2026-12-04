@@ -978,6 +978,13 @@ public sealed class AirportGroundLayout
 {
     private static readonly ILogger Log = SimLog.CreateLogger("AirportGroundLayout");
 
+    /// <summary>
+    /// The edges <see cref="FindNearestTaxiEdge"/> scans, in the order it scans them, built on its first call and dropped by
+    /// <see cref="RebuildAdjacencyLists"/>, which is the only way <see cref="GroundNode.Edges"/> may change. A build that races
+    /// another is harmless: each publishes its own complete list and no list is ever mutated afterwards.
+    /// </summary>
+    private List<GroundEdge>? _nearestTaxiEdgeCandidates;
+
     public required string AirportId { get; init; }
 
     public Dictionary<int, GroundNode> Nodes { get; init; } = [];
@@ -1022,8 +1029,9 @@ public sealed class AirportGroundLayout
     }
 
     /// <summary>
-    /// Rebuild <see cref="GroundNode.Edges"/> adjacency lists from the <see cref="Edges"/> collection, and clear the exit search's
-    /// memos (<see cref="SearchMemo"/>, <see cref="WalkStart"/>), which the rebuilt graph would leave stale.
+    /// Rebuild <see cref="GroundNode.Edges"/> adjacency lists from the <see cref="Edges"/> collection, and clear what the
+    /// rebuilt graph leaves stale: the exit search's memos (<see cref="SearchMemo"/>, <see cref="WalkStart"/>) and the
+    /// nearest-taxi-edge candidate list.
     /// Call after constructing all edges (e.g., in tests or client-side layout reconstruction).
     /// </summary>
     public void RebuildAdjacencyLists()
@@ -1045,6 +1053,8 @@ public sealed class AirportGroundLayout
                 nodeB.Edges.Add(edge);
             }
         }
+
+        Volatile.Write(ref _nearestTaxiEdgeCandidates, null);
 
         // Build the taxiway-node index eagerly so concurrent readers don't race.
         var index = new Dictionary<string, List<GroundNode>>(StringComparer.OrdinalIgnoreCase);
@@ -1344,42 +1354,26 @@ public sealed class AirportGroundLayout
         double bestAlongNm = 0;
         bool bestClamped = false;
 
-        var seen = new HashSet<IGroundEdge>();
-        foreach (GroundNode node in Nodes.Values)
+        List<GroundEdge> candidates = Volatile.Read(ref _nearestTaxiEdgeCandidates) ?? BuildNearestTaxiEdgeCandidates();
+        foreach (GroundEdge straight in candidates)
         {
-            foreach (IGroundEdge edge in node.Edges)
+            (double footLat, double footLon, double alongNm, bool clamped) = GeoMath.FootOfPerpendicular(
+                lat,
+                lon,
+                straight.Nodes[0].Position.Lat,
+                straight.Nodes[0].Position.Lon,
+                straight.Nodes[1].Position.Lat,
+                straight.Nodes[1].Position.Lon
+            );
+            double distNm = GeoMath.DistanceNm(lat, lon, footLat, footLon);
+            if (distNm < bestDistNm)
             {
-                if (!seen.Add(edge))
-                {
-                    continue;
-                }
-                if (edge is not GroundEdge straight)
-                {
-                    continue;
-                }
-                if (edge.IsRunwayCenterline || edge.IsRamp)
-                {
-                    continue;
-                }
-
-                (double footLat, double footLon, double alongNm, bool clamped) = GeoMath.FootOfPerpendicular(
-                    lat,
-                    lon,
-                    straight.Nodes[0].Position.Lat,
-                    straight.Nodes[0].Position.Lon,
-                    straight.Nodes[1].Position.Lat,
-                    straight.Nodes[1].Position.Lon
-                );
-                double distNm = GeoMath.DistanceNm(lat, lon, footLat, footLon);
-                if (distNm < bestDistNm)
-                {
-                    bestDistNm = distNm;
-                    bestEdge = straight;
-                    bestFootLat = footLat;
-                    bestFootLon = footLon;
-                    bestAlongNm = alongNm;
-                    bestClamped = clamped;
-                }
+                bestDistNm = distNm;
+                bestEdge = straight;
+                bestFootLat = footLat;
+                bestFootLon = footLon;
+                bestAlongNm = alongNm;
+                bestClamped = clamped;
             }
         }
 
@@ -1394,6 +1388,41 @@ public sealed class AirportGroundLayout
                 AlongNm = bestAlongNm,
                 Clamped = bestClamped,
             };
+    }
+
+    /// <summary>
+    /// The straight non-runway-centerline non-ramp edges in first-seen node order, the order
+    /// <see cref="FindNearestTaxiEdge"/> scans, so equal distances keep the same edge.
+    /// </summary>
+    private List<GroundEdge> BuildNearestTaxiEdgeCandidates()
+    {
+        var seen = new HashSet<IGroundEdge>();
+        var candidates = new List<GroundEdge>();
+        foreach (GroundNode node in Nodes.Values)
+        {
+            foreach (IGroundEdge edge in node.Edges)
+            {
+                if (!seen.Add(edge))
+                {
+                    continue;
+                }
+
+                if (edge is not GroundEdge straight)
+                {
+                    continue;
+                }
+
+                if (edge.IsRunwayCenterline || edge.IsRamp)
+                {
+                    continue;
+                }
+
+                candidates.Add(straight);
+            }
+        }
+
+        Volatile.Write(ref _nearestTaxiEdgeCandidates, candidates);
+        return candidates;
     }
 
     /// <summary>
