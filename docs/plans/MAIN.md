@@ -627,7 +627,7 @@
 
 ## Pushback, tug moves and stands
 
-### 1 Defects (11/23 done)
+### 1 Defects (11/25 done)
 - [ ] YAAT-1245 Push holds indefinitely for an aircraft parked at a neighbouring stand
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
 - [ ] YAAT-701 Make push-plan seeds deterministic under read errors and sidecar reloads
@@ -640,8 +640,10 @@
 - [ ] YAAT-884 PUSH B FACE SW from SFO G10 holds 113 ft off taxiway B
 - [ ] YAAT-2065 Read back the turn-about note when a post-push taxi reverses after a short first leg
 - [ ] YAAT-2110 Measure a C208 taxi-out from OAK PCM1 past an occupied PCM2's tail
+- [ ] YAAT-3415 PUSHP clearance warning measures along the push taxiway, missing a blocked angled junction
+- [ ] YAAT-3417 Check PUSH side-taxiway moves for the stop overshoot PUSHP had past a bend
 
-### 2 Refinements and rulings (5/25 done)
+### 2 Refinements and rulings (5/26 done)
 - [ ] YAAT-691 Hold an AI push for traffic taxiing into the same alley
 - [ ] YAAT-692 Crew on a push-back stand answers a TAXI with 'unable, need a push first'
 - [ ] YAAT-693 Short pushback re-ask and a reasoned STAND BY from AI Ground
@@ -662,6 +664,7 @@
 - [ ] YAAT-3388 PUSHP: test the tail against the taxiway end, the airframe across a bend, and a clearance line along the push
 - [ ] YAAT-3391 PUSHP: refuse a too-sharp turn and a search-limit miss with their own reasons, not "A ends before we clear X"
 - [ ] YAAT-3392 PUSHP: check the incoming turn lead and the last leg against each leg length, so a stop past a bend is not overshot silently
+- [ ] YAAT-3416 PUSHP refusal for a stop past the bend says it cannot line up on the taxiway
 
 ### 3 Hygiene and tests (4/9 done)
 - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
@@ -1112,9 +1115,10 @@
 
 ## Approaches and holds
 
-### 1 Defects (13/50 done)
+### 1 Defects (15/55 done)
 - [ ] YAAT-3214 DCT to a missed-approach fix keeps the rest of the missed approach and its hold · release vNext
 - [ ] YAAT-3213 Fly altitude and crossing restrictions the aviation way after a DCT on a cleared approach · release vNext
+  - [ ] YAAT-3414 DCT on a cleared approach: carry crossings (lead-in CFIX, constrained DCTF, DCT+CFIX, FAF crossing) · release vNext
 - [ ] YAAT-48 Check the SFO I28L MAP/DA (65 ft) against CIFP
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
 - [ ] YAAT-134 Procedure-turn leftovers: HOLDP magnetic course, LOC declination, navaid key
@@ -1148,6 +1152,8 @@
 - [ ] YAAT-3211 Keep an approach fix's published minimum when a carried CFIX is an at-or-below
 - [ ] YAAT-3223 A CAPP from a vectored intercept skips InterceptCourse, FinalApproach and Landing with no warning (KMRY I10R)
 - [ ] YAAT-3379 DCT from the procedure turn to a stepdown fix inside the FAF keeps the approach
+- [ ] YAAT-3418 Hold the assigned altitude, not only an unassigned present one, on an off-path leg after a kept DCT
+- [ ] YAAT-3420 Approach descent target sees floors and ceilings across phase boundaries
 
 ### 2 Refinements and rulings (3/25 done)
 - [ ] YAAT-193 Add the HOLDP EFC argument and release path
@@ -1192,7 +1198,6 @@
 - [ ] YAAT-3405 Decide whether a constrained DCTF on a cleared approach keeps the approach clearance
 - [ ] YAAT-3406 Fly no hold-in-lieu on a DCT to an RNAV IF/IAF from inside its TAA NoPT sector
 - [ ] YAAT-3407 Decide the speed after a DCT rebuilds the approach from a vectored intercept that had slowed to 1.3 x FAS
-- [ ] YAAT-3411 Release the held altitude on a DCT that skips step-downs on one course, and after a multi-fix DCT from the current fix
 
 ## Traffic pattern and airborne FOLLOW
 
@@ -1586,7 +1591,7 @@
 - [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
 - [ ] YAAT-3203 A short callsign after a STARS scratchpad entry is read as scratchpad text
 
-### 2 Refinements and rulings (13/31 done)
+### 2 Refinements and rulings (16/32 done)
 - [ ] YAAT-99 Add the ATPA in-trail line to EuroScope tags; required view-model ctor params
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
 - [ ] YAAT-105 Show the sim's Zulu clock on the Radar and Ground views, CRC-style
@@ -1600,11 +1605,9 @@
 - [ ] YAAT-1368 Offer Resume published speed (RPS) in the speed context menus beside RNS
 - [ ] YAAT-1919 Let the nav-route speed-latency walk read queued AT-fix speed blocks (SPD until E, AT N SPD)
 - [ ] YAAT-2929 Draw the STARS CA-inhibit triangle aliased under realistic scope text
-- [ ] YAAT-3253 Radar hot keys: STARS Δ on Shift+backtick (backtick when free), and the Ctrl+Shift+T double use · release vNext
-- [ ] YAAT-3254 Radar hot keys: hold keys (STARS F1 beacon readout, ERAM F10 type readout) · release vNext
-- [ ] YAAT-3255 Radar hot keys: STARS Ctrl+F1-F11 DCB shortcuts and Ins · release vNext
 - [ ] YAAT-3256 Radar hot keys: STARS F2, F6, F9 and F13 · release vNext
 - [ ] YAAT-3257 Radar hot keys: ERAM Ctrl+Del, Ctrl+Shift+B/O/D, PgUp/PgDn and preview cursor keys · release vNext
+- [ ] YAAT-3419 STARS entries accept and show the Δ the Radar dialect key types
 
 ### 3 Hygiene and tests (0/19 done)
 - [ ] YAAT-98 Observe and log a throwing onSubmit in MenuPopups' text-entry popup
@@ -2049,7 +2052,7 @@
 - [phraseology-implementation.md](phraseology-implementation.md) — YAAT-1759
 - [pilot-phraseology-variants/pilot-calls.md](pilot-phraseology-variants/pilot-calls.md) — YAAT-1094
 - [pilot-phraseology-variants/readbacks.md](pilot-phraseology-variants/readbacks.md) — YAAT-1091, YAAT-1092, YAAT-1093, YAAT-1149
-- [radar-hotkeys.md](radar-hotkeys.md) — YAAT-3253, YAAT-3254, YAAT-3255, YAAT-3256, YAAT-3257
+- [radar-hotkeys.md](radar-hotkeys.md) — YAAT-3256, YAAT-3257
 - [say-again.md](say-again.md) — Say again
 - [sfo-ground-technique-tests.md](sfo-ground-technique-tests.md) — YAAT-2228
 - [sfo-local-technique-tests.md](sfo-local-technique-tests.md) — YAAT-1306, YAAT-3022, YAAT-3023, YAAT-3024, YAAT-3025, YAAT-3026, YAAT-3027, YAAT-3028, YAAT-3029, YAAT-3030, YAAT-3031, YAAT-3032, YAAT-3033, YAAT-3034, YAAT-3035, YAAT-3036, YAAT-3037, YAAT-3038, YAAT-3039, YAAT-3040, YAAT-3041, YAAT-3042, YAAT-3043, YAAT-3044, YAAT-3045, YAAT-3046, YAAT-3047, YAAT-3048, YAAT-3049, YAAT-3050, YAAT-3051, YAAT-3052, YAAT-3053, YAAT-3054, YAAT-3055, YAAT-3056, YAAT-3057, YAAT-3058, YAAT-3059,
