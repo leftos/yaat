@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Xunit;
 using Yaat.Client.UI.Tests.Helpers;
@@ -71,6 +72,20 @@ public class BottomAreaLayoutTests
             Assert.Equal(new CornerRadius(6), frame.CornerRadius);
             Assert.Equal(new Thickness(1), frame.BorderThickness);
             Assert.True(frame.ClipToBounds);
+        }
+        finally
+        {
+            MainWindowHost.CloseAll(main);
+        }
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void MainWindow_UsesPaletteBackground_NotFluentBlack()
+    {
+        (MainWindow main, MainViewModel _) = MainWindowHost.Boot();
+        try
+        {
+            Assert.Equal(Color.Parse("#1C1D20"), Assert.IsAssignableFrom<ISolidColorBrush>(main.Background).Color);
         }
         finally
         {

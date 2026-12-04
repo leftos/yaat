@@ -11,6 +11,7 @@
   x:Class="Yaat.Client.Views.MainWindow"
   x:DataType="vm:MainViewModel"
   Icon="avares://Yaat.Client/Resources/icon.png"
+  Background="{DynamicResource YaatWindowBackgroundBrush}"
   Title="YAAT"
 >
   <Design.DataContext>
