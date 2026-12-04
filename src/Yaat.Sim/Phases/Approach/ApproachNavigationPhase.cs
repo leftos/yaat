@@ -59,7 +59,8 @@ public sealed class ApproachNavigationPhase : Phase
     /// True for a lead-in a direct to several fixes flies before it rejoins the approach where no published segment is flown
     /// from its fixes: a fix off the cleared procedure, a fix of it from which the direct skips ahead, or any lead-in to a
     /// procedure turn flown first. Its fixes do not release a held altitude, which stands until the aircraft is established
-    /// on a published segment (AIM 5-4-6.h.1); with none held, the present altitude is held from the fix sequenced.
+    /// on a published segment (AIM 5-4-6.h.1); with none held, the assigned altitude, else the present one, is held from the
+    /// fix sequenced.
     /// </summary>
     public bool KeepsAltitudeHold { get; init; }
 
@@ -282,7 +283,8 @@ public sealed class ApproachNavigationPhase : Phase
 
     /// <summary>
     /// A fix sequenced: the next published segment releases a held controller's altitude. A lead-in that flies no published
-    /// segment from the fix keeps the hold, or holds the present altitude from it when none is held (AIM 5-4-7.f); one whose
+    /// segment from the fix keeps the hold, or holds the assigned altitude, else the present one, from it when none is held
+    /// (<see cref="ApproachAltitudeHold.HoldAssignedOrPresentAltitude"/>, AIM 5-4-7.f); one whose
     /// fix carried a crossing of the direct's own block holds, once it is flown, the maintain given in the crossing's own
     /// transmission when there is one (AIM 4-4-10.g Example 2; <see cref="ApproachFix.HoldAfterAltitudeFt"/>), else the
     /// altitude crossed at (7110.65 4-8-1.b.2). A lead-in whose last fix leads to a fix carrying a crossing of the direct's
@@ -306,7 +308,7 @@ public sealed class ApproachNavigationPhase : Phase
         }
         else if (!ApproachAltitudeHold.IsHeld(ctx.Aircraft))
         {
-            ApproachAltitudeHold.HoldPresentAltitude(ctx.Aircraft);
+            ApproachAltitudeHold.HoldAssignedOrPresentAltitude(ctx.Aircraft);
         }
     }
 

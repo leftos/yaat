@@ -614,7 +614,7 @@ public static class ApproachCommandHandler
             {
                 approachFixes = BuildApproachFixes(procedure);
                 aircraft.Phases.Add(cappProcedureTurn);
-                ApproachAltitudeHold.HoldUntilTurnFix(aircraft);
+                ApproachAltitudeHold.HoldAssignedOrPresentAltitude(aircraft);
             }
         }
 
@@ -769,7 +769,7 @@ public static class ApproachCommandHandler
             {
                 trimmedFixes = BuildApproachFixes(procedure);
                 aircraft.Phases.Add(jappProcedureTurn);
-                ApproachAltitudeHold.HoldUntilTurnFix(aircraft);
+                ApproachAltitudeHold.HoldAssignedOrPresentAltitude(aircraft);
             }
         }
 

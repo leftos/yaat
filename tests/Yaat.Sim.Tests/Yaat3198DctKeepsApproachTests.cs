@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Xunit;
-using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
@@ -212,7 +211,7 @@ public class Yaat3198DctKeepsApproachTests
 
         // Past the hold, so a re-point would show: the hold leaves the chain.
         Send(engine, aircraft, $"AT {first} DCT {pastHold}, CFIX {pastHold} A040");
-        TickUntil(engine, aircraft, () => (aircraft.Phases?.ActiveApproach is null) || !IsFlyingTo(aircraft, first), 900);
+        TickUntil(engine, aircraft, () => (aircraft.Phases?.ActiveApproach is null) || !FlyingTo(aircraft, first), 900);
 
         AssertHoldGone(aircraft, holdFix);
         AssertFlyingTo(aircraft, pastHold);
@@ -325,7 +324,7 @@ public class Yaat3198DctKeepsApproachTests
         AssertKept(aircraft, cleared);
         AssertFlyingTo(aircraft, first);
 
-        TickUntil(engine, aircraft, () => (aircraft.Phases?.ActiveApproach is null) || !IsFlyingTo(aircraft, first), 900);
+        TickUntil(engine, aircraft, () => (aircraft.Phases?.ActiveApproach is null) || !FlyingTo(aircraft, first), 900);
 
         AssertKept(aircraft, cleared);
         AssertFlyingTo(aircraft, pastHold);
@@ -412,18 +411,6 @@ public class Yaat3198DctKeepsApproachTests
         Assert.Equal(Atc(CifpAltitudeRestrictionType.AtOrAbove, 4000), nav.Fixes[nav.CurrentFixIndex].Altitude);
     }
 
-    private static bool IsFlyingTo(AircraftState aircraft, string fixName) =>
-        (aircraft.Phases?.CurrentPhase is ApproachNavigationPhase nav)
-        && (nav.CurrentFixIndex < nav.Fixes.Count)
-        && (nav.Fixes[nav.CurrentFixIndex].Name == fixName);
-
-    private static void AssertFlyingTo(AircraftState aircraft, string fixName)
-    {
-        ApproachNavigationPhase nav = Assert.IsType<ApproachNavigationPhase>(aircraft.Phases?.CurrentPhase);
-        Assert.Equal(fixName, nav.Fixes[nav.CurrentFixIndex].Name);
-        Assert.Equal(fixName, aircraft.Targets.NavigationRoute[0].Name);
-    }
-
     private static void AssertOneCircuitAhead(AircraftState aircraft, string holdFix)
     {
         List<Phase> phases = aircraft.Phases!.Phases;
@@ -441,64 +428,11 @@ public class Yaat3198DctKeepsApproachTests
         Assert.DoesNotContain(phases.OfType<ApproachNavigationPhase>(), n => (!n.IsMissedApproach) && n.Fixes.Any(f => f.Name == holdFix));
     }
 
-    private static string HoldFix(CifpApproachProcedure procedure) => Assert.IsType<CifpLeg>(procedure.HoldInLieuLeg).FixIdentifier;
-
-    private static string FirstFixPastHold(CifpApproachProcedure procedure)
-    {
-        string holdFix = HoldFix(procedure);
-        List<string> common = [.. procedure.CommonLegs.Select(l => l.FixIdentifier)];
-        int holdIndex = common.IndexOf(holdFix);
-        Assert.True(holdIndex >= 0, "fixture: the hold fix is not on the common legs");
-        return common[holdIndex + 1];
-    }
-
     private static IEnumerable<string> AllProcedureFixes(CifpApproachProcedure procedure) =>
         procedure
             .CommonLegs.Concat(procedure.Transitions.Values.SelectMany(t => t.Legs))
             .Concat(procedure.MissedApproachLegs)
             .Select(l => l.FixIdentifier);
-
-    /// <summary>The C172 of <see cref="N739tw"/>, five miles short of SNS on its route SNS ZEBED MINCK, cleared CAPP.</summary>
-    private static (SimulationEngine Engine, AircraftState Aircraft) ClearedBeforeSns() => ClearedBeforeSns("CAPP", 0);
-
-    /// <summary>
-    /// How far abeam of <see cref="ClearedBeforeSns()"/>'s position a direct past SNS starts off the published path: SNS then
-    /// lies more than the on-path limit off the direct track (<see cref="ApproachOnPath.OnPublishedPath"/>).
-    /// </summary>
-    private const double AbeamOffThePathNm = 3.0;
-
-    /// <summary>
-    /// As <see cref="ClearedBeforeSns()"/>, cleared with <paramref name="clearance"/>, and <paramref name="abeamNm"/> abeam of
-    /// that position to the right of the course into SNS, on the same heading.
-    /// </summary>
-    private static (SimulationEngine Engine, AircraftState Aircraft) ClearedBeforeSns(string clearance, double abeamNm)
-    {
-        AircraftState aircraft = N739tw(fromSouthEastOfZebed: true);
-        NavigationDatabase navDb = NavigationDatabase.Instance;
-        LatLon zebed = FixPosition("ZEBED");
-        (double Lat, double Lon) snsPos = Assert.NotNull(navDb.GetFixPosition("SNS"));
-        var sns = new LatLon(snsPos.Lat, snsPos.Lon);
-        aircraft.Position = GeoMath.ProjectPoint(sns, new TrueHeading(GeoMath.BearingTo(zebed, sns)), 5.0);
-        aircraft.TrueHeading = new TrueHeading(GeoMath.BearingTo(aircraft.Position, sns));
-        aircraft.Position = GeoMath.ProjectPoint(aircraft.Position, new TrueHeading(aircraft.TrueHeading.Degrees + 90), abeamNm);
-        aircraft.Targets.NavigationRoute.Insert(0, new NavigationTarget { Name = "SNS", Position = sns });
-        SimulationEngine engine = NewEngine("MRY");
-        engine.World.AddAircraft(aircraft);
-        Send(engine, aircraft, clearance);
-        Assert.NotNull(aircraft.Phases?.ActiveApproach);
-        AssertFlyingTo(aircraft, "SNS");
-        return (engine, aircraft);
-    }
-
-    /// <summary>The premise of a staging off the path: SNS lies more than a mile off the direct track to the fix.</summary>
-    private static void AssertSnsOffThePath(AircraftState aircraft, string fix)
-    {
-        LatLon sns = FixPosition("SNS");
-        LatLon to = FixPosition(fix);
-        double crossNm = ApproachOnPath.CrossTrackNm(aircraft.Position, to, sns);
-        Assert.True(crossNm > 1.0, $"fixture: SNS is only {crossNm:F2} nm off the direct track to {fix}");
-        Assert.False(ApproachOnPath.OnPublishedPath(aircraft.Position, [sns], to), $"fixture: the direct to {fix} stays on the published path");
-    }
 
     /// <summary>
     /// A C172 five miles short of the first of <paramref name="route"/> on its inbound course, heading for it with the fixes

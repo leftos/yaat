@@ -482,11 +482,11 @@ internal static class ApproachDirectTo
     /// <summary>
     /// Flies the plan's lead-in fixes, then the chain from its fix: the lead-in and the rest of the navigation phase from the
     /// fix go in after that phase, which is left behind with the phases before it, and the lead-in becomes the running phase.
-    /// Unless the first lead-in is the running chain phase's current fix, the direct leaves the published route, so with no
-    /// altitude assigned the present one is held (<see cref="ApproachAltitudeHold.HoldPresentAltitude"/>); a lead-in fix that
-    /// flies no published segment does not release it. A current fix on a lead-in that keeps a held altitude is off the
-    /// published route too, so it holds the present altitude as well (AIM 5-4-7.f). From the current fix nothing is skipped
-    /// before the first lead-in.
+    /// Unless the first lead-in is the running chain phase's current fix, the direct leaves the published route, so the
+    /// assigned altitude, else the present one, is held from the direct
+    /// (<see cref="ApproachAltitudeHold.HoldAssignedOrPresentAltitude"/>); a lead-in fix that flies no published segment does
+    /// not release it. A current fix on a lead-in that keeps a held altitude is off the published route too, so it holds the
+    /// altitude as well (AIM 5-4-7.f). From the current fix nothing is skipped before the first lead-in.
     /// </summary>
     private static void RePointAfterLeadIns(AircraftState aircraft, PhaseList phases, KeepPlan plan)
     {
@@ -506,7 +506,7 @@ internal static class ApproachDirectTo
         phases.SkipAheadTo(plan.PhaseIndex + 1, ctx);
         if (offTheRoute)
         {
-            ApproachAltitudeHold.HoldPresentAltitude(aircraft);
+            ApproachAltitudeHold.HoldAssignedOrPresentAltitude(aircraft);
         }
     }
 
@@ -552,8 +552,8 @@ internal static class ApproachDirectTo
     /// Points the chain at the plan's fix. A navigation phase after the running one becomes the running phase
     /// (<see cref="PhaseList.SkipAheadTo"/>; a hold being flown first records its fix as passed, as any block that ends it
     /// does). A direct that skips a fix not yet flown off the published path (<see cref="ApproachOnPath.OnPublishedPath"/>)
-    /// holds the present altitude until its fix when no altitude is assigned
-    /// (<see cref="ApproachAltitudeHold.HoldPresentAltitude"/>); one on it descends by the published altitudes.
+    /// holds the assigned altitude, else the present one, until its fix
+    /// (<see cref="ApproachAltitudeHold.HoldAssignedOrPresentAltitude"/>); one on it descends by the published altitudes.
     /// </summary>
     private static void RePoint(AircraftState aircraft, PhaseList phases, KeepPlan plan)
     {
@@ -575,7 +575,7 @@ internal static class ApproachDirectTo
         ((ApproachNavigationPhase)phases.CurrentPhase!).RejoinAt(plan.FixIndex, ctx);
         if (holdsAltitude)
         {
-            ApproachAltitudeHold.HoldPresentAltitude(aircraft);
+            ApproachAltitudeHold.HoldAssignedOrPresentAltitude(aircraft);
         }
     }
 
@@ -728,11 +728,10 @@ internal static class ApproachDirectTo
     /// <summary>
     /// Rebuilds the chain ahead from the procedure at the plan's fix and makes its first phase the running one: the phases of
     /// the chain still ahead are dropped and the same clearance flies the rebuilt one, switched to its transition. A hold
-    /// being flown first records its fix as passed. The direct leaves the published route until its fix, so with no
-    /// altitude assigned the aircraft holds its present altitude until then
-    /// (<see cref="ApproachAltitudeHold.HoldPresentAltitude"/>). A rebuilt chain that starts with the procedure turn holds
-    /// the assigned altitude, else the present one, until the turn's fix, which releases it
-    /// (<see cref="ApproachAltitudeHold.HoldUntilTurnFix"/>).
+    /// being flown first records its fix as passed. The direct leaves the published route until its fix, so the assigned
+    /// altitude, else the present one, is held until then
+    /// (<see cref="ApproachAltitudeHold.HoldAssignedOrPresentAltitude"/>): a rebuilt chain that starts with the procedure turn
+    /// holds it to the turn's fix, which releases it.
     /// </summary>
     private static void RebuildChain(AircraftState aircraft, PhaseList phases, KeepPlan plan, ChainRebuild rebuild)
     {
@@ -754,14 +753,7 @@ internal static class ApproachDirectTo
         }
 
         phases.SkipAheadTo(end, ctx);
-        if (turnFirst)
-        {
-            ApproachAltitudeHold.HoldUntilTurnFix(aircraft);
-        }
-        else
-        {
-            ApproachAltitudeHold.HoldPresentAltitude(aircraft);
-        }
+        ApproachAltitudeHold.HoldAssignedOrPresentAltitude(aircraft);
     }
 
     /// <summary>The fixes of the chain still ahead, in order: the fixes that carry the controller's crossings.</summary>

@@ -130,6 +130,71 @@ internal static class DctKeepsApproachTestKit
         );
     }
 
+    /// <summary>The C172 of <see cref="N739tw"/>, five miles short of SNS on its route SNS ZEBED MINCK, cleared CAPP.</summary>
+    internal static (SimulationEngine Engine, AircraftState Aircraft) ClearedBeforeSns() => ClearedBeforeSns("CAPP", 0);
+
+    /// <summary>
+    /// How far abeam of <see cref="ClearedBeforeSns()"/>'s position a direct past SNS starts off the published path: SNS then
+    /// lies more than the on-path limit off the direct track (<see cref="ApproachOnPath.OnPublishedPath"/>).
+    /// </summary>
+    internal const double AbeamOffThePathNm = 3.0;
+
+    /// <summary>
+    /// As <see cref="ClearedBeforeSns()"/>, cleared with <paramref name="clearance"/>, and <paramref name="abeamNm"/> abeam of
+    /// that position to the right of the course into SNS, on the same heading.
+    /// </summary>
+    internal static (SimulationEngine Engine, AircraftState Aircraft) ClearedBeforeSns(string clearance, double abeamNm)
+    {
+        AircraftState aircraft = N739tw(fromSouthEastOfZebed: true);
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        LatLon zebed = FixPosition("ZEBED");
+        (double Lat, double Lon) snsPos = Assert.NotNull(navDb.GetFixPosition("SNS"));
+        var sns = new LatLon(snsPos.Lat, snsPos.Lon);
+        aircraft.Position = GeoMath.ProjectPoint(sns, new TrueHeading(GeoMath.BearingTo(zebed, sns)), 5.0);
+        aircraft.TrueHeading = new TrueHeading(GeoMath.BearingTo(aircraft.Position, sns));
+        aircraft.Position = GeoMath.ProjectPoint(aircraft.Position, new TrueHeading(aircraft.TrueHeading.Degrees + 90), abeamNm);
+        aircraft.Targets.NavigationRoute.Insert(0, new NavigationTarget { Name = "SNS", Position = sns });
+        SimulationEngine engine = NewEngine("MRY");
+        engine.World.AddAircraft(aircraft);
+        Send(engine, aircraft, clearance);
+        Assert.NotNull(aircraft.Phases?.ActiveApproach);
+        AssertFlyingTo(aircraft, "SNS");
+        return (engine, aircraft);
+    }
+
+    /// <summary>The premise of a staging off the path: SNS lies more than a mile off the direct track to the fix.</summary>
+    internal static void AssertSnsOffThePath(AircraftState aircraft, string fix)
+    {
+        LatLon sns = FixPosition("SNS");
+        LatLon to = FixPosition(fix);
+        double crossNm = ApproachOnPath.CrossTrackNm(aircraft.Position, to, sns);
+        Assert.True(crossNm > 1.0, $"fixture: SNS is only {crossNm:F2} nm off the direct track to {fix}");
+        Assert.False(ApproachOnPath.OnPublishedPath(aircraft.Position, [sns], to), $"fixture: the direct to {fix} stays on the published path");
+    }
+
+    internal static bool FlyingTo(AircraftState aircraft, string fixName) =>
+        (aircraft.Phases?.CurrentPhase is ApproachNavigationPhase nav)
+        && (nav.CurrentFixIndex < nav.Fixes.Count)
+        && (nav.Fixes[nav.CurrentFixIndex].Name == fixName);
+
+    internal static void AssertFlyingTo(AircraftState aircraft, string fixName)
+    {
+        ApproachNavigationPhase nav = Assert.IsType<ApproachNavigationPhase>(aircraft.Phases?.CurrentPhase);
+        Assert.Equal(fixName, nav.Fixes[nav.CurrentFixIndex].Name);
+        Assert.Equal(fixName, aircraft.Targets.NavigationRoute[0].Name);
+    }
+
+    internal static string HoldFix(CifpApproachProcedure procedure) => Assert.IsType<CifpLeg>(procedure.HoldInLieuLeg).FixIdentifier;
+
+    internal static string FirstFixPastHold(CifpApproachProcedure procedure)
+    {
+        string holdFix = HoldFix(procedure);
+        List<string> common = [.. procedure.CommonLegs.Select(l => l.FixIdentifier)];
+        int holdIndex = common.IndexOf(holdFix);
+        Assert.True(holdIndex >= 0, "fixture: the hold fix is not on the common legs");
+        return common[holdIndex + 1];
+    }
+
     internal static CifpApproachProcedure KmryI10r()
     {
         TestVnasData.EnsureInitialized();
@@ -243,6 +308,70 @@ internal static class DctKeepsApproachTestKit
         aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = "ZEBED", Position = zebed });
         aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = "MINCK", Position = FixPosition("MINCK") });
         aircraft.Approach.Expected = "I10R";
+        aircraft.HasMadeInitialContact = true;
+        aircraft.HasControllerAcknowledgedInitialContact = true;
+        return aircraft;
+    }
+
+    /// <summary>
+    /// A C172 five miles short of <paramref name="route"/>'s fix at <paramref name="toIndex"/> on the course into it, heading
+    /// for it with the fixes from it on as its route and <paramref name="approachId"/> expected at
+    /// <paramref name="airport"/>, cleared with <paramref name="clearance"/>.
+    /// </summary>
+    internal static (SimulationEngine Engine, AircraftState Aircraft) Inbound(
+        string airport,
+        string approachId,
+        List<string> route,
+        int toIndex,
+        string clearance,
+        double altitude = 5000
+    )
+    {
+        AircraftState aircraft = InboundAircraft(airport, approachId, route, toIndex, altitude);
+        SimulationEngine engine = NewEngine(airport[1..]);
+        engine.World.AddAircraft(aircraft);
+        Send(engine, aircraft, clearance);
+        Assert.NotNull(aircraft.Phases?.ActiveApproach);
+        return (engine, aircraft);
+    }
+
+    /// <summary>
+    /// The C172 of <see cref="Inbound"/>, before its clearance: five miles short of <paramref name="route"/>'s fix at
+    /// <paramref name="toIndex"/> on the course into it, heading for it with the fixes from it on as its route and
+    /// <paramref name="approachId"/> expected at <paramref name="airport"/>.
+    /// </summary>
+    internal static AircraftState InboundAircraft(string airport, string approachId, List<string> route, int toIndex, double altitude = 5000)
+    {
+        TestVnasData.EnsureInitialized();
+        LatLon to = FixPosition(route[toIndex]);
+        LatLon from =
+            (toIndex > 0)
+                ? FixPosition(route[toIndex - 1])
+                : GeoMath.ProjectPoint(to, new TrueHeading(GeoMath.BearingTo(FixPosition(route[1]), to)), 1.0);
+        LatLon position = GeoMath.ProjectPoint(to, new TrueHeading(GeoMath.BearingTo(to, from)), 5.0);
+        var aircraft = new AircraftState
+        {
+            Callsign = "N739TW",
+            AircraftType = "C172",
+            TrueHeading = new TrueHeading(GeoMath.BearingTo(position, to)),
+            Altitude = altitude,
+            IndicatedAirspeed = 100,
+            Position = position,
+            FlightPlan = new AircraftFlightPlan
+            {
+                Departure = "KPAO",
+                Destination = airport,
+                Route = string.Join(' ', route),
+            },
+        };
+        aircraft.Targets.AssignedAltitude = altitude;
+        aircraft.Targets.TargetAltitude = altitude;
+        foreach (string fix in route.Skip(toIndex))
+        {
+            aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix, Position = FixPosition(fix) });
+        }
+
+        aircraft.Approach.Expected = approachId;
         aircraft.HasMadeInitialContact = true;
         aircraft.HasControllerAcknowledgedInitialContact = true;
         return aircraft;

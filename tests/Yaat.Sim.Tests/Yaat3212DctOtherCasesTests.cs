@@ -680,13 +680,6 @@ public class Yaat3212DctOtherCasesTests
         return (engine, aircraft);
     }
 
-    private static void AssertFlyingTo(AircraftState aircraft, string fixName)
-    {
-        ApproachNavigationPhase nav = Assert.IsType<ApproachNavigationPhase>(aircraft.Phases?.CurrentPhase);
-        Assert.Equal(fixName, nav.Fixes[nav.CurrentFixIndex].Name);
-        Assert.Equal(fixName, aircraft.Targets.NavigationRoute[0].Name);
-    }
-
     private static void AssertNextFixes(AircraftState aircraft, params string[] fixNames)
     {
         ApproachNavigationPhase nav = Assert.IsType<ApproachNavigationPhase>(aircraft.Phases?.CurrentPhase);
@@ -705,68 +698,4 @@ public class Yaat3212DctOtherCasesTests
 
     private static void AssertNoTurnAhead(AircraftState aircraft) =>
         Assert.Empty(aircraft.Phases!.Phases.Skip(aircraft.Phases.CurrentIndex).OfType<ProcedureTurnPhase>());
-
-    /// <summary>
-    /// A C172 five miles short of <paramref name="route"/>'s fix at <paramref name="toIndex"/> on the course into it,
-    /// heading for it with the fixes from it on as its route and <paramref name="approachId"/> expected at
-    /// <paramref name="airport"/>, cleared with <paramref name="clearance"/>.
-    /// </summary>
-    private static (SimulationEngine Engine, AircraftState Aircraft) Inbound(
-        string airport,
-        string approachId,
-        List<string> route,
-        int toIndex,
-        string clearance,
-        double altitude = 5000
-    )
-    {
-        AircraftState aircraft = InboundAircraft(airport, approachId, route, toIndex, altitude);
-        SimulationEngine engine = NewEngine(airport[1..]);
-        engine.World.AddAircraft(aircraft);
-        Send(engine, aircraft, clearance);
-        Assert.NotNull(aircraft.Phases?.ActiveApproach);
-        return (engine, aircraft);
-    }
-
-    /// <summary>
-    /// The C172 of <see cref="Inbound"/>, before its clearance: five miles short of <paramref name="route"/>'s fix at
-    /// <paramref name="toIndex"/> on the course into it, heading for it with the fixes from it on as its route and
-    /// <paramref name="approachId"/> expected at <paramref name="airport"/>.
-    /// </summary>
-    private static AircraftState InboundAircraft(string airport, string approachId, List<string> route, int toIndex, double altitude = 5000)
-    {
-        TestVnasData.EnsureInitialized();
-        LatLon to = FixPosition(route[toIndex]);
-        LatLon from =
-            (toIndex > 0)
-                ? FixPosition(route[toIndex - 1])
-                : GeoMath.ProjectPoint(to, new TrueHeading(GeoMath.BearingTo(FixPosition(route[1]), to)), 1.0);
-        LatLon position = GeoMath.ProjectPoint(to, new TrueHeading(GeoMath.BearingTo(to, from)), 5.0);
-        var aircraft = new AircraftState
-        {
-            Callsign = "N739TW",
-            AircraftType = "C172",
-            TrueHeading = new TrueHeading(GeoMath.BearingTo(position, to)),
-            Altitude = altitude,
-            IndicatedAirspeed = 100,
-            Position = position,
-            FlightPlan = new AircraftFlightPlan
-            {
-                Departure = "KPAO",
-                Destination = airport,
-                Route = string.Join(' ', route),
-            },
-        };
-        aircraft.Targets.AssignedAltitude = altitude;
-        aircraft.Targets.TargetAltitude = altitude;
-        foreach (string fix in route.Skip(toIndex))
-        {
-            aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix, Position = FixPosition(fix) });
-        }
-
-        aircraft.Approach.Expected = approachId;
-        aircraft.HasMadeInitialContact = true;
-        aircraft.HasControllerAcknowledgedInitialContact = true;
-        return aircraft;
-    }
 }

@@ -97,11 +97,10 @@ internal static class ApproachAltitudeHold
     }
 
     /// <summary>
-    /// A leg with no published altitude into its fix holds the present altitude, rounded down to the hundred (AIM 5-4-7.f): a
-    /// direct past the approach's fixes, or a procedure turn whose phase comes first in its list. The hold runs through the
-    /// approach clearance, and the next fix sequenced or the turn's own fix releases it. Nothing is held when an altitude is
-    /// assigned: that one stands as it is. The held altitude is the target too, so no target left from before flies the
-    /// aircraft.
+    /// A leg with no published altitude into its fix and no altitude assigned holds the present altitude, rounded down to the
+    /// hundred (AIM 5-4-7.f): <see cref="HoldAssignedOrPresentAltitude"/>'s fallback. The hold runs through the approach
+    /// clearance, and the next fix sequenced or the turn's own fix releases it. The held altitude is the target too, so no
+    /// target left from before flies the aircraft.
     /// </summary>
     internal static void HoldPresentAltitude(AircraftState aircraft)
     {
@@ -142,15 +141,30 @@ internal static class ApproachAltitudeHold
     }
 
     /// <summary>
-    /// A procedure turn whose phase comes first has no published leg into its fix, so the altitude is held until the turn's
-    /// fix (AIM 5-4-7.f), which releases it: an altitude already assigned (a crossing altitude given with the clearance, or
-    /// the controller's earlier one) is kept and held, as the target; with none, the present altitude
-    /// (<see cref="HoldPresentAltitude"/>).
+    /// How far below the assigned altitude the aircraft may sit and that altitude still govern the leg: the hundred-foot
+    /// rounding of the altitude an aircraft flies, so a level-off at the assignment counts as being at it.
     /// </summary>
-    internal static void HoldUntilTurnFix(AircraftState aircraft)
+    private const double AssignedGovernsFt = 100.0;
+
+    /// <summary>
+    /// A leg that leaves the published path holds the altitude to its fix (AIM 5-4-7.f): a direct past the approach's fixes, a
+    /// rebuilt chain, the start of a lead-in that flies no published segment, and a procedure turn whose phase comes first. An
+    /// assigned altitude still governing the leg (<see cref="AssignedStillGoverns"/>) is held as the target, so the aircraft
+    /// climbs to it or descends to it and levels there, as a held maintain does; with none, or with one the aircraft has
+    /// already descended past by the published altitudes, the present altitude (<see cref="HoldPresentAltitude"/>). The next
+    /// fix sequenced, or the turn's own fix, releases it.
+    /// </summary>
+    internal static void HoldAssignedOrPresentAltitude(AircraftState aircraft)
     {
         if (aircraft.Targets.AssignedAltitude is not { } assigned)
         {
+            HoldPresentAltitude(aircraft);
+            return;
+        }
+
+        if (!AssignedStillGoverns(aircraft, assigned))
+        {
+            aircraft.Targets.AssignedAltitude = null;
             HoldPresentAltitude(aircraft);
             return;
         }
@@ -164,7 +178,16 @@ internal static class ApproachAltitudeHold
         clearance.AltitudeHeldUntilEstablished = true;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[ApproachAltitudeHold] {Callsign}: {Altitude} held until the turn fix", aircraft.Callsign, assigned);
+            Log.LogDebug("[ApproachAltitudeHold] {Callsign}: {Altitude} held until the fix", aircraft.Callsign, assigned);
         }
     }
+
+    /// <summary>
+    /// True while the assigned altitude still governs the leg: the target set before the direct is that altitude, a climb or a
+    /// descent under way to it, or the aircraft is at it within the hundred-foot rounding. An aircraft established and
+    /// descended by the published altitudes below an altitude it has left behind is flown by the published altitudes
+    /// (AIM 5-4-7.f), and holds its present altitude instead.
+    /// </summary>
+    private static bool AssignedStillGoverns(AircraftState aircraft, double assigned) =>
+        (aircraft.Targets.TargetAltitude == assigned) || (aircraft.Altitude >= assigned - AssignedGovernsFt);
 }
