@@ -2,13 +2,15 @@
 SWA108 · B738 [disabled]
 Taxiing [disabled]
 ---
-Taxi [disabled]
+QUICK COMMANDS [disabled]
+TAXI [disabled]
 Hold position alias:HOLD
 Follow… · no other aircraft on the ground [disabled]
 Ignore ground conflicts (15 s) alias:BREAK
-Track and coordination [disabled]
+TRACK AND COORDINATION [disabled]
 Release (HFR) alias:REL
 ---
+COMMANDS [disabled]
 Command…
 Note…
 All Commands
@@ -41,9 +43,9 @@ All Commands
       ---
       Custom — SAY ···
   Track and coordination
-    Track [disabled]
+    TRACK [disabled]
     Initiate Track alias:TRACK
-    Data block [disabled]
+    DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
     Temporary altitude… alias:TEMPALT
@@ -51,7 +53,7 @@ All Commands
     Cruise… alias:CRUISE
       cruise flyout
     Annotate alias:ANNOTATE
-    Squawk [disabled]
+    SQUAWK [disabled]
     Squawk
       Code — SQ ···
       ---
@@ -61,7 +63,7 @@ All Commands
       Squawk standby
       ---
       Ident
-    Coordination [disabled]
+    COORDINATION [disabled]
     Release alias:RD
     Hold alias:RDH
     Recall alias:RDR

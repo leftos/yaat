@@ -140,7 +140,7 @@ public class GroundSubmenuCharacterizationTests
         Built built = BuildMenu(clicked, prevSelected: selected, selected);
 
         List<string> top = Headers(built.Menu.Items);
-        int label = top.IndexOf("For SWA104 (selected)");
+        int label = top.IndexOf("FOR SWA104 (SELECTED)");
         Assert.True(label >= 0);
         Assert.Matches(@"^SWA601 is holding short of 30 at W3, [\d,]+ ft (ahead|behind) on SWA104's route$", top[label + 1]);
     }
@@ -243,7 +243,7 @@ public class GroundSubmenuCharacterizationTests
         Assert.DoesNotContain("Follow…", headers);
         Assert.DoesNotContain("Give way to…", headers);
         List<string> top = Headers(built.Menu.Items);
-        Assert.Contains("For SWA602 (selected)", top);
+        Assert.Contains("FOR SWA602 (SELECTED)", top);
         Assert.Contains("Follow SWA104", top);
         Assert.Contains("Give way to SWA104", top);
     }
@@ -528,7 +528,7 @@ public class GroundSubmenuCharacterizationTests
     }
 
     private static List<string> Headers(ItemCollection items) =>
-        [.. items.OfType<MenuItem>().Where(m => m.Header is string).Select(m => (string)m.Header!)];
+        [.. items.OfType<MenuItem>().Where(m => MenuItemText.Of(m) is not null).Select(m => MenuItemText.Of(m)!)];
 
     /// <summary>The items of the menu's All Commands submenu, where the ground block lives.</summary>
     private static ItemCollection CommandTree(ContextMenu menu) => AllCommandsPath.Group(menu, MenuCategory.Taxi).Items;
@@ -565,7 +565,7 @@ public class GroundSubmenuCharacterizationTests
 
     private static MenuItem Item(ItemCollection items, string header)
     {
-        MenuItem? item = items.OfType<MenuItem>().FirstOrDefault(m => m.Header is string s && s == header);
+        MenuItem? item = items.OfType<MenuItem>().FirstOrDefault(m => MenuItemText.Of(m) == header);
         Assert.NotNull(item);
         return item;
     }

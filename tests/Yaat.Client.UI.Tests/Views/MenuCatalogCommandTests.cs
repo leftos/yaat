@@ -3426,12 +3426,12 @@ public class MenuCatalogCommandTests
 
         Assert.Equal(
             [
-                $"For {Selected} (selected)",
+                $"FOR {Selected} (SELECTED)",
                 $"{Callsign} is taxiing, 0 ft ahead",
                 $"Follow {Callsign}",
                 $"Give way to {Callsign}",
                 "---",
-                $"For {Callsign}",
+                $"FOR {Callsign}",
             ],
             menu.Items.Select(Describe)
         );
@@ -3472,12 +3472,12 @@ public class MenuCatalogCommandTests
 
         Assert.Equal(
             [
-                $"For {Selected} (selected)",
+                $"FOR {Selected} (SELECTED)",
                 $"{Callsign} is at its 2 o'clock, 4 nm, 1,500 ft below",
                 "Report in sight",
                 "Follow",
                 "---",
-                $"For {Callsign}",
+                $"FOR {Callsign}",
             ],
             menu.Items.Select(Describe)
         );
@@ -3498,7 +3498,7 @@ public class MenuCatalogCommandTests
         SharedMenuGroups.AddForSection(menu.Items, AirborneClicked(), context, new RecordingMenuHost(""));
 
         Assert.Equal(
-            [$"For {Selected} (selected)", $"{Callsign} is at its 2 o'clock, 4 nm, 1,500 ft below", "Report in sight", "---", $"For {Callsign}"],
+            [$"FOR {Selected} (SELECTED)", $"{Callsign} is at its 2 o'clock, 4 nm, 1,500 ft below", "Report in sight", "---", $"FOR {Callsign}"],
             menu.Items.Select(Describe)
         );
     }
@@ -4210,7 +4210,7 @@ public class MenuCatalogCommandTests
         {
             Separator => "---",
             MenuItem { Header: MenuDisabledReasonRow reason } => reason.ToString(),
-            MenuItem menuItem => menuItem.Header as string ?? "",
+            MenuItem menuItem => MenuItemText.Of(menuItem) ?? "",
             _ => item?.GetType().Name ?? "null",
         };
 

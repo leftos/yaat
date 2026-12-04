@@ -29,7 +29,7 @@ public class ContextMenuBuilderSeamTests
     private static List<string> AllCommandsSequence(ContextMenu menu) => Sequence(AllCommands(menu).Items);
 
     private static MenuItem AllCommands(ContextMenu menu) =>
-        menu.Items.OfType<MenuItem>().Single(m => (m.Header as string) == AircraftMenuBuilder.AllCommandsHeader);
+        menu.Items.OfType<MenuItem>().Single(m => MenuItemText.Of(m) == AircraftMenuBuilder.AllCommandsHeader);
 
     private static List<string> Sequence(ItemCollection menuItems)
     {
@@ -41,7 +41,7 @@ public class ContextMenuBuilderSeamTests
                 {
                     Separator => "---",
                     MenuItem { Header: MenuDisabledReasonRow disabled } => disabled.ToString(),
-                    MenuItem menuItem => menuItem.Header as string ?? "(unnamed)",
+                    MenuItem menuItem => MenuItemText.Of(menuItem) ?? "(unnamed)",
                     _ => "(unnamed)",
                 }
             );
@@ -105,6 +105,7 @@ public class ContextMenuBuilderSeamTests
             "AAL123 · B738",
             "Departure",
             "---",
+            "COMMANDS",
             "Command…",
             "Note…",
             "All Commands",
@@ -192,14 +193,14 @@ public class ContextMenuBuilderSeamTests
     }
 
     /// <summary>The Display submenu, last in All Commands, of a menu that offers one.</summary>
-    private static MenuItem DisplayOf(ContextMenu menu) => AllCommands(menu).Items.OfType<MenuItem>().Single(i => (i.Header as string) == "Display");
+    private static MenuItem DisplayOf(ContextMenu menu) => AllCommands(menu).Items.OfType<MenuItem>().Single(i => MenuItemText.Of(i) == "Display");
 
     /// <summary>A canvas click on the shadow <c>SWA9</c>, the way a view builds it.</summary>
     private static MenuContext Context() => TestMenuContext.Create("SWA9", "AB", null, false, VfrCommandsForIfr.None);
 
     /// <summary>The Display submenu's item headers, in order.</summary>
     private static List<string> DisplayHeaders(ContextMenu menu) =>
-        [.. DisplayOf(menu).Items.OfType<MenuItem>().Select(i => i.Header as string ?? "")];
+        [.. DisplayOf(menu).Items.OfType<MenuItem>().Select(i => MenuItemText.Of(i) ?? "")];
 
     // The ground canvas's Display is the view's own: it builds from its own canvas state, with no menu host at all.
     [AvaloniaFact]
@@ -259,7 +260,19 @@ public class ContextMenuBuilderSeamTests
 
         ContextMenu menu = view.BuildAircraftContextMenu(ground, ac, prevSelected: null, ac.Callsign);
 
-        AssertSequence(menu, "UAL100 · B738", "At parking", "---", "Command…", "Note…", "All Commands", "Favorite Commands", "---", "Delete");
+        AssertSequence(
+            menu,
+            "UAL100 · B738",
+            "At parking",
+            "---",
+            "COMMANDS",
+            "Command…",
+            "Note…",
+            "All Commands",
+            "Favorite Commands",
+            "---",
+            "Delete"
+        );
         Assert.Equal(["Taxi", "Pilot reports", "Track and coordination", "---", "Display"], AllCommandsSequence(menu));
         Assert.Equal(
             [
@@ -290,7 +303,19 @@ public class ContextMenuBuilderSeamTests
 
         ContextMenu menu = DataGridView.BuildAircraftMenu(main, new DataGrid(), ac, null, [ac]);
 
-        AssertSequence(menu, "UAL100 · B738", "Line up and wait", "---", "Command…", "Note…", "All Commands", "Favorite Commands", "---", "Delete");
+        AssertSequence(
+            menu,
+            "UAL100 · B738",
+            "Line up and wait",
+            "---",
+            "COMMANDS",
+            "Command…",
+            "Note…",
+            "All Commands",
+            "Favorite Commands",
+            "---",
+            "Delete"
+        );
         Assert.Equal(["Runway", "Pilot reports", "Track and coordination"], AllCommandsSequence(menu));
     }
 
@@ -351,12 +376,12 @@ public class ContextMenuBuilderSeamTests
 
         // "Fly heading" opens the heading flyout, a submenu holding its panel, and carries no popup descriptor.
         MenuItem vectors = AllCommandsPath.Group(menu, MenuCategory.Vectors);
-        MenuItem flyHeading = vectors.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "Fly heading");
+        MenuItem flyHeading = vectors.Items.OfType<MenuItem>().Single(m => MenuItemText.Of(m) == "Fly heading");
         Assert.Null(flyHeading.Tag);
         Assert.IsType<HeadingFlyoutHost>(Assert.Single(flyHeading.Items.OfType<MenuItem>()).Header);
 
         // "Speed…" opens the speed flyout, a submenu holding its panel, and carries no popup descriptor.
-        MenuItem speedInput = vectors.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "Speed…");
+        MenuItem speedInput = vectors.Items.OfType<MenuItem>().Single(m => MenuItemText.Of(m) == "Speed…");
         Assert.Null(speedInput.Tag);
         Assert.IsType<SpeedFlyoutHost>(Assert.Single(speedInput.Items.OfType<MenuItem>()).Header);
     }
@@ -375,7 +400,7 @@ public class ContextMenuBuilderSeamTests
         ContextMenu menu = view.BuildAircraftMenu(main.PrimaryScope, clicked, selected, clicked.Callsign);
 
         List<string> sequence = Sequence(menu);
-        Assert.Contains("For SWA602 (selected)", sequence);
+        Assert.Contains("FOR SWA602 (SELECTED)", sequence);
         Assert.Contains("Give way to SWA104", sequence);
         Assert.Contains("Follow SWA104", sequence);
         Assert.DoesNotContain("Report in sight", sequence);
@@ -395,7 +420,7 @@ public class ContextMenuBuilderSeamTests
         ContextMenu menu = view.BuildAircraftContextMenu(ground, clicked, selected, clicked.Callsign);
 
         List<string> sequence = Sequence(menu);
-        Assert.Contains("For AAL602 (selected)", sequence);
+        Assert.Contains("FOR AAL602 (SELECTED)", sequence);
         Assert.Contains("Report in sight", sequence);
         Assert.Contains("Follow", sequence);
         Assert.DoesNotContain(sequence, item => item.Contains("Give way to", StringComparison.Ordinal));
@@ -407,7 +432,7 @@ public class ContextMenuBuilderSeamTests
     {
         foreach (string header in headers)
         {
-            MenuItem item = menu.Items.OfType<MenuItem>().Single(m => (m.Header as string) == header);
+            MenuItem item = menu.Items.OfType<MenuItem>().Single(m => MenuItemText.Of(m) == header);
             Assert.NotNull(item.Icon);
         }
     }

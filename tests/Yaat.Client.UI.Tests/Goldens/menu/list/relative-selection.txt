@@ -2,14 +2,16 @@
 SWA601 · B738 [disabled]
 Holding short 30/12 [disabled]
 ---
-For SWA602 (selected) [disabled]
+FOR SWA602 (SELECTED) [disabled]
 SWA601 is holding short of 30, 50 ft ahead [disabled]
 Follow SWA601 alias:FOLLOWG
 Give way to SWA601 alias:GIVEWAY
 ---
-For SWA601 [disabled]
+FOR SWA601 [disabled]
+QUICK COMMANDS [disabled]
 strip row 1: Taxi: ground.cross-runway
 ---
+COMMANDS [disabled]
 Command…
 Note…
 All Commands
@@ -39,9 +41,9 @@ All Commands
       ---
       Custom — SAY ···
   Track and coordination
-    Track [disabled]
+    TRACK [disabled]
     Initiate Track alias:TRACK
-    Data block [disabled]
+    DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
     Temporary altitude… alias:TEMPALT
@@ -49,7 +51,7 @@ All Commands
     Cruise… alias:CRUISE
       cruise flyout
     Annotate alias:ANNOTATE
-    Squawk [disabled]
+    SQUAWK [disabled]
     Squawk
       Code — SQ ···
       ---
@@ -59,7 +61,7 @@ All Commands
       Squawk standby
       ---
       Ident
-    Coordination [disabled]
+    COORDINATION [disabled]
     Release alias:RD
     Hold alias:RDH
     Recall alias:RDR

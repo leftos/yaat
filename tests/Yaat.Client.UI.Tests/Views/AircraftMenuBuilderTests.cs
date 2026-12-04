@@ -18,6 +18,8 @@ public class AircraftMenuBuilderTests
     private const string ViewItem = "View item";
     private const string AllCommands = "All Commands";
     private const string StripRow = "[strip]";
+    private const string QuickCommands = "QUICK COMMANDS";
+    private const string Commands = "COMMANDS";
 
     /// <summary>
     /// The main menu runs: the header, the strip, Command… and Note…, All Commands (ending with the view section),
@@ -36,9 +38,11 @@ public class AircraftMenuBuilderTests
                 "AAL207 · B738",
                 "Final · 1,500 ft · 180 kt · KOAK rwy 30",
                 "---",
+                QuickCommands,
                 StripRow,
                 "Ident",
                 "---",
+                Commands,
                 Label(MenuIds.AircraftCommand),
                 Label(MenuIds.AircraftNote),
                 AllCommands,
@@ -74,7 +78,7 @@ public class AircraftMenuBuilderTests
 
         // With no other ground traffic, Follow stays in the strip, faded.
         Assert.Equal([MenuIds.GroundHoldPosition, MenuIds.GroundFollow, MenuIds.GroundBreakConflict, .. release], StripTags(menu));
-        Assert.Equal(["SWA104 · B738", "Taxiing", "---", StripRow], Sequence(menu)[..4]);
+        Assert.Equal(["SWA104 · B738", "Taxiing", "---", QuickCommands, StripRow], Sequence(menu)[..5]);
         Assert.DoesNotContain(Label(MenuIds.CoordinationReleaseHeld), Sequence(menu));
         Assert.DoesNotContain(Label(MenuIds.CoordinationCheckReleaseWindow), Sequence(menu));
     }
@@ -177,18 +181,20 @@ public class AircraftMenuBuilderTests
         Assert.Equal(
             [
                 "---",
-                MenuCategories.Label(MenuCategory.Taxi),
+                QuickCommands,
+                MenuCategories.Label(MenuCategory.Taxi).ToUpperInvariant(),
                 Label(MenuIds.GroundPushback),
-                MenuCategories.Label(MenuCategory.TrackAndCoordination),
+                MenuCategories.Label(MenuCategory.TrackAndCoordination).ToUpperInvariant(),
                 Label(MenuIds.CoordinationCheckReleaseWindow),
                 "---",
                 "Say altitude",
                 "---",
+                Commands,
             ],
-            items[(command - 8)..command]
+            items[(command - 10)..command]
         );
         Assert.DoesNotContain(menu.Items.OfType<MenuItem>(), QuickCommandStrip.IsStrip);
-        MenuItem custom = menu.Items.OfType<MenuItem>().Single(item => (item.Header as string) == "Say altitude");
+        MenuItem custom = menu.Items.OfType<MenuItem>().Single(item => MenuItemText.Of(item) == "Say altitude");
         Assert.True(custom.IsEnabled);
     }
 
@@ -223,7 +229,7 @@ public class AircraftMenuBuilderTests
 
         ContextMenu menu = Build(Fixture(fixture), host, _ => []);
 
-        MenuItem custom = menu.Items.OfType<MenuItem>().Single(item => (item.Header as string) == "Mine");
+        MenuItem custom = menu.Items.OfType<MenuItem>().Single(item => MenuItemText.Of(item) == "Mine");
         Assert.Equal(MenuAliases.Display([verb], CommandScheme.Default()), MenuAlias.GetText(custom));
     }
 
@@ -322,7 +328,7 @@ public class AircraftMenuBuilderTests
         List<string> all = Sequence(AllCommandsItem(menu));
         List<string> grouped = Grouped(AllCommandsItem(menu));
 
-        string[] moved = ["Ask pilot to say…", "Coordination", Label(MenuIds.SimControlWarp), Label(MenuIds.LiveTrafficUnassume)];
+        string[] moved = ["Ask pilot to say…", "COORDINATION", Label(MenuIds.SimControlWarp), Label(MenuIds.LiveTrafficUnassume)];
         foreach (string label in moved)
         {
             Assert.DoesNotContain(label, top);
@@ -348,6 +354,7 @@ public class AircraftMenuBuilderTests
                 "AAL202 · B738",
                 "33,000 ft · 280 kt",
                 "---",
+                Commands,
                 Label(MenuIds.AircraftCommand),
                 Label(MenuIds.AircraftNote),
                 AllCommands,
@@ -357,7 +364,7 @@ public class AircraftMenuBuilderTests
             ],
             items
         );
-        Assert.DoesNotContain(menu.Items.OfType<MenuItem>(), item => item.Header is not string);
+        Assert.DoesNotContain(menu.Items.OfType<MenuItem>(), item => MenuItemText.Of(item) is null);
         Assert.Contains(AllCommands, items);
     }
 
@@ -413,8 +420,8 @@ public class AircraftMenuBuilderTests
 
         List<string> taxiing = Sequence(AllCommandsItem(Build(Fixture("taxiing"), host, _ => [])));
 
-        Assert.DoesNotContain(taxiing, item => item.StartsWith("Heading", StringComparison.Ordinal));
-        Assert.DoesNotContain(taxiing, item => item.StartsWith("Altitude", StringComparison.Ordinal));
+        Assert.DoesNotContain(taxiing, item => item.StartsWith("Heading", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(taxiing, item => item.StartsWith("Altitude", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain("Pattern", taxiing);
     }
 
@@ -429,8 +436,8 @@ public class AircraftMenuBuilderTests
 
         List<string> all = Sequence(AllCommandsItem(Build(ac, host, _ => [])));
 
-        Assert.DoesNotContain(all, item => item.StartsWith("Heading", StringComparison.Ordinal));
-        Assert.DoesNotContain(all, item => item.StartsWith("Altitude", StringComparison.Ordinal));
+        Assert.DoesNotContain(all, item => item.StartsWith("Heading", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(all, item => item.StartsWith("Altitude", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain("Pattern", all);
     }
 
@@ -531,18 +538,20 @@ public class AircraftMenuBuilderTests
         Assert.Equal(
             [
                 "---",
-                "For AAL602 (selected)",
+                "FOR AAL602 (SELECTED)",
                 "AAL601 is at its 12 o'clock, 6 nm, 1,500 ft below",
                 "Report in sight",
                 "Follow",
                 "---",
-                "For AAL601",
+                "FOR AAL601",
+                QuickCommands,
                 StripRow,
                 "Ident",
                 "---",
+                Commands,
                 Label(MenuIds.AircraftCommand),
             ],
-            items[2..13]
+            items[2..15]
         );
     }
 
@@ -556,7 +565,7 @@ public class AircraftMenuBuilderTests
         ContextMenu menu = BuildWithSelection(fixture, host);
         foreach (string header in (string[])["Report in sight", "Follow"])
         {
-            menu.Items.OfType<MenuItem>().Single(item => (item.Header as string) == header).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Items.OfType<MenuItem>().Single(item => MenuItemText.Of(item) == header).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         }
 
         Assert.Equal([("AAL602", "RTIS AAL601", "AB"), ("AAL602", "FOLLOW AAL601", "AB")], host.Sent);
@@ -597,7 +606,7 @@ public class AircraftMenuBuilderTests
 
         List<string> items = Sequence(BuildWithSelection(fixture, new RecordingMenuHost("")));
 
-        Assert.DoesNotContain(items, item => item.StartsWith("For ", StringComparison.Ordinal));
+        Assert.DoesNotContain(items, item => item.StartsWith("For ", StringComparison.OrdinalIgnoreCase));
     }
 
     [AvaloniaFact]
@@ -608,7 +617,7 @@ public class AircraftMenuBuilderTests
 
         List<string> items = Sequence(Build(fixture.Aircraft, new RecordingMenuHost(""), _ => []));
 
-        Assert.DoesNotContain(items, item => item.StartsWith("For ", StringComparison.Ordinal));
+        Assert.DoesNotContain(items, item => item.StartsWith("For ", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>An airborne IFR aircraft's All Commands lists its task groups in category order, then the sim control.</summary>
@@ -662,7 +671,7 @@ public class AircraftMenuBuilderTests
         List<string> route =
         [
             .. Sequence(vectors)
-                .SkipWhile(label => !label.StartsWith("Route", StringComparison.Ordinal))
+                .SkipWhile(label => !label.StartsWith("ROUTE", StringComparison.Ordinal))
                 .Skip(1)
                 .Where(label => label is not ("" or "---")),
         ];
@@ -679,7 +688,7 @@ public class AircraftMenuBuilderTests
 
     /// <summary>The submenu of <paramref name="parent"/> headed <paramref name="header"/>.</summary>
     private static MenuItem Child(MenuItem parent, string header) =>
-        parent.Items.OfType<MenuItem>().Single(item => (item.Header as string) == header);
+        parent.Items.OfType<MenuItem>().Single(item => MenuItemText.Of(item) == header);
 
     /// <summary>The category of the one catalog entry, point items aside, labelled <paramref name="label"/>.</summary>
     private static MenuCategory? CategoryOfLabel(string label) =>
@@ -705,7 +714,7 @@ public class AircraftMenuBuilderTests
     private static string Label(string id) => MenuCatalog.Get(id).Label;
 
     /// <summary>The top-level All Commands submenu.</summary>
-    private static MenuItem AllCommandsItem(ContextMenu menu) => menu.Items.OfType<MenuItem>().Single(item => (item.Header as string) == AllCommands);
+    private static MenuItem AllCommandsItem(ContextMenu menu) => menu.Items.OfType<MenuItem>().Single(item => MenuItemText.Of(item) == AllCommands);
 
     /// <summary>Each top-level item as its header text, with a separator written as <c>---</c>.</summary>
     private static List<string> Sequence(ContextMenu menu) => Sequence(menu.Items);
@@ -725,7 +734,7 @@ public class AircraftMenuBuilderTests
                 {
                     Separator => "---",
                     MenuItem strip when QuickCommandStrip.IsStrip(strip) => StripRow,
-                    MenuItem menuItem => menuItem.Header as string ?? "",
+                    MenuItem menuItem => MenuItemText.Of(menuItem) ?? "",
                     _ => "",
                 }
             ),
@@ -738,7 +747,7 @@ public class AircraftMenuBuilderTests
     /// <summary>Every one of <paramref name="labels"/> is an item listed before the Ask pilot and Coordination block.</summary>
     private static void AssertBeforeCoordination(List<string> items, params string[] labels)
     {
-        int coordination = items.IndexOf("Coordination");
+        int coordination = items.IndexOf("COORDINATION");
         Assert.True(coordination >= 0, string.Join(" | ", items));
         foreach (string label in labels)
         {

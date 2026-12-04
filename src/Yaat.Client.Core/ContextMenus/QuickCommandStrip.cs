@@ -971,8 +971,8 @@ public static class QuickCommandStrip
 }
 
 /// <summary>
-/// The header line under a menu's title that the quick-command strip writes its label into: a disabled, dimmed row
-/// whose header is its rest text (the aircraft's state line, or empty for the blank line a menu without one keeps) while
+/// The header line under a menu's title that the quick-command strip writes its label into: a disabled detail row of the
+/// header block whose header is its rest text (the aircraft's state line, or empty for the blank line a menu without one keeps) while
 /// no strip button is pointed at or focused, and the button's label while one is. The label is the entry's name, then
 /// <c> — </c> and the command in the monospace font when it sends one fixed command. It takes the rest text's place in
 /// the same row and is sized by the rest text, so the menu keeps its width and height as the label comes and goes; a
@@ -981,9 +981,6 @@ public static class QuickCommandStrip
 /// </summary>
 public sealed class QuickCommandLabelLine : MenuItem
 {
-    private const double RestOpacity = 0.8;
-    private const double StateLineFontSize = 11;
-
     private readonly string _rest;
     private readonly Marquee _marquee;
 
@@ -995,8 +992,9 @@ public sealed class QuickCommandLabelLine : MenuItem
         _marquee = new Marquee(rest, this);
         Header = rest;
         IsEnabled = false;
-        FontSize = StateLineFontSize;
-        Opacity = RestOpacity;
+        // A row of the menu's header block, drawn in the subtle detail style (Theming/Menus.axaml).
+        Classes.Add(SharedMenuGroups.HeaderClass);
+        Classes.Add(SharedMenuGroups.HeaderDetailClass);
     }
 
     protected override Type StyleKeyOverride => typeof(MenuItem);
@@ -1056,7 +1054,6 @@ public sealed class QuickCommandLabelLine : MenuItem
         Label = label;
         _marquee.Start(name, command);
         Header = _marquee;
-        Opacity = 1;
     }
 
     /// <summary>Puts the rest text back.</summary>
@@ -1070,7 +1067,6 @@ public sealed class QuickCommandLabelLine : MenuItem
         Label = null;
         _marquee.Stop();
         Header = _rest;
-        Opacity = RestOpacity;
     }
 
     /// <summary>

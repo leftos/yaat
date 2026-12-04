@@ -63,4 +63,47 @@
     <Setter Property="HorizontalAlignment" Value="Right" />
     <Setter Property="TextAlignment" Value="Right" />
   </Style>
+
+  <!-- The aircraft menu's header block (SharedMenuGroups.MarkHeaderBlock): its rows run flush to the menu's edges on one
+         shaded panel, the first rounded into the menu's top corners and the last drawing the divider rule under the block,
+         which replaces the separator below it. The rows are disabled, so they take no hover or focus; their text sets its
+         own color, so they do not dim. -->
+  <Style Selector="ContextMenu.aircraft-menu">
+    <Setter Property="Padding" Value="0,0,0,4" />
+  </Style>
+  <Style Selector="ContextMenu MenuItem.menu-header">
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="12,1" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="ContextMenu MenuItem.menu-header /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource YaatSurfaceRaisedBrush}" />
+  </Style>
+  <Style Selector="ContextMenu MenuItem.menu-header-top">
+    <Setter Property="Padding" Value="12,8,12,2" />
+    <Setter Property="CornerRadius" Value="7,7,0,0" />
+  </Style>
+  <Style Selector="ContextMenu MenuItem.menu-header-end">
+    <Setter Property="Padding" Value="12,1,12,6" />
+    <Setter Property="Margin" Value="0,0,0,4" />
+    <Setter Property="BorderBrush" Value="{DynamicResource YaatDividerBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="ContextMenu MenuItem.menu-header-top.menu-header-end">
+    <Setter Property="Padding" Value="12,8,12,6" />
+  </Style>
+  <Style Selector="ContextMenu MenuItem.menu-header-end /template/ Border#PART_LayoutRoot">
+    <Setter Property="BorderBrush" Value="{DynamicResource YaatDividerBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="ContextMenu MenuItem.menu-header-detail">
+    <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+  </Style>
+  <Style Selector="ContextMenu MenuItem.menu-header-detail /template/ ContentPresenter#PART_HeaderPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+  </Style>
+  <Style Selector="ContextMenu Separator.menu-header-rule">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
 </Styles>

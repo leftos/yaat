@@ -238,7 +238,7 @@ public class PointMenuViewTests
         ContextMenu? menu = view.BuildNodePointMenu(main.Ground, OakNode("Spot", "1").Id, default);
 
         Assert.NotNull(menu);
-        Assert.Equal($"{Callsign} · B738 → spot 1", Assert.IsType<MenuItem>(menu.Items[0]).Header);
+        Assert.Equal($"{Callsign} · B738 → spot 1", MenuItemText.Of(Assert.IsType<MenuItem>(menu.Items[0])));
         Assert.Equal("", Assert.IsType<QuickCommandLabelLine>(menu.Items[1]).Header);
         Assert.IsType<Avalonia.Controls.Separator>(menu.Items[2]);
         MenuItem strip = Assert.IsType<MenuItem>(menu.Items[3]);
@@ -377,7 +377,7 @@ public class PointMenuViewTests
         Assert.NotNull(menu);
         List<string> labels = Labels(menu.Items);
         // One Taxi to runway item, a tab per end of the clicked runway.
-        MenuItem taxiToRunway = Assert.Single(menu.Items.OfType<MenuItem>(), m => (m.Header as string) == "Taxi to runway");
+        MenuItem taxiToRunway = Assert.Single(menu.Items.OfType<MenuItem>(), m => MenuItemText.Of(m) == "Taxi to runway");
         taxiToRunway.IsSubMenuOpen = true;
         TaxiToRunwayPanel panel = Assert.IsType<TaxiToRunwayPanel>(Assert.Single(taxiToRunway.Items.OfType<MenuItem>()).Header);
         Assert.True(panel.Strip.Tabs.Select(tab => tab.Label).ToHashSet().SetEquals(["28R", "10L"]));
@@ -481,7 +481,7 @@ public class PointMenuViewTests
                 i switch
                 {
                     Avalonia.Controls.Separator => Separator,
-                    MenuItem m => m.Header as string ?? "",
+                    MenuItem m => MenuItemText.Of(m) ?? "",
                     _ => i?.GetType().Name ?? "null",
                 }
             ),
@@ -489,7 +489,7 @@ public class PointMenuViewTests
 
     private static MenuItem Item(ItemCollection items, string header)
     {
-        MenuItem? item = items.OfType<MenuItem>().FirstOrDefault(m => m.Header is string s && s == header);
+        MenuItem? item = items.OfType<MenuItem>().FirstOrDefault(m => MenuItemText.Of(m) == header);
         Assert.NotNull(item);
         return item;
     }

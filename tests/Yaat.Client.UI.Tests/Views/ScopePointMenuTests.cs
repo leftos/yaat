@@ -113,7 +113,7 @@ public class ScopePointMenuTests
         {
             main.ScopeMaps.SetFixesForTesting([("OAK", 37.7213, -122.2208)]);
             ContextMenu menu = view.BuildMapPointMenu(scope, new LatLon(37.80, -122.20), default);
-            MenuItem copy = Assert.IsType<MenuItem>(menu.Items.OfType<MenuItem>().Single(item => (item.Header as string) == "Copy FRD"));
+            MenuItem copy = Assert.IsType<MenuItem>(menu.Items.OfType<MenuItem>().Single(item => MenuItemText.Of(item) == "Copy FRD"));
             string? written = null;
             view.ClipboardWriter = frd =>
             {
@@ -456,7 +456,7 @@ public class ScopePointMenuTests
     }
 
     private static MenuItem ShowAllItem(ContextMenu menu) =>
-        Assert.IsType<MenuItem>(menu.Items.OfType<MenuItem>().Single(item => (item.Header as string) == "Show all datablocks"));
+        Assert.IsType<MenuItem>(menu.Items.OfType<MenuItem>().Single(item => MenuItemText.Of(item) == "Show all datablocks"));
 
     private static List<string> Labels(IEnumerable<object?> items) =>
         [
@@ -464,7 +464,7 @@ public class ScopePointMenuTests
                 i switch
                 {
                     Avalonia.Controls.Separator => Separator,
-                    MenuItem m => m.Header as string ?? "",
+                    MenuItem m => MenuItemText.Of(m) ?? "",
                     _ => i?.GetType().Name ?? "null",
                 }
             ),

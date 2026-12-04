@@ -242,22 +242,16 @@ public static class SharedMenuGroups
     }
 
     /// <summary>
-    /// The header every aircraft menu opens with, information rows only: the bold, disabled title — the callsign and the
-    /// type the aircraft filed (<see cref="IMenuAircraft.DisplayAircraftType"/>), or the bare callsign with no aircraft
-    /// model or no type — then the state line (<see cref="StateLineItem"/>) and the rows under it, the route summary
-    /// (<see cref="RouteSummaryItem"/>) and the hold status (<see cref="HoldStatusItem"/>) the aircraft's own state raises.
-    /// The caller adds the separator under it.
+    /// The header every aircraft menu opens with, information rows only: the title row (<see cref="HeaderTitleRow"/>) —
+    /// the callsign and the type the aircraft filed (<see cref="IMenuAircraft.DisplayAircraftType"/>), or the bare
+    /// callsign with no aircraft model or no type — then the state line (<see cref="StateLineItem"/>) and the rows under
+    /// it, the route summary (<see cref="RouteSummaryItem"/>) and the hold status (<see cref="HoldStatusItem"/>) the
+    /// aircraft's own state raises. Every row carries <see cref="HeaderClass"/>, so together they draw as one shaded block
+    /// (<see cref="MarkHeaderBlock"/>). The caller adds the separator under it.
     /// </summary>
     public static void AddHeader(ItemCollection items, IMenuAircraft? aircraft, MenuContext context)
     {
-        items.Add(
-            new MenuItem
-            {
-                Header = HeaderTitle(aircraft, context.Callsign),
-                IsEnabled = false,
-                FontWeight = FontWeight.Bold,
-            }
-        );
+        items.Add(HeaderTitleRow(HeaderTitle(aircraft, context.Callsign)));
         TryAdd(items, StateLineItem(aircraft));
         TryAdd(items, RouteSummaryItem(aircraft));
         TryAdd(items, HoldStatusItem(aircraft));
@@ -275,24 +269,17 @@ public static class SharedMenuGroups
         ((aircraft is null) || string.IsNullOrWhiteSpace(aircraft.DisplayAircraftType)) ? callsign : $"{callsign} · {aircraft.DisplayAircraftType}";
 
     /// <summary>
-    /// The header a point menu opens with: the bold, disabled title <c>{callsign} · {type} → {place}</c>
-    /// (<see cref="PointPlace"/>), then on a radar point (<see cref="IsRadarPoint"/>) a dimmed row naming the point from the
-    /// aircraft (<see cref="RadarPointDetail"/>), then a separator. A point strip puts its blank header line in under the
-    /// title (<see cref="QuickCommandLabelLine.Ensure"/>).
+    /// The header a point menu opens with: the title row <c>{callsign} · {type} → {place}</c>
+    /// (<see cref="HeaderTitleRow"/>, <see cref="PointPlace"/>), then on a radar point (<see cref="IsRadarPoint"/>) a detail
+    /// row naming the point from the aircraft (<see cref="RadarPointDetail"/>), then a separator. A point strip puts its
+    /// blank header line in under the title (<see cref="QuickCommandLabelLine.Ensure"/>).
     /// </summary>
     public static void AddPointHeader(ItemCollection items, IMenuAircraft aircraft, MenuPoint point, MenuContext context, IMenuHost host)
     {
-        items.Add(
-            new MenuItem
-            {
-                Header = $"{HeaderTitle(aircraft, context.Callsign)} → {PointPlace(point, host)}",
-                IsEnabled = false,
-                FontWeight = FontWeight.Bold,
-            }
-        );
+        items.Add(HeaderTitleRow($"{HeaderTitle(aircraft, context.Callsign)} → {PointPlace(point, host)}"));
         if (IsRadarPoint(point))
         {
-            items.Add(DetailRow(RadarPointDetail(aircraft, point, host)));
+            items.Add(HeaderDetailRow(RadarPointDetail(aircraft, point, host)));
         }
 
         items.Add(new Separator());
@@ -307,6 +294,75 @@ public static class SharedMenuGroups
     /// </summary>
     public static bool PointHeaderShowsFrd(MenuPoint point, IMenuHost host) =>
         IsRadarPoint(point) && (host.DescribePoint(point.Position) is not null);
+
+    /// <summary>Style class of every row of an aircraft menu's header block (<c>Theming/Menus.axaml</c>).</summary>
+    public const string HeaderClass = "menu-header";
+
+    /// <summary>Style class of a header block's detail rows: the state line, route, hold status and point rows.</summary>
+    public const string HeaderDetailClass = "menu-header-detail";
+
+    /// <summary>Style class of a header block's first row, its top corners rounded into the menu's.</summary>
+    public const string HeaderTopClass = "menu-header-top";
+
+    /// <summary>Style class of a header block's last row, which draws the block's divider rule under it.</summary>
+    public const string HeaderEndClass = "menu-header-end";
+
+    /// <summary>Style class of the separator right under a header block, hidden since the block draws its own rule.</summary>
+    public const string HeaderRuleClass = "menu-header-rule";
+
+    /// <summary>Style class of an aircraft menu, whose header block starts flush with the menu's top edge.</summary>
+    public const string AircraftMenuClass = "aircraft-menu";
+
+    /// <summary>
+    /// The header block's title row: <paramref name="title"/> as a <c>menu-header-title</c> text (bold, Interface size + 2,
+    /// full-contrast). The row is disabled, so it takes no pointer, focus or click, and the title's own color keeps it from
+    /// dimming. The header stays a <see cref="TextBlock"/> whose text is the title.
+    /// </summary>
+    private static MenuItem HeaderTitleRow(string title)
+    {
+        var text = new TextBlock { Text = title };
+        text.Classes.Add("menu-header-title");
+        var row = new MenuItem { Header = text, IsEnabled = false };
+        row.Classes.Add(HeaderClass);
+        AutomationProperties.SetName(row, title);
+        return row;
+    }
+
+    /// <summary>A header block detail row: disabled, in the subtle color at Interface size − 1.</summary>
+    private static MenuItem HeaderDetailRow(string header)
+    {
+        var row = new MenuItem { Header = header, IsEnabled = false };
+        row.Classes.AddRange([HeaderClass, HeaderDetailClass]);
+        return row;
+    }
+
+    /// <summary>
+    /// Marks <paramref name="menu"/>'s header block, the run of <see cref="HeaderClass"/> rows it opens with: its first row
+    /// <see cref="HeaderTopClass"/>, its last <see cref="HeaderEndClass"/>, and the separator right under it, which the
+    /// block's own rule replaces, <see cref="HeaderRuleClass"/>. Gives the menu <see cref="AircraftMenuClass"/>. Runs once
+    /// the menu is built, since a quick-command strip puts its blank header line in under the title as it builds.
+    /// </summary>
+    public static void MarkHeaderBlock(ContextMenu menu)
+    {
+        menu.Classes.Add(AircraftMenuClass);
+        int count = 0;
+        while ((count < menu.Items.Count) && (menu.Items[count] is MenuItem row) && row.Classes.Contains(HeaderClass))
+        {
+            count++;
+        }
+
+        if (count == 0)
+        {
+            return;
+        }
+
+        ((MenuItem)menu.Items[0]!).Classes.Add(HeaderTopClass);
+        ((MenuItem)menu.Items[count - 1]!).Classes.Add(HeaderEndClass);
+        if ((count < menu.Items.Count) && (menu.Items[count] is Separator rule))
+        {
+            rule.Classes.Add(HeaderRuleClass);
+        }
+    }
 
     /// <summary>A disabled, dimmed label row under a header or an item.</summary>
     public static MenuItem DetailRow(string header) =>
@@ -513,13 +569,7 @@ public static class SharedMenuGroups
         string displayFixes = fixes.Count > maxDisplay ? string.Join(" ", fixes.Take(maxDisplay)) + " …" : string.Join(" ", fixes);
         string fullRoute = string.Join(" ", fixes);
 
-        var item = new MenuItem
-        {
-            Header = displayFixes,
-            IsEnabled = false,
-            FontSize = 11,
-            Opacity = 0.8,
-        };
+        MenuItem item = HeaderDetailRow(displayFixes);
         ToolTip.SetTip(item, fullRoute);
         ToolTip.SetShowDelay(item, 0);
         return item;
@@ -548,14 +598,9 @@ public static class SharedMenuGroups
             _ => "Held",
         };
 
-        return new MenuItem
-        {
-            Header = header,
-            IsEnabled = false,
-            FontSize = 11,
-            FontStyle = FontStyle.Italic,
-            Opacity = 0.85,
-        };
+        MenuItem row = HeaderDetailRow(header);
+        row.FontStyle = FontStyle.Italic;
+        return row;
     }
 
     /// <summary>
@@ -1062,14 +1107,19 @@ public static class SharedMenuGroups
         items.Add(item);
     }
 
-    /// <summary>A bold, disabled label naming what the items under it are: the aircraft they command, or a traffic list's section.</summary>
-    internal static MenuItem SectionLabel(string header) =>
-        new()
-        {
-            Header = header,
-            IsEnabled = false,
-            FontWeight = FontWeight.Bold,
-        };
+    /// <summary>
+    /// A disabled section title naming what the items under it are: the aircraft they command, or a group of items. It
+    /// reads <paramref name="header"/> in upper case, as a <c>menu-section</c> text (bold, letter-spaced, accent color,
+    /// Interface size − 1), and is named <paramref name="header"/> for assistive technology.
+    /// </summary>
+    internal static MenuItem SectionLabel(string header)
+    {
+        var text = new TextBlock { Text = header.ToUpperInvariant() };
+        text.Classes.Add("menu-section");
+        var row = new MenuItem { Header = text, IsEnabled = false };
+        AutomationProperties.SetName(row, header);
+        return row;
+    }
 
     /// <summary>
     /// The delayed-spawn items <see cref="AircraftMenuBuilder"/> places on every view, in order: Spawn now, the Change

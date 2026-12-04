@@ -66,15 +66,8 @@ public sealed class MenuAliasTemplate : FuncDataTemplate<string>
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         grid.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
-        var alias = new TextBlock
-        {
-            FontSize = MenuCommandRow.CommandFontSize,
-            Opacity = MenuCommandRow.CommandOpacity,
-            Margin = new Thickness(16, 0, 0, 0),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        alias.Bind(TextBlock.FontFamilyProperty, alias.GetResourceObservable(QuickCommandStrip.MonoFontKey));
+        var alias = new TextBlock { Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        alias.Classes.Add(MenuCommandRow.CodeClass);
         IDisposable? binding = null;
         alias.AttachedToVisualTree += (_, _) =>
         {

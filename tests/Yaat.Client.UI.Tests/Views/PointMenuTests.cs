@@ -276,9 +276,9 @@ public class PointMenuTests
         ContextMenu menu = Build(ac, point, new RecordingMenuHost("") { PointDescription = Frd }, _ => []);
 
         MenuItem title = Assert.IsType<MenuItem>(menu.Items[0]);
-        Assert.Equal($"{Callsign} · B738 → this point", title.Header);
+        Assert.Equal($"{Callsign} · B738 → this point", MenuItemText.Of(title));
         Assert.False(title.IsEnabled);
-        Assert.Equal(Avalonia.Media.FontWeight.Bold, title.FontWeight);
+        Assert.Contains("menu-header-title", Assert.IsType<TextBlock>(title.Header).Classes);
         Assert.Equal("", Assert.IsType<QuickCommandLabelLine>(menu.Items[1]).Header);
         MenuItem detail = Assert.IsType<MenuItem>(menu.Items[2]);
         Assert.Equal($"{Frd} · 9 nm, bearing {NorthBearing(koak)} from the aircraft", detail.Header);
@@ -1162,7 +1162,7 @@ public class PointMenuTests
     private static List<Control> BeforeSection(ItemCollection items, string sectionHeader)
     {
         List<Control> controls = [.. items.OfType<Control>()];
-        int section = controls.FindIndex(c => (c is MenuItem m) && (m.Header as string == sectionHeader));
+        int section = controls.FindIndex(c => (c is MenuItem m) && (MenuItemText.Of(m) == sectionHeader));
         Assert.True(section > 0, $"No view section starting at '{sectionHeader}'");
         Assert.IsType<Avalonia.Controls.Separator>(controls[section - 1]);
         return controls[..(section - 1)];
@@ -1175,7 +1175,7 @@ public class PointMenuTests
                 {
                     Avalonia.Controls.Separator => Separator,
                     MenuItem m when QuickCommandStrip.IsStrip(m) => Strip,
-                    MenuItem m => m.Header as string ?? "",
+                    MenuItem m => MenuItemText.Of(m) ?? "",
                     _ => i?.GetType().Name ?? "null",
                 }
             ),
@@ -1183,7 +1183,7 @@ public class PointMenuTests
 
     private static MenuItem Item(ItemCollection items, string header)
     {
-        MenuItem? item = items.OfType<MenuItem>().FirstOrDefault(m => m.Header is string s && s == header);
+        MenuItem? item = items.OfType<MenuItem>().FirstOrDefault(m => MenuItemText.Of(m) == header);
         Assert.NotNull(item);
         return item;
     }

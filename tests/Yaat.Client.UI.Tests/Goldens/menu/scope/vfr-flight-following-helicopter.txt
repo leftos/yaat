@@ -2,9 +2,11 @@
 N812HP · EC35 [disabled]
 500 ft [disabled]
 ---
+QUICK COMMANDS [disabled]
 strip row 1: Pilot reports: approach.report-traffic-in-sight | Vectors: heading.fly altitude.vfr navigation.direct-to | Approach: approach.expect | Taxi: ground.land-helicopter
 Ident alias:IDENT
 ---
+COMMANDS [disabled]
 Command…
 Note…
 All Commands
@@ -12,7 +14,7 @@ All Commands
     Land alias:LAND
       Land at · Filter pads, parking, spots
   Vectors
-    Heading [disabled]
+    HEADING [disabled]
     Present heading alias:FPH
     Fly heading alias:FH
       heading flyout
@@ -24,17 +26,17 @@ All Commands
       heading flyout
     Turn right (degrees) alias:RELR
       heading flyout
-    Altitude [disabled]
+    ALTITUDE [disabled]
     Maintain altitude alias:CM / DM
       maintain altitude flyout
-    Speed [disabled]
+    SPEED [disabled]
     Assign speed alias:SPD …
       speed flyout
     Speed… alias:SPD …
       speed flyout
     Resume normal speed alias:RNS
     Reduce to final approach speed alias:RFAS
-    Route [disabled]
+    ROUTE [disabled]
     Direct to… alias:DCT
       direct to flyout
     Cross fix… alias:CFIX
@@ -155,9 +157,9 @@ All Commands
       ---
       Custom — SAY ···
   Track and coordination
-    Track [disabled]
+    TRACK [disabled]
     Initiate Track alias:TRACK
-    Data block [disabled]
+    DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
     Temporary altitude… alias:TEMPALT
@@ -165,7 +167,7 @@ All Commands
     Cruise… alias:CRUISE
       cruise flyout
     Annotate alias:ANNOTATE
-    Squawk [disabled]
+    SQUAWK [disabled]
     Squawk
       Code — SQ ···
       ---
@@ -175,7 +177,7 @@ All Commands
       Squawk standby
       ---
       Ident
-    Coordination [disabled]
+    COORDINATION [disabled]
     Release alias:RD
     Hold alias:RDH
     Recall alias:RDR

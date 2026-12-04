@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Yaat.Client.Theming;
 using Yaat.Sim;
 
 namespace Yaat.Client.ContextMenus;
@@ -12,6 +13,12 @@ public static class AircraftMenuBuilder
 {
     /// <summary>The header of the submenu that holds the full command tree.</summary>
     public const string AllCommandsHeader = "All Commands";
+
+    /// <summary>The section title over the quick commands (<see cref="SharedMenuGroups.SectionLabel"/> shows it upper case).</summary>
+    public const string QuickCommandsTitle = "Quick commands";
+
+    /// <summary>The section title over Command…, Note…, All Commands and Favorites.</summary>
+    public const string CommandsTitle = "Commands";
 
     /// <summary>
     /// The menu for <paramref name="aircraft"/> (null when the clicked callsign has no aircraft model), in one order: the
@@ -34,7 +41,9 @@ public static class AircraftMenuBuilder
     /// </list>
     /// then "Assume selected live traffic (N)" and the RPO items for the click's selection, else for the clicked aircraft.
     /// A point click (<see cref="MenuClick.Point"/> set) builds the point menu instead (<see cref="BuildPointMenu"/>), and
-    /// throws <see cref="ArgumentException"/> without an aircraft.
+    /// throws <see cref="ArgumentException"/> without an aircraft. Every menu built here opens with its header block
+    /// (<see cref="SharedMenuGroups.MarkHeaderBlock"/>) and follows the app's theme (<see cref="ThemePin.FollowApp"/>), even
+    /// when it opens from a view pinned dark.
     /// </summary>
     /// <param name="aircraft">The aircraft the menu commands.</param>
     /// <param name="click">What was right-clicked and what was selected then.</param>
@@ -43,6 +52,20 @@ public static class AircraftMenuBuilder
     /// The view's own canvas items for the menu's context; called once, and never for a delayed spawn.
     /// </param>
     public static ContextMenu Build(IMenuAircraft? aircraft, MenuClick click, IMenuHost host, Func<MenuContext, IReadOnlyList<Control>> viewSection)
+    {
+        ContextMenu menu = BuildItems(aircraft, click, host, viewSection);
+        SharedMenuGroups.MarkHeaderBlock(menu);
+        ThemePin.FollowApp(menu);
+        return menu;
+    }
+
+    /// <summary>The menu <see cref="Build"/> describes, before its header block is marked and its theme set.</summary>
+    private static ContextMenu BuildItems(
+        IMenuAircraft? aircraft,
+        MenuClick click,
+        IMenuHost host,
+        Func<MenuContext, IReadOnlyList<Control>> viewSection
+    )
     {
         var context = new MenuContext(click, host.Session);
         if (click.Point is not null)
@@ -354,6 +377,26 @@ public static class AircraftMenuBuilder
     }
 
     /// <summary>
+    /// The aircraft's quick commands (<see cref="AddQuickCommandItems"/>) under the <see cref="QuickCommandsTitle"/> section
+    /// title, which is left out when there are none.
+    /// </summary>
+    private static void AddQuickCommands(ContextMenu menu, IMenuAircraft? aircraft, MenuContext context, IMenuHost host)
+    {
+        // The strip may put a header line in under the title as it builds, so the title goes after the item now last, by
+        // reference rather than by index.
+        object? before = menu.Items.Count > 0 ? menu.Items[^1] : null;
+        int count = menu.Items.Count;
+        AddQuickCommandItems(menu, aircraft, context, host);
+        if (menu.Items.Count == count)
+        {
+            return;
+        }
+
+        int at = (before is null) ? 0 : menu.Items.IndexOf(before) + 1;
+        menu.Items.Insert(at, SharedMenuGroups.SectionLabel(QuickCommandsTitle));
+    }
+
+    /// <summary>
     /// The aircraft's quick commands, each built through its catalog entry's own builder so its pickers, prompts and
     /// runway defaults match All Commands: the icon strip, grouped by category (<see cref="QuickCommandStrip.FromBuilt"/>),
     /// when the resolution has strip items, then the text entries; with the icons off
@@ -361,7 +404,7 @@ public static class AircraftMenuBuilder
     /// release items that apply show whatever the situation's list (<see cref="WithRelease"/>), in Track and coordination
     /// like the list's own entries of it. An aircraft whose situation is unknown gets only the release items, or nothing.
     /// </summary>
-    private static void AddQuickCommands(ContextMenu menu, IMenuAircraft? aircraft, MenuContext context, IMenuHost host)
+    private static void AddQuickCommandItems(ContextMenu menu, IMenuAircraft? aircraft, MenuContext context, IMenuHost host)
     {
         if (aircraft is null)
         {
@@ -517,8 +560,9 @@ public static class AircraftMenuBuilder
         ];
 
     /// <summary>
-    /// The top-level groups below the quick commands, after a separator: Command…, Note…, All Commands (ending with the
-    /// view section after a separator, <see cref="AddViewSection"/>), then Favorites.
+    /// The top-level groups below the quick commands, after a separator and under the <see cref="CommandsTitle"/> section
+    /// title: Command…, Note…, All Commands (ending with the view section after a separator, <see cref="AddViewSection"/>),
+    /// then Favorites.
     /// </summary>
     private static void AddTopLevelGroups(
         ItemCollection items,
@@ -529,6 +573,7 @@ public static class AircraftMenuBuilder
     )
     {
         SharedMenuGroups.AddBlockSeparator(items);
+        items.Add(SharedMenuGroups.SectionLabel(CommandsTitle));
         SharedMenuGroups.AddCommandAndNote(items, aircraft, context, host);
         var all = new MenuItem { Header = AllCommandsHeader };
         AddAllCommands(all.Items, aircraft, context, host);

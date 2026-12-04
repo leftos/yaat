@@ -8,9 +8,9 @@ Favorite Commands
   (no items) [disabled]
 All Commands
   Track and coordination
-    Track [disabled]
+    TRACK [disabled]
     Initiate Track alias:TRACK
-    Data block [disabled]
+    DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
     Temporary altitude… alias:TEMPALT
@@ -18,7 +18,7 @@ All Commands
     Cruise… alias:CRUISE
       cruise flyout
     Annotate alias:ANNOTATE
-    Coordination [disabled]
+    COORDINATION [disabled]
     Release alias:RD
     Hold alias:RDH
     Recall alias:RDR

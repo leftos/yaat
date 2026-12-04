@@ -4,7 +4,6 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
-using Avalonia.Media;
 using Xunit;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
@@ -34,6 +33,8 @@ public class MenuHeaderTests
 
     /// <summary>How <see cref="Describe"/> writes the quick-command strip, whose header is its button rows.</summary>
     private const string StripRow = nameof(MenuItem);
+    private const string QuickCommands = "QUICK COMMANDS";
+    private const string Commands = "COMMANDS";
 
     [AvaloniaFact]
     public void Title_IsCallsignAndFiledType_BoldAndDisabled()
@@ -43,9 +44,9 @@ public class MenuHeaderTests
 
         MenuItem title = Assert.IsType<MenuItem>(Header(ac)[0]);
 
-        Assert.Equal("SWA104 · B739", title.Header as string);
+        Assert.Equal("SWA104 · B739", MenuItemText.Of(title));
         Assert.False(title.IsEnabled);
-        Assert.Equal(FontWeight.Bold, title.FontWeight);
+        Assert.Contains("menu-header-title", Assert.IsType<TextBlock>(title.Header).Classes);
     }
 
     [AvaloniaFact]
@@ -53,7 +54,7 @@ public class MenuHeaderTests
     {
         MenuItem title = Assert.IsType<MenuItem>(Header(Jet())[0]);
 
-        Assert.Equal("SWA104 · B738", title.Header as string);
+        Assert.Equal("SWA104 · B738", MenuItemText.Of(title));
     }
 
     [AvaloniaFact]
@@ -61,7 +62,7 @@ public class MenuHeaderTests
     {
         MenuItem title = Assert.IsType<MenuItem>(Header(null)[0]);
 
-        Assert.Equal(Callsign, title.Header as string);
+        Assert.Equal(Callsign, MenuItemText.Of(title));
     }
 
     [AvaloniaTheory]
@@ -75,7 +76,7 @@ public class MenuHeaderTests
 
         MenuItem title = Assert.IsType<MenuItem>(Header(ac)[0]);
 
-        Assert.Equal(Callsign, title.Header as string);
+        Assert.Equal(Callsign, MenuItemText.Of(title));
     }
 
     // --- The state line, directly under the title ---------------------------------------------
@@ -399,7 +400,7 @@ public class MenuHeaderTests
     {
         List<string> items = TopLevel(view, "taxiing", out ContextMenu _);
 
-        Assert.Equal(["SWA104 · B738", "Taxiing", "---", StripRow, "---"], items[..5]);
+        Assert.Equal(["SWA104 · B738", "Taxiing", "---", QuickCommands, StripRow, "---"], items[..6]);
         AssertCommandNoteAllCommandsFavorites(items);
     }
 
@@ -412,19 +413,22 @@ public class MenuHeaderTests
     {
         List<string> items = TopLevel(MenuView.Ground, "at-parking-icons-off", out ContextMenu _);
 
-        Assert.Equal(["SWA101 · B738", "At parking · 25", "---", MenuCategories.Label(MenuCategory.Taxi)], items[..4]);
+        Assert.Equal(
+            ["SWA101 · B738", "At parking · 25", "---", QuickCommands, MenuCategories.Label(MenuCategory.Taxi).ToUpperInvariant()],
+            items[..5]
+        );
         Assert.DoesNotContain(StripRow, items);
         AssertCommandNoteAllCommandsFavorites(items);
     }
 
     /// <summary>
-    /// Command… and Note… sit once at the top level, under the quick commands' separator, followed by All Commands,
+    /// Command… and Note… sit once at the top level, under the quick commands' separator and the Commands title, then All Commands,
     /// Favorites and a separator.
     /// </summary>
     private static void AssertCommandNoteAllCommandsFavorites(List<string> items)
     {
         int command = items.IndexOf("Command…");
-        Assert.Equal("---", items[command - 1]);
+        Assert.Equal(["---", Commands], items[(command - 2)..command]);
         Assert.Equal(["Command…", "Note…", AircraftMenuBuilder.AllCommandsHeader, "Favorite Commands", "---"], items[command..(command + 5)]);
         Assert.Single(items, i => i == "Command…");
         Assert.Single(items, i => i == "Note…");
@@ -439,7 +443,7 @@ public class MenuHeaderTests
         Assert.Equal("AAL202 · B738", items[0]);
         int separator = items.IndexOf("---");
         Assert.True(separator > 1, "The separator should follow the title and any Scope rows.");
-        Assert.Equal(StripRow, items[separator + 1]);
+        Assert.Equal([QuickCommands, StripRow], items[(separator + 1)..(separator + 3)]);
         AssertCommandNoteAllCommandsFavorites(items);
     }
 
@@ -471,7 +475,7 @@ public class MenuHeaderTests
         {
             List<string> items = TopLevel(view, fixture, out ContextMenu menu);
 
-            Assert.Equal([title, "Taxiing", "---", StripRow], items[..4]);
+            Assert.Equal([title, "Taxiing", "---", QuickCommands, StripRow], items[..5]);
             Assert.DoesNotContain(releaseLabel, items);
             MenuItem strip = Assert.Single(menu.Items.OfType<MenuItem>(), QuickCommandStrip.IsStrip);
             List<string> tags = [.. QuickCommandStrip.Buttons(strip).Select(b => (string)b.Tag!)];
@@ -543,8 +547,8 @@ public class MenuHeaderTests
         ContextMenu menu = MenuHostHarness.BuildScopeMenu(main, ac, null);
         List<string> items = [.. menu.Items.Select(Describe)];
 
-        Assert.Equal(["SWA108 · B738", "Taxiing", "Held: position", "---", StripRow], items[..5]);
-        Assert.Equal(MenuIds.CoordinationReleaseHeld, QuickCommandStrip.Buttons((MenuItem)menu.Items[4]!)[^1].Tag);
+        Assert.Equal(["SWA108 · B738", "Taxiing", "Held: position", "---", QuickCommands, StripRow], items[..6]);
+        Assert.Equal(MenuIds.CoordinationReleaseHeld, QuickCommandStrip.Buttons((MenuItem)menu.Items[5]!)[^1].Tag);
     }
 
     // --- The route summary and hold status rows, on every view ---------------------------------
@@ -668,7 +672,7 @@ public class MenuHeaderTests
     private static string? StateRow(AircraftModel ac)
     {
         ItemCollection items = Header(ac);
-        return ((items.Count > 1) && (items[1] is MenuItem { IsEnabled: false } row)) ? row.Header as string : null;
+        return ((items.Count > 1) && (items[1] is MenuItem { IsEnabled: false } row)) ? MenuItemText.Of(row) : null;
     }
 
     private static string StateLine(AircraftModel ac) => StateRow(ac) ?? throw new InvalidOperationException("The header has no state row.");
@@ -698,13 +702,13 @@ public class MenuHeaderTests
         return (main, view);
     }
 
-    private static MenuItem Item(ItemCollection items, string header) => items.OfType<MenuItem>().Single(i => (i.Header as string) == header);
+    private static MenuItem Item(ItemCollection items, string header) => items.OfType<MenuItem>().Single(i => MenuItemText.Of(i) == header);
 
     private static string Describe(object? item) =>
         item switch
         {
             Separator => "---",
-            MenuItem { Header: string header } => header,
+            MenuItem headed when MenuItemText.Of(headed) is string header => header,
             _ => item?.GetType().Name ?? "",
         };
 

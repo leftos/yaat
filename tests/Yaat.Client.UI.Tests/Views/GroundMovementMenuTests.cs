@@ -34,10 +34,10 @@ public class GroundMovementMenuTests
     private static List<string> TopHeaders(ContextMenu menu) => HeadersIn(menu.Items);
 
     private static List<string> HeadersIn(ItemCollection items) =>
-        [.. items.OfType<MenuItem>().Where(m => m.Header is string).Select(m => (string)m.Header!)];
+        [.. items.OfType<MenuItem>().Where(m => MenuItemText.Of(m) is not null).Select(m => MenuItemText.Of(m)!)];
 
     private static MenuItem AllCommands(ContextMenu menu) =>
-        menu.Items.OfType<MenuItem>().Single(m => (m.Header as string) == AircraftMenuBuilder.AllCommandsHeader);
+        menu.Items.OfType<MenuItem>().Single(m => MenuItemText.Of(m) == AircraftMenuBuilder.AllCommandsHeader);
 
     /// <summary>
     /// Builds a ground aircraft in <paramref name="phase"/>. <paramref name="held"/> mirrors the wire form of an
@@ -174,9 +174,9 @@ public class GroundMovementMenuTests
         ContextMenu menu = BuildWholeGroundMenu(AirborneIfr("AAL601", "ApproachNav"));
         List<string> headers = Headers(menu);
 
-        string[] expected = ["Vectors", "Heading", "Altitude", "Speed", "Route", "Approach", "Coordination", "Edit flight plan"];
+        string[] expected = ["Vectors", "HEADING", "ALTITUDE", "SPEED", "ROUTE", "Approach", "COORDINATION", "Edit flight plan"];
         Assert.All(expected, header => Assert.Contains(header, headers));
-        Assert.All(["Track", "Data block", "Squawk"], header => Assert.Contains(header, headers));
+        Assert.All(["TRACK", "DATA BLOCK", "SQUAWK"], header => Assert.Contains(header, headers));
     }
 
     // The ground's canvas items live in its view section: one Display submenu last in All Commands after a separator,
@@ -188,8 +188,8 @@ public class GroundMovementMenuTests
         MenuItem all = AllCommands(menu);
         List<object?> items = [.. all.Items];
 
-        MenuItem display = Assert.Single(all.Items.OfType<MenuItem>(), m => (m.Header as string) == "Display");
-        List<string> displayHeaders = [.. display.Items.OfType<MenuItem>().Select(m => m.Header as string ?? "")];
+        MenuItem display = Assert.Single(all.Items.OfType<MenuItem>(), m => MenuItemText.Of(m) == "Display");
+        List<string> displayHeaders = [.. display.Items.OfType<MenuItem>().Select(m => MenuItemText.Of(m) ?? "")];
         Assert.Equal(["Taxi route", "Hide datablock", "Measure from UAL100"], displayHeaders);
 
         int displayIndex = items.IndexOf(display);

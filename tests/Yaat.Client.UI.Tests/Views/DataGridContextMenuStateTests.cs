@@ -29,7 +29,7 @@ public class DataGridContextMenuStateTests
     {
         foreach (MenuItem item in items.OfType<MenuItem>())
         {
-            if (item.Header is string header)
+            if (MenuItemText.Of(item) is string header)
             {
                 yield return header;
             }
@@ -176,7 +176,7 @@ public class DataGridContextMenuStateTests
                 item switch
                 {
                     Separator => "---",
-                    MenuItem menuItem => menuItem.Header as string ?? "(unnamed)",
+                    MenuItem menuItem => MenuItemText.Of(menuItem) ?? "(unnamed)",
                     _ => "(unnamed)",
                 }
             );
@@ -210,7 +210,7 @@ public class DataGridContextMenuStateTests
         ContextMenu menu = DataGridView.BuildAircraftMenu(main, new DataGrid(), clicked, selected, [clicked]);
 
         List<string> sequence = Sequence(menu);
-        Assert.Contains("For AAL602 (selected)", sequence);
+        Assert.Contains("FOR AAL602 (SELECTED)", sequence);
         Assert.Contains("Report in sight", sequence);
         Assert.Contains("Follow", sequence);
     }
@@ -289,7 +289,7 @@ public class DataGridContextMenuStateTests
         ContextMenu menu = DataGridView.BuildAircraftMenu(main, new DataGrid(), clicked, selected, [clicked]);
 
         List<string> sequence = Sequence(menu);
-        Assert.Contains("For SWA602 (selected)", sequence);
+        Assert.Contains("FOR SWA602 (SELECTED)", sequence);
         Assert.Contains("Give way to SWA104", sequence);
         Assert.Contains("Follow SWA104", sequence);
         Assert.DoesNotContain("Report in sight", sequence);
@@ -394,7 +394,7 @@ public class DataGridContextMenuStateTests
             Assert.Equal("AAL602", main.SelectedAircraft?.Callsign);
             Assert.NotNull(grid.ContextMenu);
             List<string> sequence = Sequence(grid.ContextMenu);
-            Assert.Contains("For AAL602 (selected)", sequence);
+            Assert.Contains("FOR AAL602 (SELECTED)", sequence);
             Assert.Contains("Report in sight", sequence);
         }
         finally

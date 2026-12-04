@@ -2,7 +2,8 @@
 SWA101 · B738 [disabled]
 At parking · 25 [disabled]
 ---
-Taxi [disabled]
+QUICK COMMANDS [disabled]
+TAXI [disabled]
 Push back alias:PUSH
 Preset taxi route alias:TAXI
   TERMINAL to 30 · via T U W · ~4,650 ft — TAXI T U W RWY 30
@@ -10,6 +11,7 @@ Draw taxi route…
 Push back to… alias:PUSH
   Computing targets… [disabled]
 ---
+COMMANDS [disabled]
 Command…
 Note…
 All Commands
@@ -35,9 +37,9 @@ All Commands
       ---
       Custom — SAY ···
   Track and coordination
-    Track [disabled]
+    TRACK [disabled]
     Initiate Track alias:TRACK
-    Data block [disabled]
+    DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
     Temporary altitude… alias:TEMPALT
@@ -45,7 +47,7 @@ All Commands
     Cruise… alias:CRUISE
       cruise flyout
     Annotate alias:ANNOTATE
-    Squawk [disabled]
+    SQUAWK [disabled]
     Squawk
       Code — SQ ···
       ---
@@ -55,7 +57,7 @@ All Commands
       Squawk standby
       ---
       Ident
-    Coordination [disabled]
+    COORDINATION [disabled]
     Release alias:RD
     Hold alias:RDH
     Recall alias:RDR

@@ -199,9 +199,10 @@ public class ThemePinTests
             menu.Open(view);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Contains(menu.Items.OfType<MenuItem>(), i => (i.Header as string)?.Contains("UAL238") == true);
+            Assert.Contains(menu.Items.OfType<MenuItem>(), i => MenuItemText.Of(i)?.Contains("UAL238") == true);
             Assert.DoesNotContain(ThemeKeys.RadarMenuClass, menu.Classes);
-            Assert.False(menu.IsSet(ThemeVariantScope.RequestedThemeVariantProperty));
+            // The aircraft menu follows the app (light here), not the dark ground view it opened from.
+            Assert.Equal(ThemeVariant.Light, menu.ActualThemeVariant);
             menu.Close();
         }
         finally

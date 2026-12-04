@@ -8,7 +8,7 @@ namespace Yaat.Client.UI.Tests.Views;
 
 /// <summary>
 /// Renders a context menu as plain text, one line per node, depth-first in <c>Items</c> order with two spaces of
-/// indent per level: a <see cref="MenuItem"/> as its header text followed by <c>[disabled]</c>, <c>[checked]</c>,
+/// indent per level: a <see cref="MenuItem"/> as its header text (a <see cref="TextBlock"/> header's text) followed by <c>[disabled]</c>, <c>[checked]</c>,
 /// <c>[bold]</c> (a command row whose header template draws text bold: <see cref="MenuCommandRow.IsHighlighted"/>) and
 /// its <see cref="MenuPickerDescriptor"/> (<c>picker:input</c>); the quick-command strip
 /// (<see cref="QuickCommandStrip"/>) as one node naming its buttons' catalog ids in order, <c>strip: [id, id, …]</c>; the
@@ -148,7 +148,9 @@ internal static class MenuTreeSnapshot
     /// <summary>The header text, then the state flags and picker descriptor, space-separated.</summary>
     private static string Describe(MenuItem menuItem)
     {
-        var parts = new List<string> { menuItem.Header?.ToString() ?? "" };
+        // A header block title or a section title is a TextBlock header; the golden shows its text.
+        string header = (menuItem.Header is TextBlock text) ? (text.Text ?? "") : (menuItem.Header?.ToString() ?? "");
+        var parts = new List<string> { header };
         if (!menuItem.IsEnabled)
         {
             parts.Add("[disabled]");

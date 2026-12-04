@@ -2,8 +2,10 @@
 SWA101 · B738 [disabled]
 At parking · 25 [disabled]
 ---
+QUICK COMMANDS [disabled]
 strip row 1: Taxi: ground.pushback ground.taxi-preset ground.draw-taxi-route ground.pushback-to
 ---
+COMMANDS [disabled]
 Command…
 Note…
 All Commands
@@ -29,9 +31,9 @@ All Commands
       ---
       Custom — SAY ···
   Track and coordination
-    Track [disabled]
+    TRACK [disabled]
     Initiate Track alias:TRACK
-    Data block [disabled]
+    DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
     Temporary altitude… alias:TEMPALT
@@ -39,7 +41,7 @@ All Commands
     Cruise… alias:CRUISE
       cruise flyout
     Annotate alias:ANNOTATE
-    Squawk [disabled]
+    SQUAWK [disabled]
     Squawk
       Code — SQ ···
       ---
@@ -49,7 +51,7 @@ All Commands
       Squawk standby
       ---
       Ident
-    Coordination [disabled]
+    COORDINATION [disabled]
     Release alias:RD
     Hold alias:RDH
     Recall alias:RDR

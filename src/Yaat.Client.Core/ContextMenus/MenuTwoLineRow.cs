@@ -37,16 +37,18 @@ public static class MenuTwoLineRowTemplate
         glyph.VerticalAlignment = VerticalAlignment.Center;
         grid.Children.Add(glyph);
 
+        // The command code's font, size and color (MenuCommandRow.CodeClass), but on its own line under the label, so
+        // left-aligned rather than in the right-hand column.
         var command = new TextBlock
         {
             Text = row.Command,
-            FontSize = 11.5,
-            Opacity = 0.8,
             Margin = new Thickness(0, 3, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            TextAlignment = TextAlignment.Left,
             TextWrapping = TextWrapping.Wrap,
             TextTrimming = TextTrimming.None,
         };
-        command.Bind(TextBlock.FontFamilyProperty, command.GetResourceObservable(QuickCommandStrip.MonoFontKey));
+        command.Classes.Add(MenuCommandRow.CodeClass);
 
         var lines = new StackPanel
         {

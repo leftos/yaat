@@ -2,15 +2,17 @@
 AAL601 · B738 [disabled]
 Final · 1,500 ft · 180 kt · KOAK rwy 30 [disabled]
 ---
-For AAL602 (selected) [disabled]
+FOR AAL602 (SELECTED) [disabled]
 AAL601 is at its 12 o'clock, 6 nm, 1,500 ft below [disabled]
 Report in sight alias:RTIS
 Follow alias:FOLLOW
 ---
-For AAL601 [disabled]
+FOR AAL601 [disabled]
+QUICK COMMANDS [disabled]
 strip row 1: Runway: tower.cleared-to-land tower.go-around | Vectors: speed.final-approach
 Ident alias:IDENT
 ---
+COMMANDS [disabled]
 Command…
 Note…
 All Commands
@@ -19,7 +21,7 @@ All Commands
     Force landing 30 alias:CLANDF
     Go around 30 alias:GA
   Vectors
-    Heading [disabled]
+    HEADING [disabled]
     Present heading alias:FPH
     Fly heading alias:FH
       heading flyout
@@ -31,17 +33,17 @@ All Commands
       heading flyout
     Turn right (degrees) alias:RELR
       heading flyout
-    Altitude [disabled]
+    ALTITUDE [disabled]
     Maintain altitude alias:CM / DM
       maintain altitude flyout
-    Speed [disabled]
+    SPEED [disabled]
     Assign speed alias:SPD …
       speed flyout
     Speed… alias:SPD …
       speed flyout
     Resume normal speed alias:RNS
     Reduce to final approach speed alias:RFAS
-    Route [disabled]
+    ROUTE [disabled]
     Direct to… alias:DCT
       direct to flyout
     Proceed on course alias:OC
@@ -118,9 +120,9 @@ All Commands
       ---
       Custom — SAY ···
   Track and coordination
-    Track [disabled]
+    TRACK [disabled]
     Initiate Track alias:TRACK
-    Data block [disabled]
+    DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
     Temporary altitude… alias:TEMPALT
@@ -128,7 +130,7 @@ All Commands
     Cruise… alias:CRUISE
       cruise flyout
     Annotate alias:ANNOTATE
-    Squawk [disabled]
+    SQUAWK [disabled]
     Squawk
       Code — SQ ···
       ---
@@ -138,7 +140,7 @@ All Commands
       Squawk standby
       ---
       Ident
-    Coordination [disabled]
+    COORDINATION [disabled]
     Release alias:RD
     Hold alias:RDH
     Recall alias:RDR
