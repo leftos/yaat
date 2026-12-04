@@ -36,6 +36,9 @@ public partial class MainViewModel
     /// <summary>What a command to an aircraft answers with no aircraft targeted: on the command line and on the Scope.</summary>
     internal const string NoAircraftMatchedMessage = "No aircraft matched — type a callsign (or partial) before the command";
 
+    /// <summary>What an RPO verb (<c>TAKE</c>, <c>GIVE</c>, <c>GIVEUP</c>) answers with no aircraft targeted.</summary>
+    internal const string SelectAircraftFirstMessage = "Select an aircraft first";
+
     /// <summary>
     /// Runs one typed line as the main command line runs it on Enter: the staged say-again guard, the <c>** </c> override,
     /// chat, client dot commands, global verbs, a bare callsign that selects, then a command to an aircraft. Every outcome,
@@ -324,7 +327,7 @@ public partial class MainViewModel
 
         if (line.Target is not { } target)
         {
-            line.Sink.ReportError("Select an aircraft first");
+            line.Sink.ReportError(SelectAircraftFirstMessage);
             return true;
         }
 

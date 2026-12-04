@@ -402,7 +402,25 @@ public class ScopeEntryTests
             await RunEntryAsync(scope, "$FH 270");
 
             Assert.Equal("FH 270", scope.LastSentEntryText);
-            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, MainViewModel.NoAircraftMatchedMessage, "$FH 270", []), scope.EntryResponse);
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, StarsErrorText.NoTrack, "$FH 270", []), scope.EntryResponse);
+        }
+    }
+
+    /// <summary>Where the pilot path says an RPO verb needs a selected aircraft, the STARS layout answers CRC's FORMAT.</summary>
+    [AvaloniaFact]
+    public async Task DollarRpoVerb_WithNoAircraftSelected_AnswersFormat()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            AddAircraft(main, "UAL238", 5000);
+            main.SelectedAircraft = null;
+
+            await RunEntryAsync(scope, "$TAKE");
+
+            Assert.Equal("TAKE", scope.LastSentEntryText);
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, StarsErrorText.Format, "$TAKE", []), scope.EntryResponse);
         }
     }
 
@@ -511,7 +529,11 @@ public class ScopeEntryTests
         {
             scope.ProfileKind = ScopeProfileKind.Stars;
             var slow = new TaskCompletionSource();
-            scope.YaatEntrySender = (_, _, _) => slow.Task;
+            scope.YaatEntrySender = (_, sink, _) =>
+            {
+                sink.ReportError("Command error: Not connected.");
+                return slow.Task;
+            };
             Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
@@ -526,7 +548,7 @@ public class ScopeEntryTests
         }
     }
 
-    /// <summary>On STARS, a slow entry's answer that lands before any key of a next entry still shows.</summary>
+    /// <summary>On STARS, a slow entry's refusal that lands before any key of a next entry still shows.</summary>
     [AvaloniaFact]
     public async Task AStarsLateAnswer_WithNoNewKey_StillShows()
     {
@@ -535,7 +557,11 @@ public class ScopeEntryTests
         {
             scope.ProfileKind = ScopeProfileKind.Stars;
             var slow = new TaskCompletionSource();
-            scope.YaatEntrySender = (_, _, _) => slow.Task;
+            scope.YaatEntrySender = (_, sink, _) =>
+            {
+                sink.ReportError("Command error: Not connected.");
+                return slow.Task;
+            };
             Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
@@ -556,7 +582,11 @@ public class ScopeEntryTests
         {
             scope.ProfileKind = ScopeProfileKind.Stars;
             var slow = new TaskCompletionSource();
-            scope.YaatEntrySender = (_, _, _) => slow.Task;
+            scope.YaatEntrySender = (_, sink, _) =>
+            {
+                sink.ReportError("Command error: Not connected.");
+                return slow.Task;
+            };
             Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
@@ -579,7 +609,11 @@ public class ScopeEntryTests
         {
             scope.ProfileKind = ScopeProfileKind.Stars;
             var slow = new TaskCompletionSource();
-            scope.YaatEntrySender = (_, _, _) => slow.Task;
+            scope.YaatEntrySender = (_, sink, _) =>
+            {
+                sink.ReportError("Command error: Not connected.");
+                return slow.Task;
+            };
             Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
@@ -602,7 +636,11 @@ public class ScopeEntryTests
         {
             scope.ProfileKind = ScopeProfileKind.Stars;
             var slow = new TaskCompletionSource();
-            scope.YaatEntrySender = (_, _, _) => slow.Task;
+            scope.YaatEntrySender = (_, sink, _) =>
+            {
+                sink.ReportError("Command error: Not connected.");
+                return slow.Task;
+            };
             Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
@@ -625,7 +663,11 @@ public class ScopeEntryTests
         {
             scope.ProfileKind = ScopeProfileKind.Stars;
             var slow = new TaskCompletionSource();
-            scope.YaatEntrySender = (_, _, _) => slow.Task;
+            scope.YaatEntrySender = (_, sink, _) =>
+            {
+                sink.ReportError("Command error: Not connected.");
+                return slow.Task;
+            };
             Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
@@ -650,7 +692,11 @@ public class ScopeEntryTests
         {
             scope.ProfileKind = profile;
             var slow = new TaskCompletionSource();
-            scope.YaatEntrySender = (_, _, _) => slow.Task;
+            scope.YaatEntrySender = (_, sink, _) =>
+            {
+                sink.ReportError("Command error: Not connected.");
+                return slow.Task;
+            };
             Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
@@ -660,6 +706,32 @@ public class ScopeEntryTests
             await slowRun;
 
             Assert.Equal("$UAL238 FH 270", Assert.IsType<ScopeEntryResponse>(scope.EntryResponse).Echo);
+        }
+    }
+
+    /// <summary>On ERAM and Mixed a late acceptance still shows while the next entry is typed: their response area keeps it.</summary>
+    [AvaloniaTheory]
+    [InlineData(ScopeProfileKind.Eram)]
+    [InlineData(ScopeProfileKind.Mixed)]
+    public async Task OnEramAndMixed_ALateAcceptance_StillShowsWhileTheNextEntryIsTyped(ScopeProfileKind profile)
+    {
+        (_, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = profile;
+            var slow = new TaskCompletionSource();
+            scope.YaatEntrySender = (_, _, _) => slow.Task;
+            Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
+            Assert.True(scope.ExecuteEntry());
+            Task slowRun = scope.LastEntryRun;
+            Assert.True(scope.TypeEntryText("Q"));
+
+            slow.SetResult();
+            await slowRun;
+
+            ScopeEntryResponse response = Assert.IsType<ScopeEntryResponse>(scope.EntryResponse);
+            Assert.Equal(ScopeResponseKind.Accept, response.Kind);
+            Assert.Equal("$UAL238 FH 270", response.Echo);
         }
     }
 
@@ -932,6 +1004,33 @@ public class ScopeEntryTests
         }
     }
 
+    /// <summary>
+    /// The issue's example: <c>*J3</c> with a slew applies the 3 NM J-ring, shows no acceptance at all and clears the preview
+    /// area, as CRC's ResetInput does.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task StarsJRing_WithASlew_ShowsNothingAndClearsThePreview()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Stars);
+        try
+        {
+            FocusCanvas(window, view);
+            main.SelectedAircraft = AddAircraft(main, "UAL238", 5000);
+            Type(window, "*J3");
+
+            await EnterAsync(window, scope);
+
+            Assert.Equal(3.0, scope.RingsOf("UAL238").JRingNm);
+            Assert.Null(scope.EntryResponse);
+            Assert.Equal("", scope.EntryText);
+            Assert.False(view.EntryLayer.StarsArea.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task BareHnd_OnATrackWithNoHandoff_AnswersThePilotPathsRefusal()
     {
@@ -995,8 +1094,9 @@ public class ScopeEntryTests
         }
     }
 
+    /// <summary>A ring removal with no slewed track needs a track, so CRC answers FORMAT.</summary>
     [AvaloniaFact]
-    public async Task BareTpaRemoval_WithNoAircraftSelected_AnswersTheNoAircraftText()
+    public async Task BareTpaRemoval_WithNoAircraftSelected_AnswersFormat()
     {
         (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
         using (scope)
@@ -1006,7 +1106,7 @@ public class ScopeEntryTests
 
             await RunEntryAsync(scope, "*P");
 
-            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, MainViewModel.NoAircraftMatchedMessage, "*P", []), scope.EntryResponse);
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, StarsErrorText.Format, "*P", []), scope.EntryResponse);
             Assert.Null(scope.LastSentEntryText);
         }
     }
@@ -1336,14 +1436,36 @@ public class ScopeEntryTests
         }
     }
 
-    [AvaloniaFact]
-    public async Task BareJ_OnATrackWithNoJRing_SaysSo()
+    /// <summary>CRC answers a bare <c>*J</c> or <c>*P</c> on a track with no such ring with ILL FNCT ("not displaying a J-Ring").</summary>
+    [AvaloniaTheory]
+    [InlineData("*J")]
+    [InlineData("*P")]
+    public async Task BareTpaRemoval_OnATrackWithNoRing_AnswersIllFnct(string entry)
     {
         (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
         using (scope)
         {
             scope.ProfileKind = ScopeProfileKind.Stars;
             main.SelectedAircraft = AddAircraft(main, "UAL238", 5000);
+
+            await RunEntryAsync(scope, entry);
+
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, StarsErrorText.IllegalFunction, entry, []), scope.EntryResponse);
+            Assert.Null(scope.LastSentEntryText);
+        }
+    }
+
+    /// <summary>On Mixed the ring refusals keep YAAT's own wording: the CRC codes are the STARS layout's.</summary>
+    [AvaloniaFact]
+    public async Task BareJ_OnMixed_OnATrackWithNoJRing_KeepsYaatsText()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Mixed;
+            AircraftModel ac = AddAircraft(main, "UAL238", 5000);
+            ac.OwnerSectorCode = "1A";
+            main.SelectedAircraft = ac;
 
             await RunEntryAsync(scope, "*J");
 
@@ -1370,8 +1492,12 @@ public class ScopeEntryTests
         }
     }
 
+    /// <summary>
+    /// On STARS an accepted dot command shows nothing, as CRC's ResetInput leaves the response area: it applies and the
+    /// preview clears.
+    /// </summary>
     [AvaloniaFact]
-    public async Task ADotCommand_EchoesIntoTheFeedback_NotTheStatusLine()
+    public async Task ADotCommand_OnStars_AppliesSilently_LeavingTheResponseAreaEmpty()
     {
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Stars);
         try
@@ -1383,16 +1509,35 @@ public class ScopeEntryTests
             await EnterAsync(window, scope);
 
             Assert.Equal(60, scope.RangeNm);
-            ScopeEntryResponse response = Assert.IsType<ScopeEntryResponse>(scope.EntryResponse);
-            Assert.Equal(ScopeResponseKind.Text, response.Kind);
-            Assert.NotEqual("", response.Message);
-            Assert.StartsWith(Lines(view.EntryLayer.StarsArea)[0], response.Message, StringComparison.Ordinal);
+            Assert.Null(scope.EntryResponse);
+            Assert.False(view.EntryLayer.StarsArea.IsVisible);
+            Assert.Empty(Lines(view.EntryLayer.StarsArea));
             Assert.Equal(statusBefore, main.StatusText);
             Assert.Equal(Untouched, main.CommandText);
         }
         finally
         {
             window.Close();
+        }
+    }
+
+    /// <summary>ERAM's own feedback is untouched: an accepted ERAM entry still shows ACCEPT and its lines.</summary>
+    [AvaloniaFact]
+    public async Task EramEntry_Accepted_StillShowsItsFeedback()
+    {
+        (_, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Eram;
+            scope.EramEntrySender = _ => Task.FromResult(new ScopeEramEntryResultDto(true, ["ACCEPT", "INTERIM ALT", "UAL238"], null));
+
+            await RunEntryAsync(scope, "QQ 250 UAL238");
+
+            ScopeEntryResponse response = Assert.IsType<ScopeEntryResponse>(scope.EntryResponse);
+            Assert.Equal(ScopeResponseKind.Accept, response.Kind);
+            Assert.Equal("ACCEPT", response.Message);
+            Assert.Equal("QQ 250 UAL238", response.Echo);
+            Assert.Equal(["INTERIM ALT", "UAL238"], response.Detail);
         }
     }
 
@@ -2705,7 +2850,7 @@ public class ScopeEntryTests
         try
         {
             FocusCanvas(window, view);
-            Type(window, ".scope range 60");
+            Type(window, "FH 270");
             await EnterAsync(window, scope);
             Assert.NotNull(scope.EntryResponse);
 

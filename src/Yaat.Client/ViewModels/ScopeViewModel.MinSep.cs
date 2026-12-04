@@ -112,12 +112,17 @@ public sealed partial class ScopeViewModel
             { SecondCallsign: null } => MinSepNeedsTwoTracksMessage,
             _ => SetMinSep(read.Callsign, read.SecondCallsign),
         };
-        EntryResponse =
+        ShowResponse(
             (refusal is null)
                 ? new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, [])
-                : new ScopeEntryResponse(ScopeResponseKind.Error, refusal, entry, []);
+                : new ScopeEntryResponse(ScopeResponseKind.Error, refusal, entry, [])
+        );
         return true;
     }
+
+    // A second track the Scope cannot find: CRC's NO TRK on STARS, YAAT's own wording on ERAM and Mixed, whose layout is
+    // unchanged. YAAT's decision: CRC's ProcessMinimumSeparationCommand never re-checks the second track.
+    private string NoSecondTrackText => IsEramEntryLayout ? MainViewModel.NoAircraftMatchedMessage : StarsErrorText.NoTrack;
 
     private string? ClearMinSepEntry()
     {
@@ -139,7 +144,7 @@ public sealed partial class ScopeViewModel
 
         if (CallsignMatcher.Match(second, Main.Aircraft).Match is not { } b)
         {
-            return MainViewModel.NoAircraftMatchedMessage;
+            return NoSecondTrackText;
         }
 
         if (ReferenceEquals(a, b))
@@ -154,7 +159,7 @@ public sealed partial class ScopeViewModel
 
         if (!IsDisplayed(b))
         {
-            return MainViewModel.NoAircraftMatchedMessage;
+            return NoSecondTrackText;
         }
 
         ClearMinSep();

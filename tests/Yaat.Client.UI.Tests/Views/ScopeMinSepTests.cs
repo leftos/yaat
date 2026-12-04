@@ -250,6 +250,130 @@ public class ScopeMinSepTests
         }
     }
 
+    /// <summary>An accepted MIN shows the pair and nothing in the response area, as CRC's silent acceptance does.</summary>
+    [AvaloniaFact]
+    public async Task StarsMinSep_Accepted_ShowsNothing()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Stars);
+        try
+        {
+            AddConvergingPair(main, "UAL1", "DAL2");
+
+            await PairByClicksAsync(scope, "UAL1", "DAL2");
+
+            Assert.NotNull(scope.MinSep);
+            Assert.Null(scope.EntryResponse);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// A second clicked track that left the traffic answers NO TRK on STARS. YAAT's decision, not CRC's: CRC's
+    /// ProcessMinimumSeparationCommand never re-checks the second track.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task ASecondClick_OnATrackThatLeft_AnswersNoTrack()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Stars);
+        try
+        {
+            AddConvergingPair(main, "UAL1", "DAL2");
+            Assert.True(scope.TypeEntryText("MIN"));
+            scope.FillTrack("UAL1");
+            main.OnAircraftDeleted("DAL2");
+            Dispatcher.UIThread.RunJobs();
+
+            scope.FillTrackFromClick("DAL2");
+            await scope.LastEntryRun;
+
+            Assert.Null(scope.MinSep);
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, StarsErrorText.NoTrack, "MIN UAL1 DAL2", []), scope.EntryResponse);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// A second clicked track the Scope does not draw answers NO TRK on STARS, where a first one not displayed is CRC's ILL TRK.
+    /// YAAT's decision for the second: CRC's ProcessMinimumSeparationCommand never re-checks it.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task ASecondClick_OnATrackThatIsNotDisplayed_AnswersNoTrack()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Stars);
+        try
+        {
+            (_, AircraftModel b) = AddConvergingPair(main, "UAL1", "DAL2");
+            Assert.True(scope.TypeEntryText("MIN"));
+            scope.FillTrack("UAL1");
+            b.IsOnGround = true;
+
+            scope.FillTrackFromClick("DAL2");
+            await scope.LastEntryRun;
+
+            Assert.Null(scope.MinSep);
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, StarsErrorText.NoTrack, "MIN UAL1 DAL2", []), scope.EntryResponse);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    /// <summary>On Mixed a second track that left the traffic keeps YAAT's own wording: the CRC codes are the STARS layout's.</summary>
+    [AvaloniaFact]
+    public async Task ASecondClick_OnMixed_OnATrackThatLeft_KeepsYaatsText()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            AddConvergingPair(main, "UAL1", "DAL2");
+            Assert.True(scope.TypeEntryText("MIN"));
+            scope.FillTrack("UAL1");
+            main.OnAircraftDeleted("DAL2");
+            Dispatcher.UIThread.RunJobs();
+
+            scope.FillTrackFromClick("DAL2");
+            await scope.LastEntryRun;
+
+            Assert.Null(scope.MinSep);
+            Assert.Equal(MainViewModel.NoAircraftMatchedMessage, scope.EntryResponse?.Message);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    /// <summary>On Mixed a second track the Scope does not draw keeps YAAT's own wording too.</summary>
+    [AvaloniaFact]
+    public async Task ASecondClick_OnMixed_OnATrackThatIsNotDisplayed_KeepsYaatsText()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            (_, AircraftModel b) = AddConvergingPair(main, "UAL1", "DAL2");
+            Assert.True(scope.TypeEntryText("MIN"));
+            scope.FillTrack("UAL1");
+            b.IsOnGround = true;
+
+            scope.FillTrackFromClick("DAL2");
+            await scope.LastEntryRun;
+
+            Assert.Null(scope.MinSep);
+            Assert.Equal(MainViewModel.NoAircraftMatchedMessage, scope.EntryResponse?.Message);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
     [AvaloniaFact]
     public async Task MinOneTrackAndEnter_AnswersMustClickTwoTracks()
     {

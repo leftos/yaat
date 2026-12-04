@@ -159,7 +159,7 @@ public class ScopeDcbKeyUiTests
         });
 
     [AvaloniaFact]
-    public Task CtrlF1_Recentres_AndAnswersRadarCentred() =>
+    public Task CtrlF1_Recentres_AndShowsNothing() =>
         RunAsync(r =>
         {
             r.Vm.CenterLat = HomeLat + 1;
@@ -168,7 +168,7 @@ public class ScopeDcbKeyUiTests
             Press(r, Key.F1);
 
             Assert.Equal(HomeLat, r.Vm.CenterLat, 6);
-            Assert.Equal(MainViewModel.ScopeCentred, r.Vm.EntryResponse?.Message);
+            Assert.Null(r.Vm.EntryResponse);
             Assert.Equal("AB", r.Vm.EntryText);
             return Task.CompletedTask;
         });
@@ -202,7 +202,6 @@ public class ScopeDcbKeyUiTests
             Assert.Equal(!before, IsMapOn(r, 3));
             Assert.Equal(StarsDcbPage.Main, Bar(r).Page);
             Assert.False(r.Vm.IsBarSubmenuOpen);
-            Assert.Equal(ScopeResponseKind.Accept, r.Vm.EntryResponse?.Kind);
 
             Press(r, Key.F2);
             Type(r, "3");
@@ -210,6 +209,21 @@ public class ScopeDcbKeyUiTests
 
             Assert.Equal(before, IsMapOn(r, 3));
             Assert.Equal(StarsDcbPage.Main, Bar(r).Page);
+        });
+
+    /// <summary>A MAPS entry that toggles its map is accepted, and a STARS acceptance shows nothing, as CRC's does.</summary>
+    [AvaloniaFact]
+    public Task StarsMaps_Accepted_ShowsNothing() =>
+        RunAsync(async r =>
+        {
+            bool before = IsMapOn(r, 3);
+
+            Press(r, Key.F2);
+            Type(r, "3");
+            await EnterAsync(r);
+
+            Assert.Equal(!before, IsMapOn(r, 3));
+            Assert.Null(r.Vm.EntryResponse);
         });
 
     [AvaloniaFact]

@@ -52,7 +52,8 @@ internal readonly record struct ScopeResponseLine(string Text, bool IsMessage);
 /// as none of these sends nothing and is answered <see cref="FormatMessage"/>. A slow answer never overwrites a later entry's
 /// or a measure prompt. On a STARS profile the response goes at the next entry's first key, and an answer still in flight
 /// then is dropped: it never shows on the Scope (the terminal history still logs the entry). On ERAM and Mixed the response
-/// stays until the next entry is sent, and a late answer landing while that entry is typed still shows.
+/// stays until the next entry is sent, and a late answer landing while that entry is typed still shows. On STARS only a
+/// refusal shows in the response area, as CRC's short code; an accepted entry leaves it empty and the preview cleared.
 /// Esc clears both.
 /// </summary>
 public sealed partial class ScopeViewModel
@@ -368,8 +369,13 @@ public sealed partial class ScopeViewModel
     private void AnswerKey(ScopeEntryResponse response)
     {
         _entrySeq++;
-        EntryResponse = response;
+        ShowResponse(response);
     }
+
+    // Shows response in the Scope's one response area: on the STARS layout only a refusal shows there, an accepted entry
+    // leaving it empty and the preview cleared, as CRC's ResetInput does; ERAM and Mixed show the server's feedback as it comes.
+    private void ShowResponse(ScopeEntryResponse response) =>
+        EntryResponse = ((response.Kind == ScopeResponseKind.Error) || IsEramEntryLayout) ? response : null;
 
     private static ScopeEntryResponse KeyError(string message, string echo) => new(ScopeResponseKind.Error, message, echo, []);
 
@@ -683,7 +689,7 @@ public sealed partial class ScopeViewModel
     {
         if (seq == _entrySeq)
         {
-            EntryResponse = response;
+            ShowResponse(response);
         }
     }
 
@@ -739,7 +745,7 @@ public sealed partial class ScopeViewModel
         Main.AddHistory("", entry);
         if (!ToggleMapByStarsId(mapId))
         {
-            EntryResponse = new ScopeEntryResponse(ScopeResponseKind.Error, StarsErrorText.IllegalMap, entry, []);
+            ShowResponse(new ScopeEntryResponse(ScopeResponseKind.Error, StarsErrorText.IllegalMap, entry, []));
             return true;
         }
 
@@ -748,7 +754,7 @@ public sealed partial class ScopeViewModel
             LeaveBarSubmenus();
         }
 
-        EntryResponse = new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, []);
+        ShowResponse(new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, []));
         return true;
     }
 
@@ -835,7 +841,7 @@ public sealed partial class ScopeViewModel
     // the response.
     private async Task SendEntryAsync(string entry, string sendText, CommandScheme scheme, int seq)
     {
-        var sink = new ScopeEntrySink(Main);
+        var sink = new ScopeEntrySink(Main, StarsRefusalCode);
         try
         {
             LastSentEntryText = sendText;
@@ -854,6 +860,18 @@ public sealed partial class ScopeViewModel
 
         Answer(seq, CaInhibitAnswer(sendText, sink.ResponseTo(entry)));
     }
+
+    // CRC's short code for a refusal the pilot path words long, on the STARS layout; any other text as it came. ERAM and Mixed
+    // keep the pilot path's own wording.
+    private string StarsRefusalCode(string error) =>
+        IsEramEntryLayout
+            ? error
+            : error switch
+            {
+                MainViewModel.NoAircraftMatchedMessage => StarsErrorText.NoTrack,
+                MainViewModel.SelectAircraftFirstMessage => StarsErrorText.Format,
+                _ => error,
+            };
 
     /// <summary>
     /// <paramref name="response"/>, unless <paramref name="sendText"/> is a CA inhibit (<c>CAINH</c>, which STARS <c>CA K</c>
@@ -1049,12 +1067,14 @@ public sealed partial class ScopeViewModel
     private static TrackPositionIdentity RedirectedByOf(AircraftModel ac) =>
         new(ac.HandoffRedirectedByCallsign, ac.HandoffRedirectedByFacilityId, ac.HandoffRedirectedBySectorCode);
 
-    // Bare *J / *P: the slewed track's ring of that kind, at its size, which the ring command toggles off.
+    // Bare *J / *P: the slewed track's ring of that kind, at its size, which the ring command toggles off. With no slew it is
+    // CRC's FORMAT, a ring removal needing a track; on a track with no such ring CRC's ILL FNCT ("Selected track is not
+    // displaying a J-Ring"). ERAM and Mixed keep YAAT's own wording, their layout unchanged.
     private (string? Text, string? Refusal) ResolveRingRemoval(ScopeRingTool tool, AircraftModel? slewed)
     {
         if (slewed is not { } ac)
         {
-            return (null, MainViewModel.NoAircraftMatchedMessage);
+            return (null, IsEramEntryLayout ? MainViewModel.NoAircraftMatchedMessage : StarsErrorText.Format);
         }
 
         ScopeTrackRings rings = RingsOf(ac.Callsign);
@@ -1062,8 +1082,12 @@ public sealed partial class ScopeViewModel
         string kind = ScopeRingTools.NameOf(tool);
         return (size is { } nm)
             ? ($".scope rings {kind} {nm.ToString("0.#", CultureInfo.InvariantCulture)} {ac.Callsign}", null)
-            : (null, $"No {((tool == ScopeRingTool.JRing) ? "J-ring" : "cone")} on {ac.Callsign}");
+            : (null, NoRingText(tool, ac.Callsign));
     }
+
+    // A track with no ring of the kind asked for: CRC's ILL FNCT on STARS, YAAT's own wording on ERAM and Mixed.
+    private string NoRingText(ScopeRingTool tool, string callsign) =>
+        IsEramEntryLayout ? $"No {((tool == ScopeRingTool.JRing) ? "J-ring" : "cone")} on {callsign}" : StarsErrorText.IllegalFunction;
 
     // A new entry on STARS takes the place of the response shown in its one area, and drops the answer of a run still in flight.
     private void SetEntry(string text)
@@ -1089,7 +1113,7 @@ public sealed partial class ScopeViewModel
     /// Where a Scope entry reports: its last error or status becomes the Scope's response, its history and warnings go to the
     /// terminal as the command line's do, and its clear does nothing, as the Scope empties its preview on every Enter.
     /// </summary>
-    private sealed class ScopeEntrySink(MainViewModel main) : ICommandTextSink
+    private sealed class ScopeEntrySink(MainViewModel main, Func<string, string> refusalCode) : ICommandTextSink
     {
         private string? _error;
         private string _status = "";
@@ -1111,7 +1135,7 @@ public sealed partial class ScopeViewModel
         public void AddWarning(string message) => main.AddWarningEntry(message);
 
         public ScopeEntryResponse ResponseTo(string entry) =>
-            _error is { } error ? new ScopeEntryResponse(ScopeResponseKind.Error, error, entry, [])
+            _error is { } error ? new ScopeEntryResponse(ScopeResponseKind.Error, refusalCode(error), entry, [])
             : string.IsNullOrWhiteSpace(_status) ? new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, [])
             : new ScopeEntryResponse(ScopeResponseKind.Text, _status, entry, []);
     }
