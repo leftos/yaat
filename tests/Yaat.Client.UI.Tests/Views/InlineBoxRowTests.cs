@@ -184,7 +184,7 @@ public class InlineBoxRowTests
     private static void AssertBarShown(InlineBoxRow row)
     {
         Assert.True(row.Refusal.Underline.IsVisible, "A refused text should show the red bar over the box's bottom edge.");
-        Assert.Equal(FlyoutPanelParts.RefusalBrush, row.Refusal.Underline.Background);
+        Assert.Equal(PaletteColor.Of(FlyoutPanelParts.RefusalKey), PaletteColor.Of(row.Refusal.Underline.Background));
     }
 
     /// <summary>The test's reader: blank waits, <c>bad</c> is refused, anything else is said.</summary>

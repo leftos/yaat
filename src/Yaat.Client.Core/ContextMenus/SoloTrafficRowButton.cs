@@ -3,7 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.ContextMenus;
 
@@ -15,18 +15,16 @@ namespace Yaat.Client.ContextMenus;
 /// </summary>
 public sealed class SoloTrafficRowButton : Button
 {
-    private readonly TextBlock _mark = new TextBlock()
-    {
-        Foreground = FlyoutPanelParts.NowEdge,
-        VerticalAlignment = VerticalAlignment.Center,
-    }.UseSmall();
-    internal static readonly IImmutableSolidColorBrush PointedFill = new ImmutableSolidColorBrush(Color.FromArgb(0x21, 0x8F, 0xC1, 0xFF));
-    private static readonly IImmutableSolidColorBrush TypeBrush = new ImmutableSolidColorBrush(Color.Parse("#9AA3AD"));
-    private static readonly IImmutableSolidColorBrush LegBrush = new ImmutableSolidColorBrush(Color.Parse("#E4E7EB"));
-    private static readonly IImmutableSolidColorBrush YourCallBrush = new ImmutableSolidColorBrush(Color.Parse("#7FD1B9"));
+    private readonly TextBlock _mark = new TextBlock() { VerticalAlignment = VerticalAlignment.Center }
+        .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.NowEdgeKey)
+        .UseSmall();
+    internal const string PointedFillKey = ThemeKeys.Hover;
+    private const string TypeKey = ThemeKeys.TextSubtle;
+    private const string LegKey = ThemeKeys.Text;
+    private const string YourCallKey = ThemeKeys.Success;
     private readonly TextBlock _name = new TextBlock() { FontWeight = FontWeight.SemiBold }.UseBody();
-    private readonly TextBlock _type = new TextBlock() { Foreground = TypeBrush }.UseBody();
-    private readonly TextBlock _leg = new TextBlock() { Foreground = LegBrush }.UseSmall();
+    private readonly TextBlock _type = new TextBlock().Paint(TextBlock.ForegroundProperty, TypeKey).UseBody();
+    private readonly TextBlock _leg = new TextBlock().Paint(TextBlock.ForegroundProperty, LegKey).UseSmall();
     private readonly TextBlock _where = GroundTrafficLook.Subtle("", MenuText.SmallKey);
     private readonly TextBlock _command = FlyoutPanelParts.CommandText("");
     private string _notes = "";
@@ -62,7 +60,7 @@ public sealed class SoloTrafficRowButton : Button
         _leg.VerticalAlignment = VerticalAlignment.Bottom;
         FlyoutPanelParts.Mono(_name);
         FlyoutPanelParts.Mono(_type);
-        _command.Foreground = YourCallBrush;
+        _command.Paint(TextBlock.ForegroundProperty, YourCallKey);
         _command.Opacity = 1;
         column.Children.Add(_where);
         Grid.SetColumn(column, 1);
@@ -104,16 +102,16 @@ public sealed class SoloTrafficRowButton : Button
     /// </summary>
     internal void Light(bool lit)
     {
-        Background = lit ? PointedFill : Brushes.Transparent;
+        this.Paint(BackgroundProperty, lit ? PointedFillKey : null);
         if (lit)
         {
-            Resources["ButtonBackgroundPointerOver"] = PointedFill;
-            Resources["ButtonBackgroundPressed"] = PointedFill;
+            this.SetThemedResource("ButtonBackgroundPointerOver", PointedFillKey);
+            this.SetThemedResource("ButtonBackgroundPressed", PointedFillKey);
         }
         else
         {
-            Resources.Remove("ButtonBackgroundPointerOver");
-            Resources.Remove("ButtonBackgroundPressed");
+            this.RemoveThemedResource("ButtonBackgroundPointerOver");
+            this.RemoveThemedResource("ButtonBackgroundPressed");
         }
     }
 

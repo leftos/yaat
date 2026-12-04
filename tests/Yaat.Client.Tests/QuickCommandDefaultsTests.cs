@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless.XUnit;
@@ -6,6 +7,7 @@ using Xunit;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
+using Yaat.Client.Theming;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Situation;
 
@@ -489,13 +491,19 @@ public class QuickCommandDefaultsTests
     [AvaloniaFact]
     public void ForceMarkedGlyph_DrawsTheAmberDiscOverItsPath()
     {
-        Canvas forced = Assert.IsType<Canvas>(QuickCommandStrip.GlyphIcon(QuickCommandGlyphs.For(MenuIds.ApproachClearedForce)!).Child);
+        Viewbox forcedIcon = QuickCommandStrip.GlyphIcon(QuickCommandGlyphs.For(MenuIds.ApproachClearedForce)!);
+        Canvas forced = Assert.IsType<Canvas>(forcedIcon.Child);
         Canvas plain = Assert.IsType<Canvas>(QuickCommandStrip.GlyphIcon(QuickCommandGlyphs.For(MenuIds.ApproachCleared)!).Child);
 
         Assert.Single(plain.Children);
         Assert.Equal(3, forced.Children.Count);
         Ellipse disc = Assert.IsType<Ellipse>(forced.Children[1]);
-        Assert.Equal(Color.Parse("#FFB259"), Assert.IsAssignableFrom<ISolidColorBrush>(disc.Fill).Color);
+        // The disc's fill is a themed brush, resolved once the icon is in a tree.
+        var window = new Window { Content = forcedIcon };
+        window.Show();
+        Assert.True(Application.Current!.TryGetResource(ThemeKeys.Warning, Application.Current.ActualThemeVariant, out object? warning));
+        Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(warning).Color, Assert.IsAssignableFrom<ISolidColorBrush>(disc.Fill).Color);
         Assert.IsType<Avalonia.Controls.Shapes.Path>(forced.Children[2]);
+        window.Close();
     }
 }

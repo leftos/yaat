@@ -8,11 +8,11 @@ using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
+using Yaat.Client.Theming;
 using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -77,26 +77,25 @@ public static class QuickCommandStrip
     private const double CategoryLabelMinHeight = 12;
     private const string NotchPath = "M6 0V6H0z";
     private const string ButtonPresenterPart = "PART_ContentPresenter";
-    private static readonly Color NotchColor = Color.Parse("#9AA3AD");
-    private static readonly Color WellBackground = Color.Parse("#1F2226");
-    private static readonly Color WellPointerOverBackground = Color.Parse("#2C3036");
-    private static readonly Color WellPressedBackground = Color.Parse("#16181B");
-    private static readonly Color StickyBackground = Color.Parse("#24406A");
+    private const string NotchKey = ThemeKeys.TextSubtle;
+    private const string WellPointerOverKey = ThemeKeys.Hover;
+    private const string WellPressedKey = ThemeKeys.Selection;
+    private const string StickyKey = ThemeKeys.ToggleOnFill;
 
-    /// <summary>The dark well a strip button's glyph sits in at rest; the Settings preview draws its cells on it too.</summary>
-    public static IImmutableSolidColorBrush WellBrush { get; } = new ImmutableSolidColorBrush(WellBackground);
+    /// <summary>The palette key of the well a strip button's glyph sits in at rest; the Settings preview draws its cells on it too.</summary>
+    public const string WellKey = ThemeKeys.ChipFill;
 
     /// <summary>A category label's text and tick.</summary>
-    private static readonly IImmutableSolidColorBrush CategoryLabelBrush = new ImmutableSolidColorBrush(Color.Parse("#AEB6BF"));
+    private const string CategoryLabelKey = ThemeKeys.TextSubtle;
 
     /// <summary>The rule that follows a category label.</summary>
-    private static readonly IImmutableSolidColorBrush CategoryRuleBrush = new ImmutableSolidColorBrush(Color.Parse("#4C5158"));
+    private const string CategoryRuleKey = ThemeKeys.Divider;
 
     /// <summary>The rule between two segments of a row.</summary>
-    private static readonly IImmutableSolidColorBrush SegmentSeparatorBrush = new ImmutableSolidColorBrush(Color.Parse("#6A7078"));
+    private const string SegmentSeparatorKey = ThemeKeys.Border;
 
     /// <summary>The force mark's disc, the amber of the approach flyout's force badge outline.</summary>
-    private static readonly IImmutableSolidColorBrush ForceMarkBrush = new ImmutableSolidColorBrush(Color.Parse("#FFB259"));
+    private const string ForceMarkKey = ThemeKeys.Warning;
     private static readonly ILogger Log = AppLog.CreateLogger("QuickCommandStrip");
     private static readonly ConditionalWeakTable<MenuItem, IStripFlyoutContent> FlyoutContents = [];
     private static readonly ConditionalWeakTable<MenuItem, string> InertLabels = [];
@@ -287,12 +286,10 @@ public static class QuickCommandStrip
 
     /// <summary>The 1 px rule between two segments of a row, centred in the <see cref="Gap"/> that parts them.</summary>
     private static Border SegmentSeparator() =>
-        new()
-        {
-            Width = 1,
-            Margin = new Thickness(Math.Floor((Gap - 1) / 2), 4, Math.Ceiling((Gap - 1) / 2), 4),
-            Background = SegmentSeparatorBrush,
-        };
+        new Border { Width = 1, Margin = new Thickness(Math.Floor((Gap - 1) / 2), 4, Math.Ceiling((Gap - 1) / 2), 4) }.Paint(
+            Border.BackgroundProperty,
+            SegmentSeparatorKey
+        );
 
     /// <summary>
     /// A segment's label line: for <paramref name="category"/>, a 3 px tick, the label upper-cased and a rule filling the
@@ -308,38 +305,30 @@ public static class QuickCommandStrip
         };
         if (category is { } named)
         {
-            var tick = new Border
+            Border tick = new Border
             {
                 Width = 3,
                 CornerRadius = new CornerRadius(1),
                 Margin = new Thickness(0, 1, 6, 1),
-                Background = CategoryLabelBrush,
-            };
+            }.Paint(Border.BackgroundProperty, CategoryLabelKey);
             TextBlock text = new TextBlock
             {
                 Text = MenuCategories.Label(named).ToUpperInvariant(),
                 FontWeight = FontWeight.SemiBold,
-                Foreground = CategoryLabelBrush,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 6, 0),
             }
                 .UseSmall()
-                .UseSmallTracking(CategoryLabelTracking);
+                .UseSmallTracking(CategoryLabelTracking)
+                .Paint(TextBlock.ForegroundProperty, CategoryLabelKey);
             DockPanel.SetDock(tick, Dock.Left);
             DockPanel.SetDock(text, Dock.Left);
             line.Children.Add(tick);
             line.Children.Add(text);
         }
 
-        line.Children.Add(
-            new Border
-            {
-                Height = 1,
-                VerticalAlignment = VerticalAlignment.Center,
-                Background = CategoryRuleBrush,
-            }
-        );
+        line.Children.Add(new Border { Height = 1, VerticalAlignment = VerticalAlignment.Center }.Paint(Border.BackgroundProperty, CategoryRuleKey));
         return line;
     }
 
@@ -382,11 +371,10 @@ public static class QuickCommandStrip
                 new Path
                 {
                     Data = Geometry.Parse(glyph.PathData),
-                    Stroke = new SolidColorBrush(FamilyColor(glyph.Family)),
                     StrokeThickness = GlyphStrokeThickness,
                     StrokeLineCap = PenLineCap.Round,
                     StrokeJoin = PenLineJoin.Round,
-                },
+                }.Paint(Avalonia.Controls.Shapes.Shape.StrokeProperty, FamilyKey(glyph.Family)),
             },
         };
         if (glyph.HasForceMark)
@@ -416,20 +404,20 @@ public static class QuickCommandStrip
 
     /// <summary>
     /// Draws the force mark on a glyph's view box: an amber disc in the lower right with an "!" cut into it, both ringed and
-    /// drawn in the strip's well colour (<see cref="WellBrush"/>) to part the disc from the glyph's strokes.
+    /// drawn in the strip's well colour (<see cref="WellKey"/>) to part the disc from the glyph's strokes.
     /// </summary>
     private static void AddForceMark(Canvas canvas)
     {
         const double centre = 19;
         const double radius = 4.6;
-        var disc = new Ellipse
+        Ellipse disc = new Ellipse
         {
             Width = 2 * radius,
             Height = 2 * radius,
-            Fill = ForceMarkBrush,
-            Stroke = WellBrush,
             StrokeThickness = 1.6,
-        };
+        }
+            .Paint(Avalonia.Controls.Shapes.Shape.FillProperty, ForceMarkKey)
+            .Paint(Avalonia.Controls.Shapes.Shape.StrokeProperty, WellKey);
         Canvas.SetLeft(disc, centre - radius);
         Canvas.SetTop(disc, centre - radius);
         canvas.Children.Add(disc);
@@ -437,10 +425,9 @@ public static class QuickCommandStrip
             new Path
             {
                 Data = Geometry.Parse("M19 16.7v2.5 M19 21.3v.05"),
-                Stroke = WellBrush,
                 StrokeThickness = 1.8,
                 StrokeLineCap = PenLineCap.Round,
-            }
+            }.Paint(Avalonia.Controls.Shapes.Shape.StrokeProperty, WellKey)
         );
     }
 
@@ -476,15 +463,19 @@ public static class QuickCommandStrip
     public static IReadOnlyList<QuickCommandStripRow<Button>> Layout(MenuItem strip) =>
         Layouts.TryGetValue(strip, out IReadOnlyList<QuickCommandStripRow<Button>>? rows) ? rows : [];
 
-    /// <summary>The colour a glyph of <paramref name="family"/> is drawn in.</summary>
-    public static Color FamilyColor(QuickCommandGlyphFamily family) =>
+    /// <summary>
+    /// The palette key of the colour a glyph of <paramref name="family"/> is drawn in: tower amber (warning), ground green
+    /// (success), flight blue (accent), pattern in the text color and scope and sim in the subtle text, so the five stay apart
+    /// on both themes.
+    /// </summary>
+    public static string FamilyKey(QuickCommandGlyphFamily family) =>
         family switch
         {
-            QuickCommandGlyphFamily.Tower => Color.Parse("#FFC062"),
-            QuickCommandGlyphFamily.Ground => Color.Parse("#6EE0CE"),
-            QuickCommandGlyphFamily.Flight => Color.Parse("#A8CAFF"),
-            QuickCommandGlyphFamily.Pattern => Color.Parse("#DDBDFF"),
-            QuickCommandGlyphFamily.ScopeAndSim => Color.Parse("#DCE2E8"),
+            QuickCommandGlyphFamily.Tower => ThemeKeys.Warning,
+            QuickCommandGlyphFamily.Ground => ThemeKeys.Success,
+            QuickCommandGlyphFamily.Flight => ThemeKeys.Accent,
+            QuickCommandGlyphFamily.Pattern => ThemeKeys.Text,
+            QuickCommandGlyphFamily.ScopeAndSim => ThemeKeys.TextSubtle,
             _ => throw new ArgumentOutOfRangeException(nameof(family), family, "Unknown quick-command glyph family."),
         };
 
@@ -638,18 +629,18 @@ public static class QuickCommandStrip
     {
         const double diameter = 8;
         const double inset = 6 - (diameter / 2);
-        var dot = new Ellipse
+        Ellipse dot = new Ellipse
         {
             Width = diameter,
             Height = diameter,
-            Fill = ReportWhenFlyout.ArmedBrush,
-            Stroke = WellBrush,
             StrokeThickness = 1.6,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, inset, inset, 0),
             IsHitTestVisible = false,
-        };
+        }
+            .Paint(Ellipse.FillProperty, ReportWhenFlyout.ArmedKey)
+            .Paint(Ellipse.StrokeProperty, WellKey);
         dot.Classes.Add(ArmedDotClass);
         return dot;
     }
@@ -696,9 +687,9 @@ public static class QuickCommandStrip
     /// </summary>
     private static Style[] ButtonStyles() =>
         [
-            PresenterStyle(x => StripButton(x), WellBackground),
-            PresenterStyle(x => StripButton(x).Class(":pointerover"), WellPointerOverBackground),
-            PresenterStyle(x => StripButton(x).Class(":pressed"), WellPressedBackground),
+            PresenterStyle(x => StripButton(x), WellKey),
+            PresenterStyle(x => StripButton(x).Class(":pointerover"), WellPointerOverKey),
+            PresenterStyle(x => StripButton(x).Class(":pressed"), WellPressedKey),
             new(x =>
                 Selectors.Or(
                     Presenter(StripButton(x).Class(StickyClass)),
@@ -707,12 +698,12 @@ public static class QuickCommandStrip
                 )
             )
             {
-                Setters = { new Setter(ContentPresenter.BackgroundProperty, new SolidColorBrush(StickyBackground)) },
+                Setters = { new Setter(ContentPresenter.BackgroundProperty, MenuColors.SetterValue(StickyKey)) },
             },
         ];
 
-    private static Style PresenterStyle(Func<Selector?, Selector> button, Color background) =>
-        new(x => Presenter(button(x))) { Setters = { new Setter(ContentPresenter.BackgroundProperty, new SolidColorBrush(background)) } };
+    private static Style PresenterStyle(Func<Selector?, Selector> button, string backgroundKey) =>
+        new(x => Presenter(button(x))) { Setters = { new Setter(ContentPresenter.BackgroundProperty, MenuColors.SetterValue(backgroundKey)) } };
 
     private static Selector StripButton(Selector? x) => x.OfType<Button>().Class(ButtonClass);
 
@@ -956,16 +947,15 @@ public static class QuickCommandStrip
 
     /// <summary>The corner notch that marks a button opening a submenu.</summary>
     private static Path Notch() =>
-        new()
+        new Path
         {
             Data = Geometry.Parse(NotchPath),
-            Fill = new SolidColorBrush(NotchColor),
             Width = 6,
             Height = 6,
             Margin = new Thickness(0, 0, 3, 3),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Bottom,
-        };
+        }.Paint(Avalonia.Controls.Shapes.Shape.FillProperty, NotchKey);
 }
 
 /// <summary>
@@ -1113,16 +1103,13 @@ public sealed class QuickCommandLabelLine : MenuItem
     /// </summary>
     private sealed class Marquee : Control
     {
-        private static readonly IImmutableSolidColorBrush DashBrush = new ImmutableSolidColorBrush(Color.Parse("#9A9A9A"));
-        private static readonly IImmutableSolidColorBrush CommandBrush = new ImmutableSolidColorBrush(Color.Parse("#B8B8B8"));
-
         private readonly TextBlock _sizer;
         private readonly TextBlock _text = new() { TextWrapping = TextWrapping.NoWrap };
 
         // The name takes the line's foreground: the full-contrast text color while a label shows (ActiveClass).
         private readonly Run _name = new Run().UseBody();
-        private readonly Run _dash = new Run { Foreground = DashBrush }.UseBody();
-        private readonly Run _command = new Run { Foreground = CommandBrush }.UseSmall();
+        private readonly Run _dash = new Run().UseBody().Paint(TextElement.ForegroundProperty, ThemeKeys.TextSubtle);
+        private readonly Run _command = new Run().UseSmall().Paint(TextElement.ForegroundProperty, ThemeKeys.TextSubtle);
         private static readonly TimeSpan FramePeriod = TimeSpan.FromSeconds(1.0 / 60);
 
         private readonly TranslateTransform _shift = new();

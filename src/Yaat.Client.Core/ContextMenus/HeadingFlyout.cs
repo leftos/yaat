@@ -8,8 +8,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using Avalonia.Threading;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.ContextMenus;
 
@@ -233,13 +233,13 @@ public sealed class HeadingFlyoutHost() : FlyoutPanelHost("heading flyout", "hea
 public sealed class HeadingFlyoutPanel : StackPanel, IFlyoutPanel
 {
     private const double ChipColumnWidth = 56;
-    private static readonly IImmutableSolidColorBrush ReadoutBrush = new ImmutableSolidColorBrush(Color.Parse("#CFD5DC"));
+    private const string ReadoutKey = ThemeKeys.Text;
 
     private readonly HeadingFlyoutPreset _preset;
     private readonly IMenuAircraft? _aircraft;
     private readonly Func<string, Task> _choose;
-    private readonly TextBlock _title = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
-    private readonly TextBlock _titleNow = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _title = new TextBlock().Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey).UseSmall();
+    private readonly TextBlock _titleNow = new TextBlock().Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey).UseSmall();
     private readonly TextBlock _presentNote = new TextBlock() { Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center }.UseBody();
     private readonly List<ToggleButton> _toggles = [];
     private readonly List<Button> _leftChips;
@@ -314,12 +314,13 @@ public sealed class HeadingFlyoutPanel : StackPanel, IFlyoutPanel
     public TextBlock Readout { get; } =
         new TextBlock()
         {
-            Foreground = ReadoutBrush,
             TextAlignment = TextAlignment.Center,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(11, 4, 11, 7),
             MinHeight = 18,
-        }.UseBody();
+        }
+            .Paint(TextBlock.ForegroundProperty, ReadoutKey)
+            .UseBody();
 
     /// <summary>The command the box sends now; null while it cannot send.</summary>
     public string? BoxCommand => HeadingFlyout.BoxCommand(Box.Text ?? "", Verb);
@@ -547,10 +548,11 @@ public sealed class HeadingFlyoutPanel : StackPanel, IFlyoutPanel
             new TextBlock
             {
                 Text = label,
-                Foreground = FlyoutPanelParts.TitleBrush,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 0, 0, 1),
-            }.UseSmall()
+            }
+                .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+                .UseSmall()
         );
         column.Children.AddRange(chips);
         return column;

@@ -8,8 +8,8 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using Avalonia.Threading;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.ContextMenus;
 
@@ -160,10 +160,10 @@ public sealed class ApproachFlyoutHost : Border
 /// </summary>
 public sealed class ApproachFlyoutPanel : StackPanel
 {
-    private static readonly IImmutableSolidColorBrush StripFill = new ImmutableSolidColorBrush(Color.Parse("#1F2226"));
-    private static readonly IImmutableSolidColorBrush StripLine = new ImmutableSolidColorBrush(Color.Parse("#3A414B"));
-    private static readonly IImmutableSolidColorBrush StripAccent = new ImmutableSolidColorBrush(Color.Parse("#E0A84A"));
-    private static readonly IImmutableSolidColorBrush ConfirmFill = new ImmutableSolidColorBrush(Color.Parse("#2C5FA6"));
+    private const string StripFillKey = ThemeKeys.ChipFill;
+    private const string StripLineKey = ThemeKeys.Border;
+    private const string StripAccentKey = ThemeKeys.Warning;
+    private const string ConfirmFillKey = ThemeKeys.Selection;
 
     private readonly ApproachFlyoutModel _model;
     private readonly Func<string, Task> _choose;
@@ -390,12 +390,9 @@ public sealed class ApproachFlyoutPanel : StackPanel
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                new TextBlock
-                {
-                    Text = _model.Title,
-                    Foreground = FlyoutPanelParts.TitleBrush,
-                    VerticalAlignment = VerticalAlignment.Center,
-                }.UseSmall(),
+                new TextBlock { Text = _model.Title, VerticalAlignment = VerticalAlignment.Center }
+                    .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+                    .UseSmall(),
             },
         };
         if (_model.Spec.IsForced)
@@ -706,17 +703,10 @@ public sealed class ApproachFlyoutPanel : StackPanel
         };
         // Named without the command: the row only opens the confirmation strip, whose Confirm sends it.
         AutomationProperties.SetName(row, ApproachCancelIfr.Label);
-        var confirm = new Button
-        {
-            Content = "Confirm",
-            Background = ConfirmFill,
-            Padding = new Thickness(14, 4),
-        };
+        Button confirm = new Button { Content = "Confirm", Padding = new Thickness(14, 4) }.Paint(Button.BackgroundProperty, ConfirmFillKey);
         var back = new Button { Content = "Back", Padding = new Thickness(14, 4) };
-        var strip = new Border
+        Border strip = new Border
         {
-            Background = StripFill,
-            BorderBrush = StripLine,
             BorderThickness = new Thickness(3, 1, 1, 1),
             CornerRadius = new CornerRadius(4),
             Margin = new Thickness(41, 2, 6, 4),
@@ -738,8 +728,10 @@ public sealed class ApproachFlyoutPanel : StackPanel
                     },
                 },
             },
-        };
-        strip.BorderBrush = StripAccent;
+        }
+            .Paint(Border.BorderBrushProperty, StripLineKey)
+            .Paint(Border.BackgroundProperty, StripFillKey);
+        strip.Paint(Border.BorderBrushProperty, StripAccentKey);
         AutomationProperties.SetName(strip, "Confirm cancel IFR");
         MenuCommandText.SetCommand(confirm, ApproachCancelIfr.Command);
         row.Click += (_, e) =>
@@ -910,13 +902,13 @@ public sealed class ApproachFlyoutPanel : StackPanel
 /// </summary>
 internal static class ApproachRowView
 {
-    private static readonly IImmutableSolidColorBrush BadgeBrush = new ImmutableSolidColorBrush(Color.Parse("#E0A84A"));
-    private static readonly IImmutableSolidColorBrush ForceFill = new ImmutableSolidColorBrush(Color.Parse("#4A3111"));
-    private static readonly IImmutableSolidColorBrush ForceLine = new ImmutableSolidColorBrush(Color.Parse("#FFB259"));
-    private static readonly IImmutableSolidColorBrush ForceText = new ImmutableSolidColorBrush(Color.Parse("#FFD08A"));
+    private const string BadgeKey = ThemeKeys.Warning;
+    private const string ForceFillKey = ThemeKeys.ChipFill;
+    private const string ForceLineKey = ThemeKeys.Warning;
+    private const string ForceTextKey = ThemeKeys.Warning;
 
     /// <summary>The amber of a forced command (a forced approach row's, the PTAC flyout's rows with Forced on).</summary>
-    internal static readonly IImmutableSolidColorBrush ForcedCommand = new ImmutableSolidColorBrush(Color.Parse("#FFC062"));
+    internal const string ForcedCommandKey = ThemeKeys.Warning;
 
     public static Grid Build(ApproachRow row, QuickCommandGlyph instrumentGlyph, QuickCommandGlyph visualGlyph)
     {
@@ -939,10 +931,11 @@ internal static class ApproachRowView
         TextBlock kind = new TextBlock
         {
             Text = row.KindText,
-            Foreground = FlyoutPanelParts.TitleBrush,
             Margin = new Thickness(14, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-        }.UseSmall();
+        }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseSmall();
         Grid.SetColumn(kind, 2);
         grid.Children.Add(kind);
 
@@ -956,7 +949,7 @@ internal static class ApproachRowView
         }.UseBody();
         if (row.IsForced)
         {
-            command.Foreground = ForcedCommand;
+            command.Paint(TextBlock.ForegroundProperty, ForcedCommandKey);
         }
 
         command.Bind(TextBlock.FontFamilyProperty, command.GetResourceObservable(QuickCommandStrip.MonoFontKey));
@@ -971,7 +964,7 @@ internal static class ApproachRowView
         List<Control> parts = [new TextBlock { Text = row.Name, VerticalAlignment = VerticalAlignment.Center }];
         if (row.Badge is { } badge)
         {
-            parts.Add(Badge(badge, BadgeBrush, null, BadgeBrush, FontWeight.Normal));
+            parts.Add(Badge(badge, BadgeKey, null, BadgeKey, FontWeight.Normal));
         }
 
         if (row.IsForced)
@@ -1006,24 +999,21 @@ internal static class ApproachRowView
     }
 
     /// <summary>The force mark a forced row, and a forced verb's title line, carry after the name.</summary>
-    public static Border ForceBadge() => Badge(ApproachRow.ForceMark, ForceLine, ForceFill, ForceText, FontWeight.SemiBold);
+    public static Border ForceBadge() => Badge(ApproachRow.ForceMark, ForceLineKey, ForceFillKey, ForceTextKey, FontWeight.SemiBold);
 
-    private static Border Badge(string text, IBrush line, IBrush? fill, IBrush foreground, FontWeight weight) =>
-        new()
+    private static Border Badge(string text, string line, string? fill, string foreground, FontWeight weight) =>
+        new Border
         {
-            BorderBrush = line,
-            Background = fill,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(3),
             Padding = new Thickness(4, 0),
             // Hugs its text: the last part of the name view sits in a star column and would otherwise stretch across the row.
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
-            {
-                Text = text,
-                FontWeight = weight,
-                Foreground = foreground,
-            }.UseSmall(),
-        };
+            Child = new TextBlock { Text = text, FontWeight = weight }
+                .UseSmall()
+                .Paint(TextBlock.ForegroundProperty, foreground),
+        }
+            .Paint(Border.BorderBrushProperty, line)
+            .Paint(Border.BackgroundProperty, fill);
 }

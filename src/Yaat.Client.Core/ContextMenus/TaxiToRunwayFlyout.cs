@@ -9,10 +9,10 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
+using Yaat.Client.Theming;
 using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.ContextMenus;
@@ -49,9 +49,10 @@ public static class TaxiToRunwayFlyout
 
     private static readonly ILogger Log = AppLog.CreateLogger("TaxiToRunwayFlyout");
 
-    private static readonly IImmutableSolidColorBrush RunwayBadgeBrush = new ImmutableSolidColorBrush(Color.Parse("#E8A33D"));
-    private static readonly IImmutableSolidColorBrush TitleBrush = FlyoutPanelParts.TitleBrush;
-    private static readonly IImmutableSolidColorBrush NameBrush = new ImmutableSolidColorBrush(Color.Parse("#E4E7EB"));
+    /// <summary>The runway badge's outline and text: the runway amber, darkened on the light theme to stay readable on white.</summary>
+    private const string RunwayBadgeKey = ThemeKeys.Warning;
+    private const string TitleKey = FlyoutPanelParts.TitleKey;
+    private const string NameKey = ThemeKeys.Text;
 
     private static readonly FuncDataTemplate<MenuTwoLineRow> RowTemplate = new((row, _) => MenuTwoLineRowTemplate.Build(row));
 
@@ -125,30 +126,30 @@ public static class TaxiToRunwayFlyout
         grid.Children.Add(
             new Border
             {
-                BorderBrush = RunwayBadgeBrush,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(3),
                 Padding = new Thickness(3, 0),
                 Margin = new Thickness(0, 0, 6, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock { Text = badge, Foreground = RunwayBadgeBrush }.UseSmall(),
-            }
+                Child = new TextBlock { Text = badge }
+                    .UseSmall()
+                    .Paint(TextBlock.ForegroundProperty, RunwayBadgeKey),
+            }.Paint(Border.BorderBrushProperty, RunwayBadgeKey)
         );
         TextBlock text = new TextBlock
         {
-            Foreground = TitleBrush,
             FontWeight = weight,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
             Inlines =
             [
-                new Run(name)
-                {
-                    FontWeight = highlighted ? FontWeight.Bold : FontWeight.SemiBold,
-                    Foreground = highlighted ? Brushes.White : NameBrush,
-                }.UseBody(),
+                new Run(name) { FontWeight = highlighted ? FontWeight.Bold : FontWeight.SemiBold }
+                    .UseBody()
+                    .Paint(TextElement.ForegroundProperty, NameKey),
             ],
-        }.UseSmall();
+        }
+            .UseSmall()
+            .Paint(TextBlock.ForegroundProperty, TitleKey);
         if (detail is not null)
         {
             text.Inlines?.Add(new Run($" · {detail}"));
@@ -162,10 +163,11 @@ public static class TaxiToRunwayFlyout
             {
                 Text = distance,
                 FontWeight = weight,
-                Foreground = highlighted ? Brushes.White : TitleBrush,
                 Margin = new Thickness(12, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-            }.UseSmall();
+            }
+                .UseSmall()
+                .Paint(TextBlock.ForegroundProperty, highlighted ? ThemeKeys.Text : TitleKey);
             Grid.SetColumn(right, 2);
             grid.Children.Add(right);
         }
@@ -174,12 +176,9 @@ public static class TaxiToRunwayFlyout
     }
 
     private static TextBlock StatusLine(string text) =>
-        new TextBlock()
-        {
-            Text = text,
-            Foreground = TitleBrush,
-            Padding = new Thickness(11, 8),
-        }.UseBody();
+        new TextBlock() { Text = text, Padding = new Thickness(11, 8) }
+            .UseBody()
+            .Paint(TextBlock.ForegroundProperty, TitleKey);
 
     /// <summary>
     /// The flyout's content on whichever surface shows it: the host's runway ends, asked for once, the selected tab's rows,

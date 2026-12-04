@@ -14,6 +14,7 @@ using Xunit;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Situation;
 
@@ -629,11 +630,13 @@ public class LiveRefillFlyoutTests
         Tick(host);
         Layout(flyout);
 
+        // The ground family's color (the palette's success key) at 85%.
+        Color ground = PaletteColor.Of(QuickCommandStrip.FamilyKey(QuickCommandGlyphFamily.Ground));
         var edge = new BoxShadow
         {
             IsInset = true,
             OffsetX = 2,
-            Color = Color.FromArgb(217, 0x6E, 0xE0, 0xCE),
+            Color = Color.FromArgb(217, ground.R, ground.G, ground.B),
         };
         BoxShadows newcomer = EdgeOf(flyout, "AC09");
         Assert.Equal(1, newcomer.Count);

@@ -446,21 +446,21 @@ internal sealed class InlineBoxRow : Grid
         Refusal.ShowRefusal(reading.Refusal);
         NoteLine.Text = reading.Note ?? "";
         NoteLine.IsVisible = reading.Note is not null;
-        NoteLine.Foreground = (reading.Kept || reading.LeftOut) ? FlyoutPanelParts.KeptBrush : FlyoutPanelParts.ReadingBrush;
+        NoteLine.Paint(TextBlock.ForegroundProperty, (reading.Kept || reading.LeftOut) ? FlyoutPanelParts.KeptKey : FlyoutPanelParts.ReadingKey);
         CommandColumn.Text = ShownCommand;
         if (Refusal.IsRefused)
         {
-            CommandColumn.Foreground = FlyoutPanelParts.RefusalBrush;
+            CommandColumn.Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.RefusalKey);
             CommandColumn.Opacity = 1;
         }
         else if (reading.Kept)
         {
-            CommandColumn.Foreground = FlyoutPanelParts.KeptBrush;
+            CommandColumn.Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.KeptKey);
             CommandColumn.Opacity = 0.9;
         }
         else
         {
-            CommandColumn.ClearValue(TextBlock.ForegroundProperty);
+            CommandColumn.Unpaint(TextBlock.ForegroundProperty);
             CommandColumn.Opacity = (reading.Command is null) ? 0.7 * MenuGlyphRowTemplate.DimmedOpacity : 0.7;
         }
     }

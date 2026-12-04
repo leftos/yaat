@@ -8,7 +8,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
+using Yaat.Client.Theming;
 using Yaat.Sim;
 
 namespace Yaat.Client.ContextMenus;
@@ -355,8 +355,8 @@ public sealed class AltitudeFlyoutHost(string outline) : FlyoutPanelHost(outline
 /// <summary>The altitude flyouts' shared looks.</summary>
 internal static class AltitudePanelParts
 {
-    public static readonly IImmutableSolidColorBrush ValueBrush = new ImmutableSolidColorBrush(Color.Parse("#E4E7EB"));
-    public static readonly IImmutableSolidColorBrush GreyedBrush = new ImmutableSolidColorBrush(Color.Parse("#7D838B"));
+    public const string ValueKey = ThemeKeys.Text;
+    public const string GreyedKey = ThemeKeys.TextSubtle;
 
     /// <summary>A box row: the glyph, the <c>Altitude</c> label with <paramref name="box"/> under it, and <paramref name="command"/> right.</summary>
     public static Grid BoxRow(QuickCommandGlyph glyph, TextBox box, TextBlock command)
@@ -413,13 +413,13 @@ internal static class AltitudePanelParts
 /// </summary>
 public sealed class MaintainAltitudePanel : StackPanel, IFlyoutPanel
 {
-    private static readonly IImmutableSolidColorBrush ClimbBrush = new ImmutableSolidColorBrush(Color.Parse("#7FD1B9"));
-    private static readonly IImmutableSolidColorBrush DescendBrush = new ImmutableSolidColorBrush(Color.Parse("#F2B880"));
-    private static readonly IImmutableSolidColorBrush PlainGlyphBrush = new ImmutableSolidColorBrush(Color.Parse("#CCCCCC"));
-    private static readonly IImmutableSolidColorBrush OutlineBrush = new ImmutableSolidColorBrush(Color.Parse("#8FC1FF"));
-    private static readonly IImmutableSolidColorBrush MvaBrush = new ImmutableSolidColorBrush(Color.Parse("#E0A84A"));
-    private static readonly IImmutableSolidColorBrush HoverFill = new ImmutableSolidColorBrush(Color.Parse("#16FFFFFF"));
-    private static readonly IImmutableSolidColorBrush PressedFill = new ImmutableSolidColorBrush(Color.Parse("#24FFFFFF"));
+    private const string ClimbKey = ThemeKeys.Success;
+    private const string DescendKey = ThemeKeys.Warning;
+    private const string PlainGlyphKey = ThemeKeys.Text;
+    private const string OutlineKey = ThemeKeys.Accent;
+    private const string MvaKey = ThemeKeys.Warning;
+    private const string HoverFillKey = ThemeKeys.Hover;
+    private const string PressedFillKey = ThemeKeys.Selection;
 
     private readonly List<int> _altitudes;
     private readonly Func<AltitudeReading> _read;
@@ -428,9 +428,11 @@ public sealed class MaintainAltitudePanel : StackPanel, IFlyoutPanel
     private AltitudeReading _reading;
     private readonly List<RowParts> _parts = [];
     private readonly StackPanel _list = new();
-    private readonly TextBlock _title = new TextBlock() { Text = "Maintain altitude", Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
-    private readonly TextBlock _titleNow = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
-    private readonly TextBlock _mvaText = new TextBlock() { Foreground = MvaBrush }.UseSmall();
+    private readonly TextBlock _title = new TextBlock() { Text = "Maintain altitude" }
+        .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+        .UseSmall();
+    private readonly TextBlock _titleNow = new TextBlock().Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey).UseSmall();
+    private readonly TextBlock _mvaText = new TextBlock().Paint(TextBlock.ForegroundProperty, MvaKey).UseSmall();
     private int _mvaAt = -1;
 
     internal MaintainAltitudePanel(List<int> altitudes, Func<AltitudeReading> read, Func<string, Task> choose)
@@ -462,10 +464,9 @@ public sealed class MaintainAltitudePanel : StackPanel, IFlyoutPanel
                 new Rectangle
                 {
                     Height = 1,
-                    Stroke = MvaBrush,
                     StrokeThickness = 1,
                     StrokeDashArray = [4, 3],
-                },
+                }.Paint(Rectangle.StrokeProperty, MvaKey),
                 _mvaText,
             },
         };
@@ -617,28 +618,28 @@ public sealed class MaintainAltitudePanel : StackPanel, IFlyoutPanel
         bool greyed = row.Kind == MenuRichRowKind.BelowMva;
         bool now = row.Kind is MenuRichRowKind.Now or MenuRichRowKind.NowAssigned;
         parts.Glyph.Text = row.Glyph;
-        parts.Glyph.Foreground = GlyphBrush(row.Kind);
+        parts.Glyph.Paint(TextBlock.ForegroundProperty, GlyphKey(row.Kind));
         parts.Value.Text = row.Label;
-        parts.Value.Foreground = greyed ? AltitudePanelParts.GreyedBrush : AltitudePanelParts.ValueBrush;
+        parts.Value.Paint(TextBlock.ForegroundProperty, greyed ? AltitudePanelParts.GreyedKey : AltitudePanelParts.ValueKey);
         parts.Value.FontWeight = now ? FontWeight.SemiBold : FontWeight.Normal;
         string note = (row.Hint == row.Command) ? "" : row.Hint;
         parts.Note.Text = note;
-        parts.Note.Foreground = greyed ? AltitudePanelParts.GreyedBrush : FlyoutPanelParts.TitleBrush;
+        parts.Note.Paint(TextBlock.ForegroundProperty, greyed ? AltitudePanelParts.GreyedKey : FlyoutPanelParts.TitleKey);
         parts.Command.Text = row.Command;
-        parts.Fill.Background = now ? FlyoutPanelParts.NowFill : Brushes.Transparent;
-        parts.Fill.BorderBrush = now ? FlyoutPanelParts.NowEdge : Brushes.Transparent;
+        parts.Fill.Paint(Border.BackgroundProperty, now ? FlyoutPanelParts.NowFillKey : null);
+        parts.Fill.Paint(Border.BorderBrushProperty, now ? FlyoutPanelParts.NowEdgeKey : null);
         MenuCommandText.SetCommand(_rows[index], row.Command);
         AutomationProperties.SetName(_rows[index], (note.Length > 0) ? $"{row.Label} · {note} — {row.Command}" : $"{row.Label} — {row.Command}");
     }
 
-    private static IBrush GlyphBrush(MenuRichRowKind kind) =>
+    private static string GlyphKey(MenuRichRowKind kind) =>
         kind switch
         {
-            MenuRichRowKind.Climb => ClimbBrush,
-            MenuRichRowKind.Descend => DescendBrush,
-            MenuRichRowKind.Assigned => FlyoutPanelParts.NowEdge,
-            MenuRichRowKind.BelowMva => AltitudePanelParts.GreyedBrush,
-            _ => PlainGlyphBrush,
+            MenuRichRowKind.Climb => ClimbKey,
+            MenuRichRowKind.Descend => DescendKey,
+            MenuRichRowKind.Assigned => FlyoutPanelParts.NowEdgeKey,
+            MenuRichRowKind.BelowMva => AltitudePanelParts.GreyedKey,
+            _ => PlainGlyphKey,
         };
 
     /// <summary>One altitude row: the mark, the value, the note and the command, in the outline the box draws round its row.</summary>
@@ -678,8 +679,8 @@ public sealed class MaintainAltitudePanel : StackPanel, IFlyoutPanel
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
-        row.Resources["ButtonBackgroundPointerOver"] = HoverFill;
-        row.Resources["ButtonBackgroundPressed"] = PressedFill;
+        row.SetThemedResource("ButtonBackgroundPointerOver", HoverFillKey);
+        row.SetThemedResource("ButtonBackgroundPressed", PressedFillKey);
         row.Click += async (_, e) =>
         {
             e.Handled = true;
@@ -701,7 +702,7 @@ public sealed class MaintainAltitudePanel : StackPanel, IFlyoutPanel
         int? outlined = (feet is { } typed) ? AltitudeFlyout.NearestIndex(_altitudes, typed) : null;
         for (int i = 0; i < _parts.Count; i++)
         {
-            _parts[i].Outline.BorderBrush = (i == outlined) ? OutlineBrush : Brushes.Transparent;
+            _parts[i].Outline.Paint(Border.BorderBrushProperty, (i == outlined) ? OutlineKey : null);
         }
 
         OutlinedAltitude = (outlined is { } index) ? _altitudes[index] : null;
@@ -850,7 +851,7 @@ public sealed class AltitudeBoxPanel : StackPanel, IFlyoutPanel
     private readonly IMenuAircraft? _aircraft;
     private readonly Func<string, Task> _choose;
     private readonly Action _close;
-    private readonly TextBlock _titleNow = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _titleNow = new TextBlock().Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey).UseSmall();
 
     internal AltitudeBoxPanel(AltitudeBoxKind kind, IMenuAircraft? aircraft, Func<string, Task> choose, Action close)
     {
@@ -859,7 +860,9 @@ public sealed class AltitudeBoxPanel : StackPanel, IFlyoutPanel
         _choose = choose;
         _close = close;
         MaxWidth = MenuCommandRow.RowMaxWidth;
-        TextBlock title = new TextBlock { Text = AltitudeFlyout.Title(kind), Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+        TextBlock title = new TextBlock { Text = AltitudeFlyout.Title(kind) }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseSmall();
         Children.Add(FlyoutPanelParts.TitleLine(title, _titleNow));
         Box = AltitudePanelParts.Box((kind == AltitudeBoxKind.Cruise) ? "e.g. 240" : "e.g. 120", 130);
         Box.PropertyChanged += (_, e) =>
@@ -903,11 +906,11 @@ public sealed class AltitudeBoxPanel : StackPanel, IFlyoutPanel
         BoxCommandText.Text = command ?? (blank ? $"{AltitudeFlyout.Verb(_kind)} {TakeoffFlyout.Unfilled}" : AltitudeFlyout.InvalidAltitude);
         if ((command is null) && !blank)
         {
-            BoxCommandText.Foreground = FlyoutPanelParts.RefusalBrush;
+            BoxCommandText.Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.RefusalKey);
         }
         else
         {
-            BoxCommandText.ClearValue(TextBlock.ForegroundProperty);
+            BoxCommandText.Unpaint(TextBlock.ForegroundProperty);
         }
 
         BoxCommandText.Opacity = (command is not null) ? 0.7 : (blank ? 0.7 * MenuGlyphRowTemplate.DimmedOpacity : 1);

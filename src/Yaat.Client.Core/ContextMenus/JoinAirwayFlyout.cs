@@ -241,7 +241,12 @@ public sealed class JoinAirwayFlyoutPanel : StackPanel, IFlyoutPanel
         _choose = choose;
         MaxWidth = MenuCommandRow.RowMaxWidth;
         Children.Add(
-            FlyoutPanelParts.TitleLine(new TextBlock { Text = "Join airway", Foreground = FlyoutPanelParts.TitleBrush }.UseSmall(), new TextBlock())
+            FlyoutPanelParts.TitleLine(
+                new TextBlock { Text = "Join airway" }
+                    .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+                    .UseSmall(),
+                new TextBlock()
+            )
         );
         Box = new TextBox
         {
@@ -286,10 +291,11 @@ public sealed class JoinAirwayFlyoutPanel : StackPanel, IFlyoutPanel
         new TextBlock()
         {
             Text = JoinAirwayFlyout.UnknownAirway,
-            Foreground = FlyoutPanelParts.RefusalBrush,
             Margin = new Thickness(33, 0, 11, 2),
             IsVisible = false,
-        }.UseSmall();
+        }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.RefusalKey)
+            .UseSmall();
 
     /// <summary>The caption under the box: what Enter sends, as a controller says it; hidden while it cannot send.</summary>
     public TextBlock Caption { get; } = new TextBlock() { Margin = new Thickness(11, 2, 11, 2), IsVisible = false }.UseBody();
@@ -363,12 +369,9 @@ public sealed class JoinAirwayFlyoutPanel : StackPanel, IFlyoutPanel
     }
 
     private static TextBlock GroupHeader(string text) =>
-        new TextBlock()
-        {
-            Text = text,
-            Foreground = FlyoutPanelParts.TitleBrush,
-            Margin = new Thickness(11, 4, 11, 2),
-        }.UseSmall();
+        new TextBlock() { Text = text, Margin = new Thickness(11, 4, 11, 2) }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseSmall();
 
     private static string PartLine(Control part) => (part is JoinAirwayRow row) ? row.Line : ((part as TextBlock)?.Text ?? "");
 

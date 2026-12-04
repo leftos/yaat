@@ -36,6 +36,61 @@ public partial class ContextMenuSourceGuardTests
     [GeneratedRegex(@"FontSize\s*=(?!=)[^,;\r\n]*")]
     private static partial Regex LiteralFontSize();
 
+    /// <summary>
+    /// Color literals that are allowed, by file and the text matched (a prefix). Only map-semantics colors belong here: colors
+    /// whose meaning comes from the airport-diagram or signage convention rather than the menu chrome, so they read the same
+    /// on both themes.
+    /// </summary>
+    private static readonly (string File, string Match, string Reason)[] ColorAllowlist =
+    [
+        ("AdvisoryBuilderParts.cs", "Brushes.Gray", "The pattern sketch's runway stroke, a runway-diagram line."),
+        ("HoldShortLadder.cs", "Color.Parse", "The runway and taxiway bar marks, below."),
+        ("HoldShortLadder.cs", "#E8A33D", "A runway bar's amber, the airport-diagram runway color; a filled mark read on both themes."),
+        ("HoldShortLadder.cs", "#4FB8A8", "A taxiway bar's teal, the airport-diagram taxiway color; a filled mark read on both themes."),
+        ("HoldShortLadder.cs", "Brushes.Black", "The runway or taxiway badge's text on its filled map color."),
+        ("PushbackToMenu.cs", "Color.Parse", "The push-target badges, below."),
+        ("PushbackToMenu.cs", "#E0A84A", "A taxilane badge's fill, the airport-diagram taxilane color."),
+        ("PushbackToMenu.cs", "#F2D04B", "A taxiway badge's fill, the yellow of a taxiway sign."),
+        ("PushbackToMenu.cs", "#7FD1B9", "A parking spot badge's fill, the airport-diagram spot color."),
+        ("PushbackToMenu.cs", "#1B1B1B", "A taxilane or taxiway badge's dark text on its filled sign color."),
+        ("PushbackToMenu.cs", "#10241E", "A spot badge's dark text on its filled spot color."),
+    ];
+
+    /// <summary>The files outside the context-menu builders whose menus follow the app theme.</summary>
+    private static readonly string[] ThemedViewFiles = ["CommandFlyout.cs", "NoteFlyout.cs", "FavoritesContextMenu.cs", "LiveTrafficDvrFlyout.cs"];
+
+    [Fact]
+    public void ContextMenus_HaveNoColorLiterals()
+    {
+        string root = RepoRoot();
+        string dir = Path.Combine(root, "src", "Yaat.Client.Core", "ContextMenus");
+        IEnumerable<string> files = Directory
+            .EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories)
+            .Concat(ThemedViewFiles.Select(f => Path.Combine(root, "src", "Yaat.Client", "Views", f)));
+        List<string> offenders = [];
+        foreach (string file in files)
+        {
+            Assert.True(File.Exists(file), file + " is missing");
+            string name = Path.GetFileName(file);
+            foreach (Match match in ColorLiteral().Matches(File.ReadAllText(file)))
+            {
+                if (!ColorAllowlist.Any(a => (a.File == name) && match.Value.StartsWith(a.Match, StringComparison.Ordinal)))
+                {
+                    offenders.Add($"{name}: {match.Value}");
+                }
+            }
+        }
+
+        Assert.True(
+            offenders.Count == 0,
+            "Color literals in the themed context menus (use ThemeKeys through ThemeBind or FlyoutPanelParts):\n" + string.Join('\n', offenders)
+        );
+    }
+
+    /// <summary>A hex color, a parsed or built color, or a named color or brush. Transparent is no color, so it is allowed.</summary>
+    [GeneratedRegex(@"#[0-9A-Fa-f]{6}|\b(?:Color|Brush)\.Parse\b|\bColor\.From\w+|\b(?:Colors|Brushes)\.(?!Transparent\b)\w+")]
+    private static partial Regex ColorLiteral();
+
     private static string RepoRoot()
     {
         string? dir = AppContext.BaseDirectory;

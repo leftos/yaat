@@ -170,7 +170,7 @@ public abstract class FixValueFlyoutPanel : StackPanel, IFlyoutPanel
 {
     private readonly IMenuAircraft? _aircraft;
     private readonly Func<string, Task> _choose;
-    private readonly TextBlock _titleNow = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _titleNow = new TextBlock().Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey).UseSmall();
     private readonly FixListView _fixes;
 
     /// <summary>
@@ -184,7 +184,9 @@ public abstract class FixValueFlyoutPanel : StackPanel, IFlyoutPanel
         _choose = choose;
         MaxWidth = MenuCommandRow.RowMaxWidth;
         Glyph = QuickCommandGlyphs.For(glyphId) ?? throw new InvalidOperationException($"No glyph for {glyphId}.");
-        Title = new TextBlock { Text = title, Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+        Title = new TextBlock { Text = title }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseSmall();
         Box = ValueBox(FixValueFlyout.FixBoxName, FixValueFlyout.FixPlaceholder, "Fix", 190);
         _fixes = new FixListView(
             aircraft,

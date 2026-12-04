@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Yaat.Client.ContextMenus;
+using Yaat.Client.Theming;
 using Yaat.Client.ViewModels;
 
 namespace Yaat.Client.Views.Settings;
@@ -218,10 +219,10 @@ public partial class QuickCommandsSection : UserControl
         var cell = new Border
         {
             Child = QuickCommandStrip.GlyphCell(glyph, opensSubmenu: false),
-            Background = QuickCommandStrip.WellBrush,
             CornerRadius = new CornerRadius(4),
             Tag = row.CatalogId,
         };
+        ThemeBind.Brush(cell, Border.BackgroundProperty, QuickCommandStrip.WellKey);
         cell.Classes.Add(PreviewCellClass);
         ToolTip.SetTip(cell, row.Label);
         return cell;

@@ -106,10 +106,11 @@ public sealed class AdvisoryBuilderView : Grid
         new CheckBox
         {
             Content = "unknown",
-            Foreground = FlyoutPanelParts.TitleBrush,
             MinHeight = 0,
             Padding = new Thickness(6, 0, 0, 0),
-        }.UseBodyScaled(UnknownFontScale);
+        }
+            .Paint(CheckBox.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseBodyScaled(UnknownFontScale);
 
     /// <summary>The side buttons, left then right (pattern form).</summary>
     public IReadOnlyList<Button> Sides { get; private set; } = [];
@@ -158,12 +159,15 @@ public sealed class AdvisoryBuilderView : Grid
     {
         foreach (Button fix in _fixButtons)
         {
-            fix.Background = Equals(fix.Tag, PartOf(parts, AdvisoryPart.Fix)) ? FlyoutPanelParts.NowEdge : null;
+            fix.Paint(Button.BackgroundProperty, Equals(fix.Tag, PartOf(parts, AdvisoryPart.Fix)) ? FlyoutPanelParts.ToggleOnFillKey : null);
         }
 
         foreach (Button sideButton in Sides)
         {
-            sideButton.Background = Equals(sideButton.Tag, PartOf(parts, AdvisoryPart.Side)) ? FlyoutPanelParts.NowEdge : null;
+            sideButton.Paint(
+                Button.BackgroundProperty,
+                Equals(sideButton.Tag, PartOf(parts, AdvisoryPart.Side)) ? FlyoutPanelParts.ToggleOnFillKey : null
+            );
         }
     }
 
@@ -299,12 +303,9 @@ public sealed class AdvisoryBuilderView : Grid
         }
 
         list.Children.Add(
-            new TextBlock
-            {
-                Text = $"points within {SoloAdvisoryModel.LandmarkRadiusText} NM of {pointed}",
-                Foreground = FlyoutPanelParts.TitleBrush,
-                TextWrapping = TextWrapping.Wrap,
-            }.UseSmall()
+            new TextBlock { Text = $"points within {SoloAdvisoryModel.LandmarkRadiusText} NM of {pointed}", TextWrapping = TextWrapping.Wrap }
+                .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+                .UseSmall()
         );
         return list;
     }

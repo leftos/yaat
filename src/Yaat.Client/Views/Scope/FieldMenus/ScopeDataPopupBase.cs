@@ -114,6 +114,9 @@ internal abstract class ScopeDataPopupBase : IScopeFieldSurface
     private static readonly IImmutableSolidColorBrush LabelBrush = new ImmutableSolidColorBrush(Color.Parse("#E8E8E8"));
     private static readonly IImmutableSolidColorBrush EntryBrush = new ImmutableSolidColorBrush(Color.Parse("#9AA3AD"));
     private static readonly IImmutableSolidColorBrush FadedBrush = new ImmutableSolidColorBrush(Color.Parse("#5D636B"));
+
+    /// <summary>The grey of the popup's captions and notes; the popup is pinned dark, so it keeps its own fixed grey.</summary>
+    internal static readonly IImmutableSolidColorBrush TitleBrush = new ImmutableSolidColorBrush(Color.Parse("#A4ADB8"));
     private static readonly IImmutableSolidColorBrush HoverFill = new ImmutableSolidColorBrush(Color.Parse("#1FFFFFFF"));
     private static readonly IImmutableSolidColorBrush PressedFill = new ImmutableSolidColorBrush(Color.Parse("#2EFFFFFF"));
 
@@ -399,7 +402,7 @@ internal abstract class ScopeDataPopupBase : IScopeFieldSurface
             row.Button.Opacity = ((disabled) && (row.FadesWhole)) ? DisabledClearOpacity : 1;
             row.Entry.Text = ScopeEramKeys.ToDisplay(ScopeEramKeys.MapTyped(entry ?? row.Elided));
             row.Entry.Foreground = fadesParts ? FadedBrush : EntryBrush;
-            row.Note.Foreground = fadesParts ? FadedBrush : FlyoutPanelParts.TitleBrush;
+            row.Note.Foreground = fadesParts ? FadedBrush : TitleBrush;
             row.Note.Text = disabled ? row.DisabledNote() : row.EnabledNote();
         }
     }
@@ -595,7 +598,7 @@ internal abstract class ScopeDataPopupBase : IScopeFieldSurface
                 Text = caption,
                 FontSize = 11,
                 FontWeight = weight,
-                Foreground = FlyoutPanelParts.TitleBrush,
+                Foreground = TitleBrush,
             },
             noteNow
         );
@@ -622,7 +625,7 @@ internal abstract class ScopeDataPopupBase : IScopeFieldSurface
         {
             Text = noteNow(),
             FontSize = 11,
-            Foreground = FlyoutPanelParts.TitleBrush,
+            Foreground = TitleBrush,
         };
         FlyoutPanelParts.Mono(right);
         _captionNotes.Add((caption, right, noteNow));
@@ -801,7 +804,7 @@ internal abstract class ScopeDataPopupBase : IScopeFieldSurface
         {
             Text = hint,
             FontSize = 11,
-            Foreground = FlyoutPanelParts.TitleBrush,
+            Foreground = TitleBrush,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -888,7 +891,7 @@ internal abstract class ScopeDataPopupBase : IScopeFieldSurface
             {
                 Text = notes.Enabled(),
                 FontSize = 11,
-                Foreground = FlyoutPanelParts.TitleBrush,
+                Foreground = TitleBrush,
                 Margin = new Thickness(8, 0, 0, 0),
                 TextAlignment = TextAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,

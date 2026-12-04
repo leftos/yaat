@@ -7,7 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
+using Yaat.Client.Theming;
 using Yaat.Sim;
 
 namespace Yaat.Client.ContextMenus;
@@ -97,10 +97,10 @@ public sealed class SpeedFlyoutHost() : FlyoutPanelHost("speed flyout", "speed-f
 /// </summary>
 public sealed class SpeedFlyoutPanel : StackPanel, IFlyoutPanel
 {
-    private static readonly IImmutableSolidColorBrush ChipFill = new ImmutableSolidColorBrush(Color.Parse("#23272C"));
-    private static readonly IImmutableSolidColorBrush ChipLine = new ImmutableSolidColorBrush(Color.Parse("#33383F"));
-    private static readonly IImmutableSolidColorBrush ChipText = new ImmutableSolidColorBrush(Color.Parse("#CFD5DC"));
-    private static readonly IImmutableSolidColorBrush OutlineBrush = new ImmutableSolidColorBrush(Color.Parse("#8FC1FF"));
+    private const string ChipFillKey = ThemeKeys.ChipFill;
+    private const string ChipLineKey = ThemeKeys.Border;
+    private const string ChipTextKey = ThemeKeys.Text;
+    private const string OutlineKey = ThemeKeys.Accent;
 
     private readonly List<int> _knots;
     private readonly List<int> _machs;
@@ -110,8 +110,10 @@ public sealed class SpeedFlyoutPanel : StackPanel, IFlyoutPanel
     private readonly List<Button> _knotChips;
     private readonly List<Button> _machChips;
     private readonly Dictionary<Button, string> _commands = [];
-    private readonly TextBlock _titleNow = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
-    private readonly TextBlock _title = new TextBlock() { Text = "Assign speed", Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _titleNow = new TextBlock().Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey).UseSmall();
+    private readonly TextBlock _title = new TextBlock() { Text = "Assign speed" }
+        .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+        .UseSmall();
     private Button? _pointed;
     private int? _nowKnots;
     private int? _nowMach;
@@ -261,9 +263,9 @@ public sealed class SpeedFlyoutPanel : StackPanel, IFlyoutPanel
         chip.Classes.Set(SpeedFlyout.AssignedClass, assigned);
         chip.Classes.Set(SpeedFlyout.TypedClass, typed);
         bool outlined = assigned || typed;
-        chip.Background = now ? FlyoutPanelParts.NowFill : ChipFill;
-        chip.Foreground = now ? Brushes.White : ChipText;
-        chip.BorderBrush = outlined ? OutlineBrush : (now ? FlyoutPanelParts.NowEdge : ChipLine);
+        chip.Paint(Button.BackgroundProperty, now ? FlyoutPanelParts.NowFillKey : ChipFillKey);
+        chip.Paint(Button.ForegroundProperty, now ? ThemeKeys.Text : ChipTextKey);
+        chip.Paint(Button.BorderBrushProperty, outlined ? OutlineKey : (now ? FlyoutPanelParts.NowEdgeKey : ChipLineKey));
         chip.BorderThickness = new Thickness(outlined ? 2 : 1);
     }
 
@@ -285,7 +287,7 @@ public sealed class SpeedFlyoutPanel : StackPanel, IFlyoutPanel
         if (shown is not null)
         {
             Readout.Text = _commands[shown];
-            Readout.ClearValue(TextBlock.ForegroundProperty);
+            Readout.Unpaint(TextBlock.ForegroundProperty);
             Readout.Opacity = 0.7;
             return;
         }
@@ -295,11 +297,11 @@ public sealed class SpeedFlyoutPanel : StackPanel, IFlyoutPanel
         Readout.Text = command ?? (blank ? $"SPD {TakeoffFlyout.Unfilled}" : SpeedFlyout.InvalidSpeed);
         if ((command is null) && !blank)
         {
-            Readout.Foreground = FlyoutPanelParts.RefusalBrush;
+            Readout.Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.RefusalKey);
         }
         else
         {
-            Readout.ClearValue(TextBlock.ForegroundProperty);
+            Readout.Unpaint(TextBlock.ForegroundProperty);
         }
 
         Readout.Opacity = (command is not null) ? 0.7 : (blank ? 0.7 * MenuGlyphRowTemplate.DimmedOpacity : 1);
@@ -363,7 +365,7 @@ public sealed class SpeedFlyoutPanel : StackPanel, IFlyoutPanel
         icon.Margin = new Thickness(0, 0, 8, 0);
         grid.Children.Add(icon);
         note.Margin = new Thickness(6, 0, 0, 0);
-        note.Foreground = FlyoutPanelParts.TitleBrush;
+        note.Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey);
         var name = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -448,12 +450,9 @@ public sealed class SpeedFlyoutPanel : StackPanel, IFlyoutPanel
     }
 
     private static TextBlock GroupLabel(string text) =>
-        new TextBlock()
-        {
-            Text = text,
-            Foreground = FlyoutPanelParts.TitleBrush,
-            Margin = new Thickness(11, 5, 11, 2),
-        }.UseSmall();
+        new TextBlock() { Text = text, Margin = new Thickness(11, 5, 11, 2) }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseSmall();
 
     private static UniformGrid ChipGrid(List<Button> chips)
     {

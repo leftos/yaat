@@ -5,14 +5,15 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.ContextMenus;
 
 /// <summary>
 /// The heading flyout's north-up compass rose, <see cref="Size"/> px square: the rim of radius <see cref="RimRadius"/> with a
 /// tick every 5° (longer every 10° and 30°), the 30° labels (N, E, S, W in bold), the needle at the present heading
-/// (<c>#5B8DEF</c>), and the pick (the heading under the pointer while pointing, else the one picked) in the flight blue
-/// (<c>#A8CAFF</c>) with an inner arc drawing the turn the verb makes (unless <see cref="ShowTurnArc"/> is off), and
+/// (the present value's edge), and the pick (the heading under the pointer while pointing, else the one picked) in the flight family's
+/// color with an inner arc drawing the turn the verb makes (unless <see cref="ShowTurnArc"/> is off), and
 /// <see cref="CentreCaption"/> on a disc in the centre when set. Pointing previews; pressing picks, dragging moves the
 /// pick and the release sends it (<see cref="Chosen"/>), unless it comes more than <see cref="ReleaseSlack"/> px outside the
 /// rim. The panel's keys step the pick (<see cref="StepBy"/>).
@@ -33,24 +34,25 @@ public sealed class HeadingRose : Control
 
     private const double ArcRadius = 46;
     private static readonly Cursor CrossCursor = new(StandardCursorType.Cross);
-    private static readonly IImmutableSolidColorBrush FaceBrush = new ImmutableSolidColorBrush(Color.Parse("#1D2024"));
-    private static readonly IImmutableSolidColorBrush NeedleBrush = new ImmutableSolidColorBrush(Color.Parse("#5B8DEF"));
-    private static readonly IImmutableSolidColorBrush PickBrush = new ImmutableSolidColorBrush(
-        QuickCommandStrip.FamilyColor(QuickCommandGlyphFamily.Flight)
-    );
-    private static readonly IImmutableSolidColorBrush CardinalBrush = new ImmutableSolidColorBrush(Colors.White);
-    private static readonly IImmutableSolidColorBrush LabelBrush = new ImmutableSolidColorBrush(Color.Parse("#B8C0C9"));
-    private static readonly ImmutablePen RimPen = new(new ImmutableSolidColorBrush(Color.Parse("#3A414B")), 1);
-    private static readonly ImmutablePen MajorTickPen = new(new ImmutableSolidColorBrush(Color.Parse("#9AA3AD")), 1.6);
-    private static readonly ImmutablePen MinorTickPen = new(new ImmutableSolidColorBrush(Color.Parse("#4F5762")), 1);
-    private static readonly ImmutablePen NeedlePen = new(NeedleBrush, 3, null, PenLineCap.Round);
-    private static readonly ImmutablePen ArcPen = new(PickBrush, 2.5, null, PenLineCap.Round);
-    private static readonly ImmutablePen PickPen = new(PickBrush, 2);
-    private static readonly ImmutablePen PointingPen = new(PickBrush, 2, new ImmutableDashStyle([2, 1.5], 0));
-    private static readonly ImmutablePen KnobPen = new(new ImmutableSolidColorBrush(Color.Parse("#0B0D10")), 1.5);
-    private static readonly ImmutablePen FocusPen = new(new ImmutableSolidColorBrush(Color.Parse("#8FC1FF")), 2);
-    private static readonly ImmutablePen CaptionPen = new(NeedleBrush, 1.2);
-    private static readonly IImmutableSolidColorBrush CaptionDiscBrush = new ImmutableSolidColorBrush(Color.Parse("#0B0D10"));
+    private RoseLook? _look;
+
+    private RoseLook Look => _look ??= new RoseLook(this);
+    private IBrush FaceBrush => Look.Face;
+    private IBrush NeedleBrush => Look.Needle;
+    private IBrush PickBrush => Look.Pick;
+    private IBrush CardinalBrush => Look.Cardinal;
+    private IBrush LabelBrush => Look.Label;
+    private IPen RimPen => Look.Rim;
+    private IPen MajorTickPen => Look.MajorTick;
+    private IPen MinorTickPen => Look.MinorTick;
+    private IPen NeedlePen => Look.NeedlePen;
+    private IPen ArcPen => Look.Arc;
+    private IPen PickPen => Look.PickPen;
+    private IPen PointingPen => Look.Pointing;
+    private IPen KnobPen => Look.Knob;
+    private IPen FocusPen => Look.Focus;
+    private IPen CaptionPen => Look.Caption;
+    private IBrush CaptionDiscBrush => Look.CaptionDisc;
 
     private double _present = 360;
     private int? _pick;
@@ -68,6 +70,15 @@ public sealed class HeadingRose : Control
         Focusable = true;
         Cursor = CrossCursor;
         AutomationProperties.SetName(this, "Heading rose");
+        ActualThemeVariantChanged += (_, _) => Relook();
+        AttachedToVisualTree += (_, _) => Relook();
+    }
+
+    /// <summary>Drops the brushes resolved for the last theme variant and redraws with the present one.</summary>
+    private void Relook()
+    {
+        _look = null;
+        InvalidateVisual();
     }
 
     /// <summary>The aircraft's magnetic heading, where the needle points.</summary>
@@ -308,7 +319,7 @@ public sealed class HeadingRose : Control
         return new Point(Centre + (radius * Math.Sin(radians)), Centre - (radius * Math.Cos(radians)));
     }
 
-    private static void DrawTicks(DrawingContext context)
+    private void DrawTicks(DrawingContext context)
     {
         for (int heading = HeadingFlyout.Step; heading <= 360; heading += HeadingFlyout.Step)
         {
@@ -406,4 +417,56 @@ public sealed class HeadingRose : Control
         context.DrawGeometry(NeedleBrush, null, tip);
         context.DrawEllipse(NeedleBrush, null, centre, 5, 5);
     }
+}
+
+/// <summary>
+/// The rose's brushes and pens, resolved from the palette (<see cref="ThemeKeys"/>) as <paramref name="rose"/> sees it now: the
+/// face on the chip fill, the needle in the present value's edge, the pick in the flight family's color, the labels in the text
+/// and the subtle text, the rim and minor ticks in the border.
+/// </summary>
+internal sealed class RoseLook
+{
+    public RoseLook(StyledElement rose)
+    {
+        ImmutableSolidColorBrush needle = Resolve(rose, FlyoutPanelParts.NowEdgeKey);
+        ImmutableSolidColorBrush pick = Resolve(rose, QuickCommandStrip.FamilyKey(QuickCommandGlyphFamily.Flight));
+        Face = Resolve(rose, ThemeKeys.ChipFill);
+        Needle = needle;
+        Pick = pick;
+        Cardinal = Resolve(rose, ThemeKeys.Text);
+        Label = Resolve(rose, ThemeKeys.TextSubtle);
+        CaptionDisc = Resolve(rose, ThemeKeys.WindowBackground);
+        Rim = new ImmutablePen(Resolve(rose, ThemeKeys.Border), 1);
+        MajorTick = new ImmutablePen(Resolve(rose, ThemeKeys.TextSubtle), 1.6);
+        MinorTick = new ImmutablePen(Resolve(rose, ThemeKeys.Border), 1);
+        Knob = new ImmutablePen(Resolve(rose, ThemeKeys.WindowBackground), 1.5);
+        Focus = new ImmutablePen(Resolve(rose, ThemeKeys.Accent), 2);
+        NeedlePen = new ImmutablePen(needle, 3, null, PenLineCap.Round);
+        Arc = new ImmutablePen(pick, 2.5, null, PenLineCap.Round);
+        PickPen = new ImmutablePen(pick, 2);
+        Pointing = new ImmutablePen(pick, 2, new ImmutableDashStyle([2, 1.5], 0));
+        Caption = new ImmutablePen(needle, 1.2);
+    }
+
+    public IBrush Face { get; }
+    public IBrush Needle { get; }
+    public IBrush Pick { get; }
+    public IBrush Cardinal { get; }
+    public IBrush Label { get; }
+    public IBrush CaptionDisc { get; }
+    public IPen Rim { get; }
+    public IPen MajorTick { get; }
+    public IPen MinorTick { get; }
+    public IPen Knob { get; }
+    public IPen Focus { get; }
+    public IPen NeedlePen { get; }
+    public IPen Arc { get; }
+    public IPen PickPen { get; }
+    public IPen Pointing { get; }
+    public IPen Caption { get; }
+
+    private static ImmutableSolidColorBrush Resolve(StyledElement rose, string key) =>
+        (rose.TryFindResource(key, rose.ActualThemeVariant, out object? value) && (value is ISolidColorBrush brush))
+            ? new ImmutableSolidColorBrush(brush.Color)
+            : new ImmutableSolidColorBrush(default(Color));
 }

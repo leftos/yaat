@@ -964,7 +964,7 @@ public partial class ScopeFieldMenuTests
         Assert.Equal(0.4, row.Opacity, 3);
         Assert.Equal(NormalLabel, ColorOf(label));
         Assert.Equal(Color.Parse("#9AA3AD"), ColorOf(entry));
-        Assert.Equal(FlyoutPanelParts.TitleBrush.Color, ColorOf(note));
+        Assert.Equal(ScopeDataPopupBase.TitleBrush.Color, ColorOf(note));
         Assert.Equal(1, NewHsf(HsfPopupKind.Combined, WithHsf).RowFor("Clear heading").Opacity);
     }
 

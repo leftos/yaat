@@ -327,7 +327,9 @@ internal sealed class WarpTitleLine : Decorator
         Now = now;
         Grid line = FlyoutPanelParts.TitleLine(
             new TextBlock { Text = WarpFlyout.Title, FontWeight = FontWeight.SemiBold }.UseBody(),
-            new TextBlock { Text = now, Foreground = FlyoutPanelParts.TitleBrush }.UseSmall()
+            new TextBlock { Text = now }
+                .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+                .UseSmall()
         );
         line.Margin = new Thickness(0);
         Child = line;
@@ -393,12 +395,12 @@ internal sealed class WarpSendLine : Grid
         if (command is not null)
         {
             CommandColumn.Text = command;
-            CommandColumn.ClearValue(TextBlock.ForegroundProperty);
+            CommandColumn.Unpaint(TextBlock.ForegroundProperty);
         }
         else
         {
             CommandColumn.Text = InlineBoxRow.CantSend;
-            CommandColumn.Foreground = FlyoutPanelParts.RefusalBrush;
+            CommandColumn.Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.RefusalKey);
         }
 
         MenuCommandText.SetCommand(item, command);

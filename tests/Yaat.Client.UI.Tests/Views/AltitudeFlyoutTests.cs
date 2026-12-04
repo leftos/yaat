@@ -1,15 +1,21 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Xunit;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
+using Yaat.Client.Theming;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Sim.Commands;
 
 namespace Yaat.Client.UI.Tests.Views;
@@ -78,6 +84,45 @@ public class AltitudeFlyoutTests
 
         Assert.Equal("now FL250", open.Panel.List.Subtitle);
         Assert.Equal("FL250", open.Panel.List.Rows[open.Panel.List.SelectedIndex].Label);
+    }
+
+    /// <summary>
+    /// Opened in a light app, the flyout panel draws from the light palette, not the dark literals it once had: the separator in
+    /// the light divider, the strip button (latched while its flyout is open) in the light lit fill, the title and the present row's value and fill in the
+    /// light text and now-fill. Switched to dark while open, it recolors.
+    /// </summary>
+    [AvaloniaFact]
+    public void StripMaintain_InLightApp_DrawsFromTheLightPalette_AndRecolorsLive()
+    {
+        try
+        {
+            App.ApplyTheme(AppThemeMode.Light);
+            using StripFlyout open = OpenStripMaintain(Aircraft(3000, null), new RecordingMenuHost(""));
+            MaintainAltitudePanel panel = open.Panel;
+            Border separator = panel.Children.OfType<Border>().First(b => b.Height == 1);
+            Button strip = Assert.Single(QuickCommandStrip.Buttons(Assert.IsType<MenuItem>(open.Menu.Items[0])));
+            ContentPresenter well = strip.GetVisualDescendants().OfType<ContentPresenter>().First(p => p.Name == "PART_ContentPresenter");
+            Button nowRow = panel.RowFor(3000);
+            TextBlock nowValue = nowRow.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "3,000");
+            Border nowFill = Assert.IsType<Border>(nowValue.GetVisualAncestors().OfType<Border>().First(b => b.CornerRadius == new CornerRadius(4)));
+
+            Assert.Equal(PaletteColor.Of(ThemeKeys.Divider, ThemeVariant.Light), PaletteColor.Of(separator.Background));
+            Assert.NotEqual(Color.Parse("#3D3D3D"), PaletteColor.Of(separator.Background));
+            Assert.Equal(PaletteColor.Of(ThemeKeys.ToggleOnFill, ThemeVariant.Light), PaletteColor.Of(well.Background));
+            Assert.Equal(PaletteColor.Of(ThemeKeys.Text, ThemeVariant.Light), PaletteColor.Of(nowValue.Foreground));
+            Assert.Equal(PaletteColor.Of(ThemeKeys.NowFill, ThemeVariant.Light), PaletteColor.Of(nowFill.Background));
+
+            App.ApplyTheme(AppThemeMode.Dark);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(PaletteColor.Of(ThemeKeys.Divider, ThemeVariant.Dark), PaletteColor.Of(separator.Background));
+            Assert.Equal(PaletteColor.Of(ThemeKeys.ToggleOnFill, ThemeVariant.Dark), PaletteColor.Of(well.Background));
+            Assert.Equal(PaletteColor.Of(ThemeKeys.NowFill, ThemeVariant.Dark), PaletteColor.Of(nowFill.Background));
+        }
+        finally
+        {
+            App.ApplyTheme(AppThemeMode.Dark);
+        }
     }
 
     // --- Row clicks ---------------------------------------------------------------------------------

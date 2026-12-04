@@ -714,7 +714,7 @@ public class MenuCatalogCommandTests
         rows[3].Text = "90";
 
         Assert.Equal("130", rows[1].CommandColumn.Text);
-        Assert.Equal(FlyoutPanelParts.KeptBrush, rows[1].CommandColumn.Foreground);
+        Assert.Equal(PaletteColor.Of(FlyoutPanelParts.KeptKey), PaletteColor.Of(rows[1].CommandColumn.Foreground));
         Assert.Equal("kept: 130 sent in its place, since a gap would shift the slots", rows[1].NoteLine.Text);
         Assert.Equal("8", rows[2].CommandColumn.Text);
         Assert.Equal("kept: 8 sent in its place, since a gap would shift the slots", rows[2].NoteLine.Text);
@@ -731,7 +731,7 @@ public class MenuCatalogCommandTests
 
         Assert.False(rows[0].Refusal.ReasonLine.IsVisible, "a blank FRD box should wait, not refuse");
         Assert.Equal(InlineBoxRow.CantSend, WarpSendLine(warp).CommandColumn.Text);
-        Assert.Equal(FlyoutPanelParts.RefusalBrush, WarpSendLine(warp).CommandColumn.Foreground);
+        Assert.Equal(PaletteColor.Of(FlyoutPanelParts.RefusalKey), PaletteColor.Of(WarpSendLine(warp).CommandColumn.Foreground));
     }
 
     /// <summary>A refused field shows <c>✕</c> in its own command column; <c>can't send</c> is the send line's alone.</summary>
@@ -745,7 +745,7 @@ public class MenuCatalogCommandTests
         rows[1].Text = "400";
 
         Assert.Equal("✕", rows[1].CommandColumn.Text);
-        Assert.Equal(FlyoutPanelParts.RefusalBrush, rows[1].CommandColumn.Foreground);
+        Assert.Equal(PaletteColor.Of(FlyoutPanelParts.RefusalKey), PaletteColor.Of(rows[1].CommandColumn.Foreground));
         Assert.Equal(InlineBoxRow.CantSend, WarpSendLine(warp).CommandColumn.Text);
     }
 
@@ -780,7 +780,7 @@ public class MenuCatalogCommandTests
 
         Assert.True(rows[0].NoteLine.IsVisible, "a reading FRD should show its reading under the box");
         Assert.Equal("10 NM on the 090° radial of OAK (magnetic)", rows[0].NoteLine.Text);
-        Assert.Equal(FlyoutPanelParts.ReadingBrush, rows[0].NoteLine.Foreground);
+        Assert.Equal(PaletteColor.Of(FlyoutPanelParts.ReadingKey), PaletteColor.Of(rows[0].NoteLine.Foreground));
 
         rows[0].Text = "SFO";
 

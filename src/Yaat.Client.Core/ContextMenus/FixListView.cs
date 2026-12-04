@@ -4,7 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.ContextMenus;
 
@@ -15,7 +15,7 @@ namespace Yaat.Client.ContextMenus;
 /// </summary>
 public sealed class FixRow : Button
 {
-    private static readonly IImmutableSolidColorBrush OutlineBrush = new ImmutableSolidColorBrush(Color.Parse("#8FC1FF"));
+    private const string OutlineKey = ThemeKeys.Accent;
 
     private readonly Border _outline = new()
     {
@@ -105,15 +105,15 @@ public sealed class FixRow : Button
         IsNext = isNext && !IsPassed;
         _mark.Text = IsNext ? "●" : "";
         _note.Text = IsPassed ? "passed" : (note ?? "");
-        Background = IsNext ? FlyoutPanelParts.NowFill : Brushes.Transparent;
-        BorderBrush = IsNext ? FlyoutPanelParts.NowEdge : Brushes.Transparent;
+        this.Paint(BackgroundProperty, IsNext ? FlyoutPanelParts.NowFillKey : null);
+        this.Paint(BorderBrushProperty, IsNext ? FlyoutPanelParts.NowEdgeKey : null);
         Opacity = IsPassed ? MenuGlyphRowTemplate.DimmedOpacity : 1;
     }
 
     internal void SetOutlined(bool outlined)
     {
         IsOutlined = outlined;
-        _outline.BorderBrush = outlined ? OutlineBrush : Brushes.Transparent;
+        _outline.Paint(Border.BorderBrushProperty, outlined ? OutlineKey : null);
     }
 }
 
@@ -263,12 +263,9 @@ public sealed class FixListView
     }
 
     private static TextBlock GroupHeader(string text) =>
-        new TextBlock()
-        {
-            Text = text,
-            Foreground = FlyoutPanelParts.TitleBrush,
-            Margin = new Thickness(11, 4, 11, 2),
-        }.UseSmall();
+        new TextBlock() { Text = text, Margin = new Thickness(11, 4, 11, 2) }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseSmall();
 
     private string? Note(string fix) => (_aircraft is null) ? null : FixList.DistanceAndBearing(_aircraft.Position, fix);
 

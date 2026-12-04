@@ -302,8 +302,8 @@ public class QuickCommandsSectionTests
                 foreach (Border cell in cells)
                 {
                     Path glyph = Assert.Single(cell.GetLogicalDescendants().OfType<Path>());
-                    Color expected = QuickCommandStrip.FamilyColor(QuickCommandGlyphs.For((string)cell.Tag!)!.Family);
-                    Assert.Equal(expected, Assert.IsType<SolidColorBrush>(glyph.Stroke).Color);
+                    Color expected = PaletteColor.Of(QuickCommandStrip.FamilyKey(QuickCommandGlyphs.For((string)cell.Tag!)!.Family));
+                    Assert.Equal(expected, PaletteColor.Of(glyph.Stroke));
                 }
 
                 List<string?> text = [.. section.FindControl<Panel>("PreviewTextEntries")!.Children.OfType<TextBlock>().Select(t => t.Text)];

@@ -433,12 +433,7 @@ internal static class HoldShortBarMark
     /// <summary>A filled teal dot, for the aircraft itself.</summary>
     public static Canvas Me()
     {
-        var dot = new Ellipse
-        {
-            Width = 9,
-            Height = 9,
-            Fill = GroundTrafficLook.MovingBrush,
-        };
+        Ellipse dot = new Ellipse { Width = 9, Height = 9 }.Paint(Shape.FillProperty, GroundTrafficLook.MovingKey);
         Canvas.SetLeft(dot, 6.5);
         Canvas.SetTop(dot, 0.5);
         return Mark(dot);

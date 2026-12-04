@@ -1,21 +1,21 @@
 namespace Yaat.Client.ContextMenus;
 
-/// <summary>The command family a quick-command glyph is coloured by.</summary>
+/// <summary>The command family a quick-command glyph is coloured by (<see cref="QuickCommandStrip.FamilyKey"/>).</summary>
 public enum QuickCommandGlyphFamily
 {
-    /// <summary>Tower clearances, drawn amber (<c>#FFC062</c>).</summary>
+    /// <summary>Tower clearances, drawn amber (the warning color).</summary>
     Tower,
 
-    /// <summary>Ground movement, drawn teal (<c>#6EE0CE</c>).</summary>
+    /// <summary>Ground movement, drawn green (the success color).</summary>
     Ground,
 
-    /// <summary>Flight instructions, drawn blue (<c>#A8CAFF</c>).</summary>
+    /// <summary>Flight instructions, drawn blue (the accent color).</summary>
     Flight,
 
-    /// <summary>Traffic-pattern instructions, drawn violet (<c>#DDBDFF</c>).</summary>
+    /// <summary>Traffic-pattern instructions, drawn in the text color.</summary>
     Pattern,
 
-    /// <summary>Scope and sim actions, drawn grey (<c>#DCE2E8</c>).</summary>
+    /// <summary>Scope and sim actions, drawn in the subtle text color.</summary>
     ScopeAndSim,
 }
 

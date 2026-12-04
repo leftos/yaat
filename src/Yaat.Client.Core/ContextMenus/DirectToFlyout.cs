@@ -106,8 +106,8 @@ public sealed class DirectToFlyoutPanel : StackPanel, IFlyoutPanel
     private readonly DirectToVerb _preset;
     private readonly IMenuAircraft? _aircraft;
     private readonly Func<string, Task> _choose;
-    private readonly TextBlock _title = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
-    private readonly TextBlock _titleNow = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _title = new TextBlock().Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey).UseSmall();
+    private readonly TextBlock _titleNow = new TextBlock().Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey).UseSmall();
     private readonly List<ToggleButton> _toggles = [];
     private readonly FixListView _fixes;
 
@@ -189,10 +189,11 @@ public sealed class DirectToFlyoutPanel : StackPanel, IFlyoutPanel
         new TextBlock()
         {
             Text = DirectToFlyout.UnknownFix,
-            Foreground = FlyoutPanelParts.RefusalBrush,
             Margin = new Thickness(33, 0, 11, 2),
             IsVisible = false,
-        }.UseSmall();
+        }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.RefusalKey)
+            .UseSmall();
 
     /// <summary>
     /// The command Enter in the box sends now: the outlined row's, else the typed fix or FRD's when the navigation data knows it;

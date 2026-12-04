@@ -7,7 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
+using Yaat.Client.Theming;
 using Yaat.Sim.Data;
 
 namespace Yaat.Client.ContextMenus;
@@ -181,9 +181,9 @@ public sealed class PtacRow : Button
         grid.Children.Add(_command);
         Content = new Border { Padding = new Thickness(10, 3), Child = grid };
         Padding = new Thickness(0);
-        Background = isExpected ? FlyoutPanelParts.NowFill : Brushes.Transparent;
+        this.Paint(BackgroundProperty, isExpected ? FlyoutPanelParts.NowFillKey : null);
         BorderThickness = new Thickness(3, 0, 0, 0);
-        BorderBrush = isExpected ? FlyoutPanelParts.NowEdge : Brushes.Transparent;
+        this.Paint(BorderBrushProperty, isExpected ? FlyoutPanelParts.NowEdgeKey : null);
         CornerRadius = new CornerRadius(0);
         HorizontalAlignment = HorizontalAlignment.Stretch;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
@@ -212,7 +212,7 @@ public sealed class PtacRow : Button
     /// <summary>The command column: <see cref="SentCommand"/>, or the verb with <c>···</c> while it is null.</summary>
     public string ShownCommand => _command.Text ?? "";
 
-    /// <summary>The command column's brush: <see cref="ApproachRowView.ForcedCommand"/> while Forced is on.</summary>
+    /// <summary>The command column's brush: the forced color (<see cref="ApproachRowView.ForcedCommandKey"/>) while Forced is on.</summary>
     public IBrush? CommandForeground => _command.Foreground;
 
     /// <summary>The row as one line: the mark, the name, the note and the command column.</summary>
@@ -229,11 +229,11 @@ public sealed class PtacRow : Button
         _command.Opacity = forced ? 0.95 : 0.7;
         if (forced)
         {
-            _command.Foreground = ApproachRowView.ForcedCommand;
+            _command.Paint(TextBlock.ForegroundProperty, ApproachRowView.ForcedCommandKey);
         }
         else
         {
-            _command.ClearValue(TextBlock.ForegroundProperty);
+            _command.Unpaint(TextBlock.ForegroundProperty);
         }
 
         MenuCommandText.SetCommand(this, sent);
@@ -249,20 +249,19 @@ public sealed class PtacRow : Button
 public sealed class PtacFlyoutPanel : StackPanel, IFlyoutPanel
 {
     private const double ListMaxHeight = 200;
-    private static readonly IImmutableSolidColorBrush NoteBrush = new ImmutableSolidColorBrush(Color.Parse("#8A929C"));
+    private const string NoteKey = ThemeKeys.TextSubtle;
 
     private readonly IMenuAircraft? _aircraft;
     private readonly Func<string, Task> _choose;
-    private readonly TextBlock _title = new TextBlock() { Text = "PTAC", Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
-    private readonly TextBlock _now = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _title = new TextBlock() { Text = "PTAC" }
+        .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+        .UseSmall();
+    private readonly TextBlock _now = new TextBlock().Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey).UseSmall();
     private readonly TextBlock _headingToken = new();
     private readonly TextBlock _altitudeToken = new();
-    private readonly TextBlock _group = new TextBlock()
-    {
-        Text = "Approach",
-        Foreground = FlyoutPanelParts.TitleBrush,
-        Margin = new Thickness(11, 4, 11, 2),
-    }.UseSmall();
+    private readonly TextBlock _group = new TextBlock() { Text = "Approach", Margin = new Thickness(11, 4, 11, 2) }
+        .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+        .UseSmall();
     private readonly StackPanel _list = new();
     private readonly List<PtacRow> _rows = [];
     private bool _hasApproaches;
@@ -318,10 +317,11 @@ public sealed class PtacFlyoutPanel : StackPanel, IFlyoutPanel
         new TextBlock()
         {
             Text = PtacFlyout.ForcedCaption,
-            Foreground = FlyoutPanelParts.TitleBrush,
             Margin = new Thickness(11, 0, 11, 2),
             IsVisible = false,
-        }.UseSmall();
+        }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseSmall();
 
     /// <summary>The refusal under the Heading box (<see cref="FixValueFlyout.InvalidHeading"/>).</summary>
     public TextBlock HeadingError { get; } = Refusal(FixValueFlyout.InvalidHeading);
@@ -331,12 +331,9 @@ public sealed class PtacFlyoutPanel : StackPanel, IFlyoutPanel
 
     /// <summary>The faint note in the rows' place when there is no approach to list.</summary>
     public TextBlock EmptyNote { get; } =
-        new TextBlock()
-        {
-            Foreground = NoteBrush,
-            Margin = new Thickness(11, 2, 11, 4),
-            IsVisible = false,
-        }.UseBody();
+        new TextBlock() { Margin = new Thickness(11, 2, 11, 4), IsVisible = false }
+            .Paint(TextBlock.ForegroundProperty, NoteKey)
+            .UseBody();
 
     /// <summary>The title line's right side: the present heading and altitude.</summary>
     public string Now => _now.Text ?? "";
@@ -425,10 +422,11 @@ public sealed class PtacFlyoutPanel : StackPanel, IFlyoutPanel
         new TextBlock()
         {
             Text = text,
-            Foreground = FlyoutPanelParts.RefusalBrush,
             Margin = new Thickness(33, 0, 11, 2),
             IsVisible = false,
-        }.UseSmall();
+        }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.RefusalKey)
+            .UseSmall();
 
     private static void AddShown(List<string> lines, TextBlock text)
     {

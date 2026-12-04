@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Yaat.Client.Theming;
 using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.ContextMenus;
@@ -280,11 +281,17 @@ public static class PointTaxiFlyout
         AutomationProperties.SetName(grid, WithDetail(WithDetail(label, crosses), distance));
         TextBlock text = new TextBlock
         {
-            Foreground = FlyoutPanelParts.TitleBrush,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
-            Inlines = [new Run(label) { FontWeight = FontWeight.Bold, Foreground = Brushes.White }.UseBody()],
-        }.UseSmall();
+            Inlines =
+            [
+                new Run(label) { FontWeight = FontWeight.Bold }
+                    .UseBody()
+                    .Paint(TextElement.ForegroundProperty, ThemeKeys.Text),
+            ],
+        }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseSmall();
         if (crosses is not null)
         {
             text.Inlines?.Add(new Run($" · {crosses}"));
@@ -295,7 +302,7 @@ public static class PointTaxiFlyout
         {
             TextBlock right = DistanceView(distance);
             right.FontWeight = FontWeight.Bold;
-            right.Foreground = Brushes.White;
+            right.Paint(TextElement.ForegroundProperty, ThemeKeys.Text);
             Grid.SetColumn(right, 1);
             grid.Children.Add(right);
         }
@@ -315,10 +322,11 @@ public static class PointTaxiFlyout
         new TextBlock()
         {
             Text = distance,
-            Foreground = FlyoutPanelParts.TitleBrush,
             Margin = new Thickness(12, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-        }.UseSmall();
+        }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseSmall();
 
     /// <summary>A lone route with one command: an item that sends it at once and previews its route while pointed at.</summary>
     private static MenuItem SendAtOnce(MenuCommandChoice choice, string command, MenuContext context, IMenuHost host)

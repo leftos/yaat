@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Yaat.Client.Services;
+using Yaat.Client.Theming;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Phases;
 
@@ -80,14 +81,13 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     /// <summary>The ghost's words drawn as key caps.</summary>
     private static readonly string[] KeyWords = ["Tab", "Enter"];
 
-    private static readonly IBrush FlashBrush = new SolidColorBrush(Color.FromArgb(70, 0x5B, 0x8D, 0xEF));
-    private static readonly IBrush GoodBrush = new SolidColorBrush(Color.Parse("#7fd1b9"));
-    internal static readonly IBrush StrongBrush = new SolidColorBrush(Color.Parse("#E4E7EB"));
-    private static readonly IBrush BadgeLine = new SolidColorBrush(Color.Parse("#3F6F62"));
-    internal static readonly IBrush KeyCapLine = new SolidColorBrush(Color.Parse("#4A4F57"));
-    internal static readonly IBrush KeyCapText = new SolidColorBrush(Color.Parse("#CFD5DC"));
-    private static readonly IBrush OffBrush = new SolidColorBrush(Color.Parse("#FFC062"));
-    private static readonly IBrush BadBrush = new SolidColorBrush(Color.Parse("#ff8a80"));
+    private const string GoodKey = ThemeKeys.Success;
+    internal const string StrongKey = ThemeKeys.Text;
+    private const string BadgeLineKey = ThemeKeys.Success;
+    internal const string KeyCapLineKey = ThemeKeys.Border;
+    internal const string KeyCapTextKey = ThemeKeys.Text;
+    private const string OffKey = ThemeKeys.Warning;
+    private const string BadKey = ThemeKeys.Danger;
 
     private static readonly (AdvisoryForm Form, string Label)[] Forms =
     [
@@ -103,15 +103,13 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     private readonly AdvisorySend _sender;
     private readonly Action _close;
     private readonly TextBlock _titleNow = new();
-    private readonly TextBlock _ghostView = new TextBlock()
-    {
-        Foreground = FlyoutPanelParts.TitleBrush,
-        Margin = new Thickness(0, 1, 0, 0),
-    }.UseSmall();
+    private readonly TextBlock _ghostView = new TextBlock() { Margin = new Thickness(0, 1, 0, 0) }
+        .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+        .UseSmall();
     private readonly WrapPanel _checkLine = new() { Orientation = Orientation.Horizontal };
     private readonly Border _checkBorder;
     private readonly StackPanel _list = new();
-    private readonly TextBlock _groupCount = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _groupCount = new TextBlock().Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey).UseSmall();
     private readonly Grid _groupLine;
     private readonly TextBlock _emptyText = MutedLine();
     private readonly StackPanel _builderBody = new() { Margin = new Thickness(11, 2, 11, 4), IsVisible = false };
@@ -347,7 +345,7 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     void IAdvisoryFlyoutPanel.FocusBoxLater(Func<bool> isOpen) => FocusBoxLater(isOpen);
 
     /// <summary>The brush a refusal or a send that never reached the sim is noted in.</summary>
-    internal static IBrush RefusalNoteBrush => BadBrush;
+    internal const string RefusalNoteKey = BadKey;
 
     /// <summary>
     /// An advisory flyout's title line: <paramref name="title"/> in the strong face, then <paramref name="now"/> (the aircraft,
@@ -362,9 +360,10 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
             {
                 Text = title,
                 FontWeight = FontWeight.SemiBold,
-                Foreground = StrongBrush,
                 VerticalAlignment = VerticalAlignment.Center,
-            }.UseBody()
+            }
+                .Paint(TextBlock.ForegroundProperty, StrongKey)
+                .UseBody()
         );
         now.UseSmall();
         now.Margin = new Thickness(12, 0, 0, 0);
@@ -377,12 +376,11 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
             return grid;
         }
 
-        var badge = new Border
+        Border badge = new Border
         {
             Margin = new Thickness(6, 0, 0, 0),
             Padding = new Thickness(4, 0),
             CornerRadius = new CornerRadius(3),
-            BorderBrush = BadgeLine,
             BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
@@ -390,9 +388,10 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
                 Text = SoloBadge.ToUpperInvariant(),
                 FontWeight = FontWeight.SemiBold,
                 LetterSpacing = 0.4,
-                Foreground = GoodBrush,
-            }.UseSmall(),
-        };
+            }
+                .Paint(TextBlock.ForegroundProperty, GoodKey)
+                .UseSmall(),
+        }.Paint(Border.BorderBrushProperty, BadgeLineKey);
         Grid.SetColumn(badge, 2);
         grid.Children.Add(badge);
         return grid;
@@ -401,16 +400,21 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     private static TextBlock MutedLine() =>
         new TextBlock()
         {
-            Foreground = FlyoutPanelParts.TitleBrush,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(11, 4, 11, 2),
             IsVisible = false,
-        }.UseSmall();
+        }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseSmall();
 
     private Grid GroupLineView()
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(11, 4, 11, 2) };
-        grid.Children.Add(new TextBlock { Text = AirborneTrafficFlyout.GroupTitle, Foreground = FlyoutPanelParts.TitleBrush }.UseSmall());
+        grid.Children.Add(
+            new TextBlock { Text = AirborneTrafficFlyout.GroupTitle }
+                .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+                .UseSmall()
+        );
         FlyoutPanelParts.Mono(_groupCount);
         Grid.SetColumn(_groupCount, 1);
         grid.Children.Add(_groupCount);
@@ -566,28 +570,28 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
             Margin = new Thickness(0, 0, 5, 0),
             FontWeight = (segment.Tone == AdvisoryTone.Callsign) ? FontWeight.SemiBold : FontWeight.Normal,
         }.UseSmall();
-        if (ToneBrush(segment.Tone) is { } brush)
+        if (ToneKey(segment.Tone) is { } key)
         {
-            text.Foreground = brush;
+            text.Paint(TextBlock.ForegroundProperty, key);
         }
 
         return text;
     }
 
-    private static IBrush? ToneBrush(AdvisoryTone tone) =>
+    private static string? ToneKey(AdvisoryTone tone) =>
         tone switch
         {
-            AdvisoryTone.Good => GoodBrush,
-            AdvisoryTone.Off => OffBrush,
-            AdvisoryTone.Bad => BadBrush,
-            AdvisoryTone.Hint => FlyoutPanelParts.TitleBrush,
+            AdvisoryTone.Good => GoodKey,
+            AdvisoryTone.Off => OffKey,
+            AdvisoryTone.Bad => BadKey,
+            AdvisoryTone.Hint => FlyoutPanelParts.TitleKey,
             _ => null,
         };
 
     private void Flash()
     {
         StopFlash();
-        _checkBorder.Background = FlashBrush;
+        _checkBorder.PaintFaded(Border.BackgroundProperty, FlyoutPanelParts.NowEdgeKey, 70 / 255.0);
         _litAt = _host.Clock.GetTimestamp();
         _flash = _host.Clock.CreateTimer(_ => OnFlashBeat(), null, FlashTime, Timeout.InfiniteTimeSpan);
     }
@@ -620,7 +624,7 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     {
         _flash?.Dispose();
         _flash = null;
-        _checkBorder.Background = null;
+        _checkBorder.Unpaint(Border.BackgroundProperty);
     }
 
     /// <summary>
@@ -677,14 +681,15 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     }
 
     private static Border KeyCap(string key) =>
-        new()
+        new Border
         {
-            BorderBrush = KeyCapLine,
             BorderThickness = new Thickness(1, 1, 1, 2),
             CornerRadius = new CornerRadius(3),
             Padding = new Thickness(4, 0),
-            Child = new TextBlock { Text = key, Foreground = KeyCapText }.UseSmall(),
-        };
+            Child = new TextBlock { Text = key }
+                .Paint(TextBlock.ForegroundProperty, KeyCapTextKey)
+                .UseSmall(),
+        }.Paint(Border.BorderBrushProperty, KeyCapLineKey);
 
     /// <summary>The ghost for the box: the row a filter picks among the rows it lists, or the call's next part in its form.</summary>
     private AdvisoryGhost Ghost(AdvisoryReading reading)
@@ -941,14 +946,14 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
         }
         else
         {
-            ShowNote(AdvisorySend.NoteFor(result), BadBrush);
+            ShowNote(AdvisorySend.NoteFor(result), BadKey);
         }
     }
 
-    private void ShowNote(string text, IBrush? brush)
+    private void ShowNote(string text, string? key)
     {
         NoteText.Text = text;
-        NoteText.Foreground = brush ?? FlyoutPanelParts.TitleBrush;
+        NoteText.Paint(TextElement.ForegroundProperty, key ?? FlyoutPanelParts.TitleKey);
         NoteText.IsVisible = true;
     }
 
@@ -1012,7 +1017,11 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
         _builder = null;
         if (pointed is null)
         {
-            _builderBody.Children.Add(new TextBlock { Text = BuilderHint, Foreground = FlyoutPanelParts.TitleBrush }.UseSmall());
+            _builderBody.Children.Add(
+                new TextBlock { Text = BuilderHint }
+                    .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+                    .UseSmall()
+            );
             return;
         }
 
@@ -1021,15 +1030,18 @@ public sealed class SoloAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
         ]);
         tabs.Margin = new Thickness(0);
         tabs.HorizontalAlignment = HorizontalAlignment.Right;
-        Run callsign = new Run(pointed) { FontWeight = FontWeight.SemiBold, Foreground = StrongBrush }.UseBody();
+        Run callsign = new Run(pointed) { FontWeight = FontWeight.SemiBold }
+            .UseBody()
+            .Paint(TextElement.ForegroundProperty, StrongKey);
         callsign.Bind(TextElement.FontFamilyProperty, callsign.GetResourceObservable(QuickCommandStrip.MonoFontKey));
         TextBlock lead = new TextBlock
         {
-            Foreground = FlyoutPanelParts.TitleBrush,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 8, 0),
             Inlines = [new Run("Advisory for "), callsign],
-        }.UseSmall();
+        }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseSmall();
         AutomationProperties.SetName(lead, $"Advisory for {pointed}");
         _builderBody.Children.Add(new DockPanel { Children = { lead, tabs } });
         IReadOnlyList<string> points = (form == AdvisoryForm.Over) ? PointsFor(pointed) : [];

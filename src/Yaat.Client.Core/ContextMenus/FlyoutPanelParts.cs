@@ -5,9 +5,9 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.ContextMenus;
 
@@ -19,36 +19,38 @@ namespace Yaat.Client.ContextMenus;
 /// </summary>
 internal static class FlyoutPanelParts
 {
-    private static readonly IImmutableSolidColorBrush SeparatorBrush = new ImmutableSolidColorBrush(Color.Parse("#3D3D3D"));
-    private static readonly IImmutableSolidColorBrush ToggleOnFill = new ImmutableSolidColorBrush(Color.Parse("#24406A"));
-    private static readonly IImmutableSolidColorBrush ChipLine = new ImmutableSolidColorBrush(Color.Parse("#33383F"));
-    private static readonly IImmutableSolidColorBrush CodeBrush = new ImmutableSolidColorBrush(Color.Parse("#9AA3AD"));
-    private static readonly IImmutableSolidColorBrush ChoiceEdge = new ImmutableSolidColorBrush(Color.Parse("#8FC1FF"));
-    private static readonly IImmutableSolidColorBrush ChoiceText = new ImmutableSolidColorBrush(Color.Parse("#CFD5DC"));
+    /// <summary>The palette key of the line of a verb toggle, a segmented control, a stepper, a choice button and a chip.</summary>
+    public const string ToggleLineKey = ThemeKeys.Border;
 
-    /// <summary>The line of a verb toggle, a segmented control, a stepper and a choice button.</summary>
-    public static IImmutableSolidColorBrush ToggleLine { get; } = new ImmutableSolidColorBrush(Color.Parse("#3A414B"));
+    /// <summary>The palette key of the resting fill of a verb toggle, a segmented control, a stepper, a choice button and a chip.</summary>
+    public const string ToggleFillKey = ThemeKeys.ChipFill;
 
-    /// <summary>The resting fill of a verb toggle, a segmented control, a stepper and a choice button.</summary>
-    public static IImmutableSolidColorBrush ToggleFill { get; } = new ImmutableSolidColorBrush(Color.Parse("#23272C"));
+    /// <summary>The palette key of the lit fill of a verb toggle, a segmented control and a choice button.</summary>
+    public const string ToggleOnFillKey = ThemeKeys.ToggleOnFill;
 
-    /// <summary>The grey of a panel flyout's title line and its other quiet labels.</summary>
-    public static IImmutableSolidColorBrush TitleBrush { get; } = new ImmutableSolidColorBrush(Color.Parse("#A4ADB8"));
+    /// <summary>The palette key of a panel flyout's title line, its other quiet labels and a verb's code.</summary>
+    public const string TitleKey = ThemeKeys.TextSubtle;
 
-    /// <summary>The red of a box's refusal (<c>Not a valid altitude</c>).</summary>
-    public static IImmutableSolidColorBrush RefusalBrush { get; } = new ImmutableSolidColorBrush(Color.Parse("#E08A8A"));
+    /// <summary>The palette key of a box's refusal (<c>Not a valid altitude</c>).</summary>
+    public const string RefusalKey = ThemeKeys.Danger;
 
-    /// <summary>The amber of a present value a box row keeps in the command for its blank box.</summary>
-    public static IImmutableSolidColorBrush KeptBrush { get; } = new ImmutableSolidColorBrush(Color.Parse("#FFC062"));
+    /// <summary>The palette key of a present value a box row keeps in the command for its blank box.</summary>
+    public const string KeptKey = ThemeKeys.Warning;
 
-    /// <summary>The green of a box row's reading of what was typed, on the line under its box.</summary>
-    public static IImmutableSolidColorBrush ReadingBrush { get; } = new ImmutableSolidColorBrush(Color.Parse("#9FE0C0"));
+    /// <summary>The palette key of a box row's reading of what was typed, on the line under its box.</summary>
+    public const string ReadingKey = ThemeKeys.Success;
 
-    /// <summary>The fill of the present value's row or chip.</summary>
-    public static IImmutableSolidColorBrush NowFill { get; } = new ImmutableSolidColorBrush(Color.Parse("#2F4A6E"));
+    /// <summary>The palette key of the fill of the present value's row or chip.</summary>
+    public const string NowFillKey = ThemeKeys.NowFill;
 
-    /// <summary>The edge of the present value's row or chip, and the assigned altitude's glyph.</summary>
-    public static IImmutableSolidColorBrush NowEdge { get; } = new ImmutableSolidColorBrush(Color.Parse("#5B8DEF"));
+    /// <summary>The palette key of the edge of the present value's row or chip, and the assigned altitude's glyph.</summary>
+    public const string NowEdgeKey = ThemeKeys.NowEdge;
+
+    /// <summary>The palette key of a choice button's edge while lit or under the pointer.</summary>
+    private const string ChoiceEdgeKey = ThemeKeys.Accent;
+
+    /// <summary>The palette key of the text of an unlit segment or choice button, and of a lit one.</summary>
+    private const string ChoiceTextKey = ThemeKeys.Text;
 
     /// <summary>
     /// Keeps a menu row of class <paramref name="panelClass"/> at its resting background while it is selected or under the
@@ -101,12 +103,7 @@ internal static class FlyoutPanelParts
 
     /// <summary>A one-pixel separator line across the panel.</summary>
     public static Border SeparatorLine() =>
-        new()
-        {
-            Height = 1,
-            Background = SeparatorBrush,
-            Margin = new Thickness(2, 4),
-        };
+        new Border { Height = 1, Margin = new Thickness(2, 4) }.Paint(Border.BackgroundProperty, ThemeKeys.Divider);
 
     /// <summary>
     /// One button of a verb toggle strip (<see cref="ToggleStrip"/>): <paramref name="label"/> with the verb's
@@ -118,10 +115,11 @@ internal static class FlyoutPanelParts
         TextBlock codeText = new TextBlock
         {
             Text = code,
-            Foreground = CodeBrush,
             Margin = new Thickness(5, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-        }.UseSmall();
+        }
+            .UseSmall()
+            .Paint(TextBlock.ForegroundProperty, TitleKey);
         Mono(codeText);
         var content = new StackPanel { Orientation = Orientation.Horizontal };
         content.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
@@ -136,15 +134,16 @@ internal static class FlyoutPanelParts
             Padding = new Thickness(10, 4),
             CornerRadius = new CornerRadius(0),
             BorderThickness = new Thickness(first ? 0 : 1, 0, 0, 0),
-            BorderBrush = ToggleLine,
-            Background = ToggleFill,
             Focusable = false,
-        }.UseBody();
-        toggle.Resources["ToggleButtonBackgroundChecked"] = ToggleOnFill;
-        toggle.Resources["ToggleButtonBackgroundCheckedPointerOver"] = ToggleOnFill;
-        toggle.Resources["ToggleButtonBackgroundCheckedPressed"] = ToggleOnFill;
-        toggle.Resources["ToggleButtonForegroundChecked"] = Brushes.White;
-        toggle.Resources["ToggleButtonForegroundCheckedPointerOver"] = Brushes.White;
+        }
+            .UseBody()
+            .Paint(ToggleButton.BorderBrushProperty, ToggleLineKey)
+            .Paint(ToggleButton.BackgroundProperty, ToggleFillKey);
+        toggle.SetThemedResource("ToggleButtonBackgroundChecked", ToggleOnFillKey);
+        toggle.SetThemedResource("ToggleButtonBackgroundCheckedPointerOver", ToggleOnFillKey);
+        toggle.SetThemedResource("ToggleButtonBackgroundCheckedPressed", ToggleOnFillKey);
+        toggle.SetThemedResource("ToggleButtonForegroundChecked", ChoiceTextKey);
+        toggle.SetThemedResource("ToggleButtonForegroundCheckedPointerOver", ChoiceTextKey);
         AutomationProperties.SetName(toggle, label);
         toggle.Click += (_, e) =>
         {
@@ -161,27 +160,27 @@ internal static class FlyoutPanelParts
     /// </summary>
     public static Button SegmentButton(string label, bool first, bool on)
     {
-        IBrush fill = on ? ToggleOnFill : ToggleFill;
-        IBrush text = on ? Brushes.White : ChoiceText;
+        string fill = on ? ToggleOnFillKey : ToggleFillKey;
         Button button = new Button
         {
             Content = label,
             Padding = new Thickness(9, 4),
             CornerRadius = new CornerRadius(0),
             BorderThickness = new Thickness(first ? 0 : 1, 0, 0, 0),
-            BorderBrush = ToggleLine,
-            Background = fill,
-            Foreground = text,
-        }.UseBody();
-        button.Resources["ButtonBackgroundPointerOver"] = on ? ToggleOnFill : ChipLine;
-        button.Resources["ButtonBorderBrushPointerOver"] = ToggleLine;
-        button.Resources["ButtonForegroundPointerOver"] = Brushes.White;
-        button.Resources["ButtonBackgroundPressed"] = ToggleOnFill;
-        button.Resources["ButtonBorderBrushPressed"] = ToggleLine;
-        button.Resources["ButtonForegroundPressed"] = Brushes.White;
-        button.Resources["ButtonBackgroundDisabled"] = fill;
-        button.Resources["ButtonBorderBrushDisabled"] = ToggleLine;
-        button.Resources["ButtonForegroundDisabled"] = text;
+        }
+            .UseBody()
+            .Paint(Button.BorderBrushProperty, ToggleLineKey)
+            .Paint(Button.BackgroundProperty, fill)
+            .Paint(Button.ForegroundProperty, ChoiceTextKey);
+        button.SetThemedResource("ButtonBackgroundPointerOver", on ? ToggleOnFillKey : ToggleLineKey);
+        button.SetThemedResource("ButtonBorderBrushPointerOver", ToggleLineKey);
+        button.SetThemedResource("ButtonForegroundPointerOver", ChoiceTextKey);
+        button.SetThemedResource("ButtonBackgroundPressed", ToggleOnFillKey);
+        button.SetThemedResource("ButtonBorderBrushPressed", ToggleLineKey);
+        button.SetThemedResource("ButtonForegroundPressed", ChoiceTextKey);
+        button.SetThemedResource("ButtonBackgroundDisabled", fill);
+        button.SetThemedResource("ButtonBorderBrushDisabled", ToggleLineKey);
+        button.SetThemedResource("ButtonForegroundDisabled", ChoiceTextKey);
         return button;
     }
 
@@ -191,18 +190,17 @@ internal static class FlyoutPanelParts
     /// </summary>
     public static void PaintChoice(Button button, bool on)
     {
-        IBrush fill = on ? ToggleOnFill : ToggleFill;
-        IBrush text = on ? Brushes.White : ChoiceText;
-        button.Background = fill;
-        button.BorderBrush = on ? ChoiceEdge : ToggleLine;
+        string fill = on ? ToggleOnFillKey : ToggleFillKey;
+        button.Paint(Button.BackgroundProperty, fill);
+        button.Paint(Button.BorderBrushProperty, on ? ChoiceEdgeKey : ToggleLineKey);
         button.BorderThickness = new Thickness(1);
-        button.Foreground = text;
-        button.Resources["ButtonBackgroundPointerOver"] = fill;
-        button.Resources["ButtonBorderBrushPointerOver"] = ChoiceEdge;
-        button.Resources["ButtonForegroundPointerOver"] = text;
-        button.Resources["ButtonBackgroundPressed"] = ToggleOnFill;
-        button.Resources["ButtonBorderBrushPressed"] = ChoiceEdge;
-        button.Resources["ButtonForegroundPressed"] = Brushes.White;
+        button.Paint(Button.ForegroundProperty, ChoiceTextKey);
+        button.SetThemedResource("ButtonBackgroundPointerOver", fill);
+        button.SetThemedResource("ButtonBorderBrushPointerOver", ChoiceEdgeKey);
+        button.SetThemedResource("ButtonForegroundPointerOver", ChoiceTextKey);
+        button.SetThemedResource("ButtonBackgroundPressed", ToggleOnFillKey);
+        button.SetThemedResource("ButtonBorderBrushPressed", ChoiceEdgeKey);
+        button.SetThemedResource("ButtonForegroundPressed", ChoiceTextKey);
     }
 
     /// <summary>Draws <paramref name="control"/>'s text in the monospace font.</summary>
@@ -216,14 +214,13 @@ internal static class FlyoutPanelParts
         buttons.Children.AddRange(toggles);
         return new Border
         {
-            BorderBrush = ToggleLine,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4),
             ClipToBounds = true,
             Margin = new Thickness(11, 4, 11, 2),
             HorizontalAlignment = HorizontalAlignment.Left,
             Child = buttons,
-        };
+        }.Paint(Border.BorderBrushProperty, ToggleLineKey);
     }
 
     /// <summary>
@@ -279,11 +276,12 @@ internal static class FlyoutPanelParts
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
-            Background = ToggleFill,
-            BorderBrush = ChipLine,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(3),
-        }.UseBody();
+        }
+            .UseBody()
+            .Paint(Button.BackgroundProperty, ToggleFillKey)
+            .Paint(Button.BorderBrushProperty, ToggleLineKey);
         chip.Bind(TemplatedControl.FontFamilyProperty, chip.GetResourceObservable(QuickCommandStrip.MonoFontKey));
         MenuCommandText.SetCommand(chip, command);
         AutomationProperties.SetName(chip, automationName);
@@ -315,10 +313,11 @@ internal static class FlyoutPanelParts
         new TextBlock()
         {
             Text = text,
-            Foreground = RefusalBrush,
             Margin = new Thickness(33, 0, 11, 2),
             IsVisible = false,
-        }.UseSmall();
+        }
+            .UseSmall()
+            .Paint(TextBlock.ForegroundProperty, RefusalKey);
 }
 
 /// <summary>
@@ -340,13 +339,12 @@ internal sealed class RefusableBox
         _box = box;
         Underline = new Border
         {
-            Background = FlyoutPanelParts.RefusalBrush,
             Height = 2,
             VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(box.Margin.Left, 0, box.Margin.Right, box.Margin.Bottom),
             IsHitTestVisible = false,
             IsVisible = false,
-        };
+        }.Paint(Border.BackgroundProperty, FlyoutPanelParts.RefusalKey);
         Host = new Panel { HorizontalAlignment = box.HorizontalAlignment, Children = { box, Underline } };
         ReasonLine = FlyoutPanelParts.Refusal("");
         ReasonLine.Margin = new Thickness(0, 2, 0, 0);

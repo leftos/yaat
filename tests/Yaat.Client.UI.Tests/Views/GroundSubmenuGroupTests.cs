@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using Xunit;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Sim;
 using Yaat.Sim.Data.Airport;
 
@@ -208,12 +209,12 @@ public class GroundSubmenuGroupTests
         // Give way to's rows lead with a mark: ■ in grey for a parked aircraft, ▶ in the ground teal for a moving one.
         TextBlock parkedMark = Assert.IsType<TextBlock>(Assert.IsType<Grid>(groundView).Children[0]);
         Assert.Equal("■", parkedMark.Text);
-        Assert.Equal(Color.Parse("#8C95A0"), Assert.IsAssignableFrom<ISolidColorBrush>(parkedMark.Foreground).Color);
+        Assert.Equal(PaletteColor.Of(GroundTrafficLook.ParkedKey), Assert.IsAssignableFrom<ISolidColorBrush>(parkedMark.Foreground).Color);
         Control movingView = RowView(TrafficRow(Item(tree, "Give way to…"), "SWA300"));
         TextBlock movingMark = Assert.IsType<TextBlock>(Assert.IsType<Grid>(movingView).Children[0]);
         Assert.Equal("▶", movingMark.Text);
         Assert.Equal(
-            QuickCommandStrip.FamilyColor(QuickCommandGlyphFamily.Ground),
+            PaletteColor.Of(QuickCommandStrip.FamilyKey(QuickCommandGlyphFamily.Ground)),
             Assert.IsAssignableFrom<ISolidColorBrush>(movingMark.Foreground).Color
         );
 

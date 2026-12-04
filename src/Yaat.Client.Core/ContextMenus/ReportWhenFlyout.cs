@@ -7,7 +7,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
+using Yaat.Client.Theming;
 using Yaat.Sim;
 using Yaat.Sim.Commands;
 
@@ -79,7 +79,7 @@ internal static class ReportWhenFlyout
     public const string ArmedClass = "armed";
 
     /// <summary>The teal of the armed badge and an armed chip's edge.</summary>
-    public static IImmutableSolidColorBrush ArmedBrush { get; } = new ImmutableSolidColorBrush(Color.Parse("#6EE0CE"));
+    public const string ArmedKey = ThemeKeys.Success;
 
     /// <summary>The mile final chips, in miles.</summary>
     private static readonly int[] MileChips = [2, 3, 5, 10];
@@ -383,7 +383,7 @@ internal static class ReportWhenFlyout
         if (isArmed)
         {
             chip.Classes.Add(ArmedClass);
-            chip.BorderBrush = ArmedBrush;
+            chip.Paint(Button.BorderBrushProperty, ArmedKey);
         }
 
         return chip;
@@ -522,16 +522,17 @@ internal sealed class ReportWhenRowTemplate : FuncDataTemplate<ReportWhenRow>
     }
 
     private static Border Badge() =>
-        new()
+        new Border
         {
-            BorderBrush = ReportWhenFlyout.ArmedBrush,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(3),
             Padding = new Thickness(4, 0),
             Margin = new Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock { Text = ReportWhenRow.ArmedBadge, Foreground = ReportWhenFlyout.ArmedBrush }.UseSmall(),
-        };
+            Child = new TextBlock { Text = ReportWhenRow.ArmedBadge }
+                .Paint(TextBlock.ForegroundProperty, ReportWhenFlyout.ArmedKey)
+                .UseSmall(),
+        }.Paint(Border.BorderBrushProperty, ReportWhenFlyout.ArmedKey);
 }
 
 /// <summary>The Report when… flyout's title line: <c>Report when…</c>, then <see cref="Right"/> right, in the monospace font.</summary>
@@ -543,7 +544,9 @@ internal sealed class ReportWhenTitleLine : Decorator
         Right = right;
         Grid line = FlyoutPanelParts.TitleLine(
             new TextBlock { Text = ReportWhenFlyout.Title, FontWeight = FontWeight.SemiBold }.UseBody(),
-            new TextBlock { Text = right, Foreground = FlyoutPanelParts.TitleBrush }.UseSmall()
+            new TextBlock { Text = right }
+                .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+                .UseSmall()
         );
         line.Margin = new Thickness(0);
         Child = line;

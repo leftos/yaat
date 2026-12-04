@@ -10,10 +10,10 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Yaat.Client.Theming;
 using Yaat.Sim;
 using Yaat.Sim.Data.Airport;
 
@@ -107,22 +107,21 @@ public static class GroundTrafficFlyout
     /// <summary>The style class a row carries while it is a newcomer a held list appended.</summary>
     private const string NewcomerClass = "newcomer";
 
-    private static readonly IImmutableSolidColorBrush SectionTitleBrush = new ImmutableSolidColorBrush(Color.Parse("#CFD4DA"));
+    private const string SectionTitleKey = ThemeKeys.Text;
 
     /// <summary>A newcomer row's mark: a 2 px edge in the ground teal at 85%, drawn inside the row's left side.</summary>
-    private static readonly BoxShadows NewcomerEdge = new(
-        new BoxShadow
-        {
-            IsInset = true,
-            OffsetX = 2,
-            Color = Color.FromArgb(
-                217,
-                GroundTrafficLook.MovingBrush.Color.R,
-                GroundTrafficLook.MovingBrush.Color.G,
-                GroundTrafficLook.MovingBrush.Color.B
-            ),
-        }
-    );
+    private static object NewcomerEdge() =>
+        MenuColors.SetterValue(
+            GroundTrafficLook.MovingKey,
+            c => new BoxShadows(
+                new BoxShadow
+                {
+                    IsInset = true,
+                    OffsetX = 2,
+                    Color = MenuColors.Faded(c, 0.85),
+                }
+            )
+        );
 
     /// <summary>
     /// The Give way to… entry labelled <paramref name="label"/>: a submenu over the other ground aircraft, or, with none,
@@ -200,7 +199,7 @@ public static class GroundTrafficFlyout
 
     /// <summary>Draws the newcomer's teal left edge inside the background of the template part <paramref name="part"/> picks.</summary>
     private static Style NewcomerEdgeStyle(Func<Selector?, Selector> part, AvaloniaProperty boxShadow) =>
-        new(part) { Setters = { new Setter(boxShadow, NewcomerEdge) } };
+        new(part) { Setters = { new Setter(boxShadow, NewcomerEdge()) } };
 
     /// <summary>
     /// Disables <paramref name="entry"/>, which All Commands then draws with <see cref="NoTrafficReason"/> faint beside its
@@ -835,9 +834,10 @@ public static class GroundTrafficFlyout
             {
                 Text = text,
                 FontWeight = FontWeight.SemiBold,
-                Foreground = SectionTitleBrush,
                 Padding = new Thickness(8, 4),
-            }.UseBody();
+            }
+                .Paint(TextBlock.ForegroundProperty, SectionTitleKey)
+                .UseBody();
 
         private void Refill()
         {
@@ -1208,12 +1208,10 @@ internal static class GroundTrafficLook
     private const string SubtleTextBrushKey = "SubtleTextBrush";
 
     /// <summary>The moving mark's colour, the ground family's teal.</summary>
-    public static readonly IImmutableSolidColorBrush MovingBrush = new ImmutableSolidColorBrush(
-        QuickCommandStrip.FamilyColor(QuickCommandGlyphFamily.Ground)
-    );
+    public static readonly string MovingKey = QuickCommandStrip.FamilyKey(QuickCommandGlyphFamily.Ground);
 
     /// <summary>The parked mark's colour.</summary>
-    public static readonly IImmutableSolidColorBrush ParkedBrush = new ImmutableSolidColorBrush(Color.Parse("#8C95A0"));
+    public const string ParkedKey = ThemeKeys.TextSubtle;
 
     /// <summary>A text in the dim face at the ramp size <paramref name="fontSizeKey"/> (a <c>MenuText</c> key).</summary>
     public static TextBlock Subtle(string text, string fontSizeKey)
@@ -1257,9 +1255,10 @@ internal sealed class GroundTrafficRowTemplate : FuncDataTemplate<GroundTrafficF
                 {
                     Text = row.Traffic.IsMoving ? "▶" : "■",
                     Width = 14,
-                    Foreground = row.Traffic.IsMoving ? GroundTrafficLook.MovingBrush : GroundTrafficLook.ParkedBrush,
                     VerticalAlignment = VerticalAlignment.Center,
-                }.UseSmall()
+                }
+                    .UseSmall()
+                    .Paint(TextBlock.ForegroundProperty, row.Traffic.IsMoving ? GroundTrafficLook.MovingKey : GroundTrafficLook.ParkedKey)
             );
         }
         else

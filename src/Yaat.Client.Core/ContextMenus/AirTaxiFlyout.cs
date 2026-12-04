@@ -6,10 +6,10 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
+using Yaat.Client.Theming;
 using Yaat.Sim.Data;
 
 namespace Yaat.Client.ContextMenus;
@@ -80,7 +80,7 @@ public static class AirTaxiFlyout
 
     private static readonly ILogger Log = AppLog.CreateLogger("AirTaxiFlyout");
 
-    private static readonly IImmutableSolidColorBrush ChipLine = new ImmutableSolidColorBrush(Color.Parse("#3A414B"));
+    private const string ChipLineKey = ThemeKeys.Border;
 
     /// <summary>
     /// The <paramref name="verb"/> entry labelled <paramref name="label"/>: one menu row holding the box, the tabs and the
@@ -495,7 +495,7 @@ public static class AirTaxiFlyout
         {
             if (!_texts.TryGetValue(key, out TextBlock? line))
             {
-                line = new TextBlock { Foreground = FlyoutPanelParts.TitleBrush, TextWrapping = TextWrapping.Wrap };
+                line = new TextBlock { TextWrapping = TextWrapping.Wrap }.Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey);
                 MenuText.Use(line, fontSizeKey);
                 _texts[key] = line;
             }
@@ -589,10 +589,11 @@ public static class AirTaxiFlyout
                 new TextBlock
                 {
                     Text = "at",
-                    Foreground = FlyoutPanelParts.TitleBrush,
                     VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(0, 0, 2, 0),
-                }.UseSmall()
+                }
+                    .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+                    .UseSmall()
             );
             for (int index = 0; index < chips.Count; index++)
             {
@@ -600,7 +601,7 @@ public static class AirTaxiFlyout
                 chip.Content = chips[index].Taxiway;
                 chip.Padding = new Thickness(7, 1);
                 chip.MinWidth = 26;
-                chip.BorderBrush = ChipLine;
+                chip.Paint(Button.BorderBrushProperty, ChipLineKey);
                 chip.BorderThickness = new Thickness(1);
                 chip.HorizontalAlignment = HorizontalAlignment.Left;
                 chip.HorizontalContentAlignment = HorizontalAlignment.Center;

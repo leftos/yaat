@@ -172,15 +172,12 @@ public sealed class JoinRadialFlyoutPanel : StackPanel, IFlyoutPanel
     private readonly RadialSide _preset;
     private readonly IMenuAircraft? _aircraft;
     private readonly Func<string, Task> _choose;
-    private readonly TextBlock _title = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _title = new TextBlock().Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey).UseSmall();
     private readonly Dictionary<RadialSide, ToggleButton> _toggles = [];
     private readonly StackPanel _list = new();
-    private readonly TextBlock _listHeader = new TextBlock()
-    {
-        Text = "Navaids · nearest first",
-        Foreground = FlyoutPanelParts.TitleBrush,
-        Margin = new Thickness(11, 4, 11, 2),
-    }.UseSmall();
+    private readonly TextBlock _listHeader = new TextBlock() { Text = "Navaids · nearest first", Margin = new Thickness(11, 4, 11, 2) }
+        .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+        .UseSmall();
     private readonly List<FixRow> _rows = [];
     private string? _opening;
     private string? _picked;
@@ -357,10 +354,11 @@ public sealed class JoinRadialFlyoutPanel : StackPanel, IFlyoutPanel
         new TextBlock()
         {
             Text = text,
-            Foreground = FlyoutPanelParts.RefusalBrush,
             Margin = new Thickness(33, 0, 11, 2),
             IsVisible = false,
-        }.UseSmall();
+        }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.RefusalKey)
+            .UseSmall();
 
     private static void AddShown(List<string> lines, TextBlock text)
     {

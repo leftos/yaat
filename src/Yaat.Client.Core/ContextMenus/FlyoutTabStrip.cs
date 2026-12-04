@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.ContextMenus;
 
@@ -43,17 +44,17 @@ public sealed class FlyoutTabStrip : Border
 
     private static readonly ILogger Log = AppLog.CreateLogger("FlyoutTabStrip");
 
-    private static readonly IBrush StripLine = Brush.Parse("#3d3d3d");
-    private static readonly IBrush TabText = Brush.Parse("#e4e7eb");
-    private static readonly IBrush NoneText = Brush.Parse("#9aa3ad");
-    private static readonly IBrush TabFill = Brush.Parse("#23272c");
-    private static readonly IBrush TabHoverFill = Brush.Parse("#2e343b");
-    private static readonly IBrush TabLine = Brush.Parse("#3a414b");
-    private static readonly IBrush SelectedFill = Brush.Parse("#24406a");
-    private static readonly IBrush SelectedHoverFill = Brush.Parse("#2a4b7a");
-    private static readonly IBrush SelectedLine = Brush.Parse("#4a6fa5");
-    private static readonly IBrush SpinnerTrack = Brush.Parse("#4a4f57");
-    private static readonly IBrush SpinnerHead = Brush.Parse("#8fc1ff");
+    private const string StripLineKey = ThemeKeys.Divider;
+    private const string TabTextKey = ThemeKeys.Text;
+    private const string NoneTextKey = ThemeKeys.TextSubtle;
+    private const string TabFillKey = ThemeKeys.ChipFill;
+    private const string TabHoverFillKey = ThemeKeys.Hover;
+    private const string TabLineKey = ThemeKeys.Border;
+    private const string SelectedFillKey = ThemeKeys.ToggleOnFill;
+    private const string SelectedHoverFillKey = ThemeKeys.Selection;
+    private const string SelectedLineKey = ThemeKeys.Accent;
+    private const string SpinnerTrackKey = ThemeKeys.Border;
+    private const string SpinnerHeadKey = ThemeKeys.Accent;
 
     private static readonly Animation Spin = new()
     {
@@ -83,7 +84,7 @@ public sealed class FlyoutTabStrip : Border
         Padding = new Thickness(8, 6, 8, 8);
         Margin = new Thickness(0, 0, 0, 2);
         BorderThickness = new Thickness(0, 0, 0, 1);
-        BorderBrush = StripLine;
+        this.Paint(BorderBrushProperty, StripLineKey);
         Focusable = false;
         IsTabStop = false;
     }
@@ -238,12 +239,9 @@ public sealed class FlyoutTabStrip : Border
         public TabView(FlyoutTab tab, Action select)
         {
             Tab = tab;
-            TextBlock label = new TextBlock
-            {
-                Text = tab.Label,
-                Foreground = TabText,
-                VerticalAlignment = VerticalAlignment.Center,
-            }.UseBody();
+            TextBlock label = new TextBlock { Text = tab.Label, VerticalAlignment = VerticalAlignment.Center }
+                .Paint(TextBlock.ForegroundProperty, TabTextKey)
+                .UseBody();
             label.Bind(TextBlock.FontFamilyProperty, label.GetResourceObservable(QuickCommandStrip.MonoFontKey));
             _spinner = SpinnerView();
             _spinner.AttachedToVisualTree += (_, _) => SetOnScreen(true);
@@ -252,10 +250,11 @@ public sealed class FlyoutTabStrip : Border
             {
                 Text = "none",
                 FontStyle = FontStyle.Italic,
-                Foreground = NoneText,
                 Margin = new Thickness(4, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-            }.UseSmall();
+            }
+                .Paint(TextBlock.ForegroundProperty, NoneTextKey)
+                .UseSmall();
 
             Root = new TabBox(select)
             {
@@ -318,8 +317,11 @@ public sealed class FlyoutTabStrip : Border
 
         private void Restyle()
         {
-            Root.Background = _selected ? (_hovered ? SelectedHoverFill : SelectedFill) : (_hovered ? TabHoverFill : TabFill);
-            Root.BorderBrush = _selected ? SelectedLine : TabLine;
+            Root.Paint(
+                Border.BackgroundProperty,
+                _selected ? (_hovered ? SelectedHoverFillKey : SelectedFillKey) : (_hovered ? TabHoverFillKey : TabFillKey)
+            );
+            Root.Paint(Border.BorderBrushProperty, _selected ? SelectedLineKey : TabLineKey);
         }
 
         /// <summary>Turns the spinner only while the tab is searching and on screen, so a closed flyout runs no animation.</summary>
@@ -359,14 +361,13 @@ public sealed class FlyoutTabStrip : Border
                 RenderTransform = new RotateTransform(),
                 Children =
                 {
-                    new Ellipse { Stroke = SpinnerTrack, StrokeThickness = 1.5 },
+                    new Ellipse { StrokeThickness = 1.5 }.Paint(Ellipse.StrokeProperty, SpinnerTrackKey),
                     new Arc
                     {
-                        Stroke = SpinnerHead,
                         StrokeThickness = 1.5,
                         StartAngle = -135,
                         SweepAngle = 90,
-                    },
+                    }.Paint(Arc.StrokeProperty, SpinnerHeadKey),
                 },
             };
     }

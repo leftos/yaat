@@ -1,10 +1,12 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Sim;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Testing;
@@ -165,7 +167,7 @@ public class PtacFlyoutTests
         Assert.False(panel.PtacToggle.IsChecked);
         Assert.True(panel.ForcedCaption.IsVisible);
         Assert.Equal("skip the intercept-angle check", panel.ForcedCaption.Text);
-        Assert.All(panel.Rows, row => Assert.Same(ApproachRowView.ForcedCommand, row.CommandForeground));
+        Assert.All(panel.Rows, row => Assert.Equal(PaletteColor.Of(ApproachRowView.ForcedCommandKey), PaletteColor.Of(row.CommandForeground)));
         JoinFlyoutHarness.Click(Row(panel, "I28R"));
         Assert.Equal([(FixValueFlyoutHarness.Callsign, "PTACF PH PA I28R", FixValueFlyoutHarness.Initials)], host.Sent);
         PositionTurnAltitudeClearanceCommand parsed = ParsedSend(host);
@@ -174,7 +176,10 @@ public class PtacFlyoutTests
 
         JoinFlyoutHarness.Click(panel.PtacToggle);
         Assert.False(panel.ForcedCaption.IsVisible);
-        Assert.All(panel.Rows, row => Assert.NotSame(ApproachRowView.ForcedCommand, row.CommandForeground));
+        Assert.All(
+            panel.Rows,
+            row => Assert.NotEqual(PaletteColor.Of(ApproachRowView.ForcedCommandKey), (row.CommandForeground as ISolidColorBrush)?.Color)
+        );
     }
 
     /// <summary>

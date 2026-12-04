@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Yaat.Client.Theming;
 using Yaat.Sim;
 using Yaat.Sim.Phases;
 
@@ -636,7 +637,7 @@ public sealed record ExitRow(ExitAheadDto Exit, bool FromThreshold, string? Drop
 /// </summary>
 public sealed class ExitRowTemplate : FuncDataTemplate<ExitRow>
 {
-    private static readonly IBrush DroppedBrush = new SolidColorBrush(Color.Parse("#FFC062"));
+    private const string DroppedKey = ThemeKeys.Warning;
 
     /// <summary>The one template every exit row uses.</summary>
     public static ExitRowTemplate Instance { get; } = new();
@@ -666,7 +667,7 @@ public sealed class ExitRowTemplate : FuncDataTemplate<ExitRow>
         };
         if (row.IsDropped)
         {
-            distance.Foreground = DroppedBrush;
+            distance.Paint(TextBlock.ForegroundProperty, DroppedKey);
         }
 
         Grid.SetColumn(distance, 2);

@@ -5,7 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
+using Yaat.Client.Theming;
 using Yaat.Sim.Phases;
 
 namespace Yaat.Client.ContextMenus;
@@ -22,23 +22,19 @@ public class AdvisoryRingPicker : Canvas
 
     private const double Centre = Side / 2;
 
-    private static readonly IImmutableSolidColorBrush NoseBrush = new ImmutableSolidColorBrush(Color.Parse("#8F969E"));
-    private static readonly IImmutableSolidColorBrush UnsetBrush = new ImmutableSolidColorBrush(Color.Parse("#E0B070"));
+    private const string NoseKey = ThemeKeys.TextSubtle;
+    private const string UnsetKey = ThemeKeys.Warning;
     private readonly Dictionary<string, Button> _buttons = new(StringComparer.Ordinal);
-    private readonly Ellipse _unsetRing = new()
+    private readonly Ellipse _unsetRing = new Ellipse
     {
         Width = Side - 8,
         Height = Side - 8,
-        Stroke = UnsetBrush,
         StrokeThickness = 1,
         StrokeDashArray = [3, 3],
-    };
-    private readonly TextBlock _caption = new TextBlock()
-    {
-        Foreground = NoseBrush,
-        Width = Side,
-        TextAlignment = TextAlignment.Center,
-    }.UseSmall();
+    }.Paint(Shape.StrokeProperty, UnsetKey);
+    private readonly TextBlock _caption = new TextBlock() { Width = Side, TextAlignment = TextAlignment.Center }
+        .UseSmall()
+        .Paint(TextBlock.ForegroundProperty, NoseKey);
 
     /// <summary>
     /// Builds the ring of <paramref name="labels"/>, round buttons <paramref name="diameter"/> px across set
@@ -57,10 +53,9 @@ public class AdvisoryRingPicker : Canvas
             {
                 StartPoint = new Point(Centre, Centre - 8),
                 EndPoint = new Point(Centre, 26),
-                Stroke = NoseBrush,
                 StrokeThickness = 1,
                 StrokeDashArray = [2, 3],
-            }
+            }.Paint(Shape.StrokeProperty, NoseKey)
         );
         for (int i = 0; i < labels.Count; i++)
         {
@@ -73,7 +68,9 @@ public class AdvisoryRingPicker : Canvas
             _buttons[label] = button;
         }
 
-        Children.Add(new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M62 52 l6 16 l-6 -4 l-6 4z"), Fill = Brushes.White });
+        Children.Add(
+            new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M62 52 l6 16 l-6 -4 l-6 4z") }.Paint(Shape.FillProperty, ThemeKeys.Text)
+        );
         SetTop(_caption, Centre + 16);
         Children.Add(_caption);
     }
@@ -156,17 +153,16 @@ public sealed class AdvisoryOctantDial : AdvisoryRingPicker
 /// </summary>
 public sealed class AdvisoryStepper : Border
 {
-    private static readonly IImmutableSolidColorBrush StepText = new ImmutableSolidColorBrush(Color.Parse("#CFD5DC"));
-    private static readonly IImmutableSolidColorBrush StepHover = new ImmutableSolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
     private readonly TextBlock _value = new TextBlock()
     {
         MinWidth = 40,
         Margin = new Thickness(0, 2, 0, 0),
         FontWeight = FontWeight.Medium,
-        Foreground = Brushes.White,
         TextAlignment = TextAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center,
-    }.UseBody();
+    }
+        .UseBody()
+        .Paint(TextBlock.ForegroundProperty, ThemeKeys.Text);
     private readonly Func<int, string> _format;
 
     /// <summary>
@@ -180,10 +176,10 @@ public sealed class AdvisoryStepper : Border
         _format = format;
         Height = 26;
         HorizontalAlignment = HorizontalAlignment.Left;
-        BorderBrush = FlyoutPanelParts.ToggleLine;
+        this.Paint(BorderBrushProperty, FlyoutPanelParts.ToggleLineKey);
         BorderThickness = new Thickness(1);
         CornerRadius = new CornerRadius(4);
-        Background = FlyoutPanelParts.ToggleFill;
+        this.Paint(BackgroundProperty, FlyoutPanelParts.ToggleFillKey);
         ClipToBounds = true;
         AutomationProperties.SetName(this, name);
         FlyoutPanelParts.Mono(_value);
@@ -236,12 +232,13 @@ public sealed class AdvisoryStepper : Border
             CornerRadius = new CornerRadius(0),
             BorderThickness = new Thickness(0),
             Background = Brushes.Transparent,
-            Foreground = StepText,
-        }.UseHeader();
-        button.Resources["ButtonBackgroundPointerOver"] = StepHover;
-        button.Resources["ButtonForegroundPointerOver"] = Brushes.White;
-        button.Resources["ButtonBackgroundPressed"] = StepHover;
-        button.Resources["ButtonForegroundPressed"] = Brushes.White;
+        }
+            .UseHeader()
+            .Paint(Button.ForegroundProperty, ThemeKeys.Text);
+        button.SetThemedResource("ButtonBackgroundPointerOver", ThemeKeys.Hover);
+        button.SetThemedResource("ButtonForegroundPointerOver", ThemeKeys.Text);
+        button.SetThemedResource("ButtonBackgroundPressed", ThemeKeys.Hover);
+        button.SetThemedResource("ButtonForegroundPressed", ThemeKeys.Text);
         AutomationProperties.SetName(button, name);
         button.Click += (_, e) =>
         {
@@ -269,15 +266,10 @@ public sealed class AdvisoryStepper : Border
 public sealed class AdvisoryDirectionPad : Grid
 {
     private static readonly string[] Cells = ["NW", "N", "NE", "W", "", "E", "SW", "S", "SE"];
-    private static readonly IImmutableSolidColorBrush DotBrush = new ImmutableSolidColorBrush(Color.Parse("#5B6570"));
-    private static readonly IImmutableSolidColorBrush WordBrush = new ImmutableSolidColorBrush(Color.Parse("#8F969E"));
     private readonly Dictionary<string, Button> _buttons = new(StringComparer.Ordinal);
-    private readonly TextBlock _word = new TextBlock()
-    {
-        Foreground = WordBrush,
-        Margin = new Thickness(6, 0, 0, 0),
-        VerticalAlignment = VerticalAlignment.Center,
-    }.UseSmall();
+    private readonly TextBlock _word = new TextBlock() { Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }
+        .UseSmall()
+        .Paint(TextBlock.ForegroundProperty, ThemeKeys.TextSubtle);
 
     /// <summary>A pad named <c>Direction pad</c>.</summary>
     public AdvisoryDirectionPad()
@@ -319,13 +311,12 @@ public sealed class AdvisoryDirectionPad : Grid
     }
 
     private static TextBlock CentreDot() =>
-        new()
+        new TextBlock
         {
             Text = "·",
-            Foreground = DotBrush,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.Paint(TextBlock.ForegroundProperty, ThemeKeys.TextSubtle);
 
     private Button DirectionButton(string direction)
     {
@@ -362,8 +353,8 @@ public sealed class AdvisoryDirectionPad : Grid
 public sealed class AdvisoryPatternSketch : Canvas
 {
     private readonly Dictionary<PatternEntryLeg, Button> _buttons = [];
-    private readonly TextBlock _runway = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
-    private readonly TextBlock _caption = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _runway = new TextBlock().UseSmall().Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey);
+    private readonly TextBlock _caption = new TextBlock().UseSmall().Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey);
 
     /// <summary>A sketch named <c>Pattern legs</c>.</summary>
     public AdvisoryPatternSketch()
@@ -426,7 +417,7 @@ public sealed class AdvisoryPatternSketch : Canvas
         SetTop(_caption, (side == PatternDirection.Left) ? 4 : 110);
         foreach ((PatternEntryLeg each, Button button) in _buttons)
         {
-            button.Background = (each == leg) ? FlyoutPanelParts.NowEdge : null;
+            button.Paint(Button.BackgroundProperty, (each == leg) ? FlyoutPanelParts.ToggleOnFillKey : null);
         }
     }
 

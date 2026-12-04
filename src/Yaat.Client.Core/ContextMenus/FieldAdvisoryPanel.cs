@@ -8,8 +8,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using Yaat.Client.Services;
+using Yaat.Client.Theming;
 using Yaat.Sim.Commands;
 
 namespace Yaat.Client.ContextMenus;
@@ -50,10 +50,10 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
 
     private const double PanelWidth = 432;
 
-    private static readonly IImmutableSolidColorBrush SubBrush = new ImmutableSolidColorBrush(Color.Parse("#9AA3AD"));
-    private static readonly IImmutableSolidColorBrush HintBrush = new ImmutableSolidColorBrush(Color.Parse("#8F969E"));
-    private static readonly IImmutableSolidColorBrush ScopeBrush = new ImmutableSolidColorBrush(Color.Parse("#6F7883"));
-    private static readonly IImmutableSolidColorBrush CommandBrush = new ImmutableSolidColorBrush(Color.Parse("#CFE0FF"));
+    private const string SubKey = ThemeKeys.TextSubtle;
+    private const string HintKey = ThemeKeys.TextSubtle;
+    private const string ScopeKey = ThemeKeys.TextSubtle;
+    private const string CommandKey = ThemeKeys.Accent;
 
     private readonly IMenuAircraft _aircraft;
     private readonly AdvisoryField _field;
@@ -62,11 +62,14 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     private readonly AdvisorySend _sender;
     private readonly Action _close;
     private readonly TextBlock _titleNow = new();
-    private readonly TextBlock _ghostView = new TextBlock() { Foreground = HintBrush, Margin = new Thickness(0, 3, 0, 0) }.UseSmall();
-    private readonly TextBlock _sendCommand = new TextBlock() { Foreground = CommandBrush, VerticalAlignment = VerticalAlignment.Center }.UseBody();
+    private readonly TextBlock _ghostView = new TextBlock() { Margin = new Thickness(0, 3, 0, 0) }
+        .Paint(TextBlock.ForegroundProperty, HintKey)
+        .UseSmall();
+    private readonly TextBlock _sendCommand = new TextBlock() { VerticalAlignment = VerticalAlignment.Center }
+        .Paint(TextBlock.ForegroundProperty, CommandKey)
+        .UseBody();
     private readonly TextBlock _rowName = new TextBlock() { FontWeight = FontWeight.SemiBold }.UseBody();
     private readonly TextBlock _rowWhere = GroundTrafficLook.Subtle("", MenuText.SmallKey);
-    private readonly IBrush? _whereBrush;
     private IDisposable? _updates;
     private int? _clock;
     private int? _miles;
@@ -81,7 +84,6 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
         _host = host;
         _sender = new AdvisorySend(content.SendAsync);
         _close = content.Close;
-        _whereBrush = _rowWhere.Foreground;
         Width = PanelWidth;
         Box = new TextBox
         {
@@ -161,19 +163,17 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
         new TextBlock()
         {
             FontStyle = FontStyle.Italic,
-            Foreground = SoloAdvisoryPanel.KeyCapText,
             TextWrapping = TextWrapping.Wrap,
             IsVisible = false,
-        }.UseBody();
+        }
+            .Paint(TextBlock.ForegroundProperty, SoloAdvisoryPanel.KeyCapTextKey)
+            .UseBody();
 
     /// <summary>The check line, always <see cref="NotCheckedText"/>.</summary>
     public TextBlock CheckText { get; } =
-        new TextBlock()
-        {
-            Text = NotCheckedText,
-            Foreground = HintBrush,
-            TextWrapping = TextWrapping.Wrap,
-        }.UseSmall();
+        new TextBlock() { Text = NotCheckedText, TextWrapping = TextWrapping.Wrap }
+            .Paint(TextBlock.ForegroundProperty, HintKey)
+            .UseSmall();
 
     /// <summary>The note under the advisory: the sim's refusal, a send that never reached it, or the parts Enter still needs.</summary>
     public TextBlock NoteText { get; } = new TextBlock() { TextWrapping = TextWrapping.Wrap, IsVisible = false }.UseSmall();
@@ -276,7 +276,9 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     {
         QuickCommandGlyph glyph =
             QuickCommandGlyphs.For(MenuIds.ApproachReportFieldInSight) ?? throw new InvalidOperationException("No Report field in sight glyph.");
-        TextBlock sub = new TextBlock { Text = BoxSub, Foreground = SubBrush }.UseSmall();
+        TextBlock sub = new TextBlock { Text = BoxSub }
+            .Paint(TextBlock.ForegroundProperty, SubKey)
+            .UseSmall();
         FlyoutPanelParts.Mono(sub);
         FlyoutPanelParts.Mono(_ghostView);
         var boxColumn = new StackPanel { Children = { sub, Box, _ghostView } };
@@ -288,9 +290,13 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     /// <summary>The lead, the dial and the stepper, the spoken line, the check line, the send line and the note.</summary>
     private StackPanel AdvisoryView()
     {
-        Run field = new Run(_field.Id) { FontWeight = FontWeight.SemiBold, Foreground = SoloAdvisoryPanel.StrongBrush }.UseBody();
+        Run field = new Run(_field.Id) { FontWeight = FontWeight.SemiBold }
+            .UseBody()
+            .Paint(TextElement.ForegroundProperty, SoloAdvisoryPanel.StrongKey);
         field.Bind(TextElement.FontFamilyProperty, field.GetResourceObservable(QuickCommandStrip.MonoFontKey));
-        TextBlock lead = new TextBlock { Foreground = FlyoutPanelParts.TitleBrush, Inlines = [new Run("Field advisory for "), field] }.UseSmall();
+        TextBlock lead = new TextBlock { Inlines = [new Run("Field advisory for "), field] }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseSmall();
         AutomationProperties.SetName(lead, Lead);
         var milesRow = new StackPanel
         {
@@ -299,12 +305,9 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
             VerticalAlignment = VerticalAlignment.Top,
             Children =
             {
-                new TextBlock
-                {
-                    Text = "Miles",
-                    Foreground = FlyoutPanelParts.TitleBrush,
-                    VerticalAlignment = VerticalAlignment.Center,
-                }.UseSmall(),
+                new TextBlock { Text = "Miles", VerticalAlignment = VerticalAlignment.Center }
+                    .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+                    .UseSmall(),
                 Miles,
             },
         };
@@ -333,13 +336,14 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
             Content = SendText,
             Padding = new Thickness(7, 1),
             MinHeight = 0,
-            Foreground = SoloAdvisoryPanel.KeyCapText,
-            Background = FlyoutPanelParts.ToggleFill,
-            BorderBrush = SoloAdvisoryPanel.KeyCapLine,
             BorderThickness = new Thickness(1, 1, 1, 2),
             CornerRadius = new CornerRadius(3),
             VerticalAlignment = VerticalAlignment.Center,
-        }.UseSmall();
+        }
+            .Paint(Button.BorderBrushProperty, SoloAdvisoryPanel.KeyCapLineKey)
+            .Paint(Button.BackgroundProperty, FlyoutPanelParts.ToggleFillKey)
+            .Paint(Button.ForegroundProperty, SoloAdvisoryPanel.KeyCapTextKey)
+            .UseSmall();
         AutomationProperties.SetName(button, SendText);
         button.Click += async (_, e) =>
         {
@@ -354,35 +358,26 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     /// </summary>
     private Border FieldRowView()
     {
-        TextBlock mark = new TextBlock
-        {
-            Text = SoloAdvisoryPanel.PointedMark,
-            Foreground = FlyoutPanelParts.NowEdge,
-            VerticalAlignment = VerticalAlignment.Center,
-        }.UseSmall();
+        TextBlock mark = new TextBlock { Text = SoloAdvisoryPanel.PointedMark, VerticalAlignment = VerticalAlignment.Center }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.NowEdgeKey)
+            .UseSmall();
         _rowName.Text = _field.Id;
         FlyoutPanelParts.Mono(_rowName);
         var nameLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
         nameLine.Children.Add(_rowName);
         if (_field.Name.Length > 0)
         {
-            TextBlock name = new TextBlock
-            {
-                Text = $"· {_field.Name}",
-                Foreground = SubBrush,
-                VerticalAlignment = VerticalAlignment.Bottom,
-            }.UseBody();
+            TextBlock name = new TextBlock { Text = $"· {_field.Name}", VerticalAlignment = VerticalAlignment.Bottom }
+                .Paint(TextBlock.ForegroundProperty, SubKey)
+                .UseBody();
             FlyoutPanelParts.Mono(name);
             nameLine.Children.Add(name);
         }
 
         nameLine.Children.Add(
-            new TextBlock
-            {
-                Text = "· destination",
-                Foreground = SoloAdvisoryPanel.StrongBrush,
-                VerticalAlignment = VerticalAlignment.Bottom,
-            }.UseSmall()
+            new TextBlock { Text = "· destination", VerticalAlignment = VerticalAlignment.Bottom }
+                .Paint(TextBlock.ForegroundProperty, SoloAdvisoryPanel.StrongKey)
+                .UseSmall()
         );
         var column = new StackPanel
         {
@@ -402,10 +397,9 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
         {
             Child = grid,
             MinHeight = AirborneTrafficRowButton.RowHeight,
-            Background = SoloTrafficRowButton.PointedFill,
             CornerRadius = new CornerRadius(4),
             Margin = new Thickness(0, 2, 0, 2),
-        };
+        }.Paint(Border.BackgroundProperty, SoloTrafficRowButton.PointedFillKey);
     }
 
     /// <summary>While the values are still the pre-filled ones, sets the builder to the true clock and miles and writes the box.</summary>
@@ -517,13 +511,13 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
             string runwayText = (runways.Count > 0) ? $" · runways {string.Join(' ', runways)}" : "";
             _rowWhere.Text = $"{truth.Clock} o'clock · {truth.Miles} nm{runwayText}";
             _rowWhere.FontStyle = FontStyle.Normal;
-            _rowWhere.Foreground = _whereBrush;
+            _rowWhere.Paint(TextElement.ForegroundProperty, ThemeKeys.TextSubtle);
         }
         else
         {
             _rowWhere.Text = SoloAdvisoryPanel.FindOnScope;
             _rowWhere.FontStyle = FontStyle.Italic;
-            _rowWhere.Foreground = ScopeBrush;
+            _rowWhere.Paint(TextElement.ForegroundProperty, ScopeKey);
         }
     }
 
@@ -568,14 +562,14 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
         }
         else
         {
-            ShowNote(AdvisorySend.NoteFor(result), SoloAdvisoryPanel.RefusalNoteBrush);
+            ShowNote(AdvisorySend.NoteFor(result), SoloAdvisoryPanel.RefusalNoteKey);
         }
     }
 
-    private void ShowNote(string text, IBrush? brush)
+    private void ShowNote(string text, string? key)
     {
         NoteText.Text = text;
-        NoteText.Foreground = brush ?? HintBrush;
+        NoteText.Paint(TextElement.ForegroundProperty, key ?? HintKey);
         NoteText.IsVisible = true;
     }
 }

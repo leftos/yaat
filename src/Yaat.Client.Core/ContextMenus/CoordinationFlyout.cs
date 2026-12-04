@@ -304,7 +304,7 @@ public sealed class CoordinationRow : Button
         Content = grid;
         Padding = new Thickness(0);
         Background = Brushes.Transparent;
-        BorderBrush = FlyoutPanelParts.NowEdge;
+        this.Paint(BorderBrushProperty, FlyoutPanelParts.NowEdgeKey);
         BorderThickness = new Thickness(0);
         CornerRadius = new CornerRadius(0);
         HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -384,7 +384,9 @@ public sealed class CoordinationFlyoutPanel : StackPanel, IFlyoutPanel
         MaxWidth = MenuCommandRow.RowMaxWidth;
         Children.Add(
             FlyoutPanelParts.TitleLine(
-                new TextBlock { Text = CoordinationFlyout.Title(verb), Foreground = FlyoutPanelParts.TitleBrush }.UseSmall(),
+                new TextBlock { Text = CoordinationFlyout.Title(verb) }
+                    .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+                    .UseSmall(),
                 _owner
             )
         );
@@ -426,20 +428,22 @@ public sealed class CoordinationFlyoutPanel : StackPanel, IFlyoutPanel
         new TextBlock()
         {
             Text = CoordinationFlyout.NotStaffed,
-            Foreground = FlyoutPanelParts.TitleBrush,
             Margin = new Thickness(33, 0, 11, 2),
             IsVisible = false,
-        }.UseSmall();
+        }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseSmall();
 
     /// <summary>The line closing the list while the box's text matches no listed position (<see cref="CoordinationFlyout.NoMatch"/>).</summary>
     public TextBlock NoMatchText { get; } =
         new TextBlock()
         {
-            Foreground = FlyoutPanelParts.TitleBrush,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(11, 4, 11, 2),
             IsVisible = false,
-        }.UseSmall();
+        }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseSmall();
 
     /// <summary>The command Enter in the box sends now: the outlined row's, else the typed text upper-cased; null while it is blank.</summary>
     public string? BoxCommand
@@ -533,12 +537,9 @@ public sealed class CoordinationFlyoutPanel : StackPanel, IFlyoutPanel
     }
 
     private static TextBlock GroupHeader(string text) =>
-        new TextBlock()
-        {
-            Text = text,
-            Foreground = FlyoutPanelParts.TitleBrush,
-            Margin = new Thickness(11, 4, 11, 2),
-        }.UseSmall();
+        new TextBlock() { Text = text, Margin = new Thickness(11, 4, 11, 2) }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseSmall();
 
     private static string PartLine(Control part) => (part is CoordinationRow row) ? row.Line : ((part as TextBlock)?.Text ?? "");
 

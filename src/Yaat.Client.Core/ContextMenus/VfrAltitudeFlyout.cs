@@ -7,7 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
+using Yaat.Client.Theming;
 using Yaat.Sim;
 using Yaat.Sim.Data;
 using Yaat.Sim.Scenarios;
@@ -180,11 +180,11 @@ public sealed class VfrAltitudePanel : StackPanel, IFlyoutPanel
     /// <summary>The style class of the picked thousand.</summary>
     public const string PickedClass = "picked";
 
-    private static readonly IImmutableSolidColorBrush OutlineBrush = new ImmutableSolidColorBrush(Color.Parse("#8FC1FF"));
-    private static readonly IImmutableSolidColorBrush PickedFill = new ImmutableSolidColorBrush(Color.Parse("#24406A"));
-    private static readonly IImmutableSolidColorBrush HoverFill = new ImmutableSolidColorBrush(Color.Parse("#16FFFFFF"));
-    private static readonly IImmutableSolidColorBrush PressedFill = new ImmutableSolidColorBrush(Color.Parse("#24FFFFFF"));
-    private static readonly IImmutableSolidColorBrush PreviewBrush = new ImmutableSolidColorBrush(Color.Parse("#9AA3AD"));
+    private const string OutlineKey = ThemeKeys.Accent;
+    private const string PickedFillKey = ThemeKeys.ToggleOnFill;
+    private const string HoverFillKey = ThemeKeys.Hover;
+    private const string PressedFillKey = ThemeKeys.Selection;
+    private const string PreviewKey = ThemeKeys.TextSubtle;
 
     private readonly int _floor;
     private readonly Func<VfrAltitudeReading> _read;
@@ -193,8 +193,8 @@ public sealed class VfrAltitudePanel : StackPanel, IFlyoutPanel
     private readonly List<(Button Button, Cell Parts)> _thousandCells = [];
     private readonly List<(Button Button, Cell Parts)> _hundredCells = [];
     private readonly List<ToggleButton> _toggles = [];
-    private readonly TextBlock _titleNow = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
-    private readonly TextBlock _hint = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    private readonly TextBlock _titleNow = new TextBlock().Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey).UseSmall();
+    private readonly TextBlock _hint = new TextBlock().Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey).UseSmall();
     private VfrAltitudeReading _reading;
     private int? _hovered;
 
@@ -205,7 +205,9 @@ public sealed class VfrAltitudePanel : StackPanel, IFlyoutPanel
         _choose = choose;
         MaxWidth = MenuCommandRow.RowMaxWidth;
         MinWidth = 344;
-        TextBlock title = new TextBlock { Text = "Altitude", Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+        TextBlock title = new TextBlock { Text = "Altitude" }
+            .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+            .UseSmall();
         Children.Add(FlyoutPanelParts.TitleLine(title, _titleNow));
         Box = AltitudePanelParts.Box(AltitudeFlyout.BoxPlaceholder, 150);
         Box.PropertyChanged += (_, e) =>
@@ -254,7 +256,7 @@ public sealed class VfrAltitudePanel : StackPanel, IFlyoutPanel
     public TextBlock HeaderValue { get; } = new TextBlock { FontWeight = FontWeight.SemiBold }.UseBodyScaled(HeaderValueScale);
 
     /// <summary>The value header's mode note: <c>maintain</c>, <c>at or above</c> or <c>at or below</c>.</summary>
-    public TextBlock HeaderNote { get; } = new TextBlock() { Foreground = FlyoutPanelParts.TitleBrush }.UseSmall();
+    public TextBlock HeaderNote { get; } = new TextBlock().Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey).UseSmall();
 
     /// <summary>The value header's command: what the header's value sends, or the verb with <c>···</c> before a pick.</summary>
     public TextBlock HeaderCommand { get; } = new TextBlock() { Opacity = 0.85 }.UseBody();
@@ -312,16 +314,15 @@ public sealed class VfrAltitudePanel : StackPanel, IFlyoutPanel
 
     private Grid HintRow()
     {
-        var swatch = new Border
+        Border swatch = new Border
         {
             Width = 22,
             Height = 12,
-            BorderBrush = OutlineBrush,
             BorderThickness = new Thickness(2),
             CornerRadius = new CornerRadius(3),
             Margin = new Thickness(0, 0, 6, 0),
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.Paint(Border.BorderBrushProperty, OutlineKey);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(11, 3, 11, 2) };
         row.Children.Add(swatch);
         _hint.TextWrapping = TextWrapping.Wrap;
@@ -392,12 +393,9 @@ public sealed class VfrAltitudePanel : StackPanel, IFlyoutPanel
         {
             Children =
             {
-                new TextBlock
-                {
-                    Text = heading,
-                    Foreground = FlyoutPanelParts.TitleBrush,
-                    Margin = new Thickness(4, 0, 4, 2),
-                }.UseSmall(),
+                new TextBlock { Text = heading, Margin = new Thickness(4, 0, 4, 2) }
+                    .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
+                    .UseSmall(),
                 content,
             },
         };
@@ -433,8 +431,8 @@ public sealed class VfrAltitudePanel : StackPanel, IFlyoutPanel
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
-        button.Resources["ButtonBackgroundPointerOver"] = HoverFill;
-        button.Resources["ButtonBackgroundPressed"] = PressedFill;
+        button.SetThemedResource("ButtonBackgroundPointerOver", HoverFillKey);
+        button.SetThemedResource("ButtonBackgroundPressed", PressedFillKey);
         button.Resources["ButtonBackgroundDisabled"] = Brushes.Transparent;
         button.Click += async (_, e) =>
         {
@@ -511,15 +509,15 @@ public sealed class VfrAltitudePanel : StackPanel, IFlyoutPanel
         button.Classes.Set(CruiseClass, cruise);
         button.Classes.Set(NowClass, now);
         button.Classes.Set(PickedClass, picked);
-        parts.Outline.BorderBrush = cruise ? OutlineBrush : Brushes.Transparent;
-        parts.Fill.Background = picked ? PickedFill : (now ? FlyoutPanelParts.NowFill : Brushes.Transparent);
-        parts.Fill.BorderBrush = now ? FlyoutPanelParts.NowEdge : Brushes.Transparent;
+        parts.Outline.Paint(Border.BorderBrushProperty, cruise ? OutlineKey : null);
+        parts.Fill.Paint(Border.BackgroundProperty, picked ? PickedFillKey : (now ? FlyoutPanelParts.NowFillKey : null));
+        parts.Fill.Paint(Border.BorderBrushProperty, now ? FlyoutPanelParts.NowEdgeKey : null);
         parts.Glyph.Text = now ? "●" : "";
         parts.Value.Text = VfrAltitudeFlyout.Feet(thousand * 1000);
-        parts.Value.Foreground = AltitudePanelParts.ValueBrush;
+        parts.Value.Paint(TextBlock.ForegroundProperty, AltitudePanelParts.ValueKey);
         parts.Value.FontWeight = now ? FontWeight.SemiBold : FontWeight.Normal;
         parts.Note.Text = now ? $"now {AltitudeFlyout.PresentText(_reading.Current)}" : "";
-        parts.Note.Foreground = FlyoutPanelParts.TitleBrush;
+        parts.Note.Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey);
     }
 
     private void ShowHundred(Button button, Cell parts, int hundred)
@@ -527,10 +525,10 @@ public sealed class VfrAltitudePanel : StackPanel, IFlyoutPanel
         HundredState state = HundredStateOf(hundred);
         button.IsEnabled = state.Offered;
         button.Classes.Set(CruiseClass, state.Cruise);
-        parts.Outline.BorderBrush = state.Cruise ? OutlineBrush : Brushes.Transparent;
-        parts.Value.Foreground = state.Offered ? AltitudePanelParts.ValueBrush : AltitudePanelParts.GreyedBrush;
+        parts.Outline.Paint(Border.BorderBrushProperty, state.Cruise ? OutlineKey : null);
+        parts.Value.Paint(TextBlock.ForegroundProperty, state.Offered ? AltitudePanelParts.ValueKey : AltitudePanelParts.GreyedKey);
         parts.Note.Text = state.Preview;
-        parts.Note.Foreground = state.Offered ? PreviewBrush : AltitudePanelParts.GreyedBrush;
+        parts.Note.Paint(TextBlock.ForegroundProperty, state.Offered ? PreviewKey : AltitudePanelParts.GreyedKey);
         MenuCommandText.SetCommand(button, state.Command);
         string label = hundred.ToString("D3", CultureInfo.InvariantCulture);
         AutomationProperties.SetName(button, (state.Command is null) ? label : $"{label} — {state.Command}");
@@ -582,11 +580,11 @@ public sealed class VfrAltitudePanel : StackPanel, IFlyoutPanel
         BoxCommandText.Text = BoxCommand ?? (blank ? $"{VfrAltitudeFlyout.Verb(Mode)} {TakeoffFlyout.Unfilled}" : BoxRefusal(feet));
         if ((BoxCommand is null) && !blank)
         {
-            BoxCommandText.Foreground = FlyoutPanelParts.RefusalBrush;
+            BoxCommandText.Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.RefusalKey);
         }
         else
         {
-            BoxCommandText.ClearValue(TextBlock.ForegroundProperty);
+            BoxCommandText.Unpaint(TextBlock.ForegroundProperty);
         }
 
         BoxCommandText.Opacity = BoxCommandOpacity(BoxCommand is not null, blank);
