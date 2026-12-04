@@ -49,6 +49,9 @@ Models/
 ViewModels/
   ConnectViewModel.cs           # Room/identity connection flow
 
+Theming/
+  ThemeBrush.cs                 # Attached properties (Foreground, Background, BorderBrush, Stroke, Fill) that take a palette key and bind it live through ThemeBind, so a key from a view model or converter repaints on a theme switch. WindowSourceGuardTests keeps color literals out of the themed views and code
+
 Views/
   ConnectWindow.axaml.cs        # Server/room/identity entry dialog
   WindowGeometryHelper.cs       # Save/restore window position+size+min/max/topmost state; profile-apply path (ApplyGeometry) un-minimizes + activates (#365) and drops an already-maximized window to Normal, so a saved-maximized geometry moves the restored frame to the target monitor and re-maximizes there (YAAT-2404); a maximize's frame is never stored as the normal frame (the change handlers decide after the dispatcher drains the state change), so a layout saved while maximized keeps the normal frame plus the maximized flag; post-open drift verify re-applies the saved spot, and the save path never persists a position from a window with no platform surface (#408); composes WindowSystemMenuHelper + WindowNativeMenuHelper for cross-platform always-on-top discoverability; attaches every window to WindowGroupRaiser; in automation mode applies ShowActivated=false, never activates, keeps the requested pin without setting Topmost, and keeps windows Normal (a saved Maximized/Minimized state is remembered for saving, not applied, since any visible WindowState change activates on Win32)
@@ -414,7 +417,7 @@ Authoring/ScenarioAircraftViewModel.AutoTrack.cs # The detail panel's "Auto-trac
                                 # ShowAsync(owner) returns the ScenarioMergeResult once Apply has written, and null on Cancel, the close box or after Fresh copy beside makes its copy; Apply runs the checks it is given (awaited, off the UI thread) and shows any findings in one "Merged with problems" box
   Authoring/MergePresenceConverters.cs # The merge window's IsAdded and IsRemoved converters: a cell's ScenarioMergePresence to the added and removed tint classes
   Authoring/MergeBaseOrderConverter.cs # The merge window's BASE listing for an order row: follows the row's path in the request's base text and names each item as the panes do (callsign, else command, else id), "1. {name} · 2. {name}"
-  Authoring/ScenarioBadgeLook.cs # A badge's icon, stroke, fill and tooltip
+  Authoring/ScenarioBadgeLook.cs # A badge's icon, stroke, fill and tooltip (stroke and fill as palette keys, painted through ThemeBrush)
   Authoring/ScenarioEditorIcons.cs # The editor's 16 x 16 icon geometries and colours (the severity glyphs Error, Warning and Info, and the Checks badge's Check)
   SessionReportWindow.axaml.cs  # Live solo-training session report: score, coaching notes, separation timeline, approach/runway grids, per-aircraft debrief tab with "Show on Timeline" cross-link
   TimelineMarkerCanvas.cs       # Panel that arranges marker children along the rewind scrub slider by their attached Time against MaxTime; MainWindow's timeline bar uses it as the items panel for the bookmark row and the finding/command marker row, setting Time on each item container. TimelineMarkerVisuals holds the marker brushes.
