@@ -5,6 +5,7 @@
 ## Do first
 
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
+- [ ] YAAT-3463 Track isolated gentle taxiway bends on the centreline at taxi speed instead of cutting them · release vNext — High · Taxi navigator: speed, braking and turns
 
 ## PUSHP command (feat/pushp-command)
 
@@ -216,6 +217,7 @@
 
 - [/] YAAT-3424 Taxi crawls through gentle curves at KSFO: the L-F connector (AAL436) and B1 (EJA837) · release vNext
 - [/] YAAT-3423 Landing aircraft turn off KSFO 28R onto T too slowly (SKW862) · release vNext
+- [ ] YAAT-3457 Standardize fonts, padding and context-menu styling, add Light and Match Windows themes (contributed fork branch)
 - [!] YAAT-539 vTBFM: follow each user's chosen YAAT room (contributed PR)
 
 ## Context-menu quick commands (#471)
@@ -514,7 +516,7 @@
 
 ## Taxi navigator: speed, braking and turns
 
-### 1 Defects (5/28 done)
+### 1 Defects (5/29 done)
 - [ ] YAAT-1746 Publish the line-up's straight-segment speed, not the arc speed, on non-arc segments
 - [ ] YAAT-1304 Break an exact 180-degree reversal's turn direction deterministically across platforms
 - [ ] YAAT-912 Make the rolling turn-about verdict independent of where the aircraft stands within a second
@@ -1126,10 +1128,9 @@
 
 ## Approaches and holds
 
-### 1 Defects (15/56 done)
+### 1 Defects (16/56 done)
 - [ ] YAAT-3214 DCT to a missed-approach fix keeps the rest of the missed approach and its hold · release vNext
 - [ ] YAAT-3213 Fly altitude and crossing restrictions the aviation way after a DCT on a cleared approach · release vNext
-  - [/] YAAT-3414 DCT on a cleared approach: carry crossings (lead-in CFIX, constrained DCTF, DCT+CFIX, FAF crossing) · release vNext
   - [ ] YAAT-3432 DCT on a cleared approach: fly a crossing at the FAF, and answer unable inside it (part C2 of YAAT-3213) · release vNext
 - [ ] YAAT-48 Check the SFO I28L MAP/DA (65 ft) against CIFP
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
@@ -1613,7 +1614,7 @@
 - [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
 - [ ] YAAT-3203 A short callsign after a STARS scratchpad entry is read as scratchpad text
 
-### 2 Refinements and rulings (16/32 done)
+### 2 Refinements and rulings (16/36 done)
 - [ ] YAAT-99 Add the ATPA in-trail line to EuroScope tags; required view-model ctor params
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
 - [ ] YAAT-105 Show the sim's Zulu clock on the Radar and Ground views, CRC-style
@@ -1628,6 +1629,10 @@
 - [ ] YAAT-1919 Let the nav-route speed-latency walk read queued AT-fix speed blocks (SPD until E, AT N SPD)
 - [ ] YAAT-2929 Draw the STARS CA-inhibit triangle aliased under realistic scope text
 - [/] YAAT-3256 Radar hot keys: STARS F2, F6, F9 and F13 · release vNext
+  - [/] YAAT-3459 Radar hot key STARS F9: VP (VFR plan) from the Scope · release vNext
+  - [ ] YAAT-3460 Radar hot key STARS F6: DA (flight data) from the Scope · release vNext
+  - [ ] YAAT-3461 Radar hot keys STARS F13 and Shift+F3: CO (coordination) from the Scope · release vNext
+  - [ ] YAAT-3462 Radar hot key STARS F2: RP (track reposition) from the Scope · release vNext
 - [ ] YAAT-3257 Radar hot keys: ERAM Ctrl+Del, Ctrl+Shift+B/O/D, PgUp/PgDn and preview cursor keys · release vNext
 - [ ] YAAT-3419 STARS entries accept and show the Δ the Radar dialect key types
 
@@ -1682,6 +1687,7 @@
 - [ ] YAAT-3409 ERAM QD and WR readouts, then bind Shift+F2 and Shift+F7
 - [ ] YAAT-3430 ERAM declutter levels on Ctrl+Shift+D in the Radar View · release vNext+1
 - [ ] YAAT-3442 Radar View STARS: route the *T / RBL measure responses through the CRC-parity feedback funnel
+- [ ] YAAT-3464 Send a map click's location with Scope STARS DA and VP entries
 
 ## Client-driver MCP and automation pipe
 
@@ -1772,9 +1778,8 @@
 - [ ] YAAT-1967 Keep LM-Kit from raising the client and its UI test host to High priority
 - [ ] YAAT-2038 Tag the four all-layout sweeps Nightly (trim T1, owner's call)
 
-### 3 Hygiene and tests (17/81 done)
+### 3 Hygiene and tests (18/81 done)
 - [ ] YAAT-3288 Fix the test-suite profiling skill: alloc_ticks build, PollGCWorker attribution, stale numbers, lane count
-- [ ] YAAT-3286 Cut per-tick allocations in Yaat.Sim found by the test-suite profile · release vNext
 - [ ] YAAT-1305 Restage the jet-follower runway 33 bar test off OAK 33/C
 - [ ] YAAT-351 Replace the private BootMainWindow copies in two UI test classes with MainWindowHost
 - [ ] YAAT-290 Run the tools/tests Python suite in CI
@@ -1852,6 +1857,7 @@
 - [ ] YAAT-3393 Size the 30 s hang guards in ScenarioEditorWindowTests in minutes through HangGuard
 - [ ] YAAT-3394 Make Refresh_ThatAddsAFacility_KeepsTheChosenFacility add a facility the seed lacks, on the Refresh only
 - [ ] YAAT-3403 Route the mutation class proofs, hang hunt, TRX run and GuideCapture scenes through the gate, or declare them local
+- [ ] YAAT-3458 Cut the remaining per-tick costs: nearest-airport elevation search, CA pass sets, A* runway-crossing enumerator
 
 ## Docs, agent tooling and repo hygiene
 
@@ -2078,7 +2084,7 @@
 - [phraseology-implementation.md](phraseology-implementation.md) — YAAT-1759
 - [pilot-phraseology-variants/pilot-calls.md](pilot-phraseology-variants/pilot-calls.md) — YAAT-1094
 - [pilot-phraseology-variants/readbacks.md](pilot-phraseology-variants/readbacks.md) — YAAT-1091, YAAT-1092, YAAT-1093, YAAT-1149
-- [radar-hotkeys.md](radar-hotkeys.md) — YAAT-3256, YAAT-3257
+- [radar-hotkeys.md](radar-hotkeys.md) — YAAT-3256, YAAT-3257, YAAT-3459
 - [say-again.md](say-again.md) — Say again
 - [sfo-ground-technique-tests.md](sfo-ground-technique-tests.md) — YAAT-2228
 - [sfo-local-technique-tests.md](sfo-local-technique-tests.md) — YAAT-1306, YAAT-3022, YAAT-3023, YAAT-3024, YAAT-3025, YAAT-3026, YAAT-3027, YAAT-3028, YAAT-3029, YAAT-3030, YAAT-3031, YAAT-3032, YAAT-3033, YAAT-3034, YAAT-3035, YAAT-3036, YAAT-3037, YAAT-3038, YAAT-3039, YAAT-3040, YAAT-3041, YAAT-3042, YAAT-3043, YAAT-3044, YAAT-3045, YAAT-3046, YAAT-3047, YAAT-3048, YAAT-3049, YAAT-3050, YAAT-3051, YAAT-3052, YAAT-3053, YAAT-3054, YAAT-3055, YAAT-3056, YAAT-3057, YAAT-3058, YAAT-3059,
@@ -2086,7 +2092,7 @@
   YAAT-3060, YAAT-3061, YAAT-3062, YAAT-3063, YAAT-3064, YAAT-3065, YAAT-3066, YAAT-3067, YAAT-3068, YAAT-3069, YAAT-3070, YAAT-3071, YAAT-3072, YAAT-3073, YAAT-3074, YAAT-3075, YAAT-3076, YAAT-3077, YAAT-3078, YAAT-3079, YAAT-3080, YAAT-3081
 - [stt-rule-gaps.md](stt-rule-gaps.md) — STT tuning
 - [taxi-append.md](taxi-append.md) — Taxi append
-- [test-suite-speed.md](test-suite-speed.md) — YAAT-1651, YAAT-2038, YAAT-2039, YAAT-2040, YAAT-3286
+- [test-suite-speed.md](test-suite-speed.md) — YAAT-1651, YAAT-2038, YAAT-2039, YAAT-2040, YAAT-3458
 - [yaat-1201-videomap-snap/aviation-standoff.md](yaat-1201-videomap-snap/aviation-standoff.md) — YAAT-1208
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope (feat/yaat-scope)
 - [yaatedit/README.md](yaatedit/README.md) — YAAT-1989, YAAT-3086, YAATEdit in YAAT
