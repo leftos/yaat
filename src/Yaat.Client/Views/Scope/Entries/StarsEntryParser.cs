@@ -58,6 +58,12 @@ internal enum StarsEntryNeed
     /// never sent.
     /// </summary>
     MapToggle,
+
+    /// <summary>
+    /// A function the server runs as CRC's STARS does (flight data, VFR plan, track reposition, coordination): sent to its STARS
+    /// dispatch as the function named by <see cref="StarsEntryRead.ServerType"/>, with the translation as the parameter text.
+    /// </summary>
+    ServerCommand,
 }
 
 /// <summary>What a <c>*T</c> entry, or the entry completing a pending line, does by CRC's grammar.</summary>
@@ -126,6 +132,12 @@ internal sealed record StarsEntryRead(string FirstWord, string? Translation, str
 
     /// <summary>The callsign typed after the entry, or null when the entry acts on the selected aircraft.</summary>
     public string? Callsign { get; init; }
+
+    /// <summary>
+    /// The STARS function a <see cref="StarsEntryNeed.ServerCommand"/> entry sends, by its server name (<c>FlightData</c>,
+    /// <c>VfrPlan</c>, <c>TrackReposition</c>, <c>Coordination</c>); null for any other entry.
+    /// </summary>
+    public string? ServerType { get; init; }
 
     /// <summary>
     /// The id typed after <c>MF L&lt;d&gt;</c> (<see cref="StarsEntryNeed.LeaderForTrack"/>): an ACID, a beacon code or a line

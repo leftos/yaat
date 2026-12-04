@@ -356,6 +356,113 @@ public class ScopeEntryTests
         }
     }
 
+    private static readonly ScopeStarsEntryDto VfrPlanFunction = new("VfrPlan", "N123AB OAK C172 045", null, null, null, null);
+
+    /// <summary>A STARS function the server accepts is sent as given, joins the history and shows nothing, as CRC clears its preview.</summary>
+    [AvaloniaFact]
+    public async Task AStarsServerFunction_Accepted_IsSent_AndShowsNothing()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            scope.StarsEntrySender = _ => Task.FromResult(new ScopeStarsEntryResultDto(false, "FORMAT"));
+            await scope.RunStarsServerText("VP N123AB", VfrPlanFunction);
+            Assert.Equal(ScopeResponseKind.Error, scope.EntryResponse?.Kind);
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null));
+            };
+
+            await scope.RunStarsServerText("VP N123AB OAK C172 045", VfrPlanFunction);
+
+            Assert.Equal(VfrPlanFunction, sent);
+            Assert.Null(scope.EntryResponse);
+            Assert.Equal("", scope.EntryText);
+            Assert.Contains(main.CommandHistory, item => item.Command == "VP N123AB OAK C172 045");
+        }
+    }
+
+    /// <summary>A STARS function the server refuses shows the refusal as CRC's preview does: upper-cased, no trailing period.</summary>
+    [AvaloniaFact]
+    public async Task AStarsServerRefusal_ShowsAsCrcsPreviewDoes()
+    {
+        (_, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            scope.StarsEntrySender = _ => Task.FromResult(new ScopeStarsEntryResultDto(false, "Dup new id."));
+
+            await scope.RunStarsServerText("VP N123AB OAK C172 045", VfrPlanFunction);
+
+            Assert.Equal(ScopeResponseKind.Error, scope.EntryResponse?.Kind);
+            Assert.Equal("DUP NEW ID", scope.EntryResponse?.Message);
+            Assert.Equal("VP N123AB OAK C172 045", scope.EntryResponse?.Echo);
+        }
+    }
+
+    /// <summary>
+    /// A YAAT refusal of a STARS function (no room, no position, an ERAM position, an older server, a declined playback prompt)
+    /// shows verbatim, its case and punctuation kept.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task AYaatStarsRefusal_ShowsVerbatim()
+    {
+        (_, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            scope.StarsEntrySender = _ => Task.FromResult(new ScopeStarsEntryResultDto(false, "Cancelled — the room is still playing back the tape"));
+
+            await scope.RunStarsServerText("VP N123AB OAK C172 045", VfrPlanFunction);
+
+            Assert.Equal(ScopeResponseKind.Error, scope.EntryResponse?.Kind);
+            Assert.Equal("Cancelled — the room is still playing back the tape", scope.EntryResponse?.Message);
+        }
+    }
+
+    /// <summary>A STARS function whose send throws shows the exception as an error and keeps the history.</summary>
+    [AvaloniaFact]
+    public async Task AStarsServerSendFailure_ShowsTheException_AndKeepsTheHistory()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            scope.StarsEntrySender = _ => throw new InvalidOperationException("Not connected.");
+
+            await scope.RunStarsServerText("VP N123AB OAK C172 045", VfrPlanFunction);
+
+            Assert.Equal(ScopeResponseKind.Error, scope.EntryResponse?.Kind);
+            Assert.Equal("Not connected.", scope.EntryResponse?.Message);
+            Assert.Equal("VP N123AB OAK C172 045", main.CommandHistory[^1].Command);
+        }
+    }
+
+    /// <summary>A slow STARS function's late refusal, landing after a later entry was answered, leaves the later answer as it is.</summary>
+    [AvaloniaFact]
+    public async Task ASlowStarsServerFunctionsLateAnswer_DoesNotOverwriteALaterEntrysAnswer()
+    {
+        (_, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            var slow = new TaskCompletionSource<ScopeStarsEntryResultDto>();
+            scope.StarsEntrySender = _ => slow.Task;
+            Task slowRun = scope.RunStarsServerText("VP N123AB OAK C172 045", VfrPlanFunction);
+
+            await RunEntryAsync(scope, ".scope range 60");
+            ScopeEntryResponse? later = scope.EntryResponse;
+
+            slow.SetResult(new ScopeStarsEntryResultDto(false, "LATE"));
+            await slowRun;
+
+            Assert.Same(later, scope.EntryResponse);
+        }
+    }
+
     /// <summary>
     /// A track clicked into an entry that was then erased names no later <c>$</c> entry: that one is sent as it reads, for the
     /// selected track.

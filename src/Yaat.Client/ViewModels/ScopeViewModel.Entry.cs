@@ -211,6 +211,12 @@ public sealed partial class ScopeViewModel
     internal Func<ScopeEramEntryDto, Task<ScopeEramEntryResultDto>>? EramEntrySender { get; set; }
 
     /// <summary>
+    /// Sends a STARS function to the server and returns its answer: <see cref="MainViewModel.SendScopeStarsEntryAsync"/> unless set.
+    /// Test seam.
+    /// </summary>
+    internal Func<ScopeStarsEntryDto, Task<ScopeStarsEntryResultDto>>? StarsEntrySender { get; set; }
+
+    /// <summary>
     /// Sends a non-ERAM entry's YAAT command through the pilot path with the Scope's sink, read in the command scheme it is
     /// written in: <see cref="MainViewModel.SendTextAsync(string, ICommandTextSink, CommandScheme)"/> unless set. Test seam.
     /// </summary>
@@ -718,6 +724,13 @@ public sealed partial class ScopeViewModel
             return;
         }
 
+        // A function the server runs as CRC's STARS does goes to its STARS dispatch.
+        if ((reading.Kind == ScopeEntryKind.Stars) && reading.Supported && (StarsServerEntry(entry, clicked) is { } serverEntry))
+        {
+            await RunStarsServerEntryAsync(entry, serverEntry, seq);
+            return;
+        }
+
         (string? sendText, string? refusal) = ResolveEntry(entry, reading, clicked, ownerTemplateId);
         if (sendText is null)
         {
@@ -924,6 +937,64 @@ public sealed partial class ScopeViewModel
             Log.LogError(ex, "Scope ERAM entry failed");
             Answer(seq, new ScopeEntryResponse(ScopeResponseKind.Error, ex.Message, entry, []));
         }
+    }
+
+    /// <summary>
+    /// Runs <paramref name="dto"/>, a STARS function, on the server as Enter runs an entry that reads as one
+    /// (<see cref="StarsEntryNeed.ServerCommand"/>), with <paramref name="entry"/> as typed for the history and the answer. Test
+    /// seam.
+    /// </summary>
+    internal Task RunStarsServerText(string entry, ScopeStarsEntryDto dto)
+    {
+        Task run = RunStarsServerEntryAsync(entry, dto, ++_entrySeq);
+        LastEntryRun = run;
+        return run;
+    }
+
+    // The server function a STARS entry reads as (StarsEntryNeed.ServerCommand): its function, the translation as the parameter
+    // text and the clicked track's callsign; null for any other entry.
+    private static ScopeStarsEntryDto? StarsServerEntry(string entry, ScopeSlew? clicked) =>
+        (StarsEntryParser.TryRead(entry) is { Need: StarsEntryNeed.ServerCommand, ServerType: { } type } read)
+            ? new ScopeStarsEntryDto(type, read.Translation, clicked?.Aircraft?.Callsign, null, null, null)
+            : null;
+
+    // A STARS function the server runs, the run numbered seq: in the history as typed, then to the server's STARS dispatch. An
+    // acceptance answers as any accepted STARS entry does (nothing shown); a refusal of YAAT's own shows unchanged, and a CRC
+    // DisplayError as CRC's preview shows it (StarsRefusalText).
+    private async Task RunStarsServerEntryAsync(string entry, ScopeStarsEntryDto dto, int seq)
+    {
+        Main.AddHistory("", entry);
+        Func<ScopeStarsEntryDto, Task<ScopeStarsEntryResultDto>> send = StarsEntrySender ?? Main.SendScopeStarsEntryAsync;
+        try
+        {
+            ScopeStarsEntryResultDto result = await send(dto);
+            Answer(
+                seq,
+                result.Ok
+                    ? new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, [])
+                    : new ScopeEntryResponse(ScopeResponseKind.Error, StarsRefusalText(result.Error), entry, [])
+            );
+        }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "Scope STARS entry failed");
+            Answer(seq, new ScopeEntryResponse(ScopeResponseKind.Error, ex.Message, entry, []));
+        }
+    }
+
+    /// <summary>
+    /// A server refusal as the Scope shows it: one of YAAT's own (<see cref="ServerConnection.IsYaatStarsRefusal"/>) as it is, a CRC
+    /// DisplayError as CRC's STARS preview shows one (its ShowError): upper-cased, with no trailing period.
+    /// </summary>
+    internal static string StarsRefusalText(string? error)
+    {
+        if (ServerConnection.IsYaatStarsRefusal(error))
+        {
+            return error;
+        }
+
+        string text = (error ?? "").Trim();
+        return (text.EndsWith('.') ? text[..^1] : text).ToUpperInvariant();
     }
 
     /// <summary>

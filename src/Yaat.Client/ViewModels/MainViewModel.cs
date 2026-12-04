@@ -4290,6 +4290,11 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     internal Task<ScopeEramEntryResultDto> SendScopeEramEntryAsync(ScopeEramEntryDto entry) => _connection.SendScopeEramEntryAsync(entry);
 
+    /// <summary>
+    /// Sends a STARS function entered on the Scope to the server's STARS dispatch (<see cref="ServerConnection.SendScopeStarsEntryAsync"/>).
+    /// </summary>
+    internal Task<ScopeStarsEntryResultDto> SendScopeStarsEntryAsync(ScopeStarsEntryDto entry) => _connection.SendScopeStarsEntryAsync(entry);
+
     internal void AddHistory(string callsign, string command)
     {
         var entry = new CommandHistoryEntry(callsign.ToUpperInvariant(), command.ToUpperInvariant());

@@ -109,4 +109,101 @@ public class ServerConnectionTakeControlGateTests
     [Fact]
     public void OffPlayback_NoScopeEramEntryTakesControl() =>
         Assert.False(new ServerConnection { IsPlaybackMode = false }.WouldTakeControl(new ScopeEramEntryDto(["QQ", "110", "UAL238"], false, null)));
+
+    /// <summary>Every refusal YAAT itself gives a Scope STARS function is known as YAAT's, so the Scope shows it verbatim.</summary>
+    [Theory]
+    [InlineData("NOT IN A ROOM")]
+    [InlineData("SESSION NOT ACTIVE")]
+    [InlineData("NOT ADAPTED")]
+    [InlineData("UNSUPPORTED FUNCTION")]
+    [InlineData(ServerConnection.NotSupportedByServerMessage)]
+    [InlineData(ServerConnection.TakeControlCancelledMessage)]
+    public void AYaatRefusal_IsKnownAsYaats(string refusal) => Assert.True(ServerConnection.IsYaatStarsRefusal(refusal));
+
+    /// <summary>A CRC DisplayError, and no error, is not YAAT's.</summary>
+    [Theory]
+    [InlineData("FORMAT")]
+    [InlineData("Dup new id.")]
+    [InlineData(null)]
+    public void ACrcDisplayError_IsNotYaats(string? error) => Assert.False(ServerConnection.IsYaatStarsRefusal(error));
+
+    /// <summary>In playback a Scope STARS function asks first; declined, it answers the cancel text and sends nothing.</summary>
+    [Fact]
+    public async Task InPlayback_AScopeStarsFunction_AsksFirst_AndDeclinedSendsNothing()
+    {
+        bool asked = false;
+        bool sent = false;
+        var connection = new ServerConnection
+        {
+            IsPlaybackMode = true,
+            TakeControlConfirmation = () =>
+            {
+                asked = true;
+                return Task.FromResult(false);
+            },
+        };
+
+        ScopeStarsEntryResultDto result = await connection.GateScopeStarsEntryAsync(() =>
+        {
+            sent = true;
+            return Task.FromResult(new ScopeStarsEntryResultDto(true, null));
+        });
+
+        Assert.True(asked);
+        Assert.False(sent);
+        Assert.Equal(new ScopeStarsEntryResultDto(false, ServerConnection.TakeControlCancelledMessage), result);
+    }
+
+    /// <summary>In playback a Scope STARS function the user lets take control is sent.</summary>
+    [Fact]
+    public async Task InPlayback_AScopeStarsFunction_Confirmed_IsSent()
+    {
+        var connection = new ServerConnection { IsPlaybackMode = true, TakeControlConfirmation = () => Task.FromResult(true) };
+
+        ScopeStarsEntryResultDto result = await connection.GateScopeStarsEntryAsync(() => Task.FromResult(new ScopeStarsEntryResultDto(true, null)));
+
+        Assert.True(result.Ok);
+    }
+
+    /// <summary>Off playback a Scope STARS function is sent without asking.</summary>
+    [Fact]
+    public async Task OffPlayback_AScopeStarsFunction_IsSentWithoutAsking()
+    {
+        bool asked = false;
+        var connection = new ServerConnection
+        {
+            IsPlaybackMode = false,
+            TakeControlConfirmation = () =>
+            {
+                asked = true;
+                return Task.FromResult(false);
+            },
+        };
+
+        ScopeStarsEntryResultDto result = await connection.GateScopeStarsEntryAsync(() => Task.FromResult(new ScopeStarsEntryResultDto(true, null)));
+
+        Assert.False(asked);
+        Assert.True(result.Ok);
+    }
+
+    [Fact]
+    public async Task AServerWithoutTheStarsMethod_AnswersNotSupportedByServer()
+    {
+        const string Missing = "Failed to invoke 'SendScopeStarsEntry' due to an error on the server. HubException: Method does not exist.";
+
+        ScopeStarsEntryResultDto result = await ServerConnection.InvokeScopeStarsEntryAsync(() =>
+            throw new Microsoft.AspNetCore.SignalR.HubException(Missing)
+        );
+
+        Assert.False(result.Ok);
+        Assert.Equal(ServerConnection.NotSupportedByServerMessage, result.Error);
+    }
+
+    [Fact]
+    public async Task AnyOtherServerError_OnAStarsFunction_IsNotAnsweredNotSupported() =>
+        await Assert.ThrowsAsync<Microsoft.AspNetCore.SignalR.HubException>(() =>
+            ServerConnection.InvokeScopeStarsEntryAsync(() =>
+                throw new Microsoft.AspNetCore.SignalR.HubException("An unexpected error occurred invoking 'SendScopeStarsEntry' on the server.")
+            )
+        );
 }

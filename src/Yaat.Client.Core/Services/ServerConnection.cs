@@ -635,9 +635,12 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
         return await _connection!.InvokeAsync<CommandResultDto>("SendCommand", callsign, command, initials);
     }
 
-    private const string TakeControlCancelledMessage = "Cancelled — the room is still playing back the tape";
+    /// <summary>What a send answers when the user declines the playback take-control prompt.</summary>
+    public const string TakeControlCancelledMessage = "Cancelled — the room is still playing back the tape";
 
-    /// <summary>What a Scope ERAM entry answers when the server has no <c>SendScopeEramEntry</c> method.</summary>
+    /// <summary>
+    /// What a Scope ERAM or STARS entry answers when the server has no <c>SendScopeEramEntry</c> or <c>SendScopeStarsEntry</c> method.
+    /// </summary>
     public const string NotSupportedByServerMessage = "NOT SUPPORTED BY SERVER";
 
     /// <summary>
@@ -673,9 +676,74 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
         {
             return await invoke();
         }
-        catch (Microsoft.AspNetCore.SignalR.HubException ex) when (ex.Message.Contains("Method does not exist", StringComparison.OrdinalIgnoreCase))
+        catch (Microsoft.AspNetCore.SignalR.HubException ex) when (IsMissingMethod(ex))
         {
             return new ScopeEramEntryResultDto(false, [NotSupportedByServerMessage], null);
+        }
+    }
+
+    // Whether ex is the server's answer to a hub method it does not have (its binder's "Method does not exist.").
+    private static bool IsMissingMethod(Microsoft.AspNetCore.SignalR.HubException ex) =>
+        ex.Message.Contains("Method does not exist", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The refusals YAAT itself gives a Scope STARS function, never CRC's: the hub's and the entry service's, an older server's
+    /// and a declined playback prompt's. The Scope shows them as they are.
+    /// </summary>
+    private static readonly HashSet<string> YaatStarsRefusals = new(StringComparer.Ordinal)
+    {
+        "NOT IN A ROOM",
+        "SESSION NOT ACTIVE",
+        "NOT ADAPTED",
+        "UNSUPPORTED FUNCTION",
+        NotSupportedByServerMessage,
+        TakeControlCancelledMessage,
+    };
+
+    /// <summary>Whether <paramref name="error"/> is a refusal YAAT gives a Scope STARS function rather than a CRC DisplayError.</summary>
+    public static bool IsYaatStarsRefusal([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? error) =>
+        (error is not null) && YaatStarsRefusals.Contains(error);
+
+    /// <summary>
+    /// A STARS function entered on the Scope (<c>SendScopeStarsEntry</c>), run by the server's STARS dispatch as this connection's
+    /// position. In playback it asks first, as a command does: each function the Scope sends (flight data, VFR plan, track
+    /// reposition, coordination) writes. A server without the method answers
+    /// <see cref="NotSupportedByServerMessage"/>.
+    /// </summary>
+    public Task<ScopeStarsEntryResultDto> SendScopeStarsEntryAsync(ScopeStarsEntryDto entry)
+    {
+        EnsureConnected();
+        return GateScopeStarsEntryAsync(() => _connection!.InvokeAsync<ScopeStarsEntryResultDto>("SendScopeStarsEntry", entry));
+    }
+
+    /// <summary>
+    /// Runs <paramref name="invoke"/>, the <c>SendScopeStarsEntry</c> call, behind the playback take-control prompt: in playback it
+    /// asks first and, declined, answers <see cref="TakeControlCancelledMessage"/> without sending; off playback it sends without
+    /// asking. A server without the method answers <see cref="NotSupportedByServerMessage"/>.
+    /// </summary>
+    internal async Task<ScopeStarsEntryResultDto> GateScopeStarsEntryAsync(Func<Task<ScopeStarsEntryResultDto>> invoke)
+    {
+        if (!await ConfirmTakeControlAsync(() => IsPlaybackMode))
+        {
+            return new ScopeStarsEntryResultDto(false, TakeControlCancelledMessage);
+        }
+
+        return await InvokeScopeStarsEntryAsync(invoke);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="invoke"/>, the <c>SendScopeStarsEntry</c> call, and answers <see cref="NotSupportedByServerMessage"/>
+    /// when the server has no such method (its "Method does not exist." error); any other error is thrown on.
+    /// </summary>
+    internal static async Task<ScopeStarsEntryResultDto> InvokeScopeStarsEntryAsync(Func<Task<ScopeStarsEntryResultDto>> invoke)
+    {
+        try
+        {
+            return await invoke();
+        }
+        catch (Microsoft.AspNetCore.SignalR.HubException ex) when (IsMissingMethod(ex))
+        {
+            return new ScopeStarsEntryResultDto(false, NotSupportedByServerMessage);
         }
     }
 
@@ -1682,6 +1750,33 @@ public record ScopeEramPickDto(int TokenIndex, string Callsign);
 /// <param name="Feedback">The feedback lines: <c>ACCEPT</c>, the message descriptor and the ACID, or the one refusal line.</param>
 /// <param name="Response">A readout's response text (<c>QF</c>, <c>LA</c>, <c>LB</c>, <c>LC</c>), else null.</param>
 public record ScopeEramEntryResultDto(bool Ok, List<string> Feedback, string? Response);
+
+/// <summary>A point on the Scope's map, in degrees. Kept name-for-name in sync with the server's.</summary>
+public record ScopeLatLonDto(double Lat, double Lon);
+
+/// <summary>
+/// A STARS function entered on the Scope (<c>SendScopeStarsEntry</c>), as CRC's ProcessStarsCommand carries it. Kept name-for-name
+/// in sync with the server's.
+/// </summary>
+/// <param name="Type">The STARS function's name: <c>FlightData</c>, <c>VfrPlan</c>, <c>TrackReposition</c> or <c>Coordination</c>.</param>
+/// <param name="Parameter">The typed text after the function key, as CRC's parameter string; null for none.</param>
+/// <param name="Track1">The callsign of the first clicked track; null for none.</param>
+/// <param name="Track2">The callsign of the second clicked track; null for none.</param>
+/// <param name="Location1">The first clicked map location (a DA/VP spawn point); null for none.</param>
+/// <param name="Location2">The second clicked map location (a reposition target); null for none.</param>
+public record ScopeStarsEntryDto(
+    string Type,
+    string? Parameter,
+    string? Track1,
+    string? Track2,
+    ScopeLatLonDto? Location1,
+    ScopeLatLonDto? Location2
+);
+
+/// <summary>The server's answer to a Scope STARS function, as CRC's STARS shows it. Kept name-for-name in sync with the server's.</summary>
+/// <param name="Ok">Whether the function was accepted.</param>
+/// <param name="Error">The refusal: CRC's DisplayError verbatim, or a YAAT refusal; null when accepted.</param>
+public record ScopeStarsEntryResultDto(bool Ok, string? Error);
 
 /// <summary>
 /// The session-setup prompt: the questions a load (or solo switched on) puts to this client. A section is null when it
