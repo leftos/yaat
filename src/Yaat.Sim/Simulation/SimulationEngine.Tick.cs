@@ -1878,7 +1878,7 @@ public sealed partial class SimulationEngine
             AutoGoAroundOnOccupiedRunway =
                 (Scenario?.AutoGoAroundOnOccupiedRunway ?? false) || (Scenario?.IsSimulatedTowerArrival(aircraft) ?? false),
             AutoRejectTakeoffOnOccupiedRunway = Scenario?.AutoRejectTakeoffOnOccupiedRunway ?? false,
-            ListAircraft = World.GetSnapshot,
+            ListAircraft = ListAircraftLive,
             SoloTrainingMode = Scenario?.SoloTrainingMode ?? false,
             ScenarioId = Scenario?.ScenarioId,
             SoloParkingInitialCallupRatePercent = Scenario?.SoloParkingInitialCallupRatePercent ?? 100,
@@ -1886,7 +1886,7 @@ public sealed partial class SimulationEngine
             FinalApproachSpeedVarietyEnabled = Scenario?.FinalApproachSpeedVarietyEnabled ?? false,
             TurnModel = Scenario?.TurnModel ?? TurnModel.Instant,
             Rng = World.Rng,
-            TryReserveSoloParkingInitialCallupSlot = TryReserveSoloParkingInitialCallupSlot,
+            TryReserveSoloParkingInitialCallupSlot = TryReserveSoloParkingInitialCallupSlotLive,
             RpoShowPilotSpeech = Scenario?.RpoShowPilotSpeech ?? false,
             StudentPositionType = Scenario?.StudentPositionType,
             IsRunwaySpawnFieldTowered = IsRunwaySpawnFieldTowered(aircraft),
@@ -1903,7 +1903,19 @@ public sealed partial class SimulationEngine
             TowerPosition = (Scenario?.IsStudentTowerPosition == true) ? Scenario.StudentPosition : null,
             // Phases that consult follow targets (pattern spacing, VfrFollowPhase)
             // need a way to resolve the lead aircraft by callsign.
-            AircraftLookup = World.FindAircraft,
+            AircraftLookup = AircraftLookupLive,
         };
     }
+
+    /// <summary>
+    /// The engine's <see cref="PhaseContext.ListAircraft"/>, built once per engine; it reads <see cref="World"/> when called.
+    /// </summary>
+    private Func<IReadOnlyList<AircraftState>> ListAircraftLive => field ??= () => World.GetSnapshot();
+
+    /// <summary>The engine's <see cref="PhaseContext.AircraftLookup"/>, built once and reading <see cref="World"/> when called.</summary>
+    private Func<string, AircraftState?> AircraftLookupLive => field ??= callsign => World.FindAircraft(callsign);
+
+    /// <summary>The engine's <see cref="PhaseContext.TryReserveSoloParkingInitialCallupSlot"/>, built once.</summary>
+    private Func<double, bool> TryReserveSoloParkingInitialCallupSlotLive =>
+        field ??= nowSeconds => TryReserveSoloParkingInitialCallupSlot(nowSeconds);
 }

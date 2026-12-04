@@ -1,7 +1,9 @@
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airspace;
+using Yaat.Sim.Phases;
 using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim.Tests.Performance;
@@ -60,6 +62,65 @@ public sealed class PerTickAllocationTests(ITestOutputHelper output)
             calls: 200,
             () => _ = BravoPathPredictor.FirstEntry(path, AirspaceDatabase.Default, marginNm, onlyArea)
         );
+    }
+
+    [Fact]
+    public void ContainsLateral_InsideTheBounds_AllocatesNothing()
+    {
+        AirspaceVolume volume = AirspaceDatabase.Default.ClassBArea(Sfo)[0];
+        IReadOnlyList<LatLon> ring = volume.Rings[0];
+        var inside = new LatLon(ring.Average(vertex => vertex.Lat), ring.Average(vertex => vertex.Lon));
+
+        AssertNoAllocation("ContainsLateral", warmup: 20, calls: 1000, () => _ = volume.ContainsLateral(inside));
+    }
+
+    [Fact]
+    public void BuildCorridors_SecondCall_AllocatesNothing()
+    {
+        IReadOnlyList<string> airports = ["OAK", "SFO"];
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        Assert.NotEmpty(ConflictAlertDetector.BuildCorridors(airports, navDb));
+
+        AssertNoAllocation("BuildCorridors", warmup: 1, calls: 100, () => _ = ConflictAlertDetector.BuildCorridors(airports, navDb));
+    }
+
+    [Theory]
+    [InlineData("OAK")]
+    [InlineData("SFO")]
+    public void BuildCorridors_MatchesForApproachAtEveryRunwayEnd(string airport)
+    {
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        IReadOnlyList<RunwayInfo> runways = navDb.GetRunways("K" + airport);
+        Assert.NotEmpty(runways);
+
+        IReadOnlyList<RunwayCorridor> corridors = ConflictAlertDetector.BuildCorridors(["K" + airport], navDb);
+        Assert.Equal(runways.Count * 2, corridors.Count);
+        for (int i = 0; i < runways.Count; i++)
+        {
+            AssertCorridorMatches(runways[i].ForApproach(runways[i].Id.End1), corridors[2 * i]);
+            AssertCorridorMatches(runways[i].ForApproach(runways[i].Id.End2), corridors[(2 * i) + 1]);
+        }
+    }
+
+    [Theory]
+    [InlineData("1R")]
+    [InlineData("1L")]
+    [InlineData("19R")]
+    [InlineData("28L")]
+    public void EndFor_MatchesForApproach_ForADesignatorNormalizationChanges(string designator)
+    {
+        string normalized = RunwayIdentifier.NormalizeDesignator(designator);
+        RunwayInfo runway = Assert.Single(
+            NavigationDatabase.Instance.GetRunways("KSFO"),
+            rw => (rw.Id.End1 == normalized) || (rw.Id.End2 == normalized)
+        );
+
+        OrientedRunwayEnd end = runway.EndFor(designator);
+        RunwayInfo oriented = runway.ForApproach(designator);
+        Assert.Equal(oriented.ThresholdLatitude, end.ThresholdLatitude);
+        Assert.Equal(oriented.ThresholdLongitude, end.ThresholdLongitude);
+        Assert.Equal(oriented.TrueHeading.Degrees, end.TrueHeading.Degrees);
+        Assert.Equal(oriented.ElevationFt, end.ElevationFt);
     }
 
     [Fact]
@@ -171,6 +232,14 @@ public sealed class PerTickAllocationTests(ITestOutputHelper output)
         }
 
         throw new InvalidOperationException("no point west of the SFO Class B at 7500 ft");
+    }
+
+    private static void AssertCorridorMatches(RunwayInfo oriented, RunwayCorridor corridor)
+    {
+        Assert.Equal(oriented.ThresholdLatitude, corridor.Threshold.Lat);
+        Assert.Equal(oriented.ThresholdLongitude, corridor.Threshold.Lon);
+        Assert.Equal((oriented.TrueHeading.Degrees + 180.0) % 360.0, corridor.OutboundCourse.Degrees);
+        Assert.Equal(oriented.ElevationFt, corridor.FieldElevationFt);
     }
 
     private static (double Lat, double Lon) Midpoint(GroundEdge edge)

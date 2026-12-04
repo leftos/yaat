@@ -86,7 +86,24 @@ public sealed class RunwayInfo
     /// </summary>
     public double PavementLengthFt => GeoMath.DistanceNm(Lat1, Lon1, Lat2, Lon2) * GeoMath.FeetPerNm;
 
-    private bool IsEnd1 => Id.End1.Equals(Designator, StringComparison.OrdinalIgnoreCase);
+    private bool IsEnd1 => NamesEnd1(Designator);
+
+    /// <summary>
+    /// True when the normalized designator <paramref name="normalized"/> names <see cref="RunwayIdentifier.End1"/>: the one
+    /// end selection behind every directional member above and behind <see cref="EndFor"/>, so the oriented values a
+    /// <see cref="ForApproach"/> copy reads and those <see cref="EndFor"/> returns come from one source.
+    /// </summary>
+    private bool NamesEnd1(string normalized) => Id.End1.Equals(normalized, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The threshold, true heading and threshold elevation of the end <paramref name="designator"/> names: the values
+    /// <see cref="ThresholdLatitude"/>, <see cref="ThresholdLongitude"/>, <see cref="TrueHeading"/> and <see cref="ElevationFt"/>
+    /// read on <c>ForApproach(designator)</c>, without building that copy.
+    /// </summary>
+    public OrientedRunwayEnd EndFor(string designator) =>
+        NamesEnd1(RunwayIdentifier.NormalizeDesignator(designator))
+            ? new OrientedRunwayEnd(Lat1, Lon1, TrueHeading1, Elevation1Ft)
+            : new OrientedRunwayEnd(Lat2, Lon2, TrueHeading2, Elevation2Ft);
 
     /// <summary>
     /// True when <paramref name="designator"/> names this runway's active approach end. Zero-pad-normalizes
@@ -135,6 +152,10 @@ public sealed class RunwayInfo
             AirportElevationFt = dto.AirportElevationFt ?? ((dto.Elevation1Ft + dto.Elevation2Ft) / 2.0),
         };
 
+    /// <summary>
+    /// A new, independent copy of this runway with <paramref name="designator"/> as its active approach end; its oriented
+    /// values equal <see cref="EndFor"/>(<paramref name="designator"/>).
+    /// </summary>
     public RunwayInfo ForApproach(string designator)
     {
         return new RunwayInfo
@@ -155,3 +176,6 @@ public sealed class RunwayInfo
         };
     }
 }
+
+/// <summary>One runway end's threshold position, true heading and threshold elevation (feet MSL).</summary>
+public readonly record struct OrientedRunwayEnd(double ThresholdLatitude, double ThresholdLongitude, TrueHeading TrueHeading, double ElevationFt);

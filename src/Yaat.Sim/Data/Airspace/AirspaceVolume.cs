@@ -47,9 +47,11 @@ public sealed class AirspaceVolume
             return false;
         }
 
-        foreach (IReadOnlyList<LatLon> ring in Rings)
+        // Indexed, not foreach: enumerating the interface list would allocate an enumerator on every call.
+        IReadOnlyList<IReadOnlyList<LatLon>> rings = Rings;
+        for (int i = 0; i < rings.Count; i++)
         {
-            if (GeoMath.PointInRing(position, ring))
+            if (GeoMath.PointInRing(position, rings[i]))
             {
                 return true;
             }

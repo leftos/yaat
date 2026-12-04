@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
 using Yaat.Sim.Data;
 using Yaat.Sim.Phases;
 
@@ -85,8 +88,78 @@ public static class ConflictAlertDetector
     /// Each physical runway emits two corridors (one per runway end) anchored at that
     /// end's threshold and extending along its reciprocal heading. Tries the id as given, then
     /// the airport's navdata canonical id (HNL → PHNL), then "K" + the id (mirrors <c>ApproachGateDatabase</c>).
+    /// The result is cached per <see cref="NavigationDatabase"/> instance and airport set, and one read-only instance is
+    /// shared across calls and threads.
     /// </summary>
     public static IReadOnlyList<RunwayCorridor> BuildCorridors(IEnumerable<string> internalAirports, NavigationDatabase navDb)
+    {
+        ConcurrentDictionary<string, IReadOnlyList<RunwayCorridor>> byAirports = CorridorCache.GetValue(navDb, static _ => NewCorridorSet());
+        if (internalAirports is IReadOnlyList<string> airportList)
+        {
+            Span<char> buffer = stackalloc char[CorridorKeyBufferLength];
+            if (TryWriteCorridorKey(airportList, buffer, out int length))
+            {
+                ConcurrentDictionary<string, IReadOnlyList<RunwayCorridor>>.AlternateLookup<ReadOnlySpan<char>> lookup =
+                    byAirports.GetAlternateLookup<ReadOnlySpan<char>>();
+                if (lookup.TryGetValue(buffer[..length], out IReadOnlyList<RunwayCorridor>? cached))
+                {
+                    return cached;
+                }
+            }
+        }
+
+        List<string> airports = [.. internalAirports];
+        // The factory takes its inputs as an argument: a lambda capturing navDb would allocate its closure on every call, hits too.
+        return byAirports.GetOrAdd(
+            string.Join(CorridorKeySeparator, airports),
+            static (_, inputs) => BuildCorridorList(inputs.Airports, inputs.NavDb),
+            (Airports: airports, NavDb: navDb)
+        );
+    }
+
+    /// <summary>
+    /// The corridors already built, by <see cref="NavigationDatabase"/> instance and then by the internal-airport ids joined in
+    /// the order given. Corridors derive only from the instance's runways, so a key never goes stale: another instance (a
+    /// reload, a test's <see cref="NavigationDatabase.ScopedOverride"/>) is another key, and the table lets go of an instance's
+    /// corridors with the instance.
+    /// </summary>
+    private static readonly ConditionalWeakTable<NavigationDatabase, ConcurrentDictionary<string, IReadOnlyList<RunwayCorridor>>> CorridorCache = [];
+
+    private const char CorridorKeySeparator = ',';
+
+    /// <summary>The longest airport-set key looked up without building its string; a longer one is joined instead.</summary>
+    private const int CorridorKeyBufferLength = 256;
+
+    private static ConcurrentDictionary<string, IReadOnlyList<RunwayCorridor>> NewCorridorSet() => new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Writes <paramref name="airports"/> joined by <see cref="CorridorKeySeparator"/> into <paramref name="buffer"/>, the cache
+    /// key <see cref="BuildCorridors"/> would build as a string; false when it does not fit.
+    /// </summary>
+    private static bool TryWriteCorridorKey(IReadOnlyList<string> airports, Span<char> buffer, out int length)
+    {
+        length = 0;
+        for (int i = 0; i < airports.Count; i++)
+        {
+            int needed = airports[i].Length + ((i > 0) ? 1 : 0);
+            if (length + needed > buffer.Length)
+            {
+                return false;
+            }
+
+            if (i > 0)
+            {
+                buffer[length++] = CorridorKeySeparator;
+            }
+
+            airports[i].AsSpan().CopyTo(buffer[length..]);
+            length += airports[i].Length;
+        }
+
+        return true;
+    }
+
+    private static ReadOnlyCollection<RunwayCorridor> BuildCorridorList(List<string> internalAirports, NavigationDatabase navDb)
     {
         var corridors = new List<RunwayCorridor>();
         foreach (string apt in internalAirports)
@@ -109,7 +182,7 @@ public static class ConflictAlertDetector
             }
         }
 
-        return corridors;
+        return corridors.AsReadOnly();
     }
 
     /// <summary>
@@ -120,7 +193,7 @@ public static class ConflictAlertDetector
     /// </summary>
     private static RunwayCorridor MakeCorridor(RunwayInfo rw, string endDesignator)
     {
-        RunwayInfo oriented = rw.ForApproach(endDesignator);
+        OrientedRunwayEnd oriented = rw.EndFor(endDesignator);
         var outbound = new TrueHeading((oriented.TrueHeading.Degrees + 180.0) % 360.0);
         return new RunwayCorridor(
             Threshold: new LatLon(oriented.ThresholdLatitude, oriented.ThresholdLongitude),

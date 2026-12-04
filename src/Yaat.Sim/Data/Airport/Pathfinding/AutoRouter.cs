@@ -373,6 +373,24 @@ public static class AutoRouter
         );
     }
 
+    /// <summary>
+    /// <see cref="RunAstar"/>'s open set, kept per thread so a search reuses the capacity the last one grew; cleared on entry
+    /// to and on exit from every search. Per thread, never shared: searches run on parallel threads, and one never re-enters another on its
+    /// own thread.
+    /// </summary>
+    [ThreadStatic]
+    private static PriorityQueue<PartialRoute, double>? _openSetScratch;
+
+    /// <summary>
+    /// The best-g-score entries above which a search drops its scratch when it ends instead of keeping it on the thread, so
+    /// one unusually large search does not pin its memory for the thread's life.
+    /// </summary>
+    private const int ScratchRetentionCap = 50_000;
+
+    /// <summary><see cref="RunAstar"/>'s best-g-score table, kept and cleared as <see cref="_openSetScratch"/> is.</summary>
+    [ThreadStatic]
+    private static Dictionary<(int Node, int Bucket, string Taxiway, BridgeProgress? Bridge), double>? _bestGScoreScratch;
+
     private static (List<DirectionalEdge>? Edges, PathfindingFailure? Failure, double Cost) RunAstar(
         SearchContext ctx,
         GroundNode startNode,
@@ -383,7 +401,8 @@ public static class AutoRouter
     )
     {
         // Priority queue: (PartialRoute, fScore). .NET 6+ PriorityQueue<TElement, TPriority>.
-        var openSet = new PriorityQueue<PartialRoute, double>();
+        PriorityQueue<PartialRoute, double> openSet = _openSetScratch ??= new PriorityQueue<PartialRoute, double>();
+        openSet.Clear();
 
         // Best-g-score per (node, arrival-bearing-bucket) state. When a state is re-encountered with
         // a g-score >= the recorded best, the duplicate is skipped. Keying by node id alone would be
@@ -392,250 +411,270 @@ public static class AutoRouter
         // (see GeometricAdmissibility.PruningStateKey). The heuristic is bearing-independent, so
         // A* optimality is preserved within the (node, bucket) state space. A bridge search keys on its
         // carried progress too (see ClosedSetKey).
-        var bestGScore = new Dictionary<(int Node, int Bucket, string Taxiway, BridgeProgress? Bridge), double>();
-
-        int expansions = 0;
-        PartialRoute? deepestViable = null;
-
-        // When startOverride is provided, inherit its LastEdge + ArrivalBearing so the first
-        // expansion goes through GeometricAdmissibility against the prior heading. Otherwise
-        // the search starts cold (admissibility skips the first edge).
-        PartialRoute seed = startOverride ?? PartialRoute.StartAt(ctx.StartNodeId);
-        PartialRoute startRoute = seed with { BridgeProgress = ctx.BridgeProgressAtStart(seed) };
-        double startHeuristic = goals.Heuristic(startNode);
-        bestGScore[ClosedSetKey(startRoute)] = startRoute.AccumulatedCost;
-        openSet.Enqueue(startRoute, startRoute.AccumulatedCost + startHeuristic);
-
-        if (ctx.DiagnosticLog is { } startLog)
+        Dictionary<(int Node, int Bucket, string Taxiway, BridgeProgress? Bridge), double> bestGScore = _bestGScoreScratch ??= [];
+        bestGScore.Clear();
+        try
         {
-            int node = startRoute.HeadNodeId;
-            int dest = goals.Nodes[0].Id;
-            int goalCount = goals.Nodes.Count;
-            double arrival = startRoute.ArrivalBearing;
-            bool hasPrior = startRoute.LastEdge is not null;
-            startLog(
-                $"[auto] start node={node}  dest node={dest} (of {goalCount})  h0={startHeuristic:F3}  arrival={arrival:F1}  hasPrior={hasPrior}"
+            int expansions = 0;
+            PartialRoute? deepestViable = null;
+
+            // When startOverride is provided, inherit its LastEdge + ArrivalBearing so the first
+            // expansion goes through GeometricAdmissibility against the prior heading. Otherwise
+            // the search starts cold (admissibility skips the first edge).
+            PartialRoute seed = startOverride ?? PartialRoute.StartAt(ctx.StartNodeId);
+            PartialRoute startRoute = seed with { BridgeProgress = ctx.BridgeProgressAtStart(seed) };
+            double startHeuristic = goals.Heuristic(startNode);
+            bestGScore[ClosedSetKey(startRoute)] = startRoute.AccumulatedCost;
+            openSet.Enqueue(startRoute, startRoute.AccumulatedCost + startHeuristic);
+
+            if (ctx.DiagnosticLog is { } startLog)
+            {
+                int node = startRoute.HeadNodeId;
+                int dest = goals.Nodes[0].Id;
+                int goalCount = goals.Nodes.Count;
+                double arrival = startRoute.ArrivalBearing;
+                bool hasPrior = startRoute.LastEdge is not null;
+                startLog(
+                    $"[auto] start node={node}  dest node={dest} (of {goalCount})  h0={startHeuristic:F3}  arrival={arrival:F1}  hasPrior={hasPrior}"
+                );
+            }
+
+            while (openSet.Count > 0)
+            {
+                PartialRoute current = openSet.Dequeue();
+                expansions++;
+
+                if (expansions > maxExpansions)
+                {
+                    ctx.DiagnosticLog?.Invoke(
+                        $"[auto] FAIL reason=SearchExhausted  expansions={expansions}  deepest_depth={deepestViable?.Depth ?? 0}"
+                    );
+
+                    return (
+                        null,
+                        new PathfindingFailure(
+                            FailureKind.SearchExhausted,
+                            $"Route search exceeded {maxExpansions} expansions near node {current.HeadNodeId} — possible layout data gap.",
+                            null,
+                            null,
+                            null
+                        ),
+                        0.0
+                    );
+                }
+
+                // Skip stale queue entries: a cheaper path to this state (see ClosedSetKey) was already expanded.
+                if (bestGScore.TryGetValue(ClosedSetKey(current), out double recordedBest) && (current.AccumulatedCost > recordedBest + 1e-9))
+                {
+                    continue;
+                }
+
+                if (ctx.DiagnosticLog is { } popLog)
+                {
+                    double f = current.AccumulatedCost + goals.Heuristic(ctx.Layout.Nodes[current.HeadNodeId]);
+                    popLog($"[auto] pop f={f:F3}  node={current.HeadNodeId}  depth={current.Depth}  cost={current.AccumulatedCost:F3}");
+                }
+
+                // Destination check: a goal the route cannot turn onward from is passed through.
+                if (goals.Accepts(current, ctx.Category))
+                {
+                    int baseDepth = startOverride?.Depth ?? 0;
+                    int newEdgeCount = current.Depth - baseDepth;
+                    ctx.DiagnosticLog?.Invoke(
+                        $"[auto] SUCCESS edges={newEdgeCount}  total_cost={current.AccumulatedCost:F3}  expansions={expansions}"
+                    );
+
+                    return (current.MaterialiseEdges(baseDepth), null, current.AccumulatedCost - startRoute.AccumulatedCost);
+                }
+
+                // Track deepest viable partial route for SearchExhausted diagnostics.
+                if (deepestViable is null || (current.Depth > deepestViable.Depth))
+                {
+                    deepestViable = current;
+                }
+
+                if (!ctx.Layout.Nodes.TryGetValue(current.HeadNodeId, out GroundNode? headNode))
+                {
+                    continue;
+                }
+
+                int admitted = 0;
+                int rejected = 0;
+
+                foreach (IGroundEdge edge in headNode.Edges)
+                {
+                    GroundNode nextNode = edge.OtherNode(headNode);
+
+                    // Skip already-visited nodes within this path (prevents cycles in the path).
+                    if (current.VisitedNodeIds.Contains(nextNode.Id))
+                    {
+                        rejected++;
+                        continue;
+                    }
+
+                    // Pass-1 hard exclusion of ARTCC-avoided taxiways (auto routes only — AvoidMode is
+                    // Off for explicit/named-taxiway searches). When this pass finds no route,
+                    // TaxiPathfinder re-runs with AvoidMode flipped to SoftPenalty so a destination only
+                    // reachable through an avoided taxiway still resolves.
+                    if (
+                        ctx.AvoidMode == AvoidTaxiwayMode.HardExclude
+                        && ctx.AvoidedTaxiways.Contains(RouteCostFunction.ResolveTaxiwayName(edge, current.HeadNodeId))
+                    )
+                    {
+                        rejected++;
+                        continue;
+                    }
+
+                    // One-way hard exclusion (auto routes only — OneWayMode is Warn for explicit paths, which
+                    // are allowed the wrong way but flagged by RouteMaterialiser). When this pass finds no
+                    // route, TaxiPathfinder re-runs with OneWayMode relaxed to Warn so a destination reachable
+                    // only against a one-way still resolves.
+                    if (ctx.IsForbiddenMove(current.HeadNodeId, nextNode.Id))
+                    {
+                        rejected++;
+                        continue;
+                    }
+
+                    // The caller's forbidden first move (a follow re-plan's move back along the edge it came in on): hard, and
+                    // kept by the relaxed pass, so a start whose only move it is has no route.
+                    if (ctx.IsForbiddenFirstMove(current.HeadNodeId, nextNode.Id, current.Depth))
+                    {
+                        rejected++;
+                        continue;
+                    }
+
+                    // Along-runway pavement is capped at a crossing's worth unless the controller named
+                    // the runway in the path or the aircraft started on it — a taxi route may CROSS a
+                    // runway stitched through centerline nodes, but never invents a back-taxi (OAK
+                    // "TAXI C D @GA1" back-taxied all of 10L to satisfy the destination). No soft
+                    // fallback: an unreachable destination fails rather than routing over a runway.
+                    if (ctx.IsForbiddenCenterlineMove(current, edge))
+                    {
+                        rejected++;
+                        continue;
+                    }
+
+                    // A connector detour's bridge rules, applied inside the search so each entry node offers its cheapest
+                    // legal bridge (see SearchContext.IsForbiddenBridgeMove).
+                    if (ctx.IsForbiddenBridgeMove(current, edge, nextNode))
+                    {
+                        rejected++;
+                        continue;
+                    }
+
+                    // The goal-set caller's forbidden moves, and centerline moves banned by a prior same-side-shortcut retry (see Run).
+                    if (bannedMoves is not null && bannedMoves.Contains((current.HeadNodeId, nextNode.Id)))
+                    {
+                        rejected++;
+                        continue;
+                    }
+
+                    // Blocked-turn exclusion (hard for AUTO and explicit alike). The corner arc is a 2-node
+                    // move; the sharp straight pivot through a surviving apex is a turn-triple keyed on where
+                    // we arrived from, so it never over-blocks straight-through or other-arm traffic.
+                    if (
+                        ctx.IsBlockedArcMove(current.HeadNodeId, nextNode.Id)
+                        || (current.Previous is not null && ctx.IsBlockedTurn(current.Previous.HeadNodeId, current.HeadNodeId, nextNode.Id))
+                    )
+                    {
+                        rejected++;
+                        continue;
+                    }
+
+                    // Geometric admissibility gate.
+                    if (!GeometricAdmissibility.IsAdmissible(current, edge, nextNode, ctx.Category))
+                    {
+                        rejected++;
+                        continue;
+                    }
+
+                    double incrementalCost = RouteCostFunction.IncrementalCost(current, edge, nextNode, ctx);
+                    double newGScore = current.AccumulatedCost + incrementalCost;
+
+                    // Zero-distance no-op edges carry bogus inherited bearings — propagate the
+                    // current arrival bearing through them so the next admissibility check (and the
+                    // closed-set key below) sees the real heading.
+                    double arrivalBearing = GeometricAdmissibility.IsNoOpEdge(edge)
+                        ? current.ArrivalBearing
+                        : GeometricAdmissibility.GetArrivalBearing(edge, headNode, nextNode);
+
+                    // Skip if we already have a cheaper or equal path to this (node, bearing-bucket, taxiway, bridge progress) state.
+                    string taxiwayName = RouteCostFunction.ResolveTaxiwayName(edge, current.HeadNodeId);
+                    BridgeProgress? bridgeProgress = ctx.BridgeProgressAfter(current, headNode, edge);
+                    (int Node, int Bucket, string Taxiway, BridgeProgress? Bridge) nextKey = ClosedSetKey(
+                        nextNode.Id,
+                        arrivalBearing,
+                        taxiwayName,
+                        bridgeProgress
+                    );
+                    if (bestGScore.TryGetValue(nextKey, out double existingBest) && (newGScore >= existingBest - 1e-9))
+                    {
+                        rejected++;
+                        continue;
+                    }
+
+                    admitted++;
+                    bestGScore[nextKey] = newGScore;
+
+                    PartialRoute extended = current with
+                    {
+                        HeadNodeId = nextNode.Id,
+                        ArrivalBearing = arrivalBearing,
+                        LastEdge = edge,
+                        LastTaxiwayName = taxiwayName,
+                        Previous = current,
+                        Depth = current.Depth + 1,
+                        AccumulatedCost = newGScore,
+                        VisitedNodeIds = current.VisitedNodeIds.Add(nextNode.Id),
+                        BridgeProgress = bridgeProgress,
+                    };
+
+                    double heuristic = goals.Heuristic(nextNode);
+                    double fScore = newGScore + heuristic;
+
+                    // Encode depth as a tiny fractional tie-breaker. Subtracting (Depth * 1e-9) lowers
+                    // the priority value of deeper routes, and .NET's PriorityQueue is a min-queue, so
+                    // among equal f-scores the DEEPER route dequeues first. This is the standard A*
+                    // tie-break — preferring nodes closer to the goal (higher g) cuts expansions — and
+                    // it keeps the queue deterministic. (Tie-break only; A* still returns an
+                    // optimal-cost route, since ties are between equal-cost frontiers.)
+                    double priority = fScore - (extended.Depth * 1e-9);
+
+                    openSet.Enqueue(extended, priority);
+                }
+
+                ctx.DiagnosticLog?.Invoke($"[auto] EXPAND admitted={admitted} rejected={rejected}");
+            }
+
+            ctx.DiagnosticLog?.Invoke($"[auto] FAIL reason=DestinationUnreachable  expansions={expansions}");
+
+            return (
+                null,
+                new PathfindingFailure(
+                    FailureKind.DestinationUnreachable,
+                    goals.Nodes.Count == 1
+                        ? $"No route found from node {ctx.StartNodeId} to destination (node {goals.Nodes[0].Id}) — graph may be disconnected."
+                        : $"No route found from node {ctx.StartNodeId} to any of {goals.Nodes.Count} goal nodes — graph may be disconnected.",
+                    null,
+                    null,
+                    null
+                ),
+                0.0
             );
         }
-
-        while (openSet.Count > 0)
+        finally
         {
-            PartialRoute current = openSet.Dequeue();
-            expansions++;
-
-            if (expansions > maxExpansions)
+            // Nothing of this search may reach the next one, and a search that grew the table past the cap gives its
+            // memory back rather than keep it on the thread.
+            bool oversized = bestGScore.Count > ScratchRetentionCap;
+            openSet.Clear();
+            bestGScore.Clear();
+            if (oversized)
             {
-                ctx.DiagnosticLog?.Invoke($"[auto] FAIL reason=SearchExhausted  expansions={expansions}  deepest_depth={deepestViable?.Depth ?? 0}");
-
-                return (
-                    null,
-                    new PathfindingFailure(
-                        FailureKind.SearchExhausted,
-                        $"Route search exceeded {maxExpansions} expansions near node {current.HeadNodeId} — possible layout data gap.",
-                        null,
-                        null,
-                        null
-                    ),
-                    0.0
-                );
+                _openSetScratch = null;
+                _bestGScoreScratch = null;
             }
-
-            // Skip stale queue entries: a cheaper path to this state (see ClosedSetKey) was already expanded.
-            if (bestGScore.TryGetValue(ClosedSetKey(current), out double recordedBest) && (current.AccumulatedCost > recordedBest + 1e-9))
-            {
-                continue;
-            }
-
-            if (ctx.DiagnosticLog is { } popLog)
-            {
-                double f = current.AccumulatedCost + goals.Heuristic(ctx.Layout.Nodes[current.HeadNodeId]);
-                popLog($"[auto] pop f={f:F3}  node={current.HeadNodeId}  depth={current.Depth}  cost={current.AccumulatedCost:F3}");
-            }
-
-            // Destination check: a goal the route cannot turn onward from is passed through.
-            if (goals.Accepts(current, ctx.Category))
-            {
-                int baseDepth = startOverride?.Depth ?? 0;
-                int newEdgeCount = current.Depth - baseDepth;
-                ctx.DiagnosticLog?.Invoke($"[auto] SUCCESS edges={newEdgeCount}  total_cost={current.AccumulatedCost:F3}  expansions={expansions}");
-
-                return (current.MaterialiseEdges(baseDepth), null, current.AccumulatedCost - startRoute.AccumulatedCost);
-            }
-
-            // Track deepest viable partial route for SearchExhausted diagnostics.
-            if (deepestViable is null || (current.Depth > deepestViable.Depth))
-            {
-                deepestViable = current;
-            }
-
-            if (!ctx.Layout.Nodes.TryGetValue(current.HeadNodeId, out GroundNode? headNode))
-            {
-                continue;
-            }
-
-            int admitted = 0;
-            int rejected = 0;
-
-            foreach (IGroundEdge edge in headNode.Edges)
-            {
-                GroundNode nextNode = edge.OtherNode(headNode);
-
-                // Skip already-visited nodes within this path (prevents cycles in the path).
-                if (current.VisitedNodeIds.Contains(nextNode.Id))
-                {
-                    rejected++;
-                    continue;
-                }
-
-                // Pass-1 hard exclusion of ARTCC-avoided taxiways (auto routes only — AvoidMode is
-                // Off for explicit/named-taxiway searches). When this pass finds no route,
-                // TaxiPathfinder re-runs with AvoidMode flipped to SoftPenalty so a destination only
-                // reachable through an avoided taxiway still resolves.
-                if (
-                    ctx.AvoidMode == AvoidTaxiwayMode.HardExclude
-                    && ctx.AvoidedTaxiways.Contains(RouteCostFunction.ResolveTaxiwayName(edge, current.HeadNodeId))
-                )
-                {
-                    rejected++;
-                    continue;
-                }
-
-                // One-way hard exclusion (auto routes only — OneWayMode is Warn for explicit paths, which
-                // are allowed the wrong way but flagged by RouteMaterialiser). When this pass finds no
-                // route, TaxiPathfinder re-runs with OneWayMode relaxed to Warn so a destination reachable
-                // only against a one-way still resolves.
-                if (ctx.IsForbiddenMove(current.HeadNodeId, nextNode.Id))
-                {
-                    rejected++;
-                    continue;
-                }
-
-                // The caller's forbidden first move (a follow re-plan's move back along the edge it came in on): hard, and
-                // kept by the relaxed pass, so a start whose only move it is has no route.
-                if (ctx.IsForbiddenFirstMove(current.HeadNodeId, nextNode.Id, current.Depth))
-                {
-                    rejected++;
-                    continue;
-                }
-
-                // Along-runway pavement is capped at a crossing's worth unless the controller named
-                // the runway in the path or the aircraft started on it — a taxi route may CROSS a
-                // runway stitched through centerline nodes, but never invents a back-taxi (OAK
-                // "TAXI C D @GA1" back-taxied all of 10L to satisfy the destination). No soft
-                // fallback: an unreachable destination fails rather than routing over a runway.
-                if (ctx.IsForbiddenCenterlineMove(current, edge))
-                {
-                    rejected++;
-                    continue;
-                }
-
-                // A connector detour's bridge rules, applied inside the search so each entry node offers its cheapest
-                // legal bridge (see SearchContext.IsForbiddenBridgeMove).
-                if (ctx.IsForbiddenBridgeMove(current, edge, nextNode))
-                {
-                    rejected++;
-                    continue;
-                }
-
-                // The goal-set caller's forbidden moves, and centerline moves banned by a prior same-side-shortcut retry (see Run).
-                if (bannedMoves is not null && bannedMoves.Contains((current.HeadNodeId, nextNode.Id)))
-                {
-                    rejected++;
-                    continue;
-                }
-
-                // Blocked-turn exclusion (hard for AUTO and explicit alike). The corner arc is a 2-node
-                // move; the sharp straight pivot through a surviving apex is a turn-triple keyed on where
-                // we arrived from, so it never over-blocks straight-through or other-arm traffic.
-                if (
-                    ctx.IsBlockedArcMove(current.HeadNodeId, nextNode.Id)
-                    || (current.Previous is not null && ctx.IsBlockedTurn(current.Previous.HeadNodeId, current.HeadNodeId, nextNode.Id))
-                )
-                {
-                    rejected++;
-                    continue;
-                }
-
-                // Geometric admissibility gate.
-                if (!GeometricAdmissibility.IsAdmissible(current, edge, nextNode, ctx.Category))
-                {
-                    rejected++;
-                    continue;
-                }
-
-                double incrementalCost = RouteCostFunction.IncrementalCost(current, edge, nextNode, ctx);
-                double newGScore = current.AccumulatedCost + incrementalCost;
-
-                // Zero-distance no-op edges carry bogus inherited bearings — propagate the
-                // current arrival bearing through them so the next admissibility check (and the
-                // closed-set key below) sees the real heading.
-                double arrivalBearing = GeometricAdmissibility.IsNoOpEdge(edge)
-                    ? current.ArrivalBearing
-                    : GeometricAdmissibility.GetArrivalBearing(edge, headNode, nextNode);
-
-                // Skip if we already have a cheaper or equal path to this (node, bearing-bucket, taxiway, bridge progress) state.
-                string taxiwayName = RouteCostFunction.ResolveTaxiwayName(edge, current.HeadNodeId);
-                BridgeProgress? bridgeProgress = ctx.BridgeProgressAfter(current, headNode, edge);
-                (int Node, int Bucket, string Taxiway, BridgeProgress? Bridge) nextKey = ClosedSetKey(
-                    nextNode.Id,
-                    arrivalBearing,
-                    taxiwayName,
-                    bridgeProgress
-                );
-                if (bestGScore.TryGetValue(nextKey, out double existingBest) && (newGScore >= existingBest - 1e-9))
-                {
-                    rejected++;
-                    continue;
-                }
-
-                admitted++;
-                bestGScore[nextKey] = newGScore;
-
-                PartialRoute extended = current with
-                {
-                    HeadNodeId = nextNode.Id,
-                    ArrivalBearing = arrivalBearing,
-                    LastEdge = edge,
-                    LastTaxiwayName = taxiwayName,
-                    Previous = current,
-                    Depth = current.Depth + 1,
-                    AccumulatedCost = newGScore,
-                    VisitedNodeIds = current.VisitedNodeIds.Add(nextNode.Id),
-                    BridgeProgress = bridgeProgress,
-                };
-
-                double heuristic = goals.Heuristic(nextNode);
-                double fScore = newGScore + heuristic;
-
-                // Encode depth as a tiny fractional tie-breaker. Subtracting (Depth * 1e-9) lowers
-                // the priority value of deeper routes, and .NET's PriorityQueue is a min-queue, so
-                // among equal f-scores the DEEPER route dequeues first. This is the standard A*
-                // tie-break — preferring nodes closer to the goal (higher g) cuts expansions — and
-                // it keeps the queue deterministic. (Tie-break only; A* still returns an
-                // optimal-cost route, since ties are between equal-cost frontiers.)
-                double priority = fScore - (extended.Depth * 1e-9);
-
-                openSet.Enqueue(extended, priority);
-            }
-
-            ctx.DiagnosticLog?.Invoke($"[auto] EXPAND admitted={admitted} rejected={rejected}");
         }
-
-        ctx.DiagnosticLog?.Invoke($"[auto] FAIL reason=DestinationUnreachable  expansions={expansions}");
-
-        return (
-            null,
-            new PathfindingFailure(
-                FailureKind.DestinationUnreachable,
-                goals.Nodes.Count == 1
-                    ? $"No route found from node {ctx.StartNodeId} to destination (node {goals.Nodes[0].Id}) — graph may be disconnected."
-                    : $"No route found from node {ctx.StartNodeId} to any of {goals.Nodes.Count} goal nodes — graph may be disconnected.",
-                null,
-                null,
-                null
-            ),
-            0.0
-        );
     }
 
     /// <summary>

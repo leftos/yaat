@@ -92,7 +92,7 @@ Rings with fewer than 4 points are discarded. A feature whose rings all drop out
 `AirspaceVolume.Contains(position, altitudeFtMsl)` is `ContainsAltitude && ContainsLateral`:
 
 - `ContainsAltitude(alt)` = `alt >= LowerFtMsl && alt <= UpperFtMsl` (inclusive both ends).
-- `ContainsLateral(position)` = `PointInRing` true for **any** ring (rings OR-combine).
+- `ContainsLateral(position)` = `PointInRing` true for **any** ring (rings OR-combine); it indexes the rings rather than enumerating them, so a call allocates nothing.
 
 `PointInRing` (`AirspaceVolume.cs`) is a standard even-odd ray-cast in `(Lat, Lon)` space, returning
 `false` for any ring with fewer than 3 points. `FindLateralIntersections(from, to)` walks each ring's edges

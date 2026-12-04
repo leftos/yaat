@@ -984,7 +984,7 @@ Verify each against current code before relying on it — several are open work 
 
 - **`IsNumberedVariant` must reject digit-bearing bases.** `B10` is **not** a variant of `B1` — `B1` and `B10` are both siblings under base `B`. `IsNumberedVariant` (`SegmentExpander.cs`) returns false when the base contains any digit, preventing the false positive that made a `B1`→runway hold-short look ambiguous against `B10`/`B11`. A digit-bearing base is a leaf connector with no further numbered variants.
 
-- **A* pruning is state-aware (`(nodeId, bearing-bucket, arrival-taxiway)`-keyed).** Both `AutoRouter` and `SegmentExpander`'s local searches close the open set by `GeometricAdmissibility.PruningStateKey` (1° buckets plus the taxiway the state arrived on — `PartialRoute.LastTaxiwayName`), not node id alone.
+- **A* pruning is state-aware (`(nodeId, bearing-bucket, arrival-taxiway)`-keyed).** Both `AutoRouter` and `SegmentExpander`'s local searches close the open set by `GeometricAdmissibility.PruningStateKey` (1° buckets plus the taxiway the state arrived on — `PartialRoute.LastTaxiwayName`), not node id alone. `AutoRouter.RunAstar` reuses a thread-static open set and best-g-score map for this: both are cleared on every entry and on exit, and dropped past `ScratchRetentionCap` entries so one huge search does not pin its memory.
 
   Bearing: onward-edge admissibility depends on arrival bearing, so a cheaper dead-end arrival must not suppress the only admissible different-bearing arrival; node-id keying alone produced false `DestinationUnreachable` (e.g., every runway from OAK `S8B`) and sub-optimal routes.
 
