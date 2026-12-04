@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EuroScope tag: sector and handoff after the callsign (YAAT-3426)</title>
+<style>
+  :root { --bg: #15171a; --panel: #1f2226; --text: #e6e6e6; --muted: #a0a6ad; --rule: #33373d; --accent: #6cb6ff; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body { font: 14px/1.45 "Segoe UI", system-ui, sans-serif; padding: 20px 16px 40px; width: 1000px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { margin: 4px 0; }
+  .muted { color: var(--muted); }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; color: #fff; }
+  .facts { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 10px 14px; margin: 12px 0; }
+  .facts ul { margin: 4px 0 0; padding-left: 18px; }
+  .lane { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 10px; margin-top: 14px; }
+  .lane.ref { border-style: dashed; }
+  .lane h3 { margin: 0 0 6px; font-size: 15px; }
+  .lane h3 .tag { display: inline-block; background: var(--accent); color: #000; border-radius: 4px; padding: 0 7px; margin-right: 8px; font-weight: 700; }
+  .lane.ref h3 .tag { background: #8a8f96; }
+  table { border-collapse: collapse; }
+  th { font-size: 12px; color: var(--muted); font-weight: 400; text-align: left; padding: 2px 6px; }
+  td { padding: 3px 6px; vertical-align: middle; }
+  td.case { width: 230px; font-size: 13px; }
+  td.case .ex { font-family: Consolas, monospace; color: var(--muted); font-size: 12px; }
+  .tile { position: relative; width: 220px; height: 78px; background: #000; border-radius: 3px; overflow: hidden; }
+  .tile svg { position: absolute; left: 0; top: 0; }
+  .tag-block { position: absolute; left: 50px; top: 6px; padding: 3px; font: bold 12px/14px Consolas, "Cascadia Mono", "Courier New", monospace; white-space: pre; }
+  .ln { height: 14px; }
+  .f { display: inline-block; }
+  .f + .f { margin-left: 6px; }
+  .f.join { margin-left: 0; }
+  .off { visibility: hidden; }
+  .blink { animation: blink 1s infinite step-end; }
+  @keyframes blink { 0% { visibility: visible; } 50% { visibility: hidden; } 100% { visibility: hidden; } }
+  .cap { margin-top: 8px; font-size: 13px; }
+  .cap ul { margin: 2px 0 0; padding-left: 18px; }
+</style>
+</head>
+<body>
+<h1>EuroScope tag: current sector after the callsign, handoff beside it (YAAT-3426)</h1>
+<p class="muted">Request (ArWhy, Discord): "Add current sector id next to the callsign and move handoff to next to the sector id. ex. <code>-- EJA123 1M&gt;1J</code>". Static mock of the Scope's EuroScope datablock (<code>ScopeTemplates.EuroScope</code>, <code>TrackPresenter.EuroScopeFields</code>).</p>
+<div class="facts">
+  <b>How to read it.</b> The viewer is sector <b>1M</b>. Each lane shows the same cases in three columns: <b>Live</b> blinks at the Scope's rate (<code>MapBlink.IsOn</code>: 500 ms on, 500 ms off), then still frames of the <b>on</b> and <b>off</b> phases so a screenshot shows both.
+  <ul>
+    <li>Look taken from the code: bold monospace at the default 12 px datablock size (<code>RadarDatablockFontSize</code>, <code>PlatformHelper.MonospaceFontBold</code>), a 6 px pixel gap between fields (<code>FieldGap: 6f</code>), 3 px padding, blue (0,176,255) track symbol.</li>
+    <li>Colours are the student-view block colours: white for a track the viewer owns, green (50,205,50) for any other (<code>ScopeRenderer.ResolveBlockColor</code>). In the instructor view the block takes the RPO assignment tint instead; the text is the same.</li>
+    <li>A flashing field keeps its width while blanked (<code>Reserved</code>), so nothing on the line moves between phases.</li>
+    <li><code>--</code> before the callsign is today's RPO-initials field (<code>AssignedTo</code>, "--" when no RPO has control; clicking it takes control). The sector is <code>OwnerDisplay</code>: the sector code, plus "(symbol)" for another facility's owner. Line 4 (runway, scratchpads) is empty in every case here.</li>
+  </ul>
+</div>
+<div id="lanes"></div>
+<script>
+"use strict";
+const WHITE = "#ffffff", GREEN = "rgb(50,205,50)";
+const CASES = [
+  { name: "Unowned", owner: "", handoff: "", color: GREEN },
+  { name: "Owned by 1M (me)", owner: "1M", handoff: "", color: WHITE },
+  { name: "Owned by 1M, handoff pending to 1J", owner: "1M", handoff: "1J", color: WHITE },
+  { name: "Handoff to me (2K to 1M)", owner: "2K", handoff: "1M", color: GREEN },
+  { name: "Unowned, handoff pending to 1J", owner: "", handoff: "1J", color: GREEN },
+  { name: "Owned by another facility (3Y, symbol 1)", owner: "3Y(1)", handoff: "", color: GREEN },
+];
+const LINE2 = [{ t: "C68A/H" }, { t: "KTEB" }];
+const LINE3 = [{ t: "230" }, { t: "(240)" }, { t: "ASP" }, { t: "AHDG" }];
+
+function sectorFields(c, joined) {
+  const out = [];
+  if (c.owner) out.push({ t: c.owner });
+  if (c.handoff) out.push({ t: ">" + c.handoff, flash: true, join: joined && c.owner.length > 0 });
+  return out;
+}
+
+const LANES = [
+  { id: "today", ref: true, tag: "Today", title: "today's tag, for reference",
+    build: c => ({ l1: [{ t: "--" }, { t: "EJA123" }], l4: c.handoff ? [{ t: ">" + c.handoff, flash: true }] : [] }),
+    cap: "Today the sector is not shown at all; the handoff flashes alone on line 4, which takes a row only while a handoff or runway or scratchpad is set." },
+  { id: "a", tag: "A", title: "-- EJA123 1M >1J: sector and handoff as two fields, normal 6 px gap",
+    build: c => ({ l1: [{ t: "--" }, { t: "EJA123" }, ...sectorFields(c, false)], l4: [] }),
+    cap: "The explorer's proposal. Cheapest: a new sector slot after the callsign and the existing flashing Handoff slot moved from line 4 to line 1. Layout, flashing and hit-testing all work as they do today." },
+  { id: "b", tag: "B", title: "-- EJA123 1M>1J: sector and handoff joined, only >1J flashes",
+    build: c => ({ l1: [{ t: "--" }, { t: "EJA123" }, ...sectorFields(c, true)], l4: [] }),
+    cap: "Reads as one unit, as in the request. With no owner, >1J keeps the normal gap after the callsign (the join applies only when a sector is in front of it). Code cost: the EuroScope template puts the same 6 px after every field (PixelGap), so the join needs a per-placement zero gap in the layout, or one combined field with a new style that blanks only its handoff part, as the squawk-mismatch DimTail style dims only its tail." },
+  { id: "c", tag: "C", title: "EJA123 1M>1J: RPO initials removed, sector and handoff joined as in B",
+    build: c => ({ l1: [{ t: "EJA123" }, ...sectorFields(c, true)], l4: [] }),
+    cap: "Matches the request's look most closely, but drops the RPO-initials field: who controls the aircraft is no longer on the tag, and its click (take control) needs a new home. Same join cost as B." },
+];
+
+function fieldSpan(f, phase) {
+  const s = document.createElement("span");
+  s.className = "f" + (f.join ? " join" : "");
+  s.textContent = f.t;
+  if (f.flash) {
+    if (phase === "live") s.classList.add("blink");
+    if (phase === "off") s.classList.add("off");
+  }
+  return s;
+}
+
+function lineDiv(fields, phase) {
+  const d = document.createElement("div");
+  d.className = "ln";
+  fields.forEach(f => d.appendChild(fieldSpan(f, phase)));
+  return d;
+}
+
+function tile(c, lines, phase) {
+  const t = document.createElement("div");
+  t.className = "tile";
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("width", "220"); svg.setAttribute("height", "78");
+  const sym = document.createElementNS(NS, "circle");
+  sym.setAttribute("cx", "16"); sym.setAttribute("cy", "60"); sym.setAttribute("r", "4");
+  sym.setAttribute("fill", "none"); sym.setAttribute("stroke", "rgb(0,176,255)"); sym.setAttribute("stroke-width", "1.5");
+  const lead = document.createElementNS(NS, "line");
+  lead.setAttribute("x1", "19"); lead.setAttribute("y1", "57"); lead.setAttribute("x2", "45"); lead.setAttribute("y2", "33");
+  lead.setAttribute("stroke", c.color); lead.setAttribute("stroke-width", "1");
+  svg.append(sym, lead);
+  const block = document.createElement("div");
+  block.className = "tag-block";
+  block.style.color = c.color;
+  block.appendChild(lineDiv(lines.l1, phase));
+  block.appendChild(lineDiv(LINE2, phase));
+  block.appendChild(lineDiv(LINE3, phase));
+  if (lines.l4.length) block.appendChild(lineDiv(lines.l4, phase));
+  t.append(svg, block);
+  return t;
+}
+
+function plain(lines) {
+  return lines.l1.map((f, i) => (i === 0 || f.join ? "" : " ") + f.t).join("") + (lines.l4.length ? "  / line 4: " + lines.l4.map(f => f.t).join(" ") : "");
+}
+
+const root = document.getElementById("lanes");
+for (const lane of LANES) {
+  const sec = document.createElement("section");
+  sec.className = "lane" + (lane.ref ? " ref" : "");
+  sec.id = "lane-" + lane.id;
+  sec.innerHTML = '<h3><span class="tag"></span><span class="ttl"></span></h3>';
+  sec.querySelector(".tag").textContent = lane.tag;
+  sec.querySelector(".ttl").textContent = lane.title;
+  const table = document.createElement("table");
+  table.innerHTML = "<tr><th>Case</th><th>Live</th><th>On phase</th><th>Off phase</th></tr>";
+  for (const c of CASES) {
+    const lines = lane.build(c);
+    const tr = document.createElement("tr");
+    const tdCase = document.createElement("td");
+    tdCase.className = "case";
+    tdCase.innerHTML = '<div class="nm"></div><div class="ex"></div>';
+    tdCase.querySelector(".nm").textContent = c.name;
+    tdCase.querySelector(".ex").textContent = plain(lines);
+    tr.appendChild(tdCase);
+    for (const phase of ["live", "on", "off"]) {
+      const td = document.createElement("td");
+      td.appendChild(tile(c, lines, phase));
+      tr.appendChild(td);
+    }
+    table.appendChild(tr);
+  }
+  sec.appendChild(table);
+  const cap = document.createElement("div");
+  cap.className = "cap";
+  cap.textContent = lane.cap;
+  sec.appendChild(cap);
+  root.appendChild(sec);
+}
+</script>
+</body>
+</html>
