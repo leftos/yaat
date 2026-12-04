@@ -397,6 +397,25 @@ public class ScopeEntryClassifierTests
             Read("MIN UAL1 DAL2", profile)
         );
 
+    [Theory]
+    [InlineData("VP")]
+    [InlineData("VP V")]
+    [InlineData("VP N123AB OAK C172 045")]
+    public void Vp_OnMixed_WithNoOwner_ReadsAsStars(string entry) => Assert.Equal(ScopeEntryKind.Stars, Read(entry, ScopeProfileKind.Mixed).Kind);
+
+    [Fact]
+    public void Vp_OnMixed_ForAStarsOwnedTrack_ReadsAsStars_AndForAnEramOwnedOne_IsNoStarsEntry()
+    {
+        Assert.Equal(
+            ScopeEntryKind.Stars,
+            ScopeEntryClassifier.Classify("VP V", ScopeProfileKind.Mixed, ScopeTemplates.StarsId, CommandScheme.Default()).Kind
+        );
+        Assert.NotEqual(
+            ScopeEntryKind.Stars,
+            ScopeEntryClassifier.Classify("VP V", ScopeProfileKind.Mixed, ScopeTemplates.EramId, CommandScheme.Default()).Kind
+        );
+    }
+
     [Fact]
     public void BareMin_OnMixed_ReadsAsStars() => Assert.Equal(ScopeEntryKind.Stars, Read("MIN", ScopeProfileKind.Mixed).Kind);
 

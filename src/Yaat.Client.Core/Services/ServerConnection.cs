@@ -725,7 +725,7 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
     {
         if (!await ConfirmTakeControlAsync(() => IsPlaybackMode))
         {
-            return new ScopeStarsEntryResultDto(false, TakeControlCancelledMessage);
+            return new ScopeStarsEntryResultDto(false, TakeControlCancelledMessage, null);
         }
 
         return await InvokeScopeStarsEntryAsync(invoke);
@@ -743,7 +743,7 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
         }
         catch (Microsoft.AspNetCore.SignalR.HubException ex) when (IsMissingMethod(ex))
         {
-            return new ScopeStarsEntryResultDto(false, NotSupportedByServerMessage);
+            return new ScopeStarsEntryResultDto(false, NotSupportedByServerMessage, null);
         }
     }
 
@@ -1776,7 +1776,11 @@ public record ScopeStarsEntryDto(
 /// <summary>The server's answer to a Scope STARS function, as CRC's STARS shows it. Kept name-for-name in sync with the server's.</summary>
 /// <param name="Ok">Whether the function was accepted.</param>
 /// <param name="Error">The refusal: CRC's DisplayError verbatim, or a YAAT refusal; null when accepted.</param>
-public record ScopeStarsEntryResultDto(bool Ok, string? Error);
+/// <param name="Readout">
+/// The lines CRC's STARS readout area would show for the accepted entry (a DA or VP's two-line plan readout); null when the
+/// entry was refused or sends no readout.
+/// </param>
+public record ScopeStarsEntryResultDto(bool Ok, string? Error, List<string>? Readout);
 
 /// <summary>
 /// The session-setup prompt: the questions a load (or solo switched on) puts to this client. A section is null when it

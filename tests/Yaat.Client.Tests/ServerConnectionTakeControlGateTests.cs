@@ -146,12 +146,12 @@ public class ServerConnectionTakeControlGateTests
         ScopeStarsEntryResultDto result = await connection.GateScopeStarsEntryAsync(() =>
         {
             sent = true;
-            return Task.FromResult(new ScopeStarsEntryResultDto(true, null));
+            return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
         });
 
         Assert.True(asked);
         Assert.False(sent);
-        Assert.Equal(new ScopeStarsEntryResultDto(false, ServerConnection.TakeControlCancelledMessage), result);
+        Assert.Equal(new ScopeStarsEntryResultDto(false, ServerConnection.TakeControlCancelledMessage, null), result);
     }
 
     /// <summary>In playback a Scope STARS function the user lets take control is sent.</summary>
@@ -160,7 +160,9 @@ public class ServerConnectionTakeControlGateTests
     {
         var connection = new ServerConnection { IsPlaybackMode = true, TakeControlConfirmation = () => Task.FromResult(true) };
 
-        ScopeStarsEntryResultDto result = await connection.GateScopeStarsEntryAsync(() => Task.FromResult(new ScopeStarsEntryResultDto(true, null)));
+        ScopeStarsEntryResultDto result = await connection.GateScopeStarsEntryAsync(() =>
+            Task.FromResult(new ScopeStarsEntryResultDto(true, null, null))
+        );
 
         Assert.True(result.Ok);
     }
@@ -180,7 +182,9 @@ public class ServerConnectionTakeControlGateTests
             },
         };
 
-        ScopeStarsEntryResultDto result = await connection.GateScopeStarsEntryAsync(() => Task.FromResult(new ScopeStarsEntryResultDto(true, null)));
+        ScopeStarsEntryResultDto result = await connection.GateScopeStarsEntryAsync(() =>
+            Task.FromResult(new ScopeStarsEntryResultDto(true, null, null))
+        );
 
         Assert.False(asked);
         Assert.True(result.Ok);

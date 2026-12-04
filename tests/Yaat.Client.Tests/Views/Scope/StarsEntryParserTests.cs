@@ -414,6 +414,46 @@ public class StarsEntryParserTests
     [InlineData("")]
     public void TextWithNoStarsShape_IsNoStarsEntry(string entry) => Assert.Null(StarsEntryParser.TryRead(entry));
 
+    [Theory]
+    [InlineData("VP V", "V")]
+    [InlineData("VP R", "R")]
+    [InlineData("vp t", "T")]
+    public void VpAndAVoiceLetter_IsTheVfrPlanFunctionOnTheSlew(string entry, string translation)
+    {
+        StarsEntryRead? read = StarsEntryParser.TryRead(entry);
+
+        Assert.Equal(StarsEntryNeed.ServerCommand, read?.Need);
+        Assert.Equal("VfrPlan", read?.ServerType);
+        Assert.Equal(translation, read?.Translation);
+        Assert.Equal(StarsErrorText.Format, read?.WithoutSlew);
+    }
+
+    [Theory]
+    [InlineData("VP N123AB OAK C172 045", "N123AB OAK C172 045")]
+    [InlineData("vp n123ab  oak c172 045", "N123AB OAK C172 045")]
+    [InlineData("VP N123AB", "N123AB")]
+    [InlineData("VP VR", "VR")]
+    public void VpAndAnyOtherText_SendsTheTextAsTheVfrPlanParameter(string entry, string translation)
+    {
+        StarsEntryRead? read = StarsEntryParser.TryRead(entry);
+
+        Assert.Equal(StarsEntryNeed.ServerCommand, read?.Need);
+        Assert.Equal("VfrPlan", read?.ServerType);
+        Assert.Equal(translation, read?.Translation);
+        Assert.Equal("vfr plan", read?.Gloss);
+        Assert.Null(read?.WithoutSlew);
+        Assert.Null(read?.Error);
+    }
+
+    [Fact]
+    public void BareVp_IsFormat()
+    {
+        StarsEntryRead? read = StarsEntryParser.TryRead("VP");
+
+        Assert.Equal(StarsErrorText.Format, read?.Error);
+        Assert.False(read?.Supported);
+    }
+
     /// <summary>The parser's key words, less CA and UN, whose collisions with pilot aliases are pinned on their own.</summary>
     public static TheoryData<string> KeyWordsWithNoPilotAlias() => [.. StarsEntryParser.KeyWords.Where(w => w is not ("CA" or "UN"))];
 

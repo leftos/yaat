@@ -366,14 +366,14 @@ public class ScopeEntryTests
         using (scope)
         {
             scope.ProfileKind = ScopeProfileKind.Stars;
-            scope.StarsEntrySender = _ => Task.FromResult(new ScopeStarsEntryResultDto(false, "FORMAT"));
+            scope.StarsEntrySender = _ => Task.FromResult(new ScopeStarsEntryResultDto(false, "FORMAT", null));
             await scope.RunStarsServerText("VP N123AB", VfrPlanFunction);
             Assert.Equal(ScopeResponseKind.Error, scope.EntryResponse?.Kind);
             ScopeStarsEntryDto? sent = null;
             scope.StarsEntrySender = dto =>
             {
                 sent = dto;
-                return Task.FromResult(new ScopeStarsEntryResultDto(true, null));
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
             };
 
             await scope.RunStarsServerText("VP N123AB OAK C172 045", VfrPlanFunction);
@@ -385,6 +385,188 @@ public class ScopeEntryTests
         }
     }
 
+    private static readonly List<string> PlanReadout = ["N123AB C172/A 0323", "KOAK 045"];
+
+    /// <summary>F9, V and a click on a track sends the VFR plan function with the voice letter and the clicked track as its slew.</summary>
+    [AvaloniaFact]
+    public async Task F9VoiceLetter_ThenAClickOnATrack_SendsVfrPlanWithTheSlew()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            AddAircraft(main, "AAL1", 5000);
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+            };
+
+            Assert.True(scope.StartKeyEntry(Key.F9, KeyModifiers.None));
+            Assert.True(scope.TypeEntryText("V"));
+            scope.LeftClickTrack("AAL1");
+            await scope.LastEntryRun;
+
+            Assert.Equal(new ScopeStarsEntryDto("VfrPlan", "V", "AAL1", null, null, null), sent);
+            Assert.Null(scope.EntryResponse);
+        }
+    }
+
+    /// <summary>A free-text VP followed by a click on a track sends the click as the slew, never as plan text.</summary>
+    [AvaloniaFact]
+    public async Task FreeTextVp_ThenAClickOnATrack_SendsTheClickAsTheSlew()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            AddAircraft(main, "AAL1", 5000);
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+            };
+
+            Assert.True(scope.TypeEntryText("VP N123AB OAK C172 045"));
+            scope.LeftClickTrack("AAL1");
+            await scope.LastEntryRun;
+
+            Assert.Equal(new ScopeStarsEntryDto("VfrPlan", "N123AB OAK C172 045", "AAL1", null, null, null), sent);
+        }
+    }
+
+    /// <summary>On Mixed with a STARS-owned track selected, F9, V and Enter send the voice letter with the selected track as the slew.</summary>
+    [AvaloniaFact]
+    public async Task F9VoiceLetter_OnMixed_WithAStarsOwnedTrackSelected_EnterSendsItAsTheSlew()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectStarsOwnedTrack(main);
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+            };
+
+            window.DispatchKey(Key.F9);
+            Assert.True(scope.TypeEntryText("V"));
+            Assert.True(scope.ExecuteEntry());
+            await scope.LastEntryRun;
+
+            Assert.Equal(new ScopeStarsEntryDto("VfrPlan", "V", "AAL1", null, null, null), sent);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>F9, V and Enter with no track clicked or selected answers FORMAT and sends nothing.</summary>
+    [AvaloniaFact]
+    public async Task F9VoiceLetter_WithNothingSelected_AnswersFormat_AndSendsNothing()
+    {
+        (_, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            bool sent = false;
+            scope.StarsEntrySender = _ =>
+            {
+                sent = true;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+            };
+
+            Assert.True(scope.StartKeyEntry(Key.F9, KeyModifiers.None));
+            Assert.True(scope.TypeEntryText("V"));
+            Assert.True(scope.ExecuteEntry());
+            await scope.LastEntryRun;
+
+            Assert.False(sent);
+            Assert.Equal(ScopeResponseKind.Error, scope.EntryResponse?.Kind);
+            Assert.Equal(StarsErrorText.Format, scope.EntryResponse?.Message);
+        }
+    }
+
+    /// <summary>An accepted VP whose server answers a readout shows its two lines, as CRC's readout area does, and no echo.</summary>
+    [AvaloniaFact]
+    public async Task AnAcceptedVfrPlan_ShowsTheServersTwoReadoutLines()
+    {
+        (_, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, PlanReadout));
+            };
+
+            await RunEntryAsync(scope, "VP N123AB OAK C172 045");
+
+            Assert.Equal(VfrPlanFunction, sent);
+            Assert.Equal(ScopeResponseKind.Readout, scope.EntryResponse?.Kind);
+            Assert.Equal(PlanReadout, scope.EntryResponseLines.Select(line => line.Text));
+            Assert.All(scope.EntryResponseLines, line => Assert.True(line.IsMessage));
+        }
+    }
+
+    /// <summary>An accepted VP with no readout (a voice type) shows nothing.</summary>
+    [AvaloniaFact]
+    public async Task AnAcceptedVfrPlanWithNoReadout_ShowsNothing()
+    {
+        (_, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            scope.StarsEntrySender = _ => Task.FromResult(new ScopeStarsEntryResultDto(true, null, []));
+
+            await RunEntryAsync(scope, "VP N123AB OAK C172 045");
+
+            Assert.Null(scope.EntryResponse);
+        }
+    }
+
+    /// <summary>A refused VP shows the refusal, never a readout, as CRC shows the error in place of the readout.</summary>
+    [AvaloniaFact]
+    public async Task ARefusedVfrPlan_ShowsTheRefusal()
+    {
+        (_, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            scope.StarsEntrySender = _ => Task.FromResult(new ScopeStarsEntryResultDto(false, "Dup new id.", PlanReadout));
+
+            await RunEntryAsync(scope, "VP N123AB OAK C172 045");
+
+            Assert.Equal(ScopeResponseKind.Error, scope.EntryResponse?.Kind);
+            Assert.Equal("DUP NEW ID", scope.EntryResponse?.Message);
+        }
+    }
+
+    /// <summary>The next key typed clears the readout, as CRC's ClearOutput does.</summary>
+    [AvaloniaFact]
+    public async Task TheNextTypedKey_ClearsTheReadout()
+    {
+        (_, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            scope.StarsEntrySender = _ => Task.FromResult(new ScopeStarsEntryResultDto(true, null, PlanReadout));
+            await RunEntryAsync(scope, "VP N123AB OAK C172 045");
+            Assert.Equal(ScopeResponseKind.Readout, scope.EntryResponse?.Kind);
+
+            Assert.True(scope.TypeEntryText("A"));
+
+            Assert.Null(scope.EntryResponse);
+        }
+    }
+
     /// <summary>A STARS function the server refuses shows the refusal as CRC's preview does: upper-cased, no trailing period.</summary>
     [AvaloniaFact]
     public async Task AStarsServerRefusal_ShowsAsCrcsPreviewDoes()
@@ -393,7 +575,7 @@ public class ScopeEntryTests
         using (scope)
         {
             scope.ProfileKind = ScopeProfileKind.Stars;
-            scope.StarsEntrySender = _ => Task.FromResult(new ScopeStarsEntryResultDto(false, "Dup new id."));
+            scope.StarsEntrySender = _ => Task.FromResult(new ScopeStarsEntryResultDto(false, "Dup new id.", null));
 
             await scope.RunStarsServerText("VP N123AB OAK C172 045", VfrPlanFunction);
 
@@ -414,7 +596,8 @@ public class ScopeEntryTests
         using (scope)
         {
             scope.ProfileKind = ScopeProfileKind.Stars;
-            scope.StarsEntrySender = _ => Task.FromResult(new ScopeStarsEntryResultDto(false, "Cancelled — the room is still playing back the tape"));
+            scope.StarsEntrySender = _ =>
+                Task.FromResult(new ScopeStarsEntryResultDto(false, "Cancelled — the room is still playing back the tape", null));
 
             await scope.RunStarsServerText("VP N123AB OAK C172 045", VfrPlanFunction);
 
@@ -456,7 +639,7 @@ public class ScopeEntryTests
             await RunEntryAsync(scope, ".scope range 60");
             ScopeEntryResponse? later = scope.EntryResponse;
 
-            slow.SetResult(new ScopeStarsEntryResultDto(false, "LATE"));
+            slow.SetResult(new ScopeStarsEntryResultDto(false, "LATE", null));
             await slowRun;
 
             Assert.Same(later, scope.EntryResponse);
@@ -2620,11 +2803,32 @@ public class ScopeEntryTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task F9_OnMixed_WithAStarsOwnedTrackSelected_StartsTheVpEntry()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectStarsOwnedTrack(main);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.F9);
+
+            Assert.Equal("VP ", scope.EntryText);
+            Assert.Equal([true], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(Key.F2, RawInputModifiers.None)]
     [InlineData(Key.F6, RawInputModifiers.None)]
     [InlineData(Key.F8, RawInputModifiers.None)]
-    [InlineData(Key.F9, RawInputModifiers.None)]
     [InlineData(Key.F1, RawInputModifiers.Shift)]
     [InlineData(Key.F8, RawInputModifiers.Shift)]
     public async Task AnEramOnlyKey_OnMixed_WithAStarsOwnedTrackSelected_PassesOn(Key key, RawInputModifiers modifiers)

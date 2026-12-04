@@ -28,6 +28,12 @@ public enum ScopeResponseKind
 
     /// <summary>The entry failed or was refused.</summary>
     Error,
+
+    /// <summary>
+    /// A server readout of an accepted STARS function (CRC's readout area: a DA or VP's two plan lines), shown on every layout
+    /// in the plain text colour until the next entry.
+    /// </summary>
+    Readout,
 }
 
 /// <summary>The response to one Scope entry: its kind, its message, any lines under it and the entry it echoes.</summary>
@@ -244,10 +250,10 @@ public sealed partial class ScopeViewModel
     }
 
     /// <summary>
-    /// Starts the entry a Radar key binds: STARS binds F3, F4, F5, F7 and F11, and End for MIN; ERAM binds F1-F9 and Shift+F1
-    /// and Shift+F8. The seed starts in place of what the preview held and drops a pending <c>*T</c> anchor, as CRC's ResetInput
-    /// does. The dialect is the profile's own; on Mixed it is the selected track's owner's, and with no track selected or an
-    /// unowned one a key only one dialect binds acts in that dialect.
+    /// Starts the entry a Radar key binds: STARS binds F3, F4, F5, F7, F9 (VP) and F11, and End for MIN; ERAM binds F1-F9 and
+    /// Shift+F1 and Shift+F8. The seed starts in place of what the preview held and drops a pending <c>*T</c> anchor, as CRC's
+    /// ResetInput does. The dialect is the profile's own; on Mixed it is the selected track's owner's, and with no track selected
+    /// or an unowned one a key only one dialect binds acts in that dialect, and F9 in ERAM's (QB).
     /// </summary>
     /// <returns>False when the key's dialect binds it no word, as for another key or a modifier.</returns>
     internal bool StartKeyEntry(Key key, KeyModifiers modifiers)
@@ -378,15 +384,16 @@ public sealed partial class ScopeViewModel
         ShowResponse(response);
     }
 
-    // Shows response in the Scope's one response area: on the STARS layout only a refusal shows there, an accepted entry
-    // leaving it empty and the preview cleared, as CRC's ResetInput does; ERAM and Mixed show the server's feedback as it comes.
+    // Shows response in the Scope's one response area: on the STARS layout only a refusal or a server readout shows there, an
+    // accepted entry otherwise leaving it empty and the preview cleared, as CRC's ResetInput does; ERAM and Mixed show the
+    // server's feedback as it comes.
     private void ShowResponse(ScopeEntryResponse response) =>
-        EntryResponse = ((response.Kind == ScopeResponseKind.Error) || IsEramEntryLayout) ? response : null;
+        EntryResponse = ((response.Kind is ScopeResponseKind.Error or ScopeResponseKind.Readout) || IsEramEntryLayout) ? response : null;
 
     private static ScopeEntryResponse KeyError(string message, string echo) => new(ScopeResponseKind.Error, message, echo, []);
 
     // The dialect a Radar key acts in on the profile; null when the profile has no row for it.
-    private ScopeProfileKind? ScopeKeyDialect(Key key, KeyModifiers modifiers) => KeyDialect(ScopeKeyTable.OnlyDialectOf(key, modifiers));
+    private ScopeProfileKind? ScopeKeyDialect(Key key, KeyModifiers modifiers) => KeyDialect(ScopeKeyTable.UnownedMixedDialectOf(key, modifiers));
 
     /// <summary>
     /// The dialect a Radar hold key acts in, by the same rule as an entry key's over the hold rows: the profile's own; on Mixed
@@ -781,7 +788,7 @@ public sealed partial class ScopeViewModel
     /// <summary>
     /// The slew a click gave <paramref name="entry"/>: when its last word is the callsign the last click filled, and the entry
     /// without that word reads, in the clicked track's dialect, as a STARS entry whose CRC form ends in a slew (one with an
-    /// answer for no slew, bare <c>HND</c>, bare <c>*J</c>/<c>*P</c>), that track and the entry without its callsign; null
+    /// answer for no slew, bare <c>HND</c>, bare <c>*J</c>/<c>*P</c>, or a server function), that track and the entry without its callsign; null
     /// otherwise, so a typed trailing callsign reads as typed.
     /// </summary>
     private ScopeSlew? ClickedSlew(string entry, IReadOnlyList<string> clicks)
@@ -800,9 +807,13 @@ public sealed partial class ScopeViewModel
         return (stars && EndsInSlew(StarsEntryParser.TryRead(rest)) && (FindAircraft(callsign) is { } ac)) ? new ScopeSlew(ac, rest, true) : null;
     }
 
-    // Whether a STARS entry's CRC form ends in a slew.
+    // Whether a STARS entry's CRC form ends in a slew, or takes an optional one (a server function).
     private static bool EndsInSlew(StarsEntryRead? read) =>
-        read is { WithoutSlew: not null } or { Need: StarsEntryNeed.RingRemoval } or { Need: StarsEntryNeed.HandoffAccept, Callsign: null };
+        read
+            is { WithoutSlew: not null }
+                or { Need: StarsEntryNeed.RingRemoval }
+                or { Need: StarsEntryNeed.HandoffAccept, Callsign: null }
+                or { Need: StarsEntryNeed.ServerCommand };
 
     // The command scheme an entry's YAAT command is written in: a STARS entry's translation in the default verbs, any other
     // entry in the user's own.
@@ -951,16 +962,26 @@ public sealed partial class ScopeViewModel
         return run;
     }
 
-    // The server function a STARS entry reads as (StarsEntryNeed.ServerCommand): its function, the translation as the parameter
-    // text and the clicked track's callsign; null for any other entry.
-    private static ScopeStarsEntryDto? StarsServerEntry(string entry, ScopeSlew? clicked) =>
-        (StarsEntryParser.TryRead(entry) is { Need: StarsEntryNeed.ServerCommand, ServerType: { } type } read)
-            ? new ScopeStarsEntryDto(type, read.Translation, clicked?.Aircraft?.Callsign, null, null, null)
-            : null;
+    // The server function a STARS entry reads as (StarsEntryNeed.ServerCommand): its function, the translation of the entry
+    // without its clicked callsign as the parameter text, and its slew's callsign. An entry that acts on CRC's slew (a VP voice
+    // letter: WithoutSlew) takes the clicked track, else the selected one, as every Scope slew entry does; with neither it is
+    // null, so ResolveEntry answers its WithoutSlew and nothing is sent. Null for any other entry.
+    private ScopeStarsEntryDto? StarsServerEntry(string entry, ScopeSlew? clicked)
+    {
+        if (StarsEntryParser.TryRead(clicked?.Text ?? entry) is not { Need: StarsEntryNeed.ServerCommand, ServerType: { } type } read)
+        {
+            return null;
+        }
+
+        bool needsSlew = read.WithoutSlew is not null;
+        AircraftModel? slew = needsSlew ? (clicked?.Aircraft ?? Main.SelectedAircraft) : clicked?.Aircraft;
+        return (needsSlew && (slew is null)) ? null : new ScopeStarsEntryDto(type, read.Translation, slew?.Callsign, null, null, null);
+    }
 
     // A STARS function the server runs, the run numbered seq: in the history as typed, then to the server's STARS dispatch. An
-    // acceptance answers as any accepted STARS entry does (nothing shown); a refusal of YAAT's own shows unchanged, and a CRC
-    // DisplayError as CRC's preview shows it (StarsRefusalText).
+    // acceptance with a readout shows its lines, as CRC's readout area does; one without answers as any accepted STARS entry
+    // does (nothing shown); a refusal of YAAT's own shows unchanged, and a CRC DisplayError as CRC's preview shows it
+    // (StarsRefusalText).
     private async Task RunStarsServerEntryAsync(string entry, ScopeStarsEntryDto dto, int seq)
     {
         Main.AddHistory("", entry);
@@ -968,12 +989,7 @@ public sealed partial class ScopeViewModel
         try
         {
             ScopeStarsEntryResultDto result = await send(dto);
-            Answer(
-                seq,
-                result.Ok
-                    ? new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, [])
-                    : new ScopeEntryResponse(ScopeResponseKind.Error, StarsRefusalText(result.Error), entry, [])
-            );
+            Answer(seq, StarsServerAnswer(entry, result));
         }
         catch (Exception ex)
         {
@@ -981,6 +997,15 @@ public sealed partial class ScopeViewModel
             Answer(seq, new ScopeEntryResponse(ScopeResponseKind.Error, ex.Message, entry, []));
         }
     }
+
+    // The answer to a server STARS function: a refusal, else the readout's lines with no echo, else a silent accept.
+    private static ScopeEntryResponse StarsServerAnswer(string entry, ScopeStarsEntryResultDto result) =>
+        result switch
+        {
+            { Ok: false } => new ScopeEntryResponse(ScopeResponseKind.Error, StarsRefusalText(result.Error), entry, []),
+            { Readout: [var first, ..] lines } => new ScopeEntryResponse(ScopeResponseKind.Readout, first, "", [.. lines.Skip(1)]),
+            _ => new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, []),
+        };
 
     /// <summary>
     /// A server refusal as the Scope shows it: one of YAAT's own (<see cref="ServerConnection.IsYaatStarsRefusal"/>) as it is, a CRC

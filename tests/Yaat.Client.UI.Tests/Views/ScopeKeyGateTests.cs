@@ -10,6 +10,7 @@ using Yaat.Client.ViewModels;
 using Yaat.Client.Views;
 using Yaat.Client.Views.Map;
 using Yaat.Client.Views.Scope;
+using Yaat.Client.Views.Scope.Profiles;
 
 namespace Yaat.Client.UI.Tests.Views;
 
@@ -191,6 +192,25 @@ public class ScopeKeyGateTests
 
             Assert.Equal("", scope.EntryText);
             Assert.Equal("abc", vm.CommandText);
+        }
+        finally
+        {
+            MainWindowHost.CloseAll(main);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Docked_CanvasFocus_F9OnStars_StartsTheVpEntry()
+    {
+        (MainWindow main, _, ScopeViewModel scope) = await BootDockedAsync();
+        try
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            FocusScopeCanvas(main);
+
+            main.DispatchKey(Key.F9);
+
+            Assert.Equal("VP ", scope.EntryText);
         }
         finally
         {
