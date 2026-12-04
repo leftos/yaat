@@ -149,7 +149,7 @@ On Mixed, F1 holds with a STARS-owned track selected, F10 with an ERAM-owned tra
 
 STARS F1 swaps the callsign slot for the beacon code in `TrackPresenter` and forces an associated track's block Full in `ScopeRenderer.LevelFor`; ERAM F10 sets `EramLine4Type` in `ScopeCanvas.BuildDisplayOptions`.
 
-Slice 5 (STARS Ctrl+F-key DCB shortcuts, Ins PREF): route each to the DCB bar's existing handler (StarsDcbBar.cs); Ctrl+F1 CNTR to the centre/range recentre in ScopeViewModel.
+Slice 5 (built; STARS Ctrl+F-key DCB shortcuts, Ins PREF, as `ScopeKeyAction` rows in `ScopeKeyTable`, Ctrl+F10 RANGE seeding its word, and a typed `MAPS {n}` toggling the map; Ctrl+F4 LDR and Ctrl+F11 WX answer NOT SUPPORTED): route each to the DCB bar's existing handler (StarsDcbBar.cs); Ctrl+F1 CNTR to the centre/range recentre in ScopeViewModel.
 
 Slice 6 (STARS function words F2/F6/F9/F13): parser words and server commands; a separate plan item each (they are commands, not keys).
 

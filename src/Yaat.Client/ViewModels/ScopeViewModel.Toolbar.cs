@@ -4,6 +4,7 @@ using Yaat.Client.Services;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Client.Views.Scope.Toolbar;
+using Yaat.Client.Views.Scope.Toolbar.Dcb;
 
 namespace Yaat.Client.ViewModels;
 
@@ -65,6 +66,16 @@ public sealed partial class ScopeViewModel
         IsBarHidden = hidden;
     }
 
+    /// <summary>
+    /// Raised by a Radar DCB key (<see cref="RunKeyAction(Avalonia.Input.Key, Avalonia.Input.KeyModifiers)"/>) for the STARS DCB
+    /// to show a page: the bar shows it as its own opener tile would, and SHIFT's Aux page, asked for while Aux shows, shows
+    /// Main again. The page state stays the bar's.
+    /// </summary>
+    internal event EventHandler<StarsDcbPage>? BarPageRequested;
+
+    /// <summary>Raised by a Radar DCB key for the STARS DCB to latch the spinner tile of a Scope button, as a press on it does.</summary>
+    internal event EventHandler<ScopeButtonId>? BarLatchRequested;
+
     /// <summary>Raised by <see cref="LeaveBarSubmenus"/>: each bar on the Scope leaves what it holds open as it does on a hide.</summary>
     internal event EventHandler? BarSubmenusLeaving;
 
@@ -82,6 +93,12 @@ public sealed partial class ScopeViewModel
         IsBarSpinnerLatched = false;
         IsBarSubmenuOpen = false;
     }
+
+    // Asks the STARS DCB to show page (BarPageRequested).
+    private void RequestBarPage(StarsDcbPage page) => BarPageRequested?.Invoke(this, page);
+
+    // Asks the STARS DCB to latch the spinner tile of id (BarLatchRequested).
+    private void RequestBarLatch(ScopeButtonId id) => BarLatchRequested?.Invoke(this, id);
 
     /// <summary>The wheel accumulator of the spinner with <paramref name="id"/>, made on first use.</summary>
     internal ScrollStepAccumulator SpinnerScroll(ScopeButtonId id)

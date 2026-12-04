@@ -89,6 +89,8 @@ public sealed class StarsDcbBar : UserControl
             old.PropertyChanged -= OnViewModelPropertyChanged;
             old.MapToggles.CollectionChanged -= OnMapTogglesChanged;
             old.BarSubmenusLeaving -= OnBarSubmenusLeaving;
+            old.BarPageRequested -= OnBarPageRequested;
+            old.BarLatchRequested -= OnBarLatchRequested;
         }
 
         _viewModel = DataContext as ScopeViewModel;
@@ -97,6 +99,8 @@ public sealed class StarsDcbBar : UserControl
             vm.PropertyChanged += OnViewModelPropertyChanged;
             vm.MapToggles.CollectionChanged += OnMapTogglesChanged;
             vm.BarSubmenusLeaving += OnBarSubmenusLeaving;
+            vm.BarPageRequested += OnBarPageRequested;
+            vm.BarLatchRequested += OnBarLatchRequested;
         }
 
         Rebuild();
@@ -172,6 +176,40 @@ public sealed class StarsDcbBar : UserControl
         }
 
         RebuildOrRefresh();
+    }
+
+    /// <summary>
+    /// A Radar DCB key asks for <paramref name="page"/> (<see cref="ScopeViewModel.BarPageRequested"/>): the bar shows it as its
+    /// opener tile would; SHIFT's Aux page, asked for while Aux shows, shows Main again. Nothing while the bar is hidden.
+    /// </summary>
+    private void OnBarPageRequested(object? sender, StarsDcbPage page)
+    {
+        if (_viewModel is { IsBarHidden: true })
+        {
+            return;
+        }
+
+        ShowPage(((page == StarsDcbPage.Aux) && (_page == StarsDcbPage.Aux)) ? StarsDcbPage.Main : page);
+    }
+
+    /// <summary>
+    /// A Radar DCB key asks for the spinner of <paramref name="id"/> to latch (<see cref="ScopeViewModel.BarLatchRequested"/>):
+    /// the bar shows its Main page, where the spinner is, and latches the tile as a press on it does, the keyboard focus moving
+    /// to it. Nothing while the bar is hidden.
+    /// </summary>
+    private void OnBarLatchRequested(object? sender, ScopeButtonId id)
+    {
+        if (_viewModel is { IsBarHidden: true })
+        {
+            return;
+        }
+
+        ShowMain();
+        int index = _entries.ToList().FindIndex(e => e.Button == id);
+        if (index >= 0)
+        {
+            _bar.Tiles[index].LatchFromKey();
+        }
     }
 
     /// <summary>The Scope has its bars leave their submenus (<see cref="ScopeViewModel.LeaveBarSubmenus"/>), as on a hide.</summary>
@@ -416,12 +454,18 @@ public sealed class StarsDcbBar : UserControl
 
     // Esc while a submenu is open returns to the page it opens from, unless a spinner is latched (that Esc is the spinner's), another
     // handler took it, a Scope popup is open to take it, or the keyboard focus is outside the Scope (an Esc typed in the
-    // command box or a grid stays theirs).
+    // command box or a grid stays theirs). Leaving the MAPS page clears the entry too, so the MAPS entry its key (Ctrl+F2)
+    // started goes with it, as CRC's Esc clears the preview.
     private void OnTopLevelKeyDown(object? sender, KeyEventArgs e)
     {
         if ((e.Key != Key.Escape) || e.Handled || (_latched is not null) || !IsBarsEscape())
         {
             return;
+        }
+
+        if (_page == StarsDcbPage.Maps)
+        {
+            _viewModel?.ClearEntry();
         }
 
         ShowPage(StarsSubmenus.ParentOf(_page));

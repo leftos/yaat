@@ -52,6 +52,12 @@ internal enum StarsEntryNeed
     /// (<see cref="StarsEntryParser.ReadRangeBearing"/>) and never sent.
     /// </summary>
     RangeBearingLine,
+
+    /// <summary>
+    /// <c>MAPS</c> and a map number: the Scope's own video-map toggle (<see cref="StarsEntryRead.MapId"/>), run on the Scope and
+    /// never sent.
+    /// </summary>
+    MapToggle,
 }
 
 /// <summary>What a <c>*T</c> entry, or the entry completing a pending line, does by CRC's grammar.</summary>
@@ -127,6 +133,9 @@ internal sealed record StarsEntryRead(string FirstWord, string? Translation, str
     /// </summary>
     public string? TrackId { get; init; }
 
+    /// <summary>The map number typed after a <c>MAPS</c> entry (<see cref="StarsEntryNeed.MapToggle"/>), or null.</summary>
+    public int? MapId { get; init; }
+
     /// <summary>The second callsign typed after a <c>MIN</c> entry, or null.</summary>
     public string? SecondCallsign { get; init; }
 
@@ -150,7 +159,7 @@ internal sealed record StarsEntryRead(string FirstWord, string? Translation, str
 /// <summary>
 /// Reads an entry typed on a STARS-profile Scope as a STARS entry by CRC's grammar: the glued shapes it knows (<c>+AB1</c>,
 /// <c>++100</c>, <c>4</c>, <c>1D*</c>, <c>**2B</c>, <c>*J5</c>, ...), and YAAT's own key words standing for the function keys
-/// (<c>INIT</c>, <c>TERM</c>, <c>HND</c>, <c>MF</c>, <c>CA</c>, <c>RANGE</c>, <c>MIN</c>), which CRC has as keys, not text.
+/// (<c>INIT</c>, <c>TERM</c>, <c>HND</c>, <c>MF</c>, <c>CA</c>, <c>RANGE</c>, <c>MAPS</c>, <c>MIN</c>), which CRC has as keys, not text.
 /// After <c>MF</c> the first character is the function letter, glued or spaced (<c>MF L3</c>, <c>MF L 3</c>, <c>MF YAB1</c>).
 /// An entry CRC refuses carries its category (<see cref="StarsEntryRead.Error"/>), and one that acts on CRC's slew carries its
 /// answer for no selected aircraft (<see cref="StarsEntryRead.WithoutSlew"/>). The <c>*T</c> range bearing line entry reads by
@@ -386,7 +395,7 @@ internal static partial class StarsEntryParser
             "MF" => ReadMultiFunc(words),
             "CA" => ReadCa(words),
             "RANGE" => ReadRange(words),
-            "MAPS" => Unsupported(words[0]),
+            "MAPS" => ReadMaps(words),
             "MIN" => ReadMinSep(words),
             "UN" => ReadUn(words),
             _ => null,
@@ -404,6 +413,14 @@ internal static partial class StarsEntryParser
                 Callsign = words.ElementAtOrDefault(1),
                 SecondCallsign = words.ElementAtOrDefault(2),
             }
+            : Refused(words[0], StarsErrorText.Format);
+
+    // MAPS map-number: CRC's <MAPS>(###)<ENTER>, toggling the map with that STARS id; the Scope runs it and never sends it. The
+    // translation is the entry as typed, upper-cased, and the gloss hand-written, as MIN's are. Bare MAPS, or anything else
+    // after it, is FORMAT.
+    private static StarsEntryRead ReadMaps(string[] words) =>
+        ((words.Length == 2) && int.TryParse(words[1], NumberStyles.None, CultureInfo.InvariantCulture, out int mapId))
+            ? new StarsEntryRead(words[0], string.Join(' ', words), "video map") { Need = StarsEntryNeed.MapToggle, MapId = mapId }
             : Refused(words[0], StarsErrorText.Format);
 
     // TERM ALL has no YAAT command (no drop-all verb).

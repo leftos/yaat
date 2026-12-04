@@ -229,6 +229,23 @@ public class SettingsViewModelApplyTests
         Assert.Equal(OperatingSystem.IsMacOS() ? macMessage : message, Row(vm, "QuickBookmark").ClashMessage);
     }
 
+    /// <summary>A keybind on a Radar key-table key (an action row, a word row, a hold row) clashes with that Radar key.</summary>
+    [AvaloniaTheory(Timeout = 60_000)]
+    [InlineData(Key.F2, KeyModifiers.Control, "Also used by Radar STARS MAPS", true)]
+    [InlineData(Key.F3, KeyModifiers.None, "Also used by Radar STARS INIT, Radar ERAM QT", false)]
+    [InlineData(Key.F1, KeyModifiers.None, "Also used by Radar ERAM QF, Radar STARS beacon readout", false)]
+    public void AKeybindOnARadarTableKey_IsAClash(Key key, KeyModifiers modifiers, string message, bool controlRow)
+    {
+        var vm = new SettingsViewModel();
+
+        Capture(vm, "PopOutRadarView", key, modifiers);
+
+        // On macOS the Radar's Control rows are Cmd chords, which Settings cannot capture, so they are not listed there.
+        bool listed = !controlRow || !OperatingSystem.IsMacOS();
+        Assert.Equal(listed, vm.HasKeybindClash);
+        Assert.Equal(listed ? message : null, Row(vm, "PopOutRadarView").ClashMessage);
+    }
+
     [AvaloniaFact(Timeout = 60_000)]
     public void CtrlH_ClashesWithNotesReplace_OffMacOSOnly()
     {
@@ -298,7 +315,7 @@ public class SettingsViewModelApplyTests
         Capture(vm, "PopOutRadarView", Key.K, KeyModifiers.None);
 
         Assert.Equal(before, Row(vm, "PopOutRadarView").Combo);
-        Assert.Equal("Add Ctrl or Alt, or use an F-key", Row(vm, "PopOutRadarView").CaptureHint);
+        Assert.Equal("Add Ctrl or Alt, or use F12 or above", Row(vm, "PopOutRadarView").CaptureHint);
         // Still listening, so the next press can carry the modifier.
         Assert.True(vm.IsCapturingKey);
 

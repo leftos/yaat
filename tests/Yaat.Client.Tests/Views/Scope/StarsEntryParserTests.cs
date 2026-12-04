@@ -134,8 +134,6 @@ public class StarsEntryParserTests
     [InlineData("CA X", "CA")]
     [InlineData("/3 UAL238", "/3")]
     [InlineData("/0", "/0")]
-    [InlineData("MAPS 12", "MAPS")]
-    [InlineData("MAPS", "MAPS")]
     [InlineData("+ABCDE", "+ABCDE")]
     [InlineData("++000", "++000")]
     [InlineData("HND 1ABC", "HND")]
@@ -199,12 +197,34 @@ public class StarsEntryParserTests
     [InlineData("MF L2B 5")]
     [InlineData("MIN 123")]
     [InlineData("MIN UAL1 DAL2 SWA3")]
+    [InlineData("MAPS")]
+    [InlineData("MAPS X")]
+    [InlineData("MAPS 3 4")]
     public void AnEntryCrcAnswersFormat_IsRefusedWithFormat(string entry)
     {
         StarsEntryRead read = Assert.IsType<StarsEntryRead>(StarsEntryParser.TryRead(entry));
 
         Assert.False(read.Supported);
         Assert.Equal(StarsErrorText.Format, read.Error);
+    }
+
+    /// <summary>
+    /// <c>MAPS</c> and a map number: the Scope's own video-map toggle, run on the Scope and never sent, the number the map's
+    /// STARS id.
+    /// </summary>
+    [Theory]
+    [InlineData("MAPS 3", 3)]
+    [InlineData("MAPS 12", 12)]
+    [InlineData("maps 120", 120)]
+    public void MapsAndAMapNumber_IsTheScopesMapToggle(string entry, int starsId)
+    {
+        StarsEntryRead read = Assert.IsType<StarsEntryRead>(StarsEntryParser.TryRead(entry));
+
+        Assert.True(read.Supported);
+        Assert.Equal("MAPS", read.FirstWord);
+        Assert.Equal(StarsEntryNeed.MapToggle, read.Need);
+        Assert.Equal(starsId, read.MapId);
+        Assert.Null(read.Error);
     }
 
     /// <summary><c>MF L&lt;d&gt; &lt;id&gt;</c>: the Scope finds the id's track (a callsign, a beacon code), whatever the id's shape.</summary>

@@ -357,9 +357,14 @@ public partial class ScopeView : UserControl
         }
     }
 
-    // A key the profile's key table binds starts its entry (F3, F4, F5, F7, F11 and End on STARS; F1-F9, Shift+F1 and
-    // Shift+F8 on ERAM); a key the table binds nowhere, or with another modifier, passes on.
-    private static bool RunScopeKey(ScopeViewModel vm, KeyEventArgs e) => vm.StartKeyEntry(e.Key, e.KeyModifiers);
+    // A key the profile's key table binds starts its entry (F3, F4, F5, F7, F11, End and Ctrl+F10 on STARS; F1-F9, Shift+F1
+    // and Shift+F8 on ERAM) or runs its action (CRC's STARS DCB keys, Ctrl+F1 to Ctrl+F11 and Ins); a key the table binds
+    // nowhere, or with another modifier, passes on. On macOS Cmd reads as Ctrl, as the Radar's other action chords do.
+    private static bool RunScopeKey(ScopeViewModel vm, KeyEventArgs e)
+    {
+        KeyModifiers modifiers = ScopeKeyTable.NormalizeModifiers(e.KeyModifiers, PlatformHelper.IsMacOS);
+        return vm.StartKeyEntry(e.Key, modifiers) || vm.RunKeyAction(e.Key, modifiers);
+    }
 
     // The entry's keys: the key table, then the hold keys, then the dialect key, then the editing keys, where a chord with Ctrl,
     // Alt or Meta other than the recall passes on.

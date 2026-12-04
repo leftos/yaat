@@ -27,6 +27,9 @@ public partial class MainViewModel
     /// <summary>The answer of <c>.scope center</c> while the Scope's map source has no centre to return to.</summary>
     internal const string ScopeNoHomeCenter = "The Radar has no home centre yet";
 
+    /// <summary>The answer when the Radar recentres: <c>.scope center</c>'s, and the STARS CNTR key's (Ctrl+F1).</summary>
+    internal const string ScopeCentred = "Radar centred";
+
     // The map tools' verbs, upper-cased, each with its handler.
     private static readonly Dictionary<string, Func<ScopeViewModel, string[], string>> MapToolVerbs = new(StringComparer.Ordinal)
     {
@@ -139,7 +142,7 @@ public partial class MainViewModel
             return ScopeCenterUsage;
         }
 
-        return scope.Recenter() ? "Radar centred" : ScopeNoHomeCenter;
+        return scope.Recenter() ? ScopeCentred : ScopeNoHomeCenter;
     }
 
     /// <summary><c>.scope wx on|off</c>: turns the weather overlay on or off.</summary>

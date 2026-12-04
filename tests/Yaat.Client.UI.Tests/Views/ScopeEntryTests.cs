@@ -2479,7 +2479,7 @@ public class ScopeEntryTests
 
     [AvaloniaTheory]
     [InlineData(Key.F3, RawInputModifiers.Shift)]
-    [InlineData(Key.F3, RawInputModifiers.Control)]
+    [InlineData(Key.F3, RawInputModifiers.Control | RawInputModifiers.Shift)]
     [InlineData(Key.F3, RawInputModifiers.Alt)]
     [InlineData(Key.F2, RawInputModifiers.Shift)]
     [InlineData(Key.F7, RawInputModifiers.Shift)]
@@ -2508,7 +2508,7 @@ public class ScopeEntryTests
 
     [AvaloniaTheory]
     [InlineData(Key.F3, RawInputModifiers.Shift)]
-    [InlineData(Key.F3, RawInputModifiers.Control)]
+    [InlineData(Key.F3, RawInputModifiers.Alt)]
     [InlineData(Key.F2, RawInputModifiers.Shift)]
     [InlineData(Key.F7, RawInputModifiers.Shift)]
     [InlineData(Key.End, RawInputModifiers.Shift)]

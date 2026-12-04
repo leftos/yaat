@@ -12,6 +12,7 @@ using Yaat.Client.Services;
 using Yaat.Client.Services.Speech;
 using Yaat.Client.Services.Speech.Bench;
 using Yaat.Client.Views;
+using Yaat.Client.Views.Scope.Entries;
 using Yaat.Sim;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Authoring.AirportMap;
@@ -1907,7 +1908,7 @@ public partial class SettingsViewModel : ObservableObject
     /// Shown under a window-hotkey row when a key without Ctrl or Alt is pressed during its capture, and under the Radar dialect
     /// row when a key that types text is pressed bare or with Shift alone.
     /// </summary>
-    public const string NeedsModifierHint = "Add Ctrl or Alt, or use an F-key";
+    public const string NeedsModifierHint = "Add Ctrl or Alt, or use F12 or above";
 
     public void CaptureKey(Key key, KeyModifiers modifiers)
     {
@@ -2014,6 +2015,10 @@ public partial class SettingsViewModel : ObservableObject
         || (key is Key.Space or Key.Enter or Key.Back or Key.Tab)
         || (key is >= Key.OemSemicolon and <= Key.OemBackslash);
 
+    // The chords bound in code that a keybind clashes with: the window hot keys' fixed chords, then every Radar key-table chord
+    // (ScopeKeyTable.Chords), named "Radar ...".
+    private static readonly IReadOnlyList<(string Name, string Chord)> ClashFixedChords = [.. WindowHotkeys.FixedChords, .. ScopeKeyTable.Chords];
+
     // Each row names every other row and fixed chord that shares its combo, so both sides of a clash show it.
     private void RecomputeKeybindClashes()
     {
@@ -2023,7 +2028,7 @@ public partial class SettingsViewModel : ObservableObject
             List<string> others =
             [
                 .. KeybindRows.Where(o => !ReferenceEquals(o, row) && SameChord(o.Combo, row.Combo)).Select(o => o.Name),
-                .. WindowHotkeys.FixedChords.Where(f => SameChord(f.Chord, row.Combo)).Select(f => f.Name),
+                .. ClashFixedChords.Where(f => SameChord(f.Chord, row.Combo)).Select(f => f.Name),
             ];
             row.ClashMessage = (others.Count == 0) ? null : $"Also used by {string.Join(", ", others)}";
         }
@@ -2048,7 +2053,7 @@ public partial class SettingsViewModel : ObservableObject
                 .GroupBy(SectionName)
                 .Select(section => $"{JoinNames([.. section.Select(r => r.Name)])} ({section.Key})"),
         ];
-        List<string> fixedNames = [.. WindowHotkeys.FixedChords.Where(f => KeybindRows.Any(r => SameChord(f.Chord, r.Combo))).Select(f => f.Name)];
+        List<string> fixedNames = [.. ClashFixedChords.Where(f => KeybindRows.Any(r => SameChord(f.Chord, r.Combo))).Select(f => f.Name)];
         if (fixedNames.Count > 0)
         {
             groups.Add($"{JoinNames(fixedNames)} (fixed)");

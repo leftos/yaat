@@ -10,6 +10,8 @@ using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Entries;
 using Yaat.Client.Views.Scope.FieldMenus;
 using Yaat.Client.Views.Scope.Profiles;
+using Yaat.Client.Views.Scope.Toolbar;
+using Yaat.Client.Views.Scope.Toolbar.Dcb;
 using Yaat.Sim;
 using Yaat.Sim.Commands;
 
@@ -243,17 +245,133 @@ public sealed partial class ScopeViewModel
     /// <returns>False when the key's dialect binds it no word, as for another key or a modifier.</returns>
     internal bool StartKeyEntry(Key key, KeyModifiers modifiers)
     {
-        if ((ScopeKeyDialect(key, modifiers) is not { } dialect) || (ScopeKeyTable.Find(key, modifiers, dialect) is not { } binding))
+        if ((ScopeKeyDialect(key, modifiers) is not { } dialect) || (ScopeKeyTable.Find(key, modifiers, dialect) is not { Word: { } word }))
         {
             return false;
         }
 
-        ResetRangeBearingEntry();
-        ClearEntry();
-        SetEntry(binding.Word);
-        _entryHistoryIndex = -1;
+        SeedKeyEntry(word);
         return true;
     }
+
+    // Starts word in place of what the preview held, dropping a pending *T anchor, as CRC's ResetInput does.
+    private void SeedKeyEntry(string word)
+    {
+        ResetRangeBearingEntry();
+        ClearEntry();
+        SetEntry(word);
+        _entryHistoryIndex = -1;
+    }
+
+    /// <summary>
+    /// Runs the action a Radar action key binds (<see cref="ScopeKeyTable.FindAction"/>): CRC's STARS DCB keys, Ctrl+F1 to
+    /// Ctrl+F11 and Ins, by the same dialect rule as <see cref="StartKeyEntry"/>. Only MAPS touches the entry, which it seeds
+    /// with <c>MAPS</c>; the others leave it as it was. With no STARS DCB on the Scope (the Mixed profile's classic bar) a key
+    /// that opens a DCB page or latches its spinner answers NOT SUPPORTED, as LDR and WX do.
+    /// </summary>
+    /// <returns>False when the key's dialect binds it no action.</returns>
+    internal bool RunKeyAction(Key key, KeyModifiers modifiers)
+    {
+        if (
+            (ScopeKeyDialect(key, modifiers) is not { } dialect)
+            || (ScopeKeyTable.FindAction(key, modifiers, dialect) is not { Action: { } action } row)
+        )
+        {
+            return false;
+        }
+
+        RunAction(action, row.Label);
+        return true;
+    }
+
+    // One action key's run: the DCB's pages and spinner through the bar's requests, the Scope's own verbs directly, and an
+    // answer in the response area for the keys YAAT has no function for.
+    private void RunAction(ScopeKeyAction action, string label)
+    {
+        switch (action)
+        {
+            case ScopeKeyAction.Center:
+                AnswerCenter();
+                break;
+            case ScopeKeyAction.Maps:
+                StartMapsEntry(label);
+                break;
+            case ScopeKeyAction.Brite:
+                ShowBarPage(StarsDcbPage.Brite, label);
+                break;
+            case ScopeKeyAction.CharSize:
+                ShowBarPage(StarsDcbPage.CharSize, label);
+                break;
+            case ScopeKeyAction.Shift:
+                ShowBarPage(StarsDcbPage.Aux, label);
+                break;
+            case ScopeKeyAction.PrefSet:
+                ShowBarPage(StarsDcbPage.Pref, label);
+                break;
+            case ScopeKeyAction.Dcb:
+                SetBarHidden(!IsBarHidden);
+                break;
+            case ScopeKeyAction.RangeRing:
+                LatchBarSpinner(ScopeButtonId.RrSize, label);
+                break;
+            default:
+                AnswerKey(KeyError(NotSupportedMessage, label));
+                break;
+        }
+    }
+
+    // CNTR: recentres and answers as .scope center does.
+    private void AnswerCenter() =>
+        AnswerKey(
+            Recenter()
+                ? new ScopeEntryResponse(ScopeResponseKind.Text, MainViewModel.ScopeCentred, "", [])
+                : KeyError(MainViewModel.ScopeNoHomeCenter, "")
+        );
+
+    // MAPS: seeds the MAPS entry, then opens the DCB's MAPS page (or answers that there is no STARS DCB to open it on).
+    private void StartMapsEntry(string label)
+    {
+        SeedKeyEntry("MAPS ");
+        ShowBarPage(StarsDcbPage.Maps, label);
+    }
+
+    // Asks the STARS DCB for page; with no STARS DCB on the Scope the key named label answers NOT SUPPORTED.
+    private void ShowBarPage(StarsDcbPage page, string label)
+    {
+        if (HasStarsDcb)
+        {
+            RequestBarPage(page);
+        }
+        else
+        {
+            AnswerKey(KeyError(NotSupportedMessage, label));
+        }
+    }
+
+    // Asks the STARS DCB to latch the spinner of id; with no STARS DCB on the Scope the key named label answers NOT SUPPORTED.
+    private void LatchBarSpinner(ScopeButtonId id, string label)
+    {
+        if (HasStarsDcb)
+        {
+            RequestBarLatch(id);
+        }
+        else
+        {
+            AnswerKey(KeyError(NotSupportedMessage, label));
+        }
+    }
+
+    // Whether the Scope's bar is the STARS DCB (the STARS profile); the Mixed profile shows the classic bar.
+    private bool HasStarsDcb => ScopeBarPicker.KindFor(ProfileKind) == ScopeBarKind.Stars;
+
+    // Shows response as the answer to a key, in place of any later answer a run started before it would give.
+    private void AnswerKey(ScopeEntryResponse response)
+    {
+        _entrySeq++;
+        EntryResponse = response;
+    }
+
+    private static ScopeEntryResponse KeyError(string message, string echo) => new(ScopeResponseKind.Error, message, echo, []);
 
     // The dialect a Radar key acts in on the profile; null when the profile has no row for it.
     private ScopeProfileKind? ScopeKeyDialect(Key key, KeyModifiers modifiers) => KeyDialect(ScopeKeyTable.OnlyDialectOf(key, modifiers));
@@ -588,8 +706,8 @@ public sealed partial class ScopeViewModel
             return;
         }
 
-        // MIN runs on the Scope (ScopeViewModel.MinSep.cs) and sends nothing.
-        if ((reading.Kind == ScopeEntryKind.Stars) && reading.Supported && TryRunMinSep(entry, clicks))
+        // MIN runs on the Scope (ScopeViewModel.MinSep.cs) and sends nothing; so does MAPS and a map number.
+        if ((reading.Kind == ScopeEntryKind.Stars) && reading.Supported && (TryRunMinSep(entry, clicks) || TryRunMapToggle(entry)))
         {
             return;
         }
@@ -603,6 +721,35 @@ public sealed partial class ScopeViewModel
         }
 
         await SendEntryAsync(entry, sendText, SendSchemeFor(reading.Kind), seq);
+    }
+
+    /// <summary>
+    /// Runs a <c>MAPS</c> entry with a map number on the Scope, sending nothing: toggles the map with that STARS id
+    /// (<see cref="ToggleMapByStarsId"/>) and has the bars leave their open submenu, as the MAPS page closes on CRC; a number no
+    /// map has answers <see cref="StarsErrorText.IllegalMap"/>, and the MAPS page stays open.
+    /// </summary>
+    /// <returns>False when <paramref name="entry"/> is no <c>MAPS</c> entry with a map number.</returns>
+    private bool TryRunMapToggle(string entry)
+    {
+        if (StarsEntryParser.TryRead(entry) is not { Need: StarsEntryNeed.MapToggle, MapId: { } mapId })
+        {
+            return false;
+        }
+
+        Main.AddHistory("", entry);
+        if (!ToggleMapByStarsId(mapId))
+        {
+            EntryResponse = new ScopeEntryResponse(ScopeResponseKind.Error, StarsErrorText.IllegalMap, entry, []);
+            return true;
+        }
+
+        if (IsBarSubmenuOpen)
+        {
+            LeaveBarSubmenus();
+        }
+
+        EntryResponse = new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, []);
+        return true;
     }
 
     // A STARS entry ending in the callsign a click filled runs without it, on that track (CRC's slew); any other on the

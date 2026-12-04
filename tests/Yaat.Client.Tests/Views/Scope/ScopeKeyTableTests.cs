@@ -159,4 +159,97 @@ public class ScopeKeyTableTests
         Assert.Equal(ScopeProfileKind.Eram, ScopeKeyTable.OnlyDialectOf([ScopeProfileKind.Eram]));
         Assert.Null(ScopeKeyTable.OnlyDialectOf([]));
     }
+
+    [Fact]
+    public void TheActionRows_AreTheStarsDcbKeys_EachWithItsLabel()
+    {
+        (Key, KeyModifiers, ScopeKeyAction, string)[] expected =
+        [
+            (Key.F1, KeyModifiers.Control, ScopeKeyAction.Center, "CNTR"),
+            (Key.F2, KeyModifiers.Control, ScopeKeyAction.Maps, "MAPS"),
+            (Key.F3, KeyModifiers.Control, ScopeKeyAction.Brite, "BRITE"),
+            (Key.F4, KeyModifiers.Control, ScopeKeyAction.Leader, "LDR"),
+            (Key.F5, KeyModifiers.Control, ScopeKeyAction.CharSize, "CHAR SIZE"),
+            (Key.F7, KeyModifiers.Control, ScopeKeyAction.Shift, "SHIFT"),
+            (Key.F8, KeyModifiers.Control, ScopeKeyAction.Dcb, "DCB"),
+            (Key.F9, KeyModifiers.Control, ScopeKeyAction.RangeRing, "RNG RING"),
+            (Key.F11, KeyModifiers.Control, ScopeKeyAction.Weather, "WX"),
+            (Key.Insert, KeyModifiers.None, ScopeKeyAction.PrefSet, "PREF SET"),
+        ];
+
+        Assert.Equal(expected, ScopeKeyTable.Actions.Select(row => (row.Key, row.Modifiers, row.Action!.Value, row.Label)));
+        Assert.All(ScopeKeyTable.Actions, row => Assert.Equal(ScopeProfileKind.Stars, row.Dialect));
+        Assert.All(ScopeKeyTable.Actions, row => Assert.Null(row.Word));
+    }
+
+    [Fact]
+    public void OnStars_EachActionKeyFindsItsAction_AndNoWord()
+    {
+        foreach (ScopeKeyBinding row in ScopeKeyTable.Actions)
+        {
+            Assert.Same(row, ScopeKeyTable.FindAction(row.Key, row.Modifiers, ScopeProfileKind.Stars));
+            Assert.Null(ScopeKeyTable.Find(row.Key, row.Modifiers, ScopeProfileKind.Stars));
+            Assert.Null(ScopeKeyTable.FindAction(row.Key, row.Modifiers, ScopeProfileKind.Eram));
+            Assert.Equal(ScopeProfileKind.Stars, ScopeKeyTable.OnlyDialectOf(row.Key, row.Modifiers));
+        }
+    }
+
+    [Fact]
+    public void OnStars_CtrlF10_StartsTheRangeWord() =>
+        Assert.Equal("RANGE ", ScopeKeyTable.Find(Key.F10, KeyModifiers.Control, ScopeProfileKind.Stars)?.Word);
+
+    [Fact]
+    public void ABareFunctionKey_FindsNoAction() => Assert.Null(ScopeKeyTable.FindAction(Key.F2, KeyModifiers.None, ScopeProfileKind.Stars));
+
+    [Theory]
+    [InlineData(KeyModifiers.Meta, true, KeyModifiers.Control)]
+    [InlineData(KeyModifiers.Meta | KeyModifiers.Shift, true, KeyModifiers.Control | KeyModifiers.Shift)]
+    [InlineData(KeyModifiers.Control, true, KeyModifiers.Meta)]
+    [InlineData(KeyModifiers.Control, false, KeyModifiers.Control)]
+    [InlineData(KeyModifiers.Meta, false, KeyModifiers.Meta)]
+    [InlineData(KeyModifiers.None, true, KeyModifiers.None)]
+    public void NormalizeModifiers_OnMacReadsCmdAsCtrl_AndCtrlAsNoRowsModifier(KeyModifiers held, bool mac, KeyModifiers read) =>
+        Assert.Equal(read, ScopeKeyTable.NormalizeModifiers(held, mac));
+
+    [Fact]
+    public void OnMac_MetaF2_IsFoundAsCtrlF2()
+    {
+        KeyModifiers read = ScopeKeyTable.NormalizeModifiers(KeyModifiers.Meta, mac: true);
+
+        Assert.Equal(ScopeKeyAction.Maps, ScopeKeyTable.FindAction(Key.F2, read, ScopeProfileKind.Stars)?.Action);
+    }
+
+    [Fact]
+    public void OnMac_APhysicalCtrlF2_FindsNothing()
+    {
+        KeyModifiers read = ScopeKeyTable.NormalizeModifiers(KeyModifiers.Control, mac: true);
+
+        Assert.Null(ScopeKeyTable.FindAction(Key.F2, read, ScopeProfileKind.Stars));
+    }
+
+    [Fact]
+    public void TheChords_ListEveryWordActionAndHoldRow_OffMac()
+    {
+        IReadOnlyList<(string Name, string Chord)> chords = ScopeKeyTable.ChordsFor(mac: false);
+
+        Assert.Contains(("Radar STARS MAPS", "Ctrl+F2"), chords);
+        Assert.Contains(("Radar STARS PREF SET", "Insert"), chords);
+        Assert.Contains(("Radar STARS RANGE", "Ctrl+F10"), chords);
+        Assert.Contains(("Radar STARS INIT", "F3"), chords);
+        Assert.Contains(("Radar ERAM QT", "F3"), chords);
+        Assert.Contains(("Radar ERAM DM", "Shift+F1"), chords);
+        Assert.Contains(("Radar STARS MIN", "End"), chords);
+        Assert.Contains(("Radar STARS beacon readout", "F1"), chords);
+        Assert.Contains(("Radar ERAM type readout", "F10"), chords);
+    }
+
+    [Fact]
+    public void OnMac_TheChordsLeaveOutTheControlRows()
+    {
+        IReadOnlyList<(string Name, string Chord)> chords = ScopeKeyTable.ChordsFor(mac: true);
+
+        Assert.DoesNotContain(chords, c => c.Chord.StartsWith("Ctrl+", StringComparison.Ordinal));
+        Assert.Contains(("Radar STARS INIT", "F3"), chords);
+        Assert.Contains(("Radar STARS PREF SET", "Insert"), chords);
+    }
 }

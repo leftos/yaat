@@ -385,6 +385,22 @@ public sealed class DcbTile : Control
     }
 
     /// <summary>
+    /// Latches a spinner as a first press on it does, from a key rather than the pointer: the latch holds the pointer and the
+    /// keyboard focus moves to the tile, so the wheel steps it and Esc cancels it.
+    /// </summary>
+    /// <returns>False, doing nothing, for a tile that is no spinner or is latched already.</returns>
+    internal bool LatchFromKey()
+    {
+        if ((Kind != DcbTileKind.Spinner) || IsLatched)
+        {
+            return false;
+        }
+
+        StartLatch();
+        return true;
+    }
+
+    /// <summary>
     /// A left press on a spinner: the first latches it and holds the pointer on it through the top level's tunnel handlers,
     /// and while latched a press inside it accepts the value, so a press anywhere else is swallowed.
     /// </summary>
@@ -392,12 +408,7 @@ public sealed class DcbTile : Control
     {
         if (_spinner is not { } spinner)
         {
-            _spinner = new DcbSpinnerLatch(Value, MinValue, MaxValue, Step);
-            _spinner.Press();
-            HoldPresses();
-            Focus();
-            InvalidateVisual();
-            OnLatch?.Invoke();
+            StartLatch();
             return;
         }
 
@@ -409,6 +420,17 @@ public sealed class DcbTile : Control
         DcbLatchResult accepted = spinner.Press();
         Unlatch(accepted.Value);
         OnAccept?.Invoke(accepted.Value);
+    }
+
+    // The first press's latch: the value the latch takes, the pointer held, the keyboard focus on the tile.
+    private void StartLatch()
+    {
+        _spinner = new DcbSpinnerLatch(Value, MinValue, MaxValue, Step);
+        _spinner.Press();
+        HoldPresses();
+        Focus();
+        InvalidateVisual();
+        OnLatch?.Invoke();
     }
 
     /// <summary>
