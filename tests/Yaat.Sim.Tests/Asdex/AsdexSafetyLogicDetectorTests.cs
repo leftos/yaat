@@ -18,6 +18,8 @@ public class AsdexSafetyLogicDetectorTests
 {
     private const string Id28R = "28R";
 
+    private const double TaxiwayLandingReachFt = 0.015 * GeoMath.FeetPerNm;
+
     private readonly IReadOnlyList<AsdexHoldBarRunway> _runways;
     private readonly RunwayInfo _r28R;
     private readonly double _fieldElevationFt;
@@ -404,6 +406,131 @@ public class AsdexSafetyLogicDetectorTests
 
         Assert.Empty(DetectAlerts(Runways(closed: false), [taxiway], [lander], _fieldElevationFt, closedRunwayAlertsOnly: false));
     }
+
+    /// <summary>
+    /// A track 90 degrees across a taxiway (an arrival crossing C at the runway end) is not a landing along it.
+    /// </summary>
+    [Fact]
+    public void TaxiwayLanding_TrackAcrossTheTaxiway_RaisesNothing() =>
+        Assert.DoesNotContain(DetectOverRealTaxiway(trackOffsetDeg: 90), alert => alert.Kind == AsdexAlertKind.TaxiwayLanding);
+
+    /// <summary>A track one degree inside the intercept is still a landing along the taxiway's axis.</summary>
+    [Fact]
+    public void TaxiwayLanding_TrackWithin30Degrees_Alerts() =>
+        Assert.Contains(
+            DetectOverRealTaxiway(trackOffsetDeg: AsdexSafetyLogicDetector.TaxiwayLandingMaxTrackOffsetDeg - 1),
+            alert => alert.Kind == AsdexAlertKind.TaxiwayLanding
+        );
+
+    /// <summary>A track one degree outside the intercept is not a landing along the taxiway.</summary>
+    [Fact]
+    public void TaxiwayLanding_Track31DegreesOff_RaisesNothing() =>
+        Assert.DoesNotContain(
+            DetectOverRealTaxiway(trackOffsetDeg: AsdexSafetyLogicDetector.TaxiwayLandingMaxTrackOffsetDeg + 1),
+            alert => alert.Kind == AsdexAlertKind.TaxiwayLanding
+        );
+
+    /// <summary>The axis is undirected: a track 180 degrees from the segment's own bearing still lands along it.</summary>
+    [Fact]
+    public void TaxiwayLanding_ReciprocalTrack_Alerts() =>
+        Assert.Contains(DetectOverRealTaxiway(trackOffsetDeg: 180), alert => alert.Kind == AsdexAlertKind.TaxiwayLanding);
+
+    /// <summary>The reciprocal side of the intercept: the track is exactly the maximum offset from the opposite bearing.</summary>
+    [Fact]
+    public void TaxiwayLanding_Track150DegreesOff_Alerts() =>
+        Assert.Contains(
+            DetectOverRealTaxiway(trackOffsetDeg: 180 - AsdexSafetyLogicDetector.TaxiwayLandingMaxTrackOffsetDeg),
+            alert => alert.Kind == AsdexAlertKind.TaxiwayLanding
+        );
+
+    /// <summary>
+    /// A segment the track does not run along is excluded, not merely outranked: an arrival aligned with a parallel taxiway
+    /// segment alerts on it even when a nearer crossing connector segment is within reach, since the alert is about being
+    /// lined up with a taxiway.
+    /// </summary>
+    [Fact]
+    public void TaxiwayLanding_AlignedWithAParallelSegment_DespiteANearerCrossingOne_AlertsOnTheParallelSegment()
+    {
+        var parallel = new AsdexTaxiwaySegment("A", On28R(2000, 1500), On28R(5000, 1500));
+        var crossing = new AsdexTaxiwaySegment("B", On28R(3060, 1300), On28R(3060, 1700));
+        AircraftState lander = ArrivalOver(On28R(3000, 1415), _r28R.TrueHeading.Degrees);
+
+        double toParallelFt = GeoMath.DistanceToSegmentFt(lander.Position, parallel.Start, parallel.End);
+        double toCrossingFt = GeoMath.DistanceToSegmentFt(lander.Position, crossing.Start, crossing.End);
+        Assert.True(
+            toCrossingFt < toParallelFt,
+            $"the crossing connector ({toCrossingFt:F0} ft) must be nearer than the parallel taxiway ({toParallelFt:F0} ft)"
+        );
+        Assert.True(toParallelFt <= TaxiwayLandingReachFt, $"the parallel taxiway is out of reach at {toParallelFt:F0} ft");
+        Assert.DoesNotContain(_runways, runway => AsdexRunwayUsers.IsOverFootprint(lander, runway));
+
+        AsdexSafetyAlert alert = Assert.Single(
+            DetectAlerts(Runways(closed: false), [crossing, parallel], [lander], _fieldElevationFt, closedRunwayAlertsOnly: false),
+            candidate => candidate.Kind == AsdexAlertKind.TaxiwayLanding
+        );
+        Assert.Equal(["A", "AAL1", "TAXIWAY LANDING"], alert.MessageLines);
+    }
+
+    /// <summary>
+    /// One tick for an arrival over a real SFO taxiway segment, tracking <paramref name="trackOffsetDeg"/> off the segment's
+    /// own bearing.
+    /// </summary>
+    private IReadOnlyList<AsdexSafetyAlert> DetectOverRealTaxiway(double trackOffsetDeg)
+    {
+        (AsdexTaxiwaySegment taxiway, LatLon point) = RealTaxiwayOffTheFootprints();
+        double trackDeg = GeoMath.BearingTo(taxiway.Start, taxiway.End) + trackOffsetDeg;
+        return DetectAlerts(Runways(closed: false), [taxiway], [ArrivalOver(point, trackDeg)], _fieldElevationFt, closedRunwayAlertsOnly: false);
+    }
+
+    /// <summary>
+    /// A real SFO layout taxiway segment whose midpoint is clear of every configured footprint, and that midpoint: a spot
+    /// where only a taxiway landing can be judged.
+    /// </summary>
+    private (AsdexTaxiwaySegment Taxiway, LatLon Point) RealTaxiwayOffTheFootprints()
+    {
+        foreach (AsdexTaxiwaySegment segment in RealTaxiwaySegments())
+        {
+            var point = new LatLon((segment.Start.Lat + segment.End.Lat) / 2, (segment.Start.Lon + segment.End.Lon) / 2);
+            if (!_runways.Any(runway => (runway.Area.Count >= 3) && GeoMath.PointInRing(point, runway.Area)))
+            {
+                return (segment, point);
+            }
+        }
+
+        throw new InvalidOperationException("SFO's layout has no taxiway segment clear of every configured footprint");
+    }
+
+    /// <summary>
+    /// The layout's taxiway segments as the engine builds them: first node to last. The detector, not this helper, skips a
+    /// zero-length edge, so the filter here only keeps a chosen midpoint off a point-like edge.
+    /// </summary>
+    private static List<AsdexTaxiwaySegment> RealTaxiwaySegments() =>
+        [
+            .. AsdexHoldBarBuilderTests
+                .SfoLayout()
+                .Edges.Where(edge =>
+                    !edge.IsRunwayCenterline
+                    && !edge.IsRunwayCrossingLink
+                    && !edge.IsRamp
+                    && (edge.Nodes.Length >= 2)
+                    && (GeoMath.DistanceNm(edge.Nodes[0].Position, edge.Nodes[^1].Position) > 0.001)
+                )
+                .Select(edge => new AsdexTaxiwaySegment(edge.TaxiwayName, edge.Nodes[0].Position, edge.Nodes[^1].Position)),
+        ];
+
+    /// <summary>An airborne arrival 60 ft above the field over <paramref name="point"/>, heading and tracking <paramref name="trackDeg"/>.</summary>
+    private AircraftState ArrivalOver(LatLon point, double trackDeg) =>
+        new()
+        {
+            Callsign = "AAL1",
+            AircraftType = "B738",
+            Position = point,
+            TrueHeading = new TrueHeading(trackDeg),
+            TrueTrack = new TrueHeading(trackDeg),
+            IsOnGround = false,
+            Altitude = _fieldElevationFt + 60,
+            IndicatedAirspeed = 120,
+        };
 
     [Fact]
     public void InhibitedAircraft_ExcludedFromAlerts()

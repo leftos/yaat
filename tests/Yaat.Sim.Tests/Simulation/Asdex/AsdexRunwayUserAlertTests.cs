@@ -447,12 +447,14 @@ public class AsdexRunwayUserAlertTests
     {
         SimulationEngine engine = Engine(closedEnd: null);
         AsdexSafetyLogicConfig config = engine.Scenario!.AsdexSafetyLogicConfigs[Sfo];
-        LatLon point = TaxiwayPointOffEveryFootprint(engine, config);
+        (LatLon point, TrueHeading track) = TaxiwayPointOffEveryFootprint(engine, config);
         AircraftState lander = engine.World.FindAircraft("UAL1")!;
         lander.Position = point;
         lander.IsOnGround = false;
         lander.Altitude = (NavigationDatabase.Instance.GetAirportElevation(Sfo) ?? 0) + 60;
         lander.IndicatedAirspeed = 100;
+        lander.TrueHeading = track;
+        lander.TrueTrack = track;
         Assert.Contains(AlertsAfterATick(engine), alert => alert.Kind == AsdexAlertKind.TaxiwayLanding);
 
         List<LatLon> ring =
@@ -639,14 +641,23 @@ public class AsdexRunwayUserAlertTests
             }
         );
 
-    /// <summary>The start of the first taxiway edge of the layout (the edges the taxiway-landing check reads) off every footprint.</summary>
-    private static LatLon TaxiwayPointOffEveryFootprint(SimulationEngine engine, AsdexSafetyLogicConfig config) =>
+    /// <summary>
+    /// The start of the first taxiway edge of the layout (the edges the taxiway-landing check reads) off every footprint, and
+    /// the edge's own direction: the track a lander along that edge flies.
+    /// </summary>
+    private static (LatLon Point, TrueHeading Track) TaxiwayPointOffEveryFootprint(SimulationEngine engine, AsdexSafetyLogicConfig config) =>
         engine
             .World.GroundLayout!.Edges.Where(edge =>
-                !edge.IsRunwayCenterline && !edge.IsRunwayCrossingLink && !edge.IsRamp && (edge.Nodes.Length >= 2)
+                !edge.IsRunwayCenterline
+                && !edge.IsRunwayCrossingLink
+                && !edge.IsRamp
+                && (edge.Nodes.Length >= 2)
+                && (GeoMath.DistanceNm(edge.Nodes[0].Position, edge.Nodes[^1].Position) > 0.001)
             )
-            .Select(edge => edge.Nodes[0].Position)
-            .First(point => !config.Runways.Any(runway => (runway.AreaPoints.Count >= 3) && GeoMath.PointInRing(point, runway.AreaPoints)));
+            .Select(edge =>
+                (Point: edge.Nodes[0].Position, Track: new TrueHeading(GeoMath.BearingTo(edge.Nodes[0].Position, edge.Nodes[^1].Position)))
+            )
+            .First(spot => !config.Runways.Any(runway => (runway.AreaPoints.Count >= 3) && GeoMath.PointInRing(spot.Point, runway.AreaPoints)));
 
     /// <summary>
     /// The hold bars and the closed-runway alert read one rule, so for the same aircraft at the same place and speed the

@@ -35,6 +35,7 @@
 - Discard at a Scenario Editor ARTCC switch drops the edits only when the switch happens, and asks again if the copy changed meanwhile.
 - A Scenario Editor unsaved-changes question answered after an import reloaded the copy is judged again over what is open, and Cancel always stops.
 - An A380 rolls like a loaded long-haul jet, rotating at 150 kt and lifting off about 6,000 ft down the runway.
+- CRC's ASDE-X raises TAXIWAY LANDING only for an arrival tracking within 30° of the taxiway, not one crossing it at a runway end.
 
 ## v0.21.0-beta [2026/12/02]
 

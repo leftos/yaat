@@ -2223,6 +2223,23 @@
     "Solo": false
   },
   {
+    "File": "yaat3421-sfo-28r-taxiway-c-recording.yaat-bug-report-bundle.zip",
+    "Commands": 476,
+    "ByKind": {
+      "ActiveRunways": 1,
+      "Compound": 200,
+      "Delete": 31,
+      "GhostTrack": 1,
+      "SetActivePosition": 1,
+      "Strip": 231,
+      "TrackOwnership": 11
+    },
+    "Unparsed": [],
+    "ReactionDelayed": 0,
+    "AsPrefixed": 2,
+    "Solo": false
+  },
+  {
     "File": "yaat3422-sfo-a388-takeoff-recording.yaat-bug-report-bundle.zip",
     "Commands": 476,
     "ByKind": {

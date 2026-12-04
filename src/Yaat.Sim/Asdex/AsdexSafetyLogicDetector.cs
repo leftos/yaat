@@ -155,16 +155,27 @@ public sealed record AsdexDetectionInputs(bool ClosedRunwayAlertsOnly, Immutable
 /// (<see cref="AsdexRunwayUsers.ConvergesAhead"/>). It gives way to the same-runway alerts once a lander occupies the
 /// other aircraft's runway, is raised once per aircraft pair, and carries the runway end each aircraft uses.
 ///
-/// Taxiway-landing uses centerline proximity (the ground layout has no taxiway polygons) and alerts on any taxiway unless the
-/// airport's sidecar lists <c>asdexLandingTaxiways</c>, when it alerts only on the taxiways that list names.
+/// Taxiway-landing uses centerline proximity (the ground layout has no taxiway polygons): an arrival counts as landing on a
+/// taxiway only when its ground track is within 30° of the segment's axis either way, so one crossing a taxiway at a runway
+/// end does not count. It alerts on any taxiway unless the airport's sidecar lists <c>asdexLandingTaxiways</c>, when it alerts
+/// only on the taxiways that list names.
 /// </summary>
 public static class AsdexSafetyLogicDetector
 {
-    /// <summary>A taxiway landing is an airborne aircraft up to this height above the field (7110.65 §3-6-4).</summary>
+    /// <summary>
+    /// YAAT convention: no FAA source gives a height; real ASDE-X safety-logic parameters are site-adapted (P/CG ALERT).
+    /// Context: AIM §4-5-5.a.1 primary coverage to 200 ft; NTSB MIA 2015 occupied-arrival alert observed at 325 ft AGL.
+    /// </summary>
     public const double ArrivalAglCeilingFt = 300;
+
+    /// <summary>YAAT convention: no FAA figure; mirrors the 30° maximum intercept of 7110.65 §5-9-1.</summary>
+    public const double TaxiwayLandingMaxTrackOffsetDeg = 30;
 
     /// <summary>Half-width (nm) within which a landing aircraft counts as over a taxiway (~28 m).</summary>
     private const double TaxiwayLandingHalfWidthNm = 0.015;
+
+    /// <summary>A segment shorter than this (nm) is a point: it has no axis to land along.</summary>
+    private const double MinTaxiwaySegmentNm = 1e-6;
 
     /// <summary>The third line of an occupied-runway alert, as vNAS writes it.</summary>
     public const string OccupiedRunwayText = "RWY OCCUPIED";
@@ -442,7 +453,7 @@ public static class AsdexSafetyLogicDetector
                 continue;
             }
 
-            AsdexTaxiwaySegment? taxiway = NearestTaxiwayWithin(ac.Position, taxiways, TaxiwayLandingHalfWidthNm);
+            AsdexTaxiwaySegment? taxiway = NearestLandableTaxiwayWithin(ac.Position, ac.TrueTrack, taxiways, TaxiwayLandingHalfWidthNm);
             if (taxiway is not null)
             {
                 alerts.Add(
@@ -679,21 +690,51 @@ public static class AsdexSafetyLogicDetector
     private static string AlertKeyBody(AsdexRunwaySurface runway, IEnumerable<string> callsigns) =>
         $"{runway.Id}|{string.Join(",", callsigns.Order(StringComparer.Ordinal))}";
 
-    private static AsdexTaxiwaySegment? NearestTaxiwayWithin(LatLon point, IReadOnlyList<AsdexTaxiwaySegment> taxiways, double maxDistanceNm)
+    /// <summary>
+    /// The nearest taxiway centerline within <paramref name="maxDistanceNm"/> of <paramref name="point"/> that an aircraft
+    /// tracking <paramref name="track"/> is landing along: one whose axis is within
+    /// <see cref="TaxiwayLandingMaxTrackOffsetDeg"/> of the track either way, so a segment the aircraft crosses does not
+    /// count, and a zero-length segment has no axis and never counts.
+    /// </summary>
+    private static AsdexTaxiwaySegment? NearestLandableTaxiwayWithin(
+        LatLon point,
+        TrueHeading track,
+        IReadOnlyList<AsdexTaxiwaySegment> taxiways,
+        double maxDistanceNm
+    )
     {
         AsdexTaxiwaySegment? best = null;
         double bestDistance = maxDistanceNm;
         foreach (AsdexTaxiwaySegment taxiway in taxiways)
         {
             double distance = PointToSegmentNm(point, taxiway.Start, taxiway.End);
-            if (distance <= bestDistance)
+            if (distance > bestDistance)
             {
-                bestDistance = distance;
-                best = taxiway;
+                continue;
             }
+
+            if (GeoMath.DistanceNm(taxiway.Start, taxiway.End) <= MinTaxiwaySegmentNm)
+            {
+                continue;
+            }
+
+            if (AxisOffsetDeg(track.Degrees, GeoMath.BearingTo(taxiway.Start, taxiway.End)) > TaxiwayLandingMaxTrackOffsetDeg)
+            {
+                continue;
+            }
+
+            bestDistance = distance;
+            best = taxiway;
         }
 
         return best;
+    }
+
+    /// <summary>The angle between a track and a segment's axis taken as undirected lines, 0 to 90 degrees.</summary>
+    private static double AxisOffsetDeg(double trackDeg, double segmentBearingDeg)
+    {
+        double difference = GeoMath.AbsBearingDifference(trackDeg, segmentBearingDeg);
+        return Math.Min(difference, 180 - difference);
     }
 
     // ── Geometry (equirectangular planar approximation, accurate at airport scale) ──

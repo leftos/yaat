@@ -388,10 +388,10 @@ public class AsdexAlertStepTests
         );
 
     /// <summary>
-    /// The middle of a real SFO taxiway edge clear of every configured footprint, with the taxiway name the layout spells: a spot
-    /// where only a taxiway landing can be judged.
+    /// The middle of a real SFO taxiway edge clear of every configured footprint, with the taxiway name the layout spells and
+    /// the edge's own direction: a spot where only a taxiway landing can be judged.
     /// </summary>
-    private static (LatLon Point, string Taxiway) TaxiwayOffEveryFootprint(SimulationEngine engine)
+    private static (LatLon Point, string Taxiway, TrueHeading Track) TaxiwayOffEveryFootprint(SimulationEngine engine)
     {
         AsdexSafetyLogicConfig config = engine.Scenario!.AsdexSafetyLogicConfigs[Sfo];
         foreach (GroundEdge edge in engine.World.GroundLayout!.Edges)
@@ -407,21 +407,26 @@ public class AsdexAlertStepTests
             );
             if (!config.Runways.Any(runway => (runway.AreaPoints.Count >= 3) && GeoMath.PointInRing(point, runway.AreaPoints)))
             {
-                return (point, edge.TaxiwayName);
+                return (point, edge.TaxiwayName, new TrueHeading(GeoMath.BearingTo(edge.Nodes[0].Position, edge.Nodes[^1].Position)));
             }
         }
 
         throw new InvalidOperationException("SFO's layout has no taxiway edge clear of every configured footprint");
     }
 
-    /// <summary>The scenario's one aircraft 60 ft above the field over <paramref name="point"/>, airborne: a taxiway landing.</summary>
-    private static void PutLanderOver(SimulationEngine engine, LatLon point)
+    /// <summary>
+    /// The scenario's one aircraft 60 ft above the field over <paramref name="point"/>, airborne and tracking along the
+    /// taxiway: a taxiway landing.
+    /// </summary>
+    private static void PutLanderOver(SimulationEngine engine, LatLon point, TrueHeading track)
     {
         AircraftState ac = engine.World.GetSnapshot()[0];
         ac.Position = point;
         ac.IsOnGround = false;
         ac.Altitude = (NavigationDatabase.Instance.GetAirportElevation(Sfo) ?? 0) + 60;
         ac.IndicatedAirspeed = 100;
+        ac.TrueHeading = track;
+        ac.TrueTrack = track;
     }
 
     /// <summary>
@@ -434,8 +439,8 @@ public class AsdexAlertStepTests
     {
         SimulationEngine engine = SfoEngine();
 
-        (LatLon point, string taxiway) = TaxiwayOffEveryFootprint(engine);
-        PutLanderOver(engine, point);
+        (LatLon point, string taxiway, TrueHeading track) = TaxiwayOffEveryFootprint(engine);
+        PutLanderOver(engine, point, track);
 
         using (LandingTaxiwaysSidecar("NOT A TAXIWAY"))
         {
@@ -467,8 +472,8 @@ public class AsdexAlertStepTests
     {
         SimulationEngine engine = SfoEngine();
 
-        (LatLon point, string taxiway) = TaxiwayOffEveryFootprint(engine);
-        PutLanderOver(engine, point);
+        (LatLon point, string taxiway, TrueHeading track) = TaxiwayOffEveryFootprint(engine);
+        PutLanderOver(engine, point, track);
         engine.TickAsdexAlerts(new SpineCapturingHost(engine));
 
         AsdexSafetyAlert alert = Assert.Single(
