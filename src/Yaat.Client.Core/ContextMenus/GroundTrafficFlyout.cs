@@ -1208,7 +1208,7 @@ internal static class GroundTrafficLook
     private const string SubtleTextBrushKey = "SubtleTextBrush";
 
     /// <summary>The moving mark's colour, the ground family's teal.</summary>
-    public static readonly string MovingKey = QuickCommandStrip.FamilyKey(QuickCommandGlyphFamily.Ground);
+    public const string MovingKey = ThemeKeys.GlyphGround;
 
     /// <summary>The parked mark's colour.</summary>
     public const string ParkedKey = ThemeKeys.TextSubtle;

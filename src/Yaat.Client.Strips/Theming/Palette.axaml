@@ -23,6 +23,12 @@
       <SolidColorBrush x:Key="YaatNowEdgeBrush" Color="#5B8DEF" />
       <SolidColorBrush x:Key="YaatLinkBrush" Color="#60A5FA" />
       <SolidColorBrush x:Key="YaatLinkHoverBrush" Color="#93C5FD" />
+      <!-- Quick-command glyph families: Tower, Ground, Flight, Pattern, Scope and sim. -->
+      <SolidColorBrush x:Key="YaatGlyphTowerBrush" Color="#FFC062" />
+      <SolidColorBrush x:Key="YaatGlyphGroundBrush" Color="#6EE0CE" />
+      <SolidColorBrush x:Key="YaatGlyphFlightBrush" Color="#A8CAFF" />
+      <SolidColorBrush x:Key="YaatGlyphPatternBrush" Color="#DDBDFF" />
+      <SolidColorBrush x:Key="YaatGlyphScopeAndSimBrush" Color="#DCE2E8" />
       <!-- Aircraft List datagrid: alternating-row tint and the selected-row highlight. -->
       <SolidColorBrush x:Key="DataGridAlternateRowBrush" Color="#1AFFFFFF" />
       <SolidColorBrush x:Key="DataGridSelectedRowBrush" Color="#2D5B86" />
@@ -51,6 +57,12 @@
       <SolidColorBrush x:Key="YaatNowEdgeBrush" Color="#1D5FD1" />
       <SolidColorBrush x:Key="YaatLinkBrush" Color="#1D5FD1" />
       <SolidColorBrush x:Key="YaatLinkHoverBrush" Color="#174EA6" />
+      <!-- Quick-command glyph families: Tower, Ground, Flight, Pattern, Scope and sim. -->
+      <SolidColorBrush x:Key="YaatGlyphTowerBrush" Color="#B35C00" />
+      <SolidColorBrush x:Key="YaatGlyphGroundBrush" Color="#0F7C6E" />
+      <SolidColorBrush x:Key="YaatGlyphFlightBrush" Color="#1D5FD1" />
+      <SolidColorBrush x:Key="YaatGlyphPatternBrush" Color="#7B3FC4" />
+      <SolidColorBrush x:Key="YaatGlyphScopeAndSimBrush" Color="#4A5059" />
       <SolidColorBrush x:Key="DataGridAlternateRowBrush" Color="#0A000000" />
       <SolidColorBrush x:Key="DataGridSelectedRowBrush" Color="#C7DBF7" />
       <SolidColorBrush x:Key="DataGridSelectedRowHoverBrush" Color="#B5CFF3" />

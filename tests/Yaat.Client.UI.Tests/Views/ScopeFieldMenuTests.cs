@@ -15,6 +15,7 @@ using Xunit;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
+using Yaat.Client.Theming;
 using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.UI.Tests.Views.Crc;
 using Yaat.Client.ViewModels;
@@ -218,6 +219,84 @@ public partial class ScopeFieldMenuTests
         {
             CloseWindow(window, view);
         }
+    }
+
+    /// <summary>
+    /// The radar stays exactly as it was: in a light app the ERAM altitude popup's embedded Maintain panel still draws the
+    /// pre-theming radar shades (the separator, the title, the row text), resolves the old toggle fill and glyph-family hue for
+    /// the parts inside it, and shows none of the light palette.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task EramAltitudePopup_InLightApp_KeepsTheRadarShades()
+    {
+        App.ApplyTheme(AppThemeMode.Light);
+        try
+        {
+            (_, _, ScopeView view, Window window, _) = await ClickFieldAsync(ScopeTemplates.EramId, ScopeFieldSlot.EramAltitude, _ => { }, _ => { });
+            try
+            {
+                MaintainAltitudePanel panel = Assert.IsType<MaintainAltitudePanel>(OpenPopup(view).PilotPanel);
+                Border separator = panel.Children.OfType<Border>().First(b => b.Height == 1);
+                TextBlock title = panel.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Maintain altitude");
+
+                Assert.Equal(Color.Parse("#3D3D3D"), PaletteColor.Of(separator.Background));
+                Assert.Equal(Color.Parse("#A4ADB8"), PaletteColor.Of(title.Foreground));
+                Assert.Contains(panel.GetVisualDescendants().OfType<TextBlock>(), t => PaletteColor.Of(t.Foreground) == Color.Parse("#CFD5DC"));
+                Assert.Equal(Color.Parse("#23272C"), Resolved(panel, ThemeKeys.ChipFill));
+                Assert.Equal(Color.Parse("#6EE0CE"), Resolved(panel, ThemeKeys.GlyphGround));
+
+                string[] keys =
+                [
+                    ThemeKeys.Divider,
+                    ThemeKeys.ChipFill,
+                    ThemeKeys.Border,
+                    ThemeKeys.Text,
+                    ThemeKeys.TextSubtle,
+                    ThemeKeys.ToggleOnFill,
+                    ThemeKeys.Accent,
+                    ThemeKeys.NowFill,
+                    ThemeKeys.NowEdge,
+                    ThemeKeys.Warning,
+                    ThemeKeys.Success,
+                    ThemeKeys.Danger,
+                ];
+                HashSet<Color> light = [.. keys.Select(k => PaletteColor.Of(k, Avalonia.Styling.ThemeVariant.Light))];
+                List<string> drawnLight = [];
+                foreach (Visual v in panel.GetVisualDescendants())
+                {
+                    IBrush?[] brushes = v switch
+                    {
+                        TextBlock t => [t.Foreground, t.Background],
+                        Border b => [b.Background, b.BorderBrush],
+                        TemplatedControl c => [c.Background, c.Foreground, c.BorderBrush],
+                        Shape sh => [sh.Fill, sh.Stroke],
+                        _ => [],
+                    };
+                    foreach (IBrush? brush in brushes)
+                    {
+                        if ((brush is ISolidColorBrush solid) && light.Contains(solid.Color))
+                        {
+                            drawnLight.Add($"{v.GetType().Name}: {solid.Color}");
+                        }
+                    }
+                }
+                Assert.Empty(drawnLight);
+            }
+            finally
+            {
+                CloseWindow(window, view);
+            }
+        }
+        finally
+        {
+            App.ApplyTheme(AppThemeMode.Dark);
+        }
+    }
+
+    private static Color Resolved(Control from, string key)
+    {
+        Assert.True(from.TryFindResource(key, from.ActualThemeVariant, out object? value), key + " does not resolve");
+        return Assert.IsAssignableFrom<ISolidColorBrush>(value).Color;
     }
 
     // The ERAM altitude popup: SCOPE DATA rows run their entry, or with Shift stage it; PILOT rows send, or with Shift stage.

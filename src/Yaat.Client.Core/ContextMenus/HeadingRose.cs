@@ -20,6 +20,24 @@ namespace Yaat.Client.ContextMenus;
 /// </summary>
 public sealed class HeadingRose : Control
 {
+    /// <summary>An optional host key for the face, over <see cref="ThemeKeys.ChipFill"/>.</summary>
+    public const string FaceKey = "YaatRoseFaceBrush";
+
+    /// <summary>An optional host key for the cardinal letters, over <see cref="ThemeKeys.Text"/>.</summary>
+    public const string CardinalKey = "YaatRoseCardinalBrush";
+
+    /// <summary>An optional host key for the degree labels, over <see cref="ThemeKeys.TextSubtle"/>.</summary>
+    public const string LabelKey = "YaatRoseLabelBrush";
+
+    /// <summary>An optional host key for the major ticks, over <see cref="ThemeKeys.TextSubtle"/>.</summary>
+    public const string MajorTickKey = "YaatRoseMajorTickBrush";
+
+    /// <summary>An optional host key for the minor ticks, over <see cref="ThemeKeys.Border"/>.</summary>
+    public const string MinorTickKey = "YaatRoseMinorTickBrush";
+
+    /// <summary>An optional host key for the knob's outline and the caption disc, over <see cref="ThemeKeys.WindowBackground"/>.</summary>
+    public const string KnobKey = "YaatRoseKnobBrush";
+
     /// <summary>The rose's width and height.</summary>
     public const double Size = 256;
 
@@ -422,24 +440,27 @@ public sealed class HeadingRose : Control
 /// <summary>
 /// The rose's brushes and pens, resolved from the palette (<see cref="ThemeKeys"/>) as <paramref name="rose"/> sees it now: the
 /// face on the chip fill, the needle in the present value's edge, the pick in the flight family's color, the labels in the text
-/// and the subtle text, the rim and minor ticks in the border.
+/// and the subtle text, the rim and minor ticks in the border. A host can override the face, the cardinals, the labels, the
+/// ticks and the knob with the rose's own keys (<see cref="HeadingRose.FaceKey"/> and the rest), which the palette does not define; the
+/// radar popups do, to keep their pre-theming rose.
 /// </summary>
 internal sealed class RoseLook
 {
     public RoseLook(StyledElement rose)
     {
         ImmutableSolidColorBrush needle = Resolve(rose, FlyoutPanelParts.NowEdgeKey);
-        ImmutableSolidColorBrush pick = Resolve(rose, QuickCommandStrip.FamilyKey(QuickCommandGlyphFamily.Flight));
-        Face = Resolve(rose, ThemeKeys.ChipFill);
+        ImmutableSolidColorBrush pick = Resolve(rose, ThemeKeys.GlyphFlight);
+        ImmutableSolidColorBrush knob = Resolve(rose, HeadingRose.KnobKey, ThemeKeys.WindowBackground);
+        Face = Resolve(rose, HeadingRose.FaceKey, ThemeKeys.ChipFill);
         Needle = needle;
         Pick = pick;
-        Cardinal = Resolve(rose, ThemeKeys.Text);
-        Label = Resolve(rose, ThemeKeys.TextSubtle);
-        CaptionDisc = Resolve(rose, ThemeKeys.WindowBackground);
+        Cardinal = Resolve(rose, HeadingRose.CardinalKey, ThemeKeys.Text);
+        Label = Resolve(rose, HeadingRose.LabelKey, ThemeKeys.TextSubtle);
+        CaptionDisc = knob;
         Rim = new ImmutablePen(Resolve(rose, ThemeKeys.Border), 1);
-        MajorTick = new ImmutablePen(Resolve(rose, ThemeKeys.TextSubtle), 1.6);
-        MinorTick = new ImmutablePen(Resolve(rose, ThemeKeys.Border), 1);
-        Knob = new ImmutablePen(Resolve(rose, ThemeKeys.WindowBackground), 1.5);
+        MajorTick = new ImmutablePen(Resolve(rose, HeadingRose.MajorTickKey, ThemeKeys.TextSubtle), 1.6);
+        MinorTick = new ImmutablePen(Resolve(rose, HeadingRose.MinorTickKey, ThemeKeys.Border), 1);
+        Knob = new ImmutablePen(knob, 1.5);
         Focus = new ImmutablePen(Resolve(rose, ThemeKeys.Accent), 2);
         NeedlePen = new ImmutablePen(needle, 3, null, PenLineCap.Round);
         Arc = new ImmutablePen(pick, 2.5, null, PenLineCap.Round);
@@ -464,6 +485,11 @@ internal sealed class RoseLook
     public IPen PickPen { get; }
     public IPen Pointing { get; }
     public IPen Caption { get; }
+
+    private static ImmutableSolidColorBrush Resolve(StyledElement rose, string overrideKey, string paletteKey) =>
+        (rose.TryFindResource(overrideKey, rose.ActualThemeVariant, out object? value) && (value is ISolidColorBrush brush))
+            ? new ImmutableSolidColorBrush(brush.Color)
+            : Resolve(rose, paletteKey);
 
     private static ImmutableSolidColorBrush Resolve(StyledElement rose, string key) =>
         (rose.TryFindResource(key, rose.ActualThemeVariant, out object? value) && (value is ISolidColorBrush brush))

@@ -70,6 +70,41 @@ public class PaletteTests
     }
 
     [AvaloniaFact]
+    public void GlyphFamilies_ReadOnSurface_AndKeepTheirDarkHues()
+    {
+        string[] families = [ThemeKeys.GlyphTower, ThemeKeys.GlyphGround, ThemeKeys.GlyphFlight, ThemeKeys.GlyphPattern, ThemeKeys.GlyphScopeAndSim];
+        foreach (ThemeVariant variant in Variants)
+        {
+            Color surface = Brush(ThemeKeys.Surface, variant);
+            foreach (string key in families)
+            {
+                Assert.True(Contrast(Brush(key, variant), surface) >= 3.0, $"{key} on Surface, {variant}");
+            }
+        }
+
+        string[] dark = ["#FFC062", "#6EE0CE", "#A8CAFF", "#DDBDFF", "#DCE2E8"];
+        for (int i = 0; i < families.Length; i++)
+        {
+            Assert.Equal(Color.Parse(dark[i]), Brush(families[i], ThemeVariant.Dark));
+        }
+    }
+
+    [AvaloniaFact]
+    public void StripWell_PointerOver_DiffersFromLatched_InBothVariants()
+    {
+        foreach (ThemeVariant variant in Variants)
+        {
+            Color hover = Brush(Yaat.Client.ContextMenus.QuickCommandStrip.WellPointerOverKey, variant);
+            Assert.NotEqual(Brush(Yaat.Client.ContextMenus.QuickCommandStrip.StickyKey, variant), hover);
+            Assert.NotEqual(Brush(Yaat.Client.ContextMenus.QuickCommandStrip.WellKey, variant), hover);
+            Assert.NotEqual(
+                Brush(Yaat.Client.ContextMenus.QuickCommandStrip.StickyKey, variant),
+                Brush(Yaat.Client.ContextMenus.QuickCommandStrip.WellPressedKey, variant)
+            );
+        }
+    }
+
+    [AvaloniaFact]
     public void DarkBrushes_MatchSpecAndPreviousGridValues()
     {
         Assert.Equal(Color.Parse("#9DA3AD"), Brush(ThemeKeys.TextSubtle, ThemeVariant.Dark));

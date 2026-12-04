@@ -37,18 +37,26 @@ public partial class ContextMenuSourceGuardTests
     private static partial Regex LiteralFontSize();
 
     /// <summary>
-    /// Color literals that are allowed, by file and the text matched (a prefix). Only map-semantics colors belong here: colors
+    /// Color literals that are allowed, by file and the full text matched. Only map-semantics colors belong here: colors
     /// whose meaning comes from the airport-diagram or signage convention rather than the menu chrome, so they read the same
     /// on both themes.
     /// </summary>
     private static readonly (string File, string Match, string Reason)[] ColorAllowlist =
     [
         ("AdvisoryBuilderParts.cs", "Brushes.Gray", "The pattern sketch's runway stroke, a runway-diagram line."),
-        ("HoldShortLadder.cs", "Color.Parse", "The runway and taxiway bar marks, below."),
-        ("HoldShortLadder.cs", "#E8A33D", "A runway bar's amber, the airport-diagram runway color; a filled mark read on both themes."),
-        ("HoldShortLadder.cs", "#4FB8A8", "A taxiway bar's teal, the airport-diagram taxiway color; a filled mark read on both themes."),
+        (
+            "HoldShortLadder.cs",
+            "Color.Parse(\"#E8A33D\")",
+            "A runway bar's amber, the airport-diagram runway color; a filled mark read on both themes."
+        ),
+        (
+            "HoldShortLadder.cs",
+            "Color.Parse(\"#4FB8A8\")",
+            "A taxiway bar's teal, the airport-diagram taxiway color; a filled mark read on both themes."
+        ),
         ("HoldShortLadder.cs", "Brushes.Black", "The runway or taxiway badge's text on its filled map color."),
-        ("PushbackToMenu.cs", "Color.Parse", "The push-target badges, below."),
+        ("PushbackToMenu.cs", "Color.Parse(background)", "A push-target badge's fill, one of the map colors below."),
+        ("PushbackToMenu.cs", "Color.Parse(foreground)", "A push-target badge's text, one of the dark text colors below."),
         ("PushbackToMenu.cs", "#E0A84A", "A taxilane badge's fill, the airport-diagram taxilane color."),
         ("PushbackToMenu.cs", "#F2D04B", "A taxiway badge's fill, the yellow of a taxiway sign."),
         ("PushbackToMenu.cs", "#7FD1B9", "A parking spot badge's fill, the airport-diagram spot color."),
@@ -74,7 +82,7 @@ public partial class ContextMenuSourceGuardTests
             string name = Path.GetFileName(file);
             foreach (Match match in ColorLiteral().Matches(File.ReadAllText(file)))
             {
-                if (!ColorAllowlist.Any(a => (a.File == name) && match.Value.StartsWith(a.Match, StringComparison.Ordinal)))
+                if (!ColorAllowlist.Any(a => (a.File == name) && (match.Value == a.Match)))
                 {
                     offenders.Add($"{name}: {match.Value}");
                 }
@@ -87,8 +95,11 @@ public partial class ContextMenuSourceGuardTests
         );
     }
 
-    /// <summary>A hex color, a parsed or built color, or a named color or brush. Transparent is no color, so it is allowed.</summary>
-    [GeneratedRegex(@"#[0-9A-Fa-f]{6}|\b(?:Color|Brush)\.Parse\b|\bColor\.From\w+|\b(?:Colors|Brushes)\.(?!Transparent\b)\w+")]
+    /// <summary>
+    /// A parsed color with its whole argument, a hex color, a built color, or a named color or brush. Transparent is no color,
+    /// so it is allowed. The allowlist matches a hit's full text, so an allowed <c>Color.Parse("#…")</c> allows that hex only.
+    /// </summary>
+    [GeneratedRegex(@"\b(?:Color|Brush)\.Parse\([^)]*\)|#[0-9A-Fa-f]{6}|\bColor\.From\w+|\b(?:Colors|Brushes)\.(?!Transparent\b)\w+")]
     private static partial Regex ColorLiteral();
 
     private static string RepoRoot()

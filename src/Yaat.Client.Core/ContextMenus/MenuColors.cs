@@ -92,6 +92,10 @@ internal static class MenuColors
     /// A style setter's value following the palette brush <paramref name="key"/>, through <paramref name="convert"/> when given
     /// (a shadow or a faded brush made from the brush's color). A style is shared by many targets, so it resolves through the
     /// application's resources; the menus it styles follow the app variant (<c>ThemePin.FollowApp</c>).
+    /// <para><b>Warning:</b> the value follows the app variant, not a local pin: under a <c>ThemeVariantScope</c> or
+    /// <c>ThemePin</c> that differs from the app, or a host that overrides the key in its own resources (the radar popups), it
+    /// still shows the app's brush. Use <see cref="Paint{T}"/> or <see cref="SetThemedResource"/> for anything that can sit
+    /// under such a host.</para>
     /// </summary>
     public static object SetterValue(string key, Func<Color, object>? convert = null)
     {

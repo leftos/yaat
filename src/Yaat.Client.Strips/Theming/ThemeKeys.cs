@@ -26,6 +26,13 @@ public static class ThemeKeys
     public const string Link = "YaatLinkBrush";
     public const string LinkHover = "YaatLinkHoverBrush";
 
+    // Quick-command glyph families (QuickCommandGlyphFamily), each readable on Surface in both variants.
+    public const string GlyphTower = "YaatGlyphTowerBrush";
+    public const string GlyphGround = "YaatGlyphGroundBrush";
+    public const string GlyphFlight = "YaatGlyphFlightBrush";
+    public const string GlyphPattern = "YaatGlyphPatternBrush";
+    public const string GlyphScopeAndSim = "YaatGlyphScopeAndSimBrush";
+
     /// <summary>Style class on a radar or ground menu that stays dark whatever the app theme. Not a resource key.</summary>
     public const string RadarMenuClass = "radar-menu";
 

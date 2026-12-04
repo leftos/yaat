@@ -78,9 +78,15 @@ public static class QuickCommandStrip
     private const string NotchPath = "M6 0V6H0z";
     private const string ButtonPresenterPart = "PART_ContentPresenter";
     private const string NotchKey = ThemeKeys.TextSubtle;
-    private const string WellPointerOverKey = ThemeKeys.Hover;
-    private const string WellPressedKey = ThemeKeys.Selection;
-    private const string StickyKey = ThemeKeys.ToggleOnFill;
+
+    /// <summary>The palette key of a strip well under the pointer: a neutral step off the well, never the latched blue.</summary>
+    public const string WellPointerOverKey = ThemeKeys.Border;
+
+    /// <summary>The palette key of a strip well while pressed, neutral like the pointer-over well.</summary>
+    public const string WellPressedKey = ThemeKeys.ConsoleBackground;
+
+    /// <summary>The palette key of a latched strip well (its submenu open), the only blue well.</summary>
+    public const string StickyKey = ThemeKeys.ToggleOnFill;
 
     /// <summary>The palette key of the well a strip button's glyph sits in at rest; the Settings preview draws its cells on it too.</summary>
     public const string WellKey = ThemeKeys.ChipFill;
@@ -464,18 +470,17 @@ public static class QuickCommandStrip
         Layouts.TryGetValue(strip, out IReadOnlyList<QuickCommandStripRow<Button>>? rows) ? rows : [];
 
     /// <summary>
-    /// The palette key of the colour a glyph of <paramref name="family"/> is drawn in: tower amber (warning), ground green
-    /// (success), flight blue (accent), pattern in the text color and scope and sim in the subtle text, so the five stay apart
-    /// on both themes.
+    /// The palette key of the colour a glyph of <paramref name="family"/> is drawn in: the family's own key (tower amber, ground
+    /// teal, flight blue, pattern violet, scope and sim grey), the old hues in Dark and darker readable ones in Light.
     /// </summary>
     public static string FamilyKey(QuickCommandGlyphFamily family) =>
         family switch
         {
-            QuickCommandGlyphFamily.Tower => ThemeKeys.Warning,
-            QuickCommandGlyphFamily.Ground => ThemeKeys.Success,
-            QuickCommandGlyphFamily.Flight => ThemeKeys.Accent,
-            QuickCommandGlyphFamily.Pattern => ThemeKeys.Text,
-            QuickCommandGlyphFamily.ScopeAndSim => ThemeKeys.TextSubtle,
+            QuickCommandGlyphFamily.Tower => ThemeKeys.GlyphTower,
+            QuickCommandGlyphFamily.Ground => ThemeKeys.GlyphGround,
+            QuickCommandGlyphFamily.Flight => ThemeKeys.GlyphFlight,
+            QuickCommandGlyphFamily.Pattern => ThemeKeys.GlyphPattern,
+            QuickCommandGlyphFamily.ScopeAndSim => ThemeKeys.GlyphScopeAndSim,
             _ => throw new ArgumentOutOfRangeException(nameof(family), family, "Unknown quick-command glyph family."),
         };
 

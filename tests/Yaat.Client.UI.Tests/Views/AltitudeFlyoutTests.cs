@@ -105,12 +105,14 @@ public class AltitudeFlyoutTests
             Button nowRow = panel.RowFor(3000);
             TextBlock nowValue = nowRow.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "3,000");
             Border nowFill = Assert.IsType<Border>(nowValue.GetVisualAncestors().OfType<Border>().First(b => b.CornerRadius == new CornerRadius(4)));
+            TextBlock title = panel.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Maintain altitude");
 
             Assert.Equal(PaletteColor.Of(ThemeKeys.Divider, ThemeVariant.Light), PaletteColor.Of(separator.Background));
             Assert.NotEqual(Color.Parse("#3D3D3D"), PaletteColor.Of(separator.Background));
             Assert.Equal(PaletteColor.Of(ThemeKeys.ToggleOnFill, ThemeVariant.Light), PaletteColor.Of(well.Background));
             Assert.Equal(PaletteColor.Of(ThemeKeys.Text, ThemeVariant.Light), PaletteColor.Of(nowValue.Foreground));
             Assert.Equal(PaletteColor.Of(ThemeKeys.NowFill, ThemeVariant.Light), PaletteColor.Of(nowFill.Background));
+            Assert.Equal(PaletteColor.Of(ThemeKeys.TextSubtle, ThemeVariant.Light), PaletteColor.Of(title.Foreground));
 
             App.ApplyTheme(AppThemeMode.Dark);
             Dispatcher.UIThread.RunJobs();
@@ -118,6 +120,7 @@ public class AltitudeFlyoutTests
             Assert.Equal(PaletteColor.Of(ThemeKeys.Divider, ThemeVariant.Dark), PaletteColor.Of(separator.Background));
             Assert.Equal(PaletteColor.Of(ThemeKeys.ToggleOnFill, ThemeVariant.Dark), PaletteColor.Of(well.Background));
             Assert.Equal(PaletteColor.Of(ThemeKeys.NowFill, ThemeVariant.Dark), PaletteColor.Of(nowFill.Background));
+            Assert.Equal(PaletteColor.Of(ThemeKeys.TextSubtle, ThemeVariant.Dark), PaletteColor.Of(title.Foreground));
         }
         finally
         {
