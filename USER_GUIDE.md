@@ -1754,10 +1754,10 @@ Pick a preset distance (or type `JRING 3` / `CONE 5`, 1–30 NM) to draw a blue 
 Pick the **EUROSCOPE** datablock (the DATABLOCK button, or `.scope datablock euroscope`) to switch the radar tag layout to a EuroScope pseudopilot-style block where individual fields are clickable. It draws on every track under any profile, with its field clicks, flyouts, Draw route and heading vector; the bar, target symbol, pinned markers, conflict ring and the dialect of what you type keep following the profile, and MIXED draws the EuroScope block on every owner's track. A user who had the old "EuroScope-style interactive tags" setting on starts with the STARS profile and the EuroScope datablock in every room, whatever the student position, replacing any profile picked before. With it on, every aircraft data block has four lines:
 
 ```
-ABC CALLSIGN                 ← owner initials + callsign  ('--' if uncontrolled)
+-- EJA123 1M >1J               ← RPO initials ('--' if none) + callsign + owner sector + flashing handoff target
 TYPE/CWT  DEST               ← aircraft type / weight category, destination
 080 (120) ASP(180) AHDG(270) ← current alt, assigned alt, assigned spd, assigned hdg
-RWY28L .SCRA +SCRB           ← assigned runway + scratchpad 1/2 + handoff target
+RWY28L .SCRA +SCRB           ← assigned runway + scratchpad 1/2
 ```
 
 Empty assigned fields show their identifier (`ASP`, `AHDG`, `(---)`) so the click target is always present.
@@ -1765,6 +1765,7 @@ Empty assigned fields show their identifier (`ASP`, `AHDG`, `(---)`) so the clic
 | Click on… | Opens |
 |---|---|
 | **Owner** initials (or `--` if no RPO assigned) | **Left-click**: take RPO control (assign aircraft to yourself). **Right-click**: opens the RPO assignment menu — Take control / Give up control / Give control to *(submenu of other RPOs in the room)* / Unassign. |
+| Owner **sector** (after the callsign; `1M`, with a `(symbol)` suffix for another facility) and the flashing **handoff** target (`>1J`) beside it | Left-click either: the **handoff** text-entry popup ("Position alias") for `HO <position>`; while a handoff is pending, an "Accept handoff" button appears. Nothing shows there while the track is unowned. |
 | **Destination** field | Enters **draw-route** mode — left-click waypoints on the map; right-click the last waypoint to confirm, Esc to cancel. |
 | Current or assigned **altitude** field | **Altitude — {callsign}** flyout (FL400 down to FL010 in 1000-ft steps, the assigned level marked ▶). At most 280 px tall, opening scrolled to the assigned level, or the current one when none is assigned; the rest is reachable by scrolling. Selection dispatches `CM` or `DM` based on whether the picked FL is above or below the aircraft. |
 | Current or assigned **speed** / `ASP` | **Speed — {callsign}** flyout (Resume Normal Speed (RNS) first, then 350 down to 80 kt, then **Reduce to final approach speed** at the bottom, labelled with the aircraft-specific speed, e.g. `Reduce to final approach speed - 144 kt`). At most 280 px tall, opening scrolled to the assigned speed, or the current one when none is assigned. Dispatches `SPD`, `RNS`, or `RFAS`. While the aircraft holds its maximum forward speed (`SMAX`) the field reads `SMAX`. |
@@ -1773,7 +1774,6 @@ Empty assigned fields show their identifier (`ASP`, `AHDG`, `(---)`) so the clic
 | **Scratchpad 1/2** (`.XXX` / `+XXX`) | Text-entry popup with the current value pre-filled, plus EuroScope-convention preset chips (CLEA / NOTC / ST-UP / PUSH / TAXI / DEPA). Enter submits, Esc cancels. |
 | **Note** line (amber, bottom of tag when set) | Text-entry popup pre-filled with the current note. Enter submits, the Clear button (or a bare submit) clears it. |
 | **Squawk** / **ident** | **Squawk — {callsign}** flyout: Squawk Normal (`SN`), Squawk Standby (`SS`), Squawk VFR (`SQVFR`), Ident (`IDENT`) and Random Squawk (`RANDSQ`). For specific 4-digit codes use the typed command bar (`SQ 1234`), as the flyout's hint says. |
-| **Handoff** indicator | Text-entry popup ("Position alias") for `HO <position>`. While a handoff is pending, an "Accept handoff" button appears. |
 
 The flyouts take their font size from **Settings › Appearance › Font Sizes › Radar Tag Flyouts**. **Shift+click** a flyout row or button (or Shift+Enter on it) stages `$ {callsign} {command}` in the Radar's preview instead of sending, as on the field menus. STARS, ERAM and Mixed keep the field menus.
 

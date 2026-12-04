@@ -14,6 +14,7 @@
 - In the Radar View, a settable dialect key (default Ctrl+backtick) types the STARS Δ or the ERAM clear-weather marker; Ctrl+Shift+T no longer toggles always-on-top.
 - On STARS, Ctrl+F1-F11 and Ins work the DCB as in CRC (Ctrl+F2, a map number, Enter toggles a video map), and typed MAPS entries toggle maps.
 - PUSHP {taxiway} {point} {facing} pushes an aircraft back along a taxiway and past a point, stopping with the whole airframe clear of it.
+- EuroScope datablocks show the owning sector after the callsign, with the flashing handoff target beside it; clicking either opens the handoff popup.
 
 ### Fixed
 

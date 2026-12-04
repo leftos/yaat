@@ -832,6 +832,101 @@ public class TrackPresenterTests
         Assert.Equal(ScopeColorToken.Default, Field(TrackPresenter.Present(input), ScopeFieldSlot.AssignedAltitude).Token);
     }
 
+    /// <summary>UAL238's EuroScope tag laid out in the given flash phase.</summary>
+    private static ScopeBlockLayout EuroScopeLayout(AircraftModel ac, bool flashOn)
+    {
+        TrackPresentation p = TrackPresenter.Present(ScopeTestAircraft.Input(ac, ScopeTemplates.EuroScopeId, flashOn));
+        using SKFont font = PlatformHelper.MonospaceFontBold(12f);
+        using var paint = new SKPaint();
+        return DatablockTemplate.Layout(p, ScopeTextMetrics.FromStyle(new TextStyle(font, paint)));
+    }
+
+    /// <summary>The layout's drawn rows, top to bottom, each its fields left to right.</summary>
+    private static List<FieldRect[]> DrawnRows(ScopeBlockLayout layout) =>
+        [
+            .. layout
+                .Fields.Where(f => f.Text.Length > 0)
+                .GroupBy(f => f.Rect.Top)
+                .OrderBy(g => g.Key)
+                .Select(g => g.OrderBy(f => f.Rect.Left).ToArray()),
+        ];
+
+    [Fact]
+    public void EuroScope_OwnedTrack_ShowsTheSectorAfterTheCallsign()
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.OwnerSectorCode = "1M";
+
+        FieldRect[] line1 = DrawnRows(EuroScopeLayout(ac, flashOn: true))[0];
+
+        Assert.Equal("Owner Callsign OwnerSector", string.Join(" ", line1.Select(f => f.Slot)));
+        Assert.Equal("-- UAL238 1M", string.Join(" ", line1.Select(f => f.Text)));
+    }
+
+    [Fact]
+    public void EuroScope_HandoffPending_ShowsTheFlashingHandoffAfterTheSector()
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.OwnerSectorCode = "1M";
+        ac.HandoffPeerSectorCode = "1J";
+
+        List<FieldRect[]> rows = DrawnRows(EuroScopeLayout(ac, flashOn: true));
+
+        Assert.Equal("Owner Callsign OwnerSector Handoff", string.Join(" ", rows[0].Select(f => f.Slot)));
+        Assert.Equal("-- UAL238 1M >1J", string.Join(" ", rows[0].Select(f => f.Text)));
+        Assert.DoesNotContain(rows.Skip(1).SelectMany(r => r), f => f.Slot == ScopeFieldSlot.Handoff);
+
+        ScopeBlockLayout off = EuroScopeLayout(ac, flashOn: false);
+        FieldRect offHandoff = Assert.Single(off.Fields, f => f.Slot == ScopeFieldSlot.Handoff);
+        Assert.Equal("", offHandoff.Text);
+        Assert.Equal(Assert.Single(off.Fields, f => f.Slot == ScopeFieldSlot.Owner).Rect.Top, offHandoff.Rect.Top);
+    }
+
+    [Fact]
+    public void EuroScope_HandoffToMe_ShowsOwnerThenTheHandoff()
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.OwnerSectorCode = "2K";
+        ac.HandoffPeerSectorCode = "1M";
+
+        FieldRect[] line1 = DrawnRows(EuroScopeLayout(ac, flashOn: true))[0];
+
+        Assert.Equal("Owner Callsign OwnerSector Handoff", string.Join(" ", line1.Select(f => f.Slot)));
+        Assert.Equal("-- UAL238 2K >1M", string.Join(" ", line1.Select(f => f.Text)));
+    }
+
+    [Fact]
+    public void EuroScope_Unowned_ShowsNothingAfterTheCallsign()
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+
+        FieldRect[] line1 = DrawnRows(EuroScopeLayout(ac, flashOn: true))[0];
+
+        Assert.Equal("Owner Callsign", string.Join(" ", line1.Select(f => f.Slot)));
+        Assert.DoesNotContain(EuroScopeLayout(ac, flashOn: true).Fields, f => (f.Slot == ScopeFieldSlot.OwnerSector) && (f.Text.Length > 0));
+
+        ac.HandoffPeerSectorCode = "1J";
+        FieldRect[] handingOff = DrawnRows(EuroScopeLayout(ac, flashOn: true))[0];
+        Assert.Equal("Owner Callsign Handoff", string.Join(" ", handingOff.Select(f => f.Slot)));
+        Assert.Equal(">1J", handingOff[2].Text);
+
+        FieldRect[] offLine1 = DrawnRows(EuroScopeLayout(ac, flashOn: false))[0];
+        Assert.Equal("Owner Callsign", string.Join(" ", offLine1.Select(f => f.Slot)));
+        Assert.Equal("-- UAL238", string.Join(" ", offLine1.Select(f => f.Text)));
+    }
+
+    [Fact]
+    public void EuroScope_OtherFacilityOwner_ShowsTheSymbolSuffix()
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.OwnerSectorCode = "3Y";
+        ac.StudentOwnerSymbol = "1";
+
+        FieldRect sector = Assert.Single(DrawnRows(EuroScopeLayout(ac, flashOn: true))[0], f => f.Slot == ScopeFieldSlot.OwnerSector);
+
+        Assert.Equal("3Y(1)", sector.Text);
+    }
+
     private static ScopeColorToken AltitudeTokenFor(string templateId, MvaRelation? mva)
     {
         TrackPresenterInput input = ScopeTestAircraft.Input(ScopeTestAircraft.CreateModel(), templateId) with { Mva = mva };

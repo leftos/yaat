@@ -110,6 +110,25 @@ public class ScopeFieldActionTests
         Assert.All(p.Fields, f => Assert.Equal(TrackPresenter.ActionFor(templateId, f.Slot, starsFieldMenus: true), f.Action));
     }
 
+    /// <summary>The sector after the callsign opens the same handoff flyout the Handoff field opens.</summary>
+    [Fact]
+    public void EuroScope_OwnerSectorClick_OpensTheHandoffFlyout()
+    {
+        Assert.Equal(
+            ScopeFieldAction.OpenHandoffMenu,
+            TrackPresenter.ActionFor(ScopeTemplates.EuroScopeId, ScopeFieldSlot.OwnerSector, starsFieldMenus: true)
+        );
+
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.OwnerSectorCode = "1M";
+        ScopeBlockLayout layout = DatablockTemplate.Layout(
+            TrackPresenter.Present(ScopeTestAircraft.Input(ac, ScopeTemplates.EuroScopeId)),
+            Metrics()
+        );
+
+        Assert.Equal(ScopeFieldAction.OpenHandoffMenu, Assert.Single(layout.Fields, f => f.Slot == ScopeFieldSlot.OwnerSector).Action);
+    }
+
     /// <summary>The note field opens the note box on a STARS block and is inert on an ERAM one, so it tells the kinds apart.</summary>
     [Theory]
     [InlineData("2S", ScopeFieldAction.OpenNoteBox)]

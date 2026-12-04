@@ -203,9 +203,9 @@ public static class ScopeTemplates
     );
 
     /// <summary>
-    /// The EuroScope tag: owner and callsign; type/cwt, destination and ident; current and assigned altitude,
-    /// assigned speed and heading; runway, scratchpads and handoff; then the squawk, ModeC, warning, conflict
-    /// and note lines.
+    /// The EuroScope tag: owner, callsign, its sector and the handoff; type/cwt, destination and ident; current and
+    /// assigned altitude, assigned speed and heading; runway and scratchpads; then the squawk, ModeC, warning,
+    /// conflict and note lines.
     /// </summary>
     public static readonly ScopeTemplate EuroScope = new(
         EuroScopeId,
@@ -213,7 +213,13 @@ public static class ScopeTemplates
         FieldGap: 6f,
         Padding: 3f,
         [
-            Line(true, Steady(ScopeFieldSlot.Owner), Steady(ScopeFieldSlot.Callsign)),
+            Line(
+                true,
+                Steady(ScopeFieldSlot.Owner),
+                Steady(ScopeFieldSlot.Callsign),
+                Steady(ScopeFieldSlot.OwnerSector),
+                Flashing(ScopeFieldSlot.Handoff)
+            ),
             Line(true, Steady(ScopeFieldSlot.TypeCwt), Steady(ScopeFieldSlot.Destination), Flashing(ScopeFieldSlot.Ident)),
             Line(
                 true,
@@ -222,13 +228,7 @@ public static class ScopeTemplates
                 Steady(ScopeFieldSlot.AssignedSpeed),
                 Steady(ScopeFieldSlot.AssignedHeading)
             ),
-            Line(
-                false,
-                Steady(ScopeFieldSlot.AssignedRunway),
-                Steady(ScopeFieldSlot.Scratchpad1),
-                Steady(ScopeFieldSlot.Scratchpad2),
-                Flashing(ScopeFieldSlot.Handoff)
-            ),
+            Line(false, Steady(ScopeFieldSlot.AssignedRunway), Steady(ScopeFieldSlot.Scratchpad1), Steady(ScopeFieldSlot.Scratchpad2)),
             Line(false, Steady(ScopeFieldSlot.Squawk)),
             Line(false, Steady(ScopeFieldSlot.ModeC)),
             WarningLine(ScopeFieldSlot.NoLandingClearance),

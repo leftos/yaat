@@ -102,6 +102,9 @@ public enum ScopeFieldSlot
     /// <summary>EuroScope tag: controlling-RPO initials, or <c>--</c> when uncontrolled.</summary>
     Owner,
 
+    /// <summary>EuroScope tag: the controlling sector after the callsign, blank while the track is unowned.</summary>
+    OwnerSector,
+
     /// <summary>EuroScope tag: the <c>type/cwt</c> token.</summary>
     TypeCwt,
 

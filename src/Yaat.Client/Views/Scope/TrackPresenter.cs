@@ -483,6 +483,7 @@ public static class TrackPresenter
         slot switch
         {
             ScopeFieldSlot.Owner => ScopeFieldAction.TakeControl,
+            ScopeFieldSlot.OwnerSector => ScopeFieldAction.OpenHandoffMenu,
             ScopeFieldSlot.Altitude or ScopeFieldSlot.AssignedAltitude => ScopeFieldAction.OpenAltitudeMenu,
             ScopeFieldSlot.AssignedSpeed => ScopeFieldAction.OpenSpeedMenu,
             ScopeFieldSlot.AssignedHeading => ScopeFieldAction.StartHeadingVector,
@@ -871,6 +872,7 @@ public static class TrackPresenter
         [
             Steady(ScopeFieldSlot.Owner, string.IsNullOrEmpty(ac.AssignedTo) ? "--" : ac.AssignedTo, ScopeColorToken.Default),
             Steady(ScopeFieldSlot.Callsign, ac.AutoDeletePending ? $"{ac.Callsign}*" : ac.Callsign, ScopeColorToken.Default),
+            Steady(ScopeFieldSlot.OwnerSector, ac.OwnerDisplay, ScopeColorToken.Default),
             Steady(ScopeFieldSlot.TypeCwt, EuroScopeTypeCwt(ac), ScopeColorToken.Default),
             Steady(ScopeFieldSlot.Destination, ac.Destination ?? "", ScopeColorToken.Default),
             Flashing(ScopeFieldSlot.Ident, IdentText(ac), input.FlashOn, ScopeColorToken.Default),

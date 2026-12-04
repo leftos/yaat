@@ -419,6 +419,10 @@
         {
           "slot": "Callsign",
           "text": "UAL238"
+        },
+        {
+          "slot": "OwnerSector",
+          "text": "2S"
         }
       ],
       [
@@ -477,6 +481,10 @@
         {
           "slot": "Callsign",
           "text": "UAL238"
+        },
+        {
+          "slot": "OwnerSector",
+          "text": "2S"
         }
       ],
       [
@@ -731,6 +739,14 @@
         {
           "slot": "Callsign",
           "text": "UAL238"
+        },
+        {
+          "slot": "OwnerSector",
+          "text": "2S"
+        },
+        {
+          "slot": "Handoff",
+          "text": "\u003E3E"
         }
       ],
       [
@@ -756,12 +772,6 @@
           "slot": "AssignedHeading",
           "text": "AHDG"
         }
-      ],
-      [
-        {
-          "slot": "Handoff",
-          "text": "\u003E3E"
-        }
       ]
     ]
   },
@@ -777,6 +787,10 @@
         {
           "slot": "Callsign",
           "text": "UAL238"
+        },
+        {
+          "slot": "OwnerSector",
+          "text": "2S"
         }
       ],
       [
@@ -903,6 +917,10 @@
         {
           "slot": "Callsign",
           "text": "UAL238"
+        },
+        {
+          "slot": "OwnerSector",
+          "text": "AB"
         }
       ],
       [
@@ -949,6 +967,10 @@
         {
           "slot": "Callsign",
           "text": "UAL238"
+        },
+        {
+          "slot": "OwnerSector",
+          "text": "AB"
         }
       ],
       [
