@@ -548,7 +548,10 @@ public class MenuHeaderTests
         List<string> items = [.. menu.Items.Select(Describe)];
 
         Assert.Equal(["SWA108 · B738", "Taxiing", "Held: position", "---", QuickCommands, StripRow], items[..6]);
-        Assert.Equal(MenuIds.CoordinationReleaseHeld, QuickCommandStrip.Buttons((MenuItem)menu.Items[5]!)[^1].Tag);
+        Assert.Equal(
+            MenuIds.CoordinationReleaseHeld,
+            QuickCommandStrip.Buttons(Assert.Single(menu.Items.OfType<MenuItem>(), QuickCommandStrip.IsStrip))[^1].Tag
+        );
     }
 
     // --- The route summary and hold status rows, on every view ---------------------------------

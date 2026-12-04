@@ -981,6 +981,12 @@ public static class QuickCommandStrip
 /// </summary>
 public sealed class QuickCommandLabelLine : MenuItem
 {
+    /// <summary>
+    /// Style class the line carries while it shows a label, which draws it in the full-contrast text color rather than the
+    /// header block's subtle detail color, so the label stands out from the rest text (<c>Theming/Menus.axaml</c>).
+    /// </summary>
+    public const string ActiveClass = "menu-header-active";
+
     private readonly string _rest;
     private readonly Marquee _marquee;
 
@@ -1054,6 +1060,7 @@ public sealed class QuickCommandLabelLine : MenuItem
         Label = label;
         _marquee.Start(name, command);
         Header = _marquee;
+        Classes.Add(ActiveClass);
     }
 
     /// <summary>Puts the rest text back.</summary>
@@ -1067,6 +1074,7 @@ public sealed class QuickCommandLabelLine : MenuItem
         Label = null;
         _marquee.Stop();
         Header = _rest;
+        Classes.Remove(ActiveClass);
     }
 
     /// <summary>
@@ -1109,13 +1117,14 @@ public sealed class QuickCommandLabelLine : MenuItem
     {
         private const double NameFontSize = 12;
         private const double CommandFontSize = 11;
-        private static readonly IImmutableSolidColorBrush NameBrush = new ImmutableSolidColorBrush(Color.Parse("#EDEDED"));
         private static readonly IImmutableSolidColorBrush DashBrush = new ImmutableSolidColorBrush(Color.Parse("#9A9A9A"));
         private static readonly IImmutableSolidColorBrush CommandBrush = new ImmutableSolidColorBrush(Color.Parse("#B8B8B8"));
 
         private readonly TextBlock _sizer;
         private readonly TextBlock _text = new() { TextWrapping = TextWrapping.NoWrap };
-        private readonly Run _name = new() { FontSize = NameFontSize, Foreground = NameBrush };
+
+        // The name takes the line's foreground: the full-contrast text color while a label shows (ActiveClass).
+        private readonly Run _name = new() { FontSize = NameFontSize };
         private readonly Run _dash = new() { FontSize = NameFontSize, Foreground = DashBrush };
         private readonly Run _command = new() { FontSize = CommandFontSize, Foreground = CommandBrush };
         private static readonly TimeSpan FramePeriod = TimeSpan.FromSeconds(1.0 / 60);

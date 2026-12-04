@@ -44,6 +44,9 @@ public class AircraftMenuThemeTests
             Assert.Equal(ColorOf(Resource(menu, ThemeKeys.Text)), ColorOf(title.Foreground));
             Assert.All(title.GetSelfAndVisualAncestors().TakeWhile(v => v != menu), v => Assert.Equal(1, v.Opacity));
             Assert.Equal(ColorOf(Resource(menu, ThemeKeys.SurfaceRaised)), ColorOf(LayoutRoot(header).Background));
+            // Flush with the menu's top edge: no band of the menu's surface above the shaded block.
+            Point top = header.TranslatePoint(default, menu) ?? throw new InvalidOperationException("The header is not under the menu.");
+            Assert.InRange(top.Y, menu.BorderThickness.Top - 0.5, menu.BorderThickness.Top + 0.5);
 
             // The state line under the title is part of the block: shaded, in the subtle color, and the block ends with a
             // divider rule.
@@ -76,6 +79,72 @@ public class AircraftMenuThemeTests
         Assert.Equal(MenuCatalog.Get(MenuIds.AircraftCommand).Label, root[commands + 1]);
         MenuItem label = Assert.IsType<MenuItem>(menu.Items[quick]);
         Assert.Contains("menu-section", Assert.IsType<TextBlock>(label.Header).Classes);
+    }
+
+    [AvaloniaFact]
+    public void IconsOff_CategoryLabelsUnderQuickCommands_AreSubsections()
+    {
+        using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
+        AircraftModel ac = Fixture("ifr-enroute");
+        var host = new RecordingMenuHost("") { Session = new RecordingMenuHost("").Session with { ShowQuickCommandIcons = false } };
+
+        ContextMenu menu = AircraftMenuBuilder.Build(ac, new MenuClick(ac.Callsign, null, null, []), host, _ => []);
+
+        int quick = RootTexts(menu).IndexOf(QuickCommandsTitle);
+        TextBlock category = Assert.IsType<TextBlock>(Assert.IsType<MenuItem>(menu.Items[quick + 1]).Header);
+        Assert.Equal(MenuCategories.Label(MenuCategory.Vectors).ToUpperInvariant(), category.Text);
+        Assert.Contains(SharedMenuGroups.SubsectionClass, category.Classes);
+        Assert.DoesNotContain(SharedMenuGroups.SectionClass, category.Classes);
+        TextBlock quickTitle = Assert.IsType<TextBlock>(Assert.IsType<MenuItem>(menu.Items[quick]).Header);
+        Assert.Contains(SharedMenuGroups.SectionClass, quickTitle.Classes);
+    }
+
+    [AvaloniaFact]
+    public void ForClickedLabel_IsASubsection_ForSelectedIsASection()
+    {
+        using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
+        MenuFixture fixture = MenuGoldenFixtures.For(MenuView.Scope).Single(f => f.Name == "relative-selection");
+
+        ContextMenu menu = AircraftMenuBuilder.Build(
+            fixture.Aircraft,
+            new MenuClick(fixture.Aircraft.Callsign, fixture.Selected, null, []),
+            new RecordingMenuHost(""),
+            _ => []
+        );
+
+        List<string> root = RootTexts(menu);
+        TextBlock selected = TitleText(menu, root.IndexOf($"FOR {fixture.Selected!.Callsign} (SELECTED)"));
+        TextBlock clicked = TitleText(menu, root.IndexOf($"FOR {fixture.Aircraft.Callsign}"));
+        Assert.Contains(SharedMenuGroups.SectionClass, selected.Classes);
+        Assert.Contains(SharedMenuGroups.SubsectionClass, clicked.Classes);
+    }
+
+    [AvaloniaFact]
+    public void StateLine_ShowingAStripLabel_IsFullContrast_AtRestSubtle()
+    {
+        using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
+        ContextMenu menu = Build(Fixture("ifr-enroute"));
+        Window window = OpenOnWindow(menu);
+        try
+        {
+            QuickCommandLabelLine line = QuickCommandLabelLine.In(menu) ?? throw new InvalidOperationException("No state line.");
+            Assert.Equal(ColorOf(Resource(menu, ThemeKeys.TextSubtle)), ColorOf(HeaderPresenter(line).Foreground));
+
+            line.ShowLabel("Fly heading", "FH");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains(QuickCommandLabelLine.ActiveClass, line.Classes);
+            Assert.Equal(ColorOf(Resource(menu, ThemeKeys.Text)), ColorOf(HeaderPresenter(line).Foreground));
+
+            line.ShowRest();
+            Dispatcher.UIThread.RunJobs();
+            Assert.DoesNotContain(QuickCommandLabelLine.ActiveClass, line.Classes);
+            Assert.Equal(ColorOf(Resource(menu, ThemeKeys.TextSubtle)), ColorOf(HeaderPresenter(line).Foreground));
+        }
+        finally
+        {
+            menu.Close();
+            window.Close();
+        }
     }
 
     [AvaloniaFact]
@@ -216,6 +285,8 @@ public class AircraftMenuThemeTests
                 }
             ),
         ];
+
+    private static TextBlock TitleText(ContextMenu menu, int index) => Assert.IsType<TextBlock>(Assert.IsType<MenuItem>(menu.Items[index]).Header);
 
     private static Window OpenOnWindow(ContextMenu menu)
     {

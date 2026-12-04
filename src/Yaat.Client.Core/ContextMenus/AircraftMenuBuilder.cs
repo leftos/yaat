@@ -456,7 +456,8 @@ public static class AircraftMenuBuilder
                 continue;
             }
 
-            items.Add(SharedMenuGroups.SectionLabel(MenuCategories.Label(category)));
+            // Nested under the Quick commands title.
+            items.Add(SharedMenuGroups.SectionLabel(MenuCategories.Label(category), subordinate: true));
             SharedMenuGroups.AddRange(items, rows);
             rowsBefore = true;
         }

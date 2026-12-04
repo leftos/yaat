@@ -494,7 +494,7 @@ public class AircraftMenuBuilderTests
         Assert.False(sectionBuilt);
         Assert.Empty(host.RpoRequests);
         Assert.DoesNotContain(ViewItem, items);
-        Assert.DoesNotContain("Track", items);
+        AssertNoItemNamed(items, "Track");
         Assert.Equal(Label(MenuIds.SimControlDelete), items[^1]);
         Assert.Contains(Label(MenuIds.SpawnNow), items);
     }
@@ -655,9 +655,9 @@ public class AircraftMenuBuilderTests
 
         List<string> root = Sequence(Build(Fixture("ifr-enroute"), new RecordingMenuHost(""), _ => []));
 
-        Assert.DoesNotContain("Track", root);
-        Assert.DoesNotContain("Data Block", root);
-        Assert.DoesNotContain("Squawk", root);
+        AssertNoItemNamed(root, "Track");
+        AssertNoItemNamed(root, "Data Block");
+        AssertNoItemNamed(root, "Squawk");
     }
 
     /// <summary>Vectors' Route block and Pattern's closed-traffic rows are commands the category map files under that group.</summary>
@@ -686,9 +686,14 @@ public class AircraftMenuBuilderTests
         }
     }
 
+    /// <summary>
+    /// No item reads <paramref name="name"/> in any case: a submenu header, or a section title, which shows upper case.
+    /// </summary>
+    private static void AssertNoItemNamed(List<string> items, string name) =>
+        Assert.DoesNotContain(items, item => string.Equals(item, name, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>The submenu of <paramref name="parent"/> headed <paramref name="header"/>.</summary>
-    private static MenuItem Child(MenuItem parent, string header) =>
-        parent.Items.OfType<MenuItem>().Single(item => MenuItemText.Of(item) == header);
+    private static MenuItem Child(MenuItem parent, string header) => parent.Items.OfType<MenuItem>().Single(item => MenuItemText.Of(item) == header);
 
     /// <summary>The category of the one catalog entry, point items aside, labelled <paramref name="label"/>.</summary>
     private static MenuCategory? CategoryOfLabel(string label) =>

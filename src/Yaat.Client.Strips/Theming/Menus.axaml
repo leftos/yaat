@@ -40,11 +40,18 @@
   </Style>
 
   <!-- Text inside a menu. -->
-  <!-- Callers supply literal uppercase text; the style does not change case. -->
+  <!-- Section titles. SharedMenuGroups.SectionLabel supplies the upper-case text; the style does not change case. A
+         subsection title (nested under or stacked against another title) is the same in the subtle color. -->
   <Style Selector="TextBlock.menu-section">
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="LetterSpacing" Value="0.6" />
     <Setter Property="Foreground" Value="{DynamicResource YaatAccentBrush}" />
+    <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+  </Style>
+  <Style Selector="TextBlock.menu-subsection">
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="LetterSpacing" Value="0.6" />
+    <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
     <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
   </Style>
   <Style Selector="TextBlock.menu-header-title">
@@ -68,8 +75,13 @@
          shaded panel, the first rounded into the menu's top corners and the last drawing the divider rule under the block,
          which replaces the separator below it. The rows are disabled, so they take no hover or focus; their text sets its
          own color, so they do not dim. -->
+  <!-- Fluent's ContextMenu template insets its items presenter 4 px top and bottom; the aircraft menu keeps only the bottom
+         inset, so the block sits flush under the menu's border. -->
   <Style Selector="ContextMenu.aircraft-menu">
-    <Setter Property="Padding" Value="0,0,0,4" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="ContextMenu.aircraft-menu /template/ ItemsPresenter#PART_ItemsPresenter">
+    <Setter Property="Margin" Value="0,0,0,4" />
   </Style>
   <Style Selector="ContextMenu MenuItem.menu-header">
     <Setter Property="Margin" Value="0" />
@@ -87,8 +99,6 @@
   <Style Selector="ContextMenu MenuItem.menu-header-end">
     <Setter Property="Padding" Value="12,1,12,6" />
     <Setter Property="Margin" Value="0,0,0,4" />
-    <Setter Property="BorderBrush" Value="{DynamicResource YaatDividerBrush}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
   <Style Selector="ContextMenu MenuItem.menu-header-top.menu-header-end">
     <Setter Property="Padding" Value="12,8,12,6" />
@@ -102,6 +112,10 @@
   </Style>
   <Style Selector="ContextMenu MenuItem.menu-header-detail /template/ ContentPresenter#PART_HeaderPresenter">
     <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+  </Style>
+  <!-- The state line while it shows a quick-command button's label (QuickCommandLabelLine.ActiveClass). -->
+  <Style Selector="ContextMenu MenuItem.menu-header-detail.menu-header-active /template/ ContentPresenter#PART_HeaderPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
   </Style>
   <Style Selector="ContextMenu Separator.menu-header-rule">
     <Setter Property="IsVisible" Value="False" />

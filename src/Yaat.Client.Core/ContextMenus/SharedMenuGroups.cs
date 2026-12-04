@@ -295,6 +295,12 @@ public static class SharedMenuGroups
     public static bool PointHeaderShowsFrd(MenuPoint point, IMenuHost host) =>
         IsRadarPoint(point) && (host.DescribePoint(point.Position) is not null);
 
+    /// <summary>Style class of a section title's text (<see cref="SectionLabel"/>).</summary>
+    public const string SectionClass = "menu-section";
+
+    /// <summary>Style class of a subordinate section title's text, nested under or stacked against another title.</summary>
+    public const string SubsectionClass = "menu-subsection";
+
     /// <summary>Style class of every row of an aircraft menu's header block (<c>Theming/Menus.axaml</c>).</summary>
     public const string HeaderClass = "menu-header";
 
@@ -1079,7 +1085,8 @@ public static class SharedMenuGroups
         }
 
         items.Add(new Separator());
-        items.Add(SectionLabel($"For {context.Callsign}"));
+        // Stacked right above the Quick commands title, so subordinate to it.
+        items.Add(SectionLabel($"For {context.Callsign}", subordinate: true));
     }
 
     /// <summary>The quick-command glyph each For-section item shows, by its catalog id.</summary>
@@ -1110,12 +1117,14 @@ public static class SharedMenuGroups
     /// <summary>
     /// A disabled section title naming what the items under it are: the aircraft they command, or a group of items. It
     /// reads <paramref name="header"/> in upper case, as a <c>menu-section</c> text (bold, letter-spaced, accent color,
-    /// Interface size − 1), and is named <paramref name="header"/> for assistive technology.
+    /// Interface size − 1), or with <paramref name="subordinate"/> a <c>menu-subsection</c> text (the same in the subtle
+    /// color), for a title nested under or stacked against another; it is named <paramref name="header"/> for assistive
+    /// technology.
     /// </summary>
-    internal static MenuItem SectionLabel(string header)
+    internal static MenuItem SectionLabel(string header, bool subordinate = false)
     {
         var text = new TextBlock { Text = header.ToUpperInvariant() };
-        text.Classes.Add("menu-section");
+        text.Classes.Add(subordinate ? SubsectionClass : SectionClass);
         var row = new MenuItem { Header = text, IsEnabled = false };
         AutomationProperties.SetName(row, header);
         return row;
