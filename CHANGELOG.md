@@ -17,6 +17,7 @@
 ### Fixed
 
 - A DCT along the published approach course keeps the aircraft descending by the published altitudes; off the course it holds its altitude to the fix.
+- On an approach, aircraft descend to meet at-or-below, window and mandatory altitudes by their fix through the FAF, instead of treating them as floors.
 - A DCT on a cleared approach to a fix on another transition, or to one a JAPP trimmed off, keeps the approach clearance.
 - A DCT from a vectored approach intercept to a fix of the cleared procedure keeps the clearance, flying its hold-in-lieu or procedure turn there.
 - A multi-fix DCT on a cleared approach keeps the clearance when its last fix is on the procedure, flying the earlier fixes first.

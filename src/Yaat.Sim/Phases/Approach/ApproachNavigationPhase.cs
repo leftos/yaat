@@ -390,12 +390,23 @@ public sealed class ApproachNavigationPhase : Phase
     }
 
     /// <summary>
-    /// Sets <c>TargetAltitude</c> per tick to track the published 3°/6° glideslope
-    /// extended back through the approach, so the aircraft descends continuously
-    /// from CAPP onward instead of holding its assigned altitude until a fix with
-    /// an explicit At/AtOrBelow restriction forces it down. Bounded below by the
-    /// highest remaining AtOrAbove constraint and above by the aircraft's current
-    /// altitude — the aircraft never climbs to capture the profile from below.
+    /// The most a ceiling ahead lets the target stand above it per mile to its fix: 7110.65 4-8-1.h.2(a) NOTE, "Controllers
+    /// should expect aircraft to descend at approximately 150-300 feet per nautical mile".
+    /// </summary>
+    private const double CeilingDescentFtPerNm = 300.0;
+
+    /// <summary>
+    /// How far off the track from the aircraft to the current fix an earlier fix may lie and still set the floor: the 1 NM of
+    /// the published-path test a kept direct uses (<see cref="ApproachOnPath"/>, a YAAT convention).
+    /// </summary>
+    private const double SkippedFixOnTrackNm = 1.0;
+
+    /// <summary>
+    /// Sets <c>TargetAltitude</c> per tick to track the published 3°/6° glideslope extended back through the approach, so the
+    /// aircraft descends continuously from CAPP onward. On the approach the profile is held between the segment's floor
+    /// (<see cref="SegmentFloorFt"/>) and the ceilings ahead (<see cref="CeilingFt"/>): each at-or-below, window and mandatory
+    /// altitude is met by its fix (AIM 5-4-5.b.2, 5-4-5.b NOTE 1, 4-4-10.e), and a floor beats a ceiling (AIM 5-4-5.b.1). The
+    /// missed approach keeps the highest remaining floor. The aircraft never climbs to capture the profile from below.
     /// </summary>
     private void ApplyContinuousDescentTarget(PhaseContext ctx)
     {
@@ -417,22 +428,7 @@ public sealed class ApproachNavigationPhase : Phase
         double distNm = GeoMath.DistanceNm(ctx.Aircraft.Position, LandingThreshold.Resolve(ctx.Runway, ctx.GroundLayout));
         double gsAltitude = GlideSlopeGeometry.AltitudeAtDistance(distNm, ctx.Runway.ElevationFt, ctx.Category);
 
-        double publishedFloor = HighestPublishedFloorFt();
-        double floor = Math.Max(gsAltitude, publishedFloor);
-
-        // Below the published floor of the approach's remaining segment (after a held altitude is released), climb back to it
-        // (7110.65 4-8-1.b.2 NOTE 3: published altitudes apply once established). Otherwise don't climb to capture the
-        // glideslope line from below — hold current altitude (or assigned, whichever is lower) until it descends to meet it.
-        double target = floor;
-        if (!IsMissedApproach && (ctx.Aircraft.Altitude < publishedFloor))
-        {
-            target = publishedFloor;
-        }
-        else if (target > ctx.Aircraft.Altitude)
-        {
-            double assigned = ctx.Targets.AssignedAltitude ?? ctx.Aircraft.Altitude;
-            target = Math.Min(assigned, ctx.Aircraft.Altitude);
-        }
+        double target = (IsMissedApproach) ? NoClimbToProfile(ctx, Math.Max(gsAltitude, HighestPublishedFloorFt())) : SegmentTarget(ctx, gsAltitude);
 
         // Cap by controller's assigned ceiling (only relevant when the GS-driven
         // target would otherwise want a lower altitude — assigned is a clearance).
@@ -445,27 +441,147 @@ public sealed class ApproachNavigationPhase : Phase
     }
 
     /// <summary>
+    /// The target on the approach: the 3° profile under the ceilings ahead and over the segment's floor. Below the floor the
+    /// aircraft climbs to it (7110.65 4-8-1.b.2 NOTE 3: published altitudes apply once established; an ATC "at" or "at or
+    /// above" crossing above it is a climb it flies); otherwise it does not climb to capture the profile from below.
+    /// </summary>
+    private double SegmentTarget(PhaseContext ctx, double gsAltitude)
+    {
+        double floor = SegmentFloorFt(ctx.Aircraft.Position);
+        double ceiling = CeilingFt(ctx.Aircraft.Position);
+        double profile = Math.Max(floor, Math.Min(gsAltitude, ceiling));
+        double target = (ctx.Aircraft.Altitude < floor) ? floor : NoClimbToProfile(ctx, profile);
+        if ((ceiling < gsAltitude) && Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[ApproachNav] {Callsign}: ceiling {Ceiling:F0} below the profile {Gs:F0}: descent target {Target:F0} (floor {Floor:F0})",
+                ctx.Aircraft.Callsign,
+                ceiling,
+                gsAltitude,
+                target,
+                floor
+            );
+        }
+
+        return target;
+    }
+
+    /// <summary>A profile above the aircraft holds the lower of the assigned and present altitudes: no climb to capture it.</summary>
+    private static double NoClimbToProfile(PhaseContext ctx, double profile) =>
+        (profile > ctx.Aircraft.Altitude) ? Math.Min(ctx.Targets.AssignedAltitude ?? ctx.Aircraft.Altitude, ctx.Aircraft.Altitude) : profile;
+
+    /// <summary>
+    /// The floor of the segment flown: the next fix's, published or ATC, and that of each earlier fix of this phase still in
+    /// force (<see cref="EarlierFloorInForce"/>), whose published minimum stands until the aircraft passes abeam it (AIM
+    /// 5-4-7.f, 5-4-5.b.1). Zero when none has one.
+    /// </summary>
+    private double SegmentFloorFt(LatLon position)
+    {
+        if (_currentFixIndex >= Fixes.Count)
+        {
+            return 0;
+        }
+
+        ApproachFix next = Fixes[_currentFixIndex];
+        double floor = FloorFt(next.Altitude);
+        var nextAt = new LatLon(next.Latitude, next.Longitude);
+        for (int i = 0; i < _currentFixIndex; i++)
+        {
+            if (EarlierFloorInForce(position, i, nextAt))
+            {
+                floor = Math.Max(floor, FloorFt(Fixes[i].Altitude));
+            }
+        }
+
+        return floor;
+    }
+
+    /// <summary>
+    /// Whether the fix at <paramref name="index"/>, before the current one, still sets the floor: the aircraft has not passed
+    /// abeam it along its published course to the fix after it (the test fix sequencing uses), and it lies within
+    /// <see cref="SkippedFixOnTrackNm"/> of the track from the aircraft to the current fix. A fix within the arrival threshold
+    /// is one sequenced on reaching it, short of abeam on a straight course, and no longer counts.
+    /// </summary>
+    private bool EarlierFloorInForce(LatLon position, int index, LatLon nextAt)
+    {
+        var at = new LatLon(Fixes[index].Latitude, Fixes[index].Longitude);
+        var following = new LatLon(Fixes[index + 1].Latitude, Fixes[index + 1].Longitude);
+        bool beforeAbeam = GeoMath.AlongTrackDistanceNmRaw(position, at, GeoMath.BearingTo(at, following)) < 0;
+        bool onTrack = Math.Abs(ApproachOnPath.CrossTrackNm(position, nextAt, at)) <= SkippedFixOnTrackNm;
+        return beforeAbeam && onTrack && (GeoMath.DistanceNm(position, at) > FixArrivalThresholdNm);
+    }
+
+    /// <summary>
+    /// The lowest of each upper limit ahead (an "at", an "at or below", a window's top) plus
+    /// <see cref="CeilingDescentFtPerNm"/> for each mile along the route to its fix: the aircraft to the next fix, then fix to
+    /// fix. Only fixes up to the final approach fix count: the final segment is flown on the profile, so an "at" at the
+    /// runway or a step-down inside the FAF never pulls the target below it. Infinity when no fix counted has one.
+    /// </summary>
+    private double CeilingFt(LatLon position)
+    {
+        double ceiling = double.PositiveInfinity;
+        double alongNm = 0;
+        LatLon from = position;
+        int end = (IndexOfFaf() is { } faf) ? faf + 1 : Fixes.Count;
+        for (int i = _currentFixIndex; i < end; i++)
+        {
+            var at = new LatLon(Fixes[i].Latitude, Fixes[i].Longitude);
+            alongNm += GeoMath.DistanceNm(from, at);
+            from = at;
+            if (UpperLimitFt(Fixes[i].Altitude) is { } upper)
+            {
+                ceiling = Math.Min(ceiling, upper + (CeilingDescentFtPerNm * alongNm));
+            }
+        }
+
+        return ceiling;
+    }
+
+    /// <summary>The index in <see cref="Fixes"/> of the final approach fix, or null when none is marked.</summary>
+    private int? IndexOfFaf()
+    {
+        for (int i = 0; i < Fixes.Count; i++)
+        {
+            if (Fixes[i].Role == CifpFixRole.FAF)
+            {
+                return i;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// The highest published floor on the remaining fixes: an at, at-or-above or glideslope-intercept altitude, or the lower
-    /// bound of a window. Zero when none publishes one.
+    /// bound of a window. Zero when none publishes one. The missed approach's floor only.
     /// </summary>
     private double HighestPublishedFloorFt()
     {
         double floor = 0;
         for (int i = _currentFixIndex; i < Fixes.Count; i++)
         {
-            double fixFloor = Fixes[i].Altitude switch
-            {
-                {
-                    Type: CifpAltitudeRestrictionType.AtOrAbove or CifpAltitudeRestrictionType.At or CifpAltitudeRestrictionType.GlideSlopeIntercept,
-                } alt => alt.Altitude1Ft,
-                { Type: CifpAltitudeRestrictionType.Between, Altitude2Ft: { } lower } => lower,
-                _ => 0,
-            };
-            floor = Math.Max(floor, fixFloor);
+            floor = Math.Max(floor, FloorFt(Fixes[i].Altitude));
         }
 
         return floor;
     }
+
+    /// <summary>A restriction's floor: an at, at-or-above or glideslope-intercept altitude, or a window's bottom; else zero.</summary>
+    private static double FloorFt(CifpAltitudeRestriction? restriction) =>
+        restriction switch
+        {
+            {
+                Type: CifpAltitudeRestrictionType.AtOrAbove or CifpAltitudeRestrictionType.At or CifpAltitudeRestrictionType.GlideSlopeIntercept,
+            } alt => alt.Altitude1Ft,
+            { Type: CifpAltitudeRestrictionType.Between, Altitude2Ft: { } lower } => lower,
+            _ => 0,
+        };
+
+    /// <summary>A restriction's upper limit: an at or at-or-below altitude, or a window's top; else null.</summary>
+    private static double? UpperLimitFt(CifpAltitudeRestriction? restriction) =>
+        restriction?.Type is CifpAltitudeRestrictionType.At or CifpAltitudeRestrictionType.AtOrBelow or CifpAltitudeRestrictionType.Between
+            ? restriction.Altitude1Ft
+            : null;
 
     public override CommandAcceptance CanAcceptCommand(CanonicalCommandType cmd)
     {
