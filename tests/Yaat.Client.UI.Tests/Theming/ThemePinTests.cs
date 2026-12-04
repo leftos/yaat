@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -10,6 +11,7 @@ using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.Theming;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.UI.Tests.Views;
 using Yaat.Client.UI.Tests.Views.Crc;
 using Yaat.Client.ViewModels;
@@ -57,6 +59,57 @@ public class ThemePinTests
             window.Close();
             scope.Dispose();
         }
+    }
+
+    /// <summary>
+    /// A radar pin merges the radar shades: in a light app a pinned menu's item resolves the pre-theming literals (the greyed
+    /// altitude, the toggle fill), its menu code line keeps the app's Dark subtle text, and an element under it that follows the
+    /// app still reaches the light palette.
+    /// </summary>
+    [AvaloniaFact]
+    public void RadarMenu_MergesTheRadarShades_AndLeavesMenuTextAndFollowAppAlone()
+    {
+        var host = new Window { Width = 400, Height = 300 };
+        var code = new TextBlock { Text = "RWY" };
+        code.Classes.Add("menu-code");
+        var follower = new Border();
+        ThemePin.FollowApp(follower);
+        var menu = new ContextMenu
+        {
+            Items =
+            {
+                new MenuItem { Header = code },
+                new MenuItem { Header = follower },
+            },
+        };
+        ThemePin.RadarMenu(menu);
+        ThemePin.RadarMenu(menu);
+        try
+        {
+            App.ApplyTheme(AppThemeMode.Light);
+            host.Show();
+            menu.Open(host);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Single(menu.Resources.MergedDictionaries);
+            Assert.Equal(Color.Parse("#7D838B"), Resolve(code, ThemeKeys.AltitudeGreyed));
+            Assert.Equal(Color.Parse("#23272C"), Resolve(code, ThemeKeys.ChipFill));
+            Assert.Equal(PaletteColor.Of(ThemeKeys.TextSubtle, ThemeVariant.Dark), PaletteColor.Of(code.Foreground));
+            Assert.Equal(ThemeVariant.Light, follower.ActualThemeVariant);
+            Assert.Equal(PaletteColor.Of(ThemeKeys.ChipFill, ThemeVariant.Light), Resolve(follower, ThemeKeys.ChipFill));
+        }
+        finally
+        {
+            App.ApplyTheme(AppThemeMode.Dark);
+            menu.Close();
+            host.Close();
+        }
+    }
+
+    private static Color Resolve(Control from, string key)
+    {
+        Assert.True(from.TryFindResource(key, from.ActualThemeVariant, out object? value), key + " does not resolve");
+        return Assert.IsAssignableFrom<ISolidColorBrush>(value).Color;
     }
 
     [AvaloniaFact]

@@ -144,7 +144,6 @@ internal abstract class ScopeDataPopupBase : IScopeFieldSurface
             ShouldUseOverlayLayer = true,
         };
         ThemePin.RadarMenu(Popup);
-        RadarPalette.ApplyTo(Popup);
         Popup.Opened += (_, _) => OnOpened();
         Popup.Closed += (_, _) => _tick?.Stop();
     }

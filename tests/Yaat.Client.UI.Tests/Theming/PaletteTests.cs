@@ -90,6 +90,46 @@ public class PaletteTests
     }
 
     [AvaloniaFact]
+    public void PanelPartKeys_KeepTheirDarkLiterals_AndReadInLight()
+    {
+        (string Key, string Dark)[] parts =
+        [
+            (ThemeKeys.AltitudeValue, "#E4E7EB"),
+            (ThemeKeys.AltitudeGreyed, "#7D838B"),
+            (ThemeKeys.Mva, "#E0A84A"),
+            (ThemeKeys.LitText, "#FFFFFF"),
+            (ThemeKeys.ChipLine, "#33383F"),
+            (ThemeKeys.VerbCode, "#9AA3AD"),
+            (ThemeKeys.PlainGlyph, "#CCCCCC"),
+        ];
+        foreach ((string key, string dark) in parts)
+        {
+            Assert.Equal(Color.Parse(dark), Brush(key, ThemeVariant.Dark));
+        }
+
+        // Text keys read on Surface in Light; the greyed value and MVA at the 3.0 of large or secondary text.
+        Color surface = Brush(ThemeKeys.Surface, ThemeVariant.Light);
+        foreach (string key in new[] { ThemeKeys.AltitudeValue, ThemeKeys.VerbCode, ThemeKeys.PlainGlyph })
+        {
+            Assert.True(Contrast(Brush(key, ThemeVariant.Light), surface) >= 4.5, $"{key} on Surface, Light");
+        }
+        foreach (string key in new[] { ThemeKeys.AltitudeGreyed, ThemeKeys.Mva })
+        {
+            Assert.True(Contrast(Brush(key, ThemeVariant.Light), surface) >= 3.0, $"{key} on Surface, Light");
+            Assert.True(Contrast(Brush(key, ThemeVariant.Dark), Brush(ThemeKeys.Surface, ThemeVariant.Dark)) >= 3.0, $"{key} on Surface, Dark");
+        }
+
+        // Lit text sits on the lit fill.
+        foreach (ThemeVariant variant in Variants)
+        {
+            Assert.True(
+                Contrast(Brush(ThemeKeys.LitText, variant), Brush(ThemeKeys.ToggleOnFill, variant)) >= 4.5,
+                $"LitText on ToggleOnFill, {variant}"
+            );
+        }
+    }
+
+    [AvaloniaFact]
     public void StripWell_PointerOver_DiffersFromLatched_InBothVariants()
     {
         foreach (ThemeVariant variant in Variants)

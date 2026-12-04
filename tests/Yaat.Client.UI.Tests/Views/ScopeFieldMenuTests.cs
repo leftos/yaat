@@ -241,9 +241,32 @@ public partial class ScopeFieldMenuTests
 
                 Assert.Equal(Color.Parse("#3D3D3D"), PaletteColor.Of(separator.Background));
                 Assert.Equal(Color.Parse("#A4ADB8"), PaletteColor.Of(title.Foreground));
-                Assert.Contains(panel.GetVisualDescendants().OfType<TextBlock>(), t => PaletteColor.Of(t.Foreground) == Color.Parse("#CFD5DC"));
-                Assert.Equal(Color.Parse("#23272C"), Resolved(panel, ThemeKeys.ChipFill));
-                Assert.Equal(Color.Parse("#6EE0CE"), Resolved(panel, ThemeKeys.GlyphGround));
+                Assert.Contains(panel.GetVisualDescendants().OfType<TextBlock>(), t => PaletteColor.Of(t.Foreground) == Color.Parse("#E4E7EB"));
+
+                // Every re-keyed shade a part inside the popup can draw resolves to its pre-theming literal.
+                (string Key, string Old)[] shades =
+                [
+                    (ThemeKeys.AltitudeValue, "#E4E7EB"),
+                    (ThemeKeys.AltitudeGreyed, "#7D838B"),
+                    (ThemeKeys.Mva, "#E0A84A"),
+                    (ThemeKeys.LitText, "#FFFFFF"),
+                    (ThemeKeys.ChipLine, "#33383F"),
+                    (ThemeKeys.VerbCode, "#9AA3AD"),
+                    (ThemeKeys.PlainGlyph, "#CCCCCC"),
+                    (ThemeKeys.Divider, "#3D3D3D"),
+                    (ThemeKeys.ChipFill, "#23272C"),
+                    (ThemeKeys.Border, "#3A414B"),
+                    (ThemeKeys.TextSubtle, "#A4ADB8"),
+                    (ThemeKeys.Text, "#CFD5DC"),
+                    (ThemeKeys.Accent, "#8FC1FF"),
+                    (ThemeKeys.ToggleOnFill, "#24406A"),
+                    (ThemeKeys.GlyphGround, "#6EE0CE"),
+                    (ThemeKeys.GlyphPattern, "#DDBDFF"),
+                ];
+                foreach ((string key, string old) in shades)
+                {
+                    Assert.True(Color.Parse(old) == Resolved(panel, key), $"{key}: {Resolved(panel, key)}, was {old}");
+                }
 
                 string[] keys =
                 [

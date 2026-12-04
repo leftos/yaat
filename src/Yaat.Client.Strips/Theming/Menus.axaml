@@ -71,6 +71,18 @@
     <Setter Property="TextAlignment" Value="Right" />
   </Style>
 
+  <!-- In a radar menu the radar shades (RadarPalette) replace the text, subtle text and accent keys for the shared flyout
+         parts, so the menu text keeps the app's Dark values through the radar menu text keys. -->
+  <Style Selector=".radar-menu TextBlock.menu-section">
+    <Setter Property="Foreground" Value="{DynamicResource YaatRadarMenuAccentBrush}" />
+  </Style>
+  <Style Selector=".radar-menu TextBlock.menu-subsection, .radar-menu TextBlock.menu-detail, .radar-menu TextBlock.menu-code">
+    <Setter Property="Foreground" Value="{DynamicResource YaatRadarMenuSubtleBrush}" />
+  </Style>
+  <Style Selector=".radar-menu TextBlock.menu-header-title">
+    <Setter Property="Foreground" Value="{DynamicResource YaatRadarMenuTextBrush}" />
+  </Style>
+
   <!-- The aircraft menu's header block (SharedMenuGroups.MarkHeaderBlock): its rows run flush to the menu's edges on one
          shaded panel, the first rounded into the menu's top corners and the last drawing the divider rule under the block,
          which replaces the separator below it. The rows are disabled, so they take no hover or focus; their text sets its

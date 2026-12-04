@@ -33,6 +33,15 @@ public static class ThemeKeys
     public const string GlyphPattern = "YaatGlyphPatternBrush";
     public const string GlyphScopeAndSim = "YaatGlyphScopeAndSimBrush";
 
+    // Flyout panel parts whose Dark shade is their own (the radar popups keep it).
+    public const string AltitudeValue = "YaatAltitudeValueBrush";
+    public const string AltitudeGreyed = "YaatAltitudeGreyedBrush";
+    public const string Mva = "YaatMvaBrush";
+    public const string LitText = "YaatLitTextBrush";
+    public const string ChipLine = "YaatChipLineBrush";
+    public const string VerbCode = "YaatVerbCodeBrush";
+    public const string PlainGlyph = "YaatPlainGlyphBrush";
+
     /// <summary>Style class on a radar or ground menu that stays dark whatever the app theme. Not a resource key.</summary>
     public const string RadarMenuClass = "radar-menu";
 

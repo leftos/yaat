@@ -98,7 +98,7 @@ public sealed class SpeedFlyoutHost() : FlyoutPanelHost("speed flyout", "speed-f
 public sealed class SpeedFlyoutPanel : StackPanel, IFlyoutPanel
 {
     private const string ChipFillKey = ThemeKeys.ChipFill;
-    private const string ChipLineKey = ThemeKeys.Border;
+    private const string ChipLineKey = ThemeKeys.ChipLine;
     private const string ChipTextKey = ThemeKeys.Text;
     private const string OutlineKey = ThemeKeys.Accent;
 
@@ -264,7 +264,7 @@ public sealed class SpeedFlyoutPanel : StackPanel, IFlyoutPanel
         chip.Classes.Set(SpeedFlyout.TypedClass, typed);
         bool outlined = assigned || typed;
         chip.Paint(Button.BackgroundProperty, now ? FlyoutPanelParts.NowFillKey : ChipFillKey);
-        chip.Paint(Button.ForegroundProperty, now ? ThemeKeys.Text : ChipTextKey);
+        chip.Paint(Button.ForegroundProperty, now ? ThemeKeys.LitText : ChipTextKey);
         chip.Paint(Button.BorderBrushProperty, outlined ? OutlineKey : (now ? FlyoutPanelParts.NowEdgeKey : ChipLineKey));
         chip.BorderThickness = new Thickness(outlined ? 2 : 1);
     }

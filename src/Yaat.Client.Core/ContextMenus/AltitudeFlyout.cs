@@ -355,8 +355,8 @@ public sealed class AltitudeFlyoutHost(string outline) : FlyoutPanelHost(outline
 /// <summary>The altitude flyouts' shared looks.</summary>
 internal static class AltitudePanelParts
 {
-    public const string ValueKey = ThemeKeys.Text;
-    public const string GreyedKey = ThemeKeys.TextSubtle;
+    public const string ValueKey = ThemeKeys.AltitudeValue;
+    public const string GreyedKey = ThemeKeys.AltitudeGreyed;
 
     /// <summary>A box row: the glyph, the <c>Altitude</c> label with <paramref name="box"/> under it, and <paramref name="command"/> right.</summary>
     public static Grid BoxRow(QuickCommandGlyph glyph, TextBox box, TextBlock command)
@@ -415,9 +415,9 @@ public sealed class MaintainAltitudePanel : StackPanel, IFlyoutPanel
 {
     private const string ClimbKey = ThemeKeys.Success;
     private const string DescendKey = ThemeKeys.Warning;
-    private const string PlainGlyphKey = ThemeKeys.Text;
+    private const string PlainGlyphKey = ThemeKeys.PlainGlyph;
     private const string OutlineKey = ThemeKeys.Accent;
-    private const string MvaKey = ThemeKeys.Warning;
+    private const string MvaKey = ThemeKeys.Mva;
     private const string HoverFillKey = ThemeKeys.Hover;
     private const string PressedFillKey = ThemeKeys.Selection;
 

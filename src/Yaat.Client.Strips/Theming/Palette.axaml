@@ -29,6 +29,14 @@
       <SolidColorBrush x:Key="YaatGlyphFlightBrush" Color="#A8CAFF" />
       <SolidColorBrush x:Key="YaatGlyphPatternBrush" Color="#DDBDFF" />
       <SolidColorBrush x:Key="YaatGlyphScopeAndSimBrush" Color="#DCE2E8" />
+      <!-- Flyout panel parts: altitude values, MVA, lit text, chip line, verb code and plain glyph. -->
+      <SolidColorBrush x:Key="YaatAltitudeValueBrush" Color="#E4E7EB" />
+      <SolidColorBrush x:Key="YaatAltitudeGreyedBrush" Color="#7D838B" />
+      <SolidColorBrush x:Key="YaatMvaBrush" Color="#E0A84A" />
+      <SolidColorBrush x:Key="YaatLitTextBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="YaatChipLineBrush" Color="#33383F" />
+      <SolidColorBrush x:Key="YaatVerbCodeBrush" Color="#9AA3AD" />
+      <SolidColorBrush x:Key="YaatPlainGlyphBrush" Color="#CCCCCC" />
       <!-- Aircraft List datagrid: alternating-row tint and the selected-row highlight. -->
       <SolidColorBrush x:Key="DataGridAlternateRowBrush" Color="#1AFFFFFF" />
       <SolidColorBrush x:Key="DataGridSelectedRowBrush" Color="#2D5B86" />
@@ -63,6 +71,14 @@
       <SolidColorBrush x:Key="YaatGlyphFlightBrush" Color="#1D5FD1" />
       <SolidColorBrush x:Key="YaatGlyphPatternBrush" Color="#7B3FC4" />
       <SolidColorBrush x:Key="YaatGlyphScopeAndSimBrush" Color="#4A5059" />
+      <!-- Flyout panel parts: altitude values, MVA, lit text, chip line, verb code and plain glyph. -->
+      <SolidColorBrush x:Key="YaatAltitudeValueBrush" Color="#1B1C1E" />
+      <SolidColorBrush x:Key="YaatAltitudeGreyedBrush" Color="#858A92" />
+      <SolidColorBrush x:Key="YaatMvaBrush" Color="#B35C00" />
+      <SolidColorBrush x:Key="YaatLitTextBrush" Color="#1B1C1E" />
+      <SolidColorBrush x:Key="YaatChipLineBrush" Color="#D9DBDF" />
+      <SolidColorBrush x:Key="YaatVerbCodeBrush" Color="#626770" />
+      <SolidColorBrush x:Key="YaatPlainGlyphBrush" Color="#1B1C1E" />
       <SolidColorBrush x:Key="DataGridAlternateRowBrush" Color="#0A000000" />
       <SolidColorBrush x:Key="DataGridSelectedRowBrush" Color="#C7DBF7" />
       <SolidColorBrush x:Key="DataGridSelectedRowHoverBrush" Color="#B5CFF3" />

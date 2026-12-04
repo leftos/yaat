@@ -49,8 +49,17 @@ internal static class FlyoutPanelParts
     /// <summary>The palette key of a choice button's edge while lit or under the pointer.</summary>
     private const string ChoiceEdgeKey = ThemeKeys.Accent;
 
-    /// <summary>The palette key of the text of an unlit segment or choice button, and of a lit one.</summary>
+    /// <summary>The palette key of the text of an unlit segment or choice button.</summary>
     private const string ChoiceTextKey = ThemeKeys.Text;
+
+    /// <summary>The palette key of the text of a lit verb toggle, segment or choice button, and of one pressed or hovered lit.</summary>
+    private const string LitTextKey = ThemeKeys.LitText;
+
+    /// <summary>The palette key of a chip's line and an unlit segment's fill under the pointer.</summary>
+    private const string ChipLineKey = ThemeKeys.ChipLine;
+
+    /// <summary>The palette key of a verb toggle's code beside its label.</summary>
+    private const string VerbCodeKey = ThemeKeys.VerbCode;
 
     /// <summary>
     /// Keeps a menu row of class <paramref name="panelClass"/> at its resting background while it is selected or under the
@@ -119,7 +128,7 @@ internal static class FlyoutPanelParts
             VerticalAlignment = VerticalAlignment.Center,
         }
             .UseSmall()
-            .Paint(TextBlock.ForegroundProperty, TitleKey);
+            .Paint(TextBlock.ForegroundProperty, VerbCodeKey);
         Mono(codeText);
         var content = new StackPanel { Orientation = Orientation.Horizontal };
         content.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
@@ -142,8 +151,8 @@ internal static class FlyoutPanelParts
         toggle.SetThemedResource("ToggleButtonBackgroundChecked", ToggleOnFillKey);
         toggle.SetThemedResource("ToggleButtonBackgroundCheckedPointerOver", ToggleOnFillKey);
         toggle.SetThemedResource("ToggleButtonBackgroundCheckedPressed", ToggleOnFillKey);
-        toggle.SetThemedResource("ToggleButtonForegroundChecked", ChoiceTextKey);
-        toggle.SetThemedResource("ToggleButtonForegroundCheckedPointerOver", ChoiceTextKey);
+        toggle.SetThemedResource("ToggleButtonForegroundChecked", LitTextKey);
+        toggle.SetThemedResource("ToggleButtonForegroundCheckedPointerOver", LitTextKey);
         AutomationProperties.SetName(toggle, label);
         toggle.Click += (_, e) =>
         {
@@ -161,6 +170,7 @@ internal static class FlyoutPanelParts
     public static Button SegmentButton(string label, bool first, bool on)
     {
         string fill = on ? ToggleOnFillKey : ToggleFillKey;
+        string text = on ? LitTextKey : ChoiceTextKey;
         Button button = new Button
         {
             Content = label,
@@ -171,16 +181,16 @@ internal static class FlyoutPanelParts
             .UseBody()
             .Paint(Button.BorderBrushProperty, ToggleLineKey)
             .Paint(Button.BackgroundProperty, fill)
-            .Paint(Button.ForegroundProperty, ChoiceTextKey);
-        button.SetThemedResource("ButtonBackgroundPointerOver", on ? ToggleOnFillKey : ToggleLineKey);
+            .Paint(Button.ForegroundProperty, text);
+        button.SetThemedResource("ButtonBackgroundPointerOver", on ? ToggleOnFillKey : ChipLineKey);
         button.SetThemedResource("ButtonBorderBrushPointerOver", ToggleLineKey);
-        button.SetThemedResource("ButtonForegroundPointerOver", ChoiceTextKey);
+        button.SetThemedResource("ButtonForegroundPointerOver", LitTextKey);
         button.SetThemedResource("ButtonBackgroundPressed", ToggleOnFillKey);
         button.SetThemedResource("ButtonBorderBrushPressed", ToggleLineKey);
-        button.SetThemedResource("ButtonForegroundPressed", ChoiceTextKey);
+        button.SetThemedResource("ButtonForegroundPressed", LitTextKey);
         button.SetThemedResource("ButtonBackgroundDisabled", fill);
         button.SetThemedResource("ButtonBorderBrushDisabled", ToggleLineKey);
-        button.SetThemedResource("ButtonForegroundDisabled", ChoiceTextKey);
+        button.SetThemedResource("ButtonForegroundDisabled", text);
         return button;
     }
 
@@ -191,16 +201,17 @@ internal static class FlyoutPanelParts
     public static void PaintChoice(Button button, bool on)
     {
         string fill = on ? ToggleOnFillKey : ToggleFillKey;
+        string text = on ? LitTextKey : ChoiceTextKey;
         button.Paint(Button.BackgroundProperty, fill);
         button.Paint(Button.BorderBrushProperty, on ? ChoiceEdgeKey : ToggleLineKey);
         button.BorderThickness = new Thickness(1);
-        button.Paint(Button.ForegroundProperty, ChoiceTextKey);
+        button.Paint(Button.ForegroundProperty, text);
         button.SetThemedResource("ButtonBackgroundPointerOver", fill);
         button.SetThemedResource("ButtonBorderBrushPointerOver", ChoiceEdgeKey);
-        button.SetThemedResource("ButtonForegroundPointerOver", ChoiceTextKey);
+        button.SetThemedResource("ButtonForegroundPointerOver", text);
         button.SetThemedResource("ButtonBackgroundPressed", ToggleOnFillKey);
         button.SetThemedResource("ButtonBorderBrushPressed", ChoiceEdgeKey);
-        button.SetThemedResource("ButtonForegroundPressed", ChoiceTextKey);
+        button.SetThemedResource("ButtonForegroundPressed", LitTextKey);
     }
 
     /// <summary>Draws <paramref name="control"/>'s text in the monospace font.</summary>
@@ -281,7 +292,7 @@ internal static class FlyoutPanelParts
         }
             .UseBody()
             .Paint(Button.BackgroundProperty, ToggleFillKey)
-            .Paint(Button.BorderBrushProperty, ToggleLineKey);
+            .Paint(Button.BorderBrushProperty, ChipLineKey);
         chip.Bind(TemplatedControl.FontFamilyProperty, chip.GetResourceObservable(QuickCommandStrip.MonoFontKey));
         MenuCommandText.SetCommand(chip, command);
         AutomationProperties.SetName(chip, automationName);

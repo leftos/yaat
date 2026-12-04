@@ -16,11 +16,13 @@ public static class ThemePin
     /// <summary>
     /// Pins a radar or ground menu (a <c>ContextMenu</c>, a <c>MenuFlyout</c> presenter or a popup's content) dark and gives it
     /// the <see cref="ThemeKeys.RadarMenuClass"/> style class. A menu opens in a popup with its own visual root, so the pin goes
-    /// on the menu object itself, not on the control that opens it.
+    /// on the menu object itself, not on the control that opens it. It also merges the radar shades (<see cref="RadarPalette"/>),
+    /// so the shared flyout parts inside draw as they did before the context menus took the app palette.
     /// </summary>
     public static void RadarMenu(StyledElement element)
     {
         Dark(element);
+        RadarPalette.ApplyTo(element);
         if (!element.Classes.Contains(ThemeKeys.RadarMenuClass))
         {
             element.Classes.Add(ThemeKeys.RadarMenuClass);

@@ -21,22 +21,22 @@ namespace Yaat.Client.ContextMenus;
 public sealed class HeadingRose : Control
 {
     /// <summary>An optional host key for the face, over <see cref="ThemeKeys.ChipFill"/>.</summary>
-    public const string FaceKey = "YaatRoseFaceBrush";
+    public const string FaceKey = RadarPalette.RoseFaceKey;
 
     /// <summary>An optional host key for the cardinal letters, over <see cref="ThemeKeys.Text"/>.</summary>
-    public const string CardinalKey = "YaatRoseCardinalBrush";
+    public const string CardinalKey = RadarPalette.RoseCardinalKey;
 
     /// <summary>An optional host key for the degree labels, over <see cref="ThemeKeys.TextSubtle"/>.</summary>
-    public const string LabelKey = "YaatRoseLabelBrush";
+    public const string LabelKey = RadarPalette.RoseLabelKey;
 
     /// <summary>An optional host key for the major ticks, over <see cref="ThemeKeys.TextSubtle"/>.</summary>
-    public const string MajorTickKey = "YaatRoseMajorTickBrush";
+    public const string MajorTickKey = RadarPalette.RoseMajorTickKey;
 
     /// <summary>An optional host key for the minor ticks, over <see cref="ThemeKeys.Border"/>.</summary>
-    public const string MinorTickKey = "YaatRoseMinorTickBrush";
+    public const string MinorTickKey = RadarPalette.RoseMinorTickKey;
 
     /// <summary>An optional host key for the knob's outline and the caption disc, over <see cref="ThemeKeys.WindowBackground"/>.</summary>
-    public const string KnobKey = "YaatRoseKnobBrush";
+    public const string KnobKey = RadarPalette.RoseKnobKey;
 
     /// <summary>The rose's width and height.</summary>
     public const double Size = 256;
