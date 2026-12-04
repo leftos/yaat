@@ -2051,6 +2051,8 @@ One list is the **active list**, and its header is bright green and bold (the ot
 
 Click a callsign in the DCL list to open the flight-plan editor at the bottom of the view. While the editor, or a sent PDC's review, is open, clicking another row does nothing, as in vTDLS: press **Cancel** (F10) or **Send** first. Pick a SID and transition from the dropdowns — the FE-configured defaults (Expect, Initial Alt, Dep Freq, Climbout, Contact Info, Local Info, etc.) auto-populate the empty fields.
 
+**Light and dark.** vTDLS follows YAAT's theme (**Settings › Appearance › Theme**): every vTDLS tab switches when the theme does, and a tab you open takes the current theme. **Dark Mode** in the Facility Menu (click the facility ID) switches every tab for now; it is not saved and gives way at the next theme switch.
+
 **Departure frequencies.** The Facility Menu (click the facility ID) has, below Dark Mode, three items for non-standard departure frequencies:
 
 - **Temp. Dep Freqs** — type frequencies such as `134.7, 123.75` and press Enter, click away or close the menu. One invalid entry empties the list and shows a red **Invalid Frequency** line.
@@ -3707,6 +3709,8 @@ Your VATSIM CID, name, and controller rating also come from **VATSIM sign-in** w
 
 #### Appearance
 
+**Theme** — **Dark** (the default), **Light** or **Match Windows** (follows the Windows app mode and switches when Windows does). Picking one shows it at once across YAAT; **Cancel** puts the saved theme back. The Radar view, the Ground view and the maps stay dark in every theme, as do the menus opened on them from empty space or a map item; an aircraft's right-click menu follows the theme wherever it opens. The terminal, vStrips' panels around the strips and vTDLS follow the theme; the flight strips themselves keep their paper colors.
+
 **Font Sizes** — each is an independent point size, range 8–24 unless noted. The Aircraft List also responds to Ctrl+Plus / Ctrl+Minus / Ctrl+0 while focused.
 
 | Setting | What it sizes | Default |
@@ -3895,7 +3899,7 @@ No settings of its own: links to the Strips and vTDLS zoom (**Zoom → Appearanc
 
 Links at the top: **Font size → Appearance**, **Always on top → General**.
 
-**Terminal Channels** — foreground color per terminal channel. Applied colors take effect in the live terminal at once.
+**Terminal Channels** — foreground color per terminal channel. Applied colors take effect in the live terminal at once. The defaults below are the Dark theme's; in Light, each channel still at its default shows a darker equivalent so it stays readable, and a channel you changed keeps your color in both themes.
 
 | Channel | Default | Channel | Default |
 |---------|---------|---------|---------|

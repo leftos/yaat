@@ -1137,6 +1137,14 @@ One entry per file, grouped by project.
 Foundation for the flight-strip view. Pure Avalonia + SignalR + CommunityToolkit.Mvvm — no Avalonia.Desktop, no Velopack, no file IO. The browser strips client (`tools/Yaat.VStrips.Web`) consumes only this assembly so its WASM publish closure stays free of Win32-only code. Yaat.Client.Core project-references Strips and exposes the shared types up to Yaat.Client.
 
 ```
+Theming/
+  Palette.axaml                 # The app palette: Dark and Light ThemeDictionaries of the Yaat* brushes (Surface, SurfaceRaised, ConsoleBackground, Border, Divider, Text, SubtleTextBrush, Accent, Success, Warning, Danger, ChipFill, ToggleOnFill, Link/LinkHover, the menu glyph families and context-menu keys). Merged by the desktop app and both web front-ends; views take its brushes as DynamicResource so a theme switch repaints them
+  ThemeKeys.cs                  # Static: the palette's key names as constants (and the radar-menu class), so code paints by key rather than literal
+  ThemeBind.cs                  # Static: binds a control property to a palette brush or a double resource (Brush / Double), resolved through the control so a theme-variant pin applies
+  ThemePin.cs                   # Static: Dark (pins a single-theme surface such as the scope, ground and map canvases to Dark), RadarMenu (Dark plus the radar-menu class and RadarPalette) and FollowApp (clears a pin so an aircraft menu follows the app theme)
+  RadarPalette.cs               # The pre-theming radar shades for the context-menu keys, merged by ThemePin.RadarMenu so radar menus and popups draw as before in every app theme
+  Menus.axaml                   # Context-menu and flyout styles: row padding and height (UiMenuRowHeight), the type ramp (UiFontSizeSmall / UiFontSizeMenuHeader), the menu-header block, menu-section titles, hover/pressed fills, and the .radar-menu opt-outs
+
 Logging/
   ConsoleLineLoggerProvider.cs  # ILoggerProvider that writes one text line per entry to Console.Out (browser DevTools console). Used by Yaat.VStrips.Web/Program.cs and AppLog.InitializeForBrowser.
 

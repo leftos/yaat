@@ -329,6 +329,12 @@ The aircraft right-click menus on the Scope, ground and aircraft-list views. Thi
 
   Last come the points, up to six, each `{NAME} · {d.d} NM · {bbb}°` (magnetic bearing) and sending `REPORT {NAME}` on a click: an IFR aircraft's group `Route fixes · in order` (the programmed route from the next fix), any other aircraft's `Reporting points · nearest first` (`IMenuHost.GetReportingPointsNearby`, visual points within 10 NM). Rows the sim would refuse are left out. Tests: `tests/Yaat.Client.UI.Tests/Views/ReportWhenFlyoutTests.cs`.
 
+## Theming
+
+- **Colors are palette keys.** Every context-menu color comes from a `ThemeKeys` key painted through `MenuColors` (live bindings, so a theme switch repaints an open menu); `ContextMenuSourceGuardTests` keeps color literals out of `ContextMenus/**`, allowlisting only map-semantics colors (runway, taxiway and signage badges). Glyph families keep their meaning in both themes (Dark and Light values per family in `Palette.axaml`).
+- **One type ramp.** Menu text sizes follow the Interface font size through `MenuText` (`UseSmall` / `UseBody` / `UseHeader` / `UseBodyScaled`, floor 8 pt) and the `UiFontSizeSmall` / `UiFontSize` / `UiFontSizeMenuHeader` resources; rows are `UiMenuRowHeight` (26 px at the default size, scaled and rounded away from zero). `ContextMenuSourceGuardTests` also rejects literal font sizes here.
+- **Radar-menu opt-out.** A menu or popup opened from the scope, ground or map canvases that is not an aircraft menu is pinned with `ThemePin.RadarMenu`: Dark, the `radar-menu` class (which `Menus.axaml`'s `:not(.radar-menu)` styles skip) and `RadarPalette`, so it draws exactly as before the theme work. Aircraft menus from those views use `ThemePin.FollowApp` and follow the app theme.
+
 ## Quick commands by situation
 
 The default list of each situation, most frequent first (`QuickCommandDefaults`); *(IFR)* and *(VFR)* mark a per-entry flight-rules override and *(helicopter)* an entry only a helicopter is offered (see [When a quick command shows](#when-a-quick-command-shows)). An aircraft whose situation is Unknown shows no quick commands and no strip. A list names catalog actions only, never a view's display item.

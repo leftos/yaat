@@ -36,7 +36,8 @@ Services/
   CrcAliasVariables.cs          # $dep/$arr/$route/$fullroute against a pure CrcAliasContext ("----" sentinel when absent) + $urlescape(x). Two passes, no-arg before function-form, so $urlescape($fullroute) resolves without recursive re-parsing
 
 Models/
-  TerminalColorScheme.cs        # Operator-tunable per-Kind terminal foreground colors (Command/Response/System/Say/PilotSpeech/Warning/Error/Chat/Tdls/Strip); defaults match the legacy hard-coded scheme
+  AppThemeMode.cs               # Enum Dark / Light / System: the Settings › Appearance › Theme choice (UserPreferences.AppTheme, default Dark; App.ApplyTheme maps it to a ThemeVariant)
+  TerminalColorScheme.cs        # LightDefault and ForTheme(isDark): in a Light theme each color still at its dark default swaps to the light default, customized colors stay. Operator-tunable per-Kind terminal foreground colors (Command/Response/System/Say/PilotSpeech/Warning/Error/Chat/Tdls/Strip); defaults match the legacy hard-coded scheme
   CommandHistoryEntry.cs        # Up-arrow recall entry: (Callsign, Command). Callsign-less command text + the aircraft it was sent to (empty = global/untargeted); recall filters by selected aircraft
   DatablockDeconflictMode.cs    # Per-view datablock-deconfliction setting (Off / Snap / Free-form); persisted per view in UserPreferences; the Radar's lives in its pref sets
   GroundColorScheme.cs          # Theme/color scheme for strips
