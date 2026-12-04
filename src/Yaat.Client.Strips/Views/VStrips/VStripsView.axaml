@@ -25,7 +25,7 @@
              External bays cannot be selected (SelectBayAsync returns early
              for them), so this only fires on own bays in practice. -->
     <Style Selector="Button.selected">
-      <Setter Property="BorderBrush" Value="White" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatTextBrush}" />
       <Setter Property="BorderThickness" Value="2" />
     </Style>
     <!-- Trash zone lights up while a dragged strip hovers it — replaces
@@ -70,7 +70,13 @@
              weather loaded it shows a standard default report (calm/10SM/CLR/29.92),
              matching the desktop METAR panel. Collapsed shows the primary airport's raw
              line; the chevron expands to every in-scope airport. -->
-    <Border Grid.Row="0" IsVisible="{Binding HasMetars}" Background="#1E1E22" BorderBrush="#3A3A40" BorderThickness="0,0,0,1">
+    <Border
+      Grid.Row="0"
+      IsVisible="{Binding HasMetars}"
+      Background="{DynamicResource YaatSurfaceBrush}"
+      BorderBrush="{DynamicResource YaatBorderBrush}"
+      BorderThickness="0,0,0,1"
+    >
       <DockPanel LastChildFill="True" Margin="4,2">
         <Button
           DockPanel.Dock="Left"
@@ -83,8 +89,20 @@
           ToolTip.Tip="Show/hide all airports"
         >
           <Panel>
-            <TextBlock Text="▾" IsVisible="{Binding IsMetarExpanded}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="#C0C0C0" />
-            <TextBlock Text="▸" IsVisible="{Binding !IsMetarExpanded}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="#C0C0C0" />
+            <TextBlock
+              Text="▾"
+              IsVisible="{Binding IsMetarExpanded}"
+              FontFamily="{StaticResource MonoFont}"
+              FontSize="12"
+              Foreground="{DynamicResource SubtleTextBrush}"
+            />
+            <TextBlock
+              Text="▸"
+              IsVisible="{Binding !IsMetarExpanded}"
+              FontFamily="{StaticResource MonoFont}"
+              FontSize="12"
+              Foreground="{DynamicResource SubtleTextBrush}"
+            />
           </Panel>
         </Button>
         <TextBlock
@@ -95,7 +113,7 @@
           FontFamily="{StaticResource MonoFont}"
           FontSize="11"
           FontWeight="Bold"
-          Foreground="#8AB4F8"
+          Foreground="{DynamicResource YaatAccentBrush}"
         />
         <!-- Collapsed: just the primary airport's raw METAR line. -->
         <SelectableTextBlock
@@ -105,13 +123,19 @@
           TextTrimming="CharacterEllipsis"
           FontFamily="{StaticResource MonoFont}"
           FontSize="12"
-          Foreground="#D0D0D0"
+          Foreground="{DynamicResource YaatTextBrush}"
         />
         <!-- Expanded: every in-scope airport, one raw line each. -->
         <ItemsControl IsVisible="{Binding IsMetarExpanded}" ItemsSource="{Binding Metars}">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="svc:StripMetarEntry" x:DataType="svc:StripMetarEntry">
-              <SelectableTextBlock Text="{Binding Raw}" Margin="0,1" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="#D0D0D0" />
+              <SelectableTextBlock
+                Text="{Binding Raw}"
+                Margin="0,1"
+                FontFamily="{StaticResource MonoFont}"
+                FontSize="12"
+                Foreground="{DynamicResource YaatTextBrush}"
+              />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -163,7 +187,7 @@
     </Border>
 
     <!-- Header: bay buttons + trash + zoom + printer toggle -->
-    <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto,Auto" Background="#252529">
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto,Auto" Background="{DynamicResource YaatSurfaceBrush}">
       <!-- Facility switcher button — matches CRC's leftmost facility
                  indicator (docs/crc/img/header.png: BOS box on the left),
                  including showing the short facility id; the full name lives
@@ -248,7 +272,7 @@
           TextAlignment="Center"
           FontFamily="{StaticResource MonoFont}"
           FontSize="12"
-          Foreground="#C0C0C0"
+          Foreground="{DynamicResource SubtleTextBrush}"
         />
         <Button
           Content="+"
@@ -310,7 +334,7 @@
           <Path
             Width="22"
             Height="22"
-            Stroke="#D0D0D0"
+            Stroke="{DynamicResource YaatTextBrush}"
             StrokeThickness="1.6"
             Data="M7 6.5 L7 2.5 L15 2.5 L15 6.5 M3.5 6.5 L18.5 6.5 L18.5 14.5 L15 14.5 M3.5 6.5 L3.5 14.5 L7 14.5 M7 11 L15 11 L15 19.5 L7 19.5 Z M15.8 8.8 L16.4 8.8"
           />
@@ -381,7 +405,7 @@
                                      keeps the Border invisible while making it a solid
                                      hit-test target across its full arranged bounds. -->
                 <Border
-                  BorderBrush="#3A3A40"
+                  BorderBrush="{DynamicResource YaatBorderBrush}"
                   BorderThickness="0,0,1,0"
                   Padding="4"
                   Margin="0"
@@ -450,8 +474,8 @@
           HorizontalAlignment="Center"
           VerticalAlignment="Center"
           Width="760"
-          Background="#2B2D31"
-          BorderBrush="#4A4A52"
+          Background="{DynamicResource YaatSurfaceRaisedBrush}"
+          BorderBrush="{DynamicResource YaatBorderBrush}"
           BorderThickness="1"
           CornerRadius="4"
           Padding="18"
@@ -485,7 +509,7 @@
                              their own printer; unified facilities route arrivals into the
                              main carousel above. -->
             <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,16,0,0" IsVisible="{Binding Printer.SeparateArrivalCarousel}">
-              <Separator Margin="0,4" Background="#4A4A52" />
+              <Separator Margin="0,4" Background="{DynamicResource YaatDividerBrush}" />
               <TextBlock Text="Arrival Printer:" HorizontalAlignment="Center" FontSize="14" Foreground="White" />
               <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4">
                 <Button
@@ -514,7 +538,7 @@
                   Click="OnArrivalNextClick"
                 />
               </Grid>
-              <TextBlock Text="{Binding Printer.ArrivalCounter}" HorizontalAlignment="Center" Foreground="#C0C0C0" />
+              <TextBlock Text="{Binding Printer.ArrivalCounter}" HorizontalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="12" Margin="0,6">
                 <Button Content="Move to Bay" Background="#2F6FB8" Foreground="White" Padding="14,4" Click="OnArrivalMoveToBayClick" />
                 <Button Content="Move All to Bay" Background="#2F6FB8" Foreground="White" Padding="14,4" Click="OnArrivalMoveAllToBayClick" />
@@ -524,7 +548,7 @@
 
             <!-- Departure printer carousel (the only carousel for unified facilities) -->
             <StackPanel Spacing="6" Margin="0,16,0,0">
-              <Separator Margin="0,4" Background="#4A4A52" />
+              <Separator Margin="0,4" Background="{DynamicResource YaatDividerBrush}" />
               <TextBlock Text="{Binding Printer.DepartureSectionLabel}" HorizontalAlignment="Center" FontSize="14" Foreground="White" />
               <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4">
                 <Button
@@ -553,7 +577,7 @@
                   Click="OnDepartureNextClick"
                 />
               </Grid>
-              <TextBlock Text="{Binding Printer.DepartureCounter}" HorizontalAlignment="Center" Foreground="#C0C0C0" />
+              <TextBlock Text="{Binding Printer.DepartureCounter}" HorizontalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="12" Margin="0,6">
                 <Button Content="Move to Bay" Background="#2F6FB8" Foreground="White" Padding="14,4" Click="OnDepartureMoveToBayClick" />
                 <Button Content="Move All to Bay" Background="#2F6FB8" Foreground="White" Padding="14,4" Click="OnDepartureMoveAllToBayClick" />

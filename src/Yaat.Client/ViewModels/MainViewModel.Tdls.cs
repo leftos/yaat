@@ -43,7 +43,7 @@ public partial class MainViewModel
 
         var vm = new VTdlsViewModel(_connection, SendCommandForViewCoreAsync, () => _preferences.UserInitials)
         {
-            IsDarkMode = _preferences.IsVTdlsDarkMode,
+            IsDarkMode = CurrentAppIsDark,
             ZoomScale = _preferences.TdlsZoomPercent / 100.0,
         };
         var entry = new VTdlsDockEntryViewModel(vm, isStudentEntry: false);
@@ -70,6 +70,25 @@ public partial class MainViewModel
         }
     }
 
+    /// <summary>
+    /// Whether the app theme is currently dark. The main window keeps it in step with the app's actual theme variant;
+    /// a new vTDLS tab opens in this mode.
+    /// </summary>
+    public bool CurrentAppIsDark { get; set; } = true;
+
+    /// <summary>
+    /// Follows an app theme switch: every open vTDLS tab takes the app's mode. The Facility Menu's Dark Mode toggle
+    /// stays a temporary override until the next switch.
+    /// </summary>
+    public void ApplyAppTheme(bool isDark)
+    {
+        CurrentAppIsDark = isDark;
+        foreach (VTdlsDockEntryViewModel entry in TdlsEntries)
+        {
+            entry.Vm.IsDarkMode = isDark;
+        }
+    }
+
     private void OnTdlsDarkModeChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(VTdlsViewModel.IsDarkMode) || sender is not VTdlsViewModel changed)
@@ -77,9 +96,7 @@ public partial class MainViewModel
             return;
         }
 
-        // Persist (idempotent — Save() runs only when the value actually changed).
-        _preferences.SetVTdlsDarkMode(changed.IsDarkMode);
-
+        // Not saved: the app theme drives vTDLS, and the Facility Menu toggle is a temporary override.
         // Fan out to every other open vTDLS tab so they stay in sync — upstream
         // treats Dark Mode as a per-user global, not per-tab.
         foreach (VTdlsDockEntryViewModel entry in TdlsEntries)

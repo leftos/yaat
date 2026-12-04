@@ -68,6 +68,10 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _autoConnectCts;
     private readonly Avalonia.Threading.DispatcherTimer? _timelineMarkerTimer;
 
+    /// <summary>vTDLS follows the app theme: every open tab, and every tab opened later, takes the app's dark or light mode.</summary>
+    private static void SyncTdlsWithAppTheme(MainViewModel vm) =>
+        vm.ApplyAppTheme(Application.Current?.ActualThemeVariant != Avalonia.Styling.ThemeVariant.Light);
+
     public MainWindow()
     {
         InitializeComponent();
@@ -78,6 +82,10 @@ public partial class MainWindow : Window
         // so tabs/buttons/lists/panels render at the user's preferred size from launch.
         App.ApplyInterfaceFontSize(vm.Preferences.InterfaceFontSize);
         App.ApplyTheme(vm.Preferences.AppTheme);
+        SyncTdlsWithAppTheme(vm);
+        void syncTdls(object? _1, EventArgs _2) => SyncTdlsWithAppTheme(vm);
+        Application.Current!.ActualThemeVariantChanged += syncTdls;
+        Closed += (_, _) => Application.Current?.ActualThemeVariantChanged -= syncTdls;
 
         _geometryHelper = new WindowGeometryHelper(this, vm.Preferences, "Main", 1200, 700);
         _geometryHelper.Restore();

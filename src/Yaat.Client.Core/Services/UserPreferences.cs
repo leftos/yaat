@@ -822,6 +822,11 @@ public sealed partial class UserPreferences
 
     public bool IsVStripsPoppedOut => _data.IsVStripsPoppedOut;
     public bool IsVTdlsPoppedOut => _data.IsVTdlsPoppedOut;
+
+    /// <summary>
+    /// The vTDLS dark mode saved by older builds. No longer read or written by the desktop app: vTDLS follows the app
+    /// theme, and its Facility Menu toggle is a temporary override. Kept so the field round-trips in preferences.json.
+    /// </summary>
     public bool IsVTdlsDarkMode => _data.IsVTdlsDarkMode;
 
     public void SetVTdlsDarkMode(bool enabled)

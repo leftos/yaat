@@ -2020,7 +2020,7 @@ public partial class MainViewModel : ObservableObject
         // (mirrors the Strips behavior).
         var studentTdlsVm = new VTdlsViewModel(_connection, SendCommandForViewCoreAsync, () => _preferences.UserInitials)
         {
-            IsDarkMode = _preferences.IsVTdlsDarkMode,
+            IsDarkMode = CurrentAppIsDark,
             ZoomScale = _preferences.TdlsZoomPercent / 100.0,
         };
         TdlsEntries.Add(new VTdlsDockEntryViewModel(studentTdlsVm, isStudentEntry: true));
