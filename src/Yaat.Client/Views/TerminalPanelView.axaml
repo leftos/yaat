@@ -57,7 +57,6 @@
           Content="CMD"
           FontSize="10"
           Padding="4,1"
-          Foreground="White"
           ToolTip.Tip="Show commands. Shift+Click: solo (toggle to restore)."
         />
         <ToggleButton
@@ -66,7 +65,6 @@
           Content="RSP"
           FontSize="10"
           Padding="4,1"
-          Foreground="LightGray"
           ToolTip.Tip="Show responses. Shift+Click: solo (toggle to restore)."
         />
         <ToggleButton
@@ -75,7 +73,6 @@
           Content="SYS"
           FontSize="10"
           Padding="4,1"
-          Foreground="Gray"
           ToolTip.Tip="Show system messages. Shift+Click: solo (toggle to restore)."
         />
         <ToggleButton
@@ -84,7 +81,6 @@
           Content="SAY"
           FontSize="10"
           Padding="4,1"
-          Foreground="Green"
           ToolTip.Tip="Show pilot/SAY transmissions. Shift+Click: solo (toggle to restore)."
         />
         <ToggleButton
@@ -93,7 +89,6 @@
           Content="WRN"
           FontSize="10"
           Padding="4,1"
-          Foreground="Orange"
           ToolTip.Tip="Show warnings. Shift+Click: solo (toggle to restore)."
         />
         <ToggleButton
@@ -102,7 +97,6 @@
           Content="ERR"
           FontSize="10"
           Padding="4,1"
-          Foreground="Red"
           ToolTip.Tip="Show errors. Shift+Click: solo (toggle to restore)."
         />
         <ToggleButton
@@ -111,7 +105,6 @@
           Content="CHAT"
           FontSize="10"
           Padding="4,1"
-          Foreground="Cyan"
           ToolTip.Tip="Show chat. Shift+Click: solo (toggle to restore)."
         />
         <ToggleButton
@@ -120,7 +113,6 @@
           Content="TDLS"
           FontSize="10"
           Padding="4,1"
-          Foreground="#FFB000"
           ToolTip.Tip="Show vTDLS PDC broadcasts. Shift+Click: solo (toggle to restore)."
         />
         <ToggleButton
@@ -129,7 +121,6 @@
           Content="STRP"
           FontSize="10"
           Padding="4,1"
-          Foreground="#C586C0"
           ToolTip.Tip="Show flight-strip commands and feedback. Shift+Click: solo (toggle to restore)."
         />
       </StackPanel>
@@ -143,8 +134,8 @@
       FontFamily="{StaticResource MonoFont}"
       FontSize="{Binding TerminalFontSize}"
       WordWrap="True"
-      Background="#1A1A1E"
-      Foreground="White"
+      Background="{DynamicResource YaatConsoleBackgroundBrush}"
+      Foreground="{DynamicResource YaatTextBrush}"
       Padding="4"
       HorizontalScrollBarVisibility="Disabled"
       VerticalScrollBarVisibility="Auto"

@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using AvaloniaEdit;
 using AvaloniaEdit.Document;
@@ -41,11 +42,13 @@ public partial class TerminalPanelView : UserControl
         base.OnLoaded(e);
 
         UserPreferences? prefs = (DataContext as MainViewModel)?.Preferences;
-        _colorizer = new TerminalColorizer(_lineKinds, () => prefs?.TerminalColors ?? Yaat.Client.Models.TerminalColorScheme.Default);
+        _colorizer = new TerminalColorizer(_lineKinds, () => ThemedScheme(prefs));
         TerminalEditor.TextArea.TextView.LineTransformers.Add(_colorizer);
         TerminalEditor.TextArea.Caret.CaretBrush = Brushes.Transparent;
+        ApplyToggleColors(ThemedScheme(prefs));
 
         prefs?.TerminalColorsChanged += OnTerminalColorsChanged;
+        ActualThemeVariantChanged += OnActualThemeVariantChanged;
 
         _scrollViewer = TerminalEditor.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
         _scrollViewer?.ScrollChanged += OnScrollChanged;
@@ -77,17 +80,35 @@ public partial class TerminalPanelView : UserControl
         }
     }
 
-    private void OnTerminalColorsChanged()
+    private void OnTerminalColorsChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(RecolorTerminal);
+
+    private void OnActualThemeVariantChanged(object? sender, EventArgs e) => RecolorTerminal();
+
+    /// <summary>
+    /// Redraws the log and the filter toggles in the scheme for the current theme: customized colors as set, the rest
+    /// at the dark or light defaults.
+    /// </summary>
+    private void RecolorTerminal()
     {
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        _colorizer?.ReloadColors();
+        ApplyToggleColors(ThemedScheme((DataContext as MainViewModel)?.Preferences));
+        TerminalEditor.TextArea.TextView.Redraw();
+    }
+
+    private TerminalColorScheme ThemedScheme(UserPreferences? prefs) =>
+        (prefs?.TerminalColors ?? TerminalColorScheme.Default).ForTheme(ActualThemeVariant != ThemeVariant.Light);
+
+    private void ApplyToggleColors(TerminalColorScheme scheme)
+    {
+        foreach ((ToggleButton toggle, TerminalEntryKind kind) in EnumerateCategoryToggles())
         {
-            _colorizer?.ReloadColors();
-            TerminalEditor.TextArea.TextView.Redraw();
-        });
+            toggle.Foreground = new SolidColorBrush(Color.Parse(scheme.For(kind)));
+        }
     }
 
     protected override void OnUnloaded(Avalonia.Interactivity.RoutedEventArgs e)
     {
+        ActualThemeVariantChanged -= OnActualThemeVariantChanged;
         TerminalEditor.RemoveHandler(ContextRequestedEvent, OnTerminalContextRequested);
 
         foreach ((ToggleButton? toggle, TerminalEntryKind _) in EnumerateCategoryToggles())

@@ -56,6 +56,42 @@ public sealed record TerminalColorScheme(
             DefaultStrip
         );
 
+    /// <summary>
+    /// The default scheme for a light app theme: the same hues as <see cref="Default"/>, darkened to read on a white
+    /// console.
+    /// </summary>
+    public static TerminalColorScheme LightDefault { get; } =
+        new("#1B1C1E", "#3A3D42", "#6B7078", "#1E7B34", "#1E7B34", "#B35C00", "#C62828", "#00838F", "#8A6100", "#8E3B8A");
+
+    /// <summary>
+    /// The scheme to draw with in the given app theme. Dark returns this scheme unchanged. Light swaps each color still
+    /// at its dark default (compared case-insensitively) for its light default, and keeps every color the operator
+    /// customized.
+    /// </summary>
+    public TerminalColorScheme ForTheme(bool isDark)
+    {
+        if (isDark)
+        {
+            return this;
+        }
+
+        return new(
+            Swap(Command, DefaultCommand, LightDefault.Command),
+            Swap(Response, DefaultResponse, LightDefault.Response),
+            Swap(System, DefaultSystem, LightDefault.System),
+            Swap(Say, DefaultSay, LightDefault.Say),
+            Swap(PilotSpeech, DefaultPilotSpeech, LightDefault.PilotSpeech),
+            Swap(Warning, DefaultWarning, LightDefault.Warning),
+            Swap(Error, DefaultError, LightDefault.Error),
+            Swap(Chat, DefaultChat, LightDefault.Chat),
+            Swap(Tdls, DefaultTdls, LightDefault.Tdls),
+            Swap(Strip, DefaultStrip, LightDefault.Strip)
+        );
+    }
+
+    private static string Swap(string current, string darkDefault, string lightDefault) =>
+        string.Equals(current, darkDefault, StringComparison.OrdinalIgnoreCase) ? lightDefault : current;
+
     public string For(TerminalEntryKind kind) =>
         kind switch
         {
