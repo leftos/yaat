@@ -1218,12 +1218,13 @@
 - [ ] YAAT-3406 Fly no hold-in-lieu on a DCT to an RNAV IF/IAF from inside its TAA NoPT sector
 - [ ] YAAT-3407 Decide the speed after a DCT rebuilds the approach from a vectored intercept that had slowed to 1.3 x FAS
 - [ ] YAAT-3431 A lone CFIX on a cleared approach cancels the approach clearance instead of stamping the fix
-- [ ] YAAT-3443 A queued DCT that no longer keeps the approach silently does nothing when its AT trigger fires · release vNext
+- [/] YAAT-3443 A queued DCT that no longer keeps the approach silently does nothing when its AT trigger fires · release vNext
 - [ ] YAAT-3448 Kept-DCT crossing follow-ups: hold-in-lieu ignores a later crossing, lead-in copies lose published altitudes, queued refusals unspoken
 - [ ] YAAT-3449 Speak the unable when a queued block's crossing is refused at fire time
 - [ ] YAAT-3450 Keep the approach on a DCT with a crossing issued inside a hold-in-lieu or procedure turn
 - [ ] YAAT-3451 Cancel controller crossings on the approach chain when a CM or DM omits them
 - [ ] YAAT-3452 Honour an earlier, uncancelled crossing at a lead-in after a DCT that does not restate it (owner question)
+- [ ] YAAT-3477 A queued block's command applies on fire even when the phase would refuse it live
 
 ## Traffic pattern and airborne FOLLOW
 
@@ -1988,6 +1989,7 @@
 - [ ] YAAT-3434 bug_bundle.py: list a session's ASDE-X alerts with sim time, and map log wall-clock times to sim t
 - [ ] YAAT-3446 ASDE-X parity plan: stale "configured taxiways" row and line references
 - [ ] YAAT-3454 Give ConflictAlertDetector and AutoRouter their SimLog loggers
+- [ ] YAAT-3476 Remove the client session clock once the SSA reads the real-world clock
 
 ## Backlog
 
@@ -2063,6 +2065,7 @@
 - [ ] YAAT-3344 Auto go-around: a LAHSO lander braking to its hold-short point is watched to 15 s though it will stop
 - [ ] YAAT-3362 STARS MAP LIST popup clips its footer hint and draws the caret over the search text
 - [ ] YAAT-3368 PUSHP: note a stop beside an occupied lead-in
+- [ ] YAAT-3475 CFR departure reads DateTime.UtcNow inside Yaat.Sim (ActionArms): use the session clock
 
 ## Design files
 
