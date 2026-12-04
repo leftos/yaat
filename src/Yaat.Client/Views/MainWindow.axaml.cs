@@ -77,6 +77,7 @@ public partial class MainWindow : Window
         // Apply the saved Interface font size into the app-level dynamic resources
         // so tabs/buttons/lists/panels render at the user's preferred size from launch.
         App.ApplyInterfaceFontSize(vm.Preferences.InterfaceFontSize);
+        App.ApplyTheme(vm.Preferences.AppTheme);
 
         _geometryHelper = new WindowGeometryHelper(this, vm.Preferences, "Main", 1200, 700);
         _geometryHelper.Restore();
@@ -3423,6 +3424,7 @@ public partial class MainWindow : Window
                 vm.DataGridScale = settingsVm.DataGridFontSize / 12.0;
                 vm.TerminalFontSize = settingsVm.TerminalFontSize;
                 App.ApplyInterfaceFontSize(settingsVm.InterfaceFontSize);
+                App.ApplyTheme((AppThemeMode)settingsVm.SelectedAppThemeIndex);
                 vm.ApplyStripsZoomPercent(settingsVm.StripsZoomPercent);
                 vm.ApplyTdlsZoomPercent(settingsVm.TdlsZoomPercent);
                 vm.Preferences.SetAssignmentTint(settingsVm.AssignmentTintEnabled, settingsVm.AssignmentTintColor);
@@ -3443,6 +3445,7 @@ public partial class MainWindow : Window
         vm.DataGridScale = vm.Preferences.DataGridFontSize / 12.0;
         vm.TerminalFontSize = vm.Preferences.TerminalFontSize;
         App.ApplyInterfaceFontSize(vm.Preferences.InterfaceFontSize);
+        App.ApplyTheme(vm.Preferences.AppTheme);
         vm.ApplyStripsZoomPercent(vm.Preferences.StripsZoomPercent);
         vm.ApplyTdlsZoomPercent(vm.Preferences.TdlsZoomPercent);
         vm.RefreshIsSpeechEnabledFromPrefs();
@@ -3479,6 +3482,7 @@ public partial class MainWindow : Window
         vm.DataGridScale = snapshot.DataGridScale;
         vm.TerminalFontSize = snapshot.TerminalFontSize;
         App.ApplyInterfaceFontSize(snapshot.InterfaceFontSize);
+        App.ApplyTheme(snapshot.Theme);
         vm.ApplyStripsZoomPercent(snapshot.StripsZoomPercent);
         vm.ApplyTdlsZoomPercent(snapshot.TdlsZoomPercent);
         vm.Preferences.SetAssignmentTint(snapshot.AssignmentTintEnabled, snapshot.AssignmentTintColor);
@@ -3505,6 +3509,7 @@ public partial class MainWindow : Window
         string SelectedColor,
         double TerminalFontSize,
         int InterfaceFontSize,
+        AppThemeMode Theme,
         int StripsZoomPercent,
         int TdlsZoomPercent,
         ScopeBarScales BarScales
@@ -3526,6 +3531,7 @@ public partial class MainWindow : Window
                 vm.Preferences.SelectedColor,
                 vm.TerminalFontSize,
                 vm.Preferences.InterfaceFontSize,
+                vm.Preferences.AppTheme,
                 vm.Preferences.StripsZoomPercent,
                 vm.Preferences.TdlsZoomPercent,
                 vm.Preferences.BarScales

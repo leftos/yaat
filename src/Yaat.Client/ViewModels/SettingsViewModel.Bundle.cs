@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -314,6 +315,11 @@ public partial class SettingsViewModel
 
     private static (string Key, BundledField Field)[] DisplayFields() =>
         [
+            Field(
+                "appTheme",
+                vm => ((AppThemeMode)vm.SelectedAppThemeIndex).ToString(),
+                (vm, v) => vm.SelectedAppThemeIndex = (int)Enum.Parse<AppThemeMode>(v)
+            ),
             Field("radarDatablockFontSize", vm => vm.RadarDatablockFontSize, (vm, v) => vm.RadarDatablockFontSize = v),
             Field(
                 "starsScopeTextStyle",

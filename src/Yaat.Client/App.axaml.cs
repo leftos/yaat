@@ -2,12 +2,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Automation;
 using Yaat.Client.Automation.Tools;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Logging;
+using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views;
@@ -66,6 +68,22 @@ public class App : Application
         Current.Resources["UiFontSize"] = (double)clamped;
         Current.Resources["UiFontSizeSubtle"] = (double)Math.Max(8, clamped - 1);
         Current.Resources["UiFontSizeHeader"] = (double)(clamped + 1);
+    }
+
+    /// <summary>Applies the interface theme app-wide; <see cref="AppThemeMode.System"/> follows the OS.</summary>
+    public static void ApplyTheme(AppThemeMode mode)
+    {
+        if (Current is null)
+        {
+            return;
+        }
+
+        Current.RequestedThemeVariant = mode switch
+        {
+            AppThemeMode.Light => ThemeVariant.Light,
+            AppThemeMode.System => ThemeVariant.Default,
+            _ => ThemeVariant.Dark,
+        };
     }
 
     public override void OnFrameworkInitializationCompleted()

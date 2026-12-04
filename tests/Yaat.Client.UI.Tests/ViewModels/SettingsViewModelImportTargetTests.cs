@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
+using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 using Yaat.Sim.Commands;
@@ -267,6 +268,7 @@ public class SettingsViewModelImportTargetTests : IDisposable
                     .Concat(Enum.GetNames<SoloAdvisoryPrefill>())
                     .Concat(Enum.GetNames<ScopeFieldMenuStyle>())
                     .Concat(Enum.GetNames<ScopeTextStyle>())
+                    .Concat(Enum.GetNames<AppThemeMode>())
                     .Select(s => (JsonNode?)JsonValue.Create(s)),
             ],
         };

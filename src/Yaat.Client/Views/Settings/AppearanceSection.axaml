@@ -9,6 +9,13 @@
     <StackPanel Margin="16,8,16,16" Spacing="12">
       <Border Classes="card">
         <StackPanel Spacing="12">
+          <TextBlock Text="Theme" FontWeight="SemiBold" />
+          <TextBlock Text="Theme (dark / light)" Foreground="{DynamicResource SubtleTextBrush}" />
+          <ComboBox ItemsSource="{Binding AppThemeOptions}" SelectedIndex="{Binding SelectedAppThemeIndex}" Width="200" HorizontalAlignment="Left" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card">
+        <StackPanel Spacing="12">
           <TextBlock Text="Font Sizes" FontWeight="SemiBold" />
           <Grid ColumnDefinitions="200,120" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
             <TextBlock Grid.Row="0" Grid.Column="0" Text="Aircraft List" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
