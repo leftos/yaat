@@ -9,7 +9,7 @@
   x:CompileBindings="True"
   Icon="avares://Yaat.Client/Resources/icon.png"
   Title="Spawn planner"
-  Background="#1F1F1F"
+  Background="{DynamicResource YaatWindowBackgroundBrush}"
   Width="1100"
   Height="760"
   MinWidth="800"
@@ -20,26 +20,26 @@
     <Style Selector="TextBlock.section">
       <Setter Property="FontSize" Value="12" />
       <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
       <Setter Property="Margin" Value="0,10,0,4" />
     </Style>
     <Style Selector="TextBlock.label">
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="#B0B0B0" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.help">
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="#B0B0B0" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.warning">
-      <Setter Property="Foreground" Value="#E0A33A" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatWarningBrush}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="Border.panel">
-      <Setter Property="Background" Value="#242424" />
-      <Setter Property="BorderBrush" Value="#3D3D3D" />
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Padding" Value="8" />
     </Style>
@@ -242,15 +242,19 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:SpawnPreviewRow">
                 <Grid ColumnDefinitions="*,80,110,64,64" Margin="0,1">
-                  <TextBlock Text="{Binding Callsign}" Foreground="#D4D4D4" />
-                  <TextBlock Grid.Column="1" Text="{Binding AircraftType}" Foreground="#D4D4D4" />
-                  <TextBlock Grid.Column="2" Text="{Binding OriginKey}" Foreground="#D4D4D4" />
+                  <TextBlock Text="{Binding Callsign}" Foreground="{DynamicResource YaatTextBrush}" />
+                  <TextBlock Grid.Column="1" Text="{Binding AircraftType}" Foreground="{DynamicResource YaatTextBrush}" />
+                  <TextBlock Grid.Column="2" Text="{Binding OriginKey}" Foreground="{DynamicResource YaatTextBrush}" />
                   <TextBlock
                     Grid.Column="3"
                     Text="{Binding CurrentDelaySec, Converter={x:Static local:SpawnPlannerWindow.Time}}"
-                    Foreground="#B0B0B0"
+                    Foreground="{DynamicResource SubtleTextBrush}"
                   />
-                  <TextBlock Grid.Column="4" Text="{Binding NewDelaySec, Converter={x:Static local:SpawnPlannerWindow.Time}}" Foreground="White" />
+                  <TextBlock
+                    Grid.Column="4"
+                    Text="{Binding NewDelaySec, Converter={x:Static local:SpawnPlannerWindow.Time}}"
+                    Foreground="{DynamicResource YaatTextBrush}"
+                  />
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -268,7 +272,7 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
-                <TextBlock Text="{Binding}" Foreground="#D4D4D4" Margin="0,0,10,0" />
+                <TextBlock Text="{Binding}" Foreground="{DynamicResource YaatTextBrush}" Margin="0,0,10,0" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

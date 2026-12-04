@@ -7,17 +7,12 @@
   x:Class="Yaat.Client.Views.Settings.QuickCommandsSection"
   x:DataType="vm:SettingsViewModel"
 >
-  <UserControl.Resources>
-    <SolidColorBrush x:Key="QuickCommandWarningBrush" Color="#E8A33D" />
-    <SolidColorBrush x:Key="QuickCommandAccentBrush" Color="#7AA7F0" />
-    <SolidColorBrush x:Key="QuickCommandRowBorderBrush" Color="#2A3340" />
-  </UserControl.Resources>
   <DockPanel Margin="12">
     <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,8">
       <CheckBox x:Name="ShowQuickCommandIconsCheckBox" Content="Show quick command icons" IsChecked="{Binding ShowQuickCommandIcons}" />
       <TextBlock
         TextWrapping="Wrap"
-        FontSize="11"
+        FontSize="{DynamicResource UiFontSizeSmall}"
         Foreground="{DynamicResource SubtleTextBrush}"
         Margin="28,0,0,0"
         Text="Off: the menu lists its quick commands as text rows instead of icons."
@@ -28,7 +23,7 @@
       DockPanel.Dock="Top"
       TextWrapping="Wrap"
       Foreground="{DynamicResource SubtleTextBrush}"
-      FontSize="11"
+      FontSize="{DynamicResource UiFontSizeSmall}"
       Margin="0,0,0,8"
       Text="The commands an aircraft's right-click menu offers first, situation by situation. Every command with an icon shows on the icon strip at the top of the menu, grouped by category in this list's order; the rest list as text below it. Turn off Show quick command icons to list them as text rows instead. Drag a row by its handle to reorder it."
     />
@@ -92,7 +87,7 @@
               <TextBlock
                 DockPanel.Dock="Right"
                 Text="⚠"
-                Foreground="{StaticResource QuickCommandWarningBrush}"
+                Foreground="{DynamicResource YaatWarningBrush}"
                 Margin="4,0,0,0"
                 IsVisible="{Binding HasErrors}"
                 ToolTip.Tip="A custom command here needs fixing"
@@ -100,7 +95,7 @@
               <TextBlock
                 DockPanel.Dock="Right"
                 Text="●"
-                Foreground="{StaticResource QuickCommandAccentBrush}"
+                Foreground="{DynamicResource YaatAccentBrush}"
                 Margin="4,0,0,0"
                 IsVisible="{Binding IsChanged}"
                 ToolTip.Tip="Changed from the default"
@@ -118,7 +113,7 @@
         <TextBlock Text="Menu preview" FontWeight="SemiBold" />
         <TextBlock
           TextWrapping="Wrap"
-          FontSize="11"
+          FontSize="{DynamicResource UiFontSizeSmall}"
           Foreground="{DynamicResource SubtleTextBrush}"
           Text="Every command is shown, whether or not it applies to a given aircraft."
         />
@@ -129,7 +124,7 @@
             VerticalAlignment="Top"
             Padding="6"
             CornerRadius="4"
-            Background="#2B2B2B"
+            Background="{DynamicResource YaatSurfaceRaisedBrush}"
             Margin="0,0,8,0"
           />
           <WrapPanel x:Name="PreviewTextEntries" VerticalAlignment="Top" />
@@ -141,7 +136,7 @@
           <ItemsControl x:Name="EntryList">
             <ItemsControl.DataTemplates>
               <DataTemplate DataType="vm:QuickCommandEntryRow">
-                <Border Padding="2,4" BorderBrush="{StaticResource QuickCommandRowBorderBrush}" BorderThickness="0,0,0,1">
+                <Border Padding="2,4" BorderBrush="{DynamicResource YaatDividerBrush}" BorderThickness="0,0,0,1">
                   <Grid ColumnDefinitions="Auto,30,*,170,Auto" RowDefinitions="Auto,Auto,Auto">
                     <Border
                       Grid.RowSpan="3"
@@ -189,7 +184,7 @@
                       Grid.Column="4"
                       Content="X"
                       Padding="4,0"
-                      FontSize="11"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
                       VerticalAlignment="Center"
                       ToolTip.Tip="Remove"
                       Command="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).RemoveQuickCommandEntryCommand}"
@@ -210,7 +205,7 @@
                       Classes="row-warning"
                       Margin="0,4,0,0"
                       TextWrapping="Wrap"
-                      Foreground="{StaticResource QuickCommandWarningBrush}"
+                      Foreground="{DynamicResource YaatWarningBrush}"
                       IsVisible="{Binding HasError}"
                       Text="{Binding ValidationMessage, StringFormat='⚠ {0}'}"
                     />
@@ -220,7 +215,7 @@
             </ItemsControl.DataTemplates>
           </ItemsControl>
           <Canvas IsHitTestVisible="False">
-            <Border x:Name="DropIndicator" Height="2" Background="{StaticResource QuickCommandAccentBrush}" IsVisible="False" />
+            <Border x:Name="DropIndicator" Height="2" Background="{DynamicResource YaatAccentBrush}" IsVisible="False" />
           </Canvas>
         </Panel>
       </ScrollViewer>

@@ -9,7 +9,7 @@
   <UserControl.Styles>
     <!-- Inactive / standby controllers are dimmed, as in CRC. -->
     <Style Selector="TextBlock.dimmed">
-      <Setter Property="Foreground" Value="#6E7479" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
     </Style>
     <!-- Selectable controller rows span the full width. -->
     <Style Selector="ListBox.controllers ListBoxItem">
@@ -27,12 +27,18 @@
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Button.grouphdr:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#14FFFFFF" />
+      <Setter Property="Background" Value="{DynamicResource YaatAlternateRowBrush}" />
     </Style>
   </UserControl.Styles>
 
   <DockPanel>
-    <Border DockPanel.Dock="Top" Padding="8,5" Background="#0AFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="0,0,0,1">
+    <Border
+      DockPanel.Dock="Top"
+      Padding="8,5"
+      Background="{DynamicResource YaatAlternateRowBrush}"
+      BorderBrush="{DynamicResource YaatDividerBrush}"
+      BorderThickness="0,0,0,1"
+    >
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Grid.Column="0" Text="Controllers" FontWeight="SemiBold" VerticalAlignment="Center" />
         <Button Grid.Column="1" Content="Refresh" Padding="8,2" Command="{Binding RefreshOnlineControllersCommand}" />
@@ -60,10 +66,10 @@
                     Text="{Binding Header}"
                     FontWeight="Bold"
                     FontSize="{DynamicResource UiFontSizeHeader}"
-                    Foreground="#2DD4BF"
+                    Foreground="{DynamicResource YaatAccentBrush}"
                   />
-                  <TextBlock Grid.Column="1" Text="▾" Foreground="#2DD4BF" IsVisible="{Binding IsExpanded}" />
-                  <TextBlock Grid.Column="1" Text="▸" Foreground="#2DD4BF" IsVisible="{Binding !IsExpanded}" />
+                  <TextBlock Grid.Column="1" Text="▾" Foreground="{DynamicResource YaatAccentBrush}" IsVisible="{Binding IsExpanded}" />
+                  <TextBlock Grid.Column="1" Text="▸" Foreground="{DynamicResource YaatAccentBrush}" IsVisible="{Binding !IsExpanded}" />
                 </Grid>
               </Button>
               <ListBox
@@ -78,19 +84,24 @@
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="svc:OnlineControllerDto">
                     <Grid ColumnDefinitions="48,*,Auto" ToolTip.Tip="{Binding Tooltip}">
-                      <TextBlock Grid.Column="0" Text="{Binding HandoffId}" Foreground="White" Classes.dimmed="{Binding !IsActive}" />
+                      <TextBlock
+                        Grid.Column="0"
+                        Text="{Binding HandoffId}"
+                        Foreground="{DynamicResource YaatTextBrush}"
+                        Classes.dimmed="{Binding !IsActive}"
+                      />
                       <TextBlock
                         Grid.Column="1"
                         Text="{Binding DisplayName}"
                         TextTrimming="CharacterEllipsis"
-                        Foreground="White"
+                        Foreground="{DynamicResource YaatTextBrush}"
                         Classes.dimmed="{Binding !IsActive}"
                       />
                       <TextBlock
                         Grid.Column="2"
                         Text="{Binding Frequency}"
                         Margin="12,0,0,0"
-                        Foreground="White"
+                        Foreground="{DynamicResource YaatTextBrush}"
                         Classes.dimmed="{Binding !IsActive}"
                       />
                     </Grid>

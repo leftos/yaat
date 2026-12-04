@@ -94,7 +94,7 @@
             x:Name="ImportErrorText"
             Text="{Binding ImportError}"
             IsVisible="{Binding HasImportError}"
-            Foreground="#FF6B6B"
+            Foreground="{DynamicResource YaatDangerBrush}"
             TextWrapping="Wrap"
             Margin="0,0,0,8"
           />
@@ -163,7 +163,7 @@
                           <TextBlock
                             Text="{Binding Error}"
                             IsVisible="{Binding HasError}"
-                            Foreground="#FF6B6B"
+                            Foreground="{DynamicResource YaatDangerBrush}"
                             TextWrapping="Wrap"
                             Margin="32,0,0,0"
                           />
@@ -190,7 +190,7 @@
                             >
                               <StackPanel Spacing="4">
                                 <TextBlock Text="{Binding IncomingName}" FontWeight="SemiBold" />
-                                <TextBlock Text="{Binding ExistingDisplay}" Foreground="#DCDCAA" FontSize="12" />
+                                <TextBlock Text="{Binding ExistingDisplay}" Foreground="{DynamicResource YaatWarningBrush}" FontSize="12" />
                                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
                                   <TextBlock Text="Action:" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
                                   <ComboBox
@@ -209,8 +209,8 @@
                                   <TextBlock
                                     Text="{Binding RenameError}"
                                     IsVisible="{Binding HasRenameError}"
-                                    Foreground="#FF6B6B"
-                                    FontSize="11"
+                                    Foreground="{DynamicResource YaatDangerBrush}"
+                                    FontSize="{DynamicResource UiFontSizeSmall}"
                                     VerticalAlignment="Center"
                                   />
                                 </StackPanel>

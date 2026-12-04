@@ -23,7 +23,7 @@
           <TextBlock
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             Text="Admin mode allows you to see all scenarios running on the server, filter the aircraft list by scenario, and manage aircraft across all scenarios."
           />
         </StackPanel>

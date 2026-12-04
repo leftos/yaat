@@ -7,7 +7,7 @@
   x:CompileBindings="True"
   Icon="avares://Yaat.Client/Resources/icon.png"
   Title="Export RPO sheet"
-  Background="#1F1F1F"
+  Background="{DynamicResource YaatWindowBackgroundBrush}"
   Width="560"
   Height="560"
   MinWidth="380"
@@ -20,24 +20,37 @@
       Text="Tick the working copies to write; each becomes one sheet after the Summary sheet."
       TextWrapping="Wrap"
       FontSize="12"
-      Foreground="#D0D0D0"
+      Foreground="{DynamicResource YaatTextBrush}"
     />
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,8,0,8">
       <Button x:Name="SelectAllButton" Content="Select all" Command="{Binding SelectAllCommand}" Padding="8,3" />
       <Button x:Name="SelectNoneButton" Content="Select none" Command="{Binding SelectNoneCommand}" Padding="8,3" />
-      <TextBlock x:Name="SelectedCountText" Text="{Binding SelectedCountText}" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" />
+      <TextBlock
+        x:Name="SelectedCountText"
+        Text="{Binding SelectedCountText}"
+        FontSize="{DynamicResource UiFontSizeSmall}"
+        Foreground="{DynamicResource SubtleTextBrush}"
+        VerticalAlignment="Center"
+      />
     </StackPanel>
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,10,0,0">
-      <TextBlock x:Name="StatusLine" Text="{Binding StatusText}" TextWrapping="Wrap" FontSize="11" Foreground="#D0D0D0" VerticalAlignment="Center" />
+      <TextBlock
+        x:Name="StatusLine"
+        Text="{Binding StatusText}"
+        TextWrapping="Wrap"
+        FontSize="{DynamicResource UiFontSizeSmall}"
+        Foreground="{DynamicResource YaatTextBrush}"
+        VerticalAlignment="Center"
+      />
       <Button Grid.Column="1" x:Name="ExportButton" Classes="accent" Content="Export…" Command="{Binding ExportCommand}" Padding="10,4" />
     </Grid>
-    <Border BorderBrush="#3D3D3D" BorderThickness="1" Background="#242424" Padding="6">
+    <Border BorderBrush="{DynamicResource YaatBorderBrush}" BorderThickness="1" Background="{DynamicResource YaatSurfaceBrush}" Padding="6">
       <Panel>
         <TextBlock
           x:Name="NoCopiesText"
           Text="{x:Static vm:RpoSheetViewModel.NoCopiesText}"
           IsVisible="{Binding !HasCopies}"
-          Foreground="#B0B0B0"
+          Foreground="{DynamicResource SubtleTextBrush}"
           HorizontalAlignment="Center"
           VerticalAlignment="Center"
         />
@@ -47,8 +60,13 @@
               <DataTemplate x:DataType="vm:RpoSheetCopyViewModel">
                 <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding IsReadable}" Margin="0,1">
                   <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="{Binding Name}" Foreground="White" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding DetailText}" FontSize="11" Foreground="#909090" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Name}" Foreground="{DynamicResource YaatTextBrush}" VerticalAlignment="Center" />
+                    <TextBlock
+                      Text="{Binding DetailText}"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
+                      Foreground="{DynamicResource SubtleTextBrush}"
+                      VerticalAlignment="Center"
+                    />
                   </StackPanel>
                 </CheckBox>
               </DataTemplate>

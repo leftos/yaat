@@ -22,7 +22,7 @@
               Text="Controls whether the command signature help tooltip appears above or below the command input."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
             />
           </StackPanel>
           <StackPanel Spacing="4">
@@ -31,7 +31,7 @@
               Text="The top suggestion is highlighted automatically once you've typed part of a value (or manually via Up/Down); pressing Enter inserts the highlighted suggestion before sending — equivalent to pressing Tab then Enter. When off, Enter sends the typed text as-is."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
             />
           </StackPanel>
         </StackPanel>

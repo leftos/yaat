@@ -15,7 +15,7 @@
         Text="Choose the aircraft list's columns by right-clicking a column header."
         TextWrapping="Wrap"
         Foreground="{DynamicResource SubtleTextBrush}"
-        FontSize="11"
+        FontSize="{DynamicResource UiFontSizeSmall}"
       />
     </StackPanel>
   </ScrollViewer>

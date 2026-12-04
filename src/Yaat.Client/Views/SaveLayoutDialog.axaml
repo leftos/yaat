@@ -12,7 +12,7 @@
   <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto">
     <TextBlock Grid.Row="0" Text="Layout name" Margin="0,0,0,4" />
     <TextBox Grid.Row="1" x:Name="NameTextBox" Margin="0,0,0,8" />
-    <TextBlock Grid.Row="2" x:Name="StatusText" Foreground="#FFB85C5C" IsVisible="False" TextWrapping="Wrap" />
+    <TextBlock Grid.Row="2" x:Name="StatusText" Foreground="{DynamicResource YaatDangerBrush}" IsVisible="False" TextWrapping="Wrap" />
     <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
       <Button x:Name="OkButton" Content="Save" Width="80" Margin="0,0,8,0" IsDefault="True" />
       <Button x:Name="CancelButton" Content="Cancel" Width="80" IsCancel="True" />

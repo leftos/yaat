@@ -18,7 +18,7 @@
       x:Name="NotesCountText"
       DockPanel.Dock="Bottom"
       Margin="0,6,0,0"
-      FontSize="11"
+      FontSize="{DynamicResource UiFontSizeSmall}"
       Foreground="{DynamicResource SubtleTextBrush}"
       Text="{Binding CountText}"
     />

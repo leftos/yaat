@@ -7,7 +7,7 @@
   x:CompileBindings="True"
   Icon="avares://Yaat.Client/Resources/icon.png"
   Title="N-number finder"
-  Background="#1F1F1F"
+  Background="{DynamicResource YaatWindowBackgroundBrush}"
   Width="900"
   Height="600"
   MinWidth="640"
@@ -17,13 +17,28 @@
   <DockPanel Margin="12">
     <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
       <StackPanel Orientation="Horizontal" Spacing="10">
-        <TextBlock Text="Radius (NM):" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" />
+        <TextBlock
+          Text="Radius (NM):"
+          FontSize="{DynamicResource UiFontSizeSmall}"
+          Foreground="{DynamicResource SubtleTextBrush}"
+          VerticalAlignment="Center"
+        />
         <!-- Bounds are UserPreferences.NNumberFinderMinRadiusNm (1) and NNumberFinderMaxRadiusNm (250). -->
         <NumericUpDown x:Name="RadiusBox" Value="{Binding RadiusNm}" Minimum="1" Maximum="250" Increment="5" FormatString="0" Width="110" />
-        <TextBlock Text="Rows:" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" />
+        <TextBlock
+          Text="Rows:"
+          FontSize="{DynamicResource UiFontSizeSmall}"
+          Foreground="{DynamicResource SubtleTextBrush}"
+          VerticalAlignment="Center"
+        />
         <!-- Bounds are UserPreferences.NNumberFinderMinRows (1) and NNumberFinderMaxRowsLimit (2000). -->
         <NumericUpDown x:Name="MaxRowsBox" Value="{Binding MaxRows}" Minimum="1" Maximum="2000" Increment="50" FormatString="0" Width="110" />
-        <TextBlock Text="Type:" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" />
+        <TextBlock
+          Text="Type:"
+          FontSize="{DynamicResource UiFontSizeSmall}"
+          Foreground="{DynamicResource SubtleTextBrush}"
+          VerticalAlignment="Center"
+        />
         <TextBox x:Name="TypeFilterBox" Text="{Binding TypeFilter}" PlaceholderText="any" Width="80" />
         <CheckBox x:Name="HideHelicoptersBox" Content="Hide helicopters" IsChecked="{Binding ExcludeHelicopters}" />
       </StackPanel>
@@ -31,14 +46,14 @@
         x:Name="AirportMessageText"
         Text="{Binding AirportMessage}"
         IsVisible="{Binding AirportMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
-        Foreground="#E0A040"
+        Foreground="{DynamicResource YaatWarningBrush}"
       />
       <StackPanel x:Name="DownloadPanel" Orientation="Horizontal" Spacing="10" IsVisible="{Binding ShowsDownload}">
-        <TextBlock Text="{x:Static vm:NNumberFinderViewModel.NoStoreText}" Foreground="White" VerticalAlignment="Center" />
+        <TextBlock Text="{x:Static vm:NNumberFinderViewModel.NoStoreText}" Foreground="{DynamicResource YaatTextBrush}" VerticalAlignment="Center" />
         <Button x:Name="DownloadButton" Content="{Binding DownloadText}" Command="{Binding DownloadCommand}" Padding="8,3" />
       </StackPanel>
       <StackPanel x:Name="StalePanel" Orientation="Horizontal" Spacing="10" IsVisible="{Binding ShowsStale}">
-        <TextBlock Text="{Binding StaleText}" Foreground="#E0A040" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding StaleText}" Foreground="{DynamicResource YaatWarningBrush}" VerticalAlignment="Center" />
         <Button x:Name="RebuildButton" Content="Rebuild" Command="{Binding DownloadCommand}" Padding="8,3" />
       </StackPanel>
       <StackPanel x:Name="BuildingPanel" Orientation="Horizontal" Spacing="10" IsVisible="{Binding ShowsBuilding}">
@@ -51,25 +66,36 @@
           Width="240"
           VerticalAlignment="Center"
         />
-        <TextBlock x:Name="StageText" Text="{Binding StageText}" Foreground="White" VerticalAlignment="Center" />
+        <TextBlock x:Name="StageText" Text="{Binding StageText}" Foreground="{DynamicResource YaatTextBrush}" VerticalAlignment="Center" />
         <Button x:Name="CancelButton" Content="Cancel" Command="{Binding CancelCommand}" Padding="8,3" />
       </StackPanel>
       <StackPanel x:Name="FailurePanel" Orientation="Horizontal" Spacing="10" IsVisible="{Binding ShowsFailure}">
-        <TextBlock Text="{Binding FailureText}" Foreground="#E06060" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="640" />
+        <TextBlock
+          Text="{Binding FailureText}"
+          Foreground="{DynamicResource YaatDangerBrush}"
+          VerticalAlignment="Center"
+          TextWrapping="Wrap"
+          MaxWidth="640"
+        />
         <Button x:Name="TryAgainButton" Content="Try again" Command="{Binding DownloadCommand}" Padding="8,3" />
       </StackPanel>
     </StackPanel>
     <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
       <Button x:Name="PickButton" DockPanel.Dock="Right" Content="Use for selected aircraft" Command="{Binding PickCommand}" Padding="8,3" />
-      <TextBlock Text="{x:Static vm:NNumberFinderViewModel.AttributionText}" FontSize="11" Foreground="#909090" VerticalAlignment="Center" />
+      <TextBlock
+        Text="{x:Static vm:NNumberFinderViewModel.AttributionText}"
+        FontSize="{DynamicResource UiFontSizeSmall}"
+        Foreground="{DynamicResource SubtleTextBrush}"
+        VerticalAlignment="Center"
+      />
     </DockPanel>
     <Grid RowDefinitions="Auto,*">
       <Grid ColumnDefinitions="100,70,*,200,100" Margin="12,0,12,4">
-        <TextBlock Grid.Column="0" Text="N-number" FontWeight="SemiBold" Foreground="#B0B0B0" />
-        <TextBlock Grid.Column="1" Text="Type" FontWeight="SemiBold" Foreground="#B0B0B0" />
-        <TextBlock Grid.Column="2" Text="Make and model" FontWeight="SemiBold" Foreground="#B0B0B0" />
-        <TextBlock Grid.Column="3" Text="Registered near" FontWeight="SemiBold" Foreground="#B0B0B0" />
-        <TextBlock Grid.Column="4" Text="Distance (NM)" FontWeight="SemiBold" Foreground="#B0B0B0" TextAlignment="Right" />
+        <TextBlock Grid.Column="0" Text="N-number" FontWeight="SemiBold" Foreground="{DynamicResource SubtleTextBrush}" />
+        <TextBlock Grid.Column="1" Text="Type" FontWeight="SemiBold" Foreground="{DynamicResource SubtleTextBrush}" />
+        <TextBlock Grid.Column="2" Text="Make and model" FontWeight="SemiBold" Foreground="{DynamicResource SubtleTextBrush}" />
+        <TextBlock Grid.Column="3" Text="Registered near" FontWeight="SemiBold" Foreground="{DynamicResource SubtleTextBrush}" />
+        <TextBlock Grid.Column="4" Text="Distance (NM)" FontWeight="SemiBold" Foreground="{DynamicResource SubtleTextBrush}" TextAlignment="Right" />
       </Grid>
       <ListBox x:Name="RowList" Grid.Row="1" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
         <ListBox.ItemTemplate>

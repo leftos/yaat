@@ -9,22 +9,22 @@
 >
   <UserControl.Styles>
     <Style Selector="TextBlock.ql">
-      <Setter Property="Foreground" Value="#B0B0B0" />
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
       <Setter Property="Margin" Value="0,0,0,2" />
     </Style>
     <Style Selector="TextBlock.cap">
-      <Setter Property="Foreground" Value="#8A8A8A" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="FontSize" Value="10.5" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.note">
-      <Setter Property="Foreground" Value="#B0B0B0" />
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.head">
-      <Setter Property="Foreground" Value="#B0B0B0" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="FontSize" Value="10.5" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
@@ -34,24 +34,24 @@
       <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Border.pill TextBlock">
-      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
     </Style>
     <Style Selector="Button.accent">
-      <Setter Property="Background" Value="#2F6FB0" />
-      <Setter Property="BorderBrush" Value="#3F86CC" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Background" Value="{DynamicResource YaatSelectionBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatAccentBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
     </Style>
     <Style Selector="Button.link">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="Foreground" Value="#7FB4E6" />
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatAccentBrush}" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
       <Setter Property="Padding" Value="7,4" />
     </Style>
     <Style Selector="Button.flat">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="Foreground" Value="#B0B0B0" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="Padding" Value="4,0" />
     </Style>
   </UserControl.Styles>
@@ -62,7 +62,7 @@
           Width="16"
           Height="16"
           VerticalAlignment="Center"
-          Stroke="#FFFFFF"
+          Stroke="{DynamicResource YaatTextBrush}"
           StrokeThickness="1.5"
           StrokeLineCap="Round"
           Data="M 11.2,7 A 4.2,4.2 0 1 1 2.8,7 A 4.2,4.2 0 1 1 11.2,7 M 10.2,10.2 L 13.8,13.8"
@@ -78,7 +78,7 @@
             Width="16"
             Height="16"
             VerticalAlignment="Center"
-            Stroke="#DDDDDD"
+            Stroke="{DynamicResource YaatTextBrush}"
             StrokeThickness="1.5"
             StrokeLineCap="Round"
             Data="M 11.2,7 A 4.2,4.2 0 1 1 2.8,7 A 4.2,4.2 0 1 1 11.2,7 M 10.2,10.2 L 13.8,13.8"
@@ -91,7 +91,7 @@
           <TextBlock Classes="ql" Text="From" />
           <TextBox x:Name="FromBox" Width="64" IsReadOnly="True" Focusable="False" Text="{Binding DepartureText, Mode=OneWay}" />
         </StackPanel>
-        <TextBlock Margin="0,22,6,0" Foreground="#8A8A8A" Text="→" />
+        <TextBlock Margin="0,22,6,0" Foreground="{DynamicResource SubtleTextBrush}" Text="→" />
         <StackPanel Margin="0,0,12,0">
           <TextBlock Classes="ql" Text="To" />
           <TextBox x:Name="ToBox" Width="64" IsReadOnly="True" Focusable="False" Text="{Binding DestinationText, Mode=OneWay}" />
@@ -140,27 +140,46 @@
     <ItemsControl x:Name="FailureList" ItemsSource="{Binding Failures}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="x:String">
-          <Border Margin="0,2,0,0" Padding="7,3" Background="#3A2020" BorderBrush="#6A3030" BorderThickness="1" CornerRadius="3">
+          <Border
+            Margin="0,2,0,0"
+            Padding="7,3"
+            Background="{DynamicResource YaatSurfaceRaisedBrush}"
+            BorderBrush="{DynamicResource YaatDangerBrush}"
+            BorderThickness="1"
+            CornerRadius="3"
+          >
             <Grid ColumnDefinitions="Auto,*">
               <Path
                 Width="16"
                 Height="16"
                 VerticalAlignment="Center"
-                Stroke="#FF9A9A"
+                Stroke="{DynamicResource YaatDangerBrush}"
                 StrokeThickness="1.5"
                 StrokeLineCap="Round"
                 Data="M 4.5,4.5 L 11.5,11.5 M 11.5,4.5 L 4.5,11.5"
               />
-              <TextBlock Grid.Column="1" Margin="6,0,0,0" FontSize="11" Foreground="#FFB0B0" TextWrapping="Wrap" Text="{Binding}" />
+              <TextBlock
+                Grid.Column="1"
+                Margin="6,0,0,0"
+                FontSize="{DynamicResource UiFontSizeSmall}"
+                Foreground="{DynamicResource YaatDangerBrush}"
+                TextWrapping="Wrap"
+                Text="{Binding}"
+              />
             </Grid>
           </Border>
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
     <TextBlock x:Name="SearchingText" Classes="ql" Text="Searching…" IsVisible="{Binding IsSearching}" />
-    <Border BorderBrush="#3D3D3D" BorderThickness="1" CornerRadius="3">
+    <Border BorderBrush="{DynamicResource YaatBorderBrush}" BorderThickness="1" CornerRadius="3">
       <StackPanel>
-        <Border Padding="7,3" Background="#2A2A2A" BorderBrush="#3D3D3D" BorderThickness="0,0,0,1">
+        <Border
+          Padding="7,3"
+          Background="{DynamicResource YaatSurfaceRaisedBrush}"
+          BorderBrush="{DynamicResource YaatBorderBrush}"
+          BorderThickness="0,0,0,1"
+        >
           <Grid ColumnDefinitions="*,136,38">
             <TextBlock Classes="head" Text="Route" />
             <TextBlock Grid.Column="1" Classes="head" Text="Sources" />

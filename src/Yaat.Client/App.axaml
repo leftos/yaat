@@ -70,12 +70,12 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="0,2" />
       <Setter Property="Margin" Value="0,0,20,0" />
-      <Setter Property="Foreground" Value="#60A5FA" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatLinkBrush}" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Button.section-link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="#93C5FD" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatLinkHoverBrush}" />
     </Style>
     <Style Selector="ComboBox">
       <Setter Property="FontSize" Value="{DynamicResource UiFontSize}" />

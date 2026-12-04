@@ -29,8 +29,8 @@
       <StackPanel Focusable="False">
         <Border
           x:Name="SignatureBlock"
-          Background="#1E1E1E"
-          BorderBrush="#3F3F46"
+          Background="{DynamicResource YaatWindowBackgroundBrush}"
+          BorderBrush="{DynamicResource YaatBorderBrush}"
           BorderThickness="1"
           CornerRadius="4"
           Padding="8,6"
@@ -56,13 +56,13 @@
                   >
                     <TextBlock.Styles>
                       <Style Selector="TextBlock">
-                        <Setter Property="Foreground" Value="#D4D4D4" />
+                        <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
                       </Style>
                       <Style Selector="TextBlock.sigParam">
-                        <Setter Property="Foreground" Value="#569CD6" />
+                        <Setter Property="Foreground" Value="{DynamicResource YaatAccentBrush}" />
                       </Style>
                       <Style Selector="TextBlock.sigActive">
-                        <Setter Property="Foreground" Value="#9CDCFE" />
+                        <Setter Property="Foreground" Value="{DynamicResource YaatAccentBrush}" />
                         <Setter Property="FontWeight" Value="Bold" />
                       </Style>
                     </TextBlock.Styles>
@@ -72,22 +72,22 @@
             </ItemsControl>
             <TextBlock
               Text="{Binding SignatureHelp.ActiveParameterDescription}"
-              Foreground="#B0B0B0"
+              Foreground="{DynamicResource SubtleTextBrush}"
               FontStyle="Italic"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               IsVisible="{Binding SignatureHelp.ShowParameterDescription}"
             />
             <TextBlock
               Text="{Binding SignatureHelp.CurrentSignature.UsageHint}"
-              Foreground="#8FBF7F"
-              FontSize="11"
+              Foreground="{DynamicResource YaatSuccessBrush}"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               IsVisible="{Binding SignatureHelp.CurrentSignature.UsageHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
             />
           </StackPanel>
         </Border>
         <Border
-          Background="#2D2D30"
-          BorderBrush="#3F3F46"
+          Background="{DynamicResource YaatSurfaceBrush}"
+          BorderBrush="{DynamicResource YaatBorderBrush}"
           BorderThickness="1"
           CornerRadius="4"
           MaxHeight="240"
@@ -125,8 +125,8 @@
                   <TextBlock
                     Grid.Column="2"
                     Text="Tab to accept"
-                    Foreground="#888888"
-                    FontSize="10"
+                    Foreground="{DynamicResource SubtleTextBrush}"
+                    FontSize="{DynamicResource UiFontSizeSmall}"
                     VerticalAlignment="Center"
                     Margin="4,0,4,0"
                     Classes="tabHint"

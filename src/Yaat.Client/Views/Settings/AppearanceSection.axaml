@@ -77,7 +77,7 @@
             Text="Defaults: 12 for datablocks/lists/terminal/interface, 13 for ground labels, Strips 80% / vTDLS 100%. Aircraft list also responds to Ctrl+Plus / Ctrl+Minus / Ctrl+0 while focused; Strips also has on-panel zoom buttons."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
           />
         </StackPanel>
       </Border>
@@ -126,7 +126,7 @@
             Text="Compact uses the system monospace font at each Scope's CHAR size; Realistic uses Terminus Bold at CRC's text sizes."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
           />
         </StackPanel>
       </Border>
@@ -144,7 +144,7 @@
             Text="Metal is recommended on Apple Silicon Macs. Switch to OpenGL only if you see visual glitches, or Software as a last resort. Takes effect after you restart YAAT."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
           />
         </StackPanel>
       </Border>

@@ -19,7 +19,7 @@
   <DockPanel Margin="12">
     <!-- Bottom: action buttons + status -->
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
-      <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" VerticalAlignment="Center" Foreground="#9aa6b2" />
+      <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
         <Button Content="Revert" Command="{Binding RevertCommand}" />
         <Button Content="Apply to Sim" x:Name="ApplyButton" />
@@ -172,7 +172,7 @@
               <TextBlock
                 Text="Spawns are re-rolled until clear of Class B/C and standard separation from existing traffic."
                 TextWrapping="Wrap"
-                Foreground="#9aa6b2"
+                Foreground="{DynamicResource SubtleTextBrush}"
                 Margin="8,0,0,0"
               />
 
@@ -186,7 +186,7 @@
               <TextBlock
                 Text="Leave V/S at 0 to have them arrive level, for the controller to step down."
                 TextWrapping="Wrap"
-                Foreground="#9aa6b2"
+                Foreground="{DynamicResource SubtleTextBrush}"
                 Margin="8,0,0,0"
               />
 
@@ -290,7 +290,7 @@
               <TextBlock
                 Text="Transits are deleted once they pass the exit distance, unless a controller owns the track."
                 TextWrapping="Wrap"
-                Foreground="#9aa6b2"
+                Foreground="{DynamicResource SubtleTextBrush}"
                 Margin="8,0,0,0"
               />
 

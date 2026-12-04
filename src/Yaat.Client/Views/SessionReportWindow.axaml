@@ -21,7 +21,14 @@
     </StackPanel>
 
     <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,14">
-      <Border Width="120" Height="120" CornerRadius="6" Background="#1E293B" BorderBrush="#334155" BorderThickness="1">
+      <Border
+        Width="120"
+        Height="120"
+        CornerRadius="6"
+        Background="{DynamicResource YaatToggleOnFillBrush}"
+        BorderBrush="{DynamicResource YaatBorderBrush}"
+        BorderThickness="1"
+      >
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
           <TextBlock x:Name="GradeText" FontSize="44" FontWeight="Bold" HorizontalAlignment="Center" />
           <TextBlock x:Name="ScoreText" Foreground="{DynamicResource SubtleTextBrush}" HorizontalAlignment="Center" />
@@ -51,7 +58,14 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="views:ScoreBucketRow">
-                <Border Margin="0,0,10,0" Padding="12" CornerRadius="6" Background="#111827" BorderBrush="#243044" BorderThickness="1">
+                <Border
+                  Margin="0,0,10,0"
+                  Padding="12"
+                  CornerRadius="6"
+                  Background="{DynamicResource YaatWindowBackgroundBrush}"
+                  BorderBrush="{DynamicResource YaatDividerBrush}"
+                  BorderThickness="1"
+                >
                   <StackPanel>
                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding Summary}" FontSize="20" FontWeight="Bold" Margin="0,6,0,0" />

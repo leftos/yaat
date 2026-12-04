@@ -47,7 +47,7 @@
                   Command="{Binding $parent[UserControl].DataContext.RemoveLayerCommand}"
                   CommandParameter="{Binding}"
                   Padding="4,1"
-                  FontSize="11"
+                  FontSize="{DynamicResource UiFontSizeSmall}"
                   HorizontalAlignment="Center"
                   VerticalAlignment="Center"
                 />
@@ -64,14 +64,14 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:MetarRow">
             <Grid ColumnDefinitions="*,Auto" Margin="0,2">
-              <TextBox Grid.Column="0" Text="{Binding Text}" FontFamily="{StaticResource MonoFont}" FontSize="11" />
+              <TextBox Grid.Column="0" Text="{Binding Text}" FontFamily="{StaticResource MonoFont}" FontSize="{DynamicResource UiFontSizeSmall}" />
               <Button
                 Grid.Column="1"
                 Content="X"
                 Command="{Binding $parent[UserControl].DataContext.RemoveMetarCommand}"
                 CommandParameter="{Binding}"
                 Padding="4,1"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 Margin="4,0,0,0"
                 VerticalAlignment="Center"
               />

@@ -23,7 +23,7 @@
               Text="Starts each run with an empty terminal: the lines are cleared when a load starts in the room and when the scenario restarts. Joining a room, reconnecting and loading a recording keep them. Your Up/Down command history is not affected."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
             />
           </StackPanel>
         </StackPanel>
@@ -83,7 +83,7 @@
             Text="SAY sounds only when the transmission is not spoken aloud."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
           />
         </StackPanel>
       </Border>
@@ -185,7 +185,7 @@
               Text="Foreground colors per terminal channel. Pilot Speech is sim-initiated transmissions in RPO mode; SAY is controller-issued SAY-class verbs; vTDLS is the ACARS-style PDC delivery line; Flight strips is strip-command echoes and feedback. Applied settings take effect in the live terminal immediately."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
             />
           </StackPanel>
         </StackPanel>

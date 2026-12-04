@@ -33,7 +33,12 @@
       >
         <DataGrid.RowDetailsTemplate>
           <DataTemplate x:DataType="models:AircraftModel">
-            <Border Padding="12,6" Background="#0AFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="0,1">
+            <Border
+              Padding="12,6"
+              Background="{DynamicResource YaatAlternateRowBrush}"
+              BorderBrush="{DynamicResource YaatDividerBrush}"
+              BorderThickness="0,1"
+            >
               <StackPanel Spacing="3">
                 <!-- Phases -->
                 <StackPanel Orientation="Horizontal" IsVisible="{Binding HasPhases}">
@@ -48,7 +53,7 @@
                 <!-- Clearance -->
                 <StackPanel Orientation="Horizontal" IsVisible="{Binding HasClearance}">
                   <TextBlock Text="Clearance" Width="80" Foreground="{DynamicResource SubtleTextBrush}" FontSize="12" />
-                  <TextBlock Text="{Binding ClearanceDisplay}" Foreground="LightGreen" FontSize="12" />
+                  <TextBlock Text="{Binding ClearanceDisplay}" Foreground="{DynamicResource YaatSuccessBrush}" FontSize="12" />
                 </StackPanel>
                 <!-- Flight Plan -->
                 <StackPanel Orientation="Horizontal" IsVisible="{Binding HasFlightPlan}">
@@ -92,7 +97,7 @@
                       Text="{Binding CfrBadge}"
                       Foreground="{Binding CfrBadgeExpired, Converter={x:Static vm:CfrBadgeBrushConverter.Instance}}"
                       FontWeight="SemiBold"
-                      FontSize="11"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
                       VerticalAlignment="Center"
                     />
                   </Border>

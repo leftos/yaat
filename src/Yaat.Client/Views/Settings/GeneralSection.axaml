@@ -13,7 +13,7 @@
             Text="Your identity and CID come from VATSIM sign-in when you connect."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
           />
           <StackPanel Spacing="4">
             <TextBlock Text="Initials (2 letters):" Foreground="{DynamicResource SubtleTextBrush}" />
@@ -22,7 +22,7 @@
               Text="Shown in the terminal panel so other RPOs can see who issued each command."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
             />
           </StackPanel>
           <StackPanel Spacing="4">
@@ -31,7 +31,7 @@
               Text="Set automatically from your VATSIM/VATUSA profile when you sign in."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
             />
           </StackPanel>
         </StackPanel>
@@ -45,7 +45,7 @@
               Text="Save your preferences, macros, command verbs, favorites and layouts to a file to back them up or share them, or load them from one. Imports land in this window: nothing changes until you press OK or Apply, and Cancel drops them."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
             />
           </StackPanel>
         </StackPanel>
@@ -63,7 +63,7 @@
               Text="Your Discord profile shows the scenario name, your ARTCC and the airport while a scenario is loaded, and nothing when one isn't."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
             />
           </StackPanel>
         </StackPanel>
@@ -77,7 +77,7 @@
               Text="Clicking any YAAT window raises all YAAT windows above other apps, like CRC. Minimized windows stay minimized."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Margin="0,0,0,8"
             />
             <TextBlock Text="Always on Top" FontWeight="SemiBold" Margin="0,0,0,2" />
@@ -85,7 +85,7 @@
               Text="Pin pop-out windows above all other windows."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Margin="0,0,0,4"
             />
             <WrapPanel Orientation="Horizontal" Margin="12,0,0,0">

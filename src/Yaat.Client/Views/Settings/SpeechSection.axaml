@@ -16,26 +16,26 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="0,2" />
-      <Setter Property="Foreground" Value="#60A5FA" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatLinkBrush}" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Button.text-link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="#93C5FD" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatLinkHoverBrush}" />
     </Style>
     <Style Selector="TextBlock.installed">
-      <Setter Property="Foreground" Value="LightGreen" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatSuccessBrush}" />
     </Style>
     <Style Selector="TextBlock.card-term">
       <Setter Property="Width" Value="72" />
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
       <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
     </Style>
     <Style Selector="TextBlock.device-status">
       <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
     </Style>
     <Style Selector="TextBlock.device-status.warning">
-      <Setter Property="Foreground" Value="Orange" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatWarningBrush}" />
     </Style>
   </UserControl.Styles>
   <ScrollViewer>
@@ -58,18 +58,23 @@
                 <DataTemplate>
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <TextBlock Text="{Binding Title}" />
-                    <TextBlock Text="{Binding SizeText}" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+                    <TextBlock
+                      Text="{Binding SizeText}"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
+                      Foreground="{DynamicResource SubtleTextBrush}"
+                      VerticalAlignment="Center"
+                    />
                     <TextBlock
                       Text="· Not downloaded"
-                      FontSize="11"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
                       Foreground="{DynamicResource SubtleTextBrush}"
                       VerticalAlignment="Center"
                       IsVisible="{Binding !Install.IsInstalled, FallbackValue=False}"
                     />
                     <TextBlock
                       Text="✓ downloaded"
-                      FontSize="10"
-                      Foreground="LightGreen"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
+                      Foreground="{DynamicResource YaatSuccessBrush}"
                       VerticalAlignment="Center"
                       IsVisible="{Binding Install.IsInstalled, FallbackValue=False}"
                     />
@@ -81,7 +86,12 @@
                   <Border Classes="card" Padding="8,6" Width="340">
                     <StackPanel Spacing="2">
                       <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding Tag}" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" />
+                        <TextBlock
+                          DockPanel.Dock="Right"
+                          Text="{Binding Tag}"
+                          FontSize="{DynamicResource UiFontSizeSmall}"
+                          Foreground="{DynamicResource SubtleTextBrush}"
+                        />
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
                       </DockPanel>
                       <DockPanel>
@@ -133,13 +143,18 @@
               <TextBlock
                 Text="{Binding SelectedSttModelCard.StateText}"
                 Foreground="{DynamicResource SubtleTextBrush}"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 VerticalAlignment="Center"
                 IsVisible="{Binding !SelectedSttModelCard.IsLoading, FallbackValue=False}"
               />
               <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding SelectedSttModelCard.IsLoading, FallbackValue=False}">
                 <ProgressBar IsIndeterminate="True" Width="80" Height="8" VerticalAlignment="Center" />
-                <TextBlock Text="Loading model…" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+                <TextBlock
+                  Text="Loading model…"
+                  FontSize="{DynamicResource UiFontSizeSmall}"
+                  Foreground="{DynamicResource SubtleTextBrush}"
+                  VerticalAlignment="Center"
+                />
               </StackPanel>
             </StackPanel>
             <ProgressBar
@@ -154,17 +169,22 @@
             <WrapPanel Orientation="Horizontal" IsVisible="{Binding SelectedSttModelCard.UsesLlama, FallbackValue=False}">
               <TextBlock
                 Text="Built with Llama. Model from twangodev/rasr-parakeet-v2 under the Llama 3.2 Community License."
-                FontSize="10"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 Foreground="{DynamicResource SubtleTextBrush}"
                 VerticalAlignment="Center"
                 Margin="0,0,4,0"
               />
-              <Button Classes="text-link" Content="View licence" FontSize="10" Command="{Binding SelectedSttModelCard.ViewLicenceCommand}" />
+              <Button
+                Classes="text-link"
+                Content="View licence"
+                FontSize="{DynamicResource UiFontSizeSmall}"
+                Command="{Binding SelectedSttModelCard.ViewLicenceCommand}"
+              />
             </WrapPanel>
             <TextBlock
               Text="Takes effect at once; Cancel doesn't undo it."
               TextWrapping="Wrap"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Foreground="{DynamicResource SubtleTextBrush}"
               IsVisible="{Binding !SelectedSttModelCard.IsWhisper, FallbackValue=False}"
             />
@@ -172,21 +192,21 @@
               <Button x:Name="BenchmarkButton" Content="Benchmark this machine…" Margin="0,0,8,0" />
               <TextBlock
                 Text="{Binding BenchmarkSummaryText}"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 Foreground="{DynamicResource SubtleTextBrush}"
                 VerticalAlignment="Center"
               />
               <TextBlock
                 Text="{Binding BenchmarkFailedText}"
-                FontSize="11"
-                Foreground="Orange"
+                FontSize="{DynamicResource UiFontSizeSmall}"
+                Foreground="{DynamicResource YaatWarningBrush}"
                 VerticalAlignment="Center"
                 Margin="4,0,0,0"
                 IsVisible="{Binding BenchmarkFailedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
               />
               <TextBlock
                 Text="{Binding BenchmarkSummaryTail}"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 Foreground="{DynamicResource SubtleTextBrush}"
                 VerticalAlignment="Center"
                 Margin="4,0,0,0"
@@ -207,7 +227,7 @@
                 <TextBlock Text="Accurate" />
                 <TextBlock
                   Text="Several hypotheses, checked against the room's callsigns, fixes and taxiways"
-                  FontSize="10"
+                  FontSize="{DynamicResource UiFontSizeSmall}"
                   Foreground="{DynamicResource SubtleTextBrush}"
                 />
               </StackPanel>
@@ -219,13 +239,17 @@
             >
               <StackPanel>
                 <TextBlock Text="Fast" />
-                <TextBlock Text="Best guess only, lowest latency" FontSize="10" Foreground="{DynamicResource SubtleTextBrush}" />
+                <TextBlock
+                  Text="Best guess only, lowest latency"
+                  FontSize="{DynamicResource UiFontSizeSmall}"
+                  Foreground="{DynamicResource SubtleTextBrush}"
+                />
               </StackPanel>
             </RadioButton>
             <TextBlock
               Text="{Binding AccurateUnavailableReason}"
-              Foreground="Orange"
-              FontSize="11"
+              Foreground="{DynamicResource YaatWarningBrush}"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               VerticalAlignment="Center"
               IsVisible="{Binding AccurateUnavailableReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
             />
@@ -251,7 +275,7 @@
                   <TextBlock Text="GPU (NVIDIA CUDA)" />
                   <TextBlock
                     Text="Needs the GPU runtime below"
-                    FontSize="10"
+                    FontSize="{DynamicResource UiFontSizeSmall}"
                     Foreground="{DynamicResource SubtleTextBrush}"
                     IsVisible="{Binding !GpuRuntime.IsInstalled, FallbackValue=False}"
                   />
@@ -263,23 +287,28 @@
               Classes="device-status"
               Classes.warning="{Binding IsDeviceStatusWarning}"
               TextWrapping="Wrap"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               IsVisible="{Binding DeviceStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
             />
             <TextBlock
               Text="Restart YAAT to switch speech recognition to the GPU."
               TextWrapping="Wrap"
-              FontSize="11"
-              Foreground="Orange"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Foreground="{DynamicResource YaatWarningBrush}"
               IsVisible="{Binding IsSttRestartNeeded}"
             />
 
             <StackPanel Spacing="4" Margin="0,6,0,0" IsVisible="{Binding GpuRuntime, Converter={x:Static ObjectConverters.IsNotNull}}">
-              <TextBlock Text="GPU runtime" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SubtleTextBrush}" />
+              <TextBlock
+                Text="GPU runtime"
+                FontSize="{DynamicResource UiFontSizeSmall}"
+                FontWeight="SemiBold"
+                Foreground="{DynamicResource SubtleTextBrush}"
+              />
               <TextBlock
                 Text="{Binding GpuRuntime.StatusMessage}"
                 TextWrapping="Wrap"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 Foreground="{DynamicResource SubtleTextBrush}"
                 IsVisible="{Binding GpuRuntime.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
               />
@@ -298,14 +327,14 @@
               <TextBlock
                 Text="{Binding GpuRuntimeRemovalText}"
                 TextWrapping="Wrap"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 Foreground="{DynamicResource SubtleTextBrush}"
                 IsVisible="{Binding IsGpuRuntimeRemovalScheduled}"
               />
               <TextBlock
                 Text="Takes effect at once; Cancel doesn't undo it."
                 TextWrapping="Wrap"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 Foreground="{DynamicResource SubtleTextBrush}"
               />
             </StackPanel>
@@ -320,7 +349,12 @@
                     <StackPanel Orientation="Horizontal" Spacing="8">
                       <TextBlock Text="{Binding DisplayName}" />
                       <TextBlock Text="{Binding ApproxSizeMb, StringFormat='({0} MB)'}" Foreground="{DynamicResource SubtleTextBrush}" />
-                      <TextBlock Text="✓ cached" FontSize="10" Foreground="LightGreen" IsVisible="{Binding IsLocallyAvailable}" />
+                      <TextBlock
+                        Text="✓ cached"
+                        FontSize="{DynamicResource UiFontSizeSmall}"
+                        Foreground="{DynamicResource YaatSuccessBrush}"
+                        IsVisible="{Binding IsLocallyAvailable}"
+                      />
                     </StackPanel>
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
@@ -328,7 +362,7 @@
               <TextBlock
                 Text="{Binding SelectedWhisperLmKitModel.Description}"
                 TextWrapping="Wrap"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 Foreground="{DynamicResource SubtleTextBrush}"
               />
               <StackPanel Orientation="Horizontal" Spacing="8">
@@ -345,7 +379,7 @@
                 <TextBlock
                   Text="{Binding SelectedWhisperLmKitModel.StatusMessage}"
                   Foreground="{DynamicResource SubtleTextBrush}"
-                  FontSize="11"
+                  FontSize="{DynamicResource UiFontSizeSmall}"
                   VerticalAlignment="Center"
                 />
               </StackPanel>
@@ -359,13 +393,13 @@
               <TextBlock
                 Text="Takes effect at once; Cancel doesn't undo it."
                 TextWrapping="Wrap"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 Foreground="{DynamicResource SubtleTextBrush}"
               />
               <TextBlock
                 Text="Pre-downloading here avoids the multi-second stall on your first PTT press. LM-Kit caches models under %LOCALAPPDATA%/LM-Kit/Models/ and reuses them across runs."
                 TextWrapping="Wrap"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 Foreground="{DynamicResource SubtleTextBrush}"
               />
             </StackPanel>
@@ -381,11 +415,16 @@
                     <TextBlock Text="{Binding ApproxSizeMb, StringFormat='({0} MB)'}" Foreground="{DynamicResource SubtleTextBrush}" />
                     <TextBlock
                       Text="GPU recommended"
-                      FontSize="10"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
                       Foreground="{DynamicResource SubtleTextBrush}"
                       IsVisible="{Binding GpuRecommended}"
                     />
-                    <TextBlock Text="✓ cached" FontSize="10" Foreground="LightGreen" IsVisible="{Binding IsLocallyAvailable}" />
+                    <TextBlock
+                      Text="✓ cached"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
+                      Foreground="{DynamicResource YaatSuccessBrush}"
+                      IsVisible="{Binding IsLocallyAvailable}"
+                    />
                   </StackPanel>
                 </DataTemplate>
               </ComboBox.ItemTemplate>
@@ -393,7 +432,7 @@
             <TextBlock
               Text="{Binding SelectedLlmLmKitModel.Description}"
               TextWrapping="Wrap"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Foreground="{DynamicResource SubtleTextBrush}"
             />
             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -410,7 +449,7 @@
               <TextBlock
                 Text="{Binding SelectedLlmLmKitModel.StatusMessage}"
                 Foreground="{DynamicResource SubtleTextBrush}"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 VerticalAlignment="Center"
               />
             </StackPanel>
@@ -424,18 +463,23 @@
             <TextBlock
               Text="Takes effect at once; Cancel doesn't undo it."
               TextWrapping="Wrap"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Foreground="{DynamicResource SubtleTextBrush}"
             />
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
-              <TextBlock Text="Or use a custom GGUF:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" VerticalAlignment="Center" />
+              <TextBlock
+                Text="Or use a custom GGUF:"
+                Foreground="{DynamicResource SubtleTextBrush}"
+                FontSize="{DynamicResource UiFontSizeSmall}"
+                VerticalAlignment="Center"
+              />
               <Button x:Name="BrowseLlmModelButton" Content="Browse..." />
             </StackPanel>
             <TextBlock
               Text="{Binding LlmModelPath, StringFormat='Source: {0}'}"
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               IsVisible="{Binding LlmModelPath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
             />
           </StackPanel>
@@ -446,7 +490,7 @@
             <TextBlock
               Text="Vulkan and CPU backends ship with the application. NVIDIA CUDA 13 is a separate download (~534 MB compressed, ~700 MB on disk) because bundling it into the installer doubled its size."
               TextWrapping="Wrap"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Foreground="{DynamicResource SubtleTextBrush}"
               IsVisible="{Binding IsCudaBackendSupported}"
             />
@@ -455,7 +499,7 @@
               <TextBlock
                 Text="{Binding CudaBackend.StatusMessage}"
                 TextWrapping="Wrap"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 Foreground="{DynamicResource SubtleTextBrush}"
                 IsVisible="{Binding CudaBackend.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
               />
@@ -478,7 +522,7 @@
               <TextBlock
                 Text="Takes effect at once; Cancel doesn't undo it."
                 TextWrapping="Wrap"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 Foreground="{DynamicResource SubtleTextBrush}"
               />
             </StackPanel>
@@ -489,7 +533,7 @@
               <TextBlock
                 Text="(-1 = auto, 0 = CPU only, N = offload N layers)"
                 Foreground="{DynamicResource SubtleTextBrush}"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 VerticalAlignment="Center"
               />
             </StackPanel>
@@ -510,21 +554,21 @@
               <TextBlock
                 Text="(click, then press a key or modifier)"
                 Foreground="{DynamicResource SubtleTextBrush}"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 VerticalAlignment="Center"
               />
             </StackPanel>
             <TextBlock
               Text="{Binding PttKeyClashMessage}"
               IsVisible="{Binding PttKeyClashMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-              Foreground="Orange"
-              FontSize="11"
+              Foreground="{DynamicResource YaatWarningBrush}"
+              FontSize="{DynamicResource UiFontSizeSmall}"
             />
             <TextBlock
               Text="Hold this key to record speech. Default: Right Ctrl."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
             />
             <WrapPanel Orientation="Horizontal">
               <Button Classes="section-link" Content="Microphone → Audio devices" Tag="{x:Static vm:SettingsSectionId.AudioDevices}" />
@@ -537,7 +581,7 @@
             <TextBlock
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Text="Each recording, its transcripts and the scenario context are sent to the official YAAT server, tagged with your VATSIM CID. Requires saving samples locally."
             />
             <CheckBox
@@ -548,13 +592,13 @@
             <TextBlock
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Text="When on, every PTT recording + pipeline trace is saved locally. Review samples in the Speech Debug window and export the ones you want the devs to see, then attach them to a GitHub issue."
             />
             <TextBlock
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Text="Saved per session: audio recording, transcript at each pipeline stage, and active scenario context (callsigns, fixes, runways)."
             />
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
@@ -564,7 +608,7 @@
                 Text="MB (oldest samples drop when full)"
                 VerticalAlignment="Center"
                 Foreground="{DynamicResource SubtleTextBrush}"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -574,7 +618,7 @@
             <TextBlock
               Text="Takes effect at once; Cancel doesn't undo it."
               TextWrapping="Wrap"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Foreground="{DynamicResource SubtleTextBrush}"
             />
           </StackPanel>
@@ -592,7 +636,7 @@
               Text="Speaks typed solo-training pilot transmissions with the local Piper voice pack. Off by default."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
             />
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
               <TextBlock Text="Volume:" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
@@ -632,7 +676,7 @@
             <TextBlock
               Text="{Binding PiperVoice.StatusMessage}"
               TextWrapping="Wrap"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Foreground="{DynamicResource SubtleTextBrush}"
               IsVisible="{Binding PiperVoice.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
             />
@@ -655,14 +699,14 @@
             <TextBlock
               Text="Takes effect at once; Cancel doesn't undo it."
               TextWrapping="Wrap"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Foreground="{DynamicResource SubtleTextBrush}"
             />
             <TextBlock
               Text="The voice pack is shared across app upgrades and stored under YAAT app data."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
             />
           </StackPanel>
         </StackPanel>
@@ -673,14 +717,14 @@
       <TextBlock
         TextWrapping="Wrap"
         Foreground="{DynamicResource SubtleTextBrush}"
-        FontSize="10"
+        FontSize="{DynamicResource UiFontSizeSmall}"
         Text="Speech recognition and language model inference powered by LM-Kit.NET (Community Edition, https://lm-kit.com/products/lm-kit-net/). LM-Kit handles GGUF model loading, GPU backend selection, and constrained generation."
       />
 
       <TextBlock
         TextWrapping="Wrap"
         Foreground="{DynamicResource SubtleTextBrush}"
-        FontSize="10"
+        FontSize="{DynamicResource UiFontSizeSmall}"
         Text="Airline telephony data derived from OpenFlights (https://openflights.org/data.html), licensed under ODbL 1.0. See NOTICE and src/Yaat.Sim/Speech/Data/LICENSE-OPENFLIGHTS.txt."
       />
     </StackPanel>

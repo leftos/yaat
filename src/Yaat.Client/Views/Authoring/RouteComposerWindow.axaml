@@ -9,14 +9,21 @@
   x:CompileBindings="True"
   Icon="avares://Yaat.Client/Resources/icon.png"
   Title="Route composer"
-  Background="#1F1F1F"
+  Background="{DynamicResource YaatWindowBackgroundBrush}"
   Width="1100"
   Height="750"
 >
   <DockPanel Margin="12">
-    <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" Margin="0,8,0,0" Foreground="#B0B0B0" TextWrapping="Wrap" Text="{Binding StatusText}" />
+    <TextBlock
+      x:Name="StatusText"
+      DockPanel.Dock="Bottom"
+      Margin="0,8,0,0"
+      Foreground="{DynamicResource SubtleTextBrush}"
+      TextWrapping="Wrap"
+      Text="{Binding StatusText}"
+    />
     <StackPanel x:Name="LibraryPanel" DockPanel.Dock="Left" Width="280" Spacing="6" Margin="0,0,12,0">
-      <TextBlock Text="Routes" FontSize="14" FontWeight="SemiBold" Foreground="White" />
+      <TextBlock Text="Routes" FontSize="{DynamicResource UiFontSizeHeader}" FontWeight="SemiBold" Foreground="{DynamicResource YaatTextBrush}" />
       <CheckBox x:Name="ShowAllArtccsBox" Content="Show all ARTCCs" IsChecked="{Binding ShowAllArtccs}" />
       <ListBox x:Name="RouteList" Height="320" ItemsSource="{Binding Routes}" SelectedItem="{Binding SelectedRoute}">
         <ListBox.ItemTemplate>
@@ -25,9 +32,9 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
-      <TextBlock Text="Name" Foreground="#D4D4D4" />
+      <TextBlock Text="Name" Foreground="{DynamicResource YaatTextBrush}" />
       <TextBox x:Name="NameBox" Text="{Binding Name}" />
-      <TextBlock Text="Colour (hex)" Foreground="#D4D4D4" />
+      <TextBlock Text="Colour (hex)" Foreground="{DynamicResource YaatTextBrush}" />
       <TextBox x:Name="ColorBox" Text="{Binding Color}" />
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button x:Name="NewButton" Content="New" MinWidth="64" Command="{Binding NewCommand}" />
@@ -36,11 +43,11 @@
       </StackPanel>
     </StackPanel>
     <StackPanel DockPanel.Dock="Bottom" Spacing="2" Margin="0,8,0,0">
-      <SelectableTextBlock x:Name="NavPathText" Foreground="#D4D4D4" TextWrapping="Wrap" Text="{Binding NavPathText}" />
-      <TextBlock x:Name="MessageText" Foreground="#E0B050" TextWrapping="Wrap" Text="{Binding MessageText}" />
+      <SelectableTextBlock x:Name="NavPathText" Foreground="{DynamicResource YaatTextBrush}" TextWrapping="Wrap" Text="{Binding NavPathText}" />
+      <TextBlock x:Name="MessageText" Foreground="{DynamicResource YaatWarningBrush}" TextWrapping="Wrap" Text="{Binding MessageText}" />
     </StackPanel>
     <Grid>
-      <Border BorderBrush="#3D3D3D" BorderThickness="1">
+      <Border BorderBrush="{DynamicResource YaatBorderBrush}" BorderThickness="1">
         <local:RouteComposerCanvas x:Name="MapCanvas" />
       </Border>
       <Button x:Name="MapsButton" Content="Maps ▾" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8">

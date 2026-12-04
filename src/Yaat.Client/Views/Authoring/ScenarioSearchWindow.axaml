@@ -8,7 +8,7 @@
   x:CompileBindings="True"
   Icon="avares://Yaat.Client/Resources/icon.png"
   Title="Search and replace"
-  Background="#1F1F1F"
+  Background="{DynamicResource YaatWindowBackgroundBrush}"
   Width="980"
   Height="640"
   MinWidth="760"
@@ -17,19 +17,19 @@
 >
   <Window.Styles>
     <Style Selector="TextBlock.lab">
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="#B0B0B0" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.th">
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
       <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="#B0B0B0" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.mono">
       <Setter Property="FontFamily" Value="Consolas,JetBrains Mono,monospace" />
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
     </Style>
     <Style Selector="Border.pill">
       <Setter Property="CornerRadius" Value="7" />
@@ -39,7 +39,13 @@
     </Style>
   </Window.Styles>
   <DockPanel>
-    <Border DockPanel.Dock="Top" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,0,0,1" Padding="10,8">
+    <Border
+      DockPanel.Dock="Top"
+      Background="{DynamicResource YaatSurfaceBrush}"
+      BorderBrush="{DynamicResource YaatBorderBrush}"
+      BorderThickness="0,0,0,1"
+      Padding="10,8"
+    >
       <StackPanel Spacing="6">
         <ItemsControl x:Name="ConditionList" ItemsSource="{Binding Conditions}">
           <ItemsControl.ItemTemplate>
@@ -68,10 +74,10 @@
               <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,0,4">
                 <TextBlock Classes="lab" Text="Find" />
                 <TextBox Width="150" Classes="mono" Text="{Binding Find}" />
-                <TextBlock Text="→" Foreground="#8A8A8A" VerticalAlignment="Center" />
+                <TextBlock Text="→" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
                 <TextBlock Classes="lab" Text="Replace with" />
                 <TextBox Width="150" Classes="mono" Text="{Binding ReplaceWith}" />
-                <Button Content="remove" Command="{Binding RemoveCommand}" Padding="6,2" Foreground="#60A5FA" />
+                <Button Content="remove" Command="{Binding RemoveCommand}" Padding="6,2" Foreground="{DynamicResource YaatLinkBrush}" />
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -82,13 +88,13 @@
             DockPanel.Dock="Right"
             Content="Preview"
             Command="{Binding PreviewCommand}"
-            Background="#2D6FB0"
-            Foreground="White"
+            Background="{DynamicResource YaatSelectionBrush}"
+            Foreground="{DynamicResource YaatTextBrush}"
             Padding="9,3"
           />
           <StackPanel Orientation="Horizontal" Spacing="7">
             <Button x:Name="AddPairButton" Content="+ Add pair" Command="{Binding Replace.AddPairCommand}" Padding="9,3" />
-            <Border Width="1" Height="20" Background="#3D3D3D" Margin="3,0" />
+            <Border Width="1" Height="20" Background="{DynamicResource YaatSurfaceRaisedBrush}" Margin="3,0" />
             <TextBlock Classes="lab" Text="Fields" />
             <DropDownButton x:Name="FieldsBox" Width="200" Content="{Binding Replace.FieldsText}">
               <DropDownButton.Flyout>
@@ -109,55 +115,79 @@
         </DockPanel>
       </StackPanel>
     </Border>
-    <Border DockPanel.Dock="Top" Background="#2E2E2E" BorderBrush="#3D3D3D" BorderThickness="0,0,0,1" Padding="10,4">
+    <Border
+      DockPanel.Dock="Top"
+      Background="{DynamicResource YaatSurfaceRaisedBrush}"
+      BorderBrush="{DynamicResource YaatBorderBrush}"
+      BorderThickness="0,0,0,1"
+      Padding="10,4"
+    >
       <StackPanel Orientation="Horizontal" Spacing="6">
         <TextBlock
           x:Name="PreviewHeader"
           Text="{x:Static vm:ScenarioSearchViewModel.PreviewHeaderText}"
-          FontSize="11"
+          FontSize="{DynamicResource UiFontSizeSmall}"
           FontWeight="SemiBold"
-          Foreground="#B0B0B0"
+          Foreground="{DynamicResource SubtleTextBrush}"
         />
-        <Border Background="#3A3A3A" CornerRadius="8" Padding="6,0">
-          <TextBlock x:Name="HitCountText" Text="{Binding HitCountText}" FontSize="10" Foreground="#BDBDBD" />
+        <Border Background="{DynamicResource YaatSurfaceRaisedBrush}" CornerRadius="8" Padding="6,0">
+          <TextBlock
+            x:Name="HitCountText"
+            Text="{Binding HitCountText}"
+            FontSize="{DynamicResource UiFontSizeSmall}"
+            Foreground="{DynamicResource YaatTextBrush}"
+          />
         </Border>
       </StackPanel>
     </Border>
-    <Border DockPanel.Dock="Bottom" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,1,0,0" Padding="10,4" MinHeight="24">
+    <Border
+      DockPanel.Dock="Bottom"
+      Background="{DynamicResource YaatSurfaceBrush}"
+      BorderBrush="{DynamicResource YaatBorderBrush}"
+      BorderThickness="0,1,0,0"
+      Padding="10,4"
+      MinHeight="24"
+    >
       <StackPanel Spacing="2">
         <TextBlock
           x:Name="StatusText"
           Text="{Binding StatusText}"
-          FontSize="11"
-          Foreground="#B0B0B0"
+          FontSize="{DynamicResource UiFontSizeSmall}"
+          Foreground="{DynamicResource SubtleTextBrush}"
           IsVisible="{Binding StatusText, Converter={x:Static ObjectConverters.IsNotNull}}"
         />
         <ItemsControl x:Name="OutcomeList" ItemsSource="{Binding OutcomeLines}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="sys:String">
-              <TextBlock Text="{Binding}" FontSize="11" Foreground="#B0B0B0" />
+              <TextBlock Text="{Binding}" FontSize="{DynamicResource UiFontSizeSmall}" Foreground="{DynamicResource SubtleTextBrush}" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </StackPanel>
     </Border>
-    <Border DockPanel.Dock="Bottom" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,1,0,0" Padding="10,8">
+    <Border
+      DockPanel.Dock="Bottom"
+      Background="{DynamicResource YaatSurfaceBrush}"
+      BorderBrush="{DynamicResource YaatBorderBrush}"
+      BorderThickness="0,1,0,0"
+      Padding="10,8"
+    >
       <DockPanel>
         <StackPanel Orientation="Horizontal" Spacing="6" DockPanel.Dock="Left">
           <Button
             x:Name="ApplyButton"
             Content="{Binding ApplyText}"
             Command="{Binding ApplyCommand}"
-            Background="#2D6FB0"
-            Foreground="White"
+            Background="{DynamicResource YaatSelectionBrush}"
+            Foreground="{DynamicResource YaatTextBrush}"
             Padding="9,3"
           />
           <Button x:Name="RevertButton" Content="Revert last apply" Command="{Binding RevertCommand}" Padding="9,3" />
         </StackPanel>
         <TextBlock
           Text="{x:Static vm:ScenarioSearchViewModel.RouteCheckHintText}"
-          FontSize="11"
-          Foreground="#8A8A8A"
+          FontSize="{DynamicResource UiFontSizeSmall}"
+          Foreground="{DynamicResource SubtleTextBrush}"
           HorizontalAlignment="Right"
           VerticalAlignment="Center"
         />
@@ -167,19 +197,19 @@
       <TextBlock
         x:Name="ErrorText"
         Text="{Binding ErrorText}"
-        Foreground="#FF8A8A"
+        Foreground="{DynamicResource YaatDangerBrush}"
         TextWrapping="Wrap"
         IsVisible="{Binding ErrorText, Converter={x:Static ObjectConverters.IsNotNull}}"
       />
       <TextBlock
         x:Name="RefusalText"
         Text="{Binding RouteRefusalText}"
-        Foreground="#E0A33A"
+        Foreground="{DynamicResource YaatWarningBrush}"
         TextWrapping="Wrap"
         IsVisible="{Binding RouteRefusalText, Converter={x:Static ObjectConverters.IsNotNull}}"
       />
     </StackPanel>
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="24,220,70,90,*,*,220" Background="#262626" Margin="10,0">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="24,220,70,90,*,*,220" Background="{DynamicResource YaatSurfaceBrush}" Margin="10,0">
       <TextBlock Grid.Column="1" Classes="th" Text="Scenario" />
       <TextBlock Grid.Column="2" Classes="th" Text="Callsign" />
       <TextBlock Grid.Column="3" Classes="th" Text="Field" />
@@ -191,25 +221,49 @@
       <ItemsControl x:Name="RowList" ItemsSource="{Binding Rows}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:ScenarioSearchRowViewModel">
-            <Border BorderBrush="#2C2C2C" BorderThickness="0,0,0,1" Padding="0,3">
+            <Border BorderBrush="{DynamicResource YaatDividerBrush}" BorderThickness="0,0,0,1" Padding="0,3">
               <Grid ColumnDefinitions="24,220,70,90,*,*,220">
                 <CheckBox Grid.Column="0" IsChecked="{Binding IsIncluded}" IsEnabled="{Binding CanInclude}" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" Spacing="2" Margin="0,0,8,0">
-                  <TextBlock Text="{Binding ScenarioName}" TextTrimming="CharacterEllipsis" Foreground="#E6E6E6" />
-                  <Border Classes="pill" Background="#1C2D3C" BorderBrush="#2F5C80" IsVisible="{Binding IsOpenCopy}">
-                    <TextBlock Text="{x:Static vm:ScenarioSearchViewModel.OpenCopyBadgeText}" FontSize="10" Foreground="#8CC4FF" />
+                  <TextBlock Text="{Binding ScenarioName}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource YaatTextBrush}" />
+                  <Border
+                    Classes="pill"
+                    Background="{DynamicResource YaatToggleOnFillBrush}"
+                    BorderBrush="{DynamicResource YaatAccentBrush}"
+                    IsVisible="{Binding IsOpenCopy}"
+                  >
+                    <TextBlock
+                      Text="{x:Static vm:ScenarioSearchViewModel.OpenCopyBadgeText}"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
+                      Foreground="{DynamicResource YaatAccentBrush}"
+                    />
                   </Border>
-                  <Border Classes="pill" Background="#3A2F1A" BorderBrush="#7A5C26" IsVisible="{Binding IsFromMirror}">
-                    <TextBlock Text="{x:Static vm:ScenarioSearchViewModel.MirrorBadgeText}" FontSize="10" Foreground="#E0A33A" />
+                  <Border
+                    Classes="pill"
+                    Background="{DynamicResource YaatSurfaceRaisedBrush}"
+                    BorderBrush="{DynamicResource YaatWarningBrush}"
+                    IsVisible="{Binding IsFromMirror}"
+                  >
+                    <TextBlock
+                      Text="{x:Static vm:ScenarioSearchViewModel.MirrorBadgeText}"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
+                      Foreground="{DynamicResource YaatWarningBrush}"
+                    />
                   </Border>
                 </StackPanel>
-                <TextBlock Grid.Column="2" Classes="mono" Text="{Binding Callsign}" Foreground="#E6E6E6" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="3" Text="{Binding FieldText}" Foreground="#E6E6E6" VerticalAlignment="Center" />
+                <TextBlock
+                  Grid.Column="2"
+                  Classes="mono"
+                  Text="{Binding Callsign}"
+                  Foreground="{DynamicResource YaatTextBrush}"
+                  VerticalAlignment="Center"
+                />
+                <TextBlock Grid.Column="3" Text="{Binding FieldText}" Foreground="{DynamicResource YaatTextBrush}" VerticalAlignment="Center" />
                 <TextBlock
                   Grid.Column="4"
                   Classes="mono"
                   Text="{Binding OldValue}"
-                  Foreground="#FF9D9D"
+                  Foreground="{DynamicResource YaatDangerBrush}"
                   TextTrimming="CharacterEllipsis"
                   VerticalAlignment="Center"
                   Margin="0,0,8,0"
@@ -218,19 +272,31 @@
                   Grid.Column="5"
                   Classes="mono"
                   Text="{Binding NewValue}"
-                  Foreground="#8FE0A6"
+                  Foreground="{DynamicResource YaatSuccessBrush}"
                   TextTrimming="CharacterEllipsis"
                   VerticalAlignment="Center"
                   Margin="0,0,8,0"
                 />
                 <StackPanel Grid.Column="6" Spacing="3" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding RouteText}" FontSize="11" TextWrapping="Wrap" Foreground="#FF8A8A" IsVisible="{Binding !RouteIsClean}" />
-                  <TextBlock Text="{Binding RouteText}" FontSize="11" TextWrapping="Wrap" Foreground="#63B97D" IsVisible="{Binding RouteIsClean}" />
+                  <TextBlock
+                    Text="{Binding RouteText}"
+                    FontSize="{DynamicResource UiFontSizeSmall}"
+                    TextWrapping="Wrap"
+                    Foreground="{DynamicResource YaatDangerBrush}"
+                    IsVisible="{Binding !RouteIsClean}"
+                  />
+                  <TextBlock
+                    Text="{Binding RouteText}"
+                    FontSize="{DynamicResource UiFontSizeSmall}"
+                    TextWrapping="Wrap"
+                    Foreground="{DynamicResource YaatSuccessBrush}"
+                    IsVisible="{Binding RouteIsClean}"
+                  />
                   <CheckBox
                     Content="{x:Static vm:ScenarioSearchViewModel.WriteAnywayText}"
                     IsChecked="{Binding WriteAnyway}"
                     IsVisible="{Binding ShowsWriteAnyway}"
-                    FontSize="11"
+                    FontSize="{DynamicResource UiFontSizeSmall}"
                   />
                 </StackPanel>
               </Grid>

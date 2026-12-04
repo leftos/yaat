@@ -6,7 +6,7 @@
   x:DataType="vm:ActiveRunwaysWindowViewModel"
   Icon="avares://Yaat.Client/Resources/icon.png"
   Title="Active Runways"
-  Background="#1E1E1E"
+  Background="{DynamicResource YaatWindowBackgroundBrush}"
   Width="460"
   Height="360"
   MinWidth="380"
@@ -33,7 +33,13 @@
                 <TextBlock Grid.Column="0" Text="{Binding Airport}" FontWeight="Bold" VerticalAlignment="Center" />
                 <TextBox Grid.Column="1" Text="{Binding Text}" AcceptsReturn="True" TextWrapping="Wrap" />
               </Grid>
-              <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}" Foreground="#FF8080" TextWrapping="Wrap" Margin="66,0,0,0" />
+              <TextBlock
+                Text="{Binding Error}"
+                IsVisible="{Binding HasError}"
+                Foreground="{DynamicResource YaatDangerBrush}"
+                TextWrapping="Wrap"
+                Margin="66,0,0,0"
+              />
             </StackPanel>
           </DataTemplate>
         </ItemsControl.ItemTemplate>

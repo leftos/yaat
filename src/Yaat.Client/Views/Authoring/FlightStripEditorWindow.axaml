@@ -8,7 +8,7 @@
   x:CompileBindings="True"
   Icon="avares://Yaat.Client/Resources/icon.png"
   Title="{Binding Title}"
-  Background="#1F1F1F"
+  Background="{DynamicResource YaatWindowBackgroundBrush}"
   Width="980"
   Height="760"
   MinWidth="640"
@@ -17,52 +17,52 @@
 >
   <Window.Styles>
     <Style Selector="TextBlock.lbl">
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="#B0B0B0" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.hint">
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="#8A8A8A" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.err">
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="#FF8A8A" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatDangerBrush}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.head">
       <Setter Property="FontSize" Value="12" />
       <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="#DDDDDD" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
       <Setter Property="Margin" Value="0,6,0,0" />
     </Style>
     <!-- A locked row's condition when its command names another strip. -->
     <Style Selector="TextBlock.lbl.no">
-      <Setter Property="Foreground" Value="#E0A33A" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatWarningBrush}" />
     </Style>
     <!-- A locked row's source: its preset's command text, after the arguments. -->
     <Style Selector="Run.src">
       <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
       <Setter Property="FontSize" Value="10.5" />
-      <Setter Property="Foreground" Value="#8F99A6" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
     </Style>
     <!-- A locked row: a strip command in another preset. -->
     <Style Selector="Border.step.locked">
-      <Setter Property="Background" Value="#232323" />
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceBrush}" />
     </Style>
     <!-- A locked row's link to its preset in the Aircraft tab. -->
     <Style Selector="Button.link">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="4,0" />
-      <Setter Property="Foreground" Value="#6FA8DC" />
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatAccentBrush}" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <!-- The timeline row of the step at the view time. -->
     <Style Selector="Border.step.now">
-      <Setter Property="Background" Value="#2A3A55" />
+      <Setter Property="Background" Value="{DynamicResource YaatToggleOnFillBrush}" />
     </Style>
     <Style Selector="Border.sev">
       <Setter Property="CornerRadius" Value="3" />
@@ -73,31 +73,31 @@
       <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
     <Style Selector="Border.sev > TextBlock">
-      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
       <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
     <Style Selector="Border.sev.e">
-      <Setter Property="Background" Value="#3A1F1F" />
-      <Setter Property="BorderBrush" Value="#6A3434" />
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceRaisedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatDangerBrush}" />
     </Style>
     <Style Selector="Border.sev.e > TextBlock">
-      <Setter Property="Foreground" Value="#FF8A8A" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatDangerBrush}" />
     </Style>
     <Style Selector="Border.sev.w">
-      <Setter Property="Background" Value="#33291A" />
-      <Setter Property="BorderBrush" Value="#5E4A25" />
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceRaisedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatWarningBrush}" />
     </Style>
     <Style Selector="Border.sev.w > TextBlock">
-      <Setter Property="Foreground" Value="#E0A33A" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatWarningBrush}" />
     </Style>
     <Style Selector="Border.sev.i">
-      <Setter Property="Background" Value="#22282F" />
-      <Setter Property="BorderBrush" Value="#3E4B58" />
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatBorderBrush}" />
     </Style>
     <Style Selector="Border.sev.i > TextBlock">
-      <Setter Property="Foreground" Value="#9FB2C6" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
     </Style>
   </Window.Styles>
   <!-- No horizontal scroll: the content takes the window's width, so the hints wrap and each row's Show stays in view. -->
@@ -164,7 +164,7 @@
                 x:Name="StripHost"
                 Focusable="True"
                 HorizontalAlignment="Left"
-                Background="#2A2A2A"
+                Background="{DynamicResource YaatSurfaceRaisedBrush}"
                 Padding="4"
                 IsVisible="{Binding !DrawsNoStrip}"
               >
@@ -173,7 +173,7 @@
               <!-- No flight plan and no DA, FP or VP preset: the engine prints no strip, so none is drawn. -->
               <!-- The size of the strip host above (the strip's 535 x 74 grid, its border and margin, the host's padding). -->
               <Grid x:Name="NoStripBox" HorizontalAlignment="Left" Width="547" Height="85" IsVisible="{Binding DrawsNoStrip}">
-                <Rectangle Stroke="#6A6A6A" StrokeThickness="1" StrokeDashArray="4,3" />
+                <Rectangle Stroke="{DynamicResource YaatBorderBrush}" StrokeThickness="1" StrokeDashArray="4,3" />
                 <TextBlock
                   x:Name="NoStripText"
                   Classes="lbl"
@@ -213,7 +213,14 @@
             ToolTip.ShowOnDisabled="True"
           >
             <StackPanel Spacing="6">
-              <Border x:Name="HalfPanel" Focusable="True" HorizontalAlignment="Left" Background="#2A2A2A" Padding="4" Opacity="{Binding HalfOpacity}">
+              <Border
+                x:Name="HalfPanel"
+                Focusable="True"
+                HorizontalAlignment="Left"
+                Background="{DynamicResource YaatSurfaceRaisedBrush}"
+                Padding="4"
+                Opacity="{Binding HalfOpacity}"
+              >
                 <vs:FlightStripControl x:Name="HalfStripControl" DataContext="{Binding HalfStrip}" IsAuthoring="True" />
               </Border>
               <TextBlock x:Name="HalfStatusText" Classes="lbl" Text="{Binding HalfStatusText}" />

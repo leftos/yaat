@@ -16,7 +16,14 @@
       <Button x:Name="RenameButton" Content="Rename..." Width="160" HorizontalContentAlignment="Center" />
       <Button x:Name="DeleteButton" Content="Delete" Width="160" HorizontalContentAlignment="Center" />
     </StackPanel>
-    <TextBlock Grid.Row="1" Grid.Column="0" x:Name="StatusText" VerticalAlignment="Center" Foreground="#FFB85C5C" IsVisible="False" />
+    <TextBlock
+      Grid.Row="1"
+      Grid.Column="0"
+      x:Name="StatusText"
+      VerticalAlignment="Center"
+      Foreground="{DynamicResource YaatDangerBrush}"
+      IsVisible="False"
+    />
     <Button
       Grid.Row="1"
       Grid.Column="1"

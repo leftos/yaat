@@ -8,7 +8,7 @@
   x:CompileBindings="True"
   Icon="avares://Yaat.Client/Resources/icon.png"
   Title="Scenario metrics"
-  Background="#1F1F1F"
+  Background="{DynamicResource YaatWindowBackgroundBrush}"
   Width="920"
   Height="660"
   MinWidth="600"
@@ -17,21 +17,31 @@
 >
   <Window.Styles>
     <Style Selector="Border.card">
-      <Setter Property="Background" Value="#242424" />
-      <Setter Property="BorderBrush" Value="#3D3D3D" />
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Padding" Value="8" />
     </Style>
   </Window.Styles>
   <DockPanel Margin="12">
     <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
-      <TextBlock x:Name="SummaryText" Text="{Binding SummaryText}" FontSize="16" FontWeight="SemiBold" Foreground="White" />
+      <TextBlock x:Name="SummaryText" Text="{Binding SummaryText}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource YaatTextBrush}" />
       <StackPanel Orientation="Horizontal" Spacing="10">
-        <TextBlock Text="Interval (minutes):" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" />
+        <TextBlock
+          Text="Interval (minutes):"
+          FontSize="{DynamicResource UiFontSizeSmall}"
+          Foreground="{DynamicResource SubtleTextBrush}"
+          VerticalAlignment="Center"
+        />
         <!-- Bounds are ScenarioMetrics.MinimumIntervalMinutes (1) and MaximumIntervalMinutes (120); an x:Static int cannot set NumericUpDown's decimal Minimum. -->
         <NumericUpDown x:Name="IntervalBox" Value="{Binding IntervalMinutes}" Minimum="1" Maximum="120" Increment="1" FormatString="0" Width="120" />
         <Button x:Name="CategoriesButton" Content="Categories…" Padding="8,3" />
-        <TextBlock Text="(departures by taxi time when set)" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" />
+        <TextBlock
+          Text="(departures by taxi time when set)"
+          FontSize="{DynamicResource UiFontSizeSmall}"
+          Foreground="{DynamicResource SubtleTextBrush}"
+          VerticalAlignment="Center"
+        />
       </StackPanel>
     </StackPanel>
     <ScrollViewer>
@@ -45,12 +55,12 @@
           <DataTemplate x:DataType="vm:MetricCardViewModel">
             <Border Classes="card" Width="280" Margin="0,0,8,8">
               <StackPanel Spacing="4">
-                <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="White" />
+                <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource YaatTextBrush}" />
                 <ScrollViewer MaxHeight="150">
                   <ItemsControl ItemsSource="{Binding Lines}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="sys:String">
-                        <TextBlock Text="{Binding}" FontSize="11" Foreground="#D0D0D0" />
+                        <TextBlock Text="{Binding}" FontSize="{DynamicResource UiFontSizeSmall}" Foreground="{DynamicResource YaatTextBrush}" />
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>

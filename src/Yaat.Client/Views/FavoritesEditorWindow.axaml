@@ -68,7 +68,7 @@
       Grid.ColumnSpan="3"
       x:Name="StatusText"
       VerticalAlignment="Center"
-      Foreground="#FFB85C5C"
+      Foreground="{DynamicResource YaatDangerBrush}"
       IsVisible="False"
     />
     <Button

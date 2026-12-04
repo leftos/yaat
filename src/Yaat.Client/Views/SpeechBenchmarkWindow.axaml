@@ -6,7 +6,7 @@
   x:DataType="vm:SpeechBenchmarkViewModel"
   Icon="avares://Yaat.Client/Resources/icon.png"
   Title="Speech benchmark"
-  Background="#1E1E1E"
+  Background="{DynamicResource YaatWindowBackgroundBrush}"
   Width="900"
   Height="520"
   MinWidth="760"
@@ -18,13 +18,13 @@
       <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
     </Style>
     <Style Selector="TextBlock.warning">
-      <Setter Property="Foreground" Value="Orange" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatWarningBrush}" />
     </Style>
     <Style Selector="TextBlock.message">
       <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
     </Style>
     <Style Selector="TextBlock.message.failed">
-      <Setter Property="Foreground" Value="Orange" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatWarningBrush}" />
     </Style>
     <Style Selector="Grid.greyed">
       <Setter Property="Opacity" Value="0.5" />
@@ -67,7 +67,7 @@
       <TextBlock
         x:Name="ErrorText"
         Text="{Binding ErrorText}"
-        Foreground="#FF8080"
+        Foreground="{DynamicResource YaatDangerBrush}"
         TextWrapping="Wrap"
         IsVisible="{Binding ErrorText, Converter={x:Static ObjectConverters.IsNotNull}}"
       />
@@ -155,8 +155,8 @@
                   />
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <TextBlock Text="{Binding ModelText}" />
-                    <Border Background="#2E4A6E" CornerRadius="6" Padding="5,0" IsVisible="{Binding IsCurrent}">
-                      <TextBlock Text="current" FontSize="10" VerticalAlignment="Center" />
+                    <Border Background="{DynamicResource YaatToggleOnFillBrush}" CornerRadius="6" Padding="5,0" IsVisible="{Binding IsCurrent}">
+                      <TextBlock Text="current" FontSize="{DynamicResource UiFontSizeSmall}" VerticalAlignment="Center" />
                     </Border>
                   </StackPanel>
                   <TextBlock Grid.Column="2" Text="{Binding ModeText}" VerticalAlignment="Center" />

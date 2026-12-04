@@ -7,7 +7,7 @@
   x:DataType="vm:ScenarioMergeViewModel"
   Icon="avares://Yaat.Client/Resources/icon.png"
   Title="{Binding Title}"
-  Background="#1F1F1F"
+  Background="{DynamicResource YaatWindowBackgroundBrush}"
   Width="1100"
   Height="720"
   MinWidth="800"
@@ -19,7 +19,7 @@
       <Setter Property="Width" Value="1" />
       <Setter Property="Height" Value="20" />
       <Setter Property="Margin" Value="4,0" />
-      <Setter Property="Background" Value="#3D3D3D" />
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceRaisedBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Border.toolbar Button">
@@ -27,46 +27,46 @@
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.status">
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="#B0B0B0" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.error">
-      <Setter Property="Foreground" Value="#FF8A8A" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatDangerBrush}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.caps">
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
       <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="#B0B0B0" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.count">
-      <Setter Property="FontSize" Value="10" />
-      <Setter Property="Foreground" Value="#8F8F8F" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="Margin" Value="6,0,0,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.label">
-      <Setter Property="Foreground" Value="#D4D4D4" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Margin" Value="8,0,6,0" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
     <Style Selector="TextBlock.note">
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="#9A9A9A" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="Margin" Value="8,0,0,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.autoTag">
-      <Setter Property="Foreground" Value="#7CC48A" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatSuccessBrush}" />
       <Setter Property="Margin" Value="6,0,0,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Border.sectionHead">
-      <Setter Property="Background" Value="#2C2C2C" />
-      <Setter Property="BorderBrush" Value="#3D3D3D" />
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceRaisedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatBorderBrush}" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
       <Setter Property="MinHeight" Value="26" />
     </Style>
@@ -74,26 +74,26 @@
       <Setter Property="MinHeight" Value="28" />
     </Style>
     <Style Selector="Border.lineBox">
-      <Setter Property="BorderBrush" Value="#2F2F2F" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatDividerBrush}" />
       <Setter Property="BorderThickness" Value="3,0,0,1" />
     </Style>
     <Style Selector="Border.lineBox.clash">
-      <Setter Property="Background" Value="#2E2A20" />
-      <Setter Property="BorderBrush" Value="#7A6230" />
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceRaisedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatWarningBrush}" />
     </Style>
     <Style Selector="Border.lineBox.clash.open">
-      <Setter Property="Background" Value="#3A2F1A" />
-      <Setter Property="BorderBrush" Value="#E0A33A" />
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceRaisedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatWarningBrush}" />
     </Style>
     <Style Selector="Border.lineBox.auto">
-      <Setter Property="BorderBrush" Value="#356A45" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatSuccessBrush}" />
     </Style>
     <Style Selector="Border.lineBox.current">
-      <Setter Property="BorderBrush" Value="#4EA1FF" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatAccentBrush}" />
     </Style>
     <Style Selector="Border.cell">
-      <Setter Property="Background" Value="#2A2A2A" />
-      <Setter Property="BorderBrush" Value="#3D3D3D" />
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceRaisedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="2" />
       <Setter Property="Padding" Value="6,2" />
@@ -101,18 +101,18 @@
       <Setter Property="MinHeight" Value="22" />
     </Style>
     <Style Selector="Border.cell.added">
-      <Setter Property="Background" Value="#1D3324" />
-      <Setter Property="BorderBrush" Value="#356A45" />
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceRaisedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatSuccessBrush}" />
     </Style>
     <Style Selector="Border.cell.removed">
-      <Setter Property="Background" Value="#3D1F1F" />
-      <Setter Property="BorderBrush" Value="#7A3434" />
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceRaisedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatDangerBrush}" />
     </Style>
     <Style Selector="Border.cell.writes">
-      <Setter Property="BorderBrush" Value="#4EA1FF" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatAccentBrush}" />
     </Style>
     <Style Selector="Border.cell TextBlock.value">
-      <Setter Property="Foreground" Value="#E6E6E6" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
@@ -126,18 +126,18 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.gutter.pressed">
-      <Setter Property="Background" Value="#2F6FB0" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Background" Value="{DynamicResource YaatSelectionBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
     </Style>
     <Style Selector="Border.baseStrip">
-      <Setter Property="Background" Value="#242424" />
-      <Setter Property="BorderBrush" Value="#2F2F2F" />
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatDividerBrush}" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
       <Setter Property="MinHeight" Value="26" />
     </Style>
     <Style Selector="Border.mergedValue">
-      <Setter Property="Background" Value="#1C2D3C" />
-      <Setter Property="BorderBrush" Value="#2F5C80" />
+      <Setter Property="Background" Value="{DynamicResource YaatToggleOnFillBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatAccentBrush}" />
       <Setter Property="BorderThickness" Value="0,1" />
       <Setter Property="Padding" Value="0,3" />
     </Style>
@@ -145,7 +145,7 @@
       <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, monospace" />
     </Style>
     <Style Selector="TextBlock.moved">
-      <Setter Property="Foreground" Value="#E0A33A" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatWarningBrush}" />
     </Style>
   </Window.Styles>
 
@@ -232,9 +232,9 @@
             <DataTemplate DataType="vm:ScenarioMergeRowViewModel">
               <Border Classes="baseStrip orderBaseStrip" IsVisible="{Binding ShowsBase}">
                 <Grid ColumnDefinitions="170,*,*">
-                  <TextBlock Classes="caps" Margin="8,0" FontSize="10" Text="BASE" />
+                  <TextBlock Classes="caps" Margin="8,0" FontSize="{DynamicResource UiFontSizeSmall}" Text="BASE" />
                   <Border Grid.Column="1" Classes="cell">
-                    <TextBlock Classes="value" Foreground="#B0B0B0" TextWrapping="Wrap">
+                    <TextBlock Classes="value" Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="Wrap">
                       <TextBlock.Text>
                         <MultiBinding Converter="{x:Static local:MergeBaseOrderConverter.Instance}">
                           <Binding />
@@ -258,7 +258,7 @@
         <TextBlock Classes="value" Classes.moved="{Binding MovedFrom, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Text}" />
         <TextBlock
           Classes="moved"
-          FontSize="11"
+          FontSize="{DynamicResource UiFontSizeSmall}"
           Text="{Binding MovedFrom, StringFormat='↕{0}'}"
           IsVisible="{Binding MovedFrom, Converter={x:Static ObjectConverters.IsNotNull}}"
         />
@@ -331,9 +331,9 @@
         </Border>
         <Border Classes="baseStrip" IsVisible="{Binding ShowsBase}">
           <Grid ColumnDefinitions="170,*,*">
-            <TextBlock Classes="caps" Margin="8,0" FontSize="10" Text="BASE" />
+            <TextBlock Classes="caps" Margin="8,0" FontSize="{DynamicResource UiFontSizeSmall}" Text="BASE" />
             <Border Grid.Column="1" Classes="cell">
-              <TextBlock Classes="value" Foreground="#B0B0B0" Text="{Binding BaseText}" />
+              <TextBlock Classes="value" Foreground="{DynamicResource SubtleTextBrush}" Text="{Binding BaseText}" />
             </Border>
             <TextBlock Grid.Column="2" Classes="note" Text="{Binding BaseReason}" TextTrimming="CharacterEllipsis" />
           </Grid>
@@ -345,7 +345,13 @@
     <DataTemplate DataType="vm:ScenarioMergedValueViewModel">
       <Border Classes="mergedValue">
         <Grid ColumnDefinitions="170,*,Auto" RowDefinitions="Auto,Auto">
-          <TextBlock Classes="caps" Margin="8,0" FontSize="10" Foreground="#9CC8F0" Text="MERGED VALUE" />
+          <TextBlock
+            Classes="caps"
+            Margin="8,0"
+            FontSize="{DynamicResource UiFontSizeSmall}"
+            Foreground="{DynamicResource YaatAccentBrush}"
+            Text="MERGED VALUE"
+          />
           <Panel Grid.Column="1" Margin="0,0,8,0">
             <TextBox Text="{Binding Text}" Tag="{Binding CommitTextCommand}" Classes.mono="{Binding IsMonospace}">
               <TextBox.IsVisible>
@@ -405,7 +411,15 @@
   </Window.DataTemplates>
 
   <DockPanel>
-    <Border DockPanel.Dock="Top" Classes="toolbar" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,0,0,1" Padding="8,5" MinHeight="36">
+    <Border
+      DockPanel.Dock="Top"
+      Classes="toolbar"
+      Background="{DynamicResource YaatSurfaceBrush}"
+      BorderBrush="{DynamicResource YaatBorderBrush}"
+      BorderThickness="0,0,0,1"
+      Padding="8,5"
+      MinHeight="36"
+    >
       <DockPanel>
         <Button x:Name="WholeScenarioButton" DockPanel.Dock="Right" Content="Whole scenario ▾">
           <Button.Flyout>
@@ -424,7 +438,7 @@
           </Button.Flyout>
         </Button>
         <StackPanel Orientation="Horizontal" Spacing="5">
-          <TextBlock x:Name="SummaryText" Classes="status" Foreground="#D4D4D4" Text="{Binding SummaryText}" />
+          <TextBlock x:Name="SummaryText" Classes="status" Foreground="{DynamicResource YaatTextBrush}" Text="{Binding SummaryText}" />
           <Border Classes="vsep" />
           <Button x:Name="PreviousButton" Content="Previous" Command="{Binding PreviousClashCommand}" />
           <TextBlock x:Name="PositionText" Classes="status" Text="{Binding PositionText}" />
@@ -447,28 +461,34 @@
     <Border
       x:Name="TwoWayNote"
       DockPanel.Dock="Top"
-      Background="#3A2F1A"
-      BorderBrush="#7A5C26"
+      Background="{DynamicResource YaatSurfaceRaisedBrush}"
+      BorderBrush="{DynamicResource YaatWarningBrush}"
       BorderThickness="0,0,0,1"
       Padding="10,5"
       IsVisible="{Binding TwoWayNote, Converter={x:Static ObjectConverters.IsNotNull}}"
     >
-      <TextBlock x:Name="TwoWayNoteText" Foreground="#E0A33A" TextWrapping="Wrap" Text="{Binding TwoWayNote}" />
+      <TextBlock x:Name="TwoWayNoteText" Foreground="{DynamicResource YaatWarningBrush}" TextWrapping="Wrap" Text="{Binding TwoWayNote}" />
     </Border>
 
     <Border
       x:Name="YaatOnlyNote"
       DockPanel.Dock="Top"
-      Background="#3A2F1A"
-      BorderBrush="#7A5C26"
+      Background="{DynamicResource YaatSurfaceRaisedBrush}"
+      BorderBrush="{DynamicResource YaatWarningBrush}"
       BorderThickness="0,0,0,1"
       Padding="10,5"
       IsVisible="{Binding YaatOnlyNote, Converter={x:Static ObjectConverters.IsNotNull}}"
     >
-      <TextBlock x:Name="YaatOnlyNoteText" Foreground="#E0A33A" TextWrapping="Wrap" Text="{Binding YaatOnlyNote}" />
+      <TextBlock x:Name="YaatOnlyNoteText" Foreground="{DynamicResource YaatWarningBrush}" TextWrapping="Wrap" Text="{Binding YaatOnlyNote}" />
     </Border>
 
-    <Border DockPanel.Dock="Bottom" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,1,0,0" Padding="10,6">
+    <Border
+      DockPanel.Dock="Bottom"
+      Background="{DynamicResource YaatSurfaceBrush}"
+      BorderBrush="{DynamicResource YaatBorderBrush}"
+      BorderThickness="0,1,0,0"
+      Padding="10,6"
+    >
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel VerticalAlignment="Center" Spacing="2">
           <TextBlock x:Name="FooterText" Classes="status" Text="{Binding FooterText}" />
@@ -493,7 +513,12 @@
         <TabItem.Header>
           <StackPanel Orientation="Horizontal" Spacing="5">
             <TextBlock Text="General" VerticalAlignment="Center" />
-            <TextBlock Foreground="#E0A33A" FontSize="11" VerticalAlignment="Center" Text="{Binding GeneralOpenClashCount, StringFormat='⚠ {0}'}">
+            <TextBlock
+              Foreground="{DynamicResource YaatWarningBrush}"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              VerticalAlignment="Center"
+              Text="{Binding GeneralOpenClashCount, StringFormat='⚠ {0}'}"
+            >
               <TextBlock.IsVisible>
                 <Binding Path="GeneralOpenClashCount" Converter="{x:Static ObjectConverters.NotEqual}">
                   <Binding.ConverterParameter>
@@ -505,14 +530,20 @@
           </StackPanel>
         </TabItem.Header>
         <DockPanel>
-          <Border DockPanel.Dock="Top" Background="#262626" BorderBrush="#3D3D3D" BorderThickness="0,0,0,1" Padding="0,4">
+          <Border
+            DockPanel.Dock="Top"
+            Background="{DynamicResource YaatSurfaceBrush}"
+            BorderBrush="{DynamicResource YaatBorderBrush}"
+            BorderThickness="0,0,0,1"
+            Padding="0,4"
+          >
             <Grid ColumnDefinitions="*,96,*">
               <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,0">
-                <TextBlock Text="MINE" FontWeight="Bold" Foreground="White" />
+                <TextBlock Text="MINE" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
                 <TextBlock x:Name="MineCaption" Classes="status" Text="{Binding Request.Captions.Mine}" />
               </StackPanel>
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="8,0">
-                <TextBlock Text="THEIRS" FontWeight="Bold" Foreground="White" />
+                <TextBlock Text="THEIRS" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
                 <TextBlock x:Name="TheirsCaption" Classes="status" Text="{Binding Request.Captions.Theirs}" />
               </StackPanel>
             </Grid>
@@ -526,7 +557,12 @@
         <TabItem.Header>
           <StackPanel Orientation="Horizontal" Spacing="5">
             <TextBlock Text="Aircraft" VerticalAlignment="Center" />
-            <TextBlock Foreground="#E0A33A" FontSize="11" VerticalAlignment="Center" Text="{Binding AircraftOpenClashCount, StringFormat='⚠ {0}'}">
+            <TextBlock
+              Foreground="{DynamicResource YaatWarningBrush}"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              VerticalAlignment="Center"
+              Text="{Binding AircraftOpenClashCount, StringFormat='⚠ {0}'}"
+            >
               <TextBlock.IsVisible>
                 <Binding Path="AircraftOpenClashCount" Converter="{x:Static ObjectConverters.NotEqual}">
                   <Binding.ConverterParameter>
@@ -538,14 +574,20 @@
           </StackPanel>
         </TabItem.Header>
         <DockPanel x:Name="AircraftPane">
-          <Border DockPanel.Dock="Top" Background="#262626" BorderBrush="#3D3D3D" BorderThickness="0,0,0,1" Padding="0,4">
+          <Border
+            DockPanel.Dock="Top"
+            Background="{DynamicResource YaatSurfaceBrush}"
+            BorderBrush="{DynamicResource YaatBorderBrush}"
+            BorderThickness="0,0,0,1"
+            Padding="0,4"
+          >
             <Grid ColumnDefinitions="*,96,*,130">
               <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,0">
-                <TextBlock Text="MINE" FontWeight="Bold" Foreground="White" />
+                <TextBlock Text="MINE" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
                 <TextBlock Classes="status" Text="{Binding Request.Captions.Mine}" />
               </StackPanel>
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="8,0">
-                <TextBlock Text="THEIRS" FontWeight="Bold" Foreground="White" />
+                <TextBlock Text="THEIRS" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
                 <TextBlock Classes="status" Text="{Binding Request.Captions.Theirs}" />
               </StackPanel>
             </Grid>
@@ -607,13 +649,18 @@
                     </Border>
                     <Panel Grid.Column="3">
                       <TextBlock Classes="note aircraftStatus" Text="{Binding StatusText}" IsVisible="{Binding !IsReplaced}" />
-                      <TextBlock Classes="note aircraftStatus" Foreground="#9CC8F0" Text="edited in the merge" IsVisible="{Binding IsReplaced}" />
+                      <TextBlock
+                        Classes="note aircraftStatus"
+                        Foreground="{DynamicResource YaatAccentBrush}"
+                        Text="edited in the merge"
+                        IsVisible="{Binding IsReplaced}"
+                      />
                     </Panel>
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
-            <GridSplitter Grid.Row="1" ResizeDirection="Rows" Background="#3D3D3D" />
+            <GridSplitter Grid.Row="1" ResizeDirection="Rows" Background="{DynamicResource YaatSurfaceRaisedBrush}" />
             <ScrollViewer x:Name="AircraftDetailScroller" Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
               <StackPanel x:Name="AircraftDetail">
                 <TextBlock
@@ -630,12 +677,18 @@
                 >
                   <DockPanel>
                     <Grid DockPanel.Dock="Top" ColumnDefinitions="170,*,Auto" Margin="0,0,0,4">
-                      <TextBlock Classes="caps" Margin="8,0" FontSize="10" Foreground="#9CC8F0" Text="MERGED AIRCRAFT" />
+                      <TextBlock
+                        Classes="caps"
+                        Margin="8,0"
+                        FontSize="{DynamicResource UiFontSizeSmall}"
+                        Foreground="{DynamicResource YaatAccentBrush}"
+                        Text="MERGED AIRCRAFT"
+                      />
                       <TextBlock
                         x:Name="MergedAircraftCallsign"
                         Grid.Column="1"
                         FontWeight="Bold"
-                        Foreground="White"
+                        Foreground="{DynamicResource YaatTextBrush}"
                         VerticalAlignment="Center"
                         Text="{Binding MergedAircraft.Callsign, FallbackValue=''}"
                       />

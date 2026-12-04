@@ -8,7 +8,7 @@
   x:DataType="vm:AirportEditorViewModel"
   Icon="avares://Yaat.Client/Resources/icon.png"
   Title="Airport Editor"
-  Background="#1F1F1F"
+  Background="{DynamicResource YaatWindowBackgroundBrush}"
   Width="1100"
   Height="700"
   MinWidth="700"
@@ -20,7 +20,7 @@
       <Setter Property="Width" Value="1" />
       <Setter Property="Height" Value="20" />
       <Setter Property="Margin" Value="4,0" />
-      <Setter Property="Background" Value="#3D3D3D" />
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceRaisedBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Border.toolbar Button">
@@ -31,8 +31,8 @@
       <Setter Property="Focusable" Value="False" />
     </Style>
     <Style Selector="TextBlock.status">
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="#B0B0B0" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Border.chip">
@@ -43,24 +43,24 @@
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Border.chip TextBlock">
-      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="TextBlock.issueCount.amber">
-      <Setter Property="Foreground" Value="#FFB020" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatWarningBrush}" />
     </Style>
     <Style Selector="Run.severity">
-      <Setter Property="Foreground" Value="#FFB020" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatWarningBrush}" />
     </Style>
     <Style Selector="Run.severity.error">
-      <Setter Property="Foreground" Value="#FF5B5B" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatDangerBrush}" />
     </Style>
     <Style Selector="Path.severity">
-      <Setter Property="Fill" Value="#FFB020" />
+      <Setter Property="Fill" Value="{DynamicResource YaatWarningBrush}" />
     </Style>
     <Style Selector="Path.severity.error">
-      <Setter Property="Fill" Value="#FF5B5B" />
+      <Setter Property="Fill" Value="{DynamicResource YaatDangerBrush}" />
     </Style>
     <Style Selector="Button.issueRow">
       <Setter Property="Background" Value="Transparent" />
@@ -76,7 +76,15 @@
     </Style>
   </Window.Styles>
   <DockPanel>
-    <Border DockPanel.Dock="Top" Classes="toolbar" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,0,0,1" Padding="8,5" MinHeight="36">
+    <Border
+      DockPanel.Dock="Top"
+      Classes="toolbar"
+      Background="{DynamicResource YaatSurfaceBrush}"
+      BorderBrush="{DynamicResource YaatBorderBrush}"
+      BorderThickness="0,0,0,1"
+      Padding="8,5"
+      MinHeight="36"
+    >
       <StackPanel Orientation="Horizontal" Spacing="5">
         <Button x:Name="FileMenuButton" Content="File">
           <Button.Flyout>
@@ -184,36 +192,68 @@
         />
       </StackPanel>
     </Border>
-    <Border DockPanel.Dock="Bottom" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,1,0,0" Padding="10,4" MinHeight="24">
+    <Border
+      DockPanel.Dock="Bottom"
+      Background="{DynamicResource YaatSurfaceBrush}"
+      BorderBrush="{DynamicResource YaatBorderBrush}"
+      BorderThickness="0,1,0,0"
+      Padding="10,4"
+      MinHeight="24"
+    >
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
-          <Border x:Name="ValidatingChip" Classes="chip" Background="#142A4A" BorderBrush="#2A4F86" IsVisible="{Binding IsValidating}">
-            <TextBlock Text="Validating…" Foreground="#9CC4FF" />
+          <Border
+            x:Name="ValidatingChip"
+            Classes="chip"
+            Background="{DynamicResource YaatToggleOnFillBrush}"
+            BorderBrush="{DynamicResource YaatAccentBrush}"
+            IsVisible="{Binding IsValidating}"
+          >
+            <TextBlock Text="Validating…" Foreground="{DynamicResource YaatAccentBrush}" />
           </Border>
-          <Border x:Name="ParseFailedChip" Classes="chip" Background="#3D1515" BorderBrush="#772626" IsVisible="{Binding ParseFailed}">
-            <TextBlock Text="Parse failed" Foreground="#FF8080" />
+          <Border
+            x:Name="ParseFailedChip"
+            Classes="chip"
+            Background="{DynamicResource YaatSurfaceRaisedBrush}"
+            BorderBrush="{DynamicResource YaatDangerBrush}"
+            IsVisible="{Binding ParseFailed}"
+          >
+            <TextBlock Text="Parse failed" Foreground="{DynamicResource YaatDangerBrush}" />
           </Border>
           <TextBlock x:Name="IssueCountText" Classes="status issueCount" Classes.amber="{Binding HasIssues}" Text="{Binding IssueCountText}" />
         </StackPanel>
         <TextBlock x:Name="StatusText" Classes="status" Text="{Binding StatusText}" />
       </DockPanel>
     </Border>
-    <Border x:Name="PropertyPanel" DockPanel.Dock="Right" Width="300" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="1,0,0,0">
+    <Border
+      x:Name="PropertyPanel"
+      DockPanel.Dock="Right"
+      Width="300"
+      Background="{DynamicResource YaatSurfaceBrush}"
+      BorderBrush="{DynamicResource YaatBorderBrush}"
+      BorderThickness="1,0,0,0"
+    >
       <DockPanel>
-        <TextBlock DockPanel.Dock="Top" Text="Properties" FontWeight="SemiBold" Foreground="#E0E0E0" Margin="10,8,10,6" />
+        <TextBlock DockPanel.Dock="Top" Text="Properties" FontWeight="SemiBold" Foreground="{DynamicResource YaatTextBrush}" Margin="10,8,10,6" />
         <StackPanel x:Name="ProbeSection" DockPanel.Dock="Top" IsVisible="{Binding IsProbeMode}" Margin="10,0,10,8">
-          <TextBlock Text="Taxi probe" FontWeight="SemiBold" Foreground="#E0E0E0" FontSize="12" Margin="0,4,0,4" />
+          <TextBlock Text="Taxi probe" FontWeight="SemiBold" Foreground="{DynamicResource YaatTextBrush}" FontSize="12" Margin="0,4,0,4" />
           <TextBlock
             x:Name="ProbeNotFoundText"
             Text="{Binding ProbeNotFoundText}"
             IsVisible="{Binding ProbeNotFoundText, Converter={x:Static ObjectConverters.IsNotNull}}"
-            Foreground="#FF6B6B"
-            FontSize="10"
+            Foreground="{DynamicResource YaatDangerBrush}"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             TextWrapping="Wrap"
             Margin="0,0,0,6"
           />
           <Grid ColumnDefinitions="96,*" Margin="0,1" IsVisible="{Binding ProbeFromText, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <TextBlock Text="From" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+            <TextBlock
+              Text="From"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              VerticalAlignment="Top"
+              Margin="0,4,6,0"
+            />
             <TextBox
               Grid.Column="1"
               Text="{Binding ProbeFromText, Mode=OneWay}"
@@ -221,13 +261,19 @@
               BorderThickness="0"
               Background="Transparent"
               TextWrapping="Wrap"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Padding="2"
               MinHeight="0"
             />
           </Grid>
           <Grid ColumnDefinitions="96,*" Margin="0,1" IsVisible="{Binding ProbeToText, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <TextBlock Text="To" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+            <TextBlock
+              Text="To"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              VerticalAlignment="Top"
+              Margin="0,4,6,0"
+            />
             <TextBox
               Grid.Column="1"
               Text="{Binding ProbeToText, Mode=OneWay}"
@@ -235,13 +281,19 @@
               BorderThickness="0"
               Background="Transparent"
               TextWrapping="Wrap"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Padding="2"
               MinHeight="0"
             />
           </Grid>
           <Grid ColumnDefinitions="96,*" Margin="0,1" IsVisible="{Binding ProbeRoute, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <TextBlock Text="Taxiways" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+            <TextBlock
+              Text="Taxiways"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              VerticalAlignment="Top"
+              Margin="0,4,6,0"
+            />
             <TextBox
               Grid.Column="1"
               Text="{Binding ProbeTaxiwaysText, Mode=OneWay}"
@@ -249,13 +301,19 @@
               BorderThickness="0"
               Background="Transparent"
               TextWrapping="Wrap"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Padding="2"
               MinHeight="0"
             />
           </Grid>
           <Grid ColumnDefinitions="96,*" Margin="0,1" IsVisible="{Binding ProbeRoute, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <TextBlock Text="Hold short" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+            <TextBlock
+              Text="Hold short"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              VerticalAlignment="Top"
+              Margin="0,4,6,0"
+            />
             <ItemsControl x:Name="ProbeHoldShortRows" Grid.Column="1" ItemsSource="{Binding ProbeHoldShortLines}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="sys:String">
@@ -265,7 +323,7 @@
                     BorderThickness="0"
                     Background="Transparent"
                     TextWrapping="Wrap"
-                    FontSize="11"
+                    FontSize="{DynamicResource UiFontSizeSmall}"
                     Padding="2"
                     MinHeight="0"
                   />
@@ -274,7 +332,13 @@
             </ItemsControl>
           </Grid>
           <Grid ColumnDefinitions="96,*" Margin="0,1" IsVisible="{Binding ProbeRoute, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <TextBlock Text="Length" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+            <TextBlock
+              Text="Length"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              VerticalAlignment="Top"
+              Margin="0,4,6,0"
+            />
             <TextBox
               Grid.Column="1"
               Text="{Binding ProbeLengthText, Mode=OneWay}"
@@ -282,13 +346,19 @@
               BorderThickness="0"
               Background="Transparent"
               TextWrapping="Wrap"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Padding="2"
               MinHeight="0"
             />
           </Grid>
           <Grid ColumnDefinitions="96,*" Margin="0,1">
-            <TextBlock Text="Aircraft" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+            <TextBlock
+              Text="Aircraft"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              VerticalAlignment="Top"
+              Margin="0,4,6,0"
+            />
             <TextBox
               Grid.Column="1"
               Text="{x:Static vm:AirportEditorViewModel.ProbeAircraftText}"
@@ -296,13 +366,19 @@
               BorderThickness="0"
               Background="Transparent"
               TextWrapping="Wrap"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Padding="2"
               MinHeight="0"
             />
           </Grid>
           <Grid ColumnDefinitions="96,*" Margin="0,1">
-            <TextBlock Text="Config" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+            <TextBlock
+              Text="Config"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              VerticalAlignment="Top"
+              Margin="0,4,6,0"
+            />
             <TextBox
               Grid.Column="1"
               Text="{x:Static vm:AirportEditorViewModel.ProbeConfigText}"
@@ -310,15 +386,15 @@
               BorderThickness="0"
               Background="Transparent"
               TextWrapping="Wrap"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Padding="2"
               MinHeight="0"
             />
           </Grid>
           <TextBlock
             Text="{x:Static vm:AirportEditorViewModel.ProbeHintText}"
-            Foreground="#B0B0B0"
-            FontSize="10"
+            Foreground="{DynamicResource SubtleTextBrush}"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             TextWrapping="Wrap"
             Margin="0,8,0,0"
           />
@@ -328,8 +404,8 @@
             x:Name="FilletHint"
             Text="{x:Static vm:AirportEditorViewModel.FilletHintText}"
             IsVisible="{Binding ShowFilletHint}"
-            Foreground="#B0B0B0"
-            FontSize="10"
+            Foreground="{DynamicResource SubtleTextBrush}"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             TextWrapping="Wrap"
             Margin="0,4,0,4"
           />
@@ -341,12 +417,24 @@
             <ContentControl.ContentTemplate>
               <DataTemplate x:DataType="vm:AirportEditorCornerPanel">
                 <StackPanel>
-                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="#E0E0E0" FontSize="12" Margin="0,4,0,4" />
+                  <TextBlock
+                    Text="{Binding Title}"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource YaatTextBrush}"
+                    FontSize="12"
+                    Margin="0,4,0,4"
+                  />
                   <ItemsControl x:Name="FilletCornerRows" ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:AirportEditorCornerRow">
                         <Grid ColumnDefinitions="96,*" Margin="0,1">
-                          <TextBlock Text="{Binding Name}" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+                          <TextBlock
+                            Text="{Binding Name}"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
+                            Foreground="{DynamicResource SubtleTextBrush}"
+                            VerticalAlignment="Top"
+                            Margin="0,4,6,0"
+                          />
                           <TextBox
                             Grid.Column="1"
                             Text="{Binding Value, Mode=OneWay}"
@@ -354,7 +442,7 @@
                             BorderThickness="0"
                             Background="Transparent"
                             TextWrapping="Wrap"
-                            FontSize="11"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                             Padding="2"
                             MinHeight="0"
                           />
@@ -365,7 +453,13 @@
                   <ItemsControl x:Name="FilletCornerWarnings" ItemsSource="{Binding Warnings}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="sys:String">
-                        <TextBlock Text="{Binding}" Foreground="#FFB020" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0" />
+                        <TextBlock
+                          Text="{Binding}"
+                          Foreground="{DynamicResource YaatWarningBrush}"
+                          FontSize="{DynamicResource UiFontSizeSmall}"
+                          TextWrapping="Wrap"
+                          Margin="0,4,0,0"
+                        />
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
@@ -373,8 +467,8 @@
                     x:Name="FilletCornerRejected"
                     Text="{Binding RejectedText}"
                     IsVisible="{Binding RejectedText, Converter={x:Static ObjectConverters.IsNotNull}}"
-                    Foreground="#FFB020"
-                    FontSize="10"
+                    Foreground="{DynamicResource YaatWarningBrush}"
+                    FontSize="{DynamicResource UiFontSizeSmall}"
                     TextWrapping="Wrap"
                     Margin="0,4,0,0"
                   />
@@ -387,16 +481,22 @@
               x:Name="CornerRemoveToggle"
               Content="Remove fillet"
               IsChecked="{Binding CornerSuppress}"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               ToolTip.Tip="Keep this corner sharp: no fillet arc"
             />
             <Grid ColumnDefinitions="96,*" Margin="0,4,0,1">
-              <TextBlock Text="Radius (ft)" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" Margin="0,0,6,0" />
+              <TextBlock
+                Text="Radius (ft)"
+                FontSize="{DynamicResource UiFontSizeSmall}"
+                Foreground="{DynamicResource SubtleTextBrush}"
+                VerticalAlignment="Center"
+                Margin="0,0,6,0"
+              />
               <TextBox
                 x:Name="CornerRadiusBox"
                 Grid.Column="1"
                 Text="{Binding CornerRadiusText, Mode=OneWay}"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 Padding="2"
                 MinHeight="0"
                 ToolTip.Tip="The radius this corner's fillet asks for; blank for the generator's own"
@@ -406,8 +506,8 @@
               x:Name="CornerRadiusError"
               Text="{Binding CornerRadiusError}"
               IsVisible="{Binding CornerRadiusError, Converter={x:Static ObjectConverters.IsNotNull}}"
-              Foreground="#FF6B6B"
-              FontSize="10"
+              Foreground="{DynamicResource YaatDangerBrush}"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               TextWrapping="Wrap"
               Margin="96,0,0,2"
             />
@@ -418,10 +518,16 @@
               IsEnabled="{Binding CanForceCorner}"
               ToolTip.Tip="{Binding CornerForceTip}"
               ToolTip.ShowOnDisabled="True"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
             />
             <Grid ColumnDefinitions="96,*" Margin="0,1">
-              <TextBlock Text="Pin A" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+              <TextBlock
+                Text="Pin A"
+                FontSize="{DynamicResource UiFontSizeSmall}"
+                Foreground="{DynamicResource SubtleTextBrush}"
+                VerticalAlignment="Top"
+                Margin="0,4,6,0"
+              />
               <TextBox
                 x:Name="CornerPinAText"
                 Grid.Column="1"
@@ -429,13 +535,19 @@
                 IsReadOnly="True"
                 BorderThickness="0"
                 Background="Transparent"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 Padding="2"
                 MinHeight="0"
               />
             </Grid>
             <Grid ColumnDefinitions="96,*" Margin="0,1">
-              <TextBlock Text="Pin B" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+              <TextBlock
+                Text="Pin B"
+                FontSize="{DynamicResource UiFontSizeSmall}"
+                Foreground="{DynamicResource SubtleTextBrush}"
+                VerticalAlignment="Top"
+                Margin="0,4,6,0"
+              />
               <TextBox
                 x:Name="CornerPinBText"
                 Grid.Column="1"
@@ -443,7 +555,7 @@
                 IsReadOnly="True"
                 BorderThickness="0"
                 Background="Transparent"
-                FontSize="11"
+                FontSize="{DynamicResource UiFontSizeSmall}"
                 Padding="2"
                 MinHeight="0"
               />
@@ -464,14 +576,33 @@
             </StackPanel>
           </StackPanel>
           <StackPanel x:Name="FilletOrphanSection" IsVisible="{Binding ShowOrphanRows}" Margin="0,8,0,0">
-            <TextBlock Text="{Binding OrphanHeaderText}" FontWeight="SemiBold" Foreground="#E0E0E0" FontSize="12" Margin="0,4,0,4" />
+            <TextBlock
+              Text="{Binding OrphanHeaderText}"
+              FontWeight="SemiBold"
+              Foreground="{DynamicResource YaatTextBrush}"
+              FontSize="12"
+              Margin="0,4,0,4"
+            />
             <ItemsControl x:Name="FilletOrphanRows" ItemsSource="{Binding OrphanRows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:AirportEditorOrphanRow">
                   <StackPanel Margin="0,2,0,6">
-                    <TextBlock Text="{Binding TaxiwaysText}" FontSize="11" Foreground="#E6E6E6" />
-                    <TextBlock Text="{Binding ApexText}" FontSize="10" Foreground="#B0B0B0" />
-                    <TextBlock Text="{Binding Detail}" FontSize="10" Foreground="#B0B0B0" TextWrapping="Wrap" />
+                    <TextBlock
+                      Text="{Binding TaxiwaysText}"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
+                      Foreground="{DynamicResource YaatTextBrush}"
+                    />
+                    <TextBlock
+                      Text="{Binding ApexText}"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
+                      Foreground="{DynamicResource SubtleTextBrush}"
+                    />
+                    <TextBlock
+                      Text="{Binding Detail}"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
+                      Foreground="{DynamicResource SubtleTextBrush}"
+                      TextWrapping="Wrap"
+                    />
                     <Button
                       x:Name="OrphanCentreButton"
                       Content="Centre on"
@@ -504,8 +635,8 @@
                     <Grid ColumnDefinitions="96,*" Margin="0,1">
                       <TextBlock
                         Text="{Binding Name}"
-                        FontSize="11"
-                        Foreground="#B0B0B0"
+                        FontSize="{DynamicResource UiFontSizeSmall}"
+                        Foreground="{DynamicResource SubtleTextBrush}"
                         VerticalAlignment="Top"
                         Margin="0,4,6,0"
                         TextTrimming="CharacterEllipsis"
@@ -518,7 +649,7 @@
                         BorderThickness="0"
                         Background="Transparent"
                         TextWrapping="Wrap"
-                        FontSize="11"
+                        FontSize="{DynamicResource UiFontSizeSmall}"
                         Padding="2"
                         MinHeight="0"
                       />
@@ -526,15 +657,15 @@
                         <TextBox
                           Text="{Binding Editor.Text}"
                           ToolTip.Tip="Enter or leaving the box applies the value; Esc restores it"
-                          FontSize="11"
+                          FontSize="{DynamicResource UiFontSizeSmall}"
                           Padding="2"
                           MinHeight="0"
                         />
                         <TextBlock
                           Text="{Binding Editor.Error}"
                           IsVisible="{Binding Editor.Error, Converter={x:Static ObjectConverters.IsNotNull}}"
-                          Foreground="#FF6B6B"
-                          FontSize="10"
+                          Foreground="{DynamicResource YaatDangerBrush}"
+                          FontSize="{DynamicResource UiFontSizeSmall}"
                           TextWrapping="Wrap"
                           Margin="2,1,0,2"
                         />
@@ -547,13 +678,19 @@
                 <ContentControl.ContentTemplate>
                   <DataTemplate x:DataType="vm:AirportEditorMarkPanel">
                     <StackPanel Spacing="2" ToolTip.Tip="{x:Static vm:AirportEditorMarkPanel.HelpText}" Background="Transparent">
-                      <TextBlock Text="Movement area" FontWeight="SemiBold" Foreground="#E0E0E0" FontSize="12" Margin="0,4,0,2" />
+                      <TextBlock
+                        Text="Movement area"
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource YaatTextBrush}"
+                        FontSize="12"
+                        Margin="0,4,0,2"
+                      />
                       <TextBlock
                         x:Name="MarkRefusalText"
                         Text="{Binding Refusal}"
                         IsVisible="{Binding Refusal, Converter={x:Static ObjectConverters.IsNotNull}}"
-                        Foreground="#FF6B6B"
-                        FontSize="10"
+                        Foreground="{DynamicResource YaatDangerBrush}"
+                        FontSize="{DynamicResource UiFontSizeSmall}"
                         TextWrapping="Wrap"
                       />
                       <RadioButton
@@ -563,15 +700,20 @@
                         IsEnabled="{Binding CanMark}"
                       >
                         <StackPanel>
-                          <TextBlock Text="Inferred" FontSize="11" />
-                          <TextBlock Text="{Binding InferredText}" FontSize="10" Foreground="#B0B0B0" TextWrapping="Wrap" />
+                          <TextBlock Text="Inferred" FontSize="{DynamicResource UiFontSizeSmall}" />
+                          <TextBlock
+                            Text="{Binding InferredText}"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
+                            Foreground="{DynamicResource SubtleTextBrush}"
+                            TextWrapping="Wrap"
+                          />
                         </StackPanel>
                       </RadioButton>
                       <RadioButton
                         x:Name="MarkMovementChoice"
                         GroupName="MovementMark"
                         Content="Movement area"
-                        FontSize="11"
+                        FontSize="{DynamicResource UiFontSizeSmall}"
                         IsChecked="{Binding IsMovementArea}"
                         IsEnabled="{Binding CanMark}"
                       />
@@ -579,19 +721,25 @@
                         x:Name="MarkNonMovementChoice"
                         GroupName="MovementMark"
                         Content="Non-movement"
-                        FontSize="11"
+                        FontSize="{DynamicResource UiFontSizeSmall}"
                         IsChecked="{Binding IsNonMovement}"
                         IsEnabled="{Binding CanMark}"
                       />
                       <Grid ColumnDefinitions="96,*" Margin="0,4,0,0">
-                        <TextBlock Text="Notes" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Top" Margin="0,4,6,0" />
+                        <TextBlock
+                          Text="Notes"
+                          FontSize="{DynamicResource UiFontSizeSmall}"
+                          Foreground="{DynamicResource SubtleTextBrush}"
+                          VerticalAlignment="Top"
+                          Margin="0,4,6,0"
+                        />
                         <TextBox
                           x:Name="MarkNotesBox"
                           Grid.Column="1"
                           Text="{Binding Notes}"
                           PlaceholderText="Source, e.g. the airport's ramp chart"
                           TextWrapping="Wrap"
-                          FontSize="11"
+                          FontSize="{DynamicResource UiFontSizeSmall}"
                           Padding="2"
                           MinHeight="0"
                           IsEnabled="{Binding CanMark}"
@@ -601,27 +749,32 @@
                         x:Name="MarkWarningText"
                         Text="{Binding Warning}"
                         IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}"
-                        Foreground="#FFB74D"
-                        FontSize="10"
+                        Foreground="{DynamicResource YaatWarningBrush}"
+                        FontSize="{DynamicResource UiFontSizeSmall}"
                         TextWrapping="Wrap"
                       />
                       <TextBlock
                         x:Name="MarkAlsoListedText"
                         Text="{Binding AlsoListedText}"
                         IsVisible="{Binding AlsoListedText, Converter={x:Static ObjectConverters.IsNotNull}}"
-                        Foreground="#FFB74D"
-                        FontSize="10"
+                        Foreground="{DynamicResource YaatWarningBrush}"
+                        FontSize="{DynamicResource UiFontSizeSmall}"
                         TextWrapping="Wrap"
                       />
                       <TextBlock
                         x:Name="MarkNoticeText"
                         Text="{Binding Notice}"
                         IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}"
-                        Foreground="#E0E0E0"
-                        FontSize="10"
+                        Foreground="{DynamicResource YaatTextBrush}"
+                        FontSize="{DynamicResource UiFontSizeSmall}"
                         TextWrapping="Wrap"
                       />
-                      <TextBlock Text="{Binding Hint}" Foreground="#B0B0B0" FontSize="10" TextWrapping="Wrap" />
+                      <TextBlock
+                        Text="{Binding Hint}"
+                        Foreground="{DynamicResource SubtleTextBrush}"
+                        FontSize="{DynamicResource UiFontSizeSmall}"
+                        TextWrapping="Wrap"
+                      />
                     </StackPanel>
                   </DataTemplate>
                 </ContentControl.ContentTemplate>
@@ -630,13 +783,13 @@
                 <ContentControl.ContentTemplate>
                   <DataTemplate x:DataType="vm:AirportEditorGateAreaPanel">
                     <StackPanel Spacing="2">
-                      <TextBlock Text="Gate area" FontWeight="SemiBold" Foreground="#E0E0E0" FontSize="12" Margin="0,4,0,2" />
+                      <TextBlock Text="Gate area" FontWeight="SemiBold" Foreground="{DynamicResource YaatTextBrush}" FontSize="12" Margin="0,4,0,2" />
                       <TextBlock
                         x:Name="GateRefusalText"
                         Text="{Binding Refusal}"
                         IsVisible="{Binding Refusal, Converter={x:Static ObjectConverters.IsNotNull}}"
-                        Foreground="#FF6B6B"
-                        FontSize="10"
+                        Foreground="{DynamicResource YaatDangerBrush}"
+                        FontSize="{DynamicResource UiFontSizeSmall}"
                         TextWrapping="Wrap"
                       />
                       <StackPanel Spacing="2" IsVisible="{Binding CanEdit}">
@@ -644,17 +797,23 @@
                           x:Name="GateNoAreaText"
                           Text="{Binding NoAreaText}"
                           IsVisible="{Binding NoAreaText, Converter={x:Static ObjectConverters.IsNotNull}}"
-                          FontSize="11"
+                          FontSize="{DynamicResource UiFontSizeSmall}"
                           TextWrapping="Wrap"
                         />
                         <Grid ColumnDefinitions="96,*,Auto">
-                          <TextBlock Text="Area" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" Margin="0,0,6,0" />
+                          <TextBlock
+                            Text="Area"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
+                            Foreground="{DynamicResource SubtleTextBrush}"
+                            VerticalAlignment="Center"
+                            Margin="0,0,6,0"
+                          />
                           <ComboBox
                             x:Name="GateAreaChoice"
                             Grid.Column="1"
                             ItemsSource="{Binding ChoiceItems}"
                             SelectedIndex="{Binding ShownIndex}"
-                            FontSize="11"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                             HorizontalAlignment="Stretch"
                           />
                           <Button
@@ -663,19 +822,25 @@
                             Content="New area"
                             Command="{Binding NewAreaCommand}"
                             IsVisible="{Binding CanNewArea}"
-                            FontSize="11"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                             Margin="4,0,0,0"
                           />
                         </Grid>
                         <StackPanel Spacing="2" IsVisible="{Binding HasShownArea}">
                           <Grid ColumnDefinitions="96,*" IsVisible="{Binding IsAreaEditable}">
-                            <TextBlock Text="Name" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock
+                              Text="Name"
+                              FontSize="{DynamicResource UiFontSizeSmall}"
+                              Foreground="{DynamicResource SubtleTextBrush}"
+                              VerticalAlignment="Center"
+                              Margin="0,0,6,0"
+                            />
                             <TextBox
                               x:Name="GateAreaNameBox"
                               Grid.Column="1"
                               Text="{Binding AreaName}"
                               ToolTip.Tip="Enter or leaving the box renames the area; Esc restores the name"
-                              FontSize="11"
+                              FontSize="{DynamicResource UiFontSizeSmall}"
                               Padding="2"
                               MinHeight="0"
                             >
@@ -687,22 +852,27 @@
                           <TextBlock
                             Text="{Binding NameError}"
                             IsVisible="{Binding NameError, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            Foreground="#FF6B6B"
-                            FontSize="10"
+                            Foreground="{DynamicResource YaatDangerBrush}"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                             TextWrapping="Wrap"
                           />
                           <TextBlock
                             x:Name="GateShownLabelText"
                             Text="{Binding ShownLabel}"
                             IsVisible="{Binding !IsAreaEditable}"
-                            FontSize="11"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                             TextWrapping="Wrap"
                           />
-                          <TextBlock Text="Airlines" FontSize="11" Foreground="#B0B0B0" Margin="0,4,0,0" />
+                          <TextBlock
+                            Text="Airlines"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
+                            Foreground="{DynamicResource SubtleTextBrush}"
+                            Margin="0,4,0,0"
+                          />
                           <TextBlock
                             Text="{Binding AnyAirlineText}"
                             IsVisible="{Binding AnyAirlineText, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            FontSize="11"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                           />
                           <ItemsControl x:Name="GateAirlineChips" ItemsSource="{Binding Airlines}">
                             <ItemsControl.ItemsPanel>
@@ -712,13 +882,13 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                               <DataTemplate x:DataType="x:String">
-                                <Border Background="#3A3A3A" CornerRadius="3" Padding="4,1" Margin="0,1,4,1">
+                                <Border Background="{DynamicResource YaatSurfaceRaisedBrush}" CornerRadius="3" Padding="4,1" Margin="0,1,4,1">
                                   <StackPanel Orientation="Horizontal" Spacing="4">
-                                    <TextBlock Text="{Binding}" FontSize="11" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding}" FontSize="{DynamicResource UiFontSizeSmall}" VerticalAlignment="Center" />
                                     <Button
                                       Content="×"
                                       Padding="2,0"
-                                      FontSize="10"
+                                      FontSize="{DynamicResource UiFontSizeSmall}"
                                       ToolTip.Tip="Remove this airline"
                                       IsVisible="{Binding $parent[ItemsControl].((vm:AirportEditorGateAreaPanel)DataContext).IsAreaEditable}"
                                       Command="{Binding $parent[ItemsControl].((vm:AirportEditorGateAreaPanel)DataContext).RemoveAirlineCommand}"
@@ -735,7 +905,7 @@
                               Text="{Binding AirlineText}"
                               PlaceholderText="ICAO code, e.g. UAL"
                               ToolTip.Tip="Enter adds the airline"
-                              FontSize="11"
+                              FontSize="{DynamicResource UiFontSizeSmall}"
                               Padding="2"
                               MinHeight="0"
                             >
@@ -748,7 +918,7 @@
                                 <DataTemplate x:DataType="x:String">
                                   <Button
                                     Content="{Binding}"
-                                    FontSize="10"
+                                    FontSize="{DynamicResource UiFontSizeSmall}"
                                     Padding="4,1"
                                     HorizontalAlignment="Stretch"
                                     HorizontalContentAlignment="Left"
@@ -763,27 +933,27 @@
                           <TextBlock
                             Text="{Binding AirlineError}"
                             IsVisible="{Binding AirlineError, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            Foreground="#FF6B6B"
-                            FontSize="10"
+                            Foreground="{DynamicResource YaatDangerBrush}"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                             TextWrapping="Wrap"
                           />
                           <TextBlock
                             Text="{Binding AirlineNotes}"
                             IsVisible="{Binding AirlineNotes, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            Foreground="#FFB74D"
-                            FontSize="10"
+                            Foreground="{DynamicResource YaatWarningBrush}"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                             TextWrapping="Wrap"
                           />
                           <TextBlock
                             Text="{x:Static vm:AirportEditorGateAreaPanel.RegionalHint}"
-                            Foreground="#B0B0B0"
-                            FontSize="10"
+                            Foreground="{DynamicResource SubtleTextBrush}"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                             TextWrapping="Wrap"
                           />
                           <TextBlock
                             Text="{x:Static vm:AirportEditorGateAreaPanel.SizeLabel}"
-                            FontSize="11"
-                            Foreground="#B0B0B0"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
+                            Foreground="{DynamicResource SubtleTextBrush}"
                             Margin="0,4,0,0"
                             TextWrapping="Wrap"
                           />
@@ -792,25 +962,35 @@
                             ItemsSource="{Binding AdgOptions}"
                             SelectedIndex="{Binding AdgIndex}"
                             IsVisible="{Binding IsAreaEditable}"
-                            FontSize="11"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                           />
-                          <TextBlock x:Name="GateMaxAdgText" Text="{Binding MaxAdgText}" IsVisible="{Binding !IsAreaEditable}" FontSize="11" />
+                          <TextBlock
+                            x:Name="GateMaxAdgText"
+                            Text="{Binding MaxAdgText}"
+                            IsVisible="{Binding !IsAreaEditable}"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
+                          />
                           <TextBlock
                             x:Name="GateEstimateText"
                             Text="{Binding EstimateText}"
                             IsVisible="{Binding EstimateText, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            Foreground="#B0B0B0"
-                            FontSize="10"
+                            Foreground="{DynamicResource SubtleTextBrush}"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                             TextWrapping="Wrap"
                           />
                           <TextBlock
                             Text="{Binding SizeNotesText}"
                             IsVisible="{Binding SizeNotesText, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            Foreground="#FFB74D"
-                            FontSize="10"
+                            Foreground="{DynamicResource YaatWarningBrush}"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                             TextWrapping="Wrap"
                           />
-                          <TextBlock Text="Stands" FontSize="11" Foreground="#B0B0B0" Margin="0,4,0,0" />
+                          <TextBlock
+                            Text="Stands"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
+                            Foreground="{DynamicResource SubtleTextBrush}"
+                            Margin="0,4,0,0"
+                          />
                           <ItemsControl x:Name="GateStandChips" ItemsSource="{Binding StandChips}">
                             <ItemsControl.ItemsPanel>
                               <ItemsPanelTemplate>
@@ -819,20 +999,20 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                               <DataTemplate x:DataType="vm:AirportEditorGateStandChip">
-                                <Border Background="#3A3A3A" CornerRadius="3" Padding="4,1" Margin="0,1,4,1">
+                                <Border Background="{DynamicResource YaatSurfaceRaisedBrush}" CornerRadius="3" Padding="4,1" Margin="0,1,4,1">
                                   <StackPanel Orientation="Horizontal" Spacing="4">
-                                    <TextBlock Text="{Binding Name}" FontSize="11" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Name}" FontSize="{DynamicResource UiFontSizeSmall}" VerticalAlignment="Center" />
                                     <TextBlock
                                       Text="{Binding Note}"
                                       IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                      Foreground="#FFB74D"
-                                      FontSize="10"
+                                      Foreground="{DynamicResource YaatWarningBrush}"
+                                      FontSize="{DynamicResource UiFontSizeSmall}"
                                       VerticalAlignment="Center"
                                     />
                                     <Button
                                       Content="×"
                                       Padding="2,0"
-                                      FontSize="10"
+                                      FontSize="{DynamicResource UiFontSizeSmall}"
                                       ToolTip.Tip="Take this stand out of the area"
                                       IsVisible="{Binding CanRemove}"
                                       Command="{Binding $parent[ItemsControl].((vm:AirportEditorGateAreaPanel)DataContext).RemoveChipCommand}"
@@ -848,28 +1028,28 @@
                             Content="{Binding AddStandText}"
                             Command="{Binding AddStandCommand}"
                             IsVisible="{Binding CanAddStand}"
-                            FontSize="11"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                           />
                           <Button
                             x:Name="GateRemoveStandButton"
                             Content="{Binding RemoveStandText}"
                             Command="{Binding RemoveStandCommand}"
                             IsVisible="{Binding CanRemoveStand}"
-                            FontSize="11"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                           />
                           <TextBlock
                             Text="{Binding StandError}"
                             IsVisible="{Binding StandError, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            Foreground="#FF6B6B"
-                            FontSize="10"
+                            Foreground="{DynamicResource YaatDangerBrush}"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                             TextWrapping="Wrap"
                           />
                           <TextBlock
                             x:Name="GateWarningsText"
                             Text="{Binding WarningsText}"
                             IsVisible="{Binding WarningsText, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            Foreground="#FFB74D"
-                            FontSize="10"
+                            Foreground="{DynamicResource YaatWarningBrush}"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                             TextWrapping="Wrap"
                           />
                         </StackPanel>
@@ -887,14 +1067,14 @@
       x:Name="IssuesPanel"
       DockPanel.Dock="Right"
       Width="240"
-      Background="#1F2226"
-      BorderBrush="#3D3D3D"
+      Background="{DynamicResource YaatWindowBackgroundBrush}"
+      BorderBrush="{DynamicResource YaatBorderBrush}"
       BorderThickness="1,0,0,0"
       IsVisible="{Binding ShowGraph}"
     >
       <DockPanel>
-        <Border DockPanel.Dock="Top" Background="#2C3037" Padding="10,5">
-          <TextBlock x:Name="IssuesHeaderText" Text="{Binding IssuesHeaderText}" FontWeight="SemiBold" Foreground="#C9CCD2" />
+        <Border DockPanel.Dock="Top" Background="{DynamicResource YaatSurfaceRaisedBrush}" Padding="10,5">
+          <TextBlock x:Name="IssuesHeaderText" Text="{Binding IssuesHeaderText}" FontWeight="SemiBold" Foreground="{DynamicResource YaatTextBrush}" />
         </Border>
         <ScrollViewer>
           <ItemsControl x:Name="IssueRows" ItemsSource="{Binding Issues}">
@@ -911,7 +1091,12 @@
                       Margin="0,2,6,0"
                       VerticalAlignment="Top"
                     />
-                    <TextBlock Grid.Column="1" TextWrapping="Wrap" FontSize="11" Foreground="#CFD2D7">
+                    <TextBlock
+                      Grid.Column="1"
+                      TextWrapping="Wrap"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
+                      Foreground="{DynamicResource YaatTextBrush}"
+                    >
                       <Run Classes="severity" Classes.error="{Binding IsError}" Text="{Binding SeverityText}" FontWeight="SemiBold" />
                       <Run Text="{Binding Text}" />
                     </TextBlock>

@@ -8,7 +8,7 @@
   x:CompileBindings="True"
   Icon="avares://Yaat.Client/Resources/icon.png"
   Title="Procedure fixup"
-  Background="#1F1F1F"
+  Background="{DynamicResource YaatWindowBackgroundBrush}"
   Width="900"
   Height="620"
   MinWidth="700"
@@ -17,19 +17,19 @@
 >
   <Window.Styles>
     <Style Selector="TextBlock.lab">
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="#B0B0B0" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.th">
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
       <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="#B0B0B0" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.mono">
       <Setter Property="FontFamily" Value="Consolas,JetBrains Mono,monospace" />
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
     </Style>
     <Style Selector="Border.pill">
       <Setter Property="CornerRadius" Value="7" />
@@ -40,7 +40,13 @@
     </Style>
   </Window.Styles>
   <DockPanel>
-    <Border DockPanel.Dock="Top" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,0,0,1" Padding="10,8">
+    <Border
+      DockPanel.Dock="Top"
+      Background="{DynamicResource YaatSurfaceBrush}"
+      BorderBrush="{DynamicResource YaatBorderBrush}"
+      BorderThickness="0,0,0,1"
+      Padding="10,8"
+    >
       <DockPanel>
         <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="Refresh" Command="{Binding RefreshCommand}" Padding="9,3" />
         <StackPanel Orientation="Horizontal" Spacing="7">
@@ -49,26 +55,44 @@
         </StackPanel>
       </DockPanel>
     </Border>
-    <Border DockPanel.Dock="Bottom" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,1,0,0" Padding="10,4" MinHeight="24">
+    <Border
+      DockPanel.Dock="Bottom"
+      Background="{DynamicResource YaatSurfaceBrush}"
+      BorderBrush="{DynamicResource YaatBorderBrush}"
+      BorderThickness="0,1,0,0"
+      Padding="10,4"
+      MinHeight="24"
+    >
       <ItemsControl x:Name="ResultList" ItemsSource="{Binding ResultLines}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="sys:String">
-            <TextBlock Text="{Binding}" FontSize="11" Foreground="#B0B0B0" />
+            <TextBlock Text="{Binding}" FontSize="{DynamicResource UiFontSizeSmall}" Foreground="{DynamicResource SubtleTextBrush}" />
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </Border>
-    <Border DockPanel.Dock="Bottom" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,1,0,0" Padding="10,8">
+    <Border
+      DockPanel.Dock="Bottom"
+      Background="{DynamicResource YaatSurfaceBrush}"
+      BorderBrush="{DynamicResource YaatBorderBrush}"
+      BorderThickness="0,1,0,0"
+      Padding="10,8"
+    >
       <StackPanel Orientation="Horizontal" Spacing="6">
         <Button
           x:Name="FixSelectedButton"
           Content="{Binding FixSelectedText}"
           Command="{Binding FixSelectedCommand}"
-          Background="#2D6FB0"
-          Foreground="White"
+          Background="{DynamicResource YaatSelectionBrush}"
+          Foreground="{DynamicResource YaatTextBrush}"
           Padding="9,3"
         />
-        <TextBlock Text="Nothing changes until Fix selected" FontSize="11" Foreground="#8A8A8A" VerticalAlignment="Center" />
+        <TextBlock
+          Text="Nothing changes until Fix selected"
+          FontSize="{DynamicResource UiFontSizeSmall}"
+          Foreground="{DynamicResource SubtleTextBrush}"
+          VerticalAlignment="Center"
+        />
       </StackPanel>
     </Border>
     <TextBlock
@@ -76,11 +100,11 @@
       DockPanel.Dock="Top"
       Margin="10,4"
       Text="{Binding StatusText}"
-      Foreground="#B0B0B0"
+      Foreground="{DynamicResource SubtleTextBrush}"
       TextWrapping="Wrap"
       IsVisible="{Binding StatusText, Converter={x:Static ObjectConverters.IsNotNull}}"
     />
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="24,70,110,200,*" Background="#262626" Margin="10,0">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="24,70,110,200,*" Background="{DynamicResource YaatSurfaceBrush}" Margin="10,0">
       <TextBlock Grid.Column="1" Classes="th" Text="Action" />
       <TextBlock Grid.Column="2" Classes="th" Text="Field" />
       <TextBlock Grid.Column="3" Classes="th" Text="Change" />
@@ -91,18 +115,32 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:ProcedureFixupScenarioViewModel">
             <StackPanel Margin="0,6,0,0">
-              <Border Background="#2A2A2A" Padding="4,3">
+              <Border Background="{DynamicResource YaatSurfaceRaisedBrush}" Padding="4,3">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#E6E6E6" />
-                  <TextBlock Text="{Binding SummaryText}" FontSize="11" Foreground="#B0B0B0" VerticalAlignment="Center" />
-                  <Border Classes="pill" Background="#1C2D3C" BorderBrush="#2F5C80" IsVisible="{Binding IsOpenCopy}">
-                    <TextBlock Text="{x:Static vm:ProcedureFixupViewModel.OpenCopyBadgeText}" FontSize="10" Foreground="#8CC4FF" />
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource YaatTextBrush}" />
+                  <TextBlock
+                    Text="{Binding SummaryText}"
+                    FontSize="{DynamicResource UiFontSizeSmall}"
+                    Foreground="{DynamicResource SubtleTextBrush}"
+                    VerticalAlignment="Center"
+                  />
+                  <Border
+                    Classes="pill"
+                    Background="{DynamicResource YaatToggleOnFillBrush}"
+                    BorderBrush="{DynamicResource YaatAccentBrush}"
+                    IsVisible="{Binding IsOpenCopy}"
+                  >
+                    <TextBlock
+                      Text="{x:Static vm:ProcedureFixupViewModel.OpenCopyBadgeText}"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
+                      Foreground="{DynamicResource YaatAccentBrush}"
+                    />
                   </Border>
                 </StackPanel>
               </Border>
               <TextBlock
                 Text="{Binding Reason}"
-                Foreground="#FF8A8A"
+                Foreground="{DynamicResource YaatDangerBrush}"
                 TextWrapping="Wrap"
                 Margin="4,2"
                 IsVisible="{Binding Reason, Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -111,11 +149,11 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ProcedureFixupAircraftViewModel">
                     <StackPanel>
-                      <TextBlock Classes="mono" Text="{Binding HeaderText}" Foreground="#CFCFCF" Margin="4,4,0,2" />
+                      <TextBlock Classes="mono" Text="{Binding HeaderText}" Foreground="{DynamicResource YaatTextBrush}" Margin="4,4,0,2" />
                       <ItemsControl ItemsSource="{Binding Rows}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:ProcedureFixupRowViewModel">
-                            <Border BorderBrush="#2C2C2C" BorderThickness="0,0,0,1" Padding="0,3">
+                            <Border BorderBrush="{DynamicResource YaatDividerBrush}" BorderThickness="0,0,0,1" Padding="0,3">
                               <Grid ColumnDefinitions="24,70,110,200,*">
                                 <CheckBox
                                   Grid.Column="0"
@@ -127,29 +165,34 @@
                                   Grid.Column="1"
                                   Classes="mono"
                                   Text="{Binding ActionText}"
-                                  Foreground="#E6E6E6"
+                                  Foreground="{DynamicResource YaatTextBrush}"
                                   VerticalAlignment="Center"
                                 />
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                  <TextBlock Text="{Binding KindText}" Foreground="#E6E6E6" />
-                                  <TextBlock Text="{Binding FieldText}" Foreground="#B0B0B0" />
+                                  <TextBlock Text="{Binding KindText}" Foreground="{DynamicResource YaatTextBrush}" />
+                                  <TextBlock Text="{Binding FieldText}" Foreground="{DynamicResource SubtleTextBrush}" />
                                 </StackPanel>
                                 <TextBlock
                                   Grid.Column="3"
                                   Classes="mono"
                                   Text="{Binding ChangeText}"
-                                  Foreground="#8FE0A6"
+                                  Foreground="{DynamicResource YaatSuccessBrush}"
                                   TextTrimming="CharacterEllipsis"
                                   VerticalAlignment="Center"
                                   Margin="0,0,8,0"
                                 />
                                 <StackPanel Grid.Column="4" Spacing="2" VerticalAlignment="Center">
-                                  <TextBlock Text="{Binding Reason}" FontSize="11" TextWrapping="Wrap" Foreground="#CFCFCF" />
+                                  <TextBlock
+                                    Text="{Binding Reason}"
+                                    FontSize="{DynamicResource UiFontSizeSmall}"
+                                    TextWrapping="Wrap"
+                                    Foreground="{DynamicResource YaatTextBrush}"
+                                  />
                                   <TextBlock
                                     Text="{Binding CandidatesText}"
-                                    FontSize="11"
+                                    FontSize="{DynamicResource UiFontSizeSmall}"
                                     TextWrapping="Wrap"
-                                    Foreground="#8A8A8A"
+                                    Foreground="{DynamicResource SubtleTextBrush}"
                                     IsVisible="{Binding CandidatesText, Converter={x:Static ObjectConverters.IsNotNull}}"
                                   />
                                 </StackPanel>

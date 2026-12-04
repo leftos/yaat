@@ -10,7 +10,7 @@
   x:CompileBindings="True"
   Icon="avares://Yaat.Client/Resources/icon.png"
   Title="Apply Route"
-  Background="#1F1F1F"
+  Background="{DynamicResource YaatWindowBackgroundBrush}"
   Width="900"
   Height="760"
   MinWidth="640"
@@ -21,25 +21,25 @@
     <Style Selector="TextBlock.title">
       <Setter Property="FontSize" Value="14" />
       <Setter Property="FontWeight" Value="Bold" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
     </Style>
     <Style Selector="TextBlock.section">
       <Setter Property="FontSize" Value="12" />
       <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
       <Setter Property="Margin" Value="0,10,0,4" />
     </Style>
     <Style Selector="TextBlock.label">
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="#B0B0B0" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.warning">
-      <Setter Property="Foreground" Value="#E0A33A" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatWarningBrush}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.err">
-      <Setter Property="Foreground" Value="#FF8A8A" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatDangerBrush}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.value">
@@ -55,7 +55,7 @@
       <Setter Property="StrokeThickness" Value="1.4" />
     </Style>
     <Style Selector="TextBlock.status">
-      <Setter Property="Foreground" Value="#7FD17F" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatSuccessBrush}" />
     </Style>
     <Style Selector="FlyoutPresenter.routeFinder">
       <Setter Property="MaxWidth" Value="900" />
@@ -176,7 +176,12 @@
               <DataTemplate x:DataType="vm:ApplyRoutePreviewRow">
                 <Grid ColumnDefinitions="170,*,*" Margin="0,2">
                   <TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding Path}" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="1" Classes="value" Foreground="#B0B0B0" Text="{Binding OldValue, FallbackValue='—', TargetNullValue='—'}" />
+                  <TextBlock
+                    Grid.Column="1"
+                    Classes="value"
+                    Foreground="{DynamicResource SubtleTextBrush}"
+                    Text="{Binding OldValue, FallbackValue='—', TargetNullValue='—'}"
+                  />
                   <TextBlock Grid.Column="2" Classes="value" Text="{Binding NewValue, FallbackValue='—', TargetNullValue='—'}" />
                 </Grid>
               </DataTemplate>
@@ -213,7 +218,7 @@
                                 Stroke="{x:Static local:ScenarioEditorIcons.Amber}"
                               />
                             </Viewbox>
-                            <TextBlock Grid.Column="1" Classes="warning" FontSize="11" Text="{Binding}" />
+                            <TextBlock Grid.Column="1" Classes="warning" FontSize="{DynamicResource UiFontSizeSmall}" Text="{Binding}" />
                           </Grid>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>

@@ -16,15 +16,15 @@
 >
   <Window.Styles>
     <Style Selector="Border.card">
-      <Setter Property="Background" Value="#1E293B" />
-      <Setter Property="BorderBrush" Value="#334155" />
+      <Setter Property="Background" Value="{DynamicResource YaatToggleOnFillBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="Padding" Value="12" />
     </Style>
     <Style Selector="TextBlock.label">
       <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="TextBlock.mono">
@@ -33,7 +33,7 @@
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.decode-failed">
-      <Setter Property="Foreground" Value="#E0B070" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatWarningBrush}" />
     </Style>
     <Style Selector="TextBlock.decode-muted">
       <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
@@ -53,19 +53,19 @@
     </Style>
     <!-- Flowchart stage card. Number badge on the left, title at the top, content below. -->
     <Style Selector="Border.stage">
-      <Setter Property="Background" Value="#1E293B" />
-      <Setter Property="BorderBrush" Value="#334155" />
+      <Setter Property="Background" Value="{DynamicResource YaatToggleOnFillBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="Padding" Value="12,10" />
     </Style>
     <Style Selector="Border.stage-skipped">
-      <Setter Property="Background" Value="#161E2D" />
-      <Setter Property="BorderBrush" Value="#2A3447" />
+      <Setter Property="Background" Value="{DynamicResource YaatWindowBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatDividerBrush}" />
     </Style>
     <Style Selector="Border.stage-final">
-      <Setter Property="Background" Value="#102018" />
-      <Setter Property="BorderBrush" Value="#3F6F4F" />
+      <Setter Property="Background" Value="{DynamicResource YaatSurfaceRaisedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatSuccessBrush}" />
     </Style>
     <Style Selector="TextBlock.stage-number">
       <Setter Property="FontFamily" Value="Consolas,monospace" />
@@ -82,14 +82,14 @@
     </Style>
     <Style Selector="TextBlock.stage-status">
       <Setter Property="FontFamily" Value="Consolas,monospace" />
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
       <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.stage-arrow">
       <Setter Property="Text" Value="▼" />
       <Setter Property="HorizontalAlignment" Value="Center" />
-      <Setter Property="Foreground" Value="#3F4F6F" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="FontSize" Value="14" />
       <Setter Property="Margin" Value="0,2" />
     </Style>
@@ -103,11 +103,15 @@
           <StackPanel Grid.Column="0" Spacing="2">
             <TextBlock Text="Speech recognition debugger" FontSize="16" FontWeight="SemiBold" />
             <TextBlock x:Name="CaptureStatusText" Text="{Binding CaptureStatus}" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" />
-            <TextBlock Text="{Binding RunningEngineText}" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" />
+            <TextBlock
+              Text="{Binding RunningEngineText}"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Foreground="{DynamicResource SubtleTextBrush}"
+            />
             <TextBlock
               Text="{Binding CpuFallbackText}"
-              FontSize="11"
-              Foreground="Orange"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Foreground="{DynamicResource YaatWarningBrush}"
               TextWrapping="Wrap"
               IsVisible="{Binding CpuFallbackText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
             />
@@ -188,7 +192,7 @@
                       Grid.Column="3"
                       Grid.Row="0"
                       Text="🎵"
-                      FontSize="11"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
                       IsVisible="{Binding HasSavedAudio}"
                       ToolTip.Tip="Audio + pipeline trace saved to disk"
                       VerticalAlignment="Center"
@@ -200,7 +204,7 @@
                       Grid.Row="1"
                       Text="{Binding TranscriptDisplay}"
                       Foreground="{DynamicResource SubtleTextBrush}"
-                      FontSize="11"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
                       TextTrimming="CharacterEllipsis"
                       Margin="0,2,0,0"
                     />
@@ -240,11 +244,11 @@
                           VerticalAlignment="Center"
                         />
                         <StackPanel>
-                          <TextBlock Text="{Binding OutcomeLabel}" FontSize="14" FontWeight="SemiBold" />
+                          <TextBlock Text="{Binding OutcomeLabel}" FontSize="{DynamicResource UiFontSizeHeader}" FontWeight="SemiBold" />
                           <TextBlock
                             Text="{Binding Session.TimestampUtc, StringFormat='Captured {0:HH:mm:ss} UTC'}"
                             Foreground="{DynamicResource SubtleTextBrush}"
-                            FontSize="11"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                           />
                         </StackPanel>
                       </StackPanel>
@@ -301,13 +305,13 @@
                             Text="{Binding #SpeechDebugRoot.DataContext.PlaybackStatus}"
                             Foreground="{DynamicResource SubtleTextBrush}"
                             VerticalAlignment="Center"
-                            FontSize="11"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
                           />
                         </StackPanel>
                         <TextBlock
                           Text="No audio saved for this session. Enable 'Help improve speech recognition' in Settings to start capturing samples."
                           Foreground="{DynamicResource SubtleTextBrush}"
-                          FontSize="11"
+                          FontSize="{DynamicResource UiFontSizeSmall}"
                           TextWrapping="Wrap"
                           IsVisible="{Binding !HasSavedAudio}"
                         />
@@ -369,7 +373,12 @@
                             />
                           </Grid>
                           <Grid ColumnDefinitions="Auto,*">
-                            <TextBlock Grid.Column="0" Text="Callsign:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+                            <TextBlock
+                              Grid.Column="0"
+                              Text="Callsign:"
+                              Foreground="{DynamicResource SubtleTextBrush}"
+                              FontSize="{DynamicResource UiFontSizeSmall}"
+                            />
                             <TextBlock
                               Grid.Column="1"
                               Text="{Binding Session.Trace.CallsignExtracted, FallbackValue='(none)'}"
@@ -398,7 +407,12 @@
                             />
                           </Grid>
                           <Grid ColumnDefinitions="Auto,*">
-                            <TextBlock Grid.Column="0" Text="Normalized:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+                            <TextBlock
+                              Grid.Column="0"
+                              Text="Normalized:"
+                              Foreground="{DynamicResource SubtleTextBrush}"
+                              FontSize="{DynamicResource UiFontSizeSmall}"
+                            />
                             <TextBox
                               Grid.Column="1"
                               Classes="mono-readonly"
@@ -410,7 +424,12 @@
                             ColumnDefinitions="Auto,*"
                             IsVisible="{Binding Session.Trace.Rule.ConditionPrefix, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                           >
-                            <TextBlock Grid.Column="0" Text="Condition:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+                            <TextBlock
+                              Grid.Column="0"
+                              Text="Condition:"
+                              Foreground="{DynamicResource SubtleTextBrush}"
+                              FontSize="{DynamicResource UiFontSizeSmall}"
+                            />
                             <TextBlock Grid.Column="1" Text="{Binding Session.Trace.Rule.ConditionPrefix}" Classes="mono" Margin="6,0,0,0" />
                           </Grid>
                           <StackPanel
@@ -430,7 +449,12 @@
                             ColumnDefinitions="Auto,*"
                             IsVisible="{Binding Session.Trace.Rule.OutputCanonical, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                           >
-                            <TextBlock Grid.Column="0" Text="Output:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+                            <TextBlock
+                              Grid.Column="0"
+                              Text="Output:"
+                              Foreground="{DynamicResource SubtleTextBrush}"
+                              FontSize="{DynamicResource UiFontSizeSmall}"
+                            />
                             <TextBlock
                               Grid.Column="1"
                               Text="{Binding Session.Trace.Rule.OutputCanonical}"
@@ -443,11 +467,16 @@
                             ColumnDefinitions="Auto,*"
                             IsVisible="{Binding Session.Trace.Rule.FailureReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                           >
-                            <TextBlock Grid.Column="0" Text="Result:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+                            <TextBlock
+                              Grid.Column="0"
+                              Text="Result:"
+                              Foreground="{DynamicResource SubtleTextBrush}"
+                              FontSize="{DynamicResource UiFontSizeSmall}"
+                            />
                             <TextBlock
                               Grid.Column="1"
                               Text="{Binding Session.Trace.Rule.FailureReason}"
-                              Foreground="#E0B070"
+                              Foreground="{DynamicResource YaatWarningBrush}"
                               Classes="mono"
                               Margin="6,0,0,0"
                             />
@@ -489,7 +518,12 @@
                             ColumnDefinitions="Auto,*"
                             IsVisible="{Binding Session.Trace.Llm.NormalizedOutput, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                           >
-                            <TextBlock Grid.Column="0" Text="Normalized:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+                            <TextBlock
+                              Grid.Column="0"
+                              Text="Normalized:"
+                              Foreground="{DynamicResource SubtleTextBrush}"
+                              FontSize="{DynamicResource UiFontSizeSmall}"
+                            />
                             <TextBlock
                               Grid.Column="1"
                               Text="{Binding Session.Trace.Llm.NormalizedOutput}"
@@ -502,11 +536,16 @@
                             ColumnDefinitions="Auto,*"
                             IsVisible="{Binding Session.Trace.Llm.FailureReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                           >
-                            <TextBlock Grid.Column="0" Text="Result:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+                            <TextBlock
+                              Grid.Column="0"
+                              Text="Result:"
+                              Foreground="{DynamicResource SubtleTextBrush}"
+                              FontSize="{DynamicResource UiFontSizeSmall}"
+                            />
                             <TextBlock
                               Grid.Column="1"
                               Text="{Binding Session.Trace.Llm.FailureReason}"
-                              Foreground="#E0B070"
+                              Foreground="{DynamicResource YaatWarningBrush}"
                               Classes="mono"
                               Margin="6,0,0,0"
                             />
@@ -532,7 +571,7 @@
                           FontFamily="Consolas,monospace"
                           FontSize="16"
                           FontWeight="SemiBold"
-                          Foreground="#9BD68C"
+                          Foreground="{DynamicResource YaatSuccessBrush}"
                         />
                       </StackPanel>
                     </Border>
@@ -555,7 +594,7 @@
                     <TextBlock
                       Text="No pipeline trace was captured (the pipeline failed before transcription)."
                       Foreground="{DynamicResource SubtleTextBrush}"
-                      FontSize="11"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
                       TextWrapping="Wrap"
                       Margin="0,8,0,0"
                       IsVisible="{Binding Session.Trace, Converter={x:Static ObjectConverters.IsNull}}"

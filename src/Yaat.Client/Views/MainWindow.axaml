@@ -219,21 +219,28 @@
       <!-- Solo training without pilot voice (top, red; visible while the room runs a solo scenario and TTS is off) -->
       <Border
         DockPanel.Dock="Top"
-        Background="#8B1A1A"
-        BorderBrush="#E05252"
+        Background="{DynamicResource YaatSurfaceRaisedBrush}"
+        BorderBrush="{DynamicResource YaatDangerBrush}"
         BorderThickness="0,0,0,1"
         Padding="12,6"
         IsVisible="{Binding NoPilotVoiceInSolo}"
       >
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <TextBlock Grid.Column="0" Text="⚠" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="#FFD6D6" />
+          <TextBlock
+            Grid.Column="0"
+            Text="⚠"
+            FontSize="14"
+            VerticalAlignment="Center"
+            Margin="0,0,8,0"
+            Foreground="{DynamicResource YaatDangerBrush}"
+          />
           <TextBlock
             Grid.Column="1"
             Text="Pilot voice is not set up. You will not hear pilots in this solo session."
             FontSize="13"
             FontWeight="SemiBold"
             VerticalAlignment="Center"
-            Foreground="#FFF0F0"
+            Foreground="{DynamicResource YaatTextBrush}"
             TextWrapping="Wrap"
           />
           <Button
@@ -247,11 +254,17 @@
       </Border>
 
       <!-- Timeline bar -->
-      <Border DockPanel.Dock="Top" BorderBrush="#3F3F46" BorderThickness="0,0,0,1" Padding="8,3" IsVisible="{Binding IsTimelineAvailable}">
+      <Border
+        DockPanel.Dock="Top"
+        BorderBrush="{DynamicResource YaatBorderBrush}"
+        BorderThickness="0,0,0,1"
+        Padding="8,3"
+        IsVisible="{Binding IsTimelineAvailable}"
+      >
         <!-- While a jump runs in the room the time, markers and slider are disabled and dimmed; the buttons follow their commands. -->
         <Border.Styles>
           <Style Selector="TextBlock.timeline-time:disabled">
-            <Setter Property="Foreground" Value="#8A8A8A" />
+            <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
           </Style>
           <Style Selector="Grid.timeline-track:disabled ItemsControl">
             <Setter Property="Opacity" Value="0.35" />
@@ -262,7 +275,7 @@
             Grid.Column="0"
             Content="⏮"
             ToolTip.Tip="Jump to start"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             Padding="4,2"
             Margin="0,0,2,0"
             Command="{Binding RewindToStartCommand}"
@@ -271,7 +284,7 @@
             Grid.Column="1"
             Content="⏪30"
             ToolTip.Tip="Back 30s"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             Padding="4,2"
             Margin="0,0,2,0"
             Command="{Binding RewindBack30Command}"
@@ -280,7 +293,7 @@
             Grid.Column="2"
             Content="⏪15"
             ToolTip.Tip="Back 15s"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             Padding="4,2"
             Margin="0,0,2,0"
             Command="{Binding RewindBack15Command}"
@@ -289,7 +302,7 @@
             Grid.Column="3"
             Content="{Binding PlayPauseIcon}"
             ToolTip.Tip="Play / Pause"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             Padding="6,2"
             Margin="0,0,2,0"
             Command="{Binding TogglePlaybackCommand}"
@@ -298,7 +311,7 @@
             Grid.Column="4"
             Content="15⏩"
             ToolTip.Tip="Forward 15s"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             Padding="4,2"
             Margin="0,0,2,0"
             Command="{Binding SkipForward15Command}"
@@ -307,7 +320,7 @@
             Grid.Column="5"
             Content="30⏩"
             ToolTip.Tip="Forward 30s"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             Padding="4,2"
             Margin="0,0,2,0"
             Command="{Binding SkipForward30Command}"
@@ -316,7 +329,7 @@
             Grid.Column="6"
             Content="⏭"
             ToolTip.Tip="Jump to end"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             Padding="4,2"
             Margin="0,0,4,0"
             Command="{Binding JumpToEndCommand}"
@@ -417,7 +430,7 @@
             IsVisible="{Binding ShowPlaybackBadge}"
             VerticalAlignment="Center"
           >
-            <TextBlock Text="PLAYBACK" FontSize="11" Foreground="White" />
+            <TextBlock Text="PLAYBACK" FontSize="{DynamicResource UiFontSizeSmall}" Foreground="White" />
           </Border>
           <Border
             Grid.Column="12"
@@ -429,12 +442,12 @@
             VerticalAlignment="Center"
             ToolTip.Tip="Live session: real traffic from the SWIM feed. Click to move through the feed log."
           >
-            <TextBlock Text="{Binding LiveSessionBadgeText}" FontSize="11" Foreground="White" />
+            <TextBlock Text="{Binding LiveSessionBadgeText}" FontSize="{DynamicResource UiFontSizeSmall}" Foreground="White" />
           </Border>
           <Button
             Grid.Column="13"
             Content="Take Control"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             Padding="6,2"
             Margin="4,0,0,0"
             Command="{Binding TakeControlCommand}"
@@ -443,7 +456,7 @@
           <Button
             Grid.Column="13"
             Content="Go Live"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             Padding="6,2"
             Margin="4,0,0,0"
             Command="{Binding GoLiveCommand}"
@@ -452,8 +465,8 @@
           />
           <Border
             Grid.Column="14"
-            Background="#2D3748"
-            BorderBrush="#4A5568"
+            Background="{DynamicResource YaatSurfaceRaisedBrush}"
+            BorderBrush="{DynamicResource YaatBorderBrush}"
             BorderThickness="1"
             CornerRadius="3"
             Padding="6,1"
@@ -462,7 +475,12 @@
             IsVisible="{Binding TimelineFilterActive}"
           >
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <TextBlock Text="{Binding TimelineFilterText}" FontSize="11" Foreground="#E2E8F0" VerticalAlignment="Center" />
+              <TextBlock
+                Text="{Binding TimelineFilterText}"
+                FontSize="{DynamicResource UiFontSizeSmall}"
+                Foreground="{DynamicResource YaatTextBrush}"
+                VerticalAlignment="Center"
+              />
               <Button
                 Content="×"
                 FontSize="12"
@@ -478,7 +496,7 @@
             <Button
               Content="◀🔖"
               ToolTip.Tip="Previous bookmark"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Padding="4,2"
               Command="{Binding PrevBookmarkCommand}"
               IsEnabled="{Binding HasBookmarks}"
@@ -487,19 +505,24 @@
               x:Name="AddBookmarkButton"
               Content="🔖"
               ToolTip.Tip="Add bookmark at current position"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Padding="6,2"
               Command="{Binding AddBookmarkCommand}"
             />
             <Button
               Content="🔖▶"
               ToolTip.Tip="Next bookmark"
-              FontSize="11"
+              FontSize="{DynamicResource UiFontSizeSmall}"
               Padding="4,2"
               Command="{Binding NextBookmarkCommand}"
               IsEnabled="{Binding HasBookmarks}"
             />
-            <Button Content="Bookmarks ▾" FontSize="11" Padding="6,2" ToolTip.Tip="Jump to, rename, or delete bookmarks">
+            <Button
+              Content="Bookmarks ▾"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Padding="6,2"
+              ToolTip.Tip="Jump to, rename, or delete bookmarks"
+            >
               <Button.Flyout>
                 <Flyout Placement="Bottom">
                   <Border Width="280" Padding="2">
@@ -507,7 +530,7 @@
                       <TextBlock
                         Text="No bookmarks yet"
                         Foreground="{DynamicResource SubtleTextBrush}"
-                        FontSize="11"
+                        FontSize="{DynamicResource UiFontSizeSmall}"
                         Margin="6,4"
                         IsVisible="{Binding !HasBookmarks}"
                       />
@@ -524,7 +547,7 @@
                                 HorizontalContentAlignment="Left"
                                 Background="Transparent"
                                 BorderThickness="0"
-                                FontSize="11"
+                                FontSize="{DynamicResource UiFontSizeSmall}"
                                 Padding="2,1"
                               />
                               <Button
@@ -532,7 +555,7 @@
                                 Content="✎"
                                 Command="{Binding RenameCommand}"
                                 ToolTip.Tip="Rename"
-                                FontSize="11"
+                                FontSize="{DynamicResource UiFontSizeSmall}"
                                 Padding="4,1"
                                 Background="Transparent"
                                 BorderThickness="0"
@@ -542,7 +565,7 @@
                                 Content="✕"
                                 Command="{Binding DeleteCommand}"
                                 ToolTip.Tip="Delete"
-                                FontSize="11"
+                                FontSize="{DynamicResource UiFontSizeSmall}"
                                 Padding="4,1"
                                 Background="Transparent"
                                 BorderThickness="0"
@@ -565,11 +588,11 @@
             >
               <Border Background="#222" BorderBrush="#555" BorderThickness="1" Padding="6" CornerRadius="2">
                 <StackPanel Spacing="4">
-                  <TextBlock Text="Bookmark name (optional)" FontSize="11" Foreground="#999" />
+                  <TextBlock Text="Bookmark name (optional)" FontSize="{DynamicResource UiFontSizeSmall}" Foreground="#999" />
                   <TextBox x:Name="BookmarkNameText" Width="200" FontSize="12" KeyDown="OnBookmarkNameKeyDown" />
                   <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
-                    <Button Content="Save" Click="OnBookmarkNameSubmit" Padding="8,2" FontSize="11" />
-                    <Button Content="Cancel" Click="OnBookmarkNameCancel" Padding="8,2" FontSize="11" />
+                    <Button Content="Save" Click="OnBookmarkNameSubmit" Padding="8,2" FontSize="{DynamicResource UiFontSizeSmall}" />
+                    <Button Content="Cancel" Click="OnBookmarkNameCancel" Padding="8,2" FontSize="{DynamicResource UiFontSizeSmall}" />
                   </StackPanel>
                 </StackPanel>
               </Border>
@@ -749,7 +772,7 @@
       AutomationProperties.AutomationId="UnloadScenarioOverlay"
       AutomationProperties.Name="Delete All Aircraft?"
       IsVisible="{Binding ShowUnloadScenarioConfirmation}"
-      Background="#CC000000"
+      Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
       VerticalAlignment="Center"
       CornerRadius="8"
@@ -757,8 +780,8 @@
       MinWidth="350"
     >
       <StackPanel Spacing="12">
-        <TextBlock Text="Delete All Aircraft?" FontSize="16" FontWeight="Bold" Foreground="White" />
-        <TextBlock Text="{Binding PendingUnloadScenarioWarning}" TextWrapping="Wrap" Foreground="Orange" />
+        <TextBlock Text="Delete All Aircraft?" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
+        <TextBlock Text="{Binding PendingUnloadScenarioWarning}" TextWrapping="Wrap" Foreground="{DynamicResource YaatWarningBrush}" />
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
           <Button Content="Delete Anyway" Command="{Binding
                             ConfirmUnloadScenarioCommand}" />
@@ -774,7 +797,7 @@
       AutomationProperties.AutomationId="RestartScenarioOverlay"
       AutomationProperties.Name="Restart Scenario?"
       IsVisible="{Binding ShowRestartScenarioConfirmation}"
-      Background="#CC000000"
+      Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
       VerticalAlignment="Center"
       CornerRadius="8"
@@ -782,11 +805,11 @@
       MinWidth="350"
     >
       <StackPanel Spacing="12">
-        <TextBlock Text="Restart Scenario?" FontSize="16" FontWeight="Bold" Foreground="White" />
+        <TextBlock Text="Restart Scenario?" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
         <TextBlock
           Text="This clears all aircraft and starts the scenario over with new traffic. Session progress is lost."
           TextWrapping="Wrap"
-          Foreground="Orange"
+          Foreground="{DynamicResource YaatWarningBrush}"
         />
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
           <Button Content="Restart" Command="{Binding
@@ -803,7 +826,7 @@
       AutomationProperties.AutomationId="ResetSurfaceTempDataOverlay"
       AutomationProperties.Name="Reset ASDE-X / SAID Temp Data?"
       IsVisible="{Binding ShowResetSurfaceTempDataConfirmation}"
-      Background="#CC000000"
+      Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
       VerticalAlignment="Center"
       CornerRadius="8"
@@ -811,11 +834,11 @@
       MinWidth="350"
     >
       <StackPanel Spacing="12">
-        <TextBlock Text="Reset ASDE-X / SAID Temp Data?" FontSize="16" FontWeight="Bold" Foreground="White" />
+        <TextBlock Text="Reset ASDE-X / SAID Temp Data?" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
         <TextBlock
           Text="Every area, label, and SET drawn on the surface displays is discarded and each facility goes back to the geometry shipped with the project. This affects the server, not just this room, and cannot be undone."
           TextWrapping="Wrap"
-          Foreground="Orange"
+          Foreground="{DynamicResource YaatWarningBrush}"
         />
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
           <Button Content="Reset" Command="{Binding
@@ -833,7 +856,7 @@
       AutomationProperties.Name="Replace Scenario?"
       IsVisible="{Binding
                 ShowScenarioSwitchConfirmation}"
-      Background="#CC000000"
+      Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
       VerticalAlignment="Center"
       CornerRadius="8"
@@ -841,8 +864,8 @@
       MinWidth="350"
     >
       <StackPanel Spacing="12">
-        <TextBlock Text="Replace Scenario?" FontSize="16" FontWeight="Bold" Foreground="White" />
-        <TextBlock TextWrapping="Wrap" Foreground="LightGray">
+        <TextBlock Text="Replace Scenario?" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource YaatTextBrush}">
           <Run Text="Scenario " />
           <Run Text="{Binding ActiveScenarioName}" FontWeight="Bold" />
           <Run Text=" is currently loaded. Loading a " />
@@ -863,7 +886,7 @@
       AutomationProperties.AutomationId="ScenarioSetupOverlay"
       AutomationProperties.Name="Scenario Setup"
       IsVisible="{Binding ShowScenarioSetup}"
-      Background="#CC000000"
+      Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
       VerticalAlignment="Center"
       CornerRadius="8"
@@ -871,9 +894,13 @@
       MinWidth="380"
     >
       <StackPanel Spacing="12">
-        <TextBlock Text="Scenario Setup" FontSize="16" FontWeight="Bold" Foreground="White" />
+        <TextBlock Text="Scenario Setup" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
         <StackPanel Spacing="8" IsVisible="{Binding ShowScenarioSetupDifficulty}">
-          <TextBlock Text="Choose the maximum difficulty level. Higher levels include all lower ones." TextWrapping="Wrap" Foreground="LightGray" />
+          <TextBlock
+            Text="Choose the maximum difficulty level. Higher levels include all lower ones."
+            TextWrapping="Wrap"
+            Foreground="{DynamicResource YaatTextBrush}"
+          />
           <ListBox ItemsSource="{Binding DifficultyOptions}" SelectedIndex="{Binding
                         SelectedDifficultyIndex}">
             <ListBox.ItemTemplate>
@@ -885,12 +912,12 @@
         </StackPanel>
         <StackPanel Spacing="8" IsVisible="{Binding ShowScenarioSetupPacingControls}">
           <StackPanel Spacing="8" IsVisible="{Binding ShowScenarioSetupParkingInitialCallupRate}">
-            <TextBlock Text="Parking initial call-up interval" Foreground="White" />
+            <TextBlock Text="Parking initial call-up interval" Foreground="{DynamicResource YaatTextBrush}" />
             <TextBlock
               Text="Choose how often parked aircraft make a ready-to-taxi call. Set to 0 to pause new parking call-ups."
               TextWrapping="Wrap"
-              Foreground="LightGray"
-              FontSize="11"
+              Foreground="{DynamicResource YaatTextBrush}"
+              FontSize="{DynamicResource UiFontSizeSmall}"
             />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
               <Slider
@@ -904,14 +931,14 @@
               <TextBlock
                 Grid.Column="1"
                 Text="{Binding ScenarioSetupParkingInitialCallupIntervalLabel}"
-                Foreground="LightGray"
+                Foreground="{DynamicResource YaatTextBrush}"
                 VerticalAlignment="Center"
                 MinWidth="96"
               />
             </Grid>
           </StackPanel>
           <StackPanel Spacing="8" IsVisible="{Binding ShowScenarioSetupArrivalGeneratorRate}">
-            <TextBlock Text="Arrival generator rate" Foreground="White" />
+            <TextBlock Text="Arrival generator rate" Foreground="{DynamicResource YaatTextBrush}" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
               <Slider
                 Grid.Column="0"
@@ -924,19 +951,19 @@
               <TextBlock
                 Grid.Column="1"
                 Text="{Binding ScenarioSetupArrivalGeneratorRatePercent, StringFormat='{}{0}%'}"
-                Foreground="LightGray"
+                Foreground="{DynamicResource YaatTextBrush}"
                 VerticalAlignment="Center"
                 MinWidth="40"
               />
             </Grid>
           </StackPanel>
           <StackPanel Spacing="8" IsVisible="{Binding ShowScenarioSetupGoAroundProbability}">
-            <TextBlock Text="Pilot go-around probability" Foreground="White" />
+            <TextBlock Text="Pilot go-around probability" Foreground="{DynamicResource YaatTextBrush}" />
             <TextBlock
               Text="Per-approach chance an AI aircraft on final spontaneously goes around. Saved per scenario."
               TextWrapping="Wrap"
-              Foreground="LightGray"
-              FontSize="11"
+              Foreground="{DynamicResource YaatTextBrush}"
+              FontSize="{DynamicResource UiFontSizeSmall}"
             />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
               <Slider
@@ -950,7 +977,7 @@
               <TextBlock
                 Grid.Column="1"
                 Text="{Binding ScenarioSetupSoloGoAroundProbabilityPercent, StringFormat='{}{0}%'}"
-                Foreground="LightGray"
+                Foreground="{DynamicResource YaatTextBrush}"
                 VerticalAlignment="Center"
                 MinWidth="40"
               />
@@ -972,7 +999,7 @@
       AutomationProperties.AutomationId="SessionSetupOverlay"
       AutomationProperties.Name="Session setup"
       IsVisible="{Binding ShowSessionSetup}"
-      Background="#CC000000"
+      Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
       VerticalAlignment="Center"
       CornerRadius="8"
@@ -981,28 +1008,45 @@
       MaxWidth="560"
     >
       <StackPanel Spacing="12">
-        <TextBlock Text="Session setup" FontSize="16" FontWeight="Bold" Foreground="White" />
+        <TextBlock Text="Session setup" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
         <StackPanel Spacing="12" IsVisible="{Binding ShowActiveRunwaysPrompt}">
-          <TextBlock Text="Active runways" FontSize="14" FontWeight="Bold" Foreground="White" />
+          <TextBlock
+            Text="Active runways"
+            FontSize="{DynamicResource UiFontSizeHeader}"
+            FontWeight="Bold"
+            Foreground="{DynamicResource YaatTextBrush}"
+          />
           <TextBlock
             Text="YAAT's aircraft menus use these to name and suggest runways. Aircraft the scenario already gives a runway keep it."
             TextWrapping="Wrap"
-            Foreground="LightGray"
+            Foreground="{DynamicResource YaatTextBrush}"
           />
           <TextBlock
             Text="Which runways are active? Separate with commas, spaces or new lines. D28L = departures only, A28R = arrivals only."
             TextWrapping="Wrap"
-            Foreground="LightGray"
+            Foreground="{DynamicResource YaatTextBrush}"
           />
           <ItemsControl ItemsSource="{Binding ActiveRunwaysPromptRows}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ActiveRunwaysRow">
                 <StackPanel Spacing="4" Margin="0,0,0,8">
                   <Grid ColumnDefinitions="56,*" ColumnSpacing="10">
-                    <TextBlock Grid.Column="0" Text="{Binding Airport}" Foreground="White" FontWeight="Bold" VerticalAlignment="Center" />
+                    <TextBlock
+                      Grid.Column="0"
+                      Text="{Binding Airport}"
+                      Foreground="{DynamicResource YaatTextBrush}"
+                      FontWeight="Bold"
+                      VerticalAlignment="Center"
+                    />
                     <TextBox Grid.Column="1" Text="{Binding Text}" AcceptsReturn="True" TextWrapping="Wrap" />
                   </Grid>
-                  <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}" Foreground="#FF8080" TextWrapping="Wrap" Margin="66,0,0,0" />
+                  <TextBlock
+                    Text="{Binding Error}"
+                    IsVisible="{Binding HasError}"
+                    Foreground="{DynamicResource YaatDangerBrush}"
+                    TextWrapping="Wrap"
+                    Margin="66,0,0,0"
+                  />
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -1010,26 +1054,41 @@
           <ItemsControl ItemsSource="{Binding ActiveRunwaysPromptNotes}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
-                <TextBlock Text="{Binding}" Foreground="LightGray" FontSize="11" TextWrapping="Wrap" />
+                <TextBlock
+                  Text="{Binding}"
+                  Foreground="{DynamicResource YaatTextBrush}"
+                  FontSize="{DynamicResource UiFontSizeSmall}"
+                  TextWrapping="Wrap"
+                />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-        <Border Height="1" Background="#3C3C3C" IsVisible="{Binding ShowSessionSetupDivider}" />
+        <Border Height="1" Background="{DynamicResource YaatSurfaceRaisedBrush}" IsVisible="{Binding ShowSessionSetupDivider}" />
         <StackPanel Spacing="8" IsVisible="{Binding ShowWorkedPositionsPrompt}">
-          <TextBlock Text="Positions you work" FontSize="14" FontWeight="Bold" Foreground="White" />
+          <TextBlock
+            Text="Positions you work"
+            FontSize="{DynamicResource UiFontSizeHeader}"
+            FontWeight="Bold"
+            Foreground="{DynamicResource YaatTextBrush}"
+          />
           <TextBlock
             Text="You work your position and the positions you choose below it. YAAT simulates the rest."
             TextWrapping="Wrap"
-            Foreground="LightGray"
+            Foreground="{DynamicResource YaatTextBrush}"
           />
           <ItemsControl ItemsSource="{Binding WorkedPositionsPromptChoices}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:WorkedPositionsChoiceRow">
                 <RadioButton GroupName="SessionSetupWorkedPositions" IsChecked="{Binding IsSelected}" Margin="0,0,0,6">
                   <StackPanel Spacing="2">
-                    <TextBlock Text="{Binding Label}" Foreground="White" />
-                    <TextBlock Text="{Binding Note}" Foreground="LightGray" FontSize="11" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Label}" Foreground="{DynamicResource YaatTextBrush}" />
+                    <TextBlock
+                      Text="{Binding Note}"
+                      Foreground="{DynamicResource YaatTextBrush}"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
+                      TextWrapping="Wrap"
+                    />
                   </StackPanel>
                 </RadioButton>
               </DataTemplate>
@@ -1038,10 +1097,15 @@
           <TextBlock
             Text="{Binding WorkedPositionsPromptError}"
             IsVisible="{Binding HasWorkedPositionsPromptError}"
-            Foreground="#FF8080"
+            Foreground="{DynamicResource YaatDangerBrush}"
             TextWrapping="Wrap"
           />
-          <TextBlock Text="You can change this later in Session settings." Foreground="LightGray" FontSize="11" TextWrapping="Wrap" />
+          <TextBlock
+            Text="You can change this later in Session settings."
+            Foreground="{DynamicResource YaatTextBrush}"
+            FontSize="{DynamicResource UiFontSizeSmall}"
+            TextWrapping="Wrap"
+          />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
           <Button Content="OK" Command="{Binding ConfirmSessionSetupCommand}" />
@@ -1056,7 +1120,7 @@
       AutomationProperties.AutomationId="RoomListOverlay"
       AutomationProperties.Name="Training Rooms"
       IsVisible="{Binding ShowRoomList}"
-      Background="#CC000000"
+      Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
       VerticalAlignment="Center"
       CornerRadius="8"
@@ -1065,15 +1129,15 @@
       MaxHeight="500"
     >
       <StackPanel Spacing="12">
-        <TextBlock Text="Training Rooms" FontSize="16" FontWeight="Bold" Foreground="White" />
-        <TextBlock Text="Create a new room or join an existing one." Foreground="LightGray" TextWrapping="Wrap" />
+        <TextBlock Text="Training Rooms" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
+        <TextBlock Text="Create a new room or join an existing one." Foreground="{DynamicResource YaatTextBrush}" TextWrapping="Wrap" />
         <ItemsControl ItemsSource="{Binding ActiveRooms}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="svc:TrainingRoomInfoDto">
-              <Border Margin="0,4" Padding="8" Background="#40FFFFFF" CornerRadius="4">
+              <Border Margin="0,4" Padding="8" Background="{DynamicResource YaatHoverBrush}" CornerRadius="4">
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Grid.Column="0">
-                    <TextBlock FontWeight="Bold" Foreground="White">
+                    <TextBlock FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}">
                       <Run Text="(" />
                       <Run Text="{Binding
                                             ArtccId}" />
@@ -1082,7 +1146,7 @@
                                             CreatorInitials}" />
                       <Run Text="'s Room" />
                     </TextBlock>
-                    <TextBlock Foreground="{DynamicResource SubtleTextBrush}" FontSize="11">
+                    <TextBlock Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}">
                       <Run
                         Text="{Binding
                                             ScenarioName,
@@ -1137,7 +1201,7 @@
       AutomationProperties.AutomationId="RoomMembersOverlay"
       AutomationProperties.Name="Room Members"
       IsVisible="{Binding ShowRoomMembersPanel}"
-      Background="#CC000000"
+      Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
       VerticalAlignment="Center"
       CornerRadius="8"
@@ -1147,23 +1211,32 @@
     >
       <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="12">
-          <TextBlock Text="Room Members" FontSize="16" FontWeight="Bold" Foreground="White" />
+          <TextBlock Text="Room Members" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
 
           <!-- Members: each member with its kind badge (YAAT, vStrips, vTDLS, Tower Cab 3D); Kick on any row removes and bans its whole CID -->
-          <TextBlock Text="Members" Foreground="LightGray" FontWeight="SemiBold" FontSize="13" />
+          <TextBlock
+            Text="Members"
+            Foreground="{DynamicResource YaatTextBrush}"
+            FontWeight="SemiBold"
+            FontSize="{DynamicResource UiFontSizeHeader}"
+          />
           <ItemsControl ItemsSource="{Binding RoomMembers}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="svc:RoomMemberDto">
-                <Border Margin="0,2" Padding="8" Background="#40FFFFFF" CornerRadius="4">
+                <Border Margin="0,2" Padding="8" Background="{DynamicResource YaatHoverBrush}" CornerRadius="4">
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Grid.Column="0">
                       <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock FontWeight="Bold" Foreground="White" Text="{Binding Initials}" />
-                        <Border Background="#40FFFFFF" CornerRadius="3" Padding="5,1" VerticalAlignment="Center">
-                          <TextBlock Foreground="White" FontSize="10" Text="{Binding KindLabel}" />
+                        <TextBlock FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" Text="{Binding Initials}" />
+                        <Border Background="{DynamicResource YaatHoverBrush}" CornerRadius="3" Padding="5,1" VerticalAlignment="Center">
+                          <TextBlock
+                            Foreground="{DynamicResource YaatTextBrush}"
+                            FontSize="{DynamicResource UiFontSizeSmall}"
+                            Text="{Binding KindLabel}"
+                          />
                         </Border>
                       </StackPanel>
-                      <TextBlock Foreground="{DynamicResource SubtleTextBrush}" FontSize="11">
+                      <TextBlock Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}">
                         <Run Text="CID: " />
                         <Run Text="{Binding Cid}" />
                         <Run Text=" · " />
@@ -1187,20 +1260,30 @@
           <TextBlock
             Text="No members in room"
             Foreground="{DynamicResource SubtleTextBrush}"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             IsVisible="{Binding !RoomMembers.Count}"
           />
 
           <!-- CRC Students section -->
-          <TextBlock Text="CRC Students" Foreground="LightGray" FontWeight="SemiBold" FontSize="13" Margin="0,8,0,0" />
+          <TextBlock
+            Text="CRC Students"
+            Foreground="{DynamicResource YaatTextBrush}"
+            FontWeight="SemiBold"
+            FontSize="{DynamicResource UiFontSizeHeader}"
+            Margin="0,8,0,0"
+          />
           <ItemsControl ItemsSource="{Binding CrcRoomMembers}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="svc:CrcRoomMemberDto">
-                <Border Margin="0,2" Padding="8" Background="#40FFFFFF" CornerRadius="4">
+                <Border Margin="0,2" Padding="8" Background="{DynamicResource YaatHoverBrush}" CornerRadius="4">
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Grid.Column="0">
-                      <TextBlock FontWeight="Bold" Foreground="White" Text="{Binding DisplayName, TargetNullValue='(connecting...)'}" />
-                      <TextBlock Foreground="{DynamicResource SubtleTextBrush}" FontSize="11">
+                      <TextBlock
+                        FontWeight="Bold"
+                        Foreground="{DynamicResource YaatTextBrush}"
+                        Text="{Binding DisplayName, TargetNullValue='(connecting...)'}"
+                      />
+                      <TextBlock Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}">
                         <Run Text="{Binding PositionId, TargetNullValue='No position'}" />
                         <Run Text=" · " />
                         <Run Text="{Binding IsActive, StringFormat='Active: {0}'}" />
@@ -1221,20 +1304,26 @@
           <TextBlock
             Text="No CRC students in room"
             Foreground="{DynamicResource SubtleTextBrush}"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             IsVisible="{Binding !CrcRoomMembers.Count}"
           />
 
           <!-- YAAT lobby: connected non-mentor YAAT clients (RPOs) to pull -->
-          <TextBlock Text="YAAT Lobby" Foreground="LightGray" FontWeight="SemiBold" FontSize="13" Margin="0,8,0,0" />
+          <TextBlock
+            Text="YAAT Lobby"
+            Foreground="{DynamicResource YaatTextBrush}"
+            FontWeight="SemiBold"
+            FontSize="{DynamicResource UiFontSizeHeader}"
+            Margin="0,8,0,0"
+          />
           <ItemsControl ItemsSource="{Binding RpoLobbyClients}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="svc:RpoLobbyClientDto">
-                <Border Margin="0,2" Padding="8" Background="#40FFFFFF" CornerRadius="4">
+                <Border Margin="0,2" Padding="8" Background="{DynamicResource YaatHoverBrush}" CornerRadius="4">
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Grid.Column="0">
-                      <TextBlock FontWeight="Bold" Foreground="White" Text="{Binding Name}" />
-                      <TextBlock Foreground="{DynamicResource SubtleTextBrush}" FontSize="11">
+                      <TextBlock FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" Text="{Binding Name}" />
+                      <TextBlock Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}">
                         <Run Text="CID: " />
                         <Run Text="{Binding Cid}" />
                         <Run Text=" · " />
@@ -1256,20 +1345,30 @@
           <TextBlock
             Text="No YAAT clients waiting"
             Foreground="{DynamicResource SubtleTextBrush}"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             IsVisible="{Binding !RpoLobbyClients.Count}"
           />
 
           <!-- CRC lobby: connected CRC clients to pull -->
-          <TextBlock Text="CRC Lobby" Foreground="LightGray" FontWeight="SemiBold" FontSize="13" Margin="0,8,0,0" />
+          <TextBlock
+            Text="CRC Lobby"
+            Foreground="{DynamicResource YaatTextBrush}"
+            FontWeight="SemiBold"
+            FontSize="{DynamicResource UiFontSizeHeader}"
+            Margin="0,8,0,0"
+          />
           <ItemsControl ItemsSource="{Binding CrcLobbyClients}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="svc:CrcLobbyClientDto">
-                <Border Margin="0,2" Padding="8" Background="#40FFFFFF" CornerRadius="4">
+                <Border Margin="0,2" Padding="8" Background="{DynamicResource YaatHoverBrush}" CornerRadius="4">
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Grid.Column="0">
-                      <TextBlock FontWeight="Bold" Foreground="White" Text="{Binding DisplayName, TargetNullValue='(connecting...)'}" />
-                      <TextBlock Foreground="{DynamicResource SubtleTextBrush}" FontSize="11">
+                      <TextBlock
+                        FontWeight="Bold"
+                        Foreground="{DynamicResource YaatTextBrush}"
+                        Text="{Binding DisplayName, TargetNullValue='(connecting...)'}"
+                      />
+                      <TextBlock Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}">
                         <Run Text="{Binding ArtccId, TargetNullValue='Unknown'}" />
                         <Run Text=" · " />
                         <Run Text="{Binding PositionId, TargetNullValue='No position'}" />
@@ -1290,7 +1389,7 @@
           <TextBlock
             Text="No CRC clients in lobby"
             Foreground="{DynamicResource SubtleTextBrush}"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
             IsVisible="{Binding !CrcLobbyClients.Count}"
           />
 
@@ -1309,7 +1408,7 @@
       AutomationProperties.AutomationId="RpoWaitingOverlay"
       AutomationProperties.Name="Waiting for room assignment"
       IsVisible="{Binding ShowRpoWaiting}"
-      Background="#CC000000"
+      Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
       VerticalAlignment="Center"
       CornerRadius="8"
@@ -1317,7 +1416,13 @@
       MinWidth="420"
     >
       <StackPanel Spacing="12" HorizontalAlignment="Center">
-        <TextBlock Text="Waiting for room assignment" FontSize="16" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
+        <TextBlock
+          Text="Waiting for room assignment"
+          FontSize="16"
+          FontWeight="Bold"
+          Foreground="{DynamicResource YaatTextBrush}"
+          HorizontalAlignment="Center"
+        />
         <TextBlock
           Text="You're connected as an RPO. An instructor will add you to a room — this view updates automatically when they do."
           Foreground="{DynamicResource SubtleTextBrush}"
@@ -1336,7 +1441,7 @@
       AutomationProperties.AutomationId="ExportRecordingOverlay"
       AutomationProperties.Name="{Binding ExportingStatusText}"
       IsVisible="{Binding IsExportingRecording}"
-      Background="#CC000000"
+      Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
       VerticalAlignment="Center"
       CornerRadius="8"
@@ -1344,7 +1449,13 @@
       MinWidth="280"
     >
       <StackPanel Spacing="12" HorizontalAlignment="Center">
-        <TextBlock Text="{Binding ExportingStatusText}" FontSize="16" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
+        <TextBlock
+          Text="{Binding ExportingStatusText}"
+          FontSize="16"
+          FontWeight="Bold"
+          Foreground="{DynamicResource YaatTextBrush}"
+          HorizontalAlignment="Center"
+        />
         <ProgressBar IsIndeterminate="{Binding IsExportIndeterminate}" Value="{Binding ExportProgress}" Maximum="1" Width="200" />
       </StackPanel>
     </Border>
@@ -1355,7 +1466,7 @@
       AutomationProperties.AutomationId="RewindOverlay"
       AutomationProperties.Name="{Binding RewindOverlay.Title}"
       IsVisible="{Binding RewindOverlay.IsOpen}"
-      Background="#CC000000"
+      Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
       VerticalAlignment="Center"
       CornerRadius="8"
@@ -1368,7 +1479,7 @@
           Text="{Binding RewindOverlay.Title}"
           FontSize="16"
           FontWeight="Bold"
-          Foreground="White"
+          Foreground="{DynamicResource YaatTextBrush}"
           HorizontalAlignment="Center"
         />
         <ProgressBar
@@ -1387,7 +1498,7 @@
       AutomationProperties.AutomationId="ScenarioLoadOverlay"
       AutomationProperties.Name="{Binding LoadOverlay.Title}"
       IsVisible="{Binding LoadOverlay.IsOpen}"
-      Background="#CC000000"
+      Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
       VerticalAlignment="Center"
       CornerRadius="8"
@@ -1396,7 +1507,13 @@
       MaxWidth="640"
     >
       <StackPanel Spacing="12">
-        <TextBlock Text="{Binding LoadOverlay.Title}" FontSize="16" FontWeight="Bold" Foreground="White" TextWrapping="Wrap" />
+        <TextBlock
+          Text="{Binding LoadOverlay.Title}"
+          FontSize="16"
+          FontWeight="Bold"
+          Foreground="{DynamicResource YaatTextBrush}"
+          TextWrapping="Wrap"
+        />
         <ItemsControl ItemsSource="{Binding LoadOverlay.Steps}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:LoadStepViewModel">

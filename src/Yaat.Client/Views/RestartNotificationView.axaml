@@ -7,20 +7,20 @@
 >
   <Border
     Background="{Binding RestartBannerBackground}"
-    BorderBrush="#FFB347"
+    BorderBrush="{DynamicResource YaatWarningBrush}"
     BorderThickness="0,0,0,1"
     Padding="12,6"
     IsVisible="{Binding IsRestartBannerVisible}"
   >
     <Grid ColumnDefinitions="Auto,*">
-      <TextBlock Grid.Column="0" Text="⚠" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="#FFE0A8" />
+      <TextBlock Grid.Column="0" Text="⚠" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource YaatWarningBrush}" />
       <TextBlock
         Grid.Column="1"
         Text="{Binding RestartBannerText}"
         FontSize="13"
         FontWeight="SemiBold"
         VerticalAlignment="Center"
-        Foreground="#FFF1D6"
+        Foreground="{DynamicResource YaatWarningBrush}"
         TextWrapping="Wrap"
       />
     </Grid>

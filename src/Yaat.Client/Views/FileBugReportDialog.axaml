@@ -32,7 +32,7 @@
       <TextBlock Text="Callsign(s) involved (optional)" />
       <TextBox x:Name="CallsignsTextBox" PlaceholderText="e.g. UAL123 SWA456" />
     </StackPanel>
-    <TextBlock x:Name="NoteText" FontSize="11" Foreground="#FF808080" TextWrapping="Wrap" />
+    <TextBlock x:Name="NoteText" FontSize="{DynamicResource UiFontSizeSmall}" Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
       <Button x:Name="OkButton" Content="Open GitHub Issue" Width="150" IsDefault="True" />
       <Button x:Name="CancelButton" Content="Cancel" Width="80" IsCancel="True" />

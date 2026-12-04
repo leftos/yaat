@@ -8,8 +8,14 @@
     <Setter Property="ToolTip.Tip" Value="Needs the scenario's sidecar: a scenario that uses this is no longer ATCTrainer-compatible." />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="#2E2440" BorderBrush="#6B4F8F" BorderThickness="1" CornerRadius="3" Padding="4,0">
-          <TextBlock Text="YAAT-only" FontSize="9" FontWeight="Bold" Foreground="#D9B8FF" />
+        <Border
+          Background="{DynamicResource YaatSurfaceRaisedBrush}"
+          BorderBrush="{DynamicResource YaatBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="3"
+          Padding="4,0"
+        >
+          <TextBlock Text="YAAT-only" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource YaatAccentBrush}" />
         </Border>
       </ControlTemplate>
     </Setter>

@@ -36,23 +36,28 @@
                     <TextBlock
                       Text="(click, then press a key combo)"
                       Foreground="{DynamicResource SubtleTextBrush}"
-                      FontSize="11"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
                       VerticalAlignment="Center"
                     />
                   </StackPanel>
                   <TextBlock
                     Text="{Binding CaptureHint}"
                     IsVisible="{Binding CaptureHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                    Foreground="Orange"
-                    FontSize="11"
+                    Foreground="{DynamicResource YaatWarningBrush}"
+                    FontSize="{DynamicResource UiFontSizeSmall}"
                   />
                   <TextBlock
                     Text="{Binding ClashMessage}"
                     IsVisible="{Binding ClashMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                    Foreground="Orange"
-                    FontSize="11"
+                    Foreground="{DynamicResource YaatWarningBrush}"
+                    FontSize="{DynamicResource UiFontSizeSmall}"
                   />
-                  <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
+                  <TextBlock
+                    Text="{Binding Description}"
+                    TextWrapping="Wrap"
+                    Foreground="{DynamicResource SubtleTextBrush}"
+                    FontSize="{DynamicResource UiFontSizeSmall}"
+                  />
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

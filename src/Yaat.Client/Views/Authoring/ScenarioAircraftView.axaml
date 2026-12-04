@@ -8,38 +8,38 @@
 >
   <UserControl.Styles>
     <Style Selector="Button#FindRouteButton.open">
-      <Setter Property="Background" Value="#1C2D3C" />
-      <Setter Property="BorderBrush" Value="#3F86CC" />
-      <Setter Property="Foreground" Value="#CFE3FF" />
+      <Setter Property="Background" Value="{DynamicResource YaatToggleOnFillBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatAccentBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatAccentBrush}" />
     </Style>
     <Style Selector="Button#FindRouteButton.open /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#1C2D3C" />
-      <Setter Property="BorderBrush" Value="#3F86CC" />
+      <Setter Property="Background" Value="{DynamicResource YaatToggleOnFillBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatAccentBrush}" />
     </Style>
     <Style Selector="FlyoutPresenter.routeFinder">
       <Setter Property="MaxWidth" Value="100000" />
       <Setter Property="MaxHeight" Value="100000" />
     </Style>
     <Style Selector="ScrollViewer#DetailPanel TextBlock.lbl">
-      <Setter Property="Foreground" Value="#B0B0B0" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
       <Setter Property="Margin" Value="0,6,0,2" />
     </Style>
     <Style Selector="ScrollViewer#DetailPanel TextBlock.err">
-      <Setter Property="Foreground" Value="#E06C6C" />
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatDangerBrush}" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
       <Setter Property="Margin" Value="0,2,0,0" />
     </Style>
     <Style Selector="ScrollViewer#DetailPanel TextBlock.hint">
-      <Setter Property="Foreground" Value="#D9A54A" />
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatWarningBrush}" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
       <Setter Property="Margin" Value="0,2,0,0" />
     </Style>
     <Style Selector="DataGrid#AircraftGrid TextBlock.marker">
-      <Setter Property="Foreground" Value="#E06C6C" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatDangerBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="DataGrid#AircraftGrid TextBlock.marker.hint">
-      <Setter Property="Foreground" Value="#D9A54A" />
+      <Setter Property="Foreground" Value="{DynamicResource YaatWarningBrush}" />
     </Style>
     <Style Selector="ScrollViewer#DetailPanel TextBlock.head">
       <Setter Property="FontWeight" Value="Bold" />
@@ -47,10 +47,10 @@
     </Style>
     <!-- The preset row the Flight Strip Editor's "Edit in Preset Commands" link selected. -->
     <Style Selector="Border.preset">
-      <Setter Property="BorderBrush" Value="#3D3D3D" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatBorderBrush}" />
     </Style>
     <Style Selector="Border.preset.selected">
-      <Setter Property="BorderBrush" Value="#4A90E2" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatAccentBrush}" />
     </Style>
     <!-- A click outside the type or airport drop-down reaches what it clicked, so one click moves to another field. -->
     <Style Selector="AutoCompleteBox#TypeBox /template/ Popup">
@@ -61,7 +61,14 @@
     </Style>
   </UserControl.Styles>
   <DockPanel>
-    <Border x:Name="AircraftToolbar" DockPanel.Dock="Top" Background="#242424" BorderBrush="#3D3D3D" BorderThickness="0,0,0,1" Padding="8,5">
+    <Border
+      x:Name="AircraftToolbar"
+      DockPanel.Dock="Top"
+      Background="{DynamicResource YaatSurfaceBrush}"
+      BorderBrush="{DynamicResource YaatBorderBrush}"
+      BorderThickness="0,0,0,1"
+      Padding="8,5"
+    >
       <StackPanel Orientation="Horizontal" Spacing="5">
         <Button x:Name="AddAircraftButton" Content="Add" Padding="9,3" Command="{Binding AddAircraftCommand}" />
         <Button x:Name="DuplicateAircraftButton" Content="Duplicate" Padding="9,3" Command="{Binding DuplicateAircraftCommand}" />
@@ -72,8 +79,8 @@
       x:Name="DetailPanel"
       DockPanel.Dock="Right"
       Width="320"
-      Background="#232323"
-      BorderBrush="#3D3D3D"
+      Background="{DynamicResource YaatSurfaceBrush}"
+      BorderBrush="{DynamicResource YaatBorderBrush}"
       BorderThickness="1,0,0,0"
       IsVisible="{Binding IsDetailVisible}"
     >
@@ -331,7 +338,7 @@
                   Width="16"
                   Height="16"
                   VerticalAlignment="Center"
-                  Stroke="#DDDDDD"
+                  Stroke="{DynamicResource YaatTextBrush}"
                   StrokeThickness="1.5"
                   StrokeLineCap="Round"
                   Data="M 11.2,7 A 4.2,4.2 0 1 1 2.8,7 A 4.2,4.2 0 1 1 11.2,7 M 10.2,10.2 L 13.8,13.8"
@@ -380,7 +387,7 @@
                 Classes.selected="{Binding IsSelected}"
                 Margin="0,6,0,0"
                 Padding="6"
-                Background="#2A2A2A"
+                Background="{DynamicResource YaatSurfaceRaisedBrush}"
                 BorderThickness="1"
                 CornerRadius="3"
               >

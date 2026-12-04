@@ -18,10 +18,10 @@
       >
         <TextBlock.Styles>
           <Style Selector="TextBlock">
-            <Setter Property="Foreground" Value="#4EC9B0" />
+            <Setter Property="Foreground" Value="{DynamicResource YaatSuccessBrush}" />
           </Style>
           <Style Selector="TextBlock.error">
-            <Setter Property="Foreground" Value="#F44747" />
+            <Setter Property="Foreground" Value="{DynamicResource YaatDangerBrush}" />
           </Style>
         </TextBlock.Styles>
       </TextBlock>

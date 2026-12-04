@@ -18,7 +18,7 @@
       Grid.Row="4"
       x:Name="StatusText"
       Text="Unknown airport"
-      Foreground="#FFB85C5C"
+      Foreground="{DynamicResource YaatDangerBrush}"
       IsVisible="False"
       TextWrapping="Wrap"
       Margin="0,0,0,8"

@@ -33,7 +33,7 @@
                   <TextBlock
                     Text="{Binding LayerCountText}"
                     Foreground="{DynamicResource SubtleTextBrush}"
-                    FontSize="11"
+                    FontSize="{DynamicResource UiFontSizeSmall}"
                     VerticalAlignment="Center"
                   />
                 </StackPanel>
@@ -68,7 +68,7 @@
                   <TextBlock
                     Text="{Binding LayerCountText}"
                     Foreground="{DynamicResource SubtleTextBrush}"
-                    FontSize="11"
+                    FontSize="{DynamicResource UiFontSizeSmall}"
                     VerticalAlignment="Center"
                   />
                 </StackPanel>

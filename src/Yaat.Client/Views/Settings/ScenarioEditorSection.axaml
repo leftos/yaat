@@ -23,7 +23,7 @@
             Text="Before a save, an import, a merge or a delete replaces a working copy, its old text (and the scenario sidecar kept beside it, when there is one) is kept in the scenarios folder under _backups, by ARTCC and scenario id. Only the newest this many are kept per scenario; 0 keeps none. A lower count removes the extra backups at that scenario's next backup."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
           />
         </StackPanel>
       </Border>
@@ -44,7 +44,7 @@
             Text="The width of each rate-per-interval bucket in the Scenario Metrics window, from 1 to 120 minutes."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
           />
         </StackPanel>
       </Border>
@@ -77,7 +77,7 @@
             Text="What the Scenario Editor's Tools › N-number finder lists: aircraft registered within this radius of the scenario's primary airport, at most this many rows. The finder window changes them too."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
           />
         </StackPanel>
       </Border>
@@ -89,7 +89,7 @@
             Text="Shows every card again in the Scenario Metrics window, whose Categories dialog hides the cards chosen there."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
-            FontSize="11"
+            FontSize="{DynamicResource UiFontSizeSmall}"
           />
         </StackPanel>
       </Border>
