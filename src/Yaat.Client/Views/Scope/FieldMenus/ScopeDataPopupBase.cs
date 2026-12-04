@@ -16,6 +16,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Logging;
 using Yaat.Client.Services;
+using Yaat.Client.Theming;
 using Yaat.Client.Views.Scope.Entries;
 
 namespace Yaat.Client.Views.Scope.FieldMenus;
@@ -139,6 +140,7 @@ internal abstract class ScopeDataPopupBase : IScopeFieldSurface
             OverlayDismissEventPassThrough = true,
             ShouldUseOverlayLayer = true,
         };
+        ThemePin.RadarMenu(Popup);
         Popup.Opened += (_, _) => OnOpened();
         Popup.Closed += (_, _) => _tick?.Stop();
     }

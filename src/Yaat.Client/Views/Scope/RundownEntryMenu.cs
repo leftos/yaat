@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
 using Yaat.Client.Services;
+using Yaat.Client.Theming;
 using Yaat.Sim;
 
 namespace Yaat.Client.Views.Scope;
@@ -126,6 +127,7 @@ public static class RundownEntryMenu
     public static ContextMenu Build(IReadOnlyList<RundownMenuItem> items, Action<string> send, Func<string, string, Task<string?>> prompt)
     {
         var menu = new ContextMenu();
+        ThemePin.RadarMenu(menu);
         foreach (RundownMenuItem item in items)
         {
             var menuItem = new MenuItem { Header = item.Header, IsEnabled = item.IsEnabled };

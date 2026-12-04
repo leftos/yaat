@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Threading;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.Views.Map;
 
@@ -37,6 +38,7 @@ public sealed class RightClickPicker
             menu.Items.Add(item);
         }
 
+        ThemePin.RadarMenu(menu);
         menu.Closed += (_, _) =>
         {
             if (ReferenceEquals(Menu, menu))

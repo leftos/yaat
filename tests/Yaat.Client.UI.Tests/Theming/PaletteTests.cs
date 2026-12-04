@@ -15,7 +15,7 @@ public class PaletteTests
     private static IEnumerable<string> AllKeys() =>
         typeof(ThemeKeys)
             .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
-            .Where(f => f.IsLiteral)
+            .Where(f => f.IsLiteral && f.Name != nameof(ThemeKeys.RadarMenuClass))
             .Select(f => (string)f.GetRawConstantValue()!);
 
     private static Color Brush(string key, ThemeVariant variant)

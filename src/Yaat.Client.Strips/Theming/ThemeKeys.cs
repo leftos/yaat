@@ -26,6 +26,9 @@ public static class ThemeKeys
     public const string Link = "YaatLinkBrush";
     public const string LinkHover = "YaatLinkHoverBrush";
 
+    /// <summary>Style class on a radar or ground menu that stays dark whatever the app theme. Not a resource key.</summary>
+    public const string RadarMenuClass = "radar-menu";
+
     // Legacy app keys kept by name; the Aircraft List grid styles resolve them.
     public const string DataGridAlternateRow = "DataGridAlternateRowBrush";
     public const string DataGridSelectedRow = "DataGridSelectedRowBrush";

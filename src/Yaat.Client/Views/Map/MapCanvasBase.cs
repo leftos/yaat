@@ -6,6 +6,7 @@ using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
 using Avalonia.Threading;
 using SkiaSharp;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.Views.Map;
 
@@ -33,6 +34,7 @@ public abstract class MapCanvasBase : Control
     {
         ClipToBounds = true;
         Focusable = true;
+        ThemePin.Dark(this);
 
         // Not the (interval, priority, handler) overload — that one starts the timer immediately, which
         // is what made the original constructor's Start() call redundant. This canvas must not repaint

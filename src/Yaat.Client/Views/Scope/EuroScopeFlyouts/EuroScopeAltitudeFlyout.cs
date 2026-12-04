@@ -3,6 +3,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.Views.Scope.EuroScopeFlyouts;
 
@@ -24,6 +25,7 @@ internal static class EuroScopeAltitudeFlyout
     {
         string initials = host.Session.Initials;
         var menu = new ContextMenu();
+        ThemePin.RadarMenu(menu);
         FlyoutAppearance.ApplyFontSize(menu);
         ApplyScrollCap(menu);
 

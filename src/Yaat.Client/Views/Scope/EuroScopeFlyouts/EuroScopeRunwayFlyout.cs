@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
+using Yaat.Client.Theming;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
@@ -19,6 +20,7 @@ internal static class EuroScopeRunwayFlyout
     {
         string initials = host.Session.Initials;
         var menu = new ContextMenu();
+        ThemePin.RadarMenu(menu);
         FlyoutAppearance.ApplyFontSize(menu);
         menu.Items.Add(
             new MenuItem

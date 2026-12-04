@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
+using Yaat.Client.Theming;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
@@ -32,6 +33,7 @@ internal static class ScopeFieldMenus
         }
 
         var menu = new ContextMenu { Items = { entry } };
+        ThemePin.RadarMenu(menu);
         menu.Opened += (_, _) => entry.IsSubMenuOpen = true;
         return menu;
     }

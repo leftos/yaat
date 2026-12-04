@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.Views.Scope.EuroScopeFlyouts;
 
@@ -23,7 +24,7 @@ internal static class EuroScopeHandoffFlyout
             actions.Add(("Accept handoff", () => host.SendAsync(aircraft.Callsign, "ACCEPT", initials)));
         }
 
-        return TextEntryPopup.Build(
+        Popup popup = TextEntryPopup.Build(
             anchor,
             title: $"Handoff — {aircraft.Callsign}",
             subtitle: subtitle,
@@ -41,5 +42,7 @@ internal static class EuroScopeHandoffFlyout
                 await host.SendAsync(aircraft.Callsign, $"HO {trimmed}", initials);
             }
         );
+        ThemePin.RadarMenu(popup);
+        return popup;
     }
 }

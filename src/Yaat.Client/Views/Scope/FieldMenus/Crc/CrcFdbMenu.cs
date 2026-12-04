@@ -7,6 +7,7 @@ using Avalonia.Media.Immutable;
 using Avalonia.Rendering;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.Views.Scope.FieldMenus.Crc;
 
@@ -42,6 +43,7 @@ public abstract class CrcFdbMenu : Control, ICustomHitTest
         ShowModeChip = showModeChip;
         Palette = palette;
         Focusable = false;
+        ThemePin.RadarMenu(this);
     }
 
     /// <summary>The colours the menu draws in.</summary>

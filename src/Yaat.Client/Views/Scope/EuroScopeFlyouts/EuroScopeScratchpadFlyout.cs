@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.Views.Scope.EuroScopeFlyouts;
 
@@ -30,7 +31,7 @@ internal static class EuroScopeScratchpadFlyout
         string? current = slot == 2 ? aircraft.Scratchpad2 : aircraft.Scratchpad1;
         string? subtitle = string.IsNullOrEmpty(current) ? null : $"Current: \"{current}\"";
 
-        return TextEntryPopup.Build(
+        Popup popup = TextEntryPopup.Build(
             anchor,
             title: $"Scratchpad {slot} — {aircraft.Callsign}",
             subtitle: subtitle,
@@ -45,5 +46,7 @@ internal static class EuroScopeScratchpadFlyout
                 await host.SendAsync(aircraft.Callsign, command, initials);
             }
         );
+        ThemePin.RadarMenu(popup);
+        return popup;
     }
 }

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Yaat.Client.Services;
+using Yaat.Client.Theming;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Scope.Toolbar;
 using Yaat.Client.Views.Scope.Toolbar.Dcb;
@@ -43,6 +44,7 @@ public partial class ScopeHost : UserControl
     public ScopeHost()
     {
         InitializeComponent();
+        ThemePin.Dark(this);
         HostGrid.RowDefinitions[0].Height = new GridLength(ClassicBarHeight);
         MapSearchPopup.Opened += (_, _) => MapFlyout.FocusSearch();
         MapSearchPopup.Closed += (_, _) => _viewModel?.IsMapSearchOpen = false;

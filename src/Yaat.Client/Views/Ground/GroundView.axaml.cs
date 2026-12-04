@@ -8,6 +8,7 @@ using Yaat.Client.ContextMenus;
 using Yaat.Client.Logging;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
+using Yaat.Client.Theming;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Map;
 using Yaat.Sim;
@@ -32,6 +33,7 @@ public partial class GroundView : UserControl
     public GroundView()
     {
         InitializeComponent();
+        ThemePin.Dark(this);
     }
 
     protected override void OnLoaded(RoutedEventArgs e)

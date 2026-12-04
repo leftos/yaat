@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.Views.Scope.EuroScopeFlyouts;
 
@@ -14,6 +15,7 @@ internal static class EuroScopeSquawkFlyout
     public static ContextMenu Build(AircraftModel aircraft, IMenuHost host)
     {
         var menu = new ContextMenu();
+        ThemePin.RadarMenu(menu);
         FlyoutAppearance.ApplyFontSize(menu);
         menu.Items.Add(
             new MenuItem
