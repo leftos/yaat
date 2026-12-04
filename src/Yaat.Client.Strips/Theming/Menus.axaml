@@ -1,0 +1,65 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Themed menus: every ContextMenu, MenuFlyout presenter and the main menu bar, except a radar menu (class radar-menu,
+         see ThemePin.RadarMenu), which keeps its own look. A MenuItem is selected by its logical ancestor, so the items of a
+         nested submenu (a separate popup) are covered and a radar menu's submenu items stay excluded. Item text sits 12 px from
+         the menu edge: 4 px of margin around the hover pill plus 8 px of padding inside it. -->
+  <Style Selector="ContextMenu:not(.radar-menu), MenuFlyoutPresenter:not(.radar-menu)">
+    <Setter Property="Background" Value="{DynamicResource YaatSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource YaatBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="0,4" />
+  </Style>
+
+  <Style Selector="ContextMenu:not(.radar-menu) MenuItem, MenuFlyoutPresenter:not(.radar-menu) MenuItem, Menu MenuItem">
+    <Setter Property="FontSize" Value="{DynamicResource UiFontSize}" />
+    <Setter Property="MinHeight" Value="{DynamicResource UiMenuRowHeight}" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="Margin" Value="4,0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
+  </Style>
+  <Style Selector="ContextMenu:not(.radar-menu) MenuItem:pointerover /template/ Border#PART_LayoutRoot, MenuFlyoutPresenter:not(.radar-menu) MenuItem:pointerover /template/ Border#PART_LayoutRoot, Menu MenuItem:pointerover /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource YaatHoverBrush}" />
+  </Style>
+  <Style Selector="ContextMenu:not(.radar-menu) MenuItem:selected /template/ Border#PART_LayoutRoot, MenuFlyoutPresenter:not(.radar-menu) MenuItem:selected /template/ Border#PART_LayoutRoot, Menu MenuItem:selected /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource YaatHoverBrush}" />
+  </Style>
+
+  <!-- The popup of a submenu is built by the MenuItem template (a Border under PART_Popup), not by a presenter. -->
+  <Style Selector="ContextMenu:not(.radar-menu) MenuItem /template/ Popup#PART_Popup > Border, MenuFlyoutPresenter:not(.radar-menu) MenuItem /template/ Popup#PART_Popup > Border, Menu MenuItem /template/ Popup#PART_Popup > Border">
+    <Setter Property="Background" Value="{DynamicResource YaatSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource YaatBorderBrush}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="0,4" />
+  </Style>
+
+  <Style Selector="ContextMenu:not(.radar-menu) Separator, MenuFlyoutPresenter:not(.radar-menu) Separator, Menu MenuItem Separator">
+    <Setter Property="Background" Value="{DynamicResource YaatDividerBrush}" />
+    <Setter Property="Margin" Value="0,4" />
+  </Style>
+
+  <!-- Text inside a menu. -->
+  <Style Selector="TextBlock.menu-section">
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="LetterSpacing" Value="0.6" />
+    <Setter Property="Foreground" Value="{DynamicResource YaatAccentBrush}" />
+    <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+  </Style>
+  <Style Selector="TextBlock.menu-header-title">
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="FontSize" Value="{DynamicResource UiFontSizeMenuHeader}" />
+    <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.menu-detail">
+    <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.menu-code">
+    <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+    <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="TextAlignment" Value="Right" />
+  </Style>
+</Styles>

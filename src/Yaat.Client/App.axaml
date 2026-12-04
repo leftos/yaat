@@ -10,6 +10,10 @@
       <x:Double x:Key="UiFontSize">12</x:Double>
       <x:Double x:Key="UiFontSizeSubtle">11</x:Double>
       <x:Double x:Key="UiFontSizeHeader">13</x:Double>
+      <!-- Menu type ramp, also set by ApplyInterfaceFontSize: small text (section title, detail, command code), header title, row height. -->
+      <x:Double x:Key="UiFontSizeSmall">11</x:Double>
+      <x:Double x:Key="UiFontSizeMenuHeader">14</x:Double>
+      <x:Double x:Key="UiMenuRowHeight">26</x:Double>
       <!-- Embedded JetBrains Mono is primary so the strip view renders the
                same monospace shape on desktop and in the WASM browser tab.
                System fallbacks remain for environments where the embedded
@@ -44,6 +48,7 @@
     <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
     <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml" />
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+    <StyleInclude Source="avares://Yaat.Client.Strips/Theming/Menus.axaml" />
     <StyleInclude Source="avares://Yaat.Client/Views/Authoring/YaatOnlyBadgeStyles.axaml" />
 
     <!-- Smaller default font for data-dense ATC display. FontSize is driven by
