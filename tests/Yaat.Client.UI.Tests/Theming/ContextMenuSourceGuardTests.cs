@@ -99,7 +99,9 @@ public partial class ContextMenuSourceGuardTests
     /// A parsed color with its whole argument, a hex color, a built color, or a named color or brush. Transparent is no color,
     /// so it is allowed. The allowlist matches a hit's full text, so an allowed <c>Color.Parse("#…")</c> allows that hex only.
     /// </summary>
-    [GeneratedRegex(@"\b(?:Color|Brush)\.Parse\([^)]*\)|#[0-9A-Fa-f]{6}|\bColor\.From\w+|\b(?:Colors|Brushes)\.(?!Transparent\b)\w+")]
+    [GeneratedRegex(
+        @"\b(?:Color|Brush|SolidColorBrush)\.Parse\([^)]*\)|(?<="")#[0-9A-Fa-f]{3,8}\b|\bnew\s+Color\([^)]*\)|\bColor\.From\w+|\b(?:Colors|Brushes)\.(?!Transparent\b)\w+"
+    )]
     private static partial Regex ColorLiteral();
 
     private static string RepoRoot()

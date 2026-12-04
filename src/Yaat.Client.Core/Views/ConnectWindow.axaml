@@ -63,14 +63,14 @@
     </Grid>
 
     <!-- Identity strip -->
-    <Border Grid.Row="2" BorderBrush="#3A3A40" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,12,0,0">
+    <Border Grid.Row="2" BorderBrush="{DynamicResource YaatBorderBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,12,0,0">
       <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,80,*">
         <TextBlock
           Grid.Row="0"
           Grid.Column="0"
           Grid.ColumnSpan="3"
           Text="You'll sign in with VATSIM when you connect. Your ARTCC is set automatically from VATSIM/VATUSA."
-          Foreground="#888"
+          Foreground="{DynamicResource SubtleTextBrush}"
           FontSize="11"
           TextWrapping="Wrap"
           Margin="0,0,0,8"
@@ -88,7 +88,14 @@
         <TextBlock Text="Connecting..." VerticalAlignment="Center" />
       </StackPanel>
       <!-- Error message -->
-      <TextBlock Grid.Column="1" Text="{Binding ErrorMessage}" Foreground="Red" TextWrapping="Wrap" VerticalAlignment="Center" Margin="8,0" />
+      <TextBlock
+        Grid.Column="1"
+        Text="{Binding ErrorMessage}"
+        Foreground="{DynamicResource YaatDangerBrush}"
+        TextWrapping="Wrap"
+        VerticalAlignment="Center"
+        Margin="8,0"
+      />
       <!-- Cancel button (only while connecting) -->
       <Button
         Grid.Column="2"

@@ -36,15 +36,10 @@ internal static class MenuText
     public static T UseBodyScaled<T>(this T target, double scale)
         where T : AvaloniaObject
     {
-        Application? host = Application.Current;
-        if (host is null)
+        if (Observe(target, BodyKey, o => Math.Max(FloorPoints, ((o is double d) ? d : 12.0) * scale)) is { } source)
         {
-            return target;
+            target.Bind(TextElement.FontSizeProperty, source);
         }
-        target.Bind(
-            TextElement.FontSizeProperty,
-            host.GetResourceObservable(BodyKey, o => Math.Max(FloorPoints, ((o is double d) ? d : 12.0) * scale))
-        );
         return target;
     }
 
@@ -52,26 +47,39 @@ internal static class MenuText
     public static T UseSmallTracking<T>(this T target, double em)
         where T : TextBlock
     {
-        Application? host = Application.Current;
-        if (host is not null)
+        if (Observe(target, SmallKey, o => ((o is double d) ? d : DefaultSmall) * em) is { } source)
         {
-            target.Bind(TextBlock.LetterSpacingProperty, host.GetResourceObservable(SmallKey, o => ((o is double d) ? d : DefaultSmall) * em));
+            target.Bind(TextBlock.LetterSpacingProperty, source);
         }
         return target;
     }
 
     /// <summary>
     /// Binds <paramref name="target"/>'s font size to the resource <paramref name="key"/> (one of the key constants). The binding
-    /// reads the application's resources, not the control's own scope, so it resolves before the control is attached to a tree.
+    /// reads the value as <paramref name="target"/> resolves it once attached and as the application does before, so it resolves
+    /// before the control is attached to a tree.
     /// </summary>
     public static T Use<T>(T target, string key)
         where T : AvaloniaObject
     {
-        Application? host = Application.Current;
-        if (host is not null)
+        if (Observe(target, key, o => o ?? AvaloniaProperty.UnsetValue) is { } source)
         {
-            target.Bind(TextElement.FontSizeProperty, host.GetResourceObservable(key));
+            target.Bind(TextElement.FontSizeProperty, source);
         }
         return target;
     }
+
+    /// <summary>
+    /// The resource <paramref name="key"/> through <paramref name="convert"/>, observed on <paramref name="target"/> itself when it is a
+    /// resource host, so the binding lives and dies with the control; the application's value stands in until it is attached.
+    /// Observing the application instead would leave every menu element subscribed to its events for the rest of the session.
+    /// </summary>
+    private static IObservable<object?>? Observe(AvaloniaObject target, string key, Func<object?, object?> convert)
+    {
+        IResourceHost? host = target as IResourceHost ?? Application.Current;
+        return host?.GetResourceObservable(key, o => convert(((o is null) || (o == AvaloniaProperty.UnsetValue)) ? AppValue(key) : o));
+    }
+
+    private static object? AppValue(string key) =>
+        ((Application.Current is { } app) && app.TryGetResource(key, app.ActualThemeVariant, out object? value)) ? value : null;
 }

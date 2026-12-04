@@ -1079,10 +1079,10 @@ public partial class MainWindow : Window
                 MaxHeight = 160,
                 IsVisible = false,
                 Padding = new Avalonia.Thickness(2),
-                Background = Avalonia.Media.Brush.Parse("#2D2D30"),
-                BorderBrush = Avalonia.Media.Brush.Parse("#3F3F46"),
                 BorderThickness = new Avalonia.Thickness(1),
             };
+            Theming.ThemeBrush.SetBackgroundKey(listBox, Theming.ThemeKeys.SurfaceRaised);
+            Theming.ThemeBrush.SetBorderBrushKey(listBox, Theming.ThemeKeys.Border);
 
             var panel = new StackPanel
             {

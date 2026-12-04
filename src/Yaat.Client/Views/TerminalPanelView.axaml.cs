@@ -102,7 +102,10 @@ public partial class TerminalPanelView : UserControl
     {
         foreach ((ToggleButton toggle, TerminalEntryKind kind) in EnumerateCategoryToggles())
         {
-            toggle.Foreground = new SolidColorBrush(Color.Parse(scheme.For(kind)));
+            if (Color.TryParse(scheme.For(kind), out Color color))
+            {
+                toggle.Foreground = new SolidColorBrush(color);
+            }
         }
     }
 

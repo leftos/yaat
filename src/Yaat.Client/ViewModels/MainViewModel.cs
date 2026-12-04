@@ -1050,7 +1050,7 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRestartBannerVisible))]
-    [NotifyPropertyChangedFor(nameof(RestartBannerBackground))]
+    [NotifyPropertyChangedFor(nameof(RestartBannerAccentKey))]
     private RestartBanner _restartBannerKind = RestartBanner.Hidden;
 
     [ObservableProperty]
@@ -1058,11 +1058,12 @@ public partial class MainViewModel : ObservableObject
 
     public bool IsRestartBannerVisible => RestartBannerKind != RestartBanner.Hidden;
 
-    public string RestartBannerBackground =>
+    /// <summary>Palette key for the banner's icon and bottom edge: green once restored, amber while draining or disconnected.</summary>
+    public string RestartBannerAccentKey =>
         RestartBannerKind switch
         {
-            RestartBanner.Restored => "#1F4D2E", // muted green
-            _ => "#7A4A0A", // amber for Draining / Disconnected
+            RestartBanner.Restored => Theming.ThemeKeys.Success,
+            _ => Theming.ThemeKeys.Warning,
         };
 
     // Drain countdown + auto-dismiss timer (one per banner episode).

@@ -299,6 +299,38 @@ public class ThemePinTests
     }
 
     [AvaloniaFact]
+    public void WaypointConditionPopup_OpenedInLightApp_StaysDark()
+    {
+        var anchor = new Border();
+        var window = new Window
+        {
+            Width = 400,
+            Height = 300,
+            Content = anchor,
+        };
+        try
+        {
+            App.ApplyTheme(AppThemeMode.Light);
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var popup = new ScopeWaypointConditionPopup("ABC", "100", null, (_, _) => { });
+            Assert.True(popup.Open(anchor, new Point(10, 10)));
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(ThemeVariant.Dark, popup.AltitudeBox.ActualThemeVariant);
+            Assert.Equal(ThemeVariant.Dark, popup.CommandsBox.ActualThemeVariant);
+            popup.Close();
+        }
+        finally
+        {
+            App.ApplyTheme(AppThemeMode.Dark);
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void AuthoringCanvas_StaysDark_HostWindowFollows()
     {
         var canvas = new AirportEditorCanvas();

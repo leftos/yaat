@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.Views.Scope;
 
@@ -126,7 +127,7 @@ internal sealed class ScopeWaypointConditionPopup
         panel.Children.Add(Caption("Commands (executed as AT condition)", new Thickness(0, 4, 0, 0)));
         panel.Children.Add(CommandsBox);
         panel.Children.Add(Buttons());
-        return new Border
+        var border = new Border
         {
             Background = Brush("#222"),
             BorderBrush = Brush("#555"),
@@ -135,6 +136,9 @@ internal sealed class ScopeWaypointConditionPopup
             CornerRadius = new CornerRadius(2),
             Child = panel,
         };
+        // The popup lives in the window's overlay layer, so it would take the app theme; keep the scope's chrome dark.
+        ThemePin.RadarMenu(border);
+        return border;
     }
 
     private StackPanel Buttons()

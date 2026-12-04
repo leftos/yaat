@@ -484,7 +484,14 @@
           <DockPanel>
             <!-- Header row with Close (X) button -->
             <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-              <TextBlock Grid.Column="0" Text="" HorizontalAlignment="Center" FontSize="16" FontWeight="Bold" Foreground="White" />
+              <TextBlock
+                Grid.Column="0"
+                Text=""
+                HorizontalAlignment="Center"
+                FontSize="16"
+                FontWeight="Bold"
+                Foreground="{DynamicResource YaatTextBrush}"
+              />
               <Button Grid.Column="1" Content="×" Background="Transparent" BorderThickness="0" FontSize="18" Click="OnPrinterCloseClick" />
             </Grid>
 
@@ -510,14 +517,14 @@
                              main carousel above. -->
             <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,16,0,0" IsVisible="{Binding Printer.SeparateArrivalCarousel}">
               <Separator Margin="0,4" Background="{DynamicResource YaatDividerBrush}" />
-              <TextBlock Text="Arrival Printer:" HorizontalAlignment="Center" FontSize="14" Foreground="White" />
+              <TextBlock Text="Arrival Printer:" HorizontalAlignment="Center" FontSize="14" Foreground="{DynamicResource YaatTextBrush}" />
               <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4">
                 <Button
                   Grid.Column="0"
                   Content="‹"
                   Background="Transparent"
                   BorderThickness="0"
-                  Foreground="White"
+                  Foreground="{DynamicResource YaatTextBrush}"
                   FontSize="22"
                   Click="OnArrivalPrevClick"
                 />
@@ -533,7 +540,7 @@
                   Content="›"
                   Background="Transparent"
                   BorderThickness="0"
-                  Foreground="White"
+                  Foreground="{DynamicResource YaatTextBrush}"
                   FontSize="22"
                   Click="OnArrivalNextClick"
                 />
@@ -549,14 +556,19 @@
             <!-- Departure printer carousel (the only carousel for unified facilities) -->
             <StackPanel Spacing="6" Margin="0,16,0,0">
               <Separator Margin="0,4" Background="{DynamicResource YaatDividerBrush}" />
-              <TextBlock Text="{Binding Printer.DepartureSectionLabel}" HorizontalAlignment="Center" FontSize="14" Foreground="White" />
+              <TextBlock
+                Text="{Binding Printer.DepartureSectionLabel}"
+                HorizontalAlignment="Center"
+                FontSize="14"
+                Foreground="{DynamicResource YaatTextBrush}"
+              />
               <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4">
                 <Button
                   Grid.Column="0"
                   Content="‹"
                   Background="Transparent"
                   BorderThickness="0"
-                  Foreground="White"
+                  Foreground="{DynamicResource YaatTextBrush}"
                   FontSize="22"
                   Click="OnDeparturePrevClick"
                 />
@@ -572,7 +584,7 @@
                   Content="›"
                   Background="Transparent"
                   BorderThickness="0"
-                  Foreground="White"
+                  Foreground="{DynamicResource YaatTextBrush}"
                   FontSize="22"
                   Click="OnDepartureNextClick"
                 />

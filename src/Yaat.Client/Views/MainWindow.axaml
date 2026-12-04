@@ -587,9 +587,19 @@
               PlacementTarget="{Binding #AddBookmarkButton}"
               Placement="Bottom"
             >
-              <Border Background="#222" BorderBrush="#555" BorderThickness="1" Padding="6" CornerRadius="2">
+              <Border
+                Background="{DynamicResource YaatSurfaceRaisedBrush}"
+                BorderBrush="{DynamicResource YaatBorderBrush}"
+                BorderThickness="1"
+                Padding="6"
+                CornerRadius="2"
+              >
                 <StackPanel Spacing="4">
-                  <TextBlock Text="Bookmark name (optional)" FontSize="{DynamicResource UiFontSizeSmall}" Foreground="#999" />
+                  <TextBlock
+                    Text="Bookmark name (optional)"
+                    FontSize="{DynamicResource UiFontSizeSmall}"
+                    Foreground="{DynamicResource SubtleTextBrush}"
+                  />
                   <TextBox x:Name="BookmarkNameText" Width="200" FontSize="12" KeyDown="OnBookmarkNameKeyDown" />
                   <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
                     <Button Content="Save" Click="OnBookmarkNameSubmit" Padding="8,2" FontSize="{DynamicResource UiFontSizeSmall}" />

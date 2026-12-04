@@ -2,25 +2,33 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:vm="using:Yaat.Client.ViewModels"
+  xmlns:theming="using:Yaat.Client.Theming"
   x:Class="Yaat.Client.Views.RestartNotificationView"
   x:DataType="vm:MainViewModel"
 >
   <Border
-    Background="{Binding RestartBannerBackground}"
-    BorderBrush="{DynamicResource YaatWarningBrush}"
+    Background="{DynamicResource YaatSurfaceRaisedBrush}"
+    theming:ThemeBrush.BorderBrushKey="{Binding RestartBannerAccentKey}"
     BorderThickness="0,0,0,1"
     Padding="12,6"
     IsVisible="{Binding IsRestartBannerVisible}"
   >
     <Grid ColumnDefinitions="Auto,*">
-      <TextBlock Grid.Column="0" Text="⚠" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource YaatWarningBrush}" />
+      <TextBlock
+        Grid.Column="0"
+        Text="⚠"
+        FontSize="14"
+        VerticalAlignment="Center"
+        Margin="0,0,8,0"
+        theming:ThemeBrush.ForegroundKey="{Binding RestartBannerAccentKey}"
+      />
       <TextBlock
         Grid.Column="1"
         Text="{Binding RestartBannerText}"
         FontSize="13"
         FontWeight="SemiBold"
         VerticalAlignment="Center"
-        Foreground="{DynamicResource YaatWarningBrush}"
+        Foreground="{DynamicResource YaatTextBrush}"
         TextWrapping="Wrap"
       />
     </Grid>
