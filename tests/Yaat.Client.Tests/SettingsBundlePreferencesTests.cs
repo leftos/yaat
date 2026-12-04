@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text.Json.Nodes;
 using Xunit;
+using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.Views.Settings;
 using Yaat.Sim.Authoring.AirportMap;
@@ -102,6 +103,32 @@ public class SettingsBundlePreferencesTests
         finally
         {
             preferences.SetShowQuickCommandIcons(true);
+        }
+    }
+
+    [Fact]
+    public void AppTheme_DefaultsDark_AndRoundTripsThroughTheBundle()
+    {
+        var preferences = new UserPreferences();
+        Assert.Equal(AppThemeMode.Dark, preferences.AppTheme);
+        Assert.Contains("appTheme", UserPreferences.BundledPreferenceKeys);
+        Assert.Equal("Dark", preferences.ExportBundlePreferences()["appTheme"]!.GetValue<string>());
+
+        try
+        {
+            PreferencesImportResult result = preferences.ImportBundlePreferences(new JsonObject { ["appTheme"] = "Light" });
+
+            Assert.Equal(["appTheme"], result.AppliedKeys);
+            Assert.Equal(AppThemeMode.Light, preferences.AppTheme);
+            Assert.Equal(AppThemeMode.Light, new UserPreferences().AppTheme);
+
+            PreferencesImportResult bogus = preferences.ImportBundlePreferences(new JsonObject { ["appTheme"] = "Bogus" });
+            Assert.Equal(["appTheme"], bogus.IgnoredKeys);
+            Assert.Equal(AppThemeMode.Light, preferences.AppTheme);
+        }
+        finally
+        {
+            preferences.SetAppTheme(AppThemeMode.Dark);
         }
     }
 

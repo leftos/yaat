@@ -969,6 +969,9 @@ public sealed partial class UserPreferences
     /// </summary>
     public bool ShowQuickCommandIcons => _data.ShowQuickCommandIcons;
 
+    /// <summary>The interface theme; an unknown stored value reads as <see cref="AppThemeMode.Dark"/>.</summary>
+    public AppThemeMode AppTheme => Enum.TryParse(_data.AppTheme, ignoreCase: true, out AppThemeMode mode) ? mode : AppThemeMode.Dark;
+
     public bool ShowAtpa => _data.ShowAtpa;
     public bool ShowSpeechBubbles => _data.ShowSpeechBubbles;
     public double SpeechBubbleDurationMultiplier => Math.Clamp(_data.SpeechBubbleDurationMultiplier, 0.25, 4.0);
@@ -1988,6 +1991,12 @@ public sealed partial class UserPreferences
     public void SetShowQuickCommandIcons(bool enabled)
     {
         _data.ShowQuickCommandIcons = enabled;
+        Save();
+    }
+
+    public void SetAppTheme(AppThemeMode mode)
+    {
+        _data.AppTheme = mode.ToString();
         Save();
     }
 
@@ -3319,6 +3328,7 @@ public sealed partial class UserPreferences
             ShowConflictAlerts = GetFieldOr(obj, "showConflictAlerts", true),
             ShowTypeMismatchHints = GetFieldOr(obj, "showTypeMismatchHints", true),
             ShowQuickCommandIcons = GetFieldOr(obj, "showQuickCommandIcons", true),
+            AppTheme = GetFieldOr(obj, "appTheme", nameof(AppThemeMode.Dark)),
             ShowAtpa = GetFieldOr(obj, "showAtpa", false),
             SyncStudentDatablockColors = GetFieldOr(obj, "syncStudentDatablockColors", true),
             MarkStudentLimitedDatablocks = GetFieldOr(obj, "markStudentLimitedDatablocks", true),
@@ -3800,6 +3810,7 @@ public sealed partial class UserPreferences
         public bool ShowConflictAlerts { get; set; } = true;
         public bool ShowTypeMismatchHints { get; set; } = true;
         public bool ShowQuickCommandIcons { get; set; } = true;
+        public string AppTheme { get; set; } = nameof(AppThemeMode.Dark);
         public bool ShowAtpa { get; set; }
         public bool ShowSpeechBubbles { get; set; }
         public double SpeechBubbleDurationMultiplier { get; set; } = 1.0;

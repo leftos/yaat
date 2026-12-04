@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.Logging;
+using Yaat.Client.Models;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -37,6 +38,7 @@ public sealed partial class UserPreferences
         ("scopeStarsFieldMenus", Flag),
         ("vfrCommandsForIfr", EnumName<VfrCommandsForIfr>()),
         ("showQuickCommandIcons", Flag),
+        ("appTheme", EnumName<AppThemeMode>()),
         ("soloTrainingMode", Flag),
         ("soloParkingInitialCallupRatePercent", IntRange(0, 200)),
         ("soloArrivalGeneratorRatePercent", IntRange(0, 100)),
