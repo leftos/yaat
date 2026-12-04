@@ -25,7 +25,7 @@
 - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON (sub-issue of YAAT-1989)
 
 ### No milestone
-- [ ] YAAT-1989 Bring YAATEdit (scenario and airport ground editor) into the YAAT codebase · release vNext
+- [ ] YAAT-1989 Bring YAATEdit (scenario and airport ground editor) into the YAAT codebase · release vNext+1
   - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON
   - [ ] YAAT-2935 Use the Sim's minimum line vertex count in the Airport Editor's delete rule
   - [ ] YAAT-2949 Airport Editor: the drawing ghost line lags a wheel zoom until the pointer moves
@@ -335,7 +335,7 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (14/70 done)
+### 1 Defects (14/71 done)
 - [ ] YAAT-410 Start-node hold aims the centre, not the nose; ILS/approach holds; firm taxi stop rate
 - [ ] YAAT-435 Let a re-route's stop lie behind the aircraft by under 3 ft on segment 0
 - [ ] YAAT-1669 Refuse a bare CTO at a runway-crossing hold short instead of departing the crossing runway
@@ -391,6 +391,7 @@
 - [ ] YAAT-2201 Judge a rollout TAXI's taxiway hold short at arming when the exit completes
 - [ ] YAAT-2202 Judge a taxiway hold short re-armed when a ground FOLLOW resumes its route
 - [ ] YAAT-3336 Runway occupancy places a held aircraft half a length too near the runway; share the route-stop walk with the go-around
+- [ ] YAAT-3453 A rolling TAXI near a runway bar starts its route on the bar and crosses the runway uncleared
 
 ### 2 Refinements and rulings (4/21 done)
 - [ ] YAAT-697 Amend the readback when an unable hold short becomes makeable again
@@ -1212,6 +1213,10 @@
 - [ ] YAAT-3431 A lone CFIX on a cleared approach cancels the approach clearance instead of stamping the fix
 - [ ] YAAT-3443 A queued DCT that no longer keeps the approach silently does nothing when its AT trigger fires · release vNext
 - [ ] YAAT-3448 Kept-DCT crossing follow-ups: hold-in-lieu ignores a later crossing, lead-in copies lose published altitudes, queued refusals unspoken
+- [ ] YAAT-3449 Speak the unable when a queued block's crossing is refused at fire time
+- [ ] YAAT-3450 Keep the approach on a DCT with a crossing issued inside a hold-in-lieu or procedure turn
+- [ ] YAAT-3451 Cancel controller crossings on the approach chain when a CM or DM omits them
+- [ ] YAAT-3452 Honour an earlier, uncancelled crossing at a lead-in after a DCT that does not restate it (owner question)
 
 ## Traffic pattern and airborne FOLLOW
 
@@ -1507,6 +1512,8 @@
 - [ ] YAAT-2243 Build the join-time strip state under the room gate
 - [ ] YAAT-2825 Bring HandleChangeActivePosition under the complexity limit (yaat-server CRC position switch)
 - [ ] YAAT-2826 Give the StarsTracks initial data the tick's coast state and display hysteresis
+- [ ] YAAT-3455 Bring CrcClientState.FormatStarsBroadcastMessage under the five-parameter limit
+- [ ] YAAT-3456 Test the Scope STARS and ERAM entry hub methods inside a room
 
 ## Live traffic
 
@@ -1620,7 +1627,7 @@
 - [ ] YAAT-1368 Offer Resume published speed (RPS) in the speed context menus beside RNS
 - [ ] YAAT-1919 Let the nav-route speed-latency walk read queued AT-fix speed blocks (SPD until E, AT N SPD)
 - [ ] YAAT-2929 Draw the STARS CA-inhibit triangle aliased under realistic scope text
-- [ ] YAAT-3256 Radar hot keys: STARS F2, F6, F9 and F13 · release vNext
+- [/] YAAT-3256 Radar hot keys: STARS F2, F6, F9 and F13 · release vNext
 - [ ] YAAT-3257 Radar hot keys: ERAM Ctrl+Del, Ctrl+Shift+B/O/D, PgUp/PgDn and preview cursor keys · release vNext
 - [ ] YAAT-3419 STARS entries accept and show the Δ the Radar dialect key types
 
@@ -1765,12 +1772,9 @@
 - [ ] YAAT-1967 Keep LM-Kit from raising the client and its UI test host to High priority
 - [ ] YAAT-2038 Tag the four all-layout sweeps Nightly (trim T1, owner's call)
 
-### 3 Hygiene and tests (14/81 done)
+### 3 Hygiene and tests (17/81 done)
 - [ ] YAAT-3288 Fix the test-suite profiling skill: alloc_ticks build, PollGCWorker attribution, stale numbers, lane count
 - [ ] YAAT-3286 Cut per-tick allocations in Yaat.Sim found by the test-suite profile · release vNext
-  - [ ] YAAT-3428 Cut per-tick allocations part 2: reuse A* scratch in AutoRouter.RunAstar
-  - [ ] YAAT-3429 Cut per-tick allocations part 3: conflict-alert corridors without RunwayInfo.ForApproach, hoisted PhaseContext delegates
-  - [ ] YAAT-3440 Cut per-tick allocations part 4: Class B ring enumerators in ContainsLateral and the all-areas FirstEntry loop
 - [ ] YAAT-1305 Restage the jet-follower runway 33 bar test off OAK 33/C
 - [ ] YAAT-351 Replace the private BootMainWindow copies in two UI test classes with MainWindowHost
 - [ ] YAAT-290 Run the tools/tests Python suite in CI
@@ -1974,6 +1978,7 @@
 - [ ] YAAT-3433 bug_bundle.py: a roll --callsign subcommand reporting a takeoff roll (brake release, liftoff, distance, crossings)
 - [ ] YAAT-3434 bug_bundle.py: list a session's ASDE-X alerts with sim time, and map log wall-clock times to sim t
 - [ ] YAAT-3446 ASDE-X parity plan: stale "configured taxiways" row and line references
+- [ ] YAAT-3454 Give ConflictAlertDetector and AutoRouter their SimLog loggers
 
 ## Backlog
 
