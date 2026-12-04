@@ -4,6 +4,8 @@ using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.Views.Scope;
 
@@ -43,6 +45,7 @@ internal static class RundownTextPrompt
             HorizontalOffset = at.X,
             VerticalOffset = at.Y,
         };
+        ThemePin.RadarMenu(box);
         box.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter)
@@ -59,6 +62,12 @@ internal static class RundownTextPrompt
         };
         flyout.Opened += (_, _) =>
         {
+            // The presenter is the popup's own visual root, so it is pinned on opening, not through the opener.
+            if (box.FindAncestorOfType<FlyoutPresenter>() is { } presenter)
+            {
+                ThemePin.RadarMenu(presenter);
+            }
+
             box.Focus();
             box.SelectAll();
         };

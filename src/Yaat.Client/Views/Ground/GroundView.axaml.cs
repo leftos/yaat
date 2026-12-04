@@ -427,6 +427,7 @@ public partial class GroundView : UserControl
     private ContextMenu? WithViewSettings(ContextMenu? menu)
     {
         menu ??= new ContextMenu();
+        ThemePin.RadarMenu(menu);
         AppendViewItems(menu);
         return (menu.Items.Count > 0) ? menu : null;
     }
@@ -572,6 +573,7 @@ public partial class GroundView : UserControl
         }
 
         var menu = new ContextMenu();
+        ThemePin.RadarMenu(menu);
         foreach (Control item in section)
         {
             menu.Items.Add(item);
@@ -958,6 +960,7 @@ public partial class GroundView : UserControl
     {
         PushbackLegKind? current = vm.PushTargetForcedKind(waypointIndex);
         var menu = new ContextMenu();
+        ThemePin.RadarMenu(menu);
         if (offerSend)
         {
             var send = new MenuItem { Header = "Send route" };
@@ -1033,6 +1036,7 @@ public partial class GroundView : UserControl
 
         string initials = GetInitials();
         var menu = new ContextMenu();
+        ThemePin.RadarMenu(menu);
 
         List<(string Label, string Command, TaxiRoute Preview)> variants = GroundViewModel.BuildTaxiCrossingVariants(
             route,

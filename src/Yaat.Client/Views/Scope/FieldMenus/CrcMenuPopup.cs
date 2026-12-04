@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Primitives.PopupPositioning;
+using Yaat.Client.Theming;
 using Yaat.Client.Views.Scope.FieldMenus.Crc;
 
 namespace Yaat.Client.Views.Scope.FieldMenus;
@@ -34,6 +35,7 @@ internal sealed class CrcMenuPopup : IScopeFieldSurface
             ShouldUseOverlayLayer = true,
             Child = menu,
         };
+        ThemePin.RadarMenu(Popup);
         menu.CloseRequested += Close;
     }
 

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
@@ -6,7 +7,9 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xunit;
 using Yaat.Client.Models;
+using Yaat.Client.Services;
 using Yaat.Client.Theming;
+using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.UI.Tests.Views;
 using Yaat.Client.UI.Tests.Views.Crc;
 using Yaat.Client.ViewModels;
@@ -126,6 +129,77 @@ public class ThemePinTests
             App.ApplyTheme(AppThemeMode.Dark);
             popup.IsOpen = false;
             host.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void GroundNodeMenu_OpenedInLightApp_StaysDark()
+    {
+        var main = new MainViewModel(new FakeFilePickerService());
+        var view = new GroundView { DataContext = main.Ground };
+        var window = new Window { DataContext = main, Content = view };
+        try
+        {
+            main.Ground.SetLayoutForTesting(
+                new GroundLayoutDto(
+                    "SFO",
+                    [new GroundNodeDto(1, 37.62, -122.39, "Taxiway", null, null, null)],
+                    [],
+                    null,
+                    null,
+                    null,
+                    IsRunwaysOnly: false
+                )
+            );
+            App.ApplyTheme(AppThemeMode.Light);
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            ContextMenu menu = Assert.IsType<ContextMenu>(view.BuildNodeContextMenu(1, new Point(10, 10)));
+            menu.Open(view);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(ThemeVariant.Light, window.ActualThemeVariant);
+            Assert.Equal(ThemeVariant.Dark, menu.ActualThemeVariant);
+            Assert.Contains(ThemeKeys.RadarMenuClass, menu.Classes);
+            menu.Close();
+        }
+        finally
+        {
+            App.ApplyTheme(AppThemeMode.Dark);
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void RundownTextPrompt_OpenedInLightApp_ContentStaysDark()
+    {
+        var anchor = new Border();
+        var window = new Window
+        {
+            Width = 400,
+            Height = 300,
+            Content = anchor,
+        };
+        try
+        {
+            App.ApplyTheme(AppThemeMode.Light);
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            _ = RundownTextPrompt.AskAsync(anchor, new Point(10, 10), "Message", "hello");
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            TextBox box = Assert.IsType<TextBox>(window.FocusManager?.GetFocusedElement());
+            Assert.Equal(ThemeVariant.Dark, box.ActualThemeVariant);
+            FlyoutPresenter presenter = Assert.IsType<FlyoutPresenter>(box.GetVisualAncestors().OfType<FlyoutPresenter>().First());
+            Assert.Equal(ThemeVariant.Dark, presenter.ActualThemeVariant);
+            Assert.Contains(ThemeKeys.RadarMenuClass, presenter.Classes);
+        }
+        finally
+        {
+            App.ApplyTheme(AppThemeMode.Dark);
+            window.Close();
         }
     }
 
