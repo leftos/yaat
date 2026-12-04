@@ -296,18 +296,21 @@ public static class AircraftPerformance
 
     /// <summary>
     /// Steady takeoff-roll acceleration (kt/s). Most profiles carry no value — the source database
-    /// has no such field — so the category rate applies unless the type was hand-checked.
+    /// has no such field — so the category rate applies unless the type was hand-checked. A takeoff-only override
+    /// entry (a type with no profile and no sibling, the A388) supplies it between the two.
     /// </summary>
     public static double GroundAccelRate(string aircraftType, AircraftCategory cat)
     {
         AircraftProfile? p = AircraftProfileDatabase.Get(aircraftType);
-        return p?.GroundAccelRate ?? CategoryPerformance.GroundAccelRate(cat);
+        return p?.GroundAccelRate
+            ?? AircraftProfileDatabase.TakeoffOverride(aircraftType).GroundAccelRate
+            ?? CategoryPerformance.GroundAccelRate(cat);
     }
 
     public static double RotationSpeed(string aircraftType, AircraftCategory cat)
     {
         AircraftProfile? p = AircraftProfileDatabase.Get(aircraftType);
-        return p is not null ? p.RotateSpeed : CategoryPerformance.RotationSpeed(cat);
+        return p?.RotateSpeed ?? AircraftProfileDatabase.TakeoffOverride(aircraftType).RotateSpeed ?? CategoryPerformance.RotationSpeed(cat);
     }
 
     /// <summary>

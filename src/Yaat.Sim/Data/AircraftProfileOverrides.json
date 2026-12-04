@@ -101,9 +101,11 @@
   },
   {
     "typeCode": "A388",
-    "note": "Vmo/Mmo from OpenAP (TU Delft, junzis/openap, LGPL-3.0).",
+    "note": "Vmo/Mmo from OpenAP (TU Delft, junzis/openap, LGPL-3.0). Takeoff roll: aviation-sim-expert ruling for YAAT-3422 — a loaded long-haul A380 (~540 t, FLEX, sea level, no wind) accelerates steadily at 3.2 kt/s to a 150 kt rotation.",
     "vmo": 340,
-    "mmo": 0.89
+    "mmo": 0.89,
+    "groundAccelRate": 3.2,
+    "rotateSpeed": 150
   },
   {
     "typeCode": "B37M",

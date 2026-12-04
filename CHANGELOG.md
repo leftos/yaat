@@ -34,6 +34,7 @@
 - A Scenario Editor copy with no unsaved edits shows an import that replaced it while it was opening, instead of the older text.
 - Discard at a Scenario Editor ARTCC switch drops the edits only when the switch happens, and asks again if the copy changed meanwhile.
 - A Scenario Editor unsaved-changes question answered after an import reloaded the copy is judged again over what is open, and Cancel always stops.
+- An A380 rolls like a loaded long-haul jet, rotating at 150 kt and lifting off about 6,000 ft down the runway.
 
 ## v0.21.0-beta [2026/12/02]
 

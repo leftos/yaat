@@ -15,6 +15,7 @@ public static class AircraftProfileDatabase
     private static Dictionary<string, AircraftProfile> _lookup = new(StringComparer.OrdinalIgnoreCase);
     private static Dictionary<string, IReadOnlySet<string>> _overriddenFields = new(StringComparer.OrdinalIgnoreCase);
     private static Dictionary<string, (double? VmoKts, double? Mmo)> _speedEnvelopeOverrides = new(StringComparer.OrdinalIgnoreCase);
+    private static Dictionary<string, (double? GroundAccelRate, double? RotateSpeed)> _takeoffOverrides = new(StringComparer.OrdinalIgnoreCase);
     private static Dictionary<string, VmoBandPoint[]> _vmoBands = new(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> _siblingFallbackWarned = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Lock SiblingFallbackWarnedLock = new();
@@ -29,7 +30,9 @@ public static class AircraftProfileDatabase
     /// profile — a direct profile, a sibling's profile, or a synthesized category baseline for a
     /// type that has neither (e.g. the SF50) — and the resulting effective profile is stored so
     /// <see cref="Get"/> works unchanged. Overridden field names are recorded for
-    /// <see cref="IsOverridden"/> so the correction adapter can treat them as authoritative.
+    /// <see cref="IsOverridden"/> so the correction adapter can treat them as authoritative. An override on a type
+    /// with neither a profile nor a sibling that sets only the takeoff figures (ground acceleration, rotation speed)
+    /// stores them in a takeoff-only table instead, so the type gains no profile (the A388).
     ///
     /// An override may also correct FAA ACD data rather than the profile (the main-gear width); those corrections are
     /// applied to <see cref="FaaAircraftDatabase"/> in the same pass, so the ACD record the turn-about gear fit reads
@@ -44,6 +47,7 @@ public static class AircraftProfileDatabase
         var overriddenFields = new Dictionary<string, IReadOnlySet<string>>(StringComparer.OrdinalIgnoreCase);
         var speedEnvelopeOverrides = new Dictionary<string, (double? VmoKts, double? Mmo)>(StringComparer.OrdinalIgnoreCase);
         var vmoBands = new Dictionary<string, VmoBandPoint[]>(StringComparer.OrdinalIgnoreCase);
+        var takeoffOverrides = new Dictionary<string, (double? GroundAccelRate, double? RotateSpeed)>(StringComparer.OrdinalIgnoreCase);
 
         foreach (AircraftProfileOverride ov in overrides)
         {
@@ -66,26 +70,22 @@ public static class AircraftProfileDatabase
                 vmoBands[type] = [.. ov.VmoBands];
             }
 
-            AircraftProfile baseProfile;
-            if (lookup.TryGetValue(type, out AircraftProfile? direct))
-            {
-                baseProfile = direct;
-            }
-            else if (AircraftSiblingMap.TryResolve(type, out string? sibling) && baseProfiles.TryGetValue(sibling, out AircraftProfile? sibProfile))
-            {
-                baseProfile = sibProfile with { TypeCode = type };
-            }
-            else
-            {
-                baseProfile = CategoryPerformance.BaselineProfile(AircraftCategorization.Categorize(type)) with { TypeCode = type };
-            }
-
+            (AircraftProfile baseProfile, bool hasOwnProfile) = ResolveBaseProfile(type, lookup, baseProfiles);
             (AircraftProfile merged, IReadOnlySet<string> fields) = ov.ApplyTo(baseProfile);
             if (fields.Count == 0)
             {
                 // A data-only override (e.g. the main-gear width): it corrects the FAA ACD record in
                 // FaaAircraftDatabase, so it must not fabricate a profile entry — the type keeps whatever profile
                 // (its own or its sibling's) the layers above give it.
+                continue;
+            }
+
+            if (IsTakeoffOnly(hasOwnProfile, fields))
+            {
+                // A type with neither a profile nor a sibling that carries only takeoff figures (the A388): merging
+                // them would fabricate a synthesized category profile for it, so they go to the takeoff-only table
+                // AircraftPerformance reads between the profile lookups and the category fallback.
+                takeoffOverrides[type] = (ov.GroundAccelRate, ov.RotateSpeed);
                 continue;
             }
 
@@ -96,6 +96,7 @@ public static class AircraftProfileDatabase
         _lookup = lookup;
         _overriddenFields = overriddenFields;
         _speedEnvelopeOverrides = speedEnvelopeOverrides;
+        _takeoffOverrides = takeoffOverrides;
         _vmoBands = vmoBands;
         AircraftPerformance.ClearSpeedEnvelopeCache();
         FaaAircraftDatabase.ApplyOverrides(overrides);
@@ -135,6 +136,23 @@ public static class AircraftProfileDatabase
 
         string baseType = AircraftState.NormalizedBaseType(aircraftType);
         return _speedEnvelopeOverrides.GetValueOrDefault(baseType);
+    }
+
+    /// <summary>
+    /// The takeoff-roll figures (steady acceleration kt/s, rotation speed kt) an override entry gives this exact type,
+    /// each null when the entry leaves it out; both null when the type has no such entry. These are the figures of a
+    /// type with neither a profile nor a sibling (the A388), kept out of the profile merge so <see cref="Get"/> stays
+    /// null for it. No sibling fallback, like <see cref="SpeedEnvelopeOverride"/>.
+    /// </summary>
+    public static (double? GroundAccelRate, double? RotateSpeed) TakeoffOverride(string? aircraftType)
+    {
+        if (string.IsNullOrEmpty(aircraftType))
+        {
+            return (null, null);
+        }
+
+        string baseType = AircraftState.NormalizedBaseType(aircraftType);
+        return _takeoffOverrides.GetValueOrDefault(baseType);
     }
 
     /// <summary>
@@ -223,6 +241,42 @@ public static class AircraftProfileDatabase
 
     private static InvalidOperationException BandError(string type, FormattableString problem) =>
         new($"Aircraft profile override {type}: vmoBands {FormattableString.Invariant(problem)}");
+
+    /// <summary>
+    /// The profile an override merges onto: the type's own profile, its sibling's (stamped with this type code), or a
+    /// synthesized category baseline. <c>HasOwnProfile</c> is false for the baseline alone, so the caller can keep an
+    /// entry that carries only takeoff figures out of the profile lookup.
+    /// </summary>
+    private static (AircraftProfile Base, bool HasOwnProfile) ResolveBaseProfile(
+        string type,
+        Dictionary<string, AircraftProfile> lookup,
+        Dictionary<string, AircraftProfile> baseProfiles
+    )
+    {
+        if (lookup.TryGetValue(type, out AircraftProfile? direct))
+        {
+            return (direct, true);
+        }
+
+        if (AircraftSiblingMap.TryResolve(type, out string? sibling) && baseProfiles.TryGetValue(sibling, out AircraftProfile? sibProfile))
+        {
+            return (sibProfile with { TypeCode = type }, true);
+        }
+
+        return (CategoryPerformance.BaselineProfile(AircraftCategorization.Categorize(type)) with { TypeCode = type }, false);
+    }
+
+    /// <summary>
+    /// True when an override entry's merged fields go to the takeoff-only table rather than the profile lookup: the type
+    /// has neither its own profile nor a sibling's (<paramref name="hasOwnProfile"/> false) and the entry sets nothing
+    /// but the two takeoff figures — everything else an entry may carry (Vmo/Mmo, the note, the ACD gear-width
+    /// correction) stays outside the profile merge.
+    /// </summary>
+    internal static bool IsTakeoffOnly(bool hasOwnProfile, IReadOnlySet<string> overriddenFields)
+    {
+        return (!hasOwnProfile)
+            && overriddenFields.All(f => (f == nameof(AircraftProfile.GroundAccelRate)) || (f == nameof(AircraftProfile.RotateSpeed)));
+    }
 
     /// <summary>
     /// Reset the per-type "used sibling fallback" warning set. Called when the
