@@ -1,0 +1,59 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="YaatWindowBackgroundBrush" Color="#1C1D20" />
+      <SolidColorBrush x:Key="YaatSurfaceBrush" Color="#252629" />
+      <SolidColorBrush x:Key="YaatSurfaceRaisedBrush" Color="#2D2F33" />
+      <SolidColorBrush x:Key="YaatConsoleBackgroundBrush" Color="#16171A" />
+      <SolidColorBrush x:Key="YaatBorderBrush" Color="#3A3C41" />
+      <SolidColorBrush x:Key="YaatDividerBrush" Color="#34363B" />
+      <SolidColorBrush x:Key="YaatTextBrush" Color="#ECEDEF" />
+      <SolidColorBrush x:Key="SubtleTextBrush" Color="#B0B0B0" />
+      <SolidColorBrush x:Key="YaatAccentBrush" Color="#8EB8FF" />
+      <SolidColorBrush x:Key="YaatHoverBrush" Color="#2F4A6E" />
+      <SolidColorBrush x:Key="YaatSelectionBrush" Color="#2D5B86" />
+      <SolidColorBrush x:Key="YaatSelectionHoverBrush" Color="#356CA5" />
+      <SolidColorBrush x:Key="YaatAlternateRowBrush" Color="#1AFFFFFF" />
+      <SolidColorBrush x:Key="YaatDangerBrush" Color="#E08A8A" />
+      <SolidColorBrush x:Key="YaatWarningBrush" Color="#FFC062" />
+      <SolidColorBrush x:Key="YaatSuccessBrush" Color="#9FE0C0" />
+      <SolidColorBrush x:Key="YaatChipFillBrush" Color="#2D2F33" />
+      <SolidColorBrush x:Key="YaatToggleOnFillBrush" Color="#24406A" />
+      <SolidColorBrush x:Key="YaatNowFillBrush" Color="#2F4A6E" />
+      <SolidColorBrush x:Key="YaatNowEdgeBrush" Color="#5B8DEF" />
+      <SolidColorBrush x:Key="YaatLinkBrush" Color="#60A5FA" />
+      <SolidColorBrush x:Key="YaatLinkHoverBrush" Color="#93C5FD" />
+      <!-- Aircraft List datagrid: alternating-row tint and the selected-row highlight. -->
+      <SolidColorBrush x:Key="DataGridAlternateRowBrush" Color="#1AFFFFFF" />
+      <SolidColorBrush x:Key="DataGridSelectedRowBrush" Color="#2D5B86" />
+      <SolidColorBrush x:Key="DataGridSelectedRowHoverBrush" Color="#356CA5" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="YaatWindowBackgroundBrush" Color="#F4F5F7" />
+      <SolidColorBrush x:Key="YaatSurfaceBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="YaatSurfaceRaisedBrush" Color="#F4F5F7" />
+      <SolidColorBrush x:Key="YaatConsoleBackgroundBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="YaatBorderBrush" Color="#D9DBDF" />
+      <SolidColorBrush x:Key="YaatDividerBrush" Color="#E6E8EB" />
+      <SolidColorBrush x:Key="YaatTextBrush" Color="#1B1C1E" />
+      <SolidColorBrush x:Key="SubtleTextBrush" Color="#626770" />
+      <SolidColorBrush x:Key="YaatAccentBrush" Color="#1D5FD1" />
+      <SolidColorBrush x:Key="YaatHoverBrush" Color="#DCE8FB" />
+      <SolidColorBrush x:Key="YaatSelectionBrush" Color="#C7DBF7" />
+      <SolidColorBrush x:Key="YaatSelectionHoverBrush" Color="#B5CFF3" />
+      <SolidColorBrush x:Key="YaatAlternateRowBrush" Color="#0A000000" />
+      <SolidColorBrush x:Key="YaatDangerBrush" Color="#C62828" />
+      <SolidColorBrush x:Key="YaatWarningBrush" Color="#B35C00" />
+      <SolidColorBrush x:Key="YaatSuccessBrush" Color="#1E7B34" />
+      <SolidColorBrush x:Key="YaatChipFillBrush" Color="#F4F5F7" />
+      <SolidColorBrush x:Key="YaatToggleOnFillBrush" Color="#DCE8FB" />
+      <SolidColorBrush x:Key="YaatNowFillBrush" Color="#DCE8FB" />
+      <SolidColorBrush x:Key="YaatNowEdgeBrush" Color="#1D5FD1" />
+      <SolidColorBrush x:Key="YaatLinkBrush" Color="#1D5FD1" />
+      <SolidColorBrush x:Key="YaatLinkHoverBrush" Color="#174EA6" />
+      <SolidColorBrush x:Key="DataGridAlternateRowBrush" Color="#0A000000" />
+      <SolidColorBrush x:Key="DataGridSelectedRowBrush" Color="#C7DBF7" />
+      <SolidColorBrush x:Key="DataGridSelectedRowHoverBrush" Color="#B5CFF3" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>
