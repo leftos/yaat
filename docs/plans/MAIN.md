@@ -1614,7 +1614,7 @@
 - [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
 - [ ] YAAT-3203 A short callsign after a STARS scratchpad entry is read as scratchpad text
 
-### 2 Refinements and rulings (16/36 done)
+### 2 Refinements and rulings (17/36 done)
 - [ ] YAAT-99 Add the ATPA in-trail line to EuroScope tags; required view-model ctor params
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
 - [ ] YAAT-105 Show the sim's Zulu clock on the Radar and Ground views, CRC-style
@@ -1629,7 +1629,6 @@
 - [ ] YAAT-1919 Let the nav-route speed-latency walk read queued AT-fix speed blocks (SPD until E, AT N SPD)
 - [ ] YAAT-2929 Draw the STARS CA-inhibit triangle aliased under realistic scope text
 - [/] YAAT-3256 Radar hot keys: STARS F2, F6, F9 and F13 · release vNext
-  - [/] YAAT-3459 Radar hot key STARS F9: VP (VFR plan) from the Scope · release vNext
   - [ ] YAAT-3460 Radar hot key STARS F6: DA (flight data) from the Scope · release vNext
   - [ ] YAAT-3461 Radar hot keys STARS F13 and Shift+F3: CO (coordination) from the Scope · release vNext
   - [ ] YAAT-3462 Radar hot key STARS F2: RP (track reposition) from the Scope · release vNext
@@ -2084,7 +2083,7 @@
 - [phraseology-implementation.md](phraseology-implementation.md) — YAAT-1759
 - [pilot-phraseology-variants/pilot-calls.md](pilot-phraseology-variants/pilot-calls.md) — YAAT-1094
 - [pilot-phraseology-variants/readbacks.md](pilot-phraseology-variants/readbacks.md) — YAAT-1091, YAAT-1092, YAAT-1093, YAAT-1149
-- [radar-hotkeys.md](radar-hotkeys.md) — YAAT-3256, YAAT-3257, YAAT-3459
+- [radar-hotkeys.md](radar-hotkeys.md) — YAAT-3256, YAAT-3257
 - [say-again.md](say-again.md) — Say again
 - [sfo-ground-technique-tests.md](sfo-ground-technique-tests.md) — YAAT-2228
 - [sfo-local-technique-tests.md](sfo-local-technique-tests.md) — YAAT-1306, YAAT-3022, YAAT-3023, YAAT-3024, YAAT-3025, YAAT-3026, YAAT-3027, YAAT-3028, YAAT-3029, YAAT-3030, YAAT-3031, YAAT-3032, YAAT-3033, YAAT-3034, YAAT-3035, YAAT-3036, YAAT-3037, YAAT-3038, YAAT-3039, YAAT-3040, YAAT-3041, YAAT-3042, YAAT-3043, YAAT-3044, YAAT-3045, YAAT-3046, YAAT-3047, YAAT-3048, YAAT-3049, YAAT-3050, YAAT-3051, YAAT-3052, YAAT-3053, YAAT-3054, YAAT-3055, YAAT-3056, YAAT-3057, YAAT-3058, YAAT-3059,
