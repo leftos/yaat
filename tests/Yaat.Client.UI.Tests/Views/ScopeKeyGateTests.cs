@@ -238,6 +238,25 @@ public class ScopeKeyGateTests
     }
 
     [AvaloniaFact]
+    public async Task Docked_CanvasFocus_F13OnStars_StartsTheCoEntry()
+    {
+        (MainWindow main, _, ScopeViewModel scope) = await BootDockedAsync();
+        try
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            FocusScopeCanvas(main);
+
+            main.DispatchKey(Key.F13);
+
+            Assert.Equal("CO ", scope.EntryText);
+        }
+        finally
+        {
+            MainWindowHost.CloseAll(main);
+        }
+    }
+
+    [AvaloniaFact]
     public async Task Docked_CanvasFocus_CtrlMArmsTheScopeMeasure()
     {
         (MainWindow main, MainViewModel vm, ScopeViewModel scope) = await BootDockedAsync();

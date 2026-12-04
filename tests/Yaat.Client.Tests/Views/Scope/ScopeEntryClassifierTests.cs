@@ -434,6 +434,26 @@ public class ScopeEntryClassifierTests
         );
     }
 
+    /// <summary>CO is ERAM's conflict suppress too: on Mixed an ERAM-owned track reads it in ERAM's dialect.</summary>
+    [Fact]
+    public void Co_OnMixed_WithAnEramOwnedTrack_ReadsAsEram() =>
+        Assert.Equal(
+            ScopeEntryKind.Eram,
+            ScopeEntryClassifier.Classify("CO AAL123", ScopeProfileKind.Mixed, ScopeTemplates.EramId, CommandScheme.Default()).Kind
+        );
+
+    [Fact]
+    public void Co_OnMixed_WithAStarsOwnedTrack_ReadsAsStars() =>
+        Assert.Equal(
+            ScopeEntryKind.Stars,
+            ScopeEntryClassifier.Classify("CO AAL123", ScopeProfileKind.Mixed, ScopeTemplates.StarsId, CommandScheme.Default()).Kind
+        );
+
+    [Theory]
+    [InlineData("CO")]
+    [InlineData("CO P1 AAL123")]
+    public void Co_OnStars_ReadsAsStars(string entry) => Assert.Equal(ScopeEntryKind.Stars, Read(entry, ScopeProfileKind.Stars).Kind);
+
     [Fact]
     public void BareMin_OnMixed_ReadsAsStars() => Assert.Equal(ScopeEntryKind.Stars, Read("MIN", ScopeProfileKind.Mixed).Kind);
 

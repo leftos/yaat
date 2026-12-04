@@ -250,10 +250,11 @@ public sealed partial class ScopeViewModel
     }
 
     /// <summary>
-    /// Starts the entry a Radar key binds: STARS binds F3, F4, F5, F6 (DA), F7, F9 (VP) and F11, and End for MIN; ERAM binds
-    /// F1-F9 and Shift+F1 and Shift+F8. The seed starts in place of what the preview held and drops a pending <c>*T</c> anchor, as
-    /// CRC's ResetInput does. The dialect is the profile's own; on Mixed it is the selected track's owner's, and with no track
-    /// selected or an unowned one a key only one dialect binds acts in that dialect, and F9 (QB) and F6 (QU) act in ERAM's.
+    /// Starts the entry a Radar key binds: STARS binds F3, F4, F5, F6 (DA), F7, F9 (VP), F11, F13 and Shift+F3 (CO), and End
+    /// for MIN; ERAM binds F1-F9 and Shift+F1 and Shift+F8. The seed starts in place of what the preview held and drops a pending
+    /// <c>*T</c> anchor, as CRC's ResetInput does. The dialect is the profile's own; on Mixed it is the selected track's owner's,
+    /// and with no track selected or an unowned one a key only one dialect binds acts in that dialect, F9 (QB) and F6 (QU) act in
+    /// ERAM's, and F13 and Shift+F3 start nothing.
     /// </summary>
     /// <returns>False when the key's dialect binds it no word, as for another key or a modifier.</returns>
     internal bool StartKeyEntry(Key key, KeyModifiers modifiers)
@@ -807,13 +808,17 @@ public sealed partial class ScopeViewModel
         return (stars && EndsInSlew(StarsEntryParser.TryRead(rest)) && (FindAircraft(callsign) is { } ac)) ? new ScopeSlew(ac, rest, true) : null;
     }
 
-    // Whether a STARS entry's CRC form ends in a slew, or takes an optional one (a server function).
+    // Whether a STARS entry's CRC form ends in a slew, or takes an optional one (a server function other than CO, whose flight
+    // is a FLID in its text, so a clicked callsign stays text).
     private static bool EndsInSlew(StarsEntryRead? read) =>
         read
-            is { WithoutSlew: not null }
-                or { Need: StarsEntryNeed.RingRemoval }
-                or { Need: StarsEntryNeed.HandoffAccept, Callsign: null }
-                or { Need: StarsEntryNeed.ServerCommand };
+            is (
+                    { WithoutSlew: not null }
+                    or { Need: StarsEntryNeed.RingRemoval }
+                    or { Need: StarsEntryNeed.HandoffAccept, Callsign: null }
+                    or { Need: StarsEntryNeed.ServerCommand }
+                )
+                and not { ServerType: "Coordination" };
 
     // The command scheme an entry's YAAT command is written in: a STARS entry's translation in the default verbs, any other
     // entry in the user's own.

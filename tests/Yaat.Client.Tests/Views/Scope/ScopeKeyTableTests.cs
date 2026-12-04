@@ -74,7 +74,7 @@ public class ScopeKeyTableTests
     public void OnEram_TheStarsOnlyKeys_FindNothing(Key key) => Assert.Null(ScopeKeyTable.Find(key, KeyModifiers.None, ScopeProfileKind.Eram));
 
     [Theory]
-    [InlineData(Key.F3)]
+    [InlineData(Key.F4)]
     [InlineData(Key.End)]
     public void WithAModifier_TheBareRowIsNotFound(Key key)
     {
@@ -134,7 +134,7 @@ public class ScopeKeyTableTests
         Assert.Equal([ScopeProfileKind.Stars, ScopeProfileKind.Eram], ScopeKeyTable.DialectsOf(Key.F3, KeyModifiers.None));
         Assert.Equal([ScopeProfileKind.Eram], ScopeKeyTable.DialectsOf(Key.F8, KeyModifiers.None));
         Assert.Equal([ScopeProfileKind.Eram], ScopeKeyTable.DialectsOf(Key.F1, KeyModifiers.Shift));
-        Assert.Empty(ScopeKeyTable.DialectsOf(Key.F3, KeyModifiers.Shift));
+        Assert.Equal([ScopeProfileKind.Stars], ScopeKeyTable.DialectsOf(Key.F3, KeyModifiers.Shift));
         Assert.Empty(ScopeKeyTable.DialectsOf(Key.F2, KeyModifiers.Shift));
         Assert.Empty(ScopeKeyTable.DialectsOf(Key.F7, KeyModifiers.Shift));
     }
@@ -167,6 +167,35 @@ public class ScopeKeyTableTests
         Assert.Equal([ScopeProfileKind.Stars, ScopeProfileKind.Eram], ScopeKeyTable.DialectsOf(Key.F6, KeyModifiers.None));
         Assert.Equal("QU ", ScopeKeyTable.Find(Key.F6, KeyModifiers.None, ScopeProfileKind.Eram)?.Word);
         Assert.Contains(("Radar STARS DA", "F6"), ScopeKeyTable.ChordsFor(mac: false));
+    }
+
+    [Fact]
+    public void OnStars_F13_AndShiftF3_FindTheCoordinationWord()
+    {
+        Assert.Equal("CO ", ScopeKeyTable.Find(Key.F13, KeyModifiers.None, ScopeProfileKind.Stars)?.Word);
+        Assert.Equal("CO ", ScopeKeyTable.Find(Key.F3, KeyModifiers.Shift, ScopeProfileKind.Stars)?.Word);
+    }
+
+    [Fact]
+    public void F13_AndShiftF3_AreBoundOnlyOnStars()
+    {
+        Assert.Equal([ScopeProfileKind.Stars], ScopeKeyTable.DialectsOf(Key.F13, KeyModifiers.None));
+        Assert.Equal([ScopeProfileKind.Stars], ScopeKeyTable.DialectsOf(Key.F3, KeyModifiers.Shift));
+        Assert.Null(ScopeKeyTable.Find(Key.F13, KeyModifiers.None, ScopeProfileKind.Eram));
+        Assert.Null(ScopeKeyTable.Find(Key.F3, KeyModifiers.Shift, ScopeProfileKind.Eram));
+        Assert.Contains(("Radar STARS CO", "F13"), ScopeKeyTable.ChordsFor(mac: false));
+        Assert.Contains(("Radar STARS CO", "Shift+F3"), ScopeKeyTable.ChordsFor(mac: false));
+    }
+
+    /// <summary>
+    /// On Mixed with no owned track selected F13 and Shift+F3 start nothing, though only STARS binds them: CO needs a
+    /// STARS-owned track there, so the key never seeds an entry that would read as ERAM's CO.
+    /// </summary>
+    [Fact]
+    public void UnownedMixedDialectOf_F13AndShiftF3_AreNone()
+    {
+        Assert.Null(ScopeKeyTable.UnownedMixedDialectOf(Key.F13, KeyModifiers.None));
+        Assert.Null(ScopeKeyTable.UnownedMixedDialectOf(Key.F3, KeyModifiers.Shift));
     }
 
     /// <summary>

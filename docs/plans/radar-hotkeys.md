@@ -52,7 +52,7 @@ Status codes: BOUND = works in YAAT Radar today; PARTIAL; NONE = nothing happens
 | backtick Δ | Delta (scratchpad prefix) | Typed text only if the key reaches the canvas | CLASH: FocusInputKey `OemTilde` (UserPreferences.cs:3663) is handled at Bubble by WindowHotkeys.cs:117 in the Scope window and the docked main window, so the backtick moves focus to the command box instead of typing Δ (code reading, not run) |
 | F9 VFR PLAN | VFR flight plan, "VP" (stars.md:741) | Built: F9 starts `VP `, sent to the server's VfrPlan STARS function, with its readout (YAAT-3459) | none |
 | F11 CA | Conflict alert entry | BOUND (:264) | none |
-| F13 or Shift+F3 | Coordination list functions (stars.md:1330-1363) | NONE; Shift+F3 is explicitly refused: the table is unmodified-only (ScopeView.axaml.cs:337-342); the RUNDOWN list renders (src/Yaat.Client/Views/Scope/RundownRows.cs) | Shift+F3 is Strips/vTDLS "previous match" (USER_GUIDE.md:316; different window, no clash in Radar) |
+| F13 or Shift+F3 | Coordination list functions (stars.md:1330-1363) | Built: F13 and Shift+F3 start `CO `; the text goes to the server's Coordination STARS function (bare `CO` acknowledges the single pending message), and the RUNDOWN list renders (src/Yaat.Client/Views/Scope/RundownRows.cs) (YAAT-3461) | Shift+F3 is Strips/vTDLS "previous match" (USER_GUIDE.md:316; different window, no clash in Radar) |
 | End MIN | Min separation (stars.md:1065) | NONE as a key; the `MIN` word is typed and parsed (StarsEntryParser.cs:390, ScopeViewModel.MinSep.cs) | none |
 | Home + slew | Private message asking a pilot to contact on your primary (stars.md:1441) | NONE | none |
 | F8, F10, F12, F14, F16, CORE, SIGN ON, SITE, MODE, TRK SUSP, TGT GEN | Not simulated by CRC | n/a | n/a |
@@ -151,7 +151,7 @@ STARS F1 swaps the callsign slot for the beacon code in `TrackPresenter` and for
 
 Slice 5 (built; STARS Ctrl+F-key DCB shortcuts, Ins PREF, as `ScopeKeyAction` rows in `ScopeKeyTable`, Ctrl+F10 RANGE seeding its word, and a typed `MAPS {n}` toggling the map; Ctrl+F4 LDR and Ctrl+F11 WX answer NOT SUPPORTED): route each to the DCB bar's existing handler (StarsDcbBar.cs); Ctrl+F1 CNTR to the centre/range recentre in ScopeViewModel.
 
-Slice 6 (STARS function words F2/F6/F9/F13): parser words and server commands; a separate plan item each (they are commands, not keys).
+Slice 6 (STARS function words F2/F6/F9/F13): parser words and server commands; a separate plan item each (they are commands, not keys). F9 (YAAT-3459), F6 (YAAT-3460) and F13 (YAAT-3461) are built.
 
 Slice 7 (ERAM editing and display keys): Ctrl+Del, Ctrl+Shift+B/O/D, PgUp/PgDn, then cursor keys last.
 

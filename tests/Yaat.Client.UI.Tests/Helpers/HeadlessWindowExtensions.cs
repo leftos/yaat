@@ -85,6 +85,7 @@ internal static class HeadlessWindowExtensions
             Key.F9 => PhysicalKey.F9,
             Key.F10 => PhysicalKey.F10,
             Key.F11 => PhysicalKey.F11,
+            Key.F13 => PhysicalKey.F13,
             Key.F => PhysicalKey.F,
             Key.End => PhysicalKey.End,
             Key.Insert => PhysicalKey.Insert,

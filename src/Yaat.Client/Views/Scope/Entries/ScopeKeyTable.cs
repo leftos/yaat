@@ -23,6 +23,12 @@ internal sealed record ScopeKeyBinding(Key Key, KeyModifiers Modifiers, ScopePro
     /// </summary>
     public bool WinsUnownedMixed { get; init; }
 
+    /// <summary>
+    /// Whether, on Mixed, the key acts only when a track owned in this row's dialect is selected: with no track or an unowned
+    /// one it starts nothing (STARS's CO, which ERAM's CO verb would otherwise read).
+    /// </summary>
+    public bool OwnedTrackOnlyOnMixed { get; init; }
+
     /// <summary>The key's name as Settings and the docs show it: CRC's key name for an action row, the word for a word row.</summary>
     public string Label { get; init; } = Word?.Trim() ?? "";
 }
@@ -96,6 +102,8 @@ internal static class ScopeKeyTable
         new(Key.F7, KeyModifiers.None, ScopeProfileKind.Stars, "MF "),
         new(Key.F9, KeyModifiers.None, ScopeProfileKind.Stars, "VP "),
         new(Key.F11, KeyModifiers.None, ScopeProfileKind.Stars, "CA "),
+        new(Key.F13, KeyModifiers.None, ScopeProfileKind.Stars, "CO ") { OwnedTrackOnlyOnMixed = true },
+        new(Key.F3, KeyModifiers.Shift, ScopeProfileKind.Stars, "CO ") { OwnedTrackOnlyOnMixed = true },
         new(Key.End, KeyModifiers.None, ScopeProfileKind.Stars, "MIN "),
         new(Key.F10, KeyModifiers.Control, ScopeProfileKind.Stars, "RANGE "),
         StarsAction(Key.F1, KeyModifiers.Control, ScopeKeyAction.Center, "CNTR"),
@@ -217,12 +225,20 @@ internal static class ScopeKeyTable
     /// <summary>
     /// The dialect <paramref name="key"/> with <paramref name="modifiers"/> acts in on Mixed when no owned track decides it: the
     /// dialect of the row marked to win there (<see cref="ScopeKeyBinding.WinsUnownedMixed"/>: ERAM's F9 and F6, which stay QB
-    /// and QU unless a STARS-owned track is selected), else the one dialect that binds the key
-    /// (<see cref="OnlyDialectOf(Key, KeyModifiers)"/>).
+    /// and QU unless a STARS-owned track is selected); none for a key whose only row needs an owned track there
+    /// (<see cref="ScopeKeyBinding.OwnedTrackOnlyOnMixed"/>: STARS's F13 and Shift+F3, CO); else the one dialect that binds the
+    /// key (<see cref="OnlyDialectOf(Key, KeyModifiers)"/>).
     /// </summary>
-    public static ScopeProfileKind? UnownedMixedDialectOf(Key key, KeyModifiers modifiers) =>
-        Array.Find(Bindings, row => row.WinsUnownedMixed && (row.Key == key) && (row.Modifiers == modifiers))?.Dialect
-        ?? OnlyDialectOf(key, modifiers);
+    public static ScopeProfileKind? UnownedMixedDialectOf(Key key, KeyModifiers modifiers)
+    {
+        ScopeKeyBinding[] rows = [.. Bindings.Where(row => (row.Key == key) && (row.Modifiers == modifiers))];
+        if (Array.Find(rows, row => row.WinsUnownedMixed) is { } winner)
+        {
+            return winner.Dialect;
+        }
+
+        return (rows is [{ OwnedTrackOnlyOnMixed: true }]) ? null : OnlyDialectOf([.. rows.Select(row => row.Dialect)]);
+    }
 
     /// <summary><paramref name="dialects"/>' single dialect, or null when the key is bound in none or in more than one.</summary>
     internal static ScopeProfileKind? OnlyDialectOf(IReadOnlyList<ScopeProfileKind> dialects) => (dialects.Count == 1) ? dialects[0] : null;

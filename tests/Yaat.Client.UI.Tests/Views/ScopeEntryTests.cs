@@ -29,8 +29,8 @@ namespace Yaat.Client.UI.Tests.Views;
 /// Typing on the Scope: with the canvas focused, the entry shows in the Scope's own area under its kind label, Enter runs it
 /// through the send path and shows the response there, Esc clears it before it disarms the Rings tool, and the main command
 /// line's text and status stay as they were. STARS draws one area under the SSA; ERAM and Mixed draw the MCA and the Response
-/// Area at the bottom left. F3, F4, F5, F7, F11 and End start their STARS entries (on Mixed, per the selected track's
-/// dialect).
+/// Area at the bottom left. F3, F4, F5, F6, F7, F9, F11, F13, Shift+F3 and End start their STARS entries (on Mixed, per the
+/// selected track's dialect).
 /// </summary>
 public class ScopeEntryTests
 {
@@ -680,6 +680,101 @@ public class ScopeEntryTests
             await scope.LastEntryRun;
 
             Assert.Equal(new ScopeStarsEntryDto("FlightData", "AAL1", null, null, null, null), sent);
+        }
+    }
+
+    /// <summary>F13 on STARS starts a CO entry, and Enter on it bare sends the Coordination function with no text and no slew.</summary>
+    [AvaloniaFact]
+    public async Task F13_OnStars_StartsCo_AndEnterSendsCoordination()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Stars);
+        try
+        {
+            main.SelectedAircraft = AddAircraft(main, "AAL1", 5000);
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+            };
+            FocusCanvas(window, view);
+
+            window.DispatchKey(Key.F13);
+            Assert.Equal("CO ", scope.EntryText);
+            await EnterAsync(window, scope);
+
+            Assert.Equal(new ScopeStarsEntryDto("Coordination", "", null, null, null, null), sent);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>
+    /// A CO entry followed by a click on a track sends the callsign as text, never as the slew: CRC's CO names its flight by
+    /// FLID in its text.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task CoText_ThenAClickOnATrack_SendsTheCallsignAsText_NoSlew()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            AddAircraft(main, "AAL1", 5000);
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+            };
+
+            Assert.True(scope.TypeEntryText("CO P1"));
+            scope.LeftClickTrack("AAL1");
+            await scope.LastEntryRun;
+
+            Assert.Equal(new ScopeStarsEntryDto("Coordination", "P1 AAL1", null, null, null, null), sent);
+        }
+    }
+
+    /// <summary>A refused CO shows the refusal as CRC's preview does.</summary>
+    [AvaloniaFact]
+    public async Task ARefusedCoordination_ShowsTheRefusal()
+    {
+        (_, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            scope.StarsEntrySender = _ => Task.FromResult(new ScopeStarsEntryResultDto(false, "No trk.", null));
+
+            await RunEntryAsync(scope, "CO P1 AAL1");
+
+            Assert.Equal(ScopeResponseKind.Error, scope.EntryResponse?.Kind);
+            Assert.Equal("NO TRK", scope.EntryResponse?.Message);
+        }
+    }
+
+    /// <summary>An accepted CO is sent as typed and shows nothing, as CRC clears its preview.</summary>
+    [AvaloniaFact]
+    public async Task AnAcceptedCoordination_ShowsNothing()
+    {
+        (_, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+            };
+
+            await RunEntryAsync(scope, "CO P1 AAL1");
+
+            Assert.Equal(new ScopeStarsEntryDto("Coordination", "P1 AAL1", null, null, null, null), sent);
+            Assert.Null(scope.EntryResponse);
+            Assert.Equal("", scope.EntryText);
         }
     }
 
@@ -2488,21 +2583,21 @@ public class ScopeEntryTests
         }
     }
 
+    /// <summary>Shift+F3 on STARS starts a CO entry, as F13 does, in place of what the preview held.</summary>
     [AvaloniaFact]
-    public async Task ShiftF3_OnStars_LeavesTheEntryAlone()
+    public async Task ShiftF3_OnStars_StartsCo()
     {
         (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Stars);
         try
         {
             FocusCanvas(window, view);
             Type(window, "FH");
-            var handled = new List<bool>();
-            view.AddHandler(InputElement.KeyDownEvent, (_, e) => handled.Add(e.Handled), RoutingStrategies.Bubble, handledEventsToo: true);
+            List<bool> handled = WatchHandled(view);
 
             window.DispatchKey(Key.F3, RawInputModifiers.Shift);
 
-            Assert.Equal("FH", scope.EntryText);
-            Assert.Equal([false], handled);
+            Assert.Equal("CO ", scope.EntryText);
+            Assert.Equal([true], handled);
         }
         finally
         {
@@ -2996,6 +3091,65 @@ public class ScopeEntryTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task F13_OnMixed_WithAStarsOwnedTrack_StartsCo()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectStarsOwnedTrack(main);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.F13);
+
+            Assert.Equal("CO ", scope.EntryText);
+            Assert.Equal([true], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>
+    /// On Mixed F13 starts CO only for a STARS-owned track: with none, an unowned or an ERAM-owned one selected it starts
+    /// nothing and passes on, so it never seeds an entry that would run as ERAM's CO.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("nothing")]
+    [InlineData("unowned")]
+    [InlineData("eram")]
+    public async Task F13_OnMixed_WithoutAStarsOwnedTrack_StartsNothing(string selection)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            if (selection == "unowned")
+            {
+                main.SelectedAircraft = AddAircraft(main, "SKW5410", 5000);
+            }
+            else if (selection == "eram")
+            {
+                SelectEramOwnedTrack(main);
+            }
+
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.F13);
+
+            Assert.Equal("FH", scope.EntryText);
+            Assert.Equal([false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(Key.F2, RawInputModifiers.None)]
     [InlineData(Key.F8, RawInputModifiers.None)]
@@ -3104,7 +3258,6 @@ public class ScopeEntryTests
     }
 
     [AvaloniaTheory]
-    [InlineData(Key.F3, RawInputModifiers.Shift)]
     [InlineData(Key.F3, RawInputModifiers.Control | RawInputModifiers.Shift)]
     [InlineData(Key.F3, RawInputModifiers.Alt)]
     [InlineData(Key.F2, RawInputModifiers.Shift)]

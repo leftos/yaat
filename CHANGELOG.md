@@ -11,6 +11,7 @@
 - On STARS, End starts a MIN entry; on Mixed, the STARS function keys and End work unless an ERAM-owned track is selected.
 - On ERAM, F1-F9, Shift+F1 and Shift+F8 start their CRC entries (QF, QP, QT, QX, QZ, QU, QL, QQ, QB, DM, QR).
 - On STARS, F9 starts a VP entry filing a VFR plan, and F6 a DA entry filing flight data, each showing CRC's two-line readout.
+- On STARS, F13 and Shift+F3 start a CO coordination entry; the T, TE and TI list-title toggles are accepted with no effect.
 - On STARS, holding F1 shows beacon codes in place of callsigns with full data blocks; on ERAM, holding F10 shows aircraft types on line 4.
 - In the Radar View, a settable dialect key (default Ctrl+backtick) types the STARS Δ or the ERAM clear-weather marker; Ctrl+Shift+T no longer toggles always-on-top.
 - On STARS, Ctrl+F1-F11 and Ins work the DCB as in CRC (Ctrl+F2, a map number, Enter toggles a video map), and typed MAPS entries toggle maps.

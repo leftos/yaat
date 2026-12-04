@@ -52,8 +52,8 @@ namespace Yaat.Client.Views.Scope;
 /// Ctrl+Shift+T (Cmd+Shift+T on macOS) turns top-down mode on or off through
 /// <c>.scope tdm</c>, as the TDM button does. Typing goes to the Scope's entry (<see cref="ScopeEntryLayer"/>) while the canvas has the focus,
 /// which any press on it gives: printable text adds to the entry, Backspace edits it, Up and Down walk its history, Ctrl+R
-/// (Cmd+R on macOS) recalls the last entry on ERAM and Mixed, and Enter runs it; F3, F4, F5, F6, F7, F9 and F11 start their STARS
-/// function entries and End starts MIN (on Mixed, per the selected track's dialect); other chords, Tab and function keys pass on.
+/// (Cmd+R on macOS) recalls the last entry on ERAM and Mixed, and Enter runs it; F3, F4, F5, F6, F7, F9, F11, F13 and Shift+F3 start
+/// their STARS function entries and End starts MIN (on Mixed, per the selected track's dialect); other chords, Tab and function keys pass on.
 /// Esc, in order: leaves a view-card move to the floating-view layer, else takes the measuring tool's own prompt with the
 /// measurement, else clears the entry and its response, else drops an Alt-drag in flight, else cancels the Scope's measurement,
 /// else disarms the Rings tool.
@@ -357,8 +357,8 @@ public partial class ScopeView : UserControl
         }
     }
 
-    // A key the profile's key table binds starts its entry (F3, F4, F5, F6, F7, F9, F11, End and Ctrl+F10 on STARS; F1-F9, Shift+F1
-    // and Shift+F8 on ERAM) or runs its action (CRC's STARS DCB keys, Ctrl+F1 to Ctrl+F11 and Ins); a key the table binds
+    // A key the profile's key table binds starts its entry (F3, F4, F5, F6, F7, F9, F11, F13, Shift+F3, End and Ctrl+F10 on STARS;
+    // F1-F9, Shift+F1 and Shift+F8 on ERAM) or runs its action (CRC's STARS DCB keys, Ctrl+F1 to Ctrl+F11 and Ins); a key the table binds
     // nowhere, or with another modifier, passes on. On macOS Cmd reads as Ctrl, as the Radar's other action chords do.
     private static bool RunScopeKey(ScopeViewModel vm, KeyEventArgs e)
     {

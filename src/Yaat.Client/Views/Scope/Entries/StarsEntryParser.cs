@@ -172,7 +172,7 @@ internal sealed record StarsEntryRead(string FirstWord, string? Translation, str
 /// Reads an entry typed on a STARS-profile Scope as a STARS entry by CRC's grammar: the glued shapes it knows (<c>+AB1</c>,
 /// <c>++100</c>, <c>4</c>, <c>1D*</c>, <c>**2B</c>, <c>*J5</c>, ...), and YAAT's own key words standing for the function keys
 /// (<c>INIT</c>, <c>TERM</c>, <c>HND</c>, <c>MF</c>, <c>CA</c>, <c>RANGE</c>, <c>MAPS</c>, <c>MIN</c>, <c>VP</c>,
-/// <c>DA</c>), which CRC has as keys, not text.
+/// <c>DA</c>, <c>CO</c>), which CRC has as keys, not text.
 /// After <c>MF</c> the first character is the function letter, glued or spaced (<c>MF L3</c>, <c>MF L 3</c>, <c>MF YAB1</c>).
 /// An entry CRC refuses carries its category (<see cref="StarsEntryRead.Error"/>), and one that acts on CRC's slew carries its
 /// answer for no selected aircraft (<see cref="StarsEntryRead.WithoutSlew"/>). The <c>*T</c> range bearing line entry reads by
@@ -187,7 +187,7 @@ internal static partial class StarsEntryParser
     private const string Override = "** ";
 
     /// <summary>The words that stand for STARS's function keys.</summary>
-    internal static readonly IReadOnlyList<string> KeyWords = ["INIT", "TERM", "HND", "MF", "CA", "RANGE", "UN", "VP", "DA"];
+    internal static readonly IReadOnlyList<string> KeyWords = ["INIT", "TERM", "HND", "MF", "CA", "RANGE", "UN", "VP", "DA", "CO"];
 
     [GeneratedRegex(@"^\+\+(\d{3})$")]
     private static partial Regex RequestedAltitude();
@@ -412,6 +412,7 @@ internal static partial class StarsEntryParser
             "MIN" => ReadMinSep(words),
             "VP" => ReadVfrPlan(words),
             "DA" => ReadFlightData(words),
+            "CO" => ReadCoordination(words),
             "UN" => ReadUn(words),
             _ => null,
         };
@@ -452,6 +453,13 @@ internal static partial class StarsEntryParser
 
     private static StarsEntryRead FlightData(string first, string parameter) =>
         new(first, parameter, "flight data") { Need = StarsEntryNeed.ServerCommand, ServerType = "FlightData" };
+
+    // CO: CRC's <F13>, the coordination function the server runs (StarsEntryNeed.ServerCommand). The text after the word is
+    // the parameter, sent as typed (upper-cased, single spaced); bare CO sends none, which CRC reads as acknowledging the one
+    // pending message. CO names its flight by FLID in its text, so a clicked track is never its slew (ScopeViewModel's
+    // EndsInSlew). The gloss is hand-written, as DA's is.
+    private static StarsEntryRead ReadCoordination(string[] words) =>
+        new(words[0], string.Join(' ', words.Skip(1)), "coordination") { Need = StarsEntryNeed.ServerCommand, ServerType = "Coordination" };
 
     // MAPS map-number: CRC's <MAPS>(###)<ENTER>, toggling the map with that STARS id; the Scope runs it and never sends it. The
     // translation is the entry as typed, upper-cased, and the gloss hand-written, as MIN's are. Bare MAPS, or anything else

@@ -498,6 +498,23 @@ public class StarsEntryParserTests
         );
     }
 
+    [Theory]
+    [InlineData("CO", "")]
+    [InlineData("CO AAL123", "AAL123")]
+    [InlineData("co  p1 aal123 text", "P1 AAL123 TEXT")]
+    [InlineData("CO T", "T")]
+    [InlineData("CO P1 TE", "P1 TE")]
+    public void Co_AndAnyText_SendsTheTextAsTheCoordinationParameter(string entry, string parameter)
+    {
+        StarsEntryRead? read = StarsEntryParser.TryRead(entry);
+
+        Assert.Equal(StarsEntryNeed.ServerCommand, read?.Need);
+        Assert.Equal("Coordination", read?.ServerType);
+        Assert.Equal(parameter, read?.Translation);
+        Assert.Null(read?.WithoutSlew);
+        Assert.Null(read?.Error);
+    }
+
     /// <summary>
     /// The key words, less CA and UN, whose pilot aliases take arguments: bare, each is no pilot command (VP and DA are pilot
     /// aliases only with their fields).
