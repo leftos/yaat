@@ -277,12 +277,17 @@ internal static class ApproachDirectTo
         return ((plan.Rebuild is null) && (plan.FixIndex < 0)) ? null : plan with { LeadIns = leadIns };
     }
 
+    /// <summary>The direct-to commands: the ones this class reads, and the ones the dispatcher's fire-time gate recognises.</summary>
+    internal static bool IsDirectTo(ParsedCommand command) =>
+        command is DirectToCommand or ForceDirectToCommand or TurnLeftDirectToCommand or TurnRightDirectToCommand or ConstrainedForceDirectToCommand;
+
     /// <summary>
     /// The fixes the controller typed, as the parser counted them before the filed route's remainder; a constrained DCTF's
     /// fixes are all typed.
     /// </summary>
-    private static DirectFixes? ReadDirect(ParsedCommand command) =>
-        command switch
+    private static DirectFixes? ReadDirect(ParsedCommand command)
+    {
+        return command switch
         {
             DirectToCommand d => Typed(d.Fixes, d.TypedFixCount, null),
             ForceDirectToCommand f => Typed(f.Fixes, f.TypedFixCount, null),
@@ -291,6 +296,7 @@ internal static class ApproachDirectTo
             ConstrainedForceDirectToCommand c => Typed(c.Fixes, c.Fixes.Count, null),
             _ => null,
         };
+    }
 
     private static DirectFixes? Typed(List<ResolvedFix> fixes, int count, TurnDirection? turn) =>
         ((count > 0) && (count <= fixes.Count)) ? new DirectFixes(fixes.GetRange(0, count), turn) : null;
@@ -418,7 +424,7 @@ internal static class ApproachDirectTo
     }
 
     /// <summary>An approach navigation leg (not the missed approach), a hold-in-lieu or a procedure turn.</summary>
-    private static bool IsApproachChainPhase(Phase phase) =>
+    internal static bool IsApproachChainPhase(Phase phase) =>
         phase is ApproachNavigationPhase { IsMissedApproach: false } or HoldingPatternPhase { IsHoldInLieu: true } or ProcedureTurnPhase;
 
     /// <summary>

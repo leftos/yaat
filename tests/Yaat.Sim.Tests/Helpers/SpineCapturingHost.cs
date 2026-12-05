@@ -39,6 +39,9 @@ public sealed class SpineCapturingHost(ISimulationHost inner) : ISimulationHost
     /// <summary>Every pilot transmission the host handed over, in order: what the server broadcasts and the client speaks.</summary>
     public List<PilotTransmission> PilotTransmissions { get; } = [];
 
+    /// <summary>Every warning the spine's drain step handed over, in order: each already drained from the aircraft's own list.</summary>
+    public List<(string Callsign, string Warning)> Warnings { get; } = [];
+
     /// <summary>How many times a drain — the router's or the spine's — reported the coordination lists changed.</summary>
     public int CoordinationChangeCount { get; private set; }
 
@@ -175,7 +178,11 @@ public sealed class SpineCapturingHost(ISimulationHost inner) : ISimulationHost
 
     public void OnWeatherAdvanced(WeatherProfile profile) => _inner.OnWeatherAdvanced(profile);
 
-    public void OnWarnings(List<(string Callsign, string Warning)> warnings) => _inner.OnWarnings(warnings);
+    public void OnWarnings(List<(string Callsign, string Warning)> warnings)
+    {
+        Warnings.AddRange(warnings);
+        _inner.OnWarnings(warnings);
+    }
 
     public void OnNotifications(List<(string Callsign, string Notification)> notifications) => _inner.OnNotifications(notifications);
 

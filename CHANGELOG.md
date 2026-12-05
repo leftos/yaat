@@ -41,6 +41,7 @@
 - The Radar View's SSA shows the real-world UTC time and keeps running while the scenario is paused.
 - Taxiing aircraft hold taxi speed through gentle curves, such as KSFO's L-F connector and taxiway B1, instead of crawling through them.
 - Landing aircraft turn off onto high-speed exits like KSFO 28R's T at exit speed, and one held on its exit stops short of the next runway's bar.
+- A queued or conditional DCT that no longer keeps the cleared approach cancels it when it fires, as a typed one does, instead of doing nothing.
 - The Scenario Editor asks about an ARTCC the server stopped listing only after any open question, never again once kept, and never downloads it twice.
 - A save that lands during a Scenario Editor export keeps the copy marked Unexported, and a zip carries the YAAT-only settings it exported.
 - A Scenario Editor copy with no unsaved edits shows an import that replaced it while it was opening, instead of the older text.

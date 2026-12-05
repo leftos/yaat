@@ -3836,11 +3836,14 @@ public static class CommandDispatcher
     /// <see cref="IsAllTransparent"/> claims all-transparent compounds and the transparent-block peel
     /// in <see cref="DispatchCompoundCore"/> strips an all-transparent Blocks[0] before the gate runs.
     /// </summary>
-    private static int FindPhaseGateDriverIndex(ParsedBlock block)
+    private static int FindPhaseGateDriverIndex(ParsedBlock block) => FindPhaseGateDriverIndex(block.Commands);
+
+    /// <summary>The same driver rule over a captured block's commands, for the fire-time gate.</summary>
+    private static int FindPhaseGateDriverIndex(List<ParsedCommand> commands)
     {
-        for (int i = 0; i < block.Commands.Count; i++)
+        for (int i = 0; i < commands.Count; i++)
         {
-            if (!IsTransparentCommand(block.Commands[i]))
+            if (!IsTransparentCommand(commands[i]))
             {
                 return i;
             }
@@ -5998,15 +6001,11 @@ public static class CommandDispatcher
     /// approach leg follows <see cref="ApproachAltitudeVerdict"/> (cancel the approach once a dry run accepts the command, or
     /// apply it and hold it until established);
     /// a tower verb goes through <see cref="TryApplyTowerCommand"/>, clearing the phase chain first when it asks to. Anything
-    /// else, or with no phase, is <see cref="ApplyCommand"/>.
+    /// else clears the phase chain first when it is a direct that no longer keeps the cleared approach
+    /// (<see cref="FiredDirectCancelsTheApproach"/>), then is <see cref="ApplyCommand"/>; with no phase it is plainly
+    /// <see cref="ApplyCommand"/>.
     /// </summary>
-    private static CommandResult ApplyBlockCommand(
-        ParsedCommand cmd,
-        AircraftState ac,
-        DispatchContext ctx,
-        bool firedFromQueue,
-        IReadOnlyList<ParsedCommand>? keptBlock
-    )
+    private static CommandResult ApplyBlockCommand(ParsedCommand cmd, AircraftState ac, DispatchContext ctx, bool firedFromQueue, FiredBlock block)
     {
         if (ac.Phases?.CurrentPhase is not { } currentPhase)
         {
@@ -6023,7 +6022,7 @@ public static class CommandDispatcher
 
         // A direct to a fix on the cleared approach, live or fired from the queue, re-points the chain instead of clearing it
         // when its whole block keeps the approach (ApproachDirectTo.KeepsApproach, judged once for the block).
-        if ((keptBlock is not null) && (ApplyInKeptBlock(cmd, ac, keptBlock, ctx) is { } kept))
+        if ((block.Kept is not null) && (ApplyInKeptBlock(cmd, ac, block.Kept, ctx) is { } kept))
         {
             return kept;
         }
@@ -6031,7 +6030,7 @@ public static class CommandDispatcher
         CommandResult? towerResult = TryApplyTowerCommand(cmd, ac, currentPhase, ctx, firedFromQueue);
         if (towerResult is null)
         {
-            return ApplyCommand(cmd, ac, ctx);
+            return ApplyUnclaimed(cmd, ac, currentPhase, ctx, block);
         }
 
         if (!ReferenceEquals(towerResult, PhaseShouldBeCleared))
@@ -6046,6 +6045,22 @@ public static class CommandDispatcher
     }
 
     /// <summary>
+    /// A command no tower verb claimed: a direct that no longer keeps the cleared approach clears the phase chain first, with the
+    /// block's own commands so a CFIX at a reached hold's fix is seen (<see cref="ClearPhaseChainForBlock"/>), then the command
+    /// applies.
+    /// </summary>
+    private static CommandResult ApplyUnclaimed(ParsedCommand cmd, AircraftState ac, Phase currentPhase, DispatchContext ctx, FiredBlock block)
+    {
+        if (FiredDirectCancelsTheApproach(cmd, ac, currentPhase, block))
+        {
+            string cancelledBy = string.IsNullOrEmpty(block.SourceText) ? CommandDescriber.DescribeNatural(cmd) : block.SourceText;
+            ClearPhaseChainForBlock(ac, block.Commands, cancelledBy);
+        }
+
+        return ApplyCommand(cmd, ac, ctx);
+    }
+
+    /// <summary>
     /// A command of a block that keeps the approach: the direct re-points the chain and writes the block's crossings on it
     /// (<see cref="ApproachDirectTo.TryKeep"/>); a CFIX is one of those crossings, applied with the direct, and changes nothing
     /// itself. Null for any other command.
@@ -6056,6 +6071,42 @@ public static class CommandDispatcher
         IReadOnlyList<ParsedCommand> keptBlock,
         DispatchContext ctx
     ) => ApproachDirectCrossings.IsCarriedCrossing(cmd) ? new CommandResult(true) : ApproachDirectTo.TryKeep(cmd, keptBlock, ac, ctx);
+
+    /// <summary>
+    /// How <see cref="ApplyBlockCommand"/> sees the block a command fires from: all its commands, the source text the queue kept
+    /// for it when any, <see cref="Kept"/> set to those commands when the block keeps the approach
+    /// (<see cref="ApproachDirectTo.KeepsApproach"/>), and whether this command is the block's phase-gate driver, the one
+    /// <see cref="DispatchWithPhase"/> gates for a live transmission.
+    /// </summary>
+    private readonly record struct FiredBlock(
+        IReadOnlyList<ParsedCommand> Commands,
+        IReadOnlyList<ParsedCommand>? Kept,
+        string? SourceText,
+        bool IsDriver
+    );
+
+    /// <summary>
+    /// Whether a direct-to firing from a queued or conditional block cancels the cleared approach: the fire-time twin of the
+    /// live path's clear for a direct that no longer keeps it (<see cref="DispatchCompoundCore"/> skips that clear when
+    /// <see cref="ApproachDirectTo.KeepsApproach"/> holds). Only the block's phase-gate driver is judged, as
+    /// <see cref="DispatchWithPhase"/> gates only that command, and a block that keeps the approach re-points the chain instead
+    /// (<see cref="FiredBlock.Kept"/>). A command that is not a direct off the approach chain is not this defect and applies
+    /// with the phase untouched, as it always has.
+    /// </summary>
+    private static bool FiredDirectCancelsTheApproach(ParsedCommand cmd, AircraftState ac, Phase currentPhase, FiredBlock block)
+    {
+        if ((!block.IsDriver) || (block.Kept is not null) || (ac.Phases?.ActiveApproach is null))
+        {
+            return false;
+        }
+
+        if ((!ApproachDirectTo.IsApproachChainPhase(currentPhase)) || (!ApproachDirectTo.IsDirectTo(cmd)))
+        {
+            return false;
+        }
+
+        return currentPhase.CanAcceptCommand(PhaseGateType(CommandDescriber.ToCanonicalType(cmd))).ClearsThePhase;
+    }
 
     /// <summary>
     /// Builds a deferred action that applies all commands in a block to the aircraft.
@@ -6111,11 +6162,13 @@ public static class CommandDispatcher
         var taxiReadback = new BlockTaxiReadback();
         var crossingUnables = new List<CrossingUnable>();
         IReadOnlyList<ParsedCommand>? keptBlock = ApproachDirectTo.KeepsApproach(ac, captured) ? captured : null;
+        int driverIndex = FindPhaseGateDriverIndex(captured);
 
         for (int index = 0; index < captured.Count; index++)
         {
             ParsedCommand cmd = captured[index];
-            CommandResult result = ApplyBlockCommand(cmd, ac, ForBlockCommand(current, captured, index), firedFromQueue, keptBlock);
+            var firedBlock = new FiredBlock(captured, keptBlock, block.SourceCommandText, index == driverIndex);
+            CommandResult result = ApplyBlockCommand(cmd, ac, ForBlockCommand(current, captured, index), firedFromQueue, firedBlock);
 
             if (!result.Success)
             {

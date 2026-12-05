@@ -116,17 +116,27 @@ internal static class DctKeepsApproachTestKit
         Assert.Equal(minimum, aircraft.Targets.TargetAltitude);
     }
 
-    internal static void TickUntil(SimulationEngine engine, AircraftState aircraft, Func<bool> done, int maxSeconds)
+    internal static void TickUntil(SimulationEngine engine, AircraftState aircraft, Func<bool> done, int maxSeconds) =>
+        TickUntil(engine.TickOneSecond, aircraft, done, maxSeconds);
+
+    /// <summary>The same, for a test that ticks under a <see cref="SpineCapturingHost"/> to read what the spine drained.</summary>
+    internal static void TickUntil(SimulationEngine engine, SpineCapturingHost host, AircraftState aircraft, Func<bool> done, int maxSeconds) =>
+        TickUntil(() => engine.RunSecond(host), aircraft, done, maxSeconds);
+
+    private static void TickUntil(Action tick, AircraftState aircraft, Func<bool> done, int maxSeconds)
     {
         for (int t = 0; (t < maxSeconds) && (!done()); t++)
         {
-            engine.TickOneSecond();
+            tick();
         }
 
         string phases = (aircraft.Phases is { } list) ? string.Join(" ", list.Phases.Select(p => $"{p.Name}:{p.Status}")) : "none";
+        string blocks = string.Join(" | ", aircraft.Queue.Blocks.Select(b => $"{b.Trigger?.Type}:{b.IsApplied}"));
+        string route = string.Join(" ", aircraft.Targets.NavigationRoute.Select(r => r.Name));
         Assert.True(
             done(),
-            $"the condition did not hold within {maxSeconds} s; phases {phases}; warnings {string.Join(" / ", aircraft.PendingWarnings)}"
+            $"the condition did not hold within {maxSeconds} s; phases {phases}; blocks {blocks}; route {route}; "
+                + $"warnings {string.Join(" / ", aircraft.PendingWarnings)}"
         );
     }
 

@@ -361,6 +361,46 @@ public class Yaat3414DctCarriesCrossingsTests
         Assert.Equal(Atc(CifpAltitudeRestrictionType.Between, 4000) with { Altitude2Ft = 3600 }, FixAhead(aircraft, "ZEBED").Altitude);
     }
 
+    /// <summary>
+    /// A queued block is judged when it fires: a direct whose fix is off the procedure (GONNA, not ahead on the approach then)
+    /// cancels it as any direct does, and its CFIX is the route's crossing, not the chain's.
+    /// </summary>
+    [Fact]
+    public void QueuedDctOffTheProcedure_CancelsWhenItFires()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = ClearedBeforeSns();
+        var host = new SpineCapturingHost(engine);
+
+        Send(engine, aircraft, "AT SNS DCTF GONNA, CFIX GONNA 050");
+        TickUntil(engine, host, aircraft, () => !IsFlyingTo(aircraft, "SNS"), 900);
+        TickUntil(engine, host, aircraft, () => aircraft.Phases?.ActiveApproach is null, 5);
+
+        AssertGone(aircraft);
+        Assert.Contains(host.Warnings, w => (w.Callsign == aircraft.Callsign) && w.Warning.Contains("cancelled by", StringComparison.Ordinal));
+        NavigationTarget gonna = Assert.Single(aircraft.Targets.NavigationRoute, t => t.Name == "GONNA");
+        Assert.Equal(5000, gonna.AltitudeRestriction?.Altitude1Ft);
+    }
+
+    /// <summary>
+    /// A queued direct to a fix already passed — ZEBED, behind the aircraft once the approach reaches MINCK — cancels when it
+    /// fires, as the same direct typed live would.
+    /// </summary>
+    [Fact]
+    public void QueuedDctToAFixAlreadyPassed_CancelsWhenItFires()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = ClearedBeforeSns();
+        var host = new SpineCapturingHost(engine);
+
+        Send(engine, aircraft, "AT MINCK DCT ZEBED");
+        TickUntil(engine, host, aircraft, () => aircraft.Queue.Blocks.All(b => b.IsApplied), 1800);
+        TickUntil(engine, host, aircraft, () => aircraft.Phases?.ActiveApproach is null, 5);
+
+        AssertGone(aircraft);
+        Assert.Contains(host.Warnings, w => (w.Callsign == aircraft.Callsign) && w.Warning.Contains("cancelled by", StringComparison.Ordinal));
+        Assert.Single(aircraft.Targets.NavigationRoute, t => t.Name == "ZEBED");
+        Assert.Equal("ZEBED", aircraft.Targets.NavigationRoute[0].Name);
+    }
+
     /// <summary>Row 9 by DCT and CFIX: the CFIX at the enroute lead-in is flown, then held to ZEBED.</summary>
     [Fact]
     public void Dct_WithACfixAtAnEnrouteLeadIn_FliesItThenHolds()
