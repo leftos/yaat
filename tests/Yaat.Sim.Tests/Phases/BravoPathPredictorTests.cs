@@ -430,6 +430,30 @@ public sealed class BravoPathPredictorTests : IDisposable
         Assert.Equal(0, new TrueHeading(GeoMath.BearingTo(fix, path.Points[^1].Position)).SignedAngleTo(new TrueHeading(0)), 0);
     }
 
+    /// <summary>
+    /// YAAT-3498: a missed-approach lead-in is followed by the missed navigation after it, so its leg does not end straight on
+    /// its last track; the path goes on to the next missed fix.
+    /// </summary>
+    [Fact]
+    public void AMissedLeadIn_GoesOnToTheMissedNavigationAfterIt()
+    {
+        AircraftState ac = Airborne(NearWestRing, trueHeading: 0, altitude: 3000);
+        LatLon leadIn = GeoMath.ProjectPoint(NearWestRing, new TrueHeading(0), 0.5);
+        LatLon rest = GeoMath.ProjectPoint(leadIn, new TrueHeading(90), 1.0);
+        var first = new ApproachNavigationPhase
+        {
+            Status = PhaseStatus.Active,
+            IsMissedApproach = true,
+            Fixes = [new ApproachFix("LEADN", leadIn.Lat, leadIn.Lon)],
+        };
+        ac.Phases!.Add(first);
+        ac.Phases.Add(new ApproachNavigationPhase { IsMissedApproach = true, Fixes = [new ApproachFix("REST", rest.Lat, rest.Lon)] });
+
+        PredictedPath path = BravoPathPredictor.Predict(ac, ac.Phases, first, Context(ac, Oak28R()), Horizon)!;
+
+        Assert.Contains(path.Points, p => GeoMath.DistanceNm(p.Position, rest) < 0.1);
+    }
+
     [Theory]
     [InlineData(100)]
     [InlineData(119.5)]

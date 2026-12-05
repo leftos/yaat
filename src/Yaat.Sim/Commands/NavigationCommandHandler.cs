@@ -1116,7 +1116,7 @@ internal static class NavigationCommandHandler
             ApproachFix fix = nav.Fixes[i];
             if ((fix.Altitude?.Source == CifpAltitudeRestrictionSource.Atc) && MissedCrossingStampedBefore(fix, transmissionId))
             {
-                nav.RestorePublishedAltitude(i, PublishedMissedAltitude(nav.Fixes, clearance.MissedApproachFixes, i, aircraft.Callsign));
+                nav.RestorePublishedAltitude(i, PublishedMissedAltitude(nav.Fixes, clearance.MissedApproachFixes, i));
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
                     Log.LogDebug("{Callsign}: the maintain cancels the missed-approach crossing altitude at {Fix}", aircraft.Callsign, fix.Name);
@@ -1127,29 +1127,23 @@ internal static class NavigationCommandHandler
 
     /// <summary>
     /// The published altitude of the missed fix flown at <paramref name="index"/>, from the approach clearance's missed fixes
-    /// <paramref name="published"/>: the fix at the same index, since both come from the same list and a missed approach can
-    /// name one fix twice with different altitudes. Should the counts ever differ, the first fix of that name, with a warning.
+    /// <paramref name="published"/>. Missed fixes flown that are the tail of the published ones (the missed approach as
+    /// cleared, re-flown from a fix, or the rest after a lead-in; <see cref="ApproachNavigationPhase.MissedTailOffset"/>) are
+    /// matched by published index, since a missed approach can name one fix twice with different altitudes. A lead-in's
+    /// fixes are not that tail: the first published fix of that name, or none for a fix off the missed approach.
     /// </summary>
     internal static CifpAltitudeRestriction? PublishedMissedAltitude(
         IReadOnlyList<ApproachFix> flown,
         IReadOnlyList<ApproachFix> published,
-        int index,
-        string callsign
+        int index
     )
     {
-        if (flown.Count == published.Count)
+        if (ApproachNavigationPhase.MissedTailOffset(flown, published) is { } offset)
         {
-            return published[index].Altitude;
+            return published[offset + index].Altitude;
         }
 
         string name = flown[index].Name;
-        Log.LogWarning(
-            "{Callsign}: the missed approach flown has {Flown} fixes and its clearance {Published}; the published altitude at {Fix} is found by name",
-            callsign,
-            flown.Count,
-            published.Count,
-            name
-        );
         return published.FirstOrDefault(f => f.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.Altitude;
     }
 

@@ -99,10 +99,12 @@ public sealed class ApproachNavigationPhase : Phase
 
     public override void OnStart(PhaseContext ctx)
     {
-        // The missed approach is a new route: no fix the first arrival sequenced is behind the aircraft on it.
+        // The missed approach's first leg is a new route: no fix the arrival sequenced is behind the aircraft on it. A later
+        // leg (a lead-in, the rest after it, a re-fly) flies its own fixes anew; a missed fix passed before and not flown
+        // again stays passed.
         if (IsMissedApproach)
         {
-            ctx.Targets.ClearSequencedFixes();
+            StartMissedSequence(ctx);
         }
 
         _currentFixIndex = PostTurnJoin is { } join ? FirstFixAheadOnInbound(ctx.Aircraft.Position, join) : 0;
@@ -120,6 +122,28 @@ public sealed class ApproachNavigationPhase : Phase
                 Fixes.Count,
                 string.Join(" → ", Fixes.Select(f => f.Name))
             );
+        }
+    }
+
+    /// <summary>
+    /// The sequenced fixes as this missed navigation starts: cleared when the phase directly before it in the list is not a
+    /// missed navigation or missed hold (the missed approach's first leg); otherwise only its own fixes are forgotten.
+    /// </summary>
+    private void StartMissedSequence(PhaseContext ctx)
+    {
+        bool laterLeg =
+            (ctx.Aircraft.Phases is { } phases)
+            && (phases.Phases.IndexOf(this) is var at and > 0)
+            && (phases.Phases[at - 1] is ApproachNavigationPhase { IsMissedApproach: true } or HoldingPatternPhase { IsMissedApproachHold: true });
+        if (!laterLeg)
+        {
+            ctx.Targets.ClearSequencedFixes();
+            return;
+        }
+
+        foreach (ApproachFix fix in Fixes)
+        {
+            ctx.Targets.ForgetFix(fix.Name);
         }
     }
 
@@ -209,6 +233,13 @@ public sealed class ApproachNavigationPhase : Phase
             }
 
             _currentFixIndex++;
+
+            // A missed fix flown is behind the aircraft: a crossing there is unable as passed. The approach's own fixes are
+            // left to the route's sequencing as before.
+            if (IsMissedApproach)
+            {
+                ctx.Targets.RecordSequencedFix(fix.Name);
+            }
 
             // Before any AT-fix trigger fires, so an altitude that trigger assigns is held anew rather than released.
             SequenceAltitudeHold(ctx, fix.Name);
@@ -596,7 +627,7 @@ public sealed class ApproachNavigationPhase : Phase
     /// </summary>
     private double? MissedApproachClimbFt(PhaseContext ctx)
     {
-        double? climb = HigherOf(ctx.Targets.AssignedAltitude ?? ClimbToPublishedFt(ctx), AtcFloorAheadFt(ctx.Aircraft.Altitude));
+        double? climb = HigherOf(ctx.Targets.AssignedAltitude ?? ClimbToPublishedFt(ctx), AtcFloorAheadFt(ctx));
         if ((_currentFixIndex < Fixes.Count) && (Fixes[_currentFixIndex].Altitude is { Source: CifpAltitudeRestrictionSource.Atc } crossing))
         {
             return CrossingTargetFt(crossing, climb ?? ctx.Aircraft.Altitude);
@@ -624,22 +655,61 @@ public sealed class ApproachNavigationPhase : Phase
     private static double? HigherOf(double? a, double? b) => ((a is { } x) && (b is { } y)) ? Math.Max(x, y) : (a ?? b);
 
     /// <summary>
-    /// The highest floor of a controller's crossing on the fixes still ahead, while at or above <paramref name="altitudeFt"/>
-    /// (at it too, so the level-off at the floor holds it): an at
-    /// or at-or-above crossing is climbed to from the direct, not only from its own fix; an at-or-below one caps only at its fix.
+    /// The highest floor of a controller's crossing on the fixes still ahead, while the aircraft is at or below it (at it too,
+    /// so the level-off at the floor holds it): an at or at-or-above crossing is climbed to from the direct, not only from its
+    /// own fix; an at-or-below one caps only at its fix. The fixes ahead run on through the missed navigation phases that
+    /// follow this one up to the hold, so a missed lead-in climbs to a crossing on the rest it leads to.
     /// </summary>
-    private double? AtcFloorAheadFt(double altitudeFt)
+    private double? AtcFloorAheadFt(PhaseContext ctx)
+    {
+        double highest = HighestAtcFloorFt(Fixes, _currentFixIndex);
+        if ((ctx.Aircraft.Phases is { } phases) && (phases.Phases.IndexOf(this) is var at and >= 0))
+        {
+            for (int i = at + 1; (i < phases.Phases.Count) && (phases.Phases[i] is ApproachNavigationPhase { IsMissedApproach: true } next); i++)
+            {
+                highest = Math.Max(highest, HighestAtcFloorFt(next.Fixes, 0));
+            }
+        }
+
+        return ((highest > 0) && (highest >= ctx.Aircraft.Altitude)) ? highest : null;
+    }
+
+    private static double HighestAtcFloorFt(IReadOnlyList<ApproachFix> fixes, int from)
     {
         double highest = 0;
-        for (int i = _currentFixIndex; i < Fixes.Count; i++)
+        for (int i = from; i < fixes.Count; i++)
         {
-            if (Fixes[i].Altitude is { Source: CifpAltitudeRestrictionSource.Atc } crossing)
+            if (fixes[i].Altitude is { Source: CifpAltitudeRestrictionSource.Atc } crossing)
             {
                 highest = Math.Max(highest, FloorFt(crossing));
             }
         }
 
-        return ((highest > 0) && (highest >= altitudeFt)) ? highest : null;
+        return highest;
+    }
+
+    /// <summary>
+    /// Where missed fixes flown, <paramref name="fixes"/>, start among the clearance's missed fixes
+    /// <paramref name="published"/>: they are the tail of them, from the start or from a fix a re-fly began at, so fix
+    /// <c>i</c> is published fix <c>offset + i</c>. Null when they are not that tail (a missed lead-in's fixes).
+    /// </summary>
+    internal static int? MissedTailOffset(IReadOnlyList<ApproachFix> fixes, IReadOnlyList<ApproachFix> published)
+    {
+        int offset = published.Count - fixes.Count;
+        if (offset < 0)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < fixes.Count; i++)
+        {
+            if (!fixes[i].Name.Equals(published[offset + i].Name, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+        }
+
+        return offset;
     }
 
     /// <summary>The procedure's missed fixes as the clearance carries them, unstamped; this phase's when it carries none.</summary>

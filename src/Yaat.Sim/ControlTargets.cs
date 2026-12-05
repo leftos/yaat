@@ -209,8 +209,10 @@ public class ControlTargets
     /// ended on its own, or a DCT, a vector or a CFIX at another fix ended it). A CFIX naming one that is no longer on the
     /// route is refused as already past. A new route keeps the list, since the on-route check comes first: a fix on the new
     /// route is stamped in place and one behind the aircraft stays behind. WARP, the live-traffic assume, a go-around's start
-    /// and a missed approach's start begin it again (<see cref="ClearSequencedFixes"/>), and a hold forgets its own fix when
-    /// it starts (<see cref="ForgetFix"/>). Null after restoring a snapshot that held none, an older one included; null and
+    /// and the start of a missed approach's first leg (no missed navigation or missed hold directly before it) begin it again
+    /// (<see cref="ClearSequencedFixes"/>); a later missed leg (a lead-in, the rest, a re-fly) forgets only its own fixes, a
+    /// missed navigation records each fix it sequences, and a hold forgets its own fix when it starts (<see cref="ForgetFix"/>).
+    /// Null after restoring a snapshot that held none, an older one included; null and
     /// empty refuse nothing alike. The clearance-limit direct and synthetic arc vertices are never recorded.
     /// </summary>
     [JsonIgnore]
@@ -314,8 +316,9 @@ public class ControlTargets
     /// <summary>
     /// Starts the sequenced and dropped lists again, so no fix is behind the aircraft: WARP puts it somewhere new, the
     /// live-traffic assume takes over a track whose history the sim never flew, and a go-around's start
-    /// (<see cref="Phases.Tower.GoAroundPhase"/>) and a missed approach's start (<see cref="Phases.Approach.ApproachNavigationPhase"/>)
-    /// begin a new route. A hold touches only its own fix: it forgets it when it starts (<see cref="ForgetFix"/>) and records
+    /// (<see cref="Phases.Tower.GoAroundPhase"/>) and the start of a missed approach's first leg
+    /// (<see cref="Phases.Approach.ApproachNavigationPhase"/>) begin a new route. A hold touches only its own fix: it forgets
+    /// it when it starts (<see cref="ForgetFix"/>) and records
     /// it as passed when it ends on its own or a DCT, a vector or a CFIX at another fix ends it
     /// (<see cref="Phases.Approach.HoldingPatternPhase.RecordFixPassed"/>).
     /// </summary>

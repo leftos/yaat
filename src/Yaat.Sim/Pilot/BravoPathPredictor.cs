@@ -432,7 +432,22 @@ public static class BravoPathPredictor
         [
             .. approach.Fixes.Skip(first).Select(f => new PathWaypoint(new LatLon(f.Latitude, f.Longitude), rate, f.IsFlyOver)),
         ];
-        return new PhaseLeg(points, null, approach.IsMissedApproach ? LegEnd.StraightOnLastTrack : LegEnd.Continue);
+        return new PhaseLeg(points, null, EndsTheMissed(approach, lc.Aircraft.Phases) ? LegEnd.StraightOnLastTrack : LegEnd.Continue);
+    }
+
+    /// <summary>
+    /// Whether the approach leg is the missed approach's last navigation: a missed leg followed by another missed navigation
+    /// (a lead-in, then the rest) goes on to it; the last one flies on straight.
+    /// </summary>
+    private static bool EndsTheMissed(ApproachNavigationPhase approach, PhaseList? phases)
+    {
+        if (!approach.IsMissedApproach)
+        {
+            return false;
+        }
+
+        int at = phases?.Phases.IndexOf(approach) ?? -1;
+        return (at < 0) || (at + 1 >= phases!.Phases.Count) || (phases.Phases[at + 1] is not ApproachNavigationPhase { IsMissedApproach: true });
     }
 
     /// <summary>

@@ -2165,10 +2165,20 @@ public static class ApproachCommandHandler
     /// Build MAP navigation phases from pre-built missed approach fixes on the active approach clearance.
     /// Returns empty if no instrument approach, no procedure, or no MAP fixes.
     /// </summary>
-    internal static List<Phase> BuildMissedApproachPhases(AircraftState aircraft)
+    internal static List<Phase> BuildMissedApproachPhases(AircraftState aircraft) =>
+        (aircraft.Phases?.ActiveApproach?.Procedure is null) ? [] : BuildMissedApproachPhases(aircraft, 0);
+
+    /// <summary>
+    /// The missed approach's phases from its fix at <paramref name="fromFixIndex"/> (an index into the clearance's missed fixes,
+    /// so a fix named twice is told apart): the navigation from that fix with the fixes' published restrictions, then the
+    /// published hold. With <paramref name="fromFixIndex"/> past the last fix, the hold alone. A direct re-flies the missed
+    /// approach from a fix with it (<see cref="ApproachDirectTo"/>); a clearance restored from a snapshot carries no procedure,
+    /// and none is needed here. Empty with no missed fixes or for a visual approach.
+    /// </summary>
+    internal static List<Phase> BuildMissedApproachPhases(AircraftState aircraft, int fromFixIndex)
     {
         ApproachClearance? clearance = aircraft.Phases?.ActiveApproach;
-        if (clearance?.Procedure is null || clearance.MissedApproachFixes.Count == 0)
+        if ((clearance is null) || (clearance.MissedApproachFixes.Count == 0) || (fromFixIndex < 0))
         {
             return [];
         }
@@ -2179,10 +2189,11 @@ public static class ApproachCommandHandler
             return [];
         }
 
-        var phases = new List<Phase>
+        var phases = new List<Phase>();
+        if (fromFixIndex < clearance.MissedApproachFixes.Count)
         {
-            new ApproachNavigationPhase { Fixes = clearance.MissedApproachFixes, IsMissedApproach = true },
-        };
+            phases.Add(new ApproachNavigationPhase { Fixes = [.. clearance.MissedApproachFixes.Skip(fromFixIndex)], IsMissedApproach = true });
+        }
 
         if (clearance.MapHold is { } hold)
         {
