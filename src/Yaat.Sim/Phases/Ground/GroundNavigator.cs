@@ -1020,6 +1020,19 @@ public sealed class GroundNavigator
     /// <summary>Whether the establish-straight gate is armed (<see cref="_reacquireArmed"/>).</summary>
     internal bool ReacquireArmed => _reacquireArmed;
 
+    /// <summary>
+    /// The lone bend (<see cref="LoneBendArc"/>) at the current straight's to-node, set up with the segment from the route; null
+    /// where the to-node is no lone bend, a stop, or the route end. While its arc is flown the straight is arrived at its node,
+    /// not early, and steered along the arc from its entry tangent point.
+    /// </summary>
+    private LoneBendArc? _loneBendAhead;
+
+    /// <summary>
+    /// The lone bend (<see cref="LoneBendArc"/>) at the current straight's from-node, set up with the segment from the route; null
+    /// where there is none. Until its exit tangent point the straight is steered along its arc and held to its curve speed.
+    /// </summary>
+    private LoneBendArc? _loneBendBehind;
+
     /// <summary>The chord chain around the current straight (<see cref="_chordChain"/>); null where no lead applies.</summary>
     internal IReadOnlyList<ChordChainPursuit.Chord>? ChordChain => _chordChain;
 
@@ -1087,7 +1100,8 @@ public sealed class GroundNavigator
         double segDepartureBearing = seg.Edge.DepartureBearing;
         double entryBearing = MidCurveEntryBearing(segmentPrimitive, ctx.Aircraft.Position) ?? segDepartureBearing;
         double headingDelta = new TrueHeading(entryBearing).AbsAngleTo(ctx.Aircraft.TrueHeading);
-        if (headingDelta > EntryAlignmentGateDeg(route, segDepartureBearing))
+        bool roundedByLoneBend = FlownLoneBend(ctx, LoneBendArc.At(route, route.CurrentSegmentIndex - 1), ahead: false) is not null;
+        if (headingDelta > EntryAlignmentGateDeg(route, segDepartureBearing, roundedByLoneBend))
         {
             _turnAboutRollOutOffsetFt = offsetLineFt;
             if (BuildEntryAlignmentArc(route, seg, ctx, headingDelta, heldLine) is { } alignment)
@@ -1194,13 +1208,15 @@ public sealed class GroundNavigator
     /// STRAIGHT incoming segment is a dogleg the fillet generator left unsmoothed (a GeoJSON shape-point or a non-arcable
     /// junction). Pure-pursuit orbits such a kink at the low corner speed, so the gate is lowered to round it with a
     /// closed-form slow-turn. A filleted corner has a Bézier (arc) incoming segment and a chord-chain bend stays far below
-    /// the geometry threshold, so neither lowers the gate. (Issue #213.)
+    /// the geometry threshold, so neither lowers the gate. (Issue #213.) Nor does a lone bend whose arc is flown
+    /// (<paramref name="roundedByLoneBend"/>, <see cref="LoneBendArc"/>): the aircraft arrives mid-arc, about half the turn
+    /// off the segment, and the arc rounds the rest.
     /// </summary>
-    private static double EntryAlignmentGateDeg(TaxiRoute route, double segDepartureBearing)
+    private static double EntryAlignmentGateDeg(TaxiRoute route, double segDepartureBearing, bool roundedByLoneBend)
     {
         int index = route.CurrentSegmentIndex;
         double incomingKinkDeg =
-            ((index > 0) && (route.Segments[index - 1].Edge.Edge is not GroundArc))
+            (!roundedByLoneBend && (index > 0) && (route.Segments[index - 1].Edge.Edge is not GroundArc))
                 ? GeoMath.AbsBearingDifference(route.Segments[index - 1].Edge.ArrivalBearing, segDepartureBearing)
                 : 0.0;
         return (incomingKinkDeg > UnfilletedKinkGeometryThresholdDeg) ? UnfilletedKinkAlignmentThresholdDeg : EntryAlignmentThresholdDeg;
@@ -3979,9 +3995,10 @@ public sealed class GroundNavigator
     /// </summary>
     /// <remarks>
     /// Where physics steers the straight (<see cref="RampSteers"/>), the target is not cleared, which would drop the yaw rate
-    /// for a tick. A next-segment bearing a nudge published this tick (<see cref="_nudgedThisTick"/>) is left for physics to
-    /// turn toward; any other target is set to the heading the aircraft has, so physics leaves the nose where it is and
-    /// bleeds the yaw rate it carries by one rate step. The straight's own steer replaces the target on its first tick.
+    /// for a tick. A steer the arrival published this tick (<see cref="_nudgedThisTick"/>: a nudge toward the next segment's
+    /// bearing, or a lone bend's arc steer) is left for physics to turn toward; any other target is set to the heading the
+    /// aircraft has, so physics leaves the nose where it is and bleeds the yaw rate it carries by one rate step. The straight's
+    /// own steer replaces the target on its first tick.
     /// </remarks>
     private void ReleaseHeadingHold(PhaseContext ctx, PathPrimitive primitive)
     {
@@ -5094,7 +5111,6 @@ public sealed class GroundNavigator
         StraightArrival arrival = ResolveStraightArrival(ctx, prim, edgeLengthNm, isLastSegment);
         bool isStopTarget = _currentNodeRequiredSpeed <= 0.0;
         double arrivalThresholdNm = arrival.ThresholdNm;
-        bool sharpCornerAhead = arrival.SharpCornerAhead;
         bool overshot = distNm > PrevDistToTarget && PrevDistToTarget < OvershootDetectionNm;
         bool stalledAtThreshold = ctx.Aircraft.GroundSpeed < 0.5 && distNm < arrivalThresholdNm + 0.001;
         bool straightArrived = distNm <= arrivalThresholdNm;
@@ -5114,14 +5130,7 @@ public sealed class GroundNavigator
 
         if (straightArrived || overshot || stalledAtThreshold || passedAlongTrack || stopTargetBehind)
         {
-            // Corrective nudge toward next segment bearing, bounded by turn rate.
-            // Skipped for a sharp upcoming corner: the entry-alignment slow-turn
-            // built next must start at the incoming heading to round tangent.
-            if (!sharpCornerAhead && _nextSegmentBearing is { } nextBrg)
-            {
-                double maxTurn = GroundYawRateNow(ctx) * ctx.DeltaSeconds;
-                Nudge(ctx, nextBrg, maxTurn);
-            }
+            SteerOnArrival(ctx, arrival);
             PrevDistToTarget = double.MaxValue;
             return NavigatorResult.ArrivedAtNode;
         }
@@ -5162,16 +5171,15 @@ public sealed class GroundNavigator
             }
         }
 
+        bearingToSteerDeg = LoneBendSteerDeg(ctx, bearingToSteerDeg);
         double maxTurnDeg = GroundYawRateNow(ctx) * ctx.DeltaSeconds;
         SteerToward(ctx, bearingToSteerDeg, maxTurnDeg);
 
         double lineOffsetFt = OffsetFromSegmentLineFt(ctx.Aircraft.Position, edgeLengthNm);
         _reacquireArmed &= (lineOffsetFt > ReacquireOffsetFt);
-        double targetSpeed = StraightTargetSpeed(
-            ctx,
-            new StraightApproach(distNm, arrival.TangentNm, lineOffsetFt),
-            isLastSegment,
-            isHoldShortCleared
+        double targetSpeed = Math.Min(
+            StraightTargetSpeed(ctx, new StraightApproach(distNm, arrival.TangentNm, lineOffsetFt), isLastSegment, isHoldShortCleared),
+            LoneBendSpeedCapKts(ctx)
         );
         PublishSpeed(ctx, targetSpeed);
 
@@ -5279,9 +5287,10 @@ public sealed class GroundNavigator
     /// <summary>
     /// Where a straight ends: its arrival threshold (nm), whether a sharp corner is rounded at its tangent point, the tangent
     /// length (nm) the braking curve aims the corner's speed at (zero where the node itself is the aim; on the offset line a
-    /// turn about holds, the arrival threshold, where the node turn begins).
+    /// turn about holds, the arrival threshold, where the node turn begins), and whether the straight ends on a lone bend's
+    /// arc (<see cref="LoneBendArc"/>), whose entry tangent point the braking curve then aims the bend's speed at.
     /// </summary>
-    private readonly record struct StraightArrival(double ThresholdNm, bool SharpCornerAhead, double TangentNm);
+    private readonly record struct StraightArrival(double ThresholdNm, bool SharpCornerAhead, double TangentNm, bool OnLoneBend);
 
     /// <summary>
     /// The straight's own approach to its to-node: <see cref="DistNm"/> to the node, the corner's <see cref="TangentNm"/> short
@@ -5345,6 +5354,11 @@ public sealed class GroundNavigator
     {
         bool shortEdge = edgeLengthNm < NodeArrivalThresholdNm * 1.5;
         bool isStopTarget = _currentNodeRequiredSpeed <= 0.0;
+        if (FlownLoneBend(ctx, _loneBendAhead, ahead: true) is { } bend)
+        {
+            return new StraightArrival(FinalNodeArrivalThresholdNm, SharpCornerAhead: false, bend.TangentFt / GeoMath.FeetPerNm, OnLoneBend: true);
+        }
+
         double cornerTurnDeg = (!_nextSegmentIsArc && _nextSegmentBearing is { } nb) ? GeoMath.AbsBearingDifference(prim.BearingDeg, nb) : 0.0;
         double thresholdNm = StraightArrivalThresholdNm(
             cornerTurnDeg,
@@ -5367,7 +5381,7 @@ public sealed class GroundNavigator
                 _cornerRoundingRadiusFt,
                 _turnAboutRollOutOffsetFt
             );
-            return new StraightArrival(offsetThresholdNm, SharpCornerAhead: true, TangentNm: offsetTangentNm);
+            return new StraightArrival(offsetThresholdNm, SharpCornerAhead: true, TangentNm: offsetTangentNm, OnLoneBend: false);
         }
 
         if (isStopTarget && PlansStopsOnSubTicks)
@@ -5376,7 +5390,7 @@ public sealed class GroundNavigator
         }
 
         double tangentNm = sharpCornerAhead ? Math.Min(RoundedCornerTangentNm(_cornerRoundingRadiusFt, cornerTurnDeg), thresholdNm) : 0.0;
-        return new StraightArrival(thresholdNm, sharpCornerAhead, tangentNm);
+        return new StraightArrival(thresholdNm, sharpCornerAhead, tangentNm, OnLoneBend: false);
     }
 
     /// <summary>
@@ -5734,9 +5748,7 @@ public sealed class GroundNavigator
         // Quadratic scaling by heading error so the aircraft slows during
         // large re-alignments. On a Bézier this is ~1 (we write the exact
         // tangent heading each tick) so it is a no-op.
-        double bearingDeg = _currentPrimitive is PathPrimitiveBezier bezPrim
-            ? bezPrim.Curve.TangentBearing(_bezierT)
-            : GeoMath.BearingTo(ctx.Aircraft.Position, new LatLon(TargetLat, TargetLon));
+        double bearingDeg = HeadingScaleBearingDeg(ctx);
         double angleDiff = ctx.Aircraft.TrueHeading.AbsAngleTo(new TrueHeading(bearingDeg));
         double speedFraction = HeadingSpeedFraction(angleDiff);
 
@@ -5767,6 +5779,42 @@ public sealed class GroundNavigator
 
         return target;
     }
+
+    /// <summary>
+    /// The bearing (deg) the heading-error speed scaling measures the nose against: a Bézier's tangent, a flown lone bend's
+    /// path tangent at the aircraft's foot (<see cref="LoneBendTangentDeg"/>), otherwise the bearing to the target node.
+    /// </summary>
+    private double HeadingScaleBearingDeg(PhaseContext ctx)
+    {
+        if (_currentPrimitive is PathPrimitiveBezier bezPrim)
+        {
+            return bezPrim.Curve.TangentBearing(_bezierT);
+        }
+
+        return LoneBendTangentDeg(ctx) ?? GeoMath.BearingTo(ctx.Aircraft.Position, new LatLon(TargetLat, TargetLon));
+    }
+
+    /// <summary>
+    /// The path tangent (deg) at the aircraft's foot on a lone bend whose arc is flown this tick and whose arc the foot has
+    /// reached and not passed (<see cref="LoneBendArc.TangentDegAt"/>); null otherwise. The bend behind comes first, until the
+    /// foot passes its exit tangent point, then the bend ahead (the order <see cref="LoneBendSteerDeg"/> steers in). On the arc
+    /// the target node swings abeam, so the bearing to it is no measure of the nose's error.
+    /// </summary>
+    private double? LoneBendTangentDeg(PhaseContext ctx)
+    {
+        if (_currentPrimitive is not PathPrimitiveStraight)
+        {
+            return null;
+        }
+
+        LatLon position = ctx.Aircraft.Position;
+        return ArcTangentDegAt(FlownLoneBend(ctx, _loneBendBehind, ahead: false), position)
+            ?? ArcTangentDegAt(FlownLoneBend(ctx, _loneBendAhead, ahead: true), position);
+    }
+
+    /// <summary>The path tangent (deg) of <paramref name="bend"/> at the foot of <paramref name="position"/> while that foot is on its arc.</summary>
+    private static double? ArcTangentDegAt(LoneBendArc? bend, LatLon position) =>
+        (bend is { } arc) && (arc.FootFt(position) is var footFt and >= 0.0) && (footFt <= arc.ArcFt) ? arc.TangentDegAt(footFt) : null;
 
     /// <summary>
     /// The fraction of <see cref="MaxSpeedKts"/> the heading-error speed scaling allows with the nose
@@ -6309,15 +6357,128 @@ public sealed class GroundNavigator
         && (GeoMath.AbsBearingDifference(segBearingDeg, chain[_chordChainCurrent].BearingDeg) <= ChordChainLineToleranceDeg);
 
     /// <summary>
-    /// The curve speed cap (kts) at the node where segment <paramref name="turnNodeSegIdx"/> ends, between two straight
-    /// segments (<see cref="ChordChainPursuit.NodeCapKts"/>); unbounded at the route end, beside an arc, or at a node that is not
-    /// gentle.
+    /// The steering geometry the current straight's set-up derives from <paramref name="route"/>: the chord chain
+    /// (<see cref="BuildChordChain"/>) and the lone bends at either end (<see cref="_loneBendAhead"/>, none where the to-node
+    /// <paramref name="endsAtTarget"/>, a stop or the route end; <see cref="_loneBendBehind"/>).
     /// </summary>
-    private static double GentleNodeCapKts(TaxiRoute route, int turnNodeSegIdx)
+    private void BuildSteeringGeometry(TaxiRoute route, Func<int, bool> isHoldShortCleared, bool endsAtTarget)
+    {
+        (_chordChain, _chordChainCurrent) = BuildChordChain(route, _routeWalkLegs, isHoldShortCleared);
+        _chordChainCurrentStartFt = ChainStartFt(_chordChain, _chordChainCurrent);
+        _loneBendAhead = endsAtTarget ? null : LoneBendArc.At(route, route.CurrentSegmentIndex);
+        _loneBendBehind = LoneBendArc.At(route, route.CurrentSegmentIndex - 1);
+        if (Log.IsEnabled(LogLevel.Debug) && ((_loneBendAhead is not null) || (_loneBendBehind is not null)))
+        {
+            Log.LogDebug(
+                "[Nav] seg={SegIdx}: lone bend ahead R={AheadR} ft, behind R={BehindR} ft",
+                route.CurrentSegmentIndex,
+                _loneBendAhead?.RadiusFt.ToString("F0") ?? "(none)",
+                _loneBendBehind?.RadiusFt.ToString("F0") ?? "(none)"
+            );
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="bend"/> where its arc is flown this tick: physics steers, no line-up, no turn-about line, and the line flown
+    /// within <see cref="ChordChainLineToleranceDeg"/> of the bend's in-leg (<paramref name="ahead"/>, the bend at the straight's
+    /// to-node) or out-leg (the bend at its from-node). Null otherwise.
+    /// </summary>
+    private LoneBendArc? FlownLoneBend(PhaseContext ctx, LoneBendArc? bend, bool ahead)
+    {
+        if ((bend is not { } arc) || !RampSteers(ctx) || (ctx.Aircraft.Phases is { CurrentPhase: Tower.LineUpPhase }))
+        {
+            return null;
+        }
+
+        double segBearingDeg = GeoMath.BearingTo(new LatLon(_segmentFromLat, _segmentFromLon), new LatLon(TargetLat, TargetLon));
+        double legBearingDeg = ahead ? arc.InBearingDeg : arc.OutBearingDeg;
+        bool onLeg = GeoMath.AbsBearingDifference(segBearingDeg, legBearingDeg) <= ChordChainLineToleranceDeg;
+        return (onLeg && !_turnAboutSquareStopLine && (_turnAboutRollOutOffsetFt <= 0.0)) ? arc : null;
+    }
+
+    /// <summary>
+    /// The steer on the tick a straight is arrived at: a corrective nudge toward the next segment's bearing, bounded by the
+    /// turn rate; none for a sharp upcoming corner, whose entry-alignment slow-turn must start at the incoming heading to round
+    /// tangent; and on a lone bend's arc (<see cref="StraightArrival.OnLoneBend"/>) the arc's own steer, so the nose keeps the
+    /// yaw rate it is turning at across the node instead of bleeding it off for a tick.
+    /// </summary>
+    private void SteerOnArrival(PhaseContext ctx, StraightArrival arrival)
+    {
+        double maxTurn = GroundYawRateNow(ctx) * ctx.DeltaSeconds;
+        if (arrival.OnLoneBend)
+        {
+            SteerToward(ctx, LoneBendSteerDeg(ctx, ctx.Aircraft.TrueHeading.Degrees), maxTurn);
+            _nudgedThisTick = RampSteers(ctx);
+        }
+        else if (!arrival.SharpCornerAhead && _nextSegmentBearing is { } nextBrg)
+        {
+            Nudge(ctx, nextBrg, maxTurn);
+        }
+    }
+
+    /// <summary>
+    /// The share of the nose wheel's lag (<see cref="LoneBendArc.LagFt"/>) the steer leads the arc's tangent by into the bend,
+    /// up to the node: under the whole lag the ramp-in starts early enough to swing the apex inside the arc.
+    /// </summary>
+    private const double LoneBendEntryLeadShare = 0.75;
+
+    /// <summary>
+    /// The share of the nose wheel's lag (<see cref="LoneBendArc.LagFt"/>) the steer leads the arc's tangent by out of the
+    /// bend, past the node: the heading error the ramp carries at the exit tangent point eases out after it, so the
+    /// roll-out is led by more than the whole lag or it overshoots the out-leg.
+    /// </summary>
+    private const double LoneBendExitLeadShare = 1.5;
+
+    /// <summary>
+    /// The straight steer on a lone bend's arc (<see cref="LoneBendArc.SteerDeg"/>), at the straight's pure-pursuit look-ahead
+    /// for this speed (<see cref="StraightLookAheadFt"/>) and led by a share of the nose wheel's lag
+    /// (<see cref="LoneBendEntryLeadShare"/>, <see cref="LoneBendExitLeadShare"/>): along the bend behind until the foot passes its
+    /// exit tangent point, then toward the bend ahead once the look-ahead or the lead reaches its entry tangent point;
+    /// <paramref name="bearingDeg"/> otherwise.
+    /// </summary>
+    private double LoneBendSteerDeg(PhaseContext ctx, double bearingDeg)
+    {
+        double speedFtPerSec = ctx.Aircraft.IndicatedAirspeed * GeoMath.FeetPerNm / 3600.0;
+        double lookAheadFt = StraightLookAheadFt(ctx, 2.0 * speedFtPerSec * ctx.DeltaSeconds, speedFtPerSec);
+        LatLon position = ctx.Aircraft.Position;
+        if ((FlownLoneBend(ctx, _loneBendBehind, ahead: false) is { } behind) && (behind.FootFt(position) < behind.ArcFt))
+        {
+            return behind.SteerDeg(position, lookAheadFt, LoneBendExitLeadShare * behind.LagFt(ctx.Category, speedFtPerSec));
+        }
+
+        if (FlownLoneBend(ctx, _loneBendAhead, ahead: true) is { } ahead)
+        {
+            double leadFt = LoneBendEntryLeadShare * ahead.LagFt(ctx.Category, speedFtPerSec);
+            return (ahead.FootFt(position) + Math.Max(lookAheadFt, leadFt) > 0.0) ? ahead.SteerDeg(position, lookAheadFt, leadFt) : bearingDeg;
+        }
+
+        return bearingDeg;
+    }
+
+    /// <summary>
+    /// The lone bend behind's curve speed (<see cref="LoneBendArc.CapKts"/>) while the foot is still on its arc, so the arc's
+    /// second half is flown at the speed its first half was entered at; unbounded otherwise.
+    /// </summary>
+    private double LoneBendSpeedCapKts(PhaseContext ctx) =>
+        (FlownLoneBend(ctx, _loneBendBehind, ahead: false) is { } behind) && (behind.FootFt(ctx.Aircraft.Position) < behind.ArcFt)
+            ? behind.CapKts(ctx.Category)
+            : double.MaxValue;
+
+    /// <summary>
+    /// The curve speed cap (kts) at the node where segment <paramref name="turnNodeSegIdx"/> ends, between two straight
+    /// segments: a lone bend's arc speed (<see cref="LoneBendArc.CapKts"/>) at a lone bend, else the 3-node curve cap
+    /// (<see cref="ChordChainPursuit.NodeCapKts"/>); unbounded at the route end, beside an arc, or at a node that is not gentle.
+    /// </summary>
+    private static double GentleNodeCapKts(TaxiRoute route, int turnNodeSegIdx, AircraftCategory category)
     {
         if (turnNodeSegIdx + 1 >= route.Segments.Count)
         {
             return double.MaxValue;
+        }
+
+        if (LoneBendArc.At(route, turnNodeSegIdx) is { } bend)
+        {
+            return bend.CapKts(category);
         }
 
         DirectionalEdge into = route.Segments[turnNodeSegIdx].Edge;
@@ -6391,7 +6552,7 @@ public sealed class GroundNavigator
 
             _currentNodeRequiredSpeed = Math.Min(
                 CurrentCornerSpeedKts(ctx.Category, turnAngle, intoNm, outNm),
-                GentleNodeCapKts(route, route.CurrentSegmentIndex)
+                GentleNodeCapKts(route, route.CurrentSegmentIndex, ctx.Category)
             );
         }
         else
@@ -6403,8 +6564,7 @@ public sealed class GroundNavigator
             _nextSegmentIsShort = false;
         }
 
-        (_chordChain, _chordChainCurrent) = BuildChordChain(route, _routeWalkLegs, isHoldShortCleared);
-        _chordChainCurrentStartFt = ChainStartFt(_chordChain, _chordChainCurrent);
+        BuildSteeringGeometry(route, isHoldShortCleared, stopsAtTarget || isLastSegment);
 
         // Forward walk: collect future speed constraints. Nothing past a target the aircraft must stop at is planned: the
         // owning phase aims the target at the bar's painted stop, which sits back from the node, so a later stop measured
@@ -6552,7 +6712,12 @@ public sealed class GroundNavigator
         if (!IsSlowTurnCorner(turnAngle, next.Edge.Edge is GroundArc))
         {
             (double intoNm, double outNm) = CornerLegsNm(route, segIdx, turnAngle);
-            return (Math.Min(CornerSpeed(ctx.Category, turnAngle, intoNm, outNm), GentleNodeCapKts(route, segIdx)), nodeDistNm, false);
+            double loneBendTangentNm = (LoneBendArc.At(route, segIdx)?.TangentFt ?? 0.0) / GeoMath.FeetPerNm;
+            return (
+                Math.Min(CornerSpeed(ctx.Category, turnAngle, intoNm, outNm), GentleNodeCapKts(route, segIdx, ctx.Category)),
+                nodeDistNm - loneBendTangentNm,
+                false
+            );
         }
 
         double deflectionDeg = GeoMath.AbsBearingDifference(seg.Edge.DepartureBearing, next.Edge.DepartureBearing);

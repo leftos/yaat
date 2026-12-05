@@ -273,7 +273,15 @@ public class Issue1429SfoChordChainTrackingTests(ITestOutputHelper output)
         run.CheckedSubTicks++;
         CheckNodeCap(run, aircraft, diag, t);
         double floorKts =
-            Math.Min(CategoryPerformance.TaxiSpeed(run.Category), CurrentNodeCurveKts(aircraft.Ground.AssignedTaxiRoute)) - CurveSpeedToleranceKts;
+            Math.Min(
+                Math.Min(CategoryPerformance.TaxiSpeed(run.Category), CurrentNodeCurveKts(aircraft.Ground.AssignedTaxiRoute, run.Category)),
+                LoneBendBehindKts(
+                    aircraft.Ground.AssignedTaxiRoute,
+                    aircraft.Position,
+                    aircraft.GroundSpeed * GeoMath.FeetPerNm / 3600.0 / SimulationEngine.PhysicsSubTickRate,
+                    run.Category
+                )
+            ) - CurveSpeedToleranceKts;
         double headingFraction = GroundNavigator.HeadingSpeedFraction(HeadingErrorDeg(aircraft, layout, diag));
         bool braking = (diag.BrakingLimitKts < floorKts) || (CategoryPerformance.TaxiSpeed(run.Category) * headingFraction < floorKts);
         bool reacquire = (diag.TargetSpeedKts <= GroundNavigator.ReacquireSpeedKts) && (diag.BrakingLimitKts > GroundNavigator.ReacquireSpeedKts);
@@ -294,7 +302,7 @@ public class Issue1429SfoChordChainTrackingTests(ITestOutputHelper output)
     private static void CheckNodeCap(PassRun run, AircraftState aircraft, NavTickDiag diag, double t)
     {
         TaxiRoute? route = aircraft.Ground.AssignedTaxiRoute;
-        double capKts = CurrentNodeCurveKts(route);
+        double capKts = CurrentNodeCurveKts(route, run.Category);
         if ((capKts >= CategoryPerformance.TaxiSpeed(run.Category)) || (CurrentNodeTurnDeg(route) >= GroundNavigator.EntryAlignmentThresholdDeg))
         {
             return;
@@ -319,12 +327,32 @@ public class Issue1429SfoChordChainTrackingTests(ITestOutputHelper output)
             ? GeoMath.AbsBearingDifference(aircraft.TrueHeading.Degrees, GeoMath.BearingTo(aircraft.Position, node.Position))
             : 0.0;
 
-    /// <summary>The curve speed (kts) at the current segment's end node: √(0.13 g × R) on its circumradius, unbounded off a chord pair.</summary>
-    private static double CurrentNodeCurveKts(TaxiRoute? route)
+    /// <summary>
+    /// The lone bend's cap (kts) for <paramref name="category"/> while <paramref name="position"/>'s foot is still on the arc of a
+    /// lone bend at the current segment's from-node (YAAT-3463: the arc's second half is flown at its cap), or left it within
+    /// the sub-tick's travel <paramref name="subTickFt"/> (the navigator set the target from the pose before physics moved it);
+    /// unbounded otherwise.
+    /// </summary>
+    private static double LoneBendBehindKts(TaxiRoute? route, LatLon position, double subTickFt, AircraftCategory category) =>
+        (route is not null) && (LoneBendArc.At(route, route.CurrentSegmentIndex - 1) is { } bend) && (bend.FootFt(position) < bend.ArcFt + subTickFt)
+            ? bend.CapKts(category)
+            : double.MaxValue;
+
+    /// <summary>
+    /// The curve speed (kts) at the current segment's end node: on a lone 15-45 deg bend (YAAT-3463,
+    /// <see cref="LoneBendArc"/>) the lone bend's cap for <paramref name="category"/>; otherwise √(0.13 g × R) on its
+    /// circumradius, unbounded off a chord pair.
+    /// </summary>
+    private static double CurrentNodeCurveKts(TaxiRoute? route, AircraftCategory category)
     {
         if ((route?.CurrentSegment is not { Edge.Edge: GroundEdge } seg) || (route.CurrentSegmentIndex + 1 >= route.Segments.Count))
         {
             return double.MaxValue;
+        }
+
+        if (LoneBendArc.At(route, route.CurrentSegmentIndex) is { } bend)
+        {
+            return bend.CapKts(category);
         }
 
         TaxiRouteSegment next = route.Segments[route.CurrentSegmentIndex + 1];

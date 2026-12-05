@@ -434,8 +434,9 @@ public class GroundNavigatorSteeringRampTests(ITestOutputHelper output)
         Assert.True(onArcFt <= 5.0, $"{where}: {onArcFt:F2} ft off the arc");
     }
 
-    // YAAT-2751: an unfilleted 35-40 deg bend, under the ramp at 15 kt: the nose turns one way through the node (no swing
-    // toward it and back) until it reaches the next bearing, and after the bend the aircraft is within 10 ft of the line.
+    // YAAT-2751: an unfilleted 35-40 deg bend, under the ramp at 15 kt: the nose turns one way through the node (no perceptible
+    // swing toward it and back: under 0.01 deg, the numerical noise of the YAAT-3463 lone-bend arc) until it reaches the next
+    // bearing, and after the bend the aircraft is within 10 ft of the line.
     [Fact]
     public void ThirtyFiveToFortyDegreeBend_Ramp_NoSwingAtTheNode_NoOrbitNoOvershoot()
     {
@@ -450,7 +451,7 @@ public class GroundNavigatorSteeringRampTests(ITestOutputHelper output)
         double afterFt = MaxOffsetPastNodeFt(trace, route.Segments[1]);
         double reversalDeg = MaxHeadingReversalDeg(trace, post.FromNode.Position, inDeg, post.DepartureBearing);
         output.WriteLine($"{where}: {RouteText(route)}; after the bend {afterFt:F2} ft, heading reversal {reversalDeg:F4} deg");
-        Assert.True(reversalDeg <= 1e-6, $"{where}: the heading swung back {reversalDeg:F4} deg through the node");
+        Assert.True(reversalDeg <= 0.01, $"{where}: the heading swung back {reversalDeg:F6} deg through the node");
         Assert.True(afterFt <= 10.0, $"{where}: {afterFt:F2} ft off the line after the bend");
     }
 

@@ -41,6 +41,7 @@ public sealed class GroundPhaseConvention
             "FollowRoutePlanner.cs",
             "GroundNavigator.cs",
             "GroundStopBraking.cs",
+            "LoneBendArc.cs",
             "PathPrimitive.cs",
             "PathPrimitiveBuilder.cs",
             "RunwayTailClearance.cs",

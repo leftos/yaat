@@ -43,7 +43,7 @@
 - The flight strip editor no longer treats an aircraft the scenario cannot load as an arrival.
 - The Scenario Editor no longer warns about an aircraft type that YAAT flies as a similar type.
 - The Radar View's SSA shows the real-world UTC time and keeps running while the scenario is paused.
-- Taxiing aircraft hold taxi speed through gentle curves, such as KSFO's L-F connector and taxiway B1, instead of crawling through them.
+- Taxiing aircraft keep taxi speed through gentle curves like KSFO's L-F connector and B1, and track 15–45° bends on the centreline instead of cutting them.
 - Landing aircraft turn off onto high-speed exits like KSFO 28R's T at exit speed, and one held on its exit stops short of the next runway's bar.
 - A queued or conditional DCT that no longer keeps the cleared approach cancels it when it fires, as a typed one does, instead of doing nothing.
 - The Scenario Editor asks about an ARTCC the server stopped listing only after any open question, never again once kept, and never downloads it twice.
