@@ -216,8 +216,6 @@
 
 ## Bug reports and feature requests
 
-- [/] YAAT-3424 Taxi crawls through gentle curves at KSFO: the L-F connector (AAL436) and B1 (EJA837) · release vNext
-- [/] YAAT-3423 Landing aircraft turn off KSFO 28R onto T too slowly (SKW862) · release vNext
 - [/] YAAT-3457 Standardize fonts, padding and context-menu styling, add Light and Match Windows themes (contributed fork branch) · release vNext
 - [!] YAAT-539 vTBFM: follow each user's chosen YAAT room (contributed PR)
 
@@ -1692,6 +1690,7 @@
 - [ ] YAAT-3430 ERAM declutter levels on Ctrl+Shift+D in the Radar View · release vNext+1
 - [ ] YAAT-3442 Radar View STARS: route the *T / RBL measure responses through the CRC-parity feedback funnel
 - [ ] YAAT-3464 Send a map click's location with Scope STARS DA and VP entries
+- [ ] YAAT-3478 Settings shows and exports a stale TDLS theme after a Facility Menu toggle made while it is open
 
 ## Client-driver MCP and automation pipe
 
