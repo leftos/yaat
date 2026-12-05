@@ -5,7 +5,7 @@
 ## Do first
 
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
-- [ ] YAAT-3463 Track isolated gentle taxiway bends on the centreline at taxi speed instead of cutting them · release vNext — High · Taxi navigator: speed, braking and turns
+- [/] YAAT-3463 Track isolated gentle taxiway bends on the centreline at taxi speed instead of cutting them · release vNext — High · Taxi navigator: speed, braking and turns
 - [ ] YAAT-3468 Track the KSFO B1 S-bend within 5 ft: chord-chain lead across a chain exit at low speed — High · Taxi navigator: speed, braking and turns
 
 ## PUSHP command (feat/pushp-command)
@@ -1130,9 +1130,8 @@
 
 ## Approaches and holds
 
-### 1 Defects (18/57 done)
+### 1 Defects (19/57 done)
 - [ ] YAAT-3214 DCT to a missed-approach fix keeps the rest of the missed approach and its hold · release vNext
-- [ ] YAAT-3213 Fly altitude and crossing restrictions the aviation way after a DCT on a cleared approach · release vNext
 - [ ] YAAT-48 Check the SFO I28L MAP/DA (65 ft) against CIFP
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
 - [ ] YAAT-134 Procedure-turn leftovers: HOLDP magnetic course, LOC declination, navaid key
@@ -1193,7 +1192,7 @@
 - [ ] YAAT-3467 Honour a crossing below the path but above the stepdown minimum on an approach without vertical guidance
 - [ ] YAAT-3470 End speed control at the FAF or 5 NM, whichever is closer to the runway, not a flat 5 NM
 
-### 3 Hygiene and tests (1/9 done)
+### 3 Hygiene and tests (1/10 done)
 - [ ] YAAT-147 Give ApproachGateDatabase a scoped override; fix the XRWY refusal wording
 - [ ] YAAT-149 Test a published FAF inside 5 NM in FinalApproachFix.IsInside
 - [ ] YAAT-841 Tidy the visual-approach and towered-airport code paths after YAAT-828
@@ -1202,6 +1201,7 @@
 - [ ] YAAT-2389 Split ApproachCommandHandler.SelectBestTransition under the 100-line limit
 - [ ] YAAT-3127 Check KOAK 28R's runway length in the test navdata and align ScenarioRunwaySignals with towered CVA
 - [ ] YAAT-3398 Pin the approach altitude hold across a rewind past the turn fix and across a DCT that skips the turn
+- [ ] YAAT-3479 Test a queued DCT plus CFIX at the hold-in-lieu fix that fires during the hold
 
 ### No milestone
 - [ ] YAAT-2362 HOLDP to a fix on the route: keep the route and compute the entry at the fix
@@ -1216,7 +1216,6 @@
 - [ ] YAAT-3406 Fly no hold-in-lieu on a DCT to an RNAV IF/IAF from inside its TAA NoPT sector
 - [ ] YAAT-3407 Decide the speed after a DCT rebuilds the approach from a vectored intercept that had slowed to 1.3 x FAS
 - [ ] YAAT-3431 A lone CFIX on a cleared approach cancels the approach clearance instead of stamping the fix
-- [/] YAAT-3443 A queued DCT that no longer keeps the approach silently does nothing when its AT trigger fires · release vNext
 - [ ] YAAT-3448 Kept-DCT crossing follow-ups: hold-in-lieu ignores a later crossing, lead-in copies lose published altitudes, queued refusals unspoken
 - [ ] YAAT-3449 Speak the unable when a queued block's crossing is refused at fire time
 - [ ] YAAT-3450 Keep the approach on a DCT with a crossing issued inside a hold-in-lieu or procedure turn
