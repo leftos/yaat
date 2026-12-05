@@ -3829,8 +3829,9 @@ public static class CommandDispatcher
     /// phase-transparent command (squawk, ident, say, strip op), a gate bypass
     /// (<see cref="IsPhaseTransparentCommand"/>'s RFIS/RTIS/REPORT family and <see cref="IsSimControlBypass"/>'s
     /// WARP/WARPG) and an unsupported verb never do: they apply, or are refused, without the phase being
-    /// consulted. <see cref="DispatchWithPhase"/>'s driver selection and the deferred-dispatch pushback hold
-    /// share this, so the two cannot drift on what the gate sees.
+    /// consulted. <see cref="DispatchWithPhase"/>'s driver selection, the deferred-dispatch pushback hold, the idle
+    /// queue's acceptance pre-check (<c>FlightPhysics.IdlePhaseAcceptsBlock</c>) and <c>ApproachDirectTo</c> all share
+    /// it, so no two of them can drift on what the gate sees.
     /// </summary>
     internal static bool ReachesPhaseGate(ParsedCommand cmd)
     {
@@ -4011,7 +4012,7 @@ public static class CommandDispatcher
     /// final approach and its landing clearance. Every phase that lists Follow covers both without a FollowForce
     /// arm of its own, and no phase can clear a chain the plain verb would have kept.
     /// </summary>
-    private static CanonicalCommandType PhaseGateType(CanonicalCommandType cmd) =>
+    internal static CanonicalCommandType PhaseGateType(CanonicalCommandType cmd) =>
         cmd == CanonicalCommandType.FollowForce ? CanonicalCommandType.Follow : cmd;
 
     /// <summary>

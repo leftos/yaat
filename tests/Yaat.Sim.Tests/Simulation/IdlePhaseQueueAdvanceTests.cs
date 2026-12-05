@@ -174,6 +174,99 @@ public class IdlePhaseQueueAdvanceTests
     }
 
     /// <summary>
+    /// Keep-green pin of the transparent family: RFIS and RTIS sit in the broad CommandDescriber.IsPhaseTransparent list
+    /// the idle pre-check already skips, so a queued block holding one advances once the aircraft idles after pushback,
+    /// exactly as the same command dispatched directly applies.
+    /// </summary>
+    [Theory]
+    [InlineData("RFIS")]
+    [InlineData("RTIS")]
+    public void PushThenTransparentReport_AdvancesAfterPushback(string command)
+    {
+        ParseResult<ParsedCommand> parse = CommandParser.Parse(command);
+        Assert.True(parse.IsSuccess, parse.Reason);
+
+        SimulationEngine? engine = BuildEngine();
+        if (engine is null)
+        {
+            _output.WriteLine("Skipped: OAK layout not available");
+            return;
+        }
+
+        AircraftState ac = AddParked(engine);
+        CommandResult result = engine.SendCommand(ac.Callsign, $"PUSH; {command}");
+        Assert.True(result.Success, result.Message);
+        Assert.Contains(ac.Queue.Blocks, b => !b.IsApplied && (b.Description ?? "").Contains(command, System.StringComparison.Ordinal));
+
+        // The idle phase and the queued apply land in the same sub-tick (PhaseRunner.Tick in PreTick installs the
+        // hold, then FlightPhysics.Update applies the block), so the block is already applied when the phase is first
+        // observable here; the after-dispatch Contains above is what pins that it was neither applied early nor lost.
+        TickUntil(engine, 90, () => ac.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
+        Assert.IsType<HoldingAfterPushbackPhase>(ac.Phases?.CurrentPhase);
+        int warningsAtIdle = ac.PendingWarnings.Count;
+
+        TickUntil(engine, 120, () => ac.Queue.Blocks.All(b => b.IsApplied));
+
+        DumpQueue(ac);
+        Assert.IsType<HoldingAfterPushbackPhase>(ac.Phases?.CurrentPhase);
+        Assert.All(ac.Queue.Blocks, b => Assert.True(b.IsApplied, $"block '{b.Description}' never applied"));
+        Assert.True(
+            ac.PendingWarnings.Count <= warningsAtIdle + 1,
+            $"Queued {command} generated warning spam: {ac.PendingWarnings.Count - warningsAtIdle} new warnings"
+        );
+    }
+
+    /// <summary>
+    /// A WARP is a sim-control bypass the dispatcher's phase gate never consults: dispatched directly it applies in
+    /// any phase. Queued behind PUSH it was judged by the idle phase instead (HoldingAfterPushbackPhase rejects it) and
+    /// waited forever, although nothing was there for the gate to protect.
+    /// </summary>
+    [Fact]
+    public void PushThenWarp_AppliesAfterPushback()
+    {
+        ParseResult<ParsedCommand> parse = CommandParser.Parse("WARP SUNOL");
+        Assert.True(parse.IsSuccess, parse.Reason);
+
+        SimulationEngine? engine = BuildEngine();
+        if (engine is null)
+        {
+            _output.WriteLine("Skipped: OAK layout not available");
+            return;
+        }
+
+        AircraftState ac = AddParked(engine);
+        CommandResult result = engine.SendCommand(ac.Callsign, "PUSH; WARP SUNOL");
+        Assert.True(result.Success, result.Message);
+
+        // The WARP queues behind the push instead of applying at dispatch.
+        Assert.IsType<PushbackPhase>(ac.Phases?.CurrentPhase);
+        Assert.Contains(ac.Queue.Blocks, b => !b.IsApplied && (b.Description ?? "").Contains("WARP", System.StringComparison.Ordinal));
+        int warningsAtDispatch = ac.PendingWarnings.Count;
+
+        // A few seconds into the tow the WARP is still waiting its turn, not swallowed by the pushback phase.
+        for (int t = 0; t < 5; t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        Assert.IsType<PushbackPhase>(ac.Phases?.CurrentPhase);
+        Assert.Contains(ac.Queue.Blocks, b => !b.IsApplied && (b.Description ?? "").Contains("WARP", System.StringComparison.Ordinal));
+
+        // The pushback runs ~25-30 s; once the aircraft idles the pre-check must let the WARP through. The idle phase
+        // and that apply share one sub-tick, so the phase is never observable with the block still unapplied.
+        TickUntil(engine, 90, () => ac.Queue.Blocks.All(b => b.IsApplied));
+
+        DumpQueue(ac);
+        Assert.All(ac.Queue.Blocks, b => Assert.True(b.IsApplied, $"block '{b.Description}' never applied"));
+        // The apply itself cleared the phase list: proof the WARP's handler ran, not an idle-phase accept.
+        Assert.Null(ac.Phases?.CurrentPhase);
+        Assert.True(
+            ac.PendingWarnings.Count <= warningsAtDispatch + 1,
+            $"Queued WARP generated warning spam: {ac.PendingWarnings.Count - warningsAtDispatch} new warnings"
+        );
+    }
+
+    /// <summary>
     /// Untriggered blocks must not advance while a moving (non-idle) phase is current: a HOLD
     /// queued behind TAXI stays unapplied while the aircraft is mid-route in TaxiingPhase.
     /// </summary>

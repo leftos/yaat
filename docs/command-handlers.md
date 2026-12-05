@@ -171,6 +171,8 @@ A fresh unconditional transmission supersedes queued work only on the axes it ta
    never clear a phase; routing them through normal dispatch lets `NavigationCommandHandler` apply them without disturbing the phase.
 4. **Sim-control bypass** → return `null`. `IsSimControlBypass` is just `Warp` / `WarpGround` — destructive teleports that wipe
    phase/queue/route *inside the handler*, so the gate has nothing to protect.
+
+   The idle-queue acceptance pre-check (`FlightPhysics.IdlePhaseAcceptsBlock`) skips exactly what steps 2-4 skip (`ReachesPhaseGate` false) and reads `FollowForce` as `Follow` through `PhaseGateType`, so a queued `WARP` never waits on an idle phase that rejects it.
 5. **Tower command** → `TryApplyTowerCommand` on the driver. If it returns non-null, the result is used and every **sibling** command in the same block is then applied via `ApplyParallelSibling` — transparent siblings through `ApplyCommand`, the rest through `ApplyNonTransparentSibling`.
 
    That decides a sibling the way a lone command is decided: `UnsupportedCommand` refuses the compound; a command that never reaches the gate (`ReachesPhaseGate` false: the phase-transparent family and `Warp` / `WarpGround`) applies via `ApplyCommand`; a tower handler with an arm for it claims it through `TryApplyTowerCommand`; otherwise `JudgeSiblingAtPhaseGate` asks the active phase's `CanAcceptCommand`.

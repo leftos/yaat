@@ -5176,29 +5176,26 @@ public static class FlightPhysics
     }
 
     /// <summary>
-    /// Acceptance pre-check of an idle block against the idle phase. Phase-transparent commands
-    /// (squawk family, say/report, ...) always pass — every ground hold phase nominally "Rejects"
-    /// them, yet they apply fine through BuildApplyAction. A WAIT is queue mechanics, not a
-    /// phase-interactive instruction — no phase accepts CanonicalCommandType.Wait. The check stops
-    /// at the first command that clears the idle phase: the commands after it are judged at apply
-    /// time by the phase it installs (BuildApplyAction re-reads the current phase per command), so
-    /// <c>TAXI ..., HS B</c> fires while holding after pushback even though that phase rejects HS.
+    /// Acceptance pre-check of an idle block against the idle phase. It judges exactly what the dispatcher's phase gate
+    /// judges — it skips every command <see cref="CommandDispatcher.ReachesPhaseGate"/> says never reaches the gate (the
+    /// phase-transparent squawk/say/strip family, the report/advisory/NODEL family, the sim-control bypass and
+    /// unsupported verbs),
+    /// because a direct dispatch applies or refuses those without consulting the phase. A WAIT is queue mechanics, not
+    /// a phase-interactive instruction — no phase accepts CanonicalCommandType.Wait. The check stops at the first
+    /// command that clears the idle phase: the commands after it are judged at apply time by the phase it installs
+    /// (BuildApplyAction re-reads the current phase per command), so <c>TAXI ..., HS B</c> fires while holding after
+    /// pushback even though that phase rejects HS.
     /// </summary>
     private static bool IdlePhaseAcceptsBlock(Phase idlePhase, IReadOnlyList<ParsedCommand> parsed)
     {
         foreach (ParsedCommand cmd in parsed)
         {
-            if (cmd is UnsupportedCommand or WaitCommand)
+            if ((cmd is WaitCommand) || !CommandDispatcher.ReachesPhaseGate(cmd))
             {
                 continue;
             }
 
-            CanonicalCommandType canonical = CommandDescriber.ToCanonicalType(cmd);
-            if (CommandDescriber.IsPhaseTransparent(canonical))
-            {
-                continue;
-            }
-
+            CanonicalCommandType canonical = CommandDispatcher.PhaseGateType(CommandDescriber.ToCanonicalType(cmd));
             CommandAcceptance acceptance = idlePhase.CanAcceptCommand(canonical);
             if (acceptance.IsRejected)
             {
