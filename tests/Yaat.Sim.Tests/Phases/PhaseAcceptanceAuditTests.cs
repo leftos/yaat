@@ -300,6 +300,47 @@ public class PhaseAcceptanceAuditTests
         Assert.False(acceptance.ClearsThePhase);
     }
 
+    /// <summary>
+    /// The 5 nm speed gate survives a snapshot round trip: a final approach phase restored from a snapshot taken inside
+    /// 5 nm of the threshold still refuses a speed-class command, and one taken outside it still allows it. Without the
+    /// distance on the DTO a restored final reads the <c>double.MaxValue</c> sentinel and would take a speed inside the
+    /// gate.
+    /// </summary>
+    [Theory]
+    [InlineData(3.0, true)]
+    [InlineData(8.0, false)]
+    public void FinalApproachPhase_SnapshotRoundTrip_KeepsTheSpeedGate(double distanceNm, bool rejected)
+    {
+        var phase = new FinalApproachPhase { DistanceToThresholdNm = distanceNm };
+
+        string json = JsonSerializer.Serialize(phase.ToSnapshot(), RecordingJsonOptions.Default);
+        FinalApproachPhaseDto dto = JsonSerializer.Deserialize<FinalApproachPhaseDto>(json, RecordingJsonOptions.Default)!;
+        var restored = FinalApproachPhase.FromSnapshot(dto);
+
+        CommandAcceptance acceptance = restored.CanAcceptCommand(CanonicalCommandType.Speed);
+        Assert.Equal(rejected, acceptance.IsRejected);
+        Assert.False(acceptance.ClearsThePhase);
+    }
+
+    /// <summary>
+    /// An unticked final approach phase carries the <c>double.MaxValue</c> distance sentinel, and its snapshot writes no
+    /// distance at all, so the JSON matches a snapshot taken before the field existed; restoring it hands back the
+    /// sentinel the speed gate reads as "unknown".
+    /// </summary>
+    [Fact]
+    public void FinalApproachPhase_UntickedSnapshot_OmitsTheDistanceAndRestoresTheSentinel()
+    {
+        var phase = new FinalApproachPhase();
+        Assert.Equal(double.MaxValue, phase.DistanceToThresholdNm);
+
+        string json = JsonSerializer.Serialize(phase.ToSnapshot(), RecordingJsonOptions.Default);
+        Assert.DoesNotContain("DistanceToThresholdNm", json, StringComparison.Ordinal);
+
+        FinalApproachPhaseDto dto = JsonSerializer.Deserialize<FinalApproachPhaseDto>(json, RecordingJsonOptions.Default)!;
+        Assert.Null(dto.DistanceToThresholdNm);
+        Assert.Equal(double.MaxValue, FinalApproachPhase.FromSnapshot(dto).DistanceToThresholdNm);
+    }
+
     [Fact]
     public void FinalApproachPhase_ClearedToLand_AlwaysAllowed()
     {

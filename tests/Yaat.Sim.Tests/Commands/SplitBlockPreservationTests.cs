@@ -192,4 +192,79 @@ public class SplitBlockPreservationTests : IDisposable
         Assert.DoesNotContain(ac.Queue.Blocks, b => b.TransmissionId == original.TransmissionId);
         Assert.DoesNotContain(ac.Queue.Blocks, b => b.Trigger is { Type: BlockTriggerType.ReachFix });
     }
+
+    /// <summary>
+    /// The dry-run clone comes from a snapshot, which carries no <see cref="CommandBlock.ParsedCommands"/> and is never
+    /// rehydrated, so <c>SplitBlockNonConflicting</c> would drop a conflicting queued block whole on the clone while the
+    /// real aircraft splits it. <c>CloneForDryRun</c> copies the live parse block for block.
+    /// </summary>
+    [Fact]
+    public void DryRunClone_QueuedBlock_CarriesItsParsedCommands()
+    {
+        AircraftState ac = AircraftWithQueuedBlock();
+        DispatchContext ctx = TestDispatch.Context(Random.Shared, validateDctFixes: false);
+
+        AircraftState clone = CommandDispatcher.CloneForDryRun(ac, ctx);
+
+        CommandBlock real = Assert.Single(ac.Queue.Blocks);
+        CommandBlock cloned = Assert.Single(clone.Queue.Blocks);
+        Assert.NotNull(cloned.ParsedCommands);
+        Assert.Equal(real.ParsedCommands!.Count, cloned.ParsedCommands!.Count);
+        Assert.Equal(cloned.Commands.Count, cloned.ParsedCommands.Count);
+        Assert.Equal(real.ParsedCommands.Select(c => c.GetType()), cloned.ParsedCommands.Select(c => c.GetType()));
+    }
+
+    /// <summary>
+    /// A conflicting command's dry run must split the clone's queued block exactly as it splits the live aircraft's: the
+    /// vertical supersede takes the CM half and the HO half survives, the split
+    /// <see cref="VerticalSupersede_SplitConditionalBlock_PreservesEveryField"/> pins on the real aircraft.
+    /// </summary>
+    [Fact]
+    public void DryRunClone_VerticalSupersede_KeepsTheNonConflictingCommand()
+    {
+        AircraftState ac = AircraftWithQueuedBlock();
+        DispatchContext ctx = TestDispatch.Context(Random.Shared, validateDctFixes: false);
+        AircraftState clone = CommandDispatcher.CloneForDryRun(ac, ctx);
+
+        ParseResult<CompoundCommand> supersede = CommandParser.ParseCompound("CM 080");
+        Assert.True(supersede.IsSuccess, supersede.Reason);
+        List<CommandBlock> preserved = CommandDispatcher.ClearForIncoming(supersede.Value!, clone, ctx, out List<CommandBlock> dropped);
+        clone.Queue.Blocks.AddRange(preserved);
+
+        CommandBlock survivor = Assert.Single(clone.Queue.Blocks);
+        Assert.NotNull(survivor.ParsedCommands);
+        ParsedCommand kept = Assert.Single(survivor.ParsedCommands!);
+        Assert.True(TrackEngine.IsTrackCommand(kept));
+        Assert.True(survivor.HasTrackCommand);
+        Assert.Empty(dropped);
+    }
+
+    /// <summary>An airborne aircraft with <c>AT OAK CM 050, HO 2W</c> queued as one block: a vertical half and a track half.</summary>
+    private static AircraftState AircraftWithQueuedBlock()
+    {
+        var ac = new AircraftState
+        {
+            Callsign = "N435C",
+            AircraftType = "B738",
+            Position = new LatLon(37.62, -122.19),
+            TrueHeading = new TrueHeading(340),
+            Altitude = 10_000,
+            IndicatedAirspeed = 250,
+            IsOnGround = false,
+            FlightPlan = new AircraftFlightPlan
+            {
+                HasFlightPlan = true,
+                FlightRules = "IFR",
+                Destination = "KOAK",
+            },
+        };
+
+        DispatchContext ctx = TestDispatch.Context(Random.Shared, validateDctFixes: false);
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound("AT OAK CM 050, HO 2W");
+        Assert.True(parsed.IsSuccess, parsed.Reason);
+        CommandResult dispatchResult = CommandDispatcher.DispatchCompound(parsed.Value!, ac, ctx);
+        Assert.True(dispatchResult.Success, dispatchResult.Message);
+        Assert.Single(ac.Queue.Blocks);
+        return ac;
+    }
 }

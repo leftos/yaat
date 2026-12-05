@@ -446,6 +446,7 @@ public sealed class FinalApproachPhase : Phase
             ConfigSet = _configSet,
             FlapSet = _flapSet,
             MapDistNm = _mapDistNm,
+            DistanceToThresholdNm = DistanceToThresholdNm == double.MaxValue ? null : DistanceToThresholdNm,
             GsCaptured = _gsCaptured,
             STurnSpacingCooldownSeconds = _sTurnSpacingCooldownSeconds,
             GoAroundRolled = _goAroundRolled,
@@ -489,6 +490,8 @@ public sealed class FinalApproachPhase : Phase
         // implies it is done (pre-flap-stage snapshots default FlapSet to false).
         phase._flapSet = dto.FlapSet || phase._configSet;
         phase._mapDistNm = dto.MapDistNm;
+        // An unticked phase, and a snapshot from before the field, restore the sentinel the speed gate reads as "unknown".
+        phase.DistanceToThresholdNm = dto.DistanceToThresholdNm ?? double.MaxValue;
         phase._gsCaptured = dto.GsCaptured;
         phase._sTurnSpacingCooldownSeconds = dto.STurnSpacingCooldownSeconds;
         phase._goAroundRolled = dto.GoAroundRolled;

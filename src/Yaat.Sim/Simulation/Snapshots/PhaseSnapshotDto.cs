@@ -1783,6 +1783,14 @@ public sealed class FinalApproachPhaseDto : PhaseDto
     public required double MapDistNm { get; init; }
 
     /// <summary>
+    /// Distance from the aircraft to the threshold (nm) at the last tick, the input to the speed-family gate inside 5 nm.
+    /// Null — and left out of the JSON — while the phase has not measured it yet, and on snapshots written before it
+    /// round-tripped; both restore the <c>double.MaxValue</c> sentinel.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? DistanceToThresholdNm { get; init; }
+
+    /// <summary>
     /// True heading the aircraft tracks on final. For aligned approaches this matches the
     /// runway heading; for offset approaches it differs by the published offset. Nullable
     /// to round-trip pre-FAC-extractor snapshots which have only RunwayHeadingDeg.

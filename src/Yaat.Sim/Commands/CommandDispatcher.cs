@@ -1580,7 +1580,7 @@ public static class CommandDispatcher
     /// the axes its unconditional blocks take (<see cref="CommandDescriber.GetUnconditionalDimensions"/>), so a queued block
     /// that occupies no axis (a squawk, an ident, a frequency change) survives even an instruction on every axis.
     /// </summary>
-    private static List<CommandBlock> ClearForIncoming(
+    internal static List<CommandBlock> ClearForIncoming(
         CompoundCommand compound,
         AircraftState aircraft,
         DispatchContext ctx,
@@ -2686,10 +2686,18 @@ public static class CommandDispatcher
         return null;
     }
 
-    /// <summary>A snapshot clone of <paramref name="aircraft"/> for a dry run, discarded afterwards.</summary>
-    private static AircraftState CloneForDryRun(AircraftState aircraft, DispatchContext ctx)
+    /// <summary>
+    /// A snapshot clone of <paramref name="aircraft"/> for a dry run, discarded afterwards. Internal so a test can pin
+    /// its fidelity to the real aircraft, block for block.
+    /// </summary>
+    internal static AircraftState CloneForDryRun(AircraftState aircraft, DispatchContext ctx)
     {
         var clone = AircraftState.FromSnapshot(aircraft.ToSnapshot(), ctx.GroundLayout);
+
+        // A snapshot carries no block ParsedCommands, and the engine's rehydration never runs on a clone, so a queued block
+        // a conflicting incoming command only partly overlaps would be dropped whole here while the real aircraft splits it
+        // and keeps the rest. Copy the live parse across, block for block: a copy is exact, where a re-parse could diverge.
+        CopyParsedCommandsOntoClone(aircraft, clone);
 
         // ApproachClearance.Procedure is not serialized, so the clone's active approach comes back without it and
         // GetProgrammedFixes — which reads it — would report a smaller programmed set than the real aircraft. Re-attach
@@ -2705,6 +2713,55 @@ public static class CommandDispatcher
         // for a reason the real aircraft does not have. The clone is discarded, so sharing the entries is safe.
         clone.PendingObservations.AddRange(aircraft.PendingObservations);
         return clone;
+    }
+
+    /// <summary>
+    /// Gives each of the clone's queue blocks the real block's parsed commands at the same index, so a conflict splits the
+    /// clone exactly as it splits the real aircraft. A count mismatch (the clone's queue must mirror the real one's order)
+    /// copies nothing and warns; a block whose transmission id differs from the real block at its index is skipped and
+    /// counted in the warning, leaving it unsplittable as it was.
+    /// </summary>
+    private static void CopyParsedCommandsOntoClone(AircraftState aircraft, AircraftState clone)
+    {
+        if (clone.Queue.Blocks.Count != aircraft.Queue.Blocks.Count)
+        {
+            Log.LogWarning(
+                "{Callsign}: dry-run clone queue holds {CloneCount} blocks against the real queue's "
+                    + "{RealCount}, so its queued blocks keep no parsed commands",
+                aircraft.Callsign,
+                clone.Queue.Blocks.Count,
+                aircraft.Queue.Blocks.Count
+            );
+            return;
+        }
+
+        int mismatched = 0;
+        for (int i = 0; i < clone.Queue.Blocks.Count; i++)
+        {
+            CommandBlock real = aircraft.Queue.Blocks[i];
+            CommandBlock cloned = clone.Queue.Blocks[i];
+            if (real.TransmissionId != cloned.TransmissionId)
+            {
+                mismatched++;
+                continue;
+            }
+
+            if ((real.ParsedCommands is { } parsed) && (parsed.Count == cloned.Commands.Count))
+            {
+                cloned.ParsedCommands = [.. parsed];
+            }
+        }
+
+        if (mismatched > 0)
+        {
+            Log.LogWarning(
+                "{Callsign}: {Mismatched} of {Total} dry-run clone queue blocks carry another transmission id "
+                    + "than the real block at their index, so they keep no parsed commands",
+                aircraft.Callsign,
+                mismatched,
+                clone.Queue.Blocks.Count
+            );
+        }
     }
 
     /// <summary>The context a dry run applies its commands under.</summary>
