@@ -238,37 +238,91 @@ public class ScopeKeyTableTests
     }
 
     [Fact]
-    public void TheActionRows_AreTheStarsDcbKeys_EachWithItsLabel()
+    public void TheActionRows_AreTheStarsDcbKeysThenTheEramKeys_EachWithItsDialectAndLabel()
     {
-        (Key, KeyModifiers, ScopeKeyAction, string)[] expected =
+        (Key, KeyModifiers, ScopeProfileKind, ScopeKeyAction, string)[] expected =
         [
-            (Key.F1, KeyModifiers.Control, ScopeKeyAction.Center, "CNTR"),
-            (Key.F2, KeyModifiers.Control, ScopeKeyAction.Maps, "MAPS"),
-            (Key.F3, KeyModifiers.Control, ScopeKeyAction.Brite, "BRITE"),
-            (Key.F4, KeyModifiers.Control, ScopeKeyAction.Leader, "LDR"),
-            (Key.F5, KeyModifiers.Control, ScopeKeyAction.CharSize, "CHAR SIZE"),
-            (Key.F7, KeyModifiers.Control, ScopeKeyAction.Shift, "SHIFT"),
-            (Key.F8, KeyModifiers.Control, ScopeKeyAction.Dcb, "DCB"),
-            (Key.F9, KeyModifiers.Control, ScopeKeyAction.RangeRing, "RNG RING"),
-            (Key.F11, KeyModifiers.Control, ScopeKeyAction.Weather, "WX"),
-            (Key.Insert, KeyModifiers.None, ScopeKeyAction.PrefSet, "PREF SET"),
+            (Key.F1, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.Center, "CNTR"),
+            (Key.F2, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.Maps, "MAPS"),
+            (Key.F3, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.Brite, "BRITE"),
+            (Key.F4, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.Leader, "LDR"),
+            (Key.F5, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.CharSize, "CHAR SIZE"),
+            (Key.F7, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.Shift, "SHIFT"),
+            (Key.F8, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.Dcb, "DCB"),
+            (Key.F9, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.RangeRing, "RNG RING"),
+            (Key.F11, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.Weather, "WX"),
+            (Key.Insert, KeyModifiers.None, ScopeProfileKind.Stars, ScopeKeyAction.PrefSet, "PREF SET"),
+            (Key.PageUp, KeyModifiers.None, ScopeProfileKind.Eram, ScopeKeyAction.VectorLonger, "VECTOR LONGER"),
+            (Key.PageDown, KeyModifiers.None, ScopeProfileKind.Eram, ScopeKeyAction.VectorShorter, "VECTOR SHORTER"),
+            (Key.B, KeyModifiers.Control | KeyModifiers.Shift, ScopeProfileKind.Eram, ScopeKeyAction.BriteDefault, "BRITE DEFAULT"),
+            (Key.O, KeyModifiers.Control | KeyModifiers.Shift, ScopeProfileKind.Eram, ScopeKeyAction.RdbOffsetNext, "RDB OFFSET"),
+            (Key.Insert, KeyModifiers.None, ScopeProfileKind.Eram, ScopeKeyAction.InsertToggle, "INSERT"),
         ];
 
-        Assert.Equal(expected, ScopeKeyTable.Actions.Select(row => (row.Key, row.Modifiers, row.Action!.Value, row.Label)));
-        Assert.All(ScopeKeyTable.Actions, row => Assert.Equal(ScopeProfileKind.Stars, row.Dialect));
+        Assert.Equal(expected, ScopeKeyTable.Actions.Select(row => (row.Key, row.Modifiers, row.Dialect, row.Action!.Value, row.Label)));
         Assert.All(ScopeKeyTable.Actions, row => Assert.Null(row.Word));
     }
 
     [Fact]
-    public void OnStars_EachActionKeyFindsItsAction_AndNoWord()
+    public void EachActionKeyButIns_FindsItsAction_InItsOwnDialectOnly_AndNoWord()
     {
-        foreach (ScopeKeyBinding row in ScopeKeyTable.Actions)
+        // Ins is the one action key both dialects bind (STARS's PREF SET, ERAM's insert toggle); its own test covers it.
+        foreach (ScopeKeyBinding row in ScopeKeyTable.Actions.Where(row => row.Key != Key.Insert))
         {
-            Assert.Same(row, ScopeKeyTable.FindAction(row.Key, row.Modifiers, ScopeProfileKind.Stars));
-            Assert.Null(ScopeKeyTable.Find(row.Key, row.Modifiers, ScopeProfileKind.Stars));
-            Assert.Null(ScopeKeyTable.FindAction(row.Key, row.Modifiers, ScopeProfileKind.Eram));
-            Assert.Equal(ScopeProfileKind.Stars, ScopeKeyTable.OnlyDialectOf(row.Key, row.Modifiers));
+            ScopeProfileKind other = (row.Dialect == ScopeProfileKind.Stars) ? ScopeProfileKind.Eram : ScopeProfileKind.Stars;
+            Assert.Same(row, ScopeKeyTable.FindAction(row.Key, row.Modifiers, row.Dialect));
+            Assert.Null(ScopeKeyTable.Find(row.Key, row.Modifiers, row.Dialect));
+            Assert.Null(ScopeKeyTable.FindAction(row.Key, row.Modifiers, other));
+            Assert.Equal(row.Dialect, ScopeKeyTable.OnlyDialectOf(row.Key, row.Modifiers));
         }
+    }
+
+    [Theory]
+    [InlineData(Key.PageUp, KeyModifiers.None)]
+    [InlineData(Key.PageDown, KeyModifiers.None)]
+    [InlineData(Key.B, KeyModifiers.Control | KeyModifiers.Shift)]
+    [InlineData(Key.O, KeyModifiers.Control | KeyModifiers.Shift)]
+    public void UnownedMixedDialectOf_TheEramActionKeys_IsEram(Key key, KeyModifiers modifiers) =>
+        Assert.Equal(ScopeProfileKind.Eram, ScopeKeyTable.UnownedMixedDialectOf(key, modifiers));
+
+    [Fact]
+    public void Ins_IsPrefSetOnStars_AndTheInsertToggleOnEram_WhichWinsOnUnownedMixed()
+    {
+        Assert.Equal(ScopeKeyAction.PrefSet, ScopeKeyTable.FindAction(Key.Insert, KeyModifiers.None, ScopeProfileKind.Stars)?.Action);
+        Assert.Equal(ScopeKeyAction.InsertToggle, ScopeKeyTable.FindAction(Key.Insert, KeyModifiers.None, ScopeProfileKind.Eram)?.Action);
+        Assert.Equal(ScopeProfileKind.Eram, ScopeKeyTable.UnownedMixedDialectOf(Key.Insert, KeyModifiers.None));
+        Assert.Contains(("Radar ERAM INSERT", "Insert"), ScopeKeyTable.ChordsFor(mac: false));
+    }
+
+    [Theory]
+    [InlineData(KeyModifiers.Shift)]
+    [InlineData(KeyModifiers.Control)]
+    public void AModifiedPageKey_FindsNoAction(KeyModifiers modifiers)
+    {
+        Assert.Null(ScopeKeyTable.FindAction(Key.PageUp, modifiers, ScopeProfileKind.Eram));
+        Assert.Null(ScopeKeyTable.FindAction(Key.PageDown, modifiers, ScopeProfileKind.Eram));
+    }
+
+    [Fact]
+    public void TheChords_ListTheEramActionRows_WithThePageKeysAsSettingsWritesThem()
+    {
+        IReadOnlyList<(string Name, string Chord)> chords = ScopeKeyTable.ChordsFor(mac: false);
+
+        Assert.Contains(("Radar ERAM VECTOR LONGER", "PageUp"), chords);
+        Assert.Contains(("Radar ERAM VECTOR SHORTER", "PageDown"), chords);
+        Assert.Contains(("Radar ERAM BRITE DEFAULT", "Ctrl+Shift+B"), chords);
+        Assert.Contains(("Radar ERAM RDB OFFSET", "Ctrl+Shift+O"), chords);
+    }
+
+    [Fact]
+    public void OnMac_TheChordsKeepThePageKeys_AndLeaveOutCtrlShiftB()
+    {
+        IReadOnlyList<(string Name, string Chord)> chords = ScopeKeyTable.ChordsFor(mac: true);
+
+        Assert.Contains(("Radar ERAM VECTOR LONGER", "PageUp"), chords);
+        Assert.Contains(("Radar ERAM VECTOR SHORTER", "PageDown"), chords);
+        Assert.DoesNotContain(chords, c => c.Name == "Radar ERAM BRITE DEFAULT");
+        Assert.DoesNotContain(chords, c => c.Name == "Radar ERAM RDB OFFSET");
     }
 
     [Fact]

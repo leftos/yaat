@@ -57,7 +57,8 @@ public class ScopeConflictLevelTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             EramConflicts: eramPairs,
-            SymbolTemplateId: templateId
+            SymbolTemplateId: templateId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         using var pin = MapBlinkPin.Phase(false);
         return ScopeFrame.Build(input);

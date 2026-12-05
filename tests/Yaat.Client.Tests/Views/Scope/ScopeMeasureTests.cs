@@ -60,7 +60,8 @@ public class ScopeMeasureTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             HoveredCallsign: null,
-            SymbolTemplateId: ScopeTemplates.StarsId
+            SymbolTemplateId: ScopeTemplates.StarsId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }

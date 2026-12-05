@@ -362,8 +362,9 @@ public partial class ScopeView : UserControl
     }
 
     // A key the profile's key table binds starts its entry (F2, F3, F4, F5, F6, F7, F9, F11, F13, Shift+F3, End and Ctrl+F10 on STARS;
-    // F1-F9, Shift+F1 and Shift+F8 on ERAM) or runs its action (CRC's STARS DCB keys, Ctrl+F1 to Ctrl+F11 and Ins); a key the table binds
-    // nowhere, or with another modifier, passes on. On macOS Cmd reads as Ctrl, as the Radar's other action chords do.
+    // F1-F9, Shift+F1 and Shift+F8 on ERAM) or runs its action (CRC's STARS DCB keys, Ctrl+F1 to Ctrl+F11 and Ins; ERAM's PgUp, PgDn,
+    // Ctrl+Shift+B, Ctrl+Shift+O and Ins); a key the table binds nowhere, or with another modifier, passes on. On macOS Cmd reads as Ctrl,
+    // as the Radar's other action chords do.
     private static bool RunScopeKey(ScopeViewModel vm, KeyEventArgs e)
     {
         KeyModifiers modifiers = ScopeKeyTable.NormalizeModifiers(e.KeyModifiers, PlatformHelper.IsMacOS);
@@ -371,7 +372,7 @@ public partial class ScopeView : UserControl
     }
 
     // The entry's keys: the key table, then the hold keys, then the dialect key, then the editing keys, where a chord with Ctrl,
-    // Alt or Meta other than the recall passes on.
+    // Alt or Meta other than the layout's own (Ctrl+R, Ctrl+Del, Ctrl+PgUp and Ctrl+PgDn) passes on.
     private bool RunEntryKey(ScopeViewModel vm, KeyEventArgs e) =>
         RunScopeKey(vm, e) || RunHoldKey(vm, e) || RunDialectKey(vm, e) || RunEditingKey(vm, e);
 
@@ -399,9 +400,9 @@ public partial class ScopeView : UserControl
 
     private static bool RunEditingKey(ScopeViewModel vm, KeyEventArgs e)
     {
-        if ((e.Key == Key.R) && (e.KeyModifiers == ActionModifier))
+        if ((RunLayoutChord(vm, e) ?? RunCaretStep(vm, e)) is { } taken)
         {
-            return vm.RecallLastEntry();
+            return taken;
         }
 
         if ((e.KeyModifiers != KeyModifiers.None) && (e.KeyModifiers != KeyModifiers.Shift))
@@ -418,6 +419,31 @@ public partial class ScopeView : UserControl
             _ => false,
         };
     }
+
+    // The ERAM and Mixed layout's Ctrl (Cmd) chords, which act on neither STARS nor a STARS entry: R recall, Del clear response,
+    // PgUp and PgDn caret to the start or end; null for any other key.
+    private static bool? RunLayoutChord(ScopeViewModel vm, KeyEventArgs e) =>
+        (e.KeyModifiers != ActionModifier)
+            ? null
+            : e.Key switch
+            {
+                Key.R => vm.RecallLastEntry(),
+                Key.Delete => vm.ClearResponse(),
+                Key.PageUp => vm.JumpEntryCaret(toEnd: false),
+                Key.PageDown => vm.JumpEntryCaret(toEnd: true),
+                _ => null,
+            };
+
+    // The ERAM and Mixed layout's caret steps, bare Left and Right; null for any other key.
+    private static bool? RunCaretStep(ScopeViewModel vm, KeyEventArgs e) =>
+        (e.KeyModifiers != KeyModifiers.None)
+            ? null
+            : e.Key switch
+            {
+                Key.Left => vm.MoveEntryCaret(-1),
+                Key.Right => vm.MoveEntryCaret(1),
+                _ => null,
+            };
 
     private void OnAircraftLeftClicked(string callsign)
     {

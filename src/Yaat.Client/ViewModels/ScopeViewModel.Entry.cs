@@ -89,6 +89,32 @@ public sealed partial class ScopeViewModel
     /// <summary>The caret drawn after the entry being typed.</summary>
     internal const string Caret = "_";
 
+    /// <summary>The caret drawn under the character the entry's caret is on while ERAM's insert mode is on: an open box.</summary>
+    internal const string InsertCaret = "\u2423";
+
+    /// <summary>
+    /// Where the next typed character goes in <see cref="EntryText"/>, 0 to its length. On ERAM and Mixed it moves with Left,
+    /// Right, Ctrl+PgUp and Ctrl+PgDn; on STARS it stays at the end.
+    /// </summary>
+    [ObservableProperty]
+    private int _entryCaret;
+
+    /// <summary>Whether ERAM's insert mode is on (Ins); off, the default, a typed character overstrikes the one at the caret.</summary>
+    [ObservableProperty]
+    private bool _isEntryInsert;
+
+    /// <summary>The row of <see cref="EntryPreviewLines"/> the ERAM caret is drawn on: its line less the window's first.</summary>
+    internal int EntryCaretRow => (EntryCaret / EntryLineWidth) - EramWindowStart;
+
+    /// <summary>The column the ERAM caret is drawn under on its row.</summary>
+    internal int EntryCaretColumn => EntryCaret % EntryLineWidth;
+
+    /// <summary>The ERAM caret's glyph: <see cref="Caret"/> in overstrike, <see cref="InsertCaret"/> in insert.</summary>
+    internal string EntryCaretGlyph => IsEntryInsert ? InsertCaret : Caret;
+
+    // The first entry line the ERAM preview shows: the PreviewLineCap lines end at the caret's line.
+    private int EramWindowStart => Math.Max(0, (EntryCaret / EntryLineWidth) - (PreviewLineCap - 1));
+
     /// <summary>How many entries the Scope's own history keeps, as the main command box does.</summary>
     private const int EntryHistoryCap = 50;
 
@@ -124,6 +150,8 @@ public sealed partial class ScopeViewModel
 
     partial void OnEntryTextChanged(string value)
     {
+        // STARS keeps its caret after the text; ERAM and Mixed keep theirs, inside the text.
+        EntryCaret = IsEramEntryLayout ? Math.Min(EntryCaret, value.Length) : value.Length;
         if (!_fillingFromClick)
         {
             _clickSlews.Clear();
@@ -222,14 +250,29 @@ public sealed partial class ScopeViewModel
         ScopeOwnerKind.TemplateIdFor(ac, (ProfileKind == ScopeProfileKind.Mixed) ? EffectiveBand.Unowned : ScopeTemplates.EramId);
 
     /// <summary>
-    /// The entry and its caret, wrapped, the last <see cref="PreviewLineCap"/> lines; empty while nothing is typed. An entry
-    /// that reads as ERAM shows ERAM's own characters as its marks.
+    /// The entry wrapped, <see cref="PreviewLineCap"/> lines of it; empty while nothing is typed. On STARS the caret follows the
+    /// text and the last lines show; on ERAM and Mixed the caret is drawn apart (<see cref="EntryCaretRow"/>,
+    /// <see cref="EntryCaretColumn"/>) and the lines up to the caret's own show. An entry that reads as ERAM shows ERAM's own
+    /// characters as its marks.
     /// </summary>
-    internal IReadOnlyList<string> EntryPreviewLines => EntryText.Length == 0 ? [] : [.. Wrap(PreviewText).TakeLast(PreviewLineCap)];
+    internal IReadOnlyList<string> EntryPreviewLines =>
+        (EntryText.Length == 0) ? [] : (IsEramEntryLayout ? EramPreviewLines() : [.. Wrap(EntryText + Caret).TakeLast(PreviewLineCap)]);
 
-    // The entry as the preview shows it: an ERAM entry through ERAM's keyboard and marks, any other entry as typed.
-    private string PreviewText =>
-        (EntryReading.Kind == ScopeEntryKind.Eram) ? ScopeEramKeys.ToDisplay(ScopeEramKeys.MapTyped(EntryText + Caret)) : (EntryText + Caret);
+    // The ERAM preview's lines: the entry's, with an empty one for a caret past the last, from EramWindowStart.
+    private List<string> EramPreviewLines()
+    {
+        List<string> lines = [.. Wrap(EntryDisplayText)];
+        while (lines.Count <= (EntryCaret / EntryLineWidth))
+        {
+            lines.Add("");
+        }
+
+        return [.. lines.Skip(EramWindowStart).Take(PreviewLineCap)];
+    }
+
+    // The entry as the ERAM preview shows it, one character for each typed one: an ERAM entry through ERAM's keyboard and marks.
+    private string EntryDisplayText =>
+        (EntryReading.Kind == ScopeEntryKind.Eram) ? ScopeEramKeys.ToDisplay(ScopeEramKeys.MapTyped(EntryText)) : EntryText;
 
     /// <summary>The response's message, its detail lines, then its echo, wrapped, the first <see cref="FeedbackLineCap"/> lines.</summary>
     internal IReadOnlyList<ScopeResponseLine> EntryResponseLines =>
@@ -280,8 +323,63 @@ public sealed partial class ScopeViewModel
             return false;
         }
 
-        SetEntry(EntryText + printable);
+        if (IsEramEntryLayout)
+        {
+            TypeAtCaret(printable);
+        }
+        else
+        {
+            SetEntry(EntryText + printable);
+        }
+
         _entryHistoryIndex = -1;
+        return true;
+    }
+
+    // ERAM's typing, a character at a time: insert puts each at the caret, overstrike replaces the one there (or appends past
+    // the end); the caret follows each.
+    private void TypeAtCaret(string printable)
+    {
+        string text = EntryText;
+        int caret = EntryCaret;
+        foreach (char c in printable)
+        {
+            text = (IsEntryInsert || (caret == text.Length)) ? text.Insert(caret, c.ToString()) : text.Remove(caret, 1).Insert(caret, c.ToString());
+            caret++;
+        }
+
+        SetEntry(text);
+        EntryCaret = caret;
+    }
+
+    /// <summary>Left and Right on ERAM and Mixed: steps the caret by <paramref name="step"/>.</summary>
+    /// <returns>False on STARS, or at the end the step would leave.</returns>
+    public bool MoveEntryCaret(int step)
+    {
+        int next = EntryCaret + step;
+        if (!IsEramEntryLayout || (next < 0) || (next > EntryText.Length))
+        {
+            return false;
+        }
+
+        EntryCaret = next;
+        return true;
+    }
+
+    /// <summary>
+    /// Ctrl+PgUp and Ctrl+PgDn on ERAM and Mixed: the caret to the entry's start, or its end (<paramref name="toEnd"/>), or to
+    /// the other end when it is there already, as CRC's are.
+    /// </summary>
+    /// <returns>False on STARS or with nothing typed.</returns>
+    public bool JumpEntryCaret(bool toEnd)
+    {
+        if (!IsEramEntryLayout || (EntryText.Length == 0))
+        {
+            return false;
+        }
+
+        int target = toEnd ? EntryText.Length : 0;
+        EntryCaret = (EntryCaret == target) ? (EntryText.Length - target) : target;
         return true;
     }
 
@@ -309,15 +407,18 @@ public sealed partial class ScopeViewModel
     {
         ResetRangeBearingEntry();
         ClearEntry();
+        IsEntryInsert = false;
         SetEntry(word);
         _entryHistoryIndex = -1;
     }
 
     /// <summary>
     /// Runs the action a Radar action key binds (<see cref="ScopeKeyTable.FindAction"/>): CRC's STARS DCB keys, Ctrl+F1 to
-    /// Ctrl+F11 and Ins, by the same dialect rule as <see cref="StartKeyEntry"/>. Only MAPS touches the entry, which it seeds
-    /// with <c>MAPS</c>; the others leave it as it was. With no STARS DCB on the Scope (the Mixed profile's classic bar) a key
-    /// that opens a DCB page or latches its spinner answers NOT SUPPORTED, as LDR and WX do.
+    /// Ctrl+F11 and Ins, and ERAM's PgUp and PgDn (the vector one step longer or shorter), Ctrl+Shift+B (the default
+    /// brightness), Ctrl+Shift+O (the next RDB offset) and Ins (insert or overstrike), by the same dialect rule as
+    /// <see cref="StartKeyEntry"/>. Only MAPS touches the entry, which it seeds with <c>MAPS</c>; the others leave it as it was.
+    /// With no STARS DCB on the Scope (the Mixed profile's classic bar) a key that opens a DCB page or latches its spinner answers
+    /// NOT SUPPORTED, as LDR and WX do.
     /// </summary>
     /// <returns>False when the key's dialect binds it no action.</returns>
     internal bool RunKeyAction(Key key, KeyModifiers modifiers)
@@ -363,6 +464,21 @@ public sealed partial class ScopeViewModel
                 break;
             case ScopeKeyAction.RangeRing:
                 LatchBarSpinner(ScopeButtonId.RrSize, label);
+                break;
+            case ScopeKeyAction.VectorLonger:
+                StepSpinner(ScopeButtonId.Vector, 1);
+                break;
+            case ScopeKeyAction.VectorShorter:
+                StepSpinner(ScopeButtonId.Vector, -1);
+                break;
+            case ScopeKeyAction.BriteDefault:
+                RunCommand(MainViewModel.ScopeBriteDefaultCommand);
+                break;
+            case ScopeKeyAction.InsertToggle:
+                IsEntryInsert = !IsEntryInsert;
+                break;
+            case ScopeKeyAction.RdbOffsetNext:
+                RunCommand(MainViewModel.ScopeRdbCommand(ScopeCrrReadout.NextOffset(RdbOffset)));
                 break;
             default:
                 AnswerKey(KeyError(NotSupportedMessage, label));
@@ -624,16 +740,18 @@ public sealed partial class ScopeViewModel
 
     private bool IsKnownCallsign(string word) => Main.Aircraft.Any(a => string.Equals(a.Callsign, word, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Takes the last character off the entry.</summary>
-    /// <returns>False when the entry is empty.</returns>
+    /// <summary>Takes the character left of the caret off the entry: on STARS, whose caret follows the text, the last one.</summary>
+    /// <returns>False when the caret is at the start.</returns>
     public bool BackspaceEntry()
     {
-        if (EntryText.Length == 0)
+        int at = EntryCaret - 1;
+        if (at < 0)
         {
             return false;
         }
 
-        EntryText = EntryText[..^1];
+        EntryText = EntryText.Remove(at, 1);
+        EntryCaret = at;
         _entryHistoryIndex = -1;
         return true;
     }
@@ -659,6 +777,7 @@ public sealed partial class ScopeViewModel
             }
 
             _pickedCallsign = null;
+            IsEntryInsert = false;
 
             _entryHistoryIndex = (_entryHistoryIndex < 0) ? (_entryHistory.Count - 1) : Math.Max(0, _entryHistoryIndex - 1);
             SetEntry(_entryHistory[_entryHistoryIndex]);
@@ -671,6 +790,7 @@ public sealed partial class ScopeViewModel
         }
 
         _pickedCallsign = null;
+        IsEntryInsert = false;
         _entryHistoryIndex++;
         if (_entryHistoryIndex < _entryHistory.Count)
         {
@@ -696,15 +816,33 @@ public sealed partial class ScopeViewModel
         }
 
         SetEntry(_entryHistory[^1]);
+        IsEntryInsert = false;
         _pickedCallsign = null;
         _entryHistoryIndex = -1;
         return true;
     }
 
-    /// <summary>Esc: clears the entry and the response.</summary>
+    /// <summary>
+    /// Ctrl+Del on ERAM and Mixed: clears the response, whatever its kind, as CRC clears its Response Area, leaving the entry,
+    /// its pick and the history walk as they were.
+    /// </summary>
+    /// <returns>False on STARS or with no response shown.</returns>
+    public bool ClearResponse()
+    {
+        if (!IsEramEntryLayout || (EntryResponse is null))
+        {
+            return false;
+        }
+
+        EntryResponse = null;
+        return true;
+    }
+
+    /// <summary>Esc: clears the entry and the response, and turns ERAM's insert mode off.</summary>
     /// <returns>False when there was neither.</returns>
     public bool ClearEntry()
     {
+        IsEntryInsert = false;
         if ((EntryText.Length == 0) && (EntryResponse is null))
         {
             return false;
@@ -732,6 +870,7 @@ public sealed partial class ScopeViewModel
         string entry = EntryText.Trim();
         if (entry.Length == 0)
         {
+            IsEntryInsert = false;
             return AnswerEmptyRangeBearingEntry();
         }
 
@@ -889,6 +1028,7 @@ public sealed partial class ScopeViewModel
         string? pickedCallsign = _pickedCallsign;
         _pickedCallsign = null;
         EntryText = "";
+        IsEntryInsert = false;
         return pickedCallsign;
     }
 
@@ -1306,6 +1446,7 @@ public sealed partial class ScopeViewModel
         }
 
         EntryText = text;
+        EntryCaret = text.Length;
     }
 
     private static IEnumerable<string> Wrap(string text)

@@ -120,6 +120,12 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         ScopeVectorOwnership
     >(nameof(VectorOwnership), defaultValue: ScopeVectorOwnership.Own);
 
+    /// <summary>The range data blocks' offset; read in <see cref="BuildFrame"/>, never on the render thread.</summary>
+    public static readonly StyledProperty<ScopeRdbOffset> RdbOffsetProperty = AvaloniaProperty.Register<ScopeCanvas, ScopeRdbOffset>(
+        nameof(RdbOffset),
+        defaultValue: ScopeCrrReadout.DefaultOffset
+    );
+
     /// <summary>The history dots in effect per track; read in <see cref="BuildFrame"/>, never on the render thread.</summary>
     public static readonly StyledProperty<int> HistoryCountProperty = AvaloniaProperty.Register<ScopeCanvas, int>(nameof(HistoryCount));
 
@@ -377,6 +383,13 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     {
         get => GetValue(VectorOwnershipProperty);
         set => SetValue(VectorOwnershipProperty, value);
+    }
+
+    /// <summary>How far round from the leader the range data blocks turn (<see cref="RdbOffsetProperty"/>).</summary>
+    public ScopeRdbOffset RdbOffset
+    {
+        get => GetValue(RdbOffsetProperty);
+        set => SetValue(RdbOffsetProperty, value);
     }
 
     public int HistoryCount
@@ -856,6 +869,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         || (property == RundownOriginProperty)
         || (property == EramConflictsProperty)
         || (property == VectorOwnershipProperty)
+        || (property == RdbOffsetProperty)
         || (property == HistoryCountProperty)
         || (property == LocalRingsProperty)
         || (property == LocalPtlCallsignsProperty)
@@ -1343,6 +1357,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
                     UnownedTemplateId: UnownedTemplateId,
                     RundownRows: RundownRows.Build(CoordinationLists, ScenarioElapsedSeconds),
                     RundownOrigin: ToSkPoint(ClampRundownOrigin(RundownOrigin)),
+                    RdbOffset: RdbOffset,
                     SymbolTemplateId: SymbolTemplateId ?? TemplateId
                 ),
                 stepDeconfliction

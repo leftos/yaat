@@ -70,7 +70,8 @@ public class ScopeDwellLockTests
             HoveredCallsign: hovered,
             VciHoveredCallsign: vciHovered,
             LocalDwellLockedCallsigns: localLocks,
-            SymbolTemplateId: templateId
+            SymbolTemplateId: templateId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }

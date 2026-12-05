@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
+using SkiaSharp;
 using Xunit;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
@@ -65,6 +67,30 @@ public class ScopeCrrTests
             main.ApplyCrrGroups([]);
 
             Assert.Null(ReadoutOf(view.Canvas, "UAL1549"));
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlShiftO_ReachesTheCanvas_AndMovesTheReadout()
+    {
+        (MainViewModel main, ScopeView view, Window window) = await ShowEramScope();
+        try
+        {
+            AircraftModel ac = AddAircraft(main, "UAL1549", 9000);
+            ac.EramCrrGroup = "A";
+            main.ApplyCrrGroups([new EramCrrGroupHubDto("A", "Coral", 37.5, -122.2)]);
+            SKRect before = Assert.IsType<ScopeCrrReadoutView>(ReadoutOf(view.Canvas, "UAL1549")).Rect;
+            ScopeViewModel scope = Assert.IsType<ScopeViewModel>(view.DataContext);
+
+            Assert.True(scope.RunKeyAction(Key.O, KeyModifiers.Control | KeyModifiers.Shift));
+
+            Assert.Equal(ScopeRdbOffset.D225, view.Canvas.RdbOffset);
+            Assert.NotEqual(before, Assert.IsType<ScopeCrrReadoutView>(ReadoutOf(view.Canvas, "UAL1549")).Rect);
         }
         finally
         {

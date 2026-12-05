@@ -90,7 +90,8 @@ public class ScopeEramLookRenderTests
             HistoryCount: setup.HistoryCount,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            SymbolTemplateId: setup.TemplateId
+            SymbolTemplateId: setup.TemplateId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }

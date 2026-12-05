@@ -89,6 +89,11 @@ internal static class HeadlessWindowExtensions
             Key.F => PhysicalKey.F,
             Key.End => PhysicalKey.End,
             Key.Insert => PhysicalKey.Insert,
+            Key.Delete => PhysicalKey.Delete,
+            Key.PageUp => PhysicalKey.PageUp,
+            Key.PageDown => PhysicalKey.PageDown,
+            Key.B => PhysicalKey.B,
+            Key.O => PhysicalKey.O,
             _ => throw new System.ArgumentOutOfRangeException(nameof(key), key, "Add mapping in HeadlessWindowExtensions.ToPhysicalKey"),
         };
 }

@@ -311,7 +311,8 @@ public class ScopeEramColumn0Tests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            SymbolTemplateId: ScopeTemplates.EramId
+            SymbolTemplateId: ScopeTemplates.EramId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }

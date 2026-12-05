@@ -381,7 +381,8 @@ public class ScopeDcbKeyUiTests
 
     /// <summary>
     /// On Mixed with no track selected the keys act as STARS keys, but the Scope shows the classic bar, not the STARS DCB: a key
-    /// that opens a DCB page or latches its spinner answers NOT SUPPORTED, and Ctrl+F2 still seeds the MAPS entry.
+    /// that opens a DCB page or latches its spinner answers NOT SUPPORTED, and Ctrl+F2 still seeds the MAPS entry. Ins is ERAM's
+    /// insert toggle there (ScopeEntryTests); with a STARS-owned track selected it answers NOT SUPPORTED as PREF SET.
     /// </summary>
     [AvaloniaTheory]
     [InlineData(Key.F2, RawInputModifiers.Control, "MAPS", "MAPS ")]
@@ -389,7 +390,6 @@ public class ScopeDcbKeyUiTests
     [InlineData(Key.F5, RawInputModifiers.Control, "CHAR SIZE", "AB")]
     [InlineData(Key.F7, RawInputModifiers.Control, "SHIFT", "AB")]
     [InlineData(Key.F9, RawInputModifiers.Control, "RNG RING", "AB")]
-    [InlineData(Key.Insert, RawInputModifiers.None, "PREF SET", "AB")]
     public Task OnMixed_ADcbPageOrSpinnerKey_AnswersNotSupported(Key key, RawInputModifiers modifiers, string label, string entry) =>
         RunAsync(r =>
         {

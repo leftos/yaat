@@ -29,7 +29,10 @@ public class WindowHotkeysTests
     {
         string[] names = [.. WindowHotkeys.FixedChordsFor(mac: true).Select(c => c.Name)];
 
-        Assert.Equal(["Measure tool", "Strips and vTDLS find", "Ground view debug overlay", "Notes stamp"], names);
+        Assert.Equal(
+            ["Measure tool", "Strips and vTDLS find", "Radar caret left", "Radar caret right", "Ground view debug overlay", "Notes stamp"],
+            names
+        );
     }
 
     [Fact]
@@ -39,10 +42,15 @@ public class WindowHotkeysTests
         [
             ("Measure tool", "Ctrl+M"),
             ("Strips and vTDLS find", "Ctrl+F"),
+            ("Radar caret left", "Left"),
+            ("Radar caret right", "Right"),
             ("Notes find", "Ctrl+F"),
             ("Notes replace", "Ctrl+H"),
             ("Radar top-down mode", "Ctrl+Shift+T"),
             ("Radar recall", "Ctrl+R"),
+            ("Radar clear response", "Ctrl+Delete"),
+            ("Radar caret start", "Ctrl+PageUp"),
+            ("Radar caret end", "Ctrl+PageDown"),
             ("Ground view debug overlay", "Ctrl+D"),
             ("Notes stamp", "Ctrl+Shift+N"),
         ];

@@ -38,6 +38,7 @@ public class ScopePrefSetTests
         Assert.Equal("all", loaded.VectorOwnership);
         Assert.True(loaded.Tdm);
         Assert.True(loaded.BarHidden);
+        Assert.Equal(270, loaded.RdbOffset);
     }
 
     [Fact]
@@ -103,6 +104,7 @@ public class ScopePrefSetTests
                 "pinHistory",
                 "pinRings",
                 "vectorOwnership",
+                "rdbOffset",
                 "tdm",
                 "barHidden",
                 "lens",
@@ -312,6 +314,26 @@ public class ScopePrefSetTests
     }
 
     [Fact]
+    public void MissingRdbOffset_LoadsAsD180()
+    {
+        const string json = """
+            {
+              "name": "SR-DAY",
+              "db": { "line4": true, "hoverDwell": false, "atpa": true, "atpaAlertCones": true, "atpaMonitorCones": true,
+                      "eramCaRing": true, "charSize": 14 },
+              "kind": "eram",
+              "vectorOwnership": "own",
+              "lens": { "enabled": false, "path": false, "queue": false, "checkIn": false },
+              "mapTools": { "mva": false, "lock": false, "rangeRing": null, "weather": null, "fixesAndMarkers": null }
+            }
+            """;
+
+        ScopePrefSet loaded = Assert.IsType<ScopePrefSet>(JsonSerializer.Deserialize<ScopePrefSet>(json, ScopePrefSet.JsonOptions));
+
+        Assert.Equal(180, loaded.RdbOffset);
+    }
+
+    [Fact]
     public void MapToolsWithNullRingAndWeather_LoadTheDefaults()
     {
         const string json = """
@@ -434,6 +456,7 @@ public class ScopePrefSetTests
             PinVectorMin = 4,
             PinHistory = 2,
             VectorOwnership = "all",
+            RdbOffset = 270,
             Tdm = true,
             BarHidden = true,
         };

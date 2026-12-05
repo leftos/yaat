@@ -10,6 +10,8 @@
 - The Radar View's Ctrl+hover label lists the sector slices over the point with their facility, highlighting the hovered aircraft's slice.
 - On STARS, End starts a MIN entry; on Mixed, the STARS function keys and End work unless an ERAM-owned track is selected.
 - On ERAM, F1-F9, Shift+F1 and Shift+F8 start their CRC entries (QF, QP, QT, QX, QZ, QU, QL, QQ, QB, DM, QR).
+- On ERAM, Ctrl+Del clears the response, PgUp/PgDn step the vector length, Ctrl+Shift+B resets brightness and Ctrl+Shift+O turns range data blocks.
+- On ERAM, the entry caret moves with Left/Right and Ctrl+PgUp/PgDn, and Ins toggles insert; typing overstrikes by default, as in CRC.
 - On STARS, F9 starts a VP entry filing a VFR plan, and F6 a DA entry filing flight data, each showing CRC's two-line readout.
 - On STARS, F13 and Shift+F3 start a CO coordination entry; the T, TE and TI list-title toggles are accepted with no effect.
 - On STARS, F2 starts an RP track reposition: type a FLID then click a track, or click a track then the map or a second track.

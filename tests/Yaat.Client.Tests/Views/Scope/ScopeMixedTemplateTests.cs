@@ -129,7 +129,8 @@ public class ScopeMixedTemplateTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             UnownedTemplateId: unownedTemplateId,
-            SymbolTemplateId: templateId
+            SymbolTemplateId: templateId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }

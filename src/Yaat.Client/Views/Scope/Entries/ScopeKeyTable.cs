@@ -33,7 +33,10 @@ internal sealed record ScopeKeyBinding(Key Key, KeyModifiers Modifiers, ScopePro
     public string Label { get; init; } = Word?.Trim() ?? "";
 }
 
-/// <summary>What a Radar action key runs: CRC's STARS DCB keys, which start no entry word of their own (MAPS also seeds one).</summary>
+/// <summary>
+/// What a Radar action key runs: CRC's STARS DCB keys and ERAM's PgUp, PgDn, Ctrl+Shift+B, Ctrl+Shift+O and Ins, which start no
+/// entry word of their own (MAPS also seeds one).
+/// </summary>
 internal enum ScopeKeyAction
 {
     /// <summary>CNTR: recentres the Radar on its home centre, as OFF CNTR does.</summary>
@@ -65,6 +68,21 @@ internal enum ScopeKeyAction
 
     /// <summary>PREF SET: opens the DCB's PREF submenu.</summary>
     PrefSet,
+
+    /// <summary>ERAM's PgUp: steps the vector one step longer along YAAT's VECTOR ladder, stopping at its longest.</summary>
+    VectorLonger,
+
+    /// <summary>ERAM's PgDn: steps the vector one step shorter along YAAT's VECTOR ladder, stopping at 0.</summary>
+    VectorShorter,
+
+    /// <summary>ERAM's Ctrl+Shift+B: resets every BRITE group to its default through <c>.scope brite default</c>.</summary>
+    BriteDefault,
+
+    /// <summary>ERAM's Ctrl+Shift+O: turns the range data block's offset to the next one, D45 after D315, through <c>.scope rdb</c>.</summary>
+    RdbOffsetNext,
+
+    /// <summary>ERAM's Ins: toggles the entry between overstrike (the default) and insert.</summary>
+    InsertToggle,
 }
 
 /// <summary>What a Radar hold key shows while it is held.</summary>
@@ -87,9 +105,9 @@ internal sealed record ScopeHoldBinding(Key Key, KeyModifiers Modifiers, ScopePr
 /// <summary>
 /// The Radar's key table: which key, with which modifiers, starts which entry word or runs which action in which dialect. A
 /// row matches only the exact modifiers it names, so Shift+F3 never matches F3. The table holds the STARS and ERAM word rows,
-/// the STARS action rows (CRC's DCB keys), and apart from them the hold rows: <see cref="Find"/> reads only the word rows,
-/// <see cref="FindAction"/> only the action rows, and <see cref="DialectsOf"/> and <see cref="OnlyDialectOf(Key, KeyModifiers)"/>
-/// both. <see cref="Chords"/> lists every row's chord, which Settings' clash check reads.
+/// the action rows (CRC's STARS DCB keys; ERAM's PgUp, PgDn, Ctrl+Shift+B, Ctrl+Shift+O and Ins), and apart from them the hold rows:
+/// <see cref="Find"/> reads only the word rows, <see cref="FindAction"/> only the action rows, and <see cref="DialectsOf"/> and
+/// <see cref="OnlyDialectOf(Key, KeyModifiers)"/> both. <see cref="Chords"/> lists every row's chord, which Settings' clash check reads.
 /// </summary>
 internal static class ScopeKeyTable
 {
@@ -128,6 +146,14 @@ internal static class ScopeKeyTable
         new(Key.F9, KeyModifiers.None, ScopeProfileKind.Eram, "QB ") { WinsUnownedMixed = true },
         new(Key.F1, KeyModifiers.Shift, ScopeProfileKind.Eram, "DM "),
         new(Key.F8, KeyModifiers.Shift, ScopeProfileKind.Eram, "QR "),
+        EramAction(Key.PageUp, KeyModifiers.None, ScopeKeyAction.VectorLonger, "VECTOR LONGER"),
+        EramAction(Key.PageDown, KeyModifiers.None, ScopeKeyAction.VectorShorter, "VECTOR SHORTER"),
+        EramAction(Key.B, KeyModifiers.Control | KeyModifiers.Shift, ScopeKeyAction.BriteDefault, "BRITE DEFAULT"),
+        EramAction(Key.O, KeyModifiers.Control | KeyModifiers.Shift, ScopeKeyAction.RdbOffsetNext, "RDB OFFSET"),
+        EramAction(Key.Insert, KeyModifiers.None, ScopeKeyAction.InsertToggle, "INSERT") with
+        {
+            WinsUnownedMixed = true,
+        },
     ];
 
     private static readonly ScopeHoldBinding[] HoldBindings =
@@ -139,7 +165,7 @@ internal static class ScopeKeyTable
     /// <summary>The Radar's key chords for Settings' clash check on this platform (<see cref="ChordsFor"/>).</summary>
     public static IReadOnlyList<(string Name, string Chord)> Chords { get; } = ChordsFor(OperatingSystem.IsMacOS());
 
-    /// <summary>The action rows: CRC's STARS DCB keys, in table order.</summary>
+    /// <summary>The action rows: CRC's STARS DCB keys, then ERAM's action keys, in table order.</summary>
     public static IReadOnlyList<ScopeKeyBinding> Actions => [.. Bindings.Where(row => row.Action is not null)];
 
     /// <summary>The hold rows: keys that show a readout while held and start no entry word.</summary>
@@ -246,6 +272,9 @@ internal static class ScopeKeyTable
 
     private static ScopeKeyBinding StarsAction(Key key, KeyModifiers modifiers, ScopeKeyAction action, string label) =>
         new(key, modifiers, ScopeProfileKind.Stars, null) { Action = action, Label = label };
+
+    private static ScopeKeyBinding EramAction(Key key, KeyModifiers modifiers, ScopeKeyAction action, string label) =>
+        new(key, modifiers, ScopeProfileKind.Eram, null) { Action = action, Label = label };
 
     private static string HoldLabel(ScopeHoldKind hold) =>
         hold switch

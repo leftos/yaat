@@ -78,6 +78,7 @@ public sealed class ScopeRealisticTextTests : IDisposable
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             SymbolTemplateId: templateId,
+            RdbOffset: ScopeRdbOffset.D180,
             EramMetrics: eram
         );
 

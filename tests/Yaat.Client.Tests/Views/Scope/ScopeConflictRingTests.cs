@@ -82,7 +82,8 @@ public class ScopeConflictRingTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             EramConflicts: eramPairs,
-            SymbolTemplateId: templateId
+            SymbolTemplateId: templateId,
+            RdbOffset: ScopeRdbOffset.D180
         );
     }
 

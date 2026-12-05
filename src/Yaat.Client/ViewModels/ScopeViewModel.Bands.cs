@@ -68,6 +68,13 @@ public sealed partial class ScopeViewModel
     [ObservableProperty]
     private ScopeVectorOwnership _vectorOwnership = ScopeVectorOwnership.Own;
 
+    /// <summary>
+    /// How far round from the leader ERAM's range data blocks turn (CRC's RDB offset, which ERAM's Ctrl+Shift+O cycles through
+    /// <c>.scope rdb</c>). A display setting, kept in pref sets and the saved state, neither banded nor pinned.
+    /// </summary>
+    [ObservableProperty]
+    private ScopeRdbOffset _rdbOffset = ScopeCrrReadout.DefaultOffset;
+
     /// <summary>Whether <paramref name="minutes"/> is one of <see cref="VectorMinutes"/>.</summary>
     internal static bool IsVectorMinutes(double minutes) => VectorMinutes.Contains(minutes);
 
@@ -138,6 +145,18 @@ public sealed partial class ScopeViewModel
             PinOrKept(set.PinHistory, IsHistoryCount, kept.History, "history count"),
             PinOrKept(set.PinRings, word => word is ScopeProfile.RingsJRing or ScopeProfile.RingsDri, kept.Rings, "ring kind")
         );
+    }
+
+    /// <summary>Applies a pref set's RDB offset in degrees; a number the scope does not take keeps the current offset with a warning.</summary>
+    private void ApplyRdbOffset(int degrees)
+    {
+        if (ScopeCrrReadout.TryOffsetOf(degrees, out ScopeRdbOffset offset))
+        {
+            RdbOffset = offset;
+            return;
+        }
+
+        Log.LogWarning("A pref set turns range data blocks {Value} degrees, which the scope does not take; keeping {Current}", degrees, RdbOffset);
     }
 
     /// <summary>

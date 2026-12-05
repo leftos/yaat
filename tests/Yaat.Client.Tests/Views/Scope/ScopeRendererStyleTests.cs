@@ -75,7 +75,8 @@ public class ScopeRendererStyleTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            SymbolTemplateId: ScopeTemplates.StarsId
+            SymbolTemplateId: ScopeTemplates.StarsId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }
@@ -420,7 +421,8 @@ public class ScopeRendererStyleTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            SymbolTemplateId: ScopeTemplates.EramId
+            SymbolTemplateId: ScopeTemplates.EramId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         var frame = ScopeFrame.Build(input);
         FieldRect indicator = FieldOf(frame, ScopeFieldSlot.HsfIndicator);
@@ -651,7 +653,8 @@ public class ScopeRendererStyleTests
             IntentPaths: new ScopeIntentPathCache(),
             HoveredCallsign: hovered ? ac.Callsign : null,
             CrrGroups: [new EramCrrGroupHubDto("A", "Coral", 36.8, -122.0)],
-            SymbolTemplateId: ScopeTemplates.EramId
+            SymbolTemplateId: ScopeTemplates.EramId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }
@@ -704,7 +707,8 @@ public class ScopeRendererStyleTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            SymbolTemplateId: ScopeTemplates.StarsId
+            SymbolTemplateId: ScopeTemplates.StarsId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }

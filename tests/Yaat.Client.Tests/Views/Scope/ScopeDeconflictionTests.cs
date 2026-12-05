@@ -57,7 +57,8 @@ public class ScopeDeconflictionTests
             IntentPaths: new ScopeIntentPathCache(),
             HiddenCallsigns: setup.Hidden,
             SyncLeaderDirection: setup.SyncLeader,
-            SymbolTemplateId: setup.TemplateId ?? ScopeTemplates.StarsId
+            SymbolTemplateId: setup.TemplateId ?? ScopeTemplates.StarsId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return build(input);
     }

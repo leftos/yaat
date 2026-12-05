@@ -32,11 +32,13 @@ public partial class MainViewModel
         + " | .scope lens <on|off> | .scope lens path <on|off|callsign> | .scope lens <queue|checkin> <on|off>"
         + " | .scope mva <on|off> | .scope lock <on|off> | .scope center"
         + " | .scope rr <on|off|place|center> | .scope rr size <2|5|10|15|20> | .scope wx <on|off> | .scope fix <on|off>"
-        + " | .scope dcnf <off|snap|free> | .scope bar <hide|show>";
+        + " | .scope dcnf <off|snap|free> | .scope bar <hide|show> | .scope rdb <45|90|135|180|225|270|315>";
 
     private const string ScopeLensUsage = "Usage: .scope lens <on|off> | .scope lens <path|queue|checkin> <on|off> | .scope lens path <callsign>";
 
     private const string ScopeTdmUsage = "Usage: .scope tdm <on|off>";
+
+    private const string ScopeRdbUsage = "Usage: .scope rdb <45|90|135|180|225|270|315>";
 
     private const string ScopeBarUsage = "Usage: .scope bar <hide|show>";
 
@@ -63,7 +65,17 @@ public partial class MainViewModel
     private const string ScopeRangeUsage = "Usage: .scope range <0.125-256>";
 
     private const string ScopeBriteUsage =
-        "Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens, lst, text 0-100; line4 -20-0; dwell 0-20";
+        "Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens, lst, text 0-100; line4 -20-0; dwell 0-20"
+        + " | .scope brite default";
+
+    /// <summary>
+    /// <c>.scope brite default</c>: resets every BRITE group to <see cref="ScopeBrightness.Default"/> and echoes itself; ERAM's
+    /// Ctrl+Shift+B runs it.
+    /// </summary>
+    internal const string ScopeBriteDefaultCommand = ".scope brite default";
+
+    // The word .scope brite takes in place of a group and value to reset every group.
+    private const string ScopeBriteDefaultWord = "default";
 
     private const string ScopeMapUsage = "Usage: .scope map <id> <on|off> | .scope map clear";
 
@@ -270,6 +282,7 @@ public partial class MainViewModel
             "BAR" => SetScopeBar,
             "PTL" => RunScopePtl,
             "LENS" => RunScopeLens,
+            "RDB" => SetScopeRdb,
             _ => null,
         };
         if (handler is null)
@@ -407,8 +420,33 @@ public partial class MainViewModel
             _ => null,
         };
 
+    /// <summary><c>.scope rdb 45|90|135|180|225|270|315</c>: the range data blocks' offset; ERAM's Ctrl+Shift+O runs it with the next one.</summary>
+    private static string SetScopeRdb(ScopeViewModel scope, string[] parts)
+    {
+        if (
+            (parts.Length != 3)
+            || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int degrees)
+            || !ScopeCrrReadout.TryOffsetOf(degrees, out ScopeRdbOffset offset)
+        )
+        {
+            return ScopeRdbUsage;
+        }
+
+        scope.RdbOffset = offset;
+        return ScopeRdbCommand(offset);
+    }
+
+    /// <summary>The <c>.scope rdb</c> command that sets <paramref name="offset"/>, which it also echoes.</summary>
+    internal static string ScopeRdbCommand(ScopeRdbOffset offset) => $".scope rdb {ScopeCrrReadout.DegreesOf(offset)}";
+
     private static string SetScopeBrightness(ScopeViewModel scope, string[] parts)
     {
+        if ((parts.Length == 3) && string.Equals(parts[2], ScopeBriteDefaultWord, StringComparison.OrdinalIgnoreCase))
+        {
+            scope.Brightness = ScopeBrightness.Default;
+            return ScopeBriteDefaultCommand;
+        }
+
         if (
             (parts.Length != 4)
             || (ScopeBrightness.FindGroup(parts[2]) is not { } group)

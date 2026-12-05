@@ -48,6 +48,8 @@ public partial class ScopeEntryLayer : UserControl
             e.PropertyName
             is nameof(ScopeViewModel.EntryText)
                 or nameof(ScopeViewModel.EntryResponse)
+                or nameof(ScopeViewModel.EntryCaret)
+                or nameof(ScopeViewModel.IsEntryInsert)
                 or nameof(ScopeViewModel.ProfileKind)
                 or nameof(ScopeViewModel.SelectedAircraft)
                 or nameof(ScopeViewModel.Brightness)
@@ -106,13 +108,23 @@ public partial class ScopeEntryLayer : UserControl
         IReadOnlyList<string> lines = vm.EntryPreviewLines;
         if (lines.Count == 0)
         {
-            lines = [ScopeViewModel.Caret];
+            lines = [""];
         }
 
-        foreach (string line in lines)
+        for (int i = 0; i < lines.Count; i++)
         {
-            EramPreview.Children.Add(Line(line, Brush(vm, EramText), EramLineHeight));
+            TextBlock text = Line(lines[i], Brush(vm, EramText), EramLineHeight);
+            EramPreview.Children.Add((i == vm.EntryCaretRow) ? WithCaret(vm, text) : text);
         }
+    }
+
+    // A preview line with the ERAM caret drawn over it, under the character at its column (the font is monospaced).
+    private static Panel WithCaret(ScopeViewModel vm, TextBlock text)
+    {
+        var cell = new Panel();
+        cell.Children.Add(text);
+        cell.Children.Add(Line(new string(' ', vm.EntryCaretColumn) + vm.EntryCaretGlyph, Brush(vm, EramText), EramLineHeight));
+        return cell;
     }
 
     private static void AddLabel(ScopeViewModel vm, Panel panel, double fontSize, double lineHeight)

@@ -53,7 +53,7 @@ public static class ScopeCrrReadout
     /// <summary>The leader length the Scope's ERAM blocks count as (CRC <c>EramDisplaySettings.LeaderLength</c>'s default).</summary>
     public const int LeaderLength = 1;
 
-    /// <summary>The RDB offset the Scope uses (CRC <c>EramDisplaySettings.RdbOffset</c>'s default).</summary>
+    /// <summary>The RDB offset a Scope opens with (CRC <c>EramDisplaySettings.RdbOffset</c>'s default).</summary>
     public const ScopeRdbOffset DefaultOffset = ScopeRdbOffset.D180;
 
     /// <summary>How far the box sits from the symbol on a straight side (CRC <c>RDB_FULL_OFFSET</c>).</summary>
@@ -124,13 +124,43 @@ public static class ScopeCrrReadout
 
     /// <summary>
     /// Lays <paramref name="content"/> out beside the symbol at <paramref name="symbol"/>, for a block placed
-    /// <paramref name="blockOffset"/> from it, measured with <paramref name="metrics"/>.
+    /// <paramref name="blockOffset"/> from it, measured with <paramref name="metrics"/>, turned by the Scope's RDB offset
+    /// <paramref name="rdbOffset"/>.
     /// </summary>
-    public static ScopeCrrReadoutView Place((string Text, SKColor Color) content, SKPoint symbol, SKPoint blockOffset, ScopeTextMetrics metrics)
+    public static ScopeCrrReadoutView Place(
+        (string Text, SKColor Color) content,
+        SKPoint symbol,
+        SKPoint blockOffset,
+        ScopeTextMetrics metrics,
+        ScopeRdbOffset rdbOffset
+    )
     {
-        ScopeCompass side = Orientation(LeaderOf(blockOffset), LeaderLength, DefaultOffset);
+        ScopeCompass side = Orientation(LeaderOf(blockOffset), LeaderLength, rdbOffset);
         SKRect rect = BoxAt(symbol, side, metrics.Measure(content.Text), metrics.Size);
         return new ScopeCrrReadoutView(content.Text, content.Color, rect);
+    }
+
+    /// <summary>The offset after <paramref name="offset"/>, 45 degrees further round, D45 after D315 (CRC's Ctrl+Shift+O).</summary>
+    public static ScopeRdbOffset NextOffset(ScopeRdbOffset offset) =>
+        (offset == ScopeRdbOffset.D315) ? ScopeRdbOffset.D45 : (ScopeRdbOffset)((int)offset + 1);
+
+    /// <summary>The degrees <paramref name="offset"/> names: 45 for D45 to 315 for D315.</summary>
+    public static int DegreesOf(ScopeRdbOffset offset) => ((int)offset + 1) * 45;
+
+    /// <summary>
+    /// The offset of <paramref name="degrees"/>, a multiple of 45 from 45 to 315, as <c>.scope rdb</c> and the pref-set files take it.
+    /// </summary>
+    /// <returns>False for any other number.</returns>
+    public static bool TryOffsetOf(int degrees, out ScopeRdbOffset offset)
+    {
+        offset = DefaultOffset;
+        if ((degrees < 45) || (degrees > 315) || ((degrees % 45) != 0))
+        {
+            return false;
+        }
+
+        offset = (ScopeRdbOffset)((degrees / 45) - 1);
+        return true;
     }
 
     /// <summary>

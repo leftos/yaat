@@ -316,7 +316,8 @@ public class ScopeBlockLevelTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            SymbolTemplateId: templateId
+            SymbolTemplateId: templateId,
+            RdbOffset: ScopeRdbOffset.D180
         );
 
         var frame = ScopeFrame.Build(input);
@@ -369,7 +370,8 @@ public class ScopeBlockLevelTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            SymbolTemplateId: templateId
+            SymbolTemplateId: templateId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return Assert.Single(ScopeFrame.Build(input).Tracks).Level;
     }

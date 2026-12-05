@@ -185,7 +185,8 @@ public class ScopeRundownListTests
             IntentPaths: new ScopeIntentPathCache(),
             RundownRows: Rows(Item("Unsent", null)),
             RundownOrigin: origin,
-            SymbolTemplateId: ScopeTemplates.StarsId
+            SymbolTemplateId: ScopeTemplates.StarsId,
+            RdbOffset: ScopeRdbOffset.D180
         );
 
         return ScopeFrame.Build(input);

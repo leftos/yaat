@@ -176,7 +176,8 @@ public class ScopeHoldKeyTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            SymbolTemplateId: templateId
+            SymbolTemplateId: templateId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return Assert.Single(ScopeFrame.Build(input).Tracks).Level;
     }

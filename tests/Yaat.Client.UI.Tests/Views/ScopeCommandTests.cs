@@ -27,12 +27,15 @@ public class ScopeCommandTests
         + " | .scope lens <on|off> | .scope lens path <on|off|callsign> | .scope lens <queue|checkin> <on|off>"
         + " | .scope mva <on|off> | .scope lock <on|off> | .scope center"
         + " | .scope rr <on|off|place|center> | .scope rr size <2|5|10|15|20> | .scope wx <on|off> | .scope fix <on|off>"
-        + " | .scope dcnf <off|snap|free> | .scope bar <hide|show>";
+        + " | .scope dcnf <off|snap|free> | .scope bar <hide|show> | .scope rdb <45|90|135|180|225|270|315>";
+
+    private const string RdbUsage = "Usage: .scope rdb <45|90|135|180|225|270|315>";
 
     private const string VectorUsage = "Usage: .scope vector <0|0.5|1|1.5|2|2.5|3|4|8|auto> | .scope vector <own|all>";
 
     private const string BriteUsage =
-        "Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens, lst, text 0-100; line4 -20-0; dwell 0-20";
+        "Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens, lst, text 0-100; line4 -20-0; dwell 0-20"
+        + " | .scope brite default";
 
     [AvaloniaFact]
     public async Task Profile_SwitchesTheProfileAndItsTemplate_AndEchoes()
@@ -353,6 +356,74 @@ public class ScopeCommandTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task Rdb_SetsTheOffset_AndEchoes()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        try
+        {
+            Assert.Equal(ScopeRdbOffset.D180, scope.RdbOffset);
+
+            main.RunScopeCommand(".scope rdb 90");
+
+            Assert.Equal(ScopeRdbOffset.D90, scope.RdbOffset);
+            Assert.Equal(".scope rdb 90", main.StatusText);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(".scope rdb")]
+    [InlineData(".scope rdb 0")]
+    [InlineData(".scope rdb 100")]
+    [InlineData(".scope rdb 360")]
+    [InlineData(".scope rdb d90")]
+    [InlineData(".scope rdb 90 135")]
+    public async Task Rdb_AnythingButAnOffset_GivesTheUsage_AndLeavesTheOffset(string command)
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        try
+        {
+            main.RunScopeCommand(command);
+
+            Assert.Equal(RdbUsage, main.StatusText);
+            Assert.Equal(ScopeRdbOffset.D180, scope.RdbOffset);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(".scope brite default")]
+    [InlineData(".SCOPE BRITE DEFAULT")]
+    public async Task BriteDefault_ResetsEveryGroupToItsDefault_AndEchoes(string command)
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        try
+        {
+            foreach (ScopeBrightnessGroup group in ScopeBrightness.Groups)
+            {
+                scope.SetBrightness(group.Name, group.Min);
+            }
+
+            Assert.NotEqual(ScopeBrightness.Default, scope.Brightness);
+
+            main.RunScopeCommand(command);
+
+            Assert.Equal(ScopeBrightness.Default, scope.Brightness);
+            Assert.Equal(".scope brite default", main.StatusText);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(".scope brite fdb 101")]
     [InlineData(".scope brite line4 1")]
@@ -363,6 +434,7 @@ public class ScopeCommandTests
     [InlineData(".scope brite")]
     [InlineData(".scope brite fdb 8.5")]
     [InlineData(".scope brite fdb 50 60")]
+    [InlineData(".scope brite default 50")]
     public async Task Brite_OutOfRangeUnknownOrMalformed_GivesTheBriteUsage_AndLeavesTheState(string command)
     {
         (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();

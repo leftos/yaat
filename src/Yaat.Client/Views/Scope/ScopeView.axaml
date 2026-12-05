@@ -30,6 +30,7 @@
       UnownedTemplateId="{Binding EffectiveBand.Unowned}"
       VectorMinutes="{Binding EffectiveBand.VectorMin}"
       VectorOwnership="{Binding VectorOwnership}"
+      RdbOffset="{Binding RdbOffset}"
       HistoryCount="{Binding EffectiveBand.History}"
       LocalRings="{Binding LocalRings}"
       LocalPtlCallsigns="{Binding LocalPtlCallsigns}"

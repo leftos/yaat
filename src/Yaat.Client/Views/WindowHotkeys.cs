@@ -70,7 +70,7 @@ internal static class WindowHotkeys
 
     /// <summary>Builds the fixed-chord rows for a platform, in the order Settings shows them.</summary>
     /// <param name="mac">
-    /// Whether to leave out the Notes window's find and replace chords and the Radar's top-down mode and recall chords, which
+    /// Whether to leave out the Notes window's find and replace chords and the Radar's top-down mode, recall and clear-response chords, which
     /// are Cmd chords there.
     /// </param>
     /// <returns>The rows bound in code rather than in Settings.</returns>
@@ -78,10 +78,21 @@ internal static class WindowHotkeys
         [
             ("Measure tool", MeasureChord),
             ("Strips and vTDLS find", "Ctrl+F"),
+            ("Radar caret left", "Left"),
+            ("Radar caret right", "Right"),
             .. (
                 mac
                     ? Array.Empty<(string Name, string Chord)>()
-                    : [("Notes find", "Ctrl+F"), ("Notes replace", "Ctrl+H"), ("Radar top-down mode", "Ctrl+Shift+T"), ("Radar recall", "Ctrl+R")]
+                    :
+                    [
+                        ("Notes find", "Ctrl+F"),
+                        ("Notes replace", "Ctrl+H"),
+                        ("Radar top-down mode", "Ctrl+Shift+T"),
+                        ("Radar recall", "Ctrl+R"),
+                        ("Radar clear response", "Ctrl+Delete"),
+                        ("Radar caret start", "Ctrl+PageUp"),
+                        ("Radar caret end", "Ctrl+PageDown"),
+                    ]
             ),
             ("Ground view debug overlay", "Ctrl+D"),
             ("Notes stamp", NotesStampChord),

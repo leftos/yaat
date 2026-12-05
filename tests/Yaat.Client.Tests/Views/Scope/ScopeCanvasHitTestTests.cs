@@ -93,7 +93,8 @@ public class ScopeCanvasHitTestTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             HoveredCallsign: hoveredCallsign,
-            SymbolTemplateId: templateId
+            SymbolTemplateId: templateId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }
@@ -303,7 +304,8 @@ public class ScopeCanvasHitTestTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            SymbolTemplateId: ScopeTemplates.EramId
+            SymbolTemplateId: ScopeTemplates.EramId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }

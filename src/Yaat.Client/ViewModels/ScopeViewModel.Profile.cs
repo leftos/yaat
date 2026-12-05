@@ -101,6 +101,7 @@ public sealed partial class ScopeViewModel
     // The single-argument OnProfileKindChanged is ScopeViewModel.Measure's; this overload announces the derived looks.
     partial void OnProfileKindChanged(ScopeProfileKind oldValue, ScopeProfileKind newValue)
     {
+        EntryCaret = EntryText.Length;
         OnPropertyChanged(nameof(TemplateId));
         OnPropertyChanged(nameof(SymbolTemplateId));
     }

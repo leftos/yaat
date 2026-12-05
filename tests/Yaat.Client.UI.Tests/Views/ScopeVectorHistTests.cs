@@ -534,6 +534,45 @@ public class ScopeVectorHistTests : IDisposable
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(100)]
+    [InlineData(360)]
+    public async Task PrefSet_RdbOffsetOffTheGrid_KeepsTheCurrentOffset(int degrees)
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        try
+        {
+            main.RunScopeCommand(".scope rdb 90");
+
+            scope.ApplyPrefSet(scope.CapturePrefSet(null) with { RdbOffset = degrees });
+
+            Assert.Equal(ScopeRdbOffset.D90, scope.RdbOffset);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task SavedState_RestoresTheRdbOffset()
+    {
+        (MainViewModel main, ScopeViewModel first) = await OpenStoredScopeAsync();
+        main.RunScopeCommand(".scope rdb 270");
+        first.Dispose();
+
+        ScopeViewModel reopened = Reopen(main);
+        try
+        {
+            Assert.Equal(ScopeRdbOffset.D270, reopened.RdbOffset);
+        }
+        finally
+        {
+            reopened.Dispose();
+        }
+    }
+
     [AvaloniaFact]
     public async Task SavedState_RestoresOwnershipAndBothPins()
     {

@@ -61,7 +61,8 @@ public class ScopeBubbleLayoutTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             HiddenCallsigns: hidden ? new HashSet<string>(StringComparer.Ordinal) { ac.Callsign } : null,
-            SymbolTemplateId: ScopeTemplates.StarsId
+            SymbolTemplateId: ScopeTemplates.StarsId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }

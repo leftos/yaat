@@ -205,7 +205,8 @@ public class MapCueRenderTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            SymbolTemplateId: ScopeTemplates.StarsId
+            SymbolTemplateId: ScopeTemplates.StarsId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }

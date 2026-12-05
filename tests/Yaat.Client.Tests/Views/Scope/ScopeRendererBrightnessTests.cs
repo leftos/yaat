@@ -79,7 +79,8 @@ public class ScopeRendererBrightnessTests
             LensQueue: layers.QueueHovered,
             QueueHoveredCallsign: layers.QueueHovered ? aircraft[0].Callsign : null,
             LensCheckIn: layers.CheckIn,
-            SymbolTemplateId: templateId
+            SymbolTemplateId: templateId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }

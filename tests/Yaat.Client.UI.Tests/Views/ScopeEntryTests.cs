@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkiaSharp;
@@ -1719,7 +1720,7 @@ public class ScopeEntryTests
             main.PickScopeProfileByHand(ScopeProfileKind.Mixed);
             Settle(window);
             Assert.Equal(ScopeEntryKind.None, scope.EntryReading.Kind);
-            Assert.Equal("QQ 250_", Lines(view.EntryLayer.EramPreview)[0]);
+            Assert.Equal(["QQ 250", "      _"], Lines(view.EntryLayer.EramPreview));
         }
         finally
         {
@@ -1744,7 +1745,7 @@ public class ScopeEntryTests
             main.SelectedAircraft = unowned;
             Type(window, "QQ 250");
             Assert.Equal(ScopeEntryKind.None, scope.EntryReading.Kind);
-            Assert.Equal("QQ 250_", Lines(view.EntryLayer.EramPreview)[0]);
+            Assert.Equal(["QQ 250", "      _"], Lines(view.EntryLayer.EramPreview));
 
             scope.RangeNm = 200;
             Settle(window);
@@ -1768,7 +1769,7 @@ public class ScopeEntryTests
         main.SelectedAircraft = unowned;
         Type(window, "QQ 250");
         Assert.Equal(ScopeEntryKind.None, scope.EntryReading.Kind);
-        Assert.Equal("QQ 250_", Lines(view.EntryLayer.EramPreview)[0]);
+        Assert.Equal(["QQ 250", "      _"], Lines(view.EntryLayer.EramPreview));
     }
 
     [AvaloniaFact]
@@ -1794,7 +1795,7 @@ public class ScopeEntryTests
             main.SelectedAircraft = stars;
             // QQ is no STARS entry: for a STARS-owned track it reads as nothing and has no label.
             Type(window, "QQ 250");
-            Assert.Equal("QQ 250_", Lines(view.EntryLayer.EramPreview)[0]);
+            Assert.Equal(["QQ 250", "      _"], Lines(view.EntryLayer.EramPreview));
 
             main.SelectedAircraft = eram;
             Settle(window);
@@ -1802,7 +1803,7 @@ public class ScopeEntryTests
 
             main.SelectedAircraft = stars;
             Settle(window);
-            Assert.Equal("QQ 250_", Lines(view.EntryLayer.EramPreview)[0]);
+            Assert.Equal(["QQ 250", "      _"], Lines(view.EntryLayer.EramPreview));
             await EnterAsync(window, scope);
 
             Assert.Null(scope.LastSentEntryText);
@@ -2508,7 +2509,7 @@ public class ScopeEntryTests
 
             Assert.Equal(["QQ", "250", "UAL238"], Assert.Single(sent).Tokens);
             Assert.Equal(["✓", " ACCEPT", "INTERIM ALT", "UAL238", "QQ 250 UAL238"], Lines(view.EntryLayer.EramFeedback));
-            Assert.Equal(["_"], Lines(view.EntryLayer.EramPreview));
+            Assert.Equal(["", "_"], Lines(view.EntryLayer.EramPreview));
             Assert.Null(scope.LastSentEntryText);
             Assert.Equal(statusBefore, main.StatusText);
             Assert.Equal("QQ 250 UAL238", main.CommandHistory[^1].Command);
@@ -2541,7 +2542,8 @@ public class ScopeEntryTests
             Type(window, "HELLO");
 
             Assert.Equal("SM 26 `HELLO", scope.EntryText);
-            Assert.Equal("SM 26 ○HELLO_", Lines(view.EntryLayer.EramPreview)[^1]);
+            Assert.Equal("SM 26 ○HELLO", Lines(view.EntryLayer.EramPreview)[^2]);
+            Assert.Equal(new string(' ', 12) + "_", Lines(view.EntryLayer.EramPreview)[^1]);
 
             await EnterAsync(window, scope);
 
@@ -2718,7 +2720,7 @@ public class ScopeEntryTests
             Assert.Equal("", scope.EntryText);
             Assert.Null(scope.EntryResponse);
             Assert.Empty(Lines(view.EntryLayer.EramFeedback));
-            Assert.Equal(["_"], Lines(view.EntryLayer.EramPreview));
+            Assert.Equal(["", "_"], Lines(view.EntryLayer.EramPreview));
         }
         finally
         {
@@ -4129,6 +4131,722 @@ public class ScopeEntryTests
             Assert.True(mca.Bounds.Height >= 105);
             Assert.Equal(new Size(372, 70), ra.Bounds.Size);
             Assert.Equal(mcaTop.Y - 8, raBottom.Y);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // ERAM's Ctrl+Del, PgUp/PgDn, Ctrl+Shift+B and Ctrl+Shift+O.
+
+    private static RawInputModifiers ActionShift => ActionModifier | RawInputModifiers.Shift;
+
+    // What SelectForMixed selects on the shown Mixed Scope.
+    public enum MixedSelection
+    {
+        // No track.
+        None,
+
+        // An unowned track, read as ERAM at 200 NM.
+        Unowned,
+
+        // An ERAM-owned track.
+        EramOwned,
+
+        // A STARS-owned track.
+        StarsOwned,
+    }
+
+    // Selects selection on the shown Mixed Scope.
+    private static void SelectForMixed(MainViewModel main, ScopeViewModel scope, MixedSelection selection)
+    {
+        main.PickScopeProfileByHand(ScopeProfileKind.Mixed);
+        switch (selection)
+        {
+            case MixedSelection.Unowned:
+                scope.RangeNm = 200;
+                main.SelectedAircraft = AddAircraft(main, "SKW5410", 5000);
+                break;
+            case MixedSelection.EramOwned:
+                SelectEramOwnedTrack(main);
+                break;
+            case MixedSelection.StarsOwned:
+                SelectStarsOwnedTrack(main);
+                break;
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ScopeProfileKind.Eram)]
+    [InlineData(ScopeProfileKind.Mixed)]
+    public async Task CtrlDel_OnEramAndMixed_ClearsTheShownResponse_AndKeepsTheEntry(ScopeProfileKind profile)
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(profile);
+        try
+        {
+            FocusCanvas(window, view);
+            await RunEntryAsync(scope, "QQ 1");
+            Assert.NotNull(scope.EntryResponse);
+            Type(window, "QF");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.Delete, ActionModifier);
+
+            Assert.Null(scope.EntryResponse);
+            Assert.Equal("QF", scope.EntryText);
+            Assert.Equal([true], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlDel_OnEram_WithNothingShown_IsNotTaken()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        try
+        {
+            FocusCanvas(window, view);
+            Type(window, "QF");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.Delete, ActionModifier);
+
+            Assert.Equal("QF", scope.EntryText);
+            Assert.Equal([false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlDel_OnStars_IsNotTaken_AndLeavesTheResponse()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Stars);
+        try
+        {
+            FocusCanvas(window, view);
+            window.DispatchKey(Key.F4, ActionModifier);
+            ScopeEntryResponse? shown = scope.EntryResponse;
+            Assert.NotNull(shown);
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.Delete, ActionModifier);
+
+            Assert.Equal(shown, scope.EntryResponse);
+            Assert.Equal([false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task PageUpAndPageDown_OnEram_StepTheVector_AndAreTakenAtEachEnd()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        try
+        {
+            FocusCanvas(window, view);
+            Type(window, "QF");
+            Assert.Equal(1, scope.EffectiveBand.VectorMin);
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.PageUp);
+            Assert.Equal(1.5, scope.EffectiveBand.VectorMin);
+            window.DispatchKey(Key.PageDown);
+            window.DispatchKey(Key.PageDown);
+            window.DispatchKey(Key.PageDown);
+            Assert.Equal(0, scope.EffectiveBand.VectorMin);
+            window.DispatchKey(Key.PageDown);
+            Assert.Equal(0, scope.EffectiveBand.VectorMin);
+
+            scope.RunCommand(".scope vector 8");
+            window.DispatchKey(Key.PageUp);
+            Assert.Equal(8, scope.EffectiveBand.VectorMin);
+
+            Assert.Equal([true, true, true, true, true, true], handled);
+            Assert.Equal("QF", scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task PageUp_OnStars_IsNotTaken()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Stars);
+        try
+        {
+            FocusCanvas(window, view);
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.PageUp);
+
+            Assert.Equal(1, scope.EffectiveBand.VectorMin);
+            Assert.Equal([false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(MixedSelection.None, true)]
+    [InlineData(MixedSelection.Unowned, true)]
+    [InlineData(MixedSelection.EramOwned, true)]
+    [InlineData(MixedSelection.StarsOwned, false)]
+    public async Task PageUp_OnMixed_StepsTheVector_UnlessAStarsOwnedTrackIsSelected(MixedSelection selection, bool steps)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectForMixed(main, scope, selection);
+            double before = scope.EffectiveBand.VectorMin;
+            double longer = ScopeViewModel.SteppedVectorMinutes(before, 1);
+            Assert.NotEqual(before, longer);
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.PageUp);
+
+            Assert.Equal(steps ? longer : before, scope.EffectiveBand.VectorMin);
+            Assert.Equal([steps], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ScopeProfileKind.Eram, MixedSelection.None, true)]
+    [InlineData(ScopeProfileKind.Mixed, MixedSelection.None, true)]
+    [InlineData(ScopeProfileKind.Mixed, MixedSelection.Unowned, true)]
+    [InlineData(ScopeProfileKind.Mixed, MixedSelection.EramOwned, true)]
+    [InlineData(ScopeProfileKind.Mixed, MixedSelection.StarsOwned, false)]
+    [InlineData(ScopeProfileKind.Stars, MixedSelection.None, false)]
+    public async Task CtrlShiftB_ResetsTheBrightness_OnEram_AndOnMixedUnlessAStarsOwnedTrackIsSelected(
+        ScopeProfileKind profile,
+        MixedSelection selection,
+        bool resets
+    )
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(profile);
+        try
+        {
+            FocusCanvas(window, view);
+            if (profile == ScopeProfileKind.Mixed)
+            {
+                SelectForMixed(main, scope, selection);
+            }
+
+            scope.SetBrightness("fdb", 40);
+            scope.SetBrightness("mapa", 20);
+            ScopeBrightness dimmed = scope.Brightness;
+            Type(window, "QF");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.B, ActionShift);
+
+            Assert.Equal(resets ? ScopeBrightness.Default : dimmed, scope.Brightness);
+            Assert.Equal("QF", scope.EntryText);
+            Assert.Equal([resets], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlShiftO_OnEram_CyclesTheRdbOffsetForward_AndWrapsAfterD315()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        try
+        {
+            FocusCanvas(window, view);
+            Type(window, "QF");
+            Assert.Equal(ScopeRdbOffset.D180, scope.RdbOffset);
+            List<bool> handled = WatchHandled(view);
+            var seen = new List<ScopeRdbOffset>();
+
+            for (int i = 0; i < 7; i++)
+            {
+                window.DispatchKey(Key.O, ActionShift);
+                seen.Add(scope.RdbOffset);
+            }
+
+            Assert.Equal(
+                [
+                    ScopeRdbOffset.D225,
+                    ScopeRdbOffset.D270,
+                    ScopeRdbOffset.D315,
+                    ScopeRdbOffset.D45,
+                    ScopeRdbOffset.D90,
+                    ScopeRdbOffset.D135,
+                    ScopeRdbOffset.D180,
+                ],
+                seen
+            );
+            Assert.Equal(".scope rdb 180", main.StatusText);
+            Assert.Equal("QF", scope.EntryText);
+            Assert.All(handled, Assert.True);
+            Assert.Equal(7, handled.Count);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ScopeProfileKind.Mixed, MixedSelection.None, true)]
+    [InlineData(ScopeProfileKind.Mixed, MixedSelection.Unowned, true)]
+    [InlineData(ScopeProfileKind.Mixed, MixedSelection.EramOwned, true)]
+    [InlineData(ScopeProfileKind.Mixed, MixedSelection.StarsOwned, false)]
+    [InlineData(ScopeProfileKind.Stars, MixedSelection.None, false)]
+    public async Task CtrlShiftO_OnMixedUnlessAStarsOwnedTrackIsSelected_StepsTheRdbOffset_AndNeverOnStars(
+        ScopeProfileKind profile,
+        MixedSelection selection,
+        bool steps
+    )
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(profile);
+        try
+        {
+            FocusCanvas(window, view);
+            if (profile == ScopeProfileKind.Mixed)
+            {
+                SelectForMixed(main, scope, selection);
+            }
+
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.O, ActionShift);
+
+            Assert.Equal(steps ? ScopeRdbOffset.D225 : ScopeRdbOffset.D180, scope.RdbOffset);
+            Assert.Equal([steps], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // ERAM's caret: Left and Right, Ins, Ctrl+PgUp and Ctrl+PgDn, overstrike by default.
+
+    private static async Task<(MainViewModel Main, ScopeViewModel Scope, ScopeView View, Window Window)> TypedEramAsync(string text)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        FocusCanvas(window, view);
+        Type(window, text);
+        return (main, scope, view, window);
+    }
+
+    private static void Press(Window window, Key key, int times)
+    {
+        for (int i = 0; i < times; i++)
+        {
+            window.DispatchKey(key);
+        }
+
+        Settle(window);
+    }
+
+    [AvaloniaFact]
+    public async Task Caret_OnEram_OverstrikesByDefault_ReplacingThenAppending()
+    {
+        (_, ScopeViewModel scope, _, Window window) = await TypedEramAsync("QQ 250");
+        try
+        {
+            Press(window, Key.Left, 3);
+
+            Type(window, "ABCD");
+
+            Assert.Equal("QQ ABCD", scope.EntryText);
+            Assert.Equal(7, scope.EntryCaret);
+            Assert.False(scope.IsEntryInsert);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Ins_OnEram_TogglesInsert_WhichInsertsAtTheCaret()
+    {
+        (_, ScopeViewModel scope, _, Window window) = await TypedEramAsync("QQ 250");
+        try
+        {
+            Press(window, Key.Left, 3);
+
+            Press(window, Key.Insert, 1);
+            Assert.True(scope.IsEntryInsert);
+            Type(window, "1");
+            Assert.Equal("QQ 1250", scope.EntryText);
+            Assert.Equal(4, scope.EntryCaret);
+
+            Press(window, Key.Insert, 1);
+            Assert.False(scope.IsEntryInsert);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Paste_OnEramInInsert_InsertsEachCharacterAtTheCaret()
+    {
+        (_, ScopeViewModel scope, _, Window window) = await TypedEramAsync("QQ 250");
+        try
+        {
+            Press(window, Key.Left, 3);
+            Press(window, Key.Insert, 1);
+
+            Type(window, "ABC");
+
+            Assert.Equal("QQ ABC250", scope.EntryText);
+            Assert.Equal(6, scope.EntryCaret);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Backspace_OnEram_DeletesLeftOfTheCaret_InBothModes_AndIsNotTakenAtTheStart()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await TypedEramAsync("QQ 250");
+        try
+        {
+            Press(window, Key.Left, 3);
+            List<bool> handled = WatchHandled(view);
+
+            Press(window, Key.Back, 1);
+            Assert.Equal("QQ250", scope.EntryText);
+            Assert.Equal(2, scope.EntryCaret);
+            Press(window, Key.Insert, 1);
+            Press(window, Key.Back, 2);
+            Assert.Equal("250", scope.EntryText);
+            Assert.Equal(0, scope.EntryCaret);
+            Press(window, Key.Back, 1);
+
+            Assert.Equal("250", scope.EntryText);
+            Assert.Equal([true, true, true, true, false], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task LeftAndRight_OnEram_StepOne_AndAreNotTakenAtAnEnd()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await TypedEramAsync("QF");
+        try
+        {
+            List<bool> handled = WatchHandled(view);
+
+            Press(window, Key.Right, 1);
+            Press(window, Key.Left, 1);
+            Assert.Equal(1, scope.EntryCaret);
+            Press(window, Key.Left, 2);
+            Press(window, Key.Right, 1);
+
+            Assert.Equal(1, scope.EntryCaret);
+            Assert.Equal([false, true, true, false, true], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlPageUpAndPageDown_OnEram_JumpToTheStartAndEnd_AndToTheOtherEndFromThere()
+    {
+        (_, ScopeViewModel scope, _, Window window) = await TypedEramAsync("QQ 250");
+        try
+        {
+            Press(window, Key.Left, 2);
+            window.DispatchKey(Key.PageUp, ActionModifier);
+            Assert.Equal(0, scope.EntryCaret);
+            window.DispatchKey(Key.PageUp, ActionModifier);
+            Assert.Equal(6, scope.EntryCaret);
+            window.DispatchKey(Key.PageDown, ActionModifier);
+            Assert.Equal(0, scope.EntryCaret);
+            window.DispatchKey(Key.PageDown, ActionModifier);
+            Assert.Equal(6, scope.EntryCaret);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task EnterAndEsc_OnEram_PutTheCaretAt0_InOverstrike()
+    {
+        (_, ScopeViewModel scope, _, Window window) = await TypedEramAsync("QQ 250");
+        try
+        {
+            Press(window, Key.Left, 2);
+            Press(window, Key.Insert, 1);
+            await EnterAsync(window, scope);
+            Assert.Equal(0, scope.EntryCaret);
+            Assert.False(scope.IsEntryInsert);
+
+            Type(window, "QF");
+            Press(window, Key.Left, 1);
+            Press(window, Key.Insert, 1);
+            Press(window, Key.Escape, 1);
+            Assert.Equal(0, scope.EntryCaret);
+            Assert.False(scope.IsEntryInsert);
+
+            // With nothing typed, Esc and Enter still turn insert off.
+            Press(window, Key.Insert, 1);
+            Assert.True(scope.IsEntryInsert);
+            Press(window, Key.Escape, 1);
+            Assert.False(scope.IsEntryInsert);
+            Press(window, Key.Insert, 1);
+            await EnterAsync(window, scope);
+            Assert.False(scope.IsEntryInsert);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AnFKeySeed_OnEram_PutsTheCaretAtTheEnd_InOverstrike()
+    {
+        (_, ScopeViewModel scope, _, Window window) = await TypedEramAsync("QQ 250");
+        try
+        {
+            Press(window, Key.Left, 2);
+            Press(window, Key.Insert, 1);
+
+            Press(window, Key.F1, 1);
+
+            Assert.Equal("QF ", scope.EntryText);
+            Assert.Equal(3, scope.EntryCaret);
+            Assert.False(scope.IsEntryInsert);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task HistoryAndCtrlR_OnEram_PutTheCaretAtTheEnd_InOverstrike()
+    {
+        (_, ScopeViewModel scope, _, Window window) = await TypedEramAsync("QQ 1");
+        try
+        {
+            await EnterAsync(window, scope);
+            Type(window, "QF");
+            Press(window, Key.Left, 1);
+            Press(window, Key.Insert, 1);
+
+            Press(window, Key.Up, 1);
+            Assert.Equal("QQ 1", scope.EntryText);
+            Assert.Equal(4, scope.EntryCaret);
+            Assert.False(scope.IsEntryInsert);
+
+            Press(window, Key.Left, 2);
+            Press(window, Key.Insert, 1);
+            window.DispatchKey(Key.R, ActionModifier);
+            Assert.Equal(4, scope.EntryCaret);
+            Assert.False(scope.IsEntryInsert);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AClickFill_OnEram_PutsTheCaretAtTheEnd_AndKeepsTheMode()
+    {
+        (MainViewModel main, ScopeViewModel scope, _, Window window) = await TypedEramAsync("QQ 250 ");
+        try
+        {
+            AddAircraft(main, "UAL238", 25000);
+            Press(window, Key.Left, 2);
+            Press(window, Key.Insert, 1);
+
+            scope.FillTrack("UAL238");
+
+            Assert.Equal(scope.EntryText.Length, scope.EntryCaret);
+            Assert.True(scope.IsEntryInsert);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task OnStars_TheCaretKeysAreNotTaken_AndTheCaretStaysAppended()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Stars);
+        try
+        {
+            FocusCanvas(window, view);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            Press(window, Key.Left, 1);
+            Press(window, Key.Right, 1);
+            window.DispatchKey(Key.PageUp, ActionModifier);
+            window.DispatchKey(Key.PageDown, ActionModifier);
+            Press(window, Key.Insert, 1);
+
+            Assert.Equal([false, false, false, false], handled.Take(4));
+            Assert.False(scope.IsEntryInsert);
+            Assert.Equal(2, scope.EntryCaret);
+            Assert.Equal(["FH_"], scope.EntryPreviewLines);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(MixedSelection.None, true)]
+    [InlineData(MixedSelection.Unowned, true)]
+    [InlineData(MixedSelection.EramOwned, true)]
+    [InlineData(MixedSelection.StarsOwned, false)]
+    public async Task Ins_OnMixed_TogglesInsert_UnlessAStarsOwnedTrackIsSelected_WhereItAnswersAsBefore(MixedSelection selection, bool toggles)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectForMixed(main, scope, selection);
+
+            Press(window, Key.Insert, 1);
+
+            Assert.Equal(toggles, scope.IsEntryInsert);
+            Assert.Equal(toggles ? null : ScopeViewModel.NotSupportedMessage, scope.EntryResponse?.Message);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TheCaret_IsDrawnUnderItsCharacter_AsUnderscoreOrOpenBox()
+    {
+        (_, _, ScopeView view, Window window) = await TypedEramAsync("QQ 250");
+        try
+        {
+            Press(window, Key.Left, 2);
+            Assert.Equal(["ERAM QQ", "QQ 250", "    _"], Lines(view.EntryLayer.EramPreview));
+
+            Press(window, Key.Insert, 1);
+            Assert.Equal(["ERAM QQ", "QQ 250", "    " + ScopeViewModel.InsertCaret], Lines(view.EntryLayer.EramPreview));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ThePreviewWindow_FollowsTheCaretsLine()
+    {
+        (_, ScopeViewModel scope, _, Window window) = await TypedEramAsync(new string('A', 95));
+        try
+        {
+            Assert.Equal([new string('A', 30), new string('A', 30), new string('A', 5)], scope.EntryPreviewLines);
+            Assert.Equal((2, 5), (scope.EntryCaretRow, scope.EntryCaretColumn));
+
+            window.DispatchKey(Key.PageUp, ActionModifier);
+
+            Assert.Equal([new string('A', 30), new string('A', 30), new string('A', 30)], scope.EntryPreviewLines);
+            Assert.Equal((0, 0), (scope.EntryCaretRow, scope.EntryCaretColumn));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TheMonoFont_HasTheInsertCaretGlyph()
+    {
+        using Stream font = AssetLoader.Open(new Uri("avares://Yaat.Client.Strips/Resources/Fonts/JetBrainsMono-Regular.ttf"));
+        using var typeface = SKTypeface.FromStream(font);
+
+        Assert.True(typeface.ContainsGlyph(ScopeViewModel.InsertCaret[0]));
+    }
+
+    [AvaloniaFact]
+    public async Task AMidStringEdit_OnMixedWithAStarsOwnedTrack_SeedsTheRp_AndBackspacingOutOfItDropsIt()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectForMixed(main, scope, MixedSelection.StarsOwned);
+            Type(window, "RX 1");
+            Press(window, Key.Left, 3);
+
+            Type(window, "P");
+            Assert.Equal("RP 1", scope.EntryText);
+            Assert.StartsWith("STARS RP", Lines(view.EntryLayer.EramPreview)[0], StringComparison.Ordinal);
+
+            Press(window, Key.Back, 1);
+            Assert.Equal("R 1", scope.EntryText);
+            SelectEramOwnedTrack(main);
+            Press(window, Key.Insert, 1);
+            Type(window, "P");
+
+            Assert.Equal("RP 1", scope.EntryText);
+            Assert.DoesNotContain("STARS RP", Lines(view.EntryLayer.EramPreview)[0], StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task StagingAndAProfileChange_OnEram_PutTheCaretAtTheEnd()
+    {
+        (MainViewModel main, ScopeViewModel scope, _, Window window) = await TypedEramAsync("QQ 250");
+        try
+        {
+            Press(window, Key.Left, 3);
+            scope.StageEntry("UAL238", "FH 270");
+            Assert.Equal(scope.EntryText.Length, scope.EntryCaret);
+
+            Press(window, Key.Left, 3);
+            scope.StageEramText("UAL238", "QQ 250");
+            Assert.Equal(6, scope.EntryCaret);
+
+            Press(window, Key.Left, 3);
+            main.PickScopeProfileByHand(ScopeProfileKind.Mixed);
+            Assert.Equal(6, scope.EntryCaret);
         }
         finally
         {

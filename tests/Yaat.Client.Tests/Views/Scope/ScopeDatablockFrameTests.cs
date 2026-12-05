@@ -69,7 +69,8 @@ public sealed class ScopeDatablockFrameTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            SymbolTemplateId: symbolTemplateId
+            SymbolTemplateId: symbolTemplateId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return Assert.Single(ScopeFrame.Build(input).Tracks);
     }

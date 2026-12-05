@@ -50,7 +50,8 @@ public class ScopeFrameLayersTests
             HistoryCount: history,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            SymbolTemplateId: ScopeTemplates.EramId
+            SymbolTemplateId: ScopeTemplates.EramId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }
@@ -145,7 +146,8 @@ public class ScopeFrameLayersTests
             NavDb: NavigationDatabase.ForTesting(),
             LensQueue: lensQueue,
             QueueHoveredCallsign: queueHovered,
-            SymbolTemplateId: ScopeTemplates.EramId
+            SymbolTemplateId: ScopeTemplates.EramId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }
@@ -197,7 +199,8 @@ public class ScopeFrameLayersTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             LensCheckIn: lensCheckIn,
-            SymbolTemplateId: ScopeTemplates.EramId
+            SymbolTemplateId: ScopeTemplates.EramId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }
@@ -278,7 +281,12 @@ public class ScopeFrameLayersTests
     /// A frame drawn with <paramref name="templateId"/> of OWN1 (the viewer's, sector C44), STAR1 (a STARS position's) and
     /// OTH1 (another ERAM sector's), each in CRR group A 12 nm south of it, the others' level <paramref name="othersLevel"/>.
     /// </summary>
-    private static ScopeFrame CrrFrame(string templateId, string othersLevel, IReadOnlyList<EramCrrGroupHubDto>? groups)
+    private static ScopeFrame CrrFrame(
+        string templateId,
+        string othersLevel,
+        IReadOnlyList<EramCrrGroupHubDto>? groups,
+        ScopeRdbOffset rdbOffset = ScopeRdbOffset.D180
+    )
     {
         AircraftModel[] tracks = [Track("OWN1", "OAK_44_CTR", "C44"), Track("STAR1", "NCT_A_APP", "1A"), Track("OTH1", "OAK_12_CTR", "C12")];
         foreach (AircraftModel ac in tracks)
@@ -315,7 +323,8 @@ public class ScopeFrameLayersTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             CrrGroups: groups,
-            SymbolTemplateId: templateId
+            SymbolTemplateId: templateId,
+            RdbOffset: rdbOffset
         );
         return ScopeFrame.Build(input);
     }
@@ -333,6 +342,16 @@ public class ScopeFrameLayersTests
         // The default block leads NE; leader length 1 at D180 puts the readout SW, 4 px out on each axis.
         Assert.Equal(track.Symbol.X - 4f, crr.Rect.Right, 0.01f);
         Assert.Equal(track.Symbol.Y + 4f, crr.Rect.Top, 0.01f);
+    }
+
+    [Fact]
+    public void Crr_TheScopesRdbOffset_TurnsTheReadout_D225PutsItWestOfItsSymbol()
+    {
+        ScopeTrack track = TrackOf(CrrFrame(ScopeTemplates.EramId, ScopeProfile.OthersFull, [CrrGroupA], ScopeRdbOffset.D225), "OWN1");
+
+        ScopeCrrReadoutView crr = Assert.IsType<ScopeCrrReadoutView>(track.CrrReadout);
+        // The default block leads NE; leader length 1 at D225 puts the readout W, 7 px out on a straight side.
+        Assert.Equal(track.Symbol.X - 7f, crr.Rect.Right, 0.01f);
     }
 
     [Fact]

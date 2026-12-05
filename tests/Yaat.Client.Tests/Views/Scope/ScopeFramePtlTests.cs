@@ -56,7 +56,8 @@ public class ScopeFramePtlTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             LocalPtlCallsigns: ptl,
-            SymbolTemplateId: ScopeTemplates.EramId
+            SymbolTemplateId: ScopeTemplates.EramId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return ScopeFrame.Build(input);
     }

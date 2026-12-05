@@ -112,6 +112,10 @@ namespace Yaat.Client.Views.Scope;
 /// The top-left of the RUNDOWN title line's text box in canvas points, where the user dragged the list; null is
 /// <see cref="ScopeRundownList.DefaultOrigin"/>.
 /// </param>
+/// <param name="RdbOffset">
+/// The Scope's RDB offset (<c>ScopeViewModel.RdbOffset</c>), copied on the UI thread: how far round from the leader each range
+/// data block turns (<see cref="ScopeCrrReadout.Place"/>).
+/// </param>
 /// <param name="SymbolTemplateId">
 /// The template the target symbols, the pinned markers and the conflict ring follow, resolved per track as
 /// <paramref name="TemplateId"/> is: the profile's own, which the datablock setting leaves alone.
@@ -134,6 +138,7 @@ public sealed record ScopeFrameInput(
     IReadOnlyDictionary<string, ScopeTrackRings> LocalRings,
     ScopeIntentPathCache IntentPaths,
     string SymbolTemplateId,
+    ScopeRdbOffset RdbOffset,
     string? HoveredCallsign = null,
     string? VciHoveredCallsign = null,
     IReadOnlySet<string>? LocalDwellLockedCallsigns = null,
@@ -587,7 +592,7 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
             BlockOffset = offset,
             CrrReadout =
                 (!hidden) && (CrrReadoutFor(ac, templateId, presentation.Level, input) is { } crr)
-                    ? ScopeCrrReadout.Place(crr, new SKPoint(sx, sy), offset, input.MetricsFor(templateId))
+                    ? ScopeCrrReadout.Place(crr, new SKPoint(sx, sy), offset, input.MetricsFor(templateId), input.RdbOffset)
                     : null,
         };
         return WithEramLook(track, templateId, symbolTemplateId, input);

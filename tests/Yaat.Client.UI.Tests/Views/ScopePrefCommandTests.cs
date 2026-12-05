@@ -227,6 +227,35 @@ public class ScopePrefCommandTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task RdbOffset_RoundTripsThroughAPrefSet_AndASetWithoutOneLoadsD180()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
+        try
+        {
+            main.RunScopeCommand(".scope rdb 90");
+            main.RunScopeCommand(".scope pref saveas SR-DAY");
+            main.RunScopeCommand(".scope rdb 315");
+
+            main.RunScopeCommand(".scope pref load SR-DAY");
+            Assert.Equal(ScopeRdbOffset.D90, scope.RdbOffset);
+
+            ScopePrefSet old = Assert.IsType<ScopePrefSet>(
+                JsonSerializer.Deserialize<ScopePrefSet>(
+                    JsonSerializer.Serialize(scope.CapturePrefSet("OLD"), ScopePrefSet.JsonOptions).Replace("\"rdbOffset\": 90,", ""),
+                    ScopePrefSet.JsonOptions
+                )
+            );
+            Assert.Equal(180, old.RdbOffset);
+            scope.ApplyPrefSet(old);
+            Assert.Equal(ScopeRdbOffset.D180, scope.RdbOffset);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task SaveAs_WritesTheToolbarOrder_OnlyUnderMixed()
     {
         (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();

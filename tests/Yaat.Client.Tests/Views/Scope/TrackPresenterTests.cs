@@ -993,7 +993,8 @@ public class TrackPresenterTests
             IntentPaths: new ScopeIntentPathCache(),
             HoveredCallsign: hovered,
             ShowTopDown: showTopDown,
-            SymbolTemplateId: templateId
+            SymbolTemplateId: templateId,
+            RdbOffset: ScopeRdbOffset.D180
         );
         return Assert.Single(ScopeFrame.Build(input).Tracks);
     }

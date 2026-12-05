@@ -9,8 +9,8 @@ namespace Yaat.Client.Views.Scope.Prefs;
 /// One YAAT Scope display state as the pref-set files store it: range and centre, the BRITE groups, the DB
 /// settings, the maps that are on, the open views with their places, the classic bar's button names
 /// (empty when the Scope showed the STARS or ERAM bar) and the views array, the pinned band values, the vector lines' OWN
-/// or ALL, top-down mode, whether the bar is hidden and the pilot lens's switches. Every field holds text names rather
-/// than types from the app, so a rename in code leaves the file readable.
+/// or ALL, the range data blocks' RDB offset, top-down mode, whether the bar is hidden and the pilot lens's switches. Every
+/// field holds text names or plain numbers rather than types from the app, so a rename in code leaves the file readable.
 /// </summary>
 public sealed record ScopePrefSet : IJsonOnDeserialized
 {
@@ -106,6 +106,12 @@ public sealed record ScopePrefSet : IJsonOnDeserialized
     /// nor cleared by AUTO.
     /// </summary>
     public string VectorOwnership { get; init; } = ScopeVectorOwnerships.OwnName;
+
+    /// <summary>
+    /// The range data blocks' offset in degrees, 45 to 315 in steps of 45 (<c>.scope rdb</c>); a file without it loads as 180,
+    /// CRC's default.
+    /// </summary>
+    public int RdbOffset { get; init; } = ScopeCrrReadout.DegreesOf(ScopeCrrReadout.DefaultOffset);
 
     /// <summary>Whether top-down mode shows ground targets.</summary>
     public bool Tdm { get; init; }

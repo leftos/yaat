@@ -2,6 +2,7 @@ using SkiaSharp;
 using Xunit;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
+using Yaat.Client.Views.Map;
 using Yaat.Client.Views.Scope;
 using Yaat.Sim;
 
@@ -142,6 +143,49 @@ public class ScopeCrrReadoutTests
     [InlineData(337.5, ScopeCompass.N)]
     public void LeaderOfBearing_AnExactBoundary_ResolvesClockwise(double bearingDeg, ScopeCompass leader) =>
         Assert.Equal(leader, ScopeCrrReadout.LeaderOfBearing(bearingDeg));
+
+    [Theory]
+    [InlineData(ScopeRdbOffset.D45, ScopeRdbOffset.D90)]
+    [InlineData(ScopeRdbOffset.D180, ScopeRdbOffset.D225)]
+    [InlineData(ScopeRdbOffset.D270, ScopeRdbOffset.D315)]
+    [InlineData(ScopeRdbOffset.D315, ScopeRdbOffset.D45)]
+    public void NextOffset_StepsForward45_AndWrapsAfterD315(ScopeRdbOffset offset, ScopeRdbOffset next) =>
+        Assert.Equal(next, ScopeCrrReadout.NextOffset(offset));
+
+    [Theory]
+    [InlineData(45, ScopeRdbOffset.D45)]
+    [InlineData(180, ScopeRdbOffset.D180)]
+    [InlineData(315, ScopeRdbOffset.D315)]
+    public void OffsetDegrees_RoundTripTheOffset(int degrees, ScopeRdbOffset offset)
+    {
+        Assert.Equal(degrees, ScopeCrrReadout.DegreesOf(offset));
+        Assert.True(ScopeCrrReadout.TryOffsetOf(degrees, out ScopeRdbOffset parsed));
+        Assert.Equal(offset, parsed);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(100)]
+    [InlineData(360)]
+    [InlineData(-45)]
+    public void TryOffsetOf_AnythingButAMultipleOf45From45To315_IsRefused(int degrees) => Assert.False(ScopeCrrReadout.TryOffsetOf(degrees, out _));
+
+    [Fact]
+    public void Place_TurnsTheReadoutByTheOffsetItIsGiven()
+    {
+        using var font = new SKFont { Size = 12f };
+        using var paint = new SKPaint();
+        var metrics = ScopeTextMetrics.FromStyle(new TextStyle(font, paint));
+        var symbol = new SKPoint(100f, 100f);
+        var northEast = new SKPoint(28f, -28f);
+
+        ScopeCrrReadoutView atDefault = ScopeCrrReadout.Place(("12.0", ScopeCrrReadout.Green), symbol, northEast, metrics, ScopeRdbOffset.D180);
+        ScopeCrrReadoutView atD270 = ScopeCrrReadout.Place(("12.0", ScopeCrrReadout.Green), symbol, northEast, metrics, ScopeRdbOffset.D270);
+
+        // A NE leader of length 1: SW at D180, NW at D270.
+        Assert.Equal(104f, atDefault.Rect.Top, 0.01f);
+        Assert.Equal(96f, atD270.Rect.Bottom, 0.01f);
+    }
 
     [Theory]
     [InlineData(ScopeCompass.N, 100f, 72f)]
