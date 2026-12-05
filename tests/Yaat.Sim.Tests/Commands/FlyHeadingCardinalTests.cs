@@ -59,6 +59,25 @@ public class FlyHeadingCardinalTests
     }
 
     [Fact]
+    public void Parse_HAliasBare_IsRefused()
+    {
+        ParseResult<ParsedCommand> result = CommandParser.Parse("H");
+
+        Assert.False(result.IsSuccess);
+        Assert.Null(result.Value);
+        Assert.Contains("invalid heading '' (expected 001-360)", result.Reason);
+    }
+
+    [Fact]
+    public void Parse_HAliasWithHeading_IsFlyHeading()
+    {
+        FlyHeadingCommand cmd = ParseFlyHeading("H 270");
+
+        Assert.Null(cmd.Cardinal);
+        Assert.Equal(270, cmd.MagneticHeading.ToDisplayInt());
+    }
+
+    [Fact]
     public void Parse_FhCardinalThenVerb_Splits()
     {
         CompoundParseResult? result = CommandSchemeParser.ParseCompound("FH E CM 5000", CommandScheme.Default());
