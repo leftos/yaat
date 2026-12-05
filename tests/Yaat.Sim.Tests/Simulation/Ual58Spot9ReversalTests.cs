@@ -66,14 +66,16 @@ public class Ual58Spot9ReversalTests(ITestOutputHelper output)
     /// What one replay window measured: the signed rotation accumulated over the whole window, the largest
     /// absolute value that running total ever reached, the worst same-sign (monotone) run for the trace, and
     /// two non-vacuity readings — how close the aircraft ever came to taxiway A's bearing, and the phase it
-    /// ended the window in.
+    /// ended the window in — plus the second the snapshot it started from actually restored, which rounds
+    /// down to the last snapshot at or before the second the test asked for.
     /// </summary>
     private readonly record struct WindowResult(
         double NetCumulativeDeg,
         double PeakCumulativeDeg,
         double MaxMonotoneRunDeg,
         double ClosestToTaxiwayADeg,
-        string FinalPhaseName
+        string FinalPhaseName,
+        int RestoredAtSeconds
     );
 
     /// <summary>
@@ -137,11 +139,35 @@ public class Ual58Spot9ReversalTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The original report's restore point. When the issue was filed, arc playback was not snapshotted, so the
+    /// first tick after a mid-arc restore re-anchored on the live position and jumped — <c>[Nav] teleport: UAL2627
+    /// moved 4.0 ft in one sub-tick on a Bezier that advanced 1.3 ft</c> at t=931 — and the gate test above was
+    /// moved to t=920 to dodge it. The navigator now round-trips the active primitive and its progress
+    /// (docs/ground/navigator.md, "Snapshot round-trip of the active primitive"), so restoring at 925 continues the
+    /// same arc instead of jumping. The bundle is committed, so a missing window fails here rather than skipping.
+    /// </summary>
+    [Fact]
+    public void Ual58_RestoredMidArcAt925_ReplaysWithoutATeleport()
+    {
+        WindowResult? maybeWindow = RunWindow(restoreAtSeconds: 925, replayToSeconds: 990);
+        Assert.NotNull(maybeWindow);
+
+        WindowResult window = maybeWindow.Value;
+        Assert.Equal(925, window.RestoredAtSeconds);
+        Assert.True(
+            window.FinalPhaseName == nameof(HoldingInPositionPhase),
+            $"UAL58 ended the t=925 window in {window.FinalPhaseName}, not {nameof(HoldingInPositionPhase)} — the mid-arc "
+                + "restore did not carry its TAXI T9 $9 route onto spot 9, so the window proves nothing."
+        );
+    }
+
+    /// <summary>
     /// Restore the bundle's snapshot at <paramref name="restoreAtSeconds"/> and replay second-by-second to
     /// <paramref name="replayToSeconds"/>, sampling UAL58 every second. Accumulates the signed per-second
     /// heading delta into a running total and reports where it ends (net), the largest absolute value it ever
     /// reached (peak), and — for the trace only — the largest same-sign run, the same total reset whenever the
-    /// sign flips. Returns null when test data is missing, so the test skips silently.
+    /// sign flips. Returns null when test data is missing, so a test whose bundle is not committed may skip
+    /// silently; a test that must not skip asserts non-null.
     /// </summary>
     private WindowResult? RunWindow(int restoreAtSeconds, int replayToSeconds)
     {
@@ -242,7 +268,7 @@ public class Ual58Spot9ReversalTests(ITestOutputHelper output)
                     + $"finalHdg={finalHeadingDeg:F1}° closestToTwyA={closestToTaxiwayADeg:F1}° finalPhase={finalPhaseName}"
             );
 
-            return new WindowResult(netDeg, peakDeg, maxRunDeg, closestToTaxiwayADeg, finalPhaseName);
+            return new WindowResult(netDeg, peakDeg, maxRunDeg, closestToTaxiwayADeg, finalPhaseName, startSeconds);
         }
     }
 }
