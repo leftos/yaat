@@ -4456,7 +4456,9 @@ public static class FlightPhysics
     /// The speed target that corrects a bound the aircraft is violating, or null when it is within all of them.
     /// Ordered: a <see cref="ControlTargets.SpeedFloor"/> it is under, a <see cref="ControlTargets.SpeedCeiling"/> it is
     /// over, then the speed limit itself (<see cref="EffectiveSpeedLimit"/>: the lower of 14 CFR 91.117 and the type's
-    /// Vmo/Mmo).
+    /// Vmo/Mmo). Both upper arms tolerate <see cref="SpeedSnapKts"/>: a ceiling or the limit mints only past its bound by
+    /// more than the snap, and the target it mints is the unsnapped bound: IAS within the snap of a bound counts as at it,
+    /// the same 2 kt the speed update snaps a goal within. The floor arm carries no such tolerance.
     ///
     /// The limit arm is what makes the cap bite on a standing speed rather than only on an assignment: a pilot
     /// complies with 91.117 without being told to (7110.65 §5-7-2 NOTE 1; AIM 4-4-12.i), so an aircraft that comes under
@@ -4467,7 +4469,7 @@ public static class FlightPhysics
     /// aircraft take it back where the cap no longer applies (<see cref="HoldsAssignedSpeedBehindTheLimit"/>). On the ground the
     /// cap does not apply at all; the ground-conflict <see cref="AircraftGroundOps.SpeedLimit"/> governs there.
     /// </summary>
-    private static double? BoundsCorrectionTarget(AircraftState aircraft, double speedLimit)
+    public static double? BoundsCorrectionTarget(AircraftState aircraft, double speedLimit)
     {
         double effectiveFloor = Math.Min(aircraft.Targets.SpeedFloor ?? 0, speedLimit);
         double effectiveCeiling = Math.Min(aircraft.Targets.SpeedCeiling ?? double.MaxValue, speedLimit);
@@ -4477,7 +4479,7 @@ public static class FlightPhysics
             return effectiveFloor;
         }
 
-        if ((aircraft.Targets.SpeedCeiling is not null) && (aircraft.IndicatedAirspeed > effectiveCeiling))
+        if ((aircraft.Targets.SpeedCeiling is not null) && (aircraft.IndicatedAirspeed > effectiveCeiling + SpeedSnapKts))
         {
             return effectiveCeiling;
         }

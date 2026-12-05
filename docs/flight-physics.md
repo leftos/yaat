@@ -312,7 +312,7 @@ The speed limit the layers hold is `FlightPhysics.EffectiveSpeedLimit(aircraft)`
 
 1. **Mach hold** — if `TargetMach` set and airborne, write `MachToIas(...)` into `TargetSpeed`, clamped to the speed limit, so a Mach hold cannot run the IAS past Vmo; a descending hold is handed over to an IAS before this layer runs.
 2. **Floor/ceiling/speed-limit self-target** (`FlightPhysics.BoundsCorrectionTarget`) — if `TargetSpeed` is null, mint a target that corrects the bound
-   the aircraft is violating. Branch order is load-bearing: a `SpeedFloor` it is under, then a `SpeedCeiling` it is over, then the speed limit itself (91.117 or Vmo/Mmo).
+   the aircraft is violating. Branch order is load-bearing: a `SpeedFloor` it is under, then a `SpeedCeiling` it is over, then the speed limit itself (91.117 or Vmo/Mmo). The two upper arms (ceiling and limit) mint only when IAS exceeds the bound by more than `SpeedSnapKts`, and the minted target is the unsnapped bound; the floor arm has no tolerance.
    The speed limit clamps the *effective* floor and ceiling, so a `SpeedFloor` above the cap never holds the aircraft up there. The
    limit arm is airborne-only: an aircraft with no target whose IAS exceeds the limit by more than `SpeedSnapKts` slows to it at the
    ordinary decel rate, with no transmission — pilots comply with 91.117 without notification (7110.65 §5-7-2.a NOTE 1, §5-7-3.f NOTE 1).
