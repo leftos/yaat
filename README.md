@@ -82,7 +82,7 @@ tests/              Unit tests for both projects
 ## Tech Stack
 
 - [.NET 10](https://dotnet.microsoft.com/) / C# with nullable reference types
-- [Avalonia UI 12](https://avaloniaui.net/) — cross-platform desktop framework (Fluent dark theme)
+- [Avalonia UI 12](https://avaloniaui.net/) — cross-platform desktop framework (Fluent, with Dark, Light and Match system themes)
 - [SkiaSharp](https://github.com/mono/SkiaSharp) — 2D rendering for the ground view and the Radar
 - [CommunityToolkit.Mvvm](https://learn.microsoft.com/en-us/dotnet/communitytoolkit/mvvm/) — MVVM source generators
 - [ASP.NET SignalR Client](https://learn.microsoft.com/en-us/aspnet/core/signalr/) — real-time server communication

@@ -3956,7 +3956,7 @@ Each situation's quick commands on the aircraft right-click menu: the situation 
 
 ![Settings on its Keys section, listing the keybinds with a button per key showing its current combo](docs/user-guide/img/settings-keys.png)
 
-Links at the top: **Push-to-talk key → Speech**, **Always on top → General**.
+Link at the top: **Push-to-talk key → Speech**.
 
 Click a button, then press the key or combo to rebind it. While a button is waiting for a key, Enter, Escape and Space are taken as the new key instead of pressing OK or Cancel.
 

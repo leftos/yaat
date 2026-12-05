@@ -115,7 +115,7 @@ YAAT uses a unified command scheme that accepts aliases from both ATCTrainer and
 
 Commands typed with no separator between them are split greedily: each verb takes the longest run of words it accepts, backing off to a shorter run when the longer one leaves a tail that is not itself a command. So `DCT FOZZY CM 5200` is `DCT FOZZY, CM 5200` even though `CM` is also a fix name.
 
-The `H` alias is shared: bare `H` (no argument) maps to Fly Present Heading; `H 270` or `H270` maps to Fly Heading. Similarly, `T` is shared: `T30L` is relative left 30°, `T30R` is relative right 30°.
+`H` is an alias of Fly Heading (`H 270` or `H270`); fly present heading is `FPH`, `FCH` or `FH PH`. `T` is shared: `T30L` is relative left 30°, `T30R` is relative right 30°.
 
 Aliases are fully editable in **Settings › Command verbs**.
 
@@ -349,7 +349,7 @@ All commands grouped by category. Each table shows the primary command, aliases,
 | Turn right | `TR 090` | `R` | `TR090`, `R090` |
 | Relative left | `RELL 30` | `LT` | `T30L` |
 | Relative right | `RELR 30` | `RT` | `T30R` |
-| Fly present heading | `FPH` | `FCH`, `H`, `FH PH` | — |
+| Fly present heading | `FPH` | `FCH`, `FH PH` | — |
 
 ### Altitude / Speed
 

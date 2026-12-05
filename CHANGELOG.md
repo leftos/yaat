@@ -1,12 +1,19 @@
 # Changelog
 
-## Unreleased
+## v0.21.1-beta [2026/12/05]
+
+### Highlights
+
+- STARS and ERAM Radar keys work as in CRC: function-key entries, DCB shortcuts, caret editing and hold-to-show readouts.
+- Settings → Appearance adds Light and Match system themes beside Dark (by Ethan M., GitHub braukStauter).
+- PUSHP pushes an aircraft back along a taxiway past a point, and PA holds the present altitude.
+- A DCT on a cleared or missed approach keeps the clearance and flies the published altitudes.
 
 ### Added
 
 - PA, or CM PA, tells an airborne aircraft to maintain its present altitude, rounded to the nearest 100 ft in its direction of travel.
 - FH PH works the same as FPH, fly present heading.
-- Handoffs between two sectors the student does not work auto-accept after 5 seconds, even with auto-accept off; handoffs to the student never do.
+- Handoffs between two sectors the student does not work auto-accept after 5 seconds, even with auto-accept off, unless a CRC controller receives them.
 - The auto-accept settings say they govern the student's outgoing handoffs.
 - The Scenario Editor's strip checks warn when an aircraft's spawn bay is unavailable to the student position or unused because no strip prints at spawn.
 - The Radar View's Ctrl+hover label lists the sector slices over the point with their facility, highlighting the hovered aircraft's slice.
@@ -28,21 +35,19 @@
 
 - In a STARS Radar, a typed DA is CRC's flight data entry; YAAT's abbreviated flight plan command takes `$DA` there.
 - Menus, fonts and padding share one themed style, with 22 px menu rows and a restyled aircraft menu header (by Ethan M., GitHub braukStauter).
-- The vTDLS Facility Menu Dark Mode toggle saves the TDLS theme instead of resetting at the next theme switch (by Ethan M., GitHub braukStauter).
 
 ### Fixed
 
 - Taxiing aircraft finishing a turn no longer swing past the new centreline, such as when lining up on KSFO 28L from F.
-- Aircraft taxiing KSFO's B1 S-bend stay within 5 ft of the centreline, and no longer lean toward a turn past a hold line they stop at.
+- Aircraft stopping at a hold line no longer lean toward the turn beyond it.
 - A DCT along the published approach course keeps the aircraft descending by the published altitudes; off it, the assigned altitude is held to the fix.
 - On an approach, aircraft descend to meet at-or-below, window and mandatory altitudes by their fix through the FAF, instead of treating them as floors.
 - A DCT on a cleared approach to a fix on another transition, or to one a JAPP trimmed off, keeps the approach clearance.
 - A DCT from a vectored approach intercept to a fix of the cleared procedure keeps the clearance, flying its hold-in-lieu or procedure turn there.
 - A multi-fix DCT on a cleared approach keeps the clearance when its last fix is on the procedure, flying the earlier fixes first.
-- A DCT to a later missed-approach fix, while going around or flying the missed, keeps the rest of the missed approach and its hold.
+- A DCT to any missed-approach fix, ahead or already flown, or a multi-fix DCT ending on one, keeps the missed approach and its hold.
 - On a missed approach, aircraft climb to the highest published missed altitude, or the assigned one, instead of levelling at the first fix's; above it they hold their altitude.
 - In a missed-approach hold, DCT to the hold fix from the outbound side re-enters the hold, and a crossing at the hold fix keeps the hold.
-- On the missed approach, a DCT to a missed fix already flown re-flies the missed from there, and a multi-fix DCT ending on the missed keeps it.
 - Before the missed approach point, a lone DCT to the missed-approach holding fix cancels the approach and holds there as charted.
 - Cancelling a go-around warns "missed approach cancelled" when the published missed follows it, else "go-around cancelled".
 - A DCT or DCTF with a crossing keeps the approach clearance, on the final too; inside the FAF a crossing off the path reads back unable.
@@ -55,7 +60,7 @@
 - The flight strip editor no longer treats an aircraft the scenario cannot load as an arrival.
 - The Scenario Editor no longer warns about an aircraft type that YAAT flies as a similar type.
 - The Radar View's SSA shows the real-world UTC time and keeps running while the scenario is paused.
-- Taxiing aircraft keep taxi speed through gentle curves like KSFO's L-F connector and B1, and track 15–45° bends on the centreline instead of cutting them.
+- Taxiing aircraft keep taxi speed through gentle curves like KSFO's L-F connector and B1 S-bend, tracking bends within 5 ft of the centreline instead of cutting them.
 - Landing aircraft turn off onto high-speed exits like KSFO 28R's T at exit speed, and one held on its exit stops short of the next runway's bar.
 - A queued or conditional DCT that no longer keeps the cleared approach cancels it when it fires, as a typed one does, instead of doing nothing.
 - The Scenario Editor asks about an ARTCC the server stopped listing only after any open question, never again once kept, and never downloads it twice.
