@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -50,6 +52,9 @@ public class LineUpPhaseRestoreTests(ITestOutputHelper output)
 
     /// <summary>Most the LUAW hold sits off the runway heading when the line-up was resumed on the straight rollout.</summary>
     private const double ResumedRolloutMaxHeadingOffDeg = 10.0;
+
+    /// <summary>The snapshot fields that carry a line-up's saved maneuver (state and start pose) as the recording JSON writes them.</summary>
+    private static readonly string[] SavedManeuverFields = ["ManeuverState", "PlanStartLat", "PlanStartLon", "PlanStartHeadingDeg"];
 
     // One pass per mode captures a snapshot for every second the aircraft spends in LineUpPhase, so each theory
     // case pays only for its own restore. The DTOs are read-only to the restore path (it builds fresh state).
@@ -120,6 +125,98 @@ public class LineUpPhaseRestoreTests(ITestOutputHelper output)
         engine.Replay(recording, 1);
         engine.RestoreFromSnapshot(snapshot);
         return engine;
+    }
+
+    /// <summary>
+    /// A band snapshot restored into the resumed aligned rollout: its second of the band, the snapshot, the ground yaw
+    /// rate the rollout published, and the engine it was restored into (already ticked once, so the rebuild has run).
+    /// </summary>
+    private readonly record struct ResumedRollout(int Second, StateSnapshotDto Snapshot, double Rate, SimulationEngine Engine);
+
+    /// <summary>
+    /// The first band snapshot whose restore rebuilds into the resumed aligned rollout: one tick after the restore the
+    /// phase is still current, in <see cref="LineUpPhase.State.Rollout"/>, with the ground yaw rate published. That is
+    /// the phase's restore-only answer to a mid-turn pose and the only place it writes
+    /// <see cref="ControlTargets.TurnRateOverride"/>; the snapshot itself carries none, because the live run the band
+    /// was captured from never published one.
+    ///
+    /// <para>
+    /// The snapshot's saved maneuver is stripped first (an older snapshot's shape, see
+    /// <see cref="StripSavedManeuver"/>): a snapshot that carries one resumes the maneuver it recorded and never
+    /// reaches the rollout, so the resumed rollout exists only for the shape the issue was filed against.
+    /// </para>
+    /// </summary>
+    private static ResumedRollout? FindResumedRollout(IReadOnlyList<StateSnapshotDto> band)
+    {
+        for (int i = 0; i < band.Count; i++)
+        {
+            StateSnapshotDto stripped = StripSavedManeuver(band[i]);
+            SimulationEngine? engine = RestoreInFreshEngine(stripped);
+            if (engine is null)
+            {
+                return null;
+            }
+
+            engine.TickOneSecond();
+            AircraftState? ac = engine.FindAircraft(Callsign);
+            if ((ac?.Phases?.CurrentPhase is LineUpPhase { CurrentState: LineUpPhase.State.Rollout }) && (ac.Targets.TurnRateOverride is { } rate))
+            {
+                return new ResumedRollout(i + 1, stripped, rate, engine);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// <paramref name="snapshot"/> with the saved-maneuver state and start pose taken out of its line-up phase on the
+    /// way through the recording JSON, so the restore rebuilds the line-up from the aircraft's pose instead of
+    /// resuming the maneuver it recorded.
+    /// </summary>
+    private static StateSnapshotDto StripSavedManeuver(StateSnapshotDto snapshot)
+    {
+        JsonNode node = Assert.IsAssignableFrom<JsonNode>(JsonSerializer.SerializeToNode(snapshot, RecordingJsonOptions.Default));
+        List<JsonObject> lineUps = [.. LineUpPhaseObjects(node)];
+        Assert.NotEmpty(lineUps);
+        foreach (JsonObject lineUp in lineUps)
+        {
+            foreach (string field in SavedManeuverFields)
+            {
+                lineUp.Remove(field);
+            }
+        }
+
+        return Assert.IsType<StateSnapshotDto>(node.Deserialize<StateSnapshotDto>(RecordingJsonOptions.Default));
+    }
+
+    /// <summary>Every JSON object under <paramref name="node"/> that is a <see cref="LineUpPhaseDto"/>.</summary>
+    private static IEnumerable<JsonObject> LineUpPhaseObjects(JsonNode? node)
+    {
+        if (node is JsonObject obj)
+        {
+            if ((obj["$type"] is JsonValue type) && (type.GetValueKind() == JsonValueKind.String) && (type.GetValue<string>() == "LineUp"))
+            {
+                yield return obj;
+            }
+
+            foreach (KeyValuePair<string, JsonNode?> property in obj)
+            {
+                foreach (JsonObject found in LineUpPhaseObjects(property.Value))
+                {
+                    yield return found;
+                }
+            }
+        }
+        else if (node is JsonArray array)
+        {
+            foreach (JsonNode? item in array)
+            {
+                foreach (JsonObject found in LineUpPhaseObjects(item))
+                {
+                    yield return found;
+                }
+            }
+        }
     }
 
     private readonly record struct RunResult(bool Reached, int Seconds, LatLon Position, double GroundSpeedKts, string EndPhase);
@@ -511,6 +608,101 @@ public class LineUpPhaseRestoreTests(ITestOutputHelper output)
         RunResult run = RunUntilLineUpSettles(engine, BudgetSeconds);
         output.WriteLine($"restored LUAW + CTO: -> {run.EndPhase} at +{run.Seconds}s gs={run.GroundSpeedKts:F1}kt");
         Assert.Equal("TakeoffPhase", run.EndPhase);
+    }
+
+    /// <summary>
+    /// A <c>CM</c> that fires during a restored mid-turn LUAW rollout must leave the resumed rollout's ground yaw rate
+    /// in place. The line-up accepts CM/DM, applies them without touching <see cref="ControlTargets.TurnRateOverride"/>,
+    /// and keeps the phase, so the rest of the swing still runs at the taxiing yaw rate rather than reverting to the
+    /// airborne one.
+    /// </summary>
+    [Fact]
+    public void RestoredLuawResumedRollout_ClimbMaintainMidSwing_KeepsTheGroundYawRate()
+    {
+        IReadOnlyList<StateSnapshotDto> band = LuawBand.Value;
+        if (band.Count == 0)
+        {
+            output.WriteLine("SKIP: recording or navdata not available");
+            return;
+        }
+
+        ResumedRollout? candidate = FindResumedRollout(band);
+        Assert.True(candidate.HasValue, $"no second of the {band.Count}s LUAW band restores into the resumed rollout");
+        ResumedRollout run = candidate.Value;
+        output.WriteLine($"+{run.Second}s: resumed rollout published yaw={run.Rate:F3}°/s");
+
+        CommandResult result = run.Engine.SendCommand(Callsign, "CM 050");
+        Assert.True(result.Success, $"CM 050 refused during the resumed rollout: {result.Message}");
+
+        AircraftState? after = run.Engine.FindAircraft(Callsign);
+        Assert.NotNull(after);
+        Assert.IsType<LineUpPhase>(after.Phases?.CurrentPhase);
+        Assert.Equal(run.Rate, after.Targets.TurnRateOverride);
+
+        int ticks = 0;
+        for (int second = 1; second <= BudgetSeconds; second++)
+        {
+            run.Engine.TickOneSecond();
+            AircraftState? ac = run.Engine.FindAircraft(Callsign);
+            Assert.NotNull(ac);
+            if (ac.Phases?.CurrentPhase is not LineUpPhase)
+            {
+                break;
+            }
+
+            ticks++;
+            Assert.True(
+                (ac.Targets.TurnRateOverride is { } rate) && (rate == run.Rate),
+                $"+{run.Second + second}s: the ground yaw rate became {ac.Targets.TurnRateOverride?.ToString("F3") ?? "none"} "
+                    + $"during LineUpPhase (was {run.Rate:F3}°/s)"
+            );
+        }
+
+        output.WriteLine($"+{run.Second}s: override held for {ticks} tick(s) after CM 050");
+        Assert.True(ticks > 0, "fixture check: the resumed rollout ended before a tick could observe the rate");
+    }
+
+    /// <summary>
+    /// The same restored rollout accepts a <c>CTO</c> mid-swing: the upgrade to rolling leaves the published ground yaw
+    /// rate alone (it only flips <see cref="LineUpPhase.RollingMode"/>), and the aircraft then takes off.
+    /// </summary>
+    [Fact]
+    public void RestoredLuawResumedRollout_CtoMidSwing_KeepsTheGroundYawRateAndTakesOff()
+    {
+        IReadOnlyList<StateSnapshotDto> band = LuawBand.Value;
+        if (band.Count == 0)
+        {
+            output.WriteLine("SKIP: recording or navdata not available");
+            return;
+        }
+
+        ResumedRollout? candidate = FindResumedRollout(band);
+        Assert.True(candidate.HasValue, $"no second of the {band.Count}s LUAW band restores into the resumed rollout");
+        ResumedRollout run = candidate.Value;
+
+        AircraftState? restored = run.Engine.FindAircraft(Callsign);
+        Assert.NotNull(restored);
+        LineUpPhase phase = Assert.IsType<LineUpPhase>(restored.Phases?.CurrentPhase);
+        Assert.Equal(LineUpPhase.State.Rollout, phase.CurrentState);
+        Assert.Equal(run.Rate, restored.Targets.TurnRateOverride);
+        output.WriteLine(
+            $"+{run.Second}s: restored mid-swing at gs={restored.GroundSpeed:F1}kt ias={restored.IndicatedAirspeed:F1}kt, " + $"yaw={run.Rate:F3}°/s"
+        );
+
+        CommandResult result = run.Engine.SendCommand(Callsign, "CTO");
+        Assert.True(result.Success, $"CTO refused during the resumed rollout: {result.Message}");
+
+        AircraftState? cleared = run.Engine.FindAircraft(Callsign);
+        Assert.NotNull(cleared);
+        Assert.True(
+            (cleared.Targets.TurnRateOverride is { } keptRate) && (keptRate == run.Rate),
+            $"CTO changed the resumed rollout's ground yaw rate to {cleared.Targets.TurnRateOverride?.ToString("F3") ?? "none"} "
+                + $"(was {run.Rate:F3}°/s)"
+        );
+
+        RunResult takeoff = RunUntilLineUpSettles(run.Engine, BudgetSeconds);
+        output.WriteLine($"+{run.Second}s: CTO -> {takeoff.EndPhase} at +{takeoff.Seconds}s gs={takeoff.GroundSpeedKts:F1}kt");
+        Assert.Equal("TakeoffPhase", takeoff.EndPhase);
     }
 
     /// <summary>
