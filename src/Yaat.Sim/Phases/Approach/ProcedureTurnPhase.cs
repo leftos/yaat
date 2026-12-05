@@ -12,7 +12,9 @@ namespace Yaat.Sim.Phases.Approach;
 ///   2. Outbound         — after crossing fix, fly outbound radial (FAC + 180°).
 ///   3. TurnToPtOutbound — turn to the published 45°-offset PT heading.
 ///   4. PtOutbound       — fly the 45° leg until distance / time / altitude gate met.
-///   5. TurnToInbound    — 180° turn in OneEightyTurnDirection onto the reciprocal of the PT heading.
+///   5. TurnToInbound    — turn onto the reciprocal of the PT heading: 180° in OneEightyTurnDirection from the 45° leg or
+///                         the timer, or about 225° toward the barb side when the distance cap is reached on the
+///                         outbound radial (AIM 5-4-9.a.1 keeps the reversal on the manoeuvring side).
 ///   6. InterceptInbound — steer onto the inbound course line through the fix (≤45° cut, <see cref="CourseLineSteering"/>);
 ///                         complete when established on it.
 ///
@@ -31,7 +33,7 @@ public sealed class ProcedureTurnPhase : Phase
     // AIM 5-4-9 max PT IAS (200 KIAS — protects PT-area airspace).
     private const double MaxPtIasKts = 200.0;
 
-    // Reserve nm to start the 180° turn before the published distance cap so the
+    // Reserve nm to start the turn back inbound before the published distance cap so the
     // turn radius itself stays inside protected airspace.
     internal const double TurnRadiusReserveNm = 2.0;
 
@@ -50,7 +52,7 @@ public sealed class ProcedureTurnPhase : Phase
     /// <summary>Published 45°-offset PT outbound heading (true degrees) — the heading flown on the 45° leg.</summary>
     public required double PtOutboundCourseDeg { get; init; }
 
-    /// <summary>Maximum distance from fix at which to begin the 180° turn (CIFP LegDistanceNm; typically 10 nm).</summary>
+    /// <summary>Maximum distance from fix at which to begin the turn back inbound (CIFP LegDistanceNm; typically 10 nm).</summary>
     public required double MaxOutboundDistanceNm { get; init; }
 
     /// <summary>Direction of the 180° turn back to inbound (CIFP TurnDirection on the PI leg).</summary>
@@ -204,7 +206,7 @@ public sealed class ProcedureTurnPhase : Phase
         // start the inbound turn now so the entire maneuver stays within protected airspace.
         if (distFromFix >= MaxOutboundDistanceNm - TurnRadiusReserveNm)
         {
-            BeginTurnToInbound(ctx, distFromFix, "distance cap on outbound radial");
+            BeginTurnToInbound(ctx, distFromFix, "distance cap on outbound radial", BarbTurnDirection);
             return;
         }
 
@@ -217,7 +219,7 @@ public sealed class ProcedureTurnPhase : Phase
         }
 
         ctx.Targets.TargetTrueHeading = new TrueHeading(PtOutboundCourseDeg);
-        ctx.Targets.PreferredTurnDirection = OneEightyTurnDirection == TurnDirection.Left ? TurnDirection.Right : TurnDirection.Left;
+        ctx.Targets.PreferredTurnDirection = BarbTurnDirection;
         _state = PtState.TurnToPtOutbound;
 
         if (Log.IsEnabled(LogLevel.Debug))
@@ -266,7 +268,7 @@ public sealed class ProcedureTurnPhase : Phase
 
         if (distanceCap)
         {
-            BeginTurnToInbound(ctx, distFromFix, "distance cap on PT outbound");
+            BeginTurnToInbound(ctx, distFromFix, "distance cap on PT outbound", OneEightyTurnDirection);
             return;
         }
 
@@ -281,24 +283,36 @@ public sealed class ProcedureTurnPhase : Phase
             return;
         }
 
-        BeginTurnToInbound(ctx, distFromFix, "PT outbound timer expired");
+        BeginTurnToInbound(ctx, distFromFix, "PT outbound timer expired", OneEightyTurnDirection);
     }
 
-    /// <summary>The heading the 180° turn rolls out on: the reciprocal of the PT heading, 45° off the inbound course.</summary>
+    /// <summary>The heading the turn rolls out on: the reciprocal of the PT heading, 45° off the inbound course.</summary>
     private TrueHeading TurnBackHeading => new(PtOutboundCourseDeg + 180.0);
 
-    private void BeginTurnToInbound(PhaseContext ctx, double distFromFix, string reason)
+    /// <summary>
+    /// The direction of the turn onto the 45° PT leg — away from the 180° turn back to inbound, so the leg lies on the barb
+    /// (manoeuvring) side of the outbound course.
+    /// </summary>
+    private TurnDirection BarbTurnDirection => OneEightyTurnDirection == TurnDirection.Left ? TurnDirection.Right : TurnDirection.Left;
+
+    /// <summary>
+    /// Starts the turn that ends on <see cref="TurnBackHeading"/>, latching <paramref name="direction"/> for the whole of it.
+    /// From the 45° leg or the timer that is the 180° in <see cref="OneEightyTurnDirection"/>; from the outbound radial's
+    /// distance cap it is the barb side instead, about 225° in one continuous turn (AIM 5-4-9.a.1 keeps the reversal on the
+    /// manoeuvring side).
+    /// </summary>
+    private void BeginTurnToInbound(PhaseContext ctx, double distFromFix, string reason, TurnDirection direction)
     {
         ctx.Targets.TargetTrueHeading = TurnBackHeading;
-        ctx.Targets.PreferredTurnDirection = OneEightyTurnDirection;
+        ctx.Targets.PreferredTurnDirection = direction;
         _state = PtState.TurnToInbound;
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug(
-                "[ProcedureTurn] {Callsign}: starting 180° {Dir} turn to {Hdg:000}T ({Reason}, dist={Dist:F1}nm, alt={Alt:F0})",
+                "[ProcedureTurn] {Callsign}: starting {Dir} turn to {Hdg:000}T ({Reason}, dist={Dist:F1}nm, alt={Alt:F0})",
                 ctx.Aircraft.Callsign,
-                OneEightyTurnDirection,
+                direction,
                 TurnBackHeading.Degrees,
                 reason,
                 distFromFix,

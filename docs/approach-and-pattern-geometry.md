@@ -771,10 +771,10 @@ anchored at a published fix, built from a CIFP PI leg in `ApproachCommandHandler
 - **45°-offset leg**: after crossing the fix the aircraft flies the radial outbound (`InboundCourse + 180°`), then
   turns to the published `PtOutboundCourseDeg` (the 45° leg) once established and clear of the fix
   (`MinOutboundSeparationNm = 1.0`). A PI leg with no course falls back to 45° off the outbound course, away from the turn back (warning logged).
-- **Turn back**: a true 180° to `PtOutboundCourseDeg + 180°`, complete within 5°, which is a 45° intercept of the inbound course from the maneuvering side.
-- **Distance cap with reserve** (`ProcedureTurnPhase.cs:144`/198): the 180° turn back to inbound begins when
+- **Turn back**: a true 180° in `OneEightyTurnDirection` to `PtOutboundCourseDeg + 180°`, complete within 5°, which is a 45° intercept of the inbound course from the maneuvering side. Reaching the distance cap while still on the outbound radial (before the 45° leg) instead turns toward the barb side, the way the 45° turn goes, in one continuous ~225° turn to the same heading (judgement figure; AIM 5-4-9.a.1 leaves the turn to the pilot on the barbed side). The 45°-leg cap and the timer keep the 180°.
+- **Distance cap with reserve** (`ProcedureTurnPhase`): the turn back to inbound begins when
   `distFromFix ≥ MaxOutboundDistanceNm − TurnRadiusReserveNm`, where `TurnRadiusReserveNm = 2.0`. Turning back
-  early by the reserve keeps the **180° turn radius itself** inside protected airspace (AIM 5-4-9.a.3). The cap is
+  early by the reserve keeps the **turn radius itself** inside protected airspace (AIM 5-4-9.a.3). The cap is
   checked on both the radial-outbound and PT-outbound legs.
 - **200 KIAS clamp** (`ClampPtSpeed`, `ProcedureTurnPhase.cs:293`): `MaxPtIasKts = 200` is applied via
   `ControlTargets.SpeedCeiling` for the whole phase (AIM 5-4-9.a.3).
@@ -1506,7 +1506,7 @@ writes nothing to the aircraft. It is silent when nothing stands, and when the l
   predictive (sized so the inbound ground distance matches the target at inbound groundspeed). Naive "fly the
   reciprocal for one minute" is wrong; the tests catch it.
 - **`ProcedureTurnPhase` turns back early by `TurnRadiusReserveNm` (2 nm)** before `MaxOutboundDistanceNm` so the
-  180° turn radius itself stays inside protected airspace (AIM 5-4-9.a.3), clamps IAS to 200 KIAS via
+  turn radius itself stays inside protected airspace (AIM 5-4-9.a.3), clamps IAS to 200 KIAS via
   `SpeedCeiling`, and gates hand-off on a 1 nm lateral-intercept tolerance (not heading alone).
 - **A growing gap never cancels a follow.** The only self-generated cancels are loss of visual contact (a cloud deck
   between the pair) and, for a downwind follower held behind a lead on base, final or landing (or holding its own downwind
@@ -1594,7 +1594,7 @@ ApproachNavigationPhase.cs     # Navigate through CIFP fix sequence (IAF→IF→
 InterceptCoursePhase.cs        # Fly current heading until intercepting final approach course; detects bust-through (sign flip → "unable, passing through the localizer"; 180s timeout, `TimeoutSeconds` for a `VisualJoin` → "unable to intercept the localizer, request vectors", or "unable to join the final for runway {rwy}, request vectors" for a visual join) and routes the pilot transmission (solo TTS or RPO amber line) via PilotResponder. ForcedIntercept (PTACF, CAPPF implied-PTAC) bypasses the 30° capture gate — forces capture on steep cuts, overshoots expected
                                # AssignedInterceptHeading: the controller's vector captured by the installer (ApproachCommandHandler/NavigationCommandHandler) before the clearance/join nulls ctx.Targets.AssignedMagneticHeading — legality is judged against this, not the live (already-cleared) target
 HoldingPatternPhase.cs         # AIM 5-3-8 holding with entry determination; MaxCircuits and HoldAltitudeFt for hold-in-lieu
-ProcedureTurnPhase.cs          # AIM 5-4-9 procedure turn (PI leg): outbound on FAC reciprocal → 45° offset → 180° turn back → intercept inbound. Engaged by CAPP when DCT matches PT anchor or intercept angle > 90°; altitude: entry altitude after a published lead leg, else a held altitude to the fix, then the minimum
+ProcedureTurnPhase.cs          # AIM 5-4-9 procedure turn (PI leg): outbound on FAC reciprocal → 45° offset → 180° turn back (~225° toward the barb side from the outbound radial's distance cap) → intercept inbound. Engaged by CAPP when DCT matches PT anchor or intercept angle > 90°; altitude: entry altitude after a published lead leg, else a held altitude to the fix, then the minimum
 ApproachClearance.cs           # Record on PhaseList storing active approach state + pre-built MAP fixes; AltitudeHeldUntilEstablished flags a controller's altitude held outside the FAF
 ApproachAltitudeHold.cs        # A controller's CM/DM/forced altitude on an approach leg outside the published FAF: keeps the approach, held until established (glideslope capture or next fix); IsApproachPhase, IsOutsideFaf, HoldIfOutsideFaf, HoldAssignedOrPresentAltitude, HoldPresentAltitude, Release
 FinalApproachFix.cs            # Inside-the-FAF tests: IsInside (FAF capped at 5 nm; speed gate, FOLLOW refusal) and IsInsidePublishedFaf (uncapped; altitude hold, bare-GA refusal)
