@@ -311,8 +311,7 @@ Client side, two independent surfaces consume that:
 
 ## Dimension classification
 
-`ClearConflictingBlocks` is dimension-aware. Each command declares which axes it touches via
-`CommandDescriber.GetCommandDimension`: `Lateral`, `Vertical`, `Speed`, `Ground`, `All`, or `None`. Tower commands are `All`; ground (surface) commands
+`ClearConflictingBlocks` is dimension-aware. Each command declares which axes it seizes when it fires as `CommandDefinition.FiredDimension` on its registry row (`Lateral`, `Vertical`, `Speed`, `Ground`, `All`, or `None`; `QueuedDimension` beside it is the waiting side), and `CommandDescriber.GetCommandDimension` returns it. Tower commands are `All`; ground (surface) commands
 are `Ground`; ClimbVia/DescendVia and DepartFix are `Lateral | Vertical`; holds are `Lateral`. A new heading command clears queued lateral blocks
 but leaves a queued altitude block alone; mixed-dimension blocks are split via `SplitBlockNonConflicting`.
 
@@ -321,12 +320,14 @@ is not, leaving every other fix and restriction untouched — so `CFIX` is `Vert
 descend-via chain never cancels the lateral work the aircraft is flying toward. `DispatchDepartFix` does the opposite: it replaces `NavigationRoute` and sets a departure heading, so it stays lateral.
 A fix ahead on the route keeps the route to it: the fixes after it are dropped, and the fix is rebuilt at its route position (keeping its crossing restrictions) rather than moved, so a STAR's published FM course on that terminating leg no longer overrides the heading at the fix (readback "Depart {fix} heading {hdg}"). A fix not on the route clears the route and installs the fix alone, going direct ("Proceed direct {fix}, depart heading {hdg}"). `HOLDP` still goes direct.
 
-**Incoming vs. queued is a different question.** `GetCommandDimension` answers "what does this command seize when it fires" — which is what the
-*incoming* compound is measured by. What a block that is still *waiting in the queue* occupies is `CommandDescriber.GetQueuedCommandDimension`, and
+**Incoming vs. queued is a different question.** `GetCommandDimension` (the registry's `FiredDimension`) answers "what does this command seize when it fires" — which is what the
+*incoming* compound is measured by. What a block that is still *waiting in the queue* occupies is `CommandDescriber.GetQueuedCommandDimension` (the registry's `QueuedDimension`), and
 `SplitBlockNonConflicting`'s per-command keep test must use that one. The two diverge for pattern entries, approach clearances, and holds
-(`CommandDescriber.IsHoldCommand` — `HPP*`/`HFIX*`/`HP`): an incoming `ERD` or `CAPP` takes all three axes (so issuing one clears the whole queue),
+(`HPP*`/`HFIX*`/`HP`): an incoming `ERD` or `CAPP` takes all three axes (so issuing one clears the whole queue),
 but one sitting behind a `DCT` or `AT` condition is only a lateral plan — a fresh vector or DCT replaces it and must cancel it, while an altitude or
-speed assignment issued on the way to the fix must not. Everything else falls through to the `TrackedCommandType` classification.
+speed assignment issued on the way to the fix must not.
+
+Only the instance-sensitive verbs are decided in code, because their dimension depends on an argument: `CTO`/`CTOPP` (`TakeoffClearanceDimension`: the departure instruction and assigned altitude), `CFIX` (`Vertical`, plus `Speed` when given) and `EXP` (`Vertical` with an altitude, else `None`). Every other verb returns its registry `FiredDimension`; the push verbs (`PushDefinition`/`PushMultiDefinition`) fire `Ground` and a pattern entry fires `All`, fixed in the registry helpers. `ClassifyCommand` no longer affects the fired value.
 
 > Never call `aircraft.Queue.Clear()` / `aircraft.CommandQueue.Clear()` inside a handler to "reset" state — that defeats parallel-block survival.
 
@@ -449,9 +450,8 @@ Enum + registry + scheme + parser are covered in `architecture.md`. Inside the d
    be queued/triggered). Plain airborne/nav/flight verb → `ApplyCommand`.
 2. **Write the handler.** Read `AircraftState`, write `Targets.*` / `Procedure.*` or install a `PhaseList` (via `BuildMinimalContext` for the
    `PhaseContext`), return `CommandResult`. Keep it clone-safe.
-3. **Classify the dimension** in `CommandDescriber.GetCommandDimension` (and `ClassifyCommand` for the `TrackedCommandType`) so dimension-aware queue
-   clearing works. If the verb seizes more axes when it fires than it occupies while it waits — anything that installs its own phase chain — also give
-   it an arm in `GetQueuedCommandDimension`, or a queued instance of it will survive every supersede.
+3. **Declare the dimensions** on the verb's registry row (the `QueueDimensions` passed to `Bare`/`Cmd`: `FiredDimension` and `QueuedDimension`, both required) so dimension-aware queue
+   clearing works; `ClassifyCommand` still maps the `TrackedCommandType` but does not set the fired value. A verb that seizes more axes when it fires than it occupies while it waits — anything that installs its own phase chain — declares the narrower `QueuedDimension`, or a queued instance of it will survive every supersede. Only a verb whose dimension depends on an argument gets a code arm in `GetCommandDimension`.
 4. **Classify VFR/IFR** if applicable: add pattern/option verbs to `VfrCommandPolicy.RequiresVfr`; add departure-clearance modifiers to
    `VfrCommandPolicy.IsVfrOnlyDeparture`. The client gate and the context menus both read from there.
 5. **Wire phase acceptance** — give the relevant phase a `CanAcceptCommand` arm (`Allowed` / `Rejected` / `ClearsPhase`, see [phases.md](phases.md)).

@@ -384,6 +384,37 @@ public class QueuedCommandDimensionTests
         Assert.Empty(bad);
     }
 
+    /// <summary>
+    /// The fired column gets the same shape check as the queued one: a value outside the defined flags would claim
+    /// no axis and supersede nothing, silently.
+    /// </summary>
+    [Fact]
+    public void EveryRegistryEntry_DeclaresAKnownFiredDimension()
+    {
+        const CommandDimension Known = CommandDimension.All;
+        var bad = CommandRegistry.All.Values.Where(d => (d.FiredDimension & ~Known) != CommandDimension.None).ToList();
+
+        Assert.Empty(bad);
+    }
+
+    /// <summary>
+    /// The declared-column form of the invariant: occupying an axis while queued that the verb never seizes when it
+    /// fires would let it be superseded on an axis it does not own.
+    /// </summary>
+    [Fact]
+    public void EveryRegistryEntry_QueuedDimensionIsNeverBroaderThanFired()
+    {
+        var violators = CommandRegistry
+            .All.Values.Where(d => (d.QueuedDimension & ~d.FiredDimension) != CommandDimension.None)
+            .Select(d => $"{d.Type} (queued {d.QueuedDimension}, fired {d.FiredDimension})")
+            .ToList();
+
+        Assert.True(
+            violators.Count == 0,
+            "queued dimension broader than fired — the verb occupies an axis while it waits that it never seizes: " + string.Join(", ", violators)
+        );
+    }
+
     // ---------------------------------------------------------------------------------------------------
     // The registry-wide form of the same invariant. The curated theory above pins the verbs a reader needs
     // to see; this sweep catches the ones nobody listed. A verb in no family predicate and no ClassifyCommand
@@ -1071,5 +1102,281 @@ public class QueuedCommandDimensionTests
         Assert.True(ac.Altitude > 4900 && ac.Altitude < 5100, $"...and be flown: the aircraft should level at 5,000, but is at {ac.Altitude:F0}");
         Assert.True(squawk.IsApplied, "the squawk applies once the departure phases end");
         Assert.False(squawkDuringPhase, "the squawk is chained behind the takeoff clearance and waits for its phases to end");
+    }
+
+    /// <summary>
+    /// The fired dimension of every command type, captured from the pre-registry <c>GetCommandDimension</c>
+    /// ladder before the table refactor and frozen here as literals: the characterization test the move into
+    /// <see cref="CommandDefinition.FiredDimension"/> must leave unedited. The rows are never computed from
+    /// <c>GetCommandDimension</c>. CTO, CTOPP and CrossFix are absent because what they seize depends on the
+    /// clearance text they carry; their own theories above pin that.
+    /// </summary>
+    public static TheoryData<string, CommandDimension> FiredDimensionRows =>
+        new()
+        {
+            { "AcceptAllHandoffsCommand", CommandDimension.None },
+            { "AcceptHandoffCommand", CommandDimension.None },
+            { "AcknowledgeCommand", CommandDimension.None },
+            { "AcknowledgeConflictAlertCommand", CommandDimension.None },
+            { "AcknowledgePilotContactCommand", CommandDimension.None },
+            { "ActiveRunwaysCommand", CommandDimension.None },
+            { "AddAircraftCommand", CommandDimension.None },
+            { "AirTaxiCommand", CommandDimension.Ground },
+            { "AppendDirectToCommand", CommandDimension.Lateral },
+            { "AppendForceDirectToCommand", CommandDimension.Lateral },
+            { "AsdexEditCommand", CommandDimension.None },
+            { "AsdexEnableAllAlertsCommand", CommandDimension.None },
+            { "AsdexVerbCommand", CommandDimension.None },
+            { "AssignRunwayCommand", CommandDimension.Lateral | CommandDimension.Ground },
+            { "AssumeCommand", CommandDimension.None },
+            { "BlankCreateCommand", CommandDimension.None },
+            { "BlankDeleteCommand", CommandDimension.None },
+            { "BookmarkCommand", CommandDimension.None },
+            { "BreakConflictCommand", CommandDimension.Ground },
+            { "Cancel270Command", CommandDimension.All },
+            { "CancelAutoDeleteCommand", CommandDimension.None },
+            { "CancelHandoffCommand", CommandDimension.None },
+            { "CancelIfrCommand", CommandDimension.None },
+            { "CancelLandingClearanceCommand", CommandDimension.All },
+            { "CancelTakeoffClearanceCommand", CommandDimension.Ground },
+            { "CfrDepartureCommand", CommandDimension.None },
+            { "ChangeDestinationCommand", CommandDimension.None },
+            { "CircleAirportCommand", CommandDimension.All },
+            { "ClearRunwayCommand", CommandDimension.Ground },
+            { "ClearTurnRateCommand", CommandDimension.None },
+            { "ClearedApproachCommand", CommandDimension.All },
+            { "ClearedApproachStraightInCommand", CommandDimension.All },
+            { "ClearedBravoAirspaceCommand", CommandDimension.None },
+            { "ClearedForOptionCommand", CommandDimension.All },
+            { "ClearedIntoMilitaryRouteCommand", CommandDimension.Lateral },
+            { "ClearedOutOfMilitaryRouteCommand", CommandDimension.Lateral },
+            { "ClearedToConductRefuelingCommand", CommandDimension.Lateral },
+            { "ClearedToLandCommand", CommandDimension.All },
+            { "ClearedVisualApproachCommand", CommandDimension.All },
+            { "ClimbMaintainCommand", CommandDimension.Vertical },
+            { "ClimbViaCommand", CommandDimension.Lateral | CommandDimension.Vertical },
+            { "ConeCommand", CommandDimension.None },
+            { "ConsolidateCommand", CommandDimension.None },
+            { "ConstrainedForceDirectToCommand", CommandDimension.Lateral },
+            { "ContactCommand", CommandDimension.None },
+            { "ConvertPointoutCommand", CommandDimension.None },
+            { "CoordinationAcknowledgeCommand", CommandDimension.None },
+            { "CoordinationAutoAckCommand", CommandDimension.None },
+            { "CoordinationDeleteCommand", CommandDimension.None },
+            { "CoordinationHoldCommand", CommandDimension.None },
+            { "CoordinationModifyCommand", CommandDimension.None },
+            { "CoordinationRecallCommand", CommandDimension.None },
+            { "CoordinationReleaseCommand", CommandDimension.None },
+            { "CoordinationReorderCommand", CommandDimension.None },
+            { "CreateAbbreviatedFlightPlanCommand", CommandDimension.None },
+            { "CreateFlightPlanCommand", CommandDimension.None },
+            { "CrossRunwayCommand", CommandDimension.Ground },
+            { "CruiseCommand", CommandDimension.None },
+            { "DeconsolidateCommand", CommandDimension.None },
+            { "DeleteCommand", CommandDimension.All },
+            { "DeleteQueuedCommand", CommandDimension.None },
+            { "DeleteSpeedRestrictionsCommand", CommandDimension.Speed },
+            { "DepartFixCommand", CommandDimension.Lateral | CommandDimension.Vertical },
+            { "DescendMaintainCommand", CommandDimension.Vertical },
+            { "DescendViaCommand", CommandDimension.Lateral | CommandDimension.Vertical },
+            { "DescendViaExceptSpeedCommand", CommandDimension.AllAirborne },
+            { "DirectToCommand", CommandDimension.Lateral },
+            { "DisarmHoldForReleaseCommand", CommandDimension.None },
+            { "DropTrackCommand", CommandDimension.None },
+            { "EnterFinalCommand", CommandDimension.All },
+            { "EnterLeftBaseCommand", CommandDimension.All },
+            { "EnterLeftCrosswindCommand", CommandDimension.All },
+            { "EnterLeftDownwindCommand", CommandDimension.All },
+            { "EnterRightBaseCommand", CommandDimension.All },
+            { "EnterRightCrosswindCommand", CommandDimension.All },
+            { "EnterRightDownwindCommand", CommandDimension.All },
+            { "ExitLeftCommand", CommandDimension.Ground },
+            { "ExitRightCommand", CommandDimension.Ground },
+            { "ExitTaxiwayCommand", CommandDimension.Ground },
+            { "ExpectApproachCommand", CommandDimension.None },
+            { "ExpediteCommand", CommandDimension.None },
+            { "ExtendPatternCommand", CommandDimension.All },
+            { "FlyHeadingCommand", CommandDimension.Lateral },
+            { "FlyPresentHeadingCommand", CommandDimension.Lateral },
+            { "FollowCommand", CommandDimension.Lateral },
+            { "FollowGroundCommand", CommandDimension.Ground },
+            { "ForceAltitudeCommand", CommandDimension.Vertical },
+            { "ForceDirectToCommand", CommandDimension.Lateral },
+            { "ForceFinalApproachSpeedCommand", CommandDimension.Speed },
+            { "ForceHandoffCommand", CommandDimension.None },
+            { "ForceHeadingCommand", CommandDimension.Lateral },
+            { "ForceLandingCommand", CommandDimension.All },
+            { "ForceQuicklookClearCommand", CommandDimension.None },
+            { "ForceQuicklookCommand", CommandDimension.None },
+            { "ForceSpeedCommand", CommandDimension.Speed },
+            { "FrequencyChangeApprovedCommand", CommandDimension.None },
+            { "GhostTrackCommand", CommandDimension.None },
+            { "GiveWayCommand", CommandDimension.Ground },
+            { "GoAroundCommand", CommandDimension.All },
+            { "GoCommand", CommandDimension.Ground },
+            { "HalfStripAmendCommand", CommandDimension.None },
+            { "HalfStripCreateCommand", CommandDimension.None },
+            { "HalfStripDeleteCommand", CommandDimension.None },
+            { "HalfStripMoveCommand", CommandDimension.None },
+            { "HalfStripOffsetCommand", CommandDimension.None },
+            { "HalfStripSlideCommand", CommandDimension.None },
+            { "HoldAtFixHoverCommand", CommandDimension.Lateral },
+            { "HoldAtFixOrbitCommand", CommandDimension.Lateral },
+            { "HoldForReleaseCommand", CommandDimension.None },
+            { "HoldPositionCommand", CommandDimension.Ground },
+            { "HoldPresentPosition360Command", CommandDimension.Lateral },
+            { "HoldPresentPositionHoverCommand", CommandDimension.Lateral },
+            { "HoldShortCommand", CommandDimension.Ground },
+            { "HoldingPatternCommand", CommandDimension.Lateral },
+            { "IdentCommand", CommandDimension.None },
+            { "InhibitConflictAlertCommand", CommandDimension.None },
+            { "InhibitDuplicateBeaconCommand", CommandDimension.None },
+            { "InitiateHandoffAllCommand", CommandDimension.None },
+            { "InitiateHandoffCommand", CommandDimension.None },
+            { "JRingCommand", CommandDimension.None },
+            { "JoinAirwayCommand", CommandDimension.Lateral },
+            { "JoinApproachCommand", CommandDimension.All },
+            { "JoinApproachStraightInCommand", CommandDimension.All },
+            { "JoinFinalApproachCourseCommand", CommandDimension.All },
+            { "JoinRadialInboundCommand", CommandDimension.Lateral },
+            { "JoinRadialOutboundCommand", CommandDimension.Lateral },
+            { "JoinStarCommand", CommandDimension.Lateral },
+            { "LandAndHoldShortCommand", CommandDimension.All },
+            { "LandCommand", CommandDimension.All },
+            { "LeaderDirectionCommand", CommandDimension.None },
+            { "LeftTurnCommand", CommandDimension.Lateral },
+            { "LineUpAndWaitCommand", CommandDimension.Ground },
+            { "ListApproachesCommand", CommandDimension.None },
+            { "LowApproachCommand", CommandDimension.All },
+            { "MachCommand", CommandDimension.Speed },
+            { "MaintainMilitaryRouteAltitudesCommand", CommandDimension.Vertical },
+            { "MaintainPresentAltitudeCommand", CommandDimension.Vertical },
+            { "MakeLeft270Command", CommandDimension.All },
+            { "MakeLeft360Command", CommandDimension.All },
+            { "MakeLeftSTurnsCommand", CommandDimension.All },
+            { "MakeLeftTrafficCommand", CommandDimension.All },
+            { "MakeNormalApproachCommand", CommandDimension.All },
+            { "MakeRight270Command", CommandDimension.All },
+            { "MakeRight360Command", CommandDimension.All },
+            { "MakeRightSTurnsCommand", CommandDimension.All },
+            { "MakeRightTrafficCommand", CommandDimension.All },
+            { "MakeShortApproachCommand", CommandDimension.All },
+            { "NormalRateCommand", CommandDimension.None },
+            { "NoteCommand", CommandDimension.None },
+            { "OffsetLeftPatternCommand", CommandDimension.All },
+            { "OffsetRightPatternCommand", CommandDimension.All },
+            { "OnHandoffCommand", CommandDimension.None },
+            { "PatternSizeCommand", CommandDimension.All },
+            { "PauseCommand", CommandDimension.None },
+            { "PilotReportedAltitudeCommand", CommandDimension.None },
+            { "Plan270Command", CommandDimension.All },
+            { "PointOutCommand", CommandDimension.None },
+            { "PositionTurnAltitudeClearanceCommand", CommandDimension.All },
+            { "ProceedOnCourseCommand", CommandDimension.Lateral },
+            { "PushbackCommand", CommandDimension.Ground },
+            { "PushbackMultiCommand", CommandDimension.Ground },
+            { "PushbackPastCommand", CommandDimension.Ground },
+            { "RackSortCommand", CommandDimension.None },
+            { "RandomSquawkCommand", CommandDimension.None },
+            { "ReRouteTaxiCommand", CommandDimension.Ground },
+            { "ReduceToFinalApproachSpeedCommand", CommandDimension.Speed },
+            { "RejectPointoutCommand", CommandDimension.None },
+            { "ReleaseDepartureCommand", CommandDimension.None },
+            { "RemainOutsideBravoCommand", CommandDimension.None },
+            { "ReportCommand", CommandDimension.None },
+            { "ReportFieldAdvisoryCommand", CommandDimension.None },
+            { "ReportFieldInSightCommand", CommandDimension.None },
+            { "ReportFieldInSightForcedCommand", CommandDimension.None },
+            { "ReportTrafficAdvisoryCommand", CommandDimension.None },
+            { "ReportTrafficInSightCommand", CommandDimension.None },
+            { "ReportTrafficInSightForcedCommand", CommandDimension.None },
+            { "ReportTrafficLandmarkCommand", CommandDimension.None },
+            { "ReportTrafficPatternCommand", CommandDimension.None },
+            { "ReportTrafficRelativeCommand", CommandDimension.None },
+            { "RepositionMoveCommand", CommandDimension.None },
+            { "RepositionToLocationCommand", CommandDimension.None },
+            { "ResumeCommand", CommandDimension.Ground },
+            { "ResumeNormalSpeedCommand", CommandDimension.Speed },
+            { "ResumePublishedSpeedCommand", CommandDimension.Speed },
+            { "RetractPointoutCommand", CommandDimension.None },
+            { "RightTurnCommand", CommandDimension.Lateral },
+            { "SafetyAlertCommand", CommandDimension.None },
+            { "SayAgainCommand", CommandDimension.None },
+            { "SayAgainUnaddressedCommand", CommandDimension.None },
+            { "SayAltitudeCommand", CommandDimension.None },
+            { "SayCommand", CommandDimension.None },
+            { "SayExitFixEstimateCommand", CommandDimension.None },
+            { "SayExpectedApproachCommand", CommandDimension.None },
+            { "SayHeadingCommand", CommandDimension.None },
+            { "SayMachCommand", CommandDimension.None },
+            { "SayPositionCommand", CommandDimension.None },
+            { "SaySpeedCommand", CommandDimension.None },
+            { "Scratchpad1Command", CommandDimension.None },
+            { "Scratchpad2Command", CommandDimension.None },
+            { "SeparatorCreateCommand", CommandDimension.None },
+            { "SeparatorDeleteCommand", CommandDimension.None },
+            { "SeparatorEditCommand", CommandDimension.None },
+            { "SeparatorMoveCommand", CommandDimension.None },
+            { "SetActivePositionCommand", CommandDimension.None },
+            { "SetRemarksCommand", CommandDimension.None },
+            { "SetTurnRateCommand", CommandDimension.None },
+            { "ShowQueuedCommand", CommandDimension.None },
+            { "SimRateCommand", CommandDimension.None },
+            { "SpawnDelayCommand", CommandDimension.None },
+            { "SpawnNowCommand", CommandDimension.None },
+            { "SpeedCommand", CommandDimension.Speed },
+            { "SpeedMaxCommand", CommandDimension.Speed },
+            { "SquawkAllCommand", CommandDimension.None },
+            { "SquawkCommand", CommandDimension.None },
+            { "SquawkNormalAllCommand", CommandDimension.None },
+            { "SquawkNormalCommand", CommandDimension.None },
+            { "SquawkResetCommand", CommandDimension.None },
+            { "SquawkStandbyAllCommand", CommandDimension.None },
+            { "SquawkStandbyCommand", CommandDimension.None },
+            { "SquawkVfrCommand", CommandDimension.None },
+            { "StopAndGoCommand", CommandDimension.All },
+            { "StripAnnotateCommand", CommandDimension.None },
+            { "StripDeleteCommand", CommandDimension.None },
+            { "StripMoveCommand", CommandDimension.None },
+            { "StripOffsetCommand", CommandDimension.None },
+            { "StripScanCommand", CommandDimension.None },
+            { "SuppressConflictAlertCommand", CommandDimension.None },
+            { "TaxiAllCommand", CommandDimension.Ground },
+            { "TaxiAutoCommand", CommandDimension.Ground },
+            { "TaxiCommand", CommandDimension.Ground },
+            { "TdlsDumpCommand", CommandDimension.None },
+            { "TdlsOpsConfigCommand", CommandDimension.None },
+            { "TdlsQueueCommand", CommandDimension.None },
+            { "TdlsSendCommand", CommandDimension.None },
+            { "TdlsWilcoCommand", CommandDimension.None },
+            { "TemporaryAltitudeCommand", CommandDimension.None },
+            { "TimerCommand", CommandDimension.None },
+            { "TouchAndGoCommand", CommandDimension.All },
+            { "TrackAircraftCommand", CommandDimension.None },
+            { "TurnBaseCommand", CommandDimension.All },
+            { "TurnCrosswindCommand", CommandDimension.All },
+            { "TurnDownwindCommand", CommandDimension.All },
+            { "TurnLeftCommand", CommandDimension.Lateral },
+            { "TurnLeftDirectToCommand", CommandDimension.Lateral },
+            { "TurnRightCommand", CommandDimension.Lateral },
+            { "TurnRightDirectToCommand", CommandDimension.Lateral },
+            { "UnassumeCommand", CommandDimension.None },
+            { "UnpauseCommand", CommandDimension.None },
+            { "WaitCommand", CommandDimension.None },
+            { "WaitDistanceCommand", CommandDimension.None },
+            { "WakeAdvisoryCommand", CommandDimension.None },
+            { "WarpCommand", CommandDimension.All },
+            { "WarpGroundCommand", CommandDimension.All },
+        };
+
+    [Theory]
+    [MemberData(nameof(FiredDimensionRows))]
+    public void FiredDimension_MatchesTheCapturedLadder(string typeName, CommandDimension expected)
+    {
+        Type type = ParsedCommandDummies.ConcreteTypes().Single(t => t.Name == typeName);
+        ParsedCommand? dummy = ParsedCommandDummies.Create(type);
+        Assert.NotNull(dummy);
+
+        Assert.Equal(expected, CommandDescriber.GetCommandDimension(dummy!));
     }
 }

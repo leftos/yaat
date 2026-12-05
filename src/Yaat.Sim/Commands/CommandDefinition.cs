@@ -31,6 +31,17 @@ public record CommandDefinition(
     /// </summary>
     public required CommandDimension QueuedDimension { get; init; }
 
+    /// <summary>
+    /// The axes this command seizes when it <em>fires</em> — what a fresh issue of it supersedes, and what
+    /// <c>CommandDescriber.GetCommandDimension</c> answers for it.
+    ///
+    /// Required so that a new command cannot silently inherit <see cref="CommandDimension.None"/> and supersede
+    /// nothing. The instance-sensitive shapes — a takeoff clearance naming a departure or altitude, CrossFix carrying
+    /// a speed, and EXP carrying an altitude — declare the union of what they can seize; the code arm decides the
+    /// actual value per instance.
+    /// </summary>
+    public required CommandDimension FiredDimension { get; init; }
+
     public bool ProducesPilotUnable { get; init; }
 
     /// <summary>
@@ -88,3 +99,10 @@ public record CompoundModifier(string Keyword, string? ArgHint, bool Repeatable)
     /// </summary>
     public bool StandsAlone { get; init; }
 }
+
+/// <summary>
+/// The two dimensions a registry row declares, carried as one value so the registry builders keep their parameter
+/// counts: <see cref="Queued"/> is what the command occupies while it waits, <see cref="Fired"/> what it seizes when
+/// it fires.
+/// </summary>
+internal readonly record struct QueueDimensions(CommandDimension Queued, CommandDimension Fired);

@@ -363,20 +363,6 @@ public static class CommandDescriber
     }
 
     /// <summary>
-    /// The hold commands that <see cref="GetCommandDimension"/> classifies as <see cref="CommandDimension.Lateral"/>.
-    /// Kept in sync with that switch arm so a queued hold occupies the same axis it seizes when it fires.
-    /// </summary>
-    internal static bool IsHoldCommand(ParsedCommand command)
-    {
-        return command
-            is HoldPresentPosition360Command
-                or HoldPresentPositionHoverCommand
-                or HoldAtFixOrbitCommand
-                or HoldAtFixHoverCommand
-                or HoldingPatternCommand;
-    }
-
-    /// <summary>
     /// The pattern entries that hand the aircraft a whole circuit (lead-in, then the legs through to landing) via
     /// <c>PatternCommandHandler.TryEnterPattern</c>. MLT/MRT are excluded: they only set the traffic direction for a
     /// runway and build no circuit of their own.
@@ -393,166 +379,55 @@ public static class CommandDescriber
                 or EnterFinalCommand;
     }
 
+    /// <summary>
+    /// The axes a command seizes when it fires. Every verb declares its own in the registry
+    /// (<see cref="CommandDefinition.FiredDimension"/>); the four instance-sensitive shapes — a takeoff clearance
+    /// (CTO/CTOPP) naming a departure or altitude, CrossFix carrying a speed, and EXP carrying an altitude — are
+    /// decided here, because what they seize depends on the clearance text they carry rather than on the verb.
+    /// </summary>
     internal static CommandDimension GetCommandDimension(ParsedCommand command)
     {
-        // An exit instruction is a taxi instruction (7110.65 §3-10-9.b): it writes RequestedExit and touches no
-        // control target. It sits in IsTowerCommand only because the tower is the position that issues it — which
-        // is why this arm has to come first — and routing still depends on that membership, so it stays there.
-        if (command is ExitLeftCommand or ExitRightCommand or ExitTaxiwayCommand)
+        return command switch
         {
-            return CommandDimension.Ground;
-        }
-
-        // The takeoff family, same shape: it fires only the axes it assigns (the helpers below carry the rule).
-        if (command is LineUpAndWaitCommand or CancelTakeoffClearanceCommand or GoCommand or ClearedForTakeoffCommand or ClearedTakeoffPresentCommand)
-        {
-            return TakeoffFamilyDimension(command);
-        }
-
-        // Tower commands (includes pattern entries) control all dimensions
-        if (IsTowerCommand(command))
-        {
-            return CommandDimension.All;
-        }
-
-        // A surface clearance seizes the surface plan only. 7110.65 §3-7-2 taxi clearances, the departure
-        // clearance's altitude (§4-3-2.e) and its initial heading (§5-8-2.a) are disjoint instruments — a taxi
-        // clearance never amends airborne work — so queued altitude and speed survive a taxi.
-        if (IsGroundCommand(command))
-        {
-            return CommandDimension.Ground;
-        }
-
-        // ClimbVia/DescendVia affect both lateral (procedure route) and vertical (altitude constraints)
-        if (command is ClimbViaCommand or DescendViaCommand)
-        {
-            return CommandDimension.Lateral | CommandDimension.Vertical;
-        }
-
-        // DVXM is a descend via that also assigns a speed
-        if (command is DescendViaExceptSpeedCommand)
-        {
-            return CommandDimension.Lateral | CommandDimension.Vertical | CommandDimension.Speed;
-        }
-
-        // CrossFix annotates the route rather than replacing it: DispatchCrossFix stamps the restriction on the fix if
-        // it is already on the route and appends it if it is not, leaving every other fix and restriction in place. So
-        // it is not lateral — a chain of crossing restrictions must not cancel the lateral work the aircraft is flying
-        // toward (a queued DCT, or an approach clearance waiting at one of the crossing fixes). It assigns an altitude
-        // always and a speed only when one was given.
-        if (command is CrossFixCommand crossFix)
-        {
-            return CommandDimension.Vertical | (crossFix.Speed is not null ? CommandDimension.Speed : CommandDimension.None);
-        }
-
-        // DepartFix does replace the route (DispatchDepartFix ends the route at the fix, or installs the fix alone when it is not
-        // on the route, plus a departure heading), so it stays lateral.
-        if (command is DepartFixCommand)
-        {
-            return CommandDimension.Lateral | CommandDimension.Vertical;
-        }
-
-        // RWY applies on and off the ground (ApplyCommandCore and the tower switch both route to TryAssignRunway,
-        // which has no ground guard), and airborne it re-assigns the arrival runway and clears a pending approach
-        // held for another runway (7110.65 §3-10-5.c) — a lateral re-plan, not a surface clearance, so it is not a
-        // ground command. It is not All either: a runway re-assignment must not cancel queued altitude or speed work.
-        if (command is AssignRunwayCommand)
-        {
-            return CommandDimension.Lateral | CommandDimension.Ground;
-        }
-
-        // LAND is a landing clearance (§3-11-6.a) that owns every axis; outside IsGroundCommand, whose verbs the dry-run guard rejects airborne.
-        if (command is LandCommand)
-        {
-            return CommandDimension.All;
-        }
-
-        // ATXI is a ground movement (AIM 4-3-17.b) — the surface plan and nothing else — but it too stays out
-        // of IsGroundCommand: it is flown, so the dry-run guard would reject it as a taxi to an airborne aircraft.
-        if (command is AirTaxiCommand)
-        {
-            return CommandDimension.Ground;
-        }
-
-        // A lateral re-plan that belongs to no family predicate. FOLLOW installs VfrFollowPhase, a lateral plan of its
-        // own; the phase manages speed but explicitly accepts altitude and speed adjustments without cancelling the
-        // follow (VfrFollowPhase.CanAcceptCommand), so a fresh FOLLOW must not cancel queued vertical or speed work.
-        // APT/DEST is not here: a destination change moves the clearance limit (AIM 4-4-3.a, 7110.65 §4-3-2.b), a
-        // flight-plan edit rather than a lateral instruction, so it falls to the Immediate default and takes no axis.
-        if (command is FollowCommand)
-        {
-            return CommandDimension.Lateral;
-        }
-
-        // Holding patterns are lateral
-        if (IsHoldCommand(command))
-        {
-            return CommandDimension.Lateral;
-        }
-
-        // Delete clears everything
-        if (command is DeleteCommand)
-        {
-            return CommandDimension.All;
-        }
-
-        // Force* are per-axis overrides — they teleport one axis (FHN heading, CMN/DMN altitude, SPDN speed)
-        // and set the same Assigned* targets their non-forced counterparts do (FH, CM/DM, SPD), clearing nothing
-        // else on the aircraft. Their TrackedCommandType is Immediate → None, which claims no axis and so would
-        // supersede nothing queued. They are NOT sim-control bypasses (WARP and WARPG are), so they declare the
-        // real axis they seize: queued work on that axis is superseded and unrelated queued work survives.
-        if (command is ForceHeadingCommand)
-        {
-            return CommandDimension.Lateral;
-        }
-
-        if (command is ForceAltitudeCommand)
-        {
-            return CommandDimension.Vertical;
-        }
-
-        if (command is ForceSpeedCommand or ForceFinalApproachSpeedCommand)
-        {
-            return CommandDimension.Speed;
-        }
-
-        // WARP and WARPG are teleports. All is their fired claim, declared rather than left to the Immediate → None default;
-        // it partitions the queue command by command like any All. What wipes every queued block and pending WAIT is their
-        // registry IsReset flag (CommandDescriber.IsResetCompound), not this dimension.
-        if (command is WarpCommand or WarpGroundCommand)
-        {
-            return CommandDimension.All;
-        }
-
-        // Default: derive from TrackedCommandType
-        return GetDimension(ClassifyCommand(command));
+            // A takeoff clearance is a runway authorization — "RUNWAY (number), CLEARED FOR TAKEOFF"
+            // (7110.65 §3-9-10.a) — not the route or altitude amendment of §4-2-5, so it takes the surface plan
+            // plus only the axes its own text assigns and everything else survives it (the helper carries the rule:
+            // §5-8-2.a requires the initial heading be assigned BEFORE departure, so a bare CTO that claimed Lateral
+            // would delete the very departure turn it was issued behind; §5-7-1.d leaves the assigned speed standing).
+            // LUAW positions an aircraft on the runway (§3-9-4.a), CTOC cancels the takeoff clearance (§3-9-11) and
+            // GO releases a stopped departure into its takeoff roll — the surface plan alone, which their registry
+            // rows declare.
+            ClearedForTakeoffCommand cto => TakeoffClearanceDimension(cto.Departure, cto.AssignedAltitude),
+            ClearedTakeoffPresentCommand ctopp => TakeoffClearanceDimension(ctopp.Departure, ctopp.AssignedAltitude),
+            // CrossFix annotates the route rather than replacing it: DispatchCrossFix stamps the restriction on the fix
+            // if it is already on the route and appends it if it is not, leaving every other fix and restriction in
+            // place. So it is not lateral — a chain of crossing restrictions must not cancel the lateral work the
+            // aircraft is flying toward (a queued DCT, or an approach clearance waiting at one of the crossing
+            // fixes). It assigns an altitude always and a speed only when one was given.
+            CrossFixCommand crossFix => CommandDimension.Vertical | (crossFix.Speed is not null ? CommandDimension.Speed : CommandDimension.None),
+            // Expedite carries its axis in the text too: EXP <alt> assigns an altitude, while bare EXP is only a rate
+            // modifier and claims none (the queued side carries the same rule).
+            ExpediteCommand expedite => expedite.Altitude is not null ? CommandDimension.Vertical : CommandDimension.None,
+            // An unsupported command is never dispatched, so it claims no axis — the answer the queued side gives too.
+            UnsupportedCommand => CommandDimension.None,
+            _ => DeclaredFiredDimension(command),
+        };
     }
 
     /// <summary>
-    /// What a takeoff-family verb seizes when it fires. A takeoff clearance is a runway authorization —
-    /// "RUNWAY (number), CLEARED FOR TAKEOFF" (7110.65 §3-9-10.a) — not the route or altitude amendment of
-    /// §4-2-5, so it takes the surface plan plus only the axes its own text assigns, and everything else
-    /// survives it: §5-8-2.a REQUIRES the initial heading be assigned BEFORE departure, so a bare CTO that
-    /// claimed <see cref="CommandDimension.Lateral"/> would delete the very departure turn it was issued
-    /// behind. §5-7-1.d names the clearances that cancel a previously assigned speed — approach, and climb
-    /// via/descend via. A takeoff clearance is not among them, so the assigned speed stands, and no member
-    /// of the family ever claims <see cref="CommandDimension.Speed"/>. AIM 4-4-10.g is the other half: the
-    /// last clearance wins per axis, so a CTO that DOES name a heading or an altitude supersedes the
-    /// earlier one on that axis.
-    ///
-    /// LUAW positions an aircraft on the runway and assigns nothing else (§3-9-4.a); CTOC cancels the
-    /// takeoff clearance and nothing else (§3-9-11); GO releases a stopped departure into its takeoff roll
-    /// and carries no departure instruction of its own. All three are the surface plan alone. None is never
-    /// returned: that value claims no axis, so <c>ClearConflictingBlocks</c> would supersede nothing for them.
+    /// The fired dimension the command's registry row declares. A verb missing from the registry is a completeness bug
+    /// (<c>CommandRegistry.All</c> covers every <c>CanonicalCommandType</c> and a test enforces it), so fail loudly
+    /// rather than defaulting to <see cref="CommandDimension.None"/> — claiming no axis when it fires is the defect
+    /// this table exists to remove.
     /// </summary>
-    private static CommandDimension TakeoffFamilyDimension(ParsedCommand command) =>
-        command switch
-        {
-            ClearedForTakeoffCommand cto => TakeoffClearanceDimension(cto.Departure, cto.AssignedAltitude),
-            ClearedTakeoffPresentCommand ctopp => TakeoffClearanceDimension(ctopp.Departure, ctopp.AssignedAltitude),
-            LineUpAndWaitCommand or CancelTakeoffClearanceCommand or GoCommand => CommandDimension.Ground,
-            _ => throw new InvalidOperationException($"{command.GetType().Name} is not a takeoff-family command"),
-        };
+    private static CommandDimension DeclaredFiredDimension(ParsedCommand command)
+    {
+        CommandDefinition? definition = CommandRegistry.Get(ToCanonicalType(command));
+        return definition?.FiredDimension
+            ?? throw new InvalidOperationException(
+                $"No CommandRegistry definition for {command.GetType().Name} — every command must declare a FiredDimension"
+            );
+    }
 
     /// <summary>
     /// The axes a CTO/CTOPP seizes: the surface plan, plus <see cref="CommandDimension.Lateral"/> when the

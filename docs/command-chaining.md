@@ -183,10 +183,10 @@ the words cannot drift. `LV`, `ATFN`, `ONHS` and `OTG` never reach this case: ea
    predicates (`CompoundPolicy`) remove the drift by construction.
 3. **Dimension-table drift** (#296/#336/#422): `GetCommandDimension` and `GetQueuedCommandDimension`
    answer two different questions and drifted apart for ~50 verbs. **Closed by construction**:
-   the queued side is declared per verb as `CommandDefinition.QueuedDimension`, a
-   `required` property, so the compiler rejects a new command that does not state one. The fired side
-   (`GetCommandDimension`) is still a predicate-driven switch; `QueuedDimension_IsNeverBroaderThanFiredDimension`
-   in `QueuedCommandDimensionTests` pins the invariant that binds them.
+   both sides are declared per verb as `CommandDefinition.FiredDimension` and `QueuedDimension`, `required`
+   properties, so the compiler rejects a new command that does not state them. `GetCommandDimension` keeps code arms only for
+   the instance-sensitive verbs (`CTO`/`CTOPP`, `CFIX`, `EXP`) and returns the registry value for every other verb;
+   `QueuedCommandDimensionTests` pins every verb's fired value and `QueuedDimension_IsNeverBroaderThanFiredDimension` the invariant that binds them.
 
    The two axes to keep straight:
 

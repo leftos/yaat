@@ -785,4 +785,36 @@ public class QueueClearingByAxisTests
         Assert.Equal(route, Route(ac));
         Assert.DoesNotContain(ac.PendingWarnings, w => w.Contains("cancelled by APT", StringComparison.Ordinal));
     }
+
+    /// <summary>
+    /// YAAT-90(b): the exit verbs are tower commands (7110.65 §3-10-9.b), not ground commands, so an exit instruction
+    /// dispatched to a phase-less aircraft fails its dry run — and the dry run validates a clone. The real queue,
+    /// the queued surface block included, must come out of the refused dispatch exactly as it went in.
+    /// </summary>
+    [Fact]
+    public void RefusedExitInstruction_LeavesTheQueuedSurfaceBlockInPlace()
+    {
+        AirportGroundLayout layout = Assert.IsType<AirportGroundLayout>(new TestAirportGroundData().GetLayout("OAK"));
+        GroundNode stand = layout.Nodes.Values.First(n => n.Type == GroundNodeType.Parking);
+        var ac = new AircraftState
+        {
+            Callsign = "TEST1",
+            AircraftType = "B738",
+            Position = stand.Position,
+            TrueHeading = new TrueHeading(280),
+            Altitude = 6,
+            IsOnGround = true,
+            FlightPlan = new AircraftFlightPlan { Departure = "OAK" },
+        };
+        DispatchContext ctx = TestDispatch.Context(Random.Shared, validateDctFixes: false, groundLayout: layout);
+        CommandResult queued = CommandDispatcher.DispatchCompound(Parse("AT 5000 HS 28L"), ac, ctx);
+        Assert.True(queued.Success, queued.Message);
+        string before = QueueDump(ac);
+
+        CommandResult exit = CommandDispatcher.DispatchCompound(Parse("EL A"), ac, ctx);
+
+        Assert.False(exit.Success, $"a phase-less aircraft must refuse the exit instruction, but got: {exit.Message}");
+        Assert.Contains("requires an active runway assignment", exit.Message);
+        Assert.Equal(before, QueueDump(ac));
+    }
 }
