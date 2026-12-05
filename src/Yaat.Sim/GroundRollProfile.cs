@@ -1,4 +1,6 @@
+using Yaat.Sim.Data;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Sim;
 
@@ -14,13 +16,26 @@ namespace Yaat.Sim;
 /// <param name="SpoolSeconds">Seconds from brake release to takeoff thrust; 0 means the steady rate applies immediately.</param>
 public readonly record struct GroundRollProfile(double IdleRateKtPerSec, double SteadyRateKtPerSec, double SpoolSeconds)
 {
-    /// <summary>The ramp a type of this category flies: the type's steady rate on the category's idle rate and spool time.</summary>
-    public static GroundRollProfile For(string aircraftType, AircraftCategory cat) =>
-        new(
-            CategoryPerformance.GroundAccelIdleRate(cat),
+    /// <summary>
+    /// The ramp a type of this category flies from brake release: the type's steady rate on the category's idle rate and spool
+    /// time, or, for a static-start type (<see cref="StaticRunUpSeconds"/>), on its own release rate and spool time — its
+    /// engines were run up against the brakes, so it releases well above the idle-roll rate.
+    /// </summary>
+    public static GroundRollProfile For(string aircraftType, AircraftCategory cat)
+    {
+        AircraftProfile? profile = AircraftProfileDatabase.Get(aircraftType);
+        return new(
+            profile?.StaticReleaseAccelRate ?? CategoryPerformance.GroundAccelIdleRate(cat),
             AircraftPerformance.GroundAccelRate(aircraftType, cat),
-            CategoryPerformance.GroundAccelSpoolSeconds(cat)
+            profile?.StaticSpoolSeconds ?? CategoryPerformance.GroundAccelSpoolSeconds(cat)
         );
+    }
+
+    /// <summary>
+    /// Seconds a static-start type (the afterburning fighters) holds on the centreline with the brakes set before it starts
+    /// its roll; null for every other type. The run-up is not part of the ramp: the ramp starts at brake release.
+    /// </summary>
+    public static double? StaticRunUpSeconds(string aircraftType) => AircraftProfileDatabase.Get(aircraftType)?.StaticRunUpSeconds;
 
     /// <summary>
     /// A rate that never ramps — the measured acceleration of a live-traffic shadow, which already
@@ -33,10 +48,18 @@ public readonly record struct GroundRollProfile(double IdleRateKtPerSec, double 
     /// (<see cref="IGroundRollClock"/>), or — for an aircraft no roll phase owns, a lined-up-and-waiting
     /// leader or a live-traffic shadow — the ramp position its present groundspeed implies. Predictors
     /// call this instead of <see cref="TimeAtSpeed"/> so a roll that is under way is projected on the
-    /// acceleration it actually has rather than the one its speed would suggest.
+    /// acceleration it actually has rather than the one its speed would suggest. A static-start type still in its
+    /// brakes-held run-up reads as the negative of the run-up left: the ramp's closed forms hold at 0 before t = 0, so its
+    /// projected roll starts at brake release. (Its phase's own clock stays at 0, which
+    /// <see cref="RejectedTakeoff.Install"/> reads.)
     /// </summary>
     public static double RollClockSeconds(AircraftState aircraft, GroundRollProfile profile) =>
-        aircraft.Phases?.CurrentPhase is IGroundRollClock clock ? clock.RollElapsedSeconds : profile.TimeAtSpeed(aircraft.GroundSpeed);
+        aircraft.Phases?.CurrentPhase switch
+        {
+            TakeoffPhase { RunUpRemainingSeconds: > 0 } runUp => -runUp.RunUpRemainingSeconds,
+            IGroundRollClock clock => clock.RollElapsedSeconds,
+            _ => profile.TimeAtSpeed(aircraft.GroundSpeed),
+        };
 
     /// <summary>Speed (kt) the roll has reached at the end of the spool, where the ramp hands over to the steady rate.</summary>
     private double SpeedAtSpool => (IdleRateKtPerSec + SteadyRateKtPerSec) * SpoolSeconds / 2.0;
@@ -111,7 +134,9 @@ public readonly record struct GroundRollProfile(double IdleRateKtPerSec, double 
             return 0;
         }
 
+        // A start before the ramp (a run-up, read as negative clock time) covers nothing until t = 0: wait it out first.
         double start = Math.Max(0, startTime);
+        double waitSeconds = start - startTime;
         if ((SteadyRateKtPerSec <= 0) && (SpeedAt(start) <= 0))
         {
             return double.PositiveInfinity;
@@ -138,7 +163,7 @@ public readonly record struct GroundRollProfile(double IdleRateKtPerSec, double 
             }
         }
 
-        return upper;
+        return waitSeconds + upper;
     }
 
     /// <summary>

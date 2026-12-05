@@ -54,6 +54,15 @@ public sealed record AircraftProfileOverride
     [JsonPropertyName("groundAccelRate")]
     public double? GroundAccelRate { get; init; }
 
+    [JsonPropertyName("staticRunUpSeconds")]
+    public double? StaticRunUpSeconds { get; init; }
+
+    [JsonPropertyName("staticReleaseAccelRate")]
+    public double? StaticReleaseAccelRate { get; init; }
+
+    [JsonPropertyName("staticSpoolSeconds")]
+    public double? StaticSpoolSeconds { get; init; }
+
     [JsonPropertyName("takeoffDistance")]
     public double? TakeoffDistance { get; init; }
 
@@ -171,6 +180,14 @@ public sealed record AircraftProfileOverride
             AirborneAccelRate = Resolve(AirborneAccelRate, baseProfile.AirborneAccelRate, nameof(AircraftProfile.AirborneAccelRate), fields),
             AirborneDecelRate = Resolve(AirborneDecelRate, baseProfile.AirborneDecelRate, nameof(AircraftProfile.AirborneDecelRate), fields),
             GroundAccelRate = Resolve(GroundAccelRate, baseProfile.GroundAccelRate, nameof(AircraftProfile.GroundAccelRate), fields),
+            StaticRunUpSeconds = Resolve(StaticRunUpSeconds, baseProfile.StaticRunUpSeconds, nameof(AircraftProfile.StaticRunUpSeconds), fields),
+            StaticReleaseAccelRate = Resolve(
+                StaticReleaseAccelRate,
+                baseProfile.StaticReleaseAccelRate,
+                nameof(AircraftProfile.StaticReleaseAccelRate),
+                fields
+            ),
+            StaticSpoolSeconds = Resolve(StaticSpoolSeconds, baseProfile.StaticSpoolSeconds, nameof(AircraftProfile.StaticSpoolSeconds), fields),
             TakeoffDistance = Resolve(TakeoffDistance, baseProfile.TakeoffDistance, nameof(AircraftProfile.TakeoffDistance), fields),
             RotateSpeed = Resolve(RotateSpeed, baseProfile.RotateSpeed, nameof(AircraftProfile.RotateSpeed), fields),
             ClimbSpeedInitial = Resolve(ClimbSpeedInitial, baseProfile.ClimbSpeedInitial, nameof(AircraftProfile.ClimbSpeedInitial), fields),

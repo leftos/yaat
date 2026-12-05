@@ -842,5 +842,33 @@
     "mmo": 0.52,
     "climbSpeedFinal": 0.50,
     "descentSpeedInitial": 161
+  },
+  {
+    "typeCode": "F15",
+    "note": "Brakes-held static takeoff (YAAT-34 owner ruling): the F-15 holds on the centreline for an 8 s run-up, accelerates at 6 kt/s at brake release and spools to the type's steady rate over 2 s. All three figures are aviation-sim-expert judgement calls; no publication gives them.",
+    "staticRunUpSeconds": 8.0,
+    "staticReleaseAccelRate": 6.0,
+    "staticSpoolSeconds": 2.0
+  },
+  {
+    "typeCode": "F16",
+    "note": "Brakes-held static takeoff (YAAT-34 owner ruling): the F-16 holds on the centreline for an 8 s run-up, accelerates at 6 kt/s at brake release and spools to the type's steady rate over 2 s. All three figures are aviation-sim-expert judgement calls; no publication gives them.",
+    "staticRunUpSeconds": 8.0,
+    "staticReleaseAccelRate": 6.0,
+    "staticSpoolSeconds": 2.0
+  },
+  {
+    "typeCode": "F18",
+    "note": "Brakes-held static takeoff (YAAT-34 owner ruling): the F/A-18 holds on the centreline for an 8 s run-up, accelerates at 6 kt/s at brake release and spools to the type's steady rate over 2 s. All three figures are aviation-sim-expert judgement calls; no publication gives them.",
+    "staticRunUpSeconds": 8.0,
+    "staticReleaseAccelRate": 6.0,
+    "staticSpoolSeconds": 2.0
+  },
+  {
+    "typeCode": "F22",
+    "note": "Brakes-held static takeoff (YAAT-34 owner ruling): the F-22 holds on the centreline for an 8 s run-up, accelerates at 6 kt/s at brake release and spools to the type's steady rate over 2 s. All three figures are aviation-sim-expert judgement calls; no publication gives them.",
+    "staticRunUpSeconds": 8.0,
+    "staticReleaseAccelRate": 6.0,
+    "staticSpoolSeconds": 2.0
   }
 ]

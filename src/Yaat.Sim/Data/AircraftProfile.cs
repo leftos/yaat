@@ -44,6 +44,28 @@ public sealed record AircraftProfile
     [JsonPropertyName("groundAccelRate")]
     public double? GroundAccelRate { get; init; }
 
+    /// <summary>
+    /// Seconds a static-start type holds on the centreline with the brakes set, running its engines up, before it releases
+    /// them (the afterburning fighters). Null for every other type: it starts its roll as soon as it is cleared. A type
+    /// makes a static start exactly when this is set.
+    /// </summary>
+    [JsonPropertyName("staticRunUpSeconds")]
+    public double? StaticRunUpSeconds { get; init; }
+
+    /// <summary>
+    /// Acceleration (kt/s) of a static-start type at brake release, in place of the category's idle-roll rate. Null means
+    /// the category value (<see cref="CategoryPerformance.GroundAccelIdleRate"/>).
+    /// </summary>
+    [JsonPropertyName("staticReleaseAccelRate")]
+    public double? StaticReleaseAccelRate { get; init; }
+
+    /// <summary>
+    /// Seconds a static-start type takes from brake release to its steady rate, in place of the category's spool time. Null
+    /// means the category value (<see cref="CategoryPerformance.GroundAccelSpoolSeconds"/>).
+    /// </summary>
+    [JsonPropertyName("staticSpoolSeconds")]
+    public double? StaticSpoolSeconds { get; init; }
+
     [JsonPropertyName("takeoffDistance")]
     public double TakeoffDistance { get; init; }
 

@@ -1000,11 +1000,15 @@ public sealed class LineUpPhase : Phase
     /// separation timers key off the moment full takeoff power is applied
     /// from a standing start. YAAT's <see cref="AircraftProfile.IsHeavy"/>
     /// flag covers both the Heavy and Super weight classes.
+    /// A static-start type (<see cref="AircraftProfile.StaticRunUpSeconds"/>, the
+    /// afterburning fighters) is not eligible either, for a reason of pilot
+    /// technique rather than 3-9-6: it stops on the centreline to run its
+    /// engines up against the brakes before it releases them.
     /// </summary>
     public static bool IsAircraftEligibleForRollingTakeoff(string aircraftType)
     {
         AircraftProfile? profile = AircraftProfileDatabase.Get(aircraftType);
-        return profile is null || !profile.IsHeavy;
+        return (profile is null) || ((!profile.IsHeavy) && (profile.StaticRunUpSeconds is null));
     }
 
     /// <summary>
@@ -1040,7 +1044,7 @@ public sealed class LineUpPhase : Phase
             if (Log.IsEnabled(LogLevel.Debug))
             {
                 Log.LogDebug(
-                    "[LineUp] {Callsign}: rolling upgrade rejected — type {Type} is Super/Heavy (7110.65 §3-9-6c)",
+                    "[LineUp] {Callsign}: rolling upgrade rejected — type {Type} is Super/Heavy (7110.65 §3-9-6c) or static-start",
                     ctx.Aircraft.Callsign,
                     ctx.Aircraft.AircraftType
                 );
