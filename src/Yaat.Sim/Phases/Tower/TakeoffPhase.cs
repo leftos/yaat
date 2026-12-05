@@ -235,11 +235,26 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
 
     private static bool TickAirborneClimb(double agl) => agl >= CompletionAgl;
 
+    /// <summary>
+    /// The pilot's unable to a PA on the runway (lining up, lined up and waiting, the takeoff roll): there is no altitude to
+    /// level at, so the controller assigns one with CM.
+    /// </summary>
+    public const string PresentAltitudeOnRunwayRefusal = "unable, on the runway — assign an altitude with CM";
+
+    /// <summary>The pilot's unable to a PA airborne in the takeoff phase, below the 400 ft AGL the initial climb starts at.</summary>
+    public const string PresentAltitudeBelowInitialClimbRefusal = "unable, below 400 ft AGL on the initial climb";
+
     public override CommandAcceptance CanAcceptCommand(CanonicalCommandType cmd)
     {
+        // PA levels at present, which neither the runway nor the first 400 ft of the climb has to offer: unable (CM still works).
+        if (cmd is CanonicalCommandType.PresentAltitude)
+        {
+            return CommandAcceptance.Rejected(_airborne ? PresentAltitudeBelowInitialClimbRefusal : PresentAltitudeOnRunwayRefusal);
+        }
+
         // CM/DM set an interim altitude ceiling without interrupting the takeoff phase.
         // The altitude is stored in Targets.AssignedAltitude and picked up by InitialClimbPhase.
-        if ((cmd is CanonicalCommandType.ClimbMaintain) || (cmd is CanonicalCommandType.DescendMaintain))
+        if (cmd is CanonicalCommandType.ClimbMaintain or CanonicalCommandType.DescendMaintain)
         {
             return CommandAcceptance.Allowed;
         }

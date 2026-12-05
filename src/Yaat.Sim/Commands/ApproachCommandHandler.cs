@@ -1001,6 +1001,16 @@ public static class ApproachCommandHandler
             return (int)Math.Round(assigned);
         }
 
+        return PresentAltitudeRoundedToTravel(aircraft);
+    }
+
+    /// <summary>
+    /// The present altitude rounded to 100 ft toward the direction of travel (<see cref="PtacVerticalDirection"/>): down while
+    /// descending, up while climbing, to the nearest 100 ft when level, so the aircraft never turns back through an altitude
+    /// it has left. A PTAC <c>PA</c> with no altitude still assigned, and a bare <c>PA</c> always.
+    /// </summary>
+    internal static int PresentAltitudeRoundedToTravel(AircraftState aircraft)
+    {
         double hundreds = aircraft.Altitude / 100.0;
         double rounded = PtacVerticalDirection(aircraft) switch
         {

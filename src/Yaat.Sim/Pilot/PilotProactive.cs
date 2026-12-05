@@ -325,7 +325,8 @@ public static class PilotProactive
     private const double StepDownWaitSeconds = 180.0;
 
     /// <summary>
-    /// The least time after the last repeat of a capped request for lower before it re-opens, once in the 2,000 ft band.
+    /// The least time after the last repeat of a capped request for lower, or after the PA that denied it
+    /// (<c>PilotRequestTracker.RememberDescentDeny</c>), before it re-opens, once in the 2,000 ft band.
     /// </summary>
     private const double CappedRequestReopenWaitSeconds = 120.0;
 
@@ -361,9 +362,11 @@ public static class PilotProactive
     /// answers. An unanswered request asked in the 1,000 ft band that used up its re-asks stays open and silent until the
     /// aircraft is <see cref="StepDownRequestAboveProfileFt"/> above the profile, when it is asked once afresh
     /// (<see cref="PilotPendingRequest.ReopenedAfterCap"/>); one asked from 2,000 ft or more above the profile is never
-    /// re-opened. The aircraft remembers the cap (<see cref="AircraftState.DescentRequestCap"/>), so a request that replaces
-    /// a capped one does not reset it; only a descent clearance does. Never
-    /// within <see cref="NoDescentRequestWithinNm"/> of the field or at or below
+    /// re-opened. A PA that denies the request caps it the same way, the wait counted from the deny
+    /// (<c>PilotRequestTracker.RememberDescentDeny</c>).
+    /// The aircraft remembers the cap (<see cref="AircraftState.DescentRequestCap"/>), so a request that replaces a capped
+    /// one does not reset it; only a descent clearance does. Never within <see cref="NoDescentRequestWithinNm"/> of the
+    /// field or at or below
     /// <see cref="NoDescentRequestBelowFieldPlusFt"/> above it (<see cref="IsInsideDescentRequestFloor"/>). Solo only,
     /// like <see cref="TickArrivalApproachRequest"/>.
     /// </summary>
@@ -427,7 +430,7 @@ public static class PilotProactive
 
     /// <summary>
     /// Whether <see cref="CappedRequestReopenWaitSeconds"/> have passed since the last repeat of the aircraft's capped
-    /// request for lower (<see cref="AircraftState.DescentRequestCappedAtSeconds"/>).
+    /// request for lower, or since the PA that denied it (<see cref="AircraftState.DescentRequestCappedAtSeconds"/>).
     /// </summary>
     private static bool IsCappedRequestReopenWaitOver(AircraftState aircraft, double nowSeconds) =>
         (aircraft.DescentRequestCappedAtSeconds is { } cappedAt) && ((nowSeconds - cappedAt) >= CappedRequestReopenWaitSeconds);

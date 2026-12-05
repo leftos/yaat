@@ -832,6 +832,8 @@ public static class CommandParser
             // Altitude / Speed
             ClimbMaintain => ParseClimbMaintain(arg),
             DescendMaintain => ParseAltitude(arg, a => new DescendMaintainCommand(a)),
+            PresentAltitude when arg is null => PR.Ok(new MaintainPresentAltitudeCommand()),
+            PresentAltitude => PR.Fail("takes no argument"),
             Speed => ParseSpeed(arg),
             ForceSpeedFinal => ParseSpeed(arg, force: true),
             ResumeNormalSpeed when arg is null => PR.Ok(new ResumeNormalSpeedCommand()),
@@ -2191,10 +2193,16 @@ public static class CommandParser
 
     /// <summary>
     /// Parses the <c>FH</c> argument: a cardinal (<c>FH E</c>) keeps the controller's word beside the heading it
-    /// flies, so the readback speaks the direction and an IFR aircraft can be refused with the numeric form.
+    /// flies, so the readback speaks the direction and an IFR aircraft can be refused with the numeric form. <c>FH PH</c>
+    /// (any case) is fly present heading (<see cref="FlyPresentHeadingCommand"/>).
     /// </summary>
     private static PR ParseFlyHeading(string? arg)
     {
+        if ((arg is not null) && arg.Trim().Equals("PH", StringComparison.OrdinalIgnoreCase))
+        {
+            return PR.Ok(new FlyPresentHeadingCommand());
+        }
+
         string? cardinal = arg?.ToUpperInvariant();
         if ((cardinal is not null) && CardinalHeadings.TryGetValue(cardinal, out int heading))
         {
@@ -2768,6 +2776,11 @@ public static class CommandParser
         }
 
         string trimmed = arg.Trim();
+        if (trimmed.Equals("PA", StringComparison.OrdinalIgnoreCase))
+        {
+            return PR.Ok(new MaintainPresentAltitudeCommand());
+        }
+
         if (trimmed.Length > 1 && trimmed[0] is 'A' or 'a' or 'B' or 'b')
         {
             AltitudeAssignmentModifier modifier = trimmed[0] is 'A' or 'a'

@@ -262,6 +262,95 @@ public class DescentRequestTests
         Assert.Single(log.RequestsLower);
     }
 
+    /// <summary>
+    /// YAAT-3483: a PA answers a request for lower by levelling at present, which denies it: it clears the aircraft no lower,
+    /// so it stamps no descent clearance, but it caps the request as running out of re-asks does. Asked from the 1,000 ft
+    /// band, the request may re-open once, counted from the deny, so the pilot does not ask again within that 120 s wait.
+    /// </summary>
+    [Fact]
+    public void OpenRequest_PresentAltitude_DeniesWithoutClearingLower()
+    {
+        (Staged staged, PilotTransmissionLog log) = StageFirstAskInTheThousandFootBand();
+        AircraftState aircraft = staged.Aircraft;
+        double? clearedBefore = aircraft.DescentClearedAtSeconds;
+        double deniedAt = staged.Engine.Scenario!.ElapsedSeconds;
+        SendOk(staged, "PA");
+
+        Assert.NotNull(aircraft.PendingPilotRequest);
+        Assert.Equal(PilotPendingRequestResponseState.Denied, aircraft.PendingPilotRequest.ResponseState);
+        Assert.Equal(clearedBefore, aircraft.DescentClearedAtSeconds);
+        Assert.Equal(DescentRequestCap.Reopenable, aircraft.DescentRequestCap);
+        Assert.Equal(deniedAt, aircraft.DescentRequestCappedAtSeconds);
+
+        Tick(staged, log, 115);
+        Assert.Single(log.RequestsLower);
+    }
+
+    /// <summary>
+    /// YAAT-3483: after a PA denies a request for lower asked from the 1,000 ft band, the pilot asks once more, no sooner
+    /// than 120 s after the deny and only from 2,000 ft above its profile. A PA denies that one too, and the pilot asks
+    /// nothing more.
+    /// </summary>
+    [Fact]
+    public void PresentAltitude_DenyThenWait_AsksOnceMoreAtTwoThousandAboveThenStaysSilent()
+    {
+        (Staged staged, PilotTransmissionLog log) = StageFirstAskInTheThousandFootBand();
+        AircraftState aircraft = staged.Aircraft;
+        double deniedAt = staged.Engine.Scenario!.ElapsedSeconds;
+        SendOk(staged, "PA");
+
+        Assert.True(TickUntilRequests(staged, log, 2, 900), "No second request for lower within 900 s of the deny");
+        Assert.Equal(2, log.RequestsLower.Count);
+        PilotPendingRequest reopened = Assert.IsType<PilotPendingRequest>(aircraft.PendingPilotRequest);
+        Assert.Equal(PilotPendingRequestKind.Descent, reopened.Kind);
+        Assert.True(reopened.ReopenedAfterCap);
+        Assert.True(
+            reopened.LastRequestedAtSeconds - deniedAt >= 120.0,
+            $"Asked again {reopened.LastRequestedAtSeconds - deniedAt:F0} s after the deny"
+        );
+        Assert.True(AboveProfileFt(aircraft) >= StepDownRequestAboveProfileFt, "Asked again below the 2,000 ft band");
+        Assert.Equal(DescentRequestCap.Spent, aircraft.DescentRequestCap);
+
+        double secondDeniedAt = staged.Engine.Scenario!.ElapsedSeconds;
+        SendOk(staged, "PA");
+        Assert.Equal(PilotPendingRequestResponseState.Denied, reopened.ResponseState);
+        Assert.Equal(DescentRequestCap.Spent, aircraft.DescentRequestCap);
+        Assert.Equal(secondDeniedAt, aircraft.DescentRequestCappedAtSeconds);
+        Tick(staged, log, 300);
+        Assert.Equal(2, log.RequestsLower.Count);
+    }
+
+    /// <summary>
+    /// YAAT-3483: a PA that denies a request for lower asked from the 2,000 ft band spends the cap: the pilot asks nothing
+    /// more, even 15 NM out (3,491 ft above the profile), 300 s on.
+    /// </summary>
+    [Fact]
+    public void PresentAltitude_DenyOfAStepDownBandRequest_Spends()
+    {
+        AircraftState aircraft = NoStarArrival(21.0, indicatedAirspeed: 240, altitude: 9000, type: "B738");
+        aircraft.DescentClearedAtSeconds = -1000;
+        SimScenarioState scenario = NoStarScenario();
+        PilotProactive.TickDescentRequest(aircraft, scenario, Airport);
+        PilotPendingRequest request = Assert.IsType<PilotPendingRequest>(aircraft.PendingPilotRequest);
+        Assert.True(request.AskedInStepDownBand);
+        aircraft.PendingPilotTransmissions.Clear();
+
+        CompoundCommand presentAltitude = new([new ParsedBlock(null, [new MaintainPresentAltitudeCommand()])]);
+        PilotRequestTracker.ApplyControllerResponse(aircraft, presentAltitude, 10);
+        Assert.Equal(PilotPendingRequestResponseState.Denied, request.ResponseState);
+        Assert.Equal(DescentRequestCap.Spent, aircraft.DescentRequestCap);
+        Assert.Equal(10, aircraft.DescentRequestCappedAtSeconds);
+
+        aircraft.Position = FromField("KOAK", 15.0);
+        for (int t = 11; t <= 310; t++)
+        {
+            TickDescentRequestAt(aircraft, scenario, t);
+        }
+
+        Assert.Same(request, aircraft.PendingPilotRequest);
+        Assert.Empty(aircraft.PendingPilotTransmissions);
+    }
+
     [Fact]
     public void ClimbMaintainBelow_SatisfiesTheRequest() => AssertAnswerSatisfies("CM 110");
 
@@ -1166,6 +1255,20 @@ public class DescentRequestTests
         SendOk(staged, command);
         Tick(staged, log, 130);
         Assert.Single(log.RequestsLower);
+    }
+
+    /// <summary>
+    /// The OAKES3 jet flying level before its top of descent until it asks for lower, at 1,000 ft above its profile (the
+    /// 1,000 ft band), as <see cref="ReopenAfterCap_LevelJetAtRealGroundSpeed_ReopensExactlyOneTwentyAfterTheLastRepeat"/>
+    /// stages it.
+    /// </summary>
+    private (Staged Staged, PilotTransmissionLog Log) StageFirstAskInTheThousandFootBand()
+    {
+        Staged staged = Assert.IsType<Staged>(StageBeforeTopOfDescent());
+        PilotTransmissionLog log = new(staged.Aircraft);
+        Assert.True(TickUntilRequests(staged, log, 1, 1800), "No request for lower within 1800 s");
+        Assert.False(Assert.IsType<PilotPendingRequest>(staged.Aircraft.PendingPilotRequest).AskedInStepDownBand);
+        return (staged, log);
     }
 
     private (Staged Staged, PilotTransmissionLog Log)? StageAfterCall()

@@ -238,6 +238,7 @@ Handlers don't move aircraft directly — they write to `ControlTargets` (the au
 
 - `FlightCommandHandler.ApplyHeading(cmd, ac)` → `ac.Targets.TargetTrueHeading = cmd.MagneticHeading.ToTrue(ac.Declination)`.
 - `FlightCommandHandler.ApplyClimbMaintain` / `ApplyDescendMaintain` → `ac.Targets.TargetAltitude = …`.
+- `FlightCommandHandler.ApplyMaintainPresentAltitude` (`PA`) → the same `ApplyClimbMaintain` at the present altitude rounded toward travel.
 - `FlightCommandHandler.ApplyDirectTo(cmd, ac, validateDctFixes)` → updates `ac.Targets.NavigationRoute`.
 
 **Navigation route supersession:** When a controller instruction replaces routing context, stale procedure fixes are removed from `NavigationRoute` rather than left appended:

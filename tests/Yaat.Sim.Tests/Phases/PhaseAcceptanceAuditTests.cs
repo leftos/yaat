@@ -31,20 +31,30 @@ public class PhaseAcceptanceAuditTests
             CanonicalCommandType.DeleteSpeedRestrictions,
         ];
 
-    public static TheoryData<CanonicalCommandType> AltitudeFamily => [CanonicalCommandType.ClimbMaintain, CanonicalCommandType.DescendMaintain];
+    public static TheoryData<CanonicalCommandType> AltitudeFamily =>
+        [CanonicalCommandType.ClimbMaintain, CanonicalCommandType.DescendMaintain, CanonicalCommandType.PresentAltitude];
 
-    public static TheoryData<CanonicalCommandType> AdditiveAirborneFamily =>
-        [
-            CanonicalCommandType.ClimbMaintain,
-            CanonicalCommandType.DescendMaintain,
-            CanonicalCommandType.Speed,
-            CanonicalCommandType.Mach,
-            CanonicalCommandType.ReduceToFinalApproachSpeed,
-            CanonicalCommandType.ResumeNormalSpeed,
-            CanonicalCommandType.ResumePublishedSpeed,
-            CanonicalCommandType.DeleteSpeedRestrictions,
-            CanonicalCommandType.ForceSpeed,
-        ];
+    private static readonly CanonicalCommandType[] AdditiveAirborneTypes =
+    [
+        CanonicalCommandType.ClimbMaintain,
+        CanonicalCommandType.DescendMaintain,
+        CanonicalCommandType.PresentAltitude,
+        CanonicalCommandType.Speed,
+        CanonicalCommandType.Mach,
+        CanonicalCommandType.ReduceToFinalApproachSpeed,
+        CanonicalCommandType.ResumeNormalSpeed,
+        CanonicalCommandType.ResumePublishedSpeed,
+        CanonicalCommandType.DeleteSpeedRestrictions,
+        CanonicalCommandType.ForceSpeed,
+    ];
+
+    public static TheoryData<CanonicalCommandType> AdditiveAirborneFamily => [.. AdditiveAirborneTypes];
+
+    /// <summary>
+    /// <see cref="AdditiveAirborneFamily"/> less PA, which the takeoff phase refuses as unable below 400 ft AGL (YAAT-3483).
+    /// </summary>
+    public static TheoryData<CanonicalCommandType> TakeoffAirborneAdditiveFamily =>
+        [.. AdditiveAirborneTypes.Where(cmd => cmd != CanonicalCommandType.PresentAltitude)];
 
     [Theory]
     [MemberData(nameof(AdditiveAirborneFamily))]
@@ -87,7 +97,7 @@ public class PhaseAcceptanceAuditTests
     /// directly in the airborne state since <c>_airborne</c> is private.
     /// </summary>
     [Theory]
-    [MemberData(nameof(AdditiveAirborneFamily))]
+    [MemberData(nameof(TakeoffAirborneAdditiveFamily))]
     public void TakeoffPhase_Airborne_AdditiveCommands_Allowed(CanonicalCommandType cmd)
     {
         var dto = new TakeoffPhaseDto
@@ -544,6 +554,7 @@ public class PhaseAcceptanceAuditTests
     {
         Assert.Equal(CommandAcceptance.Allowed, phase.CanAcceptCommand(CanonicalCommandType.ClimbMaintain));
         Assert.Equal(CommandAcceptance.Allowed, phase.CanAcceptCommand(CanonicalCommandType.DescendMaintain));
+        Assert.Equal(CommandAcceptance.Allowed, phase.CanAcceptCommand(CanonicalCommandType.PresentAltitude));
     }
 
     [Theory]

@@ -113,10 +113,14 @@ public static class PilotRequestTracker
             switch (response)
             {
                 case PilotPendingRequestResponseState.Satisfied:
-                case PilotPendingRequestResponseState.Denied:
                 case PilotPendingRequestResponseState.Superseded:
                     pending.ResponseState = response;
                     MarkClearanceObtained(aircraft, pending.Kind, response, nowSeconds);
+                    return;
+                case PilotPendingRequestResponseState.Denied:
+                    pending.ResponseState = response;
+                    MarkClearanceObtained(aircraft, pending.Kind, response, nowSeconds);
+                    RememberDescentDeny(aircraft, pending, nowSeconds);
                     return;
                 case PilotPendingRequestResponseState.Standby:
                     sawStandby = true;
@@ -189,9 +193,13 @@ public static class PilotRequestTracker
     /// via, a constrained direct, an approach clearance).
     /// </summary>
     private static bool IsDescentClearance(ParsedCommand command, double altitudeFt) =>
-        CommandAltitudeFt(command) is { } targetFt
-            ? (targetFt < (altitudeFt - FlightPhysics.AltitudeSnapFt))
-            : ResolveResponse(PilotPendingRequestKind.Descent, command) == PilotPendingRequestResponseState.Satisfied;
+        command switch
+        {
+            // PA levels at present: never a clearance lower, whatever way it rounds
+            MaintainPresentAltitudeCommand => false,
+            _ when CommandAltitudeFt(command) is { } targetFt => targetFt < (altitudeFt - FlightPhysics.AltitudeSnapFt),
+            _ => ResolveResponse(PilotPendingRequestKind.Descent, command) == PilotPendingRequestResponseState.Satisfied,
+        };
 
     private static int? CommandAltitudeFt(ParsedCommand command) =>
         command switch
@@ -363,7 +371,8 @@ public static class PilotRequestTracker
 
     /// <summary>
     /// Once a request for lower reaches its cap, the aircraft remembers it: re-openable once when it was asked from the
-    /// 1,000 ft band, spent when it was asked from the 2,000 ft band or was itself the re-open.
+    /// 1,000 ft band, spent when it was asked from the 2,000 ft band or was itself the re-open. A deny caps it the same way
+    /// (<see cref="RememberDescentDeny"/>).
     /// </summary>
     private static void RememberDescentCap(AircraftState aircraft, PilotPendingRequest request)
     {
@@ -372,6 +381,22 @@ public static class PilotRequestTracker
             aircraft.DescentRequestCap =
                 (request.AskedInStepDownBand || request.ReopenedAfterCap) ? DescentRequestCap.Spent : DescentRequestCap.Reopenable;
             aircraft.DescentRequestCappedAtSeconds = request.LastRequestedAtSeconds;
+        }
+    }
+
+    /// <summary>
+    /// A deny of a request for lower (a PA) caps it as running out of re-asks does (<see cref="RememberDescentCap"/>):
+    /// spent when it was asked from the 2,000 ft band or was itself the re-open, else re-openable once, the wait counted
+    /// from the deny. <see cref="PilotProactive.TickDescentRequest"/> reads the cap. A deny clears the aircraft no lower,
+    /// so it stamps no <see cref="AircraftState.DescentClearedAtSeconds"/>.
+    /// </summary>
+    private static void RememberDescentDeny(AircraftState aircraft, PilotPendingRequest request, double nowSeconds)
+    {
+        if (request.Kind == PilotPendingRequestKind.Descent)
+        {
+            aircraft.DescentRequestCap =
+                (request.AskedInStepDownBand || request.ReopenedAfterCap) ? DescentRequestCap.Spent : DescentRequestCap.Reopenable;
+            aircraft.DescentRequestCappedAtSeconds = nowSeconds;
         }
     }
 
@@ -665,6 +690,9 @@ public static class PilotRequestTracker
             {
                 ContactCommand or FrequencyChangeApprovedCommand or HoldingPatternCommand => PilotPendingRequestResponseState.Superseded,
                 ExpediteCommand { Altitude: not null } => PilotPendingRequestResponseState.Satisfied,
+                // "Maintain present altitude" levels the aircraft where it is: a refusal of lower, ending the request's repeats
+                // and capping it (RememberDescentDeny).
+                MaintainPresentAltitudeCommand => PilotPendingRequestResponseState.Denied,
                 DescendMaintainCommand
                 or ClimbMaintainCommand
                 or ForceAltitudeCommand

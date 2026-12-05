@@ -853,6 +853,10 @@ public static partial class PilotResponder
             or JoinApproachStraightInCommand
             or PositionTurnAltitudeClearanceCommand => BuildApproachClause(cmd, aircraft)
                 ?? VerbalizeDual(cmd, aircraft.Callsign, speechContext, trace),
+            // PA's altitude is read back only by its own handler readback (FlightCommandHandler.ApplyMaintainPresentAltitude),
+            // which exists only when the PA applied; anywhere else (refused, queued, or beside another handler readback) no
+            // altitude is stated, so a refused PA never reads back an altitude assigned by something else.
+            MaintainPresentAltitudeCommand => Lit("maintain present altitude"),
             _ => VerbalizeDual(cmd, aircraft.Callsign, speechContext, trace),
         };
 
