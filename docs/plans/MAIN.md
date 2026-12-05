@@ -216,7 +216,6 @@
 
 ## Bug reports and feature requests
 
-- [/] YAAT-3457 Standardize fonts, padding and context-menu styling, add Light and Match Windows themes (contributed fork branch) · release vNext
 - [!] YAAT-539 vTBFM: follow each user's chosen YAAT room (contributed PR)
 
 ## Context-menu quick commands (#471)
