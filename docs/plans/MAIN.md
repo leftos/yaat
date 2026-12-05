@@ -5,8 +5,7 @@
 ## Do first
 
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
-- [/] YAAT-3463 Track isolated gentle taxiway bends on the centreline at taxi speed instead of cutting them · release vNext — High · Taxi navigator: speed, braking and turns
-- [ ] YAAT-3468 Track the KSFO B1 S-bend within 5 ft: chord-chain lead across a chain exit at low speed · release vNext — High · Taxi navigator: speed, braking and turns
+- [/] YAAT-3468 Track the KSFO B1 S-bend within 5 ft: chord-chain lead across a chain exit at low speed · release vNext — High · Taxi navigator: speed, braking and turns
 
 ## PUSHP command (feat/pushp-command)
 
@@ -332,6 +331,7 @@
 - [ ] YAAT-1729 Investigate one 33.5 s LLM fallback call right after a speech model reload
 - [ ] YAAT-1742 Decide on an ATC fine-tune of rasr-parakeet by the rasr-vs-Argon slot-recall gap
 - [ ] YAAT-1760 Recover a CUDA set left with its own sentinel but no root sentinel after a crash mid-move
+- [ ] YAAT-3493 Map spoken "maintain present altitude" to PA in speech-to-text
 
 ## Hold shorts and runway crossings
 
@@ -515,7 +515,7 @@
 
 ## Taxi navigator: speed, braking and turns
 
-### 1 Defects (5/31 done)
+### 1 Defects (6/31 done)
 - [ ] YAAT-1746 Publish the line-up's straight-segment speed, not the arc speed, on non-arc segments
 - [ ] YAAT-1304 Break an exact 180-degree reversal's turn direction deterministically across platforms
 - [ ] YAAT-912 Make the rolling turn-about verdict independent of where the aircraft stands within a second
@@ -523,7 +523,6 @@
 - [ ] YAAT-314 Ground paths that set taxi speed instead of braking to it (unmeasured sites)
 - [ ] YAAT-414 Navigator reads an aircraft in line but short of segment 0 as off-line and crawls at 5 kt
 - [ ] YAAT-467 Lay a taxi turn from rest at a junction node so it finishes on the next centreline
-- [ ] YAAT-485 Keep taxi speed through an early arrival at a gentle unrounded bend
 - [ ] YAAT-486 Fill NavTickDiag.PathDeviationFt, which is always written as zero
 - [ ] YAAT-510 Rolling re-route back through a bar it faces away from falls back to the wide turn-about arc
 - [ ] YAAT-685 Join a fillet arc at the aircraft's true distance after a chord entry alignment
@@ -540,6 +539,7 @@
 - [ ] YAAT-2276 UnableStopCapKts reads a bar scan an AT-node arrival made stale the same sub-tick
 - [ ] YAAT-2800 Jets cut an unfilleted 28-degree taxiway kink by about 20 ft inside the turn (OAK 367-368-369)
 - [ ] YAAT-3471 Taxi target speed collapses to 1-2 kt when a node is passed abeam without arriving (B1 196, T 1576)
+- [ ] YAAT-3486 Carry the scenario turn model in command-built PhaseContexts (RampSteers reads false at plan time)
 
 ### 2 Refinements and rulings (2/21 done)
 - [ ] YAAT-736 Turn-about footprint leads: end-of-runway circle, GA body model, follower re-saying unable
@@ -562,7 +562,7 @@
 - [ ] YAAT-2737 Settle the ramped taxi steer's final window and its speed input
 - [ ] YAAT-3472 Measure the taxi curve cap radius across collinear splits, as CornerLegsNm does
 
-### 3 Hygiene and tests (1/8 done)
+### 3 Hygiene and tests (1/9 done)
 - [ ] YAAT-404 Split TaxiingPhase.OnTick under the 100-line limit
 - [ ] YAAT-470 Split GroundNavigator.BuildEntryAlignmentArc and TickStraight under the size limits
 - [ ] YAAT-740 Test a from-rest turn about whose taxi-rate stop stays short of the hold line
@@ -570,6 +570,7 @@
 - [ ] YAAT-1973 Split TaxiingPhase.OnTick under the function size limit
 - [ ] YAAT-2022 Split GroundNavigator.BuildEntryAlignmentArc below the complexity limit
 - [ ] YAAT-2132 Split GroundNavigator.TickStraight under 100 lines
+- [ ] YAAT-3480 Split GroundNavigator.TickStraight under the 100-line limit
 
 ### No milestone
 - [ ] YAAT-2096 Judge FOLLOWG arc drivability by the follower's per-type main-gear radius
@@ -581,7 +582,7 @@
 - [ ] YAAT-2750 End a taxiing aircraft's entry-alignment slow turn on the taxiway centreline
 - [ ] YAAT-2956 GeoJsonParser reads runway numbers with the machine culture
 - [ ] YAAT-3437 Taxi speed dips at short chord ends (heading scaling against the node bearing), and navigator speed-cap diagnostics that hide the line offset
-- [ ] YAAT-3447 Arc exit overshoots the next straight by ~17 ft: nose-wheel ramp keeps the arc turn after the arc ends
+- [ ] YAAT-3447 Arc exit overshoots the next straight by ~17 ft: nose-wheel ramp keeps the arc turn after the arc ends · release vNext
 
 ## Ground traffic: follow, give-way and conflicts
 
@@ -965,6 +966,7 @@
 - [ ] YAAT-2354 Add REPORT OFF REACHING and REPORT OFF LEAVING; stop parsing them as fix cancels
 - [ ] YAAT-2356 Carry PilotReadback and ReRouteAppliedAs through ApplyTransparentCompound
 - [ ] YAAT-2384 Make GIVE without initials answer its usage line (the branch is unreachable)
+- [/] YAAT-3483 Add PA: maintain present altitude (level off at the present altitude rounded to 100 ft) · release vNext
 - [ ] YAAT-2879 Hoist a preset's leading AS in the call-up classifier, runway signals and scenario validator
 - [ ] YAAT-2880 Let a scenario preset gate RDAUTO behind a WAIT
 - [ ] YAAT-2950 Typed VP does not accept the CRC F9 form (BOS*BTV C172/G 065)
@@ -1129,8 +1131,8 @@
 
 ## Approaches and holds
 
-### 1 Defects (19/57 done)
-- [ ] YAAT-3214 DCT to a missed-approach fix keeps the rest of the missed approach and its hold · release vNext
+### 1 Defects (20/63 done)
+- [ ] YAAT-3492 DCT on the missed approach, part 2: re-fly from a flown fix or the hold, multi-fix DCT, hold as charted after a pre-MAP DCT · release vNext
 - [ ] YAAT-48 Check the SFO I28L MAP/DA (65 ft) against CIFP
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
 - [ ] YAAT-134 Procedure-turn leftovers: HOLDP magnetic course, LOC declination, navaid key
@@ -1166,8 +1168,13 @@
 - [ ] YAAT-3379 DCT from the procedure turn to a stepdown fix inside the FAF keeps the approach
 - [ ] YAAT-3420 Approach descent target sees floors and ceilings across phase boundaries
 - [ ] YAAT-3473 A vectored approach intercept is cancelled silently before the aircraft reaches the final (KMRY I10R, KSJC L30L)
+- [ ] YAAT-3482 Fly a published missed approach's early turn instead of runway heading to the full missed altitude
+- [ ] YAAT-3487 Warn "cancelled by" when a command cancels the missed approach · release vNext
+- [ ] YAAT-3489 Rebuild missed approach phases after a snapshot restore (ApproachClearance.Procedure is not restored)
+- [ ] YAAT-3490 Do not fly an FA missed-approach leg back to its starting fix (KCDS S36 turns toward RW36)
+- [ ] YAAT-3491 A CM before GA in one block inside the FAF cancels the approach, then refuses the GA
 
-### 2 Refinements and rulings (3/28 done)
+### 2 Refinements and rulings (3/30 done)
 - [ ] YAAT-193 Add the HOLDP EFC argument and release path
 - [ ] YAAT-913 Read charted enroute holds from CIFP
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
@@ -1190,6 +1197,8 @@
 - [ ] YAAT-3466 Fly the stepdowns, then the FAF crossing, when a crossing below an intermediate minimum is issued on final
 - [ ] YAAT-3467 Honour a crossing below the path but above the stepdown minimum on an approach without vertical guidance
 - [ ] YAAT-3470 End speed control at the FAF or 5 NM, whichever is closer to the runway, not a flat 5 NM
+- [ ] YAAT-3481 Hold at a DCT's clearance limit when nothing follows the fix (AIM 5-3-8.b/c)
+- [ ] YAAT-3488 Decide whether a missed approach above its published altitude with no assignment descends or holds
 
 ### 3 Hygiene and tests (1/10 done)
 - [ ] YAAT-147 Give ApproachGateDatabase a scoped override; fix the XRWY refusal wording
@@ -1617,7 +1626,7 @@
 - [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
 - [ ] YAAT-3203 A short callsign after a STARS scratchpad entry is read as scratchpad text
 
-### 2 Refinements and rulings (19/36 done)
+### 2 Refinements and rulings (21/36 done)
 - [ ] YAAT-99 Add the ATPA in-trail line to EuroScope tags; required view-model ctor params
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
 - [ ] YAAT-105 Show the sim's Zulu clock on the Radar and Ground views, CRC-style
@@ -1632,8 +1641,6 @@
 - [ ] YAAT-1919 Let the nav-route speed-latency walk read queued AT-fix speed blocks (SPD until E, AT N SPD)
 - [ ] YAAT-2929 Draw the STARS CA-inhibit triangle aliased under realistic scope text
 - [/] YAAT-3256 Radar hot keys: STARS F2, F6, F9 and F13 · release vNext
-  - [/] YAAT-3462 Radar hot key STARS F2: RP (track reposition) from the Scope · release vNext
-- [ ] YAAT-3257 Radar hot keys: ERAM Ctrl+Del, Ctrl+Shift+B/O/D, PgUp/PgDn and preview cursor keys · release vNext
 - [ ] YAAT-3419 STARS entries accept and show the Δ the Radar dialect key types
 
 ### 3 Hygiene and tests (0/19 done)
@@ -1689,6 +1696,8 @@
 - [ ] YAAT-3442 Radar View STARS: route the *T / RBL measure responses through the CRC-parity feedback funnel
 - [ ] YAAT-3464 Send a map click's location with Scope STARS DA and VP entries
 - [ ] YAAT-3478 Settings shows and exports a stale TDLS theme after a Facility Menu toggle made while it is open
+- [ ] YAAT-3484 Draw ERAM readouts in the Response Area box instead of the Feedback area
+- [ ] YAAT-3485 List the Radar entry keys Enter, Backspace, Up and Down in the Settings keybind clash check
 
 ## Client-driver MCP and automation pipe
 
@@ -2087,7 +2096,7 @@
 - [phraseology-implementation.md](phraseology-implementation.md) — YAAT-1759
 - [pilot-phraseology-variants/pilot-calls.md](pilot-phraseology-variants/pilot-calls.md) — YAAT-1094
 - [pilot-phraseology-variants/readbacks.md](pilot-phraseology-variants/readbacks.md) — YAAT-1091, YAAT-1092, YAAT-1093, YAAT-1149
-- [radar-hotkeys.md](radar-hotkeys.md) — YAAT-3256, YAAT-3257
+- [radar-hotkeys.md](radar-hotkeys.md) — YAAT-3256
 - [say-again.md](say-again.md) — Say again
 - [sfo-ground-technique-tests.md](sfo-ground-technique-tests.md) — YAAT-2228
 - [sfo-local-technique-tests.md](sfo-local-technique-tests.md) — YAAT-1306, YAAT-3022, YAAT-3023, YAAT-3024, YAAT-3025, YAAT-3026, YAAT-3027, YAAT-3028, YAAT-3029, YAAT-3030, YAAT-3031, YAAT-3032, YAAT-3033, YAAT-3034, YAAT-3035, YAAT-3036, YAAT-3037, YAAT-3038, YAAT-3039, YAAT-3040, YAAT-3041, YAAT-3042, YAAT-3043, YAAT-3044, YAAT-3045, YAAT-3046, YAAT-3047, YAAT-3048, YAAT-3049, YAAT-3050, YAAT-3051, YAAT-3052, YAAT-3053, YAAT-3054, YAAT-3055, YAAT-3056, YAAT-3057, YAAT-3058, YAAT-3059,
