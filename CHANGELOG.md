@@ -14,6 +14,7 @@
 - PA, or CM PA, tells an airborne aircraft to maintain its present altitude, rounded to the nearest 100 ft in its direction of travel.
 - FH PH works the same as FPH, fly present heading.
 - Handoffs between two sectors the student does not work auto-accept after 5 seconds, even with auto-accept off, unless a CRC controller receives them.
+- Handoffs to the student's position never auto-accept, whatever the auto-accept settings.
 - The auto-accept settings say they govern the student's outgoing handoffs.
 - The Scenario Editor's strip checks warn when an aircraft's spawn bay is unavailable to the student position or unused because no strip prints at spawn.
 - The Radar View's Ctrl+hover label lists the sector slices over the point with their facility, highlighting the hovered aircraft's slice.
