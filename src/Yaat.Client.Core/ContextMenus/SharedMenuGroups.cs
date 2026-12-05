@@ -1085,7 +1085,7 @@ public static class SharedMenuGroups
 
         items.Add(new Separator());
         // Stacked right above the Quick commands title, so subordinate to it.
-        items.Add(SectionLabel($"For {context.Callsign}", subordinate: true));
+        items.Add(SubordinateSectionLabel($"For {context.Callsign}"));
     }
 
     /// <summary>The quick-command glyph each For-section item shows, by its catalog id.</summary>
@@ -1116,14 +1116,20 @@ public static class SharedMenuGroups
     /// <summary>
     /// A disabled section title naming what the items under it are: the aircraft they command, or a group of items. It
     /// reads <paramref name="header"/> in upper case, as a <c>menu-section</c> text (bold, letter-spaced, accent color,
-    /// Interface size − 1), or with <paramref name="subordinate"/> a <c>menu-subsection</c> text (the same in the subtle
-    /// color), for a title nested under or stacked against another; it is named <paramref name="header"/> for assistive
-    /// technology.
+    /// Interface size − 1); it is named <paramref name="header"/> for assistive technology.
     /// </summary>
-    internal static MenuItem SectionLabel(string header, bool subordinate = false)
+    internal static MenuItem SectionLabel(string header) => TitleRow(header, SectionClass);
+
+    /// <summary>
+    /// A section title nested under or stacked against another (<see cref="SectionLabel"/>), as a <c>menu-subsection</c> text:
+    /// the same in the subtle color.
+    /// </summary>
+    internal static MenuItem SubordinateSectionLabel(string header) => TitleRow(header, SubsectionClass);
+
+    private static MenuItem TitleRow(string header, string styleClass)
     {
         var text = new TextBlock { Text = header.ToUpperInvariant() };
-        text.Classes.Add(subordinate ? SubsectionClass : SectionClass);
+        text.Classes.Add(styleClass);
         var row = new MenuItem { Header = text, IsEnabled = false };
         AutomationProperties.SetName(row, header);
         return row;

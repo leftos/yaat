@@ -42,6 +42,16 @@ public static class ThemeKeys
     public const string VerbCode = "YaatVerbCodeBrush";
     public const string PlainGlyph = "YaatPlainGlyphBrush";
 
+    // The restart banner's solid fills, edge, icon and text, the same on both themes.
+    public const string RestartBannerWarningFill = "YaatRestartBannerWarningFillBrush";
+    public const string RestartBannerRestoredFill = "YaatRestartBannerRestoredFillBrush";
+    public const string RestartBannerEdge = "YaatRestartBannerEdgeBrush";
+    public const string RestartBannerIcon = "YaatRestartBannerIconBrush";
+    public const string RestartBannerText = "YaatRestartBannerTextBrush";
+
+    // The terminal filter chips' fill while on, dark or light enough for the channel colors to read on it.
+    public const string TerminalChipOnFill = "YaatTerminalChipOnFillBrush";
+
     /// <summary>Style class on a radar or ground menu that stays dark whatever the app theme. Not a resource key.</summary>
     public const string RadarMenuClass = "radar-menu";
 

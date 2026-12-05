@@ -1050,7 +1050,7 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRestartBannerVisible))]
-    [NotifyPropertyChangedFor(nameof(RestartBannerAccentKey))]
+    [NotifyPropertyChangedFor(nameof(RestartBannerFillKey))]
     private RestartBanner _restartBannerKind = RestartBanner.Hidden;
 
     [ObservableProperty]
@@ -1058,12 +1058,12 @@ public partial class MainViewModel : ObservableObject
 
     public bool IsRestartBannerVisible => RestartBannerKind != RestartBanner.Hidden;
 
-    /// <summary>Palette key for the banner's icon and bottom edge: green once restored, amber while draining or disconnected.</summary>
-    public string RestartBannerAccentKey =>
+    /// <summary>Palette key for the banner's solid fill: green once restored, amber while draining or disconnected.</summary>
+    public string RestartBannerFillKey =>
         RestartBannerKind switch
         {
-            RestartBanner.Restored => Theming.ThemeKeys.Success,
-            _ => Theming.ThemeKeys.Warning,
+            RestartBanner.Restored => Theming.ThemeKeys.RestartBannerRestoredFill,
+            _ => Theming.ThemeKeys.RestartBannerWarningFill,
         };
 
     // Drain countdown + auto-dismiss timer (one per banner episode).
@@ -2021,7 +2021,7 @@ public partial class MainViewModel : ObservableObject
         // (mirrors the Strips behavior).
         var studentTdlsVm = new VTdlsViewModel(_connection, SendCommandForViewCoreAsync, () => _preferences.UserInitials)
         {
-            IsDarkMode = CurrentAppIsDark,
+            IsDarkMode = TdlsIsDark(_preferences.TdlsTheme),
             ZoomScale = _preferences.TdlsZoomPercent / 100.0,
         };
         TdlsEntries.Add(new VTdlsDockEntryViewModel(studentTdlsVm, isStudentEntry: true));

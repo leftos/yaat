@@ -6,7 +6,10 @@ using Yaat.Client.ContextMenus;
 
 namespace Yaat.Client.UI.Tests.Theming;
 
-/// <summary>A menu text element bound through <see cref="MenuText"/> must not be kept alive by the application's resource events once the menu is gone.</summary>
+/// <summary>
+/// A menu text element bound through <see cref="MenuText"/> must not be kept alive by the application's resource events
+/// once the menu is gone.
+/// </summary>
 public class MenuTextLifetimeTests
 {
     [AvaloniaFact]

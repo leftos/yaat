@@ -37,6 +37,7 @@ Services/
 
 Models/
   AppThemeMode.cs               # Enum Dark / Light / System: the Settings › Appearance › Theme choice (UserPreferences.AppTheme, default Dark; App.ApplyTheme maps it to a ThemeVariant)
+  TdlsThemeMode.cs              # Enum FollowApp / Light / Dark: the vTDLS theme (UserPreferences.TdlsTheme, default FollowApp; the Settings › Appearance › TDLS theme row and the Facility Menu Dark Mode toggle both write it)
   TerminalColorScheme.cs        # LightDefault and ForTheme(isDark): in a Light theme each color still at its dark default swaps to the light default, customized colors stay. Operator-tunable per-Kind terminal foreground colors (Command/Response/System/Say/PilotSpeech/Warning/Error/Chat/Tdls/Strip); defaults match the legacy hard-coded scheme
   CommandHistoryEntry.cs        # Up-arrow recall entry: (Callsign, Command). Callsign-less command text + the aircraft it was sent to (empty = global/untargeted); recall filters by selected aircraft
   DatablockDeconflictMode.cs    # Per-view datablock-deconfliction setting (Off / Snap / Free-form); persisted per view in UserPreferences; the Radar's lives in its pref sets
@@ -269,7 +270,7 @@ ViewModels/
   Authoring/ArtccEditAccessSource.cs # IArtccAccessSource over ArtccEditAccess: asks the hub (ServerConnection.GetMyEditableArtccsAsync) while connected, else the list cached with the stored session, else the Settings ARTCC
   Authoring/ScenarioBrowserAccessLink.cs # Re-reads the browser's ARTCC list (ReloadArtccsAsync) when the ServerConnection connects or reconnects; created by MainWindow beside ScenarioBrowserRoomLink and disposed with the window
   Authoring/ArtccVideoMapLoader.cs # The route composer's video maps with no room: ListAsync lists every map of an ARTCC's vNAS config (ArtccConfigSource) as RouteComposerMaps, ordered by STARS id (none last) then name, downloading nothing; LoadOneAsync loads one by its config id through the ScenarioBrowserServices DownloadVideoMaps seam
-  *Converter.cs                 # IValueConverters for UI bindings (Dock, Pause, SuggestionKindColor, SignatureHelp, RunwayDisplay, TypeMismatchKey for the Aircraft List's Filed column)
+  *Converter.cs                 # IValueConverters for UI bindings (Dock, Pause, SuggestionKindColor, SignatureHelp, RunwayDisplay, TypeMismatchKey for the Aircraft List's Filed column; CfrBadgeKey, SmartStatusSeverityKey and TypeMismatchKey return palette keys that ThemeBrush paints, replacing the brush converters)
 
 Views/
   MainWindow.axaml              # Main window layout (View menu: Windows / Bars / Layout submenus, gesture text set by ShowMenuHotkeys); the export-recording overlay and the scenario-load overlay (LoadOverlay's step rows and Close button) sit over the main panel

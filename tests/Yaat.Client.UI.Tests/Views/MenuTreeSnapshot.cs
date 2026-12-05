@@ -7,13 +7,13 @@ using Yaat.Client.ContextMenus;
 namespace Yaat.Client.UI.Tests.Views;
 
 /// <summary>
-/// Renders a context menu as plain text, one line per node, depth-first in <c>Items</c> order with two spaces of
-/// indent per level: a <see cref="MenuItem"/> as its header text (a <see cref="TextBlock"/> header's text) followed by <c>[disabled]</c>, <c>[checked]</c>,
-/// <c>[bold]</c> (a command row whose header template draws text bold: <see cref="MenuCommandRow.IsHighlighted"/>) and
-/// its <see cref="MenuPickerDescriptor"/> (<c>picker:input</c>); the quick-command strip
-/// (<see cref="QuickCommandStrip"/>) as one node naming its buttons' catalog ids in order, <c>strip: [id, id, …]</c>; the
-/// Taxi to runway panel (<see cref="TaxiToRunwayPanel"/>) as its tabs, <c>tabs: [30 assigned [selected], 12 [none], …]</c>,
-/// then the selected tab's lines at the same depth; a
+/// Renders a context menu as plain text, one line per node, depth-first in <c>Items</c> order with two spaces of indent per
+/// level: a <see cref="MenuItem"/> as its header text (a <see cref="TextBlock"/> header's text) followed by
+/// <c>[disabled]</c>, <c>[checked]</c>, <c>[bold]</c> (a command row whose header template draws text bold:
+/// <see cref="MenuCommandRow.IsHighlighted"/>) and its <see cref="MenuPickerDescriptor"/> (<c>picker:input</c>); the
+/// quick-command strip (<see cref="QuickCommandStrip"/>) as one node naming its buttons' catalog ids in order,
+/// <c>strip: [id, id, …]</c>; the Taxi to runway panel (<see cref="TaxiToRunwayPanel"/>) as its tabs,
+/// <c>tabs: [30 assigned [selected], 12 [none], …]</c>, then the selected tab's lines at the same depth; a
 /// <see cref="Separator"/> as <c>---</c>; anything else as its type name in angle brackets.
 /// Commands, tooltips, gestures and icons are left out. Every line ends with <c>\n</c>.
 /// </summary>

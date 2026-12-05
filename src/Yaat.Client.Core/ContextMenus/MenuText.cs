@@ -1,12 +1,14 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Yaat.Client.Theming;
 
 namespace Yaat.Client.ContextMenus;
 
 /// <summary>
-/// The context-menu type ramp as live bindings (extension methods, so they chain onto an object initializer) to the Interface font size resources (<c>App.ApplyInterfaceFontSize</c>), so a builder
-/// never hard-codes a point size: body is the Interface size, small one point under it (floored at 8), header two over.
+/// The context-menu type ramp as live bindings (extension methods, so they chain onto an object initializer) to the
+/// Interface font size resources (<c>App.ApplyInterfaceFontSize</c>), so a builder never hard-codes a point size: body is
+/// the Interface size, small one point under it (floored at 8), header two over.
 /// </summary>
 internal static class MenuText
 {
@@ -43,7 +45,10 @@ internal static class MenuText
         return target;
     }
 
-    /// <summary>Sets <paramref name="target"/>'s letter spacing to <paramref name="em"/> times the small size, so tracking follows the text.</summary>
+    /// <summary>
+    /// Sets <paramref name="target"/>'s letter spacing to <paramref name="em"/> times the small size, so tracking follows the
+    /// text.
+    /// </summary>
     public static T UseSmallTracking<T>(this T target, double em)
         where T : TextBlock
     {
@@ -77,9 +82,6 @@ internal static class MenuText
     private static IObservable<object?>? Observe(AvaloniaObject target, string key, Func<object?, object?> convert)
     {
         IResourceHost? host = target as IResourceHost ?? Application.Current;
-        return host?.GetResourceObservable(key, o => convert(((o is null) || (o == AvaloniaProperty.UnsetValue)) ? AppValue(key) : o));
+        return host?.GetResourceObservable(key, o => convert(((o is null) || (o == AvaloniaProperty.UnsetValue)) ? ThemeResources.Find(key) : o));
     }
-
-    private static object? AppValue(string key) =>
-        ((Application.Current is { } app) && app.TryGetResource(key, app.ActualThemeVariant, out object? value)) ? value : null;
 }

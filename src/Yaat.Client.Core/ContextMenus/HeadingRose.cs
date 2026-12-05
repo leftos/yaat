@@ -486,13 +486,23 @@ internal sealed class RoseLook
     public IPen Pointing { get; }
     public IPen Caption { get; }
 
-    private static ImmutableSolidColorBrush Resolve(StyledElement rose, string overrideKey, string paletteKey) =>
+    internal static ImmutableSolidColorBrush Resolve(StyledElement rose, string overrideKey, string paletteKey) =>
         (rose.TryFindResource(overrideKey, rose.ActualThemeVariant, out object? value) && (value is ISolidColorBrush brush))
             ? new ImmutableSolidColorBrush(brush.Color)
             : Resolve(rose, paletteKey);
 
-    private static ImmutableSolidColorBrush Resolve(StyledElement rose, string key) =>
-        (rose.TryFindResource(key, rose.ActualThemeVariant, out object? value) && (value is ISolidColorBrush brush))
-            ? new ImmutableSolidColorBrush(brush.Color)
-            : new ImmutableSolidColorBrush(default(Color));
+    /// <summary>
+    /// The palette brush <paramref name="key"/> as <paramref name="rose"/> resolves it, or as the application does before the
+    /// rose is attached; throws when neither has it or what it has is not a solid colour brush.
+    /// </summary>
+    internal static ImmutableSolidColorBrush Resolve(StyledElement rose, string key)
+    {
+        object? value = rose.TryFindResource(key, rose.ActualThemeVariant, out object? found) ? found : ThemeResources.Find(key);
+        return value switch
+        {
+            ISolidColorBrush brush => new ImmutableSolidColorBrush(brush.Color),
+            null => throw ThemeResources.Missing(key),
+            _ => throw ThemeResources.WrongType(key, "solid colour brush"),
+        };
+    }
 }

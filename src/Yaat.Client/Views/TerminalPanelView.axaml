@@ -26,14 +26,15 @@
       <Setter Property="BorderBrush" Value="{DynamicResource YaatBorderBrush}" />
       <Setter Property="Foreground" Value="{TemplateBinding Foreground}" />
     </Style>
+    <!-- On: a fill the channel colors read on (4.5:1), marked by the accent edge. -->
     <Style Selector="ToggleButton.terminal-chip:checked /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource YaatToggleOnFillBrush}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource YaatBorderBrush}" />
+      <Setter Property="Background" Value="{DynamicResource YaatTerminalChipOnFillBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatAccentBrush}" />
       <Setter Property="Foreground" Value="{TemplateBinding Foreground}" />
     </Style>
     <Style Selector="ToggleButton.terminal-chip:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource YaatToggleOnFillBrush}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource YaatAccentBrush}" />
+      <Setter Property="Background" Value="{DynamicResource YaatTerminalChipOnFillBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource YaatTextBrush}" />
       <Setter Property="Foreground" Value="{TemplateBinding Foreground}" />
     </Style>
   </UserControl.Styles>

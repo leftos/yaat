@@ -57,8 +57,8 @@ public partial class RouteFinderView : UserControl
 }
 
 /// <summary>
-/// A source's pill colours, as palette keys for <c>ThemeBrush</c> (csko blue, navdata grey, preferred green, history purple, any other grey), and red for a failed
-/// source's pill; the value is a source name or a <see cref="RouteSourcePill"/>.
+/// A source's pill colours, as palette keys for <c>ThemeBrush</c> (csko blue, navdata grey, preferred green, history purple,
+/// any other grey), and red for a failed source's pill; the value is a source name or a <see cref="RouteSourcePill"/>.
 /// </summary>
 public sealed class RouteSourceKeys : IValueConverter
 {

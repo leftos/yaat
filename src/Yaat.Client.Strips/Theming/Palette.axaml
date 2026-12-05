@@ -19,6 +19,7 @@
       <SolidColorBrush x:Key="YaatSuccessBrush" Color="#9FE0C0" />
       <SolidColorBrush x:Key="YaatChipFillBrush" Color="#2D2F33" />
       <SolidColorBrush x:Key="YaatToggleOnFillBrush" Color="#24406A" />
+      <SolidColorBrush x:Key="YaatTerminalChipOnFillBrush" Color="#101114" />
       <SolidColorBrush x:Key="YaatNowFillBrush" Color="#2F4A6E" />
       <SolidColorBrush x:Key="YaatNowEdgeBrush" Color="#5B8DEF" />
       <SolidColorBrush x:Key="YaatLinkBrush" Color="#60A5FA" />
@@ -41,6 +42,12 @@
       <SolidColorBrush x:Key="DataGridAlternateRowBrush" Color="#1AFFFFFF" />
       <SolidColorBrush x:Key="DataGridSelectedRowBrush" Color="#2D5B86" />
       <SolidColorBrush x:Key="DataGridSelectedRowHoverBrush" Color="#356CA5" />
+      <!-- The restart banner: a solid amber (draining, disconnected) or green (restored) fill, one look on both themes. -->
+      <SolidColorBrush x:Key="YaatRestartBannerWarningFillBrush" Color="#7A4A0A" />
+      <SolidColorBrush x:Key="YaatRestartBannerRestoredFillBrush" Color="#1F4D2E" />
+      <SolidColorBrush x:Key="YaatRestartBannerEdgeBrush" Color="#FFB347" />
+      <SolidColorBrush x:Key="YaatRestartBannerIconBrush" Color="#FFE0A8" />
+      <SolidColorBrush x:Key="YaatRestartBannerTextBrush" Color="#FFF1D6" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="Light">
       <SolidColorBrush x:Key="YaatWindowBackgroundBrush" Color="#F4F5F7" />
@@ -61,6 +68,7 @@
       <SolidColorBrush x:Key="YaatSuccessBrush" Color="#1E7B34" />
       <SolidColorBrush x:Key="YaatChipFillBrush" Color="#F4F5F7" />
       <SolidColorBrush x:Key="YaatToggleOnFillBrush" Color="#DCE8FB" />
+      <SolidColorBrush x:Key="YaatTerminalChipOnFillBrush" Color="#F2F7FF" />
       <SolidColorBrush x:Key="YaatNowFillBrush" Color="#DCE8FB" />
       <SolidColorBrush x:Key="YaatNowEdgeBrush" Color="#1D5FD1" />
       <SolidColorBrush x:Key="YaatLinkBrush" Color="#1D5FD1" />
@@ -82,6 +90,12 @@
       <SolidColorBrush x:Key="DataGridAlternateRowBrush" Color="#0A000000" />
       <SolidColorBrush x:Key="DataGridSelectedRowBrush" Color="#C7DBF7" />
       <SolidColorBrush x:Key="DataGridSelectedRowHoverBrush" Color="#B5CFF3" />
+      <!-- The restart banner: a solid amber (draining, disconnected) or green (restored) fill, one look on both themes. -->
+      <SolidColorBrush x:Key="YaatRestartBannerWarningFillBrush" Color="#7A4A0A" />
+      <SolidColorBrush x:Key="YaatRestartBannerRestoredFillBrush" Color="#1F4D2E" />
+      <SolidColorBrush x:Key="YaatRestartBannerEdgeBrush" Color="#FFB347" />
+      <SolidColorBrush x:Key="YaatRestartBannerIconBrush" Color="#FFE0A8" />
+      <SolidColorBrush x:Key="YaatRestartBannerTextBrush" Color="#FFF1D6" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>

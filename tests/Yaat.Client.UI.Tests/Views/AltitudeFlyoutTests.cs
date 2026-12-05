@@ -87,9 +87,9 @@ public class AltitudeFlyoutTests
     }
 
     /// <summary>
-    /// Opened in a light app, the flyout panel draws from the light palette, not the dark literals it once had: the separator in
-    /// the light divider, the strip button (latched while its flyout is open) in the light lit fill, the title and the present row's value and fill in the
-    /// light text and now-fill. Switched to dark while open, it recolors.
+    /// Opened in a light app, the flyout panel draws from the light palette, not the dark literals it once had: the separator
+    /// in the light divider, the strip button (latched while its flyout is open) in the light lit fill, the title and the present
+    /// row's value and fill in the light text and now-fill. Switched to dark while open, it recolors.
     /// </summary>
     [AvaloniaFact]
     public void StripMaintain_InLightApp_DrawsFromTheLightPalette_AndRecolorsLive()

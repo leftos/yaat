@@ -19,15 +19,27 @@
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
   </Style>
-  <Style Selector="ContextMenu:not(.radar-menu) MenuItem:pointerover /template/ Border#PART_LayoutRoot, MenuFlyoutPresenter:not(.radar-menu) MenuItem:pointerover /template/ Border#PART_LayoutRoot, Menu MenuItem:pointerover /template/ Border#PART_LayoutRoot">
+  <Style
+    Selector="ContextMenu:not(.radar-menu) MenuItem:pointerover /template/ Border#PART_LayoutRoot,
+      MenuFlyoutPresenter:not(.radar-menu) MenuItem:pointerover /template/ Border#PART_LayoutRoot,
+      Menu MenuItem:pointerover /template/ Border#PART_LayoutRoot"
+  >
     <Setter Property="Background" Value="{DynamicResource YaatHoverBrush}" />
   </Style>
-  <Style Selector="ContextMenu:not(.radar-menu) MenuItem:selected /template/ Border#PART_LayoutRoot, MenuFlyoutPresenter:not(.radar-menu) MenuItem:selected /template/ Border#PART_LayoutRoot, Menu MenuItem:selected /template/ Border#PART_LayoutRoot">
+  <Style
+    Selector="ContextMenu:not(.radar-menu) MenuItem:selected /template/ Border#PART_LayoutRoot,
+      MenuFlyoutPresenter:not(.radar-menu) MenuItem:selected /template/ Border#PART_LayoutRoot,
+      Menu MenuItem:selected /template/ Border#PART_LayoutRoot"
+  >
     <Setter Property="Background" Value="{DynamicResource YaatHoverBrush}" />
   </Style>
 
   <!-- The popup of a submenu is built by the MenuItem template (a Border under PART_Popup), not by a presenter. -->
-  <Style Selector="ContextMenu:not(.radar-menu) MenuItem /template/ Popup#PART_Popup > Border, MenuFlyoutPresenter:not(.radar-menu) MenuItem /template/ Popup#PART_Popup > Border, Menu MenuItem /template/ Popup#PART_Popup > Border">
+  <Style
+    Selector="ContextMenu:not(.radar-menu) MenuItem /template/ Popup#PART_Popup > Border,
+      MenuFlyoutPresenter:not(.radar-menu) MenuItem /template/ Popup#PART_Popup > Border,
+      Menu MenuItem /template/ Popup#PART_Popup > Border"
+  >
     <Setter Property="Background" Value="{DynamicResource YaatSurfaceBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource YaatBorderBrush}" />
     <Setter Property="CornerRadius" Value="8" />

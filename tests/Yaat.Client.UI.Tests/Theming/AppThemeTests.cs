@@ -39,7 +39,7 @@ public class AppThemeTests
     public void OpenWindow_RecolorsOnSwitch()
     {
         var window = new Window();
-        ThemeBind.Brush(window, TemplatedControl.BackgroundProperty, ThemeKeys.WindowBackground);
+        ThemeBind.Bind(window, TemplatedControl.BackgroundProperty, ThemeKeys.WindowBackground);
         try
         {
             window.Show();
@@ -109,6 +109,160 @@ public class AppThemeTests
         finally
         {
             MainWindowHost.CloseAll(main);
+            App.ApplyTheme(AppThemeMode.Dark);
+        }
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void TdlsTheme_InSettings_PreviewsAndCancelReverts()
+    {
+        (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
+        try
+        {
+            Assert.Equal(TdlsThemeMode.FollowApp, vm.Preferences.TdlsTheme);
+            Assert.True(vm.VTdls.IsDarkMode);
+
+            SettingsWindow dialog = OpenSettings(main);
+            dialog.ViewModel.SelectedTdlsThemeIndex = (int)TdlsThemeMode.Light;
+            Dispatcher.UIThread.RunJobs();
+
+            // Previewed live, not committed.
+            Assert.False(vm.VTdls.IsDarkMode);
+            Assert.Equal(TdlsThemeMode.FollowApp, vm.Preferences.TdlsTheme);
+
+            Click(dialog, "CancelButton");
+
+            Assert.True(vm.VTdls.IsDarkMode);
+            Assert.Equal(TdlsThemeMode.FollowApp, vm.Preferences.TdlsTheme);
+        }
+        finally
+        {
+            MainWindowHost.CloseAll(main);
+            vm.Preferences.SetTdlsTheme(TdlsThemeMode.FollowApp);
+            App.ApplyTheme(AppThemeMode.Dark);
+        }
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void TdlsTheme_ToggledWhileSettingsOpen_SurvivesCancel()
+    {
+        (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
+        try
+        {
+            Assert.True(vm.VTdls.IsDarkMode);
+            Assert.Equal(TdlsThemeMode.FollowApp, vm.Preferences.TdlsTheme);
+
+            SettingsWindow dialog = OpenSettings(main);
+
+            // The Facility Menu's Dark Mode toggle saves at once, behind the dialog's back.
+            vm.VTdls.IsDarkMode = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(TdlsThemeMode.Light, vm.Preferences.TdlsTheme);
+
+            Click(dialog, "CancelButton");
+
+            // Cancel restores the saved vTDLS theme, not the one Settings opened with.
+            Assert.False(vm.VTdls.IsDarkMode);
+            Assert.Equal(TdlsThemeMode.Light, vm.Preferences.TdlsTheme);
+        }
+        finally
+        {
+            MainWindowHost.CloseAll(main);
+            vm.Preferences.SetTdlsTheme(TdlsThemeMode.FollowApp);
+            App.ApplyTheme(AppThemeMode.Dark);
+        }
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void TdlsTheme_ToggledWhileSettingsOpen_SurvivesApply()
+    {
+        (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
+        try
+        {
+            SettingsWindow dialog = OpenSettings(main);
+
+            // The Facility Menu's Dark Mode toggle saves at once, behind the dialog's back.
+            vm.VTdls.IsDarkMode = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(TdlsThemeMode.Light, vm.Preferences.TdlsTheme);
+
+            Click(dialog, "ApplyButton");
+            Dispatcher.UIThread.RunJobs();
+
+            // Apply commits the rows the user touched, not the stale TDLS row the dialog opened with.
+            Assert.Equal(TdlsThemeMode.Light, vm.Preferences.TdlsTheme);
+            Assert.False(vm.VTdls.IsDarkMode);
+
+            Click(dialog, "CancelButton");
+            Assert.Equal(TdlsThemeMode.Light, vm.Preferences.TdlsTheme);
+            Assert.False(vm.VTdls.IsDarkMode);
+        }
+        finally
+        {
+            MainWindowHost.CloseAll(main);
+            vm.Preferences.SetTdlsTheme(TdlsThemeMode.FollowApp);
+            App.ApplyTheme(AppThemeMode.Dark);
+        }
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void TdlsTheme_RestoreDefaultsToTheSameValue_CommitsOnApply()
+    {
+        (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
+        try
+        {
+            SettingsWindow dialog = OpenSettings(main);
+            vm.VTdls.IsDarkMode = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(TdlsThemeMode.Light, vm.Preferences.TdlsTheme);
+
+            SettingsViewModel settings = dialog.ViewModel;
+            settings.SelectedSection = SettingsSectionId.Appearance;
+            settings.ResetSectionCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+
+            Click(dialog, "ApplyButton");
+            Dispatcher.UIThread.RunJobs();
+
+            // Restore defaults set the row even though it held this value, so Apply committed it.
+            Assert.Equal(TdlsThemeMode.FollowApp, vm.Preferences.TdlsTheme);
+        }
+        finally
+        {
+            MainWindowHost.CloseAll(main);
+            vm.Preferences.SetTdlsTheme(TdlsThemeMode.FollowApp);
+            App.ApplyTheme(AppThemeMode.Dark);
+        }
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void TdlsTheme_ToggledAfterApply_SurvivesASecondApply()
+    {
+        (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
+        try
+        {
+            SettingsWindow dialog = OpenSettings(main);
+            dialog.ViewModel.SelectedTdlsThemeIndex = (int)TdlsThemeMode.Dark;
+            Click(dialog, "ApplyButton");
+            Assert.Equal(TdlsThemeMode.Dark, vm.Preferences.TdlsTheme);
+
+            // The Facility Menu's Dark Mode toggle saves at once, after the row was committed.
+            vm.VTdls.IsDarkMode = false;
+            Dispatcher.UIThread.RunJobs();
+
+            dialog.ViewModel.TerminalFontSize += 1;
+            Dispatcher.UIThread.RunJobs();
+            Click(dialog, "ApplyButton");
+            Dispatcher.UIThread.RunJobs();
+
+            // The row was committed, so neither the preview nor the second Apply writes its old value back.
+            Assert.Equal(TdlsThemeMode.Light, vm.Preferences.TdlsTheme);
+            Assert.False(vm.VTdls.IsDarkMode);
+        }
+        finally
+        {
+            MainWindowHost.CloseAll(main);
+            vm.Preferences.SetTdlsTheme(TdlsThemeMode.FollowApp);
             App.ApplyTheme(AppThemeMode.Dark);
         }
     }

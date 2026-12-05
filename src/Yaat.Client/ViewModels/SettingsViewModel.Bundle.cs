@@ -320,6 +320,11 @@ public partial class SettingsViewModel
                 vm => ((AppThemeMode)vm.SelectedAppThemeIndex).ToString(),
                 (vm, v) => vm.SelectedAppThemeIndex = (int)Enum.Parse<AppThemeMode>(v)
             ),
+            Field(
+                "tdlsTheme",
+                vm => ((TdlsThemeMode)vm.SelectedTdlsThemeIndex).ToString(),
+                (vm, v) => vm.SetTdlsThemeRow((int)Enum.Parse<TdlsThemeMode>(v))
+            ),
             Field("radarDatablockFontSize", vm => vm.RadarDatablockFontSize, (vm, v) => vm.RadarDatablockFontSize = v),
             Field(
                 "starsScopeTextStyle",

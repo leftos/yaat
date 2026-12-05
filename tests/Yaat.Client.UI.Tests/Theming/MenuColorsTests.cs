@@ -44,6 +44,32 @@ public class MenuColorsTests
     }
 
     [AvaloniaFact]
+    public void SetterValue_MissingKey_Throws()
+    {
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => MenuColors.SetterValue("YaatNoSuchBrush"));
+        Assert.Contains("YaatNoSuchBrush", error.Message);
+    }
+
+    [AvaloniaFact]
+    public void Paint_PaintFaded_AndThemedResource_MissingKey_Throw()
+    {
+        var border = new Border();
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => border.Paint(Border.BackgroundProperty, "YaatNoSuchBrush"));
+        Assert.Contains("YaatNoSuchBrush", error.Message);
+        Assert.Throws<InvalidOperationException>(() => border.PaintFaded(Border.BackgroundProperty, "YaatNoSuchBrush", 0.5));
+        Assert.Throws<InvalidOperationException>(() => border.SetThemedResource("ButtonBackground", "YaatNoSuchBrush"));
+    }
+
+    [AvaloniaFact]
+    public void RoseLook_MissingPaletteKey_Throws_AndAMissingOverrideFallsBack()
+    {
+        var rose = new Border();
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => RoseLook.Resolve(rose, "YaatNoSuchBrush"));
+        Assert.Contains("YaatNoSuchBrush", error.Message);
+        Assert.Equal(PaletteColor.Of(ThemeKeys.Text), RoseLook.Resolve(rose, "YaatNoSuchOverride", ThemeKeys.Text).Color);
+    }
+
+    [AvaloniaFact]
     public void ThemedResource_FollowsTheVariant_AndCanBeRemoved()
     {
         Application app = Application.Current!;

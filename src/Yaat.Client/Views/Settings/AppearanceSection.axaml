@@ -10,8 +10,24 @@
       <Border Classes="card">
         <StackPanel Spacing="12">
           <TextBlock Text="Theme" FontWeight="SemiBold" />
-          <TextBlock Text="Theme (dark / light)" Foreground="{DynamicResource SubtleTextBrush}" />
-          <ComboBox ItemsSource="{Binding AppThemeOptions}" SelectedIndex="{Binding SelectedAppThemeIndex}" Width="200" HorizontalAlignment="Left" />
+          <Grid ColumnDefinitions="200,Auto" RowDefinitions="Auto,Auto" RowSpacing="4">
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="App theme" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+            <ComboBox
+              Grid.Row="0"
+              Grid.Column="1"
+              ItemsSource="{Binding AppThemeOptions}"
+              SelectedIndex="{Binding SelectedAppThemeIndex}"
+              Width="200"
+            />
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="TDLS theme" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+            <ComboBox
+              Grid.Row="1"
+              Grid.Column="1"
+              ItemsSource="{Binding TdlsThemeOptions}"
+              SelectedIndex="{Binding SelectedTdlsThemeIndex}"
+              Width="200"
+            />
+          </Grid>
         </StackPanel>
       </Border>
       <Border Classes="card">

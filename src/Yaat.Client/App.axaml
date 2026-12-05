@@ -18,7 +18,7 @@
       <!-- Menu type ramp, also set by ApplyInterfaceFontSize: small text (section title, detail, command code), header title, row height. -->
       <x:Double x:Key="UiFontSizeSmall">11</x:Double>
       <x:Double x:Key="UiFontSizeMenuHeader">14</x:Double>
-      <x:Double x:Key="UiMenuRowHeight">26</x:Double>
+      <x:Double x:Key="UiMenuRowHeight">22</x:Double>
       <!-- Embedded JetBrains Mono is primary so the strip view renders the
                same monospace shape on desktop and in the WASM browser tab.
                System fallbacks remain for environments where the embedded

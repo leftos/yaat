@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
@@ -56,6 +57,71 @@ public class TerminalThemeTests
             Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
             window.Close();
         }
+    }
+
+    [AvaloniaFact]
+    public void AllChips_ReadWhenOn_InBothThemes()
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+        var view = new TerminalPanelView();
+        var window = new Window
+        {
+            Width = 900,
+            Height = 300,
+            Content = view,
+            DataContext = vm,
+        };
+        window.ShowAndRunLayout();
+        try
+        {
+            foreach (ThemeVariant variant in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+            {
+                Application.Current!.RequestedThemeVariant = variant;
+                foreach (string name in AllChips)
+                {
+                    ToggleButton chip = Toggle(view, name);
+                    chip.IsChecked = true;
+                    HeadlessWindowExtensions.PumpDispatcher();
+                    ContentPresenter presenter = chip.GetVisualDescendants().OfType<ContentPresenter>().First(p => p.Name == "PART_ContentPresenter");
+                    double ratio = Contrast(PaletteColor.Of(chip.Foreground), PaletteColor.Of(presenter.Background));
+                    Assert.True(ratio >= 4.5, $"{name} on, {variant}: {ratio:F2}:1");
+                }
+            }
+        }
+        finally
+        {
+            Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
+            window.Close();
+        }
+    }
+
+    private static readonly string[] AllChips =
+    [
+        "CmdToggle",
+        "RspToggle",
+        "SysToggle",
+        "SayToggle",
+        "WrnToggle",
+        "ErrToggle",
+        "ChatToggle",
+        "TdlsToggle",
+        "StripToggle",
+    ];
+
+    /// <summary>The WCAG contrast ratio of two opaque colors.</summary>
+    private static double Contrast(Color a, Color b)
+    {
+        double la = Luminance(a);
+        double lb = Luminance(b);
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+    }
+
+    private static double Luminance(Color c) => (0.2126 * Linear(c.R)) + (0.7152 * Linear(c.G)) + (0.0722 * Linear(c.B));
+
+    private static double Linear(byte channel)
+    {
+        double s = channel / 255.0;
+        return (s <= 0.03928) ? (s / 12.92) : Math.Pow((s + 0.055) / 1.055, 2.4);
     }
 
     private static ToggleButton Toggle(TerminalPanelView view, string name) =>

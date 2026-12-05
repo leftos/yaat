@@ -53,16 +53,11 @@ public static class ThemeBrush
 
     public static void SetFillKey(AvaloniaObject o, string? v) => o.SetValue(FillKeyProperty, v);
 
-    /// <summary>The palette brush for <paramref name="key"/> under the app's current theme, or transparent when it is missing. A snapshot: use it only where nothing can bind.</summary>
-    public static IBrush Resolve(string key)
-    {
-        Application? app = Application.Current;
-        if ((app is not null) && app.TryGetResource(key, app.ActualThemeVariant, out object? value) && (value is IBrush brush))
-        {
-            return brush;
-        }
-        return Brushes.Transparent;
-    }
+    /// <summary>
+    /// The palette brush for <paramref name="key"/> under the app's current theme; throws when it is missing. A snapshot: use it
+    /// only where nothing can bind.
+    /// </summary>
+    public static IBrush Resolve(string key) => (ThemeResources.Require(key) as IBrush) ?? throw ThemeResources.WrongType(key, "brush");
 
     private static AvaloniaProperty? BackgroundOf(AvaloniaObject o) =>
         o switch
@@ -84,7 +79,7 @@ public static class ThemeBrush
                 }
                 if (e.NewValue is string key)
                 {
-                    ThemeBind.Brush(o, prop, key);
+                    ThemeBind.Bind(o, prop, key);
                 }
                 else
                 {

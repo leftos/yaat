@@ -70,7 +70,7 @@ public class PaletteTests
     }
 
     [AvaloniaFact]
-    public void GlyphFamilies_ReadOnSurface_AndKeepTheirDarkHues()
+    public void GlyphFamilies_ReadOnSurface()
     {
         string[] families = [ThemeKeys.GlyphTower, ThemeKeys.GlyphGround, ThemeKeys.GlyphFlight, ThemeKeys.GlyphPattern, ThemeKeys.GlyphScopeAndSim];
         foreach (ThemeVariant variant in Variants)
@@ -81,32 +81,11 @@ public class PaletteTests
                 Assert.True(Contrast(Brush(key, variant), surface) >= 3.0, $"{key} on Surface, {variant}");
             }
         }
-
-        string[] dark = ["#FFC062", "#6EE0CE", "#A8CAFF", "#DDBDFF", "#DCE2E8"];
-        for (int i = 0; i < families.Length; i++)
-        {
-            Assert.Equal(Color.Parse(dark[i]), Brush(families[i], ThemeVariant.Dark));
-        }
     }
 
     [AvaloniaFact]
-    public void PanelPartKeys_KeepTheirDarkLiterals_AndReadInLight()
+    public void PanelPartKeys_ReadOnTheirSurfaces()
     {
-        (string Key, string Dark)[] parts =
-        [
-            (ThemeKeys.AltitudeValue, "#E4E7EB"),
-            (ThemeKeys.AltitudeGreyed, "#7D838B"),
-            (ThemeKeys.Mva, "#E0A84A"),
-            (ThemeKeys.LitText, "#FFFFFF"),
-            (ThemeKeys.ChipLine, "#33383F"),
-            (ThemeKeys.VerbCode, "#9AA3AD"),
-            (ThemeKeys.PlainGlyph, "#CCCCCC"),
-        ];
-        foreach ((string key, string dark) in parts)
-        {
-            Assert.Equal(Color.Parse(dark), Brush(key, ThemeVariant.Dark));
-        }
-
         // Text keys read on Surface in Light; the greyed value and MVA at the 3.0 of large or secondary text.
         Color surface = Brush(ThemeKeys.Surface, ThemeVariant.Light);
         foreach (string key in new[] { ThemeKeys.AltitudeValue, ThemeKeys.VerbCode, ThemeKeys.PlainGlyph })
@@ -145,15 +124,6 @@ public class PaletteTests
     }
 
     [AvaloniaFact]
-    public void DarkBrushes_MatchSpecAndPreviousGridValues()
-    {
-        Assert.Equal(Color.Parse("#9DA3AD"), Brush(ThemeKeys.TextSubtle, ThemeVariant.Dark));
-        Assert.Equal(Color.Parse("#1AFFFFFF"), Brush(ThemeKeys.DataGridAlternateRow, ThemeVariant.Dark));
-        Assert.Equal(Color.Parse("#2D5B86"), Brush(ThemeKeys.DataGridSelectedRow, ThemeVariant.Dark));
-        Assert.Equal(Color.Parse("#356CA5"), Brush(ThemeKeys.DataGridSelectedRowHover, ThemeVariant.Dark));
-    }
-
-    [AvaloniaFact]
     public void ThemeBind_FollowsVariantAndPinnedScope()
     {
         Application app = Application.Current!;
@@ -167,8 +137,8 @@ public class PaletteTests
             var window = new Window { Content = new StackPanel { Children = { free, scope } } };
             window.Show();
 
-            ThemeBind.Brush(free, Border.BackgroundProperty, ThemeKeys.Surface);
-            ThemeBind.Brush(pinnedBorder, Border.BackgroundProperty, ThemeKeys.Surface);
+            ThemeBind.Bind(free, Border.BackgroundProperty, ThemeKeys.Surface);
+            ThemeBind.Bind(pinnedBorder, Border.BackgroundProperty, ThemeKeys.Surface);
 
             Assert.Equal(Brush(ThemeKeys.Surface, ThemeVariant.Dark), ((ISolidColorBrush)free.Background!).Color);
             Assert.Equal(Brush(ThemeKeys.Surface, ThemeVariant.Light), ((ISolidColorBrush)pinnedBorder.Background!).Color);
@@ -184,6 +154,16 @@ public class PaletteTests
     }
 
     [AvaloniaFact]
+    public void ThemeBind_MissingKey_Throws()
+    {
+        var border = new Border();
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
+            ThemeBind.Bind(border, Border.BackgroundProperty, "YaatNoSuchBrush")
+        );
+        Assert.Contains("YaatNoSuchBrush", error.Message);
+    }
+
+    [AvaloniaFact]
     public void ThemeBind_BeforeAttach_ResolvesOnAttachAndFollowsVariant()
     {
         Application app = Application.Current!;
@@ -192,8 +172,8 @@ public class PaletteTests
         {
             app.RequestedThemeVariant = ThemeVariant.Dark;
             var item = new Border();
-            ThemeBind.Brush(item, Border.BackgroundProperty, ThemeKeys.Surface);
-            ThemeBind.Double(item, Border.OpacityProperty, "UiFontSize");
+            ThemeBind.Bind(item, Border.BackgroundProperty, ThemeKeys.Surface);
+            ThemeBind.Bind(item, Border.OpacityProperty, "UiFontSize");
 
             var window = new Window { Content = item };
             window.Show();

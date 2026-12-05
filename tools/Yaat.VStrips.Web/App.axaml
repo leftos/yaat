@@ -9,11 +9,6 @@
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://Yaat.Client.Strips/Theming/Palette.axaml" />
       </ResourceDictionary.MergedDictionaries>
-      <!-- Mirror of Yaat.Client/App.axaml resources that VStripsView /
-               FlightStripControl resolve via {StaticResource ...}. Without
-               these the AXAML compiler still binds at parse time, but the
-               at-runtime resolution returns null and panels render blank. -->
-      <SolidColorBrush x:Key="SubtleTextBrush" Color="#B0B0B0" />
       <!-- Match Yaat.Client/App.axaml: embedded JetBrains Mono first so the
                strip view renders identically in the browser tab and the
                desktop. Without this the WASM bundle falls back to Inter

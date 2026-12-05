@@ -57,9 +57,9 @@ public class MenuStyleTests
         try
         {
             Assert.Equal(16, item.FontSize);
-            Assert.Equal(35, item.MinHeight);
+            Assert.Equal(29, item.MinHeight);
             Assert.Equal(16, sub.FontSize);
-            Assert.Equal(35, sub.MinHeight);
+            Assert.Equal(29, sub.MinHeight);
             Assert.Equal(new Thickness(8, 0), item.Padding);
             Assert.Equal(new Thickness(4, 0), item.Margin);
             Assert.Equal(new CornerRadius(8), menu.CornerRadius);
@@ -98,9 +98,9 @@ public class MenuStyleTests
     }
 
     [AvaloniaTheory]
-    [InlineData(8, 8, 8, 10, 17)]
-    [InlineData(12, 12, 11, 14, 26)]
-    [InlineData(24, 24, 23, 26, 52)]
+    [InlineData(8, 8, 8, 10, 15)]
+    [InlineData(12, 12, 11, 14, 22)]
+    [InlineData(24, 24, 23, 26, 44)]
     public void TypeRamp_AtExtremes(int size, double body, double small, double header, double row)
     {
         try

@@ -17,10 +17,13 @@
 - On STARS, Ctrl+F1-F11 and Ins work the DCB as in CRC (Ctrl+F2, a map number, Enter toggles a video map), and typed MAPS entries toggle maps.
 - PUSHP {taxiway} {point} {facing} pushes an aircraft back along a taxiway and past a point, stopping with the whole airframe clear of it.
 - EuroScope datablocks show the owning sector after the callsign, with the flashing handoff target beside it; clicking either opens the handoff popup.
+- Settings → Appearance offers Dark, Light and Match system themes, plus a TDLS theme that follows the app theme by default (by Ethan M., GitHub braukStauter).
 
 ### Changed
 
 - In a STARS Radar, a typed DA is CRC's flight data entry; YAAT's abbreviated flight plan command takes `$DA` there.
+- Menus, fonts and padding share one themed style, with 22 px menu rows and a restyled aircraft menu header (by Ethan M., GitHub braukStauter).
+- The vTDLS Facility Menu Dark Mode toggle saves the TDLS theme instead of resetting at the next theme switch (by Ethan M., GitHub braukStauter).
 
 ### Fixed
 

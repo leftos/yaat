@@ -133,6 +133,32 @@ public class SettingsBundlePreferencesTests
     }
 
     [Fact]
+    public void TdlsTheme_DefaultsFollowApp_AndRoundTripsThroughTheBundle()
+    {
+        var preferences = new UserPreferences();
+        Assert.Equal(TdlsThemeMode.FollowApp, preferences.TdlsTheme);
+        Assert.Contains("tdlsTheme", UserPreferences.BundledPreferenceKeys);
+        Assert.Equal("FollowApp", preferences.ExportBundlePreferences()["tdlsTheme"]!.GetValue<string>());
+
+        try
+        {
+            PreferencesImportResult result = preferences.ImportBundlePreferences(new JsonObject { ["tdlsTheme"] = "Dark" });
+
+            Assert.Equal(["tdlsTheme"], result.AppliedKeys);
+            Assert.Equal(TdlsThemeMode.Dark, preferences.TdlsTheme);
+            Assert.Equal(TdlsThemeMode.Dark, new UserPreferences().TdlsTheme);
+
+            PreferencesImportResult bogus = preferences.ImportBundlePreferences(new JsonObject { ["tdlsTheme"] = "Bogus" });
+            Assert.Equal(["tdlsTheme"], bogus.IgnoredKeys);
+            Assert.Equal(TdlsThemeMode.Dark, preferences.TdlsTheme);
+        }
+        finally
+        {
+            preferences.SetTdlsTheme(TdlsThemeMode.FollowApp);
+        }
+    }
+
+    [Fact]
     public void AirportEditorImagery_RoundTripsThroughTheBundle_AndIsSaved()
     {
         var preferences = new UserPreferences();

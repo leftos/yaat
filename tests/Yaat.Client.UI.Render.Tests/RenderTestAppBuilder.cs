@@ -30,7 +30,7 @@ public static class RenderTestAppBuilder
             .UseSkia()
             .UseHarfBuzz()
             .WithInterFont()
-            // App.axaml no longer pins a variant, so the baseline would follow the host OS; renders start Dark.
+            // App.axaml pins no variant, so the baseline would follow the host OS; renders start Dark.
             .AfterSetup(_ => Application.Current!.RequestedThemeVariant = ThemeVariant.Dark);
     }
 }

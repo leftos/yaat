@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Yaat.Client.Models;
 using Yaat.Client.Tdls.ViewModels;
 
 namespace Yaat.Client.ViewModels;
@@ -43,7 +44,7 @@ public partial class MainViewModel
 
         var vm = new VTdlsViewModel(_connection, SendCommandForViewCoreAsync, () => _preferences.UserInitials)
         {
-            IsDarkMode = CurrentAppIsDark,
+            IsDarkMode = TdlsIsDark(_preferences.TdlsTheme),
             ZoomScale = _preferences.TdlsZoomPercent / 100.0,
         };
         var entry = new VTdlsDockEntryViewModel(vm, isStudentEntry: false);
@@ -72,40 +73,64 @@ public partial class MainViewModel
 
     /// <summary>
     /// Whether the app theme is currently dark. The main window keeps it in step with the app's actual theme variant;
-    /// a new vTDLS tab opens in this mode.
+    /// under <see cref="TdlsThemeMode.FollowApp"/> vTDLS takes this mode.
     /// </summary>
     public bool CurrentAppIsDark { get; set; } = true;
 
-    /// <summary>
-    /// Follows an app theme switch: every open vTDLS tab takes the app's mode. The Facility Menu's Dark Mode toggle
-    /// stays a temporary override until the next switch.
-    /// </summary>
+    /// <summary>True while this view-model sets the vTDLS tabs' mode itself, so the change is not read as a hand toggle.</summary>
+    private bool _applyingTdlsTheme;
+
+    /// <summary>Whether vTDLS draws dark under <paramref name="mode"/>: fixed for Light and Dark, the app's mode otherwise.</summary>
+    private bool TdlsIsDark(TdlsThemeMode mode) =>
+        mode switch
+        {
+            TdlsThemeMode.Light => false,
+            TdlsThemeMode.Dark => true,
+            _ => CurrentAppIsDark,
+        };
+
+    /// <summary>Follows an app theme switch: every open vTDLS tab takes the saved vTDLS theme, the app's mode under Follow app theme.</summary>
     public void ApplyAppTheme(bool isDark)
     {
         CurrentAppIsDark = isDark;
-        foreach (VTdlsDockEntryViewModel entry in TdlsEntries)
+        ApplyTdlsTheme(_preferences.TdlsTheme);
+    }
+
+    /// <summary>
+    /// Shows every open vTDLS tab in <paramref name="mode"/> without saving it: the saved theme, or the one Settings
+    /// previews.
+    /// </summary>
+    public void ApplyTdlsTheme(TdlsThemeMode mode) => SetTdlsDarkMode(TdlsIsDark(mode));
+
+    private void SetTdlsDarkMode(bool isDark)
+    {
+        _applyingTdlsTheme = true;
+        try
         {
-            entry.Vm.IsDarkMode = isDark;
+            foreach (VTdlsDockEntryViewModel entry in TdlsEntries)
+            {
+                entry.Vm.IsDarkMode = isDark;
+            }
+        }
+        finally
+        {
+            _applyingTdlsTheme = false;
         }
     }
 
+    /// <summary>
+    /// A hand toggle of one tab's Dark Mode (the Facility Menu): every tab takes it, since upstream treats Dark Mode as a
+    /// per-user global, and it is saved as the vTDLS theme (Light or Dark), so it outlasts app theme changes and restarts.
+    /// </summary>
     private void OnTdlsDarkModeChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(VTdlsViewModel.IsDarkMode) || sender is not VTdlsViewModel changed)
+        if (_applyingTdlsTheme || (e.PropertyName != nameof(VTdlsViewModel.IsDarkMode)) || (sender is not VTdlsViewModel changed))
         {
             return;
         }
 
-        // Not saved: the app theme drives vTDLS, and the Facility Menu toggle is a temporary override.
-        // Fan out to every other open vTDLS tab so they stay in sync — upstream
-        // treats Dark Mode as a per-user global, not per-tab.
-        foreach (VTdlsDockEntryViewModel entry in TdlsEntries)
-        {
-            if (entry.Vm.IsDarkMode != changed.IsDarkMode)
-            {
-                entry.Vm.IsDarkMode = changed.IsDarkMode;
-            }
-        }
+        _preferences.SetTdlsTheme(changed.IsDarkMode ? TdlsThemeMode.Dark : TdlsThemeMode.Light);
+        SetTdlsDarkMode(changed.IsDarkMode);
     }
 
     /// <summary>

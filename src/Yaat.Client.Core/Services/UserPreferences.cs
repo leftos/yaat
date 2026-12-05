@@ -824,18 +824,18 @@ public sealed partial class UserPreferences
     public bool IsVTdlsPoppedOut => _data.IsVTdlsPoppedOut;
 
     /// <summary>
-    /// The vTDLS dark mode saved by older builds. No longer read or written by the desktop app: vTDLS follows the app
-    /// theme, and its Facility Menu toggle is a temporary override. Kept so the field round-trips in preferences.json.
+    /// The vTDLS theme: follow the app theme, or a fixed Light or Dark set in Settings or by the Facility Menu's Dark Mode
+    /// toggle. An unknown stored value reads as <see cref="TdlsThemeMode.FollowApp"/>.
     /// </summary>
-    public bool IsVTdlsDarkMode => _data.IsVTdlsDarkMode;
+    public TdlsThemeMode TdlsTheme => Enum.TryParse(_data.TdlsTheme, ignoreCase: true, out TdlsThemeMode mode) ? mode : TdlsThemeMode.FollowApp;
 
-    public void SetVTdlsDarkMode(bool enabled)
+    public void SetTdlsTheme(TdlsThemeMode mode)
     {
-        if (_data.IsVTdlsDarkMode == enabled)
+        if (TdlsTheme == mode)
         {
             return;
         }
-        _data.IsVTdlsDarkMode = enabled;
+        _data.TdlsTheme = mode.ToString();
         Save();
     }
 
@@ -3272,7 +3272,6 @@ public sealed partial class UserPreferences
             IsMetarPoppedOut = GetFieldOr(obj, "isMetarPoppedOut", false),
             IsVStripsPoppedOut = GetFieldOr(obj, "isVStripsPoppedOut", false),
             IsVTdlsPoppedOut = GetFieldOr(obj, "isVTdlsPoppedOut", false),
-            IsVTdlsDarkMode = GetFieldOr(obj, "isVTdlsDarkMode", false),
             IsTerminalPoppedOut = GetFieldOr(obj, "isTerminalPoppedOut", false),
             TerminalSplitRatio = GetFieldOr(obj, "terminalSplitRatio", 0.25),
             GroundSettings = GetFieldOr<Dictionary<string, SavedGroundSettings>>(obj, "groundSettings", []),
@@ -3334,6 +3333,7 @@ public sealed partial class UserPreferences
             ShowTypeMismatchHints = GetFieldOr(obj, "showTypeMismatchHints", true),
             ShowQuickCommandIcons = GetFieldOr(obj, "showQuickCommandIcons", true),
             AppTheme = GetFieldOr(obj, "appTheme", nameof(AppThemeMode.Dark)),
+            TdlsTheme = GetFieldOr(obj, "tdlsTheme", nameof(TdlsThemeMode.FollowApp)),
             ShowAtpa = GetFieldOr(obj, "showAtpa", false),
             SyncStudentDatablockColors = GetFieldOr(obj, "syncStudentDatablockColors", true),
             MarkStudentLimitedDatablocks = GetFieldOr(obj, "markStudentLimitedDatablocks", true),
@@ -3746,7 +3746,6 @@ public sealed partial class UserPreferences
         public List<SavedExtraView> ExtraGroundViews { get; set; } = [];
         public bool IsVStripsPoppedOut { get; set; }
         public bool IsVTdlsPoppedOut { get; set; }
-        public bool IsVTdlsDarkMode { get; set; }
         public bool IsTerminalPoppedOut { get; set; }
 
         public Dictionary<string, SavedGroundSettings> GroundSettings { get; set; } = [];
@@ -3816,6 +3815,7 @@ public sealed partial class UserPreferences
         public bool ShowTypeMismatchHints { get; set; } = true;
         public bool ShowQuickCommandIcons { get; set; } = true;
         public string AppTheme { get; set; } = nameof(AppThemeMode.Dark);
+        public string TdlsTheme { get; set; } = nameof(TdlsThemeMode.FollowApp);
         public bool ShowAtpa { get; set; }
         public bool ShowSpeechBubbles { get; set; }
         public double SpeechBubbleDurationMultiplier { get; set; } = 1.0;

@@ -3,7 +3,10 @@ using Xunit;
 
 namespace Yaat.Client.UI.Tests.Theming;
 
-/// <summary>The context-menu builders draw every text from the Interface font size ramp (<c>MenuText</c>), never a point size. Icon glyph sizes go through <c>MenuText.UseBodyScaled</c>, a multiple of the body size, so none is allowlisted.</summary>
+/// <summary>
+/// The context-menu builders draw every text from the Interface font size ramp (<c>MenuText</c>), never a point size.
+/// Icon glyph sizes go through <c>MenuText.UseBodyScaled</c>, a multiple of the body size, so none is allowlisted.
+/// </summary>
 public partial class ContextMenuSourceGuardTests
 {
     /// <summary>Font-size assignments that are allowed, by file and the text matched (a prefix). Every entry names why; none is needed now.</summary>
@@ -100,7 +103,8 @@ public partial class ContextMenuSourceGuardTests
     /// so it is allowed. The allowlist matches a hit's full text, so an allowed <c>Color.Parse("#…")</c> allows that hex only.
     /// </summary>
     [GeneratedRegex(
-        @"\b(?:Color|Brush|SolidColorBrush)\.Parse\([^)]*\)|(?<="")#[0-9A-Fa-f]{3,8}\b|\bnew\s+Color\([^)]*\)|\bColor\.From\w+|\b(?:Colors|Brushes)\.(?!Transparent\b)\w+"
+        @"\b(?:Color|Brush|SolidColorBrush)\.Parse\([^)]*\)|(?<="")#[0-9A-Fa-f]{3,8}\b|\bnew\s+Color\([^)]*\)"
+            + @"|\bColor\.From\w+|\b(?:Colors|Brushes)\.(?!Transparent\b)\w+"
     )]
     private static partial Regex ColorLiteral();
 

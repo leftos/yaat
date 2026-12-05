@@ -32,9 +32,9 @@ public class TerminalColorSchemeThemeTests
         Assert.Equal("#6B7078", light.System);
         Assert.Equal("#1E7B34", light.Say);
         Assert.Equal("#1E7B34", light.PilotSpeech);
-        Assert.Equal("#B35C00", light.Warning);
+        Assert.Equal("#B05A00", light.Warning);
         Assert.Equal("#C62828", light.Error);
-        Assert.Equal("#00838F", light.Chat);
+        Assert.Equal("#007D88", light.Chat);
         Assert.Equal("#8A6100", light.Tdls);
         Assert.Equal("#8E3B8A", light.Strip);
     }

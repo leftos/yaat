@@ -70,7 +70,7 @@ public class App : Application
         Current.Resources["UiFontSizeHeader"] = (double)(clamped + 1);
         Current.Resources["UiFontSizeSmall"] = (double)Math.Max(8, clamped - 1);
         Current.Resources["UiFontSizeMenuHeader"] = (double)(clamped + 2);
-        Current.Resources["UiMenuRowHeight"] = Math.Round(26.0 * clamped / 12, MidpointRounding.AwayFromZero);
+        Current.Resources["UiMenuRowHeight"] = Math.Round(22.0 * clamped / 12, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>Applies the interface theme app-wide; <see cref="AppThemeMode.System"/> follows the OS.</summary>

@@ -126,7 +126,8 @@ public static class SettingsSearchCatalog
         const SettingsSectionId s = SettingsSectionId.Appearance;
         return
         [
-            SettingWithin(s, "SelectedAppThemeIndex", "Theme (dark / light)", "Theme", ["dark", "light", "match windows", "system"]),
+            SettingWithin(s, "SelectedAppThemeIndex", "App theme", "Theme", ["dark", "light", "match system", "system", "windows"]),
+            SettingWithin(s, "SelectedTdlsThemeIndex", "TDLS theme", "Theme", ["tdls", "vtdls", "dark", "light", "follow app theme"]),
             SettingWithin(s, "DataGridFontSize", "Aircraft List", FontSizes, Font),
             SettingWithin(s, "RadarDatablockFontSize", "Radar Datablock", FontSizes, Font),
             SettingWithin(s, "RadarFlyoutFontSize", "Radar Tag Flyouts", FontSizes, Font),

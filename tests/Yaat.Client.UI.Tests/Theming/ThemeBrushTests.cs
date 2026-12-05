@@ -55,6 +55,13 @@ public class ThemeBrushTests
         }
     }
 
+    [AvaloniaFact]
+    public void Resolve_MissingKey_Throws()
+    {
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => ThemeBrush.Resolve("YaatNoSuchBrush"));
+        Assert.Contains("YaatNoSuchBrush", error.Message);
+    }
+
     [Fact]
     public void KeyConverters_PickSemanticKeys()
     {

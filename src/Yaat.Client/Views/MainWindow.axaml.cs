@@ -68,7 +68,10 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _autoConnectCts;
     private readonly Avalonia.Threading.DispatcherTimer? _timelineMarkerTimer;
 
-    /// <summary>vTDLS follows the app theme: every open tab, and every tab opened later, takes the app's dark or light mode.</summary>
+    /// <summary>
+    /// Keeps vTDLS in step with the app theme: every open tab, and every tab opened later, takes the saved vTDLS theme,
+    /// the app's dark or light mode under Follow app theme.
+    /// </summary>
     private static void SyncTdlsWithAppTheme(MainViewModel vm) =>
         vm.ApplyAppTheme(Application.Current?.ActualThemeVariant != Avalonia.Styling.ThemeVariant.Light);
 
@@ -84,7 +87,9 @@ public partial class MainWindow : Window
         App.ApplyTheme(vm.Preferences.AppTheme);
         SyncTdlsWithAppTheme(vm);
         void syncTdls(object? _1, EventArgs _2) => SyncTdlsWithAppTheme(vm);
-        Application.Current!.ActualThemeVariantChanged += syncTdls;
+        Application app =
+            Application.Current ?? throw new InvalidOperationException("MainWindow needs the Avalonia application to follow theme changes.");
+        app.ActualThemeVariantChanged += syncTdls;
         Closed += (_, _) => Application.Current?.ActualThemeVariantChanged -= syncTdls;
 
         _geometryHelper = new WindowGeometryHelper(this, vm.Preferences, "Main", 1200, 700);
@@ -3433,6 +3438,10 @@ public partial class MainWindow : Window
                 vm.TerminalFontSize = settingsVm.TerminalFontSize;
                 App.ApplyInterfaceFontSize(settingsVm.InterfaceFontSize);
                 App.ApplyTheme((AppThemeMode)settingsVm.SelectedAppThemeIndex);
+                if (settingsVm.TdlsThemeChangedInDialog)
+                {
+                    vm.ApplyTdlsTheme((TdlsThemeMode)settingsVm.SelectedTdlsThemeIndex);
+                }
                 vm.ApplyStripsZoomPercent(settingsVm.StripsZoomPercent);
                 vm.ApplyTdlsZoomPercent(settingsVm.TdlsZoomPercent);
                 vm.Preferences.SetAssignmentTint(settingsVm.AssignmentTintEnabled, settingsVm.AssignmentTintColor);
@@ -3454,6 +3463,7 @@ public partial class MainWindow : Window
         vm.TerminalFontSize = vm.Preferences.TerminalFontSize;
         App.ApplyInterfaceFontSize(vm.Preferences.InterfaceFontSize);
         App.ApplyTheme(vm.Preferences.AppTheme);
+        vm.ApplyTdlsTheme(vm.Preferences.TdlsTheme);
         vm.ApplyStripsZoomPercent(vm.Preferences.StripsZoomPercent);
         vm.ApplyTdlsZoomPercent(vm.Preferences.TdlsZoomPercent);
         vm.RefreshIsSpeechEnabledFromPrefs();
@@ -3491,6 +3501,7 @@ public partial class MainWindow : Window
         vm.TerminalFontSize = snapshot.TerminalFontSize;
         App.ApplyInterfaceFontSize(snapshot.InterfaceFontSize);
         App.ApplyTheme(snapshot.Theme);
+        vm.ApplyTdlsTheme(vm.Preferences.TdlsTheme);
         vm.ApplyStripsZoomPercent(snapshot.StripsZoomPercent);
         vm.ApplyTdlsZoomPercent(snapshot.TdlsZoomPercent);
         vm.Preferences.SetAssignmentTint(snapshot.AssignmentTintEnabled, snapshot.AssignmentTintColor);

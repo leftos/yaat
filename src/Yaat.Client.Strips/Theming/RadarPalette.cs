@@ -50,27 +50,11 @@ public static class RadarPalette
         (ThemeKeys.Border, "#3A414B"),
         (ThemeKeys.TextSubtle, "#A4ADB8"),
         (ThemeKeys.Text, "#CFD5DC"),
-        (ThemeKeys.ToggleOnFill, "#24406A"),
         (ThemeKeys.Accent, "#8FC1FF"),
-        (ThemeKeys.NowFill, "#2F4A6E"),
-        (ThemeKeys.NowEdge, "#5B8DEF"),
-        (ThemeKeys.Danger, "#E08A8A"),
         (ThemeKeys.Warning, "#F2B880"),
         (ThemeKeys.Success, "#7FD1B9"),
         (ThemeKeys.Hover, "#16FFFFFF"),
         (ThemeKeys.Selection, "#24FFFFFF"),
-        (ThemeKeys.GlyphTower, "#FFC062"),
-        (ThemeKeys.GlyphGround, "#6EE0CE"),
-        (ThemeKeys.GlyphFlight, "#A8CAFF"),
-        (ThemeKeys.GlyphPattern, "#DDBDFF"),
-        (ThemeKeys.GlyphScopeAndSim, "#DCE2E8"),
-        (ThemeKeys.AltitudeValue, "#E4E7EB"),
-        (ThemeKeys.AltitudeGreyed, "#7D838B"),
-        (ThemeKeys.Mva, "#E0A84A"),
-        (ThemeKeys.LitText, "#FFFFFF"),
-        (ThemeKeys.ChipLine, "#33383F"),
-        (ThemeKeys.VerbCode, "#9AA3AD"),
-        (ThemeKeys.PlainGlyph, "#CCCCCC"),
         (RoseFaceKey, "#1D2024"),
         (RoseCardinalKey, "#FFFFFF"),
         (RoseLabelKey, "#B8C0C9"),
@@ -100,15 +84,9 @@ public static class RadarPalette
             dark[key] = new ImmutableSolidColorBrush(Color.Parse(color));
         }
 
-        if (Application.Current is { } app)
+        foreach ((string radarKey, string appKey) in MenuText)
         {
-            foreach ((string radarKey, string appKey) in MenuText)
-            {
-                if (app.TryGetResource(appKey, ThemeVariant.Dark, out object? brush))
-                {
-                    dark[radarKey] = brush;
-                }
-            }
+            dark[radarKey] = ThemeResources.Find(appKey, ThemeVariant.Dark) ?? throw ThemeResources.Missing(appKey);
         }
 
         var palette = new ResourceDictionary();

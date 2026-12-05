@@ -19,7 +19,10 @@ public sealed class AdvisoryBuilderView : Grid
     /// <summary>How small the <c>unknown</c> box draws against the theme's check box, which has no smaller size.</summary>
     private const double UnknownScale = 0.7;
 
-    /// <summary>The <c>unknown</c> box text relative to the body size: 11 of 12 pt, undone by <see cref="UnknownScale"/> so it draws at that size.</summary>
+    /// <summary>
+    /// The <c>unknown</c> box text relative to the body size: 11 of 12 pt, undone by <see cref="UnknownScale"/> so it
+    /// draws at that size.
+    /// </summary>
     private const double UnknownFontScale = (11.0 / 12) / UnknownScale;
 
     private readonly IMenuAircraft? _aircraft;

@@ -222,7 +222,7 @@ public partial class QuickCommandsSection : UserControl
             CornerRadius = new CornerRadius(4),
             Tag = row.CatalogId,
         };
-        ThemeBind.Brush(cell, Border.BackgroundProperty, QuickCommandStrip.WellKey);
+        ThemeBind.Bind(cell, Border.BackgroundProperty, QuickCommandStrip.WellKey);
         cell.Classes.Add(PreviewCellClass);
         ToolTip.SetTip(cell, row.Label);
         return cell;

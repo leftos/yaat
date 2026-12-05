@@ -7,8 +7,8 @@
   x:DataType="vm:MainViewModel"
 >
   <Border
-    Background="{DynamicResource YaatSurfaceRaisedBrush}"
-    theming:ThemeBrush.BorderBrushKey="{Binding RestartBannerAccentKey}"
+    theming:ThemeBrush.BackgroundKey="{Binding RestartBannerFillKey}"
+    BorderBrush="{DynamicResource YaatRestartBannerEdgeBrush}"
     BorderThickness="0,0,0,1"
     Padding="12,6"
     IsVisible="{Binding IsRestartBannerVisible}"
@@ -20,7 +20,7 @@
         FontSize="14"
         VerticalAlignment="Center"
         Margin="0,0,8,0"
-        theming:ThemeBrush.ForegroundKey="{Binding RestartBannerAccentKey}"
+        Foreground="{DynamicResource YaatRestartBannerIconBrush}"
       />
       <TextBlock
         Grid.Column="1"
@@ -28,7 +28,7 @@
         FontSize="13"
         FontWeight="SemiBold"
         VerticalAlignment="Center"
-        Foreground="{DynamicResource YaatTextBrush}"
+        Foreground="{DynamicResource YaatRestartBannerTextBrush}"
         TextWrapping="Wrap"
       />
     </Grid>

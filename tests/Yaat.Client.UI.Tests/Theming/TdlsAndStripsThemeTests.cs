@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Xunit;
+using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.UI.Tests.Helpers;
@@ -15,15 +16,16 @@ using Yaat.Client.Views.VStrips;
 namespace Yaat.Client.UI.Tests.Theming;
 
 /// <summary>
-/// vTDLS follows the app theme (its Facility Menu toggle is a temporary, unsaved override), and vStrips themes only
-/// its chrome: the strip paper keeps its own palette in both themes.
+/// vTDLS follows the app theme unless its theme is set by hand (Settings or the Facility Menu toggle, saved), and vStrips
+/// themes only its chrome: the strip paper keeps its own palette in both themes.
 /// </summary>
 public class TdlsAndStripsThemeTests
 {
     [AvaloniaFact]
-    public async Task Tdls_FollowsAppTheme_OnSwitch()
+    public async Task TdlsTheme_FollowApp_FollowsTheAppTheme()
     {
         var vm = new MainViewModel(new FakeFilePickerService());
+        Assert.Equal(TdlsThemeMode.FollowApp, vm.Preferences.TdlsTheme);
         await vm.OpenTdlsEntryForFacilityAsync("FAC2");
         Assert.Equal(2, vm.TdlsEntries.Count);
 
@@ -35,16 +37,31 @@ public class TdlsAndStripsThemeTests
     }
 
     [AvaloniaFact]
-    public void Tdls_FacilityToggle_FansOut_AndIsNotSaved()
+    public async Task TdlsTheme_SetByHand_PersistsAcrossRestartAndAppThemeChange()
     {
         var vm = new MainViewModel(new FakeFilePickerService());
-        vm.ApplyAppTheme(isDark: true);
-        bool saved = new UserPreferences().IsVTdlsDarkMode;
+        try
+        {
+            await vm.OpenTdlsEntryForFacilityAsync("FAC2");
+            vm.ApplyAppTheme(isDark: false);
 
-        vm.VTdls.IsDarkMode = !vm.VTdls.IsDarkMode;
+            // The Facility Menu's Dark Mode toggle.
+            vm.VTdls.IsDarkMode = true;
+            Assert.All(vm.TdlsEntries, e => Assert.True(e.Vm.IsDarkMode));
+            Assert.Equal(TdlsThemeMode.Dark, new UserPreferences().TdlsTheme);
 
-        Assert.All(vm.TdlsEntries, e => Assert.Equal(vm.VTdls.IsDarkMode, e.Vm.IsDarkMode));
-        Assert.Equal(saved, new UserPreferences().IsVTdlsDarkMode);
+            vm.ApplyAppTheme(isDark: true);
+            vm.ApplyAppTheme(isDark: false);
+            Assert.All(vm.TdlsEntries, e => Assert.True(e.Vm.IsDarkMode));
+
+            var restarted = new MainViewModel(new FakeFilePickerService());
+            restarted.ApplyAppTheme(isDark: false);
+            Assert.All(restarted.TdlsEntries, e => Assert.True(e.Vm.IsDarkMode));
+        }
+        finally
+        {
+            vm.Preferences.SetTdlsTheme(TdlsThemeMode.FollowApp);
+        }
     }
 
     [AvaloniaFact]

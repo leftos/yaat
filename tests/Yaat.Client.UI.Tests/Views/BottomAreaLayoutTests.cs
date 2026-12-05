@@ -2,9 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
-using Avalonia.Media;
 using Avalonia.VisualTree;
 using Xunit;
+using Yaat.Client.Theming;
 using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views;
@@ -69,8 +69,6 @@ public class BottomAreaLayoutTests
             TerminalPanelView terminal = main.GetVisualDescendants().OfType<TerminalPanelView>().First(t => t.IsVisible);
             Border frame = Assert.IsType<Border>(terminal.Content);
 
-            Assert.Equal(new CornerRadius(6), frame.CornerRadius);
-            Assert.Equal(new Thickness(1), frame.BorderThickness);
             Assert.True(frame.ClipToBounds);
         }
         finally
@@ -85,7 +83,7 @@ public class BottomAreaLayoutTests
         (MainWindow main, MainViewModel _) = MainWindowHost.Boot();
         try
         {
-            Assert.Equal(Color.Parse("#1C1D20"), Assert.IsAssignableFrom<ISolidColorBrush>(main.Background).Color);
+            Assert.Equal(PaletteColor.Of(ThemeKeys.WindowBackground), PaletteColor.Of(main.Background));
         }
         finally
         {

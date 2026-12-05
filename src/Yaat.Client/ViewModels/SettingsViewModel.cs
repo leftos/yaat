@@ -588,6 +588,23 @@ public partial class SettingsViewModel : ObservableObject
     private int _selectedAppThemeIndex;
 
     [ObservableProperty]
+    private int _selectedTdlsThemeIndex;
+
+    /// <summary>
+    /// True once this dialog has set the TDLS theme row (the user, restore defaults or an imported bundle, also to the value it
+    /// already held), so the row loaded at opening neither commits nor previews over a Facility Menu toggle made while the
+    /// dialog is open. Apply commits the row and clears it again.
+    /// </summary>
+    public bool TdlsThemeChangedInDialog { get; private set; }
+
+    /// <summary>Sets the TDLS theme row on the dialog's behalf, flagging it as a change even when the value does not move.</summary>
+    private void SetTdlsThemeRow(int index)
+    {
+        SelectedTdlsThemeIndex = index;
+        TdlsThemeChangedInDialog = true;
+    }
+
+    [ObservableProperty]
     private bool _autoExpandSuggestionOnEnter;
 
     [ObservableProperty]
@@ -875,7 +892,10 @@ public partial class SettingsViewModel : ObservableObject
     public static IReadOnlyList<string> SignatureHelpPlacementOptions { get; } = ["Above", "Below"];
 
     // Order must match the AppThemeMode enum (Dark, Light, System) — SelectedAppThemeIndex maps directly to the enum value.
-    public static IReadOnlyList<string> AppThemeOptions { get; } = ["Dark", "Light", "Match Windows"];
+    public static IReadOnlyList<string> AppThemeOptions { get; } = ["Dark", "Light", "Match system"];
+
+    // Order must match the TdlsThemeMode enum (FollowApp, Light, Dark) — SelectedTdlsThemeIndex maps directly to the enum value.
+    public static IReadOnlyList<string> TdlsThemeOptions { get; } = ["Follow app theme", "Light", "Dark"];
 
     // Order must match the RendererMode enum (Auto, Metal, OpenGl, Software) — SelectedRendererModeIndex
     // maps directly to the enum value. Only shown on macOS (IsMacOs), where the choice has an effect.
@@ -1142,6 +1162,7 @@ public partial class SettingsViewModel : ObservableObject
         _selectedSignatureHelpPlacementIndex = _preferences.SignatureHelpPlacement == "Below" ? 1 : 0;
         _selectedRendererModeIndex = (int)_preferences.RendererMode;
         _selectedAppThemeIndex = (int)_preferences.AppTheme;
+        _selectedTdlsThemeIndex = (int)_preferences.TdlsTheme;
         _autoExpandSuggestionOnEnter = _preferences.AutoExpandSuggestionOnEnter;
         _dataGridFontSize = _preferences.DataGridFontSize;
         _radarDatablockFontSize = _preferences.RadarDatablockFontSize;
@@ -1260,6 +1281,9 @@ public partial class SettingsViewModel : ObservableObject
             ApplyStagedFavoritesWrites();
             ApplyStagedLayouts();
         }
+
+        // The row and the saved preference agree now, so a later Facility Menu toggle stands through the next Apply and preview.
+        TdlsThemeChangedInDialog = false;
 
         Applied?.Invoke();
     }
@@ -1461,6 +1485,10 @@ public partial class SettingsViewModel : ObservableObject
         _preferences.SetSignatureHelpPlacement(SelectedSignatureHelpPlacementIndex == 1 ? "Below" : "Above");
         _preferences.SetRendererMode((RendererMode)SelectedRendererModeIndex);
         _preferences.SetAppTheme((AppThemeMode)SelectedAppThemeIndex);
+        if (TdlsThemeChangedInDialog)
+        {
+            _preferences.SetTdlsTheme((TdlsThemeMode)SelectedTdlsThemeIndex);
+        }
         _preferences.SetAutoExpandSuggestionOnEnter(AutoExpandSuggestionOnEnter);
         _preferences.SetFontSizes(
             new FontSizePrefs(
@@ -2361,6 +2389,7 @@ public partial class SettingsViewModel : ObservableObject
         TdlsZoomPercent = defaults.TdlsZoomPercent;
         SelectedRendererModeIndex = (int)defaults.RendererMode;
         SelectedAppThemeIndex = (int)defaults.AppTheme;
+        SetTdlsThemeRow((int)defaults.TdlsTheme);
     }
 
     private void ResetScenarioDefaults(UserPreferences defaults)
@@ -2638,6 +2667,12 @@ public partial class SettingsViewModel : ObservableObject
     partial void OnInterfaceFontSizeChanged(int value) => VisualSettingsChanged?.Invoke();
 
     partial void OnSelectedAppThemeIndexChanged(int value) => VisualSettingsChanged?.Invoke();
+
+    partial void OnSelectedTdlsThemeIndexChanged(int value)
+    {
+        TdlsThemeChangedInDialog = true;
+        VisualSettingsChanged?.Invoke();
+    }
 
     partial void OnStripsZoomPercentChanged(int value) => VisualSettingsChanged?.Invoke();
 

@@ -165,7 +165,7 @@ HH:MM:SS  CMD  AB  UAL123  FH 270
   - **Amber** — vTDLS PDC broadcasts (TDLS)
   - **Violet** — flight-strip commands and feedback (STRP)
 
-Every terminal color is customizable under **Settings › Terminal**.
+Every terminal color is customizable under **Settings › Terminal**. The colors named here are the Dark theme's; in the Light theme each channel still at its default shows a darker equivalent (white becomes near-black).
 
 #### Timestamp Mode
 
@@ -2051,7 +2051,7 @@ One list is the **active list**, and its header is bright green and bold (the ot
 
 Click a callsign in the DCL list to open the flight-plan editor at the bottom of the view. While the editor, or a sent PDC's review, is open, clicking another row does nothing, as in vTDLS: press **Cancel** (F10) or **Send** first. Pick a SID and transition from the dropdowns — the FE-configured defaults (Expect, Initial Alt, Dep Freq, Climbout, Contact Info, Local Info, etc.) auto-populate the empty fields.
 
-**Light and dark.** vTDLS follows YAAT's theme (**Settings › Appearance › Theme**): every vTDLS tab switches when the theme does, and a tab you open takes the current theme. **Dark Mode** in the Facility Menu (click the facility ID) switches every tab for now; it is not saved and gives way at the next theme switch.
+**Light and dark.** Under **Follow app theme** (the default) vTDLS follows YAAT's app theme (**Settings › Appearance › Theme**): every vTDLS tab switches when the theme does, and a tab you open takes the current theme. **Dark Mode** in the Facility Menu (click the facility ID) switches every tab to dark or light at once and saves the choice as the **TDLS theme** (Light or Dark), so it outlasts app theme switches and restarts. The **TDLS theme** setting (**Settings › Appearance › Theme**) sets it back to **Follow app theme**.
 
 **Departure frequencies.** The Facility Menu (click the facility ID) has, below Dark Mode, three items for non-standard departure frequencies:
 
@@ -3709,7 +3709,9 @@ Your VATSIM CID, name, and controller rating also come from **VATSIM sign-in** w
 
 #### Appearance
 
-**Theme** — **Dark** (the default), **Light** or **Match Windows** (follows the Windows app mode and switches when Windows does). Picking one shows it at once across YAAT; **Cancel** puts the saved theme back. The Radar view, the Ground view and the maps stay dark in every theme, as do the menus opened on them from empty space or a map item; an aircraft's right-click menu follows the theme wherever it opens. The terminal, vStrips' panels around the strips and vTDLS follow the theme; the flight strips themselves keep their paper colors.
+**App theme** — **Dark** (the default), **Light** or **Match system** (follows the operating system's light or dark mode and switches when it does). Picking one shows it at once across YAAT; **Cancel** puts the saved theme back. The Radar view, the Ground view and the maps stay dark in every theme, as do the menus opened on them from empty space or a map item; an aircraft's right-click menu follows the theme wherever it opens. The terminal, vStrips' panels around the strips and vTDLS follow the theme; the flight strips themselves keep their paper colors.
+
+**TDLS theme** — **Follow app theme** (the default), **Light** or **Dark** for vTDLS alone. It previews at once, **Cancel** puts the saved one back, and closing Settings keeps a Dark Mode toggle you made in the Facility Menu meanwhile. Searching Settings for "windows" finds **App theme**.
 
 **Font Sizes** — each is an independent point size, range 8–24 unless noted. The Aircraft List also responds to Ctrl+Plus / Ctrl+Minus / Ctrl+0 while focused.
 

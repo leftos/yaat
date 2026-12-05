@@ -61,7 +61,7 @@ public sealed record TerminalColorScheme(
     /// console.
     /// </summary>
     public static TerminalColorScheme LightDefault { get; } =
-        new("#1B1C1E", "#3A3D42", "#6B7078", "#1E7B34", "#1E7B34", "#B35C00", "#C62828", "#00838F", "#8A6100", "#8E3B8A");
+        new("#1B1C1E", "#3A3D42", "#6B7078", "#1E7B34", "#1E7B34", "#B05A00", "#C62828", "#007D88", "#8A6100", "#8E3B8A");
 
     /// <summary>
     /// The scheme to draw with in the given app theme. Dark returns this scheme unchanged. Light swaps each color still
