@@ -242,16 +242,16 @@ The verbs that mint a Guid id at dispatch — `SEP`, `HSC`, `SCAN` — bake it o
 (`RecordedCommand.StripId`, through `BakedDraws.StripId` and the strip arm's `StripApplyResult`), so a
 rewind or bundle reconstruction re-creates the strip under the live id and a later `SEPD` / `HSA` / `HSD`
 that addresses it resolves; a host that already holds the baked id (a snapshot restore) creates nothing.
-`BLANK` draws from the `NextBlankId` counter (deterministic) but bakes its id too, so a re-applied
+A typed live `BLANK` draws `BLANK_<n>` from the `NextBlankId` counter (deterministic) but bakes its id too, so a re-applied
 record over a snapshot that already holds the blank creates no second one. The amendment reprint bakes the
 id it printed under the same way (`RecordedCommand.StripId` for `FP`, `RecordedAmendFlightPlan.StripId`
-for a derived amendment). A deferred, preset or triggered `SCAN` / `HSC` / `SEP` fires from
+for a derived amendment). A deferred, preset or triggered `SCAN` / `HSC` / `SEP` / `BLANK` fires from
 `AircraftState.PendingStripDispatches`, which carries no record to bake onto, so `SimulationEngine.TickStripDispatches`
 derives the id from state every run kind shares instead of drawing a Guid: `{prefix}{callsign}_{second}_{seq}`
-(`STRIP_SWA1234_12_0`, `HSTRIP_…`, `SEP_…`; `StripMutations.DeferredStripId`) — the elapsed second the dispatch fires in and a
-0-based count of the id-minting dispatches for that callsign in that drain. A typed id ends in a hex run with no underscore, so the
-two forms never collide. The id is passed as the baked id, so a dispatch that fires again over strips already holding it (a
-same-room rewind) prints nothing. Pin: `DeferredStripIdDeterminismTests`. A preset's or `WAIT` payload's `DA` / `FP` / `VP` reprints the same way: the scripted flight-plan arm sets `AircraftState.PendingDepartureStripReprint` (`QueueDepartureStripReprint`) and `TickStripDispatches` prints it first, under a derived departure id, so it lands after a replay's load-time clear and bakes no id. The oracle cannot script the Guid verbs:
+(`STRIP_SWA1234_12_0`, `HSTRIP_…`, `SEP_…`, `BLANK_…`; `StripMutations.DeferredStripId`) — the elapsed second the dispatch fires in and a
+0-based count of the id-minting dispatches for that callsign in that drain. A typed id has no underscore after its prefix (a hex run, or the decimal counter of a typed blank), so the
+two forms never collide; a deferred blank does not advance `NextBlankId`. The id is passed as the baked id, so a dispatch that fires again over strips already holding it (a
+same-room rewind) prints nothing (a deferred blank creates nothing and warns nothing). Pin: `DeferredStripIdDeterminismTests`. A preset's or `WAIT` payload's `DA` / `FP` / `VP` reprints the same way: the scripted flight-plan arm sets `AircraftState.PendingDepartureStripReprint` (`QueueDepartureStripReprint`) and `TickStripDispatches` prints it first, under a derived departure id, so it lands after a replay's load-time clear and bakes no id. The oracle cannot script the Guid verbs:
 its live leg is a second run compared against the first run's log, and two runs never draw the same
 Guid — `StripIdBakingTests` is their pin.
 
@@ -796,6 +796,7 @@ Create and delete blank strips:
   either way it takes the lowest rack, then the lowest index, so a replay
   deletes the same blank. The facility qualifier's `/` does not count as a
   rack: a rack was given only when the reference carries a second `/`.
+- `BLANKD BLANK_<id>` deletes a blank by id, whether it is a typed `BLANK_<n>` or a deferred `BLANK_{callsign}_{second}_{seq}`. An older recording that deferred a blank and later deleted it by its counter id replays with that blank left in place.
 
 ## Strip editor model
 

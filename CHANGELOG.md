@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Recordings made before this version that delete a queued BLANK by its id replay with that blank strip left in place.
+
+### Fixed
+
+- A queued or preset BLANK that fires again after a rewind no longer stacks a second blank strip.
+
 ## v0.21.1-beta [2026/12/05]
 
 ### Highlights

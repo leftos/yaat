@@ -1252,8 +1252,10 @@ internal static class StripCommandHandler
         IReadOnlyList<string> tokens = cmd.Tokens ?? [];
 
         // A run that already holds the recorded blank — a snapshot-based restore the record is re-applied over —
-        // keeps the one it has. Without the guard the re-mint would draw the *next* counter value (the counter is
-        // snapshotted too) and stack a second blank beside the restored one.
+        // keeps the one it has, and a deferred BLANK re-fired over strips a rewind did not reset does too: its
+        // dispatch bakes the id it derives, so the blank is found rather than placed again. Without the guard a
+        // re-mint would draw the *next* counter value (the counter is snapshotted too) and stack a second blank
+        // beside the restored one.
         if (bakedStripId is not null && engine.Strips.Items.ContainsKey(bakedStripId))
         {
             return new StripApplyResult(new CommandResult(true, "Blank strip already placed"), bakedStripId);

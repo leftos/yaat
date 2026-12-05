@@ -39,6 +39,9 @@ public static class StripMutations
 
     /// <summary>The id prefix a separator is keyed by.</summary>
     public const string SeparatorIdPrefix = "SEP_";
+
+    /// <summary>The id prefix a blank strip is keyed by.</summary>
+    public const string BlankIdPrefix = "BLANK_";
     public const int HalfStripLeft = 6;
     public const int HalfStripRight = 7;
     public const int BlankStripType = 8;
@@ -754,17 +757,18 @@ public static class StripMutations
     public static string NewHalfStripId(FlightStripState? state = null) => MintShortId(HalfStripIdPrefix, state);
 
     /// <summary>
-    /// The next blank id off the room's counter. The counter is snapshotted, so a run restored from a snapshot
-    /// resumes numbering where the captured one left off — which is why the id a <c>BLANK</c> drew is baked onto its
-    /// record like the guid-minted ones: re-minting over a restore would hand out the next number and stack a second
-    /// blank beside the restored one.
+    /// The next blank id off the room's counter, for a typed <c>BLANK</c>. The counter is snapshotted, so a run
+    /// restored from a snapshot resumes numbering where the captured one left off — which is why the id a typed
+    /// <c>BLANK</c> drew is baked onto its record like the guid-minted ones: re-minting over a restore would hand out
+    /// the next number and stack a second blank beside the restored one. A deferred or preset <c>BLANK</c> draws
+    /// nothing from the counter: it bakes the id <see cref="DeferredStripId"/> derives for it.
     /// </summary>
     public static string NewBlankId(FlightStripState state)
     {
         lock (state.Gate)
         {
             int id = state.NextBlankId++;
-            return $"BLANK_{id}";
+            return $"{BlankIdPrefix}{id}";
         }
     }
 
@@ -780,7 +784,9 @@ public static class StripMutations
 
     /// <summary>
     /// The id prefix of the item a creating verb mints at dispatch — the copy a <c>SCAN</c> prints, a half-strip, a
-    /// separator — or null for a verb that mints nothing or draws its id deterministically (<c>BLANK</c>'s counter).
+    /// separator, a blank — or null for a verb that mints nothing. Each one bakes a
+    /// <see cref="DeferredStripId"/> from its prefix, so a dispatch re-fired over strips that already hold that id
+    /// creates nothing.
     /// </summary>
     public static string? MintedIdPrefix(ParsedCommand command) =>
         command switch
@@ -788,6 +794,7 @@ public static class StripMutations
             StripScanCommand => DepartureStripIdPrefix,
             HalfStripCreateCommand => HalfStripIdPrefix,
             SeparatorCreateCommand => SeparatorIdPrefix,
+            BlankCreateCommand => BlankIdPrefix,
             _ => null,
         };
 
@@ -796,7 +803,8 @@ public static class StripMutations
     /// from the aircraft whose queue fired it, the elapsed second it fired in and its place among that aircraft's
     /// creating dispatches in that second. The queue carries no record to bake a drawn id onto, so the id is derived
     /// from state every run kind shares, and a reconstruction lands on the id the live run used. A typed verb's id ends
-    /// in a hex run with no underscore in it, so a derived id — two underscore-separated numbers — never equals one.
+    /// in a hex run or a counter, with no underscore in it, so a derived id — two underscore-separated numbers —
+    /// never equals one.
     /// </summary>
     public static string DeferredStripId(string prefix, string callsign, long second, int sequence) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{prefix}{callsign}_{second}_{sequence}");

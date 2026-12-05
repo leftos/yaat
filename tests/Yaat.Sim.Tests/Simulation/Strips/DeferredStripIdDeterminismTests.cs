@@ -115,6 +115,7 @@ public class DeferredStripIdDeterminismTests
     [InlineData("SCAN NCT/NCT")]
     [InlineData("HSC OAK/Ground 1/1 a")]
     [InlineData("SEP W OAK/Ground 1/1/1 Foo")]
+    [InlineData("BLANK OAK/Ground 1/1")]
     public void DeferredCreatingVerb_LiveAndFromScratchReplay_HoldTheSameIds(string verb)
     {
         if (Engine() is not { } engine)
@@ -170,6 +171,7 @@ public class DeferredStripIdDeterminismTests
     [InlineData("SCAN NCT/NCT")]
     [InlineData("HSC OAK/Ground 1/1 a")]
     [InlineData("SEP W OAK/Ground 1/1/1 Foo")]
+    [InlineData("BLANK OAK/Ground 1/1")]
     public void DeferredCreatingVerb_RewoundPastItsFireAndReplayed_HoldsTheLiveIdOnce(string verb)
     {
         if (Engine() is not { } engine)
@@ -243,11 +245,13 @@ public class DeferredStripIdDeterminismTests
 
     /// <summary>
     /// A rewind that re-fires the dispatch over strips it did not reset — the clock back at the second the dispatch
-    /// fired, the dispatch queued again, the copy it printed still there — finds the copy under the id it derives and
-    /// prints nothing, and says nothing: re-applying what is already held is not a failure.
+    /// fired, the dispatch queued again, the item it printed still there — finds the item under the id it derives and
+    /// creates nothing, and says nothing: re-applying what is already held is not a failure.
     /// </summary>
-    [Fact]
-    public void DeferredScan_ReappliedOverStateHoldingItsId_PrintsNothing()
+    [Theory]
+    [InlineData("SCAN NCT/NCT")]
+    [InlineData("BLANK OAK/Ground 1/1")]
+    public void DeferredCreatingVerb_ReappliedOverStateHoldingItsId_CreatesNothingAndWarnsNothing(string verb)
     {
         if (Engine() is not { } engine)
         {
@@ -256,7 +260,7 @@ public class DeferredStripIdDeterminismTests
 
         var host = new AttendanceActionHost();
         int spawned = engine.Strips.Items.Count;
-        Assert.True(Issue(engine, host, "WAIT 1 SCAN NCT/NCT").Result.Success);
+        Assert.True(Issue(engine, host, $"WAIT 1 {verb}").Result.Success, $"the deferred {verb} was not issued");
 
         double firedAt = -1;
         for (int t = 0; (t < 4) && (firedAt < 0); t++)
@@ -268,13 +272,13 @@ public class DeferredStripIdDeterminismTests
             }
         }
 
-        Assert.True(firedAt >= 0, "the deferred SCAN never fired");
+        Assert.True(firedAt >= 0, $"the deferred {verb} never fired");
         List<string> liveIds = StripIds(engine);
         var terminal = new List<TerminalEntry>();
         engine.TerminalEntryEmitted += terminal.Add;
 
         engine.Scenario!.ElapsedSeconds = firedAt;
-        engine.FindAircraft(Callsign)!.PendingStripDispatches.Add(CommandParser.Parse("SCAN NCT/NCT").Value!);
+        engine.FindAircraft(Callsign)!.PendingStripDispatches.Add(CommandParser.Parse(verb).Value!);
         engine.TickStripDispatches();
 
         Assert.Equal(liveIds, StripIds(engine));

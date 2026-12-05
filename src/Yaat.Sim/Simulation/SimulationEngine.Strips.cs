@@ -182,7 +182,7 @@ public sealed partial class SimulationEngine
     /// surfaces as a terminal warning so it is not silently lost; success is silent, since the queue already emitted
     /// the <c>[Deferred] … → …</c> / <c>[Preset] …</c> echo when the command fired.
     /// <para>
-    /// A verb that mints an id (<c>SCAN</c>, <c>HSC</c>, <c>SEP</c>) creates its item under
+    /// A verb that mints an id (<c>SCAN</c>, <c>HSC</c>, <c>SEP</c>, <c>BLANK</c>) creates its item under
     /// <see cref="StripMutations.DeferredStripId"/> — the callsign, this second and the verb's place among the
     /// aircraft's minting dispatches in it, in drain order — passed as the baked id. The queue carries no record to
     /// bake a drawn id onto, so every run kind derives the same one, and a dispatch re-fired over strips that already
