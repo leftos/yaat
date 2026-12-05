@@ -852,8 +852,7 @@
 
 ## Replay, snapshots and recordings
 
-### 1 Defects (5/35 done)
-- [/] YAAT-96 Make a re-fired deferred BLANK idempotent after a rewind · release vNext
+### 1 Defects (6/35 done)
 - [ ] YAAT-2290 Replaying a solo server recording from t=0 loses the load-time auto-track state
 - [ ] YAAT-83 Find why live recording playback shifts pilot transmissions 1–2 s · release vNext
 - [ ] YAAT-84 Fix recording-load oddities: version label, future log lines, stuck landers · release vNext
@@ -905,13 +904,12 @@
 
 ## Command parser and queue
 
-### 1 Defects (8/30 done)
+### 1 Defects (9/30 done)
 - [ ] YAAT-1864 Command pipeline: with the pilot-reaction delay on, a fresh immediate command fails to supersede a pending triggered queue block (#420 sibling for conditionals, not just WAIT/BEHIND)
-- [ ] YAAT-52 Keep the line-up yaw rate when a command fires mid resumed rollout · release vNext
 - [ ] YAAT-91 Close dry-run fidelity gaps: split re-parse fallback, FinalApproach DTO field · release vNext
 - [ ] YAAT-93 Refuse a block's later command the new phase rejects; drop the rest · release vNext
 - [ ] YAAT-2296 A reaction-delayed command that later fails still answers pilot requests and stamps clearances
-- [ ] YAAT-94 Make IdlePhaseAcceptsBlock follow the dispatcher's phase gate · release vNext
+- [/] YAAT-94 Make IdlePhaseAcceptsBlock follow the dispatcher's phase gate · release vNext
 - [ ] YAAT-677 Give a WAIT payload's conditional block its source text so a restore can rebuild it
 - [ ] YAAT-525 FOLLOWG then CROSS on an aircraft with no taxi route drops the CROSS but reports success
 - [ ] YAAT-617 Make AltitudeResolver refuse an AGL altitude when navdata is not loaded
@@ -1109,9 +1107,9 @@
 ## Approaches and holds
 
 ### 1 Defects (24/66 done)
-- [ ] YAAT-48 Check the SFO I28L MAP/DA (65 ft) against CIFP · release vNext
+- [/] YAAT-48 Check the SFO I28L MAP/DA (65 ft) against CIFP · release vNext
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
-- [ ] YAAT-134 Procedure-turn leftovers: HOLDP magnetic course, LOC declination, navaid key · release vNext
+- [/] YAAT-134 Procedure-turn leftovers: HOLDP magnetic course, LOC declination, navaid key · release vNext
 - [ ] YAAT-920 Track a hold's inbound course to the fix instead of flying direct
 - [ ] YAAT-476 Read each CIFP approach's type from its route type, and fix the approach type names and readback
 - [ ] YAAT-1033 Honour a CAPP crossing restriction's at-or-above / at-or-below prefix
