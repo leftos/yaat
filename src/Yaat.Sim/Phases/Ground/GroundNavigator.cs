@@ -4082,8 +4082,13 @@ public sealed class GroundNavigator
     /// tick, so the straight after the arc starts from it rather than from a standstill nose-wheel. Not on the primitive's
     /// entry tick (<paramref name="entryTick"/>), whose pose write also takes up the heading the aircraft brought in; and
     /// never above the ground steer ceiling (<see cref="CategoryPerformance.GroundSteerRateCeilingDegPerSec"/>).
+    /// The rate is also held to what the nose-wheel can still unwind to zero before the arc ends, α ·
+    /// <paramref name="remainingArcSeconds"/> with α the category's yaw acceleration (<see cref="CategoryPerformance.GroundTurnRate"/>
+    /// over <see cref="CategoryPerformance.GroundSteerRampSeconds"/>), so the nose-wheel is centred as the closed-form arc ends
+    /// on the line and the straight after it does not carry the arc's rate past it. Mid-arc the arc's real rate passes; an arc
+    /// left part-way hands its recorded rate, capped only when it is left within rate / α seconds of its end.
     /// </summary>
-    private static void RecordClosedFormYawRate(PhaseContext ctx, double headingBeforeDeg, bool entryTick)
+    private static void RecordClosedFormYawRate(PhaseContext ctx, double headingBeforeDeg, bool entryTick, double remainingArcSeconds)
     {
         if (entryTick || !RampSteers(ctx) || (ctx.DeltaSeconds <= 0))
         {
@@ -4097,6 +4102,9 @@ public sealed class GroundNavigator
             ctx.Targets.TurnRateOverride
         );
         double rate = GeoMath.SignedBearingDifference(headingBeforeDeg, ctx.Aircraft.TrueHeading.Degrees) / ctx.DeltaSeconds;
+        double alpha = CategoryPerformance.GroundTurnRate(ctx.Category) / CategoryPerformance.GroundSteerRampSeconds(ctx.Category);
+        double unwindCap = alpha * remainingArcSeconds;
+        rate = Math.Clamp(rate, -unwindCap, unwindCap);
         ctx.Aircraft.AppliedTurnRateDegPerSec = Math.Clamp(rate, -ceiling, ceiling);
     }
 
@@ -5499,12 +5507,14 @@ public sealed class GroundNavigator
         ctx.Aircraft.Position = new LatLon(lat + (_arcEntryOffsetLatDeg * entryBlend), lon + (_arcEntryOffsetLonDeg * entryBlend));
         double headingBeforeDeg = ctx.Aircraft.TrueHeading.Degrees;
         ctx.Aircraft.TrueHeading = new TrueHeading(tangentDeg);
-        RecordClosedFormYawRate(ctx, headingBeforeDeg, entryTick);
+        double remainingNm = BezierRemainingNm(prim);
+        double remainingArcSeconds = (_bezierT >= 1.0 - 1e-9) ? 0.0 : (remainingNm * GeoMath.FeetPerNm / vFtPerSec);
+        RecordClosedFormYawRate(ctx, headingBeforeDeg, entryTick, remainingArcSeconds);
         CheckNoTeleport(ctx.Aircraft.Callsign, positionBefore, ctx.Aircraft.Position, dsFt, prim.Kind);
 
         // Mirror into targets so physics does not fight the closed-form state.
         ctx.Targets.TargetTrueHeading = new TrueHeading(tangentDeg);
-        double targetSpeed = ComputeTargetSpeed(ctx, BezierRemainingNm(prim), 0.0, isHoldShortCleared);
+        double targetSpeed = ComputeTargetSpeed(ctx, remainingNm, 0.0, isHoldShortCleared);
         PublishSpeed(ctx, targetSpeed);
 
         double distToNode = GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(TargetLat, TargetLon));
@@ -5652,7 +5662,8 @@ public sealed class GroundNavigator
         ctx.Aircraft.Position = new LatLon(lat + (_arcEntryOffsetLatDeg * entryBlend), lon + (_arcEntryOffsetLonDeg * entryBlend));
         double headingBeforeDeg = ctx.Aircraft.TrueHeading.Degrees;
         ctx.Aircraft.TrueHeading = new TrueHeading(tangentDeg);
-        RecordClosedFormYawRate(ctx, headingBeforeDeg, entryTick);
+        double remainingArcSeconds = _arcRemainingSweepDeg * (Math.PI / 180.0) * prim.RadiusFt / vFtPerSec;
+        RecordClosedFormYawRate(ctx, headingBeforeDeg, entryTick, remainingArcSeconds);
         CheckNoTeleport(ctx.Aircraft.Callsign, positionBefore, ctx.Aircraft.Position, dsFt, prim.Kind);
 
         // Speed policy: cap to the primitive's own MaxSpeedKts — no

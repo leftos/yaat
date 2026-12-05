@@ -88,20 +88,26 @@ public class GroundNavigatorSteeringRampTests(ITestOutputHelper output)
         }
     }
 
-    // T4: a real OAK fillet hands its closed-form yaw rate on to the straight after it: once the straight is set up the
-    // applied rate is within one rate step of the arc's last-tick rate, and while it bleeds off the nose is never pulled
-    // back toward the arc's exit tangent.
+    // T4: a real OAK fillet hands its closed-form yaw rate on to the straight after it, held to what the nose-wheel can
+    // still unwind before the arc ends (YAAT-3447): mid-arc the arc turns the nose, but on the arc's last tick no arc is
+    // left, so the rate handed over is exactly zero and the straight starts with the nose-wheel centred on the line. Once
+    // the straight is set up the applied rate is within one rate step of that, and the nose is never pulled back toward
+    // the arc's exit tangent.
     [Fact]
-    public void ArcHandOff_Ramp_CarriesTheArcYawRateIntoTheStraight()
+    public void ArcHandOff_Ramp_HandsTheStraightANoseWheelUnwoundAtTheArcEnd()
     {
         (TaxiRoute route, LatLon start, double entryDeg) = ArcThenStraight();
         var rig = Rig.Create(TurnModel.Ramp, route, new RigStart(start, entryDeg, 10, Type, AircraftCategory.Jet), cleared: true);
         double arcRate = double.NaN;
+        int arcSign = 0;
+        double peakArcRate = 0.0;
         bool handedOff = false;
         for (int i = 0; (i < 2000) && !handedOff; i++)
         {
             NavigatorResult result = rig.Nav.Tick(rig.Ctx, isLastSegment: false, _ => true);
             arcRate = rig.Aircraft.AppliedTurnRateDegPerSec ?? 0;
+            arcSign = (arcRate != 0) ? Math.Sign(arcRate) : arcSign;
+            peakArcRate = Math.Max(peakArcRate, Math.Abs(arcRate));
             handedOff = result == NavigatorResult.ArrivedAtNode;
             if (handedOff)
             {
@@ -116,11 +122,12 @@ public class GroundNavigatorSteeringRampTests(ITestOutputHelper output)
         }
 
         Assert.True(handedOff, "the arc never completed");
-        Assert.True(Math.Abs(arcRate) > RateStep, $"the arc's last-tick rate {arcRate:F4} must be above one rate step");
+        Assert.True(peakArcRate > RateStep, $"the arc's peak rate {peakArcRate:F4} must be above one rate step");
+        Assert.Equal(0.0, arcRate);
         double handOffRate = Assert.NotNull(rig.Aircraft.AppliedTurnRateDegPerSec);
         output.WriteLine($"arc last-tick rate {arcRate:F4}, after hand-off {handOffRate:F4}, step {RateStep:F4}");
         Assert.True(Math.Abs(handOffRate - arcRate) <= RateStep + 1e-9, $"rate {arcRate:F4} -> {handOffRate:F4} at the hand-off");
-        AssertNoPullBack(rig, Math.Sign(arcRate), handOffRate);
+        AssertNoPullBack(rig, arcSign, handOffRate);
     }
 
     // A straight-to-straight node transition keeps the applied rate: it is never reset to null for a tick.

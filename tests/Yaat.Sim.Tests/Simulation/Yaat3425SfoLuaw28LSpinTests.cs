@@ -46,6 +46,9 @@ public class Yaat3425SfoLuaw28LSpinTests(ITestOutputHelper output)
 
     private const double HoldShortHeadingDeg = 33.999167579103016;
 
+    /// <summary>28L's true heading (deg), the line-up's target.</summary>
+    private const double Runway28LHeadingDeg = 297.91;
+
     /// <summary>
     /// Right turn (deg) the line-up may make off the hold-short heading. The line-up onto 28L (297.9°) from 34° is a
     /// left turn, and the F edges ahead bear 32.4°, 26.7° and 27.7°, so any rightward swing is steering noise at most.
@@ -166,6 +169,84 @@ public class Yaat3425SfoLuaw28LSpinTests(ITestOutputHelper output)
             );
             Assert.True(totalDeg < MaxTotalRotationDeg, $"{Callsign} rotated {totalDeg:F1}° in total lining up (the turn onto 28L is ~96°)");
             Assert.True(linedUp, $"{Callsign} never reached LinedUpAndWaiting within 120 s of the LUAW");
+        }
+    }
+
+    /// <summary>
+    /// YAAT-3447: the line-up's turn onto 28L is a closed-form arc, and the straight after it starts from the yaw rate the arc
+    /// handed over. Wherever the arc's last sub-tick step falls (moved here by shifting the hold-short pose along the nose),
+    /// the nose must not carry the arc's rate past the runway heading: once within 5° of 28L it stays within 2° of it on the
+    /// far side, and it ends lined up within 0.5°.
+    /// </summary>
+    [Theory]
+    [InlineData(-3.0)]
+    [InlineData(-2.5)]
+    [InlineData(-2.0)]
+    [InlineData(-1.0)]
+    [InlineData(0.0)]
+    [InlineData(1.0)]
+    [InlineData(2.5)]
+    [InlineData(3.5)]
+    public void Aal436_LuawFromShiftedHoldShortPose_NoOvershootOffTheArcOnto28L(double offsetFt)
+    {
+        RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
+        SimulationEngine? engine = BuildEngine();
+        if ((archive is null) || (engine is null))
+        {
+            output.WriteLine("SKIP: recording or navdata not available");
+            return;
+        }
+
+        using (archive)
+        {
+            SessionRecording recording = archive.ToBaseSessionRecording();
+            engine.Replay(recording, 0);
+            TimedSnapshot? snap = archive.ReadSnapshotAt(RestoreSeconds);
+            Assert.NotNull(snap);
+            engine.RestoreFromSnapshot(snap.State);
+            engine.FastForwardTo(LuawReplaySeconds - 2, recording.Actions);
+
+            AircraftState? ac = engine.FindAircraft(Callsign);
+            Assert.NotNull(ac);
+            ac.Position = GeoMath.ProjectPointRaw(ac.Position, HoldShortHeadingDeg, offsetFt / GeoMath.FeetPerNm);
+            engine.FastForwardTo(LuawReplaySeconds, recording.Actions);
+
+            bool near28L = false;
+            double maxPastDeg = 0.0;
+            bool linedUp = false;
+            for (int t = 1; t <= 120; t++)
+            {
+                engine.TickOneSecond();
+                ac = engine.FindAircraft(Callsign);
+                Assert.NotNull(ac);
+
+                double hdg = ac.TrueHeading.Degrees;
+                double signedOff28LDeg = GeoMath.SignedBearingDifference(Runway28LHeadingDeg, hdg);
+                near28L |= (Math.Abs(signedOff28LDeg) <= 5.0);
+                if (near28L)
+                {
+                    // The line-up is a left turn onto 28L, so "past" the runway heading is to its left.
+                    maxPastDeg = Math.Max(maxPastDeg, -signedOff28LDeg);
+                }
+
+                output.WriteLine(
+                    $"t=+{t} phase={ac.Phases?.CurrentPhase?.Name ?? "-"} hdg={hdg:F2} off28L={signedOff28LDeg:F2} past={maxPastDeg:F2}"
+                );
+                if (ac.Phases?.CurrentPhase is LinedUpAndWaitingPhase)
+                {
+                    linedUp = true;
+                    break;
+                }
+            }
+
+            Assert.True(linedUp, $"{Callsign} (hold-short pose shifted {offsetFt:F1} ft) never reached LinedUpAndWaiting within 120 s");
+            Assert.True(
+                maxPastDeg <= 2.0,
+                $"{Callsign} (hold-short pose shifted {offsetFt:F1} ft) swung {maxPastDeg:F2}° past 28L's heading {Runway28LHeadingDeg}° "
+                    + "off the line-up arc — the arc's last yaw rate carried on into the straight"
+            );
+            double finalOffDeg = GeoMath.AbsBearingDifference(Runway28LHeadingDeg, ac.TrueHeading.Degrees);
+            Assert.True(finalOffDeg <= 0.5, $"{Callsign} (hold-short pose shifted {offsetFt:F1} ft) ended {finalOffDeg:F2}° off 28L's heading");
         }
     }
 
