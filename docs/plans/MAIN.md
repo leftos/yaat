@@ -603,8 +603,7 @@
 - [ ] YAAT-1995 Stop a turning arrival's sweeping nose from head-on-holding a tow on the parallel SFO alley lane
 - [ ] YAAT-2126 Keep a deferred give-way waiting when its taxi route stops building
 
-### 2 Refinements and rulings (0/9 done)
-- [ ] YAAT-34 Ground-speed realism: follow stop distance by weight class, static takeoffs · release vNext
+### 2 Refinements and rulings (1/9 done)
 - [ ] YAAT-1311 Brake a FOLLOWG follower that turns back with its nose at an exit bar instead of stopping dead
 - [ ] YAAT-1276 Rule on the GIVEWAY rejoin rule's unbounded detour; test the bug_bundle trim tail paths
 - [ ] YAAT-767 Number a no-runway FOLLOWG follower behind its lead in the departure queue while it taxis
@@ -904,12 +903,10 @@
 
 ## Command parser and queue
 
-### 1 Defects (9/30 done)
+### 1 Defects (11/30 done)
 - [ ] YAAT-1864 Command pipeline: with the pilot-reaction delay on, a fresh immediate command fails to supersede a pending triggered queue block (#420 sibling for conditionals, not just WAIT/BEHIND)
-- [ ] YAAT-91 Close dry-run fidelity gaps: split re-parse fallback, FinalApproach DTO field · release vNext
 - [ ] YAAT-93 Refuse a block's later command the new phase rejects; drop the rest · release vNext
 - [ ] YAAT-2296 A reaction-delayed command that later fails still answers pilot requests and stamps clearances
-- [/] YAAT-94 Make IdlePhaseAcceptsBlock follow the dispatcher's phase gate · release vNext
 - [ ] YAAT-677 Give a WAIT payload's conditional block its source text so a restore can rebuild it
 - [ ] YAAT-525 FOLLOWG then CROSS on an aircraft with no taxi route drops the CROSS but reports success
 - [ ] YAAT-617 Make AltitudeResolver refuse an AGL altitude when navdata is not loaded
@@ -936,8 +933,7 @@
 - [ ] YAAT-3136 Refuse a WAIT-held TRACK or RD at issue when the issuer has no active position
 - [ ] YAAT-3204 A WAIT EAPP firing on the same sub-tick after a WAIT CAPP still fires
 
-### 3 Hygiene and tests (0/8 done)
-- [ ] YAAT-89 Declare each verb's fired dimension on CommandDefinition (FiredDimension) · release vNext
+### 3 Hygiene and tests (1/8 done)
 - [ ] YAAT-90 Trim applied ground blocks; cover EL/ER/ET in the dry-run ground guard · release vNext
 - [ ] YAAT-966 Harden the transmission id wind-back and test its snapshot fields
 - [ ] YAAT-2176 Split ArgumentSuggester.AddRegistrySuggestions under the 100-line limit
@@ -1106,10 +1102,9 @@
 
 ## Approaches and holds
 
-### 1 Defects (24/66 done)
-- [/] YAAT-48 Check the SFO I28L MAP/DA (65 ft) against CIFP · release vNext
+### 1 Defects (25/66 done)
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
-- [/] YAAT-134 Procedure-turn leftovers: HOLDP magnetic course, LOC declination, navaid key · release vNext
+- [ ] YAAT-134 Procedure-turn leftovers: HOLDP magnetic course, LOC declination, navaid key · release vNext
 - [ ] YAAT-920 Track a hold's inbound course to the fix instead of flying direct
 - [ ] YAAT-476 Read each CIFP approach's type from its route type, and fix the approach type names and readback
 - [ ] YAAT-1033 Honour a CAPP crossing restriction's at-or-above / at-or-below prefix
@@ -2022,6 +2017,14 @@
 - [ ] YAAT-3362 STARS MAP LIST popup clips its footer hint and draws the caret over the search text
 - [ ] YAAT-3368 PUSHP: note a stop beside an occupied lead-in
 - [ ] YAAT-3475 CFR departure reads DateTime.UtcNow inside Yaat.Sim (ActionArms): use the session clock
+
+## No project
+
+- [ ] YAAT-3503 Map the F/A-18 variants F18H and F18S to a fighter profile, then give them the static takeoff
+- [ ] YAAT-3504 Bring CommandRegistry.Bare and Cmd under the five positional parameter limit
+- [ ] YAAT-3505 ERD with a sibling CM on an aircraft with a phase silently drops the CM
+- [ ] YAAT-3506 PUSH; FH 270, TAXI B3 waits forever while PUSH; TAXI B3, FH 270 fires
+- [ ] YAAT-3507 Write null, not the default, for PursuesRunwaylessLeadAfterClimb in phase snapshots
 
 ## Design files
 
