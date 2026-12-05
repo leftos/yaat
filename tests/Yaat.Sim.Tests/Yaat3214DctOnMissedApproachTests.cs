@@ -7,6 +7,7 @@ using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Snapshots;
 using static Yaat.Sim.Tests.DctKeepsApproachTestKit;
 
 namespace Yaat.Sim.Tests;
@@ -122,6 +123,378 @@ public class Yaat3214DctOnMissedApproachTests
         AssertKept(aircraft, cleared);
         Assert.Same(hold, aircraft.Phases?.CurrentPhase);
         Assert.Equal(PhaseStatus.Active, hold.Status);
+    }
+
+    /// <summary>
+    /// Row 8, outbound: in the missed hold on the outbound leg, a direct to the holding fix turns direct to it in the hold's
+    /// direction and re-enters the published hold, its circuits counted on (AIM 5-3-8.j.3). A snapshot taken right after the
+    /// direct restores the same state and entry.
+    /// </summary>
+    [Fact]
+    public void InTheMissedHold_DctToTheHoldFix_Outbound_TurnsDirectAndReentersTheHold()
+    {
+        (SimulationEngine engine, AircraftState aircraft, HoldingPatternPhase hold) = InTheMissedHoldOutbound();
+        int circuits = SnapshotOf(hold).CircuitsCompleted;
+        Assert.True(circuits >= 1, "fixture: no circuit flown yet");
+
+        Send(engine, aircraft, "DCT REJOY");
+
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+        Assert.Equal(HoldingPatternPhase.HoldState.NavigatingToFix, hold.State);
+        Assert.False(hold.IsOutboundForReentry(aircraft));
+        Assert.Equal(hold.Direction, aircraft.Targets.PreferredTurnDirection);
+        Assert.Equal("REJOY", Assert.Single(aircraft.Targets.NavigationRoute).Name);
+        HoldingPatternPhaseDto taken = SnapshotOf(hold);
+        HoldingPatternPhaseDto restored = SnapshotOf(Assert.IsType<HoldingPatternPhase>(RoundTrip(aircraft).Phases?.CurrentPhase));
+        Assert.Equal(taken.State, restored.State);
+        Assert.Equal(taken.ResolvedEntry, restored.ResolvedEntry);
+
+        TickUntil(engine, aircraft, () => hold.State != HoldingPatternPhase.HoldState.NavigatingToFix, 300);
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+        Assert.Equal(PhaseStatus.Active, hold.Status);
+        Assert.Equal(circuits, SnapshotOf(hold).CircuitsCompleted);
+    }
+
+    /// <summary>Row 8, outbound: a turn given with the direct wins over the hold's direction (AIM 4-4-10.a).</summary>
+    [Fact]
+    public void InTheMissedHold_TurnDctToTheHoldFix_Outbound_TurnsTheWayGiven()
+    {
+        (SimulationEngine engine, AircraftState aircraft, HoldingPatternPhase hold) = InTheMissedHoldOutbound();
+        TurnDirection opposite = (hold.Direction == TurnDirection.Left) ? TurnDirection.Right : TurnDirection.Left;
+
+        Send(engine, aircraft, (opposite == TurnDirection.Left) ? "TLDCT REJOY" : "TRDCT REJOY");
+
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+        Assert.Equal(HoldingPatternPhase.HoldState.NavigatingToFix, hold.State);
+        Assert.Equal(opposite, aircraft.Targets.PreferredTurnDirection);
+    }
+
+    /// <summary>Row 8, inbound: established inbound in the missed hold, a direct to its fix changes nothing.</summary>
+    [Fact]
+    public void InTheMissedHold_DctToTheHoldFix_Inbound_ChangesNothing()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        ApproachClearance cleared = aircraft.Phases!.ActiveApproach!;
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is HoldingPatternPhase, 1800);
+        HoldingPatternPhase hold = Assert.IsType<HoldingPatternPhase>(aircraft.Phases?.CurrentPhase);
+        TickUntil(engine, aircraft, () => hold.State == HoldingPatternPhase.HoldState.Inbound, 900);
+
+        Send(engine, aircraft, "DCT REJOY");
+
+        AssertKept(aircraft, cleared);
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+        Assert.Equal(HoldingPatternPhase.HoldState.Inbound, hold.State);
+    }
+
+    /// <summary>
+    /// Row 8, at the fix: turning outbound just past the fix, nearer than two turn radii, a direct to it changes nothing; the
+    /// pilot flies on round the hold.
+    /// </summary>
+    [Fact]
+    public void InTheMissedHold_DctToTheHoldFix_TurningOutboundAtTheFix_ChangesNothing()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        ApproachClearance cleared = aircraft.Phases!.ActiveApproach!;
+        HoldingPatternPhase hold = IntoTheMissedHold(engine, aircraft);
+        var fix = new LatLon(hold.FixLat, hold.FixLon);
+        TickUntil(
+            engine,
+            aircraft,
+            () => (hold.State == HoldingPatternPhase.HoldState.TurnToOutbound) && (GeoMath.DistanceNm(aircraft.Position, fix) < 1.0),
+            900
+        );
+
+        Send(engine, aircraft, "DCT REJOY");
+
+        AssertKept(aircraft, cleared);
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+        Assert.Equal(HoldingPatternPhase.HoldState.TurnToOutbound, hold.State);
+    }
+
+    /// <summary>
+    /// Row 8b, below the published altitude: climbing in the hold at 2,400, a crossing at or above 2,000 at its fix leaves the
+    /// climb to the published 3,000, the altitude in force.
+    /// </summary>
+    [Fact]
+    public void InTheMissedHold_CfixAtTheHoldFix_BelowThePublishedAltitude_ClimbsToIt()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        HoldingPatternPhase hold = IntoTheMissedHold(engine, aircraft);
+        aircraft.Altitude = 2400;
+        aircraft.VerticalSpeed = 0;
+
+        Send(engine, aircraft, "DCT REJOY, CFIX REJOY A020");
+
+        Assert.Equal(PublishedMissedAltitude, aircraft.Targets.TargetAltitude);
+        AssertLevelsAt(engine, aircraft, PublishedMissedAltitude);
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+    }
+
+    /// <summary>Row 8b under a maintain: a crossing at or above 4,000 at the hold fix keeps the maintain at 5,000.</summary>
+    [Fact]
+    public void InTheMissedHold_CfixAtTheHoldFix_WithinAMaintain_KeepsTheMaintain()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        HoldingPatternPhase hold = IntoTheMissedHold(engine, aircraft);
+        Send(engine, aircraft, "CM 050");
+
+        Send(engine, aircraft, "DCT REJOY, CFIX REJOY A040");
+
+        Assert.Equal(5000, aircraft.Targets.AssignedAltitude);
+        Assert.Equal(5000, aircraft.Targets.TargetAltitude);
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+    }
+
+    /// <summary>
+    /// Row 8b under a maintain: a crossing at or below 4,000 at the hold fix replaces the maintain at 5,000 (AIM 4-4-10.e), and
+    /// the aircraft descends to 4,000 in the hold.
+    /// </summary>
+    [Fact]
+    public void InTheMissedHold_CfixAtOrBelowAMaintain_ReplacesItAndDescends()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        HoldingPatternPhase hold = IntoTheMissedHold(engine, aircraft);
+        Send(engine, aircraft, "CM 050");
+        AssertLevelsAt(engine, aircraft, 5000);
+
+        Send(engine, aircraft, "DCT REJOY, CFIX REJOY B040");
+
+        Assert.Null(aircraft.Targets.AssignedAltitude);
+        Assert.Equal(4000, aircraft.Targets.TargetAltitude);
+        AssertLevelsAt(engine, aircraft, 4000);
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+    }
+
+    /// <summary>Row 8b with a speed: the crossing's speed at the hold fix is flown as an assigned speed and read back.</summary>
+    [Fact]
+    public void InTheMissedHold_CfixWithASpeedAtTheHoldFix_FliesTheSpeed()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        HoldingPatternPhase hold = IntoTheMissedHold(engine, aircraft);
+        Assert.True(Math.Abs(aircraft.IndicatedAirspeed - 90) > 10, $"fixture: already at {aircraft.IndicatedAirspeed:F0} kt");
+
+        CommandResult result = engine.SendCommand(aircraft.Callsign, "DCT REJOY, CFIX REJOY A050 90");
+
+        Assert.Contains("speed 90", result.Message, StringComparison.Ordinal);
+        TickUntil(engine, aircraft, () => Math.Abs(aircraft.IndicatedAirspeed - 90) <= 5, 120);
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+    }
+
+    /// <summary>
+    /// Row 8b below the published minimum: in the missed hold, a crossing at or below 2,000 at its fix is under REJOY's
+    /// published 3,000 and is unable, as on the missed navigation; nothing changes.
+    /// </summary>
+    [Fact]
+    public void InTheMissedHold_CfixBelowThePublishedMinimumAtTheHoldFix_IsUnable()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        HoldingPatternPhase hold = IntoTheMissedHold(engine, aircraft);
+        double? target = aircraft.Targets.TargetAltitude;
+        double? assigned = aircraft.Targets.AssignedAltitude;
+
+        CommandResult result = engine.SendCommand(aircraft.Callsign, "DCT REJOY, CFIX REJOY B020");
+
+        Assert.Contains("unable, the minimum altitude at REJOY is 3,000", result.Message, StringComparison.Ordinal);
+        Assert.Equal(target, aircraft.Targets.TargetAltitude);
+        Assert.Equal(assigned, aircraft.Targets.AssignedAltitude);
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+    }
+
+    /// <summary>
+    /// Row 8b with a speed the type cannot fly: the crossing at the hold fix is unable and its altitude is not applied. (Judge
+    /// refuses it before the speed is applied; a speed ApplySpeed alone refuses cannot be staged on a C172.)
+    /// </summary>
+    [Fact]
+    public void InTheMissedHold_CfixWithAnUnflyableSpeedAtTheHoldFix_IsUnable_AltitudeUnchanged()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        HoldingPatternPhase hold = IntoTheMissedHold(engine, aircraft);
+        double? target = aircraft.Targets.TargetAltitude;
+
+        CommandResult result = engine.SendCommand(aircraft.Callsign, "DCT REJOY, CFIX REJOY A050 250");
+
+        Assert.Contains("unable", result.Message, StringComparison.Ordinal);
+        Assert.Equal(target, aircraft.Targets.TargetAltitude);
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+    }
+
+    /// <summary>Pin: in the missed hold, a crossing at a missed fix already flown is unable, the hold kept.</summary>
+    [Fact]
+    public void InTheMissedHold_CfixAtAFlownMissedFix_IsUnable()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        ApproachClearance cleared = aircraft.Phases!.ActiveApproach!;
+        HoldingPatternPhase hold = IntoTheMissedHold(engine, aircraft);
+
+        CommandResult result = engine.SendCommand(aircraft.Callsign, "DCT REJOY, CFIX CCR A040");
+
+        AssertKept(aircraft, cleared);
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+        Assert.Contains("unable, CCR is not on our route", result.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Row 8b: in the missed hold, a direct to its fix with a crossing there keeps the hold and honours the crossing (AIM
+    /// 4-4-10.a): the aircraft climbs to 5,000 and holds it in the hold.
+    /// </summary>
+    [Fact]
+    public void InTheMissedHold_CfixAtTheHoldFix_KeepsTheHoldAndTheCrossing()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        ApproachClearance cleared = aircraft.Phases!.ActiveApproach!;
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is HoldingPatternPhase, 1800);
+        HoldingPatternPhase hold = Assert.IsType<HoldingPatternPhase>(aircraft.Phases?.CurrentPhase);
+
+        Send(engine, aircraft, "DCT REJOY, CFIX REJOY A050");
+
+        AssertKept(aircraft, cleared);
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+        AssertLevelsAt(engine, aircraft, 5000);
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+        Assert.Equal(PhaseStatus.Active, hold.Status);
+    }
+
+    /// <summary>
+    /// Row 8b from above: at 6,000 in the missed hold, an at-or-above crossing at its fix keeps the present altitude, and an
+    /// at-or-below one descends to 5,000 and holds it, the hold kept either way.
+    /// </summary>
+    [Theory]
+    [InlineData("A050", 6000)]
+    [InlineData("B050", 5000)]
+    public void InTheMissedHold_CfixAtTheHoldFix_FromAbove_HoldsWithinTheCrossing(string crossing, int expected)
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is HoldingPatternPhase, 1800);
+        HoldingPatternPhase hold = Assert.IsType<HoldingPatternPhase>(aircraft.Phases?.CurrentPhase);
+        aircraft.Altitude = 6000;
+        aircraft.VerticalSpeed = 0;
+
+        Send(engine, aircraft, $"DCT REJOY, CFIX REJOY {crossing}");
+
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+        Assert.Equal(expected, aircraft.Targets.TargetAltitude);
+        AssertLevelsAt(engine, aircraft, expected);
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+        Assert.Equal(PhaseStatus.Active, hold.Status);
+    }
+
+    /// <summary>
+    /// Decision 6: on the approach before the missed approach point, a direct to the missed-approach holding fix cancels the
+    /// approach, and the aircraft flies to the fix and holds as charted there (AIM 5-3-8.b): an indefinite hold, not the
+    /// missed approach's.
+    /// </summary>
+    [Fact]
+    public void PreMapDct_ToTheMissedHoldFix_CancelsAndHoldsAsCharted()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = InsideTheFaf();
+        MissedApproachHold charted = Assert.IsType<MissedApproachHold>(aircraft.Phases?.ActiveApproach?.MapHold);
+
+        Send(engine, aircraft, "DCT REJOY");
+
+        Assert.Contains(aircraft.PendingWarnings, w => w.Contains("cancelled by DCT REJOY", StringComparison.Ordinal));
+        Assert.Null(aircraft.Phases?.ActiveApproach);
+        AssertHoldsAsCharted(aircraft, charted);
+        Assert.Equal("REJOY", Assert.Single(aircraft.Targets.NavigationRoute).Name);
+    }
+
+    /// <summary>Decision 6, below the published missed altitude with none held: the aircraft climbs to the published 3,000.</summary>
+    [Fact]
+    public void PreMapDct_ToTheMissedHoldFix_BelowThePublishedAltitude_ClimbsToIt()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = InsideTheFaf();
+        TickUntil(engine, aircraft, () => aircraft.Altitude < PublishedMissedAltitude - 500, 900);
+        Assert.False(ApproachAltitudeHold.IsHeld(aircraft));
+
+        Send(engine, aircraft, "DCT REJOY");
+
+        Assert.Equal(PublishedMissedAltitude, aircraft.Targets.TargetAltitude);
+        AssertLevelsAt(engine, aircraft, PublishedMissedAltitude);
+        Assert.IsType<HoldingPatternPhase>(aircraft.Phases?.CurrentPhase);
+    }
+
+    /// <summary>Decision 6, above the published missed altitude with none held: the aircraft holds its present 4,000.</summary>
+    [Fact]
+    public void PreMapDct_ToTheMissedHoldFix_AboveThePublishedAltitude_HoldsPresentAltitude()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = InsideTheFaf();
+        aircraft.Altitude = 4000;
+        aircraft.VerticalSpeed = 0;
+        Assert.False(ApproachAltitudeHold.IsHeld(aircraft));
+
+        Send(engine, aircraft, "DCT REJOY");
+
+        Assert.Equal(4000, aircraft.Targets.TargetAltitude);
+        AssertLevelsAt(engine, aircraft, 4000);
+        Assert.IsType<HoldingPatternPhase>(aircraft.Phases?.CurrentPhase);
+    }
+
+    /// <summary>Decision 6, with an altitude held until established: that altitude is kept (AIM 4-4-10.a).</summary>
+    [Fact]
+    public void PreMapDct_ToTheMissedHoldFix_WithAnAltitudeHeld_KeepsIt()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = InsideTheFaf();
+        TickUntil(engine, aircraft, () => aircraft.Altitude < PublishedMissedAltitude - 500, 900);
+        aircraft.Phases!.ActiveApproach!.AltitudeHeldUntilEstablished = true;
+        Assert.True(ApproachAltitudeHold.IsHeld(aircraft));
+        double held = Assert.IsType<double>(aircraft.Targets.AssignedAltitude);
+
+        Send(engine, aircraft, "DCT REJOY");
+
+        Assert.Equal(held, aircraft.Targets.TargetAltitude);
+        Assert.IsType<HoldingPatternPhase>(aircraft.Phases?.CurrentPhase);
+    }
+
+    /// <summary>Decision 6, queued: a direct to the missed holding fix fired before the MAP installs the charted hold too.</summary>
+    [Fact]
+    public void QueuedPreMapDct_ToTheMissedHoldFix_CancelsAndHoldsAsCharted()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = InsideTheFaf();
+        MissedApproachHold charted = Assert.IsType<MissedApproachHold>(aircraft.Phases?.ActiveApproach?.MapHold);
+
+        Send(engine, aircraft, "WAIT 3 DCT REJOY");
+        TickUntil(engine, aircraft, () => aircraft.Phases?.ActiveApproach is null, 30);
+
+        AssertHoldsAsCharted(aircraft, charted);
+    }
+
+    /// <summary>Decision 6: a climb in the direct's block cancels the approach as before, with no hold; the climb is flown.</summary>
+    [Fact]
+    public void PreMapDct_WithAClimbInTheSameBlock_CancelsWithNoHoldAndFliesTheClimb()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = InsideTheFaf();
+
+        Send(engine, aircraft, "DCT REJOY, CM 040");
+
+        Assert.Null(aircraft.Phases?.ActiveApproach);
+        Assert.IsNotType<HoldingPatternPhase>(aircraft.Phases?.CurrentPhase);
+        AssertLevelsAt(engine, aircraft, 4000);
+        Assert.IsNotType<HoldingPatternPhase>(aircraft.Phases?.CurrentPhase);
+    }
+
+    /// <summary>Decision 6: a crossing in the direct's block cancels the approach as before, with no hold; it is a plain CFIX.</summary>
+    [Fact]
+    public void PreMapDct_WithACrossingInTheSameBlock_CancelsWithNoHoldAndCrossesAsAPlainCfix()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = InsideTheFaf();
+
+        CommandResult result = engine.SendCommand(aircraft.Callsign, "DCT REJOY, CFIX REJOY A040");
+
+        Assert.True(result.Success, result.Message);
+        Assert.Null(aircraft.Phases?.ActiveApproach);
+        Assert.IsNotType<HoldingPatternPhase>(aircraft.Phases?.CurrentPhase);
+        Assert.Contains("at or above 4,000", result.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Decision 6 pin: before the MAP, a direct to a missed fix that is not the holding fix installs no hold.</summary>
+    [Fact]
+    public void PreMapDct_ToAMissedFixNotTheHold_CancelsWithNoHold()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = InsideTheFaf();
+
+        Send(engine, aircraft, "DCT CCR");
+
+        Assert.IsNotType<HoldingPatternPhase>(aircraft.Phases?.CurrentPhase);
+        Assert.Null(aircraft.Phases?.ActiveApproach);
     }
 
     /// <summary>Row 12: a queued direct to a missed fix ahead is kept as a live one is.</summary>
@@ -754,6 +1127,52 @@ public class Yaat3214DctOnMissedApproachTests
         }
 
         Assert.True(Math.Abs(aircraft.Altitude - altitude) <= 50, $"at {aircraft.Altitude:F0}, not level at {altitude}");
+    }
+
+    /// <summary>The aircraft flown on into the published missed-approach hold, which is returned.</summary>
+    private static HoldingPatternPhase IntoTheMissedHold(SimulationEngine engine, AircraftState aircraft)
+    {
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is HoldingPatternPhase, 1800);
+        HoldingPatternPhase hold = Assert.IsType<HoldingPatternPhase>(aircraft.Phases?.CurrentPhase);
+        Assert.True(hold.IsMissedApproachHold);
+        return hold;
+    }
+
+    private static HoldingPatternPhaseDto SnapshotOf(HoldingPatternPhase hold) => Assert.IsType<HoldingPatternPhaseDto>(hold.ToSnapshot());
+
+    /// <summary>
+    /// <see cref="OnTheMissed"/>, flown into the published hold at REJOY and round it once, on the outbound leg of the next lap.
+    /// </summary>
+    private static (SimulationEngine Engine, AircraftState Aircraft, HoldingPatternPhase Hold) InTheMissedHoldOutbound()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is HoldingPatternPhase, 1800);
+        HoldingPatternPhase hold = Assert.IsType<HoldingPatternPhase>(aircraft.Phases?.CurrentPhase);
+        Assert.True(hold.IsMissedApproachHold);
+        TickUntil(
+            engine,
+            aircraft,
+            () =>
+                (SnapshotOf(hold).CircuitsCompleted >= 1)
+                && (hold.State == HoldingPatternPhase.HoldState.Outbound)
+                && hold.IsOutboundForReentry(aircraft),
+            1200
+        );
+        return (engine, aircraft, hold);
+    }
+
+    /// <summary>The running phase is the charted hold at REJOY, indefinite and no longer the missed approach's.</summary>
+    private static void AssertHoldsAsCharted(AircraftState aircraft, MissedApproachHold charted)
+    {
+        HoldingPatternPhase hold = Assert.IsType<HoldingPatternPhase>(aircraft.Phases?.CurrentPhase);
+        Assert.Equal("REJOY", hold.FixName);
+        Assert.Equal(charted.InboundCourse, hold.InboundCourse);
+        Assert.Equal(charted.Direction, hold.Direction);
+        Assert.Equal(charted.LegLength, hold.LegLength);
+        Assert.Equal(charted.IsMinuteBased, hold.IsMinuteBased);
+        Assert.False(hold.IsMissedApproachHold);
+        Assert.Null(hold.MaxCircuits);
+        Assert.Equal(PhaseStatus.Active, hold.Status);
     }
 
     private static string Serialize(AircraftState aircraft) => JsonSerializer.Serialize(aircraft.ToSnapshot(), RecordingJsonOptions.Default);

@@ -80,10 +80,65 @@ public sealed class HoldingPatternPhase : Phase
     public override string Name => "HoldingPattern";
 
     /// <summary>
-    /// Set on the copy that resumes this hold after a boundary hold: the entry is picked from the course to the fix. Read in
-    /// OnStart only, so it needs no snapshot field.
+    /// Set on the copy that resumes this hold after a boundary hold, and on a hold installed with
+    /// <see cref="EntryFromCourseToFix"/>: the entry is picked from the course to the fix. Read in OnStart only, and both are
+    /// started where they are set (InstallHoldingPhase, PhaseRunner.EndHold), so it needs no snapshot field.
     /// </summary>
     private bool _entryFromCourseToFix;
+
+    /// <summary>
+    /// Set on a hold installed by a direct to its fix (a direct before the missed approach point to the missed-approach
+    /// holding fix, <see cref="CommandDispatcher"/>): its start picks the entry from the bearing to the fix, not the heading
+    /// the aircraft has when the hold is installed (AIM 5-3-8.j.3).
+    /// </summary>
+    internal bool EntryFromCourseToFix
+    {
+        get => _entryFromCourseToFix;
+        init => _entryFromCourseToFix = value;
+    }
+
+    /// <summary>The hold's current state (<see cref="HoldState"/>).</summary>
+    internal HoldState State => _state;
+
+    /// <summary>
+    /// True while the hold flies away from its fix or turns back toward it, not yet established inbound (an entry's outbound
+    /// leg, the turn outbound, the outbound leg and the turn inbound), and the fix is at least two standard-rate turn radii
+    /// away (r = ground speed / 60π nm). A direct to the fix then turns direct to it and re-enters the hold
+    /// (<see cref="ReenterFromPresentPosition"/>); nearer the fix, on the way to it, on an entry's return and inbound it changes
+    /// nothing, and the pilot flies on round the hold.
+    /// </summary>
+    internal bool IsOutboundForReentry(AircraftState aircraft) =>
+        (_state is HoldState.EntryOutbound or HoldState.TurnToOutbound or HoldState.Outbound or HoldState.TurnToInbound)
+        && (GeoMath.DistanceNm(aircraft.Position, new LatLon(FixLat, FixLon)) >= 2 * aircraft.GroundSpeed / (60 * Math.PI));
+
+    /// <summary>
+    /// A direct to the holding fix from the outbound side: the aircraft turns direct to the fix, in <paramref name="turn"/>
+    /// when the direct gives one, else, by convention, in the hold's direction (toward the holding side), and re-enters the
+    /// hold by the sector rule on the bearing to the fix (AIM 5-3-8.j.3), as a resumed hold picks its entry. The circuits
+    /// flown, the circuits allowed and the hold's altitude carry over.
+    /// </summary>
+    internal void ReenterFromPresentPosition(PhaseContext ctx, TurnDirection? turn)
+    {
+        var fix = new LatLon(FixLat, FixLon);
+        _state = HoldState.NavigatingToFix;
+        _entry =
+            Entry ?? HoldingEntryCalculator.ComputeEntry(new TrueHeading(GeoMath.BearingTo(ctx.Aircraft.Position, fix)), InboundCourse, Direction);
+        ctx.Targets.AssignedMagneticHeading = null;
+        ctx.Targets.NavigationRoute.Clear();
+        ctx.Targets.NavigationRoute.Add(new NavigationTarget { Name = FixName, Position = fix });
+        ctx.Targets.ForgetFix(FixName);
+        ctx.Targets.PreferredTurnDirection = turn ?? Direction;
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[HoldingPattern] {Callsign}: direct {Fix} from the outbound side, re-entering via {Entry}, turning {Turn}",
+                ctx.Aircraft.Callsign,
+                FixName,
+                _entry,
+                turn ?? Direction
+            );
+        }
+    }
 
     /// <inheritdoc/>
     public override bool CanSuspendForBoundaryHold(PhaseContext ctx) => true;
@@ -595,7 +650,8 @@ public sealed class HoldingPatternPhase : Phase
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
 
-    private enum HoldState
+    /// <summary>The hold's state machine: on the way to the fix, the entry, then the laps.</summary>
+    internal enum HoldState
     {
         NavigatingToFix,
         EntryOutbound,

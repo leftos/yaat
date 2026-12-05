@@ -923,9 +923,11 @@ public static class CommandDispatcher
 
         // Now that validation passed, clear phases if the command requires it
         // A direct to a fix on the cleared approach keeps it: the block's apply re-points the chain (ApproachDirectTo).
+        MissedHoldAfterDirect? missedHold = null;
         if (shouldClearPhases && !ApproachDirectTo.KeepsApproach(aircraft, compound.Blocks[0].Commands))
         {
             string src = compound.SourceText ?? CommandDescriber.DescribeNatural(compound.Blocks[0].Commands[0]);
+            missedHold = MissedHoldAfterPreMapDirect(aircraft, compound.Blocks[0].Commands);
             ClearPhaseChainForBlock(aircraft, compound.Blocks[0].Commands, src);
         }
 
@@ -974,6 +976,8 @@ public static class CommandDispatcher
                     aircraft.Queue.RemoveTransmission(firstNewBlock.TransmissionId);
                     return applyResult;
                 }
+
+                InstallMissedHold(aircraft, missedHold);
 
                 // A handler-built readback (the pilot's runway for an airport-level CVA) rides out with the transmission's result.
                 firstBlockReadback = applyResult.PilotReadback;
@@ -5039,6 +5043,88 @@ public static class CommandDispatcher
     }
 
     /// <summary>
+    /// What a direct to the published missed-approach holding fix, given on the approach before the missed approach point,
+    /// leaves to install once the approach it cancels is cleared and the direct has applied (AIM 5-3-8.b): the charted hold,
+    /// the procedure's missed fixes and published missed-approach altitude, and the altitude held until established, if any.
+    /// </summary>
+    private sealed record MissedHoldAfterDirect(MissedApproachHold Hold, IReadOnlyList<ApproachFix> MissedFixes, double? PublishedFt, double? HeldFt);
+
+    /// <summary>
+    /// Captured before the clear: the block is one direct alone, to one fix, the clearance's missed-approach holding fix, while
+    /// the approach is still flown before the missed approach point. Null for a block with any other command in it (it cancels
+    /// the approach as before, with no hold), a direct to several fixes, to the approach's hold-in-lieu fix (AIM 5-4-9.a.5: that
+    /// hold is the approach's, not the missed approach's), or to any other fix.
+    /// </summary>
+    private static MissedHoldAfterDirect? MissedHoldAfterPreMapDirect(AircraftState aircraft, IReadOnlyList<ParsedCommand> commands)
+    {
+        if ((aircraft.Phases is not { ActiveApproach: { MapHold: { } hold } clearance } phases) || !IsApproachStillFlown(phases.CurrentPhase))
+        {
+            return null;
+        }
+
+        bool toTheHold =
+            (commands.Count == 1)
+            && ApproachDirectTo.IsDirectTo(commands[0])
+            && hold.FixName.Equals(ApproachDirectTo.SingleTypedFix(commands[0]), StringComparison.OrdinalIgnoreCase);
+        if (!toTheHold || IsHoldInLieuAhead(phases, hold.FixName))
+        {
+            return null;
+        }
+
+        double? held = ApproachAltitudeHold.IsHeld(aircraft) ? aircraft.Targets.AssignedAltitude : null;
+        IReadOnlyList<ApproachFix> missed = clearance.MissedApproachFixes;
+        return new MissedHoldAfterDirect(hold, missed, ApproachNavigationPhase.HighestPublishedMissedFloorFt(missed), held);
+    }
+
+    /// <summary>
+    /// Whether the cleared approach still flies a hold-in-lieu at <paramref name="fixName"/>: the running phase or one ahead.
+    /// A procedure's hold-in-lieu leg at a fix the clearance does not fly (another transition's, or one a straight-in skips)
+    /// does not count.
+    /// </summary>
+    private static bool IsHoldInLieuAhead(PhaseList phases, string fixName) =>
+        phases
+            .Phases.Skip(phases.CurrentIndex)
+            .Any(p => (p is HoldingPatternPhase { IsHoldInLieu: true } hil) && hil.FixName.Equals(fixName, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Once the direct captured by <see cref="MissedHoldAfterPreMapDirect"/> has applied, installs the charted hold at its fix,
+    /// indefinite and entered from the bearing to the fix (AIM 5-3-8.j.3), and sets the altitude: the one held until
+    /// established; else at or above the published missed-approach altitude the present one
+    /// (<see cref="ApproachNavigationPhase.HoldAbovePublishedFt"/>); else the climb to the published one (AIM 5-4-21.g).
+    /// </summary>
+    private static void InstallMissedHold(AircraftState aircraft, MissedHoldAfterDirect? captured)
+    {
+        if (captured is null)
+        {
+            return;
+        }
+
+        MissedApproachHold hold = captured.Hold;
+        NavigationCommandHandler.InstallHoldingPhase(
+            aircraft,
+            new HoldingPatternPhase
+            {
+                FixName = hold.FixName,
+                FixLat = hold.FixLat,
+                FixLon = hold.FixLon,
+                InboundCourse = hold.InboundCourse,
+                LegLength = hold.LegLength,
+                IsMinuteBased = hold.IsMinuteBased,
+                Direction = hold.Direction,
+                MaxCircuits = null,
+                IsMissedApproachHold = false,
+                EntryFromCourseToFix = true,
+            }
+        );
+
+        double? target = captured.HeldFt ?? ApproachNavigationPhase.HoldAbovePublishedFt(aircraft, captured.MissedFixes) ?? captured.PublishedFt;
+        if (target is { } altitude)
+        {
+            aircraft.Targets.TargetAltitude = altitude;
+        }
+    }
+
+    /// <summary>
     /// Every command block that clears the phase chain while a hold is the effective phase leaves the holding fix behind the
     /// aircraft, which has flown it every lap: <see cref="HoldingPatternPhase.RecordFixPassed"/> records it as passed (once
     /// the hold has reached it), as when the hold ends on its own. The one exception is a block holding a CFIX at the holding
@@ -6105,13 +6191,21 @@ public static class CommandDispatcher
     /// </summary>
     private static CommandResult ApplyUnclaimed(ParsedCommand cmd, AircraftState ac, Phase currentPhase, DispatchContext ctx, FiredBlock block)
     {
+        MissedHoldAfterDirect? missedHold = null;
         if (FiredDirectCancelsTheApproach(cmd, ac, currentPhase, block))
         {
             string cancelledBy = string.IsNullOrEmpty(block.SourceText) ? CommandDescriber.DescribeNatural(cmd) : block.SourceText;
+            missedHold = MissedHoldAfterPreMapDirect(ac, block.Commands);
             ClearPhaseChainForBlock(ac, block.Commands, cancelledBy);
         }
 
-        return ApplyCommand(cmd, ac, ctx);
+        CommandResult result = ApplyCommand(cmd, ac, ctx);
+        if (result.Success)
+        {
+            InstallMissedHold(ac, missedHold);
+        }
+
+        return result;
     }
 
     /// <summary>

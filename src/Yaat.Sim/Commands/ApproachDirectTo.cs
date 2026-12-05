@@ -104,15 +104,114 @@ internal static class ApproachDirectTo
     /// direct to a fix ahead changes nothing and keeps its crossings, which are judged there
     /// (<see cref="ApproachFinalCrossings"/>). Off the final, a direct whose keep changes nothing (to a hold-in-lieu or
     /// procedure-turn fix while that hold or turn is flown) is not kept while it carries a crossing: it is left to the
-    /// dispatcher's clear.
+    /// dispatcher's clear. The published missed-approach hold's fix while that hold is flown is kept with its crossings.
     /// </summary>
     private static bool KeepsWithItsCrossings(ParsedCommand command, IReadOnlyList<ParsedCommand> block, AircraftState aircraft) =>
         (FindKeep(command, aircraft) is { } plan)
         && !(
             ChangesNothing(plan)
             && (aircraft.Phases?.CurrentPhase is not FinalApproachPhase)
+            && !IsTheMissedHoldsFix(aircraft, plan)
             && (ApproachDirectCrossings.CrossingsOf(command, block).Count > 0)
         );
+
+    /// <summary>
+    /// Whether the plan's fix is the fix of the published missed-approach hold being flown: a crossing there keeps the hold
+    /// (AIM 4-4-10.a, a crossing is a provision of the clearance, not a new limit). A hold-in-lieu's fix is not this.
+    /// </summary>
+    private static bool IsTheMissedHoldsFix(AircraftState aircraft, KeepPlan plan) => IsAtTheMissedHold(aircraft.Phases, plan.FixName);
+
+    /// <summary>Whether the published missed-approach hold is the running phase and <paramref name="fixName"/> is its fix.</summary>
+    private static bool IsAtTheMissedHold(PhaseList? phases, string fixName) =>
+        (phases?.CurrentPhase is HoldingPatternPhase { IsMissedApproachHold: true } hold)
+        && hold.FixName.Equals(fixName, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A crossing at the fix of the missed-approach hold being flown, which has no fix of its own to write it on (AIM 4-4-10.a).
+    /// Judged against the hold fix's published restriction as a crossing on the missed navigation is
+    /// (<see cref="ApproachDirectCrossings.Judge"/>), and its speed applied first as a SPD is: a refused one leaves no trace
+    /// (AIM 4-4-7.c). Else the altitude flown in the hold is the altitude in force (<see cref="AltitudeInForceFt"/>) brought
+    /// into the crossing's window; one that differs from an assigned altitude replaces it (AIM 4-4-10.e), one equal to it
+    /// keeps it. It reads back as the plain crossing.
+    /// </summary>
+    private static void ApplyCrossingInTheMissedHold(
+        AircraftState aircraft,
+        ApproachDirectCrossings.Crossing crossing,
+        ApproachDirectCrossings.Stamped stamped,
+        DispatchContext ctx
+    )
+    {
+        ApproachDirectCrossings.Judged judged = ApproachDirectCrossings.Judge(
+            aircraft,
+            crossing,
+            PublishedAtTheHoldFix(aircraft, crossing.FixName),
+            ctx
+        );
+        ApproachDirectCrossings.Refusal? refusal = judged.Unable ?? SpeedRefusal(aircraft, crossing, ctx);
+        if ((refusal is not null) || (judged.Altitude is not { } altitude))
+        {
+            refusal ??= ApproachDirectCrossings.Refusal.Said($"unable crossing {crossing.FixName}");
+            stamped.Unables.Add(new CrossingUnable(crossing.Source, refusal.Speech));
+            stamped.Echoes.Add(refusal.Echo);
+            return;
+        }
+
+        double target = HoldTargetFt(altitude, AltitudeInForceFt(aircraft));
+        if ((aircraft.Targets.AssignedAltitude is { } assigned) && (assigned != target))
+        {
+            aircraft.Targets.AssignedAltitude = null;
+        }
+
+        aircraft.Targets.TargetAltitude = target;
+        if (crossing.Source is CrossFixCommand cfix)
+        {
+            stamped.Echoes.Add(NavigationCommandHandler.CrossFixReadback(cfix));
+        }
+    }
+
+    /// <summary>The published restriction at the missed hold's fix: the last missed fix of that name on the clearance.</summary>
+    private static CifpAltitudeRestriction? PublishedAtTheHoldFix(AircraftState aircraft, string fixName) =>
+        aircraft.Phases?.ActiveApproach?.MissedApproachFixes.LastOrDefault(f => f.Name.Equals(fixName, StringComparison.OrdinalIgnoreCase))?.Altitude;
+
+    /// <summary>
+    /// Applies the crossing's speed as a SPD does (<see cref="FlightCommandHandler.ApplySpeed"/>), as the final's crossings do;
+    /// the refusal when the speed is refused, else null (also with no speed).
+    /// </summary>
+    private static ApproachDirectCrossings.Refusal? SpeedRefusal(
+        AircraftState aircraft,
+        ApproachDirectCrossings.Crossing crossing,
+        DispatchContext ctx
+    ) =>
+        ((crossing.SpeedKts is { } speed) && (FlightCommandHandler.ApplySpeed(new SpeedCommand(speed), aircraft, ctx) is { Success: false } refused))
+            ? ApproachDirectCrossings.Refusal.Said(refused.Message ?? $"unable crossing {crossing.FixName}")
+            : null;
+
+    /// <summary>
+    /// The altitude in force in the missed hold: the assigned one; else at or above the published missed-approach altitude the
+    /// present one (<see cref="ApproachNavigationPhase.HoldAbovePublishedFt"/>); else the published one; else the present one
+    /// to the nearest 100 ft when the procedure publishes none.
+    /// </summary>
+    private static double AltitudeInForceFt(AircraftState aircraft)
+    {
+        IReadOnlyList<ApproachFix> missed = aircraft.Phases?.ActiveApproach?.MissedApproachFixes ?? [];
+        return aircraft.Targets.AssignedAltitude
+            ?? ApproachNavigationPhase.HoldAbovePublishedFt(aircraft, missed)
+            ?? ApproachNavigationPhase.HighestPublishedMissedFloorFt(missed)
+            ?? (Math.Round(aircraft.Altitude / 100.0, MidpointRounding.AwayFromZero) * 100);
+    }
+
+    /// <summary>
+    /// <paramref name="inForceFt"/> brought into the crossing's window: an "at" its altitude; an at or above raised to its
+    /// floor, an at or below lowered to its ceiling, a window clamped between both.
+    /// </summary>
+    private static double HoldTargetFt(CifpAltitudeRestriction crossing, double inForceFt) =>
+        crossing.Type switch
+        {
+            CifpAltitudeRestrictionType.AtOrAbove => Math.Max(crossing.Altitude1Ft, inForceFt),
+            CifpAltitudeRestrictionType.AtOrBelow => Math.Min(crossing.Altitude1Ft, inForceFt),
+            CifpAltitudeRestrictionType.Between => Math.Clamp(inForceFt, crossing.Altitude2Ft ?? crossing.Altitude1Ft, crossing.Altitude1Ft),
+            _ => crossing.Altitude1Ft,
+        };
 
     private static bool ChangesNothing(KeepPlan plan) => (plan.Rebuild is null) && (plan.FixIndex < 0) && (plan.LeadIns.Count == 0);
 
@@ -177,8 +276,10 @@ internal static class ApproachDirectTo
     /// <summary>
     /// Applies a direct kept on the missed approach: the missed navigation is pointed at its fix, the fixes before it skipped
     /// with their restrictions, and the rest and the hold stay; no altitude is held, as the missed approach climbs to its
-    /// published altitude or the controller's (AIM 5-5-5.a.4, 4-4-10.g). The block's crossings are written on the missed
-    /// fixes ahead (<see cref="ApproachDirectCrossings.Stamp"/>).
+    /// published altitude or the controller's (AIM 5-5-5.a.4, 4-4-10.g). In the missed hold, a direct to its own fix from the
+    /// outbound side turns direct to it and re-enters the hold (<see cref="HoldingPatternPhase.ReenterFromPresentPosition"/>).
+    /// The block's crossings are written on the missed fixes ahead (<see cref="ApproachDirectCrossings.Stamp"/>); one at the
+    /// missed hold's own fix is flown in the hold (<see cref="ApplyCrossingInTheMissedHold"/>).
     /// </summary>
     private static CommandResult KeepOnMissed(
         AircraftState aircraft,
@@ -197,8 +298,22 @@ internal static class ApproachDirectTo
         {
             RePointOnMissed(aircraft, phases, plan);
         }
+        else if ((phases.CurrentPhase is HoldingPatternPhase { IsMissedApproachHold: true } hold) && hold.IsOutboundForReentry(aircraft))
+        {
+            // The hold's own fix from the outbound side: turn direct to it and re-enter the hold (AIM 5-3-8.j.3).
+            hold.ReenterFromPresentPosition(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty), plan.Turn);
+        }
 
-        ApproachDirectCrossings.Stamped stamped = ApproachDirectCrossings.Stamp(aircraft, crossings, before, ctx, null);
+        // A crossing at the missed hold's own fix is flown in the hold; the rest are written on the missed fixes ahead.
+        List<ApproachDirectCrossings.Crossing> inTheHold = crossings.FindAll(c => IsAtTheMissedHold(phases, c.FixName));
+        ApproachDirectCrossings.Stamped stamped = ApproachDirectCrossings.Stamp(
+            aircraft,
+            crossings.FindAll(c => !inTheHold.Contains(c)),
+            before,
+            ctx,
+            null
+        );
+        inTheHold.ForEach(c => ApplyCrossingInTheMissedHold(aircraft, c, stamped, ctx));
         return CommandDispatcher.Ok(string.Join(", ", [plan.Message, .. stamped.Echoes])) with { CrossingUnables = stamped.Unables };
     }
 
@@ -334,8 +449,9 @@ internal static class ApproachDirectTo
 
     /// <summary>
     /// The plan for a direct while flying the missed approach: a direct to one fix of it still ahead keeps the rest of it and
-    /// its published hold (7110.65 4-8-9.a); its hold's fix while in the hold changes nothing. Null, so the direct cancels
-    /// the approach as before, for a fix off the missed approach, one already flown, or a direct to several fixes.
+    /// its published hold (7110.65 4-8-9.a); its hold's own fix while in the hold keeps the hold (no fix index), re-entered
+    /// from the outbound side (<see cref="KeepOnMissed"/>). Null, so the direct cancels the approach as before, for a fix off
+    /// the missed approach, one already flown, or a direct to several fixes.
     /// </summary>
     private static KeepPlan? PlanOnMissed(PhaseList phases, DirectFixes direct)
     {
@@ -401,6 +517,9 @@ internal static class ApproachDirectTo
 
         return ((plan.Rebuild is null) && (plan.FixIndex < 0)) ? null : plan with { LeadIns = leadIns };
     }
+
+    /// <summary>The one fix a direct names when the controller typed one; null for any other command or several fixes.</summary>
+    internal static string? SingleTypedFix(ParsedCommand command) => (ReadDirect(command) is { Typed.Count: 1 } direct) ? direct.Last.Name : null;
 
     /// <summary>The direct-to commands: the ones this class reads, and the ones the dispatcher's fire-time gate recognises.</summary>
     internal static bool IsDirectTo(ParsedCommand command) =>
