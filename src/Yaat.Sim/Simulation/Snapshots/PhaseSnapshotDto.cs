@@ -710,6 +710,13 @@ public sealed class GroundNavigatorDto
     /// stands.
     /// </summary>
     public GroundNavigatorPlaybackDto? Playback { get; init; }
+
+    /// <summary>
+    /// Whether the establish-straight gate was armed on the current straight, decided once by that straight's set-up from how
+    /// it was reached (a pivot, a sharp corner or a start from rest), so a restore resumes the same decision instead of
+    /// re-deciding it from the restored speed. False in a snapshot written before the field existed (schema 59).
+    /// </summary>
+    public bool ReacquireGateArmed { get; init; }
 }
 
 /// <summary>

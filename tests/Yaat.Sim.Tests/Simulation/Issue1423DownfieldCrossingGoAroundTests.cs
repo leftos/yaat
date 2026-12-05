@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
@@ -26,9 +28,16 @@ public class Issue1423DownfieldCrossingGoAroundTests(ITestOutputHelper output)
     private const string RecordingPath = "TestData/issue1423-sfo-downfield-crossing-goaround-recording.yaat-bug-report-bundle.zip";
 
     /// <summary>
-    /// The second the arrival first entered <see cref="GoAroundPhase"/>, and the second it first entered <see cref="LandingPhase"/>.
+    /// The second the arrival first entered <see cref="GoAroundPhase"/>, the second it first entered <see cref="LandingPhase"/>, and,
+    /// with a HOLD sent, where the held aircraft is when the watch ends (<see cref="LeaderRest"/>).
     /// </summary>
-    private sealed record Outcome(int? GoAroundAt, int? LandedAt);
+    private sealed record Outcome(int? GoAroundAt, int? LandedAt, LeaderRest? Leader);
+
+    /// <summary>
+    /// The held aircraft at the end of the watch: its gear's offset (ft) from 28R's centreline, its ground speed (kt), and the
+    /// offset (ft) from that centreline of the runway hold-short node nearest it (the bar on its exit).
+    /// </summary>
+    private sealed record LeaderRest(double OffCentrelineFt, double GroundSpeedKts, double BarOffCentrelineFt);
 
     /// <summary>
     /// Restores at <paramref name="restoreAt"/>, replays through <paramref name="replayUntil"/>, then ticks through
@@ -65,12 +74,40 @@ public class Issue1423DownfieldCrossingGoAroundTests(ITestOutputHelper output)
                 if (phase is LandingPhase)
                 {
                     output.WriteLine($"t={t}: {arrival} landing");
-                    return new Outcome(goAroundAt, t);
+                    return new Outcome(goAroundAt, t, RestOf(engine, hold));
                 }
             }
 
-            return new Outcome(goAroundAt, null);
+            return new Outcome(goAroundAt, null, RestOf(engine, hold));
         }
+    }
+
+    /// <summary>Where the aircraft <paramref name="hold"/> names is now (<see cref="LeaderRest"/>); null without a HOLD.</summary>
+    private LeaderRest? RestOf(SimulationEngine engine, (string Callsign, int At)? hold)
+    {
+        if (hold is not { } h)
+        {
+            return null;
+        }
+
+        AircraftState aircraft = Assert.IsType<AircraftState>(engine.FindAircraft(h.Callsign));
+        AirportGroundLayout layout = Assert.IsType<AirportGroundLayout>(
+            RecordingGroundData.Evergreen("the held leader's exit bar on today's SFO").GetLayout("SFO")
+        );
+        GroundNode bar = Assert.IsType<GroundNode>(
+            layout.Nodes.Values.Where(n => n.Type == GroundNodeType.RunwayHoldShort).MinBy(n => GeoMath.DistanceNm(n.Position, aircraft.Position))
+        );
+        var rest = new LeaderRest(Off28RCentrelineFt(aircraft.Position), aircraft.GroundSpeed, Off28RCentrelineFt(bar.Position));
+        output.WriteLine($"{h.Callsign} at the end: {rest}; nearest hold-short node {bar.Id}");
+        return rest;
+    }
+
+    /// <summary>The distance (ft) of <paramref name="position"/> from SFO 28R's centreline.</summary>
+    private static double Off28RCentrelineFt(LatLon position)
+    {
+        RunwayInfo runway = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("SFO", "28R"));
+        var threshold = new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude);
+        return Math.Abs(GeoMath.SignedCrossTrackDistanceNm(position, threshold, runway.TrueHeading)) * GeoMath.FeetPerNm;
     }
 
     /// <summary>
@@ -177,11 +214,65 @@ public class Issue1423DownfieldCrossingGoAroundTests(ITestOutputHelper output)
     [Fact]
     public void QXE539StillGoesAroundWhenTheLeaderIsHeldOnTheRunway()
     {
-        // HOLD at t=158 stops UAL880 on 28R's pavement: a held leader blocks outright, so the go-around fires on the next tick.
-        Outcome? outcome = Observe("QXE539", restoreAt: 130, replayUntil: 155, endAt: 195, hold: ("UAL880", 158));
+        // HOLD at the last second UAL880's gear is under 60 ft from 28R's centreline as it turns off (about t=147) stops it on
+        // 28R's pavement: a held leader blocks outright, so QXE539 goes around.
+        int? holdAt = LastSecondUnderCentrelineOffset("UAL880", restoreAt: 130, replayUntil: 155, endAt: 195, LeaderHeldOnPavementFt);
+        int holdSecond = Assert.NotNull(holdAt);
+        Outcome? outcome = Observe("QXE539", restoreAt: 130, replayUntil: 155, endAt: 195, hold: ("UAL880", holdSecond));
 
         Assert.NotNull(outcome);
         Assert.NotNull(outcome.GoAroundAt);
-        Assert.InRange(outcome.GoAroundAt.Value, 158, 160);
+        Assert.InRange(outcome.GoAroundAt.Value - holdSecond, GoAroundAfterHoldMinSeconds, GoAroundAfterHoldMaxSeconds);
+        Assert.Null(outcome.LandedAt);
+        LeaderRest leader = Assert.IsType<LeaderRest>(outcome.Leader);
+        Assert.True(leader.GroundSpeedKts < 0.5, $"UAL880 is still rolling at {leader.GroundSpeedKts:F2} kt");
+        Assert.True(
+            leader.OffCentrelineFt <= OccupiedRunwayGoAround.LargeRunwayEdgeBandFt,
+            $"UAL880 rests {leader.OffCentrelineFt:F0} ft off 28R's centreline, outside the {OccupiedRunwayGoAround.LargeRunwayEdgeBandFt} ft band"
+        );
+        Assert.True(
+            leader.OffCentrelineFt < leader.BarOffCentrelineFt,
+            $"UAL880 rests {leader.OffCentrelineFt:F0} ft off the centreline, past its exit bar at {leader.BarOffCentrelineFt:F0} ft"
+        );
+    }
+
+    /// <summary>
+    /// How many seconds after the HOLD QXE539 goes around (HOLD at about t=147, go-around at t=155-157 as measured).
+    /// </summary>
+    private const int GoAroundAfterHoldMinSeconds = 8;
+
+    private const int GoAroundAfterHoldMaxSeconds = 10;
+
+    /// <summary>How far (ft) off 28R's centreline the leader's gear may be when the HOLD stops it on 28R's pavement.</summary>
+    private const double LeaderHeldOnPavementFt = 60.0;
+
+    /// <summary>
+    /// The last second, with no HOLD, at which <paramref name="callsign"/>'s gear is still under <paramref name="offsetFt"/> from
+    /// SFO 28R's centreline before it first reaches it (its turn-off); null when it never does by <paramref name="endAt"/> or the
+    /// fixture is unavailable.
+    /// </summary>
+    private int? LastSecondUnderCentrelineOffset(string callsign, int restoreAt, int replayUntil, int endAt, double offsetFt)
+    {
+        using RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
+        if ((archive is null) || (RestoreAt(archive, restoreAt) is not { } engine))
+        {
+            return null;
+        }
+
+        RunwayInfo runway = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("SFO", "28R"));
+        var threshold = new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude);
+        for (int t = restoreAt + 1; t <= endAt; t++)
+        {
+            StepOneSecond(engine, t, replayUntil, hold: null);
+            AircraftState aircraft = Assert.IsType<AircraftState>(engine.FindAircraft(callsign));
+            double offFt = Math.Abs(GeoMath.SignedCrossTrackDistanceNm(aircraft.Position, threshold, runway.TrueHeading)) * GeoMath.FeetPerNm;
+            if (offFt >= offsetFt)
+            {
+                output.WriteLine($"t={t}: {callsign} {offFt:F0} ft off 28R's centreline; HOLD at t={t - 1}");
+                return t - 1;
+            }
+        }
+
+        return null;
     }
 }

@@ -36,6 +36,7 @@ public sealed class GroundPhaseConvention
 
         var nonPhaseHelpers = new HashSet<string>(System.StringComparer.Ordinal)
         {
+            "ChordChainPursuit.cs",
             "FollowGap.cs",
             "FollowRoutePlanner.cs",
             "GroundNavigator.cs",

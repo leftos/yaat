@@ -2,6 +2,7 @@ using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
@@ -486,15 +487,24 @@ public class ArrivalCrossParallelWithoutTaxiTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// JBU577 given <c>TAXI H B</c> at t=436 (as recorded), a route ending at 19R's near bar on H, sent <c>CROSS 19R</c> while still
+    /// JBU577 given <c>TAXI H B</c> once its nose is within 510 ft of 19R's near bar on H (#880; t=436 as recorded), a route
+    /// ending at 19R's near bar on H, sent <c>CROSS 19R</c> while still
     /// taxiing toward that bar: the route is extended across 19R, the bar cleared and no longer its end, and the aircraft crosses.
     /// </summary>
     [Fact]
     public void Jbu577_TaxiHBRolling_Cross19rBeforeTheEndBar_ExtendsTheRouteAcross()
     {
-        var crossCase = new CrossCase("JBU577", RestoreAt: 410, CrossAt: 437, NearBar: 880, FarBar: 879, TickUntil: 650)
+        if (Restore(410) is null)
         {
-            Script = [(436, "TAXI H B")],
+            return;
+        }
+
+        int? nearAt = FirstSecondNoseWithin("JBU577", restoreAt: 410, nodeId: 880, withinFt: 510, until: 500);
+        Assert.True(nearAt is not null, "JBU577's nose never came within 510 ft of #880 by t=500");
+        int taxiAt = nearAt.Value;
+        var crossCase = new CrossCase("JBU577", RestoreAt: 410, CrossAt: taxiAt + 1, NearBar: 880, FarBar: 879, TickUntil: 650)
+        {
+            Script = [(taxiAt, "TAXI H B")],
             CrossWhen = (aircraft, _) =>
                 (aircraft.Phases?.CurrentPhase is TaxiingPhase)
                 && (aircraft.Ground.AssignedTaxiRoute is { IsComplete: false } route)
@@ -513,6 +523,39 @@ public class ArrivalCrossParallelWithoutTaxiTests(ITestOutputHelper output)
         Assert.False(run.EndBarAfterCross.EndsNoDestinationRoute, "the bar still ends the route");
         Assert.NotEqual(880, run.RouteEndAfterCross);
         run.AssertEndedPastFarBar(output, stopped: false);
+    }
+
+    /// <summary>
+    /// The first second, ticked from the snapshot at <paramref name="restoreAt"/> with no instruction, at which
+    /// <paramref name="callsign"/>'s nose is within <paramref name="withinFt"/> of node <paramref name="nodeId"/>; null when it never
+    /// is before <paramref name="until"/> or the fixture is unavailable.
+    /// </summary>
+    private int? FirstSecondNoseWithin(string callsign, int restoreAt, int nodeId, double withinFt, int until)
+    {
+        if (Restore(restoreAt) is not { } session)
+        {
+            return null;
+        }
+
+        AircraftState aircraft = session.Aircraft(callsign);
+        LatLon node = session.Layout.Nodes[nodeId].Position;
+        for (int t = session.ElapsedSeconds; t < until; t++)
+        {
+            LatLon nose = GeoMath.ProjectPoint(
+                aircraft.Position,
+                aircraft.TrueHeading,
+                AircraftLength.ResolveFt(aircraft.AircraftType) / 2.0 / GeoMath.FeetPerNm
+            );
+            if (FeetBetween(nose, node) <= withinFt)
+            {
+                output.WriteLine($"t={t}: {callsign}'s nose {FeetBetween(nose, node):F0} ft from #{nodeId}");
+                return t;
+            }
+
+            session.Engine.TickOneSecond();
+        }
+
+        return null;
     }
 
     private static CrossCase ExitLeftThenCross19r(int tickUntil) =>

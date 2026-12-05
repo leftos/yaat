@@ -170,7 +170,9 @@ public class GroundNavigatorSteeringRampTests(ITestOutputHelper output)
     public void Convergence_ThirtyFeetOff_SettlesOnTheLine(TurnModel model, string type, AircraftCategory cat, double speedKts)
     {
         const double initialOffsetFt = 30.0;
-        Rig rig = StraightRig(model, new StraightStart(20, -initialOffsetFt, 0, speedKts, type, cat));
+        // An armed start (YAAT-3423): set up at the re-acquire speed or below, as from rest, so the gate arms; each step then pins
+        // the row's speed, which overrides the gate's speed hold, so only the steering's convergence is measured.
+        Rig rig = StraightRig(model, new StraightStart(20, -initialOffsetFt, 0, Math.Min(speedKts, GroundNavigator.ReacquireSpeedKts), type, cat));
         double farSideFt = 0;
         double recrossFt = 0;
         double worstLateFt = 0;
@@ -690,6 +692,96 @@ public class GroundNavigatorSteeringRampTests(ITestOutputHelper output)
         Assert.True((unclearedTicks > 0) && (clearedTicks > 0), $"{where}: uncleared ticks {unclearedTicks}, cleared ticks {clearedTicks}");
     }
 
+    // YAAT-3423: KOAK 359-1140-360-361, a collinear split (1140) then a -31.3 deg bend: no node leads, at any speed.
+    [Theory]
+    [InlineData(5.0)]
+    [InlineData(15.0)]
+    [InlineData(25.0)]
+    public void KoakBendWithCollinearSplit_Ramp_NoChainLead(double speedKts)
+    {
+        (bool completed, double maxLeadDeg) = MaxChainLeadDeg(Oak(), [359, 1140, 360, 361], speedKts);
+
+        output.WriteLine($"OAK 359-1140-360-361 at {speedKts} kt: largest lead {maxLeadDeg:F4} deg");
+        Assert.True(completed, "the route never completed");
+        Assert.True(maxLeadDeg < 1e-9, $"a chord-chain lead of {maxLeadDeg:F4} deg flew the bend at node 360");
+    }
+
+    // YAAT-3423: SFO 2062-573-574-25, an isolated -19.93 deg bend with a -2.42 deg jitter node one 66 ft chord later.
+    [Fact]
+    public void IsolatedBendWithJitterNeighbour_Ramp_NoChainLead()
+    {
+        TestVnasData.EnsureInitialized();
+        AirportGroundLayout layout = Assert.IsType<AirportGroundLayout>(new TestAirportGroundData(FilletMode.Standard).GetLayout("SFO"));
+        int[] ids = [2062, 573, 574, 25];
+        List<TaxiRouteSegment> segments = [];
+        for (int i = 0; i + 1 < ids.Length; i++)
+        {
+            GroundNode from = layout.Nodes[ids[i]];
+            GroundEdge edge = from.Edges.OfType<GroundEdge>().First(e => e.OtherNode(from).Id == ids[i + 1]);
+            segments.Add(new TaxiRouteSegment { Edge = edge.Directed(from, edge.OtherNode(from)), TaxiwayName = edge.TaxiwayName });
+        }
+        var route = new TaxiRoute { Segments = segments, HoldShortPoints = [] };
+        DirectionalEdge first = route.Segments[0].Edge;
+        double inDeg = GeoMath.BearingTo(first.FromNode.Position, first.ToNode.Position);
+        var aircraft = new AircraftState
+        {
+            Callsign = "NAVJIT",
+            AircraftType = "B738",
+            Position = first.FromNode.Position,
+            TrueHeading = new TrueHeading(inDeg),
+            TrueTrack = new TrueHeading(inDeg),
+            IndicatedAirspeed = 15.0,
+            Altitude = 13,
+            IsOnGround = true,
+        };
+        var ctx = new PhaseContext
+        {
+            ActiveRunways = ActiveRunways.Empty,
+            Aircraft = aircraft,
+            Targets = aircraft.Targets,
+            Category = AircraftCategory.Jet,
+            DeltaSeconds = 0.25,
+            Runway = null,
+            FieldElevation = 0,
+            GroundLayout = null,
+            Logger = NullLogger.Instance,
+            TurnModel = TurnModel.Ramp,
+        };
+        var nav = new GroundNavigator { MaxSpeedKts = 15.0 };
+        PhysicsTickOptions options = PhysicsTickOptions.Default with { TurnModel = TurnModel.Ramp };
+        nav.SetupSegment(route, ctx, _ => true);
+        double maxLeadDeg = 0.0;
+        for (int i = 0; (i < 4000) && (route.CurrentSegmentIndex < route.Segments.Count); i++)
+        {
+            bool last = route.CurrentSegmentIndex == route.Segments.Count - 1;
+            if (nav.Tick(ctx, isLastSegment: last, _ => true) == NavigatorResult.ArrivedAtNode)
+            {
+                route.CurrentSegmentIndex++;
+                if (route.CurrentSegmentIndex < route.Segments.Count)
+                {
+                    nav.SetupSegment(route, ctx, _ => true);
+                }
+            }
+            maxLeadDeg = Math.Max(maxLeadDeg, Math.Abs(nav.LastChordChainSteer?.LeadDeg ?? 0.0));
+            FlightPhysics.Update(aircraft, 0.25, aircraftLookup: null, weather: null, simTimeSeconds: 0, options);
+        }
+        Assert.True(route.CurrentSegmentIndex >= route.Segments.Count, "the route never completed");
+        Assert.True(maxLeadDeg < 1e-9, $"a chord-chain lead of {maxLeadDeg:F2} deg flew the isolated 19.9 deg bend at node 573");
+    }
+
+    // YAAT-3423: SFO F 281-282-283-284, a gentle S (+2.12 deg at 282, -3.13 deg at 283): no lead across the sign change.
+    [Fact]
+    public void GentleSReversal_Ramp_NoChainLead()
+    {
+        TestVnasData.EnsureInitialized();
+        AirportGroundLayout layout = Assert.IsType<AirportGroundLayout>(new TestAirportGroundData(FilletMode.Standard).GetLayout("SFO"));
+        (bool completed, double maxLeadDeg) = MaxChainLeadDeg(layout, [281, 282, 283, 284], 15.0);
+
+        output.WriteLine($"SFO F 281-282-283-284 at 15 kt: largest lead {maxLeadDeg:F4} deg");
+        Assert.True(completed, "the route never completed");
+        Assert.True(maxLeadDeg < 1e-9, $"a chord-chain lead of {maxLeadDeg:F4} deg flew the gentle S at 282-283");
+    }
+
     // YAAT-2751: the walk legs are not snapshotted: a navigator restored mid-segment from a round-tripped snapshot has none
     // until its set-up rebuilds them from the route, and from there flies the same headings, bit for bit, as the run that was
     // never interrupted.
@@ -1163,6 +1255,50 @@ public class GroundNavigatorSteeringRampTests(ITestOutputHelper output)
             " ",
             route.Segments.Select(s => $"{s.FromNodeId}-{s.ToNodeId}({s.Edge.DistanceNm * GeoMath.FeetPerNm:F0}ft,{s.Edge.DepartureBearing:F1})")
         );
+
+    /// <summary>
+    /// A B738 under the ramp along the straight edges through <paramref name="ids"/> on <paramref name="layout"/> at
+    /// <paramref name="speedKts"/>, from the first node on its line, cleared throughout: whether the route completed, and the
+    /// largest chord-chain lead (deg, unsigned) any tick flew.
+    /// </summary>
+    private static (bool Completed, double MaxLeadDeg) MaxChainLeadDeg(AirportGroundLayout layout, int[] ids, double speedKts)
+    {
+        List<TaxiRouteSegment> segments = [];
+        for (int i = 0; i + 1 < ids.Length; i++)
+        {
+            GroundNode from = layout.Nodes[ids[i]];
+            segments.Add(Seg(from.Edges.OfType<GroundEdge>().First(e => e.OtherNode(from).Id == ids[i + 1]), from));
+        }
+
+        var route = new TaxiRoute { Segments = segments, HoldShortPoints = [] };
+        DirectionalEdge first = route.Segments[0].Edge;
+        double inDeg = GeoMath.BearingTo(first.FromNode.Position, first.ToNode.Position);
+        var rig = Rig.Create(
+            TurnModel.Ramp,
+            route,
+            new RigStart(first.FromNode.Position, inDeg, speedKts, Type, AircraftCategory.Jet),
+            cleared: true
+        );
+        rig.Nav.MaxSpeedKts = speedKts;
+        double maxLeadDeg = 0.0;
+        for (int i = 0; (i < 8000) && (route.CurrentSegmentIndex < route.Segments.Count); i++)
+        {
+            bool last = route.CurrentSegmentIndex == route.Segments.Count - 1;
+            if (rig.Nav.Tick(rig.Ctx, isLastSegment: last, _ => true) == NavigatorResult.ArrivedAtNode)
+            {
+                route.CurrentSegmentIndex++;
+                if (route.CurrentSegmentIndex < route.Segments.Count)
+                {
+                    rig.Nav.SetupSegment(route, rig.Ctx, _ => true);
+                }
+            }
+
+            maxLeadDeg = Math.Max(maxLeadDeg, Math.Abs(rig.Nav.LastChordChainSteer?.LeadDeg ?? 0.0));
+            rig.Physics();
+        }
+
+        return (route.CurrentSegmentIndex >= route.Segments.Count, maxLeadDeg);
+    }
 
     private static (TaxiRoute Route, LatLon Start, double InDeg, string Where) RequireChain((TaxiRoute, LatLon, double, string)? found)
     {

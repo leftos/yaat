@@ -36,7 +36,7 @@ public static class SnapshotSchemaMigrator
     /// </summary>
     private static readonly HashSet<string> PatternPhaseFixNames = new(StringComparer.Ordinal) { "PTN-ENTRY", "TDROP-OUT", "TDROP-LI", "TDROP-ABM" };
 
-    public const int CurrentSchemaVersion = 58;
+    public const int CurrentSchemaVersion = 59;
 
     /// <summary>The airtime a pre-V39 transmission time migrates as: those meters stored only the second a call started.</summary>
     public const double LegacyTransmissionSeconds = 3.0;
@@ -511,6 +511,10 @@ public static class SnapshotSchemaMigrator
         //   the fix once the crossing is flown at a lead-in. No data transformation: a pre-58 fix restores both null, so a
         //   crossing on a lead-in restored from it is not flown there and the held altitude is kept, as for a crossing not
         //   given in the direct's block.
+
+        // V58→V59: GroundNavigatorDto.ReacquireGateArmed added, the establish-straight gate's decision on the current straight,
+        //   so a restore resumes it instead of re-deciding it from the restored speed. No data transformation: schema 58 carried
+        //   no decision, so the field reads false and a straight restored from a pre-59 snapshot starts unarmed.
 
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }

@@ -116,6 +116,9 @@ public sealed class TaxiingPhase : Phase
     // logs again. Logging only: transient, never snapshotted.
     private int? _loggedFirmBrakingNodeId;
 
+    /// <summary>The navigator steering the route (tests read its chord-chain state).</summary>
+    internal GroundNavigator Navigator => _nav;
+
     public TaxiingPhase() { }
 
     /// <summary>

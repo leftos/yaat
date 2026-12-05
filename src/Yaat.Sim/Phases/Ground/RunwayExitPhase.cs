@@ -420,6 +420,7 @@ public sealed class RunwayExitPhase : Phase
 
         if (HoldsImmobile(ctx))
         {
+            SteerWhileHeld(ctx);
             return false;
         }
 
@@ -447,6 +448,39 @@ public sealed class RunwayExitPhase : Phase
         }
 
         return TickSeekingExit(ctx);
+    }
+
+    /// <summary>
+    /// A held exit still rolling keeps steering along its path, as the taxiing and following phases do: the navigator ticks (so
+    /// the closed-form curve playback keeps up with the aircraft physics still rolls, and the nose follows the exit's curve rather
+    /// than freezing where the HOLD found it), then the hold pins the target speed to zero at the taxi decel rate again
+    /// (<see cref="HoldsImmobile"/>). A node short of the route's end is passed as on any tick; the route's end is never
+    /// completed while held (no hand-off, no pull-up while the controller has said hold): once the navigator reports it reached
+    /// (early, inside its arrival threshold, or passed), the nose keeps the last segment's bearing while the hold brakes the residual
+    /// speed away at the taxi rate, and the completion is left to the first un-held tick. At rest, or off the exit path, the hold only
+    /// pins the speed.
+    /// </summary>
+    private void SteerWhileHeld(PhaseContext ctx)
+    {
+        bool rollingOnExitPath =
+            (_state == ExitState.FollowingExitPath)
+            && (ctx.Aircraft.GroundSpeed >= FlightPhysics.StationaryGroundSpeedKts)
+            && (ctx.GroundLayout is { HasTaxiGraph: true });
+        if (!rollingOnExitPath || (_exitRoute is not { } exitRoute) || (_navigator is not { } navigator))
+        {
+            return;
+        }
+
+        if (exitRoute.CurrentSegmentIndex + 1 < exitRoute.Segments.Count)
+        {
+            TickFollowingExitPath(ctx);
+        }
+        else if (navigator.Tick(ctx, IsExitStopSegment(ctx), _ => true) == NavigatorResult.ArrivedAtNode)
+        {
+            ctx.Targets.TargetTrueHeading = new TrueHeading(exitRoute.Segments[^1].Edge.ArrivalBearing);
+        }
+
+        HoldsImmobile(ctx);
     }
 
     /// <summary>

@@ -203,20 +203,19 @@ public sealed class GroundNavigator
     public const double LookAheadCapFt = 50.0;
 
     /// <summary>
-    /// Cross-track offset (feet) above which the aircraft is "not established"
-    /// on the segment centerline and must re-acquire it at
-    /// <see cref="ReacquireSpeedKts"/> before accelerating. See the
-    /// establish-straight gate in <see cref="TickStraight"/>.
+    /// Cross-track offset (feet) above which an aircraft whose establish-straight gate is armed (a pivot, a sharp corner or a
+    /// start from rest, <see cref="ReacquireGateArms"/>) is "not established" on the segment centerline and re-acquires it at
+    /// <see cref="ReacquireSpeedKts"/> before accelerating; back within it, the gate disarms. See
+    /// <see cref="StraightTargetSpeed"/>.
     /// </summary>
     public const double ReacquireOffsetFt = 4.0;
 
     /// <summary>
-    /// Speed cap (knots) while re-acquiring the centerline from a cross-track
-    /// offset &gt; <see cref="ReacquireOffsetFt"/>. Holds a slow taxi so
-    /// pure-pursuit converges onto the line without the over-speed overshoot
-    /// (Boeing FCTM "roll straight, then add thrust"). Tangent-rounded corners
-    /// exit on-line (offset ≈ 0), so this never fires for them; it governs the
-    /// from-rest spot-exit pivot, which has no incoming leg to round tangent.
+    /// Speed cap (knots) while re-acquiring the centerline from a cross-track offset &gt; <see cref="ReacquireOffsetFt"/>
+    /// with the gate armed. Holds a slow taxi so pure-pursuit converges onto the line without the over-speed overshoot
+    /// (Boeing FCTM "roll straight, then add thrust"). It governs the from-rest spot-exit pivot, which has no incoming leg to
+    /// round tangent; a straight entered at speed through a gentle node or off a rollout never arms it, so a few feet of
+    /// offset on a gentle curve or after an early arrival at a gentle bend is steered out at taxi speed.
     /// </summary>
     public const double ReacquireSpeedKts = 5.0;
 
@@ -756,7 +755,7 @@ public sealed class GroundNavigator
     /// bends a chord-chain ramp curve is built from, which the angle cap alone would wave through at full
     /// taxi speed.
     /// </summary>
-    private const double NearCollinearAngleDeg = 1.0;
+    internal const double NearCollinearAngleDeg = 1.0;
 
     /// <summary>
     /// When entry-alignment is active, this holds the segment's real primitive,
@@ -989,6 +988,50 @@ public sealed class GroundNavigator
     /// </summary>
     private bool _targetHasHoldShort;
 
+    /// <summary>
+    /// Whether the establish-straight gate is armed on the current straight (<see cref="ReacquireGateArms"/>): decided once per
+    /// straight, by a fresh <see cref="SetupSegment"/>, from how the aircraft reached it; a mid-segment re-plan
+    /// (<see cref="RefreshSpeedConstraints"/>), the restore resume and the aimed-line rebuild keep the decision already made.
+    /// Cleared once the aircraft is within <see cref="ReacquireOffsetFt"/> of the segment line.
+    /// </summary>
+    private bool _reacquireArmed;
+
+    /// <summary>
+    /// The chord chain around the current straight (<see cref="BuildChordChain"/>): the previous chord where the current
+    /// segment's from-node leads (<see cref="ChordChainPursuit.LeadNodes"/>), the current one (at
+    /// <see cref="_chordChainCurrent"/>), then the walk's straight legs through leading nodes and collinear splits. Rebuilt by
+    /// every <see cref="BuildSpeedConstraints"/> from the route, so a restore rebuilds it. Null on an arc and where no lead
+    /// applies (<see cref="BuildChordChain"/>).
+    /// </summary>
+    private List<ChordChainPursuit.Chord>? _chordChain;
+
+    /// <summary>The index of the current straight in <see cref="_chordChain"/>.</summary>
+    private int _chordChainCurrent;
+
+    /// <summary>How far (ft) along <see cref="_chordChain"/> the current straight starts: the chords before it, summed at set-up.</summary>
+    private double _chordChainCurrentStartFt;
+
+    /// <summary>
+    /// How far (deg) the line flown may differ from the current chord in <see cref="_chordChain"/> for the chain's lead to
+    /// steer it: beyond it the straight is an aimed or re-anchored line, not the route's chord.
+    /// </summary>
+    private const double ChordChainLineToleranceDeg = 1.0;
+
+    /// <summary>Whether the establish-straight gate is armed (<see cref="_reacquireArmed"/>).</summary>
+    internal bool ReacquireArmed => _reacquireArmed;
+
+    /// <summary>The chord chain around the current straight (<see cref="_chordChain"/>); null where no lead applies.</summary>
+    internal IReadOnlyList<ChordChainPursuit.Chord>? ChordChain => _chordChain;
+
+    /// <summary>The index of the current straight in <see cref="ChordChain"/>.</summary>
+    internal int ChordChainCurrent => _chordChainCurrent;
+
+    /// <summary>
+    /// The last lead the chord chain shaped (<see cref="ChordChainSteerDeg"/>): where along the chain it was measured, and the
+    /// lead itself. Null when the last straight tick was off a chain. A diagnostic, not snapshotted.
+    /// </summary>
+    internal ChordChainPursuit.ChainSteer? LastChordChainSteer { get; private set; }
+
     public void SetupSegment(TaxiRoute route, PhaseContext ctx, Func<int, bool> isHoldShortCleared)
     {
         TaxiRouteSegment? seg = route.CurrentSegment;
@@ -1074,6 +1117,7 @@ public sealed class GroundNavigator
             BeginPrimitive(segmentPrimitive);
         }
 
+        _reacquireArmed = ReacquireGateArms(route, ctx);
         BuildSpeedConstraints(route, ctx, isHoldShortCleared);
         LogSegmentSetup(route, seg, ctx);
     }
@@ -5095,59 +5139,10 @@ public sealed class GroundNavigator
         //
         // Fallback: a zero-length segment means we have nothing to project
         // onto. Steer at the target directly (matches pre-change behaviour).
-        double bearingToSteerDeg;
-        if (edgeLengthNm < 1e-9)
-        {
-            bearingToSteerDeg = GeoMath.BearingTo(ctx.Aircraft.Position, new LatLon(TargetLat, TargetLon));
-        }
-        else
-        {
-            // alongNm and crossTrackOffsetFt were computed once at the top of the tick.
-            // Look-ahead scales with speed AND with the current cross-track
-            // offset: re-acquiring a large offset (e.g. the from-rest spot-exit
-            // pivot, which finishes ~30 ft off the line) with the short
-            // speed-only floor steers too hard at the near point and overshoots
-            // the line. Reaching toward a point ~1.5× the offset ahead bounds
-            // the re-acquisition steer angle (atan(offset / lookAhead)) and
-            // converges asymptotically. No effect once on-line (offset ≈ 0).
-            // The clamped-foot offset is kept here, not the line offset: short of
-            // the segment's start it only stretches the look-ahead along the same
-            // line, and LookAheadCapFt (50 ft) bounds that. Under the ramp the look-ahead
-            // rises to at least the ramp lag (RampLagFt), the cap with it.
-            double speedFtPerSec = ctx.Aircraft.IndicatedAirspeed * GeoMath.FeetPerNm / 3600.0;
-            double lookAheadFt = StraightLookAheadFt(ctx, Math.Max(2.0 * speedFtPerSec * ctx.DeltaSeconds, 1.5 * crossTrackOffsetFt), speedFtPerSec);
-            double lookAheadNm = lookAheadFt / GeoMath.FeetPerNm;
-            double lookAheadAlongNm = Math.Min(edgeLengthNm, alongNm + lookAheadNm);
-
-            // Look-ahead point = segment start projected forward by
-            // lookAheadAlongNm along the segment bearing. Clamping to the
-            // target when we'd run past preserves arrival detection semantics;
-            // the last look-ahead window's steer is FinalWindowSteerDeg's (the
-            // bearing to the target unless physics steers).
-            double segBearingDeg = GeoMath.BearingTo(new LatLon(_segmentFromLat, _segmentFromLon), new LatLon(TargetLat, TargetLon));
-            if (_turnAboutSquareStopLine && isStopTarget && (lookAheadAlongNm >= edgeLengthNm - 1e-9))
-            {
-                (double pastLat, double pastLon) = GeoMath.ProjectPointRaw(
-                    new LatLon(_segmentFromLat, _segmentFromLon),
-                    segBearingDeg,
-                    alongNm + lookAheadNm
-                );
-                bearingToSteerDeg = GeoMath.BearingTo(ctx.Aircraft.Position, new LatLon(pastLat, pastLon));
-            }
-            else if (lookAheadAlongNm >= edgeLengthNm - 1e-9)
-            {
-                bearingToSteerDeg = FinalWindowSteerDeg(ctx, isStopTarget, segBearingDeg, alongNm + lookAheadNm - edgeLengthNm, isHoldShortCleared);
-            }
-            else
-            {
-                (double lookLat, double lookLon) = GeoMath.ProjectPointRaw(
-                    new LatLon(_segmentFromLat, _segmentFromLon),
-                    segBearingDeg,
-                    lookAheadAlongNm
-                );
-                bearingToSteerDeg = GeoMath.BearingTo(ctx.Aircraft.Position, new LatLon(lookLat, lookLon));
-            }
-        }
+        double bearingToSteerDeg =
+            edgeLengthNm < 1e-9
+                ? GeoMath.BearingTo(ctx.Aircraft.Position, new LatLon(TargetLat, TargetLon))
+                : PurePursuitSteerDeg(ctx, new StraightFoot(alongNm, crossTrackOffsetFt, edgeLengthNm), isStopTarget, isHoldShortCleared);
 
         // Pre-turn blend: in the last ~50 ft of a straight that precedes a
         // gentle turn, start blending the steer target toward the next
@@ -5171,6 +5166,7 @@ public sealed class GroundNavigator
         SteerToward(ctx, bearingToSteerDeg, maxTurnDeg);
 
         double lineOffsetFt = OffsetFromSegmentLineFt(ctx.Aircraft.Position, edgeLengthNm);
+        _reacquireArmed &= (lineOffsetFt > ReacquireOffsetFt);
         double targetSpeed = StraightTargetSpeed(
             ctx,
             new StraightApproach(distNm, arrival.TangentNm, lineOffsetFt),
@@ -5215,6 +5211,70 @@ public sealed class GroundNavigator
 
         return NavigatorResult.Navigating;
     }
+
+    /// <summary>
+    /// The pure-pursuit steer (deg) on a straight of non-zero length: toward a look-ahead point on the segment line from the
+    /// aircraft's foot (<paramref name="foot"/>), the last look-ahead window's steer (<see cref="FinalWindowSteerDeg"/>), and the
+    /// chord chain's lead taken off it (<see cref="ChordChainSteerDeg"/>).
+    /// </summary>
+    private double PurePursuitSteerDeg(PhaseContext ctx, StraightFoot foot, bool isStopTarget, Func<int, bool> isHoldShortCleared)
+    {
+        double alongNm = foot.AlongNm;
+        double crossTrackOffsetFt = foot.CrossTrackOffsetFt;
+        double edgeLengthNm = foot.EdgeLengthNm;
+        double bearingToSteerDeg;
+        // Look-ahead scales with speed AND with the current cross-track
+        // offset: re-acquiring a large offset (e.g. the from-rest spot-exit
+        // pivot, which finishes ~30 ft off the line) with the short
+        // speed-only floor steers too hard at the near point and overshoots
+        // the line. Reaching toward a point ~1.5× the offset ahead bounds
+        // the re-acquisition steer angle (atan(offset / lookAhead)) and
+        // converges asymptotically. No effect once on-line (offset ≈ 0).
+        // The clamped-foot offset is kept here, not the line offset: short of
+        // the segment's start it only stretches the look-ahead along the same
+        // line, and LookAheadCapFt (50 ft) bounds that. Under the ramp the look-ahead
+        // rises to at least the ramp lag (RampLagFt), the cap with it.
+        double speedFtPerSec = ctx.Aircraft.IndicatedAirspeed * GeoMath.FeetPerNm / 3600.0;
+        double lookAheadFt = StraightLookAheadFt(ctx, Math.Max(2.0 * speedFtPerSec * ctx.DeltaSeconds, 1.5 * crossTrackOffsetFt), speedFtPerSec);
+        double lookAheadNm = lookAheadFt / GeoMath.FeetPerNm;
+        double lookAheadAlongNm = Math.Min(edgeLengthNm, alongNm + lookAheadNm);
+
+        // Look-ahead point = segment start projected forward by
+        // lookAheadAlongNm along the segment bearing. Clamping to the
+        // target when we'd run past preserves arrival detection semantics;
+        // the last look-ahead window's steer is FinalWindowSteerDeg's (the
+        // bearing to the target unless physics steers).
+        double segBearingDeg = GeoMath.BearingTo(new LatLon(_segmentFromLat, _segmentFromLon), new LatLon(TargetLat, TargetLon));
+        if (_turnAboutSquareStopLine && isStopTarget && (lookAheadAlongNm >= edgeLengthNm - 1e-9))
+        {
+            (double pastLat, double pastLon) = GeoMath.ProjectPointRaw(
+                new LatLon(_segmentFromLat, _segmentFromLon),
+                segBearingDeg,
+                alongNm + lookAheadNm
+            );
+            bearingToSteerDeg = GeoMath.BearingTo(ctx.Aircraft.Position, new LatLon(pastLat, pastLon));
+        }
+        else if (lookAheadAlongNm >= edgeLengthNm - 1e-9)
+        {
+            bearingToSteerDeg = FinalWindowSteerDeg(ctx, isStopTarget, segBearingDeg, alongNm + lookAheadNm - edgeLengthNm, isHoldShortCleared);
+        }
+        else
+        {
+            (double lookLat, double lookLon) = GeoMath.ProjectPointRaw(new LatLon(_segmentFromLat, _segmentFromLon), segBearingDeg, lookAheadAlongNm);
+            bearingToSteerDeg = GeoMath.BearingTo(ctx.Aircraft.Position, new LatLon(lookLat, lookLon));
+        }
+
+        double chainAimFt = ChainAimFt(lookAheadFt, (edgeLengthNm - alongNm) * GeoMath.FeetPerNm, isStopTarget, isHoldShortCleared);
+        bearingToSteerDeg = ChordChainSteerDeg(ctx, bearingToSteerDeg, segBearingDeg, alongNm * GeoMath.FeetPerNm, chainAimFt);
+
+        return bearingToSteerDeg;
+    }
+
+    /// <summary>
+    /// The aircraft's foot on the current straight: <see cref="AlongNm"/> along it, <see cref="CrossTrackOffsetFt"/> off it to the
+    /// clamped foot, and the straight's <see cref="EdgeLengthNm"/>.
+    /// </summary>
+    private readonly record struct StraightFoot(double AlongNm, double CrossTrackOffsetFt, double EdgeLengthNm);
 
     /// <summary>
     /// Where a straight ends: its arrival threshold (nm), whether a sharp corner is rounded at its tangent point, the tangent
@@ -5322,9 +5382,10 @@ public sealed class GroundNavigator
     /// <summary>
     /// The target speed (kts) on a straight <see cref="StraightApproach.DistNm"/> short of its to-node: the braking-curve target
     /// (<see cref="ComputeTargetSpeed"/>, the corner's speed aimed at its tangent point), held to <see cref="ReacquireSpeedKts"/>
-    /// while <see cref="StraightApproach.LineOffsetFt"/> puts the aircraft more than <see cref="ReacquireOffsetFt"/> off the
-    /// segment line, and capped so one step covers no more than 80 % of the remaining distance where the aircraft must arrive
-    /// at the node precisely.
+    /// while the establish-straight gate is armed (<see cref="_reacquireArmed"/>) and <see cref="StraightApproach.LineOffsetFt"/>
+    /// puts the aircraft more than <see cref="ReacquireOffsetFt"/> off the segment line (within it the gate disarms), and
+    /// capped so one step covers no more than 80 % of the remaining distance where the aircraft must arrive at the node
+    /// precisely.
     /// </summary>
     private double StraightTargetSpeed(PhaseContext ctx, StraightApproach approach, bool isLastSegment, Func<int, bool> isHoldShortCleared)
     {
@@ -5332,19 +5393,17 @@ public sealed class GroundNavigator
         double lineOffsetFt = approach.LineOffsetFt;
         double targetSpeed = ComputeTargetSpeed(ctx, distNm, approach.TangentNm, isHoldShortCleared);
 
-        // Establish-straight gate (Boeing FCTM "roll straight, then add thrust";
-        // AIM 4-3-19.4 positive control): while displaced off the segment
-        // centerline, hold a slow re-acquire speed instead of accelerating.
-        // Pure-pursuit at taxi speed onto an off-line segment overshoots the
-        // line and swings back (~40°+ of wasted rotation). Tangent-rounded
-        // corners exit on-line (offset ≈ 0) so this is a no-op there; it bites
-        // the from-rest spot-exit pivot, which has no incoming leg to round
-        // tangent and so unavoidably finishes off the outgoing centerline.
-        // The offset is measured from the segment's unclamped line, not the
-        // clamped foot: an early arrival at a node where the next segment
-        // continues on the same line leaves the aircraft on that line, only
-        // short of its start, which is not "off" it.
-        if (lineOffsetFt > ReacquireOffsetFt)
+        // Establish-straight gate (Boeing FCTM "roll straight, then add thrust"):
+        // armed only after a pivot, a sharp corner
+        // or a start from rest (ReacquireGateArms); while displaced off the segment
+        // centerline, hold a slow re-acquire speed instead of accelerating. The
+        // from-rest spot-exit pivot has no incoming leg to round tangent and so
+        // finishes off the outgoing centerline. A straight entered at speed through
+        // a gentle node (a chord-chain curve, an early arrival at a gentle bend)
+        // or off a rollout is steered back at taxi speed (AC 150/5300-13B ch.1;
+        // AIM 4-3-21). The offset is measured from the segment's unclamped line,
+        // not the clamped foot. Back within ReacquireOffsetFt the gate disarms (TickStraight).
+        if (_reacquireArmed)
         {
             targetSpeed = Math.Min(targetSpeed, ReacquireSpeedKts);
         }
@@ -5679,8 +5738,7 @@ public sealed class GroundNavigator
             ? bezPrim.Curve.TangentBearing(_bezierT)
             : GeoMath.BearingTo(ctx.Aircraft.Position, new LatLon(TargetLat, TargetLon));
         double angleDiff = ctx.Aircraft.TrueHeading.AbsAngleTo(new TrueHeading(bearingDeg));
-        double normalized = Math.Clamp(angleDiff / 90.0, 0.0, 1.0);
-        double speedFraction = Math.Max(0.03, 1.0 - normalized * normalized);
+        double speedFraction = HeadingSpeedFraction(angleDiff);
 
         double headingCap = MaxSpeedKts * speedFraction;
         double target = Math.Min(headingCap, brakingLimit);
@@ -5708,6 +5766,16 @@ public sealed class GroundNavigator
         }
 
         return target;
+    }
+
+    /// <summary>
+    /// The fraction of <see cref="MaxSpeedKts"/> the heading-error speed scaling allows with the nose
+    /// <paramref name="headingErrorDeg"/> off the bearing it measures against: 1 - (error / 90)², never below 3 %.
+    /// </summary>
+    internal static double HeadingSpeedFraction(double headingErrorDeg)
+    {
+        double normalized = Math.Clamp(headingErrorDeg / 90.0, 0.0, 1.0);
+        return Math.Max(0.03, 1.0 - (normalized * normalized));
     }
 
     /// <summary>
@@ -6069,6 +6137,201 @@ public sealed class GroundNavigator
         return route.StopLiesOnSegment(barSegmentIndex, bar) ? setbackNm : setbackNm + (SetBackStopMarginFt / GeoMath.FeetPerNm);
     }
 
+    /// <summary>
+    /// Whether the establish-straight gate arms for the segment being set up: the aircraft reached it through a pivot or a
+    /// sharp corner (the turn at its from-node at or above <see cref="EntryAlignmentThresholdDeg"/>, or an entry-alignment
+    /// turn built onto it), or it starts the straight at or below <see cref="ReacquireSpeedKts"/>, which a start from rest is.
+    /// A rollout exit at speed onto its first segment and a gentle node taken at speed never arm it.
+    /// </summary>
+    private bool ReacquireGateArms(TaxiRoute route, PhaseContext ctx)
+    {
+        int index = route.CurrentSegmentIndex;
+        bool pivotedIn = (index > 0) && (SingleCornerTurnAngle(route, index - 1) >= EntryAlignmentThresholdDeg);
+        return pivotedIn || (_pendingSegmentPrimitive is not null) || (ctx.Aircraft.GroundSpeed <= ReacquireSpeedKts);
+    }
+
+    /// <summary>
+    /// The chord chain around the current straight, where its lead applies: the previous segment where it is straight and the
+    /// current segment's from-node, the node joining them, leads (<see cref="ChordChainPursuit.LeadNodes"/>), the current
+    /// straight, then <paramref name="walk"/>'s straight legs through leading nodes and collinear splits
+    /// (<see cref="AppendChainWalk"/>). Null, with index zero, when the current segment is an arc, its to-node is a bar not
+    /// cleared, or the first node past it that is not a collinear split does not lead: an isolated bend, a reversal or a
+    /// tightening tail is flown by plain pure pursuit.
+    /// </summary>
+    private static (List<ChordChainPursuit.Chord>? Chain, int Current) BuildChordChain(
+        TaxiRoute route,
+        IReadOnlyList<RouteWalkLeg>? walk,
+        Func<int, bool> isHoldShortCleared
+    )
+    {
+        int index = route.CurrentSegmentIndex;
+        if ((route.Segments[index].Edge is not { Edge: not GroundArc } current) || !isHoldShortCleared(current.ToNodeId))
+        {
+            return (null, 0);
+        }
+
+        bool[] leads = ChordChainPursuit.LeadNodes(route);
+        if (!LeadsAhead(route, leads, index))
+        {
+            return (null, 0);
+        }
+
+        List<ChordChainPursuit.Chord> chain = [];
+        if ((index > 0) && leads[index - 1] && (route.Segments[index - 1].Edge is { Edge: not GroundArc } previous))
+        {
+            chain.Add(ChordOf(previous.FromNode.Position, previous.ToNode.Position));
+        }
+
+        int currentIndex = chain.Count;
+        chain.Add(ChordOf(current.FromNode.Position, current.ToNode.Position));
+        AppendChainWalk(chain, walk, (route, leads, index), isHoldShortCleared);
+        return (chain, currentIndex);
+    }
+
+    /// <summary>
+    /// Whether the first node at or past the end of segment <paramref name="index"/> that is not a collinear split
+    /// (<see cref="NearCollinearAngleDeg"/>), short of an arc, leads (<paramref name="leads"/>).
+    /// </summary>
+    private static bool LeadsAhead(TaxiRoute route, bool[] leads, int index)
+    {
+        int k = index;
+        while (
+            (k < leads.Length)
+            && !leads[k]
+            && (route.Segments[k + 1].Edge.Edge is not GroundArc)
+            && (SingleCornerTurnAngle(route, k) <= NearCollinearAngleDeg)
+        )
+        {
+            k++;
+        }
+
+        return (k < leads.Length) && leads[k];
+    }
+
+    /// <summary>
+    /// Appends <paramref name="walk"/>'s straight legs to <paramref name="chain"/> through nodes that lead or are collinear splits
+    /// (<paramref name="at"/>: the route, its lead nodes and the current segment's index; walk leg m starts at the node where
+    /// segment index + m ends), up to the first fillet, the first other node, or the first leg whose far node carries a bar not
+    /// cleared (<paramref name="isHoldShortCleared"/>, read as <see cref="ClearedWalkFt"/> reads it), which stays out of the chain.
+    /// </summary>
+    private static void AppendChainWalk(
+        List<ChordChainPursuit.Chord> chain,
+        IReadOnlyList<RouteWalkLeg>? walk,
+        (TaxiRoute Route, bool[] Leads, int Index) at,
+        Func<int, bool> isHoldShortCleared
+    )
+    {
+        if (walk is null)
+        {
+            return;
+        }
+
+        for (int m = 0; m < walk.Count; m++)
+        {
+            RouteWalkLeg leg = walk[m];
+            int node = at.Index + m;
+            bool joins = at.Leads[node] || (SingleCornerTurnAngle(at.Route, node) <= NearCollinearAngleDeg);
+            if ((leg.Arc is not null) || !joins || !isHoldShortCleared(leg.To.Id))
+            {
+                break;
+            }
+
+            chain.Add(new ChordChainPursuit.Chord(leg.BearingDeg, leg.LengthFt));
+        }
+    }
+
+    /// <summary>The summed length (ft) of <paramref name="chain"/>'s chords before index <paramref name="current"/>; zero off a chain.</summary>
+    private static double ChainStartFt(List<ChordChainPursuit.Chord>? chain, int current)
+    {
+        double startFt = 0.0;
+        for (int i = 0; (chain is not null) && (i < current); i++)
+        {
+            startFt += chain[i].LengthFt;
+        }
+
+        return startFt;
+    }
+
+    private static ChordChainPursuit.Chord ChordOf(LatLon from, LatLon to) =>
+        new(GeoMath.BearingTo(from, to), GeoMath.DistanceNm(from, to) * GeoMath.FeetPerNm);
+
+    /// <summary>
+    /// How far (ft) ahead of the aircraft's foot the chord chain's lead is measured: <paramref name="lookAheadFt"/>, held to the live
+    /// cleared walk, the rest of the current straight (<paramref name="remainingFt"/>) and the walk past its node up to the first
+    /// uncleared bar's painted stop or the route end (<see cref="ClearedWalkFt"/>), so the lead and the aim refer to the same point.
+    /// Zero, so no lead, in a stop target's final window (the look-ahead reaching the target, <see cref="FinalWindowSteerDeg"/>),
+    /// where the steer holds the segment bearing.
+    /// </summary>
+    private double ChainAimFt(double lookAheadFt, double remainingFt, bool isStopTarget, Func<int, bool> isHoldShortCleared)
+    {
+        if (isStopTarget && (lookAheadFt >= remainingFt))
+        {
+            return 0.0;
+        }
+
+        double walkFt = (_routeWalkLegs is { Count: > 0 } legs) ? ClearedWalkFt(legs, isHoldShortCleared) : 0.0;
+        return Math.Min(lookAheadFt, Math.Max(0.0, remainingFt) + walkFt);
+    }
+
+    /// <summary>
+    /// The straight steer on a chord chain: <paramref name="bearingToAimDeg"/> less the chain's lead between the aircraft's foot
+    /// (<paramref name="footFt"/> along the current chord) and the point <paramref name="aimFt"/> beyond it (<see cref="ChainAimFt"/>,
+    /// <see cref="ChordChainPursuit.LeadDeg"/>), so on a curve the nose follows the chain's tangent instead of chasing a point
+    /// inside it; none in a stop target's final window, where <see cref="ChainAimFt"/> is zero. Only where physics steers
+    /// (<see cref="RampSteers"/>), on the route's own chord, off any turn-about line, and never while lining up onto a runway
+    /// (<see cref="Tower.LineUpPhase"/>, the taxi and exit behaviour stops at the hold-short); unchanged off a chain
+    /// (<see cref="BuildChordChain"/>).
+    /// </summary>
+    private double ChordChainSteerDeg(PhaseContext ctx, double bearingToAimDeg, double segBearingDeg, double footFt, double aimFt)
+    {
+        if ((_chordChain is not { Count: > 1 } chain) || !LeadApplies(ctx, segBearingDeg, chain))
+        {
+            LastChordChainSteer = null;
+            return bearingToAimDeg;
+        }
+
+        double startFt = _chordChainCurrentStartFt + footFt;
+        double leadDeg = ChordChainPursuit.LeadDeg(chain, startFt, startFt + aimFt);
+        LastChordChainSteer = new ChordChainPursuit.ChainSteer(startFt, aimFt, leadDeg);
+        double steerDeg = (bearingToAimDeg - leadDeg) % 360.0;
+        return steerDeg < 0.0 ? steerDeg + 360.0 : steerDeg;
+    }
+
+    /// <summary>
+    /// Whether the chain's lead applies this tick (<see cref="ChordChainSteerDeg"/>): physics steers, no line-up, no turn-about
+    /// line, and the line flown within <see cref="ChordChainLineToleranceDeg"/> of the current chord.
+    /// </summary>
+    private bool LeadApplies(PhaseContext ctx, double segBearingDeg, List<ChordChainPursuit.Chord> chain) =>
+        RampSteers(ctx)
+        && (ctx.Aircraft.Phases is not { CurrentPhase: Tower.LineUpPhase })
+        && !_turnAboutSquareStopLine
+        && (_turnAboutRollOutOffsetFt <= 0.0)
+        && (GeoMath.AbsBearingDifference(segBearingDeg, chain[_chordChainCurrent].BearingDeg) <= ChordChainLineToleranceDeg);
+
+    /// <summary>
+    /// The curve speed cap (kts) at the node where segment <paramref name="turnNodeSegIdx"/> ends, between two straight
+    /// segments (<see cref="ChordChainPursuit.NodeCapKts"/>); unbounded at the route end, beside an arc, or at a node that is not
+    /// gentle.
+    /// </summary>
+    private static double GentleNodeCapKts(TaxiRoute route, int turnNodeSegIdx)
+    {
+        if (turnNodeSegIdx + 1 >= route.Segments.Count)
+        {
+            return double.MaxValue;
+        }
+
+        DirectionalEdge into = route.Segments[turnNodeSegIdx].Edge;
+        DirectionalEdge outOf = route.Segments[turnNodeSegIdx + 1].Edge;
+        return (into.Edge is GroundArc) || (outOf.Edge is GroundArc)
+            ? double.MaxValue
+            : ChordChainPursuit.NodeCapKts(
+                into.FromNode.Position,
+                into.ToNode.Position,
+                outOf.ToNode.Position,
+                SingleCornerTurnAngle(route, turnNodeSegIdx)
+            );
+    }
+
     private void BuildSpeedConstraints(TaxiRoute route, PhaseContext ctx, Func<int, bool> isHoldShortCleared)
     {
         _speedConstraints.Clear();
@@ -6126,7 +6389,10 @@ public sealed class GroundNavigator
                 );
             }
 
-            _currentNodeRequiredSpeed = CurrentCornerSpeedKts(ctx.Category, turnAngle, intoNm, outNm);
+            _currentNodeRequiredSpeed = Math.Min(
+                CurrentCornerSpeedKts(ctx.Category, turnAngle, intoNm, outNm),
+                GentleNodeCapKts(route, route.CurrentSegmentIndex)
+            );
         }
         else
         {
@@ -6136,6 +6402,9 @@ public sealed class GroundNavigator
             _nextSegmentIsArc = false;
             _nextSegmentIsShort = false;
         }
+
+        (_chordChain, _chordChainCurrent) = BuildChordChain(route, _routeWalkLegs, isHoldShortCleared);
+        _chordChainCurrentStartFt = ChainStartFt(_chordChain, _chordChainCurrent);
 
         // Forward walk: collect future speed constraints. Nothing past a target the aircraft must stop at is planned: the
         // owning phase aims the target at the bar's painted stop, which sits back from the node, so a later stop measured
@@ -6283,7 +6552,7 @@ public sealed class GroundNavigator
         if (!IsSlowTurnCorner(turnAngle, next.Edge.Edge is GroundArc))
         {
             (double intoNm, double outNm) = CornerLegsNm(route, segIdx, turnAngle);
-            return (CornerSpeed(ctx.Category, turnAngle, intoNm, outNm), nodeDistNm, false);
+            return (Math.Min(CornerSpeed(ctx.Category, turnAngle, intoNm, outNm), GentleNodeCapKts(route, segIdx)), nodeDistNm, false);
         }
 
         double deflectionDeg = GeoMath.AbsBearingDifference(seg.Edge.DepartureBearing, next.Edge.DepartureBearing);
@@ -6504,7 +6773,8 @@ public sealed class GroundNavigator
     // The snapshot carries the active primitive and its playback state (GroundNavigatorDto.Playback). FromSnapshot holds it
     // back, and the owning phase's first SetupSegment after the restore resumes it (TryResumeRestoredPlayback) instead of
     // building a new primitive from the aircraft's pose, so a restore mid-curve goes on along the same curve. The speed plan
-    // is rebuilt from the route by that set-up, as for any other.
+    // and the chord chain are rebuilt from the route by that set-up, as for any other; the establish-straight gate is not
+    // re-decided there: its decision (ReacquireGateArmed) is carried and restored as it stood.
 
     public GroundNavigatorDto ToSnapshot() =>
         new()
@@ -6523,6 +6793,7 @@ public sealed class GroundNavigator
             AimedLineFilletFromNodeId = _aimedLineFilletFromNodeId,
             // A restored navigator not yet set up still holds the playback it was restored with.
             Playback = _currentPrimitive is { } primitive ? CapturePlayback(primitive) : _restoredPlayback,
+            ReacquireGateArmed = _reacquireArmed,
         };
 
     public static GroundNavigator FromSnapshot(GroundNavigatorDto dto) =>
@@ -6541,6 +6812,7 @@ public sealed class GroundNavigator
             _onAimedLineOverFillet = dto.OnAimedLineOverFillet,
             _aimedLineFilletFromNodeId = dto.AimedLineFilletFromNodeId,
             _restoredPlayback = dto.Playback,
+            _reacquireArmed = dto.ReacquireGateArmed,
         };
 
     /// <summary>
