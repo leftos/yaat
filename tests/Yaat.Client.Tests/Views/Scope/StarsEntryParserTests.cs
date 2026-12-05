@@ -471,6 +471,33 @@ public class StarsEntryParserTests
         Assert.Null(read?.Error);
     }
 
+    [Theory]
+    [InlineData("RP 1234", "1234")]
+    [InlineData("rp ab12", "AB12")]
+    public void RpAndAFlid_SendsTheFlidAsTheTrackRepositionParameter(string entry, string translation)
+    {
+        StarsEntryRead? read = StarsEntryParser.TryRead(entry);
+
+        Assert.Equal(StarsEntryNeed.ServerCommand, read?.Need);
+        Assert.Equal("TrackReposition", read?.ServerType);
+        Assert.Equal(translation, read?.Translation);
+        Assert.Equal("track reposition", read?.Gloss);
+        Assert.Null(read?.WithoutSlew);
+        Assert.Null(read?.Error);
+    }
+
+    /// <summary>Bare RP is the track reposition function with no parameter: its tracks, or a track and a location, come by click.</summary>
+    [Fact]
+    public void BareRp_IsTheTrackRepositionFunctionWithNoParameter()
+    {
+        StarsEntryRead? read = StarsEntryParser.TryRead("RP");
+
+        Assert.Equal(StarsEntryNeed.ServerCommand, read?.Need);
+        Assert.Equal("TrackReposition", read?.ServerType);
+        Assert.Equal("", read?.Translation);
+        Assert.Null(read?.Error);
+    }
+
     [Fact]
     public void BareDa_IsFormat()
     {

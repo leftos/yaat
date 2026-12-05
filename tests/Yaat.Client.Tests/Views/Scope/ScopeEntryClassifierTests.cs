@@ -454,6 +454,18 @@ public class ScopeEntryClassifierTests
     [InlineData("CO P1 AAL123")]
     public void Co_OnStars_ReadsAsStars(string entry) => Assert.Equal(ScopeEntryKind.Stars, Read(entry, ScopeProfileKind.Stars).Kind);
 
+    [Theory]
+    [InlineData("RP")]
+    [InlineData("RP 1234")]
+    public void Rp_OnMixed_WithNoOwner_ReadsAsStars(string entry) => Assert.Equal(ScopeEntryKind.Stars, Read(entry, ScopeProfileKind.Mixed).Kind);
+
+    [Fact]
+    public void Rp_OnMixed_ForAStarsOwnedTrack_ReadsAsStars() =>
+        Assert.Equal(
+            ScopeEntryKind.Stars,
+            ScopeEntryClassifier.Classify("RP 1234", ScopeProfileKind.Mixed, ScopeTemplates.StarsId, CommandScheme.Default()).Kind
+        );
+
     [Fact]
     public void BareMin_OnMixed_ReadsAsStars() => Assert.Equal(ScopeEntryKind.Stars, Read("MIN", ScopeProfileKind.Mixed).Kind);
 

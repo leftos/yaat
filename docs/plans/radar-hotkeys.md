@@ -43,7 +43,7 @@ Status codes: BOUND = works in YAAT Radar today; PARTIAL; NONE = nothing happens
 | Ctrl+F10 RANGE | DCB RANGE function; `RANGE` entry word exists (StarsEntryParser.cs:389) | NONE | none |
 | Ctrl+F11 WX | WX toggle | NONE | none |
 | Ins PREF SET | DCB PREF function | NONE | none |
-| F2 TRK RPOS | Track reposition ("RP" in preview) | NONE; no `RP` word in StarsEntryParser.cs:384-393 | none |
+| F2 TRK RPOS | Track reposition ("RP" in preview) | BOUND (slice 6): seeds `RP `; the three click forms complete it | none |
 | F3 INIT CNTL | Initiate track: F3, callsign, slew (stars.md:412) | BOUND (ScopeViewModel.Entry.cs:260) | none |
 | F4 TERM CNTL | Drop track (stars.md:414) | BOUND (:261) | none inside Radar; F4 is "Dump the selected item" in another window (USER_GUIDE.md:307, view unmeasured) |
 | F5 HND OFF | Handoff, accept, recall | BOUND (:262) | none |
@@ -151,7 +151,7 @@ STARS F1 swaps the callsign slot for the beacon code in `TrackPresenter` and for
 
 Slice 5 (built; STARS Ctrl+F-key DCB shortcuts, Ins PREF, as `ScopeKeyAction` rows in `ScopeKeyTable`, Ctrl+F10 RANGE seeding its word, and a typed `MAPS {n}` toggling the map; Ctrl+F4 LDR and Ctrl+F11 WX answer NOT SUPPORTED): route each to the DCB bar's existing handler (StarsDcbBar.cs); Ctrl+F1 CNTR to the centre/range recentre in ScopeViewModel.
 
-Slice 6 (STARS function words F2/F6/F9/F13): parser words and server commands; a separate plan item each (they are commands, not keys). F9 (YAAT-3459), F6 (YAAT-3460) and F13 (YAAT-3461) are built.
+Slice 6 (STARS function words F2/F6/F9/F13): parser words and server commands; a separate plan item each (they are commands, not keys). F9 (YAAT-3459), F6 (YAAT-3460), F13 (YAAT-3461) and F2 RP (YAAT-3462) are built.
 
 Slice 7 (ERAM editing and display keys): Ctrl+Del, Ctrl+Shift+B/O/D, PgUp/PgDn, then cursor keys last.
 

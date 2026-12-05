@@ -116,13 +116,47 @@ public sealed partial class ScopeViewModel
     // True while a click fill writes the entry, so its own write keeps the record.
     private bool _fillingFromClick;
 
+    // Whether the entry is an RP (StarsEntryParser.TrackRepositionType), and the owner kind of the track selected when its RP
+    // word went in (F2's seed or the typed word), which its dialect reads from until it has a first clicked track
+    // (RepositionOwnerTemplateId).
+    private bool _repositionOpen;
+    private string? _repositionSeedOwnerTemplateId;
+
     partial void OnEntryTextChanged(string value)
     {
         if (!_fillingFromClick)
         {
             _clickSlews.Clear();
+            SeedRepositionOwner(value);
         }
     }
+
+    // Keeps the selection's owner kind when the entry becomes an RP, and drops it when the entry stops being one; a click fill
+    // never reaches here, so neither the click nor the selection change it makes moves the RP's dialect.
+    private void SeedRepositionOwner(string value)
+    {
+        bool reposition = StarsEntryParser.TryRead(value.Trim()) is { ServerType: StarsEntryParser.TrackRepositionType };
+        if (reposition && !_repositionOpen)
+        {
+            _repositionSeedOwnerTemplateId = SelectedOwnerTemplateId;
+        }
+
+        _repositionOpen = reposition;
+    }
+
+    /// <summary>
+    /// The owner kind an entry reads its dialect from on Mixed: an open RP's own for its whole life
+    /// (<see cref="RepositionOwnerTemplateId"/>), whatever track is clicked or selected since, else
+    /// <paramref name="ownerTemplateId"/>, as the caller reads it for any other entry. Every path that reads an open RP's dialect
+    /// (a track click, the map hook, Enter, and the preview's reading, <see cref="EntryReading"/>, with its label and keys) reads
+    /// it here.
+    /// </summary>
+    private string? EntryOwnerFor(string? ownerTemplateId) => _repositionOpen ? RepositionOwnerTemplateId : ownerTemplateId;
+
+    // An open RP's owner kind: its first clicked track's when it has one (RepositionSlewsOf, forms 2 and 3), else the selection's
+    // when its RP word went in.
+    private string? RepositionOwnerTemplateId =>
+        (RepositionSlewsOf(EntryText, _clickSlews) is [var first, ..]) ? OwnerTemplateIdOf(first) : _repositionSeedOwnerTemplateId;
 
     // Records a click on callsign whose fill (fill) wrote the entry.
     private void FillFromClick(string callsign, Action fill)
@@ -165,12 +199,14 @@ public sealed partial class ScopeViewModel
     /// <summary>Whether the Scope draws ERAM's boxes (an ERAM, Mixed or EuroScope profile) rather than STARS's one area.</summary>
     public bool IsEramEntryLayout => ProfileKind != ScopeProfileKind.Stars;
 
-    /// <summary>How the entry being typed reads.</summary>
+    /// <summary>How the entry being typed reads: in the selected track's dialect, an open RP in its own (<see cref="EntryOwnerFor"/>).</summary>
     internal ScopeEntryReading EntryReading =>
-        ScopeEntryClassifier.Classify(EntryText, ProfileKind, SelectedOwnerTemplateId, Main.Preferences.CommandScheme);
+        ScopeEntryClassifier.Classify(EntryText, ProfileKind, EntryOwnerFor(SelectedOwnerTemplateId), Main.Preferences.CommandScheme);
 
-    // How a click on the track callsign reads the entry it fills: in its owner's dialect, with the user's command scheme.
-    private ScopeEntryContext FillContext(string callsign) => new(ProfileKind, OwnerTemplateIdOf(callsign), Main.Preferences.CommandScheme);
+    // How a click on the track callsign reads the entry it fills: in its owner's dialect (an open RP's own: EntryOwnerFor), with
+    // the user's command scheme.
+    private ScopeEntryContext FillContext(string callsign) =>
+        new(ProfileKind, EntryOwnerFor(OwnerTemplateIdOf(callsign)), Main.Preferences.CommandScheme);
 
     /// <summary>
     /// The owner kind of the selected track (<see cref="ScopeOwnerKind.TemplateIdFor"/>), which picks an entry's dialect on a
@@ -250,10 +286,10 @@ public sealed partial class ScopeViewModel
     }
 
     /// <summary>
-    /// Starts the entry a Radar key binds: STARS binds F3, F4, F5, F6 (DA), F7, F9 (VP), F11, F13 and Shift+F3 (CO), and End
+    /// Starts the entry a Radar key binds: STARS binds F2 (RP), F3, F4, F5, F6 (DA), F7, F9 (VP), F11, F13 and Shift+F3 (CO), and End
     /// for MIN; ERAM binds F1-F9 and Shift+F1 and Shift+F8. The seed starts in place of what the preview held and drops a pending
     /// <c>*T</c> anchor, as CRC's ResetInput does. The dialect is the profile's own; on Mixed it is the selected track's owner's,
-    /// and with no track selected or an unowned one a key only one dialect binds acts in that dialect, F9 (QB) and F6 (QU) act in
+    /// and with no track selected or an unowned one a key only one dialect binds acts in that dialect, F9 (QB), F6 (QU) and F2 (QP) act in
     /// ERAM's, and F13 and Shift+F3 start nothing.
     /// </summary>
     /// <returns>False when the key's dialect binds it no word, as for another key or a modifier.</returns>
@@ -478,7 +514,7 @@ public sealed partial class ScopeViewModel
         }
 
         FillTrack(callsign);
-        RunEntry(OwnerTemplateIdOf(callsign));
+        RunEntry(EntryOwnerFor(OwnerTemplateIdOf(callsign)));
     }
 
     /// <summary>
@@ -506,16 +542,19 @@ public sealed partial class ScopeViewModel
     private bool RunsOnLeftClick(string callsign) => (EntryText.Length > 0) && !AwaitsSecondClick && TakesOneClickedTrack(callsign);
 
     // Whether the entry takes the click and waits for another one (CRC's CurrentCommandRequiresTwoClickedItems): a *T line,
-    // whose press is its slew, and MIN, whose second clicked track runs it.
+    // whose press is its slew, MIN, whose second clicked track runs it, and an RP with no FLID and no track yet, whose second
+    // click (a track, or the map: TryCompleteRepositionAt) runs it.
     private bool AwaitsSecondClick =>
         RangeBearingEntryTakesPress
         || (StarsEntryParser.ReadRangeBearing(EntryText) is not null)
-        || (StarsEntryParser.TryRead(EntryText.Trim()) is { Need: StarsEntryNeed.MinimumSeparation });
+        || (StarsEntryParser.TryRead(EntryText.Trim()) is { Need: StarsEntryNeed.MinimumSeparation })
+        || (RepositionSlewsOf(EntryText, _clickSlews) is { Count: 0 });
 
-    // Whether the entry takes one clicked track and runs: a supported STARS entry read in the clicked track's dialect, or a
-    // dot command with text after the dot on a display that reads STARS for that track (a lone dot names no command).
+    // Whether the entry takes one clicked track and runs: a supported STARS entry read in the clicked track's dialect (an open
+    // RP's own: EntryOwnerFor), or a dot command with text after the dot on a display that reads STARS for that track (a lone dot
+    // names no command).
     private bool TakesOneClickedTrack(string callsign) =>
-        ScopeEntryClassifier.Classify(EntryText, ProfileKind, OwnerTemplateIdOf(callsign), Main.Preferences.CommandScheme) switch
+        ScopeEntryClassifier.Classify(EntryText, ProfileKind, EntryOwnerFor(OwnerTemplateIdOf(callsign)), Main.Preferences.CommandScheme) switch
         {
             { Kind: ScopeEntryKind.Stars, Supported: true } => true,
             { Kind: ScopeEntryKind.Dot } when EntryText.Trim().Length > 1 => ReadsStarsAt(callsign),
@@ -533,16 +572,26 @@ public sealed partial class ScopeViewModel
     /// </summary>
     private string? OwnerTemplateIdOf(string callsign) => (FindAircraft(callsign) is { } ac) ? EntryOwnerTemplateId(ac) : null;
 
-    /// <summary>Appends the clicked point to the entry: <paramref name="frd"/> when known, else its ERAM lat/long.</summary>
-    internal void FillPoint(LatLon point, string? frd)
+    /// <summary>
+    /// Appends the clicked point to the entry: <paramref name="frd"/> when known, else its ERAM lat/long. A <c>*T</c> entry takes
+    /// it as its slew, and an open RP of clicked tracks as its location (<see cref="TryCompleteRepositionAt"/>).
+    /// </summary>
+    /// <returns>True when the RP took the point, sent or kept open, so there is nothing left for Enter to run.</returns>
+    internal bool FillPoint(LatLon point, string? frd)
     {
         if (TryRunRangeBearingSlew(RblEndpoint.AtPoint(point, frd ?? "")))
         {
-            return;
+            return false;
+        }
+
+        if (TryCompleteRepositionAt(point))
+        {
+            return true;
         }
 
         SetEntry(ScopeEntryFill.Point(EntryText, point, frd));
         _entryHistoryIndex = -1;
+        return false;
     }
 
     /// <summary>
@@ -675,7 +724,7 @@ public sealed partial class ScopeViewModel
     /// False when nothing is typed (unless a <c>*T</c> anchor is pending, which answers FORMAT), or the entry is only the
     /// <c>$</c>, which has nothing to send.
     /// </returns>
-    public bool ExecuteEntry() => RunEntry(SelectedOwnerTemplateId);
+    public bool ExecuteEntry() => RunEntry(EntryOwnerFor(SelectedOwnerTemplateId));
 
     // Runs the entry, read in the dialect the owner kind ownerTemplateId picks on Mixed.
     private bool RunEntry(string? ownerTemplateId)
@@ -733,7 +782,7 @@ public sealed partial class ScopeViewModel
         }
 
         // A function the server runs as CRC's STARS does goes to its STARS dispatch.
-        if ((reading.Kind == ScopeEntryKind.Stars) && reading.Supported && (StarsServerEntry(entry, clicked) is { } serverEntry))
+        if ((reading.Kind == ScopeEntryKind.Stars) && reading.Supported && (StarsServerEntry(entry, clicked, clicks) is { } serverEntry))
         {
             await RunStarsServerEntryAsync(entry, serverEntry, seq);
             return;
@@ -788,9 +837,9 @@ public sealed partial class ScopeViewModel
 
     /// <summary>
     /// The slew a click gave <paramref name="entry"/>: when its last word is the callsign the last click filled, and the entry
-    /// without that word reads, in the clicked track's dialect, as a STARS entry whose CRC form ends in a slew (one with an
-    /// answer for no slew, bare <c>HND</c>, bare <c>*J</c>/<c>*P</c>, or a server function), that track and the entry without its callsign; null
-    /// otherwise, so a typed trailing callsign reads as typed.
+    /// without that word reads, in the clicked track's dialect (an open RP's own: <see cref="EntryOwnerFor"/>), as a STARS entry
+    /// whose CRC form ends in a slew (one with an answer for no slew, bare <c>HND</c>, bare <c>*J</c>/<c>*P</c>, or a server
+    /// function), that track and the entry without its callsign; null otherwise, so a typed trailing callsign reads as typed.
     /// </summary>
     private ScopeSlew? ClickedSlew(string entry, IReadOnlyList<string> clicks)
     {
@@ -803,7 +852,7 @@ public sealed partial class ScopeViewModel
         string rest = entry[..space].TrimEnd();
         string callsign = clicks[^1];
         bool stars =
-            ScopeEntryClassifier.Classify(rest, ProfileKind, OwnerTemplateIdOf(callsign), Main.Preferences.CommandScheme).Kind
+            ScopeEntryClassifier.Classify(rest, ProfileKind, EntryOwnerFor(OwnerTemplateIdOf(callsign)), Main.Preferences.CommandScheme).Kind
             == ScopeEntryKind.Stars;
         return (stars && EndsInSlew(StarsEntryParser.TryRead(rest)) && (FindAircraft(callsign) is { } ac)) ? new ScopeSlew(ac, rest, true) : null;
     }
@@ -970,9 +1019,15 @@ public sealed partial class ScopeViewModel
     // The server function a STARS entry reads as (StarsEntryNeed.ServerCommand): its function, the translation of the entry
     // without its clicked callsign as the parameter text, and its slew's callsign. An entry that acts on CRC's slew (a VP voice
     // letter: WithoutSlew) takes the clicked track, else the selected one, as every Scope slew entry does; with neither it is
-    // null, so ResolveEntry answers its WithoutSlew and nothing is sent. Null for any other entry.
-    private ScopeStarsEntryDto? StarsServerEntry(string entry, ScopeSlew? clicked)
+    // null, so ResolveEntry answers its WithoutSlew and nothing is sent. An RP of clicked tracks only (clicks, the entry's click
+    // record) sends them as its two slews, never as text. Null for any other entry.
+    private ScopeStarsEntryDto? StarsServerEntry(string entry, ScopeSlew? clicked, IReadOnlyList<string> clicks)
     {
+        if (RepositionSlewsOf(entry, clicks) is { } slews)
+        {
+            return RepositionEntry(slews, null);
+        }
+
         if (StarsEntryParser.TryRead(clicked?.Text ?? entry) is not { Need: StarsEntryNeed.ServerCommand, ServerType: { } type } read)
         {
             return null;
@@ -982,6 +1037,57 @@ public sealed partial class ScopeViewModel
         AircraftModel? slew = needsSlew ? (clicked?.Aircraft ?? Main.SelectedAircraft) : clicked?.Aircraft;
         return (needsSlew && (slew is null)) ? null : new ScopeStarsEntryDto(type, read.Translation, slew?.Callsign, null, null, null);
     }
+
+    // The clicked tracks of an RP entry whose text after the word is only the tracks its clicks filled, in order (CRC's slew
+    // forms 2 and 3: no track yet, a first slew, or both); null for any other entry, an RP with a typed FLID included (form 1,
+    // which runs on its one clicked track as any server function does).
+    private static IReadOnlyList<string>? RepositionSlewsOf(string entry, IReadOnlyList<string> clicks) =>
+        (
+            (clicks.Count <= 2)
+            && (StarsEntryParser.TryRead(entry.Trim()) is { ServerType: StarsEntryParser.TrackRepositionType } read)
+            && (read.Translation ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).SequenceEqual(clicks, StringComparer.OrdinalIgnoreCase)
+        )
+            ? clicks
+            : null;
+
+    // An RP of clicked tracks as the server's TrackReposition takes it: the first slew, then the second slew or the clicked map
+    // location, and no parameter text.
+    private static ScopeStarsEntryDto RepositionEntry(IReadOnlyList<string> slews, LatLon? location) =>
+        new(
+            StarsEntryParser.TrackRepositionType,
+            null,
+            slews.ElementAtOrDefault(0),
+            slews.ElementAtOrDefault(1),
+            null,
+            (location is { } at) ? new ScopeLatLonDto(at.Lat, at.Lon) : null
+        );
+
+    // A left click on the map while an RP of clicked tracks reads as STARS (CRC's form 2): after its first slew the point is the
+    // reposition target and the entry runs; before any slew the click is taken and does nothing, the entry staying open and
+    // nothing sent. False for any other entry, whose click fills the point as before.
+    private bool TryCompleteRepositionAt(LatLon point)
+    {
+        if ((RepositionSlewsOf(EntryText, _clickSlews) is not { } slews) || !RepositionReadsStars)
+        {
+            return false;
+        }
+
+        if (slews.Count == 1)
+        {
+            string entry = EntryText.Trim();
+            ScopeStarsEntryDto dto = RepositionEntry(slews, point);
+            TakeEntry(entry);
+            LastEntryRun = RunStarsServerEntryAsync(entry, dto, ++_entrySeq);
+        }
+
+        return true;
+    }
+
+    // Whether the RP entry reads as STARS in its own dialect (EntryOwnerFor): its first slew's owner's, else the selection's when
+    // its RP word went in.
+    private bool RepositionReadsStars =>
+        ScopeEntryClassifier.Classify(EntryText, ProfileKind, EntryOwnerFor(SelectedOwnerTemplateId), Main.Preferences.CommandScheme).Kind
+        == ScopeEntryKind.Stars;
 
     // A STARS function the server runs, the run numbered seq: in the history as typed, then to the server's STARS dispatch. An
     // acceptance with a readout shows its lines, as CRC's readout area does; one without answers as any accepted STARS entry

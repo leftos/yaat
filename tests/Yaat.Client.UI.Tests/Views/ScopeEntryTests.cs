@@ -778,6 +778,451 @@ public class ScopeEntryTests
         }
     }
 
+    /// <summary>RP's form 1: a typed FLID then a click on a track sends the FLID as the parameter and the track as the first slew.</summary>
+    [AvaloniaFact]
+    public async Task Rp_WithATypedFlid_ThenAClickOnATrack_SendsTheFlidAndTheTrack()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            AddAircraft(main, "AAL1", 5000);
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+            };
+
+            Assert.True(scope.StartKeyEntry(Key.F2, KeyModifiers.None));
+            Assert.True(scope.TypeEntryText("1234"));
+            scope.LeftClickTrack("AAL1");
+            await scope.LastEntryRun;
+
+            Assert.Equal(new ScopeStarsEntryDto("TrackReposition", "1234", "AAL1", null, null, null), sent);
+        }
+    }
+
+    /// <summary>RP's form 2: a click on a track waits; a click on the empty map then sends the track and the point as the location.</summary>
+    [AvaloniaFact]
+    public async Task Rp_ThenAClickOnATrack_ThenOnTheMap_SendsTheTrackAndTheLocation()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            AddAircraft(main, "AAL1", 5000);
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+            };
+
+            Assert.True(scope.StartKeyEntry(Key.F2, KeyModifiers.None));
+            scope.LeftClickTrack("AAL1");
+            Assert.Null(sent);
+            Assert.Equal("RP AAL1", scope.EntryText);
+
+            scope.FillPoint(new LatLon(37.5, -122.25), "OAK090010");
+            await scope.LastEntryRun;
+
+            Assert.Equal(new ScopeStarsEntryDto("TrackReposition", null, "AAL1", null, null, new ScopeLatLonDto(37.5, -122.25)), sent);
+            Assert.Equal("", scope.EntryText);
+        }
+    }
+
+    /// <summary>RP's form 3: a click on a track waits; a click on a second track sends both as the two slews.</summary>
+    [AvaloniaFact]
+    public async Task Rp_ThenClicksOnTwoTracks_SendsBothTracks()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            AddAircraft(main, "AAL1", 5000);
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+            };
+
+            AddAircraft(main, "UAL2", 6000);
+            Assert.True(scope.StartKeyEntry(Key.F2, KeyModifiers.None));
+            scope.LeftClickTrack("AAL1");
+            Assert.Null(sent);
+
+            scope.LeftClickTrack("UAL2");
+            await scope.LastEntryRun;
+
+            Assert.Equal(new ScopeStarsEntryDto("TrackReposition", null, "AAL1", "UAL2", null, null), sent);
+        }
+    }
+
+    /// <summary>An empty-map click before RP has a track leaves the entry open and sends nothing.</summary>
+    [AvaloniaFact]
+    public async Task Rp_ThenAClickOnTheEmptyMap_KeepsTheEntryOpenAndSendsNothing()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            AddAircraft(main, "AAL1", 5000);
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+            };
+
+            Assert.True(scope.StartKeyEntry(Key.F2, KeyModifiers.None));
+
+            scope.FillPoint(new LatLon(37.5, -122.25), "OAK090010");
+            await scope.LastEntryRun;
+
+            Assert.Null(sent);
+            Assert.Equal("RP ", scope.EntryText);
+        }
+    }
+
+    /// <summary>Esc cancels an open RP: its clicked track is dropped, so a new RP's map click sends nothing.</summary>
+    [AvaloniaFact]
+    public async Task Rp_EscAfterItsFirstTrack_DropsTheTrack()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            AddAircraft(main, "AAL1", 5000);
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+            };
+
+            Assert.True(scope.StartKeyEntry(Key.F2, KeyModifiers.None));
+            scope.LeftClickTrack("AAL1");
+
+            Assert.True(scope.ClearEntry());
+            Assert.Equal("", scope.EntryText);
+            Assert.True(scope.StartKeyEntry(Key.F2, KeyModifiers.None));
+            scope.FillPoint(new LatLon(37.5, -122.25), "OAK090010");
+            await scope.LastEntryRun;
+
+            Assert.Null(sent);
+            Assert.Equal("RP ", scope.EntryText);
+        }
+    }
+
+    // RP on Mixed: the STARS-owned AAL1 selected, and N999 unowned at 200 NM, where the Mixed template draws it as ERAM.
+    private static async Task<(
+        MainViewModel Main,
+        ScopeViewModel Scope,
+        Window Window,
+        List<ScopeStarsEntryDto> Stars,
+        List<ScopeEramEntryDto> Eram
+    )> MixedRpScopeAsync()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        FocusCanvas(window, view);
+        main.PickScopeProfileByHand(ScopeProfileKind.Mixed);
+        scope.RangeNm = 200;
+        Assert.Equal(ScopeTemplates.EramId, scope.EffectiveBand.Unowned);
+        AddAircraft(main, "N999", 5000);
+        SelectStarsOwnedTrack(main);
+        var stars = new List<ScopeStarsEntryDto>();
+        scope.StarsEntrySender = dto =>
+        {
+            stars.Add(dto);
+            return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+        };
+        var eram = new List<ScopeEramEntryDto>();
+        scope.EramEntrySender = dto =>
+        {
+            eram.Add(dto);
+            return Task.FromResult(new ScopeEramEntryResultDto(true, ["ACCEPT"], null));
+        };
+        return (main, scope, window, stars, eram);
+    }
+
+    // A left click on a track with text in the preview, as the canvas routes it (ScopeView's OnAircraftFillRequested).
+    private static async Task LeftClickTrackAsync(ScopeViewModel scope, string callsign)
+    {
+        scope.LeftClickTrack(callsign);
+        scope.SelectAircraft(callsign);
+        await scope.LastEntryRun;
+    }
+
+    /// <summary>
+    /// On Mixed, RP's form 1 onto an unowned track that reads as ERAM still reads as STARS, the dialect of the track selected when
+    /// RP went in: the click sends the FLID and the track to the STARS dispatch, and nothing goes to ERAM's.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Rp_OnMixed_WithATypedFlid_OntoAnEramReadTrack_SendsTheStarsReposition()
+    {
+        (_, ScopeViewModel scope, Window window, List<ScopeStarsEntryDto> stars, List<ScopeEramEntryDto> eram) = await MixedRpScopeAsync();
+        try
+        {
+            Assert.True(scope.StartKeyEntry(Key.F2, KeyModifiers.None));
+            Assert.True(scope.TypeEntryText("1234"));
+            await LeftClickTrackAsync(scope, "N999");
+            scope.ExecuteEntry();
+            await scope.LastEntryRun;
+
+            Assert.Equal([new ScopeStarsEntryDto("TrackReposition", "1234", "N999", null, null, null)], stars);
+            Assert.Empty(eram);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>On Mixed, RP's form 3 whose second track reads as ERAM still reads as STARS, its first track's dialect: both tracks go.</summary>
+    [AvaloniaFact]
+    public async Task Rp_OnMixed_ThenAStarsTrack_ThenAnEramReadTrack_SendsBothTracks()
+    {
+        (_, ScopeViewModel scope, Window window, List<ScopeStarsEntryDto> stars, List<ScopeEramEntryDto> eram) = await MixedRpScopeAsync();
+        try
+        {
+            Assert.True(scope.StartKeyEntry(Key.F2, KeyModifiers.None));
+            await LeftClickTrackAsync(scope, "AAL1");
+            Assert.Empty(stars);
+            await LeftClickTrackAsync(scope, "N999");
+
+            Assert.Equal([new ScopeStarsEntryDto("TrackReposition", null, "AAL1", "N999", null, null)], stars);
+            Assert.Empty(eram);
+            Assert.Equal("", scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>After RP's form 3 is sent on Mixed, a click on the map sends nothing more.</summary>
+    [AvaloniaFact]
+    public async Task Rp_OnMixed_AfterFormThreeIsSent_AMapClickSendsNothingMore()
+    {
+        (_, ScopeViewModel scope, Window window, List<ScopeStarsEntryDto> stars, List<ScopeEramEntryDto> eram) = await MixedRpScopeAsync();
+        try
+        {
+            Assert.True(scope.StartKeyEntry(Key.F2, KeyModifiers.None));
+            await LeftClickTrackAsync(scope, "AAL1");
+            await LeftClickTrackAsync(scope, "N999");
+            Assert.Single(stars);
+
+            scope.FillPoint(new LatLon(37.5, -122.25), "OAK090010");
+            await scope.LastEntryRun;
+
+            Assert.Single(stars);
+            Assert.Empty(eram);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // A track drawn at the canvas point screen.
+    private static AircraftModel AddOnScreen(MainViewModel main, ScopeCanvas canvas, string callsign, Point screen)
+    {
+        (double lat, double lon) = canvas.Viewport.ScreenToLatLon((float)screen.X, (float)screen.Y);
+        AircraftModel ac = AddAircraft(main, callsign, 5000);
+        ac.Position = new LatLon(lat, lon);
+        Dispatcher.UIThread.RunJobs();
+        return ac;
+    }
+
+    // A click on the canvas at canvasPoint, through the window's pointer input.
+    private static void ClickCanvas(Window window, ScopeView view, Point canvasPoint, MouseButton button)
+    {
+        Point? inWindow = view.Canvas.TranslatePoint(canvasPoint, window);
+        Assert.NotNull(inWindow);
+        window.MouseDown(inWindow.Value, button);
+        window.MouseUp(inWindow.Value, button);
+        Settle(window);
+    }
+
+    // The empty map, away from the canvas centre FocusCanvas presses, from RpTrackAt and from the entry areas.
+    private static readonly Point RpMapPoint = new(650, 150);
+
+    private static readonly Point RpTrackAt = new(250, 250);
+
+    // An open RP on the shown Scope, the STARS-owned AAL1 drawn at RpTrackAt and selected; its STARS sends collect in the list.
+    private static async Task<(MainViewModel Main, ScopeViewModel Scope, ScopeView View, Window Window, List<ScopeStarsEntryDto> Stars)> ShownRpAsync(
+        ScopeProfileKind profile
+    )
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(profile);
+        FocusCanvas(window, view);
+        AircraftModel aal1 = AddOnScreen(main, view.Canvas, "AAL1", RpTrackAt);
+        aal1.OwnerSectorCode = "1A";
+        main.SelectedAircraft = aal1;
+        Settle(window);
+        var stars = new List<ScopeStarsEntryDto>();
+        scope.StarsEntrySender = dto =>
+        {
+            stars.Add(dto);
+            return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+        };
+        Assert.True(scope.StartKeyEntry(Key.F2, KeyModifiers.None));
+        Assert.Equal("RP ", scope.EntryText);
+        return (main, scope, view, window, stars);
+    }
+
+    /// <summary>On Mixed a middle click on the map before RP has a track sends nothing and leaves the entry open.</summary>
+    [AvaloniaFact]
+    public async Task Rp_OnMixed_AMiddleClickOnTheMapBeforeATrack_SendsNothing()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window, List<ScopeStarsEntryDto> stars) = await ShownRpAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            ClickCanvas(window, view, RpMapPoint, MouseButton.Middle);
+            await scope.LastEntryRun;
+
+            Assert.Empty(stars);
+            Assert.Equal("RP ", scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>On Mixed a middle click on the map after RP's first track sends form 2 exactly once, with the point.</summary>
+    [AvaloniaFact]
+    public async Task Rp_OnMixed_ThenATrack_ThenAMiddleClickOnTheMap_SendsTheRepositionOnce()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window, List<ScopeStarsEntryDto> stars) = await ShownRpAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            await LeftClickTrackAsync(scope, "AAL1");
+            Assert.Equal("RP AAL1", scope.EntryText);
+
+            ClickCanvas(window, view, RpMapPoint, MouseButton.Middle);
+            await scope.LastEntryRun;
+
+            ScopeStarsEntryDto sent = Assert.Single(stars);
+            Assert.Equal(("TrackReposition", "AAL1", (string?)null), (sent.Type, sent.Track1, sent.Track2));
+            Assert.NotNull(sent.Location2);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>
+    /// The canvas gate takes an open RP's clicks: a press on a track fills it as the first track, and a press on the map then
+    /// sends the track and the point.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Rp_OnTheCanvas_APressOnATrack_ThenOnTheMap_SendsTheTrackAndTheLocation()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window, List<ScopeStarsEntryDto> stars) = await ShownRpAsync(ScopeProfileKind.Stars);
+        try
+        {
+            Assert.True(scope.FillsOnLeftClick("AAL1"));
+            ClickCanvas(window, view, RpTrackAt, MouseButton.Left);
+            Assert.Equal("RP AAL1", scope.EntryText);
+            Assert.Empty(stars);
+
+            Assert.True(scope.FillsOnLeftClick(null));
+            ClickCanvas(window, view, RpMapPoint, MouseButton.Left);
+            await scope.LastEntryRun;
+
+            ScopeStarsEntryDto sent = Assert.Single(stars);
+            Assert.Equal(("TrackReposition", "AAL1", (string?)null), (sent.Type, sent.Track1, sent.Track2));
+            Assert.NotNull(sent.Location2);
+            Assert.Equal("", scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>The canvas gate takes a map press with a bare RP open: nothing is sent and the entry stays open.</summary>
+    [AvaloniaFact]
+    public async Task Rp_OnTheCanvas_APressOnTheMapBeforeATrack_SendsNothing()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window, List<ScopeStarsEntryDto> stars) = await ShownRpAsync(ScopeProfileKind.Stars);
+        try
+        {
+            Assert.True(scope.FillsOnLeftClick(null));
+            ClickCanvas(window, view, RpMapPoint, MouseButton.Left);
+            await scope.LastEntryRun;
+
+            Assert.Empty(stars);
+            Assert.Equal("RP ", scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>
+    /// On Mixed an RP keeps reading as the STARS RP when the selection moves off its STARS-owned track without a click on the
+    /// canvas (to an ERAM-owned track, or to none): its label stays.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Rp_OnMixed_WhenTheSelectionChangesWithoutAClick_StillReadsAsTheStarsRp()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectStarsOwnedTrack(main);
+            Assert.True(scope.StartKeyEntry(Key.F2, KeyModifiers.None));
+            Settle(window);
+            Assert.StartsWith("STARS RP", Lines(view.EntryLayer.EramPreview)[0], StringComparison.Ordinal);
+
+            SelectEramOwnedTrack(main);
+            Settle(window);
+            Assert.Equal(ScopeEntryKind.Stars, scope.EntryReading.Kind);
+            Assert.StartsWith("STARS RP", Lines(view.EntryLayer.EramPreview)[0], StringComparison.Ordinal);
+
+            main.SelectedAircraft = null;
+            Settle(window);
+            Assert.Equal(ScopeEntryKind.Stars, scope.EntryReading.Kind);
+            Assert.StartsWith("STARS RP", Lines(view.EntryLayer.EramPreview)[0], StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>A map click with any other entry open fills the point as it always has, and sends nothing.</summary>
+    [AvaloniaFact]
+    public async Task AMapClick_WithNoRpEntryOpen_FillsThePointAsBefore()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Stars;
+            AddAircraft(main, "AAL1", 5000);
+            ScopeStarsEntryDto? sent = null;
+            scope.StarsEntrySender = dto =>
+            {
+                sent = dto;
+                return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
+            };
+
+            Assert.True(scope.TypeEntryText("DA N123"));
+            LatLon point = new(37.5, -122.25);
+
+            scope.FillPoint(point, "OAK090010");
+
+            Assert.Null(sent);
+            Assert.Equal(ScopeEntryFill.Point("DA N123", point, "OAK090010"), scope.EntryText);
+        }
+    }
+
     /// <summary>A STARS function the server refuses shows the refusal as CRC's preview does: upper-cased, no trailing period.</summary>
     [AvaloniaFact]
     public async Task AStarsServerRefusal_ShowsAsCrcsPreviewDoes()
@@ -3150,8 +3595,29 @@ public class ScopeEntryTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task F2_OnMixed_WithAStarsOwnedTrackSelected_StartsTheRpEntry()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectStarsOwnedTrack(main);
+            Type(window, "FH");
+            List<bool> handled = WatchHandled(view);
+
+            window.DispatchKey(Key.F2);
+
+            Assert.Equal("RP ", scope.EntryText);
+            Assert.Equal([true], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTheory]
-    [InlineData(Key.F2, RawInputModifiers.None)]
     [InlineData(Key.F8, RawInputModifiers.None)]
     [InlineData(Key.F1, RawInputModifiers.Shift)]
     [InlineData(Key.F8, RawInputModifiers.Shift)]

@@ -19,7 +19,7 @@ internal sealed record ScopeKeyBinding(Key Key, KeyModifiers Modifiers, ScopePro
 
     /// <summary>
     /// Whether, on Mixed with no owned track selected, this row's dialect takes the key even though the other dialect binds it
-    /// too (ERAM's F9 stays QB and its F6 QU there; STARS's VP and DA need a STARS-owned track).
+    /// too (ERAM's F9 stays QB, its F6 QU and its F2 QP there; STARS's VP, DA and RP need a STARS-owned track).
     /// </summary>
     public bool WinsUnownedMixed { get; init; }
 
@@ -95,6 +95,7 @@ internal static class ScopeKeyTable
 {
     private static readonly ScopeKeyBinding[] Bindings =
     [
+        new(Key.F2, KeyModifiers.None, ScopeProfileKind.Stars, "RP "),
         new(Key.F3, KeyModifiers.None, ScopeProfileKind.Stars, "INIT "),
         new(Key.F4, KeyModifiers.None, ScopeProfileKind.Stars, "TERM "),
         new(Key.F5, KeyModifiers.None, ScopeProfileKind.Stars, "HND "),
@@ -117,7 +118,7 @@ internal static class ScopeKeyTable
         StarsAction(Key.F11, KeyModifiers.Control, ScopeKeyAction.Weather, "WX"),
         StarsAction(Key.Insert, KeyModifiers.None, ScopeKeyAction.PrefSet, "PREF SET"),
         new(Key.F1, KeyModifiers.None, ScopeProfileKind.Eram, "QF "),
-        new(Key.F2, KeyModifiers.None, ScopeProfileKind.Eram, "QP "),
+        new(Key.F2, KeyModifiers.None, ScopeProfileKind.Eram, "QP ") { WinsUnownedMixed = true },
         new(Key.F3, KeyModifiers.None, ScopeProfileKind.Eram, "QT "),
         new(Key.F4, KeyModifiers.None, ScopeProfileKind.Eram, "QX "),
         new(Key.F5, KeyModifiers.None, ScopeProfileKind.Eram, "QZ "),
@@ -224,8 +225,8 @@ internal static class ScopeKeyTable
 
     /// <summary>
     /// The dialect <paramref name="key"/> with <paramref name="modifiers"/> acts in on Mixed when no owned track decides it: the
-    /// dialect of the row marked to win there (<see cref="ScopeKeyBinding.WinsUnownedMixed"/>: ERAM's F9 and F6, which stay QB
-    /// and QU unless a STARS-owned track is selected); none for a key whose only row needs an owned track there
+    /// dialect of the row marked to win there (<see cref="ScopeKeyBinding.WinsUnownedMixed"/>: ERAM's F9, F6 and F2, which stay
+    /// QB, QU and QP unless a STARS-owned track is selected); none for a key whose only row needs an owned track there
     /// (<see cref="ScopeKeyBinding.OwnedTrackOnlyOnMixed"/>: STARS's F13 and Shift+F3, CO); else the one dialect that binds the
     /// key (<see cref="OnlyDialectOf(Key, KeyModifiers)"/>).
     /// </summary>

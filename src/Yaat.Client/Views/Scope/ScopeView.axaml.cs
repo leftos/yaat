@@ -42,18 +42,20 @@ namespace Yaat.Client.Views.Scope;
 /// (<see cref="ScopeViewModel.LeftClickTrack"/>), opening no menu and toggling no lock, unless the entry already names that
 /// track (its pilot entry first, or any entry last), where the click acts as with an empty preview
 /// (<see cref="ScopeViewModel.FillsOnLeftClick"/>); a left click on the map fills the
-/// point (<see cref="ScopeViewModel.FillPoint"/>). A middle click takes the row <see cref="ScopeMiddleClick"/> picks: on an
+/// point (<see cref="ScopeViewModel.FillPoint"/>), or is the location of an open RP entry whose first track is clicked.
+/// A middle click takes the row <see cref="ScopeMiddleClick"/> picks: on an
 /// ERAM block it fills the track into a non-empty preview and runs it, or with an empty preview runs <c>QF</c> on Field A and
 /// acts as a plain left click on the HSF indicator, the VCI cell or a field with a menu;
 /// on a STARS or EuroScope block it toggles the highlight; on the map with the ERAM layout it fills the point into a
-/// non-empty preview and runs it. The measuring tool comes before every left-click rung above: Alt+left-drag measures between
+/// non-empty preview and runs it, unless an open RP takes the point (its location, or nothing before its first track), when
+/// nothing more runs. The measuring tool comes before every left-click rung above: Alt+left-drag measures between
 /// the press and the release whether or not the tool is armed (an Alt-click anchors and arms it); while it is armed (Ctrl+M,
 /// Cmd+M on macOS, which also says so in the response) a left click picks an endpoint, latching an aircraft under it, and a
 /// right click cancels it, opening no menu; each pick's status shows in the response (<see cref="ScopeViewModel.PickMeasurePoint"/>).
 /// Ctrl+Shift+T (Cmd+Shift+T on macOS) turns top-down mode on or off through
 /// <c>.scope tdm</c>, as the TDM button does. Typing goes to the Scope's entry (<see cref="ScopeEntryLayer"/>) while the canvas has the focus,
 /// which any press on it gives: printable text adds to the entry, Backspace edits it, Up and Down walk its history, Ctrl+R
-/// (Cmd+R on macOS) recalls the last entry on ERAM and Mixed, and Enter runs it; F3, F4, F5, F6, F7, F9, F11, F13 and Shift+F3 start
+/// (Cmd+R on macOS) recalls the last entry on ERAM and Mixed, and Enter runs it; F2, F3, F4, F5, F6, F7, F9, F11, F13 and Shift+F3 start
 /// their STARS function entries and End starts MIN (on Mixed, per the selected track's dialect); other chords, Tab and function keys pass on.
 /// Esc, in order: leaves a view-card move to the floating-view layer, else takes the measuring tool's own prompt with the
 /// measurement, else clears the entry and its response, else drops an Alt-drag in flight, else cancels the Scope's measurement,
@@ -359,7 +361,7 @@ public partial class ScopeView : UserControl
         }
     }
 
-    // A key the profile's key table binds starts its entry (F3, F4, F5, F6, F7, F9, F11, F13, Shift+F3, End and Ctrl+F10 on STARS;
+    // A key the profile's key table binds starts its entry (F2, F3, F4, F5, F6, F7, F9, F11, F13, Shift+F3, End and Ctrl+F10 on STARS;
     // F1-F9, Shift+F1 and Shift+F8 on ERAM) or runs its action (CRC's STARS DCB keys, Ctrl+F1 to Ctrl+F11 and Ins); a key the table binds
     // nowhere, or with another modifier, passes on. On macOS Cmd reads as Ctrl, as the Radar's other action chords do.
     private static bool RunScopeKey(ScopeViewModel vm, KeyEventArgs e)
@@ -1003,7 +1005,8 @@ public partial class ScopeView : UserControl
         }
     }
 
-    // A middle click on the map: with the ERAM layout and text in the preview, the point fills the entry and it runs.
+    // A middle click on the map: with the ERAM layout and text in the preview, the point fills the entry and it runs, unless an
+    // open RP took the point (FillPoint), which leaves Enter nothing to run.
     private void OnMapMiddleClicked(LatLon point)
     {
         if (
@@ -1014,8 +1017,10 @@ public partial class ScopeView : UserControl
             )
         )
         {
-            vm.FillPoint(point, DescribePoint(vm, point));
-            vm.ExecuteEntry();
+            if (!vm.FillPoint(point, DescribePoint(vm, point)))
+            {
+                vm.ExecuteEntry();
+            }
         }
     }
 

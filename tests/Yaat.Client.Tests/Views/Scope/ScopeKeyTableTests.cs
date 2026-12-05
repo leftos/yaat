@@ -87,7 +87,6 @@ public class ScopeKeyTableTests
 
     [Theory]
     [InlineData(Key.F1)]
-    [InlineData(Key.F2)]
     [InlineData(Key.F8)]
     [InlineData(Key.Home)]
     [InlineData(Key.PageUp)]
@@ -170,6 +169,18 @@ public class ScopeKeyTableTests
     }
 
     [Fact]
+    public void OnStars_F2_FindsTheTrackRepositionWord() =>
+        Assert.Equal("RP ", ScopeKeyTable.Find(Key.F2, KeyModifiers.None, ScopeProfileKind.Stars)?.Word);
+
+    [Fact]
+    public void F2_IsBoundInBothDialects_AndListedAsTheStarsRpChord()
+    {
+        Assert.Equal([ScopeProfileKind.Stars, ScopeProfileKind.Eram], ScopeKeyTable.DialectsOf(Key.F2, KeyModifiers.None));
+        Assert.Equal("QP ", ScopeKeyTable.Find(Key.F2, KeyModifiers.None, ScopeProfileKind.Eram)?.Word);
+        Assert.Contains(("Radar STARS RP", "F2"), ScopeKeyTable.ChordsFor(mac: false));
+    }
+
+    [Fact]
     public void OnStars_F13_AndShiftF3_FindTheCoordinationWord()
     {
         Assert.Equal("CO ", ScopeKeyTable.Find(Key.F13, KeyModifiers.None, ScopeProfileKind.Stars)?.Word);
@@ -207,6 +218,7 @@ public class ScopeKeyTableTests
     {
         Assert.Equal(ScopeProfileKind.Eram, ScopeKeyTable.UnownedMixedDialectOf(Key.F9, KeyModifiers.None));
         Assert.Equal(ScopeProfileKind.Eram, ScopeKeyTable.UnownedMixedDialectOf(Key.F6, KeyModifiers.None));
+        Assert.Equal(ScopeProfileKind.Eram, ScopeKeyTable.UnownedMixedDialectOf(Key.F2, KeyModifiers.None));
         Assert.Null(ScopeKeyTable.UnownedMixedDialectOf(Key.F3, KeyModifiers.None));
         Assert.Equal(ScopeProfileKind.Stars, ScopeKeyTable.UnownedMixedDialectOf(Key.F11, KeyModifiers.None));
         Assert.Equal(ScopeProfileKind.Eram, ScopeKeyTable.UnownedMixedDialectOf(Key.F1, KeyModifiers.None));
