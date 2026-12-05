@@ -61,6 +61,9 @@ public class Yaat3425SfoLuaw28LSpinTests(ITestOutputHelper output)
     /// </summary>
     private const double MaxTotalRotationDeg = 130.0;
 
+    /// <summary>The general taxi tracking bound (ft): how far off a taxiway's centreline the aircraft may stop or track.</summary>
+    private const double MaxCentrelineOffsetFt = 5.0;
+
     /// <summary>
     /// The graph route must open on a bearing the navigator flies without an entry-alignment turn: within
     /// <see cref="GroundNavigator.EntryAlignmentThresholdDeg"/> of the nose. Fails today: the first segment is the
@@ -169,6 +172,58 @@ public class Yaat3425SfoLuaw28LSpinTests(ITestOutputHelper output)
             );
             Assert.True(totalDeg < MaxTotalRotationDeg, $"{Callsign} rotated {totalDeg:F1}° in total lining up (the turn onto 28L is ~96°)");
             Assert.True(linedUp, $"{Callsign} never reached LinedUpAndWaiting within 120 s of the LUAW");
+        }
+    }
+
+    /// <summary>
+    /// YAAT-3468: AAL436 taxis up F to hold short of 28L at node 296, the stop target at the end of the chord chain. It must stop on
+    /// F's centreline (the line through 296 and the route node before it) within the general taxi tracking bound of 5 ft: the pre-turn
+    /// blend stands down at a stop target on a chain, as the chain lead does, rather than leaning toward the 296-297 corner the taxi
+    /// never turns (5.14 ft before the stand-down, 3.18 ft after). Measured before the LUAW.
+    /// </summary>
+    [Fact]
+    public void Aal436_HoldingShortOfTheRunwayAtF_StopsOnFsCentreline()
+    {
+        RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
+        SimulationEngine? engine = BuildEngine();
+        if ((archive is null) || (engine is null))
+        {
+            output.WriteLine("SKIP: recording or navdata not available");
+            return;
+        }
+
+        using (archive)
+        {
+            SessionRecording recording = archive.ToBaseSessionRecording();
+            engine.Replay(recording, 0);
+            TimedSnapshot? snap = archive.ReadSnapshotAt(RestoreSeconds);
+            Assert.NotNull(snap);
+            engine.RestoreFromSnapshot(snap.State);
+            engine.FastForwardTo(LuawReplaySeconds - 2, recording.Actions);
+
+            AircraftState? ac = engine.FindAircraft(Callsign);
+            Assert.NotNull(ac);
+            Assert.True(ac.GroundSpeed < 0.5, $"{Callsign} is still moving ({ac.GroundSpeed:F2} kt) before the LUAW, not holding short");
+
+            TaxiRoute? route = ac.ActiveOrStoredTaxiRoute;
+            Assert.NotNull(route);
+            TaxiRouteSegment? intoF296 = route.Segments.LastOrDefault(s => s.ToNodeId == 296);
+            Assert.NotNull(intoF296);
+
+            LatLon from = intoF296.Edge.FromNode.Position;
+            LatLon to = intoF296.Edge.ToNode.Position;
+            double offsetFt = Math.Abs(
+                GeoMath.SignedCrossTrackDistanceNm(ac.Position, from, new TrueHeading(GeoMath.BearingTo(from, to))) * GeoMath.FeetPerNm
+            );
+            output.WriteLine(
+                $"stopped at ({ac.Position.Lat:F8},{ac.Position.Lon:F8}) hdg={ac.TrueHeading.Degrees:F2} gs={ac.GroundSpeed:F2}, "
+                    + $"{offsetFt:F2}ft off F's centreline {intoF296.FromNodeId}->{intoF296.ToNodeId}"
+            );
+            Assert.True(
+                offsetFt <= MaxCentrelineOffsetFt,
+                $"{Callsign} stopped holding short at F node 296 {offsetFt:F2} ft off F's centreline ({intoF296.FromNodeId}->296), past the "
+                    + $"general {MaxCentrelineOffsetFt} ft taxi tracking bound — the pre-turn blend leaned toward a corner past the stop target"
+            );
         }
     }
 

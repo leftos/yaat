@@ -8,9 +8,9 @@ namespace Yaat.Sim.Phases.Ground;
 /// Steering and speed on a chord chain: a gentle curve drawn as short straight chords meeting at gentle nodes, each turning
 /// less than <see cref="GroundNavigator.EntryAlignmentThresholdDeg"/>. Pure pursuit aimed along the chain by arc length chases
 /// its look-ahead point and so settles inside the curve by about L²/2R; the lead (<see cref="LeadDeg"/>) takes that back by
-/// steering half the chain's turn between the foot of the aircraft and the look-ahead point less. The curve's speed is the
-/// 0.13 g lateral limit (<see cref="CategoryPerformance.TaxiLateralAccelMps2"/>) on the chain's own radius, the circumradius
-/// of three consecutive nodes (<see cref="CircumradiusFt"/>).
+/// steering less the angle, by arc length, between the chain's tangent at the aircraft's foot and the bearing along the chain to
+/// the look-ahead point. The curve's speed is the 0.13 g lateral limit (<see cref="CategoryPerformance.TaxiLateralAccelMps2"/>)
+/// on the chain's own radius, the circumradius of three consecutive nodes (<see cref="CircumradiusFt"/>).
 /// </summary>
 internal static class ChordChainPursuit
 {
@@ -182,12 +182,50 @@ internal static class ChordChainPursuit
     }
 
     /// <summary>
-    /// The steering lead (deg) on <paramref name="chain"/>: half the chain's signed turn from <paramref name="footFt"/> to
-    /// <paramref name="aimFt"/>, both measured from the chain's start. On a circle the bearing to a look-ahead point on it runs
-    /// that far ahead of the tangent, so steering the bearing less the lead holds the nose on the tangent. Zero on a straight.
+    /// The steering lead (deg) on <paramref name="chain"/>, by arc length: the bearing along the chain from its point at
+    /// <paramref name="footFt"/> to its point at <paramref name="aimFt"/> (both measured from the chain's start), less the chain's
+    /// tangent at the foot (<see cref="TangentDeg"/>). The look-ahead point lies on the chain that far ahead, so its bearing runs
+    /// exactly this far ahead of the tangent; steering the bearing less the lead holds the nose on the tangent, across a
+    /// reversal too. Zero on a straight and where the two points coincide.
     /// </summary>
-    public static double LeadDeg(IReadOnlyList<Chord> chain, double footFt, double aimFt) =>
-        0.5 * GeoMath.SignedBearingDifference(TangentDeg(chain, footFt), TangentDeg(chain, aimFt));
+    public static double LeadDeg(IReadOnlyList<Chord> chain, double footFt, double aimFt)
+    {
+        (double xFt, double yFt) = ChainRunFt(chain, footFt, aimFt);
+        if (((xFt * xFt) + (yFt * yFt)) < 1e-12)
+        {
+            return 0.0;
+        }
+
+        double chordDeg = Math.Atan2(xFt, yFt) * 180.0 / Math.PI;
+        return GeoMath.SignedBearingDifference(TangentDeg(chain, footFt), chordDeg);
+    }
+
+    /// <summary>
+    /// The flat east and north run (ft) along <paramref name="chain"/> from <paramref name="fromFt"/> to <paramref name="toFt"/>,
+    /// both from the chain's start; the first and last chords extend straight on past the chain's ends.
+    /// </summary>
+    private static (double X, double Y) ChainRunFt(IReadOnlyList<Chord> chain, double fromFt, double toFt)
+    {
+        double xFt = 0.0;
+        double yFt = 0.0;
+        double startFt = 0.0;
+        for (int j = 0; j < chain.Count; j++)
+        {
+            double loFt = (j == 0) ? double.NegativeInfinity : startFt;
+            double hiFt = (j == chain.Count - 1) ? double.PositiveInfinity : startFt + chain[j].LengthFt;
+            double runFt = Math.Min(toFt, hiFt) - Math.Max(fromFt, loFt);
+            if (runFt > 0.0)
+            {
+                double rad = chain[j].BearingDeg * Math.PI / 180.0;
+                xFt += runFt * Math.Sin(rad);
+                yFt += runFt * Math.Cos(rad);
+            }
+
+            startFt += chain[j].LengthFt;
+        }
+
+        return (xFt, yFt);
+    }
 
     /// <summary>
     /// The chain's tangent bearing (deg) <paramref name="alongFt"/> from its start: each chord's bearing, turned toward the

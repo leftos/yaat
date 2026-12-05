@@ -201,7 +201,7 @@ Every test project uses xunit.v3 on the Microsoft.Testing.Platform runner (`UseM
 | TRX report | `-- --report-xunit-trx --report-xunit-trx-filename results.trx` (lands in `bin/<cfg>/net10.0/TestResults/`) |
 | See `ITestOutputHelper` / `SimLogBuilder` output | run the project as a process: `dotnet run --project tests/Yaat.Sim.Tests -c Release -- --filter-method "*Name*" --show-live-output on` |
 
-`--filter-class` accepts `*` only at the start or end of a pattern, never in the middle.
+`--filter-class` accepts `*` only at the start or end of a pattern, never in the middle. `--filter-method` and `--filter-class` given together are ANDed; several `--filter-class` values (or several `--filter-method` values) are ORed.
 
 `dotnet test` prints only per-assembly summaries and failures; captured test output never reaches its console, which is why the live-output
 row uses `dotnet run --project` (or the built `Yaat.Sim.Tests.exe` directly). `xunit.runner.json` is still honoured by v3 for

@@ -33,6 +33,7 @@
 ### Fixed
 
 - Taxiing aircraft finishing a turn no longer swing past the new centreline, such as when lining up on KSFO 28L from F.
+- Aircraft taxiing KSFO's B1 S-bend stay within 5 ft of the centreline, and no longer lean toward a turn past a hold line they stop at.
 - A DCT along the published approach course keeps the aircraft descending by the published altitudes; off it, the assigned altitude is held to the fix.
 - On an approach, aircraft descend to meet at-or-below, window and mandatory altitudes by their fix through the FAF, instead of treating them as floors.
 - A DCT on a cleared approach to a fix on another transition, or to one a JAPP trimmed off, keeps the approach clearance.

@@ -11,14 +11,20 @@ namespace Yaat.Sim.Tests;
 /// <summary>
 /// The chord-chain curve speed (YAAT-3423 / YAAT-3424): √(0.13 g × R) on the chain's radius, estimated as the circumradius of
 /// three consecutive nodes, and the planned taxi speed where that is lower. And the chain's lead on KSFO's L-F connector (LF):
-/// cut before a bar not cleared, with the hold-short stop unmoved, none in a stop target's final window, and never more than
-/// half the node turns it spans.
+/// cut before a bar not cleared, with the hold-short stop unmoved, none in a stop target's final window, and always the
+/// arc-length lead: the bearing along the chain from the foot to the look-ahead point less the tangent at the foot.
 /// </summary>
 public class ChordChainPursuitTests(ITestOutputHelper output)
 {
     private const double Dt = 0.25;
     private const string Type = "B738";
     private const double SpeedKts = 15.0;
+
+    /// <summary>The nose stays this close (ft) to a chord chain's centreline (YAAT convention, 3-5 ft).</summary>
+    private const double MaxCentrelineOffsetFt = 5.0;
+
+    /// <summary>How far (deg) the lead flown may differ from the arc-length lead the test recomputes: rounding only.</summary>
+    private const double ArcLeadToleranceDeg = 1e-6;
 
     [Theory]
     [InlineData(190.0, 16.7)]
@@ -94,7 +100,7 @@ public class ChordChainPursuitTests(ITestOutputHelper output)
         int firstLf = route.Segments.FindIndex(s => s.TaxiwayName == "LF");
         int barSegmentIndex = route.Segments.FindLastIndex(s => s.TaxiwayName == "LF") - 1;
         Assert.True(barSegmentIndex >= firstLf + 3, $"LF runs over segments {firstLf}-{barSegmentIndex + 1}, too few for a chain before the bar");
-        HoldShortPoint bar = BarAtEndOf(route, barSegmentIndex);
+        HoldShortPoint bar = BarAtEndOf(route, barSegmentIndex, paintedBeforeFt: 10.0);
         var painted = new LatLon(Assert.NotNull(bar.Latitude), Assert.NotNull(bar.Longitude));
         var barLine = new TrueHeading(route.Segments[barSegmentIndex].Edge.DepartureBearing);
         int leadSubTicks = 0;
@@ -149,7 +155,7 @@ public class ChordChainPursuitTests(ITestOutputHelper output)
     public void LfConnector_StopTargetThroughAGentleNode_FinalWindowSteerIsTheSegmentBearing()
     {
         TaxiRoute route = LfConnectorRoute();
-        HoldShortPoint bar = BarAtEndOf(route, route.Segments.Count - 2);
+        HoldShortPoint bar = BarAtEndOf(route, route.Segments.Count - 2, paintedBeforeFt: 10.0);
         ChainRun run = Fly(route, bar);
 
         output.WriteLine($"{run.WindowTicks} final-window ticks, worst {run.WorstWindowDeg:E2} deg off the segment bearing");
@@ -187,26 +193,28 @@ public class ChordChainPursuitTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// LF cleared end to end: on every tick the lead flies, it is at most half the summed turns of the chain's nodes whose
-    /// tangent rounding (half the shorter chord either side) reaches between the foot and the aim point.
+    /// LF cleared end to end: on every tick the lead flies, it is the arc-length lead, the bearing from the chain's point at the
+    /// foot to its point at the foot plus the aim distance less the chain's tangent at the foot, within
+    /// <see cref="ArcLeadToleranceDeg"/>.
     /// </summary>
     [Fact]
-    public void LfConnector_Cleared_LeadAtMostHalfTheNodeTurnsBetweenFootAndAim()
+    public void LfConnector_Cleared_LeadIsTheArcLengthBearingLessTheFootTangent()
     {
         TaxiRoute route = LfConnectorRoute();
         ChainRun run = Fly(route, bar: null);
 
-        output.WriteLine($"{run.LeadTicks} lead ticks, largest lead {run.MaxLeadDeg:F2} deg, {run.Over.Count} over the bound");
+        output.WriteLine($"{run.LeadTicks} lead ticks, largest lead {run.MaxLeadDeg:F2} deg, {run.OffArcLead.Count} off the arc-length lead");
         Assert.True(run.LeadTicks > 0, "the lead never flew LF");
-        Assert.True(run.Over.Count == 0, string.Join("\n", run.Over.Take(10)));
+        Assert.True(run.OffArcLead.Count == 0, string.Join("\n", run.OffArcLead.Take(10)));
     }
 
     /// <summary>
     /// YAAT-3423: a B738 at 25 kt along SFO's T exit chain, 1565 then 230 to 242 (nodes turning -1.2 to -4.0
-    /// deg over 38-148 ft chords, a +2.36 deg reversal at 241): the lead on the chain holds it within 3 ft of the route's chords.
+    /// deg over 38-148 ft chords, a +2.36 deg reversal at 241): the lead on the chain holds it within 5 ft of the route's chords
+    /// (about 3.4 ft with YAAT-3468's arc-length lead and timed pre-turn blend, owner ruling).
     /// </summary>
     [Fact]
-    public void TurnOffOntoT_ExitChain_StaysWithinThreeFeet()
+    public void TurnOffOntoT_ExitChain_StaysWithinFiveFeet()
     {
         TaxiRoute route = EvergreenRoute("SFO's T exit chain", [1565, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242]);
         double maxOffFt = 0.0;
@@ -214,7 +222,7 @@ public class ChordChainPursuitTests(ITestOutputHelper output)
 
         output.WriteLine($"T exit chain at 25 kt: max {maxOffFt:F2} ft off the route's chords");
         Assert.True(completed, "the route never completed");
-        Assert.True(maxOffFt <= 3.0, $"{maxOffFt:F2} ft off the T exit chain, over 3 ft");
+        Assert.True(maxOffFt <= MaxCentrelineOffsetFt, $"{maxOffFt:F2} ft off the T exit chain, over {MaxCentrelineOffsetFt} ft");
     }
 
     /// <summary>
@@ -259,6 +267,92 @@ public class ChordChainPursuitTests(ITestOutputHelper output)
         Assert.True(maxLeadDeg < 1e-9, $"a chord-chain lead of {maxLeadDeg:F4} deg flew B1 around node 196");
     }
 
+    /// <summary>
+    /// YAAT-3468: a B738 under the ramp along B1's S-bend at 8, 12 and 16 kt, from Z (node 2113) and from B1's first curve node
+    /// (205, cold on the curve), through to A: on every B1 chord it stays within 5 ft of the route's chords.
+    /// </summary>
+    [Theory]
+    [InlineData(2113, 8.0)]
+    [InlineData(2113, 12.0)]
+    [InlineData(2113, 16.0)]
+    [InlineData(205, 8.0)]
+    [InlineData(205, 12.0)]
+    [InlineData(205, 16.0)]
+    public void B1SBend_StaysWithinFiveFeet(int firstNodeId, double speedKts)
+    {
+        int[] path = [2113, 205, 204, 203, 202, 201, 200, 1375, 199, 198, 1374, 131, 1372, 1534, 1373, 197, 1180, 196, 195, 41, 1179, 42];
+        TaxiRoute route = EvergreenRoute("B1's S-bend", path[Array.IndexOf(path, firstNodeId)..]);
+        double maxOffFt = 0.0;
+        int b1Ticks = 0;
+        bool completed = FlyCleared(
+            route,
+            speedKts,
+            (_, aircraft, _) =>
+            {
+                if (route.CurrentSegment is { TaxiwayName: "B1" })
+                {
+                    b1Ticks++;
+                    maxOffFt = Math.Max(maxOffFt, OffRouteFt(route, aircraft.Position));
+                }
+            }
+        );
+
+        output.WriteLine($"B1 from {firstNodeId} at {speedKts} kt: max {maxOffFt:F2} ft off the route's chords");
+        Assert.True(completed, "the route never completed");
+        Assert.True(b1Ticks > 0, "no tick sampled on B1");
+        Assert.True(
+            maxOffFt <= MaxCentrelineOffsetFt,
+            $"{maxOffFt:F2} ft off B1 from {firstNodeId} at {speedKts} kt, over {MaxCentrelineOffsetFt} ft"
+        );
+    }
+
+    /// <summary>
+    /// YAAT-3468: B1's collinear split 1375 lies just before node 199, a real corner (-10.68 deg). Approaching 1375 on the chain, the
+    /// pre-turn blend walks past the split to 199 and leans toward the turn there, unless 199 carries a bar not cleared: the aircraft
+    /// stops at 199 and never turns that corner, so the walk stops at the bar and the steer is the pure-pursuit steer, unblended.
+    /// The bar is the test's own, added to the route on real navdata.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void B1SplitBeforeABar_PreTurnBlendWalksPastTheSplitOnlyWhenTheBarIsCleared(bool barCleared)
+    {
+        TaxiRoute route = EvergreenRoute("B1's split 1375 before node 199", [205, 204, 203, 202, 201, 200, 1375, 199, 198, 1374]);
+        int barSegmentIndex = route.Segments.FindIndex(s => s.ToNodeId == 199);
+        // 1375-199 is 8.4 ft: the bar is painted 4 ft before 199 so its stop lies past the split and 1375 is not a stop target.
+        HoldShortPoint bar = BarAtEndOf(route, barSegmentIndex, paintedBeforeFt: 4.0);
+        int chainTicks = 0;
+        double maxBlendDeg = 0.0;
+        Fly(
+            route,
+            12.0,
+            id => barCleared || (id != bar.NodeId),
+            (nav, _, toNodeId) =>
+            {
+                if ((toNodeId != 1375) || (nav.LastChordChainSteer is null))
+                {
+                    return;
+                }
+
+                chainTicks++;
+                maxBlendDeg = Math.Max(maxBlendDeg, Math.Abs(nav.LastPreTurnBlendDeg));
+            }
+        );
+
+        output.WriteLine(
+            $"bar at 199 {(barCleared ? "cleared" : "not cleared")}: {chainTicks} chain ticks into 1375, largest blend {maxBlendDeg:F4} deg"
+        );
+        Assert.True(chainTicks > 0, "no tick sampled on the chain into 1375");
+        if (barCleared)
+        {
+            Assert.True(maxBlendDeg > 0.01, $"the pre-turn blend never leaned toward 199's turn ({maxBlendDeg:F4} deg) with the bar cleared");
+        }
+        else
+        {
+            Assert.True(maxBlendDeg == 0.0, $"the pre-turn blend leaned {maxBlendDeg:F4} deg toward 199's turn past a bar not cleared");
+        }
+    }
+
     /// <summary>The straight edges through <paramref name="ids"/> on today's SFO, in order, as a route.</summary>
     private static TaxiRoute EvergreenRoute(string why, int[] ids)
     {
@@ -282,7 +376,14 @@ public class ChordChainPursuitTests(ITestOutputHelper output)
     /// navigator then physics each tick, set up at each node; <paramref name="sample"/> sees each tick after the navigator's,
     /// with the to-node of the segment it ticked. Whether the route completed.
     /// </summary>
-    private static bool FlyCleared(TaxiRoute route, double speedKts, Action<GroundNavigator, AircraftState, int> sample)
+    private static bool FlyCleared(TaxiRoute route, double speedKts, Action<GroundNavigator, AircraftState, int> sample) =>
+        Fly(route, speedKts, _ => true, sample);
+
+    /// <summary>
+    /// As <see cref="FlyCleared"/>, with each node's bar read through <paramref name="isHoldShortCleared"/>. Whether the route
+    /// completed.
+    /// </summary>
+    private static bool Fly(TaxiRoute route, double speedKts, Func<int, bool> isHoldShortCleared, Action<GroundNavigator, AircraftState, int> sample)
     {
         DirectionalEdge first = route.Segments[0].Edge;
         var aircraft = new AircraftState
@@ -311,19 +412,19 @@ public class ChordChainPursuitTests(ITestOutputHelper output)
         };
         var nav = new GroundNavigator { MaxSpeedKts = speedKts };
         PhysicsTickOptions options = PhysicsTickOptions.Default with { TurnModel = TurnModel.Ramp };
-        nav.SetupSegment(route, ctx, _ => true);
+        nav.SetupSegment(route, ctx, isHoldShortCleared);
         for (int i = 0; (i < 8000) && (route.CurrentSegmentIndex < route.Segments.Count); i++)
         {
             int toNodeId = route.Segments[route.CurrentSegmentIndex].ToNodeId;
             bool last = route.CurrentSegmentIndex == route.Segments.Count - 1;
-            NavigatorResult result = nav.Tick(ctx, isLastSegment: last, _ => true);
+            NavigatorResult result = nav.Tick(ctx, isLastSegment: last, isHoldShortCleared);
             sample(nav, aircraft, toNodeId);
             if (result == NavigatorResult.ArrivedAtNode)
             {
                 route.CurrentSegmentIndex++;
                 if (route.CurrentSegmentIndex < route.Segments.Count)
                 {
-                    nav.SetupSegment(route, ctx, _ => true);
+                    nav.SetupSegment(route, ctx, isHoldShortCleared);
                 }
             }
 
@@ -371,12 +472,15 @@ public class ChordChainPursuitTests(ITestOutputHelper output)
         return new TaxiRoute { Segments = segments, HoldShortPoints = [] };
     }
 
-    /// <summary>A bar at the far node of segment <paramref name="index"/>, painted 10 ft before it, added to the route.</summary>
-    private static HoldShortPoint BarAtEndOf(TaxiRoute route, int index)
+    /// <summary>
+    /// A bar at the far node of segment <paramref name="index"/>, painted <paramref name="paintedBeforeFt"/> before it, added to the
+    /// route.
+    /// </summary>
+    private static HoldShortPoint BarAtEndOf(TaxiRoute route, int index, double paintedBeforeFt)
     {
         DirectionalEdge edge = route.Segments[index].Edge;
         double lengthFt = GeoMath.DistanceNm(edge.FromNode.Position, edge.ToNode.Position) * GeoMath.FeetPerNm;
-        LatLon stop = GeoMath.ProjectPointRaw(edge.FromNode.Position, edge.DepartureBearing, (lengthFt - 10) / GeoMath.FeetPerNm);
+        LatLon stop = GeoMath.ProjectPointRaw(edge.FromNode.Position, edge.DepartureBearing, (lengthFt - paintedBeforeFt) / GeoMath.FeetPerNm);
         var bar = new HoldShortPoint
         {
             NodeId = edge.ToNodeId,
@@ -469,10 +573,10 @@ public class ChordChainPursuitTests(ITestOutputHelper output)
         {
             run.LeadTicks++;
             run.MaxLeadDeg = Math.Max(run.MaxLeadDeg, Math.Abs(s.LeadDeg));
-            double boundDeg = HalfNodeTurnsDeg(chain, s.FootFt, s.FootFt + s.AimFt);
-            if (Math.Abs(s.LeadDeg) > boundDeg + 1e-9)
+            double expectedDeg = ArcLengthLeadDeg(chain, s.FootFt, s.FootFt + s.AimFt);
+            if (Math.Abs(GeoMath.SignedBearingDifference(expectedDeg, s.LeadDeg)) > ArcLeadToleranceDeg)
             {
-                run.Over.Add($"segment {route.CurrentSegmentIndex}: lead {s.LeadDeg:F4} deg over half the node turns {boundDeg:F4} deg");
+                run.OffArcLead.Add($"segment {route.CurrentSegmentIndex}: lead {s.LeadDeg:F6} deg, arc-length lead {expectedDeg:F6} deg");
             }
         }
 
@@ -512,34 +616,56 @@ public class ChordChainPursuitTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Half the magnitude of the summed signed turns (deg) of <paramref name="chain"/>'s qualifying nodes (every chain node but a
-    /// collinear split, <see cref="ChordChainPursuit.IsChainNode"/>) whose tangent rounding, half the shorter chord either side,
-    /// reaches between <paramref name="footFt"/> and <paramref name="aimFt"/> (both from the chain's start): each such node moves
-    /// the chain's tangent by at most its turn, and the lead is half the tangent's change.
+    /// The arc-length lead (deg) on <paramref name="chain"/>: the bearing from its point at <paramref name="footFt"/> to its point at
+    /// <paramref name="aimFt"/> (both from the chain's start, the end chords extended straight on), less the chain's tangent at
+    /// the foot (<see cref="ChordChainPursuit.TangentDeg"/>); zero where the points coincide.
     /// </summary>
-    private static double HalfNodeTurnsDeg(IReadOnlyList<ChordChainPursuit.Chord> chain, double footFt, double aimFt)
+    private static double ArcLengthLeadDeg(IReadOnlyList<ChordChainPursuit.Chord> chain, double footFt, double aimFt)
     {
-        double sumDeg = 0.0;
-        double nodeFt = 0.0;
-        for (int k = 0; k < chain.Count - 1; k++)
+        (double fx, double fy) = ChainPointFt(chain, footFt);
+        (double ax, double ay) = ChainPointFt(chain, aimFt);
+        if (Math.Abs(ax - fx) + Math.Abs(ay - fy) < 1e-9)
         {
-            nodeFt += chain[k].LengthFt;
-            double windowFt = 0.5 * Math.Min(chain[k].LengthFt, chain[k + 1].LengthFt);
-            double turnDeg = GeoMath.SignedBearingDifference(chain[k].BearingDeg, chain[k + 1].BearingDeg);
-            if ((nodeFt + windowFt >= footFt) && (nodeFt - windowFt <= aimFt) && ChordChainPursuit.IsChainNode(Math.Abs(turnDeg)))
+            return 0.0;
+        }
+
+        double bearingDeg = Math.Atan2(ax - fx, ay - fy) * 180.0 / Math.PI;
+        return GeoMath.SignedBearingDifference(ChordChainPursuit.TangentDeg(chain, footFt), bearingDeg);
+    }
+
+    /// <summary>The flat east and north position (ft) of <paramref name="chain"/>'s point <paramref name="alongFt"/> from its start.</summary>
+    private static (double X, double Y) ChainPointFt(IReadOnlyList<ChordChainPursuit.Chord> chain, double alongFt)
+    {
+        double x = 0.0;
+        double y = 0.0;
+        double leftFt = alongFt;
+        for (int j = 0; j < chain.Count; j++)
+        {
+            bool last = j == chain.Count - 1;
+            double stepFt = last ? leftFt : Math.Min(leftFt, chain[j].LengthFt);
+            if ((j == 0) && (leftFt < 0.0))
             {
-                sumDeg += turnDeg;
+                stepFt = leftFt;
+            }
+
+            double rad = chain[j].BearingDeg * Math.PI / 180.0;
+            x += stepFt * Math.Sin(rad);
+            y += stepFt * Math.Cos(rad);
+            leftFt -= stepFt;
+            if (leftFt <= 0.0)
+            {
+                break;
             }
         }
 
-        return 0.5 * Math.Abs(sumDeg);
+        return (x, y);
     }
 
     private sealed class ChainRun
     {
         public int LeadTicks { get; set; }
         public double MaxLeadDeg { get; set; }
-        public List<string> Over { get; } = [];
+        public List<string> OffArcLead { get; } = [];
         public int WindowTicks { get; set; }
         public double WorstWindowDeg { get; set; }
         public int ZeroNodeWindowTicks { get; set; }

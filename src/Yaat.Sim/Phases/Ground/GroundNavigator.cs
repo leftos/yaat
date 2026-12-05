@@ -1041,9 +1041,16 @@ public sealed class GroundNavigator
 
     /// <summary>
     /// The last lead the chord chain shaped (<see cref="ChordChainSteerDeg"/>): where along the chain it was measured, and the
-    /// lead itself. Null when the last straight tick was off a chain. A diagnostic, not snapshotted.
+    /// lead itself. Null when this tick was off a chain or off a straight (reset at the start of each <see cref="Tick"/>). A
+    /// diagnostic, not snapshotted.
     /// </summary>
     internal ChordChainPursuit.ChainSteer? LastChordChainSteer { get; private set; }
+
+    /// <summary>
+    /// This tick's pre-turn blend effect on the steer (deg, signed; <see cref="PreTurnBlendSteerDeg"/>); zero off a straight or when
+    /// it stood down. Reset at the start of each <see cref="Tick"/>. A diagnostic, not snapshotted.
+    /// </summary>
+    internal double LastPreTurnBlendDeg { get; private set; }
 
     public void SetupSegment(TaxiRoute route, PhaseContext ctx, Func<int, bool> isHoldShortCleared)
     {
@@ -4477,6 +4484,8 @@ public sealed class GroundNavigator
         double headingBeforeDeg = ctx.Aircraft.TrueHeading.Degrees;
         _stopCurveBinds = false;
         _nudgedThisTick = false;
+        LastPreTurnBlendDeg = 0.0;
+        LastChordChainSteer = null;
 
         NavigatorResult result =
             (_turnAboutHold is { } hold) ? TickTurnAboutHold(ctx, hold)
@@ -5161,24 +5170,7 @@ public sealed class GroundNavigator
                 ? GeoMath.BearingTo(ctx.Aircraft.Position, new LatLon(TargetLat, TargetLon))
                 : PurePursuitSteerDeg(ctx, new StraightFoot(alongNm, crossTrackOffsetFt, edgeLengthNm), isStopTarget, isHoldShortCleared);
 
-        // Pre-turn blend: in the last ~50 ft of a straight that precedes a
-        // gentle turn, start blending the steer target toward the next
-        // segment's departure bearing. Scaled by turn angle — full blend at
-        // ≤30°, ramping linearly to zero by 90°, so sharp turns get little or
-        // no blend (they are handled by synthesis or entry alignment instead)
-        // and the tail isn't yanked early.
-        if (_nextSegmentBearing is { } nextBearingDeg)
-        {
-            double turnAngle = GeoMath.AbsBearingDifference(bearingToSteerDeg, nextBearingDeg);
-            double angleScale = Math.Clamp(1.0 - ((turnAngle - 30.0) / 60.0), 0.0, 1.0);
-            const double preturnDistNm = 0.008; // ~50 ft
-            if (distNm < preturnDistNm && angleScale > 0.01)
-            {
-                double blend = (1.0 - distNm / preturnDistNm) * angleScale;
-                bearingToSteerDeg = GeoMath.BlendBearings(bearingToSteerDeg, nextBearingDeg, blend);
-            }
-        }
-
+        bearingToSteerDeg = PreTurnBlendSteerDeg(ctx, bearingToSteerDeg, distNm, isStopTarget, isHoldShortCleared);
         bearingToSteerDeg = LoneBendSteerDeg(ctx, bearingToSteerDeg);
         double maxTurnDeg = GroundYawRateNow(ctx) * ctx.DeltaSeconds;
         SteerToward(ctx, bearingToSteerDeg, maxTurnDeg);
@@ -5202,7 +5194,7 @@ public sealed class GroundNavigator
                 "[Nav] TickStraight cs={Callsign} seg→{Target} pos=({Lat:F6},{Lon:F6}) hdg={Hdg:F1} steer={Steer:F1} hdgErr={HdgErr:F1} "
                     + "distFt={DistFt:F1} edgeFt={EdgeFt:F1} segBrg={SegBrg:F1} ias={Ias:F1} tgt={Tgt:F1} xTrkFt={XTrk:F1} lineOffFt={LineOff:F1} "
                     + "extLimit={ExtLimit} "
-                    + "thrArrNm={ThrArr:F4} preTurnBlend={Preturn} stalledThr={Stalled} nextBrg={NextBrg}",
+                    + "thrArrNm={ThrArr:F4} preTurnBlendDeg={Preturn:F2} stalledThr={Stalled} nextBrg={NextBrg}",
                 ctx.Aircraft.Callsign,
                 TargetNodeId,
                 ctx.Aircraft.Position.Lat,
@@ -5219,7 +5211,7 @@ public sealed class GroundNavigator
                 lineOffsetFt,
                 ctx.Aircraft.Ground.SpeedLimit?.ToString("F1") ?? "(none)",
                 arrivalThresholdNm,
-                _nextSegmentBearing.HasValue,
+                LastPreTurnBlendDeg,
                 stalledAtThreshold,
                 _nextSegmentBearing?.ToString("F1") ?? "(none)"
             );
@@ -5227,6 +5219,114 @@ public sealed class GroundNavigator
 
         return NavigatorResult.Navigating;
     }
+
+    /// <summary>The longest pre-turn blend window (nm, ~50 ft; <see cref="PreTurnBlendSteerDeg"/>).</summary>
+    private const double PreTurnBlendMaxNm = 0.008;
+
+    /// <summary>
+    /// How far ahead in time (s) the pre-turn blend starts at the current ground speed (<see cref="PreTurnBlendSteerDeg"/>). Tuned,
+    /// not derived: on KSFO's B1 S-bend at 8, 12 and 16 kt 2.0 s holds every cell within 5 ft, while 1.8 s and 2.2 s each fail one
+    /// (YAAT-3468).
+    /// </summary>
+    private const double PreTurnBlendSeconds = 2.0;
+
+    /// <summary>
+    /// The pre-turn blend: <paramref name="bearingToSteerDeg"/> blended toward the out-bearing of the corner ahead
+    /// (<see cref="PreTurnCorner"/>), weighted by how close the corner is (<paramref name="distNm"/> is the distance to the target
+    /// node). On a chord chain (<see cref="OnChordChain"/>) the corner is the first real one past collinear splits (none past an
+    /// uncleared hold-short bar, where the walk stops and the blend stands down) and the window
+    /// the shorter of <see cref="PreTurnBlendMaxNm"/> and <see cref="PreTurnBlendSeconds"/> at the current ground speed; elsewhere
+    /// the corner is the target node and the window <see cref="PreTurnBlendMaxNm"/>. Scaled by turn angle: full at 30 deg or less,
+    /// none by 90 deg, so sharp turns (synthesis or entry alignment owns them) get little or none and the tail isn't yanked early.
+    /// On a chain it stands down at a stop target (<paramref name="isStopTarget"/>), as the chain lead does (<see cref="ChainAimFt"/>):
+    /// the taxi never turns the corner past a node it stops at. Recomputed from the route each tick.
+    /// </summary>
+    private double PreTurnBlendSteerDeg(
+        PhaseContext ctx,
+        double bearingToSteerDeg,
+        double distNm,
+        bool isStopTarget,
+        Func<int, bool> isHoldShortCleared
+    )
+    {
+        double segBearingDeg = GeoMath.BearingTo(new LatLon(_segmentFromLat, _segmentFromLon), new LatLon(TargetLat, TargetLon));
+        bool onChain = OnChordChain(ctx, segBearingDeg);
+        if (onChain && isStopTarget)
+        {
+            return bearingToSteerDeg;
+        }
+
+        if (PreTurnCorner(segBearingDeg, distNm, onChain, isHoldShortCleared) is not { } corner)
+        {
+            return bearingToSteerDeg;
+        }
+
+        double windowNm = onChain
+            ? Math.Min(PreTurnBlendMaxNm, Math.Max(0.0, ctx.Aircraft.GroundSpeed) * PreTurnBlendSeconds / 3600.0)
+            : PreTurnBlendMaxNm;
+        double turnAngle = GeoMath.AbsBearingDifference(bearingToSteerDeg, corner.OutBearingDeg);
+        double angleScale = Math.Clamp(1.0 - ((turnAngle - 30.0) / 60.0), 0.0, 1.0);
+        if ((corner.DistNm >= windowNm) || (angleScale <= 0.01))
+        {
+            return bearingToSteerDeg;
+        }
+
+        double blend = (1.0 - (corner.DistNm / windowNm)) * angleScale;
+        double blendedDeg = GeoMath.BlendBearings(bearingToSteerDeg, corner.OutBearingDeg, blend);
+        LastPreTurnBlendDeg = GeoMath.SignedBearingDifference(bearingToSteerDeg, blendedDeg);
+        return blendedDeg;
+    }
+
+    /// <summary>
+    /// The corner ahead for the pre-turn blend, with its out-bearing and its distance (nm) from the aircraft: the target node
+    /// (<paramref name="distNm"/> away), or with <paramref name="pastSplits"/>, past collinear splits there (each turning at most
+    /// <see cref="NearCollinearAngleDeg"/> from the straight before it, starting from <paramref name="segBearingDeg"/>, and straight
+    /// on both sides) the first node beyond that turns more, or the last walked leg's start where the walk ends first,
+    /// <paramref name="distNm"/> plus the straights walked. The walk stops before an uncleared hold-short bar
+    /// (<paramref name="isHoldShortCleared"/>, read as <see cref="ClearedWalkFt"/> reads it): null, as the aircraft stops there and
+    /// never turns the corner. Null with no next segment.
+    /// </summary>
+    private (double OutBearingDeg, double DistNm)? PreTurnCorner(
+        double segBearingDeg,
+        double distNm,
+        bool pastSplits,
+        Func<int, bool> isHoldShortCleared
+    )
+    {
+        if (_nextSegmentBearing is not { } nextBearingDeg)
+        {
+            return null;
+        }
+
+        if ((_routeWalkLegs is not { Count: > 0 } legs) || (pastSplits is false))
+        {
+            return (nextBearingDeg, distNm);
+        }
+
+        double inBearingDeg = segBearingDeg;
+        double cornerNm = distNm;
+        int k = 0;
+        while ((k + 1 < legs.Count) && IsCollinearSplitLeg(legs[k], inBearingDeg))
+        {
+            if (!isHoldShortCleared(legs[k].To.Id))
+            {
+                return null;
+            }
+
+            cornerNm += legs[k].LengthFt / GeoMath.FeetPerNm;
+            inBearingDeg = legs[k].BearingDeg;
+            k++;
+        }
+
+        return (legs[k].BearingDeg, cornerNm);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="leg"/> is a straight turning at most <see cref="NearCollinearAngleDeg"/> from
+    /// <paramref name="inBearingDeg"/>.
+    /// </summary>
+    private static bool IsCollinearSplitLeg(RouteWalkLeg leg, double inBearingDeg) =>
+        (leg.Arc is null) && (GeoMath.AbsBearingDifference(inBearingDeg, leg.BearingDeg) <= NearCollinearAngleDeg);
 
     /// <summary>
     /// The pure-pursuit steer (deg) on a straight of non-zero length: toward a look-ahead point on the segment line from the
@@ -6343,7 +6443,7 @@ public sealed class GroundNavigator
     /// </summary>
     private double ChordChainSteerDeg(PhaseContext ctx, double bearingToAimDeg, double segBearingDeg, double footFt, double aimFt)
     {
-        if ((_chordChain is not { Count: > 1 } chain) || !LeadApplies(ctx, segBearingDeg, chain))
+        if ((OnChordChain(ctx, segBearingDeg) is false) || (_chordChain is not { } chain))
         {
             LastChordChainSteer = null;
             return bearingToAimDeg;
@@ -6355,6 +6455,14 @@ public sealed class GroundNavigator
         double steerDeg = (bearingToAimDeg - leadDeg) % 360.0;
         return steerDeg < 0.0 ? steerDeg + 360.0 : steerDeg;
     }
+
+    /// <summary>
+    /// Whether the aircraft is on a chord chain this tick: a chain is built for the current straight (<see cref="BuildChordChain"/>)
+    /// and its lead applies (<see cref="LeadApplies"/>), for the line <paramref name="segBearingDeg"/>. Judges both the chain's lead
+    /// (<see cref="ChordChainSteerDeg"/>) and the chain's pre-turn blend (<see cref="PreTurnBlendSteerDeg"/>).
+    /// </summary>
+    private bool OnChordChain(PhaseContext ctx, double segBearingDeg) =>
+        (_chordChain is { Count: > 1 } chain) && LeadApplies(ctx, segBearingDeg, chain);
 
     /// <summary>
     /// Whether the chain's lead applies this tick (<see cref="ChordChainSteerDeg"/>): physics steers, no line-up, no turn-about
