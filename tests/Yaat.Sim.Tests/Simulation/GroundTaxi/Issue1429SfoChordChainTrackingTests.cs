@@ -22,12 +22,6 @@ public class Issue1429SfoChordChainTrackingTests(ITestOutputHelper output)
     /// <summary>The nose stays this close (ft) to the chord chain's centreline on these curves (YAAT convention, 3-5 ft).</summary>
     private const double MaxCentrelineOffsetFt = 5.0;
 
-    /// <summary>
-    /// B1's bound (ft): the chord-chain lead leaves B1's isolated bends to plain pure pursuit, about 5.6 ft at worst (owner ruling,
-    /// YAAT-3423); B1 back under <see cref="MaxCentrelineOffsetFt"/> is YAAT-3468.
-    /// </summary>
-    private const double B1MaxCentrelineOffsetFt = 6.0;
-
     /// <summary>How far (kt) below its curve-limited speed EJA837's average on B1 may fall.</summary>
     private const double CurveSpeedToleranceKts = 1.0;
 
@@ -50,7 +44,7 @@ public class Issue1429SfoChordChainTrackingTests(ITestOutputHelper output)
     /// <summary>EJA837 along B1's S-bend (TAXI C Z B1 A A1 1R, held on Z until CROSS at t=1797).</summary>
     [Fact]
     public void CentrelineTracking_B1SBend_StaysOnTheChain() =>
-        AssertTracksCentreline(new Pass("EJA837", "B1", 1795, 2700, ["Z", "A"], AfterExitArc: false), B1MaxCentrelineOffsetFt);
+        AssertTracksCentreline(new Pass("EJA837", "B1", 1795, 2700, ["Z", "A"], AfterExitArc: false), MaxCentrelineOffsetFt);
 
     /// <summary>
     /// EJA837's recorded B1 pass is dominated by in-trail conflict limits, so it cannot prove an average speed (the LF and T
