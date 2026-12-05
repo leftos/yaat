@@ -25,7 +25,7 @@
 - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON (sub-issue of YAAT-1989)
 
 ### No milestone
-- [ ] YAAT-1989 Bring YAATEdit (scenario and airport ground editor) into the YAAT codebase · release vNext+1
+- [ ] YAAT-1989 Bring YAATEdit (scenario and airport ground editor) into the YAAT codebase · release vNext
   - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON
   - [ ] YAAT-2935 Use the Sim's minimum line vertex count in the Airport Editor's delete rule
   - [ ] YAAT-2949 Airport Editor: the drawing ghost line lags a wheel zoom until the pointer moves
@@ -1691,7 +1691,7 @@
 - [ ] YAAT-3372 Airport Editor: an explicit null key cannot be cleared by typing null
 - [ ] YAAT-3386 Sector slice loader: warn per entry on a wrongly-typed index value and on a shape file with no features
 - [ ] YAAT-3409 ERAM QD and WR readouts, then bind Shift+F2 and Shift+F7
-- [ ] YAAT-3430 ERAM declutter levels on Ctrl+Shift+D in the Radar View · release vNext+1
+- [ ] YAAT-3430 ERAM declutter levels on Ctrl+Shift+D in the Radar View · release vNext
 - [ ] YAAT-3442 Radar View STARS: route the *T / RBL measure responses through the CRC-parity feedback funnel
 - [ ] YAAT-3464 Send a map click's location with Scope STARS DA and VP entries
 - [ ] YAAT-3478 Settings shows and exports a stale TDLS theme after a Facility Menu toggle made while it is open
