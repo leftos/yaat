@@ -13,8 +13,9 @@ namespace Yaat.Sim.Tests;
 /// <summary>
 /// The descent target on an approach's fixes: the aircraft descends to meet every at-or-below, window and mandatory altitude
 /// ahead by its fix, no steeper than 300 ft/NM to it (7110.65 4-8-1.h.2(a) NOTE), and never below the floor of the segment it
-/// flies: the next fix's, or a skipped fix's still ahead (AIM 5-4-5.b, 5-4-7.f). The published missed approach keeps the
-/// highest remaining floor. A jet, no altitude assigned, on the committed CIFP's fix positions.
+/// flies: the next fix's, or a skipped fix's still ahead (AIM 5-4-5.b, 5-4-7.f). The published missed approach climbs to its
+/// published altitude from below and holds the present altitude above it. A jet, no altitude assigned, on the committed CIFP's
+/// fix positions.
 /// </summary>
 public class Yaat3413ApproachDescentTargetTests
 {
@@ -171,11 +172,12 @@ public class Yaat3413ApproachDescentTargetTests
     }
 
     /// <summary>
-    /// Row 9. A missed approach over HOOLU ("at 1,800") then ZUCKR (at or above 3,000): the highest remaining floor, as
-    /// before; no ceiling.
+    /// Row 9. A missed approach over HOOLU ("at 1,800") then ZUCKR (at or above 3,000), at 4,000 with nothing assigned: above
+    /// the published missed-approach altitude, it holds its present altitude until the controller assigns one; it does not
+    /// descend to the profile or the floor.
     /// </summary>
     [Fact]
-    public void MissedApproach_KeepsTheHighestRemainingFloor()
+    public void MissedApproach_AboveThePublishedAltitude_HoldsThePresentAltitude()
     {
         List<ApproachFix> chain = Sjc12R();
         LatLon position = Before(chain, "HOOLU", 1.5);
@@ -183,7 +185,20 @@ public class Yaat3413ApproachDescentTargetTests
 
         double target = TargetAt(phase, Sjc12RRunway(), position, 4000, rejoinAt: null);
 
-        Assert.Equal(Math.Max(Profile(Sjc12RRunway(), position), 3000), target, 0.5);
+        Assert.Equal(4000, target);
+    }
+
+    /// <summary>Row 9b. As row 9 at 2,000: below the published missed-approach altitude, it climbs to it (AIM 5-5-5.a.4).</summary>
+    [Fact]
+    public void MissedApproach_BelowThePublishedAltitude_ClimbsToIt()
+    {
+        List<ApproachFix> chain = Sjc12R();
+        LatLon position = Before(chain, "HOOLU", 1.5);
+        var phase = new ApproachNavigationPhase { Fixes = [FixNamed(chain, "HOOLU"), FixNamed(chain, "ZUCKR")], IsMissedApproach = true };
+
+        double target = TargetAt(phase, Sjc12RRunway(), position, 2000, rejoinAt: null);
+
+        Assert.Equal(3000, target);
     }
 
     /// <summary>Row 10. KOAK I28R from NAGVY, no upper limit on any fix: the 3-degree line above NAGVY's floor, as before.</summary>

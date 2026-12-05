@@ -1,3 +1,4 @@
+using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Pattern;
@@ -11,8 +12,10 @@ namespace Yaat.Sim.Phases;
 /// warning surfaced through <c>AircraftState.PendingWarnings</c>.
 ///
 /// Recognises pattern chains (returns <c>"pattern to RWY 28R"</c>), the
-/// approach families (returns <c>"approach to RWY 28R"</c>) and the published missed approach, its fixes or its hold
-/// (returns <c>"missed approach"</c>); falls back to the active phase's <see cref="Phase.Name"/> for everything else.
+/// approach families (returns <c>"approach to RWY 28R"</c>), the published missed approach, its fixes, its hold or an
+/// instrument go-around with it queued behind (returns <c>"missed approach"</c>), and any other go-around: one that re-enters
+/// the pattern, given a heading or altitude, off a visual or with no published missed approach (returns <c>"go-around"</c>);
+/// falls back to the active phase's <see cref="Phase.Name"/> for everything else.
 /// </summary>
 public static class PhaseClearSummary
 {
@@ -80,6 +83,13 @@ public static class PhaseClearSummary
         {
             string? runwayId = phases.AssignedRunway?.Designator ?? phases.ActiveApproach?.RunwayId;
             return runwayId is not null ? $"approach to RWY {RunwayIdentifier.ToDisplayDesignator(runwayId)}" : "approach";
+        }
+
+        // A go-around with the published missed approach queued behind it flies the missed approach, by the test the
+        // altitude-on-cancel uses (ApproachDirectTo.IsFlyingTheMissed); any other go-around is not the approach.
+        if (current is GoAroundPhase goAround)
+        {
+            return (!goAround.ReenterPattern && ApproachDirectTo.IsFlyingTheMissed(phases)) ? "missed approach" : "go-around";
         }
 
         return current.Name;

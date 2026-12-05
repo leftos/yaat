@@ -1541,7 +1541,7 @@ For **IFR** visual approaches, use `CVA 28R FOLLOW AAL123` instead — a distinc
 
 `FOLLOW` and `FOLLOWF` share every refusal; `FOLLOWF` skips only the traffic-in-sight check. A refused follow changes nothing: the phase list, landing clearance, current follow and any extension stay as they were, and a refused `FOLLOWF` does not mark the traffic in sight.
 
-A command that cancels a published missed approach (its fixes or its hold), a VFR follower's accepted `FOLLOW` included, warns the RPO *"{Callsign} missed approach cancelled by {command}"*.
+A command that cancels a published missed approach (its fixes or its hold), a VFR follower's accepted `FOLLOW` included, warns the RPO *"{Callsign} missed approach cancelled by {command}"*; any other go-around (re-entering the pattern, given a heading or altitude, off a visual, or with no published missed approach) warns *"{Callsign} go-around cancelled by {command}"*. Flying the published missed approach, including its hold, at or above the published missed altitude with nothing assigned, the aircraft holds its present altitude to the nearest 100 ft (never below the published altitude) instead of descending; below it, it climbs to the published altitude.
 
 `{T}` is the traffic, `{rwy}` the follower's runway, `{rwy2}` the traffic's runway. Ahead or behind *in the landing sequence* is measured by the path each aircraft has left to fly to the threshold, traffic still entering the pattern along its entry path; two aircraft on the same leg are ordered by position.
 

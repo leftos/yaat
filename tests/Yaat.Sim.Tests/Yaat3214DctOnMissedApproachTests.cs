@@ -256,6 +256,114 @@ public class Yaat3214DctOnMissedApproachTests
         AssertLevelsAt(engine, aircraft, PublishedMissedAltitude);
     }
 
+    /// <summary>
+    /// A direct off the missed approach in the go-around climb names what it cancelled as the missed approach, not the phase's
+    /// internal name (7110.65 4-8-9.a).
+    /// </summary>
+    [Fact]
+    public void DctOffTheMissedWhileGoingAround_WarnsMissedApproachCancelled()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = GoingAround();
+
+        Send(engine, aircraft, "DCT FAWNE");
+
+        Assert.Contains($"{aircraft.Callsign} missed approach cancelled by DCT FAWNE", aircraft.PendingWarnings);
+    }
+
+    /// <summary>
+    /// Going around from 4,000 ft inside the final approach fix (a go-around is refused outside it), above the published 3,000
+    /// with nothing assigned after the go-around, the aircraft never descends: the go-around climb-out, then the missed
+    /// approach, hold its altitude.
+    /// </summary>
+    [Fact]
+    public void GoAroundAboveThePublishedMissedAltitude_NeverDescends()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = InsideTheFaf();
+        aircraft.Altitude = PublishedMissedAltitude + 1000;
+        aircraft.VerticalSpeed = 0;
+
+        Send(engine, aircraft, "GA");
+        Assert.IsType<GoAroundPhase>(aircraft.Phases?.CurrentPhase);
+        Assert.IsType<ApproachNavigationPhase>(aircraft.Phases?.Phases[aircraft.Phases.CurrentIndex + 1]);
+        Assert.Null(aircraft.Targets.AssignedAltitude);
+        double start = aircraft.Altitude;
+        Assert.True(start >= PublishedMissedAltitude + 900, $"fixture: at {start:F0}, not above the published altitude");
+        double lowest = start;
+
+        for (int t = 0; t < 120; t++)
+        {
+            engine.TickOneSecond();
+            lowest = Math.Min(lowest, aircraft.Altitude);
+        }
+
+        Assert.True(lowest >= start - 50, $"descended to {lowest:F0} from {start:F0}");
+    }
+
+    /// <summary>A go-around climbing through the published 3,000 levels there, not at the next 100 ft above it.</summary>
+    [Fact]
+    public void GoAroundClimbingThroughThePublishedAltitude_LevelsAtIt()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = GoingAround();
+
+        AssertLevelsAt(engine, aircraft, PublishedMissedAltitude);
+    }
+
+    /// <summary>
+    /// The hold above the published missed altitude is the present altitude to the nearest 100 ft, never below the published
+    /// 3,000; below it, none.
+    /// </summary>
+    [Theory]
+    [InlineData(4030, 4000)]
+    [InlineData(4060, 4100)]
+    [InlineData(3005, 3000)]
+    [InlineData(2950, null)]
+    public void HoldAbovePublishedFt_RoundsToTheNearest100_NeverBelowThePublished(double altitude, int? expected)
+    {
+        AircraftState aircraft = InboundAircraft("KCCR", "S19R", ["FAWNE", "HUKVI", "CCR"], 0, 4000);
+        aircraft.FlightPlan.FlightRules = "IFR";
+        SimulationEngine engine = NewEngine("CCR");
+        engine.World.AddAircraft(aircraft);
+        Send(engine, aircraft, "CAPP S19R");
+        IReadOnlyList<ApproachFix> missed = Assert.IsType<ApproachClearance>(aircraft.Phases?.ActiveApproach).MissedApproachFixes;
+        Assert.Equal(PublishedMissedAltitude, ApproachNavigationPhase.HighestPublishedMissedFloorFt(missed));
+        aircraft.Altitude = altitude;
+
+        Assert.Equal(expected, ApproachNavigationPhase.HoldAbovePublishedFt(aircraft, missed));
+    }
+
+    /// <summary>
+    /// On the missed approach 1,000 ft above the published missed altitude with nothing assigned, the aircraft never descends,
+    /// on the missed approach's fixes or in its hold.
+    /// </summary>
+    [Fact]
+    public void MissedHoldAboveThePublishedAltitude_NeverDescends()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        aircraft.Altitude = PublishedMissedAltitude + 1000;
+        aircraft.VerticalSpeed = 0;
+        Assert.Null(aircraft.Targets.AssignedAltitude);
+        double start = aircraft.Altitude;
+        double lowest = start;
+
+        TickUntil(
+            engine,
+            aircraft,
+            () =>
+            {
+                lowest = Math.Min(lowest, aircraft.Altitude);
+                return aircraft.Phases?.CurrentPhase is HoldingPatternPhase { IsMissedApproachHold: true };
+            },
+            1800
+        );
+        for (int s = 0; s < 120; s++)
+        {
+            engine.TickOneSecond();
+            lowest = Math.Min(lowest, aircraft.Altitude);
+        }
+
+        Assert.True(lowest >= start - 50, $"descended to {lowest:F0} from {start:F0}");
+    }
+
     /// <summary>Row 10: with a maintain given after the go-around, that altitude wins after the cancel.</summary>
     [Fact]
     public void DctOffTheMissed_AfterAMaintain_KeepsClimbingToTheMaintain()

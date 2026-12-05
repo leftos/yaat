@@ -71,6 +71,40 @@ public class PhaseClearSummaryTests
         Assert.Equal("missed approach", PhaseClearSummary.Build(hold));
     }
 
+    /// <summary>An instrument go-around with the published missed approach queued behind it reads as the "missed approach".</summary>
+    [Fact]
+    public void GoAround_OnTheMissed_IsNamedMissedApproach()
+    {
+        PhaseList phases = InstrumentFinal();
+        phases.Add(new GoAroundPhase { ReenterPattern = false });
+        phases.Add(new ApproachNavigationPhase { Fixes = [], IsMissedApproach = true });
+
+        Assert.Equal("missed approach", PhaseClearSummary.Build(phases));
+    }
+
+    /// <summary>
+    /// A go-around with no published missed approach queued behind it (a GA with a heading or altitude, off a visual, or an
+    /// approach with no published missed) is not the missed approach: it reads as the "go-around".
+    /// </summary>
+    [Fact]
+    public void GoAround_WithNoPublishedMissed_IsNamedGoAround()
+    {
+        PhaseList phases = InstrumentFinal();
+        phases.Add(new GoAroundPhase { ReenterPattern = false });
+
+        Assert.Equal("go-around", PhaseClearSummary.Build(phases));
+    }
+
+    /// <summary>A go-around that re-enters the pattern is not the missed approach: it reads as the "go-around".</summary>
+    [Fact]
+    public void GoAround_ReenteringThePattern_IsNamedGoAround()
+    {
+        PhaseList phases = InstrumentFinal();
+        phases.Add(new GoAroundPhase { ReenterPattern = true });
+
+        Assert.Equal("go-around", PhaseClearSummary.Build(phases));
+    }
+
     [Fact]
     public void FinalWithTrafficDirection_IsPattern()
     {

@@ -537,7 +537,8 @@ public sealed class ApproachNavigationPhase : Phase
     /// aircraft descends continuously from CAPP onward. On the approach the profile is held between the segment's floor
     /// (<see cref="SegmentFloorFt"/>) and the ceilings ahead (<see cref="CeilingFt"/>): each at-or-below, window and mandatory
     /// altitude is met by its fix (AIM 5-4-5.b.2, 5-4-5.b NOTE 1, 4-4-10.e), and a floor beats a ceiling (AIM 5-4-5.b.1). The
-    /// missed approach climbs to its own altitude (<see cref="MissedApproachClimbFt"/>), else keeps the highest remaining floor.
+    /// missed approach climbs to its own altitude, or at or above a published missed altitude holds its present altitude
+    /// (<see cref="MissedApproachClimbFt"/>); with no published missed altitude it keeps the highest remaining floor.
     /// The aircraft never climbs to capture the profile from below. A lead-in that keeps a held altitude flies a controller's
     /// crossing at its fix instead (<see cref="FlyLeadInCrossing"/>).
     /// </summary>
@@ -589,8 +590,9 @@ public sealed class ApproachNavigationPhase : Phase
     /// it, the procedure's published missed-approach altitude (<see cref="ClimbToPublishedFt"/>), raised to the highest
     /// controller's crossing floor still ahead on the missed approach while the aircraft is below it (<see cref="AtcFloorAheadFt"/>).
     /// A controller's crossing at the fix flown to is flown from that climb, else from the present altitude. Never the present
-    /// altitude below the published one. Null at or above the published altitude with none assigned and no crossing ahead:
-    /// the profile as before.
+    /// altitude below the published one. At or above the published altitude with none assigned and no crossing ahead, the
+    /// present altitude held until the controller assigns one (<see cref="HoldAbovePublishedFt"/>); null with no published
+    /// altitude (the profile then applies).
     /// </summary>
     private double? MissedApproachClimbFt(PhaseContext ctx)
     {
@@ -600,7 +602,23 @@ public sealed class ApproachNavigationPhase : Phase
             return CrossingTargetFt(crossing, climb ?? ctx.Aircraft.Altitude);
         }
 
-        return climb;
+        return climb ?? HoldAbovePublishedFt(ctx.Aircraft, MissedFixesOf(ctx));
+    }
+
+    /// <summary>
+    /// The altitude held at or above the published missed-approach altitude with nothing assigned: the present altitude to the
+    /// nearest 100 ft, never below the published one (a climb through it levels there, not 100 ft past it), until the
+    /// controller assigns one (<see cref="MissedApproachClimbFt"/>). Null below the published altitude, or when the procedure
+    /// publishes none.
+    /// </summary>
+    internal static int? HoldAbovePublishedFt(AircraftState aircraft, IReadOnlyList<ApproachFix> missedFixes)
+    {
+        if ((HighestPublishedMissedFloorFt(missedFixes) is not { } published) || (aircraft.Altitude < published))
+        {
+            return null;
+        }
+
+        return Math.Max((int)published, (int)(Math.Round(aircraft.Altitude / 100.0, MidpointRounding.AwayFromZero) * 100));
     }
 
     private static double? HigherOf(double? a, double? b) => ((a is { } x) && (b is { } y)) ? Math.Max(x, y) : (a ?? b);
