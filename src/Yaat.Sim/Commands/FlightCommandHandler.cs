@@ -158,6 +158,27 @@ internal static class FlightCommandHandler
     }
 
     /// <summary>
+    /// PA: a CM at the present altitude rounded to 100 ft toward the direction of travel
+    /// (<see cref="ApproachCommandHandler.PresentAltitudeRoundedToTravel"/>), never an earlier assigned altitude, read back
+    /// "maintain {altitude}" whichever way the rounding went.
+    /// </summary>
+    internal static CommandResult ApplyMaintainPresentAltitude(AircraftState aircraft, AirportGroundLayout? groundLayout)
+    {
+        int altitude = ApproachCommandHandler.PresentAltitudeRoundedToTravel(aircraft);
+        string prev = PreviousAltitude(aircraft, altitude);
+        CommandResult result = ApplyClimbMaintain(new ClimbMaintainCommand(altitude), aircraft, groundLayout);
+        var speech = new PilotSpeechText(
+            $"maintain {PhraseologyVerbalizer.CompactAltitude(altitude)}",
+            $"maintain {PhraseologyVerbalizer.AltitudeWords(altitude)}"
+        );
+        return result with
+        {
+            Message = $"Maintain {altitude}{prev}",
+            PilotReadback = new HandlerReadback(CanonicalCommandType.PresentAltitude, speech),
+        };
+    }
+
+    /// <summary>
     /// A new altitude clearance (CM, DM, a VFR altitude restriction, PTAC, force altitude) cancels any
     /// climb via or descend via, whichever direction (7110.65 §4-5-7.h.11 NOTE 1): the new altitude
     /// replaces the procedure's altitude restrictions.

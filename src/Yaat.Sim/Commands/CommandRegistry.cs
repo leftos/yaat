@@ -233,6 +233,7 @@ public static class CommandRegistry
                 ["DM"],
                 [O(null, [R("altitude", "altitude in hundreds")], "Descend and maintain altitude")]
             ),
+            Bare(PresentAltitude, "Maintain Present Altitude", "Altitude / Speed", CommandDimension.Vertical, false, ["PA"]),
             Cmd(
                 Speed,
                 "Speed",

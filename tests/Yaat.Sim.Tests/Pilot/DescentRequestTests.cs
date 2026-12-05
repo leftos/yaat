@@ -262,6 +262,30 @@ public class DescentRequestTests
         Assert.Single(log.RequestsLower);
     }
 
+    /// <summary>
+    /// YAAT-3483: a PA answers a request for lower by levelling at present, which denies it: it clears the aircraft no lower,
+    /// so it stamps no descent clearance and leaves the cap alone, and the pilot does not ask again on the next tick.
+    /// </summary>
+    [Fact]
+    public void OpenRequest_PresentAltitude_DeniesWithoutClearingLower()
+    {
+        (Staged Staged, PilotTransmissionLog Log) after = Assert.NotNull(StageAfterCall());
+
+        (Staged staged, PilotTransmissionLog log) = after;
+        AircraftState aircraft = staged.Aircraft;
+        double? clearedBefore = aircraft.DescentClearedAtSeconds;
+        DescentRequestCap capBefore = aircraft.DescentRequestCap;
+        SendOk(staged, "PA");
+
+        Assert.NotNull(aircraft.PendingPilotRequest);
+        Assert.Equal(PilotPendingRequestResponseState.Denied, aircraft.PendingPilotRequest.ResponseState);
+        Assert.Equal(clearedBefore, aircraft.DescentClearedAtSeconds);
+        Assert.Equal(capBefore, aircraft.DescentRequestCap);
+
+        Tick(staged, log, 130);
+        Assert.Single(log.RequestsLower);
+    }
+
     [Fact]
     public void ClimbMaintainBelow_SatisfiesTheRequest() => AssertAnswerSatisfies("CM 110");
 

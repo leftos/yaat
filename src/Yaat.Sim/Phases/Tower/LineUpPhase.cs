@@ -1529,6 +1529,7 @@ public sealed class LineUpPhase : Phase
         {
             CanonicalCommandType.ClimbMaintain => CommandAcceptance.Allowed,
             CanonicalCommandType.DescendMaintain => CommandAcceptance.Allowed,
+            CanonicalCommandType.PresentAltitude => CommandAcceptance.Rejected(TakeoffPhase.PresentAltitudeOnRunwayRefusal),
             CanonicalCommandType.CancelTakeoffClearance => CommandAcceptance.Allowed,
             CanonicalCommandType.Delete => CommandAcceptance.ClearsPhase,
             _ => CommandAcceptance.Rejected(

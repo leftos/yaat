@@ -58,6 +58,12 @@ public record ClimbMaintainCommand(int Altitude, AltitudeAssignmentModifier Modi
 
 public record DescendMaintainCommand(int Altitude) : ParsedCommand;
 
+/// <summary>
+/// PA: maintain the present altitude, rounded to 100 ft toward the direction of travel when the command is given (a CM at
+/// that altitude).
+/// </summary>
+public record MaintainPresentAltitudeCommand : ParsedCommand;
+
 public enum SpeedModifier
 {
     None,

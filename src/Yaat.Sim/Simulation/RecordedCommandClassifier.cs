@@ -339,6 +339,7 @@ public static class RecordedCommandClassifier
                 or DeleteSpeedRestrictionsCommand
                 or DepartFixCommand
                 or DescendMaintainCommand
+                or MaintainPresentAltitudeCommand
                 or DescendViaCommand
                 or DescendViaExceptSpeedCommand
                 or DirectToCommand

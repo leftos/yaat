@@ -832,6 +832,8 @@ public static class CommandParser
             // Altitude / Speed
             ClimbMaintain => ParseClimbMaintain(arg),
             DescendMaintain => ParseAltitude(arg, a => new DescendMaintainCommand(a)),
+            PresentAltitude when arg is null => PR.Ok(new MaintainPresentAltitudeCommand()),
+            PresentAltitude => PR.Fail("takes no argument"),
             Speed => ParseSpeed(arg),
             ForceSpeedFinal => ParseSpeed(arg, force: true),
             ResumeNormalSpeed when arg is null => PR.Ok(new ResumeNormalSpeedCommand()),

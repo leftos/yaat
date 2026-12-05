@@ -189,9 +189,13 @@ public static class PilotRequestTracker
     /// via, a constrained direct, an approach clearance).
     /// </summary>
     private static bool IsDescentClearance(ParsedCommand command, double altitudeFt) =>
-        CommandAltitudeFt(command) is { } targetFt
-            ? (targetFt < (altitudeFt - FlightPhysics.AltitudeSnapFt))
-            : ResolveResponse(PilotPendingRequestKind.Descent, command) == PilotPendingRequestResponseState.Satisfied;
+        command switch
+        {
+            // PA levels at present: never a clearance lower, whatever way it rounds
+            MaintainPresentAltitudeCommand => false,
+            _ when CommandAltitudeFt(command) is { } targetFt => targetFt < (altitudeFt - FlightPhysics.AltitudeSnapFt),
+            _ => ResolveResponse(PilotPendingRequestKind.Descent, command) == PilotPendingRequestResponseState.Satisfied,
+        };
 
     private static int? CommandAltitudeFt(ParsedCommand command) =>
         command switch
@@ -665,6 +669,8 @@ public static class PilotRequestTracker
             {
                 ContactCommand or FrequencyChangeApprovedCommand or HoldingPatternCommand => PilotPendingRequestResponseState.Superseded,
                 ExpediteCommand { Altitude: not null } => PilotPendingRequestResponseState.Satisfied,
+                // "Maintain present altitude" levels the aircraft where it is: a refusal of lower, ending the request's repeats.
+                MaintainPresentAltitudeCommand => PilotPendingRequestResponseState.Denied,
                 DescendMaintainCommand
                 or ClimbMaintainCommand
                 or ForceAltitudeCommand

@@ -331,4 +331,8 @@ public enum CanonicalCommandType
 
     // Descend via the STAR, except maintain a speed until a fix (DVXM), 7110.65 §5-7-2.e; appended last so no stored value shifts
     DescendViaExceptSpeed,
+
+    // Maintain present altitude (PA): CM at the present altitude rounded toward the direction of travel; appended last so no
+    // stored value shifts
+    PresentAltitude,
 }

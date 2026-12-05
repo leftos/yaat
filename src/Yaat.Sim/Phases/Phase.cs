@@ -98,7 +98,7 @@ public abstract class Phase
     /// lateral path.
     /// </summary>
     public static bool IsAltitudeFamilyCommand(CanonicalCommandType cmd) =>
-        cmd is CanonicalCommandType.ClimbMaintain or CanonicalCommandType.DescendMaintain;
+        cmd is CanonicalCommandType.ClimbMaintain or CanonicalCommandType.DescendMaintain or CanonicalCommandType.PresentAltitude;
 
     /// <summary>
     /// Speed- or altitude-axis adjustment. A phase whose responsibility is lateral

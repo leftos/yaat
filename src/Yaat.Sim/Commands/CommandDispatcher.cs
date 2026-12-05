@@ -2051,6 +2051,12 @@ public static class CommandDispatcher
                     aircraft,
                     ctx.TransmissionId
                 );
+            case MaintainPresentAltitudeCommand:
+                return NavigationCommandHandler.CancelEarlierCrossingAltitudes(
+                    FlightCommandHandler.ApplyMaintainPresentAltitude(aircraft, ctx.GroundLayout),
+                    aircraft,
+                    ctx.TransmissionId
+                );
             case ForceAltitudeCommand cmd:
                 return FlightCommandHandler.ApplyForceAltitude(cmd, aircraft);
 
@@ -2657,6 +2663,7 @@ public static class CommandDispatcher
         // A CFIX in a block that keeps the approach is applied with the direct, on the chain (ApproachDirectCrossings).
         ParsedBlock firstBlock = compound.Blocks[0];
         bool keepsApproach = ApproachDirectTo.KeepsApproach(clone, firstBlock.Commands);
+        int dryPresentAltitudeFt = ApproachCommandHandler.PresentAltitudeRoundedToTravel(clone);
         for (int index = 0; index < firstBlock.Commands.Count; index++)
         {
             ParsedCommand cmd = firstBlock.Commands[index];
@@ -2665,7 +2672,7 @@ public static class CommandDispatcher
                 continue;
             }
 
-            CommandResult result = DryRunApplyCommand(cmd, clone, ForBlockCommand(dryCtx, firstBlock.Commands, index));
+            CommandResult result = DryRunApplyCommand(cmd, clone, ForBlockCommand(dryCtx, firstBlock.Commands, index, dryPresentAltitudeFt));
             if (!result.Success)
             {
                 return WithRejectedCommand(result, cmd);
@@ -3556,7 +3563,7 @@ public static class CommandDispatcher
             firstCmd,
             aircraft,
             currentPhase,
-            ForBlockCommand(ctx, gateBlock.Commands, driverIdx),
+            ForBlockCommand(ctx, gateBlock.Commands, driverIdx, ApproachCommandHandler.PresentAltitudeRoundedToTravel(aircraft)),
             firedFromQueue: false
         );
         if (towerResult is not null)
@@ -3657,6 +3664,7 @@ public static class CommandDispatcher
         var taxiReadback = new BlockTaxiReadback();
         taxiReadback.Observe(towerResult);
         TaxiCommand? siblingReRouteAs = null;
+        int presentAltitudeFt = ApproachCommandHandler.PresentAltitudeRoundedToTravel(aircraft);
         for (int i = 0; i < gateBlock.Commands.Count; i++)
         {
             if (i == driverIdx)
@@ -3665,7 +3673,12 @@ public static class CommandDispatcher
             }
 
             ParsedCommand sibling = gateBlock.Commands[i];
-            SiblingOutcome outcome = ApplyParallelSibling(sibling, aircraft, currentPhase, ForBlockCommand(ctx, gateBlock.Commands, i));
+            SiblingOutcome outcome = ApplyParallelSibling(
+                sibling,
+                aircraft,
+                currentPhase,
+                ForBlockCommand(ctx, gateBlock.Commands, i, presentAltitudeFt)
+            );
             if (outcome.GateRefusal is { } gateRefusal)
             {
                 string unable = $"unable {CommandDescriber.DescribeNatural(sibling)}: {gateRefusal}";
@@ -4220,15 +4233,29 @@ public static class CommandDispatcher
     /// in the block adds its crossings, a takeoff or line-up clearance later in the block counts as following, and an altitude
     /// assignment later in the block is the altitude a speed is judged at (<see cref="DispatchContext.AltitudeAssignedLaterInBlock"/>);
     /// the last one is the altitude a REPORT REACHING / LEAVING is judged at (<see cref="DispatchContext.LastAltitudeAssignedLaterInBlock"/>).
+    /// A PA there assigns <paramref name="presentAltitudeFt"/>, the present altitude rounded toward travel at the block's start.
     /// </summary>
-    private static DispatchContext ForBlockCommand(DispatchContext blockCtx, List<ParsedCommand> commands, int index) =>
+    private static DispatchContext ForBlockCommand(DispatchContext blockCtx, List<ParsedCommand> commands, int index, int presentAltitudeFt) =>
         blockCtx with
         {
             CrossingsClearedInTransmission = WithCrossings(blockCtx.CrossingsClearedInTransmission, commands.Take(index)),
             CrossFeedsFollowingClearance = blockCtx.CrossFeedsFollowingClearance || commands.Skip(index + 1).Any(IsTakeoffOrLineUp),
-            AltitudeAssignedLaterInBlock = commands.Skip(index + 1).Select(AssignedAltitudeOf).FirstOrDefault(altitude => altitude is not null),
-            LastAltitudeAssignedLaterInBlock = commands.Skip(index + 1).Select(AssignedAltitudeOf).LastOrDefault(altitude => altitude is not null),
+            AltitudeAssignedLaterInBlock = commands
+                .Skip(index + 1)
+                .Select(c => AssignedAltitudeInBlock(c, presentAltitudeFt))
+                .FirstOrDefault(altitude => altitude is not null),
+            LastAltitudeAssignedLaterInBlock = commands
+                .Skip(index + 1)
+                .Select(c => AssignedAltitudeInBlock(c, presentAltitudeFt))
+                .LastOrDefault(altitude => altitude is not null),
         };
+
+    /// <summary>
+    /// <see cref="AssignedAltitudeOf(ParsedCommand)"/>, with a PA assigning <paramref name="presentAltitudeFt"/>, the present
+    /// altitude rounded toward travel (<see cref="ApproachCommandHandler.PresentAltitudeRoundedToTravel"/>) at the block's start.
+    /// </summary>
+    internal static int? AssignedAltitudeInBlock(ParsedCommand cmd, int presentAltitudeFt) =>
+        cmd is MaintainPresentAltitudeCommand ? presentAltitudeFt : AssignedAltitudeOf(cmd);
 
     /// <summary>
     /// The altitude <paramref name="cmd"/> assigns when it is an altitude assignment: CM (not the VFR at-or-above / at-or-below
@@ -6193,12 +6220,19 @@ public static class CommandDispatcher
         var crossingUnables = new List<CrossingUnable>();
         IReadOnlyList<ParsedCommand>? keptBlock = ApproachDirectTo.KeepsApproach(ac, captured) ? captured : null;
         int driverIndex = FindPhaseGateDriverIndex(captured);
+        int presentAltitudeFt = ApproachCommandHandler.PresentAltitudeRoundedToTravel(ac);
 
         for (int index = 0; index < captured.Count; index++)
         {
             ParsedCommand cmd = captured[index];
             var firedBlock = new FiredBlock(captured, keptBlock, block.SourceCommandText, index == driverIndex);
-            CommandResult result = ApplyBlockCommand(cmd, ac, ForBlockCommand(current, captured, index), firedFromQueue, firedBlock);
+            CommandResult result = ApplyBlockCommand(
+                cmd,
+                ac,
+                ForBlockCommand(current, captured, index, presentAltitudeFt),
+                firedFromQueue,
+                firedBlock
+            );
 
             if (!result.Success)
             {
@@ -6342,8 +6376,9 @@ public static class CommandDispatcher
         // An OC keeps the assigned altitude (an OC that ends a climb via with no vector assigns the via's top), so with one
         // in force it vectors nothing off a procedure altitude
         bool hasAltCmd =
-            commands.Any(c => c is ClimbMaintainCommand or DescendMaintainCommand or PositionTurnAltitudeClearanceCommand)
-            || (commands.Any(c => c is ProceedOnCourseCommand) && (aircraft.Targets.AssignedAltitude is not null));
+            commands.Any(c =>
+                c is ClimbMaintainCommand or DescendMaintainCommand or MaintainPresentAltitudeCommand or PositionTurnAltitudeClearanceCommand
+            ) || (commands.Any(c => c is ProceedOnCourseCommand) && (aircraft.Targets.AssignedAltitude is not null));
         bool procedureCleared = aircraft.Procedure.ActiveSidId is null && aircraft.Procedure.ActiveStarId is null;
 
         // Only a lateral command (a heading or a direct) vectors the aircraft: a CFIX that writes an altitude does not
