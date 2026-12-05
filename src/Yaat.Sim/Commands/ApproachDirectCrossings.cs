@@ -246,10 +246,16 @@ internal static class ApproachDirectCrossings
         }
     }
 
+    /// <summary>
+    /// A phase the crossings' walk passes over: one of the approach, or of the published missed approach, which only ever
+    /// follows a go-around and so never lies ahead of an approach phase.
+    /// </summary>
+    private static bool IsOnTheChain(Phase phase) => ApproachAltitudeHold.IsApproachPhase(phase) || ApproachDirectTo.IsMissedChainPhase(phase);
+
     /// <summary>Each approach navigation phase on the chain ahead, with the index of its first fix not yet flown.</summary>
     private static IEnumerable<(ApproachNavigationPhase Nav, int From)> NavigationAhead(PhaseList phases)
     {
-        for (int i = phases.CurrentIndex; (i < phases.Phases.Count) && ApproachAltitudeHold.IsApproachPhase(phases.Phases[i]); i++)
+        for (int i = phases.CurrentIndex; (i < phases.Phases.Count) && IsOnTheChain(phases.Phases[i]); i++)
         {
             if (phases.Phases[i] is ApproachNavigationPhase nav)
             {
@@ -355,7 +361,7 @@ internal static class ApproachDirectCrossings
     /// <summary>The navigation phase and index of the first fix named <paramref name="fixName"/> on the chain ahead, or null.</summary>
     private static (ApproachNavigationPhase Phase, int Index)? FindAhead(PhaseList phases, string fixName)
     {
-        for (int i = phases.CurrentIndex; (i < phases.Phases.Count) && ApproachAltitudeHold.IsApproachPhase(phases.Phases[i]); i++)
+        for (int i = phases.CurrentIndex; (i < phases.Phases.Count) && IsOnTheChain(phases.Phases[i]); i++)
         {
             if (
                 (phases.Phases[i] is ApproachNavigationPhase nav)
@@ -413,11 +419,16 @@ internal static class ApproachDirectCrossings
             ? nav.Fixes[nav.CurrentFixIndex]
             : null;
 
-    /// <summary>The crossing at <paramref name="fixName"/> governs the leg: a held altitude is released, an assigned one cleared.</summary>
+    /// <summary>
+    /// The crossing at <paramref name="fixName"/> governs the leg: a held altitude is released, an assigned one cleared. On the
+    /// published missed approach only the hold is released: an altitude the controller assigned there stands above the
+    /// crossing (AIM 4-4-10.g), and one below its floor was already cleared (<see cref="ClearAssignedBelow"/>).
+    /// </summary>
     private static void ReleaseTo(AircraftState aircraft, string fixName)
     {
+        double? assigned = aircraft.Targets.AssignedAltitude;
         ApproachAltitudeHold.Release(aircraft, $"crossing at {fixName}");
-        aircraft.Targets.AssignedAltitude = null;
+        aircraft.Targets.AssignedAltitude = ApproachDirectTo.IsFlyingTheMissed(aircraft.Phases) ? assigned : null;
     }
 
     private static void LogStamp(AircraftState aircraft, string fixName, CifpAltitudeRestriction altitude, int? speedKts)

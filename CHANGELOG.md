@@ -35,6 +35,8 @@
 - A DCT on a cleared approach to a fix on another transition, or to one a JAPP trimmed off, keeps the approach clearance.
 - A DCT from a vectored approach intercept to a fix of the cleared procedure keeps the clearance, flying its hold-in-lieu or procedure turn there.
 - A multi-fix DCT on a cleared approach keeps the clearance when its last fix is on the procedure, flying the earlier fixes first.
+- A DCT to a later missed-approach fix, while going around or flying the missed, keeps the rest of the missed approach and its hold.
+- On a missed approach, aircraft climb to the highest published missed altitude, or the assigned one, instead of levelling at the first fix's.
 - A DCT or DCTF with a crossing keeps the approach clearance, on the final too; inside the FAF a crossing off the path reads back unable.
 - A crossing the pilot cannot fly, below the published minimum or at an unflyable speed, is read back as unable and changes nothing.
 - A procedure turn flown first holds the assigned or present altitude to its fix, then flies the turn's minimum until established inbound.

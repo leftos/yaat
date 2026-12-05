@@ -4946,6 +4946,7 @@ public static class CommandDispatcher
         // No route to the room's active runways: this handler is not given the dispatch context.
         PhaseContext phaseCtx = BuildMinimalContext(aircraft, ActiveRunways.Empty);
         bool clearedGoAround = aircraft.Phases?.CurrentPhase is GoAroundPhase;
+        double? missedAltitude = MissedAltitudeOnCancel(aircraft);
         string? clearedSummary = aircraft.Phases is { } pl ? PhaseClearSummary.Build(pl) : null;
         aircraft.Phases?.Clear(phaseCtx);
         aircraft.Phases = null;
@@ -4958,10 +4959,36 @@ public static class CommandDispatcher
         }
 
         ReleaseChainControlState(aircraft, clearedGoAround);
+        ClimbToMissedAltitude(aircraft, missedAltitude);
 
         if (clearedSummary is not null)
         {
             aircraft.PendingWarnings.Add($"{aircraft.Callsign} {clearedSummary} cancelled by {cancelledBy}");
+        }
+    }
+
+    /// <summary>
+    /// The procedure's published missed-approach altitude when the chain cleared flies the published missed approach, in its
+    /// go-around climb or its navigation (<see cref="ApproachNavigationPhase.HighestPublishedMissedFloorFt"/>); else null.
+    /// </summary>
+    private static double? MissedAltitudeOnCancel(AircraftState aircraft) =>
+        (
+            (aircraft.Phases?.CurrentPhase is GoAroundPhase or ApproachNavigationPhase { IsMissedApproach: true })
+            && ApproachDirectTo.IsFlyingTheMissed(aircraft.Phases)
+            && (aircraft.Phases?.ActiveApproach is { } clearance)
+        )
+            ? ApproachNavigationPhase.HighestPublishedMissedFloorFt(clearance.MissedApproachFixes)
+            : null;
+
+    /// <summary>
+    /// A cancel off the missed approach with no altitude assigned keeps the climb to the published missed-approach altitude
+    /// (AIM 4-4-10.g, 5-4-21.g), not the go-around's first floor; an assigned altitude stands as it is.
+    /// </summary>
+    private static void ClimbToMissedAltitude(AircraftState aircraft, double? missedAltitude)
+    {
+        if ((missedAltitude is { } published) && (aircraft.Targets.AssignedAltitude is null) && (aircraft.Altitude < published))
+        {
+            aircraft.Targets.TargetAltitude = published;
         }
     }
 
@@ -6090,8 +6117,9 @@ public static class CommandDispatcher
     /// live path's clear for a direct that no longer keeps it (<see cref="DispatchCompoundCore"/> skips that clear when
     /// <see cref="ApproachDirectTo.KeepsApproach"/> holds). Only the block's phase-gate driver is judged, as
     /// <see cref="DispatchWithPhase"/> gates only that command, and a block that keeps the approach re-points the chain instead
-    /// (<see cref="FiredBlock.Kept"/>). A command that is not a direct off the approach chain is not this defect and applies
-    /// with the phase untouched, as it always has.
+    /// (<see cref="FiredBlock.Kept"/>). The same holds while flying the published missed approach, its go-around climb included
+    /// (<see cref="ApproachDirectTo.IsFlyingTheMissed"/>). A command that is not a direct off the approach chain or the missed
+    /// approach is not this defect and applies with the phase untouched, as it always has.
     /// </summary>
     private static bool FiredDirectCancelsTheApproach(ParsedCommand cmd, AircraftState ac, Phase currentPhase, FiredBlock block)
     {
@@ -6100,7 +6128,9 @@ public static class CommandDispatcher
             return false;
         }
 
-        if ((!ApproachDirectTo.IsApproachChainPhase(currentPhase)) || (!ApproachDirectTo.IsDirectTo(cmd)))
+        // On the missed approach too, a fired direct that is not kept cancels it as a live one does.
+        bool onTheChain = ApproachDirectTo.IsApproachChainPhase(currentPhase) || ApproachDirectTo.IsFlyingTheMissed(ac.Phases);
+        if ((!onTheChain) || (!ApproachDirectTo.IsDirectTo(cmd)))
         {
             return false;
         }

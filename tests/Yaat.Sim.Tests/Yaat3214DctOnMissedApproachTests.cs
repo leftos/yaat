@@ -1,0 +1,718 @@
+using System.Text.Json;
+using Xunit;
+using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
+using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Approach;
+using Yaat.Sim.Phases.Tower;
+using Yaat.Sim.Simulation;
+using static Yaat.Sim.Tests.DctKeepsApproachTestKit;
+
+namespace Yaat.Sim.Tests;
+
+/// <summary>
+/// YAAT-3214: a direct to a fix of the published missed approach while flying it keeps the rest of the missed approach and
+/// its published hold (7110.65 4-8-9.a), and the aircraft climbs to the published missed-approach altitude or the
+/// controller's, never holding its present altitude (AIM 5-5-5.a.4, 5-4-21.g, 4-4-10.g). The procedure is KCCR VOR RWY 19R
+/// (S19R): its missed approach flies CCR, then REJOY at or above 3,000, and holds at REJOY.
+/// </summary>
+public class Yaat3214DctOnMissedApproachTests
+{
+    private const int PublishedMissedAltitude = 3000;
+
+    [Fact]
+    public void Fixture_KccrS19R_MissedApproachHasTwoFixesAndEndsInAHold()
+    {
+        TestVnasData.EnsureInitialized();
+        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(NavigationDatabase.Instance.GetApproach("KCCR", "S19R"));
+        List<ApproachFix> fixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+
+        Assert.Equal(["CCR", "REJOY"], fixes.Select(f => f.Name).Distinct());
+        Assert.Equal("REJOY", ApproachCommandHandler.ExtractMissedApproachHold(procedure)?.FixName);
+        Assert.Equal(PublishedMissedAltitude, ApproachCommandHandler.GetMissedApproachAltitude(fixes));
+    }
+
+    /// <summary>Row 2: in the go-around climb with the missed approach queued, a direct to REJOY keeps it and its hold.</summary>
+    [Fact]
+    public void Dct_InTheGoAroundClimb_ToALaterMissedFix_KeepsTheMissedApproachAndItsHold()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = GoingAround();
+        ApproachClearance cleared = aircraft.Phases!.ActiveApproach!;
+        GoAroundPhase goAround = Assert.IsType<GoAroundPhase>(aircraft.Phases.CurrentPhase);
+
+        Send(engine, aircraft, "DCT REJOY");
+
+        AssertKept(aircraft, cleared);
+        Assert.Equal(PhaseStatus.Skipped, goAround.Status);
+        ApproachNavigationPhase missed = MissedNav(aircraft);
+        Assert.Equal(1, missed.CurrentFixIndex);
+        AssertFlyingTo(aircraft, "REJOY");
+        AssertHoldAhead(aircraft);
+    }
+
+    /// <summary>
+    /// Rows 3 and 4: flying the missed approach to CCR, a direct to REJOY re-points it there; CCR is skipped, so nothing at it
+    /// still applies (AIM 5-4-21.b), and the hold stays ahead.
+    /// </summary>
+    [Fact]
+    public void Dct_OnTheMissed_ToAMissedFixAhead_KeepsTheRestAndTheHold()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        ApproachClearance cleared = aircraft.Phases!.ActiveApproach!;
+        ApproachNavigationPhase missed = MissedNav(aircraft);
+        Assert.Equal(0, missed.CurrentFixIndex);
+
+        Send(engine, aircraft, "DCT REJOY");
+
+        AssertKept(aircraft, cleared);
+        Assert.Same(missed, aircraft.Phases?.CurrentPhase);
+        Assert.Equal(1, missed.CurrentFixIndex);
+        AssertFlyingTo(aircraft, "REJOY");
+        Assert.DoesNotContain(missed.Fixes.Skip(missed.CurrentFixIndex), f => f.Name == "CCR");
+        AssertHoldAhead(aircraft);
+    }
+
+    /// <summary>Row 5: a direct to the missed fix flown to changes nothing.</summary>
+    [Fact]
+    public void Dct_OnTheMissed_ToTheCurrentMissedFix_ChangesNothing()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        ApproachClearance cleared = aircraft.Phases!.ActiveApproach!;
+        ApproachNavigationPhase missed = MissedNav(aircraft);
+        List<Phase> before = [.. aircraft.Phases.Phases];
+
+        Send(engine, aircraft, "DCT CCR");
+
+        AssertKept(aircraft, cleared);
+        Assert.Equal(before, aircraft.Phases?.Phases ?? []);
+        Assert.Same(missed, aircraft.Phases?.CurrentPhase);
+        Assert.Equal(0, missed.CurrentFixIndex);
+        AssertFlyingTo(aircraft, "CCR");
+        AssertHoldAhead(aircraft);
+    }
+
+    /// <summary>Row 7: a direct to the missed approach's holding fix is flown to, then the published hold there.</summary>
+    [Fact]
+    public void Dct_OnTheMissed_ToTheMissedHoldFix_FliesThePublishedHold()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        ApproachClearance cleared = aircraft.Phases!.ActiveApproach!;
+
+        Send(engine, aircraft, "DCT REJOY");
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is HoldingPatternPhase, 1800);
+
+        AssertKept(aircraft, cleared);
+        HoldingPatternPhase hold = Assert.IsType<HoldingPatternPhase>(aircraft.Phases?.CurrentPhase);
+        Assert.True(hold.IsMissedApproachHold);
+        Assert.Equal("REJOY", hold.FixName);
+    }
+
+    /// <summary>Row 8: in the missed approach's hold, a direct to its fix changes nothing.</summary>
+    [Fact]
+    public void InTheMissedHold_DctToTheHoldFix_ChangesNothing()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        ApproachClearance cleared = aircraft.Phases!.ActiveApproach!;
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is HoldingPatternPhase, 1800);
+        HoldingPatternPhase hold = Assert.IsType<HoldingPatternPhase>(aircraft.Phases?.CurrentPhase);
+
+        Send(engine, aircraft, "DCT REJOY");
+
+        AssertKept(aircraft, cleared);
+        Assert.Same(hold, aircraft.Phases?.CurrentPhase);
+        Assert.Equal(PhaseStatus.Active, hold.Status);
+    }
+
+    /// <summary>Row 12: a queued direct to a missed fix ahead is kept as a live one is.</summary>
+    [Fact]
+    public void QueuedDct_OnTheMissed_ToAMissedFixAhead_IsKeptAsALiveOneIs()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        ApproachClearance cleared = aircraft.Phases!.ActiveApproach!;
+
+        Send(engine, aircraft, "WAIT 3 DCT REJOY");
+        TickUntil(engine, aircraft, () => FlyingTo(aircraft, "REJOY"), 30);
+
+        AssertKept(aircraft, cleared);
+        AssertFlyingTo(aircraft, "REJOY");
+        AssertHoldAhead(aircraft);
+    }
+
+    /// <summary>Row 12: a queued direct to a fix off the missed approach cancels it, as a live one does.</summary>
+    [Fact]
+    public void QueuedDct_OnTheMissed_OffTheMissed_CancelsAsALiveOneDoes()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+
+        Send(engine, aircraft, "WAIT 3 DCT FAWNE");
+        TickUntil(engine, aircraft, () => aircraft.Phases?.ActiveApproach is null, 30);
+
+        AssertGone(aircraft);
+        Assert.Equal("FAWNE", aircraft.Targets.NavigationRoute[0].Name);
+    }
+
+    /// <summary>Row 13: a direct with a crossing at a missed fix honours the crossing and keeps the missed approach.</summary>
+    [Fact]
+    public void DctWithACrossing_ToAMissedFix_HonoursTheCrossingAndKeepsTheMissed()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        ApproachClearance cleared = aircraft.Phases!.ActiveApproach!;
+
+        Send(engine, aircraft, "DCT REJOY, CFIX REJOY A040");
+        engine.TickOneSecond();
+
+        AssertKept(aircraft, cleared);
+        ApproachNavigationPhase missed = MissedNav(aircraft);
+        AssertFlyingTo(aircraft, "REJOY");
+        CifpAltitudeRestriction crossing = Assert.IsType<CifpAltitudeRestriction>(missed.Fixes[missed.CurrentFixIndex].Altitude);
+        Assert.Equal(CifpAltitudeRestrictionSource.Atc, crossing.Source);
+        Assert.Equal(CifpAltitudeRestrictionType.AtOrAbove, crossing.Type);
+        Assert.Equal(4000, crossing.Altitude1Ft);
+        Assert.Equal(4000, aircraft.Targets.TargetAltitude);
+        AssertHoldAhead(aircraft);
+    }
+
+    /// <summary>Row 13: a maintain in the direct's block is the altitude, above the crossing's floor.</summary>
+    [Fact]
+    public void DctWithACrossingAndAMaintain_ToAMissedFix_TheMaintainIsTheTarget()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        ApproachClearance cleared = aircraft.Phases!.ActiveApproach!;
+
+        Send(engine, aircraft, "DCT REJOY, CFIX REJOY A040, CM 050");
+        engine.TickOneSecond();
+
+        AssertKept(aircraft, cleared);
+        AssertFlyingTo(aircraft, "REJOY");
+        Assert.Equal(5000, aircraft.Targets.TargetAltitude);
+        AssertHoldAhead(aircraft);
+    }
+
+    /// <summary>Row 14: a snapshot taken on the missed approach after a kept direct restores to the same state.</summary>
+    [Fact]
+    public void KeptDctOnTheMissed_SnapshotRoundTrip_RestoresTheSameState()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = GoingAround();
+        Send(engine, aircraft, "DCT REJOY");
+        for (int t = 0; t < 5; t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        string captured = Serialize(aircraft);
+        AircraftState restored = RoundTrip(aircraft);
+
+        Assert.Equal(captured, Serialize(restored));
+        AssertFlyingTo(restored, "REJOY");
+        AssertHoldAhead(restored);
+    }
+
+    /// <summary>
+    /// An altitude assigned before the approach clearance is not the missed approach's altitude: after the go-around, a kept
+    /// direct climbs to the published 3,000, not the 4,000 assigned before CAPP (AIM 5-5-5.a.4).
+    /// </summary>
+    [Fact]
+    public void AssignedBeforeTheApproach_AfterTheGoAround_AKeptDctClimbsToThePublishedMissedAltitude()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = GoingAround();
+        Assert.Null(aircraft.Targets.AssignedAltitude);
+
+        Send(engine, aircraft, "DCT REJOY");
+        engine.TickOneSecond();
+
+        Assert.True(aircraft.Altitude < PublishedMissedAltitude - 500, $"fixture: already at {aircraft.Altitude:F0}");
+        Assert.Equal(PublishedMissedAltitude, aircraft.Targets.TargetAltitude);
+    }
+
+    /// <summary>A maintain given after the go-around wins over the published missed altitude after a kept direct (AIM 4-4-10.g).</summary>
+    [Fact]
+    public void MaintainAfterTheGoAround_WinsAfterAKeptDct()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = GoingAround();
+        Send(engine, aircraft, "CM 050");
+
+        Send(engine, aircraft, "DCT REJOY");
+        engine.TickOneSecond();
+
+        AssertFlyingTo(aircraft, "REJOY");
+        Assert.Equal(5000, aircraft.Targets.TargetAltitude);
+    }
+
+    /// <summary>
+    /// Row 10: a direct to a fix off the missed approach cancels it, and the aircraft keeps climbing to the published missed
+    /// altitude (AIM 4-4-10.g, 5-4-21.g).
+    /// </summary>
+    [Fact]
+    public void DctOffTheMissed_CancelsAndKeepsClimbingToThePublishedMissedAltitude()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = GoingAround();
+
+        Send(engine, aircraft, "DCT FAWNE");
+        engine.TickOneSecond();
+
+        AssertGone(aircraft);
+        Assert.Equal(PublishedMissedAltitude, aircraft.Targets.TargetAltitude);
+        AssertLevelsAt(engine, aircraft, PublishedMissedAltitude);
+    }
+
+    /// <summary>Row 10: with a maintain given after the go-around, that altitude wins after the cancel.</summary>
+    [Fact]
+    public void DctOffTheMissed_AfterAMaintain_KeepsClimbingToTheMaintain()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = GoingAround();
+        Send(engine, aircraft, "CM 050");
+
+        Send(engine, aircraft, "DCT FAWNE");
+        engine.TickOneSecond();
+
+        AssertGone(aircraft);
+        Assert.Equal(5000, aircraft.Targets.TargetAltitude);
+        AssertLevelsAt(engine, aircraft, 5000);
+    }
+
+    /// <summary>
+    /// The published missed-approach altitude is the procedure's highest published floor, not its first: KSEA ILS RWY 34R
+    /// climbs over COYLA at 3,000 to MGNUM at 5,000, and a kept direct to MGNUM from the go-around climb climbs to 5,000.
+    /// </summary>
+    [Fact]
+    public void KseaI34R_KeptDct_ClimbsToTheHighestPublishedMissedFloor()
+    {
+        TestVnasData.EnsureInitialized();
+        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(NavigationDatabase.Instance.GetApproach("KSEA", "I34R"));
+        List<ApproachFix> missedFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        Assert.Equal(3000, missedFixes.First(f => f.Name == "COYLA").Altitude?.Altitude1Ft);
+        Assert.Equal(5000, missedFixes.First(f => f.Name == "MGNUM").Altitude?.Altitude1Ft);
+        List<string> route = [.. procedure.CommonLegs.Select(l => l.FixIdentifier).Where(n => n.Length > 0).Take(3)];
+        (SimulationEngine engine, AircraftState aircraft) = InsideTheFaf("KSEA", "I34R", route);
+        TickUntil(engine, aircraft, () => aircraft.Altitude < 1300, 900);
+        GoingAround(engine, aircraft, 1500);
+
+        Send(engine, aircraft, "DCTF MGNUM");
+        engine.TickOneSecond();
+
+        AssertFlyingTo(aircraft, "MGNUM");
+        Assert.Equal(5000, aircraft.Targets.TargetAltitude);
+    }
+
+    /// <summary>
+    /// In the go-around climb, a crossing at or below 2,500 at CCR (no published floor) climbs to 2,500, not holding the
+    /// present altitude, then on past CCR to the published 3,000.
+    /// </summary>
+    [Fact]
+    public void DctWithACrossingAtOrBelow_InTheGoAroundClimb_ClimbsWithinItThenToThePublishedAltitude()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = GoingAround();
+
+        Send(engine, aircraft, "DCT CCR, CFIX CCR B025");
+        engine.TickOneSecond();
+
+        AssertFlyingTo(aircraft, "CCR");
+        Assert.Equal(2500, aircraft.Targets.TargetAltitude);
+        TickUntil(engine, aircraft, () => FlyingTo(aircraft, "REJOY"), 900);
+        engine.TickOneSecond();
+        Assert.Equal(PublishedMissedAltitude, aircraft.Targets.TargetAltitude);
+    }
+
+    /// <summary>In the go-around climb, a crossing at or above 2,000 at CCR climbs on to the published 3,000.</summary>
+    [Fact]
+    public void DctWithACrossingAtOrAbove_InTheGoAroundClimb_ClimbsToThePublishedAltitude()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = GoingAround();
+
+        Send(engine, aircraft, "DCT CCR, CFIX CCR A020");
+        engine.TickOneSecond();
+
+        AssertFlyingTo(aircraft, "CCR");
+        Assert.Equal(PublishedMissedAltitude, aircraft.Targets.TargetAltitude);
+    }
+
+    /// <summary>
+    /// A crossing whose floor is above an altitude assigned after the go-around replaces it (AIM 4-4-10.e): the aircraft holds
+    /// the crossing's 4,000 in the hold, not the 2,500 assigned before it.
+    /// </summary>
+    [Fact]
+    public void CrossingAboveAMaintainGivenOnTheMissed_ReplacesIt_AndIsHeldInTheHold()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        Send(engine, aircraft, "CM 025");
+
+        Send(engine, aircraft, "DCT REJOY, CFIX REJOY A040");
+
+        Assert.Null(aircraft.Targets.AssignedAltitude);
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is HoldingPatternPhase, 1800);
+        for (int t = 0; t < 120; t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        Assert.True(Math.Abs(aircraft.Altitude - 4000) <= 50, $"in the hold at {aircraft.Altitude:F0}, not the crossed 4,000");
+    }
+
+    /// <summary>
+    /// An altitude given with the go-around is the controller's for the missed approach and survives the go-around's clear.
+    /// Typed after the GA in its block, it stands on the missed approach. (Typed before it, inside the final approach fix the
+    /// maintain cancels the approach, so there is no go-around to fly: unchanged by this item.)
+    /// </summary>
+    [Fact]
+    public void MaintainGivenWithTheGoAround_SurvivesTheGoAround()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = InsideTheFaf();
+
+        Send(engine, aircraft, "GA, CM 050");
+
+        Assert.Equal(5000, aircraft.Targets.AssignedAltitude);
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is ApproachNavigationPhase { IsMissedApproach: true }, 900);
+        engine.TickOneSecond();
+        Assert.Equal(5000, aircraft.Targets.AssignedAltitude);
+        Assert.Equal(5000, aircraft.Targets.TargetAltitude);
+    }
+
+    /// <summary>A queued direct off the missed approach that fires in the go-around climb cancels it, as a live one does.</summary>
+    [Fact]
+    public void QueuedDct_InTheGoAroundClimb_OffTheMissed_CancelsAsALiveOneDoes()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = GoingAround();
+
+        Send(engine, aircraft, "WAIT 2 DCT FAWNE");
+        TickUntil(engine, aircraft, () => aircraft.Phases?.ActiveApproach is null, 30);
+
+        AssertGone(aircraft);
+        Assert.Equal("FAWNE", aircraft.Targets.NavigationRoute[0].Name);
+    }
+
+    /// <summary>R1: a maintain given on the missed approach survives a later crossing at the fix flown to whose floor is below it.</summary>
+    [Fact]
+    public void MaintainOnTheMissed_ThenACrossingAtTheFixFlownTo_KeepsTheMaintain()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        Send(engine, aircraft, "CM 050");
+
+        Send(engine, aircraft, "DCT REJOY, CFIX REJOY A040");
+        engine.TickOneSecond();
+
+        Assert.Equal(5000, aircraft.Targets.AssignedAltitude);
+        Assert.Equal(5000, aircraft.Targets.TargetAltitude);
+    }
+
+    /// <summary>R1: the same with the maintain first in the direct's own block.</summary>
+    [Fact]
+    public void MaintainFirstInTheBlock_ThenACrossingAtTheFixFlownTo_KeepsTheMaintain()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+
+        Send(engine, aircraft, "CM 050, DCT REJOY, CFIX REJOY A040");
+        engine.TickOneSecond();
+
+        Assert.Equal(5000, aircraft.Targets.AssignedAltitude);
+        Assert.Equal(5000, aircraft.Targets.TargetAltitude);
+    }
+
+    /// <summary>R1: an at-or-below crossing at CCR caps the climb there, then the maintain given after the go-around governs.</summary>
+    [Fact]
+    public void MaintainAfterTheGoAround_ThenACrossingAtOrBelow_ClimbsToTheMaintainPastTheFix()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = GoingAround();
+        Send(engine, aircraft, "CM 050");
+
+        Send(engine, aircraft, "DCT CCR, CFIX CCR B025");
+        engine.TickOneSecond();
+
+        Assert.Equal(2500, aircraft.Targets.TargetAltitude);
+        TickUntil(engine, aircraft, () => FlyingTo(aircraft, "REJOY"), 900);
+        engine.TickOneSecond();
+        Assert.Equal(5000, aircraft.Targets.TargetAltitude);
+    }
+
+    /// <summary>K2: with an altitude assigned, an at-or-above crossing below it is flown from the assigned altitude.</summary>
+    [Fact]
+    public void DctWithACrossingAtOrAbove_UnderAMaintain_ClimbsToTheMaintain()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = GoingAround();
+        Send(engine, aircraft, "CM 050");
+
+        Send(engine, aircraft, "DCT CCR, CFIX CCR A020");
+        engine.TickOneSecond();
+
+        Assert.Equal(5000, aircraft.Targets.TargetAltitude);
+    }
+
+    /// <summary>
+    /// K2: above the published missed altitude with nothing assigned, a crossing window is flown from the present altitude:
+    /// level at 4,500 under an at-or-below 5,000, not down to the published 3,000.
+    /// </summary>
+    [Fact]
+    public void DctWithACrossingAtOrBelow_AboveThePublishedAltitude_HoldsThePresentAltitude()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        Send(engine, aircraft, "DCT REJOY, CFIX REJOY A045");
+        Assert.Null(aircraft.Targets.AssignedAltitude);
+        TickUntil(engine, aircraft, () => aircraft.Altitude >= 4480, 900);
+        Assert.True(FlyingTo(aircraft, "REJOY"), "fixture: past REJOY before reaching 4,500");
+
+        Send(engine, aircraft, "DCT REJOY, CFIX REJOY B050");
+        engine.TickOneSecond();
+
+        Assert.Null(aircraft.Targets.AssignedAltitude);
+        for (int t = 0; t < 60; t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        Assert.True(aircraft.Altitude >= 4450, $"at {aircraft.Altitude:F0}: descended below the present altitude");
+    }
+
+    /// <summary>K3: a crossing at a later missed fix whose floor is above an assigned altitude clears it (AIM 4-4-10.e).</summary>
+    [Fact]
+    public void CrossingAtALaterMissedFix_AboveAMaintain_ClearsIt()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        Send(engine, aircraft, "CM 025");
+
+        Send(engine, aircraft, "DCT CCR, CFIX REJOY A040");
+
+        Assert.Null(aircraft.Targets.AssignedAltitude);
+    }
+
+    /// <summary>R3: a controller's floor at a later missed fix is climbed to from the direct, not only from that fix.</summary>
+    [Fact]
+    public void CrossingFloorAtALaterMissedFix_IsClimbedToFromTheDirect()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = GoingAround();
+
+        Send(engine, aircraft, "DCT CCR, CFIX REJOY A040");
+        engine.TickOneSecond();
+
+        AssertFlyingTo(aircraft, "CCR");
+        Assert.Equal(4000, aircraft.Targets.TargetAltitude);
+    }
+
+    /// <summary>R5: a crossing at the missed fix the direct skipped is unable as dropped from the route.</summary>
+    [Fact]
+    public void CrossingAtTheSkippedMissedFix_IsUnableAsDropped()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+
+        CommandResult result = engine.SendCommand(aircraft.Callsign, "DCT REJOY, CFIX CCR A030");
+
+        Assert.Contains("CCR is no longer on our route", result.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// R4: a go-around clears an altitude held until established along with the assigned altitude, so a maintain given on the
+    /// missed approach is not held and a crossing above it still clears it. Staged with the hold left set at the go-around.
+    /// </summary>
+    [Fact]
+    public void GoAround_ReleasesAHoldUntilEstablished()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = InsideTheFaf();
+        aircraft.Phases!.ActiveApproach!.AltitudeHeldUntilEstablished = true;
+        Send(engine, aircraft, "GA");
+        Assert.False(ApproachAltitudeHold.IsHeld(aircraft));
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is ApproachNavigationPhase { IsMissedApproach: true }, 900);
+        Send(engine, aircraft, "CM 025");
+
+        Send(engine, aircraft, "DCT CCR, CFIX REJOY A040");
+
+        Assert.Null(aircraft.Targets.AssignedAltitude);
+    }
+
+    /// <summary>
+    /// R2: a direct off the missed approach in the go-around climb cancels it, and the aircraft climbs on to the procedure's
+    /// published missed-approach altitude (KSEA I34R: 5,000 at MGNUM), not the go-around's first floor.
+    /// </summary>
+    [Fact]
+    public void KseaI34R_DctOffTheMissed_InTheGoAroundClimb_ClimbsToTheHighestPublishedMissedFloor()
+    {
+        TestVnasData.EnsureInitialized();
+        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(NavigationDatabase.Instance.GetApproach("KSEA", "I34R"));
+        List<string> route = [.. procedure.CommonLegs.Select(l => l.FixIdentifier).Where(n => n.Length > 0).Take(3)];
+        (SimulationEngine engine, AircraftState aircraft) = InsideTheFaf("KSEA", "I34R", route);
+        TickUntil(engine, aircraft, () => aircraft.Altitude < 1300, 900);
+        GoingAround(engine, aircraft, 1500);
+
+        Send(engine, aircraft, $"DCTF {route[0]}");
+
+        AssertGone(aircraft);
+        AssertLevelsAt(engine, aircraft, 5000);
+    }
+
+    /// <summary>
+    /// F1: a maintain in a later transmission cancels an earlier crossing floor on a later missed fix (AIM 4-4-10.g): REJOY gets
+    /// its published restriction back, and the climb is to the maintain, not through it to the crossing.
+    /// </summary>
+    [Fact]
+    public void MaintainInALaterTransmission_CancelsAnEarlierCrossingAtALaterMissedFix()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = GoingAround();
+        Send(engine, aircraft, "DCT CCR, CFIX REJOY A050");
+
+        Send(engine, aircraft, "CM 040");
+        engine.TickOneSecond();
+
+        AssertPublishedAtRejoy(aircraft);
+        Assert.Equal(4000, aircraft.Targets.TargetAltitude);
+    }
+
+    /// <summary>F1: the same for a crossing at the fix flown to.</summary>
+    [Fact]
+    public void MaintainInALaterTransmission_CancelsAnEarlierCrossingAtTheFixFlownTo()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        Send(engine, aircraft, "DCT REJOY, CFIX REJOY A050");
+
+        Send(engine, aircraft, "CM 040");
+        engine.TickOneSecond();
+
+        AssertPublishedAtRejoy(aircraft);
+        Assert.Equal(4000, aircraft.Targets.TargetAltitude);
+    }
+
+    /// <summary>
+    /// F2: under a maintain below a crossing floor at a later missed fix given in the same transmission (AIM 4-4-10.e), the
+    /// aircraft levels at the floor while flying to CCR, steady, then descends to the maintain once past REJOY.
+    /// </summary>
+    [Fact]
+    public void MaintainBelowACrossingFloorAhead_LevelsSteadyAtTheFloor_ThenDescendsPastIt()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+
+        Send(engine, aircraft, "DCT CCR, CFIX REJOY A040, CM 030");
+        TickUntil(engine, aircraft, () => aircraft.Altitude >= 3995, 900);
+        Assert.True(FlyingTo(aircraft, "CCR"), "fixture: past CCR before reaching 4,000");
+        for (int t = 0; t < 10; t++)
+        {
+            engine.TickOneSecond();
+            Assert.True(FlyingTo(aircraft, "CCR"), "fixture: past CCR during the level-off");
+            Assert.True(
+                (aircraft.Targets.TargetAltitude is null) || (aircraft.Targets.TargetAltitude == 4000),
+                $"t={t}: target {aircraft.Targets.TargetAltitude}, not the floor 4,000"
+            );
+            Assert.True(Math.Abs(aircraft.VerticalSpeed) < 1, $"t={t}: vertical speed {aircraft.VerticalSpeed:F0} at the level-off");
+        }
+
+        TickUntil(engine, aircraft, () => Math.Abs(aircraft.Altitude - 3000) <= 20, 2400);
+        Assert.False(FlyingTo(aircraft, "CCR"), "descended to 3,000 before CCR");
+    }
+
+    /// <summary>REJOY's restriction on the missed navigation is its published at-or-above 3,000 again.</summary>
+    /// <summary>
+    /// A missed approach naming one fix twice with different published altitudes: a cancelled crossing on the second
+    /// occurrence gets back the second's published altitude, the missed fixes flown lining up with the clearance's.
+    /// </summary>
+    [Fact]
+    public void PublishedMissedAltitude_SameFixTwice_CrossingOnTheSecond_RestoresTheSecondsAltitude()
+    {
+        List<ApproachFix> published = SameFixTwice();
+
+        CifpAltitudeRestriction? restored = NavigationCommandHandler.PublishedMissedAltitude([.. published], published, 1, "TEST1");
+
+        Assert.Equal(new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, 5000), restored);
+    }
+
+    /// <summary>When the missed fixes flown do not line up with the clearance's, the published altitude is found by name.</summary>
+    [Fact]
+    public void PublishedMissedAltitude_CountsDiffer_FallsBackToTheFirstFixOfThatName()
+    {
+        List<ApproachFix> published = SameFixTwice();
+
+        CifpAltitudeRestriction? restored = NavigationCommandHandler.PublishedMissedAltitude([published[1]], published, 0, "TEST1");
+
+        Assert.Equal(new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, 3000), restored);
+    }
+
+    /// <summary>REJOY at or above 3,000, then REJOY again at or above 5,000.</summary>
+    private static List<ApproachFix> SameFixTwice() =>
+        [
+            new ApproachFix("REJOY", 38.0, -122.0, new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, 3000)),
+            new ApproachFix("REJOY", 38.0, -122.0, new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, 5000)),
+        ];
+
+    private static void AssertPublishedAtRejoy(AircraftState aircraft)
+    {
+        ApproachNavigationPhase nav = MissedNav(aircraft);
+        CifpAltitudeRestriction rejoy = Assert.IsType<CifpAltitudeRestriction>(nav.Fixes.First(f => f.Name == "REJOY").Altitude);
+        Assert.NotEqual(CifpAltitudeRestrictionSource.Atc, rejoy.Source);
+        Assert.Equal(3000, rejoy.Altitude1Ft);
+    }
+
+    /// <summary>The aircraft climbs to <paramref name="altitude"/> and levels there.</summary>
+    private static void AssertLevelsAt(SimulationEngine engine, AircraftState aircraft, int altitude)
+    {
+        TickUntil(engine, aircraft, () => Math.Abs(aircraft.Altitude - altitude) <= 20, 900);
+        for (int t = 0; t < 30; t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        Assert.True(Math.Abs(aircraft.Altitude - altitude) <= 50, $"at {aircraft.Altitude:F0}, not level at {altitude}");
+    }
+
+    private static string Serialize(AircraftState aircraft) => JsonSerializer.Serialize(aircraft.ToSnapshot(), RecordingJsonOptions.Default);
+
+    private static ApproachNavigationPhase MissedNav(AircraftState aircraft)
+    {
+        ApproachNavigationPhase nav = Assert.IsType<ApproachNavigationPhase>(aircraft.Phases?.CurrentPhase);
+        Assert.True(nav.IsMissedApproach);
+        return nav;
+    }
+
+    /// <summary>The published missed-approach hold at REJOY is the phase after the running one, not yet started.</summary>
+    private static void AssertHoldAhead(AircraftState aircraft)
+    {
+        PhaseList phases = Assert.IsType<PhaseList>(aircraft.Phases);
+        HoldingPatternPhase hold = Assert.IsType<HoldingPatternPhase>(phases.Phases[phases.CurrentIndex + 1]);
+        Assert.True(hold.IsMissedApproachHold);
+        Assert.Equal("REJOY", hold.FixName);
+        Assert.Equal(PhaseStatus.Pending, hold.Status);
+    }
+
+    /// <summary>
+    /// A C172 assigned 4,000 inbound to FAWNE, cleared for KCCR S19R and flown inside the final approach fix on the final.
+    /// </summary>
+    private static (SimulationEngine Engine, AircraftState Aircraft) InsideTheFaf() => InsideTheFaf("KCCR", "S19R", ["FAWNE", "HUKVI", "CCR"]);
+
+    /// <summary>A C172 assigned 4,000 inbound to <paramref name="route"/>'s first fix, cleared and flown inside the FAF.</summary>
+    private static (SimulationEngine Engine, AircraftState Aircraft) InsideTheFaf(string airport, string approachId, List<string> route)
+    {
+        AircraftState aircraft = InboundAircraft(airport, approachId, route, 0, 4000);
+        aircraft.FlightPlan.FlightRules = "IFR";
+        SimulationEngine engine = NewEngine(airport[1..]);
+        engine.World.AddAircraft(aircraft);
+        Send(engine, aircraft, $"CAPP {approachId}");
+        TickUntil(
+            engine,
+            aircraft,
+            () => (aircraft.Phases?.CurrentPhase is FinalApproachPhase) && ApproachFinalCrossings.IsInsideFaf(aircraft, null),
+            2400
+        );
+        return (engine, aircraft);
+    }
+
+    /// <summary><see cref="InsideTheFaf"/>, told to go around and climbing through 1,000 ft with the missed approach queued.</summary>
+    private static (SimulationEngine Engine, AircraftState Aircraft) GoingAround()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = InsideTheFaf();
+        return GoingAround(engine, aircraft, 1000);
+    }
+
+    /// <summary>The aircraft told to go around and climbing through <paramref name="throughFt"/> with the missed approach queued.</summary>
+    private static (SimulationEngine Engine, AircraftState Aircraft) GoingAround(SimulationEngine engine, AircraftState aircraft, double throughFt)
+    {
+        Send(engine, aircraft, "GA");
+        TickUntil(engine, aircraft, () => aircraft.Altitude >= throughFt, 300);
+        Assert.IsType<GoAroundPhase>(aircraft.Phases?.CurrentPhase);
+        Assert.IsType<ApproachNavigationPhase>(aircraft.Phases?.Phases[aircraft.Phases.CurrentIndex + 1]);
+        return (engine, aircraft);
+    }
+
+    /// <summary><see cref="GoingAround"/>, flown until the published missed approach is the running phase, to CCR.</summary>
+    private static (SimulationEngine Engine, AircraftState Aircraft) OnTheMissed()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = GoingAround();
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is ApproachNavigationPhase { IsMissedApproach: true }, 600);
+        AssertFlyingTo(aircraft, "CCR");
+        AssertHoldAhead(aircraft);
+        return (engine, aircraft);
+    }
+}

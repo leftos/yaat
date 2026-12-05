@@ -201,6 +201,16 @@ internal static class GoAroundHelper
         // the approach clearance itself authorizes flying the published missed approach).
         phaseList.LandingClearance = null;
         phaseList.ClearedRunwayId = null;
+
+        // An altitude assigned before the go-around is no altitude for the missed approach, which climbs to the published
+        // missed-approach altitude (AIM 5-5-5.a.4): it is cleared, so an altitude the controller gives with the go-around or
+        // after it is the only one the missed approach reads as assigned (AIM 4-4-10.g).
+        if (missedApproachPhases.Count > 0)
+        {
+            ApproachAltitudeHold.Release(ctx.Aircraft, "go-around");
+            ctx.Aircraft.Targets.AssignedAltitude = null;
+        }
+
         ctx.Aircraft.Pattern.PendingLandingClearance = null;
 
         // The follow goes with it: accepting a follow means maneuvering to keep in-trail separation (AIM 4-4-14.b), and a

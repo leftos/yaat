@@ -1067,7 +1067,8 @@ internal static class NavigationCommandHandler
     /// (<see cref="SupersedeEarlierCrossingRestrictions"/>, <see cref="PublishedRestrictionLookup"/>), and loses its altitude
     /// reverts. A crossing stamped in the maintain's own transmission stays (7110.65 4-2-5.b Example 1), and every crossing
     /// keeps its speed and speed reverts, since speed restrictions remain in effect until the controller cancels them
-    /// (7110.65 4-5-7.h.11 NOTE 1). Returns <paramref name="result"/> unchanged.
+    /// (7110.65 4-5-7.h.11 NOTE 1). On the published missed approach the same holds for its fixes ahead
+    /// (<see cref="CancelEarlierMissedApproachCrossingAltitudes"/>). Returns <paramref name="result"/> unchanged.
     /// </summary>
     internal static CommandResult CancelEarlierCrossingAltitudes(CommandResult result, AircraftState aircraft, int transmissionId)
     {
@@ -1094,8 +1095,67 @@ internal static class NavigationCommandHandler
             }
         }
 
+        CancelEarlierMissedApproachCrossingAltitudes(aircraft, transmissionId);
         return result;
     }
+
+    /// <summary>
+    /// The same on the published missed approach being flown: each controller crossing an earlier transmission stamped on the
+    /// missed fixes still ahead gets back the fix's published restriction from the approach clearance's missed fixes, and
+    /// keeps its speed (<see cref="ApproachNavigationPhase.RestorePublishedAltitude"/>).
+    /// </summary>
+    private static void CancelEarlierMissedApproachCrossingAltitudes(AircraftState aircraft, int transmissionId)
+    {
+        if ((aircraft.Phases is not { CurrentPhase: ApproachNavigationPhase { IsMissedApproach: true } nav, ActiveApproach: { } clearance }))
+        {
+            return;
+        }
+
+        for (int i = nav.CurrentFixIndex; i < nav.Fixes.Count; i++)
+        {
+            ApproachFix fix = nav.Fixes[i];
+            if ((fix.Altitude?.Source == CifpAltitudeRestrictionSource.Atc) && MissedCrossingStampedBefore(fix, transmissionId))
+            {
+                nav.RestorePublishedAltitude(i, PublishedMissedAltitude(nav.Fixes, clearance.MissedApproachFixes, i, aircraft.Callsign));
+                if (Log.IsEnabled(LogLevel.Debug))
+                {
+                    Log.LogDebug("{Callsign}: the maintain cancels the missed-approach crossing altitude at {Fix}", aircraft.Callsign, fix.Name);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The published altitude of the missed fix flown at <paramref name="index"/>, from the approach clearance's missed fixes
+    /// <paramref name="published"/>: the fix at the same index, since both come from the same list and a missed approach can
+    /// name one fix twice with different altitudes. Should the counts ever differ, the first fix of that name, with a warning.
+    /// </summary>
+    internal static CifpAltitudeRestriction? PublishedMissedAltitude(
+        IReadOnlyList<ApproachFix> flown,
+        IReadOnlyList<ApproachFix> published,
+        int index,
+        string callsign
+    )
+    {
+        if (flown.Count == published.Count)
+        {
+            return published[index].Altitude;
+        }
+
+        string name = flown[index].Name;
+        Log.LogWarning(
+            "{Callsign}: the missed approach flown has {Flown} fixes and its clearance {Published}; the published altitude at {Fix} is found by name",
+            callsign,
+            flown.Count,
+            published.Count,
+            name
+        );
+        return published.FirstOrDefault(f => f.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.Altitude;
+    }
+
+    /// <summary>As <see cref="CrossingStampedBefore"/>, for a crossing written on a missed-approach fix.</summary>
+    private static bool MissedCrossingStampedBefore(ApproachFix fix, int transmissionId) =>
+        (transmissionId == 0) || (fix.CrossingTransmissionId is not { } stamp) || (stamp < transmissionId);
 
     /// <summary>
     /// The published restriction a cancelled crossing gets back, by fix name, from the fix's own procedure: the SID's while

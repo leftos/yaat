@@ -141,6 +141,11 @@ internal static class ApproachDirectTo
             return null;
         }
 
+        if (IsFlyingTheMissed(phases))
+        {
+            return KeepOnMissed(aircraft, phases, found, ApproachDirectCrossings.CrossingsOf(command, block), ctx);
+        }
+
         // Only this block's crossings carry a mark: an earlier block's crossing keeps its altitude but is no longer flown at a
         // lead-in in place of a held altitude.
         ApproachDirectCrossings.ClearMarksAhead(phases, null);
@@ -167,6 +172,65 @@ internal static class ApproachDirectTo
         int? maintained = ApproachDirectCrossings.MaintainedBefore(command, block);
         ApproachDirectCrossings.Stamped stamped = ApproachFinalCrossings.Write(aircraft, crossings, issue, ctx, maintained);
         return CommandDispatcher.Ok(string.Join(", ", [plan.Message, .. stamped.Echoes])) with { CrossingUnables = stamped.Unables };
+    }
+
+    /// <summary>
+    /// Applies a direct kept on the missed approach: the missed navigation is pointed at its fix, the fixes before it skipped
+    /// with their restrictions, and the rest and the hold stay; no altitude is held, as the missed approach climbs to its
+    /// published altitude or the controller's (AIM 5-5-5.a.4, 4-4-10.g). The block's crossings are written on the missed
+    /// fixes ahead (<see cref="ApproachDirectCrossings.Stamp"/>).
+    /// </summary>
+    private static CommandResult KeepOnMissed(
+        AircraftState aircraft,
+        PhaseList phases,
+        KeepPlan plan,
+        List<ApproachDirectCrossings.Crossing> crossings,
+        DispatchContext ctx
+    )
+    {
+        LogKeep(aircraft, plan);
+        var before = new ApproachDirectCrossings.ChainBefore(
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            new HashSet<string>(MissedFixesAhead(phases), StringComparer.OrdinalIgnoreCase)
+        );
+        if (plan.FixIndex >= 0)
+        {
+            RePointOnMissed(aircraft, phases, plan);
+        }
+
+        ApproachDirectCrossings.Stamped stamped = ApproachDirectCrossings.Stamp(aircraft, crossings, before, ctx, null);
+        return CommandDispatcher.Ok(string.Join(", ", [plan.Message, .. stamped.Echoes])) with { CrossingUnables = stamped.Unables };
+    }
+
+    /// <summary>
+    /// The missed navigation's fixes still ahead, before a direct re-points it: a crossing at one the direct skips is unable
+    /// as dropped from the route. From the go-around climb, the queued navigation's fixes from its start.
+    /// </summary>
+    private static IEnumerable<string> MissedFixesAhead(PhaseList phases)
+    {
+        int index = (phases.CurrentPhase is GoAroundPhase) ? phases.CurrentIndex + 1 : phases.CurrentIndex;
+        return (phases.Phases[index] is ApproachNavigationPhase nav)
+            ? nav.Fixes.Skip((index == phases.CurrentIndex) ? nav.CurrentFixIndex : 0).Select(f => f.Name)
+            : [];
+    }
+
+    /// <summary>
+    /// Points the missed navigation at the plan's fix (<see cref="ApproachNavigationPhase.RejoinAt"/>), so the hold after it
+    /// stays in the list; from the go-around climb the queued missed navigation becomes the running phase first.
+    /// </summary>
+    private static void RePointOnMissed(AircraftState aircraft, PhaseList phases, KeepPlan plan)
+    {
+        PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
+        aircraft.Targets.AssignedMagneticHeading = null;
+        aircraft.Targets.PreferredTurnDirection = plan.Turn;
+        if (plan.PhaseIndex > phases.CurrentIndex)
+        {
+            phases.SkipAheadTo(plan.PhaseIndex, ctx);
+        }
+
+        ApproachNavigationPhase nav =
+            (ApproachNavigationPhase?)phases.CurrentPhase ?? throw new InvalidOperationException("no missed navigation to re-point");
+        nav.RejoinAt(plan.FixIndex, ctx);
     }
 
     /// <summary>The chain before the direct, for the crossings' unables: their fixes flown on it, and the fixes ahead on it.</summary>
@@ -234,25 +298,86 @@ internal static class ApproachDirectTo
             return null;
         }
 
-        if (
-            (phases.HeldPhase is not null)
-            || (phases.CurrentPhase is not { } current)
-            || (LeadInsOf(aircraft, phases, direct.Typed, approach) is not { } leadIns)
-        )
+        if ((phases.HeldPhase is not null) || (phases.CurrentPhase is not { } current))
         {
             return null;
         }
 
-        return WithLeadIns(PlanTo(aircraft, phases, current, approach, direct), leadIns);
+        if (IsFlyingTheMissed(phases))
+        {
+            return PlanOnMissed(phases, direct);
+        }
+
+        return (LeadInsOf(aircraft, phases, direct.Typed, approach) is { } leadIns)
+            ? WithLeadIns(PlanTo(aircraft, phases, current, approach, direct), leadIns)
+            : null;
     }
+
+    /// <summary>
+    /// Whether the aircraft flies the published missed approach: its navigation or its hold is the running phase, or the
+    /// go-around climb is, with the missed approach queued behind it (the missed approach is commenced, AIM 5-5-5.a).
+    /// </summary>
+    internal static bool IsFlyingTheMissed(PhaseList? phases) =>
+        (phases?.CurrentPhase is { } current)
+        && (
+            IsMissedChainPhase(current)
+            || (
+                (current is GoAroundPhase)
+                && (phases.CurrentIndex + 1 < phases.Phases.Count)
+                && IsMissedChainPhase(phases.Phases[phases.CurrentIndex + 1])
+            )
+        );
+
+    /// <summary>The published missed approach's navigation or its hold.</summary>
+    internal static bool IsMissedChainPhase(Phase phase) =>
+        phase is ApproachNavigationPhase { IsMissedApproach: true } or HoldingPatternPhase { IsMissedApproachHold: true };
+
+    /// <summary>
+    /// The plan for a direct while flying the missed approach: a direct to one fix of it still ahead keeps the rest of it and
+    /// its published hold (7110.65 4-8-9.a); its hold's fix while in the hold changes nothing. Null, so the direct cancels
+    /// the approach as before, for a fix off the missed approach, one already flown, or a direct to several fixes.
+    /// </summary>
+    private static KeepPlan? PlanOnMissed(PhaseList phases, DirectFixes direct)
+    {
+        if ((direct.Typed.Count != 1) || (FindOnMissed(phases, direct.Last.Name) is not { } at))
+        {
+            return null;
+        }
+
+        return new KeepPlan(at.PhaseIndex, at.FixIndex, direct.Last.Name, direct.Turn, ReadbackOf(direct), null, []);
+    }
+
+    /// <summary>
+    /// The fix on the missed approach still ahead: in its navigation at or past the current fix, or the hold's fix while the
+    /// hold is flown (negative fix index). From the go-around climb the queued missed approach is searched from its start.
+    /// </summary>
+    private static (int PhaseIndex, int FixIndex)? FindOnMissed(PhaseList phases, string fixName)
+    {
+        int start = (phases.CurrentPhase is GoAroundPhase) ? phases.CurrentIndex + 1 : phases.CurrentIndex;
+        for (int i = start; (i < phases.Phases.Count) && IsMissedChainPhase(phases.Phases[i]); i++)
+        {
+            if (MatchInPhase(phases.Phases[i], i == phases.CurrentIndex, fixName) is { } index)
+            {
+                return (i, index);
+            }
+        }
+
+        return null;
+    }
+
+    private static string ReadbackOf(DirectFixes direct) =>
+        FlightCommandHandler.DirectToReadback(
+            string.Join(" ", direct.Typed.Select(f => PhraseologyVerbalizer.FixDisplayTextUpper(f.Name))),
+            direct.Turn,
+            routeRejoined: false
+        );
 
     /// <summary>The plan for a direct to the last typed fix, as a direct to that fix alone is kept; null when it cancels.</summary>
     private static KeepPlan? PlanTo(AircraftState aircraft, PhaseList phases, Phase current, ApproachClearance approach, DirectFixes direct)
     {
         string name = direct.Last.Name;
         (int PhaseIndex, int FixIndex)? at = (current is FinalApproachPhase) ? AheadOnFinal(aircraft, approach, name) : FindOnChain(phases, name);
-        string fixNames = string.Join(" ", direct.Typed.Select(f => PhraseologyVerbalizer.FixDisplayTextUpper(f.Name)));
-        string message = FlightCommandHandler.DirectToReadback(fixNames, direct.Turn, routeRejoined: false);
+        string message = ReadbackOf(direct);
         if (at is { } found)
         {
             return new KeepPlan(found.PhaseIndex, found.FixIndex, name, direct.Turn, message, null, []);

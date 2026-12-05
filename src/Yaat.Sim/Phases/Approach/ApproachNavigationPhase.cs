@@ -343,6 +343,14 @@ public sealed class ApproachNavigationPhase : Phase
     }
 
     /// <summary>
+    /// Gives the fix at <paramref name="index"/> back its published altitude restriction, a controller's crossing there
+    /// cancelled by a later maintain (AIM 4-4-10.g); a crossing speed stays, as speed restrictions stand until the controller
+    /// cancels them (7110.65 4-5-7.h.11 NOTE 1).
+    /// </summary>
+    internal void RestorePublishedAltitude(int index, CifpAltitudeRestriction? published) =>
+        _fixes[index] = _fixes[index] with { Altitude = published, CrossingTransmissionId = null, HoldAfterAltitudeFt = null };
+
+    /// <summary>
     /// Clears the mark of a crossing given in a kept direct's block (<see cref="ApproachFix.CrossingTransmissionId"/>) on each
     /// fix from <paramref name="from"/> marked before <paramref name="transmissionId"/>, or every mark when it is null, with
     /// the maintain held after it (<see cref="ApproachFix.HoldAfterAltitudeFt"/>). The crossing altitude stays on the fix, so
@@ -529,8 +537,9 @@ public sealed class ApproachNavigationPhase : Phase
     /// aircraft descends continuously from CAPP onward. On the approach the profile is held between the segment's floor
     /// (<see cref="SegmentFloorFt"/>) and the ceilings ahead (<see cref="CeilingFt"/>): each at-or-below, window and mandatory
     /// altitude is met by its fix (AIM 5-4-5.b.2, 5-4-5.b NOTE 1, 4-4-10.e), and a floor beats a ceiling (AIM 5-4-5.b.1). The
-    /// missed approach keeps the highest remaining floor. The aircraft never climbs to capture the profile from below. A
-    /// lead-in that keeps a held altitude flies a controller's crossing at its fix instead (<see cref="FlyLeadInCrossing"/>).
+    /// missed approach climbs to its own altitude (<see cref="MissedApproachClimbFt"/>), else keeps the highest remaining floor.
+    /// The aircraft never climbs to capture the profile from below. A lead-in that keeps a held altitude flies a controller's
+    /// crossing at its fix instead (<see cref="FlyLeadInCrossing"/>).
     /// </summary>
     private void ApplyContinuousDescentTarget(PhaseContext ctx)
     {
@@ -547,6 +556,12 @@ public sealed class ApproachNavigationPhase : Phase
             return;
         }
 
+        if (IsMissedApproach && (MissedApproachClimbFt(ctx) is { } climb))
+        {
+            ctx.Targets.TargetAltitude = climb;
+            return;
+        }
+
         if (ctx.Runway is null)
         {
             return;
@@ -558,15 +573,83 @@ public sealed class ApproachNavigationPhase : Phase
         double gsAltitude = GlideSlopeGeometry.AltitudeAtDistance(distNm, ctx.Runway.ElevationFt, ctx.Category);
 
         double target = (IsMissedApproach) ? NoClimbToProfile(ctx, Math.Max(gsAltitude, HighestPublishedFloorFt())) : SegmentTarget(ctx, gsAltitude);
+        ctx.Targets.TargetAltitude = CappedByAssigned(ctx, target);
+    }
 
-        // Cap by controller's assigned ceiling (only relevant when the GS-driven
-        // target would otherwise want a lower altitude — assigned is a clearance).
-        if (ctx.Targets.AssignedAltitude is { } asg && target > asg)
+    /// <summary>
+    /// Cap by controller's assigned ceiling (only relevant when the GS-driven target would otherwise want a lower altitude —
+    /// assigned is a clearance).
+    /// </summary>
+    private static double CappedByAssigned(PhaseContext ctx, double target) =>
+        ((ctx.Targets.AssignedAltitude is { } asg) && (target > asg)) ? asg : target;
+
+    /// <summary>
+    /// On the missed approach, the altitude flown in place of the profile. The climb is the controller's altitude, climb or
+    /// descent (AIM 4-4-10.g: the last clearance has precedence; the go-around clears one assigned before it), else, below
+    /// it, the procedure's published missed-approach altitude (<see cref="ClimbToPublishedFt"/>), raised to the highest
+    /// controller's crossing floor still ahead on the missed approach while the aircraft is below it (<see cref="AtcFloorAheadFt"/>).
+    /// A controller's crossing at the fix flown to is flown from that climb, else from the present altitude. Never the present
+    /// altitude below the published one. Null at or above the published altitude with none assigned and no crossing ahead:
+    /// the profile as before.
+    /// </summary>
+    private double? MissedApproachClimbFt(PhaseContext ctx)
+    {
+        double? climb = HigherOf(ctx.Targets.AssignedAltitude ?? ClimbToPublishedFt(ctx), AtcFloorAheadFt(ctx.Aircraft.Altitude));
+        if ((_currentFixIndex < Fixes.Count) && (Fixes[_currentFixIndex].Altitude is { Source: CifpAltitudeRestrictionSource.Atc } crossing))
         {
-            target = asg;
+            return CrossingTargetFt(crossing, climb ?? ctx.Aircraft.Altitude);
         }
 
-        ctx.Targets.TargetAltitude = target;
+        return climb;
+    }
+
+    private static double? HigherOf(double? a, double? b) => ((a is { } x) && (b is { } y)) ? Math.Max(x, y) : (a ?? b);
+
+    /// <summary>
+    /// The highest floor of a controller's crossing on the fixes still ahead, while at or above <paramref name="altitudeFt"/>
+    /// (at it too, so the level-off at the floor holds it): an at
+    /// or at-or-above crossing is climbed to from the direct, not only from its own fix; an at-or-below one caps only at its fix.
+    /// </summary>
+    private double? AtcFloorAheadFt(double altitudeFt)
+    {
+        double highest = 0;
+        for (int i = _currentFixIndex; i < Fixes.Count; i++)
+        {
+            if (Fixes[i].Altitude is { Source: CifpAltitudeRestrictionSource.Atc } crossing)
+            {
+                highest = Math.Max(highest, FloorFt(crossing));
+            }
+        }
+
+        return ((highest > 0) && (highest >= altitudeFt)) ? highest : null;
+    }
+
+    /// <summary>The procedure's missed fixes as the clearance carries them, unstamped; this phase's when it carries none.</summary>
+    private IReadOnlyList<ApproachFix> MissedFixesOf(PhaseContext ctx) =>
+        (ctx.Aircraft.Phases?.ActiveApproach is { MissedApproachFixes.Count: > 0 } clearance) ? clearance.MissedApproachFixes : Fixes;
+
+    /// <summary>The published missed-approach altitude while the aircraft is below it, else null.</summary>
+    private double? ClimbToPublishedFt(PhaseContext ctx) =>
+        ((HighestPublishedMissedFloorFt(MissedFixesOf(ctx)) is { } published) && (ctx.Aircraft.Altitude < published)) ? published : null;
+
+    /// <summary>
+    /// The procedure's published missed-approach altitude: the highest published floor over all its missed fixes, the hold's
+    /// included (AIM 5-5-5.a.4: climb to the altitude specified in the missed approach procedure). It belongs to the
+    /// procedure, so a skipped fix does not lower it; a controller's crossing is no published floor. Null when none publishes
+    /// a floor, or for no fixes.
+    /// </summary>
+    internal static double? HighestPublishedMissedFloorFt(IReadOnlyList<ApproachFix> missedFixes)
+    {
+        double highest = 0;
+        foreach (ApproachFix fix in missedFixes)
+        {
+            if (fix.Altitude is { Source: not CifpAltitudeRestrictionSource.Atc } published)
+            {
+                highest = Math.Max(highest, FloorFt(published));
+            }
+        }
+
+        return (highest > 0) ? highest : null;
     }
 
     /// <summary>
