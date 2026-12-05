@@ -1632,7 +1632,7 @@
 - [ ] YAAT-1919 Let the nav-route speed-latency walk read queued AT-fix speed blocks (SPD until E, AT N SPD)
 - [ ] YAAT-2929 Draw the STARS CA-inhibit triangle aliased under realistic scope text
 - [/] YAAT-3256 Radar hot keys: STARS F2, F6, F9 and F13 · release vNext
-  - [ ] YAAT-3462 Radar hot key STARS F2: RP (track reposition) from the Scope · release vNext
+  - [/] YAAT-3462 Radar hot key STARS F2: RP (track reposition) from the Scope · release vNext
 - [ ] YAAT-3257 Radar hot keys: ERAM Ctrl+Del, Ctrl+Shift+B/O/D, PgUp/PgDn and preview cursor keys · release vNext
 - [ ] YAAT-3419 STARS entries accept and show the Δ the Radar dialect key types
 
