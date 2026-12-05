@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
@@ -67,25 +68,52 @@ public class TowerPhaseTests
         };
     }
 
-    private static FinalApproachPhase AddPublishedApproachFinal(AircraftState ac, RunwayInfo rwy, int? mapAltitudeFt)
+    private static ApproachClearance PublishedApproachClearance(
+        RunwayInfo rwy,
+        int? mapAltitudeFt,
+        string approachId = "I28",
+        CifpApproachProcedure? procedure = null
+    ) =>
+        new()
+        {
+            TransitionName = null,
+            ApproachId = approachId,
+            AirportCode = "KTEST",
+            RunwayId = rwy.Designator,
+            FinalApproachCourse = rwy.TrueHeading,
+            MapAltitudeFt = mapAltitudeFt,
+            MapDistanceNm = 0.5,
+            Procedure = procedure,
+        };
+
+    private static FinalApproachPhase AddApproachFinal(AircraftState ac, RunwayInfo rwy, ApproachClearance clearance)
     {
         var phase = new FinalApproachPhase();
-        ac.Phases = new PhaseList
-        {
-            AssignedRunway = rwy,
-            ActiveApproach = new ApproachClearance
-            {
-                TransitionName = null,
-                ApproachId = "I28",
-                AirportCode = "KTEST",
-                RunwayId = rwy.Designator,
-                FinalApproachCourse = rwy.TrueHeading,
-                MapAltitudeFt = mapAltitudeFt,
-                MapDistanceNm = 0.5,
-            },
-        };
+        ac.Phases = new PhaseList { AssignedRunway = rwy, ActiveApproach = clearance };
         ac.Phases.Add(phase);
         return phase;
+    }
+
+    private static FinalApproachPhase AddPublishedApproachFinal(AircraftState ac, RunwayInfo rwy, int? mapAltitudeFt) =>
+        AddApproachFinal(ac, rwy, PublishedApproachClearance(rwy, mapAltitudeFt));
+
+    private static FinalApproachPhase AddVisualApproachFinal(AircraftState ac, RunwayInfo rwy) =>
+        AddApproachFinal(ac, rwy, PublishedApproachClearance(rwy, mapAltitudeFt: null, approachId: "VIS28"));
+
+    private static bool IsMinimumsWarning(PilotTransmission tx) => tx.Text.Contains("approaching minimums", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The pilot transmissions one FinalApproach tick queues, the spawn-on-final check-in already cleared.</summary>
+    private static List<PilotTransmission> TransmissionsAfterOneTick(RunwayInfo rwy, ApproachClearance clearance, int altitudeFt)
+    {
+        AircraftState ac = MakeAircraft(altitude: altitudeFt, onGround: false, ias: 140);
+        FinalApproachPhase phase = AddApproachFinal(ac, rwy, clearance);
+        PhaseContext ctx = Ctx(ac, rwy, soloTrainingMode: true, studentPositionType: "APP");
+        ac.Phases!.Start(ctx);
+        ac.PendingPilotTransmissions.Clear();
+
+        phase.OnTick(ctx);
+
+        return [.. ac.PendingPilotTransmissions];
     }
 
     // -------------------------------------------------------------------------
@@ -608,11 +636,11 @@ public class TowerPhaseTests
     }
 
     [Fact]
-    public void FinalApproach_NoPublishedMinimums_KeepsCurrentNoClearanceFallback()
+    public void FinalApproach_VisualApproach_KeepsCurrentNoClearanceFallback()
     {
         RunwayInfo rwy = DefaultRunway(100);
         AircraftState ac = MakeAircraft(altitude: 301, onGround: false, ias: 140);
-        FinalApproachPhase phase = AddPublishedApproachFinal(ac, rwy, mapAltitudeFt: null);
+        FinalApproachPhase phase = AddVisualApproachFinal(ac, rwy);
         PhaseContext ctx = Ctx(ac, rwy, soloTrainingMode: true, studentPositionType: "APP");
         ac.Phases!.Start(ctx);
         // The spawn-on-final check-in queues its own call; the uncleared reminder is what this pins.
@@ -629,6 +657,69 @@ public class TowerPhaseTests
         phase.OnTick(ctx);
 
         Assert.IsType<GoAroundPhase>(ac.Phases.CurrentPhase);
+    }
+
+    [Fact]
+    public void FinalApproach_InstrumentApproachNoPublishedMinimums_WarnsInsideThresholdPlus200Band()
+    {
+        RunwayInfo rwy = DefaultRunway(100);
+
+        Assert.DoesNotContain(
+            TransmissionsAfterOneTick(rwy, PublishedApproachClearance(rwy, mapAltitudeFt: null), altitudeFt: 1301),
+            IsMinimumsWarning
+        );
+        Assert.Contains(TransmissionsAfterOneTick(rwy, PublishedApproachClearance(rwy, mapAltitudeFt: null), altitudeFt: 1300), IsMinimumsWarning);
+    }
+
+    [Fact]
+    public void FinalApproach_InstrumentApproachNoPublishedMinimums_TooHighAtMapUsesThresholdPlus200()
+    {
+        RunwayInfo rwy = DefaultRunway(100);
+        AircraftState ac = MakeAircraft(lat: 37.0, lon: -121.99, altitude: 900, onGround: false, ias: 140);
+        AddPublishedApproachFinal(ac, rwy, mapAltitudeFt: null);
+        ac.Phases!.LandingClearance = ClearanceType.ClearedToLand;
+        PhaseContext ctx = Ctx(ac, rwy, soloTrainingMode: true, studentPositionType: "TWR");
+        ac.Phases.Start(ctx);
+        FinalApproachPhase phase = Assert.IsType<FinalApproachPhase>(ac.Phases.CurrentPhase);
+
+        phase.OnTick(ctx);
+
+        Assert.IsType<GoAroundPhase>(ac.Phases.CurrentPhase);
+    }
+
+    /// <summary>
+    /// <see cref="ApproachClearance.Procedure"/> is not snapshotted, so a rewind or recording restore leaves it null. The
+    /// instrument minimums must not depend on it: an ILS with a runway-fix MAP (KSFO I28L extracts no minimums) keeps
+    /// taking threshold + 200 ft after the round trip instead of falling back to the visual path.
+    /// </summary>
+    [Fact]
+    public void FinalApproach_InstrumentApproachNoPublishedMinimums_MinimumsSurviveClearanceSnapshot()
+    {
+        TestVnasData.EnsureInitialized();
+        CifpApproachProcedure procedure = CifpParser
+            .ParseApproaches(TestVnasData.GetCifpPath()!, "KSFO")
+            .Single(p => p.ApproachId.Equals("I28L", StringComparison.Ordinal));
+        RunwayInfo rwy = DefaultRunway(100);
+        ApproachClearance live = PublishedApproachClearance(rwy, mapAltitudeFt: null, approachId: "I28L", procedure: procedure);
+        var restored = ApproachClearance.FromSnapshot(live.ToSnapshot());
+        Assert.Null(restored.Procedure);
+
+        Assert.Contains(TransmissionsAfterOneTick(rwy, live, altitudeFt: 1300), IsMinimumsWarning);
+        Assert.Contains(TransmissionsAfterOneTick(rwy, restored, altitudeFt: 1300), IsMinimumsWarning);
+    }
+
+    [Fact]
+    public void FinalApproach_VisualApproachNoPublishedMinimums_KeepsVisualWarningPath()
+    {
+        RunwayInfo rwy = DefaultRunway(100);
+        List<PilotTransmission> transmissions = TransmissionsAfterOneTick(
+            rwy,
+            PublishedApproachClearance(rwy, mapAltitudeFt: null, approachId: "VIS28"),
+            altitudeFt: 1300
+        );
+
+        Assert.DoesNotContain(transmissions, IsMinimumsWarning);
+        Assert.Contains(transmissions, tx => tx.Text.Contains("short final", StringComparison.OrdinalIgnoreCase));
     }
 
     // -------------------------------------------------------------------------
@@ -652,13 +743,13 @@ public class TowerPhaseTests
     }
 
     [Fact]
-    public void FinalApproach_NoPublishedMinimums_NoLandingClearance_SetsWarningActiveAt1Nm()
+    public void FinalApproach_VisualApproach_NoLandingClearance_SetsWarningActiveAt1Nm()
     {
         RunwayInfo rwy = DefaultRunway(100);
         // Position aircraft ~0.5 nm from threshold along the runway centerline (heading 280).
         // 0.5 nm at 60 nm/deg ≈ 0.0083° latitude.
         AircraftState ac = MakeAircraft(lat: 37.0, lon: -121.99, altitude: 400, onGround: false, ias: 110);
-        FinalApproachPhase phase = AddPublishedApproachFinal(ac, rwy, mapAltitudeFt: null);
+        FinalApproachPhase phase = AddVisualApproachFinal(ac, rwy);
         // Override the anchor lat/lon so the runway is at (37, -122) and the aircraft is east of it.
         PhaseContext ctx = Ctx(ac, rwy, soloTrainingMode: true, studentPositionType: "TWR");
         ac.Phases!.Start(ctx);
@@ -671,13 +762,13 @@ public class TowerPhaseTests
     }
 
     [Fact]
-    public void FinalApproach_NoPublishedMinimums_FlashActivatesAt2Nm_BeforePilotShortFinalCallout()
+    public void FinalApproach_VisualApproach_FlashActivatesAt2Nm_BeforePilotShortFinalCallout()
     {
         RunwayInfo rwy = DefaultRunway(100);
         // ~1.5 nm east of the threshold (37, -122): inside the 2 nm datablock-flash gate but
         // still outside the 1 nm pilot short-final callout gate.
         AircraftState ac = MakeAircraft(lat: 37.0, lon: -121.9687, altitude: 700, onGround: false, ias: 130);
-        FinalApproachPhase phase = AddPublishedApproachFinal(ac, rwy, mapAltitudeFt: null);
+        FinalApproachPhase phase = AddVisualApproachFinal(ac, rwy);
         PhaseContext ctx = Ctx(ac, rwy, soloTrainingMode: true, studentPositionType: "TWR");
         ac.Phases!.Start(ctx);
         ac.PendingPilotTransmissions.Clear();
@@ -693,12 +784,12 @@ public class TowerPhaseTests
     }
 
     [Fact]
-    public void FinalApproach_NoPublishedMinimums_NoFlashOutside2Nm()
+    public void FinalApproach_VisualApproach_NoFlashOutside2Nm()
     {
         RunwayInfo rwy = DefaultRunway(100);
         // ~2.5 nm east of the threshold (37, -122): outside the 2 nm datablock-flash gate.
         AircraftState ac = MakeAircraft(lat: 37.0, lon: -121.9478, altitude: 900, onGround: false, ias: 130);
-        FinalApproachPhase phase = AddPublishedApproachFinal(ac, rwy, mapAltitudeFt: null);
+        FinalApproachPhase phase = AddVisualApproachFinal(ac, rwy);
         PhaseContext ctx = Ctx(ac, rwy, soloTrainingMode: true, studentPositionType: "TWR");
         ac.Phases!.Start(ctx);
 
@@ -714,7 +805,7 @@ public class TowerPhaseTests
     {
         RunwayInfo rwy = DefaultRunway(100);
         AircraftState ac = MakeAircraft(lat: 37.0, lon: -121.9687, altitude: 700, onGround: false, ias: 130);
-        FinalApproachPhase phase = AddPublishedApproachFinal(ac, rwy, mapAltitudeFt: null);
+        FinalApproachPhase phase = AddVisualApproachFinal(ac, rwy);
         PhaseContext ctx = Ctx(ac, rwy, soloTrainingMode: true, studentPositionType: "TWR");
         ac.Phases!.Start(ctx);
         phase.OnTick(ctx);

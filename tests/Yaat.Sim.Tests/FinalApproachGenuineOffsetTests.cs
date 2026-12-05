@@ -84,11 +84,11 @@ public class FinalApproachGenuineOffsetTests(ITestOutputHelper output)
             FinalApproachCourse = fac,
             FinalApproachAnchorLat = null,
             FinalApproachAnchorLon = null,
-            // KCCR S19R published MDA ≈ 720 ft MSL (Cat A); MAP at threshold (RW pseudo-fix)
-            // would publish ~ field elevation, but ExtractMapAltitude reads the leg's
-            // primary-record altitude restriction. Set to MDA-equivalent so the
-            // MAP-altitude-as-DA-proxy heuristic in ComputeOffsetRampStartAgl produces a
-            // realistic ramp start.
+            // KCCR S19R published MDA ≈ 720 ft MSL (Cat A). Its MAP is the runway fix RW19R, so
+            // ExtractMapAltitude returns null for it (a runway-fix MAP leg carries the threshold
+            // crossing height, not a minimum); the test sets the MDA-equivalent itself so the
+            // MAP-altitude-as-DA-proxy heuristic in ComputeOffsetRampStartAgl produces a realistic
+            // ramp start.
             MapAltitudeFt = 720,
         };
 

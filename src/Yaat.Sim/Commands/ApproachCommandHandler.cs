@@ -2042,16 +2042,19 @@ public static class ApproachCommandHandler
     }
 
     /// <summary>
-    /// Extracts the altitude at the missed approach point (DA for precision, MDA for non-precision)
-    /// from the MAP-role leg in CommonLegs. Returns null if no MAP with altitude found.
+    /// Extracts the MAP-role leg's published altitude from CommonLegs when the MAP is a named fix (an MDA-style
+    /// altitude). Returns null when the MAP is a runway fix: a runway-fix MAP leg carries the threshold crossing
+    /// height, not a minimum, and ARINC 424 publishes no DA or MDA for any approach type. Also null when the
+    /// procedure has no MAP leg with an altitude.
     /// </summary>
     public static int? ExtractMapAltitude(CifpApproachProcedure procedure)
     {
         foreach (CifpLeg leg in procedure.CommonLegs)
         {
-            if (leg.FixRole == CifpFixRole.MAP && leg.Altitude is not null)
+            if ((leg.FixRole == CifpFixRole.MAP) && (leg.Altitude is not null))
             {
-                return leg.Altitude.Altitude1Ft;
+                bool isRunwayFix = leg.FixIdentifier.StartsWith("RW", StringComparison.Ordinal);
+                return isRunwayFix ? null : leg.Altitude.Altitude1Ft;
             }
         }
 

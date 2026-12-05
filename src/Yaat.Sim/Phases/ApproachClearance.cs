@@ -68,10 +68,10 @@ public sealed class ApproachClearance
     public MissedApproachHold? MapHold { get; init; }
 
     /// <summary>
-    /// Altitude (MSL) at the missed approach point, extracted from the MAP leg's
-    /// altitude restriction. Represents DA for precision approaches, MDA for non-precision.
-    /// Null for visual approaches and non-CIFP cases; FinalApproachPhase falls back
-    /// to threshold elevation + 200ft when null.
+    /// Altitude (MSL) at the missed approach point, extracted from the MAP leg's altitude restriction when the MAP is a
+    /// named fix (an MDA-style altitude). Null for a runway-fix MAP (its leg altitude is the threshold crossing height),
+    /// for visual approaches and for non-CIFP cases; FinalApproachPhase then uses threshold elevation + 200 ft as the
+    /// minimums for an instrument approach.
     /// </summary>
     public int? MapAltitudeFt { get; init; }
 

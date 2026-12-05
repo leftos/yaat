@@ -1539,9 +1539,9 @@ writes nothing to the aircraft. It is silent when nothing stands, and when the l
   `PhaseAcceptanceAuditTests.FinalApproachPhase_SpeedFamily_RejectedInsideFiveNm`.
 - **The no-landing-clearance warning has two *separate* latches — don't collapse them.** `_noClearanceFlashIssued`
   drives the red `NoLndgClnc` datablock flash (`AircraftState.NoLandingClearanceWarningActive`) and arms **earlier** for
-  controller reaction time: 2 nm on a visual (`NoClearanceFlashDistNm`) or `MAP + 1000 ft` on an instrument approach.
+  controller reaction time: 2 nm on a visual (`NoClearanceFlashDistNm`) or `minimums + 1000 ft` on an instrument approach (`FinalApproachPhase.MinimumsAltitudeFt`: the clearance's `MapAltitudeFt`, else threshold elevation + 200 ft, the Cat I DH, AIM 1-1-9.i.1; CIFP carries no DA/MDA, and `ApproachCommandHandler.ExtractMapAltitude` keeps only a named-fix MAP's altitude, never a runway-fix MAP's threshold crossing height; a visual has none). Tests: `ApproachMapAltitudeTests`, `TowerPhaseTests`.
   `_noClearanceWarningIssued` drives the AI pilot's verbal "short final" callout at realistic timing: 1 nm visual
-  (`NoClearanceWarningDistNm`) or `MAP + 1000 ft`. `FinalApproachPhase` is the **only** writer of the flash flag
+  (`NoClearanceWarningDistNm`) or `minimums + 1000 ft`. `FinalApproachPhase` is the **only** writer of the flash flag
   (re-asserts it every tick), so it is cleared in the single phase-exit hook `FinalApproachPhase.OnEnd` — never in the
   individual go-around paths (a manual `GA` rebuild once left the flash stuck on forever). Both latches are
   snapshot-serialized. Test: `GoAroundClearsNoLandingClearanceFlashTests`.

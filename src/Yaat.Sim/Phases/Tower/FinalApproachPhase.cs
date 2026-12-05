@@ -1163,7 +1163,7 @@ public sealed class FinalApproachPhase : Phase
         }
 
         ApproachClearance? activeApproach = ctx.Aircraft.Phases?.ActiveApproach;
-        if (activeApproach?.MapAltitudeFt is { } mapAltitudeFt)
+        if (MinimumsAltitudeFt(activeApproach) is { } mapAltitudeFt)
         {
             double warningAltitudeFt = mapAltitudeFt + MinimumsNoClearanceWarningBufferFt;
             bool withinMinimumsBuffer = (ctx.Aircraft.Altitude <= warningAltitudeFt) && (ctx.Aircraft.Altitude > mapAltitudeFt);
@@ -1191,7 +1191,7 @@ public sealed class FinalApproachPhase : Phase
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
                     Log.LogDebug(
-                        "[FinalApproach] {Callsign}: go-around triggered (no landing clearance at minimums: alt {Alt:F0}ft, MAP alt {MapAlt}ft, "
+                        "[FinalApproach] {Callsign}: go-around triggered (no landing clearance at minimums: alt {Alt:F0}ft, minimums {MapAlt}ft, "
                             + "{Dist:F2}nm)",
                         ctx.Aircraft.Callsign,
                         ctx.Aircraft.Altitude,
@@ -1276,14 +1276,14 @@ public sealed class FinalApproachPhase : Phase
         )
         {
             _tooHighGoAroundChecked = true;
-            int mapAlt = ctx.Aircraft.Phases?.ActiveApproach?.MapAltitudeFt ?? (int)(_thresholdElevation + 200);
+            int mapAlt = MinimumsAltitudeFt(ctx.Aircraft.Phases?.ActiveApproach) ?? (int)(_thresholdElevation + 200);
             if (ctx.Aircraft.Altitude > mapAlt + 200)
             {
                 _goAroundTriggered = true;
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
                     Log.LogDebug(
-                        "[FinalApproach] {Callsign}: go-around triggered (too high at MAP: {Alt:F0}ft, MAP alt {MapAlt}ft, at {Dist:F2}nm)",
+                        "[FinalApproach] {Callsign}: go-around triggered (too high at MAP: {Alt:F0}ft, minimums {MapAlt}ft, at {Dist:F2}nm)",
                         ctx.Aircraft.Callsign,
                         ctx.Aircraft.Altitude,
                         mapAlt,
@@ -1538,12 +1538,35 @@ public sealed class FinalApproachPhase : Phase
     }
 
     /// <summary>
+    /// The altitude the pilot treats as minimums: the clearance's published MAP altitude when it carries one, else the
+    /// Cat I decision height — threshold elevation + 200 ft (AIM 1-1-9.i.1; threshold elevation stands in for TDZE,
+    /// which YAAT does not load) — for an instrument approach. Null for a visual approach, which has no published
+    /// minimums. The instrument test reads the clearance's approach id, which is snapshotted, rather than
+    /// <see cref="ApproachClearance.Procedure"/>, which is not: a rewind or recording restore must keep the same
+    /// minimums.
+    /// </summary>
+    private int? MinimumsAltitudeFt(ApproachClearance? clearance)
+    {
+        if (clearance?.MapAltitudeFt is { } mapAltitudeFt)
+        {
+            return mapAltitudeFt;
+        }
+
+        if ((clearance is null) || ApproachIds.TryParseVisual(clearance.ApproachId, out _))
+        {
+            return null;
+        }
+
+        return (int)(_thresholdElevation + 200);
+    }
+
+    /// <summary>
     /// Genuine-offset (≥ <see cref="OffsetApproachThresholdDeg"/>) ramp-start AGL derived
-    /// from the published MAP altitude as a DA proxy. For non-precision approaches the MAP
-    /// altitude is the published MDA — close to the controlling minimums. For precision
-    /// approaches the MAP is at threshold (essentially 0 AGL), so the floor
-    /// <see cref="MinOffsetRampStartAgl"/> dominates. Returns the floor when MAP altitude
-    /// isn't extracted (visual approaches, non-CIFP cases).
+    /// from the published MAP altitude as a DA proxy. A MAP at a named fix carries the published
+    /// MDA — close to the controlling minimums. A runway-fix MAP yields no altitude for any
+    /// approach type (its leg carries the threshold crossing height, not a minimum), and neither
+    /// do visual approaches or non-CIFP cases, so the floor <see cref="MinOffsetRampStartAgl"/>
+    /// dominates those.
     /// </summary>
     private double ComputeOffsetRampStartAgl(int? mapAltitudeFtMsl)
     {

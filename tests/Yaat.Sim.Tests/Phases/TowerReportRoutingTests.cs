@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
@@ -222,7 +223,7 @@ public class TowerReportRoutingTests
             ActiveApproach = new ApproachClearance
             {
                 TransitionName = null,
-                ApproachId = "I28",
+                ApproachId = ApproachIds.Visual(_runway.Designator),
                 AirportCode = "KTEST",
                 RunwayId = _runway.Designator,
                 FinalApproachCourse = _runway.TrueHeading,

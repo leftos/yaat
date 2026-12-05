@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- An instrument approach whose missed approach point is the runway now takes its minimums as 200 ft above the threshold for the no-landing-clearance warning and go-around.
 - A WARP queued behind a pushback now applies when the push ends instead of waiting in the queue forever.
 - An aircraft reaching the procedure-turn distance limit on the outbound leg now turns back on the manoeuvring side and joins the inbound course.
 - A queued or preset BLANK that fires again after a rewind no longer stacks a second blank strip.
