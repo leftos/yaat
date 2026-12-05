@@ -162,7 +162,7 @@ The verdict must cover the tree that ships: a commit that changes code or tests 
 
 Run `pwsh tools/gate.ps1 -Log .tmp/precompute-check.log -TimeoutSeconds 300 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.PrecomputeCache -- --check --online`. Every `::warning::` line names an airport whose push-target entry is missing or stale (a new AIRAC NavData serial, a changed ground map, sidecar or planner source); CI only warns about them, so this is where they are fixed.
 
-When any are reported, recompute them in the background, beside 2.1's suite rather than after it: `pwsh tools/gate.ps1 -Log .tmp/precompute.log -TimeoutSeconds 3600 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.PrecomputeCache`. Step 3.4 commits the result. A recompute after a 3.2 landing drops `--no-build`, since that landing changed the code.
+When any are reported, recompute them in the background, beside 2.1's suite rather than after it, but never beside 2.4's captures: the captures write PNGs into the checkout, and a routed gate whose checkout changes mid-run refuses to bring its results back, failing the recompute. Start the recompute once the captures have finished, or the captures once it has: `pwsh tools/gate.ps1 -Log .tmp/precompute.log -TimeoutSeconds 3600 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.PrecomputeCache`. Step 3.4 commits the result. A recompute after a 3.2 landing drops `--no-build`, since that landing changed the code.
 
 An `::error::` line (an unreadable entry) or a non-zero exit stops the release until it is fixed. The tool and its flags are in `src/Yaat.Sim/Data/PrecomputeCache/README.md`.
 
