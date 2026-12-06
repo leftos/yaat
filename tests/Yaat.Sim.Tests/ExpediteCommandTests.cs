@@ -188,7 +188,9 @@ public class ExpediteCommandTests
             _ => throw new InvalidOperationException($"unexpected category {cat}"),
         };
 
-        double expected = Math.Min(normal * (climb ? 1.15 : 2.0), cap);
+        // Expedite scales the uncapped profile rate; the normal descent flown is capped at the descent angle
+        double baseRate = climb ? normal : AircraftPerformance.DescentRate(type, cat, startAlt);
+        double expected = Math.Min(baseRate * (climb ? 1.15 : 2.0), cap);
         if (floor is { } f)
         {
             expected = Math.Max(expected, f);
