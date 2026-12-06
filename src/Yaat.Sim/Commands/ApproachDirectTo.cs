@@ -1388,7 +1388,7 @@ internal static class ApproachDirectTo
                 ? null
                 : ApproachCommandHandler.BuildHoldInLieuPhase(
                     holdLeg,
-                    ApproachCommandHandler.HoldInLieuNavaid(procedure, holdLeg),
+                    ApproachCommandHandler.HoldInLieuNavaidLeg(procedure, holdLeg),
                     rebuild.Fixes,
                     airportId,
                     approach.FinalApproachCourse

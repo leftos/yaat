@@ -640,8 +640,38 @@ public static class CifpParser
             rho,
             outboundCourse,
             legDistanceNm,
-            isFlyOver
+            isFlyOver,
+            ReadRecommendedNavaidRegion(line, recommendedNavaid),
+            ReadRecommendedNavaidSection(line, recommendedNavaid)
         );
+    }
+
+    // The leg's recommended navaid ICAO region (ARINC 424 field 5.14) at 0-based index 54-55 (columns 55-56) and its section
+    // and subsection codes (fields 5.4 and 5.5) at 0-based index 78-79 (columns 79-80), as cifparse's procedure PrimaryIndices rec_vhf_region = (54, 56),
+    // rec_vhf_sec_code = (78, 79), rec_vhf_sub_code = (79, 80).
+    private const int RecommendedNavaidRegionStart = 54;
+    private const int RecommendedNavaidSectionStart = 78;
+
+    /// <summary>The leg's recommended navaid's ICAO region (<c>K5</c>), or null when the leg names no navaid or no region.</summary>
+    private static string? ReadRecommendedNavaidRegion(string line, string? recommendedNavaid) =>
+        ReadRecommendedNavaidField(line, recommendedNavaid, RecommendedNavaidRegionStart);
+
+    /// <summary>
+    /// The leg's recommended navaid's section and subsection codes, trimmed: <c>D</c> a VHF navaid, <c>DB</c> an NDB,
+    /// <c>PN</c> a terminal NDB, <c>PI</c> a localizer; null when the leg names no navaid.
+    /// </summary>
+    private static string? ReadRecommendedNavaidSection(string line, string? recommendedNavaid) =>
+        ReadRecommendedNavaidField(line, recommendedNavaid, RecommendedNavaidSectionStart);
+
+    private static string? ReadRecommendedNavaidField(string line, string? recommendedNavaid, int start)
+    {
+        if ((recommendedNavaid is null) || (line.Length < start + 2))
+        {
+            return null;
+        }
+
+        string field = line[start..(start + 2)].Trim();
+        return field.Length > 0 ? field : null;
     }
 
     private static RawApproachLeg? ParseApproachLeg(string line)
@@ -674,7 +704,9 @@ public static class CifpParser
             raw.Rho,
             raw.OutboundCourse,
             raw.LegDistanceNm,
-            raw.IsFlyOver
+            raw.IsFlyOver,
+            raw.RecommendedNavaidRegion,
+            raw.RecommendedNavaidSection
         );
     }
 
@@ -833,7 +865,9 @@ public static class CifpParser
             raw.Rho,
             raw.IsFlyOver,
             FixLat: fixLat,
-            FixLon: fixLon
+            FixLon: fixLon,
+            RecommendedNavaidRegion: raw.RecommendedNavaidRegion,
+            RecommendedNavaidSection: raw.RecommendedNavaidSection
         );
     }
 
@@ -876,7 +910,9 @@ public static class CifpParser
             raw.Rho,
             raw.IsFlyOver,
             FixLat: fixLat,
-            FixLon: fixLon
+            FixLon: fixLon,
+            RecommendedNavaidRegion: raw.RecommendedNavaidRegion,
+            RecommendedNavaidSection: raw.RecommendedNavaidSection
         );
     }
 
@@ -997,7 +1033,9 @@ public static class CifpParser
         double? Rho,
         double? OutboundCourse,
         double? LegDistanceNm,
-        bool IsFlyOver
+        bool IsFlyOver,
+        string? RecommendedNavaidRegion,
+        string? RecommendedNavaidSection
     );
 
     private sealed record RawApproachLeg(
@@ -1019,7 +1057,9 @@ public static class CifpParser
         double? Rho,
         double? OutboundCourse,
         double? LegDistanceNm,
-        bool IsFlyOver
+        bool IsFlyOver,
+        string? RecommendedNavaidRegion,
+        string? RecommendedNavaidSection
     );
 
     private static void ProcessApproachRecord(string line, Dictionary<string, FafCandidate> fafByApproach)
@@ -1110,20 +1150,26 @@ public static class CifpParser
     /// </summary>
     /// <param name="ThresholdElevationsFt">Each end's landing threshold elevation (<see cref="ReadThresholdElevation"/>).</param>
     /// <param name="LocalizerCategories">Each end's ILS category (<see cref="ReadLocalizerCategory"/>).</param>
+    /// <param name="LocalizerDeclinations">
+    /// Each localizer's own magnetic variation (east-positive degrees), keyed by (ICAO airport, localizer identifier), e.g.
+    /// ("KDNV", "IDNV") (<see cref="ReadLocalizerDeclination"/>). A course referenced to the localizer is charted against it.
+    /// </param>
     public sealed record CifpRunwayEnds(
         IReadOnlyDictionary<(string Airport, string Runway), double> ThresholdElevationsFt,
-        IReadOnlyDictionary<(string Airport, string Runway), int> LocalizerCategories
+        IReadOnlyDictionary<(string Airport, string Runway), int> LocalizerCategories,
+        IReadOnlyDictionary<(string Airport, string Localizer), double> LocalizerDeclinations
     );
 
     /// <summary>
-    /// Reads every runway end's landing threshold elevation (airport runway records, section P subsection G) and ILS
-    /// category (airport localizer records, section P subsection I) in one pass over the CIFP file. Only primary records
-    /// (continuation 0 or 1) carry either field.
+    /// Reads every runway end's landing threshold elevation (airport runway records, section P subsection G), and every
+    /// localizer's ILS category and magnetic variation (airport localizer records, section P subsection I), in one pass
+    /// over the CIFP file. Only primary records (continuation 0 or 1) carry these fields.
     /// </summary>
     public static CifpRunwayEnds ParseRunwayEnds(string cifpFilePath)
     {
         var elevations = new Dictionary<(string, string), double>();
         var categories = new Dictionary<(string, string), int>();
+        var declinations = new Dictionary<(string, string), double>();
 
         foreach (string line in File.ReadLines(cifpFilePath))
         {
@@ -1138,11 +1184,12 @@ public static class CifpParser
             }
             else if (line[12] == 'I')
             {
+                ReadLocalizerDeclination(line, declinations);
                 ReadLocalizerCategory(line, categories);
             }
         }
 
-        return new CifpRunwayEnds(elevations, categories);
+        return new CifpRunwayEnds(elevations, categories, declinations);
     }
 
     /// <summary>
@@ -1186,12 +1233,54 @@ public static class CifpParser
         }
     }
 
+    // The localizer record's magnetic variation (ARINC 424 field 5.66, 1-based columns 91-95) at index 90, as cifparse's
+    // loc_gs/widths.py mag_var = (90, 95).
+    private const int LocalizerMagneticVariationStart = 90;
+
+    /// <summary>
+    /// Records an airport localizer record's own magnetic variation (columns 91-95, read by
+    /// <see cref="ParseArinc424MagneticVariation"/>) under (airport, localizer identifier). Every localizer counts, a
+    /// localizer-only one (category 0) and one serving no runway included. When two records share the key, the first one read
+    /// (the primary, continuation 0) wins.
+    /// </summary>
+    private static void ReadLocalizerDeclination(string line, Dictionary<(string, string), double> declinations)
+    {
+        if (line.Length < LocalizerMagneticVariationStart + 5)
+        {
+            return;
+        }
+
+        string airport = line[6..10].Trim();
+        string localizer = line[13..17].Trim();
+        if ((airport.Length == 0) || (localizer.Length == 0))
+        {
+            return;
+        }
+
+        if (ParseArinc424MagneticVariation(line.AsSpan(LocalizerMagneticVariationStart, 5)) is not { } declination)
+        {
+            return;
+        }
+
+        if ((!declinations.TryAdd((airport, localizer), declination)) && (Log.IsEnabled(LogLevel.Debug)))
+        {
+            Log.LogDebug(
+                "CIFP localizer {Airport} {Localizer}: a later record's declination {Later} ignored, keeping {First}",
+                airport,
+                localizer,
+                declination,
+                declinations[(airport, localizer)]
+            );
+        }
+    }
+
     /// <summary>
     /// Records the ILS category of an airport localizer record's runway end. A localizer-only record (category 0) gives the
     /// end no entry; an end served by more than one localizer takes the highest category.
     ///
     /// ARINC 424 localizer record, 1-based columns: 5 section (P), 7-10 airport, 13 subsection (I), 14-17 localizer
-    /// identifier, 18 ILS category, 22 continuation record number, 28-32 runway identifier ("RW30"), as cifparse's
+    /// identifier, 18 ILS category, 22 continuation record number, 28-32 runway identifier ("RW30"), 91-95 magnetic
+    /// variation (<see cref="ReadLocalizerDeclination"/>), as cifparse's
     /// <c>loc_gs/widths.py</c> has them.
     /// </summary>
     private static void ReadLocalizerCategory(string line, Dictionary<(string, string), int> categories)
@@ -1231,33 +1320,49 @@ public static class CifpParser
     /// a USA record wins an ident another area also uses (the file lists the USA area last), so the USA navaids are the
     /// ones a USA-only read chose.
     /// </summary>
-    public static IReadOnlyDictionary<string, CifpNavaid> ParseNavaids(string cifpFilePath)
+    public static IReadOnlyDictionary<string, CifpNavaid> ParseNavaids(string cifpFilePath) => ParseNavaidSet(cifpFilePath).ByIdent;
+
+    /// <summary>
+    /// The navaids of a CIFP file read two ways in one pass. <paramref name="ByIdent"/> is
+    /// <see cref="ParseNavaids"/>'s one navaid per identifier. <paramref name="ByRegion"/> keeps every navaid by
+    /// (identifier, ICAO region, NDB or VHF), the first record of each key winning, so a terminal NDB that duplicates an
+    /// enroute one is the same entry: it tells apart the navaids that share an identifier (MF is an NDB in region K4 and
+    /// another in K5).
+    /// </summary>
+    public sealed record CifpNavaidSet(
+        IReadOnlyDictionary<string, CifpNavaid> ByIdent,
+        IReadOnlyDictionary<(string Ident, string Region, bool IsNdb), CifpNavaid> ByRegion
+    );
+
+    /// <summary>
+    /// Reads the navaids <see cref="ParseNavaids"/> reads, keeping besides every (identifier, region, kind) record
+    /// (<see cref="CifpNavaidSet"/>).
+    /// </summary>
+    public static CifpNavaidSet ParseNavaidSet(string cifpFilePath)
     {
         var navaids = new Dictionary<string, CifpNavaid>(StringComparer.OrdinalIgnoreCase);
         var otherAreaNavaids = new Dictionary<string, CifpNavaid>(StringComparer.OrdinalIgnoreCase);
+        var byRegion = new Dictionary<(string, string, bool), CifpNavaid>();
 
         foreach (string line in File.ReadLines(cifpFilePath))
         {
-            if (!TryClassifyNavaidLine(line, out string ident, out bool isNdb))
+            if ((!TryClassifyNavaidLine(line, out string ident, out bool isNdb)) || (ParseNavaidRecord(line, isNdb) is not { } navaid))
             {
                 continue;
             }
 
-            Dictionary<string, CifpNavaid> target = CifpAirportIndex.IsUsaRecord(line) ? navaids : otherAreaNavaids;
-            if (!target.ContainsKey(ident) && (ParseNavaidRecord(line, isNdb) is { } navaid))
-            {
-                target[ident] = navaid;
-            }
+            byRegion.TryAdd((ident, navaid.Region, isNdb), navaid);
+            (CifpAirportIndex.IsUsaRecord(line) ? navaids : otherAreaNavaids).TryAdd(ident, navaid);
         }
 
         AddMissing(navaids, otherAreaNavaids);
 
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation("CIFP navaids parsed: {Count}", navaids.Count);
+            Log.LogInformation("CIFP navaids parsed: {Count} by identifier, {Records} by region", navaids.Count, byRegion.Count);
         }
 
-        return navaids;
+        return new CifpNavaidSet(navaids, byRegion);
     }
 
     // The enroute waypoint record's waypoint type (ARINC 424 field 5.42, 1-based columns 27-29) at index 26: W an RNAV
@@ -1374,7 +1479,8 @@ public static class CifpParser
         double? stationDeclination = line.Length >= 79 ? ParseArinc424MagneticVariation(line.AsSpan(74, 5)) : null;
         NavaidCapability capabilities = NavaidCapabilities.FromClass(isNdb, navClass);
         NavaidServiceVolume serviceVolume = NavaidServiceVolumes.FromClass(isNdb, navClass);
-        return new CifpNavaid(lat.Value, lon.Value, name, type, stationDeclination, IsDomesticRegion(line), capabilities, serviceVolume);
+        string region = line[19..21].Trim();
+        return new CifpNavaid(lat.Value, lon.Value, name, type, stationDeclination, IsDomesticRegion(line), capabilities, serviceVolume, region);
     }
 
     // VOR latitude (ARINC 424 field 5.36) at index 32, DME latitude (field 5.36 of the DME) at index 55; each a 9-char

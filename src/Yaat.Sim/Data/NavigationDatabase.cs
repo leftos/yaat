@@ -25,6 +25,10 @@ public sealed class NavigationDatabase
     private readonly Dictionary<string, string> _navaidNames = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _navaidTypes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> _navaidDeclinations = new(StringComparer.OrdinalIgnoreCase);
+
+    // Station declination per (identifier, ICAO region, NDB or VHF): every navaid of an identifier several share (MF K4 and
+    // MF K5), for a procedure leg that names its navaid's region.
+    private readonly Dictionary<(string Ident, string Region, bool IsNdb), double> _navaidDeclinationsByRegion = [];
     private readonly Dictionary<string, NavaidCapability> _navaidCapabilities = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, NavaidServiceVolume> _navaidServiceVolumes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, char> _enrouteWaypointTypes = new(StringComparer.OrdinalIgnoreCase);
@@ -104,6 +108,13 @@ public sealed class NavigationDatabase
     /// available; an end without an ILS category has no entry.
     /// </summary>
     private readonly IReadOnlyDictionary<(string Airport, string Runway), int> _localizerCategories = new Dictionary<(string, string), int>();
+
+    /// <summary>
+    /// Each localizer's own magnetic variation (east-positive degrees) per (ICAO airport, localizer identifier), from the
+    /// CIFP localizer records. Empty when no CIFP is available.
+    /// </summary>
+    private readonly IReadOnlyDictionary<(string Airport, string Localizer), double> _localizerDeclinations =
+        new Dictionary<(string, string), double>();
 
     // Supplementary CIFP chain (newest→oldest cached prior cycles, plus any bundle) consulted when a
     // procedure is absent from the current cycle. Empty when no older source is available.
@@ -302,6 +313,7 @@ public sealed class NavigationDatabase
         CifpParser.CifpRunwayEnds runwayEnds = LoadCifpRunwayEnds(cifpFilePath);
         _runwayThresholdElevationsFt = runwayEnds.ThresholdElevationsFt;
         _localizerCategories = runwayEnds.LocalizerCategories;
+        _localizerDeclinations = runwayEnds.LocalizerDeclinations;
         BuildIndex(navData);
         BuildProcedureIndex(navData);
         LoadCifpNavaids(cifpFilePath);
@@ -3270,7 +3282,11 @@ public sealed class NavigationDatabase
         if (!File.Exists(cifpFilePath))
         {
             Log.LogWarning("CIFP file not found, runway ends fall back to airport elevation and none has an ILS category: {Path}", cifpFilePath);
-            return new CifpParser.CifpRunwayEnds(new Dictionary<(string, string), double>(), new Dictionary<(string, string), int>());
+            return new CifpParser.CifpRunwayEnds(
+                new Dictionary<(string, string), double>(),
+                new Dictionary<(string, string), int>(),
+                new Dictionary<(string, string), double>()
+            );
         }
 
         CifpParser.CifpRunwayEnds runwayEnds = CifpParser.ParseRunwayEnds(cifpFilePath);
@@ -3416,6 +3432,19 @@ public sealed class NavigationDatabase
         }
     }
 
+    /// <summary>Fills the station declination table keyed by (identifier, ICAO region, NDB or VHF).</summary>
+    private void LoadNavaidDeclinationsByRegion(IReadOnlyDictionary<(string Ident, string Region, bool IsNdb), CifpNavaid> byRegion)
+    {
+        foreach (((string Ident, string Region, bool IsNdb) key, CifpNavaid info) in byRegion)
+        {
+            // Left out as the identifier table leaves it out: an ILS/DME's ident is its localizer's.
+            if ((info.Type != "ILS/DME") && (info.StationDeclination is { } stationDeclination))
+            {
+                _navaidDeclinationsByRegion[key] = stationDeclination;
+            }
+        }
+    }
+
     /// <summary>
     /// Supplements the fix database with VOR, VORTAC, TACAN, DME and NDB navaids from CIFP. The DME of an ILS (type
     /// "ILS/DME") is left out: nothing names it as a fix, its ident is the localizer's and its name the airport's.
@@ -3428,7 +3457,9 @@ public sealed class NavigationDatabase
             return;
         }
 
-        IReadOnlyDictionary<string, CifpNavaid> navaids = CifpParser.ParseNavaids(cifpFilePath);
+        CifpParser.CifpNavaidSet navaidSet = CifpParser.ParseNavaidSet(cifpFilePath);
+        LoadNavaidDeclinationsByRegion(navaidSet.ByRegion);
+        IReadOnlyDictionary<string, CifpNavaid> navaids = navaidSet.ByIdent;
         var faaOnlyAirportIds = new List<string>();
         foreach ((string? ident, CifpNavaid info) in navaids)
         {
@@ -3580,21 +3611,68 @@ public sealed class NavigationDatabase
     public double? GetStationDeclination(string navaidId) => _navaidDeclinations.TryGetValue(navaidId, out double declination) ? declination : null;
 
     /// <summary>
+    /// The station declination of the navaid <paramref name="navaidId"/> in the ICAO region and of the kind
+    /// <paramref name="navaidRef"/> names, or null when no such navaid record carries one. Unlike
+    /// <see cref="GetStationDeclination(string)"/>, which takes an identifier's first USA record, this tells apart the
+    /// navaids that share an identifier.
+    /// </summary>
+    public double? GetStationDeclination(string navaidId, CifpNavaidRef navaidRef) =>
+        _navaidDeclinationsByRegion.TryGetValue((navaidId.ToUpperInvariant(), navaidRef.Region, navaidRef.IsNdb), out double declination)
+            ? declination
+            : null;
+
+    /// <summary>
+    /// The localizer's own magnetic variation (east-positive degrees) from its CIFP record, or null when the CIFP holds no
+    /// localizer <paramref name="localizerId"/> at <paramref name="airportId"/> or its record carries none.
+    /// </summary>
+    /// <param name="airportId">The airport's FAA or ICAO id (<c>DNV</c>, <c>KDNV</c>).</param>
+    /// <param name="localizerId">The localizer identifier (<c>IDNV</c>).</param>
+    public double? GetLocalizerDeclination(string airportId, string localizerId)
+    {
+        if (string.IsNullOrEmpty(airportId))
+        {
+            return null;
+        }
+
+        // The CIFP keys everything by ICAO: the navdata airport's own ICAO id first, as LocalizerCategory resolves it.
+        if (
+            (_airportCanonical.TryGetValue(airportId, out string? icaoId))
+            && (_localizerDeclinations.TryGetValue((icaoId, localizerId), out double byIcao))
+        )
+        {
+            return byIcao;
+        }
+
+        if (_localizerDeclinations.TryGetValue((airportId, localizerId), out double declination))
+        {
+            return declination;
+        }
+
+        return ((airportId.Length == 3) && (_localizerDeclinations.TryGetValue(("K" + airportId, localizerId), out double byFaa))) ? byFaa : null;
+    }
+
+    /// <summary>
     /// The declination a published procedure course was charted against (east-positive degrees). In order: the
     /// station declination of the navaid the course is referenced to (AIM 1-1-17b.5(j)(1): the facility's variation
-    /// of record); the airport's magnetic variation of record; the modelled declination at the navaid; the modelled
+    /// of record), the one of <paramref name="navaidRef"/>'s region and kind when it is given, else the identifier's first
+    /// USA record; the localizer's own declination when the course is referenced to a localizer of the airport; the
+    /// airport's magnetic variation of record; the modelled declination at the navaid; the modelled
     /// declination at <paramref name="fixPosition"/>. The aircraft's live declination is never used: it would bend a
     /// published course as the aircraft moves.
     /// </summary>
     /// <param name="navaidId">The course's recommended navaid, or null/blank for a course with none (RNAV).</param>
+    /// <param name="navaidRef">
+    /// Which navaid of that identifier the procedure leg names (<see cref="CifpNavaidRef.ForLeg"/>); null for a typed
+    /// identifier or a leg that names no region.
+    /// </param>
     /// <param name="airportId">The procedure's airport (ICAO or FAA id).</param>
     /// <param name="fixPosition">Where the course is flown, for the last-resort modelled declination.</param>
-    public double GetPublishedCourseDeclination(string? navaidId, string airportId, LatLon fixPosition)
+    public double GetPublishedCourseDeclination(string? navaidId, CifpNavaidRef? navaidRef, string airportId, LatLon fixPosition)
     {
         string? navaid = string.IsNullOrWhiteSpace(navaidId) ? null : navaidId;
-        if ((navaid is not null) && (GetStationDeclination(navaid) is { } stationDeclination))
+        if ((navaid is not null) && (PublishedNavaidDeclination(navaid, navaidRef, airportId) is { } navaidDeclination))
         {
-            return stationDeclination;
+            return navaidDeclination;
         }
 
         if (GetAirportMagneticVariation(airportId) is { } airportVariation)
@@ -3608,6 +3686,20 @@ public sealed class NavigationDatabase
         }
 
         return MagneticDeclination.GetDeclination(fixPosition);
+    }
+
+    /// <summary>
+    /// The declination of record of the navaid a published course names: the station declination of the region's navaid
+    /// when <paramref name="navaidRef"/> is given, else the identifier's, else the airport's localizer of that identifier.
+    /// </summary>
+    private double? PublishedNavaidDeclination(string navaid, CifpNavaidRef? navaidRef, string airportId)
+    {
+        if ((navaidRef is { } key) && (GetStationDeclination(navaid, key) is { } keyed))
+        {
+            return keyed;
+        }
+
+        return GetStationDeclination(navaid) ?? GetLocalizerDeclination(airportId, navaid);
     }
 
     /// <summary>

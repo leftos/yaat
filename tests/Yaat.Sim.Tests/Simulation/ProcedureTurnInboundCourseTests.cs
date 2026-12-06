@@ -104,4 +104,70 @@ public class ProcedureTurnInboundCourseTests
         Assert.InRange(pt.InboundCourseDeg, 207.5, 207.7);
         Assert.InRange(pt.PtOutboundCourseDeg, 72.5, 72.7);
     }
+
+    /// <summary>
+    /// KDNV ILS RWY 21: the PI leg at JULIP (074.2°M) and the CF leg into JULIP (209.0°M) both name the IDNV localizer,
+    /// whose own CIFP record says E0000 (the KDNV airport record says W0010), so the courses convert with 0.0: PT outbound
+    /// 074.2°T and inbound 209.0°T.
+    /// </summary>
+    [Fact]
+    public void Kdnv_I21_ProcedureTurn_UsesTheLocalizerDeclination()
+    {
+        NavigationDatabase navDb = NavDb();
+        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(navDb.GetApproach("KDNV", "I21"));
+        CifpLeg piLeg = Assert.IsType<CifpLeg>(procedure.ProcedureTurnLeg);
+        Assert.Equal("IDNV", piLeg.RecommendedNavaidId);
+
+        ProcedureTurnPhase pt = Assert.IsType<ProcedureTurnPhase>(
+            ApproachCommandHandler.BuildProcedureTurnPhase(piLeg, procedure, null, "KDNV", FinalCourse(navDb, procedure, "KDNV", "21"))
+        );
+
+        Assert.Equal("JULIP", pt.FixName);
+        Assert.Equal(74.2, pt.PtOutboundCourseDeg, 0.05);
+        Assert.Equal(209.0, pt.InboundCourseDeg, 0.05);
+    }
+
+    /// <summary>
+    /// KMFD NDB RWY 32: the PI leg at MF (097.5°M) and the CF leg into MF (322.5°M) name the MF NDB of region K5 (MANNS,
+    /// W0060). Another MF NDB in region K4 (MISSI, E0040) is the one an ident-only lookup finds first, so the courses
+    /// must convert with the region's -6.0: PT outbound 091.5°T and inbound 316.5°T.
+    /// </summary>
+    [Fact]
+    public void Kmfd_N32_ProcedureTurn_UsesTheK5MfNdbDeclination()
+    {
+        NavigationDatabase navDb = NavDb();
+        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(navDb.GetApproach("KMFD", "N32"));
+        CifpLeg piLeg = Assert.IsType<CifpLeg>(procedure.ProcedureTurnLeg);
+        Assert.Equal("MF", piLeg.RecommendedNavaidId);
+
+        ProcedureTurnPhase pt = Assert.IsType<ProcedureTurnPhase>(
+            ApproachCommandHandler.BuildProcedureTurnPhase(piLeg, procedure, null, "KMFD", FinalCourse(navDb, procedure, "KMFD", "32"))
+        );
+
+        Assert.Equal("MF", pt.FixName);
+        Assert.Equal(91.5, pt.PtOutboundCourseDeg, 0.05);
+        Assert.Equal(316.5, pt.InboundCourseDeg, 0.05);
+    }
+
+    /// <summary>
+    /// KRUQ NDB RWY 20: the PI leg at RU (337.0°M) names the RU NDB of region K7 (ROVDY, W0060), not the K4 one (GARYS,
+    /// E0070) an ident-only lookup finds first: PT outbound 331.0°T. No leg into RU carries a course, so the inbound course
+    /// is the final approach course, CF RW20 202.0°M against the same NDB: 196.0°T.
+    /// </summary>
+    [Fact]
+    public void Kruq_N20_ProcedureTurn_UsesTheK7RuNdbDeclination()
+    {
+        NavigationDatabase navDb = NavDb();
+        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(navDb.GetApproach("KRUQ", "N20"));
+        CifpLeg piLeg = Assert.IsType<CifpLeg>(procedure.ProcedureTurnLeg);
+        Assert.Equal("RU", piLeg.RecommendedNavaidId);
+
+        ProcedureTurnPhase pt = Assert.IsType<ProcedureTurnPhase>(
+            ApproachCommandHandler.BuildProcedureTurnPhase(piLeg, procedure, null, "KRUQ", FinalCourse(navDb, procedure, "KRUQ", "20"))
+        );
+
+        Assert.Equal("RU", pt.FixName);
+        Assert.Equal(331.0, pt.PtOutboundCourseDeg, 0.05);
+        Assert.Equal(196.0, pt.InboundCourseDeg, 0.05);
+    }
 }

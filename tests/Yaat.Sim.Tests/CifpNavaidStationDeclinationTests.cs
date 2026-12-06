@@ -61,6 +61,37 @@ public class CifpNavaidStationDeclinationTests
         Assert.Equal(-5.0, bz.StationDeclination);
     }
 
+    /// <summary>
+    /// The localizer record's own magnetic variation (columns 91-95) is read for every localizer, a localizer-only one
+    /// (category 0) included: IDNV (KDNV 21, CAT I) is E0000 against the airport's W0010, IDBQ (KDBQ 31, LOC only) E0040
+    /// against the airport's E0030.
+    /// </summary>
+    [Fact]
+    public void ParseRunwayEnds_ReadsEachLocalizersOwnDeclination_LocalizerOnlyIncluded()
+    {
+        CifpParser.CifpRunwayEnds runwayEnds = CifpParser.ParseRunwayEnds(TestVnasData.GetCifpPath()!);
+
+        Assert.Equal(0.0, runwayEnds.LocalizerDeclinations[("KDNV", "IDNV")]);
+        Assert.Equal(4.0, runwayEnds.LocalizerDeclinations[("KDBQ", "IDBQ")]);
+        Assert.Null(TestVnasData.NavigationDb!.LocalizerCategory("KDBQ", "31"));
+        Assert.Equal(4.0, TestVnasData.NavigationDb!.GetLocalizerDeclination("DBQ", "IDBQ"));
+    }
+
+    /// <summary>
+    /// MF is an NDB in region K4 (MISSI, E0040) and another in K5 (MANNS, W0060). The keyed lookup tells them apart; the
+    /// identifier-only one keeps its first USA record, K4, for a typed identifier.
+    /// </summary>
+    [Fact]
+    public void GetStationDeclination_ByRegion_TellsApartTheNavaidsThatShareAnIdent()
+    {
+        NavigationDatabase navDb = TestVnasData.NavigationDb!;
+
+        Assert.Equal(-6.0, navDb.GetStationDeclination("MF", new CifpNavaidRef("K5", IsNdb: true)));
+        Assert.Equal(4.0, navDb.GetStationDeclination("MF", new CifpNavaidRef("K4", IsNdb: true)));
+        Assert.Null(navDb.GetStationDeclination("MF", new CifpNavaidRef("K5", IsNdb: false)));
+        Assert.Equal(4.0, navDb.GetStationDeclination("MF"));
+    }
+
     [Theory]
     [InlineData("G0000", 0.0)] // grid-oriented station: 0, as cifparse's field 5.66
     [InlineData("T0000", 0.0)]
@@ -84,9 +115,12 @@ public class CifpNavaidStationDeclinationTests
         Assert.Null(navDb.GetStationDeclination("MERIT"));
         Assert.Null(navDb.GetAirportMagneticVariation("ZZZZ"));
 
-        Assert.Equal(17.0, navDb.GetPublishedCourseDeclination("CCR", "KMOD", ccrPosition));
-        Assert.Equal(13.0, navDb.GetPublishedCourseDeclination("MERIT", "KCCR", ccrPosition));
-        Assert.Equal(MagneticDeclination.GetDeclination(merit.Lat, merit.Lon), navDb.GetPublishedCourseDeclination("MERIT", "ZZZZ", ccrPosition));
-        Assert.Equal(MagneticDeclination.GetDeclination(ccrPosition), navDb.GetPublishedCourseDeclination(null, "ZZZZ", ccrPosition));
+        Assert.Equal(17.0, navDb.GetPublishedCourseDeclination("CCR", null, "KMOD", ccrPosition));
+        Assert.Equal(13.0, navDb.GetPublishedCourseDeclination("MERIT", null, "KCCR", ccrPosition));
+        Assert.Equal(
+            MagneticDeclination.GetDeclination(merit.Lat, merit.Lon),
+            navDb.GetPublishedCourseDeclination("MERIT", null, "ZZZZ", ccrPosition)
+        );
+        Assert.Equal(MagneticDeclination.GetDeclination(ccrPosition), navDb.GetPublishedCourseDeclination(null, null, "ZZZZ", ccrPosition));
     }
 }

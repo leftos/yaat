@@ -120,7 +120,7 @@ public class DepartureVrLegNavaidDeclinationTests
         NavigationDatabase navDb = NavigationDatabase.Instance;
         (double Lat, double Lon) smoRaw = Assert.NotNull(navDb.GetFixPosition("SMO"));
         var smo = new LatLon(smoRaw.Lat, smoRaw.Lon);
-        double smoDeclination = navDb.GetPublishedCourseDeclination("SMO", string.Empty, smo);
+        double smoDeclination = navDb.GetPublishedCourseDeclination("SMO", null, string.Empty, smo);
 
         ProcedureLeg vr = Assert.Single(Gmn7CodedLegs(), l => l.Type == ProcedureLegType.HeadingToRadial);
         Assert.Equal(154.0, Assert.NotNull(vr.TerminationRadialMagnetic), precision: 3);

@@ -128,7 +128,8 @@ public enum CifpPathTerminator
 /// (area LAM, region TT) is not. <paramref name="Capabilities"/> is what the class field (5.35) says the navaid gives: radials,
 /// a distance, both or neither (<see cref="NavaidCapabilities.FromClass"/>). <paramref name="ServiceVolume"/> is the class
 /// field's coverage character as a standard service volume, terminal, low, high or undefined
-/// (<see cref="NavaidServiceVolumes.FromClass"/>).
+/// (<see cref="NavaidServiceVolumes.FromClass"/>). <paramref name="Region"/> is the record's ICAO region (columns 20-21),
+/// which with the identifier and the kind (VHF or NDB) tells apart navaids that share an identifier.
 /// </summary>
 public sealed record CifpNavaid(
     double Lat,
@@ -138,8 +139,39 @@ public sealed record CifpNavaid(
     double? StationDeclination,
     bool IsDomesticRegion,
     NavaidCapability Capabilities,
-    NavaidServiceVolume ServiceVolume
+    NavaidServiceVolume ServiceVolume,
+    string Region
 );
+
+/// <summary>
+/// Which of the navaids that share an identifier a procedure leg's recommended navaid is: the leg's ICAO region (ARINC 424
+/// field 5.14, 0-based index 54-55 (columns 55-56)) and whether its section and subsection codes (fields 5.4 and 5.5, 0-based
+/// index 78-79 (columns 79-80)) name an NDB (DB enroute, PN terminal)
+/// or a VHF navaid (D). A terminal NDB and its enroute duplicate are the same NDB.
+/// </summary>
+/// <param name="Region">The navaid's ICAO region, e.g. <c>K5</c>.</param>
+/// <param name="IsNdb">True for an NDB, false for a VHF navaid.</param>
+public readonly record struct CifpNavaidRef(string Region, bool IsNdb)
+{
+    /// <summary>
+    /// The reference <paramref name="leg"/> carries for its recommended navaid; null when the leg names no region or its
+    /// navaid is neither a VHF navaid nor an NDB (a localizer, PI, or a waypoint).
+    /// </summary>
+    public static CifpNavaidRef? ForLeg(CifpLeg leg)
+    {
+        if (string.IsNullOrWhiteSpace(leg.RecommendedNavaidRegion))
+        {
+            return null;
+        }
+
+        return leg.RecommendedNavaidSection switch
+        {
+            "D" => new CifpNavaidRef(leg.RecommendedNavaidRegion, IsNdb: false),
+            "DB" or "PN" => new CifpNavaidRef(leg.RecommendedNavaidRegion, IsNdb: true),
+            _ => null,
+        };
+    }
+}
 
 public sealed record CifpLeg(
     string FixIdentifier,
@@ -160,7 +192,9 @@ public sealed record CifpLeg(
     double? Rho = null,
     bool IsFlyOver = false,
     double? FixLat = null,
-    double? FixLon = null
+    double? FixLon = null,
+    string? RecommendedNavaidRegion = null,
+    string? RecommendedNavaidSection = null
 );
 
 public static class CifpLegExtensions

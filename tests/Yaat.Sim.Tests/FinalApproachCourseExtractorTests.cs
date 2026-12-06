@@ -57,6 +57,36 @@ public class FinalApproachCourseExtractorTests
     }
 
     [Fact]
+    public void Kdnv_I21_FinalCourse_UsesTheLocalizerDeclination()
+    {
+        // CF RW21 209.0°M referenced to the IDNV localizer, whose own CIFP record says E0000 while the KDNV airport record
+        // says W0010: the localizer's declination applies, so 209.0°T (the airport's would give 208.0°T).
+        (NavigationDatabase NavDb, CifpApproachProcedure Procedure, RunwayInfo Runway)? loaded = Load("DNV", "I21", "21");
+        Assert.NotNull(loaded);
+        (NavigationDatabase? navDb, CifpApproachProcedure? procedure, RunwayInfo? runway) = loaded.Value;
+        Assert.Equal(-1.0, navDb.GetAirportMagneticVariation("KDNV"));
+
+        FinalApproachCourseResult result = FinalApproachCourseExtractor.Extract(procedure, runway, navDb);
+
+        Assert.Equal(209.0, result.Course.Degrees, 0.05);
+    }
+
+    [Fact]
+    public void Ksln_N35_FinalCourse_UsesTheK3SlNdbDeclination()
+    {
+        // CF RW35 352.6°M referenced to the SL terminal NDB (section PN) of region K3 (FLORY, E0070), not the SL NDB of
+        // region K1 (TURNO, E0170) an identifier-only lookup finds first: 359.6°T.
+        (NavigationDatabase NavDb, CifpApproachProcedure Procedure, RunwayInfo Runway)? loaded = Load("SLN", "N35", "35");
+        Assert.NotNull(loaded);
+        (NavigationDatabase? navDb, CifpApproachProcedure? procedure, RunwayInfo? runway) = loaded.Value;
+        Assert.Equal(17.0, navDb.GetStationDeclination("SL"));
+
+        FinalApproachCourseResult result = FinalApproachCourseExtractor.Extract(procedure, runway, navDb);
+
+        Assert.Equal(359.6, result.Course.Degrees, 0.05);
+    }
+
+    [Fact]
     public void Extract_KccrS19R_VorOffset_ReturnsOffsetCourse()
     {
         // KCCR VOR Rwy 19R: published final approach course is 171.7° magnetic via the CCR VOR.

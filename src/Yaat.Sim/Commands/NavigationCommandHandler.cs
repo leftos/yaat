@@ -2026,7 +2026,12 @@ internal static class NavigationCommandHandler
     /// </summary>
     internal static int HoldInboundTrueCourse(HoldingPatternCommand cmd)
     {
-        double declination = NavigationDatabase.Instance.GetPublishedCourseDeclination(cmd.FixName, string.Empty, new LatLon(cmd.FixLat, cmd.FixLon));
+        double declination = NavigationDatabase.Instance.GetPublishedCourseDeclination(
+            cmd.FixName,
+            null,
+            string.Empty,
+            new LatLon(cmd.FixLat, cmd.FixLon)
+        );
         TrueHeading inboundTrue = new MagneticHeading(cmd.InboundCourse).ToTrue(declination);
         return (int)Math.Round(inboundTrue.Degrees) % 360;
     }

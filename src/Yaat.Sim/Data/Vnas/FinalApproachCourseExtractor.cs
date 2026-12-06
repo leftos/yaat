@@ -57,11 +57,12 @@ public static class FinalApproachCourseExtractor
         }
 
         // Convert the published magnetic course with the declination it was charted against, not the live WMM
-        // declination: a VOR/NDB/TACAN-referenced final uses the facility's variation of record, a localizer or
-        // RNAV final the airport's CIFP variation of record. The live field drifts across AIRAC epochs, and that
-        // drift is what pushes an aligned localizer off the runway centerline (issue #187).
+        // declination: a VOR/NDB/TACAN-referenced final uses the facility's variation of record, a localizer final the
+        // localizer's own CIFP declination, an RNAV final the airport's CIFP variation of record. The live field drifts
+        // across AIRAC epochs, and that drift is what pushes an aligned localizer off the runway centerline (issue #187).
         double declination = navDb.GetPublishedCourseDeclination(
             mapLeg.RecommendedNavaidId,
+            CifpNavaidRef.ForLeg(mapLeg),
             runway.AirportId,
             new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude)
         );

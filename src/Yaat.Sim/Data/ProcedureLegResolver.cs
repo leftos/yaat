@@ -269,7 +269,7 @@ internal static class ProcedureLegResolver
                 CourseMagnetic = leg.OutboundCourse,
                 TerminationReferencePosition = reference,
                 TerminationRadialMagnetic = radial,
-                RadialDeclinationDeg = RadialConversion.Declination(navDb, leg.RecommendedNavaidId, reference),
+                RadialDeclinationDeg = RadialConversion.Declination(navDb, leg.RecommendedNavaidId, CifpNavaidRef.ForLeg(leg), reference),
                 AltitudeRestriction = leg.Altitude,
                 SpeedRestriction = leg.Speed,
                 Turn = turn,

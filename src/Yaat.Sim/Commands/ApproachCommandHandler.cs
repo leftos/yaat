@@ -629,8 +629,8 @@ public static class ApproachCommandHandler
         HoldingPatternPhase? cappHold = null;
         if (cappProcedureTurn is null && transitionHasHilpt && procedure.HoldInLieuLeg is { } cappHoldLeg)
         {
-            string? holdNavaid = HoldInLieuNavaid(procedure, cappHoldLeg);
-            cappHold = BuildHoldInLieuPhase(cappHoldLeg, holdNavaid, approachFixes, approachRunway.AirportId, finalCourse);
+            CifpLeg? holdNavaidLeg = HoldInLieuNavaidLeg(procedure, cappHoldLeg);
+            cappHold = BuildHoldInLieuPhase(cappHoldLeg, holdNavaidLeg, approachFixes, approachRunway.AirportId, finalCourse);
         }
 
         AddNavigationAndHold(aircraft.Phases, approachFixes, cappHold, cappProcedureTurn?.InboundJoin);
@@ -779,8 +779,8 @@ public static class ApproachCommandHandler
         HoldingPatternPhase? jappHold = null;
         if (jappProcedureTurn is null && needsHold && procedure.HoldInLieuLeg is { } holdLeg)
         {
-            string? holdNavaid = HoldInLieuNavaid(procedure, holdLeg);
-            jappHold = BuildHoldInLieuPhase(holdLeg, holdNavaid, trimmedFixes, approachRunway.AirportId, finalCourse);
+            CifpLeg? holdNavaidLeg = HoldInLieuNavaidLeg(procedure, holdLeg);
+            jappHold = BuildHoldInLieuPhase(holdLeg, holdNavaidLeg, trimmedFixes, approachRunway.AirportId, finalCourse);
         }
 
         AddNavigationAndHold(aircraft.Phases, trimmedFixes, jappHold, jappProcedureTurn?.InboundJoin);
@@ -2266,8 +2266,13 @@ public static class ApproachCommandHandler
             int inboundCourse = 0;
             if (leg.OutboundCourse is { } holdMagDeg)
             {
-                string? navaid = HoldLegNavaid(procedure.MissedApproachLegs, i);
-                double declination = navDb.GetPublishedCourseDeclination(navaid, procedure.Airport, new LatLon(pos.Value.Lat, pos.Value.Lon));
+                CifpLeg? navaidLeg = HoldNavaidLeg(procedure.MissedApproachLegs, i);
+                double declination = navDb.GetPublishedCourseDeclination(
+                    navaidLeg?.RecommendedNavaidId,
+                    navaidLeg is null ? null : CifpNavaidRef.ForLeg(navaidLeg),
+                    procedure.Airport,
+                    new LatLon(pos.Value.Lat, pos.Value.Lon)
+                );
                 inboundCourse = RoundToWholeDegree(new MagneticHeading(holdMagDeg).ToTrue(declination));
             }
 
@@ -2541,7 +2546,7 @@ public static class ApproachCommandHandler
     /// </summary>
     internal static HoldingPatternPhase? BuildHoldInLieuPhase(
         CifpLeg holdLeg,
-        string? holdNavaidId,
+        CifpLeg? holdNavaidLeg,
         IReadOnlyList<ApproachFix> approachFixes,
         string airportId,
         TrueHeading finalCourse
@@ -2558,7 +2563,12 @@ public static class ApproachCommandHandler
         var holdFixPosition = new LatLon(holdFix.Latitude, holdFix.Longitude);
         TrueHeading inboundTrue = holdLeg.OutboundCourse is { } holdMagDeg
             ? new MagneticHeading(holdMagDeg).ToTrue(
-                NavigationDatabase.Instance.GetPublishedCourseDeclination(holdNavaidId, airportId, holdFixPosition)
+                NavigationDatabase.Instance.GetPublishedCourseDeclination(
+                    holdNavaidLeg?.RecommendedNavaidId,
+                    holdNavaidLeg is null ? null : CifpNavaidRef.ForLeg(holdNavaidLeg),
+                    airportId,
+                    holdFixPosition
+                )
             )
             : finalCourse;
         int inboundCourse = RoundToWholeDegree(inboundTrue);
@@ -2628,7 +2638,7 @@ public static class ApproachCommandHandler
         if (piLeg.OutboundCourse is { } ptMagDeg)
         {
             ptOutboundTrue = new MagneticHeading(ptMagDeg).ToTrue(
-                navDb.GetPublishedCourseDeclination(piLeg.RecommendedNavaidId, airportId, fixPosition)
+                navDb.GetPublishedCourseDeclination(piLeg.RecommendedNavaidId, CifpNavaidRef.ForLeg(piLeg), airportId, fixPosition)
             );
         }
         else
@@ -2749,47 +2759,55 @@ public static class ApproachCommandHandler
             return finalCourse;
         }
 
-        double declination = NavigationDatabase.Instance.GetPublishedCourseDeclination(inboundLeg.RecommendedNavaidId, airportId, fixPosition);
+        double declination = NavigationDatabase.Instance.GetPublishedCourseDeclination(
+            inboundLeg.RecommendedNavaidId,
+            CifpNavaidRef.ForLeg(inboundLeg),
+            airportId,
+            fixPosition
+        );
         return new MagneticHeading(inboundMagDeg).ToTrue(declination);
     }
 
     /// <summary>
-    /// The navaid a hold leg's course is referenced to: its own recommended navaid, else that of the nearest
-    /// preceding leg ending at the same fix (KCCR S19R missed approach: HM REJOY names none, the CF CCR leg into
-    /// REJOY names CCR). Null for an RNAV hold, which then converts with the airport's variation of record.
+    /// The leg naming the navaid a hold leg's course is referenced to (its identifier, region and kind): the hold leg
+    /// itself when it names one, else the nearest preceding leg ending at the same fix (KCCR S19R missed approach: HM REJOY
+    /// names none, the CF CCR leg into REJOY names CCR). Null for an RNAV hold, which then converts with the airport's
+    /// variation of record.
     /// </summary>
-    private static string? HoldLegNavaid(IReadOnlyList<CifpLeg> legs, int holdIndex)
+    private static CifpLeg? HoldNavaidLeg(IReadOnlyList<CifpLeg> legs, int holdIndex)
     {
         CifpLeg holdLeg = legs[holdIndex];
         if (!string.IsNullOrWhiteSpace(holdLeg.RecommendedNavaidId))
         {
-            return holdLeg.RecommendedNavaidId;
+            return holdLeg;
         }
 
         for (int i = holdIndex - 1; i >= 0; i--)
         {
             if (EndsAtFixName(legs[i], holdLeg))
             {
-                return string.IsNullOrWhiteSpace(legs[i].RecommendedNavaidId) ? null : legs[i].RecommendedNavaidId;
+                return string.IsNullOrWhiteSpace(legs[i].RecommendedNavaidId) ? null : legs[i];
             }
         }
 
         return null;
     }
 
-    /// <summary>The hold-in-lieu leg's navaid (<see cref="HoldLegNavaid"/>), from whichever leg list carries the leg.</summary>
-    internal static string? HoldInLieuNavaid(CifpApproachProcedure procedure, CifpLeg holdLeg)
+    /// <summary>
+    /// The leg naming the hold-in-lieu leg's navaid (<see cref="HoldNavaidLeg"/>), from whichever leg list carries the leg.
+    /// </summary>
+    internal static CifpLeg? HoldInLieuNavaidLeg(CifpApproachProcedure procedure, CifpLeg holdLeg)
     {
         foreach (IReadOnlyList<CifpLeg> legs in procedure.Transitions.Values.Select(t => t.Legs).Append(procedure.CommonLegs))
         {
             int holdIndex = legs.ToList().IndexOf(holdLeg);
             if (holdIndex >= 0)
             {
-                return HoldLegNavaid(legs, holdIndex);
+                return HoldNavaidLeg(legs, holdIndex);
             }
         }
 
-        return string.IsNullOrWhiteSpace(holdLeg.RecommendedNavaidId) ? null : holdLeg.RecommendedNavaidId;
+        return string.IsNullOrWhiteSpace(holdLeg.RecommendedNavaidId) ? null : holdLeg;
     }
 
     private static int RoundToWholeDegree(TrueHeading heading) => (int)Math.Round(heading.Degrees) % 360;

@@ -220,7 +220,7 @@ public static class HoldFlyout
 
         var fixPosition = new LatLon(position.Lat, position.Lon);
         double arriving = (GeoMath.BearingTo(fixPosition, from) + 180) % 360;
-        double declination = db.GetPublishedCourseDeclination(fix, string.Empty, fixPosition);
+        double declination = db.GetPublishedCourseDeclination(fix, null, string.Empty, fixPosition);
         return HeadingFlyout.WholeHeading(new TrueHeading(arriving).ToMagnetic(declination).Degrees);
     }
 

@@ -44,7 +44,7 @@ public class HoldFlyoutTests
     private static int Course(LatLon from, string fix, double declination) =>
         HeadingFlyout.WholeHeading(GeoMath.BearingTo(Position(fix), from) + 180 - declination);
 
-    private static double Published(string fix) => NavigationDatabase.Instance.GetPublishedCourseDeclination(fix, string.Empty, Position(fix));
+    private static double Published(string fix) => NavigationDatabase.Instance.GetPublishedCourseDeclination(fix, null, string.Empty, Position(fix));
 
     private static int SunolCourse() => Course(FixValueFlyoutHarness.OakVor(), "SUNOL", MagneticDeclination.GetDeclination(Position("SUNOL")));
 

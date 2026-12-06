@@ -67,4 +67,34 @@ public class HoldInLieuInboundCourseTests(ITestOutputHelper output)
         Assert.Equal("SEGVE", hold.FixName);
         Assert.Equal(30, hold.InboundCourse);
     }
+
+    /// <summary>
+    /// KILG ILS RWY 1: the HILPT at HADIN (HF 015.1°M) names the IL terminal NDB of region K6 (HADIN, W0100), not the IL
+    /// NDB of region K4 (IRESH, E0050) an identifier-only lookup finds first, so the inbound course is 005.1°T, flown as
+    /// 005 (the K4 value would give 020).
+    /// </summary>
+    [Fact]
+    public void Kilg_I01_HoldInLieu_UsesTheK6IlNdbDeclination()
+    {
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(navDb.GetApproach("KILG", "I01"));
+        CifpLeg holdLeg = Assert.IsType<CifpLeg>(procedure.HoldInLieuLeg);
+        Assert.Equal("HADIN", holdLeg.FixIdentifier);
+        Assert.Equal(15.1, holdLeg.OutboundCourse);
+        Assert.Equal(5.0, navDb.GetStationDeclination("IL"));
+        (double Lat, double Lon) hadin = Assert.IsType<(double, double)>(navDb.GetFixPosition("HADIN"));
+
+        HoldingPatternPhase hold = Assert.IsType<HoldingPatternPhase>(
+            ApproachCommandHandler.BuildHoldInLieuPhase(
+                holdLeg,
+                ApproachCommandHandler.HoldInLieuNavaidLeg(procedure, holdLeg),
+                [new ApproachFix("HADIN", hadin.Lat, hadin.Lon)],
+                "KILG",
+                new TrueHeading(0.0)
+            )
+        );
+
+        Assert.Equal("HADIN", hold.FixName);
+        Assert.Equal(5, hold.InboundCourse);
+    }
 }
