@@ -35,6 +35,22 @@ internal static class FollowTestHelpers
         return GeoMath.ProjectPoint(onCenterline, perpendicular, Math.Abs(crossNm));
     }
 
+    /// <summary>How far right of a final the approach-follower fixtures start, the offset their intercept closes.</summary>
+    internal const double ApproachFollowerCrossNm = 0.8;
+
+    /// <summary>The angle (deg) an approach follower turns off a final's course to close an offset from it.</summary>
+    internal const double InterceptAngleDeg = 30.0;
+
+    /// <summary>
+    /// <paramref name="rwy"/>'s final course turned <see cref="InterceptAngleDeg"/> toward the course line from
+    /// <paramref name="crossNm"/> off it (right is positive), or the course itself on the line: the heading an intercept
+    /// from there closes with.
+    /// </summary>
+    internal static TrueHeading InterceptHeading(RunwayInfo rwy, double crossNm) =>
+        (Math.Abs(crossNm) < 1e-9)
+            ? rwy.TrueHeading
+            : new TrueHeading(rwy.TrueHeading.Degrees + ((crossNm > 0) ? -InterceptAngleDeg : InterceptAngleDeg));
+
     /// <summary>Runs the production physics + phase step at the engine's four sub-ticks a second (no scenario loaded).</summary>
     internal static void TickSeconds(SimulationEngine engine, int seconds)
     {

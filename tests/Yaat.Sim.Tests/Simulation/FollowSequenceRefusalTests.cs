@@ -532,18 +532,27 @@ public class FollowSequenceRefusalTests(ITestOutputHelper output)
 
     // ─── Approach follower ───
 
-    /// <summary>Follower intercepting the 28R final <paramref name="alongNm"/> out and 0.8 nm right of it, cleared to land.</summary>
+    /// <summary>
+    /// Follower intercepting the 28R final <paramref name="alongNm"/> out and <see cref="ApproachFollowerCrossNm"/> nm right of
+    /// it, turned onto the intercept heading so the offset closes and the follower captures rather than flying parallel
+    /// forever, cleared to land.
+    /// </summary>
     internal static AircraftState AddApproachFollower(SimulationEngine engine, double alongNm)
     {
         RunwayInfo rwy = Oak("28R");
-        AircraftState follower = MakeVfr(Follower, OffFinal(rwy, alongNm, 0.8), rwy.TrueHeading, 900);
+        AircraftState follower = MakeVfr(
+            Follower,
+            OffFinal(rwy, alongNm, ApproachFollowerCrossNm),
+            InterceptHeading(rwy, ApproachFollowerCrossNm),
+            900
+        );
         follower.Approach.HasReportedTrafficInSight = true;
         engine.World.AddAircraft(follower);
         follower.Phases = new PhaseList
         {
             AssignedRunway = rwy,
             LandingClearance = ClearanceType.ClearedToLand,
-            ClearedRunwayId = "28R",
+            ClearedRunwayId = rwy.Designator,
         };
         follower.Phases.Add(
             new InterceptCoursePhase
@@ -559,6 +568,32 @@ public class FollowSequenceRefusalTests(ITestOutputHelper output)
         follower.Phases.Start(CommandDispatcher.BuildMinimalContext(follower, ActiveRunways.Empty));
         Assert.IsType<InterceptCoursePhase>(follower.Phases.CurrentPhase);
         return follower;
+    }
+
+    /// <summary>The hang guard on the capture test, and the sim step it ticks at.</summary>
+    private const double HangGuardSeconds = 180.0;
+    private const double TickStepSeconds = 0.25;
+
+    /// <summary>
+    /// The follower <see cref="AddApproachFollower"/> places really captures: ticked, its 30° intercept from
+    /// <see cref="ApproachFollowerCrossNm"/> nm off the final closes the offset and reaches <see cref="FinalApproachPhase"/>
+    /// inside the 180 s hang guard.
+    /// </summary>
+    [Fact]
+    public void ApproachFollower_OffTheCourseWithAnInterceptHeading_Captures()
+    {
+        SimulationEngine engine = BuildEngine();
+        AircraftState follower = AddApproachFollower(engine, 6.0);
+
+        for (int i = 0; (i < HangGuardSeconds / TickStepSeconds) && (follower.Phases?.CurrentPhase is not FinalApproachPhase); i++)
+        {
+            engine.TickPhysics(TickStepSeconds);
+        }
+
+        Assert.True(
+            follower.Phases?.CurrentPhase is FinalApproachPhase,
+            $"never captured: {HangGuardSeconds} s on is {follower.Phases?.CurrentPhase?.Name ?? "no phase"}"
+        );
     }
 
     /// <summary>

@@ -45,19 +45,30 @@ public class FollowApproachCrossRunwayTests(ITestOutputHelper output)
         return new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped());
     }
 
-    /// <summary>The OAK ground layout the engine hands the dispatcher, for the runway end's threshold displacement.</summary>
-    private static AirportGroundLayout? OakLayout => new TestAirportGroundData().GetLayout("KOAK");
+    /// <summary>The ground layout the engine hands the dispatcher for <paramref name="rwy"/>'s airport, for the threshold displacement.</summary>
+    private static AirportGroundLayout? LayoutFor(RunwayInfo rwy) => new TestAirportGroundData().GetLayout(rwy.AirportId);
 
-    /// <summary><paramref name="rwy"/>'s published threshold displacement, in nm (0 with no layout).</summary>
-    private static double DisplacementNm(RunwayInfo rwy) => LandingThreshold.DisplacementFt(rwy, OakLayout) / GeoMath.FeetPerNm;
+    /// <summary><paramref name="rwy"/>'s published threshold displacement, in nm (0 with no layout for its airport).</summary>
+    private static double DisplacementNm(RunwayInfo rwy) => LandingThreshold.DisplacementFt(rwy, LayoutFor(rwy)) / GeoMath.FeetPerNm;
 
     /// <summary>
     /// The inside-the-FAF limit the dispatcher computes for <paramref name="rwy"/>: the smaller of its published
-    /// FAF distance and 5 NM. The test process loads no real CIFP into the approach gate table, so this is the
-    /// 5 NM ceiling.
+    /// FAF distance and 5 NM, read from whichever gate table is in scope. The KOAK cases run unscoped, where the
+    /// process table holds no KOAK entry and every limit is the 5 NM ceiling; the published-FAF case scopes the real
+    /// CIFP and takes FAT 29R's published distance instead.
     /// </summary>
     private static double FafLimit(RunwayInfo rwy) =>
         ApproachGateDatabase.InsideFafLimitNm(ApproachGateDatabase.GetFafDistanceNm(rwy.AirportId, rwy.Designator, DisplacementNm(rwy)));
+
+    /// <summary>FAT's <paramref name="designator"/> runway: the published-FAF case's field, where the FAF is inside five miles.</summary>
+    private static RunwayInfo Fat(string designator) =>
+        NavigationDatabase.Instance.GetRunway("FAT", designator) ?? throw new InvalidOperationException($"FAT {designator} missing from navdata");
+
+    /// <summary>
+    /// The cross-runway refusal for a follower landing <paramref name="followerRwy"/> and a lead landing <paramref name="leadRwy"/>.
+    /// </summary>
+    private static string CrossRunwayTextFor(RunwayInfo followerRwy, RunwayInfo leadRwy) =>
+        $"Unable, on approach for runway {followerRwy.Designator}, {Leader} is landing runway {leadRwy.Designator}, request vectors";
 
     /// <summary>A point whose along-final distance to the <em>landing</em> threshold is <paramref name="alongNm"/> nm.</summary>
     private static LatLon OnFinalAt(RunwayInfo rwy, double alongNm) => OffFinal(rwy, alongNm - DisplacementNm(rwy), 0);
@@ -75,10 +86,9 @@ public class FollowApproachCrossRunwayTests(ITestOutputHelper output)
         return lead;
     }
 
-    /// <summary>A lead on 28L's final, <paramref name="alongNm"/> out: the parallel to the follower's 28R.</summary>
-    private static AircraftState AddParallelFinalLead(SimulationEngine engine, double alongNm)
+    /// <summary>A VFR lead on <paramref name="rwy"/>'s final, <paramref name="alongNm"/> out.</summary>
+    private static AircraftState AddFinalLead(SimulationEngine engine, RunwayInfo rwy, double alongNm)
     {
-        RunwayInfo rwy = Oak("28L");
         AircraftState lead = MakeVfr(Leader, OffFinal(rwy, alongNm, 0), rwy.TrueHeading, 900);
         engine.World.AddAircraft(lead);
         lead.Phases = new PhaseList { AssignedRunway = rwy };
@@ -87,17 +97,11 @@ public class FollowApproachCrossRunwayTests(ITestOutputHelper output)
         return lead;
     }
 
+    /// <summary>A lead on 28L's final, <paramref name="alongNm"/> out: the parallel to the follower's 28R.</summary>
+    private static AircraftState AddParallelFinalLead(SimulationEngine engine, double alongNm) => AddFinalLead(engine, Oak("28L"), alongNm);
+
     /// <summary>A lead on 28R's final, <paramref name="alongNm"/> out: the follower's own runway.</summary>
-    private static AircraftState AddSameRunwayFinalLead(SimulationEngine engine, double alongNm)
-    {
-        RunwayInfo rwy = Oak("28R");
-        AircraftState lead = MakeVfr(Leader, OffFinal(rwy, alongNm, 0), rwy.TrueHeading, 900);
-        engine.World.AddAircraft(lead);
-        lead.Phases = new PhaseList { AssignedRunway = rwy };
-        lead.Phases.Add(new FinalApproachPhase());
-        lead.Phases.Add(new LandingPhase());
-        return lead;
-    }
+    private static AircraftState AddSameRunwayFinalLead(SimulationEngine engine, double alongNm) => AddFinalLead(engine, Oak("28R"), alongNm);
 
     /// <summary>A lead on the ground at 28L's threshold, assigned to 28L.</summary>
     private static AircraftState AddGroundParallelLead(SimulationEngine engine)
@@ -112,21 +116,22 @@ public class FollowApproachCrossRunwayTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A follower intercepting the 28R final, its along-final distance to the landing threshold
+    /// A follower intercepting <paramref name="rwy"/>'s final, its along-final distance to the landing threshold
     /// <paramref name="alongNm"/> nm and <paramref name="crossNm"/> nm right of the extended centreline (0 puts it on
-    /// the final, inside the cross-track limit), cleared to land.
+    /// the final approach course line), turned onto the intercept heading off it so the offset closes rather than flying
+    /// parallel, cleared to land.
     /// </summary>
     private static AircraftState AddApproachFollowerAt(SimulationEngine engine, RunwayInfo rwy, double alongNm, double crossNm)
     {
         LatLon position = (Math.Abs(crossNm) < 1e-9) ? OnFinalAt(rwy, alongNm) : OffFinal(rwy, alongNm - DisplacementNm(rwy), crossNm);
-        AircraftState follower = MakeVfr(Follower, position, rwy.TrueHeading, 900);
+        AircraftState follower = MakeVfr(Follower, position, InterceptHeading(rwy, crossNm), 900);
         follower.Approach.HasReportedTrafficInSight = true;
         engine.World.AddAircraft(follower);
         follower.Phases = new PhaseList
         {
             AssignedRunway = rwy,
             LandingClearance = ClearanceType.ClearedToLand,
-            ClearedRunwayId = "28R",
+            ClearedRunwayId = rwy.Designator,
         };
         follower.Phases.Add(
             new InterceptCoursePhase
@@ -159,7 +164,7 @@ public class FollowApproachCrossRunwayTests(ITestOutputHelper output)
         {
             AssignedRunway = rwy,
             LandingClearance = ClearanceType.ClearedToLand,
-            ClearedRunwayId = "28R",
+            ClearedRunwayId = rwy.Designator,
         };
         follower.Phases.Add(new ApproachNavigationPhase { Fixes = [new ApproachFix("FIX", fix.Lat, fix.Lon)] });
         follower.Phases.Add(new FinalApproachPhase());
@@ -185,13 +190,18 @@ public class FollowApproachCrossRunwayTests(ITestOutputHelper output)
     {
         RunwayInfo rwy = follower.Phases!.AssignedRunway!;
         double alongNm = AirborneFollowHelper.AlongFinalNm(follower.Position, rwy) + DisplacementNm(rwy);
-        output.WriteLine($"28R limit {FafLimit(rwy):F2} nm; follower along-final {alongNm:F2} nm, displacement {DisplacementNm(rwy):F3} nm");
+        output.WriteLine(
+            $"{rwy.Designator} limit {FafLimit(rwy):F2} nm; follower along-final {alongNm:F2} nm, displacement {DisplacementNm(rwy):F3} nm"
+        );
     }
 
-    private static void AssertRefusedUnchanged(AircraftState follower, FollowerState before, CommandResult result)
+    private static void AssertRefusedUnchanged(AircraftState follower, FollowerState before, CommandResult result) =>
+        AssertRefusedUnchanged(follower, before, result, CrossRunwayText);
+
+    private static void AssertRefusedUnchanged(AircraftState follower, FollowerState before, CommandResult result, string expected)
     {
         Assert.False(result.Success, result.Message);
-        Assert.Equal(CrossRunwayText, result.Message);
+        Assert.Equal(expected, result.Message);
         Assert.Equal(before, Capture(follower));
         Assert.Null(follower.Approach.FollowingCallsign);
     }
@@ -217,7 +227,7 @@ public class FollowApproachCrossRunwayTests(ITestOutputHelper output)
     {
         SimulationEngine engine = BuildEngine();
         RunwayInfo rwy = Oak("28R");
-        AircraftState follower = AddApproachFollowerAt(engine, rwy, FafLimit(rwy) + LimitOffsetNm, 0.8);
+        AircraftState follower = AddApproachFollowerAt(engine, rwy, FafLimit(rwy) + LimitOffsetNm, ApproachFollowerCrossNm);
         AsIfr(follower);
         AddParallelFinalLead(engine, 2.0);
         FollowerState before = Capture(follower);
@@ -233,7 +243,7 @@ public class FollowApproachCrossRunwayTests(ITestOutputHelper output)
     {
         SimulationEngine engine = BuildEngine();
         RunwayInfo rwy = Oak("28R");
-        AircraftState follower = AddApproachFollowerAt(engine, rwy, FafLimit(rwy) - LimitOffsetNm, 0.8);
+        AircraftState follower = AddApproachFollowerAt(engine, rwy, FafLimit(rwy) - LimitOffsetNm, ApproachFollowerCrossNm);
         AsIfr(follower);
         AddParallelFinalLead(engine, 2.0);
         FollowerState before = Capture(follower);
@@ -341,6 +351,57 @@ public class FollowApproachCrossRunwayTests(ITestOutputHelper output)
         CommandResult result = Send(engine, $"FOLLOW {Leader}");
 
         Assert.DoesNotContain("is landing runway", result.Message, StringComparison.Ordinal);
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(Leader, follower.Approach.FollowingCallsign);
+    }
+
+    /// <summary>
+    /// A VFR follower one nm inside FAT 29R's published FAF (STORI, 4.37 nm) with the real CIFP scoped in: the dispatcher's limit
+    /// is that distance rather than the five-mile ceiling, so a lead landing the parallel 29L is refused with the same wording.
+    /// OAK's runways carry no published FAF, so only the scoped table reaches this branch.
+    /// </summary>
+    [Fact]
+    public void VfrFollowerInsideAPublishedFaf_LeadLandingOtherRunway_IsRefused()
+    {
+        using IDisposable _ = ApproachGateDatabase.ScopedOverride(ApproachPublishedFafTests.Cifp.Value);
+        SimulationEngine engine = BuildEngine();
+        RunwayInfo rwy = Fat("29R");
+        RunwayInfo parallel = Fat("29L");
+        Assert.Equal("STORI", ApproachPublishedFafTests.Cifp.Value.FafFixes[("FAT", "29R")]);
+        double limit = FafLimit(rwy);
+        Assert.True(limit < ApproachGateDatabase.InsideFafCeilingNm, $"FAT 29R published FAF is {limit:F2} nm, not inside the five-mile ceiling");
+        AircraftState follower = AddApproachFollowerAt(engine, rwy, limit - LimitOffsetNm, 0);
+        AddFinalLead(engine, parallel, 2.0);
+        FollowerState before = Capture(follower);
+        LogLimit(follower);
+
+        CommandResult result = Send(engine, $"FOLLOW {Leader}");
+
+        AssertRefusedUnchanged(follower, before, result, CrossRunwayTextFor(rwy, parallel));
+    }
+
+    /// <summary>
+    /// A VFR follower halfway between FAT 29R's published FAF (STORI, 4.37 nm) and the five-mile ceiling, with the real CIFP
+    /// scoped in: outside the published FAF, so the cross-runway refusal does not fire and the follow is accepted. Without the
+    /// scope the ceiling alone would call this inside and refuse it, which is what makes the scoped case a proof.
+    /// </summary>
+    [Fact]
+    public void VfrFollowerOutsideAPublishedFafInsideFiveMiles_LeadLandingOtherRunway_IsAccepted()
+    {
+        using IDisposable _ = ApproachGateDatabase.ScopedOverride(ApproachPublishedFafTests.Cifp.Value);
+        SimulationEngine engine = BuildEngine();
+        RunwayInfo rwy = Fat("29R");
+        RunwayInfo parallel = Fat("29L");
+        double limit = FafLimit(rwy);
+        Assert.True(limit < ApproachGateDatabase.InsideFafCeilingNm, $"FAT 29R published FAF is {limit:F2} nm, not inside the five-mile ceiling");
+        AircraftState follower = AddApproachFollowerAt(engine, rwy, (limit + ApproachGateDatabase.InsideFafCeilingNm) / 2.0, 0);
+        double alongNm = AirborneFollowHelper.AlongFinalNm(follower.Position, rwy) + DisplacementNm(rwy);
+        Assert.True(alongNm < ApproachGateDatabase.InsideFafCeilingNm, $"follower is {alongNm:F2} nm out, not inside five miles");
+        AddFinalLead(engine, parallel, 2.0);
+        LogLimit(follower);
+
+        CommandResult result = Send(engine, $"FOLLOW {Leader}");
+
         Assert.True(result.Success, result.Message);
         Assert.Equal(Leader, follower.Approach.FollowingCallsign);
     }

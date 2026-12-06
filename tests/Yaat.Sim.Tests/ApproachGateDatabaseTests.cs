@@ -14,10 +14,10 @@ public class ApproachGateDatabaseTests
 
     /// <summary>
     /// The synthetic TST 28L fixture the FAF-distance tests share: a FAF fix at (37.8, -122.2) and a 28L whose
-    /// pavement threshold is at (37.72, -122.22), with the database built from them. The scoped navigation database
-    /// is restored on return — the table keeps the distance it computed from it.
+    /// pavement threshold is at (37.72, -122.22), with the gate table built from them. The navigation database is
+    /// scoped only for the build; the returned gate-table scope restores the table it replaced on dispose.
     /// </summary>
-    private static void InitializeTst28L()
+    private static IDisposable ScopeTst28L()
     {
         var cifpData = new CifpParseResult(
             new Dictionary<(string Airport, string Runway), string> { [("TST", "28L")] = "TSTFX" },
@@ -38,7 +38,7 @@ public class ApproachGateDatabaseTests
         );
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
 
-        ApproachGateDatabase.Initialize(cifpData, []);
+        return ApproachGateDatabase.ScopedOverride(cifpData);
     }
 
     [Fact]
@@ -82,8 +82,7 @@ public class ApproachGateDatabaseTests
             )
         );
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-
-        ApproachGateDatabase.Initialize(cifpData, []);
+        using IDisposable gate = ApproachGateDatabase.ScopedOverride(cifpData);
 
         double result = ApproachGateDatabase.GetMinInterceptDistanceNm("TST", "28L", thresholdDisplacementNm: 0);
 
@@ -117,8 +116,7 @@ public class ApproachGateDatabaseTests
             )
         );
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-
-        ApproachGateDatabase.Initialize(cifpData, []);
+        using IDisposable gate = ApproachGateDatabase.ScopedOverride(cifpData);
 
         // Query with K prefix should still find the entry
         double withK = ApproachGateDatabase.GetMinInterceptDistanceNm("KTST", "10R", thresholdDisplacementNm: 0);
@@ -137,7 +135,7 @@ public class ApproachGateDatabaseTests
     [Fact]
     public void GetMinInterceptDistanceNm_DisplacedThreshold_MovesTheGateOutByTheDisplacement()
     {
-        InitializeTst28L();
+        using IDisposable gate = ScopeTst28L();
 
         const double displacementNm = 2537.0 / 6076.12;
         double undisplaced = ApproachGateDatabase.GetMinInterceptDistanceNm("TST", "28L", thresholdDisplacementNm: 0);
@@ -172,8 +170,7 @@ public class ApproachGateDatabaseTests
             )
         );
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-
-        ApproachGateDatabase.Initialize(cifpData, []);
+        using IDisposable gate = ApproachGateDatabase.ScopedOverride(cifpData);
 
         // FAF ~2 nm out: gate = max(2 + 1, 5) = 5. A 0.4 nm displacement makes it max(3.4, 5) = 5.
         Assert.Equal(7.0, ApproachGateDatabase.GetMinInterceptDistanceNm("CLO", "36", 2537.0 / 6076.12), precision: 0);
@@ -195,7 +192,7 @@ public class ApproachGateDatabaseTests
     [Fact]
     public void GetFafDistanceNm_AddsDisplacementToPavementDistance()
     {
-        InitializeTst28L();
+        using IDisposable gate = ScopeTst28L();
 
         const double displacementNm = 2537.0 / 6076.12;
         double? undisplaced = ApproachGateDatabase.GetFafDistanceNm("TST", "28L", thresholdDisplacementNm: 0);
@@ -210,7 +207,7 @@ public class ApproachGateDatabaseTests
     [Fact]
     public void GetFafDistanceNm_UnknownRunway_IsNull()
     {
-        InitializeTst28L();
+        using IDisposable gate = ScopeTst28L();
 
         Assert.NotNull(ApproachGateDatabase.GetFafDistanceNm("TST", "28L", thresholdDisplacementNm: 0));
         Assert.Null(ApproachGateDatabase.GetFafDistanceNm("TST", "10R", thresholdDisplacementNm: 0));
@@ -256,8 +253,7 @@ public class ApproachGateDatabaseTests
             )
         );
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-
-        ApproachGateDatabase.Initialize(cifpData, []);
+        using IDisposable gate = ApproachGateDatabase.ScopedOverride(cifpData);
 
         double result = ApproachGateDatabase.GetMinInterceptDistanceNm("CLO", "36", thresholdDisplacementNm: 0);
 
@@ -280,8 +276,7 @@ public class ApproachGateDatabaseTests
             new Dictionary<string, (double Lat, double Lon)> { ["HNLFX"] = (21.30, -158.05) }
         );
         using IDisposable _ = NavigationDatabase.ScopedOverride(real);
-
-        ApproachGateDatabase.Initialize(cifpData, []);
+        using IDisposable gate = ApproachGateDatabase.ScopedOverride(cifpData);
 
         double? byIcao = ApproachGateDatabase.GetFafDistanceNm("PHNL", "08L", thresholdDisplacementNm: 0);
         Assert.NotNull(byIcao);
