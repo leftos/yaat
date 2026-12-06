@@ -59,5 +59,5 @@ A taxi command that extends the aircraft's current taxi route instead of replaci
 
 ## Task Index rows for the landing commit
 
-- **Edit a live taxi route** (append, splice): `GroundCommandHandler` (`TryTaxiCore`, `TryExtendRouteAcrossDestinationRunway`, `TryAddExplicitHoldShorts`) → `TaxiRoute` → `HoldShortAnnotator` → `TaxiingPhase` (`NotifyHoldShortsChanged`, `CompleteRoute`) → `GroundNavigator.RefreshSpeedConstraints` → each ground phase's `CanAcceptCommand` → `docs/ground/*.md`.
+- **Edit a live taxi route** (append, splice): `GroundCommandHandler` (`TryTaxiCore`, `TryExtendRouteAcrossDestinationRunway`, `TryApplyRouteCrossingsAndHoldShorts`) → `TaxiRoute` → `HoldShortAnnotator` → `TaxiingPhase` (`NotifyHoldShortsChanged`, `CompleteRoute`) → `GroundNavigator.RefreshSpeedConstraints` → each ground phase's `CanAcceptCommand` → `docs/ground/*.md`.
 - **Ground command grammar**: `GroundCommandParser.ParseTaxiTokens` → the `CommandRegistry` TAXI entry → `CommandSchemeParser`.

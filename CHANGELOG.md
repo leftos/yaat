@@ -32,6 +32,8 @@
 - A taxi route preview for an aircraft already holding at a runway bar keeps that hold-short bar.
 - After a rewind, every client shows the weather in force at the rewound time, and a restart keeps it.
 - Pilots read back SPD 250+, SPD 250- and go-arounds as issued, and say climb or descend by their actual altitude.
+- A refused CROSS with a hold short (CROSS 28L HS K) leaves the runway uncleared instead of half-applying.
+- Bare CROSS releases the next hold short along the route, not one farther on that was added later.
 
 ## v0.21.1-beta [2026/12/05]
 

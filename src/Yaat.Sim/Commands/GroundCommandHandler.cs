@@ -8243,25 +8243,18 @@ public static partial class GroundCommandHandler
     }
 
     /// <summary>
-    /// Pre-clears upcoming RunwayCrossing hold-shorts in the aircraft's taxi
-    /// route for each runway in <paramref name="runways"/>. Strict: returns
-    /// failure if any runway has no matching upcoming crossing, or matches a
-    /// DestinationRunway hold-short (use CTO/LUAW for those instead). Empty
-    /// list is a no-op success.
+    /// Validates that every runway in <paramref name="runways"/> has a matching upcoming crossing on
+    /// <paramref name="route"/>, mutating nothing. Returns the refusal when one has no matching crossing,
+    /// or matches a DestinationRunway hold-short (use CTO/LUAW for those instead); null when all match.
+    /// Strict, so a multi-target pre-clear validates every runway before any is cleared.
     /// </summary>
-    internal static CommandResult TryPreClearRouteCrossings(AircraftState aircraft, IReadOnlyList<string> runways, ActiveRunways activeRunways)
+    private static CommandResult? PlanRouteCrossings(
+        AircraftState aircraft,
+        TaxiRoute route,
+        IReadOnlyList<string> runways,
+        ActiveRunways activeRunways
+    )
     {
-        if (runways.Count == 0)
-        {
-            return CommandDispatcher.Ok("");
-        }
-
-        TaxiRoute? route = aircraft.ActiveOrStoredTaxiRoute;
-        if (route is null)
-        {
-            return new CommandResult(false, "No taxi route assigned");
-        }
-
         foreach (string rwy in runways)
         {
             bool matchedAny = false;
@@ -8293,7 +8286,12 @@ public static partial class GroundCommandHandler
             }
         }
 
-        // All runways validated — now actually mark each matching crossing as cleared.
+        return null;
+    }
+
+    /// <summary>Marks every crossing validated by <see cref="PlanRouteCrossings"/> as cleared.</summary>
+    private static void ApplyRouteCrossings(TaxiRoute route, IReadOnlyList<string> runways)
+    {
         foreach (string rwy in runways)
         {
             foreach (HoldShortPoint hs in route.HoldShortPoints)
@@ -8308,41 +8306,24 @@ public static partial class GroundCommandHandler
                 }
             }
         }
-
-        return CommandDispatcher.Ok("");
     }
 
     /// <summary>
-    /// Adds or re-arms explicit hold-short points on the aircraft's taxi route for each target in
-    /// <paramref name="targets"/>. A runway target re-arms the route's entry-side hold-short for that
-    /// runway, revoking whatever cleared it (AutoCross, an earlier CROSS, the implicit first-crossing
-    /// clearance) — a controller-issued hold-short is the most recent instruction and wins. A taxiway
-    /// target adds a new ExplicitHoldShort at the first matching intersection ahead.
-    ///
-    /// Strict and atomic: every target is validated before any is applied, so a compound
-    /// <c>RES HS 28R 09L</c> whose second target is unreachable leaves the route untouched. An empty
-    /// list is a no-op success. Without a layout only targets already on the route's HoldShortPoints
-    /// can be matched.
+    /// Plans the hold-short points <paramref name="targets"/> would add or re-arm on <paramref name="route"/>,
+    /// mutating nothing, and answers the refusal for a target the aircraft can't honour, or null when every one
+    /// plans. Strict: every target is validated before any is applied, so a compound <c>RES HS 28R 09L</c>
+    /// whose second target is unreachable leaves the route untouched. Without a layout only targets already on
+    /// the route's HoldShortPoints can be matched.
     /// </summary>
-    internal static CommandResult TryAddExplicitHoldShorts(
-        AircraftState aircraft,
+    private static CommandResult? PlanExplicitHoldShorts(
         AirportGroundLayout? layout,
+        TaxiRoute route,
         IReadOnlyList<HoldShortTarget> targets,
-        ActiveRunways activeRunways
+        out IReadOnlyList<ExplicitHoldShortPlan> plans
     )
     {
-        if (targets.Count == 0)
-        {
-            return CommandDispatcher.Ok("");
-        }
-
-        TaxiRoute? route = aircraft.ActiveOrStoredTaxiRoute;
-        if (route is null)
-        {
-            return new CommandResult(false, "No taxi route assigned");
-        }
-
-        var plans = new List<ExplicitHoldShortPlan>(targets.Count);
+        var built = new List<ExplicitHoldShortPlan>(targets.Count);
+        plans = built;
         foreach (HoldShortTarget target in targets)
         {
             ExplicitHoldShortPlan plan = HoldShortAnnotator.PlanExplicitHoldShort(layout, route, target);
@@ -8351,17 +8332,25 @@ public static partial class GroundCommandHandler
                 return failure;
             }
 
-            plans.Add(plan);
+            built.Add(plan);
         }
 
+        return null;
+    }
+
+    /// <summary>
+    /// Commits the plans <see cref="PlanExplicitHoldShorts"/> made, in the order the controller named the
+    /// targets. A runway target re-arms the route's entry-side hold-short for that runway, revoking whatever
+    /// cleared it (AutoCross, an earlier CROSS, the implicit first-crossing clearance) — a controller-issued
+    /// hold-short is the most recent instruction and wins. A taxiway target adds a new ExplicitHoldShort at
+    /// the first matching intersection ahead.
+    /// </summary>
+    private static void ApplyExplicitHoldShorts(TaxiRoute route, IReadOnlyList<HoldShortTarget> targets, IReadOnlyList<ExplicitHoldShortPlan> plans)
+    {
         for (int i = 0; i < targets.Count; i++)
         {
             HoldShortAnnotator.ApplyExplicitHoldShort(route, plans[i], targets[i]);
         }
-
-        RecomputeHoldShortPositions(aircraft, layout, route, activeRunways);
-        NotifyTaxiHoldShortsChanged(aircraft);
-        return CommandDispatcher.Ok("");
     }
 
     /// <summary>The uncleared bar <paramref name="plan"/> added or re-armed on <paramref name="route"/>, or null.</summary>
@@ -8458,10 +8447,12 @@ public static partial class GroundCommandHandler
 
     /// <summary>
     /// Applies a combined set of runway-crossing clearances and hold-short targets to the
-    /// aircraft's taxi route — the shared core behind both RES and CROSS. Crossings are
-    /// validated and pre-cleared first (atomic via <see cref="TryPreClearRouteCrossings"/>),
-    /// then hold-shorts are added/re-armed (atomic via <see cref="TryAddExplicitHoldShorts"/>).
-    /// Returns the first failure without applying later steps; empty lists are a no-op success.
+    /// aircraft's taxi route — the shared core behind both RES and CROSS. Both halves are planned
+    /// before either is applied (<see cref="PlanRouteCrossings"/>, <see cref="PlanExplicitHoldShorts"/>),
+    /// so a refused hold-short leaves no runway pre-cleared: a refused <c>CROSS 28L HS 28R</c> changes
+    /// nothing. The first failure is returned unchanged. On success the crossings are pre-cleared first
+    /// and the hold-shorts then added or re-armed, so <c>CROSS 28L HS 28L</c> ends with the bar armed.
+    /// Empty lists are a no-op success.
     /// </summary>
     internal static CommandResult TryApplyRouteCrossingsAndHoldShorts(
         AircraftState aircraft,
@@ -8471,13 +8462,33 @@ public static partial class GroundCommandHandler
         ActiveRunways activeRunways
     )
     {
-        CommandResult preClear = TryPreClearRouteCrossings(aircraft, crossRunways, activeRunways);
-        if (!preClear.Success)
+        TaxiRoute? route = aircraft.ActiveOrStoredTaxiRoute;
+        if (route is null)
         {
-            return preClear;
+            return ((crossRunways.Count == 0) && (holdShorts.Count == 0))
+                ? CommandDispatcher.Ok("")
+                : new CommandResult(false, "No taxi route assigned");
         }
 
-        return TryAddExplicitHoldShorts(aircraft, layout, holdShorts, activeRunways);
+        if (PlanRouteCrossings(aircraft, route, crossRunways, activeRunways) is { } crossingFailure)
+        {
+            return crossingFailure;
+        }
+
+        if (PlanExplicitHoldShorts(layout, route, holdShorts, out IReadOnlyList<ExplicitHoldShortPlan> plans) is { } holdShortFailure)
+        {
+            return holdShortFailure;
+        }
+
+        ApplyRouteCrossings(route, crossRunways);
+        if (plans.Count > 0)
+        {
+            ApplyExplicitHoldShorts(route, holdShorts, plans);
+            RecomputeHoldShortPositions(aircraft, layout, route, activeRunways);
+            NotifyTaxiHoldShortsChanged(aircraft);
+        }
+
+        return CommandDispatcher.Ok("");
     }
 
     /// <summary>
@@ -9685,7 +9696,7 @@ public static partial class GroundCommandHandler
     /// <summary>
     /// Bare <c>CROSS</c> (no runway argument). Clears exactly one — the next
     /// uncleared hold-short — either the current <see cref="HoldingShortPhase"/>
-    /// or the first uncleared point on the taxi route. Rejects when that
+    /// or the first uncleared point ahead on the taxi route. Rejects when that
     /// hold-short is the destination runway (use CTO/LUAW) and when there is no
     /// remaining uncleared hold-short.
     /// </summary>
@@ -9736,16 +9747,9 @@ public static partial class GroundCommandHandler
             return new CommandResult(false, "No taxi route assigned");
         }
 
-        HoldShortPoint? next = null;
-        foreach (HoldShortPoint hs in route.HoldShortPoints)
-        {
-            if (!hs.IsCleared)
-            {
-                next = hs;
-                break;
-            }
-        }
-
+        // Route order, not HoldShortPoints list order: a hold short added while taxiing is appended to the list, so a
+        // list-order pick can name a bar the aircraft reaches later than the one it added.
+        HoldShortPoint? next = route.NextUnclearedHoldShortAhead();
         if (next is null)
         {
             return new CommandResult(false, "No upcoming hold-short to cross");

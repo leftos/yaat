@@ -251,7 +251,7 @@ is actually covered.
 
 ## A hold-short armed under a taxi in progress
 
-`GroundCommandHandler.TryHoldShort` / `TryAddExplicitHoldShorts` end by calling `TaxiingPhase.NotifyHoldShortsChanged()`; the next `OnTick` runs `ReaimAtChangedHoldShort`: when the current segment's target node carries an uncleared bar with a position, the navigator is re-aimed at the bar (`OverrideTargetPosition`) and the speed profile re-planned (`RefreshSpeedConstraints`), the same two steps `SetupCurrentSegment` takes at segment start.
+`GroundCommandHandler.TryHoldShort` / `TryApplyRouteCrossingsAndHoldShorts` end by calling `TaxiingPhase.NotifyHoldShortsChanged()`; the next `OnTick` runs `ReaimAtChangedHoldShort`: when the current segment's target node carries an uncleared bar with a position, the navigator is re-aimed at the bar (`OverrideTargetPosition`) and the speed profile re-planned (`RefreshSpeedConstraints`), the same two steps `SetupCurrentSegment` takes at segment start.
 
 Without it the segment in progress keeps the junction node as its target and the bar binds only at `ArriveAtNode`, so SKW5416 (CRJ7, 28 kt) told `HS T` on SFO's B stopped 78 ft from T's centreline with its nose in the intersection (GC 28/01 bundle).
 

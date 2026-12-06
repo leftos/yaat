@@ -3,7 +3,6 @@ using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
-using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
 
@@ -38,37 +37,6 @@ public class Issue163BareCrossThenHoldTests(ITestOutputHelper output)
         return new SimulationEngine(groundData, PushPlanStore.CreateShipped());
     }
 
-    private static GroundNode? FindParking(AirportGroundLayout layout, string name) =>
-        layout.Nodes.Values.FirstOrDefault(n =>
-            (n.Type == GroundNodeType.Parking || n.Type == GroundNodeType.Spot) && string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase)
-        );
-
-    private static AircraftState SpawnC700AtJsx1(AirportGroundLayout layout, GroundNode parking)
-    {
-        var aircraft = new AircraftState
-        {
-            Callsign = "JSX163",
-            AircraftType = "C700",
-            Position = parking.Position,
-            TrueHeading = parking.TrueHeading ?? new TrueHeading(0),
-            Altitude = 0,
-            IndicatedAirspeed = 0,
-            IsOnGround = true,
-            FlightPlan = new AircraftFlightPlan
-            {
-                Departure = "OAK",
-                Destination = "OAK",
-                FlightRules = "VFR",
-                Altitude = PlannedAltitude.Vfr(1500),
-            },
-            Phases = new PhaseList(),
-        };
-        aircraft.Phases.Add(new AtParkingPhase());
-        aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, layout));
-        aircraft.Ground.Layout = layout;
-        return aircraft;
-    }
-
     private static bool TickUntil(SimulationEngine engine, AircraftState aircraft, int maxSeconds, Func<AircraftState, bool> condition)
     {
         for (int t = 1; t <= maxSeconds; t++)
@@ -94,11 +62,7 @@ public class Issue163BareCrossThenHoldTests(ITestOutputHelper output)
         AirportGroundLayout? layout = new TestAirportGroundData().GetLayout("OAK");
         Assert.NotNull(layout);
 
-        GroundNode? parking = FindParking(layout, "JSX1");
-        Assert.NotNull(parking);
-
-        AircraftState aircraft = SpawnC700AtJsx1(layout, parking);
-        engine.World.AddAircraft(aircraft);
+        AircraftState aircraft = KoakGroundSpawn.C700AtJsx1(engine, layout, "JSX163");
         engine.Scenario = new SimScenarioState
         {
             ScenarioId = "issue-163-bare-cross",
