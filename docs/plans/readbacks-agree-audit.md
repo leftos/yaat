@@ -24,6 +24,8 @@ Root: X:/dev/yaat (main). Source of truth read: ticket (Todo, label Pilot phrase
 
 ### Brief 1: Commands/FlightCommandHandler.cs (RSP) with Speech/PhraseologyRules.cs rows and Pilot/PhraseologyVerbalizer.cs arms
 
+Done (YAAT-3524). Rows 1.4, 1.8 and 1.12 were misread: the altitude restriction and expedite readbacks are built in `PilotResponder` (`BuildAltitudeRestrictionClause`, `BuildExpediteClause`), not by the rule table, and the DCT readback renders "to". Later briefs confirm a readback by running `BuildReadback` on the command (the `ReadbackAgreementTests` table), not by reading the rules.
+
 | # | Command | RSP text (built at) | Readback (at) | Difference | Kind | Doc says |
 |---|---|---|---|---|---|---|
 | 1.1 | Speed with `+`/`-` modifier (SPD 250+, 250-) | "Maintain 250 knots or greater" / "Do not exceed 250 knots" (FlightCommandHandler.cs:402-403) | "maintain 250 knots" (Rules:207; VerbalizeCore has no SpeedModifier arm, PhraseologyVerbalizer.cs:159-316; ExtractArgs SpeedArgs :719,1569) | Readback drops the floor/ceiling; the pilot reads back a different clearance | CONTENT | Doc silent on SPD+/-. AviationFloor.cs:22 treats "or greater/or less" as content a varied readback may never drop, so the RSP side is right |

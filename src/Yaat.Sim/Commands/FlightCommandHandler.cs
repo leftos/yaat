@@ -18,8 +18,8 @@ namespace Yaat.Sim.Commands;
 internal static class FlightCommandHandler
 {
     /// <summary>
-    /// The readback of a direct to <paramref name="fixNames"/>: "Proceed direct", or with a turn direction "Turn left, direct" /
-    /// "Turn right, direct", then the fixes, and ", then filed route" when the direct rejoins the filed route.
+    /// The readback of a direct to <paramref name="fixNames"/>: "Proceed direct to", or with a turn direction "Turn left, direct" /
+    /// "Turn right, direct", then the fixes, and "(then filed route)" when the direct rejoins the filed route.
     /// </summary>
     /// <param name="fixNames">The fixes, spaced as the controller gave them.</param>
     /// <param name="direction">The turn direction a TLDCT or TRDCT gives; null for the shortest turn.</param>
@@ -31,9 +31,9 @@ internal static class FlightCommandHandler
         {
             TurnDirection.Left => "Turn left, direct",
             TurnDirection.Right => "Turn right, direct",
-            _ => "Proceed direct",
+            _ => "Proceed direct to",
         };
-        return routeRejoined ? $"{label} {fixNames}, then filed route" : $"{label} {fixNames}";
+        return routeRejoined ? $"{label} {fixNames} (then filed route)" : $"{label} {fixNames}";
     }
 
     /// <summary>Space-joined fix list for command responses, each fix as "NAME (ID)" when it has
@@ -62,7 +62,7 @@ internal static class FlightCommandHandler
         aircraft.Targets.AssignedMagneticHeading = cmd.MagneticHeading;
         aircraft.Targets.PreferredTurnDirection = null;
         string message = cmd.Cardinal is { } direction
-            ? $"Proceed {CommandDescriber.DirectionWord(direction)} (heading {cmd.MagneticHeading.ToDisplayString()})"
+            ? $"Proceeding {CommandDescriber.DirectionWord(direction)} (heading {cmd.MagneticHeading.ToDisplayString()})"
             : $"Fly heading {cmd.MagneticHeading.Degrees:000}{prev}";
         return CommandDispatcher.Ok(message);
     }
@@ -98,7 +98,7 @@ internal static class FlightCommandHandler
         aircraft.Targets.AssignedMagneticHeading = aircraft.MagneticHeading - cmd.Degrees;
         aircraft.Targets.PreferredTurnDirection = TurnDirection.Left;
         int leftHdg = (aircraft.MagneticHeading - cmd.Degrees).ToDisplayInt();
-        return CommandDispatcher.Ok($"Turn {cmd.Degrees} degrees left, heading {leftHdg:000}{prev}");
+        return CommandDispatcher.Ok($"Turn {cmd.Degrees} degrees left (heading {leftHdg:000}){prev}");
     }
 
     internal static CommandResult ApplyRightTurn(RightTurnCommand cmd, AircraftState aircraft)
@@ -110,7 +110,7 @@ internal static class FlightCommandHandler
         aircraft.Targets.AssignedMagneticHeading = aircraft.MagneticHeading + cmd.Degrees;
         aircraft.Targets.PreferredTurnDirection = TurnDirection.Right;
         int rightHdg = (aircraft.MagneticHeading + cmd.Degrees).ToDisplayInt();
-        return CommandDispatcher.Ok($"Turn {cmd.Degrees} degrees right, heading {rightHdg:000}{prev}");
+        return CommandDispatcher.Ok($"Turn {cmd.Degrees} degrees right (heading {rightHdg:000}){prev}");
     }
 
     internal static CommandResult ApplyFlyPresentHeading(AircraftState aircraft)
@@ -122,7 +122,7 @@ internal static class FlightCommandHandler
         aircraft.Targets.TargetTrueHeading = aircraft.TrueHeading;
         aircraft.Targets.AssignedMagneticHeading = aircraft.MagneticHeading;
         aircraft.Targets.PreferredTurnDirection = null;
-        return CommandDispatcher.Ok($"Fly present heading {hdg:000}{prev}");
+        return CommandDispatcher.Ok($"Fly present heading ({hdg:000}){prev}");
     }
 
     internal static CommandResult ApplyForceHeading(ForceHeadingCommand cmd, AircraftState aircraft)
@@ -154,7 +154,9 @@ internal static class FlightCommandHandler
         aircraft.NoteControllerAltitudeCommand();
         SetPatternAltitudeOverride(aircraft, cmd.Altitude, groundLayout);
 
-        return CommandDispatcher.Ok($"{AltitudeVerb(aircraft, cmd.Altitude)} {cmd.Altitude}{prev}");
+        return CommandDispatcher.Ok(
+            $"{AltitudeDirection.MaintainVerb(aircraft, cmd.Altitude)} {PhraseologyVerbalizer.CompactAltitude(cmd.Altitude)}{prev}"
+        );
     }
 
     /// <summary>
@@ -269,6 +271,7 @@ internal static class FlightCommandHandler
         aircraft.Procedure.IsExpediting = false;
         aircraft.Targets.AssignedAltitude = cmd.Altitude;
         aircraft.NoteControllerAltitudeCommand();
+        string vfr = aircraft.FlightPlan.IsVfr ? "VFR " : "";
 
         switch (cmd.Modifier)
         {
@@ -276,12 +279,12 @@ internal static class FlightCommandHandler
                 aircraft.Targets.AltitudeFloor = cmd.Altitude;
                 aircraft.Targets.AltitudeCeiling = null;
                 aircraft.Targets.TargetAltitude = aircraft.Altitude < cmd.Altitude ? cmd.Altitude : null;
-                return CommandDispatcher.Ok($"Maintain VFR at or above {cmd.Altitude:N0}");
+                return CommandDispatcher.Ok($"Maintain {vfr}at or above {PhraseologyVerbalizer.CompactAltitude(cmd.Altitude)}");
             case AltitudeAssignmentModifier.AtOrBelow:
                 aircraft.Targets.AltitudeCeiling = cmd.Altitude;
                 aircraft.Targets.AltitudeFloor = null;
                 aircraft.Targets.TargetAltitude = aircraft.Altitude > cmd.Altitude ? cmd.Altitude : null;
-                return CommandDispatcher.Ok($"Maintain VFR at or below {cmd.Altitude:N0}");
+                return CommandDispatcher.Ok($"Maintain {vfr}at or below {PhraseologyVerbalizer.CompactAltitude(cmd.Altitude)}");
             default:
                 return new CommandResult(false, $"invalid CM altitude restriction '{cmd.Modifier}'");
         }
@@ -299,7 +302,9 @@ internal static class FlightCommandHandler
         aircraft.NoteControllerAltitudeCommand();
         SetPatternAltitudeOverride(aircraft, cmd.Altitude, groundLayout);
 
-        return CommandDispatcher.Ok($"{AltitudeVerb(aircraft, cmd.Altitude)} {cmd.Altitude}{prev}");
+        return CommandDispatcher.Ok(
+            $"{AltitudeDirection.MaintainVerb(aircraft, cmd.Altitude)} {PhraseologyVerbalizer.CompactAltitude(cmd.Altitude)}{prev}"
+        );
     }
 
     internal static CommandResult ApplyForceAltitude(ForceAltitudeCommand cmd, AircraftState aircraft)
@@ -401,7 +406,7 @@ internal static class FlightCommandHandler
         {
             SpeedModifier.Floor => CommandDispatcher.Ok($"Maintain {effectiveSpeed} knots or greater"),
             SpeedModifier.Ceiling => CommandDispatcher.Ok($"Do not exceed {effectiveSpeed} knots"),
-            _ => CommandDispatcher.Ok($"Speed {effectiveSpeed}"),
+            _ => CommandDispatcher.Ok($"Maintain {effectiveSpeed} knots"),
         };
     }
 
@@ -895,7 +900,7 @@ internal static class FlightCommandHandler
     internal static CommandResult ApplyDeleteSpeedRestrictions(AircraftState aircraft, DispatchContext ctx)
     {
         NavigationCommandHandler.CancelEarlierCrossingSpeeds(aircraft, ctx.TransmissionId, SpeedResumeKind.Deleted);
-        return CommandDispatcher.Ok("Speed restrictions deleted");
+        return CommandDispatcher.Ok("No speed restrictions");
     }
 
     internal static CommandResult ApplyExpedite(ExpediteCommand cmd, AircraftState aircraft, AirportGroundLayout? groundLayout)
@@ -976,7 +981,7 @@ internal static class FlightCommandHandler
             return new CommandResult(false, $"Unable, already level at {assigned}");
         }
 
-        bool climb = assigned > aircraft.Altitude;
+        bool climb = !AltitudeDirection.Descends(aircraft, assigned);
         CommandResult assignment = climb
             ? ApplyClimbMaintain(new ClimbMaintainCommand(assigned), aircraft, groundLayout)
             : ApplyDescendMaintain(new DescendMaintainCommand(assigned), aircraft, groundLayout);
@@ -987,7 +992,9 @@ internal static class FlightCommandHandler
         }
 
         aircraft.Procedure.IsExpediting = true;
-        return CommandDispatcher.Ok($"{AltitudeVerb(aircraft, assigned)} {assigned}, expedite {(climb ? "climb" : "descent")}");
+        return CommandDispatcher.Ok(
+            $"{AltitudeDirection.MaintainVerb(aircraft, assigned)} {PhraseologyVerbalizer.CompactAltitude(assigned)}, expedite {(climb ? "climb" : "descent")}"
+        );
     }
 
     internal static CommandResult ApplyNormalRate(AircraftState aircraft)
@@ -997,7 +1004,7 @@ internal static class FlightCommandHandler
         aircraft.Ground.IsExpeditingLineup = false;
         GroundCommandHandler.EndRouteExpedite(aircraft);
         aircraft.Targets.DesiredVerticalRate = null;
-        return CommandDispatcher.Ok("Resume normal rate");
+        return CommandDispatcher.Ok("Normal rate");
     }
 
     internal static CommandResult ApplyMach(MachCommand cmd, AircraftState aircraft, DispatchContext ctx)
@@ -1069,7 +1076,7 @@ internal static class FlightCommandHandler
 
         ArmSpeedMax(aircraft, controllerIssued: !ctx.IsScenarioScripted);
         NavigationCommandHandler.CancelEarlierCrossingSpeeds(aircraft, ctx.TransmissionId, null);
-        return CommandDispatcher.Ok("Maintain maximum forward speed");
+        return CommandDispatcher.Ok("Maximum forward speed");
     }
 
     /// <summary>
@@ -1198,7 +1205,7 @@ internal static class FlightCommandHandler
     internal static CommandResult ApplyIdent(AircraftState aircraft)
     {
         aircraft.Transponder.IsIdenting = true;
-        return CommandDispatcher.Ok("Ident");
+        return CommandDispatcher.Ok("Squawk ident");
     }
 
     internal static CommandResult ApplyRandomSquawk(AircraftState aircraft, Random rng)
@@ -2313,10 +2320,9 @@ internal static class FlightCommandHandler
                 aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
             }
             string names = FixListSpaced(cmd.Fixes);
-            string route = NavigationRouteSuffix(aircraft);
             return resolved.Count > originalCount
-                ? CommandDispatcher.Ok($"Proceed direct {names}, then filed route{route}")
-                : CommandDispatcher.Ok($"Proceed direct {names}{route}");
+                ? CommandDispatcher.Ok($"Proceed direct to {names} (then filed route; {NavigationRouteList(aircraft)})")
+                : CommandDispatcher.Ok($"Proceed direct to {names} ({NavigationRouteList(aircraft)})");
         }
         else
         {
@@ -2333,8 +2339,11 @@ internal static class FlightCommandHandler
     }
 
     /// <summary>"; route A B C": every fix of the navigation route after an append, in order, for the ADCT/ADCTF response.</summary>
-    private static string NavigationRouteSuffix(AircraftState aircraft) =>
-        $"; route {string.Join(" ", aircraft.Targets.NavigationRoute.Select(t => t.Name))}";
+    private static string NavigationRouteSuffix(AircraftState aircraft) => $"; {NavigationRouteList(aircraft)}";
+
+    /// <summary>"route A B C": every fix of the navigation route after an append, in order, for the ADCT/ADCTF parenthetical.</summary>
+    private static string NavigationRouteList(AircraftState aircraft) =>
+        $"route {string.Join(" ", aircraft.Targets.NavigationRoute.Select(t => t.Name))}";
 
     internal static CommandResult ApplyAppendForceDirectTo(AppendForceDirectToCommand cmd, AircraftState aircraft)
     {
@@ -2351,10 +2360,9 @@ internal static class FlightCommandHandler
                 aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
             }
             string names = FixListSpaced(cmd.Fixes);
-            string route = NavigationRouteSuffix(aircraft);
             return resolved.Count > originalCount
-                ? CommandDispatcher.Ok($"Proceed direct {names}, then filed route{route}")
-                : CommandDispatcher.Ok($"Proceed direct {names}{route}");
+                ? CommandDispatcher.Ok($"Proceed direct to {names} (then filed route; {NavigationRouteList(aircraft)})")
+                : CommandDispatcher.Ok($"Proceed direct to {names} ({NavigationRouteList(aircraft)})");
         }
         else
         {
@@ -2690,9 +2698,6 @@ internal static class FlightCommandHandler
 
         aircraft.Procedure.LastCrossedPublishedSpeedKts = null;
     }
-
-    private static string AltitudeVerb(AircraftState aircraft, int targetAltitude) =>
-        aircraft.Altitude > targetAltitude ? "Descend and maintain" : "Climb and maintain";
 
     private static string PreviousAltitude(AircraftState aircraft, int newAltitude)
     {

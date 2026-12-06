@@ -335,6 +335,7 @@ public sealed class ReadbackGateLeakTests
         };
         AircraftState other = NewAircraft("N200BB");
         AircraftState aircraft = NewAircraft("N100AA");
+        aircraft.Altitude = 10000; // above the DM altitude, so the readback says "descend" (AltitudeDirection)
         engine.World.AddAircraft(other);
         engine.World.AddAircraft(aircraft);
         QueueSetupTransmission(other, "tower, november two zero zero bravo bravo ready to taxi.", PilotTransmissionKind.Proactive);

@@ -489,6 +489,7 @@ public sealed class PilotTransmissionQueueTests
         };
         // N0003A is chatty at seed 1 (PilotTraitsTests.For_IsPinned): one band quieter than the meter.
         AircraftState aircraft = NewAircraft("N0003A");
+        aircraft.Altitude = 10000; // above the DM altitude, so the readback says "descend" (AltitudeDirection)
         engine.World.AddAircraft(aircraft);
         // 45 s on air, 25% dead air: Busy.
         OccupyFrequency(engine, 45);

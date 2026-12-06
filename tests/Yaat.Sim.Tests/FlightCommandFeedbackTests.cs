@@ -29,7 +29,7 @@ public class FlightCommandFeedbackTests
         CommandResult result = CommandDispatcher.Dispatch(new ClimbMaintainCommand(19000), ac, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success);
-        Assert.Equal("Climb and maintain 19000", result.Message);
+        Assert.Equal("Climb and maintain FL190", result.Message);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public class FlightCommandFeedbackTests
         CommandResult result = CommandDispatcher.Dispatch(new ClimbMaintainCommand(19000), ac, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success);
-        Assert.Equal("Climb and maintain 19000 (was 5000)", result.Message);
+        Assert.Equal("Climb and maintain FL190 (was 5000)", result.Message);
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public class FlightCommandFeedbackTests
         CommandResult result = CommandDispatcher.Dispatch(new ClimbMaintainCommand(19000), ac, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success);
-        Assert.Equal("Climb and maintain 19000", result.Message);
+        Assert.Equal("Climb and maintain FL190", result.Message);
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public class FlightCommandFeedbackTests
         CommandResult result = CommandDispatcher.Dispatch(new FlyPresentHeadingCommand(), ac, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success);
-        Assert.Equal("Fly present heading 180", result.Message);
+        Assert.Equal("Fly present heading (180)", result.Message);
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public class FlightCommandFeedbackTests
         CommandResult result = CommandDispatcher.Dispatch(new FlyPresentHeadingCommand(), ac, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success);
-        Assert.Equal("Fly present heading 180 (was DCT SUNOL)", result.Message);
+        Assert.Equal("Fly present heading (180) (was DCT SUNOL)", result.Message);
     }
 
     // --- Relative turns ---
@@ -208,7 +208,7 @@ public class FlightCommandFeedbackTests
         CommandResult result = CommandDispatcher.Dispatch(new LeftTurnCommand(30), ac, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success);
-        Assert.Equal("Turn 30 degrees left, heading 150 (was heading 180)", result.Message);
+        Assert.Equal("Turn 30 degrees left (heading 150) (was heading 180)", result.Message);
     }
 
     [Fact]
@@ -220,6 +220,6 @@ public class FlightCommandFeedbackTests
         CommandResult result = CommandDispatcher.Dispatch(new RightTurnCommand(30), ac, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success);
-        Assert.Equal("Turn 30 degrees right, heading 210 (was DCT SUNOL)", result.Message);
+        Assert.Equal("Turn 30 degrees right (heading 210) (was DCT SUNOL)", result.Message);
     }
 }

@@ -51,6 +51,7 @@ public class PilotResponderTests
     public void BuildReadback_SingleAltitudeCommand_SpokenFormWithCallsign()
     {
         AircraftState ac = MakeAircraft("AAL123");
+        ac.Altitude = 10000; // above the DM altitude, so the readback says "descend" (AltitudeDirection)
         CompoundCommand compound = Compound(new DescendMaintainCommand(5000));
 
         string? result = PilotResponder.BuildReadback(compound, ac, ActiveRunways.Empty)?.Tts;
@@ -73,6 +74,7 @@ public class PilotResponderTests
     public void BuildReadback_TwoCommandsInOneBlock_JoinedWithCommas()
     {
         AircraftState ac = MakeAircraft("AAL123");
+        ac.Altitude = 10000; // above the DM altitude, so the readback says "descend" (AltitudeDirection)
         CompoundCommand compound = Compound(new DescendMaintainCommand(5000), new TurnRightCommand(new MagneticHeading(270)));
 
         string? result = PilotResponder.BuildReadback(compound, ac, ActiveRunways.Empty)?.Tts;
@@ -451,6 +453,7 @@ public class PilotResponderTests
     {
         AircraftState ac = MakeAircraft("N123AB");
         ac.IndicatedAirspeed = indicatedAirspeed ?? 0;
+        ac.Altitude = 10000; // above the DM row's altitude, so a DM reads back "descend" (AltitudeDirection)
         return
         [
             .. Enumerable
@@ -1233,6 +1236,7 @@ public class PilotResponderTests
     public void BuildReadback_AtFixCondition_ConditionSpokenOnceForBlock()
     {
         AircraftState ac = MakeAircraft("AAL123");
+        ac.Altitude = 10000; // above the DM altitude, so the readback says "descend" (AltitudeDirection)
         CompoundCommand compound = CompoundWithCondition(
             AtFixCondition.FromName("SUNOL"),
             new TurnLeftCommand(new MagneticHeading(180)),
@@ -1412,6 +1416,7 @@ public class PilotResponderTests
     public void BuildReadback_SequentialBlocks_JoinedWithThen()
     {
         AircraftState ac = MakeAircraft("AAL123");
+        ac.Altitude = 10000; // above the DM altitude, so the readback says "descend" (AltitudeDirection)
         // Two blocks separated by ; — controller said "DM 5000 ; FH 270".
         var compound = new CompoundCommand([
             new ParsedBlock(null, [new DescendMaintainCommand(5000)]),
@@ -1427,6 +1432,7 @@ public class PilotResponderTests
     public void BuildReadback_ParallelBlock_JoinedWithCommaNotThen()
     {
         AircraftState ac = MakeAircraft("AAL123");
+        ac.Altitude = 10000; // above the DM altitude, so the readback says "descend" (AltitudeDirection)
         // Single block with two parallel commands — controller said "DM 5000, FH 270".
         // Parallel commands stay comma-joined; "then" is sequential-only.
         CompoundCommand compound = Compound(new DescendMaintainCommand(5000), new TurnRightCommand(new MagneticHeading(270)));
@@ -1536,6 +1542,7 @@ public class PilotResponderTests
     public void BuildReadback_HeavyAircraft_AppendsHeavyToSpokenCallsign()
     {
         AircraftState ac = MakeAircraft("AAL123");
+        ac.Altitude = 10000; // above the DM altitude, so the readback says "descend" (AltitudeDirection)
         ac.AircraftType = "B77W"; // CWT B -> Heavy
         CompoundCommand compound = Compound(new DescendMaintainCommand(5000));
 
@@ -1548,6 +1555,7 @@ public class PilotResponderTests
     public void BuildReadback_SuperAircraft_AppendsSuperToSpokenCallsign()
     {
         AircraftState ac = MakeAircraft("AAL123");
+        ac.Altitude = 10000; // above the DM altitude, so the readback says "descend" (AltitudeDirection)
         ac.AircraftType = "A388"; // CWT A -> Super
         CompoundCommand compound = Compound(new DescendMaintainCommand(5000));
 
@@ -1560,6 +1568,7 @@ public class PilotResponderTests
     public void BuildReadback_LargeAircraft_NoWakeSuffix()
     {
         AircraftState ac = MakeAircraft("AAL123"); // B738 default -> Large (CWT F)
+        ac.Altitude = 10000; // above the DM altitude, so the readback says "descend" (AltitudeDirection)
         CompoundCommand compound = Compound(new DescendMaintainCommand(5000));
 
         string? result = PilotResponder.BuildReadback(compound, ac, ActiveRunways.Empty)?.Tts;

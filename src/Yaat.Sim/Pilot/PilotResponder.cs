@@ -309,6 +309,7 @@ public static partial class PilotResponder
                 {
                     CurrentIndicatedAirspeed = null,
                 };
+            assembly.VerbFollowsAltitude = (blockIndex == 0) && (compound.Blocks[blockIndex].Condition is null);
             if (BuildBlockClauses(compound.Blocks[blockIndex], blockContext, assembly) is { } built)
             {
                 blocks.Add(built);
@@ -387,6 +388,13 @@ public static partial class PilotResponder
     private sealed class ReadbackAssembly(AircraftState aircraft, HandlerReadback? handlerReadback, bool wholeReadback, ActiveRunways activeRunways)
     {
         public string? ExpectedApproachId { get; set; }
+
+        /// <summary>
+        /// Whether a CM/DM's climb-or-descend verb follows the aircraft's actual altitude (<see cref="WithActualAltitudeVerb"/>):
+        /// only in the transmission's first block when it has no condition, since the altitude a conditioned or later block
+        /// fires at is unknown, so those keep the verb the controller typed.
+        /// </summary>
+        public bool VerbFollowsAltitude { get; set; }
 
         public AircraftState Aircraft { get; } = aircraft;
 
@@ -493,7 +501,7 @@ public static partial class PilotResponder
     /// </summary>
     private static PilotSpeechText? BuildClause(ParsedCommand issued, PilotSpeechContext blockContext, ReadbackAssembly assembly)
     {
-        ParsedCommand cmd = AsItFires(issued, assembly);
+        ParsedCommand cmd = WithActualAltitudeVerb(AsItFires(issued, assembly), assembly);
         if (cmd is ExpectApproachCommand expect)
         {
             assembly.ExpectedApproachId = expect.ApproachId;
@@ -562,6 +570,21 @@ public static partial class PilotResponder
                 ApproachId = expected,
             }
             : cmd;
+
+    /// <summary>
+    /// <paramref name="cmd"/> with the climb-or-descend verb the aircraft's actual altitude gives it (<see cref="AltitudeDirection"/>,
+    /// as the RSP picks it): a CM below the present altitude reads back as a descent, a DM above it as a climb. Only where
+    /// <see cref="ReadbackAssembly.VerbFollowsAltitude"/>; any other command, or a CM/DM already in the right direction, is itself.
+    /// </summary>
+    private static ParsedCommand WithActualAltitudeVerb(ParsedCommand cmd, ReadbackAssembly assembly) =>
+        cmd switch
+        {
+            _ when !assembly.VerbFollowsAltitude => cmd,
+            ClimbMaintainCommand { Modifier: AltitudeAssignmentModifier.None } cm when AltitudeDirection.Descends(assembly.Aircraft, cm.Altitude) =>
+                new DescendMaintainCommand(cm.Altitude),
+            DescendMaintainCommand dm when !AltitudeDirection.Descends(assembly.Aircraft, dm.Altitude) => new ClimbMaintainCommand(dm.Altitude),
+            _ => cmd,
+        };
 
     /// <summary>
     /// What a readback tells the clause it builds, whether the clause is the whole readback, and what the clause reports back,
@@ -1352,7 +1375,7 @@ public static partial class PilotResponder
     {
         if (cmd.Altitude is { } assigned)
         {
-            bool climb = assigned > aircraft.Altitude;
+            bool climb = !AltitudeDirection.Descends(aircraft, assigned);
             string verb = climb ? "climb" : "descend";
             string noun = climb ? "climb" : "descent";
             return new BuilderClause(

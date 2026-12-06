@@ -31,7 +31,7 @@ public class HelicopterSpeedFloorTests
         Assert.True(result.Success, result.Message);
         Assert.Equal(60, heli.Targets.TargetSpeed);
         Assert.Equal(60, heli.Targets.AssignedSpeed);
-        Assert.Contains("Speed 60", result.Message!);
+        Assert.Equal("Maintain 60 knots", result.Message);
 
         // The floor is 7110.65 §5-7-3.e ("To helicopters: Assign a speed not less than 60 knots"):
         // §5-7-3 numbers its items a-f, so the warning the instructor reads cites the letter.
@@ -48,7 +48,7 @@ public class HelicopterSpeedFloorTests
         CommandResult result = FlightCommandHandler.ApplySpeed(new SpeedCommand(80), heli, TestDispatch.Context(Random.Shared));
 
         Assert.Equal(80, heli.Targets.TargetSpeed);
-        Assert.Contains("Speed 80", result.Message!);
+        Assert.Equal("Maintain 80 knots", result.Message);
     }
 
     [Fact]

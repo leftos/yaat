@@ -499,7 +499,7 @@ public class QueuedLandingClearanceTests(ITestOutputHelper output)
 
         string[] slots = result.Message!.Split(" ; then ");
         Assert.Equal(4, slots.Length);
-        Assert.Equal("Proceed direct OAKLAND COLISEUM (VPCOL)", slots[0]);
+        Assert.Equal("Proceed direct to OAKLAND COLISEUM (VPCOL)", slots[0]);
         Assert.Equal("Enter right downwind, Runway 28R", slots[2]);
         Assert.Equal("Cleared to land runway 28R, armed for the queued pattern entry", slots[3]);
     }

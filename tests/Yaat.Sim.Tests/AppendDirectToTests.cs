@@ -38,7 +38,7 @@ public class AppendDirectToTests
         Assert.True(result.Success);
         Assert.Single(aircraft.Targets.NavigationRoute);
         Assert.Equal("SUNOL", aircraft.Targets.NavigationRoute[0].Name);
-        Assert.Equal("Proceed direct SUNOL; route SUNOL", result.Message);
+        Assert.Equal("Proceed direct to SUNOL (route SUNOL)", result.Message);
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public class AppendDirectToTests
         Assert.Equal("SUNOL", aircraft.Targets.NavigationRoute[0].Name);
         Assert.Equal("MODESTO", aircraft.Targets.NavigationRoute[1].Name);
         Assert.Equal("OXNARD", aircraft.Targets.NavigationRoute[2].Name);
-        Assert.Equal("Proceed direct SUNOL, then filed route; route SUNOL MODESTO OXNARD", result.Message);
+        Assert.Equal("Proceed direct to SUNOL (then filed route; route SUNOL MODESTO OXNARD)", result.Message);
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public class AppendDirectToTests
         CommandResult result = Dispatch(new AppendDirectToCommand([RealFix("SUNOL")], []), aircraft);
 
         Assert.True(result.Success);
-        Assert.Equal("Proceed direct SUNOL; route SUNOL", result.Message);
+        Assert.Equal("Proceed direct to SUNOL (route SUNOL)", result.Message);
     }
 
     [Fact]
@@ -219,6 +219,6 @@ public class AppendDirectToTests
         CommandResult result = Dispatch(new AppendForceDirectToCommand([RealFix("SUNOL")], []), aircraft);
 
         Assert.True(result.Success);
-        Assert.Equal("Proceed direct SUNOL; route SUNOL", result.Message);
+        Assert.Equal("Proceed direct to SUNOL (route SUNOL)", result.Message);
     }
 }

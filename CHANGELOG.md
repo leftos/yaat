@@ -11,6 +11,7 @@
 
 ### Changed
 
+- Command responses use the pilot's readback wording, such as "Maintain 250 knots", "Squawk ident" and "Climb and maintain FL240".
 - A transmission whose later command the aircraft's new phase rejects is refused whole, and a queued block that can no longer fire is dropped with a warning.
 - F-15, F-16, F/A-18 and F-22 departures hold on the runway for an 8-second run-up before releasing brakes, and never take a rolling takeoff.
 - Recordings made before this version that delete a queued BLANK by its id replay with that blank strip left in place.
@@ -30,6 +31,7 @@
 - A CRC command from a cab position sharing the student's TCP, such as OAK_GND beside an OAK_TWR student, now acts and replays as that position.
 - A taxi route preview for an aircraft already holding at a runway bar keeps that hold-short bar.
 - After a rewind, every client shows the weather in force at the rewound time, and a restart keeps it.
+- Pilots read back SPD 250+, SPD 250- and go-arounds as issued, and say climb or descend by their actual altitude.
 
 ## v0.21.1-beta [2026/12/05]
 

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Speech;
 
@@ -180,14 +181,9 @@ public static class PhraseologyVerbalizer
             );
         }
 
-        if (cmd is ClimbMaintainCommand { Modifier: AltitudeAssignmentModifier.AtOrAbove } atOrAbove)
+        if (RenderDirectClause(cmd, fmt) is { } direct)
         {
-            return $"maintain at or above {fmt.Altitude(atOrAbove.Altitude)}";
-        }
-
-        if (cmd is ClimbMaintainCommand { Modifier: AltitudeAssignmentModifier.AtOrBelow } atOrBelow)
-        {
-            return $"maintain at or below {fmt.Altitude(atOrBelow.Altitude)}";
+            return direct;
         }
 
         // CrossFix AtOrAbove/AtOrBelow render directly because PickPreferredRule would tiebreak by declaration order and
@@ -282,13 +278,6 @@ public static class PhraseologyVerbalizer
         )
         {
             return RenderCross(crossCmd, fmt);
-        }
-
-        // A cardinal heading is read back as the direction the controller named ("proceeding eastbound"), not as the
-        // numeric heading it maps to: the rule path would speak "fly heading zero nine zero" and lose the instruction.
-        if (cmd is FlyHeadingCommand { Cardinal: { } cardinal })
-        {
-            return $"proceeding {CommandDescriber.DirectionWord(cardinal)}";
         }
 
         CanonicalCommandType canonicalType = CommandDescriber.ToCanonicalType(cmd);
@@ -696,6 +685,60 @@ public static class PhraseologyVerbalizer
     {
         string withoutCallsign = text.Replace(PilotVariant.CallsignPlaceholder, string.Empty, StringComparison.Ordinal);
         return withoutCallsign.Contains('{') || withoutCallsign.Contains('}');
+    }
+
+    /// <summary>
+    /// A clause a rule template cannot express, rendered directly; null for every other command. An at-or-above/below altitude
+    /// carries its restriction. A cardinal heading is read back as the direction the controller named ("proceeding eastbound"),
+    /// not as the numeric heading it maps to (the rule path would lose the instruction). A speed floor or ceiling keeps its
+    /// "or greater" / "do not exceed" (7110.65 5-7-2): the "maintain {spd} knots" rule would read back a different clearance.
+    /// A go-around reads back what the controller added to it (<see cref="RenderGoAround"/>).
+    /// </summary>
+    private static string? RenderDirectClause(ParsedCommand cmd, CaptureFormatter fmt) =>
+        cmd switch
+        {
+            ClimbMaintainCommand { Modifier: AltitudeAssignmentModifier.AtOrAbove } c => $"maintain at or above {fmt.Altitude(c.Altitude)}",
+            ClimbMaintainCommand { Modifier: AltitudeAssignmentModifier.AtOrBelow } c => $"maintain at or below {fmt.Altitude(c.Altitude)}",
+            FlyHeadingCommand { Cardinal: { } cardinal } => $"proceeding {CommandDescriber.DirectionWord(cardinal)}",
+            SpeedCommand { Modifier: SpeedModifier.Floor } s => $"maintain {fmt.Speed(s.Speed)} knots or greater",
+            SpeedCommand { Modifier: SpeedModifier.Ceiling } s => $"do not exceed {fmt.Speed(s.Speed)} knots",
+            GoAroundCommand ga => RenderGoAround(ga, fmt),
+            _ => null,
+        };
+
+    /// <summary>
+    /// A controller go-around's readback: "go around", then what the controller added, in the order the RSP states it: the
+    /// traffic side ("make left traffic"), the heading ("fly heading 270" or "fly runway heading") and the altitude ("climb and
+    /// maintain 3000"). The first addition follows "go around" directly, as the rule templates speak it; later ones follow a comma.
+    /// A bare GA is just "go around": the rule path picked the first declared zero-capture rule and read back "make left traffic".
+    /// </summary>
+    private static string RenderGoAround(GoAroundCommand ga, CaptureFormatter fmt)
+    {
+        string text = "go around";
+        string separator = " ";
+        if (ga.TrafficPattern is { } side)
+        {
+            text += $" make {(side == PatternDirection.Left ? "left" : "right")} traffic";
+            separator = ", ";
+        }
+
+        if (ga.AssignedMagneticHeading is { } heading)
+        {
+            text += $"{separator}fly heading {fmt.Heading(heading)}";
+            separator = ", ";
+        }
+        else if (ga.RunwayHeading)
+        {
+            text += $"{separator}fly runway heading";
+            separator = ", ";
+        }
+
+        if (ga.TargetAltitude is { } altitude)
+        {
+            text += $"{separator}climb and maintain {fmt.Altitude(altitude)}";
+        }
+
+        return text;
     }
 
     /// <summary>

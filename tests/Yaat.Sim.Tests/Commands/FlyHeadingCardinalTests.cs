@@ -132,7 +132,7 @@ public class FlyHeadingCardinalTests
         CommandResult result = CommandDispatcher.Dispatch(ParseFlyHeading("FH E"), aircraft, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success);
-        Assert.Equal("Proceed eastbound (heading 090)", result.Message);
+        Assert.Equal("Proceeding eastbound (heading 090)", result.Message);
         Assert.Equal(new MagneticHeading(90), aircraft.Targets.AssignedMagneticHeading);
         Assert.Equal(new TrueHeading(90), aircraft.Targets.TargetTrueHeading);
     }
@@ -168,7 +168,7 @@ public class FlyHeadingCardinalTests
         CommandResult result = CommandDispatcher.Dispatch(ParseFlyHeading("FH E"), aircraft, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success);
-        Assert.Equal("Proceed eastbound (heading 090)", result.Message);
+        Assert.Equal("Proceeding eastbound (heading 090)", result.Message);
     }
 
     [Theory]
