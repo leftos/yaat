@@ -910,10 +910,9 @@
 
 ## Command parser and queue
 
-### 1 Defects (11/32 done)
+### 1 Defects (12/32 done)
 - [ ] YAAT-1864 Command pipeline: with the pilot-reaction delay on, a fresh immediate command fails to supersede a pending triggered queue block (#420 sibling for conditionals, not just WAIT/BEHIND)
 - [ ] YAAT-3505 ERD with a sibling CM on an aircraft with a phase silently drops the CM
-- [/] YAAT-93 Refuse a block's later command the new phase rejects; drop the rest · release vNext
 - [ ] YAAT-3506 PUSH; FH 270, TAXI B3 waits forever while PUSH; TAXI B3, FH 270 fires
 - [ ] YAAT-2296 A reaction-delayed command that later fails still answers pilot requests and stamps clearances
 - [ ] YAAT-677 Give a WAIT payload's conditional block its source text so a restore can rebuild it
