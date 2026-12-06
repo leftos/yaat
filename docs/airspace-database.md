@@ -268,7 +268,7 @@ than 200 slows to it on its own (AIM 4-4-12.j, 4-4-12.k NOTE) — see
 
 Class B and Class C cut the cylinders (`Contains`, `IsCut`): no point inside Class B airspace is in any cylinder, and a Class D cylinder is also cut by Class C. A Class C cylinder is not cut by its own shelves. `Contains` prefilters on a lat/lon box because physics asks every tick.
 
-The cap is lifted by SPDN and SMAX, and by an ATC speed above 200 kt: an exact assignment (a scenario preset included) or an "or greater" floor. An "or less" ceiling, the auto schedule, a published procedure speed and a Mach are not approval; an assigned speed that is a Mach handed over to an IAS (`ControlTargets.AssignedSpeedFromMach`) is not either. The 91.117(a) military-route waiver does not reach it. How the lead, the cut-exit sampling and the Mach mark behave is in [flight-physics.md](flight-physics.md#speed-integration-updatespeed--look-ahead-planning).
+The cap is lifted by SPDN and SMAX, and by an ATC speed above 200 kt: an exact assignment (a scenario preset included), an "or greater" floor, or a controller's crossing speed above 200 kt (CFIX, or DVIA with a speed) on a fix still ahead, until that fix is passed. An "or less" ceiling, the auto schedule, a published procedure speed and a Mach are not approval; an assigned speed that is a Mach handed over to an IAS (`ControlTargets.AssignedSpeedFromMach`) is not either. The 91.117(a) military-route waiver does not reach it. How the lead, the cut-exit sampling and the Mach mark behave is in [flight-physics.md](flight-physics.md#speed-integration-updatespeed--look-ahead-planning).
 
 ### Entry gates
 

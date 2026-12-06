@@ -286,6 +286,37 @@ public sealed class TerminalSpeedCylinderTests
         Assert.Equal(CapKts, Cap(ac));
     }
 
+    /// <summary>
+    /// YAAT-3515: a controller's crossing speed above 200 kt ahead is ATC approval to exceed 200 ("required by ATC"),
+    /// as an explicit SPD above 200 is, even though a CFIX stamps it at-or-below: the pilot flies it as an exact speed.
+    /// </summary>
+    [Fact]
+    public void CrossingSpeedAbove200AheadInside_IsApproval()
+    {
+        AircraftState ac = JetAt(From(ClassC, 180, 3.5), Elevation(ClassC) + 1_500, 200, 0);
+        Send(ac, "CFIX SUNOL 090 230");
+        Assert.True(InCylinder(ac), "premise: still inside the cylinder");
+        Assert.Equal(Below10kKts, Cap(ac));
+    }
+
+    /// <summary>Past the fix the crossing's reverts restore the earlier speed state, so the approval ends with it.</summary>
+    [Fact]
+    public void CrossingSpeedPastTheFix_IsNotApproval()
+    {
+        (double Lat, double Lon) sunol = NavigationDatabase.Instance.GetFixPosition("SUNOL") ?? throw new InvalidOperationException("SUNOL");
+        LatLon fix = new(sunol.Lat, sunol.Lon);
+        AircraftState ac = JetAt(GeoMath.ProjectPoint(fix, new TrueHeading(270), 4.0), 9_000, 280, 90);
+        Send(ac, "CFIX SUNOL 090 230");
+
+        FlyUntil(ac, a => GeoMath.DistanceNm(a.Position, fix) > 1.0 && a.Position.Lon > fix.Lon, 180, _ => { });
+        Assert.DoesNotContain(NavigationCommandHandler.EffectiveRoute(ac), FlightPhysics.IsControllerSetSpeed);
+
+        ac.Position = From(ClassC, 180, 2.0);
+        ac.Altitude = Elevation(ClassC) + 1_500;
+        ac.Targets.TargetAltitude = ac.Altitude;
+        Assert.Equal(CapKts, Cap(ac));
+    }
+
     [Fact]
     public void Row10_AutoScheduleOrPublishedProcedureSpeed_IsCappedAt200()
     {

@@ -3865,12 +3865,20 @@ public static class FlightPhysics
 
     /// <summary>
     /// True when an ATC speed above 200 kt stands — "unless otherwise authorized or required by ATC" (91.117(b)): an exact
-    /// assignment (controller-issued or a scenario preset, "maintain present speed" included) or an "or greater" floor. An
-    /// "or less" ceiling authorizes nothing above itself, a Mach (held, or handed over to an IAS:
-    /// <see cref="ControlTargets.AssignedSpeedFromMach"/>) is not a speed in knots, and the auto schedule, a published procedure speed, resume normal
-    /// speed and delete speed restrictions are not ATC speeds.
+    /// assignment (controller-issued or a scenario preset, "maintain present speed" included), an "or greater" floor, or a
+    /// controller's crossing speed above 200 kt still ahead on the route
+    /// (<see cref="ControllerCrossingAuthorizesAboveCap"/>).
     /// </summary>
-    private static bool AtcAuthorizesAboveTerminalAreaCap(AircraftState aircraft)
+    private static bool AtcAuthorizesAboveTerminalAreaCap(AircraftState aircraft) =>
+        ExplicitSpeedAuthorizes(aircraft) || ControllerCrossingAuthorizesAboveCap(aircraft);
+
+    /// <summary>
+    /// True when an exact ATC speed assignment above 200 kt stands, "maintain present speed" included, or an "or greater"
+    /// floor. An "or less" ceiling authorizes nothing above itself, a Mach (held, or handed over to an IAS:
+    /// <see cref="ControlTargets.AssignedSpeedFromMach"/>) is not a speed in knots, and the auto schedule, a published
+    /// procedure speed, resume normal speed and delete speed restrictions are not ATC speeds.
+    /// </summary>
+    private static bool ExplicitSpeedAuthorizes(AircraftState aircraft)
     {
         ControlTargets targets = aircraft.Targets;
         if (!targets.HasExplicitSpeedCommand || (targets.TargetMach is not null) || targets.AssignedSpeedFromMach)
@@ -3880,6 +3888,18 @@ public static class FlightPhysics
 
         bool exactAbove = (targets.AssignedSpeed is { } assigned) && (assigned > SpeedLimitTerminalAreaKts) && (targets.SpeedCeiling != assigned);
         return exactAbove || (targets.SpeedFloor > SpeedLimitTerminalAreaKts);
+    }
+
+    /// <summary>
+    /// True when the aircraft's route holds a controller's crossing speed above 200 kt on a fix still ahead (a CFIX speed,
+    /// or a DVIA with a speed), which the pilot flies as an exact speed: that is ATC approval to exceed 200. A published
+    /// procedure speed is not ATC approval (<see cref="IsControllerSetSpeed"/>). Once the fix is passed its reverts restore
+    /// the earlier speed state and the approval ends.
+    /// </summary>
+    private static bool ControllerCrossingAuthorizesAboveCap(AircraftState aircraft)
+    {
+        NavigationTarget? fix = Commands.NavigationCommandHandler.EffectiveRoute(aircraft).Find(IsControllerSetSpeed);
+        return (fix?.SpeedRestriction is { } crossing) && (crossing.SpeedKts > SpeedLimitTerminalAreaKts);
     }
 
     /// <summary>
