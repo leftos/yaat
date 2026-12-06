@@ -6,6 +6,7 @@
 
 - F-15, F-16, F/A-18 and F-22 departures hold on the runway for an 8-second run-up before releasing brakes, and never take a rolling takeoff.
 - Recordings made before this version that delete a queued BLANK by its id replay with that blank strip left in place.
+- A loaded recording's terminal shows only the lines playback has reached; later lines appear as playback reaches them and leave on Take Control.
 
 ### Fixed
 

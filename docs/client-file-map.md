@@ -300,7 +300,7 @@ Views/
   DataGridView.axaml.cs         # Aircraft data grid (extracted from MainWindow)
   DataGridWindow.axaml.cs       # Pop-out data grid window
   ColumnChooserWindow.axaml.cs  # Aircraft List column chooser over a ColumnChooserState (opened by MainWindow.ShowColumnChooserAsync); Import/Export open the hub with the column layout ticked: an imported column layout stages in the chooser's rows (OK applies, Cancel drops), other items apply at once (LiveImported)
-  TerminalPanelView.axaml.cs    # Auto-scroll with user-scroll detection
+  TerminalPanelView.axaml.cs    # Auto-scroll with user-scroll detection; inserts recorded lines in place as playback reaches them (OnEntriesRevealed)
   TerminalWindow.axaml.cs       # Pop-out terminal (shares MainViewModel)
   OpenWindows.cs                # Weak registry of the app's open windows (WindowOpened/WindowClosed class handlers, registered in App.Initialize); works without a desktop lifetime, so Settings reads it to block every other window
   PopupTopmost.cs               # App-wide class handler (registered in App.Initialize) that makes every open Popup topmost (context menus, submenus, flyouts, code-built popups), so a menu from an unpinned window draws over a pinned one

@@ -3160,7 +3160,7 @@ A jump restarts from a checkpoint the room keeps every minute (or, skipping ahea
 After rewinding, the simulation enters **Playback Mode**. The timeline bar shows "PLAYBACK" and a "Take Control" button. In playback mode:
 
 - The simulation replays all previously recorded commands at their original timestamps
-- Terminal entries broadcast normally — you can watch commands execute as they happened
+- The terminal shows only the recorded lines whose time the playback has reached, and later lines appear in their recorded place as playback reaches them. Scrubbing back hides the lines you've rewound past, and Take Control drops the lines not yet reached. Your own lines always show
 - Press **play** to watch the tape run forward from where you scrubbed to, and **pause** to stop again. Playing the tape never shortens it — you can scrub back and forth as often as you like
 - The simulation auto-pauses when it reaches the end of the recorded tape
 - Pausing, placing or jumping to a bookmark, and asking `SHOWAT` / `SHOWCOND` all leave the recording alone, so they're safe to use mid-playback

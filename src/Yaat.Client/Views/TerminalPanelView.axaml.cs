@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Text;
 using Avalonia;
@@ -64,12 +65,13 @@ public partial class TerminalPanelView : UserControl
         {
             vm.TerminalEntries.CollectionChanged += OnEntriesChanged;
             vm.TerminalFilterChanged += OnFilterChanged;
+            vm.TerminalEntriesRevealed += OnEntriesRevealed;
             RebuildDocument(vm);
 
             _rewindMenuItem = new MenuItem { Header = "Rewind to this moment" };
             _rewindMenuItem.Click += OnRewindToMomentClick;
             var clearItem = new MenuItem { Header = "Clear" };
-            clearItem.Click += (_, _) => vm.TerminalEntries.Clear();
+            clearItem.Click += (_, _) => vm.ClearTerminal();
             var menu = new ContextMenu { Items = { _rewindMenuItem, new Separator(), clearItem } };
             ViewSettingsMenu.Append(menu, vm, SettingsSectionId.Terminal);
             TerminalEditor.ContextMenu = menu;
@@ -123,6 +125,7 @@ public partial class TerminalPanelView : UserControl
         {
             vm.TerminalEntries.CollectionChanged -= OnEntriesChanged;
             vm.TerminalFilterChanged -= OnFilterChanged;
+            vm.TerminalEntriesRevealed -= OnEntriesRevealed;
             if (vm.Preferences is { } prefs)
             {
                 prefs.TerminalColorsChanged -= OnTerminalColorsChanged;
@@ -208,7 +211,6 @@ public partial class TerminalPanelView : UserControl
     private void OnEntriesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         var vm = DataContext as MainViewModel;
-        TextDocument doc = TerminalEditor.Document;
 
         switch (e.Action)
         {
@@ -220,18 +222,7 @@ public partial class TerminalPanelView : UserControl
                     break;
                 }
 
-                string text = FormatEntry(entry, vm?.TerminalTimestampMode ?? TerminalTimestampMode.WallClock);
-                if (doc.TextLength > 0)
-                {
-                    doc.Insert(doc.TextLength, "\n" + text);
-                }
-                else
-                {
-                    doc.Insert(0, text);
-                }
-
-                _lineKinds.Add(entry.Kind);
-                _lineEntries.Add(entry);
+                AppendLine(entry, vm?.TerminalTimestampMode ?? TerminalTimestampMode.WallClock);
                 break;
             }
 
@@ -260,6 +251,77 @@ public partial class TerminalPanelView : UserControl
         {
             Avalonia.Threading.Dispatcher.UIThread.Post(ScrollToBottom, Avalonia.Threading.DispatcherPriority.Background);
         }
+    }
+
+    /// <summary>
+    /// Inserts the recorded lines playback has just reached where a rebuild would put them (terminal order), without
+    /// rebuilding the document, so nothing jumps and a reader scrolled up keeps their place.
+    /// </summary>
+    private void OnEntriesRevealed(IReadOnlyList<MainViewModel.RevealedTerminalEntry> revealed)
+    {
+        if (DataContext is not MainViewModel vm)
+        {
+            return;
+        }
+
+        foreach (MainViewModel.RevealedTerminalEntry line in revealed.Where(r => vm.IsEntryVisible(r.Entry)))
+        {
+            InsertLine(LineIndexFor(vm.TerminalEntries, line.Index), line.Entry, vm.TerminalTimestampMode);
+        }
+
+        if (_autoScroll)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(ScrollToBottom, Avalonia.Threading.DispatcherPriority.Background);
+        }
+    }
+
+    /// <summary>
+    /// The document line for the entry at <paramref name="index"/> in <paramref name="entries"/>: after every shown line
+    /// that comes before it there. The shown lines are a subsequence of the entries, in the same order.
+    /// </summary>
+    private int LineIndexFor(ObservableCollection<TerminalEntry> entries, int index)
+    {
+        int line = 0;
+        for (int i = 0; (i < index) && (line < _lineEntries.Count); i++)
+        {
+            if (ReferenceEquals(entries[i], _lineEntries[line]))
+            {
+                line++;
+            }
+        }
+
+        return line;
+    }
+
+    private void InsertLine(int line, TerminalEntry entry, TerminalTimestampMode mode)
+    {
+        if (line >= _lineEntries.Count)
+        {
+            AppendLine(entry, mode);
+            return;
+        }
+
+        TextDocument doc = TerminalEditor.Document;
+        doc.Insert(doc.GetLineByNumber(line + 1).Offset, FormatEntry(entry, mode) + "\n");
+        _lineKinds.Insert(line, entry.Kind);
+        _lineEntries.Insert(line, entry);
+    }
+
+    private void AppendLine(TerminalEntry entry, TerminalTimestampMode mode)
+    {
+        TextDocument doc = TerminalEditor.Document;
+        string text = FormatEntry(entry, mode);
+        if (doc.TextLength > 0)
+        {
+            doc.Insert(doc.TextLength, "\n" + text);
+        }
+        else
+        {
+            doc.Insert(0, text);
+        }
+
+        _lineKinds.Add(entry.Kind);
+        _lineEntries.Add(entry);
     }
 
     private void RebuildDocument(MainViewModel vm)

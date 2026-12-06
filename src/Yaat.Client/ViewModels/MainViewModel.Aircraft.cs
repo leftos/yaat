@@ -18,10 +18,7 @@ public partial class MainViewModel
             _log.LogInformation("[Terminal] [{Kind}] {Initials} {Callsign}: {Message}", entry.Kind, entry.Initials, entry.Callsign, entry.Message);
         }
         TerminalEntries.Add(entry);
-        while (TerminalEntries.Count > 2000)
-        {
-            TerminalEntries.RemoveAt(0);
-        }
+        TrimTerminal();
 
         MaybePlaySoundCue(entry);
     }
@@ -53,21 +50,140 @@ public partial class MainViewModel
     }
 
     /// <summary>
+    /// The lines of the last loaded recording that are still in <see cref="TerminalEntries"/>. Each shows only once playback
+    /// has reached its time (<see cref="HasPlaybackReached"/>); lines the live session adds are not in it and always show.
+    /// Leaving playback and every new run drop the lines not yet reached and empty it.
+    /// </summary>
+    private readonly HashSet<TerminalEntry> _recordedTerminalEntries = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>A recorded line playback has just reached, with its index in <see cref="TerminalEntries"/>.</summary>
+    public sealed record RevealedTerminalEntry(TerminalEntry Entry, int Index);
+
+    /// <summary>
+    /// Recorded lines playback has just reached moving forward, in terminal order with their collection indexes, so the
+    /// terminal can insert each where a rebuild would put it without rebuilding. A seek back that hides lines raises
+    /// <see cref="TerminalFilterChanged"/> instead.
+    /// </summary>
+    public event Action<IReadOnlyList<RevealedTerminalEntry>>? TerminalEntriesRevealed;
+
+    /// <summary>
     /// Replaces the terminal with the history captured in a loaded recording, so each line carries the
     /// sim-elapsed time needed to scrub the replay. Added directly (not via <see cref="AddTerminalEntry"/>)
-    /// to avoid logging every historical line.
+    /// to avoid logging every historical line. A line later than the playback position stays hidden until
+    /// playback reaches it.
     /// </summary>
     public void RepopulateTerminalFromRecording(IReadOnlyList<TerminalBroadcastDto> terminalLog)
     {
+        _recordedTerminalEntries.Clear();
         TerminalEntries.Clear();
         foreach (TerminalBroadcastDto dto in terminalLog)
         {
-            TerminalEntries.Add(TerminalEntryFromBroadcast(dto, isHistory: true));
+            TerminalEntry entry = TerminalEntryFromBroadcast(dto, isHistory: true);
+            _recordedTerminalEntries.Add(entry);
+            TerminalEntries.Add(entry);
         }
 
+        TrimTerminal();
+    }
+
+    /// <summary>Empties the terminal pane and forgets the recorded lines it held (the pane's Clear menu).</summary>
+    public void ClearTerminal()
+    {
+        _recordedTerminalEntries.Clear();
+        TerminalEntries.Clear();
+    }
+
+    /// <summary>Drops the oldest lines past the pane's cap, recorded ones from the recorded set too.</summary>
+    private void TrimTerminal()
+    {
         while (TerminalEntries.Count > 2000)
         {
+            _recordedTerminalEntries.Remove(TerminalEntries[0]);
             TerminalEntries.RemoveAt(0);
+        }
+    }
+
+    /// <summary>
+    /// Whether the terminal may show <paramref name="entry"/> for the playback position: a recorded line once
+    /// <see cref="ScenarioElapsedSeconds"/> has reached its time, any other line always.
+    /// </summary>
+    internal bool HasPlaybackReached(TerminalEntry entry) => !_recordedTerminalEntries.Contains(entry) || IsReached(entry, ScenarioElapsedSeconds);
+
+    private static bool IsReached(TerminalEntry entry, double position) => (entry.ElapsedSeconds ?? 0) <= position;
+
+    /// <summary>
+    /// Re-evaluates the recorded lines whenever the playback position moves (load, play, seek either way): moving forward
+    /// reveals the lines it reached for appending; moving back past a line rebuilds the terminal to hide it.
+    /// </summary>
+    partial void OnScenarioElapsedSecondsChanged(double oldValue, double newValue)
+    {
+        if (_recordedTerminalEntries.Count == 0)
+        {
+            return;
+        }
+
+        if (newValue > oldValue)
+        {
+            List<RevealedTerminalEntry> revealed = CollectRevealed(oldValue, newValue);
+            if (revealed.Count > 0)
+            {
+                TerminalEntriesRevealed?.Invoke(revealed);
+            }
+        }
+        else if (_recordedTerminalEntries.Any(e => IsReached(e, oldValue) && !IsReached(e, newValue)))
+        {
+            TerminalFilterChanged?.Invoke();
+        }
+    }
+
+    /// <summary>The recorded lines reached between the two positions, in terminal order with their collection indexes.</summary>
+    private List<RevealedTerminalEntry> CollectRevealed(double oldValue, double newValue)
+    {
+        List<RevealedTerminalEntry> revealed = [];
+        for (int i = 0; i < TerminalEntries.Count; i++)
+        {
+            TerminalEntry entry = TerminalEntries[i];
+            if (_recordedTerminalEntries.Contains(entry) && !IsReached(entry, oldValue) && IsReached(entry, newValue))
+            {
+                revealed.Add(new RevealedTerminalEntry(entry, i));
+            }
+        }
+
+        return revealed;
+    }
+
+    /// <summary>Leaving playback (Take Control, Go Live) discards the tape's future on the server, so its lines go too.</summary>
+    partial void OnIsPlaybackModeChanged(bool oldValue, bool newValue)
+    {
+        if (!newValue)
+        {
+            ForgetUnreachedRecordedLines();
+        }
+    }
+
+    /// <summary>
+    /// Removes the recorded lines playback has not reached from the terminal and forgets the recording, so the lines it
+    /// had reached stay as ordinary lines.
+    /// </summary>
+    private void ForgetUnreachedRecordedLines()
+    {
+        if (_recordedTerminalEntries.Count == 0)
+        {
+            return;
+        }
+
+        List<TerminalEntry> kept = [.. TerminalEntries.Where(HasPlaybackReached)];
+        _recordedTerminalEntries.Clear();
+        if (kept.Count == TerminalEntries.Count)
+        {
+            return;
+        }
+
+        // One reset and appends, rather than a rebuild per removed line.
+        TerminalEntries.Clear();
+        foreach (TerminalEntry entry in kept)
+        {
+            TerminalEntries.Add(entry);
         }
     }
 
@@ -430,13 +546,16 @@ public partial class MainViewModel
     {
         ReplaceAircraftFromManifest(manifest);
         SessionStartUtc = sessionStartUtc;
+
+        // Before the clock restarts, so the recording's lines are judged at the position the run ended on.
+        bool cleared = ClearTerminalForNewRun();
         ScenarioElapsedSeconds = 0;
 
         // Only a restart drops the tape, so only a restart drops the bookmarks placed against it (the
         // server clears them too — see RestartScenarioAsync). A rewind keeps both.
         ClearBookmarks();
 
-        if (ClearTerminalForNewRun())
+        if (cleared)
         {
             AddSystemEntry("Scenario restarted with new traffic");
         }
@@ -448,6 +567,8 @@ public partial class MainViewModel
     /// <returns>Whether the pane was cleared.</returns>
     private bool ClearTerminalForNewRun()
     {
+        // Every new run drops the recording's lines playback had not reached, whatever the setting.
+        ForgetUnreachedRecordedLines();
         if (!_preferences.ClearTerminalOnScenarioLoad)
         {
             return false;

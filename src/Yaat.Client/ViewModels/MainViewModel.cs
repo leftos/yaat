@@ -1616,7 +1616,7 @@ public partial class MainViewModel : ObservableObject
 
     public bool IsEntryVisible(TerminalEntry entry)
     {
-        if (!IsEntryVisible(entry.Kind))
+        if (!IsEntryVisible(entry.Kind) || !HasPlaybackReached(entry))
         {
             return false;
         }
