@@ -8,6 +8,7 @@ using Yaat.Sim.Data.Airspace;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 
@@ -58,7 +59,7 @@ public static class FlightPhysics
     /// <summary>Altitude capture tolerance in feet — inside this band the aircraft is "at" its goal.</summary>
     internal const double AltitudeSnapFt = 10.0;
 
-    /// <summary>AIM 4-4-10.4 level-off band: within this many feet of the assigned altitude the rate tapers.</summary>
+    /// <summary>AIM 4-4-10.d level-off band: within this many feet of the assigned altitude the rate tapers.</summary>
     private const double LevelOffBandFt = 1000.0;
 
     /// <summary>Minimum vertical rate (fpm) inside the level-off band, per the AIM's 500–1,500 fpm guidance.</summary>
@@ -78,6 +79,12 @@ public static class FlightPhysics
     private const double FrdMissThresholdNm = 5.0;
     private const double FrdMissDepartureNm = 0.5;
     private const double DegToRad = Math.PI / 180.0;
+
+    /// <summary>Feet per minute per knot: one NM (<see cref="GeoMath.FeetPerNm"/>) per hour.</summary>
+    private const double FpmPerKt = GeoMath.FeetPerNm / 60.0;
+
+    /// <summary>The lowest the normal-angle descent cap goes for a fixed-wing aircraft (AIM 4-4-10.d).</summary>
+    private const double NormalDescentCapFloorFpm = 500.0;
     private const double NmPerDegLat = 60.0;
 
     public static void Update(AircraftState aircraft, double deltaSeconds) =>
@@ -593,15 +600,16 @@ public static class FlightPhysics
     /// puts its top of descent its drop at <see cref="TopOfDescentFtPerNm"/> plus <see cref="DecelNmPer10Kt"/> per 10 kt of
     /// deceleration before where its fix sequences; the aircraft holds level until it is inside the earliest one (within
     /// <see cref="TopOfDescentHoldBandNm"/> while it is already descending). Inside it descends at
-    /// <see cref="TopOfDescentFtPerNm"/> over the ground, at least the rate any ceiling needs to be met, capped at twice
-    /// <paramref name="standardRate"/>, with no minimum: a descent from inside the top of descent starts at once. Floors only
-    /// bound the target and never trigger a descent, and with no ceiling below the aircraft it holds level.
+    /// <see cref="TopOfDescentFtPerNm"/> over the ground, at least the rate any ceiling needs to be met, capped at
+    /// <paramref name="maxRateFpm"/> (<see cref="PlannedDescentMaxRate"/>), with no minimum: a descent from inside the top of
+    /// descent starts at once. Floors only bound the target and never trigger a descent, and with no ceiling below the aircraft
+    /// it holds level.
     /// </summary>
     private static double TopOfDescentRate(
         AircraftState aircraft,
         ReadOnlySpan<TopOfDescentCeiling> ceilings,
         double groundSpeedKts,
-        double standardRate
+        double maxRateFpm
     )
     {
         double marginNm = double.PositiveInfinity;
@@ -616,7 +624,7 @@ public static class FlightPhysics
 
             double decelNm = Math.Max(0, aircraft.IndicatedAirspeed - ceiling.SpeedKts) / 10.0 * DecelNmPer10Kt;
             marginNm = Math.Min(marginNm, ceiling.SequencingDistNm - (loseFt / TopOfDescentFtPerNm) - decelNm);
-            neededFpm = Math.Max(neededFpm, NeededClimbRate(loseFt, ceiling.SequencingDistNm, groundSpeedKts, standardRate) ?? 0);
+            neededFpm = Math.Max(neededFpm, NeededRate(loseFt, ceiling.SequencingDistNm, groundSpeedKts, maxRateFpm) ?? 0);
         }
 
         double holdBandNm = (aircraft.VerticalSpeed < 0) ? TopOfDescentHoldBandNm : 0;
@@ -626,7 +634,7 @@ public static class FlightPhysics
         }
 
         double pathFpm = TopOfDescentFtPerNm * groundSpeedKts / 60.0;
-        return Math.Min(Math.Max(pathFpm, neededFpm), standardRate * 2.0);
+        return Math.Min(Math.Max(pathFpm, neededFpm), maxRateFpm);
     }
 
     /// <summary>
@@ -686,7 +694,7 @@ public static class FlightPhysics
         }
 
         double standardRate = AircraftPerformance.DescentRate(aircraft.AircraftType, cat, aircraft.Altitude);
-        double rate = TopOfDescentRate(aircraft, ceilings, aircraft.GroundSpeed, standardRate);
+        double rate = TopOfDescentRate(aircraft, ceilings, aircraft.GroundSpeed, PlannedDescentMaxRate(aircraft, cat, standardRate));
         return (rate > 0) ? Math.Max(rate, scanRateFpm ?? 0) : 0;
     }
 
@@ -806,7 +814,8 @@ public static class FlightPhysics
         }
 
         double standardRate = AircraftPerformance.DescentRate(aircraft.AircraftType, cat, aircraft.Altitude);
-        aircraft.Targets.PlannedVerticalRate = DescentRateSigned(TopOfDescentRate(aircraft, buffer[..count], aircraft.GroundSpeed, standardRate));
+        double maxRateFpm = PlannedDescentMaxRate(aircraft, cat, standardRate);
+        aircraft.Targets.PlannedVerticalRate = DescentRateSigned(TopOfDescentRate(aircraft, buffer[..count], aircraft.GroundSpeed, maxRateFpm));
     }
 
     /// <summary>
@@ -1067,7 +1076,10 @@ public static class FlightPhysics
         double feetToBound = FeetShortOfBound(aircraft.Altitude, restriction, descending: false);
         if (feetToBound > 0)
         {
-            state.RateFpm = SteeperRate(state.RateFpm, BoundCrossingRate(feetToBound, leg.SequencingDistNm, aircraft.GroundSpeed, leg.StandardRate));
+            state.RateFpm = SteeperRate(
+                state.RateFpm,
+                BoundCrossingRate(feetToBound, leg.SequencingDistNm, aircraft.GroundSpeed, leg.StandardRate, leg.StandardRate * 2.0)
+            );
         }
     }
 
@@ -1181,7 +1193,15 @@ public static class FlightPhysics
     /// point the time is floored at one physics tick: on track the required rate holds steady and arrives on the last tick,
     /// never steepening into the level-off. Null when nothing is left to climb.
     /// </summary>
-    private static double? NeededClimbRate(double altDelta, double sequencingDistNm, double groundSpeedKts, double standardRate)
+    private static double? NeededClimbRate(double altDelta, double sequencingDistNm, double groundSpeedKts, double standardRate) =>
+        NeededRate(altDelta, sequencingDistNm, groundSpeedKts, standardRate * 2.0);
+
+    /// <summary>
+    /// The rate magnitude that covers <paramref name="altDelta"/> where the fix sequences, capped at
+    /// <paramref name="maxRateFpm"/>; the shared formula of <see cref="NeededClimbRate"/> (twice the standard rate) and the
+    /// descent planners (<see cref="PlannedDescentMaxRate"/>). Null when nothing is left to cover.
+    /// </summary>
+    private static double? NeededRate(double altDelta, double sequencingDistNm, double groundSpeedKts, double maxRateFpm)
     {
         if (altDelta <= 0)
         {
@@ -1189,7 +1209,7 @@ public static class FlightPhysics
         }
 
         double timeMinutes = sequencingDistNm / (groundSpeedKts / 60.0);
-        return Math.Min(altDelta / Math.Max(timeMinutes, 1.0 / 60), standardRate * 2.0);
+        return Math.Min(altDelta / Math.Max(timeMinutes, 1.0 / 60), maxRateFpm);
     }
 
     /// <summary>The steeper of two needed climb rates; null when neither is needed.</summary>
@@ -1296,10 +1316,12 @@ public static class FlightPhysics
     private readonly record struct DescentScanPlan(double? TargetFt, double? RateFpm);
 
     /// <summary>
-    /// A scanned fix's distance to where it sequences, the aircraft's standard descent rate, and whether the cleared
-    /// altitude meets the fix's bound (<see cref="ClearedAltitudeMeetingBound"/>).
+    /// A scanned fix's distance to where it sequences, the least the planner descends toward a bound it has time for
+    /// (<see cref="PlannedDescentFloorRate"/>), the most the planner may descend
+    /// at (<see cref="PlannedDescentMaxRate"/>), and whether the cleared altitude meets the fix's bound
+    /// (<see cref="ClearedAltitudeMeetingBound"/>).
     /// </summary>
-    private readonly record struct DescentScanLeg(double SequencingDistNm, double StandardRate, bool Met);
+    private readonly record struct DescentScanLeg(double SequencingDistNm, double FloorRateFpm, double MaxRateFpm, bool Met);
 
     /// <summary>A descent scan's running state (<see cref="PlanDescentScan"/>).</summary>
     private struct DescentScanState
@@ -1349,6 +1371,8 @@ public static class FlightPhysics
     {
         var state = new DescentScanState { TargetFt = aircraft.Targets.AssignedAltitude };
         double standardRate = AircraftPerformance.DescentRate(aircraft.AircraftType, cat, aircraft.Altitude);
+        double floorRateFpm = PlannedDescentFloorRate(aircraft, cat, standardRate);
+        double maxRateFpm = PlannedDescentMaxRate(aircraft, cat, standardRate);
         double cumulativeDistNm = 0;
         for (int i = start; i < route.Count; i++)
         {
@@ -1359,7 +1383,7 @@ public static class FlightPhysics
                 continue;
             }
 
-            var leg = new DescentScanLeg(SequencingDistanceNm(aircraft, route, i, cumulativeDistNm), standardRate, Met: false);
+            var leg = new DescentScanLeg(SequencingDistanceNm(aircraft, route, i, cumulativeDistNm), floorRateFpm, maxRateFpm, Met: false);
             ApplyBoundToDescentScan(aircraft, restriction, leg, ref state);
         }
 
@@ -1497,7 +1521,9 @@ public static class FlightPhysics
         }
 
         double feetToBound = FeetShortOfBound(aircraft.Altitude, restriction, descending: true);
-        return (feetToBound > 0) ? BoundCrossingRate(feetToBound, leg.SequencingDistNm, aircraft.GroundSpeed, leg.StandardRate) : null;
+        return (feetToBound > 0)
+            ? BoundCrossingRate(feetToBound, leg.SequencingDistNm, aircraft.GroundSpeed, leg.FloorRateFpm, leg.MaxRateFpm)
+            : null;
     }
 
     /// <summary>
@@ -1553,11 +1579,11 @@ public static class FlightPhysics
 
     /// <summary>
     /// The descent rate magnitude that reaches <paramref name="toFt"/> where the scanned fix sequences: the same formula as a
-    /// climb's (<see cref="NeededClimbRate"/>), capped at twice the standard rate with no minimum, since how a descent is
+    /// climb's (<see cref="NeededClimbRate"/>), capped at <see cref="PlannedDescentMaxRate"/> with no minimum, since how a descent is
     /// flown before the fix is the pilot's choice (AIM 4-4-10.e). Null when nothing is left to descend.
     /// </summary>
     private static double? NeededDescentRate(AircraftState aircraft, double toFt, DescentScanLeg leg) =>
-        NeededClimbRate(aircraft.Altitude - toFt, leg.SequencingDistNm, aircraft.GroundSpeed, leg.StandardRate);
+        NeededRate(aircraft.Altitude - toFt, leg.SequencingDistNm, aircraft.GroundSpeed, leg.MaxRateFpm);
 
     /// <summary>
     /// Past the fix of a floor, the aircraft resumes its cleared altitude at once, above the floors on the remaining route
@@ -2660,64 +2686,6 @@ public static class FlightPhysics
     private static double? ClearedAltitudeMeetingBound(AircraftState aircraft, CifpAltitudeRestriction restriction) =>
         NavigationCommandHandler.CrossingBoundMetByClearance(aircraft, restriction) ? NavigationCommandHandler.ClearedAltitude(aircraft) : null;
 
-    /// <summary>What a planner does with a restriction whose bound the cleared altitude may already meet.</summary>
-    private enum ClearedAltitudePlan
-    {
-        /// <summary>The bound is not met: the planner resolves the restriction itself.</summary>
-        NotMet,
-
-        /// <summary>The bound is met and the aircraft is at its cleared altitude, or it lies the planner's other way.</summary>
-        AlreadyThere,
-
-        /// <summary>The bound is met and the aircraft now flies to its cleared altitude; planning stops here.</summary>
-        Targeted,
-    }
-
-    /// <summary>
-    /// Flies to the cleared altitude when it already meets <paramref name="restriction"/>'s bound
-    /// (<see cref="ClearedAltitudeMeetingBound"/>). While the aircraft is still on the wrong side of the bound (climbing
-    /// below an at-or-above, descending above an at-or-below, outside a window) it must still be past the bound by the fix
-    /// (AIM 4-4-10.e), so the rate is the one that reaches the bound in <paramref name="sequencingDistNm"/>, the distance to
-    /// where the fix sequences (<see cref="SequencingDistanceNm"/>), never slower
-    /// than the standard rate (<see cref="BoundCrossingRate"/>). Once past the bound it flies at the profile rate.
-    /// </summary>
-    private static ClearedAltitudePlan PlanToClearedAltitude(
-        AircraftState aircraft,
-        AircraftCategory cat,
-        CifpAltitudeRestriction restriction,
-        double sequencingDistNm,
-        bool descending
-    )
-    {
-        if (ClearedAltitudeMeetingBound(aircraft, restriction) is not { } cleared)
-        {
-            return ClearedAltitudePlan.NotMet;
-        }
-
-        double feetToCleared = descending ? aircraft.Altitude - cleared : cleared - aircraft.Altitude;
-        if (feetToCleared <= AltitudeSnapFt)
-        {
-            return ClearedAltitudePlan.AlreadyThere;
-        }
-
-        aircraft.Targets.TargetAltitude = cleared;
-        double feetToBound = FeetShortOfBound(aircraft.Altitude, restriction, descending);
-        if (feetToBound > 0)
-        {
-            double standardRate = descending
-                ? AircraftPerformance.DescentRate(aircraft.AircraftType, cat, aircraft.Altitude)
-                : AircraftPerformance.ClimbRate(aircraft.AircraftType, cat, aircraft.Altitude);
-            double rate = BoundCrossingRate(feetToBound, sequencingDistNm, aircraft.GroundSpeed, standardRate);
-            aircraft.Targets.PlannedVerticalRate = descending ? -rate : rate;
-        }
-        else
-        {
-            aircraft.Targets.PlannedVerticalRate = null;
-        }
-
-        return ClearedAltitudePlan.Targeted;
-    }
-
     /// <summary>
     /// How far <paramref name="altitude"/> still is from the side of <paramref name="restriction"/>'s bound it is flying to:
     /// a descent's ceiling (at-or-below, a window's top), a climb's floor (at-or-above, a window's bottom). Zero or less once
@@ -2756,14 +2724,57 @@ public static class FlightPhysics
     }
 
     /// <summary>
-    /// The vertical rate that covers <paramref name="feetToBound"/> in <paramref name="distanceNm"/>, between the standard
-    /// rate and twice it; twice it when the sequencing point is less than six seconds away.
+    /// The vertical rate that covers <paramref name="feetToBound"/> in <paramref name="distanceNm"/>, between
+    /// <paramref name="floorRateFpm"/> (the standard rate for a climb, <see cref="PlannedDescentFloorRate"/> for a descent; never
+    /// above the maximum) and <paramref name="maxRateFpm"/> (twice the standard rate for a climb,
+    /// <see cref="PlannedDescentMaxRate"/> for a descent); the maximum when the sequencing point is less than six seconds away.
     /// </summary>
-    private static double BoundCrossingRate(double feetToBound, double distanceNm, double groundSpeedKts, double standardRate)
+    private static double BoundCrossingRate(double feetToBound, double distanceNm, double groundSpeedKts, double floorRateFpm, double maxRateFpm)
     {
         double timeMinutes = distanceNm / (groundSpeedKts / 60.0);
-        double maxRate = standardRate * 2.0;
-        return timeMinutes > 0.1 ? Math.Clamp(feetToBound / timeMinutes, standardRate, maxRate) : maxRate;
+        return (timeMinutes > 0.1) ? Math.Clamp(feetToBound / timeMinutes, Math.Min(floorRateFpm, maxRateFpm), maxRateFpm) : maxRateFpm;
+    }
+
+    /// <summary>
+    /// The least a descent planner flies toward a bound it has time for: <paramref name="standardRate"/>, no steeper than the
+    /// normal descent angle (<see cref="DescentAngleCapFpm"/>); the max angle is only for catching up.
+    /// </summary>
+    private static double PlannedDescentFloorRate(AircraftState aircraft, AircraftCategory cat, double standardRate) =>
+        Math.Min(standardRate, DescentAngleCapFpm(aircraft, cat, maxAngle: false));
+
+    /// <summary>
+    /// The most a descent planner (top of descent, the descent scan, a crossing's bound) may descend at: twice
+    /// <paramref name="standardRate"/>, no steeper than the maximum descent angle (<see cref="DescentAngleCapFpm"/>).
+    /// </summary>
+    private static double PlannedDescentMaxRate(AircraftState aircraft, AircraftCategory cat, double standardRate) =>
+        Math.Min(standardRate * 2.0, DescentAngleCapFpm(aircraft, cat, maxAngle: true));
+
+    /// <summary>
+    /// The descent rate (fpm) that flies a flight-path angle measured on true airspeed at every altitude: tan(angle) x TAS x
+    /// <see cref="FpmPerKt"/>, TAS from <see cref="WindInterpolator.IasToTas"/>. The angles are the owner's table (an aviation
+    /// consult's judgement values): jet 4 deg normal / 6 deg max, turboprop 5 / 7, piston 4 / 6; helicopters are exempt
+    /// (<see cref="double.MaxValue"/>). The normal-angle rate never goes below <see cref="NormalDescentCapFloorFpm"/>. The
+    /// normal angle caps every profile-rate descent but the final approach and landing phases' (<see cref="BaseVerticalRate"/>)
+    /// and floors a planner's bound crossing (<see cref="PlannedDescentFloorRate"/>); the max angle caps the planners'
+    /// catch-up rates (<see cref="PlannedDescentMaxRate"/>). Expedite and phase-commanded rates are never capped.
+    /// </summary>
+    private static double DescentAngleCapFpm(AircraftState aircraft, AircraftCategory cat, bool maxAngle)
+    {
+        if (cat == AircraftCategory.Helicopter)
+        {
+            return double.MaxValue;
+        }
+
+        (double normalDeg, double maxDeg) = cat switch
+        {
+            AircraftCategory.Turboprop => (5.0, 7.0),
+            AircraftCategory.Jet or AircraftCategory.Piston => (4.0, 6.0),
+            _ => throw new UnreachableException($"no descent angles for {cat}"),
+        };
+
+        double tasKts = WindInterpolator.IasToTas(aircraft.IndicatedAirspeed, aircraft.Altitude);
+        double rateFpm = Math.Tan((maxAngle ? maxDeg : normalDeg) * DegToRad) * tasKts * FpmPerKt;
+        return maxAngle ? rateFpm : Math.Max(rateFpm, NormalDescentCapFloorFpm);
     }
 
     /// <summary>
@@ -3655,7 +3666,7 @@ public static class FlightPhysics
 
         bool climbing = diff > 0;
 
-        // AIM 4-4-10.4: fly the optimum rate to 1,000 ft above/below the assigned altitude,
+        // AIM 4-4-10.d: fly the optimum rate to 1,000 ft above/below the assigned altitude,
         // "and then attempt to descend or climb at a rate of between 500 and 1,500 fpm until
         // the assigned altitude is reached." Taper proportionally to the remaining altitude
         // (1,500 fpm entering the band, floored at 500) so the Mode C readout winds down
@@ -3711,6 +3722,12 @@ public static class FlightPhysics
         if (aircraft.Procedure.IsExpediting)
         {
             rate = CategoryPerformance.ExpediteVerticalRate(cat, rate, climbing);
+        }
+        else if (!climbing && (aircraft.Phases?.CurrentPhase is not (FinalApproachPhase or LandingPhase)))
+        {
+            // A profile-rate descent flies no steeper than the normal descent angle; expedite scales the uncapped rate, and
+            // the final approach and landing phases' profile-rate segments (the glidepath and flare) are their own
+            rate = Math.Min(rate, DescentAngleCapFpm(aircraft, cat, maxAngle: false));
         }
 
         return (rate, true);
