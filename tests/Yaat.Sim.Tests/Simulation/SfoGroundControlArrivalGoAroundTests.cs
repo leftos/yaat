@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
 
@@ -299,5 +300,37 @@ public class SfoGroundControlArrivalGoAroundTests(ITestOutputHelper output)
         string seen = string.Join(", ", phases.OrderBy(n => n, StringComparer.Ordinal));
         Assert.False(HasGoAround(phases), $"SKW5416 went around for SWA2644's crossing of 28L, which clears in time. Phases seen: {seen}.");
         Assert.True(phases.Contains("LandingPhase"), $"SKW5416 never reached LandingPhase behind SWA2644's crossing. Phases seen: {seen}.");
+    }
+
+    /// <summary>
+    /// N346G is recorded holding short of taxiway E and cleared for takeoff there (<c>TAXI C E 28R HS E</c> at t=83,
+    /// <c>CTO</c> at t=228). The hold-short target "E" is a taxiway, so the runway-table miss is the designed probe
+    /// that selects <c>TakeoffFromTaxiwayHold</c>; it must not be reported as a runway-lookup failure.
+    /// </summary>
+    [Fact]
+    public void RecordedCtoAtTaxiwayHoldShort_LogsNoRunwayLookupFailure()
+    {
+        RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
+        Assert.NotNull(archive);
+        using (archive)
+        {
+            TestVnasData.EnsureInitialized();
+            var capture = WarningLogCapture.Install();
+            var engine = new SimulationEngine(
+                RecordingGroundData.Evergreen("CTO at a taxiway hold short asks the runway table quietly"),
+                PushPlanStore.CreateShipped()
+            );
+            engine.Replay(archive.ToBaseSessionRecording(), 229); // N346G: TAXI C E 28R HS E at t=83, CTO at t=228
+
+            // The clearance went through: the implicit taxi took N346G onto E toward the 28R hold line with the CTO
+            // stored, so it is taxying rather than still holding short of the taxiway.
+            AircraftState? aircraft = engine.FindAircraft("N346G");
+            Assert.NotNull(aircraft);
+            Assert.Equal("28R", aircraft!.Phases?.AssignedRunway?.Designator);
+            Assert.NotNull(aircraft.Phases?.DepartureClearance);
+            Assert.IsNotType<HoldingShortPhase>(aircraft.Phases?.CurrentPhase);
+
+            Assert.DoesNotContain(capture.Warnings, warning => warning.Contains("Runway lookup failed for N346G", StringComparison.Ordinal));
+        }
     }
 }

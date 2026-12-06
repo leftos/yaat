@@ -68,6 +68,26 @@ public class ApproachTransitionTests(ITestOutputHelper output)
         Assert.InRange(mapDistance!.Value, 0.0, 1.5);
     }
 
+    // --- Runway-fix MAPs (RWxx) carry no resolvable position ---
+
+    [Fact]
+    public void ExtractMapDistance_KsfoI28R_RunwayFixMapLogsNoMissingFixWarning()
+    {
+        NavigationDatabase? navDb = GetNavDb();
+        Assert.NotNull(navDb);
+        var capture = WarningLogCapture.Install();
+        CifpApproachProcedure? procedure = navDb!.GetApproach("KSFO", "I28R"); // MAP leg is RW28R (CF)
+        Assert.NotNull(procedure);
+        RunwayInfo? runway = navDb.GetRunway("KSFO", "28R");
+        Assert.NotNull(runway);
+
+        CifpLeg mapLeg = Assert.Single(procedure!.CommonLegs, leg => leg.FixRole == CifpFixRole.MAP);
+        Assert.Equal("RW28R", mapLeg.FixIdentifier);
+
+        Assert.Null(ApproachCommandHandler.ExtractMapDistance(procedure, runway!));
+        Assert.DoesNotContain(capture.Warnings, warning => warning.Contains("'RW28R'", StringComparison.Ordinal));
+    }
+
     // --- SelectBestTransition ---
 
     [Fact]

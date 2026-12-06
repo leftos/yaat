@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Yaat.Sim.Commands.Arguments;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Pathfinding;
@@ -627,9 +628,13 @@ internal static class DepartureClearanceHandler
             return new CommandResult(false, "Hold short point has no runway assigned");
         }
 
-        RunwayInfo? runway = CommandDispatcher.ResolveRunway(aircraft, runwayId);
+        // A taxiway hold short's miss is the designed probe that selects TakeoffFromTaxiwayHold; a runway designator that
+        // misses is a real error, reported below.
+        RunwayInfo? runway = CommandDispatcher.FindRunway(aircraft, runwayId);
         if (runway is null)
         {
+            LogMissingRunwayTarget(aircraft, runwayId);
+
             // Target is a taxiway (e.g., "HS E"), not a runway. A CTO there, or a LUAW with a runway assigned or named, taxis onto it.
             if (
                 (GroundCommandHandler.HeldShortTaxiway(aircraft) is { } heldTaxiway)
@@ -710,6 +715,18 @@ internal static class DepartureClearanceHandler
         }
 
         phases.LineUpIntersectionTaxiway = RunwayEntryPoint.Resolve(layout, hold.NodeId, runway.Designator, aircraft.Ground.CurrentTaxiway);
+    }
+
+    /// <summary>
+    /// Reports the runway lookup's miss when the hold-short target is a runway designator the airport does not have, a real
+    /// error; a taxiway target is the probe the miss answers (<see cref="TakeoffFromTaxiwayHold"/>), so it stays quiet.
+    /// </summary>
+    private static void LogMissingRunwayTarget(AircraftState aircraft, string runwayId)
+    {
+        if ((GroundCommandHandler.HeldShortTaxiway(aircraft) is null) && (RunwayArgument.TryParse(runwayId) is not null))
+        {
+            CommandDispatcher.LogRunwayLookupMiss(aircraft, runwayId);
+        }
     }
 
     /// <summary>

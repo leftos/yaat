@@ -5355,7 +5355,21 @@ public static class CommandDispatcher
     internal static RunwayInfo? ResolveRunway(AircraftState aircraft, string runwayId)
     {
         RunwayInfo? result = FindRunway(aircraft, runwayId);
-        if ((result is null) && (RunwayAirportId(aircraft) is { } airportId))
+        if (result is null)
+        {
+            LogRunwayLookupMiss(aircraft, runwayId);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// <see cref="ResolveRunway"/>'s miss warning, for a caller that ran <see cref="FindRunway"/> itself and knows the miss is a
+    /// real error rather than the expected answer.
+    /// </summary>
+    internal static void LogRunwayLookupMiss(AircraftState aircraft, string runwayId)
+    {
+        if (RunwayAirportId(aircraft) is { } airportId)
         {
             var parsed = RunwayIdentifier.Parse(runwayId);
             Log.LogWarning(
@@ -5367,8 +5381,6 @@ public static class CommandDispatcher
                 parsed.End2
             );
         }
-
-        return result;
     }
 
     /// <summary>

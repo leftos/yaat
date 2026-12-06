@@ -138,6 +138,42 @@ public class DepartureClearanceHandlerTests
         Assert.Contains("runway heading", result.Message!);
     }
 
+    /// <summary>
+    /// A hold-short target that names a runway the airport does not have (KOAK has 10L/28R and 10R/28L, no 28C) is a real
+    /// miss, not the taxiway probe: the old warning is logged again, and the branch taken is the non-taxiway one — the
+    /// hold short is satisfied and the clearance stored on the route, which this aircraft has none of.
+    /// </summary>
+    [Fact]
+    public void TryDepartureClearance_RunwayDesignatorHoldShortThatMisses_LogsRunwayLookupFailure()
+    {
+        AircraftState ac = MakeAircraft();
+        HoldingShortPhase holding = MakeHoldingShort(runway: "28C");
+        ac.Phases!.Add(holding);
+        ac.Phases.Start(MinCtx(ac));
+        var capture = WarningLogCapture.Install();
+
+        CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
+            ac,
+            holding,
+            ClearanceType.ClearedForTakeoff,
+            new RunwayHeadingDeparture(),
+            null,
+            requestedRunway: null,
+            TestDispatch.Context(Random.Shared),
+            TestDispatch.EmptyTaxi,
+            Logger
+        );
+
+        Assert.False(result.Success);
+        Assert.Equal("No taxi route assigned", result.Message);
+
+        // Two identical lines, as before the quiet lookup: this branch's lookup and TryDepartureClearance's
+        // occupancy probe both resolve the hold-short target while the aircraft is still held short.
+        var misses = capture.Warnings.Where(w => w.Contains("Runway lookup failed", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, misses.Count);
+        Assert.All(misses, warning => Assert.Contains("runway '28C' not found at OAK", warning));
+    }
+
     [Fact]
     public void TryDepartureClearance_FromHoldingShort_CTO_OmitsLuawPhase()
     {

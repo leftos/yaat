@@ -2063,7 +2063,8 @@ public static class ApproachCommandHandler
 
     /// <summary>
     /// Computes the distance (nm) from the MAP fix to the runway threshold.
-    /// Returns null if no MAP fix found or its position can't be resolved.
+    /// Returns null if no MAP fix found, the MAP is a runway fix (which carries no resolvable position), or its
+    /// position can't be resolved.
     /// </summary>
     public static double? ExtractMapDistance(CifpApproachProcedure procedure, RunwayInfo runway)
     {
@@ -2071,6 +2072,14 @@ public static class ApproachCommandHandler
         foreach (CifpLeg leg in procedure.CommonLegs)
         {
             if (leg.FixRole != CifpFixRole.MAP || string.IsNullOrEmpty(leg.FixIdentifier))
+            {
+                continue;
+            }
+
+            // A runway-fix MAP (RW28R) carries no position: the CIFP has none for it and no fix table has it, so
+            // resolving it only logs a miss. ExtractMapAltitude treats the same legs as having no value;
+            // FinalApproachPhase deliberately falls back to its 0.5 nm default.
+            if (IsRunwayFixIdentifier(leg.FixIdentifier))
             {
                 continue;
             }
@@ -2086,6 +2095,17 @@ public static class ApproachCommandHandler
 
         return null;
     }
+
+    /// <summary>
+    /// Whether a MAP leg's fix identifier is a runway end ("RW28R"), matched exactly as ARINC 424 spells it: two digits and
+    /// an optional L/C/R. RWF (a navaid) and RWLND (a waypoint) are real fix names, so the prefix alone will not do.
+    /// </summary>
+    private static bool IsRunwayFixIdentifier(string fixIdentifier) =>
+        (fixIdentifier.Length is 4 or 5)
+        && fixIdentifier.StartsWith("RW", StringComparison.Ordinal)
+        && char.IsAsciiDigit(fixIdentifier[2])
+        && char.IsAsciiDigit(fixIdentifier[3])
+        && ((fixIdentifier.Length == 4) || (fixIdentifier[4] is 'L' or 'R' or 'C'));
 
     internal static List<ApproachFix> BuildMissedApproachFixes(CifpApproachProcedure procedure)
     {
