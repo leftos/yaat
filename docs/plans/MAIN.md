@@ -4,6 +4,7 @@
 
 ## Do first
 
+- [ ] YAAT-3542 Make CrcJoinSessionTests' tower-cab rejoin-while-ending test load-proof — Urgent · Command parser and queue
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
 
 ## Descent angle cap (feat/descent-angle-cap)
@@ -961,6 +962,12 @@
 - [ ] YAAT-2880 Let a scenario preset gate RDAUTO behind a WAIT
 - [ ] YAAT-2950 Typed VP does not accept the CRC F9 form (BOS*BTV C172/G 065)
 - [ ] YAAT-2957 Typed DA ignores the facility scratchpad length that CRC DA applies
+- [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
+- [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
+- [ ] YAAT-3540 Give LinedUpAircraft's OAK 28R the real runway ends
+- [ ] YAAT-3541 CTOPP with a direct in the same transmission drops the direct silently
+- [ ] YAAT-3543 Give a conditioned CTO's queued direct the departure turn gate
+- [ ] YAAT-3544 Say the departure changed when MLT/MRT on the ground drops a queued direct
 
 ## Speed control and performance limits
 
@@ -996,8 +1003,7 @@
 - [ ] YAAT-2365 DEPART drops route fixes without applying their pending speed reverts
 - [ ] YAAT-3153 Approaches slow late and abruptly on the 3° path (about 2 kt/s near 1,000 ft AGL)
 
-### 2 Refinements and rulings (6/28 done)
-- [/] YAAT-189 Model 14 CFR 91.117(b) 200 kt near Class C/D airports · release vNext
+### 2 Refinements and rulings (8/28 done)
 - [ ] YAAT-490 Give the A388 a real performance profile so the speed picker offers its cruise Mach
 - [ ] YAAT-1584 Correct rotation speeds that stay on raw profile data when the approach speed comes from the ACD (PC12 Vr 110)
 - [ ] YAAT-1607 Advise unable when a climb puts an assigned speed above Vmo/Mmo
@@ -1015,7 +1021,6 @@
 - [ ] YAAT-1938 Slow ahead of a falling Vmo band under any assigned speed, not only SMAX
 - [ ] YAAT-1939 Fly GLEX Mmo by altitude above 35,000 ft (Mach bands)
 - [ ] YAAT-2179 Rule whether a slow type flies min(own schedule, limit) at a SID or STAR at-or-below speed
-- [ ] YAAT-3515 Decide whether a crossing speed above 200 is ATC approval inside a Class C/D cylinder · release vNext
 - [ ] YAAT-3516 Give heavies their 91.117(d) minimum-safe-speed relief
 
 ### 3 Hygiene and tests (0/8 done)
@@ -1551,9 +1556,8 @@
 
 ## Scenarios, spawning and fleets
 
-### 1 Defects (5/13 done)
+### 1 Defects (6/13 done)
 - [ ] YAAT-1591 Check the generator's fallback callsigns against the callsigns in use
-- [/] YAAT-184 Pick an operating airline for a typed ADD from airline-fleets data · release vNext
 - [ ] YAAT-2777 Hold a due runway-start spawn while the runway is occupied · release vNext
 - [ ] YAAT-3229 Check whether ARWY initialization triggers fire when a scenario loads
 - [ ] YAAT-2940 Retry or re-issue a runway spawn's preset CTO refused because another spawn is on the runway · release vNext
@@ -1573,10 +1577,7 @@
 
 ## Client UI: views, menus and windows
 
-### 1 Defects (6/40 done)
-- [/] YAAT-100 Fix scenario-activation leftovers: Save-As JSON paths, dead assignment · release vNext
-- [ ] YAAT-159 Keep the last flight-rules situation as the classifier hysteresis input · release vNext
-- [/] YAAT-165 Async load client leftovers: early Unload refusal, stale LoadId · release vNext
+### 1 Defects (9/40 done)
 - [ ] YAAT-344 Bundle import: reject a favorite set with no name instead of throwing in the planner
 - [ ] YAAT-380 Settings: block other windows after OnOpened's layout work, not before
 - [ ] YAAT-2327 AtomicFile.WriteAllText leaves its .tmp file behind when the write fails
@@ -1609,8 +1610,7 @@
 - [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
 - [ ] YAAT-3203 A short callsign after a STARS scratchpad entry is read as scratchpad text · release vNext
 
-### 2 Refinements and rulings (22/36 done)
-- [ ] YAAT-99 Add the ATPA in-trail line to EuroScope tags; required view-model ctor params · release vNext
+### 2 Refinements and rulings (23/36 done)
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
 - [ ] YAAT-105 Show the sim's Zulu clock on the Radar and Ground views, CRC-style · release vNext
 - [ ] YAAT-340 Quick commands as an Import / Export hub item type
@@ -1680,7 +1680,10 @@
 - [ ] YAAT-3478 Settings shows and exports a stale TDLS theme after a Facility Menu toggle made while it is open
 - [ ] YAAT-3484 Draw ERAM readouts in the Response Area box instead of the Feedback area
 - [ ] YAAT-3485 List the Radar entry keys Enter, Backspace, Up and Down in the Settings keybind clash check
-- [ ] YAAT-3532 Stash the scenario JSON for Save-As only on a successful load, and clear it on unload
+- [ ] YAAT-3534 Seed the IFR arrival latch for an aircraft spawned in a hold
+- [ ] YAAT-3535 Reset the situation latch when the flight plan's destination changes
+- [ ] YAAT-3538 Refuse Apply in the generators editor after the room's scenario changes
+- [ ] YAAT-3539 Retire a scenario load whose result arrives before its first progress event
 
 ## Client-driver MCP and automation pipe
 
