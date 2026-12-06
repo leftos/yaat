@@ -319,6 +319,73 @@ public class ChainAbortAndCompletionTests
         Assert.DoesNotContain(ac.Queue.Blocks, b => !b.IsApplied && (b.Description ?? "").Contains("SQ", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// YAAT-93: a fired block's later command that the phase its driver installed refuses (FH 270 once TAXI B3 starts the taxi)
+    /// refuses the whole block: nothing of it applies, one warning carries the refusal and the rest of the transmission is
+    /// discarded.
+    /// </summary>
+    [Fact]
+    public void Queued_LaterCommandRejectedByInstalledPhase_DiscardsRemainder()
+    {
+        SimulationEngine? engine = BuildEngine();
+        if (engine is null)
+        {
+            _output.WriteLine("Skipped: OAK layout not available");
+            return;
+        }
+
+        AircraftState ac = AddParkedWithPhase(engine, "CHN209");
+        CommandResult result = engine.SendCommand(ac.Callsign, "PUSH; TAXI B3, FH 270; SQ");
+        Assert.True(result.Success, result.Message);
+
+        // Pushback runs ~25-30 s; the TAXI B3, FH 270 block fires right after it settles idle.
+        TickUntil(engine, 90, () => _warnings.Count > 0);
+        DumpQueue(ac);
+        _output.WriteLine($"warnings=[{string.Join(" | ", _warnings)}]");
+
+        Assert.Single(_warnings, w => w.Contains("rest of transmission discarded", StringComparison.Ordinal));
+        Assert.Equal(7654u, ac.Transponder.Code);
+        Assert.DoesNotContain(ac.Queue.Blocks, b => !b.IsApplied && (b.Description ?? "").Contains("SQ", StringComparison.Ordinal));
+        Assert.Null(ac.Targets.AssignedMagneticHeading);
+        Assert.IsNotType<TaxiingPhase>(ac.Phases?.CurrentPhase);
+        Assert.Null(ac.Ground.AssignedTaxiRoute);
+    }
+
+    /// <summary>
+    /// YAAT-93: a refused fired block ("FH 270, SPD 15": no type flies 15 kt) applies nothing — the heading ahead of the
+    /// refused speed included — and discards only its own transmission's remainder; a block another transmission queued stays.
+    /// </summary>
+    [Fact]
+    public void Queued_RefusedBlock_LeavesAnotherTransmissionsQueuedBlockAlive()
+    {
+        SimulationEngine? engine = BuildEngine();
+        if (engine is null)
+        {
+            _output.WriteLine("Skipped: OAK layout not available");
+            return;
+        }
+
+        AircraftState ac = AddAirborne(engine, "CHN210");
+        CommandResult r0 = engine.SendCommand(ac.Callsign, "DCT OAK");
+        Assert.True(r0.Success, r0.Message);
+        // Another transmission: an unreachable-level conditional (the aircraft stays at 5000), so it never fires.
+        CommandResult r1 = engine.SendCommand(ac.Callsign, "LV 100 SQ");
+        Assert.True(r1.Success, r1.Message);
+        CommandResult r2 = engine.SendCommand(ac.Callsign, "AT OAK FH 270, SPD 15; SQ 1234");
+        Assert.True(r2.Success, r2.Message);
+        MagneticHeading? headingBefore = ac.Targets.AssignedMagneticHeading;
+
+        TickUntil(engine, 240, () => _warnings.Count > 0);
+        DumpQueue(ac);
+        _output.WriteLine($"warnings=[{string.Join(" | ", _warnings)}]");
+
+        Assert.Single(_warnings, w => w.Contains("rest of transmission discarded", StringComparison.Ordinal));
+        Assert.Equal(headingBefore, ac.Targets.AssignedMagneticHeading);
+        Assert.Null(ac.Targets.AssignedSpeed);
+        Assert.DoesNotContain(ac.Queue.Blocks, b => !b.IsApplied && (b.Description ?? "").Contains("1234", StringComparison.Ordinal));
+        Assert.Contains(ac.Queue.Blocks, b => !b.IsApplied && (b.Description ?? "").Contains("SQ", StringComparison.Ordinal));
+    }
+
     /// <summary>Ground-entity notify path: an AT-taxiway block that fails discards its chain-mates.</summary>
     [Fact]
     public void GroundEntityTriggerFailure_DiscardsRemainder()
@@ -383,11 +450,11 @@ public class ChainAbortAndCompletionTests
     }
 
     /// <summary>
-    /// Parallel siblings: when one command of a `,` block fails, applied siblings stay applied,
-    /// the block counts failed, and the chain remainder is discarded.
+    /// Parallel siblings: when one command of a `,` block fails, the block was judged whole on a dry-run copy first, so
+    /// none of its commands applies, the block counts failed, and the chain remainder is discarded.
     /// </summary>
     [Fact]
-    public void ParallelSiblingFailure_DiscardsRemainder_KeepsAppliedSibling()
+    public void ParallelSiblingFailure_DiscardsRemainder_AppliesNothing()
     {
         SimulationEngine? engine = BuildEngine();
         if (engine is null)
@@ -399,13 +466,15 @@ public class ChainAbortAndCompletionTests
         AircraftState ac = AddAirborne(engine, "CHN206");
         CommandResult result = engine.SendCommand(ac.Callsign, "CM 5000; FH 090, TAXI ZZ; SQ");
         Assert.True(result.Success, result.Message);
+        TrueHeading? targetBefore = ac.Targets.TargetTrueHeading;
 
         TickUntil(engine, 10, () => _warnings.Count > 0);
         DumpQueue(ac);
         _output.WriteLine($"warnings=[{string.Join(" | ", _warnings)}]");
 
-        Assert.True(_warnings.Count > 0, "FH 090, TAXI ZZ never fired/failed");
-        Assert.NotNull(ac.Targets.TargetTrueHeading);
+        Assert.Single(_warnings, w => w.Contains("rest of transmission discarded", StringComparison.Ordinal));
+        Assert.Null(ac.Targets.AssignedMagneticHeading);
+        Assert.Equal(targetBefore, ac.Targets.TargetTrueHeading);
         Assert.Equal(7654u, ac.Transponder.Code);
         Assert.DoesNotContain(ac.Queue.Blocks, b => !b.IsApplied && (b.Description ?? "").Contains("SQ", StringComparison.Ordinal));
     }

@@ -425,8 +425,8 @@ public class CompoundTowerCommandTests
     /// <summary>
     /// `CTO, R270` — the RPO means the departure modifier `CTO MR270`. Applied as typed, the turn would go in
     /// ahead of the takeoff chain and never complete on a stationary aircraft, wedging every phase behind it and
-    /// leaving CTO/CTOC refused. The block must fail with no MakeTurnPhase anywhere in the list, and the takeoff
-    /// clearance the driver applied before the sibling failed must still be cancellable with CTOC.
+    /// leaving CTO/CTOC refused. The turn's refusal refuses the whole transmission (YAAT-93): no MakeTurnPhase anywhere
+    /// in the list, no takeoff clearance, and a following CTO still applies.
     /// </summary>
     [Fact]
     public void CtoComma_R270_OnGround_DoesNotWedge()
@@ -447,21 +447,20 @@ public class CompoundTowerCommandTests
         Assert.False(result.Success, $"CTO, R270 should be refused on the ground but got: {result.Message}");
         Assert.DoesNotContain(ac.Phases!.Phases, p => p is MakeTurnPhase);
 
-        // CTO applied before the sibling turn failed: the lineup phase's takeoff-clearance requirement is satisfied.
+        // The turn's refusal refuses the whole transmission: the takeoff clearance did not apply either.
         LinedUpAndWaitingPhase lineUp = Assert.IsType<LinedUpAndWaitingPhase>(ac.Phases.CurrentPhase);
-        Assert.True(
+        Assert.False(
             lineUp.Requirements.Single(r => r.Type == ClearanceType.ClearedForTakeoff).IsSatisfied,
-            "CTO was applied before the sibling failed, so the takeoff clearance requirement should be satisfied"
+            "The refused transmission must not satisfy the takeoff clearance requirement"
         );
 
-        CommandResult ctoc = CommandDispatcher.DispatchCompound(
-            Block(new CancelTakeoffClearanceCommand()),
-            ac,
-            TestDispatch.Context(new Random(42), validateDctFixes: false)
-        );
+        // Nothing is wedged: a following plain CTO applies.
+        ParseResult<CompoundCommand> cto = CommandParser.ParseCompound("CTO", ac.FlightPlan.Route);
+        Assert.True(cto.IsSuccess, $"Parse failed: {cto.Reason}");
+        CommandResult ctoResult = CommandDispatcher.DispatchCompound(cto.Value!, ac, TestDispatch.Context(new Random(42), validateDctFixes: false));
 
-        _output.WriteLine($"CTOC: Success={ctoc.Success} Message={ctoc.Message}");
-        Assert.True(ctoc.Success, $"CTOC should cancel the takeoff clearance CTO applied but got: {ctoc.Message}");
-        Assert.False(lineUp.Requirements.Single(r => r.Type == ClearanceType.ClearedForTakeoff).IsSatisfied);
+        _output.WriteLine($"CTO: Success={ctoResult.Success} Message={ctoResult.Message}");
+        Assert.True(ctoResult.Success, $"CTO after the refused transmission should apply but got: {ctoResult.Message}");
+        Assert.True(lineUp.Requirements.Single(r => r.Type == ClearanceType.ClearedForTakeoff).IsSatisfied);
     }
 }

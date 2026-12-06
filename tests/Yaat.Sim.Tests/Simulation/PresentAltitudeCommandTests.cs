@@ -1,6 +1,7 @@
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
@@ -312,24 +313,38 @@ public class PresentAltitudeCommandTests : IDisposable
     }
 
     /// <summary>
-    /// A PA refused beside a clearance that applies (lined up with an earlier CM 050, then "CTO, PA": the takeoff phase refuses
-    /// the PA) states no altitude: the CM's 5,000 is not what PA assigned.
+    /// A PA refused beside a clearance (lined up with an earlier CM 050, then "CTO, PA": the lined-up phase refuses the PA)
+    /// refuses the whole transmission: the takeoff clearance does not apply, and no readback states an altitude — the CM's
+    /// 5,000 is not what PA assigned.
     /// </summary>
     [Fact]
-    public void RefusedBesideAnAppliedClearance_ReadsBackNoAltitude()
+    public void RefusedBesideAClearance_RefusesTheTransmissionAndReadsBackNoAltitude()
     {
-        AircraftState ac = MakeOnRunway(new LinedUpAndWaitingPhase());
+        AircraftState ac = LinedUpAircraft.AtOak28R("TEST1");
         ac.Targets.AssignedAltitude = 5000;
-        CompoundCommand compound = ParseOk("CTO, PA");
-        var result = new CommandResult(true, $"Cleared for takeoff, unable Maintain present altitude: {TakeoffPhase.PresentAltitudeOnRunwayRefusal}");
+        var engine = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped())
+        {
+            Scenario = new SimScenarioState
+            {
+                ScenarioId = "pa-beside-cto",
+                ScenarioName = "pa-beside-cto",
+                RngSeed = 1,
+                OriginalScenarioJson = "{}",
+                PrimaryAirportId = "OAK",
+            },
+        };
+        engine.World.AddAircraft(ac);
 
-        PilotSpeechText? readback = PilotResponder.BuildReadbackAsApplied(compound, result, ac, PilotSpeechContext.Canonical, ActiveRunways.Empty);
+        // The production path: the engine dispatches and queues the pilot's read-back only for a successful dispatch.
+        CommandResult result = engine.SendCommand(ac.Callsign, "CTO, PA");
 
-        Assert.NotNull(readback);
-        _output.WriteLine(readback.Terminal);
-        Assert.DoesNotContain("maintain 5000", readback.Terminal, StringComparison.Ordinal);
-        Assert.DoesNotContain("maintain 5,000", readback.Terminal, StringComparison.Ordinal);
-        Assert.DoesNotContain($"maintain {PhraseologyVerbalizer.AltitudeWords(5000)}", readback.Tts, StringComparison.Ordinal);
+        _output.WriteLine($"CTO, PA: Success={result.Success} Message={result.Message}");
+        _output.WriteLine($"pending: [{string.Join(" | ", ac.PendingPilotTransmissions.Select(t => $"{t.Kind}: {t.Text}"))}]");
+        Assert.False(result.Success, result.Message);
+        Assert.StartsWith("unable", result.Message, StringComparison.Ordinal);
+        Assert.False(Assert.IsType<LinedUpAndWaitingPhase>(ac.Phases!.CurrentPhase).HasTakeoffClearance);
+        Assert.DoesNotContain(ac.PendingPilotTransmissions, t => t.Kind == PilotTransmissionKind.Readback);
+        Assert.DoesNotContain(ac.PendingPilotTransmissions, t => t.Text.Contains("maintain 5,000", StringComparison.Ordinal));
     }
 
     [Fact]
