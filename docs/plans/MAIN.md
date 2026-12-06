@@ -9,7 +9,7 @@
 ## Descent angle cap (feat/descent-angle-cap)
 
 - [ ] YAAT-188 Cap descent by angle in UpdateDescentPlanning · release vNext
-  - [/] YAAT-3509 Cap planner and profile descent rates by flight-path angle
+  - [ ] YAAT-3522 Merge feat/descent-angle-cap to main (#1434)
 
 ## PUSHP command (feat/pushp-command)
 
@@ -857,9 +857,8 @@
 
 ## Replay, snapshots and recordings
 
-### 1 Defects (6/34 done)
+### 1 Defects (7/34 done)
 - [ ] YAAT-2290 Replaying a solo server recording from t=0 loses the load-time auto-track state
-- [/] YAAT-84 Fix recording-load oddities: version label, future log lines, stuck landers · release vNext
 - [ ] YAAT-430 A restored or deferred AI-controller dispatch uses the student's facility hint, not the controller's
 - [ ] YAAT-726 Bug bundle's rebuilt replay sends landed arrivals around (N462NX, FDX109)
 - [ ] YAAT-774 Broadcast WeatherChanged at the end of a rewind so clients show the rewound weather · release vNext
