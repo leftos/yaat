@@ -940,7 +940,7 @@
 - [ ] YAAT-3135 Carry the issuer's identity on queued blocks so a deferred TRACK in a mixed block acts as the issuer
 - [ ] YAAT-3136 Refuse a WAIT-held TRACK or RD at issue when the issuer has no active position
 - [ ] YAAT-3204 A WAIT EAPP firing on the same sub-tick after a WAIT CAPP still fires
-- [ ] YAAT-3520 Order-dependent queued fire, TLDCT beside CTO, speed gate inside the FAF, DispatchCompoundBody size
+- [ ] YAAT-3520 Order-dependent queued fire, TLDCT beside CTO, speed gate inside the FAF, DispatchCompoundBody size · release vNext+1
 
 ### 3 Hygiene and tests (1/9 done)
 - [ ] YAAT-90 Trim applied ground blocks; cover EL/ER/ET in the dry-run ground guard · release vNext
@@ -1015,10 +1015,10 @@
 - [ ] YAAT-1938 Slow ahead of a falling Vmo band under any assigned speed, not only SMAX
 - [ ] YAAT-1939 Fly GLEX Mmo by altitude above 35,000 ft (Mach bands)
 - [ ] YAAT-2179 Rule whether a slow type flies min(own schedule, limit) at a SID or STAR at-or-below speed
-- [ ] YAAT-3515 Decide whether a crossing speed above 200 is ATC approval inside a Class C/D cylinder
+- [ ] YAAT-3515 Decide whether a crossing speed above 200 is ATC approval inside a Class C/D cylinder · release vNext
 - [ ] YAAT-3516 Give heavies their 91.117(d) minimum-safe-speed relief
 
-### 3 Hygiene and tests (0/7 done)
+### 3 Hygiene and tests (0/8 done)
 - [ ] YAAT-117 Split FlightPhysics.UpdateSpeed into layer helpers (complexity ≤8)
 - [ ] YAAT-1682 Split FlightPhysics.UpdateNavigation under the 100-line limit
 - [ ] YAAT-1687 Split DispatchCrossFix under 100 lines
@@ -1026,6 +1026,7 @@
 - [ ] YAAT-1804 Measure the per-tick cost of FinalGateRunway for every arrival with a route
 - [ ] YAAT-1897 Speed flyout: an unprofiled jet at FL650 gets knots but no Mach rows (non-monotonic SpeedValues)
 - [ ] YAAT-1921 Keep an id-0 crossing controller-set when its Mach revert has moved on, or drop id-0 block support
+- [ ] YAAT-3533 Split DispatchDepartFix, StampConstrainedDirectFix, ApplyConstrainedForceDirectTo and CaptureSpeedRevert under complexity 8
 
 ### No milestone
 - [ ] YAAT-1680 Fly the climb IAS schedule, not Vmo, while a Mach is held below the crossover
@@ -1213,7 +1214,7 @@
 - [ ] YAAT-3450 Keep the approach on a DCT with a crossing issued inside a hold-in-lieu or procedure turn
 - [ ] YAAT-3451 Cancel controller crossings on the approach chain when a CM or DM omits them
 - [ ] YAAT-3452 Honour an earlier, uncancelled crossing at a lead-in after a DCT that does not restate it (owner question)
-- [ ] YAAT-3477 A queued block's command applies on fire even when the phase would refuse it live
+- [ ] YAAT-3477 A queued block's command applies on fire even when the phase would refuse it live · release vNext+1
 
 ## Traffic pattern and airborne FOLLOW
 
@@ -1353,8 +1354,16 @@
 - [ ] YAAT-1421 Speak a pilot's unable line when a chained command is refused at fire time (ApplyBlock drops PilotUnable)
 - [ ] YAAT-1793 Read back the pattern altitude of a CTO closed-traffic modifier
 
-### 2 Refinements and rulings (0/18 done)
+### 2 Refinements and rulings (0/26 done)
 - [ ] YAAT-192 Audit pilot readbacks against the RSP text and make them agree · release vNext
+  - [ ] YAAT-3524 Readbacks agree 1: agreement table test; FlightCommandHandler RSP, SPD n+/n- readback, CM/DM verb, GA readback · release vNext
+  - [ ] YAAT-3525 Readbacks agree 2: PatternCommandHandler RSPs follow the readback · release vNext
+  - [ ] YAAT-3526 Readbacks agree 3: DepartureClearanceHandler RSPs (CTO immediate, LUAW without delay) · release vNext
+  - [ ] YAAT-3527 Readbacks agree 4: GroundCommandHandler RSPs other than TAXI · release vNext
+  - [ ] YAAT-3528 Readbacks agree 5: ApproachCommandHandler RSPs (procedure names, CAPP DCT clause, CVA traffic side) · release vNext
+  - [ ] YAAT-3529 Readbacks agree 6: NavigationCommandHandler and CommandDispatcher inline RSPs · release vNext
+  - [ ] YAAT-3530 Readbacks agree 7: add pilot readbacks for HOLDP, descend-via, JoinRadial, JoinAirway, AssignRunway · release vNext
+  - [ ] YAAT-3531 Readbacks agree 8: CommandDescriber strings agree with the readback · release vNext
 - [ ] YAAT-330 Pilot readback for REL: released for departure
 - [ ] YAAT-201 Work the phraseology coverage backlog
 - [ ] YAAT-333 Drop the generic Airport suffix from spoken airport names
@@ -1379,6 +1388,7 @@
 - [ ] YAAT-1743 Give JFAC a pilot readback (today the pilot says nothing)
 - [ ] YAAT-3020 Solo voices a preset timer's message as a pilot called TIMER
 - [ ] YAAT-3444 A refused tower-driver sibling command is likely read back as accepted (readback ignores the unable advisory)
+- [ ] YAAT-3523 Voice a short pilot reason in solo unable replies, not the instructor's gate text
 
 ## Solo training: simulated controllers and call-ups
 
@@ -1439,8 +1449,7 @@
 
 ## Server: CRC, ERAM, vEDST and rooms
 
-### 1 Defects (7/32 done)
-- [ ] YAAT-135 Record in-facility cab positions with SelectionCodeFor when ambiguous · release vNext
+### 1 Defects (8/32 done)
 - [ ] YAAT-1489 Forward the disconnect-coast clears from RoomEngine.DrainStateChangesToRoom like the engine's own drain
 - [ ] YAAT-630 Treat a transponder set to Off as not replying, like Standby · release vNext
 - [ ] YAAT-1490 Keep the stored ASDE-X runway configuration when a CRC push names an id the facility lacks
@@ -1544,7 +1553,7 @@
 
 ### 1 Defects (5/13 done)
 - [ ] YAAT-1591 Check the generator's fallback callsigns against the callsigns in use
-- [ ] YAAT-184 Pick an operating airline for a typed ADD from airline-fleets data · release vNext
+- [/] YAAT-184 Pick an operating airline for a typed ADD from airline-fleets data · release vNext
 - [ ] YAAT-2777 Hold a due runway-start spawn while the runway is occupied · release vNext
 - [ ] YAAT-3229 Check whether ARWY initialization triggers fire when a scenario loads
 - [ ] YAAT-2940 Retry or re-issue a runway spawn's preset CTO refused because another spawn is on the runway · release vNext
@@ -1565,9 +1574,9 @@
 ## Client UI: views, menus and windows
 
 ### 1 Defects (6/40 done)
-- [ ] YAAT-100 Fix scenario-activation leftovers: Save-As JSON paths, dead assignment · release vNext
+- [/] YAAT-100 Fix scenario-activation leftovers: Save-As JSON paths, dead assignment · release vNext
 - [ ] YAAT-159 Keep the last flight-rules situation as the classifier hysteresis input · release vNext
-- [ ] YAAT-165 Async load client leftovers: early Unload refusal, stale LoadId · release vNext
+- [/] YAAT-165 Async load client leftovers: early Unload refusal, stale LoadId · release vNext
 - [ ] YAAT-344 Bundle import: reject a favorite set with no name instead of throwing in the planner
 - [ ] YAAT-380 Settings: block other windows after OnOpened's layout work, not before
 - [ ] YAAT-2327 AtomicFile.WriteAllText leaves its .tmp file behind when the write fails
@@ -1671,6 +1680,7 @@
 - [ ] YAAT-3478 Settings shows and exports a stale TDLS theme after a Facility Menu toggle made while it is open
 - [ ] YAAT-3484 Draw ERAM readouts in the Response Area box instead of the Feedback area
 - [ ] YAAT-3485 List the Radar entry keys Enter, Backspace, Up and Down in the Settings keybind clash check
+- [ ] YAAT-3532 Stash the scenario JSON for Save-As only on a successful load, and clear it on unload
 
 ## Client-driver MCP and automation pipe
 
