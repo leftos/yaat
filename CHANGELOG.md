@@ -29,6 +29,7 @@
 - A queued or preset BLANK that fires again after a rewind no longer stacks a second blank strip.
 - Procedure-turn, hold and final approach courses use their navaid's own magnetic variation, so approaches like KDNV ILS 21 and KMFD NDB 32 fly the charted course.
 - A CRC command from a cab position sharing the student's TCP, such as OAK_GND beside an OAK_TWR student, now acts and replays as that position.
+- A recorded REL with an interval replays with the same spacing instead of 60 times longer.
 - A taxi route preview for an aircraft already holding at a runway bar keeps that hold-short bar.
 - After a rewind, every client shows the weather in force at the rewound time, and a restart keeps it.
 - Pilots read back SPD 250+, SPD 250- and go-arounds as issued, and say climb or descend by their actual altitude.

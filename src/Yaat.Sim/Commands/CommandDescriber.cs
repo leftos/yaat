@@ -924,7 +924,7 @@ public static class CommandDescriber
             SpawnDelayCommand cmd => $"SPAWNDELAY {cmd.Seconds}",
             HoldForReleaseCommand cmd => $"HFR {cmd.Airport}",
             DisarmHoldForReleaseCommand cmd => cmd.IntervalSeconds is int every ? $"HFROFF {cmd.Airport} {every / 60}" : $"HFROFF {cmd.Airport}",
-            ReleaseDepartureCommand cmd => cmd.IntervalSeconds is int iv ? $"REL {cmd.Target} {iv}" : $"REL {cmd.Target}",
+            ReleaseDepartureCommand cmd => cmd.IntervalSeconds is int iv ? $"REL {cmd.Target} {iv / 60}" : $"REL {cmd.Target}",
             ActiveRunwaysCommand cmd => FormatActiveRunwaysCanonical(cmd),
             CfrDepartureCommand cfr => cfr.Action switch
             {
