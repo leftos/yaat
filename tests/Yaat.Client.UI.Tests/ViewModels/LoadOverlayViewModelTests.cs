@@ -168,6 +168,25 @@ public class LoadOverlayViewModelTests
         Assert.True(overlay.CanClose);
     }
 
+    /// <summary>
+    /// A load the user moved on from is retired: its late events never reach the next load's overlay, even though that
+    /// load has not adopted an id of its own yet.
+    /// </summary>
+    [Fact]
+    public void RetiredLoadId_LateEvent_IsIgnored()
+    {
+        LoadOverlayViewModel overlay = Begun();
+        overlay.ApplyProgress(Progress(LoadA, 1, true, Step("read", "done")));
+        overlay.BeginLocal("b.json");
+
+        overlay.ApplyProgress(Progress(LoadA, 2, true, Step("read", "failed")));
+
+        LoadStepViewModel row = Assert.Single(overlay.Steps);
+        Assert.Equal("Read scenario", row.Label);
+        Assert.Equal("running", row.State);
+        Assert.False(overlay.IsComplete);
+    }
+
     [Fact]
     public void Refusal_ClosesOverlay()
     {

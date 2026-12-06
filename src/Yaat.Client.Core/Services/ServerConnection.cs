@@ -463,6 +463,19 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
     }
 
     /// <summary>
+    /// Fetches the scenario JSON the room's loaded scenario was loaded from, whichever member loaded it, for the generator
+    /// editor's Save As, provided the room still runs <paramref name="expectedScenarioId"/>, the scenario the editor opened
+    /// on. Mentor/instructor only — the hub throws otherwise. A non-null AccessDeniedReason means the client is not in a
+    /// room, no scenario is loaded, the scenario belongs to an ARTCC the caller may not work, or the room's scenario changed
+    /// since the editor opened; no JSON is returned then.
+    /// </summary>
+    public async Task<ScenarioJsonResultDto> GetLoadedScenarioJsonAsync(string expectedScenarioId)
+    {
+        EnsureConnected();
+        return await _connection!.InvokeAsync<ScenarioJsonResultDto>("GetLoadedScenarioJson", expectedScenarioId);
+    }
+
+    /// <summary>
     /// Exports every aircraft in the room as scenario JSON (mentor/instructor only — the hub throws otherwise). A non-null
     /// DeniedReason means there was nothing to export and no JSON is returned.
     /// </summary>

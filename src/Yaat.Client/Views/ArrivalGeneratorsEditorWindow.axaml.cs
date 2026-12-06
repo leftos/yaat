@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
@@ -12,7 +11,7 @@ public partial class ArrivalGeneratorsEditorWindow : Window
     private static readonly ILogger Log = AppLog.CreateLogger<ArrivalGeneratorsEditorWindow>();
 
     private readonly Func<string, Task<CommandResultDto>>? _applyCallback;
-    private readonly Func<string?>? _scenarioJsonProvider;
+    private readonly ArrivalGeneratorsSaveAsContext? _saveAs;
     private readonly IFilePickerService _filePicker;
 
     public ArrivalGeneratorsEditorWindow()
@@ -22,18 +21,20 @@ public partial class ArrivalGeneratorsEditorWindow : Window
         ArrivalGeneratorsEditorViewModel viewModel,
         UserPreferences preferences,
         Func<string, Task<CommandResultDto>>? applyCallback,
-        Func<string?>? scenarioJsonProvider
+        ArrivalGeneratorsSaveAsContext? saveAs
     )
     {
         _applyCallback = applyCallback;
-        _scenarioJsonProvider = scenarioJsonProvider;
+        _saveAs = saveAs;
         DataContext = viewModel;
         InitializeComponent();
         _filePicker = FilePickerFactory.Create(this);
         new WindowGeometryHelper(this, preferences, "ArrivalGeneratorsEditor", 760, 560).Restore();
 
         this.FindControl<Button>("ApplyButton")!.Click += OnApplyClick;
-        this.FindControl<Button>("SaveAsButton")!.Click += OnSaveAsClick;
+        Button saveAsButton = this.FindControl<Button>("SaveAsButton")!;
+        saveAsButton.IsEnabled = saveAs?.CanSaveAs ?? false;
+        saveAsButton.Click += OnSaveAsClick;
         this.FindControl<Button>("CloseButton")!.Click += (_, _) => Close();
     }
 
@@ -62,7 +63,11 @@ public partial class ArrivalGeneratorsEditorWindow : Window
 
     private async void OnSaveAsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (DataContext is not ArrivalGeneratorsEditorViewModel vm)
+        if (
+            (DataContext is not ArrivalGeneratorsEditorViewModel vm)
+            || (_saveAs is null)
+            || !ArrivalGeneratorsSaveAs.IsScenarioUnchanged(vm, _saveAs)
+        )
         {
             return;
         }
@@ -83,34 +88,13 @@ public partial class ArrivalGeneratorsEditorWindow : Window
 
         try
         {
-            string? sourceJson = _scenarioJsonProvider?.Invoke();
-            if (string.IsNullOrEmpty(sourceJson))
+            string? merged = await ArrivalGeneratorsSaveAs.BuildSaveJsonAsync(vm, _saveAs);
+            if (merged is null)
             {
-                vm.StatusMessage = "Save As needs the originally-loaded scenario JSON; none is available";
                 return;
             }
 
-            var node = JsonNode.Parse(sourceJson);
-            if (node is not JsonObject obj)
-            {
-                vm.StatusMessage = "Loaded scenario JSON is not an object";
-                return;
-            }
-
-            // The payload carries every generator kind, but each rides in its own top-level scenario array —
-            // aircraftGenerators stays the upstream vNAS shape, the other two are YAAT extensions.
-            if (JsonNode.Parse(vm.BuildJson()) is not JsonObject payload)
-            {
-                vm.StatusMessage = "Failed to serialize the generator payload";
-                return;
-            }
-
-            foreach (string key in (string[])["aircraftGenerators", "vfrArrivalGenerators", "overflightGenerators"])
-            {
-                obj[key] = payload[key]?.DeepClone();
-            }
-
-            await File.WriteAllTextAsync(path, obj.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            await File.WriteAllTextAsync(path, merged);
             vm.StatusMessage = $"Saved to {path}";
             if (Log.IsEnabled(LogLevel.Information))
             {

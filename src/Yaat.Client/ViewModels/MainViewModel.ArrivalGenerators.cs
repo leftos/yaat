@@ -21,8 +21,6 @@ public partial class MainViewModel
 
     public IReadOnlyList<ScenarioPositionDto> LatestPositions { get; private set; } = [];
 
-    public string? LoadedScenarioJson { get; private set; }
-
     public IReadOnlyList<string> LatestRunwayIds => UnionRunwayIds(Ground.DomainLayout, LatestArrivalGenerators);
 
     /// <summary>
@@ -56,8 +54,6 @@ public partial class MainViewModel
         }
         return ends;
     }
-
-    internal void StashLoadedScenarioJson(string scenarioJson) => LoadedScenarioJson = scenarioJson;
 
     internal void StashScenarioGeneratorsAndPositions(
         IReadOnlyList<ScenarioGeneratorConfig>? generators,

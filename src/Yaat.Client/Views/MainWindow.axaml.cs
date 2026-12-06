@@ -3622,7 +3622,12 @@ public partial class MainWindow : Window
             editorVm,
             vm.Preferences,
             async json => await vm.Connection.LoadArrivalGeneratorsAsync(json),
-            () => vm.LoadedScenarioJson
+            new ArrivalGeneratorsSaveAsContext(
+                expectedScenarioId => vm.Connection.GetLoadedScenarioJsonAsync(expectedScenarioId),
+                vm.ActiveScenarioId,
+                () => vm.ActiveScenarioId,
+                CanSaveAs: !vm.IsNonMentor
+            )
         );
         _arrivalGeneratorsEditorWindow.Closing += (_, _) => _arrivalGeneratorsEditorWindow = null;
         _arrivalGeneratorsEditorWindow.Show();

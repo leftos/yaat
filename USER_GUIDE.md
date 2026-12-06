@@ -2417,7 +2417,7 @@ YAAT supports a **v2 weather JSON format** that defines time-based weather evolu
 
 ![Aircraft Generators Editor](docs/user-guide/img/arrival-generators-editor.png)
 
-**Scenario > Edit Aircraft Generators...** opens an editor for the live generator list of the currently loaded scenario. Edits take effect immediately on the running sim — no scenario reload needed. The original scenario file on disk is untouched; use **Save As...** to persist a tuned variant to a new JSON file for later reuse.
+**Scenario > Edit Aircraft Generators...** opens an editor for the live generator list of the currently loaded scenario. Edits take effect immediately on the running sim — no scenario reload needed. The original scenario file on disk is untouched; use **Save As...** (mentors and instructors only) to persist a tuned variant to a new JSON file for later reuse.
 
 The editor has three tabs, one per generator kind. Each tab is a list of generators with **+ Add** / **- Remove** buttons on the left and the selected generator's details on the right.
 
@@ -2453,7 +2453,7 @@ VFR traffic transiting the airspace without landing. You set the arc they come *
 
 - **Apply to Sim** sends the new generator lists to the server and applies them immediately.
 - **Revert** restores the editor to the state it had when the window was opened (does not undo edits already applied to the sim).
-- **Save As...** writes the loaded scenario JSON with the edited `aircraftGenerators`, `vfrArrivalGenerators`, and `overflightGenerators` arrays to a new file.
+- **Save As...** fetches the room's loaded scenario JSON from the server and writes it with the edited `aircraftGenerators`, `vfrArrivalGenerators`, and `overflightGenerators` arrays to a new file. It is disabled unless you are a mentor or instructor, and it refuses before the file picker when the room's scenario changed since the editor opened (reopen the editor). A refusal reads `Save As failed: <reason>` in the editor's status line, for example when the scenario belongs to an ARTCC you may not work.
 - **Close** closes the editor.
 
 **Recording / replay:** Edits are recorded as a `RecordedArrivalGeneratorsChange` action and replay deterministically.

@@ -22,6 +22,9 @@ public partial class LoadOverlayViewModel : ObservableObject
     private bool _hasServerTable;
     private bool _isFinished;
 
+    // The ids of the loads this overlay moved on from: their late events never reach a later load's table.
+    private readonly HashSet<string> _retiredLoadIds = [];
+
     /// <summary>Whether the overlay is shown.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLoadInFlight))]
@@ -49,10 +52,15 @@ public partial class LoadOverlayViewModel : ObservableObject
 
     /// <summary>
     /// Opens the overlay at the click, before the client parses the scenario, with one local <c>Read scenario</c> row
-    /// running. Forgets the previous load's table and id.
+    /// running. Forgets the previous load's table and retires its id, so that load's late events are ignored.
     /// </summary>
     public void BeginLocal(string displayName)
     {
+        if (_loadId is not null)
+        {
+            _retiredLoadIds.Add(_loadId);
+        }
+
         _loadId = null;
         _lastSequence = null;
         _hasServerTable = false;
@@ -66,12 +74,13 @@ public partial class LoadOverlayViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Applies one progress event. The first event adopts its load id and later events of another load are ignored; an
-    /// event no newer than the last applied is dropped, and nothing changes once a complete table is shown.
+    /// Applies one progress event. An event of a retired load is ignored; the first other event adopts its load id and
+    /// later events of another load are ignored; an event no newer than the last applied is dropped, and nothing changes
+    /// once a complete table is shown.
     /// </summary>
     public void ApplyProgress(ScenarioLoadProgressDto progress)
     {
-        if (_isFinished)
+        if (_isFinished || _retiredLoadIds.Contains(progress.LoadId))
         {
             return;
         }

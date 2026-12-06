@@ -545,7 +545,6 @@ public partial class MainViewModel
         int soloGoAroundProbabilityPercent
     )
     {
-        StashLoadedScenarioJson(payload.Json);
         LoadScenarioResultDto result = await SendLoadScenario(
             _connection,
             payload,
@@ -823,7 +822,6 @@ public partial class MainViewModel
         ResetPilotVoiceWarningSession();
         ResetScopeProfile();
         SetStudentPositionType(result.StudentPositionType);
-        _isAutoClearedToLand = _preferences.GetAutoClearedToLand(_studentPositionType);
         ScopeMaps.ShowMvaHintsDefault = _preferences.GetMvaHintDefault(_studentPositionType);
 
         ApplyScenarioBootstrap(
@@ -870,13 +868,11 @@ public partial class MainViewModel
                 _log.LogInformation("Scenario loaded by another client: '{Name}' ({Id})", dto.ScenarioName, dto.ScenarioId);
             }
 
-            RoomLoadingBy = null;
             RelabelRoomTitle(dto.ArtccId);
             ResetPilotVoiceWarningSession();
             ResetScopeProfile();
 
             SetStudentPositionType(dto.StudentPositionType);
-            _isAutoClearedToLand = _preferences.GetAutoClearedToLand(_studentPositionType);
             ScopeMaps.ShowMvaHintsDefault = _preferences.GetMvaHintDefault(_studentPositionType);
 
             ApplyScenarioBootstrap(
