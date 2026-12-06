@@ -6,6 +6,11 @@
 
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
 
+## Descent angle cap (feat/descent-angle-cap)
+
+- [ ] YAAT-188 Cap descent by angle in UpdateDescentPlanning · release vNext
+  - [/] YAAT-3509 Cap planner and profile descent rates by flight-path angle
+
 ## PUSHP command (feat/pushp-command)
 
 - [ ] YAAT-3404 PUSHP: take the last leg's line from more than a stub stop edge
@@ -22,11 +27,11 @@
 - [ ] YAAT-3084 N-number finder: include US territory ZIP centroids (PR, VI, GU, MP, AS)
 
 ### M4 Airport editor (24/25 done)
-- [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON (sub-issue of YAAT-1989)
+- [ ] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON (sub-issue of YAAT-1989)
 
 ### No milestone
 - [ ] YAAT-1989 Bring YAATEdit (scenario and airport ground editor) into the YAAT codebase · release vNext
-  - [!] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON
+  - [ ] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON
   - [ ] YAAT-2935 Use the Sim's minimum line vertex count in the Airport Editor's delete rule
   - [ ] YAAT-2949 Airport Editor: the drawing ghost line lags a wheel zoom until the pointer moves
   - [ ] YAAT-2964 Pass the navdata database into RouteStamp.Apply instead of reading the singleton
@@ -851,10 +856,9 @@
 
 ## Replay, snapshots and recordings
 
-### 1 Defects (6/35 done)
+### 1 Defects (6/34 done)
 - [ ] YAAT-2290 Replaying a solo server recording from t=0 loses the load-time auto-track state
-- [ ] YAAT-83 Find why live recording playback shifts pilot transmissions 1–2 s · release vNext
-- [ ] YAAT-84 Fix recording-load oddities: version label, future log lines, stuck landers · release vNext
+- [/] YAAT-84 Fix recording-load oddities: version label, future log lines, stuck landers · release vNext
 - [ ] YAAT-430 A restored or deferred AI-controller dispatch uses the student's facility hint, not the controller's
 - [ ] YAAT-726 Bug bundle's rebuilt replay sends landed arrivals around (N462NX, FDX109)
 - [ ] YAAT-774 Broadcast WeatherChanged at the end of a rewind so clients show the rewound weather · release vNext
@@ -882,16 +886,18 @@
 - [ ] YAAT-2769 Keep IGroundEdge.Origin out of serialized ground layouts
 - [ ] YAAT-2923 Clear attendance before ReplayDriver.To reloads into the same engine
 
-### 2 Refinements and rulings (0/2 done)
-- [ ] YAAT-79 Triage replay warnings in sfo-gc-arrival-goarounds: fidelity gap or noise · release vNext
+### 2 Refinements and rulings (0/3 done)
+- [/] YAAT-79 Triage replay warnings in sfo-gc-arrival-goarounds: fidelity gap or noise · release vNext
 - [ ] YAAT-787 Cap the LoadRecording upload's total size and the recording archive's other decompressed entries
+- [ ] YAAT-3517 Terminal readers and Clear still see recorded lines playback has not reached
 
-### 3 Hygiene and tests (0/5 done)
+### 3 Hygiene and tests (0/6 done)
 - [ ] YAAT-678 Refuse a snapshot restore into an engine with no scenario
 - [ ] YAAT-2170 Split ActionRouter.ApplyRecorded so each recorded-action arm is a helper call
 - [ ] YAAT-2213 Delete dead snapshot code and split RestoreFromSnapshot
 - [ ] YAAT-2586 Pin the rewind resync's conflict-latch clear with a same-signature rewind
 - [ ] YAAT-3507 Write null, not the default, for PursuesRunwaylessLeadAfterClimb in phase snapshots
+- [ ] YAAT-3511 List a recording's replay warnings by sim second in one command
 
 ### No milestone
 - [ ] YAAT-2210 Check whether a rewinding room can stall the shared tick loop for every room
@@ -907,7 +913,7 @@
 ### 1 Defects (11/32 done)
 - [ ] YAAT-1864 Command pipeline: with the pilot-reaction delay on, a fresh immediate command fails to supersede a pending triggered queue block (#420 sibling for conditionals, not just WAIT/BEHIND)
 - [ ] YAAT-3505 ERD with a sibling CM on an aircraft with a phase silently drops the CM
-- [ ] YAAT-93 Refuse a block's later command the new phase rejects; drop the rest · release vNext
+- [/] YAAT-93 Refuse a block's later command the new phase rejects; drop the rest · release vNext
 - [ ] YAAT-3506 PUSH; FH 270, TAXI B3 waits forever while PUSH; TAXI B3, FH 270 fires
 - [ ] YAAT-2296 A reaction-delayed command that later fails still answers pilot requests and stamps clearances
 - [ ] YAAT-677 Give a WAIT payload's conditional block its source text so a restore can rebuild it
@@ -958,8 +964,7 @@
 
 ## Speed control and performance limits
 
-### 1 Defects (25/58 done)
-- [ ] YAAT-188 Cap descent by angle in UpdateDescentPlanning · release vNext
+### 1 Defects (25/57 done)
 - [ ] YAAT-3503 Map the F/A-18 variants F18H and F18S to a fighter profile, then give them the static takeoff
 - [ ] YAAT-853 Refuse a rolling takeoff to a Super or heavy that has no aircraft profile (A388, A225, IL76, KC10)
 - [ ] YAAT-1051 Gate final-approach speed refusals at the FAF or 5 nm, whichever is closer
@@ -991,8 +996,8 @@
 - [ ] YAAT-2365 DEPART drops route fixes without applying their pending speed reverts
 - [ ] YAAT-3153 Approaches slow late and abruptly on the 3° path (about 2 kt/s near 1,000 ft AGL)
 
-### 2 Refinements and rulings (6/26 done)
-- [ ] YAAT-189 Model 14 CFR 91.117(b) 200 kt near Class C/D airports · release vNext
+### 2 Refinements and rulings (6/28 done)
+- [/] YAAT-189 Model 14 CFR 91.117(b) 200 kt near Class C/D airports · release vNext
 - [ ] YAAT-490 Give the A388 a real performance profile so the speed picker offers its cruise Mach
 - [ ] YAAT-1584 Correct rotation speeds that stay on raw profile data when the approach speed comes from the ACD (PC12 Vr 110)
 - [ ] YAAT-1607 Advise unable when a climb puts an assigned speed above Vmo/Mmo
@@ -1010,6 +1015,8 @@
 - [ ] YAAT-1938 Slow ahead of a falling Vmo band under any assigned speed, not only SMAX
 - [ ] YAAT-1939 Fly GLEX Mmo by altitude above 35,000 ft (Mach bands)
 - [ ] YAAT-2179 Rule whether a slow type flies min(own schedule, limit) at a SID or STAR at-or-below speed
+- [ ] YAAT-3515 Decide whether a crossing speed above 200 is ATC approval inside a Class C/D cylinder
+- [ ] YAAT-3516 Give heavies their 91.117(d) minimum-safe-speed relief
 
 ### 3 Hygiene and tests (0/7 done)
 - [ ] YAAT-117 Split FlightPhysics.UpdateSpeed into layer helpers (complexity ≤8)
@@ -1036,7 +1043,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (33/59 done)
+### 1 Defects (33/60 done)
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
 - [ ] YAAT-1483 Sequence a SID's heading-to-intercept leg when the next leg is a fix-less course-to-altitude leg (KSJC SUNOL1 RW12B)
 - [ ] YAAT-1484 Parse TDLS initial altitudes written as 'MAINTAIN 5000FT' (every ZLA SID's hold is off)
@@ -1063,6 +1070,7 @@
 - [ ] YAAT-2907 A later at-or-above CFIX under a via compares against the present altitude, not the via's top · release vNext
 - [ ] YAAT-3085 Classify a nav-path SID or STAR by its filed airport in ScenarioValidator
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
+- [ ] YAAT-3519 A CTO direct-to departure from line-up-and-wait is never flown on the lined-up fixture
 
 ### 2 Refinements and rulings (1/26 done)
 - [ ] YAAT-1024 Decide what a separate CFIX does while an earlier descend/climb via is in force
@@ -1107,9 +1115,8 @@
 
 ## Approaches and holds
 
-### 1 Defects (25/66 done)
+### 1 Defects (26/66 done)
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
-- [ ] YAAT-134 Procedure-turn leftovers: HOLDP magnetic course, LOC declination, navaid key · release vNext
 - [ ] YAAT-920 Track a hold's inbound course to the fix instead of flying direct
 - [ ] YAAT-476 Read each CIFP approach's type from its route type, and fix the approach type names and readback
 - [ ] YAAT-1033 Honour a CAPP crossing restriction's at-or-above / at-or-below prefix
@@ -1148,7 +1155,7 @@
 - [ ] YAAT-3496 Fly to the MAP before turning when a go-around starts at or above its climb-out altitude
 - [ ] YAAT-3500 Build the published missed approach on a go-around after a rewind (Procedure is not snapshotted)
 
-### 2 Refinements and rulings (3/31 done)
+### 2 Refinements and rulings (3/32 done)
 - [ ] YAAT-193 Add the HOLDP EFC argument and release path · release vNext
 - [ ] YAAT-913 Read charted enroute holds from CIFP
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
@@ -1174,8 +1181,9 @@
 - [ ] YAAT-3481 Hold at a DCT's clearance limit when nothing follows the fix (AIM 5-3-8.b/c)
 - [ ] YAAT-3488 Decide whether a missed approach above its published altitude with no assignment descends or holds
 - [ ] YAAT-3499 Make the hold after a pre-MAP DCT to the missed-hold fix a clearance-limit hold (pilot asks for further clearance)
+- [ ] YAAT-3510 Run the too-high go-around check at the published MAP for runway-fix missed approach points
 
-### 3 Hygiene and tests (1/10 done)
+### 3 Hygiene and tests (1/11 done)
 - [ ] YAAT-147 Give ApproachGateDatabase a scoped override; fix the XRWY refusal wording · release vNext
 - [ ] YAAT-149 Test a published FAF inside 5 NM in FinalApproachFix.IsInside · release vNext
 - [ ] YAAT-841 Tidy the visual-approach and towered-airport code paths after YAAT-828
@@ -1185,6 +1193,7 @@
 - [ ] YAAT-3127 Check KOAK 28R's runway length in the test navdata and align ScenarioRunwaySignals with towered CVA
 - [ ] YAAT-3398 Pin the approach altitude hold across a rewind past the turn fix and across a DCT that skips the turn
 - [ ] YAAT-3479 Test a queued DCT plus CFIX at the hold-in-lieu fix that fires during the hold
+- [ ] YAAT-3518 Test the missed-approach hold course with a region-keyed navaid
 
 ### No milestone
 - [ ] YAAT-2362 HOLDP to a fix on the route: keep the route and compute the entry at the fix
@@ -1295,20 +1304,23 @@
 - [ ] YAAT-2809 JRADO: correct for wind on the radial, and trigger the intercept from the right side only
 - [ ] YAAT-3201 DCTF to a fix on the route drops the route beyond it when no procedure is active
 
-### 2 Refinements and rulings (5/15 done)
+### 2 Refinements and rulings (5/16 done)
 - [ ] YAAT-214 Warn the RPO in the terminal when an amended flight plan has unresolvable route elements
 - [ ] YAAT-924 Track a JRADO radial with wind correction after the intercept
 - [ ] YAAT-935 Convert an airport-anchored FRD with the airport's variation of record
 - [ ] YAAT-2068 Recompute a hold's leg length and holding speed when its altitude changes
 - [ ] YAAT-2069 Decide what an APT in the clearance-limit hold does when a runway is already assigned at the new airport
 - [ ] YAAT-2235 Check what a same-field IFR departure does after takeoff under the route-end hold
+- [ ] YAAT-3508 Navaid name, type and capability tables mix a VHF navaid and an NDB that share an ident
 
-### 3 Hygiene and tests (0/5 done)
+### 3 Hygiene and tests (0/7 done)
 - [ ] YAAT-893 Prove the navigation database loader's concurrency rulings with tests
 - [ ] YAAT-927 Select the nearest 50 fixes in FixesNear without sorting every prefix match
 - [ ] YAAT-2448 Make the KDCA LDA offset-course extractor test load a procedure the pinned CIFP has
 - [ ] YAAT-3000 Test that a TACAN or DME co-located with the departure field drops from the post-SID route
 - [ ] YAAT-3008 Give FrdResolver and SpawnParser their SimLog loggers
+- [ ] YAAT-3513 Key terminal NDBs by airport in the navaid declination table; decide the region-miss fallback
+- [ ] YAAT-3514 Share one exact runway-fix test (RWnn[LRC]) across the CIFP readers
 
 ### No milestone
 - [ ] YAAT-3002 Command input and ADD preview show a typed FRD off a VOR without DME as valid until send
@@ -1822,7 +1834,7 @@
 
 ## Docs, agent tooling and repo hygiene
 
-### 1 Defects (7/20 done)
+### 1 Defects (7/21 done)
 - [ ] YAAT-515 Stop the commit hook's style pass marking [ObservableProperty] fields readonly
 - [ ] YAAT-589 Make four GuideCapture scenes deterministic (terminal order, nav status, radar jitter)
 - [ ] YAAT-1550 Make GuideCapture's load-weather and connected-empty scenes wait for their shown state before capturing
@@ -1836,6 +1848,7 @@
 - [ ] YAAT-2231 Halt prepare-release on a red or running CI run in either repo at the released commits
 - [ ] YAAT-2783 prepare-release: take a hotfix's PREV_TAG from the latest release, not the latest tag merged into main
 - [ ] YAAT-3337 Client driver: the MCP hover tool fails with an empty error where batch_drive's hover works
+- [ ] YAAT-3512 Reword the --srt FOLLOW-montage references now that tools/montage is gone
 
 ### 2 Refinements and rulings (0/4 done)
 - [ ] YAAT-1645 Brief rule: find and prove a red-first test's staging before dispatch
