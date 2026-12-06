@@ -1,6 +1,7 @@
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Data.Airspace;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
@@ -252,7 +253,7 @@ public sealed class DescentSpeedLimitLeadTests
                     return;
                 }
 
-                double limit = FlightPhysics.RegulatorySpeedLimit(a);
+                double limit = FlightPhysics.RegulatorySpeedLimit(a, TerminalSpeedCylinders.Empty);
                 Assert.True(limit == CapKts, $"No cap ({limit}) at {a.Altitude:F0} ft, {a.IndicatedAirspeed:F1} KIAS, {a.VerticalSpeed:F0} fpm");
             }
         );

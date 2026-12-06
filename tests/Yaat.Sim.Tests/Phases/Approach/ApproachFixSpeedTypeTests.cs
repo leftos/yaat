@@ -2,6 +2,7 @@ using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Data.Airspace;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
@@ -141,7 +142,7 @@ public class ApproachFixSpeedTypeTests(ITestOutputHelper output)
         jet.Phases.Add(new FinalApproachPhase());
         jet.Phases.Add(new LandingPhase());
         jet.Phases.Start(CommandDispatcher.BuildMinimalContext(jet, ActiveRunways.Empty));
-        Assert.Equal(250.0, FlightPhysics.RegulatorySpeedLimit(jet));
+        Assert.Equal(250.0, FlightPhysics.RegulatorySpeedLimit(jet, TerminalSpeedCylinders.Empty));
         return jet;
     }
 

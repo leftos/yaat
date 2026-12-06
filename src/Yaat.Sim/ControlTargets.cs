@@ -99,8 +99,27 @@ public class ControlTargets
     /// </summary>
     public double? AssignedAltitude { get; set; }
 
-    /// <summary>Controller-assigned speed (SPD/SLOW/RFAS). Null when not explicitly assigned.</summary>
-    public double? AssignedSpeed { get; set; }
+    /// <summary>
+    /// Controller-assigned speed (SPD/SLOW/RFAS). Null when not explicitly assigned. Every write clears
+    /// <see cref="AssignedSpeedFromMach"/>; the two Mach handovers set it again after theirs.
+    /// </summary>
+    public double? AssignedSpeed
+    {
+        get => _assignedSpeed;
+        set
+        {
+            _assignedSpeed = value;
+            AssignedSpeedFromMach = false;
+        }
+    }
+
+    private double? _assignedSpeed;
+
+    /// <summary>
+    /// True when <see cref="AssignedSpeed"/> is a Mach assignment handed over to an IAS on a descent or past a fix
+    /// (<see cref="FlightPhysics"/>), not a speed in knots ATC gave: it is not 14 CFR 91.117(b) approval above 200 kt.
+    /// </summary>
+    public bool AssignedSpeedFromMach { get; set; }
 
     /// <summary>
     /// True while an ATC speed assignment stands. Prevents altitude-based auto speed scheduling
@@ -352,6 +371,7 @@ public class ControlTargets
             SpeedLimitsLifted = SpeedLimitsLifted,
             SpeedMaxHeld = SpeedMaxHeld,
             AssignedSpeedTransmissionId = AssignedSpeedTransmissionId,
+            AssignedSpeedFromMach = AssignedSpeedFromMach,
             HasExplicitTurnRate = HasExplicitTurnRate,
             TargetMach = TargetMach,
             NavigationRoute = NavigationRoute.Count > 0 ? [.. NavigationRoute.Select(n => n.ToSnapshot())] : null,
@@ -382,6 +402,7 @@ public class ControlTargets
         targets.SpeedLimitsLifted = dto.SpeedLimitsLifted;
         targets.SpeedMaxHeld = dto.SpeedMaxHeld;
         targets.AssignedSpeedTransmissionId = dto.AssignedSpeedTransmissionId;
+        targets.AssignedSpeedFromMach = dto.AssignedSpeedFromMach;
         targets.HasExplicitTurnRate = dto.HasExplicitTurnRate;
         targets.TargetMach = dto.TargetMach;
         targets.NavigationRoute.Clear();

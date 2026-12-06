@@ -36,6 +36,11 @@ public sealed class ControlTargetsDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? AssignedSpeedTransmissionId { get; init; }
 
+    // Additive, no schema bump: written only when true, so older snapshots (and their hashes) are unchanged and restore false
+    // (the assigned speed is not a handed-over Mach).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AssignedSpeedFromMach { get; init; }
+
     public bool HasExplicitTurnRate { get; init; }
     public double? TargetMach { get; init; }
     public List<NavigationTargetDto>? NavigationRoute { get; init; }

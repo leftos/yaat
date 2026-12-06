@@ -669,7 +669,8 @@ internal static class FlightCommandHandler
         bool SpeedLimitsLifted,
         bool SpeedMaxHeld,
         int? AssignedSpeedTransmissionId,
-        double? LastProcedureSpeedKts
+        double? LastProcedureSpeedKts,
+        bool AssignedSpeedFromMach
     )
     {
         internal static AssignedSpeedState Capture(AircraftState aircraft) =>
@@ -685,7 +686,8 @@ internal static class FlightCommandHandler
                 aircraft.Targets.SpeedLimitsLifted,
                 aircraft.Targets.SpeedMaxHeld,
                 aircraft.Targets.AssignedSpeedTransmissionId,
-                aircraft.Procedure.LastProcedureSpeedKts
+                aircraft.Procedure.LastProcedureSpeedKts,
+                aircraft.Targets.AssignedSpeedFromMach
             );
 
         internal void Restore(AircraftState aircraft)
@@ -702,6 +704,9 @@ internal static class FlightCommandHandler
             aircraft.Targets.SpeedMaxHeld = SpeedMaxHeld;
             aircraft.Targets.AssignedSpeedTransmissionId = AssignedSpeedTransmissionId;
             aircraft.Procedure.LastProcedureSpeedKts = LastProcedureSpeedKts;
+
+            // After AssignedSpeed, whose setter clears it: a handed-over Mach restored is still one.
+            aircraft.Targets.AssignedSpeedFromMach = AssignedSpeedFromMach;
         }
     }
 
