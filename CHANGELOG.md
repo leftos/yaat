@@ -4,6 +4,7 @@
 
 ### Added
 
+- The EuroScope tag shows the ATPA in-trail distance at the end of its altitude line while ATPA DIST is on.
 - Aircraft keep to 200 knots at or below 2,500 ft within 4 NM of Class C and towered Class D airports unless ATC assigns more.
 
 ### Changed

@@ -111,6 +111,35 @@ public class TrackPresenterTests
         Assert.Equal(ScopeColorToken.AtpaWarning, atpa.Token);
     }
 
+    [Fact]
+    public void EuroScope_Atpa_ShowsOnTheAltitudeLine()
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateAtpaTrailer();
+
+        TrackPresentation p = TrackPresenter.Present(
+            ScopeTestAircraft.Input(ac, ScopeTemplates.EuroScopeId, atpaLead: ScopeTestAircraft.CreateAtpaLead())
+        );
+
+        Assert.Equal("3.2", Field(p, ScopeFieldSlot.Atpa).StableText);
+        ScopeTemplateLine altitudeLine = Assert.Single(ScopeTemplates.EuroScope.Lines, l => l.Slots.Any(s => s.Slot == ScopeFieldSlot.Altitude));
+        Assert.Contains(altitudeLine.Slots, s => s.Slot == ScopeFieldSlot.Atpa);
+    }
+
+    [Fact]
+    public void EuroScope_Atpa_EmptyWhenShowAtpaOff()
+    {
+        TrackPresenterInput input = ScopeTestAircraft.Input(
+            ScopeTestAircraft.CreateAtpaTrailer(),
+            ScopeTemplates.EuroScopeId,
+            atpaLead: ScopeTestAircraft.CreateAtpaLead()
+        ) with
+        {
+            Alerts = ScopeTestAircraft.AllAlerts with { ShowAtpa = false },
+        };
+
+        Assert.Equal("", Field(TrackPresenter.Present(input), ScopeFieldSlot.Atpa).StableText);
+    }
+
     [Theory]
     [InlineData(true, true, true, "3.2")]
     [InlineData(true, false, false, "3.2")]
