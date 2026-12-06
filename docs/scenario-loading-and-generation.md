@@ -392,21 +392,21 @@ tokens. The `SpawnRequest` shape and field-per-variant usage is in `src/Yaat.Sim
 ## `AircraftGenerator`: buckets, airline-fleet coupling, fallback chain, callsigns
 
 `AircraftGenerator.Generate(request, primaryAirportId, existingAircraft, groundLayout, rng, beaconPool)`
-(`src/Yaat.Sim/Scenarios/AircraftGenerator.cs:124`) is the synthesizer, used by both the `ADD` command and the arrival generator.
-`GenerateCore` (`:164`) does, in order:
+(`src/Yaat.Sim/Scenarios/AircraftGenerator.cs`) is the synthesizer, used by both the `ADD` command and the arrival generator.
+`GenerateCore` does, in order:
 
 1. **Airline first (IFR only).** For IFR, pick the airline *before* the type so the type can be constrained to that airline's
-   real fleet (`:178`). Resolution order: explicit `*airline` override → `PickCompatibleAirportAirline` (weighted by the
-   airport's `AirportAirlines` arrival counts, `√(arrivals)`-weighted, `:715`) → `PickCompatibleAirline` (any curated airline
-   with fleet overlap, `:703`). VFR uses N-numbers and has no airline.
-2. **Type.** `ResolveType` (`:566`): an explicit type wins outright. Otherwise it picks from the `TypeTable` bucket for
-   `(weight, engine)` (`:17`). When the exact bucket exists and the airline has fleet data, it filters to types the airline
+   real fleet (`ResolveAirline`). Resolution order: explicit `*airline` override (always wins, even when that airline does not fly the type) → for an explicit type with no `*airline`, `PickAirlineForType` (below) → for an untyped spawn, `PickCompatibleAirportAirline` (the airport's `AirportAirlines` that operate the `(weight, engine)` bucket, weighted linearly by arrival count) → `PickCompatibleAirline` (any curated airline with fleet overlap). VFR uses N-numbers and has no airline.
+
+   **Typed ADD.** `PickAirlineForType` picks an airline that operates the typed type, so the typed type is never changed: first the key airport's `AirportAirlines` that operate it (`AirlineFleets.Operates`), weighted linearly by arrival count; then the curated `Airlines` that operate it, sorted ordinally by ICAO code; then, only when no curated airline does, every operator in `AirlineFleets` in the same order; else null, which gives an N-number callsign. The key airport is the scenario's primary airport, or for the STAR form its destination airport when it names one. The pick takes one `rng` draw whenever the untyped bucket pick would have drawn (`BucketPickDraws`) or the type has any operator, and uses 0.0 only when there is no candidate at all (an N-number either way): the airline step consumes what the old typed path did when the callsign kind is unchanged, and a typed ADD whose airline appears or disappears still shifts the stream by the callsign's own draws (`GenerateAirlineCallsign` two, `GenerateNNumber` six).
+2. **Type.** `ResolveType`: an explicit type wins outright. Otherwise it picks from the `TypeTable` bucket for
+   `(weight, engine)`. When the exact bucket exists and the airline has fleet data, it filters to types the airline
    actually operates (per `AirlineFleets`); if there's no overlap it logs a warning and uses the full bucket pool — it does
    **not** silently swap engine type. When the exact bucket is *empty* (e.g. `Heavy+Piston`), it walks
-   `EnumerateBucketFallbackChain` (`:643`): exact → same engine, nearest weights → same weight, other engines → any remaining.
+   `EnumerateBucketFallbackChain`: exact → same engine, nearest weights → same weight, other engines → any remaining.
    **Engine wins over size** so a piston request resolves to a piston type whenever any piston bucket has entries. The airline
    filter is dropped on the fallback chain.
-3. **Callsign.** `GenerateCallsign` (`:685`): VFR or airline-less → `GenerateNNumber` (FAA N-number, leading digit 1–9, up to 2
+3. **Callsign.** `GenerateCallsign`: VFR or airline-less → `GenerateNNumber` (FAA N-number, leading digit 1–9, up to 2
    trailing letters, `I`/`O` excluded); else `GenerateAirlineCallsign` (`{airline}{3-or-4 digits}`). Both retry up to 100 times
    against the existing-callsign set, then fall back to a wide random.
 4. **Beacon / transponder.** Parking spawns sit on `Standby`; everything else squawks Mode C. VFR gets no assigned code and
@@ -920,7 +920,7 @@ ScenarioValidator.cs           # Offline scenario checks (preset parse, SID/STAR
 AircraftInitializer.cs         # InitializeOnRunway/AtParking/OnFinal → PhaseInitResult; FinalApproachPoint = the on-final position + glide-path altitude InitializeOnFinal and the generator spawn-clear check share
 DepartureSpawnClassifier.cs    # IsHeldSpawnCandidate(loaded) — classifies a departure for hold-for-release spawn-gating
 HeldRunwaySpawnBuilder.cs      # PlaceHeld(state): rebuilds a held runway departure holding short at its runway's lineup bar (lined up, held, with no bar); FindDepartureBar
-AircraftGenerator.cs           # SpawnRequest → AircraftState (runtime spawn generator); CategoryFor(EngineKind) = the category every pool type for an engine kind must categorize as
+AircraftGenerator.cs           # SpawnRequest → AircraftState (runtime spawn generator); CategoryFor(EngineKind) = the category every pool type for an engine kind must categorize as; ResolveAirline picks an IFR spawn's airline (explicit *airline, else the typed type's operators through PickAirlineForType, else the weight/engine bucket picks)
 GeneratorActivation.cs         # IsActive(config, elapsed) = Enabled ?? time window; the single per-tick activation gate
 HemisphericAltitude.cs         # 14 CFR 91.159(a) VFR cruising altitudes: snap a level overflight to odd/even+500 by course
 VfrSpawnSiting.cs              # VFR spawn gates: clear of Class B/C, clear of standard radar separation; bearing/range rolls

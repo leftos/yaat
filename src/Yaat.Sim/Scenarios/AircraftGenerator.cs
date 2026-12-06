@@ -232,16 +232,13 @@ public static class AircraftGenerator
     {
         Random r = rng;
 
-        // For IFR aircraft we pick the airline first so that the type can be
-        // constrained to that airline's actual fleet (e.g. SWA never gets paired
-        // with an A320). VFR uses N-numbers and has no airline.
+        // For IFR aircraft the airline is resolved before the type so an untyped spawn can be constrained
+        // to the airline's actual fleet (e.g. SWA never gets paired with an A320). A spawn with an explicit
+        // type picks its airline from that type's operators instead. VFR uses N-numbers and has no airline.
         string? airline = null;
         if (request.Rules == FlightRulesKind.Ifr)
         {
-            airline =
-                request.ExplicitAirline
-                ?? PickCompatibleAirportAirline(request.PreferredAirlineAirportId, request.Weight, request.Engine, r)
-                ?? PickCompatibleAirline(request.Weight, request.Engine, r);
+            airline = ResolveAirline(request, primaryAirportId, r);
         }
 
         string? aircraftType = ResolveType(request, airline, r);
@@ -1022,39 +1019,13 @@ public static class AircraftGenerator
     /// </summary>
     private static string? PickCompatibleAirline(WeightClass weight, EngineKind engine, Random rng)
     {
-        if (!TypeTable.TryGetValue((weight, engine), out string[]? bucketTypes))
-        {
-            return null;
-        }
-
-        string[] compatible =
-        [
-            .. Airlines.Where(a =>
-                AirlineFleets.TryGetTypes(a, out IReadOnlyDictionary<string, int>? fleet) && bucketTypes.Any(t => fleet.ContainsKey(t))
-            ),
-        ];
-
+        string[] compatible = CompatibleAirlines(weight, engine);
         return compatible.Length > 0 ? compatible[rng.Next(compatible.Length)] : null;
     }
 
     private static string? PickCompatibleAirportAirline(string? airportId, WeightClass weight, EngineKind engine, Random rng)
     {
-        if (!TypeTable.TryGetValue((weight, engine), out string[]? bucketTypes))
-        {
-            return null;
-        }
-
-        if (airportId is null || !AirportAirlines.TryGetAirlinesForAirport(airportId, out IReadOnlyList<AirportAirlineEntry>? airportAirlines))
-        {
-            return null;
-        }
-
-        AirportAirlineEntry[] compatible =
-        [
-            .. airportAirlines.Where(a =>
-                AirlineFleets.TryGetTypes(a.Icao, out IReadOnlyDictionary<string, int>? fleet) && bucketTypes.Any(t => fleet.ContainsKey(t))
-            ),
-        ];
+        AirportAirlineEntry[] compatible = CompatibleAirportAirlines(airportId, weight, engine);
         if (compatible.Length == 0)
         {
             return null;
@@ -1076,6 +1047,186 @@ public static class AircraftGenerator
         }
 
         return compatible[^1].Icao;
+    }
+
+    /// <summary>
+    /// The airlines <paramref name="airportId"/> serves that operate any type of the <c>(weight, engine)</c> bucket,
+    /// in the airport's stored (arrivals-descending) order.
+    /// </summary>
+    /// <param name="airportId">The airport whose served airlines are consulted.</param>
+    /// <param name="weight">The request's weight class, which selects the bucket.</param>
+    /// <param name="engine">The request's engine kind, which selects the bucket.</param>
+    /// <returns>The compatible entries, or an empty array when none match.</returns>
+    private static AirportAirlineEntry[] CompatibleAirportAirlines(string? airportId, WeightClass weight, EngineKind engine)
+    {
+        if (!TypeTable.TryGetValue((weight, engine), out string[]? bucketTypes))
+        {
+            return [];
+        }
+
+        if (airportId is null || !AirportAirlines.TryGetAirlinesForAirport(airportId, out IReadOnlyList<AirportAirlineEntry>? airportAirlines))
+        {
+            return [];
+        }
+
+        return
+        [
+            .. airportAirlines.Where(a =>
+                AirlineFleets.TryGetTypes(a.Icao, out IReadOnlyDictionary<string, int>? fleet) && bucketTypes.Any(t => fleet.ContainsKey(t))
+            ),
+        ];
+    }
+
+    /// <summary>
+    /// The curated <see cref="Airlines"/> that operate any type of the <c>(weight, engine)</c> bucket.
+    /// </summary>
+    /// <param name="weight">The request's weight class, which selects the bucket.</param>
+    /// <param name="engine">The request's engine kind, which selects the bucket.</param>
+    /// <returns>The compatible airline ICAO codes in <see cref="Airlines"/> order, or an empty array.</returns>
+    private static string[] CompatibleAirlines(WeightClass weight, EngineKind engine)
+    {
+        if (!TypeTable.TryGetValue((weight, engine), out string[]? bucketTypes))
+        {
+            return [];
+        }
+
+        return
+        [
+            .. Airlines.Where(a =>
+                AirlineFleets.TryGetTypes(a, out IReadOnlyDictionary<string, int>? fleet) && bucketTypes.Any(t => fleet.ContainsKey(t))
+            ),
+        ];
+    }
+
+    /// <summary>
+    /// True when the untyped pick for the request's weight/engine bucket would draw from the shared RNG: its airport
+    /// stage finds a served airline that operates the bucket, or else the curated stage finds one. A typed ADD draws
+    /// when this is true or when its type has any operator at all, so the airline step consumes what the old typed
+    /// path did when the callsign kind is unchanged; a typed ADD whose airline appears or disappears still shifts the
+    /// stream by the callsign's own draws.
+    /// </summary>
+    /// <param name="request">The spawn request being generated.</param>
+    /// <returns>True when the untyped bucket pick would consume one RNG sample.</returns>
+    private static bool BucketPickDraws(SpawnRequest request) =>
+        (CompatibleAirportAirlines(request.PreferredAirlineAirportId, request.Weight, request.Engine).Length > 0)
+        || (CompatibleAirlines(request.Weight, request.Engine).Length > 0);
+
+    /// <summary>
+    /// Pick the airline for an IFR spawn. An explicit <c>*airline</c> always wins, silently, even when that airline
+    /// does not operate the requested type. A spawn with an explicit type and no explicit airline picks from that
+    /// type's operators, keyed on the airport the aircraft is arriving at or departing from (the STAR form's own
+    /// destination airport when it names one). An untyped spawn keeps the weight/engine bucket picks.
+    /// </summary>
+    /// <param name="request">The spawn request being generated.</param>
+    /// <param name="primaryAirportId">The scenario's primary airport, the key airport for every form but a STAR.</param>
+    /// <param name="rng">The random source the pick draws from.</param>
+    /// <returns>The airline ICAO code, or null for an N-number callsign.</returns>
+    private static string? ResolveAirline(SpawnRequest request, string? primaryAirportId, Random rng)
+    {
+        if (request.ExplicitAirline is not null)
+        {
+            return request.ExplicitAirline;
+        }
+
+        if (request.ExplicitType is not null)
+        {
+            string? keyAirport =
+                (request.PositionType == SpawnPositionType.OnStar) ? (request.DestinationAirportId ?? primaryAirportId) : primaryAirportId;
+            double draw = (BucketPickDraws(request) || (OperatorsOfType(request.ExplicitType).Length > 0)) ? rng.NextDouble() : 0.0;
+            return PickAirlineForType(keyAirport, request.ExplicitType, draw);
+        }
+
+        return PickCompatibleAirportAirline(request.PreferredAirlineAirportId, request.Weight, request.Engine, rng)
+            ?? PickCompatibleAirline(request.Weight, request.Engine, rng);
+    }
+
+    /// <summary>
+    /// Pick an airline that operates <paramref name="type"/>: first the airlines <paramref name="airportId"/> actually
+    /// serves, weighted linearly by arrival count; then every operator of the type, the curated
+    /// <see cref="Airlines"/> first (sorted ordinally by ICAO code) and the whole fleet map only when no curated
+    /// airline operates it. Returns null when no airline is known to operate the type (general aviation, business
+    /// jets, military), which gives the spawn an N-number callsign; the typed type itself is never changed.
+    /// </summary>
+    /// <remarks>
+    /// The caller supplies the single draw: <see cref="ResolveAirline"/> takes it from the shared RNG whenever the
+    /// untyped bucket pick would have drawn (<see cref="BucketPickDraws"/>) or the type has any operator, and passes
+    /// 0.0 only when there is no candidate at all (an N-number either way). The airline step therefore consumes what
+    /// the old typed path did when the callsign kind is unchanged; a typed ADD whose airline appears or disappears
+    /// still shifts the stream by the callsign's own draws.
+    /// </remarks>
+    /// <param name="airportId">The airport whose served airlines are preferred; null skips that tier.</param>
+    /// <param name="type">The ICAO Doc 8643 type designator the airline must operate.</param>
+    /// <param name="draw">The single draw in <c>[0, 1)</c> the tier picks are resolved against.</param>
+    /// <returns>The airline ICAO code, or null when no airline is known to operate the type.</returns>
+    internal static string? PickAirlineForType(string? airportId, string type, double draw)
+    {
+        if (PickAirportAirlineForType(airportId, type, draw) is { } airportAirline)
+        {
+            return airportAirline;
+        }
+
+        string[] operators = OperatorsOfType(type);
+        return operators.Length > 0 ? operators[(int)(draw * operators.Length)] : null;
+    }
+
+    /// <summary>
+    /// The arrival-weighted pick over the airlines <paramref name="airportId"/> serves that operate
+    /// <paramref name="type"/>, using the caller's pre-drawn <paramref name="draw"/> in <c>[0, 1)</c>.
+    /// </summary>
+    /// <param name="airportId">The airport whose served airlines are consulted.</param>
+    /// <param name="type">The ICAO Doc 8643 type designator the airline must operate.</param>
+    /// <param name="draw">The single random draw in <c>[0, 1)</c>, taken for every tier.</param>
+    /// <returns>The picked airline, or null when the airport has no airline data or none of its airlines operate the type.</returns>
+    private static string? PickAirportAirlineForType(string? airportId, string type, double draw)
+    {
+        if (airportId is null)
+        {
+            return null;
+        }
+
+        if (!AirportAirlines.TryGetAirlinesForAirport(airportId, out IReadOnlyList<AirportAirlineEntry>? airportAirlines))
+        {
+            return null;
+        }
+
+        AirportAirlineEntry[] compatible = [.. airportAirlines.Where(a => AirlineFleets.Operates(a.Icao, type))];
+        if (compatible.Length == 0)
+        {
+            return null;
+        }
+
+        double totalWeight = compatible.Sum(a => (double)Math.Max(1, a.Arrivals));
+        double remaining = draw * totalWeight;
+        foreach (AirportAirlineEntry entry in compatible)
+        {
+            remaining -= Math.Max(1, entry.Arrivals);
+            if (remaining <= 0)
+            {
+                return entry.Icao;
+            }
+        }
+
+        return compatible[^1].Icao;
+    }
+
+    /// <summary>
+    /// The airlines that operate <paramref name="type"/>, sorted ordinally by ICAO code: the curated
+    /// <see cref="Airlines"/> first, and every operator in <see cref="AirlineFleets"/> only when no curated airline
+    /// operates the type. Empty when the type is unknown to the fleet data.
+    /// </summary>
+    /// <param name="type">The ICAO Doc 8643 type designator.</param>
+    /// <returns>The candidate airlines in ordinal ICAO order, or an empty array.</returns>
+    private static string[] OperatorsOfType(string type)
+    {
+        string[] curated = [.. Airlines.Where(a => AirlineFleets.Operates(a, type)).OrderBy(a => a, StringComparer.Ordinal)];
+        if (curated.Length > 0)
+        {
+            return curated;
+        }
+
+        return AirlineFleets.TryGetAirlinesForType(type, out IReadOnlyDictionary<string, int>? operators)
+            ? [.. operators.Keys.OrderBy(icao => icao, StringComparer.Ordinal)]
+            : [];
     }
 
     /// <summary>

@@ -15,6 +15,7 @@
 ### Fixed
 
 - An IFR arrival leaving a hold or a cancelled approach keeps its arrival quick commands, such as Expect approach, instead of the enroute set.
+- ADD with an aircraft type and no airline now picks an airline that flies that type, preferring the airport's own carriers.
 - An instrument approach whose missed approach point is the runway now takes its minimums as 200 ft above the threshold for the no-landing-clearance warning and go-around.
 - A WARP queued behind a pushback now applies when the push ends instead of waiting in the queue forever.
 - An aircraft reaching the procedure-turn distance limit on the outbound leg now turns back on the manoeuvring side and joins the inbound course.

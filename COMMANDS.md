@@ -2565,7 +2565,7 @@ Spawn an aircraft on demand without a scenario file. Requires an active scenario
   Runway transition is optional — omit it (`TBARR.TBARR4`) to fly the common legs and resolve the runway portion later. IFR only. *Note:* descending-via at spawn is a trainer convenience — by the book (7110.65 §4-5-7 / AIM §5-4-1) an aircraft on a STAR holds its altitude until ATC issues "descend via", so use `LVL` when you want to issue the descent yourself.
 
 **Optional trailing tokens:**
-- Explicit aircraft type: `ADD IFR H J -090 20 15000 B77L`
+- Explicit aircraft type: `ADD IFR H J -090 20 15000 B77L`. With no `*airline`, an IFR spawn gets an airline that operates the type (the airport's own airlines first, weighted by arrivals, then any airline known to fly it), and the type is never changed; a type no airline is known to fly (general aviation, business jets, military) gets an N-number
 - Explicit airline prefix: `ADD IFR L J -180 10 5000 *SWA`
 
 **Valid weight/engine combinations:**
@@ -2583,7 +2583,7 @@ Tiers track RECAT CWT category: Small = CWT I (light GA), SmallPlus = CWT H (upp
 
 Name any other helicopter explicitly to override it (e.g. `ADD V S H @H1 H60`, `ADD V S H @H1 EC35`); the type drives the Helicopter category automatically. Helicopters spawned at a helipad/parking sit on the spot until you clear them (`CTOPP` for a present-position vertical departure, `ATXI` to air-taxi). See [Helicopter Commands](#helicopter-commands).
 
-IFR aircraft get a random airline callsign (e.g., UAL1234). VFR aircraft — and helicopters, which no scheduled airline operates — get an N-number (e.g., N1234A).
+IFR aircraft get a random airline callsign (e.g., UAL1234); an explicit `*airline` always wins. VFR aircraft — and helicopters, which no scheduled airline operates — get an N-number (e.g., N1234A).
 
 **Beacon codes.** An IFR spawn squawks a discrete code drawn from the facility's IFR code banks — the same allocator that assigns a code when you file a flight plan — so it never duplicates a live aircraft's code and never lands on a reserved one. A VFR spawn is a cold call: no assigned code, squawking `1200` until you file a flight plan for it. See [Automatic beacon-code assignment](#squawk--transponder).
 

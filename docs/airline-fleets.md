@@ -127,6 +127,8 @@ bool swaFliesMax = AirlineFleets.Operates("SWA", "B38M");  // true
 bool dalFliesMd88 = AirlineFleets.Operates("DAL", "MD88"); // false (retired 2020)
 ```
 
+`AircraftGenerator` consumes both directions: an untyped spawn filters the airline's fleet to the type bucket, and an IFR `ADD` with an explicit type and no `*airline` looks up the type's operators (`Operates`, `TryGetAirlinesForType`) to pick its airline. See [scenario-loading-and-generation.md](scenario-loading-and-generation.md) (`AircraftGenerator`).
+
 The map is loaded lazily on first access. Lookups are O(1) in either direction.
 
 ## JSON schema
