@@ -226,7 +226,9 @@ public sealed class TaxiRoute
     /// <summary>
     /// Returns a shallow copy of this route truncated to end at the segment whose
     /// ToNodeId matches <paramref name="nodeId"/>. If the node is not found, returns this route. A spot line-up's
-    /// pull (<see cref="SpotLineUpPullFromSegment"/>) survives when its first segment is kept.
+    /// pull (<see cref="SpotLineUpPullFromSegment"/>) survives when its first segment is kept. A hold-short on the route's
+    /// own start node survives too, in whatever cleared state it carries: an aircraft standing at a runway bar holds there
+    /// with no segment ending at it, as <see cref="Pathfinding.RouteMaterialiser"/>'s cut of the last required stop keeps it.
     /// </summary>
     public TaxiRoute TruncateAt(int nodeId)
     {
@@ -234,10 +236,14 @@ public sealed class TaxiRoute
         {
             if (Segments[i].ToNodeId == nodeId)
             {
+                int startNodeId = Segments[0].FromNodeId;
                 return new TaxiRoute
                 {
                     Segments = [.. Segments.Take(i + 1)],
-                    HoldShortPoints = [.. HoldShortPoints.Where(hs => Segments.Take(i + 1).Any(s => s.ToNodeId == hs.NodeId))],
+                    HoldShortPoints =
+                    [
+                        .. HoldShortPoints.Where(hs => (hs.NodeId == startNodeId) || Segments.Take(i + 1).Any(s => s.ToNodeId == hs.NodeId)),
+                    ],
                     Warnings = Warnings,
                     ImpliedLanes = ImpliedLanes,
                     ClearanceTaxiways = ClearanceTaxiways,

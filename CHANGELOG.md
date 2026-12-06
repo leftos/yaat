@@ -28,6 +28,7 @@
 - A queued or preset BLANK that fires again after a rewind no longer stacks a second blank strip.
 - Procedure-turn, hold and final approach courses use their navaid's own magnetic variation, so approaches like KDNV ILS 21 and KMFD NDB 32 fly the charted course.
 - A CRC command from a cab position sharing the student's TCP, such as OAK_GND beside an OAK_TWR student, now acts and replays as that position.
+- A taxi route preview for an aircraft already holding at a runway bar keeps that hold-short bar.
 
 ## v0.21.1-beta [2026/12/05]
 
