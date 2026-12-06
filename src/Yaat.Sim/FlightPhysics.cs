@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Airspace;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
@@ -28,13 +29,24 @@ public enum TurnModel
 /// <summary>
 /// Per-tick scenario inputs <see cref="FlightPhysics.Update(AircraftState, double, Func{string, AircraftState?}?, WeatherProfile?, double, PhysicsTickOptions)"/>
 /// needs beyond the aircraft itself: the pilot-transmission routing flags, the session's magnetic-model day
-/// (<see cref="Simulation.SimScenarioState.MagneticModelDateUtc"/>) for the declination refresh, and the session's
-/// <see cref="Sim.TurnModel"/>.
+/// (<see cref="Simulation.SimScenarioState.MagneticModelDateUtc"/>) for the declination refresh, the session's
+/// <see cref="Sim.TurnModel"/>, and the 14 CFR 91.117(b) cylinders of the room's Class C and towered airports
+/// (<see cref="TerminalSpeedCylinders"/>).
 /// </summary>
-public readonly record struct PhysicsTickOptions(bool SoloTrainingMode, bool RpoShowPilotSpeech, DateTime MagneticModelDateUtc, TurnModel TurnModel)
+public readonly record struct PhysicsTickOptions(
+    bool SoloTrainingMode,
+    bool RpoShowPilotSpeech,
+    DateTime MagneticModelDateUtc,
+    TurnModel TurnModel,
+    TerminalSpeedCylinders SpeedCylinders
+)
 {
-    /// <summary>Instructor topology, no RPO speech, process-day magnetic model, instant turns — the standalone/test default.</summary>
-    public static PhysicsTickOptions Default => new(false, false, MagneticDeclination.EvaluationDateUtc, TurnModel.Instant);
+    /// <summary>
+    /// Instructor topology, no RPO speech, process-day magnetic model, instant turns, no 91.117(b) cylinders — the
+    /// standalone/test default.
+    /// </summary>
+    public static PhysicsTickOptions Default =>
+        new(false, false, MagneticDeclination.EvaluationDateUtc, TurnModel.Instant, TerminalSpeedCylinders.Empty);
 }
 
 public static class FlightPhysics
@@ -111,10 +123,10 @@ public static class FlightPhysics
         UpdateSpeedPlanning(aircraft, cat);
         UpdateHeading(aircraft, cat, deltaSeconds, options.TurnModel);
         UpdateAltitude(aircraft, cat, deltaSeconds);
-        UpdateSpeed(aircraft, cat, deltaSeconds);
+        UpdateSpeed(aircraft, cat, deltaSeconds, options.SpeedCylinders);
         AutoCancelSpeedAtFinal(aircraft);
         UpdatePosition(aircraft, deltaSeconds, weather, simTimeSeconds, windPhaseSeconds);
-        UpdateCommandQueue(aircraft, deltaSeconds, aircraftLookup);
+        UpdateCommandQueue(aircraft, deltaSeconds, aircraftLookup, options.SpeedCylinders);
         UpdateGroundStationaryTimer(aircraft, deltaSeconds);
         UpdateGiveWayResume(aircraft, aircraftLookup, deltaSeconds);
         PilotObservationUpdater.Update(aircraft, aircraftLookup, weather, simTimeSeconds, options);
@@ -423,6 +435,8 @@ public static class FlightPhysics
         {
             aircraft.Targets.TargetSpeed = sequenced.RevertSpeed;
             aircraft.Targets.AssignedSpeed = sequenced.RevertAssignedSpeed;
+            // After AssignedSpeed, whose setter clears it: a handed-over Mach restored is still one.
+            aircraft.Targets.AssignedSpeedFromMach = sequenced.RevertAssignedSpeedFromMach;
         }
 
         // A bound comes back only when the capture held one; with none, a bound in force at the fix (a published "at or
@@ -468,6 +482,7 @@ public static class FlightPhysics
             // A Mach nobody assigned (live traffic) resumes as a target speed only, as the handover gives it.
             aircraft.Targets.TargetMach = null;
             aircraft.Targets.AssignedSpeed = aircraft.Targets.HasExplicitSpeedCommand ? ias : null;
+            aircraft.Targets.AssignedSpeedFromMach = aircraft.Targets.AssignedSpeed is not null;
             aircraft.Targets.TargetSpeed = ias;
             return;
         }
@@ -3782,8 +3797,12 @@ public static class FlightPhysics
     ///
     /// At or above 10,000 ft the 250 kt cap leads a descent below it, so the aircraft crosses 10,000 ft at the cap rather
     /// than slowing after it (<see cref="DescentSpeedLimitLead"/>).
+    ///
+    /// Below it, 91.117(b)'s 200 kt near a Class C or Class D primary airport (<paramref name="cylinders"/>) caps it as well,
+    /// led so an arrival is at the cap on entering (<see cref="TerminalAreaSpeedCapKts"/>). Like (c), the military route
+    /// waiver of (a) does not reach it.
     /// </summary>
-    public static double RegulatorySpeedLimit(AircraftState aircraft)
+    public static double RegulatorySpeedLimit(AircraftState aircraft, TerminalSpeedCylinders cylinders)
     {
         if (aircraft.IsOnGround)
         {
@@ -3797,8 +3816,9 @@ public static class FlightPhysics
 
         bool underShelf = Data.Airspace.AirspaceDatabase.Default.IsUnderClassBShelf(aircraft.Position, aircraft.Altitude);
         double cap = underShelf ? SpeedLimitUnderClassBKts : SpeedLimitBelow10kKts;
+        cap = Math.Min(cap, TerminalAreaSpeedCapKts(aircraft, cylinders));
 
-        if (aircraft.MilitaryRoute.SpeedLimitWaived && !underShelf)
+        if (aircraft.MilitaryRoute.SpeedLimitWaived && (cap >= SpeedLimitBelow10kKts))
         {
             return double.MaxValue;
         }
@@ -3809,6 +3829,237 @@ public static class FlightPhysics
         return AircraftPerformance.IsSpeedLimitWaived(aircraft.AircraftType)
             ? Math.Max(cap, AircraftPerformance.MinimumSafeSpeedKts(aircraft.AircraftType))
             : cap;
+    }
+
+    /// <summary>14 CFR 91.117(b): maximum indicated airspeed near a Class C or Class D primary airport.</summary>
+    private const double SpeedLimitTerminalAreaKts = 200;
+
+    /// <summary>
+    /// 14 CFR 91.117(b)'s cap here, or <see cref="double.MaxValue"/> when it does not apply: 200 KIAS inside a cylinder
+    /// (<see cref="TerminalSpeedCylinders.Contains"/>), and on the way into one once the lead says so
+    /// (<see cref="TerminalAreaLeadApplies"/>), unless SPDN, SMAX or an ATC speed above 200 kt stands
+    /// (<see cref="ExemptFromTerminalAreaCap"/>).
+    /// </summary>
+    private static double TerminalAreaSpeedCapKts(AircraftState aircraft, TerminalSpeedCylinders cylinders)
+    {
+        if (ExemptFromTerminalAreaCap(aircraft))
+        {
+            return double.MaxValue;
+        }
+
+        LatLon position = aircraft.Position;
+        if (cylinders.Contains(position.Lat, position.Lon, aircraft.Altitude) || TerminalAreaLeadApplies(aircraft, cylinders))
+        {
+            return SpeedLimitTerminalAreaKts;
+        }
+
+        return double.MaxValue;
+    }
+
+    /// <summary>
+    /// True when 91.117(b) does not hold this aircraft: SPDN has lifted the limits, SMAX is in force, or ATC has authorized
+    /// more than 200 kt (<see cref="AtcAuthorizesAboveTerminalAreaCap"/>).
+    /// </summary>
+    private static bool ExemptFromTerminalAreaCap(AircraftState aircraft) =>
+        aircraft.Targets.SpeedLimitsLifted || aircraft.Targets.SpeedMaxHeld || AtcAuthorizesAboveTerminalAreaCap(aircraft);
+
+    /// <summary>
+    /// True when an ATC speed above 200 kt stands — "unless otherwise authorized or required by ATC" (91.117(b)): an exact
+    /// assignment (controller-issued or a scenario preset, "maintain present speed" included) or an "or greater" floor. An
+    /// "or less" ceiling authorizes nothing above itself, a Mach (held, or handed over to an IAS:
+    /// <see cref="ControlTargets.AssignedSpeedFromMach"/>) is not a speed in knots, and the auto schedule, a published procedure speed, resume normal
+    /// speed and delete speed restrictions are not ATC speeds.
+    /// </summary>
+    private static bool AtcAuthorizesAboveTerminalAreaCap(AircraftState aircraft)
+    {
+        ControlTargets targets = aircraft.Targets;
+        if (!targets.HasExplicitSpeedCommand || (targets.TargetMach is not null) || targets.AssignedSpeedFromMach)
+        {
+            return false;
+        }
+
+        bool exactAbove = (targets.AssignedSpeed is { } assigned) && (assigned > SpeedLimitTerminalAreaKts) && (targets.SpeedCeiling != assigned);
+        return exactAbove || (targets.SpeedFloor > SpeedLimitTerminalAreaKts);
+    }
+
+    /// <summary>
+    /// The 91.117(b) lead, shaped like <see cref="DescentSpeedLimitLead"/>: the aircraft is held to 200 kt once the time
+    /// until it enters a cylinder (<see cref="SecondsToTerminalAreaEntry"/>) is within 1.1 times the time its type needs to
+    /// slow from the speed it would fly uncapped (<see cref="UncappedSpeedKts"/>) to 200.
+    /// </summary>
+    private static bool TerminalAreaLeadApplies(AircraftState aircraft, TerminalSpeedCylinders cylinders)
+    {
+        double seconds = SecondsToTerminalAreaEntry(aircraft, cylinders);
+        if (double.IsPositiveInfinity(seconds))
+        {
+            return false;
+        }
+
+        AircraftCategory cat = AircraftCategorization.Categorize(aircraft.AircraftType);
+        double slowKts = Math.Max(0, UncappedSpeedKts(aircraft, cat) - SpeedLimitTerminalAreaKts);
+        return seconds <= SpeedLimitLeadMargin * slowKts / AircraftPerformance.DecelRate(aircraft.AircraftType, cat);
+    }
+
+    /// <summary>
+    /// The soonest the aircraft enters any cylinder within reach on its present track and vertical path
+    /// (<see cref="SecondsToCylinderEntry"/>), or positive infinity when it enters none.
+    /// </summary>
+    private static double SecondsToTerminalAreaEntry(AircraftState aircraft, TerminalSpeedCylinders cylinders)
+    {
+        const double ReachNm = TerminalSpeedCylinders.RadiusNm + TerminalSpeedCylinders.LeadReachNm;
+        IReadOnlyList<TerminalSpeedCylinder> all = cylinders.Cylinders;
+        double soonest = double.PositiveInfinity;
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (all[i].InBox(aircraft.Position, ReachNm))
+            {
+                soonest = Math.Min(soonest, SecondsToCylinderEntry(aircraft, all[i], cylinders));
+            }
+        }
+
+        return soonest;
+    }
+
+    /// <summary>How far (NM) past the 4 NM radius a predicted entry point may fall and still count, for rounding.</summary>
+    private const double EntryRadiusToleranceNm = 0.05;
+
+    /// <summary>
+    /// Seconds until the aircraft is inside <paramref name="cylinder"/>: the later of reaching its 4 NM edge along the
+    /// present track (<see cref="SecondsToCylinderEdge"/>) and descending to its top (<see cref="SecondsToCylinderTop"/>).
+    /// Infinite when it never gets there, when it would be above the top by the time it reaches the edge, when it would
+    /// reach the top only once outside the 4 NM circle, or when the cut
+    /// (<see cref="TerminalSpeedCylinders.IsCut"/>) takes the predicted entry point out of the cylinder and the aircraft does
+    /// not leave the cut inside it within 120 s (<see cref="SecondsToLeaveCut"/>); the cut where the aircraft is now does not
+    /// matter.
+    /// </summary>
+    private static double SecondsToCylinderEntry(AircraftState aircraft, TerminalSpeedCylinder cylinder, TerminalSpeedCylinders cylinders)
+    {
+        double seconds = Math.Max(SecondsToCylinderEdge(aircraft, cylinder), SecondsToCylinderTop(aircraft, cylinder));
+        if (double.IsPositiveInfinity(seconds))
+        {
+            return seconds;
+        }
+
+        double entryAltitude = AirspaceDatabase.ProjectAltitude(aircraft, seconds);
+        if (entryAltitude > cylinder.TopFtMsl + AltitudeSnapFt)
+        {
+            return double.PositiveInfinity;
+        }
+
+        LatLon entry = ProjectAlongTrack(aircraft, seconds);
+        if (GeoMath.DistanceNm(entry, cylinder.Centre) > TerminalSpeedCylinders.RadiusNm + EntryRadiusToleranceNm)
+        {
+            // It reaches the top only after it has left the circle (a descent inside the ring, or across a chord).
+            return double.PositiveInfinity;
+        }
+
+        return cylinders.IsCut(cylinder, entry, Math.Min(entryAltitude, cylinder.TopFtMsl))
+            ? SecondsToLeaveCut(aircraft, cylinder, cylinders, seconds)
+            : seconds;
+    }
+
+    /// <summary>How far apart (s) <see cref="SecondsToLeaveCut"/> samples the path past a cut entry point.</summary>
+    private const double CutExitStepSeconds = 5.0;
+
+    /// <summary>How many samples <see cref="SecondsToLeaveCut"/> takes: 120 s past the cut entry point.</summary>
+    private const int CutExitSamples = 24;
+
+    /// <summary>
+    /// When the entry point <see cref="SecondsToCylinderEntry"/> predicts at <paramref name="cutEntrySeconds"/> is cut, the
+    /// aircraft can still enter by leaving the cut: laterally out of the Class B or C, or by descending below its floor. The
+    /// path is sampled every <see cref="CutExitStepSeconds"/> up to 120 s past that point, along the present true track at
+    /// the present groundspeed, at the altitude <see cref="AirspaceDatabase.ProjectAltitude"/> projects, for the first
+    /// sample inside the circle (within <see cref="EntryRadiusToleranceNm"/>), at or below the top (within
+    /// <see cref="AltitudeSnapFt"/>) and not cut. The entry is the sample before it, the last not yet inside and uncut
+    /// (<paramref name="cutEntrySeconds"/> itself for the first), so the lead starts up to one step early and never late.
+    /// Positive infinity when no sample is.
+    /// </summary>
+    private static double SecondsToLeaveCut(
+        AircraftState aircraft,
+        TerminalSpeedCylinder cylinder,
+        TerminalSpeedCylinders cylinders,
+        double cutEntrySeconds
+    )
+    {
+        for (int i = 1; i <= CutExitSamples; i++)
+        {
+            double seconds = cutEntrySeconds + (i * CutExitStepSeconds);
+            double altitude = AirspaceDatabase.ProjectAltitude(aircraft, seconds);
+            LatLon point = ProjectAlongTrack(aircraft, seconds);
+            bool inside =
+                (altitude <= cylinder.TopFtMsl + AltitudeSnapFt)
+                && (GeoMath.DistanceNm(point, cylinder.Centre) <= TerminalSpeedCylinders.RadiusNm + EntryRadiusToleranceNm);
+            if (inside && !cylinders.IsCut(cylinder, point, Math.Min(altitude, cylinder.TopFtMsl)))
+            {
+                return cutEntrySeconds + ((i - 1) * CutExitStepSeconds);
+            }
+        }
+
+        return double.PositiveInfinity;
+    }
+
+    /// <summary>Where the aircraft is <paramref name="seconds"/> from now along its present true track at its present groundspeed.</summary>
+    private static LatLon ProjectAlongTrack(AircraftState aircraft, double seconds)
+    {
+        double travelledNm = Math.Max(0, aircraft.GroundSpeed) * seconds / 3600.0;
+        return (travelledNm > 0) ? GeoMath.ProjectPoint(aircraft.Position, aircraft.TrueTrack, travelledNm) : aircraft.Position;
+    }
+
+    /// <summary>
+    /// Seconds to the cylinder's 4 NM edge at the present groundspeed along the present track
+    /// (<see cref="DistanceToCylinderEdgeAlongTrackNm"/>): zero inside it, infinite when the track misses the circle.
+    /// </summary>
+    private static double SecondsToCylinderEdge(AircraftState aircraft, TerminalSpeedCylinder cylinder)
+    {
+        double entryNm = DistanceToCylinderEdgeAlongTrackNm(aircraft, cylinder);
+        if (entryNm <= 0)
+        {
+            return 0;
+        }
+
+        return (aircraft.GroundSpeed > 0) ? entryNm / (aircraft.GroundSpeed / 3600.0) : double.PositiveInfinity;
+    }
+
+    /// <summary>
+    /// The distance along the present track to where it crosses the cylinder's 4 NM circle, by the ray–circle crossing:
+    /// with R the range to the airport and off the angle between the track and the bearing to it, the track passes
+    /// d = R·sin(off) from the airport, and enters at R·cos(off) − √(4² − d²). Zero inside the circle; infinite when the
+    /// track points away (off over 90°) or passes outside it (d over 4 NM).
+    /// </summary>
+    private static double DistanceToCylinderEdgeAlongTrackNm(AircraftState aircraft, TerminalSpeedCylinder cylinder)
+    {
+        const double Radius = TerminalSpeedCylinders.RadiusNm;
+        double rangeNm = GeoMath.DistanceNm(aircraft.Position, cylinder.Centre);
+        if (rangeNm <= Radius)
+        {
+            return 0;
+        }
+
+        double bearing = GeoMath.BearingTo(aircraft.Position, cylinder.Centre);
+        double offRad = Math.Abs((((((aircraft.TrueTrack.Degrees - bearing) % 360) + 540) % 360) - 180)) * DegToRad;
+        double abeamNm = rangeNm * Math.Sin(offRad);
+        if ((offRad > Math.PI / 2) || (abeamNm > Radius))
+        {
+            return double.PositiveInfinity;
+        }
+
+        return (rangeNm * Math.Cos(offRad)) - Math.Sqrt((Radius * Radius) - (abeamNm * abeamNm));
+    }
+
+    /// <summary>
+    /// Seconds down to the cylinder's top at the present vertical rate: zero at or below it, infinite above it when not
+    /// descending. A descent cleared to level above the top never gets there: <see cref="SecondsToCylinderEntry"/>'s
+    /// projected altitude (<see cref="Data.Airspace.AirspaceDatabase.ProjectAltitude"/>) stops at the cleared altitude.
+    /// </summary>
+    private static double SecondsToCylinderTop(AircraftState aircraft, TerminalSpeedCylinder cylinder)
+    {
+        double aboveFt = aircraft.Altitude - cylinder.TopFtMsl;
+        if (aboveFt <= 0)
+        {
+            return 0;
+        }
+
+        return (aircraft.VerticalSpeed < 0) ? aboveFt / (-aircraft.VerticalSpeed / 60.0) : double.PositiveInfinity;
     }
 
     /// <summary>The altitude (ft MSL) 14 CFR 91.117(a)'s 250 kt limit begins below.</summary>
@@ -4059,15 +4310,15 @@ public static class FlightPhysics
     /// (<see cref="ControlTargets.SpeedLimitsLifted"/>); the envelope alone while SMAX is in force
     /// (<see cref="ControlTargets.SpeedMaxHeld"/>).
     /// </summary>
-    private static double EffectiveSpeedLimit(AircraftState aircraft) =>
-        aircraft.Targets.SpeedLimitsLifted ? double.MaxValue : SpeedLimitWithin(aircraft, EnvelopeSpeedLimit(aircraft));
+    private static double EffectiveSpeedLimit(AircraftState aircraft, TerminalSpeedCylinders cylinders) =>
+        aircraft.Targets.SpeedLimitsLifted ? double.MaxValue : SpeedLimitWithin(aircraft, EnvelopeSpeedLimit(aircraft), cylinders);
 
     /// <summary>
     /// The speed limit under <paramref name="envelopeLimit"/>: 14 CFR 91.117 as well, except while SMAX is in force
     /// (<see cref="ControlTargets.SpeedMaxHeld"/>), which flies the type's maximum past it.
     /// </summary>
-    private static double SpeedLimitWithin(AircraftState aircraft, double envelopeLimit) =>
-        aircraft.Targets.SpeedMaxHeld ? envelopeLimit : Math.Min(RegulatorySpeedLimit(aircraft), envelopeLimit);
+    private static double SpeedLimitWithin(AircraftState aircraft, double envelopeLimit, TerminalSpeedCylinders cylinders) =>
+        aircraft.Targets.SpeedMaxHeld ? envelopeLimit : Math.Min(RegulatorySpeedLimit(aircraft, cylinders), envelopeLimit);
 
     /// <summary>
     /// The knots SMAX holds below Vmo: a pilot flies an assigned speed within 10 knots of it (AIM 4-4-12.c; 7110.65 5-7-1.g
@@ -4222,6 +4473,7 @@ public static class FlightPhysics
         if (aircraft.Targets.HasExplicitSpeedCommand && !controllerCrossingAhead)
         {
             aircraft.Targets.AssignedSpeed = handOverKts;
+            aircraft.Targets.AssignedSpeedFromMach = true;
         }
     }
 
@@ -4305,13 +4557,13 @@ public static class FlightPhysics
         return Math.Round(helicopter ? vmo * HelicopterSpeedMaxFractionOfVne : vmo - SpeedMaxMarginKts);
     }
 
-    private static void UpdateSpeed(AircraftState aircraft, AircraftCategory cat, double deltaSeconds)
+    private static void UpdateSpeed(AircraftState aircraft, AircraftCategory cat, double deltaSeconds, TerminalSpeedCylinders cylinders)
     {
         HoldMaximumForwardSpeed(aircraft);
         HandOverMachHold(aircraft, cat);
         bool limitsLifted = aircraft.Targets.SpeedLimitsLifted;
         double envelopeLimit = limitsLifted ? double.MaxValue : EnvelopeSpeedLimit(aircraft);
-        double speedLimit = limitsLifted ? double.MaxValue : SpeedLimitWithin(aircraft, envelopeLimit);
+        double speedLimit = limitsLifted ? double.MaxValue : SpeedLimitWithin(aircraft, envelopeLimit, cylinders);
         LogDescentBandStart(aircraft, deltaSeconds);
 
         // Mach hold: recompute equivalent IAS each tick so the aircraft maintains constant Mach. The limit keeps a Mach
@@ -4349,8 +4601,9 @@ public static class FlightPhysics
             goal = Math.Min(goal, limit);
         }
 
-        // 14 CFR 91.117 (250 KIAS below 10,000 ft MSL, 200 KIAS under a Class B shelf) and the type's Vmo/Mmo. A cap
-        // that bites here holds the aircraft short of the speed it was told to fly, which is not the same as reaching it.
+        // 14 CFR 91.117 (250 KIAS below 10,000 ft MSL; 200 KIAS under a Class B shelf and, by (b), near a Class C or D
+        // airport) and the type's Vmo/Mmo. A cap that bites here holds the aircraft short of the speed it was told to fly,
+        // which is not the same as reaching it.
         bool heldShortBySpeedLimit = goal > speedLimit;
         goal = Math.Min(goal, speedLimit);
 
@@ -4556,14 +4809,14 @@ public static class FlightPhysics
     /// An assignment held at the type's Vmo/Mmo counts as finished the same way as one held at 91.117. While SPDN has
     /// lifted the limits (<see cref="ControlTargets.SpeedLimitsLifted"/>) nothing holds the aircraft, so this is false.
     /// </summary>
-    public static bool IsSpeedAssignmentHeldAtSpeedLimit(AircraftState aircraft)
+    public static bool IsSpeedAssignmentHeldAtSpeedLimit(AircraftState aircraft, TerminalSpeedCylinders cylinders)
     {
         if (aircraft.Targets.TargetSpeed is not { } target)
         {
             return false;
         }
 
-        double speedLimit = EffectiveSpeedLimit(aircraft);
+        double speedLimit = EffectiveSpeedLimit(aircraft, cylinders);
         if (target <= speedLimit)
         {
             return false;
@@ -4709,7 +4962,12 @@ public static class FlightPhysics
         return count;
     }
 
-    private static void UpdateCommandQueue(AircraftState aircraft, double deltaSeconds, Func<string, AircraftState?>? aircraftLookup)
+    private static void UpdateCommandQueue(
+        AircraftState aircraft,
+        double deltaSeconds,
+        Func<string, AircraftState?>? aircraftLookup,
+        TerminalSpeedCylinders cylinders
+    )
     {
         CommandQueue queue = aircraft.Queue;
         if (queue.IsComplete)
@@ -4750,7 +5008,7 @@ public static class FlightPhysics
 
         // No phase: step each chain's frontier, then one triggered-block scan in queue order that skips the frontiers
         // (each block is visited at most once per call, so a counting WAIT is never counted twice).
-        if (StepFrontiers(aircraft, scan, deltaSeconds, aircraftLookup))
+        if (StepFrontiers(aircraft, scan, deltaSeconds, aircraftLookup, cylinders))
         {
             ScanTriggeredBlocks(aircraft, scan, deltaSeconds, aircraftLookup, skipFrontiers: true);
         }
@@ -4761,12 +5019,18 @@ public static class FlightPhysics
     /// from the result. Returns false when the tick's queue work ends here: an apply failed (the queue changed under the
     /// scan) or a block installed a phase.
     /// </summary>
-    private static bool StepFrontiers(AircraftState aircraft, ChainScan scan, double deltaSeconds, Func<string, AircraftState?>? aircraftLookup)
+    private static bool StepFrontiers(
+        AircraftState aircraft,
+        ChainScan scan,
+        double deltaSeconds,
+        Func<string, AircraftState?>? aircraftLookup,
+        TerminalSpeedCylinders cylinders
+    )
     {
         for (int k = 0; k < scan.Count; k++)
         {
             int key = scan.KeyAt(k);
-            FrontierStep step = StepChainFrontier(aircraft, key, deltaSeconds, aircraftLookup);
+            FrontierStep step = StepChainFrontier(aircraft, key, deltaSeconds, aircraftLookup, cylinders);
             if ((step == FrontierStep.StopTick) || (aircraft.Phases?.CurrentPhase is not null))
             {
                 return false;
@@ -4790,7 +5054,13 @@ public static class FlightPhysics
     /// One chain's frontier step: the chain's first block not passed is checked for completion (and passed when ready to
     /// advance) or, when unapplied, for its trigger and applied. At most one block is passed per call.
     /// </summary>
-    private static FrontierStep StepChainFrontier(AircraftState aircraft, int key, double deltaSeconds, Func<string, AircraftState?>? aircraftLookup)
+    private static FrontierStep StepChainFrontier(
+        AircraftState aircraft,
+        int key,
+        double deltaSeconds,
+        Func<string, AircraftState?>? aircraftLookup,
+        TerminalSpeedCylinders cylinders
+    )
     {
         CommandQueue queue = aircraft.Queue;
         CommandBlock? block = queue.FrontierOf(key);
@@ -4801,7 +5071,7 @@ public static class FlightPhysics
 
         if (block.IsApplied)
         {
-            UpdateBlockCompletion(aircraft, block, deltaSeconds);
+            UpdateBlockCompletion(aircraft, block, deltaSeconds, cylinders);
             if (!block.ReadyToAdvance)
             {
                 // Lookahead: the chain's following conditional blocks may fire while this block is still running. This
@@ -5640,7 +5910,7 @@ public static class FlightPhysics
         }
     }
 
-    private static void UpdateBlockCompletion(AircraftState aircraft, CommandBlock block, double deltaSeconds)
+    private static void UpdateBlockCompletion(AircraftState aircraft, CommandBlock block, double deltaSeconds, TerminalSpeedCylinders cylinders)
     {
         foreach (TrackedCommand cmd in block.Commands)
         {
@@ -5659,7 +5929,7 @@ public static class FlightPhysics
                 // A speed the 91.117 clamp holds the aircraft short of keeps its target standing (ArriveAtGoal), so the
                 // assignment being flown out no longer shows as a null target; the aircraft is at the fastest speed it
                 // may fly here and the instruction is as done as it can be, which is what the chain advances on.
-                TrackedCommandType.Speed => (aircraft.Targets.TargetSpeed is null) || IsSpeedAssignmentHeldAtSpeedLimit(aircraft),
+                TrackedCommandType.Speed => (aircraft.Targets.TargetSpeed is null) || IsSpeedAssignmentHeldAtSpeedLimit(aircraft, cylinders),
                 TrackedCommandType.Navigation => !aircraft.Targets.HasRouteToFly,
                 TrackedCommandType.Established => IsEstablishedOnRoute(aircraft),
                 TrackedCommandType.Immediate => true,

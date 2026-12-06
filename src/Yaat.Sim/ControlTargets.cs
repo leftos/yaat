@@ -99,8 +99,27 @@ public class ControlTargets
     /// </summary>
     public double? AssignedAltitude { get; set; }
 
-    /// <summary>Controller-assigned speed (SPD/SLOW/RFAS). Null when not explicitly assigned.</summary>
-    public double? AssignedSpeed { get; set; }
+    /// <summary>
+    /// Controller-assigned speed (SPD/SLOW/RFAS). Null when not explicitly assigned. Every write clears
+    /// <see cref="AssignedSpeedFromMach"/>; the two Mach handovers set it again after theirs.
+    /// </summary>
+    public double? AssignedSpeed
+    {
+        get => _assignedSpeed;
+        set
+        {
+            _assignedSpeed = value;
+            AssignedSpeedFromMach = false;
+        }
+    }
+
+    private double? _assignedSpeed;
+
+    /// <summary>
+    /// True when <see cref="AssignedSpeed"/> is a Mach assignment handed over to an IAS on a descent or past a fix
+    /// (<see cref="FlightPhysics"/>), not a speed in knots ATC gave: it is not 14 CFR 91.117(b) approval above 200 kt.
+    /// </summary>
+    public bool AssignedSpeedFromMach { get; set; }
 
     /// <summary>
     /// True while an ATC speed assignment stands. Prevents altitude-based auto speed scheduling
@@ -352,6 +371,7 @@ public class ControlTargets
             SpeedLimitsLifted = SpeedLimitsLifted,
             SpeedMaxHeld = SpeedMaxHeld,
             AssignedSpeedTransmissionId = AssignedSpeedTransmissionId,
+            AssignedSpeedFromMach = AssignedSpeedFromMach,
             HasExplicitTurnRate = HasExplicitTurnRate,
             TargetMach = TargetMach,
             NavigationRoute = NavigationRoute.Count > 0 ? [.. NavigationRoute.Select(n => n.ToSnapshot())] : null,
@@ -382,6 +402,7 @@ public class ControlTargets
         targets.SpeedLimitsLifted = dto.SpeedLimitsLifted;
         targets.SpeedMaxHeld = dto.SpeedMaxHeld;
         targets.AssignedSpeedTransmissionId = dto.AssignedSpeedTransmissionId;
+        targets.AssignedSpeedFromMach = dto.AssignedSpeedFromMach;
         targets.HasExplicitTurnRate = dto.HasExplicitTurnRate;
         targets.TargetMach = dto.TargetMach;
         targets.NavigationRoute.Clear();
@@ -488,6 +509,13 @@ public class NavigationTarget
     public double? RevertAssignedSpeed { get; set; }
 
     /// <summary>
+    /// True when <see cref="RevertAssignedSpeed"/> is a Mach handed over to an IAS (<see cref="ControlTargets.AssignedSpeedFromMach"/>):
+    /// restored past the fix it is marked so again, and so is still no 14 CFR 91.117(b) approval above 200 kt. False beside a
+    /// null <see cref="RevertAssignedSpeed"/>.
+    /// </summary>
+    public bool RevertAssignedSpeedFromMach { get; set; }
+
+    /// <summary>
     /// True when this fix's crossing speed was issued while SMAX was in force (<see cref="ControlTargets.SpeedMaxHeld"/>):
     /// past the fix SMAX is armed again in place of <see cref="RevertSpeed"/> and <see cref="RevertAssignedSpeed"/>, which
     /// stay null.
@@ -567,6 +595,7 @@ public class NavigationTarget
             RevertAssignedAltitude = RevertAssignedAltitude,
             RevertSpeed = RevertSpeed,
             RevertAssignedSpeed = RevertAssignedSpeed,
+            RevertAssignedSpeedFromMach = RevertAssignedSpeedFromMach,
             RevertSpeedMax = RevertSpeedMax,
             RevertSpeedFloor = RevertSpeedFloor,
             RevertSpeedCeiling = RevertSpeedCeiling,
@@ -604,6 +633,7 @@ public class NavigationTarget
             RevertAssignedAltitude = dto.RevertAssignedAltitude,
             RevertSpeed = dto.RevertSpeed,
             RevertAssignedSpeed = dto.RevertAssignedSpeed,
+            RevertAssignedSpeedFromMach = dto.RevertAssignedSpeedFromMach,
             RevertSpeedMax = dto.RevertSpeedMax,
             RevertSpeedFloor = dto.RevertSpeedFloor,
             RevertSpeedCeiling = dto.RevertSpeedCeiling,

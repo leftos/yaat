@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Data.Airspace;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Pilot;
@@ -77,6 +78,12 @@ public sealed class SimulationWorld
     /// before each tick; read by <see cref="FlightPhysics"/> for the heading integration.
     /// </summary>
     public TurnModel TurnModel { get; set; }
+
+    /// <summary>
+    /// Cached 14 CFR 91.117(b) cylinders of the scenario's Class C and towered airports — set by <c>SimulationEngine</c>
+    /// before each tick; read by <see cref="FlightPhysics"/> for the regulatory speed cap.
+    /// </summary>
+    public TerminalSpeedCylinders SpeedCylinders { get; set; } = TerminalSpeedCylinders.Empty;
 
     /// <summary>
     /// Cached scenario flag — set by <c>SimulationEngine</c> before each tick. When true (and
@@ -307,7 +314,7 @@ public sealed class SimulationWorld
 
             WeatherProfile? weather = Weather;
             Tcp? studentTcp = StudentTcp;
-            var physicsOptions = new PhysicsTickOptions(SoloTrainingMode, RpoShowPilotSpeech, MagneticModelDateUtc, TurnModel);
+            var physicsOptions = new PhysicsTickOptions(SoloTrainingMode, RpoShowPilotSpeech, MagneticModelDateUtc, TurnModel, SpeedCylinders);
             foreach (AircraftState ac in _aircraft)
             {
                 // Student TCP accepts don't trigger ONHO conditions

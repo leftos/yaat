@@ -262,6 +262,14 @@ taken back up once it leaves the shelf; an aircraft with no speed target that co
 than 200 slows to it on its own (AIM 4-4-12.j, 4-4-12.k NOTE) — see
 [flight-physics.md](flight-physics.md#speed-integration-updatespeed--look-ahead-planning).
 
+### Speed near a Class C or Class D airport — 14 CFR 91.117(b)
+
+`TerminalSpeedCylinders` (`Data/Airspace/TerminalSpeedCylinders.cs`) holds one cylinder per airport 91.117(b) caps at **200 kt**: 4 NM from the airport reference point (`RadiusNm`), from the field elevation up to 2,500 ft AGL (`HeightAglFt`). Cylinders exist for every Class C primary in the fixture (its volumes grouped by K-prefixed ICAO id) and for every towered airport of the room (`ToweredAirports`) that is not a Class B or Class C primary, a generic Class D surface area; an id the navigation data does not place as an airport gets none. `Build` runs from that set and the committed airspace and navigation data only, so a replay rebuilds the same cylinders. `SimulationEngine` builds them once per towered set (`SpeedCylindersFor`, cached) into `SimulationWorld.SpeedCylinders`, and `PhysicsTickOptions.SpeedCylinders` carries them to `FlightPhysics`; `TerminalSpeedCylinders.Empty` (the standalone and test default) caps nothing.
+
+Class B and Class C cut the cylinders (`Contains`, `IsCut`): no point inside Class B airspace is in any cylinder, and a Class D cylinder is also cut by Class C. A Class C cylinder is not cut by its own shelves. `Contains` prefilters on a lat/lon box because physics asks every tick.
+
+The cap is lifted by SPDN and SMAX, and by an ATC speed above 200 kt: an exact assignment (a scenario preset included) or an "or greater" floor. An "or less" ceiling, the auto schedule, a published procedure speed and a Mach are not approval; an assigned speed that is a Mach handed over to an IAS (`ControlTargets.AssignedSpeedFromMach`) is not either. The 91.117(a) military-route waiver does not reach it. How the lead, the cut-exit sampling and the Mach mark behave is in [flight-physics.md](flight-physics.md#speed-integration-updatespeed--look-ahead-planning).
+
 ### Entry gates
 
 `EntryGateSatisfied` (in `PilotProactive`) and the identical `GateSatisfied` (in the hold phase) read
@@ -400,6 +408,7 @@ One entry per file; paths are relative to `src/Yaat.Sim/`.
 ```
 # Data/
 Data/Airspace/AirspaceDatabase.cs # FAA AIS GeoJSON loader/query service: loads all Data/Airspace/*.geojson and *.geojson.br, volume containment, projected Class B/C boundary entry (FindFirstProjectedEntry, also public over a given volume list), the Class B area grouping (ClassBAreaName / ClassBAreas / ClassBAreaList, the same areas in enumeration order for an allocation-free sweep / ClassBArea), under-a-Bravo-shelf test for the 91.117(c) speed cap.
+Data/Airspace/TerminalSpeedCylinders.cs # The 91.117(b) 200 kt cylinders (TerminalSpeedCylinders, TerminalSpeedCylinder): Build from the towered set + airspace + navigation data, Contains / IsCut (the Class B / Class C cut), Empty, the lead-reach constant FlightPhysics reads.
 Data/Airspace/AirspaceVolume.cs / AirspaceBoundaryCrossing.cs / AirspaceClass.cs # Airspace model primitives plus crossing result (point-in-polygon via shared GeoMath.PointInRing + LatLonBounds).
 Data/Airspace/AirspaceAvoidance.cs # VFR self-restriction geometry: level-off altitude beneath a shelf floor (round hundred, 91.159-conforming above 3000 AGL) and the turn-away direction.Data/Airspace/faa-training-primary-class-bc.geojson.br # Checked-in Brotli FAA AIS fixture for B/C airspace at all vNAS training primary airports.
 Data/Artcc/ArtccBoundaryDatabase.cs # Lateral ARTCC boundaries (one polygon per center) from Data/Artcc/*.geojson[.br]; FindById / FindContaining; same bundled-fixture + bbox + PointInRing shape as AirspaceDatabase. Center-room live-traffic scoping.

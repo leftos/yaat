@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Airspace;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
@@ -1345,7 +1346,7 @@ public sealed class SpeedEnvelopeCapTests
     public void ForceSpeed_Below10k_IsFlownPast250()
     {
         AircraftState ac = A320At(altitude: 8_000, ias: 250);
-        Assert.Equal(250, FlightPhysics.RegulatorySpeedLimit(ac));
+        Assert.Equal(250, FlightPhysics.RegulatorySpeedLimit(ac, TerminalSpeedCylinders.Empty));
         Assert.True(Send(ac, "SPDN 300").Success);
 
         FlySeconds(ac, 120, _ => { });
@@ -1454,7 +1455,7 @@ public sealed class SpeedEnvelopeCapTests
             for (double lon = -122.6; (lon <= -121.9) && (underShelf is null); lon += 0.05)
             {
                 var candidate = new LatLon(lat, lon);
-                if (Yaat.Sim.Data.Airspace.AirspaceDatabase.Default.IsUnderClassBShelf(candidate, altitude))
+                if (AirspaceDatabase.Default.IsUnderClassBShelf(candidate, altitude))
                 {
                     underShelf = candidate;
                 }
@@ -1464,7 +1465,7 @@ public sealed class SpeedEnvelopeCapTests
         Assert.True(underShelf is not null, "premise: some point around KSFO at 3,000 ft is under a Class B shelf");
         AircraftState ac = A320At(altitude, ias: 200);
         ac.Position = underShelf.Value;
-        Assert.Equal(200, FlightPhysics.RegulatorySpeedLimit(ac));
+        Assert.Equal(200, FlightPhysics.RegulatorySpeedLimit(ac, TerminalSpeedCylinders.Empty));
         Assert.True(Send(ac, "SPDN 260").Success);
 
         FlySeconds(ac, 30, _ => { });

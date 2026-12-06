@@ -1,7 +1,6 @@
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport.Precompute;
-using Yaat.Sim.Data.Airspace;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Scenarios;
@@ -67,9 +66,6 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
 
     /// <summary>14 CFR 91.117(c) — under a Class B shelf.</summary>
     private const double ClassBShelfSpeedLimitKts = 200.0;
-
-    /// <summary>14 CFR 91.117(a) — below 10,000 ft MSL.</summary>
-    private const double Below10kSpeedLimitKts = 250.0;
 
     /// <summary>The speed snap window physics closes the last sliver of a change with, so a sample may sit that far over a cap.</summary>
     private const double SnapToleranceKts = 2.0;
@@ -168,7 +164,7 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
         // Every second of the window was flown inside the cap in force there (TickForSeconds). The window ends on the
         // way back under the shelf, where the cap tightens again and the jet needs a few seconds to shed the twenty
         // knots — so the arm waits for it to be inside the cap rather than accepting a deceleration that never ends.
-        TickUntil(engine, JetCallsign, runway, "back inside the cap", ac => ac.IndicatedAirspeed <= RegulatoryCapKts(ac) + SnapToleranceKts);
+        TickUntil(engine, JetCallsign, runway, "back inside the cap", ac => ac.IndicatedAirspeed <= RegulatoryCapKts(engine, ac) + SnapToleranceKts);
     }
 
     /// <summary>
@@ -210,12 +206,12 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
             JetCallsign,
             runway,
             "held at the shelf cap",
-            ac => (RegulatoryCapKts(ac) == ClassBShelfSpeedLimitKts) && (ac.IndicatedAirspeed >= ClassBShelfSpeedLimitKts - 1.0)
+            ac => (RegulatoryCapKts(engine, ac) == ClassBShelfSpeedLimitKts) && (ac.IndicatedAirspeed >= ClassBShelfSpeedLimitKts - 1.0)
         );
         Assert.Equal(ClassBShelfSpeedLimitKts, aircraft.IndicatedAirspeed, 1.0);
         Assert.Equal(restored, Assert.IsType<double>(aircraft.Targets.TargetSpeed), 0.5);
 
-        aircraft = TickUntil(engine, JetCallsign, runway, "clear of the shelf", ac => RegulatoryCapKts(ac) > ClassBShelfSpeedLimitKts);
+        aircraft = TickUntil(engine, JetCallsign, runway, "clear of the shelf", ac => RegulatoryCapKts(engine, ac) > ClassBShelfSpeedLimitKts);
         Assert.Equal(ClassBShelfSpeedLimitKts, aircraft.IndicatedAirspeed, 2.0);
 
         (double maxIas, double _) = TickForSeconds(engine, JetCallsign, ReaccelerationSeconds, runway);
@@ -258,7 +254,7 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
             JetCallsign,
             runway,
             "held at the shelf cap",
-            ac => (RegulatoryCapKts(ac) == ClassBShelfSpeedLimitKts) && (ac.IndicatedAirspeed >= ClassBShelfSpeedLimitKts - 1.0)
+            ac => (RegulatoryCapKts(engine, ac) == ClassBShelfSpeedLimitKts) && (ac.IndicatedAirspeed >= ClassBShelfSpeedLimitKts - 1.0)
         );
         Assert.Equal(restored, Assert.IsType<double>(aircraft.Targets.TargetSpeed), 0.5); // premise: the assignment stands at the cap
 
@@ -292,7 +288,7 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
     {
         AircraftState aircraft = engine.FindAircraft(callsign)!;
         double scheduled = ScheduledKts(aircraft, runway);
-        double commanded = Math.Round(Math.Min(scheduled, RegulatoryCapKts(aircraft)) - reductionKts);
+        double commanded = Math.Round(Math.Min(scheduled, RegulatoryCapKts(engine, aircraft)) - reductionKts);
         CommandResult reduction = engine.SendCommand(callsign, $"SPD {commanded:F0}");
         Assert.True(reduction.Success, reduction.Message);
         SettleAt(engine, callsign, commanded);
@@ -335,7 +331,7 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
         AircraftState aircraft = engine.FindAircraft(TurbopropCallsign)!;
         double scheduled = ScheduledKts(aircraft, runway);
         Assert.True(
-            scheduled < RegulatoryCapKts(aircraft),
+            scheduled < RegulatoryCapKts(engine, aircraft),
             $"premise: the turboprop's {scheduled:F0} kt profile speed must be one it may legally hold here"
         );
 
@@ -376,7 +372,7 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
         (SimulationEngine engine, RunwayInfo runway) = setup.Value;
 
         AircraftState aircraft = engine.FindAircraft(TurbopropCallsign)!;
-        double commanded = Math.Round(Math.Min(ScheduledKts(aircraft, runway), RegulatoryCapKts(aircraft)) - ReductionKts);
+        double commanded = Math.Round(Math.Min(ScheduledKts(aircraft, runway), RegulatoryCapKts(engine, aircraft)) - ReductionKts);
         CommandResult reduction = engine.SendCommand(TurbopropCallsign, $"SPD {commanded:F0}");
         Assert.True(reduction.Success, reduction.Message);
         SettleAt(engine, TurbopropCallsign, commanded);
@@ -467,7 +463,7 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
         (SimulationEngine engine, RunwayInfo runway) = setup.Value;
 
         AircraftState aircraft = engine.FindAircraft(TurbopropCallsign)!;
-        double commanded = Math.Round(Math.Min(ScheduledKts(aircraft, runway), RegulatoryCapKts(aircraft)) - ReductionKts);
+        double commanded = Math.Round(Math.Min(ScheduledKts(aircraft, runway), RegulatoryCapKts(engine, aircraft)) - ReductionKts);
         CommandResult reduction = engine.SendCommand(TurbopropCallsign, $"SPD {commanded:F0}");
         Assert.True(reduction.Success, reduction.Message);
         SettleAt(engine, TurbopropCallsign, commanded);
@@ -702,21 +698,21 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
     {
         AircraftState aircraft = engine.FindAircraft(callsign)!;
         double maxIas = aircraft.IndicatedAirspeed;
-        double minCap = RegulatoryCapKts(aircraft);
+        double minCap = RegulatoryCapKts(engine, aircraft);
         for (int t = 1; t <= seconds; t++)
         {
             double previousIas = aircraft.IndicatedAirspeed;
             engine.TickOneSecond();
             aircraft = engine.FindAircraft(callsign)!;
-            AssertWithinTheRegulatoryCap(aircraft, previousIas, t);
+            AssertWithinTheRegulatoryCap(engine, aircraft, previousIas, t);
             maxIas = Math.Max(maxIas, aircraft.IndicatedAirspeed);
-            minCap = Math.Min(minCap, RegulatoryCapKts(aircraft));
+            minCap = Math.Min(minCap, RegulatoryCapKts(engine, aircraft));
             if (t % 10 == 0)
             {
                 output.WriteLine(
                     $"  t+{t, 3}s: {aircraft.IndicatedAirspeed:F0} kt at {AlongFinalNm(aircraft, runway):F1} nm, "
                         + $"target {aircraft.Targets.TargetSpeed?.ToString("F0") ?? "(none)"}, "
-                        + $"cap {RegulatoryCapKts(aircraft):F0}, {aircraft.Altitude:F0} ft"
+                        + $"cap {RegulatoryCapKts(engine, aircraft):F0}, {aircraft.Altitude:F0} ft"
                 );
             }
         }
@@ -738,7 +734,7 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
             {
                 output.WriteLine(
                     $"{what} after {t}s: {aircraft.IndicatedAirspeed:F0} kt at {AlongFinalNm(aircraft, runway):F1} nm, "
-                        + $"target {aircraft.Targets.TargetSpeed?.ToString("F0") ?? "(none)"}, cap {RegulatoryCapKts(aircraft):F0}"
+                        + $"target {aircraft.Targets.TargetSpeed?.ToString("F0") ?? "(none)"}, cap {RegulatoryCapKts(engine, aircraft):F0}"
                 );
                 return aircraft;
             }
@@ -780,9 +776,9 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
     /// lose twenty knots in that instant. The run's fastest speed against the run's tightest cap would measure the two
     /// against each other in different airspace.
     /// </summary>
-    private static void AssertWithinTheRegulatoryCap(AircraftState aircraft, double previousIasKts, int second)
+    private static void AssertWithinTheRegulatoryCap(SimulationEngine engine, AircraftState aircraft, double previousIasKts, int second)
     {
-        double cap = RegulatoryCapKts(aircraft);
+        double cap = RegulatoryCapKts(engine, aircraft);
         Assert.True(
             (aircraft.IndicatedAirspeed <= cap + SnapToleranceKts) || (aircraft.IndicatedAirspeed < previousIasKts - 0.5),
             $"t+{second}s: {aircraft.IndicatedAirspeed:F0} kt against the {cap:F0} kt 91.117 allows it there, and not slowing"
@@ -790,19 +786,12 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The fastest speed 14 CFR 91.117 lets this aircraft fly where it is — 200 kt under a Class B shelf, 250 kt
-    /// otherwise below 10,000 ft. The same two figures <see cref="FlightPhysics"/> clamps the speed goal with, which is
-    /// why an aircraft whose profile speed is above them never reaches it.
+    /// The fastest speed 14 CFR 91.117 lets this aircraft fly where it is: <see cref="FlightPhysics.RegulatorySpeedLimit"/>
+    /// with the engine's 91.117(b) cylinders, the same cap physics clamps the speed goal with — 200 kt under a Class B shelf
+    /// and within 4 NM and 2,500 ft AGL of Oakland (unless an ATC speed above 200 stands), 250 kt otherwise below 10,000 ft.
     /// </summary>
-    private static double RegulatoryCapKts(AircraftState aircraft)
-    {
-        if (aircraft.Altitude >= 10000.0)
-        {
-            return double.MaxValue;
-        }
-
-        return AirspaceDatabase.Default.IsUnderClassBShelf(aircraft.Position, aircraft.Altitude) ? ClassBShelfSpeedLimitKts : Below10kSpeedLimitKts;
-    }
+    private static double RegulatoryCapKts(SimulationEngine engine, AircraftState aircraft) =>
+        FlightPhysics.RegulatorySpeedLimit(aircraft, engine.World.SpeedCylinders);
 
     private static double ScheduledKts(AircraftState aircraft, RunwayInfo runway)
     {

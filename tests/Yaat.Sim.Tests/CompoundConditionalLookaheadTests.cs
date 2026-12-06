@@ -1,5 +1,6 @@
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Airspace;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
 
@@ -158,7 +159,7 @@ public class CompoundConditionalLookaheadTests
             $"the chain's own speeds are gone once its last block has fired, but {standing:F0} kt is still standing"
         );
         Assert.True(
-            (standing is null) || (standing.Value == FlightPhysics.RegulatorySpeedLimit(aircraft)),
+            (standing is null) || (standing.Value == FlightPhysics.RegulatorySpeedLimit(aircraft, TerminalSpeedCylinders.Empty)),
             $"the chain's own speeds (210, 180) are gone; only the 91.117 correction may stand, not {standing:F0} kt"
         );
         Assert.False(aircraft.Targets.HasExplicitSpeedCommand);
@@ -246,7 +247,7 @@ public class CompoundConditionalLookaheadTests
         aircraft.TrueHeading = new TrueHeading(292.3);
         aircraft.TrueTrack = new TrueHeading(292.3);
         aircraft.Targets.TargetTrueHeading = new TrueHeading(292.3);
-        Assert.Equal(ClassBShelfSpeedLimitKts, FlightPhysics.RegulatorySpeedLimit(aircraft));
+        Assert.Equal(ClassBShelfSpeedLimitKts, FlightPhysics.RegulatorySpeedLimit(aircraft, TerminalSpeedCylinders.Empty));
         return aircraft;
     }
 }

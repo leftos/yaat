@@ -669,7 +669,8 @@ internal static class FlightCommandHandler
         bool SpeedLimitsLifted,
         bool SpeedMaxHeld,
         int? AssignedSpeedTransmissionId,
-        double? LastProcedureSpeedKts
+        double? LastProcedureSpeedKts,
+        bool AssignedSpeedFromMach
     )
     {
         internal static AssignedSpeedState Capture(AircraftState aircraft) =>
@@ -685,7 +686,8 @@ internal static class FlightCommandHandler
                 aircraft.Targets.SpeedLimitsLifted,
                 aircraft.Targets.SpeedMaxHeld,
                 aircraft.Targets.AssignedSpeedTransmissionId,
-                aircraft.Procedure.LastProcedureSpeedKts
+                aircraft.Procedure.LastProcedureSpeedKts,
+                aircraft.Targets.AssignedSpeedFromMach
             );
 
         internal void Restore(AircraftState aircraft)
@@ -702,6 +704,9 @@ internal static class FlightCommandHandler
             aircraft.Targets.SpeedMaxHeld = SpeedMaxHeld;
             aircraft.Targets.AssignedSpeedTransmissionId = AssignedSpeedTransmissionId;
             aircraft.Procedure.LastProcedureSpeedKts = LastProcedureSpeedKts;
+
+            // After AssignedSpeed, whose setter clears it: a handed-over Mach restored is still one.
+            aircraft.Targets.AssignedSpeedFromMach = AssignedSpeedFromMach;
         }
     }
 
@@ -1758,6 +1763,7 @@ internal static class FlightCommandHandler
             machToRestoreExplicit,
             restatedWithVia ? null : aircraft.Targets.TargetSpeed,
             restatedWithVia ? null : aircraft.Targets.AssignedSpeed,
+            ConstrainedDirectSpeedFromMach(aircraft, restatedWithVia),
             speedMaxPending
         );
 
@@ -1819,6 +1825,14 @@ internal static class FlightCommandHandler
         bool? machExplicit = (liveMach is not null) ? aircraft.Targets.HasExplicitSpeedCommand : takenMachHolder?.RevertMachExplicit;
         return (mach, machExplicit);
     }
+
+    /// <summary>
+    /// Whether the plain speed a constrained direct-to reverts to past its last speed fix is a Mach handed over or restored
+    /// as an IAS (<see cref="ControlTargets.AssignedSpeedFromMach"/>), which is no ATC approval above 200 kt. Never when the
+    /// crossing is restated with a via (<paramref name="restatedWithVia"/>), which captures no plain speed.
+    /// </summary>
+    private static bool ConstrainedDirectSpeedFromMach(AircraftState aircraft, bool restatedWithVia) =>
+        !restatedWithVia && aircraft.Targets.AssignedSpeedFromMach;
 
     /// <summary>
     /// Captures the altitude a constrained direct-to reverts to past its last altitude-constrained fix
@@ -2006,6 +2020,7 @@ internal static class FlightCommandHandler
                 Plain: crossing.MachToRestore is null,
                 Speed: crossing.TargetSpeed,
                 AssignedSpeed: crossing.AssignedSpeed,
+                AssignedSpeedFromMach: crossing.AssignedSpeedFromMach,
                 Floor: null,
                 Ceiling: null
             );
@@ -2027,7 +2042,8 @@ internal static class FlightCommandHandler
     /// <summary>
     /// What a constrained direct-to writes on its fixes, read once before the first: the command, its transmission, the
     /// last altitude- and speed-constrained indexes, the altitude revert, the Mach to restore, the plain speed to revert
-    /// to and whether SMAX is pending.
+    /// to with its assignment's Mach mark (<see cref="ControlTargets.AssignedSpeedFromMach"/>, false when the crossing is
+    /// restated with a via) and whether SMAX is pending.
     /// </summary>
     private sealed record ConstrainedDirectCrossing(
         ConstrainedForceDirectToCommand Command,
@@ -2040,6 +2056,7 @@ internal static class FlightCommandHandler
         bool? MachToRestoreExplicit,
         double? TargetSpeed,
         double? AssignedSpeed,
+        bool AssignedSpeedFromMach,
         bool SpeedMaxPending
     );
 
@@ -2063,6 +2080,7 @@ internal static class FlightCommandHandler
         bool? revertMachExplicit = null;
         double? revertSpeed = null;
         double? revertAssignedSpeed = null;
+        bool revertAssignedSpeedFromMach = false;
 
         if (cmd.AltitudeConstraints.TryGetValue(index, out ConstrainedFixAltitude? alt))
         {
@@ -2093,6 +2111,7 @@ internal static class FlightCommandHandler
             {
                 revertSpeed = crossing.TargetSpeed;
                 revertAssignedSpeed = crossing.AssignedSpeed;
+                revertAssignedSpeedFromMach = crossing.AssignedSpeedFromMach;
             }
         }
 
@@ -2114,6 +2133,7 @@ internal static class FlightCommandHandler
         {
             target.RevertSpeed = revertSpeed;
             target.RevertAssignedSpeed = revertAssignedSpeed;
+            target.RevertAssignedSpeedFromMach = revertAssignedSpeedFromMach;
             target.RevertMach = revertMach;
             target.RevertMachExplicit = revertMachExplicit;
             target.SpeedTransmissionId = stamp;

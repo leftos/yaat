@@ -713,7 +713,7 @@ ConsolidationState.cs          # Thread-safe manual consolidation overrides
 StateSnapshotDto.cs            # Top-level snapshot DTO + TimedSnapshot (elapsed + action index + state)
 LiveCheckpoint.cs              # A live room's compressed checkpoint (ElapsedSeconds, ActionIndex, Brotli JSON of a StateSnapshotDto); Capture / ToTimedSnapshot. Held on SimScenarioState.LiveCheckpoints
 AircraftSnapshotDto.cs         # Aircraft state DTO (~100 fields) + nested DTOs (TrackOwner, Tcp, Pointout, SharedState, student-frequency eligibility, etc.); AppliedTurnRateDegPerSec (ramp turn rate, omitted while null)
-ControlTargetsDto.cs           # Control targets + NavigationTarget + altitude/speed restriction DTOs
+ControlTargetsDto.cs           # Control targets + NavigationTarget + altitude/speed restriction DTOs; AssignedSpeedFromMach and RevertAssignedSpeedFromMach, written only when true
 CommandQueueDto.cs             # CommandBlock/TrackedCommand/BlockTrigger/DeferredDispatch DTOs
 PhaseSnapshotDto.cs            # Polymorphic PhaseDto with [JsonDerivedType] for all ~35 Phase subclasses; GroundNavigatorDto.Playback (GroundNavigatorPlaybackDto + PathPrimitiveDto: Straight/Bezier/SlowTurn) carries the navigator's mid-turn state
                                # FollowingPhaseDto: FollowRoute (TaxiRouteDto) + MergeSegmentIndex + LeadEdgeIntoMerge (TaxiSegmentDto), GivingWay, Unjoinable, ExitingRunways, LeadWaitVerdicts + LeadWaitSecond, LeadDepartureBarNodeId + LeadDepartureRunwayEnd + LeadSeenDeparting,

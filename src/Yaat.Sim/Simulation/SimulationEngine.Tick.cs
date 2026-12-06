@@ -103,6 +103,7 @@ public sealed partial class SimulationEngine
         World.RpoShowPilotSpeech = Scenario?.RpoShowPilotSpeech ?? false;
         World.MagneticModelDateUtc = Scenario?.MagneticModelDateUtc ?? MagneticDeclination.EvaluationDateUtc;
         World.TurnModel = Scenario?.TurnModel ?? TurnModel.Instant;
+        World.SpeedCylinders = SpeedCylindersFor(Scenario?.ToweredAirports ?? ToweredAirports.Empty);
 
         start = TimingStart();
         RehydrateRestoredQueueBlocks();
@@ -1514,6 +1515,33 @@ public sealed partial class SimulationEngine
     {
         HashSet<int> occupied = BuildOccupiedHoldShortNodes(out Dictionary<ExitCapacitySegment, List<AircraftState>>? exitSegmentOccupants);
         return OccupancyForExitChoice(aircraft, layout, occupied, exitSegmentOccupants) ?? occupied;
+    }
+
+    /// <summary>The towered set <see cref="_speedCylinders"/> was built from; null before the first build.</summary>
+    private ToweredAirports? _speedCylindersSource;
+
+    /// <summary>The 14 CFR 91.117(b) cylinders of <see cref="_speedCylindersSource"/>.</summary>
+    private TerminalSpeedCylinders _speedCylinders = TerminalSpeedCylinders.Empty;
+
+    /// <summary>
+    /// The 91.117(b) cylinders for the scenario's towered airports, rebuilt only when the set changes (scenario or replay
+    /// load), so the tick reads a cached set. Empty while no navigation data is loaded.
+    /// </summary>
+    private TerminalSpeedCylinders SpeedCylindersFor(ToweredAirports towered)
+    {
+        if (ReferenceEquals(towered, _speedCylindersSource))
+        {
+            return _speedCylinders;
+        }
+
+        if (NavigationDatabase.InstanceOrNull is not { } navigation)
+        {
+            return TerminalSpeedCylinders.Empty;
+        }
+
+        _speedCylinders = TerminalSpeedCylinders.Build(towered, AirspaceDatabase.Default, navigation);
+        _speedCylindersSource = towered;
+        return _speedCylinders;
     }
 
     /// <summary>

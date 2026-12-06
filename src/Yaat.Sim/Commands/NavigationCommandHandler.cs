@@ -184,6 +184,7 @@ internal static class NavigationCommandHandler
                 RevertAssignedAltitude = existing?.RevertAssignedAltitude,
                 RevertSpeed = existing?.RevertSpeed,
                 RevertAssignedSpeed = existing?.RevertAssignedSpeed,
+                RevertAssignedSpeedFromMach = existing?.RevertAssignedSpeedFromMach ?? false,
                 RevertSpeedFloor = existing?.RevertSpeedFloor,
                 RevertSpeedCeiling = existing?.RevertSpeedCeiling,
                 RevertSpeedMax = existing?.RevertSpeedMax ?? false,
@@ -263,6 +264,7 @@ internal static class NavigationCommandHandler
         bool Plain,
         double? Speed,
         double? AssignedSpeed,
+        bool AssignedSpeedFromMach,
         double? Floor,
         double? Ceiling
     )
@@ -271,6 +273,7 @@ internal static class NavigationCommandHandler
         {
             fix.RevertSpeed = Speed;
             fix.RevertAssignedSpeed = AssignedSpeed;
+            fix.RevertAssignedSpeedFromMach = AssignedSpeedFromMach;
             fix.RevertSpeedFloor = Floor;
             fix.RevertSpeedCeiling = Ceiling;
             fix.RevertMach = Mach;
@@ -305,6 +308,7 @@ internal static class NavigationCommandHandler
                 Plain: true,
                 Speed: targets.TargetSpeed,
                 AssignedSpeed: targets.AssignedSpeed,
+                AssignedSpeedFromMach: targets.AssignedSpeedFromMach,
                 Floor: targets.SpeedFloor,
                 Ceiling: targets.SpeedCeiling
             );
@@ -318,6 +322,7 @@ internal static class NavigationCommandHandler
             Plain: false,
             Speed: null,
             AssignedSpeed: null,
+            AssignedSpeedFromMach: false,
             Floor: null,
             Ceiling: null
         );
@@ -333,6 +338,7 @@ internal static class NavigationCommandHandler
         NavigationTarget? PlainHolder,
         double? Speed,
         double? AssignedSpeed,
+        bool AssignedSpeedFromMach,
         double? Floor,
         double? Ceiling,
         SpeedResumeKind? Resume
@@ -348,6 +354,7 @@ internal static class NavigationCommandHandler
                 plainHolder,
                 plainHolder?.RevertSpeed,
                 plainHolder?.RevertAssignedSpeed,
+                plainHolder?.RevertAssignedSpeedFromMach ?? false,
                 plainHolder?.RevertSpeedFloor,
                 plainHolder?.RevertSpeedCeiling,
                 // A DVXM's end is never carried to another fix: the crossing or direct that reads these drops it instead.
@@ -406,11 +413,17 @@ internal static class NavigationCommandHandler
         }
         else if (pending.PlainHolder is not null)
         {
-            PlacePlainRevert(route, pending.Speed, pending.AssignedSpeed, pending.Floor, pending.Ceiling);
+            PlacePlainRevert(
+                route,
+                new PlainSpeedRevert(pending.Speed, pending.AssignedSpeed, pending.Floor, pending.Ceiling, pending.AssignedSpeedFromMach)
+            );
         }
         else if (!speedRestated)
         {
-            PlacePlainRevert(route, capture.Speed, capture.AssignedSpeed, capture.Floor, capture.Ceiling);
+            PlacePlainRevert(
+                route,
+                new PlainSpeedRevert(capture.Speed, capture.AssignedSpeed, capture.Floor, capture.Ceiling, capture.AssignedSpeedFromMach)
+            );
         }
     }
 
@@ -671,24 +684,34 @@ internal static class NavigationCommandHandler
     private static void PlacePlainRevertBefore(List<NavigationTarget> route, int end, double speed, ControlTargets targets)
     {
         int holder = route.FindLastIndex(end - 1, end, FlightPhysics.IsControllerSetSpeed);
-        WritePlainRevert(route, holder, (speed, speed, targets.SpeedFloor, targets.SpeedCeiling));
+        // A DVXM's speed is knots ATC gave, never a handed-over Mach.
+        WritePlainRevert(route, holder, new PlainSpeedRevert(speed, speed, targets.SpeedFloor, targets.SpeedCeiling, false));
     }
+
+    /// <summary>
+    /// A plain speed revert: the target speed, the assignment with its Mach mark
+    /// (<see cref="NavigationTarget.RevertAssignedSpeedFromMach"/>) and the bounds a crossing goes back to past its fix.
+    /// </summary>
+    internal readonly record struct PlainSpeedRevert(
+        double? Speed,
+        double? AssignedSpeed,
+        double? Floor,
+        double? Ceiling,
+        bool AssignedSpeedFromMach
+    );
 
     /// <summary>
     /// Writes the plain revert (speed, assignment, bounds) on the fix at <paramref name="holder"/> and clears it on every
     /// other fix of <paramref name="route"/>; a holder of -1 clears it everywhere.
     /// </summary>
-    private static void WritePlainRevert(
-        List<NavigationTarget> route,
-        int holder,
-        (double? Speed, double? AssignedSpeed, double? Floor, double? Ceiling) revert
-    )
+    private static void WritePlainRevert(List<NavigationTarget> route, int holder, PlainSpeedRevert revert)
     {
         for (int i = 0; i < route.Count; i++)
         {
             bool holds = i == holder;
             route[i].RevertSpeed = holds ? revert.Speed : null;
             route[i].RevertAssignedSpeed = holds ? revert.AssignedSpeed : null;
+            route[i].RevertAssignedSpeedFromMach = holds && revert.AssignedSpeedFromMach;
             route[i].RevertSpeedFloor = holds ? revert.Floor : null;
             route[i].RevertSpeedCeiling = holds ? revert.Ceiling : null;
         }
@@ -3022,6 +3045,7 @@ internal static class NavigationCommandHandler
     {
         fix.RevertSpeed = null;
         fix.RevertAssignedSpeed = null;
+        fix.RevertAssignedSpeedFromMach = false;
         fix.RevertSpeedFloor = null;
         fix.RevertSpeedCeiling = null;
         fix.RevertMach = null;
@@ -3097,7 +3121,16 @@ internal static class NavigationCommandHandler
         }
         else
         {
-            PlacePlainRevert(route, targets.TargetSpeed, targets.AssignedSpeed, targets.SpeedFloor, targets.SpeedCeiling);
+            PlacePlainRevert(
+                route,
+                new PlainSpeedRevert(
+                    targets.TargetSpeed,
+                    targets.AssignedSpeed,
+                    targets.SpeedFloor,
+                    targets.SpeedCeiling,
+                    targets.AssignedSpeedFromMach
+                )
+            );
             targets.SpeedFloor = null;
             targets.SpeedCeiling = null;
         }
@@ -3111,10 +3144,10 @@ internal static class NavigationCommandHandler
     /// (<see cref="FlightPhysics.IsControllerSetSpeed"/>) and on no other, so every crossing speed before it is flown
     /// first. The fix that holds them keeps no resume.
     /// </summary>
-    internal static void PlacePlainRevert(List<NavigationTarget> route, double? speed, double? assignedSpeed, double? floor, double? ceiling)
+    internal static void PlacePlainRevert(List<NavigationTarget> route, PlainSpeedRevert revert)
     {
         int last = route.FindLastIndex(FlightPhysics.IsControllerSetSpeed);
-        WritePlainRevert(route, last, (speed, assignedSpeed, floor, ceiling));
+        WritePlainRevert(route, last, revert);
 
         if (last >= 0)
         {
@@ -3135,6 +3168,7 @@ internal static class NavigationCommandHandler
             fix.RevertResume = null;
             fix.RevertSpeed = null;
             fix.RevertAssignedSpeed = null;
+            fix.RevertAssignedSpeedFromMach = false;
             fix.RevertSpeedFloor = null;
             fix.RevertSpeedCeiling = null;
         }
@@ -3160,6 +3194,7 @@ internal static class NavigationCommandHandler
             fix.RevertResume = null;
             fix.RevertSpeed = null;
             fix.RevertAssignedSpeed = null;
+            fix.RevertAssignedSpeedFromMach = false;
             fix.RevertSpeedFloor = null;
             fix.RevertSpeedCeiling = null;
         }
@@ -3197,6 +3232,7 @@ internal static class NavigationCommandHandler
         {
             route[last].RevertSpeed = null;
             route[last].RevertAssignedSpeed = null;
+            route[last].RevertAssignedSpeedFromMach = false;
             route[last].RevertSpeedFloor = null;
             route[last].RevertSpeedCeiling = null;
             route[last].RevertMach = null;
@@ -3231,6 +3267,7 @@ internal static class NavigationCommandHandler
         route[last].RevertMachExplicit = explicitFlag;
         route[last].RevertSpeed = null;
         route[last].RevertAssignedSpeed = null;
+        route[last].RevertAssignedSpeedFromMach = false;
         route[last].RevertSpeedFloor = null;
         route[last].RevertSpeedCeiling = null;
         route[last].RevertResume = null;

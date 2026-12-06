@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Aircraft keep to 200 knots at or below 2,500 ft within 4 NM of Class C and towered Class D airports unless ATC assigns more.
+
 ### Changed
 
 - F-15, F-16, F/A-18 and F-22 departures hold on the runway for an 8-second run-up before releasing brakes, and never take a rolling takeoff.

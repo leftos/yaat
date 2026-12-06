@@ -36,6 +36,11 @@ public sealed class ControlTargetsDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? AssignedSpeedTransmissionId { get; init; }
 
+    // Additive, no schema bump: written only when true, so older snapshots (and their hashes) are unchanged and restore false
+    // (the assigned speed is not a handed-over Mach).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AssignedSpeedFromMach { get; init; }
+
     public bool HasExplicitTurnRate { get; init; }
     public double? TargetMach { get; init; }
     public List<NavigationTargetDto>? NavigationRoute { get; init; }
@@ -74,6 +79,11 @@ public sealed class NavigationTargetDto
     public double? RevertAssignedAltitude { get; init; }
     public double? RevertSpeed { get; init; }
     public double? RevertAssignedSpeed { get; init; }
+
+    // Additive, no schema bump: written only when true, so older snapshots (and their hashes) are unchanged and restore false
+    // (the revert's assigned speed is not a handed-over Mach).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RevertAssignedSpeedFromMach { get; init; }
 
     // Schema 38: written only when true; a schema-37 snapshot has none and restores false.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
