@@ -7,6 +7,7 @@
 - The EuroScope tag shows the ATPA in-trail distance at the end of its altitude line while ATPA DIST is on.
 - Aircraft keep to 200 knots at or below 2,500 ft within 4 NM of Class C and towered Class D airports unless ATC assigns more.
 - CTO with a direct in the same transmission flies the direct at the departure turn, or after a pattern exit; conflicting departures are refused.
+- HOLDP takes EFC HHMM or EFC +minutes; the pilot reads back the expect-further-clearance time and stays in the hold.
 
 ### Changed
 

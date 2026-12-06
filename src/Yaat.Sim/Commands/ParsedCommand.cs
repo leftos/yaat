@@ -1,4 +1,5 @@
-﻿using Yaat.Sim.Data.Airport;
+﻿using System.Globalization;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Simulation.Snapshots;
 
@@ -1348,9 +1349,10 @@ public record JoinRadialOutboundCommand(string FixName, double FixLat, double Fi
 public record JoinRadialInboundCommand(string FixName, double FixLat, double FixLon, int Radial) : ParsedCommand;
 
 /// <summary>
-/// <c>HOLDP fix course [leg] [direction] [entry]</c>. <see cref="LegLength"/> is null when the controller omitted the leg: the
+/// <c>HOLDP fix course [leg] [direction] [entry] [EFC time]</c>. <see cref="LegLength"/> is null when the controller omitted the leg: the
 /// altitude standard (AIM 5-3-8(j)(4)(a)), resolved when the hold is dispatched. <see cref="IsMinuteBased"/> is meaningful only
-/// for an explicit leg, and is true for an omitted one.
+/// for an explicit leg, and is true for an omitted one. <see cref="Efc"/> is the expect-further-clearance time the pilot reads
+/// back, null when none was given; the pilot never leaves the hold at it on its own (7110.65 4-6-2.b.3 NOTE).
 /// </summary>
 public record HoldingPatternCommand(
     string FixName,
@@ -1360,8 +1362,59 @@ public record HoldingPatternCommand(
     double? LegLength,
     bool IsMinuteBased,
     TurnDirection Direction,
-    HoldingEntry? Entry
+    HoldingEntry? Entry,
+    HoldEfc? Efc
 ) : ParsedCommand;
+
+/// <summary>
+/// A HOLDP's expect-further-clearance time, in the form the controller gave it: exactly one of <see cref="ZuluHhmm"/> (<c>EFC 1530</c>)
+/// and <see cref="MinutesFromNow"/> (<c>EFC +15</c>) is set. The relative form stays unconverted on the command, so its canonical
+/// text re-prints it and a replay converts it on the replay clock; it becomes a Zulu time when the hold is dispatched.
+/// </summary>
+public sealed record HoldEfc
+{
+    /// <summary>An EFC in one form; exactly one of the two values is set, or this throws.</summary>
+    /// <param name="zuluHhmm">The Zulu time as HHMM (0000-2359), or null for the relative form.</param>
+    /// <param name="minutesFromNow">Minutes from the dispatch (1-99), or null for the Zulu form.</param>
+    /// <exception cref="ArgumentException">Both values or neither are set.</exception>
+    public HoldEfc(int? zuluHhmm, int? minutesFromNow)
+    {
+        if ((zuluHhmm is null) == (minutesFromNow is null))
+        {
+            throw new ArgumentException(
+                $"HoldEfc needs exactly one of ZuluHhmm and MinutesFromNow (ZuluHhmm={zuluHhmm?.ToString(CultureInfo.InvariantCulture) ?? "null"}, "
+                    + $"MinutesFromNow={minutesFromNow?.ToString(CultureInfo.InvariantCulture) ?? "null"})"
+            );
+        }
+
+        ZuluHhmm = zuluHhmm;
+        MinutesFromNow = minutesFromNow;
+    }
+
+    /// <summary>The Zulu time as HHMM (0000-2359), or null for the relative form.</summary>
+    public int? ZuluHhmm { get; }
+
+    /// <summary>Minutes from the dispatch (1-99), or null for the Zulu form.</summary>
+    public int? MinutesFromNow { get; }
+
+    /// <summary>An EFC at the Zulu time <paramref name="hhmm"/>.</summary>
+    public static HoldEfc AtZulu(int hhmm) => new(hhmm, null);
+
+    /// <summary>An EFC <paramref name="minutes"/> minutes after the dispatch.</summary>
+    public static HoldEfc InMinutes(int minutes) => new(null, minutes);
+
+    /// <summary>The EFC as a Zulu HHMM, the relative form counted from <paramref name="sessionNowUtc"/> (wrapping past midnight).</summary>
+    public int ZuluAt(DateTime sessionNowUtc)
+    {
+        if (MinutesFromNow is not { } minutes)
+        {
+            return ZuluHhmm ?? throw new InvalidOperationException("HoldEfc has neither ZuluHhmm nor MinutesFromNow");
+        }
+
+        DateTime at = sessionNowUtc.AddMinutes(minutes);
+        return (at.Hour * 100) + at.Minute;
+    }
+}
 
 public record PositionTurnAltitudeClearanceCommand(
     MagneticHeading? MagneticHeading,

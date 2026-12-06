@@ -1332,7 +1332,7 @@ public class NavigationCommandTests : IDisposable
     public void HoldingPattern_CreatesPhaseList()
     {
         AircraftState aircraft = MakeAircraft(heading: 090);
-        var cmd = new HoldingPatternCommand("SUNOL", 37.6, -121.9, 090, 1, true, TurnDirection.Right, null);
+        var cmd = new HoldingPatternCommand("SUNOL", 37.6, -121.9, 090, 1, true, TurnDirection.Right, null, null);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
@@ -1346,7 +1346,7 @@ public class NavigationCommandTests : IDisposable
     public void HoldingPattern_AnyCommandExitsPhase()
     {
         AircraftState aircraft = MakeAircraft(heading: 090);
-        var holdCmd = new HoldingPatternCommand("SUNOL", 37.6, -121.9, 090, 1, true, TurnDirection.Right, null);
+        var holdCmd = new HoldingPatternCommand("SUNOL", 37.6, -121.9, 090, 1, true, TurnDirection.Right, null, null);
 
         CommandDispatcher.Dispatch(holdCmd, aircraft, TestDispatch.Context(Random.Shared));
         Assert.NotNull(aircraft.Phases?.CurrentPhase);
@@ -1376,7 +1376,7 @@ public class NavigationCommandTests : IDisposable
         };
         aircraft.Phases = new PhaseList { AssignedRunway = runway };
 
-        var cmd = new HoldingPatternCommand("SUNOL", 37.6, -121.9, 090, 1, true, TurnDirection.Right, null);
+        var cmd = new HoldingPatternCommand("SUNOL", 37.6, -121.9, 090, 1, true, TurnDirection.Right, null, null);
 
         CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 

@@ -2287,7 +2287,7 @@ public static class CommandDispatcher
             case ClearedToConductRefuelingCommand cmd:
                 return MilitaryRouteCommandHandler.DispatchClearedToConductRefueling(cmd, aircraft);
             case HoldingPatternCommand cmd:
-                return NavigationCommandHandler.DispatchHoldingPattern(cmd, aircraft);
+                return NavigationCommandHandler.DispatchHoldingPattern(cmd, aircraft, ctx);
             case JoinFinalApproachCourseCommand cmd:
                 return NavigationCommandHandler.DispatchJfac(cmd, aircraft);
 

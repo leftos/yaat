@@ -2638,12 +2638,23 @@ public static class CommandRegistry
                 [
                     O(
                         "Standard legs",
-                        [R("fix", "hold fix"), R("inbound", "inbound heading"), R("turn", "L/R turn direction")],
+                        [
+                            R("fix", "hold fix"),
+                            R("inbound", "inbound heading"),
+                            R("turn", "L/R turn direction"),
+                            Opt("EFC", "EFC HHMM or EFC +minutes"),
+                        ],
                         "Enter holding pattern with the altitude-standard leg"
                     ),
                     O(
                         "Leg given",
-                        [R("fix", "hold fix"), R("inbound", "inbound heading"), R("leg", "leg length min"), R("turn", "L/R turn direction")],
+                        [
+                            R("fix", "hold fix"),
+                            R("inbound", "inbound heading"),
+                            R("leg", "leg length min"),
+                            R("turn", "L/R turn direction"),
+                            Opt("EFC", "EFC HHMM or EFC +minutes"),
+                        ],
                         "Enter holding pattern with an explicit leg length"
                     ),
                 ]

@@ -201,7 +201,7 @@ public class NavRouteOverlayProjectorTests
     private static HoldingPatternCommand HoldCommand(double? legLength = null, bool isMinuteBased = true)
     {
         LatLon fix = HoldFix();
-        return new HoldingPatternCommand(HoldFixName, fix.Lat, fix.Lon, 090, legLength, isMinuteBased, TurnDirection.Right, null);
+        return new HoldingPatternCommand(HoldFixName, fix.Lat, fix.Lon, 090, legLength, isMinuteBased, TurnDirection.Right, null, null);
     }
 
     private static AircraftState AircraftAt(double altitudeFt)
@@ -331,7 +331,7 @@ public class NavRouteOverlayProjectorTests
         NavRouteShapeDto pending = SinglePending(queued);
 
         AircraftState flown = AircraftAt(10000);
-        Assert.True(NavigationCommandHandler.DispatchHoldingPattern(HoldCommand(), flown).Success);
+        Assert.True(NavigationCommandHandler.DispatchHoldingPattern(HoldCommand(), flown, TestDispatch.Context(Random.Shared)).Success);
         NavRouteShapeDto solid = Assert.Single(NavRouteOverlayProjector.BuildShapes(flown));
         Assert.Equal(NavRouteShapeKind.HoldRacetrack, solid.Kind);
 
@@ -1489,7 +1489,10 @@ public class NavRouteOverlayProjectorTests
         {
             Trigger = ReachFixTrigger(fix),
             IsWaitBlock = isWaitBlock,
-            ParsedCommands = [new HoldingPatternCommand(fix.Name, fix.Position.Lat, fix.Position.Lon, 090, null, true, TurnDirection.Right, null)],
+            ParsedCommands =
+            [
+                new HoldingPatternCommand(fix.Name, fix.Position.Lat, fix.Position.Lon, 090, null, true, TurnDirection.Right, null, null),
+            ],
         };
 
     /// <summary>A WAIT block on its own queued at <paramref name="fix"/>, which holds back the blocks after it.</summary>

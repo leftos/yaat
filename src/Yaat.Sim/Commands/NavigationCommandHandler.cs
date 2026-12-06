@@ -2059,7 +2059,7 @@ internal static class NavigationCommandHandler
         return (int)Math.Round(inboundTrue.Degrees) % 360;
     }
 
-    internal static CommandResult DispatchHoldingPattern(HoldingPatternCommand cmd, AircraftState aircraft)
+    internal static CommandResult DispatchHoldingPattern(HoldingPatternCommand cmd, AircraftState aircraft, DispatchContext ctx)
     {
         // An omitted leg is the altitude standard, fixed when the hold is issued: the assigned altitude, else the present one.
         (double legLength, bool isMinuteBased) = ResolveHoldLeg(cmd, aircraft.Targets.AssignedAltitude ?? aircraft.Altitude);
@@ -2081,7 +2081,25 @@ internal static class NavigationCommandHandler
 
         string dirStr = cmd.Direction == TurnDirection.Left ? "left" : "right";
         string legStr = $"{legLength.ToString(CultureInfo.InvariantCulture)}{(isMinuteBased ? "min" : "nm")}";
-        return CommandDispatcher.Ok($"Hold at {FixDisplay(cmd.FixName)}, {cmd.InboundCourse:D3} inbound, {dirStr} turns, {legStr} legs");
+        string message = $"Hold at {FixDisplay(cmd.FixName)}, {cmd.InboundCourse:D3} inbound, {dirStr} turns, {legStr} legs";
+        return cmd.Efc is { } efc ? WithEfc(message, efc.ZuluAt(ctx.SessionNowUtc)) : CommandDispatcher.Ok(message);
+    }
+
+    /// <summary>
+    /// The hold's result with its expect-further-clearance time: the RSP names it, and the pilot reads back
+    /// "expect further clearance {HHMM}" (the Zulu time as four digits, spoken digit by digit; 7110.65 2-4-17.c.1).
+    /// </summary>
+    private static CommandResult WithEfc(string message, int zuluHhmm)
+    {
+        string hhmm = zuluHhmm.ToString("D4", CultureInfo.InvariantCulture);
+        var speech = new PilotSpeechText(
+            $"expect further clearance {hhmm}",
+            $"expect further clearance {PhraseologyVerbalizer.DigitsWords(zuluHhmm, 4)}"
+        );
+        return new CommandResult(true, $"{message}, expect further clearance {hhmm}")
+        {
+            PilotReadback = new HandlerReadback(CanonicalCommandType.HoldingPattern, speech),
+        };
     }
 
     /// <summary>

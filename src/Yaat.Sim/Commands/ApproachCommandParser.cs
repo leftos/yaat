@@ -278,7 +278,8 @@ internal static partial class ApproachCommandParser
     internal static PR ParseJradi(string? arg, FixResolutionContext ctx) => ParseRadialCommand(arg, outbound: false, ctx);
 
     /// <summary>
-    /// Parses HOLDP fixName inboundCourse [legLength[M]] [direction] [entry].
+    /// Parses HOLDP fixName inboundCourse [legLength[M]] [direction] [entry] [EFC HHMM|EFC +N].
+    /// The EFC pair may sit anywhere after the fix; it is stripped before the token count, so the forms below count only the rest.
     /// Flexible token counts:
     ///   3 tokens: fix course direction OR fix course leg (defaults direction=Right)
     ///   4 tokens: fix course leg direction (standard) OR fix course leg numericLeg (defaults direction=Right)
@@ -293,7 +294,12 @@ internal static partial class ApproachCommandParser
             return PR.Fail("HOLDP requires fix name and inbound course");
         }
 
-        string[] tokens = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string[] allTokens = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (StripEfc(allTokens, out string[] tokens, out HoldEfc? efc) is { } efcError)
+        {
+            return PR.Fail(efcError);
+        }
+
         if (tokens.Length < 3)
         {
             return PR.Fail("HOLDP requires fix name, inbound course, and direction/leg");
@@ -307,63 +313,132 @@ internal static partial class ApproachCommandParser
             return PR.Fail($"fix '{fixName}' not found");
         }
 
-        if (
-            !int.TryParse(tokens[1], NumberStyles.None, CultureInfo.InvariantCulture, out int inboundCourse)
-            || inboundCourse < 1
-            || inboundCourse > 360
-        )
+        if (!TryParseInboundCourse(tokens[1], out int inboundCourse))
         {
             return PR.Fail($"invalid inbound course '{tokens[1]}' (001-360)");
         }
 
-        // Defaults
-        TurnDirection direction = TurnDirection.Right;
-        double? legLength = null;
-        bool isMinuteBased = true;
-        HoldingEntry? entry = null;
+        if (TryParseHoldShape(tokens, out HoldShape shape) is { } shapeError)
+        {
+            return PR.Fail(shapeError);
+        }
 
+        return PR.Ok(
+            new HoldingPatternCommand(
+                fixName,
+                pos.Value.Lat,
+                pos.Value.Lon,
+                inboundCourse,
+                shape.LegLength,
+                shape.IsMinuteBased,
+                shape.Direction,
+                shape.Entry,
+                efc
+            )
+        );
+    }
+
+    private const string EfcForms = "EFC must be HHMM (0000-2359) or +minutes (1-99)";
+
+    /// <summary>
+    /// Removes the <c>EFC value</c> pair from a HOLDP's tokens (case-insensitive keyword, anywhere after the fix), leaving the rest
+    /// for the token-count forms. Returns the refusal for a second EFC, an EFC with no value or an invalid value; null otherwise.
+    /// </summary>
+    private static string? StripEfc(string[] tokens, out string[] rest, out HoldEfc? efc)
+    {
+        efc = null;
+        rest = tokens;
+        var kept = new List<string>(tokens.Length);
+        for (int i = 0; i < tokens.Length; i++)
+        {
+            if ((i == 0) || !tokens[i].Equals("EFC", StringComparison.OrdinalIgnoreCase))
+            {
+                kept.Add(tokens[i]);
+                continue;
+            }
+
+            if (efc is not null)
+            {
+                return $"duplicate EFC: {EfcForms}";
+            }
+
+            if (i + 1 >= tokens.Length)
+            {
+                return $"EFC needs a time: {EfcForms}";
+            }
+
+            i++;
+            efc = ParseEfcValue(tokens[i]);
+            if (efc is null)
+            {
+                return $"invalid EFC '{tokens[i]}': {EfcForms}";
+            }
+        }
+
+        rest = [.. kept];
+        return null;
+    }
+
+    /// <summary>An EFC value: four-digit HHMM (0000-2359, MM under 60) or <c>+minutes</c> (1-99); null when it is neither.</summary>
+    private static HoldEfc? ParseEfcValue(string value)
+    {
+        if (value.StartsWith('+'))
+        {
+            bool isMinutes = int.TryParse(value.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out int minutes);
+            return (isMinutes && (minutes is >= 1 and <= 99)) ? HoldEfc.InMinutes(minutes) : null;
+        }
+
+        if ((value.Length != 4) || !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int hhmm))
+        {
+            return null;
+        }
+
+        return ((hhmm / 100 <= 23) && (hhmm % 100 < 60)) ? HoldEfc.AtZulu(hhmm) : null;
+    }
+
+    private static bool TryParseInboundCourse(string token, out int inboundCourse) =>
+        int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out inboundCourse) && (inboundCourse >= 1) && (inboundCourse <= 360);
+
+    /// <summary>A HOLDP's leg, direction and entry, as its token count decides them.</summary>
+    private readonly record struct HoldShape(TurnDirection Direction, double? LegLength, bool IsMinuteBased, HoldingEntry? Entry);
+
+    /// <summary>
+    /// Reads the leg, direction and entry from a HOLDP's tokens (fix and course first, EFC stripped): 3 tokens are
+    /// direction or leg; 4 or more are leg, then direction (a numeric one keeps Right), then entry. Returns the refusal, or null.
+    /// </summary>
+    private static string? TryParseHoldShape(string[] tokens, out HoldShape shape)
+    {
+        // Defaults: right turns per 7110.65; an omitted leg is the altitude standard, resolved at dispatch.
+        shape = new HoldShape(TurnDirection.Right, null, true, null);
         if (tokens.Length == 3)
         {
             // 3 tokens: fix course (direction | leg)
             if (TryParseDirection(tokens[2], out TurnDirection dir3))
             {
-                direction = dir3;
+                shape = shape with { Direction = dir3 };
+                return null;
             }
-            else if (TryParseLeg(tokens[2], out double leg3, out bool min3))
+
+            if (TryParseLeg(tokens[2], out double leg3, out bool min3))
             {
-                legLength = leg3;
-                isMinuteBased = min3;
+                shape = shape with { LegLength = leg3, IsMinuteBased = min3 };
+                return null;
             }
-            else
-            {
-                return PR.Fail($"invalid hold direction or leg '{tokens[2]}'");
-            }
+
+            return $"invalid hold direction or leg '{tokens[2]}'";
         }
-        else if (tokens.Length >= 4)
+
+        // Token[2] is always leg
+        if (!TryParseLeg(tokens[2], out double explicitLeg, out bool explicitIsMinuteBased))
         {
-            // Token[2] is always leg
-            if (!TryParseLeg(tokens[2], out double explicitLeg, out bool explicitIsMinuteBased))
-            {
-                return PR.Fail($"invalid hold leg length '{tokens[2]}'");
-            }
-
-            legLength = explicitLeg;
-            isMinuteBased = explicitIsMinuteBased;
-
-            // Token[3] is direction (or numeric → default direction Right)
-            if (TryParseDirection(tokens[3], out TurnDirection dir4))
-            {
-                direction = dir4;
-            }
-
-            // Token[4] is entry if present
-            if (tokens.Length >= 5)
-            {
-                entry = ParseEntry(tokens[4]);
-            }
+            return $"invalid hold leg length '{tokens[2]}'";
         }
 
-        return PR.Ok(new HoldingPatternCommand(fixName, pos.Value.Lat, pos.Value.Lon, inboundCourse, legLength, isMinuteBased, direction, entry));
+        // Token[3] is direction (or numeric → default direction Right); token[4] is entry if present
+        TurnDirection direction = TryParseDirection(tokens[3], out TurnDirection dir4) ? dir4 : TurnDirection.Right;
+        HoldingEntry? entry = tokens.Length >= 5 ? ParseEntry(tokens[4]) : null;
+        shape = new HoldShape(direction, explicitLeg, explicitIsMinuteBased, entry);
+        return null;
     }
 
     private static bool TryParseDirection(string token, out TurnDirection direction)

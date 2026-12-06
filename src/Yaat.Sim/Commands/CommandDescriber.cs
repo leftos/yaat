@@ -2371,7 +2371,7 @@ public static class CommandDescriber
         {
             // An omitted leg prints no leg token, so the canonical text re-parses to the command the controller typed. The entry
             // is dropped with the leg: the parser produces a null leg only for the 3-token direction form, which never carries one.
-            return $"HOLDP {cmd.FixName} {cmd.InboundCourse:000} {dir}";
+            return $"HOLDP {cmd.FixName} {cmd.InboundCourse:000} {dir}{EfcCanonical(cmd.Efc)}";
         }
 
         string unit = cmd.IsMinuteBased ? "M" : "";
@@ -2382,8 +2382,27 @@ public static class CommandDescriber
             HoldingEntry.Parallel => " P",
             _ => "",
         };
-        return $"HOLDP {cmd.FixName} {cmd.InboundCourse:000} {leg.ToString(CultureInfo.InvariantCulture)}{unit} {dir}{entry}";
+        return $"HOLDP {cmd.FixName} {cmd.InboundCourse:000} {leg.ToString(CultureInfo.InvariantCulture)}{unit} {dir}{entry}{EfcCanonical(cmd.Efc)}";
     }
+
+    /// <summary>A HOLDP's EFC in the form the controller typed (" EFC 1530" or " EFC +15"), so a replay re-converts a relative one.</summary>
+    private static string EfcCanonical(HoldEfc? efc) =>
+        efc switch
+        {
+            { MinutesFromNow: { } minutes } => $" EFC +{minutes.ToString(CultureInfo.InvariantCulture)}",
+            { ZuluHhmm: { } hhmm } => $" EFC {hhmm.ToString("D4", CultureInfo.InvariantCulture)}",
+            _ => "",
+        };
+
+    /// <summary>A HOLDP's EFC for the queue view: ", expect further clearance 1530" or ", expect further clearance in 15 minutes".</summary>
+    private static string EfcNatural(HoldEfc? efc) =>
+        efc switch
+        {
+            { MinutesFromNow: 1 } => ", expect further clearance in 1 minute",
+            { MinutesFromNow: { } minutes } => $", expect further clearance in {minutes.ToString(CultureInfo.InvariantCulture)} minutes",
+            { ZuluHhmm: { } hhmm } => $", expect further clearance {hhmm.ToString("D4", CultureInfo.InvariantCulture)}",
+            _ => "",
+        };
 
     private static string FormatHoldNatural(HoldingPatternCommand cmd)
     {
@@ -2398,7 +2417,7 @@ public static class CommandDescriber
             HoldingEntry.Parallel => ", parallel entry",
             _ => "",
         };
-        return $"Hold at {cmd.FixName}, {cmd.InboundCourse:000} inbound{leg}, {dir} turns{entry}";
+        return $"Hold at {cmd.FixName}, {cmd.InboundCourse:000} inbound{leg}, {dir} turns{entry}{EfcNatural(cmd.Efc)}";
     }
 
     private static string FormatCfixCanonical(CrossFixCommand cmd)
