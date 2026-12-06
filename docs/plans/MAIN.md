@@ -849,7 +849,8 @@
 - [ ] YAAT-1881 Floor the occupied-runway go-around edge band at the runway's half-width when a bar is painted very near
 - [ ] YAAT-3140 Grade a direct-to-the-IF approach clearance against 4-8-1.h.2
 
-### 3 Hygiene and tests (0/0 done)
+### 3 Hygiene and tests (0/1 done)
+- [ ] YAAT-3521 Silence the departure-clearance occupancy probe at a taxiway hold short
 
 ### No milestone
 - [ ] YAAT-3436 ASDE-X TAXIWAY LANDING alert: mark it go-around as 7110.65 3-6-4.b requires, if CRC does
@@ -886,8 +887,7 @@
 - [ ] YAAT-2769 Keep IGroundEdge.Origin out of serialized ground layouts
 - [ ] YAAT-2923 Clear attendance before ReplayDriver.To reloads into the same engine
 
-### 2 Refinements and rulings (0/3 done)
-- [/] YAAT-79 Triage replay warnings in sfo-gc-arrival-goarounds: fidelity gap or noise · release vNext
+### 2 Refinements and rulings (1/3 done)
 - [ ] YAAT-787 Cap the LoadRecording upload's total size and the recording archive's other decompressed entries
 - [ ] YAAT-3517 Terminal readers and Clear still see recorded lines playback has not reached
 
@@ -931,7 +931,7 @@
 - [ ] YAAT-3132 Hold a WAIT-led line that mixes coordination or TDLS verbs with other commands behind its wait
 - [ ] YAAT-3170 Inline WAIT with fractional seconds is read as AT {n}
 
-### 2 Refinements and rulings (3/14 done)
+### 2 Refinements and rulings (3/15 done)
 - [ ] YAAT-431 Decide whether a split queued block keeps its original dispatch's scripted provenance
 - [ ] YAAT-202 BEHIND grammar extensions
 - [ ] YAAT-1098 Fail a REPORT cancel with unrecognised tokens instead of cancelling every report
@@ -941,6 +941,7 @@
 - [ ] YAAT-3135 Carry the issuer's identity on queued blocks so a deferred TRACK in a mixed block acts as the issuer
 - [ ] YAAT-3136 Refuse a WAIT-held TRACK or RD at issue when the issuer has no active position
 - [ ] YAAT-3204 A WAIT EAPP firing on the same sub-tick after a WAIT CAPP still fires
+- [ ] YAAT-3520 Order-dependent queued fire, TLDCT beside CTO, speed gate inside the FAF, DispatchCompoundBody size
 
 ### 3 Hygiene and tests (1/9 done)
 - [ ] YAAT-90 Trim applied ground blocks; cover EL/ER/ET in the dry-run ground guard · release vNext
