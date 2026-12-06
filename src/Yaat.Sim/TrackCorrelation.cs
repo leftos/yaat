@@ -17,10 +17,10 @@ public static class TrackCorrelation
 
     /// <summary>
     /// True when an ERAM target is correlated: it has a flight plan and is either tracked (on any code, 1200 included, or
-    /// on standby) or squawking its assigned code with the transponder on and not 1200 (the non-discrete VFR code never
+    /// with its transponder on standby or off) or squawking its assigned code with the transponder on and not 1200 (the non-discrete VFR code never
     /// starts a correlation, AIM 4-1-20).
     /// </summary>
     public static bool IsEramCorrelated(AircraftState ac) =>
         ac.FlightPlan.HasFlightPlan
-        && ((ac.Track.Owner is not null) || (!ac.Transponder.IsStandby && !ac.Transponder.IsVfrCode && SquawksAssignedCode(ac)));
+        && ((ac.Track.Owner is not null) || (!ac.Transponder.IsNotReplying && !ac.Transponder.IsVfrCode && SquawksAssignedCode(ac)));
 }

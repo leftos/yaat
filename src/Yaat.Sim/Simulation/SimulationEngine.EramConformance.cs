@@ -11,7 +11,7 @@ public sealed partial class SimulationEngine
     /// When the assignment (<see cref="EramConformanceKey"/>: the ERAM altitude in effect, block floor, ABV) differs from the
     /// one the latch was held against, or there is none yet, the new one is stored and the latch cleared; then the latch sets
     /// once the aircraft's altitude is inside the band. Leaving the band never clears it. Nothing is evaluated while the
-    /// transponder is in standby (no Mode C) or the track is coasted or frozen. Derived state, not a brain: a spine step
+    /// transponder is on standby or off (no Mode C) or the track is coasted or frozen. Derived state, not a brain: a spine step
     /// (<see cref="Spine.StepId.EramVerticalConformance"/>), so it runs on every run kind.
     /// </summary>
     public void TickEramVerticalConformance()
@@ -24,8 +24,8 @@ public sealed partial class SimulationEngine
         foreach (AircraftState ac in World.GetSnapshot())
         {
             AircraftEramState eram = ac.Eram;
-            bool standby = ac.Transponder.IsStandby;
-            if (standby || eram.IsFrozen || eram.IsCoastTrack)
+            bool notReplying = ac.Transponder.IsNotReplying;
+            if (notReplying || eram.IsFrozen || eram.IsCoastTrack)
             {
                 continue;
             }

@@ -149,7 +149,7 @@ public sealed record EramAltitudeInput
     public bool ModeCPreviouslyReceived { get; init; }
 
     /// <summary>
-    /// The inputs as <paramref name="ac"/> carries them; Mode C is reported unless the transponder is on standby or the track
+    /// The inputs as <paramref name="ac"/> carries them; Mode C is reported unless the transponder is on standby or off, or the track
     /// coasts.
     /// </summary>
     public static EramAltitudeInput From(AircraftModel ac) =>
@@ -170,9 +170,9 @@ public sealed record EramAltitudeInput
             ModeCPreviouslyReceived = ac.TransponderHasReportedModeC,
         };
 
-    // CRC GetReportedAltitude: a coasting track (QT coast or lost coverage) reports no Mode C, nor does a standby transponder.
+    // CRC GetReportedAltitude: a coasting track (QT coast or lost coverage) reports no Mode C, nor does a transponder on standby or off.
     private static bool ReportsModeC(AircraftModel ac) =>
-        !ac.EramIsCoastTrack && !ac.EramIsCoverageCoasting && !string.Equals(ac.TransponderMode, "Standby", StringComparison.OrdinalIgnoreCase);
+        !ac.EramIsCoastTrack && !ac.EramIsCoverageCoasting && !AircraftTransponder.IsNotReplyingMode(ac.TransponderMode);
 }
 
 /// <summary>The ERAM FDB line-2 text and the arrow the renderer draws in its <see cref="TrackPresenter.EramArrowCell"/>.</summary>
@@ -901,11 +901,11 @@ public static class TrackPresenter
         string squawk = SquawkText(ac);
         // The mismatch line keeps its whole text in both phases; only its assigned-code tail dims on the off-phase.
         ScopeFieldStyle squawkStyle = ((squawk.Length > 0) && !input.FlashOn) ? ScopeFieldStyle.DimTail : ScopeFieldStyle.None;
-        bool standby = ac.TransponderMode == "Standby";
+        bool notReplying = AircraftTransponder.IsNotReplyingMode(ac.TransponderMode);
         return
         [
             Styled(ScopeFieldSlot.Squawk, squawk, squawkStyle),
-            Styled(ScopeFieldSlot.ModeC, standby ? "ModeC" : "", standby ? ScopeFieldStyle.Strikethrough : ScopeFieldStyle.None),
+            Styled(ScopeFieldSlot.ModeC, notReplying ? "ModeC" : "", notReplying ? ScopeFieldStyle.Strikethrough : ScopeFieldStyle.None),
             Flashing(ScopeFieldSlot.NoLandingClearance, noLandingClearance, input.FlashOn, ScopeColorToken.NoLandingClearance),
             ConflictField(conflict, ac, input.FlashOn),
             Steady(ScopeFieldSlot.InstructorNote, ac.HasNote ? ac.Note : "", ScopeColorToken.Note),

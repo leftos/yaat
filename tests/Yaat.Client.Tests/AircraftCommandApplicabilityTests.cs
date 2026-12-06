@@ -719,9 +719,10 @@ public class AircraftCommandApplicabilityTests
     [Theory]
     [InlineData(true, "Standby", true)]
     [InlineData(true, "C", false)]
-    [InlineData(true, "Off", false)]
+    [InlineData(true, "Off", true)]
     [InlineData(false, "Standby", false)]
-    public void ShowsSquawkNormal_OnTheGroundInStandbyOnly(bool onGround, string mode, bool expected)
+    [InlineData(false, "Off", false)]
+    public void ShowsSquawkNormal_OnTheGroundWhenNotReplying(bool onGround, string mode, bool expected)
     {
         AircraftModel ac = Ac("", onGround);
         ac.TransponderMode = mode;
@@ -747,6 +748,7 @@ public class AircraftCommandApplicabilityTests
     [InlineData("C", 1234u, 0u, false, false)] // no code assigned
     [InlineData("Standby", 1234u, 4521u, false, false)]
     [InlineData("Off", 1234u, 4521u, false, false)]
+    [InlineData("off", 1234u, 4521u, false, false)]
     [InlineData("C", 7700u, 4521u, false, false)]
     [InlineData("C", 7500u, 4521u, false, false)]
     public void ShowsSquawkAssigned_FollowsTheDatablockMismatchRule(string mode, uint code, uint assigned, bool commandedVfr, bool expected)

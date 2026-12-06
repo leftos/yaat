@@ -458,7 +458,7 @@ Right-click an aircraft on the [Radar](#radar-1), the [Ground View](#ground-view
 | VFR arrival | Enter left / right downwind, Enter left / right base, Make straight-in, Report when…, Cleared to land, Follow traffic…, Altitude… (VFR), Land (helicopter) |
 | VFR departure | Fly heading, Proceed on course, Maintain altitude (IFR), Altitude… (VFR), Report when…, Make left / right closed traffic, Land (helicopter) |
 
-**Squawk shortcuts.** Two squawk commands lead a list when they apply, and are not repeated in the table. **Squawk normal** (`SQNORM`, a transponder box with a check mark) leads the ground lists (At parking through Lined up, and Rollout / exit) while the aircraft sits on the ground with its transponder in standby.
+**Squawk shortcuts.** Two squawk commands lead a list when they apply, and are not repeated in the table. **Squawk normal** (`SQNORM`, a transponder box with a check mark) leads the ground lists (At parking through Lined up, and Rollout / exit) while the aircraft sits on the ground with its transponder in standby or off.
 
 **Squawk assigned code** (`SQ`, a box with a return arrow) leads every list except Live traffic whenever the datablock flags a [squawk mismatch](#squawk-beacon-code-mismatch). The same two commands are in the Squawk submenu (Squawk assigned code follows Squawk…) and under All Commands, and can be added to any situation in Settings › Quick commands.
 
@@ -486,7 +486,7 @@ An aircraft YAAT cannot place in a situation shows no quick commands; use All Co
 
 - **A VFR arrival keeps its arrival list while turned away.** Once it is a VFR arrival (inside 20 NM and heading for the field), a flight that is not a local one keeps the VFR arrival list out to about 22.5 NM whatever its heading, so vectoring it away from the field to set up a pattern entry does not change its menu. One with a pattern entry queued (`ERB`, `ELD`, …) keeps it at any distance and heading, except a local flight just after liftoff.
 
-- **Squawk normal** shows only on the ground with the transponder in standby. **Squawk assigned code** shows only while the aircraft is squawking Mode C a code other than its assigned one, which is not an emergency code (`7400`, `7500`, `7600`, `7700`, `7777`), has an assigned code (a VFR aircraft on 1200 with none is never offered it, in the Squawk submenu either), and has not been told `SQVFR`.
+- **Squawk normal** shows only on the ground with the transponder in standby or off. **Squawk assigned code** shows only while the aircraft is squawking Mode C a code other than its assigned one, which is not an emergency code (`7400`, `7500`, `7600`, `7700`, `7777`), has an assigned code (a VFR aircraft on 1200 with none is never offered it, in the Squawk submenu either), and has not been told `SQVFR`.
 - **Cross {runway}** names the runway to cross ("Cross 28R"): the one the aircraft holds short of, or the next runway on its taxi route. It shows only when a runway is the next hold-short on the route, and never while the aircraft is still crossing another runway or a runway it is already cleared to cross still lies ahead: one crossing at a time.
 
   For a following aircraft (`FOLLOWG`) the runway must lie on the route it drives, its own follow route or the leader's path ahead. From a hold it crosses along that route; while it moves the runway is pre-cleared, so it does not stop at that runway's bars. A runway off its route is refused whole ("unable, runway 28L is not on our route, request taxi instructions") and the aircraft stays held and following.
@@ -1429,7 +1429,7 @@ Middle-click on a STARS or EuroScope block (a Mixed track owned by a STARS posit
 
 On STARS blocks, with "mark student limited datablocks" on, the `(LDB)` or `(PDB)` marker shows after the callsign, and with type-mismatch hints on, the type token draws amber when the aircraft's actual type differs from its filed type (EuroScope tags show neither).
 
-In both styles a squawk mismatch keeps the reported code solid while the assigned code dims on the blink off-phase, a standby transponder's altitude is struck through, and an airborne IFR aircraft's altitude draws red below the MVA for its position and amber within 100 ft of it (not on an approach): see [Minimum Vectoring Altitude awareness](#minimum-vectoring-altitude-awareness).
+In both styles a squawk mismatch keeps the reported code solid while the assigned code dims on the blink off-phase, a standby or off transponder's altitude is struck through, and an airborne IFR aircraft's altitude draws red below the MVA for its position and amber within 100 ft of it (not on an approach): see [Minimum Vectoring Altitude awareness](#minimum-vectoring-altitude-awareness).
 
 Block, leader and symbol colours: the RPO assignment tints apply when enabled, the student scope's colours show with student colour sync on, selection is the white border (the block text keeps its colour), and a coasting live-traffic shadow draws at half strength. A live-traffic shadow's symbol draws dashed. The Radar takes the MVA hints default for the student's position type each time the facility's maps load; the **MVA** tile turns the tint on or off from there.
 

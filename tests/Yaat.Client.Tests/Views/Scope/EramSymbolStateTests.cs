@@ -214,13 +214,14 @@ public class EramSymbolStateTests
     }
 
     [Theory]
-    [InlineData(false, UncorrelatedPrimary)]
-    [InlineData(true, CorrelatedPrimary)]
-    public void OffTransponder_DrawsAsAPrimary(bool correlated, EramTargetGlyph expected)
+    [InlineData(false, "Off", UncorrelatedPrimary)]
+    [InlineData(true, "Off", CorrelatedPrimary)]
+    [InlineData(false, "off", UncorrelatedPrimary)]
+    public void OffTransponder_DrawsAsAPrimary(bool correlated, string mode, EramTargetGlyph expected)
     {
         Case c = new()
         {
-            Mode = "Off",
+            Mode = mode,
             Correlated = correlated,
             Level = Limited,
         };

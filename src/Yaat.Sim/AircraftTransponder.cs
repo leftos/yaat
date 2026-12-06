@@ -41,8 +41,17 @@ public class AircraftTransponder
     /// </summary>
     public bool IsVfrCode => Code == 1200;
 
-    /// <summary>The transponder is on standby: it sends no beacon code or altitude, so the target is a primary return.</summary>
-    public bool IsStandby => string.Equals(Mode, "Standby", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// The transponder sends no reply: on standby or off it returns no beacon code or altitude, so the target is a primary
+    /// return.
+    /// </summary>
+    public bool IsNotReplying => IsNotReplyingMode(Mode);
+
+    /// <summary>
+    /// True when <paramref name="mode"/> is a transponder mode that sends no reply: <c>Standby</c> or <c>Off</c>, in any case.
+    /// </summary>
+    public static bool IsNotReplyingMode(string? mode) =>
+        string.Equals(mode, "Standby", StringComparison.OrdinalIgnoreCase) || string.Equals(mode, "Off", StringComparison.OrdinalIgnoreCase);
 
     public bool IsIdenting { get; set; }
     public double? IdentStartedAt { get; set; }

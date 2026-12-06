@@ -814,6 +814,36 @@ public class TrackPresenterTests
     }
 
     [Theory]
+    [InlineData(ScopeTemplates.StarsId, true)]
+    [InlineData(ScopeTemplates.StarsId, false)]
+    [InlineData(ScopeTemplates.EuroScopeId, true)]
+    [InlineData(ScopeTemplates.EuroScopeId, false)]
+    public void ModeC_TransponderOff_IsStruckThroughInBothPhases(string templateId, bool flashOn)
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.TransponderMode = "Off";
+
+        ScopeField modeC = Field(TrackPresenter.Present(ScopeTestAircraft.Input(ac, templateId, flashOn)), ScopeFieldSlot.ModeC);
+
+        Assert.Equal("ModeC", modeC.Text);
+        Assert.Equal(ScopeFieldStyle.Strikethrough, modeC.Style);
+    }
+
+    [Theory]
+    [InlineData("Off", null)]
+    [InlineData("off", null)]
+    [InlineData("Standby", null)]
+    [InlineData("C", 230)]
+    public void EramAltitude_TransponderNotReplying_ReportsNoModeC(string mode, int? expected)
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.EramPlanAltitudeFeet = 23000;
+        ac.TransponderMode = mode;
+
+        Assert.Equal(expected, EramAltitudeInput.From(ac).ReportedAltitude);
+    }
+
+    [Theory]
     [MemberData(nameof(TemplateIds))]
     public void ModeC_TransponderOn_HasNoStyle(string templateId)
     {

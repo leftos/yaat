@@ -57,4 +57,10 @@ public class TrackCorrelationTests
     [InlineData(true, true)] // filed and tracked: the track correlates the primary target
     public void IsEramCorrelated_OnStandby(bool tracked, bool expected) =>
         Assert.Equal(expected, TrackCorrelation.IsEramCorrelated(Ac(true, 3456u, 3456u, tracked, "Standby")));
+
+    [Theory]
+    [InlineData(false, false)] // filed, on its assigned code, untracked: a transponder set to Off sends no code to correlate on
+    [InlineData(true, true)] // filed and tracked: the track correlates the primary target
+    public void IsEramCorrelated_TransponderOff(bool tracked, bool expected) =>
+        Assert.Equal(expected, TrackCorrelation.IsEramCorrelated(Ac(true, 3456u, 3456u, tracked, "Off")));
 }

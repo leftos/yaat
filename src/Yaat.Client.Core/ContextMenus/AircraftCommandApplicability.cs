@@ -669,8 +669,9 @@ public static class AircraftCommandApplicability
     /// </summary>
     public static bool ShowsPushback(IMenuAircraft? ac) => ac is not null && !IsHelicopter(ac);
 
-    /// <summary>Squawk normal shows for an aircraft on the ground whose transponder is in standby.</summary>
-    public static bool ShowsSquawkNormal(IMenuAircraft? ac) => ac is { IsOnGround: true, TransponderMode: "Standby" };
+    /// <summary>Squawk normal shows for an aircraft on the ground whose transponder sends no reply (standby or off).</summary>
+    public static bool ShowsSquawkNormal(IMenuAircraft? ac) =>
+        (ac is { IsOnGround: true }) && AircraftTransponder.IsNotReplyingMode(ac.TransponderMode);
 
     /// <summary>
     /// Squawk assigned code (bare <c>SQ</c>) shows wherever the datablock flags the reported code as wrong
@@ -720,7 +721,7 @@ public static class AircraftCommandApplicability
 
         // Suppress unless the transponder is actively transmitting a code. Standby/Off already show via the
         // struck-through "ModeC" line, and there is no reported code to compare against.
-        if (ac.TransponderMode is "Standby" or "Off")
+        if (AircraftTransponder.IsNotReplyingMode(ac.TransponderMode))
         {
             return false;
         }

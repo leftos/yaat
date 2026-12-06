@@ -166,11 +166,14 @@ public class EramStatusLineTests
         Assert.Equal(("", false), Build(ac));
     }
 
-    [Fact]
-    public void None_CorrelatedWithAnAssignedCodeAndNoBeacon()
+    [Theory]
+    [InlineData("Standby")]
+    [InlineData("off")]
+    public void None_CorrelatedWithAnAssignedCodeAndNoBeacon(string mode)
     {
         AircraftModel ac = Plain();
         NoBeacon(ac);
+        ac.TransponderMode = mode;
 
         Assert.Equal(("NONE", false), Build(ac));
     }

@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using SkiaSharp;
 using Yaat.Client.Models;
+using Yaat.Sim;
 
 namespace Yaat.Client.Views.Scope;
 
@@ -97,7 +98,7 @@ public readonly record struct EramSymbolState(EramTargetGlyph? Target, EramTrack
     }
 
     // A transponder on standby or off replies with no code, so its target draws as a primary.
-    private static bool RepliesAsPrimary(AircraftModel ac) => ac.TransponderMode is "Standby" or "Off";
+    private static bool RepliesAsPrimary(AircraftModel ac) => AircraftTransponder.IsNotReplyingMode(ac.TransponderMode);
 
     /// <summary>
     /// <paramref name="ac"/>'s track-position symbol under a Full or Dwell block (none below one, or at Ground), in CRC's

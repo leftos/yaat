@@ -1,5 +1,6 @@
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
+using Yaat.Sim;
 
 namespace Yaat.Client.Views.Scope;
 
@@ -50,7 +51,7 @@ internal static class EramStatusLine
     }
 
     // A transponder on standby or off replies with no code.
-    private static bool ReportsNoCode(AircraftModel ac) => ac.TransponderMode is "Standby" or "Off";
+    private static bool ReportsNoCode(AircraftModel ac) => AircraftTransponder.IsNotReplyingMode(ac.TransponderMode);
 
     /// <summary>The special-purpose-code label of a transponder that replies with a code (<see cref="SpcLabel"/>), or null.</summary>
     internal static string? SpcText(AircraftModel ac) => ReportsNoCode(ac) ? null : SpcLabel(ac.BeaconCode);
