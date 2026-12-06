@@ -65,6 +65,9 @@ public class SplitBlockPreservationTests : IDisposable
         ["TriggerMet"] = "copied",
         ["TriggerCrossingObserved"] = "copied",
         ["TriggerTerminatorObserved"] = "copied",
+        ["TriggerClimbObserved"] = "copied",
+        ["TriggerDepartureEnd"] = "copied",
+        ["TriggerPatternExitObserved"] = "copied",
         ["TriggerMissed"] = "copied",
         ["TriggerClosestApproach"] = "copied",
         // Never rebuilt: a follow-on holds one command, which SplitBlockNonConflicting keeps whole or drops

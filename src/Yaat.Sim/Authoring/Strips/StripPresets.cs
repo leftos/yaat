@@ -558,6 +558,7 @@ public static class StripPresets
             OnHandoffCondition => "on handoff",
             OnHoldShortCondition => "on hold short",
             OnTheGoCondition => "on the go",
+            AtDepartureTurnGateCondition => "after the departure turn",
             _ => condition.GetType().Name,
         };
 

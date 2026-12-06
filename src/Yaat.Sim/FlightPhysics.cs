@@ -4995,7 +4995,7 @@ public static class FlightPhysics
             return;
         }
 
-        DiscardMissedCycleTerminatorBlocks(aircraft);
+        DiscardMissedTriggerBlocks(aircraft);
 
         // Each transmission's blocks (a chain) advance on their own. The scan state is per call and lives on the stack:
         // a block's apply can re-enter and change the queue, so it is never shared between calls.
@@ -6035,6 +6035,7 @@ public static class FlightPhysics
             BlockTriggerType.EnteringHoldingAfterExit => aircraft.Phases?.CurrentPhase is Yaat.Sim.Phases.Ground.HoldingAfterExitPhase,
             BlockTriggerType.AfterRunwayCrossing => IsAfterRunwayCrossingMet(aircraft, block),
             BlockTriggerType.AfterCycleTerminator => IsAfterCycleTerminatorMet(aircraft, block),
+            BlockTriggerType.AfterDepartureTurnGate => IsAfterDepartureTurnGateMet(aircraft, block),
             _ => true,
         };
     }
@@ -6141,12 +6142,124 @@ public static class FlightPhysics
 
         if (HasLandedFullStop(aircraft, phase))
         {
-            MarkCycleTerminatorMissed(block);
+            MarkTriggerMissed(block);
             return false;
         }
 
         return block.TriggerTerminatorObserved && !aircraft.IsOnGround;
     }
+
+    /// <summary>
+    /// <see cref="BlockTriggerType.AfterDepartureTurnGate"/>: the direct queued beside a takeoff clearance fires once the
+    /// initial climb's turn gate passes (<see cref="Yaat.Sim.Phases.Tower.InitialClimbPhase.TurnGateReached"/>), or, behind a
+    /// pattern-exit departure, which flies no initial climb, once its <see cref="Yaat.Sim.Phases.Pattern.PatternExitPhase"/>
+    /// completed (<see cref="PatternExitVerdict"/>). While the initial climb runs the block latches that it was seen
+    /// (<see cref="CommandBlock.TriggerClimbObserved"/>) and, VFR, the runway's departure end; while the aircraft is airborne
+    /// ahead of a pattern exit it latches that (<see cref="CommandBlock.TriggerPatternExitObserved"/>). Once the initial climb
+    /// is over (a climb that ended under the gate, a SID handed off to its coded legs) the airborne aircraft flies it at once,
+    /// VFR only past the departure end (AIM 4-3-3, FIG 4-3-2 Key). It waits while a takeoff or the initial climb is still ahead
+    /// under a standing clearance. Otherwise (CTOC on the runway, a rejected takeoff, a helicopter cancelled into a hover, a
+    /// pattern exit replaced before it completed) there is no departure to fly it on: the block is marked missed and
+    /// <see cref="DiscardMissedTriggerBlocks"/> drops it with the rest of its transmission (P/CG UNABLE).
+    /// </summary>
+    internal static bool IsAfterDepartureTurnGateMet(AircraftState aircraft, CommandBlock block)
+    {
+        if ((DepartureTurnGateWhileDeparting(aircraft, block) ?? PatternExitVerdict(aircraft, block)) is { } verdict)
+        {
+            return verdict;
+        }
+
+        if (aircraft.IsOnGround || !block.TriggerClimbObserved)
+        {
+            MarkTriggerMissed(block);
+            return false;
+        }
+
+        return block.TriggerDepartureEnd?.IsPassedBy(aircraft.Position) ?? true;
+    }
+
+    /// <summary>
+    /// The <see cref="IsAfterDepartureTurnGateMet"/> verdict while the departure is still flown: in the initial climb, its turn
+    /// gate (latching the climb and, VFR, its departure end on <paramref name="block"/>); false while the aircraft holds its
+    /// takeoff clearance; false while it is airborne ahead of a pattern exit that has not completed (latching that). Null once
+    /// none of these holds.
+    /// </summary>
+    private static bool? DepartureTurnGateWhileDeparting(AircraftState aircraft, CommandBlock block)
+    {
+        if (aircraft.Phases?.EffectivePhase is Yaat.Sim.Phases.Tower.InitialClimbPhase climb)
+        {
+            block.TriggerClimbObserved = true;
+            block.TriggerDepartureEnd = climb.VfrDepartureEnd;
+            return climb.TurnGateReached(aircraft);
+        }
+
+        if (HoldsTakeoffClearance(aircraft.Phases))
+        {
+            return false;
+        }
+
+        if (aircraft.IsOnGround || (aircraft.Phases?.Phases.Exists(IsPatternExitAhead) != true))
+        {
+            return null;
+        }
+
+        block.TriggerPatternExitObserved = true;
+        return false;
+    }
+
+    /// <summary>
+    /// The <see cref="IsAfterDepartureTurnGateMet"/> verdict behind a pattern exit the block saw ahead
+    /// (<see cref="CommandBlock.TriggerPatternExitObserved"/>), once that exit is no longer pending or running: true when its
+    /// <see cref="Yaat.Sim.Phases.Pattern.PatternExitPhase"/> completed; otherwise closed traffic, a pattern entry or a vector
+    /// took its place, and the block is marked missed. Null for a block that never saw a pattern exit.
+    /// </summary>
+    private static bool? PatternExitVerdict(AircraftState aircraft, CommandBlock block)
+    {
+        if (!block.TriggerPatternExitObserved)
+        {
+            return null;
+        }
+
+        if (aircraft.Phases?.Phases.Exists(IsCompletedPatternExit) == true)
+        {
+            return true;
+        }
+
+        MarkTriggerMissed(block);
+        return false;
+    }
+
+    /// <summary>A pattern exit's terminal leg (<see cref="Yaat.Sim.Phases.Pattern.PatternExitPhase"/>) that completed on its heading.</summary>
+    private static bool IsCompletedPatternExit(Phase phase) => phase is Yaat.Sim.Phases.Pattern.PatternExitPhase { Status: PhaseStatus.Completed };
+
+    /// <summary>A pattern exit's terminal leg (<see cref="Yaat.Sim.Phases.Pattern.PatternExitPhase"/>) that is pending or running.</summary>
+    private static bool IsPatternExitAhead(Phase phase) =>
+        (phase is Yaat.Sim.Phases.Pattern.PatternExitPhase) && (phase.Status is PhaseStatus.Pending or PhaseStatus.Active);
+
+    /// <summary>
+    /// The aircraft still holds a takeoff clearance it has not finished flying: one stored for the taxi to the runway, or a
+    /// takeoff or initial climb still ahead or running with no line-up-and-wait on the way whose clearance was cancelled.
+    /// </summary>
+    private static bool HoldsTakeoffClearance(PhaseList? phases)
+    {
+        if (phases is null)
+        {
+            return false;
+        }
+
+        return (phases.DepartureClearance is { Type: ClearanceType.ClearedForTakeoff })
+            || (phases.Phases.Exists(IsDepartureAhead) && !phases.Phases.Exists(IsUnclearedLineUpAndWait));
+    }
+
+    /// <summary>A takeoff (fixed-wing or helicopter) or an initial climb that is pending or running.</summary>
+    private static bool IsDepartureAhead(Phase phase) =>
+        (phase is Yaat.Sim.Phases.Tower.TakeoffPhase or Yaat.Sim.Phases.Tower.HelicopterTakeoffPhase or Yaat.Sim.Phases.Tower.InitialClimbPhase)
+        && (phase.Status is PhaseStatus.Pending or PhaseStatus.Active);
+
+    /// <summary>A pending or running line-up-and-wait whose takeoff clearance was cancelled.</summary>
+    private static bool IsUnclearedLineUpAndWait(Phase phase) =>
+        (phase is Yaat.Sim.Phases.Tower.LinedUpAndWaitingPhase { HasTakeoffClearance: false })
+        && (phase.Status is PhaseStatus.Pending or PhaseStatus.Active);
 
     /// <summary>
     /// The aircraft has ended the cycle on the runway instead of climbing out of it: rolling out from a
@@ -6159,18 +6272,19 @@ public static class FlightPhysics
         || ((phase is Yaat.Sim.Phases.Tower.LandingPhase or Yaat.Sim.Phases.Tower.HelicopterLandingPhase) && aircraft.IsOnGround);
 
     /// <summary>
-    /// The <c>OTG</c> condition can no longer be met — the aircraft landed full stop, so there is no
-    /// climb-out for the block to fire on. Only the flag is set here; the removal and the warning belong
-    /// to <see cref="DiscardMissedCycleTerminatorBlocks"/>, which runs where the block list may be
+    /// A latched condition can no longer be met: for <c>OTG</c> the aircraft landed full stop, so there is no climb-out for
+    /// the block to fire on; for the departure turn gate there is no departure left. Only the flag is set here; the removal and the warning belong
+    /// to <see cref="DiscardMissedTriggerBlocks"/>, which runs where the block list may be
     /// mutated. An aircraft cleared for the option becomes a departure only once it touches down and
     /// continues (7110.65 §3-8-2); a full stop ends the cycle instead, and the pilot simply could not
     /// comply with the queued instruction — P/CG UNABLE.
     /// </summary>
-    private static void MarkCycleTerminatorMissed(CommandBlock block) => block.TriggerMissed = true;
+    private static void MarkTriggerMissed(CommandBlock block) => block.TriggerMissed = true;
 
     /// <summary>
-    /// Drops the blocks whose <see cref="BlockTriggerType.AfterCycleTerminator"/> condition was marked
-    /// missed by <see cref="MarkCycleTerminatorMissed"/>, and tells the RPO. Done here rather than at
+    /// Drops the blocks whose <see cref="BlockTriggerType.AfterCycleTerminator"/> or
+    /// <see cref="BlockTriggerType.AfterDepartureTurnGate"/> condition was marked missed
+    /// (<see cref="MarkTriggerMissed"/>), and tells the RPO. Done here rather than at
     /// detection time because the detection runs inside the queue scans, which must not mutate the block
     /// list under themselves; one pass at the top of the queue update owns the removal.
     ///
@@ -6180,13 +6294,13 @@ public static class FlightPhysics
     /// source text verbatim — never through a runway de-padder, which would turn the <c>015</c> of
     /// <c>OTG MLT 28R 015</c> into a <c>15</c> that reads as a runway.</para>
     /// </summary>
-    private static void DiscardMissedCycleTerminatorBlocks(AircraftState aircraft)
+    private static void DiscardMissedTriggerBlocks(AircraftState aircraft)
     {
         CommandQueue queue = aircraft.Queue;
         for (int i = queue.Blocks.Count - 1; i >= 0; i--)
         {
             CommandBlock block = queue.Blocks[i];
-            if (block.IsApplied || !block.TriggerMissed || (block.Trigger?.Type is not BlockTriggerType.AfterCycleTerminator))
+            if (block.IsApplied || !block.TriggerMissed || !IsDroppedWhenMissed(block.Trigger))
             {
                 continue;
             }
@@ -6201,14 +6315,27 @@ public static class FlightPhysics
             string src = !string.IsNullOrEmpty(block.SourceCommandText)
                 ? block.SourceCommandText
                 : (!string.IsNullOrEmpty(block.Description) ? block.Description : block.NaturalDescription);
-            string warning = $"{aircraft.Callsign} {src}: unable — landed full stop";
+            string warning = $"{aircraft.Callsign} {src}: unable — {MissedReason(block)}";
             if (discarded.Count > 0)
             {
-                warning += $" — rest of transmission discarded ({discarded.Count}): {string.Join("; ", discarded)}";
+                warning += $" — rest of transmission discarded: {string.Join("; ", discarded)}";
             }
             aircraft.PendingWarnings.Add(warning);
         }
     }
+
+    /// <summary>A trigger whose missed block is dropped by <see cref="DiscardMissedTriggerBlocks"/>.</summary>
+    private static bool IsDroppedWhenMissed(BlockTrigger? trigger) =>
+        trigger?.Type is BlockTriggerType.AfterCycleTerminator or BlockTriggerType.AfterDepartureTurnGate;
+
+    /// <summary>
+    /// Why a missed block's condition can no longer be met, as its warning words it: behind a takeoff clearance, a pattern exit
+    /// replaced before it completed or a clearance that no longer stands; for <c>OTG</c>, a full-stop landing.
+    /// </summary>
+    private static string MissedReason(CommandBlock block) =>
+        block.Trigger?.Type is not BlockTriggerType.AfterDepartureTurnGate ? "landed full stop"
+        : block.TriggerPatternExitObserved ? "the pattern exit was cancelled"
+        : "no longer cleared for takeoff";
 
     private static bool IsGroundEntityReached(AircraftState aircraft, BlockTrigger trigger)
     {

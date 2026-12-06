@@ -714,9 +714,9 @@ public static class CommandDispatcher
     {
         Phase? phaseBefore = aircraft.Phases?.CurrentPhase;
         bool hadPendingCrossing = HasPendingRunwayCrossing(aircraft, ctx);
-        if (FoldTrafficDirectionIntoTakeoffClearance(ref compound) is { } conflictingDeparture)
+        if (FoldIntoTakeoffClearance(ref compound) is { } departureRefusal)
         {
-            return new DispatchRoutePlan(DispatchRoute.Refused, compound, ctx) { Refusal = conflictingDeparture };
+            return new DispatchRoutePlan(DispatchRoute.Refused, compound, ctx) { Refusal = departureRefusal };
         }
 
         compound = NormalizeCrossThenClearanceAtCrossingHold(compound, aircraft, phaseBefore, hadPendingCrossing, ctx);
@@ -906,7 +906,8 @@ public static class CommandDispatcher
         // Dry-run: validate all commands on a snapshot clone before touching the
         // real aircraft. This allows compound commands like "ERD 28R, CLAND" where
         // a later command depends on state created by an earlier one.
-        CommandResult? dryRunError = DryRunValidate(compound, aircraft, ctx);
+        bool clearsPhaseChain = ClearsPhaseChainFor(compound, aircraft, shouldClearPhases);
+        CommandResult? dryRunError = DryRunValidate(compound, aircraft, ctx, clearsPhaseChain);
         if (dryRunError is not null)
         {
             return dryRunError;
@@ -924,7 +925,7 @@ public static class CommandDispatcher
         // Now that validation passed, clear phases if the command requires it
         // A direct to a fix on the cleared approach keeps it: the block's apply re-points the chain (ApproachDirectTo).
         MissedHoldAfterDirect? missedHold = null;
-        if (shouldClearPhases && !ApproachDirectTo.KeepsApproach(aircraft, compound.Blocks[0].Commands))
+        if (clearsPhaseChain)
         {
             string src = compound.SourceText ?? CommandDescriber.DescribeNatural(compound.Blocks[0].Commands[0]);
             missedHold = MissedHoldAfterPreMapDirect(aircraft, compound.Blocks[0].Commands);
@@ -2638,7 +2639,7 @@ public static class CommandDispatcher
     /// <see cref="AircraftState.PendingWarnings"/> entries at the trigger
     /// fire moment (see <see cref="FlightPhysics.ApplyBlock"/>).
     /// </summary>
-    private static CommandResult? DryRunValidate(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    private static CommandResult? DryRunValidate(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx, bool clearsPhaseChain)
     {
         if (compound.Blocks.Count == 0 || compound.Blocks[0].Condition is not null)
         {
@@ -2650,6 +2651,7 @@ public static class CommandDispatcher
 
         AircraftState clone = CloneForDryRun(aircraft, ctx);
         DispatchContext dryCtx = DryRunContext(ctx);
+        ParsedBlock firstBlock = compound.Blocks[0];
 
         // Model the real dispatch path's pre-application queue clear on the clone so a block whose
         // application reads the queue (a pattern modifier scanning for a queued entry) is validated
@@ -2664,9 +2666,23 @@ public static class CommandDispatcher
         List<CommandBlock> clonePreserved = ClearForIncoming(compound, clone, ctx, out _);
         clone.Queue.Blocks.AddRange(clonePreserved);
 
+        // The real path clears the phase chain for a first block the phase gate lets clear it, before anything applies, so
+        // the block's later commands meet no phase gate there; the clone keeps its chain (the driver is validated against it
+        // as before) and judges no later command at the gate.
+        return DryRunFirstBlock(firstBlock, clone, dryCtx, judgeLaterAtGate: !clearsPhaseChain);
+    }
+
+    /// <summary>
+    /// Applies <paramref name="firstBlock"/> to the dry-run <paramref name="clone"/> in order, returning the first refusal or
+    /// null. With <paramref name="judgeLaterAtGate"/>, every command but the block's phase-gate driver
+    /// (<see cref="FindPhaseGateDriverIndex(ParsedBlock)"/>) is judged at the then-current phase's gate as a fired block judges
+    /// it (<see cref="ApplyUnclaimed"/>).
+    /// </summary>
+    private static CommandResult? DryRunFirstBlock(ParsedBlock firstBlock, AircraftState clone, DispatchContext dryCtx, bool judgeLaterAtGate)
+    {
         // A CFIX in a block that keeps the approach is applied with the direct, on the chain (ApproachDirectCrossings).
-        ParsedBlock firstBlock = compound.Blocks[0];
         bool keepsApproach = ApproachDirectTo.KeepsApproach(clone, firstBlock.Commands);
+        int driverIdx = FindPhaseGateDriverIndex(firstBlock);
         int dryPresentAltitudeFt = ApproachCommandHandler.PresentAltitudeRoundedToTravel(clone);
         for (int index = 0; index < firstBlock.Commands.Count; index++)
         {
@@ -2676,7 +2692,8 @@ public static class CommandDispatcher
                 continue;
             }
 
-            CommandResult result = DryRunApplyCommand(cmd, clone, ForBlockCommand(dryCtx, firstBlock.Commands, index, dryPresentAltitudeFt));
+            DispatchContext cmdCtx = ForBlockCommand(dryCtx, firstBlock.Commands, index, dryPresentAltitudeFt);
+            CommandResult result = DryRunApplyCommand(cmd, clone, cmdCtx, judgeAtGate: judgeLaterAtGate && (index != driverIdx));
             if (!result.Success)
             {
                 return WithRejectedCommand(result, cmd);
@@ -2712,6 +2729,10 @@ public static class CommandDispatcher
         // list — and a bare FOLLOWF or RTISF that folds in a still-pending traffic acquisition would be rejected here
         // for a reason the real aircraft does not have. The clone is discarded, so sharing the entries is safe.
         clone.PendingObservations.AddRange(aircraft.PendingObservations);
+
+        // The boundary hold a dispatch lifts off the list for its whole span (BeginHoldLift) is runtime state no snapshot
+        // carries; without it the clone would judge a block against an aircraft that never held at the boundary.
+        clone.LiftedBoundaryHold = aircraft.LiftedBoundaryHold;
         return clone;
     }
 
@@ -2822,30 +2843,61 @@ public static class CommandDispatcher
     private static CommandResult? DryRunVerdictOnRoute(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
     {
         DispatchRoutePlan plan = PlanDispatchRoute(compound, aircraft, ctx);
-        bool reachesDryRun = plan.Route switch
+        PhaseGateOnClone gate = plan.Route switch
         {
-            DispatchRoute.DryRun => true,
+            DispatchRoute.DryRun => PhaseGateOnClone.ReachesDryRun,
             DispatchRoute.PhaseGate => PhaseGateReachesDryRun(plan.Compound, aircraft, plan.Ctx),
-            _ => false,
+            _ => PhaseGateOnClone.Handled,
         };
-        return reachesDryRun ? DryRunValidate(plan.Compound, aircraft, plan.Ctx) : null;
+        if (gate == PhaseGateOnClone.Handled)
+        {
+            return null;
+        }
+
+        bool clearsPhaseChain = ClearsPhaseChainFor(plan.Compound, aircraft, gate == PhaseGateOnClone.ClearsThePhase);
+        return DryRunValidate(plan.Compound, aircraft, plan.Ctx, clearsPhaseChain);
     }
 
     /// <summary>
     /// Whether <see cref="DispatchWithPhase"/> lets <paramref name="compound"/> through to the dry run (no result, or the
     /// clear-the-phases sentinel), judged on a dry-run clone since a tower command it handles applies as it goes.
     /// </summary>
-    private static bool PhaseGateReachesDryRun(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    private static PhaseGateOnClone PhaseGateReachesDryRun(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
     {
         AircraftState clone = CloneForDryRun(aircraft, ctx);
         if (clone.Phases?.CurrentPhase is not { } clonePhase)
         {
-            return false;
+            return PhaseGateOnClone.Handled;
         }
 
         CommandResult? gate = DispatchWithPhase(compound, clone, clonePhase, DryRunContext(ctx));
-        return (gate is null) || ReferenceEquals(gate, PhaseShouldBeCleared);
+        if (gate is null)
+        {
+            return PhaseGateOnClone.ReachesDryRun;
+        }
+
+        return ReferenceEquals(gate, PhaseShouldBeCleared) ? PhaseGateOnClone.ClearsThePhase : PhaseGateOnClone.Handled;
     }
+
+    /// <summary>What <see cref="PhaseGateReachesDryRun"/> saw the phase gate do on a clone.</summary>
+    private enum PhaseGateOnClone
+    {
+        /// <summary>The gate handled or refused the compound itself: no dry run follows.</summary>
+        Handled,
+
+        /// <summary>The gate let the compound through with the phase standing.</summary>
+        ReachesDryRun,
+
+        /// <summary>The gate let the compound through to clear the phase once it validates.</summary>
+        ClearsThePhase,
+    }
+
+    /// <summary>
+    /// Whether the dispatch clears the phase chain before the first block applies: the phase gate asked for it and the block
+    /// does not keep the cleared approach (a direct to a fix on it re-points the chain instead, <see cref="ApproachDirectTo"/>).
+    /// </summary>
+    private static bool ClearsPhaseChainFor(CompoundCommand compound, AircraftState aircraft, bool shouldClearPhases) =>
+        shouldClearPhases && !ApproachDirectTo.KeepsApproach(aircraft, compound.Blocks[0].Commands);
 
     /// <summary>
     /// The rejection a ground verb earns when the aircraft is airborne. Shared by the dispatcher's no-arm fallback
@@ -2859,27 +2911,43 @@ public static class CommandDispatcher
     /// commands (via ApplyCommand) and tower-only commands that are normally
     /// dispatched through TryApplyTowerCommand.
     /// </summary>
-    private static CommandResult DryRunApplyCommand(ParsedCommand cmd, AircraftState clone, DispatchContext ctx)
+    private static CommandResult DryRunApplyCommand(ParsedCommand cmd, AircraftState clone, DispatchContext ctx, bool judgeAtGate)
     {
         // Try the tower-command path first if phases are active — it handles
         // CTO, CLAND, LUAW, go-around, pattern turns, etc.
-        Phase? currentPhase = clone.Phases?.CurrentPhase;
-        if (currentPhase is not null)
+        if ((clone.Phases?.CurrentPhase is { } currentPhase) && (DryRunAtPhase(cmd, clone, currentPhase, ctx, judgeAtGate) is { } phaseResult))
         {
-            CommandResult? towerResult = TryApplyTowerCommand(cmd, clone, currentPhase, ctx, firedFromQueue: false);
-            if (towerResult is not null)
-            {
-                return towerResult;
-            }
+            return phaseResult;
         }
 
         // Then try ApplyCommand — handles flight, nav, pattern entry, etc.
         CommandResult result = ApplyCommand(cmd, clone, ctx);
-        if (!result.NoDispatcherArm)
+        return result.NoDispatcherArm ? DryRunNoArm(cmd, clone) : result;
+    }
+
+    /// <summary>
+    /// A dry-run command with a phase active: a tower handler's result when one claims it; else, for a later command of the
+    /// block (<paramref name="judgeAtGate"/>) that no approach-altitude rule takes (<see cref="ApproachAltitudeVerdict"/>), the
+    /// then-current phase's refusal (<see cref="SiblingGateRefusal"/>). Null otherwise: the command applies phase-less.
+    /// </summary>
+    private static CommandResult? DryRunAtPhase(ParsedCommand cmd, AircraftState clone, Phase currentPhase, DispatchContext ctx, bool judgeAtGate)
+    {
+        if (TryApplyTowerCommand(cmd, clone, currentPhase, ctx, firedFromQueue: false) is { } towerResult)
         {
-            return result;
+            return towerResult;
         }
 
+        if ((!judgeAtGate) || (ApproachAltitudeVerdict(cmd, clone, currentPhase, ctx) is not null))
+        {
+            return null;
+        }
+
+        return SiblingGateRefusal(cmd, currentPhase);
+    }
+
+    /// <summary>A dry-run command no phase-less dispatcher arm handles.</summary>
+    private static CommandResult DryRunNoArm(ParsedCommand cmd, AircraftState clone)
+    {
         // Tower command without phases — give a descriptive error.
         if (CommandDescriber.IsTowerCommand(cmd))
         {
@@ -3140,6 +3208,257 @@ public static class CommandDispatcher
 
         return !hadPendingCrossingBeforeDispatch && HasPendingRunwayCrossing(aircraft, ctx);
     }
+
+    /// <summary>
+    /// A heading, altitude or direct given beside a takeoff clearance in one block (<c>CTO, FH 270</c>, <c>CTO, CM 050</c>,
+    /// <c>CTO, DCT SUNOL</c>, <c>CTO, DCTF SUNOL</c>) is an after-departure instruction, not an instruction for the phase the
+    /// aircraft is in: the heading folds into the clearance as its <see cref="FlyHeadingDeparture"/>, a plain climb as its
+    /// assigned altitude and a direct to one fix as its <see cref="DirectFixDeparture"/>, the forms <c>CTO H270</c>,
+    /// <c>CTO 050</c> and <c>CTO DCT SUNOL</c> build; a forced direct, or a direct to several fixes, leaves the block for a block
+    /// of its own right behind the clearance, as <c>CTO; DCTF SUNOL</c> queues it, and so does any direct beside a pattern exit
+    /// (<c>CTO MRC, DCT SUNOL</c>). A sibling whose slot the clearance already
+    /// fills refuses the transmission. Every other sibling stays in the block for the phase gate. A dispatch-time rewrite, run
+    /// on every route that reaches the phase gate or the dry run, so the dry run and the dispatch judge the same block.
+    /// </summary>
+    /// <returns>The refusal for a slot the clearance already fills, or null with <paramref name="compound"/> folded.</returns>
+    private static CommandResult? FoldDepartureNavigationIntoTakeoffClearance(ref CompoundCommand compound)
+    {
+        List<ParsedBlock> blocks = [.. compound.Blocks];
+        for (int i = 0; i < blocks.Count; i++)
+        {
+            if (FoldDepartureSiblings(blocks, i) is { } refusal)
+            {
+                return refusal;
+            }
+        }
+
+        if (!blocks.SequenceEqual(compound.Blocks))
+        {
+            compound = compound with { Blocks = blocks };
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Folds block <paramref name="i"/>'s departure-navigation siblings into its CTO
+    /// (<see cref="FoldDepartureNavigationIntoTakeoffClearance"/>).
+    /// </summary>
+    private static CommandResult? FoldDepartureSiblings(List<ParsedBlock> blocks, int i)
+    {
+        if ((blocks[i].Commands.Find(c => c is ClearedForTakeoffCommand) is not ClearedForTakeoffCommand cto) || (blocks[i].Commands.Count < 2))
+        {
+            return null;
+        }
+
+        List<ParsedCommand> kept = [];
+        List<ParsedCommand> requeued = [];
+        if (PartitionDepartureSiblings(blocks[i].Commands, ref cto, kept, requeued) is { } refusal)
+        {
+            return refusal;
+        }
+
+        if (kept.Count == blocks[i].Commands.Count)
+        {
+            return null;
+        }
+
+        kept[kept.FindIndex(c => c is ClearedForTakeoffCommand)] = cto;
+        blocks[i] = blocks[i] with { Commands = kept };
+        if (requeued.Count > 0)
+        {
+            blocks.Insert(i + 1, new ParsedBlock(RequeuedDirectCondition(blocks[i].Condition), requeued));
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The condition of the block the fold queues behind a CTO block: the departure turn gate behind an unconditioned CTO, so
+    /// the direct flies at the height a single-fix <c>CTO, DCT SUNOL</c> turns at; none behind a CTO with its own condition,
+    /// which keeps the sequential timing.
+    /// </summary>
+    private static AtDepartureTurnGateCondition? RequeuedDirectCondition(BlockCondition? ctoCondition) =>
+        ctoCondition is null ? new AtDepartureTurnGateCondition() : null;
+
+    /// <summary>
+    /// Sorts a CTO block's commands: a sibling that folds goes into <paramref name="cto"/>, a direct queued behind the clearance
+    /// (<see cref="IsRequeuedBesideTakeoff"/>) into <paramref name="requeued"/>, everything else (the CTO included) into
+    /// <paramref name="kept"/>.
+    /// </summary>
+    /// <returns>The refusal of a sibling whose slot the clearance already fills, or null.</returns>
+    private static CommandResult? PartitionDepartureSiblings(
+        List<ParsedCommand> commands,
+        ref ClearedForTakeoffCommand cto,
+        List<ParsedCommand> kept,
+        List<ParsedCommand> requeued
+    )
+    {
+        foreach (ParsedCommand cmd in commands)
+        {
+            if (IsRequeuedBesideTakeoff(cto, cmd))
+            {
+                requeued.Add(cmd);
+                continue;
+            }
+
+            if (TakeoffSiblingRefusal(cto, cmd) is { } reason)
+            {
+                return WithRejectedCommand(new CommandResult(false, ComposeUnable(cmd, reason)), cmd);
+            }
+
+            if (WithDepartureSibling(cto, cmd) is { } folded)
+            {
+                cto = folded;
+                continue;
+            }
+
+            kept.Add(cmd);
+        }
+
+        // Judged once the whole block has folded, so "CTO, DCTF SUNOL, FH 270" refuses like "CTO, FH 270, DCTF SUNOL".
+        if ((requeued.Count > 0) && (AfterDepartureDirectSlotTaken(cto) is { } taken))
+        {
+            return WithRejectedCommand(
+                new CommandResult(false, ComposeUnable(requeued[0], $"the takeoff clearance already assigns {taken}")),
+                requeued[0]
+            );
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// What <paramref name="cto"/> already carries that a direct queued behind it (<see cref="IsRequeuedBesideTakeoff"/>) would
+    /// contradict: every departure instruction but the default one and a pattern exit. A heading, a relative turn, a direct or
+    /// on course already turns the departure off at the gate, runway heading and a hover hold it, and closed traffic flies a
+    /// circuit with no gate; a pattern exit's direct waits for the exit to complete. Null when the direct may follow.
+    /// </summary>
+    private static string? AfterDepartureDirectSlotTaken(ClearedForTakeoffCommand cto) =>
+        cto.Departure is DefaultDeparture or PatternExitDeparture ? null : DescribeAssignedDeparture(cto.Departure);
+
+    /// <summary>
+    /// A sibling that leaves the CTO block for the block queued behind it (<see cref="RequeuedDirectCondition"/>): a direct the
+    /// clearance cannot carry (<see cref="IsAfterDepartureDirect"/>), or any direct beside a pattern exit, which flies once the
+    /// exit completes (<c>CTO MRC, DCT SUNOL</c>).
+    /// </summary>
+    private static bool IsRequeuedBesideTakeoff(ClearedForTakeoffCommand cto, ParsedCommand cmd) =>
+        IsAfterDepartureDirect(cmd) || ((cto.Departure is PatternExitDeparture) && (cmd is DirectToCommand));
+
+    /// <summary>
+    /// Why the takeoff clearance <paramref name="cto"/> refuses <paramref name="sibling"/>: a cardinal heading (<c>FH E</c>) it
+    /// cannot carry, or a slot it already fills (<see cref="TakeoffSlotTaken"/>). Null when the sibling may stand beside it.
+    /// </summary>
+    private static string? TakeoffSiblingRefusal(ClearedForTakeoffCommand cto, ParsedCommand sibling) =>
+        sibling is FlyHeadingCommand { Cardinal: not null } ? CardinalHeadingBesideTakeoff
+        : TakeoffSlotTaken(cto, sibling) is { } taken ? $"the takeoff clearance already assigns {taken}"
+        : null;
+
+    /// <summary>The refusal reason for a cardinal heading (<c>FH E</c>) given beside a takeoff clearance.</summary>
+    private const string CardinalHeadingBesideTakeoff = "the takeoff clearance cannot carry a cardinal heading; use a numbered heading";
+
+    /// <summary>
+    /// The takeoff clearance <paramref name="cto"/> with <paramref name="sibling"/> folded in, or null when it does not fold.
+    /// Only what the clearance's record carries exactly folds: a cardinal heading (<c>FH E</c>, read back "eastbound") or a
+    /// direct with skipped fixes would lose that detail, so it stays in the block for the phase gate.
+    /// </summary>
+    private static ClearedForTakeoffCommand? WithDepartureSibling(ClearedForTakeoffCommand cto, ParsedCommand sibling) =>
+        sibling switch
+        {
+            FlyHeadingCommand { Cardinal: null } fh => cto with { Departure = new FlyHeadingDeparture(fh.MagneticHeading, null) },
+            TurnLeftCommand tl => cto with { Departure = new FlyHeadingDeparture(tl.MagneticHeading, TurnDirection.Left) },
+            TurnRightCommand tr => cto with { Departure = new FlyHeadingDeparture(tr.MagneticHeading, TurnDirection.Right) },
+            ClimbMaintainCommand { Modifier: AltitudeAssignmentModifier.None } cm => cto with { AssignedAltitude = cm.Altitude },
+            DirectToCommand { Fixes: [var fix], SkippedFixes: [] } => cto with
+            {
+                Departure = new DirectFixDeparture(fix.Name, fix.Lat, fix.Lon, null),
+            },
+            _ => null,
+        };
+
+    /// <summary>
+    /// What <paramref name="cto"/> already carries in the slot a folding <paramref name="sibling"/> would fill ("fly heading 250",
+    /// "climb and maintain 5,000", "right closed traffic"); null when the slot is free or the sibling does not fold. A closed-traffic
+    /// departure fills the altitude slot too: the circuit flies its pattern altitude. A direct queued for the departure turn
+    /// gate is judged on the folded clearance instead (<see cref="AfterDepartureDirectSlotTaken"/>).
+    /// </summary>
+    private static string? TakeoffSlotTaken(ClearedForTakeoffCommand cto, ParsedCommand sibling)
+    {
+        if (WithDepartureSibling(cto, sibling) is null)
+        {
+            return null;
+        }
+
+        if (sibling is ClimbMaintainCommand)
+        {
+            return cto.AssignedAltitude is { } altitude ? $"climb and maintain {altitude:N0}"
+                : cto.Departure is ClosedTrafficDeparture circuit ? DescribeAssignedDeparture(circuit)
+                : null;
+        }
+
+        return cto.Departure is DefaultDeparture ? null : DescribeAssignedDeparture(cto.Departure);
+    }
+
+    /// <summary>
+    /// The departure instruction a takeoff clearance carries, as a refusal names it: a heading, a direct, on course or a hover
+    /// in the clearance's own phrasing (<see cref="DepartureClearanceHandler.FormatDepartureInstructionSuffix"/>: "turn right
+    /// heading 090", "fly heading 250", "turn left direct SUNOL", "on course", "hover and hold at 25 feet"), a relative turn
+    /// as 7110.65 words it ("turn 30 degrees right"), and "runway heading" or the circuit ("right closed traffic").
+    /// </summary>
+    private static string DescribeAssignedDeparture(DepartureInstruction departure) =>
+        departure switch
+        {
+            FlyHeadingDeparture or DirectFixDeparture or OnCourseDeparture or PresentPositionHoverDeparture => DepartureClearanceHandler
+                .FormatDepartureInstructionSuffix(departure)
+                .TrimStart(',', ' '),
+            RunwayHeadingDeparture => "runway heading",
+            RelativeTurnDeparture rel => $"turn {rel.Degrees} degrees {(rel.Direction == TurnDirection.Left ? "left" : "right")}",
+            ClosedTrafficDeparture or PatternExitDeparture => DescribeCircuitDeparture(departure),
+            _ => "a departure instruction",
+        };
+
+    /// <summary>A circuit departure as a refusal names it: "right closed traffic", "left crosswind departure".</summary>
+    private static string DescribeCircuitDeparture(DepartureInstruction departure) =>
+        departure switch
+        {
+            ClosedTrafficDeparture { RunwayId: { } runway } ct =>
+                $"{PatternSide(ct.Direction)} closed traffic runway {RunwayIdentifier.ToDisplayDesignator(runway)}",
+            ClosedTrafficDeparture ct => $"{PatternSide(ct.Direction)} closed traffic",
+            PatternExitDeparture pe => $"{PatternSide(pe.Direction)} {pe.ExitLeg.ToString().ToLowerInvariant()} departure",
+            _ => "a departure instruction",
+        };
+
+    /// <summary>A pattern direction as a refusal names it: "left" or "right".</summary>
+    private static string PatternSide(PatternDirection direction) => direction == PatternDirection.Left ? "left" : "right";
+
+    /// <summary>
+    /// The takeoff-clearance rewrites every reading of typed text runs before it becomes blocks: the traffic direction
+    /// (<see cref="FoldTrafficDirectionIntoTakeoffClearance"/>), then the departure navigation
+    /// (<see cref="FoldDepartureNavigationIntoTakeoffClearance"/>). The dispatch (<see cref="PlanRewrittenRoute"/>) and the
+    /// snapshot restore (<see cref="RehydrateRestoredBlock"/>) both call it, so a restored block matches the folded block
+    /// that was queued.
+    /// </summary>
+    /// <returns>The refusal of the first rewrite that refuses, or null with <paramref name="compound"/> folded.</returns>
+    private static CommandResult? FoldIntoTakeoffClearance(ref CompoundCommand compound) =>
+        FoldTrafficDirectionIntoTakeoffClearance(ref compound) ?? FoldDepartureNavigationIntoTakeoffClearance(ref compound);
+
+    /// <summary>
+    /// A refusal of <paramref name="cmd"/>: "unable {command}: {reason}", the command in sentence case ("unable fly heading
+    /// 270") and a reason that itself opens with "unable," stripped of it, so the text says unable once.
+    /// </summary>
+    private static string ComposeUnable(ParsedCommand cmd, string reason)
+    {
+        string natural = CommandDescriber.DescribeNatural(cmd);
+        string command =
+            ((natural.Length > 1) && char.IsUpper(natural[0]) && char.IsLower(natural[1]))
+                ? char.ToLowerInvariant(natural[0]) + natural[1..]
+                : natural;
+        string because = reason.StartsWith("unable,", StringComparison.OrdinalIgnoreCase) ? reason["unable,".Length..].TrimStart() : reason;
+        return $"unable {command}: {because}";
+    }
+
+    /// <summary>A direct the takeoff clearance cannot carry, flown once the departure turn gate passes: DCTF, or DCT to several fixes.</summary>
+    private static bool IsAfterDepartureDirect(ParsedCommand cmd) => cmd is ForceDirectToCommand or DirectToCommand { Fixes.Count: > 1 };
 
     /// <summary>
     /// A takeoff clearance chained with a traffic direction (<c>CTO, MLT 28L</c> or <c>CTO; MLT 28L</c>) is the
@@ -3586,74 +3905,55 @@ public static class CommandDispatcher
         }
 
         CanonicalCommandType cmdType = PhaseGateType(CommandDescriber.ToCanonicalType(firstCmd));
-
-        // Phase-transparent commands: pure status-flag setters (RFIS/RTIS and their forced
-        // variants) with no navigation/altitude/speed effect. They must never clear a phase.
-        // Returning null routes them through normal dispatch (NavigationCommandHandler).
-        if (IsPhaseTransparentCommand(cmdType))
-        {
-            return null;
-        }
-
-        // Sim-control bypass: destructive teleports (WARP/WARPG). Their handlers clear the phases and
-        // route (WARPG the queue too), and their All dimension supersedes the queue and pending WAITs.
-        // The phase gate would otherwise reject them in any phase whose CanAcceptCommand switch
-        // doesn't whitelist them — and there's nothing for the gate to protect.
-        if (IsSimControlBypass(cmdType))
-        {
-            return null;
-        }
-
-        if (IsBareWaitKeepingThePhase(firstCmd, aircraft, currentPhase, cmdType))
+        if (BypassesPhaseGate(firstCmd, aircraft, currentPhase, cmdType))
         {
             return null;
         }
 
         // An altitude assignment on an approach leg with the approach clearance in force: outside the final approach fix the
         // approach is kept (the altitude is held once it applies, in BuildApplyAction); inside it the approach is cancelled.
-        switch (ApproachAltitudeVerdict(firstCmd, aircraft, currentPhase, ctx))
+        if (ApproachAltitudeVerdict(firstCmd, aircraft, currentPhase, ctx) is { } verdict)
         {
-            case ApproachAltitudeOutcome.KeepAndHold:
-                return null;
-            case ApproachAltitudeOutcome.CancelApproach:
-                return PhaseShouldBeCleared;
+            return verdict == ApproachAltitudeOutcome.CancelApproach ? PhaseShouldBeCleared : null;
         }
 
         // Try tower/ground-specific handling first (phase-interactive commands)
-        CommandResult? towerResult = TryApplyTowerCommand(
-            firstCmd,
-            aircraft,
-            currentPhase,
-            ForBlockCommand(ctx, gateBlock.Commands, driverIdx, ApproachCommandHandler.PresentAltitudeRoundedToTravel(aircraft)),
-            firedFromQueue: false
-        );
-        if (towerResult is not null)
+        if (ApplyTowerDriverBlock(new TowerDriverBlock(gateBlock, driverIdx, currentPhase, ctx), aircraft) is { } towerResult)
         {
-            return towerResult.Success
-                ? ApplyTowerDriverSiblings(towerResult, gateBlock, driverIdx, aircraft, currentPhase, ctx)
-                : WithRejectedCommand(towerResult, firstCmd);
+            return towerResult;
         }
 
-        // Check standard command acceptance against the current phase
-        CommandAcceptance acceptance = currentPhase.CanAcceptCommand(cmdType);
+        return JudgeDriverAtPhaseGate(firstCmd, currentPhase, cmdType);
+    }
 
+    /// <summary>
+    /// Whether the phase-gate driver goes through without the gate (null from <see cref="DispatchWithPhase"/>): a
+    /// phase-transparent command (pure status-flag setters such as RFIS/RTIS and their forced variants, with no
+    /// navigation/altitude/speed effect, which must never clear a phase; they route through normal dispatch), a sim-control
+    /// bypass (the destructive WARP/WARPG teleports, whose handlers clear the phases and route themselves and whose All
+    /// dimension supersedes the queue and pending WAITs: there is nothing for the gate to protect), or a bare WAIT keeping
+    /// the phase (<see cref="IsBareWaitKeepingThePhase"/>).
+    /// </summary>
+    private static bool BypassesPhaseGate(ParsedCommand firstCmd, AircraftState aircraft, Phase currentPhase, CanonicalCommandType cmdType) =>
+        IsPhaseTransparentCommand(cmdType) || IsSimControlBypass(cmdType) || IsBareWaitKeepingThePhase(firstCmd, aircraft, currentPhase, cmdType);
+
+    /// <summary>
+    /// The phase gate's verdict on a driver no tower handler claims: a rejection fails the transmission; a command that clears
+    /// the phase returns the <see cref="PhaseShouldBeCleared"/> sentinel, so DispatchCompound validates it before the phases
+    /// are cleared and an invalid command leaves them intact; an allowed one returns null, its phase notification deferred to
+    /// <see cref="BuildApplyAction"/> after a successful apply so a later validation or apply failure does not release
+    /// internal state (an RV SID hold, say).
+    /// </summary>
+    private static CommandResult? JudgeDriverAtPhaseGate(ParsedCommand firstCmd, Phase currentPhase, CanonicalCommandType cmdType)
+    {
+        CommandAcceptance acceptance = currentPhase.CanAcceptCommand(cmdType);
         if (acceptance.IsRejected)
         {
             string reason = acceptance.Reason ?? $"Cannot accept {CommandDescriber.DescribeNatural(firstCmd)} during {currentPhase.Name}";
             return WithRejectedCommand(new CommandResult(false, reason), firstCmd);
         }
 
-        if (acceptance.ClearsThePhase)
-        {
-            // Don't clear phases yet — return a sentinel so DispatchCompound can validate
-            // the command first. If validation fails, phases stay intact.
-            return PhaseShouldBeCleared;
-        }
-
-        // Allowed but not a tower command — phase notification is deferred to
-        // <see cref="BuildApplyAction"/> after a successful apply so a later
-        // validation/apply failure does not release internal state (e.g. RV SID hold).
-        return null;
+        return acceptance.ClearsThePhase ? PhaseShouldBeCleared : null;
     }
 
     /// <summary>
@@ -3692,95 +3992,182 @@ public static class CommandDispatcher
         };
 
     /// <summary>
+    /// The gate block whose driver a tower handler claims (<see cref="ApplyTowerDriverBlock"/>): the block, its driver's index,
+    /// the phase the driver is judged in and the transmission's context.
+    /// </summary>
+    private readonly record struct TowerDriverBlock(ParsedBlock GateBlock, int DriverIdx, Phase CurrentPhase, DispatchContext Ctx)
+    {
+        /// <summary>The command the tower handler claims: the gate block's command at <see cref="DriverIdx"/>.</summary>
+        public ParsedCommand Driver => GateBlock.Commands[DriverIdx];
+    }
+
+    /// <summary>
+    /// What applying a tower driver's block did: its result (null when no tower handler claims the driver) and, when a sibling
+    /// failed, that sibling's own failure and the sibling itself.
+    /// </summary>
+    private readonly record struct TowerBlockOutcome(CommandResult? Result, CommandResult? SiblingFailure, ParsedCommand? FailedSibling);
+
+    /// <summary>
+    /// The tower path of the phase gate: a tower handler claims the gate block's driver, and the block's other commands apply
+    /// after it (<see cref="ApplyTowerDriverSiblings"/>). A block of more than one command is applied on a dry-run copy first
+    /// (<see cref="TowerBlockDryRunRefusal"/>): a sibling that fails there, refused at the then-current phase's gate
+    /// (<see cref="SiblingGateRefusal"/>) or by its own handler, refuses the whole transmission before the aircraft is
+    /// touched, so "CTO, SPD 230" on a lined-up aircraft does not take off. Null when no tower handler claims the driver.
+    /// </summary>
+    private static CommandResult? ApplyTowerDriverBlock(TowerDriverBlock towerBlock, AircraftState aircraft)
+    {
+        if ((towerBlock.GateBlock.Commands.Count > 1) && (TowerBlockDryRunRefusal(towerBlock, aircraft) is { } refusal))
+        {
+            return refusal;
+        }
+
+        TowerBlockOutcome outcome = ApplyTowerBlockOn(towerBlock, aircraft);
+        if (outcome.FailedSibling is { } diverged)
+        {
+            // The copy applied every sibling, so the aircraft and its copy diverged; the failure still refuses the transmission.
+            Log.LogWarning(
+                "{Callsign}: {Command} passed the dry run of its block but failed on the aircraft",
+                aircraft.Callsign,
+                CommandDescriber.DescribeNatural(diverged)
+            );
+        }
+
+        return outcome.Result;
+    }
+
+    /// <summary>
+    /// The refusal of a tower driver's block judged on a dry-run copy of the aircraft: the first sibling's own failure there,
+    /// or null when the copy applies the whole block (or no tower handler claims its driver, or its driver fails, which the
+    /// real apply reports itself).
+    /// </summary>
+    private static CommandResult? TowerBlockDryRunRefusal(TowerDriverBlock towerBlock, AircraftState aircraft)
+    {
+        AircraftState clone = CloneForDryRun(aircraft, towerBlock.Ctx);
+        if (clone.Phases?.CurrentPhase is not { } clonePhase)
+        {
+            return null;
+        }
+
+        TowerDriverBlock cloneBlock = towerBlock with { CurrentPhase = clonePhase, Ctx = DryRunContext(towerBlock.Ctx) };
+        return ApplyTowerBlockOn(cloneBlock, clone).SiblingFailure;
+    }
+
+    /// <summary>Applies a tower driver's block to <paramref name="aircraft"/>: the driver through its tower handler, then its siblings.</summary>
+    private static TowerBlockOutcome ApplyTowerBlockOn(TowerDriverBlock towerBlock, AircraftState aircraft)
+    {
+        ParsedBlock gateBlock = towerBlock.GateBlock;
+        CommandResult? towerResult = TryApplyTowerCommand(
+            towerBlock.Driver,
+            aircraft,
+            towerBlock.CurrentPhase,
+            ForBlockCommand(
+                towerBlock.Ctx,
+                gateBlock.Commands,
+                towerBlock.DriverIdx,
+                ApproachCommandHandler.PresentAltitudeRoundedToTravel(aircraft)
+            ),
+            firedFromQueue: false
+        );
+        if (towerResult is null)
+        {
+            return default;
+        }
+
+        return towerResult.Success
+            ? ApplyTowerDriverSiblings(towerResult, towerBlock, aircraft)
+            : new TowerBlockOutcome(WithRejectedCommand(towerResult, towerBlock.Driver), null, null);
+    }
+
+    /// <summary>
     /// After the gate block's tower driver applied: dispatches the other parallel commands in the same block (e.g. CLAND after
     /// EF 28L, or CROSS after TAXI), collecting every per-command message so the RPO sees the full outcome — without this,
     /// CLAND's "Cleared to land 28L" would be silently dropped and the user would think only the EF took effect. A TAXI driver's
     /// route readback is read again once a <c>CROSS</c> or <c>RES</c> sibling pre-cleared a hold short on its route
-    /// (<see cref="BlockTaxiReadback"/>). A sibling the phase gate refuses does not fail the transmission — the driver already
-    /// applied, and a failure would rewind it — so each refusal is reported as an "unable" advisory beside the driver's own
-    /// messages and the rest of the block and of the transmission stand.
+    /// (<see cref="BlockTaxiReadback"/>). A sibling that fails, refused at the phase gate or by its own handler, fails the
+    /// transmission; <see cref="ApplyTowerDriverBlock"/> has judged the block on a dry-run copy before this runs on the aircraft.
     /// </summary>
-    private static CommandResult ApplyTowerDriverSiblings(
-        CommandResult towerResult,
-        ParsedBlock gateBlock,
-        int driverIdx,
-        AircraftState aircraft,
-        Phase currentPhase,
-        DispatchContext ctx
-    )
+    private static TowerBlockOutcome ApplyTowerDriverSiblings(CommandResult towerResult, TowerDriverBlock towerBlock, AircraftState aircraft)
     {
-        var messages = new List<string>();
-        var advisories = new List<string>();
-        if (!string.IsNullOrEmpty(towerResult.Message))
-        {
-            messages.Add(towerResult.Message);
-        }
-
-        // The driver's own advisory (a procedure resolved from a retired AIRAC cycle, say) stays on the result.
-        if (!string.IsNullOrEmpty(towerResult.Advisory))
-        {
-            advisories.Add(towerResult.Advisory);
-        }
-
-        var taxiReadback = new BlockTaxiReadback();
-        taxiReadback.Observe(towerResult);
-        TaxiCommand? siblingReRouteAs = null;
+        var collected = new TowerSiblingMessages(towerResult);
+        ParsedBlock gateBlock = towerBlock.GateBlock;
         int presentAltitudeFt = ApproachCommandHandler.PresentAltitudeRoundedToTravel(aircraft);
         for (int i = 0; i < gateBlock.Commands.Count; i++)
         {
-            if (i == driverIdx)
+            if (i == towerBlock.DriverIdx)
             {
                 continue;
             }
 
             ParsedCommand sibling = gateBlock.Commands[i];
-            SiblingOutcome outcome = ApplyParallelSibling(
+            CommandResult? subResult = ApplyParallelSibling(
                 sibling,
                 aircraft,
-                currentPhase,
-                ForBlockCommand(ctx, gateBlock.Commands, i, presentAltitudeFt)
+                towerBlock.CurrentPhase,
+                ForBlockCommand(towerBlock.Ctx, gateBlock.Commands, i, presentAltitudeFt)
             );
-            if (outcome.GateRefusal is { } gateRefusal)
+            if (subResult is { Success: false })
             {
-                string unable = $"unable {CommandDescriber.DescribeNatural(sibling)}: {gateRefusal}";
-                messages.Add(unable);
-                advisories.Add(unable);
-                continue;
+                return new TowerBlockOutcome(collected.Failure(subResult, sibling), WithRejectedCommand(subResult, sibling), sibling);
             }
 
-            CommandResult? subResult = outcome.Result;
+            collected.Observe(subResult);
+        }
+
+        return new TowerBlockOutcome(collected.Build(towerResult, gateBlock, aircraft), null, null);
+    }
+
+    /// <summary>What <see cref="ApplyTowerDriverSiblings"/> collects from the driver and each applied sibling for the block's one result.</summary>
+    private sealed class TowerSiblingMessages
+    {
+        private readonly List<string> _messages = [];
+        private readonly BlockTaxiReadback _taxiReadback = new();
+        private TaxiCommand? _siblingReRouteAs;
+
+        /// <summary>Starts the collection with the driver's result: its message, when it has one, and its taxi readback.</summary>
+        public TowerSiblingMessages(CommandResult towerResult)
+        {
+            if (!string.IsNullOrEmpty(towerResult.Message))
+            {
+                _messages.Add(towerResult.Message);
+            }
+
+            _taxiReadback.Observe(towerResult);
+        }
+
+        /// <summary>Collects an applied sibling's message, its re-route and its taxi readback; null (nothing applied) is skipped.</summary>
+        public void Observe(CommandResult? subResult)
+        {
             if (subResult is null)
             {
-                continue;
-            }
-
-            if (!subResult.Success)
-            {
-                // Subsequent failure on a partially-applied compound: surface it so the RPO
-                // knows the second clause didn't take effect (e.g. EF succeeds but CLAND
-                // fails because the new phase rejects it).
-                string combinedFail =
-                    messages.Count > 0 ? $"{string.Join(", ", messages)}; but {subResult.Message}" : subResult.Message ?? "Subsequent command failed";
-                return WithRejectedCommand(new CommandResult(false, combinedFail), sibling);
+                return;
             }
 
             if (!string.IsNullOrEmpty(subResult.Message))
             {
-                messages.Add(subResult.Message);
+                _messages.Add(subResult.Message);
             }
 
             // A sibling RTAXI's applied TAXI rides out with the transmission's result, so the pilot reads the route back.
-            siblingReRouteAs ??= subResult.ReRouteAppliedAs;
-            taxiReadback.Observe(subResult);
+            _siblingReRouteAs ??= subResult.ReRouteAppliedAs;
+            _taxiReadback.Observe(subResult);
         }
 
-        return towerResult with
+        /// <summary>A sibling's failure after the driver applied, beside the messages so far ("…; but …").</summary>
+        public CommandResult Failure(CommandResult subResult, ParsedCommand sibling)
         {
-            Message = messages.Count <= 1 ? towerResult.Message : string.Join(", ", messages),
-            PilotReadback = taxiReadback.Readback(towerResult.PilotReadback, gateBlock.Commands, aircraft),
-            Advisory = advisories.Count == 0 ? towerResult.Advisory : string.Join("; ", advisories),
-            ReRouteAppliedAs = towerResult.ReRouteAppliedAs ?? siblingReRouteAs,
-        };
+            string combinedFail =
+                _messages.Count > 0 ? $"{string.Join(", ", _messages)}; but {subResult.Message}" : subResult.Message ?? "Subsequent command failed";
+            return WithRejectedCommand(new CommandResult(false, combinedFail), sibling);
+        }
+
+        /// <summary>The block's one result: the driver's, with the collected messages, readback and re-route.</summary>
+        public CommandResult Build(CommandResult towerResult, ParsedBlock gateBlock, AircraftState aircraft) =>
+            towerResult with
+            {
+                Message = _messages.Count <= 1 ? towerResult.Message : string.Join(", ", _messages),
+                PilotReadback = _taxiReadback.Readback(towerResult.PilotReadback, gateBlock.Commands, aircraft),
+                ReRouteAppliedAs = towerResult.ReRouteAppliedAs ?? _siblingReRouteAs,
+            };
     }
 
     /// <summary>What an altitude assignment does to the instrument approach it is given on (<see cref="ApproachAltitudeVerdict"/>).</summary>
@@ -3856,7 +4243,7 @@ public static class CommandDispatcher
     /// null when it would succeed.
     /// </summary>
     private static CommandResult? RefusedApproachCancel(ParsedCommand cmd, AircraftState aircraft, DispatchContext ctx) =>
-        DryRunValidate(new CompoundCommand([new ParsedBlock(null, [cmd])]), aircraft, ctx);
+        DryRunValidate(new CompoundCommand([new ParsedBlock(null, [cmd])]), aircraft, ctx, clearsPhaseChain: false);
 
     /// <summary>
     /// An altitude assignment inside the final approach fix applied after a dry run: refused with the approach in place
@@ -3932,12 +4319,12 @@ public static class CommandDispatcher
     /// path. Transparent siblings never reach a tower handler, so route them through
     /// <see cref="ApplyCommand"/> — otherwise <c>PUSH, SQ 0233</c> silently drops the squawk. A
     /// non-transparent sibling the tower handlers have no arm for is judged at the phase gate like a
-    /// lone command (<see cref="JudgeSiblingAtPhaseGate"/>), so <c>CTO, SPD 230</c> reports the speed's
-    /// refusal instead of dropping it silently. An altitude assignment on an approach leg follows
+    /// lone command (<see cref="JudgeSiblingAtPhaseGate"/>), so <c>CTO, SPD 230</c> is refused instead of the speed
+    /// being dropped silently. An altitude assignment on an approach leg follows
     /// <see cref="ApproachAltitudeVerdict"/> as it would alone: held until established outside the final approach fix,
     /// cancelling the approach inside it.
     /// </summary>
-    private static SiblingOutcome ApplyParallelSibling(ParsedCommand sibling, AircraftState aircraft, Phase currentPhase, DispatchContext ctx)
+    private static CommandResult? ApplyParallelSibling(ParsedCommand sibling, AircraftState aircraft, Phase currentPhase, DispatchContext ctx)
     {
         Phase phase = aircraft.Phases?.CurrentPhase ?? currentPhase;
         bool transparent = IsTransparentCommand(sibling);
@@ -3946,11 +4333,9 @@ public static class CommandDispatcher
         DispatchContext siblingCtx = transparent ? ctx with { ValidateDctFixes = false } : ctx;
         return ApproachAltitudeVerdict(sibling, aircraft, phase, siblingCtx) switch
         {
-            ApproachAltitudeOutcome.KeepAndHold => SiblingOutcome.Applied(ApplyAndHoldApproachAltitude(sibling, aircraft, siblingCtx)),
-            ApproachAltitudeOutcome.CancelApproach => SiblingOutcome.Applied(CancelApproachAndApply(sibling, aircraft, siblingCtx)),
-            _ => transparent
-                ? SiblingOutcome.Applied(ApplyCommand(sibling, aircraft, siblingCtx))
-                : ApplyNonTransparentSibling(sibling, aircraft, phase, ctx),
+            ApproachAltitudeOutcome.KeepAndHold => ApplyAndHoldApproachAltitude(sibling, aircraft, siblingCtx),
+            ApproachAltitudeOutcome.CancelApproach => CancelApproachAndApply(sibling, aircraft, siblingCtx),
+            _ => transparent ? ApplyCommand(sibling, aircraft, siblingCtx) : ApplyNonTransparentSibling(sibling, aircraft, phase, ctx),
         };
     }
 
@@ -3961,44 +4346,39 @@ public static class CommandDispatcher
     /// the sim-control WARP/WARPG bypass) applies without it, a tower handler claims the sibling when it has an arm for
     /// it, and the phase gate otherwise.
     /// </summary>
-    private static SiblingOutcome ApplyNonTransparentSibling(ParsedCommand sibling, AircraftState aircraft, Phase phase, DispatchContext ctx)
+    private static CommandResult? ApplyNonTransparentSibling(ParsedCommand sibling, AircraftState aircraft, Phase phase, DispatchContext ctx)
     {
         if (sibling is UnsupportedCommand unsupported)
         {
-            return SiblingOutcome.Applied(new CommandResult(false, $"Command not yet supported: {unsupported.RawText}"));
+            return new CommandResult(false, $"Command not yet supported: {unsupported.RawText}");
         }
 
         if (!ReachesPhaseGate(sibling))
         {
-            return SiblingOutcome.Applied(ApplyCommand(sibling, aircraft, ctx));
+            return ApplyCommand(sibling, aircraft, ctx);
         }
 
-        return TryApplyTowerCommand(sibling, aircraft, phase, ctx, firedFromQueue: false) is { } towerResult
-            ? SiblingOutcome.Applied(towerResult)
-            : JudgeSiblingAtPhaseGate(sibling, aircraft, phase, ctx);
+        return TryApplyTowerCommand(sibling, aircraft, phase, ctx, firedFromQueue: false) ?? JudgeSiblingAtPhaseGate(sibling, aircraft, phase, ctx);
     }
 
     /// <summary>
     /// A non-transparent sibling of a parallel block that no tower handler claims, judged at the phase gate the way a
-    /// lone command is judged in <see cref="DispatchWithPhase"/>: a rejection is reported as a gate refusal, which the
-    /// tower path turns into an "unable" advisory that keeps the transmission standing; a command that clears the phase
-    /// is skipped as before; an allowed one applies with the caller's non-transparent context (so DCT-fix validation
-    /// stays on) and, once it applied, notifies the active phase as a lone command does
-    /// (<see cref="NotifyPhaseCommandAccepted"/>) — a turn that reduced the speed puts it back when it ends unless the
-    /// phase knows a speed was taken over mid-manoeuvre.
+    /// lone command is judged in <see cref="DispatchWithPhase"/>: a rejection refuses the whole transmission
+    /// (<see cref="SiblingGateRefusal"/>); a command that clears the phase is skipped as before (null); an allowed one applies
+    /// with the caller's non-transparent context (so DCT-fix validation stays on) and, once it applied, notifies the active
+    /// phase as a lone command does (<see cref="NotifyPhaseCommandAccepted"/>) — a turn that reduced the speed puts it back
+    /// when it ends unless the phase knows a speed was taken over mid-manoeuvre.
     /// </summary>
-    private static SiblingOutcome JudgeSiblingAtPhaseGate(ParsedCommand sibling, AircraftState aircraft, Phase phase, DispatchContext ctx)
+    private static CommandResult? JudgeSiblingAtPhaseGate(ParsedCommand sibling, AircraftState aircraft, Phase phase, DispatchContext ctx)
     {
-        CommandAcceptance acceptance = phase.CanAcceptCommand(PhaseGateType(CommandDescriber.ToCanonicalType(sibling)));
-        if (acceptance.IsRejected)
+        if (SiblingGateRefusal(sibling, phase) is { } refusal)
         {
-            string reason = acceptance.Reason ?? $"Cannot accept {CommandDescriber.DescribeNatural(sibling)} during {phase.Name}";
-            return SiblingOutcome.RefusedByGate(reason);
+            return refusal;
         }
 
-        if (acceptance.ClearsThePhase)
+        if (phase.CanAcceptCommand(PhaseGateType(CommandDescriber.ToCanonicalType(sibling))).ClearsThePhase)
         {
-            return SiblingOutcome.Skipped;
+            return null;
         }
 
         CommandResult applied = ApplyCommand(sibling, aircraft, ctx);
@@ -4007,23 +4387,31 @@ public static class CommandDispatcher
             NotifyPhaseCommandAccepted(aircraft, sibling, aircraft.Phases?.CurrentPhase ?? phase, ctx);
         }
 
-        return SiblingOutcome.Applied(applied);
+        return applied;
     }
 
     /// <summary>
-    /// What one sibling of a parallel block did: the result to fold into the driver's (<see cref="Result"/>; null when
-    /// the sibling cleared the phase or has nothing to report), or a gate refusal (<see cref="GateRefusal"/>), which the
-    /// tower path reports as an "unable" advisory rather than failing the transmission — the driver already applied, and
-    /// a failure would rewind the transmission, roll back live traffic, skip the pilot's initial-contact flag and drop
-    /// the blocks after this one.
+    /// The refusal of a later command of a parallel block that the then-current phase rejects at its gate: the whole
+    /// transmission is refused, "unable {command}: {reason}". Null when the command never reaches the phase gate
+    /// (<see cref="ReachesPhaseGate"/>), and when the phase accepts it or would be cleared by it (a sibling that clears the
+    /// phase keeps its own handling). The one judge for every site: a typed block's dry run (<see cref="DryRunApplyCommand"/>),
+    /// a tower driver's siblings (<see cref="JudgeSiblingAtPhaseGate"/>) and a fired block (<see cref="ApplyUnclaimed"/>).
     /// </summary>
-    private readonly record struct SiblingOutcome(CommandResult? Result, string? GateRefusal)
+    private static CommandResult? SiblingGateRefusal(ParsedCommand cmd, Phase phase)
     {
-        public static SiblingOutcome Skipped => new(null, null);
+        if (!ReachesPhaseGate(cmd))
+        {
+            return null;
+        }
 
-        public static SiblingOutcome Applied(CommandResult? result) => new(result, null);
+        CommandAcceptance acceptance = phase.CanAcceptCommand(PhaseGateType(CommandDescriber.ToCanonicalType(cmd)));
+        if (!acceptance.IsRejected)
+        {
+            return null;
+        }
 
-        public static SiblingOutcome RefusedByGate(string reason) => new(null, reason);
+        string reason = acceptance.Reason ?? $"cannot accept during {phase.Name}";
+        return WithRejectedCommand(new CommandResult(false, ComposeUnable(cmd, reason)), cmd);
     }
 
     /// <summary>
@@ -5618,7 +6006,8 @@ public static class CommandDispatcher
     /// <summary>
     /// What is left of <paramref name="block"/> once the incoming dimensions take theirs: the block whole, when a firing
     /// deferral preserves it as a pending conditional, else its non-conflicting split, or null. A JRADO, JRADI, JAWY or DEPART
-    /// follow-on is part of an immediate instruction rather than a conditional, so it is split like any other block.
+    /// follow-on, and the direct queued for the departure turn gate, are part of an immediate instruction rather than a
+    /// conditional, so they are split like any other block.
     /// </summary>
     private static CommandBlock? SurvivorOf(
         CommandBlock block,
@@ -5627,9 +6016,13 @@ public static class CommandDispatcher
         bool preserveTriggeredBlocks
     ) => IsPreservedWhole(block, preserveTriggeredBlocks) ? block : SplitBlockNonConflicting(block, incomingDimensions, ctx);
 
-    /// <summary>A pending conditional a firing deferral keeps verbatim; never a JRADO, JRADI, JAWY or DEPART follow-on.</summary>
+    /// <summary>
+    /// A pending conditional a firing deferral keeps verbatim; never a JRADO, JRADI, JAWY or DEPART follow-on, nor the direct the
+    /// takeoff-clearance fold queues for the departure turn gate (<c>CTO, DCTF SUNOL</c>): both are part of an immediate
+    /// instruction rather than a conditional the controller typed.
+    /// </summary>
     private static bool IsPreservedWhole(CommandBlock block, bool preserveTriggeredBlocks) =>
-        preserveTriggeredBlocks && (block.Trigger is not null) && !block.IsNavigationFollowUp;
+        preserveTriggeredBlocks && (block.Trigger is { Type: not BlockTriggerType.AfterDepartureTurnGate }) && !block.IsNavigationFollowUp;
 
     /// <summary>
     /// An unapplied block whose lateral part an incoming lateral instruction supersedes. Blocks with no transmission id
@@ -5669,8 +6062,9 @@ public static class CommandDispatcher
     /// speed it applied before the refusal: the next transmission takes the same id, and a CFIX in it must not read the
     /// earlier via clearance as its own, nor a via or approach clearance in it read the earlier speed as restated with it.
     /// The speed half is defensive: no current dispatch shape applies a speed and then refuses the transmission (a
-    /// phase-less dispatch dry-runs its first block before applying anything, and a speed sibling of a tower driver either
-    /// applies — the transmission then stands — or is refused at the phase gate as an advisory, which keeps it standing).
+    /// phase-less dispatch dry-runs its first block before applying anything, and a tower driver's block is applied on a
+    /// dry-run copy first, so a sibling refused there refuses the transmission before anything applies); only a copy that
+    /// diverges from the aircraft lets a speed sibling apply ahead of a later sibling's failure.
     /// </summary>
     private static void RewindTransmission(AircraftState aircraft, int lastTransmissionId)
     {
@@ -5823,6 +6217,8 @@ public static class CommandDispatcher
                 return new BlockLabels("on the go: ", "On the go: ");
             case OnHandoffCondition:
                 return new BlockLabels("on handoff: ", "On handoff: ");
+            case AtDepartureTurnGateCondition:
+                return new BlockLabels("after the departure turn: ", "After the departure turn: ");
             default:
                 return new BlockLabels("", "");
         }
@@ -5942,7 +6338,7 @@ public static class CommandDispatcher
             return true;
         }
 
-        if (MatchSourceBlock(block, compound) is not { } matched)
+        if (MatchFoldedOrUnfolded(block, compound) is not { } matched)
         {
             return false;
         }
@@ -5964,6 +6360,19 @@ public static class CommandDispatcher
         // narrowed from All to Ground would otherwise restore a taxi block that still wipes airborne work.
         block.Dimensions = AggregateDimensions(matched);
         return true;
+    }
+
+    /// <summary>
+    /// The commands <paramref name="block"/> holds, matched in the folded <paramref name="compound"/> first (the block was
+    /// queued from the folded transmission: unfolded, a queued "CTO, DCT SUNOL" would match its bare DCT), then in the unfolded
+    /// one, which is how a build before the takeoff-clearance fold queued it ([CTO, FH 270]). A fold that refuses leaves only
+    /// the unfolded parse. Null when neither matches.
+    /// </summary>
+    private static List<ParsedCommand>? MatchFoldedOrUnfolded(CommandBlock block, CompoundCommand compound)
+    {
+        CompoundCommand folded = compound;
+        List<ParsedCommand>? matched = (FoldIntoTakeoffClearance(ref folded) is null) ? MatchSourceBlock(block, folded) : null;
+        return matched ?? MatchSourceBlock(block, compound);
     }
 
     /// <summary>
@@ -6174,6 +6583,9 @@ public static class CommandDispatcher
         rebuilt.TriggerMet = block.TriggerMet;
         rebuilt.TriggerCrossingObserved = block.TriggerCrossingObserved;
         rebuilt.TriggerTerminatorObserved = block.TriggerTerminatorObserved;
+        rebuilt.TriggerClimbObserved = block.TriggerClimbObserved;
+        rebuilt.TriggerDepartureEnd = block.TriggerDepartureEnd;
+        rebuilt.TriggerPatternExitObserved = block.TriggerPatternExitObserved;
         rebuilt.TriggerMissed = block.TriggerMissed;
         rebuilt.TriggerClosestApproach = block.TriggerClosestApproach;
 
@@ -6261,6 +6673,12 @@ public static class CommandDispatcher
     /// </summary>
     private static CommandResult ApplyUnclaimed(ParsedCommand cmd, AircraftState ac, Phase currentPhase, DispatchContext ctx, FiredBlock block)
     {
+        // A later command of the block the then-current phase rejects refuses the block, as the dry run judged it.
+        if ((!block.IsDriver) && (SiblingGateRefusal(cmd, currentPhase) is { } refusal))
+        {
+            return refusal;
+        }
+
         MissedHoldAfterDirect? missedHold = null;
         if (FiredDirectCancelsTheApproach(cmd, ac, currentPhase, block))
         {
@@ -6365,8 +6783,53 @@ public static class CommandDispatcher
         };
     }
 
-    /// <summary>The body of <see cref="BuildApplyAction"/>'s action: applies <paramref name="captured"/> in order.</summary>
+    /// <summary>
+    /// The body of <see cref="BuildApplyAction"/>'s action: judges <paramref name="captured"/> whole first
+    /// (<see cref="FiredBlockRefusal"/>), then applies it in order.
+    /// </summary>
     private static CommandResult ApplyCapturedBlock(
+        List<ParsedCommand> captured,
+        DispatchContext ctx,
+        CommandBlock block,
+        AircraftState ac,
+        bool firedFromQueue
+    )
+    {
+        if (FiredBlockRefusal(captured, ctx, block, ac, firedFromQueue) is { } refusal)
+        {
+            return refusal;
+        }
+
+        return ApplyCapturedCommands(captured, ctx, block, ac, firedFromQueue);
+    }
+
+    /// <summary>
+    /// A parallel block is judged whole before any of it applies, as a typed transmission is (<see cref="DryRunValidate"/>):
+    /// its commands run in order on a dry-run copy of the aircraft, and the first refusal there — a later command the
+    /// then-current phase rejects (<see cref="SiblingGateRefusal"/>) or one whose own handler fails — refuses the block, so
+    /// nothing of it applies. Null for a single-command block, which has nothing applied ahead of its refusal, and when the
+    /// copy applies every command.
+    /// </summary>
+    private static CommandResult? FiredBlockRefusal(
+        List<ParsedCommand> captured,
+        DispatchContext ctx,
+        CommandBlock block,
+        AircraftState ac,
+        bool firedFromQueue
+    )
+    {
+        if (captured.Count < 2)
+        {
+            return null;
+        }
+
+        AircraftState clone = CloneForDryRun(ac, ctx);
+        CommandResult judged = ApplyCapturedCommands(captured, DryRunContext(ctx), block, clone, firedFromQueue);
+        return judged.Success ? null : judged;
+    }
+
+    /// <summary>Applies <paramref name="captured"/> in order to <paramref name="ac"/>, stopping at the first failure.</summary>
+    private static CommandResult ApplyCapturedCommands(
         List<ParsedCommand> captured,
         DispatchContext ctx,
         CommandBlock block,
@@ -6376,12 +6839,8 @@ public static class CommandDispatcher
     {
         bool hadProcedure = (ac.Procedure.ActiveSidId is not null) || (ac.Procedure.ActiveStarId is not null);
         bool hadProcedureAltitudes = AltitudeRestrictionInForce.ProcedureAltitudesInForce(ac);
-        var messages = new List<string>();
         DispatchContext current = ctx with { TransmissionId = block.TransmissionId };
-        HandlerReadback? readback = null;
-        TaxiCommand? reRouteAs = null;
-        var taxiReadback = new BlockTaxiReadback();
-        var crossingUnables = new List<CrossingUnable>();
+        var outcome = new CapturedBlockOutcome();
         IReadOnlyList<ParsedCommand>? keptBlock = ApproachDirectTo.KeepsApproach(ac, captured) ? captured : null;
         int driverIndex = FindPhaseGateDriverIndex(captured);
         int presentAltitudeFt = ApproachCommandHandler.PresentAltitudeRoundedToTravel(ac);
@@ -6410,15 +6869,7 @@ public static class CommandDispatcher
                 NotifyPhaseCommandAccepted(ac, cmd, phaseForNotify, current);
             }
 
-            if (result.Message is not null)
-            {
-                messages.Add(result.Message);
-            }
-
-            readback ??= result.PilotReadback;
-            reRouteAs ??= result.ReRouteAppliedAs;
-            crossingUnables.AddRange(result.CrossingUnables ?? []);
-            taxiReadback.Observe(result);
+            outcome.Observe(result);
 
             // An APT that switched an airborne aircraft's layout: the rest of the block resolves names there.
             if (cmd is ChangeDestinationCommand)
@@ -6428,13 +6879,40 @@ public static class CommandDispatcher
         }
 
         CheckVectoringWarning(ac, captured, hadProcedure, hadProcedureAltitudes);
-        string? msg = messages.Count > 0 ? string.Join(", ", messages) : null;
-        return new CommandResult(true, msg)
+        return outcome.Build(captured, ac);
+    }
+
+    /// <summary>What <see cref="ApplyCapturedCommands"/> collects from each applied command of a block, for the block's one result.</summary>
+    private sealed class CapturedBlockOutcome
+    {
+        private readonly List<string> _messages = [];
+        private readonly List<CrossingUnable> _crossingUnables = [];
+        private readonly BlockTaxiReadback _taxiReadback = new();
+        private HandlerReadback? _readback;
+        private TaxiCommand? _reRouteAs;
+
+        /// <summary>Collects an applied command's message, readback, re-route, crossing unables and taxi readback.</summary>
+        public void Observe(CommandResult result)
         {
-            PilotReadback = taxiReadback.Readback(readback, captured, ac),
-            ReRouteAppliedAs = reRouteAs,
-            CrossingUnables = crossingUnables,
-        };
+            if (result.Message is not null)
+            {
+                _messages.Add(result.Message);
+            }
+
+            _readback ??= result.PilotReadback;
+            _reRouteAs ??= result.ReRouteAppliedAs;
+            _crossingUnables.AddRange(result.CrossingUnables ?? []);
+            _taxiReadback.Observe(result);
+        }
+
+        /// <summary>The block's one successful result from everything collected.</summary>
+        public CommandResult Build(List<ParsedCommand> captured, AircraftState ac) =>
+            new(true, _messages.Count > 0 ? string.Join(", ", _messages) : null)
+            {
+                PilotReadback = _taxiReadback.Readback(_readback, captured, ac),
+                ReRouteAppliedAs = _reRouteAs,
+                CrossingUnables = _crossingUnables,
+            };
     }
 
     /// <summary>
@@ -6615,6 +7093,7 @@ public static class CommandDispatcher
             OnHandoffCondition => new BlockTrigger { Type = BlockTriggerType.OnHandoff },
             OnHoldShortCondition => new BlockTrigger { Type = BlockTriggerType.EnteringHoldingAfterExit },
             OnTheGoCondition => new BlockTrigger { Type = BlockTriggerType.AfterCycleTerminator },
+            AtDepartureTurnGateCondition => new BlockTrigger { Type = BlockTriggerType.AfterDepartureTurnGate },
             _ => null,
         };
     }

@@ -979,6 +979,14 @@ public record OnHoldShortCondition : BlockCondition;
 /// </summary>
 public record OnTheGoCondition : BlockCondition;
 
+/// <summary>
+/// "Once the departure turn gate passes": the condition the takeoff-clearance fold gives the direct it queues behind an
+/// unconditioned CTO (<c>CTO, DCTF SUNOL</c>, <c>CTO, DCT A B C</c>), so the direct is flown at the height a single-fix
+/// <c>CTO, DCT SUNOL</c> turns at (400 ft above the field IFR; VFR, past the departure end at pattern altitude − 300 ft), or,
+/// behind a pattern exit, once the exit completes. Never parsed: only the fold builds it.
+/// </summary>
+public record AtDepartureTurnGateCondition : BlockCondition;
+
 public enum GroundEntityKind
 {
     Taxiway,

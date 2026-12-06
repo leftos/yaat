@@ -6,9 +6,11 @@
 
 - The EuroScope tag shows the ATPA in-trail distance at the end of its altitude line while ATPA DIST is on.
 - Aircraft keep to 200 knots at or below 2,500 ft within 4 NM of Class C and towered Class D airports unless ATC assigns more.
+- CTO with a direct in the same transmission flies the direct at the departure turn, or after a pattern exit; conflicting departures are refused.
 
 ### Changed
 
+- A transmission whose later command the aircraft's new phase rejects is refused whole, and a queued block that can no longer fire is dropped with a warning.
 - F-15, F-16, F/A-18 and F-22 departures hold on the runway for an 8-second run-up before releasing brakes, and never take a rolling takeoff.
 - Recordings made before this version that delete a queued BLANK by its id replay with that blank strip left in place.
 - A loaded recording's terminal shows only the lines playback has reached; later lines appear as playback reaches them and leave on Take Control.

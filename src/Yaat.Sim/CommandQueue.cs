@@ -38,6 +38,23 @@ public enum BlockTriggerType
     /// pattern on the climb-out, never on approach and never on the runway.
     /// </summary>
     AfterCycleTerminator,
+
+    /// <summary>
+    /// Fires once the departure turn gate passes: the aircraft's <see cref="Yaat.Sim.Phases.Tower.InitialClimbPhase"/>
+    /// reports <see cref="Yaat.Sim.Phases.Tower.InitialClimbPhase.TurnGateReached"/> (400 ft above the field IFR; past the
+    /// departure end and pattern altitude less 300 ft VFR); behind a pattern-exit departure (<c>CTO MRC</c>), which flies no
+    /// initial climb, once its <see cref="Yaat.Sim.Phases.Pattern.PatternExitPhase"/> completed. Waits while the takeoff
+    /// clearance is held (stored for the taxi, or a takeoff or liftoff pending or running) and, airborne, while a pattern exit
+    /// is pending or running (<see cref="CommandBlock.TriggerPatternExitObserved"/>). If the initial climb ended under the gate
+    /// (or a SID handed off to its coded legs), fires once the climb was seen (<see cref="CommandBlock.TriggerClimbObserved"/>)
+    /// and, VFR, past <see cref="CommandBlock.TriggerDepartureEnd"/>. Missed, and the block dropped with the rest of its
+    /// transmission, once the aircraft holds no clearance and no takeoff, initial climb or pattern exit is pending or running:
+    /// "no longer cleared for takeoff" on the ground, or airborne with no climb seen (a helicopter cancelled into a hover); "the
+    /// pattern exit was cancelled" when the exit left the phase list without completing (closed traffic, a pattern entry, a
+    /// vector). Backs the direct the takeoff-clearance fold queues beside a CTO (<c>CTO, DCTF SUNOL</c>), an immediate
+    /// instruction a reaction-delayed command does not keep as a conditional. Appended last: serialized as an int.
+    /// </summary>
+    AfterDepartureTurnGate,
 }
 
 public class BlockTrigger
@@ -270,6 +287,27 @@ public class CommandBlock
     /// </summary>
     public bool TriggerTerminatorObserved { get; set; }
 
+    /// <summary>
+    /// Latched state for <see cref="BlockTriggerType.AfterDepartureTurnGate"/>: set while the trigger sees the aircraft in its
+    /// <see cref="Yaat.Sim.Phases.Tower.InitialClimbPhase"/>, so the trigger's fallback (airborne, the initial climb over)
+    /// fires only for a departure that flew one; a takeoff cancelled into a hover never did.
+    /// </summary>
+    public bool TriggerClimbObserved { get; set; }
+
+    /// <summary>
+    /// For <see cref="BlockTriggerType.AfterDepartureTurnGate"/> on a VFR departure: the runway's departure end, taken from
+    /// the initial climb while it runs, so the fallback after the climb also waits until past it. Null for IFR, and until
+    /// the climb was seen.
+    /// </summary>
+    public Yaat.Sim.Phases.Tower.DepartureEnd? TriggerDepartureEnd { get; set; }
+
+    /// <summary>
+    /// Latched state for <see cref="BlockTriggerType.AfterDepartureTurnGate"/> behind a pattern-exit departure: set while the
+    /// trigger sees the aircraft airborne ahead of its <see cref="Yaat.Sim.Phases.Pattern.PatternExitPhase"/>, so the direct
+    /// fires only once that exit completed, and is missed when the exit leaves the phase list without completing.
+    /// </summary>
+    public bool TriggerPatternExitObserved { get; set; }
+
     public bool IsWaitBlock { get; init; }
     public double WaitRemainingSeconds { get; set; }
     public double WaitRemainingDistanceNm { get; set; }
@@ -415,6 +453,11 @@ public class CommandBlock
             TriggerMissed = TriggerMissed,
             TriggerCrossingObserved = TriggerCrossingObserved,
             TriggerTerminatorObserved = TriggerTerminatorObserved,
+            TriggerClimbObserved = TriggerClimbObserved,
+            TriggerPatternExitObserved = TriggerPatternExitObserved,
+            TriggerDepartureEndLat = TriggerDepartureEnd?.Point.Lat,
+            TriggerDepartureEndLon = TriggerDepartureEnd?.Point.Lon,
+            TriggerDepartureEndCourseDeg = TriggerDepartureEnd?.Course.Degrees,
             IsWaitBlock = IsWaitBlock,
             WaitRemainingSeconds = WaitRemainingSeconds,
             WaitRemainingDistanceNm = WaitRemainingDistanceNm,
@@ -444,6 +487,13 @@ public class CommandBlock
             TriggerMissed = dto.TriggerMissed,
             TriggerCrossingObserved = dto.TriggerCrossingObserved,
             TriggerTerminatorObserved = dto.TriggerTerminatorObserved,
+            TriggerClimbObserved = dto.TriggerClimbObserved,
+            TriggerPatternExitObserved = dto.TriggerPatternExitObserved,
+            TriggerDepartureEnd = Yaat.Sim.Phases.Tower.DepartureEnd.FromSnapshot(
+                dto.TriggerDepartureEndLat,
+                dto.TriggerDepartureEndLon,
+                dto.TriggerDepartureEndCourseDeg
+            ),
             IsWaitBlock = dto.IsWaitBlock,
             WaitRemainingSeconds = dto.WaitRemainingSeconds,
             WaitRemainingDistanceNm = dto.WaitRemainingDistanceNm,

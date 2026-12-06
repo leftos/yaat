@@ -135,7 +135,7 @@ is a scenario preset (`DispatchPresetCommands` → `DispatchSinglePreset`, which
 track-failure test drives. A preset led by `AS {tcp}` (`PresetActingAs.Split`) dispatches on its own, acting as that position, and is never joined into a `CFIX` composition. A preset that is one block of flight-plan or global verbs (`DA`, `FP`, `VP`, `REMARKS`, `SQALL`, `SNALL`, `SSALL`) never reaches `DispatchCompound`: `TryApplyScriptedPreset` runs it through the scripted route first, and a `WAIT` payload of such a block does the same when it fires (see [command-pipeline.md](command-pipeline.md)). A preset chain that mixes a squawk with aircraft commands does reach it, and the squawk's block runs through `DispatchContext.ScriptedArm`.
 
 Parallel (`,`) semantics: `BuildApplyAction` short-circuits at the first failing sibling — earlier
-siblings stay applied, the block as a whole counts failed, and the chain remainder is discarded.
+siblings stay applied, the block as a whole counts failed, and the chain remainder is discarded. A later command the then-current phase rejects at its gate is not a fire-time failure of that kind: the block is judged on a dry-run copy first (`FiredBlockRefusal`) and a rejection refuses the whole block, applying nothing of it.
 Triggered and sequential blocks get identical abort treatment. Partial application matches how a
 partially-unable clearance plays out: the pilot flies what they accepted and says "unable" to the
 specific item (AIM §4-4-7.3 accept/refuse; 7110.65 §2-1-18.c UNABLE) — a turn already begun is not
@@ -160,6 +160,14 @@ of the departure modifier, and applied as typed it would roll the aircraft and r
 handler guard, wedge) the turn. The sequential `CTO; R270` is deliberate and allowed — the turn queues
 until airborne. `L270`/`R270`/`L360`/`R360` themselves refuse an aircraft on the ground
 (`PatternCommandHandler.TryMakeTurn`).
+
+A direct beside a plain takeoff clearance (`CTO, DCTF SUNOL`, `CTO, DCT A B C`; `CommandDispatcher.FoldDepartureSiblings`) is queued as a block that waits for `BlockTriggerType.AfterDepartureTurnGate` (label "after the departure turn"): IFR 400 ft above the field; VFR past the departure end and within 300 ft of pattern altitude (AIM 4-3-3, FIG 4-3-2 Key).
+
+Once the initial climb was seen (`CommandBlock.TriggerClimbObserved`) and it ended under the gate, the direct fires at once (VFR also past `CommandBlock.TriggerDepartureEnd`).
+
+A pattern-exit departure (`MRC`/`MLC`/`MRD`/`MLD`) with any direct flies the exit, then the direct. Closed traffic with a direct, and any other assigned departure (heading, relative turn, direct, runway heading, on course) with a direct, is refused whole with *"unable force direct X: the takeoff clearance already assigns {departure}"*; `CTO, FH E` (a cardinal heading) is refused.
+
+A block whose trigger can no longer fire (`CTOC`, a rejected takeoff, a helicopter cancelled into a hover) is marked `TriggerMissed` and dropped with the rest of its transmission: `{callsign} {source}: unable — no longer cleared for takeoff — rest of transmission discarded: {rest}`; the `OTG` missed block (landed full stop) uses the same "rest of transmission discarded" format (`FlightPhysics.DiscardMissedTriggerBlocks`). A direct behind a pattern exit fires only once the `PatternExitPhase` completed; an exit replaced before it completes (MLT/MRT, a pattern entry, a vector) drops the direct with `{callsign} {source}: unable — the pattern exit was cancelled — rest of transmission discarded: {rest}` (`CommandBlock.TriggerPatternExitObserved`). A reaction-delayed vector drops the waiting direct as an immediate one does.
 
 A takeoff clearance chained with `MLT`/`MRT` (`CTO, MLT 28L`, or an unconditioned next block `CTO; MLT 28L`) is the opposite case: `CommandDispatcher.FoldTrafficDirectionIntoTakeoffClearance` rewrites it at dispatch time into the closed-traffic modifier `CTO MLT 28L` (recorded text and client parse unchanged). Only a plain `CTO` folds; one carrying another departure is refused whole with *"Conflicting departure instructions: … ; use CTO MLT 28L"*. A standalone `MLT`/`MRT` on the ground before a takeoff clearance is refused by `PatternCommandHandler`.
 

@@ -2346,6 +2346,47 @@ public class SnapshotRoundTripTests
     }
 
     /// <summary>
+    /// The departure-turn-gate latches and the departure end round-trip; an older snapshot without them restores the latches
+    /// unset and no departure end.
+    /// </summary>
+    [Fact]
+    public void DepartureTurnGateLatch_RoundTrips_AndAnOlderSnapshotRestoresItUnset()
+    {
+        var end = new Yaat.Sim.Phases.Tower.DepartureEnd(new LatLon(37.7210, -122.2290), new TrueHeading(295.0));
+        var queue = new CommandQueue();
+        queue.Blocks.Add(
+            new CommandBlock
+            {
+                TriggerClimbObserved = true,
+                TriggerDepartureEnd = end,
+                TriggerPatternExitObserved = true,
+            }
+        );
+
+        string json = JsonSerializer.Serialize(queue.ToSnapshot(), RecordingJsonOptions.Default);
+        CommandBlock restored = Assert.Single(
+            CommandQueue.FromSnapshot(JsonSerializer.Deserialize<CommandQueueDto>(json, RecordingJsonOptions.Default)!).Blocks
+        );
+
+        Assert.True(restored.TriggerClimbObserved);
+        Assert.Equal(end, restored.TriggerDepartureEnd);
+        Assert.True(restored.TriggerPatternExitObserved);
+
+        const string LegacyBlock =
+            "{ \"Commands\": [], \"IsApplied\": false, \"TriggerMet\": false, \"TriggerClosestApproach\": 0, \"TriggerMissed\": false,"
+            + " \"IsWaitBlock\": false, \"WaitRemainingSeconds\": 0, \"WaitRemainingDistanceNm\": 0, \"Description\": \"\","
+            + " \"NaturalDescription\": \"\" }";
+        CommandBlock legacy = Assert.Single(
+            CommandQueue
+                .FromSnapshot(JsonSerializer.Deserialize<CommandQueueDto>($"{{ \"Blocks\": [ {LegacyBlock} ] }}", RecordingJsonOptions.Default)!)
+                .Blocks
+        );
+        Assert.False(legacy.TriggerClimbObserved);
+        Assert.Null(legacy.TriggerDepartureEnd);
+        Assert.False(legacy.TriggerPatternExitObserved);
+    }
+
+    /// <summary>
     /// The follow-on a JRADO inserts behind itself round-trips as one, written only on that block; a conditional the
     /// controller typed in the same shape (<c>AT OAK120 JRADO OAK120</c>) round-trips as an ordinary conditional.
     /// </summary>

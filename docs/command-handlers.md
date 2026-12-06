@@ -177,11 +177,19 @@ A fresh unconditional transmission supersedes queued work only on the axes it ta
 
    That decides a sibling the way a lone command is decided: `UnsupportedCommand` refuses the compound; a command that never reaches the gate (`ReachesPhaseGate` false: the phase-transparent family and `Warp` / `WarpGround`) applies via `ApplyCommand`; a tower handler with an arm for it claims it through `TryApplyTowerCommand`; otherwise `JudgeSiblingAtPhaseGate` asks the active phase's `CanAcceptCommand`.
 
-   Its verdicts: `Rejected` is a gate refusal, which `ApplyTowerDriverSiblings` reports as `unable {sibling}: {reason}` in the message and the result's `Advisory` while the driver, the rest of the block and the rest of the `;` transmission stand (failing would rewind the driver); `ClearsPhase` skips the sibling; `Allowed` applies it and notifies the phase (`NotifyPhaseCommandAccepted`).
+   Its verdicts: `Rejected` is a gate refusal. A block of more than one command is judged first on a dry-run copy of the aircraft (`TowerBlockDryRunRefusal`), and the first later command the then-current phase rejects at its gate (`SiblingGateRefusal`) or whose own handler fails refuses the whole transmission, `unable {command}: {reason}`, before the driver applies; `ClearsPhase` skips the sibling; `Allowed` applies it and notifies the phase (`NotifyPhaseCommandAccepted`).
 
-   `CTO, SPD 230` on a lined-up aircraft therefore takes off with an `unable SPD 230` advisory; the speed is never dropped silently.
+   A fired queued block is judged the same way (`FiredBlockRefusal`): a later command the new phase rejects refuses the block, and nothing of it applies.
+
+   `CTO, SPD 230` on a lined-up aircraft is therefore refused whole with `unable speed 230 knots: {reason}`: no takeoff clearance, and nothing of a `;` transmission queues.
 
    This is how `EF 28L, CLAND` applies both clauses, and why `PUSH, SQ 0233` keeps the squawk: a squawk has no tower arm, so a tower-only sibling loop would skip it.
+
+   **A direct beside a takeoff clearance.** `FoldDepartureSiblings` (a dispatch-time rewrite, with the `MLT`/`MRT` fold) judges the departure siblings of a plain `CTO`.
+
+   `CTO, DCTF X` and `CTO, DCT A B C` keep the clearance plain and queue the direct as a block with `AtDepartureTurnGateCondition` (`BlockTriggerType.AfterDepartureTurnGate`, labelled "after the departure turn"): it fires at the height a single-fix `CTO, DCT X` turns at ([flight-physics.md](flight-physics.md), trigger types). A pattern-exit departure (`MRC`/`MLC`/`MRD`/`MLD`) with any direct flies the exit and then the direct.
+
+   Closed traffic with a direct, and any other assigned departure (heading, relative turn, direct, runway heading, on course) with a direct, is refused `unable force direct X: the takeoff clearance already assigns {departure}`; `CTO, FH E` (a cardinal heading) is refused.
 6. Otherwise consult the phase's acceptance verdict:
    - **`Rejected`** → return the reason; state unchanged.
    - **`ClearsPhase`** → return the `PhaseShouldBeCleared` sentinel so `DispatchCompoundCore` can validate *before* clearing.

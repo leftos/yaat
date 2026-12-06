@@ -1414,18 +1414,18 @@ public class DescendViaSpeedResumeTests
     }
 
     /// <summary>
-    /// "CTO, SPD 230; CVIA" on an aircraft in a phase: the tower path takes the first block, refuses the 230 at the
-    /// lined-up gate (an "unable" advisory, the clearance itself standing) and queues the rest, and the queued climb via
-    /// keeps its transmission's id at enqueue just as it does rebuilt from a snapshot. The dispatch puts no speed in
-    /// force, so the 230 asserted below is the one <see cref="AssignedSpeedAfterClimbVia"/> seeds with that
-    /// transmission's stamp: the departure the climb via fires on stands in for the 230 the controller restated with the
-    /// clearance.
+    /// "CTO, CM A050; CVIA" on an aircraft in a phase: the tower path takes the first block (the at-or-above climb is not
+    /// folded into the clearance, as a plain CM is, but reaches the lined-up phase's gate, which allows it) and queues the
+    /// rest, and the queued climb via keeps its transmission's id at enqueue just as it does rebuilt
+    /// from a snapshot. The dispatch puts no speed in force, so the 230 asserted below is the one
+    /// <see cref="AssignedSpeedAfterClimbVia"/> seeds with that transmission's stamp: the departure the climb via fires on
+    /// stands in for a 230 the controller restated with the clearance.
     /// </summary>
     [Fact]
-    public void PhaseActiveCompound_SpeedBeforeCvia_EnqueueMatchesRebuild()
+    public void PhaseActiveCompound_ClimbBeforeCvia_EnqueueMatchesRebuild()
     {
         AircraftState takeoff = LinedUpAircraft.AtOak28R("TEST1");
-        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound("CTO, SPD 230; CVIA", takeoff.FlightPlan.Route);
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound("CTO, CM A050; CVIA", takeoff.FlightPlan.Route);
         Assert.True(parsed.IsSuccess, parsed.Reason);
         DispatchContext ctx = TestDispatch.Context(Random.Shared, validateDctFixes: false);
         CommandResult result = CommandDispatcher.DispatchCompound(parsed.Value!, takeoff, ctx);

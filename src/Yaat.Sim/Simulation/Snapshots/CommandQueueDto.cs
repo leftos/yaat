@@ -31,6 +31,33 @@ public sealed class CommandBlockDto
     // Latch for the OTG condition's AfterCycleTerminator trigger. Defaults false so older snapshots —
     // and every block with a different trigger — deserialize as "no terminator seen yet".
     public bool TriggerTerminatorObserved { get; init; }
+
+    /// <summary>
+    /// The departure-turn-gate trigger's initial-climb latch (<see cref="CommandBlock.TriggerClimbObserved"/>). Defaults false,
+    /// so an older snapshot reads as "no initial climb seen yet".
+    /// </summary>
+    public bool TriggerClimbObserved { get; init; }
+
+    /// <summary>
+    /// Latitude of the departure end a VFR departure-turn-gate trigger waits to pass (<see cref="CommandBlock.TriggerDepartureEnd"/>);
+    /// null with no departure end, as in an older snapshot.
+    /// </summary>
+    public double? TriggerDepartureEndLat { get; init; }
+
+    /// <summary>Longitude of that departure end (<see cref="CommandBlock.TriggerDepartureEnd"/>); null with no departure end.</summary>
+    public double? TriggerDepartureEndLon { get; init; }
+
+    /// <summary>
+    /// The runway's true course at that departure end, in degrees (<see cref="CommandBlock.TriggerDepartureEnd"/>); null with no
+    /// departure end.
+    /// </summary>
+    public double? TriggerDepartureEndCourseDeg { get; init; }
+
+    /// <summary>
+    /// The departure-turn-gate trigger's pattern-exit latch (<see cref="CommandBlock.TriggerPatternExitObserved"/>). Defaults
+    /// false, so an older snapshot reads as "no pattern exit seen yet".
+    /// </summary>
+    public bool TriggerPatternExitObserved { get; init; }
     public required bool IsWaitBlock { get; init; }
     public required double WaitRemainingSeconds { get; init; }
     public required double WaitRemainingDistanceNm { get; init; }

@@ -15,7 +15,6 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
 
     private const double DefaultSelfClearAgl = 1500.0;
     private const double HeadingToleranceDeg = 1.0;
-    private const double DerMinDistanceNm = 0.0;
     private const double VfrPatternAltMarginFt = 300.0;
     private const double IfrTurnAglFloor = 400.0;
     private const double RvSidPostHandoffDelaySec = 5.0;
@@ -26,7 +25,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
     private double? _phaseCompletionAltitude;
     private double _selfClearAltitude;
 
-    // Departure turn deferral. VFR (AIM 4-3-2) waits until past the DER and within 300 ft of
+    // Departure turn deferral. VFR (AIM 4-3-3, FIG 4-3-2 Key) waits until past the DER and within 300 ft of
     // pattern altitude; IFR (TERPS — AIM 5-2-9.e.1 / 7110.65 5-8-3 NOTE) waits only until
     // ≥ 400 ft above field elevation, with no lateral past-DER requirement. The "Vfr*" naming
     // on the snapshot DTO fields predates the IFR expansion; the runtime fields are
@@ -34,7 +33,6 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
     private double _runwayDerLat;
     private double _runwayDerLon;
     private TrueHeading _runwayHeading;
-    private double _deferredTurnAltitude;
     private bool _deferredTurnApplied = true;
 
     // Radar vectors SID: fly published heading while tower owns the track.
@@ -45,6 +43,12 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
     // Typed-leg SID (VA/VI/CF…): hold runway heading to the TERPS gate, then hand off to
     // DepartureProcedurePhase to fly the coded legs. Derived in OnStart; snapshotted for replay.
     private bool _proceduralDeparture;
+
+    // The departure turn gate (MSL), computed at the start for every departure with a runway; null without one.
+    private double? _turnGateAltitude;
+
+    /// <summary>The departure turn gate altitude (MSL) computed at the phase's start; null with no runway.</summary>
+    public double? TurnGateAltitude => _turnGateAltitude;
 
     public override string Name => "InitialClimb";
 
@@ -75,7 +79,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
             RunwayDerLat = _runwayDerLat,
             RunwayDerLon = _runwayDerLon,
             RunwayHeadingDeg = _runwayHeading.Degrees,
-            VfrTurnAltitude = _deferredTurnAltitude,
+            VfrTurnAltitude = _turnGateAltitude ?? 0.0,
             VfrTurnApplied = _deferredTurnApplied,
             RvSidActive = _rvSidActive,
             RvSidHandoffElapsed = _rvSidHandoffElapsed,
@@ -83,6 +87,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
             RvSidHoldRunwayHeading = RvSidHoldRunwayHeading,
             DepartureProcedureLegs = DepartureProcedureLegs?.Select(l => l.ToSnapshot()).ToList(),
             ProceduralDeparture = _proceduralDeparture,
+            TurnGateAltitude = _turnGateAltitude,
         };
 
     public static InitialClimbPhase FromSnapshot(InitialClimbPhaseDto dto)
@@ -113,11 +118,12 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
         phase._runwayDerLat = dto.RunwayDerLat;
         phase._runwayDerLon = dto.RunwayDerLon;
         phase._runwayHeading = TrueHeading.FromSnapshot(dto.RunwayHeadingDeg);
-        phase._deferredTurnAltitude = dto.VfrTurnAltitude;
         phase._deferredTurnApplied = dto.VfrTurnApplied;
         phase._rvSidActive = dto.RvSidActive;
         phase._rvSidHandoffElapsed = dto.RvSidHandoffElapsed;
         phase._proceduralDeparture = dto.ProceduralDeparture;
+        // A snapshot from before the gate was snapshotted: a still-armed deferred turn keeps its gate, anything else has none.
+        phase._turnGateAltitude = dto.TurnGateAltitude ?? (dto.VfrTurnApplied ? null : dto.VfrTurnAltitude);
         return phase;
     }
 
@@ -218,22 +224,17 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
         _proceduralDeparture = DepartureProcedureLegs is { Count: > 0 } && ctx.Runway is not null;
 
         // Defer the assigned departure turn until the aircraft reaches a safe minimum altitude.
-        // VFR additionally waits until past the DER (AIM 4-3-2 crosswind-turn geometry), using
+        // VFR additionally waits until past the DER (AIM 4-3-3, FIG 4-3-2 Key), using
         // pattern altitude − 300 ft; IFR uses field elevation + 400 ft with no lateral past-DER
         // requirement (TERPS criterion — AIM 5-2-9.e.1 / 7110.65 5-8-3 NOTE assume a climb to
         // 400 ft above DER before the initial turn). RV SIDs with a CA/track leg before the VM leg
         // also defer the vectors heading until that gate (runway heading until ~400 ft AGL).
         bool rvDeferVectorsHeading = isRvSid && RvSidDeferHeadingUntilMinAlt && ctx.Runway is not null;
         bool deferTurn = ctx.Runway is not null && (DepartureRequiresTurn() || rvDeferVectorsHeading || _proceduralDeparture);
+        ArmTurnGate(ctx);
         if (deferTurn)
         {
             _deferredTurnApplied = false;
-            _runwayDerLat = ctx.Runway!.EndLatitude;
-            _runwayDerLon = ctx.Runway.EndLongitude;
-            _runwayHeading = ctx.Runway.TrueHeading;
-            _deferredTurnAltitude = IsVfr
-                ? _fieldElevation + CategoryPerformance.PatternAltitudeAgl(ctx.Category) - VfrPatternAltMarginFt
-                : _fieldElevation + IfrTurnAglFloor;
             if (rvDeferVectorsHeading || _proceduralDeparture)
             {
                 ctx.Targets.TargetTrueHeading = _runwayHeading;
@@ -276,6 +277,50 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
         }
     }
 
+    /// <summary>
+    /// Arms the departure turn gate for every departure with a runway, turning or not: the deferred turn waits on it, and so
+    /// does a direct queued beside the takeoff clearance (<see cref="BlockTriggerType.AfterDepartureTurnGate"/>). VFR uses
+    /// pattern altitude - 300 ft and the departure end (AIM 4-3-3, FIG 4-3-2 Key); IFR uses field elevation + 400 ft
+    /// (TERPS: AIM 5-2-9.e.1 / 7110.65 5-8-3 NOTE). No runway: no gate.
+    /// </summary>
+    private void ArmTurnGate(PhaseContext ctx)
+    {
+        if (ctx.Runway is not { } runway)
+        {
+            return;
+        }
+
+        _runwayDerLat = runway.EndLatitude;
+        _runwayDerLon = runway.EndLongitude;
+        _runwayHeading = runway.TrueHeading;
+        _turnGateAltitude = IsVfr
+            ? _fieldElevation + CategoryPerformance.PatternAltitudeAgl(ctx.Category) - VfrPatternAltMarginFt
+            : _fieldElevation + IfrTurnAglFloor;
+    }
+
+    /// <summary>
+    /// The departure turn gate has passed: at or above <see cref="TurnGateAltitude"/>, and for VFR past the departure end of
+    /// the runway. VFR pattern departures commence the crosswind turn beyond the departure end (AIM 4-3-3, FIG 4-3-2 Key). IFR DP/ODP/SID
+    /// departures impose no lateral past-DER requirement: the turn begins on reaching 400 ft above field elevation regardless
+    /// of position over the runway (AIM 5-2-9.e.1; 7110.65 5-8-3 NOTE — TERPS assumes a climb to 400 ft above DER before the
+    /// initial turn); requiring past-DER on IFR delayed the turn well past 400 ft AGL on long runways. False with
+    /// no gate. The one test for the deferred turn and for a direct queued beside the takeoff clearance.
+    /// </summary>
+    public bool TurnGateReached(AircraftState aircraft) =>
+        (_turnGateAltitude is { } gate) && (aircraft.Altitude >= gate) && (!IsVfr || IsPastDer(aircraft));
+
+    /// <summary>The aircraft is past the runway's departure end, along the runway's course.</summary>
+    private bool IsPastDer(AircraftState aircraft) => RunwayDepartureEnd.IsPassedBy(aircraft.Position);
+
+    /// <summary>The runway's departure end and course, from the values <see cref="ArmTurnGate"/> armed.</summary>
+    private DepartureEnd RunwayDepartureEnd => new(new LatLon(_runwayDerLat, _runwayDerLon), _runwayHeading);
+
+    /// <summary>
+    /// The runway's departure end a VFR departure's turn gate waits to pass (AIM 4-3-3, FIG 4-3-2 Key); null for IFR, which
+    /// has no lateral requirement, and with no gate armed.
+    /// </summary>
+    public DepartureEnd? VfrDepartureEnd => (IsVfr && (_turnGateAltitude is not null)) ? RunwayDepartureEnd : null;
+
     public override bool OnTick(PhaseContext ctx)
     {
         // Radar vectors SID: hold published heading while tower owns the track.
@@ -285,20 +330,10 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
             UpdateRvSidHeadingHold(ctx);
         }
 
-        // Departure turn deferral: apply heading/nav route once both conditions met
+        // Departure turn deferral: apply heading/nav route once the turn gate passes
         if (!_deferredTurnApplied)
         {
-            // VFR pattern departures commence the crosswind turn beyond the departure end of
-            // runway (AIM 4-3-2). IFR DP/ODP/SID departures impose no lateral past-DER
-            // requirement: the turn begins on reaching 400 ft above field elevation regardless
-            // of position over the runway (AIM 5-2-9.e.1; 7110.65 5-8-3 NOTE — TERPS assumes a
-            // climb to 400 ft above DER before the initial turn). Requiring past-DER on IFR
-            // delayed the turn well past 400 ft AGL on long runways (issue #195).
-            bool pastDer =
-                !IsVfr
-                || GeoMath.AlongTrackDistanceNm(ctx.Aircraft.Position, new LatLon(_runwayDerLat, _runwayDerLon), _runwayHeading) >= DerMinDistanceNm;
-            bool altReached = ctx.Aircraft.Altitude >= _deferredTurnAltitude;
-            if (pastDer && altReached)
+            if (TurnGateReached(ctx.Aircraft))
             {
                 _deferredTurnApplied = true;
                 if (_proceduralDeparture)
@@ -778,4 +813,25 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
         // 6. IFR without cruise altitude → self-clear at 1500 AGL
         return _fieldElevation + DefaultSelfClearAgl;
     }
+}
+
+/// <summary>
+/// A runway's departure end and course: the lateral half of the VFR departure turn gate, which commences the turn beyond the
+/// departure end (AIM 4-3-3, FIG 4-3-2 Key).
+/// </summary>
+/// <param name="Point">The departure end of the runway.</param>
+/// <param name="Course">The runway's true course.</param>
+public readonly record struct DepartureEnd(LatLon Point, TrueHeading Course)
+{
+    /// <summary>How far past the departure end, along the course, an aircraft must be to have passed it: the end itself.</summary>
+    private const double MinDistanceNm = 0.0;
+
+    /// <summary>An aircraft at <paramref name="position"/> is past the departure end, along the runway's course.</summary>
+    public bool IsPassedBy(LatLon position) => GeoMath.AlongTrackDistanceNm(position, Point, Course) >= MinDistanceNm;
+
+    /// <summary>The departure end a snapshot wrote, or null when any of its parts is missing.</summary>
+    public static DepartureEnd? FromSnapshot(double? lat, double? lon, double? courseDeg) =>
+        ((lat is { } la) && (lon is { } lo) && (courseDeg is { } course))
+            ? new DepartureEnd(new LatLon(la, lo), TrueHeading.FromSnapshot(course))
+            : null;
 }

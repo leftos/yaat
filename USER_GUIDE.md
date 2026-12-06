@@ -858,6 +858,10 @@ Any command can follow `OTG`. The option clearances take the same modifier direc
 
 `MLT`/`MRT` to a departure on the ground before its takeoff clearance is refused; give `CTO MLT 28L`. `CTO, MLT 28L` is flown as that.
 
+**CTO with a direct.** `CTO, DCTF SUNOL` (or `CTO, DCT A B C`) clears the aircraft for takeoff and flies the direct at the departure turn, the height a `CTO DCT SUNOL` turns at: IFR 400 ft above the field; VFR past the departure end and within 300 ft of pattern altitude. The queued direct shows "after the departure turn". A circuit departure (`MRC`/`MLC`/`MRD`/`MLD`) with a direct flies the exit and then the direct.
+
+Closed traffic or any other assigned departure with a direct is refused (`unable force direct SUNOL: the takeoff clearance already assigns a right closed traffic`), as is `CTO, FH E`. If the takeoff is cancelled, rejected, or a helicopter is cancelled into a hover first, the direct is dropped and the terminal shows `{callsign} {source}: unable — no longer cleared for takeoff — rest of transmission discarded: {rest}`.
+
 A runway change issued while the aircraft is already on a pattern leg of the neighbouring runway transitions leg to leg — from the upwind it keeps climbing straight ahead and turns crosswind only past both departure ends; from a parallel runway's downwind, however widely spaced, it crosses over at midfield — instead of cutting across the field the moment the command lands.
 
 **Pattern compression.** A traffic pattern whose normal size would take it across another active runway (its pavement, or the runway's extended centerline for 1 NM past each end) is flown narrower on its own, at slower speeds (downwind no faster than Vref + 20, base Vref + 10, the climb off the runway held to the same cap) and a 25° bank. It is all or nothing: the pattern shrinks only if a flyable size clears every active runway, and never below the type's compressed floor. A speed you assigned that is above the compressed speed rules compression out, and a `PS` you gave is flown as told down to the compressed floor instead. An airport with no active runways set counts every runway. A runway that no pattern of any flyable size on that side could clear (such as 33 for 28R right traffic at KOAK) is part of the field's normal flow: it neither shrinks the pattern nor draws the pilot's crossing warning.
@@ -2901,7 +2905,9 @@ The reasoning matches a real amended clearance: the instructions after the faile
 
 #### When the aircraft's phase refuses part of a step
 
-In a step led by a tower command, such as `CTO, SPD 230`, a command the aircraft's current phase will not take does not fail the line. The takeoff clearance still applies, and the response adds an `unable` note for the refused part, for example `Cleared for takeoff runway 28R, unable SPD 230: aircraft is lined up and waiting on the runway; only CTO/CTOC, CM/DM, or DEL apply`. Anything after a `;` still queues. To give a speed with a takeoff clearance, put it in its own step: `CTO; SPD 230`.
+In a step led by a tower command, such as `CTO, SPD 230`, a later command the aircraft's current phase will not take refuses the whole step, and the rest of the line after a `;` is not queued. The aircraft is not cleared for takeoff, and the response reads, for example, `unable speed 230 knots: aircraft is lined up and waiting on the runway; only CTO/CTOC, CM/DM, or DEL apply`.
+
+A queued step that fires into a phase that will not take one of its later commands is refused the same way. To give a speed with a takeoff clearance, put it in its own step: `CTO; SPD 230`.
 
 #### Chaining behind a hold or a follow
 

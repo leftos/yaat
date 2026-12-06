@@ -128,7 +128,8 @@ SimulationWorld.cs             # Thread-safe aircraft collection (SpeedCylinders
                                # the recording, so replay reproduces it without perturbing the shared Rng stream.
 CommandQueue.cs                # CommandBlock (trigger + closure + TrackedCommands), BlockTrigger; the per-aircraft transmission id (LastTransmissionId, CommandBlock.TransmissionId)
                                # CommandDimension flags (Lateral|Vertical|Speed) for dimension-aware queue clearing
-                               # BlockTriggerType.AfterCycleTerminator + TriggerTerminatorObserved fire after the next option or go-around (OTG); a full-stop landing can never satisfy it, so FlightPhysics.DiscardMissedCycleTerminatorBlocks marks it TriggerMissed and drops it with a cancellation warning
+                               # BlockTriggerType.AfterCycleTerminator + TriggerTerminatorObserved fire after the next option or go-around (OTG); a full-stop landing can never satisfy it, so FlightPhysics.DiscardMissedTriggerBlocks marks it TriggerMissed and drops it with a cancellation warning
+                               # BlockTriggerType.AfterDepartureTurnGate + TriggerClimbObserved / TriggerDepartureEnd fire the direct queued beside a CTO at the departure turn gate (FlightPhysics.IsAfterDepartureTurnGateMet); DiscardMissedTriggerBlocks drops it once the aircraft is no longer cleared for takeoff
                                # ReadyToAdvance: lateral gates block advancement; altitude/speed are fire-and-forget
                                # SourceCommandText on CommandBlock/DeferredDispatch for snapshot restore
                                # DiscardChainRemainder: fire-time failure aborts the same-transmission chain remainder (see docs/command-chaining.md)

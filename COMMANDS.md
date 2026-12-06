@@ -191,7 +191,9 @@ The chain still queues (the `FH 090` flies once the hold ends), and *conditional
 
 **Commands that cannot be chained.** Sim-control and room-wide commands — `PAUSE`, `UNPAUSE`, `SIMRATE`, `SPAWN`, spawn/flight-plan creation, `TIMER`, `NOTE`/`RMK`, `CONSO`/`DECONSO`, the `…ALL` bulk commands, and similar — are rejected in a chain with *"{verb} cannot be part of a chained command"*. `DEL` and `DEST`/`APT` **do** chain (`CROSS 19R; DEL`, `AT 5000 APT OAK`), and so do `SQALL`, `SNALL` and `SSALL`, each running when its block runs (`SQALL; WAIT 30 SNALL`); a squawk beside a track, coordination, strip or TDLS command on the same line is refused with the same wording.
 
-**A `,` sibling of a tower command is judged by the aircraft's phase.** In `CTO, SPD 230`, a sibling that the phase refuses does not fail the transmission: the takeoff clearance applies and the response adds `unable SPD 230: <reason>` (for example `Cleared for takeoff runway 28R, unable SPD 230: aircraft is lined up and waiting on the runway; only CTO/CTOC, CM/DM, or DEL apply`), and the rest of a `;` transmission still queues. A sibling the phase allows applies. Give a speed with a takeoff clearance as its own block (`CTO; SPD 230`).
+**A `,` sibling of a tower command is judged by the aircraft's phase.** In `CTO, SPD 230`, a later command the phase refuses refuses the whole transmission: the aircraft is not cleared for takeoff, nothing after a `;` queues, and the response is `unable speed 230 knots: aircraft is lined up and waiting on the runway; only CTO/CTOC, CM/DM, or DEL apply`. A sibling the phase allows applies.
+
+A queued block that fires into a phase that rejects one of its later commands is refused the same way, applying nothing of it. Give a speed with a takeoff clearance as its own block (`CTO; SPD 230`).
 
 **`APT` at the front of a `,` block applies first.** `APT OAK, ELB 28L 4, CLAND` moves the flight plan before the pattern entry resolves its runway, so the entry finds 28L at OAK. The destination change stays applied even if the manoeuvre is then refused, and the response says so (`Destination changed to KOAK; but Runway 35L not found at OAK`). Every other command in a `,` block keeps its place.
 
@@ -1137,6 +1139,7 @@ These commands control aircraft during takeoff, landing, and pattern operations.
 | `CTO DCT SUNOL` | Cleared for takeoff, direct to fix SUNOL |
 | `CTO TLDCT SUNOL` | Cleared for takeoff, turn left direct to fix SUNOL |
 | `CTO TRDCT OAK` | Cleared for takeoff, turn right direct to fix OAK |
+| `CTO, DCTF SUNOL` / `CTO, DCT A B C` | Cleared for takeoff, then the direct (or the fixes in order) flown at the departure turn gate, the height a `CTO DCT SUNOL` turns at (see CTO Departure Modifiers) |
 | `CTO MRT` / `CTOMRT` | Cleared for takeoff, make right traffic (closed pattern) — VFR only |
 | `CTO MRT 28R` | Cleared for takeoff, make right traffic runway 28R (cross-runway pattern) — VFR only |
 | `CTO MLT` / `CTOMLT` | Cleared for takeoff, make left traffic (closed pattern) — VFR only |
@@ -1260,6 +1263,12 @@ An IFR aircraft given `CTO RH` (or vectored off its SID) **rejoins** its filed S
 After liftoff most assigned departure turns (`MR{N}`/`ML{N}`, `H{N}`, `RH{N}`, `DCT`, `OC`) are **deferred** to InitialClimbPhase. The aircraft holds runway heading until it reaches the minimum safe altitude — 400 ft above field elevation for IFR (TERPS criterion: AIM 5-2-9.e.1 / 7110.65 5-8-3, no turns below 400 ft AGL and no lateral past-DER requirement), or pattern altitude − 300 ft **and** past the departure end of runway for VFR (AIM 4-3-2) — then makes the single relative turn.
 
 The named **pattern-exit departures** (`MRC`/`MRD`/`MLC`/`MLD`) instead fly the actual traffic pattern: a crosswind departure flies the upwind and turns crosswind; a downwind departure flies upwind, crosswind, and downwind. The aircraft then rolls out on the exit-leg heading and departs the area, climbing continuously toward its assigned/filed altitude (it does **not** level at pattern altitude). A later `CM`/`DM` replaces only that departure climb target: the pattern altitude and the crosswind turn point (pattern altitude less 300 ft) are left alone, so the turn still happens and a queued `DCT` follows. A `CM` below the turn altitude levels there and turns once past the departure end. After closed traffic (`MLT`/`MRT`) or in the pattern, `CM` still sets the pattern altitude.
+
+**A direct beside a takeoff clearance.** `CTO, DCTF SUNOL` and `CTO, DCT A B C` clear the aircraft for takeoff and fly the direct at the departure turn gate (shown "after the departure turn"): IFR 400 ft above the field; VFR past the departure end and within 300 ft of pattern altitude (AIM 4-3-3, FIG 4-3-2 Key); or, when the initial climb levels under the gate, at the end of that climb (VFR also past the departure end).
+
+A pattern-exit departure (`MRC`/`MLC`/`MRD`/`MLD`) with any direct flies the exit and then the direct. Closed traffic with a direct, and any other assigned departure with a direct (heading, relative turn, direct, runway heading, on course), is refused: `unable force direct SUNOL: the takeoff clearance already assigns <departure>`. `CTO, FH E` (a cardinal heading) is refused; give a numbered heading.
+
+If the aircraft is no longer cleared for takeoff before the direct fires (`CTOC`, a rejected takeoff, a helicopter cancelled into a hover), the direct and the rest of its transmission are dropped: `{callsign} {source}: unable — no longer cleared for takeoff — rest of transmission discarded: {rest}`. A block waiting on `OTG` that the aircraft can no longer satisfy (a full-stop landing) is dropped with the same "rest of transmission discarded" wording. A pattern exit replaced before it completes (MLT/MRT, a pattern entry, a vector) drops the direct behind it with `{callsign} {source}: unable — the pattern exit was cancelled`.
 
 Because these build real pattern legs, `EXT` / `EXT UPWIND` / `EXT CROSSWIND` work on them — e.g. "extend upwind" delays the crosswind turn for spacing. (`MR90`/`MR180` remain single relative turns; use the named `MRC`/`MRD` tokens for pattern departures.)
 

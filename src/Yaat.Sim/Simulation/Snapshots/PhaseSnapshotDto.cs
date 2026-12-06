@@ -1655,6 +1655,14 @@ public sealed class InitialClimbPhaseDto : PhaseDto
     public bool RvSidHoldRunwayHeading { get; init; }
     public List<ProcedureLegDto>? DepartureProcedureLegs { get; init; }
     public bool ProceduralDeparture { get; init; }
+
+    /// <summary>
+    /// The departure turn gate altitude (MSL) the phase computed at its start for every departure with a runway: field + 400 ft
+    /// IFR, field + pattern altitude - 300 ft VFR. Null with no runway, and in a snapshot taken before the field existed: the
+    /// restore then reads a still-armed deferred turn's <see cref="VfrTurnAltitude"/> and otherwise has no gate, so a
+    /// direct queued behind the takeoff fires at the phase's end.
+    /// </summary>
+    public double? TurnGateAltitude { get; init; }
 }
 
 public sealed class LineUpPhaseDto : PhaseDto
