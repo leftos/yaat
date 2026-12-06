@@ -4,8 +4,8 @@
 
 ## Do first
 
-- [ ] YAAT-3542 Make CrcJoinSessionTests' tower-cab rejoin-while-ending test load-proof — Urgent · Command parser and queue
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
+- [ ] YAAT-3553 EramMiddleClickOnTheSpeedToken_WithQq250InThePreview test is flaky under the full suite · release vNext — Urgent · Test infrastructure and CI
 
 ## Descent angle cap (feat/descent-angle-cap)
 
@@ -337,7 +337,7 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (14/69 done)
+### 1 Defects (17/69 done)
 - [ ] YAAT-410 Start-node hold aims the centre, not the nose; ILS/approach holds; firm taxi stop rate
 - [ ] YAAT-435 Let a re-route's stop lie behind the aircraft by under 3 ft on segment 0
 - [ ] YAAT-1669 Refuse a bare CTO at a runway-crossing hold short instead of departing the crossing runway
@@ -347,7 +347,6 @@
 - [ ] YAAT-635 End a taxi completed at an uncleared runway bar in HoldingShortPhase
 - [ ] YAAT-670 Judge an HS given with the TAXI clearance against the firm braking rate
 - [ ] YAAT-683 Read back unable for a RES HS or CROSS…HS the aircraft cannot make
-- [ ] YAAT-684 Make CROSS … HS … all-or-nothing when its hold-short is refused · release vNext
 - [ ] YAAT-687 Let a firm hold-short stop run past the bar's node instead of dead-stopping at it
 - [ ] YAAT-688 Re-judge an unable hold-short bar when the aircraft was halted short of it
 - [ ] YAAT-689 Stop on a fillet arc at the hold-short stop, not at the arc's end node
@@ -357,7 +356,6 @@
 - [ ] YAAT-764 Keep a runway cleared on a re-route at an approach-area holding position behind its threshold
 - [ ] YAAT-772 Taxi up to the hold line when a route starts at a hold-short bar instead of holding in place within 150 ft
 - [ ] YAAT-834 Clear the tail past the far hold bar after an automatic pull-up crossing
-- [ ] YAAT-1301 Pick the next hold short in route order in TryCrossNextHoldShort's rolling branch · release vNext
 - [ ] YAAT-212 A no-destination taxi stops with its nose in the junction it ends at
 - [ ] YAAT-766 Refuse CROSS at a departure hold the aircraft has reached
 - [ ] YAAT-1347 Measure a shaped onward segment by its polyline in a crossing's route-own tail clearance
@@ -386,7 +384,6 @@
 - [ ] YAAT-1966 Cancel line-up-and-wait on a TAXI, and store a TAXI from it that crosses a runway until CROSS
 - [ ] YAAT-1996 Release a FOLLOWG follower stuck at 0 kt in Crossing Runway after a HOLD that overshoots between SFO 1L and 1R
 - [ ] YAAT-2005 Reset Unable and the moved stop when a CTO or LUAW re-clears a hold-short bar
-- [ ] YAAT-2061 Keep a runway bar at the route's start node in TaxiRoute.TruncateAt · release vNext
 - [ ] YAAT-2123 Release a HOLD with RES given while holding short at a runway crossing · release vNext
 - [ ] YAAT-2201 Judge a rollout TAXI's taxiway hold short at arming when the exit completes
 - [ ] YAAT-2202 Judge a taxiway hold short re-armed when a ground FOLLOW resumes its route
@@ -445,6 +442,9 @@
 - [ ] YAAT-1706 Check the taxi stop when a later bar's painted stop lies before the target bar's; share the OAK hold-short test staging
 - [ ] YAAT-1707 CTO/CROSS carry follow-ups: carry only straight into the clearance, readback and refusal wording, nits
 - [ ] YAAT-3445 Line-up route start node can land on another taxiway: cap the virtual approach or require a connected start node
+- [ ] YAAT-3549 Bare CROSS EXP marks pick hold shorts in list order, not route order
+- [ ] YAAT-3550 A CROSS or RES refused after its onward release fails leaves runway bars pre-cleared
+- [ ] YAAT-3551 RES naming the held runway both to cross and to hold short re-arms the bar and releases anyway
 
 ## Runway exits and landing rollout
 
@@ -858,11 +858,10 @@
 
 ## Replay, snapshots and recordings
 
-### 1 Defects (7/34 done)
+### 1 Defects (8/34 done)
 - [ ] YAAT-2290 Replaying a solo server recording from t=0 loses the load-time auto-track state
 - [ ] YAAT-430 A restored or deferred AI-controller dispatch uses the student's facility hint, not the controller's
 - [ ] YAAT-726 Bug bundle's rebuilt replay sends landed arrivals around (N462NX, FDX109)
-- [ ] YAAT-774 Broadcast WeatherChanged at the end of a rewind so clients show the rewound weather · release vNext
 - [ ] YAAT-595 RoomCheckpointArchive.Open(path) leaks its file handle on a non-zip checkpoint
 - [ ] YAAT-473 Read a room's pinned layouts and missing maps from one snapshot when bundling
 - [ ] YAAT-474 Read a recording's bundled layout by airport id ignoring case
@@ -942,7 +941,7 @@
 - [ ] YAAT-3204 A WAIT EAPP firing on the same sub-tick after a WAIT CAPP still fires
 - [ ] YAAT-3520 Order-dependent queued fire, TLDCT beside CTO, speed gate inside the FAF, DispatchCompoundBody size · release vNext+1
 
-### 3 Hygiene and tests (1/9 done)
+### 3 Hygiene and tests (2/10 done)
 - [ ] YAAT-90 Trim applied ground blocks; cover EL/ER/ET in the dry-run ground guard · release vNext
 - [ ] YAAT-3504 Bring CommandRegistry.Bare and Cmd under the five positional parameter limit
 - [ ] YAAT-966 Harden the transmission id wind-back and test its snapshot fields
@@ -1160,8 +1159,7 @@
 - [ ] YAAT-3496 Fly to the MAP before turning when a go-around starts at or above its climb-out altitude
 - [ ] YAAT-3500 Build the published missed approach on a go-around after a rewind (Procedure is not snapshotted)
 
-### 2 Refinements and rulings (3/32 done)
-- [ ] YAAT-193 Add the HOLDP EFC argument and release path · release vNext
+### 2 Refinements and rulings (4/32 done)
 - [ ] YAAT-913 Read charted enroute holds from CIFP
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
 - [ ] YAAT-839 Treat a part-time tower as closed for visual approach clearances
@@ -1188,9 +1186,8 @@
 - [ ] YAAT-3499 Make the hold after a pre-MAP DCT to the missed-hold fix a clearance-limit hold (pilot asks for further clearance)
 - [ ] YAAT-3510 Run the too-high go-around check at the published MAP for runway-fix missed approach points
 
-### 3 Hygiene and tests (1/11 done)
-- [ ] YAAT-147 Give ApproachGateDatabase a scoped override; fix the XRWY refusal wording · release vNext
-- [ ] YAAT-149 Test a published FAF inside 5 NM in FinalApproachFix.IsInside · release vNext
+### 3 Hygiene and tests (3/12 done)
+- [ ] YAAT-3548 FOLLOW cross-runway refusal says 'is landing' for a lead that is not landing
 - [ ] YAAT-841 Tidy the visual-approach and towered-airport code paths after YAAT-828
 - [ ] YAAT-1904 Split FinalApproachPhase.OnTick: extract the vertical-guidance block
 - [ ] YAAT-2307 Split InterceptCoursePhase.OnTick under the 100-line limit
@@ -1358,9 +1355,8 @@
 - [ ] YAAT-1421 Speak a pilot's unable line when a chained command is refused at fire time (ApplyBlock drops PilotUnable)
 - [ ] YAAT-1793 Read back the pattern altitude of a CTO closed-traffic modifier
 
-### 2 Refinements and rulings (0/26 done)
+### 2 Refinements and rulings (1/26 done)
 - [ ] YAAT-192 Audit pilot readbacks against the RSP text and make them agree · release vNext
-  - [ ] YAAT-3524 Readbacks agree 1: agreement table test; FlightCommandHandler RSP, SPD n+/n- readback, CM/DM verb, GA readback · release vNext
   - [ ] YAAT-3525 Readbacks agree 2: PatternCommandHandler RSPs follow the readback · release vNext
   - [ ] YAAT-3526 Readbacks agree 3: DepartureClearanceHandler RSPs (CTO immediate, LUAW without delay) · release vNext
   - [ ] YAAT-3527 Readbacks agree 4: GroundCommandHandler RSPs other than TAXI · release vNext
@@ -1393,6 +1389,8 @@
 - [ ] YAAT-3020 Solo voices a preset timer's message as a pilot called TIMER
 - [ ] YAAT-3444 A refused tower-driver sibling command is likely read back as accepted (readback ignores the unable advisory)
 - [ ] YAAT-3523 Voice a short pilot reason in solo unable replies, not the instructor's gate text
+- [ ] YAAT-3545 ADCT reads back 'when able direct' for an appended direct
+- [ ] YAAT-3547 Read back 'maintain N' when a CM or DM assigns the present altitude
 
 ## Solo training: simulated controllers and call-ups
 
@@ -1453,9 +1451,8 @@
 
 ## Server: CRC, ERAM, vEDST and rooms
 
-### 1 Defects (8/32 done)
+### 1 Defects (9/32 done)
 - [ ] YAAT-1489 Forward the disconnect-coast clears from RoomEngine.DrainStateChangesToRoom like the engine's own drain
-- [ ] YAAT-630 Treat a transponder set to Off as not replying, like Standby · release vNext
 - [ ] YAAT-1490 Keep the stored ASDE-X runway configuration when a CRC push names an id the facility lacks
 - [ ] YAAT-298 Server admin settings are stored but nothing reads them: wire them up or remove them
 - [ ] YAAT-565 Send the full ICAO aircraft string in the room datafeed's flight_plan.aircraft
@@ -1515,6 +1512,7 @@
 - [ ] YAAT-2826 Give the StarsTracks initial data the tick's coast state and display hysteresis
 - [ ] YAAT-3455 Bring CrcClientState.FormatStarsBroadcastMessage under the five-parameter limit
 - [ ] YAAT-3456 Test the Scope STARS and ERAM entry hub methods inside a room
+- [ ] YAAT-3546 CrcSendQueue keeps its drain claimed forever if the claim-to-start window throws
 
 ## Live traffic
 
@@ -1555,13 +1553,12 @@
 
 ## Scenarios, spawning and fleets
 
-### 1 Defects (6/13 done)
+### 1 Defects (7/13 done)
 - [ ] YAAT-1591 Check the generator's fallback callsigns against the callsigns in use
 - [ ] YAAT-2777 Hold a due runway-start spawn while the runway is occupied · release vNext
 - [ ] YAAT-3229 Check whether ARWY initialization triggers fire when a scenario loads
 - [ ] YAAT-2940 Retry or re-issue a runway spawn's preset CTO refused because another spawn is on the runway · release vNext
 - [ ] YAAT-2941 HFROFF with the FAA id fails after HFR with the ICAO id ("not armed")
-- [ ] YAAT-2942 REL with an interval records seconds where the parser reads minutes · release vNext
 - [ ] YAAT-3124 A scenario spawn on a STAR runway transition leaves the destination runway unset
 
 ### 2 Refinements and rulings (0/6 done)
@@ -2071,6 +2068,7 @@
 - [phraseology-implementation.md](phraseology-implementation.md) — YAAT-1759
 - [pilot-phraseology-variants/pilot-calls.md](pilot-phraseology-variants/pilot-calls.md) — YAAT-1094
 - [pilot-phraseology-variants/readbacks.md](pilot-phraseology-variants/readbacks.md) — YAAT-1091, YAAT-1092, YAAT-1093, YAAT-1149
+- [readbacks-agree-audit.md](readbacks-agree-audit.md) — YAAT-3545
 - [say-again.md](say-again.md) — Say again
 - [sfo-ground-technique-tests.md](sfo-ground-technique-tests.md) — YAAT-2228
 - [sfo-local-technique-tests.md](sfo-local-technique-tests.md) — YAAT-1306, YAAT-3022, YAAT-3023, YAAT-3024, YAAT-3025, YAAT-3026, YAAT-3027, YAAT-3028, YAAT-3029, YAAT-3030, YAAT-3031, YAAT-3032, YAAT-3033, YAAT-3034, YAAT-3035, YAAT-3036, YAAT-3037, YAAT-3038, YAAT-3039, YAAT-3040, YAAT-3041, YAAT-3042, YAAT-3043, YAAT-3044, YAAT-3045, YAAT-3046, YAAT-3047, YAAT-3048, YAAT-3049, YAAT-3050, YAAT-3051, YAAT-3052, YAAT-3053, YAAT-3054, YAAT-3055, YAAT-3056, YAAT-3057, YAAT-3058, YAAT-3059,
