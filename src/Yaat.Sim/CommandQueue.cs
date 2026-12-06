@@ -217,7 +217,8 @@ public class CommandBlock
 
     /// <summary>
     /// Whether the queue has advanced past this block: set when the block was ready to advance at the head of the
-    /// queue, and never cleared. <see cref="CommandQueue.CurrentBlockIndex"/> is the first block without it.
+    /// queue, and never cleared. <see cref="CommandQueue.CurrentBlockIndex"/> is the first block without it, and the
+    /// queue removes a passed leading block on the next tick (<see cref="CommandQueue.TrimPassedPrefix"/>).
     /// </summary>
     public bool IsPassed { get; set; }
 
@@ -546,7 +547,9 @@ public class CommandQueue
 
     /// <summary>
     /// The index of the first block the queue has not advanced past (<see cref="CommandBlock.IsPassed"/> false), or
-    /// <c>Blocks.Count</c> when every block is passed. Derived, so inserting or removing blocks needs no fix-up.
+    /// <c>Blocks.Count</c> when every block is passed. Derived, so inserting or removing blocks needs no fix-up. Passed
+    /// leading blocks are trimmed on the next tick (<see cref="TrimPassedPrefix"/>), so between ticks this counts only the
+    /// leading blocks that passed during the most recent tick (or a passed block an apply is running on).
     /// </summary>
     public int CurrentBlockIndex
     {
@@ -562,6 +565,28 @@ public class CommandQueue
 
             return Blocks.Count;
         }
+    }
+
+    /// <summary>
+    /// Removes the leading blocks the queue has advanced past (<see cref="CommandBlock.IsPassed"/>) that no apply is running
+    /// on (<see cref="Applying"/>), and returns how many it removed; it stops at the first block that is not passed or is
+    /// applying. Called once each tick so a long chain's applied prefix does not accumulate, in snapshots or in scans. A
+    /// passed block behind a block the queue has not advanced past, of any chain, is not part of the prefix and stays.
+    /// </summary>
+    internal int TrimPassedPrefix()
+    {
+        int count = 0;
+        while ((count < Blocks.Count) && (Blocks[count].IsPassed) && !ReferenceEquals(Blocks[count], Applying))
+        {
+            count++;
+        }
+
+        if (count > 0)
+        {
+            Blocks.RemoveRange(0, count);
+        }
+
+        return count;
     }
 
     /// <summary>

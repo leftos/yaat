@@ -207,7 +207,8 @@ public class AtAltitudeConditionTests
         // Reach 9000 → block 1 fires
         aircraft.Altitude = 9000;
         FlightPhysics.Update(aircraft, 1.0);
-        Assert.True(aircraft.Queue.Blocks[1].IsApplied);
+        CommandBlock fired = Assert.Single(aircraft.Queue.Blocks);
+        Assert.True(fired.IsApplied);
         Assert.Equal(270.0, aircraft.Targets.AssignedMagneticHeading?.Degrees);
     }
 }

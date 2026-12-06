@@ -427,7 +427,10 @@ public class CommandQueueTests
         Assert.True(secondBlock.IsApplied);
 
         FlightPhysics.Update(ac, 1.0);
-        Assert.Equal(2, ac.Queue.CurrentBlockIndex);
+
+        // The first block was trimmed; the second passed this tick, so the cursor is past it.
+        Assert.Equal(1, ac.Queue.CurrentBlockIndex);
+        Assert.Same(secondBlock, Assert.Single(ac.Queue.Blocks));
         Assert.True(ac.Queue.IsComplete);
     }
 

@@ -1468,15 +1468,17 @@ public class DescendViaSpeedResumeTests
     {
         OakesHarness restored = RestoredWeslaAfter("DM 100, CVIA; SPD 230; CVIA", 1);
         AircraftState aircraft = restored.Aircraft;
-        int transmission = aircraft.Queue.Blocks[^1].TransmissionId;
+        // Held across the ticks: a last block that fires and passes is trimmed, leaving the queue empty.
+        CommandBlock last = aircraft.Queue.Blocks[^1];
+        int transmission = last.TransmissionId;
         Assert.NotEqual(0, transmission);
 
-        for (int t = 1; (t <= 1800) && !aircraft.Queue.Blocks[^1].IsApplied; t++)
+        for (int t = 1; (t <= 1800) && !last.IsApplied; t++)
         {
             restored.Engine.TickOneSecond();
         }
 
-        Assert.True(aircraft.Queue.Blocks[^1].IsApplied, "The last climb via never fired");
+        Assert.True(last.IsApplied, "The last climb via never fired");
         Assert.Equal(230, aircraft.Targets.AssignedSpeed);
         Assert.Equal(transmission, aircraft.Targets.AssignedSpeedTransmissionId);
     }

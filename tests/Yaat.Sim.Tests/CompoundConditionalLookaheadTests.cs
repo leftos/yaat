@@ -200,13 +200,16 @@ public class CompoundConditionalLookaheadTests
         Assert.False(aircraft.Queue.Blocks[1].IsApplied);
         Assert.Equal(210, aircraft.Targets.TargetSpeed);
 
+        // Held across the ticks: the passed speed block is trimmed, leaving the heading block at index 0.
+        CommandBlock heading = aircraft.Queue.Blocks[1];
+
         for (int i = 0; i < 12; i++)
         {
             FlightPhysics.Update(aircraft, 1.0);
         }
 
         Assert.Equal(ClassBShelfSpeedLimitKts, aircraft.IndicatedAirspeed, 0.5);
-        Assert.True(aircraft.Queue.Blocks[1].IsApplied, "the heading block never fired behind a speed the 200 kt cap capped");
+        Assert.True(heading.IsApplied, "the heading block never fired behind a speed the 200 kt cap capped");
         Assert.Equal(90, aircraft.Targets.AssignedMagneticHeading?.Degrees);
         // The assignment outlives the cap that bent it: only ATC ends a speed adjustment (7110.65 §5-7-4).
         Assert.Equal(210, Assert.IsType<double>(aircraft.Targets.TargetSpeed), 0.5);

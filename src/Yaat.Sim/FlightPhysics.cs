@@ -4966,7 +4966,8 @@ public static class FlightPhysics
 
     /// <summary>
     /// The size of a queue scan's per-transmission state: the queue's unpassed blocks, which bound its live transmissions.
-    /// Passed blocks stay in the queue for the session but belong to no live chain, so they never push a scan onto the heap.
+    /// The queue trims its passed leading blocks each tick (<see cref="CommandQueue.TrimPassedPrefix"/>), and a passed block
+    /// behind an unpassed one belongs to no live chain either, so neither pushes a scan onto the heap.
     /// </summary>
     internal static int ChainScanCapacity(CommandQueue queue)
     {
@@ -4990,6 +4991,10 @@ public static class FlightPhysics
     )
     {
         CommandQueue queue = aircraft.Queue;
+
+        // Drop the blocks the queue advanced past on an earlier tick, before the completeness test (a queue whose every
+        // block has passed still trims), so a long chain's applied prefix does not accumulate in every snapshot.
+        queue.TrimPassedPrefix();
         if (queue.IsComplete)
         {
             return;

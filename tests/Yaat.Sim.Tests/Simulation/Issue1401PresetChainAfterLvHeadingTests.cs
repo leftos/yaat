@@ -31,11 +31,17 @@ public class Issue1401PresetChainAfterLvHeadingTests(ITestOutputHelper output)
         int? aptAt = null;
         int? interceptAt = null;
         int? shoeyAt = null;
+
+        // Held from the first scan that sees each block: once it fires and passes, the trim removes it from the queue.
+        CommandBlock? jrado = null;
+        CommandBlock? apt = null;
         for (int t = 186; t <= 379; t++)
         {
             engine.ReplayOneSecond();
-            jradoAt ??= ac.Queue.Blocks.Any(b => (b.Description == "JRADO SNS264") && b.IsApplied) ? t : null;
-            aptAt ??= ac.Queue.Blocks.Any(b => (b.Description == "at 5000ft: APT SJC") && b.IsApplied) ? t : null;
+            jrado ??= ac.Queue.Blocks.FirstOrDefault(b => b.Description == "JRADO SNS264");
+            apt ??= ac.Queue.Blocks.FirstOrDefault(b => b.Description == "at 5000ft: APT SJC");
+            jradoAt ??= (jrado?.IsApplied == true) ? t : null;
+            aptAt ??= (apt?.IsApplied == true) ? t : null;
             interceptAt ??= ac.Queue.Blocks.Any(b => (b.Trigger?.Type == BlockTriggerType.InterceptRadial) && b.IsApplied) ? t : null;
             shoeyAt ??= ac.Targets.NavigationRoute.Any(n => n.Name == "SHOEY") ? t : null;
         }

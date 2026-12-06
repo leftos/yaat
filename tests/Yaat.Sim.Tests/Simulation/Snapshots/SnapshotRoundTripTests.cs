@@ -2346,6 +2346,28 @@ public class SnapshotRoundTripTests
     }
 
     /// <summary>
+    /// A queue whose passed leading prefix has been trimmed round-trips: the blocks that remain, the passed block behind the
+    /// cursor, and the derived cursor come back unchanged.
+    /// </summary>
+    [Fact]
+    public void TrimmedQueue_RoundTrips_WithCursorAtTheFirstUnpassedBlock()
+    {
+        var queue = new CommandQueue();
+        queue.Blocks.Add(new CommandBlock { TransmissionId = 2, IsPassed = true });
+        queue.Blocks.Add(new CommandBlock { TransmissionId = 3 });
+        queue.Blocks.Add(new CommandBlock { TransmissionId = 1, IsPassed = true });
+        Assert.Equal(1, queue.TrimPassedPrefix());
+        Assert.Equal(2, queue.Blocks.Count);
+
+        string json = JsonSerializer.Serialize(queue.ToSnapshot(), RecordingJsonOptions.Default);
+        var restored = CommandQueue.FromSnapshot(JsonSerializer.Deserialize<CommandQueueDto>(json, RecordingJsonOptions.Default)!);
+
+        Assert.Equal([false, true], restored.Blocks.Select(b => b.IsPassed));
+        Assert.Equal([3, 1], restored.Blocks.Select(b => b.TransmissionId));
+        Assert.Equal(0, restored.CurrentBlockIndex);
+    }
+
+    /// <summary>
     /// The departure-turn-gate latches and the departure end round-trip; an older snapshot without them restores the latches
     /// unset and no departure end.
     /// </summary>

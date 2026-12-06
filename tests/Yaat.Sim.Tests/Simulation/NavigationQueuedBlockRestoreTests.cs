@@ -247,10 +247,13 @@ public class NavigationQueuedBlockRestoreTests
         Assert.Equal(queued.Trigger!.FixName, liveRoute[0]);
 
         (SimulationEngine restored, AircraftState restoredAircraft) = Restore(snapshot);
-        restored.TickOneSecond();
         CommandBlock restoredQueued = QueuedFollowUpBlock(restoredAircraft);
+        Assert.Empty(restoredAircraft.Targets.NavigationRoute);
 
-        List<string> restoredRoute = ApplyAndReadRoute(restoredAircraft, restoredQueued);
+        restored.TickOneSecond();
+        Assert.True(restoredQueued.IsApplied);
+
+        List<string> restoredRoute = [.. restoredAircraft.Targets.NavigationRoute.Select(t => t.Name)];
         Assert.Equal(queued.Trigger!.FixName, restoredRoute[0]);
         Assert.Equal(liveRoute, restoredRoute);
     }
@@ -281,10 +284,13 @@ public class NavigationQueuedBlockRestoreTests
         Assert.Equal(queued.Trigger!.FixName, liveRoute[0]);
 
         (SimulationEngine restored, AircraftState restoredAircraft) = Restore(snapshot);
-        restored.TickOneSecond();
         CommandBlock restoredQueued = QueuedFollowUpBlock(restoredAircraft);
+        Assert.Empty(restoredAircraft.Targets.NavigationRoute);
 
-        List<string> restoredRoute = ApplyAndReadRoute(restoredAircraft, restoredQueued);
+        restored.TickOneSecond();
+        Assert.True(restoredQueued.IsApplied);
+
+        List<string> restoredRoute = [.. restoredAircraft.Targets.NavigationRoute.Select(t => t.Name)];
         Assert.Equal(queued.Trigger!.FixName, restoredRoute[0]);
         Assert.Equal(liveRoute, restoredRoute);
     }
@@ -351,7 +357,8 @@ public class NavigationQueuedBlockRestoreTests
         restored.TickOneSecond();
 
         Assert.Equal("at SUNOL: JRADO OAK090", restoredQueued.Description);
-        Assert.Equal(2, restoredAircraft.Queue.Blocks.Count);
+        // The conditional block fired and passed in the restored tick, so only its follow-up remains.
+        Assert.Single(restoredAircraft.Queue.Blocks);
         CommandBlock followUp = Assert.Single(restoredAircraft.Queue.Blocks, b => b.Description == "at OAK R090: FH 090");
         Assert.Equal("JRADO OAK090", followUp.SourceCommandText);
     }
@@ -579,13 +586,15 @@ public class NavigationQueuedBlockRestoreTests
     }
 
     /// <summary>
-    /// The restored queue holds exactly the live one's blocks, with one triggered follow-up — a rehydration that
-    /// dispatched the instruction instead of rebuilding the block would have queued a second one.
+    /// The restored queue holds as many blocks as the live one and its transmission counter stands where the live one's does.
+    /// A rehydration that dispatched the instruction instead of rebuilding the block would have queued a second one and taken
+    /// a fresh transmission id. Both sides trim the blocks they advance past, so a follow-up that has fired and passed is gone
+    /// from both, and the counter is what still tells the two apart.
     /// </summary>
     private static void AssertSameQueueAs(AircraftState live, AircraftState restored)
     {
-        Assert.Single(restored.Queue.Blocks, b => b.Trigger is not null);
         Assert.Equal(live.Queue.Blocks.Count, restored.Queue.Blocks.Count);
+        Assert.Equal(live.Queue.LastTransmissionId, restored.Queue.LastTransmissionId);
     }
 
     /// <summary>
