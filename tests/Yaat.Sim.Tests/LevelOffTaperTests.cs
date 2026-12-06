@@ -112,11 +112,13 @@ public sealed class LevelOffTaperTests
     public void FullRateResumesOutsideTheBand()
     {
         // 4,000 ft to go: the taper must not reach outside the AIM band. B738 at 9,000
-        // descending to 5,000 flies the full profile rate (~3,300 fpm at that altitude).
+        // descending to 5,000 flies the full profile rate, capped at the 4 deg descent angle
+        // (~2,015 fpm at 250 KIAS there, below the ~3,300 fpm profile).
         AircraftState ac = Aircraft("B738", 9000);
         ac.Targets.TargetAltitude = 5000;
 
+        double fourDegreeFpm = Math.Tan(4 * Math.PI / 180.0) * WindInterpolator.IasToTas(250, 9000) * (GeoMath.FeetPerNm / 60.0);
         double vs = VerticalSpeedAfterOneTick(ac);
-        Assert.True(vs < -3000, $"expected the full profile rate outside the band; got {vs:F0}");
+        Assert.Equal(-fourDegreeFpm, vs, 1.0);
     }
 }

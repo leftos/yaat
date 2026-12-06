@@ -46,8 +46,8 @@ public class MultiBoundDescentScanTests
         "246 crossed GRUDG at 16000",
         "355 crossed BANND at 16000",
         "499 crossed TOOOL at 12614",
-        "723 crossed FFIST at 8995",
-        "828 target null rate null",
+        "723 crossed FFIST at 9000",
+        "844 target null rate null",
         "1407 crossed KOAK at 7000",
     ];
 
