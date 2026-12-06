@@ -44,7 +44,7 @@ public class ViewInstanceOrdinalsTests
     }
 
     private static GroundViewModel TestGroundVm() =>
-        new(new ServerConnection(), sendCommand: (_, _, _) => Task.CompletedTask)
+        new(new ServerConnection(), sendCommand: (_, _, _) => Task.CompletedTask, onSelectionChanged: null, preferences: null)
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
         };

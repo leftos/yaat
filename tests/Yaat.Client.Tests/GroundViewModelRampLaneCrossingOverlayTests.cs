@@ -20,7 +20,7 @@ public class GroundViewModelRampLaneCrossingOverlayTests
     private static GroundViewModel MakeViewModel()
     {
         var connection = new ServerConnection();
-        return new GroundViewModel(connection, sendCommand: (_, _, _) => Task.CompletedTask)
+        return new GroundViewModel(connection, sendCommand: (_, _, _) => Task.CompletedTask, onSelectionChanged: null, preferences: null)
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
         };

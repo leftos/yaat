@@ -307,7 +307,7 @@ public class DataBlockStatePersistenceTests
     }
 
     private static GroundViewModel NewGroundVm() =>
-        new(new ServerConnection(), (_, _, _) => Task.CompletedTask, preferences: new UserPreferences())
+        new(new ServerConnection(), (_, _, _) => Task.CompletedTask, onSelectionChanged: null, preferences: new UserPreferences())
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
         };

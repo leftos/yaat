@@ -641,7 +641,15 @@ public class GroundViewModelHoldShortMenuOrderTests
 
     private static GroundViewModel ViewModel(AirportGroundLayout layout, IReadOnlyDictionary<string, IReadOnlyList<string>> active)
     {
-        var vm = new GroundViewModel(new ServerConnection(), sendCommand: (_, _, _) => Task.CompletedTask) { RoomActiveRunways = () => active };
+        var vm = new GroundViewModel(
+            new ServerConnection(),
+            sendCommand: (_, _, _) => Task.CompletedTask,
+            onSelectionChanged: null,
+            preferences: null
+        )
+        {
+            RoomActiveRunways = () => active,
+        };
         vm.SetDomainLayoutForTesting(layout);
         return vm;
     }

@@ -133,7 +133,12 @@ public class GroundViewModelTaxiRouteDirectionTests
         TaxiRoute server = ServerRoute((AirportGroundLayout)layout);
         Assert.Equal("S HS B", server.FormatTaxiwaySequence());
 
-        var vm = new GroundViewModel(new ServerConnection(), sendCommand: (_, _, _) => Task.CompletedTask)
+        var vm = new GroundViewModel(
+            new ServerConnection(),
+            sendCommand: (_, _, _) => Task.CompletedTask,
+            onSelectionChanged: null,
+            preferences: null
+        )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
         };
@@ -214,7 +219,12 @@ public class GroundViewModelTaxiRouteDirectionTests
     /// <summary>The overlay a B738 at <paramref name="position"/> on C, cleared <c>C A HS B</c>, draws ends at the A/B junction.</summary>
     private static void AssertOverlayOfCAHsBEndsAtTheABJunction(AirportGroundLayout layout, LatLon position, TrueHeading heading)
     {
-        var vm = new GroundViewModel(new ServerConnection(), sendCommand: (_, _, _) => Task.CompletedTask)
+        var vm = new GroundViewModel(
+            new ServerConnection(),
+            sendCommand: (_, _, _) => Task.CompletedTask,
+            onSelectionChanged: null,
+            preferences: null
+        )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
         };

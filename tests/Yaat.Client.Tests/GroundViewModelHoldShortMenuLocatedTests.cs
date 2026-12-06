@@ -68,7 +68,7 @@ public class GroundViewModelHoldShortMenuLocatedTests
         layout.RebuildAdjacencyLists();
 
         var connection = new ServerConnection();
-        var vm = new GroundViewModel(connection, sendCommand: (_, _, _) => Task.CompletedTask)
+        var vm = new GroundViewModel(connection, sendCommand: (_, _, _) => Task.CompletedTask, onSelectionChanged: null, preferences: null)
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
         };

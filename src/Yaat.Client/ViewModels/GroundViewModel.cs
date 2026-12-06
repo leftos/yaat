@@ -344,8 +344,8 @@ public partial class GroundViewModel : ObservableObject
     public GroundViewModel(
         ServerConnection connection,
         Func<string, string, string, Task> sendCommand,
-        Action<AircraftModel?>? onSelectionChanged = null,
-        UserPreferences? preferences = null
+        Action<AircraftModel?>? onSelectionChanged,
+        UserPreferences? preferences
     )
     {
         _connection = connection;

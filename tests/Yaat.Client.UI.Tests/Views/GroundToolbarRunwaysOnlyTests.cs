@@ -60,7 +60,7 @@ public class GroundToolbarRunwaysOnlyTests
         Assert.Single(view.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("gnd-filter") && (b.Content as string == content));
 
     private static GroundViewModel NewViewModel(GroundLayoutDto layout) =>
-        new(new ServerConnection(), sendCommand: (_, _, _) => Task.CompletedTask)
+        new(new ServerConnection(), sendCommand: (_, _, _) => Task.CompletedTask, onSelectionChanged: null, preferences: null)
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
             Layout = layout,

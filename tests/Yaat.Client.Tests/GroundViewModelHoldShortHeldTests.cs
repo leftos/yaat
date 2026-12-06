@@ -346,7 +346,15 @@ public class GroundViewModelHoldShortHeldTests
     private static GroundViewModel ViewModel(AirportGroundLayout layout)
     {
         IReadOnlyDictionary<string, IReadOnlyList<string>> none = new Dictionary<string, IReadOnlyList<string>>();
-        var vm = new GroundViewModel(new ServerConnection(), sendCommand: (_, _, _) => Task.CompletedTask) { RoomActiveRunways = () => none };
+        var vm = new GroundViewModel(
+            new ServerConnection(),
+            sendCommand: (_, _, _) => Task.CompletedTask,
+            onSelectionChanged: null,
+            preferences: null
+        )
+        {
+            RoomActiveRunways = () => none,
+        };
         vm.SetDomainLayoutForTesting(layout);
         return vm;
     }

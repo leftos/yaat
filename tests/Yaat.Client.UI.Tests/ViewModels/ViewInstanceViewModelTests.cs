@@ -12,7 +12,7 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 public class ViewInstanceViewModelTests
 {
     private static GroundViewModel GroundVm(bool isPrimary) =>
-        new(new ServerConnection(), sendCommand: (_, _, _) => Task.CompletedTask)
+        new(new ServerConnection(), sendCommand: (_, _, _) => Task.CompletedTask, onSelectionChanged: null, preferences: null)
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
             SettingsKeySuffix = isPrimary ? "" : "#2",

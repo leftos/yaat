@@ -30,7 +30,12 @@ public class ViewSettingsMenuTests
     public void GroundMenu_EndsWithSettingsForThisView_OpeningGround()
     {
         var mainVm = new MainViewModel(new FakeFilePickerService());
-        var groundVm = new GroundViewModel(new ServerConnection(), sendCommand: (_, _, _) => Task.CompletedTask)
+        var groundVm = new GroundViewModel(
+            new ServerConnection(),
+            sendCommand: (_, _, _) => Task.CompletedTask,
+            onSelectionChanged: null,
+            preferences: null
+        )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
         };

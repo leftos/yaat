@@ -93,7 +93,12 @@ public class Issue403GroundToolbarLayoutTests
 
     private static (Window Window, GroundView View) ShowGroundView(double width)
     {
-        var vm = new GroundViewModel(new ServerConnection(), sendCommand: (_, _, _) => Task.CompletedTask)
+        var vm = new GroundViewModel(
+            new ServerConnection(),
+            sendCommand: (_, _, _) => Task.CompletedTask,
+            onSelectionChanged: null,
+            preferences: null
+        )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
             Layout = MinimalLayout(),

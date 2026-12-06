@@ -67,7 +67,12 @@ public class GroundViewModelTaxiRouteVisibilityTests
     private static GroundViewModel BuildVm(params AircraftModel[] aircraft)
     {
         List<AircraftModel> list = [.. aircraft];
-        var vm = new GroundViewModel(new ServerConnection(), sendCommand: (_, _, _) => Task.CompletedTask)
+        var vm = new GroundViewModel(
+            new ServerConnection(),
+            sendCommand: (_, _, _) => Task.CompletedTask,
+            onSelectionChanged: null,
+            preferences: null
+        )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
         };
@@ -167,7 +172,12 @@ public class GroundViewModelTaxiRouteVisibilityTests
             HasActiveTaxiRoute = true,
         };
 
-        var vm = new GroundViewModel(new ServerConnection(), sendCommand: (_, _, _) => Task.CompletedTask)
+        var vm = new GroundViewModel(
+            new ServerConnection(),
+            sendCommand: (_, _, _) => Task.CompletedTask,
+            onSelectionChanged: null,
+            preferences: null
+        )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
         };

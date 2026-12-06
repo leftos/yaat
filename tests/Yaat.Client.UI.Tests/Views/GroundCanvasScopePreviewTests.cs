@@ -16,7 +16,12 @@ public class GroundCanvasScopePreviewTests
     [AvaloniaFact]
     public void ViewModelScopePreview_ReachesTheCanvas_AndClears()
     {
-        var vm = new GroundViewModel(new ServerConnection(), (_, _, _) => Task.CompletedTask, preferences: new UserPreferences())
+        var vm = new GroundViewModel(
+            new ServerConnection(),
+            (_, _, _) => Task.CompletedTask,
+            onSelectionChanged: null,
+            preferences: new UserPreferences()
+        )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
         };
