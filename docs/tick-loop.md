@@ -77,7 +77,7 @@ PostPhysics    SpineOrder.PostPhysics — the live server's 40-step order
                ├─ sim TickAsdexHoldBars → host                        the ASDE-X hold bars (`StepId.AsdexHoldBars`): the statuses derived afresh from the aircraft, handing over only the bars whose Active / Suppressed status changed
                ├─ sim TickSoloTrainingEvaluation → host                empty outside solo mode
                ├─ sim TickPilotProactive                              after the detectors, before the drains
-               ├─ sim TickSituation                                   stamps each aircraft's liftoff time, then classifies it into `AircraftSituationState.Current` with the stored value as the previous one (the hysteresis bands); snapshotted, so it runs on every run kind
+               ├─ sim TickSituation                                   stamps each aircraft's liftoff time, then classifies it into `AircraftSituationState.Current` with the last flight-rules situation as the previous one (the stored value when it is one, else `LastFlightRules`, so a hold or cancelled approach keeps the hysteresis latch; reset on the ground); snapshotted, so it runs on every run kind
                ├─ sim drains → host: warnings, notifications, pilot speech, readbacks, transmissions, approach scores
                ├─ sim TickAutoArrivalStrips, TickAutoApproachDepartureStrips
                ├─ sim TickAutoTdlsQueue, TickTdlsAutoWilco, TickTdlsExpiry, TickTdlsTrackRemoval

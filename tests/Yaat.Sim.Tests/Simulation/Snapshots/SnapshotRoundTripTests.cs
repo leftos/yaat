@@ -9,6 +9,7 @@ using Yaat.Sim.Phases;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Sim.Tests.Simulation.Snapshots;
 
@@ -941,16 +942,41 @@ public class SnapshotRoundTripTests
     }
 
     [Fact]
+    public void SituationState_LastFlightRules_RoundTrips()
+    {
+        var situation = new AircraftSituationState { Current = AircraftSituation.Holding, LastFlightRules = AircraftSituation.IfrArrival };
+
+        string json = JsonSerializer.Serialize(situation.ToSnapshot(), RecordingJsonOptions.Default);
+        AircraftSituationStateDto back = JsonSerializer.Deserialize<AircraftSituationStateDto>(json, RecordingJsonOptions.Default)!;
+        var restored = AircraftSituationState.FromSnapshot(back);
+
+        Assert.Equal(AircraftSituation.Holding, restored.Current);
+        Assert.Equal(AircraftSituation.IfrArrival, restored.LastFlightRules);
+    }
+
+    [Fact]
+    public void SituationState_WithoutLastFlightRules_ReadsUnknown()
+    {
+        var situation = new AircraftSituationState { Current = AircraftSituation.Holding, LastFlightRules = AircraftSituation.IfrArrival };
+
+        JsonObject node = JsonSerializer.SerializeToNode(situation.ToSnapshot(), RecordingJsonOptions.Default)!.AsObject();
+        Assert.True(node.Remove(nameof(AircraftSituationStateDto.LastFlightRules)));
+        AircraftSituationStateDto dto = node.Deserialize<AircraftSituationStateDto>(RecordingJsonOptions.Default)!;
+
+        Assert.Equal(AircraftSituation.Unknown, AircraftSituationState.FromSnapshot(dto).LastFlightRules);
+    }
+
+    [Fact]
     public void SituationState_ExitsAhead_TurnOffAngle_RoundTrips()
     {
-        var situation = new Yaat.Sim.Situation.AircraftSituationState
+        var situation = new AircraftSituationState
         {
             ExitsAhead = [new ExitAheadDto("J", ExitSide.Left, 2800, true, 39), new ExitAheadDto("P", ExitSide.Left, 2500, false, 128)],
         };
 
         string json = JsonSerializer.Serialize(situation.ToSnapshot(), RecordingJsonOptions.Default);
         AircraftSituationStateDto back = JsonSerializer.Deserialize<AircraftSituationStateDto>(json, RecordingJsonOptions.Default)!;
-        var restored = Yaat.Sim.Situation.AircraftSituationState.FromSnapshot(back);
+        var restored = AircraftSituationState.FromSnapshot(back);
 
         Assert.Equal([39, 128], restored.ExitsAhead!.Select(row => row.TurnOffAngleDeg));
         Assert.Equal(situation.ExitsAhead, restored.ExitsAhead);

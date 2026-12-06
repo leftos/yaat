@@ -8,6 +8,14 @@ public sealed class AircraftSituationStateDto
     /// <summary>The stored <see cref="Yaat.Sim.Situation.AircraftSituation"/> as its fixed number.</summary>
     public int Current { get; init; }
 
+    /// <summary>
+    /// The last flight-rules situation the <c>Situation</c> step stored, as its fixed number; written only when one is
+    /// latched, so a snapshot without one keeps its old bytes, and 0 (unknown) when absent, so a snapshot written before
+    /// the field existed reads as unlatched.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int LastFlightRules { get; init; }
+
     /// <summary>Sim time (seconds) of the most recent liftoff; null when none has been seen.</summary>
     public double? AirborneAtSeconds { get; init; }
 

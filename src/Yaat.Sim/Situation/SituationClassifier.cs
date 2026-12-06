@@ -85,7 +85,10 @@ public static class SituationClassifier
     /// <summary>Returns the aircraft's situation.</summary>
     /// <param name="ac">The aircraft to classify.</param>
     /// <param name="simTimeSeconds">The current sim time, against which the liftoff time is measured.</param>
-    /// <param name="previous">The situation last stored for the aircraft; <see cref="AircraftSituation.Unknown"/> when none.</param>
+    /// <param name="previous">
+    /// The previous situation for the hysteresis bands (the <c>Situation</c> step passes the last flight-rules one);
+    /// <see cref="AircraftSituation.Unknown"/> when none.
+    /// </param>
     /// <returns>The situation; <see cref="AircraftSituation.Unknown"/> is never returned for a live aircraft.</returns>
     public static AircraftSituation Classify(AircraftState ac, double simTimeSeconds, AircraftSituation previous)
     {
@@ -132,7 +135,15 @@ public static class SituationClassifier
         return ClassifyPhase(ac.Phases?.CurrentPhase, ac.IsOnGround);
     }
 
-    private static bool IsFlightRulesSituation(AircraftSituation situation) =>
+    /// <summary>
+    /// True for the situations the flight-rules arms (<see cref="ClassifyByFlightRules"/> and <see cref="ClassifyVfr"/>)
+    /// can return: <see cref="AircraftSituation.IfrEnroute"/>, <see cref="AircraftSituation.IfrArrival"/>,
+    /// <see cref="AircraftSituation.VfrFlightFollowing"/>, <see cref="AircraftSituation.VfrArrivalInbound"/> and
+    /// <see cref="AircraftSituation.VfrDeparting"/>. A phase can map to one of them too
+    /// (<see cref="PatternExitPhase"/> names <see cref="AircraftSituation.VfrDeparting"/>), so this is not "false for
+    /// every phase-mapped one". The <c>Situation</c> step stores the last one as the classifier's hysteresis input.
+    /// </summary>
+    public static bool IsFlightRulesSituation(AircraftSituation situation) =>
         situation
             is AircraftSituation.IfrEnroute
                 or AircraftSituation.IfrArrival

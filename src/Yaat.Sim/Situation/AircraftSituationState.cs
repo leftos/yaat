@@ -4,13 +4,26 @@ namespace Yaat.Sim.Situation;
 
 /// <summary>
 /// The aircraft's stored situation and its liftoff time. The <c>Situation</c> spine step classifies the aircraft once
-/// a second into <see cref="Current"/>, passing the stored value back as the previous one for the hysteresis bands;
-/// the server's training-hub projection reads <see cref="Current"/> rather than classifying again.
+/// a second into <see cref="Current"/>, passing the stored value back as the previous one for the hysteresis bands — or,
+/// when the stored value is a mapped phase's, the last flight-rules situation (<see cref="LastFlightRules"/>); the
+/// server's training-hub projection reads <see cref="Current"/> rather than classifying again.
 /// </summary>
 public class AircraftSituationState
 {
     /// <summary>The situation the last <c>Situation</c> step computed; <see cref="AircraftSituation.Unknown"/> until it first runs.</summary>
     public AircraftSituation Current { get; set; } = AircraftSituation.Unknown;
+
+    /// <summary>
+    /// The last situation the classifier's flight-rules arms (its flight-rules and VFR predicates) produced: one of
+    /// <see cref="AircraftSituation.IfrEnroute"/>, <see cref="AircraftSituation.IfrArrival"/>,
+    /// <see cref="AircraftSituation.VfrFlightFollowing"/>, <see cref="AircraftSituation.VfrArrivalInbound"/> and
+    /// <see cref="AircraftSituation.VfrDeparting"/> (a pattern exit's phase maps to the last even without the
+    /// predicates). The <c>Situation</c> step passes it back as the classifier's previous situation whenever
+    /// <see cref="Current"/> is a mapped phase's instead, so the hysteresis bands survive an interlude such as a hold.
+    /// Reset to <see cref="AircraftSituation.Unknown"/> whenever the step sees the aircraft on the ground, so a new
+    /// flight starts unlatched.
+    /// </summary>
+    public AircraftSituation LastFlightRules { get; set; } = AircraftSituation.Unknown;
 
     /// <summary>
     /// Sim time (seconds) of the aircraft's most recent liftoff, stamped by the <c>Situation</c> step when it finds the
@@ -59,6 +72,7 @@ public class AircraftSituationState
         new()
         {
             Current = (int)Current,
+            LastFlightRules = (int)LastFlightRules,
             AirborneAtSeconds = AirborneAtSeconds,
             WasOnGround = WasOnGround,
             Flags = (int)Flags,
@@ -71,6 +85,7 @@ public class AircraftSituationState
         new()
         {
             Current = (AircraftSituation)dto.Current,
+            LastFlightRules = (AircraftSituation)dto.LastFlightRules,
             AirborneAtSeconds = dto.AirborneAtSeconds,
             WasOnGround = dto.WasOnGround,
             Flags = (SituationFlags)dto.Flags,

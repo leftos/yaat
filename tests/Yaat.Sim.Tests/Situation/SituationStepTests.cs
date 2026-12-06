@@ -21,7 +21,8 @@ namespace Yaat.Sim.Tests.Situation;
 /// <summary>
 /// The stored situation: the <c>Situation</c> spine step stamps <see cref="AircraftSituationState.AirborneAtSeconds"/>
 /// at each liftoff and classifies every aircraft once a second into <see cref="AircraftSituationState.Current"/>,
-/// passing the stored value and the sim time to the classifier; both survive a snapshot round-trip.
+/// passing the stored value, or after a mapped-phase interlude the last flight-rules situation, and the sim time to the
+/// classifier; both survive a snapshot round-trip.
 /// </summary>
 public class SituationStepTests(ITestOutputHelper output)
 {
@@ -51,6 +52,129 @@ public class SituationStepTests(ITestOutputHelper output)
         engine.TickOneSecond();
 
         Assert.Equal(AircraftSituation.AtParking, ac.Situation.Current);
+    }
+
+    /// <summary>
+    /// A non-local IFR arrival latched inside the leave radius stays an arrival through an interlude in a mapped phase:
+    /// leaving a hold outbound at 42 NM, the classifier's previous input is the last flight-rules situation, not the
+    /// hold's own, so the latch survives and the aircraft still reads an arrival (7110.65 §4-7-10.a).
+    /// </summary>
+    [Fact]
+    public void TickSituation_ArrivalLatch_SurvivesAHold()
+    {
+        if (Engine(AiTestFixture.ParkedAtOak) is not { } engine)
+        {
+            return;
+        }
+
+        AircraftState ac = Airborne(engine, OffAirport("OAK", 180, 38), trackDeg: 0);
+        ac.FlightPlan.FlightRules = "IFR";
+        ac.FlightPlan.Departure = "SEA";
+        ac.FlightPlan.Destination = "OAK";
+
+        engine.TickSituation();
+        Assert.Equal(AircraftSituation.IfrArrival, ac.Situation.Current);
+
+        ac.Position = OffAirport("OAK", 180, 42);
+        engine.TickSituation();
+        Assert.Equal(AircraftSituation.IfrArrival, ac.Situation.Current);
+
+        var phases = new PhaseList();
+        phases.Add(
+            new HoldingPatternPhase
+            {
+                FixName = "SUNOL",
+                FixLat = 37.6,
+                FixLon = -121.9,
+                InboundCourse = 270,
+                LegLength = 1,
+                IsMinuteBased = true,
+                Direction = TurnDirection.Right,
+            }
+        );
+        ac.Phases = phases;
+        engine.TickSituation();
+        Assert.Equal(AircraftSituation.Holding, ac.Situation.Current);
+
+        ac.Phases = null;
+        ac.TrueHeading = new TrueHeading(180);
+        ac.TrueTrack = new TrueHeading(180);
+        engine.TickSituation();
+
+        Assert.Equal(AircraftSituation.IfrArrival, ac.Situation.Current);
+    }
+
+    /// <summary>
+    /// A standalone turn taken right after a hold keeps the pre-hold latch: the classifier's turn rule answers with the
+    /// last flight-rules situation rather than letting the turn's unmapped phase fall through to enroute, and the step
+    /// stores it again.
+    /// </summary>
+    [Fact]
+    public void TickSituation_StandaloneTurnAfterAHold_KeepsTheArrivalLatch()
+    {
+        if (Engine(AiTestFixture.ParkedAtOak) is not { } engine)
+        {
+            return;
+        }
+
+        AircraftState ac = Airborne(engine, OffAirport("OAK", 180, 38), trackDeg: 0);
+        ac.FlightPlan.FlightRules = "IFR";
+        ac.FlightPlan.Departure = "SEA";
+        ac.FlightPlan.Destination = "OAK";
+
+        engine.TickSituation();
+        Assert.Equal(AircraftSituation.IfrArrival, ac.Situation.Current);
+
+        ac.Position = OffAirport("OAK", 180, 42);
+        engine.TickSituation();
+        Assert.Equal(AircraftSituation.IfrArrival, ac.Situation.Current);
+
+        var phases = new PhaseList();
+        phases.Add(
+            new HoldingPatternPhase
+            {
+                FixName = "SUNOL",
+                FixLat = 37.6,
+                FixLon = -121.9,
+                InboundCourse = 270,
+                LegLength = 1,
+                IsMinuteBased = true,
+                Direction = TurnDirection.Right,
+            }
+        );
+        ac.Phases = phases;
+        engine.TickSituation();
+        Assert.Equal(AircraftSituation.Holding, ac.Situation.Current);
+
+        ac.Phases = new PhaseList();
+        ac.Phases.Add(new MakeTurnPhase { Direction = TurnDirection.Left, TargetDegrees = 360 });
+        ac.TrueHeading = new TrueHeading(180);
+        ac.TrueTrack = new TrueHeading(180);
+        engine.TickSituation();
+
+        Assert.Equal(AircraftSituation.IfrArrival, ac.Situation.Current);
+        Assert.Equal(AircraftSituation.IfrArrival, ac.Situation.LastFlightRules);
+    }
+
+    /// <summary>
+    /// The step sees the aircraft on the ground: the stored flight-rules latch resets, so the next flight starts unlatched
+    /// rather than inheriting the arrival band of the previous one.
+    /// </summary>
+    [Fact]
+    public void TickSituation_OnTheGround_ResetsLastFlightRules()
+    {
+        if (Engine(AiTestFixture.ParkedAtOak) is not { } engine)
+        {
+            return;
+        }
+
+        AircraftState ac = engine.World.GetSnapshot()[0];
+        ac.Situation.LastFlightRules = AircraftSituation.IfrArrival;
+
+        engine.TickSituation();
+
+        Assert.Equal(AircraftSituation.AtParking, ac.Situation.Current);
+        Assert.Equal(AircraftSituation.Unknown, ac.Situation.LastFlightRules);
     }
 
     [Fact]

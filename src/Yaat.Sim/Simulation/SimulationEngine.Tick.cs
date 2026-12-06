@@ -295,8 +295,8 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// The post-physics situation pass: each aircraft, shadows included, is classified into
-    /// <see cref="AircraftSituationState.Current"/> with the stored value as the previous one, which the classifier's
-    /// hysteresis bands read. First it stamps <see cref="AircraftSituationState.AirborneAtSeconds"/> when an aircraft the
+    /// <see cref="AircraftSituationState.Current"/> with the classifier's previous one (<see cref="PreviousSituation"/>),
+    /// which its hysteresis bands read. First it stamps <see cref="AircraftSituationState.AirborneAtSeconds"/> when an aircraft the
     /// last step saw on the ground is now airborne, so every liftoff counts, including one begun inside command dispatch
     /// and a second departure. Then it computes <see cref="AircraftSituationState.Flags"/>
     /// (<see cref="SituationFlagCalculator"/>) against the new situation, the stored flags, the aircraft's ground
@@ -326,7 +326,8 @@ public sealed partial class SimulationEngine
             }
 
             situation.WasOnGround = ac.IsOnGround;
-            situation.Current = SituationClassifier.Classify(ac, scenario.ElapsedSeconds, situation.Current);
+            situation.Current = SituationClassifier.Classify(ac, scenario.ElapsedSeconds, PreviousSituation(situation));
+            RecordFlightRulesSituation(situation, ac.IsOnGround);
             // Layouts are resolved only for the phases that read them: a resolve can fetch and pin an airport's map.
             Phase? phase = ac.Phases?.CurrentPhase;
             AirportGroundLayout? groundLayout = SituationFlagCalculator.NeedsGroundLayout(situation.Current, phase)
@@ -346,6 +347,35 @@ public sealed partial class SimulationEngine
         foreach (GroundMeetCandidate own in candidates)
         {
             own.Aircraft.Situation.MeetPoints = GroundConflictDetector.MeetPointsOf(own, candidates);
+        }
+    }
+
+    /// <summary>
+    /// The previous situation the classifier reads for its hysteresis bands: the stored situation when it is one the
+    /// flight-rules arms produce, else the last such situation stored
+    /// (<see cref="AircraftSituationState.LastFlightRules"/>), so an interlude in a mapped phase such as a hold never
+    /// drops the latch.
+    /// </summary>
+    private static AircraftSituation PreviousSituation(AircraftSituationState situation) =>
+        SituationClassifier.IsFlightRulesSituation(situation.Current) ? situation.Current : situation.LastFlightRules;
+
+    /// <summary>
+    /// Stores the classifier's result as <see cref="AircraftSituationState.LastFlightRules"/> when it is one the
+    /// flight-rules arms produce, leaving it alone for a mapped phase's situation, and resets it to
+    /// <see cref="AircraftSituation.Unknown"/> whenever the step sees the aircraft on the ground, so a new flight starts
+    /// unlatched.
+    /// </summary>
+    private static void RecordFlightRulesSituation(AircraftSituationState situation, bool isOnGround)
+    {
+        if (isOnGround)
+        {
+            situation.LastFlightRules = AircraftSituation.Unknown;
+            return;
+        }
+
+        if (SituationClassifier.IsFlightRulesSituation(situation.Current))
+        {
+            situation.LastFlightRules = situation.Current;
         }
     }
 
